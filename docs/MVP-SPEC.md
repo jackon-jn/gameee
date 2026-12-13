@@ -27,6 +27,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `BigBell` | BasePart (or Model with PrimaryPart) | none | Playground (server prompt; client swing) |
 | `Bouncy` | BasePart, an awning or mushroom | `Power` number (studs/s up, default 90) | Playground (client) |
 | `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
+| `Updraft` | BasePart volume (not collidable), a wind column | `Power` number (studs/s up, default 60) | Playground (client) |
 | `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
@@ -135,6 +136,7 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 - `BigBell`: server ProximityPrompt "Ring the bell" (distance 10); one ring per 8 s for the whole server; per player at most one per 8 s. `Playground.Bell` (server to all): `(bell: BasePart, by: string)`. Clients swing the bell locally and play `Sounds` "Bell" at it.
 - `Bouncy`: when the local character touches one, the client sets its vertical velocity to `Power` (0.4 s cooldown, a small squash of the part locally, `Sounds` "Boing").
 - `Zipline`: client ProximityPrompt "Ride" (distance 8); the local character travels from the part to `EndAt` along a slight sag at 60 studs/s and is released at the end with its forward speed; Jump drops off early. The character is client-owned, so no server step.
+- `Updraft`: while the local character's root is inside the part's box, the client keeps its vertical speed at least `Power`, so it rides to the top and pops out; wind streaks rise through the box. Used for the gorge (fallers ride back to the rim) and the wind column to the watchtower top.
 - Splash: when the local character enters water falling faster than 60 studs/s, a splash burst and `Sounds` "Splash" at the point (visible to that player; good for clips).
 
 ### Secrets (server and client): the runes and the sundial

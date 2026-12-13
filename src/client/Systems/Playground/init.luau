@@ -1,5 +1,5 @@
 --!strict
--- Playground toys: the swinging bell, bouncy awnings, the zipline and the big-fall splash (docs/MVP-SPEC.md, Playground).
+-- Playground toys: the swinging bell, bouncy awnings, the zipline, updrafts and the big-fall splash (docs/MVP-SPEC.md, Playground).
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -24,6 +24,7 @@ local ZIP_HANG = 3 -- studs below the start part
 local ZIP_DISTANCE = 8
 local SPLASH_SPEED = 60
 local SPLASH_PARTICLES = 40
+local UPDRAFT_DEFAULT = 60 -- studs per second up
 
 local player = Players.LocalPlayer
 
@@ -241,6 +242,58 @@ local function decorateZipline(part: Instance)
 	end)
 end
 
+-- Updraft ------------------------------------------------------------------------------------
+
+local function inside(part: BasePart, position: Vector3): boolean
+	local offset = part.CFrame:PointToObjectSpace(position)
+	local half = part.Size / 2
+	return math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z
+end
+
+local function decorateUpdraft(part: Instance)
+	if not part:IsA("BasePart") or part:FindFirstChild("UpdraftWisps") then
+		return
+	end
+	local power = part:GetAttribute("Power")
+	local speed = if type(power) == "number" then power else UPDRAFT_DEFAULT
+	local wisps = Instance.new("ParticleEmitter")
+	wisps.Name = "UpdraftWisps"
+	wisps.Shape = Enum.ParticleEmitterShape.Box
+	wisps.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	wisps.EmissionDirection = Enum.NormalId.Top
+	wisps.Speed = NumberRange.new(speed * 0.5, speed * 0.8)
+	wisps.Lifetime = NumberRange.new(0.8, 1.4)
+	wisps.Rate = math.clamp(part.Size.Y / 2.5, 8, 70)
+	wisps.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.2) })
+	wisps.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.4),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	wisps.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
+	wisps.LightEmission = 0.6
+	wisps.Squash = NumberSequence.new(2) -- stretched along the motion, so they read as streaks
+	wisps.Parent = part
+end
+
+local function stepUpdrafts()
+	local root = localRoot()
+	if not root then
+		return
+	end
+	for _, part in CollectionService:GetTagged("Updraft") do -- read live, so streamed-out parts drop away
+		if part:IsA("BasePart") and inside(part, root.Position) then
+			local power = part:GetAttribute("Power")
+			local lift = if type(power) == "number" then power else UPDRAFT_DEFAULT
+			local velocity = root.AssemblyLinearVelocity
+			if velocity.Y < lift then
+				root.AssemblyLinearVelocity = Vector3.new(velocity.X, lift, velocity.Z)
+			end
+			return
+		end
+	end
+end
+
 -- Splash -------------------------------------------------------------------------------------
 
 local function splash(position: Vector3)
@@ -297,6 +350,8 @@ function Playground.start()
 	Net.onClient("Playground.Bell", onBell)
 	watchTag("Bouncy", watchBouncy)
 	watchTag("Zipline", decorateZipline)
+	watchTag("Updraft", decorateUpdraft)
+	RunService.Heartbeat:Connect(stepUpdrafts)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		task.spawn(watchCharacter, player.Character)
