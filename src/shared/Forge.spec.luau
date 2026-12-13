@@ -1,0 +1,39 @@
+--!strict
+-- Headless spec for Forge (`lune run test`).
+local Forge = require(script.Parent.Forge)
+
+local function fixed(value: number): () -> number
+	return function()
+		return value
+	end
+end
+
+return function()
+	assert(Forge.grade(0) == "Perfect" and Forge.grade(-0.1) == "Perfect", "within 0.10 s is Perfect")
+	assert(Forge.grade(0.2) == "Good" and Forge.grade(-0.25) == "Good", "within 0.25 s is Good")
+	assert(Forge.grade(0.26) == "Miss", "past 0.25 s is a Miss")
+
+	local low, base = Forge.roll(fixed(0), 0, 0, 0)
+	assert(low.id == "Common" and base == "Blade", "a zero roll is Common and the first base")
+	local top = Forge.roll(fixed(0.9999), 0, 0, 0)
+	assert(top.id == "Legendary", "a top roll is Legendary")
+	local pity = Forge.roll(fixed(0), 0, 0, Forge.PITY - 1)
+	assert(pity.rank >= Forge.ANNOUNCE_RANK, "the 10th forge without Epic is at least Epic")
+	assert(Forge.roll(fixed(0), 0, 0, Forge.PITY - 2).id == "Common", "the 9th forge has no pity")
+
+	-- Perfect strikes move a roll that is just past Uncommon into Rare.
+	local edge = (56 + 26 + 0.5) / 100
+	assert(Forge.roll(fixed(edge), 0, 0, 0).id == "Rare", "without bonus this roll is Rare")
+	local boosted = (56 + 26 - 0.5) / (56 + 26 + (12 + 5 + 1) * 1.75)
+	assert(Forge.roll(fixed(boosted), 3, 0, 0).id == "Uncommon", "with bonus the pool total grows")
+	local boostedRare = (56 + 26 + 1) / (56 + 26 + (12 + 5 + 1) * 1.75)
+	assert(Forge.roll(fixed(boostedRare), 3, 0, 0).id == "Rare", "bonus weights apply to Rare and up")
+
+	local ranks = 0
+	for i, rarity in Forge.RARITIES do
+		assert(rarity.rank == i, `{rarity.id} rank matches its order`)
+		assert(Forge.rarity(rarity.id) == rarity, `rarity({rarity.id}) finds it`)
+		ranks += 1
+	end
+	assert(ranks == 5, "five rarities")
+end

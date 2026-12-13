@@ -1,0 +1,25 @@
+# Project place file
+/Roblox.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+sourcemap.json
+
+# Local tool files
+globalTypes.d.luau
+.claude/settings.local.json
+
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+CLAUDE.local.md
+
+# Parallel Claude sessions: one git worktree each (claude -w <name>)
+.claude/worktrees/
+*.rbxl
+*.rbxlx
