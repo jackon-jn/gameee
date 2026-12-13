@@ -196,10 +196,10 @@ local function showHint()
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -72)
-	panel.Size = UDim2.fromOffset(250, 32)
+	panel.Size = UDim2.fromOffset(360, 32)
 	local text = Theme.label(
 		panel,
-		"Forge at the plaza anvil",
+		"Forge at the anvil ahead, then cross the bridge",
 		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.fromScale(1, 1)

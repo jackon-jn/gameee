@@ -12,6 +12,8 @@ local PROMPT_DISTANCE = 10
 local LANDING_AHEAD = 8 -- studs in front of the stone when it has no Landing attribute
 local RAY_LIFT = 60
 local RAY_LENGTH = 200
+local STREAM_TIMEOUT = 8 -- seconds RequestStreamAroundAsync may take
+local STREAM_GRACE = 3 -- extra seconds the character stays anchored after the camera lands, waiting for that request
 local STAR_RANGE_NOTE = "A star has fallen near %s"
 
 type Session = {
@@ -143,7 +145,7 @@ local function abortTrip(player: Player)
 	player:SetAttribute("Travelling", nil)
 end
 
-local function groundAt(landing: Vector3): Vector3
+local function groundAt(landing: Vector3): Vector3?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local excluded: { Instance } = {}
@@ -154,7 +156,7 @@ local function groundAt(landing: Vector3): Vector3
 	end
 	params.FilterDescendantsInstances = excluded
 	local hit = workspace:Raycast(landing + Vector3.new(0, RAY_LIFT, 0), Vector3.new(0, -RAY_LENGTH, 0), params)
-	return if hit then hit.Position else landing
+	return if hit then hit.Position else nil
 end
 
 local function startTrip(player: Player, session: Session, from: BasePart, target: BasePart)
@@ -171,7 +173,11 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 
 	player:SetAttribute("Travelling", true)
 	root.Anchored = true
-	task.spawn(pcall, player.RequestStreamAroundAsync, player, landing, 3)
+	local streamed = false
+	task.spawn(function()
+		pcall(player.RequestStreamAroundAsync, player, landing, STREAM_TIMEOUT)
+		streamed = true
+	end)
 	Net.fire("Waystones.Go", player, target:GetAttribute("WaystoneId"), from.Position, landing, startAt)
 	Net.fireAll("Waystones.Burst", from.Position, "Depart")
 
@@ -189,6 +195,11 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 			return
 		end
 		local ground = groundAt(landing)
+		if not ground then
+			warn("[Waystones] no ground under landing", landing)
+			abortTrip(player)
+			return
+		end
 		local lift = humanoid.HipHeight + currentRoot.Size.Y / 2
 		local position = ground + Vector3.new(0, lift, 0)
 		character:PivotTo(CFrame.lookAt(position, position + target.CFrame.LookVector))
@@ -196,6 +207,11 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 	end)
 
 	task.delay(Rules.ASCENT + Rules.PAN + Rules.DESCENT, function()
+		-- A slow phone may not have the ground yet: stay anchored until the stream request returns.
+		local deadline = os.clock() + STREAM_GRACE
+		while not streamed and os.clock() < deadline do
+			task.wait(0.1)
+		end
 		if not alive() then
 			return
 		end
