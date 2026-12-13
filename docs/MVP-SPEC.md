@@ -29,6 +29,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
 | `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
+| `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -142,3 +143,59 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 - At 7 of 7: Player attribute `RuneAura = true`.
 - Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 17 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
 - A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
+
+## Waystones (2026-12-13): GTA-style fast travel
+
+Blockout prototype. Unlocks last for this session only (no saving). Friends are Roblox friends and Party members in this server; there is no in-game party system.
+
+### Shared data (`src/shared/Waystones.luau`, checked by `Waystones.spec.luau`)
+
+- Timings in seconds: `ASCENT` (three stepped rises), `PAN` (the aerial pan with a cloud wipe), `DESCENT` (three stepped drops), `SHIELD` (spawn shield after arrival). The server moves the character at `ASCENT + PAN / 2`, the middle of the cloud wipe.
+- Rules: `USE_RANGE` (studs from a stone to open it or travel from it), `COOLDOWN` (seconds between trips), `COMBAT_LOCK` (seconds after taking damage before a trip is allowed).
+- `Waystones.refusal(state): string?` is pure. It returns why a trip is refused, or nil. The state holds the target id, the player's unlocked set, the stone they stand at and its distance, now, the last trip, the last damage, alive and travelling.
+
+### Server (`src/server/Systems/Waystones`)
+
+- Each `Waystone` gets a server ProximityPrompt ("Waystone" / its `Label`, hold 0.3 s, distance 10).
+- Triggering the prompt checks that the player is alive and within `USE_RANGE`, then unlocks the stone for the player. The first time, the server fires `Waystones.Unlocked` to that player: `(label: string)`.
+- It then fires `Waystones.Open` to the player: `(fromId: string, stones: { {id, label, unlocked, position} }, events: { string }, friends: { {name, nearId} })`.
+- `events` are short lines from world state:
+  - the weather (`workspace.Weather` when not Clear)
+  - a fallen star (any `StarShard`, named by its nearest stone)
+  - the giant stirring (`workspace.GiantStirAt` ahead)
+- `friends` are the players in the server who are Roblox friends of the player (`IsFriendsWith`, cached per pair) or share a non-empty `PartyId`. Each comes with the id of the stone nearest their character.
+- `Waystones.Travel` (client to server): `(targetId: string)`. The check accepts only a string of at most 40 characters that names an existing stone.
+- The handler then runs `refusal`. A trip is allowed only when:
+  - the target is unlocked and is not the stone the player stands at
+  - the player stands within `USE_RANGE` of a stone they have unlocked
+  - `COOLDOWN` has passed
+  - the player has taken no damage in `COMBAT_LOCK` (the server watches Humanoid health drops itself)
+  - the player is alive and not already travelling
+- A refusal fires `Waystones.Refused` `(reason: string)` to the player.
+- When a trip is accepted, the server:
+  1. sets Player attribute `Travelling = true`
+  2. anchors the HumanoidRootPart on the server, so the player cannot fall, move or be hit while frozen
+  3. starts `RequestStreamAroundAsync(landing)`
+  4. fires `Waystones.Go` to the player: `(targetId, from: Vector3, to: Vector3, startAt: number)` (server time)
+  5. fires `Waystones.Burst` to all: `(position, "Depart")`
+- At `startAt + ASCENT + PAN / 2`, the server raycasts down at the landing, pivots the character onto the ground facing away from the stone, and fires `Waystones.Burst` `(position, "Arrive")`.
+- At the end of `DESCENT`, the server unanchors the character, gives a ForceField and Player attribute `SpawnShield` (the server time it ends) for `SHIELD` seconds, and clears `Travelling`.
+- If the player dies or leaves mid-trip, the server cleans up at once.
+- Cheats:
+  - The client sends only the target id; everything else is server state.
+  - A teleport exploiter can stand next to stones to unlock them. That only saves walking (nothing is rewarded), so it is accepted.
+  - The combat lock stops players from using a trip to escape a fight.
+
+### Client (`src/client/Systems/Waystones`)
+
+- `Waystones.Open` shows a Theme panel, built for phone size first, with:
+  - the stones: unlocked ones are buttons, locked ones show "Undiscovered"
+  - the event lines
+  - the friends list: each name and the stone they are near
+- Choosing a stone fires `Waystones.Travel`.
+- `Waystones.Go` turns controls off and sets the camera to Scriptable, then plays three stages:
+  1. Ascent: three quick rises, each with a shake and a whoosh, as the atmosphere thickens, ending in a bird's-eye view.
+  2. Pan: high above, from the start to the target, with a cloud wipe that covers the screen at its middle. The move and the streaming happen behind it.
+  3. Descent: three drops, the last one behind the shoulder at the landing. Before the last drop, it waits for the character to be near the landing (at most 3 s more).
+- After the descent, the camera and controls come back. If the character is removed mid-trip, they come back at once.
+- `Waystones.Burst` plays a rune ring, a light beam and a 3D sound at the position, for clients whose camera is within 300 studs.

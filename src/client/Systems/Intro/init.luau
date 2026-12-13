@@ -177,6 +177,12 @@ local function run()
 		if humanoid then
 			camera.CameraSubject = humanoid
 		end
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			-- Custom keeps the current look direction: hand over facing the vista and castle, not the anvil.
+			local look = root.CFrame.LookVector
+			camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 4, 0) - look * 12, root.Position + look * 40)
+		end
 		camera.CameraType = Enum.CameraType.Custom
 		if controls then
 			controls:Enable()
