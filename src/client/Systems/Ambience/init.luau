@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Palettes = require(script.Palettes)
+local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
 
 local Ambience = {}
@@ -173,6 +174,7 @@ function Ambience.start()
 	local clouds = ensure(workspace.Terrain, "Clouds", nil) :: Clouds
 
 	local camera = workspace.CurrentCamera :: Camera
+	Skyline.start()
 	local rainPart, rain = buildRain()
 	rainPart.Parent = camera
 	local nextStar = 0
@@ -239,6 +241,7 @@ function Ambience.start()
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
 		atmosphere.Color = look.atmoColor
+		Skyline.update(camera.CFrame.Position, look.outdoor)
 		atmosphere.Decay = look.decay
 		atmosphere.Glare = look.glare
 		colorGrade.TintColor = look.tint

@@ -19,6 +19,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `StarShard` | the shard part the server makes where a star lands | none | Starfall (client: glow, prompt hiding) |
 | `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
+| `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | none | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
 | `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
 | `FogBridge` | BasePart of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
 | `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |

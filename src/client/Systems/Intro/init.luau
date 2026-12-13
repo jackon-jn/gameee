@@ -18,6 +18,7 @@ local LINE = "Every story needs a reader. This one has waited a long time for yo
 local LINE_ANVIL = "Strike the anvil below. The sky decides what it becomes."
 local ANVIL_SECONDS = 3
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
+local HINT_RANGE = 250 -- studs from the first spawn; past this the forge hint goes away
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -207,6 +208,22 @@ local function showHint()
 	conn = Net.onClient("Forge.Begin", function()
 		conn:Disconnect()
 		screen:Destroy()
+	end)
+	-- A player who skips the forge and heads out into the Wilds no longer needs the hint.
+	task.spawn(function()
+		local start: Vector3? = nil
+		while screen.Parent do
+			local character = Players.LocalPlayer.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root and root:IsA("BasePart") then
+				start = start or root.Position
+				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE then
+					conn:Disconnect()
+					screen:Destroy()
+				end
+			end
+			task.wait(1)
+		end
 	end)
 end
 
