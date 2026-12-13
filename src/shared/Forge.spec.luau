@@ -24,10 +24,20 @@ return function()
 	-- Perfect strikes move a roll that is just past Uncommon into Rare.
 	local edge = (56 + 26 + 0.5) / 100
 	assert(Forge.roll(fixed(edge), 0, 0, 0).id == "Rare", "without bonus this roll is Rare")
-	local boosted = (56 + 26 - 0.5) / (56 + 26 + (12 + 5 + 1) * 1.75)
+	local boosted = (56 + 26 - 0.5) / (56 + 26 + (12 + 5 + 1) * 2.2)
 	assert(Forge.roll(fixed(boosted), 3, 0, 0).id == "Uncommon", "with bonus the pool total grows")
-	local boostedRare = (56 + 26 + 1) / (56 + 26 + (12 + 5 + 1) * 1.75)
+	local boostedRare = (56 + 26 + 1) / (56 + 26 + (12 + 5 + 1) * 2.2)
 	assert(Forge.roll(fixed(boostedRare), 3, 0, 0).id == "Rare", "bonus weights apply to Rare and up")
+
+	for _, value in { 0, 1 } do
+		local beats = Forge.beats(fixed(value))
+		assert(#beats == 3, "three beats")
+		assert(beats[1] >= 1.2 and beats[1] <= 1.6, "first beat in [1.2, 1.6]")
+		for i = 2, 3 do
+			local gap = beats[i] - beats[i - 1]
+			assert(gap >= 0.6 - 1e-9 and gap <= 1.0 + 1e-9, "gaps in [0.6, 1.0], increasing")
+		end
+	end
 
 	local ranks = 0
 	for i, rarity in Forge.RARITIES do

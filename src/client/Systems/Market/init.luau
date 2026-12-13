@@ -1,8 +1,9 @@
 --!strict
--- Market client: a "Browse" prompt on every stall and a catalogue panel (display only, no gold yet).
+-- Market client: a "Browse" prompt on every stall and a catalogue panel (display only, no gold yet, no prices).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 
 local MarketData = require(ReplicatedStorage.Shared.Market)
@@ -25,6 +26,9 @@ local function close()
 	end
 	open = nil
 	current.conn:Disconnect()
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(current.frame) then
+		GuiService.SelectedObject = nil
+	end
 	current.frame:Destroy()
 end
 
@@ -49,37 +53,6 @@ local function row(list: Instance, name: string, nameColor: Color3, text: string
 	divider.Parent = frame
 	frame.Parent = list
 	return frame
-end
-
-local function priceCell(parent: Frame, price: number)
-	local cell = Instance.new("Frame")
-	cell.AnchorPoint = Vector2.new(1, 0)
-	cell.BackgroundTransparency = 1
-	cell.Position = UDim2.fromScale(1, 0.05)
-	cell.Size = UDim2.fromScale(0.34, 0.4)
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 5)
-	layout.Parent = cell
-	local label =
-		Theme.label(cell, tostring(price), { size = 18, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Right })
-	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromScale(0, 1)
-	label.LayoutOrder = 1
-	local coin = Instance.new("Frame")
-	coin.BackgroundColor3 = Theme.GOLD
-	coin.BorderSizePixel = 0
-	coin.LayoutOrder = 2
-	coin.Size = UDim2.fromOffset(12, 12)
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0.5, 0)
-	round.Parent = coin
-	Theme.stroke(coin, Theme.PARCHMENT, 1, 0.4)
-	coin.Parent = cell
-	cell.Parent = parent
 end
 
 local function openStall(stall: BasePart)
@@ -112,17 +85,22 @@ local function openStall(stall: BasePart)
 	local keeper = Theme.label(panel, data.keeper, { size = 13, color = Theme.MUTED, alignY = Enum.TextYAlignment.Top })
 	keeper.Position = UDim2.fromScale(0, 0.14)
 	keeper.Size = UDim2.fromScale(0.7, 0.09)
+	local flavour =
+		Theme.label(panel, `"{data.line}"`, { size = 14, color = Theme.PARCHMENT, alignY = Enum.TextYAlignment.Top })
+	flavour.Position = UDim2.fromScale(0, 0.24)
+	flavour.Size = UDim2.fromScale(1, 0.1)
 	local closeButton = Theme.button(panel, "Close", 15)
 	closeButton.AnchorPoint = Vector2.new(1, 0)
 	closeButton.Position = UDim2.fromScale(1, 0)
 	closeButton.Size = UDim2.fromScale(0.22, 0.13)
+	closeButton.Selectable = true
 	closeButton.Activated:Connect(close)
 
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromScale(0, 0.26)
-	list.Size = UDim2.fromScale(1, 0.74)
+	list.Position = UDim2.fromScale(0, 0.36)
+	list.Size = UDim2.fromScale(1, 0.64)
 	list.ScrollBarThickness = 3
 	list.ScrollBarImageColor3 = Theme.GOLD
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -133,6 +111,7 @@ local function openStall(stall: BasePart)
 	list.Parent = panel
 
 	if id == "Curio" then
+		local weather = workspace:GetAttribute("Weather")
 		for i, mutation in Mutations.LIST do
 			local entry = row(list, mutation.id, mutation.color, `Forge during {mutation.condition}`, i)
 			local chance = Theme.label(
@@ -143,16 +122,20 @@ local function openStall(stall: BasePart)
 			chance.AnchorPoint = Vector2.new(1, 0)
 			chance.Position = UDim2.fromScale(1, 0.05)
 			chance.Size = UDim2.fromScale(0.3, 0.4)
+			if mutation.condition == weather then
+				local now = Theme.label(
+					entry,
+					"NOW",
+					{ size = 16, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Right }
+				)
+				now.AnchorPoint = Vector2.new(1, 0)
+				now.Position = UDim2.fromScale(1, 0.5)
+				now.Size = UDim2.fromScale(0.3, 0.4)
+			end
 		end
 	else
 		for i, item in data.items do
-			local entry = row(list, item.name, Theme.TEXT, item.text, i)
-			priceCell(entry, item.price)
-			local soon = Theme.button(entry, "Soon", 14)
-			Theme.disable(soon)
-			soon.AnchorPoint = Vector2.new(1, 1)
-			soon.Position = UDim2.new(1, 0, 1, -6)
-			soon.Size = UDim2.fromScale(0.26, 0.38)
+			row(list, item.name, Theme.TEXT, item.text, i)
 		end
 	end
 
@@ -164,6 +147,7 @@ local function openStall(stall: BasePart)
 		end
 	end)
 	open = { frame = panel, stall = stall, conn = conn }
+	GuiService.SelectedObject = closeButton
 end
 
 local function addPrompt(stall: Instance)

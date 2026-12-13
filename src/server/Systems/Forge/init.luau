@@ -15,6 +15,7 @@ local STRIKES_PER_SECOND = 6
 
 type Session = {
 	anvil: BasePart,
+	character: Model?,
 	beats: { number },
 	nextBeat: number,
 	perfects: number,
@@ -47,13 +48,17 @@ local function freeAnvil(anvil: BasePart)
 end
 
 -- Ends a session (result or cancel): frees the anvil and starts the player's cooldown.
-local function endSession(player: Player, session: Session)
+-- A session that ends without a result tells the player with Forge.Cancel.
+local function endSession(player: Player, session: Session, cancelled: boolean)
 	if sessions[player] ~= session then
 		return
 	end
 	sessions[player] = nil
 	cooldownUntil[player] = now() + Forge.COOLDOWN
 	freeAnvil(session.anvil)
+	if cancelled and player.Parent == Players then
+		Net.fire("Forge.Cancel", player, session.anvil)
+	end
 end
 
 local function nearAnvil(player: Player, anvil: BasePart): boolean
@@ -69,10 +74,11 @@ end
 local function resolve(player: Player, session: Session)
 	local valid = sessions[player] == session
 		and player.Parent == Players
+		and player.Character == session.character
 		and session.anvil:IsDescendantOf(workspace)
 		and nearAnvil(player, session.anvil)
 	if not valid then
-		endSession(player, session)
+		endSession(player, session, true)
 		return
 	end
 	local rarity, base = Forge.roll(roll, session.perfects, session.goods, pity[player] or 0)
@@ -86,7 +92,7 @@ local function resolve(player: Player, session: Session)
 		mutation = mutation,
 	})
 	print(`[Forge] {player.DisplayName} forged {mutation or ""} {rarity.id} {base}`)
-	endSession(player, session)
+	endSession(player, session, false)
 end
 
 local function begin(player: Player, anvil: BasePart)
@@ -94,12 +100,13 @@ local function begin(player: Player, anvil: BasePart)
 		return
 	end
 	local start = now()
-	local beats = {}
-	for _, offset in Forge.BEATS do
-		table.insert(beats, start + offset)
+	local beats = Forge.beats(roll)
+	for i, offset in beats do
+		beats[i] = start + offset
 	end
 	local session: Session = {
 		anvil = anvil,
+		character = player.Character,
 		beats = beats,
 		nextBeat = 1,
 		perfects = 0,
@@ -111,7 +118,9 @@ local function begin(player: Player, anvil: BasePart)
 	anvil:SetAttribute("Forger", player.DisplayName)
 	anvil:SetAttribute("ForgeUntil", resolveAt)
 	prompts[anvil].Enabled = false
-	Net.fire("Forge.Begin", player, anvil, beats)
+	-- pityLeft: forges before the guaranteed one; 0 means this forge is guaranteed Epic or better.
+	local pityLeft = math.max(0, Forge.PITY - 1 - (pity[player] or 0))
+	Net.fire("Forge.Begin", player, anvil, beats, pityLeft)
 	task.delay(resolveAt - now(), function()
 		if sessions[player] == session then
 			resolve(player, session)
@@ -120,7 +129,7 @@ local function begin(player: Player, anvil: BasePart)
 end
 
 local function setupAnvil(instance: Instance)
-	if not instance:IsA("BasePart") or prompts[instance] then
+	if not instance:IsA("BasePart") or prompts[instance] or instance:FindFirstChildOfClass("ProximityPrompt") then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -139,6 +148,19 @@ local function setupAnvil(instance: Instance)
 	end)
 end
 
+local function removeAnvil(instance: Instance)
+	local forger = if instance:IsA("BasePart") then busy[instance] else nil
+	local session = if forger then sessions[forger] else nil
+	if forger and session then
+		endSession(forger, session, true)
+	end
+	local prompt = prompts[instance :: BasePart]
+	if prompt then
+		prompt:Destroy()
+		prompts[instance :: BasePart] = nil
+	end
+end
+
 local function onStrike(player: Player)
 	local session = sessions[player]
 	if not session or session.nextBeat > #session.beats then
@@ -146,7 +168,16 @@ local function onStrike(player: Player)
 	end
 	-- shortcut: assumes GetNetworkPing is a round trip (the docs do not say); halve it, cap the credit.
 	local oneWay = math.clamp(player:GetNetworkPing() / 2, 0, MAX_PING_COMPENSATION)
-	local grade = Forge.grade(now() - oneWay - session.beats[session.nextBeat])
+	local at = now() - oneWay
+	-- A beat whose window has fully passed is a Miss, so skipping one never shifts the later grades.
+	while session.nextBeat <= #session.beats and at > session.beats[session.nextBeat] + Forge.GOOD do
+		session.nextBeat += 1
+		Net.fireAll("Forge.Spark", session.anvil, "Miss")
+	end
+	if session.nextBeat > #session.beats then
+		return
+	end
+	local grade = Forge.grade(at - session.beats[session.nextBeat])
 	session.nextBeat += 1
 	if grade == "Perfect" then
 		session.perfects += 1
@@ -159,7 +190,7 @@ end
 local ForgeSystem = {}
 
 function ForgeSystem.start()
-	for _, name in { "Forge.Begin", "Forge.Spark", "Forge.Result" } do
+	for _, name in { "Forge.Begin", "Forge.Spark", "Forge.Result", "Forge.Cancel" } do
 		Net.declare(name)
 	end
 	Net.on("Forge.Strike", {
@@ -172,14 +203,14 @@ function ForgeSystem.start()
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
 		if session then
-			sessions[player] = nil
-			freeAnvil(session.anvil)
+			endSession(player, session, true)
 		end
 		pity[player] = nil
 		cooldownUntil[player] = nil
 	end)
 
 	CollectionService:GetInstanceAddedSignal(ANVIL_TAG):Connect(setupAnvil)
+	CollectionService:GetInstanceRemovedSignal(ANVIL_TAG):Connect(removeAnvil)
 	for _, instance in CollectionService:GetTagged(ANVIL_TAG) do
 		setupAnvil(instance)
 	end

@@ -1,6 +1,7 @@
 --!strict
 -- Top-centre toasts, plus a top-right chip with time of day, weather and the next-weather countdown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -121,6 +122,9 @@ end
 
 local function formatCountdown(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
+	if seconds >= 3600 then
+		return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+	end
 	return string.format("%02d:%02d", seconds // 60, seconds % 60)
 end
 
@@ -159,7 +163,7 @@ local function buildChip(): (TextLabel, TextLabel, TextLabel)
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(1, 0)
 	chip.Position = UDim2.new(1, -8, 0, 8)
-	chip.Size = UDim2.fromOffset(190, 66)
+	chip.Size = UDim2.fromOffset(240, 76)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
@@ -174,7 +178,25 @@ local function buildChip(): (TextLabel, TextLabel, TextLabel)
 		label.LayoutOrder = order
 		return label
 	end
-	return row("", 16, Theme.PARCHMENT, 1), row("", 13, Theme.TEXT, 2), row("", 13, Theme.GOLD, 3)
+	return row("", 16, Theme.PARCHMENT, 1), row("", 16, Theme.TEXT, 2), row("", 16, Theme.GOLD, 3)
+end
+
+-- Toast for a weather that is active now or has just begun.
+local function announceWeather(id: string)
+	local info = WorldClock.WEATHER[id]
+	local mutation = mutationFor(id)
+	local body = if mutation then `Forge now: {math.round(mutation.chance * 100)}% {mutation.id}` else nil
+	if info and info.rare then
+		Banners.toast(string.upper(info.name), body, Theme.GOLD, true)
+	else
+		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil)
+	end
+end
+
+local function announceNight()
+	local mutation = mutationFor("Night")
+	local body = if mutation then `{string.lower(mutation.id)} forges may carry a mutation` else nil
+	Banners.toast("Night falls", body, Theme.PARCHMENT)
 end
 
 local started = false
@@ -202,14 +224,7 @@ function Banners.start()
 		if id == "Clear" or quiet() then
 			return
 		end
-		local info = WorldClock.WEATHER[id]
-		local mutation = mutationFor(id)
-		local body = if mutation then `Forge now: {math.round(mutation.chance * 100)}% {mutation.id}` else nil
-		if info and info.rare then
-			Banners.toast(string.upper(info.name), body, Theme.GOLD, true)
-		else
-			Banners.toast(weatherName(id), body, if mutation then mutation.color else nil)
-		end
+		announceWeather(id)
 	end)
 
 	workspace:GetAttributeChangedSignal("NextWeather"):Connect(function()
@@ -225,9 +240,41 @@ function Banners.start()
 		end)
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	-- Once the intro ends, say what the world is like right now (once).
+	local player = Players.LocalPlayer
+	local function announceNow()
 		local cycleStart = workspace:GetAttribute("CycleStart")
+		if type(cycleStart) == "number" then
+			local _, isNight = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+			if isNight then
+				announceNight()
+			end
+		end
+		local id = currentWeather()
+		if id ~= "Clear" then
+			announceWeather(id)
+		end
+	end
+	if player:GetAttribute("IntroDone") then
+		announceNow()
+	else
+		local waiting: RBXScriptConnection
+		waiting = player:GetAttributeChangedSignal("IntroDone"):Connect(function()
+			if player:GetAttribute("IntroDone") then
+				waiting:Disconnect()
+				announceNow()
+			end
+		end)
+	end
+
+	local lastSecond = -1
+	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
+		if math.floor(now) == lastSecond then -- chip text changes once a second
+			return
+		end
+		lastSecond = math.floor(now)
+		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
 			local clockTime, isNight = WorldClock.phaseAt(now - cycleStart)
 			local hours = math.floor(clockTime)
@@ -235,7 +282,7 @@ function Banners.start()
 			timeLabel.Text = string.format("%s  %02d:%02d", phaseName(clockTime, isNight), hours, minutes)
 			if wasNight ~= nil and wasNight ~= isNight and not quiet() then
 				if isNight then
-					Banners.toast("Night falls", "Stronger things walk the meadow", Theme.PARCHMENT)
+					announceNight()
 				else
 					Banners.toast("Day breaks", nil, Theme.PARCHMENT)
 				end
@@ -246,7 +293,7 @@ function Banners.start()
 		local nextId = workspace:GetAttribute("NextWeather")
 		local nextAt = workspace:GetAttribute("NextWeatherAt")
 		local info = if type(nextId) == "string" then WorldClock.WEATHER[nextId] else nil
-		if info and type(nextAt) == "number" and nextAt > now and (info.rare or nextAt - now < 120) then
+		if info and type(nextAt) == "number" and nextAt > now then
 			nextLabel.Text = `{info.name} in {formatCountdown(nextAt - now)}`
 		else
 			nextLabel.Text = ""

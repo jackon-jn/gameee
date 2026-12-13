@@ -4,7 +4,7 @@ local Market = require(script.Parent.Market)
 
 return function()
 	for id, stall in Market.STALLS do
-		assert(#stall.title > 0 and #stall.keeper > 0, `{id} has a title and a keeper`)
+		assert(#stall.title > 0 and #stall.keeper > 0 and #stall.line > 0, `{id} has a title, keeper and line`)
 		local names: { [string]: boolean } = {}
 		for _, item in stall.items do
 			assert(not names[item.name], `{id}: {item.name} is listed once`)

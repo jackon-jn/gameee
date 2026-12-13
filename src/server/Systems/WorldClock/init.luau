@@ -49,6 +49,16 @@ local function startWeather(id: string, at: number)
 	nextLightningAt = at + rng:NextNumber(Clock.LIGHTNING_MIN, Clock.LIGHTNING_MAX)
 end
 
+local function weatherCentre(): Vector3
+	local centre = CollectionService:GetTagged("WeatherCentre")[1]
+	if centre and centre:IsA("BasePart") then
+		return centre.Position
+	elseif centre and centre:IsA("Model") then
+		return centre:GetPivot().Position
+	end
+	return Vector3.zero
+end
+
 local function strikeLightning(at: number)
 	local position: Vector3
 	local rods = {}
@@ -64,7 +74,7 @@ local function strikeLightning(at: number)
 	else
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local distance = GROUND_RADIUS * math.sqrt(rng:NextNumber())
-		position = Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+		position = weatherCentre() + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 	end
 	Net.fireAll("World.Lightning", position)
 end

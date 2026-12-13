@@ -16,6 +16,7 @@ local TELEGRAPH_RADIUS = 10
 local TELEGRAPH_TIME = 1.2
 local COUNTER_DAMAGE = 12
 local DPS_TICK = 0.5
+local COUNTER_FLOOR = 0.25 -- the counter never takes a player below this share of MaxHealth
 
 local watched: { [Model]: boolean } = {}
 
@@ -49,23 +50,29 @@ local function hitPlayer(dummy: Model, player: Player, character: Model)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	local damage = math.min(COUNTER_DAMAGE, humanoid.Health - COUNTER_FLOOR * humanoid.MaxHealth)
+	if damage <= 0 then
+		return
+	end
 	local combatModule = script.Parent:FindFirstChild("Combat")
 	if combatModule then
 		local ok, combat = pcall(require, combatModule)
 		if ok and type(combat) == "table" and type(combat.enemyHit) == "function" then
-			local okHit, _, avoided = pcall(combat.enemyHit, dummy, character, COUNTER_DAMAGE)
+			local okHit, _, avoided = pcall(combat.enemyHit, dummy, character, damage)
 			if okHit and avoided then
 				Net.fire("TrainingYard.Dodged", player, avoided)
 			end
 			return
 		end
 	end
-	humanoid:TakeDamage(COUNTER_DAMAGE)
+	humanoid:TakeDamage(damage)
 end
 
 local function runCounter(dummy: Model)
+	local nextAt = now() + COUNTER_PERIOD
 	while dummy:IsDescendantOf(workspace) do
-		task.wait(COUNTER_PERIOD)
+		task.wait(math.max(0, nextAt - now()))
+		nextAt += COUNTER_PERIOD -- start to start, not wait plus telegraph
 		local root = rootOf(dummy)
 		if not root or next(playersNear(root.Position, COUNTER_RANGE)) == nil then
 			continue
@@ -84,7 +91,9 @@ local function runCounter(dummy: Model)
 			hitPlayer(dummy, player, character)
 		end
 		for player in inside do
-			if not hit[player] and player.Parent == Players then
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not hit[player] and player.Parent == Players and humanoid and humanoid.Health > 0 then
 				Net.fire("TrainingYard.Dodged", player, "Dodge")
 			end
 		end
@@ -103,6 +112,11 @@ local function setup(instance: Instance)
 	humanoid.MaxHealth = DUMMY_HEALTH
 	humanoid.Health = DUMMY_HEALTH
 	humanoid.BreakJointsOnDeath = false
+	for _, part in instance:GetDescendants() do
+		if part:IsA("BasePart") and not part.Anchored and part:CanSetNetworkOwnership() then
+			part:SetNetworkOwner(nil)
+		end
+	end
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 
 	local drops: { { at: number, amount: number } } = {}

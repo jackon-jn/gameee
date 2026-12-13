@@ -2,8 +2,10 @@
 -- Opening cinematic on every join: fall into the book, page flash, vista, one narrator line, then hand control back.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Net = require(ReplicatedStorage.Shared.Net)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Intro = {}
@@ -13,6 +15,9 @@ local FALL_SECONDS = 2.6
 local DOLLY_SECONDS = 3.4
 local DOLLY_DISTANCE = 10
 local LINE = "Every story needs a reader. This one has waited a long time for you."
+local LINE_ANVIL = "Strike the anvil below. The sky decides what it becomes."
+local ANVIL_SECONDS = 3
+local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -53,8 +58,12 @@ local function run()
 		end
 
 		local screen = Theme.screen("Intro", 50)
-		screen.IgnoreGuiInset = true
+		screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- Skip and the line stay out of notches
 		gui = screen
+		-- The page flash covers the whole screen, so it lives in its own ungapped gui.
+		local flashGui = Theme.screen("IntroFlash", 49)
+		flashGui.ScreenInsets = Enum.ScreenInsets.None
+		flashGui.Parent = screen
 
 		local flash = Instance.new("Frame")
 		flash.Name = "Flash"
@@ -63,7 +72,7 @@ local function run()
 		flash.BorderSizePixel = 0
 		flash.Size = UDim2.fromScale(1, 1)
 		flash.ZIndex = 1
-		flash.Parent = screen
+		flash.Parent = flashGui
 
 		local skip = Theme.button(screen, "Skip", 16)
 		skip.AnchorPoint = Vector2.new(1, 1)
@@ -114,18 +123,44 @@ local function run()
 			{ CFrame = steps[3].CFrame * CFrame.new(0, 0, -DOLLY_DISTANCE) }
 		)
 		dolly:Play()
-		line.Text = LINE
-		local count = utf8.len(LINE) or #LINE
-		local perChar = (DOLLY_SECONDS - 0.4) / count
-		for i = 1, count do
-			if skipped then
+		-- Types `text` over `seconds`, then holds for 0.5 s.
+		local function say(text: string, seconds: number)
+			line.Text = text
+			local count = utf8.len(text) or #text
+			local perChar = seconds / count
+			for i = 1, count do
+				if skipped then
+					break
+				end
+				line.MaxVisibleGraphemes = i
+				task.wait(perChar)
+			end
+			hold(0.5)
+		end
+		say(LINE, DOLLY_SECONDS - 0.4)
+		dolly:Cancel()
+		if skipped then
+			return nil
+		end
+
+		-- Last shot: the anvil.
+		local anvil: BasePart? = nil
+		for _, instance in CollectionService:GetTagged("ForgeAnvil") do
+			if instance:IsA("BasePart") then
+				anvil = instance
 				break
 			end
-			line.MaxVisibleGraphemes = i
-			task.wait(perChar)
 		end
-		hold(0.5 + (DOLLY_SECONDS - 0.4) - count * perChar)
-		dolly:Cancel()
+		if anvil then
+			local target = anvil.Position
+			TweenService:Create(
+				camera,
+				TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+				{ CFrame = CFrame.lookAt(target + ANVIL_OFFSET, target) }
+			):Play()
+		end
+		line.MaxVisibleGraphemes = 0
+		say(LINE_ANVIL, ANVIL_SECONDS)
 		return nil
 	end)
 	if not ok then
@@ -149,8 +184,30 @@ local function run()
 	end)
 end
 
+-- Small persistent hint until the local player's first forge starts (Forge.Begin goes only to the forger).
+local function showHint()
+	local screen = Theme.screen("ForgeHint", 10)
+	local panel = Theme.panel(screen, "Hint")
+	panel.AnchorPoint = Vector2.new(0.5, 1)
+	panel.Position = UDim2.new(0.5, 0, 1, -72)
+	panel.Size = UDim2.fromOffset(250, 32)
+	local text = Theme.label(
+		panel,
+		"Forge at the plaza anvil",
+		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
+	text.Size = UDim2.fromScale(1, 1)
+	local conn: RBXScriptConnection
+	conn = Net.onClient("Forge.Begin", function()
+		conn:Disconnect()
+		screen:Destroy()
+	end)
+end
+
 function Intro.start()
 	run()
+	showHint()
+	Players.LocalPlayer:SetAttribute("IntroDone", true) -- Banners waits for this
 end
 
 return Intro

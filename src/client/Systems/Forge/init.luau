@@ -1,6 +1,7 @@
 --!strict
 -- Forge client: timing panel with closing rings, spark bursts, "is forging" tags and the floating result.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,6 +26,13 @@ local GRADE_COLORS: { [string]: Color3 } = {
 	Miss = Theme.EMBER,
 }
 local SPARK_COUNT: { [string]: number } = { Perfect = 40, Good = 22, Miss = 7 }
+local CLIMB_SECONDS = 1.5 -- local rarity climb before the result lands
+local HOLD_SECONDS = 0.6 -- extra beat on Epic and better
+local MUTATION_SECONDS = 0.7 -- mutation name comes after the rarity
+local BIG_RANK = 4 -- Epic: hold, camera shake and light pillar
+local TOAST_RANK = 5 -- Legendary is announced to the whole server
+local MUTATION_TOAST_RANK = 3 -- a mutation on Rare or better is announced too
+local GRADE_MAX_AGE = 10 -- seconds a Spark grade stays valid for the pips
 
 type Panel = {
 	anvil: BasePart,
@@ -41,12 +49,16 @@ local panel: Panel? = nil
 local context: InputContext? = nil
 local panelToken = 0
 local lastStrike = 0
+local displayTemplate: Instance? = nil
+local displays: { [BasePart]: Model } = {}
+local grades: { [BasePart]: { { grade: string, at: number } } } = {}
 
 local function ensureGui(): ScreenGui
 	if gui and gui.Parent then
 		return gui
 	end
 	local screen = Theme.screen("Forge", 10)
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui = screen
 	return screen
 end
@@ -78,7 +90,7 @@ local function strike()
 	end
 end
 
--- Keyboard and gamepad strike through the Input Action System; the on-screen button uses Activated.
+-- Gamepad strike through the Input Action System; mouse and touch use the on-screen button's Activated.
 local function ensureInput()
 	if context then
 		return
@@ -90,7 +102,7 @@ local function ensureInput()
 	local action = Instance.new("InputAction")
 	action.Name = "Strike"
 	action.Type = Enum.InputActionType.Bool
-	for _, key in { Enum.KeyCode.Space, Enum.KeyCode.ButtonR2 } do
+	for _, key in { Enum.KeyCode.ButtonR2 } do -- not Space: it would also jump
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = key
 		binding.Parent = action
@@ -115,9 +127,10 @@ local function ring(parent: Instance, thickness: number, color: Color3): Frame
 	return frame
 end
 
-function Forge.Begin(anvil: BasePart, beats: { number })
+function Forge.Begin(anvil: BasePart, beats: { number }, pityLeft: number?)
 	closePanel()
 	ensureInput()
+	grades[anvil] = nil
 	panelToken += 1
 	local token = panelToken
 
@@ -126,7 +139,7 @@ function Forge.Begin(anvil: BasePart, beats: { number })
 	frame.Position = UDim2.new(0.5, 0, 1, -16)
 	frame.Size = UDim2.fromScale(0.46, 0.3)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(300, 130)
+	limit.MinSize = Vector2.new(300, 150)
 	limit.MaxSize = Vector2.new(460, 170)
 	limit.Parent = frame
 
@@ -138,6 +151,19 @@ function Forge.Begin(anvil: BasePart, beats: { number })
 	})
 	header.Position = UDim2.fromScale(0, 0.02)
 	header.Size = UDim2.fromScale(1, 0.18)
+	if pityLeft then
+		local rank = ForgeRules.ANNOUNCE_RANK -- the rank the pity guarantee gives (Forge.roll)
+		local pityRarity = ForgeRules.RARITIES[rank]
+		local what = if pityRarity and pityRarity.rank == rank then `{pityRarity.id}+` else "Guaranteed"
+		local pity = Theme.label(frame, `{what} in {math.max(0, math.floor(pityLeft))}`, {
+			size = Theme.TEXT_SMALL,
+			color = Theme.GOLD,
+			alignX = Enum.TextXAlignment.Center,
+		})
+		pity.AnchorPoint = Vector2.new(0.5, 1)
+		pity.Position = UDim2.new(0.5, 0, 0, -2)
+		pity.Size = UDim2.new(1, 0, 0, 18)
+	end
 
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
@@ -172,6 +198,9 @@ function Forge.Begin(anvil: BasePart, beats: { number })
 	button.AnchorPoint = Vector2.new(0.5, 1)
 	button.Position = UDim2.fromScale(0.5, 0.96)
 	button.Size = UDim2.fromScale(0.5, 0.27)
+	local buttonLimit = Instance.new("UISizeConstraint")
+	buttonLimit.MinSize = Vector2.new(96, 48) -- phone touch target
+	buttonLimit.Parent = button
 	button.Activated:Connect(strike)
 
 	local conn = RunService.RenderStepped:Connect(function()
@@ -228,18 +257,124 @@ function Forge.Spark(anvil: BasePart, grade: string)
 	TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()
 	Debris:AddItem(attachment, 1.5)
 
+	local list = grades[anvil] or {}
+	grades[anvil] = list
+	table.insert(list, { grade = grade, at = os.clock() })
 	if panel and panel.anvil == anvil then
 		panel.header.Text = grade
 		panel.header.TextColor3 = color
 	end
 end
 
-local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.Rarity)
-	local started = os.clock()
-	local assets = ReplicatedStorage:WaitForChild("Assets", 5)
-	local template = if assets
-		then assets:WaitForChild("ForgeDisplay", math.max(0.1, 5 - (os.clock() - started)))
-		else nil
+local function localPlayerUserId(): number
+	return Players.LocalPlayer.UserId
+end
+
+-- Seconds the local reveal takes before the result is fully shown.
+local function revealSeconds(rank: number, hasMutation: boolean): number
+	return CLIMB_SECONDS
+		+ (if rank >= BIG_RANK then HOLD_SECONDS else 0)
+		+ (if hasMutation then MUTATION_SECONDS else 0)
+end
+
+local function pipDot(parent: Instance, grade: string)
+	local color = GRADE_COLORS[grade] or Theme.EMBER
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(12, 12)
+	dot.BorderSizePixel = 0
+	dot.BackgroundColor3 = color
+	dot.BackgroundTransparency = if grade == "Miss" then 1 else 0 -- Perfect filled, Good half, Miss empty
+	if grade == "Good" then
+		local half = Instance.new("UIGradient")
+		half.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(0.501, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		half.Parent = dot
+	end
+	Theme.corner(dot, 6)
+	Theme.stroke(dot, color, 1, 0)
+	dot.Parent = parent
+end
+
+local function recentGrades(anvil: BasePart): { string }
+	local out: { string } = {}
+	local list = grades[anvil]
+	grades[anvil] = nil
+	if list then
+		local now = os.clock()
+		for _, entry in list do
+			if now - entry.at <= GRADE_MAX_AGE then
+				table.insert(out, entry.grade)
+			end
+		end
+	end
+	while #out > 3 do
+		table.remove(out, 1)
+	end
+	return out
+end
+
+-- Tall thin neon pillar plus light at the anvil, fading out over about 2 s.
+local function lightPillar(anvil: BasePart, color: Color3)
+	local pillar = Instance.new("Part")
+	pillar.Shape = Enum.PartType.Cylinder
+	pillar.Size = Vector3.new(40, 1.2, 1.2)
+	pillar.CFrame = CFrame.new(anvil.Position + Vector3.new(0, 20, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	pillar.Anchored = true
+	pillar.CanCollide = false
+	pillar.CanQuery = false
+	pillar.CanTouch = false
+	pillar.CastShadow = false
+	pillar.Material = Enum.Material.Neon
+	pillar.Color = color
+	pillar.Transparency = 0.2
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 30
+	light.Brightness = 4
+	light.Parent = pillar
+	pillar.Parent = workspace
+	local info = TweenInfo.new(2)
+	TweenService:Create(pillar, info, { Transparency = 1 }):Play()
+	TweenService:Create(light, info, { Brightness = 0 }):Play()
+	Debris:AddItem(pillar, 2.2)
+end
+
+-- A few frames of camera offset, applied after the camera script each frame and then unbound.
+local function shakeCamera()
+	local t0 = os.clock()
+	local name = "ForgeShake"
+	RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, function()
+		local camera = workspace.CurrentCamera
+		local t = os.clock() - t0
+		if t > 0.35 or not camera then
+			RunService:UnbindFromRenderStep(name)
+			return
+		end
+		local power = 0.35 * (1 - t / 0.35)
+		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * power, (math.random() - 0.5) * power, 0)
+	end)
+end
+
+local function getTemplate(): Instance?
+	if displayTemplate and displayTemplate.Parent then
+		return displayTemplate
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	displayTemplate = if assets then assets:FindFirstChild("ForgeDisplay") else nil
+	return displayTemplate
+end
+
+local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.Rarity, climb: boolean)
+	local previous = displays[anvil]
+	if previous then
+		displays[anvil] = nil
+		previous:Destroy()
+	end
+	local template = getTemplate()
 	local model: Model
 	if template and template:IsA("Model") then
 		model = template:Clone()
@@ -265,50 +400,137 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 			part.CanTouch = false
 		end
 	end
-	local blade = model:FindFirstChild("Blade", true)
-	if blade and blade:IsA("BasePart") then
-		blade.Color = rarity.color
-	end
 	local mutation = if result.mutation then Mutations.get(result.mutation) else nil
-	if mutation then
+	local bladePart = model:FindFirstChild("Blade", true)
+
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(280, 70)
+	tag.StudsOffset = Vector3.new(0, 2.6, 0)
+	tag.MaxDistance = 120
+	tag.Adornee = primary
+	local base = `{result.rarity} {result.base}`
+	local top =
+		Theme.label(tag, base, { size = 20, title = true, color = rarity.color, alignX = Enum.TextXAlignment.Center })
+	top.Size = UDim2.fromScale(1, 0.4)
+	local bottom = Theme.label(
+		tag,
+		`forged by {result.name}`,
+		{ size = 14, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center }
+	)
+	bottom.Position = UDim2.fromScale(0, 0.4)
+	bottom.Size = UDim2.fromScale(1, 0.3)
+	local pips = Instance.new("Frame")
+	pips.BackgroundTransparency = 1
+	pips.Position = UDim2.fromScale(0, 0.72)
+	pips.Size = UDim2.fromScale(1, 0.28)
+	local pipLayout = Instance.new("UIListLayout")
+	pipLayout.FillDirection = Enum.FillDirection.Horizontal
+	pipLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	pipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	pipLayout.Padding = UDim.new(0, 6)
+	pipLayout.Parent = pips
+	local strikes = recentGrades(anvil)
+	for i = 1, 3 do
+		pipDot(pips, strikes[i] or "Miss")
+	end
+	pips.Parent = tag
+	tag.Parent = model
+
+	-- Everything the result shows once it has landed (the climb ends here; others see it at once).
+	local function land()
+		if bladePart and bladePart:IsA("BasePart") then
+			bladePart.Color = rarity.color
+		end
+		top.Text = base
+		top.TextColor3 = rarity.color
+	end
+	local function revealMutation()
+		if not mutation or not result.mutation then
+			return
+		end
 		local highlight = Instance.new("Highlight")
 		highlight.Adornee = model
 		highlight.OutlineColor = mutation.color
 		highlight.FillTransparency = 1
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 		highlight.Parent = model
+		top.Text = `{result.mutation} {base}`
+		top.TextColor3 = mutation.color
+	end
+	local lifetime = ForgeRules.DISPLAY_SECONDS
+	if climb then
+		lifetime += revealSeconds(rarity.rank, mutation ~= nil)
+		-- Cycle Common upward, slowing down, and land on the real rarity.
+		local steps = math.max(rarity.rank, 1)
+		local delays: { number } = {}
+		local total = 0
+		for i = 1, steps do
+			delays[i] = 1 + (i - 1) * 0.8
+			total += delays[i]
+		end
+		top.Text = ForgeRules.RARITIES[1].id
+		top.TextColor3 = ForgeRules.RARITIES[1].color
+		task.spawn(function()
+			for i = 1, steps do
+				local step = ForgeRules.RARITIES[i]
+				if step then
+					top.Text = step.id
+					top.TextColor3 = step.color
+				end
+				task.wait(delays[i] / total * CLIMB_SECONDS)
+				if not model.Parent then
+					return
+				end
+			end
+			land()
+			if rarity.rank >= BIG_RANK then
+				shakeCamera()
+				lightPillar(anvil, rarity.color)
+				task.wait(HOLD_SECONDS)
+			end
+			if model.Parent then
+				revealMutation()
+			end
+		end)
+	else
+		land()
+		revealMutation()
 	end
 
-	local tag = Instance.new("BillboardGui")
-	tag.Size = UDim2.fromOffset(280, 48)
-	tag.StudsOffset = Vector3.new(0, 2.6, 0)
-	tag.MaxDistance = 120
-	tag.Adornee = primary
-	local name = `{if result.mutation then result.mutation .. " " else ""}{result.rarity} {result.base}`
-	local top =
-		Theme.label(tag, name, { size = 20, title = true, color = rarity.color, alignX = Enum.TextXAlignment.Center })
-	top.Size = UDim2.fromScale(1, 0.55)
-	local bottom = Theme.label(
-		tag,
-		`forged by {result.name}`,
-		{ size = 14, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center }
-	)
-	bottom.Position = UDim2.fromScale(0, 0.55)
-	bottom.Size = UDim2.fromScale(1, 0.45)
-	tag.Parent = model
-
 	model.Parent = workspace
+	displays[anvil] = model
 	local t0 = os.clock()
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - t0
-		if t > ForgeRules.DISPLAY_SECONDS or not anvil.Parent or not model.Parent then
+		if t > lifetime or not anvil.Parent or not model.Parent then
 			conn:Disconnect()
+			if displays[anvil] == model then
+				displays[anvil] = nil
+			end
 			model:Destroy()
 			return
 		end
 		local pos = anvil.Position + Vector3.new(0, 4 + math.sin(t * 2.2) * 0.4, 0)
 		model:PivotTo(CFrame.new(pos) * CFrame.Angles(0, t * 1.6, 0))
+	end)
+end
+
+-- Local only: the anvil's prompt reads "Cooling..." until the server cooldown is over.
+local function coolPrompt(anvil: BasePart)
+	local prompt = anvil:FindFirstChildOfClass("ProximityPrompt")
+	if not prompt then
+		return
+	end
+	local actionText = if prompt.ActionText == "Cooling..." then "Forge" else prompt.ActionText
+	prompt.ActionText = "Cooling..."
+	prompt.Enabled = false
+	task.delay(ForgeRules.COOLDOWN, function()
+		if prompt.Parent then
+			prompt.ActionText = actionText
+			local forger = anvil:GetAttribute("Forger")
+			prompt.Enabled = not (type(forger) == "string" and forger ~= "")
+		end
 	end)
 end
 
@@ -320,12 +542,26 @@ function Forge.Result(anvil: BasePart, result: Result)
 	if panel and panel.anvil == anvil then
 		closePanel()
 	end
-	task.spawn(showDisplay, anvil, result, rarity)
+	local isLocal = result.userId == localPlayerUserId()
+	task.spawn(showDisplay, anvil, result, rarity, isLocal)
 	local mutation = if result.mutation then Mutations.get(result.mutation) else nil
-	if rarity.rank >= ForgeRules.ANNOUNCE_RANK or mutation then
-		local title = `{if result.mutation then result.mutation .. " " else ""}{result.rarity} {result.base}`
-		Banners.toast(title, `forged by {result.name}`, if mutation then mutation.color else rarity.color)
+	if isLocal then
+		coolPrompt(anvil)
 	end
+	if rarity.rank >= TOAST_RANK or (mutation and rarity.rank >= MUTATION_TOAST_RANK) then
+		local title = `{if result.mutation then result.mutation .. " " else ""}{result.rarity} {result.base}`
+		-- The forger sees the toast after the reveal, so it does not spoil the climb.
+		task.delay(if isLocal then revealSeconds(rarity.rank, mutation ~= nil) else 0, function()
+			Banners.toast(title, `forged by {result.name}`, if mutation then mutation.color else rarity.color)
+		end)
+	end
+end
+
+-- The session ended without a result: close the panel and tell the player.
+function Forge.Cancel(anvil: BasePart)
+	grades[anvil] = nil
+	closePanel()
+	Banners.toast("The forge went cold.", nil, Theme.MUTED)
 end
 
 local function watchAnvil(anvil: Instance)
@@ -364,8 +600,12 @@ function Forge.start()
 		watchAnvil(anvil)
 	end
 	CollectionService:GetInstanceAddedSignal("ForgeAnvil"):Connect(watchAnvil)
+	task.spawn(function() -- look the display model up once, off the result path
+		local assets = ReplicatedStorage:WaitForChild("Assets", 10)
+		displayTemplate = if assets then assets:WaitForChild("ForgeDisplay", 10) else nil
+	end)
 
-	Net.onClient("Forge.Begin", function(anvil: any, beats: any)
+	Net.onClient("Forge.Begin", function(anvil: any, beats: any, pityLeft: any)
 		if typeof(anvil) ~= "Instance" or not anvil:IsA("BasePart") or type(beats) ~= "table" then
 			return
 		end
@@ -376,12 +616,17 @@ function Forge.start()
 			end
 		end
 		if #clean > 0 then
-			Forge.Begin(anvil, clean)
+			Forge.Begin(anvil, clean, if type(pityLeft) == "number" then pityLeft else nil)
 		end
 	end)
 	Net.onClient("Forge.Spark", function(anvil: any, grade: any)
 		if typeof(anvil) == "Instance" and anvil:IsA("BasePart") and type(grade) == "string" then
 			Forge.Spark(anvil, grade)
+		end
+	end)
+	Net.onClient("Forge.Cancel", function(anvil: any)
+		if typeof(anvil) == "Instance" and anvil:IsA("BasePart") then
+			Forge.Cancel(anvil)
 		end
 	end)
 	Net.onClient("Forge.Result", function(anvil: any, result: any)
