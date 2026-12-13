@@ -11,6 +11,7 @@ local ForgeRules = require(ReplicatedStorage.Shared.Forge)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Forge = {}
@@ -33,6 +34,8 @@ local BIG_RANK = 4 -- Epic: hold, camera shake and light pillar
 local TOAST_RANK = 5 -- Legendary is announced to the whole server
 local MUTATION_TOAST_RANK = 3 -- a mutation on Rare or better is announced too
 local GRADE_MAX_AGE = 10 -- seconds a Spark grade stays valid for the pips
+local SHAKE_RANGE = 30 -- studs from the anvil within which the camera shakes
+local RING_POINTS = 6 -- mutation ring emitters around the floating display
 
 type Panel = {
 	anvil: BasePart,
@@ -231,6 +234,7 @@ function Forge.Begin(anvil: BasePart, beats: { number }, pityLeft: number?)
 end
 
 function Forge.Spark(anvil: BasePart, grade: string)
+	Sounds.play(if grade == "Miss" then "AnvilMiss" else "Anvil", anvil)
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(0, anvil.Size.Y / 2 + 0.2, 0)
 	local color = GRADE_COLORS[grade] or Theme.EMBER
@@ -359,6 +363,86 @@ local function shakeCamera()
 	end)
 end
 
+-- Dark ink splash plus gold motes at the anvil (one Emit each, under 60 particles).
+local function inkBurst(anvil: BasePart)
+	local attachment = Instance.new("Attachment")
+	attachment.Position = Vector3.new(0, anvil.Size.Y / 2 + 0.2, 0)
+	local layers: { { color: Color3, count: number, size: number, glow: boolean } } = {
+		{ color = Theme.INK, count = 30, size = 0.9, glow = false },
+		{ color = Theme.GOLD, count = 20, size = 0.4, glow = true },
+	}
+	for _, layer in layers do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = SPARK_TEXTURE
+		emitter.Rate = 0
+		emitter.Enabled = false
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.SpreadAngle = Vector2.new(60, 60)
+		emitter.Speed = NumberRange.new(8, 20)
+		emitter.Lifetime = NumberRange.new(0.8, 1.6)
+		emitter.Acceleration = Vector3.new(0, -12, 0)
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, layer.size),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		emitter.LightEmission = if layer.glow then 1 else 0
+		emitter.Color = ColorSequence.new(layer.color)
+		emitter.Parent = attachment
+		emitter:Emit(layer.count)
+	end
+	attachment.Parent = anvil
+	Debris:AddItem(attachment, 2)
+end
+
+-- What every client sees and hears for an Epic-or-better result at the anvil.
+local function bigMoment(anvil: BasePart, color: Color3)
+	lightPillar(anvil, color)
+	inkBurst(anvil)
+	Sounds.play("Bell", anvil)
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - anvil.Position).Magnitude <= SHAKE_RANGE then
+		shakeCamera()
+	end
+end
+
+-- Colours the display model's blade; Finest reuses it for the plinth items.
+function Forge.tint(model: Model, color: Color3)
+	local blade = model:FindFirstChild("Blade", true)
+	if blade and blade:IsA("BasePart") then
+		blade.Color = color
+	end
+end
+
+-- Particles in the mutation's colour circling the floating display (they move with the model).
+local function mutationRing(model: Model, primary: BasePart, color: Color3)
+	local ringPart = Instance.new("Part")
+	ringPart.Name = "MutationRing"
+	ringPart.Size = Vector3.one
+	ringPart.Transparency = 1
+	ringPart.Anchored = true
+	ringPart.CanCollide = false
+	ringPart.CanQuery = false
+	ringPart.CanTouch = false
+	ringPart.CFrame = primary.CFrame
+	for i = 1, RING_POINTS do
+		local angle = (i / RING_POINTS) * math.pi * 2
+		local attachment = Instance.new("Attachment")
+		attachment.Position = Vector3.new(math.cos(angle) * 2.4, 0, math.sin(angle) * 2.4)
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = SPARK_TEXTURE
+		emitter.Rate = 3
+		emitter.Lifetime = NumberRange.new(0.8, 1.2)
+		emitter.Speed = NumberRange.new(0.5, 1.5)
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		emitter.LightEmission = 1
+		emitter.Color = ColorSequence.new(color)
+		emitter.Parent = attachment
+		attachment.Parent = ringPart
+	end
+	ringPart.Parent = model
+end
+
 local function getTemplate(): Instance?
 	if displayTemplate and displayTemplate.Parent then
 		return displayTemplate
@@ -401,7 +485,6 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 		end
 	end
 	local mutation = if result.mutation then Mutations.get(result.mutation) else nil
-	local bladePart = model:FindFirstChild("Blade", true)
 
 	local tag = Instance.new("BillboardGui")
 	tag.Size = UDim2.fromOffset(280, 70)
@@ -438,9 +521,7 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 
 	-- Everything the result shows once it has landed (the climb ends here; others see it at once).
 	local function land()
-		if bladePart and bladePart:IsA("BasePart") then
-			bladePart.Color = rarity.color
-		end
+		Forge.tint(model, rarity.color)
 		top.Text = base
 		top.TextColor3 = rarity.color
 	end
@@ -456,6 +537,7 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 		highlight.Parent = model
 		top.Text = `{result.mutation} {base}`
 		top.TextColor3 = mutation.color
+		mutationRing(model, primary, mutation.color)
 	end
 	local lifetime = ForgeRules.DISPLAY_SECONDS
 	if climb then
@@ -470,6 +552,7 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 		end
 		top.Text = ForgeRules.RARITIES[1].id
 		top.TextColor3 = ForgeRules.RARITIES[1].color
+		Sounds.play("Reveal", anvil)
 		task.spawn(function()
 			for i = 1, steps do
 				local step = ForgeRules.RARITIES[i]
@@ -484,8 +567,7 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 			end
 			land()
 			if rarity.rank >= BIG_RANK then
-				shakeCamera()
-				lightPillar(anvil, rarity.color)
+				bigMoment(anvil, rarity.color)
 				task.wait(HOLD_SECONDS)
 			end
 			if model.Parent then
@@ -494,6 +576,9 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 		end)
 	else
 		land()
+		if rarity.rank >= BIG_RANK then
+			bigMoment(anvil, rarity.color)
+		end
 		revealMutation()
 	end
 

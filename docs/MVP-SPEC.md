@@ -15,6 +15,20 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `ElementSource` | BasePart | `Element` ("Pyro", "Hydro", "Electro"), `Radius` number | Combat (omivie, after the port); nothing yet |
 | `WeatherCentre` | BasePart or Model (first one found) | none; storm lightning lands within 200 studs of it, else of the world origin | WorldClock |
 | `LightningRod` | BasePart, the rod tip (also `ElementSource` Electro) | `ChargedUntil` number (server writes) | WorldClock |
+| `StarLanding` | anchored BasePart, a spot a falling star can hit | `Label` string ("the vista", "the forge ring"...) | Starfall (server) |
+| `StarShard` | the shard part the server makes where a star lands | none | Starfall (client: glow, prompt hiding) |
+| `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
+| `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
+| `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
+| `FogBridge` | BasePart of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
+| `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
+| `GiantHand`, `GiantHead` | BasePart or Model of the sleeping giant, pivot at the joint | none | Giant (client) |
+| `GiantEye` | BasePart, an eye (hidden while shut) | none | Giant (client) |
+| `BigBell` | BasePart (or Model with PrimaryPart) | none | Playground (server prompt; client swing) |
+| `Bouncy` | BasePart, an awning or mushroom | `Power` number (studs/s up, default 90) | Playground (client) |
+| `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
+| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
+| `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -22,7 +36,7 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 
 Numbers live in `src/shared/WorldClock.luau`.
 
-- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `{ clockTime, isNight }` for `elapsed = now - CycleStart`.
+- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
 - **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
@@ -38,11 +52,11 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 - Trigger: the server sets `Forger` (display name) and `ForgeUntil`, then sends `Forge.Begin` to the player: `(anvil: BasePart, beats: { number }, pityLeft: number)`, three server times from `Forge.beats(rng)`: the first at start + 1.2 to 1.6 s, then two gaps of 0.6 to 1.0 s. `pityLeft` is the number of forges before the guaranteed one (`PITY - 1 - pity`, at least 0); 0 means this forge is guaranteed Epic or better. Pity counts forges in a row below Epic and resets on Epic or better. The client draws a closing ring for each beat with `workspace:GetServerTimeNow()`.
 - `Forge.Strike` (client to server): no arguments, 6 per second. The server times the strike itself (`GetServerTimeNow()` minus the player's `GetNetworkPing()`), first counts every beat whose Good window has fully passed as a Miss (each sends its own `Forge.Spark`), then matches the strike to the next beat and grades it: Perfect within 0.10 s, Good within 0.25 s, else Miss. It sends `Forge.Spark` to all: `(anvil: BasePart, grade: string)`. Extra strikes are ignored. Each Perfect raises Rare-and-up weights by 40% (Good: 10%).
 - `Forge.Cancel` (server to that player): `(anvil: BasePart)`, when a session ends without a result (out of range, died, respawned, left, anvil removed). The server clears `Forger` and `ForgeUntil`. A respawn (new Character) ends the session.
-- Result 0.7 s after the last beat: `Forge.roll(rng, perfects, goods, pity)` picks the rarity and a base; `Mutations.roll(rng, WorldClock.conditions())` may add a mutation. `Forge.Result` to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay`, tinted by rarity, over the anvil for 6 s; Epic or better, or any mutation, also shows a toast to the whole server.
-- Rarity weights: Common 56, Uncommon 26, Rare 12, Epic 5, Legendary 1. Each Perfect multiplies Rare-and-up weights by +25%, each Good by +10%. Pity: the 10th forge in a row without Epic-or-better is at least Epic (counted per player per server, reset on Epic+).
+- Result 0.7 s after the last beat: `Forge.roll(rng, perfects, goods, pity)` picks the rarity and a base; `Mutations.roll(rng, WorldClock.conditions())` may add a mutation. `Forge.Result` to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay`, tinted by rarity, over the anvil for 6 s; Legendary or better, or a mutation on Rare or better, also shows a toast to the whole server (Epic already gets the stage show for everyone nearby).
+- Rarity weights: Common 56, Uncommon 26, Rare 12, Epic 5, Legendary 1. Each Perfect multiplies Rare-and-up weights by +40%, each Good by +10% (at most 3 each). Pity: the 10th forge in a row without Epic-or-better is at least Epic (counted per player per server, reset on Epic+).
 - Mutations: Night "Moonlit" 10%, Rain "Tide-kissed" 15%, Storm "Storm-touched" 20%, Fog "Veiled" 15%, Starfall "Starforged" 35%. Rarest condition rolls first; the first hit wins. Monster drops will use the same `Mutations.roll`.
 - Cancel without a result: the player leaves, their character dies or is removed, or they are more than 14 studs away when the result is due.
-- A cheater can at most time every strike perfectly (+75% on Rare-and-up weights); the server ignores everything else they send.
+- A cheater can at most time every strike perfectly (+120% on Rare-and-up weights); the server ignores everything else they send.
 
 ## Market (client only)
 
@@ -61,3 +75,70 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 ## Intro (client)
 
 On every join (no saves yet, so no "seen it" flag): about 7 s. The camera falls from `IntroCamera` Step 1 into the open book at Step 2, a white page flash, then Step 3 shows the vista; one Narrator line types out; a Skip button ends it at once. Control returns to the player at the vista spawn.
+
+## Shared moments (2026-12-13)
+
+The four "everyone sees it" moments the owner chose for the hub. All session-only.
+
+### Forge stage (Forge, server and client)
+
+- The anvil stands in a stepped stone ring so a crowd can watch (world build, no code).
+- Every client, not only the forger, sees an Epic-or-better result: the light pillar, an ink burst and gold motes at the anvil, and hears a bell toll from the anvil (3D). The camera shakes only within 30 studs of the anvil. The forger still gets the rarity climb first.
+- A mutation adds a ring of particles in the mutation's colour around the floating display.
+- Sound: an anvil strike on every Perfect or Good spark, a dull strike on a Miss, a short rising stinger for the forger during the climb.
+
+### Finest this server (Forge server, Finest client)
+
+- The server keeps this server's three best forges: higher rarity rank first; at equal rank one with a mutation first; then the earlier one (the first to forge it keeps the place). `Forge.better(a, b)` in `src/shared/Forge.luau` decides, with a spec.
+- After each result it writes `ItemName`, `Rarity`, `Mutation`, `Forger` on the `FinestPlinth` whose `Place` matches (1 to 3). Entries stay when their forger leaves; they reset with the server.
+- Client: each plinth shows the item floating (the `ForgeDisplay` tinted by rarity) and a label with the name, rarity, mutation and forger. A new first place (not the state at join) toasts "Finest this server" with the item and forger.
+
+### Starfall (new server system and client system)
+
+- While `Weather` is `Starfall`: the first star falls 20 s after it starts, then every 90 to 150 s. The server picks a random `StarLanding` (not the last one; if none, a point within 40 studs of the `WeatherCentre`) and sends `Starfall.Fall` to all: `(position: Vector3, landsAt: number, label: string)`, `landsAt = now + 4`.
+- At `landsAt` the server places a shard (tag `StarShard`, anchored, no collision) with a ProximityPrompt "Take a star shard" (hold 0.5 s, distance 10). It lasts 60 s. Each player takes at most one shard per star and holds at most one at a time: the server checks the character is alive and within 12 studs, and refuses with a reason otherwise. Taking sets the Player attribute `StarShard = true` (server).
+- `Starfall.Taken` (server to that player): `(ok: boolean, message: string)`.
+- Forge server: when a result is due and the forger has `StarShard`, the mutation is `Starforged` and the attribute is cleared. A cancelled forge keeps the shard. The shard is lost when the player leaves.
+- Client: a toast "A star is falling" naming the label; a tall light beam at the landing point during the 4 s warning (visible from the vista); a streak from the sky to the point; a flash, particles and an impact sound on landing; a shake within 60 studs; a glow on every `StarShard`; a small chip "Star shard: your next forge is Starforged" while the player holds one.
+- Debug (Studio only): `DebugWeather = "Starfall"` already starts the weather.
+- A cheater can only take a shard when near one; a shard only changes the mutation, never the rarity.
+
+### Photo spot (PhotoSpot client) and the dawn and dusk bell (Ambience client)
+
+- Each `PhotoSpot` gets a client ProximityPrompt "Take a photo" (distance 8). Photo mode hides every other ScreenGui of the player and the core UI (restoring exactly what was on before), shows a book-page border and a caption ("Day N · <weather> · <Label>", N counted from `CycleStart`), and plays a shutter sound. It ends when the character moves more than 2 studs or the small close button is pressed. The player keeps control of the camera.
+- At dusk (18:30) and dawn (6:00) every client hears three bell tolls (2D, quiet), and the `NightGlow` lights switch on at dusk (off at dawn) in a wave spreading from the `WeatherCentre`, about 40 studs per second.
+
+### Sounds (client)
+
+`src/client/Sounds.luau`: `Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)` plays one sound with the Audio API (AudioPlayer to an AudioEmitter in 3D, or to an AudioDeviceOutput in 2D) and cleans up. Names: `Anvil`, `AnvilMiss`, `Reveal`, `Bell`, `StarFall`, `StarImpact`, `ShardTake`, `Shutter`, `Rumble`, `Boing`, `Splash`. A name with no id plays nothing.
+
+## Map secrets and play (2026-12-13)
+
+The four map ideas the owner chose. All session-only. A player's blessing for the forge is one Player attribute `ForgeBlessing` (a mutation id) set by the server; `StarShard` stays as it is.
+
+### FogPaths (server and client): the ghost bridge
+
+- Server: every `FogBridge` part has CanCollide true only while `Weather` is `Fog`, false otherwise (set at start and on every change).
+- Client: the parts fade in over 3 s to `RevealTransparency` when Fog starts and out when it ends, and flicker during the last 10 s before `WeatherEndsAt`, so nobody is surprised (the chasm below has water and a way back, no death).
+- `FogShrine` gets a server ProximityPrompt "Light the veil candle" (hold 1 s, distance 10). The server checks: Weather is Fog, character alive and within 12 studs, no `ForgeBlessing` and no `StarShard` already held. Then `ForgeBlessing = "Veiled"` and `FogPaths.Blessed` (server to that player): `(ok: boolean, message: string)`.
+- Forge server: at the result, `StarShard` first (Starforged), else a `ForgeBlessing` string sets that mutation and clears it.
+
+### Giant (server and client): the sleeping giant's omens
+
+- Server: every 180 to 360 s writes workspace attributes `GiantStir` (`"Hand"`, `"Head"` or `"Breath"`) and `GiantStirAt` (server time, now + 2), so every client sees the same stir at the same moment.
+- Client: at `GiantStirAt` plays that stir on the tagged parts, locally with TweenService on the pivot: Hand, the fingers curl up to 6 degrees and back over 4 s; Head, a 3 degree turn and back over 6 s; Breath, the head and hands rise 0.5 studs and settle over 5 s. Plus a low rumble (`Sounds` "Rumble") and a tiny camera shake for players within 300 studs.
+- The eyes (`GiantEye`) open (fade in, a cold glow with a PointLight) while `Weather` is `Storm` or `Starfall`, and shut when it ends.
+
+### Playground (server and client)
+
+- `BigBell`: server ProximityPrompt "Ring the bell" (distance 10); one ring per 8 s for the whole server; per player at most one per 8 s. `Playground.Bell` (server to all): `(bell: BasePart, by: string)`. Clients swing the bell locally and play `Sounds` "Bell" at it.
+- `Bouncy`: when the local character touches one, the client sets its vertical velocity to `Power` (0.4 s cooldown, a small squash of the part locally, `Sounds` "Boing").
+- `Zipline`: client ProximityPrompt "Ride" (distance 8); the local character travels from the part to `EndAt` along a slight sag at 60 studs/s and is released at the end with its forward speed; Jump drops off early. The character is client-owned, so no server step.
+- Splash: when the local character enters water falling faster than 60 studs/s, a splash burst and `Sounds` "Splash" at the point (visible to that player; good for clips).
+
+### Secrets (server and client): the runes and the sundial
+
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- At 7 of 7: Player attribute `RuneAura = true`.
+- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 17 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
+- A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.

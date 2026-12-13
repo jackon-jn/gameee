@@ -22,6 +22,13 @@ type Session = {
 	goods: number,
 }
 
+type FinestEntry = Forge.Entry & { base: string, forger: string }
+
+local STARFORGED = "Starforged" -- Mutations.LIST id; a Starfall shard forces it
+local PLINTH_TAG = "FinestPlinth"
+local FINEST_PLACES = 3
+local finest: { FinestEntry } = {} -- this server's best forges, best first
+
 local rng = Random.new()
 local sessions: { [Player]: Session } = {}
 local busy: { [BasePart]: Player } = {}
@@ -71,6 +78,27 @@ local function nearAnvil(player: Player, anvil: BasePart): boolean
 	return (root.Position - anvil.Position).Magnitude <= Forge.MAX_DISTANCE
 end
 
+-- Writes the top three onto the FinestPlinth parts by their Place attribute ("" for an empty place).
+local function writeFinest()
+	for _, plinth in CollectionService:GetTagged(PLINTH_TAG) do
+		local place = plinth:GetAttribute("Place")
+		local entry = if type(place) == "number" then finest[place] else nil
+		plinth:SetAttribute("ItemName", if entry then entry.base else "")
+		plinth:SetAttribute("Rarity", if entry then entry.rarity else "")
+		plinth:SetAttribute("Mutation", if entry and entry.mutation then entry.mutation else "")
+		plinth:SetAttribute("Forger", if entry then entry.forger else "")
+	end
+end
+
+local function recordFinest(entry: FinestEntry)
+	table.insert(finest, entry)
+	table.sort(finest, Forge.better)
+	while #finest > FINEST_PLACES do
+		table.remove(finest)
+	end
+	writeFinest()
+end
+
 local function resolve(player: Player, session: Session)
 	local valid = sessions[player] == session
 		and player.Parent == Players
@@ -83,6 +111,16 @@ local function resolve(player: Player, session: Session)
 	end
 	local rarity, base = Forge.roll(roll, session.perfects, session.goods, pity[player] or 0)
 	local mutation = Mutations.roll(roll, WorldClock.conditions())
+	if player:GetAttribute("StarShard") == true then -- Starfall: the shard makes this forge Starforged
+		mutation = STARFORGED
+		player:SetAttribute("StarShard", nil)
+	else
+		local blessing = player:GetAttribute("ForgeBlessing") -- FogPaths shrine (server-set): a mutation id
+		if type(blessing) == "string" and Mutations.get(blessing) then
+			mutation = blessing
+			player:SetAttribute("ForgeBlessing", nil)
+		end
+	end
 	pity[player] = if rarity.rank >= Forge.ANNOUNCE_RANK then 0 else (pity[player] or 0) + 1
 	Net.fireAll("Forge.Result", session.anvil, {
 		name = player.DisplayName,
@@ -91,6 +129,7 @@ local function resolve(player: Player, session: Session)
 		base = base,
 		mutation = mutation,
 	})
+	recordFinest({ rarity = rarity.id, mutation = mutation, at = now(), base = base, forger = player.DisplayName })
 	print(`[Forge] {player.DisplayName} forged {mutation or ""} {rarity.id} {base}`)
 	endSession(player, session, false)
 end
@@ -209,6 +248,8 @@ function ForgeSystem.start()
 		cooldownUntil[player] = nil
 	end)
 
+	writeFinest() -- plinths read "" not nil before the first forge
+	CollectionService:GetInstanceAddedSignal(PLINTH_TAG):Connect(writeFinest)
 	CollectionService:GetInstanceAddedSignal(ANVIL_TAG):Connect(setupAnvil)
 	CollectionService:GetInstanceRemovedSignal(ANVIL_TAG):Connect(removeAnvil)
 	for _, instance in CollectionService:GetTagged(ANVIL_TAG) do

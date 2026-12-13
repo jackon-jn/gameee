@@ -24,7 +24,8 @@
     },
     "SoundService": {
       "$properties": {
-        "RespectFilteringEnabled": true
+        "RespectFilteringEnabled": true,
+        "DefaultListenerLocation": "Camera"
       }
     }
   }

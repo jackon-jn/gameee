@@ -54,6 +54,24 @@ function Forge.rarity(id: string): Rarity?
 	return nil
 end
 
+export type Entry = { rarity: string, mutation: string?, at: number }
+
+-- True when forge `a` ranks above `b` (Finest this server): higher rarity rank, then a mutation, then earlier.
+function Forge.better(a: Entry, b: Entry): boolean
+	local rarityA = Forge.rarity(a.rarity)
+	local rarityB = Forge.rarity(b.rarity)
+	local rankA = if rarityA then rarityA.rank else 0
+	local rankB = if rarityB then rarityB.rank else 0
+	if rankA ~= rankB then
+		return rankA > rankB
+	end
+	local mutatedA = a.mutation ~= nil
+	if mutatedA ~= (b.mutation ~= nil) then
+		return mutatedA
+	end
+	return a.at < b.at
+end
+
 -- Picks a rarity and a base. `roll` returns a uniform number in [0, 1); `pity` is how many forges in a
 -- row before this one gave less than ANNOUNCE_RANK.
 function Forge.roll(roll: () -> number, perfects: number, goods: number, pity: number): (Rarity, string)

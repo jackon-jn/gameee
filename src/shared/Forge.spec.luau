@@ -39,6 +39,14 @@ return function()
 		end
 	end
 
+	local epic = { rarity = "Epic", at = 5 }
+	assert(Forge.better({ rarity = "Legendary", at = 9 }, epic), "higher rank wins")
+	assert(not Forge.better(epic, { rarity = "Legendary", at = 9 }), "lower rank loses")
+	assert(Forge.better({ rarity = "Epic", mutation = "Moonlit", at = 9 }, epic), "at equal rank a mutation wins")
+	assert(not Forge.better(epic, { rarity = "Epic", mutation = "Moonlit", at = 9 }), "no mutation loses")
+	assert(Forge.better(epic, { rarity = "Epic", at = 6 }), "then the earlier one wins")
+	assert(not Forge.better(epic, { rarity = "Epic", at = 5 }), "equal entries are not better")
+
 	local ranks = 0
 	for i, rarity in Forge.RARITIES do
 		assert(rarity.rank == i, `{rarity.id} rank matches its order`)

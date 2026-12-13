@@ -1,5 +1,6 @@
 --!strict
 -- Client-only sky: ClockTime from the server's CycleStart, palettes, weather blends, rain, shooting stars, lightning.
+local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Palettes = require(script.Palettes)
+local Sounds = require(script.Parent.Parent.Sounds)
 
 local Ambience = {}
 
@@ -16,6 +18,76 @@ local BLEND_SECONDS = 6
 local RAIN_RATE = 220
 local STORM_RATE = 520
 local RAIN_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
+local DUSK, DAWN = 18.5, 6
+local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
+local TOLLS, TOLL_GAP, TOLL_VOLUME = 3, 2.4, 0.35
+
+-- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor.
+type DayLook = { material: Enum.Material, color: Color3 }
+local glows: { [BasePart]: DayLook } = {}
+local lit = false
+local waveId = 0
+
+local function setGlow(part: BasePart, on: boolean)
+	local day = glows[part]
+	if not day then
+		return
+	end
+	local glowColor = part:GetAttribute("GlowColor")
+	part.Material = if on then Enum.Material.Neon else day.material
+	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else day.color
+	for _, child in part:GetDescendants() do
+		if child:IsA("Light") then
+			child.Enabled = on
+		end
+	end
+end
+
+local function trackGlow(inst: Instance)
+	if not inst:IsA("BasePart") or glows[inst] then
+		return
+	end
+	glows[inst] = { material = inst.Material, color = inst.Color }
+	setGlow(inst, lit)
+end
+
+local function centrePosition(): Vector3
+	local centre = CollectionService:GetTagged("WeatherCentre")[1]
+	if centre and centre:IsA("BasePart") then
+		return centre.Position
+	elseif centre and centre:IsA("Model") then
+		return centre:GetPivot().Position
+	end
+	return Vector3.zero
+end
+
+local function switchGlows(on: boolean, wave: boolean)
+	lit = on
+	waveId += 1
+	local id = waveId
+	local centre = centrePosition()
+	for part in glows do
+		local delay = if wave then (part.Position - centre).Magnitude / WAVE_SPEED else 0
+		if delay <= 0 then
+			setGlow(part, on)
+		else
+			task.delay(delay, function()
+				if waveId == id then
+					setGlow(part, on)
+				end
+			end)
+		end
+	end
+end
+
+local function tolls()
+	for i = 0, TOLLS - 1 do
+		task.delay(i * TOLL_GAP, function()
+			Sounds.play("Bell", nil, TOLL_VOLUME)
+		end)
+	end
+end
 
 local function ensure<T>(parent: Instance, className: string, name: string?): T
 	local found = parent:FindFirstChildOfClass(className)
@@ -104,19 +176,48 @@ function Ambience.start()
 	local rainPart, rain = buildRain()
 	rainPart.Parent = camera
 	local nextStar = 0
+	local pending = UPDATE_SECONDS -- first frame updates at once
+	local clockSeen = false
 
-	RunService.RenderStepped:Connect(function(dt: number)
-		local cycleStart = workspace:GetAttribute("CycleStart")
-		if type(cycleStart) ~= "number" then
-			return
+	for _, inst in CollectionService:GetTagged("NightGlow") do
+		trackGlow(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("NightGlow"):Connect(trackGlow)
+	CollectionService:GetInstanceRemovedSignal("NightGlow"):Connect(function(inst: Instance)
+		if inst:IsA("BasePart") then
+			setGlow(inst, false) -- restore the day look first in case the same instance streams back in
+			glows[inst] = nil
 		end
+	end)
+
+	RunService.RenderStepped:Connect(function(frameDt: number)
 		local cam = workspace.CurrentCamera
 		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
 			camera = cam
 			rainPart.Parent = camera
 		end
+		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
+
+		pending += frameDt
+		if pending < UPDATE_SECONDS then
+			return
+		end
+		local dt = pending
+		pending = 0
+		local cycleStart = workspace:GetAttribute("CycleStart")
+		if type(cycleStart) ~= "number" then
+			return
+		end
 
 		local clockTime = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local night = clockTime >= DUSK or clockTime < DAWN
+		if not clockSeen then
+			clockSeen = true
+			switchGlows(night, false)
+		elseif night ~= lit then
+			switchGlows(night, true)
+			tolls()
+		end
 		Lighting.ClockTime = clockTime
 		local look = Palettes.at(clockTime)
 
@@ -150,7 +251,6 @@ function Ambience.start()
 		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
 		rain.Rate = rate
 		rain.Enabled = rate > 1
-		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
 
 		if weights.Starfall > 0.5 then
 			nextStar -= dt
