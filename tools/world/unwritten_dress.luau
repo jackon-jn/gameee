@@ -926,6 +926,32 @@ do
 		local parent = d.Parent and d.Parent.Name
 		if d.Name == "Water" and parent == "Basin" then
 			ambient(d, "FountainLoop")
+			if d.Parent and d.Parent.Parent and d.Parent.Parent.Name == "CentralAltar" then
+				-- a low bubbling jet, so the plaza pools sound like the fountains they now look like
+				local at = Instance.new("Attachment")
+				at.Name = "Jet"
+				at.Position = Vector3.new(0, d.Size.Y / 2, 0)
+				at.Parent = d
+				local jet = Instance.new("ParticleEmitter")
+				jet.Name = "Jet"
+				jet.Texture = "rbxasset://textures/particles/smoke_main.dds"
+				jet.Color = ColorSequence.new(Color3.fromRGB(225, 245, 255), Color3.fromRGB(170, 215, 240))
+				jet.LightEmission = 0.25
+				jet.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.15),
+					NumberSequenceKeypoint.new(0.7, 0.35),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				jet.Size = NumberSequence.new(0.5, 0.9)
+				jet.Lifetime = NumberRange.new(0.7, 0.9)
+				jet.Rate = 80
+				jet.Speed = NumberRange.new(15, 17)
+				jet.SpreadAngle = Vector2.new(6, 6)
+				jet.Acceleration = Vector3.new(0, -40, 0)
+				jet.EmissionDirection = Enum.NormalId.Top
+				jet.Parent = at
+				count("PoolJet")
+			end
 		elseif d.Name == "LowerWater" then
 			ambient(d, "FountainLoop", 60)
 		elseif d.Name == "Fire" and parent == "CampfireRing" then
