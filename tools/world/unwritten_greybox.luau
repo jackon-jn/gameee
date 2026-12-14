@@ -557,7 +557,9 @@ local function terrace()
 
 	for _, deg in { 90, 210, 330 } do
 		local x, z = pol(cx, cz, 9, math.rad(deg))
-		ring(T, "RuneRing", x, 12.4, z, 4.5, GOLD, M.Marble, C(245, 240, 230))
+		-- a gold metal inlay, not Neon: a glowing yellow band round a spawn pad reads as a UI selection ring
+		cyl(T, "RuneRing", 4.5, 0.1, x, 12.4, z, M.Metal, C(214, 170, 70))
+		cyl(T, "RuneRingDisc", 3.9, 0.1, x, 12.5, z, M.Marble, C(245, 240, 230))
 		local sp: any = make(
 			"SpawnLocation",
 			T,
