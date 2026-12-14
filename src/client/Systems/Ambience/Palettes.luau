@@ -93,7 +93,30 @@ local KEYS: { { t: number, look: Look } } = {
 		},
 	},
 	{
-		t = 8,
+		-- the join look (WorldClock starts at 7.5): golden 1800s morning, warm haze, sun shafts and floating motes
+		t = 7.5,
+		look = {
+			ambient = c(135, 122, 112),
+			outdoor = c(185, 162, 138),
+			brightness = 2.2,
+			exposure = 0,
+			density = 0.28,
+			haze = 1.6,
+			atmoColor = c(220, 210, 190),
+			decay = c(205, 165, 115),
+			glare = 0.35,
+			tint = c(255, 241, 222),
+			saturation = 0.08,
+			contrast = 0.07,
+			cover = 0.55,
+			cloudDensity = 0.65,
+			cloudColor = c(255, 228, 198),
+			rays = 0.15,
+			motes = 20,
+		},
+	},
+	{
+		t = 9.5,
 		look = {
 			ambient = c(122, 128, 145),
 			outdoor = c(150, 162, 186),
