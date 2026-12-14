@@ -72,6 +72,17 @@ local KINDS: { [string]: Kind } = {
 	Anvil = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
 	QuenchBarrel = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
 	ToolRack = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
+	-- wilds props (swap_wilds settles them by raycast; these keep them in the QA passes)
+	Barricade = { solid = true, tilt = false, embed = 0.15, sink = 0.15, core = 0.4, fix = true },
+	RuinCover = { solid = true, tilt = false, embed = 0.15, sink = 0.15, core = 0.4, fix = true },
+	Bones = { solid = false, tilt = true, embed = 0.05, sink = 0.5, core = 0.3, fix = true },
+	WarningPost = { solid = true, tilt = false, embed = 0.3, sink = 0.1, core = 0.3, fix = true },
+	QuestGiver = { solid = true, tilt = false, embed = 0.05, sink = 0.1, core = 0.4, fix = true },
+	-- hidden on pillar tops and ledges, where the rays read the stone under them as a roof: report only
+	Chest = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = false, hard = true },
+	Pinwheel = { solid = true, tilt = false, embed = 0.3, sink = 0.1, core = 0.3, fix = true },
+	Campfire = { solid = true, tilt = false, embed = 0.1, sink = 0.3, core = 0.4, fix = true },
+	LogSeat = { solid = true, tilt = false, embed = 0.1, sink = 0.3, core = 0.4, fix = true },
 }
 
 local function kindOf(model: Instance): (string?, Kind?)

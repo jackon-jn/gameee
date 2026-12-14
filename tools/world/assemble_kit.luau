@@ -62,6 +62,73 @@ local KITS: { [string]: Kit } = {
 			Tent_A = { 240, 0 },
 		},
 	},
+	HubLandmarksKit = {
+		ref = "Plinth_A_Marble",
+		centre = Vector3.new(800, 3.25, 0),
+		origins = {
+			BookTower_A = { 0, 0 },
+			GiantBook_A = { 400, 0 },
+			LibrarySpire_A = { 700, 0 },
+			Plinth_A = { 800, 0 },
+			TrainingDummy_A = { 850, 0 },
+		},
+	},
+	ArenaKit = {
+		ref = "ArenaWall_A_Stone",
+		centre = Vector3.new(329.22, 8.62, 0),
+		origins = {
+			SleepingGiant_A = { 0, 0 },
+			SleepingGiantHead_A = { 210, 0 },
+			SleepingGiantArm_A = { 270, 0 },
+			ArenaWall_A = { 330, 0 },
+			ArenaWall_B = { 370, 0 },
+			ArenaWall_C = { 410, 0 },
+			ArenaPillar_A = { 450, 0 },
+			BossGate_A = { 500, 0 },
+			ArcherPerch_A = { 560, 0 },
+		},
+	},
+	FrontierKit = {
+		ref = "CurtainWall_A_Stone",
+		centre = Vector3.new(0.875, 23.675, 0),
+		origins = {
+			CurtainWall_A = { 0, 0 },
+			CurtainWall_B = { 40, 0 },
+			Gatehouse_A = { 100, 0 },
+			Watchtower_A = { 190, 0 },
+			Campfire_A = { 250, 0 },
+			LogSeat_A = { 280, 0 },
+		},
+	},
+	WildsPropsKit = {
+		ref = "Barricade_A_Timber",
+		centre = Vector3.new(0, 2.386, -0.162),
+		origins = {
+			Barricade_A = { 0, 0 },
+			RuinCover_A = { 14, 0 },
+			Bones_A = { 28, 0 },
+			WarningPost_A = { 42, 0 },
+			QuestGiver_A = { 56, 0 },
+			Chest_A = { 70, 0 },
+			Pinwheel_A = { 84, 0 },
+		},
+	},
+	WildsFeaturesKit = {
+		ref = "EventBeacon_A_Basalt",
+		centre = Vector3.new(0.01, 34.36, -0.01),
+		origins = {
+			EventBeacon_A = { 0, 0 },
+			EmberVent_A = { 40, 0 },
+			OreNode_A = { 80, 0 },
+			OreNode_B = { 120, 0 },
+			GlyphStone_A = { 160, 0 },
+			TreeShrine_A = { 200, 0 },
+			RockSpire_A = { 240, 0 },
+			Vault_A = { 280, 0 },
+			VaultDoor_A = { 320, 0 }, -- pivot at the door's box centre, not its base
+			BrambleWall_A = { 360, 0 },
+		},
+	},
 	TownKit = {
 		ref = "Balustrade_A_Stone",
 		centre = Vector3.new(320, 1.81, -80),
@@ -260,6 +327,7 @@ local DECOR = {
 	Bush_A = true,
 	Bush_B = true,
 	Bush_C = true,
+	Bones_A = true,
 }
 local GLOWS = {
 	Glow = true,
@@ -292,6 +360,13 @@ local PRECISE = {
 	Tent_A = true,
 	NarratorAltar = true, -- one mesh per material: a hull of the basin ring and plinth would be one solid cone
 	BloodlinePedestal = true,
+	GiantBook_A = true, -- players stand on the page stacks
+	LibrarySpire_A = true,
+	SleepingGiant_A = true, -- players climb the body
+	BossGate_A = true, -- arches: a hull would close the opening
+	Gatehouse_A = true,
+	ArcherPerch_A = true, -- deck and rails
+	Watchtower_A = true,
 }
 
 local out: Instance = SS:FindFirstChild("GameeeKit") or Instance.new("Folder")
