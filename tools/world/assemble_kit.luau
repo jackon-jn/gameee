@@ -37,6 +37,31 @@ local KITS: { [string]: Kit } = {
 			BloodlinePedestal = { 60, 0 },
 		},
 	},
+	HubKit = {
+		ref = "ForgePavilion_A_Timber",
+		centre = Vector3.new(0, 6.8, 0),
+		origins = {
+			ForgePavilion_A = { 0, 0 },
+			Hearth_A = { 40, 0 },
+			Anvil_A = { 80, 0 },
+			QuenchBarrel_A = { 120, 0 },
+			ToolRack_A = { 160, 0 },
+			MarketStall_A = { 200, 0 },
+		},
+	},
+	FieldKit = {
+		ref = "Waystone_A_Cobble",
+		centre = Vector3.new(160, 0.55, 0),
+		origins = {
+			HayBale_A = { 0, 0 },
+			WeaponRack_A = { 40, 0 },
+			Trough_A = { 80, 0 },
+			LightningRod_A = { 120, 0 },
+			Waystone_A = { 160, 0 },
+			FrontierPylon_A = { 200, 0 },
+			Tent_A = { 240, 0 },
+		},
+	},
 	TownKit = {
 		ref = "Balustrade_A_Stone",
 		centre = Vector3.new(320, 1.81, -80),
@@ -196,6 +221,9 @@ local LOOK: { [string]: { any } } = {
 	Void = { M.Slate, rgb(20, 10, 35) },
 	PlasterRed = { M.Plaster, rgb(190, 50, 45) },
 	Paper = { M.SmoothPlastic, rgb(245, 236, 212) },
+	Hay = { M.Fabric, rgb(214, 178, 96) },
+	ClothGreen = { M.Fabric, rgb(60, 120, 70) },
+	Canvas = { M.Fabric, rgb(124, 100, 72) },
 }
 
 -- surfaces a player passes through
@@ -208,6 +236,7 @@ local SOFT_SUFFIX = {
 	Rune = true,
 	Cloth = true,
 	ClothBlue = true,
+	ClothGreen = true,
 	Water = true,
 	PetalGlow = true,
 	Paper = true,
@@ -256,6 +285,11 @@ local PRECISE = {
 	Arch_Ruin_A = true,
 	BellFrame_A = true,
 	Awning_A = true,
+	ForgePavilion_A = true, -- open sides: a hull would wall in the anvil
+	Hearth_A = true,
+	MarketStall_A = true,
+	Waystone_A = true,
+	Tent_A = true,
 	NarratorAltar = true, -- one mesh per material: a hull of the basin ring and plinth would be one solid cone
 	BloodlinePedestal = true,
 }

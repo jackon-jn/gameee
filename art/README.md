@@ -57,3 +57,6 @@ The kit sets only a preview colour; the Studio placement script sets `Material` 
 | Void | Slate | 20,10,35 |
 | PlasterRed | Plaster | 190,50,45 |
 | Paper | SmoothPlastic | 245,236,212 |
+| Hay | Fabric | 214,178,96 |
+| ClothGreen | Fabric | 60,120,70 |
+| Canvas | Fabric | 124,100,72 |
