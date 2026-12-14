@@ -1,19 +1,27 @@
 --!strict
 -- Far landmarks on low graphics quality: low quality levels stop drawing far parts and far terrain, so each
 -- Skyline-tagged model (Persistent, so the client always has it) gets a flat copy in a BillboardGui behind it: one
--- Frame per part at that part's outline as seen from the camera, plus a stepped hill under the model when it stands
--- above eye level. The engine hazes the billboard like a far part. Where the engine does draw the real model (and
--- its hill), they are nearer than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the
--- copy is built from plain Frames.
+-- Frame per part at that part's outline as seen from the camera (round for a ball), plus a hill under the model when
+-- it stands above eye level, snow-capped above the snow line. A part with a Peak attribute (the far-ridge slabs) is
+-- drawn as a mountain peak instead: two flanks meeting at the top of its outline, lit on the sun's side. The engine
+-- hazes the billboard like a far part. Where the engine does draw the real model (and its hill), they are nearer
+-- than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the copy is built from plain
+-- Frames; a flank is a Frame cut along its diagonal by a hard-edged UIGradient.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 
 local Skyline = {}
 
 local TAG = "Skyline"
 local INSET = 0.97 -- the copy is drawn a little smaller than the real silhouette, so no edge of it peeks out
 local LIGHT = 1.3 -- copy colour = part colour x outdoor ambient x this, close to the lit model in daylight
+local LIT = 1.15 -- a flank facing the sun
+local SHADOWED = 0.75 -- a flank facing away from it
+local PEAK_SPREAD = 1.4 -- a peak's flank runs this far out per unit down (about 35 degrees, like the terrain's slopes)
 local HILL_COLOUR = Color3.fromRGB(78, 82, 88) -- the rock a raised landmark stands on
-local HILL_STEPS = 32
+local SNOW_COLOUR = Color3.fromRGB(235, 238, 242)
+local SNOW_LINE = 450 -- studs; a raised landmark whose foot is above this stands on snow (the Citadel, not Noctis)
+local HILL_SNOW = 0.35 -- share of the hill above the horizon that is snow
 local HILL_TOP = 0.45 -- hill half-width at the model's foot, as a share of the copy's width
 local HILL_FOOT = 1.1 -- hill half-width at the horizon, as a share of the copy's width; it keeps widening below
 local GROUND_STUDS = 200 -- the hill reaches down to sea level this far out, nearer than low quality stops drawing terrain
@@ -23,30 +31,64 @@ local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far 
 local MOVE_SHARE = 0.03 -- ...or this share of the camera-to-impostor distance
 local LIGHT_STEP = 0.01 -- recolour only when the outdoor ambient moved more than this in a channel
 
+-- Transparent before the middle, opaque after it: with the gradient turned across the frame's diagonal, the frame
+-- keeps one triangle.
+local CUT = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.5, 1),
+	NumberSequenceKeypoint.new(0.501, 0),
+	NumberSequenceKeypoint.new(1, 0),
+})
+
 type Piece = {
 	part: BasePart,
-	frame: Frame,
+	frames: { Frame }, -- one, or a peak's left and right flank
+	layer: number, -- a peak's Peak attribute (1 rock, 2 snow cap), 0 for any other part
+}
+
+-- A trapezoid: a middle rectangle with a flank on each side.
+type Slope = {
+	middle: Frame,
+	left: Frame,
+	right: Frame,
 }
 
 type Impostor = {
 	centre: Vector3,
 	radius: number,
 	foot: number, -- world height of the model's lowest point
+	snowy: boolean,
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
-	hill: { Frame },
+	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
+	hill: Slope,
+	snow: Slope,
+	right: Vector3, -- the view's right, to tell which flank faces the sun
 	lastEye: Vector3?,
 	lastLight: Color3?,
 }
 
 local impostors: { [Instance]: Impostor } = {}
 
-local function newFrame(parent: Instance): Frame
+local function newFrame(parent: Instance, zIndex: number): Frame
 	local frame = Instance.new("Frame")
 	frame.BorderSizePixel = 0
+	frame.ZIndex = zIndex
 	frame.Parent = parent
 	return frame
+end
+
+local function newFlank(parent: Instance, zIndex: number): Frame
+	local frame = newFrame(parent, zIndex)
+	local gradient = Instance.new("UIGradient")
+	gradient.Transparency = CUT
+	gradient.Parent = frame
+	return frame
+end
+
+local function newSlope(parent: Instance, zIndex: number): Slope
+	return { middle = newFrame(parent, zIndex), left = newFlank(parent, zIndex), right = newFlank(parent, zIndex) }
 end
 
 -- The screen rectangle around a part's 8 corners, in billboard scale (0..1 is the billboard).
@@ -73,42 +115,103 @@ local function place(frame: Frame, minU: number, minV: number, maxU: number, max
 	frame.Size = UDim2.fromScale(maxU - minU, maxV - minV)
 end
 
+-- Keeps the part of the rectangle below its diagonal from the outer foot to the inner top. UIGradient turns in
+-- screen pixels about the frame's centre, and the billboard is square, so u and v are the same size on screen.
+local function placeFlank(frame: Frame, minU: number, minV: number, maxU: number, maxV: number, outerLeft: boolean)
+	place(frame, minU, minV, maxU, maxV)
+	local angle = math.deg(math.atan2(maxU - minU, maxV - minV))
+	local gradient = frame:FindFirstChildOfClass("UIGradient") :: UIGradient
+	gradient.Rotation = if outerLeft then angle else 180 - angle
+end
+
+-- A trapezoid from top to bottom, half-width topHalf at the top and bottomHalf at the bottom, about middle.
+local function placeSlope(
+	slope: Slope,
+	middle: number,
+	top: number,
+	bottom: number,
+	topHalf: number,
+	bottomHalf: number
+)
+	place(slope.middle, middle - topHalf, top, middle + topHalf, bottom)
+	placeFlank(slope.left, middle - bottomHalf, top, middle - topHalf, bottom, true)
+	placeFlank(slope.right, middle + topHalf, top, middle + bottomHalf, bottom, false)
+end
+
+local function showSlope(slope: Slope, visible: boolean)
+	slope.middle.Visible = visible
+	slope.left.Visible = visible
+	slope.right.Visible = visible
+end
+
 local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	local view = CFrame.lookAt(eye, impostor.centre)
+	impostor.right = view.RightVector
+	impostor.lastLight = nil -- the sunny flank may have changed sides
 	local scale = 0.5 * INSET * distance / impostor.radius
+	if impostor.peaked then
+		-- All frames of a billboard lie in one plane, so a nearer peak must sit above a farther one's snow cap. A cap
+		-- shares its rock's ground spot and counts a little nearer, so it stays on its own rock.
+		local depth = {}
+		for _, piece in impostor.pieces do
+			local at = piece.part.Position
+			depth[piece] = Vector2.new(at.X - eye.X, at.Z - eye.Z).Magnitude - piece.layer
+		end
+		table.sort(impostor.pieces, function(a: Piece, b: Piece)
+			return depth[a] > depth[b]
+		end)
+		for index, piece in impostor.pieces do
+			for _, frame in piece.frames do
+				frame.ZIndex = 2 + index
+			end
+		end
+	end
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, piece in impostor.pieces do
 		local minU, minV, maxU, maxV = outline(piece.part, view, scale)
-		place(piece.frame, minU, minV, maxU, maxV)
+		if #piece.frames == 2 then
+			local middle, spread = (minU + maxU) / 2, (maxV - minV) * PEAK_SPREAD
+			placeFlank(piece.frames[1], middle - spread, minV, middle, maxV, true)
+			placeFlank(piece.frames[2], middle, minV, middle + spread, maxV, false)
+		else
+			place(piece.frames[1], minU, minV, maxU, maxV)
+		end
 		left, top, right, bottom =
 			math.min(left, minU), math.min(top, minV), math.max(right, maxU), math.max(bottom, maxV)
 	end
-	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening in steps, so no sky shows between it
-	-- and the farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
+	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening, so no sky shows between it and the
+	-- farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
 	local raised = impostor.foot > eye.Y
+	showSlope(impostor.hill, raised)
+	showSlope(impostor.snow, raised and impostor.snowy)
+	if not raised then
+		return
+	end
 	local toward = Vector3.new(impostor.centre.X - eye.X, 0, impostor.centre.Z - eye.Z).Unit
 	local horizon = view:PointToObjectSpace(Vector3.new(impostor.centre.X, eye.Y, impostor.centre.Z))
 	local ground = view:PointToObjectSpace(Vector3.new(eye.X, 0, eye.Z) + toward * GROUND_STUDS)
 	local level = 0.5 - scale * horizon.Y / -horizon.Z
 	local base = 0.5 - scale * math.min(horizon.Y / -horizon.Z, ground.Y / -ground.Z) + 0.02 -- the lower of the two
-	local widen = (HILL_FOOT - HILL_TOP) / math.max(level - bottom, 0.05) -- half-width gained per billboard unit down
 	local middle = (left + right) / 2
-	local width = right - left
-	for step, frame in impostor.hill do
-		frame.Visible = raised
-		if raised then
-			local half = width * (HILL_TOP + widen * (base - bottom) * step / HILL_STEPS)
-			place(frame, middle - half, bottom + (base - bottom) * (step - 1) / HILL_STEPS, middle + half, base)
-		end
-	end
+	local topHalf = (right - left) * HILL_TOP
+	local widen = (right - left) * (HILL_FOOT - HILL_TOP) / math.max(level - bottom, 0.05) -- half-width per unit down
+	placeSlope(impostor.hill, middle, bottom, base, topHalf, topHalf + widen * (base - bottom))
+	local snowBottom = bottom + (level - bottom) * HILL_SNOW
+	placeSlope(impostor.snow, middle, bottom, snowBottom, topHalf, topHalf + widen * (snowBottom - bottom))
 end
 
-local function shade(colour: Color3, light: Color3): Color3
+local function shade(colour: Color3, light: Color3, gain: number): Color3
 	return Color3.new(
-		math.min(1, colour.R * light.R * LIGHT),
-		math.min(1, colour.G * light.G * LIGHT),
-		math.min(1, colour.B * light.B * LIGHT)
+		math.min(1, colour.R * light.R * LIGHT * gain),
+		math.min(1, colour.G * light.G * LIGHT * gain),
+		math.min(1, colour.B * light.B * LIGHT * gain)
 	)
+end
+
+local function colourSlope(slope: Slope, colour: Color3, light: Color3, sunRight: boolean)
+	slope.middle.BackgroundColor3 = shade(colour, light, 1)
+	slope.left.BackgroundColor3 = shade(colour, light, if sunRight then SHADOWED else LIT)
+	slope.right.BackgroundColor3 = shade(colour, light, if sunRight then LIT else SHADOWED)
 end
 
 -- shortcut: snapshots the model's parts once when its tag arrives (Persistent models arrive whole); rebuild if a landmark ever changes in play.
@@ -131,34 +234,53 @@ local function add(model: Instance)
 	gui.MaxDistance = math.huge
 	gui.AlwaysOnTop = false
 	gui.Enabled = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = anchor
-	local hill = {}
-	for step = 1, HILL_STEPS do
-		hill[step] = newFrame(gui)
-	end
 	-- A kit-mesh landmark keeps its greybox, hidden, in an Impostor folder: one mesh per material would give one
 	-- frame the size of the whole model. Those parts keep their old transparency in a Transparency attribute.
 	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
+	local peaked = false
 	for _, part in (source or model):GetDescendants() do
 		if part:IsA("BasePart") and (source ~= nil or part.Transparency < 1) then
-			local frame = newFrame(gui)
 			-- see-through discs and smoke stay see-through
-			frame.BackgroundTransparency = if source
+			local transparency = if source
 				then (part:GetAttribute("Transparency") :: number?) or 0
 				else part.Transparency
-			table.insert(pieces, { part = part, frame = frame })
+			local layer = part:GetAttribute("Peak")
+			local frames
+			if type(layer) == "number" then
+				frames = { newFlank(gui, 3), newFlank(gui, 3) } -- layered in reshape
+				peaked = true
+			else
+				layer = 0
+				frames = { newFrame(gui, 3) }
+				if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+					local corner = Instance.new("UICorner")
+					corner.CornerRadius = UDim.new(0.5, 0)
+					corner.Parent = frames[1]
+				end
+			end
+			for _, frame in frames do
+				frame.BackgroundTransparency = transparency
+			end
+			table.insert(pieces, { part = part, frames = frames, layer = layer :: number })
 		end
 	end
 	anchor.Parent = workspace
+	local foot = cf.Position.Y - size.Y / 2
 	impostors[model] = {
 		centre = cf.Position,
 		radius = size.Magnitude / 2,
-		foot = cf.Position.Y - size.Y / 2,
+		foot = foot,
+		snowy = foot > SNOW_LINE,
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,
-		hill = hill,
+		peaked = peaked,
+		hill = newSlope(gui, 1),
+		snow = newSlope(gui, 2),
+		right = Vector3.xAxis,
 	}
 end
 
@@ -178,7 +300,7 @@ end
 
 -- Called at Ambience's lighting rate with the camera position and the current outdoor ambient.
 function Skyline.update(eye: Vector3, light: Color3)
-	local hillColour = shade(HILL_COLOUR, light)
+	local sun = Lighting:GetSunDirection()
 	for _, impostor in impostors do
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
@@ -206,15 +328,21 @@ function Skyline.update(eye: Vector3, light: Color3)
 					> LIGHT_STEP
 			then
 				impostor.lastLight = light
+				local sunRight = sun:Dot(impostor.right) > 0
 				for _, piece in impostor.pieces do
-					-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
-					piece.frame.BackgroundColor3 = if piece.part.Material == Enum.Material.Neon
-						then piece.part.Color
-						else shade(piece.part.Color, light)
+					local part = piece.part
+					if #piece.frames == 2 then
+						piece.frames[1].BackgroundColor3 = shade(part.Color, light, if sunRight then SHADOWED else LIT)
+						piece.frames[2].BackgroundColor3 = shade(part.Color, light, if sunRight then LIT else SHADOWED)
+					else
+						-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
+						piece.frames[1].BackgroundColor3 = if part.Material == Enum.Material.Neon
+							then part.Color
+							else shade(part.Color, light, 1)
+					end
 				end
-				for _, frame in impostor.hill do
-					frame.BackgroundColor3 = hillColour
-				end
+				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
+				colourSlope(impostor.snow, SNOW_COLOUR, light, sunRight)
 			end
 		end
 	end

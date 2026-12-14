@@ -5,8 +5,9 @@
 -- FAR_MIN that rises highest above the eye line, and stands a thin hidden slab there from sea level to just below
 -- the ground, facing the spawn, with a snow cap where the ground is snow. Slabs sit inside the mountain, so wherever
 -- the engine draws the terrain it hides them. One Persistent Skyline model per SECTOR degrees and BAND studs, its slabs in an
--- Impostor folder (Skyline draws those as frames). Puts them in Map.Week1_MythWorld.Ridges. Run once through Studio
--- MCP execute_luau in Edit.
+-- Impostor folder. Each slab has a Peak attribute (1 rock, 2 snow cap), so Skyline draws it as a mountain peak, not a
+-- rectangle. Puts them in Map.Week1_MythWorld.Ridges. Run once through Studio MCP execute_luau in Edit; to place them
+-- again, delete Ridges first.
 
 local CS = game:GetService("CollectionService")
 local map = workspace:WaitForChild("Map")
@@ -42,8 +43,9 @@ local function ground(x: number, z: number): (number, Enum.Material?)
 	return 0, nil
 end
 
-local function slab(folder: Folder, size: Vector3, cf: CFrame, colour: Color3)
+local function slab(folder: Folder, size: Vector3, cf: CFrame, colour: Color3, layer: number)
 	local p = Instance.new("Part")
+	p:SetAttribute("Peak", layer)
 	p.Size = size
 	p.CFrame = cf
 	p.Color = colour
@@ -101,12 +103,12 @@ for step = 0, 360 / ANGLE_STEP - 1 do
 		table.insert(models, m)
 		folder = impostor
 	end
-	assert(folder)
+	assert(folder, "no impostor folder")
 	local facing = CFrame.lookAt(Vector3.new(at.X, 0, at.Z), Vector3.new(EYE.X, 0, EYE.Z))
-	slab(folder, Vector3.new(width, top, DEPTH), facing * CFrame.new(0, top / 2, 0), ROCK)
+	slab(folder, Vector3.new(width, top, DEPTH), facing * CFrame.new(0, top / 2, 0), ROCK, 1)
 	if material == Enum.Material.Snow or material == Enum.Material.Glacier then
 		local cap = math.max(30, top * SNOW_SHARE)
-		slab(folder, Vector3.new(width, cap, DEPTH), facing * CFrame.new(0, top - cap / 2, 0), SNOW) -- after the rock: drawn over it
+		slab(folder, Vector3.new(width, cap, DEPTH), facing * CFrame.new(0, top - cap / 2, 0), SNOW, 2)
 	end
 	placed += 1
 end
