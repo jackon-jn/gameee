@@ -243,7 +243,7 @@ Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_gr
 | `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil (`ForgeAnvil`), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
 | `InnAndCafe` | 2.5-storey inn with patio and sign, cafe pergola, the post and vault station (`Readable` Storage) | inn -60, -60; cafe -24, -62 |
 | `GuildHall` | 2-storey guild hall with porch and bell tower (the `BigBell` moves here), Book Club board (`Readable` BookClub), library square with five Ledger statues and the quest board (`Readable` QuestBoard) | hall 140, -20; library 60, -55 |
-| `FortifiedGates` | gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202, round towers at the corners and every 100 studs | |
+| `FortifiedGates` | gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202, round towers at the corners and every 100 studs; two posterns in the north wall (x 60 and 156) over the old stairs down to the riverside dock | |
 | `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (26, 100), the Memory Book (`Readable` MemoryBook) on the arrival path, the Bloodline ring (five crystals, no roll), the storyteller stage, well and garden, trees and lamps | |
 
 Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`.

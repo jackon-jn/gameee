@@ -1077,7 +1077,8 @@ local function landscaping()
 		if i == 2 then
 			tag(panel, "Readable", { Page = "Bulletin" })
 		end
-		roof(L, "BulletinRoof", -24, 11, 116 + lz, 2.4, 6.8, 1.2, "Z", 0.3, M.Slate, C(70, 80, 100))
+		local top = (at * CFrame.new(0, 13, 0.25)).Position
+		roof(L, "BulletinRoof", top.X, top.Y, top.Z, 2.4, 6.8, 1.2, "Z", 0.3, M.Slate, C(70, 80, 100))
 	end
 
 	-- Memory Book
