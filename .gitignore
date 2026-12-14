@@ -23,3 +23,6 @@ CLAUDE.local.md
 .claude/worktrees/
 *.rbxl
 *.rbxlx
+/art/export/
+/art/renders/
+__pycache__/

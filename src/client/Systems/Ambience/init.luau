@@ -18,7 +18,7 @@ local Ambience = {}
 local BLEND_SECONDS = 6
 local RAIN_RATE = 220
 local STORM_RATE = 520
-local RAIN_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
 local DUSK, DAWN = 18.5, 6
 local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
@@ -110,18 +110,26 @@ local function currentWeather(): string
 	return if type(id) == "string" then id else "Clear"
 end
 
-local function buildRain(): (Part, ParticleEmitter)
+local function emitterPart(name: string, size: Vector3): (Part, ParticleEmitter)
 	local part = Instance.new("Part")
-	part.Name = "RainEmitter"
+	part.Name = name
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(70, 1, 70)
+	part.Size = size
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = RAIN_TEXTURE
+	emitter.Texture = SPARKLE_TEXTURE
+	emitter.Rate = 0
+	emitter.Enabled = false
+	emitter.Parent = part
+	return part, emitter
+end
+
+local function buildRain(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("RainEmitter", Vector3.new(70, 1, 70))
 	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
 	emitter.EmissionDirection = Enum.NormalId.Bottom
 	emitter.Lifetime = NumberRange.new(0.9, 1.1)
@@ -131,9 +139,26 @@ local function buildRain(): (Part, ParticleEmitter)
 	emitter.Transparency = NumberSequence.new(0.55)
 	emitter.LightEmission = 0.3
 	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 205, 225))
-	emitter.Rate = 0
-	emitter.Enabled = false
-	emitter.Parent = part
+	return part, emitter
+end
+
+-- Warm dust drifting in the air around the camera (day and golden hour).
+local function buildMotes(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("MoteEmitter", Vector3.new(40, 16, 40))
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Lifetime = NumberRange.new(6, 9)
+	emitter.Speed = NumberRange.new(0.3, 1)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, 0.3),
+		NumberSequenceKeypoint.new(0.8, 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.35)
+	emitter.LightEmission = 1
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170))
 	return part, emitter
 end
 
@@ -172,11 +197,14 @@ function Ambience.start()
 	end
 	local colorGrade = grade :: ColorCorrectionEffect
 	local clouds = ensure(workspace.Terrain, "Clouds", nil) :: Clouds
+	local sunRays = ensure(Lighting, "SunRaysEffect", "SunRays") :: SunRaysEffect
 
 	local camera = workspace.CurrentCamera :: Camera
 	Skyline.start()
 	local rainPart, rain = buildRain()
 	rainPart.Parent = camera
+	local motePart, motes = buildMotes()
+	motePart.Parent = camera
 	local nextStar = 0
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
@@ -197,8 +225,10 @@ function Ambience.start()
 		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
 			camera = cam
 			rainPart.Parent = camera
+			motePart.Parent = camera
 		end
 		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
+		motePart.CFrame = CFrame.new(camera.CFrame.Position)
 
 		pending += frameDt
 		if pending < UPDATE_SECONDS then
@@ -250,6 +280,9 @@ function Ambience.start()
 		clouds.Cover = look.cover
 		clouds.Density = look.cloudDensity
 		clouds.Color = look.cloudColor
+		sunRays.Intensity = look.rays
+		motes.Rate = look.motes
+		motes.Enabled = look.motes > 0.5
 
 		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
 		rain.Rate = rate

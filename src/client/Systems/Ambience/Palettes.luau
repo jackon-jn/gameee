@@ -18,6 +18,8 @@ export type Look = {
 	cover: number,
 	cloudDensity: number,
 	cloudColor: Color3,
+	rays: number, -- SunRays intensity: strong only at golden hour
+	motes: number, -- dust motes per second around the camera
 }
 
 local function c(r: number, g: number, b: number): Color3
@@ -40,6 +42,8 @@ local NIGHT: Look = {
 	cover = 0.45,
 	cloudDensity = 0.5,
 	cloudColor = c(70, 82, 115),
+	rays = 0,
+	motes = 0,
 }
 
 local KEYS: { { t: number, look: Look } } = {
@@ -62,6 +66,8 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.5,
 			cloudDensity = 0.55,
 			cloudColor = c(150, 130, 162),
+			rays = 0.04,
+			motes = 0,
 		},
 	},
 	{
@@ -82,13 +88,15 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.55,
 			cloudDensity = 0.6,
 			cloudColor = c(255, 190, 160),
+			rays = 0.2,
+			motes = 24,
 		},
 	},
 	{
 		t = 8,
 		look = {
-			ambient = c(132, 134, 140),
-			outdoor = c(165, 170, 178),
+			ambient = c(122, 128, 145),
+			outdoor = c(150, 162, 186),
 			brightness = 2.3,
 			exposure = 0,
 			density = 0.3,
@@ -102,13 +110,15 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.6,
 			cloudDensity = 0.7,
 			cloudColor = c(255, 255, 255),
+			rays = 0.05,
+			motes = 6,
 		},
 	},
 	{
 		t = 15.5,
 		look = {
-			ambient = c(132, 134, 140),
-			outdoor = c(165, 170, 178),
+			ambient = c(122, 128, 145),
+			outdoor = c(150, 162, 186),
 			brightness = 2.3,
 			exposure = 0,
 			density = 0.3,
@@ -122,6 +132,8 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.6,
 			cloudDensity = 0.7,
 			cloudColor = c(255, 255, 255),
+			rays = 0.05,
+			motes = 6,
 		},
 	},
 	{
@@ -142,6 +154,8 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.55,
 			cloudDensity = 0.65,
 			cloudColor = c(255, 215, 170),
+			rays = 0.22,
+			motes = 30,
 		},
 	},
 	{
@@ -162,6 +176,8 @@ local KEYS: { { t: number, look: Look } } = {
 			cover = 0.55,
 			cloudDensity = 0.6,
 			cloudColor = c(220, 150, 150),
+			rays = 0.1,
+			motes = 10,
 		},
 	},
 	{ t = 19.5, look = NIGHT },
@@ -284,6 +300,8 @@ function Palettes.overlayTarget(look: Look, overlay: Overlay): Look
 		cover = overlay.cover or look.cover,
 		cloudDensity = overlay.cloudDensity or look.cloudDensity,
 		cloudColor = look.cloudColor:Lerp(tint, mix):Lerp(Color3.new(0, 0, 0), 1 - overlay.cloudDark),
+		rays = look.rays * overlay.brightness * (1 - mix),
+		motes = look.motes * math.max(0, 1 - mix * 2),
 	}
 end
 
