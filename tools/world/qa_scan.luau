@@ -27,6 +27,7 @@ type Kind = {
 	fix: boolean,
 	water: boolean?,
 	hard: boolean?, -- stands on built ground: measured at its centre only
+	holds: string?, -- a kit that stands under it, at its centre: rays pass through that kit
 }
 local KINDS: { [string]: Kind } = {
 	Oak = { solid = true, tilt = false, embed = 0.6, sink = 2.5, core = 0.3, fix = true },
@@ -46,6 +47,31 @@ local KINDS: { [string]: Kind } = {
 	Statue = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = true, hard = true },
 	House = { solid = true, tilt = false, embed = 0.5, sink = 0.08, core = 0.45, fix = false, hard = true },
 	Tower = { solid = true, tilt = false, embed = 0.5, sink = 0.08, core = 0.45, fix = false, hard = true },
+	-- hub and field kits: ground_hub places and grounds them, so these only report
+	Waystone = { solid = true, tilt = false, embed = 0.1, sink = 1, core = 0.35, fix = false },
+	-- plinth 2 tall, 1.5 of it buried at the uphill inset corner; up to 2.5 at the extreme corner on the steepest passes
+	FrontierPylon = { solid = true, tilt = false, embed = 0.1, sink = 2.5, core = 0.3, fix = false },
+	Tent = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false },
+	HayBale = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = false },
+	Trough = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = false },
+	WeaponRack = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false },
+	NoticeBoard = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false },
+	LightningRod = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false },
+	MarketStall = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
+	ForgePavilion = {
+		solid = false,
+		tilt = false,
+		embed = 0.1,
+		sink = 0.1,
+		core = 0.4,
+		fix = false,
+		hard = true,
+		holds = "Hearth",
+	},
+	Hearth = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
+	Anvil = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
+	QuenchBarrel = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
+	ToolRack = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
 }
 
 local function kindOf(model: Instance): (string?, Kind?)
@@ -382,9 +408,16 @@ local function rayParams(ignore: { Instance }, water: boolean): RaycastParams
 	return params
 end
 
--- The first surface below (x, z) that is not part of self.
-local function groundAt(x: number, z: number, top: number, params: RaycastParams, self: Instance?): RaycastResult?
-	local y = top + 60
+-- The first surface below (x, z) that is not part of self, from lift (default 60) above top.
+local function groundAt(
+	x: number,
+	z: number,
+	top: number,
+	params: RaycastParams,
+	self: Instance?,
+	lift: number?
+): RaycastResult?
+	local y = top + (lift or 60)
 	for _ = 1, 8 do
 		local hit = workspace:Raycast(Vector3.new(x, y, z), Vector3.new(0, -600, 0), params)
 		if not hit or not self or not hit.Instance:IsDescendantOf(self) then
@@ -395,17 +428,42 @@ local function groundAt(x: number, z: number, top: number, params: RaycastParams
 	return nil
 end
 
-local function measure(model: Model, params: RaycastParams, wetParams: RaycastParams): Ground?
+-- The same filter with the model left out too: stepping through its own faces can start a ray inside terrain that
+-- meets the model's base, and that ray then misses the ground.
+local function without(base: RaycastParams, model: Model): RaycastParams
+	local own = RaycastParams.new()
+	own.FilterType = base.FilterType
+	own.FilterDescendantsInstances = base.FilterDescendantsInstances
+	own.RespectCanCollide = base.RespectCanCollide
+	own.IgnoreWater = base.IgnoreWater
+	own:AddToFilter(model)
+	return own
+end
+
+local function measure(model: Model, sharedParams: RaycastParams, sharedWet: RaycastParams): Ground?
 	local kit, kind = kindOf(model)
 	if not kit or not kind then
 		return nil
+	end
+	local params, wetParams = without(sharedParams, model), without(sharedWet, model)
+	if kind.holds and model.Parent then
+		for _, m in model.Parent:GetChildren() do
+			local k = m:GetAttribute("KitAsset")
+			if typeof(k) == "string" and k:sub(1, #kind.holds + 1) == kind.holds .. "_" then
+				params:AddToFilter(m)
+				wetParams:AddToFilter(m)
+			end
+		end
 	end
 	local cf, size = model:GetBoundingBox()
 	local bottom = cf.Y - size.Y / 2
 	local p = model:GetPivot().Position
 	local r = math.max(0.5, kind.core * math.min(size.X, size.Z))
-	local top = cf.Y + size.Y / 2
-	local center = groundAt(p.X, p.Z, top, if kind.water then wetParams else params, model)
+	-- Built kits are read from just above their base, so a roof, lintel or awning over them is never taken for their
+	-- ground; nature props from their own top, since a tree on a slope stands with its centre deep in the hill.
+	local top = if kind.fix then cf.Y + size.Y / 2 else bottom + 3
+	local lift = if kind.fix then nil else 0
+	local center = groundAt(p.X, p.Z, top, if kind.water then wetParams else params, model, lift)
 	if not center then
 		return {
 			model = model,
@@ -426,7 +484,7 @@ local function measure(model: Model, params: RaycastParams, wetParams: RaycastPa
 	local heights: { number } = { h0 }
 	local edges = 0
 	for _, o in { Vector2.new(r, 0), Vector2.new(-r, 0), Vector2.new(0, r), Vector2.new(0, -r) } do
-		local hit = groundAt(p.X + o.X, p.Z + o.Y, top, if kind.water then wetParams else params, model)
+		local hit = groundAt(p.X + o.X, p.Z + o.Y, top, if kind.water then wetParams else params, model, lift)
 		local h = if hit then hit.Position.Y else h0
 		local flat = math.abs(h - h0) <= math.max(3, 0.8 * r)
 		edges += if flat then 0 else 1
@@ -439,7 +497,7 @@ local function measure(model: Model, params: RaycastParams, wetParams: RaycastPa
 	local normal = Vector3.new(-(heights[2] - heights[3]) / (2 * r), 1, -(heights[4] - heights[5]) / (2 * r)).Unit
 	local wet = false
 	if not kind.water then
-		local w = groundAt(p.X, p.Z, top, wetParams, model)
+		local w = groundAt(p.X, p.Z, top, wetParams, model, lift)
 		wet = w ~= nil and w.Material == Enum.Material.Water and w.Position.Y > h0 + 1
 	end
 	-- steep: an upright prop over a drop or on a slope it cannot stand on; it moves rather than sinks into the hill.
@@ -620,7 +678,7 @@ function Qa.roadside(root: Instance, gap: number, lane: number?): { Model }
 	return out
 end
 
--- Props without a KitAsset (greybox posts, chests, signs, crates; top-level models and loose visible parts) whose
+-- Props (kit models, greybox posts, chests, signs, crates; top-level models and loose visible parts) whose
 -- footprint is at most maxSize studs, touch no other part, and have nothing under them at any of 5 points (centre and
 -- four corners at 30% in; any queryable part, terrain or water counts): floating. Reported, not fixed: the tool cannot
 -- tell what each one is meant to stand on.
@@ -680,7 +738,7 @@ function Qa.floating(root: Instance, maxSize: number): { Float }
 	end
 	local out: { Float } = {}
 	for _, d in root:GetDescendants() do
-		local prop = d:IsA("Model") and not kindOf(d) and d:FindFirstChildWhichIsA("BasePart", true) ~= nil
+		local prop = d:IsA("Model") and d:FindFirstChildWhichIsA("BasePart", true) ~= nil
 			or d:IsA("BasePart") and d.Transparency < 1
 		if not prop or skipFloat(d, root) then
 			continue

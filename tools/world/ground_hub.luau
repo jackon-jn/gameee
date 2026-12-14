@@ -55,6 +55,32 @@ local function basePoints(cf: CFrame, size: Vector3, centre: boolean): { Vector3
 	return points
 end
 
+-- A plinth's whole rim, corners and edge middles, and its centre: the box is the plinth, so its edge is what shows a gap.
+local function rimPoints(cf: CFrame, size: Vector3): { Vector3 }
+	local points = {}
+	for i = -1, 1 do
+		for j = -1, 1 do
+			table.insert(points, cf:PointToWorldSpace(Vector3.new(i * size.X / 2, -size.Y / 2, j * size.Z / 2)))
+		end
+	end
+	return points
+end
+
+-- A tent is two canvas sheets with no floor between: what meets the ground is the canvas's two long bottom edges
+-- (its stakes and poles reach past them), sampled at five points each.
+local function canvasPoints(m: Model): { Vector3 }
+	local canvas = m:FindFirstChild("Canvas") :: BasePart
+	local s = canvas.Size
+	local points = {}
+	for _, t in { -0.5, -0.25, 0, 0.25, 0.5 } do
+		for _, side in { 0.5, -0.5 } do
+			local o = if s.X >= s.Z then Vector3.new(t * s.X, 0, side * s.Z) else Vector3.new(side * s.X, 0, t * s.Z)
+			table.insert(points, canvas.CFrame:PointToWorldSpace(o - Vector3.new(0, s.Y / 2, 0)))
+		end
+	end
+	return points
+end
+
 for _, d in map:GetDescendants() do
 	if d:GetAttribute("Footing") then
 		d:Destroy()
@@ -85,7 +111,10 @@ for _, m in map:GetDescendants() do
 	table.insert(units, {
 		label = `{kit}@{parent.Name}`,
 		move = move,
-		points = basePoints(cf, size, kit ~= "Tent_A"), -- the tent is two canvas sheets, no floor between
+		points = if kit == "Tent_A"
+			then canvasPoints(m)
+			elseif PLINTH[kit] then rimPoints(cf, size)
+			else basePoints(cf, size, true),
 		embed = EMBED,
 		sink = SINK[kit],
 		base = cf * CFrame.new(0, -size.Y / 2, 0),
@@ -165,6 +194,15 @@ for _, u in units do
 			end
 		end
 		local top, bottom = base.Y + dy, base.Y + lo - 1
+		local shows = top - (base.Y + lo)
+		if shows < 0.25 then -- no gap to fill: a footing that thin would only lie flush with the grass
+			u.dy = dy
+			for _, inst in u.move do
+				inst:PivotTo(inst:GetPivot() + Vector3.new(0, dy, 0))
+			end
+			table.insert(log, string.format("%s %+.2f (%d), no footing (%.2f)", u.label, dy, #u.move, shows))
+			continue
+		end
 		local footing = Instance.new("Part")
 		footing.Name = "Footing"
 		footing:SetAttribute("Footing", true)
@@ -175,7 +213,7 @@ for _, u in units do
 			footing.Material, footing.MaterialVariant, footing.Color = look.Material, look.MaterialVariant, look.Color
 		end
 		footing.Parent = model.Parent
-		table.insert(log, string.format("%s footing %.1f tall at the low side", u.label, top - (base.Y + lo)))
+		table.insert(log, string.format("%s footing %.1f tall at the low side", u.label, shows))
 	end
 	u.dy = dy
 	for _, inst in u.move do
