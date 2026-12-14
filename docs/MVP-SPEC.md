@@ -32,6 +32,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
+| `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
@@ -45,6 +46,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
+- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (7.5) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
@@ -78,7 +80,7 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 
 ## Intro (client)
 
-On every join (no saves yet, so no "seen it" flag): about 8 s (fall 2.2 s, vista line 2.4 s, anvil line 2.2 s, each line held 0.5 s; it was about 10 s). The Skip button is 112 by 44, a thumb-sized target. The last shot looks at the anvil in the east forge quarter. Afterwards a hint "Forge in the east quarter, then cross the north bridge" stays until the first forge starts or the player walks 500 studs from the first spawn (the anvil is about 340 away). The camera falls from `IntroCamera` Step 1 into the open book at Step 2, a white page flash, then Step 3 shows the vista; one Narrator line types out; a Skip button ends it at once. Control returns to the player at the vista spawn.
+On every join (no saves yet, so no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Forge in the west quarter, then go through the north gate" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on the Spawn Terrace.
 
 ## Shared moments (2026-12-13)
 
@@ -226,6 +228,32 @@ The open world is split into regions; regular players can only be in regions ope
 - Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
 - Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent. Once a landmark has its kit mesh, its greybox parts move, hidden, into a child Folder `Impostor` (old transparency kept in the attribute `Transparency`), and Skyline draws those instead of the mesh.
 - Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel and the Cyber spire read clearly from the spawn. Weather overlays (Rain, Storm, Fog) still thicken it.
+
+## The Unwritten hub (2026-12-15)
+
+Replaces the first hub layout (the old pieces are in `ServerStorage.MapArchive.SpawnHubOld`, tags removed and listed in their `ArchivedTags` attribute). North is -Z: the gate opens onto the bridge over the gorge to the Wilds; the old Arrival Vista on the cliff to the south stays as an overlook, reached by its winding DescentPath (foot near (-35, 92)) and by the east stairs S14 and S15. The old gorge parapet (PlazaRim) and stair S11 are archived too: the new wall and the Spawn Terrace stand there. Town floor: terrain at y = 2, x -200 to 200, z -78 to 125.
+
+Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_greybox.luau` builds them and can be run again):
+
+| Folder | Holds | Centre (x, z) |
+|---|---|---|
+| `CentralAltar` | 3-tier round dais (r 30, 22, 14), gold channels, pedestal and the floating Narrator's Book (`Readable` NarratorBook), 4 water basins, lamp ring, plaza paving r 50, the hub `Waystone` (id `vista`, label "Narrator's Square"), `WeatherCentre` | 0, 0 |
+| `SpawnTerrace` | round terrace r 28, top y 12, stairs toward the altar, 3 SpawnLocations on gold rune rings, balustrade, signpost, map easel (`Readable` TownMap), benches, planters | -135, 80 (clear of the old vista DescentPath, which stays as the climb to the overlook; old stair S11 archived) |
+| `TrainingGround` | fenced yard 70 x 50 with 3 dummies and the counter dummy, archery targets, hay, weapon rack (`Readable` YardRack), Pyro brazier, Hydro trough, Electro lightning rod; Wind Shrine (3 tiers r 20, 14, 8, 4 monoliths, floating crystal, `Readable` WindShrine) | yard 105, 65; shrine 170, 95 |
+| `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil (`ForgeAnvil`), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
+| `InnAndCafe` | 2.5-storey inn with patio and sign, cafe pergola, the post and vault station (`Readable` Storage) | inn -60, -60; cafe -24, -62 |
+| `GuildHall` | 2-storey guild hall with porch and bell tower (the `BigBell` moves here), Book Club board (`Readable` BookClub), library square with five Ledger statues and the quest board (`Readable` QuestBoard) | hall 140, -20; library 60, -55 |
+| `FortifiedGates` | gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202, round towers at the corners and every 100 studs | |
+| `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (26, 100), the Memory Book (`Readable` MemoryBook) on the arrival path, the Bloodline ring (five crystals, no roll), the storyteller stage, well and garden, trees and lamps | |
+
+Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`.
+
+### Readables (server and client)
+
+Pages live in `src/shared/Readables.luau` (`Readables.PAGES[page] = { action, title, lines, grant? }`), checked by `Readables.spec.luau`: every page has an action of 1 to 24 characters, a title and 1 to 8 lines; `grant`, when set, is one of `Readables.GRANTS`.
+- Server: for every `Readable` part (now and added later) it makes a ProximityPrompt (`ActionText` = action, `ObjectText` = title, range 10, no line of sight). On `Triggered` it checks the player's character is within 14 studs of the part; a page with `grant` then sets that player attribute to true (session only).
+- Client: when its own player triggers a `Readable` prompt, it shows the page as a parchment panel (Theme tokens) with a Close button; walking more than 16 studs away closes it.
+- Wind Shrine hook for omivie: page `WindShrine` grants `ShrineWindSlash`. The ability itself is not built here; omivie's ability code reads that attribute.
 
 ## World QA (2026-12-14)
 

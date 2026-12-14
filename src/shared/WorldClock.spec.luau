@@ -21,6 +21,9 @@ return function()
 		assert(near(back, clock % 24), `elapsedFor({clock}) round-trips, got {back}`)
 	end
 
+	c, night = WorldClock.phaseAt(WorldClock.elapsedFor(WorldClock.START_CLOCK))
+	assert(near(c, 7.5) and not night, "a new server starts at 7:30, day")
+
 	local zero = function()
 		return 0
 	end

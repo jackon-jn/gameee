@@ -1,5 +1,5 @@
 --!strict
--- Opening cinematic on every join: fall into the book, page flash, vista, one narrator line, then hand control back.
+-- Opening cinematic on every join: fall into the book, page flash, view over the town, one narrator line, then hand control back.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +15,7 @@ local FALL_SECONDS = 2.2
 local DOLLY_SECONDS = 2.8
 local DOLLY_DISTANCE = 10
 local LINE = "Every story needs a reader. This one has waited a long time for you."
-local LINE_ANVIL = "Strike the anvil in the east forge. The sky decides what it becomes."
+local LINE_ANVIL = "Strike the anvil in the west forge. The sky decides what it becomes."
 local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
 local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 340 away)
@@ -180,7 +180,7 @@ local function run()
 		end
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
-			-- Custom keeps the current look direction: hand over facing the vista and castle, not the anvil.
+			-- Custom keeps the current look direction: hand over on the Spawn Terrace facing the town, not the anvil.
 			local look = root.CFrame.LookVector
 			camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 4, 0) - look * 12, root.Position + look * 40)
 		end
@@ -200,7 +200,7 @@ local function showHint()
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,
-		"Forge in the east quarter, then cross the north bridge",
+		"Forge in the west quarter, then go through the north gate",
 		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.fromScale(1, 1)
