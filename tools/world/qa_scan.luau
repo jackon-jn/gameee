@@ -83,6 +83,27 @@ local KINDS: { [string]: Kind } = {
 	Pinwheel = { solid = true, tilt = false, embed = 0.3, sink = 0.1, core = 0.3, fix = true },
 	Campfire = { solid = true, tilt = false, embed = 0.1, sink = 0.3, core = 0.4, fix = true },
 	LogSeat = { solid = true, tilt = false, embed = 0.1, sink = 0.3, core = 0.4, fix = true },
+	-- props kit and wilds features (Banner_A is left out: it hangs on walls and pillars, off the ground)
+	Crates = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = true },
+	Barrels = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = true },
+	Bench = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = true },
+	Cart = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = true },
+	Well = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = true },
+	Rubble = { solid = true, tilt = true, embed = 0.15, sink = 0.45, core = 0.35, fix = true },
+	Column = { solid = true, tilt = true, embed = 0.15, sink = 0.45, core = 0.35, fix = true },
+	EmberVent = { solid = false, tilt = true, embed = 0.1, sink = 0.5, core = 0.3, fix = true },
+	-- kits over a gameplay model's hidden colliders (dummies, ore nodes): report only, never moved off them
+	TrainingDummy = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = false },
+	OreNode = { solid = true, tilt = false, embed = 0.15, sink = 0.45, core = 0.35, fix = false },
+	Plinth = { solid = true, tilt = false, embed = 0.1, sink = 0.15, core = 0.4, fix = false },
+	-- ruin, arena and castle structures stand on their greybox: report only, and their spacing is the layout's (a
+	-- long wall is no circle), so not solid here
+	Arch = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
+	ArenaWall = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
+	ArenaPillar = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
+	CurtainWall = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
+	Gatehouse = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
+	Watchtower = { solid = false, tilt = false, embed = 0.3, sink = 0.3, core = 0.3, fix = false },
 }
 
 local function kindOf(model: Instance): (string?, Kind?)
@@ -467,6 +488,14 @@ local function measure(model: Model, sharedParams: RaycastParams, sharedWet: Ray
 		end
 	end
 	local cf, size = model:GetBoundingBox()
+	-- a kit that skins hidden colliders (an ore node, a training dummy's parts) stands on the ground under them
+	local reach = math.max(size.X, size.Z) + 1
+	for _, hidden in workspace:GetPartBoundsInBox(cf, size) do
+		if hidden.Transparency == 1 and math.max(hidden.Size.X, hidden.Size.Z) <= reach then
+			params:AddToFilter(hidden)
+			wetParams:AddToFilter(hidden)
+		end
+	end
 	local bottom = cf.Y - size.Y / 2
 	local p = model:GetPivot().Position
 	local r = math.max(0.5, kind.core * math.min(size.X, size.Z))
@@ -664,7 +693,7 @@ function Qa.roadside(root: Instance, gap: number, lane: number?): { Model }
 			local cf, size = m:GetBoundingBox()
 			local top = p.Y + size.Y
 			local hit = false
-			if kind.hard and kind.fix then
+			if (kind.hard or m:GetAttribute("OnPaving")) and kind.fix then -- yard pieces set on paving on purpose
 				-- from the footprint edge and its base, so a plinth or a low lamp arm is part of what blocks the way
 				local c = Vector3.new(cf.X, cf.Y - size.Y / 2, cf.Z)
 				for i = 0, 3 do

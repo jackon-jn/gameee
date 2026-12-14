@@ -189,7 +189,7 @@ for _, u in units do
 		local kit = model:GetAttribute("KitAsset") :: string
 		local look: BasePart? = nil
 		for _, c in model:GetDescendants() do
-			if c:IsA("BasePart") and c.Name:sub(-#PLINTH[kit] - 1) == "_" .. PLINTH[kit] then
+			if c:IsA("BasePart") and (c.Name == PLINTH[kit] or c.Name:sub(-#PLINTH[kit] - 1) == "_" .. PLINTH[kit]) then
 				look = c
 			end
 		end

@@ -249,6 +249,9 @@ local function place(name: string, spot: Vector2, yaw: number, o: Opts): Model?
 	end
 
 	m:SetAttribute("KitAsset", name)
+	if o.onRoad then
+		m:SetAttribute("OnPaving", true) -- qa_scan roadside checks it leaves a lane, not that it is off paving
+	end
 	m:SetAttribute("Dressing", "B4")
 	m.Parent = o.folder
 	for _, d in m:GetDescendants() do
