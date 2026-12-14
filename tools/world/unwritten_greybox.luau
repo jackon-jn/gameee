@@ -117,7 +117,8 @@ local function make(
 	p.Color = color
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	if mat == M.Neon or math.max(size.X, size.Y, size.Z) < 1.2 then
+	-- shadows only where they read: not glowing parts, small props, flat slabs or the hundreds of merlons (mobile cost)
+	if mat == M.Neon or math.max(size.X, size.Y, size.Z) < 3 or size.Y < 1 or string.find(name, "Merlon") then
 		p.CastShadow = false
 	end
 	p.Parent = parent
@@ -356,6 +357,30 @@ local function crenel(
 	end
 end
 
+-- A hanging cloth banner: top is the centre of its top edge, front the direction its face looks; a contrasting
+-- diamond for the emblem.
+local function banner(
+	parent: Instance,
+	name: string,
+	top: Vector3,
+	front: Vector3,
+	h: number,
+	cloth: Color3,
+	mark: Color3
+)
+	local cf = CFrame.lookAt(top, top + front)
+	block(parent, name .. "Bar", Vector3.new(6, 0.4, 0.4), cf, M.WoodPlanks, DARKWOOD)
+	block(parent, name, Vector3.new(5, h, 0.2), cf * CFrame.new(0, -h / 2, 0), M.Fabric, cloth)
+	block(
+		parent,
+		name .. "Mark",
+		Vector3.new(2, 2, 0.1),
+		cf * CFrame.new(0, -h * 0.4, -0.15) * CFrame.Angles(0, 0, math.pi / 4),
+		M.Fabric,
+		mark
+	)
+end
+
 local function take(name: string): Instance?
 	local c = if carry then carry:FindFirstChild(name) else nil
 	if not c then
@@ -413,6 +438,9 @@ local function altar()
 		block(A, "BookPage", Vector3.new(6.6, 0.4, 4.6), bookCF * CFrame.new(0, 0.8, 0), M.Neon, C(255, 235, 180))
 	hover(cover)
 	hover(page)
+	-- players jumping off the dais must not land on (and stand on) the floating book
+	cover.CanCollide = false
+	page.CanCollide = false
 	tag(cover, "Readable", { Page = "NarratorBook" })
 	light(page, 18, 1.5, C(255, 200, 80))
 	emitter(page, C(255, 210, 90), 6, 1, 3, 0.3)
@@ -440,12 +468,14 @@ local function altar()
 		lamp(A, "PlazaLamp" .. k, x, 2.2, z, 10)
 	end
 
+	-- due west on the paving, between the dais (r 30) and the paving edge, clear of the lamps at (-33, +-14) and the
+	-- basins on the diagonals; travellers land east of it, toward the dais
 	local ws = take("Waystone_Vista")
-	stand(ws, A, -34, 26, 2.2)
+	stand(ws, A, -45, 0, 2.2)
 	local stone = if ws then ws:FindFirstChild("Stone", true) else nil
 	if stone then
 		stone:SetAttribute("Label", "Narrator's Square")
-		stone:SetAttribute("Landing", Vector3.new(-28, 2.3, 21))
+		stone:SetAttribute("Landing", Vector3.new(-36, 2.3, 0))
 	end
 
 	-- the old plaza star landing sat inside the new dais: put it on open ground west of it (it stays in StarLandings)
@@ -467,11 +497,16 @@ local function altar()
 		IntroCamera2 = CFrame.lookAt(Vector3.new(0, 22, 3), Vector3.new(0, 15, 0)),
 		IntroCamera3 = CFrame.lookAt(Vector3.new(-128, 32, 104), Vector3.new(-10, 6, -30)),
 	}
+	-- Persistent, so a joining client always has all three: the first is far beyond the streaming radius of the spawn
+	local camModel = Instance.new("Model")
+	camModel.Name = "IntroCameras"
+	camModel.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	camModel.Parent = A
 	for name, cf in cams do
 		local cam: any = take(name)
 		if cam then
 			cam.CFrame = cf
-			cam.Parent = A
+			cam.Parent = camModel
 		end
 	end
 end
@@ -480,6 +515,7 @@ end
 
 local TCX, TCZ = -135, 80
 local TD = Vector2.new(-TCX, -TCZ).Unit -- XZ direction from the terrace toward the altar
+local NORTH_FLIGHT = math.rad(-75) -- the terrace's north stairs, east of the storyteller stage's benches
 
 local function terrace()
 	local T = district("SpawnTerrace")
@@ -506,25 +542,34 @@ local function terrace()
 		sp.AllowTeamChangeOnTouch = false
 	end
 
-	for i = 0, 9 do
-		local top = 11.4 - i
-		local r = 29 + 2 * i
-		local px, pz = cx + dx * r, cz + dz * r
-		local y = 2 + (top - 2) / 2
-		block(
-			T,
-			"Step" .. i,
-			Vector3.new(20, top - 2, 2),
-			CFrame.lookAt(Vector3.new(px, y, pz), Vector3.new(px + dx, y, pz + dz)),
-			M.Limestone,
-			C(205, 195, 175)
-		)
+	-- two flights: the main one toward the altar, and a north one that lands a short walk south of the forge, which
+	-- is the first thing a new player is sent to (players spawn facing north)
+	local flights: { { name: string, angle: number } } =
+		{ { name = "Step", angle = da }, { name = "NorthStep", angle = NORTH_FLIGHT } }
+	for _, f in flights do
+		local fx, fz = math.cos(f.angle), math.sin(f.angle)
+		for i = 0, 9 do
+			local top = 11.4 - i
+			local r = 29 + 2 * i
+			local px, pz = cx + fx * r, cz + fz * r
+			local y = 2 + (top - 2) / 2
+			block(
+				T,
+				f.name .. i,
+				Vector3.new(20, top - 2, 2),
+				CFrame.lookAt(Vector3.new(px, y, pz), Vector3.new(px + fx, y, pz + fz)),
+				M.Limestone,
+				C(205, 195, 175)
+			)
+		end
 	end
 
+	local function gapOf(a: number, b: number): number
+		return math.abs((a - b + math.pi) % (2 * math.pi) - math.pi)
+	end
 	for k = 0, 44 do
 		local a = math.rad(k * 8)
-		local diff = math.abs((a - da + math.pi) % (2 * math.pi) - math.pi)
-		if diff >= math.rad(22) then
+		if gapOf(a, da) >= math.rad(22) and gapOf(a, NORTH_FLIGHT) >= math.rad(22) then
 			local x, z = pol(cx, cz, 27.5, a)
 			block(
 				T,
@@ -538,11 +583,13 @@ local function terrace()
 	end
 
 	local sx, sz = cx + dx * 52, cz + dz * 52
-	on(T, "SignPost", Vector3.new(1, 10, 1), sx, 2, sz, M.WoodPlanks, DARKWOOD)
+	on(T, "SignPost", Vector3.new(1, 13, 1), sx, 2, sz, M.WoodPlanks, DARKWOOD)
 	local arms: { { any } } = {
+		{ 5.5, -125, -20, "To the Forge" },
 		{ 7, 0, 0, "To Narrator's Altar" },
 		{ 8.5, 105, 65, "To Training Ground" },
-		{ 10, 0, -80, "To Town Gate" },
+		{ 10, 170, 95, "To Wind Shrine" },
+		{ 11.5, 0, -80, "To Town Gate" },
 	}
 	for i, a in arms do
 		local dirv = Vector3.new(a[2] - sx, 0, a[3] - sz).Unit
@@ -578,7 +625,7 @@ local function terrace()
 		local x, z = pol(cx, cz, 20, da + math.rad(off))
 		block(T, "Bench" .. i, Vector3.new(6, 1.5, 2), facing(x, 13.15, z, cx, cz), M.WoodPlanks, WOOD)
 	end
-	for i, off in { 40, -40, 140, -140 } do
+	for i, off in { 40, 140, -140 } do -- no planter at -40: that is the head of the north stairs
 		local x, z = pol(cx, cz, 24, da + math.rad(off))
 		on(T, "Planter" .. i, Vector3.new(4, 2, 4), x, 12.4, z, M.Limestone, LIMESTONE)
 		on(T, "PlanterTop" .. i, Vector3.new(3.6, 1, 3.6), x, 14.4, z, M.Grass, C(80, 130, 60))
@@ -587,6 +634,17 @@ local function terrace()
 		local x, z = pol(cx, cz, 25, da + math.rad(off))
 		lamp(T, "TerraceLamp" .. i, x, 12.4, z, 7)
 	end
+	-- the -25 lamp already stands at one side of the north stair head; this one mirrors it
+	local lx, lz = pol(cx, cz, 25, 2 * NORTH_FLIGHT - (da - math.rad(25)))
+	lamp(T, "TerraceLamp5", lx, 12.4, lz, 7)
+
+	-- cobbled path with a gold inlay from the foot of the north stairs to the forge forecourt, east of the plinths
+	local foot = Vector3.new(cx + math.cos(NORTH_FLIGHT) * 49, 2.1, cz + math.sin(NORTH_FLIGHT) * 49)
+	local forecourt = Vector3.new(-110, 2.1, -2)
+	local len = (forecourt - foot).Magnitude
+	local pathCF = CFrame.lookAt((foot + forecourt) / 2, forecourt)
+	block(T, "ForgePath", Vector3.new(8, 0.3, len), pathCF, M.Cobblestone, COBBLE)
+	block(T, "ForgePathInlay", Vector3.new(0.5, 0.3, len), pathCF + Vector3.new(0, 0.05, 0), M.Neon, GOLD)
 end
 
 -- 3. TrainingGround ---------------------------------------------------------------------------------------------------
@@ -615,15 +673,19 @@ local function training()
 	end
 	run(70, 40, 140, 40)
 	run(70, 90, 140, 90)
-	run(140, 40, 140, 90)
+	run(140, 40, 140, 52) -- the east gap (z 52 to 64) opens the yard toward the Wind Shrine
+	run(140, 64, 140, 90)
 	run(70, 40, 70, 55) -- the gate gap is z 55 to 67
 	run(70, 67, 70, 90)
 
 	local faceW = CFrame.lookAt(Vector3.zero, Vector3.new(-1, 0, 0))
-	for i, x in { 92, 104, 116 } do
-		stand(take("Dummy" .. i), G, x, 50, 2.3, faceW)
+	for i, x in { 92, 104, 116, 128 } do
+		local d = take(if i == 4 then "DummyCounter" else "Dummy" .. i)
+		stand(d, G, x, 50, 2.3, faceW)
+		if d and d:IsA("Model") then
+			d.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a dummy never streams in half-built
+		end
 	end
-	stand(take("DummyCounter"), G, 128, 50, 2.3, faceW)
 
 	for i, z in { 70, 78, 86 } do
 		local x = 135
@@ -637,7 +699,7 @@ local function training()
 	end
 
 	for i, p in
-		{ Vector3.new(72.5, 0, 47), Vector3.new(72.5, 0, 83.5), Vector3.new(137, 0, 52), Vector3.new(125, 0, 87) }
+		{ Vector3.new(72.5, 0, 47), Vector3.new(72.5, 0, 83.5), Vector3.new(110, 0, 43), Vector3.new(125, 0, 87) }
 	do
 		on(G, "HayBale" .. i, Vector3.new(4, 3, 3), p.X, 2.3, p.Z, M.Fabric, C(215, 185, 100), math.rad(i * 9))
 	end
@@ -759,7 +821,18 @@ local function forge()
 	smoke.CanCollide = false
 	smoke.CanQuery = false
 	smoke.CanTouch = false
-	Instance.new("Smoke").Parent = smoke
+	-- a tall plume and a glowing chimney mouth, so the forge reads from the spawn terrace
+	local plume = Instance.new("Smoke")
+	plume.Size = 6
+	plume.RiseVelocity = 8
+	plume.Opacity = 0.25
+	plume.Color = C(90, 85, 80)
+	plume.Parent = smoke
+	local flame = Instance.new("Fire")
+	flame.Size = 4
+	flame.Heat = 12
+	flame.Parent = smoke
+	light(smoke, 30, 2, C(255, 140, 60))
 	on(F, "Furnace", Vector3.new(8, 6, 6), -148, 2, -28, M.Brick, C(120, 90, 80))
 	local mouth = on(F, "FurnaceMouth", Vector3.new(0.2, 3, 4), -143.9, 2.5, -28, M.Neon, C(255, 120, 40))
 	local fire = Instance.new("Fire")
@@ -768,8 +841,14 @@ local function forge()
 	fire.Parent = mouth
 	on(F, "Bellows", Vector3.new(3, 2, 4), -146, 2, -36, M.Fabric, C(110, 80, 50))
 
-	on(F, "AnvilBase", Vector3.new(2, 3, 2), -122, 2.3, -20, M.Metal, C(60, 60, 65))
-	local top = on(F, "AnvilTop", Vector3.new(3.2, 0.9, 1.6), -122, 5.3, -20, M.Metal, C(60, 60, 65))
+	-- Persistent: the forge's remotes name the anvil, and a client it has streamed out of would drop them (the
+	-- legendary toast is for the whole server)
+	local anvil = Instance.new("Model")
+	anvil.Name = "Anvil"
+	anvil.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	anvil.Parent = F
+	on(anvil, "AnvilBase", Vector3.new(2, 3, 2), -122, 2.3, -20, M.Metal, C(60, 60, 65))
+	local top = on(anvil, "AnvilTop", Vector3.new(3.2, 0.9, 1.6), -122, 5.3, -20, M.Metal, C(60, 60, 65))
 	tag(top, "ForgeAnvil")
 	cyl(F, "QuenchBarrel", 1.5, 3, -118, 2.3, -26, M.WoodPlanks, DARKWOOD)
 	cyl(F, "QuenchWater", 1.3, 0.1, -118, 5.3, -26, M.Glass, C(70, 120, 170))
@@ -778,7 +857,7 @@ local function forge()
 		local rack = block(F, "WeaponRack", Vector3.new(8, 5, 1.5), facing(x, 4.8, -9, x, -8), M.WoodPlanks, WOOD)
 		tag(rack, "Readable", { Page = "ForgeRack" })
 	end
-	stand(take("StarLanding2"), F, -128, -12, 2.3)
+	stand(take("StarLanding2"), F, -150, -2, 2) -- open grass south of the forge, out of the anvil queue
 
 	local plinths: { { any } } = { { -125, 1, 5 }, { -132, 2, 4 }, { -118, 3, 3.5 } }
 	for _, p in plinths do
@@ -1021,6 +1100,19 @@ local function gates()
 			block(W, "TowerMerlon", Vector3.new(2, 2, 2), CFrame.new(x, 25, z), M.Limestone, ST)
 		end
 	end
+
+	-- the five kingdoms' banners in a row on the town face of the gatehouse (towers and lintel, y 22 to 30), west to
+	-- east: Noctis lies west, the Sanctum in the centre
+	local kingdoms: { { any } } = {
+		{ "Noctis", C(70, 30, 90), C(200, 40, 60) },
+		{ "Sylvana", C(50, 110, 60), C(230, 210, 120) },
+		{ "Solarian", C(245, 235, 210), C(230, 170, 40) },
+		{ "Draconic", C(150, 35, 30), C(30, 25, 25) },
+		{ "Astral", C(30, 50, 110), C(150, 220, 230) },
+	}
+	for i, k in kingdoms do
+		banner(W, "Banner" .. k[1], Vector3.new(-30 + 10 * i, 30, -73.7), Vector3.new(0, 0, 1), 8, k[2], k[3])
+	end
 end
 
 -- 8. LandscapingAndProps ----------------------------------------------------------------------------------------------
@@ -1114,6 +1206,22 @@ local function landscaping()
 				DARKWOOD
 			)
 		end
+	end
+
+	-- two banners behind the deck, facing the benches and the path from the terrace's north stairs
+	for i, z in { 24, 36 } do
+		on(L, "StagePole" .. i, Vector3.new(0.8, 16, 0.8), -171, 2, z, M.WoodPlanks, DARKWOOD)
+		banner(L, "StageBanner" .. i, Vector3.new(-170.4, 17, z), Vector3.new(1, 0, 0), 9, C(120, 35, 45), GOLD)
+	end
+
+	-- Club Court, east of the Guild Hall: where Book Clubs will raise their banners (blank for now)
+	on(L, "ClubCourt", Vector3.new(28, 0.3, 36), 183, 1.95, -24, M.Cobblestone, COBBLE)
+	on(L, "ClubStone", Vector3.new(4, 3, 4), 183, 2.25, -24, M.Marble, MARBLE)
+	for i, p in { Vector2.new(171, -40), Vector2.new(195, -40), Vector2.new(171, -8), Vector2.new(195, -8) } do
+		on(L, "ClubPole" .. i, Vector3.new(0.8, 16, 0.8), p.X, 2, p.Y, M.WoodPlanks, DARKWOOD)
+		local front = Vector3.new(183 - p.X, 0, -24 - p.Y).Unit
+		local top = Vector3.new(p.X, 17, p.Y) + front * 0.6
+		banner(L, "ClubBanner" .. i, top, front, 9, C(225, 215, 190), C(200, 190, 165))
 	end
 
 	-- well and garden

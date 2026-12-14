@@ -18,7 +18,7 @@ local LINE = "Every story needs a reader. This one has waited a long time for yo
 local LINE_ANVIL = "Strike the anvil in the west forge. The sky decides what it becomes."
 local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
-local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 340 away)
+local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 100 away)
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}

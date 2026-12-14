@@ -22,7 +22,7 @@ Readables.PAGES = {
 		lines = {
 			"The altar stands at the very heart of the town.",
 			"West: the Forge and the market. South-east: the Training Ground and Wind Shrine.",
-			"East: the Guild Hall. By the north gate: the inn.",
+			"East: the Guild Hall, the library and the Club Court. North-west, inside the gate: the inn and the café.",
 			"Past the gate, a bridge leads on to the Wilds.",
 			"In the south, the falls come down from the overlook; a winding path climbs to it.",
 		},
@@ -31,9 +31,9 @@ Readables.PAGES = {
 		action = "Read",
 		title = "A Newcomer's Memory Book",
 		lines = {
-			"First, visit the altar and say good day to the Book.",
-			"Next, try your arm in the Training Ground.",
-			"Then strike the anvil at the Forge and see what it makes.",
+			"First, take the north stairs down from the terrace and strike the anvil at the Forge.",
+			"Then visit the altar and say good day to the Book.",
+			"Next, try your arm in the Training Ground; the Wind Shrine waits beyond it.",
 			"When you are ready, walk out through the north gate.",
 		},
 	},
@@ -61,6 +61,7 @@ Readables.PAGES = {
 		lines = {
 			"The guild we call the Book Club will open its doors soon.",
 			"Until then, keep your quill sharp and your friends close.",
+			"Its banners will hang in the Club Court, east of this hall.",
 		},
 	},
 	WindShrine = {

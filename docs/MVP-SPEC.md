@@ -237,16 +237,16 @@ Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_gr
 
 | Folder | Holds | Centre (x, z) |
 |---|---|---|
-| `CentralAltar` | 3-tier round dais (r 30, 22, 14), gold channels, pedestal and the floating Narrator's Book (`Readable` NarratorBook), 4 water basins, lamp ring, plaza paving r 50, the hub `Waystone` (id `vista`, label "Narrator's Square"), `WeatherCentre` | 0, 0 |
-| `SpawnTerrace` | round terrace r 28, top y 12, stairs toward the altar, 3 SpawnLocations on gold rune rings, balustrade, signpost, map easel (`Readable` TownMap), benches, planters | -135, 80 (clear of the old vista DescentPath, which stays as the climb to the overlook; old stair S11 archived) |
-| `TrainingGround` | fenced yard 70 x 50 with 3 dummies and the counter dummy, archery targets, hay, weapon rack (`Readable` YardRack), Pyro brazier, Hydro trough, Electro lightning rod; Wind Shrine (3 tiers r 20, 14, 8, 4 monoliths, floating crystal, `Readable` WindShrine) | yard 105, 65; shrine 170, 95 |
-| `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil (`ForgeAnvil`), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
+| `CentralAltar` | 3-tier round dais (r 30, 22, 14), gold channels, pedestal and the floating Narrator's Book (`Readable` NarratorBook), 4 water basins, lamp ring, plaza paving r 50, the hub `Waystone` (id `vista`, label "Narrator's Square") on the west edge at (-45, 0), landing at (-36, 0), `WeatherCentre` | 0, 0 |
+| `SpawnTerrace` | round terrace r 28, top y 12, stairs toward the altar and a north stair down to the gold-inlaid Forge path, 3 SpawnLocations on gold rune rings, balustrade, signpost, map easel (`Readable` TownMap), benches, planters | -135, 80 (clear of the old vista DescentPath, which stays as the climb to the overlook; old stair S11 archived) |
+| `TrainingGround` | fenced yard 70 x 50 (gap in the east fence toward the shrine) with 3 dummies and the counter dummy, archery targets, hay, weapon rack (`Readable` YardRack), Pyro brazier, Hydro trough, Electro lightning rod; Wind Shrine (3 tiers r 20, 14, 8, 4 monoliths, floating crystal, `Readable` WindShrine) | yard 105, 65; shrine 170, 95 |
+| `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil (`ForgeAnvil`, in a Persistent model so the client always has it for Forge.Result), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
 | `InnAndCafe` | 2.5-storey inn with patio and sign, cafe pergola, the post and vault station (`Readable` Storage) | inn -60, -60; cafe -24, -62 |
 | `GuildHall` | 2-storey guild hall with porch and bell tower (the `BigBell` moves here), Book Club board (`Readable` BookClub), library square with five Ledger statues and the quest board (`Readable` QuestBoard) | hall 140, -20; library 60, -55 |
-| `FortifiedGates` | gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202, round towers at the corners and every 100 studs; two posterns in the north wall (x 60 and 156) over the old stairs down to the riverside dock | |
-| `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (26, 100), the Memory Book (`Readable` MemoryBook) on the arrival path, the Bloodline ring (five crystals, no roll), the storyteller stage, well and garden, trees and lamps | |
+| `FortifiedGates` | gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202, round towers at the corners and every 100 studs; five kingdom banners on the gatehouse's town face; two posterns in the north wall (x 60 and 156) over the old stairs down to the riverside dock | |
+| `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (26, 100), the Memory Book (`Readable` MemoryBook) on the arrival path, the Bloodline ring (five crystals, no roll), the storyteller stage with its banner, the Club Court (183, -24: paving, a stone and four blank banner poles for clan banners later), well and garden, trees and lamps | |
 
-Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`.
+Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`. The three `IntroCamera` parts are in a Persistent model too.
 
 ### Readables (server and client)
 
