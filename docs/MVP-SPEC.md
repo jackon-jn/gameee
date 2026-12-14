@@ -34,6 +34,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
+| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -117,6 +118,8 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 ### Sounds (client)
 
 `src/client/Sounds.luau`: `Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)` plays one sound with the Audio API (AudioPlayer to an AudioEmitter in 3D, or to an AudioDeviceOutput in 2D) and cleans up. Names: `Anvil`, `AnvilMiss`, `Reveal`, `Bell`, `StarFall`, `StarImpact`, `ShardTake`, `Shutter`, `Rumble`, `Boing`, `Splash`. A name with no id plays nothing.
+
+`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the arrival cascades, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
 
 ## Map secrets and play (2026-12-13)
 

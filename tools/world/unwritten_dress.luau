@@ -909,6 +909,43 @@ do
 end
 task.wait()
 
+-- 8c. Ambient loops (Soundscape): water at the basins and cascades, fire at the hearth and braziers, the market
+-- murmur, birds in every other tree. Tags go on parts that stay (hidden greybox parts are fine).
+
+do
+	local function ambient(p: BasePart, loop: string, range: number?)
+		CS:AddTag(p, "AmbientLoop")
+		p:SetAttribute("Loop", loop)
+		p:SetAttribute("Range", range)
+		count("Ambient" .. loop)
+	end
+	for _, d in hub:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		local parent = d.Parent and d.Parent.Name
+		if d.Name == "Water" and parent == "Basin" then
+			ambient(d, "FountainLoop")
+		elseif d.Name == "LowerWater" then
+			ambient(d, "FountainLoop", 60)
+		elseif d.Name == "Fire" and parent == "CampfireRing" then
+			ambient(d, "FireLoop", 25)
+		elseif d.Name == "BrazierBowl" or d.Name == "ArchBrazierBowl" then
+			ambient(d, "FireLoop", 18)
+		elseif d.Name == "Counter" and parent == "Stall_Provisioner" then
+			ambient(d, "CrowdLoop")
+		end
+	end
+	ambient(find(district("ForgeAndMarket"), "Chimney"), "FireLoop")
+	local L = district("LandscapingAndProps")
+	for i = 1, 40, 2 do
+		local trunk = L:FindFirstChild("TreeTrunk" .. i)
+		if trunk and trunk:IsA("BasePart") then
+			ambient(trunk, "BirdsLoop")
+		end
+	end
+end
+
 -- 9. The Book's covers: a gold plate and rune on the outside face, so it reads as a book from the north and east -------
 
 do
