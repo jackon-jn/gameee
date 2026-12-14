@@ -19,6 +19,7 @@ local LINE_ANVIL = "Strike the anvil in the west forge. The sky decides what it 
 local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
 local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 100 away)
+local ANVIL_REACHED = 12 -- studs from a ForgeAnvil; there the anvil's own prompt takes over from the hint
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -209,7 +210,15 @@ local function showHint()
 		conn:Disconnect()
 		screen:Destroy()
 	end)
-	-- A player who skips the forge and heads out into the Wilds no longer needs the hint.
+	-- The hint goes once the player stands at the anvil, or skips the forge and heads out into the Wilds.
+	local function atAnvil(position: Vector3): boolean
+		for _, anvil in CollectionService:GetTagged("ForgeAnvil") do
+			if anvil:IsA("BasePart") and (anvil.Position - position).Magnitude < ANVIL_REACHED then
+				return true
+			end
+		end
+		return false
+	end
 	task.spawn(function()
 		local start: Vector3? = nil
 		while screen.Parent do
@@ -217,7 +226,7 @@ local function showHint()
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 			if root and root:IsA("BasePart") then
 				start = start or root.Position
-				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE then
+				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE or atAnvil(root.Position) then
 					conn:Disconnect()
 					screen:Destroy()
 				end
