@@ -31,7 +31,7 @@ Readables.PAGES = {
 		action = "Read",
 		title = "A Newcomer's Memory Book",
 		lines = {
-			"First, take the north stairs down from the terrace and strike the anvil at the Forge.",
+			"First, follow the gold line to the Forge and strike the anvil.",
 			"Then visit the altar and say good day to the Book.",
 			"Next, try your arm in the Training Ground; the Wind Shrine waits beyond it.",
 			"When you are ready, walk out through the north gate.",

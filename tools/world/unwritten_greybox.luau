@@ -411,6 +411,9 @@ end
 
 -- 1. CentralAltar -----------------------------------------------------------------------------------------------------
 
+local TCX, TCZ = -135, 80
+local TD = Vector2.new(-TCX, -TCZ).Unit -- XZ direction from the terrace toward the altar
+
 local function altar()
 	local A = district("CentralAltar")
 	cyl(A, "Paving", 50, 0.4, 0, 1.8, 0, M.Sandstone, C(225, 205, 165))
@@ -430,20 +433,44 @@ local function altar()
 			block(A, "GoldChannel", size, CFrame.new(mid.X, seg[3] + 0.075, mid.Z), M.Neon, GOLD)
 		end
 	end
-	on(A, "Pedestal", Vector3.new(5, 6, 5), 0, 5.8, 0, M.Marble, MARBLE)
+	-- low, so it hides nothing; it carries the read prompt, which could not reach the book up high
+	local pedestal = on(A, "Pedestal", Vector3.new(5, 3, 5), 0, 5.8, 0, M.Marble, MARBLE)
+	tag(pedestal, "Readable", { Page = "NarratorBook" })
 
-	local bookCF = CFrame.new(0, 15, 0) * CFrame.Angles(math.rad(15), 0, 0)
-	local cover = block(A, "BookCover", Vector3.new(7, 1.2, 5), bookCF, M.Fabric, C(120, 50, 40))
-	local page =
-		block(A, "BookPage", Vector3.new(6.6, 0.4, 4.6), bookCF * CFrame.new(0, 0.8, 0), M.Neon, C(255, 235, 180))
-	hover(cover)
-	hover(page)
-	-- players jumping off the dais must not land on (and stand on) the floating book
-	cover.CanCollide = false
-	page.CanCollide = false
-	tag(cover, "Readable", { Page = "NarratorBook" })
-	light(page, 18, 1.5, C(255, 200, 80))
-	emitter(page, C(255, 210, 90), 6, 1, 3, 0.3)
+	-- the hub's title object: an open book, big and high enough to read from the spawn terrace 160 studs away, its
+	-- pages turned toward the terrace. Spine along local Z; local +Z points at the terrace and the far edge is raised.
+	local bookCF = CFrame.new(0, 24, 0)
+		* CFrame.Angles(0, math.atan2(-TD.X, -TD.Y), 0)
+		* CFrame.Angles(math.rad(35), 0, 0)
+	local page
+	for _, side in { -1, 1 } do
+		local half = bookCF * CFrame.Angles(0, 0, math.rad(8 * side))
+		local cover = block(
+			A,
+			"BookCover",
+			Vector3.new(10.5, 1, 15),
+			half * CFrame.new(5.25 * side, 0, 0),
+			M.Fabric,
+			C(120, 50, 40)
+		)
+		page = block(
+			A,
+			"BookPage",
+			Vector3.new(9.8, 1.2, 14),
+			half * CFrame.new(5.1 * side, 1.1, 0),
+			M.Neon,
+			C(255, 235, 180)
+		)
+		hover(cover)
+		hover(page)
+		-- players jumping off the dais must not land on (and stand on) the floating book
+		cover.CanCollide = false
+		page.CanCollide = false
+	end
+	block(A, "BookSpine", Vector3.new(1.2, 1.2, 15.4), bookCF * CFrame.new(0, -0.4, 0), M.Fabric, C(90, 35, 30)).CanCollide =
+		false
+	light(page, 30, 2, C(255, 200, 80))
+	emitter(page, C(255, 210, 90), 10, 1, 3, 0.3)
 
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -493,8 +520,8 @@ local function altar()
 	tag(wc, "WeatherCentre")
 
 	local cams: { [string]: CFrame } = {
-		IntroCamera1 = CFrame.lookAt(Vector3.new(-30, 140, 60), Vector3.new(0, 14, 0)),
-		IntroCamera2 = CFrame.lookAt(Vector3.new(0, 22, 3), Vector3.new(0, 15, 0)),
+		IntroCamera1 = CFrame.lookAt(Vector3.new(-30, 140, 60), Vector3.new(0, 24, 0)),
+		IntroCamera2 = CFrame.lookAt(Vector3.new(-21, 36, 12), Vector3.new(0, 24, 0)), -- along the page normal
 		IntroCamera3 = CFrame.lookAt(Vector3.new(-128, 32, 104), Vector3.new(-10, 6, -30)),
 	}
 	-- Persistent, so a joining client always has all three: the first is far beyond the streaming radius of the spawn
@@ -513,8 +540,6 @@ end
 
 -- 2. SpawnTerrace -----------------------------------------------------------------------------------------------------
 
-local TCX, TCZ = -135, 80
-local TD = Vector2.new(-TCX, -TCZ).Unit -- XZ direction from the terrace toward the altar
 local NORTH_FLIGHT = math.rad(-75) -- the terrace's north stairs, east of the storyteller stage's benches
 
 local function terrace()
@@ -609,13 +634,14 @@ local function terrace()
 	local ex, ez = cx + dx * 20, cz + dz * 20
 	local base = facing(ex, 0, ez, cx, cz)
 	for _, lx in { -1.5, 1.5 } do
-		block(T, "EaselLeg", Vector3.new(0.5, 7, 0.5), base * CFrame.new(lx, 12.4 + 3.5, 0), M.WoodPlanks, DARKWOOD)
+		block(T, "EaselLeg", Vector3.new(0.5, 3, 0.5), base * CFrame.new(lx, 12.4 + 1.5, 0), M.WoodPlanks, DARKWOOD)
 	end
+	-- a waist-high map table, tilted toward the reader: an upright board hid the altar from a spawn pad
 	local board = block(
 		T,
 		"EaselBoard",
-		Vector3.new(4, 5, 0.5),
-		base * CFrame.new(0, 14.4 + 2.5, 0.35),
+		Vector3.new(4, 0.4, 3),
+		base * CFrame.new(0, 15.6, 0) * CFrame.Angles(math.rad(-25), 0, 0),
 		M.WoodPlanks,
 		C(190, 150, 100)
 	)
@@ -638,9 +664,10 @@ local function terrace()
 	local lx, lz = pol(cx, cz, 25, 2 * NORTH_FLIGHT - (da - math.rad(25)))
 	lamp(T, "TerraceLamp5", lx, 12.4, lz, 7)
 
-	-- cobbled path with a gold inlay from the foot of the north stairs to the forge forecourt, east of the plinths
+	-- straight cobbled path with a gold inlay from the foot of the north stairs to the forge forecourt, so the anvil
+	-- (x -122) stays in view the whole way
 	local foot = Vector3.new(cx + math.cos(NORTH_FLIGHT) * 49, 2.1, cz + math.sin(NORTH_FLIGHT) * 49)
-	local forecourt = Vector3.new(-110, 2.1, -2)
+	local forecourt = Vector3.new(foot.X, 2.1, -6)
 	local len = (forecourt - foot).Magnitude
 	local pathCF = CFrame.lookAt((foot + forecourt) / 2, forecourt)
 	block(T, "ForgePath", Vector3.new(8, 0.3, len), pathCF, M.Cobblestone, COBBLE)
@@ -673,8 +700,7 @@ local function training()
 	end
 	run(70, 40, 140, 40)
 	run(70, 90, 140, 90)
-	run(140, 40, 140, 52) -- the east gap (z 52 to 64) opens the yard toward the Wind Shrine
-	run(140, 64, 140, 90)
+	run(140, 40, 140, 78) -- the east gap (z 78 to 90) lines up with the west gate gap and the shrine steps
 	run(70, 40, 70, 55) -- the gate gap is z 55 to 67
 	run(70, 67, 70, 90)
 
@@ -687,20 +713,27 @@ local function training()
 		end
 	end
 
-	for i, z in { 70, 78, 86 } do
-		local x = 135
-		cylAt(G, "TargetDisc" .. i, 2.5, 0.5, CFrame.new(x, 7.3, z), M.Fabric, C(200, 60, 50))
-		local top = Vector3.new(x + 0.4, 8, z)
+	-- archery targets along the south fence, facing north, out of the line from the west gap to the shrine
+	for i, x in { 100, 108, 116 } do
+		local z = 84
+		cylAt(
+			G,
+			"TargetDisc" .. i,
+			2.5,
+			0.5,
+			CFrame.new(x, 7.3, z) * CFrame.Angles(0, math.pi / 2, 0),
+			M.Fabric,
+			C(200, 60, 50)
+		)
+		local top = Vector3.new(x, 8, z + 0.4)
 		for _, foot in
-			{ Vector3.new(x + 3.5, 2.3, z - 2.5), Vector3.new(x + 3.5, 2.3, z + 2.5), Vector3.new(x + 5, 2.3, z) }
+			{ Vector3.new(x - 2.5, 2.3, z + 3.5), Vector3.new(x + 2.5, 2.3, z + 3.5), Vector3.new(x, 2.3, z + 5) }
 		do
 			beam(G, "TargetLeg", foot, top, 0.5, M.WoodPlanks, DARKWOOD)
 		end
 	end
 
-	for i, p in
-		{ Vector3.new(72.5, 0, 47), Vector3.new(72.5, 0, 83.5), Vector3.new(110, 0, 43), Vector3.new(125, 0, 87) }
-	do
+	for i, p in { Vector3.new(72.5, 0, 47), Vector3.new(75, 0, 76), Vector3.new(110, 0, 43), Vector3.new(125, 0, 87) } do
 		on(G, "HayBale" .. i, Vector3.new(4, 3, 3), p.X, 2.3, p.Z, M.Fabric, C(215, 185, 100), math.rad(i * 9))
 	end
 
@@ -738,15 +771,16 @@ local function training()
 	end
 	for i, deg in { 45, 135, 225, 315 } do
 		local x, z = pol(sx, sz, 17, math.rad(deg))
-		local cf = facing(x, 10.5, z, sx, sz)
-		block(W, "Monolith" .. i, Vector3.new(3, 14, 2), cf, M.Slate, C(100, 110, 120))
-		block(W, "MonolithStrip" .. i, Vector3.new(1, 10, 0.2), cf * CFrame.new(0, 0, -1.1), M.Neon, CYAN)
+		-- 30 tall: tops at y 33.5, clear of the east wall (y 16) and its towers behind
+		local cf = facing(x, 18.5, z, sx, sz)
+		block(W, "Monolith" .. i, Vector3.new(3, 30, 2), cf, M.Slate, C(100, 110, 120))
+		block(W, "MonolithStrip" .. i, Vector3.new(1, 24, 0.2), cf * CFrame.new(0, 0, -1.1), M.Neon, CYAN)
 		for k, o in { -0.8, 0.8 } do
 			local frag = block(
 				W,
 				"MonolithFragment" .. i .. k,
 				Vector3.new(1.5, 2, 1),
-				cf * CFrame.new(o, 8.5 + k * 2, 0) * CFrame.Angles(0.3 * k, 0.5, 0.2),
+				cf * CFrame.new(o, 16.5 + k * 2, 0) * CFrame.Angles(0.3 * k, 0.5, 0.2),
 				M.Slate,
 				C(100, 110, 120)
 			)
@@ -758,13 +792,13 @@ local function training()
 	local crystal = block(
 		W,
 		"CrystalCore",
-		Vector3.new(3, 6, 3),
-		CFrame.new(sx, 16, sz) * CFrame.Angles(0, math.pi / 4, 0),
+		Vector3.new(5, 10, 5),
+		CFrame.new(sx, 34, sz) * CFrame.Angles(0, math.pi / 4, 0), -- above the tree canopies on the line from spawn
 		M.Neon,
 		CYAN
 	)
 	hover(crystal)
-	light(crystal, 20, 1.5, CYAN)
+	light(crystal, 30, 2, CYAN)
 	emitter(crystal, CYAN, 10, 6, 2, 0.4)
 end
 
@@ -814,9 +848,9 @@ local function forge()
 	on(F, "ForgeLintel", Vector3.new(2, 6, 14), -141, 14, -28, M.Limestone, STONE)
 	on(F, "ForgeUpper", Vector3.new(30, 10, 36), -155, 20, -28, M.WoodPlanks, C(140, 100, 60))
 	roof(F, "ForgeRoof", -155, 30, -28, 30, 36, 12, "Z", 1, M.Slate, C(110, 60, 50))
-	on(F, "Chimney", Vector3.new(6, 40, 6), -165, 2, -40, M.Brick, C(120, 90, 80))
+	on(F, "Chimney", Vector3.new(6, 56, 6), -165, 2, -40, M.Brick, C(120, 90, 80)) -- top y 58, above the roof ridge
 	local smoke =
-		block(F, "SmokeEmitter", Vector3.new(1, 1, 1), CFrame.new(-165, 42.5, -40), M.Plastic, C(255, 255, 255))
+		block(F, "SmokeEmitter", Vector3.new(1, 1, 1), CFrame.new(-165, 58.5, -40), M.Plastic, C(255, 255, 255))
 	smoke.Transparency = 1
 	smoke.CanCollide = false
 	smoke.CanQuery = false
@@ -853,13 +887,13 @@ local function forge()
 	cyl(F, "QuenchBarrel", 1.5, 3, -118, 2.3, -26, M.WoodPlanks, DARKWOOD)
 	cyl(F, "QuenchWater", 1.3, 0.1, -118, 5.3, -26, M.Glass, C(70, 120, 170))
 	on(F, "CoalHeap", Vector3.new(4, 1.5, 4), -130, 2.3, -28, M.Slate, C(30, 30, 30))
-	for _, x in { -131, -119 } do
+	for _, x in { -131, -113 } do -- either side of the lane from the forge path to the anvil
 		local rack = block(F, "WeaponRack", Vector3.new(8, 5, 1.5), facing(x, 4.8, -9, x, -8), M.WoodPlanks, WOOD)
 		tag(rack, "Readable", { Page = "ForgeRack" })
 	end
 	stand(take("StarLanding2"), F, -150, -2, 2) -- open grass south of the forge, out of the anvil queue
 
-	local plinths: { { any } } = { { -125, 1, 5 }, { -132, 2, 4 }, { -118, 3, 3.5 } }
+	local plinths: { { any } } = { { -130, 1, 5 }, { -137, 2, 4 }, { -113, 3, 3.5 } } -- clear of the path (x -126.3 to -118.3)
 	for _, p in plinths do
 		on(F, "PlinthBase" .. p[2], Vector3.new(6, 1, 6), p[1], 2, -4, M.Limestone, LIMESTONE)
 		local pl = on(F, "Plinth" .. p[2], Vector3.new(4, p[3], 4), p[1], 3, -4, M.Marble, MARBLE)
@@ -1067,6 +1101,12 @@ local function gates()
 	wall(22, -80, 50, -80, -1)
 	wall(70, -80, 146, -80, -1)
 	wall(166, -80, 200, -80, -1)
+	-- one stair up to the wall walk (top y 16) against the inner face east of the gate: a view over the bridge and the
+	-- Wilds, and the hub's first climb
+	for i = 0, 13 do
+		local top = 3 + i
+		on(W, "WallStair" .. i, Vector3.new(1.5, top - 2, 4), 47.25 - 1.5 * i, 2, -75, M.Limestone, ST)
+	end
 	for _, px in { 60, 156 } do
 		on(W, "PosternLintel", Vector3.new(20, 8, 6), px, 8, -80, M.Limestone, ST)
 		crenel(
@@ -1174,7 +1214,8 @@ local function landscaping()
 	end
 
 	-- Memory Book
-	local mp = (roadA + roadB) / 2 + roadPerp * 10
+	-- Memory Book: beside the gold path at the foot of the north stairs (on the terrace it hid the anvil from a pad)
+	local mp = Vector2.new(TCX + math.cos(NORTH_FLIGHT) * 49 - 8.5, 30)
 	local lectern = on(L, "Lectern", Vector3.new(3, 4, 2), mp.X, 2, mp.Y, M.Limestone, LIMESTONE)
 	tag(lectern, "Readable", { Page = "MemoryBook" })
 	on(L, "MemoryBook", Vector3.new(4, 0.6, 3), mp.X, 6, mp.Y, M.Fabric, C(80, 40, 30))
