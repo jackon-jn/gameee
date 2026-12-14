@@ -15,6 +15,10 @@ local RAY_LENGTH = 200
 local STREAM_TIMEOUT = 8 -- seconds RequestStreamAroundAsync may take
 local STREAM_GRACE = 3 -- extra seconds the character stays anchored after the camera lands, waiting for that request
 local STAR_RANGE_NOTE = "A star has fallen near %s"
+local ARRIVAL_SPREAD = 5 -- studs either side of the landing (and up to half that further out) a traveller may land
+local ARRIVAL_STEP = 2 -- a spread spot is used only if its ground is within this many studs of the landing's ground
+
+local spread = Random.new()
 
 type Session = {
 	unlocked: { [string]: boolean },
@@ -159,6 +163,27 @@ local function groundAt(landing: Vector3): Vector3?
 	return if hit then hit.Position else nil
 end
 
+-- The landing, moved sideways and outward from the stone at random so a crowd arriving together does not stack on one
+-- spot; the plain landing when the moved spot is not open ground at the same height (a wall, a lamp, a drop).
+local function spreadLanding(stone: BasePart): Vector3
+	local landing = landingOf(stone)
+	local out = (landing - stone.Position) * Vector3.new(1, 0, 1)
+	local base = groundAt(landing)
+	if out.Magnitude < 0.1 or not base then
+		return landing
+	end
+	out = out.Unit
+	local side = out:Cross(Vector3.yAxis)
+	local spot = landing
+		+ side * spread:NextNumber(-ARRIVAL_SPREAD, ARRIVAL_SPREAD)
+		+ out * spread:NextNumber(0, ARRIVAL_SPREAD / 2)
+	local ground = groundAt(spot)
+	if ground and math.abs(ground.Y - base.Y) <= ARRIVAL_STEP then
+		return spot
+	end
+	return landing
+end
+
 local function startTrip(player: Player, session: Session, from: BasePart, target: BasePart)
 	local root = rootOf(player)
 	local humanoid = humanoidOf(player)
@@ -168,7 +193,7 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 	end
 	session.trip += 1
 	local trip = session.trip
-	local landing = landingOf(target)
+	local landing = spreadLanding(target)
 	local startAt = workspace:GetServerTimeNow()
 
 	player:SetAttribute("Travelling", true)
@@ -361,6 +386,14 @@ local function track(player: Player)
 	if player.Character then
 		task.spawn(watchCharacter, player, player.Character)
 	end
+	-- Fill the friend cache now, so the first panel open does not wait on one web call per player.
+	task.spawn(function()
+		for _, other in Players:GetPlayers() do
+			if other ~= player and player.Parent and other.Parent then
+				areFriends(player, other)
+			end
+		end
+	end)
 end
 
 local Waystones = {}

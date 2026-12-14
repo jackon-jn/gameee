@@ -1,6 +1,6 @@
 # MVP spec: the Spawn Hub
 
-The first thing a player sees: a high Arrival Vista, then a round plaza with the Forge at its centre, the Market and the Training Yard around it, and a bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
+The first thing a player sees: a high Arrival Vista, then a round plaza with the Narrator altar at its centre, the Market and the Training Yard around it, the Forge in its own quarter to the east, and a bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
 
 Owner of every system in this file: **jackon-jn**, except where a line names omivie's Combat.
 
@@ -78,7 +78,7 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 
 ## Intro (client)
 
-On every join (no saves yet, so no "seen it" flag): about 7 s. The camera falls from `IntroCamera` Step 1 into the open book at Step 2, a white page flash, then Step 3 shows the vista; one Narrator line types out; a Skip button ends it at once. Control returns to the player at the vista spawn.
+On every join (no saves yet, so no "seen it" flag): about 8 s (fall 2.2 s, vista line 2.4 s, anvil line 2.2 s, each line held 0.5 s; it was about 10 s). The Skip button is 112 by 44, a thumb-sized target. The last shot looks at the anvil in the east forge quarter. Afterwards a hint "Forge in the east quarter, then cross the north bridge" stays until the first forge starts or the player walks 500 studs from the first spawn (the anvil is about 340 away). The camera falls from `IntroCamera` Step 1 into the open book at Step 2, a white page flash, then Step 3 shows the vista; one Narrator line types out; a Skip button ends it at once. Control returns to the player at the vista spawn.
 
 ## Shared moments (2026-12-13)
 
@@ -176,7 +176,7 @@ Blockout prototype. Unlocks last for this session only (no saving). Friends are 
   - the player has taken no damage in `COMBAT_LOCK` (the server watches Humanoid health drops itself)
   - the player is alive and not already travelling
 - A refusal fires `Waystones.Refused` `(reason: string)` to the player.
-- When a trip is accepted, the server:
+- When a trip is accepted, the server picks the landing: the stone's `Landing`, moved at random up to `ARRIVAL_SPREAD` (5) studs sideways and up to half that outward from the stone, so a crowd does not stack; it keeps the plain `Landing` when the ground there is more than `ARRIVAL_STEP` (2) studs higher or lower. Then it:
   1. sets Player attribute `Travelling = true`
   2. anchors the HumanoidRootPart on the server, so the player cannot fall, move or be hit while frozen
   3. starts `RequestStreamAroundAsync(landing)`
@@ -210,7 +210,7 @@ The open world is split into regions; regular players can only be in regions ope
 
 - Regions, as (x, z) seeds: `meadows` (72, -264), `solarian` (72, -2264), `sylvana` (-1342, -1678), `draconic` (1486, -1678), `cyber` (2072, -264), `noctis` (-1928, -264), `astral` (1486, 1150), `harbour` (-1342, 1150), `sea` (72, 1736). `regionAt(x, z)` is the region with the nearest seed (Voronoi), so borders are the bisectors between seeds.
 - Week: `CURRENT_WEEK` (1). A region is open when `opensWeek ~= nil and opensWeek <= week`: meadows week 1, cyber week 2, the rest not yet.
-- Dev rule (live servers): a player bypasses when their UserId is in `DEV_USER_IDS` or their highest role from `GroupService:GetRolesInGroupAsync(userId, DEV_GROUP_ID)` has a `Rank` of at least `DEV_MIN_RANK` (a failed call counts as not a dev). The server sets Player attribute `FrontierBypass` (bool).
+- Dev rule (live servers): a player bypasses when their UserId is in `DEV_USER_IDS` or their highest role from `GroupService:GetRolesInGroupAsync(userId, DEV_GROUP_ID)` has a `Rank` of at least `DEV_MIN_RANK` (a failed call counts as not a dev). The server sets Player attribute `FrontierBypass` (bool); until the lookup returns it is nil and the player is checked like everyone else.
 - Studio rule: in Studio nobody bypasses, so playtests meet the barriers. `workspace` attribute `DebugFrontierOpen = true` opens every region for everyone (read on every check).
 - Seals: a `FrontierSeal` part is in collision group `FrontierSeal`; its `CanCollide` is false when its `Region` is open (or `DebugFrontierOpen`), else true. Characters of bypassing players are in group `DevCharacter`, which does not collide with `FrontierSeal`.
 - Pullback: every `CHECK_PERIOD` (1 s) the server checks each non-bypassing live character. In an open region it remembers the root CFrame. In a locked one it pivots the character to the last good CFrame (3 studs up) and zeroes the root velocity (with no last spot: the Landing of the `Hub` Waystone, else (0, 40, 178)), then fires `Frontier.Blocked`.

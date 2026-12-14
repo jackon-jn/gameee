@@ -25,7 +25,7 @@ local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
 local TOLLS, TOLL_GAP, TOLL_VOLUME = 3, 2.4, 0.35
 
 -- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor.
-type DayLook = { material: Enum.Material, color: Color3 }
+type DayLook = { material: Enum.Material, color: Color3, lights: { Light } }
 local glows: { [BasePart]: DayLook } = {}
 local lit = false
 local waveId = 0
@@ -38,10 +38,8 @@ local function setGlow(part: BasePart, on: boolean)
 	local glowColor = part:GetAttribute("GlowColor")
 	part.Material = if on then Enum.Material.Neon else day.material
 	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else day.color
-	for _, child in part:GetDescendants() do
-		if child:IsA("Light") then
-			child.Enabled = on
-		end
+	for _, light in day.lights do
+		light.Enabled = on
 	end
 end
 
@@ -49,7 +47,13 @@ local function trackGlow(inst: Instance)
 	if not inst:IsA("BasePart") or glows[inst] then
 		return
 	end
-	glows[inst] = { material = inst.Material, color = inst.Color }
+	local lights = {} -- shortcut: lights are read once here; a Light added to a glow part later is not switched
+	for _, child in inst:GetDescendants() do
+		if child:IsA("Light") then
+			table.insert(lights, child)
+		end
+	end
+	glows[inst] = { material = inst.Material, color = inst.Color, lights = lights }
 	setGlow(inst, lit)
 end
 
@@ -68,18 +72,36 @@ local function switchGlows(on: boolean, wave: boolean)
 	waveId += 1
 	local id = waveId
 	local centre = centrePosition()
+	local queue: { { part: BasePart, at: number } } = {}
 	for part in glows do
 		local delay = if wave then (part.Position - centre).Magnitude / WAVE_SPEED else 0
 		if delay <= 0 then
 			setGlow(part, on)
 		else
-			task.delay(delay, function()
-				if waveId == id then
-					setGlow(part, on)
-				end
-			end)
+			table.insert(queue, { part = part, at = delay })
 		end
 	end
+	if #queue == 0 then
+		return
+	end
+	table.sort(queue, function(a, b)
+		return a.at < b.at
+	end)
+	-- One thread walks the sorted queue instead of one task.delay per part; each part flips at its own delay.
+	task.spawn(function()
+		local started = os.clock()
+		local index = 1
+		while index <= #queue and waveId == id do
+			local elapsed = os.clock() - started
+			while index <= #queue and queue[index].at <= elapsed do
+				setGlow(queue[index].part, on)
+				index += 1
+			end
+			if index <= #queue then
+				task.wait(queue[index].at - elapsed)
+			end
+		end
+	end)
 end
 
 local function tolls()

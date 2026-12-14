@@ -276,12 +276,14 @@ local function decorateUpdraft(part: Instance)
 	wisps.Parent = part
 end
 
+local updrafts: { [Instance]: true } = {} -- kept from the tag signals, so no GetTagged call per frame
+
 local function stepUpdrafts()
 	local root = localRoot()
 	if not root then
 		return
 	end
-	for _, part in CollectionService:GetTagged("Updraft") do -- read live, so streamed-out parts drop away
+	for part in updrafts do
 		if part:IsA("BasePart") and inside(part, root.Position) then
 			local power = part:GetAttribute("Power")
 			local lift = if type(power) == "number" then power else UPDRAFT_DEFAULT
@@ -351,6 +353,12 @@ function Playground.start()
 	watchTag("Bouncy", watchBouncy)
 	watchTag("Zipline", decorateZipline)
 	watchTag("Updraft", decorateUpdraft)
+	watchTag("Updraft", function(part: Instance)
+		updrafts[part] = true
+	end)
+	CollectionService:GetInstanceRemovedSignal("Updraft"):Connect(function(part: Instance)
+		updrafts[part] = nil
+	end)
 	RunService.Heartbeat:Connect(stepUpdrafts)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then

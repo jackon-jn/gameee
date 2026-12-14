@@ -148,7 +148,7 @@ function Frontier.start()
 	while true do
 		task.wait(Rules.CHECK_PERIOD)
 		for _, player in Players:GetPlayers() do
-			if player:GetAttribute("FrontierBypass") == false then
+			if player:GetAttribute("FrontierBypass") ~= true then -- nil until the group lookup returns: checked meanwhile
 				check(player)
 			end
 		end

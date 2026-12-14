@@ -19,7 +19,9 @@ local HILL_FOOT = 1.1 -- hill half-width at the horizon, as a share of the copy'
 local GROUND_STUDS = 200 -- the hill reaches down to sea level this far out, nearer than low quality stops drawing terrain
 local BEHIND_RADII = 2 -- the copy sits this many radii past the centre, behind every part of the model
 local HIDE_RADII = 1.5 -- nearer than this the outlines stop matching the model; the engine draws it anyway
-local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far
+local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far (at least; grows with distance)
+local MOVE_SHARE = 0.03 -- ...or this share of the camera-to-impostor distance
+local LIGHT_STEP = 0.01 -- recolour only when the outdoor ambient moved more than this in a channel
 
 type Piece = {
 	part: BasePart,
@@ -35,6 +37,7 @@ type Impostor = {
 	pieces: { Piece },
 	hill: { Frame },
 	lastEye: Vector3?,
+	lastLight: Color3?,
 }
 
 local impostors: { [Instance]: Impostor } = {}
@@ -182,18 +185,30 @@ function Skyline.update(eye: Vector3, light: Color3)
 			impostor.anchor.Position = impostor.centre + offset.Unit * impostor.radius * BEHIND_RADII
 			impostor.gui.Size = UDim2.fromScale(studs, studs)
 			local last = impostor.lastEye
-			if not last or (eye - last).Magnitude > MOVE_STUDS then
+			if not last or (eye - last).Magnitude > math.max(MOVE_STUDS, distance * MOVE_SHARE) then
 				impostor.lastEye = eye
 				reshape(impostor, eye, distance)
 			end
-			for _, piece in impostor.pieces do
-				-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
-				piece.frame.BackgroundColor3 = if piece.part.Material == Enum.Material.Neon
-					then piece.part.Color
-					else shade(piece.part.Color, light)
-			end
-			for _, frame in impostor.hill do
-				frame.BackgroundColor3 = hillColour
+			local lastLight = impostor.lastLight
+			if
+				not lastLight
+				or math.max(
+						math.abs(light.R - lastLight.R),
+						math.abs(light.G - lastLight.G),
+						math.abs(light.B - lastLight.B)
+					)
+					> LIGHT_STEP
+			then
+				impostor.lastLight = light
+				for _, piece in impostor.pieces do
+					-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
+					piece.frame.BackgroundColor3 = if piece.part.Material == Enum.Material.Neon
+						then piece.part.Color
+						else shade(piece.part.Color, light)
+				end
+				for _, frame in impostor.hill do
+					frame.BackgroundColor3 = hillColour
+				end
 			end
 		end
 	end

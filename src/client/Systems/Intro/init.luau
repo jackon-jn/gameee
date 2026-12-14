@@ -11,14 +11,14 @@ local Theme = require(script.Parent.Parent.Theme)
 local Intro = {}
 
 local WAIT_LIMIT = 10 -- seconds to wait for the character and camera parts before skipping
-local FALL_SECONDS = 2.6
-local DOLLY_SECONDS = 3.4
+local FALL_SECONDS = 2.2
+local DOLLY_SECONDS = 2.8
 local DOLLY_DISTANCE = 10
 local LINE = "Every story needs a reader. This one has waited a long time for you."
-local LINE_ANVIL = "Strike the anvil below. The sky decides what it becomes."
-local ANVIL_SECONDS = 3
+local LINE_ANVIL = "Strike the anvil in the east forge. The sky decides what it becomes."
+local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
-local HINT_RANGE = 250 -- studs from the first spawn; past this the forge hint goes away
+local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 340 away)
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -78,7 +78,7 @@ local function run()
 		local skip = Theme.button(screen, "Skip", 16)
 		skip.AnchorPoint = Vector2.new(1, 1)
 		skip.Position = UDim2.new(1, -16, 1, -16)
-		skip.Size = UDim2.fromOffset(84, 34)
+		skip.Size = UDim2.fromOffset(112, 44) -- a thumb-sized target on phones
 		skip.ZIndex = 3
 		skip.Activated:Connect(function()
 			skipped = true
@@ -197,10 +197,10 @@ local function showHint()
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -72)
-	panel.Size = UDim2.fromOffset(360, 32)
+	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,
-		"Forge at the anvil ahead, then cross the bridge",
+		"Forge in the east quarter, then cross the north bridge",
 		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.fromScale(1, 1)
