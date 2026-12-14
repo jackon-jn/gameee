@@ -95,9 +95,25 @@ local function comp(v: Vector3, k: number): number
 	return if k == 1 then v.X elseif k == 2 then v.Y else v.Z
 end
 
--- Faces of b that share a plane and an outward normal with a face of a, measured in a's frame.
+-- Faces of b that share a plane and an outward normal with a face of a, measured in a's frame. A mesh's box is not
+-- its surface, so a MeshPart only counts as the exact copy of another one: same mesh, size, place and turn.
 local function compare(a: BasePart, b: BasePart, out: { Coplanar })
 	local rel = a.CFrame:ToObjectSpace(b.CFrame)
+	if a:IsA("MeshPart") or b:IsA("MeshPart") then
+		if
+			a:IsA("MeshPart")
+			and b:IsA("MeshPart")
+			and a.MeshId == b.MeshId
+			and rel.Position.Magnitude < EPS
+			and (a.Size - b.Size).Magnitude < EPS
+			and rel.XVector.X > 0.9995
+			and rel.YVector.Y > 0.9995
+		then
+			local copy: Coplanar = { a = a, b = b, axis = 2, sign = 1, area = a.Size.X * a.Size.Z, dup = true }
+			table.insert(out, copy)
+		end
+		return
+	end
 	if not axisAligned(rel) then
 		return
 	end
@@ -127,7 +143,7 @@ end
 function Qa.coplanar(root: Instance): { Coplanar }
 	local parts: { BasePart } = {}
 	for _, d in root:GetDescendants() do
-		if d:IsA("Part") and d.Shape == Enum.PartType.Block and d.Transparency < 1 then
+		if (d:IsA("Part") and d.Shape == Enum.PartType.Block or d:IsA("MeshPart")) and d.Transparency < 1 then
 			table.insert(parts, d)
 		end
 	end
@@ -239,9 +255,37 @@ local function plain(p: BasePart): boolean
 	return #p:GetTags() == 0 and #p:GetChildren() == 0
 end
 
+-- Whether a downward pair of faces sits on or in something (ground, a floor, a base), so nobody sees it from below:
+-- the middle of the smaller part's face, checked a little way down past both parts.
+function Qa.resting(item: Coplanar): boolean
+	local a, b = item.a, item.b
+	local normal = (
+		if item.axis == 1 then a.CFrame.XVector elseif item.axis == 2 then a.CFrame.YVector else a.CFrame.ZVector
+	) * item.sign
+	local function face(p: BasePart): number
+		local sz, k = p.Size, axisOf(p, normal)
+		return if k == 1 then sz.Y * sz.Z elseif k == 2 then sz.X * sz.Z else sz.X * sz.Y
+	end
+	local small = if face(a) <= face(b) then a else b
+	local at = small.Position + normal * (comp(small.Size, axisOf(small, normal)) / 2)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { a, b }
+	params.RespectCanCollide = false
+	if workspace:Raycast(at - normal * 0.05, normal * 0.3, params) then
+		return true
+	end
+	-- set into the ground: a ray that starts inside terrain hits nothing, so look for its surface from above
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Include
+	ground.FilterDescendantsInstances = { workspace.Terrain }
+	return workspace:Raycast(at - normal * 6, normal * 6.3, ground) ~= nil
+end
+
 -- Fixes coplanar faces in passes until none change: archive exact duplicates, trim where one part runs out of the
 -- other, else grow the smaller face out along its normal (more far from the plaza, where depth precision falls off).
--- Faces pointing down are left (they sit on the ground). Tagged parts and parts with children are never changed.
+-- Faces pointing down that rest on something are left (nobody sees them). Tagged parts and parts with children are
+-- never changed.
 -- Returns archived, trimmed, grown, and the pairs left.
 function Qa.fixCoplanar(root: Instance, passes: number): (number, number, number, number)
 	local archived, trimmed, grown, left = 0, 0, 0, 0
@@ -257,7 +301,7 @@ function Qa.fixCoplanar(root: Instance, passes: number): (number, number, number
 				elseif item.axis == 2 then a.CFrame.YVector
 				else a.CFrame.ZVector
 			local normal = axisA * item.sign
-			if normal.Y < -0.7 and not item.dup then
+			if normal.Y < -0.7 and not item.dup and Qa.resting(item) then
 				continue
 			end
 			left += 1
@@ -496,38 +540,198 @@ local function core(m: Model, kind: Kind): (Vector3, number)
 	return m:GetPivot().Position, math.max(0.5, kind.core * math.min(size.X, size.Z))
 end
 
--- Whether road or paving lies within reach of (x, z): solid props keep that ring clear for walking.
-local function nearWalk(
-	x: number,
-	z: number,
-	reach: number,
-	top: number,
-	params: RaycastParams,
-	self: Instance
-): boolean
+-- How many of 8 points at reach around (x, z) are road or paving: solid props keep that ring clear for walking.
+local function walkHits(x: number, z: number, reach: number, top: number, params: RaycastParams, self: Instance): number
+	local n = 0
 	for step = 0, 7 do
 		local a = step * math.pi / 4
 		local hit = groundAt(x + math.cos(a) * reach, z + math.sin(a) * reach, top, params, self)
 		if hit and hit.Instance == workspace.Terrain and WALK[hit.Material] then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Studs of open ground beside a prop, from r outward along dir in 1-stud steps, up to reach: flat terrain or part tops
+-- no more than a step above or below the last point (walls, drops and water end it). Also whether the first stud is
+-- road, paving or a deck.
+local function walkRun(
+	p: Vector3,
+	dir: Vector3,
+	r: number,
+	reach: number,
+	top: number,
+	params: RaycastParams,
+	self: Instance
+): (number, boolean)
+	local y, paved = p.Y, false
+	for step = 0, reach do
+		local at = p + dir * (r + step + 0.5)
+		local hit = groundAt(at.X, at.Z, top, params, self)
+		if not hit or math.abs(hit.Position.Y - y) > 1.5 or hit.Normal.Y < 0.7 then
+			return step, paved
+		end
+		if step == 0 then
+			paved = hit.Instance ~= workspace.Terrain or WALK[hit.Material] == true
+		end
+		y = hit.Position.Y
+	end
+	return reach, paved
+end
+
+-- Solid nature props that stand inside the clear zone of a road, and small built props (lamps, braziers, statues) that
+-- split a walkway: paving on both sides of the footprint along one of 4 directions, and less than lane studs of open
+-- ground on either. Houses and towers are left out: the gaps between them are streets or cracks too narrow to enter.
+function Qa.roadside(root: Instance, gap: number, lane: number?): { Model }
+	local ignore = natureIgnore(root)
+	local params = rayParams(ignore, false)
+	local width = lane or 8
+	local out: { Model } = {}
+	for _, m in props(root) do
+		local _, kind = kindOf(m)
+		if kind and kind.solid then
+			local p, r = core(m, kind)
+			local cf, size = m:GetBoundingBox()
+			local top = p.Y + size.Y
+			local hit = false
+			if kind.hard and kind.fix then
+				-- from the footprint edge and its base, so a plinth or a low lamp arm is part of what blocks the way
+				local c = Vector3.new(cf.X, cf.Y - size.Y / 2, cf.Z)
+				for i = 0, 3 do
+					local dir = Vector3.new(math.cos(i * math.pi / 4), 0, math.sin(i * math.pi / 4))
+					local o = cf:VectorToObjectSpace(dir)
+					local edge = math.abs(o.X) * size.X / 2 + math.abs(o.Y) * size.Y / 2 + math.abs(o.Z) * size.Z / 2
+					local a, pa = walkRun(c, dir, edge, width, top, params, m)
+					local b, pb = walkRun(c, -dir, edge, width, top, params, m)
+					if pa and pb and math.max(a, b) < width then
+						hit = true
+						break
+					end
+				end
+			else
+				hit = kind.fix and walkHits(p.X, p.Z, r + gap, top, params, m) > 0
+			end
+			if hit then
+				table.insert(out, m)
+			end
+		end
+	end
+	return out
+end
+
+-- Props without a KitAsset (greybox posts, chests, signs, crates; top-level models and loose visible parts) whose
+-- footprint is at most maxSize studs, touch no other part, and have nothing under them at any of 5 points (centre and
+-- four corners at 30% in; any queryable part, terrain or water counts): floating. Reported, not fixed: the tool cannot
+-- tell what each one is meant to stand on.
+export type Float = { item: PVInstance, gap: number }
+
+-- Inside a model below root (Workspace is itself a Model, so the walk stops at root), or under a folder marked Hover
+-- (meant to float, like the runes over the giant book).
+local function skipFloat(d: Instance, root: Instance): boolean
+	if d:GetAttribute("Hover") == true then
+		return true
+	end
+	local p = d.Parent
+	while p and p ~= root do
+		if p:IsA("Model") or p:GetAttribute("Hover") == true then
 			return true
 		end
+		p = p.Parent
 	end
 	return false
 end
 
--- Solid nature props that stand inside the clear zone of a road.
-function Qa.roadside(root: Instance, gap: number): { Model }
-	local ignore = natureIgnore(root)
-	local params = rayParams(ignore, false)
-	local out: { Model } = {}
-	for _, m in props(root) do
-		local _, kind = kindOf(m)
-		if kind and kind.solid and kind.fix and not kind.hard then
-			local p, r = core(m, kind)
-			local _, size = m:GetBoundingBox()
-			if nearWalk(p.X, p.Z, r + gap, p.Y + size.Y, params, m) then
-				table.insert(out, m)
+function Qa.floating(root: Instance, maxSize: number): { Float }
+	-- parts with CanQuery off, by grid cell: spatial queries cannot see them, so contact with them is checked by box
+	local quiet: { [number]: { BasePart } } = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and not d.CanQuery then
+			local h = worldHalf(d)
+			for gx = math.floor((d.Position.X - h.X) / CELL), math.floor((d.Position.X + h.X) / CELL) do
+				for gz = math.floor((d.Position.Z - h.Z) / CELL), math.floor((d.Position.Z + h.Z) / CELL) do
+					local key = gx * 100003 + gz
+					local list = quiet[key] or {}
+					quiet[key] = list
+					table.insert(list, d)
+				end
 			end
+		end
+	end
+	local function touchesQuiet(item: Instance, at: Vector3, h: Vector3): boolean
+		for gx = math.floor((at.X - h.X) / CELL), math.floor((at.X + h.X) / CELL) do
+			for gz = math.floor((at.Z - h.Z) / CELL), math.floor((at.Z + h.Z) / CELL) do
+				local list: { BasePart } = quiet[gx * 100003 + gz] or {}
+				for _, p in list do
+					local ph, d = worldHalf(p), (p.Position - at):Abs()
+					if
+						p ~= item
+						and not p:IsDescendantOf(item)
+						and d.X <= h.X + ph.X
+						and d.Y <= h.Y + ph.Y
+						and d.Z <= h.Z + ph.Z
+					then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	local out: { Float } = {}
+	for _, d in root:GetDescendants() do
+		local prop = d:IsA("Model") and not kindOf(d) and d:FindFirstChildWhichIsA("BasePart", true) ~= nil
+			or d:IsA("BasePart") and d.Transparency < 1
+		if not prop or skipFloat(d, root) then
+			continue
+		end
+		local item = d :: PVInstance
+		local cf: CFrame, size: Vector3
+		if d:IsA("Model") then
+			cf, size = d:GetBoundingBox()
+		else
+			cf, size = (d :: BasePart).CFrame, (d :: BasePart).Size
+		end
+		local half = worldHalf({ CFrame = cf, Size = size } :: any)
+		if math.max(half.X, half.Z) * 2 > maxSize then
+			continue
+		end
+		-- touching another part (boxes a quarter stud apart or closer) means it hangs on or rests on something
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Exclude
+		overlap.FilterDescendantsInstances = { item }
+		if
+			#workspace:GetPartBoundsInBox(cf, size + Vector3.one * 0.5, overlap) > 0
+			or touchesQuiet(item, cf.Position, half + Vector3.one * 0.25)
+		then
+			continue
+		end
+		local bottom, top = cf.Y - half.Y, cf.Y + half.Y
+		-- from its own top down, so a roof or canopy over it is never taken for its ground
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { item }
+		params.RespectCanCollide = false
+		params.IgnoreWater = false
+		local gap = math.huge
+		for _, o in
+			{
+				Vector2.zero,
+				Vector2.new(0.3, 0.3),
+				Vector2.new(-0.3, 0.3),
+				Vector2.new(0.3, -0.3),
+				Vector2.new(-0.3, -0.3),
+			}
+		do
+			local hit = workspace:Raycast(
+				Vector3.new(cf.X + o.X * 2 * half.X, top + 0.1, cf.Z + o.Y * 2 * half.Z),
+				Vector3.new(0, -600, 0),
+				params
+			)
+			gap = math.min(gap, if hit then bottom - hit.Position.Y else math.huge)
+		end
+		if gap > 0.5 and gap < math.huge then -- no hit at all: the ray started inside terrain, so it is set into it
+			table.insert(out, { item = item, gap = gap })
 		end
 	end
 	return out
@@ -627,7 +831,7 @@ function Qa.relocate(root: Instance, models: { Model }, gap: number, reach: numb
 						and hit.Instance == workspace.Terrain
 						and hit.Normal.Y > 0.82
 						and not WALK[hit.Material]
-						and not (kind.solid and nearWalk(x, z, r + gap, from.Y + 40, params, m))
+						and not (kind.solid and walkHits(x, z, r + gap, from.Y + 40, params, m) > 0)
 						and math.abs(hit.Position.Y - from.Y) < 12
 						and not (wet and wet.Material == Enum.Material.Water and wet.Position.Y > hit.Position.Y + 0.5)
 						and (kind.tilt or level(x, z, hit.Position.Y, r, from.Y + 40, params, m))
