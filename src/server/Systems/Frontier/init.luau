@@ -19,7 +19,7 @@ local lastGood: { [Player]: CFrame } = {}
 local lastBlockedAt: { [Player]: number } = {}
 
 local function debugOpen(): boolean
-	return workspace:GetAttribute("DebugFrontierOpen") == true
+	return RunService:IsStudio() and workspace:GetAttribute("DebugFrontierOpen") == true -- a saved attribute never opens live servers
 end
 
 local function isBypass(player: Player): boolean

@@ -38,3 +38,22 @@ The kit sets only a preview colour; the Studio placement script sets `Material` 
 | Grass | Grass | 110,160,70 |
 | Petal / PetalGlow | SmoothPlastic / Neon | 230,120,160 / 150,230,255 |
 | Water | Glass | 70,150,170 |
+| WhiteStone | Limestone | 236,230,214 |
+| Marble | Marble | 230,226,214 |
+| MarbleRed | Marble | 150,60,70 |
+| NightStone | Slate | 34,28,44 |
+| NightTrim | Slate | 56,30,66 |
+| Basalt | Basalt | 74,58,52 |
+| Ash | SmoothPlastic | 80,66,62 |
+| Lava | Neon | 255,100,30 |
+| DarkMetal | Metal | 26,28,40 |
+| NeonCyan | Neon | 40,230,255 |
+| NeonViolet | Neon | 170,70,255 |
+| NeonMagenta | Neon | 210,50,150 |
+| NeonRed | Neon | 230,60,80 |
+| NeonMint | Neon | 140,255,210 |
+| Crystal | Ice | 205,195,255 |
+| CrystalGlow | Neon | 160,130,255 |
+| Void | Slate | 20,10,35 |
+| PlasterRed | Plaster | 190,50,45 |
+| Paper | SmoothPlastic | 245,236,212 |

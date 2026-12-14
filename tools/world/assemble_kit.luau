@@ -5,10 +5,38 @@
 -- Origins (x, z) and one reference mesh centre per kit are read from the GLBs in art/export.
 
 local SS = game:GetService("ServerStorage")
+local AssetService = game:GetService("AssetService")
 
 type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } } }
 
 local KITS: { [string]: Kit } = {
+	VistasBuiltKit = {
+		ref = "Vista_SolarianCitadel_WhiteStone",
+		centre = Vector3.new(0, 537.5, 0),
+		origins = {
+			Vista_SolarianCitadel = { 0, 0 },
+			Vista_CyberSpire = { 1500, 0 },
+			Vista_NoctisCastle = { 3000, 0 },
+			Vista_HarbourLighthouse = { 4500, 0 },
+		},
+	},
+	VistasWildKit = {
+		ref = "Vista_AstralRift_Void",
+		centre = Vector3.new(2998.4, 7.4, 0.5),
+		origins = {
+			Vista_WorldTree = { 0, 0 },
+			Vista_DraconicVolcano = { 1500, 0 },
+			Vista_AstralRift = { 3000, 0 },
+		},
+	},
+	PlazaCentreKit = {
+		ref = "NarratorAltar_DarkStone",
+		centre = Vector3.new(0, 0.5, 0),
+		origins = {
+			NarratorAltar = { 0, 0 },
+			BloodlinePedestal = { 60, 0 },
+		},
+	},
 	TownKit = {
 		ref = "Balustrade_A_Stone",
 		centre = Vector3.new(320, 1.81, -80),
@@ -149,6 +177,25 @@ local LOOK: { [string]: { any } } = {
 	Petal = { M.SmoothPlastic, rgb(230, 120, 160) },
 	PetalGlow = { M.Neon, rgb(150, 230, 255) },
 	Water = { M.Glass, rgb(70, 150, 170) },
+	WhiteStone = { M.Limestone, rgb(236, 230, 214) },
+	Marble = { M.Marble, rgb(230, 226, 214) },
+	MarbleRed = { M.Marble, rgb(150, 60, 70) },
+	NightStone = { M.Slate, rgb(34, 28, 44) },
+	NightTrim = { M.Slate, rgb(56, 30, 66) },
+	Basalt = { M.Basalt, rgb(74, 58, 52) },
+	Ash = { M.SmoothPlastic, rgb(80, 66, 62) },
+	Lava = { M.Neon, rgb(255, 100, 30) },
+	DarkMetal = { M.Metal, rgb(26, 28, 40) },
+	NeonCyan = { M.Neon, rgb(40, 230, 255) },
+	NeonViolet = { M.Neon, rgb(170, 70, 255) },
+	NeonMagenta = { M.Neon, rgb(210, 50, 150) },
+	NeonRed = { M.Neon, rgb(230, 60, 80) },
+	NeonMint = { M.Neon, rgb(140, 255, 210) },
+	Crystal = { M.Ice, rgb(205, 195, 255) },
+	CrystalGlow = { M.Neon, rgb(160, 130, 255) },
+	Void = { M.Slate, rgb(20, 10, 35) },
+	PlasterRed = { M.Plaster, rgb(190, 50, 45) },
+	Paper = { M.SmoothPlastic, rgb(245, 236, 212) },
 }
 
 -- surfaces a player passes through
@@ -163,6 +210,14 @@ local SOFT_SUFFIX = {
 	ClothBlue = true,
 	Water = true,
 	PetalGlow = true,
+	Paper = true,
+	Lava = true,
+	NeonCyan = true,
+	NeonViolet = true,
+	NeonMagenta = true,
+	NeonRed = true,
+	NeonMint = true,
+	CrystalGlow = true,
 }
 -- whole assets a player walks through, small enough to cast no shadow
 local DECOR = {
@@ -177,7 +232,21 @@ local DECOR = {
 	Bush_B = true,
 	Bush_C = true,
 }
-local GLOWS = { Glow = true, Rune = true, PetalGlow = true, Water = true }
+local GLOWS = {
+	Glow = true,
+	Rune = true,
+	PetalGlow = true,
+	Water = true,
+	Lava = true,
+	NeonCyan = true,
+	NeonViolet = true,
+	NeonMagenta = true,
+	NeonRed = true,
+	NeonMint = true,
+	CrystalGlow = true,
+}
+-- kits seen only from far away: no collision and no queries
+local FAR_KITS = { BackdropFarKit = true, VistasBuiltKit = true, VistasWildKit = true }
 -- walkable shapes that need exact collision
 local PRECISE = {
 	Bridge_A = true,
@@ -187,6 +256,8 @@ local PRECISE = {
 	Arch_Ruin_A = true,
 	BellFrame_A = true,
 	Awning_A = true,
+	NarratorAltar = true, -- one mesh per material: a hull of the basin ring and plinth would be one solid cone
+	BloodlinePedestal = true,
 }
 
 local out: Instance = SS:FindFirstChild("GameeeKit") or Instance.new("Folder")
@@ -245,17 +316,20 @@ for kitName, kit in KITS do
 			if suffix == "Water" then
 				c.Transparency = 0.35
 			end
+			-- Studio ignores a script writing CollisionFidelity; ApplyMesh copies it from a fresh MeshPart. Only the
+			-- walkable shapes need it: every other mesh keeps the importer's Default decomposition.
+			if PRECISE[asset] then
+				c:ApplyMesh(AssetService:CreateMeshPartAsync(Content.fromUri(c.MeshId), {
+					CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition,
+				}))
+			end
 			c.RenderFidelity = Enum.RenderFidelity.Automatic
-			local far = kitName == "BackdropFarKit"
+			local far = FAR_KITS[kitName] == true
 			local soft = far or DECOR[asset] or SOFT_SUFFIX[suffix]
 			c.CanCollide = not soft
 			c.CanTouch = false
 			c.CanQuery = not far
 			c.CastShadow = not (DECOR[asset] or GLOWS[suffix] or c.Size.Magnitude < 10) -- small props cast no shadow
-			c.CollisionFidelity = if PRECISE[asset]
-				then Enum.CollisionFidelity.PreciseConvexDecomposition
-				elseif soft or kitName == "PropsKit" then Enum.CollisionFidelity.Box
-				else Enum.CollisionFidelity.Hull
 			c.Parent = model
 			built += 1
 		end

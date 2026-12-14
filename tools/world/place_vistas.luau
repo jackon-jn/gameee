@@ -18,6 +18,9 @@ local WOOD = Enum.Material.Wood
 local UP = CFrame.Angles(0, 0, math.pi / 2) -- a Cylinder's axis is X; this stands it up
 local ALONG = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's axis onto a lookAt frame's forward
 local CITADEL_SCALE = 1.6 -- at 1 the citadel read small over the twin peaks in front of it from the spawn
+-- Gate 1 raycasts: at 1 the spawn saw only the lighthouse's tip (10%) and the rift's top shards (40%)
+local LIGHTHOUSE_SCALE = 2
+local RIFT_SCALE = 1.5
 
 local function area(name: string): Instance
 	local found = map:FindFirstChild(name)
@@ -324,16 +327,8 @@ end
 
 -- Draconic volcano, north-east: the terrain cone gets a glowing summit, a leaning smoke plume and lava runs.
 do
-	local px, pz, peak = 2100, -2300, -math.huge
-	for i = -12, 12 do
-		for j = -12, 12 do
-			local gx, gz = 2100 + i * 40, -2300 + j * 40
-			local gy = ground(gx, gz)
-			if gy > peak then
-				px, pz, peak = gx, gz, gy
-			end
-		end
-	end
+	-- the crater centre and floor of continent_terrain's cone; searching for the highest ground found a spike
+	local px, pz, peak = 2150, -2350, 416
 	local m = landmark("DraconicVolcano")
 	local lava = Color3.fromRGB(255, 100, 30)
 	ball(m, Vector3.new(px, peak, pz), 90, lava, NEON)
@@ -407,6 +402,8 @@ do
 			if lit then NEON else Enum.Material.Ice
 		)
 	end
+	m.WorldPivot = CFrame.new(x, lo, z)
+	m:ScaleTo(RIFT_SCALE)
 	finish(m, myth, x, lo, z)
 end
 
@@ -428,6 +425,8 @@ do
 	column(m, x, z, y, 34, 36, Color3.fromRGB(255, 225, 150), NEON)
 	y += 34
 	ball(m, Vector3.new(x, y + 4, z), 42, red, Enum.Material.SmoothPlastic)
+	m.WorldPivot = CFrame.new(x, lo, z)
+	m:ScaleTo(LIGHTHOUSE_SCALE)
 	finish(m, myth, x, lo, z)
 end
 

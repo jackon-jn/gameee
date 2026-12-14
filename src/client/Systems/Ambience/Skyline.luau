@@ -136,11 +136,17 @@ local function add(model: Instance)
 	for step = 1, HILL_STEPS do
 		hill[step] = newFrame(gui)
 	end
+	-- A kit-mesh landmark keeps its greybox, hidden, in an Impostor folder: one mesh per material would give one
+	-- frame the size of the whole model. Those parts keep their old transparency in a Transparency attribute.
+	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
+	for _, part in (source or model):GetDescendants() do
+		if part:IsA("BasePart") and (source ~= nil or part.Transparency < 1) then
 			local frame = newFrame(gui)
-			frame.BackgroundTransparency = part.Transparency -- see-through discs and smoke stay see-through
+			-- see-through discs and smoke stay see-through
+			frame.BackgroundTransparency = if source
+				then (part:GetAttribute("Transparency") :: number?) or 0
+				else part.Transparency
 			table.insert(pieces, { part = part, frame = frame })
 		end
 	end
