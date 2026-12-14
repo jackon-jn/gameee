@@ -155,6 +155,8 @@ local function lamps(districtName: string, prefix: string, aim: (Vector3) -> Vec
 				end
 			end
 		end
+		put(m, out, id, base, yaw)
+		-- after put(): a pole parented first would move with the model and land at twice its offset
 		local pole = Instance.new("Part")
 		pole.Name = "PoleCollider"
 		pole.Anchored = true
@@ -164,7 +166,6 @@ local function lamps(districtName: string, prefix: string, aim: (Vector3) -> Vec
 		pole.Size = Vector3.new(0.9, 12 * scale, 0.9)
 		pole.CFrame = CFrame.new(base + Vector3.new(0, 6 * scale, 0))
 		pole.Parent = m
-		put(m, out, id, base, yaw)
 		post:Destroy()
 		if head then
 			head:Destroy()
@@ -692,6 +693,217 @@ do
 		if box and box:IsA("BasePart") then
 			box.Material = Enum.Material.Metal
 			box.Color = if i % 2 == 0 then GOLD else Color3.fromRGB(150, 110, 70)
+		end
+	end
+end
+task.wait()
+
+-- 8b. Event Bulletin gables and notices, mailbox, Bloodline crystals, bushes along the inner wall foot ---------------
+
+do
+	local L = district("LandscapingAndProps")
+	local out = dressFolder("LandscapingAndProps")
+	local hallRoof = district("GuildHall"):FindFirstChild("Roof", true) :: BasePart?
+	assert(hallRoof, "no dressed hall roof")
+	local PAPER = Color3.fromRGB(236, 224, 196)
+
+	-- the flat roof slabs become a tiled gable; each panel gets paper notices on both faces
+	for _, p in L:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "BulletinRoof" then
+			p:Destroy()
+		end
+	end
+	for _, panel in L:GetChildren() do
+		if not (panel:IsA("BasePart") and panel.Name:match("^BulletinPanel%d$")) then
+			continue
+		end
+		local ridge = CFrame.new(panel.Position.X, panel.Position.Y + panel.Size.Y / 2 + 2.6, panel.Position.Z)
+			* panel.CFrame.Rotation
+		local tilt, w = math.rad(35), 2.2
+		for _, side in { 1, -1 } do
+			local cf = ridge
+				* CFrame.new(0, -math.sin(tilt) * w / 2, side * math.cos(tilt) * w / 2)
+				* CFrame.Angles(side * tilt, 0, 0)
+			local s = slab(
+				out,
+				"BulletinGable",
+				Vector3.new(panel.Size.X + 1.4, 0.35, w),
+				cf,
+				hallRoof.Material,
+				hallRoof.Color
+			)
+			s.MaterialVariant = hallRoof.MaterialVariant
+		end
+		for _, face in { 1, -1 } do
+			for i, spec in
+				{ { -1.6, 1.3, 1.6, 2.0 }, { 0.6, 1.7, 1.4, 1.4 }, { 1.7, -0.6, 1.8, 1.3 }, { -0.7, -1.5, 1.5, 1.6 } }
+			do
+				local cf = panel.CFrame
+					* CFrame.new(spec[1], spec[2], face * (panel.Size.Z / 2 + 0.03))
+					* CFrame.Angles(0, 0, math.rad(rng:NextNumber(-7, 7)))
+				slab(out, "Notice", Vector3.new(spec[3], spec[4], 0.05), cf, Enum.Material.SmoothPlastic, PAPER)
+				if i == 2 then
+					slab(
+						out,
+						"NoticeSeal",
+						Vector3.new(0.4, 0.4, 0.08),
+						cf * CFrame.new(0, -spec[4] / 2 + 0.35, face * 0.04),
+						Enum.Material.SmoothPlastic,
+						Color3.fromRGB(150, 40, 35)
+					)
+				end
+			end
+		end
+	end
+
+	-- the mailbox: a painted wooden post box with a tiled cap and a brass slot on the street side
+	local I = district("InnAndCafe")
+	local box = I:FindFirstChild("Mailbox") :: BasePart?
+	if box then
+		box.Material = Enum.Material.Wood
+		box.Color = Color3.fromRGB(120, 42, 36)
+		local top = box.CFrame * CFrame.new(0, box.Size.Y / 2 + 0.25, 0)
+		local cap = slab(
+			dressFolder("InnAndCafe"),
+			"MailboxCap",
+			Vector3.new(box.Size.X + 0.6, 0.5, box.Size.Z + 0.6),
+			top,
+			hallRoof.Material,
+			hallRoof.Color
+		)
+		cap.MaterialVariant = hallRoof.MaterialVariant
+		slab(
+			dressFolder("InnAndCafe"),
+			"MailboxSlot",
+			Vector3.new(1.2, 0.2, 0.06),
+			box.CFrame * CFrame.new(0, box.Size.Y / 2 - 0.9, box.Size.Z / 2 + 0.03),
+			Enum.Material.Metal,
+			GOLD
+		)
+	end
+
+	-- Bloodline crystals: the neon box stays as an invisible collider; in its place stands a cluster in the
+	-- bloodline's colour: a tall glass shard with a lit core and two short shards beside it, each with a pointed tip
+	local function shard(cf: CFrame, width: number, height: number, color: Color3, label: string)
+		local s = slab(out, label, Vector3.new(width, height, width), cf, Enum.Material.Glass, color)
+		s.Transparency = 0.35
+		for _, side in { 1, -1 } do
+			-- a WedgePart is full height at its +Z face: turn each half so that face meets the other at the ridge
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = "CrystalTip"
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.CanTouch = false
+			wedge.Material = Enum.Material.Glass
+			wedge.Color = color
+			wedge.Transparency = 0.35
+			wedge.Size = Vector3.new(width, width * 0.8, width / 2)
+			wedge.CFrame = cf
+				* CFrame.new(0, height / 2 + width * 0.4, side * width / 4)
+				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0)
+			wedge.Parent = out
+			count("CrystalTip")
+		end
+	end
+	for _, c in L:GetChildren() do
+		if not (c:IsA("BasePart") and c.Name:match("^BloodlineCrystal%d$")) then
+			continue
+		end
+		local color = c.Color
+		hide(c)
+		local base = CFrame.new(bottom(c)) * CFrame.Angles(0, math.rad(45) + rng:NextNumber(-0.3, 0.3), 0)
+		local h = c.Size.Y - 1.6
+		shard(base * CFrame.new(0, h / 2, 0), 1.5, h, color, "CrystalShard")
+		local inner = slab(
+			out,
+			"CrystalCore",
+			Vector3.new(0.55, h - 0.6, 0.55),
+			base * CFrame.new(0, h / 2, 0),
+			Enum.Material.Neon,
+			color
+		)
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 9
+		light.Brightness = 0.8
+		light.Shadows = false
+		light.Parent = inner
+		for i, side in { 1, -1 } do
+			local sh = h * (if i == 1 then 0.5 else 0.35)
+			shard(
+				base * CFrame.new(side * 1.05, sh / 2 - 0.2, side * 0.5) * CFrame.Angles(0, 0, math.rad(-12 * side)),
+				0.85,
+				sh,
+				color,
+				"CrystalSatellite"
+			)
+		end
+	end
+
+	-- Bushes along the inner foot of the walls: every ~12 studs on grass, never on a road, a building, a stair or a
+	-- dressed piece
+	local G = district("FortifiedGates")
+	local taken: { { lo: Vector3, hi: Vector3 } } = {}
+	for _, d in hub:GetDescendants() do
+		local asset = d:IsA("Model") and d:GetAttribute("KitAsset")
+		if typeof(asset) == "string" and d:IsA("Model") then
+			local cf, size = d:GetBoundingBox()
+			if asset:match("^Oak") or asset:match("^Pine") then
+				-- a bush may grow under the canopy, not on the trunk
+				local trunk = Vector3.new(cf.Position.X, cf.Position.Y - size.Y / 2, cf.Position.Z)
+				table.insert(taken, { lo = trunk - Vector3.new(2, 0, 2), hi = trunk + Vector3.new(2, size.Y, 2) })
+			else
+				table.insert(taken, { lo = cf.Position - size / 2, hi = cf.Position + size / 2 })
+			end
+		end
+	end
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { workspace.Terrain }
+	local GRASS = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true }
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local bushes = { "Bush_A", "Bush_B", "Bush_C" }
+	local centre = Vector3.new(0, 0, 20)
+	for _, w in G:GetChildren() do
+		if not (w:IsA("BasePart") and w.Name == "Wall") then
+			continue
+		end
+		local along = if w.Size.X > w.Size.Z then Vector3.xAxis else Vector3.zAxis
+		local across = if along == Vector3.xAxis then Vector3.zAxis else Vector3.xAxis
+		local inward = if (centre - w.Position):Dot(across) > 0 then across else -across
+		local length = math.max(w.Size.X, w.Size.Z)
+		local thick = math.min(w.Size.X, w.Size.Z)
+		for t = -length / 2 + 6, length / 2 - 6, 12 do
+			local p = w.Position + along * (t + rng:NextNumber(-2, 2)) + inward * (thick / 2 + 3.5)
+			local hit = workspace:Raycast(Vector3.new(p.X, 80, p.Z), Vector3.new(0, -120, 0), params)
+			if not (hit and GRASS[hit.Material]) then
+				continue
+			end
+			local at = hit.Position
+			local probe = CFrame.new(at + Vector3.new(0, 3.5, 0))
+			if #workspace:GetPartBoundsInBox(probe, Vector3.new(6.5, 5, 6.5), overlap) > 0 then
+				continue
+			end
+			local clear = true
+			for _, b in taken do
+				if
+					at.X + 4 > b.lo.X
+					and at.X - 4 < b.hi.X
+					and at.Z + 4 > b.lo.Z
+					and at.Z - 4 < b.hi.Z
+					and at.Y + 5 > b.lo.Y
+				then
+					clear = false
+					break
+				end
+			end
+			if clear then
+				local m = kit(bushes[rng:NextInteger(1, 3)], rng:NextNumber(0.85, 1.15))
+				put(m, out, "WallBush", at, rng:NextNumber(0, 2 * math.pi), true)
+			end
 		end
 	end
 end
