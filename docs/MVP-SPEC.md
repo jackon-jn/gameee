@@ -226,3 +226,14 @@ The open world is split into regions; regular players can only be in regions ope
 - Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
 - Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent.
 - Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel and the Cyber spire read clearly from the spawn. Weather overlays (Rain, Storm, Fog) still thicken it.
+
+## World QA (2026-12-14)
+
+`tools/world/qa_scan.luau` checks the map against the four world rules. Run it in Edit through Studio MCP (`require(game.ServerStorage.WorldTools.qa_scan:Clone())`; the local Rojo project syncs `tools/world` into `ServerStorage.WorldTools`, and it is never shipped). Fixes only move, trim, grow or archive to `ServerStorage.MapArchive.QA` with `QaFrom` (and `QaWhy`), never delete.
+
+- `coplanar` / `fixCoplanar`: flush faces that z-fight. Faces pointing down (resting on something) are left.
+- `grounding` / `fixGrounding`: props floating or sunk; grounded by raycast and tilted to the surface normal where the kind leans.
+- `clearance` / `relocate`, `roadside`: solid props too close together or inside a road's clear zone.
+- `invisible` / `fixInvisible`: collidable parts with Transparency >= 0.9 (not `...Collider` meshes) whose top stands more than 1.5 studs above the visible ground: invisible walls and floors. Art with CanQuery off over its collider counts as ground; leaves and water do not.
+- `bindings(tags)`: tag counts and every ProximityPrompt on a BasePart, Attachment or Model with a PrimaryPart. Run it in Play too, for prompts made at runtime.
+- State on 2026-12-14 (place version 113): coplanar 0 (86 downward faces left), grounding 0 float or sunk, clearance 0, roadside 0, invisible 0, bindings 0 issues (server 19 prompts, client 25). Pathfinding from the spawn reaches all 9 Waystones and the hub side of all 8 FrontierSeals; the ridge trail reaches the `RuneDoor`, and the secret overlook only once the door opens.
