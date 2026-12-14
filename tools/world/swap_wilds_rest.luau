@@ -5,7 +5,8 @@
 -- - Pillars.Combat: Banner_A on the four arena corner pillars for the rim banners, RuinCover_A pairs for the cover
 --   slabs, boulders for the rock stack;
 -- - the great tree trunk becomes an Oak_A, the secret arch an Arch_Ruin_A, the storm rods LightningRod_A, the
---   RuinSkirmish fallen columns Column_Fallen_A.
+--   RuinSkirmish fallen columns Column_Fallen_A;
+-- - the P2 standing stones RuneStone_A menhirs round a flat boulder.
 -- Footings (ground_hub) take their pylon's or waystone's stone, and terrain is banked up their low side to under
 -- 1 stud of their top. Replaced parts go to ServerStorage.GreyboxBackup.WildsRest; camp fires keep their Fire and
 -- light on the hidden log. Run once through Studio MCP execute_luau in Edit; done pieces are skipped. Terrain
@@ -379,6 +380,39 @@ local t4 = tent4 and tent4:FindFirstChild("Tent_A") :: Model?
 if t4 and not t4:GetAttribute("Lowered") then
 	t4:PivotTo(t4:GetPivot() - Vector3.yAxis * 0.4)
 	t4:SetAttribute("Lowered", 0.4)
+end
+
+-- 6. the P2 standing stones: RuneStone_A menhirs with their runes cut dark (no glow, so none reads as a secret rune),
+-- 1x to 1.3x by the old stone's height, and a flat boulder for the altar; the stone that lay buried under the slope goes
+local function seat(m: Model, embed: number)
+	local cf, size = m:GetBoundingBox()
+	local low = math.huge
+	for _, a in { -0.4, 0.4 } do
+		for _, b in { -0.4, 0.4 } do
+			local p = cf * Vector3.new(a * size.X, 0, b * size.Z)
+			low = math.min(low, ground(p.X, p.Z).Position.Y)
+		end
+	end
+	m:PivotTo(m:GetPivot() + Vector3.yAxis * (low - embed - (cf.Y - size.Y / 2)))
+end
+
+local circle = wilds.Foliage.Pockets.P2:FindFirstChild("StandingStones")
+if circle and circle:FindFirstChild("Stone") then
+	for _, c in circle:GetChildren() do
+		if not c:IsA("BasePart") then
+			continue
+		end
+		if c.Name == "Stone" and c.CFrame.UpVector.Y > 0.7 then
+			local m = kit("RuneStone_A", c.CFrame, circle, 1 + math.clamp(c.Size.Y - 12.8, 0, 6) * 0.05)
+			local rune = part(m, "Rune")
+			rune.Material = M.Slate
+			rune.Color = part(m, "Rock").Color:Lerp(Color3.new(), 0.45)
+			seat(m, 0.8)
+		elseif c.Name == "Altar" then
+			seat(kit("Boulder_D", CFrame.new(c.Position) * CFrame.Angles(0, yawOf(c.CFrame), 0), circle, 0.5), 0.6)
+		end
+		retire(c)
+	end
 end
 
 local placed = {}
