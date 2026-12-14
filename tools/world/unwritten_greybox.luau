@@ -442,11 +442,16 @@ local function altar()
 	local bookCF = CFrame.new(0, 24, 0)
 		* CFrame.Angles(0, math.atan2(-TD.X, -TD.Y), 0)
 		* CFrame.Angles(math.rad(35), 0, 0)
+	-- Persistent: the intro's second shot falls into this book, so every client must have it
+	local book = Instance.new("Model")
+	book.Name = "OpenBook"
+	book.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	book.Parent = A
 	local page
 	for _, side in { -1, 1 } do
 		local half = bookCF * CFrame.Angles(0, 0, math.rad(8 * side))
 		local cover = block(
-			A,
+			book,
 			"BookCover",
 			Vector3.new(10.5, 1, 15),
 			half * CFrame.new(5.25 * side, 0, 0),
@@ -454,7 +459,7 @@ local function altar()
 			C(120, 50, 40)
 		)
 		page = block(
-			A,
+			book,
 			"BookPage",
 			Vector3.new(9.8, 1.2, 14),
 			half * CFrame.new(5.1 * side, 1.1, 0),
@@ -467,7 +472,7 @@ local function altar()
 		cover.CanCollide = false
 		page.CanCollide = false
 	end
-	block(A, "BookSpine", Vector3.new(1.2, 1.2, 15.4), bookCF * CFrame.new(0, -0.4, 0), M.Fabric, C(90, 35, 30)).CanCollide =
+	block(book, "BookSpine", Vector3.new(1.2, 1.2, 15.4), bookCF * CFrame.new(0, -0.4, 0), M.Fabric, C(90, 35, 30)).CanCollide =
 		false
 	light(page, 30, 2, C(255, 200, 80))
 	emitter(page, C(255, 210, 90), 10, 1, 3, 0.3)
@@ -558,7 +563,8 @@ local function terrace()
 			T,
 			"SpawnLocation",
 			Vector3.new(6, 1, 6),
-			CFrame.new(x, 13, z),
+			-- 22 degrees east of north: the first frame after the intro holds the anvil, the Book and the north gate
+			CFrame.new(x, 13, z) * CFrame.Angles(0, math.rad(-22), 0),
 			M.Marble,
 			C(245, 240, 230)
 		)
@@ -585,6 +591,21 @@ local function terrace()
 				CFrame.lookAt(Vector3.new(px, y, pz), Vector3.new(px + fx, y, pz + fz)),
 				M.Limestone,
 				C(205, 195, 175)
+			)
+		end
+		-- side rails: the two flights splay apart, and stepping off a side would drop up to 10 studs
+		for _, s in { -1, 1 } do
+			local ox, oz = -fz * 10.45 * s, fx * 10.45 * s
+			local p0 = Vector3.new(cx + fx * 28 + ox, 12.4, cz + fz * 28 + oz)
+			local p1 = Vector3.new(cx + fx * 47 + ox, 2.9, cz + fz * 47 + oz)
+			local len = (p1 - p0).Magnitude
+			block(
+				T,
+				f.name .. "Rail",
+				Vector3.new(0.8, 3, len),
+				CFrame.lookAt(p0, p1) * CFrame.new(0, 1.5, -len / 2),
+				M.Marble,
+				MARBLE
 			)
 		end
 	end
@@ -881,12 +902,15 @@ local function forge()
 	anvil.Name = "Anvil"
 	anvil.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	anvil.Parent = F
-	on(anvil, "AnvilBase", Vector3.new(2, 3, 2), -122, 2.3, -20, M.Metal, C(60, 60, 65))
-	local top = on(anvil, "AnvilTop", Vector3.new(3.2, 0.9, 1.6), -122, 5.3, -20, M.Metal, C(60, 60, 65))
+	-- a two-step stone dais, so a crowd can gather round and watch, and the anvil reads from further away
+	cyl(F, "AnvilDais1", 9, 0.6, -122, 2.3, -20, M.Limestone, LIMESTONE)
+	cyl(F, "AnvilDais2", 6, 0.6, -122, 2.9, -20, M.Limestone, LIMESTONE)
+	on(anvil, "AnvilBase", Vector3.new(2, 3, 2), -122, 3.5, -20, M.Metal, C(60, 60, 65))
+	local top = on(anvil, "AnvilTop", Vector3.new(3.2, 0.9, 1.6), -122, 6.5, -20, M.Metal, C(60, 60, 65))
 	tag(top, "ForgeAnvil")
-	cyl(F, "QuenchBarrel", 1.5, 3, -118, 2.3, -26, M.WoodPlanks, DARKWOOD)
-	cyl(F, "QuenchWater", 1.3, 0.1, -118, 5.3, -26, M.Glass, C(70, 120, 170))
-	on(F, "CoalHeap", Vector3.new(4, 1.5, 4), -130, 2.3, -28, M.Slate, C(30, 30, 30))
+	cyl(F, "QuenchBarrel", 1.5, 3, -112, 2.3, -28, M.WoodPlanks, DARKWOOD)
+	cyl(F, "QuenchWater", 1.3, 0.1, -112, 5.3, -28, M.Glass, C(70, 120, 170))
+	on(F, "CoalHeap", Vector3.new(4, 1.5, 4), -132, 2.3, -30, M.Slate, C(30, 30, 30))
 	for _, x in { -131, -113 } do -- either side of the lane from the forge path to the anvil
 		local rack = block(F, "WeaponRack", Vector3.new(8, 5, 1.5), facing(x, 4.8, -9, x, -8), M.WoodPlanks, WOOD)
 		tag(rack, "Readable", { Page = "ForgeRack" })
@@ -1215,7 +1239,7 @@ local function landscaping()
 
 	-- Memory Book
 	-- Memory Book: beside the gold path at the foot of the north stairs (on the terrace it hid the anvil from a pad)
-	local mp = Vector2.new(TCX + math.cos(NORTH_FLIGHT) * 49 - 8.5, 30)
+	local mp = Vector2.new(TCX + math.cos(NORTH_FLIGHT) * 49 - 8.5, 26) -- 4 studs south of the north flight's rail
 	local lectern = on(L, "Lectern", Vector3.new(3, 4, 2), mp.X, 2, mp.Y, M.Limestone, LIMESTONE)
 	tag(lectern, "Readable", { Page = "MemoryBook" })
 	on(L, "MemoryBook", Vector3.new(4, 0.6, 3), mp.X, 6, mp.Y, M.Fabric, C(80, 40, 30))

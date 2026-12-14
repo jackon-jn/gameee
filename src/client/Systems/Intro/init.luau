@@ -200,7 +200,7 @@ local function showHint()
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,
-		"Forge in the west quarter, then go through the north gate",
+		"Follow the gold line to the Forge, then the north gate",
 		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.fromScale(1, 1)
