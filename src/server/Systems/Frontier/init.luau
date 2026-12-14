@@ -1,0 +1,158 @@
+--!strict
+-- Frontier server: locked regions are sealed off for regular players, developers bypass (docs/MVP-SPEC.md, Frontier).
+local CollectionService = game:GetService("CollectionService")
+local GroupService = game:GetService("GroupService")
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Rules = require(ReplicatedStorage.Shared.Frontier)
+
+local SEAL_GROUP = "FrontierSeal"
+local DEV_GROUP = "DevCharacter"
+local RESPAWN_LIFT = 3 -- studs above the last good spot
+local FALLBACK_SPAWN = Vector3.new(0, 40, 178)
+
+local lastGood: { [Player]: CFrame } = {}
+local lastBlockedAt: { [Player]: number } = {}
+
+local function debugOpen(): boolean
+	return workspace:GetAttribute("DebugFrontierOpen") == true
+end
+
+local function isBypass(player: Player): boolean
+	if RunService:IsStudio() then
+		return false -- playtests must meet the barriers
+	end
+	if table.find(Rules.DEV_USER_IDS, player.UserId) then
+		return true
+	end
+	local ok, result = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, Rules.DEV_GROUP_ID)
+	if not ok or type(result) ~= "table" or type(result.Roles) ~= "table" then
+		return false -- a failed lookup counts as not a dev
+	end
+	local top = result.Roles[1] -- ordered from the highest role down
+	return type(top) == "table" and type(top.Rank) == "number" and top.Rank >= Rules.DEV_MIN_RANK
+end
+
+local function setGroup(root: Instance, group: string)
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = group
+		end
+	end
+end
+
+local function hubSpawn(): Vector3
+	for _, stone in CollectionService:GetTagged("Waystone") do
+		local landing = stone:GetAttribute("Landing")
+		if stone:GetAttribute("Hub") == true and typeof(landing) == "Vector3" then
+			return landing
+		end
+	end
+	return FALLBACK_SPAWN
+end
+
+local function updateSeal(seal: Instance)
+	local id = seal:GetAttribute("Region")
+	if not seal:IsA("BasePart") or type(id) ~= "string" then
+		return
+	end
+	seal.CollisionGroup = SEAL_GROUP
+	local open = debugOpen()
+	for _, region in Rules.REGIONS do
+		if region.id == id and Rules.isOpen(region, Rules.CURRENT_WEEK) then
+			open = true
+		end
+	end
+	seal.CanCollide = not open
+end
+
+local function watchPlayer(player: Player)
+	task.spawn(function()
+		local bypass = isBypass(player)
+		if player.Parent ~= Players then
+			return
+		end
+		player:SetAttribute("FrontierBypass", bypass)
+		if not bypass then
+			return
+		end
+		local function onCharacter(character: Model)
+			setGroup(character, DEV_GROUP)
+			character.DescendantAdded:Connect(function(part)
+				if part:IsA("BasePart") then
+					part.CollisionGroup = DEV_GROUP
+				end
+			end)
+		end
+		player.CharacterAdded:Connect(onCharacter)
+		if player.Character then
+			onCharacter(player.Character)
+		end
+	end)
+end
+
+local function check(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		return
+	end
+	local region = Rules.regionAt(root.Position.X, root.Position.Z)
+	if debugOpen() or Rules.isOpen(region, Rules.CURRENT_WEEK) then
+		lastGood[player] = root.CFrame
+		return
+	end
+	local back = lastGood[player]
+	local target = if back then back + Vector3.new(0, RESPAWN_LIFT, 0) else CFrame.new(hubSpawn())
+	character:PivotTo(target)
+	root.AssemblyLinearVelocity = Vector3.zero
+	local now = os.clock()
+	if now - (lastBlockedAt[player] or -math.huge) >= Rules.BLOCKED_COOLDOWN then
+		lastBlockedAt[player] = now
+		Net.fire("Frontier.Blocked", player, region.id)
+	end
+end
+
+local Frontier = {}
+
+function Frontier.start()
+	Net.declare("Frontier.Blocked")
+	PhysicsService:RegisterCollisionGroup(SEAL_GROUP)
+	PhysicsService:RegisterCollisionGroup(DEV_GROUP)
+	PhysicsService:CollisionGroupSetCollidable(SEAL_GROUP, DEV_GROUP, false)
+
+	for _, seal in CollectionService:GetTagged("FrontierSeal") do
+		updateSeal(seal)
+	end
+	CollectionService:GetInstanceAddedSignal("FrontierSeal"):Connect(updateSeal)
+	workspace:GetAttributeChangedSignal("DebugFrontierOpen"):Connect(function()
+		for _, seal in CollectionService:GetTagged("FrontierSeal") do
+			updateSeal(seal)
+		end
+	end)
+
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastGood[player] = nil
+		lastBlockedAt[player] = nil
+	end)
+
+	while true do
+		task.wait(Rules.CHECK_PERIOD)
+		for _, player in Players:GetPlayers() do
+			if player:GetAttribute("FrontierBypass") == false then
+				check(player)
+			end
+		end
+	end
+end
+
+return Frontier

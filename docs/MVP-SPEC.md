@@ -32,6 +32,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
+| `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -202,3 +203,26 @@ Blockout prototype. Unlocks last for this session only (no saving). Friends are 
   3. Descent: three drops, the last one behind the shoulder at the landing. Before the last drop, it waits for the character to be near the landing (at most 3 s more).
 - After the descent, the camera and controls come back. If the character is removed mid-trip, they come back at once.
 - `Waystones.Burst` plays a rune ring, a light beam and a 3D sound at the position, for clients whose camera is within 300 studs.
+
+## Frontier (2026-12-14): regions, week locks, dev bypass
+
+The open world is split into regions; regular players can only be in regions open this week. Data is `src/shared/Frontier.luau`, checked by `Frontier.spec.luau`.
+
+- Regions, as (x, z) seeds: `meadows` (72, -264), `solarian` (72, -2264), `sylvana` (-1342, -1678), `draconic` (1486, -1678), `cyber` (2072, -264), `noctis` (-1928, -264), `astral` (1486, 1150), `harbour` (-1342, 1150), `sea` (72, 1736). `regionAt(x, z)` is the region with the nearest seed (Voronoi), so borders are the bisectors between seeds.
+- Week: `CURRENT_WEEK` (1). A region is open when `opensWeek ~= nil and opensWeek <= week`: meadows week 1, cyber week 2, the rest not yet.
+- Dev rule (live servers): a player bypasses when their UserId is in `DEV_USER_IDS` or their highest role from `GroupService:GetRolesInGroupAsync(userId, DEV_GROUP_ID)` has a `Rank` of at least `DEV_MIN_RANK` (a failed call counts as not a dev). The server sets Player attribute `FrontierBypass` (bool).
+- Studio rule: in Studio nobody bypasses, so playtests meet the barriers. `workspace` attribute `DebugFrontierOpen = true` opens every region for everyone (read on every check).
+- Seals: a `FrontierSeal` part is in collision group `FrontierSeal`; its `CanCollide` is false when its `Region` is open (or `DebugFrontierOpen`), else true. Characters of bypassing players are in group `DevCharacter`, which does not collide with `FrontierSeal`.
+- Pullback: every `CHECK_PERIOD` (1 s) the server checks each non-bypassing live character. In an open region it remembers the root CFrame. In a locked one it pivots the character to the last good CFrame (3 studs up) and zeroes the root velocity (with no last spot: the Landing of the `Hub` Waystone, else (0, 40, 178)), then fires `Frontier.Blocked`.
+- `Frontier.Blocked` (server to client): `(regionId: string)`, at most once per `BLOCKED_COOLDOWN` (3 s) per player. The client shows the toast "Coming Soon: <region name>" with the region's line.
+- Haze (client): every 0.25 s, unless `FrontierBypass`, `lockedEdge(x, z, week)` gives the distance to the nearest border with a locked region. Within `WARN_DISTANCE` (150 studs), the `FrontierTint` ColorCorrectionEffect in Lighting tweens from white toward that region's tint and Saturation toward -0.2 as the distance goes to 0; it is neutral outside. Lighting.Atmosphere is not touched (Ambience owns it).
+- Signs (client): each `FrontierSeal` with `ShowSign` true and a locked region gets a BillboardGui (size in studs, MaxDistance 400) reading "COMING SOON" over the region name.
+- Cheats: there is no client request to abuse. A teleporting exploiter can stand in a locked region for at most `CHECK_PERIOD` before being pulled back.
+
+## Vistas and week areas (2026-12-14)
+
+- `Workspace.Map.Week1_MythWorld`, `Week2_CyberInfiltration`, `Week3_HybridConvergence`, `Week4_UnwrittenRift` are areas with `Owner` = `jackon-jn`. Content for a week goes in its area.
+- `<Week>.Vistas` holds the far landmarks, one per kingdom, built by `tools/world/place_vistas.luau` (run once in Edit): SolarianCitadel (north, scaled 1.6), CyberSpire with its skyline cluster (east, Week 2 area), NoctisCastle (west), WorldTree (north-west), DraconicVolcano (north-east), AstralRift (south-east), HarbourLighthouse (south-west).
+- Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
+- Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent.
+- Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel and the Cyber spire read clearly from the spawn. Weather overlays (Rain, Storm, Fog) still thicken it.

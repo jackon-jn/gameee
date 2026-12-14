@@ -136,7 +136,9 @@ local function add(model: Instance)
 	local pieces = {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Transparency < 1 then
-			table.insert(pieces, { part = part, frame = newFrame(gui) })
+			local frame = newFrame(gui)
+			frame.BackgroundTransparency = part.Transparency -- see-through discs and smoke stay see-through
+			table.insert(pieces, { part = part, frame = frame })
 		end
 	end
 	anchor.Parent = workspace
@@ -185,7 +187,10 @@ function Skyline.update(eye: Vector3, light: Color3)
 				reshape(impostor, eye, distance)
 			end
 			for _, piece in impostor.pieces do
-				piece.frame.BackgroundColor3 = shade(piece.part.Color, light)
+				-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
+				piece.frame.BackgroundColor3 = if piece.part.Material == Enum.Material.Neon
+					then piece.part.Color
+					else shade(piece.part.Color, light)
 			end
 			for _, frame in impostor.hill do
 				frame.BackgroundColor3 = hillColour

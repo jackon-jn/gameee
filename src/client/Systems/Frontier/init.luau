@@ -1,0 +1,97 @@
+--!strict
+-- Frontier client: "Coming Soon" toast when pulled back, signs on the seals, and a haze near a locked border (docs/MVP-SPEC.md, Frontier).
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Rules = require(ReplicatedStorage.Shared.Frontier)
+local Banners = require(script.Parent.Banners)
+local Theme = require(script.Parent.Parent.Theme)
+
+local HAZE_PERIOD = 0.25 -- seconds between haze updates
+local HAZE_SATURATION = -0.2 -- at the border
+local SIGN_DISTANCE = 400
+local SIGN_SIZE = Vector2.new(24, 8) -- studs
+local SIGN_LIFT = 6 -- studs above the top of the part
+
+local function regionById(id: string): Rules.Region?
+	for _, region in Rules.REGIONS do
+		if region.id == id then
+			return region
+		end
+	end
+	return nil
+end
+
+local function addSign(seal: Instance)
+	local id = seal:GetAttribute("Region")
+	if not seal:IsA("BasePart") or seal:GetAttribute("ShowSign") ~= true or type(id) ~= "string" then
+		return
+	end
+	local region = regionById(id)
+	if not region or Rules.isOpen(region, Rules.CURRENT_WEEK) or seal:FindFirstChild("FrontierSign") then
+		return
+	end
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "FrontierSign"
+	sign.AlwaysOnTop = false
+	sign.MaxDistance = SIGN_DISTANCE
+	sign.Size = UDim2.fromScale(SIGN_SIZE.X, SIGN_SIZE.Y) -- scale is studs on a BillboardGui
+	sign.StudsOffset = Vector3.new(0, seal.Size.Y / 2 + SIGN_LIFT, 0)
+	sign.ResetOnSpawn = false
+	local top = Theme.label(sign, "COMING SOON", {
+		size = 40,
+		title = true,
+		color = Theme.GOLD,
+		alignX = Enum.TextXAlignment.Center,
+	})
+	top.Size = UDim2.fromScale(1, 0.55)
+	local bottom =
+		Theme.label(sign, region.name, { size = 24, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
+	bottom.Position = UDim2.fromScale(0, 0.55)
+	bottom.Size = UDim2.fromScale(1, 0.45)
+	sign.Parent = seal
+end
+
+local function startHaze()
+	local tint = Instance.new("ColorCorrectionEffect")
+	tint.Name = "FrontierTint"
+	tint.Parent = Lighting
+	local player = Players.LocalPlayer
+	local info = TweenInfo.new(HAZE_PERIOD * 2)
+	while true do
+		task.wait(HAZE_PERIOD)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local color, saturation = Color3.new(1, 1, 1), 0
+		if player:GetAttribute("FrontierBypass") ~= true and root and root:IsA("BasePart") then
+			local distance, locked = Rules.lockedEdge(root.Position.X, root.Position.Z, Rules.CURRENT_WEEK)
+			if locked and distance < Rules.WARN_DISTANCE then
+				local amount = 1 - math.max(distance, 0) / Rules.WARN_DISTANCE
+				color = Color3.new(1, 1, 1):Lerp(locked.tint, amount)
+				saturation = HAZE_SATURATION * amount
+			end
+		end
+		TweenService:Create(tint, info, { TintColor = color, Saturation = saturation }):Play()
+	end
+end
+
+local Frontier = {}
+
+function Frontier.start()
+	Net.onClient("Frontier.Blocked", function(regionId: string)
+		local region = regionById(regionId)
+		if region then
+			Banners.toast(`Coming Soon: {region.name}`, region.line, region.tint)
+		end
+	end)
+	for _, seal in CollectionService:GetTagged("FrontierSeal") do
+		addSign(seal)
+	end
+	CollectionService:GetInstanceAddedSignal("FrontierSeal"):Connect(addSign)
+	startHaze()
+end
+
+return Frontier
