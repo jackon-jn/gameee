@@ -299,8 +299,13 @@ out.Name = "GameeeKit"
 out.Parent = SS
 local raw = SS:WaitForChild("GameeeKitRaw")
 local report = {}
+-- ServerStorage attribute AssembleOnly = "KitA,KitB" rebuilds just those kits; unset rebuilds all
+local only = SS:GetAttribute("AssembleOnly")
 
 for kitName, kit in KITS do
+	if typeof(only) == "string" and not string.find("," .. only .. ",", "," .. kitName .. ",", 1, true) then
+		continue
+	end
 	local src = raw:FindFirstChild(kitName)
 	assert(src, "missing raw kit " .. kitName)
 	local refPart = src:FindFirstChild(kit.ref, true) :: MeshPart

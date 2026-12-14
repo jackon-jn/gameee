@@ -7,6 +7,7 @@ from common import *
 
 PI = math.pi
 rng = random.Random(11)
+LOD = False  # set per asset in main(): houses and tower skip bevels on thin pieces and bevel only long edges
 
 
 def rr(a, b):
@@ -40,6 +41,13 @@ class P:
         if j:
             rx, ry, rz = rx + rr(-j, j), ry + rr(-j, j), rz + rr(-j, j)
             size = (size[0] * (1 + rr(-j, j) * 2), size[1], size[2])
+
+        if LOD and bevel:
+            bevel, lb = (0 if min(size) < 1.2 else bevel), True
+
+        if LOD:  # remember the solid so faces buried inside it can be culled (cull_buried)
+            b = min(bevel, min(size) * 0.45) if bevel > 0.02 else 0.0
+            s.a.solids.append(((s.m @ Matrix.Translation(Vector(c)) @ rot(rx, ry, rz)).inverted(), [z / 2 - b for z in size], b))
 
         def f(bm):
             v = bmesh.ops.create_cube(bm, size=1.0)["verts"]
@@ -82,6 +90,8 @@ def arc_pts(cx, cz, r, a0, a1, n):
 
 def arch(p, mat, cx, zc, r_in, r_out, y0, y1, n, a0=0.0, a1=PI, skip=(), alt=0.0, bevel=0.12, jit=0.03):
     """Ring of voussoir wedges around (cx, zc) in the frame's x-z plane."""
+    if LOD:
+        bevel = 0.0
     for i in range(n):
         if i in skip:
             continue
@@ -109,7 +119,7 @@ def wall(p, mat, L, H, t, ops, off=0.0):
         p.box(mat, (o['x'], (rc + t) / 2, H / 2), (o['w'], t - rc, H), 0)
         if o['kind'] in ('door', 'dbl'):
             zs = zt - o['w'] / 2
-            pts = [(x0, H), (x1, H), (x1, zs)] + arc_pts(o['x'], zs, o['w'] / 2, 0, PI, 12)[1:-1] + [(x0, zs)]
+            pts = [(x0, H), (x1, H), (x1, zs)] + arc_pts(o['x'], zs, o['w'] / 2, 0, PI, 8)[1:-1] + [(x0, zs)]
             p.ext(mat, pts, 0, rc, 0)
         else:
             if zb > 0.01:
@@ -127,7 +137,7 @@ def window(q, o, shut=True):
     q.box('Timber', (x, rc - 0.25, zb + h * 0.55), (w - 0.2, 0.4, 0.28), 0)
     q.box('Timber', (x, -0.1, zb + h + 0.3), (w + 1.5, 0.8, 0.7), 0.14, j=0.01, lb=True)
     q.box('Timber', (x, -0.4, zb - 0.25), (w + 2.0, 1.3, 0.5), 0)
-    for sx in (-1, 1):
+    for sx in (-1, 1) if shut or not LOD else ():  # jambs only where shutters sit beside them
         q.box('Timber', (x + sx * (w / 2 + 0.1), -0.1, zb + h / 2), (0.55, 0.8, h + 0.1), 0, j=0.01)
     if shut:
         for sx in (-1, 1):
@@ -135,7 +145,8 @@ def window(q, o, shut=True):
             hinge = x + sx * (w / 2 + 0.4)
             qq = q.at((hinge, 0.05, 0), rz=-sx * rr(0.12, 0.3))
             qq.box('Timber', (sx * sw / 2, 0, zb + h / 2), (sw, 0.28, h), 0)
-            qq.box('Timber', (sx * sw / 2, -0.12, zb + h / 2), (0.14, 0.12, h - 0.4), 0)
+            if not LOD:
+                qq.box('Timber', (sx * sw / 2, -0.12, zb + h / 2), (0.14, 0.12, h - 0.4), 0)
 
 
 def deco_window(q, x, z, w, h):
@@ -145,7 +156,7 @@ def deco_window(q, x, z, w, h):
     q.box('Timber', (x, -0.3, z + h * 0.05), (w, 0.3, 0.26), 0)
     q.box('Timber', (x, -0.3, z + h / 2 + 0.3), (w + 1.2, 0.7, 0.6), 0.12)
     q.box('Timber', (x, -0.5, z - h / 2 - 0.25), (w + 1.8, 1.0, 0.5), 0.12)
-    for sx in (-1, 1):
+    for sx in () if LOD else (-1, 1):
         q.box('Timber', (x + sx * (w / 2 + 0.2), -0.3, z), (0.5, 0.7, h + 0.1), 0.1)
 
 
@@ -153,7 +164,7 @@ def door(q, o):
     x, w, rc = o['x'], o['w'], o['rc']
     zt = o['zb'] + o['h']
     zs = zt - w / 2
-    n = 9 if o['kind'] == 'door' else 13
+    n = 7 if o['kind'] == 'door' else 9
     arch(q, 'DarkStone', x, zs, w / 2, w / 2 + 1.35, -0.55, 1.0, n, alt=0.35, bevel=0.15)
     hk = zs / 3
     for sx in (-1, 1):
@@ -161,7 +172,7 @@ def door(q, o):
             q.box('DarkStone', (x + sx * (w / 2 + 0.7 + rr(-0.05, 0.05)), 0.2, hk * (k + 0.5)), (1.4 + (0.25 if k % 2 else 0), 1.5, hk - 0.06), 0.15)
     q.box('Stone', (x, -0.45, zs + w / 2 + 1.7), (1.7, 1.4, 1.5), 0.2)
     q.box('Stone', (x, -1.1, 0.22), (w + 1.6, 2.4, 0.45), 0.15)
-    pts = [(x - w / 2 + 0.1, 0), (x + w / 2 - 0.1, 0), (x + w / 2 - 0.1, zs)] + arc_pts(x, zs, w / 2 - 0.1, 0, PI, 12)[1:-1] + [(x - w / 2 + 0.1, zs)]
+    pts = [(x - w / 2 + 0.1, 0), (x + w / 2 - 0.1, 0), (x + w / 2 - 0.1, zs)] + arc_pts(x, zs, w / 2 - 0.1, 0, PI, 8)[1:-1] + [(x - w / 2 + 0.1, zs)]
     q.ext('Wood', pts, rc - 0.7, rc - 0.1, 0.0)
     for k in range(3):
         q.box('Timber', (x, rc - 0.82, 1.4 + k * zs / 3.1), (w - 0.6, 0.25, 0.45), 0.08)
@@ -261,16 +272,16 @@ def ground_extras(p, w, d, Hg, t, doors, skip=()):
         for gx, gh in sorted(doors.get(nm, [])) + [(L / 2 + 1, 0)]:
             b = min(gx - gh, L / 2)
             if b > cur:
-                q.box('DarkStone', ((cur + b) / 2, -pr / 2 + 0.4, 0.8), (b - cur, pr + 0.8, 1.6), 0.3)
+                q.box('DarkStone', ((cur + b) / 2, -pr / 2 + 0.4, 0.8), (b - cur, pr + 0.8, 1.6), 0.0 if LOD else 0.3)
             cur = gx + gh
     for sx in (-1, 1):
         for sy in (-1, 1):
             if (sx, sy) in skip:
                 continue
-            for i in range(4):
+            for i in range(3):
                 a, b = (2.9, 1.9) if i % 2 == 0 else (1.9, 2.9)
-                z = 1.6 + (Hg - 1.6) * (i + 0.5) / 4
-                hc = (Hg - 1.6) / 4 - 0.05
+                z = 1.6 + (Hg - 1.6) * (i + 0.5) / 3
+                hc = (Hg - 1.6) / 3 - 0.05
                 p.box('Stone', (sx * (w / 2 - a / 2), sy * d / 2, z), (a, 0.75, hc), 0.2, j=0.01, lb=True)
                 p.box('Stone', (sx * w / 2, sy * (d / 2 - b / 2), z), (0.75, b, hc), 0.2, j=0.01, lb=True)
     p.box('Stone', (0, 0, Hg + 0.4), (w + 1.0, d + 1.0, 0.8), 0.25)
@@ -291,7 +302,7 @@ def jetty(p, w, d, z, j, nf, ns, th=1.2):
 
 
 # ------------------------------------------------------------------ roofs
-def roof(p, mat, S, L, ze, pitch_deg, oh=2.6, gov=2.2, th=1.2, rows=7, gable=True, plaster='Plaster', gwin=True, c=(0, 0, 0), bs=1.0):
+def roof(p, mat, S, L, ze, pitch_deg, oh=2.6, gov=2.2, th=1.2, rows=5, gable=True, plaster='Plaster', gwin=True, c=(0, 0, 0), bs=1.0):
     """Gable roof, ridge along local y. S = wall span (x), L = wall length (y); eave line passes (+-S/2, ze)."""
     pt = math.radians(pitch_deg)
     tp, cp, sp = math.tan(pt), math.cos(pt), math.sin(pt)
@@ -418,7 +429,7 @@ def house_B(a):
             bq.box('Timber', (sx * 3.3, yy, 0.8 + rail_h / 2 - 0.3), (0.8, 0.8, rail_h - 0.2), 0.14)
     ze = z2 + H2
     p.box('Timber', (0, 0, ze - 0.1), (W2 + 0.7, D2 + 0.7, 0.8), 0.2)
-    h = roof(p, 'Roof', W2, D2, ze, 60, oh=2.4, gov=2.2, rows=9)
+    h = roof(p, 'Roof', W2, D2, ze, 60, oh=2.4, gov=2.2, rows=6)
     chimney(p, 5.0, 0, ze + 6.0, ze + h * 0.9 + 3.0)
     return ze + h
 
@@ -461,21 +472,21 @@ def house_C(a):
     # round corner turret at the outer front-left corner
     tx, ty = bx - bw / 2, -bd / 2
     tp = p.at((tx, ty, 0))
-    tp.cyl('DarkStone', (0, 0, 0), 5.5, 5.3, 1.6, 20, rz=PI / 20)
-    tp.cyl('Stone', (0, 0, 1.2), 4.9, 4.7, Hg - 1.2, 20, rz=PI / 20)
-    for k in range(4):
+    tp.cyl('DarkStone', (0, 0, 0), 5.5, 5.3, 1.6, 14, rz=PI / 14)
+    tp.cyl('Stone', (0, 0, 1.2), 4.9, 4.7, Hg - 1.2, 14, rz=PI / 14)
+    for k in range(3):
         for i in range(8):
             ang = 2 * PI * (i + 0.5 * (k % 2)) / 8
-            tp.box('Stone', (4.85 * math.cos(ang), 4.85 * math.sin(ang), 2.5 + k * 1.95), (2.2, 1.0, 1.8), 0.2, rz=ang + PI / 2, lb=True)
-    tp.cyl('Stone', (0, 0, Hg), 5.3, 5.3, 0.8, 20, rz=PI / 20)
-    tp.cyl('Stone', (0, 0, Hg + 0.8), 4.7, 6.0, 1.6, 20, rz=PI / 20)
-    tp.cyl('Timber', (0, 0, Hg + 2.4), 6.0, 6.0, 0.7, 20, rz=PI / 20)
-    tp.cyl('Plaster', (0, 0, Hg + 3.1), 5.5, 5.5, Hu + 1.5, 20, rz=PI / 20)
+            tp.box('Stone', (4.85 * math.cos(ang), 4.85 * math.sin(ang), 2.6 + k * 2.6), (2.2, 1.0, 2.4), 0.2, rz=ang + PI / 2, lb=True)
+    tp.cyl('Stone', (0, 0, Hg), 5.3, 5.3, 0.8, 14, rz=PI / 14)
+    tp.cyl('Stone', (0, 0, Hg + 0.8), 4.7, 6.0, 1.6, 14, rz=PI / 14)
+    tp.cyl('Timber', (0, 0, Hg + 2.4), 6.0, 6.0, 0.7, 14, rz=PI / 14)
+    tp.cyl('Plaster', (0, 0, Hg + 3.1), 5.5, 5.5, Hu + 1.5, 14, rz=PI / 14)
     top = Hg + 3.1 + Hu + 1.5
     for i in range(10):
         ang = 2 * PI * i / 10 + PI / 20
         tp.box('Timber', (5.55 * math.cos(ang), 5.55 * math.sin(ang), Hg + 3.1 + (Hu + 1.5) / 2), (0.8, 0.8, Hu + 1.5), 0.14, rz=ang, lb=True)
-    tp.cyl('Timber', (0, 0, top - 0.7), 6.1, 6.1, 0.8, 20, rz=PI / 20)
+    tp.cyl('Timber', (0, 0, top - 0.7), 6.1, 6.1, 0.8, 14, rz=PI / 14)
     for ang in (-PI / 2 - 0.35, -PI / 2 + 0.35, PI + PI / 4 - 0.1, -PI / 4 + 0.1):
         q = tp.at((6.0 * math.cos(ang), 6.0 * math.sin(ang), 0), rz=ang + PI / 2)
         deco_window(q, 0, Hg + 3.1 + 5.5, 2.4, 3.6)
@@ -484,7 +495,7 @@ def house_C(a):
         q.box('Stone', (0, 0.0, 6.0), (2.2, 0.8, 5.0), 0.2)
         q.box('Iron', (0, -0.45, 6.0), (0.8, 0.3, 3.6), 0.05)
         q.box('Glow', (0, -0.6, 6.0), (0.35, 0.1, 2.8), 0)
-    cone_roof(tp, 'Roof', (0, 0, top), 7.4, 13.5, 7, 20)
+    cone_roof(tp, 'Roof', (0, 0, top), 7.4, 13.5, 5, 14)
     tp.cyl('Gold', (0, 0, top + 13.3), 0.28, 0.2, 3.0, 8)
     tp.cyl('Gold', (0, 0, top + 14.0), 0.9, 0.2, 1.4, 8)
     return top + 16
@@ -503,7 +514,7 @@ def house_D(a):
     ze = z0 + Hu
     p.box('Timber', (0, 0, ze - 0.1), (W + 0.7, D + 0.7, 0.8), 0.2)
     rp = p.at((0, 0, 0), rz=-PI / 2)
-    h = roof(rp, 'Roof', D, W, ze, 42, oh=2.8, gov=2.4, rows=9)
+    h = roof(rp, 'Roof', D, W, ze, 42, oh=2.8, gov=2.4, rows=6)
     rq = rp.at((0, 0, ze))
     for yy in (-9.0, 9.0):
         dormer(rq, yy, 42, D, wd=5.2, hd=6.0)
@@ -533,7 +544,7 @@ def house_E(a):
     ground_extras(p, w, d, H, t, {'front': [(-4.5, 4.2)]})
     # plaster half-storey band (low eaves): replace string course look with a plaster course
     rp = p.at((0, 0, 0), rz=-PI / 2)
-    h = roof(rp, 'RoofRed', d, w, H + 0.6, 52, oh=2.4, gov=2.2, rows=7)
+    h = roof(rp, 'RoofRed', d, w, H + 0.6, 52, oh=2.4, gov=2.2, rows=5)
     dormer(rp.at((0, 0, H + 0.6)), 3.0, 52, d, wd=4.8, hd=6.0)
     dormer(rp.at((0, 0, H + 0.6)), -5.0, 52, d, wd=4.8, hd=6.0)
     chimney(p, 5.5, 2.0, H + 4.0, H + h + 4.5)
@@ -828,12 +839,47 @@ LAYOUT = [
 ]
 
 
+def cull_buried(a):
+    """Delete faces that lie inside another box of the same asset, or face a box they touch (never visible)."""
+    import numpy as np
+    inv = np.array([np.array(m) for m, _, _ in a.solids])
+    half = np.array([h for _, h, _ in a.solids])
+    sharp = np.array([b == 0.0 for _, _, b in a.solids])
+
+    def inside(pts, eps, only=None):
+        loc = np.einsum('nij,pj->npi', inv[:, :3, :3], pts) + inv[:, None, :3, 3]
+        ok = (np.abs(loc) < half[:, None, :] - eps).all(axis=(1, 2))
+        return (ok if only is None else ok & only).any()
+
+    for bm in a.parts.values():
+        dead = []
+        for f in bm.faces:
+            c = np.array(f.calc_center_median()[:])
+            pts = np.array([v.co[:] for v in f.verts] + [c])
+            if inside(pts, 0.02):
+                dead.append(f)
+            else:  # face flush against a sharp box on the side it faces: shrink it a little, nudge it into that box
+                f.normal_update()
+                if inside(c + (pts - c) * 0.9 + np.array(f.normal[:]) * 0.03, 0.0, sharp):
+                    dead.append(f)
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+
+
 def main():
+    global LOD
     reset()
     objs = []
     for name, fn, org in LAYOUT:
+        LOD = name.startswith(("House_", "Tower_"))
+        if name == "Gate_A":  # keep the random stream the later assets got before the house/tower triangle cuts (3314 draws)
+            rng.seed(11)
+            for _ in range(3314):
+                rng.random()
         a = Asset(name, org)
+        a.solids = []
         fn(a)
+        if LOD:
+            cull_buried(a)
         objs += a.finish()
     fails = check(objs)
     tot = {}
