@@ -1,7 +1,16 @@
 --!strict
 -- Runs the small World* builders in order (terrain and foliage are chunked, so run those by hand first:
 -- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b").
-local ORDER = { "WorldUnderground", "WorldWell", "WorldTrapRuins", "WorldWaystones", "WorldBarriers", "WorldZones" }
+local ORDER = {
+	"WorldUnderground",
+	"WorldWell",
+	"WorldTrapRuins",
+	"WorldWaystones",
+	"WorldAnomalies",
+	"WorldLandmarks",
+	"WorldBarriers",
+	"WorldZones",
+}
 
 return function(Kit: any): string
 	local out = {}

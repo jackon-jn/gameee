@@ -22,6 +22,9 @@ export type Piece = {
 }
 
 local C = {}
+-- MaterialService variants (same base material) that give island pieces the hand-worn look; part colours still tint them.
+local VARIANTS: { [string]: string } =
+	{ WoodPlanks = "Aev_AgedTimber", Wood = "Aev_GnarledBark", Metal = "Aev_TarnishedGold" }
 
 C.CELL = 4
 C.GRID_HALF = 12 -- cells run -12..11 on both axes: a 96 x 96 stud building area
@@ -246,6 +249,7 @@ function C.build(id: string, x: number, z: number, level: number, rot: number, o
 		node.CFrame = centre * CFrame.new(part.at[1], part.at[2], part.at[3])
 		node.Color = Color3.fromRGB(part.color[1], part.color[2], part.color[3])
 		node.Material = (Enum.Material :: any)[part.material]
+		node.MaterialVariant = VARIANTS[part.material] or ""
 		node.Anchored = true
 		node.TopSurface = Enum.SurfaceType.Smooth
 		node.BottomSurface = Enum.SurfaceType.Smooth

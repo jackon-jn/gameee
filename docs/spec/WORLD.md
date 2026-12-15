@@ -24,4 +24,4 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
 - Key `Waystones` (written only by the Waystones system): `{ Unlocked = { [id]: true } }`.
 
 ## WorldLayout changes
-Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; VolcanicManor waystone moved to `volcanicManor + (0, 560)`. West trap ruins lead to Amethyst Hollow, east ruins to Crimson Mire.
+Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to `cinderhold + (0, 560)`. West trap ruins lead to Amethyst Hollow, east ruins to Crimson Mire.

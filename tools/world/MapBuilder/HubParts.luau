@@ -2,6 +2,8 @@
 -- Shared helpers for the Hub* builders: cleared Map.SpawnHub sections, ring walls, octagons, lights, furniture
 -- props and the generic two-storey building (walls with real openings, glass, stairs, upper floor, gabled roof).
 -- Positions are world studs (north = -Z). A "bearing" is degrees clockwise from north (0 N, 90 E, 180 S, 270 W).
+local HK = require(script.Parent.HubHeroKit)
+
 local P = {}
 
 local V3 = Vector3.new
@@ -395,6 +397,9 @@ function P.building(Kit: any, parent: Instance, s: any): any
 			"Glass"
 		)
 		P.night(pane)
+		local face = ({ N = 0, S = math.pi, W = math.pi / 2, E = -math.pi / 2 })[p.side]
+		local lan = if p.h >= 9 then "HubLancetTall" else "HubLancetShort"
+		HK.place(lan, m, CFrame.new(px, p.y - 1, pz) * CFrame.Angles(0, face, 0), nil, "WindowSurround")
 		Kit.part(
 			m,
 			"Sill",
@@ -465,9 +470,54 @@ function P.building(Kit: any, parent: Instance, s: any): any
 	)
 	P.signText(sign, s.sign or s.name)
 
-	-- Roof.
+	-- Roof: the wedge halves stay as the collision, the sculpted shingled roof is drawn over them.
 	local ridge = s.ridge or math.round(math.min(x1 - x0, z1 - z0) * 0.3)
 	Kit.gable(m, "Roof", { x0 = x0, z0 = z0, x1 = x1, z1 = z1 }, top, ridge, 3, s.roof)
+	for _, c in m:GetChildren() do
+		if c.Name == "Roof" and c:IsA("BasePart") then
+			c.Transparency = 1
+			c.CastShadow = false
+		end
+	end
+	local long, short = math.max(x1 - x0, z1 - z0), math.min(x1 - x0, z1 - z0)
+	HK.place(
+		"HubRoofGable",
+		m,
+		CFrame.new(cx, top, cz) * CFrame.Angles(0, if x1 - x0 >= z1 - z0 then 0 else math.pi / 2, 0),
+		V3((long + 6) / 46, ridge / 12, (short + 6) / 36),
+		"RoofShingles"
+	)
+
+	-- Buttresses on the corners, and the kingdom banners either side of the door.
+	for _, cxn in { { x0, z0, 0.75 }, { x1, z0, -0.75 }, { x0, z1, 0.25 }, { x1, z1, -0.25 } } do
+		HK.place(
+			"HubButtress",
+			m,
+			CFrame.new(cxn[1], 0.5, cxn[2]) * CFrame.Angles(0, math.pi * cxn[3] * 2 + math.pi, 0),
+			V3(0.8, math.max(0.5, G / 28), 0.8),
+			"Buttress"
+		)
+	end
+	local kingdom = ({
+		Blacksmith = "Draconic",
+		PotionShop = "Sylvana",
+		MountStable = "Solarian",
+		Tavern = "Noctis",
+		GuildHall = "Astral",
+	})[s.name]
+	if kingdom then
+		local face = if s.door == "S" then math.pi else 0
+		for _, sd in { -1, 1 } do
+			HK.place(
+				`HubBanner{kingdom}`,
+				m,
+				CFrame.new(cx + sd * (doorW / 2 + 6), 0.5 + math.max(3, doorH - 15), doorZ + out * (T / 2 + 0.9))
+					* CFrame.Angles(0, face, 0),
+				nil,
+				"Banner"
+			)
+		end
+	end
 
 	-- A lantern on each floor.
 	P.lantern(Kit, m, V3(cx - 8, f2 - 3.5, cz), 40)

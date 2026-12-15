@@ -95,6 +95,23 @@ local function run()
 		line.Position = UDim2.new(0.5, 0, 1, -48)
 		line.Size = UDim2.fromScale(0.7, 0.16)
 		line.ZIndex = 2
+		-- The caption is a floating parchment page with the narrator's name on its top edge.
+		line.BackgroundColor3 = Color3.fromRGB(226, 211, 176)
+		line.BackgroundTransparency = 0.05
+		line.TextColor3 = Color3.fromRGB(58, 42, 28)
+		line.TextStrokeTransparency = 1
+		line.Visible = false
+		Theme.corner(line, 3)
+		Theme.stroke(line, Theme.GOLD, 2, 0.15)
+		local tag = Theme.label(line, "THE NARRATOR", { size = 13, bold = true, color = Color3.fromRGB(120, 84, 40) })
+		tag.Position = UDim2.fromOffset(0, -18)
+		tag.Size = UDim2.new(1, 0, 0, 16)
+		tag.TextStrokeTransparency = 1
+		local inset = Instance.new("UIPadding")
+		inset.PaddingTop = UDim.new(0, 20)
+		inset.PaddingLeft = UDim.new(0, 12)
+		inset.PaddingRight = UDim.new(0, 12)
+		inset.Parent = line
 
 		-- Waits `seconds`, or less if Skip was pressed.
 		local function hold(seconds: number)
@@ -133,6 +150,7 @@ local function run()
 		-- Types `text` over `seconds`, then holds for 0.5 s.
 		local function say(text: string, seconds: number)
 			line.Text = text
+			line.Visible = true
 			local count = utf8.len(text) or #text
 			local perChar = seconds / count
 			for i = 1, count do
@@ -143,6 +161,7 @@ local function run()
 				task.wait(perChar)
 			end
 			hold(0.5)
+			line.Visible = false
 		end
 		say(LINE, DOLLY_SECONDS - 0.4)
 		dolly:Cancel()

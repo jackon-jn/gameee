@@ -1,5 +1,5 @@
 --!strict
--- Zone banner: a serif zone name on a dark band across the upper third, with a chime. One banner at a time; a newer
+-- Zone banner: a cinematic title card, an ivory serif zone name between two gold rules on a smoky band, with a chime. One banner at a time; a newer
 -- zone replaces the current one. The first visit adds a "NEW LOCATION DISCOVERED" header.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,40 +20,67 @@ local title: TextLabel? = nil
 local header: TextLabel? = nil
 local shown = 0 -- ticket of the banner on screen; a newer one makes older timers do nothing
 
+local INK_BAND = Color3.fromRGB(8, 7, 6)
+local IVORY = Color3.fromRGB(236, 226, 200)
+
+-- A thin gold rule that fades out at both ends.
+local function rule(parent: Instance, y: number)
+	local line = Instance.new("Frame")
+	line.BorderSizePixel = 0
+	line.BackgroundColor3 = Theme.GOLD
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.Position = UDim2.fromScale(0.5, y)
+	line.Size = UDim2.new(0.46, 0, 0, 1)
+	local ends = Instance.new("UIGradient")
+	ends.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ends.Parent = line
+	line.Parent = parent
+end
+
 local function build()
 	local screen = Theme.screen("ZoneBanner", 15)
 	screen.IgnoreGuiInset = true
 	local group = Instance.new("CanvasGroup")
 	group.Name = "Band"
-	group.BackgroundColor3 = Color3.new(0, 0, 0)
+	group.BackgroundColor3 = INK_BAND -- smoky band behind the title
 	group.BorderSizePixel = 0
-	group.AnchorPoint = Vector2.new(0, 0.5)
-	group.Position = UDim2.fromScale(0, 0.2)
-	group.Size = UDim2.fromScale(1, 0.18)
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(0.5, 0.34)
+	group.Size = UDim2.fromScale(1, 0.2)
 	group.GroupTransparency = 1
 	group.Visible = false
 	local fade = Instance.new("UIGradient") -- dark in the middle, clear at both ends
 	fade.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.25, 0.25),
-		NumberSequenceKeypoint.new(0.75, 0.25),
+		NumberSequenceKeypoint.new(0.3, 0.45),
+		NumberSequenceKeypoint.new(0.7, 0.45),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	fade.Parent = group
+	local grow = Instance.new("UIScale")
+	grow.Name = "Grow"
+	grow.Parent = group
 	local box = Instance.new("Frame")
 	box.BackgroundTransparency = 1
 	box.Size = UDim2.fromScale(1, 1)
 	box.Parent = group
+	rule(box, 0.3)
+	rule(box, 0.86)
 	local top =
-		Theme.label(box, "", { size = 16, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
+		Theme.label(box, "", { size = 15, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
 	top.AnchorPoint = Vector2.new(0.5, 0)
-	top.Position = UDim2.fromScale(0.5, 0.12)
+	top.Position = UDim2.fromScale(0.5, 0.06)
 	top.Size = UDim2.fromScale(0.8, 0.2)
-	local name =
-		Theme.label(box, "", { size = 56, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center })
+	local name = Theme.label(box, "", { size = 58, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
+	name.TextStrokeTransparency = 0.55
+	name.FontFace = Font.fromEnum(Enum.Font.Antique) -- Roman capitals, the closest Studio font to an engraved title
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
-	name.Size = UDim2.fromScale(0.9, 0.6)
+	name.Size = UDim2.fromScale(0.9, 0.5)
 	group.Parent = screen
 	gui, band, title, header = screen, group, name, top
 end
@@ -79,8 +106,13 @@ local function show(id: string, first: boolean)
 	shown += 1
 	local ticket = shown
 	name.Text = text
-	top.Text = if first then "NEW LOCATION DISCOVERED" else ""
+	top.Text = if first then "N E W   L O C A T I O N   D I S C O V E R E D" else ""
 	group.Visible = true
+	local grow = group:FindFirstChild("Grow") :: UIScale
+	grow.Scale = 1.06
+	TweenService
+		:Create(grow, TweenInfo.new(FADE_IN + HOLD, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
 	Sounds.play("ShardTake", nil, if first then 0.7 else 0.35)
 	TweenService:Create(group, TweenInfo.new(FADE_IN, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
 	task.delay(FADE_IN + HOLD, function()

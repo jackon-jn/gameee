@@ -1,0 +1,345 @@
+--!strict
+-- The Memory Book: a parchment book of everything the player has done, in chapters, opened with J (or the Book
+-- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Icons = require(script.Parent.Parent.Icons)
+local Theme = require(script.Parent.Parent.Theme)
+
+local PER_PAGE = 5
+local INK = Color3.fromRGB(58, 42, 28)
+local PAPER = Color3.fromRGB(226, 211, 176)
+local PAPER_DARK = Color3.fromRGB(205, 186, 146)
+local FLIP = 0.18
+local TOAST_HOLD = 3.5
+
+local MemoryBook = {}
+
+type Row = { chapter: string, line: string, at: number }
+
+local entries: { Book.Entry } = {}
+local pages: { { chapter: string, rows: { Row } } } = {}
+local pageIndex = 1
+local isOpen = false
+local flipping = false
+
+local gui: ScreenGui? = nil
+local leftTitle: TextLabel? = nil
+local leftCount: TextLabel? = nil
+local leftIcon: ImageLabel? = nil
+local rightPage: CanvasGroup? = nil
+local rowLabels: { TextLabel } = {}
+local prevButton: TextButton? = nil
+local nextButton: TextButton? = nil
+local closeContext: InputContext? = nil
+local toastLabel: TextLabel? = nil
+local toastTicket = 0
+
+local function rebuildPages()
+	pages = {}
+	for _, chapter in Book.CHAPTERS do
+		local rows: { Row } = {}
+		for _, entry in Book.inChapter(entries, chapter) do
+			local _, line = Book.page(entry)
+			table.insert(rows, { chapter = chapter, line = line, at = entry.at })
+		end
+		for first = 1, #rows, PER_PAGE do
+			table.insert(
+				pages,
+				{ chapter = chapter, rows = table.move(rows, first, math.min(first + PER_PAGE - 1, #rows), 1, {}) }
+			)
+		end
+	end
+	pageIndex = math.clamp(pageIndex, 1, math.max(#pages, 1))
+end
+
+local function render()
+	if not leftTitle or not leftCount or not prevButton or not nextButton then
+		return
+	end
+	local page = pages[pageIndex]
+	leftTitle.Text = if page then page.chapter else "The Memory Book"
+	if leftIcon then
+		leftIcon.Image = if page then Icons.CHAPTER[page.chapter] or Icons.BOOK else Icons.BOOK
+	end
+	leftCount.Text = if page
+		then `Page {pageIndex} of {#pages}`
+		else "Nothing is written here yet.\nGo and make a memory."
+	for i, label in rowLabels do
+		local row = if page then page.rows[i] else nil
+		label.Visible = row ~= nil
+		if row then
+			label.Text = `{os.date("%d %b", row.at)}  -  {row.line}`
+		end
+	end
+	prevButton.Visible = pageIndex > 1
+	nextButton.Visible = pageIndex < #pages
+end
+
+local function flipTo(target: number)
+	if flipping or target < 1 or target > #pages then
+		return
+	end
+	flipping = true
+	local group = rightPage :: CanvasGroup
+	local out = TweenService:Create(group, TweenInfo.new(FLIP, Enum.EasingStyle.Sine), { GroupTransparency = 1 })
+	out:Play()
+	out.Completed:Wait()
+	pageIndex = target
+	render()
+	TweenService:Create(group, TweenInfo.new(FLIP, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	task.wait(FLIP)
+	flipping = false
+end
+
+local function pageFrame(parent: Instance, name: string, position: UDim2): CanvasGroup
+	local page = Instance.new("CanvasGroup")
+	page.Name = name
+	page.BackgroundColor3 = PAPER
+	page.BorderSizePixel = 0
+	page.Position = position
+	page.Size = UDim2.fromScale(0.46, 0.88)
+	Theme.corner(page, 3)
+	local shade = Instance.new("UIGradient") -- paper darkens toward the spine
+	shade.Color = ColorSequence.new(PAPER_DARK, PAPER)
+	shade.Rotation = if name == "Left" then 0 else 180
+	shade.Parent = page
+	page.Parent = parent
+	return page
+end
+
+local function build()
+	local screen = Theme.screen("MemoryBook", 20)
+	screen.IgnoreGuiInset = true
+	screen.Enabled = false
+	local dim = Instance.new("Frame")
+	dim.Name = "Backdrop"
+	dim.BackgroundColor3 = Color3.new(0, 0, 0)
+	dim.BackgroundTransparency = 0.45
+	dim.BorderSizePixel = 0
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.Parent = screen
+
+	local cover = Instance.new("Frame") -- dark leather cover with a gold edge
+	cover.Name = "Cover"
+	cover.AnchorPoint = Vector2.new(0.5, 0.5)
+	cover.Position = UDim2.fromScale(0.5, 0.5)
+	cover.Size = UDim2.fromScale(0.86, 0.86)
+	cover.BackgroundColor3 = Color3.fromRGB(46, 30, 22)
+	cover.BorderSizePixel = 0
+	Theme.corner(cover, 6)
+	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 1.55
+	ratio.Parent = cover
+	cover.Parent = dim
+
+	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.06))
+	local icon = Icons.image(left, Icons.BOOK, INK)
+	icon.Position = UDim2.fromScale(0.5, 0.17)
+	icon.Size = UDim2.fromScale(0.24, 0.24)
+	icon.ImageTransparency = 0.15
+	local title = Theme.label(left, "", { size = 34, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
+	title.AnchorPoint = Vector2.new(0.5, 0)
+	title.Position = UDim2.fromScale(0.5, 0.3)
+	title.Size = UDim2.fromScale(0.86, 0.22)
+	title.TextScaled = true
+	title.TextStrokeTransparency = 1
+	local rule = Instance.new("Frame")
+	rule.BackgroundColor3 = Theme.GOLD
+	rule.BorderSizePixel = 0
+	rule.AnchorPoint = Vector2.new(0.5, 0)
+	rule.Position = UDim2.fromScale(0.5, 0.54)
+	rule.Size = UDim2.fromScale(0.5, 0.004)
+	rule.Parent = left
+	local count = Theme.label(left, "", { size = 18, color = INK, alignX = Enum.TextXAlignment.Center })
+	count.AnchorPoint = Vector2.new(0.5, 0)
+	count.Position = UDim2.fromScale(0.5, 0.58)
+	count.Size = UDim2.fromScale(0.8, 0.14)
+	count.TextScaled = true
+	count.TextStrokeTransparency = 1
+
+	local right = pageFrame(cover, "Right", UDim2.fromScale(0.51, 0.06))
+	for i = 1, PER_PAGE do
+		local row = Theme.label(right, "", { size = 19, color = INK })
+		row.Position = UDim2.fromScale(0.07, 0.05 + (i - 1) * 0.15)
+		row.Size = UDim2.fromScale(0.86, 0.13)
+		row.TextScaled = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextStrokeTransparency = 1
+		row.Visible = false
+		table.insert(rowLabels, row)
+	end
+
+	local prev = Theme.button(cover, "< Back", 18)
+	prev.AnchorPoint = Vector2.new(0, 1)
+	prev.Position = UDim2.fromScale(0.05, 0.97)
+	prev.Size = UDim2.fromScale(0.14, 0.07)
+	prev.Activated:Connect(function()
+		flipTo(pageIndex - 1)
+	end)
+	local nxt = Theme.button(cover, "Next >", 18)
+	nxt.AnchorPoint = Vector2.new(1, 1)
+	nxt.Position = UDim2.fromScale(0.95, 0.97)
+	nxt.Size = UDim2.fromScale(0.14, 0.07)
+	nxt.Activated:Connect(function()
+		flipTo(pageIndex + 1)
+	end)
+	local close = Theme.button(cover, "Close", 18)
+	close.AnchorPoint = Vector2.new(0.5, 1)
+	close.Position = UDim2.fromScale(0.5, 0.97)
+	close.Size = UDim2.fromScale(0.14, 0.07)
+	close.Activated:Connect(function()
+		MemoryBook.setOpen(false)
+	end)
+
+	gui, leftTitle, leftCount, rightPage, prevButton, nextButton = screen, title, count, right, prev, nxt
+	leftIcon = icon
+end
+
+function MemoryBook.setOpen(open: boolean)
+	if open == isOpen then
+		return
+	end
+	isOpen = open
+	if open then
+		if not gui then
+			build()
+		end
+		(gui :: ScreenGui).Enabled = true
+		Net.fireServer("MemoryBook.Open")
+		rebuildPages()
+		render()
+	elseif gui then
+		gui.Enabled = false
+	end
+	if closeContext then
+		closeContext.Enabled = open
+	end
+end
+
+local function toast(line: string)
+	if not toastLabel then
+		local screen = Theme.screen("MemoryBookToast", 6)
+		local label = Theme.label(
+			screen,
+			"",
+			{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		)
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.new(0.5, 0, 0, 56)
+		label.Size = UDim2.fromScale(0.6, 0.06)
+		label.TextScaled = true
+		label.TextTransparency = 1
+		toastLabel = label
+	end
+	local label = toastLabel :: TextLabel
+	toastTicket += 1
+	local ticket = toastTicket
+	label.Text = "The Memory Book remembers: " .. line
+	label.TextTransparency = 0.05
+	task.delay(TOAST_HOLD, function()
+		if ticket == toastTicket then
+			TweenService:Create(label, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
+		end
+	end)
+end
+
+local function makeInput()
+	local context = Instance.new("InputContext")
+	context.Name = "MemoryBookOpen"
+	context.Priority = 1
+	local open = Instance.new("InputAction")
+	open.Name = "ToggleMemoryBook"
+	open.Type = Enum.InputActionType.Bool
+	open.Parent = context
+	for _, code in { Enum.KeyCode.J, Enum.KeyCode.ButtonY } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = open
+	end
+	context.Parent = ReplicatedStorage
+	open.Pressed:Connect(function()
+		MemoryBook.setOpen(not isOpen)
+	end)
+
+	local shutContext = Instance.new("InputContext")
+	shutContext.Name = "MemoryBookClose"
+	shutContext.Priority = 100
+	shutContext.Sink = true
+	shutContext.Enabled = false
+	local shut = Instance.new("InputAction")
+	shut.Name = "CloseMemoryBook"
+	shut.Type = Enum.InputActionType.Bool
+	shut.Parent = shutContext
+	for _, code in { Enum.KeyCode.Escape, Enum.KeyCode.ButtonB } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = shut
+	end
+	shutContext.Parent = ReplicatedStorage
+	shut.Pressed:Connect(function()
+		MemoryBook.setOpen(false)
+	end)
+	closeContext = shutContext
+end
+
+local function makeButton()
+	local screen = Theme.screen("MemoryBookButton", 4)
+	local button = Theme.button(screen, "Book", 16)
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Activated:Connect(function()
+		MemoryBook.setOpen(not isOpen)
+	end)
+	local function place()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		-- left of the Map button on desktop, above it on a phone
+		button.Position = if touch then UDim2.new(1, -16, 1, -236) else UDim2.new(1, -112, 1, -16)
+		button.Text = if touch then "Book" else "Book (J)"
+		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
+	end
+	place()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+end
+
+function MemoryBook.start()
+	makeInput()
+	makeButton()
+	Net.onClient("MemoryBook.Data", function(rows: any)
+		if type(rows) ~= "table" then
+			return
+		end
+		entries = {}
+		for _, row in rows do
+			if type(row) == "table" and type(row[1]) == "string" and type(row[2]) == "number" then
+				table.insert(
+					entries,
+					{ id = row[1], at = row[2], note = if type(row[3]) == "string" then row[3] else "" }
+				)
+			end
+		end
+		rebuildPages()
+		if isOpen then
+			render()
+		end
+	end)
+	Net.onClient("MemoryBook.Added", function(id: any, at: any, note: any)
+		if type(id) ~= "string" or type(at) ~= "number" then
+			return
+		end
+		local entry = { id = id, at = at, note = if type(note) == "string" then note else "" }
+		table.insert(entries, entry)
+		local _, line = Book.page(entry)
+		toast(line)
+		rebuildPages()
+		if isOpen then
+			render()
+		end
+	end)
+end
+
+return MemoryBook

@@ -9,7 +9,10 @@ local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
 
@@ -210,7 +213,8 @@ end
 
 function Ambience.start()
 	local atmosphere = ensure(Lighting, "Atmosphere", nil) :: Atmosphere
-	local grade = Lighting:FindFirstChild("Grade")
+	-- the server's LightingSetup creates Grade; this system only drives its values
+	local grade = Lighting:WaitForChild("Grade", 10)
 	if not (grade and grade:IsA("ColorCorrectionEffect")) then
 		local made = Instance.new("ColorCorrectionEffect")
 		made.Name = "Grade"
@@ -228,6 +232,8 @@ function Ambience.start()
 	local motePart, motes = buildMotes()
 	motePart.Parent = camera
 	local nextStar = 0
+	local moodZone: string? = nil
+	local moodAmount = 0 -- 0..1: eased up inside a mood zone, down outside it
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 
@@ -285,6 +291,20 @@ function Ambience.start()
 				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay), weights[id])
 			end
 		end
+
+		local zone = ZoneRules.zoneAt(WorldLayout.ZONES, camera.CFrame.Position)
+		local zoneId = if zone and Moods.BY_ZONE[zone.id] then zone.id else nil
+		if zoneId ~= moodZone then
+			moodAmount = math.max(0, moodAmount - dt / BLEND_SECONDS * 2) -- fade the old mood out first
+			if moodAmount <= 0.02 then
+				moodZone = zoneId
+			end
+		else
+			moodAmount = math.min(1, moodAmount + dt / BLEND_SECONDS)
+		end
+		look = Moods.apply(look, moodZone, moodAmount)
+		look.saturation += Moods.BASE_SATURATION
+		look.haze += Moods.BASE_HAZE
 
 		Lighting.Ambient = look.ambient
 		Lighting.OutdoorAmbient = look.outdoor

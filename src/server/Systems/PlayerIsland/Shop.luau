@@ -9,6 +9,7 @@ local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Parent.Inventory)
+local MemoryBook = require(script.Parent.Parent.MemoryBook)
 
 local SHOP = C.SHOP
 local NPC_TICK = 5 -- seconds between NPC checks
@@ -183,6 +184,7 @@ local function onBuy(player: Player, ownerId: number, index: number, amount: num
 		Inventory.remove(player, row.item, amount)
 		return ctx.say(player, false, "The seller cannot be paid right now")
 	end
+	MemoryBook.record(isle.owner, "shop:first", "Someone bought from your counter.")
 	row.amount -= amount
 	if row.amount <= 0 then
 		table.remove(isle.state.shop, index)
@@ -271,6 +273,7 @@ local function npcSale(isle: any)
 	if not Inventory.addGold(isle.owner, price) then
 		return
 	end
+	MemoryBook.record(isle.owner, "shop:first", "Someone bought from your counter.")
 	row.amount -= 1
 	if row.amount <= 0 then
 		table.remove(isle.state.shop, table.find(isle.state.shop, row))

@@ -3,6 +3,7 @@
 -- Narrator's Book with rune rings, the Waystone pedestal and grimoire, six spawn pads, the intro camera poses, and the
 -- tilted world-map kiosk. Builds Workspace.Map.SpawnHub.CenterSpawn and .WorldMapKiosk.
 local P = require(script.Parent.HubParts)
+local HK = require(script.Parent.HubHeroKit)
 local V3 = Vector3.new
 local rad = math.rad
 
@@ -10,10 +11,11 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 	local g = HL.GAZEBO
 	for i, r in g.stepRadii do
 		local top = g.stepRise * i
-		Kit.disc(parent, `Step{i}`, Vector2.zero, top, r * 2, top + 1.5, "WhiteStone")
+		-- invisible collision under the sculpted dais, so the walkable steps stay exactly as laid out
+		Kit.disc(parent, `Step{i}`, Vector2.zero, top, r * 2, top + 1.5, "WhiteStone").Transparency = 1
 	end
 	local deck = g.stepRise * #g.stepRadii -- 12
-	P.ring(Kit, parent, "StepTrim", Vector2.zero, 47.7, g.stepRise - 0.1, 0.3, 0.6, 96, "Gold", false)
+	HK.place("HubGazeboDais", parent, CFrame.identity)
 	Kit.disc(parent, "DeckRune", Vector2.zero, deck + 0.06, 58, 0.1, "Rune", false)
 	Kit.disc(parent, "DeckGold", Vector2.zero, deck + 0.1, 36, 0.1, "Gold", false)
 
@@ -21,28 +23,13 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 	local tops: { Vector3 } = {}
 	for _, a in g.columnAngles do
 		local p = P.polar(g.columnRadius, a)
-		Kit.part(parent, "ColumnBase", V3(6.8, 2, 6.8), CFrame.new(p.X, deck + 1, p.Y), "Marble")
-		Kit.column(parent, "Column", V3(p.X, deck + 2, p.Y), g.columnHeight - 4, 4.4, "Marble")
-		Kit.column(parent, "ColumnRing", V3(p.X, deck + 3, p.Y), 0.8, 5.2, "Gold", false)
-		Kit.part(parent, "Capital", V3(7.2, 2, 7.2), CFrame.new(p.X, deck + g.columnHeight - 1, p.Y), "Marble")
+		HK.place("HubGazeboColumn", parent, CFrame.new(p.X, deck, p.Y), nil, "Column")
 		table.insert(tops, V3(p.X, deck + g.columnHeight + 1.5, p.Y))
 	end
 	local capY = deck + g.columnHeight -- 66
 	for i, a in tops do
 		local b = tops[i % #tops + 1]
-		P.beam(Kit, parent, "Architrave", a, b, 3, 3, "Marble")
 		local mid = (a + b) / 2
-		P.beam(
-			Kit,
-			parent,
-			"ArchitraveGold",
-			mid + V3(0, 1.6, 0) - (b - a) / 2.4,
-			mid + V3(0, 1.6, 0) + (b - a) / 2.4,
-			3.4,
-			0.5,
-			"Gold",
-			false
-		)
 		-- hanging banner facing the centre-out
 		local out = Vector3.new(mid.X, 0, mid.Z).Unit
 		local pos = V3(mid.X, capY - 11, mid.Z) + out * 0.6
@@ -73,22 +60,11 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 		)
 	end
 
-	-- twin crossing gold arches, 30-210 and 150-330, peaking at archPeakY
-	local half = g.columnRadius
+	-- hexagonal crown beam, twin crossing carved arches (30-210 and 150-330) and the keystone boss at archPeakY
+	HK.place("HubGazeboCrown", parent, CFrame.new(0, capY + 1.5, 0), nil, "Crown")
 	for _, ang in { 30, 150 } do
-		local prev: Vector3? = nil
-		for k = 0, 16 do
-			local s = -half + 2 * half * k / 16
-			local p = P.polar(s, ang)
-			local y = capY + (g.archPeakY - capY) * math.cos(math.pi * s / (2 * half))
-			local pt = V3(p.X, y, p.Y)
-			if prev then
-				P.beam(Kit, parent, "Arch", prev, pt, 2.6, 3.6, "Gold", false)
-			end
-			prev = pt
-		end
+		HK.place("HubGazeboArch", parent, CFrame.new(0, capY - 1, 0) * CFrame.Angles(0, rad(90 - ang), 0), nil, "Arch")
 	end
-	Kit.ball(parent, "ArchKeystone", V3(0, g.archPeakY, 0), 7, "Gold", false)
 
 	-- braziers on the bottom step's tread
 	for _, a in g.brazierAngles do
@@ -108,14 +84,11 @@ end
 local function narratorBook(Kit: any, HL: any, parent: Instance)
 	local g = HL.GAZEBO
 	local B = CFrame.new(0, g.bookY, 0)
-	local m = Kit.model(parent, "NarratorBook")
-	local spine = Kit.part(m, "Spine", V3(2, 1.4, 29), B, "Gold", false)
+	local m = HK.place("HubNarratorBook", parent, B, nil, "NarratorBook")
+	local spine = m:FindFirstChild("HGold") :: BasePart
 	for _, side in { -1, 1 } do
 		local tilt = CFrame.Angles(0, 0, rad(12 * side))
 		local at = B * CFrame.new(side * 10.4, 2.1, 0) * tilt
-		Kit.part(m, "Cover", V3(22, 0.8, 29.4), at * CFrame.new(0, -0.7, 0), "Cloth", false)
-		Kit.part(m, "Pages", V3(20.6, 0.7, 27), at, "Paper", false)
-		Kit.part(m, "EdgeGold", V3(0.5, 0.9, 29.4), at * CFrame.new(side * 10.9, -0.7, 0), "Gold", false)
 		for row = 1, 7 do
 			local w = 12 + (row * 7 % 5)
 			local line = Kit.part(
@@ -136,11 +109,20 @@ local function narratorBook(Kit: any, HL: any, parent: Instance)
 	-- rune rings: three tilted rings of alternating gold and pulsing glow runes
 	local ringsM = Kit.model(parent, "RuneRings")
 	local radii = { 30, 37, 44 }
+	local spin = { 6, -9, 12 } -- deg/s, read by the client from the RuneRing tag
 	local tilts = { CFrame.identity, CFrame.Angles(rad(28), 0, 0), CFrame.Angles(0, 0, rad(-28)) }
 	for k, r in radii do
 		local frame = B * tilts[k]
+		local ring = HK.place(`HubRuneRing{k}`, ringsM, frame, nil, `RuneRing{k}`)
+		for _, mesh in ring:GetChildren() do
+			mesh:AddTag("RuneRing")
+			mesh:SetAttribute("SpinSpeed", spin[k])
+		end
 		local n = 30
 		for i = 0, n - 1 do
+			if i % 2 ~= 0 then
+				continue -- the gold segments are now carved into the ring mesh
+			end
 			local cf = frame * CFrame.Angles(0, rad(360 * i / n), 0) * CFrame.new(0, 0, -r)
 			local glow = i % 2 == 0
 			local seg = Kit.part(

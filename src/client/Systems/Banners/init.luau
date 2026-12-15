@@ -120,6 +120,77 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	end)
 end
 
+-- A chapter banner: a parchment ribbon across the upper third (same look as the zone banner), one at a time.
+local chapterGui: ScreenGui? = nil
+local chapterGroup: CanvasGroup? = nil
+local chapterHead: TextLabel? = nil
+local chapterBody: TextLabel? = nil
+local chapterTicket = 0
+
+function Banners.chapter(title: string, subtitle: string)
+	if not chapterGui or not chapterGroup or not chapterHead or not chapterBody then
+		local screen = Theme.screen("ChapterBanner", 16)
+		screen.IgnoreGuiInset = true
+		local group = Instance.new("CanvasGroup")
+		group.BackgroundColor3 = Color3.fromRGB(226, 211, 176)
+		group.BorderSizePixel = 0
+		group.AnchorPoint = Vector2.new(0, 0.5)
+		group.Position = UDim2.fromScale(0, 0.3)
+		group.Size = UDim2.fromScale(1, 0.14)
+		group.GroupTransparency = 1
+		group.Visible = false
+		local fade = Instance.new("UIGradient")
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.08),
+			NumberSequenceKeypoint.new(0.75, 0.08),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = group
+		local head = Theme.label(
+			group,
+			"",
+			{ size = 40, title = true, color = Color3.fromRGB(58, 42, 28), alignX = Enum.TextXAlignment.Center }
+		)
+		head.AnchorPoint = Vector2.new(0.5, 0)
+		head.Position = UDim2.fromScale(0.5, 0.08)
+		head.Size = UDim2.fromScale(0.9, 0.55)
+		head.TextScaled = true
+		head.TextStrokeTransparency = 1
+		local body = Theme.label(
+			group,
+			"",
+			{ size = 20, color = Color3.fromRGB(120, 84, 40), alignX = Enum.TextXAlignment.Center }
+		)
+		body.AnchorPoint = Vector2.new(0.5, 0)
+		body.Position = UDim2.fromScale(0.5, 0.64)
+		body.Size = UDim2.fromScale(0.9, 0.28)
+		body.TextScaled = true
+		body.TextStrokeTransparency = 1
+		group.Parent = screen
+		chapterGui, chapterGroup, chapterHead, chapterBody = screen, group, head, body
+	end
+	local group, head, body = chapterGroup :: CanvasGroup, chapterHead :: TextLabel, chapterBody :: TextLabel
+	chapterTicket += 1
+	local ticket = chapterTicket
+	head.Text = title
+	body.Text = subtitle
+	group.Visible = true
+	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	task.delay(3.6, function()
+		if ticket ~= chapterTicket then
+			return
+		end
+		local out = TweenService:Create(group, TweenInfo.new(0.8, Enum.EasingStyle.Sine), { GroupTransparency = 1 })
+		out.Completed:Once(function()
+			if ticket == chapterTicket then
+				group.Visible = false
+			end
+		end)
+		out:Play()
+	end)
+end
+
 local function formatCountdown(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
 	if seconds >= 3600 then

@@ -1,0 +1,60 @@
+# Credits
+
+Third-party material actually downloaded for this game. Sources with non-open or non-commercial terms (FreePBR, ShareTextures, Quaternius QAL) are not used.
+
+## CC0 1.0 (public domain, no attribution required)
+
+Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
+
+| Our material | Source | Asset ID | URL |
+|---|---|---|---|
+| Aev_CarvedStone | Poly Haven | stone_brick_wall_001 | https://polyhaven.com/a/stone_brick_wall_001 |
+| Aev_IvoryStone | Poly Haven | rough_block_wall | https://polyhaven.com/a/rough_block_wall |
+| Aev_WeatheredStone | Poly Haven | old_stone_wall | https://polyhaven.com/a/old_stone_wall |
+| Aev_WeatheredMarble | Poly Haven | marble_rock_02 | https://polyhaven.com/a/marble_rock_02 |
+| Aev_MossyRock | Poly Haven | mossy_rock | https://polyhaven.com/a/mossy_rock |
+| Aev_SlateRoofTiles | Poly Haven | roof_slates_02 | https://polyhaven.com/a/roof_slates_02 |
+| Aev_TerracottaRoof | Poly Haven | clay_roof_tiles | https://polyhaven.com/a/clay_roof_tiles |
+| Aev_AgedTimber | Poly Haven | weathered_planks | https://polyhaven.com/a/weathered_planks |
+| Aev_DarkTimber | Poly Haven | dark_wooden_planks | https://polyhaven.com/a/dark_wooden_planks |
+| Aev_GnarledBark | Poly Haven | bark_brown_02 | https://polyhaven.com/a/bark_brown_02 |
+| Aev_CharredWood | ambientCG | Wood028 | https://ambientcg.com/a/Wood028 |
+| Aev_TarnishedGold | ambientCG | Metal008 | https://ambientcg.com/a/Metal008 |
+| Aev_IronPlain | ambientCG | Metal013 | https://ambientcg.com/a/Metal013 |
+| Aev_CobblePaving | Poly Haven | cobblestone_floor_04 | https://polyhaven.com/a/cobblestone_floor_04 |
+| Aev_PathEarth | Poly Haven | dirt_floor | https://polyhaven.com/a/dirt_floor |
+| Aev_PlasterWall | Poly Haven | worn_plaster_wall | https://polyhaven.com/a/worn_plaster_wall |
+| Aev_ObsidianCrimson | Poly Haven | dark_rock_02 | https://polyhaven.com/a/dark_rock_02 |
+| Aev_CelestialRunestone | Poly Haven | slate_floor | https://polyhaven.com/a/slate_floor |
+| Terrain_Grass | Poly Haven | leafy_grass | https://polyhaven.com/a/leafy_grass |
+| Terrain_Rock | Poly Haven | rock_face | https://polyhaven.com/a/rock_face |
+| Terrain_Ground | Poly Haven | forest_ground_04 | https://polyhaven.com/a/forest_ground_04 |
+
+Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
+
+## CC BY 3.0 (attribution required)
+
+Icons from https://game-icons.net (https://github.com/game-icons/icons), licence https://creativecommons.org/licenses/by/3.0/. Rendered white-on-transparent at 256x256.
+
+Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-icons.net"
+
+| Icon | Author | Source |
+|---|---|---|
+| waystone_obelisk | Delapouite | https://game-icons.net/1x1/delapouite/obelisk.html |
+| boss_golem | Delapouite | https://game-icons.net/1x1/delapouite/golem-head.html |
+| boss_skull | Lorc | https://game-icons.net/1x1/lorc/skull-crossed-bones.html |
+| player_arrow | Delapouite | https://game-icons.net/1x1/delapouite/arrow-cursor.html |
+| well | Delapouite | https://game-icons.net/1x1/delapouite/well.html |
+| castle | Delapouite | https://game-icons.net/1x1/delapouite/castle.html |
+| great_tree | Lorc | https://game-icons.net/1x1/lorc/oak.html |
+| shop | Delapouite | https://game-icons.net/1x1/delapouite/shop.html |
+| quest_marker | Delapouite | https://game-icons.net/1x1/delapouite/position-marker.html |
+| sealed_rift | Lorc | https://game-icons.net/1x1/lorc/magic-portal.html |
+| ch_places_map | Lorc | https://game-icons.net/1x1/lorc/treasure-map.html |
+| ch_bosses_swords | Lorc | https://game-icons.net/1x1/lorc/crossed-swords.html |
+| ch_bloodline_drop | Lorc | https://game-icons.net/1x1/lorc/drop.html |
+| ch_story_book | Lorc | https://game-icons.net/1x1/lorc/open-book.html |
+| ch_island_house | Delapouite | https://game-icons.net/1x1/delapouite/house.html |
+| ch_anomalies_page | Lorc | https://game-icons.net/1x1/lorc/papers.html |
+| ch_travel_footprint | Lorc | https://game-icons.net/1x1/lorc/footprint.html |
+| ch_bloodline_crystal | Lorc | https://game-icons.net/1x1/lorc/crystal-shine.html |

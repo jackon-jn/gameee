@@ -2,6 +2,7 @@
 -- West district: Blacksmith with its forge yard, Potion Shop, Mount Stable, hitching post, Impossible Ledger pedestals
 -- and the bulletin board. Builds Workspace.Map.SpawnHub.WestDistrict (interiors included).
 local P = require(script.Parent.HubParts)
+local HK = require(script.Parent.HubHeroKit)
 local V3 = Vector3.new
 
 local function spec(HL: any, name: string, extra: any): any
@@ -207,6 +208,10 @@ local function stable(Kit: any, HL: any, parent: Instance)
 	Kit.box(f, "HitchWater", V3(pos.X - 4.6, 1.6, pos.Y + 3.4), V3(pos.X + 4.6, 1.9, pos.Y + 4.6), "Water", false)
 	local strip = Kit.box(f, "StableRunes", V3(-382, 0.5, 50), V3(-362, 0.7, 58), "Rune", false)
 	Kit.tag(strip, "MountStable")
+	-- rune-stag statues: two flank the door, two stand in the yard (props, scaled to read as mounts)
+	for i, sp in { { -398, 54 }, { -346, 54 }, { -398, 42 }, { -356, 44 } } do
+		HK.place("HubRuneStag", f, CFrame.new(sp[1], 0.5, sp[2]), Vector3.one * 0.7, `RuneStag{i}`)
+	end
 end
 
 local function civic(Kit: any, HL: any, parent: Instance)

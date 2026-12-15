@@ -37,7 +37,7 @@ local LOOKS: { [string]: Look } = {
 	-- ground
 	Path = look(M.Ground, "Aev_PathEarth", C(205, 172, 138)),
 	-- plain materials (no variant)
-	Wood = look(M.Wood, nil, C(140, 100, 64)),
+	Wood = look(M.WoodPlanks, "Aev_AgedTimber", C(180, 150, 120)), -- floors and posts: plank texture
 	Bark = look(M.Wood, nil, C(92, 66, 46)),
 	Leaf = look(M.LeafyGrass, nil, C(104, 156, 66)),
 	LeafDark = look(M.LeafyGrass, nil, C(62, 108, 54)),

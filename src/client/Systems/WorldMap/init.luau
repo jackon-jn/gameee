@@ -1,5 +1,5 @@
 --!strict
--- Full-screen parchment world map drawn from WorldLayout data (no images). Opens with M (Input Action System), the
+-- Full-screen parchment world map drawn from WorldLayout data, with game-icons for places. Opens with M (Input Action System), the
 -- bottom-right map button or a MapKiosk prompt. Zones are named only once discovered; unlocked waystones travel.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
 
 local HALF = WorldLayout.HALF
@@ -19,6 +20,7 @@ local OVER, UNDER = "Overworld", "Underground"
 local SEA = Color3.fromRGB(92, 74, 50)
 local PAPER = Color3.fromRGB(222, 205, 168)
 local WATER = Color3.fromRGB(120, 160, 180)
+local INK = Color3.fromRGB(60, 44, 24)
 
 type Item = {
 	frame: GuiObject,
@@ -244,13 +246,25 @@ local function build()
 	local boxes: { any } = WorldLayout.ZONES
 	for key, at in WorldLayout.POI :: { [string]: Vector2 } do
 		local zone = ZoneRules.zoneAt(boxes, Vector3.new(at.X, 0, at.Y))
-		local mark = marker(9, Color3.fromRGB(110, 70, 40), false)
+		local image = Icons.POI[key]
+		local mark: Frame
+		if image then
+			mark = marker(26, PAPER, true)
+			Theme.stroke(mark, INK, 1.5, 0)
+			Icons.image(mark, image, INK).ZIndex = 131
+		else
+			mark = marker(9, Color3.fromRGB(110, 70, 40), false)
+		end
 		mark.ZIndex = 130
 		local text = string.gsub(key, "(%l)(%u)", "%1 %2")
 		local label = tag(mark, string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2), 8)
-		label.Rotation = -45
-		label.Position = UDim2.new(0.5, 0, 0.5, 14)
 		label.TextSize = 12
+		if image then
+			label.Position = UDim2.new(0.5, 0, 1, 2)
+		else
+			label.Rotation = -45
+			label.Position = UDim2.new(0.5, 0, 0.5, 14)
+		end
 		addItem({
 			frame = mark,
 			wx = at.X,
@@ -270,7 +284,8 @@ local function build()
 		button.BorderSizePixel = 0
 		button.ZIndex = 140
 		Theme.corner(button, 11)
-		Theme.stroke(button, Color3.fromRGB(60, 44, 24), 2, 0)
+		Theme.stroke(button, INK, 2, 0)
+		Icons.image(button, Icons.WAYSTONE, INK).ZIndex = 141
 		local label = tag(button, stone.label, 14)
 		button.Activated:Connect(function()
 			if unlocked(stone.id) then
@@ -303,17 +318,15 @@ local function build()
 	tip.Parent = arrow
 	arrow.Parent = view
 
-	golem = Theme.label(
-		view,
-		"G",
-		{ size = 16, title = true, color = Color3.fromRGB(40, 30, 20), alignX = Enum.TextXAlignment.Center }
-	)
+	golem = Theme.label(view, "", { size = 16 })
 	golem.AnchorPoint = Vector2.new(0.5, 0.5)
-	golem.Size = UDim2.fromOffset(26, 26)
+	golem.Size = UDim2.fromOffset(30, 30)
 	golem.BackgroundTransparency = 0
 	golem.BackgroundColor3 = Color3.fromRGB(150, 140, 126)
 	golem.ZIndex = 150
-	Theme.corner(golem, 13)
+	Theme.corner(golem, 15)
+	Theme.stroke(golem, Theme.EMBER, 2, 0)
+	Icons.image(golem, Icons.GOLEM, Color3.fromRGB(40, 30, 20)).ZIndex = 151
 	golem.Visible = false
 
 	-- Top bar: layer tabs and close.
@@ -360,6 +373,13 @@ local function build()
 	hint.Position = UDim2.new(0.5, 0, 1, -8)
 	hint.Size = UDim2.new(0.9, 0, 0, 22)
 	hint.ZIndex = 200
+
+	local credit = Theme.label(gui, Icons.CREDIT, { size = 11, color = Theme.PARCHMENT })
+	credit.AnchorPoint = Vector2.new(0, 1)
+	credit.Position = UDim2.new(0, 10, 1, -32) -- above the centred hint line, clear of it on phones
+	credit.Size = UDim2.fromOffset(330, 16)
+	credit.TextTransparency = 0.35
+	credit.ZIndex = 200
 
 	confirm = Theme.panel(gui, "Confirm")
 	confirm.AnchorPoint = Vector2.new(0.5, 0.5)

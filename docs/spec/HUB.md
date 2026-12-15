@@ -49,3 +49,12 @@ Tags and attributes (all anchored; the tag sits on the part named, or the Model 
 | PhotoSpot (x2) | plaza dais, pond dock dais | Label |
 
 Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFloor, Leaderboard, DungeonQueuePad, AlchemyCauldron, HitchingPost, MountStable, HallOfFame, BulletinBoard, CookingHearth, BloodlineShrine, IslandPortal, Merchant, ArcheryTarget, LoadoutStand, WindShrine, SealedDoor. Training dummies need no setup. FogBridge planks are CanCollide false at build; the server turns collision on in Fog.
+
+## Sculpted hero architecture (wave 2)
+
+- Blender generator `tools/blender_build_kit.py` (groups gazebo, tower, kit) exports GLBs; each is uploaded as a group-owned Model and loaded into `ServerStorage.HubHeroRaw`, then assembled by `tools/world/MapBuilder/HubHeroKit.luau` into `ServerStorage.HubHeroKit` (one Model per asset, one MeshPart per material suffix). Builders place assets with `HubHeroKit.place`.
+- Uploaded assets: HubHeroGazebo 75767607778148, HubHeroTower2 97252578626688, HubHeroKit 71935917313709.
+- Centre gazebo: dais, 8 columns, crown, 2 arches, Narrator's Book and 3 rune rings are meshes. Each ring mesh carries the tag `RuneRing` and attribute `SpinSpeed` (deg/s, signed); the client spins them.
+- Book Tower: facade piers, portal arch, open doors, guardians and braziers are meshes; the 32 x 45 portal opening and the stair stay clear of collision. The test room has an open east doorway.
+- Buildings (`HubParts.building`): lancet window surrounds, corner buttresses, shingled gable roof mesh over the invisible collision wedges, and a kingdom banner pair at the door. Mount Stable has 4 rune-stag props.
+- `HubSafeZone` (server): WalkSpeed 24 inside the hub square (`HubLayout.HALF`), 16 outside.

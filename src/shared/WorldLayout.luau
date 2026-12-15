@@ -16,7 +16,7 @@ W.POI = {
 	hilltopShrine = V2(760, -760),
 	castle = V2(1980, -1980), -- the White Royal Castle on its cliff, 2,800 NE
 	greatWaterfall = V2(1840, -2160),
-	volcanicManor = V2(-2400, -2400), -- NW lava chasms, obsidian bridges
+	cinderhold = V2(-2400, -2400), -- NW lava chasms, obsidian bridges
 	worldTree = V2(3800, 0), -- the Golden World Tree, 1,200+ tall, sky islands around its crown
 	wellHouse = V2(-900, 900), -- in the SW forest; its elevator drops to the Starlight Abyss
 	villageMillbrook = V2(-1900, 500), -- windmill
@@ -91,7 +91,7 @@ W.ZONES = {
 	zone("CrimsonMire", "Crimson Mire", "Underground", U.crimsonMire.c, 250, -700, -460, false),
 	zone("HilltopShrine", "Hilltop Shrine", "Overworld", P.hilltopShrine, 120, -100, 900, false),
 	zone("Castle", "White Royal Castle", "Overworld", P.castle, 420, -100, 1400, false),
-	zone("VolcanicManor", "Volcanic Manor", "Overworld", P.volcanicManor, 420, -200, 1400, false),
+	zone("Cinderhold", "Cinderhold Manor", "Overworld", P.cinderhold, 420, -200, 1400, false),
 	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
 	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
 	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),
@@ -112,7 +112,7 @@ export type Pad = { id: string, c: Vector2, r: number, blend: number, raise: num
 W.PADS = {
 	{ id = "Castle", c = P.castle, r = 200, blend = 80, raise = 110 },
 	{ id = "WorldTree", c = P.worldTree, r = 360, blend = 160, raise = 60 },
-	{ id = "VolcanicManor", c = P.volcanicManor, r = 260, blend = 50, raise = 45 },
+	{ id = "Cinderhold", c = P.cinderhold, r = 260, blend = 50, raise = 45 },
 	{ id = "HilltopShrine", c = P.hilltopShrine, r = 90, blend = 60, raise = 30 },
 	{ id = "WellHouse", c = P.wellHouse, r = 70, blend = 50, raise = 0 },
 	{ id = "Millbrook", c = P.villageMillbrook, r = 200, blend = 80, raise = 0 },
@@ -128,8 +128,19 @@ W.PADS = {
 	{ id = "TrapRuinsEast", c = P.trapRuinsEast, r = 80, blend = 40, raise = 0 },
 } :: { Pad }
 
--- Lava chasm ring around the Volcanic Manor island (inner and outer radius, studs below the island top).
-W.CHASM = { c = P.volcanicManor, mid = 390, half = 90, depth = 125, lavaDepth = 100 }
+-- Landmark footprints (centre, radius): WorldFoliage never scatters inside them and WorldLandmarks clears what is there.
+export type Footprint = { id: string, c: Vector2, r: number }
+W.LANDMARKS = {
+	{ id = "Castle", c = P.castle, r = 210 },
+	{ id = "GreatWaterfall", c = V2(1797, -2215), r = 130 },
+	{ id = "WorldTree", c = P.worldTree, r = 400 },
+	{ id = "Cinderhold", c = P.cinderhold, r = 300 },
+	{ id = "CinderholdBridge", c = P.cinderhold + V2(374.8, 374.8), r = 60 }, -- bridge landing past the chasm (530 toward the hub)
+	{ id = "Noctis", c = V2(-3780, 560), r = 260 }, -- flattest ground near the old centre (-3800, 400)
+} :: { Footprint }
+
+-- Lava chasm ring around the Cinderhold Manor island (inner and outer radius, studs below the island top).
+W.CHASM = { c = P.cinderhold, mid = 390, half = 90, depth = 125, lavaDepth = 100 }
 
 -- Water: lakes (centre, radius, bed depth) and rivers (width, centreline from source to mouth). River levels fall
 -- downstream; the first river starts in the plunge pool under the Great Waterfall cliff.
@@ -197,7 +208,7 @@ W.WAYSTONES = {
 	{ id = "WellHouse", label = "Forest Well", at = P.wellHouse + V2(40, 0), layer = "Overworld" },
 	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },
 	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-260, 260), layer = "Overworld" },
-	{ id = "VolcanicManor", label = "Volcanic Manor", at = P.volcanicManor + V2(0, 560), layer = "Overworld" },
+	{ id = "Cinderhold", label = "Cinderhold Manor", at = P.cinderhold + V2(0, 560), layer = "Overworld" },
 	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-320, 0), layer = "Overworld" },
 	{ id = "Millbrook", label = "Millbrook", at = P.villageMillbrook, layer = "Overworld" },
 	{ id = "Riverbend", label = "Riverbend", at = P.villageRiverbend, layer = "Overworld" },

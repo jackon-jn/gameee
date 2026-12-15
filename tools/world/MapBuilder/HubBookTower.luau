@@ -3,6 +3,7 @@
 -- room), the 1240-tall tapering shaft (Skyline), a cloud bank, guardian statues, leaderboards and queue circles.
 -- Builds Workspace.Map.SpawnHub.BookTowerEntrance.
 local P = require(script.Parent.HubParts)
+local HK = require(script.Parent.HubHeroKit)
 local V3 = Vector3.new
 local V2 = Vector2.new
 local rad = math.rad
@@ -91,7 +92,7 @@ local function lobby(Kit: any, BT: any, f: Instance)
 		24,
 		2,
 		"Stone",
-		{ N = {}, S = { { at = 28, w = 14, h = 18 } }, W = {}, E = {} }
+		{ N = {}, S = { { at = 28, w = 14, h = 18 } }, W = {}, E = { { at = 17, w = 10, h = 18 } } }
 	)
 	Kit.box(f, "TestRoomRoof", V3(rx0, fy + 24, rz0), V3(rx1, fy + 26, rz1), "DarkStone")
 	local door = Kit.box(f, "SealedDoor", V3(c.X - 7, fy, rz1 - 1.6), V3(c.X + 7, fy + 18, rz1 + 0.2), "Gold")
@@ -111,30 +112,23 @@ local function approach(Kit: any, BT: any, f: Instance)
 	Kit.stairs(f, "TowerStair", V3((s.x0 + s.x1) / 2, 0.5, s.z0), V3(0, 0, -1), s.topY - 0.5, width, "Marble", run)
 	Kit.box(f, "StairApron", V3(s.x0 - 8, 0.5, s.z0), V3(s.x1 + 8, 0.7, s.z0 + 6), "Marble")
 	local p = BT.portal
-	local hw = p.w / 2 + 2
+	-- sculpted gate facade: two tapering piers, the pointed portal arch and open carved doors, on a stone plinth
+	local fb = at(p.at.X, s.topY, p.at.Y + 2, 180)
+	Kit.box(f, "FacadePlinth", V3(p.at.X - 70, -2, p.at.Y - 11), V3(p.at.X - 16, s.topY, p.at.Y + 1), "HStone")
+	Kit.box(f, "FacadePlinth", V3(p.at.X + 16, -2, p.at.Y - 11), V3(p.at.X + 70, s.topY, p.at.Y + 1), "HStone")
+	HK.place("HubFacadeL", f, fb, nil, "FacadeL")
+	HK.place("HubFacadeR", f, fb, nil, "FacadeR")
+	HK.place("HubFacadeArch", f, fb, nil, "FacadeArch")
+	HK.place("HubFacadeDoors", f, fb, nil, "FacadeDoors")
 	for _, sg in { -1, 1 } do
-		Kit.box(
-			f,
-			"PortalPost",
-			V3(p.at.X + sg * hw - 1.8, s.topY, p.at.Y - 5),
-			V3(p.at.X + sg * hw + 1.8, s.topY + p.h + 3, p.at.Y + 5),
-			"Gold"
-		)
-		Kit.column(f, "FlankColumn", V3(p.at.X + sg * 30, s.topY, p.at.Y + 2), 18, 5, "Marble")
-		local bowl = Kit.column(f, "FlankBowl", V3(p.at.X + sg * 30, s.topY + 18, p.at.Y + 2), 1.4, 8, "Iron")
-		local fl = Kit.ball(f, "FlankFlame", V3(p.at.X + sg * 30, s.topY + 20.6, p.at.Y + 2), 4, "Glow", false)
+		local bx, bz = p.at.X + sg * 29, p.at.Y + 14
+		local br = HK.place("HubBrazier", f, CFrame.new(bx, 0.5, bz), nil, "Brazier")
+		Kit.tag(br:FindFirstChild("HGold") :: BasePart, "AmbientLoop", { Loop = "FireLoop", Range = 60 })
+		local fl = Kit.ball(f, "FlankFlame", V3(bx, 0.5 + 19.4, bz), 4, "Glow", false)
 		P.night(fl, Color3.fromRGB(255, 160, 70))
 		P.fire(fl, 9)
 		Kit.light(fl, Color3.fromRGB(255, 160, 70), 50, 1.5)
-		Kit.tag(bowl, "AmbientLoop", { Loop = "FireLoop", Range = 60 })
 	end
-	Kit.box(
-		f,
-		"PortalLintel",
-		V3(p.at.X - hw - 2, s.topY + p.h, p.at.Y - 5),
-		V3(p.at.X + hw + 2, s.topY + p.h + 3.4, p.at.Y + 5),
-		"Gold"
-	)
 	local plane =
 		Kit.part(f, "PortalPlane", V3(p.w, p.h, 0.6), CFrame.new(p.at.X, s.topY + p.h / 2, p.at.Y - 4), "Glow", false)
 	plane.Color = Color3.fromRGB(255, 225, 150)
@@ -229,26 +223,10 @@ end
 
 local function guardians(Kit: any, BT: any, f: Instance)
 	for _, g in BT.guardians do
-		local m = Kit.model(f, "Guardian")
 		local b = at(g.X, 0.5, g.Y, 180)
-		P.rel(Kit, m, "Plinth", b, V3(0, 3, 0), V3(14, 6, 14), "Marble")
-		P.rel(Kit, m, "PlinthTrim", b, V3(0, 6.3, 0), V3(15.4, 0.8, 15.4), "Gold", false)
-		P.rel(Kit, m, "LegL", b, V3(-2.6, 6.8 + 7, 0), V3(4.4, 14, 4.4), "Stone")
-		P.rel(Kit, m, "LegR", b, V3(2.6, 6.8 + 7, 0), V3(4.4, 14, 4.4), "Stone")
-		P.rel(Kit, m, "Tunic", b, V3(0, 20.8 + 2, 0), V3(11, 4, 7.4), "Cloth", false)
-		P.rel(Kit, m, "Torso", b, V3(0, 27.8, 0), V3(11.6, 12, 7.6), "Stone")
-		P.rel(Kit, m, "Chest", b, V3(0, 28.6, -3.9), V3(8, 6, 0.6), "Gold", false)
-		P.rel(Kit, m, "ArmL", b, V3(-7.8, 27.5, 0), V3(3.6, 13, 3.6), "Stone")
-		P.rel(Kit, m, "ArmR", b, V3(7.8, 27.5, 0), V3(3.6, 13, 3.6), "Stone")
-		Kit.ball(m, "Head", V3(g.X, 0.5 + 39.4 - 4.5, g.Y), 6.4, "Marble")
-		P.rel(Kit, m, "Helm", b, V3(0, 36, 0), V3(7.4, 3.2, 7.4), "Gold", false)
-		P.rel(Kit, m, "Crest", b, V3(0, 38.8, 0), V3(1.2, 4, 6), "Gold", false)
-		P.rel(Kit, m, "Spear", b, V3(-9.8, 24, -1.2), V3(0.9, 36, 0.9), "Iron")
-		P.rel(Kit, m, "SpearHead", b, V3(-9.8, 43.2, -1.2), V3(1.6, 4.8, 0.7), "Gold", false)
-		P.rel(Kit, m, "Shield", b, V3(9.6, 25, -2.6), V3(0.8, 12, 8), "Gold")
-		P.rel(Kit, m, "ShieldGem", b, V3(10.1, 25, -2.6), V3(0.5, 3, 3), "Crystal", false)
+		local m = HK.place("HubGuardian", f, b, nil, "Guardian")
 		P.night(
-			P.rel(Kit, m, "EyeGlow", b, V3(0, 34.2, -3.2), V3(4.4, 0.6, 0.3), "Glow", false),
+			P.rel(Kit, m, "EyeGlow", b, V3(0, 38.8, -3.1), V3(4.4, 0.6, 0.3), "Glow", false),
 			Color3.fromRGB(255, 220, 130)
 		)
 	end

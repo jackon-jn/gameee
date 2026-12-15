@@ -7,6 +7,39 @@ local Kit = {}
 local LOOKS: any = (require :: any)((game:GetService("ServerStorage") :: any).WorldTools.aev_materials:Clone())
 Kit.LOOKS = LOOKS
 
+-- Hub hero kit looks, keyed by the Blender material suffix of tools/blender_build_kit.py. Variants are made by the materials builder.
+do
+	local M = Enum.Material
+	local function look(material: Enum.Material, variant: string?, r: number, g: number, b: number)
+		return { material = material, variant = variant, color = Color3.fromRGB(r, g, b) }
+	end
+	local hero: { [string]: any } = {
+		HStone = look(M.Limestone, "Aev_CarvedStone", 190, 182, 170),
+		HMarble = look(M.Marble, "Aev_WeatheredMarble", 226, 220, 206),
+		HRoof = look(M.RoofShingles, "Aev_SlateRoofTiles", 150, 160, 180),
+		HTimber = look(M.WoodPlanks, "Aev_AgedTimber", 170, 140, 115),
+		HRock = look(M.Rock, "Aev_MossyRock", 200, 205, 190),
+		HGold = look(M.Metal, "Aev_TarnishedGold", 235, 190, 100),
+		HObs = look(M.Basalt, "Aev_ObsidianCrimson", 120, 110, 120),
+		HRune = look(M.Slate, "Aev_CelestialRunestone", 150, 220, 255),
+		HGlass = look(M.SmoothPlastic, nil, 28, 32, 44),
+		HCloth = look(M.Fabric, nil, 130, 26, 36),
+		HPaper = look(M.SmoothPlastic, nil, 232, 220, 190),
+		HIron = look(M.Metal, nil, 50, 50, 58),
+		BanIvory = look(M.Fabric, nil, 236, 228, 206),
+		BanObs = look(M.Fabric, nil, 26, 22, 30),
+		BanCrimson = look(M.Fabric, nil, 150, 28, 44),
+		BanGreen = look(M.Fabric, nil, 46, 96, 60),
+		BanBlack = look(M.Fabric, nil, 20, 20, 22),
+		BanEmber = look(M.Fabric, nil, 230, 92, 30),
+		BanBlue = look(M.Fabric, nil, 26, 44, 110),
+		BanSilver = look(M.Fabric, nil, 196, 204, 216),
+	}
+	for k, v in hero do
+		LOOKS[k] = v
+	end
+end
+
 -- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance).
 function Kit.shared(name: string): any
 	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared[name]:Clone())
