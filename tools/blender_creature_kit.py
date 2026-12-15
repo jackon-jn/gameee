@@ -3,8 +3,14 @@
            hammer), each with its origin at its joint so it can be welded onto the RoamingBoss rig later.
   mounts - two warhorses (~8 studs at the withers, ~11 long) with caparison, saddle, chanfron, peytral and bridle.
   stag   - spectral spirit stag: Water (glass) body, Crystal antlers, Gold rune markings, Glow eyes and hooves.
+  knight - Corrupted Stone Sentinel Knight, ~22 studs: cracked stone plate, dark veins with a lava core, greatsword
+           planted ahead, tower shield. One asset per body part with its origin at its joint, like the golem.
+  drake  - Volcanic Obsidian Drake, ~70 studs nose to tail: displaced obsidian scales, lava cracks, membrane wings.
+           Parts: body, neck/head, jaw, wings L/R, four legs, three tail segments; origins at their joints.
 Bodies are sculpted: overlapping lofted tubes and blobs, merged by a voxel remesh, then decimated to budget.
-Run: blender -b --factory-startup --python-exit-code 1 --python tools/blender_creature_kit.py -- [golem|mounts|stag|all]
+knight/drake stone is remeshed and displaced by a Voronoi crackle (cracks, scales), Iron/Gold get a Bevel modifier;
+each exported object stays under 10k tris and anything built below the ground is clamped to z 0.
+Run: blender -b --factory-startup --python-exit-code 1 --python tools/blender_creature_kit.py -- [golem|mounts|stag|knight|drake|all] [noexport]
 Units: 1 = 1 stud, Z up, front +Y, origin at the base centre (golem parts: at their joint). Mesh names <Asset>_<Suffix>."""
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, Matrix, Euler, noise
@@ -138,8 +144,8 @@ def ray(bvh, o, d, off=0.0):
     return None if hit is None else hit - d * off
 
 
-def crack(a, s, host, p0, p1, nrm, seed, r=0.4, zig=0.9, branches=1):
-    """Glowing zigzag seam laid onto the host surface (rays along -nrm), with short side forks."""
+def crack(a, s, host, p0, p1, nrm, seed, r=0.4, zig=0.9, branches=1, off=None):
+    """Glowing zigzag seam laid onto the host surface (rays along -nrm), with short side forks; off lifts it along nrm."""
     bvh = BVHTree.FromBMesh(a.bm(host))
     rng = random.Random(seed)
     p0, p1, nrm = V(p0), V(p1), V(nrm).normalized()
@@ -150,7 +156,7 @@ def crack(a, s, host, p0, p1, nrm, seed, r=0.4, zig=0.9, branches=1):
         out = []
         for i in range(n + 1):
             q = q0.lerp(q1, i / n) + e * (rng.uniform(-amp, amp) if 0 < i < n else 0)
-            h = ray(bvh, q + nrm * 6, -nrm, -r * 0.2)
+            h = ray(bvh, q + nrm * 6, -nrm, -r * 0.2 if off is None else off)
             if h is not None and (not out or (h - out[-1]).length > 0.2):
                 out.append(h)
         return out
@@ -193,6 +199,35 @@ def remesh(o, voxel, smooth=1):
     bm.to_mesh(me)
     bm.free()
     print(f"REMESH {o.name}: {bk.tris(o)} tris")
+
+
+def vein(a, host, p0, p1, nrm, seed, r=0.3, zig=0.5, branches=1):
+    """Dark corruption vein on the host surface with a thin glowing core riding on it (same seed, same zigzag)."""
+    crack(a, "Basalt", host, p0, p1, nrm, seed, r=r, zig=zig, branches=branches)
+    crack(a, "Lava", host, p0, p1, nrm, seed, r=r * 0.4, zig=zig, branches=branches, off=r * 0.6)
+
+
+def bake(o, *mods):
+    """Applies a modifier stack [(type, {attr: value})] to o's mesh, keeping its name and material."""
+    for kind, kw in mods:
+        m = o.modifiers.new(kind, kind)
+        for k, v in kw.items():
+            setattr(m, k, v)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    o.modifiers.clear()
+    old, name = o.data, o.data.name
+    o.data = me
+    bpy.data.meshes.remove(old)
+    me.name = name
+    if not me.materials:
+        me.materials.append(material(name.rsplit("_", 1)[1]))
+
+
+def floor(o):
+    """Clamps anything built below the ground (soles, the planted sword tip, claws) to world z 0."""
+    for v in o.data.vertices:
+        if v.co.z + o.location.z < 0:
+            v.co.z = -o.location.z
 
 
 # ------------------------------------------------------------------ quadruped body (horse and stag share it)
@@ -628,8 +663,301 @@ GOLEM = [("CreatureGolemTorso", golem_torso), ("CreatureGolemHead", golem_head),
          ("CreatureGolemLowerArmL", lambda a: golem_lower_arm(a, -1)), ("CreatureGolemLowerArmR", lambda a: golem_lower_arm(a, 1)),
          ("CreatureGolemLegL", lambda a: golem_leg(a, -1)), ("CreatureGolemLegR", lambda a: golem_leg(a, 1)),
          ("CreatureGolemHammer", golem_hammer)]
+
+
+# ------------------------------------------------------------------ corrupted stone sentinel knight, one asset per part
+KNIGHT_JOINTS = {  # joint pivots in Blender coordinates (front +Y); Roblox = (x, z, -y). Sword/Shield: the hand grips.
+    "CreatureKnightTorso": (0, 0, 11.6), "CreatureKnightHead": (0, 0.2, 18.6),
+    "CreatureKnightUpperArmL": (-4.4, 0, 17.0), "CreatureKnightUpperArmR": (4.4, 0, 17.0),
+    "CreatureKnightLowerArmL": (-4.9, 0.2, 12.6), "CreatureKnightLowerArmR": (4.9, 0.2, 12.6),
+    "CreatureKnightLegL": (-2.0, 0, 11.0), "CreatureKnightLegR": (2.0, 0, 11.0),
+    "CreatureKnightSword": (5.0, 0.9, 8.4), "CreatureKnightShield": (-5.0, 0.7, 8.6)}
+
+
+def knight_torso(a):
+    blob(a, "Rock", (0, 0, 11.9), 3.0, 2.2, 1.7, j=0.08, seed=1)
+    loft(a, "Rock", [(0, 0, 11.4), (0, 0.1, 13.2), (0, 0.15, 15.0)], [2.7, 2.5, 2.7], [1.9, 1.8, 2.0], segs=14)
+    hewn(a, "DarkStone", (0, 0.2, 16.0), (6.4, 4.6, 4.4), taper=1.2, jit=0.04, seed=2, bev=0.2)
+    loft(a, "DarkStone", [(0, 2.45, 13.9), (0, 2.7, 15.6), (0, 2.85, 17.7)], [0.5, 0.55, 0.45], [0.35, 0.4, 0.3], segs=8)
+    for z, r in ((13.3, 2.75), (12.45, 2.95), (11.6, 3.1)):  # fauld lames
+        band(a, "DarkStone", (0, 0.1, z), r, 0.95, 0.4, segs=12, sy=0.8, bev=0.06)
+    for sx in (-1, 1):  # tassets over the thighs
+        hewn(a, "DarkStone", (sx * 1.85, 1.95, 10.4), (2.3, 0.45, 2.6), rot=(RAD(12), 0, sx * RAD(-20)), taper=1.1, jit=0.04,
+             seed=3 + sx)
+    hewn(a, "DarkStone", (0, -2.05, 11.4), (4.4, 0.45, 2.2), rot=(RAD(-10), 0, 0), jit=0.04, seed=6)  # culet
+    band(a, "DarkStone", (0, 0, 18.4), 1.45, 0.9, 0.45, segs=12)  # gorget
+    band(a, "Basalt", (0, 2.75, 16.5), 0.75, 0.45, 0.32, segs=10, rot=Matrix.Rotation(-PI / 2, 3, 'X'))
+    a.ico("Lava", (0, 2.85, 16.5), 0.78, subdiv=1, scale=(1, 0.55, 1), jitter=0.08, seed=5)  # corrupted heart
+    vein(a, "DarkStone", (0.6, 3, 16.0), (2.7, 3, 13.9), (0, 1, 0), 101, r=0.24, zig=0.45)
+    vein(a, "DarkStone", (-0.6, 3, 16.9), (-3.1, 3, 18.0), (0, 1, 0), 102, r=0.22, zig=0.45)
+    vein(a, "DarkStone", (-0.3, 3, 15.8), (-1.4, 3, 12.4), (0, 1, 0), 103, r=0.2, zig=0.4)
+    vein(a, "DarkStone", (-2.2, -3, 17.6), (1.8, -3, 13.4), (0, -1, 0), 104, r=0.24, zig=0.5)
+
+
+def knight_head(a):
+    loft(a, "DarkStone", [(0, 0.2, 18.75), (0, 0.22, 19.7), (0, 0.2, 20.8), (0, 0.15, 21.6), (0, 0.1, 22.0)],
+         [1.2, 1.32, 1.34, 1.14, 0.6], [1.4, 1.52, 1.52, 1.3, 0.7], segs=16)  # great helm
+    hewn(a, "DarkStone", (0, 1.75, 20.3), (2.3, 0.55, 2.0), rot=(RAD(6), 0, 0), taper=0.92, jit=0.03, seed=11, bev=0.2)
+    loft(a, "DarkStone", [(0, 1.3, 21.75), (0, 0.4, 22.3), (0, -0.7, 22.25), (0, -1.45, 21.5)], [0.22, 0.28, 0.27, 0.18],
+         [0.25, 0.4, 0.35, 0.2], segs=8)  # crest
+    for sx in (-1, 1):
+        loft(a, "Lava", [(sx * 0.15, 2.03, 20.55), (sx * 0.85, 1.98, 20.8)], [0.1, 0.09], [0.1, 0.08], segs=6, k=1)  # eye slits
+        loft(a, "Basalt", [(sx * 1.0, 0.2, 21.0), (sx * 1.65, -0.2, 21.55), (sx * 2.05, -0.95, 22.25), (sx * 2.0, -1.8, 22.6)],
+             [0.32, 0.25, 0.15, 0.04], segs=8)  # corrupted horns
+    vein(a, "DarkStone", (-0.5, 2.3, 21.5), (-1.05, 1.6, 19.1), (-0.35, 1, 0), 111, r=0.16, zig=0.25, branches=0)
+
+
+def knight_upper_arm(a, sx):
+    loft(a, "Rock", [(sx * 4.4, 0, 17.4), (sx * 4.6, 0.05, 15.0), (sx * 4.85, 0.15, 12.9)], [1.1, 0.95, 0.9], segs=12)
+    loft(a, "DarkStone", [(sx * 4.6, 0.05, 15.9), (sx * 4.75, 0.1, 14.6), (sx * 4.88, 0.15, 13.4)], [1.25, 1.2, 1.12], segs=12)
+    for i in range(3):  # pauldron: three stacked lames sloping outward
+        blob(a, "DarkStone", (sx * (4.6 + 0.18 * i), -0.05, 18.0 - 0.75 * i), 1.75 + 0.08 * i, 1.9 + 0.1 * i, 0.85,
+             rot=(0, sx * RAD(24 + 9 * i), 0), j=0.04, seed=20 + i + 5 * sx, flat=0.5)
+    vein(a, "DarkStone", (sx * 5.6, -1.2, 18.6), (sx * 6.4, 0.9, 16.4), (sx, 0, 0.4), 120 + sx, r=0.2, zig=0.4)
+
+
+def knight_lower_arm(a, sx):
+    blob(a, "DarkStone", (sx * 5.0, -0.15, 12.6), 1.1, 1.05, 0.95, j=0.05, seed=30 + sx)  # couter
+    blob(a, "DarkStone", (sx * 5.75, -0.3, 12.6), 0.45, 0.85, 0.75, j=0.05, seed=32 + sx)
+    loft(a, "Rock", [(sx * 4.95, 0.2, 12.4), (sx * 5.0, 0.4, 10.6), (sx * 5.0, 0.6, 9.2)], [0.85, 0.75, 0.68], segs=12)
+    loft(a, "DarkStone", [(sx * 4.97, 0.3, 11.8), (sx * 5.0, 0.48, 10.4), (sx * 5.02, 0.6, 9.5)], [1.0, 1.05, 1.22], segs=12)
+    hewn(a, "DarkStone", (sx * 5.0, 0.75, 8.55), (1.35, 1.6, 1.45), taper=1.05, jit=0.05, seed=34 + sx, bev=0.25)  # fist
+
+
+def knight_leg(a, sx):
+    loft(a, "Rock", [(sx * 2.0, 0, 11.3), (sx * 2.12, 0.1, 8.6), (sx * 2.25, 0.2, 6.2)], [1.4, 1.2, 1.0], [1.45, 1.25, 1.05], segs=12)
+    loft(a, "DarkStone", [(sx * 2.04, 0.12, 10.2), (sx * 2.15, 0.22, 8.4), (sx * 2.24, 0.3, 7.0)], [1.55, 1.42, 1.25], segs=12)
+    blob(a, "DarkStone", (sx * 2.26, 0.7, 6.25), 1.05, 0.85, 1.0, j=0.05, seed=40 + sx)  # poleyn
+    blob(a, "DarkStone", (sx * 2.95, 0.45, 6.3), 0.4, 0.75, 0.8, j=0.05, seed=42 + sx)
+    loft(a, "Rock", [(sx * 2.25, 0.2, 6.3), (sx * 2.33, 0.05, 3.5), (sx * 2.38, 0.0, 1.3)], [1.0, 0.88, 0.8], segs=12)
+    loft(a, "DarkStone", [(sx * 2.28, 0.2, 5.6), (sx * 2.33, 0.1, 3.4), (sx * 2.38, 0.05, 1.5)], [1.18, 1.1, 1.0],
+         [1.25, 1.12, 1.0], segs=12)  # greave
+    loft(a, "DarkStone", [(sx * 2.4, -1.0, 0.62), (sx * 2.42, 0.3, 0.66), (sx * 2.45, 1.4, 0.55), (sx * 2.45, 2.25, 0.4)],
+         [0.95, 1.02, 0.95, 0.7], [0.85, 0.88, 0.68, 0.45], segs=12)  # sabaton, sole clamped flat at z 0
+    vein(a, "DarkStone", (sx * 2.5, 2, 10.0), (sx * 2.2, 2, 7.6), (0, 1, 0), 140 + sx, r=0.2, zig=0.4)
+
+
+def knight_sword(a):
+    """Greatsword held in the right fist, blade angled forward with its point planted in the ground."""
+    G = V(KNIGHT_JOINTS["CreatureKnightSword"])
+    d = V((0.07, 0.42, -0.9)).normalized()
+    sd = d.cross(Z).normalized()
+    u = d.cross(sd)  # the loft frame: blade width along sd, thickness along u
+    tip = (G.z + 0.1) / -d.z
+    T, H = [1.3, 2.6, 5.5, 8.5, tip], [0.16, 0.15, 0.12, 0.09, 0.03]
+    loft(a, "Iron", [G + d * t for t in T], [0.72, 0.7, 0.6, 0.4, 0.1], H, segs=4)  # diamond section
+    for e in (-1, 1):  # molten runnel down both faces
+        ts = [1.9, 4.0, 6.5, 8.6]
+        loft(a, "Lava", [G + d * t + u * e * h * 0.85 for t, h in zip(ts, (0.155, 0.135, 0.11, 0.087))],
+             [0.11, 0.1, 0.08, 0.04], [0.04] * 4, segs=6, k=2)
+    g = G + d * 1.15
+    loft(a, "Gold", [g - sd * 1.9 + d * 0.45, g - sd * 1.3 + d * 0.1, g, g + sd * 1.3 + d * 0.1, g + sd * 1.9 + d * 0.45],
+         [0.16, 0.24, 0.3, 0.24, 0.16], [0.2, 0.26, 0.32, 0.26, 0.2], segs=8)  # crossguard
+    loft(a, "Cloth", [G - d * 1.55, G - d * 0.4, G + d * 0.9], [0.22, 0.25, 0.23], segs=8)  # grip
+    lathe(a, "Gold", [(0, 0), (0.3, 0), (0.5, 0.18), (0.52, 0.4), (0.35, 0.62), (0, 0.66)], G - d * 1.55, segs=10, rot=aim(-d))
+    a.ico("Lava", g - u * 0.3, 0.2, subdiv=1, seed=7)
+    a.ico("Lava", G - d * 2.22, 0.2, subdiv=1, seed=8)
+
+
+def knight_shield(a):
+    """Curved stone tower shield on the left fist: built flat in its own frame (x across, y out, z up), then bent and placed."""
+    S = V(KNIGHT_JOINTS["CreatureKnightShield"])
+    n = V((-0.45, 0.89, 0)).normalized()
+    xa = n.cross(Z).normalized()
+    C, M = S + n * 1.45 - Z * 0.4, Matrix((xa, n, Z)).transposed()
+    zs, ws = [-6.0, -4.6, -1.5, 2.0, 4.9, 5.85], [0.7, 2.1, 2.65, 2.75, 2.65, 2.0]
+    loft(a, "DarkStone", [(0, 0, z) for z in zs], ws, [0.45] * 6, segs=12)
+    P, W = bk.catmull([V((0, 0, z)) for z in zs], ws, 2)
+    loop(a, "Iron", [V((w, 0, p.z)) for p, w in zip(P, W)] + [V((-w, 0, p.z)) for p, w in zip(P[::-1], W[::-1])], 0.42)
+    face = lambda x: 0.45 * math.sqrt(max(0.0, 1 - (x / 2.75) ** 2))  # noqa: E731  lens front at height 1.0
+    loft(a, "Gold", [(0, 0.42, z) for z in (-5.0, 0, 5.3)], [0.3] * 3, [0.12] * 3, segs=8)
+    loft(a, "Gold", [(x, face(x) - 0.02, 1.0) for x in (-2.5, -1.7, -0.85, 0, 0.85, 1.7, 2.5)], [0.12] * 7, [0.3] * 7, segs=8)
+    lathe(a, "Gold", [(0, 0), (1.15, 0), (1.05, 0.22), (0.35, 0.62), (0, 0.68)], V((0, 0.3, 1.0)), segs=4,
+          rot=Matrix.Rotation(-PI / 2, 3, 'X'), bev=0.04)  # diamond boss
+    a.ico("Lava", (0, 1.0, 1.0), 0.3, subdiv=1, jitter=0.05, seed=9)
+    for p0, p1, sd in (((-1.6, 0, 4.2), (-0.6, 0, 1.8), 150), ((1.2, 0, -0.5), (2.0, 0, -4.2), 151),
+                       ((-0.8, 0, -1.0), (-1.8, 0, -4.6), 152), ((0.7, 0, 4.6), (1.9, 0, 2.6), 153)):
+        vein(a, "DarkStone", p0, p1, (0, 1, 0), sd, r=0.22, zig=0.5)
+    for bm in a.parts.values():
+        for v in bm.verts:
+            v.co = C + M @ V((v.co.x, v.co.y - v.co.x ** 2 / 14, v.co.z))
+    loft(a, "Iron", [S - Z * 1.2 + n * 1.15, S - Z * 1.2 + n * 0.15, S + Z * 1.2 + n * 0.15, S + Z * 1.2 + n * 1.15],
+         [0.17] * 4, segs=6, k=1)  # grip bar through the fist
+
+
+KNIGHT = [("CreatureKnightTorso", knight_torso), ("CreatureKnightHead", knight_head),
+          ("CreatureKnightUpperArmL", lambda a: knight_upper_arm(a, -1)), ("CreatureKnightUpperArmR", lambda a: knight_upper_arm(a, 1)),
+          ("CreatureKnightLowerArmL", lambda a: knight_lower_arm(a, -1)), ("CreatureKnightLowerArmR", lambda a: knight_lower_arm(a, 1)),
+          ("CreatureKnightLegL", lambda a: knight_leg(a, -1)), ("CreatureKnightLegR", lambda a: knight_leg(a, 1)),
+          ("CreatureKnightSword", knight_sword), ("CreatureKnightShield", knight_shield)]
+
+
+# ------------------------------------------------------------------ volcanic obsidian drake, one asset per part
+DRAKE_JOINTS = {  # joint pivots in Blender coordinates (front +Y); Roblox = (x, z, -y)
+    "CreatureDrakeBody": (0, -2, 12), "CreatureDrakeNeckHead": (0, 10.5, 13.5), "CreatureDrakeJaw": (0, 20.6, 20.6),
+    "CreatureDrakeWingL": (-3.0, 5.0, 16.8), "CreatureDrakeWingR": (3.0, 5.0, 16.8),
+    "CreatureDrakeLegFL": (-4.6, 7.0, 11.0), "CreatureDrakeLegFR": (4.6, 7.0, 11.0),
+    "CreatureDrakeLegHL": (-4.8, -9.0, 11.2), "CreatureDrakeLegHR": (4.8, -9.0, 11.2),
+    "CreatureDrakeTail1": (0, -12.5, 11.8), "CreatureDrakeTail2": (1.2, -24.0, 7.6), "CreatureDrakeTail3": (2.2, -34.5, 2.6)}
+DRAKE_T = [(-14, 11.6, 2.6, 2.6), (-11.5, 11.9, 3.8, 3.8), (-8.5, 12.2, 4.6, 4.6), (-4, 12.3, 5.2, 5.0), (0.5, 12.4, 5.4, 5.2),
+           (4.5, 12.8, 5.0, 5.0), (8, 13.2, 4.2, 4.4), (10.8, 13.6, 3.0, 3.2), (12, 13.8, 2.5, 2.7)]  # (y, z, half w, half h)
+DRAKE_HEAD = [(19.4, 22.4, 2.1, 1.9), (21.5, 22.5, 2.2, 1.7), (24.0, 21.6, 1.7, 1.2), (26.5, 21.0, 1.35, 0.95), (28.2, 20.6, 1.0, 0.7)]
+DRAKE_JAW = [(20.3, 20.7, 1.85, 0.95), (22.5, 20.05, 1.7, 0.75), (25.0, 19.6, 1.25, 0.55), (27.4, 19.5, 0.8, 0.4)]
+
+
+def spine(T, y):
+    """(z, half width, half height) of a (y, z, w, h) section table at y."""
+    z, w = interp([(t[0], t[1], t[2]) for t in T], y)
+    return z, w, interp([(t[0], t[3], 0) for t in T], y)[0]
+
+
+def spike(a, base, d, h, r):
+    lathe(a, "Iron", [(0, 0), (r, 0), (r * 0.8, h * 0.35), (r * 0.15, h), (0, h)], base, segs=6, rot=aim(d))
+
+
+def drake_body(a):
+    T = DRAKE_T
+    loft(a, "Basalt", [(0, y, z) for y, z, w, h in T], [t[2] for t in T], [t[3] for t in T], segs=18, k=3)
+    for sx in (-1, 1):
+        blob(a, "Basalt", (sx * 4.3, 6.8, 12.8), 2.2, 3.0, 3.3, j=0.08, seed=1 + sx)  # shoulders
+        blob(a, "Basalt", (sx * 4.4, -8.8, 12.6), 2.4, 3.8, 3.8, j=0.08, seed=3 + sx)  # haunches
+    for i in range(9):  # belly plates
+        y = -10 + i * 2.2
+        z, w, h = spine(T, y)
+        blob(a, "Basalt", (0, y, z - h + 0.25), w * 0.55, 1.0, 0.5, j=0.05, seed=10 + i)
+    for i in range(9):  # dorsal spikes swept back
+        y = 9 - i * 2.6
+        z, w, h = spine(T, y)
+        spike(a, V((0, y, z + h - 0.35)), V((0, -0.55, 1)), 1.6 + 1.0 * math.sin(PI * (i + 0.5) / 9), 0.62)
+    for sx in (-1, 1):
+        crack(a, "Lava", "Basalt", (sx * 7, 3.5, 14.5), (sx * 7, -5.5, 10.0), (sx, 0, 0), 200 + sx, r=0.36)
+        crack(a, "Lava", "Basalt", (sx * 7, -6.5, 15.0), (sx * 7, -11.0, 11.0), (sx, 0, 0), 210 + sx, r=0.3)
+    crack(a, "Lava", "Basalt", (1.8, 6, 19), (1.2, -6, 19), (0, 0, 1), 220, r=0.32)
+
+
+def drake_neckhead(a):
+    NK = [(9.5, 13.0, 3.0, 3.2), (12.5, 15.0, 2.6, 2.8), (15.5, 17.8, 2.2, 2.3), (18.3, 20.4, 1.9, 2.0), (20.3, 22.0, 1.85, 1.95)]
+    loft(a, "Basalt", [(0, y, z) for y, z, w, h in NK], [t[2] for t in NK], [t[3] for t in NK], segs=16, k=3)
+    HD = DRAKE_HEAD
+    loft(a, "Basalt", [(0, y, z) for y, z, w, h in HD], [t[2] for t in HD], [t[3] for t in HD], segs=16, k=3)
+    for y, z, w, h in NK[1:]:
+        spike(a, V((0, y, z + h - 0.3)), V((0, -0.7, 1)), 1.3, 0.45)
+    for sx in (-1, 1):
+        blob(a, "Basalt", (sx * 1.35, 22.4, 23.6), 0.85, 1.7, 0.55, rot=(RAD(-12), 0, sx * RAD(12)), j=0.05, seed=30 + sx)  # brow
+        loft(a, "Iron", [(sx * 1.1, 20.4, 23.4), (sx * 1.8, 18.6, 24.7), (sx * 2.25, 16.4, 25.4), (sx * 2.35, 14.3, 25.2)],
+             [0.62, 0.45, 0.26, 0.05], segs=12)  # horns
+        loft(a, "Iron", [(sx * 1.7, 20.3, 22.0), (sx * 2.7, 18.8, 22.3), (sx * 3.2, 17.2, 21.8)], [0.4, 0.24, 0.04], segs=12)
+        spike(a, V((sx * 1.9, 20.6, 21.3)), V((sx * 0.6, -1, -0.1)), 1.4, 0.3)  # cheek spur
+        for i in range(6):  # upper teeth
+            y = 22.6 + i * 1.0
+            z, w, h = spine(HD, y)
+            lathe(a, "Marble", [(0, 0), (0.17, 0), (0.12, 0.25), (0, 0.6 + 0.12 * (i % 2))], V((sx * w * 0.72, y, z - h * 0.55)),
+                  segs=5, rot=aim(V((0, 0.15, -1))))
+        crack(a, "Lava", "Basalt", (sx * 4, 17, 20.5), (sx * 4, 11.5, 13.5), (sx, 0, 0), 230 + sx, r=0.3)
+    bvh = BVHTree.FromBMesh(a.bm("Basalt"))
+    for sx in (-1, 1):
+        e = ray(bvh, (sx * 6, 23.3, 22.75), (-sx, 0, 0))
+        if e is not None:
+            blob(a, "Lava", e, 0.3, 0.6, 0.26, j=0.0)  # eye
+        e = ray(bvh, (sx * 0.5, 27.7, 30), (0, 0, -1))
+        if e is not None:
+            blob(a, "Lava", e, 0.2, 0.32, 0.14, j=0.0)  # nostril
+    blob(a, "Lava", (0, 24.3, 19.95), 1.1, 3.2, 0.55, j=0.04, seed=3)  # furnace glow in the open mouth
+
+
+def drake_jaw(a):
+    J = V(DRAKE_JOINTS["CreatureDrakeJaw"])
+    JD = DRAKE_JAW
+    loft(a, "Basalt", [(0, y, z) for y, z, w, h in JD], [t[2] for t in JD], [t[3] for t in JD], segs=14, k=3)
+    for sx in (-1, 1):
+        for i in range(5):  # lower teeth
+            y = 22.9 + i * 1.0
+            z, w, h = spine(JD, y)
+            lathe(a, "Marble", [(0, 0), (0.15, 0), (0.1, 0.2), (0, 0.5)], V((sx * w * 0.68, y, z + h * 0.5)), segs=5,
+                  rot=aim(V((0, 0.15, 1))))
+    R = Matrix.Rotation(RAD(-10), 3, 'X')  # opened 10 degrees about the hinge
+    for bm in a.parts.values():
+        for v in bm.verts:
+            v.co = J + R @ (v.co - J)
+
+
+def drake_leg(a, sx, front):
+    if front:
+        S, E, W, F = V((sx * 4.7, 7, 11.2)), V((sx * 5.5, 5.2, 6.4)), V((sx * 5.4, 7.6, 2.4)), V((sx * 5.5, 8.6, 0.9))
+        rr = [2.6, 2.5, 2.1, 1.7, 1.4, 1.2, 1.1]
+    else:
+        S, E, W, F = V((sx * 4.9, -9, 11.6)), V((sx * 5.7, -5.8, 6.8)), V((sx * 5.6, -10.4, 3.6)), V((sx * 5.6, -9.2, 0.9))
+        rr = [3.1, 3.0, 2.7, 2.1, 1.7, 1.3, 1.15]
+    loft(a, "Basalt", [S + Z * 1.2, S, S.lerp(E, 0.5), E, E.lerp(W, 0.5), W, F], rr, segs=14, k=2)
+    blob(a, "Basalt", F + V((0, 0.5, -0.05)), 1.25, 1.7, 0.85, j=0.06, seed=50 + int(front))  # foot
+    for dx in (-0.75, 0, 0.75):  # three toes with iron claws touching the ground
+        b = F + V((dx, 0.9, -0.25))
+        tip = b + V((dx * 0.8, 1.7 - abs(dx) * 0.4, -0.15))
+        loft(a, "Basalt", [b, b.lerp(tip, 0.55) + Z * 0.12, tip], [0.52, 0.46, 0.42], [0.48, 0.42, 0.4], segs=10)
+        cd = (tip - b).normalized()
+        lathe(a, "Iron", [(0, 0), (0.32, 0), (0.22, 0.4), (0, 1.0)], tip - cd * 0.15, segs=6, rot=aim(cd - Z * 0.9))
+    spike(a, E - V((0, 0.6, 0)), V((sx * 0.3, -1, 0.2)), 1.3, 0.4)  # elbow / knee spur
+    crack(a, "Lava", "Basalt", S + V((sx * 4, 0, -1.5)), E.lerp(W, 0.3) + V((sx * 4, 0, 0)), (sx, 0, 0), 240 + sx + 3 * int(front),
+          r=0.26, branches=0)
+
+
+def drake_tail(a, pts, ws, seed, spade=False):
+    loft(a, "Basalt", pts, ws, segs=14, k=3)
+    P = [V(p) for p in pts]
+    for i in range(len(P) - 1):  # spikes along the top
+        c, w = P[i].lerp(P[i + 1], 0.5), (ws[i] + ws[i + 1]) / 2
+        spike(a, c + Z * w * 0.75, Z - (P[i + 1] - P[i]).normalized() * 0.6, w * 0.95, w * 0.3)
+    for sx in (-1, 1):  # one short crack per side, staggered so they never read as a stripe
+        t0 = 0.1 if sx < 0 else 0.4
+        crack(a, "Lava", "Basalt", P[0].lerp(P[-1], t0) + V((sx * 4, 0, 0.3)), P[0].lerp(P[-1], t0 + 0.45) + V((sx * 4, 0, -0.2)),
+              (sx, 0, 0), seed + sx, r=0.24, zig=ws[0] * 0.45, branches=1)
+    if spade:
+        e, d = P[-1], (P[-1] - P[-2]).normalized()
+        loft(a, "Iron", [e - d * 0.4, e + d * 0.6, e + d * 1.7, e + d * 2.6], [0.35, 1.15, 0.85, 0.06], [0.22, 0.3, 0.22, 0.04], segs=4)
+
+
+def drake_wing(a, sx):
+    """Raised wing: iron-boned arm and three fingers, a scalloped, billowing membrane between the fingers, arm and flank."""
+    R, E, W = V((sx * 3, 5, 16.8)), V((sx * 9.5, 3, 23.5)), V((sx * 15.5, 5, 29))
+    F = [V((sx * 27.5, 0.5, 27)), V((sx * 25, -5.5, 20.5)), V((sx * 19.5, -8.5, 15.5))]
+    F4, B = V((sx * 11.5, -8, 14.5)), V((sx * 3.6, -6.5, 15))
+    loft(a, "Iron", [R - V((sx * 0.6, 0, 0.4)), R, E, W, W + (W - E).normalized() * 0.6], [0.95, 0.9, 0.72, 0.6, 0.5], segs=12)
+    for f in F:
+        loft(a, "Iron", [W, W.lerp(f, 0.5), f], [0.5, 0.3, 0.1], segs=12)
+    spike(a, W + (W - E).normalized() * 0.4, (W - E).normalized() + Z * 0.3, 1.6, 0.4)  # wrist claw
+    ribs = [(W, F[0]), (W, F[1]), (W, F[2]), (E, F4), (R, B)]
+    nw = (E - R).cross(F[2] - R).normalized() * sx  # one billow direction, mirrored between the wings
+    m, nt, rows = 8, 12, []
+    for k in range(len(ribs) - 1):
+        (s0, e0), (s1, e1) = ribs[k], ribs[k + 1]
+        for i in range(m + (k == len(ribs) - 2)):
+            u = i / m
+            s = s0.lerp(s1, u)
+            e = s + (e0.lerp(e1, u) - s) * (1 - 0.22 * math.sin(PI * u))  # scalloped trailing edge
+            rows.append([s.lerp(e, 0.03 + 0.97 * t / nt) + nw * 0.9 * math.sin(PI * u) * math.sin(PI * t / nt) for t in range(nt + 1)])
+    bm = a.bm("Cloth")
+    vs = [[bm.verts.new(p) for p in r] for r in rows]
+    fs = [bm.faces.new((vs[i][j], vs[i][j + 1], vs[i + 1][j + 1], vs[i + 1][j])) for i in range(len(vs) - 1) for j in range(nt)]
+    bmesh.ops.recalc_face_normals(bm, faces=fs)
+    bmesh.ops.solidify(bm, geom=fs, thickness=0.18)
+    fix(a, "Cloth")
+
+
+DRAKE = [("CreatureDrakeBody", drake_body), ("CreatureDrakeNeckHead", drake_neckhead), ("CreatureDrakeJaw", drake_jaw),
+         ("CreatureDrakeWingL", lambda a: drake_wing(a, -1)), ("CreatureDrakeWingR", lambda a: drake_wing(a, 1)),
+         ("CreatureDrakeLegFL", lambda a: drake_leg(a, -1, True)), ("CreatureDrakeLegFR", lambda a: drake_leg(a, 1, True)),
+         ("CreatureDrakeLegHL", lambda a: drake_leg(a, -1, False)), ("CreatureDrakeLegHR", lambda a: drake_leg(a, 1, False)),
+         ("CreatureDrakeTail1", lambda a: drake_tail(a, [(0, -11.5, 11.9), (0, -15, 11.3), (0, -19, 10.0), (0, -23, 8.3), (0, -24.6, 7.5)],
+                                                     [2.6, 2.3, 1.95, 1.6, 1.5], 250)),
+         ("CreatureDrakeTail2", lambda a: drake_tail(a, [(1.0, -23.2, 8.0), (1.8, -27, 6.6), (2.4, -31, 4.8), (2.3, -34, 3.0),
+                                                         (2.2, -35.2, 2.5)], [1.55, 1.32, 1.08, 0.88, 0.82], 260)),
+         ("CreatureDrakeTail3", lambda a: drake_tail(a, [(2.25, -34, 2.6), (1.6, -37, 1.1), (0.6, -39.5, 0.6), (-0.4, -41.2, 0.45)],
+                                                     [0.86, 0.62, 0.45, 0.32], 270, spade=True))]
 SOFT = {"LeafDark", "Canvas", "Paper", "Bark", "Marble", "ClothBlue", "Cloth", "Water"}  # smooth-shaded, budgeted
 VOXEL = {"Canvas": 0.075, "Paper": 0.075, "Water": 0.055}  # voxel size per coat material
+HARD, CAP = {"Iron", "Gold"}, 10000  # bevelled metal; tri cap per exported object (knight, drake)
+RIGS = {"knight": (KNIGHT, KNIGHT_JOINTS, {"DarkStone", "Rock"}, (1.6, 2.5, 0.25)),  # stone, crackle (size, intensity, depth)
+        "drake": (DRAKE, DRAKE_JOINTS, {"Basalt"}, (1.8, 1.4, 0.4))}
 
 
 # ------------------------------------------------------------------ build, report, render
@@ -640,6 +968,33 @@ def finish(a, coat=None):
             remesh(o, VOXEL[coat])
     return (bk.polish([o for o in got if o.name.rsplit("_", 1)[1] in SOFT], organic=True) +
             bk.polish([o for o in got if o.name.rsplit("_", 1)[1] not in SOFT], organic=False))
+
+
+def finish_gated(a, stone, size, intensity, depth):
+    """Stone: voxel remesh, smooth, then a Voronoi crackle pushed inward (plates stay, cracks cut in), budget by area.
+    Iron/Gold: Bevel modifier on edges over 40 degrees. Everything gets polish (Weighted Normals) and is clamped to z 0."""
+    got = a.finish()
+    t = bpy.data.textures.get("Crackle") or bpy.data.textures.new("Crackle", 'VORONOI')
+    t.noise_scale, t.noise_intensity, t.weight_1, t.weight_2 = size, intensity, -1.0, 1.0
+    org, hard = [], []
+    for o in got:
+        s = o.name.rsplit("_", 1)[1]
+        if s in stone:
+            area = sum(p.area for p in o.data.polygons)
+            bake(o, ('REMESH', dict(mode='VOXEL', voxel_size=max(0.08, math.sqrt(2 * area / 60000)), adaptivity=0.0)),
+                 ('SMOOTH', dict(factor=0.5, iterations=1)),
+                 ('DISPLACE', dict(texture=t, strength=depth, mid_level=1.0, texture_coords='GLOBAL')))
+            bk.decimate(o, min(8000, max(1500, int(area * 40))))
+            org.append(o)
+        elif s in HARD:
+            bake(o, ('BEVEL', dict(limit_method='ANGLE', angle_limit=RAD(40), width=0.06, segments=2)))
+            hard.append(o)
+        else:
+            (org if s in SOFT else hard).append(o)
+    out = bk.polish(org, organic=True) + bk.polish(hard, organic=False)
+    for o in out:
+        floor(o)
+    return out
 
 
 def build(group):
@@ -661,6 +1016,16 @@ def build(group):
             horse(a, **kw)
             objs += finish(a, kw["coat"])
             origins[name] = 30 * i
+    elif group in RIGS:
+        parts, joints, stone, tex = RIGS[group]
+        for name, fn in parts:
+            a = Asset(name, (0, 0, 0))
+            fn(a)
+            j = V(joints[name])
+            pivot(a, j)
+            objs += finish_gated(a, stone, *tex)
+            origins[name] = (j.x, j.z, -j.y)
+            print(f"JOINT {name}: Roblox Vector3.new({j.x:g}, {j.z:g}, {-j.y:g})")
     else:
         a = Asset("CreatureSpiritStag", (0, 0, 0))
         stag(a)
@@ -688,23 +1053,34 @@ def report(group, objs, origins):
     mx = V((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     c = (mn + mx) / 2
     print(f'LUAU {group} ref="{ref.name}" centre=Vector3.new({c.x:.3f}, {c.z:.3f}, {-c.y:.3f}) origins=', origins)
+    big = max(objs, key=bk.tris)
+    ws = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+    print(f"MAXOBJ {big.name} {bk.tris(big)} tris; extent x {min(p.x for p in ws):.1f}..{max(p.x for p in ws):.1f} "
+          f"y {min(p.y for p in ws):.1f}..{max(p.y for p in ws):.1f} z {min(p.z for p in ws):.2f}..{max(p.z for p in ws):.1f}")
+    if group in RIGS:
+        over = [o.name for o in objs if bk.tris(o) > CAP]
+        if over:
+            print(f"FAIL over {CAP} tris: {over}")
+        fails += len(over)
     return fails
 
 
-GROUPS = ("golem", "mounts", "stag")
+GROUPS = ("golem", "mounts", "stag", "knight", "drake")
 
 
 def main():
-    grp = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "all"
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    grp = args[0] if args else "all"
     bad = 0
     for g in (GROUPS if grp == "all" else [grp]):
         reset()
         objs, origins = build(g)
         bad += report(g, objs, origins)
-        export_glb(objs, f"creature_{g}.glb")
+        if "noexport" not in args:
+            export_glb(objs, f"creature_{g}.glb")
         ground = bk.stage()
-        if g == "golem":
-            bk.shots("golem", objs, ground)
+        if g == "golem" or g in RIGS:
+            bk.shots(g, objs, ground)
         else:
             for n in origins:
                 bk.shots(n.replace("Creature", "").lower(), [o for o in objs if o.name.rsplit("_", 1)[0] == n], ground)
