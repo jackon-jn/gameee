@@ -20,7 +20,8 @@ def _lay(bm):
 
 def _fresh(bm):
     lay = _lay(bm)
-    return [v for v in bm.verts if v[lay] == 0]
+    dn = bm.verts.layers.int.get("done")  # verts already placed by Asset.box/cyl/ico/commit are not fresh
+    return [v for v in bm.verts if v[lay] == 0 and not (dn is not None and v[dn] == 1)]
 
 
 def _bevel(bm, verts, off, ang=0.35):

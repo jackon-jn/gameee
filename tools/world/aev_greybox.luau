@@ -10,6 +10,8 @@ local CS = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 -- a clone: Studio caches a required module, so the original would keep serving the layout from before an edit
 local L = require(ServerStorage:WaitForChild("WorldTools"):WaitForChild("aev_layout"):Clone() :: ModuleScript) :: any
+-- Blender kit models (tools/world/aev_assemble.luau); an asset without one keeps its greybox blocks
+local KIT = ServerStorage:FindFirstChild("AevKit")
 
 local OWNER = "jackon-jn"
 local C = Color3.fromRGB
@@ -160,7 +162,35 @@ local function rel(o: CFrame, x: number, y: number, z: number): CFrame
 	return o * CFrame.new(x, y, z)
 end
 
+-- A copy of the kit model `name` with its pivot (the asset's base centre, front = local -Z) at o, or nil when the
+-- asset has no kit yet and the caller builds its greybox.
+local function kit(parent: Instance, name: string, o: CFrame): Model?
+	local src = KIT and KIT:FindFirstChild(name)
+	if not (src and src:IsA("Model")) then
+		return nil
+	end
+	local m = src:Clone()
+	m:PivotTo(o)
+	for _, p in m:GetDescendants() do -- glass panes light up at night (Ambience NightGlow)
+		if p:IsA("BasePart") and p.Name == "Glass" then
+			tag(p, "NightGlow", { GlowColor = WARM })
+		end
+	end
+	m.Parent = parent
+	return m
+end
+
 -- Gable roof over a w (local X) by d (local Z) footprint, ridge along local X, eaves at baseY.
+-- A kit model whose Canvas cloth takes the given colour (market carts share one mesh, three canopy colours).
+local function tinted(parent: Instance, name: string, o: CFrame, color: Color3): boolean
+	local m = kit(parent, name, o)
+	local cloth = m and m:FindFirstChild("Canvas")
+	if cloth and cloth:IsA("BasePart") then
+		cloth.Color = color
+	end
+	return m ~= nil
+end
+
 local function roof(parent: Instance, o: CFrame, w: number, d: number, baseY: number, color: Color3, pitch: number?)
 	local oh = 2
 	local half = d / 2 + oh
@@ -179,6 +209,12 @@ local function roof(parent: Instance, o: CFrame, w: number, d: number, baseY: nu
 	)
 end
 
+-- Terrain grass blades poke through a kit's 1-stud floor: flatten the footprint and make it bare ground.
+local function bare(o: CFrame, w: number, d: number)
+	workspace.Terrain:FillBlock(rel(o, 0, 4, 0), V3(w + 2, 8, d + 2), Enum.Material.Air)
+	workspace.Terrain:FillBlock(rel(o, 0, -1.5, 0), V3(w + 2, 3, d + 2), Enum.Material.Ground)
+end
+
 -- A greybox building: sunk foundation, stone ground storey, optional timber upper storey, gable roof, door on the
 -- front (local -Z), warm windows that glow at night.
 local function building(
@@ -192,6 +228,12 @@ local function building(
 	roofColor: Color3
 ): Model
 	local m = model(parent, name)
+	if kit(m, name, o) then
+		bare(o, w, d)
+		-- Ground stays as an invisible part: tags and rune placements hang on it
+		hidden(block(m, "Ground", V3(w, h1, d), rel(o, 0, 1 + h1 / 2, 0), M.Limestone, IVORY))
+		return m
+	end
 	block(m, "Foundation", V3(w + 1, 7, d + 1), rel(o, 0, -2.5, 0), M.Cobblestone, DARK_STONE)
 	block(m, "Ground", V3(w, h1, d), rel(o, 0, 1 + h1 / 2, 0), M.Limestone, IVORY)
 	local top = 1 + h1
@@ -214,6 +256,9 @@ end
 
 local function lamp(parent: Instance, x: number, z: number)
 	local y = gy(x, z)
+	if kit(parent, "StreetLamp", CFrame.new(x, y, z)) then
+		return
+	end
 	cyl(parent, "LampPost", 0.6, 9, V3(x, y - 0.5, z), M.Metal, C(40, 38, 36))
 	local head = block(parent, "Lantern", V3(1.3, 1.6, 1.3), CFrame.new(x, y + 9.3, z), M.SmoothPlastic, WARM)
 	tag(head, "NightGlow", { GlowColor = WARM })
@@ -221,8 +266,10 @@ end
 
 local function brazier(parent: Instance, x: number, z: number, y: number?): BasePart
 	local base = y or gy(x, z)
-	cyl(parent, "BrazierStand", 1.4, 3.4, V3(x, base, z), M.Metal, C(50, 45, 40))
-	cyl(parent, "BrazierBowl", 3.2, 0.9, V3(x, base + 3.4, z), M.Metal, GOLD)
+	if not kit(parent, "Brazier", CFrame.new(x, base, z)) then
+		cyl(parent, "BrazierStand", 1.4, 3.4, V3(x, base, z), M.Metal, C(50, 45, 40))
+		cyl(parent, "BrazierBowl", 3.2, 0.9, V3(x, base + 3.4, z), M.Metal, GOLD)
+	end
 	local flame = ball(parent, "Flame", 2, V3(x, base + 4.9, z), M.Neon, C(255, 150, 60))
 	tag(flame, "NightGlow", { GlowColor = C(255, 160, 70) })
 	return flame
@@ -260,6 +307,9 @@ end
 
 local function signpost(parent: Instance, x: number, z: number, yaw: number)
 	local o = site(x, z, yaw)
+	if kit(parent, "SignPost", o) then
+		return
+	end
 	block(parent, "SignPost", V3(0.8, 9, 0.8), rel(o, 0, 3.5, 0), M.WoodPlanks, TIMBER)
 	block(parent, "SignBoardA", V3(5, 1.2, 0.3), rel(o, 2, 6.5, 0), M.WoodPlanks, C(140, 100, 60))
 	block(
@@ -295,43 +345,58 @@ local HY = L.HUB_Y
 
 do -- gazebo, narrator book, hub waystone
 	local g = folder(hub, "Gazebo")
-	for i, dia in { 27, 24, 21 } do
-		local p = block(
-			g,
-			"Dais" .. i,
-			V3(0.8, dia, dia),
-			CFrame.new(0, HY + 0.4 + (i - 1) * 0.8, 0) * CFrame.Angles(0, 0, math.pi / 2),
-			M.Marble,
-			IVORY
-		);
-		(p :: Part).Shape = Enum.PartType.Cylinder
-	end
 	local top = HY + 2.4
-	local tops = {}
-	for i = 0, 7 do
+	local centre = CFrame.new(0, HY, 0)
+	local function columnAt(i: number): Vector3
 		local a = math.rad(i * 45 + 22.5)
-		local at = V3(8.6 * math.sin(a), top, -8.6 * math.cos(a))
-		cyl(g, "Column", 1.8, 13, at, M.Marble, IVORY)
-		table.insert(tops, at + V3(0, 13.8, 0))
+		return V3(8.6 * math.sin(a), top, -8.6 * math.cos(a))
 	end
-	for i = 1, 8 do
-		beam(g, "Entablature", tops[i], tops[i % 8 + 1], 1.6, M.Metal, GOLD)
-	end
-	for _, dir in { V3(1, 0, 0), V3(0, 0, 1) } do -- two crossed gold arches
-		local last: Vector3? = nil
-		for s = 0, 10 do
-			local t = math.pi * s / 10
-			local p = V3(0, top + 13.8, 0) + dir * (8.6 * math.cos(t)) + V3(0, 7 * math.sin(t), 0)
-			if last then
-				beam(g, "Arch", last, p, 0.9, M.Metal, GOLD)
-			end
-			last = p
+	if not kit(g, "GazeboDais", centre) then
+		for i, dia in { 27, 24, 21 } do
+			local p = block(
+				g,
+				"Dais" .. i,
+				V3(0.8, dia, dia),
+				CFrame.new(0, HY + 0.4 + (i - 1) * 0.8, 0) * CFrame.Angles(0, 0, math.pi / 2),
+				M.Marble,
+				IVORY
+			);
+			(p :: Part).Shape = Enum.PartType.Cylinder
 		end
 	end
-	for i = 0, 3 do -- World-Tree banners on the entablature
-		local a = math.rad(i * 90 + 45)
-		local at = V3(9.4 * math.sin(a), top + 9.5, -9.4 * math.cos(a))
-		block(g, "Banner", V3(3, 7, 0.2), CFrame.lookAt(at, at * 2 - V3(0, at.Y, 0)), M.Fabric, BLUE)
+	if not kit(g, "GazeboColumns", centre) then
+		for i = 0, 7 do
+			cyl(g, "Column", 1.8, 13, columnAt(i), M.Marble, IVORY)
+		end
+	end
+	if not kit(g, "GazeboCrown", centre) then
+		for i = 0, 7 do
+			beam(
+				g,
+				"Entablature",
+				columnAt(i) + V3(0, 13.8, 0),
+				columnAt((i + 1) % 8) + V3(0, 13.8, 0),
+				1.6,
+				M.Metal,
+				GOLD
+			)
+		end
+		for _, dir in { V3(1, 0, 0), V3(0, 0, 1) } do -- two crossed gold arches
+			local last: Vector3? = nil
+			for s = 0, 10 do
+				local t = math.pi * s / 10
+				local p = V3(0, top + 13.8, 0) + dir * (8.6 * math.cos(t)) + V3(0, 7 * math.sin(t), 0)
+				if last then
+					beam(g, "Arch", last, p, 0.9, M.Metal, GOLD)
+				end
+				last = p
+			end
+		end
+		for i = 0, 3 do -- World-Tree banners on the entablature
+			local a = math.rad(i * 90 + 45)
+			local at = V3(9.4 * math.sin(a), top + 9.5, -9.4 * math.cos(a))
+			block(g, "Banner", V3(3, 7, 0.2), CFrame.lookAt(at, at * 2 - V3(0, at.Y, 0)), M.Fabric, BLUE)
+		end
 	end
 	local book = model(g, "NarratorBook", Enum.ModelStreamingMode.Atomic)
 	local left = block(
@@ -356,7 +421,9 @@ do -- gazebo, narrator book, hub waystone
 	tag(left, "Readable", { Page = "NarratorBook" })
 
 	local ws = model(g, "HubWaystone", Enum.ModelStreamingMode.Persistent)
-	cyl(ws, "Pedestal", 2.4, 3, V3(0, top, 0), M.Marble, IVORY)
+	if not kit(ws, "GrimoirePedestal", centre) then
+		cyl(ws, "Pedestal", 2.4, 3, V3(0, top, 0), M.Marble, IVORY)
+	end
 	local grimoire = block(
 		ws,
 		"Grimoire",
@@ -433,12 +500,14 @@ do -- plaza: braziers at the dais corners, hedge ring with gaps for the avenues,
 	for i, deg in { 113, 225, 315 } do -- cart 1 off the x 18 pads
 		local a = math.rad(deg)
 		local o = site(34 * math.sin(a), -34 * math.cos(a), deg + 90, HY)
-		block(f, "Cart" .. i, V3(6, 3, 4), rel(o, 0, 1.5, 0), M.WoodPlanks, TIMBER)
-		for _, x in { -2.6, 2.6 } do
-			block(f, "CartPost", V3(0.4, 4, 0.4), rel(o, x, 5, 1.6), M.WoodPlanks, TIMBER)
-		end
 		local canopy = ({ BLUE, C(190, 60, 50), C(70, 130, 80) })[i]
-		block(f, "CartCanopy" .. i, V3(7, 0.4, 5), rel(o, 0, 7, 0), M.Fabric, canopy)
+		if not tinted(f, "MarketCart", o, canopy) then
+			block(f, "Cart" .. i, V3(6, 3, 4), rel(o, 0, 1.5, 0), M.WoodPlanks, TIMBER)
+			for _, x in { -2.6, 2.6 } do
+				block(f, "CartPost", V3(0.4, 4, 0.4), rel(o, x, 5, 1.6), M.WoodPlanks, TIMBER)
+			end
+			block(f, "CartCanopy" .. i, V3(7, 0.4, 5), rel(o, 0, 7, 0), M.Fabric, canopy)
+		end
 	end
 	for s = 0, 35 do
 		local deg = s * 10 + 5
@@ -450,7 +519,9 @@ do -- plaza: braziers at the dais corners, hedge ring with gaps for the avenues,
 		if not open then
 			local a = math.rad(deg)
 			local at = V3(44 * math.sin(a), HY + 1.5, -44 * math.cos(a))
-			block(f, "Hedge", V3(7.8, 3, 2.6), CFrame.lookAt(at, V3(0, HY + 1.5, 0)), M.LeafyGrass, HEDGE)
+			if not kit(f, "Hedge", CFrame.lookAt(V3(at.X, HY, at.Z), V3(0, HY, 0))) then
+				block(f, "Hedge", V3(7.8, 3, 2.6), CFrame.lookAt(at, V3(0, HY + 1.5, 0)), M.LeafyGrass, HEDGE)
+			end
 		end
 	end
 	for _, avenue in L.AVENUES do
@@ -468,16 +539,23 @@ end
 do -- south avenue: map kiosk, curio cart, the overlook with the intro camera and the photo spot
 	local f = folder(hub, "SouthAvenue")
 	local k = site(L.POI.kiosk.X, L.POI.kiosk.Y, 0, HY)
-	block(f, "KioskBase", V3(8, 1, 6), rel(k, 0, 0.5, 0), M.Cobblestone, DARK_STONE)
-	for _, x in { -3.5, 3.5 } do
-		block(f, "KioskPost", V3(0.8, 8, 0.8), rel(k, x, 5, 2.5), M.WoodPlanks, TIMBER)
+	local kiosk = kit(f, "MapKiosk", k)
+	if not kiosk then
+		block(f, "KioskBase", V3(8, 1, 6), rel(k, 0, 0.5, 0), M.Cobblestone, DARK_STONE)
+		for _, x in { -3.5, 3.5 } do
+			block(f, "KioskPost", V3(0.8, 8, 0.8), rel(k, x, 5, 2.5), M.WoodPlanks, TIMBER)
+		end
 	end
 	local board = block(f, "MapBoard", V3(7, 4.5, 0.5), rel(k, 0, 5.2, 2.5), M.WoodPlanks, C(140, 100, 60))
 	tag(board, "Readable", { Page = "Bulletin" })
-	roof(f, rel(k, 0, 0, 2.5), 8, 3, HY + 9 - k.Y, SLATE, 35)
+	if not kiosk then
+		roof(f, rel(k, 0, 0, 2.5), 8, 3, HY + 9 - k.Y, SLATE, 35)
+	end
 	local cart = site(14, 60, 300, HY)
-	block(f, "CurioCart", V3(6, 3, 4), rel(cart, 0, 1.5, 0), M.WoodPlanks, TIMBER)
-	block(f, "CurioCanopy", V3(7, 0.4, 5), rel(cart, 0, 6.5, 0), M.Fabric, BLUE)
+	if not tinted(f, "MarketCart", cart, BLUE) then
+		block(f, "CurioCart", V3(6, 3, 4), rel(cart, 0, 1.5, 0), M.WoodPlanks, TIMBER)
+		block(f, "CurioCanopy", V3(7, 0.4, 5), rel(cart, 0, 6.5, 0), M.Fabric, BLUE)
+	end
 	local counter = block(f, "CurioCounter", V3(6, 0.6, 1.5), rel(cart, 0, 3.3, -2.6), M.WoodPlanks, C(140, 100, 60))
 	tag(counter, "MarketStall", { StallId = "Curio" })
 
@@ -512,18 +590,22 @@ do -- west quarter: forge with anvil and plinths, potion shop, quest board
 	local o = site(fx, fz, yawTo(fx, fz, 0, 0), HY)
 	local forge = model(f, "Forge")
 	local w, d, h = 22, 18, 12
-	block(forge, "Floor", V3(w + 1, 7, d + 1), rel(o, 0, -2.5, 0), M.Cobblestone, DARK_STONE)
-	block(forge, "BackWall", V3(w, h, 1.6), rel(o, 0, 1 + h / 2, d / 2 - 0.8), M.Limestone, IVORY)
-	for _, x in { -w / 2 + 0.8, w / 2 - 0.8 } do
-		block(forge, "SideWall", V3(1.6, h, d), rel(o, x, 1 + h / 2, 0), M.Limestone, IVORY)
+	if kit(forge, "Forge", o) then
+		bare(o, w, d)
+	else
+		block(forge, "Floor", V3(w + 1, 7, d + 1), rel(o, 0, -2.5, 0), M.Cobblestone, DARK_STONE)
+		block(forge, "BackWall", V3(w, h, 1.6), rel(o, 0, 1 + h / 2, d / 2 - 0.8), M.Limestone, IVORY)
+		for _, x in { -w / 2 + 0.8, w / 2 - 0.8 } do
+			block(forge, "SideWall", V3(1.6, h, d), rel(o, x, 1 + h / 2, 0), M.Limestone, IVORY)
+		end
+		for _, x in { -w / 2 + 0.8, 0, w / 2 - 0.8 } do
+			block(forge, "FrontPost", V3(1.4, h, 1.4), rel(o, x, 1 + h / 2, -d / 2 + 0.7), M.WoodPlanks, TIMBER)
+		end
+		block(forge, "FrontBeam", V3(w, 1.4, 1.4), rel(o, 0, 1 + h, -d / 2 + 0.7), M.WoodPlanks, TIMBER)
+		roof(forge, o, w + 1, d + 1, 1 + h + 0.7, SLATE)
+		block(forge, "Furnace", V3(7, 7, 4), rel(o, -5, 4.5, d / 2 - 3), M.Brick, C(110, 70, 55))
+		block(forge, "Chimney", V3(4, 16, 4), rel(o, -5, 1 + h + 8, d / 2 - 2.5), M.Brick, C(110, 70, 55))
 	end
-	for _, x in { -w / 2 + 0.8, 0, w / 2 - 0.8 } do
-		block(forge, "FrontPost", V3(1.4, h, 1.4), rel(o, x, 1 + h / 2, -d / 2 + 0.7), M.WoodPlanks, TIMBER)
-	end
-	block(forge, "FrontBeam", V3(w, 1.4, 1.4), rel(o, 0, 1 + h, -d / 2 + 0.7), M.WoodPlanks, TIMBER)
-	roof(forge, o, w + 1, d + 1, 1 + h + 0.7, SLATE)
-	block(forge, "Furnace", V3(7, 7, 4), rel(o, -5, 4.5, d / 2 - 3), M.Brick, C(110, 70, 55))
-	block(forge, "Chimney", V3(4, 16, 4), rel(o, -5, 1 + h + 8, d / 2 - 2.5), M.Brick, C(110, 70, 55))
 	local fire = block(forge, "FurnaceFire", V3(3.5, 2.5, 0.4), rel(o, -5, 4, d / 2 - 5.1), M.Neon, C(255, 140, 50))
 	tag(fire, "NightGlow", { GlowColor = C(255, 150, 60) })
 	tag(fire, "AmbientLoop", { Loop = "FireLoop" })
@@ -589,32 +671,44 @@ do -- east quarter: tavern, guild hall with the bell, training yard
 	)
 	tag(awning, "Bouncy", { Power = 70 })
 	for i, y in { 1.5, 4.5 } do
-		cyl(tavern, "Barrel" .. i, 3, 3, (rel(to, -10, y - 1.5, -9 - 6)).Position, M.WoodPlanks, C(120, 80, 45))
+		local at = (rel(to, -10, y - 1.5, -9 - 6)).Position
+		if not kit(tavern, "Barrel", CFrame.new(at)) then
+			cyl(tavern, "Barrel" .. i, 3, 3, at, M.WoodPlanks, C(120, 80, 45))
+		end
 	end
 
 	local gx, gz = L.POI.guild.X, L.POI.guild.Y
 	local go = site(gx, gz, yawTo(gx, gz, 0, 0), HY)
 	local guild = building(f, "GuildHall", go, 30, 26, 14, 10, TERRA)
-	for i = 1, 4 do
-		block(guild, "Stair" .. i, V3(10, 1, 2), rel(go, 0, i - 0.5 - 1, -13 - 2 * (5 - i)), M.Marble, IVORY)
+	local tower = rel(go, 10, 0, 8)
+	if not guild:FindFirstChildWhichIsA("Model") then -- no kit: greybox porch steps and bell tower
+		for i = 1, 4 do
+			block(guild, "Stair" .. i, V3(10, 1, 2), rel(go, 0, i - 0.5 - 1, -13 - 2 * (5 - i)), M.Marble, IVORY)
+		end
+		block(guild, "BellTower", V3(9, 38, 9), tower * CFrame.new(0, 19, 0), M.Limestone, IVORY)
+		block(guild, "Belfry", V3(9.6, 1, 9.6), tower * CFrame.new(0, 47, 0), M.Slate, SLATE)
+		roof(guild, tower, 10, 10, 47.5, TERRA, 60)
 	end
-	ball(guild, "BookCrest", 4, (rel(go, 0, 13, -13.6)).Position, M.Metal, GOLD)
+	ball(guild, "BookCrest", 2.8, (rel(go, 0, 13.45, -13.2)).Position, M.Metal, GOLD) -- sits in the kit's 3x3 crest frame
 	local lectern = block(guild, "Lectern", V3(2, 3.5, 1.5), rel(go, -7, 1.75, -16), M.WoodPlanks, TIMBER)
 	tag(lectern, "Readable", { Page = "BookClub" })
 	local chest = block(guild, "StorageChest", V3(4, 2.4, 2.4), rel(go, 8, 1.2, -16), M.WoodPlanks, C(120, 80, 45))
 	tag(chest, "Readable", { Page = "Storage" })
-	local tower = rel(go, 10, 0, 8)
-	block(guild, "BellTower", V3(9, 38, 9), tower * CFrame.new(0, 19, 0), M.Limestone, IVORY)
-	block(guild, "Belfry", V3(9.6, 1, 9.6), tower * CFrame.new(0, 47, 0), M.Slate, SLATE)
-	local bell = block(guild, "Bell", V3(3.5, 3.5, 3.5), tower * CFrame.new(0, 42, -4.9), M.Metal, GOLD)
+	local bell = block(guild, "Bell", V3(3.5, 3.5, 3.5), tower * CFrame.new(0, 42, 0), M.Metal, GOLD)
 	tag(bell, "BigBell")
-	roof(guild, tower * CFrame.new(0, 0, 0), 10, 10, 47.5, TERRA, 60)
 
 	local yx, yz = L.POI.yard.X, L.POI.yard.Y
 	local yard = folder(f, "TrainingYard")
 	block(yard, "YardDirt", V3(44, 0.3, 30), CFrame.new(yx, HY + 0.15, yz), M.Ground, C(120, 95, 70))
 	local function fence(ax: number, az: number, bx: number, bz: number)
 		local a, b = V3(ax, HY, az), V3(bx, HY, bz)
+		if KIT and KIT:FindFirstChild("FencePanel") then
+			local panels = math.ceil((b - a).Magnitude / 4) -- 4-stud panels; neighbours overlap a little
+			for i = 1, panels do
+				kit(yard, "FencePanel", CFrame.fromMatrix(a:Lerp(b, (i - 0.5) / panels), (b - a).Unit, Vector3.yAxis))
+			end
+			return
+		end
 		local n = math.max(1, math.floor((b - a).Magnitude / 4))
 		for i = 0, n do
 			cyl(yard, "FencePost", 0.6, 3.6, a:Lerp(b, i / n), M.WoodPlanks, TIMBER)
@@ -674,15 +768,20 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 	local f = folder(hub, "Gate")
 	local gx, gz = L.POI.gate.X, L.POI.gate.Y
 	local o = site(gx, gz, yawTo(gx, gz, L.POI.bridgeB.X, L.POI.bridgeB.Y), HY)
+	local towers = not kit(f, "NorthEastGate", o)
 	for _, x in { -8.5, 8.5 } do
-		block(f, "GateTower", V3(7, 38, 7), rel(o, x, 17, 0), M.Limestone, IVORY)
-		roof(f, rel(o, x, 0, 0), 7, 7, 36, SLATE, 60)
+		if towers then
+			block(f, "GateTower", V3(7, 38, 7), rel(o, x, 17, 0), M.Limestone, IVORY)
+			roof(f, rel(o, x, 0, 0), 7, 7, 36, SLATE, 60)
+			block(f, "Banner", V3(4, 14, 0.3), rel(o, x, 24, 3.65), M.Fabric, BLUE)
+		end
 		local l = block(f, "TowerLantern", V3(1.4, 1.8, 1.4), rel(o, x * 0.78, 9, -3.8), M.SmoothPlastic, WARM)
 		tag(l, "NightGlow", { GlowColor = WARM })
-		block(f, "Banner", V3(4, 14, 0.3), rel(o, x, 24, 3.65), M.Fabric, BLUE)
 	end
-	block(f, "Lintel", V3(10, 5, 6), rel(o, 0, 22.5, 0), M.Limestone, IVORY)
-	block(f, "LintelTrim", V3(10.4, 0.8, 6.4), rel(o, 0, 25.4, 0), M.Metal, GOLD)
+	if towers then
+		block(f, "Lintel", V3(10, 5, 6), rel(o, 0, 22.5, 0), M.Limestone, IVORY)
+		block(f, "LintelTrim", V3(10.4, 0.8, 6.4), rel(o, 0, 25.4, 0), M.Metal, GOLD)
+	end
 	cyl(f, "RodMast", 0.5, 12, (rel(o, -8.5, 42, 0)).Position, M.Metal, C(90, 90, 95))
 	local tip = block(f, "RodTip", V3(0.6, 1.6, 0.6), rel(o, -8.5, 54.8, 0), M.Neon, C(150, 200, 255))
 	tag(tip, "LightningRod")
@@ -739,29 +838,35 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 	local bx, bz = L.POI.bookTower.X, L.POI.bookTower.Y
 	local by = HY + 4 -- the terrace top is by + 2
 	local tower = model(t, "BookTower", Enum.ModelStreamingMode.Persistent)
-	block(tower, "Plinth", V3(36, 8, 36), CFrame.new(bx, by - 2, bz), M.Cobblestone, DARK_STONE)
-	for i = 1, 6 do
-		local top = by + 2 - i
-		block(
-			tower,
-			"Stair" .. i,
-			V3(14, top - (HY - 2), 2),
-			CFrame.new(bx, (top + HY - 2) / 2, bz + 17 + 2 * i),
-			M.Marble,
-			IVORY
-		)
+	local shell = not kit(tower, "BookTower", CFrame.new(bx, HY, bz))
+	for _, part in { "BookTowerTier1", "BookTowerTier2", "BookTowerTier3", "BookTowerSpire" } do
+		kit(tower, part, CFrame.new(bx, HY, bz))
 	end
-	local y = by + 2
-	for i, tier in { { 30, 50 }, { 25, 45 }, { 20, 38 } } do
-		cyl(tower, "Tier" .. i, tier[1], tier[2], V3(bx, y, bz), M.Limestone, IVORY)
-		y += tier[2]
-		cyl(tower, "Band" .. i, tier[1] + 1.6, 1.6, V3(bx, y - 0.8, bz), M.Metal, GOLD)
+	if shell then
+		block(tower, "Plinth", V3(36, 8, 36), CFrame.new(bx, by - 2, bz), M.Cobblestone, DARK_STONE)
+		for i = 1, 6 do
+			local top = by + 2 - i
+			block(
+				tower,
+				"Stair" .. i,
+				V3(14, top - (HY - 2), 2),
+				CFrame.new(bx, (top + HY - 2) / 2, bz + 17 + 2 * i),
+				M.Marble,
+				IVORY
+			)
+		end
+		local y = by + 2
+		for i, tier in { { 30, 50 }, { 25, 45 }, { 20, 38 } } do
+			cyl(tower, "Tier" .. i, tier[1], tier[2], V3(bx, y, bz), M.Limestone, IVORY)
+			y += tier[2]
+			cyl(tower, "Band" .. i, tier[1] + 1.6, 1.6, V3(bx, y - 0.8, bz), M.Metal, GOLD)
+		end
+		for i, dia in { 14, 10, 6, 2.5 } do
+			cyl(tower, "Spire" .. i, dia, 9, V3(bx, y + (i - 1) * 9, bz), M.Slate, SLATE)
+		end
+		local door = block(tower, "Door", V3(6, 10, 1), CFrame.new(bx, by + 7, bz + 15.2), M.WoodPlanks, TIMBER)
+		tag(door, "NightGlow", { GlowColor = WARM })
 	end
-	for i, dia in { 14, 10, 6, 2.5 } do
-		cyl(tower, "Spire" .. i, dia, 9, V3(bx, y + (i - 1) * 9, bz), M.Slate, SLATE)
-	end
-	local door = block(tower, "Door", V3(6, 10, 1), CFrame.new(bx, by + 7, bz + 15.2), M.WoodPlanks, TIMBER)
-	tag(door, "NightGlow", { GlowColor = WARM })
 	local seal = hidden(block(t, "DoorSeal", V3(8, 12, 2), CFrame.new(bx, by + 8, bz + 16.5), M.SmoothPlastic, IVORY))
 	seal.CanCollide = true
 	tag(seal, "FrontierSeal", { Region = "astral", ShowSign = false })
@@ -769,7 +874,9 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 		block(t, "MemoryLectern", V3(2, 3.5, 1.5), CFrame.new(bx + 12, by + 3.75, bz + 15), M.WoodPlanks, TIMBER)
 	tag(lectern, "Readable", { Page = "MemoryBook" })
 	for _, x in { -9, 9 } do
-		block(t, "Statue", V3(3, 9, 3), CFrame.new(bx + x, by + 6.5, bz + 15), M.Marble, IVORY)
+		if shell then
+			block(t, "Statue", V3(3, 9, 3), CFrame.new(bx + x, by + 6.5, bz + 15), M.Marble, IVORY)
+		end
 	end
 	marker(t, "StarLandingHub", V3(-40, gy(-40, -70) + 0.5, -70), "StarLanding", { Label = "Hub Lawn" })
 end
@@ -796,10 +903,16 @@ do -- road lamps and signposts at the forks
 	tag(wl, "NightGlow", { GlowColor = C(120, 200, 255) })
 
 	local ty = gy(74, -560)
-	cyl(f, "GreatTrunk", 6, 30, V3(74, ty - 1, -560), M.Wood, C(95, 70, 50))
-	ball(f, "GreatCanopy1", 34, V3(74, ty + 36, -560), M.LeafyGrass, C(80, 130, 60))
-	ball(f, "GreatCanopy2", 24, V3(86, ty + 30, -552), M.LeafyGrass, C(90, 140, 65))
-	ball(f, "GreatCanopy3", 22, V3(64, ty + 32, -568), M.LeafyGrass, C(70, 120, 55))
+	local great = kit(f, "OakA", CFrame.new(74, ty, -560))
+	if great then
+		great.Name = "GreatTree"
+		great:ScaleTo(2.5)
+	else
+		cyl(f, "GreatTrunk", 6, 30, V3(74, ty - 1, -560), M.Wood, C(95, 70, 50))
+		ball(f, "GreatCanopy1", 34, V3(74, ty + 36, -560), M.LeafyGrass, C(80, 130, 60))
+		ball(f, "GreatCanopy2", 24, V3(86, ty + 30, -552), M.LeafyGrass, C(90, 140, 65))
+		ball(f, "GreatCanopy3", 22, V3(64, ty + 32, -568), M.LeafyGrass, C(70, 120, 55))
+	end
 	block(f, "TreeBanner", V3(0.3, 10, 3), CFrame.new(77.2, ty + 12, -560), M.Fabric, BLUE)
 end
 
@@ -858,19 +971,21 @@ do -- hunter camp with waystone 2
 	local cy = gy(cx, cz)
 	for i, t in { { cx - 30, cz + 8, 30 }, { cx + 12, cz + 12, 320 }, { cx + 6, cz - 16, 190 } } do
 		local o = site(t[1], t[2], t[3], cy)
-		local size = V3(7, 5, 4.5)
-		make("WedgePart", f, "Tent" .. i, size, rel(o, 0, 2.5, -2.25), M.Fabric, C(150, 120, 80))
-		make(
-			"WedgePart",
-			f,
-			"Tent" .. i,
-			size,
-			rel(o, 0, 2.5, 2.25) * CFrame.Angles(0, math.pi, 0),
-			M.Fabric,
-			C(150, 120, 80)
-		)
+		if not kit(f, "Tent", o) then
+			local size = V3(7, 5, 4.5)
+			make("WedgePart", f, "Tent" .. i, size, rel(o, 0, 2.5, -2.25), M.Fabric, C(150, 120, 80))
+			make(
+				"WedgePart",
+				f,
+				"Tent" .. i,
+				size,
+				rel(o, 0, 2.5, 2.25) * CFrame.Angles(0, math.pi, 0),
+				M.Fabric,
+				C(150, 120, 80)
+			)
+		end
 	end
-	for i = 0, 7 do
+	for i = 0, if kit(f, "Campfire", CFrame.new(cx, cy, cz)) then -1 else 7 do
 		local a = math.rad(i * 45)
 		block(
 			f,
@@ -1091,10 +1206,7 @@ do -- greybox trees: clumps along the roads and round the hub, off roads, water,
 	}
 	local zipline = { L.POI.watchtower, Vector2.new(-172, -436) }
 	local placed: { Vector2 } = {}
-	local tries = 0
-	while #placed < 60 and tries < 6000 do
-		tries += 1
-		local p = Vector2.new(rng:NextNumber(-380, 480), rng:NextNumber(-980, 90))
+	local function free(p: Vector2): boolean
 		local ok = p.Magnitude > 112
 			and (L.roadDistance(p) < 70 or p.Magnitude < 220)
 			and L.roadDistance(p) > 12
@@ -1111,10 +1223,34 @@ do -- greybox trees: clumps along the roads and round the hub, off roads, water,
 		for _, q in keep do
 			ok = ok and (p - q).Magnitude > 18
 		end
+		return ok
+	end
+	local function scatter(name: string, p: Vector2, scale: number)
+		local m = kit(f, name, CFrame.new(p.X, gy(p.X, p.Y), p.Y) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0))
+		if m then
+			m:ScaleTo(scale)
+		end
+		return m ~= nil
+	end
+	local TREES = { "OakA", "OakA", "OakB", "OakC", "BirchA", "PineA" }
+	local tries = 0
+	while #placed < 60 and tries < 6000 do
+		tries += 1
+		local p = Vector2.new(rng:NextNumber(-380, 480), rng:NextNumber(-980, 90))
+		local ok = free(p)
 		for _, q in placed do
 			ok = ok and (p - q).Magnitude > 16
 		end
-		if ok then
+		if ok and scatter(TREES[rng:NextInteger(1, #TREES)], p, rng:NextNumber(0.85, 1.3)) then
+			table.insert(placed, p)
+			for _, extra in { "BushA", "BushB", "RockA", "RockC" } do -- undergrowth so the meadow edge is not bare
+				local a = rng:NextNumber(0, 2 * math.pi)
+				local q = p + Vector2.new(math.cos(a), math.sin(a)) * rng:NextNumber(6, 11)
+				if rng:NextNumber() < 0.45 and free(q) then
+					scatter(extra, q, rng:NextNumber(0.8, 1.3))
+				end
+			end
+		elseif ok then
 			table.insert(placed, p)
 			local y = gy(p.X, p.Y)
 			local h = rng:NextNumber(9, 15)
@@ -1137,7 +1273,14 @@ do -- tree belt inside the hub island walls at x = +-215, so the edge reads as w
 		for z = -100, 200, 20 do
 			local x, tz = side * rng:NextNumber(196, 202), z + rng:NextNumber(-6, 6)
 			local y = gy(x, tz)
+			local belt: Model? = nil
 			if y > L.WATER_Y + 1 then
+				local spin = CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
+				belt = kit(f, rng:NextNumber() < 0.6 and "PineA" or "OakB", CFrame.new(x, y, tz) * spin)
+			end
+			if belt then
+				belt:ScaleTo(rng:NextNumber(1, 1.35))
+			elseif y > L.WATER_Y + 1 then
 				local h = rng:NextNumber(10, 16)
 				cyl(f, "Trunk", rng:NextNumber(1.8, 2.6), h, V3(x, y - 1, tz), M.Wood, C(100, 75, 55))
 				local d = rng:NextNumber(12, 16)
