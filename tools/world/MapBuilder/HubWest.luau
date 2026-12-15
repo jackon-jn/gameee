@@ -200,17 +200,21 @@ local function stable(Kit: any, HL: any, parent: Instance)
 	local pos = HL.HITCHING_POST
 	local f = Kit.folder(parent, "StableYard")
 	for _, dx in { -7, 7 } do
-		Kit.box(f, "HitchPost", V3(pos.X + dx - 0.7, 0.5, pos.Y - 0.7), V3(pos.X + dx + 0.7, 7, pos.Y + 0.7), "Timber")
+		Kit.box(f, "HitchPost", V3(pos.X + dx - 0.7, -0.3, pos.Y - 0.7), V3(pos.X + dx + 0.7, 7, pos.Y + 0.7), "Timber")
 	end
 	local rail = Kit.box(f, "HitchRail", V3(pos.X - 7.4, 5, pos.Y - 0.4), V3(pos.X + 7.4, 5.8, pos.Y + 0.4), "Timber")
 	Kit.tag(rail, "HitchingPost")
-	Kit.box(f, "HitchTrough", V3(pos.X - 5, 0.5, pos.Y + 3), V3(pos.X + 5, 2, pos.Y + 5), "Wood")
+	Kit.box(f, "HitchTrough", V3(pos.X - 5, -0.2, pos.Y + 3), V3(pos.X + 5, 2, pos.Y + 5), "Wood")
 	Kit.box(f, "HitchWater", V3(pos.X - 4.6, 1.6, pos.Y + 3.4), V3(pos.X + 4.6, 1.9, pos.Y + 4.6), "Water", false)
-	local strip = Kit.box(f, "StableRunes", V3(-382, 0.5, 50), V3(-362, 0.7, 58), "Rune", false)
+	-- two warhorses drinking at the trough from the yard side (the street runs north of the rail), clear of the statues
+	HK.place("CreatureHorseA", f, at(pos.X + 1.5, -0.1, pos.Y + 12.8), nil, "WarhorseA")
+	HK.place("CreatureHorseB", f, at(pos.X + 7, -0.1, pos.Y + 12.8), nil, "WarhorseB")
+	-- on the stable door apron (top +0.5)
+	local strip = Kit.box(f, "StableRunes", V3(-382, 0.5, 54.5), V3(-362, 0.7, 58.5), "Rune", false)
 	Kit.tag(strip, "MountStable")
 	-- rune-stag statues: two flank the door, two stand in the yard (props, scaled to read as mounts)
 	for i, sp in { { -398, 54 }, { -346, 54 }, { -398, 42 }, { -356, 44 } } do
-		HK.place("HubRuneStag", f, CFrame.new(sp[1], 0.5, sp[2]), Vector3.one * 0.7, `RuneStag{i}`)
+		HK.place("HubRuneStag", f, CFrame.new(sp[1], -0.1, sp[2]), Vector3.one * 0.7, `RuneStag{i}`)
 	end
 end
 
