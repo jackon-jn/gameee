@@ -185,7 +185,7 @@ local function ziplines(Kit: any, HL: any, f: Instance)
 			false
 		)
 	end
-	P.lantern(Kit, f, V3(L.X, 36, L.Z), 40)
+	P.lantern(Kit, f, V3(L.X, 36, L.Z), 40, nil, 40) -- hung from the flat underside of the lookout roof
 	local s2 = V3(L.X - 7, 28.4, L.Z + 6)
 	Kit.column(f, "ZipPost", V3(s2.X, 24.5, s2.Z), 4.4, 1.2, "Iron")
 	local h2 = Kit.part(f, "ZipHandle", V3(3, 0.8, 0.8), CFrame.new(s2), "Gold", false)

@@ -46,6 +46,7 @@ local LOOKS: { [string]: Look } = {
 	Leaf = look(M.LeafyGrass, nil, C(104, 156, 66)),
 	LeafDark = look(M.LeafyGrass, nil, C(62, 108, 54)),
 	LeafGold = look(M.LeafyGrass, nil, C(232, 184, 72)), -- world tree
+	Moss = look(M.LeafyGrass, nil, C(78, 112, 58)), -- village ivy and roof moss
 	Grass = look(M.Grass, nil, C(110, 160, 70)),
 	Rock = look(M.Rock, nil, C(128, 124, 116)),
 	Water = look(M.Glass, nil, C(70, 150, 170)),

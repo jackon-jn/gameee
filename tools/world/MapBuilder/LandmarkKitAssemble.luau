@@ -1,63 +1,40 @@
 --!strict
 -- Builds ServerStorage.LandmarkKit from the raw GLB imports in ServerStorage.LandmarkKitRaw (tools/blender_landmark_kit.py):
--- one Model per raw child (castle, tree, cinder, noctis), parts keep their <Piece>_<Look> name, pivot = the asset origin.
+-- one Model per raw child (the castle and the six region landmarks), parts keep their <Piece>_<Look> name, pivot =
+-- the asset origin.
 -- Run in Edit through execute_luau:  return require(game.ServerStorage.WorldTools.MapBuilder.LandmarkKitAssemble:Clone())(nil)
 -- insert_asset drops and turns what it inserts: put a fresh GLB import back first with raw.<name>:PivotTo(CFrame.new())
 -- (a GLB import's pivot is its Blender origin).
 local SS = game:GetService("ServerStorage")
 
-type Look = { mat: Enum.Material, variant: string, color: Color3, solid: boolean, precise: boolean?, alpha: number? }
+-- Looks: the shared Aevrathos table (tools/world/aev_materials.luau) first, then the castle's own three.
+local LOOKS: any = (require :: any)(SS.WorldTools.aev_materials:Clone())
 local M = Enum.Material
-local LOOKS: { [string]: Look } = {
-	Ivory = {
-		mat = M.Marble,
-		variant = "Aev_WeatheredMarble",
-		color = Color3.fromRGB(236, 228, 206),
-		solid = true,
-		precise = true,
-	},
-	Gold = { mat = M.Metal, variant = "Aev_TarnishedGold", color = Color3.fromRGB(214, 170, 70), solid = true },
-	RoofSky = {
-		mat = M.RoofShingles,
-		variant = "Aev_SlateRoofTiles",
-		color = Color3.fromRGB(70, 96, 150),
-		solid = true,
-	},
-	Win = { mat = M.Neon, variant = "", color = Color3.fromRGB(255, 214, 140), solid = false },
-	Iron = { mat = M.Metal, variant = "", color = Color3.fromRGB(60, 56, 56), solid = false },
-	Cloth = { mat = M.Fabric, variant = "", color = Color3.fromRGB(150, 30, 40), solid = false },
-	Bark = {
-		mat = M.Wood,
-		variant = "Aev_GnarledBark",
-		color = Color3.fromRGB(88, 70, 58),
-		solid = true,
-		precise = true,
-	},
-	-- plain LeafyGrass: the Aev_GoldenLeaf texture reads rust-red like the Wilds trees, not gold
-	GoldLeaf = { mat = M.LeafyGrass, variant = "", color = Color3.fromRGB(226, 168, 52), solid = false },
-	Glow = { mat = M.Neon, variant = "", color = Color3.fromRGB(255, 220, 130), solid = false },
-	Obsidian = {
-		mat = M.Basalt,
-		variant = "Aev_ObsidianCrimson",
-		color = Color3.fromRGB(44, 30, 44),
-		solid = true,
-		precise = true,
-	},
-	Crimson = { mat = M.Glass, variant = "", color = Color3.fromRGB(190, 30, 60), solid = false },
-	DarkStone = { mat = M.Slate, variant = "Aev_CarvedStone", color = Color3.fromRGB(58, 54, 60), solid = true },
-	Basalt = { mat = M.Basalt, variant = "Aev_ObsidianCrimson", color = Color3.fromRGB(52, 46, 50), solid = true },
-	Lava = { mat = M.Neon, variant = "", color = Color3.fromRGB(255, 96, 24), solid = false },
-	Water = { mat = M.Glass, variant = "", color = Color3.fromRGB(150, 200, 220), solid = false, alpha = 0.55 },
-	Foam = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(235, 244, 250), solid = false, alpha = 0.35 },
-	Stone = { mat = M.Limestone, variant = "Aev_CarvedStone", color = Color3.fromRGB(150, 142, 128), solid = true },
-	MossyRock = { mat = M.Rock, variant = "Aev_MossyRock", color = Color3.fromRGB(112, 112, 98), solid = true },
+local CASTLE = {
+	Ivory = { material = M.Marble, variant = "Aev_WeatheredMarble", color = Color3.fromRGB(236, 228, 206) },
+	RoofSky = { material = M.RoofShingles, variant = "Aev_SlateRoofTiles", color = Color3.fromRGB(70, 96, 150) },
+	Win = { material = M.Neon, color = Color3.fromRGB(255, 214, 140) },
 }
--- Per-piece collision: limbs are out of reach (no collision); the Cinderhold plinth ring and manor get precise
--- collision so the entrance gap and the courtyard stay open (Default fidelity would fill them); the tree trunk is an
--- open tube whose Precise and Default collision leave a walk-in gap at its foot, so it gets one solid convex Hull.
-local NONSOLID: { [string]: boolean } = { Limbs = true, Bridge = true } -- WorldLandmarks adds the bridge's walk collision
-local PRECISE: { [string]: boolean } = { Plinth = true, Manor = true }
-local HULL: { [string]: boolean } = { Trunk = true }
+-- Looks nobody stands on or bumps into (no collision), looks that cast no shadow, and see-through looks.
+local NONSOLID = {
+	Win = true,
+	Iron = true,
+	Cloth = true,
+	ClothBlue = true,
+	Canvas = true,
+	Glow = true,
+	Lava = true,
+	Water = true,
+	Leaf = true,
+	LeafDark = true,
+	LeafGold = true,
+}
+local LIT = { Win = true, Glow = true, Lava = true, Water = true }
+local ALPHA = { Water = 0.55 }
+-- The tree trunk is an open tube whose Precise collision leaves a walk-in gap at its foot: one solid convex Hull.
+local HULL = { Trunk = true, WtTrunk = true }
+-- The abyss kit's own lift car and the headframe parts on the shaft axis: the real elevator (WorldWell) runs there.
+local SKIP = { DeckAbyLift = true, AbyWellB = true, AbyWellC = true, ["AbyWell_Crystal"] = true }
 
 return function(_: any): string
 	local out = SS:FindFirstChild("LandmarkKit") or Instance.new("Folder")
@@ -78,30 +55,32 @@ return function(_: any): string
 				continue
 			end
 			local piece, suffix = string.match(p.Name, "^(.-)_([^_]+)$")
-			local look = suffix and LOOKS[suffix]
+			if not (piece and suffix) or SKIP[piece] or SKIP[p.Name] then
+				continue
+			end
+			local look = LOOKS[suffix] or (CASTLE :: any)[suffix]
 			if not look then
 				table.insert(missing, p.Name)
 				continue
 			end
-			local solid = look.solid and not NONSOLID[piece :: string]
+			-- walk decks always collide, precisely; limbs are out of reach
+			local deck = string.sub(piece, 1, 4) == "Deck"
+			local solid = deck or not (NONSOLID[suffix] or string.find(piece, "Limbs", 1, true))
 			local c = p:Clone()
 			c.Parent = model
 			c.Anchored = true
-			c.Material = look.mat
-			c.MaterialVariant = look.variant
+			c.Material = look.material
+			c.MaterialVariant = look.variant or ""
 			c.Color = look.color
-			c.Transparency = look.alpha or 0
+			c.Transparency = (ALPHA :: any)[suffix] or 0
 			c.CanCollide = solid
 			c.CanQuery = solid
 			c.CanTouch = false
-			c.CastShadow = look.solid
-			if not solid then
-				c.CollisionFidelity = Enum.CollisionFidelity.Box
-			elseif HULL[piece :: string] then
-				c.CollisionFidelity = Enum.CollisionFidelity.Hull
-			elseif look.precise or PRECISE[piece :: string] then
-				c.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
-			end
+			c.CastShadow = not LIT[suffix]
+			c.CollisionFidelity = if not solid
+				then Enum.CollisionFidelity.Box
+				elseif HULL[piece] then Enum.CollisionFidelity.Hull
+				else Enum.CollisionFidelity.PreciseConvexDecomposition
 			built += 1
 		end
 		model.WorldPivot = CFrame.new()

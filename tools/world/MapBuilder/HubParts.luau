@@ -140,11 +140,23 @@ function P.night(part: Instance, color: Color3?): Instance
 	return part
 end
 
--- Hanging or standing lantern: a glowing ball with a point light, switched by NightGlow.
-function P.lantern(Kit: any, parent: Instance, pos: Vector3, range: number?, color: Color3?): Part
+-- Hanging or standing lantern: a glowing ball with a point light, switched by NightGlow. With hangTo (the height
+-- of the ceiling above) it hangs on an iron chain up to it.
+function P.lantern(Kit: any, parent: Instance, pos: Vector3, range: number?, color: Color3?, hangTo: number?): Part
 	local b = Kit.ball(parent, "Lantern", pos, 1.8, "Glow", false)
 	P.night(b, color)
 	Kit.light(b, color or WARM, range or 30, 1.1)
+	if hangTo then
+		local top = pos.Y + 0.8
+		Kit.part(
+			parent,
+			"LanternChain",
+			Vector3.new(0.25, hangTo - top, 0.25),
+			CFrame.new(pos.X, (top + hangTo) / 2, pos.Z),
+			"Iron",
+			false
+		)
+	end
 	return b
 end
 

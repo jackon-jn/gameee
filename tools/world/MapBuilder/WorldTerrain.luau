@@ -16,6 +16,7 @@ local DEPTH = 20 -- rock under the surface; empty below
 local DEEP = 8 -- cells deeper than this under the surface turn to rock (cliff faces)
 local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in aev_terrain)
 local ROWS = 48
+local STALE = 600 -- a rewrite can lower the ground: this much above the chunk's new top is cleared to air
 
 return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, colA: number?, colB: number?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
@@ -185,6 +186,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 			end
 			local lo3 = Vector3.new(x0, yMin, z0)
 			terrain:WriteVoxels(Region3.new(lo3, lo3 + Vector3.new(CH, ny * RES, CH)), RES, mats, occs)
+			terrain:FillBlock(CFrame.new(x0 + CH / 2, yMax + STALE / 2, z0 + CH / 2), Vector3.new(CH, STALE, CH), M.Air)
 			chunks += 1
 			if chunks % 2 == 0 then
 				task.wait()

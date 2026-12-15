@@ -7,6 +7,7 @@ local V3 = Vector3.new
 
 local SLAB = 12 -- length of one avenue slab along the road
 local SLAB_DEPTH = 3 -- avenue slab thickness: deep enough that its underside never shows above the slope
+local GRADE = 0.3 -- steepest avenue slope (16.7 degrees, under the 18 a mount climbs): slabs bridge steeper dips
 
 return function(Kit: any): string
 	local HL = Kit.shared("HubLayout")
@@ -28,7 +29,7 @@ return function(Kit: any): string
 	end
 
 	-- One strip from a to b, width wide, its top `top` above the highest terrain around each slab end.
-	local function strip(name: string, a: Vector2, b: Vector2, width: number, top: number, look: string)
+	local function strip(name: string, a: Vector2, b: Vector2, width: number, top: number, look: string): number
 		local length = (b - a).Magnitude
 		local dir = (b - a).Unit
 		local side = Vector2.new(-dir.Y, dir.X) * (width / 2)
@@ -43,13 +44,28 @@ return function(Kit: any): string
 			end
 			return V3(p.X, y + top - SLAB_DEPTH / 2, p.Y)
 		end
+		local joints: { Vector3 } = {}
+		for i = 0, count do
+			table.insert(joints, at(i * length / count))
+		end
+		-- lift (never lower) a joint where the ground falls faster than GRADE, walking downhill both ways
+		local drop = GRADE * length / count
+		for _, pass in { { 2, #joints, 1 }, { #joints - 1, 1, -1 } } do
+			for i = pass[1], pass[2], pass[3] do
+				local floor = joints[i - pass[3]].Y - drop
+				if joints[i].Y < floor then
+					joints[i] = V3(joints[i].X, floor, joints[i].Z)
+				end
+			end
+		end
 		for i = 1, count do
-			local p0, p1 = at((i - 1) * length / count), at(i * length / count)
+			local p0, p1 = joints[i], joints[i + 1]
 			-- 0.3 longer at each end so the joints between tilted slabs stay closed
 			local size = V3(width, SLAB_DEPTH, (p1 - p0).Magnitude + 0.6)
 			local cf = CFrame.lookAt((p0 + p1) / 2, p1)
 			Kit.part(parent, name, size, cf, look)
 		end
+		return joints[#joints].Y + SLAB_DEPTH / 2 -- the top at b
 	end
 
 	local w = HL.AVENUES
@@ -59,8 +75,24 @@ return function(Kit: any): string
 		{ name = "AvenueSouth", a = Vector2.new(0, 139), b = Vector2.new(0, 550), width = w.south.width },
 	}
 	for _, lane in lanes do
-		strip(lane.name, lane.a, lane.b, lane.width, 0.45, "Cobble")
+		local endTop = strip(lane.name, lane.a, lane.b, lane.width, 0.45, "Cobble")
 		local dir = (lane.b - lane.a).Unit
+		-- the last slab rides on the slope above it: a cobble ramp (10 studs or longer, never past GRADE) takes the lip
+		-- down to the ground beyond
+		local run = math.max(10, (endTop - terrainY(lane.b + dir * 10)) / GRADE)
+		local far = lane.b + dir * run
+		local rise = endTop - terrainY(far)
+		if rise > 0.2 then
+			local low = V3(far.X, endTop - rise, far.Y)
+			local mid = V3((lane.b.X + far.X) / 2, endTop - rise / 2, (lane.b.Y + far.Y) / 2)
+			Kit.wedge(
+				parent,
+				lane.name .. "Ramp",
+				V3(lane.width, rise, run + 0.6),
+				CFrame.lookAt(mid, mid + (low - mid) * V3(1, 0, 1)),
+				"Cobble"
+			)
+		end
 		local off = Vector2.new(-dir.Y, dir.X) * (lane.width / 2 + 0.6)
 		for _, s in { -1, 1 } do -- kerbs: 1.2 wide, 0.45 above the road
 			strip("Kerb", lane.a + off * s, lane.b + off * s, 1.2, 0.9, "Stone")

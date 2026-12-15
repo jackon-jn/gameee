@@ -102,7 +102,7 @@ local function lobby(Kit: any, BT: any, f: Instance)
 	P.night(rune, Color3.fromRGB(255, 220, 130))
 	local floor = Kit.box(f, "TestFloor", V3(rx0 + 2, fy - 0.1, rz0 + 2), V3(rx1 - 2, fy + 0.45, rz1 - 2), "Rune")
 	Kit.tag(floor, "BookTowerFloor", { Floor = 1 })
-	P.lantern(Kit, f, V3(c.X, fy + 20, (rz0 + rz1) / 2), 40, Color3.fromRGB(190, 160, 255))
+	P.lantern(Kit, f, V3(c.X, fy + 20, (rz0 + rz1) / 2), 40, Color3.fromRGB(190, 160, 255), fy + 24)
 end
 
 local function approach(Kit: any, BT: any, f: Instance)

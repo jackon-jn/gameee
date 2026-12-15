@@ -16,7 +16,7 @@ W.POI = {
 	hilltopShrine = V2(760, -760),
 	castle = V2(1980, -1980), -- the White Royal Castle on its cliff, 2,800 NE
 	greatWaterfall = V2(1840, -2160),
-	cinderhold = V2(-2400, -2400), -- NW lava chasms, obsidian bridges
+	cinderhold = V2(-2400, -2400), -- NW Ashfall caldera keep
 	worldTree = V2(3800, 0), -- the Golden World Tree, 1,200+ tall, sky islands around its crown
 	wellHouse = V2(-900, 900), -- in the SW forest; its elevator drops to the Starlight Abyss
 	villageMillbrook = V2(-1900, 500), -- windmill
@@ -92,6 +92,8 @@ W.ZONES = {
 	zone("HilltopShrine", "Hilltop Shrine", "Overworld", P.hilltopShrine, 120, -100, 900, false),
 	zone("Castle", "White Royal Castle", "Overworld", P.castle, 420, -100, 1400, false),
 	zone("Cinderhold", "Cinderhold Manor", "Overworld", P.cinderhold, 420, -200, 1400, false),
+	zone("Solarian", "Solarian Sanctum", "Overworld", V2(1855, -1445), 320, -100, 1400, false),
+	zone("Noctis", "Noctis Cathedrals", "Overworld", V2(-3678, 436), 480, -100, 1400, false),
 	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
 	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
 	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),
@@ -107,12 +109,15 @@ W.ZONES = {
 
 -- Flat build pads (terrain flattened to the local ground at the centre plus `raise`, then blended out over `blend`
 -- studs) so the later wave of architecture builders find level ground. The castle stands on a plateau whose cliff face
--- carries the Great Waterfall; the manor island sits inside the lava chasm ring.
+-- carries the Great Waterfall. Solarian comes before the castle so the castle's plateau wins where their blends meet;
+-- its terrace stands at the height road 1 reaches beside it on the climb to the castle, so the sanctum ramp meets the road.
 export type Pad = { id: string, c: Vector2, r: number, blend: number, raise: number }
 W.PADS = {
+	{ id = "Solarian", c = V2(1855, -1445), r = 310, blend = 180, raise = 38.5 },
 	{ id = "Castle", c = P.castle, r = 200, blend = 80, raise = 110 },
-	{ id = "WorldTree", c = P.worldTree, r = 360, blend = 160, raise = 60 },
-	{ id = "Cinderhold", c = P.cinderhold, r = 260, blend = 50, raise = 45 },
+	{ id = "WorldTree", c = P.worldTree, r = 450, blend = 200, raise = 60 },
+	{ id = "Cinderhold", c = P.cinderhold, r = 510, blend = 200, raise = -20 },
+	{ id = "Noctis", c = V2(-3678, 436), r = 470, blend = 150, raise = 16 },
 	{ id = "HilltopShrine", c = P.hilltopShrine, r = 90, blend = 60, raise = 30 },
 	{ id = "WellHouse", c = P.wellHouse, r = 70, blend = 50, raise = 0 },
 	{ id = "Millbrook", c = P.villageMillbrook, r = 200, blend = 80, raise = 0 },
@@ -133,14 +138,11 @@ export type Footprint = { id: string, c: Vector2, r: number }
 W.LANDMARKS = {
 	{ id = "Castle", c = P.castle, r = 210 },
 	{ id = "GreatWaterfall", c = V2(1797, -2215), r = 130 },
-	{ id = "WorldTree", c = P.worldTree, r = 400 },
-	{ id = "Cinderhold", c = P.cinderhold, r = 300 },
-	{ id = "CinderholdBridge", c = P.cinderhold + V2(374.8, 374.8), r = 60 }, -- bridge landing past the chasm (530 toward the hub)
-	{ id = "Noctis", c = V2(-3780, 560), r = 260 }, -- flattest ground near the old centre (-3800, 400)
+	{ id = "WorldTree", c = P.worldTree, r = 450 },
+	{ id = "Cinderhold", c = P.cinderhold, r = 510 },
+	{ id = "Noctis", c = V2(-3678, 436), r = 470 }, -- the cathedral precinct, west of its east-facing ramp
+	{ id = "Solarian", c = V2(1855, -1445), r = 310 }, -- the sanctum, south-east of its ramp off the causeway
 } :: { Footprint }
-
--- Lava chasm ring around the Cinderhold Manor island (inner and outer radius, studs below the island top).
-W.CHASM = { c = P.cinderhold, mid = 390, half = 90, depth = 125, lavaDepth = 100 }
 
 -- Water: lakes (centre, radius, bed depth) and rivers (width, centreline from source to mouth). River levels fall
 -- downstream; the first river starts in the plunge pool under the Great Waterfall cliff.
@@ -192,17 +194,23 @@ W.RIVERS = {
 W.ROADS = {
 	-- the royal causeway: straight up the castle's axis to its gate (south-west face), ramped onto the plateau
 	{ width = 20, points = { V2(389, -389), P.hilltopShrine, V2(1300, -1300), V2(1880, -1880) } },
-	{ width = 20, points = { V2(550, 0), P.templeRuins, V2(2000, 100), V2(3440, 0) } },
+	{ -- to the tree's west ramp, swinging north of the root tip that lands in front of it
+		width = 20,
+		points = { V2(550, 0), P.templeRuins, V2(2000, 100), V2(3380, 42), V2(3432, 26), V2(3447, 0) },
+	},
 	{ width = 18, points = { V2(2000, 100), V2(2400, 500), P.villageAshford } },
 	{ width = 20, points = { V2(0, 550), V2(0, 1100), P.sealCircleSouth, P.villageRiverbend } },
 	{ width = 20, points = { V2(-550, 0), V2(-1200, 200), P.villageMillbrook } },
 	{ width = 18, points = { V2(-1200, 200), V2(-1000, 600), P.wellHouse } },
 	{ width = 20, points = { V2(0, -560), V2(-300, -1200), P.villagePinehollow } },
-	-- Cinderhold road: from the west gate past the western seal circle to the landing of the obsidian bridge (560 from
-	-- the manor, toward the hub); the north road starts on the mesa above the hub's cliff, so it cannot be the way there
-	{ width = 20, points = { V2(-550, 0), P.sealCircleWest, P.cinderhold + V2(396, 396) } },
-	-- the Pilgrim Road west: Millbrook to the Noctis cathedrals, fording the Mossrun
-	{ width = 20, points = { P.villageMillbrook, V2(-3700, 556) } },
+	-- Cinderhold road: from the west gate past the western seal circle, then on the keep's axis to the foot of its
+	-- ramp; the north road starts on the mesa above the hub's cliff, so it cannot be the way there
+	{
+		width = 20,
+		points = { V2(-550, 0), P.sealCircleWest, P.cinderhold + V2(520, 520), P.cinderhold + V2(255, 255) },
+	},
+	-- the Pilgrim Road west: Millbrook to the foot of the Noctis cathedrals' ramp, fording the Mossrun
+	{ width = 20, points = { P.villageMillbrook, V2(-3352, 560) } },
 } :: { { width: number, points: { Vector2 } } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
@@ -217,8 +225,9 @@ W.WAYSTONES = {
 	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },
 	-- at the foot of the causeway ramp, beside the road (the plateau edge on the axis is the road itself)
 	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-460, 340), layer = "Overworld" },
-	{ id = "Cinderhold", label = "Cinderhold Manor", at = P.cinderhold + V2(0, 560), layer = "Overworld" },
-	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-320, 0), layer = "Overworld" },
+	-- beside the road, outside the caldera rim and the tree's west ramp
+	{ id = "Cinderhold", label = "Cinderhold Manor", at = P.cinderhold + V2(420, 380), layer = "Overworld" },
+	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-400, -60), layer = "Overworld" },
 	{ id = "Millbrook", label = "Millbrook", at = P.villageMillbrook, layer = "Overworld" },
 	{ id = "Riverbend", label = "Riverbend", at = P.villageRiverbend, layer = "Overworld" },
 	{ id = "Pinehollow", label = "Pinehollow", at = P.villagePinehollow, layer = "Overworld" },

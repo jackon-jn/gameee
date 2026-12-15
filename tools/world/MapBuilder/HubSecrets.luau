@@ -140,7 +140,7 @@ local function photoSpots(Kit: any, f: Instance)
 		local base = at(pos.X, 0.5, pos.Z, facing)
 		P.octagon(Kit, f, name .. "Dais", V2(pos.X, pos.Z), 0.4, 1.7, 14, "Marble")
 		P.octagon(Kit, f, name .. "DaisTop", V2(pos.X, pos.Z), 1.6, 2.1, 10, "Gold")
-		local top = Kit.part(f, name, V3(6, 0.2, 6), base * CFrame.new(0, 2.2, 0), "Rune", false)
+		local top = Kit.part(f, name, V3(6, 0.2, 6), base * CFrame.new(0, 1.7, 0), "Rune", false) -- rests on the dais top
 		P.night(top, Color3.fromRGB(255, 225, 150))
 		Kit.tag(top, "PhotoSpot", { Label = label })
 		P.rel(Kit, f, "CameraPost", base, V3(5, 3.5, 3), V3(0.7, 7, 0.7), "Iron")

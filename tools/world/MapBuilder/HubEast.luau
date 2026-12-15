@@ -286,7 +286,7 @@ local function trainingYard(Kit: any, HL: any, parent: Instance)
 	local lb = at(ls.X, 0.5, ls.Y, 180)
 	local stand = P.rel(Kit, f, "LoadoutBase", lb, V3(0, 1, 0), V3(12, 2, 5), "Stone")
 	P.rack(Kit, f, lb * CFrame.new(0, 2, 0), 10)
-	local sh = P.rel(Kit, f, "LoadoutShield", lb, V3(0, 6, -3), V3(4, 4.6, 0.6), "Gold", false)
+	local sh = P.rel(Kit, f, "LoadoutShield", lb, V3(0, 6, 0.65), V3(4, 4.6, 0.6), "Gold", false) -- hung on the back of the rack's rails
 	sh.Color = Color3.fromRGB(70, 120, 200)
 	Kit.tag(stand, "LoadoutStand")
 	-- a readable rack by the west fence

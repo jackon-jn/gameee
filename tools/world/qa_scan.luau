@@ -725,9 +725,9 @@ end
 export type Float = { item: PVInstance, gap: number }
 
 -- Inside a model below root (Workspace is itself a Model, so the walk stops at root), or under a folder marked Hover
--- (meant to float, like the runes over the giant book).
+-- (meant to float, like the runes over the giant book), or tagged Hover (bobs and spins by design).
 local function skipFloat(d: Instance, root: Instance): boolean
-	if d:GetAttribute("Hover") == true then
+	if d:GetAttribute("Hover") == true or d:HasTag("Hover") then
 		return true
 	end
 	local p = d.Parent
@@ -964,7 +964,8 @@ end
 
 -- Invisible walls -----------------------------------------------------------------------------------------------------
 
--- Collidable parts a player cannot see (Transparency >= 0.9), except mesh colliders (named ...Collider), whose top
+-- Collidable parts a player cannot see (Transparency >= 0.9), except mesh colliders (named ...Collider, or kit
+-- collision boxes marked Collision = true, cut from their visible mesh in Blender and walk-checked there), whose top
 -- stands more than 1.5 studs above the visible surface below it at any of 49 sample points (set 5% in from the
 -- edges): invisible walls or floors.
 -- Ground is terrain (not water) and visible collidable parts; visible art with CanQuery off (it lets rays reach the
@@ -995,7 +996,7 @@ function Qa.invisible(root: Instance): { BasePart }
 	local out: { BasePart } = {}
 	for _, h in hidden do
 		local part = h :: BasePart
-		if part.Name:match("Collider$") then
+		if part.Name:match("Collider$") or part:GetAttribute("Collision") == true then
 			continue
 		end
 		local half = worldHalf(part) + Vector3.new(2, 2, 2)

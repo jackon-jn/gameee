@@ -1,6 +1,6 @@
 --!strict
 -- The pure terrain model of the 12,288 stud overworld (Edit-mode builders only): H.sample(x, z) gives the ground
--- height, the liquid level and kind, and a surface kind from WorldLayout (pads, chasm, lakes, rivers, pond, graded roads)
+-- height, the liquid level and kind, and a surface kind from WorldLayout (pads, lakes, rivers, pond, graded roads)
 -- and HubLayout (the village hillside and the mountain north of it, its stream and pond).
 -- WorldTerrain writes voxels from it and WorldFoliage / WorldWaystones read it, so they agree. No instances here.
 local noise = math.noise
@@ -116,10 +116,6 @@ return function(Kit: any): any
 	end
 	H.pads = pads
 
-	local chasm = W.CHASM
-	local chasmRef = baseRaw(chasm.c.X, chasm.c.Y) + 45 -- the island top
-	H.lavaY = chasmRef - chasm.lavaDepth
-
 	local lakes = {}
 	for _, lake in W.LAKES do
 		table.insert(
@@ -184,25 +180,6 @@ return function(Kit: any): any
 			local reach = pad.r + pad.blend
 			if dx * dx + dz * dz < reach * reach then
 				h = lerp(h, pad.y, 1 - smooth(pad.r, reach, math.sqrt(dx * dx + dz * dz)))
-			end
-		end
-
-		local cx, cz = x - chasm.c.X, z - chasm.c.Y
-		local cd2 = cx * cx + cz * cz
-		if cd2 < (chasm.mid + chasm.half + 160) ^ 2 then
-			local cd = math.sqrt(cd2)
-			local off = math.abs(cd - chasm.mid)
-			if off < chasm.half + 40 then
-				local w = 1 - smooth(chasm.half - 25, chasm.half + 40, off)
-				h = lerp(h, chasmRef - chasm.depth, w)
-				if w > 0.02 then
-					surf = if h < H.lavaY + 10 then H.S_CRACKED else H.S_BASALT
-				end
-				if h < H.lavaY then
-					liq, liqKind = H.lavaY, 2
-				end
-			elseif cd > chasm.mid - chasm.half - 120 and cd < chasm.mid + chasm.half + 160 then
-				surf = H.S_BASALT
 			end
 		end
 
