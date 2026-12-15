@@ -28,6 +28,9 @@ local LOOKS: { [string]: Look } = {
 	Roof = look(M.RoofShingles, "Aev_SlateRoof", C(170, 180, 196)), -- blue-grey slate
 	RoofBlue = look(M.ClayRoofTiles, "Aev_BlueRoofTiles", C(255, 255, 255)),
 	RoofRed = look(M.ClayRoofTiles, "Aev_TerracottaRoof", C(255, 255, 255)),
+	Thatch = look(M.Fabric, "Aev_ThatchRoof", C(235, 225, 205)), -- cottage and stable roofs
+	Brick = look(M.Brick, "Aev_RedBrick", C(235, 220, 210)), -- forge chimney, kiln, hearths
+	Basalt = look(M.Basalt, "Aev_VolcanicBasalt", C(150, 140, 138)), -- Ashfall and forge stone
 	-- metal and cloth
 	Gold = look(M.Metal, "Aev_GoldTrim", C(255, 255, 255)),
 	Iron = look(M.Metal, "Aev_IronPlain", C(255, 255, 255)),
@@ -38,7 +41,8 @@ local LOOKS: { [string]: Look } = {
 	Path = look(M.Ground, "Aev_PathEarth", C(205, 172, 138)),
 	-- plain materials (no variant)
 	Wood = look(M.WoodPlanks, "Aev_AgedTimber", C(180, 150, 120)), -- floors and posts: plank texture
-	Bark = look(M.Wood, nil, C(92, 66, 46)),
+	Bark = look(M.Wood, "Aev_OakBark", C(190, 170, 150)), -- oak, gnarled and sanctuary trunks
+	BarkBirch = look(M.Wood, "Aev_BirchBark", C(240, 236, 226)), -- Sylvana silver birches
 	Leaf = look(M.LeafyGrass, nil, C(104, 156, 66)),
 	LeafDark = look(M.LeafyGrass, nil, C(62, 108, 54)),
 	LeafGold = look(M.LeafyGrass, nil, C(232, 184, 72)), -- world tree
