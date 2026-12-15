@@ -1,6 +1,6 @@
 # MVP spec: the Spawn Hub
 
-The first thing a player sees: a high Arrival Vista, then a round plaza with the Narrator altar at its centre, the Market and the Training Yard around it, the Forge in its own quarter to the east, and a bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
+The first thing a player sees: the Spawn Terrace above the town, then a round plaza with the Narrator altar at its centre, the Market and the Training Yard around it, the Forge in its own quarter to the west, and a gate and bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
 
 Owner of every system in this file: **jackon-jn**, except where a line names omivie's Combat.
 
@@ -15,7 +15,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `ElementSource` | BasePart | `Element` ("Pyro", "Hydro", "Electro"), `Radius` number | Combat (omivie, after the port); nothing yet |
 | `WeatherCentre` | BasePart or Model (first one found) | none; storm lightning lands within 200 studs of it, else of the world origin | WorldClock |
 | `LightningRod` | BasePart, the rod tip (also `ElementSource` Electro) | `ChargedUntil` number (server writes) | WorldClock |
-| `StarLanding` | anchored BasePart, a spot a falling star can hit | `Label` string ("the vista", "the forge ring"...) | Starfall (server) |
+| `StarLanding` | anchored BasePart, a spot a falling star can hit | `Label` string ("the overlook", "the forge quarter"...) | Starfall (server) |
 | `StarShard` | the shard part the server makes where a star lands | none | Starfall (client: glow, prompt hiding) |
 | `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
@@ -106,7 +106,7 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 - At `landsAt` the server places a shard (tag `StarShard`, anchored, no collision) with a ProximityPrompt "Take a star shard" (hold 0.5 s, distance 10). It lasts 60 s. Each player takes at most one shard per star and holds at most one at a time: the server checks the character is alive and within 12 studs, and refuses with a reason otherwise. Taking sets the Player attribute `StarShard = true` (server).
 - `Starfall.Taken` (server to that player): `(ok: boolean, message: string)`.
 - Forge server: when a result is due and the forger has `StarShard`, the mutation is `Starforged` and the attribute is cleared. A cancelled forge keeps the shard. The shard is lost when the player leaves.
-- Client: a toast "A star is falling" naming the label; a tall light beam at the landing point during the 4 s warning (visible from the vista); a streak from the sky to the point; a flash, particles and an impact sound on landing; a shake within 60 studs; a glow on every `StarShard`; a small chip "Star shard: your next forge is Starforged" while the player holds one.
+- Client: a toast "A star is falling" naming the label; a tall light beam at the landing point during the 4 s warning (visible from the Spawn Terrace); a streak from the sky to the point; a flash, particles and an impact sound on landing; a shake within 60 studs; a glow on every `StarShard`; a small chip "Star shard: your next forge is Starforged" while the player holds one.
 - Debug (Studio only): `DebugWeather = "Starfall"` already starts the weather.
 - A cheater can only take a shard when near one; a shard only changes the mutation, never the rarity.
 
@@ -119,7 +119,7 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 
 `src/client/Sounds.luau`: `Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)` plays one sound with the Audio API (AudioPlayer to an AudioEmitter in 3D, or to an AudioDeviceOutput in 2D) and cleans up. Names: `Anvil`, `AnvilMiss`, `Reveal`, `Bell`, `StarFall`, `StarImpact`, `ShardTake`, `Shutter`, `Rumble`, `Boing`, `Splash`. A name with no id plays nothing.
 
-`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the arrival cascades, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
+`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
 
 ## Map secrets and play (2026-12-13)
 
@@ -234,14 +234,14 @@ The open world is split into regions; regular players can only be in regions ope
 
 ## The Unwritten hub (2026-12-15)
 
-Replaces the first hub layout (the old pieces are in `ServerStorage.MapArchive.SpawnHubOld`, tags removed and listed in their `ArchivedTags` attribute). North is -Z: the gate opens onto the bridge over the gorge to the Wilds; the old Arrival Vista on the cliff to the south stays as an overlook, reached by its winding DescentPath (foot near (-35, 92)) and by the east stairs S14 and S15. The old gorge parapet (PlazaRim) and stair S11 are archived too: the new wall and the Spawn Terrace stand there. Town floor: terrain at y = 2, x -200 to 200, z -78 to 125.
+Replaces the first hub layout (the old pieces are in `ServerStorage.MapArchive.SpawnHubOld`, tags removed and listed in their `ArchivedTags` attribute). North is -Z: the gate opens onto the bridge over the gorge to the Wilds; south of the Sanctuary Archway a pine hill rises to a small overlook, reached by the SouthHill stair straight up from the archway (`StarLanding` "the overlook" is on it). The old town on the south cliff (Arrival Vista, DescentPath, cliff houses, spire, cascades) is archived in `ServerStorage.MapArchive.SpawnHubSouth`; the Lake playground and stair S14 up from the town stay. The old gorge parapet (PlazaRim) and stair S11 are archived too: the new wall and the Spawn Terrace stand there. Town floor: terrain at y = 2, x -200 to 200, z -78 to 125.
 
 Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_greybox.luau` builds them and can be run again):
 
 | Folder | Holds | Centre (x, z) |
 |---|---|---|
 | `CentralAltar` | 3-tier round dais (r 30, 22, 14), gold channels, a low pedestal (`Readable` NarratorBook, the read prompt) under the floating open Narrator's Book (21 by 15, centre y 24, pages turned toward the Spawn Terrace, in a Persistent model because the intro falls into it), 4 water basins, lamp ring, plaza paving r 50, the hub `Waystone` (id `vista`, label "Narrator's Square") on the west edge at (-45, 0), landing at (-36, 0), `WeatherCentre` | 0, 0 |
-| `SpawnTerrace` | round terrace r 28, top y 12, stairs toward the altar and a north stair down to the gold-inlaid Forge path (straight north along x -122 to the forecourt, the anvil in view the whole way), 3 SpawnLocations on gold rune rings facing 22 degrees east of north (the first frame holds the anvil, the Book and the gate), balustrade and side rails on both flights, signpost, waist-high map table (`Readable` TownMap), benches, planters | -135, 80 (clear of the old vista DescentPath, which stays as the climb to the overlook; old stair S11 archived) |
+| `SpawnTerrace` | round terrace r 28, top y 12, stairs toward the altar and a north stair down to the gold-inlaid Forge path (straight north along x -122 to the forecourt, the anvil in view the whole way), 3 SpawnLocations on gold rune rings facing 22 degrees east of north (the first frame holds the anvil, the Book and the gate), balustrade and side rails on both flights, signpost, waist-high map table (`Readable` TownMap), benches, planters | -135, 80 (old stair S11 archived) |
 | `TrainingGround` | fenced yard 70 x 50 (the west gate gap z 55-67 and the east gap z 78-90 line up with the shrine steps) with 3 dummies and the counter dummy, archery targets along the south fence, hay, weapon rack (`Readable` YardRack), Pyro brazier, Hydro trough, Electro lightning rod; Wind Shrine (3 tiers r 20, 14, 8, 4 monoliths 30 tall, floating crystal at y 34, both above the east wall, `Readable` WindShrine) | yard 105, 65; shrine 170, 95 |
 | `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil on a two-step dais (`ForgeAnvil`, in a Persistent model so the client always has it for Forge.Result), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s and the racks either side of the Forge path, clear of the line to the anvil; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
 | `InnAndCafe` | 2.5-storey inn with patio and sign, cafe pergola, the post and vault station (`Readable` Storage) | inn -60, -60; cafe -24, -62 |
@@ -250,6 +250,11 @@ Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_gr
 | `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (26, 100), the Memory Book (`Readable` MemoryBook) beside the Forge path at the foot of the north stair, the Bloodline ring (five crystals, no roll), the storyteller stage with its banner, the Club Court (183, -24: paving, a stone and four blank banner poles for clan banners later), well and garden, trees and lamps | |
 
 Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`. The three `IntroCamera` parts are in a Persistent model too.
+
+Later passes, each run once in Edit through Studio MCP, in this order (each one refuses to run a second time):
+- `unwritten_clear_south.luau`: archives the old town on the south cliff into `MapArchive.SpawnHubSouth`.
+- `unwritten_south_hill.luau`, `unwritten_south_reshape.luau`, `unwritten_south_corridor.luau`: turn the cleared terraces into one pine hill with the SouthHill stair and overlook behind the Sanctuary Archway, then lay back the banks either side of the stair.
+- `unwritten_match_refs.luau` (place version 195): matches the owner's concept sheet. Terracotta roofs, per-trade awning colours (Provisioner red/tan, Alchemist blue/white, Curio green/white), the Wind Shrine crystal as a cube on its corner, golden Book pages with ink lines and six floating pages, the two-storey stone and timber forge (`ForgeFrame`; the round ForgePavilion and Hearth kits go to `MapArchive.SpawnHubRefs`), 429 terrain cells of lawn between the streets, the cafe's herbs, potions, brick oven and pot (`InnAndCafe.CafeDress`), a round arch in the gatehouse (`FortifiedGates.GateArch`, opening still 20 wide and clear to y 12), and neon spawn runes. Sets `RefsMatched`.
 
 ### Readables (server and client)
 
