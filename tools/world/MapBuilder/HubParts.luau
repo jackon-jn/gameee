@@ -509,14 +509,23 @@ function P.building(Kit: any, parent: Instance, s: any): any
 	if kingdom then
 		local face = if s.door == "S" then math.pi else 0
 		for _, sd in { -1, 1 } do
-			HK.place(
+			local banner = HK.place(
 				`HubBanner{kingdom}`,
 				m,
-				CFrame.new(cx + sd * (doorW / 2 + 6), 0.5 + math.max(3, doorH - 15), doorZ + out * (T / 2 + 0.9))
-					* CFrame.Angles(0, face, 0),
+				CFrame.new(cx + sd * (doorW / 2 + 6), 0.5, doorZ + out * (T / 2 + 0.9)) * CFrame.Angles(0, face, 0),
 				nil,
 				"Banner"
 			)
+			-- the kit's origin is the banner's top bar: hang it with the hem up to 3 above the floor, its top under the floor band
+			local box, size = banner:GetBoundingBox()
+			local hem = math.min(3, f2 - 1 - 0.5 - size.Y)
+			assert(hem >= 0.5, `HubParts: {s.name} ground floor too low for its banner`)
+			local lift = 0.5 + hem - (box.Position.Y - size.Y / 2)
+			for _, p in banner:GetChildren() do
+				if p:IsA("BasePart") then
+					p.CFrame += Vector3.new(0, lift, 0)
+				end
+			end
 		end
 	end
 
