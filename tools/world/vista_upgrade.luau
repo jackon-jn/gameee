@@ -60,7 +60,7 @@ end
 
 -- Citadel waterfall: the stair profile at x 72, read by raycasts (z, y): keep door, stair foot, terrace, base tier, snow.
 local falls = model("CitadelFalls")
-local X, WIDTH = 72, 56
+local X, WIDTH = 72, 140 -- 56 was ~20 px wide from the plaza (Gate 2); 140 still fits between the front towers
 local PROFILE = {
 	Vector2.new(-2618, 850),
 	Vector2.new(-2495, 731),
@@ -89,7 +89,7 @@ for i = 1, #PROFILE - 1 do
 		CFrame = along + along.UpVector * 2.1,
 		Material = Enum.Material.Neon,
 		Color = FOAM,
-		Transparency = 0.55,
+		Transparency = 0.2,
 	}, falls)
 	emitter({
 		Name = "Glints",

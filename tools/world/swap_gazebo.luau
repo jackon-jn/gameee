@@ -163,6 +163,9 @@ handlers.Grimoire_A = function(grimoire)
 	local boards = part(m, "ClothBlue")
 	boards.Material = Enum.Material.Metal
 	boards.Color = GOLD
+	-- MVP-SPEC: a Waystone's Model is Persistent (the Hover helper had made this one Atomic).
+	local model = grimoire :: Model
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	grimoire:SetAttribute("KitPlanned", nil)
 end
 
@@ -210,6 +213,25 @@ handlers.SpawnPad_A = function(pad)
 	})
 	motes.Transparency = NumberSequence.new(0.1, 1)
 	motes.Parent = glow
+	-- A soft camera-facing beam makes the pad read as glowing by day (the Neon disc alone looked like marble).
+	local a0 = Instance.new("Attachment")
+	a0.Name = "BeamBase"
+	a0.Position = Vector3.new(0, 0.1, 0)
+	a0.Parent = glow
+	local a1 = Instance.new("Attachment")
+	a1.Name = "BeamTop"
+	a1.Position = Vector3.new(0, 7, 0)
+	a1.Parent = glow
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.FaceCamera = true
+	beam.Width0, beam.Width1 = 6, 5
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 205, 110))
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	beam.Segments = 1
+	beam.Parent = glow
 	local spawn = pad:FindFirstChildWhichIsA("SpawnLocation") :: SpawnLocation
 	spawn.CFrame += Vector3.new(0, G + 0.8 - (spawn.Position.Y + spawn.Size.Y / 2), 0) -- top on the mesh's top
 	pad:SetAttribute("KitPlanned", nil)
