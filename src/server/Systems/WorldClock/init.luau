@@ -145,7 +145,7 @@ function WorldClock.start()
 	Net.declare("World.Lightning")
 	local t = now()
 	lastRare = t
-	workspace:SetAttribute("CycleStart", t)
+	workspace:SetAttribute("CycleStart", t - Clock.elapsedFor(Clock.START_CLOCK))
 	workspace:SetAttribute("Weather", "Clear")
 	workspace:SetAttribute("WeatherEndsAt", 0)
 	scheduleNext(t)

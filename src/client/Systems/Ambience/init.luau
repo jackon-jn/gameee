@@ -18,14 +18,14 @@ local Ambience = {}
 local BLEND_SECONDS = 6
 local RAIN_RATE = 220
 local STORM_RATE = 520
-local RAIN_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
 local DUSK, DAWN = 18.5, 6
 local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
 local TOLLS, TOLL_GAP, TOLL_VOLUME = 3, 2.4, 0.35
 
 -- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor.
-type DayLook = { material: Enum.Material, color: Color3 }
+type DayLook = { material: Enum.Material, color: Color3, lights: { Light } }
 local glows: { [BasePart]: DayLook } = {}
 local lit = false
 local waveId = 0
@@ -38,10 +38,8 @@ local function setGlow(part: BasePart, on: boolean)
 	local glowColor = part:GetAttribute("GlowColor")
 	part.Material = if on then Enum.Material.Neon else day.material
 	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else day.color
-	for _, child in part:GetDescendants() do
-		if child:IsA("Light") then
-			child.Enabled = on
-		end
+	for _, light in day.lights do
+		light.Enabled = on
 	end
 end
 
@@ -49,7 +47,13 @@ local function trackGlow(inst: Instance)
 	if not inst:IsA("BasePart") or glows[inst] then
 		return
 	end
-	glows[inst] = { material = inst.Material, color = inst.Color }
+	local lights = {} -- shortcut: lights are read once here; a Light added to a glow part later is not switched
+	for _, child in inst:GetDescendants() do
+		if child:IsA("Light") then
+			table.insert(lights, child)
+		end
+	end
+	glows[inst] = { material = inst.Material, color = inst.Color, lights = lights }
 	setGlow(inst, lit)
 end
 
@@ -68,18 +72,36 @@ local function switchGlows(on: boolean, wave: boolean)
 	waveId += 1
 	local id = waveId
 	local centre = centrePosition()
+	local queue: { { part: BasePart, at: number } } = {}
 	for part in glows do
 		local delay = if wave then (part.Position - centre).Magnitude / WAVE_SPEED else 0
 		if delay <= 0 then
 			setGlow(part, on)
 		else
-			task.delay(delay, function()
-				if waveId == id then
-					setGlow(part, on)
-				end
-			end)
+			table.insert(queue, { part = part, at = delay })
 		end
 	end
+	if #queue == 0 then
+		return
+	end
+	table.sort(queue, function(a, b)
+		return a.at < b.at
+	end)
+	-- One thread walks the sorted queue instead of one task.delay per part; each part flips at its own delay.
+	task.spawn(function()
+		local started = os.clock()
+		local index = 1
+		while index <= #queue and waveId == id do
+			local elapsed = os.clock() - started
+			while index <= #queue and queue[index].at <= elapsed do
+				setGlow(queue[index].part, on)
+				index += 1
+			end
+			if index <= #queue then
+				task.wait(queue[index].at - elapsed)
+			end
+		end
+	end)
 end
 
 local function tolls()
@@ -110,18 +132,26 @@ local function currentWeather(): string
 	return if type(id) == "string" then id else "Clear"
 end
 
-local function buildRain(): (Part, ParticleEmitter)
+local function emitterPart(name: string, size: Vector3): (Part, ParticleEmitter)
 	local part = Instance.new("Part")
-	part.Name = "RainEmitter"
+	part.Name = name
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(70, 1, 70)
+	part.Size = size
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = RAIN_TEXTURE
+	emitter.Texture = SPARKLE_TEXTURE
+	emitter.Rate = 0
+	emitter.Enabled = false
+	emitter.Parent = part
+	return part, emitter
+end
+
+local function buildRain(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("RainEmitter", Vector3.new(70, 1, 70))
 	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
 	emitter.EmissionDirection = Enum.NormalId.Bottom
 	emitter.Lifetime = NumberRange.new(0.9, 1.1)
@@ -131,9 +161,26 @@ local function buildRain(): (Part, ParticleEmitter)
 	emitter.Transparency = NumberSequence.new(0.55)
 	emitter.LightEmission = 0.3
 	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 205, 225))
-	emitter.Rate = 0
-	emitter.Enabled = false
-	emitter.Parent = part
+	return part, emitter
+end
+
+-- Warm dust drifting in the air around the camera (day and golden hour).
+local function buildMotes(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("MoteEmitter", Vector3.new(40, 16, 40))
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Lifetime = NumberRange.new(6, 9)
+	emitter.Speed = NumberRange.new(0.3, 1)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, 0.3),
+		NumberSequenceKeypoint.new(0.8, 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.35)
+	emitter.LightEmission = 1
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170))
 	return part, emitter
 end
 
@@ -172,11 +219,14 @@ function Ambience.start()
 	end
 	local colorGrade = grade :: ColorCorrectionEffect
 	local clouds = ensure(workspace.Terrain, "Clouds", nil) :: Clouds
+	local sunRays = ensure(Lighting, "SunRaysEffect", "SunRays") :: SunRaysEffect
 
 	local camera = workspace.CurrentCamera :: Camera
 	Skyline.start()
 	local rainPart, rain = buildRain()
 	rainPart.Parent = camera
+	local motePart, motes = buildMotes()
+	motePart.Parent = camera
 	local nextStar = 0
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
@@ -197,8 +247,10 @@ function Ambience.start()
 		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
 			camera = cam
 			rainPart.Parent = camera
+			motePart.Parent = camera
 		end
 		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
+		motePart.CFrame = CFrame.new(camera.CFrame.Position)
 
 		pending += frameDt
 		if pending < UPDATE_SECONDS then
@@ -250,6 +302,9 @@ function Ambience.start()
 		clouds.Cover = look.cover
 		clouds.Density = look.cloudDensity
 		clouds.Color = look.cloudColor
+		sunRays.Intensity = look.rays
+		motes.Rate = look.motes
+		motes.Enabled = look.motes > 0.5
 
 		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
 		rain.Rate = rate

@@ -21,6 +21,7 @@ export type Result = { name: string, userId: number, rarity: string, base: strin
 local RING_LEAD = 1 -- seconds before a beat that its ring starts closing
 local RING_START_SCALE = 2.4
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local SPARK_RANGE = 120 -- studs from the camera beyond which a Forge.Spark makes no sound or sparks
 local GRADE_COLORS: { [string]: Color3 } = {
 	Perfect = Theme.GOLD,
 	Good = Theme.PARCHMENT,
@@ -234,10 +235,22 @@ function Forge.Begin(anvil: BasePart, beats: { number }, pityLeft: number?)
 end
 
 function Forge.Spark(anvil: BasePart, grade: string)
+	local color = GRADE_COLORS[grade] or Theme.EMBER
+	local list = grades[anvil] or {}
+	grades[anvil] = list
+	table.insert(list, { grade = grade, at = os.clock() })
+	if panel and panel.anvil == anvil then
+		panel.header.Text = grade
+		panel.header.TextColor3 = color
+	end
+	-- the grade is kept for the pips at any range; sound and sparks only where they can be seen
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - anvil.Position).Magnitude > SPARK_RANGE then
+		return
+	end
 	Sounds.play(if grade == "Miss" then "AnvilMiss" else "Anvil", anvil)
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(0, anvil.Size.Y / 2 + 0.2, 0)
-	local color = GRADE_COLORS[grade] or Theme.EMBER
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = SPARK_TEXTURE
 	emitter.Rate = 0
@@ -260,14 +273,6 @@ function Forge.Spark(anvil: BasePart, grade: string)
 	emitter:Emit(SPARK_COUNT[grade] or SPARK_COUNT.Miss)
 	TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()
 	Debris:AddItem(attachment, 1.5)
-
-	local list = grades[anvil] or {}
-	grades[anvil] = list
-	table.insert(list, { grade = grade, at = os.clock() })
-	if panel and panel.anvil == anvil then
-		panel.header.Text = grade
-		panel.header.TextColor3 = color
-	end
 end
 
 local function localPlayerUserId(): number

@@ -18,6 +18,11 @@ Sounds.IDS = {
 	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
 	Boing = "rbxassetid://99337878090586", -- Iampopo1701 "W18_Bounce_Spring_01", 0.44 s
 	Splash = "rbxassetid://83673781452193", -- timetowitnessacrime "water splash", 1.68 s
+	-- looping ambience (Soundscape)
+	FountainLoop = "rbxassetid://9120557577", -- ProSoundEffects "Water Fountain 2 (SFX)", 37.05 s
+	FireLoop = "rbxassetid://236387093", -- Jontizm "Fireplace Crackle", 15.01 s
+	CrowdLoop = "rbxassetid://9112841064", -- ProSoundEffects "Outdoor Walla 2 (SFX)", 71.47 s
+	BirdsLoop = "rbxassetid://9112831284", -- ProSoundEffects "Morning Birds 1 (SFX)", 36.01 s
 } :: { [string]: string }
 
 local FALLBACK_SECONDS = 10
