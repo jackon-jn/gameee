@@ -22,9 +22,11 @@ Readables.PAGES = {
 		action = "View Map",
 		title = "Map of the Town",
 		lines = {
-			"The altar stands at the very heart of the town.",
-			"West: the Forge and the market. South-east: the Training Ground and Wind Shrine.",
-			"East: the Guild Hall, the library and the Club Court. North-west, inside the gate: the inn and the café.",
+			"The gazebo stands at the heart of the town: the Book floats above it, the gold grimoire beneath is the Waystone.",
+			"Six rune pads ring the gazebo; from the north-west pad a gold line runs west to the Forge.",
+			"West: the Forge, the potion shop and the market. South-east: the Training Ground and Wind Shrine.",
+			"East: the cooking shop, the Guild Hall, the library and the Club Court. North-west, inside the gate: the inn and the café.",
+			"Front right of the gazebo, a map table shows the wider world.",
 			"Past the gate, a bridge leads on to the Wilds.",
 			"In the south, the falls come down from the overlook; a winding path climbs to it.",
 		},
@@ -34,7 +36,7 @@ Readables.PAGES = {
 		title = "A Newcomer's Memory Book",
 		lines = {
 			"First, follow the gold line to the Forge and strike the anvil.",
-			"Then visit the altar and say good day to the Book.",
+			"Then come back to the gazebo and say good day to the Book.",
 			"Next, try your arm in the Training Ground; the Wind Shrine waits beyond it.",
 			"When you are ready, walk out through the north gate.",
 		},
