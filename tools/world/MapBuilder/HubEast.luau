@@ -2,6 +2,7 @@
 -- East district: Tavern, Guild Hall, Bloodline Shrine, island portal arch and the fenced Training Yard with dummies,
 -- archery targets, loadout stand and the wind shrine. Builds Workspace.Map.SpawnHub.EastDistrict (interiors included).
 local P = require(script.Parent.HubParts)
+local HK = require(script.Parent.HubHeroKit)
 local V3 = Vector3.new
 local rad = math.rad
 
@@ -132,36 +133,39 @@ end
 local function bloodline(Kit: any, HL: any, parent: Instance)
 	local s = HL.BLOODLINE_SHRINE
 	local f = Kit.folder(parent, "BloodlineShrine")
-	Kit.disc(f, "ShrineBase", s.c, 1.2, s.r * 2 + 6, 1.7, "Stone")
-	Kit.disc(f, "ShrineStep", s.c, 1.8, s.r * 2, 0.7, "WhiteStone")
-	Kit.disc(f, "ShrineRune", s.c, 1.86, s.r * 1.4, 0.1, "Rune", false)
-	local colours = {
-		Color3.fromRGB(255, 100, 60),
-		Color3.fromRGB(80, 160, 255),
-		Color3.fromRGB(255, 225, 70),
-		Color3.fromRGB(110, 230, 140),
-		Color3.fromRGB(190, 240, 255),
+	-- hero altar scaled to the shrine's flat pad, a face (not a corner) turned east where the ground falls away, its
+	-- bottom tier sunk 0.4 to sit flush
+	local scale = 0.9
+	local base = at(s.c.X, -0.4, s.c.Y, 90)
+	HK.place("HubShrineAltar", f, base, Vector3.one * scale, "Altar")
+	-- stone footing under the altar: buried on the flat sides, a dark plinth edge where the east ground drops 2
+	Kit.disc(f, "AltarFooting", s.c, -0.35, 35, 3, "DarkStone")
+	local crystals = {
+		{ name = "Crimson", color = Color3.fromRGB(170, 25, 45) },
+		{ name = "Cyan", color = Color3.fromRGB(60, 200, 230) },
+		{ name = "Emerald", color = Color3.fromRGB(40, 170, 90) },
+		{ name = "Violet", color = Color3.fromRGB(140, 70, 200) },
+		{ name = "Gold", color = Color3.fromRGB(230, 180, 60) },
 	}
-	for i, c in colours do
-		local a = (i - 1) * 72
-		local p = s.c + P.polar(s.r - 3, a)
-		Kit.column(f, "PillarBase", V3(p.X, 1.8, p.Y), 3, 5, "Marble")
-		local crystal = Kit.part(
-			f,
-			"Crystal",
-			V3(3.6, 17, 3.6),
-			CFrame.new(p.X, 1.8 + 3 + 8.5, p.Y) * CFrame.Angles(0, rad(a), rad(6)),
-			"Crystal",
-			false
-		)
-		crystal.Color = c
-		P.night(crystal, c)
-		Kit.tag(crystal, "Pulse", { PulseLow = 0.1, PulseHigh = 0.5, PulsePeriod = 3 + i * 0.5 })
-		Kit.light(crystal, c, 26, 0.9)
-		Kit.ball(f, "PillarTip", V3(p.X, 22.8, p.Y), 2, "Gold", false)
+	for i, c in crystals do
+		-- the altar's corner pads: radius 16.2 at Blender angles 54 + 72k (Blender y is local -z), pad top 1.6
+		local a = rad(54 + 72 * (i - 1))
+		local pad = CFrame.new(16.2 * scale * math.cos(a), 1.6 * scale, -16.2 * scale * math.sin(a))
+			* CFrame.Angles(0, a, 0)
+		local m = HK.place(`HubShrineCrystal{c.name}`, f, base * pad, Vector3.one * scale, `Crystal{c.name}`)
+		local crystal = m:FindFirstChild("Crystal") :: BasePart
+		-- tinted glass reads as a gem; the crystal-grove texture is too busy on these facets
+		crystal.Material = Enum.Material.Glass
+		crystal.MaterialVariant = ""
+		crystal.Color = c.color
+		crystal.Reflectance = 0.1
+		P.night(crystal, c.color)
+		Kit.tag(crystal, "Pulse", { PulseLow = 0.1, PulseHigh = 0.35, PulsePeriod = 3 + i * 0.5 })
+		Kit.light(crystal, c.color, 26, 0.9)
 	end
-	P.octagon(Kit, f, "AltarBase", s.c, 1.8, 4, 10, "DarkStone")
-	local altar = P.octagon(Kit, f, "AltarTop", s.c, 3.9, 5.2, 7.4, "Marble")
+	-- the Bloodline system puts its prompt on this hidden marker over the altar's rune circle
+	local altar = Kit.part(f, "AltarTop", V3(4, 1, 4), CFrame.new(s.c.X, 4.4, s.c.Y), "Marble", false)
+	altar.Transparency = 1
 	Kit.tag(altar, "BloodlineShrine")
 	local orb = Kit.ball(f, "AltarOrb", V3(s.c.X, 9.5, s.c.Y), 3.2, "Glow", false)
 	Kit.tag(orb, "Hover", { HoverAmp = 0.8, HoverPeriod = 4, Spin = 30 })

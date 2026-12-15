@@ -216,13 +216,25 @@ end
 
 local function civic(Kit: any, HL: any, parent: Instance)
 	local f = Kit.folder(parent, "Civic")
-	-- Impossible Ledger pedestals
+	-- the Impossible Ledgers: open stone books facing the avenue, flanked by rune obelisks, a fire bowl on the plaza side
 	for i, p in HL.HALL_OF_FAME do
-		P.octagon(Kit, f, "LedgerBase", p, 0.4, 3, 10, "DarkStone")
-		P.octagon(Kit, f, "LedgerShaft", p, 2.9, 11, 6, "Marble")
-		local top = Kit.box(f, "LedgerTop", V3(p.X - 5, 11, p.Y - 5), V3(p.X + 5, 12.2, p.Y + 5), "Gold")
+		local bearing = p.Y < 0 and 180 or 0
+		HK.place("HubImpossibleLedger", f, at(p.X, 0, p.Y, bearing), nil, "ImpossibleLedger")
+		-- hidden board over the open pages for the hall-of-fame names
+		local top = Kit.part(f, "LedgerTop", V3(20, 1, 10), at(p.X, 13, p.Y, bearing), "Gold", false)
+		top.Transparency = 1
 		Kit.tag(top, "HallOfFame", { Slot = i })
-		local crown = Kit.ball(f, "LedgerStar", V3(p.X, 15, p.Y), 3, "Glow", false)
+		for _, dx in { -18, 18 } do
+			HK.place("HubRuneObelisk", f, at(p.X + dx, 0, p.Y, bearing), nil, "RuneObelisk")
+		end
+		local bx = p.X + 27
+		local br = HK.place("HubBrazier", f, CFrame.new(bx, 0, p.Y), nil, "Brazier")
+		Kit.tag(br:FindFirstChild("HGold") :: BasePart, "AmbientLoop", { Loop = "FireLoop", Range = 60 })
+		local fl = Kit.ball(f, "BrazierFlame", V3(bx, 10.8, p.Y), 2.4, "Glow", false) -- on the brazier's coals
+		P.night(fl, Color3.fromRGB(255, 160, 70))
+		P.fire(fl, 9)
+		Kit.light(fl, Color3.fromRGB(255, 160, 70), 50, 1.5)
+		local crown = Kit.ball(f, "LedgerStar", V3(p.X, 18, p.Y), 3, "Glow", false)
 		Kit.tag(crown, "Hover", { HoverAmp = 0.8, HoverPeriod = 4, Spin = 30 })
 		P.night(crown)
 	end

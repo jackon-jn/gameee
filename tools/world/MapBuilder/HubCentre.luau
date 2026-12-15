@@ -1,5 +1,5 @@
 --!strict
--- Centre of the hub: the gazebo (5 steps, 6 marble columns, twin gold arches, banners, braziers), the floating
+-- Centre of the hub: the gazebo (5 steps, 8 marble columns, twin gold arches, banners, braziers), the floating
 -- Narrator's Book with rune rings, the Waystone pedestal and grimoire, six spawn pads, the intro camera poses, and the
 -- tilted world-map kiosk. Builds Workspace.Map.SpawnHub.CenterSpawn and .WorldMapKiosk.
 local P = require(script.Parent.HubParts)
@@ -60,16 +60,13 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 		)
 	end
 
-	-- hexagonal crown beam, twin crossing carved arches (30-210 and 150-330) and the keystone boss at archPeakY
-	HK.place("HubGazeboCrown", parent, CFrame.new(0, capY + 1.5, 0), nil, "Crown")
-	for _, ang in { 30, 150 } do
-		HK.place("HubGazeboArch", parent, CFrame.new(0, capY - 1, 0) * CFrame.Angles(0, rad(90 - ang), 0), nil, "Arch")
-	end
+	-- crown: pointed arches between the column heads (peak Y 78) under an open gold rib dome
+	HK.place("HubGazeboCrown", parent, CFrame.new(0, capY, 0), nil, "Crown")
 
-	-- braziers on the bottom step's tread
+	-- braziers on the plaza just outside the dais
 	for _, a in g.brazierAngles do
 		local p = P.polar(g.brazierRadius, a)
-		local y0 = g.stepRise
+		local y0 = 0
 		Kit.column(parent, "BrazierStand", V3(p.X, y0, p.Y), 4, 3.4, "DarkStone")
 		local bowl = Kit.column(parent, "BrazierBowl", V3(p.X, y0 + 4, p.Y), 1.2, 6.5, "Iron")
 		Kit.tag(bowl, "AmbientLoop", { Loop = "FireLoop", Range = 70 })
@@ -86,78 +83,34 @@ local function narratorBook(Kit: any, HL: any, parent: Instance)
 	local B = CFrame.new(0, g.bookY, 0)
 	local m = HK.place("HubNarratorBook", parent, B, nil, "NarratorBook")
 	local spine = m:FindFirstChild("HGold") :: BasePart
-	for _, side in { -1, 1 } do
-		local tilt = CFrame.Angles(0, 0, rad(12 * side))
-		local at = B * CFrame.new(side * 10.4, 2.1, 0) * tilt
-		for row = 1, 7 do
-			local w = 12 + (row * 7 % 5)
-			local line = Kit.part(
-				m,
-				"Script",
-				V3(w, 0.12, 0.5),
-				at * CFrame.new(-side * (17 - w) / 2 * 0.3, 0.42, -11 + row * 3),
-				"Glow",
-				false
-			)
-			P.night(line, Color3.fromRGB(255, 190, 90))
-		end
-	end
 	m.PrimaryPart = spine
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	Kit.tag(m, "Hover", { HoverAmp = 2, HoverPeriod = 7, Spin = 5, Hover = true })
 
-	-- rune rings: three tilted rings of alternating gold and pulsing glow runes
+	-- rune rings: two thin tilted gold rings (radius 30 and 37) with their glyphs carved in
 	local ringsM = Kit.model(parent, "RuneRings")
-	local radii = { 30, 37, 44 }
-	local spin = { 6, -9, 12 } -- deg/s, read by the client from the RuneRing tag
-	local tilts = { CFrame.identity, CFrame.Angles(rad(28), 0, 0), CFrame.Angles(0, 0, rad(-28)) }
-	for k, r in radii do
+	local spin = { 6, -9 } -- deg/s, read by the client from the RuneRing tag
+	local tilts = { CFrame.identity, CFrame.Angles(rad(28), 0, 0) }
+	for k = 1, 2 do
 		local frame = B * tilts[k]
 		local ring = HK.place(`HubRuneRing{k}`, ringsM, frame, nil, `RuneRing{k}`)
 		for _, mesh in ring:GetChildren() do
 			mesh:AddTag("RuneRing")
 			mesh:SetAttribute("SpinSpeed", spin[k])
 		end
-		local n = 30
-		for i = 0, n - 1 do
-			if i % 2 ~= 0 then
-				continue -- the gold segments are now carved into the ring mesh
-			end
-			local cf = frame * CFrame.Angles(0, rad(360 * i / n), 0) * CFrame.new(0, 0, -r)
-			local glow = i % 2 == 0
-			local seg = Kit.part(
-				ringsM,
-				`Rune{k}`,
-				V3(2 * math.pi * r / n * 0.95, 0.7, 2.4),
-				cf,
-				if glow then "Glow" else "Gold",
-				false
-			)
-			if glow then
-				Kit.tag(seg, "Pulse", { PulseLow = 0.05, PulseHigh = 0.65, PulsePeriod = 3 + k })
-			end
-		end
 	end
 	ringsM.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	-- drifting pages
-	local rng = Random.new(105)
-	for _ = 1, 10 do
-		local a = rng:NextNumber(0, 360)
-		local p = P.polar(rng:NextNumber(20, 50), a)
-		local page = Kit.part(
+	-- three loose pages fluttering round the book
+	for i, at in { V3(-14, 14, 8), V3(16, 8, 12), V3(4, 18, -16) } do -- clear of the spinning book and both rings
+		local page = HK.place(
+			`HubBookPage{i}`,
 			parent,
-			"DriftPage",
-			V3(6, 0.12, 4.4),
-			CFrame.new(p.X, g.bookY + rng:NextNumber(-12, 18), p.Y)
-				* CFrame.Angles(rad(rng:NextNumber(-20, 20)), rad(a), rad(rng:NextNumber(-20, 20))),
-			"Paper",
-			false
+			B * CFrame.new(at) * CFrame.Angles(rad(18 - 12 * i), rad(70 * i), rad(10 * i - 20)),
+			nil,
+			`DriftPage{i}`
 		)
-		Kit.tag(
-			page,
-			"Hover",
-			{ HoverAmp = rng:NextNumber(1, 2.5), HoverPeriod = rng:NextNumber(4, 8), Spin = rng:NextNumber(8, 24) }
-		)
+		page.PrimaryPart = page:FindFirstChild("HPaper") :: BasePart
+		Kit.tag(page, "Hover", { HoverAmp = 1.5 + i * 0.4, HoverPeriod = 4 + i * 1.3, Spin = 10 + i * 5 })
 	end
 end
 
@@ -165,20 +118,17 @@ local function waystone(Kit: any, HL: any, parent: Instance)
 	local g = HL.GAZEBO
 	local m = Kit.model(parent, "HubWaystone")
 	local deck = g.stepRise * #g.stepRadii
-	P.octagon(Kit, m, "PedestalBase", Vector2.zero, deck - 0.5, deck + 2, g.pedestalWidth + 8, "WhiteStone")
-	P.octagon(Kit, m, "PedestalMid", Vector2.zero, deck + 1.5, deck + 4.5, g.pedestalWidth + 3, "Marble")
-	Kit.column(
-		m,
-		"PedestalColumn",
-		V3(0, deck + 4.4, 0),
-		g.pedestalTopY - 3.2 - deck - 4.4 + 3.2,
-		g.pedestalWidth - 4,
-		"Marble"
-	)
+	HK.place("HubGazeboPedestal", m, CFrame.new(0, deck, 0), nil, "Pedestal")
+	-- the carved pedestal mesh is the look; this hidden cap carries the Waystone tag and the flat top to stand on
 	local top =
 		P.octagon(Kit, m, "PedestalTop", Vector2.zero, g.pedestalTopY - 1.5, g.pedestalTopY, g.pedestalWidth, "Rune")
+	for _, cap in m:GetChildren() do
+		if cap.Name == "PedestalTop" and cap:IsA("BasePart") then
+			cap.Transparency = 1
+		end
+	end
 	for i = 0, 7 do
-		local p = P.polar(g.pedestalWidth / 2 + 1.6, 45 * i)
+		local p = P.polar(9.75, 45 * i) -- on the faces of the pedestal's stone drum
 		local rune = Kit.part(m, "PedestalRune", V3(1.2, 2.4, 0.3), P.cf(p.X, deck + 3, p.Y, 45 * i), "Glow", false)
 		Kit.tag(rune, "Pulse", { PulseLow = 0.1, PulseHigh = 0.7, PulsePeriod = 4 })
 	end
