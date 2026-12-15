@@ -304,6 +304,38 @@ def canopy(bms, tips, cell, rng, seed, size=(0.5, 0.13), sats=2, flat=0.35, squa
     return out
 
 
+def layered_crown(bm, tips, n, rng, seed, squash=0.62, flat=0.35):
+    """Dense layered crown: n stacked tiers of leaf pads set in rings over each tier's tip footprint. Neighbour pads
+    overlap sideways and tiers overlap vertically, so the crown reads as one mass. Returns [(centre, radius)]."""
+    zlo, zhi = min(p.z for p in tips), max(p.z for p in tips)
+    T = (zhi - zlo) / n
+    rz = T * 0.68  # over T/2 plus droop and jitter, so tiers never open a gap
+    rh = rz / squash
+    s = rh / 0.72  # pad spacing: neighbours overlap by about 0.4 s
+    out = []
+    for k in range(n):
+        z = zlo + T * (k + 0.5)
+        band = [p for p in tips if abs(p.z - z) <= T] or tips
+        cx = sum((p.xy for p in band), V((0.0, 0.0))) / len(band)
+        R = sorted((p.xy - cx).length for p in band)[int(len(band) * 0.85)]
+        R *= 1 - 0.35 * (k / max(1, n - 1)) ** 2  # taper toward the top: an upright oval crown, not a drum
+        m = round(R / s)
+        rings = [(0.0, 1)] + [(R * j / m, max(4, round(TAU * R * j / m / s))) for j in range(1, m + 1)]
+        for rho, cnt in rings:
+            a0 = rng.uniform(0, TAU)
+            for i in range(cnt):
+                ang = a0 + TAU * (i + rng.uniform(-0.15, 0.15)) / cnt
+                d = rho / R if R else 0.0
+                lift = 0.35 if k == n - 1 and rho == 0 else 0.0  # domed top
+                c = V((cx.x + math.cos(ang) * rho * rng.uniform(0.88, 1.08), cx.y + math.sin(ang) * rho * rng.uniform(0.88, 1.08),
+                       z + T * (lift - 0.45 * d * d + rng.uniform(-0.15, 0.15))))  # outer pads droop: umbrella tiers
+                fk.blob(bm, c, rh * rng.uniform(0.9, 1.1), rh * rng.uniform(0.9, 1.1), rz, sub=2, j=0.32,
+                        seed=seed + len(out), flat=flat)
+                out.append((c, rh))
+        print(f"  tier {k}: z={z:.1f} R={R:.1f} pad={rh:.1f} rings={m} pads={sum(c for _, c in rings)}")
+    return out
+
+
 def strands(bm, anchors, rng, seed, length=(3, 7), w=0.5):
     """Hanging moss strands: double-sided tapered ribbons hanging from branch undersides."""
     for i, p in enumerate(anchors):
@@ -402,9 +434,9 @@ def lantern(a, top, k=1.0):
     geo.lathe(a, "Gold", c - Z * 2.75 * k, L([(0, 0), (0.15, 0.1), (0.05, 0.32)]), 6)
 
 
-def birch(name, seed, H, R, trunks=1):
-    """Noctis Pale Ghost Birch: tall twisted white trunk with dark lenticel marks, many fine branches, a sparse dark
-    canopy of small clumps and long hanging moss strands."""
+def birch(name, seed, H, R, trunks=1, layers=4):
+    """Noctis Pale Ghost Birch: tall twisted white trunk with dark lenticel marks, many fine branches, a dense dark
+    crown of overlapping layered clumps and long hanging moss strands."""
     over = dict(levels=3, trunks=trunks, trunksFaceOut=True, baseSplits=0, branches=(0, 24, 7, 0),
                 length=(1.0, 0.42, 0.42, 0.3), baseSize=0.35, downAngle=(0, 58, 50, 45), downAngleV=(0, 15, 20, 10),
                 curveV=(70, 90, 90, 0), curve=(0, -20, 0, 0), rootFlare=1.0, ratio=0.022, ratioPower=1.3,
@@ -423,9 +455,7 @@ def birch(name, seed, H, R, trunks=1):
                 d = s * math.cos(ang) + u * math.sin(ang)
                 blob_rot(a.bm("Bark"), P[i] + d * Rr[i] * 1.0, Rr[i] * 0.14, Rr[i] * rng.uniform(0.4, 0.8), Rr[i] * 0.09,
                          math.atan2(d.y, d.x), sub=1, j=0.2, seed=seed + i * 3 + j)
-    tips = [p for p in tips_of(sk) if rng.random() < 0.45]
-    blobs = canopy(lambda c: a.bm("LeafDark"), tips, H * 0.07, rng, seed, size=(0.42, 0.07), sats=0,
-                   squash=(0.55, 0.75), zmin=H * 0.5)
+    blobs = layered_crown(a.bm("LeafDark"), [p for p in tips_of(sk) if p.z >= H * 0.5], layers, rng, seed)
     under = [p - Z * r for p, r in branch_points(kept, 0.25, 1.2, H * 0.3, H * 0.85)]
     strands(a.bm("LeafDark"), rng.sample(under, min(40, len(under))), rng, seed, (5, 12), 0.6)
     seal(a)
@@ -493,7 +523,7 @@ TREES = [("BiomeOakAncient", lambda: oak("BiomeOakAncient", 7, 52, 4.8)),
          ("BiomeMapleGolden", lambda: maple("BiomeMapleGolden", 4, 62, 3.0)),
          ("BiomeMapleGoldenSm", lambda: maple("BiomeMapleGoldenSm", 23, 38, 2.1, 3)),
          ("BiomeBirchGhost", lambda: birch("BiomeBirchGhost", 11, 68, 2.0)),
-         ("BiomeBirchGhostSm", lambda: birch("BiomeBirchGhostSm", 31, 42, 1.4, trunks=2)),
+         ("BiomeBirchGhostSm", lambda: birch("BiomeBirchGhostSm", 31, 42, 1.4, trunks=2, layers=3)),
          ("BiomeEmberTree", lambda: ember("BiomeEmberTree", 13, 46, 3.4)),
          ("BiomeEmberTreeSm", lambda: ember("BiomeEmberTreeSm", 41, 28, 2.4, 6))]
 
