@@ -1,8 +1,10 @@
 --!strict
--- The Colossal Stone Golem (docs/spec/WORLD.md): one giant walks the WorldLayout.GOLEM circuit on the ground, shaking
--- the screens near it. A player inside stompTriggerRange starts a telegraphed stomp: a glowing ring grows for
--- stompWindup seconds, then everyone still inside it takes damage. On death it pays gold and a GolemCore to every
--- player within lootRadius and returns after `respawn` seconds. All numbers live in Bosses.GOLEM.
+-- The Colossal Stone Golem (docs/MVP-SPEC.md "RoamingBoss"): one giant walks the WorldLayout.GOLEM circuit and runs
+-- a fixed state machine in one Heartbeat loop: Patrol, Aggro (a seen player in range), Telegraph (a ground ring the
+-- clients draw), Strike (damage to players still inside the ring) and Stagger (a vulnerable pause after a combo or
+-- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
+-- On death it pays gold and a GolemCore to every player within lootRadius and returns after `respawn` seconds.
+-- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,16 +12,16 @@ local RunService = game:GetService("RunService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Frontier = require(script.Parent.Frontier)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 
 local RULES = Bosses.GOLEM
-local ATTR_PERIOD = 0.5 -- seconds between GolemPos updates
 local RAY_UP, RAY_DOWN = 400, 1200
-local TURN_RATE = 1.2 -- radians per second the giant turns toward its next waypoint
-local STEP_DIP = 0.45 -- the walk speed dips by this share at the bottom of each heavy step
-local WAYPOINT_RADIUS = 30
-local RING_LIFT = 1
+local MEADOW_R = WorldLayout.DAWN_MEADOW_R
+local KEEP_OUT = MEADOW_R + RULES.meadowMargin
+-- players it could never reach from KEEP_OUT are not chased, so nobody can pin it at the meadow edge
+local CHASE_R = KEEP_OUT - RULES.attackRange
 
 local function circuit(): { Vector3 }
 	local points = {}
@@ -29,11 +31,12 @@ local function circuit(): { Vector3 }
 	return points
 end
 
+local terrainOnly = RaycastParams.new()
+terrainOnly.FilterType = Enum.RaycastFilterType.Include
+terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
+
 local function groundY(x: number, z: number, fallback: number): number
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(Vector3.new(x, RAY_UP, z), Vector3.new(0, -RAY_DOWN, 0), params)
+	local hit = workspace:Raycast(Vector3.new(x, RAY_UP, z), Vector3.new(0, -RAY_DOWN, 0), terrainOnly)
 	return if hit then hit.Position.Y else fallback
 end
 
@@ -47,126 +50,360 @@ local function rootOf(player: Player): BasePart?
 	return nil
 end
 
-local function ringFlash(position: Vector3)
-	local ring = Instance.new("Part")
-	ring.Name = "StompRing"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(255, 140, 40)
-	ring.Transparency = 0.6
-	ring.Size = Vector3.new(0.4, 2, 2)
-	ring.CFrame = CFrame.new(position + Vector3.new(0, RING_LIFT, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = workspace
-	local diameter = RULES.stompRadius * 2
-	local steps = 20
-	task.spawn(function()
-		for i = 1, steps do
-			ring.Size = Vector3.new(0.4, diameter * i / steps, diameter * i / steps)
-			task.wait(RULES.stompWindup / steps)
-		end
-		ring:Destroy()
-	end)
+local function within(p: Vector3, radius: number): boolean
+	return p.X * p.X + p.Z * p.Z < radius * radius
 end
 
-local function stomp(model: Model, humanoid: Humanoid)
-	local center = (model.PrimaryPart :: BasePart).Position
-	Net.fireAll("RoamingBoss.Stomp", center, RULES.stompRadius)
-	ringFlash(center)
-	task.wait(RULES.stompWindup)
-	if humanoid.Health <= 0 then
-		return
-	end
-	for _, player in Players:GetPlayers() do
-		local root = rootOf(player)
-		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if root and victim and Bosses.inRing(center, root.Position, RULES.stompRadius, RULES.stompMaxDy) then
-			victim:TakeDamage(RULES.stompDamage)
-		end
-	end
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+-- Heading (radians about +Y) that faces from `from` toward `to`; the body faces -Z at heading 0.
+local function headingTo(from: Vector3, to: Vector3): number
+	return math.atan2(-(to.X - from.X), -(to.Z - from.Z))
 end
 
 local function pay(position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
-		if root and (root.Position - position).Magnitude <= RULES.lootRadius then
+		-- a character standing in a sealed region gets nothing (Frontier.allows)
+		if
+			root
+			and (root.Position - position).Magnitude <= RULES.lootRadius
+			and Frontier.allows(player, root.Position)
+		then
 			Inventory.addGold(player, RULES.gold)
 			Inventory.add(player, RULES.item, RULES.itemCount)
 		end
 	end
 end
 
--- Walks one life of the giant; returns when it dies.
+-- Runs one life of the giant; returns when it dies or is removed.
 local function live(points: { Vector3 })
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
-	local target = 1
 	local start = points[1]
-	local heading = 0
-	local y = groundY(start.X, start.Z, 0)
-	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
-	model:PivotTo(CFrame.new(start.X, y + 0.5, start.Z))
+	-- PivotTo moves every part: the joints only drag their parts once the model is in the workspace.
+	model:PivotTo(CFrame.new(start.X, groundY(start.X, start.Z, 0) + 0.5, start.Z))
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("BossId", "StoneGolem")
 	model:AddTag("Enemy")
 	model.Parent = workspace
 	workspace:SetAttribute("GolemAlive", true)
 	workspace:SetAttribute("GolemPos", root.Position)
 
-	local died = false
-	humanoid.Died:Connect(function()
-		died = true
+	-- sight and obstacle rays skip the golem, every character, non-collidable dressing and water
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+
+	local now = os.clock()
+	local state = ""
+	local stateUntil = 0
+	local waypoint = 1
+	local heading = 0
+	local target: Player? = nil
+	local lostSince: number? = nil
+	local calmUntil, nextAttackAt, staggerReadyAt = 0, 0, 0
+	local attack, lastAttack, comboHit = "Stomp", "", 0
+	local strikeCenter, strikeRadius = Vector3.zero, 0
+	local detour, detourUntil = 0, 0
+	local groundAt = root.Position.Y
+	local nextSense, nextProbe, nextGround, nextPos = 0, 0, 0, 0
+	local hits: { { at: number, amount: number } } = {}
+
+	local function enter(newState: string, duration: number)
+		state = newState
+		stateUntil = now + duration
+		model:SetAttribute("StateAt", workspace:GetServerTimeNow())
+		model:SetAttribute("GolemState", newState)
+	end
+
+	local lastHealth = humanoid.Health
+	-- read Health, not the event argument: with deferred events two hits in one frame arrive as one change
+	humanoid.HealthChanged:Connect(function()
+		local health = humanoid.Health
+		local lost = lastHealth - health
+		lastHealth = health
+		if lost <= 0 or health <= 0 then
+			return
+		end
+		if state == "Stagger" then
+			lastHealth = math.max(health - lost * (RULES.staggerDamageScale - 1), 0)
+			humanoid.Health = lastHealth
+		end
+		table.insert(hits, { at = os.clock(), amount = lost })
 	end)
 
-	local lastStomp = -math.huge
-	local lastAttr, lastGround = 0, 0
-	local clock = 0
-	while not died and model.Parent do
-		local dt = RunService.Heartbeat:Wait()
-		clock += dt
-		local pos = root.Position
-		local goal = points[target]
-		local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
-		if to.Magnitude < WAYPOINT_RADIUS then
-			target = target % #points + 1
-		else
-			local want = math.atan2(-to.X, -to.Z)
-			local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
-			heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
-			-- heavy step rhythm: speed swings between full and (1 - STEP_DIP) once per stepPeriod
-			local stride = 1 - STEP_DIP * (0.5 + 0.5 * math.sin(clock * 2 * math.pi / RULES.stepPeriod))
-			local speed = WorldLayout.GOLEM.speed * stride
-			local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
-			local nx, nz = pos.X + dir.X * speed * dt, pos.Z + dir.Z * speed * dt
-			local ny = pos.Y
-			if clock - lastGround >= RULES.groundCheck then
-				lastGround = clock
-				ny = groundY(nx, nz, pos.Y - 0.5) + 0.5
+	local function canSee(eye: Vector3, p: Vector3): boolean
+		return workspace:Raycast(eye, p - eye, params) == nil
+	end
+
+	local function findTarget(eye: Vector3): Player?
+		local best, bestDistance = nil, RULES.aggroRange
+		for _, player in Players:GetPlayers() do
+			local theirs = rootOf(player)
+			if theirs and not within(theirs.Position, CHASE_R) then
+				local distance = (theirs.Position - root.Position).Magnitude
+				if distance <= bestDistance and canSee(eye, theirs.Position) then
+					best, bestDistance = player, distance
+				end
 			end
-			root.CFrame = CFrame.new(nx, ny, nz) * CFrame.Angles(0, heading, 0)
 		end
-		if clock - lastAttr >= ATTR_PERIOD then
-			lastAttr = clock
-			workspace:SetAttribute("GolemPos", root.Position)
+		return best
+	end
+
+	local function targetRoot(): BasePart?
+		local player = target
+		if player == nil or player.Parent ~= Players then
+			return nil
 		end
-		if clock - lastStomp >= RULES.stompCooldown then
-			for _, player in Players:GetPlayers() do
-				local theirs = rootOf(player)
-				if theirs and (theirs.Position - root.Position).Magnitude <= RULES.stompTriggerRange then
-					lastStomp = clock
-					task.spawn(stomp, model, humanoid)
-					break
+		local theirs = rootOf(player)
+		if theirs == nil or within(theirs.Position, CHASE_R) then
+			return nil
+		end
+		if (theirs.Position - root.Position).Magnitude > RULES.giveUpRange then
+			return nil
+		end
+		return theirs
+	end
+
+	local function toPatrol()
+		target, lostSince = nil, nil
+		waypoint = Bosses.closestLeg(points, root.Position) % #points + 1
+		enter("Patrol", 0)
+	end
+
+	local function resume()
+		nextAttackAt = now + RULES.attackCooldown
+		if targetRoot() then
+			enter("Aggro", 0)
+		else
+			toPatrol()
+		end
+	end
+
+	local function blocked(pos: Vector3, angle: number): boolean
+		local origin = pos + Vector3.new(0, RULES.height * RULES.probeShare, 0)
+		local way = Vector3.new(-math.sin(angle), 0, -math.cos(angle)) * RULES.probeDistance
+		return workspace:Spherecast(origin, RULES.probeRadius, way, params) ~= nil
+	end
+
+	local function face(want: number, dt: number)
+		local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
+		heading += math.clamp(diff, -RULES.turnRate * dt, RULES.turnRate * dt)
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, heading, 0)
+	end
+
+	local function turnToward(p: Vector3, dt: number)
+		if flatDistance(root.Position, p) > 1 then -- under its feet there is no direction to turn to
+			face(headingTo(root.Position, p), dt)
+		end
+	end
+
+	local function walk(goal: Vector3, speed: number, dt: number)
+		local pos = root.Position
+		local want = headingTo(pos, goal)
+		if now >= nextProbe then
+			nextProbe = now + RULES.probePeriod
+			if now >= detourUntil then
+				detour = 0
+				if blocked(pos, want) then
+					-- all blocked: no detour, it walks straight on
+					for _, degrees in RULES.detourAngles do
+						if not blocked(pos, want + math.rad(degrees)) then
+							detour, detourUntil = math.rad(degrees), now + RULES.detourHold
+							break
+						end
+					end
+				end
+			end
+		end
+		face(want + detour, dt)
+		-- heavy step rhythm, phased on server time so the client legs land with the dips
+		local phase = workspace:GetServerTimeNow() * 2 * math.pi / RULES.stepPeriod
+		local step = speed * (1 - RULES.stepDip * (0.5 - 0.5 * math.cos(phase))) * dt
+		local moved = pos + Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * step
+		moved = Bosses.outsideRadius(moved, KEEP_OUT)
+		if now >= nextGround then
+			nextGround = now + RULES.groundCheck
+			groundAt = groundY(moved.X, moved.Z, groundAt - 0.5) + 0.5
+		end
+		local y = pos.Y + (groundAt - pos.Y) * math.min(1, dt * 8)
+		root.CFrame = CFrame.new(moved.X, y, moved.Z) * CFrame.Angles(0, heading, 0)
+	end
+
+	local function telegraph(at: Vector3)
+		local pos = root.Position
+		local windup
+		if attack == "Stomp" then
+			strikeCenter, strikeRadius = pos - Vector3.new(0, 0.5, 0), RULES.stompRadius
+			windup = RULES.stompWindup
+		else
+			local c = Bosses.comboCenter(pos, at, RULES.comboReach)
+			-- the hammer lands on whatever the target stands on (a bridge, a roof), not on the terrain under it
+			local hit = workspace:Raycast(Vector3.new(c.X, at.Y + 3, c.Z), Vector3.new(0, -RAY_DOWN, 0), params)
+			strikeCenter = Vector3.new(c.X, if hit then hit.Position.Y else groundY(c.X, c.Z, pos.Y - 0.5), c.Z)
+			strikeRadius = RULES.comboRadius
+			windup = if comboHit == 1 then RULES.comboWindup else RULES.comboNextWindup
+		end
+		model:SetAttribute("Attack", attack)
+		model:SetAttribute("ComboHit", comboHit)
+		model:SetAttribute("StrikeCenter", strikeCenter)
+		model:SetAttribute("StrikeRadius", strikeRadius)
+		model:SetAttribute("StrikeAt", workspace:GetServerTimeNow() + windup)
+		enter("Telegraph", windup)
+	end
+
+	local function impact()
+		local damage = if attack == "Stomp" then RULES.stompDamage else RULES.comboDamage
+		for _, player in Players:GetPlayers() do
+			local theirs = rootOf(player)
+			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if
+				theirs
+				and victim
+				and not within(theirs.Position, MEADOW_R)
+				and Bosses.inRing(
+					strikeCenter,
+					theirs.Position,
+					strikeRadius,
+					if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
+				)
+			then
+				victim:TakeDamage(damage)
+			end
+		end
+		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)
+	end
+
+	local function sense()
+		params.FilterDescendantsInstances = { model }
+		for _, player in Players:GetPlayers() do
+			if player.Character then
+				params:AddToFilter(player.Character)
+			end
+		end
+		local eye = root.Position + Vector3.new(0, RULES.height * RULES.eyeShare, 0)
+		if state == "Patrol" then
+			if now >= calmUntil then
+				target = findTarget(eye)
+				if target then
+					lostSince = nil
+					enter("Aggro", 0)
+				end
+			end
+		elseif state == "Aggro" then
+			local _, offCircuit = Bosses.closestLeg(points, root.Position)
+			if offCircuit > RULES.leash then
+				calmUntil = now + RULES.calmTime
+				toPatrol()
+				return
+			end
+			local theirs = targetRoot()
+			if theirs and canSee(eye, theirs.Position) then
+				lostSince = nil
+			elseif theirs then
+				lostSince = lostSince or now
+				if now - (lostSince :: number) >= RULES.loseSightTime then
+					theirs = nil
+				end
+			end
+			if theirs == nil then
+				target = findTarget(eye)
+				if target then
+					lostSince = nil
+				else
+					toPatrol()
 				end
 			end
 		end
 	end
 
+	enter("Patrol", 0)
+	while humanoid.Health > 0 and model.Parent do
+		local dt = RunService.Heartbeat:Wait()
+		now = os.clock()
+
+		if now >= nextSense then
+			nextSense = now + RULES.senseInterval
+			sense()
+		end
+
+		while hits[1] and now - hits[1].at > RULES.staggerWindow do
+			table.remove(hits, 1)
+		end
+		if state ~= "Stagger" and now >= staggerReadyAt then
+			local lost = 0
+			for _, hit in hits do
+				lost += hit.amount
+			end
+			if lost >= RULES.staggerDamage then
+				table.clear(hits)
+				staggerReadyAt = now + RULES.staggerCooldown
+				enter("Stagger", RULES.staggerTime)
+			end
+		end
+
+		if state == "Patrol" then
+			local goal = points[waypoint]
+			if flatDistance(root.Position, goal) < RULES.waypointRadius then
+				waypoint = waypoint % #points + 1
+			else
+				walk(goal, WorldLayout.GOLEM.speed, dt)
+			end
+		elseif state == "Aggro" then
+			local theirs = targetRoot()
+			if theirs then
+				local distance = flatDistance(root.Position, theirs.Position)
+				if distance > RULES.attackRange then
+					walk(theirs.Position, RULES.chaseSpeed, dt)
+				else
+					turnToward(theirs.Position, dt)
+					if now >= nextAttackAt and lostSince == nil then
+						attack = if distance <= RULES.stompRadius and lastAttack ~= "Stomp" then "Stomp" else "Combo"
+						comboHit = if attack == "Combo" then 1 else 0
+						telegraph(theirs.Position)
+					end
+				end
+			end
+		elseif state == "Telegraph" then
+			if attack == "Combo" then
+				turnToward(strikeCenter, dt)
+			end
+			if now >= stateUntil then
+				impact()
+				enter("Strike", RULES.strikeHold)
+			end
+		elseif state == "Strike" then
+			if now >= stateUntil then
+				lastAttack = attack
+				local theirs = targetRoot()
+				if attack == "Combo" and comboHit < RULES.comboHits and theirs then
+					comboHit += 1
+					telegraph(theirs.Position)
+				elseif attack == "Combo" and comboHit >= RULES.comboHits then -- a full combo tires it out
+					enter("Stagger", RULES.recoverTime)
+				else
+					resume()
+				end
+			end
+		elseif state == "Stagger" then
+			if now >= stateUntil then
+				resume()
+			end
+		end
+
+		if now >= nextPos then
+			nextPos = now + RULES.posPeriod
+			workspace:SetAttribute("GolemPos", root.Position)
+		end
+	end
+
 	workspace:SetAttribute("GolemAlive", false)
-	if died then
+	if humanoid.Health <= 0 then
 		pay(root.Position)
 	end
 	model:Destroy()
@@ -179,7 +416,18 @@ function RoamingBoss.start()
 	workspace:SetAttribute("GolemAlive", false)
 	local points = circuit()
 	while true do
-		live(points)
+		-- a broken life must not stop the boss for good: clear what is left of it, then respawn as usual
+		local ok = xpcall(live, function(err)
+			warn(`RoamingBoss: {err}`)
+		end, points)
+		if not ok then
+			workspace:SetAttribute("GolemAlive", false)
+			for _, model in workspace:GetChildren() do
+				if model:GetAttribute("BossId") == "StoneGolem" then
+					model:Destroy()
+				end
+			end
+		end
 		task.wait(RULES.respawn)
 	end
 end

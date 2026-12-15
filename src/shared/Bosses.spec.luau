@@ -1,17 +1,67 @@
 --!strict
 -- Headless spec for the boss numbers and rules (`lune run test`).
 local Bosses = require(script.Parent.Bosses)
+local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
 	local g = Bosses.GOLEM
-	assert(g.health > 0 and g.stompDamage > 0 and g.respawn > 0, "golem numbers positive")
+	assert(g.health > 0 and g.stompDamage > 0 and g.comboDamage > 0 and g.respawn > 0, "golem numbers positive")
 	assert(g.height >= 60, "golem is 60+ studs tall")
-	assert(g.stompWindup >= 1 and g.stompWindup <= 2, "stomp telegraph about 1.5 s")
-	assert(g.stompCooldown > g.stompWindup, "cooldown outlasts the windup")
-	assert(g.stompTriggerRange > g.stompRadius, "players are seen before they are in the ring")
+	assert(g.stompWindup >= 1 and g.stompWindup <= 2, "stomp telegraph 1 to 2 s")
+	assert(g.comboWindup >= 1 and g.comboNextWindup >= 0.75, "combo hits telegraph long enough to dodge")
+	-- dodge: from the ring's centre a player outside the hub (WalkSpeed 16, HubSafeZone) clears it before the hit, with
+	-- 0.5 s to spare: about 0.25 s until the server sees the move (measured in Studio) and 0.25 s to react
+	local WALK = 16
+	for _, ring in
+		{ { g.stompRadius, g.stompWindup }, { g.comboRadius, g.comboWindup }, { g.comboRadius, g.comboNextWindup } }
+	do
+		assert(ring[1] / WALK + 0.5 <= ring[2], `a ring of {ring[1]} studs needs more than {ring[2]} s to dodge`)
+	end
+	assert(g.comboMaxDy > 0 and g.comboMaxDy < g.stompMaxDy, "the hammer reaches less high than the stomp")
+	assert(g.comboHits >= 1 and g.strikeHold > 0 and g.recoverTime > 0, "combo numbers sane")
+	assert(
+		g.aggroRange > g.attackRange and g.giveUpRange > g.aggroRange,
+		"it sees before it strikes, chases past sight"
+	)
+	assert(g.leash > g.giveUpRange and g.calmTime > 0 and g.loseSightTime > 0, "leash numbers sane")
+	assert(g.chaseSpeed >= WorldLayout.GOLEM.speed, "it chases at least at its walk speed")
+	assert(g.stepDip > 0 and g.stepDip < 1 and g.turnRate > 0 and g.stepPeriod > 0, "gait numbers sane")
+	assert(g.posPeriod >= 1, "GolemPos at most once per second")
+	assert(g.senseInterval > 0 and g.probePeriod > 0 and g.groundCheck > 0 and g.detourHold > 0, "periods positive")
+	assert(g.probeRadius > 0 and g.probeDistance > g.probeRadius, "probe reaches past its own radius")
+	assert(g.eyeShare > g.probeShare and g.eyeShare <= 1, "eye above the probe")
+	assert(g.staggerCooldown > g.staggerTime and g.staggerDamage > 0 and g.staggerWindow > 0, "stagger numbers sane")
+	assert(g.staggerDamageScale >= 1, "staggered it takes at least normal damage")
 	assert(g.shakeRange <= 400, "shake range capped at 400")
 	assert(g.lootRadius == 300, "loot radius 300")
 	assert(g.item == "GolemCore", "golem drops the core")
+
+	-- no ring reaches the meadow from the nearest spot the golem may stand
+	assert(g.attackRange < g.meadowMargin, "players it may chase stand outside the meadow")
+	assert(#g.detourAngles > 0, "at least one detour")
+	assert(g.stompRadius <= g.meadowMargin, "stomp ring stays out of the meadow")
+	assert(g.comboReach + g.comboRadius <= g.meadowMargin, "combo ring stays out of the meadow")
+	local loop = {}
+	for _, p in WorldLayout.GOLEM.circuit do
+		table.insert(loop, Vector3.new(p.X, 0, p.Y))
+	end
+	local _, nearest = Bosses.closestLeg(loop, Vector3.new(0, 0, 0))
+	assert(nearest >= WorldLayout.DAWN_MEADOW_R + g.meadowMargin, "the circuit keeps out of the meadow and its margin")
+
+	local square = { Vector3.new(0, 0, 0), Vector3.new(100, 0, 0), Vector3.new(100, 0, 100), Vector3.new(0, 0, 100) }
+	local leg, d = Bosses.closestLeg(square, Vector3.new(50, 7, -20))
+	assert(leg == 1 and math.abs(d - 20) < 1e-6, "nearest leg is the first side")
+	leg, d = Bosses.closestLeg(square, Vector3.new(-10, 0, 50))
+	assert(leg == 4 and math.abs(d - 10) < 1e-6, "the closing leg counts")
+	local c1 = Bosses.comboCenter(Vector3.new(0, 5, 0), Vector3.new(100, 0, 0), 45)
+	assert(math.abs(c1.X - 45) < 1e-6 and c1.Z == 0 and c1.Y == 5, "combo ring clamped to reach")
+	local c2 = Bosses.comboCenter(Vector3.new(0, 5, 0), Vector3.new(0, 0, 30), 45)
+	assert(c2.X == 0 and math.abs(c2.Z - 30) < 1e-6, "combo ring on a near target")
+	local o1 = Bosses.outsideRadius(Vector3.new(300, 9, 400), 1000)
+	assert(math.abs(o1.X - 600) < 1e-6 and math.abs(o1.Z - 800) < 1e-6 and o1.Y == 9, "pushed out radially")
+	local o2 = Bosses.outsideRadius(Vector3.new(2000, 0, 0), 1000)
+	assert(o2.X == 2000, "outside stays put")
+	assert(Bosses.outsideRadius(Vector3.new(0, 0, 0), 1000).X == 1000, "the centre goes somewhere outside")
 
 	local count = 0
 	for _, mini in Bosses.MINI do
