@@ -1,5 +1,5 @@
 --!strict
--- Opening cinematic on every join: fall into the book, page flash, vista, one narrator line, then hand control back.
+-- Opening cinematic on every join: fall into the book, page flash, view over the town, one narrator line, then hand control back.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,10 +15,16 @@ local FALL_SECONDS = 2.2
 local DOLLY_SECONDS = 2.8
 local DOLLY_DISTANCE = 10
 local LINE = "Every story needs a reader. This one has waited a long time for you."
-local LINE_ANVIL = "Strike the anvil in the east forge. The sky decides what it becomes."
+local LINE_ANVIL = "Strike the anvil in the west forge. The sky decides what it becomes."
 local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
-local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 340 away)
+local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 100 away)
+local ANVIL_REACHED = 12 -- studs from a ForgeAnvil; there the anvil's own prompt takes over from the hint
+-- Handover on a hub pad: look up past the grimoire so the arches and the Book above the dais are in frame. Custom
+-- puts the camera at focus - look * zoom, so a longer zoom at this pitch would sink it under the plaza.
+local HANDOVER_ZOOM = 10
+local HUB_AIM_LIFT = Vector3.new(0, 6, 0) -- above the hub Waystone (grimoire)
+local HUB_AIM_RANGE = 120 -- studs from the hub Waystone; closer than this the handover looks at it
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -180,9 +186,29 @@ local function run()
 		end
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
-			-- Custom keeps the current look direction: hand over facing the vista and castle, not the anvil.
+			-- Custom keeps the current look direction: on a hub pad, face the grimoire (Book above it), not the anvil.
+			local focus = root.Position + Vector3.new(0, 1.5, 0)
 			local look = root.CFrame.LookVector
-			camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 4, 0) - look * 12, root.Position + look * 40)
+			for _, stone in CollectionService:GetTagged("Waystone") do
+				local flat = if stone:IsA("BasePart") then (stone.Position - focus) * Vector3.new(1, 0, 1) else nil
+				if
+					flat
+					and stone:GetAttribute("Hub") == true
+					and flat.Magnitude > 1
+					and flat.Magnitude < HUB_AIM_RANGE
+				then
+					look = (stone.Position + HUB_AIM_LIFT - focus).Unit
+				end
+			end
+			camera.CFrame = CFrame.lookAt(focus - look * HANDOVER_ZOOM, focus)
+			-- Custom starts at the pinned zoom, then the player's own zoom range comes back (min first: max >= min).
+			local minZoom, maxZoom = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
+			player.CameraMaxZoomDistance = HANDOVER_ZOOM
+			player.CameraMinZoomDistance = HANDOVER_ZOOM
+			task.delay(0.2, function()
+				player.CameraMinZoomDistance = minZoom
+				player.CameraMaxZoomDistance = maxZoom
+			end)
 		end
 		camera.CameraType = Enum.CameraType.Custom
 		if controls then
@@ -200,7 +226,7 @@ local function showHint()
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,
-		"Forge in the east quarter, then cross the north bridge",
+		"Find the Forge to the west, then cross the bridge north",
 		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.fromScale(1, 1)
@@ -209,7 +235,15 @@ local function showHint()
 		conn:Disconnect()
 		screen:Destroy()
 	end)
-	-- A player who skips the forge and heads out into the Wilds no longer needs the hint.
+	-- The hint goes once the player stands at the anvil, or skips the forge and heads out into the Wilds.
+	local function atAnvil(position: Vector3): boolean
+		for _, anvil in CollectionService:GetTagged("ForgeAnvil") do
+			if anvil:IsA("BasePart") and (anvil.Position - position).Magnitude < ANVIL_REACHED then
+				return true
+			end
+		end
+		return false
+	end
 	task.spawn(function()
 		local start: Vector3? = nil
 		while screen.Parent do
@@ -217,7 +251,7 @@ local function showHint()
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 			if root and root:IsA("BasePart") then
 				start = start or root.Position
-				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE then
+				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE or atAnvil(root.Position) then
 					conn:Disconnect()
 					screen:Destroy()
 				end

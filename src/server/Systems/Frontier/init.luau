@@ -108,7 +108,8 @@ local function check(player: Player)
 		return
 	end
 	local back = lastGood[player]
-	local target = if back then back + Vector3.new(0, RESPAWN_LIFT, 0) else CFrame.new(hubSpawn())
+	local lift = Vector3.new(0, RESPAWN_LIFT, 0) -- Landing is the floor point; the root goes above it
+	local target = if back then back + lift else CFrame.new(hubSpawn() + lift)
 	character:PivotTo(target)
 	root.AssemblyLinearVelocity = Vector3.zero
 	local now = os.clock()

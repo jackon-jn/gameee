@@ -50,6 +50,22 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	closePanel()
 	local screen = Theme.screen("Waystones", 16)
 	gui = screen
+	-- The server refuses travel past USE_RANGE, so the panel closes when the player walks away from the stone.
+	for _, stone in stones do
+		if stone.id == fromId and typeof(stone.position) == "Vector3" then
+			local at: Vector3 = stone.position
+			local conn: RBXScriptConnection
+			conn = RunService.Heartbeat:Connect(function()
+				local character = Players.LocalPlayer.Character
+				local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+				if gui ~= screen then
+					conn:Disconnect()
+				elseif not (root and root:IsA("BasePart")) or (root.Position - at).Magnitude > Rules.USE_RANGE + 2 then
+					closePanel()
+				end
+			end)
+		end
+	end
 	local panel = Theme.panel(screen, "Panel")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
