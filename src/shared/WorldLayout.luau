@@ -105,6 +105,24 @@ W.ZONES = {
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }
 
+-- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
+-- ones on their pocket's floor. "Hub" is the gazebo pedestal (HubLayout.GAZEBO), the only stone unlocked from the start.
+export type WaystoneSite = { id: string, label: string, at: Vector2, layer: string }
+W.WAYSTONES = {
+	{ id = "Hub", label = "Aevrathos Spawn", at = V2(0, 0), layer = "Overworld" },
+	{ id = "HilltopShrine", label = "Hilltop Shrine", at = P.hilltopShrine, layer = "Overworld" },
+	{ id = "WellHouse", label = "Forest Well", at = P.wellHouse + V2(40, 0), layer = "Overworld" },
+	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },
+	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-260, 260), layer = "Overworld" },
+	{ id = "VolcanicManor", label = "Volcanic Manor", at = P.volcanicManor + V2(260, 260), layer = "Overworld" },
+	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-320, 0), layer = "Overworld" },
+	{ id = "Millbrook", label = "Millbrook", at = P.villageMillbrook, layer = "Overworld" },
+	{ id = "Riverbend", label = "Riverbend", at = P.villageRiverbend, layer = "Overworld" },
+	{ id = "Pinehollow", label = "Pinehollow", at = P.villagePinehollow, layer = "Overworld" },
+	{ id = "Ashford", label = "Ashford", at = P.villageAshford, layer = "Overworld" },
+	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
+} :: { WaystoneSite }
+
 -- Frontier lore barriers: the future kingdom beyond each side of the play square (ids from Frontier.REGIONS).
 W.FRONTIER = { north = "solarian", east = "cyber", south = "sea", west = "noctis" }
 
