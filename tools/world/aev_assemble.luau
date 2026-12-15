@@ -1,0 +1,207 @@
+--!strict
+-- Builds ServerStorage.AevKit from the raw Aevrathos kit imports in ServerStorage.AevKitRaw: one Model per asset,
+-- its pivot at the asset's base centre (Blender origin, front = Blender +Y = local -Z), material, MaterialVariant
+-- and tint from aev_materials, exact collision so arches, porches and stairs stay open. aev_greybox places the
+-- models. Run in Edit through execute_luau:
+--   return require(game.ServerStorage.WorldTools.aev_assemble:Clone())
+-- Each kit's reference mesh centre and asset origins come from the table its art/<kit>/build.py prints.
+local SS = game:GetService("ServerStorage")
+local AssetService = game:GetService("AssetService")
+local LOOKS = require(SS:WaitForChild("WorldTools"):WaitForChild("aev_materials"):Clone() :: ModuleScript) :: any
+
+-- far: skyline landmarks out of reach; no collision, and full detail since they are only ever seen from far away
+type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean? }
+
+local KITS: { [string]: Kit } = {
+	AevBookTowerKit = { -- the tower is split by tier to keep each mesh under 8k triangles; all share one origin
+		ref = "BookTower_Stone",
+		centre = Vector3.new(0.0, 10.621, 6.125),
+		origins = {
+			BookTower = { 0, 0 },
+			BookTowerTier1 = { 0, 0 },
+			BookTowerTier2 = { 0, 0 },
+			BookTowerTier3 = { 0, 0 },
+			BookTowerSpire = { 0, 0 },
+		},
+	},
+	AevHouseKit = { -- town buildings; floor level is local y = 1, front (door) faces local -Z
+		ref = "GuildHall_Stone",
+		centre = Vector3.new(140.025, 23.8, -1.75),
+		origins = {
+			PotionShop = { 0, 0 },
+			Tavern = { 70, 0 },
+			GuildHall = { 140, 0 },
+			Forge = { 210, 0 },
+			Farmhouse1 = { 280, 0 },
+			Farmhouse2 = { 350, 0 },
+			Barn = { 420, 0 },
+			Mill = { 490, 0 },
+		},
+	},
+	AevPropsKit = { -- street furniture; each prop's origin is the centre of its footprint, front faces local -Z
+		ref = "StreetLamp_Iron",
+		centre = Vector3.new(0.0, 5.05, 0.0),
+		origins = {
+			StreetLamp = { 0, 0 },
+			Brazier = { 30, 0 },
+			MarketCart = { 60, 0 },
+			MapKiosk = { 90, 0 },
+			SignPost = { 120, 0 },
+			Hedge = { 150, 0 },
+			Barrel = { 180, 0 },
+			Crate = { 210, 0 },
+			FencePanel = { 240, 0 },
+			Tent = { 270, 0 },
+			Campfire = { 300, 0 },
+			Bench = { 330, 0 },
+		},
+	},
+	AevNatureKit = { -- trees, bushes, rocks; origin at the base, trunks sink about 1 stud
+		ref = "OakA_Bark",
+		centre = Vector3.new(0.177, 5.53, 0.501),
+		origins = {
+			OakA = { 0, 0 },
+			OakB = { 40, 0 },
+			OakC = { 80, 0 },
+			BirchA = { 120, 0 },
+			PineA = { 160, 0 },
+			BushA = { 200, 0 },
+			BushB = { 240, 0 },
+			RockA = { 280, 0 },
+			RockB = { 320, 0 },
+			RockC = { 360, 0 },
+			GrassTuft = { 400, 0 },
+		},
+	},
+	AevGazeboKit = { -- the four gazebo pieces share the plaza-centre origin when placed
+		ref = "GazeboDais_Marble",
+		centre = Vector3.new(0.0, 1.2, 0.0),
+		origins = {
+			GazeboDais = { 0, 0 },
+			GazeboColumns = { 60, 0 },
+			GazeboCrown = { 120, 0 },
+			GrimoirePedestal = { 180, 0 },
+			NorthEastGate = { 240, 0 },
+		},
+	},
+	AevLandmarksKit = { -- far skyline landmarks; origin at the base centre, the Castle gate faces local -Z
+		ref = "Volcano_Rock",
+		centre = Vector3.new(-7.047, 59.455, -16.665),
+		origins = {
+			Volcano = { 0, 0 },
+			Castle = { 1300, 0 },
+			WorldTree = { 2300, 0 },
+		},
+		far = true,
+	},
+	AevCrystalKit = { -- crystal grove: hex-prism clusters on rock bases; origin at the base centre
+		ref = "CrystalSpire_Rock",
+		centre = Vector3.new(0.272, 0.487, -0.201),
+		origins = {
+			CrystalSpire = { 0, 0 },
+			CrystalShard = { 40, 0 },
+			OreNode = { 70, 0 },
+		},
+	},
+}
+
+-- surfaces a player passes through
+local SOFT = { ClothBlue = true, Cloth = true, Canvas = true, Glow = true, Rune = true, Leaf = true, Water = true }
+-- lit surfaces cast no shadow
+local GLOWS = { Glow = true, Rune = true, Glass = true, Lava = true, Water = true }
+
+local out: Instance = SS:FindFirstChild("AevKit") or Instance.new("Folder")
+out.Name = "AevKit"
+out.Parent = SS
+local raw = SS:WaitForChild("AevKitRaw")
+local report = {}
+
+for kitName, kit in KITS do
+	local src = raw:FindFirstChild(kitName)
+	if not src then
+		table.insert(report, kitName .. ": no raw import, skipped")
+		continue
+	end
+	local refPart = src:FindFirstChild(kit.ref, true) :: MeshPart
+	assert(refPart and refPart:IsA("MeshPart"), "missing reference mesh " .. kit.ref)
+	local rot = refPart.CFrame.Rotation
+	-- the importer bakes a 180 deg Y turn into the mesh data, so GLB space is the part frame turned back
+	local glbRot = rot * CFrame.Angles(0, math.pi, 0)
+	local frame = CFrame.new(refPart.Position - glbRot * kit.centre) * glbRot -- GLB space -> place space
+	local built, maxAngle, missing = 0, 0, {}
+	local models: { [string]: Model } = {}
+	for _, p in src:GetDescendants() do
+		if not p:IsA("MeshPart") then
+			continue
+		end
+		local asset, suffix = string.match(p.Name, "^(.+)_([^_]+)$")
+		local origin = asset and kit.origins[asset]
+		local look = suffix and LOOKS[suffix]
+		if not (asset and suffix and origin and look) then
+			table.insert(missing, p.Name)
+			continue
+		end
+		local _, angle = (rot:Inverse() * p.CFrame.Rotation):ToAxisAngle()
+		maxAngle = math.max(maxAngle, math.deg(angle))
+		local model = models[asset]
+		if not model then
+			local old = out:FindFirstChild(asset)
+			if old then
+				old:Destroy()
+			end
+			local fresh = Instance.new("Model")
+			fresh.Name = asset
+			fresh:SetAttribute("Kit", kitName)
+			models[asset] = fresh
+			model = fresh
+		end
+		local c = p:Clone()
+		c.Name = suffix
+		local offset = frame:PointToObjectSpace(p.Position) - Vector3.new(origin[1], 0, origin[2])
+		c.CFrame = CFrame.new(offset) * (glbRot:Inverse() * p.CFrame.Rotation)
+		c.Anchored = true
+		c.Material = look.material
+		c.MaterialVariant = look.variant or ""
+		c.Color = look.color
+		if suffix == "Water" then
+			c.Transparency = 0.35
+		end
+		local soft = SOFT[suffix] == true or kit.far == true
+		if not soft then
+			-- Studio ignores a script writing CollisionFidelity; ApplyMesh copies it from a fresh MeshPart.
+			-- Every kit asset has openings (doors, arches, porches, stairs) that a hull would fill.
+			c:ApplyMesh(AssetService:CreateMeshPartAsync(Content.fromUri(c.MeshId), {
+				CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition,
+			}))
+		end
+		c.RenderFidelity = if kit.far then Enum.RenderFidelity.Precise else Enum.RenderFidelity.Automatic
+		c.CanQuery = not kit.far
+		c.CanCollide = not soft
+		c.CanTouch = false
+		c.CastShadow = not (GLOWS[suffix] or c.Size.Magnitude < 6)
+		c.Parent = model
+		built += 1
+	end
+	local names = {}
+	for name, model in models do
+		model.WorldPivot = CFrame.identity
+		model.Parent = out
+		table.insert(names, name)
+	end
+	table.sort(names)
+	table.insert(
+		report,
+		string.format(
+			"%s: %d meshes in %s; max rotation off %.2f deg; unmatched: %s",
+			kitName,
+			built,
+			table.concat(names, ","),
+			maxAngle,
+			table.concat(missing, ",")
+		)
+	)
+	task.wait()
+end
+
+game:GetService("ChangeHistoryService"):SetWaypoint("Assemble AevKit")
+return table.concat(report, "\n")

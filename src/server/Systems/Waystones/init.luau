@@ -6,7 +6,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerData)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
+
+PlayerData.register("Waystones", { Unlocked = {} }) -- Unlocked[id] = true; the stones a player has found
 
 local PROMPT_DISTANCE = 12 -- the hub grimoire hovers ~6.6 studs over a standing root; still under Rules.USE_RANGE
 local LANDING_AHEAD = 8 -- studs in front of the stone when it has no Landing attribute
@@ -14,6 +17,7 @@ local RAY_LIFT = 60
 local RAY_LENGTH = 200
 local STREAM_TIMEOUT = 8 -- seconds RequestStreamAroundAsync may take
 local STREAM_GRACE = 3 -- extra seconds the character stays anchored after the camera lands, waiting for that request
+local AUTO_PERIOD = 1 -- seconds between the "walked up to a stone" checks
 local STAR_RANGE_NOTE = "A star has fallen near %s"
 local ARRIVAL_SPREAD = 5 -- studs either side of the landing (and up to half that further out) a traveller may land
 local ARRIVAL_STEP = 2 -- a spread spot is used only if its ground is within this many studs of the landing's ground
@@ -106,10 +110,6 @@ local function eventLines(): { string }
 			table.insert(lines, string.format(STAR_RANGE_NOTE, nearestStoneLabel(shard.Position)))
 		end
 	end
-	local stirAt = workspace:GetAttribute("GiantStirAt")
-	if type(stirAt) == "number" and stirAt > workspace:GetServerTimeNow() then
-		table.insert(lines, "The giant is stirring")
-	end
 	return lines
 end
 
@@ -185,7 +185,7 @@ local function spreadLanding(stone: BasePart): Vector3
 	return landing
 end
 
-local function startTrip(player: Player, session: Session, from: BasePart, target: BasePart)
+local function startTrip(player: Player, session: Session, fromPos: Vector3, target: BasePart)
 	local root = rootOf(player)
 	local humanoid = humanoidOf(player)
 	local character = player.Character
@@ -204,8 +204,8 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 		pcall(player.RequestStreamAroundAsync, player, landing, STREAM_TIMEOUT)
 		streamed = true
 	end)
-	Net.fire("Waystones.Go", player, target:GetAttribute("WaystoneId"), from.Position, landing, startAt)
-	Net.fireAll("Waystones.Burst", from.Position, "Depart")
+	Net.fire("Waystones.Go", player, target:GetAttribute("WaystoneId"), fromPos, landing, startAt)
+	Net.fireAll("Waystones.Burst", fromPos, "Depart")
 
 	local function alive(): boolean
 		return sessions[player] == session and session.trip == trip and player.Character == character
@@ -257,7 +257,7 @@ local function startTrip(player: Player, session: Session, from: BasePart, targe
 	end)
 end
 
-local function onTravel(player: Player, targetId: string)
+local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 	local session = sessions[player]
 	local target = stones[targetId] :: BasePart?
 	if not session then
@@ -285,12 +285,38 @@ local function onTravel(player: Player, targetId: string)
 		lastDamageAt = session.lastDamageAt,
 		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil,
 		travelling = session.trip ~= 0,
+		fromMap = fromMap == true,
 	})
 	if reason then
 		Net.fire("Waystones.Refused", player, reason)
 		return
 	end
-	startTrip(player, session, stones[atId :: string], target :: BasePart)
+	local fromPos = if fromMap == true and root then root.Position else stones[atId :: string].Position
+	startTrip(player, session, fromPos, target :: BasePart)
+end
+
+-- Marks a stone found: saved with the player, mirrored in the WaystonesUnlocked attribute (comma list the map and
+-- the beams read), and announced once. Returns false when it was already known.
+local function unlock(player: Player, session: Session, stone: BasePart): boolean
+	local id = stone:GetAttribute("WaystoneId")
+	if type(id) ~= "string" or session.unlocked[id] then
+		return false
+	end
+	session.unlocked[id] = true
+	local data = PlayerData.get(player)
+	if data then
+		data.Waystones.Unlocked[id] = true
+	end
+	local ids = {}
+	for found in session.unlocked do
+		table.insert(ids, found)
+	end
+	table.sort(ids)
+	player:SetAttribute("WaystonesUnlocked", table.concat(ids, ","))
+	if stone:GetAttribute("Hub") ~= true then
+		Net.fire("Waystones.Unlocked", player, tostring(stone:GetAttribute("Label")))
+	end
+	return true
 end
 
 local function onTriggered(stone: BasePart, player: Player)
@@ -304,12 +330,7 @@ local function onTriggered(stone: BasePart, player: Player)
 	if session.trip ~= 0 or (root.Position - stone.Position).Magnitude > Rules.USE_RANGE then
 		return
 	end
-	if not session.unlocked[id] then
-		session.unlocked[id] = true
-		if stone:GetAttribute("Hub") ~= true then
-			Net.fire("Waystones.Unlocked", player, tostring(stone:GetAttribute("Label")))
-		end
-	end
+	unlock(player, session, stone)
 	local list = {}
 	for stoneId, other in stones do
 		table.insert(list, {
@@ -404,8 +425,11 @@ function Waystones.start()
 		Net.declare(`Waystones.{name}`)
 	end
 	Net.on("Waystones.Travel", {
-		check = function(_player, targetId)
-			return type(targetId) == "string" and #targetId <= 40 and (stones[targetId] :: BasePart?) ~= nil
+		check = function(_player, targetId, fromMap)
+			return type(targetId) == "string"
+				and #targetId <= 40
+				and (stones[targetId] :: BasePart?) ~= nil
+				and (fromMap == nil or type(fromMap) == "boolean")
 		end,
 		perSecond = 2,
 	}, onTravel)
@@ -414,6 +438,26 @@ function Waystones.start()
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
+	-- Saved unlocks join the session once the data loads (stones found before that are saved with them).
+	PlayerData.onLoaded(function(player, data)
+		local session = sessions[player]
+		if not session then
+			return
+		end
+		for id in data.Waystones.Unlocked do
+			session.unlocked[id] = true
+		end
+		local saved: { [string]: boolean } = {}
+		local ids = {}
+		for id in session.unlocked do
+			saved[id] = true
+			table.insert(ids, id)
+		end
+		data.Waystones.Unlocked = saved
+		table.sort(ids)
+		player:SetAttribute("WaystonesUnlocked", table.concat(ids, ","))
+	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		abortTrip(player)
 		local session = sessions[player]
@@ -435,6 +479,27 @@ function Waystones.start()
 	end
 	CollectionService:GetInstanceAddedSignal("Waystone"):Connect(addStone)
 	CollectionService:GetInstanceRemovedSignal("Waystone"):Connect(removeStone)
+
+	-- Walking up to a stone finds it (server distance check, once a second).
+	task.spawn(function()
+		while true do
+			task.wait(AUTO_PERIOD)
+			for player, session in sessions do
+				local root = rootOf(player)
+				local humanoid = humanoidOf(player)
+				if root and humanoid and humanoid.Health > 0 and session.trip == 0 then
+					for id, stone in stones do
+						if
+							not session.unlocked[id]
+							and (stone.Position - root.Position).Magnitude <= Rules.AUTO_RANGE
+						then
+							unlock(player, session, stone)
+						end
+					end
+				end
+			end
+		end
+	end)
 end
 
 return Waystones

@@ -25,7 +25,7 @@ Readables.PAGES = {
 			"First, find the Forge on the west side of town and strike the anvil.",
 			"Then come back to the gazebo and say good day to the Book.",
 			"Next, try your arm in the Training Ground; the Wind Shrine waits beyond it.",
-			"When you are ready, cross the bridge north into the Wilds.",
+			"When you are ready, take the north-east gate over the river into the Wilds.",
 		},
 	},
 	QuestBoard = {

@@ -1,0 +1,190 @@
+--!strict
+-- The Memory Book: records milestones into the saved key "MemoryBook" {entries = {{id, at, note}}}. It watches the
+-- attributes and world objects other systems already publish (zones, waystones, bloodline, story step, island pieces,
+-- bosses, UnwrittenError anomalies), so no other system calls into it. The client may only ask to read the book.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local Net = require(ReplicatedStorage.Shared.Net)
+local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local PlayerData = require(script.Parent.PlayerData)
+
+local ERROR_TAG = "UnwrittenError"
+local ERROR_TICK = 1 -- seconds between two proximity checks
+
+local MemoryBookSystem = {}
+
+PlayerData.register("MemoryBook", { entries = {} })
+Net.declare("MemoryBook.Data")
+Net.declare("MemoryBook.Added")
+
+local function record(player: Player, id: string, note: string)
+	local data = PlayerData.get(player)
+	if not data or player.Parent ~= Players then
+		return
+	end
+	local entry = Book.add(data.MemoryBook.entries, id, os.time(), note)
+	if entry then
+		Net.fire("MemoryBook.Added", player, entry.id, entry.at, entry.note)
+	end
+end
+-- Other systems record their own moments (the island shop records the first sale).
+MemoryBookSystem.record = record
+
+local function zoneName(id: string): string
+	for _, zone in WorldLayout.ZONES do
+		if zone.id == id then
+			return zone.name
+		end
+	end
+	return id
+end
+
+-- Calls fn(id) for every id of a comma-list attribute; repeats are dropped by Book.add.
+local function watchList(player: Player, attribute: string, fn: (string) -> ())
+	local function read()
+		for id in ZoneRules.decode(player:GetAttribute(attribute)) do
+			fn(id)
+		end
+	end
+	player:GetAttributeChangedSignal(attribute):Connect(read)
+	read()
+end
+
+local function bossFell(model: Model)
+	local bossId = model:GetAttribute("BossId")
+	if type(bossId) ~= "string" then
+		return
+	end
+	local mini = CollectionService:HasTag(model, "MiniBoss")
+	local at = model:GetPivot().Position
+	local spec = if mini then Bosses.MINI[bossId] else Bosses.GOLEM
+	local note = if spec then spec.name else bossId
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and (root.Position - at).Magnitude <= Book.CREDIT_RANGE then
+			record(player, (if mini then "mini:" else "boss:") .. bossId, note)
+		end
+	end
+end
+
+local function trackEnemy(inst: Instance)
+	if not inst:IsA("Model") or type(inst:GetAttribute("BossId")) ~= "string" then
+		return
+	end
+	local humanoid = inst:FindFirstChildOfClass("Humanoid") or inst:WaitForChild("Humanoid", 5)
+	if humanoid and humanoid:IsA("Humanoid") then
+		-- Not Died: boss bodies are anchored, so their Humanoid never enters the Dead state (the boss systems poll Health).
+		local fell = false
+		humanoid.HealthChanged:Connect(function(health)
+			if health <= 0 and not fell then
+				fell = true
+				bossFell(inst)
+			end
+		end)
+	end
+end
+
+local function errorLoop()
+	while true do
+		task.wait(ERROR_TICK)
+		local anomalies = CollectionService:GetTagged(ERROR_TAG)
+		if #anomalies > 0 then
+			for _, player in Players:GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") then
+					for _, thing in anomalies do
+						local pos = if thing:IsA("BasePart")
+							then thing.Position
+							elseif thing:IsA("Model") then thing:GetPivot().Position
+							else nil
+						-- The tag sits on each anomaly's "Slab" part; the site's id is its AnomalyId.
+						local id = thing:GetAttribute("AnomalyId")
+						if type(id) == "string" and pos and (pos - root.Position).Magnitude <= Book.ERROR_RANGE then
+							record(player, "error:" .. id, (id:gsub("(%l)(%u)", "%1 %2")))
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+function MemoryBookSystem.start()
+	PlayerData.onLoaded(function(player)
+		watchList(player, "ZonesDiscovered", function(id)
+			record(player, "zone:" .. id, zoneName(id))
+		end)
+		watchList(player, "WaystonesUnlocked", function(id)
+			for _, stone in WorldLayout.WAYSTONES do
+				if stone.id == id and id ~= "Hub" then -- the hub stone is awake from the start
+					record(player, "way:" .. id, stone.label)
+				end
+			end
+		end)
+		local function readBlood()
+			local id = player:GetAttribute("Bloodline")
+			if type(id) == "string" and id ~= "" then
+				record(player, "blood:" .. id, id)
+			end
+		end
+		player:GetAttributeChangedSignal("Bloodline"):Connect(readBlood)
+		readBlood()
+		local function readStory()
+			local step = player:GetAttribute("StoryStep")
+			if type(step) == "number" then
+				for n = 1, math.min(step - 1, #StoryRules.STEPS) do
+					record(player, "story:" .. StoryRules.STEPS[n].id, StoryRules.STEPS[n].title)
+				end
+			end
+		end
+		player:GetAttributeChangedSignal("StoryStep"):Connect(readStory)
+		readStory()
+	end)
+
+	-- Island pieces live in workspace.PlayerIslands.<UserId>.Pieces; the first one an owner has placed is recorded.
+	task.spawn(function()
+		local folder = workspace:WaitForChild("PlayerIslands")
+		folder.DescendantAdded:Connect(function(inst)
+			if inst:IsA("Model") and inst:GetAttribute("IslandPiece") == true then
+				local owner = inst:GetAttribute("Owner")
+				local player = if type(owner) == "number" then Players:GetPlayerByUserId(owner) else nil
+				if player then
+					record(player, "island:first", "You laid the first stone of your island.")
+				end
+			end
+		end)
+	end)
+
+	for _, inst in CollectionService:GetTagged("Enemy") do
+		task.spawn(trackEnemy, inst)
+	end
+	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(function(inst)
+		task.spawn(trackEnemy, inst)
+	end)
+	task.spawn(errorLoop)
+
+	Net.on("MemoryBook.Open", {
+		check = function()
+			return true
+		end,
+		perSecond = 2,
+	}, function(player)
+		local data = PlayerData.get(player)
+		if not data then
+			return
+		end
+		local rows = {}
+		for _, entry in data.MemoryBook.entries do
+			table.insert(rows, { entry.id, entry.at, entry.note })
+		end
+		Net.fire("MemoryBook.Data", player, rows)
+	end)
+end
+
+return MemoryBookSystem
