@@ -121,6 +121,15 @@ end
 
 local Frontier = {}
 
+-- True when progress may be credited at this spot: an open region, a developer who bypasses the seals, or the Studio
+-- debug switch. Systems that credit by position ask this, so a character teleported into a sealed region earns
+-- nothing in the second before check() sends it back.
+function Frontier.allows(player: Player, position: Vector3): boolean
+	return player:GetAttribute("FrontierBypass") == true
+		or debugOpen()
+		or Rules.isOpen(Rules.regionAt(position.X, position.Z), Rules.CURRENT_WEEK)
+end
+
 function Frontier.start()
 	Net.declare("Frontier.Blocked")
 	PhysicsService:RegisterCollisionGroup(SEAL_GROUP)

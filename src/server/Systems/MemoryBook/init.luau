@@ -12,12 +12,15 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
 
 local ERROR_TAG = "UnwrittenError"
 local ERROR_TICK = 1 -- seconds between two proximity checks
 
 local MemoryBookSystem = {}
+
+local watching: { [Player]: { RBXScriptConnection } } = {} -- each loaded player's attribute connections
 
 PlayerData.register("MemoryBook", { entries = {} })
 Net.declare("MemoryBook.Data")
@@ -45,15 +48,19 @@ local function zoneName(id: string): string
 	return id
 end
 
+-- Runs read() now and whenever the player's attribute changes, until they leave.
+local function watch(player: Player, attribute: string, read: () -> ())
+	table.insert(watching[player], player:GetAttributeChangedSignal(attribute):Connect(read))
+	read()
+end
+
 -- Calls fn(id) for every id of a comma-list attribute; repeats are dropped by Book.add.
 local function watchList(player: Player, attribute: string, fn: (string) -> ())
-	local function read()
+	watch(player, attribute, function()
 		for id in ZoneRules.decode(player:GetAttribute(attribute)) do
 			fn(id)
 		end
-	end
-	player:GetAttributeChangedSignal(attribute):Connect(read)
-	read()
+	end)
 end
 
 local function bossFell(model: Model)
@@ -67,7 +74,12 @@ local function bossFell(model: Model)
 	local note = if spec then spec.name else bossId
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") and (root.Position - at).Magnitude <= Book.CREDIT_RANGE then
+		if
+			root
+			and root:IsA("BasePart")
+			and (root.Position - at).Magnitude <= Book.CREDIT_RANGE
+			and Frontier.allows(player, root.Position)
+		then
 			record(player, (if mini then "mini:" else "boss:") .. bossId, note)
 		end
 	end
@@ -97,7 +109,7 @@ local function errorLoop()
 		if #anomalies > 0 then
 			for _, player in Players:GetPlayers() do
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if root and root:IsA("BasePart") then
+				if root and root:IsA("BasePart") and Frontier.allows(player, root.Position) then
 					for _, thing in anomalies do
 						local pos = if thing:IsA("BasePart")
 							then thing.Position
@@ -117,6 +129,7 @@ end
 
 function MemoryBookSystem.start()
 	PlayerData.onLoaded(function(player)
+		watching[player] = {}
 		watchList(player, "ZonesDiscovered", function(id)
 			record(player, "zone:" .. id, zoneName(id))
 		end)
@@ -133,8 +146,7 @@ function MemoryBookSystem.start()
 				record(player, "blood:" .. id, id)
 			end
 		end
-		player:GetAttributeChangedSignal("Bloodline"):Connect(readBlood)
-		readBlood()
+		watch(player, "Bloodline", readBlood)
 		local function readStory()
 			local step = player:GetAttribute("StoryStep")
 			if type(step) == "number" then
@@ -143,8 +155,16 @@ function MemoryBookSystem.start()
 				end
 			end
 		end
-		player:GetAttributeChangedSignal("StoryStep"):Connect(readStory)
-		readStory()
+		watch(player, "StoryStep", readStory)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local conns = watching[player]
+		watching[player] = nil
+		if conns then
+			for _, conn in conns do
+				conn:Disconnect()
+			end
+		end
 	end)
 
 	-- Island pieces live in workspace.PlayerIslands.<UserId>.Pieces; the first one an owner has placed is recorded.

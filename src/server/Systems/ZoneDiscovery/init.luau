@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Zones = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
 
 local ZoneDiscovery = {}
@@ -31,7 +32,8 @@ local function check(player: Player)
 	if not data or not root or not root:IsA("BasePart") then
 		return
 	end
-	local zone = Zones.zoneAt(WorldLayout.ZONES, root.Position)
+	-- A sealed region names no zone, so a character teleported past a seal finds nothing there.
+	local zone = if Frontier.allows(player, root.Position) then Zones.zoneAt(WorldLayout.ZONES, root.Position) else nil
 	local id: string = if zone then zone.id else ""
 	if current[player] == id then
 		return
@@ -52,7 +54,8 @@ end
 
 function ZoneDiscovery.start()
 	PlayerData.onLoaded(function(player, data)
-		-- Drop ids the map no longer has, so a renamed zone cannot leave a ghost entry.
+		-- Drop ids the map no longer has. A renamed zone needs a Shared.SaveMigrations step, which runs before this:
+		-- without one its discovery is lost here.
 		local kept: { string } = {}
 		for _, id in data.ZoneDiscovery.found do
 			if type(id) == "string" and known(id) and table.find(kept, id) == nil then
