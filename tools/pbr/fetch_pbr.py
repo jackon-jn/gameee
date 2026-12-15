@@ -24,6 +24,9 @@ SETS = {
     "VolcanicBasalt": ("ambientcg", "Rock031"),
     "BirchBark": ("ambientcg", "Bark009"),
     "OakBark": ("polyhaven", "jolcham_oak_bark_01"),
+    "AutumnFoliage": ("polyhaven", "forest_leaves_03"),
+    "WetCavernRock": ("ambientcg", "Rock035"),
+    "GnarledBarkAlt": ("polyhaven", "bark_brown_01"),  # replaces Aev_GnarledBark roughness (moderation fail)
 }
 UA = {"User-Agent": "pbr-fetch/1.0"}
 

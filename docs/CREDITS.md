@@ -34,6 +34,9 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | VolcanicBasalt | ambientCG | Rock031 | https://ambientcg.com/a/Rock031 |
 | BirchBark | ambientCG | Bark009 | https://ambientcg.com/a/Bark009 |
 | OakBark | Poly Haven | jolcham_oak_bark_01 | https://polyhaven.com/a/jolcham_oak_bark_01 |
+| AutumnFoliage | Poly Haven | forest_leaves_03 | https://polyhaven.com/a/forest_leaves_03 |
+| WetCavernRock | ambientCG | Rock035 | https://ambientcg.com/a/Rock035 |
+| GnarledBarkAlt | Poly Haven | bark_brown_01 | https://polyhaven.com/a/bark_brown_01 |
 
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
 
