@@ -102,6 +102,12 @@ local function check(player: Player)
 	if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 		return
 	end
+	if root.Position.Y >= Rules.SKY_Y then
+		if humanoid.FloorMaterial ~= Enum.Material.Air then
+			lastGood[player] = root.CFrame -- a standing spot only, so a fall from the sky returns onto the island
+		end
+		return
+	end
 	local region = Rules.regionAt(root.Position.X, root.Position.Z)
 	if debugOpen() or Rules.isOpen(region, Rules.CURRENT_WEEK) then
 		lastGood[player] = root.CFrame
@@ -127,6 +133,7 @@ local Frontier = {}
 function Frontier.allows(player: Player, position: Vector3): boolean
 	return player:GetAttribute("FrontierBypass") == true
 		or debugOpen()
+		or position.Y >= Rules.SKY_Y
 		or Rules.isOpen(Rules.regionAt(position.X, position.Z), Rules.CURRENT_WEEK)
 end
 

@@ -4,7 +4,7 @@
 -- gates and prompt anchors. Tag WellElevator on the model; TopY / BottomY are the platform's centre heights.
 -- Run after WorldTerrain and WorldUnderground. It also carves the shaft through the terrain shell.
 local INNER = 8 -- half width of the shaft
-local WALL = 2
+local WALL = 4 -- one voxel, so the grid-aligned carve leaves no gap outside the walls
 
 return function(Kit: any): string
 	local H = require(script.Parent.WorldHeight)(Kit)
@@ -21,13 +21,20 @@ return function(Kit: any): string
 	local wx, wz = W.POI.wellHouse.X, W.POI.wellHouse.Y
 	local ground = (H.sample(wx, wz))
 	local floorY = W.UNDER.starlightAbyss.floorY
-	local topY, bottomY = ground - 0.5, floorY + 1 -- platform centres (2 thick: tops at ground + 0.5 and floor + 2)
+	-- platform centres (2 thick): its top at ground + 0.5; at the bottom it rests on the abyss landing slab
+	-- (DeckAbyPath, 0.6 above the floor), so a lower stop never counts as arrived
+	local topY, bottomY = ground - 0.5, floorY + 1.6
 	local base = floorY + 2 -- shaft walls start in the plaza
 	local wallTop = ground + 16
 
-	workspace.Terrain:FillBlock(
-		CFrame.new(wx, ground - 15, wz),
-		Vector3.new(INNER * 2 + 6, 50, INNER * 2 + 6),
+	-- Carve on the 4-stud voxel grid out to the walls' outer faces (the walls fill that ring): a terrain surface bulges a
+	-- little past its voxel, and one touching the shaft jammed the platform.
+	workspace.Terrain:FillRegion(
+		Region3.new(
+			Vector3.new(wx - INNER - WALL, ground - 40, wz - INNER - WALL),
+			Vector3.new(wx + INNER + WALL, ground + 10, wz + INNER + WALL)
+		):ExpandToGrid(4),
+		4,
 		Enum.Material.Air
 	)
 
@@ -61,7 +68,7 @@ return function(Kit: any): string
 		local c = Kit.column(
 			model,
 			"Pillar",
-			Vector3.new(wx + math.cos(a) * 15, ground, wz + math.sin(a) * 15),
+			Vector3.new(wx + math.cos(a) * 20, ground, wz + math.sin(a) * 20),
 			wallTop - ground + 3,
 			3,
 			"Marble"

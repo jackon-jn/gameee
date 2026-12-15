@@ -16,6 +16,7 @@ local ORDER = {
 	"HubGround",
 	"HubLamps",
 	"HubTerraces",
+	"HubKitDress",
 }
 
 return function(Kit: any): string

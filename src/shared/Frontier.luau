@@ -9,6 +9,7 @@ Frontier.DEV_MIN_RANK = 254
 Frontier.CHECK_PERIOD = 1 -- seconds between server position checks
 Frontier.WARN_DISTANCE = 150 -- studs from a locked border where the haze starts
 Frontier.BLOCKED_COOLDOWN = 3 -- seconds between Blocked messages to one player
+Frontier.SKY_Y = 900 -- at or above this nothing is sealed: sky places reached only by portals (terrain peaks near 764, seals end at 800)
 
 export type Region = {
 	id: string,

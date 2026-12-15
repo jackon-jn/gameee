@@ -1,5 +1,5 @@
 --!strict
--- Player sky island client: the hub portal menu (My Island / visit others), build mode and the shop window. All
+-- Player sky island client: the hub portal menu (Sky Archipelago / My Island / visit others), build mode and the shop window. All
 -- decisions are the server's; this shows results from PlayerIsland.Result and opens windows from server messages.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,6 +58,13 @@ local function openMenu(list: any)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 	scroll.Parent = panel
+	local sky = Theme.button(scroll, "Sky Archipelago", 18)
+	sky.LayoutOrder = -1
+	sky.Size = UDim2.new(1, -6, 0, 48)
+	sky.Activated:Connect(function()
+		closeMenu()
+		Net.fireServer("PlayerIsland.Archipelago")
+	end)
 	if #list == 0 then
 		local empty =
 			Theme.label(scroll, "Your island is still loading. Try again in a moment.", { color = Theme.MUTED })

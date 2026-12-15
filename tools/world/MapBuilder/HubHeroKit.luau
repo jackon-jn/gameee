@@ -105,6 +105,7 @@ function HubHeroKit.place(name: string, parent: Instance, cf: CFrame, scale: Vec
 			p.CFrame = cf * (CFrame.new(rel.Position * s) * rel.Rotation)
 		end
 	end
+	m.WorldPivot = cf -- so GetPivot and the Studio move tools work from the kit origin
 	m.Parent = parent
 	return m
 end

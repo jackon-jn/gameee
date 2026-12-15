@@ -1,18 +1,39 @@
 --!strict
--- Hub terraces: stone retaining walls along HubLayout.TERRACE_EDGES with a parapet and piers on the drop side,
--- the stairs of HubLayout.STAIRS against them, and a footbridge where HubLayout.FOOTBRIDGES has no paving yet.
--- Builds Workspace.Map.SpawnHub.Terraces. Run after WorldTerrain.
+-- Hub terraces: retaining walls along HubLayout.TERRACE_EDGES with a fence on the drop side and a tower over each
+-- corner, the stairs of HubLayout.STAIRS against them, and a footbridge where HubLayout.FOOTBRIDGES has no paving yet.
+-- Walls, fences, towers and the footbridge are village kit meshes (HubHeroKit); the wall and fence slabs stay as their
+-- invisible colliders. Builds Workspace.Map.SpawnHub.Terraces. Run after WorldTerrain.
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("HubTerraces")
 local P = require(script.Parent.HubParts)
+local HK = require(script.Parent.HubHeroKit)
 local V2, V3 = Vector2.new, Vector3.new
 -- WorldTerrain ramps each terrace step over the line: about 10 studs into the upper terrace and up to 4 into the
 -- lower one (measured). The wall spans both, so no ramp shows: its drop face stands LOW_FACE in front of the line.
 local LOW_FACE = 4.5
 local HIGH_BACK = 10.5
 local FOOTING = 3 -- how far a wall reaches below the lower terrace
-local PIER_EVERY = 24
-local PARAPET_HEIGHT = 2.5
+local PARAPET_HEIGHT = 4 -- the invisible collider under the kit fence, as tall as the fence
 local DECK_WIDTH = 8
+local KIT_WALL = 24 -- length of WallStraight8/16 and Fence12 x2: tiles are stretched to fill each run exactly
+local KIT_FENCE = 12
+local FENCE_SCALE = 0.8 -- the kit fence is 5.2 tall
+local TOWER_HALF = 8.4 -- TowerA/B are 21 wide; at TOWER_SCALE half of that
+local TOWER_SCALE = Vector3.one * 0.8
+
+-- A kit piece placed over one of this section's slabs: the slab is the collider, so the kit's own boxes go.
+local function dress(name: string, parent: Instance, cf: CFrame, scale: Vector3)
+	for _, p in HK.place(name, parent, cf, scale):GetChildren() do
+		if p:GetAttribute("Collision") then
+			p:Destroy()
+		end
+	end
+end
+
+local function collider(part: BasePart)
+	part.Transparency = 1
+	part.CastShadow = false
+	part:SetAttribute("Collision", true)
+end
 
 return function(Kit: any): string
 	local HL = Kit.shared("HubLayout")
@@ -37,7 +58,7 @@ return function(Kit: any): string
 	)
 		local centre = V3(c.X, (y0 + y1) / 2, c.Y)
 		local cf = CFrame.lookAt(centre, centre + V3(along.X, 0, along.Y))
-		Kit.part(parent, name, V3(across, y1 - y0, length), cf, look)
+		return Kit.part(parent, name, V3(across, y1 - y0, length), cf, look)
 	end
 
 	-- STAIRS[1] is the Book Tower's own flight: HubBookTower builds it, against the tower's plinths.
@@ -48,13 +69,8 @@ return function(Kit: any): string
 		end
 	end
 
-	-- what a pier must not stand in: anything built except this section and the paving (a footing passes through that)
-	local built = OverlapParams.new()
-	built.FilterType = Enum.RaycastFilterType.Exclude
-	built.FilterDescendantsInstances =
-		{ parent, workspace.Terrain, Kit.folder(Kit.area("SpawnHub", "jackon-jn"), "Streets") }
-
 	local walls = 0
+	local corners: { [string]: { at: Vector2, runs: number, low: number, along: Vector2 } } = {}
 	for _, edge in HL.TERRACE_EDGES do
 		for k = 1, #edge.points - 1 do
 			local a, b = edge.points[k], edge.points[k + 1]
@@ -78,8 +94,34 @@ return function(Kit: any): string
 			local bottom = edge.bottomY - FOOTING
 			local back = edge.back or HIGH_BACK
 			local centre = mid + up * ((back - LOW_FACE) / 2)
-			slab("RetainingWall", centre, along, LOW_FACE + back, length, bottom, top, "DarkStone") -- corners: the 15-stud walls overlap
+			collider(slab("RetainingWall", centre, along, LOW_FACE + back, length, bottom, top, "DarkStone")) -- corners: the 15-stud walls overlap
 			walls += 1
+			for _, e in { a, b } do
+				local key = `{math.round(e.X)},{math.round(e.Y)}`
+				local c = corners[key]
+				if c then
+					c.runs += 1
+					c.low = math.min(c.low, edge.bottomY)
+				else
+					corners[key] = { at = e, runs = 1, low = edge.bottomY, along = along }
+				end
+			end
+			-- the kit wall's face on the drop face, from just under the lower terrace to the top
+			local high = top - edge.bottomY > 12
+			local tiles = math.max(1, math.round(length / KIT_WALL))
+			local base = edge.bottomY - 1
+			local wallScale = V3(length / tiles / KIT_WALL, (top - base) / (if high then 16 else 8), 1)
+			local up3 = V3(up.X, 0, up.Y)
+			for j = 1, tiles do
+				local c = a + along * ((j - 0.5) * length / tiles) + up * (-LOW_FACE + 1.6)
+				local at = V3(c.X, base, c.Y)
+				dress(
+					if high then "WallStraight16" else "WallStraight8",
+					parent,
+					CFrame.lookAt(at, at - up3),
+					wallScale
+				)
+			end
 
 			-- stair openings in the parapet: distances along the segment
 			local gaps = {}
@@ -88,14 +130,6 @@ return function(Kit: any): string
 				if math.abs(rel:Dot(normal)) < 1 and rel:Dot(along) >= 0 and rel:Dot(along) <= length then
 					table.insert(gaps, { rel:Dot(along) - s.width / 2 - 0.5, rel:Dot(along) + s.width / 2 + 0.5 })
 				end
-			end
-			local function open(t: number): boolean
-				for _, g in gaps do
-					if t > g[1] and t < g[2] then
-						return true
-					end
-				end
-				return false
 			end
 			-- parapet runs between the gaps, on the drop edge of the wall top
 			local cuts = { 0 }
@@ -110,17 +144,51 @@ return function(Kit: any): string
 				local t0, t1 = cuts[j], cuts[j + 1]
 				if t1 - t0 > 1 then
 					local c = a + along * ((t0 + t1) / 2) + up * rim
-					slab("Parapet", c, along, 1.4, t1 - t0, top, top + PARAPET_HEIGHT, "Stone")
+					collider(slab("Parapet", c, along, 1.4, t1 - t0, top, top + PARAPET_HEIGHT, "Stone"))
+					local pickets = math.max(1, math.round((t1 - t0) / KIT_FENCE))
+					local fenceScale = V3((t1 - t0) / pickets / KIT_FENCE, FENCE_SCALE, 1)
+					for q = 1, pickets do
+						local f = a + along * (t0 + (q - 0.5) * (t1 - t0) / pickets) + up * rim
+						local at = V3(f.X, top - 0.3, f.Y)
+						dress("Fence12", parent, CFrame.lookAt(at, at - up3), fenceScale)
+					end
 				end
 			end
-			-- piers on the drop face, at each end and every PIER_EVERY studs, never in a stair opening or a building
-			for t = 0, length, length / math.max(1, math.round(length / PIER_EVERY)) do
-				local c = a + along * t + up * (-LOW_FACE - 0.6)
-				local probe = CFrame.lookAt(V3(c.X, top, c.Y), V3(c.X + along.X, top, c.Y + along.Y))
-				if not open(t) and #workspace:GetPartBoundsInBox(probe, V3(2.6, 2 * (top - bottom), 3), built) == 0 then
-					slab("Pier", c, along, 1.2 + 1.4, 3, bottom, top + PARAPET_HEIGHT + 0.6, "Stone")
+		end
+	end
+
+	-- a tower over each corner where two wall runs meet, unless a stair opening, paving or a building is there
+	local built = OverlapParams.new()
+	built.FilterType = Enum.RaycastFilterType.Exclude
+	built.FilterDescendantsInstances = { parent, workspace.Terrain }
+	local towers = 0
+	local stood: { Vector2 } = {}
+	for _, c in corners do
+		local clear = c.runs >= 2
+		for _, o in stood do
+			if (o - c.at).Magnitude < TOWER_HALF * 2 + 6 then -- two wall ends close together get one tower
+				clear = false
+			end
+		end
+		for _, s in flights do
+			if (s.at - c.at).Magnitude < TOWER_HALF + s.width / 2 + 4 then
+				clear = false
+			end
+		end
+		local at = V3(c.at.X, c.low - 1, c.at.Y)
+		local cf = CFrame.lookAt(at, at + V3(c.along.X, 0, c.along.Y))
+		if clear then
+			for _, hit in workspace:GetPartBoundsInBox(cf + V3(0, 21, 0), V3(TOWER_HALF * 2, 40, TOWER_HALF * 2), built) do
+				if hit.CanCollide or hit.Transparency < 1 then
+					clear = false
+					break
 				end
 			end
+		end
+		if clear then
+			towers += 1
+			table.insert(stood, c.at)
+			HK.place(if towers % 2 == 0 then "TowerB" else "TowerA", parent, cf, TOWER_SCALE)
 		end
 	end
 
@@ -158,21 +226,18 @@ return function(Kit: any): string
 			end
 		end
 		if not paved then
-			slab("BridgeDeck", f.at, way, DECK_WIDTH, f.span + 4, deckTop - 0.8, deckTop, "Timber")
 			for _, e in { e0 - way * 1.5, e1 + way * 1.5 } do -- abutments under each end, down into the bank
 				slab("BridgeAbutment", e, way, DECK_WIDTH + 1, 3, terrainY(e) - 2, deckTop - 0.8, "Stone")
 			end
-			local side = V2(-way.Y, way.X) * (DECK_WIDTH / 2 - 0.3)
-			for _, sgn in { -1, 1 } do
-				for _, t in { -0.5, 0, 0.5 } do
-					local c = f.at + way * (t * (f.span + 2)) + side * sgn
-					slab("BridgePost", c, way, 0.6, 0.6, deckTop, deckTop + 3.2, "Timber")
-				end
-				slab("BridgeRail", f.at + side * sgn, way, 0.4, f.span + 2.6, deckTop + 2.8, deckTop + 3.2, "Timber")
-			end
+			-- the kit footbridge (30 long, 15.5 wide, its deck ends at its origin's height) with its own colliders
+			local at = V3(f.at.X, deckTop - 0.2, f.at.Y)
+			local scale = V3((f.span + 6) / 30, 1, (DECK_WIDTH + 1.5) / 15.5)
+			HK.place("Footbridge", parent, CFrame.fromMatrix(at, V3(way.X, 0, way.Y), Vector3.yAxis), scale)
 			bridges += 1
 		end
 	end
 
-	return `{walls} wall runs, {steps} steps in {#flights} flights, {bridges} footbridges, {P.countParts(parent)} parts`
+	return `{walls} wall runs, {towers} towers, {steps} steps in {#flights} flights, {bridges} footbridges, {P.countParts(
+		parent
+	)} parts`
 end

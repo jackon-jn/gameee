@@ -6,7 +6,7 @@
 -- road, snapped to the highest terrain under its base ring unless that would lift the kit's buried bottom (`bury`
 -- studs below the pivot) off the lowest ground; `y` fixes the height instead. First clears scattered foliage and
 -- roadside props whose pivot lies inside any footprint (the scatter itself never re-runs). Safe to re-run; rebuilds
--- OpenWorld.Landmarks.
+-- OpenWorld.Landmarks. Mode "roots" only redoes the World Tree's root collision (rootFeet) on the placed tree.
 type Placement = {
 	id: string,
 	kit: string,
@@ -29,7 +29,7 @@ local PLACEMENTS: { Placement } = {
 	{ id = "SkyIslands", kit = "sky", at = Vector2.new(3800, -801), y = 980, yawDeg = 0, hover = true },
 }
 
-return function(Kit: any): string
+return function(Kit: any, mode: string?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
 	local area = Kit.area("OpenWorld", "jackon-jn")
@@ -41,6 +41,85 @@ return function(Kit: any): string
 	local function ground(x: number, z: number): number
 		local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -4000, 0), params)
 		return if hit then hit.Position.Y else (H.sample(x, z))
+	end
+
+	-- The tree's roots arch over its ramps and over open ground, but a root's convex decomposition fills the arch, so
+	-- the ramps sit inside it. Roots stop colliding; where a root runs within FOOT_H of the terrain outside the deck
+	-- ring, an invisible box per 16-stud cell (up to the root's top there) keeps players out of its visible foot.
+	local FOOT_H, CELL, DECK_R = 30, 16, 200
+	local function rootFeet(tree: Model): string
+		local old = tree:FindFirstChild("RootFeet")
+		if old then
+			old:Destroy() -- invisible colliders only, rebuilt below
+		end
+		local feet = Instance.new("Folder")
+		feet.Name = "RootFeet"
+		feet.Parent = tree
+		local centre = tree:GetPivot().Position
+		local only = RaycastParams.new()
+		only.FilterType = Enum.RaycastFilterType.Include
+		local roots, boxes = 0, 0
+		for _, p in tree:GetChildren() do
+			if not (p:IsA("BasePart") and string.match(p.Name, "^WtRoot%d+_")) then
+				continue
+			end
+			roots += 1
+			p.CanQuery = true -- the rays below need it; off again at the end
+			only.FilterDescendantsInstances = { p }
+			local ext = Vector3.new(0, 0, 0)
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local v = p.CFrame:VectorToWorldSpace(p.Size / 2 * Vector3.new(sx, sy, sz))
+						ext = ext:Max(Vector3.new(math.abs(v.X), math.abs(v.Y), math.abs(v.Z)))
+					end
+				end
+			end
+			local lo, hi = p.Position - ext, p.Position + ext
+			local cells: { [string]: { x: number, z: number, top: number, g: number } } = {}
+			for x = lo.X, hi.X, 4 do
+				for z = lo.Z, hi.Z, 4 do
+					if (Vector2.new(x, z) - Vector2.new(centre.X, centre.Z)).Magnitude < DECK_R then
+						continue
+					end
+					local hit =
+						workspace:Raycast(Vector3.new(x, hi.Y + 5, z), Vector3.new(0, lo.Y - hi.Y - 10, 0), only)
+					if not hit then
+						continue
+					end
+					local g = ground(x, z)
+					if hit.Position.Y - g > FOOT_H then
+						continue
+					end
+					local cx, cz = math.floor(x / CELL), math.floor(z / CELL)
+					local key = `{cx},{cz}`
+					local c = cells[key]
+					if not c then
+						c = { x = cx, z = cz, top = hit.Position.Y, g = g }
+						cells[key] = c
+					end
+					c.top, c.g = math.max(c.top, hit.Position.Y), math.min(c.g, g)
+				end
+			end
+			for _, c in cells do
+				local b = Instance.new("Part")
+				b.Name = `{p.Name}_Foot`
+				b.Anchored, b.CanCollide, b.CanQuery, b.CanTouch, b.CastShadow = true, true, true, false, false
+				b.Transparency = 1
+				b.Size = Vector3.new(CELL, c.top - c.g + 3, CELL)
+				b.Position = Vector3.new((c.x + 0.5) * CELL, (c.top + c.g - 3) / 2, (c.z + 0.5) * CELL)
+				b.Parent = feet
+				boxes += 1
+			end
+			p.CanCollide, p.CanQuery = false, false
+			Kit.flush(1)
+		end
+		return `WorldTree roots {roots}, foot boxes {boxes}`
+	end
+	if mode == "roots" then
+		local tree = area:FindFirstChild("Landmarks") and area.Landmarks:FindFirstChild("WorldTree")
+		assert(tree and tree:IsA("Model"), "no placed WorldTree")
+		return rootFeet(tree)
 	end
 	local archive = game:GetService("ServerStorage"):WaitForChild("MapArchive"):WaitForChild("QA")
 	local function retire(instance: Instance, from: string)
@@ -106,6 +185,9 @@ return function(Kit: any): string
 		m:PivotTo(CFrame.new(c.X, y, c.Y) * CFrame.Angles(0, yaw, 0))
 		m.Parent = folder
 		table.insert(placed, `{pl.id}@{math.floor(y + 0.5)}`)
+		if pl.id == "WorldTree" then
+			table.insert(placed, rootFeet(m))
+		end
 		Kit.flush(1)
 	end
 	local parts = {}
