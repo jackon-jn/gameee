@@ -1085,42 +1085,67 @@ do -- crystal grove and ore
 	local f = folder(meadows, "CrystalGrove")
 	local gx, gz = L.POI.grove.X, L.POI.grove.Y
 	local rng = Random.new(31)
+	-- A kit cluster scaled to `h` studs tall, its crystals tinted and lit at night; nil without the kit.
+	local function cluster(name: string, kitName: string, h: number, full: number, o: CFrame, color: Color3?): Model?
+		local m = kit(f, kitName, o)
+		if not m then
+			return nil
+		end
+		m.Name = name
+		m:ScaleTo(h / full)
+		local glass = m:FindFirstChild("Crystal")
+		if color and glass and glass:IsA("BasePart") then
+			glass.Color = color
+			tag(glass, "NightGlow", { GlowColor = color })
+		end
+		return m
+	end
 	for i = 1, 10 do
 		local a, r = rng:NextNumber(0, 2 * math.pi), rng:NextNumber(4, 26)
 		local x, z = gx + r * math.cos(a), gz + r * math.sin(a)
 		local h = rng:NextNumber(3, 9)
 		local color = if i % 2 == 0 then C(120, 170, 255) else C(170, 120, 255)
-		local c = block(
-			f,
-			"Crystal" .. i,
-			V3(h * 0.35, h, h * 0.35),
-			CFrame.new(x, gy(x, z) + h / 2 - 0.5, z)
-				* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)),
-			M.Glass,
-			color
-		)
-		tag(c, "NightGlow", { GlowColor = color })
+		local tilt = CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3))
+		if not cluster("Crystal" .. i, "CrystalShard", h, 5.9, CFrame.new(x, gy(x, z) - 0.3, z) * tilt, color) then
+			local c = block(
+				f,
+				"Crystal" .. i,
+				V3(h * 0.35, h, h * 0.35),
+				CFrame.new(x, gy(x, z) + h / 2 - 0.5, z) * tilt,
+				M.Glass,
+				color
+			)
+			tag(c, "NightGlow", { GlowColor = color })
+		end
 	end
-	local spire = block(
-		f,
-		"CrystalSpire",
-		V3(7, 30, 7),
-		CFrame.new(gx, gy(gx, gz) + 13, gz) * CFrame.Angles(0.08, 0.6, -0.05),
-		M.Glass,
-		C(150, 140, 255)
-	)
-	tag(spire, "NightGlow", { GlowColor = C(150, 140, 255) })
+	local spireColor = C(150, 140, 255)
+	if
+		not cluster(
+			"CrystalSpire",
+			"CrystalSpire",
+			30,
+			30,
+			CFrame.new(gx, gy(gx, gz) - 0.5, gz) * CFrame.Angles(0, 0.6, 0),
+			spireColor
+		)
+	then
+		local spire = block(
+			f,
+			"CrystalSpire",
+			V3(7, 30, 7),
+			CFrame.new(gx, gy(gx, gz) + 13, gz) * CFrame.Angles(0.08, 0.6, -0.05),
+			M.Glass,
+			spireColor
+		)
+		tag(spire, "NightGlow", { GlowColor = spireColor })
+	end
 	for i = 1, 5 do
 		local a = rng:NextNumber(0, 2 * math.pi)
 		local x, z = gx + 30 * math.cos(a), gz + 30 * math.sin(a)
-		block(
-			f,
-			"OreNode" .. i,
-			V3(4, 3, 3.5),
-			CFrame.new(x, gy(x, z) + 1, z) * CFrame.Angles(0, a, 0),
-			M.Rock,
-			C(90, 85, 80)
-		)
+		local o = CFrame.new(x, gy(x, z), z) * CFrame.Angles(0, a, 0)
+		if not cluster("OreNode" .. i, "OreNode", 3.5, 3.4, o * CFrame.new(0, -0.4, 0), nil) then
+			block(f, "OreNode" .. i, V3(4, 3, 3.5), o * CFrame.new(0, 1, 0), M.Rock, C(90, 85, 80))
+		end
 	end
 	marker(
 		f,
@@ -1326,6 +1351,25 @@ do -- far landmarks: Persistent Skyline models
 		tag(m, "Skyline")
 		return m
 	end
+	-- With a kit mesh the greybox stays, hidden, as the low-quality Skyline impostor's source (see Skyline.luau).
+	local function dress(m: Model, name: string, o: CFrame)
+		if not (KIT and KIT:FindFirstChild(name)) then
+			return
+		end
+		local impostor = folder(m, "Impostor")
+		for _, p in m:GetChildren() do
+			if p:IsA("BasePart") then
+				p:SetAttribute("Transparency", p.Transparency)
+				p.Transparency = 1
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.Parent = impostor
+			end
+		end
+		kit(m, name, o)
+	end
 	local v = landmark("Volcano")
 	local vx, vz = L.POI.volcano.X, L.POI.volcano.Y
 	local y = 30
@@ -1334,6 +1378,7 @@ do -- far landmarks: Persistent Skyline models
 		y += 50
 	end
 	cyl(v, "Lava", 150, 2, V3(vx, y, vz), M.Neon, C(255, 110, 40))
+	dress(v, "Volcano", CFrame.new(vx, 30, vz)) -- the kit's lava flows face local (+X, +Z), towards the hub
 
 	local c = landmark("Castle")
 	local cx, cz, cy = L.POI.castle.X, L.POI.castle.Y, 132
@@ -1353,10 +1398,13 @@ do -- far landmarks: Persistent Skyline models
 			cyl(c, "Spire", s[4] * k, 12, V3(s[1], s[3] + (i - 1) * 12, s[2]), M.Slate, BLUE)
 		end
 	end
+	-- the gate (local -Z) faces the hub
+	dress(c, "Castle", CFrame.lookAt(V3(cx, cy, cz), V3(0, cy, 0)))
+	local w = landmark("Waterfall")
 	local wf = L.POI.waterfall
-	local fall = block(c, "Waterfall", V3(30, 128, 3), CFrame.new(wf.X, 68, wf.Y + 6), M.Glass, C(170, 215, 240))
+	local fall = block(w, "Waterfall", V3(30, 128, 3), CFrame.new(wf.X, 68, wf.Y + 6), M.Glass, C(170, 215, 240))
 	fall.Transparency = 0.25
-	local foam = ball(c, "Foam", 36, V3(wf.X, 6, wf.Y + 16), M.Glass, C(240, 248, 255))
+	local foam = ball(w, "Foam", 36, V3(wf.X, 6, wf.Y + 16), M.Glass, C(240, 248, 255))
 	foam.Transparency = 0.4
 
 	local t = landmark("WorldTree")
@@ -1385,6 +1433,12 @@ do -- far landmarks: Persistent Skyline models
 			M.Limestone,
 			IVORY
 		)
+	end
+	dress(t, "WorldTree", CFrame.new(tx, 100, tz)) -- the outer shelf here is flat at y 106; roots sink 6
+	local crown = t:FindFirstChild("WorldTree") and (t :: any).WorldTree:FindFirstChild("LeafGold")
+	if crown and crown:IsA("BasePart") then -- the shared LeafGold look (birch) reads beige at skyline range
+		crown.Material = Enum.Material.Foil -- keeps its shading; plastic went pink in the haze, Neon went flat
+		crown.Color = C(255, 190, 40)
 	end
 
 	-- mountain ring: diamond slabs facing the play area, drawn as peaks by the low-quality Skyline copy (Peak 1 rock, 2 snow)

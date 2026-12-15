@@ -9,7 +9,8 @@ local SS = game:GetService("ServerStorage")
 local AssetService = game:GetService("AssetService")
 local LOOKS = require(SS:WaitForChild("WorldTools"):WaitForChild("aev_materials"):Clone() :: ModuleScript) :: any
 
-type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } } }
+-- far: skyline landmarks out of reach; no collision, and full detail since they are only ever seen from far away
+type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean? }
 
 local KITS: { [string]: Kit } = {
 	AevBookTowerKit = { -- the tower is split by tier to keep each mesh under 8k triangles; all share one origin
@@ -83,6 +84,25 @@ local KITS: { [string]: Kit } = {
 			NorthEastGate = { 240, 0 },
 		},
 	},
+	AevLandmarksKit = { -- far skyline landmarks; origin at the base centre, the Castle gate faces local -Z
+		ref = "Volcano_Rock",
+		centre = Vector3.new(-7.047, 59.455, -16.665),
+		origins = {
+			Volcano = { 0, 0 },
+			Castle = { 1300, 0 },
+			WorldTree = { 2300, 0 },
+		},
+		far = true,
+	},
+	AevCrystalKit = { -- crystal grove: hex-prism clusters on rock bases; origin at the base centre
+		ref = "CrystalSpire_Rock",
+		centre = Vector3.new(0.272, 0.487, -0.201),
+		origins = {
+			CrystalSpire = { 0, 0 },
+			CrystalShard = { 40, 0 },
+			OreNode = { 70, 0 },
+		},
+	},
 }
 
 -- surfaces a player passes through
@@ -146,7 +166,7 @@ for kitName, kit in KITS do
 		if suffix == "Water" then
 			c.Transparency = 0.35
 		end
-		local soft = SOFT[suffix] == true
+		local soft = SOFT[suffix] == true or kit.far == true
 		if not soft then
 			-- Studio ignores a script writing CollisionFidelity; ApplyMesh copies it from a fresh MeshPart.
 			-- Every kit asset has openings (doors, arches, porches, stairs) that a hull would fill.
@@ -154,7 +174,8 @@ for kitName, kit in KITS do
 				CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition,
 			}))
 		end
-		c.RenderFidelity = Enum.RenderFidelity.Automatic
+		c.RenderFidelity = if kit.far then Enum.RenderFidelity.Precise else Enum.RenderFidelity.Automatic
+		c.CanQuery = not kit.far
 		c.CanCollide = not soft
 		c.CanTouch = false
 		c.CastShadow = not (GLOWS[suffix] or c.Size.Magnitude < 6)
