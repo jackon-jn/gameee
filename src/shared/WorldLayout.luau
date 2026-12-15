@@ -204,6 +204,8 @@ W.ROADS = {
 export type WaystoneSite = { id: string, label: string, at: Vector2, layer: string }
 W.WAYSTONES = {
 	{ id = "Hub", label = "Aevrathos Spawn", at = V2(0, 0), layer = "Overworld" },
+	-- field camp beside the south road (road 4) at its turn, the Golem's southern loop in view
+	{ id = "DawnCamp", label = "Dawn Meadow Camp", at = V2(-70, 1180), layer = "Overworld" },
 	{ id = "HilltopShrine", label = "Hilltop Shrine", at = P.hilltopShrine, layer = "Overworld" },
 	{ id = "WellHouse", label = "Forest Well", at = P.wellHouse + V2(40, 0), layer = "Overworld" },
 	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },

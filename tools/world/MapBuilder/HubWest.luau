@@ -77,7 +77,13 @@ end
 local function forgeYard(Kit: any, HL: any, parent: Instance)
 	local y = HL.FORGE_YARD
 	local f = Kit.folder(parent, "ForgeYard")
-	Kit.box(f, "YardPaving", V3(y.x0, -0.1, y.z0), V3(y.x1, 0.5, y.z1), "Paving")
+	-- paving from the Blacksmith's foundation edge (z0) to the avenue kerb (z1), cut around its door apron (same top)
+	local apron = (parent :: any).Blacksmith.Apron :: BasePart
+	local ax0, ax1 = apron.Position.X - apron.Size.X / 2, apron.Position.X + apron.Size.X / 2
+	local az1 = apron.Position.Z + apron.Size.Z / 2
+	Kit.box(f, "YardPaving", V3(y.x0, -0.1, az1), V3(y.x1, 0.5, y.z1), "Paving")
+	Kit.box(f, "YardPavingWest", V3(y.x0, -0.1, y.z0), V3(ax0, 0.5, az1), "Paving")
+	Kit.box(f, "YardPavingEast", V3(ax1, -0.1, y.z0), V3(y.x1, 0.5, az1), "Paving")
 	local cx = (y.x0 + y.x1) / 2
 	-- forge stage: two-step dais with the anvil
 	Kit.disc(f, "StageLow", Vector2.new(cx, -44), 1.4, 22, 1.5, "Stone")

@@ -91,7 +91,7 @@ H.BUILDINGS = {
 }
 
 -- West wing.
-H.FORGE_YARD = { x0 = -290, z0 = -59, x1 = -210, z1 = -23 } -- forge stage, enchanting pedestal, Finest plinths
+H.FORGE_YARD = { x0 = -290, z0 = -58, x1 = -210, z1 = -23.2 } -- forge stage, enchanting pedestal, Finest plinths; z0 meets the Blacksmith foundation, z1 the west avenue kerb
 H.HALL_OF_FAME = { V2(-166, -37), V2(-166, 37) } -- the two "Impossible Ledger" monuments at the west avenue mouth, clear of the lamps
 H.BULLETIN = { at = V2(-332, -34), facing = 180 }
 H.HITCHING_POST = V2(-340, 32)
