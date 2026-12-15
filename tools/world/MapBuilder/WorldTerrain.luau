@@ -3,8 +3,9 @@
 -- DEPTH studs under the ground, empty below). Run in Edit through MapBuilder, in pieces so no call runs long:
 --   WorldTerrain "clear"        -- wipes ALL terrain (run first, before the pockets of WorldUnderground)
 --   WorldTerrain "rows" a b     -- chunk rows a..b of 48 (rows run north to south)
+--   WorldTerrain "rows" a b "cols" c d   -- only chunk columns c..d of those rows (columns run west to east)
 --   WorldTerrain "dress"        -- the Great Waterfall sheet on the castle cliff
---   WorldTerrain "check"        -- hub flatness by raycast
+--   WorldTerrain "check"        -- the village's ground by raycast, against WorldHeight
 local M = Enum.Material
 local RES = 4
 local CH = 256 -- chunk edge, studs
@@ -16,7 +17,7 @@ local DEEP = 8 -- cells deeper than this under the surface turn to rock (cliff f
 local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in aev_terrain)
 local ROWS = 48
 
-return function(Kit: any, mode: string?, a: number?, b: number?): string
+return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, colA: number?, colB: number?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
 	local terrain = workspace.Terrain
@@ -34,15 +35,20 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		local out: { string } = {}
 		for _, p in
 			{
-				Vector2.new(0, 0),
-				Vector2.new(-480, -420),
-				Vector2.new(400, 300),
-				Vector2.new(-300, 500),
-				Vector2.new(520, -520),
+				Vector2.new(0, 60), -- the Common
+				Vector2.new(-250, -220), -- north-west terrace
+				Vector2.new(390, -91), -- guild hall terrace
+				Vector2.new(300, 300), -- playground
+				Vector2.new(-300, 500), -- south slope
+				Vector2.new(0, -540), -- cliff top
 			}
 		do
-			local hit = workspace:Raycast(Vector3.new(p.X, 300, p.Y), Vector3.new(0, -600, 0), params)
-			table.insert(out, string.format("(%d,%d)=%.2f", p.X, p.Y, if hit then hit.Position.Y else -999))
+			local hit = workspace:Raycast(Vector3.new(p.X, 700, p.Y), Vector3.new(0, -1000, 0), params)
+			local want = (H.sample(p.X, p.Y))
+			table.insert(
+				out,
+				string.format("(%d,%d)=%.2f want %.2f", p.X, p.Y, if hit then hit.Position.Y else -999, want)
+			)
 		end
 		return table.concat(out, " ")
 	end
@@ -83,11 +89,13 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		return `waterfall sheet {math.round(length)} studs long`
 	end
 
-	assert(mode == "rows" and a and b, "WorldTerrain: mode clear | rows a b | dress | check")
+	assert(mode == "rows" and a and b, "WorldTerrain: mode clear | rows a b [cols c d] | dress | check")
+	assert(word == nil or (word == "cols" and colA and colB), "WorldTerrain: rows a b cols c d")
+	local col0, col1 = math.max(colA or 1, 1), math.min(colB or ROWS, ROWS)
 	local hN, liqN, kindN, surfN = {}, {}, {}, {}
 	local chunks = 0
 	for row = math.max(a, 1), math.min(b, ROWS) do
-		for col = 1, ROWS do
+		for col = col0, col1 do
 			local x0, z0 = -HALF + (col - 1) * CH, -HALF + (row - 1) * CH
 			local lo, hi = math.huge, -math.huge
 			for i = 0, NN - 1 do
@@ -183,5 +191,5 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 			end
 		end
 	end
-	return `rows {a}-{b}: {chunks} chunks`
+	return `rows {a}-{b} cols {col0}-{col1}: {chunks} chunks`
 end

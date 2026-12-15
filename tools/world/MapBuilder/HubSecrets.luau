@@ -24,7 +24,7 @@ end
 
 local function runes(Kit: any, HL: any, f: Instance)
 	local pond = HL.POND_ISLET
-	runeStone(Kit, f, 1, V3(-116, 0.5, -170), 135, false) -- forecourt, north-west corner
+	runeStone(Kit, f, 1, V3(-112, 0.5, -164), 135, false) -- forecourt, north-west corner, clear of the lobby wall
 	runeStone(Kit, f, 2, V3(-250, 0.5, -134), 180, false) -- behind the Blacksmith
 	runeStone(Kit, f, 3, V3(-300, 0.5, 50), 90, false) -- west of the Potion Shop
 	runeStone(Kit, f, 4, V3(-38, 0.5, 420), 0, false) -- south avenue, beside the road

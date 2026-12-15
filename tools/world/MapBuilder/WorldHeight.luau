@@ -1,6 +1,7 @@
 --!strict
 -- The pure terrain model of the 12,288 stud overworld (Edit-mode builders only): H.sample(x, z) gives the ground
--- height, the liquid level and kind, and a surface kind from WorldLayout (pads, chasm, lakes, rivers, pond, roads).
+-- height, the liquid level and kind, and a surface kind from WorldLayout (pads, chasm, lakes, rivers, pond, roads)
+-- and HubLayout (the village hillside and the mountain north of it, its stream and pond).
 -- WorldTerrain writes voxels from it and WorldFoliage / WorldWaystones read it, so they agree. No instances here.
 local noise = math.noise
 
@@ -80,7 +81,9 @@ return function(Kit: any): any
 		table.insert(roads, { poly = prep(road.points, false), w = road.width })
 	end
 
-	-- Raw ground: flat hub square, gentle Dawn Meadow, hills, ridges toward the edge, mountains outside the seal.
+	-- Raw ground of the open world: 0 in the hub square, gentle Dawn Meadow, hills, ridges toward the edge, mountains
+	-- outside the seal. Pads, lakes and rivers take their heights from it; H.sample adds HubLayout.groundY (the
+	-- village hillside and its mountain), which is 0 wherever they are.
 	local function baseRaw(x: number, z: number): number
 		local sq = math.max(math.abs(x), math.abs(z))
 		local amp: number
@@ -148,9 +151,16 @@ return function(Kit: any): any
 			{ poly = prep(river.points, false), w2 = river.width / 2, depth = river.depth, levels = levels }
 		)
 	end
+	-- the village stream carries its own water levels (from HubLayout.groundY)
+	local stream = HL.STREAM
+	table.insert(
+		rivers,
+		{ poly = prep(stream.points, false), w2 = stream.width / 2, depth = stream.depth, levels = stream.levels }
+	)
 	H.rivers = rivers
 
 	local pond, islet = HL.POND, HL.POND_ISLET
+	local pondY = HL.groundY(pond.c.X, pond.c.Y) -- the pond's heights are measured from its own ground
 
 	-- Forest density 0..1 (materials and foliage): noise patches plus the SW forest around the well.
 	function H.forest(x: number, z: number): number
@@ -166,7 +176,7 @@ return function(Kit: any): any
 
 	-- Ground height, liquid level (-1e9 when dry), liquid kind (0 none, 1 water, 2 lava), surface kind.
 	function H.sample(x: number, z: number): (number, number, number, number)
-		local h = baseRaw(x, z)
+		local h = baseRaw(x, z) + HL.groundY(x, z)
 		local liq, liqKind, surf = -1e9, 0, 0
 
 		for _, pad in pads do
@@ -240,15 +250,15 @@ return function(Kit: any): any
 		local px, pz = x - pond.c.X, z - pond.c.Y
 		if px * px + pz * pz < (pond.r + 12) ^ 2 then
 			local d = math.sqrt(px * px + pz * pz)
-			h = lerp(h, pond.bedY, 1 - smooth(pond.r - 16, pond.r + 2, d))
+			h = lerp(h, pondY + pond.bedY, 1 - smooth(pond.r - 16, pond.r + 2, d))
 			if d < pond.r + 2 then
-				liq, liqKind = pond.waterY, 1
+				liq, liqKind = pondY + pond.waterY, 1
 				surf = H.S_SAND
 			end
 			local ix, iz = x - islet.c.X, z - islet.c.Y
 			local di = math.sqrt(ix * ix + iz * iz)
 			if di < islet.r + 5 then
-				h = lerp(h, islet.topY, 1 - smooth(islet.r - 1, islet.r + 5, di))
+				h = lerp(h, pondY + islet.topY, 1 - smooth(islet.r - 1, islet.r + 5, di))
 				surf = 0
 			end
 		end
