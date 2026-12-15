@@ -234,6 +234,33 @@ local KITS: { [string]: Kit } = {
 			Ridge_B = { 12600, 0 },
 		},
 	},
+	GazeboKit = {
+		ref = "GazeboColumn_A_Marble",
+		centre = Vector3.new(60, 9.2, 0),
+		origins = {
+			GazeboDais_A = { 0, 0 },
+			GazeboColumn_A = { 60, 0 },
+			GazeboArch_A = { 120, 0 },
+			BannerRoyal_A = { 180, 0 },
+			OctPedestal_A = { 220, 0 },
+			Grimoire_A = { 260, 0 },
+			SpawnPad_A = { 300, 0 },
+			RuneRing_A = { 360, 0 },
+		},
+	},
+	DistrictPropsKit = {
+		ref = "PotionShelf_A_Timber",
+		centre = Vector3.new(80, 2.1, 0),
+		origins = {
+			EnchantPedestal_A = { 0, 0 },
+			HangingSign_A = { 40, 0 },
+			PotionShelf_A = { 80, 0 },
+			Cauldron_A = { 120, 0 },
+			GuildCrest_A = { 160, 0 },
+			ArcheryTarget_A = { 200, 0 },
+			MapKiosk_A = { 240, 0 },
+		},
+	},
 }
 
 local M = Enum.Material
@@ -367,6 +394,12 @@ local PRECISE = {
 	Gatehouse_A = true,
 	ArcherPerch_A = true, -- deck and rails
 	Watchtower_A = true,
+	GazeboDais_A = true, -- players climb the steps
+	GazeboArch_A = true, -- open arches overhead
+	HangingSign_A = true, -- post and arm: a hull would be a wall
+	EnchantPedestal_A = true, -- open cage
+	MapKiosk_A = true, -- tilted table on a plinth
+	ArcheryTarget_A = true, -- easel legs
 }
 
 local out: Instance = SS:FindFirstChild("GameeeKit") or Instance.new("Folder")

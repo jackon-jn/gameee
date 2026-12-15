@@ -1,5 +1,7 @@
 --!strict
 -- Text pages for Readable world props (books, boards, shrine, racks) and the player attributes they may grant.
+local Frontier = require(script.Parent.Frontier)
+
 local Readables = {}
 
 export type Page = { action: string, title: string, lines: { string }, grant: string? }
@@ -16,25 +18,14 @@ Readables.PAGES = {
 			"Wander the streets, and see what the ink decides to say.",
 		},
 	},
-	TownMap = {
-		action = "View Map",
-		title = "Map of the Town",
-		lines = {
-			"The altar stands at the very heart of the town.",
-			"West: the Forge and the market. South-east: the Training Ground and Wind Shrine.",
-			"East: the Guild Hall, the library and the Club Court. North-west, inside the gate: the inn and the café.",
-			"Past the gate, a bridge leads on to the Wilds.",
-			"In the south, the falls come down from the overlook; a winding path climbs to it.",
-		},
-	},
 	MemoryBook = {
 		action = "Read",
 		title = "A Newcomer's Memory Book",
 		lines = {
-			"First, follow the gold line to the Forge and strike the anvil.",
-			"Then visit the altar and say good day to the Book.",
+			"First, find the Forge on the west side of town and strike the anvil.",
+			"Then come back to the gazebo and say good day to the Book.",
 			"Next, try your arm in the Training Ground; the Wind Shrine waits beyond it.",
-			"When you are ready, walk out through the north gate.",
+			"When you are ready, cross the bridge north into the Wilds.",
 		},
 	},
 	QuestBoard = {
@@ -61,7 +52,7 @@ Readables.PAGES = {
 		lines = {
 			"The guild we call the Book Club will open its doors soon.",
 			"Until then, keep your quill sharp and your friends close.",
-			"Its banners will hang in the Club Court, east of this hall.",
+			"Its banners will hang from this hall when it opens.",
 		},
 	},
 	WindShrine = {
@@ -98,5 +89,30 @@ Readables.PAGES = {
 		},
 	},
 } :: { [string]: Page }
+
+-- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one.
+local function worldMapLines(): { string }
+	local open, soon, sealed = {}, {}, {}
+	for _, region in Frontier.REGIONS do
+		if Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
+			table.insert(open, region.name)
+		elseif region.opensWeek then
+			table.insert(soon, `{region.name} (week {region.opensWeek})`)
+		else
+			table.insert(sealed, region.name)
+		end
+	end
+	local lines = { "The town stands at the heart of the continent." }
+	local function add(label: string, names: { string })
+		if #names > 0 then
+			table.insert(lines, label .. table.concat(names, ", ") .. ".")
+		end
+	end
+	add("Open now: ", open)
+	add("Opening soon: ", soon)
+	add("Still sealed: ", sealed)
+	return lines
+end
+Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
 
 return Readables

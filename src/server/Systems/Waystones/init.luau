@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 
-local PROMPT_DISTANCE = 10
+local PROMPT_DISTANCE = 12 -- the hub grimoire hovers ~6.6 studs over a standing root; still under Rules.USE_RANGE
 local LANDING_AHEAD = 8 -- studs in front of the stone when it has no Landing attribute
 local RAY_LIFT = 60
 local RAY_LENGTH = 200
@@ -152,6 +152,7 @@ end
 local function groundAt(landing: Vector3): Vector3?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true -- ground is what a player can stand on, not the hovering Book over the hub dais
 	local excluded: { Instance } = {}
 	for _, other in Players:GetPlayers() do
 		if other.Character then
