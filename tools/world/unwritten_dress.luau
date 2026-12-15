@@ -15,6 +15,7 @@ local KIT = SS:WaitForChild("GameeeKit")
 local hub = (workspace :: any).Map.SpawnHub :: Folder
 local LAMP_DAY = Color3.fromRGB(235, 200, 140)
 local GOLD = Color3.fromRGB(214, 170, 70)
+local BRASS = Color3.fromRGB(170, 132, 72) -- the brief's brass lamps; the kit's iron reads near-black
 local rng = Random.new(1815)
 local counts: { [string]: number } = {}
 
@@ -143,6 +144,11 @@ local function lamps(districtName: string, prefix: string, aim: (Vector3) -> Vec
 		dir = Vector3.new(dir.X, 0, dir.Z)
 		local yaw = if dir.Magnitude > 0.01 then math.atan2(-dir.Z, dir.X) else 0
 		local m = kit("LampPost_A", scale)
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "Iron" then
+				d.Color = BRASS
+			end
+		end
 		local glow = glowPart(m)
 		if glow and head then
 			glow.Material = Enum.Material.Glass
@@ -972,7 +978,30 @@ do
 	end
 end
 
--- 9. The Book's covers: a gold plate and rune on the outside face, so it reads as a book from the north and east -------
+-- 9. Wall towers: each greybox RoundTower -> Tower_A as wide as it, sunk 4 studs so the outer face meets the lower
+-- ground outside the wall; the cylinder stays as the invisible collider, its merlons go inside the kit roof ------------
+
+do
+	local W = district("FortifiedGates")
+	local out = dressFolder("FortifiedGates")
+	local towerWidth = (KIT:FindFirstChild("Tower_A") :: Model):GetExtentsSize().X
+	local n = 0
+	for _, t in W:GetChildren() do
+		if t:IsA("BasePart") and t.Name == "RoundTower" then
+			n += 1
+			local m = kit("Tower_A", t.Size.Y / towerWidth)
+			windows(m)
+			put(m, out, "WallTower" .. n, Vector3.new(t.Position.X, -2, t.Position.Z), 0, true)
+			hide(t)
+		elseif t:IsA("BasePart") and t.Name == "TowerMerlon" then
+			hide(t)
+		end
+	end
+	assert(n == 8, "want 8 RoundTowers, found " .. n)
+end
+task.wait()
+
+-- 10. The Book's covers: a gold plate and rune on the outside face, so it reads as a book from the north and east -------
 
 do
 	local A = district("CentralAltar")

@@ -118,21 +118,22 @@ local KEYS: { { t: number, look: Look } } = {
 	{
 		t = 9.5,
 		look = {
-			ambient = c(122, 128, 145),
-			outdoor = c(150, 162, 186),
+			-- a warm 1800s day, not a cool modern one: the golden join look softens but never turns blue
+			ambient = c(132, 126, 124),
+			outdoor = c(172, 164, 156),
 			brightness = 2.3,
 			exposure = 0,
-			density = 0.24, -- thin enough that the Citadel and Cyber spire read clearly from the spawn
+			density = 0.24, -- thin enough that the Citadel reads clearly from the spawn
 			haze = 1,
-			atmoColor = c(190, 205, 225),
-			decay = c(120, 150, 190),
+			atmoColor = c(215, 208, 192),
+			decay = c(175, 150, 120),
 			glare = 0.2,
-			tint = c(255, 252, 245),
-			saturation = 0.02,
+			tint = c(255, 248, 236),
+			saturation = 0.04,
 			contrast = 0.05,
 			cover = 0.6,
 			cloudDensity = 0.7,
-			cloudColor = c(255, 255, 255),
+			cloudColor = c(255, 246, 232),
 			rays = 0.05,
 			motes = 6,
 		},
@@ -140,21 +141,22 @@ local KEYS: { { t: number, look: Look } } = {
 	{
 		t = 15.5,
 		look = {
-			ambient = c(122, 128, 145),
-			outdoor = c(150, 162, 186),
+			-- a warm 1800s day, not a cool modern one: the golden join look softens but never turns blue
+			ambient = c(132, 126, 124),
+			outdoor = c(172, 164, 156),
 			brightness = 2.3,
 			exposure = 0,
-			density = 0.24, -- thin enough that the Citadel and Cyber spire read clearly from the spawn
+			density = 0.24, -- thin enough that the Citadel reads clearly from the spawn
 			haze = 1,
-			atmoColor = c(190, 205, 225),
-			decay = c(120, 150, 190),
+			atmoColor = c(215, 208, 192),
+			decay = c(175, 150, 120),
 			glare = 0.2,
-			tint = c(255, 252, 245),
-			saturation = 0.02,
+			tint = c(255, 248, 236),
+			saturation = 0.04,
 			contrast = 0.05,
 			cover = 0.6,
 			cloudDensity = 0.7,
-			cloudColor = c(255, 255, 255),
+			cloudColor = c(255, 246, 232),
 			rays = 0.05,
 			motes = 6,
 		},

@@ -41,6 +41,8 @@ local TAGS = {
 local C = Color3.fromRGB
 local M = Enum.Material
 local GOLD = C(255, 200, 50)
+-- the one gold of every floor inlay (rune rings, plaza channels, the forge path): metal, not Neon, which reads as paint
+local INLAY = C(214, 170, 70)
 local CYAN = C(120, 220, 255)
 local BRASS = C(180, 140, 70)
 local WOOD = C(150, 105, 65)
@@ -49,7 +51,6 @@ local LIMESTONE = C(200, 190, 170)
 local MARBLE = C(235, 230, 220)
 local SLATE = C(120, 130, 140)
 local COBBLE = C(160, 150, 135)
-local TOWERSTONE = C(170, 165, 155)
 
 -- Re-run: carried pieces leave the districts before they are destroyed. -----------------------------------------------
 
@@ -416,7 +417,20 @@ local TD = Vector2.new(-TCX, -TCZ).Unit -- XZ direction from the terrace toward 
 
 local function altar()
 	local A = district("CentralAltar")
-	cyl(A, "Paving", 50, 0.4, 0, 1.8, 0, M.Sandstone, C(225, 205, 165))
+	cyl(A, "PavingKerb", 50, 0.4, 0, 1.75, 0, M.Cobblestone, C(150, 136, 118))
+	cyl(A, "Paving", 48, 0.4, 0, 1.8, 0, M.Pavement, C(225, 205, 165))
+	for k = 0, 7 do
+		local a = math.rad(22.5 + 45 * k)
+		local mid = Vector3.new(math.cos(a), 0, math.sin(a)) * 39.5
+		block(
+			A,
+			"PavingJoint",
+			Vector3.new(17, 0.1, 0.5),
+			CFrame.new(mid.X, 2.22, mid.Z) * CFrame.Angles(0, -a, 0),
+			M.Slate,
+			C(150, 136, 118)
+		)
+	end
 	local tiers: { { any } } = {
 		{ 30, 2.2, M.Marble, MARBLE },
 		{ 22, 3.4, M.Sandstone, C(225, 205, 165) },
@@ -430,7 +444,7 @@ local function altar()
 		for _, seg in { { 22, 30, 3.4 }, { 14, 22, 4.6 } } do
 			local mid = dv * ((seg[1] + seg[2]) / 2)
 			local size = if dv.X ~= 0 then Vector3.new(8, 0.15, 1.2) else Vector3.new(1.2, 0.15, 8)
-			block(A, "GoldChannel", size, CFrame.new(mid.X, seg[3] + 0.075, mid.Z), M.Neon, GOLD)
+			block(A, "GoldChannel", size, CFrame.new(mid.X, seg[3] + 0.075, mid.Z), M.Metal, INLAY)
 		end
 	end
 	-- low, so it hides nothing; it carries the read prompt, which could not reach the book up high
@@ -558,19 +572,28 @@ local function terrace()
 	for _, deg in { 90, 210, 330 } do
 		local x, z = pol(cx, cz, 9, math.rad(deg))
 		-- a gold metal inlay, not Neon: a glowing yellow band round a spawn pad reads as a UI selection ring
-		cyl(T, "RuneRing", 4.5, 0.1, x, 12.4, z, M.Metal, C(214, 170, 70))
+		cyl(T, "RuneRing", 4.5, 0.1, x, 12.4, z, M.Metal, INLAY)
 		cyl(T, "RuneRingDisc", 3.9, 0.1, x, 12.5, z, M.Marble, C(245, 240, 230))
+		-- eight runes inside the ring, a bar and a diamond in turn
+		for k = 0, 7 do
+			local rx, rz = pol(x, z, 3.3, math.rad(k * 45))
+			local size = if k % 2 == 0 then Vector3.new(0.3, 0.04, 1) else Vector3.new(0.5, 0.04, 0.5)
+			local turn = if k % 2 == 0 then -math.rad(k * 45) else math.rad(45)
+			block(T, "SpawnRune", size, CFrame.new(rx, 12.62, rz) * CFrame.Angles(0, turn, 0), M.Metal, INLAY)
+		end
 		local sp: any = make(
 			"SpawnLocation",
 			T,
 			"SpawnLocation",
-			Vector3.new(6, 1, 6),
+			Vector3.new(6, 0.2, 6),
 			-- 22 degrees east of north: the first frame after the intro holds the anvil, the Book and the north gate
-			CFrame.new(x, 13, z) * CFrame.Angles(0, math.rad(-22), 0),
+			CFrame.new(x, 12.6, z) * CFrame.Angles(0, math.rad(-22), 0),
 			M.Marble,
 			C(245, 240, 230)
 		)
 		sp.Neutral = true
+		-- invisible, 0.1 over the disc: the marble disc and its runes are the pad
+		sp.Transparency = 1
 		sp.Duration = 0
 		sp.AllowTeamChangeOnTouch = false
 	end
@@ -694,7 +717,7 @@ local function terrace()
 	local len = (forecourt - foot).Magnitude
 	local pathCF = CFrame.lookAt((foot + forecourt) / 2, forecourt)
 	block(T, "ForgePath", Vector3.new(8, 0.3, len), pathCF, M.Cobblestone, COBBLE)
-	block(T, "ForgePathInlay", Vector3.new(0.5, 0.3, len), pathCF + Vector3.new(0, 0.05, 0), M.Neon, GOLD)
+	block(T, "ForgePathInlay", Vector3.new(0.8, 0.3, len), pathCF + Vector3.new(0, 0.05, 0), M.Metal, INLAY)
 end
 
 -- 3. TrainingGround ---------------------------------------------------------------------------------------------------
@@ -1019,15 +1042,13 @@ local function guild()
 	roof(H, "BelfryRoof", 124, 52, -40, 14, 14, 10, "X", 1, M.Slate, C(70, 80, 100))
 	cylAt(H, "ClockFace", 3, 0.4, CFrame.new(117.8, 34, -40), M.Marble, MARBLE)
 
-	local clubBase = CFrame.lookAt(Vector3.new(108, 0, -6), Vector3.new(107, 0, -6))
-	for _, lx in { -3, 3 } do
-		block(H, "ClubPost", Vector3.new(0.8, 8, 0.8), clubBase * CFrame.new(lx, 6, 0.5), M.WoodPlanks, DARKWOOD)
-	end
+	-- on the hall front under the porch roof, between the two north columns: a board on posts in the porch walk
+	-- stopped players walking along it
 	local club = block(
 		H,
 		"BookClubBoard",
 		Vector3.new(8, 6, 0.6),
-		clubBase * CFrame.new(0, 7, 0),
+		CFrame.lookAt(Vector3.new(117.6, 8, -26), Vector3.new(116, 8, -26)),
 		M.WoodPlanks,
 		C(190, 150, 100)
 	)
@@ -1060,10 +1081,13 @@ end
 
 local function gates()
 	local W = district("FortifiedGates")
-	local ST = TOWERSTONE
+	local ST = C(196, 178, 148) -- the kit towers' limestone, so the walls and the Tower_A dressing match
+	local COURSE = C(112, 104, 96)
 	for _, sx in { -16, 16 } do
 		on(W, "GateFooting", Vector3.new(12, 16, 12), sx, -14, -80, M.Limestone, ST)
 		on(W, "GateTower", Vector3.new(12, 34, 12), sx, 2, -80, M.Limestone, ST)
+		on(W, "GatePlinth", Vector3.new(12.8, 4, 12.8), sx, 0.5, -80, M.Slate, COURSE)
+		on(W, "GateCoping", Vector3.new(12.6, 0.6, 12.6), sx, 35.45, -80, M.Slate, COURSE)
 		local o = Vector3.new(sx, 37, -80)
 		for _, e in { { -5, -5, 5, -5 }, { 5, -5, 5, 5 }, { 5, 5, -5, 5 }, { -5, 5, -5, -5 } } do
 			crenel(
@@ -1117,6 +1141,24 @@ local function gates()
 			local len = (b - a).Magnitude
 			local size = if horizontal then Vector3.new(len, 32, 6) else Vector3.new(6, 32, len)
 			block(W, "Wall", size, CFrame.new(mid.X, 0, mid.Z), M.Limestone, ST)
+			local course = if horizontal then Vector3.new(0, 0, 0.8) else Vector3.new(0.8, 0, 0) -- overhang, both faces
+			block(
+				W,
+				"WallPlinth",
+				size + course + Vector3.new(0, 4 - 32, 0),
+				CFrame.new(mid.X, 2.5, mid.Z),
+				M.Slate,
+				COURSE
+			)
+			-- 0.05 over the wall top so the walk has one surface, not two that flicker
+			block(
+				W,
+				"WallCoping",
+				size + course * 0.75 + Vector3.new(0, 0.6 - 32, 0),
+				CFrame.new(mid.X, 15.75, mid.Z),
+				M.Slate,
+				COURSE
+			)
 			local off = if horizontal then Vector3.new(0, 17.5, out * 2.5) else Vector3.new(out * 2.5, 17.5, 0)
 			local msize = if horizontal then Vector3.new(2, 3, 1) else Vector3.new(1, 3, 2)
 			crenel(W, "WallMerlon", a + off, b + off, msize, M.Limestone, ST, i == n)

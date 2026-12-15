@@ -227,10 +227,10 @@ The open world is split into regions; regular players can only be in regions ope
 ## Vistas and week areas (2026-12-14)
 
 - `Workspace.Map.Week1_MythWorld`, `Week2_CyberInfiltration`, `Week3_HybridConvergence`, `Week4_UnwrittenRift` are areas with `Owner` = `jackon-jn`. Content for a week goes in its area.
-- `<Week>.Vistas` holds the far landmarks, one per kingdom, built by `tools/world/place_vistas.luau` (run once in Edit): SolarianCitadel (north, scaled 1.6), CyberSpire with its skyline cluster (east, Week 2 area), NoctisCastle (west), WorldTree (north-west), DraconicVolcano (north-east), AstralRift (south-east), HarbourLighthouse (south-west).
+- `<Week>.Vistas` holds the far landmarks, one per kingdom, built by `tools/world/place_vistas.luau` (run once in Edit): SolarianCitadel (north, scaled 1.6), CyberSpire with its skyline cluster (east, Week 2 area; parked in `ServerStorage.ParkedAreas` until Week 2, because the Week 1 hub is pure myth era: move the folder back to `Workspace.Map` when Week 2 opens, and re-running place_vistas rebuilds it), NoctisCastle (west), WorldTree (north-west), DraconicVolcano (north-east), AstralRift (south-east), HarbourLighthouse (south-west).
 - Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
 - Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent. Once a landmark has its kit mesh, its greybox parts move, hidden, into a child Folder `Impostor` (old transparency kept in the attribute `Transparency`), and Skyline draws those instead of the mesh.
-- Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel and the Cyber spire read clearly from the spawn. Weather overlays (Rain, Storm, Fog) still thicken it.
+- Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel reads clearly from the spawn. The day keys are warm (sand-tinted ambient and haze, cream clouds), so the 1800s look never turns blue at midday. Weather overlays (Rain, Storm, Fog) still thicken it.
 
 ## The Unwritten hub (2026-12-15)
 
