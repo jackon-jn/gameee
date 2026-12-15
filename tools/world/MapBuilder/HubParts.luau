@@ -26,6 +26,7 @@ end
 function P.section(Kit: any, name: string): Folder
 	local f = Kit.folder(Kit.area("SpawnHub", "jackon-jn"), name)
 	Kit.clear(f)
+	f:SetAttribute("SanctuaryLift", nil) -- rebuilt on flat ground: VillageLift has to lift it again
 	return f
 end
 
@@ -139,11 +140,23 @@ function P.night(part: Instance, color: Color3?): Instance
 	return part
 end
 
--- Hanging or standing lantern: a glowing ball with a point light, switched by NightGlow.
-function P.lantern(Kit: any, parent: Instance, pos: Vector3, range: number?, color: Color3?): Part
+-- Hanging or standing lantern: a glowing ball with a point light, switched by NightGlow. With hangTo (the height
+-- of the ceiling above) it hangs on an iron chain up to it.
+function P.lantern(Kit: any, parent: Instance, pos: Vector3, range: number?, color: Color3?, hangTo: number?): Part
 	local b = Kit.ball(parent, "Lantern", pos, 1.8, "Glow", false)
 	P.night(b, color)
 	Kit.light(b, color or WARM, range or 30, 1.1)
+	if hangTo then
+		local top = pos.Y + 0.8
+		Kit.part(
+			parent,
+			"LanternChain",
+			Vector3.new(0.25, hangTo - top, 0.25),
+			CFrame.new(pos.X, (top + hangTo) / 2, pos.Z),
+			"Iron",
+			false
+		)
+	end
 	return b
 end
 
@@ -508,14 +521,23 @@ function P.building(Kit: any, parent: Instance, s: any): any
 	if kingdom then
 		local face = if s.door == "S" then math.pi else 0
 		for _, sd in { -1, 1 } do
-			HK.place(
+			local banner = HK.place(
 				`HubBanner{kingdom}`,
 				m,
-				CFrame.new(cx + sd * (doorW / 2 + 6), 0.5 + math.max(3, doorH - 15), doorZ + out * (T / 2 + 0.9))
-					* CFrame.Angles(0, face, 0),
+				CFrame.new(cx + sd * (doorW / 2 + 6), 0.5, doorZ + out * (T / 2 + 0.9)) * CFrame.Angles(0, face, 0),
 				nil,
 				"Banner"
 			)
+			-- the kit's origin is the banner's top bar: hang it with the hem up to 3 above the floor, its top under the floor band
+			local box, size = banner:GetBoundingBox()
+			local hem = math.min(3, f2 - 1 - 0.5 - size.Y)
+			assert(hem >= 0.5, `HubParts: {s.name} ground floor too low for its banner`)
+			local lift = 0.5 + hem - (box.Position.Y - size.Y / 2)
+			for _, p in banner:GetChildren() do
+				if p:IsA("BasePart") then
+					p.CFrame += Vector3.new(0, lift, 0)
+				end
+			end
 		end
 	end
 

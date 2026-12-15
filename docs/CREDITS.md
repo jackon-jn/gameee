@@ -29,6 +29,14 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Terrain_Grass | Poly Haven | leafy_grass | https://polyhaven.com/a/leafy_grass |
 | Terrain_Rock | Poly Haven | rock_face | https://polyhaven.com/a/rock_face |
 | Terrain_Ground | Poly Haven | forest_ground_04 | https://polyhaven.com/a/forest_ground_04 |
+| ThatchRoof | Poly Haven | thatch_roof_angled | https://polyhaven.com/a/thatch_roof_angled |
+| RedBrick | Poly Haven | red_bricks_02 | https://polyhaven.com/a/red_bricks_02 |
+| VolcanicBasalt | ambientCG | Rock031 | https://ambientcg.com/a/Rock031 |
+| BirchBark | ambientCG | Bark009 | https://ambientcg.com/a/Bark009 |
+| OakBark | Poly Haven | jolcham_oak_bark_01 | https://polyhaven.com/a/jolcham_oak_bark_01 |
+| AutumnFoliage | Poly Haven | forest_leaves_03 | https://polyhaven.com/a/forest_leaves_03 |
+| WetCavernRock | ambientCG | Rock035 | https://ambientcg.com/a/Rock035 |
+| GnarledBarkAlt | Poly Haven | bark_brown_01 | https://polyhaven.com/a/bark_brown_01 |
 
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
 

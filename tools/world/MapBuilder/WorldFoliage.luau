@@ -6,7 +6,8 @@
 --   WorldFoliage "clear"          -- empties FoliageClusters and RoadsideProps
 --   WorldFoliage "rows a b"       -- cell rows a..b of 48 (north to south)
 --   WorldFoliage "count a b"      -- same walk, places nothing, returns the cluster count (tunes GROVE_K)
---   WorldFoliage "roadside"       -- broken walls, vine pillars, lantern posts and wildflowers along every main road
+--   WorldFoliage "roadside" [i]   -- broken walls, vine pillars, lantern posts and wildflowers along every main road (or
+--                                    road i only); a road's previous set is archived to ServerStorage.MapArchive.QA
 local CELL = 256
 local CELLS = 48
 local SPACING = 34 -- Poisson-disk radius for cluster centres
@@ -192,6 +193,15 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 		local pieces =
 			{ "BrokenStoneWall", "BrokenStoneWall", "VinePillar", "LanternPost", "WildflowerPatch", "WildflowerPatch" }
 		for ri, road in W.ROADS do
+			if a and ri ~= a then
+				continue
+			end
+			local previous = side:FindFirstChild(`Road{ri}`)
+			if previous then
+				previous.Name = `Road{ri}_replaced`
+				previous:SetAttribute("QaFrom", "OpenWorld.RoadsideProps (rebuilt by WorldFoliage roadside)")
+				previous.Parent = game:GetService("ServerStorage"):WaitForChild("MapArchive"):WaitForChild("QA")
+			end
 			local rng = Random.new(500 + ri)
 			local model = Instance.new("Model")
 			model.Name = `Road{ri}`

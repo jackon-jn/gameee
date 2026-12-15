@@ -725,9 +725,9 @@ end
 export type Float = { item: PVInstance, gap: number }
 
 -- Inside a model below root (Workspace is itself a Model, so the walk stops at root), or under a folder marked Hover
--- (meant to float, like the runes over the giant book).
+-- (meant to float, like the runes over the giant book), or tagged Hover (bobs and spins by design).
 local function skipFloat(d: Instance, root: Instance): boolean
-	if d:GetAttribute("Hover") == true then
+	if d:GetAttribute("Hover") == true or d:HasTag("Hover") then
 		return true
 	end
 	local p = d.Parent
@@ -964,7 +964,8 @@ end
 
 -- Invisible walls -----------------------------------------------------------------------------------------------------
 
--- Collidable parts a player cannot see (Transparency >= 0.9), except mesh colliders (named ...Collider), whose top
+-- Collidable parts a player cannot see (Transparency >= 0.9), except mesh colliders (named ...Collider, or kit
+-- collision boxes marked Collision = true, cut from their visible mesh in Blender and walk-checked there), whose top
 -- stands more than 1.5 studs above the visible surface below it at any of 49 sample points (set 5% in from the
 -- edges): invisible walls or floors.
 -- Ground is terrain (not water) and visible collidable parts; visible art with CanQuery off (it lets rays reach the
@@ -995,7 +996,7 @@ function Qa.invisible(root: Instance): { BasePart }
 	local out: { BasePart } = {}
 	for _, h in hidden do
 		local part = h :: BasePart
-		if part.Name:match("Collider$") then
+		if part.Name:match("Collider$") or part:GetAttribute("Collision") == true then
 			continue
 		end
 		local half = worldHalf(part) + Vector3.new(2, 2, 2)
@@ -1097,6 +1098,202 @@ function Qa.bindings(tags: { string }): ({ [string]: number }, { string })
 		end
 	end
 	return counts, issues
+end
+
+-- Walk routes ---------------------------------------------------------------------------------------------------------
+
+export type WalkRules = {
+	corridor: number, -- studs either side of the guide line the search may use
+	reach: number, -- done within this many studs (flat) of the guide's last point
+	maxDeg: number, -- steepest ground a step may climb or descend
+	step: number, -- extra rise any step may take on top of the slope (kerbs; stairs on foot)
+	clear: Vector3, -- box that must touch nothing solid, from 1.5 above the ground
+	ignore: { Instance }, -- never obstacles or ground (gameplay seals, the probe's own folder)
+}
+export type Walk = {
+	reached: boolean,
+	length: number,
+	steepest: number,
+	steepestAt: Vector3,
+	expanded: number,
+	closest: Vector3,
+}
+
+local WALK_CELL = 6
+local WALK_LIMIT = 250000
+
+local function guideDistance(guide: { Vector2 }, p: Vector2): number
+	local best = math.huge
+	for i = 1, #guide - 1 do
+		local a, ab = guide[i], guide[i + 1] - guide[i]
+		local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
+		best = math.min(best, (p - (a + ab * t)).Magnitude)
+	end
+	return best
+end
+
+-- A* on a 6-stud grid inside `corridor` of the guide line, from `from` until within `reach` of the guide's end. Each
+-- cell's ground is the first surface a ray finds within one step of its neighbour's height, so the walk follows
+-- bridges, decks and floors and passes under roofs. A cell is open when that ground is not water deeper than 3 and
+-- the clearance box above it touches no collidable part; a step is open when its rise or drop is at most
+-- run * tan(maxDeg) + step.
+function Qa.walk(from: Vector3, guide: { Vector2 }, rules: WalkRules): Walk
+	local slope = math.tan(math.rad(rules.maxDeg))
+	local goal = guide[#guide]
+	local surface = RaycastParams.new() -- terrain only, water included: where the water's surface is
+	surface.FilterType = Enum.RaycastFilterType.Include
+	surface.FilterDescendantsInstances = { workspace.Terrain }
+	local dry = RaycastParams.new()
+	dry.FilterType = Enum.RaycastFilterType.Exclude
+	dry.FilterDescendantsInstances = rules.ignore
+	dry.RespectCanCollide = true
+	dry.IgnoreWater = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.RespectCanCollide = true
+	local probe = Instance.new("Part")
+	probe.Anchored, probe.CanCollide, probe.CanQuery, probe.CanTouch = true, false, false, false
+	probe.Transparency, probe.Size = 1, rules.clear
+	local ignore = table.clone(rules.ignore)
+	table.insert(ignore, workspace.Terrain) -- ground is the rays' job; terrain under the box is not a wall
+	table.insert(ignore, probe)
+	overlap.FilterDescendantsInstances = ignore
+	probe.Parent = workspace
+
+	-- the walkable surface at (x, z) a step of `run` away from height y, or nil (a wall, a cliff, deep water)
+	local function groundFrom(x: number, z: number, y: number, run: number): number?
+		local up = run * slope + rules.step
+		local hit = workspace:Raycast(Vector3.new(x, y + up + 0.5, z), Vector3.new(0, -2 * up - 0.5, 0), dry)
+		if not hit or math.abs(hit.Position.Y - y) > up then
+			return nil
+		end
+		local gy = hit.Position.Y
+		-- from well above, so a ray never starts under the water it is measuring
+		local top = workspace:Raycast(Vector3.new(x, gy + 60, z), Vector3.new(0, -60, 0), surface)
+		if top and top.Material == Enum.Material.Water and top.Position.Y - gy > 3 then
+			return nil -- swimming, not walking
+		end
+		probe.CFrame = CFrame.new(x, gy + 1.5 + rules.clear.Y / 2, z)
+		if #workspace:GetPartsInPart(probe, overlap) > 0 then
+			return nil
+		end
+		return gy
+	end
+
+	local start = workspace:Raycast(from + Vector3.new(0, 2, 0), Vector3.new(0, -20, 0), dry)
+	assert(start, "Qa.walk: no ground under the start")
+	local ox, oz = from.X, from.Z
+	local function keyOf(ix: number, iz: number, y: number): string
+		return `{ix},{iz},{math.floor(y / 12 + 0.5)}`
+	end
+	type Node = { f: number, g: number, ix: number, iz: number, y: number, key: string, parent: Node? }
+	local heap: { Node } = {}
+	local function push(n: Node)
+		table.insert(heap, n)
+		local i = #heap
+		while i > 1 and heap[i // 2].f > heap[i].f do
+			heap[i], heap[i // 2] = heap[i // 2], heap[i]
+			i //= 2
+		end
+	end
+	local function pop(): Node
+		local top = heap[1]
+		heap[1] = heap[#heap]
+		heap[#heap] = nil
+		local i = 1
+		while true do
+			local l, r, m = 2 * i, 2 * i + 1, i
+			if heap[l] and heap[l].f < heap[m].f then
+				m = l
+			end
+			if heap[r] and heap[r].f < heap[m].f then
+				m = r
+			end
+			if m == i then
+				break
+			end
+			heap[i], heap[m] = heap[m], heap[i]
+			i = m
+		end
+		return top
+	end
+	local function flat(n: Node): Vector2
+		return Vector2.new(ox + n.ix * WALK_CELL, oz + n.iz * WALK_CELL)
+	end
+
+	local best: { [string]: number } = {}
+	local first: Node = { f = 0, g = 0, ix = 0, iz = 0, y = start.Position.Y, key = keyOf(0, 0, start.Position.Y) }
+	first.f = (flat(first) - goal).Magnitude
+	push(first)
+	best[first.key] = 0
+	local closest, expanded, found = first, 0, nil :: Node?
+	while #heap > 0 and expanded < WALK_LIMIT do
+		local n = pop()
+		if n.g > best[n.key] then
+			continue
+		end
+		expanded += 1
+		if expanded % 400 == 0 then
+			task.wait()
+		end
+		local here = flat(n)
+		if (here - goal).Magnitude < (flat(closest) - goal).Magnitude then
+			closest = n
+		end
+		if (here - goal).Magnitude <= rules.reach then
+			found = n
+			break
+		end
+		for dx = -1, 1 do
+			for dz = -1, 1 do
+				if dx == 0 and dz == 0 then
+					continue
+				end
+				local ix, iz = n.ix + dx, n.iz + dz
+				local p = Vector2.new(ox + ix * WALK_CELL, oz + iz * WALK_CELL)
+				if guideDistance(guide, p) > rules.corridor then
+					continue
+				end
+				local run = WALK_CELL * math.sqrt(dx * dx + dz * dz)
+				local gy = groundFrom(p.X, p.Y, n.y, run)
+				if gy then
+					local key = keyOf(ix, iz, gy)
+					local g = n.g + run
+					if g < (best[key] or math.huge) then
+						best[key] = g
+						push({ f = g + (p - goal).Magnitude, g = g, ix = ix, iz = iz, y = gy, key = key, parent = n })
+					end
+				end
+			end
+		end
+	end
+	probe:Destroy()
+
+	-- the ground's gradient along the path, over three steps so a kerb or a stair nosing does not count as a slope
+	local steepest, steepestAt = 0, Vector3.zero
+	local node = found
+	while node do
+		local back = node
+		for _ = 1, 3 do
+			back = back.parent or back
+		end
+		local run = (flat(node) - flat(back)).Magnitude
+		local angle = if run > 0 then math.deg(math.atan2(math.abs(node.y - back.y), run)) else 0
+		if angle > steepest then
+			local at = flat(node)
+			steepest, steepestAt = angle, Vector3.new(at.X, node.y, at.Y)
+		end
+		node = node.parent
+	end
+	local c = flat(closest)
+	return {
+		reached = found ~= nil,
+		length = if found then found.g else 0,
+		steepest = steepest,
+		steepestAt = steepestAt,
+		expanded = expanded,
+		closest = Vector3.new(c.X, closest.y, c.Y),
+	}
 end
 
 return Qa

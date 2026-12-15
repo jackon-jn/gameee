@@ -1,6 +1,7 @@
 --!strict
 -- The pure terrain model of the 12,288 stud overworld (Edit-mode builders only): H.sample(x, z) gives the ground
--- height, the liquid level and kind, and a surface kind from WorldLayout (pads, chasm, lakes, rivers, pond, roads).
+-- height, the liquid level and kind, and a surface kind from WorldLayout (pads, lakes, rivers, pond, graded roads)
+-- and HubLayout (the village hillside and the mountain north of it, its stream and pond).
 -- WorldTerrain writes voxels from it and WorldFoliage / WorldWaystones read it, so they agree. No instances here.
 local noise = math.noise
 
@@ -75,12 +76,14 @@ return function(Kit: any): any
 	local HALF_FLAT = HL.HALF + 10
 
 	local circuit = prep(W.GOLEM.circuit, true)
-	local roads: { { poly: Poly, w: number } } = {}
+	local roads: { { poly: Poly, w: number, cum: { number }, ys: { number }, ds: number } } = {}
 	for _, road in W.ROADS do
-		table.insert(roads, { poly = prep(road.points, false), w = road.width })
+		table.insert(roads, { poly = prep(road.points, false), w = road.width, cum = {}, ys = {}, ds = 1 })
 	end
 
-	-- Raw ground: flat hub square, gentle Dawn Meadow, hills, ridges toward the edge, mountains outside the seal.
+	-- Raw ground of the open world: 0 in the hub square, gentle Dawn Meadow, hills, ridges toward the edge, mountains
+	-- outside the seal. Pads, lakes and rivers take their heights from it; H.sample adds HubLayout.groundY (the
+	-- village hillside and its mountain), which is 0 wherever they are.
 	local function baseRaw(x: number, z: number): number
 		local sq = math.max(math.abs(x), math.abs(z))
 		local amp: number
@@ -113,10 +116,6 @@ return function(Kit: any): any
 	end
 	H.pads = pads
 
-	local chasm = W.CHASM
-	local chasmRef = baseRaw(chasm.c.X, chasm.c.Y) + 45 -- the island top
-	H.lavaY = chasmRef - chasm.lavaDepth
-
 	local lakes = {}
 	for _, lake in W.LAKES do
 		table.insert(
@@ -148,9 +147,16 @@ return function(Kit: any): any
 			{ poly = prep(river.points, false), w2 = river.width / 2, depth = river.depth, levels = levels }
 		)
 	end
+	-- the village stream carries its own water levels (from HubLayout.groundY)
+	local stream = HL.STREAM
+	table.insert(
+		rivers,
+		{ poly = prep(stream.points, false), w2 = stream.width / 2, depth = stream.depth, levels = stream.levels }
+	)
 	H.rivers = rivers
 
 	local pond, islet = HL.POND, HL.POND_ISLET
+	local pondY = HL.groundY(pond.c.X, pond.c.Y) -- the pond's heights are measured from its own ground
 
 	-- Forest density 0..1 (materials and foliage): noise patches plus the SW forest around the well.
 	function H.forest(x: number, z: number): number
@@ -164,9 +170,9 @@ return function(Kit: any): any
 		return math.clamp(math.max(patches * 0.8, sw), 0, 1) * smooth(700, 1300, sq)
 	end
 
-	-- Ground height, liquid level (-1e9 when dry), liquid kind (0 none, 1 water, 2 lava), surface kind.
-	function H.sample(x: number, z: number): (number, number, number, number)
-		local h = baseRaw(x, z)
+	-- Ground height before the roads, liquid level (-1e9 when dry), liquid kind (0 none, 1 water, 2 lava), surface kind.
+	local function ground(x: number, z: number): (number, number, number, number)
+		local h = baseRaw(x, z) + HL.groundY(x, z)
 		local liq, liqKind, surf = -1e9, 0, 0
 
 		for _, pad in pads do
@@ -174,25 +180,6 @@ return function(Kit: any): any
 			local reach = pad.r + pad.blend
 			if dx * dx + dz * dz < reach * reach then
 				h = lerp(h, pad.y, 1 - smooth(pad.r, reach, math.sqrt(dx * dx + dz * dz)))
-			end
-		end
-
-		local cx, cz = x - chasm.c.X, z - chasm.c.Y
-		local cd2 = cx * cx + cz * cz
-		if cd2 < (chasm.mid + chasm.half + 160) ^ 2 then
-			local cd = math.sqrt(cd2)
-			local off = math.abs(cd - chasm.mid)
-			if off < chasm.half + 40 then
-				local w = 1 - smooth(chasm.half - 25, chasm.half + 40, off)
-				h = lerp(h, chasmRef - chasm.depth, w)
-				if w > 0.02 then
-					surf = if h < H.lavaY + 10 then H.S_CRACKED else H.S_BASALT
-				end
-				if h < H.lavaY then
-					liq, liqKind = H.lavaY, 2
-				end
-			elseif cd > chasm.mid - chasm.half - 120 and cd < chasm.mid + chasm.half + 160 then
-				surf = H.S_BASALT
 			end
 		end
 
@@ -240,28 +227,92 @@ return function(Kit: any): any
 		local px, pz = x - pond.c.X, z - pond.c.Y
 		if px * px + pz * pz < (pond.r + 12) ^ 2 then
 			local d = math.sqrt(px * px + pz * pz)
-			h = lerp(h, pond.bedY, 1 - smooth(pond.r - 16, pond.r + 2, d))
+			h = lerp(h, pondY + pond.bedY, 1 - smooth(pond.r - 16, pond.r + 2, d))
 			if d < pond.r + 2 then
-				liq, liqKind = pond.waterY, 1
+				liq, liqKind = pondY + pond.waterY, 1
 				surf = H.S_SAND
 			end
 			local ix, iz = x - islet.c.X, z - islet.c.Y
 			local di = math.sqrt(ix * ix + iz * iz)
 			if di < islet.r + 5 then
-				h = lerp(h, islet.topY, 1 - smooth(islet.r - 1, islet.r + 5, di))
+				h = lerp(h, pondY + islet.topY, 1 - smooth(islet.r - 1, islet.r + 5, di))
 				surf = 0
 			end
 		end
 
-		if surf == 0 or surf == H.S_BASALT then
-			for _, road in roads do
-				local d = nearPoly(road.poly, x, z, road.w)
-				if d < road.w / 2 then
+		return h, liq, liqKind, surf
+	end
+
+	-- Graded roads. Each road carries its height along the centreline every PROFILE studs: the ground there (a branch
+	-- includes the roads listed before it, so it leaves its junction at the same height), FORD under a river's surface
+	-- where it wades across, then filled, never cut, until no stretch climbs more than GRADE. Within half its width the
+	-- ground takes that height; the shoulders blend back over 6 studs plus the height they make up (about 45 degrees,
+	-- at most SHOULDER). The hub square keeps its own avenues.
+	local GRADE = 0.28 -- 15.6 degrees: voxel rounding adds up to 1.5, and the walk limit (Qa.walk) is 18
+	local PROFILE = 4
+	local FORD = 1.5
+	local SHOULDER = 60
+
+	local function withRoads(x: number, z: number, h: number, surf: number, upto: number): (number, number)
+		if math.max(math.abs(x), math.abs(z)) < HALF_FLAT then
+			return h, surf
+		end
+		for k = 1, upto do
+			local road = roads[k]
+			local half = road.w / 2
+			local d, seg, u = nearPoly(road.poly, x, z, half + SHOULDER)
+			if d < half + SHOULDER then
+				local cum, ys = road.cum, road.ys
+				local f = (cum[seg] + u * (cum[seg + 1] - cum[seg])) / road.ds
+				local i = math.min(math.floor(f), #ys - 2)
+				local target = lerp(ys[i + 1], ys[i + 2], f - i)
+				local reach = half + math.min(6 + math.abs(target - h), SHOULDER)
+				if d < reach then
+					h = lerp(h, target, 1 - smooth(half, reach, d))
+				end
+				if d < half and (surf == 0 or surf == H.S_BASALT) then
 					surf = H.S_ROAD
-					break
 				end
 			end
 		end
+		return h, surf
+	end
+
+	for k, road in roads do
+		local poly = road.poly
+		local cum = { 0 }
+		for i = 1, poly.n - 1 do
+			cum[i + 1] = cum[i] + math.sqrt((poly.xs[i + 1] - poly.xs[i]) ^ 2 + (poly.zs[i + 1] - poly.zs[i]) ^ 2)
+		end
+		local n = math.max(1, math.ceil(cum[poly.n] / PROFILE))
+		local ds = cum[poly.n] / n
+		local ys: { number } = {}
+		local seg = 1
+		for i = 0, n do
+			local s = i * ds
+			while seg < poly.n - 1 and s > cum[seg + 1] do
+				seg += 1
+			end
+			local u = math.clamp((s - cum[seg]) / (cum[seg + 1] - cum[seg]), 0, 1)
+			local x, z = lerp(poly.xs[seg], poly.xs[seg + 1], u), lerp(poly.zs[seg], poly.zs[seg + 1], u)
+			local h, liq, kind, surf = ground(x, z)
+			h = withRoads(x, z, h, surf, k - 1)
+			ys[i + 1] = if kind == H.WATER then math.max(h, liq - FORD) else h
+		end
+		local rise = GRADE * ds
+		for i = 2, n + 1 do
+			ys[i] = math.max(ys[i], ys[i - 1] - rise)
+		end
+		for i = n, 1, -1 do
+			ys[i] = math.max(ys[i], ys[i + 1] - rise)
+		end
+		road.cum, road.ys, road.ds = cum, ys, ds
+	end
+
+	-- Ground height, liquid level (-1e9 when dry), liquid kind (0 none, 1 water, 2 lava), surface kind.
+	function H.sample(x: number, z: number): (number, number, number, number)
+		local h, liq, liqKind, surf = ground(x, z)
+		h, surf = withRoads(x, z, h, surf, #roads)
 		if surf == 0 and H.forest(x, z) > 0.5 then
 			surf = H.S_FOREST
 		end

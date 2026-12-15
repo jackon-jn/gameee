@@ -1,8 +1,9 @@
 --!strict
 -- The caves under the overworld, built from parts into Workspace.Map.UndergroundStarlight: the Starlight Abyss (a
--- dark cavern under the forest well with a star-speckled glowing ceiling, crystal pillars, a luminous lake, ruins
--- and the elevator arrival plaza) and the two enclosed pockets (Amethyst Hollow, Crimson Mire), each with a
--- PocketExit portal (attribute Dest = the surface ruins it returns to). Run after WorldTerrain.
+-- dark cavern under the forest well with a star-speckled glowing ceiling, crystal pillars, a luminous lake and ruins
+-- around the arrival landmark that WorldLandmarks places at the shaft foot) and the two enclosed pockets (Amethyst
+-- Hollow, Crimson Mire), each with a PocketExit portal (attribute Dest = the surface ruins it returns to).
+-- Run after WorldTerrain.
 local WALL_THICK = 12
 
 return function(Kit: any): string
@@ -84,27 +85,14 @@ return function(Kit: any): string
 	shell(abyss, ab.c, ab.size, ab.floorY, ab.ceilY, false)
 	stars(abyss, ab.c, ab.size, ab.ceilY, 420, rng)
 
-	-- Elevator arrival plaza (round, around the shaft foot) with a glowing rune ring.
-	local plaza = Kit.disc(abyss, "Plaza", ab.c, ab.floorY + 1.5, 150, 3, "Marble")
-	tint(plaza, Color3.fromRGB(190, 200, 225))
-	local ring = Kit.disc(abyss, "PlazaRing", ab.c, ab.floorY + 1.6, 120, 0.4, "Rune", false)
-	tint(ring, Color3.fromRGB(120, 180, 255))
-	for i = 1, 8 do
-		local a = i / 8 * math.pi * 2
-		local base = Vector3.new(ab.c.X + math.cos(a) * 68, ab.floorY + 3, ab.c.Y + math.sin(a) * 68)
-		Kit.column(abyss, "PlazaLamp", base, 14, 3, "Marble")
-		local glow = Kit.ball(abyss, "PlazaLampGlow", base + Vector3.new(0, 16, 0), 5, "Glow", false)
-		tint(glow, Color3.fromRGB(140, 190, 255))
-		Kit.light(glow, Color3.fromRGB(140, 190, 255), 60, 2)
-	end
-
-	-- Crystal pillars floor to ceiling, outside the plaza, plus loose spires and a glowing lake.
+	-- Crystal pillars floor to ceiling, outside the arrival landmark (the abyss kit north of the shaft's x -1262..-538,
+	-- z 672..1348, placed by WorldLandmarks) and the glowing lake.
+	local lakeC = ab.c + Vector2.new(500, -420)
 	for _ = 1, 36 do
 		local x = ab.c.X + rng:NextNumber(-700, 700)
 		local z = ab.c.Y + rng:NextNumber(-700, 700)
-		if
-			(x - ab.c.X) ^ 2 + (z - ab.c.Y) ^ 2 > 130 ^ 2 and (x - ab.c.X - 300) ^ 2 + (z - ab.c.Y + 120) ^ 2 > 260 ^ 2
-		then
+		local inKit = x > ab.c.X - 392 and x < ab.c.X + 392 and z > ab.c.Y - 258 and z < ab.c.Y + 478
+		if not inKit and (x - lakeC.X) ^ 2 + (z - lakeC.Y) ^ 2 > 250 ^ 2 then
 			local d = rng:NextNumber(10, 26)
 			local pillar =
 				Kit.column(abyss, "CrystalPillar", Vector3.new(x, ab.floorY, z), ab.ceilY - ab.floorY, d, "Crystal")
@@ -113,14 +101,14 @@ return function(Kit: any): string
 			Kit.light(pillar, pillar.Color, 80, 1.5)
 		end
 	end
-	local lake = Kit.disc(abyss, "LuminousLake", ab.c + Vector2.new(300, -120), ab.floorY + 2.2, 520, 1, "Glow", false)
+	local lake = Kit.disc(abyss, "LuminousLake", lakeC, ab.floorY + 2.2, 230, 1, "Glow", false)
 	tint(lake, Color3.fromRGB(70, 150, 255), 0.35)
 	Kit.light(lake, Color3.fromRGB(90, 160, 255), 120, 2)
 
-	-- Ruins west of the plaza: broken walls and columns.
+	-- Ruins west of the arrival landmark: broken walls and columns.
 	for i = 1, 10 do
 		local a = i / 10 * math.pi * 2
-		local x, z = ab.c.X - 330 + math.cos(a) * 70, ab.c.Y + 60 + math.sin(a) * 70
+		local x, z = ab.c.X - 480 + math.cos(a) * 70, ab.c.Y + 60 + math.sin(a) * 70
 		local broken = rng:NextNumber(10, 34)
 		if i % 2 == 0 then
 			Kit.column(abyss, "RuinColumn", Vector3.new(x, ab.floorY, z), broken, 8, "DarkStone")
@@ -134,7 +122,7 @@ return function(Kit: any): string
 			)
 		end
 	end
-	Kit.part(abyss, "RuinAltar", Vector3.new(24, 6, 24), CFrame.new(ab.c.X - 330, ab.floorY + 3, ab.c.Y + 60), "Rune")
+	Kit.part(abyss, "RuinAltar", Vector3.new(24, 6, 24), CFrame.new(ab.c.X - 480, ab.floorY + 3, ab.c.Y + 60), "Rune")
 
 	-- Pockets ---------------------------------------------------------------
 	local function pocket(id: string, under: any, ruinsId: string, accent: Color3, glass: string)

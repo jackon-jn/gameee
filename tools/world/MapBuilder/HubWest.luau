@@ -77,7 +77,13 @@ end
 local function forgeYard(Kit: any, HL: any, parent: Instance)
 	local y = HL.FORGE_YARD
 	local f = Kit.folder(parent, "ForgeYard")
-	Kit.box(f, "YardPaving", V3(y.x0, -0.1, y.z0), V3(y.x1, 0.5, y.z1), "Paving")
+	-- paving from the Blacksmith's foundation edge (z0) to the avenue kerb (z1), cut around its door apron (same top)
+	local apron = (parent :: any).Blacksmith.Apron :: BasePart
+	local ax0, ax1 = apron.Position.X - apron.Size.X / 2, apron.Position.X + apron.Size.X / 2
+	local az1 = apron.Position.Z + apron.Size.Z / 2
+	Kit.box(f, "YardPaving", V3(y.x0, -0.1, az1), V3(y.x1, 0.5, y.z1), "Paving")
+	Kit.box(f, "YardPavingWest", V3(y.x0, -0.1, y.z0), V3(ax0, 0.5, az1), "Paving")
+	Kit.box(f, "YardPavingEast", V3(ax1, -0.1, y.z0), V3(y.x1, 0.5, az1), "Paving")
 	local cx = (y.x0 + y.x1) / 2
 	-- forge stage: two-step dais with the anvil
 	Kit.disc(f, "StageLow", Vector2.new(cx, -44), 1.4, 22, 1.5, "Stone")
@@ -200,29 +206,45 @@ local function stable(Kit: any, HL: any, parent: Instance)
 	local pos = HL.HITCHING_POST
 	local f = Kit.folder(parent, "StableYard")
 	for _, dx in { -7, 7 } do
-		Kit.box(f, "HitchPost", V3(pos.X + dx - 0.7, 0.5, pos.Y - 0.7), V3(pos.X + dx + 0.7, 7, pos.Y + 0.7), "Timber")
+		Kit.box(f, "HitchPost", V3(pos.X + dx - 0.7, -0.3, pos.Y - 0.7), V3(pos.X + dx + 0.7, 7, pos.Y + 0.7), "Timber")
 	end
 	local rail = Kit.box(f, "HitchRail", V3(pos.X - 7.4, 5, pos.Y - 0.4), V3(pos.X + 7.4, 5.8, pos.Y + 0.4), "Timber")
 	Kit.tag(rail, "HitchingPost")
-	Kit.box(f, "HitchTrough", V3(pos.X - 5, 0.5, pos.Y + 3), V3(pos.X + 5, 2, pos.Y + 5), "Wood")
+	Kit.box(f, "HitchTrough", V3(pos.X - 5, -0.2, pos.Y + 3), V3(pos.X + 5, 2, pos.Y + 5), "Wood")
 	Kit.box(f, "HitchWater", V3(pos.X - 4.6, 1.6, pos.Y + 3.4), V3(pos.X + 4.6, 1.9, pos.Y + 4.6), "Water", false)
-	local strip = Kit.box(f, "StableRunes", V3(-382, 0.5, 50), V3(-362, 0.7, 58), "Rune", false)
+	-- two warhorses drinking at the trough from the yard side (the street runs north of the rail), clear of the statues
+	HK.place("CreatureHorseA", f, at(pos.X + 1.5, -0.1, pos.Y + 12.8), nil, "WarhorseA")
+	HK.place("CreatureHorseB", f, at(pos.X + 7, -0.1, pos.Y + 12.8), nil, "WarhorseB")
+	-- on the stable door apron (top +0.5)
+	local strip = Kit.box(f, "StableRunes", V3(-382, 0.5, 54.5), V3(-362, 0.7, 58.5), "Rune", false)
 	Kit.tag(strip, "MountStable")
 	-- rune-stag statues: two flank the door, two stand in the yard (props, scaled to read as mounts)
 	for i, sp in { { -398, 54 }, { -346, 54 }, { -398, 42 }, { -356, 44 } } do
-		HK.place("HubRuneStag", f, CFrame.new(sp[1], 0.5, sp[2]), Vector3.one * 0.7, `RuneStag{i}`)
+		HK.place("HubRuneStag", f, CFrame.new(sp[1], -0.1, sp[2]), Vector3.one * 0.7, `RuneStag{i}`)
 	end
 end
 
 local function civic(Kit: any, HL: any, parent: Instance)
 	local f = Kit.folder(parent, "Civic")
-	-- Impossible Ledger pedestals
+	-- the Impossible Ledgers: open stone books facing the avenue, flanked by rune obelisks, a fire bowl on the plaza side
 	for i, p in HL.HALL_OF_FAME do
-		P.octagon(Kit, f, "LedgerBase", p, 0.4, 3, 10, "DarkStone")
-		P.octagon(Kit, f, "LedgerShaft", p, 2.9, 11, 6, "Marble")
-		local top = Kit.box(f, "LedgerTop", V3(p.X - 5, 11, p.Y - 5), V3(p.X + 5, 12.2, p.Y + 5), "Gold")
+		local bearing = p.Y < 0 and 180 or 0
+		HK.place("HubImpossibleLedger", f, at(p.X, 0, p.Y, bearing), nil, "ImpossibleLedger")
+		-- hidden board over the open pages for the hall-of-fame names
+		local top = Kit.part(f, "LedgerTop", V3(20, 1, 10), at(p.X, 13, p.Y, bearing), "Gold", false)
+		top.Transparency = 1
 		Kit.tag(top, "HallOfFame", { Slot = i })
-		local crown = Kit.ball(f, "LedgerStar", V3(p.X, 15, p.Y), 3, "Glow", false)
+		for _, dx in { -18, 18 } do
+			HK.place("HubRuneObelisk", f, at(p.X + dx, 0, p.Y, bearing), nil, "RuneObelisk")
+		end
+		local bx = p.X + 27
+		local br = HK.place("HubBrazier", f, CFrame.new(bx, 0, p.Y), nil, "Brazier")
+		Kit.tag(br:FindFirstChild("HGold") :: BasePart, "AmbientLoop", { Loop = "FireLoop", Range = 60 })
+		local fl = Kit.ball(f, "BrazierFlame", V3(bx, 10.8, p.Y), 2.4, "Glow", false) -- on the brazier's coals
+		P.night(fl, Color3.fromRGB(255, 160, 70))
+		P.fire(fl, 9)
+		Kit.light(fl, Color3.fromRGB(255, 160, 70), 50, 1.5)
+		local crown = Kit.ball(f, "LedgerStar", V3(p.X, 18, p.Y), 3, "Glow", false)
 		Kit.tag(crown, "Hover", { HoverAmp = 0.8, HoverPeriod = 4, Spin = 30 })
 		P.night(crown)
 	end

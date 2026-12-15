@@ -24,7 +24,7 @@ end
 
 local function runes(Kit: any, HL: any, f: Instance)
 	local pond = HL.POND_ISLET
-	runeStone(Kit, f, 1, V3(-116, 0.5, -170), 135, false) -- forecourt, north-west corner
+	runeStone(Kit, f, 1, V3(-112, 0.5, -164), 135, false) -- forecourt, north-west corner, clear of the lobby wall
 	runeStone(Kit, f, 2, V3(-250, 0.5, -134), 180, false) -- behind the Blacksmith
 	runeStone(Kit, f, 3, V3(-300, 0.5, 50), 90, false) -- west of the Potion Shop
 	runeStone(Kit, f, 4, V3(-38, 0.5, 420), 0, false) -- south avenue, beside the road
@@ -140,7 +140,7 @@ local function photoSpots(Kit: any, f: Instance)
 		local base = at(pos.X, 0.5, pos.Z, facing)
 		P.octagon(Kit, f, name .. "Dais", V2(pos.X, pos.Z), 0.4, 1.7, 14, "Marble")
 		P.octagon(Kit, f, name .. "DaisTop", V2(pos.X, pos.Z), 1.6, 2.1, 10, "Gold")
-		local top = Kit.part(f, name, V3(6, 0.2, 6), base * CFrame.new(0, 2.2, 0), "Rune", false)
+		local top = Kit.part(f, name, V3(6, 0.2, 6), base * CFrame.new(0, 1.7, 0), "Rune", false) -- rests on the dais top
 		P.night(top, Color3.fromRGB(255, 225, 150))
 		Kit.tag(top, "PhotoSpot", { Label = label })
 		P.rel(Kit, f, "CameraPost", base, V3(5, 3.5, 3), V3(0.7, 7, 0.7), "Iron")

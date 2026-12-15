@@ -14,8 +14,8 @@ local MAPS: { [string]: Maps } = {
 	Aev_CharredWood = { c = 118797103079200, n = 76444814104049, r = 100212009735861 },
 	Aev_CobblePaving = { c = 106511148914427, n = 99301566834301, r = 93113826588317 },
 	Aev_DarkTimber = { c = 131417365835187, n = 86623231358141, r = 137993755222000 },
-	-- r: the CC0 roughness upload 96465621973634 failed moderation, so the earlier generated map stays.
-	Aev_GnarledBark = { c = 95215324093630, n = 116057823081369, r = 71591031551952 },
+	-- r: bark_brown_02 roughness failed moderation; bark_brown_01 roughness (byte-identical to the OakBark map) stands in.
+	Aev_GnarledBark = { c = 95215324093630, n = 116057823081369, r = 123538023046278 },
 	Aev_IronPlain = { c = 135747420207691, n = 140255764144579, r = 90583992154905, m = 128937603775021 },
 	Aev_IvoryStone = { c = 125221283367248, n = 110191368594639, r = 89568217912453 },
 	Aev_MossyRock = { c = 96747419139713, n = 123633482750189, r = 78357123514683 },
@@ -27,6 +27,15 @@ local MAPS: { [string]: Maps } = {
 	Aev_TerracottaRoof = { c = 73002743339831, n = 76478814845649, r = 76215423108570 },
 	Aev_WeatheredMarble = { c = 128777356409121, n = 84258127003113, r = 126493210089372 },
 	Aev_WeatheredStone = { c = 97577627536516, n = 82371523070214, r = 99579758647893 },
+	-- Uploaded 2026-12-16 (tools/pbr/fetch_pbr.py): Sanctuary Village roofs, brick, Ashfall basalt and tree bark.
+	Aev_ThatchRoof = { c = 78853699729300, n = 119632084837565, r = 85462328985976 },
+	Aev_RedBrick = { c = 108959633466761, n = 140308849581652, r = 138161862484357 },
+	Aev_VolcanicBasalt = { c = 114173036535276, n = 72148772571040, r = 114134651581119 },
+	Aev_BirchBark = { c = 92630437309959, n = 96044621144190, r = 100631598737164 },
+	Aev_OakBark = { c = 109955840916843, n = 95367897898233, r = 123538023046278 },
+	-- r: upload_image returned the OakBark roughness id for this file twice; a bark roughness stands in (both matte).
+	Aev_AutumnFoliage = { c = 123242188736966, n = 115998775948885, r = 123538023046278 },
+	Aev_WetCavernRock = { c = 132793277105745, n = 75219111046385, r = 138511548038510 },
 	Terrain_Grass = { c = 103116353222217, n = 81972432277747, r = 107669899721759 },
 	Terrain_Ground = { c = 90211820473912, n = 113068213750748, r = 74104375596211 },
 	Terrain_Rock = { c = 126642431795921, n = 75980847163704, r = 99095555414890 },
@@ -36,6 +45,17 @@ local TERRAIN: { [string]: Enum.Material } = {
 	Terrain_Grass = Enum.Material.Grass,
 	Terrain_Ground = Enum.Material.Ground,
 	Terrain_Rock = Enum.Material.Rock,
+}
+
+-- Variants that did not exist before their maps: made here with this base material and tile size.
+local NEW: { [string]: { base: Enum.Material, tile: number } } = {
+	Aev_ThatchRoof = { base = Enum.Material.Fabric, tile = 8 },
+	Aev_RedBrick = { base = Enum.Material.Brick, tile = 8 },
+	Aev_VolcanicBasalt = { base = Enum.Material.Basalt, tile = 16 },
+	Aev_BirchBark = { base = Enum.Material.Wood, tile = 6 },
+	Aev_OakBark = { base = Enum.Material.Wood, tile = 6 },
+	Aev_AutumnFoliage = { base = Enum.Material.Grass, tile = 8 },
+	Aev_WetCavernRock = { base = Enum.Material.Slate, tile = 12 },
 }
 
 local KEYS = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }
@@ -52,11 +72,11 @@ return function(_: any): string
 		local variant: MaterialVariant
 		if found and found:IsA("MaterialVariant") then
 			variant = found
-		elseif TERRAIN[name] then
+		elseif TERRAIN[name] or NEW[name] then
 			variant = Instance.new("MaterialVariant")
 			variant.Name = name
-			variant.BaseMaterial = TERRAIN[name]
-			variant.StudsPerTile = 12
+			variant.BaseMaterial = if NEW[name] then NEW[name].base else TERRAIN[name]
+			variant.StudsPerTile = if NEW[name] then NEW[name].tile else 12
 			variant.Parent = service
 			made += 1
 		else
@@ -79,5 +99,5 @@ return function(_: any): string
 		service:SetBaseMaterialOverride(base, name)
 	end
 	table.sort(missing)
-	return `set {set} variants ({made} new terrain), missing: {table.concat(missing, ", ")}`
+	return `set {set} variants ({made} new), missing: {table.concat(missing, ", ")}`
 end

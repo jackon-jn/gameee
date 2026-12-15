@@ -75,6 +75,7 @@ function load(file: string): any
 			script = node(file),
 			require = shimRequire,
 			Vector3 = roblox.Vector3,
+			Vector2 = roblox.Vector2,
 			Color3 = roblox.Color3,
 			CFrame = roblox.CFrame,
 		}

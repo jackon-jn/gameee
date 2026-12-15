@@ -1,15 +1,21 @@
 --!strict
 -- Runs every Hub* builder in order (each clears and rebuilds its own SpawnHub folder). In Studio prefer running
--- them one at a time through MapBuilder so a long build never freezes the editor.
+-- them one at a time through MapBuilder so a long build never freezes the editor. Needs WorldTerrain first: the
+-- buildings are built on flat ground and VillageLift moves them onto the hillside; the ground pieces after it
+-- follow the built terrain, and HubLamps skips spots the lifted buildings stand on. HubVillage swaps the lifted shop
+-- shells for the Sanctuary Village kit buildings (run HubVillage "assemble" once after a kit import).
 local ORDER = {
-	"HubGround",
-	"HubLamps",
 	"HubCentre",
 	"HubBookTower",
 	"HubWest",
 	"HubEast",
 	"HubPlayground",
 	"HubSecrets",
+	"VillageLift",
+	"HubVillage",
+	"HubGround",
+	"HubLamps",
+	"HubTerraces",
 }
 
 return function(Kit: any): string

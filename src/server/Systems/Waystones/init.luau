@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 
@@ -30,6 +31,7 @@ type Session = {
 	lastDamageAt: number,
 	trip: number, -- id of the running trip, 0 when none
 	damageConn: RBXScriptConnection?,
+	conns: { RBXScriptConnection }, -- the player's character signals, cut when they leave
 }
 
 local stones: { [string]: BasePart } = {}
@@ -296,10 +298,12 @@ local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 end
 
 -- Marks a stone found: saved with the player, mirrored in the WaystonesUnlocked attribute (comma list the map and
--- the beams read), and announced once. Returns false when it was already known.
+-- the beams read), and announced once. Returns false when it was already known, and for a player standing in a
+-- sealed region.
 local function unlock(player: Player, session: Session, stone: BasePart): boolean
 	local id = stone:GetAttribute("WaystoneId")
-	if type(id) ~= "string" or session.unlocked[id] then
+	local root = rootOf(player)
+	if type(id) ~= "string" or session.unlocked[id] or not root or not Frontier.allows(player, root.Position) then
 		return false
 	end
 	session.unlocked[id] = true
@@ -385,7 +389,8 @@ local function watchCharacter(player: Player, character: Model)
 		session.damageConn:Disconnect()
 	end
 	local humanoid = character:WaitForChild("Humanoid", 10)
-	if not humanoid or not humanoid:IsA("Humanoid") then
+	-- The wait can outlast the player or the character: a connection made then would never be cut.
+	if not humanoid or not humanoid:IsA("Humanoid") or sessions[player] ~= session or player.Character ~= character then
 		return
 	end
 	local last = humanoid.Health
@@ -398,13 +403,20 @@ local function watchCharacter(player: Player, character: Model)
 end
 
 local function track(player: Player)
-	sessions[player] = { unlocked = {}, lastTripAt = -math.huge, lastDamageAt = -math.huge, trip = 0 }
-	player.CharacterAdded:Connect(function(character)
-		watchCharacter(player, character)
-	end)
-	player.CharacterRemoving:Connect(function()
-		abortTrip(player)
-	end)
+	local session: Session = { unlocked = {}, lastTripAt = -math.huge, lastDamageAt = -math.huge, trip = 0, conns = {} }
+	sessions[player] = session
+	table.insert(
+		session.conns,
+		player.CharacterAdded:Connect(function(character)
+			watchCharacter(player, character)
+		end)
+	)
+	table.insert(
+		session.conns,
+		player.CharacterRemoving:Connect(function()
+			abortTrip(player)
+		end)
+	)
 	if player.Character then
 		task.spawn(watchCharacter, player, player.Character)
 	end
@@ -461,8 +473,13 @@ function Waystones.start()
 	Players.PlayerRemoving:Connect(function(player)
 		abortTrip(player)
 		local session = sessions[player]
-		if session and session.damageConn then
-			session.damageConn:Disconnect()
+		if session then
+			if session.damageConn then
+				session.damageConn:Disconnect()
+			end
+			for _, conn in session.conns do
+				conn:Disconnect()
+			end
 		end
 		sessions[player] = nil
 		local prefix = tostring(player.UserId)

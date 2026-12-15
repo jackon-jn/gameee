@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
+local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
 
 type Entry = { id: string, home: Vector2, roam: number }
@@ -56,7 +57,7 @@ end
 local function pay(spec: Bosses.Mini, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
-		if root and (root.Position - position).Magnitude <= LOOT_RADIUS then
+		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
 			Inventory.addGold(player, spec.gold)
 			Inventory.add(player, spec.item, spec.itemCount)
 		end

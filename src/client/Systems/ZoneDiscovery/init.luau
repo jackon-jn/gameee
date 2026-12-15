@@ -44,6 +44,7 @@ end
 local function build()
 	local screen = Theme.screen("ZoneBanner", 15)
 	screen.IgnoreGuiInset = true
+	screen.ScreenInsets = Enum.ScreenInsets.None -- decorative band bleeds to the edges; the text sits at the centre
 	local group = Instance.new("CanvasGroup")
 	group.Name = "Band"
 	group.BackgroundColor3 = INK_BAND -- smoky band behind the title
@@ -51,6 +52,9 @@ local function build()
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.34)
 	group.Size = UDim2.fromScale(1, 0.2)
+	local minBand = Instance.new("UISizeConstraint") -- on a 360 px tall phone the band stays tall enough for the name
+	minBand.MinSize = Vector2.new(0, 96)
+	minBand.Parent = group
 	group.GroupTransparency = 1
 	group.Visible = false
 	local fade = Instance.new("UIGradient") -- dark in the middle, clear at both ends
@@ -75,12 +79,18 @@ local function build()
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.Position = UDim2.fromScale(0.5, 0.06)
 	top.Size = UDim2.fromScale(0.8, 0.2)
+	top.TextScaled = true
+	local topLimit = top:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	topLimit.MinTextSize = 10
 	local name = Theme.label(box, "", { size = 58, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
 	name.TextStrokeTransparency = 0.55
 	name.FontFace = Font.fromEnum(Enum.Font.Antique) -- Roman capitals, the closest Studio font to an engraved title
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
 	name.Size = UDim2.fromScale(0.9, 0.5)
+	name.TextScaled = true -- a fixed 58 px name was clipped in the 96 px band on phones
+	local nameLimit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	nameLimit.MinTextSize = 18
 	group.Parent = screen
 	gui, band, title, header = screen, group, name, top
 end

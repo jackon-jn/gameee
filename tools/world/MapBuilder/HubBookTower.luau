@@ -102,35 +102,107 @@ local function lobby(Kit: any, BT: any, f: Instance)
 	P.night(rune, Color3.fromRGB(255, 220, 130))
 	local floor = Kit.box(f, "TestFloor", V3(rx0 + 2, fy - 0.1, rz0 + 2), V3(rx1 - 2, fy + 0.45, rz1 - 2), "Rune")
 	Kit.tag(floor, "BookTowerFloor", { Floor = 1 })
-	P.lantern(Kit, f, V3(c.X, fy + 20, (rz0 + rz1) / 2), 40, Color3.fromRGB(190, 160, 255))
+	P.lantern(Kit, f, V3(c.X, fy + 20, (rz0 + rz1) / 2), 40, Color3.fromRGB(190, 160, 255), fy + 24)
 end
 
 local function approach(Kit: any, BT: any, f: Instance)
 	local s = BT.stairs
 	local width = s.x1 - s.x0
-	local run = (s.z0 - s.z1) / 16
-	Kit.stairs(f, "TowerStair", V3((s.x0 + s.x1) / 2, 0.5, s.z0), V3(0, 0, -1), s.topY - 0.5, width, "Marble", run)
-	Kit.box(f, "StairApron", V3(s.x0 - 8, 0.5, s.z0), V3(s.x1 + 8, 0.7, s.z0 + 6), "Marble")
-	local p = BT.portal
-	-- sculpted gate facade: two tapering piers, the pointed portal arch and open carved doors, on a stone plinth
-	local fb = at(p.at.X, s.topY, p.at.Y + 2, 180)
-	Kit.box(f, "FacadePlinth", V3(p.at.X - 70, -2, p.at.Y - 11), V3(p.at.X - 16, s.topY, p.at.Y + 1), "HStone")
-	Kit.box(f, "FacadePlinth", V3(p.at.X + 16, -2, p.at.Y - 11), V3(p.at.X + 70, s.topY, p.at.Y + 1), "HStone")
-	HK.place("HubFacadeL", f, fb, nil, "FacadeL")
-	HK.place("HubFacadeR", f, fb, nil, "FacadeR")
-	HK.place("HubFacadeArch", f, fb, nil, "FacadeArch")
-	HK.place("HubFacadeDoors", f, fb, nil, "FacadeDoors")
+	local run = (s.z0 - s.z1) / s.topY
+	local mid = (s.x0 + s.x1) / 2
+	-- carved flight (16 risers of 1 x 2.125) over a hidden stepped collider with the same risers; the mesh's own
+	-- hulls would wrap the rails into one slab, so only the collider and two rail walls block
+	local steps = HK.place("HubTowerSteps", f, at(mid, 0, (s.z0 + s.z1) / 2, 180), nil, "TowerSteps")
+	for _, part in steps:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+	Kit.stairs(f, "TowerStair", V3(mid, 0, s.z0), V3(0, 0, -1), s.topY, width, "Marble", run)
 	for _, sg in { -1, 1 } do
-		local bx, bz = p.at.X + sg * 29, p.at.Y + 14
+		local x = mid + sg * (width / 2 + 2.1)
+		Kit.box(f, "TowerStair", V3(x - 2, 0, s.z1), V3(x + 2, s.topY + 4, s.z0), "Marble")
+	end
+	for _, part in f:GetChildren() do
+		if part.Name == "TowerStair" and part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	Kit.box(f, "StairApron", V3(s.x0 - 8, 0.5, s.z0), V3(s.x1 + 8, 0.7, s.z0 + 6), "Marble")
+
+	-- gothic portal on the tower drum, framed by rock crags, front plane on the top step; the doors stand open into
+	-- the lobby, so the closed leaves are left out
+	local p = BT.portal
+	local fb = at(p.at.X, s.topY, s.z1, 180)
+	local portal = HK.place("HubTowerPortal", f, fb, nil, "TowerPortal")
+	for _, leaf in { "HTimber", "HIron" } do
+		local d = portal:FindFirstChild(leaf)
+		if d then
+			d:Destroy()
+		end
+	end
+	local cragScale = 0.86 -- narrowed clear of the terrace walls (x ±89.5)
+	HK.place("HubTowerCrags", f, fb, Vector3.new(cragScale, 1, 1), "TowerCrags")
+	-- the crag mesh is decor (no collision): hidden cylinder cores at the crags' Blender spots (u, y, height, radius)
+	-- keep players out of the rock
+	for _, sg in { -1, 1 } do
+		for _, c in
+			{
+				{ 47, 5, 46, 9 },
+				{ 61, 7, 30, 11 },
+				{ 75, 1, 56, 12 },
+				{ 89, -9, 28, 10 },
+				{ 40, 11, 12, 5.5 },
+				{ 52, 16, 9, 4.5 },
+				{ 66, 17, 13, 6.5 },
+				{ 81, 12, 15, 7.5 },
+			}
+		do
+			local core = Kit.column(
+				f,
+				"CragCore",
+				V3(p.at.X + sg * c[1] * cragScale, -2, s.z1 + c[2]),
+				c[3] * 0.75 + 2,
+				c[4] * 1.4 * cragScale,
+				"Rock"
+			)
+			core.Transparency = 1
+		end
+	end
+	-- hidden jambs: the three archivolt orders step back 4 deep each and narrow 2.4 per order
+	for _, sg in { -1, 1 } do
+		for k, inner in { 20.8, 18.4, 16 } do
+			local x0, x1 = p.at.X + sg * inner, p.at.X + sg * 36
+			local jamb = Kit.box(
+				f,
+				"PortalJamb",
+				V3(math.min(x0, x1), s.topY, s.z1 - 1 - 4 * k),
+				V3(math.max(x0, x1), s.topY + 50, s.z1 + 1 - 4 * (k - 1)),
+				"HStone"
+			)
+			jamb.Transparency = 1
+		end
+		-- stone under the portal's sides, between the stair rails and the tower foundation
+		Kit.box(
+			f,
+			"PortalPlinth",
+			V3(sg > 0 and 28.2 or -40, -2, s.z1 - 6),
+			V3(sg > 0 and 40 or -28.2, s.topY, s.z1 + 0.1),
+			"HStone"
+		)
+	end
+	for _, sg in { -1, 1 } do
+		local bx, bz = mid + sg * 32, s.z0 + 2 -- flanking the stair foot, clear of its rails and the guardians
 		local br = HK.place("HubBrazier", f, CFrame.new(bx, 0.5, bz), nil, "Brazier")
 		Kit.tag(br:FindFirstChild("HGold") :: BasePart, "AmbientLoop", { Loop = "FireLoop", Range = 60 })
-		local fl = Kit.ball(f, "FlankFlame", V3(bx, 0.5 + 19.4, bz), 4, "Glow", false)
+		local fl = Kit.ball(f, "FlankFlame", V3(bx, 0.5 + 10.8, bz), 2.4, "Glow", false) -- on the brazier's coals
 		P.night(fl, Color3.fromRGB(255, 160, 70))
 		P.fire(fl, 9)
 		Kit.light(fl, Color3.fromRGB(255, 160, 70), 50, 1.5)
 	end
+	-- golden veil across the open doorway, 10 deep where the inner order begins
 	local plane =
-		Kit.part(f, "PortalPlane", V3(p.w, p.h, 0.6), CFrame.new(p.at.X, s.topY + p.h / 2, p.at.Y - 4), "Glow", false)
+		Kit.part(f, "PortalPlane", V3(p.w, p.h, 0.6), CFrame.new(p.at.X, s.topY + p.h / 2, s.z1 - 10), "Glow", false)
 	plane.Color = Color3.fromRGB(255, 225, 150)
 	plane.Transparency = 0.55
 	Kit.tag(plane, "BookTowerPortal")
@@ -221,31 +293,19 @@ local function clouds(Kit: any, BT: any, f: Instance)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 end
 
-local function guardians(Kit: any, BT: any, f: Instance)
+local function guardians(BT: any, f: Instance)
 	for _, g in BT.guardians do
-		local b = at(g.X, 0.5, g.Y, 180)
-		local m = HK.place("HubGuardian", f, b, nil, "Guardian")
-		P.night(
-			P.rel(Kit, m, "EyeGlow", b, V3(0, 38.8, -3.1), V3(4.4, 0.6, 0.3), "Glow", false),
-			Color3.fromRGB(255, 220, 130)
-		)
+		HK.place("HubGuardian", f, at(g.X, 0.5, g.Y, 180), nil, "Guardian")
 	end
 end
 
 local function boards(Kit: any, BT: any, f: Instance)
 	local kinds = { "Depth", "Gold" }
 	for i, p in BT.leaderboards do
-		local m = Kit.model(f, "Leaderboard")
-		local b = at(p.X, 0.5, p.Y, 180)
-		P.rel(Kit, m, "BoardBase", b, V3(0, 1, 0), V3(40, 2, 8), "Stone")
-		for _, s in { -1, 1 } do
-			P.rel(Kit, m, "BoardPost", b, V3(s * 17, 15, 0), V3(2.4, 26, 3), "Marble")
-		end
-		P.rel(Kit, m, "BoardFrame", b, V3(0, 15, 0.9), V3(38, 26, 1.6), "Gold")
-		local face = P.rel(Kit, m, "Face", b, V3(0, 15, -0.2), V3(34, 22, 0.5), "DarkStone")
-		P.rel(Kit, m, "BoardHeader", b, V3(0, 29.6, 0), V3(30, 4, 2.4), "Gold")
-		local lamp = P.lantern(Kit, m, (b * CFrame.new(0, 31.8, -2.2)).Position, 26)
-		lamp.Size = V3(2.2, 2.2, 2.2)
+		-- carved tablet scaled to 21 x 32; its obsidian field carries the board's SurfaceGui
+		local m = HK.place("HubLeaderboard", f, at(p.X, 0.5, p.Y, 180), Vector3.one * 1.3, "Leaderboard")
+		local face = m:FindFirstChild("HObs") :: BasePart
+		face.Name = "Face"
 		m.PrimaryPart = face
 		m:SetAttribute("Board", kinds[i])
 		Kit.tag(m, "Leaderboard", { Board = kinds[i] })
@@ -253,11 +313,13 @@ local function boards(Kit: any, BT: any, f: Instance)
 end
 
 local function queues(Kit: any, BT: any, f: Instance)
+	local kit = { "HubQueueCircleCyan", "HubQueueCircleGold" }
 	for i, p in BT.queueCircles do
-		Kit.disc(f, "QueueRing", p, 0.62, BT.queueR * 2 + 2, 0.12, "Gold", false)
+		HK.place(kit[i], f, CFrame.new(p.X, -0.2, p.Y), Vector3.one * (BT.queueR / 7.3), "QueueCircle")
+		-- the carved circle is the look; this hidden pad is the floor and carries the queue tag
 		local pad = Kit.disc(f, "QueuePad", p, 0.7, BT.queueR * 2, 0.2, "Stone")
+		pad.Transparency = 1
 		Kit.tag(pad, "DungeonQueuePad", { Slot = i, MaxPlayers = 4 })
-		Kit.disc(f, "QueueRune", p, 0.76, BT.queueR * 1.3, 0.08, "Rune", false)
 		for k = 0, 3 do
 			local q = p + P.polar(BT.queueR + 2.4, 90 * k + 45)
 			Kit.column(f, "QueuePost", V3(q.X, 0.5, q.Y), 7, 1, "Iron")
@@ -273,7 +335,7 @@ return function(Kit: any): string
 	approach(Kit, BT, f)
 	shaft(Kit, BT, f)
 	clouds(Kit, BT, f)
-	guardians(Kit, BT, f)
+	guardians(BT, f)
 	boards(Kit, BT, f)
 	queues(Kit, BT, f)
 	return `BookTowerEntrance {P.countParts(f)} parts`
