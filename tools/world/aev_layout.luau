@@ -6,7 +6,7 @@ local L = {}
 L.HUB_Y = 20 -- hub plateau
 L.WATER_Y = 4 -- river and lake surface
 L.BED_Y = -2
-L.HUB_FLAT = 118 -- studs from the origin the plateau stays flat
+L.HUB_FLAT = 96 -- studs from the origin the plateau stays flat (v2: was 118, the hub read small on an empty plateau)
 
 -- Terrain box written voxel by voxel; everything outside is coarse fill (aev_terrain).
 L.BOX_MIN = Vector2.new(-480, -1320)
@@ -44,30 +44,30 @@ L.ROADS = {
 	{ V(150, -330), V(20, -380), V(-110, -410), V(-140, -420) }, -- standing stones
 	{ V(-160, -440), V(-210, -540), V(-245, -590) }, -- watchtower
 	{ V(140, -450), V(230, -520), V(285, -555) }, -- crystal grove
-	{ V(-90, -190), V(-20, -200), V(80, -196) }, -- book tower along the north bank
 }
 -- Hub avenues (cobble), drawn from the plaza edge.
 L.AVENUES = {
-	{ V(0, 40), V(0, 112) }, -- south to the kiosk and the overlook
-	{ V(28, -28), V(50, -100) }, -- north-east to the gate
-	{ V(-40, 0), V(-58, 12) }, -- west to the forge
-	{ V(40, 0), V(70, 4) }, -- east to the tavern and the guild hall
+	{ V(0, 40), V(0, 90) }, -- south to the kiosk and the overlook
+	{ V(26, -34), V(38, -84) }, -- north-east to the gate
+	{ V(-6, -40), V(-11, -56) }, -- north to the book tower stairs
+	{ V(-40, 0), V(-46, 3) }, -- west to the forge
+	{ V(40, 0), V(48, 4) }, -- east to the guild hall
 }
 
 -- Points of interest (x, z). y comes from L.height unless the builder lifts it.
 L.POI = {
 	gazebo = V(0, 0),
-	kiosk = V(0, 54),
-	overlook = V(0, 110),
-	forge = V(-62, 16),
-	potion = V(-58, -30),
-	questBoard = V(-36, 50),
-	tavern = V(58, -20),
-	guild = V(82, 14),
-	yard = V(50, 62),
-	bookTower = V(-90, -215),
-	gate = V(50, -100),
-	bridgeA = V(56, -114),
+	kiosk = V(0, 52),
+	overlook = V(0, 88),
+	forge = V(-60, 4),
+	potion = V(-48, -42),
+	questBoard = V(-36, 48),
+	tavern = V(58, -36),
+	guild = V(70, 12),
+	yard = V(42, 58),
+	bookTower = V(-14, -86), -- right behind the gazebo on a raised terrace, as in the concept
+	gate = V(40, -94),
+	bridgeA = V(46, -108),
 	bridgeB = V(80, -196),
 	farm = V(230, -240),
 	camp = V(170, -380),
@@ -85,9 +85,8 @@ L.POI = {
 
 -- Flat pads: { centre, radius of the flat top, y, radius where it is back to the land around }.
 L.PADS = {
-	{ c = L.POI.bookTower, r = 28, y = 16, out = 60 },
 	{ c = L.POI.bridgeB, r = 14, y = 16, out = 40 },
-	{ c = L.POI.farm, r = 52, y = 12, out = 90 },
+	{ c = L.POI.farm, r = 52, y = 18, out = 90 },
 	{ c = L.POI.camp, r = 36, y = 18, out = 80 },
 	{ c = L.POI.stones, r = 30, y = 30, out = 70 },
 	{ c = L.POI.watchtower, r = 22, y = 40, out = 75 },
@@ -145,7 +144,7 @@ end
 
 -- Water fills the river corridor and the south valley under the overlook up to WATER_Y.
 function L.isWater(x: number, z: number): boolean
-	return L.riverDistance(V(x, z)) < 34 or (z > 126 and z < 300)
+	return L.riverDistance(V(x, z)) < 34 or (z > L.HUB_FLAT + 8 and z < 300)
 end
 
 -- Ground height at (x, z) before rounding to voxels.
@@ -163,8 +162,8 @@ function L.height(x: number, z: number): number
 	local r = p.Magnitude
 	h = lerp(h, L.HUB_Y, 1 - smooth(L.HUB_FLAT, L.HUB_FLAT + 50, r))
 	local valley = lerp(-6, 50, smooth(190, 300, z))
-	local cliffEnd = 124 + math.max(0, math.abs(x) - 60) * 0.8
-	h = lerp(h, valley, smooth(116, cliffEnd, z) * (1 - smooth(150, 220, math.abs(x))))
+	local cliffEnd = L.HUB_FLAT + 6 + math.max(0, math.abs(x) - 60) * 0.8
+	h = lerp(h, valley, smooth(L.HUB_FLAT - 2, cliffEnd, z) * (1 - smooth(150, 220, math.abs(x))))
 
 	-- Flat pads for the points of interest.
 	for _, pad in L.PADS do

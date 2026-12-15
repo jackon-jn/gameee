@@ -101,7 +101,7 @@ There is no adapter module, folder or placeholder. An experimental mesh from the
 | Check FAIL after 3 passes | Router fallback; write the cause in LEARNINGS of the art skill that should have known it |
 | Upload moderated or rejected | Record the state, do not place the id, rebuild a simpler mesh |
 | `open_cloud_invoke` unavailable (no Studio open) | Queue the GLB; upload at the next Studio session. Unattended upload needs an API key kept in the environment, never in the repo (03) |
-| SurfaceAppearance cannot be set by `execute_luau` (Plugin Security) | Rely on texture embedding in the GLB import, or a small Studio plugin (03 risk 2); spike S1 answers this for MaterialVariant |
+| SurfaceAppearance cannot be set by `execute_luau` (Plugin Security) | Rely on texture embedding in the GLB import, or a small Studio plugin (03 risk 2); spike S1 (passed 2026-12-15) showed MaterialVariants need neither: `generate_material` makes them in place |
 
 ## 9. Not verified
 

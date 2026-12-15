@@ -87,7 +87,7 @@ RenderFidelity Automatic switches at 250 and 500 studs (06). SLIM known issue: c
 | Foliage cards | 0-1 atlas for the card sheet |
 | Texel density (estimate) | about 50 px/stud for near, 25 for mid, 12 for far; derived from the Roblox size guidance 256 px / 5 studs (06) |
 
-Whether UVs outside 0-1 tile under SurfaceAppearance is **not verified**; 06 states "everything in 0:1" for textures. MaterialVariant tiling is the intended path (spike S1). See PROPOSED_MATERIAL_AND_TEXTURE_STRATEGY.md.
+Whether UVs outside 0-1 tile under SurfaceAppearance is **not verified**; 06 states "everything in 0:1" for textures. MaterialVariant tiling is the path, and spike S1 proved it on box-projected MeshParts (2026-12-15). See PROPOSED_MATERIAL_AND_TEXTURE_STRATEGY.md.
 
 ## 8. Common defects and the check that catches them
 

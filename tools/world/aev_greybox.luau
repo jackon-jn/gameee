@@ -8,7 +8,8 @@
 -- gold = trim, royal blue = cloth, glass/neon = glow, invisible = gameplay volume.
 local CS = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
-local L = require(ServerStorage:WaitForChild("WorldTools"):WaitForChild("aev_layout") :: ModuleScript) :: any
+-- a clone: Studio caches a required module, so the original would keep serving the layout from before an edit
+local L = require(ServerStorage:WaitForChild("WorldTools"):WaitForChild("aev_layout"):Clone() :: ModuleScript) :: any
 
 local OWNER = "jackon-jn"
 local C = Color3.fromRGB
@@ -205,7 +206,7 @@ local function building(
 	roof(m, o, w + 1, d + 1, top, roofColor)
 	block(m, "Door", V3(4, 8, 0.6), rel(o, 0, 5, -d / 2 - 0.25), M.WoodPlanks, TIMBER)
 	for _, x in { -w / 2 + 3, w / 2 - 3 } do
-		local win = block(m, "Window", V3(2.4, 3, 0.4), rel(o, x, 1 + h1 * 0.55, -d / 2 - 0.2), M.Glass, WARM)
+		local win = block(m, "Window", V3(2.4, 3, 0.4), rel(o, x, 1 + h1 * 0.55, -d / 2 - 0.2), M.SmoothPlastic, WARM)
 		tag(win, "NightGlow", { GlowColor = WARM })
 	end
 	return m
@@ -214,7 +215,7 @@ end
 local function lamp(parent: Instance, x: number, z: number)
 	local y = gy(x, z)
 	cyl(parent, "LampPost", 0.6, 9, V3(x, y - 0.5, z), M.Metal, C(40, 38, 36))
-	local head = block(parent, "Lantern", V3(1.3, 1.6, 1.3), CFrame.new(x, y + 9.3, z), M.Glass, WARM)
+	local head = block(parent, "Lantern", V3(1.3, 1.6, 1.3), CFrame.new(x, y + 9.3, z), M.SmoothPlastic, WARM)
 	tag(head, "NightGlow", { GlowColor = WARM })
 end
 
@@ -372,12 +373,11 @@ do -- gazebo, narrator book, hub waystone
 	)
 end
 
-do -- spawn pads: SpawnLocations on a ring, each facing out along its avenue
+do -- spawn pads in a 3x2 grid south of the gazebo, facing north: Intro hands the camera over looking at the grimoire,
+	-- so from here the gazebo, the book tower and the gate are ahead and the forge on the left, as the hint says
 	local f = folder(hub, "SpawnPads")
-	for i, deg in { 30, 90, 150, 210, 270, 330 } do
-		local a = math.rad(deg)
-		local out = V3(math.sin(a), 0, -math.cos(a))
-		local at = out * 24 + V3(0, HY, 0)
+	for i, xz in { { -9, 25 }, { 0, 25 }, { 9, 25 }, { -9, 34 }, { 0, 34 }, { 9, 34 } } do
+		local at = V3(xz[1], HY, xz[2])
 		local ring = block(
 			f,
 			"PadRing",
@@ -402,7 +402,7 @@ do -- spawn pads: SpawnLocations on a ring, each facing out along its avenue
 		spawn.Name = "Spawn" .. i
 		spawn.Anchored = true
 		spawn.Size = V3(6, 1, 6)
-		spawn.CFrame = CFrame.lookAt(at - V3(0, 0.4, 0), at - V3(0, 0.4, 0) + out)
+		spawn.CFrame = CFrame.lookAt(at - V3(0, 0.4, 0), at - V3(0, 0.4, 1))
 		spawn.Duration = 0
 		spawn.Neutral = true
 		spawn.Parent = f
@@ -416,7 +416,27 @@ do -- plaza: braziers at the dais corners, hedge ring with gaps for the avenues,
 		local a = math.rad(i * 90 + 45)
 		brazier(f, 16 * math.sin(a), -16 * math.cos(a), HY)
 	end
-	local gaps = { yawTo(0, 0, L.POI.gate.X, L.POI.gate.Y), 90, 180, 270 }
+	local gaps = {}
+	for _, avenue in L.AVENUES do
+		local cross = avenue[1]
+		for s = 0, 1, 0.02 do
+			cross = avenue[1]:Lerp(avenue[2], s)
+			if cross.Magnitude >= 44 then
+				break
+			end
+		end
+		table.insert(gaps, yawTo(0, 0, cross.X, cross.Y))
+	end
+	for i, deg in { 135, 225, 315 } do
+		local a = math.rad(deg)
+		local o = site(34 * math.sin(a), -34 * math.cos(a), deg + 90, HY)
+		block(f, "Cart" .. i, V3(6, 3, 4), rel(o, 0, 1.5, 0), M.WoodPlanks, TIMBER)
+		for _, x in { -2.6, 2.6 } do
+			block(f, "CartPost", V3(0.4, 4, 0.4), rel(o, x, 5, 1.6), M.WoodPlanks, TIMBER)
+		end
+		local canopy = ({ BLUE, C(190, 60, 50), C(70, 130, 80) })[i]
+		block(f, "CartCanopy" .. i, V3(7, 0.4, 5), rel(o, 0, 7, 0), M.Fabric, canopy)
+	end
 	for s = 0, 35 do
 		local deg = s * 10 + 5
 		local open = false
@@ -459,12 +479,16 @@ do -- south avenue: map kiosk, curio cart, the overlook with the intro camera an
 	tag(counter, "MarketStall", { StallId = "Curio" })
 
 	local o = L.POI.overlook
-	for x = -24, 24, 3 do
+	for x = -39, 39, 3 do
 		cyl(f, "Baluster", 0.8, 3, V3(x, HY, o.Y + 5), M.Marble, IVORY)
 	end
-	block(f, "Rail", V3(50, 0.6, 1.2), CFrame.new(0, HY + 3.3, o.Y + 5), M.Marble, IVORY)
-	lamp(f, -26, o.Y + 3)
-	lamp(f, 26, o.Y + 3)
+	block(f, "Rail", V3(80, 0.6, 1.2), CFrame.new(0, HY + 3.3, o.Y + 5), M.Marble, IVORY)
+	lamp(f, -41, o.Y + 3)
+	lamp(f, 41, o.Y + 3)
+	-- the drop to the south lake is a long swim back, so the whole cliff top is fenced
+	local fence =
+		hidden(block(f, "CliffFence", V3(220, 24, 1), CFrame.new(0, HY + 8, L.HUB_FLAT - 1.5), M.SmoothPlastic, IVORY))
+	fence.CanCollide = true
 	marker(f, "PhotoSpot", V3(0, HY + 0.6, o.Y - 1), "PhotoSpot", { Label = "South Overlook" })
 	rune(f, 1, CFrame.new(10, HY + 1.2, o.Y + 5.8))
 	local steps = {
@@ -472,8 +496,9 @@ do -- south avenue: map kiosk, curio cart, the overlook with the intro camera an
 		CFrame.lookAt(V3(0, 58, 190), V3(0, 26, 0)),
 		CFrame.lookAt(V3(0, HY + 9, o.Y + 2), V3(0, HY + 6, 10)),
 	}
+	local intro = model(f, "IntroCamera", Enum.ModelStreamingMode.Persistent) -- Intro gives up if a step never streams in
 	for i, cf in steps do
-		local p = hidden(block(f, "IntroStep" .. i, V3(1, 1, 1), cf, M.SmoothPlastic, IVORY))
+		local p = hidden(block(intro, "IntroStep" .. i, V3(1, 1, 1), cf, M.SmoothPlastic, IVORY))
 		tag(p, "IntroCamera", { Step = i })
 	end
 end
@@ -506,7 +531,8 @@ do -- west quarter: forge with anvil and plinths, potion shop, quest board
 	cyl(forge, "EnchantPedestal", 2, 3.5, (rel(o, -7, 1, -3)).Position, M.Marble, IVORY)
 	local purple = ball(forge, "EnchantFlame", 1.6, (rel(o, -7, 5.4, -3)).Position, M.Neon, C(170, 90, 255))
 	tag(purple, "NightGlow", { GlowColor = C(170, 90, 255) })
-	local stall = block(forge, "WeaponsmithCounter", V3(6, 3, 2), rel(o, 6, 1.5, -d / 2 - 3), M.WoodPlanks, TIMBER)
+	local stall =
+		block(forge, "WeaponsmithCounter", V3(6, 3, 2), rel(o, w / 2 + 4, 1.5, -d / 2 - 3), M.WoodPlanks, TIMBER)
 	tag(stall, "MarketStall", { StallId = "Weaponsmith" })
 	rune(forge, 2, rel(o, 4, 4, d / 2 + 0.15))
 	for place, spot in { { -48, 34, 3 }, { -54, 37, 2.2 }, { -42, 37, 1.6 } } do
@@ -558,7 +584,7 @@ do -- east quarter: tavern, guild hall with the bell, training yard
 		M.Fabric,
 		C(190, 60, 50)
 	)
-	tag(awning, "Bouncy", { Power = 90 })
+	tag(awning, "Bouncy", { Power = 70 })
 	for i, y in { 1.5, 4.5 } do
 		cyl(tavern, "Barrel" .. i, 3, 3, (rel(to, -10, y - 1.5, -9 - 6)).Position, M.WoodPlanks, C(120, 80, 45))
 	end
@@ -646,15 +672,16 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 	local gx, gz = L.POI.gate.X, L.POI.gate.Y
 	local o = site(gx, gz, yawTo(gx, gz, L.POI.bridgeB.X, L.POI.bridgeB.Y), HY)
 	for _, x in { -8.5, 8.5 } do
-		block(f, "GateTower", V3(7, 30, 7), rel(o, x, 13, 0), M.Limestone, IVORY)
-		roof(f, rel(o, x, 0, 0), 7, 7, 28, SLATE, 60)
-		local l = block(f, "TowerLantern", V3(1.4, 1.8, 1.4), rel(o, x * 0.78, 9, -3.8), M.Glass, WARM)
+		block(f, "GateTower", V3(7, 38, 7), rel(o, x, 17, 0), M.Limestone, IVORY)
+		roof(f, rel(o, x, 0, 0), 7, 7, 36, SLATE, 60)
+		local l = block(f, "TowerLantern", V3(1.4, 1.8, 1.4), rel(o, x * 0.78, 9, -3.8), M.SmoothPlastic, WARM)
 		tag(l, "NightGlow", { GlowColor = WARM })
+		block(f, "Banner", V3(4, 14, 0.3), rel(o, x, 24, 3.65), M.Fabric, BLUE)
 	end
-	block(f, "Lintel", V3(10, 5, 6), rel(o, 0, 16.5, 0), M.Limestone, IVORY)
-	block(f, "LintelTrim", V3(10.4, 0.8, 6.4), rel(o, 0, 19.4, 0), M.Metal, GOLD)
-	cyl(f, "RodMast", 0.5, 12, (rel(o, -8.5, 34, 0)).Position, M.Metal, C(90, 90, 95))
-	local tip = block(f, "RodTip", V3(0.6, 1.6, 0.6), rel(o, -8.5, 46.8, 0), M.Neon, C(150, 200, 255))
+	block(f, "Lintel", V3(10, 5, 6), rel(o, 0, 22.5, 0), M.Limestone, IVORY)
+	block(f, "LintelTrim", V3(10.4, 0.8, 6.4), rel(o, 0, 25.4, 0), M.Metal, GOLD)
+	cyl(f, "RodMast", 0.5, 12, (rel(o, -8.5, 42, 0)).Position, M.Metal, C(90, 90, 95))
+	local tip = block(f, "RodTip", V3(0.6, 1.6, 0.6), rel(o, -8.5, 54.8, 0), M.Neon, C(150, 200, 255))
 	tag(tip, "LightningRod")
 	local sx, sz = (rel(o, 9, 0, -10)).X, (rel(o, 9, 0, -10)).Z
 	signpost(f, sx, sz, yawTo(gx, gz, L.POI.bridgeB.X, L.POI.bridgeB.Y))
@@ -670,8 +697,8 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 	for i = 0, 7 do
 		local a, c = deck(i / 8), deck((i + 1) / 8)
 		beam(b, "Deck", a - V3(0, 0.6, 0), c - V3(0, 0.6, 0), 1.2, M.Cobblestone, STONE).Size =
-			V3(10, 1.2, (c - a).Magnitude + 0.4)
-		for _, s in { -5, 5 } do
+			V3(14, 1.2, (c - a).Magnitude + 0.4)
+		for _, s in { -7, 7 } do
 			beam(b, "Parapet", a + side * s + V3(0, 1.2, 0), c + side * s + V3(0, 1.2, 0), 1, M.Limestone, IVORY)
 		end
 	end
@@ -681,7 +708,7 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 		local pier = block(
 			b,
 			"Pier" .. i,
-			V3(6, h, 10),
+			V3(6, h, 14),
 			CFrame.lookAt(V3(p.X, p.Y - 1.2 - h / 2, p.Z), V3(p.X + dir.X, p.Y - 1.2 - h / 2, p.Z + dir.Y)),
 			M.Limestone,
 			IVORY
@@ -696,12 +723,31 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 		end
 	end
 
+	local wx, wz = B.X + dir.X * 4 - dir.Y * 10, B.Y + dir.Y * 4 + dir.X * 10
+	local wy = gy(wx, wz)
+	block(b, "WaymarkBase", V3(6, 3, 6), CFrame.new(wx, wy + 0.5, wz), M.Cobblestone, DARK_STONE)
+	block(b, "Waymark", V3(3.5, 26, 3.5), CFrame.new(wx, wy + 15, wz), M.Limestone, IVORY)
+	block(b, "WaymarkBand", V3(3.9, 1, 3.9), CFrame.new(wx, wy + 24, wz), M.Metal, GOLD)
+	block(b, "WaymarkBanner", V3(0.3, 12, 4), CFrame.new(wx + 1.9, wy + 17, wz), M.Fabric, BLUE)
+	local beacon = ball(b, "WaymarkLight", 3, V3(wx, wy + 29.5, wz), M.Neon, C(255, 210, 120))
+	tag(beacon, "NightGlow", { GlowColor = WARM })
+
 	local t = folder(hub, "BookTower")
 	local bx, bz = L.POI.bookTower.X, L.POI.bookTower.Y
-	local by = gy(bx, bz)
+	local by = HY + 4 -- the terrace top is by + 2
 	local tower = model(t, "BookTower", Enum.ModelStreamingMode.Persistent)
-	tag(tower, "Skyline")
 	block(tower, "Plinth", V3(36, 8, 36), CFrame.new(bx, by - 2, bz), M.Cobblestone, DARK_STONE)
+	for i = 1, 6 do
+		local top = by + 2 - i
+		block(
+			tower,
+			"Stair" .. i,
+			V3(14, top - (HY - 2), 2),
+			CFrame.new(bx, (top + HY - 2) / 2, bz + 17 + 2 * i),
+			M.Marble,
+			IVORY
+		)
+	end
 	local y = by + 2
 	for i, tier in { { 30, 50 }, { 25, 45 }, { 20, 38 } } do
 		cyl(tower, "Tier" .. i, tier[1], tier[2], V3(bx, y, bz), M.Limestone, IVORY)
@@ -717,10 +763,10 @@ do -- north-east gate with the lightning rod, the bridge over the river, the boo
 	seal.CanCollide = true
 	tag(seal, "FrontierSeal", { Region = "astral", ShowSign = false })
 	local lectern =
-		block(t, "MemoryLectern", V3(2, 3.5, 1.5), CFrame.new(bx + 7, by + 3.75, bz + 20), M.WoodPlanks, TIMBER)
+		block(t, "MemoryLectern", V3(2, 3.5, 1.5), CFrame.new(bx + 12, by + 3.75, bz + 15), M.WoodPlanks, TIMBER)
 	tag(lectern, "Readable", { Page = "MemoryBook" })
 	for _, x in { -9, 9 } do
-		block(t, "Statue", V3(3, 9, 3), CFrame.new(bx + x, by + 6.5, bz + 19), M.Marble, IVORY)
+		block(t, "Statue", V3(3, 9, 3), CFrame.new(bx + x, by + 6.5, bz + 15), M.Marble, IVORY)
 	end
 	marker(t, "StarLandingHub", V3(-40, gy(-40, -70) + 0.5, -70), "StarLanding", { Label = "Hub Lawn" })
 end
@@ -733,9 +779,25 @@ do -- road lamps and signposts at the forks
 		local p = main[i]:Lerp(main[i + 1], 0.5)
 		lamp(f, p.X + 6, p.Y)
 	end
-	signpost(f, 150, -326, 300)
+	signpost(f, 158, -322, 300)
 	signpost(f, 145, -452, 60)
 	signpost(f, 70, -604, 20)
+
+	local wo = site(134, -500, 270)
+	block(f, "WayshrineBase", V3(8, 1.5, 8), rel(wo, 0, 0.25, 0), M.Cobblestone, DARK_STONE)
+	for _, x in { -2.8, 2.8 } do
+		block(f, "WayshrinePillar", V3(1.6, 12, 1.6), rel(wo, x, 6.5, 0), M.Limestone, IVORY)
+	end
+	block(f, "WayshrineArch", V3(8, 1.6, 2.2), rel(wo, 0, 13.2, 0), M.Limestone, IVORY)
+	local wl = ball(f, "WayshrineLight", 2, (rel(wo, 0, 10, 0)).Position, M.Neon, C(120, 200, 255))
+	tag(wl, "NightGlow", { GlowColor = C(120, 200, 255) })
+
+	local ty = gy(74, -560)
+	cyl(f, "GreatTrunk", 6, 30, V3(74, ty - 1, -560), M.Wood, C(95, 70, 50))
+	ball(f, "GreatCanopy1", 34, V3(74, ty + 36, -560), M.LeafyGrass, C(80, 130, 60))
+	ball(f, "GreatCanopy2", 24, V3(86, ty + 30, -552), M.LeafyGrass, C(90, 140, 65))
+	ball(f, "GreatCanopy3", 22, V3(64, ty + 32, -568), M.LeafyGrass, C(70, 120, 55))
+	block(f, "TreeBanner", V3(0.3, 10, 3), CFrame.new(77.2, ty + 12, -560), M.Fabric, BLUE)
 end
 
 do -- riverside farm and mill
@@ -752,6 +814,22 @@ do -- riverside farm and mill
 		4,
 		(mill:FindFirstChild("Ground") :: BasePart).CFrame * CFrame.new(5.15, 1, 0) * CFrame.Angles(0, math.pi / 2, 0)
 	)
+	local wm = site(262, -280, yawTo(262, -280, L.POI.bridgeB.X, L.POI.bridgeB.Y))
+	cyl(f, "WindmillTower", 10, 24, (rel(wm, 0, -1, 0)).Position, M.Limestone, IVORY)
+	cyl(f, "WindmillUpper", 8, 8, (rel(wm, 0, 23, 0)).Position, M.Plaster, PLASTER)
+	ball(f, "WindmillCap", 9, (rel(wm, 0, 31, 0)).Position, M.Slate, roofRed)
+	local sails = rel(wm, 0, 27, -5.5)
+	block(f, "SailHub", V3(1.6, 1.6, 2), sails, M.WoodPlanks, TIMBER)
+	for i = 0, 1 do
+		block(
+			f,
+			"Sail",
+			V3(2.4, 30, 0.4),
+			sails * CFrame.Angles(0, 0, math.rad(25 + 90 * i)),
+			M.Fabric,
+			C(235, 225, 200)
+		)
+	end
 	local fields: { { any } } =
 		{ { 205, -272, C(214, 184, 90) }, { 236, -284, C(120, 150, 60) }, { 262, -246, C(214, 184, 90) } }
 	for i, spot in fields do
@@ -775,7 +853,7 @@ do -- hunter camp with waystone 2
 	local f = folder(meadows, "HunterCamp")
 	local cx, cz = L.POI.camp.X, L.POI.camp.Y
 	local cy = gy(cx, cz)
-	for i, t in { { cx - 15, cz + 8, 30 }, { cx + 12, cz + 12, 320 }, { cx + 6, cz - 16, 190 } } do
+	for i, t in { { cx - 30, cz + 8, 30 }, { cx + 12, cz + 12, 320 }, { cx + 6, cz - 16, 190 } } do
 		local o = site(t[1], t[2], t[3], cy)
 		local size = V3(7, 5, 4.5)
 		make("WedgePart", f, "Tent" .. i, size, rel(o, 0, 2.5, -2.25), M.Fabric, C(150, 120, 80))
@@ -813,7 +891,7 @@ do -- hunter camp with waystone 2
 			rune(f, 5, bar.CFrame * CFrame.new(0, -1.4, 0.4))
 		end
 	end
-	waystone(f, "CampWaystone", 160, -360, "Camp", "Hunter Camp", V3(160, gy(160, -352) + 3.5, -352))
+	waystone(f, "CampWaystone", 174, -358, "Camp", "Hunter Camp", V3(174, gy(174, -350) + 3.5, -350))
 	marker(f, "StarLandingCamp", V3(128, gy(128, -346) + 0.5, -346), "StarLanding", { Label = "Hunter Camp" })
 end
 
@@ -834,7 +912,18 @@ do -- standing stones, the rune door, the golden-hour rune
 	end
 	local altar = block(f, "Altar", V3(5, 2.5, 3), CFrame.new(sx, sy + 1.25, sz), M.Slate, C(120, 120, 115))
 	rune(f, 7, altar.CFrame * CFrame.new(0, 1.3, 0) * CFrame.Angles(math.rad(-90), 0, 0), true)
-	local bo = site(sx, sz - 26, 180)
+	local mono = block(
+		f,
+		"Monolith",
+		V3(4, 26, 3),
+		CFrame.new(sx - 9, sy + 12, sz) * CFrame.Angles(0, math.pi / 2, 0),
+		M.Slate,
+		C(95, 100, 110)
+	)
+	local band = block(f, "MonolithRunes", V3(4.2, 1.4, 3.2), mono.CFrame * CFrame.new(0, 6, 0), M.Slate, C(70, 80, 95))
+	tag(band, "NightGlow", { GlowColor = C(120, 200, 255) })
+	waystone(f, "StonesWaystone", -120, -440, "Stones", "Standing Stones", V3(-120, gy(-120, -432) + 3.5, -432))
+	local bo = site(sx, sz + 26, 0) -- south of the ring: the watchtower road leaves to the north
 	block(f, "Barrow", V3(16, 8, 10), rel(bo, 0, 3, 3), M.Rock, C(105, 110, 95))
 	local door = block(f, "RuneDoor", V3(5, 7, 1), rel(bo, 0, 3.5, -2.2), M.Slate, DARK_STONE)
 	tag(door, "RuneDoor")
@@ -854,13 +943,14 @@ do -- watchtower ruin: updraft inside, photo spot and zipline on top, wind shrin
 	block(f, "WallN", V3(14, H, 2), CFrame.new(wx, wy + H / 2, wz - 6), M.Limestone, IVORY)
 	block(f, "WallE", V3(2, H, 14), CFrame.new(wx + 6, wy + H / 2, wz), M.Limestone, IVORY)
 	block(f, "WallW", V3(2, H - 8, 14), CFrame.new(wx - 6, wy + (H - 8) / 2, wz), M.Limestone, IVORY) -- broken
-	for _, x in { -4.5, 4.5 } do -- south wall with the doorway
-		block(f, "WallS", V3(5, H, 2), CFrame.new(wx + x, wy + H / 2, wz + 6), M.Limestone, IVORY)
+	for _, x in { -5.5, 5.5 } do -- south wall with an 8-wide doorway
+		block(f, "WallS", V3(3, H, 2), CFrame.new(wx + x, wy + H / 2, wz + 6), M.Limestone, IVORY)
 	end
 	local top = wy + H
-	block(f, "LedgeN", V3(14, 1, 3), CFrame.new(wx, top + 0.5, wz - 5.5), M.WoodPlanks, TIMBER)
-	block(f, "LedgeS", V3(14, 1, 3), CFrame.new(wx, top + 0.5, wz + 5.5), M.WoodPlanks, TIMBER)
-	block(f, "LedgeE", V3(3, 1, 8), CFrame.new(wx + 5.5, top + 0.5, wz), M.WoodPlanks, TIMBER)
+	block(f, "LedgeN", V3(14, 1, 4), CFrame.new(wx, top + 0.5, wz - 5), M.WoodPlanks, TIMBER)
+	block(f, "LedgeS", V3(14, 1, 4), CFrame.new(wx, top + 0.5, wz + 5), M.WoodPlanks, TIMBER)
+	block(f, "LedgeE", V3(5, 1, 8), CFrame.new(wx + 6.5, top + 0.5, wz), M.WoodPlanks, TIMBER)
+	brazier(f, wx - 5.5, wz - 5.5, top + 1)
 	local draft =
 		hidden(block(f, "Updraft", V3(8, H + 6, 8), CFrame.new(wx, wy + (H + 6) / 2, wz), M.SmoothPlastic, IVORY))
 	tag(draft, "Updraft", { Power = 60 })
@@ -893,6 +983,15 @@ do -- crystal grove and ore
 		)
 		tag(c, "NightGlow", { GlowColor = color })
 	end
+	local spire = block(
+		f,
+		"CrystalSpire",
+		V3(7, 30, 7),
+		CFrame.new(gx, gy(gx, gz) + 13, gz) * CFrame.Angles(0.08, 0.6, -0.05),
+		M.Glass,
+		C(150, 140, 255)
+	)
+	tag(spire, "NightGlow", { GlowColor = C(150, 140, 255) })
 	for i = 1, 5 do
 		local a = rng:NextNumber(0, 2 * math.pi)
 		local x, z = gx + 30 * math.cos(a), gz + 30 * math.sin(a)
@@ -947,16 +1046,7 @@ do -- boss arena: a broken ring colosseum in the bowl, waystone 3 at its south g
 		block(f, "GatePier", V3(4, 18, 5), rel(gate, x, 7, 0), M.Limestone, IVORY)
 	end
 	block(f, "GateLintel", V3(18, 3, 5), rel(gate, 0, 17.5, 0), M.Limestone, IVORY)
-	local wg = L.POI.arenaGate
-	waystone(
-		f,
-		"ArenaWaystone",
-		wg.X + 10,
-		wg.Y,
-		"Arena",
-		"Old Colosseum",
-		V3(wg.X, gy(wg.X, wg.Y + 8) + 3.5, wg.Y + 8)
-	)
+	waystone(f, "ArenaWaystone", 84, -636, "Arena", "Old Colosseum", V3(84, gy(84, -628) + 3.5, -628))
 end
 
 do -- broken castle bridge: the north edge of Week 1
@@ -982,18 +1072,74 @@ do -- broken castle bridge: the north edge of Week 1
 	marker(f, "PhotoSpot", V3(bx + 8, y + 1.5, bz), "PhotoSpot", { Label = "Broken Bridge" })
 end
 
+do -- greybox trees: clumps along the roads and round the hub, off roads, water, pads, landmarks and the zipline
+	local f = folder(meadows, "Trees")
+	local rng = Random.new(4242)
+	local keep = { -- waystones, star landings and meadow landmarks
+		Vector2.new(-120, -440),
+		Vector2.new(174, -358),
+		Vector2.new(84, -636),
+		Vector2.new(128, -346),
+		Vector2.new(275, -530),
+		Vector2.new(-130, -470),
+		Vector2.new(134, -500),
+		Vector2.new(74, -560),
+		Vector2.new(262, -280),
+	}
+	local zipline = { L.POI.watchtower, Vector2.new(-172, -436) }
+	local placed: { Vector2 } = {}
+	local tries = 0
+	while #placed < 60 and tries < 6000 do
+		tries += 1
+		local p = Vector2.new(rng:NextNumber(-380, 480), rng:NextNumber(-980, 90))
+		local ok = p.Magnitude > 112
+			and (L.roadDistance(p) < 70 or p.Magnitude < 220)
+			and L.roadDistance(p) > 12
+			and L.riverDistance(p) > 40
+			and (p - L.POI.arena).Magnitude > 100
+			and L.lineDistance(p, zipline) > 14
+		for _, pad in L.PADS do
+			ok = ok and (p - pad.c).Magnitude > pad.r + 14
+		end
+		for _, q in keep do
+			ok = ok and (p - q).Magnitude > 18
+		end
+		for _, q in placed do
+			ok = ok and (p - q).Magnitude > 16
+		end
+		if ok then
+			table.insert(placed, p)
+			local y = gy(p.X, p.Y)
+			local h = rng:NextNumber(9, 15)
+			cyl(f, "Trunk", rng:NextNumber(1.8, 2.6), h, V3(p.X, y - 1, p.Y), M.Wood, C(100, 75, 55))
+			local d = rng:NextNumber(11, 17)
+			local green = C(70 + rng:NextInteger(0, 30), 120 + rng:NextInteger(0, 30), 55 + rng:NextInteger(0, 15))
+			ball(f, "Canopy", d, V3(p.X, y + h + d * 0.2, p.Y), M.LeafyGrass, green)
+			if rng:NextNumber() < 0.5 then
+				local at = V3(p.X + rng:NextNumber(-3, 3), y + h + d * 0.55, p.Y + rng:NextNumber(-3, 3))
+				ball(f, "Canopy", d * 0.7, at, M.LeafyGrass, green)
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------------------------------------------------------- bounds
-do -- invisible frontier walls; the Frontier system makes a seal solid while its region is closed
+do -- invisible frontier walls in one Persistent model; the Frontier system makes a seal solid while its region is closed
+	local walls = model(bounds, "FrontierWalls", Enum.ModelStreamingMode.Persistent)
 	local function wall(name: string, size: Vector3, at: Vector3, region: string, sign: boolean)
-		local p = hidden(block(bounds, name, size, CFrame.new(at), M.SmoothPlastic, IVORY))
+		local p = hidden(block(walls, name, size, CFrame.new(at), M.SmoothPlastic, IVORY))
 		p.CanCollide = true
 		tag(p, "FrontierSeal", { Region = region, ShowSign = sign })
 	end
-	wall("WestWall", V3(4, 240, 1330), V3(-400, 80, -335), "noctis", false)
-	wall("WestSign", V3(2, 24, 40), V3(-396, gy(-396, -300) + 12, -300), "noctis", true)
-	wall("NorthWall", V3(904, 240, 4), V3(50, 80, -1000), "solarian", false)
-	wall("EastWall", V3(4, 240, 1330), V3(500, 80, -335), "cyber", false)
-	wall("SouthWall", V3(904, 240, 4), V3(50, 80, 322), "sea", false)
+	-- 12 thick, inner faces at x -398 / 498 and z -998 / 320; a sign seal on each side tells the player why
+	wall("WestWall", V3(12, 240, 1330), V3(-404, 80, -335), "noctis", false)
+	wall("WestSign", V3(2, 24, 40), V3(-397, gy(-397, -300) + 12, -300), "noctis", true)
+	wall("NorthWall", V3(920, 240, 12), V3(50, 80, -1004), "solarian", false)
+	wall("NorthSign", V3(40, 24, 2), V3(260, gy(260, -997) + 12, -997), "solarian", true)
+	wall("EastWall", V3(12, 240, 1330), V3(504, 80, -335), "cyber", false)
+	wall("EastSign", V3(2, 24, 40), V3(497, gy(497, -300) + 12, -300), "cyber", true)
+	wall("SouthWall", V3(920, 240, 12), V3(50, 80, 326), "sea", false)
+	wall("SouthSign", V3(40, 24, 2), V3(50, gy(50, 319) + 12, 319), "sea", true)
 end
 
 ---------------------------------------------------------------------------------------------------------------- skyline

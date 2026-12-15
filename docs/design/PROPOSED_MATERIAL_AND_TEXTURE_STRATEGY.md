@@ -115,7 +115,7 @@ Pipeline for a tiling material: pick CC0 set, crop and make seamless (Blender or
 | Q7 | MaterialVariant count or memory limits per place (06 Q6) | not documented; watch memory while adding |
 | Q8 | Does `AlphaMode` on MaterialVariant work (listed pending)? | skip; use SurfaceAppearance for foliage |
 
-Until S1 reports, build kit meshes with world-scale UVs (they cost nothing) and do not upload kit textures.
+**Spike S1 passed (2026-12-15, Studio Play screenshots):** MaterialVariants made with Studio's `generate_material` (Aev_IvoryStone, 4 variants in `MaterialService.AssistantMaterials`, StudsPerTile 10) tile on Parts and on box-projected-UV MeshParts, and `Part.Color` tints them. No SurfaceAppearance fallback is needed for tiling materials. S1a and S1b are answered yes; Q4 is answered yes for MaterialVariants (`generate_material` creates them in place).
 
 ## 8. Upload count (estimate)
 

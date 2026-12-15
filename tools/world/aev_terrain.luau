@@ -6,13 +6,15 @@
 --   T.clear(); T.box(1, 3); T.box(4, 6); T.box(7, 9); T.outer()
 -- Each piece rewrites only its own cells, so any piece can run again.
 local ServerStorage = game:GetService("ServerStorage")
-local L = require(ServerStorage:WaitForChild("WorldTools"):WaitForChild("aev_layout") :: ModuleScript) :: any
+-- a clone: Studio caches a required module, so the original would keep serving the layout from before an edit
+local L = require(ServerStorage:WaitForChild("WorldTools"):WaitForChild("aev_layout"):Clone() :: ModuleScript) :: any
 
 local T = {}
 local RES = 4
 local STRIP = 32 -- cells per x strip
 local SLICE = 64 -- cells per z slice inside a strip (one WriteVoxels call)
 local DEEP = 8 -- studs under the surface where cells turn to rock (shows on cliff faces)
+local LIFT = 2 -- Roblox draws a full voxel's surface ~2 studs above its top (measured: height 20 read back as 21.8)
 local M = Enum.Material
 local terrain = workspace.Terrain
 
@@ -32,7 +34,7 @@ local function surface(x: number, z: number, h: number, slope: number, river: nu
 	if slope > 1.2 then
 		return M.Rock
 	end
-	if p.Magnitude < 116 and z < 118 then
+	if p.Magnitude < L.HUB_FLAT - 2 and z < L.HUB_FLAT then
 		if p.Magnitude < 42 or L.avenueDistance(p) < 5 then
 			return M.Cobblestone
 		end
@@ -94,7 +96,7 @@ function T.box(first: number, last: number): string
 					local wet = h < L.WATER_Y and L.isWater(x, z)
 					for j = 1, NY do
 						local yb = L.Y_MIN + (j - 1) * RES
-						local occ = math.clamp((h - yb) / RES, 0, 1)
+						local occ = math.clamp((h - LIFT - yb) / RES, 0, 1)
 						local mat = if h - (yb + RES) > DEEP then M.Rock else top
 						if wet and occ < 0.5 and yb < L.WATER_Y then
 							mat, occ = M.Water, 1

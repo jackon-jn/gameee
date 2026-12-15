@@ -107,4 +107,4 @@ Pitch 50-55 degrees. Overhang 2-3 studs at eaves, 1.5-2 at gables. Each roof is 
 - Variants come from parameters (length, storey count, roof span), not from duplicate hand-made meshes.
 - Reuse: one mesh uploaded once and placed many times (instances do not multiply memory).
 - Per mesh check: tris, UVs inside range, non-manifold edges, pivot, bounds on grid, no inverted normals.
-- Roblox check (not done yet): import one wall, one column and one roof into Studio, confirm the scale (1 stud), pivot, tiling and edge shading before the whole library is built. Spike S1 in REBUILD_PLAN §6 covers tiling.
+- Roblox check (not done yet): import one wall, one column and one roof into Studio, confirm the scale (1 stud), pivot, tiling and edge shading before the whole library is built. Tiling is proven by spike S1 (REBUILD_PLAN §6).

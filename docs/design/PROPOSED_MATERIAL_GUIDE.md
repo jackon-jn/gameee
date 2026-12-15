@@ -1,6 +1,6 @@
 # Proposed material guide
 
-Status: PROPOSED, 2026-12-15. REBUILD_PLAN §6 says: master materials become MaterialVariants in MaterialService (tileable PBR maps), SurfaceAppearance on the same UVs is the fallback if Spike S1 fails. **Neither route is proven yet**: no variant has been made or tested in Studio, so tile scales, memory cost and Color tinting below are design targets, not facts.
+Status: PROPOSED, 2026-12-15. REBUILD_PLAN §6 says: master materials become MaterialVariants in MaterialService (tileable PBR maps), SurfaceAppearance on the same UVs is the fallback if Spike S1 fails. **Spike S1 passed (2026-12-15, Studio Play screenshots):** MaterialVariants made with Studio's `generate_material` (Aev_IvoryStone, 4 variants in `MaterialService.AssistantMaterials`, StudsPerTile 10) tile on Parts and on box-projected-UV MeshParts, and `Part.Color` tints them. No SurfaceAppearance fallback is needed for tiling materials. Memory cost per variant is still a target, not a fact.
 
 Facts used from docs/research/06 (verified there from Roblox docs): MaterialVariant has ColorMap, NormalMap, RoughnessMap, MetalnessMap, EmissiveMaskContent, StudsPerTile, BaseMaterial; square textures work best; one material per mesh; texture size docs conflict (1024 is the safe working size, 2048/4096 unproven); built-in materials use far less memory than custom textures.
 
@@ -70,7 +70,7 @@ The Studio placement script today sets Material and Color from the suffix; it ne
 - **Mobile**: variants count against memory; keep the set to the 16 materials above and reuse. Do not add per-building textures.
 - **Do not use**: Neon on large areas; Glass on walls; SmoothPlastic as final stone.
 
-## 6. Spike S1 (still to do, owner to run)
+## 6. Spike S1 (done: passed, see the status line at the top)
 
 1. Build a 40 x 10 x 2 box-projected MeshPart (from the factory) and assign M_CarvedStone as a MaterialVariant.
 2. Check: does one tile equal StudsPerTile on all three axes? Does the variant take the part's Color? Do normals show under the sun at 20 degrees?

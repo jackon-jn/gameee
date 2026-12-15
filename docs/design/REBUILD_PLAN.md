@@ -81,7 +81,7 @@ Rules: 1 unit = 1 stud; pivot at the base centre; footprint snaps to a 2-stud gr
 
 ## 6. Materials
 
-Master materials (the 11 in the directive) become **MaterialVariants** in MaterialService with tileable PBR maps, so every mesh, part and terrain patch shares them by name. Sources, in order: Roblox's own material generator in Studio (free, makes the variant in place) or CC0 maps (ambientCG, Poly Haven) uploaded as images. Spike S1 proves on one MeshPart that a variant on box-projected UVs tiles at the expected scale and takes the part's Color; if it fails, fall back to SurfaceAppearance on the same UVs.
+Master materials (the 11 in the directive) become **MaterialVariants** in MaterialService with tileable PBR maps, so every mesh, part and terrain patch shares them by name. Sources, in order: Roblox's own material generator in Studio (free, makes the variant in place) or CC0 maps (ambientCG, Poly Haven) uploaded as images. **Spike S1 passed (2026-12-15, Studio Play screenshots):** MaterialVariants made with Studio's `generate_material` (Aev_IvoryStone, 4 variants in `MaterialService.AssistantMaterials`, StudsPerTile 10) tile on Parts and on box-projected-UV MeshParts, and `Part.Color` tints them. No SurfaceAppearance fallback is needed for tiling materials.
 
 ## 7. Order of work
 

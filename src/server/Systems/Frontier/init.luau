@@ -13,7 +13,7 @@ local Rules = require(ReplicatedStorage.Shared.Frontier)
 local SEAL_GROUP = "FrontierSeal"
 local DEV_GROUP = "DevCharacter"
 local RESPAWN_LIFT = 3 -- studs above the last good spot
-local FALLBACK_SPAWN = Vector3.new(0, 40, 178)
+local FALLBACK_SPAWN = Vector3.new(0, 24, 19) -- the hub lawn by the gazebo, used only if the hub waystone is missing
 
 local lastGood: { [Player]: CFrame } = {}
 local lastBlockedAt: { [Player]: number } = {}
