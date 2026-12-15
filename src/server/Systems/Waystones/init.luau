@@ -1,0 +1,440 @@
+--!strict
+-- Waystone fast travel: a prompt on each stone, per-player unlocks, server-run trips (docs/MVP-SPEC.md, Waystones).
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Rules = require(ReplicatedStorage.Shared.Waystones)
+
+local PROMPT_DISTANCE = 12 -- the hub grimoire hovers ~6.6 studs over a standing root; still under Rules.USE_RANGE
+local LANDING_AHEAD = 8 -- studs in front of the stone when it has no Landing attribute
+local RAY_LIFT = 60
+local RAY_LENGTH = 200
+local STREAM_TIMEOUT = 8 -- seconds RequestStreamAroundAsync may take
+local STREAM_GRACE = 3 -- extra seconds the character stays anchored after the camera lands, waiting for that request
+local STAR_RANGE_NOTE = "A star has fallen near %s"
+local ARRIVAL_SPREAD = 5 -- studs either side of the landing (and up to half that further out) a traveller may land
+local ARRIVAL_STEP = 2 -- a spread spot is used only if its ground is within this many studs of the landing's ground
+
+local spread = Random.new()
+
+type Session = {
+	unlocked: { [string]: boolean },
+	lastTripAt: number,
+	lastDamageAt: number,
+	trip: number, -- id of the running trip, 0 when none
+	damageConn: RBXScriptConnection?,
+}
+
+local stones: { [string]: BasePart } = {}
+local sessions: { [Player]: Session } = {}
+local friendCache: { [string]: boolean } = {}
+
+local function landingOf(stone: BasePart): Vector3
+	local landing = stone:GetAttribute("Landing")
+	if typeof(landing) == "Vector3" then
+		return landing
+	end
+	return stone.Position + stone.CFrame.LookVector * LANDING_AHEAD
+end
+
+local function rootOf(player: Player): BasePart?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+local function humanoidOf(player: Player): Humanoid?
+	return player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+end
+
+local function isUnlocked(session: Session, id: string): boolean
+	local stone = stones[id] :: BasePart?
+	return stone ~= nil and (session.unlocked[id] == true or stone:GetAttribute("Hub") == true)
+end
+
+-- Nearest stone the player has unlocked, and its distance.
+local function nearestUnlocked(session: Session, position: Vector3): (string?, number)
+	local bestId: string? = nil
+	local bestDistance = math.huge
+	for id, stone in stones do
+		if isUnlocked(session, id) then
+			local distance = (stone.Position - position).Magnitude
+			if distance < bestDistance then
+				bestId, bestDistance = id, distance
+			end
+		end
+	end
+	return bestId, bestDistance
+end
+
+local function nearestStoneLabel(position: Vector3): string
+	local bestLabel = "the wilds"
+	local bestDistance = math.huge
+	for _, stone in stones do
+		local distance = (stone.Position - position).Magnitude
+		if distance < bestDistance then
+			bestLabel, bestDistance = tostring(stone:GetAttribute("Label")), distance
+		end
+	end
+	return bestLabel
+end
+
+local function areFriends(a: Player, b: Player): boolean
+	local key = `{math.min(a.UserId, b.UserId)}:{math.max(a.UserId, b.UserId)}`
+	local cached = friendCache[key]
+	if cached == nil then
+		local ok, result = pcall(a.IsFriendsWithAsync, a, b.UserId)
+		cached = ok and result == true
+		friendCache[key] = cached
+	end
+	return cached == true
+end
+
+local function eventLines(): { string }
+	local lines: { string } = {}
+	local weather = workspace:GetAttribute("Weather")
+	if type(weather) == "string" and weather ~= "Clear" then
+		table.insert(lines, `Weather: {weather}`)
+	end
+	for _, shard in CollectionService:GetTagged("StarShard") do
+		if shard:IsA("BasePart") then
+			table.insert(lines, string.format(STAR_RANGE_NOTE, nearestStoneLabel(shard.Position)))
+		end
+	end
+	local stirAt = workspace:GetAttribute("GiantStirAt")
+	if type(stirAt) == "number" and stirAt > workspace:GetServerTimeNow() then
+		table.insert(lines, "The giant is stirring")
+	end
+	return lines
+end
+
+local function friendLines(player: Player): { { name: string, nearId: string? } }
+	local list = {}
+	local myParty = player.PartyId -- "" outside a Roblox party; readable on the server only
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			local sameParty = myParty ~= "" and other.PartyId == myParty
+			local root = rootOf(other)
+			if root and (sameParty or areFriends(player, other)) then
+				local nearId: string? = nil
+				local bestDistance = math.huge
+				for id, stone in stones do
+					local distance = (stone.Position - root.Position).Magnitude
+					if distance < bestDistance then
+						nearId, bestDistance = id, distance
+					end
+				end
+				table.insert(list, { name = other.DisplayName, nearId = nearId })
+			end
+		end
+	end
+	return list
+end
+
+-- Ends a running trip: unfreezes the character and clears the flags. Safe to call any time.
+local function abortTrip(player: Player)
+	local session = sessions[player]
+	if session then
+		session.trip = 0
+	end
+	local root = rootOf(player)
+	if root then
+		root.Anchored = false
+	end
+	player:SetAttribute("Travelling", nil)
+end
+
+local function groundAt(landing: Vector3): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true -- ground is what a player can stand on, not the hovering Book over the hub dais
+	local excluded: { Instance } = {}
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(excluded, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = excluded
+	local hit = workspace:Raycast(landing + Vector3.new(0, RAY_LIFT, 0), Vector3.new(0, -RAY_LENGTH, 0), params)
+	return if hit then hit.Position else nil
+end
+
+-- The landing, moved sideways and outward from the stone at random so a crowd arriving together does not stack on one
+-- spot; the plain landing when the moved spot is not open ground at the same height (a wall, a lamp, a drop).
+local function spreadLanding(stone: BasePart): Vector3
+	local landing = landingOf(stone)
+	local out = (landing - stone.Position) * Vector3.new(1, 0, 1)
+	local base = groundAt(landing)
+	if out.Magnitude < 0.1 or not base then
+		return landing
+	end
+	out = out.Unit
+	local side = out:Cross(Vector3.yAxis)
+	local spot = landing
+		+ side * spread:NextNumber(-ARRIVAL_SPREAD, ARRIVAL_SPREAD)
+		+ out * spread:NextNumber(0, ARRIVAL_SPREAD / 2)
+	local ground = groundAt(spot)
+	if ground and math.abs(ground.Y - base.Y) <= ARRIVAL_STEP then
+		return spot
+	end
+	return landing
+end
+
+local function startTrip(player: Player, session: Session, from: BasePart, target: BasePart)
+	local root = rootOf(player)
+	local humanoid = humanoidOf(player)
+	local character = player.Character
+	if not root or not humanoid or not character then
+		return
+	end
+	session.trip += 1
+	local trip = session.trip
+	local landing = spreadLanding(target)
+	local startAt = workspace:GetServerTimeNow()
+
+	player:SetAttribute("Travelling", true)
+	root.Anchored = true
+	local streamed = false
+	task.spawn(function()
+		pcall(player.RequestStreamAroundAsync, player, landing, STREAM_TIMEOUT)
+		streamed = true
+	end)
+	Net.fire("Waystones.Go", player, target:GetAttribute("WaystoneId"), from.Position, landing, startAt)
+	Net.fireAll("Waystones.Burst", from.Position, "Depart")
+
+	local function alive(): boolean
+		return sessions[player] == session and session.trip == trip and player.Character == character
+	end
+
+	task.delay(Rules.ASCENT + Rules.PAN / 2, function()
+		if not alive() then
+			return
+		end
+		local currentRoot = rootOf(player)
+		if not currentRoot then
+			abortTrip(player)
+			return
+		end
+		local ground = groundAt(landing)
+		if not ground then
+			warn("[Waystones] no ground under landing", landing)
+			abortTrip(player)
+			return
+		end
+		local lift = humanoid.HipHeight + currentRoot.Size.Y / 2
+		local position = ground + Vector3.new(0, lift, 0)
+		character:PivotTo(CFrame.lookAt(position, position + target.CFrame.LookVector))
+		Net.fireAll("Waystones.Burst", ground, "Arrive")
+	end)
+
+	task.delay(Rules.ASCENT + Rules.PAN + Rules.DESCENT, function()
+		-- A slow phone may not have the ground yet: stay anchored until the stream request returns.
+		local deadline = os.clock() + STREAM_GRACE
+		while not streamed and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		if not alive() then
+			return
+		end
+		local now = workspace:GetServerTimeNow()
+		local currentRoot = rootOf(player)
+		if currentRoot then
+			currentRoot.Anchored = false
+		end
+		local shield = Instance.new("ForceField")
+		shield.Visible = true
+		shield.Parent = character
+		Debris:AddItem(shield, Rules.SHIELD)
+		player:SetAttribute("SpawnShield", now + Rules.SHIELD)
+		player:SetAttribute("Travelling", nil)
+		session.lastTripAt = now
+		session.trip = 0
+	end)
+end
+
+local function onTravel(player: Player, targetId: string)
+	local session = sessions[player]
+	local target = stones[targetId] :: BasePart?
+	if not session then
+		return
+	end
+	local root = rootOf(player)
+	local humanoid = humanoidOf(player)
+	local atId: string? = nil
+	local atDistance = math.huge
+	if root then
+		atId, atDistance = nearestUnlocked(session, root.Position)
+	end
+	local unlocked: { [string]: boolean } = {}
+	for id in stones do
+		unlocked[id] = isUnlocked(session, id)
+	end
+	local reason = Rules.refusal({
+		targetId = targetId,
+		targetExists = target ~= nil,
+		unlocked = unlocked,
+		atId = atId,
+		atDistance = atDistance,
+		now = workspace:GetServerTimeNow(),
+		lastTripAt = session.lastTripAt,
+		lastDamageAt = session.lastDamageAt,
+		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil,
+		travelling = session.trip ~= 0,
+	})
+	if reason then
+		Net.fire("Waystones.Refused", player, reason)
+		return
+	end
+	startTrip(player, session, stones[atId :: string], target :: BasePart)
+end
+
+local function onTriggered(stone: BasePart, player: Player)
+	local session = sessions[player]
+	local root = rootOf(player)
+	local humanoid = humanoidOf(player)
+	local id = stone:GetAttribute("WaystoneId")
+	if not session or not root or not humanoid or humanoid.Health <= 0 or type(id) ~= "string" then
+		return
+	end
+	if session.trip ~= 0 or (root.Position - stone.Position).Magnitude > Rules.USE_RANGE then
+		return
+	end
+	if not session.unlocked[id] then
+		session.unlocked[id] = true
+		if stone:GetAttribute("Hub") ~= true then
+			Net.fire("Waystones.Unlocked", player, tostring(stone:GetAttribute("Label")))
+		end
+	end
+	local list = {}
+	for stoneId, other in stones do
+		table.insert(list, {
+			id = stoneId,
+			label = tostring(other:GetAttribute("Label")),
+			unlocked = isUnlocked(session, stoneId),
+			position = other.Position,
+		})
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	Net.fire("Waystones.Open", player, id, list, eventLines(), friendLines(player))
+end
+
+local function addStone(stone: Instance)
+	local id = stone:GetAttribute("WaystoneId")
+	if not stone:IsA("BasePart") or type(id) ~= "string" or stones[id] then
+		return
+	end
+	stones[id] = stone
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "WaystonePrompt"
+	prompt.ActionText = "Waystone"
+	prompt.ObjectText = tostring(stone:GetAttribute("Label") or "")
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = PROMPT_DISTANCE
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = stone
+	prompt.Triggered:Connect(function(player)
+		onTriggered(stone, player)
+	end)
+end
+
+local function removeStone(stone: Instance)
+	local id = stone:GetAttribute("WaystoneId")
+	if type(id) == "string" and stones[id] == stone then
+		stones[id] = nil
+	end
+	local prompt = stone:FindFirstChild("WaystonePrompt")
+	if prompt then
+		prompt:Destroy()
+	end
+end
+
+local function watchCharacter(player: Player, character: Model)
+	local session = sessions[player]
+	if not session then
+		return
+	end
+	if session.damageConn then
+		session.damageConn:Disconnect()
+	end
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid or not humanoid:IsA("Humanoid") then
+		return
+	end
+	local last = humanoid.Health
+	session.damageConn = humanoid.HealthChanged:Connect(function(health)
+		if health < last then
+			session.lastDamageAt = workspace:GetServerTimeNow()
+		end
+		last = health
+	end)
+end
+
+local function track(player: Player)
+	sessions[player] = { unlocked = {}, lastTripAt = -math.huge, lastDamageAt = -math.huge, trip = 0 }
+	player.CharacterAdded:Connect(function(character)
+		watchCharacter(player, character)
+	end)
+	player.CharacterRemoving:Connect(function()
+		abortTrip(player)
+	end)
+	if player.Character then
+		task.spawn(watchCharacter, player, player.Character)
+	end
+	-- Fill the friend cache now, so the first panel open does not wait on one web call per player.
+	task.spawn(function()
+		for _, other in Players:GetPlayers() do
+			if other ~= player and player.Parent and other.Parent then
+				areFriends(player, other)
+			end
+		end
+	end)
+end
+
+local Waystones = {}
+
+function Waystones.start()
+	for _, name in { "Open", "Unlocked", "Refused", "Go", "Burst" } do
+		Net.declare(`Waystones.{name}`)
+	end
+	Net.on("Waystones.Travel", {
+		check = function(_player, targetId)
+			return type(targetId) == "string" and #targetId <= 40 and (stones[targetId] :: BasePart?) ~= nil
+		end,
+		perSecond = 2,
+	}, onTravel)
+
+	Players.PlayerAdded:Connect(track)
+	for _, player in Players:GetPlayers() do
+		track(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		abortTrip(player)
+		local session = sessions[player]
+		if session and session.damageConn then
+			session.damageConn:Disconnect()
+		end
+		sessions[player] = nil
+		local prefix = tostring(player.UserId)
+		for key in friendCache do
+			local a, b = string.match(key, "^(%d+):(%d+)$")
+			if a == prefix or b == prefix then
+				friendCache[key] = nil
+			end
+		end
+	end)
+
+	for _, stone in CollectionService:GetTagged("Waystone") do
+		addStone(stone)
+	end
+	CollectionService:GetInstanceAddedSignal("Waystone"):Connect(addStone)
+	CollectionService:GetInstanceRemovedSignal("Waystone"):Connect(removeStone)
+end
+
+return Waystones

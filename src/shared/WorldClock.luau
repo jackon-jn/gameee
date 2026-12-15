@@ -6,6 +6,7 @@ WorldClock.CYCLE = 1200 -- seconds in one day/night cycle
 WorldClock.DAY = 780 -- the first 780 s of a cycle are day
 WorldClock.DAWN_CLOCK = 6 -- Lighting.ClockTime when the day starts
 WorldClock.DUSK_CLOCK = 18.5 -- Lighting.ClockTime when the night starts
+WorldClock.START_CLOCK = 7.5 -- ClockTime a new server starts at (morning)
 
 export type WeatherId = string -- a key of WorldClock.WEATHER
 export type Weather = { id: WeatherId, name: string, duration: number, rare: boolean }

@@ -1,0 +1,394 @@
+--!strict
+-- Waystones client: the travel panel, the stepped ascent / aerial pan / descent camera, and the depart / arrive bursts.
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Rules = require(ReplicatedStorage.Shared.Waystones)
+local Banners = require(script.Parent.Banners)
+local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
+
+local STEP_HEIGHTS = { 30, 90, 240 } -- studs above the stone, per rise
+local STEP_BACK = { 0.8, 0.35, 0 } -- how far behind the stone the camera sits, as a share of the height
+local TOP = 240
+local SHAKE = 0.6 -- studs of random camera shake while rising
+local NEAR_LANDING = 25 -- studs; the character must be this close before the last drop
+local LANDING_WAIT = 3 -- seconds the descent may wait for the character
+local FAR_BURST = 300 -- studs; farther bursts are skipped
+local BEAM_SECONDS = 1.2
+local ROW_HEIGHT = 40
+local UP_X = CFrame.Angles(0, 0, math.rad(90)) -- turns a Cylinder (axis X) to stand upright
+
+local gui: ScreenGui? = nil
+local restoreTrip: (() -> ())? = nil
+
+local function closePanel()
+	if gui then
+		gui:Destroy()
+		gui = nil
+	end
+end
+
+local function section(list: Instance, text: string, order: number)
+	local title = Theme.label(list, text, { size = 18, title = true, color = Theme.PARCHMENT })
+	title.LayoutOrder = order
+	title.Size = UDim2.new(1, -6, 0, 28)
+end
+
+local function line(list: Instance, text: string, order: number, color: Color3?)
+	local entry = Theme.label(list, text, { size = 15, color = color or Theme.TEXT })
+	entry.LayoutOrder = order
+	entry.Size = UDim2.new(1, -6, 0, 24)
+end
+
+local function openPanel(fromId: string, stones: { any }, events: { string }, friends: { any })
+	closePanel()
+	local screen = Theme.screen("Waystones", 16)
+	gui = screen
+	-- The server refuses travel past USE_RANGE, so the panel closes when the player walks away from the stone.
+	for _, stone in stones do
+		if stone.id == fromId and typeof(stone.position) == "Vector3" then
+			local at: Vector3 = stone.position
+			local conn: RBXScriptConnection
+			conn = RunService.Heartbeat:Connect(function()
+				local character = Players.LocalPlayer.Character
+				local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+				if gui ~= screen then
+					conn:Disconnect()
+				elseif not (root and root:IsA("BasePart")) or (root.Position - at).Magnitude > Rules.USE_RANGE + 2 then
+					closePanel()
+				end
+			end)
+		end
+	end
+	local panel = Theme.panel(screen, "Panel")
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.86, 0.86)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(260, 220)
+	limit.MaxSize = Vector2.new(460, 520)
+	limit.Parent = panel
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, Theme.PADDING)
+	pad.PaddingBottom = UDim.new(0, Theme.PADDING)
+	pad.PaddingLeft = UDim.new(0, Theme.PADDING + 4)
+	pad.PaddingRight = UDim.new(0, Theme.PADDING + 4)
+	pad.Parent = panel
+
+	local title = Theme.label(panel, "Waystones", { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
+	title.Size = UDim2.new(0.6, 0, 0, 36)
+	local close = Theme.button(panel, "Close", 15)
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.fromScale(1, 0)
+	close.Size = UDim2.new(0.3, 0, 0, 36)
+	close.Activated:Connect(closePanel)
+
+	local list = Instance.new("ScrollingFrame")
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Position = UDim2.fromOffset(0, 44)
+	list.Size = UDim2.new(1, 0, 1, -44)
+	list.ScrollBarThickness = 3
+	list.ScrollBarImageColor3 = Theme.GOLD
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = list
+	list.Parent = panel
+
+	local order = 0
+	local labels: { [string]: string } = {}
+	section(list, "Waystones", order)
+	for _, stone in stones do
+		order += 1
+		labels[stone.id] = stone.label
+		if not stone.unlocked then
+			line(list, "Undiscovered", order, Theme.MUTED)
+		elseif stone.id == fromId then
+			line(list, `You are here: {stone.label}`, order, Theme.GOLD)
+		else
+			local button = Theme.button(list, `Travel to {stone.label}`, 16)
+			button.LayoutOrder = order
+			button.Size = UDim2.new(1, -6, 0, ROW_HEIGHT)
+			button.Activated:Connect(function()
+				Net.fireServer("Waystones.Travel", stone.id)
+				closePanel()
+			end)
+		end
+	end
+	order += 1
+	section(list, "Happening now", order)
+	if #events == 0 then
+		order += 1
+		line(list, "All quiet", order, Theme.MUTED)
+	end
+	for _, text in events do
+		order += 1
+		line(list, text, order)
+	end
+	order += 1
+	section(list, "Friends here", order)
+	if #friends == 0 then
+		order += 1
+		line(list, "No friends in this server", order, Theme.MUTED)
+	end
+	for _, friend in friends do
+		order += 1
+		local near = if friend.nearId then labels[friend.nearId] else nil
+		line(list, `{friend.name} - near {near or "the wilds"}`, order)
+	end
+end
+
+-- Hover-camera `height` studs above `at`, pulled `back` of that height along the flat unit vector `away`.
+-- Straight down (back 0), the top of the screen points opposite `away`, so it faces the way the trip goes.
+local function viewOf(at: Vector3, height: number, back: number, away: Vector3): CFrame
+	local position = at + Vector3.new(0, height, 0) + away * height * back
+	local up = if back == 0 then -away else Vector3.yAxis
+	return CFrame.lookAt(position, at, up)
+end
+
+local function getControls(player: Player): any
+	local ok, controls = pcall(function(): any
+		local module = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
+		if module and module:IsA("ModuleScript") then
+			return (require(module) :: any):GetControls()
+		end
+		return nil
+	end)
+	return if ok then controls else nil
+end
+
+local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vector3?)
+	local player = Players.LocalPlayer
+	local camera = workspace.CurrentCamera :: Camera
+	local controls = getControls(player)
+	local rig = Instance.new("CFrameValue")
+	local wipeGui: ScreenGui? = nil
+	local shakeConn: RBXScriptConnection? = nil
+	local removedConn: RBXScriptConnection? = nil
+	-- Own post effects on the camera: Ambience rewrites Lighting's Atmosphere every few frames, so tweening that would fight it.
+	local blur = Instance.new("BlurEffect")
+	blur.Size = 0
+	blur.Parent = camera
+	local thin = Instance.new("ColorCorrectionEffect")
+	thin.Parent = camera
+	local startLook = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local riseBack = if startLook.Magnitude > 0.01 then -startLook.Unit else Vector3.zAxis
+	-- Drop in behind where the character will face, so the last move to the shoulder never swings round.
+	local ahead = (facing or (to - from)) * Vector3.new(1, 0, 1)
+	local dropBack = if ahead.Magnitude > 0.01 then -ahead.Unit else riseBack
+	local aborted = false
+	local finished = false
+	local shake = 0
+
+	local function restore()
+		if finished then
+			return
+		end
+		finished = true
+		restoreTrip = nil
+		pcall(function()
+			if shakeConn then
+				shakeConn:Disconnect()
+			end
+			if removedConn then
+				removedConn:Disconnect()
+			end
+			camera.CameraType = Enum.CameraType.Custom
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				camera.CameraSubject = humanoid
+			end
+			if controls then
+				controls:Enable()
+			end
+			blur:Destroy()
+			thin:Destroy()
+			if wipeGui then
+				wipeGui:Destroy()
+			end
+			rig:Destroy()
+		end)
+	end
+	restoreTrip = restore
+
+	local ok, err = pcall(function(): any
+		if controls then
+			controls:Disable()
+		end
+		removedConn = player.CharacterRemoving:Connect(function()
+			aborted = true
+			restore()
+		end)
+		local wipeScreen = Theme.screen("WaystoneWipe", 100)
+		wipeScreen.ScreenInsets = Enum.ScreenInsets.None
+		wipeGui = wipeScreen
+		local wipe = Instance.new("Frame")
+		wipe.BackgroundColor3 = Theme.PARCHMENT
+		wipe.BackgroundTransparency = 1
+		wipe.BorderSizePixel = 0
+		wipe.Size = UDim2.fromScale(1, 1)
+		wipe.ZIndex = 100
+		wipe.Parent = wipeScreen
+
+		camera.CameraType = Enum.CameraType.Scriptable
+		rig.Value = camera.CFrame
+		shakeConn = RunService.RenderStepped:Connect(function()
+			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * shake
+			camera.CFrame = rig.Value * CFrame.new(jitter)
+		end)
+
+		local function waitUntil(serverTime: number)
+			while not aborted and workspace:GetServerTimeNow() < serverTime do
+				task.wait()
+			end
+		end
+		local function move(target: CFrame, seconds: number, style: Enum.EasingStyle, direction: Enum.EasingDirection)
+			TweenService:Create(rig, TweenInfo.new(seconds, style, direction), { Value = target }):Play()
+		end
+		local function fade(transparency: number, seconds: number)
+			TweenService
+				:Create(wipe, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { BackgroundTransparency = transparency })
+				:Play()
+		end
+
+		local function air(blurSize: number, saturation: number, brightness: number, seconds: number)
+			local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine)
+			TweenService:Create(blur, info, { Size = blurSize }):Play()
+			TweenService:Create(thin, info, { Saturation = saturation, Brightness = brightness }):Play()
+		end
+
+		-- Ascent: three rises, a shake and a whoosh each, the air thinning and going pale.
+		local stepSeconds = Rules.ASCENT / 3
+		air(6, -0.35, 0.08, Rules.ASCENT)
+		for i, height in STEP_HEIGHTS do
+			waitUntil(startAt + (i - 1) * stepSeconds)
+			if aborted then
+				return nil
+			end
+			shake = SHAKE
+			move(
+				viewOf(from, height, STEP_BACK[i], riseBack),
+				stepSeconds,
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out
+			)
+			Sounds.play("Reveal", nil, 0.5)
+		end
+		waitUntil(startAt + Rules.ASCENT)
+		shake = 0
+
+		-- Pan: high above, from the start to the target, with the cloud wipe at its middle.
+		move(viewOf(to, TOP, 0, dropBack), Rules.PAN, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		fade(0, Rules.PAN / 2)
+		waitUntil(startAt + Rules.ASCENT + Rules.PAN / 2)
+		fade(1, Rules.PAN / 2)
+		waitUntil(startAt + Rules.ASCENT + Rules.PAN)
+		if aborted then
+			return nil
+		end
+		air(0, 0, 0, Rules.DESCENT)
+
+		-- Descent: wait for the character to arrive, then three drops, the last behind the shoulder.
+		local deadline = os.clock() + LANDING_WAIT
+		while not aborted and os.clock() < deadline do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and (root.Position - to).Magnitude <= NEAR_LANDING then
+				break
+			end
+			task.wait()
+		end
+		local drop = Rules.DESCENT / 3
+		move(viewOf(to, STEP_HEIGHTS[2], STEP_BACK[2], dropBack), drop, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.wait(drop)
+		move(viewOf(to, STEP_HEIGHTS[1], STEP_BACK[1], dropBack), drop, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.wait(drop)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not aborted and root and root:IsA("BasePart") then
+			local cf = root.CFrame
+			move(
+				CFrame.lookAt((cf * CFrame.new(2, 3, 10)).Position, root.Position + cf.LookVector * 20),
+				drop,
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out
+			)
+			task.wait(drop)
+		end
+		return nil
+	end)
+	if not ok then
+		warn(`[Waystones] {err}`)
+	end
+	restore()
+end
+
+local function burst(position: Vector3, kind: string)
+	local camera = workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - position).Magnitude > FAR_BURST then
+		return
+	end
+	local color = if kind == "Depart" then Theme.GOLD else Theme.PARCHMENT
+
+	local function neon(name: string, size: Vector3, at: CFrame): Part
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Shape = Enum.PartType.Cylinder
+		part.Material = Enum.Material.Neon
+		part.Color = color
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Size = size
+		part.CFrame = at
+		part.Transparency = 0.2
+		part.Parent = workspace
+		Debris:AddItem(part, BEAM_SECONDS + 0.3)
+		return part
+	end
+	local info = TweenInfo.new(BEAM_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local beam = neon("WaystoneBeam", Vector3.new(120, 3, 3), CFrame.new(position + Vector3.new(0, 60, 0)) * UP_X)
+	TweenService:Create(beam, info, { Transparency = 1, Size = Vector3.new(120, 0.5, 0.5) }):Play()
+	local ring = neon("WaystoneRing", Vector3.new(0.3, 4, 4), CFrame.new(position + Vector3.new(0, 0.3, 0)) * UP_X)
+	TweenService:Create(ring, info, { Transparency = 1, Size = Vector3.new(0.3, 40, 40) }):Play()
+	Sounds.play(if kind == "Depart" then "StarFall" else "ShardTake", position)
+end
+
+local Waystones = {}
+
+function Waystones.start()
+	Net.onClient("Waystones.Open", openPanel)
+	Net.onClient("Waystones.Unlocked", function(label: string)
+		Banners.toast(`Waystone unlocked: {label}`, nil, Theme.GOLD)
+	end)
+	Net.onClient("Waystones.Refused", function(reason: string)
+		Banners.toast(reason)
+	end)
+	Net.onClient("Waystones.Go", function(targetId: string, from: Vector3, to: Vector3, startAt: number)
+		local facing: Vector3? = nil
+		for _, stone in CollectionService:GetTagged("Waystone") do
+			if stone:IsA("BasePart") and stone:GetAttribute("WaystoneId") == targetId then
+				facing = stone.CFrame.LookVector -- the server turns the character this way on landing
+			end
+		end
+		if restoreTrip then
+			restoreTrip()
+		end
+		task.spawn(runTrip, from, to, startAt, facing)
+	end)
+	Net.onClient("Waystones.Burst", burst)
+end
+
+return Waystones

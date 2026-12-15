@@ -1,0 +1,355 @@
+--!strict
+-- Client-only sky: ClockTime from the server's CycleStart, palettes, weather blends, rain, shooting stars, lightning.
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local Palettes = require(script.Palettes)
+local Skyline = require(script.Skyline)
+local Sounds = require(script.Parent.Parent.Sounds)
+
+local Ambience = {}
+
+local BLEND_SECONDS = 6
+local RAIN_RATE = 220
+local STORM_RATE = 520
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
+local DUSK, DAWN = 18.5, 6
+local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
+local TOLLS, TOLL_GAP, TOLL_VOLUME = 3, 2.4, 0.35
+
+-- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor.
+type DayLook = { material: Enum.Material, color: Color3, lights: { Light } }
+local glows: { [BasePart]: DayLook } = {}
+local lit = false
+local waveId = 0
+
+local function setGlow(part: BasePart, on: boolean)
+	local day = glows[part]
+	if not day then
+		return
+	end
+	local glowColor = part:GetAttribute("GlowColor")
+	part.Material = if on then Enum.Material.Neon else day.material
+	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else day.color
+	for _, light in day.lights do
+		light.Enabled = on
+	end
+end
+
+local function trackGlow(inst: Instance)
+	if not inst:IsA("BasePart") or glows[inst] then
+		return
+	end
+	local lights = {} -- shortcut: lights are read once here; a Light added to a glow part later is not switched
+	for _, child in inst:GetDescendants() do
+		if child:IsA("Light") then
+			table.insert(lights, child)
+		end
+	end
+	glows[inst] = { material = inst.Material, color = inst.Color, lights = lights }
+	setGlow(inst, lit)
+end
+
+local function centrePosition(): Vector3
+	local centre = CollectionService:GetTagged("WeatherCentre")[1]
+	if centre and centre:IsA("BasePart") then
+		return centre.Position
+	elseif centre and centre:IsA("Model") then
+		return centre:GetPivot().Position
+	end
+	return Vector3.zero
+end
+
+local function switchGlows(on: boolean, wave: boolean)
+	lit = on
+	waveId += 1
+	local id = waveId
+	local centre = centrePosition()
+	local queue: { { part: BasePart, at: number } } = {}
+	for part in glows do
+		local delay = if wave then (part.Position - centre).Magnitude / WAVE_SPEED else 0
+		if delay <= 0 then
+			setGlow(part, on)
+		else
+			table.insert(queue, { part = part, at = delay })
+		end
+	end
+	if #queue == 0 then
+		return
+	end
+	table.sort(queue, function(a, b)
+		return a.at < b.at
+	end)
+	-- One thread walks the sorted queue instead of one task.delay per part; each part flips at its own delay.
+	task.spawn(function()
+		local started = os.clock()
+		local index = 1
+		while index <= #queue and waveId == id do
+			local elapsed = os.clock() - started
+			while index <= #queue and queue[index].at <= elapsed do
+				setGlow(queue[index].part, on)
+				index += 1
+			end
+			if index <= #queue then
+				task.wait(queue[index].at - elapsed)
+			end
+		end
+	end)
+end
+
+local function tolls()
+	for i = 0, TOLLS - 1 do
+		task.delay(i * TOLL_GAP, function()
+			Sounds.play("Bell", nil, TOLL_VOLUME)
+		end)
+	end
+end
+
+local function ensure<T>(parent: Instance, className: string, name: string?): T
+	local found = parent:FindFirstChildOfClass(className)
+	if found then
+		return found :: any
+	end
+	local made = Instance.new(className)
+	if name then
+		made.Name = name
+	end
+	made.Parent = parent
+	return made :: any
+end
+
+local weights: { [string]: number } = { Rain = 0, Storm = 0, Fog = 0, Starfall = 0 }
+
+local function currentWeather(): string
+	local id = workspace:GetAttribute("Weather")
+	return if type(id) == "string" then id else "Clear"
+end
+
+local function emitterPart(name: string, size: Vector3): (Part, ParticleEmitter)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = size
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = SPARKLE_TEXTURE
+	emitter.Rate = 0
+	emitter.Enabled = false
+	emitter.Parent = part
+	return part, emitter
+end
+
+local function buildRain(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("RainEmitter", Vector3.new(70, 1, 70))
+	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+	emitter.EmissionDirection = Enum.NormalId.Bottom
+	emitter.Lifetime = NumberRange.new(0.9, 1.1)
+	emitter.Speed = NumberRange.new(90, 110)
+	emitter.Size = NumberSequence.new(2.5)
+	emitter.Squash = NumberSequence.new(-0.85)
+	emitter.Transparency = NumberSequence.new(0.55)
+	emitter.LightEmission = 0.3
+	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 205, 225))
+	return part, emitter
+end
+
+-- Warm dust drifting in the air around the camera (day and golden hour).
+local function buildMotes(): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("MoteEmitter", Vector3.new(40, 16, 40))
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Lifetime = NumberRange.new(6, 9)
+	emitter.Speed = NumberRange.new(0.3, 1)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, 0.3),
+		NumberSequenceKeypoint.new(0.8, 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.35)
+	emitter.LightEmission = 1
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170))
+	return part, emitter
+end
+
+local function streak(camera: Camera)
+	local angle = math.random() * math.pi * 2
+	local elevation = math.rad(25 + math.random() * 45)
+	local dir =
+		Vector3.new(math.cos(angle) * math.cos(elevation), math.sin(elevation), math.sin(angle) * math.cos(elevation))
+	local from = camera.CFrame.Position + dir * 420
+	local travel = Vector3.new(math.random() - 0.5, -0.35, math.random() - 0.5).Unit * 160
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(255, 232, 170)
+	part.Size = Vector3.new(0.8, 0.8, 22)
+	part.CFrame = CFrame.lookAt(from, from + travel)
+	part.Parent = camera
+	TweenService
+		:Create(part, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { CFrame = part.CFrame + travel, Transparency = 1 })
+		:Play()
+	Debris:AddItem(part, 1)
+end
+
+function Ambience.start()
+	local atmosphere = ensure(Lighting, "Atmosphere", nil) :: Atmosphere
+	local grade = Lighting:FindFirstChild("Grade")
+	if not (grade and grade:IsA("ColorCorrectionEffect")) then
+		local made = Instance.new("ColorCorrectionEffect")
+		made.Name = "Grade"
+		made.Parent = Lighting
+		grade = made
+	end
+	local colorGrade = grade :: ColorCorrectionEffect
+	local clouds = ensure(workspace.Terrain, "Clouds", nil) :: Clouds
+	local sunRays = ensure(Lighting, "SunRaysEffect", "SunRays") :: SunRaysEffect
+
+	local camera = workspace.CurrentCamera :: Camera
+	Skyline.start()
+	local rainPart, rain = buildRain()
+	rainPart.Parent = camera
+	local motePart, motes = buildMotes()
+	motePart.Parent = camera
+	local nextStar = 0
+	local pending = UPDATE_SECONDS -- first frame updates at once
+	local clockSeen = false
+
+	for _, inst in CollectionService:GetTagged("NightGlow") do
+		trackGlow(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("NightGlow"):Connect(trackGlow)
+	CollectionService:GetInstanceRemovedSignal("NightGlow"):Connect(function(inst: Instance)
+		if inst:IsA("BasePart") then
+			setGlow(inst, false) -- restore the day look first in case the same instance streams back in
+			glows[inst] = nil
+		end
+	end)
+
+	RunService.RenderStepped:Connect(function(frameDt: number)
+		local cam = workspace.CurrentCamera
+		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
+			camera = cam
+			rainPart.Parent = camera
+			motePart.Parent = camera
+		end
+		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
+		motePart.CFrame = CFrame.new(camera.CFrame.Position)
+
+		pending += frameDt
+		if pending < UPDATE_SECONDS then
+			return
+		end
+		local dt = pending
+		pending = 0
+		local cycleStart = workspace:GetAttribute("CycleStart")
+		if type(cycleStart) ~= "number" then
+			return
+		end
+
+		local clockTime = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local night = clockTime >= DUSK or clockTime < DAWN
+		if not clockSeen then
+			clockSeen = true
+			switchGlows(night, false)
+		elseif night ~= lit then
+			switchGlows(night, true)
+			tolls()
+		end
+		Lighting.ClockTime = clockTime
+		local look = Palettes.at(clockTime)
+
+		local active = currentWeather()
+		local step = dt / BLEND_SECONDS
+		for id, weight in weights do
+			local target = if id == active then 1 else 0
+			weights[id] = weight + math.clamp(target - weight, -step, step)
+			local overlay = Palettes.OVERLAYS[id]
+			if overlay and weights[id] > 0.001 then
+				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay), weights[id])
+			end
+		end
+
+		Lighting.Ambient = look.ambient
+		Lighting.OutdoorAmbient = look.outdoor
+		Lighting.Brightness = look.brightness
+		Lighting.ExposureCompensation = look.exposure
+		atmosphere.Density = look.density
+		atmosphere.Haze = look.haze
+		atmosphere.Color = look.atmoColor
+		Skyline.update(camera.CFrame.Position, look.outdoor)
+		atmosphere.Decay = look.decay
+		atmosphere.Glare = look.glare
+		colorGrade.TintColor = look.tint
+		colorGrade.Saturation = look.saturation
+		colorGrade.Contrast = look.contrast
+		clouds.Cover = look.cover
+		clouds.Density = look.cloudDensity
+		clouds.Color = look.cloudColor
+		sunRays.Intensity = look.rays
+		motes.Rate = look.motes
+		motes.Enabled = look.motes > 0.5
+
+		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
+		rain.Rate = rate
+		rain.Enabled = rate > 1
+
+		if weights.Starfall > 0.5 then
+			nextStar -= dt
+			if nextStar <= 0 then
+				nextStar = 0.5 + math.random()
+				streak(camera)
+			end
+		end
+	end)
+
+	Net.onClient("World.Lightning", function(position: any)
+		if typeof(position) ~= "Vector3" then
+			return
+		end
+		colorGrade.Brightness = 0.35
+		TweenService:Create(colorGrade, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Brightness = 0 }):Play()
+		local top = position + Vector3.new(0, 160, 0)
+		local points = { top }
+		local segments = 7
+		for i = 1, segments - 1 do
+			local base = top:Lerp(position, i / segments)
+			table.insert(points, base + Vector3.new((math.random() - 0.5) * 24, 0, (math.random() - 0.5) * 24))
+		end
+		table.insert(points, position)
+		for i = 1, #points - 1 do
+			local a, b = points[i], points[i + 1]
+			local bolt = Instance.new("Part")
+			bolt.Anchored = true
+			bolt.CanCollide = false
+			bolt.CanQuery = false
+			bolt.CanTouch = false
+			bolt.CastShadow = false
+			bolt.Material = Enum.Material.Neon
+			bolt.Color = Color3.fromRGB(200, 220, 255)
+			bolt.Size = Vector3.new(1.2, 1.2, (b - a).Magnitude)
+			bolt.CFrame = CFrame.lookAt((a + b) / 2, b)
+			bolt.Parent = camera
+			TweenService:Create(bolt, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+			Debris:AddItem(bolt, 0.3)
+		end
+	end)
+end
+
+return Ambience

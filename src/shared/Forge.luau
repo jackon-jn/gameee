@@ -14,19 +14,26 @@ Forge.RARITIES = {
 } :: { Rarity }
 
 Forge.BASES = { "Blade", "Greatsword", "Axe", "Spear", "Warhammer" }
-Forge.BEATS = { 1.4, 2.4, 3.2 } -- seconds after the start when each strike should land
 Forge.PERFECT = 0.10 -- seconds either side of a beat
 Forge.GOOD = 0.25
 Forge.RESULT_DELAY = 0.7 -- seconds after the last beat
-Forge.COOLDOWN = 4 -- seconds between one player's forges
+Forge.COOLDOWN = 2 -- seconds between one player's forges
 Forge.MAX_DISTANCE = 14 -- studs from the anvil when the result is due
 Forge.PROMPT_DISTANCE = 10
-Forge.PERFECT_BONUS = 0.25 -- each Perfect multiplies Rare-and-up weights by +25%
+Forge.PERFECT_BONUS = 0.40 -- each Perfect multiplies Rare-and-up weights by +40%
 Forge.GOOD_BONUS = 0.10
 Forge.BONUS_RANK = 3 -- the bonus applies from this rank up (Rare)
 Forge.PITY = 10 -- the 10th forge in a row without ANNOUNCE_RANK is at least ANNOUNCE_RANK
 Forge.ANNOUNCE_RANK = 4 -- Epic and better are announced to the whole server
 Forge.DISPLAY_SECONDS = 6
+
+-- Three strike times in seconds after the start: the first in [1.2, 1.6], then two gaps in [0.6, 1.0].
+-- `roll` returns 0..1 like Random:NextNumber.
+function Forge.beats(roll: () -> number): { number }
+	local first = 1.2 + 0.4 * roll()
+	local second = first + 0.6 + 0.4 * roll()
+	return { first, second, second + 0.6 + 0.4 * roll() }
+end
 
 function Forge.grade(delta: number): Grade
 	local off = math.abs(delta)
@@ -45,6 +52,24 @@ function Forge.rarity(id: string): Rarity?
 		end
 	end
 	return nil
+end
+
+export type Entry = { rarity: string, mutation: string?, at: number }
+
+-- True when forge `a` ranks above `b` (Finest this server): higher rarity rank, then a mutation, then earlier.
+function Forge.better(a: Entry, b: Entry): boolean
+	local rarityA = Forge.rarity(a.rarity)
+	local rarityB = Forge.rarity(b.rarity)
+	local rankA = if rarityA then rarityA.rank else 0
+	local rankB = if rarityB then rarityB.rank else 0
+	if rankA ~= rankB then
+		return rankA > rankB
+	end
+	local mutatedA = a.mutation ~= nil
+	if mutatedA ~= (b.mutation ~= nil) then
+		return mutatedA
+	end
+	return a.at < b.at
 end
 
 -- Picks a rarity and a base. `roll` returns a uniform number in [0, 1); `pity` is how many forges in a

@@ -1,6 +1,6 @@
 # MVP spec: the Spawn Hub
 
-The first thing a player sees: a high Arrival Vista, then a round plaza with the Forge at its centre, the Market and the Training Yard around it, and a bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
+The first thing a player sees: the Spawn Terrace above the town, then a round plaza with the Narrator altar at its centre, the Market and the Training Yard around it, the Forge in its own quarter to the west, and a gate and bridge north to the Wilds. Day/night and weather run the mood; forging during weather or at night can roll a mutation. Prototype scope (2026-12-13): **no saving, no inventory, no gold**. Everything below is session-only.
 
 Owner of every system in this file: **jackon-jn**, except where a line names omivie's Combat.
 
@@ -13,7 +13,30 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `MarketStall` | BasePart at the stall counter | `StallId` string, a key of `Market.STALLS` | Market (client) |
 | `TrainingDummy` + `Enemy` | Model with Humanoid and HumanoidRootPart | `Counter` bool (optional); server writes `Dps`, `LastHitAt`, `TelegraphAt`, `TelegraphRadius`; Combat writes `Statuses` | TrainingYard, Combat (omivie) |
 | `ElementSource` | BasePart | `Element` ("Pyro", "Hydro", "Electro"), `Radius` number | Combat (omivie, after the port); nothing yet |
+| `WeatherCentre` | BasePart or Model (first one found) | none; storm lightning lands within 200 studs of it, else of the world origin | WorldClock |
 | `LightningRod` | BasePart, the rod tip (also `ElementSource` Electro) | `ChargedUntil` number (server writes) | WorldClock |
+| `StarLanding` | anchored BasePart, a spot a falling star can hit | `Label` string ("the overlook", "the forge quarter"...) | Starfall (server) |
+| `StarShard` | the shard part the server makes where a star lands | none | Starfall (client: glow, prompt hiding) |
+| `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
+| `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
+| `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | none | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
+| `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
+| `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
+| `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
+| `GiantHand`, `GiantHead` | BasePart or Model of the sleeping giant, pivot at the joint | none | Giant (client) |
+| `GiantEye` | BasePart, an eye (hidden while shut) | none | Giant (client) |
+| `BigBell` | BasePart (or Model with PrimaryPart) | none | Playground (server prompt; client swing) |
+| `Bouncy` | BasePart, an awning or mushroom | `Power` number (studs/s up, default 90) | Playground (client) |
+| `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
+| `Updraft` | BasePart volume (not collidable), a wind column | `Power` number (studs/s up, default 60) | Playground (client) |
+| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
+| `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
+| `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
+| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis); also the attribute `Hover = true` for world QA | HubFx (client) |
+| `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
+| `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
+| `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
+| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -21,11 +44,12 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 
 Numbers live in `src/shared/WorldClock.luau`.
 
-- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `{ clockTime, isNight }` for `elapsed = now - CycleStart`.
+- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
 - **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
-- `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm; half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
+- `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
+- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (7.5) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
@@ -33,14 +57,15 @@ Numbers live in `src/shared/WorldClock.luau`.
 
 Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 
-- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 4 s between forges.
-- Trigger: the server sets `Forger` (display name) and `ForgeUntil`, then sends `Forge.Begin` to the player: `(anvil: BasePart, beats: { number })`, three server times (start + 1.4, + 2.4, + 3.2 s). The client draws a closing ring for each beat with `workspace:GetServerTimeNow()`.
-- `Forge.Strike` (client to server): no arguments, 6 per second. The server times the strike itself (`GetServerTimeNow()` minus the player's `GetNetworkPing()`), matches it to the next unmatched beat and grades it: Perfect within 0.10 s, Good within 0.25 s, else Miss. It sends `Forge.Spark` to all: `(anvil: BasePart, grade: string)`. Extra strikes are ignored.
-- Result 0.7 s after the last beat: `Forge.roll(rng, perfects, goods, pity)` picks the rarity and a base; `Mutations.roll(rng, WorldClock.conditions())` may add a mutation. `Forge.Result` to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay`, tinted by rarity, over the anvil for 6 s; Epic or better, or any mutation, also shows a toast to the whole server.
-- Rarity weights: Common 56, Uncommon 26, Rare 12, Epic 5, Legendary 1. Each Perfect multiplies Rare-and-up weights by +25%, each Good by +10%. Pity: the 10th forge in a row without Epic-or-better is at least Epic (counted per player per server, reset on Epic+).
+- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges.
+- Trigger: the server sets `Forger` (display name) and `ForgeUntil`, then sends `Forge.Begin` to the player: `(anvil: BasePart, beats: { number }, pityLeft: number)`, three server times from `Forge.beats(rng)`: the first at start + 1.2 to 1.6 s, then two gaps of 0.6 to 1.0 s. `pityLeft` is the number of forges before the guaranteed one (`PITY - 1 - pity`, at least 0); 0 means this forge is guaranteed Epic or better. Pity counts forges in a row below Epic and resets on Epic or better. The client draws a closing ring for each beat with `workspace:GetServerTimeNow()`.
+- `Forge.Strike` (client to server): no arguments, 6 per second. The server times the strike itself (`GetServerTimeNow()` minus the player's `GetNetworkPing()`), first counts every beat whose Good window has fully passed as a Miss (each sends its own `Forge.Spark`), then matches the strike to the next beat and grades it: Perfect within 0.10 s, Good within 0.25 s, else Miss. It sends `Forge.Spark` to all: `(anvil: BasePart, grade: string)`. Extra strikes are ignored. Each Perfect raises Rare-and-up weights by 40% (Good: 10%).
+- `Forge.Cancel` (server to that player): `(anvil: BasePart)`, when a session ends without a result (out of range, died, respawned, left, anvil removed). The server clears `Forger` and `ForgeUntil`. A respawn (new Character) ends the session.
+- Result 0.7 s after the last beat: `Forge.roll(rng, perfects, goods, pity)` picks the rarity and a base; `Mutations.roll(rng, WorldClock.conditions())` may add a mutation. `Forge.Result` to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay`, tinted by rarity, over the anvil for 6 s; Legendary or better, or a mutation on Rare or better, also shows a toast to the whole server (Epic already gets the stage show for everyone nearby).
+- Rarity weights: Common 56, Uncommon 26, Rare 12, Epic 5, Legendary 1. Each Perfect multiplies Rare-and-up weights by +40%, each Good by +10% (at most 3 each). Pity: the 10th forge in a row without Epic-or-better is at least Epic (counted per player per server, reset on Epic+).
 - Mutations: Night "Moonlit" 10%, Rain "Tide-kissed" 15%, Storm "Storm-touched" 20%, Fog "Veiled" 15%, Starfall "Starforged" 35%. Rarest condition rolls first; the first hit wins. Monster drops will use the same `Mutations.roll`.
 - Cancel without a result: the player leaves, their character dies or is removed, or they are more than 14 studs away when the result is due.
-- A cheater can at most time every strike perfectly (+75% on Rare-and-up weights); the server ignores everything else they send.
+- A cheater can at most time every strike perfectly (+120% on Rare-and-up weights); the server ignores everything else they send.
 
 ## Market (client only)
 
@@ -51,11 +76,216 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 
 - Dummies carry `TrainingDummy` and `Enemy`, so omivie's ported Combat (old repo: targets are Models with a Humanoid, tag `Enemy`; damage lowers `Humanoid.Health`; statuses go in the `Statuses` attribute as a comma list) hits them with no change on either side.
 - Server: MaxHealth 5000, the Dead state disabled, health refilled after 4 s without damage or when it drops under 10%. Writes `Dps` (damage in the last 5 s divided by 5) and `LastHitAt`.
-- Counter dummy (`Counter = true`): while a player is within 30 studs, every 6 s it sets `TelegraphAt = now + 1.2` and `TelegraphRadius = 10`; at that time every character within the radius takes 12 damage through `Combat.enemyHit(dummy, character, 12)` when the server system `Combat` exists, else `Humanoid:TakeDamage(12)`. A player inside the circle at the windup and outside at the strike, or whose hit Combat reports as avoided, gets `TrainingYard.Dodged` (server to that player): `(kind: string)`, `"Dodge"` or `"Parry"`.
+- Counter dummy (`Counter = true`): while a player is within 30 studs, every 6 s (start to start) it sets `TelegraphAt = now + 1.2` and `TelegraphRadius = 10`; at that time every character within the radius takes 12 damage through `Combat.enemyHit(dummy, character, 12)` when the server system `Combat` exists, else `Humanoid:TakeDamage(12)`; the hit never takes a player below 25% of MaxHealth (damage is cut to fit, skipped if nothing is left). Dummy parts have no network owner. A player inside the circle at the windup and outside at the strike and still alive, or whose hit Combat reports as avoided, gets `TrainingYard.Dodged` (server to that player): `(kind: string)`, `"Dodge"` or `"Parry"`.
 - Client: a billboard over each dummy (DPS, status chips from `Statuses`), damage numbers from its health drops, the red ground circle that fills until `TelegraphAt`, and a "Dodged!" or "Parried!" popup.
 - Element props (`ElementSource`): brazier Pyro, water trough Hydro, lightning rod Electro. Their effect on fighters is Combat's job after the port; until then they are visual, and rods are struck during Storm.
 - Gate: until omivie's Combat is ported, players have no attack, so only the counter dummy and the visuals work in normal play.
 
 ## Intro (client)
 
-On every join (no saves yet, so no "seen it" flag): about 7 s. The camera falls from `IntroCamera` Step 1 into the open book at Step 2, a white page flash, then Step 3 shows the vista; one Narrator line types out; a Skip button ends it at once. Control returns to the player at the vista spawn.
+On every join (no saves yet, so no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Find the Forge to the west, then cross the bridge north" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on a spawn pad: within 120 studs of the `Hub` Waystone the camera looks at a point 6 studs above it (the arches and the Book above the dais in frame), with the zoom pinned to 10 for 0.2 s (a longer zoom at that pitch would put the Custom camera under the plaza); elsewhere it keeps the character's facing.
+
+## Shared moments (2026-12-13)
+
+The four "everyone sees it" moments the owner chose for the hub. All session-only.
+
+### Forge stage (Forge, server and client)
+
+- The anvil stands on a two-step stone dais (r 9 and 6) in the forecourt so a crowd can gather round and watch (world build, no code).
+- Every client, not only the forger, sees an Epic-or-better result: the light pillar, an ink burst and gold motes at the anvil, and hears a bell toll from the anvil (3D). The camera shakes only within 30 studs of the anvil. The forger still gets the rarity climb first.
+- A mutation adds a ring of particles in the mutation's colour around the floating display.
+- Sound: an anvil strike on every Perfect or Good spark, a dull strike on a Miss, a short rising stinger for the forger during the climb.
+
+### Finest this server (Forge server, Finest client)
+
+- The server keeps this server's three best forges: higher rarity rank first; at equal rank one with a mutation first; then the earlier one (the first to forge it keeps the place). `Forge.better(a, b)` in `src/shared/Forge.luau` decides, with a spec.
+- After each result it writes `ItemName`, `Rarity`, `Mutation`, `Forger` on the `FinestPlinth` whose `Place` matches (1 to 3). Entries stay when their forger leaves; they reset with the server.
+- Client: each plinth shows the item floating (the `ForgeDisplay` tinted by rarity) and a label with the name, rarity, mutation and forger. A new first place (not the state at join) toasts "Finest this server" with the item and forger.
+
+### Starfall (new server system and client system)
+
+- While `Weather` is `Starfall`: the first star falls 20 s after it starts, then every 90 to 150 s. The server picks a random `StarLanding` (not the last one; if none, a point within 40 studs of the `WeatherCentre`) and sends `Starfall.Fall` to all: `(position: Vector3, landsAt: number, label: string)`, `landsAt = now + 4`.
+- At `landsAt` the server places a shard (tag `StarShard`, anchored, no collision) with a ProximityPrompt "Take a star shard" (hold 0.5 s, distance 10). It lasts 60 s. Each player takes at most one shard per star and holds at most one at a time: the server checks the character is alive and within 12 studs, and refuses with a reason otherwise. Taking sets the Player attribute `StarShard = true` (server).
+- `Starfall.Taken` (server to that player): `(ok: boolean, message: string)`.
+- Forge server: when a result is due and the forger has `StarShard`, the mutation is `Starforged` and the attribute is cleared. A cancelled forge keeps the shard. The shard is lost when the player leaves.
+- Client: a toast "A star is falling" naming the label; a tall light beam at the landing point during the 4 s warning (visible from the Spawn Terrace); a streak from the sky to the point; a flash, particles and an impact sound on landing; a shake within 60 studs; a glow on every `StarShard`; a small chip "Star shard: your next forge is Starforged" while the player holds one.
+- Debug (Studio only): `DebugWeather = "Starfall"` already starts the weather.
+- A cheater can only take a shard when near one; a shard only changes the mutation, never the rarity.
+
+### Photo spot (PhotoSpot client) and the dawn and dusk bell (Ambience client)
+
+- Each `PhotoSpot` gets a client ProximityPrompt "Take a photo" (distance 8). Photo mode hides every other ScreenGui of the player and the core UI (restoring exactly what was on before), shows a book-page border and a caption ("Day N · <weather> · <Label>", N counted from `CycleStart`), and plays a shutter sound. It ends when the character moves more than 2 studs or the small close button is pressed. The player keeps control of the camera.
+- At dusk (18:30) and dawn (6:00) every client hears three bell tolls (2D, quiet), and the `NightGlow` lights switch on at dusk (off at dawn) in a wave spreading from the `WeatherCentre`, about 40 studs per second.
+
+### Sounds (client)
+
+`src/client/Sounds.luau`: `Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)` plays one sound with the Audio API (AudioPlayer to an AudioEmitter in 3D, or to an AudioDeviceOutput in 2D) and cleans up. Names: `Anvil`, `AnvilMiss`, `Reveal`, `Bell`, `StarFall`, `StarImpact`, `ShardTake`, `Shutter`, `Rumble`, `Boing`, `Splash`. A name with no id plays nothing.
+
+`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
+
+## Map secrets and play (2026-12-13)
+
+The four map ideas the owner chose. All session-only. A player's blessing for the forge is one Player attribute `ForgeBlessing` (a mutation id) set by the server; `StarShard` stays as it is.
+
+### FogPaths (server and client): the ghost bridge
+
+- Server: every `FogBridge` part has CanCollide true only while `Weather` is `Fog`, false otherwise (set at start and on every change).
+- Client: the parts fade in over 3 s to `RevealTransparency` when Fog starts and out when it ends, and flicker during the last 10 s before `WeatherEndsAt`, so nobody is surprised (the chasm below has water and a way back, no death).
+- `FogShrine` gets a server ProximityPrompt "Light the veil candle" (hold 1 s, distance 10). The server checks: Weather is Fog, character alive and within 12 studs, no `ForgeBlessing` and no `StarShard` already held. Then `ForgeBlessing = "Veiled"` and `FogPaths.Blessed` (server to that player): `(ok: boolean, message: string)`.
+- Forge server: at the result, `StarShard` first (Starforged), else a `ForgeBlessing` string sets that mutation and clears it.
+
+### Giant (server and client): the sleeping giant's omens
+
+- Server: every 180 to 360 s writes workspace attributes `GiantStir` (`"Hand"`, `"Head"` or `"Breath"`) and `GiantStirAt` (server time, now + 2), so every client sees the same stir at the same moment.
+- Client: at `GiantStirAt` plays that stir on the tagged parts, locally with TweenService on the pivot: Hand, the fingers curl up to 6 degrees and back over 4 s; Head, a 3 degree turn and back over 6 s; Breath, the head and hands rise 0.5 studs and settle over 5 s. Plus a low rumble (`Sounds` "Rumble") and a tiny camera shake for players within 300 studs.
+- The eyes (`GiantEye`) open (fade in, a cold glow with a PointLight) while `Weather` is `Storm` or `Starfall`, and shut when it ends.
+
+### Playground (server and client)
+
+- `BigBell`: server ProximityPrompt "Ring the bell" (distance 10); one ring per 8 s for the whole server; per player at most one per 8 s. `Playground.Bell` (server to all): `(bell: BasePart, by: string)`. Clients swing the bell locally and play `Sounds` "Bell" at it.
+- `Bouncy`: when the local character touches one, the client sets its vertical velocity to `Power` (0.4 s cooldown, a small squash of the part locally, `Sounds` "Boing").
+- `Zipline`: client ProximityPrompt "Ride" (distance 8); the local character travels from the part to `EndAt` along a slight sag at 60 studs/s and is released at the end with its forward speed; Jump drops off early. The character is client-owned, so no server step.
+- `Updraft`: while the local character's root is inside the part's box, the client keeps its vertical speed at least `Power`, so it rides to the top and pops out; wind streaks rise through the box. Used for the gorge (fallers ride back to the rim) and the wind column to the watchtower top.
+- Splash: when the local character enters water falling faster than 60 studs/s, a splash burst and `Sounds` "Splash" at the point (visible to that player; good for clips).
+
+### Secrets (server and client): the runes and the sundial
+
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- At 7 of 7: Player attribute `RuneAura = true`.
+- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 17 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
+- A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
+
+## Waystones (2026-12-13): GTA-style fast travel
+
+Blockout prototype. Unlocks last for this session only (no saving). Friends are Roblox friends and Party members in this server; there is no in-game party system.
+
+### Shared data (`src/shared/Waystones.luau`, checked by `Waystones.spec.luau`)
+
+- Timings in seconds: `ASCENT` (three stepped rises), `PAN` (the aerial pan with a cloud wipe), `DESCENT` (three stepped drops), `SHIELD` (spawn shield after arrival). The server moves the character at `ASCENT + PAN / 2`, the middle of the cloud wipe.
+- Rules: `USE_RANGE` (studs from a stone to open it or travel from it), `COOLDOWN` (seconds between trips), `COMBAT_LOCK` (seconds after taking damage before a trip is allowed).
+- `Waystones.refusal(state): string?` is pure. It returns why a trip is refused, or nil. The state holds the target id, the player's unlocked set, the stone they stand at and its distance, now, the last trip, the last damage, alive and travelling.
+
+### Server (`src/server/Systems/Waystones`)
+
+- Each `Waystone` gets a server ProximityPrompt ("Waystone" / its `Label`, hold 0.3 s, distance 10).
+- Triggering the prompt checks that the player is alive and within `USE_RANGE`, then unlocks the stone for the player. The first time, the server fires `Waystones.Unlocked` to that player: `(label: string)`.
+- It then fires `Waystones.Open` to the player: `(fromId: string, stones: { {id, label, unlocked, position} }, events: { string }, friends: { {name, nearId} })`.
+- `events` are short lines from world state:
+  - the weather (`workspace.Weather` when not Clear)
+  - a fallen star (any `StarShard`, named by its nearest stone)
+  - the giant stirring (`workspace.GiantStirAt` ahead)
+- `friends` are the players in the server who are Roblox friends of the player (`IsFriendsWith`, cached per pair) or share a non-empty `PartyId`. Each comes with the id of the stone nearest their character.
+- `Waystones.Travel` (client to server): `(targetId: string)`. The check accepts only a string of at most 40 characters that names an existing stone.
+- The handler then runs `refusal`. A trip is allowed only when:
+  - the target is unlocked and is not the stone the player stands at
+  - the player stands within `USE_RANGE` of a stone they have unlocked
+  - `COOLDOWN` has passed
+  - the player has taken no damage in `COMBAT_LOCK` (the server watches Humanoid health drops itself)
+  - the player is alive and not already travelling
+- A refusal fires `Waystones.Refused` `(reason: string)` to the player.
+- When a trip is accepted, the server picks the landing: the stone's `Landing`, moved at random up to `ARRIVAL_SPREAD` (5) studs sideways and up to half that outward from the stone, so a crowd does not stack; it keeps the plain `Landing` when the ground there is more than `ARRIVAL_STEP` (2) studs higher or lower. Then it:
+  1. sets Player attribute `Travelling = true`
+  2. anchors the HumanoidRootPart on the server, so the player cannot fall, move or be hit while frozen
+  3. starts `RequestStreamAroundAsync(landing)`
+  4. fires `Waystones.Go` to the player: `(targetId, from: Vector3, to: Vector3, startAt: number)` (server time)
+  5. fires `Waystones.Burst` to all: `(position, "Depart")`
+- At `startAt + ASCENT + PAN / 2`, the server raycasts down at the landing (only parts that collide, so the floating Book over the hub dais is not ground), pivots the character onto the ground facing away from the stone, and fires `Waystones.Burst` `(position, "Arrive")`.
+- At the end of `DESCENT`, the server unanchors the character, gives a ForceField and Player attribute `SpawnShield` (the server time it ends) for `SHIELD` seconds, and clears `Travelling`.
+- If the player dies or leaves mid-trip, the server cleans up at once.
+- Cheats:
+  - The client sends only the target id; everything else is server state.
+  - A teleport exploiter can stand next to stones to unlock them. That only saves walking (nothing is rewarded), so it is accepted.
+  - The combat lock stops players from using a trip to escape a fight.
+
+### Client (`src/client/Systems/Waystones`)
+
+- `Waystones.Open` shows a Theme panel, built for phone size first, with:
+  - the stones: unlocked ones are buttons, locked ones show "Undiscovered"
+  - the event lines
+  - the friends list: each name and the stone they are near
+- Choosing a stone fires `Waystones.Travel`.
+- `Waystones.Go` turns controls off and sets the camera to Scriptable, then plays three stages:
+  1. Ascent: three quick rises, each with a shake and a whoosh, as the atmosphere thickens, ending in a bird's-eye view.
+  2. Pan: high above, from the start to the target, with a cloud wipe that covers the screen at its middle. The move and the streaming happen behind it.
+  3. Descent: three drops, the last one behind the shoulder at the landing. Before the last drop, it waits for the character to be near the landing (at most 3 s more).
+- After the descent, the camera and controls come back. If the character is removed mid-trip, they come back at once.
+- `Waystones.Burst` plays a rune ring, a light beam and a 3D sound at the position, for clients whose camera is within 300 studs.
+
+## Frontier (2026-12-14): regions, week locks, dev bypass
+
+The open world is split into regions; regular players can only be in regions open this week. Data is `src/shared/Frontier.luau`, checked by `Frontier.spec.luau`.
+
+- Regions, as (x, z) seeds: `meadows` (72, -264), `solarian` (72, -2264), `sylvana` (-1342, -1678), `draconic` (1486, -1678), `cyber` (2072, -264), `noctis` (-1928, -264), `astral` (1486, 1150), `harbour` (-1342, 1150), `sea` (72, 1736). `regionAt(x, z)` is the region with the nearest seed (Voronoi), so borders are the bisectors between seeds.
+- Week: `CURRENT_WEEK` (1). A region is open when `opensWeek ~= nil and opensWeek <= week`: meadows week 1, cyber week 2, the rest not yet.
+- Dev rule (live servers): a player bypasses when their UserId is in `DEV_USER_IDS` or their highest role from `GroupService:GetRolesInGroupAsync(userId, DEV_GROUP_ID)` has a `Rank` of at least `DEV_MIN_RANK` (a failed call counts as not a dev). The server sets Player attribute `FrontierBypass` (bool); until the lookup returns it is nil and the player is checked like everyone else.
+- Studio rule: in Studio nobody bypasses, so playtests meet the barriers. `workspace` attribute `DebugFrontierOpen = true` opens every region for everyone (read on every check, and only in Studio, so a saved attribute never opens a live server).
+- Seals: a `FrontierSeal` part is in collision group `FrontierSeal`; its `CanCollide` is false when its `Region` is open (or `DebugFrontierOpen`), else true. Characters of bypassing players are in group `DevCharacter`, which does not collide with `FrontierSeal`. Each pass seal has `SealWing` parts beside it (also `FrontierSeal`, `ShowSign` false) out to where the bank buries the wall top (2026-12-15).
+- Pullback: every `CHECK_PERIOD` (1 s) the server checks each non-bypassing live character. In an open region it remembers the root CFrame. In a locked one it pivots the character to the last good CFrame (3 studs up) and zeroes the root velocity (with no last spot: the Landing of the `Hub` Waystone, else (0, 40, 178), also 3 studs up), then fires `Frontier.Blocked`.
+- `Frontier.Blocked` (server to client): `(regionId: string)`, at most once per `BLOCKED_COOLDOWN` (3 s) per player. The client shows the toast "Coming Soon: <region name>" with the region's line.
+- Haze (client): every 0.25 s, unless `FrontierBypass`, `lockedEdge(x, z, week)` gives the distance to the nearest border with a locked region. Within `WARN_DISTANCE` (150 studs), the `FrontierTint` ColorCorrectionEffect in Lighting tweens from white toward that region's tint and Saturation toward -0.2 as the distance goes to 0; it is neutral outside. Lighting.Atmosphere is not touched (Ambience owns it). In the same window a local veil part (300 × 120 × 4, invisible, no collide, query or touch; a SurfaceGui sheet on its player side fades out toward the top) stands 6 studs past the nearest point of that border, faces the player, follows them along it and takes the region's tint; its transparency goes from 1 to 0.45 as the distance goes to 0. So every reachable stretch of a locked border shows a barrier before the pullback, not only the passes with seals.
+- Signs (client): each `FrontierSeal` with `ShowSign` true and a locked region gets a BillboardGui (size in studs, MaxDistance 400) reading "COMING SOON" over the region name.
+- Cheats: there is no client request to abuse. A teleporting exploiter can stand in a locked region for at most `CHECK_PERIOD` before being pulled back.
+
+## Vistas and week areas (2026-12-14)
+
+- `Workspace.Map.Week1_MythWorld`, `Week2_CyberInfiltration`, `Week3_HybridConvergence`, `Week4_UnwrittenRift` are areas with `Owner` = `jackon-jn`. Content for a week goes in its area.
+- `<Week>.Vistas` holds the far landmarks, one per kingdom, built by `tools/world/place_vistas.luau` (run once in Edit): SolarianCitadel (north, scaled 1.6), CyberSpire with its skyline cluster (east, Week 2 area; parked in `ServerStorage.ParkedAreas` until Week 2, because the Week 1 hub is pure myth era: move the folder back to `Workspace.Map` when Week 2 opens, and re-running place_vistas rebuilds it), NoctisCastle (west), WorldTree (north-west), DraconicVolcano (north-east), AstralRift (south-east), HarbourLighthouse (south-west).
+- Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
+- Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent. Once a landmark has its kit mesh, its greybox parts move, hidden, into a child Folder `Impostor` (old transparency kept in the attribute `Transparency`), and Skyline draws those instead of the mesh.
+- Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.24 and Haze 1 from 08:00 to 15:30 (dawn, dusk and night are hazier), so the Citadel reads clearly from the spawn. The day keys are warm (sand-tinted ambient and haze, cream clouds), so the 1800s look never turns blue at midday. Weather overlays (Rain, Storm, Fog) still thicken it.
+
+## The Unwritten hub (2026-12-15)
+
+Replaces the first hub layout (the old pieces are in `ServerStorage.MapArchive.SpawnHubOld`, tags removed and listed in their `ArchivedTags` attribute). North is -Z: the gate opens onto the bridge over the gorge to the Wilds; south of the Sanctuary Archway a pine hill rises to a small overlook, reached by the SouthHill stair straight up from the archway (`StarLanding` "the overlook" is on it). The old town on the south cliff (Arrival Vista, DescentPath, cliff houses, spire, cascades) is archived in `ServerStorage.MapArchive.SpawnHubSouth`; the Lake playground and stair S14 up from the town stay. The old gorge parapet (PlazaRim) and stair S11 are archived too: the new wall and the Spawn Terrace stand there. Town floor: terrain at y = 2, x -200 to 200, z -78 to 125.
+
+Folders in `Workspace.Map.SpawnHub` (one per district; `tools/world/unwritten_greybox.luau` builds them and can be run again):
+
+| Folder | Holds | Centre (x, z) |
+|---|---|---|
+| `CentralAltar` | Archived 2026-12-15 by `gazebo_retheme.luau` (now `CenterSpawn`, below). Was: 3-tier round dais (r 30, 22, 14), gold channels, a low pedestal (`Readable` NarratorBook, the read prompt) under the floating open Narrator's Book (21 by 15, centre y 24, pages turned toward the Spawn Terrace, in a Persistent model because the intro falls into it), 4 water basins, lamp ring, plaza paving r 50, the hub `Waystone` (id `vista`, label "Narrator's Square") on the west edge at (-45, 0), landing at (-36, 0), `WeatherCentre` | 0, 0 |
+| `SpawnTerrace` | Archived 2026-12-15 by `hub_concept_match.luau`; its spawns and the Forge path inlay retired earlier (`gazebo_retheme.luau`). Was: round terrace r 28, top y 12, stairs toward the altar and a north stair down to the gold-inlaid Forge path (straight north along x -122 to the forecourt, the anvil in view the whole way), 3 SpawnLocations on gold rune rings facing 22 degrees east of north (the first frame holds the anvil, the Book and the gate), balustrade and side rails on both flights, signpost, waist-high map table (`Readable` TownMap), benches, planters | -135, 80 (old stair S11 archived) |
+| `TrainingGround` | fenced yard 70 x 50 (the west gate gap z 55-67 and the east gap z 78-90 line up with the shrine steps) with 3 dummies and the counter dummy, archery targets along the south fence, hay, weapon rack (`Readable` YardRack), Pyro brazier, Hydro trough, Electro lightning rod; Wind Shrine (3 tiers r 20, 14, 8, 4 monoliths 30 tall, floating crystal at y 34, both above the east wall, `Readable` WindShrine) | yard 105, 65; shrine 170, 95 |
+| `ForgeAndMarket` | 2-storey forge with chimney, forecourt with the anvil on a two-step dais (`ForgeAnvil`, in a Persistent model so the client always has it for Forge.Result), quench barrel, coal, weapon racks (`Readable` ForgeRack), the three `FinestPlinth`s and the racks either side of the Forge path, clear of the line to the anvil; four stalls on the west road (`MarketStall` + `Bouncy` awnings) | forge -155, -28; forecourt -125, -20 |
+| `InnAndCafe` | 2.5-storey inn with patio and sign, cafe pergola, the post and vault station (`Readable` Storage) | inn -60, -60; cafe -24, -62 |
+| `GuildHall` | 2-storey guild hall with porch and bell tower (the `BigBell` moves here), Book Club board (`Readable` BookClub), library square with five Ledger statues and the quest board (`Readable` QuestBoard) | hall 140, -20; library 60, -55 |
+| `FortifiedGates` | Archived 2026-12-15 by `hub_concept_match.luau` (the concept image has no walls). Was: gatehouse with open doors at (0, -80), crenellated walls with catwalks along z -80 and x +-202 (one stair up to the north catwalk east of the gatehouse, x 28-47), round towers at the corners and every 100 studs; five kingdom banners on the gatehouse's town face; two posterns in the north wall (x 60 and 156) over the old stairs down to the riverside dock | |
+| `LandscapingAndProps` | roads, the Sanctuary Archway (0, 126) between the two waterfall rills, the event bulletin (`Readable` Bulletin) at (-10, 66) since 2026-12-15, the Memory Book (`Readable` MemoryBook) beside the Forge path at the foot of the north stair, well and garden, trees and lamps. Archived 2026-12-15 by `hub_concept_match.luau`: the Bloodline ring (five crystals, no roll), the storyteller stage with its banner, the Club Court (183, -24: paving, a stone and four blank banner poles) and the five crystal clusters by the south road | |
+
+Lamps and windows carry `NightGlow`. Floating pieces carry `Hover = true`. The three `IntroCamera` parts are in a Persistent model too.
+
+Later passes, each run once in Edit through Studio MCP, in this order (each one refuses to run a second time):
+- `unwritten_clear_south.luau`: archives the old town on the south cliff into `MapArchive.SpawnHubSouth`.
+- `unwritten_south_hill.luau`, `unwritten_south_reshape.luau`, `unwritten_south_corridor.luau`: turn the cleared terraces into one pine hill with the SouthHill stair and overlook behind the Sanctuary Archway, then lay back the banks either side of the stair.
+- `unwritten_match_refs.luau` (place version 195): matches the owner's concept sheet. Terracotta roofs, per-trade awning colours (Provisioner red/tan, Alchemist blue/white, Curio green/white), the Wind Shrine crystal as a cube on its corner, golden Book pages with ink lines and six floating pages, the two-storey stone and timber forge (`ForgeFrame`; the round ForgePavilion and Hearth kits go to `MapArchive.SpawnHubRefs`), 429 terrain cells of lawn between the streets, the cafe's herbs, potions, brick oven and pot (`InnAndCafe.CafeDress`), a round arch in the gatehouse (`FortifiedGates.GateArch`, opening still 20 wide and clear to y 12), and neon spawn runes. Sets `RefsMatched`.
+- `unwritten_refs_pass2.luau` (place version 196): second pass after a reviewer compared captures with the concept images. Grey stone walls (every Cashmere limestone part of `FortifiedGates`); collidable wooden catwalks with a rail on the town side of every wall segment except the one the wall stair climbs (`FortifiedGates.Catwalks`, deck top at the coping, y 16.6), braces and posts as trim, and two arrow slits per wall face (`FortifiedGates.ArrowSlits`). The club banners move 2.5 west to clear the east catwalk. A fountain on the altar's top tier (`CentralAltar.Fountain`: non-colliding water, a collidable rim at radius 11.6, lily pads, a spray from the pedestal). The forge's south wall goes to `MapArchive.SpawnHubRefs2`; three timber posts and a beam hold the open front, the furnace mouth gets a warm light, and the chimney gets smoke. Sets `RefsPass2`.
+- `gazebo_retheme.luau` (2026-12-15, the owner's gazebo concept image): the altar becomes `CenterSpawn`: plaza paving r 52, a four-step marble dais (top y 6.2), six columns under twin crossing gold arches, blue banners, four braziers at 16, -16, 164 and 196 degrees on r 33, the Book raised to centre y about 58 with two spinning rune rings and eight floating pages, and a hovering grimoire on an octagonal pedestal at the centre, which is now the hub `Waystone` (landing (0, 6.3, 9), inside the colonnade). Six rune spawn pads (`SpawnPads`, tag `SpawnPad`, a marker no code reads) on r 42 hold the SpawnLocations, each facing the centre; the Spawn Terrace spawns retire. A gold `ForgeGuideLine` runs from the north-west pad along the West Road (z -21) to the forge forecourt. West (`WestDistrict`): enchanting pedestal and anvil sign at the forge, potion shop, the bulletin board on the front avenue. East (`EastDistrict`): cooking shop, guild crest and lanterns, archery targets in the training yard. `WorldMapKiosk` front-right at (20, 58): its table is a `Readable` with the page `WorldMap`, built from the Frontier regions (open now, opening soon, still sealed). `Landmarks` is renamed `BackgroundVista`. Replaced pieces go to `MapArchive.SpawnHubGazebo`; greybox pieces a kit will replace carry `KitPlanned`. Sets `GazeboRetheme`. After review (Gate 1): the Book's parts are not queryable; a gold `GuideRing` (r 47, 2 wide) touches every pad and meets the 2-wide `ForgeGuideLine`; the old terrace inlay is archived; the anvil, bottle and roast signs hang 3x size flat on the walls facing the plaza; the pedestal and grimoire are 1.5x (grimoire centre y 15.8, gold cover); the bulletin board stands at (-10, 66) beside the front avenue.
+- `vista_upgrade.luau` (2026-12-15): `BackgroundVista` gets a waterfall from the white castle (`CitadelFalls`), smoke and glow on the volcano (`VolcanoFx`), gold leaves on the World Tree and floating rocks round it (`WorldTreeIsles`, static). Sets `VistaUpgrade`.
+- `swap_gazebo.luau` (2026-12-15, Phase 2 after Gate 1): every `KitPlanned` greybox becomes its GazeboKit or DistrictPropsKit mesh. The dais steps and the kiosk base and table stay as invisible colliders (the table keeps `Readable` WorldMap), and those meshes are dressing (no collide, query or touch), so landings and feet meet the same shapes. The grimoire `Cover` stays as the invisible hub `Waystone` with the mesh inside its model, and that model is Persistent like every Waystone model; the rune rings and pads keep their models and `Hover`/`Pulse`; six banners hang outward, one per column; the pads lose the light pillar for rising gold motes and a soft camera-facing gold beam, and their SpawnLocations sit on the pad top (y 3.0). The enchant crystal keeps its hover, sparks and light, the cauldron its steam; the cooking-shop smoke sits on the chimney. 18 `Bush_A` replace the hedges; the guide ring and forge line turn flat bright gold. Replaced parts go to `ServerStorage.GreyboxBackup.GazeboHub`. Sets `KitSwap`. After Gate 2, `vista_upgrade.luau` widens the castle waterfall to 140 studs (56 read as a thin line from the plaza). The Waystone prompt reach is 12 studs (was 10), since the grimoire hovers about 6.6 studs above a standing player; `USE_RANGE` stays 14.
+- `hub_concept_match.luau` (2026-12-15, the owner's "Aevrathos" concept image: "clean up the old leftover modules and make it like the picture"): archives what the image does not have into `ServerStorage.MapArchive.HubConceptMatch` (each piece keeps `From` and its tags in `ArchivedTags`; nothing is deleted): `FortifiedGates`, `SpawnTerrace`, the beacon towers at the bridge's north end, the old book-stack tower in `BackgroundVista`, the gold dome over the gazebo, and the storyteller stage, Club Court, Bloodline ring and crystal clusters from `LandscapingAndProps`. Builds two crossing stone arches with gold trim over the gazebo (`CenterSpawn.Gazebo.StoneArches`), stone pedestals under the four braziers, and a gothic grey stone Book Tower across the gorge at (-300, -800) (`BackgroundVista.BookTower`, scaled 1.3, about 450 tall, `Skyline`, lit windows with `NightGlow`, a gate with statues and stairs); trees and grass in its footprint are archived too. Restyles the forge (stone ground floor, slate roof), the cooking shop roof (red clay) and the road cobbles (lighter warm stone), and recolours the ridge impostors (near ones green, far ones blue-grey). Sets `ConceptMatch`. The tower stands no nearer because the Wilds wolf den is at its foot.
+- `hub_green_hills.luau` (2026-12-15): the mountains you see from the hub are terrain (the `Ridges` models only hold impostors for low graphics). In the meadows region plus a 300-stud band past each border on the hub side, every Rock, Slate, Snow or Glacier voxel that shows (cliff sides too) becomes Grass where the slope is under 4 (about 76 degrees) and Rock where it is steeper: green hills with grey cliffs, as in the image. Only materials change, not shapes; a second run changes nothing. The terrain before it is in Gameeee place version 206. Far ridges inside other regions keep their snow.
+- `rune_ground.luau` (2026-12-15): sets every `HiddenRune` that floats more than 2 studs above the ground down onto it (keeps x, z and rotation, sinks 0.5). Runes 2 (-36, 318) and 3 (-80, 105) stood on the archived south overlook and descent path and were out of prompt range from any ground. Safe to run again.
+
+### Readables (server and client)
+
+Pages live in `src/shared/Readables.luau` (`Readables.PAGES[page] = { action, title, lines, grant? }`), checked by `Readables.spec.luau`: every page has an action of 1 to 24 characters, a title and 1 to 8 lines; `grant`, when set, is one of `Readables.GRANTS`.
+- Server: for every `Readable` part (now and added later) it makes a ProximityPrompt (`ActionText` = action, `ObjectText` = title, range 10, no line of sight). On `Triggered` it checks the player's character is within 14 studs of the part; a page with `grant` then sets that player attribute to true (session only).
+- Client: when its own player triggers a `Readable` prompt, it shows the page as a parchment panel (Theme tokens) with a Close button; walking more than 16 studs away closes it.
+- Wind Shrine hook for omivie: page `WindShrine` grants `ShrineWindSlash`. The ability itself is not built here; omivie's ability code reads that attribute.
+
+## World QA (2026-12-14)
+
+`tools/world/qa_scan.luau` checks the map against the four world rules. Run it in Edit through Studio MCP (`require(game.ServerStorage.WorldTools.qa_scan:Clone())`; the local Rojo project syncs `tools/world` into `ServerStorage.WorldTools`, and it is never shipped). Fixes only move, trim, grow or archive to `ServerStorage.MapArchive.QA` with `QaFrom` (and `QaWhy`), never delete.
+
+- `coplanar` / `fixCoplanar`: flush faces that z-fight. A face pointing down is left only when it rests on something (`resting`: a part right under it, or the face is set into terrain); a hanging one is trimmed or grown like the rest.
+- `grounding` / `fixGrounding`: props floating or sunk; grounded by raycast and tilted to the surface normal where the kind leans.
+- `clearance` / `relocate`, `roadside`: solid props too close together or inside a road's clear zone. A small hard prop (lamp, brazier, statue) also counts when it splits a paved walk, leaving less than a lane of open ground on both sides.
+- `floating(root, maxSize)`: loose parts and models up to `maxSize` studs that touch nothing and hang more than 0.5 studs over the ground. A `Hover = true` attribute (on the item or an ancestor) marks intended floaters.
+- `invisible` / `fixInvisible`: collidable parts with Transparency >= 0.9 (not `...Collider` meshes) whose top stands more than 1.5 studs above the visible ground: invisible walls and floors. Art with CanQuery off over its collider counts as ground; leaves and water do not.
+- `bindings(tags)`: tag counts and every ProximityPrompt on a BasePart, Attachment or Model with a PrimaryPart. Run it in Play too, for prompts made at runtime.
+- A kit that skins hidden colliders (an ore node over its `IronOre` part, a training dummy over its body parts) is measured on the ground under them. Yard pieces set on paving on purpose carry `OnPaving = true` (`dress_b4` sets it) and count for `roadside` only when they split a walk. Ruin, arena and castle structures (`Arch`, `ArenaWall`, `ArenaPillar`, `CurtainWall`, `Gatehouse`, `Watchtower`) are report-only and left out of `clearance`: the greybox layout sets their spacing. One standing more than 3 studs into a slope reads `noground`, since the ray starts inside terrain.
+- Kit kinds that `ground_hub.luau` places (waystones, pylons, tents, stalls, forge, yard props) are measured from just above their base, so a roof, lintel or awning is never read as their ground; nature props are still read from their top. `holds` names a kit that stands under another at its centre (the hearth under the forge pavilion), and the rays pass through it. `ground_hub` reads a tent at its two canvas edges and a plinth at its whole rim, and adds no footing under 0.25 studs.
+- State on 2026-12-15 (place version 165, after the Wilds swap: `tools/world/swap_wilds_rest.luau` puts tents, crates and campfires in the seven pass camps, banners, cover and boulders in the arena, an oak, a ruin arch, storm rods and fallen columns in the secrets, elements and RuinSkirmish, `RuneStone_A` menhirs (runes cut dark) round a flat boulder in the P2 standing stones, and gives every footing its pylon's or waystone's stone with terrain banked to under 1 stud of its top; 119 greybox parts in `ServerStorage.GreyboxBackup.WildsRest`): grounding 1211 of 1226 ok (two upright oaks on a slope read steep, as before; 12 arena and Castle Gate walls and an arena pillar read `noground` and stand 0.4 to 46 studs into the slope); roadside 0 at gaps 0, 1 and 2; clearance 1 at gap 1 (the hidden chest, as before); floating 0; coplanar 34 pairs, all resting; invisible 1 (`VaultDoor`, as before); bindings 0 issues over 31 tags, 19 prompts in Play. Fixed on the way: a tree moved off two ore nodes, a fallen column off the RuinSkirmish road, the Vista training dummy 1.5 studs off a planter, the hidden `FlankRock` archived (the boulder mesh over it collides). PC at quality level 10 in Play: all six B2 views hold 60 FPS (16.7 to 16.8 ms a frame, worst 19 to 23 ms) at 0.78M to 1.92M triangles and 663 to 1105 draw calls.
+- State on 2026-12-15 (place version 160, after B4 dressing: `tools/world/dress_b4.luau` paints the cobble road through the Castle Gate and puts 139 kit pieces in `DressingB4` folders at the forge apron, the Giant's Rest arena wall, the gate and the seven pass approaches; rocks and grass lean with the ground up to 35 degrees): grounding 1091 of 1093 ok (two upright oaks on a slope read steep); roadside 0 at gaps 0, 1 and 2; clearance 1 at gap 1 (a hidden chest on a pillar top 12.5 studs from an oak below it); floating 0; coplanar 34 pairs, all resting; invisible 1 (the Elements `VaultDoor` collider, covered exactly by its 10 x 12 x 3 kit mesh); bindings 0 issues over 25 tags, 19 prompts in Play. Pathfinding from the spawn reaches all 9 Waystones and the hub side of all 8 seals. Paths also go round 6 of the 7 pass seals over the mountain flanks (and round the Castle Gate's west curtain into the open first stretch of Pass_NE); the server pulls a player standing in a locked region back to their last good spot (checked at the Solarian and Draconic sides). Spawn view: 531k triangles, 645 draw calls; the dressing adds 4k to 15k triangles and 0 to 18 draw calls where it stands.
+- State on 2026-12-15 (place version 144, all 946 kit models): grounding 936 of 936 ok; clearance 0 and roadside 0 at gaps 0, 1 and 2; floating 0; coplanar 40 pairs, all resting; invisible 0 (the four stall awning colliders are named `AwningCollider`); bindings 0 issues over the 23 tags the code reads (`StarShard` is 0 in Edit: it spawns at runtime).
+- State on 2026-12-15 (place version 130): coplanar 40 pairs, all resting; grounding 889 of 890 ok (one steep reed clump); clearance 0, roadside 0, floating 0, invisible 0, bindings 0 issues; pathfinding from the spawn reaches all 9 Waystones and the hub side of all 8 seals at agent radius 2 and 4. The free wing ends (Pass_NW north, Pass_N west) end in terrain rock above the wall top, so no route goes round them; the only crossings left are where the bank buries the wall top.
+- State on 2026-12-14 (place version 113): coplanar 0 (86 downward faces left), grounding 0 float or sunk, clearance 0, roadside 0, invisible 0, bindings 0 issues (server 19 prompts, client 25). Pathfinding from the spawn reaches all 9 Waystones and the hub side of all 8 FrontierSeals; the ridge trail reaches the `RuneDoor`, and the secret overlook only once the door opens.
