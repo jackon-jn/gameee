@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -47,10 +48,11 @@ local confirmText: TextLabel
 local confirmId = ""
 local items: { Item } = {}
 local zoneRects: { [string]: { frame: Frame, label: TextLabel, zone: any } } = {}
-local stoneMarks: { { id: string, button: TextButton, label: TextLabel } } = {}
+local stoneMarks: { { id: string, dot: Frame, label: TextLabel } } = {}
 local arrow: Frame
 local golem: TextLabel
 local tabs: { [string]: TextButton } = {}
+local closeButton: TextButton
 local layer = OVER
 local center = Vector2.zero
 local scale = 0.05
@@ -112,8 +114,8 @@ local function paint()
 	end
 	for _, mark in stoneMarks do
 		local open = unlocked(mark.id)
-		mark.button.BackgroundColor3 = if open then Theme.GOLD else Theme.MUTED
-		mark.button.BackgroundTransparency = if open then 0 else 0.55
+		mark.dot.BackgroundColor3 = if open then Theme.GOLD else Theme.MUTED
+		mark.dot.BackgroundTransparency = if open then 0 else 0.55
 		mark.label.TextTransparency = if open then 0 else 1
 	end
 end
@@ -131,7 +133,13 @@ local function setOpen(open: boolean)
 	gui.Enabled = open
 	closeContext.Enabled = open
 	confirm.Visible = false
+	if not open and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
+		GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
+	end
 	if open then
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = closeButton
+		end
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		layer = if root and root:IsA("BasePart") and root.Position.Y < WorldLayout.UNDER_Y / 2 then UNDER else OVER
 		scale = 0
@@ -187,6 +195,7 @@ end
 local function build()
 	gui = Theme.screen("WorldMap", 30)
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- keep the buttons off notches and Roblox's own buttons
 	gui.Enabled = false
 	view = Instance.new("Frame")
 	view.Name = "View"
@@ -282,15 +291,24 @@ local function build()
 	end
 
 	for _, stone in WorldLayout.WAYSTONES do
-		local button = Instance.new("TextButton")
+		local button = Instance.new("TextButton") -- invisible 44 px touch target around the 22 px stone
 		button.AnchorPoint = Vector2.new(0.5, 0.5)
-		button.Size = UDim2.fromOffset(22, 22)
+		button.Size = UDim2.fromOffset(44, 44)
 		button.Text = ""
+		button.BackgroundTransparency = 1
+		button.AutoButtonColor = false
 		button.BorderSizePixel = 0
 		button.ZIndex = 140
-		Theme.corner(button, 11)
-		Theme.stroke(button, INK, 2, 0)
-		Icons.image(button, Icons.WAYSTONE, INK).ZIndex = 141
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 0.5)
+		dot.Size = UDim2.fromOffset(22, 22)
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 140
+		Theme.corner(dot, 11)
+		Theme.stroke(dot, INK, 2, 0)
+		Icons.image(dot, Icons.WAYSTONE, INK).ZIndex = 141
+		dot.Parent = button
 		local label = tag(button, stone.label, 14)
 		button.Activated:Connect(function()
 			if unlocked(stone.id) then
@@ -299,7 +317,7 @@ local function build()
 				confirm.Visible = true
 			end
 		end)
-		table.insert(stoneMarks, { id = stone.id, button = button, label = label })
+		table.insert(stoneMarks, { id = stone.id, dot = dot, label = label })
 		addItem({ frame = button, wx = stone.at.X, wz = stone.at.Y, layer = stone.layer })
 	end
 
@@ -337,23 +355,30 @@ local function build()
 	-- Top bar: layer tabs and close.
 	local bar = Instance.new("Frame")
 	bar.BackgroundTransparency = 1
-	bar.Size = UDim2.new(1, 0, 0, 52)
+	bar.Size = UDim2.fromScale(1, 0.14)
 	bar.ZIndex = 200
 	bar.Parent = gui
+	local barMin = Instance.new("UISizeConstraint")
+	barMin.MinSize = Vector2.new(0, 56)
+	barMin.Parent = bar
 	local tabRow = Instance.new("Frame")
 	tabRow.BackgroundTransparency = 1
-	tabRow.AnchorPoint = Vector2.new(0.5, 0)
-	tabRow.Position = UDim2.new(0.5, 0, 0, 6)
-	tabRow.Size = UDim2.fromOffset(260, 44)
+	tabRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	tabRow.Position = UDim2.fromScale(0.5, 0.5)
+	tabRow.Size = UDim2.fromScale(0.36, 0.8)
 	tabRow.ZIndex = 200
 	tabRow.Parent = bar
+	local tabBounds = Instance.new("UISizeConstraint")
+	tabBounds.MinSize = Vector2.new(240, 44)
+	tabBounds.MaxSize = Vector2.new(340, 60)
+	tabBounds.Parent = tabRow
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
-	row.Padding = UDim.new(0, 8)
+	row.Padding = UDim.new(0.04, 0)
 	row.Parent = tabRow
 	for _, name in { OVER, UNDER } do
 		local tab = Theme.button(tabRow, name, 16)
-		tab.Size = UDim2.fromOffset(126, 44)
+		tab.Size = UDim2.fromScale(0.48, 1)
 		tab.ZIndex = 200
 		tab.Activated:Connect(function()
 			layer = name
@@ -365,31 +390,46 @@ local function build()
 		tabs[name] = tab
 	end
 	local close = Theme.button(bar, "Close", 16)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -10, 0, 6)
-	close.Size = UDim2.fromOffset(84, 44)
+	close.AnchorPoint = Vector2.new(1, 0.5)
+	close.Position = UDim2.fromScale(0.98, 0.5)
+	close.Size = UDim2.fromScale(0.13, 0.8)
 	close.ZIndex = 200
+	local closeBounds = Instance.new("UISizeConstraint")
+	closeBounds.MinSize = Vector2.new(84, 44)
+	closeBounds.MaxSize = Vector2.new(120, 60)
+	closeBounds.Parent = close
+	closeButton = close
 	close.Activated:Connect(function()
 		setOpen(false)
 	end)
 
 	hint = Theme.label(gui, "", { size = 14, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center })
 	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.Position = UDim2.new(0.5, 0, 1, -8)
-	hint.Size = UDim2.new(0.9, 0, 0, 22)
+	hint.Position = UDim2.fromScale(0.5, 0.99)
+	hint.Size = UDim2.fromScale(0.9, 0.07)
+	local hintMin = Instance.new("UISizeConstraint")
+	hintMin.MinSize = Vector2.new(0, 22)
+	hintMin.Parent = hint
 	hint.ZIndex = 200
 
-	local credit = Theme.label(gui, Icons.CREDIT, { size = 11, color = Theme.PARCHMENT })
+	local credit = Theme.label(gui, Icons.CREDIT, { size = 12, color = Theme.PARCHMENT })
 	credit.AnchorPoint = Vector2.new(0, 1)
-	credit.Position = UDim2.new(0, 10, 1, -32) -- above the centred hint line, clear of it on phones
-	credit.Size = UDim2.fromOffset(330, 16)
+	credit.Position = UDim2.fromScale(0.01, 0.92) -- above the centred hint line, clear of it on phones
+	credit.Size = UDim2.fromScale(0.6, 0.08)
+	local creditMin = Instance.new("UISizeConstraint")
+	creditMin.MinSize = Vector2.new(0, 16)
+	creditMin.Parent = credit
 	credit.TextTransparency = 0.35
 	credit.ZIndex = 200
 
 	confirm = Theme.panel(gui, "Confirm")
 	confirm.AnchorPoint = Vector2.new(0.5, 0.5)
 	confirm.Position = UDim2.fromScale(0.5, 0.5)
-	confirm.Size = UDim2.fromOffset(300, 120)
+	confirm.Size = UDim2.fromScale(0.5, 0.4)
+	local confirmBounds = Instance.new("UISizeConstraint")
+	confirmBounds.MinSize = Vector2.new(260, 140)
+	confirmBounds.MaxSize = Vector2.new(420, 190)
+	confirmBounds.Parent = confirm
 	confirm.BackgroundTransparency = 0.05
 	confirm.ZIndex = 300
 	confirm.Visible = false
@@ -398,12 +438,12 @@ local function build()
 		"",
 		{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	confirmText.Position = UDim2.fromOffset(10, 10)
-	confirmText.Size = UDim2.new(1, -20, 0, 44)
+	confirmText.Position = UDim2.fromScale(0.05, 0.08)
+	confirmText.Size = UDim2.fromScale(0.9, 0.42)
 	confirmText.ZIndex = 301
 	local go = Theme.button(confirm, "Travel", 18)
-	go.Position = UDim2.new(0, 14, 1, -54)
-	go.Size = UDim2.new(0.5, -21, 0, 44)
+	go.Position = UDim2.fromScale(0.05, 0.58)
+	go.Size = UDim2.fromScale(0.43, 0.34)
 	go.ZIndex = 301
 	go.Activated:Connect(function()
 		local id = confirmId
@@ -412,8 +452,8 @@ local function build()
 		Net.fireServer("Waystones.Travel", id, true)
 	end)
 	local stay = Theme.button(confirm, "Cancel", 18)
-	stay.Position = UDim2.new(0.5, 7, 1, -54)
-	stay.Size = UDim2.new(0.5, -21, 0, 44)
+	stay.Position = UDim2.fromScale(0.52, 0.58)
+	stay.Size = UDim2.fromScale(0.43, 0.34)
 	stay.ZIndex = 301
 	stay.Activated:Connect(function()
 		confirm.Visible = false
@@ -442,7 +482,7 @@ local function live()
 	else
 		arrow.Visible = false
 	end
-	local pos = workspace:GetAttribute("GolemPos")
+	local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the golem model is never read (it can stream out)
 	local at: Vector2? = if typeof(pos) == "Vector3"
 		then Vector2.new(pos.X, pos.Z)
 		elseif typeof(pos) == "Vector2" then pos

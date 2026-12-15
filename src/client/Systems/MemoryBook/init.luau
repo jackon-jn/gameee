@@ -1,6 +1,7 @@
 --!strict
 -- The Memory Book: a parchment book of everything the player has done, in chapters, opened with J (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -38,6 +39,22 @@ local nextButton: TextButton? = nil
 local closeContext: InputContext? = nil
 local toastLabel: TextLabel? = nil
 local toastTicket = 0
+local closeButton: TextButton? = nil
+
+-- Raises the smallest size a Theme label may shrink to, so scaled text stays readable on phones.
+local function minText(label: GuiObject, size: number)
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit then
+		limit.MinTextSize = size
+	end
+end
+
+-- Buttons sized by Scale never drop under a 44 px touch target.
+local function touchSize(button: GuiObject, minWidth: number)
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MinSize = Vector2.new(minWidth, 44)
+	bounds.Parent = button
+end
 
 local function rebuildPages()
 	pages = {}
@@ -102,7 +119,7 @@ local function pageFrame(parent: Instance, name: string, position: UDim2): Canva
 	page.BackgroundColor3 = PAPER
 	page.BorderSizePixel = 0
 	page.Position = position
-	page.Size = UDim2.fromScale(0.46, 0.88)
+	page.Size = UDim2.fromScale(0.46, 0.76)
 	Theme.corner(page, 3)
 	local shade = Instance.new("UIGradient") -- paper darkens toward the spine
 	shade.Color = ColorSequence.new(PAPER_DARK, PAPER)
@@ -115,6 +132,7 @@ end
 local function build()
 	local screen = Theme.screen("MemoryBook", 20)
 	screen.IgnoreGuiInset = true
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- keep the book off notches and Roblox's own buttons
 	screen.Enabled = false
 	local dim = Instance.new("Frame")
 	dim.Name = "Backdrop"
@@ -128,17 +146,20 @@ local function build()
 	cover.Name = "Cover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
-	cover.Size = UDim2.fromScale(0.86, 0.86)
+	cover.Size = UDim2.fromScale(0.96, 0.96)
+	local coverMax = Instance.new("UISizeConstraint") -- on desktop the book stops growing
+	coverMax.MaxSize = Vector2.new(1000, 590)
+	coverMax.Parent = cover
 	cover.BackgroundColor3 = Color3.fromRGB(46, 30, 22)
 	cover.BorderSizePixel = 0
 	Theme.corner(cover, 6)
 	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
 	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 1.55
+	ratio.AspectRatio = 1.7
 	ratio.Parent = cover
 	cover.Parent = dim
 
-	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.06))
+	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.04))
 	local icon = Icons.image(left, Icons.BOOK, INK)
 	icon.Position = UDim2.fromScale(0.5, 0.17)
 	icon.Size = UDim2.fromScale(0.24, 0.24)
@@ -149,6 +170,7 @@ local function build()
 	title.Size = UDim2.fromScale(0.86, 0.22)
 	title.TextScaled = true
 	title.TextStrokeTransparency = 1
+	minText(title, 14)
 	local rule = Instance.new("Frame")
 	rule.BackgroundColor3 = Theme.GOLD
 	rule.BorderSizePixel = 0
@@ -162,15 +184,17 @@ local function build()
 	count.Size = UDim2.fromScale(0.8, 0.14)
 	count.TextScaled = true
 	count.TextStrokeTransparency = 1
+	minText(count, 12)
 
-	local right = pageFrame(cover, "Right", UDim2.fromScale(0.51, 0.06))
+	local right = pageFrame(cover, "Right", UDim2.fromScale(0.51, 0.04))
 	for i = 1, PER_PAGE do
 		local row = Theme.label(right, "", { size = 19, color = INK })
-		row.Position = UDim2.fromScale(0.07, 0.05 + (i - 1) * 0.15)
-		row.Size = UDim2.fromScale(0.86, 0.13)
+		row.Position = UDim2.fromScale(0.07, 0.03 + (i - 1) * 0.19)
+		row.Size = UDim2.fromScale(0.86, 0.17)
 		row.TextScaled = true
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.TextStrokeTransparency = 1
+		minText(row, 12)
 		row.Visible = false
 		table.insert(rowLabels, row)
 	end
@@ -178,21 +202,25 @@ local function build()
 	local prev = Theme.button(cover, "< Back", 18)
 	prev.AnchorPoint = Vector2.new(0, 1)
 	prev.Position = UDim2.fromScale(0.05, 0.97)
-	prev.Size = UDim2.fromScale(0.14, 0.07)
+	prev.Size = UDim2.fromScale(0.18, 0.13)
+	touchSize(prev, 72)
 	prev.Activated:Connect(function()
 		flipTo(pageIndex - 1)
 	end)
 	local nxt = Theme.button(cover, "Next >", 18)
 	nxt.AnchorPoint = Vector2.new(1, 1)
 	nxt.Position = UDim2.fromScale(0.95, 0.97)
-	nxt.Size = UDim2.fromScale(0.14, 0.07)
+	nxt.Size = UDim2.fromScale(0.18, 0.13)
+	touchSize(nxt, 72)
 	nxt.Activated:Connect(function()
 		flipTo(pageIndex + 1)
 	end)
 	local close = Theme.button(cover, "Close", 18)
 	close.AnchorPoint = Vector2.new(0.5, 1)
 	close.Position = UDim2.fromScale(0.5, 0.97)
-	close.Size = UDim2.fromScale(0.14, 0.07)
+	close.Size = UDim2.fromScale(0.18, 0.13)
+	touchSize(close, 72)
+	closeButton = close
 	close.Activated:Connect(function()
 		MemoryBook.setOpen(false)
 	end)
@@ -219,8 +247,14 @@ function MemoryBook.setOpen(open: boolean)
 		Net.fireServer("MemoryBook.Open")
 		rebuildPages()
 		render()
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = closeButton
+		end
 	elseif gui then
 		gui.Enabled = false
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
+		end
 	end
 	if closeContext then
 		closeContext.Enabled = open
@@ -230,15 +264,17 @@ end
 local function toast(line: string)
 	if not toastLabel then
 		local screen = Theme.screen("MemoryBookToast", 6)
+		screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 		local label = Theme.label(
 			screen,
 			"",
 			{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
 		label.AnchorPoint = Vector2.new(0.5, 0)
-		label.Position = UDim2.new(0.5, 0, 0, 56)
-		label.Size = UDim2.fromScale(0.6, 0.06)
+		label.Position = UDim2.fromScale(0.5, 0.02)
+		label.Size = UDim2.fromScale(0.7, 0.1)
 		label.TextScaled = true
+		minText(label, 12)
 		label.TextTransparency = 1
 		toastLabel = label
 	end
