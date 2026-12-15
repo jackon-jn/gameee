@@ -19,41 +19,42 @@ Before the first new part: save a place version, then move `Map.SpawnHub`, `Map.
 
 Heights: hub plateau at y = 20; river at y = 4; meadows roll between y = 10 and y = 40. Walk speed 16 studs/s.
 
-### Spawn hub (centre at the origin, radius ~115)
+### Spawn hub (centre at the origin; v2 = place version 225)
+
+Coordinates are the ones in `tools/world/aev_layout.luau` (`L.POI`), the source of truth; this table is a summary. v2 shrank the flat plateau to `HUB_FLAT = 96` (v1 was 118 and read as a small hub on an empty plateau) and pulled every building in.
 
 | Piece | Position (x, z) | Notes |
 |---|---|---|
-| Gazebo + Narrator book + grimoire waystone | (0, 0) | 8 ivory columns on a 3-step round dais (r 13), gold entablature, two crossed gold arches, floating open book above, grimoire on a pedestal inside (`Waystone`, `Hub = true`), 4 blue World-Tree banners |
-| Spawn pads (6) | ring r = 24 | gold rune circles, light pillar, facing outward along the avenues |
-| Plaza | r = 40 | grey cobble, braziers at the 4 dais corners, hedge ring with gaps for the avenues |
-| South avenue + map kiosk | (0, 54) | kiosk faces the plaza; the avenue continues to the overlook |
-| South overlook | (0, 110) | balustrade over the valley cliff (hub's south edge), `PhotoSpot`; the intro camera sits here looking north |
-| West quarter: Forge | (-62, 16) | open-fronted timber forge, stone ground floor, slate roof, furnace, `ForgeAnvil`, enchanting pedestal (purple flame) |
-| West quarter: Potion shop | (-58, -30) | smaller timber shop, green bottle sign, `MarketStall` |
-| West quarter: Quest board | (-36, 50) | notice board on the south-west lawn, `Readable` |
-| East quarter: Tavern | (58, -20) | terracotta roof, roast sign, terrace tables, `MarketStall` |
-| East quarter: Guild hall | (80, 14) | biggest building, book-crest sign, stairs, `Readable` |
-| East quarter: Training yard | (50, 58) | fenced dirt yard 44 × 30, 3 `TrainingDummy`, 3 archery targets |
-| North-west: Book Tower | (-80, -190) | near landmark (~170 tall), stair, statues, warm door; door sealed for Week 1 (`FrontierSeal` + `Readable`) |
-| North-east gate + bridge | (60, -105) → (85, -140) | stone arch gate, signpost; bridge over the river: the one exit to the meadows |
-| Finest plinths (3) | west of the forge door | `FinestPlinth` 1-3 |
+| Gazebo + Narrator book + grimoire waystone | (0, 0) | 8 ivory columns on a round dais, gold entablature and crossed arches, floating open book, grimoire on a pedestal (`Waystone` Hub, landing (0, 19)), 4 blue World-Tree banners |
+| Spawn pads (6) | 3 × 2 grid at z = 25 and 34, south of the gazebo | every SpawnLocation faces north, so the first view is the gazebo with the book tower behind it (the concept's camera); `Frontier` FALLBACK_SPAWN is (0, 24, 19) |
+| Plaza | r = 40 | cobble, braziers, hedge ring with gaps for five avenues (`L.AVENUES`) |
+| Map kiosk | (0, 52) | on the south avenue, faces the plaza |
+| South overlook | (0, 88) | balustrade over the south cliff, `PhotoSpot`, intro camera looking north; the whole cliff top is fenced (the drop is a long swim back) |
+| West: Forge | (-60, 4) | open-fronted timber forge, `ForgeAnvil`, enchanting pedestal; Finest plinths 1-3 by its door |
+| West: Potion shop | (-48, -42) | `MarketStall` |
+| West: Quest board | (-36, 48) | `Readable` |
+| East: Tavern | (58, -36) | terracotta roof, terrace, `MarketStall` |
+| East: Guild hall | (70, 12) | biggest building, `Readable`, `BigBell` |
+| East: Training yard | (42, 58) | fenced yard, 3 `TrainingDummy`, archery targets |
+| Book Tower | (-14, -86) | right behind the gazebo on a raised terrace, as in the concept; door sealed for Week 1 (`FrontierSeal` + `Readable`) |
+| North-east gate + bridge | gate (40, -94); bridge (46, -108) → (80, -196) | the one exit to the meadows; a waymark at the bridge end |
 
-Walking times from a spawn pad: forge 4 s, tavern 4 s, guild 5 s, gate 6 s.
+Walking distances from the spawn grid (v2, measured): kiosk 22, gate 130, bridge end 240 studs.
 
 ### Central Meadows (Week 1)
 
 | POI | Position (x, z) | Role |
 |---|---|---|
-| River + bridge | z ≈ -130 | the threshold out of the hub |
-| Riverside farm | (230, -210) | red-roof farmhouses and a mill wheel (concept's right side) |
-| Hunter camp | (170, -380) | tents, campfire, racks, `Waystone` 2, quest spot |
-| Standing stones | (-160, -420) | rune circle, `HiddenRune` puzzle, curiosity bait off the path |
+| River + bridge | z ≈ -110 to -196 | the threshold out of the hub |
+| Riverside farm | (230, -240) | red-roof farmhouses and a mill wheel (concept's right side) |
+| Hunter camp | (170, -380) | tents, campfire, racks, `Waystone` Camp, quest spot |
+| Standing stones | (-160, -420) | rune circle, `HiddenRune` puzzle, `Waystone` Stones at (-120, -440) (v2: tag-driven, no code change) |
 | Watchtower ruin | (-250, -610) | climbable, `PhotoSpot` toward the volcano |
 | Crystal grove + ore | (300, -560) | crystal clusters, ore nodes |
-| Boss arena | (60, -760) | ruined ring colosseum in a hollow, flat floor 120 across, `Waystone` 3 outside its gate |
+| Boss arena | (60, -760) | ruined ring colosseum in a hollow, flat floor 120 across, `Waystone` Arena outside its gate (60, -640) |
 | Broken castle bridge | (260, -920) | `FrontierSeal` "Coming Soon": the castle beyond is Week 2 |
 
-Edges: west forest under twilight fog (`FrontierSeal` Noctis), east cliffs, south the hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
+Edges: walls of `FrontierSeal` parts on every side of the play box plus 4 sign seals where a road or view invites players out (v2); west forest under twilight fog, east cliffs, south the fenced hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
 
 ### Far landmarks (`Skyline`, Persistent)
 
@@ -61,7 +62,7 @@ Volcano (-1500, -1500) back-left · Book Tower near (above) · Castle on a cliff
 
 ## 4. Tags carried over (docs/MVP-SPEC.md)
 
-Every tag the code reads keeps a home: IntroCamera ×3 (overlook), ForgeAnvil, MarketStall ×2+, TrainingDummy+Enemy ×3, FinestPlinth ×3, Waystone ×3, Readable, FrontierSeal, Skyline, NightGlow (windows, lamps), PhotoSpot ×3, AmbientLoop, Hover/Pulse (book, rune pads), WeatherCentre, LightningRod (gate tower), StarLanding ×4, HiddenRune ×7 + RuneDoor, Bouncy (tavern awning), Updraft + Zipline (watchtower), BigBell (guild hall). Giant and FogBridge/FogShrine are dropped from Week 1 (their systems stay idle with no tagged parts).
+Every tag the code reads keeps a home: IntroCamera ×3 (overlook), ForgeAnvil, MarketStall ×2+, TrainingDummy+Enemy ×3, FinestPlinth ×3, Waystone ×4, Readable, FrontierSeal, Skyline, NightGlow (windows, lamps), PhotoSpot ×3, AmbientLoop, Hover/Pulse (book, rune pads), WeatherCentre, LightningRod (gate tower), StarLanding ×4, HiddenRune ×7 + RuneDoor, Bouncy (tavern awning), Updraft + Zipline (watchtower), BigBell (guild hall). Giant and FogBridge/FogShrine are dropped from Week 1 (their systems stay idle with no tagged parts).
 
 ## 5. Asset Factory (art/factory)
 
@@ -81,8 +82,14 @@ Rules: 1 unit = 1 stud; pivot at the base centre; footprint snaps to a 2-stud gr
 
 ## 6. Materials
 
-Master materials (the 11 in the directive) become **MaterialVariants** in MaterialService with tileable PBR maps, so every mesh, part and terrain patch shares them by name. Sources, in order: Roblox's own material generator in Studio (free, makes the variant in place) or CC0 maps (ambientCG, Poly Haven) uploaded as images. **Spike S1 passed (2026-12-15, Studio Play screenshots):** MaterialVariants made with Studio's `generate_material` (Aev_IvoryStone, 4 variants in `MaterialService.AssistantMaterials`, StudsPerTile 10) tile on Parts and on box-projected-UV MeshParts, and `Part.Color` tints them. No SurfaceAppearance fallback is needed for tiling materials.
+Master materials (the 11 in the directive) become **MaterialVariants** in MaterialService with tileable PBR maps, so every mesh, part and terrain patch shares them by name. Sources, in order: Roblox's own material generator in Studio (free, makes the variant in place) or CC0 maps (ambientCG, Poly Haven) uploaded as images. **Spike S1 passed (2026-12-15, Studio Play screenshots):** MaterialVariants made with Studio's `generate_material` (Aev_IvoryStone, 4 variants in `MaterialService.AssistantMaterials`, StudsPerTile 10) tile on Parts and on box-projected-UV MeshParts, and `Part.Color` tints them. No SurfaceAppearance fallback is needed for tiling materials. **Library built (place version 226):** 15 variants, listed with verdicts in PROPOSED_MATERIAL_GUIDE §10; `tools/world/aev_materials.luau` maps each mesh suffix to its material, variant and tint.
 
 ## 7. Order of work
 
 1. Archive the old map (§2). 2. Terrain + greybox of §3 with every tag (tools/world/aev_greybox.luau). 3. Three audits in parallel, synthesis, fixes, Fable Gate 1. 4. Spike S1, material library. 5. Factory lib + module families (stone/architecture, timber/houses, roofs, gazebo + hero props, nature). 6. Zone by zone: hub (terrain+light → buildings → props+foliage → VFX/SFX), then meadows, then far landmarks. 7. QA scan, playtests, Fable Gate 2, PR (merge only on the user's word).
+
+## 8. Tool notes learned while building v1-v2
+
+- Run world tools as `require(game.ServerStorage.WorldTools.<name>:Clone())`: Studio caches a required module across execute_luau calls, so a plain require runs the old code after Rojo syncs an edit.
+- Terrain written by `FillBlock` has its walkable surface about 2 studs above the block top; `aev_terrain` uses `LIFT = 2` so buildings stand on the ground rather than in it.
+- Rebuild order: `T.clear(); T.box(1,3); T.box(4,6); T.box(7,9); T.outer()`, then `aev_greybox`.

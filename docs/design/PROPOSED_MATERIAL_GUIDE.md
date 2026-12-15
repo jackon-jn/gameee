@@ -100,3 +100,29 @@ The Studio placement script today sets Material and Color from the suffix; it ne
 2. No visible tiling pattern at 40 studs; no shimmer at 120 studs.
 3. Colour is within the art bible palette after lighting, judged in the golden-hour setup.
 4. Memory and frame time on a phone-size test do not regress against the plain Roblox material.
+
+## 10. Built library (2026-12-15, in the Gameeee place, saved as version 226)
+
+All 15 were made with Studio's `generate_material` (prompts asked for "plain, no pattern" stylized PBR). Each sits in `MaterialService.AssistantMaterials["Material: <name>"]` with three alternates `<name>1..3`. The suffix mapping lives in `tools/world/aev_materials.luau`; a Studio read confirmed every variant it names exists with the expected BaseMaterial (29 looks, 0 problems).
+
+| Variant | BaseMaterial | Use | Verdict on the sample board |
+|---|---|---|---|
+| Aev_CarvedStone | Limestone | walls, steps; also plaza flagstones (suffix Paving, tint 215,205,190) | good |
+| Aev_IvoryStone | Limestone | gazebo, book tower (suffix WhiteStone) | acceptable: reads as grey brick |
+| Aev_WeatheredStone | Slate | foundations, ruins (DarkStone) | good, mossy |
+| Aev_CobblePaving | Cobblestone | roads (Cobble), StudsPerTile 18 on all four variants | good after SPT 18 (at 10 it read as small tiles); cold, tint 225,210,190 |
+| Aev_PathEarth | Ground | dirt yards and trails (Path) | acceptable: grey gravel, needs brown tint |
+| Aev_PlasterWall | Plaster | upper floors | acceptable: slightly yellow |
+| Aev_DarkTimber | WoodPlanks | timber frames, doors | good |
+| Aev_SlateRoof | RoofShingles | blue-grey roofs (Roof) | acceptable: light, tinted darker |
+| Aev_BlueRoofTiles | ClayRoofTiles | castle spires, accents | good |
+| Aev_TerracottaRoof | ClayRoofTiles | east quarter roofs (RoofRed) | good |
+| Aev_GoldTrim | Metal | trim under 10% of a piece | good |
+| Aev_IronPlain | Metal | anvil, straps, hinges | good |
+| Aev_BlueCloth | Fabric | banners, awnings (ClothBlue) | acceptable: bright, tinted darker |
+| Aev_RuneStone | Slate | pads and waystone faces only, at most about 2% of a frame | very saturated cyan |
+| Aev_MagicalCrystal | Glacier | crystal grove only | busy cyan facets |
+
+Rejected and regenerated as plain versions: Aev_RoyalBlueFabric (yellow lattice) -> Aev_BlueCloth, Aev_Iron (decorative swirls) -> Aev_IronPlain, Aev_AntiqueGold (floral relief) -> Aev_GoldTrim, Aev_DirtPath (too orange) -> Aev_PathEarth. The rejected folders were deleted. No ancient-paper variant was made: the book uses SmoothPlastic (suffix Paper).
+
+Not verified yet: the §9 checks at 10/40/120 studs under golden-hour lighting, the texture size `generate_material` produces, and mobile memory. The tints in `aev_materials.luau` are first guesses to be judged on the real kit meshes.
