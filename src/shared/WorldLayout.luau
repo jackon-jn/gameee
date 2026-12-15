@@ -190,13 +190,19 @@ W.RIVERS = {
 
 -- Dirt roads (width, polyline) joining the hub avenues to the villages and landmarks; no foliage grows on them.
 W.ROADS = {
-	{ width = 20, points = { V2(389, -389), P.hilltopShrine, V2(1300, -1300), V2(1800, -1700) } },
+	-- the royal causeway: straight up the castle's axis to its gate (south-west face), ramped onto the plateau
+	{ width = 20, points = { V2(389, -389), P.hilltopShrine, V2(1300, -1300), V2(1880, -1880) } },
 	{ width = 20, points = { V2(550, 0), P.templeRuins, V2(2000, 100), V2(3440, 0) } },
 	{ width = 18, points = { V2(2000, 100), V2(2400, 500), P.villageAshford } },
 	{ width = 20, points = { V2(0, 550), V2(0, 1100), P.sealCircleSouth, P.villageRiverbend } },
 	{ width = 20, points = { V2(-550, 0), V2(-1200, 200), P.villageMillbrook } },
 	{ width = 18, points = { V2(-1200, 200), V2(-1000, 600), P.wellHouse } },
 	{ width = 20, points = { V2(0, -560), V2(-300, -1200), P.villagePinehollow } },
+	-- Cinderhold road: from the west gate past the western seal circle to the landing of the obsidian bridge (560 from
+	-- the manor, toward the hub); the north road starts on the mesa above the hub's cliff, so it cannot be the way there
+	{ width = 20, points = { V2(-550, 0), P.sealCircleWest, P.cinderhold + V2(396, 396) } },
+	-- the Pilgrim Road west: Millbrook to the Noctis cathedrals, fording the Mossrun
+	{ width = 20, points = { P.villageMillbrook, V2(-3700, 556) } },
 } :: { { width: number, points: { Vector2 } } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
@@ -209,7 +215,8 @@ W.WAYSTONES = {
 	{ id = "HilltopShrine", label = "Hilltop Shrine", at = P.hilltopShrine, layer = "Overworld" },
 	{ id = "WellHouse", label = "Forest Well", at = P.wellHouse + V2(40, 0), layer = "Overworld" },
 	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },
-	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-260, 260), layer = "Overworld" },
+	-- at the foot of the causeway ramp, beside the road (the plateau edge on the axis is the road itself)
+	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-460, 340), layer = "Overworld" },
 	{ id = "Cinderhold", label = "Cinderhold Manor", at = P.cinderhold + V2(0, 560), layer = "Overworld" },
 	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-320, 0), layer = "Overworld" },
 	{ id = "Millbrook", label = "Millbrook", at = P.villageMillbrook, layer = "Overworld" },
