@@ -152,6 +152,7 @@ end
 local function groundAt(landing: Vector3): Vector3?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true -- ground is what a player can stand on, not the hovering Book over the hub dais
 	local excluded: { Instance } = {}
 	for _, other in Players:GetPlayers() do
 		if other.Character then

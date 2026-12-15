@@ -1,5 +1,7 @@
 --!strict
 -- Text pages for Readable world props (books, boards, shrine, racks) and the player attributes they may grant.
+local Frontier = require(script.Parent.Frontier)
+
 local Readables = {}
 
 export type Page = { action: string, title: string, lines: { string }, grant: string? }
@@ -98,5 +100,30 @@ Readables.PAGES = {
 		},
 	},
 } :: { [string]: Page }
+
+-- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one.
+local function worldMapLines(): { string }
+	local open, soon, sealed = {}, {}, {}
+	for _, region in Frontier.REGIONS do
+		if Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
+			table.insert(open, region.name)
+		elseif region.opensWeek then
+			table.insert(soon, `{region.name} (week {region.opensWeek})`)
+		else
+			table.insert(sealed, region.name)
+		end
+	end
+	local lines = { "The town stands at the heart of the continent." }
+	local function add(label: string, names: { string })
+		if #names > 0 then
+			table.insert(lines, label .. table.concat(names, ", ") .. ".")
+		end
+	end
+	add("Open now: ", open)
+	add("Opening soon: ", soon)
+	add("Still sealed: ", sealed)
+	return lines
+end
+Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
 
 return Readables

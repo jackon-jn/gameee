@@ -12,5 +12,9 @@ return function()
 		end
 		assert(page.grant == nil or Readables.GRANTS[page.grant], `{id} grant is a known grant`)
 	end
+	local map = table.concat(Readables.PAGES.WorldMap.lines, " ")
+	for _, region in require(script.Parent.Frontier).REGIONS do
+		assert(string.find(map, region.name, 1, true), `the World Map names {region.name}`)
+	end
 	assert(Readables.PAGES.WindShrine.grant == "ShrineWindSlash", "the Wind Shrine grants ShrineWindSlash")
 end

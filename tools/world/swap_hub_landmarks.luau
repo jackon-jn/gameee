@@ -86,7 +86,7 @@ end
 
 for _, l in
 	{
-		{ model = hub.Landmarks.BookTower, asset = "BookTower_A", at = Vector3.new(-680.77, 0, -1503.12) },
+		{ model = hub.BackgroundVista.BookTower, asset = "BookTower_A", at = Vector3.new(-680.77, 0, -1503.12) },
 		{
 			model = hub.Greybox_Expansion.Buildings.Crest_LibrarySpire,
 			asset = "LibrarySpire_A",
