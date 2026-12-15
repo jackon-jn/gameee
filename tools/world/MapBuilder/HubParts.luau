@@ -26,6 +26,7 @@ end
 function P.section(Kit: any, name: string): Folder
 	local f = Kit.folder(Kit.area("SpawnHub", "jackon-jn"), name)
 	Kit.clear(f)
+	f:SetAttribute("SanctuaryLift", nil) -- rebuilt on flat ground: VillageLift has to lift it again
 	return f
 end
 
