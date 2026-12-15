@@ -241,7 +241,7 @@ local function showHint()
 	local screen = Theme.screen("ForgeHint", 10)
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Position = UDim2.new(0.5, 0, 1, -72)
+	panel.Position = UDim2.new(0.5, 0, 1, -84) -- above the touch button row (Theme.touchRowPosition)
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,

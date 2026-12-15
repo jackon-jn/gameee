@@ -205,6 +205,11 @@ function MemoryBook.setOpen(open: boolean)
 	if open == isOpen then
 		return
 	end
+	if open then
+		Theme.claimPanel(function()
+			MemoryBook.setOpen(false)
+		end)
+	end
 	isOpen = open
 	if open then
 		if not gui then
@@ -297,13 +302,14 @@ local function makeButton()
 	end)
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		-- left of the Map button on desktop, above it on a phone
-		button.Position = if touch then UDim2.new(1, -16, 1, -236) else UDim2.new(1, -112, 1, -16)
+		-- left of the Map button on desktop and on touch
+		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
 		button.Text = if touch then "Book" else "Book (J)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
 	end
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 end
 
 function MemoryBook.start()

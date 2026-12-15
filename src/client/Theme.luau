@@ -125,6 +125,24 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	return button
 end
 
+-- Touch screens: a 56 px button in the bottom row just left of Roblox's jump button (70 px on screens whose short
+-- side is 500 or less, 120 px otherwise), clear of the top-right chips. Slot 0 sits next to the jump button.
+function Theme.touchRowPosition(slot: number): UDim2
+	local viewport = workspace.CurrentCamera.ViewportSize
+	local jumpLeft = if math.min(viewport.X, viewport.Y) <= 500 then 95 else 170
+	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
+end
+
+-- Full-screen panels (map, book) open one at a time: claiming one runs the close function of the one claimed before.
+local closeOpenPanel: (() -> ())? = nil
+function Theme.claimPanel(close: () -> ())
+	local previous = closeOpenPanel
+	closeOpenPanel = close
+	if previous then
+		previous()
+	end
+end
+
 -- Greys a button out and makes it inert (e.g. "Soon").
 function Theme.disable(button: TextButton)
 	button.Active = false

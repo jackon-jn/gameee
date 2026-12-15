@@ -122,6 +122,11 @@ local function setOpen(open: boolean)
 	if open == isOpen or not gui then
 		return
 	end
+	if open then
+		Theme.claimPanel(function()
+			setOpen(false)
+		end)
+	end
 	isOpen = open
 	gui.Enabled = open
 	closeContext.Enabled = open
@@ -498,7 +503,7 @@ local function makeButton()
 	end)
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Position = if touch then UDim2.new(1, -16, 1, -170) else UDim2.new(1, -16, 1, -16)
+		button.Position = if touch then Theme.touchRowPosition(0) else UDim2.new(1, -16, 1, -16)
 		button.Text = if touch then "Map" else "Map (M)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
 	end
@@ -509,6 +514,7 @@ local function makeButton()
 			updateHint()
 		end
 	end)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 end
 
 local function attachKiosk(inst: Instance)

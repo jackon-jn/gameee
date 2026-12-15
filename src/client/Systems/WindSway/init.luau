@@ -1,7 +1,8 @@
 --!strict
 -- Wind sway: MeshParts tagged WindSway within RANGE of the camera lean gently around their bottom centre, 30 times a
 -- second, moved in one BulkMoveTo. The resting pose is stored when a part is first seen and restored when it is out of
--- range; parts that stream in or out are handled by the tag signals. At most BUDGET parts move per step (round robin).
+-- range or over budget; parts that stream in or out are handled by the tag signals. At most BUDGET near parts sway per
+-- step, the first ones in set order.
 local RunService = game:GetService("RunService")
 
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -49,17 +50,17 @@ function WindSway.start()
 		local t = os.clock()
 		local parts: { BasePart } = {}
 		local frames: { CFrame } = {}
+		local swayed = 0
 		-- Distance checks are cheap, moves are not: scan every part, move at most BUDGET near ones per step.
 		for _, part in set.parts do
 			local base = rest[part]
 			if base and part.Anchored then
-				if (base.Position - origin).Magnitude <= RANGE then
-					if #parts < BUDGET then
-						swaying[part] = true
-						table.insert(parts, part)
-						table.insert(frames, pose(part, base, t))
-					end
-				elseif swaying[part] then
+				if swayed < BUDGET and (base.Position - origin).Magnitude <= RANGE then
+					swayed += 1
+					swaying[part] = true
+					table.insert(parts, part)
+					table.insert(frames, pose(part, base, t))
+				elseif swaying[part] then -- out of range, or near but past the budget: back to rest
 					swaying[part] = nil
 					table.insert(parts, part)
 					table.insert(frames, base)

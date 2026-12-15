@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Net = require(ReplicatedStorage.Shared.Net)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -62,8 +63,8 @@ local function bossFell(model: Model)
 	end
 	local mini = CollectionService:HasTag(model, "MiniBoss")
 	local at = model:GetPivot().Position
-	local label = model:GetAttribute("DisplayName")
-	local note = if type(label) == "string" then label else bossId
+	local spec = if mini then Bosses.MINI[bossId] else Bosses.GOLEM
+	local note = if spec then spec.name else bossId
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") and (root.Position - at).Magnitude <= Book.CREDIT_RANGE then
@@ -78,8 +79,13 @@ local function trackEnemy(inst: Instance)
 	end
 	local humanoid = inst:FindFirstChildOfClass("Humanoid") or inst:WaitForChild("Humanoid", 5)
 	if humanoid and humanoid:IsA("Humanoid") then
-		humanoid.Died:Once(function()
-			bossFell(inst)
+		-- Not Died: boss bodies are anchored, so their Humanoid never enters the Dead state (the boss systems poll Health).
+		local fell = false
+		humanoid.HealthChanged:Connect(function(health)
+			if health <= 0 and not fell then
+				fell = true
+				bossFell(inst)
+			end
 		end)
 	end
 end
@@ -97,8 +103,10 @@ local function errorLoop()
 							then thing.Position
 							elseif thing:IsA("Model") then thing:GetPivot().Position
 							else nil
-						if pos and (pos - root.Position).Magnitude <= Book.ERROR_RANGE then
-							record(player, "error:" .. thing.Name, thing.Name)
+						-- The tag sits on each anomaly's "Slab" part; the site's id is its AnomalyId.
+						local id = thing:GetAttribute("AnomalyId")
+						if type(id) == "string" and pos and (pos - root.Position).Magnitude <= Book.ERROR_RANGE then
+							record(player, "error:" .. id, (id:gsub("(%l)(%u)", "%1 %2")))
 						end
 					end
 				end
@@ -113,7 +121,11 @@ function MemoryBookSystem.start()
 			record(player, "zone:" .. id, zoneName(id))
 		end)
 		watchList(player, "WaystonesUnlocked", function(id)
-			record(player, "way:" .. id, id)
+			for _, stone in WorldLayout.WAYSTONES do
+				if stone.id == id and id ~= "Hub" then -- the hub stone is awake from the start
+					record(player, "way:" .. id, stone.label)
+				end
+			end
 		end)
 		local function readBlood()
 			local id = player:GetAttribute("Bloodline")

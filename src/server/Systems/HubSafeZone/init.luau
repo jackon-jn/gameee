@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local H = require(ReplicatedStorage.Shared.HubLayout)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 
 local HUB_SPEED = 24
 local OUTSIDE_SPEED = 16
@@ -13,7 +14,9 @@ local CHECK_GAP = 0.25 -- seconds between checks
 local HubSafeZone = {}
 
 local function speedAt(pos: Vector3): number
-	return if math.abs(pos.X) <= H.HALF and math.abs(pos.Z) <= H.HALF then HUB_SPEED else OUTSIDE_SPEED
+	-- The Starlight Abyss lies under part of the hub square: below half of UNDER_Y counts as underground.
+	local inHub = math.abs(pos.X) <= H.HALF and math.abs(pos.Z) <= H.HALF and pos.Y > WorldLayout.UNDER_Y / 2
+	return if inHub then HUB_SPEED else OUTSIDE_SPEED
 end
 
 function HubSafeZone.start()
