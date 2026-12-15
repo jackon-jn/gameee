@@ -1,0 +1,100 @@
+--!strict
+-- Gold and items, saved under the `Inventory` key (docs/MVP-SPEC.md "Inventory"). Other systems change them only
+-- through these functions with server-made amounts; the client never names an amount. The owner sees gold as the
+-- player attribute `Gold` and the item counts through `Inventory.Sync`.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerData)
+
+local MAX_GOLD = 1e9
+local MAX_STACK = 9999
+
+local Inventory = {}
+
+PlayerData.register("Inventory", { Gold = 0, Items = {} })
+Net.declare("Inventory.Sync")
+
+local function inv(player: Player): any
+	local data = PlayerData.get(player)
+	return if data then data.Inventory else nil
+end
+
+local function whole(n: number): boolean
+	return type(n) == "number" and n == n and n % 1 == 0 and n > 0 and n < math.huge
+end
+
+local function sync(player: Player, state: any)
+	player:SetAttribute("Gold", state.Gold)
+	Net.fire("Inventory.Sync", player, table.clone(state.Items))
+end
+
+function Inventory.gold(player: Player): number
+	local state = inv(player)
+	return if state then state.Gold else 0
+end
+
+function Inventory.addGold(player: Player, n: number): boolean
+	local state = inv(player)
+	if not state or not whole(n) then
+		return false
+	end
+	state.Gold = math.min(state.Gold + n, MAX_GOLD)
+	sync(player, state)
+	return true
+end
+
+-- Takes n gold if the player has it all; false (and nothing taken) otherwise.
+function Inventory.spendGold(player: Player, n: number): boolean
+	local state = inv(player)
+	if not state or not whole(n) or state.Gold < n then
+		return false
+	end
+	state.Gold -= n
+	sync(player, state)
+	return true
+end
+
+function Inventory.count(player: Player, itemId: string): number
+	local state = inv(player)
+	return if state then state.Items[itemId] or 0 else 0
+end
+
+-- Adds n of a known item; false if unknown, not loaded, or the stack would pass MAX_STACK.
+function Inventory.add(player: Player, itemId: string, n: number): boolean
+	local state = inv(player)
+	if not state or Items[itemId] == nil or not whole(n) then
+		return false
+	end
+	local have = state.Items[itemId] or 0
+	if have + n > MAX_STACK then
+		return false
+	end
+	state.Items[itemId] = have + n
+	sync(player, state)
+	return true
+end
+
+-- Removes n if the player has them all; false (and nothing removed) otherwise.
+function Inventory.remove(player: Player, itemId: string, n: number): boolean
+	local state = inv(player)
+	if not state or not whole(n) then
+		return false
+	end
+	local have = state.Items[itemId] or 0
+	if have < n then
+		return false
+	end
+	state.Items[itemId] = if have == n then nil else have - n
+	sync(player, state)
+	return true
+end
+
+function Inventory.start()
+	PlayerData.onLoaded(function(player, data)
+		sync(player, data.Inventory)
+	end)
+end
+
+return Inventory

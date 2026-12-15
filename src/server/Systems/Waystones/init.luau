@@ -106,10 +106,6 @@ local function eventLines(): { string }
 			table.insert(lines, string.format(STAR_RANGE_NOTE, nearestStoneLabel(shard.Position)))
 		end
 	end
-	local stirAt = workspace:GetAttribute("GiantStirAt")
-	if type(stirAt) == "number" and stirAt > workspace:GetServerTimeNow() then
-		table.insert(lines, "The giant is stirring")
-	end
 	return lines
 end
 

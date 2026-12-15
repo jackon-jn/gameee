@@ -1,0 +1,111 @@
+--!strict
+-- Open-world and underground anchors (docs/design/GRAND_HUB_PLAN.md). North = world -Z, east = +X. The overworld is
+-- 12,288 x 12,288 centred on the origin (hub at the centre, ground Y about 0); the underground layer sits at Y -600.
+-- Surface Y of an overworld point comes from the terrain, so POIs here are (x, z) only.
+local V2 = Vector2.new
+local V3 = Vector3.new
+
+local W = {}
+
+W.HALF = 6144
+W.PLAY_HALF = 5600 -- FrontierSeal lore barriers stand on this square; the future kingdoms lie beyond it
+W.UNDER_Y = -600
+W.DAWN_MEADOW_R = 1500 -- beginner safe meadow around the hub; the Golem never enters it
+
+W.POI = {
+	hilltopShrine = V2(760, -760),
+	castle = V2(1980, -1980), -- the White Royal Castle on its cliff, 2,800 NE
+	greatWaterfall = V2(1840, -2160),
+	volcanicManor = V2(-2400, -2400), -- NW lava chasms, obsidian bridges
+	worldTree = V2(3800, 0), -- the Golden World Tree, 1,200+ tall, sky islands around its crown
+	wellHouse = V2(-900, 900), -- in the SW forest; its elevator drops to the Starlight Abyss
+	villageMillbrook = V2(-1900, 500), -- windmill
+	villageRiverbend = V2(1300, 1700), -- waterwheel
+	villagePinehollow = V2(-600, -2000),
+	villageAshford = V2(2700, 900),
+	templeRuins = V2(1300, -500), -- overgrown temple, sealing-circle arena (mini-boss)
+	sealCircleWest = V2(-1400, -1000),
+	sealCircleSouth = V2(700, 1600),
+	catacombs = V2(-1700, -300), -- behind a golden seal gate
+	crystalMineGate = V2(1900, -900), -- behind a golden seal gate
+	trapRuinsWest = V2(-1100, -500), -- trap chests and obelisks
+	trapRuinsEast = V2(1500, 500),
+}
+
+-- Underground pockets: floor centre and size (x, z); floor Y and ceiling Y.
+W.UNDER = {
+	starlightAbyss = { c = V2(-900, 900), size = V2(1600, 1600), floorY = -600, ceilY = -420 },
+	amethystMine = { c = V2(2200, 1800), size = V2(500, 500), floorY = -600, ceilY = -500 },
+	crimsonMire = { c = V2(-2600, -1800), size = V2(500, 500), floorY = -600, ceilY = -500 },
+}
+
+-- Colossal Stone Golem: a closed patrol loop outside the Dawn Meadow, walked at `speed` studs/s.
+W.GOLEM = {
+	speed = 14,
+	circuit = {
+		V2(1900, 0),
+		V2(1500, -1300),
+		V2(0, -2000),
+		V2(-1500, -1300),
+		V2(-1900, 0),
+		V2(-1400, 1400),
+		V2(0, 2000),
+		V2(1400, 1400),
+	},
+}
+
+-- Roaming mini-bosses (hidden from the map): home point and roam radius.
+W.MINIBOSSES = {
+	{ id = "Thornmaw", home = V2(-2100, -1200), roam = 260 },
+	{ id = "Ashen Warden", home = V2(300, -2700), roam = 260 },
+	{ id = "Mirefang", home = V2(2300, 2200), roam = 260 },
+}
+
+-- Zones named on discovery (ZoneDiscovery) and labelled on the map once found. Boxes are min/max corners; the first
+-- box that contains the player wins, so small zones come before the big ones around them.
+export type Zone = { id: string, name: string, layer: string, min: Vector3, max: Vector3, safe: boolean }
+local function zone(
+	id: string,
+	name: string,
+	layer: string,
+	c: Vector2,
+	half: number,
+	y0: number,
+	y1: number,
+	safe: boolean
+): Zone
+	return {
+		id = id,
+		name = name,
+		layer = layer,
+		min = V3(c.X - half, y0, c.Y - half),
+		max = V3(c.X + half, y1, c.Y + half),
+		safe = safe,
+	}
+end
+local P, U = W.POI, W.UNDER
+W.ZONES = {
+	zone("Hub", "Aevrathos Spawn", "Overworld", V2(0, 0), 550, -60, 1400, true),
+	zone("StarlightAbyss", "Starlight Abyss", "Underground", U.starlightAbyss.c, 800, -700, -380, false),
+	zone("AmethystMine", "Amethyst Hollow", "Underground", U.amethystMine.c, 250, -700, -460, false),
+	zone("CrimsonMire", "Crimson Mire", "Underground", U.crimsonMire.c, 250, -700, -460, false),
+	zone("HilltopShrine", "Hilltop Shrine", "Overworld", P.hilltopShrine, 120, -100, 900, false),
+	zone("Castle", "White Royal Castle", "Overworld", P.castle, 420, -100, 1400, false),
+	zone("VolcanicManor", "Volcanic Manor", "Overworld", P.volcanicManor, 420, -200, 1400, false),
+	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
+	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
+	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),
+	zone("Riverbend", "Riverbend", "Overworld", P.villageRiverbend, 220, -100, 900, false),
+	zone("Pinehollow", "Pinehollow", "Overworld", P.villagePinehollow, 220, -100, 900, false),
+	zone("Ashford", "Ashford", "Overworld", P.villageAshford, 220, -100, 900, false),
+	zone("TempleRuins", "Overgrown Temple", "Overworld", P.templeRuins, 200, -100, 900, false),
+	zone("Catacombs", "Sealed Catacombs", "Overworld", P.catacombs, 150, -300, 900, false),
+	zone("CrystalMineGate", "Crystal Mine Gate", "Overworld", P.crystalMineGate, 150, -300, 900, false),
+	zone("DawnMeadow", "Dawn Meadow", "Overworld", V2(0, 0), W.DAWN_MEADOW_R, -100, 1400, true),
+	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
+}
+
+-- Frontier lore barriers: the future kingdom beyond each side of the play square (ids from Frontier.REGIONS).
+W.FRONTIER = { north = "solarian", east = "cyber", south = "sea", west = "noctis" }
+
+return W
