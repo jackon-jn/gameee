@@ -26,7 +26,7 @@ Coordinates are the ones in `tools/world/aev_layout.luau` (`L.POI`), the source 
 | Piece | Position (x, z) | Notes |
 |---|---|---|
 | Gazebo + Narrator book + grimoire waystone | (0, 0) | 8 ivory columns on a round dais, gold entablature and crossed arches, floating open book, grimoire on a pedestal (`Waystone` Hub, landing (0, 19)), 4 blue World-Tree banners |
-| Spawn pads (6) | 3 × 2 grid at z = 25 and 34, south of the gazebo | every SpawnLocation faces north, so the first view is the gazebo with the book tower behind it (the concept's camera); `Frontier` FALLBACK_SPAWN is (0, 24, 19) |
+| Spawn pads (6) | 2 × 3 block at x = 6, 15 and z = 24, 33, 42, south-east of the gazebo (Gate 1: from x ≤ 3 the columns hid the gate) | every SpawnLocation faces north, so the first view is the gazebo with the book tower behind it (the concept's camera); `Frontier` FALLBACK_SPAWN is (0, 24, 19) |
 | Plaza | r = 40 | cobble, braziers, hedge ring with gaps for five avenues (`L.AVENUES`) |
 | Map kiosk | (0, 52) | on the south avenue, faces the plaza |
 | South overlook | (0, 88) | balustrade over the south cliff, `PhotoSpot`, intro camera looking north; the whole cliff top is fenced (the drop is a long swim back) |
@@ -54,7 +54,7 @@ Walking distances from the spawn grid (v2, measured): kiosk 22, gate 130, bridge
 | Boss arena | (60, -760) | ruined ring colosseum in a hollow, flat floor 120 across, `Waystone` Arena outside its gate (60, -640) |
 | Broken castle bridge | (260, -920) | `FrontierSeal` "Coming Soon": the castle beyond is Week 2 |
 
-Edges: walls of `FrontierSeal` parts on every side of the play box plus 4 sign seals where a road or view invites players out (v2); west forest under twilight fog, east cliffs, south the fenced hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
+Edges (Gate 1, v230): `L.WALLS` in aev_layout, 14 invisible 12-thick `FrontierSeal` segments 240 tall: west x = -310 (meadows) and -215 (hub island), south z = 222, north z = -960 for x ≥ -60 and -810 west of it, east 30 studs past the river centreline so the water behind the broken-bridge seal ends at the wall; plus 6 `ShowSign` seals (`L.SIGNS`). The NE avenue runs (21, -37) → (37, -84) on the bearing gate → castle, and no tree stands within 20 of (38, -84) → (80, -196); west forest under twilight fog, east cliffs, south the fenced hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
 
 ### Far landmarks (`Skyline`, Persistent)
 
@@ -87,6 +87,19 @@ Master materials (the 11 in the directive) become **MaterialVariants** in Materi
 ## 7. Order of work
 
 1. Archive the old map (§2). 2. Terrain + greybox of §3 with every tag (tools/world/aev_greybox.luau). 3. Three audits in parallel, synthesis, fixes, Fable Gate 1. 4. Spike S1, material library. 5. Factory lib + module families (stone/architecture, timber/houses, roofs, gazebo + hero props, nature). 6. Zone by zone: hub (terrain+light → buildings → props+foliage → VFX/SFX), then meadows, then far landmarks. 7. QA scan, playtests, Fable Gate 2, PR (merge only on the user's word).
+
+## 7a. Fable Gate 1 (2026-12-15)
+
+Verdict FAIL (narrow), two must-fixes, both fixed and re-measured in Studio on place version 230:
+
+| Pass criterion | Measured |
+|---|---|
+| Gate visible from every pad's handover camera (≥ 5/7 samples) | 6, 6, 7, 6, 6, 5 of 7 (raycasts, 102° view); every pad clear of other parts |
+| Castle seen through the gate from the avenue start | 21 of 26 castle parts unblocked from (21, 25, -37); screenshot shows it framed in the opening |
+| ≤ 20 % of walkable land inside the walls > 150 studs from a POI or road | 10.4 % (226 of 2178 cells, 16-stud grid) |
+| No walkable land behind a seal | behind the broken-bridge seal only river water up to the east wall, land beyond it is outside; no far-bank land along any wall |
+
+Done with them: four encounter clearings kept free of trees (`L.CLEARINGS`), the intro hint and the readable now name the north-east gate, a hedge gap toward the training yard. Left for the art pass: a tall marker at the hunter camp (170, -380); a POI on the stones spur (20, -380); a skyline landmark at (0, 450) for the south overlook; colour separation between the book tower and the gazebo; a ~30-stud ruined pier at (264, -920); the back-row pads sit on the plaza's grass edge.
 
 ## 8. Tool notes learned while building v1-v2
 

@@ -21,6 +21,7 @@ local LOOKS: { [string]: Look } = {
 	WhiteStone = look(M.Limestone, "Aev_IvoryStone", C(248, 244, 232)), -- gazebo, book tower
 	Rune = look(M.Slate, "Aev_RuneStone", C(255, 255, 255)), -- accent only: pads, waystone faces
 	Crystal = look(M.Glacier, "Aev_MagicalCrystal", C(255, 255, 255)), -- crystal grove only
+	Marble = look(M.Marble, nil, C(238, 232, 218)), -- smooth ivory columns and trims (IvoryStone reads as bricks)
 	-- houses
 	Plaster = look(M.Plaster, "Aev_PlasterWall", C(242, 238, 232)),
 	Timber = look(M.WoodPlanks, "Aev_DarkTimber", C(235, 225, 215)),
@@ -44,7 +45,8 @@ local LOOKS: { [string]: Look } = {
 	Grass = look(M.Grass, nil, C(110, 160, 70)),
 	Rock = look(M.Rock, nil, C(128, 124, 116)),
 	Water = look(M.Glass, nil, C(70, 150, 170)),
-	Glow = look(M.Neon, nil, C(255, 196, 110)),
+	Glow = look(M.Neon, nil, C(255, 196, 110)), -- flames, lantern cores: lit day and night
+	Glass = look(M.SmoothPlastic, nil, C(64, 56, 48)), -- window panes: dark by day, NightGlow turns them warm
 	Lava = look(M.Neon, nil, C(255, 100, 30)),
 	Paper = look(M.SmoothPlastic, nil, C(245, 236, 212)),
 }

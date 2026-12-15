@@ -48,7 +48,7 @@ L.ROADS = {
 -- Hub avenues (cobble), drawn from the plaza edge.
 L.AVENUES = {
 	{ V(0, 40), V(0, 90) }, -- south to the kiosk and the overlook
-	{ V(26, -34), V(38, -84) }, -- north-east to the gate
+	{ V(21, -37), V(37, -84) }, -- north-east to the gate, on the bearing gate -> castle so the castle shows through it
 	{ V(-6, -40), V(-11, -56) }, -- north to the book tower stairs
 	{ V(-40, 0), V(-46, 3) }, -- west to the forge
 	{ V(40, 0), V(48, 4) }, -- east to the guild hall
@@ -82,6 +82,42 @@ L.POI = {
 	volcano = V(-1500, -1500),
 	worldTree = V(1400, -1300),
 }
+
+-- Walk limits (Gate 1, 2026-12-15: the old 900 x 1320 box left half the land empty). Each line is the centre of a
+-- 12-thick invisible FrontierSeal wall. The east line runs in the river, 30 east of its centreline, so nothing past
+-- the broken-bridge seal is walkable; the hub island closes at x = +-215 and crosses the river so no one swims round.
+L.WALLS = {
+	{ region = "noctis", line = { V(-310, -810), V(-310, -200), V(-215, -200), V(-215, 222) } },
+	{ region = "sea", line = { V(-215, 222), V(215, 222) } },
+	{
+		region = "cyber",
+		line = {
+			V(215, 222),
+			V(215, -190),
+			V(350, -200),
+			V(410, -330),
+			V(440, -500),
+			V(430, -700),
+			V(360, -860),
+			V(337, -960),
+		},
+	},
+	{ region = "solarian", line = { V(337, -960), V(-60, -960), V(-60, -810), V(-310, -810) } },
+}
+-- Frontier sign seals, just inside the walls; wide = the sign faces north-south (40 along x).
+L.SIGNS = {
+	{ region = "noctis", at = V(-208, 20), wide = false },
+	{ region = "noctis", at = V(-303, -420), wide = false },
+	{ region = "cyber", at = V(208, 20), wide = false },
+	{ region = "cyber", at = V(431, -560), wide = false },
+	{ region = "sea", at = V(0, 215), wide = true },
+	{ region = "solarian", at = V(150, -953), wide = true },
+}
+-- No trees on the sight line from the gate over the bridge (the waymark and the castle stay in view).
+L.GATE_SIGHT = { V(38, -84), V(80, -196) }
+-- Flat clearings kept free for encounters later (no trees).
+L.CLEARINGS = { V(60, -300), V(230, -440), V(-40, -520), V(160, -620) }
+L.CLEARING_R = 24
 
 -- Flat pads: { centre, radius of the flat top, y, radius where it is back to the land around }.
 L.PADS = {
@@ -153,15 +189,20 @@ function L.height(x: number, z: number): number
 	local h = land(x, z)
 
 	-- Edges: western forest hills, eastern cliffs, northern climb to the castle shelf, southern hills.
-	h = lerp(h, 52 + 18 * math.noise(x / 90, z / 90, 7.7), smooth(-380, -470, x))
+	local west = 52 + 18 * math.noise(x / 90, z / 90, 7.7)
+	h = lerp(h, west, smooth(-290, -370, x))
+	h = lerp(h, west, smooth(-810, -880, z) * smooth(-50, -120, x)) -- north-west corner behind the z -810 wall
 	h = lerp(h, 105 + 12 * math.noise(x / 80, z / 80, 2.2), smooth(470, 520, x))
-	h = lerp(h, 70 + 20 * math.noise(x / 120, z / 120, 9.1), smooth(-1000, -1110, z))
-	h = lerp(h, 50 + 10 * math.noise(x / 100, z / 100, 5.3), smooth(250, 320, z))
+	h = lerp(h, 70 + 20 * math.noise(x / 120, z / 120, 9.1), smooth(-960, -1070, z))
+	h = lerp(h, 50 + 10 * math.noise(x / 100, z / 100, 5.3), smooth(200, 260, z))
+
+	-- Hub island bluffs past x = +-215, south of the river.
+	h = lerp(h, 46 + 8 * math.noise(x / 60, z / 60, 3.3), smooth(200, 250, math.abs(x)) * smooth(-150, -110, z))
 
 	-- Hub plateau, and the south cliff under the overlook down to a valley.
 	local r = p.Magnitude
 	h = lerp(h, L.HUB_Y, 1 - smooth(L.HUB_FLAT, L.HUB_FLAT + 50, r))
-	local valley = lerp(-6, 50, smooth(190, 300, z))
+	local valley = lerp(-6, 50, smooth(170, 250, z)) -- the far shore rises steep to the south wall
 	local cliffEnd = L.HUB_FLAT + 6 + math.max(0, math.abs(x) - 60) * 0.8
 	h = lerp(h, valley, smooth(L.HUB_FLAT - 2, cliffEnd, z) * (1 - smooth(150, 220, math.abs(x))))
 

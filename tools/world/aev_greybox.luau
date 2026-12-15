@@ -373,10 +373,12 @@ do -- gazebo, narrator book, hub waystone
 	)
 end
 
-do -- spawn pads in a 3x2 grid south of the gazebo, facing north: Intro hands the camera over looking at the grimoire,
+do -- spawn pads in a 2x3 block south of the gazebo, facing north: Intro hands the camera over looking at the grimoire,
 	-- so from here the gazebo, the book tower and the gate are ahead and the forge on the left, as the hint says
 	local f = folder(hub, "SpawnPads")
-	for i, xz in { { -9, 25 }, { 0, 25 }, { 9, 25 }, { -9, 34 }, { 0, 34 }, { 9, 34 } } do
+	-- Gate 1: a 2x3 block east of the axis; west of x 3 the gazebo columns hide the gate, east of x 18 the hedge and
+	-- yard crowd the pads (raycast scan: every pad here sees >= 6/7 gate samples from its handover camera)
+	for i, xz in { { 6, 24 }, { 15, 24 }, { 6, 33 }, { 15, 33 }, { 6, 42 }, { 15, 42 } } do
 		local at = V3(xz[1], HY, xz[2])
 		local ring = block(
 			f,
@@ -427,7 +429,8 @@ do -- plaza: braziers at the dais corners, hedge ring with gaps for the avenues,
 		end
 		table.insert(gaps, yawTo(0, 0, cross.X, cross.Y))
 	end
-	for i, deg in { 135, 225, 315 } do
+	table.insert(gaps, 155) -- open toward the training yard
+	for i, deg in { 113, 225, 315 } do -- cart 1 off the x 18 pads
 		local a = math.rad(deg)
 		local o = site(34 * math.sin(a), -34 * math.cos(a), deg + 90, HY)
 		block(f, "Cart" .. i, V3(6, 3, 4), rel(o, 0, 1.5, 0), M.WoodPlanks, TIMBER)
@@ -1098,6 +1101,10 @@ do -- greybox trees: clumps along the roads and round the hub, off roads, water,
 			and L.riverDistance(p) > 40
 			and (p - L.POI.arena).Magnitude > 100
 			and L.lineDistance(p, zipline) > 14
+			and L.lineDistance(p, L.GATE_SIGHT) > 20
+		for _, c in L.CLEARINGS do
+			ok = ok and (p - c).Magnitude > L.CLEARING_R + 8
+		end
 		for _, pad in L.PADS do
 			ok = ok and (p - pad.c).Magnitude > pad.r + 14
 		end
@@ -1123,23 +1130,50 @@ do -- greybox trees: clumps along the roads and round the hub, off roads, water,
 	end
 end
 
+do -- tree belt inside the hub island walls at x = +-215, so the edge reads as woods, not a cut
+	local f = folder(meadows, "TreeBelt")
+	local rng = Random.new(77)
+	for _, side in { -1, 1 } do
+		for z = -100, 200, 20 do
+			local x, tz = side * rng:NextNumber(196, 202), z + rng:NextNumber(-6, 6)
+			local y = gy(x, tz)
+			if y > L.WATER_Y + 1 then
+				local h = rng:NextNumber(10, 16)
+				cyl(f, "Trunk", rng:NextNumber(1.8, 2.6), h, V3(x, y - 1, tz), M.Wood, C(100, 75, 55))
+				local d = rng:NextNumber(12, 16)
+				ball(f, "Canopy", d, V3(x, y + h + d * 0.2, tz), M.LeafyGrass, C(64, 112, 56))
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------------------------------------------------------- bounds
 do -- invisible frontier walls in one Persistent model; the Frontier system makes a seal solid while its region is closed
 	local walls = model(bounds, "FrontierWalls", Enum.ModelStreamingMode.Persistent)
-	local function wall(name: string, size: Vector3, at: Vector3, region: string, sign: boolean)
-		local p = hidden(block(walls, name, size, CFrame.new(at), M.SmoothPlastic, IVORY))
+	local function wall(name: string, size: Vector3, cf: CFrame, region: string, sign: boolean)
+		local p = hidden(block(walls, name, size, cf, M.SmoothPlastic, IVORY))
 		p.CanCollide = true
 		tag(p, "FrontierSeal", { Region = region, ShowSign = sign })
 	end
-	-- 12 thick, inner faces at x -398 / 498 and z -998 / 320; a sign seal on each side tells the player why
-	wall("WestWall", V3(12, 240, 1330), V3(-404, 80, -335), "noctis", false)
-	wall("WestSign", V3(2, 24, 40), V3(-397, gy(-397, -300) + 12, -300), "noctis", true)
-	wall("NorthWall", V3(920, 240, 12), V3(50, 80, -1004), "solarian", false)
-	wall("NorthSign", V3(40, 24, 2), V3(260, gy(260, -997) + 12, -997), "solarian", true)
-	wall("EastWall", V3(12, 240, 1330), V3(504, 80, -335), "cyber", false)
-	wall("EastSign", V3(2, 24, 40), V3(497, gy(497, -300) + 12, -300), "cyber", true)
-	wall("SouthWall", V3(920, 240, 12), V3(50, 80, 326), "sea", false)
-	wall("SouthSign", V3(40, 24, 2), V3(50, gy(50, 319) + 12, 319), "sea", true)
+	-- one 12-thick wall per segment of the layout's lines (overlapping at the corners), and the sign seals
+	for _, w in L.WALLS do
+		for i = 1, #w.line - 1 do
+			local a, b = w.line[i], w.line[i + 1]
+			local mid = (a + b) / 2
+			local cf = CFrame.lookAt(V3(mid.X, 80, mid.Y), V3(b.X, 80, b.Y))
+			wall(`Wall_{w.region}{i}`, V3(12, 240, (b - a).Magnitude + 12), cf, w.region, false)
+		end
+	end
+	for i, sign in L.SIGNS do
+		local at = V3(sign.at.X, math.max(gy(sign.at.X, sign.at.Y), L.WATER_Y) + 12, sign.at.Y)
+		wall(
+			`Sign_{sign.region}{i}`,
+			if sign.wide then V3(40, 24, 2) else V3(2, 24, 40),
+			CFrame.new(at),
+			sign.region,
+			true
+		)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------- skyline
