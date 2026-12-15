@@ -1,6 +1,9 @@
 --!strict
--- Builds the Colossal Stone Golem from parts: rock legs, trunk, shoulders, swinging arms, head and glowing runes.
+-- Builds the Colossal Stone Golem: from the Blender mesh kit when the place has the model tagged GolemTemplate,
+-- else from parts (rock legs, trunk, shoulders, arms, head and glowing runes; dev places without the kit).
 -- Root (the PrimaryPart) sits at the feet; every other part is welded to it, so moving Root moves the giant.
+local CollectionService = game:GetService("CollectionService")
+
 local GolemModel = {}
 
 local ROCK = Color3.fromRGB(104, 100, 94)
@@ -24,6 +27,59 @@ function GolemModel.build(height: number, health: number): Model
 	root.Parent = model
 	model.PrimaryPart = root
 
+	local function weld(p: BasePart)
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = root, p
+		w.Parent = p
+	end
+
+	local function addLight(at: BasePart)
+		local light = Instance.new("PointLight")
+		light.Color = RUNE
+		light.Range = 60
+		light.Brightness = 2
+		light.Parent = at
+	end
+
+	local function addHumanoid()
+		local humanoid = Instance.new("Humanoid")
+		humanoid.MaxHealth = health
+		humanoid.Health = health
+		humanoid.BreakJointsOnDeath = false
+		humanoid.RequiresNeck = false
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.Parent = model
+	end
+
+	-- The mesh template: its pivot is at the feet; it is scaled to `height`.
+	local template = CollectionService:GetTagged("GolemTemplate")[1]
+	if template and template:IsA("Model") then
+		local pivot = template:GetPivot()
+		local _, box = template:GetBoundingBox()
+		local s = height / box.Y
+		local chest: BasePart? = nil
+		for _, p in template:GetDescendants() do
+			if p:IsA("BasePart") then
+				local c = p:Clone()
+				local rel = pivot:ToObjectSpace(p.CFrame)
+				c.Size = p.Size * s
+				c.CFrame = CFrame.new(rel.Position * s) * rel.Rotation
+				c.Anchored = false
+				c.CanCollide = false
+				weld(c)
+				c.Parent = model
+				if c.Material == Enum.Material.Neon and (chest == nil or c.Size.Magnitude > chest.Size.Magnitude) then
+					chest = c
+				end
+			end
+		end
+		if chest then
+			addLight(chest)
+		end
+		addHumanoid()
+		return model
+	end
+
 	local function add(
 		name: string,
 		size: Vector3,
@@ -44,9 +100,7 @@ function GolemModel.build(height: number, health: number): Model
 		p.CastShadow = true
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = root, p
-		weld.Parent = p
+		weld(p)
 		p.Parent = model
 		return p
 	end
@@ -75,19 +129,8 @@ function GolemModel.build(height: number, health: number): Model
 	end
 	local core =
 		add("Core", Vector3.new(5, 5, 2), Vector3.new(0, 46, -8.6), RUNE, Enum.Material.Neon, Enum.PartType.Ball)
-	local light = Instance.new("PointLight")
-	light.Color = RUNE
-	light.Range = 60
-	light.Brightness = 2
-	light.Parent = core
-
-	local humanoid = Instance.new("Humanoid")
-	humanoid.MaxHealth = health
-	humanoid.Health = health
-	humanoid.BreakJointsOnDeath = false
-	humanoid.RequiresNeck = false
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.Parent = model
+	addLight(core)
+	addHumanoid()
 
 	-- bodies of the welded parts stay put while Root is anchored; the whole assembly counts as anchored
 	return model
