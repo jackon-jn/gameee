@@ -8,6 +8,8 @@ local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
 
 type Data = { [string]: any }
 
+local LOAD_TIMEOUT = 90 -- seconds; past this a stuck load kicks the player instead of playing unsaved
+
 local PlayerData = {}
 
 local template: Data = {}
@@ -37,9 +39,11 @@ function PlayerData.onLoaded(fn: (Player, Data) -> ())
 end
 
 local function load(store: any, player: Player)
+	local loadStart = os.clock()
 	local profile = store:StartSessionAsync(`User_{player.UserId}`, {
+		-- A custom Cancel turns off ProfileStore's own timeout; 90 s stays above its 40 s session steal.
 		Cancel = function()
-			return player.Parent ~= Players
+			return player.Parent ~= Players or os.clock() - loadStart > LOAD_TIMEOUT
 		end,
 	})
 	if profile == nil then

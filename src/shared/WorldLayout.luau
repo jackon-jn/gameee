@@ -105,6 +105,89 @@ W.ZONES = {
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }
 
+-- Flat build pads (terrain flattened to the local ground at the centre plus `raise`, then blended out over `blend`
+-- studs) so the later wave of architecture builders find level ground. The castle stands on a plateau whose cliff face
+-- carries the Great Waterfall; the manor island sits inside the lava chasm ring.
+export type Pad = { id: string, c: Vector2, r: number, blend: number, raise: number }
+W.PADS = {
+	{ id = "Castle", c = P.castle, r = 200, blend = 80, raise = 110 },
+	{ id = "WorldTree", c = P.worldTree, r = 360, blend = 160, raise = 60 },
+	{ id = "VolcanicManor", c = P.volcanicManor, r = 260, blend = 50, raise = 45 },
+	{ id = "HilltopShrine", c = P.hilltopShrine, r = 90, blend = 60, raise = 30 },
+	{ id = "WellHouse", c = P.wellHouse, r = 70, blend = 50, raise = 0 },
+	{ id = "Millbrook", c = P.villageMillbrook, r = 200, blend = 80, raise = 0 },
+	{ id = "Riverbend", c = P.villageRiverbend, r = 200, blend = 80, raise = 0 },
+	{ id = "Pinehollow", c = P.villagePinehollow, r = 200, blend = 80, raise = 0 },
+	{ id = "Ashford", c = P.villageAshford, r = 200, blend = 80, raise = 0 },
+	{ id = "TempleRuins", c = P.templeRuins, r = 170, blend = 60, raise = 0 },
+	{ id = "SealCircleWest", c = P.sealCircleWest, r = 90, blend = 40, raise = 0 },
+	{ id = "SealCircleSouth", c = P.sealCircleSouth, r = 90, blend = 40, raise = 0 },
+	{ id = "Catacombs", c = P.catacombs, r = 120, blend = 50, raise = 0 },
+	{ id = "CrystalMineGate", c = P.crystalMineGate, r = 120, blend = 50, raise = 0 },
+	{ id = "TrapRuinsWest", c = P.trapRuinsWest, r = 80, blend = 40, raise = 0 },
+	{ id = "TrapRuinsEast", c = P.trapRuinsEast, r = 80, blend = 40, raise = 0 },
+} :: { Pad }
+
+-- Lava chasm ring around the Volcanic Manor island (inner and outer radius, studs below the island top).
+W.CHASM = { c = P.volcanicManor, mid = 390, half = 90, depth = 125, lavaDepth = 100 }
+
+-- Water: lakes (centre, radius, bed depth) and rivers (width, centreline from source to mouth). River levels fall
+-- downstream; the first river starts in the plunge pool under the Great Waterfall cliff.
+export type Lake = { id: string, c: Vector2, r: number, depth: number }
+W.LAKES = {
+	{ id = "PlungePool", c = V2(1797, -2215), r = 80, depth = 16 },
+	{ id = "SilverMouth", c = V2(2200, 4300), r = 280, depth = 20 },
+	{ id = "MossHead", c = V2(-3000, -800), r = 200, depth = 16 },
+	{ id = "MossMouth", c = V2(-800, 4900), r = 300, depth = 20 },
+	{ id = "MirrorTarn", c = V2(900, 2700), r = 170, depth = 14 },
+} :: { Lake }
+export type River = { id: string, width: number, depth: number, points: { Vector2 } }
+W.RIVERS = {
+	{
+		id = "Silverrun",
+		width = 46,
+		depth = 9,
+		points = {
+			V2(1797, -2215),
+			V2(1900, -2400), -- bends away so the river skirts the castle plateau
+			V2(2400, -2150),
+			V2(2350, -1500),
+			V2(2400, -700),
+			V2(2200, 0),
+			V2(2000, 700),
+			V2(1650, 1750),
+			V2(1500, 2600),
+			V2(1900, 3500),
+			V2(2200, 4300),
+		},
+	},
+	{
+		id = "Mossrun",
+		width = 38,
+		depth = 8,
+		points = {
+			V2(-3000, -800),
+			V2(-2900, 0),
+			V2(-2700, 800),
+			V2(-2900, 1800),
+			V2(-2300, 2800),
+			V2(-1500, 3600),
+			V2(-800, 4900),
+		},
+	},
+} :: { River }
+
+-- Dirt roads (width, polyline) joining the hub avenues to the villages and landmarks; no foliage grows on them.
+W.ROADS = {
+	{ width = 20, points = { V2(389, -389), P.hilltopShrine, V2(1300, -1300), V2(1800, -1700) } },
+	{ width = 20, points = { V2(550, 0), P.templeRuins, V2(2000, 100), V2(3440, 0) } },
+	{ width = 18, points = { V2(2000, 100), V2(2400, 500), P.villageAshford } },
+	{ width = 20, points = { V2(0, 550), V2(0, 1100), P.sealCircleSouth, P.villageRiverbend } },
+	{ width = 20, points = { V2(-550, 0), V2(-1200, 200), P.villageMillbrook } },
+	{ width = 18, points = { V2(-1200, 200), V2(-1000, 600), P.wellHouse } },
+	{ width = 20, points = { V2(0, -560), V2(-300, -1200), P.villagePinehollow } },
+} :: { { width: number, points: { Vector2 } } }
+
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
 -- ones on their pocket's floor. "Hub" is the gazebo pedestal (HubLayout.GAZEBO), the only stone unlocked from the start.
 export type WaystoneSite = { id: string, label: string, at: Vector2, layer: string }
@@ -114,7 +197,7 @@ W.WAYSTONES = {
 	{ id = "WellHouse", label = "Forest Well", at = P.wellHouse + V2(40, 0), layer = "Overworld" },
 	{ id = "StarlightAbyss", label = "Starlight Abyss", at = U.starlightAbyss.c + V2(60, 0), layer = "Underground" },
 	{ id = "Castle", label = "White Royal Castle", at = P.castle + V2(-260, 260), layer = "Overworld" },
-	{ id = "VolcanicManor", label = "Volcanic Manor", at = P.volcanicManor + V2(260, 260), layer = "Overworld" },
+	{ id = "VolcanicManor", label = "Volcanic Manor", at = P.volcanicManor + V2(0, 560), layer = "Overworld" },
 	{ id = "WorldTree", label = "Golden World Tree", at = P.worldTree + V2(-320, 0), layer = "Overworld" },
 	{ id = "Millbrook", label = "Millbrook", at = P.villageMillbrook, layer = "Overworld" },
 	{ id = "Riverbend", label = "Riverbend", at = P.villageRiverbend, layer = "Overworld" },

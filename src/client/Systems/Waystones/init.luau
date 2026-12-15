@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 local Banners = require(script.Parent.Banners)
+local Beams = require(script.Beams)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -369,9 +370,15 @@ end
 local Waystones = {}
 
 function Waystones.start()
+	Beams.start()
 	Net.onClient("Waystones.Open", openPanel)
 	Net.onClient("Waystones.Unlocked", function(label: string)
 		Banners.toast(`Waystone unlocked: {label}`, nil, Theme.GOLD)
+		for _, stone in CollectionService:GetTagged("Waystone") do
+			if stone:IsA("BasePart") and stone:GetAttribute("Label") == label then
+				burst(stone.Position, "Arrive") -- a flash at the stone you just found
+			end
+		end
 	end)
 	Net.onClient("Waystones.Refused", function(reason: string)
 		Banners.toast(reason)

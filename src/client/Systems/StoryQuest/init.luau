@@ -1,0 +1,179 @@
+--!strict
+-- Intro story client: a compact tracker (top-left, inside the safe area) and a GuidingLight of drifting motes and a
+-- faint pillar pointing at the current step's place. The server owns the step; this only reads attributes.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Quest = require(ReplicatedStorage.Shared.StoryQuest)
+local Banners = require(script.Parent.Banners)
+local Theme = require(script.Parent.Parent.Theme)
+
+local MOTES = 8
+local REACH = 44 -- studs ahead of the player the motes drift over
+local ARRIVED = 14 -- studs from the target at which the light fades out
+local PILLAR_HEIGHT = 120
+
+local player = Players.LocalPlayer
+
+local StoryQuest = {}
+
+local panel: Frame? = nil
+local titleLabel: TextLabel? = nil
+local hintLabel: TextLabel? = nil
+local folder: Folder? = nil
+local motes: { Part } = {}
+local pillar: Part? = nil
+local targetStep = 0
+local targetGround: Vector3? = nil
+
+local function step(): number
+	return Quest.clamp(player:GetAttribute("StoryStep"))
+end
+
+local function refresh()
+	if not panel or not titleLabel or not hintLabel then
+		return
+	end
+	local n = step()
+	local data = Quest.STEPS[n]
+	panel.Visible = data ~= nil
+	if data then
+		titleLabel.Text = `{n}/{#Quest.STEPS}  {data.title}`
+		local hits = player:GetAttribute("StoryHits")
+		hintLabel.Text = if data.id == "Dummies" and type(hits) == "number"
+			then `{data.hint} ({math.min(hits, Quest.DUMMY_HITS)}/{Quest.DUMMY_HITS})`
+			else data.hint
+	end
+end
+
+local function buildTracker()
+	local screen = Theme.screen("StoryTracker", 5)
+	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	local box = Theme.panel(screen, "Tracker")
+	box.Position = UDim2.fromOffset(8, 8)
+	box.Size = UDim2.fromOffset(250, 62)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(250, 90)
+	limit.Parent = box
+	local title = Theme.label(box, "", { size = 17, title = true, color = Theme.GOLD })
+	title.Position = UDim2.fromOffset(10, 4)
+	title.Size = UDim2.new(1, -20, 0, 24)
+	local hint = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
+	hint.Position = UDim2.fromOffset(10, 28)
+	hint.Size = UDim2.new(1, -20, 0, 30)
+	panel, titleLabel, hintLabel = box, title, hint
+end
+
+local function glowPart(size: Vector3, shape: Enum.PartType?): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = Theme.GOLD
+	part.Size = size
+	part.Shape = shape or Enum.PartType.Ball
+	part.Transparency = 1
+	return part
+end
+
+local function buildLight()
+	local group = Instance.new("Folder")
+	group.Name = "GuidingLight"
+	group.Parent = workspace
+	for i = 1, MOTES do
+		local mote = glowPart(Vector3.new(0.7, 0.7, 0.7))
+		mote.Name = "Mote" .. i
+		mote.Parent = group
+		motes[i] = mote
+	end
+	local beam = glowPart(Vector3.new(1.2, PILLAR_HEIGHT, 1.2), Enum.PartType.Block)
+	beam.Name = "Pillar"
+	beam.Parent = group
+	pillar = beam
+	folder = group
+end
+
+-- Ground under the target, found with a downward ray once the area has streamed in.
+local function groundAt(flat: Vector2): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = {}
+	if folder then
+		table.insert(skip, folder)
+	end
+	if player.Character then
+		table.insert(skip, player.Character)
+	end
+	params.FilterDescendantsInstances = skip
+	local hit = workspace:Raycast(Vector3.new(flat.X, 800, flat.Y), Vector3.new(0, -1600, 0), params)
+	return if hit then hit.Position else nil
+end
+
+local function update()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local n = step()
+	local point = HubLayout.STORY[n]
+	if not folder or not root or not root:IsA("BasePart") or not point then
+		for _, part in motes do
+			part.Transparency = 1
+		end
+		if pillar then
+			pillar.Transparency = 1
+		end
+		return
+	end
+	if targetStep ~= n or not targetGround then
+		targetStep = n
+		targetGround = groundAt(point)
+	end
+	local ground = targetGround or Vector3.new(point.X, root.Position.Y, point.Y)
+	local offset = Vector3.new(ground.X - root.Position.X, 0, ground.Z - root.Position.Z)
+	local dist = offset.Magnitude
+	if dist < ARRIVED then
+		for _, part in motes do
+			part.Transparency = 1
+		end
+		if pillar then
+			pillar.Transparency = 1
+		end
+		return
+	end
+	local dir = offset.Unit
+	local side = Vector3.new(-dir.Z, 0, dir.X)
+	local t = os.clock()
+	for i, mote in motes do
+		local along = (t * 7 + i * (REACH / MOTES)) % REACH
+		local d = math.min(along + 4, dist - ARRIVED)
+		local bob = math.sin(t * 2.2 + i * 1.7)
+		mote.Position = root.Position + dir * d + side * (bob * 1.6) + Vector3.new(0, 1.5 + bob * 0.9 + along * 0.02, 0)
+		local edge = math.min(along, REACH - along) / 8 -- fades in and out along its drift
+		mote.Transparency = 1 - math.clamp(edge, 0, 1) * 0.7
+	end
+	if pillar then
+		pillar.Position = ground + Vector3.new(0, PILLAR_HEIGHT / 2, 0)
+		pillar.Transparency = 0.85 + 0.1 * math.sin(t * 2) + (1 - math.clamp((dist - ARRIVED) / 30, 0, 1)) * 0.15
+	end
+end
+
+function StoryQuest.start()
+	buildTracker()
+	buildLight()
+	refresh()
+	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
+	player:GetAttributeChangedSignal("StoryHits"):Connect(refresh)
+	RunService.RenderStepped:Connect(update)
+	Net.onClient("StoryQuest.Done", function(n: any, gold: any)
+		local data = if type(n) == "number" then Quest.STEPS[n] else nil
+		if data and type(gold) == "number" then
+			Banners.toast("Step complete", `{data.title}  +{gold} gold`, Theme.GOLD)
+		end
+	end)
+end
+
+return StoryQuest

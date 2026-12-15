@@ -40,7 +40,11 @@ function Inventory.addGold(player: Player, n: number): boolean
 	if not state or not whole(n) then
 		return false
 	end
-	state.Gold = math.min(state.Gold + n, MAX_GOLD)
+	-- Refuse rather than clamp, so a payment to a capped wallet rolls back instead of vanishing.
+	if state.Gold + n > MAX_GOLD then
+		return false
+	end
+	state.Gold += n
 	sync(player, state)
 	return true
 end

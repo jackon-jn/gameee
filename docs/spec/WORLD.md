@@ -1,0 +1,27 @@
+# World contract (open world, well, ruins, roaming bosses, waystones)
+
+Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerrain`, `WorldFoliage`). Data: `src/shared/WorldLayout.luau`, `src/shared/Bosses.luau`.
+
+## Remotes
+- `RoamingBoss.Stomp` (server to all clients): `center: Vector3, radius: number`. The client shakes the camera by `Bosses.shakeScale`.
+- `Waystones.Travel` (client to server): `targetId: string, fromMap: boolean?`. With `fromMap == true` the player need not stand at a stone (map travel); every other rule stays (known target, combat, cooldown). Plain call still needs a stone within use range.
+- `Waystones.Unlocked` (server to client): stone label, sent for a non-Hub stone unlocked by approach or prompt.
+
+## Tags and attributes
+- `Waystone` (Obelisk part): `WaystoneId`, `Label`, `Layer`, `Landing` (Vector3).
+- `WellElevator` (model): `TopY`, `BottomY`, `Center`. `WellElevatorGate` (part): `Station` = `Top` or `Bottom`.
+- `TrapChest` (model, PrimaryPart Body) and `PocketExit` (part): `Dest` (Vector3), `Pocket`.
+- `MiniBoss` + `Enemy` (model): `BossId`, `Alive`. `FrontierSeal` (part): `Region`, `ShowSign`. `ZoneRegion` (part): `ZoneId`, `Layer`.
+- Workspace attributes: `GolemPos` (Vector3, every 0.5 s), `GolemAlive`. Player attribute: `WaystonesUnlocked`.
+
+## Server rules
+- WellElevator: one ride at a time; call prompts need `callRange`, boarding needs `boardRange`; platform snaps to the end after `timeoutScale` times the expected time.
+- TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.
+- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to players within range of the death (`Inventory`).
+- Waystones auto-unlock within `Waystones.AUTO_RANGE` (40 studs), checked every second on the server.
+
+## Saved data
+- Key `Waystones` (written only by the Waystones system): `{ Unlocked = { [id]: true } }`.
+
+## WorldLayout changes
+Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; VolcanicManor waystone moved to `volcanicManor + (0, 560)`. West trap ruins lead to Amethyst Hollow, east ruins to Crimson Mire.

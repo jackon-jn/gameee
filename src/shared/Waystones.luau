@@ -9,6 +9,7 @@ Waystones.SHIELD = 3 -- seconds of spawn shield after arrival
 Waystones.USE_RANGE = 14 -- studs from an unlocked stone to travel from it
 Waystones.COOLDOWN = 8 -- seconds between trips
 Waystones.COMBAT_LOCK = 5 -- seconds after damage before a trip is allowed
+Waystones.AUTO_RANGE = 40 -- studs: walking this close to a stone unlocks it (the prompt still works too)
 
 export type State = {
 	targetId: string,
@@ -21,6 +22,7 @@ export type State = {
 	lastDamageAt: number,
 	alive: boolean,
 	travelling: boolean,
+	fromMap: boolean?, -- the trip was started from the map: no need to stand at a stone
 }
 
 -- Returns why the trip is refused, or nil when allowed.
@@ -37,10 +39,11 @@ function Waystones.refusal(state: State): string?
 	if not state.unlocked[state.targetId] then
 		return "Not discovered yet"
 	end
-	if state.atId == nil or state.atDistance > Waystones.USE_RANGE then
+	local atStone = state.atId ~= nil and state.atDistance <= Waystones.USE_RANGE
+	if not atStone and state.fromMap ~= true then
 		return "Stand at a waystone"
 	end
-	if state.atId == state.targetId then
+	if atStone and state.atId == state.targetId then
 		return "You are already here"
 	end
 	if state.now - state.lastTripAt < Waystones.COOLDOWN then

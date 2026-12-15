@@ -1,0 +1,180 @@
+--!strict
+-- Roaming ambush mini-bosses (docs/spec/WORLD.md): each WorldLayout.MINIBOSSES entry lurks invisible at its home. A
+-- player within emergeRange wakes it; it rises over emergeTime, chases inside its roam radius and swipes after a
+-- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
+-- sinks away again. On death it pays gold and a WardenSigil to the players near it and returns after `respawn` seconds.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local BossModel = require(script.BossModel)
+local Inventory = require(script.Parent.Inventory)
+
+type Entry = { id: string, home: Vector2, roam: number }
+
+local LOOT_RADIUS = 120
+local RAY_UP, RAY_DOWN = 400, 1200
+local TURN_RATE = 6 -- radians per second
+local HOME_RADIUS = 6
+local LURK_SINK = 1 -- transparency while hidden
+
+local function groundY(x: number, z: number, fallback: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(Vector3.new(x, RAY_UP, z), Vector3.new(0, -RAY_DOWN, 0), params)
+	return if hit then hit.Position.Y else fallback
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+		return root
+	end
+	return nil
+end
+
+-- Nearest living player root within `range` of `p`, with its distance.
+local function nearest(p: Vector3, range: number): (BasePart?, number)
+	local best, bestDist = nil, range
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root then
+			local d = (root.Position - p).Magnitude
+			if d <= bestDist then
+				best, bestDist = root, d
+			end
+		end
+	end
+	return best, bestDist
+end
+
+local function pay(spec: Bosses.Mini, position: Vector3)
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root and (root.Position - position).Magnitude <= LOOT_RADIUS then
+			Inventory.addGold(player, spec.gold)
+			Inventory.add(player, spec.item, spec.itemCount)
+		end
+	end
+end
+
+local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
+	local root = model.PrimaryPart :: BasePart
+	local origin = root.Position
+	BossModel.setTransparency(model, 0.35) -- flash of the windup
+	task.wait(spec.swipeWindup)
+	BossModel.setTransparency(model, 0)
+	if humanoid.Health <= 0 then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local theirs = rootOf(player)
+		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
+			victim:TakeDamage(spec.swipeDamage)
+		end
+	end
+end
+
+-- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
+local function live(entry: Entry, spec: Bosses.Mini): boolean
+	local home = Vector3.new(entry.home.X, 0, entry.home.Y)
+	local model = BossModel.build(entry.id)
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model.PrimaryPart :: BasePart
+	local homeY = groundY(home.X, home.Z, 0)
+	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
+	model:PivotTo(CFrame.new(home.X, homeY + 0.5, home.Z))
+	model:SetAttribute("BossId", entry.id)
+	model:SetAttribute("Alive", true)
+	BossModel.setTransparency(model, LURK_SINK)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	pcall(function()
+		model.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
+	end)
+	model:AddTag("MiniBoss")
+	model:AddTag("Enemy")
+	model.Parent = workspace
+
+	local died = false
+	humanoid.Died:Connect(function()
+		died = true
+	end)
+
+	local awake = false
+	local lastSeen = 0
+	local lastSwipe = -math.huge
+	local heading = 0
+	local clock = 0
+	while not died do
+		local dt = RunService.Heartbeat:Wait()
+		clock += dt
+		local pos = root.Position
+		if not awake then
+			-- lurking: wake only for a player near the home point
+			if nearest(home, spec.emergeRange) then
+				awake = true
+				lastSeen = clock
+				BossModel.setTransparency(model, 0)
+				task.wait(spec.emergeTime) -- rising; it neither moves nor strikes meanwhile
+			end
+		else
+			local target, dist = nearest(pos, spec.giveUpRange)
+			if target and not Bosses.beyondLeash(home, target.Position, entry.roam) then
+				lastSeen = clock
+			end
+			local goal: Vector3
+			if target and clock - lastSeen < spec.giveUpTime and not Bosses.beyondLeash(home, pos, entry.roam) then
+				goal = target.Position
+			else
+				goal = home
+			end
+			local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
+			local stopAt = if goal == home then HOME_RADIUS else spec.swipeRange * 0.7
+			if to.Magnitude > stopAt then
+				local want = math.atan2(-to.X, -to.Z)
+				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
+				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
+				local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
+				local nx, nz = pos.X + dir.X * spec.speed * dt, pos.Z + dir.Z * spec.speed * dt
+				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz) * CFrame.Angles(0, heading, 0)
+			elseif goal == home then
+				-- home again and nobody about: sink and sleep
+				awake = false
+				humanoid.Health = humanoid.MaxHealth
+				BossModel.setTransparency(model, LURK_SINK)
+			end
+			if target and goal ~= home and dist <= spec.swipeRange and clock - lastSwipe >= spec.swipeCooldown then
+				lastSwipe = clock
+				task.spawn(swipe, spec, model, humanoid)
+			end
+		end
+	end
+
+	model:SetAttribute("Alive", false)
+	pay(spec, root.Position)
+	model:Destroy()
+	return true
+end
+
+local RoamingMiniBoss = {}
+
+function RoamingMiniBoss.start()
+	for _, entry in WorldLayout.MINIBOSSES do
+		local spec = Bosses.MINI[entry.id]
+		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
+		task.spawn(function()
+			while true do
+				live(entry, spec)
+				task.wait(spec.respawn)
+			end
+		end)
+	end
+end
+
+return RoamingMiniBoss

@@ -1,0 +1,14 @@
+--!strict
+-- Runs the small World* builders in order (terrain and foliage are chunked, so run those by hand first:
+-- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b").
+local ORDER = { "WorldUnderground", "WorldWell", "WorldTrapRuins", "WorldWaystones", "WorldBarriers", "WorldZones" }
+
+return function(Kit: any): string
+	local out = {}
+	for _, name in ORDER do
+		local mod = script.Parent:FindFirstChild(name)
+		assert(mod and mod:IsA("ModuleScript"), `WorldAll: no module {name}`)
+		table.insert(out, `{name}: {(require :: any)(mod)(Kit)}`)
+	end
+	return table.concat(out, "; ")
+end
