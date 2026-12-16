@@ -18,7 +18,7 @@ Chronicle.LINES = {
 	},
 	meadowgate = {
 		style = "prose",
-		text = "The stone woke, and three roads showed themselves: the cathedral road ahead, a colossus of stone walking the fields, and a glimmer hidden in the falls.",
+		text = "The stone woke, and three roads showed: the cathedral ahead, a walking colossus, a glimmer in the falls.",
 	},
 	zone = { style = "prose", text = "A new place drew breath on the page: {arg}." },
 	way = { style = "prose", text = "The stone woke under your hand, and the road to {arg} was written in." },

@@ -1,13 +1,14 @@
 --!strict
--- VistaReveal (client): when the LocalPlayer's WaystonesUnlocked gains an id, every part tagged VistaLandmark whose
--- RevealBy is that id gets a gold light pillar and a Label + Hint billboard for 10 s. The first read at join is ignored.
+-- VistaReveal (client): when the server announces a freshly found waystone (Waystones.Unlocked), every part tagged
+-- VistaLandmark whose RevealBy is that stone's id gets a gold light pillar and a Label + Hint billboard for 10 s.
+-- Saved stones loading in at join announce nothing, so a returning player sees no replay.
 -- A landmark that streams in during the 10 s window is shown when it arrives. Nothing is sent to the server.
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Net = require(ReplicatedStorage.Shared.Net)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -16,8 +17,6 @@ local SHOW = 10 -- seconds a reveal lasts
 local FADE = 1.5
 local PILLAR_HEIGHT = 900
 local READ_FROM = 1500 -- studs the label can be read from
-
-local player = Players.LocalPlayer
 
 local VistaReveal = {}
 
@@ -91,19 +90,25 @@ local function landmarkAdded(inst: Instance)
 	end
 end
 
+local function reveal(id: string)
+	active[id] = os.clock() + SHOW
+	local any = false
+	for _, inst in CollectionService:GetTagged(TAG) do
+		any = any or inst:GetAttribute("RevealBy") == id
+		landmarkAdded(inst)
+	end
+	if any then
+		Sounds.play("ShardTake", nil, 0.6)
+	end
+end
+
 function VistaReveal.start()
-	local known = ZoneRules.decode(player:GetAttribute("WaystonesUnlocked"))
-	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(function()
-		for id in ZoneRules.decode(player:GetAttribute("WaystonesUnlocked")) do
-			if known[id] then
-				continue
+	-- Waystones.Unlocked fires only for a fresh find, never for saved stones loading in, and names the stone's label.
+	Net.onClient("Waystones.Unlocked", function(label: string)
+		for _, stone in WorldLayout.WAYSTONES do
+			if stone.label == label then
+				reveal(stone.id)
 			end
-			known[id] = true
-			active[id] = os.clock() + SHOW
-			for _, inst in CollectionService:GetTagged(TAG) do
-				landmarkAdded(inst)
-			end
-			Sounds.play("ShardTake", nil, 0.6)
 		end
 	end)
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(landmarkAdded)

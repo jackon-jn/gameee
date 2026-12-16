@@ -38,6 +38,7 @@ type SlotView = {
 	overlay: Frame,
 	countdown: TextLabel,
 	diameter: number,
+	sweep: Tween?,
 }
 
 local views: { [string]: SlotView } = {}
@@ -50,6 +51,8 @@ local screen: ScreenGui
 local charge = 0
 local cooling: { [string]: number } = {} -- slot id -> os.clock() when its cooldown ends
 local coolingLoop = false
+local started = false
+local pendingSlots: { [string]: SlotInfo } = {} -- setSlot calls that came before start() built the views
 
 local function diameterOf(kind: string): number
 	if kind == "attack" then
@@ -60,6 +63,11 @@ local function diameterOf(kind: string): number
 		return CombatUIConfig.SIZES.ability
 	end
 	return CombatUIConfig.SIZES.small
+end
+
+-- The Attack centre's distance from the right screen edge: touch hugs the edge, desktop leaves room for key labels.
+local function anchorX(touch: boolean, scale: number): number
+	return if touch then 8 + CombatUIConfig.SIZES.attack * scale / 2 else 56
 end
 
 local function circle(frame: GuiObject)
@@ -153,8 +161,8 @@ local function paintRing()
 		then NumberSequence.new(1)
 		else NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(charge, 0),
-			NumberSequenceKeypoint.new(charge + 0.001, 1),
+			NumberSequenceKeypoint.new(math.min(charge, 0.998), 0), -- keypoints must stay below 1 and in order
+			NumberSequenceKeypoint.new(math.min(charge, 0.998) + 0.001, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 end
@@ -167,12 +175,11 @@ local function layout()
 	-- Attack centre measured from the bottom-right corner. Touch: on the right edge, just above Roblox's jump button
 	-- (its top is 90 px up on screens whose short side is 500 or less, 210 otherwise), so the arc fills the space
 	-- under the time chip and clears the touch row (Theme.touchRowPosition).
-	local ax, ay = 56, 76
+	local ax, ay = anchorX(touch, scale), 76
 	if touch then
 		local half = CombatUIConfig.SIZES.attack * scale / 2
 		-- the Quick slot hangs lowest; it clears the small 70 px jump sideways but sits over the large 120 px one
 		local below = math.max(half, (CombatUIConfig.OFFSETS.Quick.y + CombatUIConfig.SIZES.small / 2) * scale)
-		ax = 8 + half
 		ay = if small then 90 + 4 + half else 210 + 4 + below
 	end
 	for id, view in views do
@@ -209,9 +216,25 @@ local function layout()
 	end
 end
 
+-- How far the skill cluster reaches in from the right screen edge, in pixels (the ultimate ring's 5 px rim included),
+-- so centred text such as the Chronicler's prose can stay clear of it.
+function CombatHud.reach(): number
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local scale = if touch then CombatUIConfig.SCALE.touch else CombatUIConfig.SCALE.desktop
+	local far = 0
+	for _, def in CombatUIConfig.SLOTS do
+		local rim = if def.kind == "ultimate" then 5 else 0
+		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale + rim)
+	end
+	return anchorX(touch, scale) + far
+end
+
 function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	local view = views[slotId]
 	if not view then
+		if not started then
+			pendingSlots[slotId] = info
+		end
 		return
 	end
 	local locked = info.locked == true
@@ -227,6 +250,10 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 end
 
 local function finishCooldown(view: SlotView)
+	if view.sweep then
+		view.sweep:Cancel()
+		view.sweep = nil
+	end
 	view.overlay.Size = UDim2.fromScale(1, 0)
 	view.countdown.Text = ""
 end
@@ -257,6 +284,7 @@ local function coolingTick()
 	end)
 end
 
+-- shortcut: a cooldown set before start() is dropped (nothing can be on cooldown before the HUD exists); buffer it if Combat ever does
 function CombatHud.setCooldown(slotId: string, seconds: number)
 	local view = views[slotId]
 	if not view then
@@ -268,15 +296,25 @@ function CombatHud.setCooldown(slotId: string, seconds: number)
 		return
 	end
 	cooling[slotId] = os.clock() + seconds
+	if view.sweep then
+		view.sweep:Cancel()
+	end
 	view.overlay.Size = UDim2.fromScale(1, 1)
-	TweenService:Create(view.overlay, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 0) })
-		:Play()
+	local sweep = TweenService:Create(
+		view.overlay,
+		TweenInfo.new(seconds, Enum.EasingStyle.Linear),
+		{ Size = UDim2.fromScale(1, 0) }
+	)
+	view.sweep = sweep
+	sweep:Play()
 	coolingTick()
 end
 
 function CombatHud.setUltCharge(fraction: number)
 	charge = math.clamp(fraction, 0, 1)
-	paintRing()
+	if started then -- before start() the charge is kept and painted when the ring is built
+		paintRing()
+	end
 end
 
 local function refreshWindSlash()
@@ -355,6 +393,11 @@ function CombatHud.start()
 	CombatHud.setSlot("Ultimate", { name = "", locked = true })
 	refreshWindSlash()
 	player:GetAttributeChangedSignal("WindSlash"):Connect(refreshWindSlash)
+	started = true
+	for id, info in pendingSlots do -- Combat's early calls win over the defaults above
+		CombatHud.setSlot(id, info)
+	end
+	table.clear(pendingSlots)
 	paintRing()
 
 	buildBookmarks()

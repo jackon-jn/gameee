@@ -28,7 +28,7 @@ local lastSpend = 0
 local shiftDown, shiftDownAt, sprinting = false, 0, false
 local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
 local airDashUsed, doubleJumped, gliding = false, false, false
-local lastJumpPress = -1
+local lastJumpRequest = -1
 local fallbackBase = 16
 local button: TextButton
 
@@ -61,7 +61,7 @@ end
 
 local function tryDash(hum: Humanoid, now: number)
 	local air = root and hum.FloorMaterial == Enum.Material.Air
-	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
+	if gliding or stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
 		return
 	end
 	spend(Config.DASH_COST)
@@ -83,10 +83,12 @@ end
 local function jumpPressed()
 	local hum, rp = humanoid, root
 	local now = os.clock()
-	if not hum or not rp or now - lastJumpPress < Config.JUMP_DEBOUNCE then
+	-- JumpRequest repeats while the key is held: only a request after a quiet gap is a new press
+	local gap = now - lastJumpRequest
+	lastJumpRequest = now
+	if not hum or not rp or gap < Config.JUMP_DEBOUNCE then
 		return
 	end
-	lastJumpPress = now
 	local state = hum:GetState()
 	if
 		hum.FloorMaterial ~= Enum.Material.Air
@@ -353,6 +355,17 @@ local function makeButton()
 			or input.UserInputType == Enum.UserInputType.MouseButton1
 		then
 			shiftPressed()
+			-- a finger that slides off the button ends outside it, where InputEnded never fires
+			local watch: RBXScriptConnection
+			watch = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				if
+					input.UserInputState == Enum.UserInputState.End
+					or input.UserInputState == Enum.UserInputState.Cancel
+				then
+					watch:Disconnect()
+					shiftReleased()
+				end
+			end)
 		end
 	end)
 	button.InputEnded:Connect(function(input)

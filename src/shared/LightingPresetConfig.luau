@@ -8,7 +8,6 @@ LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
 		density = 0.24,
-		offset = 0.1,
 		color = Color3.fromRGB(255, 214, 160),
 		decay = Color3.fromRGB(255, 168, 96),
 		glare = 0.55,
@@ -21,13 +20,11 @@ LightingPresetConfig.GOLDEN = {
 		outdoor = Color3.fromRGB(196, 160, 118),
 	},
 	grade = {
-		brightness = 0,
 		contrast = 0.1,
 		saturation = 0.14,
 		tint = Color3.fromRGB(255, 232, 196),
 	},
-	bloom = { intensity = 0.45, size = 28, threshold = 1.8 },
-	sunRays = { intensity = 0.2, spread = 0.8 },
+	sunRays = { intensity = 0.2 },
 	sky = { cover = 0.55, cloudDensity = 0.65, cloudColor = Color3.fromRGB(255, 218, 172), motes = 28 },
 }
 

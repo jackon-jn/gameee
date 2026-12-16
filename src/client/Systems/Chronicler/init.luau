@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local Net = require(ReplicatedStorage.Shared.Net)
+local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -16,6 +17,7 @@ local FADE = 1
 local GOLEM_RANGE = 160
 local GOLEM_EVERY = 0.5
 local MOVED = 2 -- studs the character walks before "firstSteps" may show
+local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
 
 local player = Players.LocalPlayer
 
@@ -88,6 +90,8 @@ end
 
 local function showProse(text: string)
 	local label = prose :: TextLabel
+	-- centred, and as narrow on both sides as the skill cluster is on the right (the cap keeps it at most 640 wide)
+	label.Size = UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
