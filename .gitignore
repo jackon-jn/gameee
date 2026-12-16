@@ -27,3 +27,6 @@ CLAUDE.local.md
 /art/renders/
 __pycache__/
 graphify-out/
+
+# generated SFX renders
+build/
