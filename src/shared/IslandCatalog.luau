@@ -34,7 +34,7 @@ C.MAX_PIECES = 300
 C.REFUND = 0.5 -- share of the cost returned when a piece is removed
 C.FLOOR_THICK = 1
 
-C.SLOT = { x0 = -3500, z0 = 4600, y = 4000, spacing = 1000, cols = 7, rows = 4 }
+C.SLOT = { x0 = -3300, z0 = 900, y = 4000, spacing = 1000, cols = 7, rows = 4 }
 C.PLATFORM = 104 -- stud width of the island body (the grid plus a 4 stud rim)
 C.LANDING = { 0, 3, -36 } -- where arrivals stand, relative to the origin
 C.PORTAL = { 0, 0, -50 } -- the return portal, relative to the origin

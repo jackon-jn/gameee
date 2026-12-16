@@ -1,16 +1,20 @@
 --!strict
 -- Zone banner: a cinematic title card, an ivory serif zone name between two gold rules on a smoky band, with a chime. One banner at a time; a newer
--- zone replaces the current one. The first visit adds a "NEW LOCATION DISCOVERED" header.
+-- zone replaces the current one. The first visit adds a "NEW LOCATION DISCOVERED" header. A kingdom (shared/Kingdoms.luau)
+-- adds its crest on both sides and its motto under the name; a later entry into a kingdom shows the same card, shorter.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Icons = require(script.Parent.Parent.Icons)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local FADE_IN, HOLD, FADE_OUT = 0.6, 2.5, 0.8
+local REPEAT_HOLD = 1.4 -- hold of a kingdom banner on a later entry
 
 local ZoneDiscovery = {}
 
@@ -18,6 +22,10 @@ local gui: ScreenGui? = nil
 local band: CanvasGroup? = nil
 local title: TextLabel? = nil
 local header: TextLabel? = nil
+local motto: TextLabel? = nil
+local crests: { Frame } = {}
+local crestIcons: { ImageLabel } = {}
+local sizeLimit: UISizeConstraint? = nil
 local shown = 0 -- ticket of the banner on screen; a newer one makes older timers do nothing
 
 local INK_BAND = Color3.fromRGB(8, 7, 6)
@@ -55,6 +63,7 @@ local function build()
 	local minBand = Instance.new("UISizeConstraint") -- on a 360 px tall phone the band stays tall enough for the name
 	minBand.MinSize = Vector2.new(0, 96)
 	minBand.Parent = group
+	sizeLimit = minBand
 	group.GroupTransparency = 1
 	group.Visible = false
 	local fade = Instance.new("UIGradient") -- dark in the middle, clear at both ends
@@ -91,8 +100,31 @@ local function build()
 	name.TextScaled = true -- a fixed 58 px name was clipped in the 96 px band on phones
 	local nameLimit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
 	nameLimit.MinTextSize = 18
+	local line = Theme.label(box, "", { size = 20, color = IVORY, alignX = Enum.TextXAlignment.Center })
+	line.TextXAlignment = Enum.TextXAlignment.Center
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.Position = UDim2.fromScale(0.5, 0.76)
+	line.Size = UDim2.fromScale(0.7, 0.18)
+	line.TextScaled = true
+	line.Visible = false
+	local lineLimit = line:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	lineLimit.MinTextSize = 10
+	for _, x in { 0.1, 0.9 } do -- a crest on each side: round disc, the kingdom's colour, its icon in the trim colour
+		local disc = Instance.new("Frame")
+		disc.AnchorPoint = Vector2.new(0.5, 0.5)
+		disc.Position = UDim2.fromScale(x, 0.55)
+		disc.Size = UDim2.fromScale(0.6, 0.6) -- both axes follow the band's height, so the disc stays round
+		disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		disc.BorderSizePixel = 0
+		disc.Visible = false
+		Theme.corner(disc, 1000)
+		Theme.stroke(disc, Theme.GOLD, 2, 0.1)
+		crestIcons[#crestIcons + 1] = Icons.image(disc, Icons.BOOK, IVORY)
+		disc.Parent = box
+		crests[#crests + 1] = disc
+	end
 	group.Parent = screen
-	gui, band, title, header = screen, group, name, top
+	gui, band, title, header, motto = screen, group, name, top, line
 end
 
 local function zoneName(id: string): string?
@@ -109,23 +141,44 @@ local function show(id: string, first: boolean)
 	if not text then
 		return
 	end
-	if not gui or not band or not title or not header then
+	if not gui or not band or not title or not header or not motto or not sizeLimit then
 		build()
 	end
 	local group, name, top = band :: CanvasGroup, title :: TextLabel, header :: TextLabel
+	local line, limit = motto :: TextLabel, sizeLimit :: UISizeConstraint
+	local kingdom = Kingdoms.BY_ID[id]
 	shown += 1
 	local ticket = shown
-	name.Text = text
+	name.Text = if kingdom then kingdom.name else text
 	top.Text = if first then "N E W   L O C A T I O N   D I S C O V E R E D" else ""
+	-- A kingdom gets a taller band: crests either side, the name narrower between them, the motto beneath.
+	group.Size = UDim2.fromScale(1, if kingdom then 0.26 else 0.2)
+	limit.MinSize = Vector2.new(0, if kingdom then 130 else 96)
+	name.Position = UDim2.fromScale(0.5, if kingdom then 0.5 else 0.58)
+	name.Size = if kingdom then UDim2.fromScale(0.6, 0.34) else UDim2.fromScale(0.9, 0.5)
+	line.Visible = kingdom ~= nil
+	if kingdom then
+		local place = Kingdoms.PLACE[id]
+		line.Text = if place then `{place}  -  {kingdom.motto}` else kingdom.motto
+	end
+	for i, disc in crests do
+		disc.Visible = kingdom ~= nil
+		if kingdom then
+			disc.BackgroundColor3 = kingdom.crest.color
+			crestIcons[i].Image = kingdom.crest.image
+			crestIcons[i].ImageColor3 = kingdom.crest.trim
+		end
+	end
+	local hold = if kingdom and not first then REPEAT_HOLD else HOLD
 	group.Visible = true
 	local grow = group:FindFirstChild("Grow") :: UIScale
 	grow.Scale = 1.06
 	TweenService
-		:Create(grow, TweenInfo.new(FADE_IN + HOLD, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+		:Create(grow, TweenInfo.new(FADE_IN + hold, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
 	Sounds.play("ShardTake", nil, if first then 0.7 else 0.35)
 	TweenService:Create(group, TweenInfo.new(FADE_IN, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
-	task.delay(FADE_IN + HOLD, function()
+	task.delay(FADE_IN + hold, function()
 		if ticket ~= shown then
 			return
 		end

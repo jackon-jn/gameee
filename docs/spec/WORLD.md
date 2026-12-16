@@ -27,3 +27,4 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
 
 ## WorldLayout changes
 Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to `cinderhold + (0, 560)`. West trap ruins lead to Amethyst Hollow, east ruins to Crimson Mire.
+2026-12-16 (8,192 stud world): `HALF` 4096, `PLAY_HALF` 3700, `DAWN_MEADOW_R` 1000; landmarks and POIs moved into their kingdoms; added `RAVINES`, `FALLS`, `LAVA_RIVERS` and the four `Realm*` zones (docs/MVP-SPEC.md, Ecosystem and kingdoms).

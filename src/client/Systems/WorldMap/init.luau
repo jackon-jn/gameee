@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -15,6 +16,9 @@ local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
 
 local HALF = WorldLayout.HALF
+-- Background map image hook: a square contour/hillshade render of the whole world (north up, covering -HALF..HALF on
+-- both axes) as "rbxassetid://<id>". Empty shows plain parchment under the zone boxes.
+local MAP_IMAGE = "rbxassetid://117112162176674"
 local MAX_SCALE = 0.4 -- px per stud
 local LABEL_MIN_PX = 90 -- a zone label shows once its box is this wide on screen
 local OVER, UNDER = "Overworld", "Underground"
@@ -47,7 +51,7 @@ local confirm: Frame
 local confirmText: TextLabel
 local confirmId = ""
 local items: { Item } = {}
-local zoneRects: { [string]: { frame: Frame, label: TextLabel, zone: any } } = {}
+local zoneRects: { [string]: { frame: Frame, label: TextLabel, zone: any, crest: Frame? } } = {}
 local stoneMarks: { { id: string, dot: Frame, label: TextLabel } } = {}
 local arrow: Frame
 local golem: TextLabel
@@ -110,7 +114,11 @@ local function paint()
 		local found = seen[entry.zone.id] == true
 		entry.frame.BackgroundColor3 = if found then Theme.GOLD else Theme.INK
 		entry.frame.BackgroundTransparency = if found then 0.82 else 0.5
-		entry.label.Text = if found then entry.zone.name else ""
+		local kingdom = Kingdoms.BY_ID[entry.zone.id]
+		entry.label.Text = if found then (if kingdom then kingdom.name else entry.zone.name) else ""
+		if entry.crest then
+			entry.crest.Visible = found
+		end
 	end
 	for _, mark in stoneMarks do
 		local open = unlocked(mark.id)
@@ -212,6 +220,15 @@ local function build()
 	world.BorderSizePixel = 0
 	Theme.stroke(world, Color3.fromRGB(60, 44, 24), 3, 0)
 	world.Parent = view
+	local backdrop = Instance.new("ImageLabel")
+	backdrop.Name = "MapImage"
+	backdrop.BackgroundTransparency = 1
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.Image = MAP_IMAGE
+	backdrop.ScaleType = Enum.ScaleType.Stretch
+	backdrop.Visible = MAP_IMAGE ~= ""
+	backdrop.ZIndex = 0
+	backdrop.Parent = world
 
 	-- Zone boxes, biggest first so small ones sit on top of the ones around them.
 	local zones: { any } = table.clone(WorldLayout.ZONES)
@@ -233,7 +250,25 @@ local function build()
 		else
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 		end
-		zoneRects[zone.id] = { frame = frame, label = label, zone = zone }
+		local crest: Frame? = nil
+		local kingdom = Kingdoms.BY_ID[zone.id]
+		if kingdom then -- a kingdom's crest hangs under its name; it shows with the label once the realm is found
+			local disc = Instance.new("Frame")
+			disc.Name = "Crest"
+			disc.AnchorPoint = Vector2.new(0.5, 0)
+			disc.Position = UDim2.new(0.5, 0, 1, 2)
+			disc.Size = UDim2.fromOffset(26, 26)
+			disc.BackgroundColor3 = kingdom.crest.color
+			disc.BorderSizePixel = 0
+			disc.ZIndex = 110 + rank
+			Theme.corner(disc, 13)
+			Theme.stroke(disc, INK, 1.5, 0)
+			Icons.image(disc, kingdom.crest.image, kingdom.crest.trim).ZIndex = 111 + rank
+			disc.Visible = false
+			disc.Parent = label
+			crest = disc
+		end
+		zoneRects[zone.id] = { frame = frame, label = label, zone = zone, crest = crest }
 		addItem({
 			frame = frame,
 			wx = (zone.min.X + zone.max.X) / 2,

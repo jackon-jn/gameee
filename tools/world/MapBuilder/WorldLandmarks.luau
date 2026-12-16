@@ -2,7 +2,7 @@
 -- Open-world landmarks from the Blender landmark kit (ServerStorage.LandmarkKit, LandmarkKitAssemble): the White Royal
 -- Castle, the golden World Tree with its root village, the Ashfall keep of Cinderhold, the Noctis cathedrals, the
 -- Solarian Sanctum, the Starlight Abyss arrival at the well shaft's foot and the sky islands north of the tree's crown.
--- Each stands at its W.LANDMARKS footprint centre (or `at`), its entrance ramp (kit -Z) turned by `yawDeg` toward its
+-- Each stands at its W.LANDMARKS footprint centre (plus `off`, or at `at`), its entrance ramp (kit -Z) turned by `yawDeg` toward its
 -- road, snapped to the highest terrain under its base ring unless that would lift the kit's buried bottom (`bury`
 -- studs below the pivot) off the lowest ground; `y` fixes the height instead. First clears scattered foliage and
 -- roadside props whose pivot lies inside any footprint (the scatter itself never re-runs). Safe to re-run; rebuilds
@@ -14,6 +14,7 @@ type Placement = {
 	foot: number?,
 	bury: number?,
 	at: Vector2?,
+	off: Vector2?,
 	y: number?,
 	hover: boolean?,
 }
@@ -21,10 +22,10 @@ local PLACEMENTS: { Placement } = {
 	{ id = "Castle", kit = "castle", yawDeg = -45, foot = 60, bury = 0 }, -- gate faces the hub (south-west)
 	{ id = "WorldTree", kit = "tree", yawDeg = 90, foot = 40, bury = 3 }, -- ramps west (road 2) and east
 	{ id = "Cinderhold", kit = "cinder", yawDeg = -135, foot = 120, bury = 6 }, -- ramp faces the hub
-	{ id = "Noctis", kit = "noctis", at = Vector2.new(-3780, 560), yawDeg = -90, foot = 45, bury = 12 }, -- ramp east
-	{ id = "Solarian", kit = "solarian", at = Vector2.new(1968, -1332), yawDeg = 45, foot = 60, bury = 0 }, -- ramp to the causeway
-	-- the kit's well ring sits on the shaft (-900, 900): its lift deck is at kit (0, -110)
-	{ id = "StarlightAbyss", kit = "abyss", at = Vector2.new(-900, 1010), y = -600, yawDeg = 0 },
+	{ id = "Noctis", kit = "noctis", off = Vector2.new(-102, 124), yawDeg = -90, foot = 45, bury = 12 }, -- ramp east
+	{ id = "Solarian", kit = "solarian", off = Vector2.new(113, 113), yawDeg = 45, foot = 60, bury = 0 }, -- ramp to the causeway
+	-- the kit's well ring sits on the shaft (W.POI.wellHouse, -450, 1900): its lift deck is at kit (0, -110)
+	{ id = "StarlightAbyss", kit = "abyss", at = Vector2.new(-450, 2010), y = -600, yawDeg = 0 },
 	-- decorative, out of reach until the sky gate is built; Hover keeps them out of the floating-part check
 	{ id = "SkyIslands", kit = "sky", at = Vector2.new(3800, -801), y = 980, yawDeg = 0, hover = true },
 }
@@ -161,7 +162,7 @@ return function(Kit: any, mode: string?): string
 	local folder = Kit.folder(area, "Landmarks")
 	local placed = {}
 	for _, pl in PLACEMENTS do
-		local c = pl.at or centre[pl.id]
+		local c = pl.at or centre[pl.id] + (pl.off or Vector2.zero)
 		local yaw = math.rad(pl.yawDeg)
 		local y = pl.y
 		if not y then

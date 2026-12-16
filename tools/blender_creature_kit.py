@@ -3,6 +3,7 @@
            hammer), each with its origin at its joint so it can be welded onto the RoamingBoss rig later.
   mounts - two warhorses (~8 studs at the withers, ~11 long) with caparison, saddle, chanfron, peytral and bridle.
   stag   - spectral spirit stag: Water (glass) body, Crystal antlers, Gold rune markings, Glow eyes and hooves.
+  wolf   - lean grey wolf, ~3.5 studs at the shoulder: Fur coat, bushy hanging tail, Glow eyes (same quadruped builder as the stag).
   knight - Corrupted Stone Sentinel Knight, ~22 studs: cracked stone plate, dark veins with a lava core, greatsword
            planted ahead, tower shield. One asset per body part with its origin at its joint, like the golem.
   drake  - Volcanic Obsidian Drake, ~70 studs nose to tail: displaced obsidian scales, lava cracks, membrane wings.
@@ -10,7 +11,7 @@
 Bodies are sculpted: overlapping lofted tubes and blobs, merged by a voxel remesh, then decimated to budget.
 knight/drake stone is remeshed and displaced by a Voronoi crackle (cracks, scales), Iron/Gold get a Bevel modifier;
 each exported object stays under 10k tris and anything built below the ground is clamped to z 0.
-Run: blender -b --factory-startup --python-exit-code 1 --python tools/blender_creature_kit.py -- [golem|mounts|stag|knight|drake|all] [noexport]
+Run: blender -b --factory-startup --python-exit-code 1 --python tools/blender_creature_kit.py -- [golem|mounts|stag|wolf|knight|drake|all] [noexport]
 Units: 1 = 1 stud, Z up, front +Y, origin at the base centre (golem parts: at their joint). Mesh names <Asset>_<Suffix>."""
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, Matrix, Euler, noise
@@ -547,6 +548,36 @@ def stag(a):
     loft(a, "Gold", pts, [0.06, 0.1, 0.11, 0.08, 0.04][:len(pts)], [0.05] * len(pts), segs=6, k=2)
 
 
+# ------------------------------------------------------------------ wolf (ecosystem predator)
+def wolf_data():
+    front = [((0.4, 1.1, 3.0), .32, .36), ((0.4, 1.05, 2.2), .2, .24), ((0.4, 1.15, 1.3), .14, .16),
+             ((0.4, 1.25, 0.6), .13, .14), ((0.4, 1.45, 0.04), .17, .12)]
+    hind = [((0.42, -1.2, 3.1), .42, .5), ((0.42, -1.0, 2.2), .26, .34), ((0.4, -1.4, 1.5), .15, .2),
+            ((0.4, -1.45, 0.7), .12, .14), ((0.4, -1.35, 0.04), .17, .12)]
+    return dict(
+        torso=[(-2.0, 3.0, 0.3, 0.4), (-1.7, 3.0, 0.6, 0.7), (-1.0, 2.95, 0.68, 0.85), (0.0, 2.95, 0.7, 0.95),
+               (0.9, 3.0, 0.68, 1.0), (1.5, 3.0, 0.6, 0.85), (1.85, 2.9, 0.35, 0.5)],
+        blobs=[((0.5, -1.2, 3.0), (0.35, 0.6, 0.7), 0.0), ((0.5, 1.0, 3.1), (0.3, 0.5, 0.65), -0.2)],
+        extra=[((0, 1.75, 3.45), (0.55, 0.5, 0.6))],
+        neck=[((0, 1.2, 3.3), .5, .75), ((0, 1.9, 3.6), .42, .6), ((0, 2.4, 3.75), .36, .46)],
+        head=dict(p0=(0, 2.45, 3.8), p1=(0, 3.55, 3.5),
+                  st=[(0, .36, .4), (.3, .36, .38), (.65, .22, .26), (1, .15, .19)],
+                  muzzle=(0.18, 0.25, 0.18), jowl=(0.3, 0.2, (0.3, 0.3, 0.28)), ear=(0.24, 0.15, 0.0, 0.6, 0.14)),
+        legs=[front, mirror(front), hind, mirror(hind)],
+        tail=[((0, -2.0, 3.0), 0.2, 0.2), ((0, -2.5, 2.6), 0.28, 0.28), ((0, -3.0, 2.0), 0.26, 0.28), ((0, -3.2, 1.4), 0.08, 0.1)],
+        tail_in_coat=True)
+
+
+def wolf(a):
+    hd = quad(a, "Fur", wolf_data(), V)
+    bvh = BVHTree.FromBMesh(a.bm("Fur"))
+    H, side, f = hd["H"], hd["side"], hd["f"]
+    for sx in (-1, 1):
+        e = ray(bvh, H(0.3) + f * 0.12 + side * sx * 3, -side * sx)
+        if e is not None:
+            blob(a, "Glow", e + side * sx * 0.01, 0.06, 0.09, 0.05, rot=aim(side * sx), j=0.0)
+
+
 # ------------------------------------------------------------------ stone golem (Shard of Oryndal), one asset per part
 GOLEM_JOINTS = {  # joint pivots in Blender coordinates (front +Y); Roblox = (x, z, -y)
     "CreatureGolemTorso": (0, 0, 26), "CreatureGolemHead": (0, 1, 52.5),
@@ -953,12 +984,14 @@ DRAKE = [("CreatureDrakeBody", drake_body), ("CreatureDrakeNeckHead", drake_neck
                                                          (2.2, -35.2, 2.5)], [1.55, 1.32, 1.08, 0.88, 0.82], 260)),
          ("CreatureDrakeTail3", lambda a: drake_tail(a, [(2.25, -34, 2.6), (1.6, -37, 1.1), (0.6, -39.5, 0.6), (-0.4, -41.2, 0.45)],
                                                      [0.86, 0.62, 0.45, 0.32], 270, spade=True))]
-SOFT = {"LeafDark", "Canvas", "Paper", "Bark", "Marble", "ClothBlue", "Cloth", "Water"}  # smooth-shaded, budgeted
-VOXEL = {"Canvas": 0.075, "Paper": 0.075, "Water": 0.055}  # voxel size per coat material
+SOFT = {"Fur", "LeafDark", "Canvas", "Paper", "Bark", "Marble", "ClothBlue", "Cloth", "Water"}  # smooth-shaded, budgeted
+VOXEL = {"Fur": 0.06, "Canvas": 0.075, "Paper": 0.075, "Water": 0.055}  # voxel size per coat material
 HARD, CAP = {"Iron", "Gold"}, 10000  # bevelled metal; tri cap per exported object (knight, drake)
 RIGS = {"knight": (KNIGHT, KNIGHT_JOINTS, {"DarkStone", "Rock"}, (1.6, 2.5, 0.25)),  # stone, crackle (size, intensity, depth)
         "drake": (DRAKE, DRAKE_JOINTS, {"Basalt"}, (1.8, 1.4, 0.4))}
 
+
+bk.PALETTE.update({"Fur": (104, 106, 112)})  # preview colour; Studio colour is set in EcoKit
 
 # ------------------------------------------------------------------ build, report, render
 def finish(a, coat=None):
@@ -1026,6 +1059,13 @@ def build(group):
             objs += finish_gated(a, stone, *tex)
             origins[name] = (j.x, j.z, -j.y)
             print(f"JOINT {name}: Roblox Vector3.new({j.x:g}, {j.z:g}, {-j.y:g})")
+    elif group == "wolf":
+        a = Asset("CreatureWolf", (0, 0, 0))
+        wolf(a)
+        objs += finish(a, "Fur")
+        for o in objs:
+            floor(o)
+        origins["CreatureWolf"] = 0
     else:
         a = Asset("CreatureSpiritStag", (0, 0, 0))
         stag(a)
@@ -1065,7 +1105,7 @@ def report(group, objs, origins):
     return fails
 
 
-GROUPS = ("golem", "mounts", "stag", "knight", "drake")
+GROUPS = ("golem", "mounts", "stag", "wolf", "knight", "drake")
 
 
 def main():

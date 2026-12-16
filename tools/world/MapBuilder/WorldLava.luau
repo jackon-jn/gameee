@@ -4,7 +4,10 @@
 -- footings all stand above its top), the two lava channels on the keep deck and the two gutters beside the viaduct
 -- deck. Measured from the kit (tools/blender_landmark_kit.py, cinder(): kit (x, y, z) is model-local (-x, z, y)).
 -- Each zone runs from 3 under the lava's top to 0.9 over it, so feet on a channel kerb (top 25.5) stay clear.
--- Run after WorldLandmarks: require(...MapBuilder:Clone())("WorldLava"). Safe to re-run (rebuilds Cinderhold.LavaZones).
+-- The Draconic lava rivers (WorldLayout.LAVA_RIVERS) get the same zones in PIECE-stud lengths at the level WorldHeight
+-- gives them, in OpenWorld.LavaRivers.
+-- Run after WorldLandmarks: require(...MapBuilder:Clone())("WorldLava"). Safe to re-run (rebuilds Cinderhold.LavaZones
+-- and OpenWorld.LavaRivers).
 type Zone = { name: string, x: number, z: number, top: number, w: number, d: number, disc: boolean? }
 local ZONES: { Zone } = {
 	{ name = "Moat", x = 0, z = 0, top = 0.8, w = 426, d = 426, disc = true }, -- r 213, inside the basalt kerb at 216
@@ -14,6 +17,7 @@ local ZONES: { Zone } = {
 	{ name = "GutterEast", x = 13.9, z = -194, top = 23.45, w = 3.2, d = 128 },
 }
 local UNDER, OVER = 3, 0.9
+local PIECE = 40
 
 return function(Kit: any): string
 	local keep = Kit.area("OpenWorld", "jackon-jn"):FindFirstChild("Landmarks")
@@ -45,5 +49,43 @@ return function(Kit: any): string
 		p.Parent = folder
 	end
 	folder.Parent = model
-	return `Cinderhold lava zones: {#ZONES}`
+
+	local H = require(script.Parent.WorldHeight)(Kit)
+	local area = Kit.area("OpenWorld", "jackon-jn")
+	local oldRivers = area:FindFirstChild("LavaRivers")
+	if oldRivers then
+		oldRivers:Destroy()
+	end
+	local rivers = Kit.folder(area, "LavaRivers")
+	local pieces = 0
+	for _, river in H.rivers do
+		if river.kind ~= H.LAVA then
+			continue
+		end
+		local poly = river.poly
+		for i = 1, poly.n - 1 do
+			local a = Vector3.new(poly.xs[i], 0, poly.zs[i])
+			local b = Vector3.new(poly.xs[i + 1], 0, poly.zs[i + 1])
+			local n = math.ceil((b - a).Magnitude / PIECE)
+			for k = 0, n - 1 do
+				local u0, u1 = k / n, (k + 1) / n
+				local p0, p1 = a:Lerp(b, u0), a:Lerp(b, u1)
+				local lvl = math.max(
+					river.levels[i] + (river.levels[i + 1] - river.levels[i]) * u0,
+					river.levels[i] + (river.levels[i + 1] - river.levels[i]) * u1
+				)
+				local h = UNDER + OVER
+				local p = Instance.new("Part")
+				p.Name = "LavaRiver"
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+				p.Transparency = 1
+				p.Size = Vector3.new(river.w2 * 2.1, h, (p1 - p0).Magnitude + 4)
+				p.CFrame = CFrame.lookAt((p0 + p1) / 2, (p0 + p1) / 2 + (b - a)) + Vector3.new(0, lvl + OVER - h / 2, 0)
+				Kit.tag(p, "Lava")
+				p.Parent = rivers
+				pieces += 1
+			end
+		end
+	end
+	return `Cinderhold lava zones: {#ZONES}; lava river zones: {pieces}`
 end

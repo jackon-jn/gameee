@@ -6,17 +6,8 @@
 -- 2 deeper than asked, deep enough for the walk check to call it swimming. Every grade here keeps the road under 12°.
 -- Run: require(...MapBuilder:Clone())("WorldRoadGrade"). Safe to re-run (it fills and cuts to the same profile).
 type Grade = { name: string, pts: { Vector2 }, ys: { number }, ford: { boolean }, width: number }
-local V2 = Vector2.new
-local GRADES: { Grade } = {
-	-- road 9 (Pilgrim Road west) over the Noctis river's sandy levees: 22° banks down to a basin on the east
-	{
-		name = "Road9Ford",
-		pts = { V2(-2870, 541), V2(-2795, 537), V2(-2785, 537), V2(-2745, 535), V2(-2735, 535), V2(-2655, 531) },
-		ys = { -7.6, -0.6, -0.6, -0.6, -0.6, -6.2 }, -- reads about 2 higher: just under the river at 1.6
-		ford = { false, true, true, true, true, false },
-		width = 28,
-	},
-}
+-- none since the 8,192 terrain (2026-12-16): WorldHeight grades every road under 18 degrees and no river crosses one
+local GRADES: { Grade } = {}
 local SHOULDER, DROP = 5, 2.4 -- 4-stud shoulder layers, each 2.4 lower (about 31°)
 
 return function(Kit: any): string

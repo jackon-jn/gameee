@@ -37,6 +37,18 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | AutumnFoliage | Poly Haven | forest_leaves_03 | https://polyhaven.com/a/forest_leaves_03 |
 | WetCavernRock | ambientCG | Rock035 | https://ambientcg.com/a/Rock035 |
 | GnarledBarkAlt | Poly Haven | bark_brown_01 | https://polyhaven.com/a/bark_brown_01 |
+| Terrain_LeafyGrass | Poly Haven | grass_ground | https://polyhaven.com/a/grass_ground |
+| Terrain_Limestone | Poly Haven | marble_cliff_04 | https://polyhaven.com/a/marble_cliff_04 |
+| Terrain_Pavement | Poly Haven | marble_tiles | https://polyhaven.com/a/marble_tiles |
+| Terrain_Sandstone | Poly Haven | sandstone_cracks | https://polyhaven.com/a/sandstone_cracks |
+| Terrain_Mud | Poly Haven | brown_mud | https://polyhaven.com/a/brown_mud |
+| Terrain_Slate | Poly Haven | slate_floor_03 | https://polyhaven.com/a/slate_floor_03 |
+| Terrain_Basalt | Poly Haven | rock_wall_08 | https://polyhaven.com/a/rock_wall_08 |
+| Terrain_CrackedLava | Poly Haven | cracked_red_ground | https://polyhaven.com/a/cracked_red_ground |
+| Terrain_Asphalt | Poly Haven | burned_ground_01 | https://polyhaven.com/a/burned_ground_01 |
+| Terrain_Cobblestone | Poly Haven | mossy_cobblestone | https://polyhaven.com/a/mossy_cobblestone |
+| Aev_WhiteMarble | Poly Haven | marble_01 | https://polyhaven.com/a/marble_01 |
+| Aev_GothicBlackStone | Poly Haven | volcanic_rock_tiles | https://polyhaven.com/a/volcanic_rock_tiles |
 
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
 

@@ -1,6 +1,6 @@
 --!strict
 -- One-time Edit-mode setup, saved with the place: a muted dark high-fantasy terrain palette, dark cold water, and the
--- streaming radii for the 12,288 stud world. Terrain:SetMaterialColor tints a material everywhere (the best-practice
+-- streaming radii for the 8,192 stud world. Terrain:SetMaterialColor tints a material everywhere (the best-practice
 -- SetMaterialSlot is for local variation, which this pass does not need).
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("TerrainPaletteSetup")
 -- Grass, Ground and Rock carry photo PBR maps (PbrMaps.luau); the tint multiplies the photo, so those
@@ -35,8 +35,8 @@ return function(_: any): string
 	terrain.WaterTransparency = 0.75
 	terrain.WaterReflectance = 0.9
 	terrain.WaterColor = Color3.fromRGB(28, 42, 48)
-	workspace.StreamingMinRadius = 384
-	workspace.StreamingTargetRadius = 1536
+	workspace.StreamingMinRadius = 512
+	workspace.StreamingTargetRadius = 2500
 	local g, r = terrain:GetMaterialColor(Enum.Material.Grass), terrain:GetMaterialColor(Enum.Material.Rock)
 	return `grass {g}, rock {r}, water {terrain.WaterColor} T{terrain.WaterTransparency} R{terrain.WaterReflectance}, streaming {workspace.StreamingMinRadius}/{workspace.StreamingTargetRadius} enabled {workspace.StreamingEnabled}`
 end
