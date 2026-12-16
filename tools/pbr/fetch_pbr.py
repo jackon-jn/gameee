@@ -40,6 +40,7 @@ SETS = {
     "Terrain_Cobblestone": ("polyhaven", "mossy_cobblestone"),
     "Aev_WhiteMarble": ("polyhaven", "marble_01"),
     "Aev_GothicBlackStone": ("polyhaven", "volcanic_rock_tiles"),
+    "Terrain_Sand": ("polyhaven", "sand_01"),
 }
 UA = {"User-Agent": "pbr-fetch/1.0"}
 

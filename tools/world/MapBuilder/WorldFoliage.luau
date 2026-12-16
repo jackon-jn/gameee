@@ -19,7 +19,7 @@ local SS = game:GetService("ServerStorage")
 -- Trunk circle radius at scale 1, measured by horizontal raycasts on each mesh 1-3 studs above its base.
 local TRUNK: { [string]: number } = {
 	GnarledOak_A = 12,
-	GnarledOak_B = 6.7,
+	GnarledOak_B = 12, -- root flare; 6.7 let neighbours grow into it (QA gate 2026-12-16)
 	WindsweptPine = 7.8,
 	Deadwood = 11.3,
 	GoldenMaple_L = 10.3,
@@ -188,7 +188,6 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 	local root = Kit.folder(area, "FoliageClusters")
 	local side = Kit.folder(area, "RoadsideProps")
 	Kit.folder(area, "POIs")
-	Kit.folder(area, "BackgroundVista")
 	if mode == "clear" then
 		Kit.clear(root)
 		Kit.clear(side)
@@ -437,7 +436,7 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 					for _ = 1, rng:NextInteger(lo, hi) do
 						local fx, fz = around(minR, maxR)
 						local name = pick(list, rng)
-						place(
+						local m = place(
 							cell,
 							name,
 							fx,
@@ -447,6 +446,10 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 							nil,
 							if B.tint then B.tint[name] else nil
 						)
+						local ext = m:GetExtentsSize()
+						if list == B.rocks and not trunkFree(fx, fz, math.min(ext.X, ext.Z) * 0.4) then
+							m:Destroy() -- a rock never grows through a trunk
+						end
 					end
 				end
 				dress(B.fern, B.ferns[1], B.ferns[2], 5, 14, 0.9, 1.5)

@@ -32,6 +32,11 @@ local TINT: { [string]: Color3 } = {
 	draconic = Color3.fromRGB(78, 68, 66),
 	noctis = Color3.fromRGB(132, 128, 152),
 }
+-- Kit roofs are blue slate; the dark realms get their own (QA gate 2026-12-16: blue roofs read wrong in Draconic).
+local ROOF: { [string]: Color3 } = {
+	draconic = Color3.fromRGB(112, 48, 34),
+	noctis = Color3.fromRGB(72, 62, 94),
+}
 local KINGDOM: { [string]: string } =
 	{ meadows = "Dawn", solarian = "Solarian", sylvana = "Sylvana", noctis = "Noctis", draconic = "Draconic" }
 local COLD = { "Fire", "Smoke", "ParticleEmitter", "PointLight", "SpotLight", "SurfaceLight", "Sparkles" }
@@ -55,14 +60,14 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 			it("ArcherPerch_A", 0, 0, rng:NextNumber(0, 6.28), 1.1),
 			it("Rubble_A", 9, 5, rng:NextNumber(0, 6.28)),
 			it("Rubble_A", -8, 7, rng:NextNumber(0, 6.28), 0.8),
-			it("Boulder_C", 6, -9, rng:NextNumber(0, 6.28), 1.2),
+			it("Boulder_C", 12, -13, rng:NextNumber(0, 6.28), 1.2), -- clear of the perch base at any yaw
 		}
 	end,
 	waysideShrine = function(rng)
 		return {
 			it("TreeShrine_A", 0, 0, 0, 1.6),
-			it("Brazier_A", 7, 4, 0, 1.2),
-			it("Plinth_A", -7, 3, 0, 1.2),
+			it("Brazier_A", 10, 5, 0, 1.2), -- outside the 12-stud shrine base
+			it("Plinth_A", -10, 4, 0, 1.2),
 			it("Flowers_A", -4, 8, rng:NextNumber(0, 6.28), 1.6),
 			it("Flowers_A", 4, 9, rng:NextNumber(0, 6.28), 1.4),
 		}
@@ -70,7 +75,7 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 	abandonedCamp = function(rng)
 		return {
 			it("Tent_A", 0, 0, 0.3, 1.1),
-			it("Campfire_A", 12, 3, 0, 1.2),
+			it("Campfire_A", 15, 3, 0, 1.2),
 			it("LogSeat_A", 12, -4, 0.2),
 			it("LogSeat_A", 18, 5, 1.7),
 			it("Crates_A", -9, 10, rng:NextNumber(0, 6.28)),
@@ -80,15 +85,15 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 	brokenCart = function(rng)
 		return {
 			it("Cart_A", 0, 0, rng:NextNumber(-0.4, 0.4), 1.2),
-			it("Barrels_A", 9, 4, rng:NextNumber(0, 6.28)),
-			it("Crates_A", -8, -6, rng:NextNumber(0, 6.28)),
-			it("HayBale_A", 3, 11, rng:NextNumber(0, 6.28), 1.2),
+			it("Barrels_A", 13, 3, rng:NextNumber(0, 6.28)), -- clear of the cart at any of its yaws
+			it("Crates_A", -11, -9, rng:NextNumber(0, 6.28)),
+			it("HayBale_A", 4, 15, rng:NextNumber(0, 6.28), 1.2),
 			it("Bones_A", -6, 8, rng:NextNumber(0, 6.28), 1.4),
 		}
 	end,
 	standingStones = function(rng)
 		local items = { it("GlyphStone_A", 0, 0, 0, 1.4) }
-		ring(items, "RuneStone_A", 7, 12, rng, 1.4, 1.9)
+		ring(items, "RuneStone_A", 6, 16, rng, 1.2, 1.6) -- 17-stud spacing: stones up to 12.3 wide never touch
 		return items
 	end,
 	collapsedWall = function(rng)
@@ -110,20 +115,19 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 		}
 	end,
 	graveyard = function(rng)
-		local items = { it("DeadTree_A", 0, 12, 0, 1.2) }
-		for i = 0, 4 do
-			table.insert(items, it("GlyphStone_A", -10 + i * 5, -2 + (i % 2) * 5, rng:NextNumber(-0.3, 0.3), 1.1))
+		local items = { it("DeadTree_A", 0, 15, 0, 1.2) }
+		for i = 0, 4 do -- 8 apart and staggered: 7.8-wide stones never touch
+			table.insert(items, it("GlyphStone_A", -16 + i * 8, -2 + (i % 2) * 6, rng:NextNumber(-0.3, 0.3), 1.1))
 		end
 		table.insert(items, it("Fence_A", -9, -9, 0, 1.3))
 		table.insert(items, it("Fence_A", 5, -9, 0, 1.3))
 		table.insert(items, it("Bones_A", 6, 8, 0.4, 1.5))
-		table.insert(items, it("Pillar_Broken_A", -14, 5, 0, 1))
+		table.insert(items, it("Pillar_Broken_A", -24, 4, 0, 1))
 		return items
 	end,
 	obsidianSpikeRing = function(rng)
 		local items = { it("EmberVent_A", 0, 0, 0, 1.6) }
-		ring(items, "RockSpire_A", 6, 13, rng, 1.1, 1.5)
-		table.insert(items, it("Boulder_D", 18, 4, 0, 1.2))
+		ring(items, "RockSpire_A", 5, 20, rng, 1, 1.2) -- spires reach 19.7 wide; 25 apart
 		return items
 	end,
 	colonnade = function(rng)
@@ -155,7 +159,7 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 		return {
 			it("Well_A", 0, 0, rng:NextNumber(0, 6.28), 1.3),
 			it("Signpost_A", 9, 3, 0.3, 1.2),
-			it("Bench_A", -9, 4, 0.2, 1.2),
+			it("Bench_A", -12, 5, 0.2, 1.2),
 			it("Trough_A", 4, -8, 1.5, 1.3),
 		}
 	end,
@@ -196,21 +200,22 @@ local KINDS: { [string]: (rng: Random) -> { Item } } = {
 	end,
 	emberVentField = function(rng)
 		local items = {}
-		for _ = 1, 4 do
+		for q = 0, 3 do -- one vent per quadrant: 13-wide vents at least 14 apart
+			local x, z = if q % 2 == 0 then -9 else 9, if q < 2 then -9 else 9
 			table.insert(
 				items,
-				it("EmberVent_A", rng:NextNumber(-13, 13), rng:NextNumber(-13, 13), rng:NextNumber(0, 6.28), 1.6)
+				it("EmberVent_A", x + rng:NextNumber(-2, 2), z + rng:NextNumber(-2, 2), rng:NextNumber(0, 6.28), 1.6)
 			)
 		end
-		table.insert(items, it("RockSpire_A", 0, 16, 0, 1.2))
-		table.insert(items, it("Boulder_D", -16, -4, 0, 1.3))
+		table.insert(items, it("RockSpire_A", 0, 30, 0, 1.2))
+		table.insert(items, it("Boulder_D", -30, -4, 0, 1.3))
 		return items
 	end,
 	pilgrimRest = function(rng)
 		return {
 			it("Bench_A", 0, 0, 0, 1.3),
 			it("Bench_A", 9, 5, 1.2, 1.3),
-			it("LampPost_A", -6, -2, 0, 1.2),
+			it("LampPost_A", -8, -4, 0, 1.2),
 			it("Fountain_A", -4, 12, 0, 1.1),
 			it("Banner_A", 8, -7, rng:NextNumber(-0.3, 0.3), 1.2),
 		}
@@ -346,7 +351,7 @@ return function(Kit: any, mode: string, flag: number?): string
 		return math.max(math.abs(x), math.abs(z)) < HL.HALF + 20
 	end
 
-	local function clone(name: string, scale: number, tint: Color3?, cold: boolean): Model
+	local function clone(name: string, scale: number, tint: Color3?, cold: boolean, roof: Color3?): Model
 		local src = gameeeKit:FindFirstChild(name) or wkKit:FindFirstChild(name)
 		assert(src and src:IsA("Model"), `WorldPoi: no kit model {name}`)
 		local m = src:Clone()
@@ -356,6 +361,8 @@ return function(Kit: any, mode: string, flag: number?): string
 				d:Destroy()
 			elseif tint and d:IsA("BasePart") then
 				d.Color = tint
+			elseif roof and d.Name == "Roof" and d:IsA("BasePart") then
+				d.Color = roof
 			end
 		end
 		return m
@@ -477,7 +484,7 @@ return function(Kit: any, mode: string, flag: number?): string
 		for i, item in items do
 			local wx, wz = px + item.x * c + item.z * s, pz - item.x * s + item.z * c
 			local cold = item.n == "Campfire_A" or item.n == "Brazier_A"
-			local m = clone(item.n, item.s, if STONE[item.n] then tint else nil, cold)
+			local m = clone(item.n, item.s, if STONE[item.n] then tint else nil, cold, ROOF[realm])
 			if snap(m, wx, wz, theta + item.yaw, SPREAD, BODY) then
 				m.Parent = model
 			else

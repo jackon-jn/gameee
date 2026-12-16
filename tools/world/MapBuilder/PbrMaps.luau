@@ -52,6 +52,8 @@ local MAPS: { [string]: Maps } = {
 	Terrain_Cobblestone = { c = 108021753614553, n = 113928550148445, r = 110846374704861 },
 	Aev_WhiteMarble = { c = 101759642094680, n = 139481275080355, r = 71139974140099 },
 	Aev_GothicBlackStone = { c = 129547534199174, n = 137867533860738, r = 136690108245499 },
+	-- Uploaded 2026-12-16 after the QA gate: shore and Solarian sand had no photo map.
+	Terrain_Sand = { c = 122868482188763, n = 95148870886516, r = 74639395637924 },
 }
 
 local TERRAIN: { [string]: Enum.Material } = {
@@ -68,6 +70,7 @@ local TERRAIN: { [string]: Enum.Material } = {
 	Terrain_CrackedLava = Enum.Material.CrackedLava,
 	Terrain_Asphalt = Enum.Material.Asphalt,
 	Terrain_Cobblestone = Enum.Material.Cobblestone,
+	Terrain_Sand = Enum.Material.Sand,
 }
 
 -- Variants that did not exist before their maps: made here with this base material and tile size.
@@ -91,6 +94,7 @@ local NEW: { [string]: { base: Enum.Material, tile: number } } = {
 	Terrain_CrackedLava = { base = Enum.Material.CrackedLava, tile = 12 },
 	Terrain_Asphalt = { base = Enum.Material.Asphalt, tile = 10 },
 	Terrain_Cobblestone = { base = Enum.Material.Cobblestone, tile = 8 },
+	Terrain_Sand = { base = Enum.Material.Sand, tile = 12 },
 }
 
 local KEYS = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }

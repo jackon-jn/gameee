@@ -3,22 +3,22 @@
 -- streaming radii for the 8,192 stud world. Terrain:SetMaterialColor tints a material everywhere (the best-practice
 -- SetMaterialSlot is for local variation, which this pass does not need).
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("TerrainPaletteSetup")
--- Grass, Ground and Rock carry photo PBR maps (PbrMaps.luau); the tint multiplies the photo, so those
--- stay light or the ground turns to mud.
+-- Every material here except LeafyGrass carries a photo PBR map (PbrMaps.luau); the tint multiplies the photo, so the
+-- tints stay light or the ground turns black (QA gate 2026-12-16: Noctis mud and Draconic basalt read as black).
 local TINTS: { [Enum.Material]: Color3 } = {
 	[Enum.Material.Grass] = Color3.fromRGB(176, 190, 132),
 	[Enum.Material.LeafyGrass] = Color3.fromRGB(104, 116, 64), -- no photo map: darker so it matches the photo grass
 	[Enum.Material.Rock] = Color3.fromRGB(150, 146, 140),
-	[Enum.Material.Slate] = Color3.fromRGB(68, 66, 63),
-	[Enum.Material.Basalt] = Color3.fromRGB(68, 66, 63),
+	[Enum.Material.Slate] = Color3.fromRGB(128, 124, 122),
+	[Enum.Material.Basalt] = Color3.fromRGB(122, 116, 110),
 	[Enum.Material.Ground] = Color3.fromRGB(176, 160, 134),
-	[Enum.Material.Mud] = Color3.fromRGB(70, 60, 48),
+	[Enum.Material.Mud] = Color3.fromRGB(150, 136, 140), -- Noctis plain: a cool violet-grey over the brown photo
 	[Enum.Material.Sand] = Color3.fromRGB(168, 150, 110),
 	[Enum.Material.Sandstone] = Color3.fromRGB(146, 120, 90),
 	[Enum.Material.Limestone] = Color3.fromRGB(150, 140, 120),
 	[Enum.Material.Pavement] = Color3.fromRGB(110, 104, 96),
 	[Enum.Material.Cobblestone] = Color3.fromRGB(104, 98, 90),
-	[Enum.Material.Asphalt] = Color3.fromRGB(60, 58, 56),
+	[Enum.Material.Asphalt] = Color3.fromRGB(118, 112, 108),
 	[Enum.Material.Concrete] = Color3.fromRGB(110, 106, 100),
 	[Enum.Material.Snow] = Color3.fromRGB(226, 230, 236),
 	[Enum.Material.Glacier] = Color3.fromRGB(170, 196, 208),
