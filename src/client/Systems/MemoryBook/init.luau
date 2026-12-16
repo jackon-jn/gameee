@@ -1,17 +1,28 @@
 --!strict
--- The Memory Book: a parchment book of everything the player has done, in chapters, opened with J (or the Book
+-- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
+-- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
 
 local PER_PAGE = 5
+-- Watercolor plates for Chapters.LIST, in order: art/renders/chapter_N.png (tools/book/paint_chapters.py).
+local CHAPTER_ART = {
+	"rbxassetid://108353777487901",
+	"rbxassetid://92694466270380",
+	"rbxassetid://87853619177681",
+	"rbxassetid://126373075984455",
+	"rbxassetid://126537894215649",
+	"rbxassetid://98277791541493",
+}
 local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
@@ -20,10 +31,13 @@ local TOAST_HOLD = 3.5
 
 local MemoryBook = {}
 
-type Row = { chapter: string, line: string, at: number }
+type Row = { chapter: string, line: string, at: number, plain: boolean? }
 
 local entries: { Book.Entry } = {}
-local pages: { { chapter: string, rows: { Row } } } = {}
+local changed: { () -> () } = {}
+local shards = 0
+local gotData = false
+local pages: { { chapter: string, rows: { Row }, art: number?, faded: boolean? } } = {}
 local pageIndex = 1
 local isOpen = false
 local flipping = false
@@ -32,6 +46,7 @@ local gui: ScreenGui? = nil
 local leftTitle: TextLabel? = nil
 local leftCount: TextLabel? = nil
 local leftIcon: ImageLabel? = nil
+local leftArt: ImageLabel? = nil
 local rightPage: CanvasGroup? = nil
 local rowLabels: { TextLabel } = {}
 local prevButton: TextButton? = nil
@@ -56,6 +71,16 @@ local function touchSize(button: GuiObject, minWidth: number)
 	bounds.Parent = button
 end
 
+-- Entries the server sent, for other client systems.
+function MemoryBook.entries(): { Book.Entry }
+	return entries
+end
+
+-- Runs fn whenever the entries change (a full list or one new entry).
+function MemoryBook.onChanged(fn: () -> ())
+	table.insert(changed, fn)
+end
+
 local function rebuildPages()
 	pages = {}
 	for _, chapter in Book.CHAPTERS do
@@ -71,6 +96,42 @@ local function rebuildPages()
 			)
 		end
 	end
+	-- chapter progress, the shard count and the prophecy (or its sealed line) close the book
+	local counts = Chapters.tally(entries :: any)
+	local rows: { Row } = {}
+	for i, chapter in Chapters.LIST do
+		local mark = if counts[i] >= chapter.need then "Done" else "    "
+		table.insert(rows, {
+			chapter = "The Chronicle",
+			line = `{mark}  {i}. {chapter.title}: {chapter.goal} ({counts[i]}/{chapter.need})`,
+			at = 0,
+			plain = true,
+		})
+	end
+	table.insert(rows, { chapter = "The Chronicle", line = `Memory Shards: {shards}`, at = 0, plain = true })
+	table.insert(rows, {
+		chapter = "The Chronicle",
+		line = if Chapters.current(counts) > #Chapters.LIST
+			then Chapters.PROPHECY
+			else "The next page is not yet written.",
+		at = 0,
+		plain = true,
+	})
+	-- the Chronicle shows the plate of the newest finished chapter; a faded first plate until one is done
+	local newest = 0
+	for i, chapter in Chapters.LIST do
+		if counts[i] >= chapter.need then
+			newest = i
+		end
+	end
+	for first = 1, #rows, PER_PAGE do
+		table.insert(pages, {
+			chapter = "The Chronicle",
+			rows = table.move(rows, first, math.min(first + PER_PAGE - 1, #rows), 1, {}),
+			art = math.max(newest, 1),
+			faded = newest == 0,
+		})
+	end
 	pageIndex = math.clamp(pageIndex, 1, math.max(#pages, 1))
 end
 
@@ -80,9 +141,21 @@ local function render()
 	end
 	local page = pages[pageIndex]
 	leftTitle.Text = if page then page.chapter else "The Memory Book"
+	local art = if page then page.art else nil
 	if leftIcon then
 		leftIcon.Image = if page then Icons.CHAPTER[page.chapter] or Icons.BOOK else Icons.BOOK
+		leftIcon.Visible = art == nil
 	end
+	if leftArt then
+		leftArt.Visible = art ~= nil
+		if art and page then
+			leftArt.Image = CHAPTER_ART[art] or ""
+			leftArt.ImageTransparency = if page.faded then 0.65 else 0
+		end
+	end
+	-- the plate takes the icon's place and pushes the title down
+	leftTitle.Position = UDim2.fromScale(0.5, if art then 0.43 else 0.3)
+	leftTitle.Size = UDim2.fromScale(0.86, if art then 0.1 else 0.22)
 	leftCount.Text = if page
 		then `Page {pageIndex} of {#pages}`
 		else "Nothing is written here yet.\nGo and make a memory."
@@ -90,7 +163,7 @@ local function render()
 		local row = if page then page.rows[i] else nil
 		label.Visible = row ~= nil
 		if row then
-			label.Text = `{os.date("%d %b", row.at)}  -  {row.line}`
+			label.Text = if row.plain then row.line else `{os.date("%d %b", row.at)}  -  {row.line}`
 		end
 	end
 	prevButton.Visible = pageIndex > 1
@@ -164,6 +237,18 @@ local function build()
 	icon.Position = UDim2.fromScale(0.5, 0.17)
 	icon.Size = UDim2.fromScale(0.24, 0.24)
 	icon.ImageTransparency = 0.15
+	local plate = Instance.new("ImageLabel")
+	plate.Name = "ChapterArt"
+	plate.BackgroundTransparency = 1
+	plate.AnchorPoint = Vector2.new(0.5, 0)
+	plate.Position = UDim2.fromScale(0.5, 0.03)
+	plate.Size = UDim2.fromScale(0.62, 0.4)
+	plate.ScaleType = Enum.ScaleType.Fit
+	plate.Visible = false
+	local plateRatio = Instance.new("UIAspectRatioConstraint")
+	plateRatio.AspectRatio = 1.6 -- the plates are 640x400
+	plateRatio.Parent = plate
+	plate.Parent = left
 	local title = Theme.label(left, "", { size = 34, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.fromScale(0.5, 0.3)
@@ -227,6 +312,7 @@ local function build()
 
 	gui, leftTitle, leftCount, rightPage, prevButton, nextButton = screen, title, count, right, prev, nxt
 	leftIcon = icon
+	leftArt = plate
 end
 
 function MemoryBook.setOpen(open: boolean)
@@ -298,7 +384,7 @@ local function makeInput()
 	open.Name = "ToggleMemoryBook"
 	open.Type = Enum.InputActionType.Bool
 	open.Parent = context
-	for _, code in { Enum.KeyCode.J, Enum.KeyCode.ButtonY } do
+	for _, code in { Enum.KeyCode.T, Enum.KeyCode.ButtonY } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = open
@@ -340,7 +426,7 @@ local function makeButton()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- left of the Map button on desktop and on touch
 		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
-		button.Text = if touch then "Book" else "Book (J)"
+		button.Text = if touch then "Book" else "Book (T)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
 	end
 	place()
@@ -364,9 +450,13 @@ function MemoryBook.start()
 				)
 			end
 		end
+		gotData = true
 		rebuildPages()
 		if isOpen then
 			render()
+		end
+		for _, fn in changed do
+			fn()
 		end
 	end)
 	Net.onClient("MemoryBook.Added", function(id: any, at: any, note: any)
@@ -380,6 +470,28 @@ function MemoryBook.start()
 		rebuildPages()
 		if isOpen then
 			render()
+		end
+		for _, fn in changed do
+			fn()
+		end
+	end)
+	Net.onClient("Exploration.Shards", function(count: any)
+		if type(count) == "number" then
+			shards = count
+			rebuildPages()
+			if isOpen then
+				render()
+			end
+		end
+	end)
+	-- ask once so other systems know the entries before the first open; the server may still be loading the save
+	task.spawn(function()
+		for _ = 1, 10 do
+			Net.fireServer("MemoryBook.Open")
+			task.wait(3)
+			if gotData then
+				return
+			end
 		end
 	end)
 end

@@ -13,11 +13,20 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
 
 local Ambience = {}
+
+local localPlayer = game:GetService("Players").LocalPlayer
+local FLOOR = VisualDirection.AMBIENT_FLOOR
+
+-- Keeps shaded places (canopy undersides) from going black.
+local function floorColor(c: Color3): Color3
+	return Color3.new(math.max(c.R, FLOOR.R), math.max(c.G, FLOOR.G), math.max(c.B, FLOOR.B))
+end
 
 local BLEND_SECONDS = 6
 local RAIN_RATE = 220
@@ -359,10 +368,11 @@ function Ambience.start()
 			sky.MoonAngularSize = baseMoon * (1 + moon)
 		end
 		look.saturation += Moods.BASE_SATURATION
+		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
 
-		Lighting.Ambient = look.ambient
-		Lighting.OutdoorAmbient = look.outdoor
+		Lighting.Ambient = floorColor(look.ambient)
+		Lighting.OutdoorAmbient = floorColor(look.outdoor)
 		Lighting.Brightness = look.brightness
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
@@ -378,8 +388,11 @@ function Ambience.start()
 		clouds.Density = look.cloudDensity
 		clouds.Color = look.cloudColor
 		sunRays.Intensity = look.rays
-		motes.Rate = look.motes
-		motes.Enabled = look.motes > 0.5
+		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
+			or VisualDirection.TIERS.Ultra
+		local moteRate = look.motes * tier.motes
+		motes.Rate = moteRate
+		motes.Enabled = moteRate > 0.5
 
 		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
 		rain.Rate = rate

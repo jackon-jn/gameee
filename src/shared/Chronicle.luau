@@ -1,0 +1,51 @@
+--!strict
+-- The Chronicler's lines (docs/MVP-SPEC.md, "Chronicle"): the voice of the origin tome, shown as ink prose or as a
+-- Fable banner. The server sends a line id and one argument; the client reads the text here. No book follows the player.
+export type Line = { style: "prose" | "fable", text: string }
+
+local Chronicle = {}
+
+Chronicle.ARG_MAX = 40 -- characters of the argument a line may carry
+
+Chronicle.LINES = {
+	firstSteps = {
+		style = "prose",
+		text = "The ink was still wet when you woke. The page remembered your name before you did.",
+	},
+	zone = { style = "prose", text = "A new place drew breath on the page: {arg}." },
+	way = { style = "prose", text = "The stone woke under your hand, and the road to {arg} was written in." },
+	seal = {
+		style = "prose",
+		text = "Here the ink stops. {arg} is sealed, its pages bound shut until the story is ready.",
+	},
+	golemSeen = {
+		style = "prose",
+		text = "The ground spoke first. Then the Shard of Oryndal rose from it, a mountain that had learned to walk.",
+	},
+	golemFell = { style = "fable", text = "[Fable, 'One Who Surpassed the Dawn Giant,' has begun its first line.]" },
+	wardenFell = { style = "fable", text = "[Fable, 'Breaker of {arg},' has begun its first line.]" },
+	inkDropped = {
+		style = "prose",
+		text = "Your ink spilled where you fell. Some of what you remembered stayed there.",
+	},
+	inkRecovered = {
+		style = "prose",
+		text = "You gathered the spilled ink, and {arg} lost lines found their way home.",
+	},
+	inkLost = { style = "prose", text = "The old stain dried before you came back for it. Those lines are gone." },
+	chapter = { style = "fable", text = "[Chapter written: {arg}.]" },
+} :: { [string]: Line }
+
+-- The text of a line with its argument filled in, or nil for an unknown id.
+function Chronicle.text(id: string, arg: string?): (string?, ("prose" | "fable")?)
+	local line = Chronicle.LINES[id]
+	if not line then
+		return nil, nil
+	end
+	local filled = string.gsub(line.text, "{arg}", function()
+		return string.sub(arg or "", 1, Chronicle.ARG_MAX)
+	end)
+	return filled, line.style
+end
+
+return Chronicle

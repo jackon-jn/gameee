@@ -1,0 +1,132 @@
+--!strict
+-- Light shafts and valley mist from invisible anchor parts. `GodRay` parts get a Beam from their top face to their
+-- bottom face, faded out between dusk and dawn; `ValleyMist` parts get a soft Box smoke emitter (parts that already
+-- carry an emitter, like the ravine mist, keep it). Twice a second only anchors within CULL_DISTANCE of the camera and
+-- allowed by the QualityTier attribute are switched on; the rest cost nothing.
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local TaggedSet = require(script.Parent.Parent.TaggedSet)
+
+local STEP = 0.5 -- seconds between culling passes (2 Hz)
+local SHAFT_COLOR = ColorSequence.new(Color3.fromRGB(255, 228, 170))
+local MIST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local OPACITY = 0.18 -- peak beam opacity in the middle of its length, at full daylight
+
+local Rays = {}
+
+local beams: { [BasePart]: Beam } = {}
+local serials: { [BasePart]: number } = {}
+local emitters: { [BasePart]: ParticleEmitter } = {}
+local made: { [BasePart]: { Instance } } = {} -- instances this system created, destroyed when the anchor leaves
+local nextSerial = 0
+
+-- 0 at night, 1 by mid-morning, back to 0 by dusk (Ambience: dusk 18.5, dawn 6).
+local function dayFade(clock: number): number
+	return math.clamp((clock - 6) / 2, 0, 1) * math.clamp((18.5 - clock) / 2, 0, 1)
+end
+
+local function addRay(part: BasePart)
+	local half = part.Size.Y / 2
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, half, 0)
+	local bottom = Instance.new("Attachment")
+	bottom.Position = Vector3.new(0, -half, 0)
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = top, bottom
+	beam.Width0, beam.Width1 = part.Size.X, part.Size.X
+	beam.Texture = ""
+	beam.Color = SHAFT_COLOR
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.FaceCamera = true
+	beam.Enabled = false
+	top.Parent, bottom.Parent, beam.Parent = part, part, part
+	beams[part] = beam
+	made[part] = { top, bottom, beam }
+	nextSerial += 1
+	serials[part] = nextSerial
+end
+
+local function addMist(part: BasePart)
+	local existing = part:FindFirstChildOfClass("ParticleEmitter")
+	if existing then
+		existing.Enabled = false
+		emitters[part] = existing
+		return
+	end
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = MIST_TEXTURE
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Color = ColorSequence.new(Color3.fromRGB(214, 220, 232))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 24), NumberSequenceKeypoint.new(1, 46) })
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.75),
+		NumberSequenceKeypoint.new(0.7, 0.8),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(12, 16)
+	e.Rate = 1.5
+	e.Speed = NumberRange.new(0.3, 1)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.RotSpeed = NumberRange.new(-6, 6)
+	e.LightInfluence = 1
+	e.Enabled = false
+	e.Parent = part
+	emitters[part] = e
+	made[part] = { e }
+end
+
+local function remove(part: BasePart)
+	local list = made[part]
+	if list then
+		for _, inst in list do
+			inst:Destroy()
+		end
+	end
+	beams[part], serials[part], emitters[part], made[part] = nil, nil, nil, nil
+end
+
+function Rays.start()
+	local rays = TaggedSet.watch("GodRay", addRay, remove)
+	local mist = TaggedSet.watch("ValleyMist", addMist, remove)
+	local camera = workspace.CurrentCamera :: Camera
+	local player = Players.LocalPlayer
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc < STEP then
+			return
+		end
+		acc = 0
+		local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string] or VisualDirection.TIERS.Ultra
+		local origin = camera.CFrame.Position
+		local cull = VisualDirection.CULL_DISTANCE
+		local fade = dayFade(Lighting.ClockTime)
+		local sequence = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 1 - OPACITY * fade),
+			NumberSequenceKeypoint.new(0.7, 1 - OPACITY * fade),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		for _, part in rays.parts do
+			local beam = beams[part]
+			local allowed = tier.godRays == "all" or (tier.godRays == "half" and serials[part] % 2 == 0)
+			local on = allowed and fade > 0.01 and (part.Position - origin).Magnitude <= cull
+			beam.Enabled = on
+			if on then
+				beam.Transparency = sequence
+			end
+		end
+		for _, part in mist.parts do
+			emitters[part].Enabled = tier.mist and (part.Position - origin).Magnitude <= cull
+		end
+	end)
+end
+
+return Rays

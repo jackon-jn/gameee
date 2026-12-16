@@ -300,7 +300,7 @@ local function guardians(BT: any, f: Instance)
 end
 
 local function boards(Kit: any, BT: any, f: Instance)
-	local kinds = { "Depth", "Gold" }
+	local kinds = { "Shards", "ShardsHere" }
 	for i, p in BT.leaderboards do
 		-- carved tablet scaled to 21 x 32; its obsidian field carries the board's SurfaceGui
 		local m = HK.place("HubLeaderboard", f, at(p.X, 0.5, p.Y, 180), Vector3.one * 1.3, "Leaderboard")

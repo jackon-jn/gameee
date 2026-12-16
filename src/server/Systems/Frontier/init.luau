@@ -95,6 +95,10 @@ local function watchPlayer(player: Player)
 	end)
 end
 
+-- Set by MemoryBook (which requires this system, so this one cannot require it back).
+local Frontier = {}
+Frontier.onBlocked = nil :: ((Player, string, string) -> ())?
+
 local function check(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -122,10 +126,11 @@ local function check(player: Player)
 	if now - (lastBlockedAt[player] or -math.huge) >= Rules.BLOCKED_COOLDOWN then
 		lastBlockedAt[player] = now
 		Net.fire("Frontier.Blocked", player, region.id)
+		if Frontier.onBlocked then
+			Frontier.onBlocked(player, region.id, region.name)
+		end
 	end
 end
-
-local Frontier = {}
 
 -- True when progress may be credited at this spot: an open region, a developer who bypasses the seals, or the Studio
 -- debug switch. Systems that credit by position ask this, so a character teleported into a sealed region earns

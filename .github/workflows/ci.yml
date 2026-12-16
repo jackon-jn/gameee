@@ -40,3 +40,6 @@ jobs:
 
       - name: Headless specs (Lune)
         run: lune run test
+
+      - name: Remote and save contract (Lune)
+        run: lune run tools/check_contract

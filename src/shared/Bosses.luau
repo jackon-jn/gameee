@@ -5,7 +5,7 @@ local Bosses = {}
 
 -- The golem's states and every rule below are in docs/MVP-SPEC.md, "RoamingBoss".
 Bosses.GOLEM = {
-	name = "Colossal Stone Golem",
+	name = "Shard of Oryndal",
 	health = 24000,
 	height = 64, -- studs, feet to crown
 	stepPeriod = 2.4, -- seconds per heavy step; the walk speed dips between steps

@@ -13,6 +13,9 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 		local top = g.stepRise * i
 		-- invisible collision under the sculpted dais, so the walkable steps stay exactly as laid out
 		Kit.disc(parent, `Step{i}`, Vector2.zero, top, r * 2, top + 1.5, "WhiteStone").Transparency = 1
+		-- half step on the outer tread: a walking character cannot climb the full 2.4 rise, only half of it
+		local half = top - g.stepRise / 2
+		Kit.disc(parent, `Step{i}Half`, Vector2.zero, half, (r + 2) * 2, half + 1.5, "WhiteStone").Transparency = 1
 	end
 	local deck = g.stepRise * #g.stepRadii -- 12
 	HK.place("HubGazeboDais", parent, CFrame.identity)

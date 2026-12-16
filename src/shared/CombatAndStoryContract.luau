@@ -1,0 +1,98 @@
+--!strict
+-- The locked contract: every remote (name, direction, payload), every saved top-level key and the narrative hook ids.
+-- Pure data. CombatAndStoryContract.spec checks it against Chronicle/Chapters, and `lune run tools/check_contract`
+-- fails when src/ adds, removes or renames a remote or save key without a matching change here.
+local Contract = {}
+
+export type Direction = "toServer" | "toClient" | "toAll"
+export type Remote = { name: string, direction: Direction, payload: { string } }
+export type SaveKey = { key: string, owner: string, fields: { [string]: string } }
+
+-- Payload types are listed in argument order; a trailing "?" marks an optional argument.
+Contract.REMOTES = {
+	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- seconds left
+	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
+	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
+	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
+	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "number", "number" } }, -- anvil, beats, pityLeft
+	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
+	{ name = "Forge.Result", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,userId,rarity,base,mutation}
+	{ name = "Forge.Spark", direction = "toAll", payload = { "Instance", "string" } }, -- anvil, grade
+	{ name = "Forge.Strike", direction = "toServer", payload = {} },
+	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
+	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
+	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
+	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
+	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
+	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
+	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
+	{ name = "PlayerIsland.Menu", direction = "toClient", payload = { "table" } },
+	{
+		name = "PlayerIsland.Place",
+		direction = "toServer",
+		payload = { "string", "number", "number", "number", "number" },
+	}, -- piece id, x, z, level, rot
+	{ name = "PlayerIsland.Remove", direction = "toServer", payload = { "number", "number", "number", "string" } }, -- x, z, level, slot
+	{ name = "PlayerIsland.Result", direction = "toClient", payload = { "boolean", "string" } },
+	{ name = "PlayerIsland.Shop", direction = "toServer", payload = { "number" } }, -- owner user id
+	{
+		name = "PlayerIsland.ShopBuy",
+		direction = "toServer",
+		payload = { "number", "number", "number", "string", "number" },
+	}, -- owner, index, amount, item, price
+	{ name = "PlayerIsland.ShopList", direction = "toServer", payload = { "string", "number", "number" } }, -- item, price, amount
+	{ name = "PlayerIsland.ShopUnlist", direction = "toServer", payload = { "number" } }, -- index
+	{ name = "PlayerIsland.ShopView", direction = "toClient", payload = { "number", "table" } }, -- owner, rows of {item, price, amount}
+	{ name = "PlayerIsland.Visit", direction = "toServer", payload = { "number" } }, -- user id
+	{ name = "RoamingBoss.Stomp", direction = "toAll", payload = { "Vector3", "number" } }, -- centre, radius
+	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
+	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
+	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label
+	{ name = "Starfall.Taken", direction = "toClient", payload = { "boolean", "string" } },
+	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
+	{ name = "TrainingYard.Dodged", direction = "toClient", payload = { "string" } },
+	{ name = "Waystones.Burst", direction = "toAll", payload = { "Vector3", "string" } }, -- position, "Depart" | "Arrive"
+	{ name = "Waystones.Go", direction = "toClient", payload = { "string", "Vector3", "Vector3", "number" } }, -- target, from, to, startAt
+	{ name = "Waystones.Open", direction = "toClient", payload = { "string", "table", "table", "table" } }, -- stone, list, events, friends
+	{ name = "Waystones.Refused", direction = "toClient", payload = { "string" } },
+	{ name = "Waystones.Travel", direction = "toServer", payload = { "string", "boolean?" } }, -- stone id, fromMap
+	{ name = "Waystones.Unlocked", direction = "toClient", payload = { "string" } }, -- label
+	{ name = "World.Lightning", direction = "toAll", payload = { "Vector3" } },
+	{ name = "ZoneDiscovery.Entered", direction = "toClient", payload = { "string", "boolean" } }, -- id, first
+} :: { Remote }
+
+-- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".
+Contract.SAVE = {
+	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
+	{ key = "Bloodline", owner = "Bloodline", fields = { id = "string", at = "number" } },
+	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
+	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
+	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
+	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
+	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },
+} :: { SaveKey }
+
+-- Narrative hooks: Chronicle.Line ids (the Chronicler's prose/fable lines) and the Memory Book entry prefixes that
+-- count toward the chapters (Chapters.LIST). Chapter progress is derived from entries, never saved.
+Contract.HOOKS = {
+	chronicleLines = {
+		"chapter",
+		"firstSteps",
+		"golemFell",
+		"golemSeen",
+		"inkDropped",
+		"inkLost",
+		"inkRecovered",
+		"seal",
+		"wardenFell",
+		"way",
+		"zone",
+	},
+	chapterPrefixes = { "story:", "way:", "zone:", "boss:", "mini:", "seal:" },
+}
+
+return Contract

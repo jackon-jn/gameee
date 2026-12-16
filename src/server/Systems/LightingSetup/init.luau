@@ -4,6 +4,9 @@
 -- starting values. Ambience (client) then drives them from WorldClock's cycle every frame,
 -- so nothing here freezes time or fights the day cycle. The sky's shooting stars are in the client LightingSetup.
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
 local LightingSetup = {}
 
@@ -22,8 +25,11 @@ end
 
 function LightingSetup.start()
 	Lighting.GeographicLatitude = 28 -- a low, long sun arc: more of the day is gold, the cycle still runs in full
-	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 1
+	Lighting.EnvironmentDiffuseScale = VisualDirection.ENV_DIFFUSE
+	Lighting.EnvironmentSpecularScale = VisualDirection.ENV_SPECULAR
+	pcall(function()
+		workspace.Terrain.GrassLength = VisualDirection.GRASS_LENGTH
+	end)
 	Lighting.ShadowSoftness = 0.35
 
 	local sky = ensure("Sky", nil) :: Sky

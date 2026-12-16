@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -53,7 +54,13 @@ local function buildTracker()
 	local screen = Theme.screen("StoryTracker", 5)
 	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 	local box = Theme.panel(screen, "Tracker")
-	box.Position = UDim2.fromOffset(8, 8)
+	-- below the minimap (168 px, 120 px on touch) and the one-line Objective under it
+	local function place()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		box.Position = UDim2.fromOffset(8, 12 + (if touch then 120 else 168) + 6 + 40)
+	end
+	place()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	box.Size = UDim2.fromOffset(250, 62)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(250, 90)

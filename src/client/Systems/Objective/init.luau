@@ -1,0 +1,220 @@
+--!strict
+-- The Objective line under the minimap (current chapter and its count) and the G guide: a short trail of glowing pages
+-- toward the nearest target of the chapter. The server owns every entry; this only reads them and draws.
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Chapters = require(ReplicatedStorage.Shared.Chapters)
+local Frontier = require(ReplicatedStorage.Shared.Frontier)
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local Quest = require(ReplicatedStorage.Shared.StoryQuest)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local MemoryBook = require(script.Parent.MemoryBook)
+local Theme = require(script.Parent.Parent.Theme)
+
+local PAGES = 8
+local REACH = 60 -- studs the trail covers
+local FADE = 4 -- seconds the pages take to fade out
+local COOLDOWN = 3
+local MARGIN = 12 -- the minimap's offset from the corner
+local PROPHECY_HINT = "The Cyber Zone stirs in the east."
+local SKIP_ZONES = { Hub = true, DawnMeadow = true, Wilds = true }
+
+local player = Players.LocalPlayer
+
+local Objective = {}
+
+local label: TextLabel? = nil
+local lastGuide = -COOLDOWN
+
+local function current(): (number, { number })
+	local counts = Chapters.tally(MemoryBook.entries() :: any)
+	return Chapters.current(counts), counts
+end
+
+local function refresh()
+	if not label then
+		return
+	end
+	local n, counts = current()
+	local chapter = Chapters.LIST[n]
+	label.Text = if chapter
+		then `Chapter {n} · {chapter.title}: {chapter.goal} ({counts[n]}/{chapter.need})`
+		else PROPHECY_HINT
+end
+
+local function place()
+	if label then
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		label.Position = UDim2.fromOffset(MARGIN, MARGIN + (if touch then 120 else 168) + 6)
+	end
+end
+
+local function nearest(from: Vector2, points: { Vector2 }): Vector2?
+	local best: Vector2? = nil
+	local bestDistance = math.huge
+	for _, point in points do
+		local distance = (point - from).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = point, distance
+		end
+	end
+	return best
+end
+
+-- Where the first region change lies when walking from the hub toward a region's seed.
+local function borderToward(regionId: string): Vector2?
+	for _, region in Frontier.REGIONS do
+		if region.id == regionId then
+			local seed = Vector2.new(region.seed.x, region.seed.z)
+			local start = Frontier.regionAt(0, 0).id
+			for k = 1, math.ceil(seed.Magnitude / 50) + 1 do
+				local point = if seed.Magnitude > 0 then seed.Unit * 50 * k else seed
+				if Frontier.regionAt(point.X, point.Y).id ~= start then
+					return point
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- The flat (x, z) point to guide toward for chapter n, or nil.
+local function target(n: number, from: Vector2): Vector2?
+	local entries = MemoryBook.entries()
+	local points: { Vector2 } = {}
+	if n == 1 then
+		return HubLayout.STORY[Quest.clamp(player:GetAttribute("StoryStep"))]
+	elseif n == 2 then
+		for _, stone in WorldLayout.WAYSTONES do
+			if stone.layer == "Overworld" and stone.id ~= "Hub" and not Book.has(entries, "way:" .. stone.id) then
+				table.insert(points, stone.at)
+			end
+		end
+	elseif n == 3 then
+		for _, zone in WorldLayout.ZONES do
+			if zone.layer == "Overworld" and not SKIP_ZONES[zone.id] and not Book.has(entries, "zone:" .. zone.id) then
+				local centre = (zone.min + zone.max) / 2
+				if Frontier.isOpen(Frontier.regionAt(centre.X, centre.Z), Frontier.CURRENT_WEEK) then
+					table.insert(points, Vector2.new(centre.X, centre.Z))
+				end
+			end
+		end
+	elseif n == 4 then
+		local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the model can stream out
+		return if typeof(pos) == "Vector3" then Vector2.new(pos.X, pos.Z) else nil
+	elseif n == 5 then
+		for _, mini in WorldLayout.MINIBOSSES do
+			if not Book.has(entries, "mini:" .. mini.id) then
+				table.insert(points, mini.home)
+			end
+		end
+	elseif n == 6 then
+		for _, seal in Chapters.KINGDOM_SEALS do
+			local point = if Book.has(entries, seal) then nil else borderToward(string.sub(seal, 6))
+			if point then
+				table.insert(points, point)
+			end
+		end
+	end
+	return nearest(from, points)
+end
+
+local function guide()
+	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+	if not root or not root:IsA("BasePart") or os.clock() - lastGuide < COOLDOWN then
+		return
+	end
+	local n = current()
+	local from = Vector2.new(root.Position.X, root.Position.Z)
+	local goal = target(n, from)
+	if not goal or goal == from then
+		return
+	end
+	lastGuide = os.clock()
+	local dir = (goal - from).Unit
+	local reach = math.min(REACH, (goal - from).Magnitude)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character :: Instance }
+	for i = 1, PAGES do
+		local flat = from + dir * (reach * i / PAGES)
+		local hit =
+			workspace:Raycast(Vector3.new(flat.X, root.Position.Y + 200, flat.Y), Vector3.new(0, -400, 0), params)
+		local at = Vector3.new(flat.X, (if hit then hit.Position.Y else root.Position.Y - 3) + 3, flat.Y)
+		local page = Instance.new("Part")
+		page.Name = "GuidePage"
+		page.Anchored = true
+		page.CanCollide = false
+		page.CanQuery = false
+		page.CanTouch = false
+		page.CastShadow = false
+		page.Material = Enum.Material.Neon
+		page.Color = Theme.PARCHMENT
+		page.Size = Vector3.new(1.4, 1.8, 0.1)
+		page.CFrame = CFrame.lookAt(at, at + Vector3.new(dir.X, 0, dir.Y))
+		local glow = Instance.new("PointLight")
+		glow.Color = Theme.GOLD
+		glow.Range = 9
+		glow.Brightness = 1.5
+		glow.Parent = page
+		page.Parent = workspace
+		local info = TweenInfo.new(FADE, Enum.EasingStyle.Sine)
+		TweenService:Create(page, info, { Transparency = 1, Position = at + Vector3.new(0, 2, 0) }):Play()
+		TweenService:Create(glow, info, { Brightness = 0 }):Play()
+		Debris:AddItem(page, FADE + 0.5)
+	end
+end
+
+local function makeInput()
+	local context = Instance.new("InputContext")
+	context.Name = "ObjectiveGuide"
+	context.Priority = 1
+	local action = Instance.new("InputAction")
+	action.Name = "Guide"
+	action.Type = Enum.InputActionType.Bool
+	action.Parent = context
+	for _, code in { Enum.KeyCode.G, Enum.KeyCode.DPadUp } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = action
+	end
+	context.Parent = ReplicatedStorage
+	action.Pressed:Connect(guide)
+end
+
+local function makeButton(screen: ScreenGui)
+	local button = Theme.button(screen, "Guide", 16)
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Size = UDim2.fromOffset(56, 56)
+	button.Activated:Connect(guide)
+	local function show()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		button.Visible = touch
+		button.Position = Theme.touchRowPosition(2)
+		place()
+	end
+	show()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(show)
+end
+
+function Objective.start()
+	local screen = Theme.screen("Objective", 5)
+	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	local line = Theme.label(screen, "", { size = 14, color = Theme.PARCHMENT, alignY = Enum.TextYAlignment.Top })
+	line.Size = UDim2.fromOffset(300, 36)
+	line.TextStrokeColor3 = Theme.INK -- readable over bright sky
+	line.TextStrokeTransparency = 0
+	label = line
+	makeButton(Theme.screen("GuideButton", 4)) -- the touch row is laid out on a full screen, like MapButton
+	makeInput()
+	MemoryBook.onChanged(refresh)
+	refresh()
+end
+
+return Objective
