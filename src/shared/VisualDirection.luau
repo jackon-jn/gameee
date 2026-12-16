@@ -7,7 +7,7 @@ VisualDirection.ENV_SPECULAR = 0.65 -- Lighting.EnvironmentSpecularScale
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.18 -- added to the palette contrast
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(34, 36, 46) -- Ambient / OutdoorAmbient never go below this: canopy undersides stay readable
-VisualDirection.GRASS_LENGTH = 0.65 -- Terrain.GrassLength
+VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
 export type Tier = { godRays: string, mist: boolean, dof: boolean, motes: number }

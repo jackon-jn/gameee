@@ -71,6 +71,19 @@ local function trackGlow(inst: Instance)
 	setGlow(inst, lit)
 end
 
+-- FarGlow: a landmark that turns Neon in GlowColor only beyond FAR_GLOW studs, so it reads through the mist from
+-- afar without looking flat up close.
+local FAR_GLOW = 1500
+type FarLook = { material: Enum.Material, color: Color3, on: boolean }
+local farGlows: { [BasePart]: FarLook } = {}
+
+local function setFar(part: BasePart, look: FarLook, on: boolean)
+	look.on = on
+	local glowColor = part:GetAttribute("GlowColor")
+	part.Material = if on then Enum.Material.Neon else look.material
+	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else look.color
+end
+
 local function centrePosition(): Vector3
 	local centre = CollectionService:GetTagged("WeatherCentre")[1]
 	if centre and centre:IsA("BasePart") then
@@ -298,6 +311,23 @@ function Ambience.start()
 		end
 	end)
 
+	local function trackFar(inst: Instance)
+		if inst:IsA("BasePart") and not farGlows[inst] then
+			farGlows[inst] = { material = inst.Material, color = inst.Color, on = false }
+		end
+	end
+	for _, inst in CollectionService:GetTagged("FarGlow") do
+		trackFar(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("FarGlow"):Connect(trackFar)
+	CollectionService:GetInstanceRemovedSignal("FarGlow"):Connect(function(inst: Instance)
+		local look = if inst:IsA("BasePart") then farGlows[inst] else nil
+		if look then
+			setFar(inst :: BasePart, look, false) -- restore first in case the same instance streams back in
+			farGlows[inst :: BasePart] = nil
+		end
+	end)
+
 	RunService.RenderStepped:Connect(function(frameDt: number)
 		local cam = workspace.CurrentCamera
 		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
@@ -351,6 +381,12 @@ function Ambience.start()
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
 		-- out while the new one eases in, so a border is one smooth blend, not a dip through neutral.
 		local camPos = camera.CFrame.Position
+		for part, farLook in farGlows do
+			local far = (part.Position - camPos).Magnitude > FAR_GLOW
+			if far ~= farLook.on then
+				setFar(part, farLook, far)
+			end
+		end
 		local zone = ZoneRules.zoneAt(WorldLayout.ZONES, camPos)
 		local zoneId: string? = if zone and Moods.BY_ZONE[zone.id]
 			then zone.id

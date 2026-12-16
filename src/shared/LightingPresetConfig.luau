@@ -4,28 +4,29 @@ local LightingPresetConfig = {}
 
 LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the spawn vista)
 
--- Warm amber sun, thin gold haze, soft blue-grey shade (Elden-style); the grade stays warm, never cold.
+-- Dark-fantasy golden hour: a warm low sun rim-lights everything against cool slate shade, a tarnished-gold
+-- mist near the ground fades to ash-blue at the horizon so distant ruins sink into it.
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.24,
-		color = Color3.fromRGB(255, 214, 160),
-		decay = Color3.fromRGB(255, 168, 96),
-		glare = 0.55,
-		haze = 1.1,
+		density = 0.32,
+		color = Color3.fromRGB(200, 176, 134), -- tarnished gold
+		decay = Color3.fromRGB(112, 122, 142), -- ash-blue horizon
+		glare = 0.6,
+		haze = 1.8,
 	},
 	lighting = {
-		brightness = 2.5,
+		brightness = 2.6,
 		exposure = 0.05,
-		ambient = Color3.fromRGB(122, 124, 140), -- soft blue-grey shadow fill
-		outdoor = Color3.fromRGB(196, 160, 118),
+		ambient = Color3.fromRGB(58, 62, 76), -- dark cool slate shade
+		outdoor = Color3.fromRGB(98, 100, 114), -- charcoal-blue sky fill, so the sun alone carries the warmth
 	},
 	grade = {
-		contrast = 0.1,
-		saturation = 0.14,
-		tint = Color3.fromRGB(255, 232, 196),
+		contrast = 0.14,
+		saturation = 0.04,
+		tint = Color3.fromRGB(255, 226, 184),
 	},
-	sunRays = { intensity = 0.2 },
-	sky = { cover = 0.55, cloudDensity = 0.65, cloudColor = Color3.fromRGB(255, 218, 172), motes = 28 },
+	sunRays = { intensity = 0.28 },
+	sky = { cover = 0.55, cloudDensity = 0.65, cloudColor = Color3.fromRGB(236, 196, 150), motes = 22 },
 }
 
 return LightingPresetConfig
