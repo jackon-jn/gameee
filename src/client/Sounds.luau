@@ -18,8 +18,9 @@ Sounds.IDS = {
 	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
 	Boing = "rbxassetid://99337878090586", -- Iampopo1701 "W18_Bounce_Spring_01", 0.44 s
 	Splash = "rbxassetid://83673781452193", -- timetowitnessacrime "water splash", 1.68 s
-	PenScratch = "", -- scripts/sfx_engine.py ui_pen_scratch (myth); id after upload
-	PageTurn = "", -- scripts/sfx_engine.py ui_page_turn (myth); id after upload
+	PenScratch = "rbxassetid://117783733322993", -- scripts/sfx_engine.py ui_pen_scratch_myth_3, 0.65 s
+	PageTurn = "rbxassetid://70390414161353", -- scripts/sfx_engine.py ui_page_turn_myth_1, 0.57 s
+	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
 	-- looping ambience (Soundscape)
 	FountainLoop = "rbxassetid://9120557577", -- ProSoundEffects "Water Fountain 2 (SFX)", 37.05 s
 	FireLoop = "rbxassetid://236387093", -- Jontizm "Fireplace Crackle", 15.01 s
