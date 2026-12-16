@@ -8,6 +8,10 @@ local ORDER = {
 	"WorldWaystones",
 	"WorldAnomalies",
 	"WorldLandmarks",
+	"WorldGorge",
+	"WorldRoadGrade",
+	"WorldLava",
+	"WorldSky",
 	"WorldBarriers",
 	"WorldZones",
 }

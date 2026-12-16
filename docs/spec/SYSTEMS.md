@@ -67,10 +67,18 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
   Rows are re-validated (catalog id, grid, occupancy, support, 300 limit, one counter) on every rebuild.
 - Piece model attributes (replicated): `IslandPiece`, `Owner` (UserId), `Id`, `X`, `Z`, `Level`, `Slot`.
 - Remotes (all server-checked; "near" = alive character in range):
-  - `PlayerIsland.Menu(list)` server -> client, opened by the prompt on tag `IslandPortal` (within 30 studs).
+  - `PlayerIsland.Menu(list)` server -> client, opened by the prompt on tag `IslandPortal` (within 30 studs). The prompt
+    sits on an attachment 4 studs above the portal's foot (a prompt shows only while its parent is on screen). Players
+    sent back to the hub land 14 studs out of the portal face that looks toward the hub centre, on the ground below.
     `list` = `{ {userId, displayName, isMine}, ... }`.
   - `PlayerIsland.Visit(userId)`: needs a live island, the caller near the hub portal (60 studs), 2 s teleport gap; streams
     the area (`RequestStreamAroundAsync`) then `PivotTo`. 2/s.
+  - `PlayerIsland.Archipelago()` (2026-12-16): the menu's first button, "Sky Archipelago", shown to everyone. Needs the
+    caller near the hub portal (60 studs) and the 2 s teleport gap; lands 18 studs out along the LookVector of the
+    `SkyGate` part, on the floor a raycast finds, 3.5 up (refused when there is no `SkyGate`). 2/s. The `SkyGate` part
+    gets a prompt "Return to Aevrathos" (used within 30 studs) that sends the player to the hub landing. `WorldSky`
+    builds the part in front of the portal arch on the central island, and a stone book-bridge (two ramps at about
+    15 degrees and a landing) from there up to the north island, the only one without a bridge.
   - `PlayerIsland.Place(id, x, z, level, rot)`: own island only (caller within 90 studs of own origin), `IslandCatalog.valid`,
     free cells, a floor/stand piece under every cell above level 0, <= 300 pieces, one shop counter, then
     `Inventory.spendGold(cost)` (refunded if the build errors). 10/s.

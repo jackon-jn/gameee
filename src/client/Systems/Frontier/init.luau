@@ -121,7 +121,12 @@ local function startHaze()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local color, saturation = Color3.new(1, 1, 1), 0
 		local goal: { [string]: any } = { BackgroundTransparency = 1 }
-		if player:GetAttribute("FrontierBypass") ~= true and root and root:IsA("BasePart") then
+		if
+			player:GetAttribute("FrontierBypass") ~= true
+			and root
+			and root:IsA("BasePart")
+			and root.Position.Y < Rules.SKY_Y
+		then
 			local distance, locked = Rules.lockedEdge(root.Position.X, root.Position.Z, Rules.CURRENT_WEEK)
 			if locked and distance < Rules.WARN_DISTANCE then
 				local amount = 1 - math.max(distance, 0) / Rules.WARN_DISTANCE

@@ -139,39 +139,7 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 		m.Parent = parent
 	end
 
-	-- Flat enough, dry, not hub / pad / road / the Golem's road, below the snow line.
-	local function ok(x: number, z: number, margin: number): boolean
-		if math.abs(x) > W.HALF - 80 or math.abs(z) > W.HALF - 80 or H.blocked(x, z, margin) then
-			return false
-		end
-		for _, f in W.LANDMARKS do
-			if (x - f.c.X) ^ 2 + (z - f.c.Y) ^ 2 < (f.r + margin) ^ 2 then
-				return false
-			end
-		end
-		local h, liq = H.sample(x, z)
-		if liq > h - 0.5 or h > 280 or H.circuitDistance(x, z) < 30 then
-			return false
-		end
-		local hx = H.sample(x + 8, z)
-		local hz = H.sample(x, z + 8)
-		return math.abs(hx - h) <= 5 and math.abs(hz - h) <= 5
-	end
-
-	-- Kingdom region of a point (edges warped by noise so they are not straight lines).
-	local function biomeAt(x: number, z: number): string
-		local wx = x + math.noise(x / 500, z / 500, 0.31) * 500
-		local wz = z + math.noise(x / 500, z / 500, 7.7) * 500
-		local c = W.POI.cinderhold
-		if (wx - c.X) ^ 2 + (wz - c.Y) ^ 2 < 1700 ^ 2 then
-			return "Ashfall"
-		elseif wx > 2300 then
-			return "Sylvana"
-		elseif wx < -2300 then
-			return "Noctis"
-		end
-		return "Dawn"
-	end
+	local ok, biomeAt = H.open, H.biome
 
 	-- 0..1: how likely a cluster centre is kept. Groves are noise blobs; meadows keep a thin scatter.
 	local function density(x: number, z: number): number

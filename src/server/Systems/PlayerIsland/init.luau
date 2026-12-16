@@ -15,6 +15,7 @@ local Shop = require(script.Shop)
 local TELEPORT_GAP = 2 -- seconds between two teleports per player
 local PROMPT_RANGE = 30 -- studs from the hub portal / return portal part the server accepts a prompt use
 local STREAM_TIMEOUT = 4
+local SKY_LANDING_OUT = 18 -- studs in front of the SkyGate part where sky archipelago arrivals stand
 
 local PlayerIsland = {}
 
@@ -83,10 +84,29 @@ local function hubLanding(): Vector3
 		return Vector3.new(0, 6, 40)
 	end
 	local p = portal.Position
-	local toward = Vector3.new(-p.X, 0, -p.Z)
-	local spot = p + (if toward.Magnitude > 1 then toward.Unit * 14 else Vector3.new(0, 0, 14))
-	local hit = workspace:Raycast(Vector3.new(spot.X, p.Y + 60, spot.Z), Vector3.new(0, -200, 0), characterFilter())
+	-- out of the portal's face (either side of its plane) that looks toward the hub centre; the ray starts under the lintel
+	local face = portal.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if face:Dot(Vector3.new(-p.X, 0, -p.Z)) < 0 then
+		face = -face
+	end
+	local spot = p + (if face.Magnitude > 0.1 then face.Unit * 14 else Vector3.new(0, 0, 14))
+	local hit = workspace:Raycast(Vector3.new(spot.X, p.Y, spot.Z), Vector3.new(0, -200, 0), characterFilter())
 	return Vector3.new(spot.X, (if hit then hit.Position.Y else p.Y) + 3.5, spot.Z)
+end
+
+-- Where a sky archipelago arrival lands: in front of the SkyGate part (its LookVector side), on the floor below.
+local function skyLanding(): Vector3?
+	for _, inst in CollectionService:GetTagged("SkyGate") do
+		local part = partOf(inst)
+		if part then
+			local spot = part.Position + part.CFrame.LookVector * SKY_LANDING_OUT
+			local hit = workspace:Raycast(spot + Vector3.new(0, 40, 0), Vector3.new(0, -120, 0), characterFilter())
+			if hit then
+				return hit.Position + Vector3.new(0, 3.5, 0)
+			end
+		end
+	end
+	return nil
 end
 
 local function teleport(player: Player, pos: Vector3, force: boolean?): boolean
@@ -416,9 +436,14 @@ end
 
 local function setupHubPortal(inst: Instance)
 	local part = partOf(inst)
-	if not part or part:FindFirstChild("IslandPrompt") then
+	if not part or part:FindFirstChild("IslandPromptSpot") then
 		return
 	end
+	-- near the portal's foot: at the centre of a tall portal the prompt is off screen from standing height
+	local spot = Instance.new("Attachment")
+	spot.Name = "IslandPromptSpot"
+	spot.Position = Vector3.new(0, 4 - part.Size.Y / 2, 0)
+	spot.Parent = part
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "IslandPrompt"
 	prompt.ActionText = "Sky islands"
@@ -426,11 +451,32 @@ local function setupHubPortal(inst: Instance)
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 16
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = part
+	prompt.Parent = spot
 	prompt.Triggered:Connect(function(player)
 		local root = aliveRoot(player)
 		if root and (root.Position - part.Position).Magnitude <= PROMPT_RANGE then
 			Net.fire("PlayerIsland.Menu", player, menuList(player))
+		end
+	end)
+end
+
+local function setupSkyGate(inst: Instance)
+	local part = partOf(inst)
+	if not part or part:FindFirstChild("SkyGatePrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SkyGatePrompt"
+	prompt.ActionText = "Return to Aevrathos"
+	prompt.ObjectText = "Sky gate"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+	prompt.Triggered:Connect(function(player)
+		local root = aliveRoot(player)
+		if root and (root.Position - part.Position).Magnitude <= PROMPT_RANGE then
+			teleport(player, hubLanding())
 		end
 	end)
 end
@@ -454,6 +500,19 @@ function PlayerIsland.start()
 		if teleport(player, landingOf(isle)) and isles[userId] ~= isle then
 			teleport(player, hubLanding(), true)
 		end
+	end)
+
+	Net.on("PlayerIsland.Archipelago", {
+		check = function()
+			return true
+		end,
+		perSecond = 2,
+	}, function(player: Player)
+		local spot = skyLanding()
+		if not spot or not nearHubPortal(player) then
+			return say(player, false, "The sky archipelago is not available")
+		end
+		teleport(player, spot)
 	end)
 
 	Net.on("PlayerIsland.Place", {
@@ -518,6 +577,10 @@ function PlayerIsland.start()
 	CollectionService:GetInstanceAddedSignal("IslandPortal"):Connect(setupHubPortal)
 	for _, inst in CollectionService:GetTagged("IslandPortal") do
 		setupHubPortal(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("SkyGate"):Connect(setupSkyGate)
+	for _, inst in CollectionService:GetTagged("SkyGate") do
+		setupSkyGate(inst)
 	end
 end
 
