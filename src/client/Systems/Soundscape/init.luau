@@ -1,9 +1,13 @@
 --!strict
 -- Looping ambience at AmbientLoop parts (docs/MVP-SPEC.md, Soundscape): water, fire, the market murmur, birds by day.
+-- Plus one non-spatial bed per kingdom (shared/Kingdoms.luau) that crossfades with the camera's realm over BED_BLEND seconds.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Sounds = require(script.Parent.Parent.Sounds)
 
 local TAG = "AmbientLoop"
@@ -15,31 +19,64 @@ local LOOPS: { [string]: { volume: number, range: number, dayOnly: boolean? } } 
 	BirdsLoop = { volume = 0.4, range = 90, dayOnly = true },
 }
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
-local DAY_CHECK_SECONDS = 2
+local TICK_SECONDS = 0.25
+local BED_BLEND = 6
 
 local Soundscape = {}
 
 -- One AudioPlayer per loop feeds every emitter of that loop.
 local loopPlayers: { [string]: AudioPlayer } = {}
 local folder: Folder? = nil
+local beds: { [string]: AudioPlayer } = {} -- kingdom id -> its bed, made when the realm is first entered
+local bedWeights: { [string]: number } = {}
 
-local function loopPlayer(name: string): AudioPlayer
-	local existing = loopPlayers[name]
-	if existing then
-		return existing
-	end
+local function getFolder(): Folder
 	if not folder then
 		local f = Instance.new("Folder")
 		f.Name = "Soundscape"
 		f.Parent = SoundService
 		folder = f
 	end
+	return folder :: Folder
+end
+
+-- The bed of a kingdom: a looping player wired to the speakers. Nil when its sound has no asset id (fails inert).
+local function bedPlayer(id: string): AudioPlayer?
+	if beds[id] then
+		return beds[id]
+	end
+	local asset = Sounds.IDS[Kingdoms.BY_ID[id].bed.sound]
+	if not asset or asset == "" then
+		return nil
+	end
+	local player = Instance.new("AudioPlayer")
+	player.Name = "Bed_" .. id
+	player.Asset = asset
+	player.Looping = true
+	player.Volume = 0
+	local output = Instance.new("AudioDeviceOutput")
+	local wire = Instance.new("Wire")
+	wire.SourceInstance = player
+	wire.TargetInstance = output
+	player.Parent = getFolder()
+	output.Parent = player
+	wire.Parent = player
+	player:Play()
+	beds[id] = player
+	return player
+end
+
+local function loopPlayer(name: string): AudioPlayer
+	local existing = loopPlayers[name]
+	if existing then
+		return existing
+	end
 	local player = Instance.new("AudioPlayer")
 	player.Name = name
 	player.Asset = Sounds.IDS[name]
 	player.Looping = true
 	player.Volume = LOOPS[name].volume
-	player.Parent = folder
+	player.Parent = getFolder()
 	player:Play()
 	loopPlayers[name] = player
 	return player
@@ -80,7 +117,19 @@ function Soundscape.start()
 			local loop = LOOPS[name]
 			player.Volume = loop.volume * (if loop.dayOnly then light else 1)
 		end
-		task.wait(DAY_CHECK_SECONDS)
+		local camera = workspace.CurrentCamera
+		local realm = if camera then Kingdoms.realmAt(WorldLayout.ZONES, camera.CFrame.Position) else nil
+		for id, kingdom in Kingdoms.BY_ID do
+			local w = bedWeights[id] or 0
+			w += math.clamp((if id == realm then 1 else 0) - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
+			bedWeights[id] = w
+			local bed = kingdom.bed
+			local player = if w > 0.001 then bedPlayer(id) else beds[id]
+			if player then
+				player.Volume = bed.volume * w * (if bed.dayOnly then light else 1)
+			end
+		end
+		task.wait(TICK_SECONDS)
 	end
 end
 

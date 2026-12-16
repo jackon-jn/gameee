@@ -1313,7 +1313,434 @@ def build_kit():
     return objs, origins
 
 
-GROUPS = {"gazebo": build_gazebo, "tower": build_tower, "shrine": build_shrine, "plaza": build_plaza, "kit": build_kit,
+# Agent K pieces (spliced into tools/blender_build_kit.py before GROUPS): tavern spit-roast, tower girdle + cloud bands,
+# kingdom hero props for ServerStorage.WorldKit. Uses the helpers of blender_build_kit (eloft, loft_path, lathe_at, ...).
+PALETTE.update({"HBone": (222, 206, 172), "HCloud": (244, 248, 255), "HMeat": (158, 84, 40), "DarkStone": (84, 78, 84),
+                "Lava": (255, 100, 30), "HRoof": (58, 66, 82)})
+SUF_EXTRA = {"HBone", "HCloud", "HMeat"}  # not in Kit.LOOKS: the Studio assembly step adds them
+
+
+def X_(a, s, prof, segs, c, rz=0.0):  # lathe revolved around the X axis (profile = (radius, x))
+    lathe_at(a, s, prof, segs, c, (1, 0, 0))
+
+
+def tube(a, s, pts, r0, r1=None, n=8, side=(0, 0, 1)):
+    r1 = r0 if r1 is None else r1
+    m = len(pts) - 1
+    loft_path(a, s, pts, circ(n), side=side, scale=lambda i: r0 + (r1 - r0) * i / max(m, 1))
+
+
+# ------------------------------------------------------------------ Tavern spit-roast
+def spit_frame(a):
+    """Fire pit 14 x 7 with logs and coals, two forked iron posts on stone feet. Spit axis = X at z 5.6 (HubSpitRoastTurn origin)."""
+    rng = random.Random(5)
+    bblock(a, "HStone", (0, 0, 0.35), (15, 7.5, 0.7), 0, 0.15)
+    for k in range(18):  # ring of chipped kerb stones
+        t = 2 * PI * k / 18
+        bblock(a, "HStone", (7.0 * C(t), 3.2 * S(t), 1.3), (2.6, 1.5, 1.2), t, 0.15, 0.2, rng)
+    bblock(a, "Lava", (0, 0, 0.95), (11.5, 3.6, 0.5), 0, 0.2)
+    for k, (x, y, ang) in enumerate(((-2.5, 0.6, 0.15), (0.5, -0.9, -0.1), (3.0, 0.5, 0.2), (-0.4, 1.4, -0.25))):
+        a.cyl("HTimber", (x, y, 1.45), 0.55, 0.5, 6.0, 8, ry=PI / 2, rz=ang)
+    for sx in (-1, 1):
+        x = sx * 7.6
+        bblock(a, "HStone", (x, 0, 0.9), (2.6, 2.6, 1.8), 0, 0.2, 0.15, rng)
+        rloft(a, "HStone", (x, 0, 1.7), [(0, 1.15, 1.15, 0.3), (0.5, 1.0, 1.0, 0.3)])
+        tube(a, "HIron", [(x, 0, 1.9), (x, 0, 4.2), (x, 0, 5.0)], 0.5, 0.42, 8)
+        for sy in (-1, 1):  # fork prongs holding the spit
+            tube(a, "HIron", [(x, 0, 4.9), (x, sy * 0.55, 5.4), (x, sy * 0.9, 6.3), (x, sy * 0.85, 6.9)], 0.3, 0.2, 6, side=(1, 0, 0))
+        a.cyl("HIron", (x, 0, 4.8), 0.7, 0.7, 0.35, 10)  # collar
+    return {"HStone": 0.1, "HTimber": 0.05}
+
+
+def spit_turn(a):
+    """Rotating part: iron spit, hog and crank wheel, all symmetric about the X axis through the origin (spin axis).
+    Hog: plump body, big head at -X with snout disc, floppy ears on top, legs folded along the body, curled tail."""
+    X_(a, "HIron", [(0.28, -9.6), (0.28, 8.0)], 8, (0, 0, 0))
+    X_(a, "HIron", [(0.62, 8.0), (0.62, 8.8), (0.28, 8.8)], 8, (0, 0, 0))
+    for sx in (-1, 1):  # clamp forks either side of the hog
+        X_(a, "HIron", [(1.5, sx * 3.9 - 0.12), (1.5, sx * 3.9 + 0.12)], 10, (0, 0, 0))
+    lathe_at(a, "HIron", [(1.85, -0.16), (2.35, -0.16), (2.35, 0.16), (1.85, 0.16)], 24, (6.6, 0, 0), (1, 0, 0), closed=True)
+    for ang in (0, PI / 2):
+        a.box("HIron", (6.6, 0, 0), (0.28, 4.2 if ang == 0 else 0.35, 0.35 if ang == 0 else 4.2), 0.05)
+    for sgn in (1, -1):
+        a.cyl("HTimber", (6.2, sgn * 2.1, 0), 0.38, 0.38, 1.4, 8, ry=PI / 2)
+    # body: ham-shaped barrel, fat middle, narrower shoulders
+    X_(a, "HMeat", [(0.0, -4.2), (1.9, -3.9), (2.7, -3.0), (3.1, -1.4), (3.2, 0.8), (3.0, 2.6), (2.3, 3.9), (1.2, 4.6), (0, 4.9)], 20, (0, 0, 0))
+    # head: skull, cheeks, long snout with disc and nostrils, jaw
+    X_(a, "HMeat", [(0.0, -4.0), (1.9, -4.4), (2.2, -5.6), (1.9, -6.8), (1.3, -7.4)], 16, (0, 0, 0))
+    X_(a, "HMeat", [(1.15, -7.2), (1.05, -8.6), (1.2, -8.9), (0, -8.95)], 14, (0, 0, 0))
+    for sy in (-1, 1):
+        a.cyl("HTimber", (-8.95, sy * 0.45, -0.1), 0.2, 0.2, 0.25, 6, ry=PI / 2)  # nostrils
+        a.ico("HGold", (-6.4, sy * 1.55, 0.7), 0.3, 1)  # eyes
+        # ears: broad flaps lying on top of the head, tips drooping outward
+        a.ico("HMeat", (-5.3, sy * 1.45, 1.95), 1.0, 1, scale=(0.5, 1.15, 1.5), jitter=0.05, seed=3)
+    # legs folded: front pair tucked forward, rear pair tucked back, hooves tied at the body
+    for sx, dr in ((-2.4, -1.0), (3.2, 1.0)):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                p0 = Vector((sx, sy * 2.5, sz * 2.0))
+                p0 = Vector((sx, sy * 2.3, sz * 1.9))
+                knee = p0 + Vector((dr * 1.5, sy * 0.5, sz * 0.5))
+                hoof = p0 + Vector((dr * 2.6, sy * 0.2, sz * 0.9))
+                tube(a, "HMeat", [p0, knee, hoof], 0.75, 0.4, 8, side=(1, 0, 0))
+                a.ico("HTimber", tuple(hoof), 0.42, 1)
+    # curled tail
+    tube(a, "HMeat", [Vector((4.9, 0, 0.3)), Vector((5.6, 0, 1.1)), Vector((6.0, 0, 2.0)), Vector((5.6, 0, 2.7))], 0.3, 0.14, 6, side=(0, 1, 0))
+    for k in range(5):  # crackling score bands, dark and crisp
+        X_(a, "HTimber", [(3.24, -2.6 + 1.6 * k - 0.07), (3.24, -2.6 + 1.6 * k + 0.07)], 18, (0, 0, 0))
+    return {}
+
+
+# ------------------------------------------------------------------ Book Tower girdle (nominal wall radius RW at drum above)
+RW = 79.25
+
+
+def girdle(a):
+    """Corbelled stone belt round the shaft (inner r 77), 8 round turrets with slate spires between 8 stepped flying
+    buttresses, 16 gothic window surrounds with glowing lancets between them. z=0 is the belt's underside."""
+    rng = random.Random(9)
+    lathe_at(a, "HStone", [(RW - 2, 0), (RW + 7.5, 0), (RW + 14, 2.2), (RW + 14.4, 4.6), (RW + 11, 6.4), (RW - 2, 6.4)], 72, (0, 0, 0), closed=True)
+    lathe_at(a, "HGold", [(RW + 14.2, 4.5), (RW + 14.9, 5.1), (RW + 14.2, 5.7)], 72, (0, 0, 0), closed=True)
+    for k in range(8):
+        t = 2 * PI * k / 8
+        o, tg = radial(t)
+        cen = o * (RW + 6.2)
+        # turret: corbels, shaft with bands, gallery, slate spire, gold finial
+        for j in range(8):
+            lathe_at(a, "HStone", [(0, 0), (4.4 + 0.5 * j, 0), (4.6, 0)], 6, cen + Vector((0, 0, 0)), (0, 0, 1)) if False else None
+        lathe_at(a, "HStone", [(0, 6.4), (7.6, 6.4), (8.4, 8.0), (9.2, 9.6), (9.2, 12.0)], 14, cen)
+        lathe_at(a, "HStone", [(9.0, 12.0), (8.6, 40.0), (9.4, 41.0), (10.6, 42.5), (10.6, 44.0), (9.0, 44.5), (0, 44.5)], 14, cen)
+        for zb in (20.0, 31.0):
+            lathe_at(a, "HGold", [(8.9, zb), (9.4, zb + 0.35), (8.9, zb + 0.7)], 14, cen, closed=True)
+        for s in (-1, 0, 1):  # three lancet slits facing outward
+            u = tg * (s * 3.8)
+            c0 = cen + o * 8.9 + u + Vector((0, 0, 24.0))
+            plate(a, "HRune", c0, -tg, o, [(-0.8, 0), (0.8, 0), (0.8, 6), (0, 9), (-0.8, 6)], 0.25)
+        lathe_at(a, "HRoof", [(12.4, 44.0), (11.0, 45.5), (6.5, 56.0), (0, 72.0)], 14, cen)
+        lathe_at(a, "HGold", [(0.45, 72.0), (0.45, 78.0)], 6, cen)
+        a.ico("HGold", tuple(cen + Vector((0, 0, 78.4))), 1.1, 1)
+        # flying buttress half way round to the wall, between this turret and the next
+        t2 = t + PI / 8
+        o2, tg2 = radial(t2)
+        path = [o2 * (RW + 12.5) + Vector((0, 0, 6.0)), o2 * (RW + 11.0) + Vector((0, 0, 24.0)), o2 * (RW + 7.0) + Vector((0, 0, 44.0)),
+                o2 * (RW + 2.0) + Vector((0, 0, 64.0)), o2 * (RW - 0.5) + Vector((0, 0, 72.0))]
+        wid = (4.2, 3.6, 2.8, 2.0, 1.4)
+        loft_path(a, "HStone", path, [(-1, -1), (1, -1), (1, 1), (-1, 1)], side=tg2, scale=lambda i: (wid[i], 1.9 - 0.2 * i))
+        for j, zb in enumerate((14.0, 34.0, 54.0)):  # gold caps on the buttress steps
+            rr = (RW + 11.8, RW + 9.0, RW + 4.6)[j]
+            bblock(a, "HGold", tuple(o2 * rr + Vector((0, 0, zb))), (0.7, 7.2 - j * 1.6, 0.5), t2, 0.1)
+        # two gothic window surrounds either side of the buttress, between buttress and turrets
+        for sd in (-1, 1):
+            tw = t2 + sd * PI / 16
+            ow, tgw = radial(tw)
+            c0 = ow * (RW + 0.1) + Vector((0, 0, 11.0))
+            pts_out = [(-4.0, 0), (4.0, 0), (4.0, 22), (0, 30), (-4.0, 22)]
+            plate(a, "HMarble", c0, -tgw, ow, pts_out, 1.0)
+            plate(a, "HRune", c0 + ow * 0.9 + Vector((0, 0, 1.2)), -tgw, ow, [(-2.4, 0), (2.4, 0), (2.4, 20), (0, 26), (-2.4, 20)], 0.35)
+            plate(a, "HGold", c0 + ow * 1.1 + Vector((0, 0, 1.2)), -tgw, ow, [(-0.18, 0), (0.18, 0), (0.18, 26), (-0.18, 26)], 0.2)
+    return {"HStone": 0.12}
+
+
+def cloud_band(a, seed=1, ri=84.0):
+    """Puffy ring of squashed cloud lumps round the tower (hole radius ri, outer ~ ri+120), 2 layers, smooth-shaded."""
+    rng = random.Random(seed)
+    n = 22
+    for k in range(n):
+        t = 2 * PI * k / n + rng.uniform(-0.06, 0.06)
+        r = ri + 52 + rng.uniform(-8, 22)
+        rad = rng.uniform(32, 46)
+        a.ico("HCloud", (r * C(t), r * S(t), rng.uniform(-4, 6)), rad, 2, scale=(rng.uniform(1.0, 1.35), 1.0, 0.5), jitter=0.18, seed=k)
+    for k in range(16):
+        t = 2 * PI * (k + rng.random()) / 16
+        r = ri + rng.choice((12, 20, 96, 108)) + rng.uniform(-6, 10)
+        rad = rng.uniform(18, 30)
+        a.ico("HCloud", (r * C(t), r * S(t), rng.uniform(8, 20)), rad, 1, scale=(1.2, 1.0, 0.6), jitter=0.2, seed=40 + k)
+    return {}
+
+
+# ------------------------------------------------------------------ WorldKit hero props
+def astrolabe(a):
+    """Solarian astrolabe: marble plinth, gold armillary of three tilted rings with tick marks, a sun orb, a meridian arch.
+    ~30 tall, 28 across."""
+    rloft(a, "HMarble", (0, 0, 0), [(0, 7.5, 7.5, 0.6), (0.8, 7.5, 7.5, 0.5), (1.1, 6.6, 6.6, 0.4), (3.2, 5.6, 5.6, 0.4), (3.6, 6.4, 6.4, 0.4), (4.4, 6.0, 6.0, 0.3)])
+    lathe_at(a, "HGold", [(5.8, 4.4), (5.8, 4.9), (3.0, 5.4), (1.6, 8.2), (1.2, 16.0)], 16, (0, 0, 0))
+    cz = 16.5
+    for i, (tilt, R) in enumerate(((0.0, 11.0), (PI / 3, 12.2), (-PI / 3, 13.4))):
+        for sgn in (1,):
+            ax = Vector((math.sin(tilt), 0, math.cos(tilt)))
+            lathe_at(a, "HGold", [(R - 0.5, -0.45), (R + 0.5, -0.45), (R + 0.5, 0.45), (R - 0.5, 0.45)], 48, (0, 0, cz), ax, closed=True)
+            for j in range(36):  # tick marks on the rim
+                t = 2 * PI * j / 36
+                u = Vector((C(t), S(t), 0))
+                rot = Vector((0, 0, 1)).rotation_difference(ax).to_matrix()
+                p = Vector((0, 0, cz)) + rot @ (u * (R + 0.55))
+                a.box("HRune" if j % 9 == 0 else "HMarble", tuple(p), (0.35, 0.35, 1.2 if j % 3 == 0 else 0.7), 0.04, rz=t + PI / 2) if False else None
+    # tilted equator plate with rune ticks and two meridian arcs, held by strut spokes
+    lathe_at(a, "HRune", [(1.6, -0.2), (10.4, -0.2), (10.4, 0.2), (1.6, 0.2)], 36, (0, 0, cz))
+    for j in range(24):
+        t = 2 * PI * j / 24
+        glyph(a, "HGold", Vector((C(t) * 9.2, S(t) * 9.2, cz + 0.2)), (-S(t), C(t), 0), (0, 0, 1), j, 0.5, 0.1)
+    for t in (0.0, PI / 2, PI, 3 * PI / 2):
+        o, tg = radial(t)
+        tube(a, "HGold", [o * 1.4 + Vector((0, 0, cz)), o * 6.0 + Vector((0, 0, cz)), o * 10.8 + Vector((0, 0, cz))], 0.3, 0.3, 6)
+    a.ico("Glow", (0, 0, cz + 1.6), 2.9, 2)
+    for k in range(12):  # sun rays
+        t = 2 * PI * k / 12
+        o, _ = radial(t)
+        tube(a, "HGold", [o * 3.4 + Vector((0, 0, cz)), o * 5.2 + Vector((0, 0, cz))], 0.35 if k % 2 else 0.2, 0.05, 4)
+    lathe_at(a, "HGold", [(0.35, 0), (0.35, 12.0)], 6, (0, 0, cz + 2.4))
+    a.ico("Glow", (0, 0, cz + 14.8), 0.9, 1)
+    return {"HMarble": 0.03}
+
+
+def angel(a):
+    """Marble angel ~34 tall incl. plinth, faces +Y: robed column with a gathered waist, round head with hair and halo, both
+    hands on the pommel of a sword held point-down in front, two wings of seven feathers fanning up and out."""
+    rloft(a, "HMarble", (0, 0, 0), [(0, 5.0, 5.0, 0.5), (0.7, 5.0, 5.0, 0.4), (1.0, 4.3, 4.3, 0.3), (3.4, 4.2, 4.2, 0.3), (3.8, 4.8, 4.8, 0.3), (4.5, 4.5, 4.5, 0.3)])
+    f = lambda t: 1 + 0.06 * math.sin(7 * t) + 0.03 * math.sin(11 * t + 1)
+    z0 = 4.4
+    eloft(a, "HMarble", [(z0, 0, 0, 3.7, 3.0), (z0 + 4, 0, 0, 3.0, 2.5), (z0 + 9, 0, 0, 2.3, 2.0), (z0 + 12, 0, 0, 1.8, 1.6), (z0 + 13.5, 0, 0, 2.3, 1.7),
+                       (z0 + 15.5, 0, 0, 2.2, 1.6), (z0 + 16.6, 0, 0, 0.9, 0.9)], 24, f)
+    a.cyl("HMarble", (0, 0.1, z0 + 17.0), 0.75, 0.75, 1.0, 12)  # neck
+    a.ico("HMarble", (0, 0.2, z0 + 19.2), 1.7, 2)  # head
+    lathe_at(a, "HMarble", [(1.35, 0.1), (1.75, 0.9), (1.72, 2.0), (0.9, 2.9), (0.0, 3.1)], 18, (0, -0.1, z0 + 19.2))  # hair cap
+    a.ico("HMarble", (0, 1.8, z0 + 19.0), 0.4, 1)  # nose
+    lathe_at(a, "HGold", [(2.5, -0.12), (2.85, -0.12), (2.85, 0.12), (2.5, 0.12)], 32, (0, -0.4, z0 + 23.6), closed=True)  # halo
+    # sword: pommel at the hands, blade down to the plinth, cross-guard above the hands
+    sy, zh = 3.5, z0 + 11.6
+    a.ico("HGold", (0, sy, zh + 1.3), 0.5, 1)
+    tube(a, "HGold", [(0, sy, zh - 0.6), (0, sy, zh + 0.9)], 0.22, 0.22, 8)
+    a.box("HGold", (0, sy, zh - 0.9), (4.2, 0.5, 0.5), 0.06)
+    plate(a, "HStone", (0, sy - 0.25, zh - 1.2), (1, 0, 0), (0, 1, 0), [(-0.5, 0), (0.5, 0), (0.45, -9.6), (0, -11.4), (-0.45, -9.6)], 0.5)
+    for sx in (1, -1):  # arms down from the shoulders to the pommel
+        tube(a, "HMarble", [Vector((sx * 2.3, 0.2, z0 + 15.2)), Vector((sx * 2.9, 1.6, z0 + 13.3)), Vector((sx * 1.4, 3.2, z0 + 12.2)), Vector((sx * 0.35, sy, zh))], 0.8, 0.55, 10, side=(0, 1, 0))
+    for sx in (1, -1):  # wings: seven feathers fanning from the shoulder blade
+        for k in range(7):
+            sp = 0.18 + 0.2 * k
+            ln = 15.0 - 0.7 * abs(k - 3) * 0.6 - 0.8 * k * 0.3
+            d = Vector((sx * math.sin(sp), -0.18, math.cos(sp)))
+            root = Vector((sx * 1.9, -1.4, z0 + 14.2))
+            tip = root + d * ln + Vector((sx * 0.8, -0.9, 0))
+            mid = root.lerp(tip, 0.5) + Vector((sx * 0.4, -0.6, 0.6))
+            loft_path(a, "HMarble", [root, mid, tip], [(-1, 0), (0, 0.4), (1, 0), (0, -0.4)], side=(math.cos(sp), 0, -sx * math.sin(sp)), scale=lambda i: ((1.1, 0.5), (1.6, 0.5), (0.15, 0.3))[i])
+        tube(a, "HGold", [Vector((sx * 1.9, -1.4, z0 + 14.2)), Vector((sx * 5.0, -1.9, z0 + 21.0)), Vector((sx * 8.3, -2.4, z0 + 26.0))], 0.4, 0.3, 6)
+    return {"HMarble": 0.03}
+
+
+def dragon_ribs(a):
+    """Half-buried dragon fossil ~44 long: spine of vertebrae with dorsal fins, seven rib pairs (some snapped), tail taper."""
+    rng = random.Random(7)
+    for i in range(15):
+        x = -22 + 3.1 * i
+        s = 1.0 - 0.45 * max(0, i - 8) / 6
+        X_(a, "HBone", [(1.7 * s, -1.0), (1.2 * s, -0.4), (1.25 * s, 0.4), (1.7 * s, 1.0)], 10, (x, 0, 2.4 * s))
+        loft_path(a, "HBone", [(x, 0, 2.4 * s + 1.0), (x + 0.2, 0, 2.4 * s + 2.4 * s), (x + 0.5, 0, 2.4 * s + 3.6 * s)], [(-0.35, -1.2), (0.35, -1.2), (0.2, 1.2), (-0.2, 1.2)], side=(0, 1, 0))
+    for i in range(7):
+        x = -14 + 4.2 * i
+        R = 9.5 + 5.5 * math.sin(math.pi * (i + 0.5) / 7)
+        for sy in (1, -1):
+            end = 150 if (i not in (2, 5) or sy > 0) else 95
+            end = end if i != 3 else 130
+            pts = []
+            for j in range(10):
+                t = math.radians(end * j / 9)
+                pts.append(Vector((x, sy * (1.0 + R * 0.55 * (1 - C(t))), 2.6 + R * 0.8 * S(t))))
+            tube(a, "HBone", pts, 1.15 - 0.1 * (i % 3), 0.25, 8, side=(1, 0, 0))
+    for k in range(7):  # scattered vertebra and rib chunks
+        a.ico("HBone", (rng.uniform(-24, 24), rng.uniform(-9, 9) + (12 if k % 2 else -12), 0.7), rng.uniform(0.9, 1.7), 1, scale=(1.5, 1.0, 0.7), jitter=0.2, seed=k)
+    return {"HBone": 0.05}
+
+
+def viaduct_break(a):
+    """Collapsed lava viaduct: two arched piers, left deck stub with a jagged end, right deck slab dropped into the gap,
+    fallen voussoirs. 100 along X, deck 16 wide, 40 high."""
+    rng = random.Random(3)
+    for sx in (-1, 1):
+        x = sx * 32
+        rloft(a, "HStone", (x, 0, 0), [(0, 9.0, 9.0, 0.8), (3.0, 8.2, 8.2, 0.6), (30.0, 6.4, 6.4, 0.5), (33.0, 8.0, 8.0, 0.5), (36.0, 8.0, 8.0, 0.4)], k=2)
+        for t0 in (-1, 1):
+            geo.arch(a, "DarkStone", (x + t0 * 0, t0 * 4.2, 2.0), 7.0, 14.0, 1.2, 1.6, rz=0.0, segs=10)
+    # deck left stub (x -44 .. -8 ends jagged), full width 16, 3.2 thick, parapets
+    bblock(a, "HStone", (-27, 0, 37.6), (38, 16, 3.2), 0, 0.2)
+    for sy in (-1, 1):
+        bblock(a, "HStone", (-27, sy * 7.7, 40.0), (38, 1.2, 2.2), 0, 0.12)
+        for k in range(7):
+            bblock(a, "HStone", (-43 + k * 5.4, sy * 7.7, 41.4), (1.4, 1.6, 1.4), 0, 0.12, 0.1, rng)
+    for k in range(7):  # jagged break: chipped teeth along the end
+        bblock(a, "HStone", (-8.2 - rng.uniform(0, 2.4), -6.5 + 2.2 * k, 37.0 + rng.uniform(-0.4, 0.3)), (3.0, 2.0, 3.2 - rng.uniform(0, 1.0)), rng.uniform(-.3, .3), 0.2, 0.3, rng)
+    # right deck dropped: tilted slab resting on the far pier and the ground
+    bblock(a, "HStone", (6, 0, 3.0), (26, 15, 3.2), 0.12, 0.2)
+    sl = bpy.context.scene  # (placeholder keep)
+    # fallen blocks and a lava glow crack
+    for k in range(16):
+        bblock(a, "HStone" if k % 3 else "DarkStone", (rng.uniform(-14, 16), rng.uniform(-9, 9), 1.1 + rng.uniform(0, 1.2)),
+               (rng.uniform(2.4, 5.0), rng.uniform(2.0, 3.6), rng.uniform(1.8, 2.8)), rng.uniform(0, 3.14), 0.2, 0.25, rng)
+    bblock(a, "Lava", (0, 0, 0.12), (14, 3.0, 0.25), 0.3, 0.05)
+    return {"HStone": 0.15}
+
+
+def _arch_blocks(a, s, cz, R, th, depth, k0, k1, N, rng, x0=0.0):
+    for k in range(k0, k1):
+        t0, t1 = math.pi * k / N + 0.01, math.pi * (k + 1) / N - 0.01
+        def P(r, t, y): return (x0 + r * C(t), y, cz + r * S(t))
+        block(a, s, [P(R, t0, -depth / 2), P(R, t1, -depth / 2), P(R + th, t1, -depth / 2), P(R + th, t0, -depth / 2),
+                     P(R, t0, depth / 2), P(R, t1, depth / 2), P(R + th, t1, depth / 2), P(R + th, t0, depth / 2)], 0.15, 0.3, rng)
+
+
+def dawn_arch(a):
+    """Ruined Dawn arch: one fluted marble pillar standing, the other snapped to a stump, the arch carried by 9 of 14
+    voussoirs on the left, gold sun-band on the intrados, fallen drums and blocks. 26 wide, 38 tall."""
+    rng = random.Random(11)
+    R, th = 11.0, 3.4
+    for sx in (-1, 1):
+        x = sx * (R + th / 2)
+        rloft(a, "HMarble", (x, 0, 0), [(0, 4.4, 4.4, 0.5), (1.0, 4.4, 4.4, 0.4), (1.4, 3.8, 3.8, 0.3)])
+    geo.column(a, "HMarble", (-(R + th / 2), 0, 1.4), 22.0, 2.4, 16, True)
+    geo.column(a, "HMarble", (R + th / 2, 0, 1.4), 12.0, 2.4, 16, True)
+    for k in range(5):  # jagged stump crown
+        bblock(a, "HMarble", (R + th / 2 + (k - 2) * 0.9, (k % 2) * 0.7 - 0.3, 13.4 + rng.uniform(0, 1.8)), (1.5, 1.5, 2.0), rng.uniform(0, 1), 0.1, 0.2, rng)
+    _arch_blocks(a, "HMarble", 21.0, R - 1.6, th + 1.6, 4.4, 7, 14, 14, rng)  # left half (angles measured from +x, so 7..13 is the left)
+    _arch_blocks(a, "HMarble", 21.0, R - 1.6, th + 1.6, 4.4, 5, 7, 14, rng)
+    for k in range(8, 14):  # gold intrados band on the surviving voussoirs
+        t0, t1 = math.pi * k / 14 + 0.02, math.pi * (k + 1) / 14 - 0.02
+        plate(a, "HGold", (0, 2.3, 21.0), (1, 0, 0), (0, 1, 0), [((R - 1.7) * C(t0), (R - 1.7) * S(t0)), ((R - 1.7) * C(t1), (R - 1.7) * S(t1)),
+              ((R - 0.7) * C(t1), (R - 0.7) * S(t1)), ((R - 0.7) * C(t0), (R - 0.7) * S(t0))], 0.1) if False else None
+    for k in range(8, 14):
+        t0, t1 = math.pi * k / 14 + 0.02, math.pi * (k + 1) / 14 - 0.02
+        r0, r1 = R - 1.8, R - 1.0
+        P = lambda r, t: Vector((r * C(t), 2.3, 21.0 + r * S(t)))
+        geo._loft(a.bm("HGold"), [[P(r0, t0), P(r0, t1), P(r1, t1), P(r1, t0)], [P(r0, t0) + Vector((0, 0.2, 0)), P(r0, t1) + Vector((0, 0.2, 0)),
+                  P(r1, t1) + Vector((0, 0.2, 0)), P(r1, t0) + Vector((0, 0.2, 0))]])
+        geo._done(a.bm("HGold"))
+        a.commit("HGold")
+    for k in range(3):  # fallen drum sections and blocks
+        X_(a, "HMarble", [(2.2, -1.6), (2.0, -1.6), (2.0, 1.6), (2.2, 1.6)], 16, (-12 + 9 * k, -7 - 2 * k, 2.1)) if False else None
+        lathe_at(a, "HMarble", [(2.1, 0), (2.3, 0.0), (2.3, 3.4), (2.1, 3.4)], 16, (14 + 4 * k, -6 + 5 * k, 2.2), (1, 0.3 * k, 0))
+    for k in range(10):
+        bblock(a, "HMarble", (rng.uniform(-18, 22), rng.uniform(-9, 9), 1.0 + rng.uniform(0, 0.8)), (rng.uniform(2.2, 4.6), rng.uniform(2, 3.4), 1.8), rng.uniform(0, 3), 0.15, 0.25, rng)
+    return {"HMarble": 0.04}
+
+
+def gravestones(a):
+    """Noctis graveyard cluster 24 x 14: eight leaning stones (tomb slab, celtic cross, obelisk, rounded stone, angel plinth)
+    each on a turfed mound, scattered pebbles."""
+    rng = random.Random(13)
+    spots = [(-9, -3, 0), (-3, 2, 1), (3, -3, 2), (9, 2, 3), (-6, 5, 0), (5, 5.5, 1), (0, -6, 3), (10, -4, 0)]
+    for k, (x, y, kind) in enumerate(spots):
+        lean = rng.uniform(-0.12, 0.12)
+        a.ico("Moss", (x, y - 1.8, 0.0), 2.2, 1, scale=(1.1, 1.8, 0.35))
+        rloft(a, "DarkStone", (x, y, 0.0), [(0, 1.7, 0.8, 0.2), (0.5, 1.6, 0.75, 0.2)])
+        z = 0.5
+        if kind == 0:  # rounded headstone
+            geo.arch(a, "DarkStone", (x, y, z + 3.6), 2.8, 1.4, 0.9, 0.3, rz=lean)
+            a.box("DarkStone", (x, y, z + 2.4), (3.0, 0.9, 4.8), 0.18, rz=lean)
+            plate(a, "HRune", (x, y - 0.5, z + 2.5), (1, 0, 0), (0, -1, 0), [(-0.3, 0), (0.3, 0), (0.3, 1.8), (-0.3, 1.8)], 0.08)
+        elif kind == 1:  # celtic cross
+            a.box("DarkStone", (x, y, z + 3.2), (1.1, 0.9, 6.4), 0.12, rz=lean)
+            a.box("DarkStone", (x, y, z + 4.8), (3.6, 0.9, 1.1), 0.12, rz=lean)
+            lathe_at(a, "DarkStone", [(1.0, -0.4), (1.25, -0.4), (1.25, 0.4), (1.0, 0.4)], 16, (x, y, z + 4.8), (0, 1, 0), closed=True)
+        elif kind == 2:  # obelisk
+            loft_path(a, "DarkStone", [(x, y, z), (x, y, z + 7.8), (x, y, z + 8.4)], [(-1, -1), (1, -1), (1, 1), (-1, 1)], side=(1, 0, 0),
+                      scale=lambda i: (1.3, 1.3) if i == 0 else ((0.8, 0.8) if i == 1 else (0.05, 0.05)))
+        else:  # tomb slab with a stone raven? keep: slab + pillow
+            a.box("DarkStone", (x, y, z + 0.6), (3.2, 6.0, 1.2), 0.15, rz=lean)
+            a.box("DarkStone", (x, y + 2.2, z + 1.4), (2.2, 1.2, 0.8), 0.15)
+            plate(a, "HRune", (x, y, z + 1.2), (1, 0, 0), (0, 0, 1), [(-0.2, -2.0), (0.2, -2.0), (0.2, 1.4), (-0.2, 1.4)], 0.05)
+    for k in range(18):
+        a.ico("DarkStone", (rng.uniform(-12, 12), rng.uniform(-7, 7), 0.2), rng.uniform(0.25, 0.55), 1, scale=(1, 1, 0.6))
+    return {"DarkStone": 0.06}
+
+
+def gothic_fence(a):
+    """Noctis wrought-iron fence, one 24-long bay along X: stone posts with pointed caps at both ends and the middle, 17
+    pickets with spear tips and quatrefoil-free double rails, a pointed gothic gable over the middle post. 11 tall."""
+    for x in (-12, 0, 12):
+        rloft(a, "DarkStone", (x, 0, 0), [(0, 1.5, 1.5, 0.2), (0.8, 1.4, 1.4, 0.2), (6.8, 1.0, 1.0, 0.15), (7.4, 1.5, 1.5, 0.2), (8.4, 1.5, 1.5, 0.2)])
+        loft_path(a, "DarkStone", [(x, 0, 8.4), (x, 0, 11.4), (x, 0, 12.6)], [(-1, -1), (1, -1), (1, 1), (-1, 1)], side=(1, 0, 0), scale=lambda i: (1.35, 1.35) if i == 0 else ((0.55, 0.55) if i == 1 else (0.02, 0.02)))
+    for z in (2.2, 6.2):
+        a.box("HIron", (0, 0, z), (24, 0.45, 0.5), 0.05)
+    for k in range(17):
+        x = -10.8 + 1.35 * k
+        if abs(x) < 1.0 or abs(abs(x) - 12) < 1.0:
+            continue
+        a.box("HIron", (x, 0, 4.7), (0.42, 0.42, 9.4), 0.04)
+        loft_path(a, "HIron", [(x, 0, 9.4), (x, 0, 10.6), (x, 0, 11.4)], [(-1, -1), (1, -1), (1, 1), (-1, 1)], side=(1, 0, 0), scale=lambda i: (0.5, 0.5) if i == 0 else ((0.4, 0.4) if i == 1 else (0.02, 0.02)))
+    for sx in (-1, 1):  # curved gable bars over the middle post
+        ribbon(a, "HIron", [(sx * 0.4, 9.0), (sx * 2.5, 10.2), (sx * 5.0, 9.4)], 0.4, 0.4)
+    return {"DarkStone": 0.05}
+
+
+def tower_courses(a):
+    """One drum of stone coursing (96 tall, wall radius R0): 8 chamfered course bands and 24 slim pilasters, to be
+    placed scaled per drum radius. z=0 is the bottom of the drum."""
+    R0 = 80.0
+    for k in range(8):
+        z0 = 6.0 + 12.0 * k
+        lathe_at(a, "HMarble", [(R0 - 0.5, z0), (R0 + 1.3, z0 + 0.5), (R0 + 1.3, z0 + 1.1), (R0 - 0.5, z0 + 1.6)], 48, (0, 0, 0), closed=True)
+    rng = random.Random(4)
+    for k in range(24):
+        t = 2 * PI * k / 24
+        o, tg = radial(t)
+        bblock(a, "HStone", tuple(o * (R0 + 0.3) + Vector((0, 0, 48.0))), (1.7, 3.0, 90.0), t, 0.2, 0.0, rng)
+    return {"HMarble": 0.03}
+
+
+def tower_stair(a):
+    """Exterior helical stair, 1.5 turns, rising 400 studs along the tower wall (wall radius falls 88 to 79 over the
+    rise). Ramp slab with edge curb, parapet with merlons on the outer side, arched corbel posts underneath."""
+    N = 220
+    turns = 1.5
+    H = 400.0
+    pts_in, pts_out, pts_par = [], [], []
+    for i in range(N + 1):
+        u = i / N
+        t = turns * 2 * PI * u
+        z = H * u
+        rw = 88.0 - 9.0 * u - 0.6
+        o, tg = radial(t)
+        pts_in.append(o * (rw + 4.2) + Vector((0, 0, z)))
+        pts_par.append(o * (rw + 8.0) + Vector((0, 0, z + 1.8)))
+    loft_path(a, "HMarble", pts_in, [(-4.2, -0.9), (4.2, -0.9), (4.2, 0.0), (-4.2, 0.0)], side=(0, 0, 1), scale=lambda i: 1.0)
+    # parapet: low wall on the outer edge
+    loft_path(a, "HStone", pts_par, [(-0.55, -1.0), (0.55, -1.0), (0.55, 1.8), (-0.55, 1.8)], side=(0, 0, 1), scale=lambda i: 1.0)
+    # merlons / newel caps every 10 samples, corbel posts every 20 with a small arch under the slab
+    rng = random.Random(8)
+    for i in range(0, N + 1, 5):
+        u = i / N
+        t = turns * 2 * PI * u
+        o, tg = radial(t)
+        rw = 88.0 - 9.0 * u - 0.6
+        bblock(a, "HGold" if i % 20 == 0 else "HStone", tuple(o * (rw + 8.0) + Vector((0, 0, H * u + 3.2))), (1.5, 1.7, 1.2), t, 0.1, 0.0, rng)
+    for i in range(10, N, 20):
+        u = i / N
+        t = turns * 2 * PI * u
+        o, tg = radial(t)
+        rw = 88.0 - 9.0 * u - 0.6
+        c = o * (rw + 4.2) + Vector((0, 0, H * u - 3.5))
+        bblock(a, "HStone", tuple(c), (8.6, 2.4, 6.0), t, 0.2, 0.2, rng)
+    return {"HMarble": 0.03}
+
+
+def build_hubk():
+    reset()
+    items = [("HubSpitRoastFrame", spit_frame), ("HubSpitRoastTurn", spit_turn), ("HubTowerGirdle", girdle),
+             ("HubTowerCloudA", lambda a: cloud_band(a, 1)), ("HubTowerCloudB", lambda a: cloud_band(a, 2))]
+    return build(items, 400)
+
+
+def build_hubk2():
+    reset()
+    return build([("HubTowerCourses", tower_courses), ("HubTowerStair", tower_stair), ("HubSpitRoastTurn", spit_turn)], 400)
+
+
+def build_worldkit():
+    reset()
+    items = [("WkAstrolabe", astrolabe), ("WkAngel", angel), ("WkDragonRibs", dragon_ribs), ("WkViaductBreak", viaduct_break),
+             ("WkDawnArch", dawn_arch), ("WkGravestones", gravestones), ("WkGothicFence", gothic_fence)]
+    return build(items, 300)
+
+
+GROUPS = {"hubk2": build_hubk2, "hubk": build_hubk, "worldkit": build_worldkit, "gazebo": build_gazebo, "tower": build_tower, "shrine": build_shrine, "plaza": build_plaza, "kit": build_kit,
           "crags": lambda: build([("HubTowerCrags", t_crags)])}
 
 
@@ -1341,6 +1768,29 @@ def report(group, objs, origins):
     return ok
 
 
+def run_asset_check(objs, origins, cls):
+    """Runs the repo's art/pipeline/asset_check.py for one asset (asset_check ends the process with os._exit, so one asset per run), on an 'Export' collection holding only that asset's meshes."""
+    import runpy
+    for name in origins:
+        col = bpy.data.collections.get("Export") or bpy.data.collections.new("Export")
+        if col.name not in bpy.context.scene.collection.children:
+            bpy.context.scene.collection.children.link(col)
+        for o in list(col.objects):
+            col.objects.unlink(o)
+        for o in objs:
+            if o.name.startswith(name + "_"):
+                col.objects.link(o)
+        print("ASSETCHECK", name, cls)
+        old = sys.argv
+        sys.argv = ["asset_check.py", "--", "--class", cls]
+        try:
+            runpy.run_path("C:/dev/roblox/art/pipeline/asset_check.py", run_name="__main__")
+        except SystemExit:
+            pass
+        finally:
+            sys.argv = old
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     grp = args[0] if args else "all"
@@ -1348,6 +1798,8 @@ def main():
     for g in (GROUPS if grp == "all" else [grp]):
         objs, origins = GROUPS[g]()
         bad += report(g, objs, origins)
+        if "assetcheck" in args:
+            run_asset_check(objs, [args[args.index("assetcheck") + 2]], args[args.index("assetcheck") + 1])
         export_glb(objs, f"hub_hero_{g}.glb")
         if g != "kit" and "norender" not in args:
             for name in [n for n in origins if n in args] or origins:  # asset names after the group render only those

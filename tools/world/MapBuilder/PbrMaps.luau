@@ -1,6 +1,6 @@
 --!strict
 -- Puts the CC0 photo-scanned PBR maps (Poly Haven, ambientCG; see docs/CREDITS.md) on the Aev_* MaterialVariants,
--- and through Terrain_* variants set as base-material overrides on Grass, Ground and Rock everywhere. The map ids a
+-- and through Terrain_* variants set as base-material overrides on Grass, Ground, Rock and the kingdom bases (LeafyGrass, Limestone, Pavement, Sandstone, Mud, Slate, Basalt, CrackedLava, Asphalt, Cobblestone) everywhere. The map ids a
 -- variant had before stay in its Old<Map> attributes so it can be put back. Run again safely: it only sets values.
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("PbrMaps")
 
@@ -39,12 +39,38 @@ local MAPS: { [string]: Maps } = {
 	Terrain_Grass = { c = 103116353222217, n = 81972432277747, r = 107669899721759 },
 	Terrain_Ground = { c = 90211820473912, n = 113068213750748, r = 74104375596211 },
 	Terrain_Rock = { c = 126642431795921, n = 75980847163704, r = 99095555414890 },
+	-- Uploaded 2026-12-16: kingdom sets (roughness re-uploaded after fetch_pbr.py stopped clipping 16-bit greys to white).
+	Terrain_LeafyGrass = { c = 133884320664959, n = 102076762002734, r = 71810809468449 },
+	Terrain_Limestone = { c = 99636191368006, n = 130289576654796, r = 138855380876507 },
+	Terrain_Pavement = { c = 120603684286218, n = 138259054437712, r = 79394889755680 },
+	Terrain_Sandstone = { c = 106089495050168, n = 88558489379537, r = 86493882216835 },
+	Terrain_Mud = { c = 111285190504212, n = 110731095930588, r = 77038898760409 },
+	Terrain_Slate = { c = 136375932389577, n = 98951679367030, r = 107551005019594 },
+	Terrain_Basalt = { c = 125938796651713, n = 116947079655122, r = 100456579330784 },
+	Terrain_CrackedLava = { c = 92398017156164, n = 74970187905950, r = 75442530813499 },
+	Terrain_Asphalt = { c = 106620623523905, n = 124736270364947, r = 89297491993297 },
+	Terrain_Cobblestone = { c = 108021753614553, n = 113928550148445, r = 110846374704861 },
+	Aev_WhiteMarble = { c = 101759642094680, n = 139481275080355, r = 71139974140099 },
+	Aev_GothicBlackStone = { c = 129547534199174, n = 137867533860738, r = 136690108245499 },
+	-- Uploaded 2026-12-16 after the QA gate: shore and Solarian sand had no photo map.
+	Terrain_Sand = { c = 122868482188763, n = 95148870886516, r = 74639395637924 },
 }
 
 local TERRAIN: { [string]: Enum.Material } = {
 	Terrain_Grass = Enum.Material.Grass,
 	Terrain_Ground = Enum.Material.Ground,
 	Terrain_Rock = Enum.Material.Rock,
+	Terrain_LeafyGrass = Enum.Material.LeafyGrass,
+	Terrain_Limestone = Enum.Material.Limestone,
+	Terrain_Pavement = Enum.Material.Pavement,
+	Terrain_Sandstone = Enum.Material.Sandstone,
+	Terrain_Mud = Enum.Material.Mud,
+	Terrain_Slate = Enum.Material.Slate,
+	Terrain_Basalt = Enum.Material.Basalt,
+	Terrain_CrackedLava = Enum.Material.CrackedLava,
+	Terrain_Asphalt = Enum.Material.Asphalt,
+	Terrain_Cobblestone = Enum.Material.Cobblestone,
+	Terrain_Sand = Enum.Material.Sand,
 }
 
 -- Variants that did not exist before their maps: made here with this base material and tile size.
@@ -56,6 +82,19 @@ local NEW: { [string]: { base: Enum.Material, tile: number } } = {
 	Aev_OakBark = { base = Enum.Material.Wood, tile = 6 },
 	Aev_AutumnFoliage = { base = Enum.Material.Grass, tile = 8 },
 	Aev_WetCavernRock = { base = Enum.Material.Slate, tile = 12 },
+	Aev_WhiteMarble = { base = Enum.Material.Marble, tile = 12 },
+	Aev_GothicBlackStone = { base = Enum.Material.Granite, tile = 10 },
+	Terrain_LeafyGrass = { base = Enum.Material.LeafyGrass, tile = 8 },
+	Terrain_Limestone = { base = Enum.Material.Limestone, tile = 16 },
+	Terrain_Pavement = { base = Enum.Material.Pavement, tile = 8 },
+	Terrain_Sandstone = { base = Enum.Material.Sandstone, tile = 16 },
+	Terrain_Mud = { base = Enum.Material.Mud, tile = 10 },
+	Terrain_Slate = { base = Enum.Material.Slate, tile = 14 },
+	Terrain_Basalt = { base = Enum.Material.Basalt, tile = 16 },
+	Terrain_CrackedLava = { base = Enum.Material.CrackedLava, tile = 12 },
+	Terrain_Asphalt = { base = Enum.Material.Asphalt, tile = 10 },
+	Terrain_Cobblestone = { base = Enum.Material.Cobblestone, tile = 8 },
+	Terrain_Sand = { base = Enum.Material.Sand, tile = 12 },
 }
 
 local KEYS = { "ColorMap", "NormalMap", "RoughnessMap", "MetalnessMap" }

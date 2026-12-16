@@ -32,6 +32,7 @@ return function(Kit: any): string
 	local folder = Instance.new("Folder")
 	folder.Name = "SkyWorks"
 	local count = 0
+	local VARIANT = { [Enum.Material.Limestone] = "Aev_IvoryStone", [Enum.Material.Metal] = "Aev_TarnishedGold" }
 
 	local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
 		local p = Instance.new("Part")
@@ -41,6 +42,7 @@ return function(Kit: any): string
 		p.CFrame = cf
 		p.Color = color
 		p.Material = material
+		p.MaterialVariant = VARIANT[material] or "" -- photo maps on pages and gilt (QA gate 2026-12-16: no default plastic)
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		p.Parent = folder
 		count += 1
@@ -58,7 +60,7 @@ return function(Kit: any): string
 			Vector3.new(WIDTH - 1, 2.6, length - 1),
 			cf - up * 2.3,
 			PAGES,
-			Enum.Material.SmoothPlastic
+			Enum.Material.Limestone
 		)
 		pages.CastShadow = false
 		part(name .. "Back", Vector3.new(WIDTH, 1, length), cf - up * 4.1, STONE, Enum.Material.Slate)
@@ -114,7 +116,7 @@ return function(Kit: any): string
 		Vector3.new(2.4, LAND_R * 2 - 1, LAND_R * 2 - 1),
 		CFrame.new(centre - Vector3.new(0, 2.8, 0)) * upright,
 		PAGES,
-		Enum.Material.SmoothPlastic
+		Enum.Material.Limestone
 	)
 	part(
 		"LandingBook2",
@@ -128,7 +130,7 @@ return function(Kit: any): string
 		Vector3.new(3, LAND_R * 2 - 7, LAND_R * 2 - 7),
 		CFrame.new(centre - Vector3.new(0, 8.5, 0)) * CFrame.Angles(0, 1.3, 0) * upright,
 		PAGES,
-		Enum.Material.SmoothPlastic
+		Enum.Material.Limestone
 	)
 	part(
 		"LandingEdge",

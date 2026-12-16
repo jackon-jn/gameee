@@ -1,6 +1,9 @@
 --!strict
 -- Region moods for Ambience: each zone id tints the current look (colour, haze, saturation) toward a regional mood.
 -- Zone ids come from WorldLayout.ZONES; the mood is a blend target, so the day cycle still shows through.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Palettes = require(script.Parent.Palettes)
 
 export type Mood = { weight: number, look: { [string]: any } }
@@ -99,6 +102,25 @@ Moods.BY_ZONE = {
 	},
 } :: { [string]: Mood }
 
+-- Each kingdom's mood (shared/Kingdoms.luau). The multiplier and exposure offset ride on the day cycle's own brightness
+-- (ClockTime stays WorldClock's), so a realm is a tint on the current hour, never a fixed hour.
+for id, kingdom in Kingdoms.BY_ID do
+	local m = kingdom.mood
+	Moods.BY_ZONE[id] = {
+		weight = m.weight,
+		look = {
+			tint = m.tint,
+			atmoColor = m.atmoColor,
+			decay = m.decay,
+			saturation = m.saturation,
+			haze = m.haze,
+			density = m.density,
+			brightnessMul = m.brightnessMul,
+			exposureAdd = m.exposureAdd,
+		},
+	}
+end
+
 -- The look blended toward the mood of `zoneId` by `amount` (0..1) of the mood's weight; unknown zones leave it as is.
 function Moods.apply(look: Palettes.Look, zoneId: string?, amount: number): Palettes.Look
 	local mood = if zoneId then Moods.BY_ZONE[zoneId] else nil
@@ -107,7 +129,13 @@ function Moods.apply(look: Palettes.Look, zoneId: string?, amount: number): Pale
 	end
 	local target: any = table.clone(look)
 	for key, value in mood.look do
-		target[key] = value
+		if key == "brightnessMul" then
+			target.brightness = look.brightness * value
+		elseif key == "exposureAdd" then
+			target.exposure = look.exposure + value
+		else
+			target[key] = value
+		end
 	end
 	return Palettes.lerp(look, target :: Palettes.Look, mood.weight * amount)
 end

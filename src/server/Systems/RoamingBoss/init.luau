@@ -5,6 +5,7 @@
 -- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
 -- On death it pays gold and a GolemCore to every player within lootRadius and returns after `respawn` seconds.
 -- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
+local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,18 @@ local Inventory = require(script.Parent.Inventory)
 
 local RULES = Bosses.GOLEM
 local RAY_UP, RAY_DOWN = 400, 1200
+-- Pathfinding (server only): when the straight way is blocked the golem follows a computed route, and falls back to
+-- the straight walk (with its detour probes) when none exists. Numbers are local: Bosses.luau belongs to both people.
+local PATH = {
+	agentRadius = 14, -- a giant: the navmesh keeps this far from walls
+	agentHeight = 64,
+	spacing = 40, -- studs between waypoints
+	reach = 24, -- flat studs from a waypoint that counts as reached
+	period = 2, -- seconds between route requests
+	failCooldown = 6, -- seconds before asking again after no route
+	maxAge = 12, -- seconds a route is followed before it is dropped
+	moved = 80, -- the goal moving this far from the route's goal drops the route
+}
 local MEADOW_R = WorldLayout.DAWN_MEADOW_R
 local KEEP_OUT = MEADOW_R + RULES.meadowMargin
 -- players it could never reach from KEEP_OUT are not chased, so nobody can pin it at the meadow edge
@@ -113,8 +126,15 @@ local function live(points: { Vector3 })
 	local groundAt = root.Position.Y
 	local nextSense, nextProbe, nextGround, nextPos = 0, 0, 0, 0
 	local hits: { { at: number, amount: number } } = {}
+	local route: { Vector3 }? = nil
+	local routeIdx, routeAt, routeGoal = 1, 0, Vector3.zero
+	local computing, nextPathAt = false, 0
+	local routeGen = 0 -- bumped by enter(): a route that finishes computing after a state change is dropped
+	model:SetAttribute("PathWaypoints", 0)
 
 	local function enter(newState: string, duration: number)
+		route = nil
+		routeGen += 1
 		state = newState
 		stateUntil = now + duration
 		model:SetAttribute("StateAt", workspace:GetServerTimeNow())
@@ -235,6 +255,70 @@ local function live(points: { Vector3 })
 		root.CFrame = CFrame.new(moved.X, y, moved.Z) * CFrame.Angles(0, heading, 0)
 	end
 
+	-- Asks the PathfindingService for a route off the main loop (ComputeAsync yields) and keeps its waypoints.
+	local function requestRoute(goal: Vector3)
+		computing = true
+		nextPathAt = now + PATH.period
+		local from = Vector3.new(root.Position.X, groundAt - 0.5, root.Position.Z)
+		local gen = routeGen
+		task.spawn(function()
+			local ok, err = pcall(function()
+				local path = PathfindingService:CreatePath({
+					AgentRadius = PATH.agentRadius,
+					AgentHeight = PATH.agentHeight,
+					AgentCanJump = false,
+					AgentCanClimb = false,
+					WaypointSpacing = PATH.spacing,
+				})
+				path:ComputeAsync(from, goal)
+				local count = 0
+				if path.Status == Enum.PathStatus.Success then
+					local waypoints = {}
+					for _, wp in path:GetWaypoints() do
+						table.insert(waypoints, wp.Position)
+					end
+					count = #waypoints
+					if count > 1 and gen == routeGen then
+						route, routeIdx, routeAt, routeGoal = waypoints, 2, os.clock(), goal
+					end
+				end
+				model:SetAttribute("PathWaypoints", count)
+				if count <= 1 then
+					nextPathAt = os.clock() + PATH.failCooldown
+				end
+			end)
+			if not ok then
+				warn(`RoamingBoss path: {err}`)
+				nextPathAt = os.clock() + PATH.failCooldown
+			end
+			computing = false
+		end)
+	end
+
+	-- Walks toward `goal`: along a computed route when the straight way is blocked, else straight.
+	local function steer(goal: Vector3, speed: number, dt: number)
+		local pos = root.Position
+		local current = route
+		if current then
+			if now - routeAt > PATH.maxAge or routeIdx > #current or flatDistance(goal, routeGoal) > PATH.moved then
+				route, current = nil, nil
+			else
+				while routeIdx <= #current and flatDistance(pos, current[routeIdx]) < PATH.reach do
+					routeIdx += 1
+				end
+				if routeIdx > #current then
+					route, current = nil, nil
+				else
+					goal = current[routeIdx]
+				end
+			end
+		end
+		if current == nil and not computing and now >= nextPathAt and blocked(pos, headingTo(pos, goal)) then
+			requestRoute(goal)
+		end
+		walk(goal, speed, dt)
+	end
+
 	local function telegraph(at: Vector3)
 		local pos = root.Position
 		local windup
@@ -352,14 +436,14 @@ local function live(points: { Vector3 })
 			if flatDistance(root.Position, goal) < RULES.waypointRadius then
 				waypoint = waypoint % #points + 1
 			else
-				walk(goal, WorldLayout.GOLEM.speed, dt)
+				steer(goal, WorldLayout.GOLEM.speed, dt)
 			end
 		elseif state == "Aggro" then
 			local theirs = targetRoot()
 			if theirs then
 				local distance = flatDistance(root.Position, theirs.Position)
 				if distance > RULES.attackRange then
-					walk(theirs.Position, RULES.chaseSpeed, dt)
+					steer(theirs.Position, RULES.chaseSpeed, dt)
 				else
 					turnToward(theirs.Position, dt)
 					if now >= nextAttackAt and lostSince == nil then

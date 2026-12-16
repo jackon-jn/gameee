@@ -27,6 +27,20 @@ SETS = {
     "AutumnFoliage": ("polyhaven", "forest_leaves_03"),
     "WetCavernRock": ("ambientcg", "Rock035"),
     "GnarledBarkAlt": ("polyhaven", "bark_brown_01"),  # replaces Aev_GnarledBark roughness (moderation fail)
+    # Kingdom sets (2026-12-16): terrain base-material overrides and two part variants.
+    "Terrain_LeafyGrass": ("polyhaven", "grass_ground"),
+    "Terrain_Limestone": ("polyhaven", "marble_cliff_04"),
+    "Terrain_Pavement": ("polyhaven", "marble_tiles"),
+    "Terrain_Sandstone": ("polyhaven", "sandstone_cracks"),
+    "Terrain_Mud": ("polyhaven", "brown_mud"),
+    "Terrain_Slate": ("polyhaven", "slate_floor_03"),
+    "Terrain_Basalt": ("polyhaven", "rock_wall_08"),
+    "Terrain_CrackedLava": ("polyhaven", "cracked_red_ground"),
+    "Terrain_Asphalt": ("polyhaven", "burned_ground_01"),
+    "Terrain_Cobblestone": ("polyhaven", "mossy_cobblestone"),
+    "Aev_WhiteMarble": ("polyhaven", "marble_01"),
+    "Aev_GothicBlackStone": ("polyhaven", "volcanic_rock_tiles"),
+    "Terrain_Sand": ("polyhaven", "sand_01"),
 }
 UA = {"User-Agent": "pbr-fetch/1.0"}
 
@@ -52,6 +66,13 @@ def ambientcg(aid):
     return pick("_Color.png"), pick("_NormalGL.png"), pick("_Roughness.png")
 
 
+def to_mode(img, mode):
+    """Convert to mode; 16-bit greys (Poly Haven Rough) are scaled by 1/256, not clipped to 255."""
+    if img.mode.startswith("I"):
+        img = img.point(lambda v: v / 256, "L") if img.mode.startswith("I;16") else img.point(lambda v: v / 256).convert("L")
+    return img.convert(mode)
+
+
 def main():
     names = sys.argv[1:] or list(SETS)
     for name in names:
@@ -67,7 +88,7 @@ def main():
         raws = (polyhaven if src == "polyhaven" else ambientcg)(aid)
         for p, raw, mode in zip(paths, raws, ("RGB", "RGB", "L")):
             if not p.exists():
-                Image.open(io.BytesIO(raw)).convert(mode).resize((SIZE, SIZE), Image.LANCZOS).save(p)
+                to_mode(Image.open(io.BytesIO(raw)), mode).resize((SIZE, SIZE), Image.LANCZOS).save(p)
                 print("  wrote", p)
 
 

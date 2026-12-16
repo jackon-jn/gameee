@@ -2,11 +2,12 @@
 -- Open-world landmarks from the Blender landmark kit (ServerStorage.LandmarkKit, LandmarkKitAssemble): the White Royal
 -- Castle, the golden World Tree with its root village, the Ashfall keep of Cinderhold, the Noctis cathedrals, the
 -- Solarian Sanctum, the Starlight Abyss arrival at the well shaft's foot and the sky islands north of the tree's crown.
--- Each stands at its W.LANDMARKS footprint centre (or `at`), its entrance ramp (kit -Z) turned by `yawDeg` toward its
+-- Each stands at its W.LANDMARKS footprint centre (plus `off`, or at `at`), its entrance ramp (kit -Z) turned by `yawDeg` toward its
 -- road, snapped to the highest terrain under its base ring unless that would lift the kit's buried bottom (`bury`
 -- studs below the pivot) off the lowest ground; `y` fixes the height instead. First clears scattered foliage and
 -- roadside props whose pivot lies inside any footprint (the scatter itself never re-runs). Safe to re-run; rebuilds
--- OpenWorld.Landmarks. Mode "roots" only redoes the World Tree's root collision (rootFeet) on the placed tree.
+-- OpenWorld.Landmarks. Mode "roots" only redoes the World Tree's root collision (rootFeet) on the placed tree; mode
+-- "looks" only re-applies each placement's `looks` to the placed models.
 type Placement = {
 	id: string,
 	kit: string,
@@ -14,19 +15,55 @@ type Placement = {
 	foot: number?,
 	bury: number?,
 	at: Vector2?,
+	off: Vector2?,
 	y: number?,
+	drop: number?, -- studs to lower after the ground fit
 	hover: boolean?,
+	looks: { [string]: { material: Enum.Material, variant: string } }?, -- per look suffix, over the shared table
 }
 local PLACEMENTS: { Placement } = {
 	{ id = "Castle", kit = "castle", yawDeg = -45, foot = 60, bury = 0 }, -- gate faces the hub (south-west)
 	{ id = "WorldTree", kit = "tree", yawDeg = 90, foot = 40, bury = 3 }, -- ramps west (road 2) and east
-	{ id = "Cinderhold", kit = "cinder", yawDeg = -135, foot = 120, bury = 6 }, -- ramp faces the hub
-	{ id = "Noctis", kit = "noctis", at = Vector2.new(-3780, 560), yawDeg = -90, foot = 45, bury = 12 }, -- ramp east
-	{ id = "Solarian", kit = "solarian", at = Vector2.new(1968, -1332), yawDeg = 45, foot = 60, bury = 0 }, -- ramp to the causeway
-	-- the kit's well ring sits on the shaft (-900, 900): its lift deck is at kit (0, -110)
-	{ id = "StarlightAbyss", kit = "abyss", at = Vector2.new(-900, 1010), y = -600, yawDeg = 0 },
+	-- ramp faces the hub; drop: its foot met the ground with a 1-stud lip (QA gate 2026-12-16)
+	{ id = "Cinderhold", kit = "cinder", yawDeg = -135, foot = 120, bury = 6, drop = 1.2 },
+	-- the Noctis cathedral is the black-stone capital, the Solarian and abyss marble is the white photo marble
+	{
+		id = "Noctis",
+		kit = "noctis",
+		off = Vector2.new(-102, 124),
+		yawDeg = -90,
+		foot = 45,
+		bury = 12,
+		looks = { DarkStone = { material = Enum.Material.Granite, variant = "Aev_GothicBlackStone" } },
+	}, -- ramp east
+	{
+		id = "Solarian",
+		kit = "solarian",
+		off = Vector2.new(113, 113),
+		yawDeg = 45,
+		foot = 60,
+		bury = 0,
+		looks = { Marble = { material = Enum.Material.Marble, variant = "Aev_WhiteMarble" } },
+	}, -- ramp to the causeway
+	-- the kit's well ring sits on the shaft (W.POI.wellHouse, -450, 1900): its lift deck is at kit (0, -110)
+	{
+		id = "StarlightAbyss",
+		kit = "abyss",
+		at = Vector2.new(-450, 2010),
+		y = -600,
+		yawDeg = 0,
+		looks = { Marble = { material = Enum.Material.Marble, variant = "Aev_WhiteMarble" } },
+	},
 	-- decorative, out of reach until the sky gate is built; Hover keeps them out of the floating-part check
-	{ id = "SkyIslands", kit = "sky", at = Vector2.new(3800, -801), y = 980, yawDeg = 0, hover = true },
+	{
+		id = "SkyIslands",
+		kit = "sky",
+		at = Vector2.new(3800, -801),
+		y = 980,
+		yawDeg = 0,
+		hover = true,
+		looks = { Paper = { material = Enum.Material.Limestone, variant = "Aev_IvoryStone" } },
+	},
 }
 
 return function(Kit: any, mode: string?): string
@@ -121,6 +158,31 @@ return function(Kit: any, mode: string?): string
 		assert(tree and tree:IsA("Model"), "no placed WorldTree")
 		return rootFeet(tree)
 	end
+	-- a placement's own looks over the kit's shared ones, by part-name suffix (<Piece>_<Look>)
+	local function applyLooks(m: Model, pl: Placement): number
+		local n, looks = 0, pl.looks
+		if looks == nil then
+			return 0
+		end
+		for _, p in m:GetDescendants() do
+			local look = looks[string.match(p.Name, "_([^_]+)$") or ""]
+			if look and p:IsA("BasePart") then
+				p.Material, p.MaterialVariant = look.material, look.variant
+				n += 1
+			end
+		end
+		return n
+	end
+	if mode == "looks" then
+		local n = 0
+		for _, pl in PLACEMENTS do
+			local m = area:FindFirstChild("Landmarks") and area.Landmarks:FindFirstChild(pl.id)
+			if m and m:IsA("Model") then
+				n += applyLooks(m, pl)
+			end
+		end
+		return `looks: {n} parts`
+	end
 	local archive = game:GetService("ServerStorage"):WaitForChild("MapArchive"):WaitForChild("QA")
 	local function retire(instance: Instance, from: string)
 		instance:SetAttribute("QaFrom", from)
@@ -161,7 +223,7 @@ return function(Kit: any, mode: string?): string
 	local folder = Kit.folder(area, "Landmarks")
 	local placed = {}
 	for _, pl in PLACEMENTS do
-		local c = pl.at or centre[pl.id]
+		local c = pl.at or centre[pl.id] + (pl.off or Vector2.zero)
 		local yaw = math.rad(pl.yawDeg)
 		local y = pl.y
 		if not y then
@@ -176,9 +238,11 @@ return function(Kit: any, mode: string?): string
 			y = math.min(hi, lo + bury) -- no base sunk below the high side, no buried bottom above the low side
 		end
 		assert(y, "placement height")
+		y -= pl.drop or 0
 		local m = kit[pl.kit]:Clone()
 		m.Name = pl.id
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		applyLooks(m, pl)
 		if pl.hover then
 			m:SetAttribute("Hover", true)
 		end

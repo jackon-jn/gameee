@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for IslandCatalog (`lune run test`).
 local C = require(script.Parent.IslandCatalog)
+local W = require(script.Parent.WorldLayout)
 
 return function()
 	assert(#C.ORDER == 10, "ten pieces")
@@ -15,12 +16,12 @@ return function()
 	end
 	assert(C.PIECES[C.SHOP.id] ~= nil, "shop counter exists")
 
-	-- slots stay inside the world, away from the World Tree (3800, 0), and never repeat
+	-- slots stay inside the play square, away from the World Tree, and never repeat
 	local used: { [string]: boolean } = {}
 	for i = 1, C.SLOTS do
 		local x, y, z = C.slotOrigin(i)
-		assert(math.abs(x) <= 5600 and math.abs(z) <= 5600 and y == C.SLOT.y, "slot in the play square")
-		assert(math.sqrt((x - 3800) ^ 2 + z ^ 2) > 1000, "clear of the World Tree")
+		assert(math.abs(x) <= W.PLAY_HALF and math.abs(z) <= W.PLAY_HALF and y == C.SLOT.y, "slot in the play square")
+		assert((Vector2.new(x, z) - W.POI.worldTree).Magnitude > 1000, "clear of the World Tree")
 		assert(not used[`{x},{z}`], "slots are unique")
 		used[`{x},{z}`] = true
 	end

@@ -9,7 +9,7 @@ Frontier.DEV_MIN_RANK = 254
 Frontier.CHECK_PERIOD = 1 -- seconds between server position checks
 Frontier.WARN_DISTANCE = 150 -- studs from a locked border where the haze starts
 Frontier.BLOCKED_COOLDOWN = 3 -- seconds between Blocked messages to one player
-Frontier.SKY_Y = 900 -- at or above this nothing is sealed: sky places reached only by portals (terrain peaks near 764, seals end at 800)
+Frontier.SKY_Y = 900 -- at or above this nothing is sealed: sky places reached only by portals (terrain peaks stay under 800)
 
 export type Region = {
 	id: string,
@@ -24,7 +24,7 @@ Frontier.REGIONS = {
 	{
 		id = "meadows",
 		name = "Central Meadows",
-		seed = { x = 72, z = -264 },
+		seed = { x = 0, z = 0 },
 		opensWeek = 1,
 		tint = Color3.fromRGB(255, 236, 190),
 		line = "",
@@ -32,7 +32,7 @@ Frontier.REGIONS = {
 	{
 		id = "solarian",
 		name = "Solarian Sanctum",
-		seed = { x = 72, z = -2264 },
+		seed = { x = 2700, z = -2700 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(255, 226, 150),
 		line = "The sun-sealed pass is still unwritten.",
@@ -40,7 +40,7 @@ Frontier.REGIONS = {
 	{
 		id = "sylvana",
 		name = "Sylvana Concordat",
-		seed = { x = -1342, z = -1678 },
+		seed = { x = 2900, z = 2600 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(150, 230, 160),
 		line = "The World Tree's roots hold the way shut.",
@@ -48,7 +48,7 @@ Frontier.REGIONS = {
 	{
 		id = "draconic",
 		name = "Draconic Hegemony",
-		seed = { x = 1486, z = -1678 },
+		seed = { x = -2700, z = -2700 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(255, 140, 90),
 		line = "The bridge over the fire has fallen.",
@@ -56,7 +56,7 @@ Frontier.REGIONS = {
 	{
 		id = "cyber",
 		name = "The Glitch Frontier",
-		seed = { x = 2072, z = -264 },
+		seed = { x = 4200, z = 0 },
 		opensWeek = 2,
 		tint = Color3.fromRGB(90, 230, 255),
 		line = "Something is rewriting the east.",
@@ -64,7 +64,7 @@ Frontier.REGIONS = {
 	{
 		id = "noctis",
 		name = "Noctis Dominion",
-		seed = { x = -1928, z = -264 },
+		seed = { x = -3700, z = 300 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(170, 120, 230),
 		line = "Twilight will not let you pass. Not yet.",
@@ -72,7 +72,7 @@ Frontier.REGIONS = {
 	{
 		id = "astral",
 		name = "Astral & Abyssal Enclave",
-		seed = { x = 1486, z = 1150 },
+		seed = { x = -400, z = 2900 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(190, 140, 255),
 		line = "The rift has not opened.",
@@ -80,7 +80,7 @@ Frontier.REGIONS = {
 	{
 		id = "harbour",
 		name = "Harbour Reach",
-		seed = { x = -1342, z = 1150 },
+		seed = { x = -2900, z = 2900 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(150, 200, 230),
 		line = "The harbour road waits for its chapter.",
@@ -88,7 +88,7 @@ Frontier.REGIONS = {
 	{
 		id = "sea",
 		name = "The Southern Sea",
-		seed = { x = 72, z = 1736 },
+		seed = { x = 0, z = 4200 },
 		opensWeek = nil,
 		tint = Color3.fromRGB(120, 170, 210),
 		line = "The sea is not yet written.",

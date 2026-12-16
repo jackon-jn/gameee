@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -187,6 +188,29 @@ local function buildMotes(): (Part, ParticleEmitter)
 	return part, emitter
 end
 
+-- One emitter per kingdom, attached to the camera: pollen, ash, motes. Its rate follows that realm's mood weight.
+local function buildRealmFx(fx: Kingdoms.Fx): (Part, ParticleEmitter)
+	local part, emitter = emitterPart("RealmFx", Vector3.new(60, 30, 60))
+	emitter.Texture = fx.texture
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Lifetime = NumberRange.new(5, 8)
+	emitter.Speed = NumberRange.new(fx.speed * 0.5, fx.speed)
+	emitter.EmissionDirection = if fx.drift < 0 then Enum.NormalId.Bottom else Enum.NormalId.Top
+	emitter.SpreadAngle = Vector2.new(60, 60)
+	emitter.Acceleration = Vector3.new(0.6, fx.drift, 0.3) -- drift < 0 falls (ash), > 0 rises (pollen)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.2, fx.size),
+		NumberSequenceKeypoint.new(0.8, fx.size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.3)
+	emitter.LightEmission = if fx.drift < 0 then 0 else 0.8
+	emitter.Color = ColorSequence.new(fx.color)
+	return part, emitter
+end
+
 local function streak(camera: Camera)
 	local angle = math.random() * math.pi * 2
 	local elevation = math.rad(25 + math.random() * 45)
@@ -232,8 +256,17 @@ function Ambience.start()
 	local motePart, motes = buildMotes()
 	motePart.Parent = camera
 	local nextStar = 0
-	local moodZone: string? = nil
-	local moodAmount = 0 -- 0..1: eased up inside a mood zone, down outside it
+	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
+	local realmFx: { [string]: ParticleEmitter } = {}
+	local realmParts: { Part } = {}
+	for id, kingdom in Kingdoms.BY_ID do
+		local fxPart, fxEmitter = buildRealmFx(kingdom.fx)
+		fxPart.Parent = camera
+		realmFx[id] = fxEmitter
+		table.insert(realmParts, fxPart)
+	end
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	local baseMoon = if sky then sky.MoonAngularSize else 9
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 
@@ -254,9 +287,15 @@ function Ambience.start()
 			camera = cam
 			rainPart.Parent = camera
 			motePart.Parent = camera
+			for _, fxPart in realmParts do
+				fxPart.Parent = camera
+			end
 		end
 		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
+		for _, fxPart in realmParts do
+			fxPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 8, 0))
+		end
 
 		pending += frameDt
 		if pending < UPDATE_SECONDS then
@@ -292,17 +331,33 @@ function Ambience.start()
 			end
 		end
 
-		local zone = ZoneRules.zoneAt(WorldLayout.ZONES, camera.CFrame.Position)
-		local zoneId = if zone and Moods.BY_ZONE[zone.id] then zone.id else nil
-		if zoneId ~= moodZone then
-			moodAmount = math.max(0, moodAmount - dt / BLEND_SECONDS * 2) -- fade the old mood out first
-			if moodAmount <= 0.02 then
-				moodZone = zoneId
+		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
+		-- out while the new one eases in, so a border is one smooth blend, not a dip through neutral.
+		local camPos = camera.CFrame.Position
+		local zone = ZoneRules.zoneAt(WorldLayout.ZONES, camPos)
+		local zoneId: string? = if zone and Moods.BY_ZONE[zone.id]
+			then zone.id
+			else Kingdoms.realmAt(WorldLayout.ZONES, camPos)
+		for id in Moods.BY_ZONE do
+			local w = moodWeights[id] or 0
+			local target = if id == zoneId then 1 else 0
+			w += math.clamp(target - w, -step, step)
+			moodWeights[id] = w
+			if w > 0.001 then
+				look = Moods.apply(look, id, w)
 			end
-		else
-			moodAmount = math.min(1, moodAmount + dt / BLEND_SECONDS)
 		end
-		look = Moods.apply(look, moodZone, moodAmount)
+		local moon = 0 -- Blood Moon: the moon swells while the Noctis weight is up
+		for id, kingdom in Kingdoms.BY_ID do
+			local w = moodWeights[id] or 0
+			local fxEmitter = realmFx[id]
+			fxEmitter.Rate = kingdom.fx.rate * w
+			fxEmitter.Enabled = w > 0.05
+			moon += ((kingdom.mood.moonScale or 1) - 1) * w
+		end
+		if sky then
+			sky.MoonAngularSize = baseMoon * (1 + moon)
+		end
 		look.saturation += Moods.BASE_SATURATION
 		look.haze += Moods.BASE_HAZE
 
