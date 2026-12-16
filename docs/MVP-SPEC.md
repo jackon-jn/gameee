@@ -86,9 +86,38 @@ Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
 - Element props (`ElementSource`): brazier Pyro, water trough Hydro, lightning rod Electro. Their effect on fighters is Combat's job after the port; until then they are visual, and rods are struck during Storm.
 - Gate: until omivie's Combat is ported, players have no attack, so only the counter dummy and the visuals work in normal play.
 
+## Title screen and first bloodline roll (2026-12-17)
+
+The owner's answers (2026-12-17): a new title screen comes before the opening; the first roll there is free and happens
+once; later rerolls cost a fixed 300 gold and happen only at the Bloodline Shrine; the old 10-minute cooldown is gone.
+
+- Client `Intro/Title.luau`, shown on every join before the cinematic. The camera sits at `IntroCamera` Step 3 (the
+  view over the town) and sways 6 degrees back and forth. Every other ScreenGui of the game and the tool hotbar
+  (it covers Begin on phones) are hidden until Begin and then restored. The character is held still; dash, the
+  Memory Book (T) and the map (M) wait for `IntroDone`, as they do during the cinematic. Left column: the logo "AEVRATHOS" and "The Unwritten Era", a bloodline card (name in the
+  bloodline's colour, its lore), a note line, then the buttons "Roll your bloodline" and "Begin" (48 px tall).
+- It waits for the player attribute `Bloodline`: the server sets `""` once the save is loaded and the player has
+  none, or the id. With none, only Roll is live and Begin stays disabled until the roll lands. With one, the card
+  shows it, the note says "Reroll at the Bloodline Shrine for 300 gold", and Begin is live.
+- Roll sends `Bloodline.Roll` (no arguments). The card flicks through the six names for at least 1.2 s until the
+  attribute changes, then lands on the result with the `Reveal` sound. No answer in 6 s: Roll and Begin both come back.
+- If the attribute has not arrived after 15 s, Begin is enabled anyway with a note that the Bloodline Shrine is in
+  town (it still gives a free first roll), so the screen never traps a player.
+- The reveal card of the client `Bloodline` system shows only after `IntroDone`, so the title result is not shown
+  twice. StoryQuest step 1 completes on the title roll as before (its first-roll hook); its
+  chapter banner waits for `IntroDone` so it is not played under the title.
+- Server `Bloodline.Roll`: `check` refuses any argument, 2 calls a second. It rolls only when the save is loaded and
+  the player has no bloodline yet, so it can only ever be the free first roll; it needs no character.
+- Shrine prompt "Reroll bloodline" / "300 gold", hold 1.5 s (holding is the confirm). Checks: save loaded, live
+  character, within 24 studs, 1 s use gap. A player with no bloodline rolls free there. Otherwise
+  `Inventory.spendGold(player, Bloodlines.REROLL_COST)` runs first; if the player is short, `Bloodline.Refused(cost)`
+  and nothing changes. A reroll never lands on the current bloodline.
+- Abuse: firing `Bloodline.Roll` again does nothing (they have one); rejoining keeps the saved one; gold is taken
+  and the bloodline rolled in one server step with no yield between, so one payment buys exactly one roll.
+
 ## Intro (client)
 
-On every join (no saves yet, so no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Find the Forge to the west, then take the north-east gate" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on a spawn pad: within 120 studs of the `Hub` Waystone the camera looks at a point 6 studs above it (the arches and the Book above the dais in frame), with the zoom pinned to 10 for 0.2 s (a longer zoom at that pitch would put the Custom camera under the plaza); elsewhere it keeps the character's facing.
+On every join, after the title screen (it plays every time; there is no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Find the Forge to the west, then take the north-east gate" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on a spawn pad: within 120 studs of the `Hub` Waystone the camera looks at a point 6 studs above it (the arches and the Book above the dais in frame), with the zoom pinned to 10 for 0.2 s (a longer zoom at that pitch would put the Custom camera under the plaza); elsewhere it keeps the character's facing.
 
 ## Shared moments (2026-12-13)
 

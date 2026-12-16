@@ -1,5 +1,7 @@
 --!strict
--- Bloodline reveal card (name in the bloodline's colour) and the cooldown notice for a refused reroll.
+-- Bloodline reveal card (name in the bloodline's colour) after a shrine reroll, and the notice when gold is short.
+-- The first roll is shown by the title screen (Intro/Title.luau), so the card waits for IntroDone.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -68,13 +70,13 @@ end
 
 function Bloodline.start()
 	Net.onClient("Bloodline.Revealed", function(id: any, isNew: any)
-		if type(id) == "string" then
+		if type(id) == "string" and Players.LocalPlayer:GetAttribute("IntroDone") then
 			reveal(id, isNew == true)
 		end
 	end)
-	Net.onClient("Bloodline.Refused", function(left: any)
-		if type(left) == "number" then
-			Banners.toast("Bloodline", `Your blood settles. Try again in {math.ceil(left / 60)} min.`, Theme.MUTED)
+	Net.onClient("Bloodline.Refused", function(cost: any)
+		if type(cost) == "number" then
+			Banners.toast("Bloodline", `Not enough gold. A reroll costs {cost} gold.`, Theme.MUTED)
 		end
 	end)
 end

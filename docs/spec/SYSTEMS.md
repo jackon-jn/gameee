@@ -32,11 +32,14 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 
 ## Bloodline
 - Six bloodlines in `src/shared/Bloodlines.luau` (no combat stats).
-- Server prompt "Awaken your blood" is added to every part tagged `BloodlineShrine`. Checks: data loaded, live
-  character, within 24 studs, 1 s use gap, reroll cooldown `Bloodlines.REROLL_COOLDOWN` (600 s, compared with
-  `os.time()` against the saved timestamp). The roll is server-side (`Random`) and never repeats the current line.
-- Saved key `Bloodline` = `{ id = string, at = os.time() of the last roll }`. Player attribute `Bloodline` = id.
-- Server -> client `Bloodline.Revealed(id, isNew)` and `Bloodline.Refused(secondsLeft)`.
+- The first roll is free, on the title screen (`Bloodline.Roll`, docs/MVP-SPEC.md "Title screen and first bloodline
+  roll"). Later rerolls cost `Bloodlines.REROLL_COST` (300) gold, only at the shrine; there is no cooldown.
+- Server prompt "Reroll bloodline" (hold 1.5 s) is added to every part tagged `BloodlineShrine`. Checks: data loaded,
+  live character, within 24 studs, 1 s use gap; free if the player has no bloodline yet, else the gold is spent first.
+  The roll is server-side (`Random`) and never repeats the current line.
+- Saved key `Bloodline` = `{ id = string, at = os.time() of the last roll }`. Player attribute `Bloodline` = id, or
+  `""` once the save is loaded without one.
+- Client -> server `Bloodline.Roll()`. Server -> client `Bloodline.Revealed(id, isNew)` and `Bloodline.Refused(cost)`.
 
 ## StoryQuest
 - Saved key `StoryQuest` = `{ step = 1..5, unlocks = { WindSlash = true, Mount = true } }` (5 = finished).

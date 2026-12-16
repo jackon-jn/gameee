@@ -1,11 +1,12 @@
 --!strict
--- Bloodline Shrine: the first prompt use rolls a bloodline, later uses reroll it after a cooldown (saved key
--- "Bloodline" {id, at}; docs/spec/SYSTEMS.md). The server rolls and checks the time; the client only shows the result.
+-- Bloodlines (saved key "Bloodline" {id, at}; docs/spec/SYSTEMS.md): the free first roll comes from the title screen
+-- (`Bloodline.Roll`), rerolls at the Bloodline Shrine cost gold. The server rolls and charges; the client only shows.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 
 local PROMPT_RANGE = 24 -- studs from the altar part the server accepts a prompt use
@@ -40,6 +41,16 @@ local function announce(player: Player, id: string)
 	end
 end
 
+-- Rolls a new bloodline (never the current one), saves it and tells the player. Callers have checked and charged.
+local function roll(player: Player, data: any)
+	local current = Bloodline.get(player)
+	local id = Bloodlines.pick(rng:NextNumber(), current)
+	data.Bloodline.id = id
+	data.Bloodline.at = os.time()
+	Net.fire("Bloodline.Revealed", player, id, current == nil)
+	announce(player, id)
+end
+
 local function partOf(inst: Instance): BasePart?
 	if inst:IsA("BasePart") then
 		return inst
@@ -63,18 +74,12 @@ local function onTriggered(altar: BasePart, player: Player)
 	end
 	lastUse[player] = now
 
-	local state = data.Bloodline
-	local current = Bloodline.get(player)
-	local left = if current then Bloodlines.cooldownLeft(state.at, os.time()) else 0
-	if left > 0 then
-		Net.fire("Bloodline.Refused", player, math.ceil(left))
+	-- The first roll is free here too, for a player who never got one on the title screen.
+	if Bloodline.get(player) and not Inventory.spendGold(player, Bloodlines.REROLL_COST) then
+		Net.fire("Bloodline.Refused", player, Bloodlines.REROLL_COST)
 		return
 	end
-	local id = Bloodlines.pick(rng:NextNumber(), current)
-	state.id = id
-	state.at = os.time()
-	Net.fire("Bloodline.Revealed", player, id, current == nil)
-	announce(player, id)
+	roll(player, data)
 end
 
 local function setup(inst: Instance)
@@ -84,9 +89,9 @@ local function setup(inst: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "BloodlinePrompt"
-	prompt.ActionText = "Awaken bloodline"
-	prompt.ObjectText = "Bloodline Shrine"
-	prompt.HoldDuration = 0.5
+	prompt.ActionText = "Reroll bloodline"
+	prompt.ObjectText = `{Bloodlines.REROLL_COST} gold`
+	prompt.HoldDuration = 1.5 -- holding is the confirm for a paid roll
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = altar
@@ -100,6 +105,20 @@ function Bloodline.start()
 		local id = data.Bloodline.id
 		if Bloodlines.get(id) then
 			announce(player, id)
+		else
+			player:SetAttribute("Bloodline", "") -- loaded, none yet: the title screen offers the first roll
+		end
+	end)
+	-- The free first roll from the title screen; only ever works while the player has no bloodline.
+	Net.on("Bloodline.Roll", {
+		check = function(_player, ...)
+			return select("#", ...) == 0
+		end,
+		perSecond = 2,
+	}, function(player)
+		local data = PlayerData.get(player)
+		if data and not Bloodline.get(player) then
+			roll(player, data)
 		end
 	end)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)

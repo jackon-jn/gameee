@@ -565,7 +565,9 @@ local function makeInput()
 	pad.Parent = open
 	context.Parent = ReplicatedStorage
 	open.Pressed:Connect(function()
-		setOpen(not isOpen)
+		if player:GetAttribute("IntroDone") then -- not over the title screen or the cinematic
+			setOpen(not isOpen)
+		end
 	end)
 
 	closeContext = Instance.new("InputContext")

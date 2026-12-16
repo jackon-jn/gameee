@@ -1,5 +1,5 @@
 --!strict
--- Opening cinematic on every join: fall into the book, page flash, view over the town, one narrator line, then hand control back.
+-- Opening on every join: the title screen with the bloodline roll (Title.luau), then fall into the book, page flash, view over the town, one narrator line, then hand control back.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
+local Title = require(script.Title)
 
 local Intro = {}
 
@@ -16,6 +17,7 @@ local WAIT_LIMIT = 10 -- seconds to wait for the character and camera parts befo
 local FALL_SECONDS = 2.2
 local DOLLY_SECONDS = 2.8
 local DOLLY_DISTANCE = 10
+local TITLE_SWAY_SECONDS = 14 -- one slow sway of the camera behind the title screen
 local LINE = "Every story needs a reader. This one has waited a long time for you."
 local LINE_ANVIL = "Strike the anvil in the west forge. The sky decides what it becomes."
 local ANVIL_SECONDS = 2.2
@@ -52,6 +54,18 @@ local function run()
 		steps = steps or findSteps()
 	end
 	if not steps or not player.Character then
+		-- No cinematic to play, but the title and the first roll still come first, with the character held still.
+		local module = player:WaitForChild("PlayerScripts"):FindFirstChild("PlayerModule")
+		local ok, held: any = pcall(function(): any
+			return if module and module:IsA("ModuleScript") then (require(module) :: any):GetControls() else nil
+		end)
+		if ok and held then
+			held:Disable()
+		end
+		Title.show()
+		if ok and held then
+			held:Enable()
+		end
 		return
 	end
 
@@ -66,6 +80,18 @@ local function run()
 			controls = (require(playerModule) :: any):GetControls()
 			controls:Disable()
 		end
+
+		-- The title screen first, over a slow sway above the town.
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = steps[3].CFrame
+		local sway = TweenService:Create(
+			camera,
+			TweenInfo.new(TITLE_SWAY_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ CFrame = steps[3].CFrame * CFrame.Angles(0, math.rad(6), 0) }
+		)
+		sway:Play()
+		Title.show()
+		sway:Cancel()
 
 		local screen = Theme.screen("Intro", 50)
 		screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- Skip and the line stay out of notches

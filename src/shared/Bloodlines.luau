@@ -1,10 +1,11 @@
 --!strict
--- The six bloodlines a player can roll at the Bloodline Shrine (docs/spec/SYSTEMS.md "Bloodline"). No combat stats yet.
+-- The six bloodlines: the first roll is free on the title screen, rerolls cost gold at the Bloodline Shrine
+-- (docs/spec/SYSTEMS.md "Bloodline"). No combat stats yet.
 export type Bloodline = { id: string, name: string, color: Color3, lore: string }
 
 local Bloodlines = {}
 
-Bloodlines.REROLL_COOLDOWN = 600 -- seconds (os.time) between two rolls; the first roll is free
+Bloodlines.REROLL_COST = 300 -- gold for a reroll at the shrine (about one mini-boss); the first roll is free
 
 Bloodlines.LIST = {
 	{
@@ -63,14 +64,6 @@ function Bloodlines.pick(roll: number, avoid: string?): string
 		end
 	end
 	return pool[math.clamp(math.floor(roll * #pool) + 1, 1, #pool)]
-end
-
--- Seconds left before a reroll is allowed (0 when allowed). `rolledAt` is the os.time of the last roll, 0 for none.
-function Bloodlines.cooldownLeft(rolledAt: number, now: number): number
-	if rolledAt <= 0 then
-		return 0
-	end
-	return math.max(0, rolledAt + Bloodlines.REROLL_COOLDOWN - now)
 end
 
 return Bloodlines
