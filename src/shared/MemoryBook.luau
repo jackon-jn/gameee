@@ -22,9 +22,11 @@ MemoryBook.KINDS = {
 	boss = { chapter = "Great Deeds", line = "A great foe fell: {note}." },
 	mini = { chapter = "Great Deeds", line = "A warden fell: {note}." },
 	error = { chapter = "The Unwritten", line = "You found a place the story forgot: {note}." },
+	seal = { chapter = "The Borders", line = "You reached the seal of {note}." },
 } :: { [string]: { chapter: string, line: string } }
 
-MemoryBook.CHAPTERS = { "Places", "Waystones", "Blood", "The Story", "Your Island", "Great Deeds", "The Unwritten" }
+MemoryBook.CHAPTERS =
+	{ "Places", "Waystones", "Blood", "The Story", "Your Island", "Great Deeds", "The Unwritten", "The Borders" }
 
 function MemoryBook.kindOf(id: string): string?
 	local kind = string.match(id, "^(%a+):")

@@ -14,6 +14,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
+local Minimap = require(script.Parent.Minimap)
 
 local HALF = WorldLayout.HALF
 -- Background map image hook: a square contour/hillshade render of the whole world (north up, covering -HALF..HALF on
@@ -355,6 +356,25 @@ local function build()
 		table.insert(stoneMarks, { id = stone.id, dot = dot, label = label })
 		addItem({ frame = button, wx = stone.at.X, wz = stone.at.Y, layer = stone.layer })
 	end
+
+	local beaconMark = marker(14, Color3.fromRGB(255, 236, 190), true) -- the local sky beacon (Minimap)
+	beaconMark.ZIndex = 145
+	Theme.stroke(beaconMark, INK, 2, 0)
+	local beaconItem: Item
+	beaconItem = {
+		frame = beaconMark,
+		wx = 0,
+		wz = 0,
+		layer = OVER,
+		show = function()
+			local at = Minimap.beacon()
+			if at then
+				beaconItem.wx, beaconItem.wz = at.X, at.Z
+			end
+			return at ~= nil
+		end,
+	}
+	addItem(beaconItem)
 
 	-- Live markers: the player arrow and the Golem.
 	arrow = Instance.new("Frame")

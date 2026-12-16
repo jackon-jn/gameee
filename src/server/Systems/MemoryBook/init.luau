@@ -7,11 +7,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Net = require(ReplicatedStorage.Shared.Net)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Exploration = require(script.Parent.Exploration)
 local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -25,19 +27,49 @@ local watching: { [Player]: { RBXScriptConnection } } = {} -- each loaded player
 PlayerData.register("MemoryBook", { entries = {} })
 Net.declare("MemoryBook.Data")
 Net.declare("MemoryBook.Added")
+Net.declare("Chronicle.Line")
+
+-- The Chronicler's line for a new entry id: line id and its argument.
+local function lineFor(id: string, note: string): (string?, string?)
+	local kind = string.match(id, "^(%a+):")
+	if id == "zone:Hub" then
+		return "firstSteps", nil
+	elseif kind == "zone" or kind == "way" or kind == "seal" then
+		return kind, note
+	elseif kind == "boss" then
+		return "golemFell", nil
+	elseif kind == "mini" then
+		return "wardenFell", note
+	end
+	return nil, nil
+end
 
 local function record(player: Player, id: string, note: string)
 	local data = PlayerData.get(player)
 	if not data or player.Parent ~= Players then
 		return
 	end
-	local entry = Book.add(data.MemoryBook.entries, id, os.time(), note)
+	local entries = data.MemoryBook.entries
+	local before = Chapters.tally(entries)
+	local entry = Book.add(entries, id, os.time(), note)
 	if entry then
 		Net.fire("MemoryBook.Added", player, entry.id, entry.at, entry.note)
+		Exploration.grant(player, entry.id)
+		local lineId, arg = lineFor(entry.id, entry.note)
+		if lineId then
+			Net.fire("Chronicle.Line", player, lineId, arg)
+		end
+		local after = Chapters.tally(entries)
+		for i, chapter in Chapters.LIST do
+			if after[i] >= chapter.need and before[i] < chapter.need then
+				Net.fire("Chronicle.Line", player, "chapter", chapter.title)
+			end
+		end
 	end
 end
--- Other systems record their own moments (the island shop records the first sale).
+-- Other systems record their own moments (the island shop records the first sale; Frontier records seals).
 MemoryBookSystem.record = record
+MemoryBookSystem.note = record
 
 local function zoneName(id: string): string
 	for _, zone in WorldLayout.ZONES do
@@ -128,6 +160,9 @@ local function errorLoop()
 end
 
 function MemoryBookSystem.start()
+	Frontier.onBlocked = function(player, regionId, regionName)
+		record(player, "seal:" .. regionId, regionName)
+	end
 	PlayerData.onLoaded(function(player)
 		watching[player] = {}
 		watchList(player, "ZonesDiscovered", function(id)

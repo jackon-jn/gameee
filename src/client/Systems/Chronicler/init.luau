@@ -1,0 +1,189 @@
+--!strict
+-- The Chronicler: shows the server's Chronicle lines one at a time, as ink bleeding in at the lower third (prose) or a
+-- gold-edged parchment strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
+
+local LETTERS_PER_SECOND = 35
+local HOLD = 4
+local FADE = 1
+local GOLEM_RANGE = 160
+local GOLEM_EVERY = 0.5
+local MOVED = 2 -- studs the character walks before "firstSteps" may show
+
+local player = Players.LocalPlayer
+
+local Chronicler = {}
+
+local queue: { { id: string, arg: string? } } = {}
+local running = false
+local prose: TextLabel? = nil
+local strip: CanvasGroup? = nil
+local stripLabel: TextLabel? = nil
+local stripEdge: UIStroke? = nil
+
+local function rootPart(): BasePart?
+	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function build()
+	local screen = Theme.screen("Chronicler", 7)
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+
+	local label = Theme.label(
+		screen,
+		"",
+		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.64) -- above the bottom-centre hint boxes
+	label.Size = UDim2.fromScale(0.9, 0.16)
+	label.TextScaled = true
+	label.TextStrokeColor3 = Theme.INK
+	label.TextStrokeTransparency = 0
+	label.TextTransparency = 1
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit then
+		limit.MinTextSize = 13
+	end
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(640, 96)
+	cap.Parent = label
+	prose = label
+
+	local group = Instance.new("CanvasGroup")
+	group.Name = "FableStrip"
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.Position = UDim2.fromScale(0.5, 0.22)
+	group.Size = UDim2.fromScale(0.8, 0.1)
+	group.BackgroundColor3 = Theme.PARCHMENT
+	group.BorderSizePixel = 0
+	group.GroupTransparency = 1
+	Theme.corner(group)
+	local edge = Theme.stroke(group, Theme.GOLD, 2, 1) -- a CanvasGroup's own stroke ignores GroupTransparency: faded by hand
+	local stripCap = Instance.new("UISizeConstraint")
+	stripCap.MinSize = Vector2.new(0, 48)
+	stripCap.MaxSize = Vector2.new(480, 72) -- clears the top-left minimap on a 1280 px desktop
+	stripCap.Parent = group
+	group.Parent = screen
+	local text =
+		Theme.label(group, "", { size = 20, title = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+	text.Size = UDim2.new(1, -20, 1, 0)
+	text.Position = UDim2.fromOffset(10, 0)
+	text.TextScaled = true
+	text.TextStrokeTransparency = 1
+	local textLimit = text:FindFirstChildOfClass("UITextSizeConstraint")
+	if textLimit then
+		textLimit.MinTextSize = 12
+	end
+	strip, stripLabel, stripEdge = group, text, edge
+end
+
+local function showProse(text: string)
+	local label = prose :: TextLabel
+	label.Text = text
+	label.MaxVisibleGraphemes = 0
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0
+	Sounds.play("PenScratch")
+	for i = 1, utf8.len(text) or #text do
+		label.MaxVisibleGraphemes = i
+		task.wait(1 / LETTERS_PER_SECOND)
+	end
+	task.wait(HOLD)
+	Sounds.play("PageTurn")
+	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
+	fade:Play()
+	fade.Completed:Wait()
+end
+
+local function showFable(text: string)
+	local group = strip :: CanvasGroup
+	(stripLabel :: TextLabel).Text = text
+	Sounds.play("Bell")
+	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
+	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
+	task.wait(0.4 + HOLD)
+	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(FADE), { Transparency = 1 }):Play()
+	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
+	fade:Play()
+	fade.Completed:Wait()
+end
+
+-- Holds a line until the opening intro is over, and "firstSteps" until the character first walks.
+local function waitFor(id: string)
+	while not player:GetAttribute("IntroDone") do
+		task.wait(0.25)
+	end
+	if id ~= "firstSteps" then
+		return
+	end
+	local start: Vector3? = nil
+	while true do
+		local root = rootPart()
+		if root then
+			local from = start or root.Position
+			start = from
+			if (root.Position - from).Magnitude > MOVED then
+				return
+			end
+		end
+		task.wait(0.25)
+	end
+end
+
+local function drain()
+	if running then
+		return
+	end
+	running = true
+	while #queue > 0 do
+		local item = table.remove(queue, 1) :: { id: string, arg: string? }
+		local text, style = Chronicle.text(item.id, item.arg)
+		if text and style then
+			waitFor(item.id)
+			if not prose then
+				build()
+			end
+			if style == "fable" then
+				showFable(text)
+			else
+				showProse(text)
+			end
+		end
+	end
+	running = false
+end
+
+local function push(id: string, arg: string?)
+	table.insert(queue, { id = id, arg = arg })
+	task.spawn(drain)
+end
+
+function Chronicler.start()
+	Net.onClient("Chronicle.Line", function(id: any, arg: any)
+		if type(id) == "string" then
+			push(id, if type(arg) == "string" then arg else nil)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(GOLEM_EVERY)
+			local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the model can stream out
+			local root = rootPart()
+			if typeof(pos) == "Vector3" and root and (pos - root.Position).Magnitude <= GOLEM_RANGE then
+				push("golemSeen")
+				return
+			end
+		end
+	end)
+end
+
+return Chronicler

@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local Palettes = require(script.Parent.Palettes)
 
 export type Mood = { weight: number, look: { [string]: any } }
@@ -14,7 +15,7 @@ end
 
 local Moods = {}
 
-Moods.BASE_SATURATION = -0.05 -- slight global desaturation: muted golden hour
+Moods.BASE_SATURATION = VisualDirection.GRADE_SATURATION -- muted golden hour (numbers in VisualDirection)
 Moods.BASE_HAZE = 0.25 -- extra haze everywhere for depth
 
 Moods.BY_ZONE = {

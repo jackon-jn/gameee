@@ -1,12 +1,14 @@
 --!strict
--- The Memory Book: a parchment book of everything the player has done, in chapters, opened with J (or the Book
+-- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
+-- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
@@ -20,9 +22,12 @@ local TOAST_HOLD = 3.5
 
 local MemoryBook = {}
 
-type Row = { chapter: string, line: string, at: number }
+type Row = { chapter: string, line: string, at: number, plain: boolean? }
 
 local entries: { Book.Entry } = {}
+local changed: { () -> () } = {}
+local shards = 0
+local gotData = false
 local pages: { { chapter: string, rows: { Row } } } = {}
 local pageIndex = 1
 local isOpen = false
@@ -56,6 +61,16 @@ local function touchSize(button: GuiObject, minWidth: number)
 	bounds.Parent = button
 end
 
+-- Entries the server sent, for other client systems.
+function MemoryBook.entries(): { Book.Entry }
+	return entries
+end
+
+-- Runs fn whenever the entries change (a full list or one new entry).
+function MemoryBook.onChanged(fn: () -> ())
+	table.insert(changed, fn)
+end
+
 local function rebuildPages()
 	pages = {}
 	for _, chapter in Book.CHAPTERS do
@@ -70,6 +85,33 @@ local function rebuildPages()
 				{ chapter = chapter, rows = table.move(rows, first, math.min(first + PER_PAGE - 1, #rows), 1, {}) }
 			)
 		end
+	end
+	-- chapter progress, the shard count and the prophecy (or its sealed line) close the book
+	local counts = Chapters.tally(entries :: any)
+	local rows: { Row } = {}
+	for i, chapter in Chapters.LIST do
+		local mark = if counts[i] >= chapter.need then "Done" else "    "
+		table.insert(rows, {
+			chapter = "The Chronicle",
+			line = `{mark}  {i}. {chapter.title}: {chapter.goal} ({counts[i]}/{chapter.need})`,
+			at = 0,
+			plain = true,
+		})
+	end
+	table.insert(rows, { chapter = "The Chronicle", line = `Memory Shards: {shards}`, at = 0, plain = true })
+	table.insert(rows, {
+		chapter = "The Chronicle",
+		line = if Chapters.current(counts) > #Chapters.LIST
+			then Chapters.PROPHECY
+			else "The next page is not yet written.",
+		at = 0,
+		plain = true,
+	})
+	for first = 1, #rows, PER_PAGE do
+		table.insert(pages, {
+			chapter = "The Chronicle",
+			rows = table.move(rows, first, math.min(first + PER_PAGE - 1, #rows), 1, {}),
+		})
 	end
 	pageIndex = math.clamp(pageIndex, 1, math.max(#pages, 1))
 end
@@ -90,7 +132,7 @@ local function render()
 		local row = if page then page.rows[i] else nil
 		label.Visible = row ~= nil
 		if row then
-			label.Text = `{os.date("%d %b", row.at)}  -  {row.line}`
+			label.Text = if row.plain then row.line else `{os.date("%d %b", row.at)}  -  {row.line}`
 		end
 	end
 	prevButton.Visible = pageIndex > 1
@@ -298,7 +340,7 @@ local function makeInput()
 	open.Name = "ToggleMemoryBook"
 	open.Type = Enum.InputActionType.Bool
 	open.Parent = context
-	for _, code in { Enum.KeyCode.J, Enum.KeyCode.ButtonY } do
+	for _, code in { Enum.KeyCode.T, Enum.KeyCode.ButtonY } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = open
@@ -340,7 +382,7 @@ local function makeButton()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- left of the Map button on desktop and on touch
 		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
-		button.Text = if touch then "Book" else "Book (J)"
+		button.Text = if touch then "Book" else "Book (T)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
 	end
 	place()
@@ -364,9 +406,13 @@ function MemoryBook.start()
 				)
 			end
 		end
+		gotData = true
 		rebuildPages()
 		if isOpen then
 			render()
+		end
+		for _, fn in changed do
+			fn()
 		end
 	end)
 	Net.onClient("MemoryBook.Added", function(id: any, at: any, note: any)
@@ -380,6 +426,28 @@ function MemoryBook.start()
 		rebuildPages()
 		if isOpen then
 			render()
+		end
+		for _, fn in changed do
+			fn()
+		end
+	end)
+	Net.onClient("Exploration.Shards", function(count: any)
+		if type(count) == "number" then
+			shards = count
+			rebuildPages()
+			if isOpen then
+				render()
+			end
+		end
+	end)
+	-- ask once so other systems know the entries before the first open; the server may still be loading the save
+	task.spawn(function()
+		for _ = 1, 10 do
+			Net.fireServer("MemoryBook.Open")
+			task.wait(3)
+			if gotData then
+				return
+			end
 		end
 	end)
 end
