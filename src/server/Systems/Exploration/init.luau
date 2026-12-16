@@ -167,8 +167,11 @@ end
 local function saveScore(player: Player)
 	local ds, mine = store, save(player)
 	if ds and mine and lastSaved[player] ~= mine.shards then
-		lastSaved[player] = mine.shards
-		pcall(ds.SetAsync, ds, tostring(player.UserId), mine.shards)
+		local n = mine.shards
+		-- mark saved only on success, so a failed or skipped write is retried (next tick or next join)
+		if pcall(ds.SetAsync, ds, tostring(player.UserId), n) and player.Parent then
+			lastSaved[player] = n
+		end
 	end
 end
 
@@ -244,7 +247,7 @@ local function died(player: Player)
 	if spill > 0 then
 		local part, humanoid = root(player)
 		local at = grounded[player] or (if part and humanoid then feet(part, humanoid) else nil)
-		if at then
+		if at and at.Magnitude < 1e5 then -- false for NaN/inf: one bad number fails the whole profile write
 			mine.shards -= spill
 			mine.ink = { x = at.X, y = at.Y, z = at.Z, n = spill }
 			buildStain(player, at, spill)
@@ -289,7 +292,6 @@ function Exploration.start()
 		value.Name = "Shards"
 		value.Parent = stats
 		stats.Parent = player
-		lastSaved[player] = data.Exploration.shards
 		local ink = data.Exploration.ink
 		if ink then
 			buildStain(player, stainPosition(ink) :: Vector3, ink.n)
