@@ -14,6 +14,7 @@ local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -276,6 +277,13 @@ function Ambience.start()
 	end
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local baseMoon = if sky then sky.MoonAngularSize else 9
+	local eraRate = 0 -- workspace CyberisationRate (server-set, nil = 0)
+	local function readEra()
+		local value = workspace:GetAttribute("CyberisationRate")
+		eraRate = if type(value) == "number" then value else 0
+	end
+	readEra()
+	workspace:GetAttributeChangedSignal("CyberisationRate"):Connect(readEra)
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 
@@ -381,7 +389,8 @@ function Ambience.start()
 		Skyline.update(camera.CFrame.Position, look.outdoor)
 		atmosphere.Decay = look.decay
 		atmosphere.Glare = look.glare
-		colorGrade.TintColor = look.tint
+		local eraTint = math.clamp(eraRate / 0.5, 0, 1) * WorldEraConfig.TINT_AT_MAX
+		colorGrade.TintColor = if eraTint > 0 then look.tint:Lerp(WorldEraConfig.CYBER_TINT, eraTint) else look.tint
 		colorGrade.Saturation = look.saturation
 		colorGrade.Contrast = look.contrast
 		clouds.Cover = look.cover

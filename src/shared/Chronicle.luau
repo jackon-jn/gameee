@@ -10,7 +10,15 @@ Chronicle.ARG_MAX = 40 -- characters of the argument a line may carry
 Chronicle.LINES = {
 	firstSteps = {
 		style = "prose",
-		text = "The ink was still wet when you woke. The page remembered your name before you did.",
+		text = "The final page of this world remains blank. Your first step shall be the opening sentence of this era.",
+	},
+	meadowEdge = {
+		style = "prose",
+		text = "The terrace ends, and the Meadows lie open below, a page of green waiting for its first line.",
+	},
+	meadowgate = {
+		style = "prose",
+		text = "The stone woke, and three roads showed themselves: the cathedral road ahead, a colossus of stone walking the fields, and a glimmer hidden in the falls.",
 	},
 	zone = { style = "prose", text = "A new place drew breath on the page: {arg}." },
 	way = { style = "prose", text = "The stone woke under your hand, and the road to {arg} was written in." },

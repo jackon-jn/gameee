@@ -36,7 +36,7 @@ return function(_: any): string
 	terrain.WaterReflectance = 0.9
 	terrain.WaterColor = Color3.fromRGB(28, 42, 48)
 	workspace.StreamingMinRadius = 512
-	workspace.StreamingTargetRadius = 2500
+	workspace.StreamingTargetRadius = 1024 -- 2026-12-17: 2500 cost 18 ms of render CPU at the hub (Studio, 40k vs 13k parts streamed); haze hides the difference
 	local g, r = terrain:GetMaterialColor(Enum.Material.Grass), terrain:GetMaterialColor(Enum.Material.Rock)
 	return `grass {g}, rock {r}, water {terrain.WaterColor} T{terrain.WaterTransparency} R{terrain.WaterReflectance}, streaming {workspace.StreamingMinRadius}/{workspace.StreamingTargetRadius} enabled {workspace.StreamingEnabled}`
 end

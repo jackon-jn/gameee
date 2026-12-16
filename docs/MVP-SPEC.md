@@ -387,3 +387,87 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 ## Visual direction and frame budget (2026-12-17)
 
 Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` explains them). Server `LightingSetup` sets EnvironmentDiffuseScale 0.35 and EnvironmentSpecularScale 0.65. Client `Ambience` grades from saturation -0.12 and contrast +0.18. Client `Quality` picks Ultra, Balanced or Performance from the frame time (attribute `QualityTier` on the LocalPlayer) and gates god-rays, valley mist, depth of field and motes; client `Rays` draws Beams on parts tagged `GodRay` and mist on parts tagged `ValleyMist`, culled past 350 studs. `Lighting.LightingStyle` Realistic with `PrioritizeLightingQuality` on (they replace the deprecated `Technology` Future) and `Terrain.GrassLength` 0.65 are set in the place.
+
+## Vista hook, movement, combat HUD and world era (2026-12-17)
+
+Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, look south-south-east over the Central Meadows to the first waystone, the stone viaduct and the World Tree on the horizon; sprint, dash, double jump and glide down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
+
+### Shared configs (pure, each checked by its `.spec`)
+
+| Module | Holds | Read by |
+|---|---|---|
+| `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.24, offset, colour, decay, glare, haze; grade brightness, contrast, saturation, tint; Bloom intensity, size, threshold; SunRays intensity, spread; Lighting brightness and exposure). | Ambience palettes (the golden-afternoon keys) |
+| `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
+| `MovementConfig` | every movement and stamina number below | Movement (client) |
+| `CombatUIConfig` | slot list, bookmark count, ultimate ring, layout sizes | CombatHud (client) |
+
+The design doc has five arcs (0, 10, 25, 40, 50 %); the brief has four weeks, so week 3 starts at 0.25 and 0.40 is a later live value of `WEEKS[3].rate`.
+
+### World era (server Frontier, client Ambience)
+
+On start, server `Frontier` sets `workspace` attributes `EraWeek` (= `Frontier.CURRENT_WEEK`) and `CyberisationRate` (= `WorldEraConfig.rateFor(EraWeek)`). Clients read them: Ambience lerps the grade tint toward `CYBER_TINT` by `rate / 0.5 * TINT_AT_MAX`; at 0 nothing changes. Rift silhouettes in the eastern mist are world models (`Skyline`, Persistent) and show in every week as a teaser.
+
+### Long golden afternoon (shared WorldClock)
+
+The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise: clock 6 to 15.5 in the first 240 s, 15.5 to 17.5 over the next 420 s, 17.5 to 18.5 in the last 120 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` becomes 16.0, so a new server opens in the golden afternoon. The night flag is unchanged.
+
+### Movement (client `Movement`, numbers in `MovementConfig`)
+
+- Shift: a press shorter than `HOLD_THRESHOLD` 0.2 s is a dash; holding it sprints. Gamepad: ButtonB the same way; touch: one button left of the jump button, tap dash, hold sprint.
+- Sprint: WalkSpeed = `BaseSpeed` x `SPRINT_MULT` 1.45, drains `SPRINT_DRAIN` 12 stamina/s; it needs `SPRINT_MIN` 10 to start and stops at 0; after running dry the held key is spent, so sprint needs a fresh press (no stop-start as stamina regenerates).
+- Dash: `DASH_SPEED` 72 studs/s along the move direction (camera forward when standing) for `DASH_TIME` 0.22 s, then speed blends back; holding Shift after a dash flows straight into sprint. `DASH_COST` 18, `DASH_COOLDOWN` 0.45 s, one air dash per airtime.
+- Jump presses (`UserInputService.JumpRequest`, so Space, ButtonA and the touch jump all work): in the air the first press is a double jump (vertical speed `DOUBLE_JUMP_SPEED` 52, `DOUBLE_JUMP_COST` 15, once per airtime); the next press starts the glide; a press while gliding stops it.
+- Glide: fall speed capped at `GLIDE_FALL` 9 studs/s, horizontal speed `GLIDE_SPEED` 30 along the move direction, `GLIDE_DRAIN` 9/s; it ends on landing or at 0 stamina. The vertical speed is set on Heartbeat, after physics, plus `Gravity x dt / 2`, so the frame's average fall is the target at any frame rate (without it the glide fell at about 18 studs/s at 22 FPS). From the ground the key hint reads "Space x3 glide": jump, double jump, glide.
+- Stamina: `STAMINA_MAX` 100; regenerates `REGEN` 28/s after `REGEN_DELAY` 0.8 s without spending, on the ground only. Written to LocalPlayer attributes `Stamina` and `StaminaMax` (local only, for the HUD).
+- `Windstream` parts: while gliding inside one, push along its LookVector at its `Strength` (default 40) and hold the vertical speed at `WINDSTREAM_LIFT` 18 (a target, so it cannot pile up each frame; measured: 14.7 studs up in 1.06 s), and stamina does not drain.
+- `GuidancePage` parts: golden pages that hover along roads; passing within 6 studs refills `PAGE_STAMINA` 25 and hides that page for 20 s. Both tags are drawn and checked only within `CULL_DISTANCE` 250 studs.
+- Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
+- Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.
+
+### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
+
+Display shell only: it binds no ability keys.
+
+- Bottom-right cluster: Attack (LMB), Dash (Shift), Quick item (Z tap), Ability slots E, R, F, C and the Ultimate Q in a larger ring with an animated gold gradient when full. Slot `Ability1` shows Wind Slash when the LocalPlayer attribute `WindSlash` (`StoryQuest.FLAG_WIND`) is true, else a locked slot. On touch the cluster sits above and left of the jump button and the touch row.
+- Hook API for Combat (omivie): `CombatHud.setSlot(slotId, { name, icon?, locked? })`, `CombatHud.setCooldown(slotId, seconds)`, `CombatHud.setUltCharge(0..1)`, `CombatHud.quickItem` (a signal fired by a Z tap).
+- Right side: four locked loadout Bookmarks, keys 1 to 4.
+- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook).
+- Top-right, under the time chip: Memory Book (T), World Map (M), Character (the bloodline panel), Settings (quality tier), and a ping and FPS readout.
+- Top-centre: the story tracker (moved from top-left) with the distance to the target in metres (studs x 0.28); Banners toasts start below it.
+- Top-left: the minimap (unchanged), the region name (from `Zone`) under it, then the Objective line. Hold Z still zooms 2.5 x; zoom starts after 0.15 s so a tap is the quick item. The minimap shows `NPC_Anchor` roles and revealed `VistaLandmark`s.
+- Bottom-left: the chat window (TextChatService `ChatWindowConfiguration` bottom-left, background 0.6 transparent); the key-hint line moves under the vitals.
+
+### Tags (2026-12-17)
+
+| Tag | On | Attributes | Read by |
+|---|---|---|---|
+| `EnemySpawn_Patrol` | invisible anchored marker Part on ground of 18 degrees or less | `FactionId` string, `AggroRadius`, `LeashRadius` (> AggroRadius), `CyberisationStage` 0 to 0.5, `PatrolRadius` | the enemy spawner (planned); `tools/world/qa_scan.luau` checks the attributes |
+| `EnemySpawn_Camp` | same | same, plus `CampSize` | same |
+| `RoamingBoss_Arena` | invisible anchored Part, centre of a boss's field | same, plus `BossId`, `Radius` | same |
+| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost"), `Label` | Minimap (client) |
+| `StoryTriggerZone` | invisible, non-colliding volume Part | `LineId` (a `Chronicle.LINES` key), `Once` bool (default true) | StoryTriggers (server): fires `Chronicle.Line` to a player inside it, once per player per session |
+| `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when `WaystonesUnlocked` gains `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
+| `Windstream` | invisible, non-colliding volume Part, LookVector = wind direction | `Strength` number | Movement (client) |
+| `GuidancePage` | small anchored Part, no collision | none | Movement (client) |
+
+`Chronicle.LINES.firstSteps` reads "The final page of this world remains blank. Your first step shall be the opening sentence of this era."
+
+### The vista (place, built by `tools/world/vista_hook.luau` in `Workspace.Map.SpawnHub` and `Workspace.Map.OpenWorld`)
+
+North = -Z. As built (sections run in order: Clear, Stone, Gully, Viaduct, Cathedral, Falls, Rifts, Markers, Pads, Leap, Lane; each is skipped once its attribute is set on `Map.OpenWorld.VistaHook`; moved-out models go to `ServerStorage.GreyboxBackup.VistaHook`):
+
+- Spawn: only the three hub pads that face the vista, away from the gazebo dais, stay enabled ((60, 0), (30, 52), (-30, 52)); the rest are off. Intro hands over facing Meadowgate at a 3 degree pitch (12 degrees showed only the floor).
+- Meadowgate (`WaystoneId` Meadowgate, `WorldLayout.WAYSTONES`) at (470, 480) on the meadow below the terrace. Measured run from the (30, 52) pad, sprinting along the pages: 21.6 s to the unlock (Studio, 22 FPS; it swims about 2 s across terrace water near (190, 210) and about 3 s across the gully stream near (360, 380); a glide over the page arc skips the stream).
+- Route: the 12 `GuidancePage`s follow the pad-to-Meadowgate line, at head height on the terrace, then in an arc over the drop. The terrace parapet has a 24-stud opening where that line crosses it (228, 244), so a sprint runs off the edge into the `Windstream` (265, 48, 280; 70 x 40 x 140 along the route) instead of sliding along the fence. The playground `BounceStall` that stood in the landing moved 7 studs out of the lane. `StoryTriggerZone` MeadowEdge (224.5, 50, 237; 40 x 40 x 213) speaks the meadow-edge line.
+- From the stone a viaduct (3 x `Bridge_A` at 1.15, deck 14, bearing 130) crosses the gully to the Cathedral Ruins, nave centre (861, 809), floor 13 (Slate filled to 13 renders at 14, level with the deck). The gully rises from the Crystal Falls plunge pool (395, 640) under the viaduct back to the meadow. Crystal Falls (cliff face x 400, z 690) has the Wind Shrine on a ledge behind the water: the `WindShrine` tag moved there, so StoryQuest step 2 (`STORY[2]` = (400, 662)) and its guide follow. The chest there is decoration only (no reward yet).
+- `VistaLandmark`s revealed by Meadowgate: Cathedral Ruins (861, 809), Colossal Stone Golem (`RoamingBoss_Arena` GolemArena at (1092, 490), `FactionId` "Wild"), Crystal Falls (400, 662). Measured: the three pillars and labels appear 0.8 s after the unlock and the Chronicler speaks the reveal line.
+- Two rift silhouettes in the eastern mist, Persistent and tagged `Skyline`; distant models use SLIM.
+- Decoration is CanCollide, CanTouch and CanQuery false; parts under 4 studs cast no shadow; only the World Tree, the Book Tower, the rift silhouettes, the markers folder and existing Persistent models (waystones, intro cameras, forge anvil) stream as Persistent.
+- Streaming: `StreamingMinRadius` 512, `StreamingTargetRadius` 1024 (was 2500 from the living-world pass). Measured in Studio Play at graphics level 21, the same two views (spawn pad, Meadowgate toward the cathedral): 40-45 ms a frame with 40-48k client parts at 2500, 23 ms with 13-15k at 1024; Studio with no map at all runs 21.6 ms, so Studio itself is the floor and 60 FPS is checked on a real client only. The whole vista build costs about 2 ms of that. Landmarks, World Tree, mountains and sky islands still show; trees past about 1000 studs fade into the haze.
+
+### HUD layout rules (as built)
+
+- The Memory Book, Map, Character and Settings buttons live in the CombatHud menu under the time chip; the old separate Map and Book buttons are gone.
+- Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens. Bookmarks are hidden on small phones (shorter side 500 px or less).
+- Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 130 px up on touch, 84 px on desktop.

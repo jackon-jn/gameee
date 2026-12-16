@@ -1296,4 +1296,69 @@ function Qa.walk(from: Vector3, guide: { Vector2 }, rules: WalkRules): Walk
 	}
 end
 
+-- Markers --------------------------------------------------------------------------------------------------------------
+
+local SPAWN_TAGS = { "EnemySpawn_Patrol", "EnemySpawn_Camp", "RoamingBoss_Arena" }
+local NPC_ROLES = { Blacksmith = true, Potions = true, Inn = true, BloodlineAltar = true, Outpost = true }
+
+-- Problems with the attributes of the marker parts (docs/MVP-SPEC.md, "Tags"): enemy spawns and boss arenas, NPC
+-- anchors, story trigger zones (LineId must be a Chronicle line; needs Shared in ReplicatedStorage, as in Studio) and
+-- vista landmarks. Reported only.
+function Qa.markers(): { string }
+	local issues: { string } = {}
+	local function bad(inst: Instance, why: string)
+		table.insert(issues, inst:GetFullName() .. ": " .. why)
+	end
+	for _, tag in SPAWN_TAGS do
+		for _, inst in CollectionService:GetTagged(tag) do
+			if type(inst:GetAttribute("FactionId")) ~= "string" then
+				bad(inst, tag .. " needs FactionId (string)")
+			end
+			local aggro, leash = inst:GetAttribute("AggroRadius"), inst:GetAttribute("LeashRadius")
+			if type(aggro) ~= "number" or type(leash) ~= "number" then
+				bad(inst, tag .. " needs AggroRadius and LeashRadius (numbers)")
+			elseif leash <= aggro then
+				bad(inst, tag .. " LeashRadius must be greater than AggroRadius")
+			end
+			local stage = inst:GetAttribute("CyberisationStage")
+			if type(stage) ~= "number" or stage < 0 or stage > 0.5 then
+				bad(inst, tag .. " needs CyberisationStage between 0 and 0.5")
+			end
+			if tag == "RoamingBoss_Arena" then
+				if type(inst:GetAttribute("BossId")) ~= "string" then
+					bad(inst, tag .. " needs BossId (string)")
+				end
+				if type(inst:GetAttribute("Radius")) ~= "number" then
+					bad(inst, tag .. " needs Radius (number)")
+				end
+			end
+		end
+	end
+	for _, inst in CollectionService:GetTagged("NPC_Anchor") do
+		local role = inst:GetAttribute("Role")
+		if type(role) ~= "string" or not NPC_ROLES[role] then
+			bad(inst, "NPC_Anchor Role is not one of Blacksmith, Potions, Inn, BloodlineAltar, Outpost")
+		end
+	end
+	local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+	local chronicleModule = if shared then shared:FindFirstChild("Chronicle") else nil
+	local lines: { [string]: any }? = if chronicleModule and chronicleModule:IsA("ModuleScript")
+		then (require(chronicleModule) :: any).LINES
+		else nil
+	for _, inst in CollectionService:GetTagged("StoryTriggerZone") do
+		local lineId = inst:GetAttribute("LineId")
+		if type(lineId) ~= "string" or (lines and not lines[lineId]) then
+			bad(inst, "StoryTriggerZone LineId is not a Chronicle.LINES key")
+		end
+	end
+	for _, inst in CollectionService:GetTagged("VistaLandmark") do
+		for _, name in { "RevealBy", "Label", "Hint" } do
+			if type(inst:GetAttribute(name)) ~= "string" then
+				bad(inst, "VistaLandmark needs " .. name .. " (string)")
+			end
+		end
+	end
+	return issues
+end
+
 return Qa

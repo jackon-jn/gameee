@@ -14,7 +14,7 @@ return function()
 	c, night = WorldClock.phaseAt(990)
 	assert(near(c, 0.25) and night, "middle of the night wraps past midnight to 0:15")
 	c = WorldClock.phaseAt(1200 + 390)
-	assert(near(c, 12.25), "the cycle repeats every 1200 s")
+	assert(near(c, 15.5 + 2 * 150 / 420), "the cycle repeats every 1200 s")
 
 	for _, clock in { 6, 9.5, 18.4, 18.5, 23, 0, 3, 5.99 } do
 		local back = WorldClock.phaseAt(WorldClock.elapsedFor(clock))
@@ -22,7 +22,18 @@ return function()
 	end
 
 	c, night = WorldClock.phaseAt(WorldClock.elapsedFor(WorldClock.START_CLOCK))
-	assert(near(c, 7.5) and not night, "a new server starts at 7:30, day")
+	assert(near(c, 16) and not night, "a new server starts at 16:00, day")
+
+	assert(near(WorldClock.phaseAt(240), 15.5), "15:30 at 240 s")
+	assert(near(WorldClock.phaseAt(660), 17.5), "17:30 at 660 s")
+	c, night = WorldClock.phaseAt(779)
+	assert(not night, "779 s is still day")
+	c, night = WorldClock.phaseAt(781)
+	assert(night, "781 s is night")
+	for t = 0, 1199, 7 do
+		local back = WorldClock.elapsedFor((WorldClock.phaseAt(t)))
+		assert(near(back, t), `elapsedFor(phaseAt({t})) round-trips, got {back}`)
+	end
 
 	local zero = function()
 		return 0

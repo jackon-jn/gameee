@@ -1,15 +1,17 @@
 --!strict
--- Intro story client: a compact tracker (top-left, inside the safe area) and a GuidingLight of drifting motes and a
+-- Intro story client: a compact tracker (top-centre, inside the safe area, with the distance to the target in metres) and a GuidingLight of drifting motes and a
 -- faint pillar pointing at the current step's place. The server owns the step; this only reads attributes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Quest = require(ReplicatedStorage.Shared.StoryQuest)
 local Banners = require(script.Parent.Banners)
+local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 
 local MOTES = 8
@@ -24,6 +26,8 @@ local StoryQuest = {}
 local panel: Frame? = nil
 local titleLabel: TextLabel? = nil
 local hintLabel: TextLabel? = nil
+local distanceLabel: TextLabel? = nil
+local shownMetres = -1
 local folder: Folder? = nil
 local motes: { Part } = {}
 local pillar: Part? = nil
@@ -32,6 +36,14 @@ local targetGround: Vector3? = nil
 
 local function step(): number
 	return Quest.clamp(player:GetAttribute("StoryStep"))
+end
+
+local function showDistance(studs: number?)
+	local metres = if studs then math.floor(studs * CombatUIConfig.METRES_PER_STUD + 0.5) else -1
+	if distanceLabel and metres ~= shownMetres then
+		shownMetres = metres
+		distanceLabel.Text = if studs then `{metres} m` else ""
+	end
 end
 
 local function refresh()
@@ -54,24 +66,29 @@ local function buildTracker()
 	local screen = Theme.screen("StoryTracker", 5)
 	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 	local box = Theme.panel(screen, "Tracker")
-	-- below the minimap (168 px, 120 px on touch) and the one-line Objective under it
-	local function place()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		box.Position = UDim2.fromOffset(8, 12 + (if touch then 120 else 168) + 6 + 40)
-	end
-	place()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	box.AnchorPoint = Vector2.new(0.5, 0)
 	box.Size = UDim2.fromOffset(250, 62)
+	local function place() -- top-centre (Banners' toast list starts below it), slid right of the minimap on narrow screens
+		local left = screen.AbsoluteSize.X / 2 - box.AbsoluteSize.X / 2
+		box.Position = UDim2.new(0.5, math.max(0, Minimap.rightEdge() + 8 - left), 0, 8)
+	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(250, 90)
 	limit.Parent = box
 	local title = Theme.label(box, "", { size = 17, title = true, color = Theme.GOLD })
 	title.Position = UDim2.fromOffset(10, 4)
-	title.Size = UDim2.new(1, -20, 0, 24)
+	title.Size = UDim2.new(1, -86, 0, 24)
+	local distance =
+		Theme.label(box, "", { size = 14, bold = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Right })
+	distance.Position = UDim2.new(1, -76, 0, 4)
+	distance.Size = UDim2.fromOffset(66, 24)
 	local hint = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
 	hint.Position = UDim2.fromOffset(10, 28)
 	hint.Size = UDim2.new(1, -20, 0, 30)
-	panel, titleLabel, hintLabel = box, title, hint
+	panel, titleLabel, hintLabel, distanceLabel = box, title, hint, distance
+	place()
 end
 
 local function glowPart(size: Vector3, shape: Enum.PartType?): Part
@@ -133,6 +150,7 @@ local function update()
 		if pillar then
 			pillar.Transparency = 1
 		end
+		showDistance(nil)
 		return
 	end
 	if targetStep ~= n or not targetGround then
@@ -142,6 +160,7 @@ local function update()
 	local ground = targetGround or Vector3.new(point.X, root.Position.Y, point.Y)
 	local offset = Vector3.new(ground.X - root.Position.X, 0, ground.Z - root.Position.Z)
 	local dist = offset.Magnitude
+	showDistance(dist)
 	if dist < ARRIVED then
 		for _, part in motes do
 			part.Transparency = 1

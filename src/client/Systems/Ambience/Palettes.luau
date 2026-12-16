@@ -1,5 +1,9 @@
 --!strict
 -- Lighting looks by ClockTime and weather overlays (visual-only numbers) for the Ambience system.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
+
 local Palettes = {}
 
 export type Look = {
@@ -25,6 +29,27 @@ export type Look = {
 local function c(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
+
+local G = LightingPresetConfig.GOLDEN
+local GOLDEN: Look = {
+	ambient = G.lighting.ambient,
+	outdoor = G.lighting.outdoor,
+	brightness = G.lighting.brightness,
+	exposure = G.lighting.exposure,
+	density = G.atmosphere.density,
+	haze = G.atmosphere.haze,
+	atmoColor = G.atmosphere.color,
+	decay = G.atmosphere.decay,
+	glare = G.atmosphere.glare,
+	tint = G.grade.tint,
+	saturation = G.grade.saturation,
+	contrast = G.grade.contrast,
+	cover = G.sky.cover,
+	cloudDensity = G.sky.cloudDensity,
+	cloudColor = G.sky.cloudColor,
+	rays = G.sunRays.intensity,
+	motes = G.sky.motes,
+}
 
 local NIGHT: Look = {
 	ambient = c(52, 68, 118),
@@ -161,28 +186,9 @@ local KEYS: { { t: number, look: Look } } = {
 			motes = 6,
 		},
 	},
-	{
-		t = 17,
-		look = {
-			ambient = c(130, 110, 95),
-			outdoor = c(190, 150, 110),
-			brightness = 2.6,
-			exposure = 0,
-			density = 0.26,
-			haze = 1,
-			atmoColor = c(255, 210, 160),
-			decay = c(255, 160, 90),
-			glare = 0.6,
-			tint = c(255, 235, 205),
-			saturation = 0.18,
-			contrast = 0.1,
-			cover = 0.55,
-			cloudDensity = 0.65,
-			cloudColor = c(255, 215, 170),
-			rays = 0.22,
-			motes = 30,
-		},
-	},
+	-- the long golden afternoon: full from the hero clock, held to 17.5
+	{ t = LightingPresetConfig.HERO_CLOCK, look = GOLDEN },
+	{ t = 17.5, look = GOLDEN },
 	{
 		t = 18.5,
 		look = {

@@ -34,6 +34,8 @@ local function lineFor(id: string, note: string): (string?, string?)
 	local kind = string.match(id, "^(%a+):")
 	if id == "zone:Hub" then
 		return "firstSteps", nil
+	elseif id == "way:Meadowgate" then
+		return "meadowgate", nil -- the first stone names the three roads it reveals
 	elseif kind == "zone" or kind == "way" or kind == "seal" then
 		return kind, note
 	elseif kind == "boss" then
@@ -42,6 +44,17 @@ local function lineFor(id: string, note: string): (string?, string?)
 		return "wardenFell", note
 	end
 	return nil, nil
+end
+
+-- ReaderRank = 1 + the chapters the player has completed (published for other systems and the client).
+local function setRank(player: Player, entries: { { id: string } })
+	local done = 0
+	for i, count in Chapters.tally(entries) do
+		if count >= Chapters.LIST[i].need then
+			done += 1
+		end
+	end
+	player:SetAttribute("ReaderRank", 1 + done)
 end
 
 local function record(player: Player, id: string, note: string)
@@ -59,6 +72,7 @@ local function record(player: Player, id: string, note: string)
 		if lineId then
 			Net.fire("Chronicle.Line", player, lineId, arg)
 		end
+		setRank(player, entries)
 		local after = Chapters.tally(entries)
 		for i, chapter in Chapters.LIST do
 			if after[i] >= chapter.need and before[i] < chapter.need then
@@ -165,6 +179,10 @@ function MemoryBookSystem.start()
 	end
 	PlayerData.onLoaded(function(player)
 		watching[player] = {}
+		local data = PlayerData.get(player)
+		if data then
+			setRank(player, data.MemoryBook.entries)
+		end
 		watchList(player, "ZonesDiscovered", function(id)
 			record(player, "zone:" .. id, zoneName(id))
 		end)

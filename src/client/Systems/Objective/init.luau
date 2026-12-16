@@ -21,6 +21,8 @@ local REACH = 60 -- studs the trail covers
 local FADE = 4 -- seconds the pages take to fade out
 local COOLDOWN = 3
 local MARGIN = 12 -- the minimap's offset from the corner
+local REGION_NAME = 22 -- height of the region-name line Minimap draws under the minimap
+local SHORT_VIEWPORT = 378 -- below this (320 px under the topbar) the ForgeHint, above the touch row, reaches this line
 local PROPHECY_HINT = "The Cyber Zone stirs in the east."
 local SKIP_ZONES = { Hub = true, DawnMeadow = true, Wilds = true }
 
@@ -50,7 +52,9 @@ end
 local function place()
 	if label then
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		label.Position = UDim2.fromOffset(MARGIN, MARGIN + (if touch then 120 else 168) + 6)
+		label.Position = UDim2.fromOffset(MARGIN, MARGIN + (if touch then 120 else 168) + 6 + REGION_NAME) -- under the region name
+		-- shortcut: short phones drop the chapter line (the tracker shows the current step); a slot when the HUD gets a drawer
+		label.Visible = workspace.CurrentCamera.ViewportSize.Y >= SHORT_VIEWPORT
 	end
 end
 

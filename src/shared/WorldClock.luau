@@ -6,7 +6,7 @@ WorldClock.CYCLE = 1200 -- seconds in one day/night cycle
 WorldClock.DAY = 780 -- the first 780 s of a cycle are day
 WorldClock.DAWN_CLOCK = 6 -- Lighting.ClockTime when the day starts
 WorldClock.DUSK_CLOCK = 18.5 -- Lighting.ClockTime when the night starts
-WorldClock.START_CLOCK = 7.5 -- ClockTime a new server starts at (morning)
+WorldClock.START_CLOCK = 16.0 -- ClockTime a new server starts at (golden afternoon)
 
 export type WeatherId = string -- a key of WorldClock.WEATHER
 export type Weather = { id: WeatherId, name: string, duration: number, rare: boolean }
@@ -30,12 +30,26 @@ WorldClock.LIGHTNING_MIN = 8 -- seconds between lightning strikes during a Storm
 WorldClock.LIGHTNING_MAX = 16
 WorldClock.ROD_CHARGE = 20 -- seconds a struck rod stays charged
 
+-- The day is piecewise: a long golden afternoon (15.5 to 17.5) takes 420 of the 780 day seconds.
+-- Segments are consecutive: `secs` seconds of day move the clock from `from` to `to`.
+WorldClock.DAY_SEGMENTS = {
+	{ secs = 240, from = 6, to = 15.5 },
+	{ secs = 420, from = 15.5, to = 17.5 },
+	{ secs = 120, from = 17.5, to = 18.5 },
+} :: { { secs: number, from: number, to: number } }
+
 -- ClockTime and night flag for `elapsed` seconds since CycleStart.
 function WorldClock.phaseAt(elapsed: number): (number, boolean)
 	local t = elapsed % WorldClock.CYCLE
 	local dawn, dusk = WorldClock.DAWN_CLOCK, WorldClock.DUSK_CLOCK
 	if t < WorldClock.DAY then
-		return dawn + (dusk - dawn) * t / WorldClock.DAY, false
+		local start = 0
+		for _, seg in WorldClock.DAY_SEGMENTS do
+			if t < start + seg.secs then
+				return seg.from + (seg.to - seg.from) * (t - start) / seg.secs, false
+			end
+			start += seg.secs
+		end
 	end
 	local night = (t - WorldClock.DAY) / (WorldClock.CYCLE - WorldClock.DAY)
 	return (dusk + (24 - dusk + dawn) * night) % 24, true
@@ -46,7 +60,13 @@ function WorldClock.elapsedFor(clockTime: number): number
 	local dawn, dusk = WorldClock.DAWN_CLOCK, WorldClock.DUSK_CLOCK
 	local c = clockTime % 24
 	if c >= dawn and c < dusk then
-		return (c - dawn) / (dusk - dawn) * WorldClock.DAY
+		local start = 0
+		for _, seg in WorldClock.DAY_SEGMENTS do
+			if c < seg.to then
+				return start + (c - seg.from) / (seg.to - seg.from) * seg.secs
+			end
+			start += seg.secs
+		end
 	end
 	local intoNight = (c - dusk) % 24
 	return WorldClock.DAY + intoNight / (24 - dusk + dawn) * (WorldClock.CYCLE - WorldClock.DAY)
