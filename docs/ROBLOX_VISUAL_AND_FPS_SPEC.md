@@ -17,7 +17,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 ## Future lighting
 
-`Lighting.Technology` must be Future. Scripts cannot set it: set it by hand in Studio (Lighting properties) in each place that runs the game, and publish. Check it after every place refresh.
+`Lighting.LightingStyle` must be Realistic with `PrioritizeLightingQuality` on: the pair replaced `Lighting.Technology` (deprecated, no longer in the Properties panel; Future was its top setting). Both are scriptable and saved in the place; check them after every place refresh.
 
 ## Streaming
 
