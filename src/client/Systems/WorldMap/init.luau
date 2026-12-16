@@ -19,7 +19,7 @@ local Minimap = require(script.Parent.Minimap)
 local HALF = WorldLayout.HALF
 -- Background map image hook: a square contour/hillshade render of the whole world (north up, covering -HALF..HALF on
 -- both axes) as "rbxassetid://<id>". Empty shows plain parchment under the zone boxes.
-local MAP_IMAGE = "rbxassetid://117112162176674"
+local MAP_IMAGE = "rbxassetid://79367386712914" -- art/renders/WorldMapParchment.png (tools/map/render_worldmap.py)
 local MAX_SCALE = 0.4 -- px per stud
 local LABEL_MIN_PX = 90 -- a zone label shows once its box is this wide on screen
 local OVER, UNDER = "Overworld", "Underground"

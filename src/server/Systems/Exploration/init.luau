@@ -341,19 +341,25 @@ function Exploration.start()
 		while true do
 			task.wait(Rules.INK_TICK)
 			for _, player in Players:GetPlayers() do
-				local mine = save(player)
-				local part, humanoid = root(player)
-				if mine and mine.ink and part and humanoid and humanoid.Health > 0 then
-					local at = stainPosition(mine.ink) :: Vector3
-					if (part.Position - at).Magnitude <= Rules.INK_RANGE then
-						local n = mine.ink.n
-						mine.shards += n
-						mine.ink = nil
-						clearStain(player)
-						send(player)
-						Net.fire("Chronicle.Line", player, "inkRecovered", tostring(n))
-						renderAll()
+				-- one player's error must not stop stain recovery for the whole server
+				local recovered, err = pcall(function()
+					local mine = save(player)
+					local part, humanoid = root(player)
+					if mine and mine.ink and part and humanoid and humanoid.Health > 0 then
+						local at = stainPosition(mine.ink) :: Vector3
+						if (part.Position - at).Magnitude <= Rules.INK_RANGE then
+							local n = mine.ink.n
+							mine.shards += n
+							mine.ink = nil
+							clearStain(player)
+							send(player)
+							Net.fire("Chronicle.Line", player, "inkRecovered", tostring(n))
+							renderAll()
+						end
 					end
+				end)
+				if not recovered then
+					warn(`[Exploration] stain recovery for {player.Name}: {err}`)
 				end
 			end
 		end

@@ -9,7 +9,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local HALF = WorldLayout.HALF
-local MAP_IMAGE = "rbxassetid://117112162176674" -- same image as WorldMap
+local MAP_IMAGE = "rbxassetid://117112162176674" -- art/renders/worldmap.png: the plain map; WorldMap shows the parchment version
 local SIZE, SIZE_TOUCH, ZOOM = 168, 120, 2.5
 local STUDS_PER_PX = 3.5 -- constant: zooming grows the frame, so it shows more area, not bigger things
 local TICK = 1 / 20
