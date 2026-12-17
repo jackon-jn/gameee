@@ -5,12 +5,12 @@ local VisualDirection = {}
 -- PBR: full sky lighting (docs: MaterialVariant / PBR textures), with the flat Ambient fill cut to make room for it.
 VisualDirection.ENV_DIFFUSE = 1 -- Lighting.EnvironmentDiffuseScale: shade picks up the sky's colour, not a flat grey
 VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone, metal and leaves catch the sky
-VisualDirection.AMBIENT_SCALE = 0.7 -- palette Ambient / OutdoorAmbient are scaled by this (the sky now fills the shade)
+VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.18 -- Lighting.ShadowSoftness: crisp low-sun shadows ground the ruins
 VisualDirection.BLOOM = { intensity = 0.3, size = 24, threshold = 2.1 } -- only flames and the brightest sky bloom
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
-VisualDirection.GRADE_CONTRAST = 0.18 -- added to the palette contrast
-VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(34, 36, 46) -- Ambient / OutdoorAmbient never go below this: canopy undersides stay readable
+VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
+VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(58, 62, 76) -- Ambient / OutdoorAmbient never go below this: cool, readable shade
 VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
@@ -32,6 +32,23 @@ VisualDirection.AMBER_SHADE = 0.72 -- "LeafDark" parts take the same tone this m
 VisualDirection.ROOF_TERRACOTTA = Color3.fromRGB(124, 76, 60) -- plain clay tiles
 VisualDirection.ROOF_SLATE = Color3.fromRGB(132, 138, 150) -- replaces plastic roofs (with the Aev_SlateRoof variant)
 VisualDirection.ROOF_TILE_TINT = Color3.fromRGB(206, 210, 206) -- multiplies the textured tile variants a little down
+
+-- Photo textures for the nature kit (tools/world/visual_pass.luau): plain LeafyGrass canopies read as brown rock and
+-- plain Wood trunks as smooth cones. Keyed by kit part name (art/README.md suffix); the tint multiplies the photo, so
+-- tones stay light. One tone per tree, picked by position.
+export type FoliageLook = { variant: string, tones: { Color3 } }
+VisualDirection.FOLIAGE_TEXTURE = {
+	Leaf = { variant = "Aev_LeafCanopy", tones = { Color3.fromRGB(206, 204, 150), Color3.fromRGB(190, 196, 138) } },
+	LeafDark = { variant = "Aev_LeafCanopy", tones = { Color3.fromRGB(150, 156, 112), Color3.fromRGB(138, 146, 104) } },
+	LeafAutumn = {
+		variant = "Aev_GoldenLeaf",
+		tones = { Color3.fromRGB(214, 184, 130), Color3.fromRGB(222, 196, 140), Color3.fromRGB(200, 170, 124) },
+	},
+	Pine = { variant = "Aev_LeafCanopy", tones = { Color3.fromRGB(128, 148, 118), Color3.fromRGB(118, 138, 112) } },
+	Ivy = { variant = "Aev_LeafCanopy", tones = { Color3.fromRGB(160, 170, 112) } },
+	Bark = { variant = "Aev_OakBark", tones = { Color3.fromRGB(166, 146, 128), Color3.fromRGB(150, 134, 120) } },
+} :: { [string]: FoliageLook }
+VisualDirection.LEAF_VARIANTS_MATTE = { "Aev_LeafCanopy", "Aev_GoldenLeaf" } -- their metalness map made pale glossy patches
 
 export type Tier = { godRays: string, mist: boolean, dof: boolean, motes: number }
 

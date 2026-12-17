@@ -28,7 +28,7 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Aev_CelestialRunestone | Poly Haven | slate_floor | https://polyhaven.com/a/slate_floor |
 | Terrain_Grass | Poly Haven | leafy_grass | https://polyhaven.com/a/leafy_grass |
 | Terrain_Rock | Poly Haven | rock_face | https://polyhaven.com/a/rock_face |
-| Terrain_Ground | Poly Haven | forest_ground_04 | https://polyhaven.com/a/forest_ground_04 |
+| Terrain_Ground | Poly Haven | dirt_floor (the Aev_PathEarth maps since 2026-12-17; forest_ground_04 before) | https://polyhaven.com/a/dirt_floor |
 | ThatchRoof | Poly Haven | thatch_roof_angled | https://polyhaven.com/a/thatch_roof_angled |
 | RedBrick | Poly Haven | red_bricks_02 | https://polyhaven.com/a/red_bricks_02 |
 | VolcanicBasalt | ambientCG | Rock031 | https://ambientcg.com/a/Rock031 |

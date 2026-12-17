@@ -35,7 +35,7 @@ GlowConfig.CROWN_TONES = {
 GlowConfig.WAYSTONE_BEAM = {
 	color = c(255, 224, 170),
 	width = 2.5,
-	farTransparency = 0.78,
+	farTransparency = 0.88, -- 0.78 drew six bright streaks across the golden-hour sky
 }
 
 return GlowConfig
