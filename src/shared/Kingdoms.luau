@@ -49,12 +49,13 @@ Kingdoms.BY_ID = {
 		mood = {
 			weight = 0.6,
 			tint = c(255, 226, 170),
-			atmoColor = c(244, 204, 150),
-			decay = c(240, 160, 80),
-			saturation = 0.06,
+			-- tarnished gold near, ashy blue at the horizon: the sun rim-lights, the distance stays cold
+			atmoColor = c(214, 186, 140),
+			decay = c(120, 128, 148),
+			saturation = 0.02,
 			haze = 1.8,
 			density = 0.32,
-			brightnessMul = 1.35,
+			brightnessMul = 1.2,
 			exposureAdd = 0.05,
 		},
 		fx = { texture = SPARK, color = c(255, 226, 150), rate = 8, speed = 1, size = 0.3, drift = 0.5 },

@@ -46,9 +46,9 @@ function LightingSetup.start()
 	atmosphere.Offset = 0.12
 
 	local bloom = ensure("BloomEffect", nil) :: BloomEffect
-	bloom.Intensity = 0.35
+	bloom.Intensity = 0.45 -- braziers, lamps and the World Tree glow through the darker shade
 	bloom.Size = 28
-	bloom.Threshold = 1.9
+	bloom.Threshold = 1.7
 
 	local rays = ensure("SunRaysEffect", "SunRays") :: SunRaysEffect
 	rays.Intensity = 0.14

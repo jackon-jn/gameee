@@ -21,6 +21,8 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
 | `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | none | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
 | `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
+| `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; Neon in it only while the camera is over 1500 studs away, its own Material and Color up close | Ambience (client) |
+| `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
 | `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
 | `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
 | `GiantHand`, `GiantHead` | BasePart or Model of the sleeping giant, pivot at the joint | none | Giant (client) |
@@ -494,6 +496,18 @@ North = -Z. As built (sections run in order: Clear, Stone, Gully, Viaduct, Cathe
 - Two rift silhouettes in the eastern mist, Persistent and tagged `Skyline`; distant models use SLIM.
 - Decoration is CanCollide, CanTouch and CanQuery false; parts under 4 studs cast no shadow; only the World Tree, the Book Tower, the rift silhouettes, the markers folder and existing Persistent models (waystones, intro cameras, forge anvil) stream as Persistent.
 - Streaming: `StreamingMinRadius` 512, `StreamingTargetRadius` 1024 (was 2500 from the living-world pass). Measured in Studio Play at graphics level 21, the same two views (spawn pad, Meadowgate toward the cathedral): 40-45 ms a frame with 40-48k client parts at 2500, 23 ms with 13-15k at 1024; Studio with no map at all runs 21.6 ms, so Studio itself is the floor and 60 FPS is checked on a real client only. The whole vista build costs about 2 ms of that. Landmarks, World Tree, mountains and sky islands still show; trees past about 1000 studs fade into the haze.
+
+### The spawn grove (place, built by `tools/world/spawn_grove.luau` in `Workspace.Map.SpawnHub.SpawnGrove`)
+
+Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow; each is skipped once its attribute is set on `SpawnGrove`. Built on 2026-12-17: 616 parts, 9 lights, 18 emitters.
+
+- The plaza round the gazebo is a 280-stud limestone disc (`Streets.Plaza`, top at y 40), so grove pieces stand on the grass past its rim (r 140) or, for braziers, on its edge.
+- Frame: 5 of 8 trees (dead and amber oaks) on both sides of the vista wedge (20 degrees each side of the pad-to-Meadowgate line); the wedge itself stays empty (0 grove parts in it, checked).
+- Silhouettes: 5 large slate ruins (arches, a wall, broken pillars) 300 to 470 studs out, facing the pad, with ivy strips. Ruins: 5 small clusters with fallen columns and rubble.
+- Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
+- Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
+- Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
+- Mood: shade is dark and cool (golden hour Ambient (58, 62, 76), OutdoorAmbient (98, 100, 114)), Atmosphere Density 0.32, and the Dawn Meadow mood fades to tarnished gold near and ashy blue (120, 128, 148) at the horizon, so the warm sun rim-lights and the World Tree's `FarGlow` crown shows through the mist.
 
 ### HUD layout rules (as built)
 
