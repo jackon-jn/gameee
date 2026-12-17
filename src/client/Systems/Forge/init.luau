@@ -33,6 +33,7 @@ local CLIMB_SECONDS = 1.5 -- local rarity climb before the result lands
 local HOLD_SECONDS = 0.6 -- extra beat on Epic and better
 local MUTATION_SECONDS = 0.7 -- mutation name comes after the rarity
 local BIG_RANK = 4 -- Epic: hold, camera shake and light pillar
+local TOAST_RANK = 5 -- Legendary is announced to the whole server
 local MUTATION_TOAST_RANK = 3 -- a mutation on Rare or better is announced too
 local GRADE_MAX_AGE = 10 -- seconds a Spark grade stays valid for the pips
 local SHAKE_RANGE = 30 -- studs from the anvil within which the camera shakes (fades with distance)
@@ -620,7 +621,7 @@ function Forge.Result(anvil: BasePart, result: Result)
 	if isLocal then
 		coolPrompt(anvil)
 	end
-	if rarity.rank >= ForgeRules.ANNOUNCE_RANK or (mutation and rarity.rank >= MUTATION_TOAST_RANK) then
+	if rarity.rank >= TOAST_RANK or (mutation and rarity.rank >= MUTATION_TOAST_RANK) then
 		local title = `{if result.mutation then result.mutation .. " " else ""}{result.rarity} {result.base}`
 		-- The forger sees the toast after the reveal, so it does not spoil the climb.
 		task.delay(if isLocal then revealSeconds(rarity.rank, mutation ~= nil) else 0, function()

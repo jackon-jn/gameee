@@ -6,13 +6,13 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Funnel = require(ReplicatedStorage.Shared.FunnelConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.StoryQuest)
 local Bloodline = require(script.Parent.Bloodline)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Funnel = require(script.Parent.Funnel)
 
 local StoryQuest = {}
 

@@ -181,14 +181,18 @@ function Soundscape.start()
 		local position = if camera then camera.CFrame.Position else nil
 		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
 		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
+		local outdoors = if zone and zone.layer ~= "Overworld" then 0 else 1 -- no wind or crickets in the caves
 		local wind = globalBed("WindLoop")
 		if wind then
 			local town = zone ~= nil and AudioMix.WIND.townZones[zone.id] == true
-			wind.Volume = AudioMix.CUES.WindLoop.volume * bedGain * (if town then AudioMix.WIND.townScale else 1)
+			wind.Volume = AudioMix.CUES.WindLoop.volume
+				* bedGain
+				* outdoors
+				* (if town then AudioMix.WIND.townScale else 1)
 		end
 		local night = globalBed("NightLoop")
 		if night then
-			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * (1 - light)
+			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * outdoors * (1 - light)
 		end
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = bedWeights[id] or 0

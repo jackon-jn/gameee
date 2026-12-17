@@ -5,10 +5,10 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
-local Funnel = require(ReplicatedStorage.Shared.FunnelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Funnel = require(script.Parent.Funnel)
 
 local PROMPT_RANGE = 24 -- studs from the altar part the server accepts a prompt use
 local USE_GAP = 1 -- seconds between two prompt uses per player

@@ -40,14 +40,14 @@ local function step()
 end
 
 -- Adds trauma (0..1), never above `cap` (default 1). With `at` and `range`, it fades to nothing at `range` studs from
--- the camera.
+-- the camera; the sqrt keeps the visible offset (trauma^2) falling off linearly, not as distance squared.
 function Feel.shake(amount: number, at: Vector3?, range: number?, cap: number?)
 	if at and range then
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
 		end
-		amount *= math.clamp(1 - (camera.CFrame.Position - at).Magnitude / range, 0, 1)
+		amount *= math.sqrt(math.clamp(1 - (camera.CFrame.Position - at).Magnitude / range, 0, 1))
 	end
 	if amount <= 0 or FeelConfig.SCALE <= 0 then
 		return

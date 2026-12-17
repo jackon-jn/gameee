@@ -26,7 +26,7 @@ local lastPos: Vector3? = nil
 local speed = 0
 local alpha = 0 -- this frame's easing toward the pose
 
-local watched: { [Model]: boolean } = {}
+local watched: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- destroyed bosses drop out
 
 -- Medium shake and hit-stop when the local player lands a hit on a boss near them, large when it dies nearby.
 local function watchBoss(model: Model)
