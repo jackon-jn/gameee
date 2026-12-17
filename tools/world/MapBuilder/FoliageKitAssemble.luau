@@ -51,9 +51,14 @@ local LOOKS: { [string]: Look } = {
 	Flower = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(200, 90, 130), solid = false },
 	Crimson = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(170, 30, 60), solid = false },
 	Violet = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(130, 60, 170), solid = false },
-	Glow = { mat = M.Neon, variant = "", color = Color3.fromRGB(120, 230, 200), solid = false },
+	Glow = {
+		mat = M.Neon,
+		variant = "",
+		color = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.GlowConfig:Clone()).SPIRIT_FLORA,
+		solid = false,
+	},
 }
--- lantern post cores burn warm (PBRMaterialRegistry.LOOKS.Firelight); the spirit flora keeps its cool glow
+-- lantern post cores burn warm (PBRMaterialRegistry.LOOKS.Firelight); the spirit flora keeps a dim teal glow
 local FIRE = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.PBRMaterialRegistry:Clone()).LOOKS.Firelight
 local FIRELIGHT: Look = { mat = M.Neon, variant = "", color = FIRE.color, solid = false }
 

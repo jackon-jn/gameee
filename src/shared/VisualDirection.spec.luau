@@ -6,6 +6,23 @@ return function()
 	local V = VisualDirection
 	assert(V.ENV_DIFFUSE > 0 and V.ENV_DIFFUSE <= 1, "diffuse scale in 0..1")
 	assert(V.ENV_SPECULAR > 0 and V.ENV_SPECULAR <= 1, "specular scale in 0..1")
+	assert(V.AMBIENT_SCALE > 0.3 and V.AMBIENT_SCALE <= 1, "ambient scale keeps some fill")
+	assert(V.SHADOW_SOFTNESS >= 0 and V.SHADOW_SOFTNESS <= 1, "shadow softness in 0..1")
+	assert(V.BLOOM.intensity >= 0 and V.BLOOM.intensity <= 0.5, "bloom stays subtle")
+	assert(V.BLOOM.threshold > 1 and V.BLOOM.size > 0 and V.BLOOM.size <= 56, "bloom threshold and size")
+	assert(V.SHADOW_MIN_SIZE > 0 and V.SHADOW_MIN_SIZE <= 8, "shadow size cut-off in range")
+	assert(#V.NO_SHADOW_GROUPS >= 1, "ground cover listed")
+	assert(#V.AMBER_FOLIAGE >= 2, "several foliage tones")
+	for i, col in V.AMBER_FOLIAGE do
+		assert(col.R > col.G and col.G > col.B and col.R / col.G < 1.4, `foliage tone {i} is ochre, not rust`)
+	end
+	assert(V.AMBER_SHADE > 0.4 and V.AMBER_SHADE < 1, "shade tone is darker")
+	for name, col in
+		{ terracotta = V.ROOF_TERRACOTTA, slate = V.ROOF_SLATE, tint = V.ROOF_TILE_TINT } :: { [string]: Color3 }
+	do
+		local hi, lo = math.max(col.R, col.G, col.B), math.min(col.R, col.G, col.B)
+		assert((hi - lo) / hi < 0.55, `{name} roof colour is muted`)
+	end
 	assert(V.GRADE_SATURATION >= -1 and V.GRADE_SATURATION < 0, "grade saturation is a mild desaturation")
 	assert(V.GRADE_CONTRAST > 0 and V.GRADE_CONTRAST <= 1, "grade contrast in 0..1")
 	local floor = V.AMBIENT_FLOOR

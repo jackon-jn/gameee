@@ -57,7 +57,8 @@ local GULLY = {
 local GULLY_R, POOL_R, CARVE_Y = 24, 32, 6 -- ball radius and centre height: floor at CARVE_Y - radius
 local WATER_TOP = -12
 local FALLS_X, CLIFF_Z = 400, 690
-local GOLD, CRYSTAL = Color3.fromRGB(255, 205, 90), Color3.fromRGB(110, 230, 255)
+local GOLD = Color3.fromRGB(255, 205, 90)
+local CRYSTAL: Color3 = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.GlowConfig:Clone()).RIFT_CRYSTAL
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 local terrainOnly = RaycastParams.new()

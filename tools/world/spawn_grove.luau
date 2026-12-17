@@ -772,10 +772,12 @@ function sections.CrownGlow(): string
 		return "crown glow: no WorldTree landmark"
 	end
 	assert(map.OpenWorld:GetAttribute("Owner") == "jackon-jn", "OpenWorld is not ours to change")
+	-- one gold per crown (GlowConfig.CROWN_TONES), so the far silhouette keeps its volume
+	local tones = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.GlowConfig:Clone()).CROWN_TONES
 	local n = 0
 	for _, p in tree:GetDescendants() do
 		if p:IsA("BasePart") and p.Name:find("LeafGold") then
-			p:SetAttribute("GlowColor", Color3.fromRGB(226, 214, 96))
+			p:SetAttribute("GlowColor", tones[string.match(p.Name, "^(WtCrown%u)") or ""] or tones.WtCrownC)
 			CS:AddTag(p, "FarGlow")
 			n += 1
 		end

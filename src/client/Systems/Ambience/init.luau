@@ -23,10 +23,12 @@ local Ambience = {}
 
 local localPlayer = game:GetService("Players").LocalPlayer
 local FLOOR = VisualDirection.AMBIENT_FLOOR
+local AMBIENT_SCALE = VisualDirection.AMBIENT_SCALE
 
--- Keeps shaded places (canopy undersides) from going black.
+-- Scales the palette fill down (full PBR sky lighting fills the shade) but keeps canopy undersides from going black.
 local function floorColor(c: Color3): Color3
-	return Color3.new(math.max(c.R, FLOOR.R), math.max(c.G, FLOOR.G), math.max(c.B, FLOOR.B))
+	local k = AMBIENT_SCALE
+	return Color3.new(math.max(c.R * k, FLOOR.R), math.max(c.G * k, FLOOR.G), math.max(c.B * k, FLOOR.B))
 end
 
 local BLEND_SECONDS = 6

@@ -3,11 +3,14 @@
 -- player walks up to the stone, gone once it is unlocked (the server's WaystonesUnlocked attribute lists the found ones).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 
 local BEAM_HEIGHT = { Overworld = 700, Underground = 140 }
-local BEAM_WIDTH = 5
-local BEAM_COLOR = Color3.fromRGB(150, 210, 255)
-local FAR_TRANSPARENCY = 0.55 -- seen from far away
+local BEAM_WIDTH = GlowConfig.WAYSTONE_BEAM.width
+local BEAM_COLOR = GlowConfig.WAYSTONE_BEAM.color
+local FAR_TRANSPARENCY = GlowConfig.WAYSTONE_BEAM.farTransparency -- seen from far away
 local FADE_FROM = 400 -- studs: the beam starts to fade here
 local FADE_TO = 60 -- studs: fully gone
 local STEP = 0.2 -- seconds between updates

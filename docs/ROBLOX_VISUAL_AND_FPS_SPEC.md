@@ -10,10 +10,11 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 ## Lighting and grade
 
-- `EnvironmentDiffuseScale` 0.35 and `EnvironmentSpecularScale` 0.65 (server `LightingSetup`). Less flat sky fill means shade reads as shade and the sun carries the picture.
+- `EnvironmentDiffuseScale` 1 and `EnvironmentSpecularScale` 1 (server `LightingSetup`), as the MaterialVariant docs advise for PBR: shade takes the sky's colour and wet stone, metal and leaves catch it. The palette `Ambient` and `OutdoorAmbient` are scaled by `AMBIENT_SCALE` 0.7 in client `Ambience` to make room for that sky fill, so shade still reads as shade.
+- `ShadowSoftness` 0.18 (`SHADOW_SOFTNESS`): crisp low-sun shadows. Bloom intensity 0.3, size 24, threshold 2.1 (`BLOOM`): only flames, night windows and the brightest sky bloom.
 - Colour grade: saturation -0.12 and contrast +0.18, added to every palette and mood by client `Ambience`. Muted colour with firm contrast is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
 - Ambient floor `AMBIENT_FLOOR` (a dark blue-grey): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
-- `Terrain.GrassLength` 0.65: shorter grass is cheaper to draw and less noisy.
+- `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
 
 ## Future lighting
 
@@ -30,6 +31,22 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 - Small non-colliding clutter (flowers, pebbles, grass tufts, twigs): `CastShadow` off and `CanQuery` off (and `CanCollide`, `CanTouch` off). They add no shadow cost and no raycast cost.
 - Tree canopies keep `CastShadow` on, on purpose: the dappled shade is a main part of the look. This is a deliberate deviation from the brief's "no shadows on foliage".
 - Invisible anchors (god-ray and mist parts) are Transparency 1 with all of the above off.
+- Shadow budget: any decoration whose largest side is under `SHADOW_MIN_SIZE` (4 studs) casts no shadow, and nothing in `NO_SHADOW_GROUPS` (`FoliageClusters`: ferns, grass, flower patches) does. `MapBuilder/Kit.finish` applies the size rule to new builds; `tools/world/visual_pass.luau` applied both to the place. Shadows are a second draw of every caster, so this is the biggest cheap saving.
+- Plain decoration (not collidable, no tags, no prompts, no gameplay attributes, no tagged ancestor) also gets `CanTouch` and `CanQuery` off and, for MeshParts, `CollisionFidelity` Box.
+
+## Glow rule
+
+Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow colour. By day, windows, lamps and the hub orbs are dark glass (`DAY_GLASS`); client `Ambience` turns them Neon in their `GlowColor` at dusk (`NightGlow`). Flames keep a small half-transparent Neon core (`FLAME_CORE`) inside the Fire and embers. Spirit flora, fairy petals and rift crystals use dim, desaturated glow colours, so the World Tree crown (`FarGlow`) and the braziers are the brightest things in view.
+
+## Measured budget (2026-12-17, spawn view, golden hour, SceneAnalysisService)
+
+| Graphics level | Before (draw calls / triangles) | After | Shadow pass before / after |
+|---|---|---|---|
+| 21 (max) | 6,863 / 8.57M | 6,438 / 7.02M | 2,447 / 6.38M -> 2,028 / 4.84M |
+| 8 | 1,367 / 2.07M | 1,227 / 1.74M | 289 / 0.61M -> 157 / 0.29M |
+| 4 (no shadows) | 988 / 1.41M | 986 / 1.41M | none |
+
+Graphics level 4 is still about 1,000 draw calls and 1.4M triangles, over the phone budget (about 500 and 500k). Hiding all `FoliageClusters` saves only 13 draw calls and 0.35M triangles there, so the next saving is in the opaque buildings and district meshes (`Houses`, `WestDistrict`), not foliage.
 
 ## Culling
 

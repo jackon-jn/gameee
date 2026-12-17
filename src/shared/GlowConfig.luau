@@ -1,0 +1,41 @@
+--!strict
+-- Restrained glow palette (pure data): what may glow, in which tone. Real flames glow day and night; windows and
+-- lamps are dark glass by day and warm amber at night (client Ambience, NightGlow tag); magic flora glows dimly.
+-- Read by client Waystones/Beams and by tools/world/visual_pass.luau (which writes the place).
+local GlowConfig = {}
+
+local function c(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+-- Daytime look of a NightGlow window or lamp: unlit dark glass, so nothing glows in the sun.
+GlowConfig.DAY_GLASS = { material = "Glass", color = c(52, 46, 40) } -- material: an Enum.Material name
+
+-- Night tones (GlowColor attribute). Deeper amber than the old pale yellow (255, 196, 110), so bloom stays small.
+GlowConfig.NIGHT_WINDOW = c(232, 160, 88)
+GlowConfig.NIGHT_LAMP = c(240, 168, 92)
+
+GlowConfig.FLAME = c(255, 150, 64) -- brazier, campfire and hearth flames (always Neon)
+-- the flame's Neon core sits half-transparent and small inside its bowl, so the Fire and embers carry the flame
+GlowConfig.FLAME_CORE = { transparency = 0.45, maxSize = 2 }
+GlowConfig.SPIRIT_FLORA = c(78, 160, 138) -- spirit-lantern flora: a dim teal glow, not mint neon
+GlowConfig.FAIRY_PETAL = c(92, 150, 176) -- fairy-ring petals
+GlowConfig.RIFT_CRYSTAL = c(104, 90, 150) -- the eastern rift silhouette, a teaser in the mist
+
+-- World Tree crowns (FarGlow): one gold per crown so the far silhouette keeps its volume instead of a flat cut-out.
+GlowConfig.CROWN_TONES = {
+	WtCrownA = c(240, 216, 104),
+	WtCrownB = c(196, 168, 64),
+	WtCrownC = c(228, 200, 90),
+	WtCrownD = c(180, 150, 56),
+	WtCrownE = c(214, 186, 78),
+} :: { [string]: Color3 }
+
+-- Beams over undiscovered waystones: a thin pale-gold shaft, faint from afar.
+GlowConfig.WAYSTONE_BEAM = {
+	color = c(255, 224, 170),
+	width = 2.5,
+	farTransparency = 0.78,
+}
+
+return GlowConfig
