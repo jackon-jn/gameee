@@ -536,10 +536,28 @@ Runs over every `Workspace.Map` area whose `Owner` is jackon-jn; safe to run aga
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
 
 - Moments: after the local player's boss or warden kill (`MemoryBook.Added` with a `boss:` or `mini:` id, so the first kill of each) or their own forge at `Forge.ANNOUNCE_RANK` or better (`Forge.Result` whose `userId` is theirs), a card shows for `DISPLAY_SECONDS` with Share (a screenshot through `CaptureService`, hidden card; gallery save if sharing fails) and Invite friends (`SocialService:PromptGameInvite`, only when `CanSendGameInviteAsync` says yes). One card at a time, `COOLDOWN` seconds apart, at most `MAX_PER_SESSION` a session; it sits bottom centre, `BOTTOM_OFFSET` px above the safe edge, clear of the minimap column, the thumbstick and the touch buttons. No new remotes.
-- Funnel (server, `AnalyticsService:LogOnboardingFunnelStepEvent`, once per player per session, pcall'd): 1 Joined (save loaded), 2 BloodlineRolled, 3 WindSlashLearned, 4 DummiesHit, 5 MountClaimed (the chapter 1 reward). The intro cutscene end is client-only, so it is not a step. Analytics calls do nothing in Studio.
+- Funnel (server, `AnalyticsService:LogOnboardingFunnelStepEvent`, once per player per session, pcall'd): 1 Joined (save loaded), 2 BloodlineRolled, 3 IntroFinished (the client fires `Funnel.IntroDone`, no payload, 1 a second; a step logs once, so a lying client gains nothing), 4 WindSlashLearned, 5 DummiesHit, 6 MountClaimed (the chapter 1 reward). Analytics calls do nothing in Studio.
 
 ### Feel (client `Feel`, numbers in `src/shared/FeelConfig.luau`, checked by `FeelConfig.spec`)
 
 - API: `Feel.shake(trauma, at?, range?, cap?)` adds decaying trauma (never above `cap`; `Feel.hit` caps at its tier so a flurry of hits does not stack) (shake = trauma^2 times `SHAKE.maxOffset`, plus roll), faded by distance from the camera when `at` and `range` are given; it binds a render step after the camera scripts only while trauma > 0. `Feel.hitstop(seconds, models)` sets the playing animation tracks of each model to speed 0 and restores them (overlapping calls extend; destroyed models are tolerated); input and physics are untouched. `Feel.hit(tier, at?, models?)` does both for a tier plus `Sounds.play("Hit", at)`.
 - Tiers (`TIERS`): small trauma 0.15 and no hit-stop; medium 0.35 and 0.05 s; large 0.8 and 0.12 s. `SCALE` (0..1) multiplies every shake, so a future "reduce shake" setting only sets it.
 - Called from: TrainingYard (medium, when a dummy loses health and the local character is within `HIT_RADIUS`), RoamingBoss (golem stomp shake plus `Rumble`; medium on golem or `MiniBoss` health drops near the local player; large at 0 health within `BOSS_DEATH_RADIUS`), Starfall impact and Forge Epic-or-better results (shake only). The Waystones ascent keeps its own cinematic shake. No new remotes: bosses are read from the replicated Humanoid health.
+
+## Overall fix (2026-12-17): respawn, omen, invites
+
+### Respawn at the nearest waystone (server `Waystones`)
+
+- On `Humanoid.Died` the server keeps where the character died. The next character, if the unlocked stone nearest that spot (`nearestUnlocked`, the hub stone counts) is not the hub stone, is moved to that stone's landing (the same ground ray and arrival spread as a trip), held anchored until `RequestStreamAroundAsync` returns, and gets `SpawnShield` for `Waystones.SHIELD` seconds and an `Arrive` burst. With no outer stone unlocked the character stays at the normal spawn. The client sends nothing.
+
+### Omen of the day (shared `OmenConfig`, server `Omen`, client `Banners`)
+
+- `OmenConfig.today(os.time())` picks one of `OMENS` per UTC day (the same on every server); the server sets the workspace attribute `Omen` to its id and moves it on at UTC midnight. Featured mini-boss: `RoamingMiniBoss` pays `GOLD_SCALE` x gold and `ITEM_SCALE` x items to everyone in loot range. Stars: the server `WorldClock` multiplies both rare-weather gaps by `STAR_GAP_SCALE`. The client shows the omen's toast after the intro and when it changes. Nothing is saved; no remotes.
+
+### Invites (shared `ReferralConfig`, server `Referral`, `PlayerData` messages)
+
+- Save key `Referral = { by, credited }` (owner `Referral`): `by` is the UserId of the friend whose invite brought this player (0: none), `credited` the UserIds (as strings) of the new players this player has been paid for, so a message delivered twice pays once.
+- The inviter is Roblox's `Player:GetJoinData().ReferredByPlayerId` only (whole, positive, not the player); `LaunchData` never counts, since anyone can write it into a join link.
+- The invited player is paid `ReferralConfig.GOLD` once: only in the save's first session (`PlayerData.isFirstSession`: ProfileStore `SessionLoadCount == 1`) and only while `by == 0`; `by` is written in the same save as the gold.
+- The inviter gets the same gold once for each such player, up to `CAP` players: at once when their save is loaded in the same server (and, once the new player's intro is over, they start `NEAR` studs beside the inviter, if the inviter stands on the open map and `Frontier.allows` that spot), otherwise through a ProfileStore message (`PlayerData.message(userId, { kind = "Referral", from })`), applied by the handler registered with `PlayerData.onMessage` when that save is next open; the message is removed in the same save as the gold.
+- `Referral.Paid` (to the client: `"Invited"` or `"Inviter"`, gold) shows a toast. The client sends nothing.

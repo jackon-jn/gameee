@@ -13,5 +13,6 @@ return function()
 	for n = 2, #StoryQuest.STEPS do
 		assert(ids[StoryQuest.STEPS[n].id], `story step {n} is in the funnel`)
 	end
-	assert(#FunnelConfig.STEPS == #StoryQuest.STEPS + 1, "join plus one per story step (bloodline shared)")
+	assert(ids.IntroDone, "the end of the intro is a step")
+	assert(#FunnelConfig.STEPS == #StoryQuest.STEPS + 2, "join, intro, and one per story step (bloodline shared)")
 end

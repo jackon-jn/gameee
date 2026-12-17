@@ -22,6 +22,7 @@ Contract.REMOTES = {
 	{ name = "Forge.Spark", direction = "toAll", payload = { "Instance", "string" } }, -- anvil, grade
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
+	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
@@ -47,6 +48,7 @@ Contract.REMOTES = {
 	{ name = "PlayerIsland.ShopUnlist", direction = "toServer", payload = { "number" } }, -- index
 	{ name = "PlayerIsland.ShopView", direction = "toClient", payload = { "number", "table" } }, -- owner, rows of {item, price, amount}
 	{ name = "PlayerIsland.Visit", direction = "toServer", payload = { "number" } }, -- user id
+	{ name = "Referral.Paid", direction = "toClient", payload = { "string", "number" } }, -- "Invited" | "Inviter", gold
 	{ name = "RoamingBoss.Stomp", direction = "toAll", payload = { "Vector3", "number" } }, -- centre, radius
 	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
 	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
@@ -72,6 +74,7 @@ Contract.SAVE = {
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
+	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
 	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
 	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },

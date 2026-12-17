@@ -47,7 +47,7 @@ AudioMix.CUES = {
 	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
 	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
 	WindGust = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
-	StoneCreak = { bus = "Ambience", volume = 0.12, jitter = 0.06 },
+	StoneCreak = { bus = "Ambience", volume = 0.4, jitter = 0.06 }, -- RMS 0.085 (the old wood creak was 0.306 at 0.12)
 	DistantHowl = { bus = "Ambience", volume = 0.15, jitter = 0.04 },
 } :: { [string]: Cue }
 

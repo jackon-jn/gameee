@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FunnelConfig = require(ReplicatedStorage.Shared.FunnelConfig)
+local Net = require(ReplicatedStorage.Shared.Net)
 
 local Funnel = {}
 
@@ -26,6 +27,22 @@ function Funnel.log(player: Player, id: string)
 			return
 		end
 	end
+end
+
+function Funnel.start()
+	-- The client says when its title screen and cinematic are over; a step is logged once, so a lie gains nothing. Only
+	-- after a bloodline is rolled (the title screen's Begin needs one). The IntroDone attribute is the server's copy,
+	-- for Referral; the client sets its own the same way.
+	Net.on("Funnel.IntroDone", {
+		check = function(player, ...)
+			local bloodline = player:GetAttribute("Bloodline")
+			return select("#", ...) == 0 and type(bloodline) == "string" and bloodline ~= ""
+		end,
+		perSecond = 1,
+	}, function(player)
+		player:SetAttribute("IntroDone", true)
+		Funnel.log(player, "IntroDone")
+	end)
 end
 
 return Funnel

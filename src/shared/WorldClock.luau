@@ -73,11 +73,13 @@ function WorldClock.elapsedFor(clockTime: number): number
 end
 
 -- The next non-Clear weather. `roll` returns a uniform number in [0, 1); `sinceRare` is the seconds
--- since the last rare weather (or server start) at the time the new weather would begin.
-function WorldClock.pickNext(roll: () -> number, sinceRare: number): WeatherId
+-- since the last rare weather (or server start) at the time the new weather would begin. `gapScale` (default 1)
+-- shortens both rare gaps, as the Stars omen does.
+function WorldClock.pickNext(roll: () -> number, sinceRare: number, gapScale: number?): WeatherId
+	local scale = gapScale or 1
 	if
-		sinceRare >= WorldClock.RARE_MAX_GAP
-		or (sinceRare >= WorldClock.RARE_MIN_GAP and roll() < WorldClock.RARE_CHANCE)
+		sinceRare >= WorldClock.RARE_MAX_GAP * scale
+		or (sinceRare >= WorldClock.RARE_MIN_GAP * scale and roll() < WorldClock.RARE_CHANCE)
 	then
 		return WorldClock.RARE
 	end

@@ -7,6 +7,7 @@ local FunnelConfig = {}
 FunnelConfig.STEPS = {
 	{ id = "Joined", name = "Joined" },
 	{ id = "Bloodline", name = "BloodlineRolled" },
+	{ id = "IntroDone", name = "IntroFinished" }, -- title screen and cinematic over (client says so)
 	{ id = "WindSlash", name = "WindSlashLearned" },
 	{ id = "Dummies", name = "DummiesHit" },
 	{ id = "Mount", name = "MountClaimed" }, -- last: the chapter 1 reward

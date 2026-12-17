@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Clock = require(ReplicatedStorage.Shared.WorldClock)
+local Omen = require(script.Parent.Omen)
 
 local ROD_TAG = "LightningRod"
 local ROD_LIFT = Vector3.new(0, 2, 0)
@@ -27,7 +28,7 @@ end
 -- Picks the next weather and when it begins, `from` being the moment the previous one ended.
 local function scheduleNext(from: number)
 	local beginAt = from + rng:NextNumber(Clock.GAP_MIN, Clock.GAP_MAX)
-	workspace:SetAttribute("NextWeather", Clock.pickNext(roll, beginAt - lastRare))
+	workspace:SetAttribute("NextWeather", Clock.pickNext(roll, beginAt - lastRare, Omen.starGapScale()))
 	workspace:SetAttribute("NextWeatherAt", beginAt)
 end
 
