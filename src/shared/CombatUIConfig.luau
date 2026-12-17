@@ -1,0 +1,49 @@
+--!strict
+-- Combat HUD layout data (pure): slot list, bookmark count, sizes for desktop and touch, metres per stud.
+local CombatUIConfig = {}
+
+export type Slot = { id: string, key: string, kind: string }
+
+-- Kinds: "attack", "move", "item", "ability", "ultimate".
+CombatUIConfig.SLOTS = {
+	{ id = "Attack", key = "LMB", kind = "attack" },
+	{ id = "Dash", key = "Shift", kind = "move" },
+	{ id = "Quick", key = "Z", kind = "item" },
+	{ id = "Ability1", key = "E", kind = "ability" },
+	{ id = "Ability2", key = "R", kind = "ability" },
+	{ id = "Ability3", key = "F", kind = "ability" },
+	{ id = "Ability4", key = "C", kind = "ability" },
+	{ id = "Ultimate", key = "Q", kind = "ultimate" },
+} :: { Slot }
+
+CombatUIConfig.BOOKMARKS = 4
+CombatUIConfig.METRES_PER_STUD = 0.28
+CombatUIConfig.STAMINA_HIDE_DELAY = 2 -- seconds a full stamina bar stays before it fades
+
+-- Pixel sizes at scale 1; the touch layout multiplies every size and offset by SCALE.touch.
+CombatUIConfig.SIZES = {
+	attack = 80,
+	ability = 44,
+	ultimate = 64,
+	small = 34, -- Dash and Quick item
+	bookmark = 44,
+	menu = 40,
+	vitalsWidth = 340,
+} :: { [string]: number }
+
+CombatUIConfig.SCALE = { desktop = 1, touch = 0.72 }
+
+-- Slot centre relative to the Attack centre at scale 1 (+x right, +y down): abilities on an arc, the ultimate
+-- outside it, Dash and Quick on a row under the arc.
+CombatUIConfig.OFFSETS = {
+	Attack = { x = 0, y = 0 },
+	Ability1 = { x = -92, y = 0 },
+	Ability2 = { x = -80, y = -46 },
+	Ability3 = { x = -46, y = -80 },
+	Ability4 = { x = 0, y = -92 },
+	Ultimate = { x = -113, y = -113 },
+	Dash = { x = -72, y = 36 },
+	Quick = { x = -122, y = 36 },
+} :: { [string]: { x: number, y: number } }
+
+return CombatUIConfig

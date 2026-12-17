@@ -13,6 +13,9 @@ local WARMUP = 10 -- seconds after join before frame times count (loading spikes
 
 local Quality = {}
 
+local manual = false -- true after the player picks a tier by hand: the frame-time stepping stops
+local cycleHook: (() -> string)? = nil
+
 local function startingIndex(): number
 	local ok, level = pcall(function()
 		return UserSettings().GameSettings.SavedQualityLevel.Value
@@ -22,6 +25,11 @@ local function startingIndex(): number
 		return 1
 	end
 	return if level >= 4 then 2 else 3
+end
+
+-- Steps the tier for the settings button; returns the new setting's name ("Auto" or a tier).
+function Quality.cycle(): string
+	return if cycleHook then cycleHook() else "Auto"
 end
 
 function Quality.start()
@@ -41,13 +49,25 @@ function Quality.start()
 		dof.Enabled = VisualDirection.TIERS[name].dof
 	end
 	apply()
+	cycleHook = function(): string
+		-- Auto -> Ultra -> Balanced -> Performance -> Auto
+		if not manual then
+			manual, index = true, 1
+		elseif index < #VisualDirection.TIER_ORDER then
+			index += 1
+		else
+			manual = false
+		end
+		apply()
+		return if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+	end
 
 	local elapsed, sum, count = 0, 0, 0
 	local slow, fast = 0, 0 -- consecutive whole seconds the mean frame time was over / under its limit
 	local dropped: { [number]: boolean } = {} -- tiers this machine could not hold; never climbed back to (no ping-pong)
 	RunService.RenderStepped:Connect(function(dt: number)
 		elapsed += dt
-		if elapsed < WARMUP then
+		if elapsed < WARMUP or manual then
 			return
 		end
 		sum += dt

@@ -1,5 +1,5 @@
 --!strict
--- Top-centre toasts, plus a top-right chip with time of day, weather and the next-weather countdown.
+-- Top-centre toasts (below the story tracker), plus a top-right chip with time of day, weather and the next-weather countdown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,6 +15,7 @@ local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
+local SHORT_SCREEN = 320 -- screen height under the topbar below which the chip shrinks to one line
 
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
@@ -29,7 +30,7 @@ local function ensureGui(): (ScreenGui, Frame)
 	list.Name = "Toasts"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, 8)
+	list.Position = UDim2.new(0.5, 0, 0, 98) -- below the tracker and the time chip (16 + 76 px), which narrow screens overlap
 	list.Size = UDim2.fromScale(0.5, 0.5)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -233,7 +234,7 @@ local function buildChip(): (TextLabel, TextLabel, TextLabel)
 	local screen = ensureGui()
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -8, 0, 8)
+	chip.Position = UDim2.new(1, -8, 0, 16) -- clear of the StoryQuest tracker's bottom on narrow screens
 	chip.Size = UDim2.fromOffset(240, 76)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -249,7 +250,19 @@ local function buildChip(): (TextLabel, TextLabel, TextLabel)
 		label.LayoutOrder = order
 		return label
 	end
-	return row("", 16, Theme.PARCHMENT, 1), row("", 16, Theme.TEXT, 2), row("", 16, Theme.GOLD, 3)
+	local timeRow, weatherRow, nextRow =
+		row("", 16, Theme.PARCHMENT, 1), row("", 16, Theme.TEXT, 2), row("", 16, Theme.GOLD, 3)
+	-- shortcut: short phones get one line (time and weather, no forecast): the CombatHud touch cluster reaches 227 px up
+	-- from the bottom there; give the forecast a slot when the HUD gets a drawer
+	local function fit()
+		local short = screen.AbsoluteSize.Y < SHORT_SCREEN
+		chip.Size = UDim2.fromOffset(240, if short then 28 else 76)
+		weatherRow.Visible = not short
+		nextRow.Visible = not short
+	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return timeRow, weatherRow, nextRow
 end
 
 -- Toast for a weather that is active now or has just begun.
@@ -351,6 +364,7 @@ function Banners.start()
 			local hours = math.floor(clockTime)
 			local minutes = math.floor((clockTime - hours) * 60)
 			timeLabel.Text = string.format("%s  %02d:%02d", phaseName(clockTime, isNight), hours, minutes)
+				.. if weatherLabel.Visible then "" else "  ·  " .. weatherName(currentWeather())
 			if wasNight ~= nil and wasNight ~= isNight and not quiet() then
 				if isNight then
 					announceNight()
@@ -369,7 +383,7 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= ""
+		nextLabel.Visible = nextLabel.Text ~= "" and weatherLabel.Visible -- the one-line chip hides both
 	end)
 end
 

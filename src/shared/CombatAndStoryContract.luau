@@ -87,6 +87,8 @@ Contract.HOOKS = {
 		"inkDropped",
 		"inkLost",
 		"inkRecovered",
+		"meadowEdge",
+		"meadowgate",
 		"seal",
 		"wardenFell",
 		"way",

@@ -1,6 +1,6 @@
 --!strict
 -- Hub safe zone: characters run at 24 studs/s while inside the hub square (bounds from HubLayout), 16 outside.
--- The server sets WalkSpeed; no remotes, nothing for the client to send.
+-- The server sets WalkSpeed and the Humanoid attribute BaseSpeed (the client Movement system multiplies it when sprinting); no remotes, nothing for the client to send.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -27,6 +27,9 @@ function HubSafeZone.start()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if root and hum and root:IsA("BasePart") then
 				local speed = speedAt(root.Position)
+				if hum:GetAttribute("BaseSpeed") ~= speed then
+					hum:SetAttribute("BaseSpeed", speed)
+				end
 				if hum.WalkSpeed ~= speed then
 					hum.WalkSpeed = speed
 				end

@@ -21,7 +21,7 @@ StoryQuest.STEPS = {
 	{
 		id = "WindSlash",
 		title = "Learn Wind Slash",
-		hint = "Speak to the Wind Shrine in the training yard.",
+		hint = "Find the Wind Shrine behind Crystal Falls.",
 		gold = 25,
 	},
 	{ id = "Dummies", title = "Test your edge", hint = "Strike the training dummies 3 times.", gold = 40 },

@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -27,7 +28,6 @@ local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
-local TOAST_HOLD = 3.5
 
 local MemoryBook = {}
 
@@ -52,8 +52,6 @@ local rowLabels: { TextLabel } = {}
 local prevButton: TextButton? = nil
 local nextButton: TextButton? = nil
 local closeContext: InputContext? = nil
-local toastLabel: TextLabel? = nil
-local toastTicket = 0
 local closeButton: TextButton? = nil
 
 -- Raises the smallest size a Theme label may shrink to, so scaled text stays readable on phones.
@@ -347,35 +345,6 @@ function MemoryBook.setOpen(open: boolean)
 	end
 end
 
-local function toast(line: string)
-	if not toastLabel then
-		local screen = Theme.screen("MemoryBookToast", 6)
-		screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-		local label = Theme.label(
-			screen,
-			"",
-			{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
-		)
-		label.AnchorPoint = Vector2.new(0.5, 0)
-		label.Position = UDim2.fromScale(0.5, 0.02)
-		label.Size = UDim2.fromScale(0.7, 0.1)
-		label.TextScaled = true
-		minText(label, 12)
-		label.TextTransparency = 1
-		toastLabel = label
-	end
-	local label = toastLabel :: TextLabel
-	toastTicket += 1
-	local ticket = toastTicket
-	label.Text = "The Memory Book remembers: " .. line
-	label.TextTransparency = 0.05
-	task.delay(TOAST_HOLD, function()
-		if ticket == toastTicket then
-			TweenService:Create(label, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
-		end
-	end)
-end
-
 local function makeInput()
 	local context = Instance.new("InputContext")
 	context.Name = "MemoryBookOpen"
@@ -425,6 +394,7 @@ local function makeButton()
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- left of the Map button on desktop and on touch
+		button.Visible = touch -- desktop opens it from the CombatHud system menu (T), clear of the skill cluster
 		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
 		button.Text = if touch then "Book" else "Book (T)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
@@ -466,7 +436,7 @@ function MemoryBook.start()
 		local entry = { id = id, at = at, note = if type(note) == "string" then note else "" }
 		table.insert(entries, entry)
 		local _, line = Book.page(entry)
-		toast(line)
+		Banners.toast("The Memory Book remembers", line) -- the shared top-centre list, clear of the tracker
 		rebuildPages()
 		if isOpen then
 			render()
@@ -494,6 +464,10 @@ function MemoryBook.start()
 			end
 		end
 	end)
+end
+
+function MemoryBook.toggle()
+	MemoryBook.setOpen(not isOpen)
 end
 
 return MemoryBook

@@ -292,6 +292,8 @@ W.ROADS = {
 export type WaystoneSite = { id: string, label: string, at: Vector2, layer: string }
 W.WAYSTONES = {
 	{ id = "Hub", label = "Aevrathos Spawn", at = V2(0, 0), layer = "Overworld" },
+	-- the first stone, on the meadow lip below the spawn terrace; unlocking it reveals the three roads (VistaLandmark)
+	{ id = "Meadowgate", label = "Meadowgate", at = V2(470, 480), layer = "Overworld" },
 	-- field camp beside the south road (road 4) at its turn, the Golem's southern loop in view
 	{ id = "DawnCamp", label = "Dawn Meadow Camp", at = V2(-70, 790), layer = "Overworld" },
 	{ id = "HilltopShrine", label = "Hilltop Shrine", at = P.hilltopShrine, layer = "Overworld" },

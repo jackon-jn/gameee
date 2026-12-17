@@ -4,8 +4,10 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Intro = {}
@@ -20,11 +22,12 @@ local ANVIL_SECONDS = 2.2
 local ANVIL_OFFSET = Vector3.new(7, 6, 9) -- camera position relative to the anvil
 local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 100 away)
 local ANVIL_REACHED = 12 -- studs from a ForgeAnvil; there the anvil's own prompt takes over from the hint
--- Handover on a hub pad: look up past the grimoire so the arches and the Book above the dais are in frame. Custom
--- puts the camera at focus - look * zoom, so a longer zoom at this pitch would sink it under the plaza.
+-- Handover on a hub pad: face the south-east vista (Meadowgate Waystone, cathedral and world tree beyond), nearly level
+-- over the town rim. Custom puts the camera at focus - look * zoom.
 local HANDOVER_ZOOM = 10
-local HUB_AIM_LIFT = Vector3.new(0, 6, 0) -- above the hub Waystone (grimoire)
-local HUB_AIM_RANGE = 120 -- studs from the hub Waystone; closer than this the handover looks at it
+local VISTA_STONE = "Meadowgate" -- WorldLayout.WAYSTONES id the first view faces
+local VISTA_PITCH = math.rad(3) -- just below level: the town rim, world tree and eastern rifts fill the frame
+local HUB_AIM_RANGE = 120 -- studs from the hub Waystone; closer than this the handover faces the vista
 
 local function findSteps(): { [number]: BasePart }?
 	local steps: { [number]: BasePart } = {}
@@ -205,18 +208,21 @@ local function run()
 		end
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
-			-- Custom keeps the current look direction: on a hub pad, face the grimoire (Book above it), not the anvil.
+			-- Custom keeps the current look direction: on a hub pad, face the vista (and turn the body to it), not the anvil.
 			local focus = root.Position + Vector3.new(0, 1.5, 0)
 			local look = root.CFrame.LookVector
+			local vista: Vector2? = nil
+			for _, entry in WorldLayout.WAYSTONES do
+				if entry.id == VISTA_STONE then
+					vista = entry.at
+				end
+			end
 			for _, stone in CollectionService:GetTagged("Waystone") do
 				local flat = if stone:IsA("BasePart") then (stone.Position - focus) * Vector3.new(1, 0, 1) else nil
-				if
-					flat
-					and stone:GetAttribute("Hub") == true
-					and flat.Magnitude > 1
-					and flat.Magnitude < HUB_AIM_RANGE
-				then
-					look = (stone.Position + HUB_AIM_LIFT - focus).Unit
+				if vista and flat and stone:GetAttribute("Hub") == true and flat.Magnitude < HUB_AIM_RANGE then
+					local toVista = Vector3.new(vista.X - focus.X, 0, vista.Y - focus.Z).Unit
+					look = toVista * math.cos(VISTA_PITCH) - Vector3.yAxis * math.sin(VISTA_PITCH)
+					root.CFrame = CFrame.lookAt(root.Position, root.Position + toVista)
 				end
 			end
 			camera.CFrame = CFrame.lookAt(focus - look * HANDOVER_ZOOM, focus)
@@ -241,7 +247,9 @@ local function showHint()
 	local screen = Theme.screen("ForgeHint", 10)
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	panel.Position = UDim2.new(0.5, 0, 1, -84) -- above the touch button row (Theme.touchRowPosition)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	-- above the CombatHud Vitals bar, which touch lifts over its button row; lower on desktop to clear the skill cluster
+	panel.Position = UDim2.new(0.5, 0, 1, if touch then -130 else -84)
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,

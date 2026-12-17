@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Frontier)
+local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 
 local SEAL_GROUP = "FrontierSeal"
 local DEV_GROUP = "DevCharacter"
@@ -143,6 +144,8 @@ function Frontier.allows(player: Player, position: Vector3): boolean
 end
 
 function Frontier.start()
+	workspace:SetAttribute("EraWeek", Rules.CURRENT_WEEK)
+	workspace:SetAttribute("CyberisationRate", WorldEraConfig.rateFor(Rules.CURRENT_WEEK))
 	Net.declare("Frontier.Blocked")
 	PhysicsService:RegisterCollisionGroup(SEAL_GROUP)
 	PhysicsService:RegisterCollisionGroup(DEV_GROUP)

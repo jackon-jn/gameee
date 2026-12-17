@@ -122,7 +122,7 @@ H.SOUTH_GATE = V2(0, 520)
 -- Story path (StoryQuest, GuidingLight): bloodline shrine -> wind shrine -> dummies -> west mount stable.
 H.STORY = {
 	H.BLOODLINE_SHRINE.c,
-	H.TRAINING_YARD.windShrine,
+	V2(400, 662), -- the Wind Slash shrine on the ledge behind Crystal Falls, past Meadowgate (tools/world/vista_hook.luau)
 	H.TRAINING_YARD.dummies[2],
 	V2(-372, 54), -- in front of the stable door
 }
