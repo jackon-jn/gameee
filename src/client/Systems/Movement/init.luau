@@ -56,6 +56,9 @@ local function spend(cost: number)
 end
 
 local function shiftPressed()
+	if not player:GetAttribute("IntroDone") then -- no dash or sprint under the title screen or the cinematic
+		return
+	end
 	shiftDown, shiftDownAt = true, os.clock()
 end
 

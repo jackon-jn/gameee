@@ -21,7 +21,6 @@ return function()
 		Bloodlines.pick(0, nil) == "Emberblood" and Bloodlines.pick(0.9999, nil) == "Sunforged",
 		"roll maps to the list"
 	)
-	assert(Bloodlines.cooldownLeft(0, 1000) == 0, "first roll is free")
-	assert(Bloodlines.cooldownLeft(1000, 1000 + Bloodlines.REROLL_COOLDOWN) == 0, "free after the cooldown")
-	assert(Bloodlines.cooldownLeft(1000, 1100) == Bloodlines.REROLL_COOLDOWN - 100, "time left")
+	local cost = Bloodlines.REROLL_COST
+	assert(cost > 0 and cost % 1 == 0, "a reroll costs a whole number of gold (Inventory.spendGold refuses others)")
 end

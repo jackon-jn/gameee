@@ -112,7 +112,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	local lastSwipe = -math.huge
 	local heading = 0
 	local clock = 0
-	while not died do
+	while not died and humanoid.Health > 0 do -- anchored bodies never fire Died, so poll Health too
 		local dt = RunService.Heartbeat:Wait()
 		clock += dt
 		local pos = root.Position

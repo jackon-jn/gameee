@@ -10,8 +10,9 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
-	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- seconds left
+	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
+	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },

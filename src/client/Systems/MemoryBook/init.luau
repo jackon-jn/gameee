@@ -3,6 +3,7 @@
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
 -- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -360,7 +361,9 @@ local function makeInput()
 	end
 	context.Parent = ReplicatedStorage
 	open.Pressed:Connect(function()
-		MemoryBook.setOpen(not isOpen)
+		if Players.LocalPlayer:GetAttribute("IntroDone") then -- not over the title screen or the cinematic
+			MemoryBook.setOpen(not isOpen)
+		end
 	end)
 
 	local shutContext = Instance.new("InputContext")

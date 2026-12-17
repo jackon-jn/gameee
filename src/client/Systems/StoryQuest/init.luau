@@ -197,7 +197,12 @@ function StoryQuest.start()
 	Net.onClient("StoryQuest.Done", function(n: any, gold: any)
 		local data = if type(n) == "number" then Quest.STEPS[n] else nil
 		if data and type(gold) == "number" then
-			Banners.chapter(`Chapter {n} complete`, `{data.title}  +{gold} gold`)
+			task.spawn(function() -- step 1 completes under the title screen, which hides every other gui
+				while not player:GetAttribute("IntroDone") do
+					player:GetAttributeChangedSignal("IntroDone"):Wait()
+				end
+				Banners.chapter(`Chapter {n} complete`, `{data.title}  +{gold} gold`)
+			end)
 		end
 	end)
 end
