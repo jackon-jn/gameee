@@ -107,7 +107,7 @@ All 15 were made with Studio's `generate_material` (prompts asked for "plain, no
 
 | Variant | BaseMaterial | Use | Verdict on the sample board |
 |---|---|---|---|
-| Aev_CarvedStone | Limestone | walls, steps; also plaza flagstones (suffix Paving, tint 215,205,190) | good |
+| Aev_CarvedStone | Limestone | walls, steps (plaza flagstones moved to Pbr_Flagstone, see §11) | good |
 | Aev_IvoryStone | Limestone | gazebo, book tower (suffix WhiteStone) | acceptable: reads as grey brick |
 | Aev_WeatheredStone | Slate | foundations, ruins (DarkStone) | good, mossy |
 | Aev_CobblePaving | Cobblestone | roads (Cobble), StudsPerTile 18 on all four variants | good after SPT 18 (at 10 it read as small tiles); cold, tint 225,210,190 |
@@ -120,9 +120,23 @@ All 15 were made with Studio's `generate_material` (prompts asked for "plain, no
 | Aev_GoldTrim | Metal | trim under 10% of a piece | good |
 | Aev_IronPlain | Metal | anvil, straps, hinges | good |
 | Aev_BlueCloth | Fabric | banners, awnings (ClothBlue) | acceptable: bright, tinted darker |
-| Aev_RuneStone | Slate | pads and waystone faces only, at most about 2% of a frame | very saturated cyan |
+| Aev_RuneStone | Slate | retired from the map 2026-12-17 (see §11) | very saturated cyan: read as loud neon bands |
 | Aev_MagicalCrystal | Glacier | crystal grove only | busy cyan facets |
 
 Rejected and regenerated as plain versions: Aev_RoyalBlueFabric (yellow lattice) -> Aev_BlueCloth, Aev_Iron (decorative swirls) -> Aev_IronPlain, Aev_AntiqueGold (floral relief) -> Aev_GoldTrim, Aev_DirtPath (too orange) -> Aev_PathEarth. The rejected folders were deleted. No ancient-paper variant was made: the book uses SmoothPlastic (suffix Paper).
 
 Not verified yet: the §9 checks at 10/40/120 studs under golden-hour lighting, the texture size `generate_material` produces, and mobile memory. The tints in `aev_materials.luau` are first guesses to be judged on the real kit meshes.
+
+## 11. Matte stone pass (2026-12-17)
+
+The cyan rune-texture bands, pads and trims (Aev_RuneStone, Aev_CelestialRunestone and cyan Neon runes) read as cheap, noisy neon strips. They are gone from every Map area we own. Floors, kerbs, pads and trims now take matte looks from `src/shared/PBRMaterialRegistry.luau`, applied by `tools/world/matte_stone.luau` (details in `docs/spec/HUB.md`).
+
+| Variant | BaseMaterial | Maps (CC0) | Studs per tile | Use |
+|---|---|---|---|---|
+| Pbr_Flagstone | Slate | old_stone_wall | 32 | plaza, yards, wall walks, decks |
+| Pbr_MossCobble | Cobblestone | mossy_cobblestone | 12 | avenues, ramps, roads |
+| Pbr_KerbSetts | Cobblestone | mossy_cobblestone | 6 | curved kerb bands, spawn pads |
+| Pbr_DarkAshlar | Granite | volcanic_rock_tiles | 8 | pad rings, obelisks, pedestals |
+| Pbr_InlayGold | Metal | Metal008 | 4 | thin carved inlay lines only |
+
+Rules: stone looks stay desaturated (the spec checks saturation under 0.4); only `Firelight` may be Neon, for flame sources; rune detail is matte `InlayTeal`, never lit. Tried and rejected: slate_floor (navy and glossy on the plaza), slate_floor_03 (reddish brown), a normal map without a colour map (flat white plaster), a 36-stud gold disc in the gazebo (read as a glowing pool).

@@ -12,14 +12,21 @@ local function look(material: Enum.Material, variant: string?, color: Color3): L
 	return { material = material, variant = variant, color = color }
 end
 
+-- matte stone, inlay and firelight looks (ReplicatedStorage.Shared.PBRMaterialRegistry)
+local Registry: any = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.PBRMaterialRegistry:Clone())
+local function pbr(name: string): Look
+	local l = Registry.LOOKS[name]
+	return look((M :: any)[l.material], l.variant, l.color)
+end
+
 local LOOKS: { [string]: Look } = {
 	-- stone
 	Stone = look(M.Limestone, "Aev_CarvedStone", C(236, 228, 214)), -- hand-cut walls, steps
-	Paving = look(M.Limestone, "Aev_CarvedStone", C(215, 205, 190)), -- plaza flagstones
-	Cobble = look(M.Cobblestone, "Aev_CobblePaving", C(225, 210, 190)), -- roads (variant SPT 18)
+	Paving = pbr("Flagstone"), -- plaza, yards and wall walks: large matte flagstones
+	Cobble = pbr("Cobble"), -- roads: mossy setts
 	DarkStone = look(M.Slate, "Aev_WeatheredStone", C(205, 205, 198)), -- foundations, ruins, mossy
 	WhiteStone = look(M.Limestone, "Aev_IvoryStone", C(248, 244, 232)), -- gazebo, book tower
-	Rune = look(M.Slate, "Aev_RuneStone", C(255, 255, 255)), -- accent only: pads, waystone faces
+	Rune = pbr(Registry.RUNE_DEFAULT), -- old rune accents; Kit.apply picks the look by part name (RUNE_PARTS)
 	Crystal = look(M.Glacier, "Aev_MagicalCrystal", C(255, 255, 255)), -- crystal grove only
 	Marble = look(M.Marble, nil, C(238, 232, 218)), -- smooth ivory columns and trims (IvoryStone reads as bricks)
 	-- houses
@@ -55,5 +62,9 @@ local LOOKS: { [string]: Look } = {
 	Lava = look(M.Neon, nil, C(255, 100, 30)),
 	Paper = look(M.SmoothPlastic, nil, C(245, 236, 212)),
 }
+for name in Registry.LOOKS do
+	LOOKS[name] = pbr(name)
+end
+LOOKS.RUNE_PARTS = Registry.RUNE_PARTS :: any -- read by Kit.apply
 
 return LOOKS

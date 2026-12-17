@@ -68,3 +68,16 @@ Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFlo
 - Stable yard: two warhorses (`CreatureHorseA`/`B`) drink at the trough; the four rune-stag statues stay. Every yard piece sits on the ground.
 - Dawn Meadow Camp: a field waystone (`DawnCamp`) beside the south road's bend at (-70, 1180) with a campfire and a grazing spirit stag; the golem's southern loop passes within view. Every world waystone now uses the rune obelisk mesh; a hidden part keeps the `Waystone` tag.
 - Creature kit (`tools/blender_creature_kit.py`): Sentinel Knight 85055713906628 and Obsidian Drake 83178149316680, assembled into `ServerStorage.HubHeroKit` as `CreatureKnight*` and `CreatureDrake*`. Every mesh is under 10,000 triangles (largest 8,000); the whole knight is 61,788 and the drake 81,210. They have no rig or AI yet.
+
+## Matte stone pass (2026-12-17)
+
+- No glowing or cyan rune texture on floors, kerbs, pads or trims. Walkway, plaza, pad and trim looks come from `src/shared/PBRMaterialRegistry.luau` (pure data, checked by its `.spec`): five `Pbr_` MaterialVariants on CC0 photo maps (see `docs/CREDITS.md`) and the looks built on them.
+  - `Flagstone` (Slate, old_stone_wall, 32 studs per tile): plaza, forecourt, yards, wall walks, gazebo deck, shop paving.
+  - `Cobble` (mossy setts, 12 studs per tile): avenues, ramps, roads. `Kerb` (the same setts at 6 studs per tile, darker): the two curved bands round the plaza and the six spawn pads.
+  - `DarkAshlar` (Granite, volcanic_rock_tiles): pad rings, obelisks, pedestals, the 36-stud disc inside the gazebo colonnade.
+  - `InlayGold` (tarnished Metal008): thin carved lines only (pad cores, rune marks, door sigils, one 0.35-stud line down each kerb segment in `Streets.KerbInlay`, no collision, no shadow).
+  - `InlayTeal` (matte Slate, never Neon): carved rune details on meshes and the gazebo rune rings.
+  - `Firelight` (Neon, warm): the only look allowed to glow, for lantern cores. Braziers and torches keep their flame. Spirit flora, rift seals, portals and abyss crystals keep their own glow.
+- Part-space tiling: every `Pbr_` variant uses `StudsPerTile` with the Organic pattern (Regular for ashlar), so curved kerbs and rings tile in world studs and never stretch along a curve.
+- `tools/world/matte_stone.luau` (Edit, through Studio MCP) applies the registry to every Map area whose `Owner` is ours: it makes or retunes the variants in MaterialService and rebuilds `Streets.KerbInlay`. Each changed part keeps attribute `PbrOrig` (`Material|Variant|r,g,b`, its look before the pass) and `PbrLook` (its registry look). A second run retunes from the registry; `MODE = "Revert"` restores `PbrOrig`. Run it again after any MapBuilder or kit rebuild. To give a part a different look, clear its `PbrLook` first: the stored look wins.
+- The MapBuilder looks (`aev_materials.luau`: `Paving`, `Cobble`, `Rune`; `Kit.apply` picks a rune part's look by name from `RUNE_PARTS`; `HubGround` lays the kerb inlays; `HubCentre` uses `DarkAshlar` for the deck disc and `Kerb` for spawn pads) read the same registry, so a rebuild comes out matte without the tool.
