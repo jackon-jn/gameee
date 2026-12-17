@@ -144,9 +144,10 @@ for _, area in AREAS do
 				d.MaterialVariant = look.variant or ""
 				d.Color = look.color
 				counts[name] = (counts[name] or 0) + 1
-				if name == "Kerb" and d.Name == "RuneRing" then
-					table.insert(kerbs, d)
-				end
+			end
+			-- after the swap, so kerbs a MapBuilder rebuild already laid as setts (no PbrLook) get their inlay too
+			if d.Name == "RuneRing" and d.MaterialVariant == Registry.LOOKS.Kerb.variant then
+				table.insert(kerbs, d)
 			end
 		end
 	end

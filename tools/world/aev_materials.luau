@@ -65,6 +65,5 @@ local LOOKS: { [string]: Look } = {
 for name in Registry.LOOKS do
 	LOOKS[name] = pbr(name)
 end
-LOOKS.RUNE_PARTS = Registry.RUNE_PARTS :: any -- read by Kit.apply
 
 return LOOKS

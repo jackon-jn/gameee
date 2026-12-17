@@ -45,6 +45,8 @@ function Kit.shared(name: string): any
 	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared[name]:Clone())
 end
 
+local RUNE_PARTS: { [string]: string } = Kit.shared("PBRMaterialRegistry").RUNE_PARTS -- part name -> look for "Rune" parts
+
 -- Workspace.Map.<area>, created with its Owner attribute if missing.
 function Kit.area(name: string, owner: string): Folder
 	local map: Instance? = workspace:FindFirstChild("Map")
@@ -105,7 +107,7 @@ end
 
 function Kit.apply(part: BasePart, lookName: string)
 	if lookName == "Rune" then
-		lookName = LOOKS.RUNE_PARTS[part.Name] or lookName -- kerbs, decks and pads each take their own stone
+		lookName = RUNE_PARTS[part.Name] or lookName -- kerbs, decks and pads each take their own stone
 	end
 	local look = LOOKS[lookName]
 	assert(look, `Kit: unknown look {lookName}`)
