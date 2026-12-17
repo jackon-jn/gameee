@@ -6,7 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local FeelConfig = require(ReplicatedStorage.Shared.FeelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Feel = require(script.Parent.Parent.Feel)
 local Theme = require(script.Parent.Parent.Theme)
 
 local TrainingYard = {}
@@ -165,6 +167,16 @@ local function setup(dummy: Instance)
 		if drop > MIN_DAMAGE then
 			local jitter = Vector3.new((math.random() - 0.5) * 2, 1.5, 0)
 			floatText(head, tostring(math.round(drop)), Theme.TEXT, 3, 0.8, jitter)
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if
+				character
+				and root
+				and root:IsA("BasePart")
+				and (root.Position - head.Position).Magnitude <= FeelConfig.HIT_RADIUS
+			then
+				Feel.hit("medium", head.Position, { dummy, character })
+			end
 		end
 	end)
 

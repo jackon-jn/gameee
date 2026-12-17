@@ -4,11 +4,11 @@ local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Feel = require(script.Parent.Parent.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -16,8 +16,7 @@ local VIOLET = Color3.fromRGB(196, 170, 255)
 local BEAM_HEIGHT = 400
 local SKY_OFFSET = Vector3.new(160, 320, 90) -- where the streak starts, relative to the landing
 local SHAKE_RANGE = 60
-local SHAKE_SECONDS = 0.3
-local SHAKE_SIZE = 0.6
+local SHAKE_TRAUMA = 0.75 -- was a +-0.6 stud random jolt for 0.3 s; trauma^2 * maxOffset 1.1 = 0.62 studs
 
 local player = Players.LocalPlayer
 
@@ -31,30 +30,6 @@ local function effectPart(position: Vector3, size: Vector3): Part
 	part.Size = size
 	part.Position = position
 	return part
-end
-
-local function shake(position: Vector3)
-	local camera = workspace.CurrentCamera
-	if not camera or (camera.CFrame.Position - position).Magnitude > SHAKE_RANGE then
-		return
-	end
-	local started = os.clock()
-	local rng = Random.new()
-	RunService:BindToRenderStep("StarfallShake", Enum.RenderPriority.Camera.Value + 1, function()
-		local left = 1 - (os.clock() - started) / SHAKE_SECONDS
-		if left <= 0 then
-			RunService:UnbindFromRenderStep("StarfallShake")
-			return
-		end
-		local cam = workspace.CurrentCamera
-		if cam then
-			cam.CFrame *= CFrame.new(
-				rng:NextNumber(-1, 1) * SHAKE_SIZE * left,
-				rng:NextNumber(-1, 1) * SHAKE_SIZE * left,
-				0
-			)
-		end
-	end)
 end
 
 local function impact(position: Vector3)
@@ -79,7 +54,7 @@ local function impact(position: Vector3)
 	TweenService:Create(light, TweenInfo.new(0.9), { Brightness = 0 }):Play()
 	Debris:AddItem(spot, 2)
 	Sounds.play("StarImpact", position)
-	shake(position)
+	Feel.shake(SHAKE_TRAUMA, position, SHAKE_RANGE)
 end
 
 local function onFall(position: Vector3, landsAt: number, label: string)

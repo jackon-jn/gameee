@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
+local Funnel = require(ReplicatedStorage.Shared.FunnelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -48,6 +49,7 @@ local function roll(player: Player, data: any)
 	data.Bloodline.id = id
 	data.Bloodline.at = os.time()
 	Net.fire("Bloodline.Revealed", player, id, current == nil)
+	Funnel.log(player, "Bloodline") -- logged once per player per session
 	announce(player, id)
 end
 

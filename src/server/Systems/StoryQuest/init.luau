@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Funnel = require(ReplicatedStorage.Shared.FunnelConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.StoryQuest)
@@ -49,6 +50,9 @@ local function complete(player: Player, n: number): boolean
 	Inventory.addGold(player, gold)
 	publish(player)
 	Net.fire("StoryQuest.Done", player, n, gold)
+	if n >= 2 then -- step 1 is the bloodline roll, logged by Bloodline
+		Funnel.log(player, Rules.STEPS[n].id)
+	end
 	return true
 end
 
@@ -167,6 +171,7 @@ end
 function StoryQuest.start()
 	PlayerData.onLoaded(function(player, data)
 		local story = data.StoryQuest
+		Funnel.log(player, "Joined")
 		story.step = Rules.clamp(story.step)
 		if type(story.unlocks) ~= "table" then
 			story.unlocks = {}

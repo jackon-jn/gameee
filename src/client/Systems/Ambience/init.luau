@@ -459,6 +459,7 @@ function Ambience.start()
 			return
 		end
 		colorGrade.Brightness = 0.35
+		task.delay(0.4 + math.random() * 2.1, Sounds.play, "Thunder")
 		TweenService:Create(colorGrade, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Brightness = 0 }):Play()
 		local top = position + Vector3.new(0, 160, 0)
 		local points = { top }
