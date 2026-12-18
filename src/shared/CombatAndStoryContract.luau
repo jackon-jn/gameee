@@ -25,6 +25,8 @@ Contract.REMOTES = {
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
+	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
@@ -57,6 +59,7 @@ Contract.REMOTES = {
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
 	{ name = "TrainingYard.Dodged", direction = "toClient", payload = { "string" } },
 	{ name = "Waystones.Burst", direction = "toAll", payload = { "Vector3", "string" } }, -- position, "Depart" | "Arrive"
+	{ name = "Settings.Set", direction = "toServer", payload = { "string", "number" } }, -- key, value (PlayerSettings.RANGES)
 	{ name = "Waystones.Go", direction = "toClient", payload = { "string", "Vector3", "Vector3", "number" } }, -- target, from, to, startAt
 	{ name = "Waystones.Open", direction = "toClient", payload = { "string", "table", "table", "table" } }, -- stone, list, events, friends
 	{ name = "Waystones.Refused", direction = "toClient", payload = { "string" } },
@@ -71,10 +74,14 @@ Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
 	{ key = "Bloodline", owner = "Bloodline", fields = { id = "string", at = "number" } },
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
+	{ key = "MapPins", owner = "MapPins", fields = { List = "{ {x: number, z: number, c: number} }" } },
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
+	{ key = "Settings", owner = "Settings", fields = { MinimapSize = "number" } }, -- one number per PlayerSettings.RANGES key
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
 	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
 	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },

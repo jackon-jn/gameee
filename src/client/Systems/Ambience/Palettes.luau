@@ -51,22 +51,24 @@ local GOLDEN: Look = {
 	motes = G.sky.motes,
 }
 
+-- Horror night: dense grey-blue fog closes the view to a short distance, while a raised neutral
+-- ambient keeps the player's own character readable up close.
 local NIGHT: Look = {
-	ambient = c(52, 68, 118),
-	outdoor = c(62, 84, 140),
-	brightness = 0.8,
-	exposure = 0.4,
-	density = 0.26,
-	haze = 1.2,
-	atmoColor = c(60, 78, 125),
-	decay = c(25, 35, 70),
+	ambient = c(92, 98, 112),
+	outdoor = c(84, 92, 108),
+	brightness = 0.6,
+	exposure = 0.35,
+	density = 0.68, -- 0.85 / 1.25: about 1.25x the original view distance
+	haze = 6,
+	atmoColor = c(48, 53, 62),
+	decay = c(40, 44, 54),
 	glare = 0,
-	tint = c(190, 205, 255),
-	saturation = -0.15,
-	contrast = 0.05,
-	cover = 0.45,
-	cloudDensity = 0.5,
-	cloudColor = c(70, 82, 115),
+	tint = c(200, 210, 228),
+	saturation = -0.4,
+	contrast = 0.1,
+	cover = 0.85,
+	cloudDensity = 0.7,
+	cloudColor = c(40, 44, 52),
 	rays = 0,
 	motes = 0,
 }

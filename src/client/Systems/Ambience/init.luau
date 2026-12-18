@@ -383,6 +383,7 @@ function Ambience.start()
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
 		-- out while the new one eases in, so a border is one smooth blend, not a dip through neutral.
 		local camPos = camera.CFrame.Position
+		local fogDensity, fogHaze = look.density, look.haze -- night fog: zone moods may tint it, never thin it
 		for part, farLook in farGlows do
 			local far = (part.Position - camPos).Magnitude > FAR_GLOW
 			if far ~= farLook.on then
@@ -412,6 +413,10 @@ function Ambience.start()
 		end
 		if sky then
 			sky.MoonAngularSize = baseMoon * (1 + moon)
+		end
+		if night then
+			look.density = math.max(look.density, fogDensity)
+			look.haze = math.max(look.haze, fogHaze)
 		end
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
