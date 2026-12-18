@@ -6,14 +6,14 @@ LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the
 
 -- Meadow Overcast (docs/art-direction-research.md, reference look): a warm low sun rim-lights everything against
 -- teal-slate shade under an olive-gold overcast; olive-gold mist near the ground fades to a teal horizon, so distant
--- ruins sink into it.
+-- ruins sink into it, while the 1,000-stud landmarks still read from spawn (thin density, low haze).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.33,
+		density = 0.2,
 		color = Color3.fromRGB(176, 164, 116), -- olive-gold overcast mist
 		decay = Color3.fromRGB(78, 108, 110), -- teal valley horizon
 		glare = 0.55,
-		haze = 2,
+		haze = 1.2,
 	},
 	lighting = {
 		brightness = 2.6,

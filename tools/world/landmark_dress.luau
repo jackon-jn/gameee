@@ -15,7 +15,7 @@
 local CS = game:GetService("CollectionService")
 local SS = game:GetService("ServerStorage")
 
-local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor" }
+local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor", "RimFloor", "FarRead" }
 
 local map: any = (workspace :: any).Map
 assert(map.SpawnHub:GetAttribute("Owner") == "jackon-jn", "SpawnHub is not ours to change")
@@ -528,6 +528,90 @@ function sections.KitFloor(): string
 	end
 	folder.Parent = tower
 	return `kit floor: {n} step blocks under the tower lift landing`
+end
+
+-- Gate 2: round the Citadel balcony and the World Tree's heart the drawn floor and parapets reach past the greybox
+-- deck (166 and 47 scan points with nothing under them; 229 where feet sank 2-30 studs into the drawn floor). The same
+-- invisible steps as KitFloor follow the drawn top; where nothing lies under it the step is a 12-stud column, so a
+-- drawn parapet stops a player like a wall. The lift shaft and the glide lip stay open.
+function sections.RimFloor(): string
+	local report = {}
+	for i = 2, 3 do
+		local lm = LANDMARKS[i]
+		local greybox: any = lm.greybox
+		local meshOnly = RaycastParams.new()
+		meshOnly.FilterType = Enum.RaycastFilterType.Include
+		meshOnly.FilterDescendantsInstances = { greybox.Kit }
+		local solid = exclude({ greybox.Kit })
+		solid.RespectCanCollide = true
+		local shaft, shaftSize = greybox:FindFirstChild(lm.lift, true):GetBoundingBox()
+		local folder = Instance.new("Folder")
+		folder.Name = "RimFloor"
+		local n = 0
+		for x = lm.photo.X - 120, lm.photo.X + 120, 4 do
+			for z = lm.photo.Y - 120, lm.photo.Y + 120, 4 do
+				local inShaft = math.abs(x - shaft.X) < shaftSize.X / 2 + 4
+					and math.abs(z - shaft.Z) < shaftSize.Z / 2 + 4
+				local onLip = Vector2.new(x - lm.lip.X, z - lm.lip.Z).Magnitude < 16
+				local top = not inShaft
+					and not onLip
+					and workspace:Raycast(Vector3.new(x, lm.lip.Y + 60, z), Vector3.new(0, -140, 0), meshOnly)
+				if top and top.Normal.Y > 0.6 then
+					local below =
+						workspace:Raycast(top.Position + Vector3.new(0, 0.5, 0), Vector3.new(0, -300, 0), solid)
+					local gap = if below then top.Position.Y - below.Position.Y else math.huge
+					if gap > 2 then
+						local height = if below then 1 else 12
+						local p = anchorPart(
+							"Step",
+							CFrame.new(x, top.Position.Y - height / 2, z),
+							Vector3.new(4, height, 4),
+							folder
+						)
+						p.CanCollide, p.CanQuery = true, true
+						n += 1
+					end
+				end
+			end
+		end
+		folder.Parent = greybox
+		table.insert(report, `{lm.label}: {n} steps`)
+	end
+	return "rim floor: " .. table.concat(report, ", ")
+end
+
+-- Gate 2: the World Tree's far copy kept its crown dark and lost it in the haze. The gold crowns glow until a player is
+-- within 400 studs (Ambience FarGlowAt): seen from below, their leaf material reads dark brown and the default 1,500
+-- split the canopy at the waystone. The copy's crown lobes are Neon (Skyline draws Neon at its own colour) and the copy
+-- is drawn three times as bright. The Astral Rift crystals by the spawn vista are drawn as peaks, not as flat cards.
+function sections.FarRead(): string
+	local tree: any = LANDMARKS[3].greybox
+	local crowns, lobes, peaks = 0, 0, 0
+	for _, asset in tree.Kit:GetChildren() do
+		local gold = asset:FindFirstChild("LeafGold")
+		if gold and CS:HasTag(gold, "FarGlow") then
+			gold:SetAttribute("FarGlowAt", 400)
+			crowns += 1
+		end
+	end
+	for _, part in tree.Impostor:GetDescendants() do
+		if part:IsA("BasePart") and (part.Name == "LobeClump" or part.Name == "LobeGlow") then
+			part.Material = Enum.Material.Neon
+			lobes += 1
+		end
+	end
+	tree:SetAttribute("SkylineBrightness", 3)
+	for _, rift in map.OpenWorld.VistaHook:GetChildren() do
+		if string.match(rift.Name, "^RiftSilhouette") then
+			for _, part in rift:GetChildren() do
+				if part.Name == "Crystal" or part.Name == "CrystalGlow" then
+					part:SetAttribute("Peak", 1)
+					peaks += 1
+				end
+			end
+		end
+	end
+	return `far read: {crowns} crowns FarGlowAt 400, {lobes} copy lobes Neon, {peaks} rift crystals drawn as peaks`
 end
 
 local report = {}

@@ -19,9 +19,9 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `StarShard` | the shard part the server makes where a star lands | none | Starfall (client: glow, prompt hiding) |
 | `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
-| `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | none | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
+| `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | `SkylineBrightness` number, optional (default 1): brightness of its flat copy, so a glowing landmark reads through the haze | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
 | `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
-| `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; Neon in it only while the camera is over 1500 studs away, its own Material and Color up close | Ambience (client) |
+| `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; `FarGlowAt` number, optional (default 1500; the World Tree crowns use 400, since their leaf material reads dark brown from below); Neon in `GlowColor` only while the camera is over `FarGlowAt` studs away, its own Material and Color up close | Ambience (client) |
 | `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
 | `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
 | `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
@@ -436,7 +436,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.24, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.2, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, bookmark count, ultimate ring, layout sizes | CombatHud (client) |

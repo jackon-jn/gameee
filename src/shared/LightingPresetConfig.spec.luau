@@ -5,7 +5,7 @@ local LightingPresetConfig = require(script.Parent.LightingPresetConfig)
 return function()
 	local g = LightingPresetConfig.GOLDEN
 	assert(LightingPresetConfig.HERO_CLOCK == 16.8, "hero clock")
-	assert(g.atmosphere.density >= 0.3 and g.atmosphere.density <= 0.36, "atmosphere density 0.30-0.36")
+	assert(g.atmosphere.density >= 0.18 and g.atmosphere.density <= 0.36, "atmosphere density 0.18-0.36")
 	local a, o = g.lighting.ambient, g.lighting.outdoor
 	assert(a.R < 0.35 and o.R < 0.45 and a.B > a.R and o.B > o.R, "shade is dark and cool")
 	assert(g.atmosphere.glare >= 0 and g.atmosphere.glare <= 1, "glare in range")

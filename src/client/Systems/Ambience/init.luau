@@ -74,9 +74,9 @@ local function trackGlow(inst: Instance)
 end
 
 -- FarGlow: a landmark that turns Neon in GlowColor only beyond FAR_GLOW studs, so it reads through the mist from
--- afar without looking flat up close.
+-- afar without looking flat up close. A part's FarGlowAt attribute moves its switch distance (the World Tree crown).
 local FAR_GLOW = 1500
-type FarLook = { material: Enum.Material, color: Color3, on: boolean }
+type FarLook = { material: Enum.Material, color: Color3, on: boolean, at: number }
 local farGlows: { [BasePart]: FarLook } = {}
 
 local function setFar(part: BasePart, look: FarLook, on: boolean)
@@ -315,7 +315,13 @@ function Ambience.start()
 
 	local function trackFar(inst: Instance)
 		if inst:IsA("BasePart") and not farGlows[inst] then
-			farGlows[inst] = { material = inst.Material, color = inst.Color, on = false }
+			local at = inst:GetAttribute("FarGlowAt")
+			farGlows[inst] = {
+				material = inst.Material,
+				color = inst.Color,
+				on = false,
+				at = if type(at) == "number" then at else FAR_GLOW,
+			}
 		end
 	end
 	for _, inst in CollectionService:GetTagged("FarGlow") do
@@ -387,7 +393,7 @@ function Ambience.start()
 		local fogDensity, fogHaze = look.density, look.haze
 		local weatherCover, weatherClouds = look.cover, look.cloudDensity
 		for part, farLook in farGlows do
-			local far = (part.Position - camPos).Magnitude > FAR_GLOW
+			local far = (part.Position - camPos).Magnitude > farLook.at
 			if far ~= farLook.on then
 				setFar(part, farLook, far)
 			end
