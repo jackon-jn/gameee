@@ -12,6 +12,7 @@ local Lava = require(ReplicatedStorage.Shared.Lava)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
+local MoveFx = require(script.Parent.Parent.MoveFx)
 
 local TOUCH_SLOT = 4 -- slots 0-3 are WorldMap, MemoryBook, Objective, Minimap beacon
 local WIND_COLOR = ColorSequence.new(Color3.fromRGB(255, 244, 214))
@@ -84,6 +85,9 @@ local function tryDash(hum: Humanoid, now: number)
 	end
 	playAnim("Dash")
 	Sounds.play("Whoosh", root)
+	if root then
+		MoveFx.dash(root, dashDir, not air)
+	end
 end
 
 local function shiftReleased()
@@ -121,6 +125,7 @@ local function jumpPressed()
 			rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
 			playAnim("DoubleJump")
 			Sounds.play("Whoosh", rp)
+			MoveFx.jump(rp, true)
 		end
 	elseif stamina > 0 then
 		gliding = true
@@ -335,9 +340,11 @@ local function bindCharacter(char: Model)
 			if new == Enum.HumanoidStateType.Jumping and old ~= Enum.HumanoidStateType.Freefall then
 				peakFall = 0
 				playAnim("JumpLaunch")
+				MoveFx.jump(rp, false)
 			elseif new == Enum.HumanoidStateType.Landed then
 				if peakFall < -Config.ROLL_FALL_SPEED then
 					playAnim("LandRoll")
+					MoveFx.land(rp)
 				end
 				peakFall = 0
 			end

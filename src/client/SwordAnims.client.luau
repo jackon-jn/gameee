@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
+local MoveFx = require(script.Parent.MoveFx)
+local Sounds = require(script.Parent.Sounds)
 
 local TOOL_NAME = "Sword"
 local FADE = 0.15
@@ -41,6 +43,8 @@ local function hook(tool: Tool)
 	local swings: { AnimationTrack? } = {}
 	local current: AnimationTrack?
 	local stepConn: RBXScriptConnection?
+	local handle = tool:FindFirstChild("Handle")
+	local blade = if handle and handle:IsA("BasePart") then MoveFx.bladeTrail(handle) else nil
 
 	local function stopAll()
 		if stepConn then
@@ -112,6 +116,10 @@ local function hook(tool: Tool)
 				end
 			end
 			track:Play(0.05)
+			if blade then
+				MoveFx.slash(blade, 0.3)
+			end
+			Sounds.play("Whoosh", handle and handle:IsA("BasePart") and handle or nil)
 		end
 	end)
 
