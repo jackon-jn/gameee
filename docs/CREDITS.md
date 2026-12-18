@@ -49,6 +49,10 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Terrain_Cobblestone | Poly Haven | mossy_cobblestone | https://polyhaven.com/a/mossy_cobblestone |
 | Aev_WhiteMarble | Poly Haven | marble_01 | https://polyhaven.com/a/marble_01 |
 | Aev_GothicBlackStone | Poly Haven | volcanic_rock_tiles | https://polyhaven.com/a/volcanic_rock_tiles |
+| Pbr_Flagstone | Poly Haven | old_stone_wall | https://polyhaven.com/a/old_stone_wall |
+| Pbr_MossCobble, Pbr_KerbSetts | Poly Haven | mossy_cobblestone | https://polyhaven.com/a/mossy_cobblestone |
+| Pbr_DarkAshlar | Poly Haven | volcanic_rock_tiles | https://polyhaven.com/a/volcanic_rock_tiles |
+| Pbr_InlayGold | ambientCG | Metal008 | https://ambientcg.com/a/Metal008 |
 | Terrain_Sand | Poly Haven | sand_01 | https://polyhaven.com/a/sand_01 |
 
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.

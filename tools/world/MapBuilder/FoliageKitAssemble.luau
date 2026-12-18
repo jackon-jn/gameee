@@ -53,6 +53,9 @@ local LOOKS: { [string]: Look } = {
 	Violet = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(130, 60, 170), solid = false },
 	Glow = { mat = M.Neon, variant = "", color = Color3.fromRGB(120, 230, 200), solid = false },
 }
+-- lantern post cores burn warm (PBRMaterialRegistry.LOOKS.Firelight); the spirit flora keeps its cool glow
+local FIRE = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.PBRMaterialRegistry:Clone()).LOOKS.Firelight
+local FIRELIGHT: Look = { mat = M.Neon, variant = "", color = FIRE.color, solid = false }
 
 return function(_: any): string
 	local out = SS:FindFirstChild("FoliageKit") or Instance.new("Folder")
@@ -73,7 +76,7 @@ return function(_: any): string
 			end
 			local asset, suffix = string.match(p.Name, "^(.+)_([^_]+)$")
 			local slot = asset and table.find(names, asset)
-			local look = suffix and LOOKS[suffix]
+			local look = suffix and (if asset == "LanternPost" and suffix == "Glow" then FIRELIGHT else LOOKS[suffix])
 			if not (asset and slot and look) then
 				table.insert(missing, p.Name)
 				continue

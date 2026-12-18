@@ -21,7 +21,6 @@ do
 		HRock = look(M.Rock, "Aev_MossyRock", 200, 205, 190),
 		HGold = look(M.Metal, "Aev_TarnishedGold", 235, 190, 100),
 		HObs = look(M.Basalt, "Aev_ObsidianCrimson", 120, 110, 120),
-		HRune = look(M.Slate, "Aev_CelestialRunestone", 150, 220, 255),
 		HGlass = look(M.SmoothPlastic, nil, 28, 32, 44),
 		HCloth = look(M.Fabric, nil, 130, 26, 36),
 		HPaper = look(M.SmoothPlastic, nil, 232, 220, 190),
@@ -38,12 +37,15 @@ do
 	for k, v in hero do
 		LOOKS[k] = v
 	end
+	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
 end
 
 -- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance).
 function Kit.shared(name: string): any
 	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared[name]:Clone())
 end
+
+local RUNE_PARTS: { [string]: string } = Kit.shared("PBRMaterialRegistry").RUNE_PARTS -- part name -> look for "Rune" parts
 
 -- Workspace.Map.<area>, created with its Owner attribute if missing.
 function Kit.area(name: string, owner: string): Folder
@@ -104,6 +106,9 @@ function Kit.flush(every: number?)
 end
 
 function Kit.apply(part: BasePart, lookName: string)
+	if lookName == "Rune" then
+		lookName = RUNE_PARTS[part.Name] or lookName -- kerbs, decks and pads each take their own stone
+	end
 	local look = LOOKS[lookName]
 	assert(look, `Kit: unknown look {lookName}`)
 	part.Material = look.material

@@ -20,7 +20,7 @@ local function gazebo(Kit: any, HL: any, parent: Instance)
 	local deck = g.stepRise * #g.stepRadii -- 12
 	HK.place("HubGazeboDais", parent, CFrame.identity)
 	Kit.disc(parent, "DeckRune", Vector2.zero, deck + 0.06, 58, 0.1, "Rune", false)
-	Kit.disc(parent, "DeckGold", Vector2.zero, deck + 0.1, 36, 0.1, "Gold", false)
+	Kit.disc(parent, "DeckGold", Vector2.zero, deck + 0.1, 36, 0.1, "DarkAshlar", false)
 
 	-- columns and architrave
 	local tops: { Vector3 } = {}
@@ -180,10 +180,10 @@ local function pads(Kit: any, HL: any, parent: Instance)
 		pad.Duration = 0
 		pad.CFrame = P.cf(p.X, 0, p.Y, a)
 		pad.TopSurface = Enum.SurfaceType.Smooth
-		Kit.apply(pad, "Gold")
+		Kit.apply(pad, "Kerb") -- laid setts, not a polished gold slab
 		pad.Parent = parent
 		Kit.disc(parent, "PadRune", p, 0.58, 10, 0.12, "Rune", false)
-		Kit.disc(parent, "PadCore", p, 0.64, 4, 0.1, "Glow", false)
+		Kit.disc(parent, "PadCore", p, 0.64, 4, 0.1, "InlayGold", false)
 	end
 end
 

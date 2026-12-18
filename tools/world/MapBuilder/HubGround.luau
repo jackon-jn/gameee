@@ -17,6 +17,15 @@ return function(Kit: any): string
 	Kit.disc(parent, "Plaza", Vector2.zero, g0 + HL.PAVE_Y, HL.PLAZA_R * 2, 2.5, "Paving")
 	P.ring(Kit, parent, "RuneRing", Vector2.zero, 89, g0 + 0.5, 0.06, 6, 72, "Rune", false)
 	P.ring(Kit, parent, "RuneRing", Vector2.zero, 115, g0 + 0.5, 0.06, 6, 96, "Rune", false)
+	-- a thin tarnished-gold line down each kerb segment (same as tools/world/matte_stone.luau)
+	local inlayWidth = Kit.shared("PBRMaterialRegistry").KERB_INLAY_WIDTH
+	local inlays = Kit.folder(parent, "KerbInlay")
+	for _, kerb in parent:GetChildren() do
+		if kerb.Name == "RuneRing" and kerb:IsA("BasePart") then
+			local size = V3(inlayWidth, kerb.Size.Y, kerb.Size.Z)
+			Kit.part(inlays, "Inlay", size, kerb.CFrame * CFrame.new(0, 0.02, 0), "InlayGold", false).CastShadow = false
+		end
+	end
 	P.ring(Kit, parent, "GoldRing", Vector2.zero, 136, g0 + 0.5, 0.08, 1.5, 120, "Gold", false)
 
 	-- Terrain voxels sit up to ~1 stud off groundY on a slope, so slabs follow the built terrain (run after WorldTerrain).
