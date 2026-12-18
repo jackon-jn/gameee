@@ -46,6 +46,7 @@ function Kit.shared(name: string): any
 end
 
 local RUNE_PARTS: { [string]: string } = Kit.shared("PBRMaterialRegistry").RUNE_PARTS -- part name -> look for "Rune" parts
+local SHADOW_MIN_SIZE: number = Kit.shared("VisualDirection").SHADOW_MIN_SIZE -- smaller parts cast no shadow
 
 -- Workspace.Map.<area>, created with its Owner attribute if missing.
 function Kit.area(name: string, owner: string): Folder
@@ -130,6 +131,9 @@ local function finish(
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	Kit.apply(p, lookName)
+	if math.max(p.Size.X, p.Size.Y, p.Size.Z) < SHADOW_MIN_SIZE then
+		p.CastShadow = false
+	end
 	if collide == false then
 		p.CanCollide = false
 		p.CanTouch = false

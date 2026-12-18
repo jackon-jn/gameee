@@ -30,7 +30,7 @@ function LightingSetup.start()
 	pcall(function()
 		workspace.Terrain.GrassLength = VisualDirection.GRASS_LENGTH
 	end)
-	Lighting.ShadowSoftness = 0.35
+	Lighting.ShadowSoftness = VisualDirection.SHADOW_SOFTNESS
 
 	local sky = ensure("Sky", nil) :: Sky
 	sky.StarCount = 3000
@@ -46,9 +46,9 @@ function LightingSetup.start()
 	atmosphere.Offset = 0.12
 
 	local bloom = ensure("BloomEffect", nil) :: BloomEffect
-	bloom.Intensity = 0.45 -- braziers, lamps and the World Tree glow through the darker shade
-	bloom.Size = 28
-	bloom.Threshold = 1.7
+	bloom.Intensity = VisualDirection.BLOOM.intensity
+	bloom.Size = VisualDirection.BLOOM.size
+	bloom.Threshold = VisualDirection.BLOOM.threshold
 
 	local rays = ensure("SunRaysEffect", "SunRays") :: SunRaysEffect
 	rays.Intensity = 0.14
