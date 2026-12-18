@@ -10,7 +10,8 @@ local AssetService = game:GetService("AssetService")
 local LOOKS = require(SS:WaitForChild("WorldTools"):WaitForChild("aev_materials"):Clone() :: ModuleScript) :: any
 
 -- far: skyline landmarks out of reach; no collision, and full detail since they are only ever seen from far away
-type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean? }
+-- shell: walkable landmarks whose hidden greybox parts collide (landmark_dress); the meshes only draw
+type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean?, shell: boolean? }
 
 local KITS: { [string]: Kit } = {
 	AevBookTowerKit = { -- the tower is split by tier to keep each mesh under 8k triangles; all share one origin
@@ -115,8 +116,13 @@ out.Name = "AevKit"
 out.Parent = SS
 local raw = SS:WaitForChild("AevKitRaw")
 local report = {}
+-- optional: SS:SetAttribute("AssembleOnly", "KitA,KitB") rebuilds just those kits
+local only = SS:GetAttribute("AssembleOnly")
 
 for kitName, kit in KITS do
+	if type(only) == "string" and not table.find(string.split(only, ","), kitName) then
+		continue
+	end
 	local src = raw:FindFirstChild(kitName)
 	if not src then
 		table.insert(report, kitName .. ": no raw import, skipped")
@@ -166,7 +172,7 @@ for kitName, kit in KITS do
 		if suffix == "Water" then
 			c.Transparency = 0.35
 		end
-		local soft = SOFT[suffix] == true or kit.far == true
+		local soft = SOFT[suffix] == true or kit.far == true or kit.shell == true
 		if not soft then
 			-- Studio ignores a script writing CollisionFidelity; ApplyMesh copies it from a fresh MeshPart.
 			-- Every kit asset has openings (doors, arches, porches, stairs) that a hull would fill.

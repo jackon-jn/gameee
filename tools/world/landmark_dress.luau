@@ -1,0 +1,451 @@
+--!strict
+-- Landmark Phase 2 (2026-12-18): dresses the three giant landmark greyboxes (the Book Tower at spawn, the Citadel,
+-- the World Tree) with their kit meshes (art/lm_tower, art/lm_citadel, art/lm_tree, assembled into ServerStorage.AevKit
+-- by aev_assemble as `shell` kits: the meshes draw, nothing of them collides).
+-- Each greybox Model stays where it is, Persistent, and becomes the landmark: the meshes go in a child Model "Kit"; every
+-- greybox part moves, hidden, into a child Folder "Impostor". The collidable ones stay collidable (they are the walkways
+-- and walls players touch), and Ambience/Skyline.luau draws the whole Impostor folder as the far copy at low quality.
+-- The lift in each greybox becomes a WellElevator (Systems/WellElevator), the old tower shaft and the old far landmarks
+-- move to ServerStorage.MapArchive, the World Tree's gold crowns carry FarGlow, each top deck gets a PhotoSpot, and wind
+-- streaks blow off each glide lip, with gold motes drifting under the tree's crowns.
+-- Run through Studio MCP execute_luau in Edit:
+--   return require(game.ServerStorage.WorldTools.landmark_dress:Clone())
+-- Each section sets an attribute on Workspace.Map.SpawnHub.LandmarkGreybox and is skipped once set.
+
+local CS = game:GetService("CollectionService")
+local SS = game:GetService("ServerStorage")
+
+local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air" }
+
+local map: any = (workspace :: any).Map
+assert(map.SpawnHub:GetAttribute("Owner") == "jackon-jn", "SpawnHub is not ours to change")
+assert(map.OpenWorld:GetAttribute("Owner") == "jackon-jn", "OpenWorld is not ours to change")
+local root: Instance = map.SpawnHub.LandmarkGreybox
+local LOOKS = require(SS:WaitForChild("WorldTools"):WaitForChild("aev_materials"):Clone() :: ModuleScript) :: any
+local ELEVATOR = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.Bosses:Clone()).ELEVATOR
+
+type Landmark = {
+	greybox: Model,
+	kit: string, -- the aev_assemble kit whose models dress it
+	centre: Vector2, -- kit origin (x, z) at height 0
+	lift: string,
+	lip: Vector3, -- glide lip air box centre
+	photo: Vector2, -- (x, z) on the top deck
+	label: string,
+}
+
+local LANDMARKS: { Landmark } = {
+	{
+		greybox = map.SpawnHub.LandmarkGreybox.TowerGreybox,
+		kit = "LmTowerKit",
+		centre = Vector2.new(0, -260),
+		lift = "SkyLift",
+		lip = Vector3.new(80.9, 1410, -64.8),
+		photo = Vector2.new(71, -89),
+		label = "the Book Tower gallery",
+	},
+	{
+		greybox = map.OpenWorld.LandmarkGreybox.CitadelGreybox,
+		kit = "LmCitadelKit",
+		centre = Vector2.new(2150, -2150),
+		lift = "SpireLift",
+		lip = Vector3.new(2072.1, 1088, -1961.7),
+		photo = Vector2.new(2081.2, -1983.7),
+		label = "the Citadel balcony",
+	},
+	{
+		greybox = map.OpenWorld.LandmarkGreybox.WorldTreeGreybox,
+		kit = "LmTreeKit",
+		centre = Vector2.new(2352, 2034),
+		lift = "SeedLift",
+		lip = Vector3.new(2130.3, 988, 1840.9),
+		photo = Vector2.new(2148.4, 1856.7),
+		label = "the World Tree's heart",
+	},
+}
+-- greybox effects that stay visible as they are
+local EFFECTS = { Beacon = true, BeaconBeam = true, CloudBelt1600 = true, FogSea = true }
+-- tree greybox parts that were massing but are walked on (greybox.json col = true since Gate 1)
+local TREE_SOLID = { Trunk = true, TrunkKnot = true, TrunkLeader = true }
+
+local function anchorPart(name: string, cf: CFrame, size: Vector3, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Anchored = true
+	p.Transparency = 1
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Parent = parent
+	return p
+end
+
+local function exclude(extra: { Instance }): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = extra
+	return params
+end
+
+local sections: { [string]: () -> string } = {}
+
+-- The old Book Tower shaft and its upgrade shell stand inside the new tower; the old far Castle and World Tree stand
+-- where the new Citadel and World Tree are; one spawn-grove oak grows inside the west satellite's base.
+function sections.Archive(): string
+	local archive: Instance = SS:FindFirstChild("MapArchive") or Instance.new("Folder")
+	archive.Name = "MapArchive"
+	archive.Parent = SS
+	local moved = {}
+	local function stash(inst: Instance?)
+		if inst then
+			inst:SetAttribute("From", inst:GetFullName())
+			inst.Parent = archive
+			table.insert(moved, inst.Name)
+		end
+	end
+	local bte = map.SpawnHub.BookTowerEntrance
+	stash(bte:FindFirstChild("TowerShaft"))
+	stash(bte:FindFirstChild("TowerUpgrade"))
+	stash(map.OpenWorld.Landmarks:FindFirstChild("Castle"))
+	stash(map.OpenWorld.Landmarks:FindFirstChild("WorldTree"))
+	for _, tree in map.SpawnHub.SpawnGrove.Trees:GetChildren() do
+		local bark = tree:FindFirstChild("Bark")
+		if bark and bark:IsA("BasePart") and (bark.Position - Vector3.new(-247, 80, -406)).Magnitude < 3 then
+			stash(tree)
+		end
+	end
+	return "archive: " .. table.concat(moved, ", ")
+end
+
+function sections.Meshes(): string
+	local kits = SS:WaitForChild("AevKit")
+	local report = {}
+	for _, lm in LANDMARKS do
+		local g = lm.greybox
+		local kit = Instance.new("Model")
+		kit.Name = "Kit"
+		local meshes = 0
+		for _, m in kits:GetChildren() do
+			if m:IsA("Model") and m:GetAttribute("Kit") == lm.kit then
+				local c = m:Clone()
+				c:PivotTo(CFrame.new(lm.centre.X, 0, lm.centre.Y))
+				c.Parent = kit
+				meshes += #c:GetChildren()
+			end
+		end
+		assert(meshes > 0, lm.kit .. " has no assembled models in ServerStorage.AevKit")
+		local impostor = Instance.new("Folder")
+		impostor.Name = "Impostor"
+		local hidden, solid = 0, 0
+		for _, child in g:GetChildren() do
+			if child.Name == lm.lift or EFFECTS[child.Name] then
+				continue
+			end
+			for _, p in child:GetDescendants() do
+				if p:IsA("BasePart") then
+					hidden += 1
+					if TREE_SOLID[p.Name] then
+						p.CanCollide = true
+					end
+					p:SetAttribute("Transparency", p.Transparency)
+					p.Transparency = 1
+					p.CastShadow = false
+					p.CanTouch = false
+					p.CanQuery = p.CanCollide
+					solid += if p.CanCollide then 1 else 0
+				end
+			end
+			if child:IsA("BasePart") then
+				hidden += 1
+				if TREE_SOLID[child.Name] then
+					child.CanCollide = true
+				end
+				child:SetAttribute("Transparency", child.Transparency)
+				child.Transparency = 1
+				child.CastShadow = false
+				child.CanTouch = false
+				child.CanQuery = child.CanCollide
+				solid += if child.CanCollide then 1 else 0
+			end
+			child.Parent = impostor
+		end
+		impostor.Parent = g
+		kit.Parent = g
+		g.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		CS:AddTag(g, "Skyline")
+		table.insert(report, `{g.Name}: {meshes} meshes, {hidden} greybox parts hidden ({solid} still collide)`)
+	end
+	return table.concat(report, "\n")
+end
+
+-- Each greybox lift (an anchored Rail column, Platform and two station pads) becomes a WellElevator: the platform
+-- slides on a servo PrismaticConstraint, flush with the floor at the bottom and with the deck at the top, railings on
+-- the two sides nobody walks through, and a gate on the top deck edge that closes while the platform is away.
+function sections.Lifts(): string
+	local report = {}
+	for _, lm in LANDMARKS do
+		local m = lm.greybox:FindFirstChild(lm.lift) :: Model
+		local plat = m:FindFirstChild("Platform") :: BasePart
+		local rail = m:FindFirstChild("Rail") :: BasePart
+		local sb = m:FindFirstChild("StationBottom") :: BasePart
+		local st = m:FindFirstChild("StationTop") :: BasePart
+		-- the kit meshes keep CanQuery (shell kit), so heights are read off the greybox and terrain only
+		local params = exclude({ m, (lm.greybox :: any).Kit })
+		local half = 10
+		-- the highest floor under the platform's footprint at the bottom, and the deck beside the column at the top
+		local floor, low, onTerrain = -math.huge, math.huge, false
+		for _, o in
+			{
+				Vector3.zero,
+				Vector3.new(half, 0, half),
+				Vector3.new(-half, 0, half),
+				Vector3.new(half, 0, -half),
+				Vector3.new(-half, 0, -half),
+			}
+		do
+			local at = plat.CFrame:PointToWorldSpace(o)
+			local hit = workspace:Raycast(Vector3.new(at.X, plat.Position.Y + 30, at.Z), Vector3.new(0, -80, 0), params)
+			assert(hit, m.Name .. " has no floor under its platform")
+			floor = math.max(floor, hit.Position.Y)
+			low = math.min(low, hit.Position.Y)
+			onTerrain = onTerrain or hit.Instance:IsA("Terrain")
+		end
+		if onTerrain then
+			-- uneven ground: a flat stone plinth, its top at the highest ground point, carries the platform
+			local plinth = Instance.new("Part")
+			plinth.Name = "LiftPlinth"
+			plinth.Size = Vector3.new(24, floor - low + 4, 24)
+			plinth.CFrame = CFrame.new(plat.Position.X, floor - plinth.Size.Y / 2, plat.Position.Z)
+				* plat.CFrame.Rotation
+			plinth.Anchored = true
+			plinth.Material, plinth.MaterialVariant, plinth.Color =
+				LOOKS.Paving.material, LOOKS.Paving.variant or "", LOOKS.Paving.color
+			plinth.Parent = m
+		end
+		local deckHit = workspace:Raycast(st.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params)
+		assert(deckHit and deckHit.Instance:IsDescendantOf(lm.greybox), m.Name .. " has no deck under its top station")
+		local deck = deckHit.Position.Y
+		local bottomY = floor + 0.55 -- a 1-stud platform floating just over the floor
+		local topY = deck - 0.5 -- its top flush with the deck
+		local rot = plat.CFrame.Rotation
+		local x, z = plat.Position.X, plat.Position.Z
+
+		-- the visible rail column and pads take the kit's iron and stone
+		rail.Material, rail.MaterialVariant, rail.Color =
+			LOOKS.Iron.material, LOOKS.Iron.variant or "", LOOKS.Iron.color
+		for _, pad in { sb, st } do
+			pad.Material, pad.MaterialVariant, pad.Color =
+				LOOKS.Paving.material, LOOKS.Paving.variant or "", LOOKS.Paving.color
+		end
+		local railAtt = Instance.new("Attachment")
+		railAtt.Name = "RailAttachment"
+		railAtt.Parent = rail
+		railAtt.WorldCFrame = CFrame.new(x, bottomY, z) * rot * CFrame.Angles(0, 0, math.rad(90)) -- slide axis up
+
+		plat.Anchored = false
+		plat.Size = Vector3.new(20, 1, 20)
+		plat.CFrame = CFrame.new(x, bottomY, z) * rot
+		plat.Material, plat.MaterialVariant, plat.Color =
+			LOOKS.Wood.material, LOOKS.Wood.variant or "", LOOKS.Wood.color
+		plat.CustomPhysicalProperties = PhysicalProperties.new(10, 0.8, 0, 1, 1)
+		local platAtt = Instance.new("Attachment")
+		platAtt.Name = "PlatformAttachment"
+		platAtt.CFrame = CFrame.Angles(0, 0, math.rad(90))
+		platAtt.Parent = plat
+		local slide = Instance.new("PrismaticConstraint")
+		slide.Attachment0 = railAtt
+		slide.Attachment1 = platAtt
+		slide.LimitsEnabled = true
+		slide.LowerLimit = 0
+		slide.UpperLimit = topY - bottomY
+		slide.ActuatorType = Enum.ActuatorType.Servo
+		slide.Speed = ELEVATOR.speed
+		slide.ServoMaxForce = 1e8
+		slide.TargetPosition = 0
+		slide.Parent = plat
+
+		-- the sides facing a station stay open; the others get a welded iron railing
+		local toBottom = (Vector3.new(sb.Position.X, 0, sb.Position.Z) - Vector3.new(x, 0, z)).Unit
+		local toTop = (Vector3.new(st.Position.X, 0, st.Position.Z) - Vector3.new(x, 0, z)).Unit
+		local rails, topSide = 0, nil :: Vector3?
+		for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			local out = rot * side
+			if out:Dot(toTop) > 0.7 then
+				topSide = side
+			end
+			if out:Dot(toBottom) > 0.7 or out:Dot(toTop) > 0.7 then
+				continue
+			end
+			local along = side.X ~= 0
+			local r = Instance.new("Part")
+			r.Name = "Railing"
+			r.Size = Vector3.new(if along then 0.6 else 19.6, 4, if along then 19.6 else 0.6)
+			r.CFrame = plat.CFrame * CFrame.new(side * (half - 0.5) + Vector3.new(0, 2.5, 0))
+			r.Material, r.MaterialVariant, r.Color = LOOKS.Iron.material, LOOKS.Iron.variant or "", LOOKS.Iron.color
+			r.Parent = m
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = plat, r
+			weld.Parent = r
+			rails += 1
+		end
+		assert(topSide, m.Name .. ": no platform side faces the top station")
+		local edge = CFrame.new(x, deck + 3, z) * rot * CFrame.new(topSide * (half + 0.5))
+		local gate = Instance.new("Part")
+		gate.Name = "GateTop"
+		gate.Size = if topSide.X ~= 0 then Vector3.new(1, 6, 20) else Vector3.new(20, 6, 1)
+		gate.CFrame = edge
+		gate.Anchored = true
+		gate.Material, gate.MaterialVariant, gate.Color =
+			LOOKS.Iron.material, LOOKS.Iron.variant or "", LOOKS.Iron.color
+		gate.Parent = m
+		CS:AddTag(gate, "WellElevatorGate")
+		gate:SetAttribute("Station", "Top")
+
+		m:SetAttribute("BottomY", bottomY)
+		m:SetAttribute("TopY", topY)
+		m:SetAttribute("HomeStation", "Bottom")
+		if lm.lift == "SkyLift" then
+			m:SetAttribute("LiftName", "Sky Lift")
+			m:SetAttribute("TopLabel", "Gallery")
+			m:SetAttribute("BottomLabel", "Spawn")
+		end
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		CS:AddTag(m, "WellElevator")
+		table.insert(
+			report,
+			string.format(
+				"%s: floor %.2f deck %.2f, travel %.1f, %d railings",
+				m.Name,
+				floor,
+				deck,
+				topY - bottomY,
+				rails
+			)
+		)
+	end
+	return table.concat(report, "\n")
+end
+
+-- The tree's gold crowns glow through the mist from afar (Ambience FarGlow), one gold per crown.
+function sections.Crowns(): string
+	local tones = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.GlowConfig:Clone()).CROWN_TONES
+	local order = { tones.WtCrownA, tones.WtCrownB, tones.WtCrownC, tones.WtCrownD, tones.WtCrownE }
+	local n = 0
+	for _, asset in (LANDMARKS[3].greybox :: any).Kit:GetChildren() do
+		local letter = string.match(asset.Name, "^LmTreeCrown(%u)$")
+		local gold = asset:FindFirstChild("LeafGold")
+		if letter and gold then
+			gold:SetAttribute("GlowColor", order[(string.byte(letter) - 65) % #order + 1])
+			CS:AddTag(gold, "FarGlow")
+			n += 1
+		end
+	end
+	return `crowns: {n} tagged FarGlow`
+end
+
+-- A photo spot on each top deck, where the view opens over the glide lip.
+function sections.Photos(): string
+	local report = {}
+	for _, lm in LANDMARKS do
+		local hit = workspace:Raycast(
+			Vector3.new(lm.photo.X, lm.lip.Y + 60, lm.photo.Y),
+			Vector3.new(0, -120, 0),
+			exclude({ (lm.greybox :: any).Kit })
+		)
+		assert(hit and hit.Instance:IsDescendantOf(lm.greybox), lm.greybox.Name .. ": no deck under the photo spot")
+		local pad = Instance.new("Part")
+		pad.Name = "PhotoSpot"
+		pad.Size = Vector3.new(6, 0.2, 6)
+		pad.CFrame = CFrame.new(hit.Position + Vector3.new(0, 0.1, 0))
+		pad.Anchored = true
+		pad.CanCollide = false
+		pad.CanTouch = false
+		pad.Material = Enum.Material.Granite
+		pad.Color = Color3.fromRGB(118, 114, 108)
+		pad:SetAttribute("Label", lm.label)
+		CS:AddTag(pad, "PhotoSpot")
+		pad.Parent = lm.greybox
+		table.insert(
+			report,
+			string.format("%s photo at y %.1f on %s", lm.greybox.Name, hit.Position.Y, hit.Instance.Name)
+		)
+	end
+	return table.concat(report, "\n")
+end
+
+-- Pale wind streaks pour off each glide lip, outward and down; gold motes drift under the World Tree's crowns.
+function sections.Air(): string
+	for _, lm in LANDMARKS do
+		local out = Vector3.new(lm.lip.X - lm.centre.X, 0, lm.lip.Z - lm.centre.Y).Unit
+		local a = anchorPart("WindLip", CFrame.lookAt(lm.lip, lm.lip + out), Vector3.new(24, 6, 4), lm.greybox)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.EmissionDirection = Enum.NormalId.Front
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.Rate = 3
+		e.Lifetime = NumberRange.new(4, 6)
+		e.Speed = NumberRange.new(14, 22)
+		e.SpreadAngle = Vector2.new(8, 4)
+		e.Acceleration = Vector3.new(0, -2, 0)
+		e.Drag = 0.3
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 16) })
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.86),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.Color = ColorSequence.new(Color3.fromRGB(236, 232, 224))
+		e.Rotation = NumberRange.new(0, 360)
+		e.LightInfluence = 1
+		e.Parent = a
+	end
+	local n = 0
+	for _, lobe in (LANDMARKS[3].greybox :: any).Impostor:GetChildren() do
+		if lobe:IsA("Model") and string.match(lobe.Name, "^Lobe%d$") then
+			local cf, size = lobe:GetBoundingBox()
+			local under = cf.Position - Vector3.new(0, size.Y * 0.35, 0)
+			local a = anchorPart(
+				"Motes",
+				CFrame.new(under),
+				Vector3.new(size.X * 0.7, size.Y * 0.4, size.Z * 0.7),
+				LANDMARKS[3].greybox
+			)
+			local e = Instance.new("ParticleEmitter")
+			e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			e.Rate = 8
+			e.Lifetime = NumberRange.new(8, 12)
+			e.Speed = NumberRange.new(0.5, 2)
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Acceleration = Vector3.new(0, -0.6, 0)
+			e.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.2, 1.2),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			e.Color = ColorSequence.new(Color3.fromRGB(255, 214, 120))
+			e.LightEmission = 0.6
+			e.Parent = a
+			n += 1
+		end
+	end
+	return `air: 3 wind lips, {n} mote clouds`
+end
+
+local report = {}
+for _, name in RUN do
+	if root:GetAttribute("Dress" .. name) then
+		table.insert(report, name .. ": already done")
+		continue
+	end
+	table.insert(report, sections[name]())
+	root:SetAttribute("Dress" .. name, true)
+	task.wait()
+end
+game:GetService("ChangeHistoryService"):SetWaypoint("Dress landmarks")
+return table.concat(report, "\n")
