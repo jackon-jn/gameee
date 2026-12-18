@@ -1,7 +1,7 @@
 --!strict
--- Sword animations: while the Sword is equipped, a sword idle and a sword run replace the default stand and walk
--- (the default jump and fall still play in the air), and each click plays the next M1 combo swing. The Animation
--- objects live inside the Tool (Idle, Run, Swing1..Swing4). Damage is server-only (src/server/Sword.server.luau);
+-- Sword animations: while the Sword is equipped, a sword stance and a sword run replace the default stand and walk
+-- (the default jump and fall still play in the air), and each click plays the next M1 combo swing with its slash
+-- crescent. The R6 body uses code poses (MovePoses); an R15 body uses the Animation objects inside the Tool. Damage is server-only (src/server/Sword.server.luau);
 -- both sides use the same combo rule, so the swing shown matches the hit dealt.
 
 local Players = game:GetService("Players")
@@ -10,11 +10,14 @@ local RunService = game:GetService("RunService")
 
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 local MoveFx = require(script.Parent.MoveFx)
+local MovePoses = require(script.Parent.MovePoses)
+local R6Pose = require(script.Parent.R6Pose)
 local Sounds = require(script.Parent.Sounds)
 
 local TOOL_NAME = "Sword"
 local FADE = 0.15
 local RUN_SPEED = 2 -- studs/s of ground speed that switches idle to run
+local FLASH_AT = 0.33 -- swing start to the tip flash
 
 local player = Players.LocalPlayer
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -42,6 +45,7 @@ local function hook(tool: Tool)
 	local idle: AnimationTrack?, run: AnimationTrack?
 	local swings: { AnimationTrack? } = {}
 	local current: AnimationTrack?
+	local currentPose: R6Pose.Clip?
 	local stepConn: RBXScriptConnection?
 	local handle = tool:FindFirstChild("Handle")
 	local blade = if handle and handle:IsA("BasePart") then MoveFx.bladeTrail(handle) else nil
@@ -55,6 +59,10 @@ local function hook(tool: Tool)
 			track:Stop(FADE)
 		end
 		current = nil
+		if currentPose and player.Character then
+			R6Pose.stop(player.Character, "base")
+		end
+		currentPose = nil
 	end
 
 	local function onEquipped()
@@ -68,6 +76,28 @@ local function hook(tool: Tool)
 			return
 		end
 		local humanoid: Humanoid = found
+		if R6Pose.isR6(character :: Model) then
+			local body = character :: Model
+			stepConn = RunService.Heartbeat:Connect(function()
+				local want: R6Pose.Clip? = nil
+				local root = humanoid.RootPart
+				if root and humanoid.FloorMaterial ~= Enum.Material.Air then
+					local v = root.AssemblyLinearVelocity
+					want = if Vector2.new(v.X, v.Z).Magnitude > RUN_SPEED
+						then MovePoses.SwordRun
+						else MovePoses.SwordStance
+				end
+				if want ~= currentPose then
+					if want then
+						R6Pose.play(body, want, "base")
+					else
+						R6Pose.stop(body, "base")
+					end
+					currentPose = want
+				end
+			end)
+			return
+		end
 		-- a respawn gives a new Tool, so one load per Tool is enough
 		if #tracks == 0 then
 			idle = load(animator, tool, "Idle", Enum.AnimationPriority.Movement, true)
@@ -75,7 +105,7 @@ local function hook(tool: Tool)
 			for i = 1, SwordCombo.HITS do
 				swings[i] = load(animator, tool, "Swing" .. i, Enum.AnimationPriority.Action, false)
 			end
-			for _, track in { idle, run, swings[1], swings[2], swings[3], swings[4] } do
+			for _, track in { idle, run, unpack(swings) } do
 				if track then
 					table.insert(tracks, track)
 				end
@@ -108,7 +138,20 @@ local function hook(tool: Tool)
 
 	tool.Activated:Connect(function()
 		local step = SwordCombo.next(state, os.clock(), 0)
-		local track = step and swings[step]
+		if step == nil then
+			return
+		end
+		local finisher = step == SwordCombo.HITS
+		local character = player.Character
+		local pose = MovePoses["Swing" .. step]
+		if character and pose and R6Pose.play(character, pose) then
+			if blade then
+				MoveFx.slash(blade, 0.22, FLASH_AT, finisher)
+			end
+			Sounds.play("Whoosh", handle and handle:IsA("BasePart") and handle or nil)
+			return
+		end
+		local track = swings[step]
 		if track then
 			for _, other in swings do
 				if other and other ~= track then
@@ -117,7 +160,7 @@ local function hook(tool: Tool)
 			end
 			track:Play(0.05)
 			if blade then
-				MoveFx.slash(blade, 0.3)
+				MoveFx.slash(blade, 0.22, FLASH_AT, finisher)
 			end
 			Sounds.play("Whoosh", handle and handle:IsA("BasePart") and handle or nil)
 		end

@@ -3,12 +3,12 @@
 -- Clicks advance hits 1..HITS; a pause longer than RESET, or finishing the last hit, starts again at 1.
 
 local SwordCombo = {
-	HITS = 4,
-	GAP = 0.38, -- seconds between swings
-	END_LAG = 0.8, -- extra wait after the last hit
+	HITS = 5,
+	GAPS = { 0.55, 0.58, 0.4, 0.48 }, -- seconds from hit n to hit n+1 (the swing animations last this long)
+	END_LAG = 0.6, -- wait after the last hit
 	RESET = 1.0, -- no swing for this long: back to hit 1
-	HIT_DELAY = 0.15, -- swing start to the moment the blade lands
-	DAMAGE = { 15, 15, 18, 30 },
+	HIT_DELAY = 0.1, -- swing start to the moment the blade lands
+	DAMAGE = { 12, 12, 12, 15, 27 },
 	FINISHER_PUSH = 45, -- studs/s the last hit throws the target back (plus a little up)
 }
 
@@ -22,7 +22,7 @@ end
 -- network jitter, so a click the client accepted is not refused).
 function SwordCombo.next(state: State, now: number, slack: number): number?
 	local since = now - state.at
-	local wait = SwordCombo.GAP + (if state.step == SwordCombo.HITS then SwordCombo.END_LAG else 0)
+	local wait = if state.step >= SwordCombo.HITS then SwordCombo.END_LAG else SwordCombo.GAPS[state.step] or 0
 	if since < wait - slack then
 		return nil
 	end
