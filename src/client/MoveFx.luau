@@ -1,7 +1,8 @@
 --!strict
 -- Movement and sword effects on the local client: a half dome and speed lines on a dash, a thin ring and speed lines
 -- under each jump, a dust ring on a hard landing, and a white crescent with a tip flash on each sword swing. Built on
--- FireballFx.Kit (its shapes are stepped by Kit.start, which Fireball.client runs). Only the local player sees them.
+-- FireballFx.Kit (its shapes are stepped by Kit.start, which Fireball.client runs). Swing effects ride with the root part.
+-- Only the local player sees them.
 
 local RunService = game:GetService("RunService")
 
@@ -105,64 +106,102 @@ function MoveFx.land(root: BasePart)
 	groundRing(root, DUST, 3, 14, 0.5)
 end
 
-export type Blade = { handle: BasePart, tip: Attachment, trails: { Trail } }
+export type Blade = { handle: BasePart, tip: Attachment, length: number }
 
-local function bladeTrailPart(
-	handle: BasePart,
-	axis: Vector3,
-	from: number,
-	to: number,
-	life: number,
-	alpha: number
-): Trail
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position = axis * from, axis * to
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Lifetime = life
-	trail.MinLength = 0
-	trail.LightEmission = 1
-	trail.LightInfluence = 0
-	trail.FaceCamera = false
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, alpha),
-		NumberSequenceKeypoint.new(0.6, alpha + (1 - alpha) * 0.4),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	trail.WidthScale = NumberSequence.new(1, 0.05) -- the crescent thins to a hairline at its tail
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), WIND)
-	trail.Enabled = false
-	a0.Parent, a1.Parent, trail.Parent = handle, handle, handle
-	return trail
-end
+local ARC_LIFE = 0.22 -- seconds a swept band of the crescent stays visible
+-- Bands swept by the blade, as distances along it from the handle centre (in blade lengths past the tip for the echo
+-- arcs) and the transparency of the newest edge: the bright sheet, then two faint echo arcs outside the tip.
+local BANDS = {
+	{ from = 0.05, to = 0.5, alpha = 0 },
+	{ from = 0.5, to = 0.5, pad = 1, width = 0.15, alpha = 0.55 },
+	{ from = 0.5, to = 0.5, pad = 1.6, width = 0.1, alpha = 0.75 },
+}
 
--- The swing crescent: a bright white sheet swept by the blade, plus two faint echo arcs outside the tip.
 -- One per Tool; call with the Tool's Handle (the blade runs along the handle's -Y, its longest axis).
 function MoveFx.bladeTrail(handle: BasePart): Blade
 	local length = math.max(handle.Size.X, handle.Size.Y, handle.Size.Z)
-	local axis = -Vector3.yAxis
-	local tipAt = length * 0.5
 	local tip = Instance.new("Attachment")
 	tip.Name = "SlashTip"
-	tip.Position = axis * tipAt
+	tip.Position = -Vector3.yAxis * length * 0.5
 	tip.Parent = handle
-	return {
-		handle = handle,
-		tip = tip,
-		trails = {
-			bladeTrailPart(handle, axis, length * 0.05, tipAt, 0.2, 0),
-			bladeTrailPart(handle, axis, tipAt + 1, tipAt + 1.15, 0.24, 0.55),
-			bladeTrailPart(handle, axis, tipAt + 1.6, tipAt + 1.7, 0.26, 0.75),
-		},
-	}
+	return { handle = handle, tip = tip, length = length }
+end
+
+type Sample = { born: number, points: { Attachment }, beams: { Beam } }
+
+-- The crescent as beams between blade samples kept in the root part's space, so it moves with the body instead of
+-- staying behind in the world (a Trail would) when the swing is done on the run.
+local function sweep(blade: Blade, root: BasePart, seconds: number)
+	local samples: { Sample } = {}
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		while samples[1] and now - samples[1].born > ARC_LIFE do
+			local old = table.remove(samples, 1) :: Sample
+			for _, beam in old.beams do
+				beam:Destroy()
+			end
+			for _, point in old.points do
+				point:Destroy()
+			end
+		end
+		local handle = blade.handle
+		if now - started < seconds and handle.Parent and root.Parent then
+			local toRoot = root.CFrame:Inverse() * handle.CFrame
+			local dir = -toRoot.UpVector
+			local side = dir:Cross(Vector3.zAxis)
+			side = if side.Magnitude > 0.1 then side.Unit else dir:Cross(Vector3.xAxis).Unit
+			local sample: Sample = { born = now, points = {}, beams = {} }
+			for i, band in BANDS do
+				local a = blade.length * band.from + (band.pad or 0)
+				local b = blade.length * band.to + (band.pad or 0) + (band.width or 0)
+				local point = Instance.new("Attachment")
+				point.CFrame = CFrame.fromMatrix(toRoot.Position + dir * (a + b) / 2, side, dir)
+				point.Parent = root
+				sample.points[i] = point
+			end
+			local last = samples[#samples]
+			if last then
+				for i, band in BANDS do
+					local w = blade.length * (band.to - band.from) + (band.width or 0)
+					local beam = Instance.new("Beam")
+					beam.Attachment0, beam.Attachment1 = last.points[i], sample.points[i]
+					beam.Width0, beam.Width1 = w, w
+					beam.FaceCamera = false
+					beam.Segments = 1
+					beam.LightEmission = 1
+					beam.LightInfluence = 0
+					beam.Color = ColorSequence.new(Color3.new(1, 1, 1), WIND)
+					beam.Parent = root
+					last.beams[i] = beam
+				end
+			end
+			table.insert(samples, sample)
+		elseif samples[1] == nil then
+			connection:Disconnect()
+			return
+		end
+		-- each band fades from its head alpha to clear with age
+		for k = 1, #samples - 1 do
+			local older, newer = samples[k], samples[k + 1]
+			for i, beam in older.beams do
+				local head = BANDS[i].alpha
+				local function fade(born: number): number
+					return head + (1 - head) * math.clamp((now - born) / ARC_LIFE, 0, 1)
+				end
+				beam.Transparency = NumberSequence.new(fade(older.born), fade(newer.born))
+			end
+		end
+	end)
 end
 
 local slashUntil: { [Blade]: number } = setmetatable({}, { __mode = "k" }) :: any
 
--- A small 4-point star at the blade tip for two frames, then a thin ring there.
-local function tipFlash(position: Vector3)
+-- A small 4-point star at the blade tip for two frames, then a thin ring there; both ride with the root part.
+local function tipFlash(root: BasePart, position: Vector3)
 	local anchor = Instance.new("Attachment")
-	anchor.Position = position -- Terrain sits at the origin, so this is the world position
+	anchor.Position = root.CFrame:PointToObjectSpace(position)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(2, 2)
 	gui.LightInfluence = 0
@@ -173,11 +212,12 @@ local function tipFlash(position: Vector3)
 	image.Parent = gui
 	gui.Adornee = anchor
 	gui.Parent = anchor
-	anchor.Parent = workspace.Terrain
+	anchor.Parent = root
 	task.delay(0.07, anchor.Destroy, anchor)
 	local camera = workspace.CurrentCamera
 	Kit.shape("ring", {
-		cframe = Kit.facing(position, camera.CFrame.LookVector),
+		cframe = root.CFrame:ToObjectSpace(Kit.facing(position, camera.CFrame.LookVector)),
+		follow = root,
 		from = Vector3.new(1, 0.08, 1),
 		to = Vector3.new(3, 0.04, 3),
 		color = WIND,
@@ -188,36 +228,24 @@ end
 
 -- Shows the crescent for `seconds`; the tip flashes `flashAt` seconds in. The finisher adds a wide ring around
 -- the body and a bloom at the chest.
-function MoveFx.slash(blade: Blade, seconds: number, flashAt: number, finisher: boolean)
+function MoveFx.slash(blade: Blade, root: BasePart, seconds: number, flashAt: number, finisher: boolean)
 	local untilTime = os.clock() + seconds
 	slashUntil[blade] = untilTime
-	for _, trail in blade.trails do
-		trail.Enabled = true
-	end
-	task.delay(seconds, function()
-		if slashUntil[blade] == untilTime then -- a newer swing keeps it on
-			for _, trail in blade.trails do
-				trail.Enabled = false
-			end
-		end
-	end)
+	sweep(blade, root, seconds)
 	task.delay(flashAt, function()
-		if blade.handle.Parent and slashUntil[blade] == untilTime then
-			tipFlash(blade.tip.WorldPosition)
+		if blade.handle.Parent and root.Parent and slashUntil[blade] == untilTime then
+			tipFlash(root, blade.tip.WorldPosition)
 			if finisher then
-				local character = blade.handle.Parent.Parent
-				local root = character and character:FindFirstChild("HumanoidRootPart")
-				if root and root:IsA("BasePart") then
-					Kit.shape("ring", {
-						cframe = CFrame.new(root.Position),
-						from = Vector3.new(8, 0.1, 8),
-						to = Vector3.new(16, 0.05, 16),
-						color = WIND,
-						life = 0.14,
-						alpha = { 0.45, 1 },
-					})
-					Kit.flash(root.Position, WIND, 8)
-				end
+				Kit.shape("ring", {
+					cframe = CFrame.identity,
+					follow = root,
+					from = Vector3.new(8, 0.1, 8),
+					to = Vector3.new(16, 0.05, 16),
+					color = WIND,
+					life = 0.14,
+					alpha = { 0.45, 1 },
+				})
+				Kit.flash(root.Position, WIND, 8)
 			end
 		end
 	end)

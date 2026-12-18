@@ -17,7 +17,9 @@ local Sounds = require(script.Parent.Sounds)
 
 local TOOL_NAME = "Sword"
 local RUN_SPEED = 2 -- studs/s of ground speed that switches idle to run
-local FLASH_AT = 0.33 -- swing start to the tip flash
+-- Seconds from swing start to the hit frame of each combo hit (MovePoses Swing1-5): the tip flash shows there.
+local HIT_AT = { 0.1, 0.17, 0.08, 0.14, 0.2 }
+local ARC_AFTER_HIT = 0.1 -- the crescent keeps sweeping this long past the hit frame
 
 local player = Players.LocalPlayer
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -82,10 +84,18 @@ local function hook(tool: Tool)
 		end
 		local finisher = step == SwordCombo.HITS
 		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = humanoid and humanoid.RootPart
 		local pose = MovePoses["Swing" .. step]
-		if character and pose and BodyPose.play(character, pose) then
+		if character and root and pose and BodyPose.play(character, pose) then
+			-- swing where the camera looks: the server's hit box is in front of the root part
+			local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+			if look.Magnitude > 0.1 then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+			end
 			if blade then
-				MoveFx.slash(blade, 0.22, FLASH_AT, finisher)
+				local hitAt = HIT_AT[step] or 0.1
+				MoveFx.slash(blade, root, hitAt + ARC_AFTER_HIT, hitAt, finisher)
 			end
 			Sounds.play("Whoosh", handle and handle:IsA("BasePart") and handle or nil)
 		end
