@@ -203,6 +203,12 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 			if removedConn then
 				removedConn:Disconnect()
 			end
+			-- An aborted trip (death) leaves the straight-down hover view: the default camera's pitch maths turns NaN
+			-- on it and errors every frame, so level it first.
+			local at = camera.CFrame.Position
+			if math.abs(camera.CFrame.LookVector.Y) > 0.98 then
+				camera.CFrame = CFrame.lookAt(at, at - dropBack - Vector3.new(0, 0.5, 0))
+			end
 			camera.CameraType = Enum.CameraType.Custom
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
