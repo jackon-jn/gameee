@@ -30,6 +30,8 @@ local shiftDown, shiftDownAt, sprinting = false, 0, false
 local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
 local airDashUsed, doubleJumped, gliding = false, false, false
 local lastJumpRequest = -1
+local peakFall = 0 -- most negative Y velocity of the current fall
+local tracks: { [string]: AnimationTrack } = {}
 local fallbackBase = 16
 local button: TextButton
 
@@ -49,6 +51,13 @@ end
 local function heading(hum: Humanoid): Vector3
 	local move = hum.MoveDirection
 	return if move.Magnitude > 0.1 then move.Unit else flat(workspace.CurrentCamera.CFrame.LookVector)
+end
+
+local function playAnim(name: string)
+	local track = tracks[name]
+	if track then
+		track:Play(0.05)
+	end
 end
 
 local function spend(cost: number)
@@ -73,6 +82,7 @@ local function tryDash(hum: Humanoid, now: number)
 	if air then
 		airDashUsed = true
 	end
+	playAnim("Dash")
 	Sounds.play("Whoosh", root)
 end
 
@@ -109,6 +119,7 @@ local function jumpPressed()
 			spend(Config.DOUBLE_JUMP_COST)
 			local v = rp.AssemblyLinearVelocity
 			rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
+			playAnim("DoubleJump")
 			Sounds.play("Whoosh", rp)
 		end
 	elseif stamina > 0 then
@@ -144,6 +155,8 @@ local function onHeartbeat(dt: number)
 		and (state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping)
 	if not air then
 		doubleJumped, airDashUsed, gliding = false, false, false
+	elseif not gliding then
+		peakFall = math.min(peakFall, rp.AssemblyLinearVelocity.Y)
 	end
 
 	if shiftDown and not sprinting and now - shiftDownAt >= Config.HOLD_THRESHOLD and stamina >= Config.SPRINT_MIN then
@@ -303,6 +316,33 @@ local function bindCharacter(char: Model)
 	stamina, shownStamina, lastSpend = Config.STAMINA_MAX, -1, os.clock()
 	shiftDown, sprinting, gliding, doubleJumped, airDashUsed, dashStart = false, false, false, false, false, -1
 	fallbackBase = hum.WalkSpeed
+	table.clear(tracks)
+	peakFall = 0
+	local animator = hum:FindFirstChildOfClass("Animator") or hum:WaitForChild("Animator", 5)
+	if animator and animator:IsA("Animator") then
+		for name, id in Config.ANIMS do
+			local anim = Instance.new("Animation")
+			anim.AnimationId = id
+			local track = animator:LoadAnimation(anim)
+			track.Priority = Enum.AnimationPriority.Action
+			track.Looped = false
+			tracks[name] = track
+		end
+	end
+	table.insert(
+		charConns,
+		hum.StateChanged:Connect(function(old, new)
+			if new == Enum.HumanoidStateType.Jumping and old ~= Enum.HumanoidStateType.Freefall then
+				peakFall = 0
+				playAnim("JumpLaunch")
+			elseif new == Enum.HumanoidStateType.Landed then
+				if peakFall < -Config.ROLL_FALL_SPEED then
+					playAnim("LandRoll")
+				end
+				peakFall = 0
+			end
+		end)
+	)
 	table.insert(
 		charConns,
 		hum:GetAttributeChangedSignal("BaseSpeed"):Connect(function()
