@@ -1,5 +1,5 @@
 --!strict
--- Opening on every join: the title screen with the bloodline roll (Title.luau), then fall into the book, page flash, view over the town, one narrator line, then hand control back.
+-- Opening on a player's first join (returning players, IntroSeen from the save, go straight in): the title screen with the bloodline roll (Title.luau), then fall into the book, page flash, view over the town, one narrator line, then hand control back.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local Title = require(script.Title)
 
 local Intro = {}
 
+local SEEN_WAIT = 8 -- seconds to wait for the save's IntroSeen; past this the intro plays
 local WAIT_LIMIT = 10 -- seconds to wait for the character and camera parts before skipping
 local FALL_SECONDS = 2.2
 local DOLLY_SECONDS = 2.8
@@ -314,9 +315,21 @@ local function showHint()
 	end)
 end
 
+-- True when the server's save says this player already went through the title and cinematic.
+local function seenBefore(): boolean
+	local player = Players.LocalPlayer
+	local deadline = os.clock() + SEEN_WAIT
+	while player:GetAttribute("IntroSeen") == nil and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	return player:GetAttribute("IntroSeen") == true
+end
+
 function Intro.start()
-	run()
-	showHint()
+	if not seenBefore() then
+		run()
+		showHint()
+	end
 	Players.LocalPlayer:SetAttribute("IntroDone", true) -- Banners waits for this
 	Net.fireServer("Funnel.IntroDone")
 end

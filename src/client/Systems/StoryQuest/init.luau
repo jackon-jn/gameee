@@ -74,6 +74,7 @@ local function buildTracker()
 		box.Position = UDim2.new(0.5, math.max(0, Minimap.rightEdge() + 8 - left), 0, 8)
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	Minimap.resized:Connect(place)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(250, 90)

@@ -9,6 +9,7 @@ local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local MemoryBook = require(script.Parent.Parent.MemoryBook)
 local Quality = require(script.Parent.Parent.Quality)
+local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local WorldMap = require(script.Parent.Parent.WorldMap)
 
 local CHIP_TOP, CHIP_WIDTH = 16, 240 -- the Banners time chip, top-right
@@ -68,6 +69,8 @@ function Menu.build(screen: ScreenGui)
 			caption.Text = tier
 		end
 	end)
+	local options = addButton("Settings", "", 5, SettingsPanel.toggle)
+	options.TextScaled = true -- "Settings" is wider than the 40 px button at the shared text size
 
 	stats = Theme.label(screen, "", { size = 12, color = Theme.MUTED, alignX = Enum.TextXAlignment.Right })
 	stats.Name = "Stats"

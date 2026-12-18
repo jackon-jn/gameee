@@ -4,8 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FunnelConfig = require(ReplicatedStorage.Shared.FunnelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerData)
 
 local Funnel = {}
+
+-- Saved once the title screen and cinematic are over: a returning player skips them (client reads IntroSeen).
+PlayerData.register("Intro", { seen = false })
 
 local sent: { [Player]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -41,7 +45,20 @@ function Funnel.start()
 		perSecond = 1,
 	}, function(player)
 		player:SetAttribute("IntroDone", true)
+		local data = PlayerData.get(player)
+		if data then
+			data.Intro.seen = true
+		end
 		Funnel.log(player, "IntroDone")
+	end)
+	-- Always set (true or false) once the save loads, so the client knows when to stop waiting. Saves from before
+	-- this key: a bloodline rolled in an earlier session means the intro was already seen.
+	PlayerData.onLoaded(function(player, data)
+		local rolled = type(data.Bloodline) == "table" and data.Bloodline.id ~= ""
+		if rolled and not PlayerData.isFirstSession(player) then
+			data.Intro.seen = true
+		end
+		player:SetAttribute("IntroSeen", data.Intro.seen == true)
 	end)
 end
 
