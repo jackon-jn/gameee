@@ -31,7 +31,6 @@ local LONG_PRESS = 0.6
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
 local BACK = Color3.fromRGB(12, 14, 20)
-local INK = Color3.fromRGB(60, 44, 24)
 local LOCKED = Color3.fromRGB(140, 140, 140)
 local LABEL_AT: { [string]: Vector2 } = { Wilds = Vector2.new(-1500, -1000), DawnMeadow = Vector2.new(0, 650) } -- realm names placed off the box centre
 local FILTERS = { { "way", "Waystones" }, { "site", "Landmarks" }, { "pin", "Pins" }, { "boss", "Boss" } }
@@ -699,9 +698,9 @@ local function buildCard()
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
 
-	local function row(gui: GuiObject, order: number)
-		gui.LayoutOrder = order
-		gui.Parent = card
+	local function row(object: GuiObject, order: number)
+		object.LayoutOrder = order
+		object.Parent = card
 	end
 	local head = Instance.new("Frame")
 	head.BackgroundTransparency = 1
@@ -909,14 +908,14 @@ local function buildExplore()
 	table.insert(body, totals)
 	fold.Activated:Connect(function()
 		local show = not totals.Visible
-		for _, gui in body do
-			gui.Visible = show
+		for _, object in body do
+			object.Visible = show
 		end
 		fold.Text = if show then "–" else "+"
 	end)
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then -- small screens start folded
-		for _, gui in body do
-			gui.Visible = false
+		for _, object in body do
+			object.Visible = false
 		end
 		fold.Text = "+"
 	end
