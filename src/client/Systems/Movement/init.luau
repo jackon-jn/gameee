@@ -14,7 +14,7 @@ local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local MoveFx = require(script.Parent.Parent.MoveFx)
 local MovePoses = require(script.Parent.Parent.MovePoses)
-local R6Pose = require(script.Parent.Parent.R6Pose)
+local BodyPose = require(script.Parent.Parent.BodyPose)
 
 local TOUCH_SLOT = 4 -- slots 0-3 are WorldMap, MemoryBook, Objective, Minimap beacon
 local WIND_COLOR = ColorSequence.new(Color3.fromRGB(255, 244, 214))
@@ -57,10 +57,10 @@ local function heading(hum: Humanoid): Vector3
 end
 
 local function playAnim(name: string)
-	-- the R6 body has code poses (the uploaded clips are R15)
+	-- code poses first; the uploaded clips are a fallback for a body BodyPose cannot pose
 	local character = player.Character
 	local pose = MovePoses[name]
-	if character and pose and R6Pose.play(character, pose) then
+	if character and pose and BodyPose.play(character, pose) then
 		return
 	end
 	local track = tracks[name]

@@ -1,10 +1,10 @@
 --!strict
--- Key poses for the R6 body, played by R6Pose: the sword stance, the five M1 hits, and the movement moves (dash,
--- jump, air jump, landing). Numbers are explained at the top of R6Pose. Times are seconds (30 fps frame / 30).
+-- Key poses for the body, played by BodyPose: the sword stance, the five M1 hits, and the movement moves (dash,
+-- jump, air jump, landing). Numbers are explained at the top of BodyPose. Times are seconds (30 fps frame / 30).
 
-local R6Pose = require(script.Parent.R6Pose)
+local BodyPose = require(script.Parent.BodyPose)
 
-type Clip = R6Pose.Clip
+type Clip = BodyPose.Clip
 
 -- Fencing stance shared by the hits: left leg forward, right leg back, a slight crouch.
 local LEGS_RL = { -18, 0, 8, 0 }
@@ -496,5 +496,22 @@ MovePoses.LandRoll = {
 		},
 	},
 }
+
+-- On the ground the chest does most of the turning and leaning: half the Root pitch and roll and 60% of its yaw move
+-- to the Waist, so the hips and feet stay square while the upper body twists into each cut (R6 has no waist and keeps
+-- only the Root part).
+local function chestLeads(clip: Clip)
+	for _, key in clip.keys do
+		local r = key.pose.Root
+		if r and key.pose.Waist == nil then
+			local pitch, yaw, roll = r[1] or 0, r[2] or 0, r[3] or 0
+			key.pose.Waist = { pitch * 0.5, yaw * 0.6, roll * 0.5 }
+			key.pose.Root = { pitch * 0.5, yaw * 0.4, roll * 0.5, r[4] or 0, r[5] or 0, r[6] or 0 }
+		end
+	end
+end
+for _, name in { "SwordStance", "Swing1", "Swing2", "Swing3", "Swing4", "Swing5", "LandRoll" } do
+	chestLeads(MovePoses[name])
+end
 
 return MovePoses
