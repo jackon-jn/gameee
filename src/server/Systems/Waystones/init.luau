@@ -21,6 +21,8 @@ local STREAM_GRACE = 3 -- extra seconds the character stays anchored after the c
 local AUTO_PERIOD = 1 -- seconds between the "walked up to a stone" checks
 local STAR_RANGE_NOTE = "A star has fallen near %s"
 local ARRIVAL_SPREAD = 5 -- studs either side of the landing (and up to half that further out) a traveller may land
+local PREWARM_LIMIT = 10 -- friend checks per join, so a full server does not make O(N^2) web calls
+local OPEN_THROTTLE = 1 -- seconds between accepted prompt triggers per player
 local ARRIVAL_STEP = 2 -- a spread spot is used only if its ground is within this many studs of the landing's ground
 
 local spread = Random.new()
@@ -28,6 +30,7 @@ local spread = Random.new()
 type Session = {
 	unlocked: { [string]: boolean },
 	lastTripAt: number,
+	lastOpenAt: number,
 	lastDamageAt: number,
 	trip: number, -- id of the running trip, 0 when none
 	damageConn: RBXScriptConnection?,
@@ -96,7 +99,10 @@ local function areFriends(a: Player, b: Player): boolean
 	local cached = friendCache[key]
 	if cached == nil then
 		local ok, result = pcall(a.IsFriendsWithAsync, a, b.UserId)
-		cached = ok and result == true
+		if not ok then
+			return false -- a web error is not cached, so the next check retries
+		end
+		cached = result == true
 		friendCache[key] = cached
 	end
 	return cached == true
@@ -199,6 +205,7 @@ local function startTrip(player: Player, session: Session, fromPos: Vector3, tar
 	local trip = session.trip
 	local landing = spreadLanding(target)
 	local startAt = workspace:GetServerTimeNow()
+	session.lastTripAt = startAt -- a death mid-trip still costs the cooldown; arrival resets it
 
 	player:SetAttribute("Travelling", true)
 	root.Anchored = true
@@ -332,6 +339,11 @@ local function onTriggered(stone: BasePart, player: Player)
 	if not session or not root or not humanoid or humanoid.Health <= 0 or type(id) ~= "string" then
 		return
 	end
+	local now = os.clock()
+	if now - session.lastOpenAt < OPEN_THROTTLE then
+		return
+	end
+	session.lastOpenAt = now
 	if session.trip ~= 0 or (root.Position - stone.Position).Magnitude > Rules.USE_RANGE then
 		return
 	end
@@ -443,7 +455,14 @@ local function respawnAtStone(player: Player, session: Session, character: Model
 end
 
 local function track(player: Player)
-	local session: Session = { unlocked = {}, lastTripAt = -math.huge, lastDamageAt = -math.huge, trip = 0, conns = {} }
+	local session: Session = {
+		unlocked = {},
+		lastTripAt = -math.huge,
+		lastOpenAt = -math.huge,
+		lastDamageAt = -math.huge,
+		trip = 0,
+		conns = {},
+	}
 	sessions[player] = session
 	table.insert(
 		session.conns,
@@ -463,8 +482,13 @@ local function track(player: Player)
 	end
 	-- Fill the friend cache now, so the first panel open does not wait on one web call per player.
 	task.spawn(function()
+		local calls = 0
 		for _, other in Players:GetPlayers() do
+			if calls >= PREWARM_LIMIT then
+				break
+			end
 			if other ~= player and player.Parent and other.Parent then
+				calls += 1
 				areFriends(player, other)
 			end
 		end
