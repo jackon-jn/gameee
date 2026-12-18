@@ -1,7 +1,8 @@
 --!strict
 -- The forest well elevator (docs/spec/WORLD.md): a servo-driven platform carries riders between the surface well-house
 -- and the Starlight Abyss plaza. Prompts at both stations call it, a prompt on the platform rides it; the server checks
--- every distance, runs one ride at a time and closes the station gates while the platform is away.
+-- every distance, runs one ride at a time and closes the station gates while the platform is away. Landmark lifts reuse
+-- it: optional model attributes LiftName, TopLabel, BottomLabel and HomeStation replace the well's defaults.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,6 +21,7 @@ type Lift = {
 	topY: number,
 	bottomY: number,
 	at: string, -- "Top" or "Bottom"
+	labels: { [string]: string },
 	busy: boolean,
 	gates: { [string]: BasePart },
 	callPrompts: { [string]: ProximityPrompt },
@@ -47,7 +49,7 @@ local function refresh(lift: Lift)
 		prompt.Enabled = lift.at ~= station and not lift.busy
 	end
 	local other = if lift.at == "Top" then "Bottom" else "Top"
-	lift.ridePrompt.ActionText = `Ride to {STATIONS[other]}`
+	lift.ridePrompt.ActionText = `Ride to {lift.labels[other]}`
 	lift.ridePrompt.Enabled = not lift.busy
 end
 
@@ -88,11 +90,11 @@ local function near(player: Player, target: BasePart, range: number): boolean
 	return root ~= nil and (root.Position - target.Position).Magnitude <= range
 end
 
-local function prompt(parent: BasePart, name: string, action: string): ProximityPrompt
+local function prompt(parent: BasePart, name: string, action: string, object: string): ProximityPrompt
 	local p = Instance.new("ProximityPrompt")
 	p.Name = name
 	p.ActionText = action
-	p.ObjectText = "Forest Well Elevator"
+	p.ObjectText = object
 	p.HoldDuration = 0.4
 	p.MaxActivationDistance = RULES.callRange
 	p.RequiresLineOfSight = false
@@ -128,6 +130,13 @@ local function addLift(model: Instance)
 			gates[station] = gate
 		end
 	end
+	local labels: { [string]: string } = {}
+	for station, default in STATIONS do
+		local label = model:GetAttribute(`{station}Label`)
+		labels[station] = if type(label) == "string" and label ~= "" then label else default
+	end
+	local liftName = model:GetAttribute("LiftName")
+	local object = if type(liftName) == "string" and liftName ~= "" then liftName else "Forest Well Elevator"
 	local callPrompts: { [string]: ProximityPrompt } = {}
 	local lift: Lift = {
 		model = model,
@@ -136,10 +145,11 @@ local function addLift(model: Instance)
 		topY = topY,
 		bottomY = bottomY,
 		at = "Bottom", -- the builder leaves the platform at the foot of the shaft
+		labels = labels,
 		busy = false,
 		gates = gates,
 		callPrompts = callPrompts,
-		ridePrompt = prompt(platform, "RidePrompt", "Ride"),
+		ridePrompt = prompt(platform, "RidePrompt", "Ride", object),
 	}
 	lifts[model] = lift
 	pcall(platform.SetNetworkOwner, platform, nil)
@@ -147,7 +157,7 @@ local function addLift(model: Instance)
 	for station, _ in STATIONS do
 		local anchor = model:FindFirstChild(`Station{station}`)
 		if anchor and anchor:IsA("BasePart") then
-			local call = prompt(anchor, "CallPrompt", "Call the elevator")
+			local call = prompt(anchor, "CallPrompt", "Call the elevator", object)
 			callPrompts[station] = call
 			call.Triggered:Connect(function(player)
 				if near(player, anchor, RULES.callRange + 4) then
@@ -166,9 +176,12 @@ local function addLift(model: Instance)
 			travel(lift, if lift.at == "Top" then "Bottom" else "Top")
 		end
 	end)
-	-- The platform starts at the bottom; bring it to the surface so the first rider finds it at the well-house.
+	-- The platform starts at the bottom; the well sends it to the surface so the first rider finds it at the well-house.
+	-- A landmark lift with HomeStation = "Bottom" waits at its foot, where players arrive.
 	refresh(lift)
-	task.spawn(travel, lift, "Top")
+	if model:GetAttribute("HomeStation") ~= "Bottom" then
+		task.spawn(travel, lift, "Top")
+	end
 end
 
 local WellElevator = {}

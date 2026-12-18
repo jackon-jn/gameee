@@ -9,7 +9,7 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
 
 ## Tags and attributes
 - `Waystone` (Obelisk part): `WaystoneId`, `Label`, `Layer`, `Landing` (Vector3).
-- `WellElevator` (model): `TopY`, `BottomY`, `Center`. `WellElevatorGate` (part): `Station` = `Top` or `Bottom`.
+- `WellElevator` (model): `TopY`, `BottomY`, `Center`; optional `LiftName`, `TopLabel`, `BottomLabel` (prompt text, default the forest well's) and `HomeStation` = `Bottom` (wait at the foot instead of rising to the top on start). `WellElevatorGate` (part): `Station` = `Top` or `Bottom`.
 - `TrapChest` (model, PrimaryPart Body) and `PocketExit` (part): `Dest` (Vector3), `Pocket`.
 - `MiniBoss` + `Enemy` (model): `BossId`, `Alive`. `FrontierSeal` (part): `Region`, `ShowSign`. `ZoneRegion` (part): `ZoneId`, `Layer`.
 - Workspace attributes: `GolemPos` (Vector3, every 0.5 s), `GolemAlive`. Player attribute: `WaystonesUnlocked`.
