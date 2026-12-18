@@ -15,7 +15,24 @@ export type Mood = {
 	density: number,
 	brightnessMul: number, -- multiplies the day cycle's brightness (Dawn: 2.6 at 16.8h x 1.35 = the brief's 3.5)
 	exposureAdd: number,
-	moonScale: number?, -- Noctis: the moon grows by this factor (Blood Moon), with the red tint doing the rest
+	moonScale: number?, -- Noctis: the moon grows by this factor
+	night: NightMood?, -- blended in from dusk to full night and out again by dawn (Ambience Moods.nightAt)
+}
+-- The night-only look of a realm (Noctis Starlight): sky and shade colours plus a thinner cloud deck so stars show.
+export type NightMood = {
+	weight: number,
+	tint: Color3,
+	atmoColor: Color3,
+	decay: Color3,
+	ambient: Color3,
+	outdoor: Color3,
+	saturation: number,
+	haze: number,
+	density: number,
+	brightnessMul: number,
+	cover: number,
+	cloudDensity: number,
+	cloudColor: Color3,
 }
 export type Fx = { texture: string, color: Color3, rate: number, speed: number, size: number, drift: number }
 export type Bed = { sound: string, volume: number, dayOnly: boolean } -- sound is a key of client Sounds.IDS
@@ -48,17 +65,17 @@ Kingdoms.BY_ID = {
 		crest = { image = "rbxassetid://97118168798916", color = c(236, 190, 96), trim = c(255, 240, 200) },
 		mood = {
 			weight = 0.6,
-			tint = c(255, 226, 170),
-			-- tarnished gold near, ashy blue at the horizon: the sun rim-lights, the distance stays cold
-			atmoColor = c(214, 186, 140),
-			decay = c(120, 128, 148),
-			saturation = 0.02,
-			haze = 1.8,
-			density = 0.32,
+			tint = c(250, 234, 188),
+			-- olive gold near, teal at the horizon: the sun rim-lights, the distance stays cool
+			atmoColor = c(168, 160, 112),
+			decay = c(74, 106, 108),
+			saturation = -0.02,
+			haze = 2,
+			density = 0.34,
 			brightnessMul = 1.2,
 			exposureAdd = 0.05,
 		},
-		fx = { texture = SPARK, color = c(255, 226, 150), rate = 8, speed = 1, size = 0.3, drift = 0.5 },
+		fx = { texture = SPARK, color = c(255, 214, 120), rate = 8, speed = 1, size = 0.3, drift = 0.5 },
 		bed = { sound = "BirdsLoop", volume = 0.25, dayOnly = true },
 	},
 	RealmSolarian = {
@@ -106,17 +123,32 @@ Kingdoms.BY_ID = {
 		crest = { image = "rbxassetid://81001197979051", color = c(150, 90, 200), trim = c(235, 150, 170) },
 		mood = {
 			weight = 0.75,
-			tint = c(255, 175, 190),
-			atmoColor = c(120, 60, 100),
-			decay = c(90, 30, 60),
-			saturation = -0.08,
-			haze = 2.3,
-			density = 0.42,
-			brightnessMul = 0.8,
+			tint = c(236, 214, 246),
+			atmoColor = c(128, 108, 160),
+			decay = c(76, 71, 116),
+			saturation = -0.06,
+			haze = 2.2,
+			density = 0.38,
+			brightnessMul = 0.85,
 			exposureAdd = 0.05,
 			moonScale = 2.2,
+			night = {
+				weight = 0.9,
+				tint = c(196, 204, 255),
+				atmoColor = c(49, 47, 81),
+				decay = c(76, 71, 116),
+				ambient = c(74, 78, 132),
+				outdoor = c(84, 88, 146),
+				saturation = 0,
+				haze = 1.4,
+				density = 0.3,
+				brightnessMul = 1.3,
+				cover = 0.2,
+				cloudDensity = 0.35,
+				cloudColor = c(52, 50, 90),
+			},
 		},
-		fx = { texture = SPARK, color = c(210, 120, 160), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
+		fx = { texture = SPARK, color = c(160, 150, 240), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
 		bed = { sound = "CrowdLoop", volume = 0.12, dayOnly = false },
 	},
 	RealmDraconic = {
@@ -126,13 +158,13 @@ Kingdoms.BY_ID = {
 		crest = { image = "rbxassetid://132909828919485", color = c(214, 92, 44), trim = c(255, 200, 120) },
 		mood = {
 			weight = 0.7,
-			tint = c(255, 190, 140),
-			atmoColor = c(200, 110, 60),
-			decay = c(190, 70, 30),
-			saturation = -0.05,
+			tint = c(255, 196, 150),
+			atmoColor = c(131, 56, 31),
+			decay = c(66, 28, 18),
+			saturation = -0.04,
 			haze = 2.6,
 			density = 0.46,
-			brightnessMul = 0.9,
+			brightnessMul = 0.85,
 			exposureAdd = 0,
 		},
 		fx = { texture = SMOKE, color = c(120, 100, 90), rate = 40, speed = 4, size = 0.6, drift = -3 },

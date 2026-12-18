@@ -1,13 +1,14 @@
 --!strict
 -- Region moods for Ambience: each zone id tints the current look (colour, haze, saturation) toward a regional mood.
 -- Zone ids come from WorldLayout.ZONES; the mood is a blend target, so the day cycle still shows through.
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local Palettes = require(script.Parent.Palettes)
 
-export type Mood = { weight: number, look: { [string]: any } }
+export type Mood = { weight: number, look: { [string]: any }, night: { weight: number, look: { [string]: any } }? }
 
 local function c(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
@@ -19,39 +20,46 @@ Moods.BASE_SATURATION = VisualDirection.GRADE_SATURATION -- muted golden hour (n
 Moods.BASE_HAZE = 0.25 -- extra haze everywhere for depth
 
 Moods.BY_ZONE = {
-	-- Noctis: twilight crimson
+	-- Crimson Mire: crimson sky (Decay, the far hue) over teal ground fog (Color, the near hue); Decay needs Glare > 0
 	CrimsonMire = {
-		weight = 0.6,
+		weight = 0.7,
 		look = {
-			tint = c(255, 190, 200),
-			atmoColor = c(150, 70, 90),
-			decay = c(110, 30, 50),
-			saturation = -0.05,
-			haze = 2.2,
+			tint = c(255, 214, 206),
+			atmoColor = c(58, 80, 80),
+			decay = c(152, 48, 45),
+			glare = 0.5,
+			saturation = 0,
+			haze = 2.6,
 			density = 0.4,
+			cover = 0.7,
+			cloudColor = c(148, 72, 64),
 		},
 	},
+	-- Catacombs entrance (surface pad in the Wilds): blue-violet mist
 	Catacombs = {
-		weight = 0.5,
-		look = {
-			tint = c(230, 190, 210),
-			atmoColor = c(120, 70, 100),
-			decay = c(90, 35, 60),
-			saturation = -0.12,
-			haze = 2,
-			density = 0.38,
-		},
-	},
-	-- Ashfall: ash-orange haze
-	Cinderhold = {
 		weight = 0.6,
 		look = {
-			tint = c(255, 205, 170),
-			atmoColor = c(190, 120, 80),
-			decay = c(170, 80, 40),
-			saturation = -0.1,
-			haze = 2.4,
-			density = 0.42,
+			tint = c(200, 204, 240),
+			atmoColor = c(56, 62, 98),
+			decay = c(38, 40, 70),
+			saturation = -0.08,
+			haze = 2.2,
+			density = 0.46,
+		},
+	},
+	-- Ashfall Caldera: lava-orange near haze, dark basalt-red distance
+	Cinderhold = {
+		weight = 0.65,
+		look = {
+			tint = c(255, 200, 158),
+			atmoColor = c(173, 90, 48),
+			decay = c(91, 38, 23),
+			glare = 0.4,
+			saturation = -0.04,
+			haze = 2.6,
+			density = 0.46,
+			cover = 0.75,
+			cloudColor = c(110, 52, 32),
 		},
 	},
 	-- Sylvana: golden
@@ -107,6 +115,7 @@ Moods.BY_ZONE = {
 -- (ClockTime stays WorldClock's), so a realm is a tint on the current hour, never a fixed hour.
 for id, kingdom in Kingdoms.BY_ID do
 	local m = kingdom.mood
+	local n = m.night
 	Moods.BY_ZONE[id] = {
 		weight = m.weight,
 		look = {
@@ -119,7 +128,51 @@ for id, kingdom in Kingdoms.BY_ID do
 			brightnessMul = m.brightnessMul,
 			exposureAdd = m.exposureAdd,
 		},
+		night = n and {
+			weight = n.weight,
+			look = {
+				tint = n.tint,
+				atmoColor = n.atmoColor,
+				decay = n.decay,
+				ambient = n.ambient,
+				outdoor = n.outdoor,
+				saturation = n.saturation,
+				haze = n.haze,
+				density = n.density,
+				brightnessMul = n.brightnessMul,
+				cover = n.cover,
+				cloudDensity = n.cloudDensity,
+				cloudColor = n.cloudColor,
+			},
+		},
 	}
+end
+
+-- 0 by day, 1 at full night, ramping with the palette keys (dusk 18.5 -> 19.5, dawn 4.5 -> 6).
+function Moods.nightAt(clock: number): number
+	if clock >= 19.5 or clock <= 4.5 then
+		return 1
+	elseif clock > 18.5 then
+		return clock - 18.5
+	elseif clock < 6 then
+		return (6 - clock) / 1.5
+	end
+	return 0
+end
+
+-- `look` with the mood's overrides applied (the blend target).
+local function target(look: Palettes.Look, over: { [string]: any }): Palettes.Look
+	local out: any = table.clone(look)
+	for key, value in over do
+		if key == "brightnessMul" then
+			out.brightness = look.brightness * value
+		elseif key == "exposureAdd" then
+			out.exposure = look.exposure + value
+		else
+			out[key] = value
+		end
+	end
+	return out :: Palettes.Look
 end
 
 -- The look blended toward the mood of `zoneId` by `amount` (0..1) of the mood's weight; unknown zones leave it as is.
@@ -128,17 +181,14 @@ function Moods.apply(look: Palettes.Look, zoneId: string?, amount: number): Pale
 	if not mood or amount <= 0 then
 		return look
 	end
-	local target: any = table.clone(look)
-	for key, value in mood.look do
-		if key == "brightnessMul" then
-			target.brightness = look.brightness * value
-		elseif key == "exposureAdd" then
-			target.exposure = look.exposure + value
-		else
-			target[key] = value
-		end
+	local goal, weight = target(look, mood.look), mood.weight
+	local night = mood.night
+	local n = if night then Moods.nightAt(Lighting.ClockTime) else 0
+	if night and n > 0 then
+		goal = Palettes.lerp(goal, target(look, night.look), n)
+		weight += (night.weight - weight) * n
 	end
-	return Palettes.lerp(look, target :: Palettes.Look, mood.weight * amount)
+	return Palettes.lerp(look, goal, weight * amount)
 end
 
 return Moods

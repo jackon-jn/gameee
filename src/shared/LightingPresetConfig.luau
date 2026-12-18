@@ -4,29 +4,30 @@ local LightingPresetConfig = {}
 
 LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the spawn vista)
 
--- Dark-fantasy golden hour: a warm low sun rim-lights everything against cool slate shade, a tarnished-gold
--- mist near the ground fades to ash-blue at the horizon so distant ruins sink into it.
+-- Meadow Overcast (docs/art-direction-research.md, reference look): a warm low sun rim-lights everything against
+-- teal-slate shade under an olive-gold overcast; olive-gold mist near the ground fades to a teal horizon, so distant
+-- ruins sink into it.
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.32,
-		color = Color3.fromRGB(200, 176, 134), -- tarnished gold
-		decay = Color3.fromRGB(112, 122, 142), -- ash-blue horizon
-		glare = 0.6,
-		haze = 1.8,
+		density = 0.33,
+		color = Color3.fromRGB(176, 164, 116), -- olive-gold overcast mist
+		decay = Color3.fromRGB(78, 108, 110), -- teal valley horizon
+		glare = 0.55,
+		haze = 2,
 	},
 	lighting = {
 		brightness = 2.6,
 		exposure = 0.05,
-		ambient = Color3.fromRGB(58, 62, 76), -- dark cool slate shade
-		outdoor = Color3.fromRGB(98, 100, 114), -- charcoal-blue sky fill, so the sun alone carries the warmth
+		ambient = Color3.fromRGB(54, 64, 68), -- dark teal-slate shade
+		outdoor = Color3.fromRGB(88, 100, 104), -- teal-grey sky fill, so the sun alone carries the warmth
 	},
 	grade = {
-		contrast = 0.14,
-		saturation = 0.04,
-		tint = Color3.fromRGB(255, 226, 184),
+		contrast = 0.16,
+		saturation = 0,
+		tint = Color3.fromRGB(250, 230, 186),
 	},
 	sunRays = { intensity = 0.28 },
-	sky = { cover = 0.55, cloudDensity = 0.65, cloudColor = Color3.fromRGB(236, 196, 150), motes = 22 },
+	sky = { cover = 0.62, cloudDensity = 0.68, cloudColor = Color3.fromRGB(214, 196, 140), motes = 22 },
 }
 
 return LightingPresetConfig
