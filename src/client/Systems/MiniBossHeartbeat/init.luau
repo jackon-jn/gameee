@@ -5,7 +5,9 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -116,7 +118,7 @@ local function step(dt: number)
 		edge.BackgroundTransparency = 1 - pulse * closeness * 0.65
 	end
 	if sound then
-		sound.Volume = pulse * closeness * MAX_VOLUME
+		sound.Volume = pulse * closeness * MAX_VOLUME * AudioMix.BUSES.Sfx * AudioMix.BUSES.Master
 		if closeness > 0 and not sound.IsPlaying then
 			sound:Play()
 		elseif closeness == 0 and sound.IsPlaying then

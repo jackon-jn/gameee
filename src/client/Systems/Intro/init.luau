@@ -318,6 +318,7 @@ function Intro.start()
 	run()
 	showHint()
 	Players.LocalPlayer:SetAttribute("IntroDone", true) -- Banners waits for this
+	Net.fireServer("Funnel.IntroDone")
 end
 
 return Intro

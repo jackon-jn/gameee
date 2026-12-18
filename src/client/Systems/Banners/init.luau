@@ -6,6 +6,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
+local Net = require(ReplicatedStorage.Shared.Net)
+local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -285,6 +287,15 @@ end
 
 local started = false
 
+-- Today's omen, the reason to come back each day.
+local function announceOmen()
+	local id = workspace:GetAttribute("Omen")
+	local omen = if type(id) == "string" then OmenConfig.byId(id) else nil
+	if omen then
+		Banners.toast(omen.title, omen.body, Theme.GOLD, true)
+	end
+end
+
 function Banners.start()
 	if started then
 		return
@@ -338,7 +349,23 @@ function Banners.start()
 		if id ~= "Clear" then
 			announceWeather(id)
 		end
+		announceOmen()
 	end
+	Net.onClient("Referral.Paid", function(side: string, gold: number)
+		while not player:GetAttribute("IntroDone") do -- sent at load, under the title screen
+			player:GetAttributeChangedSignal("IntroDone"):Wait()
+		end
+		if side == "Invited" then
+			Banners.toast("A friend's welcome", `+{gold} gold for joining by invite`, Theme.GOLD, true)
+		else
+			Banners.toast("Your invite was answered", `A friend joined: +{gold} gold`, Theme.GOLD, true)
+		end
+	end)
+	workspace:GetAttributeChangedSignal("Omen"):Connect(function()
+		if not quiet() then
+			announceOmen()
+		end
+	end)
 	if player:GetAttribute("IntroDone") then
 		announceNow()
 	else

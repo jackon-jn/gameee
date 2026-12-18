@@ -31,6 +31,7 @@ type Session = {
 	lastDamageAt: number,
 	trip: number, -- id of the running trip, 0 when none
 	damageConn: RBXScriptConnection?,
+	diedAt: Vector3?, -- where the last character died; the next one rises at the nearest unlocked stone
 	conns: { RBXScriptConnection }, -- the player's character signals, cut when they leave
 }
 
@@ -400,6 +401,45 @@ local function watchCharacter(player: Player, character: Model)
 		end
 		last = health
 	end)
+	humanoid.Died:Once(function()
+		local root = character:FindFirstChild("HumanoidRootPart")
+		session.diedAt = if root and root:IsA("BasePart") then root.Position else nil
+	end)
+end
+
+-- A new character rises at the unlocked stone nearest to where the last one died. The hub stone is the
+-- spawn already, so only an outer stone moves the character.
+local function respawnAtStone(player: Player, session: Session, character: Model)
+	local diedAt = session.diedAt
+	session.diedAt = nil
+	local id = if diedAt then nearestUnlocked(session, diedAt) else nil
+	local stone = if id then stones[id] else nil
+	if not stone or stone:GetAttribute("Hub") == true then
+		return
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or player.Character ~= character then
+		return
+	end
+	local ground = groundAt(spreadLanding(stone))
+	if not ground then
+		return
+	end
+	local position = ground + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	character:PivotTo(CFrame.lookAt(position, position + stone.CFrame.LookVector))
+	-- held in place until a slow phone has the ground there, as on a trip
+	root.Anchored = true
+	pcall(player.RequestStreamAroundAsync, player, ground, STREAM_TIMEOUT)
+	root.Anchored = false
+	if player.Character ~= character or humanoid.Health <= 0 then
+		return -- reset or left during the wait
+	end
+	local shield = Instance.new("ForceField")
+	shield.Parent = character
+	Debris:AddItem(shield, Rules.SHIELD)
+	player:SetAttribute("SpawnShield", workspace:GetServerTimeNow() + Rules.SHIELD)
+	Net.fireAll("Waystones.Burst", ground, "Arrive")
 end
 
 local function track(player: Player)
@@ -408,6 +448,7 @@ local function track(player: Player)
 	table.insert(
 		session.conns,
 		player.CharacterAdded:Connect(function(character)
+			task.spawn(respawnAtStone, player, session, character)
 			watchCharacter(player, character)
 		end)
 	)

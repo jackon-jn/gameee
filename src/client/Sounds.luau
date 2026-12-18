@@ -41,7 +41,7 @@ Sounds.IDS = {
 	Raven = "rbxassetid://127585877029699", -- Haloriur92 "crow_medium", 1.70 s
 	Owl = "rbxassetid://138183136", -- bitdecay "owl-hoot", 2.51 s
 	WindGust = "rbxassetid://224339308", -- Cindering "Gust of Wind", 3.17 s
-	StoneCreak = "rbxassetid://9120829704", -- ProSoundEffects "Wood Creak 3 (SFX)", 3.04 s
+	StoneCreak = "rbxassetid://9113807062", -- ProSoundEffects "Cinder Block Slide On Stone Surface Course 2 (SFX)", 4.71 s
 	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
 } :: { [string]: string }
 

@@ -12,6 +12,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
+local Omen = require(script.Parent.Omen)
 
 type Entry = { id: string, home: Vector2, roam: number }
 
@@ -58,8 +59,9 @@ local function pay(spec: Bosses.Mini, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
-			Inventory.addGold(player, spec.gold)
-			Inventory.add(player, spec.item, spec.itemCount)
+			local scale = Omen.bossScale(spec.name)
+			Inventory.addGold(player, spec.gold * scale.gold)
+			Inventory.add(player, spec.item, spec.itemCount * scale.item)
 		end
 	end
 end
