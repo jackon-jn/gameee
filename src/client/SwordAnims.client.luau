@@ -1,7 +1,8 @@
 --!strict
 -- Sword animations: while the Sword is equipped, a sword stance and a sword run replace the default stand and walk
 -- (the default jump and fall still play in the air), and each click plays the next M1 combo swing with its slash
--- crescent. The R6 body uses code poses (MovePoses); an R15 body uses the Animation objects inside the Tool. Damage is server-only (src/server/Sword.server.luau);
+-- crescent. The R6 body uses code poses (MovePoses); an R15 body uses the Animation objects inside the Tool.
+-- Damage is server-only (src/server/Sword.server.luau);
 -- both sides use the same combo rule, so the swing shown matches the hit dealt.
 
 local Players = game:GetService("Players")

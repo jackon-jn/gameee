@@ -1,7 +1,7 @@
 --!strict
 -- Movement and sword effects on the local client: a half dome and speed lines on a dash, a thin ring and speed lines
--- under each jump, a dust ring on a hard landing, and a white crescent with a tip flash on each sword swing. Built on FireballFx.Kit (its shapes are
--- stepped by Kit.start, which Fireball.client runs). Only the local player sees them.
+-- under each jump, a dust ring on a hard landing, and a white crescent with a tip flash on each sword swing. Built on
+-- FireballFx.Kit (its shapes are stepped by Kit.start, which Fireball.client runs). Only the local player sees them.
 
 local RunService = game:GetService("RunService")
 
@@ -162,7 +162,7 @@ local slashUntil: { [Blade]: number } = setmetatable({}, { __mode = "k" }) :: an
 -- A small 4-point star at the blade tip for two frames, then a thin ring there.
 local function tipFlash(position: Vector3)
 	local anchor = Instance.new("Attachment")
-	anchor.WorldPosition = position
+	anchor.Position = position -- Terrain sits at the origin, so this is the world position
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(2, 2)
 	gui.LightInfluence = 0
