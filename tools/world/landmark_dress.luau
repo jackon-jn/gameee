@@ -15,7 +15,7 @@
 local CS = game:GetService("CollectionService")
 local SS = game:GetService("ServerStorage")
 
-local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air" }
+local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor" }
 
 local map: any = (workspace :: any).Map
 assert(map.SpawnHub:GetAttribute("Owner") == "jackon-jn", "SpawnHub is not ours to change")
@@ -32,6 +32,7 @@ type Landmark = {
 	lip: Vector3, -- glide lip air box centre
 	photo: Vector2, -- (x, z) on the top deck
 	label: string,
+	pit: Vector3?, -- centre of a 28x8x28 recess the kit mesh leaves round the lift column, filled here
 }
 
 local LANDMARKS: { Landmark } = {
@@ -41,7 +42,7 @@ local LANDMARKS: { Landmark } = {
 		centre = Vector2.new(0, -260),
 		lift = "SkyLift",
 		lip = Vector3.new(80.9, 1410, -64.8),
-		photo = Vector2.new(71, -89),
+		photo = Vector2.new(52.5, -132.5), -- on the deck, 10 studs in from the glide lip's root
 		label = "the Book Tower gallery",
 	},
 	{
@@ -50,8 +51,9 @@ local LANDMARKS: { Landmark } = {
 		centre = Vector2.new(2150, -2150),
 		lift = "SpireLift",
 		lip = Vector3.new(2072.1, 1088, -1961.7),
-		photo = Vector2.new(2081.2, -1983.7),
+		photo = Vector2.new(2100.1, -2030.0),
 		label = "the Citadel balcony",
+		pit = Vector3.new(2080, 456, -2121), -- Terrace 3 is dished round the SpireLift column (art/lm_citadel pit_top)
 	},
 	{
 		greybox = map.OpenWorld.LandmarkGreybox.WorldTreeGreybox,
@@ -59,7 +61,7 @@ local LANDMARKS: { Landmark } = {
 		centre = Vector2.new(2352, 2034),
 		lift = "SeedLift",
 		lip = Vector3.new(2130.3, 988, 1840.9),
-		photo = Vector2.new(2148.4, 1856.7),
+		photo = Vector2.new(2185.8, 1890.0),
 		label = "the World Tree's heart",
 	},
 }
@@ -225,6 +227,17 @@ function sections.Lifts(): string
 				LOOKS.Paving.material, LOOKS.Paving.variant or "", LOOKS.Paving.color
 			plinth.Parent = m
 		end
+		if lm.pit then
+			-- the walkable floor is the hidden greybox terrace; this shows it where the mesh leaves a hole
+			local fill = Instance.new("Part")
+			fill.Name = "LiftPitFill"
+			fill.Size = Vector3.new(27.9, 8, 27.9)
+			fill.CFrame = CFrame.new(lm.pit)
+			fill.Anchored, fill.CanCollide, fill.CanQuery, fill.CanTouch = true, false, false, false
+			fill.Material, fill.MaterialVariant, fill.Color =
+				LOOKS.Stone.material, LOOKS.Stone.variant or "", LOOKS.Stone.color
+			fill.Parent = m
+		end
 		local deckHit = workspace:Raycast(st.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params)
 		assert(deckHit and deckHit.Instance:IsDescendantOf(lm.greybox), m.Name .. " has no deck under its top station")
 		local deck = deckHit.Position.Y
@@ -307,11 +320,15 @@ function sections.Lifts(): string
 		m:SetAttribute("BottomY", bottomY)
 		m:SetAttribute("TopY", topY)
 		m:SetAttribute("HomeStation", "Bottom")
-		if lm.lift == "SkyLift" then
-			m:SetAttribute("LiftName", "Sky Lift")
-			m:SetAttribute("TopLabel", "Gallery")
-			m:SetAttribute("BottomLabel", "Spawn")
-		end
+		-- prompt text (WellElevator defaults to the forest well's): lift name, foot, top
+		local names = ({
+			SkyLift = { "Sky Lift", "Spawn", "Gallery" },
+			SpireLift = { "Spire Lift", "Upper Terrace", "Balcony" },
+			SeedLift = { "Seed Lift", "Roots", "Heart" },
+		})[lm.lift]
+		m:SetAttribute("LiftName", names[1])
+		m:SetAttribute("BottomLabel", names[2])
+		m:SetAttribute("TopLabel", names[3])
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		CS:AddTag(m, "WellElevator")
 		table.insert(
@@ -435,6 +452,82 @@ function sections.Air(): string
 		end
 	end
 	return `air: 3 wind lips, {n} mote clouds`
+end
+
+-- Skyline draws the Impostor parts as the far copy, so they take the kit's colours instead of the greybox colour code
+-- (the citadel read as a blue block from spawn). The hard-edged cloud belt and fog sea discs go: particle clouds do not
+-- draw at landmark distance on low quality, so there is nothing to replace them with. The citadel beam turns gold.
+function sections.Copy(): string
+	local KIT_COLOUR: { [string]: Color3 } = {
+		["58,74,130"] = LOOKS.Roof.color, -- spires
+		["74,78,96"] = LOOKS.DarkStone.color, -- walls, terraces, nave
+		["165,165,178"] = LOOKS.DarkStone.color, -- tower girdle
+		["120,110,95"] = LOOKS.Cobble.color, -- ramps, plaza, causeways
+		["196,170,120"] = LOOKS.Stone.color, -- decks
+		["120,200,120"] = LOOKS.Stone.color, -- glide lip
+		["70,140,255"] = LOOKS.WhiteStone.color, -- tower satellite bridges
+	}
+	local n = 0
+	for _, lm in LANDMARKS do
+		for _, p in (lm.greybox :: any).Impostor:GetDescendants() do
+			if p:IsA("BasePart") and p.Material ~= Enum.Material.Neon then
+				local c = p.Color
+				local to = KIT_COLOUR[`{math.round(c.R * 255)},{math.round(c.G * 255)},{math.round(c.B * 255)}`]
+				if to then
+					p.Color = to
+					n += 1
+				end
+			end
+		end
+	end
+	local archive: Instance = SS:WaitForChild("MapArchive")
+	local gone = {}
+	for _, lm in LANDMARKS do
+		for _, inst in lm.greybox:GetChildren() do
+			if inst.Name == "CloudBelt1600" or inst.Name == "FogSea" then
+				table.insert(gone, inst)
+			end
+		end
+	end
+	for _, inst in gone do
+		inst:SetAttribute("From", inst:GetFullName())
+		inst.Parent = archive
+	end
+	local beam = LANDMARKS[2].greybox:FindFirstChild("BeaconBeam")
+	if beam and beam:IsA("BasePart") then
+		beam.Color = Color3.fromRGB(255, 196, 70)
+	end
+	return `copy: {n} impostor parts recoloured, {#gone} discs archived, beam gold = {beam ~= nil}`
+end
+
+-- Round the Sky Lift's top the tower kit has a ramp and plinth over a notch in the greybox gallery deck: a player walked
+-- onto the drawn stone and fell 1,400 studs. Invisible 4x4 step blocks follow the mesh top there and make it solid.
+function sections.KitFloor(): string
+	local tower: any = LANDMARKS[1].greybox
+	local meshOnly = RaycastParams.new()
+	meshOnly.FilterType = Enum.RaycastFilterType.Include
+	meshOnly.FilterDescendantsInstances = { tower.Kit }
+	local solid = exclude({ tower.Kit })
+	solid.RespectCanCollide = true
+	local folder = Instance.new("Folder")
+	folder.Name = "KitFloor"
+	local n = 0
+	for x = -24, 64, 4 do
+		for z = -88, -124, -4 do
+			local inShaft = math.abs(x) < 12 and z > -102 -- the platform rides up here
+			local top = not inShaft and workspace:Raycast(Vector3.new(x, 1440, z), Vector3.new(0, -24, 0), meshOnly)
+			if top and top.Normal.Y > 0.6 then
+				-- skip where the greybox deck already lies within 1.5 studs under the drawn stone
+				if not workspace:Raycast(top.Position + Vector3.new(0, 0.5, 0), Vector3.new(0, -2, 0), solid) then
+					local p = anchorPart("Step", CFrame.new(x, top.Position.Y - 0.5, z), Vector3.new(4, 1, 4), folder)
+					p.CanCollide, p.CanQuery = true, true
+					n += 1
+				end
+			end
+		end
+	end
+	folder.Parent = tower
+	return `kit floor: {n} step blocks under the tower lift landing`
 end
 
 local report = {}
