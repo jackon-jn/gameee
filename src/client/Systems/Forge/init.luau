@@ -1,5 +1,5 @@
 --!strict
--- Forge client: timing panel with closing rings, spark bursts, "is forging" tags and the floating result.
+-- Forge client: the strike panel and altar panel, spark and shatter effects for everyone, and the floating result.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local Debris = game:GetService("Debris")
@@ -14,243 +14,41 @@ local Banners = require(script.Parent.Banners)
 local Feel = require(script.Parent.Parent.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local AltarPanel = require(script.AltarPanel)
+local StrikePanel = require(script.StrikePanel)
 
 local Forge = {}
 
 export type Result = { name: string, userId: number, rarity: string, base: string, mutation: string? }
 
-local RING_LEAD = 1 -- seconds before a beat that its ring starts closing
-local RING_START_SCALE = 2.4
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
-local SPARK_RANGE = 120 -- studs from the camera beyond which a Forge.Spark makes no sound or sparks
-local GRADE_COLORS: { [string]: Color3 } = {
-	Perfect = Theme.GOLD,
-	Good = Theme.PARCHMENT,
-	Miss = Theme.EMBER,
-}
-local SPARK_COUNT: { [string]: number } = { Perfect = 40, Good = 22, Miss = 7 }
+local SPARK_RANGE = 120 -- studs from the camera beyond which a Forge.Hit or Forge.Shatter makes no sound or sparks
+local HOT_COLOR = Color3.fromRGB(255, 244, 225)
 local CLIMB_SECONDS = 1.5 -- local rarity climb before the result lands
 local HOLD_SECONDS = 0.6 -- extra beat on Epic and better
 local MUTATION_SECONDS = 0.7 -- mutation name comes after the rarity
 local BIG_RANK = 4 -- Epic: hold, camera shake and light pillar
 local TOAST_RANK = 5 -- Legendary is announced to the whole server
 local MUTATION_TOAST_RANK = 3 -- a mutation on Rare or better is announced too
-local GRADE_MAX_AGE = 10 -- seconds a Spark grade stays valid for the pips
 local SHAKE_RANGE = 30 -- studs from the anvil within which the camera shakes (fades with distance)
 local SHAKE_TRAUMA = 0.4 -- was a +-0.175 stud random jolt for 0.35 s; trauma^2 * maxOffset 1.1 = 0.18 studs
 local RING_POINTS = 6 -- mutation ring emitters around the floating display
 
-type Panel = {
-	anvil: BasePart,
-	frame: Frame,
-	header: TextLabel,
-	rings: { Frame },
-	beats: { number },
-	token: number,
-	conn: RBXScriptConnection,
-}
-
-local gui: ScreenGui? = nil
-local panel: Panel? = nil
-local context: InputContext? = nil
-local panelToken = 0
-local lastStrike = 0
 local displayTemplate: Instance? = nil
 local displays: { [BasePart]: Model } = {}
-local grades: { [BasePart]: { { grade: string, at: number } } } = {}
+local hotUntil: { [BasePart]: number } = {}
 
-local function ensureGui(): ScreenGui
-	if gui and gui.Parent then
-		return gui
-	end
-	local screen = Theme.screen("Forge", 10)
-	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui = screen
-	return screen
+local function localPlayerUserId(): number
+	return Players.LocalPlayer.UserId
 end
 
-local function closePanel()
-	local current = panel
-	if not current then
-		return
-	end
-	panel = nil
-	current.conn:Disconnect()
-	current.frame:Destroy()
-	if context then
-		context.Enabled = false
-	end
-end
-
-local function strike()
-	local now = os.clock()
-	if not panel or now - lastStrike < 0.12 then
-		return
-	end
-	lastStrike = now
-	Net.fireServer("Forge.Strike")
-	local frame = panel.frame:FindFirstChild("Strike")
-	if frame and frame:IsA("TextButton") then
-		frame.BackgroundColor3 = Theme.EMBER
-		TweenService:Create(frame, TweenInfo.new(0.25), { BackgroundColor3 = Theme.INK }):Play()
-	end
-end
-
--- Gamepad strike through the Input Action System; mouse and touch use the on-screen button's Activated.
-local function ensureInput()
-	if context then
-		return
-	end
-	local ctx = Instance.new("InputContext")
-	ctx.Name = "ForgeInput"
-	ctx.Enabled = false
-	ctx.Sink = true
-	local action = Instance.new("InputAction")
-	action.Name = "Strike"
-	action.Type = Enum.InputActionType.Bool
-	for _, key in { Enum.KeyCode.ButtonR2 } do -- not Space: it would also jump
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = key
-		binding.Parent = action
-	end
-	action.Pressed:Connect(strike)
-	action.Parent = ctx
-	ctx.Parent = ensureGui()
-	context = ctx
-end
-
-local function ring(parent: Instance, thickness: number, color: Color3): Frame
-	local frame = Instance.new("Frame")
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.5)
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundTransparency = 1
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = frame
-	Theme.stroke(frame, color, thickness, 0)
-	frame.Parent = parent
-	return frame
-end
-
-function Forge.Begin(anvil: BasePart, beats: { number }, pityLeft: number?)
-	closePanel()
-	ensureInput()
-	grades[anvil] = nil
-	panelToken += 1
-	local token = panelToken
-
-	local frame = Theme.panel(ensureGui(), "Panel")
-	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Position = UDim2.new(0.5, 0, 1, -16)
-	frame.Size = UDim2.fromScale(0.46, 0.3)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(300, 150)
-	limit.MaxSize = Vector2.new(460, 170)
-	limit.Parent = frame
-
-	local header = Theme.label(frame, "Strike as the rings close", {
-		size = 20,
-		title = true,
-		color = Theme.PARCHMENT,
-		alignX = Enum.TextXAlignment.Center,
-	})
-	header.Position = UDim2.fromScale(0, 0.02)
-	header.Size = UDim2.fromScale(1, 0.18)
-	if pityLeft then
-		local rank = ForgeRules.ANNOUNCE_RANK -- the rank the pity guarantee gives (Forge.roll)
-		local pityRarity = ForgeRules.RARITIES[rank]
-		local what = if pityRarity and pityRarity.rank == rank then `{pityRarity.id}+` else "Guaranteed"
-		local pity = Theme.label(frame, `{what} in {math.max(0, math.floor(pityLeft))}`, {
-			size = Theme.TEXT_SMALL,
-			color = Theme.GOLD,
-			alignX = Enum.TextXAlignment.Center,
-		})
-		pity.AnchorPoint = Vector2.new(0.5, 1)
-		pity.Position = UDim2.new(0.5, 0, 0, -2)
-		pity.Size = UDim2.new(1, 0, 0, 18)
-	end
-
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromScale(0, 0.2)
-	row.Size = UDim2.fromScale(1, 0.42)
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0.12, 0)
-	layout.Parent = row
-	row.Parent = frame
-
-	local rings: { Frame } = {}
-	for i = 1, #beats do
-		local slot = Instance.new("Frame")
-		slot.Name = `Beat{i}`
-		slot.BackgroundTransparency = 1
-		slot.Size = UDim2.fromScale(0, 0.8)
-		local aspect = Instance.new("UIAspectRatioConstraint")
-		aspect.DominantAxis = Enum.DominantAxis.Height
-		aspect.Parent = slot
-		ring(slot, 2, Theme.GOLD) -- the target
-		local closing = ring(slot, 2, Theme.PARCHMENT)
-		closing.Visible = false
-		rings[i] = closing
-		slot.Parent = row
-	end
-
-	local button = Theme.button(frame, "STRIKE", 22)
-	button.Name = "Strike"
-	button.AnchorPoint = Vector2.new(0.5, 1)
-	button.Position = UDim2.fromScale(0.5, 0.96)
-	button.Size = UDim2.fromScale(0.5, 0.27)
-	local buttonLimit = Instance.new("UISizeConstraint")
-	buttonLimit.MinSize = Vector2.new(96, 48) -- phone touch target
-	buttonLimit.Parent = button
-	button.Activated:Connect(strike)
-
-	local conn = RunService.RenderStepped:Connect(function()
-		local now = workspace:GetServerTimeNow()
-		for i, closing in rings do
-			local remaining = beats[i] - now
-			closing.Visible = remaining <= RING_LEAD and remaining > -0.3
-			local scale = 1 + math.clamp(remaining, 0, RING_LEAD) / RING_LEAD * (RING_START_SCALE - 1)
-			closing.Size = UDim2.fromScale(scale, scale)
-			local stroke = closing:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Transparency = math.clamp(-remaining / 0.3, 0, 1)
-			end
-		end
-	end)
-
-	panel = { anvil = anvil, frame = frame, header = header, rings = rings, beats = beats, token = token, conn = conn }
-	if context then
-		context.Enabled = true
-	end
-
-	local last = beats[#beats] or workspace:GetServerTimeNow()
-	task.delay(math.max(0, last - workspace:GetServerTimeNow()) + 3, function()
-		if panel and panel.token == token then
-			closePanel()
-		end
-	end)
-end
-
-function Forge.Spark(anvil: BasePart, grade: string)
-	local color = GRADE_COLORS[grade] or Theme.EMBER
-	local list = grades[anvil] or {}
-	grades[anvil] = list
-	table.insert(list, { grade = grade, at = os.clock() })
-	if panel and panel.anvil == anvil then
-		panel.header.Text = grade
-		panel.header.TextColor3 = color
-	end
-	-- the grade is kept for the pips at any range; sound and sparks only where they can be seen
+local function inRange(anvil: BasePart): boolean
 	local camera = workspace.CurrentCamera
-	if camera and (camera.CFrame.Position - anvil.Position).Magnitude > SPARK_RANGE then
-		return
-	end
-	Sounds.play(if grade == "Miss" then "AnvilMiss" else "Anvil", anvil)
+	return camera == nil or (camera.CFrame.Position - anvil.Position).Magnitude <= SPARK_RANGE
+end
+
+-- One burst of particles and a short flash of light above the anvil.
+local function burst(anvil: BasePart, color: Color3, count: number, speed: NumberRange)
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(0, anvil.Size.Y / 2 + 0.2, 0)
 	local emitter = Instance.new("ParticleEmitter")
@@ -259,8 +57,8 @@ function Forge.Spark(anvil: BasePart, grade: string)
 	emitter.Enabled = false
 	emitter.EmissionDirection = Enum.NormalId.Top
 	emitter.SpreadAngle = Vector2.new(70, 70)
-	emitter.Speed = NumberRange.new(12, 26)
-	emitter.Lifetime = NumberRange.new(0.4, 0.8)
+	emitter.Speed = speed
+	emitter.Lifetime = NumberRange.new(0.4, 0.9)
 	emitter.Acceleration = Vector3.new(0, -35, 0)
 	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
 	emitter.LightEmission = 1
@@ -272,60 +70,125 @@ function Forge.Spark(anvil: BasePart, grade: string)
 	light.Brightness = 3
 	light.Parent = attachment
 	attachment.Parent = anvil
-	emitter:Emit(SPARK_COUNT[grade] or SPARK_COUNT.Miss)
+	emitter:Emit(count)
 	TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()
 	Debris:AddItem(attachment, 1.5)
 end
 
-local function localPlayerUserId(): number
-	return Players.LocalPlayer.UserId
+-- White glow on the anvil while the blade is White-hot; a newer hit extends it.
+local function setGlow(anvil: BasePart, seconds: number)
+	local light = anvil:FindFirstChild("ForgeHotGlow")
+	if not (light and light:IsA("PointLight")) then
+		local created = Instance.new("PointLight")
+		created.Name = "ForgeHotGlow"
+		created.Color = HOT_COLOR
+		created.Range = 18
+		created.Brightness = 4
+		created.Parent = anvil
+		light = created
+	end
+	local glow = light :: PointLight
+	glow.Enabled = true
+	local endsAt = os.clock() + seconds
+	hotUntil[anvil] = endsAt
+	task.delay(seconds, function()
+		if hotUntil[anvil] == endsAt then
+			hotUntil[anvil] = nil
+			glow.Enabled = false
+		end
+	end)
 end
 
+local function clearGlow(anvil: BasePart)
+	hotUntil[anvil] = nil
+	local light = anvil:FindFirstChild("ForgeHotGlow")
+	if light and light:IsA("PointLight") then
+		light.Enabled = false
+	end
+end
+
+-- "Ward!" floats up from the anvil and fades.
+local function wardFlash(anvil: BasePart)
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.fromOffset(160, 44)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	tag.AlwaysOnTop = true
+	tag.MaxDistance = SPARK_RANGE
+	tag.Adornee = anvil
+	local label =
+		Theme.label(tag, "Ward!", { size = 28, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
+	label.Size = UDim2.fromScale(1, 1)
+	tag.Parent = anvil
+	local info = TweenInfo.new(0.9)
+	TweenService:Create(tag, info, { StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0) }):Play()
+	TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(tag, 1)
+end
+
+-- Local only: the anvil's prompt reads "Cooling..." until the server cooldown is over.
+local function coolPrompt(anvil: BasePart)
+	local prompt = anvil:FindFirstChildOfClass("ProximityPrompt")
+	if not prompt then
+		return
+	end
+	local actionText = if prompt.ActionText == "Cooling..." then "Forge" else prompt.ActionText
+	prompt.ActionText = "Cooling..."
+	prompt.Enabled = false
+	task.delay(ForgeRules.COOLDOWN, function()
+		if prompt.Parent then
+			prompt.ActionText = actionText
+			local forger = anvil:GetAttribute("Forger")
+			prompt.Enabled = not (type(forger) == "string" and forger ~= "")
+		end
+	end)
+end
+
+-- Every strike, for everyone in range: sparks, a clink, the White-hot glow and the Ward flash.
+function Forge.Hit(anvil: BasePart, hit: StrikePanel.Hit)
+	if StrikePanel.anvil() == anvil then
+		StrikePanel.update(hit)
+	end
+	if not inRange(anvil) then
+		return
+	end
+	local hot = hit.hotFor > 0
+	if hot then
+		setGlow(anvil, hit.hotFor)
+	end
+	if hit.warded then
+		wardFlash(anvil)
+	end
+	local color = if hot then HOT_COLOR elseif hit.warded then Theme.GOLD else Theme.EMBER
+	burst(anvil, color, if hot or hit.warded then 40 else 18, NumberRange.new(12, 26))
+	Sounds.play("Anvil", anvil, if hot then 1.4 else nil)
+end
+
+-- The blade shattered: a shard burst and a crack for everyone in range; the forger loses the panel and is told.
+function Forge.Shatter(anvil: BasePart, shatter: { name: string, rarity: string, base: string })
+	local mine = StrikePanel.anvil() == anvil
+	clearGlow(anvil)
+	if mine then
+		StrikePanel.close()
+		coolPrompt(anvil)
+		local rarity = ForgeRules.rarity(shatter.rarity)
+		Banners.toast(
+			`Shattered — {shatter.rarity} {shatter.base} lost`,
+			nil,
+			if rarity then rarity.color else Theme.EMBER
+		)
+	end
+	if inRange(anvil) then
+		local rarity = ForgeRules.rarity(shatter.rarity)
+		burst(anvil, if rarity then rarity.color else Theme.EMBER, 70, NumberRange.new(18, 38))
+		Sounds.play("StarImpact", anvil, 0.7) -- the crack; no glass-break cue in Sounds.IDS yet
+		Sounds.play("AnvilMiss", anvil)
+	end
+end
 -- Seconds the local reveal takes before the result is fully shown.
 local function revealSeconds(rank: number, hasMutation: boolean): number
 	return CLIMB_SECONDS
 		+ (if rank >= BIG_RANK then HOLD_SECONDS else 0)
 		+ (if hasMutation then MUTATION_SECONDS else 0)
-end
-
-local function pipDot(parent: Instance, grade: string)
-	local color = GRADE_COLORS[grade] or Theme.EMBER
-	local dot = Instance.new("Frame")
-	dot.Size = UDim2.fromOffset(12, 12)
-	dot.BorderSizePixel = 0
-	dot.BackgroundColor3 = color
-	dot.BackgroundTransparency = if grade == "Miss" then 1 else 0 -- Perfect filled, Good half, Miss empty
-	if grade == "Good" then
-		local half = Instance.new("UIGradient")
-		half.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.5, 0),
-			NumberSequenceKeypoint.new(0.501, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		half.Parent = dot
-	end
-	Theme.corner(dot, 6)
-	Theme.stroke(dot, color, 1, 0)
-	dot.Parent = parent
-end
-
-local function recentGrades(anvil: BasePart): { string }
-	local out: { string } = {}
-	local list = grades[anvil]
-	grades[anvil] = nil
-	if list then
-		local now = os.clock()
-		for _, entry in list do
-			if now - entry.at <= GRADE_MAX_AGE then
-				table.insert(out, entry.grade)
-			end
-		end
-	end
-	while #out > 3 do
-		table.remove(out, 1)
-	end
-	return out
 end
 
 -- Tall thin neon pillar plus light at the anvil, fading out over about 2 s.
@@ -482,29 +345,14 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 	local base = `{result.rarity} {result.base}`
 	local top =
 		Theme.label(tag, base, { size = 20, title = true, color = rarity.color, alignX = Enum.TextXAlignment.Center })
-	top.Size = UDim2.fromScale(1, 0.4)
+	top.Size = UDim2.fromScale(1, 0.55)
 	local bottom = Theme.label(
 		tag,
 		`forged by {result.name}`,
 		{ size = 14, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center }
 	)
-	bottom.Position = UDim2.fromScale(0, 0.4)
-	bottom.Size = UDim2.fromScale(1, 0.3)
-	local pips = Instance.new("Frame")
-	pips.BackgroundTransparency = 1
-	pips.Position = UDim2.fromScale(0, 0.72)
-	pips.Size = UDim2.fromScale(1, 0.28)
-	local pipLayout = Instance.new("UIListLayout")
-	pipLayout.FillDirection = Enum.FillDirection.Horizontal
-	pipLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	pipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	pipLayout.Padding = UDim.new(0, 6)
-	pipLayout.Parent = pips
-	local strikes = recentGrades(anvil)
-	for i = 1, 3 do
-		pipDot(pips, strikes[i] or "Miss")
-	end
-	pips.Parent = tag
+	bottom.Position = UDim2.fromScale(0, 0.55)
+	bottom.Size = UDim2.fromScale(1, 0.4)
 	tag.Parent = model
 
 	-- Everything the result shows once it has landed (the climb ends here; others see it at once).
@@ -589,31 +437,14 @@ local function showDisplay(anvil: BasePart, result: Result, rarity: ForgeRules.R
 	end)
 end
 
--- Local only: the anvil's prompt reads "Cooling..." until the server cooldown is over.
-local function coolPrompt(anvil: BasePart)
-	local prompt = anvil:FindFirstChildOfClass("ProximityPrompt")
-	if not prompt then
-		return
-	end
-	local actionText = if prompt.ActionText == "Cooling..." then "Forge" else prompt.ActionText
-	prompt.ActionText = "Cooling..."
-	prompt.Enabled = false
-	task.delay(ForgeRules.COOLDOWN, function()
-		if prompt.Parent then
-			prompt.ActionText = actionText
-			local forger = anvil:GetAttribute("Forger")
-			prompt.Enabled = not (type(forger) == "string" and forger ~= "")
-		end
-	end)
-end
-
 function Forge.Result(anvil: BasePart, result: Result)
 	local rarity = ForgeRules.rarity(result.rarity)
 	if not rarity then
 		return
 	end
-	if panel and panel.anvil == anvil then
-		closePanel()
+	clearGlow(anvil)
+	if StrikePanel.anvil() == anvil then
+		StrikePanel.close()
 	end
 	local isLocal = result.userId == localPlayerUserId()
 	task.spawn(showDisplay, anvil, result, rarity, isLocal)
@@ -632,8 +463,8 @@ end
 
 -- The session ended without a result: close the panel and tell the player.
 function Forge.Cancel(anvil: BasePart)
-	grades[anvil] = nil
-	closePanel()
+	clearGlow(anvil)
+	StrikePanel.close()
 	Banners.toast("The forge went cold.", nil, Theme.MUTED)
 end
 
@@ -668,6 +499,16 @@ local function isResult(value: any): boolean
 		and (value.mutation == nil or type(value.mutation) == "string")
 end
 
+local function isHit(value: any): boolean
+	return type(value) == "table"
+		and type(value.value) == "number"
+		and type(value.rarity) == "string"
+		and type(value.heat) == "number"
+		and type(value.hotFor) == "number"
+		and type(value.risk) == "number"
+		and type(value.warded) == "boolean"
+end
+
 function Forge.start()
 	for _, anvil in CollectionService:GetTagged("ForgeAnvil") do
 		watchAnvil(anvil)
@@ -678,23 +519,38 @@ function Forge.start()
 		displayTemplate = if assets then assets:WaitForChild("ForgeDisplay", 10) else nil
 	end)
 
-	Net.onClient("Forge.Begin", function(anvil: any, beats: any, pityLeft: any)
-		if typeof(anvil) ~= "Instance" or not anvil:IsA("BasePart") or type(beats) ~= "table" then
-			return
-		end
-		local clean: { number } = {}
-		for _, beat in beats do
-			if type(beat) == "number" then
-				table.insert(clean, beat)
-			end
-		end
-		if #clean > 0 then
-			Forge.Begin(anvil, clean, if type(pityLeft) == "number" then pityLeft else nil)
+	AltarPanel.start()
+	Players.LocalPlayer.CharacterAdded:Connect(function() -- respawn: nothing stays open
+		StrikePanel.close()
+		AltarPanel.close()
+	end)
+
+	Net.onClient("Forge.Begin", function(anvil: any, info: any)
+		if
+			typeof(anvil) == "Instance"
+			and anvil:IsA("BasePart")
+			and type(info) == "table"
+			and type(info.base) == "string"
+			and type(info.tempered) == "boolean"
+		then
+			StrikePanel.open(anvil, { base = info.base, tempered = info.tempered })
 		end
 	end)
-	Net.onClient("Forge.Spark", function(anvil: any, grade: any)
-		if typeof(anvil) == "Instance" and anvil:IsA("BasePart") and type(grade) == "string" then
-			Forge.Spark(anvil, grade)
+	Net.onClient("Forge.Hit", function(anvil: any, hit: any)
+		if typeof(anvil) == "Instance" and anvil:IsA("BasePart") and isHit(hit) then
+			Forge.Hit(anvil, hit)
+		end
+	end)
+	Net.onClient("Forge.Shatter", function(anvil: any, shatter: any)
+		if
+			typeof(anvil) == "Instance"
+			and anvil:IsA("BasePart")
+			and type(shatter) == "table"
+			and type(shatter.name) == "string"
+			and type(shatter.rarity) == "string"
+			and type(shatter.base) == "string"
+		then
+			Forge.Shatter(anvil, shatter)
 		end
 	end)
 	Net.onClient("Forge.Cancel", function(anvil: any)

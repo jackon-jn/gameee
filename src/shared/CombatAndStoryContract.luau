@@ -16,10 +16,14 @@ Contract.REMOTES = {
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
-	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "number", "number" } }, -- anvil, beats, pityLeft
+	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
+	{ name = "Forge.Hit", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {value,rarity,heat,hotFor,risk,warded}
+	{ name = "Forge.Offer", direction = "toServer", payload = { "string" } }, -- boost id
+	{ name = "Forge.Offered", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Result", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,userId,rarity,base,mutation}
-	{ name = "Forge.Spark", direction = "toAll", payload = { "Instance", "string" } }, -- anvil, grade
+	{ name = "Forge.Shatter", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,rarity,base}
+	{ name = "Forge.Stop", direction = "toServer", payload = {} },
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
