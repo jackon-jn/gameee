@@ -104,6 +104,31 @@ local KITS: { [string]: Kit } = {
 			OreNode = { 70, 0 },
 		},
 	},
+	LmTowerKit = { -- the Book Tower landmark (art/lm_tower); in place: origin = tower centre (0, -260) at height 0
+		ref = "LmTowerShaft1_Stone",
+		centre = Vector3.new(0.0, 315.5, -0.0),
+		origins = {
+			LmTowerBridgeBack = { 0, 0 },
+			LmTowerBridgeEast = { 0, 0 },
+			LmTowerBridgeWest = { 0, 0 },
+			LmTowerCrown = { 0, 0 },
+			LmTowerDrum = { 0, 0 },
+			LmTowerFlyer110 = { 0, 0 },
+			LmTowerFlyer150 = { 0, 0 },
+			LmTowerFlyer210 = { 0, 0 },
+			LmTowerFlyer250 = { 0, 0 },
+			LmTowerGallery = { 0, 0 },
+			LmTowerMidRing = { 0, 0 },
+			LmTowerPages = { 0, 0 },
+			LmTowerSatBack = { 0, 0 },
+			LmTowerSatEast = { 0, 0 },
+			LmTowerSatWest = { 0, 0 },
+			LmTowerShaft1 = { 0, 0 },
+			LmTowerShaft2 = { 0, 0 },
+			LmTowerShaft3 = { 0, 0 },
+		},
+		shell = true,
+	},
 }
 
 -- surfaces a player passes through
