@@ -2,6 +2,8 @@
 -- UI tokens (colours, fonts, sizes) and small builders every client screen is made from.
 local Players = game:GetService("Players")
 
+local Sounds = require(script.Parent.Sounds)
+
 local Theme = {}
 
 Theme.INK = Color3.fromRGB(14, 16, 22)
@@ -122,6 +124,9 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	limit.MinTextSize = 8
 	limit.Parent = button
 	button.Parent = parent
+	button.Activated:Connect(function()
+		Sounds.play("UiClick")
+	end)
 	return button
 end
 

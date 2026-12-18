@@ -6,17 +6,20 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
 
 local TAG = "AmbientLoop"
--- Loop name (a key of Sounds.IDS) -> volume, and the distance in studs where it falls silent (a part's `Range` overrides).
-local LOOPS: { [string]: { volume: number, range: number, dayOnly: boolean? } } = {
-	FountainLoop = { volume = 0.5, range = 45 },
-	FireLoop = { volume = 0.6, range = 35 },
-	CrowdLoop = { volume = 0.35, range = 55 },
-	BirdsLoop = { volume = 0.4, range = 90, dayOnly = true },
+-- Loop name (a key of Sounds.IDS) -> the distance in studs where it falls silent (a part's `Range` overrides). Volumes
+-- and buses live in AudioMix.CUES.
+local LOOPS: { [string]: { range: number, dayOnly: boolean? } } = {
+	FountainLoop = { range = 45 },
+	FireLoop = { range = 35 },
+	CrowdLoop = { range = 55 },
+	BirdsLoop = { range = 90, dayOnly = true },
 }
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
 local TICK_SECONDS = 0.25
@@ -28,6 +31,8 @@ local Soundscape = {}
 local loopPlayers: { [string]: AudioPlayer } = {}
 local folder: Folder? = nil
 local beds: { [string]: AudioPlayer } = {} -- kingdom id -> its bed, made when the realm is first entered
+local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop; no entry while the sound has no asset id
+local globalBedTried: { [string]: boolean } = {}
 local bedWeights: { [string]: number } = {}
 
 local function getFolder(): Folder
@@ -41,16 +46,12 @@ local function getFolder(): Folder
 end
 
 -- The bed of a kingdom: a looping player wired to the speakers. Nil when its sound has no asset id (fails inert).
-local function bedPlayer(id: string): AudioPlayer?
-	if beds[id] then
-		return beds[id]
-	end
-	local asset = Sounds.IDS[Kingdoms.BY_ID[id].bed.sound]
+local function makeBed(name: string, asset: string?): AudioPlayer?
 	if not asset or asset == "" then
 		return nil
 	end
 	local player = Instance.new("AudioPlayer")
-	player.Name = "Bed_" .. id
+	player.Name = "Bed_" .. name
 	player.Asset = asset
 	player.Looping = true
 	player.Volume = 0
@@ -62,8 +63,26 @@ local function bedPlayer(id: string): AudioPlayer?
 	output.Parent = player
 	wire.Parent = player
 	player:Play()
-	beds[id] = player
 	return player
+end
+
+local function bedPlayer(id: string): AudioPlayer?
+	if not beds[id] then
+		local player = makeBed(id, Sounds.IDS[Kingdoms.BY_ID[id].bed.sound])
+		if player then
+			beds[id] = player
+		end
+	end
+	return beds[id]
+end
+
+-- A bed shared by the whole world (WindLoop, NightLoop). Nil while the sound has no asset id; asked once.
+local function globalBed(name: string): AudioPlayer?
+	if not globalBedTried[name] then
+		globalBedTried[name] = true
+		globalBeds[name] = makeBed(name, Sounds.IDS[name])
+	end
+	return globalBeds[name]
 end
 
 local function loopPlayer(name: string): AudioPlayer
@@ -75,7 +94,7 @@ local function loopPlayer(name: string): AudioPlayer
 	player.Name = name
 	player.Asset = Sounds.IDS[name]
 	player.Looping = true
-	player.Volume = LOOPS[name].volume
+	player.Volume = AudioMix.CUES[name].volume
 	player.Parent = getFolder()
 	player:Play()
 	loopPlayers[name] = player
@@ -106,19 +125,75 @@ local function attach(inst: Instance)
 	emitter.Parent = inst
 end
 
+-- Pick from a pool, never one of the last `noRepeat` picks (history is shared across pools, newest first).
+local recent: { string } = {}
+local function pick(pool: { string }): string
+	local choices = {}
+	for _, name in pool do
+		if not table.find(recent, name) then
+			table.insert(choices, name)
+		end
+	end
+	local name = choices[math.random(#choices)] or pool[math.random(#pool)]
+	table.insert(recent, 1, name)
+	recent[AudioMix.ONESHOTS.noRepeat + 1] = nil
+	return name
+end
+
+-- One task: every minGap..maxGap seconds a day or night one-shot sounds at a random point round the camera.
+local function oneShots()
+	local o = AudioMix.ONESHOTS
+	while true do
+		task.wait(o.minGap + math.random() * (o.maxGap - o.minGap))
+		local camera = workspace.CurrentCamera
+		local zone = if camera then ZoneDiscovery.zoneAt(WorldLayout.ZONES, camera.CFrame.Position) else nil
+		if camera and not (zone and zone.layer ~= "Overworld") then -- no ravens or wind gusts in the caves
+			local pool = if daylight(Lighting.ClockTime) >= 0.5 then o.day else o.night
+			local angle = math.random() * math.pi * 2
+			local dist = o.minDist + math.random() * (o.maxDist - o.minDist)
+			local name = pick(pool)
+			Sounds.play(
+				name,
+				camera.CFrame.Position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist),
+				AudioMix.CUES[name].volume * o.volume,
+				o.range
+			)
+		end
+	end
+end
+
 function Soundscape.start()
+	task.spawn(oneShots)
 	for _, inst in CollectionService:GetTagged(TAG) do
 		attach(inst)
 	end
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(attach)
 	while true do
 		local light = daylight(Lighting.ClockTime)
+		local gain = Sounds.ambienceGain() -- Master x duck
+		local ambience = gain * AudioMix.BUSES.Ambience
+		local bedGain = gain * AudioMix.BUSES.Beds
 		for name, player in loopPlayers do
 			local loop = LOOPS[name]
-			player.Volume = loop.volume * (if loop.dayOnly then light else 1)
+			player.Volume = AudioMix.CUES[name].volume * ambience * (if loop.dayOnly then light else 1)
 		end
 		local camera = workspace.CurrentCamera
-		local realm = if camera then Kingdoms.realmAt(WorldLayout.ZONES, camera.CFrame.Position) else nil
+		local position = if camera then camera.CFrame.Position else nil
+		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
+		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
+		local outdoors = if zone and zone.layer ~= "Overworld" then 0 else 1 -- no wind or crickets in the caves
+		local wind = globalBed("WindLoop")
+		if wind then
+			local town = zone ~= nil and AudioMix.WIND.townZones[zone.id] == true
+			wind.Volume = AudioMix.CUES.WindLoop.volume
+				* bedGain
+				* outdoors
+				* (if town then AudioMix.WIND.townScale else 1)
+		end
+		local night = globalBed("NightLoop")
+		if night then
+			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * outdoors * (1 - light)
+		end
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = bedWeights[id] or 0
 			w += math.clamp((if id == realm then 1 else 0) - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
@@ -126,7 +201,7 @@ function Soundscape.start()
 			local bed = kingdom.bed
 			local player = if w > 0.001 then bedPlayer(id) else beds[id]
 			if player then
-				player.Volume = bed.volume * w * (if bed.dayOnly then light else 1)
+				player.Volume = bed.volume * w * bedGain * (if bed.dayOnly then light else 1)
 			end
 		end
 		task.wait(TICK_SECONDS)

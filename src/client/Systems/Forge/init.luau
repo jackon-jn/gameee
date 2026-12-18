@@ -11,6 +11,7 @@ local ForgeRules = require(ReplicatedStorage.Shared.Forge)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Feel = require(script.Parent.Parent.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -35,7 +36,8 @@ local BIG_RANK = 4 -- Epic: hold, camera shake and light pillar
 local TOAST_RANK = 5 -- Legendary is announced to the whole server
 local MUTATION_TOAST_RANK = 3 -- a mutation on Rare or better is announced too
 local GRADE_MAX_AGE = 10 -- seconds a Spark grade stays valid for the pips
-local SHAKE_RANGE = 30 -- studs from the anvil within which the camera shakes
+local SHAKE_RANGE = 30 -- studs from the anvil within which the camera shakes (fades with distance)
+local SHAKE_TRAUMA = 0.4 -- was a +-0.175 stud random jolt for 0.35 s; trauma^2 * maxOffset 1.1 = 0.18 studs
 local RING_POINTS = 6 -- mutation ring emitters around the floating display
 
 type Panel = {
@@ -352,22 +354,6 @@ local function lightPillar(anvil: BasePart, color: Color3)
 	Debris:AddItem(pillar, 2.2)
 end
 
--- A few frames of camera offset, applied after the camera script each frame and then unbound.
-local function shakeCamera()
-	local t0 = os.clock()
-	local name = "ForgeShake"
-	RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, function()
-		local camera = workspace.CurrentCamera
-		local t = os.clock() - t0
-		if t > 0.35 or not camera then
-			RunService:UnbindFromRenderStep(name)
-			return
-		end
-		local power = 0.35 * (1 - t / 0.35)
-		camera.CFrame = camera.CFrame * CFrame.new((math.random() - 0.5) * power, (math.random() - 0.5) * power, 0)
-	end)
-end
-
 -- Dark ink splash plus gold motes at the anvil (one Emit each, under 60 particles).
 local function inkBurst(anvil: BasePart)
 	local attachment = Instance.new("Attachment")
@@ -404,10 +390,7 @@ local function bigMoment(anvil: BasePart, color: Color3)
 	lightPillar(anvil, color)
 	inkBurst(anvil)
 	Sounds.play("Bell", anvil)
-	local camera = workspace.CurrentCamera
-	if camera and (camera.CFrame.Position - anvil.Position).Magnitude <= SHAKE_RANGE then
-		shakeCamera()
-	end
+	Feel.shake(SHAKE_TRAUMA, anvil.Position, SHAKE_RANGE)
 end
 
 -- Colours the display model's blade; Finest reuses it for the plinth items.

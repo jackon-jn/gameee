@@ -270,6 +270,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 
 		-- Ascent: three rises, a shake and a whoosh each, the air thinning and going pale.
 		local stepSeconds = Rules.ASCENT / 3
+		Sounds.duck(Rules.ASCENT + Rules.PAN)
 		air(6, -0.35, 0.08, Rules.ASCENT)
 		for i, height in STEP_HEIGHTS do
 			waitUntil(startAt + (i - 1) * stepSeconds)

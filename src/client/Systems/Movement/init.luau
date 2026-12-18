@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.MovementConfig)
 local Lava = require(ReplicatedStorage.Shared.Lava)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 
@@ -72,6 +73,7 @@ local function tryDash(hum: Humanoid, now: number)
 	if air then
 		airDashUsed = true
 	end
+	Sounds.play("Whoosh", root)
 end
 
 local function shiftReleased()
@@ -107,6 +109,7 @@ local function jumpPressed()
 			spend(Config.DOUBLE_JUMP_COST)
 			local v = rp.AssemblyLinearVelocity
 			rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
+			Sounds.play("Whoosh", rp)
 		end
 	elseif stamina > 0 then
 		gliding = true

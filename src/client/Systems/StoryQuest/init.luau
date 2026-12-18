@@ -12,6 +12,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Quest = require(ReplicatedStorage.Shared.StoryQuest)
 local Banners = require(script.Parent.Banners)
 local Minimap = require(script.Parent.Minimap)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local MOTES = 8
@@ -201,6 +202,7 @@ function StoryQuest.start()
 				while not player:GetAttribute("IntroDone") do
 					player:GetAttributeChangedSignal("IntroDone"):Wait()
 				end
+				Sounds.play("QuestChime")
 				Banners.chapter(`Chapter {n} complete`, `{data.title}  +{gold} gold`)
 			end)
 		end

@@ -159,6 +159,14 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 
 `src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
 
+### Audio mix
+
+`src/shared/AudioMix.luau` (checked by `AudioMix.spec.luau`) holds the mix as data. `BUSES` (Master, Sfx, Ui, Ambience, Beds; gains 0..1) and `CUES` (sound name -> bus, base volume, +/- PlaybackSpeed `jitter` up to 0.15). `Sounds.play` volume = (explicit `volume` argument, else cue volume, else 1) x bus x Master; PlaybackSpeed = 1 +/- random jitter. New cues with no asset id yet play nothing: `UiClick` (every `Theme.button` press), `QuestChime` (StoryQuest chapter banner), `Thunder` (storm lightning flash, random 0.4-2.5 s later), `Whoosh` (dash and double jump, 3D at the character), `Hit`.
+
+Ducking: `Sounds.duck(seconds)` dips ambience to `DUCK.level` (0.5, about -6 dB) over `DUCK.attack`, holds, then releases over `DUCK.release`; overlapping calls extend the hold. `Sounds.ambienceGain()` returns Master x the current duck for loops and beds, which also apply their own bus. Fired on the waystone ascent and on the Chronicler's `ChronicleBell`.
+
+Soundscape additions: a `WindLoop` bed outdoors (scaled by `WIND.townScale` in town zones) and a `NightLoop` bed weighted by 1 - daylight, both on the Beds bus and inert while their id is empty. `ONESHOTS`: one task picks a day or night pool sound every `minGap`..`maxGap` seconds and plays it in 3D `minDist`..`maxDist` studs from the camera with a linear rolloff to silence at `range` (the emitter's default inverse-square curve would mute it), never one of the last `noRepeat` picks (`Raven`, `Owl`, `WindGust`, `StoneCreak`, `DistantHowl`); none underground. Base volumes level each asset by its RMS measured in Studio.
+
 ## Map secrets and play (2026-12-13)
 
 The four map ideas the owner chose. All session-only. A player's blessing for the forge is one Player attribute `ForgeBlessing` (a mutation id) set by the server; `StarShard` stays as it is.
@@ -524,3 +532,14 @@ Runs over every `Workspace.Map` area whose `Owner` is jackon-jn; safe to run aga
 - The Chronicler's prose line is centred and as narrow on both sides as `CombatHud.reach()` plus 12 px, so it never runs under the skill cluster (at most 640 px wide, text 13 to 24 px).
 - Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens. Bookmarks are hidden on small phones (shorter side 500 px or less).
 - Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 130 px up on touch, 84 px on desktop.
+
+### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
+
+- Moments: after the local player's boss or warden kill (`MemoryBook.Added` with a `boss:` or `mini:` id, so the first kill of each) or their own forge at `Forge.ANNOUNCE_RANK` or better (`Forge.Result` whose `userId` is theirs), a card shows for `DISPLAY_SECONDS` with Share (a screenshot through `CaptureService`, hidden card; gallery save if sharing fails) and Invite friends (`SocialService:PromptGameInvite`, only when `CanSendGameInviteAsync` says yes). One card at a time, `COOLDOWN` seconds apart, at most `MAX_PER_SESSION` a session; it sits bottom centre, `BOTTOM_OFFSET` px above the safe edge, clear of the minimap column, the thumbstick and the touch buttons. No new remotes.
+- Funnel (server, `AnalyticsService:LogOnboardingFunnelStepEvent`, once per player per session, pcall'd): 1 Joined (save loaded), 2 BloodlineRolled, 3 WindSlashLearned, 4 DummiesHit, 5 MountClaimed (the chapter 1 reward). The intro cutscene end is client-only, so it is not a step. Analytics calls do nothing in Studio.
+
+### Feel (client `Feel`, numbers in `src/shared/FeelConfig.luau`, checked by `FeelConfig.spec`)
+
+- API: `Feel.shake(trauma, at?, range?, cap?)` adds decaying trauma (never above `cap`; `Feel.hit` caps at its tier so a flurry of hits does not stack) (shake = trauma^2 times `SHAKE.maxOffset`, plus roll), faded by distance from the camera when `at` and `range` are given; it binds a render step after the camera scripts only while trauma > 0. `Feel.hitstop(seconds, models)` sets the playing animation tracks of each model to speed 0 and restores them (overlapping calls extend; destroyed models are tolerated); input and physics are untouched. `Feel.hit(tier, at?, models?)` does both for a tier plus `Sounds.play("Hit", at)`.
+- Tiers (`TIERS`): small trauma 0.15 and no hit-stop; medium 0.35 and 0.05 s; large 0.8 and 0.12 s. `SCALE` (0..1) multiplies every shake, so a future "reduce shake" setting only sets it.
+- Called from: TrainingYard (medium, when a dummy loses health and the local character is within `HIT_RADIUS`), RoamingBoss (golem stomp shake plus `Rumble`; medium on golem or `MiniBoss` health drops near the local player; large at 0 health within `BOSS_DEATH_RADIUS`), Starfall impact and Forge Epic-or-better results (shake only). The Waystones ascent keeps its own cinematic shake. No new remotes: bosses are read from the replicated Humanoid health.

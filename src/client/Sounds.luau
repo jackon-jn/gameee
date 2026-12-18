@@ -2,6 +2,9 @@
 -- Client sound helper: plays one named sound, in 3D at a part or a position, or in 2D, with the Audio API.
 
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 
 local Sounds = {}
 
@@ -26,11 +29,54 @@ Sounds.IDS = {
 	FireLoop = "rbxassetid://236387093", -- Jontizm "Fireplace Crackle", 15.01 s
 	CrowdLoop = "rbxassetid://9112841064", -- ProSoundEffects "Outdoor Walla 2 (SFX)", 71.47 s
 	BirdsLoop = "rbxassetid://9112831284", -- ProSoundEffects "Morning Birds 1 (SFX)", 36.01 s
+	WindLoop = "rbxassetid://5799870105", -- Mukar "Ambient wind", 80.51 s
+	NightLoop = "rbxassetid://9112764573", -- ProSoundEffects "Crickets Night 3 (SFX)", 64.04 s
+	-- interface, feel and weather cues
+	UiClick = "rbxassetid://15675032796", -- Roblox "Roblox_UI_Small_Click", 0.13 s
+	QuestChime = "rbxassetid://9116395089", -- ProSoundEffects "Magic Glows Soft Clusters Of Chiming Hit", 2.46 s
+	Thunder = "rbxassetid://105118686124791", -- MSDLF "WX_Thunder_Distant_03", 7.47 s
+	Whoosh = "rbxassetid://15675028888", -- Roblox "Roblox_UI_Whoosh_02", 0.49 s
+	Hit = "rbxassetid://127713737439439", -- grendelar "sfx_hit_body03", 0.28 s
+	-- distant ambient one-shots (Soundscape)
+	Raven = "rbxassetid://127585877029699", -- Haloriur92 "crow_medium", 1.70 s
+	Owl = "rbxassetid://138183136", -- bitdecay "owl-hoot", 2.51 s
+	WindGust = "rbxassetid://224339308", -- Cindering "Gust of Wind", 3.17 s
+	StoneCreak = "rbxassetid://9120829704", -- ProSoundEffects "Wood Creak 3 (SFX)", 3.04 s
+	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
 } :: { [string]: string }
 
 local FALLBACK_SECONDS = 10
 
-function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)
+-- Ducking: `duckK` runs 0..1 toward 1 while a duck is held (attack) and back to 0 after it (release), advanced on read.
+local duckEnd, duckK, duckAt = 0, 0, os.clock()
+
+local function stepDuck()
+	local now = os.clock()
+	local d = AudioMix.DUCK
+	local dt = now - duckAt
+	duckAt = now
+	if now < duckEnd then
+		duckK = math.min(1, duckK + dt / d.attack)
+	else
+		duckK = math.max(0, duckK - dt / d.release)
+	end
+end
+
+-- Dips ambience for `seconds` (attack, hold, release); a call while one is held extends it.
+function Sounds.duck(seconds: number)
+	stepDuck()
+	duckEnd = math.max(duckEnd, os.clock() + seconds)
+end
+
+-- Multiplier for looping ambience and beds: Master times the current duck. Callers also apply their own bus gain.
+function Sounds.ambienceGain(): number
+	stepDuck()
+	return AudioMix.BUSES.Master * (1 - duckK * (1 - AudioMix.DUCK.level))
+end
+
+-- `range` (3D only): a linear rolloff to silence at that many studs, for far sounds the default inverse-square curve
+-- would mute.
+function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?)
 	local id = Sounds.IDS[name]
 	if id == nil or id == "" then
 		return
@@ -55,12 +101,20 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)
 
 	local player = Instance.new("AudioPlayer")
 	player.Asset = id
-	player.Volume = volume or 1
+	local cue = AudioMix.CUES[name]
+	local bus = if cue then AudioMix.BUSES[cue.bus] else 1
+	player.Volume = (volume or if cue then cue.volume else 1) * bus * AudioMix.BUSES.Master
+	if cue and cue.jitter > 0 then
+		player.PlaybackSpeed = 1 + (math.random() * 2 - 1) * cue.jitter
+	end
 	player.Parent = holder
 
 	local target: Instance
 	if emitterParent ~= nil then
 		local emitter = Instance.new("AudioEmitter")
+		if range then
+			emitter:SetDistanceAttenuation({ [0] = 1, [range] = 0 })
+		end
 		emitter.Parent = emitterParent
 		target = emitter
 	else

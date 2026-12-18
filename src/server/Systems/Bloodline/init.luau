@@ -8,6 +8,7 @@ local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Funnel = require(script.Parent.Funnel)
 
 local PROMPT_RANGE = 24 -- studs from the altar part the server accepts a prompt use
 local USE_GAP = 1 -- seconds between two prompt uses per player
@@ -48,6 +49,7 @@ local function roll(player: Player, data: any)
 	data.Bloodline.id = id
 	data.Bloodline.at = os.time()
 	Net.fire("Bloodline.Revealed", player, id, current == nil)
+	Funnel.log(player, "Bloodline") -- logged once per player per session
 	announce(player, id)
 end
 

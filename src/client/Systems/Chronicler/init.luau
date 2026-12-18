@@ -112,6 +112,7 @@ local function showFable(text: string)
 	local group = strip :: CanvasGroup
 	(stripLabel :: TextLabel).Text = text
 	Sounds.play("ChronicleBell")
+	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
 	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
 	task.wait(0.4 + HOLD)

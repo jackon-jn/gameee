@@ -9,17 +9,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local FeelConfig = require(ReplicatedStorage.Shared.FeelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Feel = require(script.Parent.Parent.Feel)
+local Sounds = require(script.Parent.Parent.Sounds)
 
 local RULES = Bosses.GOLEM
-local DURATION = 0.9 -- seconds
-local MAX_SHAKE = 1.1 -- studs of camera offset at full strength
-local STEP_NAME = "RoamingBossShake"
 local POSE_RANGE = 900 -- studs from the camera; farther golems keep their last pose
 local RING_COLOR = Color3.fromRGB(255, 90, 40)
 
-local shaking = false
 local golem: Model? = nil
 local motors: { [string]: Motor6D } = {}
 local added: RBXScriptConnection? = nil
@@ -27,24 +26,36 @@ local lastPos: Vector3? = nil
 local speed = 0
 local alpha = 0 -- this frame's easing toward the pose
 
-local function shake(strength: number)
-	if shaking then
+local watched: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- destroyed bosses drop out
+
+-- Medium shake and hit-stop when the local player lands a hit on a boss near them, large when it dies nearby.
+local function watchBoss(model: Model)
+	if watched[model] then
 		return
 	end
-	shaking = true
-	local started = os.clock()
-	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 1, function()
-		local t = (os.clock() - started) / DURATION
-		if t >= 1 then
-			RunService:UnbindFromRenderStep(STEP_NAME)
-			shaking = false
+	watched[model] = true
+	local humanoid = model:WaitForChild("Humanoid", 10)
+	if not (humanoid and humanoid:IsA("Humanoid")) then
+		return
+	end
+	local lastHealth = humanoid.Health
+	humanoid.HealthChanged:Connect(function(health: number)
+		local drop = lastHealth - health
+		lastHealth = health
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if drop <= 0.5 or not (character and root and root:IsA("BasePart")) then
 			return
 		end
-		local amount = MAX_SHAKE * strength * (1 - t)
-		local camera = workspace.CurrentCamera
-		if camera then
-			local jitter = Vector3.new(math.noise(t * 40, 1) * amount, math.noise(t * 40, 2) * amount, 0)
-			camera.CFrame = camera.CFrame * CFrame.new(jitter)
+		local pivot = model:GetPivot().Position
+		local reach = model:GetExtentsSize().Magnitude / 2 -- a boss is big: measure from its body, not its centre
+		local distance = (root.Position - pivot).Magnitude
+		if health <= 0 then
+			if distance <= FeelConfig.BOSS_DEATH_RADIUS + reach then
+				Feel.hit(FeelConfig.BOSS_DEATH_TIER, pivot, { character })
+			end
+		elseif distance <= FeelConfig.HIT_RADIUS + reach then
+			Feel.hit(FeelConfig.BOSS_HIT_TIER, pivot, { model, character })
 		end
 	end)
 end
@@ -72,6 +83,7 @@ local function track(model: Instance)
 		return
 	end
 	golem, motors, lastPos, speed = model, {}, nil, 0
+	task.spawn(watchBoss, model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("Motor6D") then
 			motors[d.Name] = d
@@ -221,9 +233,20 @@ function RoamingBoss.start()
 		local strength = Bosses.shakeScale((root.Position - center).Magnitude, RULES.shakeRange)
 		strength *= math.min(1, radius / RULES.stompRadius) -- a combo hit shakes less than a stomp
 		if strength > 0 then
-			shake(strength)
+			Feel.shake(math.sqrt(strength)) -- trauma^2 * maxOffset ~ the old MAX_SHAKE * strength
+			Sounds.play("Rumble", center)
 		end
 	end)
+
+	local function watchMini(model: Instance)
+		if model:IsA("Model") then
+			task.spawn(watchBoss, model)
+		end
+	end
+	CollectionService:GetInstanceAddedSignal("MiniBoss"):Connect(watchMini)
+	for _, model in CollectionService:GetTagged("MiniBoss") do
+		watchMini(model)
+	end
 
 	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(track)
 	CollectionService:GetInstanceRemovedSignal("Enemy"):Connect(untrack)
