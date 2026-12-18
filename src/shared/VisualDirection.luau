@@ -10,7 +10,7 @@ VisualDirection.SHADOW_SOFTNESS = 0.18 -- Lighting.ShadowSoftness: crisp low-sun
 VisualDirection.BLOOM = { intensity = 0.3, size = 24, threshold = 2.1 } -- only flames and the brightest sky bloom
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
-VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(58, 62, 76) -- Ambient / OutdoorAmbient never go below this: cool, readable shade
+VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
 VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 

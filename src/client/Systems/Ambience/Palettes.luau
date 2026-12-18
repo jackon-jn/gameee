@@ -297,11 +297,12 @@ function Palettes.lerp(a: Look, b: Look, alpha: number): Look
 	return out :: any
 end
 
--- The look at a ClockTime (0 to 24). Outside the first and last key it is the night look.
+-- The look at a ClockTime (0 to 24). Outside the first and last key it is the night look. Always a new table:
+-- the caller adds to it in place.
 function Palettes.at(clockTime: number): Look
 	local first, last = KEYS[1], KEYS[#KEYS]
 	if clockTime <= first.t or clockTime >= last.t then
-		return NIGHT
+		return table.clone(NIGHT)
 	end
 	for i = 2, #KEYS do
 		local upper = KEYS[i]
@@ -310,7 +311,7 @@ function Palettes.at(clockTime: number): Look
 			return Palettes.lerp(lower.look, upper.look, (clockTime - lower.t) / (upper.t - lower.t))
 		end
 	end
-	return NIGHT
+	return table.clone(NIGHT)
 end
 
 -- The look `look` becomes under full `overlay`.

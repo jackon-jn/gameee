@@ -383,7 +383,9 @@ function Ambience.start()
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
 		-- out while the new one eases in, so a border is one smooth blend, not a dip through neutral.
 		local camPos = camera.CFrame.Position
-		local fogDensity, fogHaze = look.density, look.haze -- night fog: zone moods may tint it, never thin it
+		-- night fog and weather clouds: zone moods may tint them, never thin them (Noctis starlight excepted at night)
+		local fogDensity, fogHaze = look.density, look.haze
+		local weatherCover, weatherClouds = look.cover, look.cloudDensity
 		for part, farLook in farGlows do
 			local far = (part.Position - camPos).Magnitude > FAR_GLOW
 			if far ~= farLook.on then
@@ -403,21 +405,29 @@ function Ambience.start()
 				look = Moods.apply(look, id, w)
 			end
 		end
-		local moon = 0 -- Blood Moon: the moon swells while the Noctis weight is up
+		local moon = 0 -- the moon swells while the Noctis weight is up
+		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
 			fxEmitter.Rate = kingdom.fx.rate * w
 			fxEmitter.Enabled = w > 0.05
 			moon += ((kingdom.mood.moonScale or 1) - 1) * w
+			if kingdom.mood.night then
+				starlit = math.max(starlit, w)
+			end
 		end
 		if sky then
 			sky.MoonAngularSize = baseMoon * (1 + moon)
 		end
+		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		if night then
-			look.density = math.max(look.density, fogDensity)
-			look.haze = math.max(look.haze, fogHaze)
+			local keep = 1 - starlit * (1 - wet)
+			look.density += math.max(0, fogDensity - look.density) * keep
+			look.haze += math.max(0, fogHaze - look.haze) * keep
 		end
+		look.cover += math.max(0, weatherCover - look.cover) * wet
+		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE

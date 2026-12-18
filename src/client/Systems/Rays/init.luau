@@ -62,7 +62,7 @@ local function addMist(part: BasePart)
 	e.Texture = MIST_TEXTURE
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	e.Color = ColorSequence.new(Color3.fromRGB(214, 220, 232))
+	e.Color = ColorSequence.new(Color3.fromRGB(156, 182, 178)) -- teal valley fog (reference look)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 24), NumberSequenceKeypoint.new(1, 46) })
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
