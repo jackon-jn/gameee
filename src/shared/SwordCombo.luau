@@ -7,8 +7,10 @@ local SwordCombo = {
 	GAPS = { 0.55, 0.58, 0.4, 0.48 }, -- seconds from hit n to hit n+1 (the swing animations last this long)
 	END_LAG = 0.6, -- wait after the last hit
 	RESET = 1.0, -- no swing for this long: back to hit 1
-	HIT_DELAY = 0.1, -- swing start to the moment the blade lands
+	HIT_AT = { 0.11, 0.12, 0.09, 0.16, 0.27 }, -- seconds from swing start to the moment the blade lands, per hit
 	DAMAGE = { 12, 12, 12, 15, 27 },
+	REACH = Vector3.new(7, 6, 7), -- hit box size (studs)
+	REACH_OFFSET = CFrame.new(0, 0, -4), -- hit box centre, in front of the root part
 	FINISHER_PUSH = 45, -- studs/s the last hit throws the target back (plus a little up)
 }
 

@@ -13,13 +13,12 @@ local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 local MoveFx = require(script.Parent.MoveFx)
 local MovePoses = require(script.Parent.MovePoses)
 local BodyPose = require(script.Parent.BodyPose)
-local Sounds = require(script.Parent.Sounds)
 
 local TOOL_NAME = "Sword"
 local RUN_SPEED = 2 -- studs/s of ground speed that switches idle to run
--- Seconds from swing start to the hit frame of each combo hit (MovePoses Swing1-5): the tip flash shows there.
-local HIT_AT = { 0.1, 0.17, 0.08, 0.14, 0.2 }
-local ARC_AFTER_HIT = 0.1 -- the crescent keeps sweeping this long past the hit frame
+-- Seconds into each swing (MovePoses Swing1-5) when the strike starts and ends: the crescent is drawn between them.
+-- The hit frame in between is SwordCombo.HIT_AT, which the server uses too.
+local STRIKE = { { 0.05, 0.2 }, { 0.06, 0.22 }, { 0.04, 0.17 }, { 0.08, 0.26 }, { 0.15, 0.4 } }
 
 local player = Players.LocalPlayer
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -94,10 +93,9 @@ local function hook(tool: Tool)
 				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
 			end
 			if blade then
-				local hitAt = HIT_AT[step] or 0.1
-				MoveFx.slash(blade, root, hitAt + ARC_AFTER_HIT, hitAt, finisher)
+				local strike = STRIKE[step]
+				MoveFx.slash(blade, root, strike[1], strike[2], SwordCombo.HIT_AT[step], finisher)
 			end
-			Sounds.play("Whoosh", handle and handle:IsA("BasePart") and handle or nil)
 		end
 	end)
 

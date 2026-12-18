@@ -1,12 +1,16 @@
 --!strict
 -- Movement and sword effects on the local client: a half dome and speed lines on a dash, a thin ring and speed lines
--- under each jump, a dust ring on a hard landing, and a white crescent with a tip flash on each sword swing. Built on
+-- under each jump, a dust ring on a hard landing, and on each sword swing a glowing crescent with a white core, tip sparks, a tip flash, and an
+-- impact burst on every body the blade hits. Built on
 -- FireballFx.Kit (its shapes are stepped by Kit.start, which Fireball.client runs). Swing effects ride with the root part.
 -- Only the local player sees them.
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent.FireballFx.Kit)
+local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 
 local WIND = Color3.fromRGB(235, 245, 255)
 local DUST = Color3.fromRGB(196, 182, 158)
@@ -108,13 +112,66 @@ end
 
 export type Blade = { handle: BasePart, tip: Attachment, length: number }
 
-local ARC_LIFE = 0.22 -- seconds a swept band of the crescent stays visible
--- Bands swept by the blade, as distances along it from the handle centre (in blade lengths past the tip for the echo
--- arcs) and the transparency of the newest edge: the bright sheet, then two faint echo arcs outside the tip.
-local BANDS = {
-	{ from = 0.05, to = 0.5, alpha = 0 },
-	{ from = 0.5, to = 0.5, pad = 1, width = 0.15, alpha = 0.55 },
-	{ from = 0.5, to = 0.5, pad = 1.6, width = 0.1, alpha = 0.75 },
+local ARC_LIFE = 0.2 -- seconds a swept band of the crescent stays visible
+local GOLD = Color3.fromRGB(255, 206, 112)
+local ROYAL = Color3.fromRGB(72, 118, 255)
+-- Bands swept by the blade, as distances along it from the handle centre (pad: studs past that, for the echo arcs),
+-- the transparency of the newest edge and the colour: a wide soft glow, the sharp white core on top of it, then two
+-- faint echo arcs outside the tip. glow = true takes the swing's glow colour.
+type Band = { from: number, to: number, pad: number?, width: number?, alpha: number, glow: boolean?, z: number? }
+local BANDS: { Band } = {
+	{ from = -0.05, to = 0.5, pad = 0, width = 0.9, alpha = 0.35, glow = true, z = -1 },
+	{ from = 0.1, to = 0.5, alpha = 0 },
+	{ from = 0.5, to = 0.5, pad = 1, width = 0.15, alpha = 0.5, glow = true },
+	{ from = 0.5, to = 0.5, pad = 1.6, width = 0.1, alpha = 0.7 },
+}
+-- gold sparks thrown off the blade tip as it cuts
+local TIP_SPARKS: Kit.Spec = {
+	texture = Kit.T.emberStreak,
+	size = { 0.35, 0.25, 0 },
+	life = { 0.15, 0.3 },
+	speed = { 8, 18 },
+	spread = 35,
+	drag = 5,
+	accel = Vector3.new(0, -18, 0),
+	emission = 1,
+	brightness = 5,
+	shades = { 0.6, 0, -0.2 },
+	orient = Enum.ParticleOrientation.VelocityParallel,
+}
+-- on a hit: a white-gold impact star, sparks blown out the far side, a soft dot bloom
+local HIT_STAR: Kit.Spec = {
+	texture = Kit.T.impactStar,
+	size = { 1, 4.2, 4.6 },
+	life = { 0.09, 0.13 },
+	speed = { 0, 0 },
+	rot = { 0, 360 },
+	emission = 1,
+	brightness = 10,
+	shades = { 0.8, 0.3 },
+	alpha = { 0, 0, 1 },
+}
+local HIT_SPARKS: Kit.Spec = {
+	texture = Kit.T.emberStreak,
+	size = { 0.5, 0.35, 0 },
+	life = { 0.25, 0.45 },
+	speed = { 28, 50 },
+	spread = 60,
+	drag = 5,
+	accel = Vector3.new(0, -30, 0),
+	emission = 1,
+	brightness = 6,
+	shades = { 0.6, 0, -0.3 },
+	orient = Enum.ParticleOrientation.VelocityParallel,
+}
+local HIT_BLOOM: Kit.Spec = {
+	texture = Kit.T.dot,
+	size = { 2, 3.5 },
+	life = { 0.12, 0.16 },
+	speed = { 0, 0 },
+	emission = 1,
+	brightness = 4,
+	alpha = { 0.2, 1 },
 }
 
 -- One per Tool; call with the Tool's Handle (the blade runs along the handle's -Y, its longest axis).
@@ -129,11 +186,15 @@ end
 
 type Sample = { born: number, points: { Attachment }, beams: { Beam } }
 
+local slashUntil: { [Blade]: number } = setmetatable({}, { __mode = "k" }) :: any
+local lastCut: { [Blade]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- tip motion over the last frame
+
 -- The crescent as beams between blade samples kept in the root part's space, so it moves with the body instead of
--- staying behind in the world (a Trail would) when the swing is done on the run.
-local function sweep(blade: Blade, root: BasePart, seconds: number)
+-- staying behind in the world (a Trail would) when the swing is done on the run. Sparks leave the tip while it moves.
+local function sweep(blade: Blade, root: BasePart, seconds: number, glow: Color3)
 	local samples: { Sample } = {}
 	local started = os.clock()
+	local lastTip: Vector3? = nil
 	local connection: RBXScriptConnection
 	connection = RunService.RenderStepped:Connect(function()
 		local now = os.clock()
@@ -172,12 +233,24 @@ local function sweep(blade: Blade, root: BasePart, seconds: number)
 					beam.Segments = 1
 					beam.LightEmission = 1
 					beam.LightInfluence = 0
-					beam.Color = ColorSequence.new(Color3.new(1, 1, 1), WIND)
+					beam.Brightness = if band.glow then 2 else 1
+					beam.ZOffset = band.z or 0
+					beam.Color = if band.glow
+						then ColorSequence.new(glow)
+						else ColorSequence.new(Color3.new(1, 1, 1), WIND)
 					beam.Parent = root
 					last.beams[i] = beam
 				end
 			end
 			table.insert(samples, sample)
+			local tip = blade.tip.WorldPosition
+			if lastTip then
+				lastCut[blade] = tip - lastTip
+			end
+			if lastTip and (tip - lastTip).Magnitude > 0.4 then
+				Kit.burst(TIP_SPARKS, Kit.facing(tip, tip - lastTip), glow, 1, 2)
+			end
+			lastTip = tip
 		elseif samples[1] == nil then
 			connection:Disconnect()
 			return
@@ -196,19 +269,18 @@ local function sweep(blade: Blade, root: BasePart, seconds: number)
 	end)
 end
 
-local slashUntil: { [Blade]: number } = setmetatable({}, { __mode = "k" }) :: any
-
 -- A small 4-point star at the blade tip for two frames, then a thin ring there; both ride with the root part.
-local function tipFlash(root: BasePart, position: Vector3)
+local function tipFlash(root: BasePart, position: Vector3, color: Color3)
 	local anchor = Instance.new("Attachment")
 	anchor.Position = root.CFrame:PointToObjectSpace(position)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(2, 2)
+	gui.Size = UDim2.fromScale(2.4, 2.4)
 	gui.LightInfluence = 0
 	local image = Instance.new("ImageLabel")
 	image.BackgroundTransparency = 1
 	image.Size = UDim2.fromScale(1, 1)
 	image.Image = Kit.T.impactStar
+	image.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), 0.6)
 	image.Parent = gui
 	gui.Adornee = anchor
 	gui.Parent = anchor
@@ -219,34 +291,124 @@ local function tipFlash(root: BasePart, position: Vector3)
 		cframe = root.CFrame:ToObjectSpace(Kit.facing(position, camera.CFrame.LookVector)),
 		follow = root,
 		from = Vector3.new(1, 0.08, 1),
-		to = Vector3.new(3, 0.04, 3),
-		color = WIND,
+		to = Vector3.new(3.5, 0.04, 3.5),
+		color = color,
 		life = 0.25,
 		alpha = { 0.1, 1 },
 	})
 end
 
--- Shows the crescent for `seconds`; the tip flashes `flashAt` seconds in. The finisher adds a wide ring around
--- the body and a bloom at the chest.
-function MoveFx.slash(blade: Blade, root: BasePart, seconds: number, flashAt: number, finisher: boolean)
-	local untilTime = os.clock() + seconds
-	slashUntil[blade] = untilTime
-	sweep(blade, root, seconds)
-	task.delay(flashAt, function()
-		if blade.handle.Parent and root.Parent and slashUntil[blade] == untilTime then
-			tipFlash(root, blade.tip.WorldPosition)
-			if finisher then
-				Kit.shape("ring", {
-					cframe = CFrame.identity,
-					follow = root,
-					from = Vector3.new(8, 0.1, 8),
-					to = Vector3.new(16, 0.05, 16),
-					color = WIND,
-					life = 0.14,
-					alpha = { 0.45, 1 },
-				})
-				Kit.flash(root.Position, WIND, 8)
+-- Every NPC body in the sword's hit box (the same box the server deals damage in), for the hit effects.
+local function struck(root: BasePart, character: Model): { Model }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local found: { [Model]: boolean } = {}
+	local list = {}
+	for _, part in workspace:GetPartBoundsInBox(root.CFrame * SwordCombo.REACH_OFFSET, SwordCombo.REACH, params) do
+		local model = part:FindFirstAncestorOfClass("Model")
+		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+		if model and humanoid and humanoid.Health > 0 and not found[model] then
+			if Players:GetPlayerFromCharacter(model) == nil then
+				found[model] = true
+				table.insert(list, model)
 			end
+		end
+	end
+	return list
+end
+
+-- Impact on one body: a star and bloom where the blade meets it, sparks blown on along the cut, a ring, a hit sound.
+local function impact(model: Model, tip: Vector3, cut: Vector3, color: Color3, heavy: boolean)
+	local centre = model:GetPivot().Position
+	local toward = tip - centre
+	local at = centre + (if toward.Magnitude > 0.1 then toward.Unit else Vector3.yAxis) * 0.8
+	local scale = if heavy then 1.5 else 1
+	Kit.burst(HIT_STAR, CFrame.new(at), color, scale, 1)
+	Kit.burst(HIT_BLOOM, CFrame.new(at), color, scale, 1)
+	Kit.burst(
+		HIT_SPARKS,
+		Kit.facing(at, if cut.Magnitude > 0.1 then cut else toward),
+		color,
+		scale,
+		if heavy then 18 else 10
+	)
+	Kit.shape("ring", {
+		cframe = Kit.facing(at, workspace.CurrentCamera.CFrame.LookVector),
+		from = Vector3.new(1.5, 0.1, 1.5),
+		to = Vector3.new(if heavy then 9 else 6, 0.05, if heavy then 9 else 6),
+		color = color,
+		life = 0.22,
+		alpha = { 0.15, 1 },
+	})
+	Kit.flash(at, color, if heavy then 16 else 10)
+	Kit.play("hit_heavy", at)
+end
+
+-- The finisher's landing: a royal-blue shock dome, a wide gold ground ring, cracks, a big flash and a boom.
+local function finisherBurst(root: BasePart)
+	local ahead = root.Position + root.CFrame.LookVector * 3
+	Kit.shape("dome", {
+		cframe = CFrame.new(Kit.ground(ahead)),
+		from = Vector3.new(3, 2, 3),
+		to = Vector3.new(14, 5, 14),
+		color = ROYAL,
+		life = 0.3,
+		alpha = { 0.4, 1 },
+	})
+	Kit.shape("ring", {
+		cframe = CFrame.new(Kit.ground(ahead)),
+		from = Vector3.new(4, 0.3, 4),
+		to = Vector3.new(22, 0.05, 22),
+		color = GOLD,
+		life = 0.4,
+		alpha = { 0.1, 1 },
+	})
+	Kit.shape("ring", {
+		cframe = CFrame.identity,
+		follow = root,
+		from = Vector3.new(8, 0.1, 8),
+		to = Vector3.new(16, 0.05, 16),
+		color = WIND,
+		life = 0.16,
+		alpha = { 0.4, 1 },
+	})
+	local floor = Kit.floor(ahead)
+	if floor then
+		Kit.mark(floor, Kit.T.crack, 9, 1.2, Color3.fromRGB(60, 52, 44), 0.2)
+	end
+	Kit.flash(root.Position, GOLD, 22)
+	Kit.play("bass_boom", ahead)
+end
+
+-- One sword swing's effects. The crescent is drawn from `from` to `to` seconds after the swing starts (the strike, not
+-- the wind-up); at `hitAt` the tip flashes and every body in the hit box gets an impact. The finisher is gold and
+-- blue, bigger, and lands with a shock dome and cracks.
+function MoveFx.slash(blade: Blade, root: BasePart, from: number, to: number, hitAt: number, finisher: boolean)
+	local untilTime = os.clock() + to
+	slashUntil[blade] = untilTime
+	local glow = if finisher then GOLD else GOLD:Lerp(WIND, 0.45)
+	local character = root.Parent
+	Kit.play(if finisher then "whoosh_heavy" else "whoosh_light", blade.handle)
+	task.delay(from, function()
+		if blade.handle.Parent and root.Parent and slashUntil[blade] == untilTime then
+			sweep(blade, root, to - from, glow)
+		end
+	end)
+	task.delay(hitAt, function()
+		if not (blade.handle.Parent and root.Parent and slashUntil[blade] == untilTime) then
+			return
+		end
+		local tip = blade.tip.WorldPosition
+		tipFlash(root, tip, glow)
+		local cut = lastCut[blade] or Vector3.zero
+		if character and character:IsA("Model") then
+			for _, model in struck(root, character) do
+				impact(model, tip, cut, glow, finisher)
+			end
+		end
+		if finisher then
+			finisherBurst(root)
 		end
 	end)
 end

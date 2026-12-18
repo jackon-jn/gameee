@@ -5,6 +5,7 @@ local SwordCombo = require(script.Parent.SwordCombo)
 return function()
 	assert(#SwordCombo.DAMAGE == SwordCombo.HITS, "one damage value per hit")
 	assert(#SwordCombo.GAPS == SwordCombo.HITS - 1, "one gap between each pair of hits")
+	assert(#SwordCombo.HIT_AT == SwordCombo.HITS, "one hit time per hit")
 
 	-- Clicking exactly on each gap walks 1..HITS, then the end lag, then starts again at 1.
 	local state = SwordCombo.newState()
