@@ -6,6 +6,8 @@
 --            spirit flora, fairy petals and the rift crystal are dimmed; golden-maple glow cores become leaves;
 --            the World Tree crowns get one far-glow gold each.
 --   Colour   rust canopies become ochre (AMBER_FOLIAGE), toy-red and toy-blue roofs are weathered, plastic roofs slate.
+--   Texture  nature-kit leaves, pine, ivy and bark with no variant take a photo variant and a light tint
+--            (FOLIAGE_TEXTURE), in our areas and in ServerStorage.GameeeKit; the leaf variants lose their metalness map.
 --   Budget   no shadows from ground cover (NO_SHADOW_GROUPS) or parts under SHADOW_MIN_SIZE; non-colliding decoration
 --            stops taking touch and raycast queries and keeps only a Box collision shape.
 -- Every section is safe to run again. Undo: restore the place version saved before the run (version history).
@@ -185,6 +187,38 @@ for _, p in parts do
 			p.Color = Visual.ROOF_TILE_TINT
 			count("roofTint")
 		end
+	end
+end
+
+-- Texture ------------------------------------------------------------------------------------------------------------
+for _, name in Visual.LEAF_VARIANTS_MATTE do
+	local variant = MS:FindFirstChild(name, true)
+	if variant and variant:IsA("MaterialVariant") and variant.MetalnessMap ~= "" then
+		variant:SetAttribute("OldMetalnessMap", variant.MetalnessMap)
+		variant.MetalnessMap = ""
+		count("leafMatte")
+	end
+end
+
+local textured: { BasePart } = table.clone(parts)
+local kit = game:GetService("ServerStorage"):FindFirstChild("GameeeKit")
+if kit then
+	for _, d in kit:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(textured, d)
+		end
+	end
+end
+for _, p in textured do
+	local look = Visual.FOLIAGE_TEXTURE[p.Name]
+	if look and p.MaterialVariant == "" and hasVariant(look.variant) then
+		local base = (MS:FindFirstChild(look.variant, true) :: any).BaseMaterial
+		local model = p:FindFirstAncestorWhichIsA("Model")
+		local pos = if model then model:GetPivot().Position else p.Position
+		p.Material = base
+		p.MaterialVariant = look.variant
+		p.Color = look.tones[(math.floor(pos.X) * 73856093 + math.floor(pos.Z) * 19349663) % #look.tones + 1]
+		count("texture" .. p.Name)
 	end
 end
 

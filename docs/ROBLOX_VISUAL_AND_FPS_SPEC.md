@@ -10,10 +10,10 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 ## Lighting and grade
 
-- `EnvironmentDiffuseScale` 1 and `EnvironmentSpecularScale` 1 (server `LightingSetup`), as the MaterialVariant docs advise for PBR: shade takes the sky's colour and wet stone, metal and leaves catch it. The palette `Ambient` and `OutdoorAmbient` are scaled by `AMBIENT_SCALE` 0.7 in client `Ambience` to make room for that sky fill, so shade still reads as shade.
+- `EnvironmentDiffuseScale` 1 and `EnvironmentSpecularScale` 1 (server `LightingSetup`), as the MaterialVariant docs advise for PBR: shade takes the sky's colour and wet stone, metal and leaves catch it. The palette `Ambient` and `OutdoorAmbient` are scaled by `AMBIENT_SCALE` in client `Ambience` (1 since 2026-12-17: at 0.7, with grade contrast +0.18 and the old dark ground photo, golden-hour shade on the spawn plaza read near-black).
 - `ShadowSoftness` 0.18 (`SHADOW_SOFTNESS`): crisp low-sun shadows. Bloom intensity 0.3, size 24, threshold 2.1 (`BLOOM`): only flames, night windows and the brightest sky bloom.
-- Colour grade: saturation -0.12 and contrast +0.18, added to every palette and mood by client `Ambience`. Muted colour with firm contrast is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
-- Ambient floor `AMBIENT_FLOOR` (a dark blue-grey): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
+- Colour grade: saturation -0.12 and contrast +0.05, added to every palette and mood by client `Ambience`. Muted colour with soft contrast and readable, cool shade is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
+- Ambient floor `AMBIENT_FLOOR` (a cool blue-grey, 58/62/76): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
 - `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
 
 ## Future lighting

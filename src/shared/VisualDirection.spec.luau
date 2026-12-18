@@ -23,6 +23,14 @@ return function()
 		local hi, lo = math.max(col.R, col.G, col.B), math.min(col.R, col.G, col.B)
 		assert((hi - lo) / hi < 0.55, `{name} roof colour is muted`)
 	end
+	for suffix, look in V.FOLIAGE_TEXTURE do
+		assert(string.sub(look.variant, 1, 4) == "Aev_", `{suffix} uses an Aev_ photo variant`)
+		assert(#look.tones >= 1, `{suffix} has a tone`)
+		for _, col in look.tones do
+			assert(math.min(col.R, col.G, col.B) >= 0.4, `{suffix} tone is light (it multiplies the photo)`)
+		end
+	end
+	assert(#V.LEAF_VARIANTS_MATTE >= 1, "leaf variants listed")
 	assert(V.GRADE_SATURATION >= -1 and V.GRADE_SATURATION < 0, "grade saturation is a mild desaturation")
 	assert(V.GRADE_CONTRAST > 0 and V.GRADE_CONTRAST <= 1, "grade contrast in 0..1")
 	local floor = V.AMBIENT_FLOOR

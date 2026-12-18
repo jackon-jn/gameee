@@ -37,7 +37,8 @@ local MAPS: { [string]: Maps } = {
 	Aev_AutumnFoliage = { c = 123242188736966, n = 115998775948885, r = 123538023046278 },
 	Aev_WetCavernRock = { c = 132793277105745, n = 75219111046385, r = 138511548038510 },
 	Terrain_Grass = { c = 103116353222217, n = 81972432277747, r = 107669899721759 },
-	Terrain_Ground = { c = 90211820473912, n = 113068213750748, r = 74104375596211 },
+	-- 2026-12-17: the Aev_PathEarth maps; forest_ground_04 read near-black under golden-hour shade.
+	Terrain_Ground = { c = 78912817594932, n = 76427819115538, r = 77582094350594 },
 	Terrain_Rock = { c = 126642431795921, n = 75980847163704, r = 99095555414890 },
 	-- Uploaded 2026-12-16: kingdom sets (roughness re-uploaded after fetch_pbr.py stopped clipping 16-bit greys to white).
 	Terrain_LeafyGrass = { c = 133884320664959, n = 102076762002734, r = 71810809468449 },
