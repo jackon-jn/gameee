@@ -15,7 +15,8 @@
 local CS = game:GetService("CollectionService")
 local SS = game:GetService("ServerStorage")
 
-local RUN = { "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor", "RimFloor", "FarRead" }
+local RUN =
+	{ "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor", "RimFloor", "FarRead", "ShaftGuard" }
 
 local map: any = (workspace :: any).Map
 assert(map.SpawnHub:GetAttribute("Owner") == "jackon-jn", "SpawnHub is not ours to change")
@@ -578,6 +579,104 @@ function sections.RimFloor(): string
 		table.insert(report, `{lm.label}: {n} steps`)
 	end
 	return "rim floor: " .. table.concat(report, ", ")
+end
+
+-- Gate 2: the Citadel balcony kit draws stone over the Spire Lift shaft, and the platform rests wherever it was last
+-- used, so a player could walk onto that stone and drop to the terrace while it is down. Iron rails like the gate close
+-- the platform's three other sides at balcony level, and invisible steps fill the drawn slivers round them. Every lift's
+-- top gate gets an invisible cap too, since a jump cleared the 6-stud gates while the platform was away.
+function sections.ShaftGuard(): string
+	local lm = LANDMARKS[2]
+	local greybox: any = lm.greybox
+	local lift = greybox:FindFirstChild(lm.lift, true)
+	local gate: BasePart = lift.GateTop
+	local plat: BasePart = lift.Platform
+	local half = plat.Size.X / 2
+	-- the platform's frame at balcony level; the gate stands on its side facing the top station
+	local frame = CFrame.new(plat.Position.X, gate.Position.Y, plat.Position.Z) * plat.CFrame.Rotation
+	local gateSide = frame:PointToObjectSpace(gate.Position)
+	local folder = Instance.new("Folder")
+	folder.Name = "ShaftGuard"
+	local rails = 0
+	for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		if (side * (half + 0.5) - Vector3.new(gateSide.X, 0, gateSide.Z)).Magnitude < 1 then
+			continue
+		end
+		local along = side.X ~= 0
+		local r = Instance.new("Part")
+		r.Name = "ShaftRail"
+		-- the rails across the x sides run 2 studs longer to close the corners
+		r.Size = if along then Vector3.new(1, gate.Size.Y, 2 * half) else Vector3.new(2 * half + 2, gate.Size.Y, 1)
+		r.CFrame = frame * CFrame.new(side * (half + 0.5))
+		r.Anchored = true
+		r.Material, r.MaterialVariant, r.Color = gate.Material, gate.MaterialVariant, gate.Color
+		r.Parent = folder
+		rails += 1
+	end
+	assert(rails == 3, "expected three open shaft sides, found " .. rails)
+	-- one jump clears a 6-stud gate or rail (a double jump lifts the feet about 13.3 studs), so invisible caps carry these
+	-- rails and every lift's top gate up to 16 studs above the deck; the gap left under a gate's cap is shorter than any avatar
+	local caps = 0
+	local function cap(over: BasePart, from: number, parent: Instance)
+		local deck = over.Position.Y - over.Size.Y / 2
+		local p = anchorPart(
+			"JumpCap",
+			over.CFrame.Rotation + Vector3.new(over.Position.X, deck + (from + 16) / 2, over.Position.Z),
+			Vector3.new(over.Size.X, 16 - from, over.Size.Z),
+			parent
+		)
+		p.CanCollide = true
+		caps += 1
+	end
+	for _, r in folder:GetChildren() do
+		cap(r :: BasePart, gate.Size.Y, folder)
+	end
+	for _, other in LANDMARKS do
+		local otherGate: BasePart = (other.greybox :: any):FindFirstChild(other.lift, true).GateTop
+		local parent: Instance = folder
+		if other ~= lm then
+			parent = Instance.new("Folder")
+			parent.Name = "ShaftGuard"
+			parent.Parent = other.greybox
+		end
+		cap(otherGate, otherGate.Size.Y + 3, parent)
+	end
+	local meshOnly = RaycastParams.new()
+	meshOnly.FilterType = Enum.RaycastFilterType.Include
+	meshOnly.FilterDescendantsInstances = { greybox.Kit }
+	local solid = exclude({ greybox.Kit })
+	solid.RespectCanCollide = true
+	local steps = 0
+	folder.Parent = greybox -- parented first, so each step counts as floor for the cells after it
+	for lx = -30, 30 do
+		for lz = -30, 30 do
+			if math.max(math.abs(lx), math.abs(lz)) < half + 1.5 then
+				continue -- the platform and the rail line
+			end
+			local at = frame * Vector3.new(lx, 0, lz)
+			local top = workspace:Raycast(at + Vector3.new(0, 48, 0), Vector3.new(0, -60, 0), meshOnly)
+			if top and top.Normal.Y > 0.6 then
+				-- a body-sized cast, so seams between steps and kit hulls are not counted as holes
+				local below = workspace:Blockcast(
+					frame.Rotation + (top.Position + Vector3.new(0, 1, 0)),
+					Vector3.new(1, 0.2, 1),
+					Vector3.new(0, -300, 0),
+					solid
+				)
+				if not below or top.Position.Y - below.Position.Y > 2 then
+					local p = anchorPart(
+						"Step",
+						frame.Rotation + Vector3.new(at.X, top.Position.Y - 0.5, at.Z),
+						Vector3.new(2, 1, 2),
+						folder
+					)
+					p.CanCollide, p.CanQuery = true, true
+					steps += 1
+				end
+			end
+		end
+	end
+	return `shaft guard: {rails} rails and {steps} steps round the Spire Lift at {lm.label}, {caps} jump caps`
 end
 
 -- Gate 2: the World Tree's far copy kept its crown dark and lost it in the haze. The gold crowns glow until a player is
