@@ -29,6 +29,15 @@ local MovementConfig = {
 	CULL_TICK = 0.5,
 }
 
+-- Movement animations (group Aevrathos, made with Studio generate_animation), played at Action priority.
+MovementConfig.ANIMS = {
+	Dash = "rbxassetid://93137291846811", -- low forward lunge
+	DoubleJump = "rbxassetid://114117070176027", -- tucked front flip
+	JumpLaunch = "rbxassetid://97513554389017", -- crouch and spring up
+	LandRoll = "rbxassetid://112778951581677", -- forward roll after a high fall
+} :: { [string]: string }
+MovementConfig.ROLL_FALL_SPEED = 70 -- studs/s downward at landing that turns a landing into a roll
+
 -- "dash" for a short press, "sprint" once held for HOLD_THRESHOLD.
 function MovementConfig.classifyPress(heldSeconds: number): "dash" | "sprint"
 	return if heldSeconds < MovementConfig.HOLD_THRESHOLD then "dash" else "sprint"
