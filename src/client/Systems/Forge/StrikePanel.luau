@@ -12,8 +12,18 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local StrikePanel = {}
 
-export type Hit = { value: number, rarity: string, heat: number, hotFor: number, risk: number, warded: boolean }
-export type Info = { base: string, tempered: boolean }
+export type Hit = {
+	value: number,
+	rarity: string,
+	heat: number,
+	hotFor: number,
+	risk: number,
+	riskAfter: number, -- the shatter chance once White-hot ends
+	warded: boolean,
+}
+export type Info = { base: string, tempered: boolean, keeps: boolean, resetIn: number }
+
+local WARD_SECONDS = 0.8 -- how long "Ward!" replaces the shatter chance
 
 local STRIKE_GAP = ForgeRules.MIN_GAP + 0.02 -- a hair over the server's gap so network jitter never wastes a strike
 local STALE_SECONDS = ForgeRules.IDLE_SECONDS + 5 -- the server banks or cancels by then; close if its message was lost
@@ -33,6 +43,8 @@ type Panel = {
 	conns: { RBXScriptConnection },
 	heat: number,
 	hotUntil: number,
+	riskAfter: number,
+	hitCount: number, -- bumped by every Forge.Hit; a delayed label restore checks it
 	lastAt: number,
 	ended: boolean,
 }
@@ -224,6 +236,15 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	riskLabel.Position = UDim2.fromScale(1, 0)
 	riskLabel.Size = UDim2.fromScale(0.55, 1)
 
+	if not info.keeps then
+		local limitLabel = Theme.label(frame, "", { size = Theme.TEXT_SMALL, color = Theme.EMBER })
+		limitLabel.Text = `Hourly limit reached: this blade won't be kept (next in {math.ceil(info.resetIn / 60)} min)`
+		limitLabel.Size = UDim2.new(1, 0, 0, 22)
+		limitLabel.LayoutOrder = 0
+		limitLabel.TextWrapped = true
+		limitLabel.AutomaticSize = Enum.AutomaticSize.Y
+	end
+
 	-- value bar: ticks where each rarity starts
 	local bar = row(frame, 16, 3)
 	bar.BackgroundTransparency = Theme.INK_ALPHA
@@ -320,6 +341,8 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		conns = {},
 		heat = 0,
 		hotUntil = 0,
+		riskAfter = 0,
+		hitCount = 0,
 		lastAt = os.clock(),
 		ended = false,
 	}
@@ -353,6 +376,9 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 			if hot ~= wasHot then
 				wasHot = hot
 				paintPips(current, hot)
+				if not hot then
+					setRisk(current, current.riskAfter)
+				end
 			end
 			if os.clock() - current.lastAt > STALE_SECONDS then
 				StrikePanel.close()
@@ -372,7 +398,12 @@ function StrikePanel.update(hit: Hit)
 	end
 	current.lastAt = os.clock()
 	current.heat = hit.heat
-	current.hotUntil = if hit.hotFor > 0 then os.clock() + hit.hotFor else 0
+	-- hotFor was the time left when the server sent it: take off the trip back to this client
+	local ping = math.min(Players.LocalPlayer:GetNetworkPing(), hit.hotFor)
+	current.hotUntil = if hit.hotFor > 0 then os.clock() + hit.hotFor - ping else 0
+	current.riskAfter = hit.riskAfter
+	current.hitCount += 1
+	local hitCount = current.hitCount
 	local rarity = ForgeRules.rarity(hit.rarity)
 	if rarity then
 		setRarity(current, rarity, hit.value)
@@ -383,6 +414,12 @@ function StrikePanel.update(hit: Hit)
 	if hit.warded then
 		current.riskLabel.Text = "Ward!"
 		current.riskLabel.TextColor3 = Theme.GOLD
+		task.delay(WARD_SECONDS, function()
+			-- a newer hit has repainted the label; leave it alone
+			if panel == current and current.hitCount == hitCount then
+				setRisk(current, if os.clock() < current.hotUntil then hit.risk else current.riskAfter)
+			end
+		end)
 	end
 end
 

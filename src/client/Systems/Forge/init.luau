@@ -506,6 +506,7 @@ local function isHit(value: any): boolean
 		and type(value.heat) == "number"
 		and type(value.hotFor) == "number"
 		and type(value.risk) == "number"
+		and type(value.riskAfter) == "number"
 		and type(value.warded) == "boolean"
 end
 
@@ -532,8 +533,13 @@ function Forge.start()
 			and type(info) == "table"
 			and type(info.base) == "string"
 			and type(info.tempered) == "boolean"
+			and type(info.keeps) == "boolean"
+			and type(info.resetIn) == "number"
 		then
-			StrikePanel.open(anvil, { base = info.base, tempered = info.tempered })
+			StrikePanel.open(
+				anvil,
+				{ base = info.base, tempered = info.tempered, keeps = info.keeps, resetIn = info.resetIn }
+			)
 		end
 	end)
 	Net.onClient("Forge.Hit", function(anvil: any, hit: any)

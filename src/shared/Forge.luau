@@ -32,6 +32,7 @@ Forge.MIN_GAP = 0.2 -- seconds; a faster strike is ignored
 Forge.STREAK_GAP = 0.6 -- a strike this soon after the last one adds heat
 Forge.HEAT_MAX = 6 -- heat that makes the blade White-hot
 Forge.WHITE_HOT = 1.0 -- seconds a White-hot blade cannot shatter
+Forge.HOURLY_KEEP = 30 -- blades one player keeps per rolling hour; more are forged for show only
 Forge.PITY = 5 -- shattered blades in a row before a Tempered forge
 Forge.TEMPER_VALUE = 90 -- a Tempered blade cannot shatter below this value (Epic)
 
@@ -113,6 +114,24 @@ end
 -- The Inventory item a banked blade of this rarity becomes (src/shared/Items.luau).
 function Forge.itemId(rarityId: string): string
 	return "Blade" .. rarityId
+end
+
+-- `times` holds the clock times of the blades a player kept. Drops entries older than an hour (in place); returns
+-- whether another blade may be kept and the seconds until the next slot frees (0 if it may).
+function Forge.canKeep(times: { number }, now: number): (boolean, number)
+	for i = #times, 1, -1 do
+		if now - times[i] >= 3600 then
+			table.remove(times, i)
+		end
+	end
+	if #times < Forge.HOURLY_KEEP then
+		return true, 0
+	end
+	local oldest = times[1]
+	for _, time in times do
+		oldest = math.min(oldest, time)
+	end
+	return false, math.max(0, oldest + 3600 - now)
 end
 
 export type Entry = { rarity: string, mutation: string?, at: number }

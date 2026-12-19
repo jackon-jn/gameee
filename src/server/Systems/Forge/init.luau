@@ -8,6 +8,7 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
+local PlayerData = require(script.Parent.PlayerData)
 local WorldClock = require(script.Parent.WorldClock)
 
 local ANVIL_TAG = "ForgeAnvil"
@@ -19,6 +20,7 @@ type Session = {
 	anvil: BasePart,
 	character: Model?,
 	base: string,
+	keeps: boolean, -- false: over the hourly cap, the blade is shown but not kept
 	blade: Forge.Blade,
 	lastActive: number, -- clock time of Begin, then of each landed strike
 }
@@ -38,6 +40,7 @@ local altarPrompts: { [BasePart]: ProximityPrompt } = {}
 local pity: { [Player]: number } = {} -- shattered blades in a row
 local charges: { [Player]: { [string]: number } } = {} -- Forge.BOOSTS id -> charges left
 local cooldownUntil: { [Player]: number } = {}
+local keptAt: { [Player]: { number } } = {} -- os.clock() of each blade the player kept in the last hour
 
 local function roll(): number
 	return rng:NextNumber()
@@ -156,9 +159,15 @@ local function bank(player: Player, session: Session)
 			player:SetAttribute("ForgeBlessing", nil)
 		end
 	end
-	if not Inventory.add(player, Forge.itemId(rarity.id), 1) then
-		-- shortcut: a full or unloaded inventory loses the item but the forge is still announced; add a refund when bags can fill.
-		warn(`[Forge] {player.DisplayName}'s {rarity.id} blade could not be added to the inventory`)
+	local kept = false
+	if session.keeps then
+		kept = Inventory.add(player, Forge.itemId(rarity.id), 1)
+		if kept then
+			table.insert(keptAt[player], os.clock())
+		else
+			-- shortcut: a full inventory loses the item but the forge is still announced; add a refund when bags can fill.
+			warn(`[Forge] {player.DisplayName}'s {rarity.id} blade could not be added to the inventory`)
+		end
 	end
 	pity[player] = 0
 	Net.fireAll("Forge.Result", session.anvil, {
@@ -168,13 +177,15 @@ local function bank(player: Player, session: Session)
 		base = session.base,
 		mutation = mutation,
 	})
-	recordFinest({
-		rarity = rarity.id,
-		mutation = mutation,
-		at = now(),
-		base = session.base,
-		forger = player.DisplayName,
-	})
+	if kept then
+		recordFinest({
+			rarity = rarity.id,
+			mutation = mutation,
+			at = now(),
+			base = session.base,
+			forger = player.DisplayName,
+		})
+	end
 	print(
 		`[Forge] {player.DisplayName} banked {mutation or ""} {rarity.id} {session.base} (value {session.blade.value})`
 	)
@@ -210,6 +221,16 @@ local function begin(player: Player, anvil: BasePart)
 	if sessions[player] or busy[anvil] or now() < (cooldownUntil[player] or 0) or not nearPart(player, anvil) then
 		return
 	end
+	if not PlayerData.get(player) then -- the save is not loaded: a banked blade would be lost
+		return
+	end
+	-- shortcut: the cap is per server (in memory), a server hop resets it; save it when trading opens.
+	local times = keptAt[player]
+	if not times then
+		times = {}
+		keptAt[player] = times
+	end
+	local keeps, resetIn = Forge.canKeep(times, os.clock())
 	local base = Forge.BASES[rng:NextInteger(1, #Forge.BASES)]
 	local tempered = (pity[player] or 0) >= Forge.PITY
 	if tempered then
@@ -219,6 +240,7 @@ local function begin(player: Player, anvil: BasePart)
 		anvil = anvil,
 		character = player.Character,
 		base = base,
+		keeps = keeps,
 		blade = Forge.newBlade(tempered, chargesOf(player, "Steady") > 0, chargesOf(player, "LongHeat") > 0),
 		lastActive = os.clock(),
 	}
@@ -226,7 +248,7 @@ local function begin(player: Player, anvil: BasePart)
 	busy[anvil] = player
 	anvil:SetAttribute("Forger", player.DisplayName)
 	prompts[anvil].Enabled = false
-	Net.fire("Forge.Begin", player, anvil, { base = base, tempered = tempered })
+	Net.fire("Forge.Begin", player, anvil, { base = base, tempered = tempered, keeps = keeps, resetIn = resetIn })
 end
 
 local function setupAnvil(instance: Instance)
@@ -322,6 +344,7 @@ local function onStrike(player: Player)
 		heat = blade.heat,
 		hotFor = math.max(0, blade.hotUntil - at),
 		risk = Forge.risk(blade, at),
+		riskAfter = Forge.risk(blade, blade.hotUntil), -- the chance once White-hot ends
 		warded = outcome == "Warded",
 	})
 	if blade.value >= Forge.MAX_VALUE then
@@ -352,7 +375,7 @@ local function onOffer(player: Player, boostId: string)
 	else
 		setCharges(player, boost, getCharges(player, boost) + boost.charges)
 		ok = true
-		message = `{boost.name}: {getCharges(player, boost)} forges`
+		message = `{boost.name}: {getCharges(player, boost)} charges`
 	end
 	Net.fire("Forge.Offered", player, ok, message)
 end
@@ -397,6 +420,7 @@ function ForgeSystem.start()
 		pity[player] = nil
 		charges[player] = nil
 		cooldownUntil[player] = nil
+		keptAt[player] = nil
 	end)
 
 	task.spawn(function()

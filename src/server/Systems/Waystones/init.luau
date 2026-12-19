@@ -41,6 +41,7 @@ type Session = {
 local stones: { [string]: BasePart } = {}
 local sessions: { [Player]: Session } = {}
 local friendCache: { [string]: boolean } = {}
+local friendPending: { [string]: boolean } = {}
 
 local function landingOf(stone: BasePart): Vector3
 	local landing = stone:GetAttribute("Landing")
@@ -94,18 +95,23 @@ local function nearestStoneLabel(position: Vector3): string
 	return bestLabel
 end
 
-local function areFriends(a: Player, b: Player): boolean
-	local key = `{math.min(a.UserId, b.UserId)}:{math.max(a.UserId, b.UserId)}`
-	local cached = friendCache[key]
-	if cached == nil then
-		local ok, result = pcall(a.IsFriendsWithAsync, a, b.UserId)
-		if not ok then
-			return false -- a web error is not cached, so the next check retries
-		end
-		cached = result == true
-		friendCache[key] = cached
+local function friendKey(a: Player, b: Player): string
+	return `{math.min(a.UserId, b.UserId)}:{math.max(a.UserId, b.UserId)}`
+end
+
+-- Yields on a web call; fills friendCache. Only one check per pair runs at a time; a web error is not cached.
+local function checkFriends(a: Player, b: Player)
+	local key = friendKey(a, b)
+	if friendCache[key] ~= nil or friendPending[key] then
+		return
 	end
-	return cached == true
+	friendPending[key] = true
+	local ok, result = pcall(a.IsFriendsWithAsync, a, b.UserId)
+	friendPending[key] = nil
+	-- a player who left during the call already had their keys cleared: do not write the pair back
+	if ok and a.Parent == Players and b.Parent == Players then
+		friendCache[key] = result == true
+	end
 end
 
 local function eventLines(): { string }
@@ -129,7 +135,11 @@ local function friendLines(player: Player): { { name: string, nearId: string? } 
 		if other ~= player then
 			local sameParty = myParty ~= "" and other.PartyId == myParty
 			local root = rootOf(other)
-			if root and (sameParty or areFriends(player, other)) then
+			local isFriend = friendCache[friendKey(player, other)]
+			if isFriend == nil and not sameParty then
+				task.spawn(checkFriends, player, other) -- never wait here: listed from a later open
+			end
+			if root and (sameParty or isFriend == true) then
 				local nearId: string? = nil
 				local bestDistance = math.huge
 				for id, stone in stones do
@@ -343,10 +353,10 @@ local function onTriggered(stone: BasePart, player: Player)
 	if now - session.lastOpenAt < OPEN_THROTTLE then
 		return
 	end
-	session.lastOpenAt = now
 	if session.trip ~= 0 or (root.Position - stone.Position).Magnitude > Rules.USE_RANGE then
 		return
 	end
+	session.lastOpenAt = now
 	unlock(player, session, stone)
 	local list = {}
 	for stoneId, other in stones do
@@ -489,7 +499,7 @@ local function track(player: Player)
 			end
 			if other ~= player and player.Parent and other.Parent then
 				calls += 1
-				areFriends(player, other)
+				checkFriends(player, other)
 			end
 		end
 	end)
