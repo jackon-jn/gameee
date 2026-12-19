@@ -127,8 +127,8 @@ local KEYS: { { t: number, look: Look } } = {
 			outdoor = c(150, 132, 114),
 			brightness = 2.3,
 			exposure = 0,
-			density = 0.2,
-			haze = 1.4,
+			density = 0.26,
+			haze = 2,
 			atmoColor = c(210, 192, 160),
 			decay = c(150, 140, 130),
 			glare = 0.35,
@@ -145,20 +145,21 @@ local KEYS: { { t: number, look: Look } } = {
 	{
 		t = 9.5,
 		look = {
-			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm
+			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
+			-- day (2026-12-20), so ridges fade in layers and the blue skybox shows only through gaps
 			ambient = c(84, 86, 98),
 			outdoor = c(126, 124, 130),
 			brightness = 2.4,
 			exposure = 0,
-			density = 0.2,
-			haze = 1.2,
-			atmoColor = c(192, 184, 164),
-			decay = c(128, 134, 150),
+			density = 0.26,
+			haze = 2,
+			atmoColor = c(160, 164, 152),
+			decay = c(96, 112, 120),
 			glare = 0.25,
 			tint = c(252, 244, 230),
 			saturation = 0,
 			contrast = 0.12,
-			cover = 0.6,
+			cover = 0.72,
 			cloudDensity = 0.7,
 			cloudColor = c(236, 232, 222),
 			rays = 0.1,
@@ -168,20 +169,21 @@ local KEYS: { { t: number, look: Look } } = {
 	{
 		t = 15.5,
 		look = {
-			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm
+			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
+			-- day (2026-12-20), so ridges fade in layers and the blue skybox shows only through gaps
 			ambient = c(84, 86, 98),
 			outdoor = c(126, 124, 130),
 			brightness = 2.4,
 			exposure = 0,
-			density = 0.2,
-			haze = 1.2,
-			atmoColor = c(192, 184, 164),
-			decay = c(128, 134, 150),
+			density = 0.26,
+			haze = 2,
+			atmoColor = c(160, 164, 152),
+			decay = c(96, 112, 120),
 			glare = 0.25,
 			tint = c(252, 244, 230),
 			saturation = 0,
 			contrast = 0.12,
-			cover = 0.6,
+			cover = 0.72,
 			cloudDensity = 0.7,
 			cloudColor = c(236, 232, 222),
 			rays = 0.1,

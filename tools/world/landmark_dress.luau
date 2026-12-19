@@ -15,8 +15,20 @@
 local CS = game:GetService("CollectionService")
 local SS = game:GetService("ServerStorage")
 
-local RUN =
-	{ "Archive", "Meshes", "Lifts", "Crowns", "Photos", "Air", "Copy", "KitFloor", "RimFloor", "FarRead", "ShaftGuard" }
+local RUN = {
+	"Archive",
+	"Meshes",
+	"Lifts",
+	"Crowns",
+	"Photos",
+	"Air",
+	"Copy",
+	"KitFloor",
+	"RimFloor",
+	"FarRead",
+	"ShaftGuard",
+	"MistRead",
+}
 
 local map: any = (workspace :: any).Map
 assert(map.SpawnHub:GetAttribute("Owner") == "jackon-jn", "SpawnHub is not ours to change")
@@ -711,6 +723,27 @@ function sections.FarRead(): string
 		end
 	end
 	return `far read: {crowns} crowns FarGlowAt 400, {lobes} copy lobes Neon, {peaks} rift crystals drawn as peaks`
+end
+
+-- 2026-12-20 mist pass: in the denser teal-grey haze the far copies read as a bright yellow blob (tree at 3x) and two
+-- huge violet pyramids (780-stud crystals at Skyline's mountain spread 1.4). The crystals draw as thin spikes like the
+-- full-quality models. Under the denser mist the tree copy at 3x faded to grey-tan and at 1.5x to plain grey, so it
+-- goes up to 4x: a warm crown through the haze at noon and in the golden hour (Play A/B 2026-12-20).
+function sections.MistRead(): string
+	local tree: any = LANDMARKS[3].greybox
+	tree:SetAttribute("SkylineBrightness", 4)
+	local spikes = 0
+	for _, rift in map.OpenWorld.VistaHook:GetChildren() do
+		if string.match(rift.Name, "^RiftSilhouette") then
+			for _, part in rift:GetChildren() do
+				if part:GetAttribute("Peak") then
+					part:SetAttribute("PeakSpread", 0.15)
+					spikes += 1
+				end
+			end
+		end
+	end
+	return `mist read: tree copy SkylineBrightness 4, {spikes} rift crystals PeakSpread 0.15`
 end
 
 local report = {}

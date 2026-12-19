@@ -20,6 +20,23 @@ Moods.BASE_SATURATION = VisualDirection.GRADE_SATURATION -- muted golden hour (n
 Moods.BASE_HAZE = 0.25 -- extra haze everywhere for depth
 
 Moods.BY_ZONE = {
+	-- A roaming mini-boss's lair. Not a zone box: Ambience fades it in by distance to each WorldLayout.MINIBOSSES home,
+	-- so a new player reads ash-red haze and drained colour well before the boss wakes (emergeRange 60).
+	Lair = {
+		weight = 0.75,
+		look = {
+			tint = c(240, 206, 198),
+			atmoColor = c(110, 84, 80),
+			decay = c(84, 46, 50),
+			glare = 0.3,
+			saturation = -0.3,
+			haze = 3,
+			density = 0.42,
+			cover = 0.85,
+			cloudColor = c(128, 104, 100),
+			brightnessMul = 0.85,
+		},
+	},
 	-- Crimson Mire: crimson sky (Decay, the far hue) over teal ground fog (Color, the near hue); Decay needs Glare > 0
 	CrimsonMire = {
 		weight = 0.7,
