@@ -40,7 +40,8 @@ local altarPrompts: { [BasePart]: ProximityPrompt } = {}
 local pity: { [Player]: number } = {} -- shattered blades in a row
 local charges: { [Player]: { [string]: number } } = {} -- Forge.BOOSTS id -> charges left
 local cooldownUntil: { [Player]: number } = {}
-local keptAt: { [Player]: { number } } = {} -- os.clock() of each blade the player kept in the last hour
+-- os.clock() of each blade kept in the last hour, by UserId: kept on leave, so rejoining this server keeps the count
+local keptAt: { [number]: { number } } = {}
 
 local function roll(): number
 	return rng:NextNumber()
@@ -149,27 +150,31 @@ local function bank(player: Player, session: Session)
 	end
 	local rarity = Forge.rarityFor(session.blade.value)
 	local mutation = Mutations.roll(roll, WorldClock.conditions())
-	if player:GetAttribute("StarShard") == true then -- Starfall: the shard makes this forge Starforged
-		mutation = STARFORGED
-		player:SetAttribute("StarShard", nil)
-	else
-		local blessing = player:GetAttribute("ForgeBlessing") -- FogPaths shrine (server-set): a mutation id
-		if type(blessing) == "string" and Mutations.get(blessing) then
-			mutation = blessing
-			player:SetAttribute("ForgeBlessing", nil)
+	if session.keeps then -- over the hourly cap the shard and blessing wait for a blade that is kept
+		if player:GetAttribute("StarShard") == true then -- Starfall: the shard makes this forge Starforged
+			mutation = STARFORGED
+			player:SetAttribute("StarShard", nil)
+		else
+			local blessing = player:GetAttribute("ForgeBlessing") -- FogPaths shrine (server-set): a mutation id
+			if type(blessing) == "string" and Mutations.get(blessing) then
+				mutation = blessing
+				player:SetAttribute("ForgeBlessing", nil)
+			end
 		end
 	end
 	local kept = false
 	if session.keeps then
 		kept = Inventory.add(player, Forge.itemId(rarity.id), 1)
 		if kept then
-			table.insert(keptAt[player], os.clock())
+			table.insert(keptAt[player.UserId], os.clock())
 		else
 			-- shortcut: a full inventory loses the item but the forge is still announced; add a refund when bags can fill.
 			warn(`[Forge] {player.DisplayName}'s {rarity.id} blade could not be added to the inventory`)
 		end
 	end
-	pity[player] = 0
+	if session.keeps then -- an over-cap forge leaves pity alone, so it can't be farmed while capped
+		pity[player] = 0
+	end
 	Net.fireAll("Forge.Result", session.anvil, {
 		name = player.DisplayName,
 		userId = player.UserId,
@@ -196,7 +201,9 @@ local function shatter(player: Player, session: Session)
 	if sessions[player] ~= session then
 		return
 	end
-	pity[player] = (pity[player] or 0) + 1
+	if session.keeps then
+		pity[player] = (pity[player] or 0) + 1
+	end
 	local rarity = Forge.rarityFor(session.blade.value)
 	Net.fireAll("Forge.Shatter", session.anvil, {
 		name = player.DisplayName,
@@ -224,15 +231,16 @@ local function begin(player: Player, anvil: BasePart)
 	if not PlayerData.get(player) then -- the save is not loaded: a banked blade would be lost
 		return
 	end
-	-- shortcut: the cap is per server (in memory), a server hop resets it; save it when trading opens.
-	local times = keptAt[player]
+	-- shortcut: the cap is per server (in memory), a server hop resets it; save the keep times if macros hop servers.
+	local times = keptAt[player.UserId]
 	if not times then
 		times = {}
-		keptAt[player] = times
+		keptAt[player.UserId] = times
 	end
 	local keeps, resetIn = Forge.canKeep(times, os.clock())
 	local base = Forge.BASES[rng:NextInteger(1, #Forge.BASES)]
-	local tempered = (pity[player] or 0) >= Forge.PITY
+	-- over the cap nothing is spent: no Tempered forge, no charges, no shard or blessing (see bank)
+	local tempered = keeps and (pity[player] or 0) >= Forge.PITY
 	if tempered then
 		pity[player] = 0
 	end
@@ -241,7 +249,11 @@ local function begin(player: Player, anvil: BasePart)
 		character = player.Character,
 		base = base,
 		keeps = keeps,
-		blade = Forge.newBlade(tempered, chargesOf(player, "Steady") > 0, chargesOf(player, "LongHeat") > 0),
+		blade = Forge.newBlade(
+			tempered,
+			keeps and chargesOf(player, "Steady") > 0,
+			keeps and chargesOf(player, "LongHeat") > 0
+		),
 		lastActive = os.clock(),
 	}
 	sessions[player] = session
@@ -326,7 +338,7 @@ local function onStrike(player: Player)
 	end
 	local blade = session.blade
 	local at = os.clock()
-	local outcome = Forge.strike(blade, at, roll, chargesOf(player, "Ward") > 0)
+	local outcome = Forge.strike(blade, at, roll, session.keeps and chargesOf(player, "Ward") > 0)
 	if outcome == "Ignored" then
 		return
 	end
@@ -420,7 +432,6 @@ function ForgeSystem.start()
 		pity[player] = nil
 		charges[player] = nil
 		cooldownUntil[player] = nil
-		keptAt[player] = nil
 	end)
 
 	task.spawn(function()

@@ -66,7 +66,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Forge.spec.luau`); mutations in `src/shared/Mutations.luau`. Push your luck: every strike raises the blade's value and the chance the next strike shatters it, and the player decides when to stop. There are no timing rings, so nothing the client knows helps a bot (issue #4): a strike every 0.6 s is all a streak needs, which any player can do.
 
 - The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges. Trigger: the server rolls a base (Blade, Greatsword, Axe, Spear, Warhammer), sets the anvil's `Forger` (display name) and sends `Forge.Begin` to the player: `(anvil: BasePart, info: { base: string, tempered: boolean, keeps: boolean, resetIn: number })`. `keeps` says whether the blade will be kept (see the hourly cap); `resetIn` is the seconds until the next keep slot frees (0 when `keeps`). The server refuses silently (no `Begin`) while the player's save is not loaded, since a banked blade would be lost.
-  - Hourly cap: a player keeps at most `Forge.HOURLY_KEEP` (30) blades per rolling hour. Over the cap the forge still runs and `Forge.Result` still shows, but the blade is not added to the Inventory and not put on the Finest board; the panel tells the player before the first strike. The count is per server, in memory (a server hop resets it) and counts only blades that were really added to the Inventory.
+  - Hourly cap: a player keeps at most `Forge.HOURLY_KEEP` (30) blades per rolling hour. Over the cap the forge still runs and `Forge.Result` still shows, but the blade is not added to the Inventory and not put on the Finest board; the panel tells the player before the first strike. Over the cap nothing is spent or earned: no Tempered forge, no Steady Hand, Long Heat or Ward charge, no Starfall shard or FogPaths blessing, and pity does not change. The count is per server, in memory, by UserId (rejoining the same server keeps it, a server hop resets it) and counts only blades that were really added to the Inventory.
 - `Forge.Strike` (client to server): no arguments, 6 per second. The server times it with its own clock and runs `Forge.strike` (spec'd):
   - A strike under 0.2 s after the last accepted one is ignored.
   - Shatter roll: unless the blade is White-hot or Tempered, the chance is `min(0.40, 0.03 + 0.02 x strikes landed)`, x0.7 with Steady Hand. A shatter with a Ward charge uses the charge instead and the strike lands (`warded`).
@@ -238,7 +238,7 @@ Blockout prototype. Unlocks last for this session only (no saving). Friends are 
 - The handler then runs `refusal`. A trip is allowed only when:
   - the target is unlocked and is not the stone the player stands at
   - the player stands within `USE_RANGE` of a stone they have unlocked
-  - `COOLDOWN` has passed (it starts when a trip starts, so an aborted trip uses it up too)
+  - `COOLDOWN` has passed (it starts when a trip starts, so an aborted trip uses it up too, and restarts when a trip arrives)
   - the player has taken no damage in `COMBAT_LOCK` (the server watches Humanoid health drops itself)
   - the player is alive and not already travelling
 - A refusal fires `Waystones.Refused` `(reason: string)` to the player.

@@ -238,7 +238,8 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 
 	if not info.keeps then
 		local limitLabel = Theme.label(frame, "", { size = Theme.TEXT_SMALL, color = Theme.EMBER })
-		limitLabel.Text = `Hourly limit reached: this blade won't be kept (next in {math.ceil(info.resetIn / 60)} min)`
+		local minutes = math.ceil(info.resetIn / 60)
+		limitLabel.Text = `Hourly limit reached: this blade won't be kept and uses no charges (next in {minutes} min)`
 		limitLabel.Size = UDim2.new(1, 0, 0, 22)
 		limitLabel.LayoutOrder = 0
 		limitLabel.TextWrapped = true
@@ -321,7 +322,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	local strikeButton = Theme.button(buttons, "STRIKE  [F]", 24)
 	strikeButton.Name = "Strike"
 	strikeButton.Size = UDim2.new(0.6, -4, 1, 0)
-	local stopButton = Theme.button(buttons, "Stop & keep  [X]", 16)
+	local stopButton = Theme.button(buttons, if info.keeps then "Stop & keep  [X]" else "Stop  [X]", 16)
 	stopButton.Name = "Stop"
 	stopButton.Size = UDim2.new(0.4, -4, 1, 0)
 	strikeButton.Activated:Connect(strike)
@@ -349,7 +350,11 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	panel = current
 
 	-- the first strike's chance, worked out like the server does (Tempered and Steady Hand)
-	local blade = ForgeRules.newBlade(info.tempered, charges("ForgeSteady") > 0, charges("ForgeLongHeat") > 0)
+	local blade = ForgeRules.newBlade(
+		info.tempered,
+		info.keeps and charges("ForgeSteady") > 0,
+		info.keeps and charges("ForgeLongHeat") > 0
+	)
 	setRisk(current, ForgeRules.risk(blade, 0))
 	setRarity(current, ForgeRules.RARITIES[1], 0)
 	paintPips(current, false)
@@ -408,8 +413,10 @@ function StrikePanel.update(hit: Hit)
 	if rarity then
 		setRarity(current, rarity, hit.value)
 	end
-	setRisk(current, hit.risk)
-	paintPips(current, hit.hotFor > 0)
+	-- a hit that arrives after its White-hot already ended shows the chance after it
+	local hot = current.hotUntil > os.clock()
+	setRisk(current, if hot then hit.risk else hit.riskAfter)
+	paintPips(current, hot)
 	paintChips(current)
 	if hit.warded then
 		current.riskLabel.Text = "Ward!"
