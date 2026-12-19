@@ -360,7 +360,6 @@ export type ShapeOptions = {
 	spin: number?, -- degrees per second about its up axis
 	drift: Vector3?, -- studs per second
 	base: boolean?, -- grows up from `cframe` (a dome on the ground) instead of round it
-	follow: BasePart?, -- `cframe` is in this part's space, so the shape moves with it
 }
 type Shape = { part: Part, kind: string, options: ShapeOptions, age: number }
 
@@ -385,9 +384,6 @@ local function applyShape(shape: Shape)
 	local mesh = shape.part:FindFirstChildOfClass("SpecialMesh") :: SpecialMesh
 	mesh.Scale = scale / (NATIVE[shape.kind] or Vector3.one)
 	local cframe = options.cframe
-	if options.follow then
-		cframe = options.follow.CFrame * cframe
-	end
 	if options.base then
 		cframe *= CFrame.new(0, scale.Y / 2, 0)
 	end

@@ -1,10 +1,10 @@
 --!strict
--- Sword M1 combo rule, shared so the server (damage) and the client (animations) count hits the same way.
+-- Sword M1 combo rule, shared so the server (damage) and the client count hits the same way.
 -- Clicks advance hits 1..HITS; a pause longer than RESET, or finishing the last hit, starts again at 1.
 
 local SwordCombo = {
 	HITS = 5,
-	GAPS = { 0.55, 0.58, 0.4, 0.48 }, -- seconds from hit n to hit n+1 (the swing animations last this long)
+	GAPS = { 0.55, 0.58, 0.4, 0.48 }, -- seconds from hit n to hit n+1
 	END_LAG = 0.6, -- wait after the last hit
 	RESET = 1.0, -- no swing for this long: back to hit 1
 	HIT_AT = { 0.11, 0.12, 0.09, 0.16, 0.27 }, -- seconds from swing start to the moment the blade lands, per hit

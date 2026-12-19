@@ -1,7 +1,7 @@
 --!strict
 -- Sword (StarterPack "Sword", hotbar slot 2): a 4-hit M1 combo. Each click is checked against the shared combo
 -- rule (ReplicatedStorage.Shared.SwordCombo); when the blade lands, every NPC Humanoid in a box in front of the
--- swinger takes damage, and the last hit throws them back. The client plays the matching animation itself.
+-- swinger takes damage, and the last hit throws them back. No swing animation yet (character animations are being redone).
 -- No RemoteEvent: Tool.Activated already reaches the server, and the server picks the targets itself.
 
 local Players = game:GetService("Players")
