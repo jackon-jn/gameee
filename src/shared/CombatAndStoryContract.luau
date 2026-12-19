@@ -16,9 +16,9 @@ Contract.REMOTES = {
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
-	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered}
+	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
-	{ name = "Forge.Hit", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {value,rarity,heat,hotFor,risk,warded}
+	{ name = "Forge.Hit", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {value,rarity,heat,hotFor,risk,riskAfter,warded}
 	{ name = "Forge.Offer", direction = "toServer", payload = { "string" } }, -- boost id
 	{ name = "Forge.Offered", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Result", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,userId,rarity,base,mutation}

@@ -15,7 +15,7 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
 - Workspace attributes: `GolemPos` (Vector3, every 0.5 s), `GolemAlive`. Player attribute: `WaystonesUnlocked`.
 
 ## Server rules
-- WellElevator: one ride at a time; call prompts need `callRange`, boarding needs `boardRange`; platform snaps to the end after `timeoutScale` times the expected time.
+- WellElevator: while a platform descends, the server moves anyone standing under it onto the bottom call pad (`StationBottom`) (landmark lifts have no bottom gate); one ride at a time; call prompts need `callRange`, boarding needs `boardRange`; platform snaps to the end after `timeoutScale` times the expected time.
   The well builder carves the shaft on the voxel grid out to the walls' outer faces (4-stud walls) and stops the platform on the
   abyss landing slab (`BottomY` = floor + 1.6), so a ride arrives in about 7.5 s instead of waiting for the snap.
 - TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.

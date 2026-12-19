@@ -89,6 +89,19 @@ return function()
 	end
 	assert(Forge.boost("Nope") == nil, "an unknown boost is nil")
 
+	-- Hourly keep cap: under the cap, at the cap, and an old entry expiring.
+	local kept: { number } = {}
+	for i = 1, Forge.HOURLY_KEEP - 1 do
+		table.insert(kept, 100 + i)
+	end
+	local may, wait = Forge.canKeep(kept, 200)
+	assert(may and wait == 0, "under the cap a blade is kept")
+	table.insert(kept, 130)
+	may, wait = Forge.canKeep(kept, 200)
+	assert(not may and wait == 101 + 3600 - 200, "at the cap the next slot frees when the oldest is an hour old")
+	may, wait = Forge.canKeep(kept, 101 + 3600)
+	assert(may and wait == 0 and #kept == Forge.HOURLY_KEEP - 1, "an entry an hour old expires")
+
 	-- Finest ranking: rank, then a mutation, then earlier.
 	local early = { rarity = "Epic", mutation = nil, at = 1 }
 	local late = { rarity = "Epic", mutation = nil, at = 2 }

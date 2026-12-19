@@ -4,6 +4,7 @@
 -- every distance, runs one ride at a time and closes the station gates while the platform is away. Landmark lifts reuse
 -- it: optional model attributes LiftName, TopLabel, BottomLabel and HomeStation replace the well's defaults.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
@@ -57,6 +58,33 @@ local function heightOf(lift: Lift, station: string): number
 	return if station == "Top" then lift.topY else lift.bottomY
 end
 
+-- Landmark lifts have no bottom gate: anyone under the descending platform would be crushed, so move them out.
+-- They go onto the bottom call pad, not the footprint edge: the rail column stands on the edge facing the pad.
+local function clearUnderside(lift: Lift)
+	local station = lift.model:FindFirstChild("StationBottom")
+	if not (station and station:IsA("BasePart")) then
+		return
+	end
+	local platform = lift.platform
+	local size = platform.Size
+	local pad = station.Position + Vector3.new(0, station.Size.Y / 2 + 3, 0)
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		local character = player.Character
+		if root and character then
+			local rel = platform.CFrame:PointToObjectSpace(root.Position)
+			if
+				math.abs(rel.X) <= size.X / 2 + 1.5
+				and math.abs(rel.Z) <= size.Z / 2 + 1.5
+				and rel.Y < -size.Y / 2
+				and root.Position.Y >= lift.bottomY - 6
+			then
+				character:PivotTo(CFrame.new(pad) * root.CFrame.Rotation)
+			end
+		end
+	end
+end
+
 -- Sends the platform to a station and returns once it is there and the gates have had their settle time.
 local function travel(lift: Lift, station: string)
 	if lift.busy or lift.at == station then
@@ -65,11 +93,17 @@ local function travel(lift: Lift, station: string)
 	lift.busy = true
 	refresh(lift)
 	local goal = heightOf(lift, station)
+	if station == "Bottom" then
+		clearUnderside(lift)
+	end
 	lift.slide.TargetPosition = goal - lift.bottomY
 	local expected = math.abs(heightOf(lift, lift.at) - goal) / RULES.speed
 	local deadline = os.clock() + expected * RULES.timeoutScale + 2
 	while math.abs(lift.platform.Position.Y - goal) > ARRIVE_TOLERANCE and os.clock() < deadline do
 		task.wait(POLL)
+		if station == "Bottom" then
+			clearUnderside(lift)
+		end
 	end
 	if math.abs(lift.platform.Position.Y - goal) > ARRIVE_TOLERANCE then
 		-- stuck (blocked or physics hiccup): snap the platform to the end so the lift never jams

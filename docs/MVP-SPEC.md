@@ -9,7 +9,8 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | Tag | On | Attributes | Read by |
 |---|---|---|---|
 | `IntroCamera` | invisible anchored Part, its CFrame is a camera pose | `Step` (1, 2, 3) | Intro (client) |
-| `ForgeAnvil` | BasePart, top of the anvil | `Forger` string, `ForgeUntil` number (server writes) | Forge |
+| `ForgeAnvil` | BasePart, top of the anvil | `Forger` string (server writes) | Forge |
+| `ForgeAltar` | BasePart near the anvil | none | Forge |
 | `MarketStall` | BasePart at the stall counter | `StallId` string, a key of `Market.STALLS` | Market (client) |
 | `TrainingDummy` + `Enemy` | Model with Humanoid and HumanoidRootPart | `Counter` bool (optional); server writes `Dps`, `LastHitAt`, `TelegraphAt`, `TelegraphRadius`; Combat writes `Statuses` | TrainingYard, Combat (omivie) |
 | `ElementSource` | BasePart | `Element` ("Pyro", "Hydro", "Electro"), `Radius` number | Combat (omivie, after the port); nothing yet |
@@ -64,12 +65,13 @@ Numbers live in `src/shared/WorldClock.luau`.
 
 Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Forge.spec.luau`); mutations in `src/shared/Mutations.luau`. Push your luck: every strike raises the blade's value and the chance the next strike shatters it, and the player decides when to stop. There are no timing rings, so nothing the client knows helps a bot (issue #4): a strike every 0.6 s is all a streak needs, which any player can do.
 
-- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges. Trigger: the server rolls a base (Blade, Greatsword, Axe, Spear, Warhammer), sets the anvil's `Forger` (display name) and sends `Forge.Begin` to the player: `(anvil: BasePart, info: { base: string, tempered: boolean })`.
+- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges. Trigger: the server rolls a base (Blade, Greatsword, Axe, Spear, Warhammer), sets the anvil's `Forger` (display name) and sends `Forge.Begin` to the player: `(anvil: BasePart, info: { base: string, tempered: boolean, keeps: boolean, resetIn: number })`. `keeps` says whether the blade will be kept (see the hourly cap); `resetIn` is the seconds until the next keep slot frees (0 when `keeps`). The server refuses silently (no `Begin`) while the player's save is not loaded, since a banked blade would be lost.
+  - Hourly cap: a player keeps at most `Forge.HOURLY_KEEP` (30) blades per rolling hour. Over the cap the forge still runs and `Forge.Result` still shows, but the blade is not added to the Inventory and not put on the Finest board; the panel tells the player before the first strike. Over the cap nothing is spent or earned: no Tempered forge, no Steady Hand, Long Heat or Ward charge, no Starfall shard or FogPaths blessing, and pity does not change. The count is per server, in memory, by UserId (rejoining the same server keeps it, a server hop resets it) and counts only blades that were really added to the Inventory.
 - `Forge.Strike` (client to server): no arguments, 6 per second. The server times it with its own clock and runs `Forge.strike` (spec'd):
   - A strike under 0.2 s after the last accepted one is ignored.
   - Shatter roll: unless the blade is White-hot or Tempered, the chance is `min(0.40, 0.03 + 0.02 x strikes landed)`, x0.7 with Steady Hand. A shatter with a Ward charge uses the charge instead and the strike lands (`warded`).
   - A landed strike adds 6 to 10 value. Heat: +1 when within 0.6 s of the previous strike, else 1. At 6 heat the blade is White-hot for 1.0 s (2.0 s with Long Heat) and heat resets; White-hot strikes cannot shatter and add no heat.
-  - `Forge.Hit` to all: `(anvil: BasePart, hit: { value: number, rarity: string, heat: number, hotFor: number, risk: number, warded: boolean })`. `hotFor` is the White-hot seconds left, `risk` the next strike's shatter chance (0 while protected).
+  - `Forge.Hit` to all: `(anvil: BasePart, hit: { value: number, rarity: string, heat: number, hotFor: number, risk: number, riskAfter: number, warded: boolean })`. `hotFor` is the White-hot seconds left, `risk` the next strike's shatter chance (0 while protected), `riskAfter` the chance once White-hot has ended (the client shows it when its countdown reaches 0).
   - A blade that reaches 160 (Legendary) banks itself.
 - `Forge.Stop` (client to server): no arguments, 2 per second. Banks the blade.
 - Rarity by value: Common 0, Uncommon 20, Rare 50, Epic 90, Legendary 160. Simulated survival when stopping at a rarity, slow strikes / on a heat streak: Rare 54% / 60%, Epic 17% / 31%, Legendary 0.4% / 3.3% (Steady Hand: 9.7%).
@@ -83,7 +85,7 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
   - Long Heat: 2 Uncommon blades, White-hot +1.0 s for the next 3 forges (cap 9).
   - Ward: 1 Rare blade, blocks one shatter (cap 3).
   - A forge spends a Steady Hand or Long Heat charge when it ends after at least one landed strike.
-- A cheater can only strike, stop and offer: the server keeps the clock, the rolls and the charges. Blades bring no gold from the merchant, so a macro farms nothing it could cash in.
+- A cheater can only strike, stop and offer: the server keeps the clock, the rolls and the charges. Blades bring no gold from the merchant, and a macro keeps at most `HOURLY_KEEP` blades per hour per server.
 
 ## Market (client only)
 
@@ -223,18 +225,20 @@ Blockout prototype. Unlocks last for this session only (no saving). Friends are 
 ### Server (`src/server/Systems/Waystones`)
 
 - Each `Waystone` gets a server ProximityPrompt ("Waystone" / its `Label`, hold 0.3 s, distance 10).
+- A trigger is accepted at most once per second per player (`OPEN_THROTTLE`); only triggers in range and not mid-trip count toward it.
 - Triggering the prompt checks that the player is alive and within `USE_RANGE`, then unlocks the stone for the player. The first time, the server fires `Waystones.Unlocked` to that player: `(label: string)`.
 - It then fires `Waystones.Open` to the player: `(fromId: string, stones: { {id, label, unlocked, position} }, events: { string }, friends: { {name, nearId} })`.
 - `events` are short lines from world state:
   - the weather (`workspace.Weather` when not Clear)
   - a fallen star (any `StarShard`, named by its nearest stone)
   - the giant stirring (`workspace.GiantStirAt` ahead)
-- `friends` are the players in the server who are Roblox friends of the player (`IsFriendsWith`, cached per pair) or share a non-empty `PartyId`. Each comes with the id of the stone nearest their character.
+- `friends` are the players in the server who are Roblox friends of the player (`IsFriendsWith`) or share a non-empty `PartyId`. Each comes with the id of the stone nearest their character.
+  - The list is built from cached friend checks only (cached per pair). A pair not yet known is checked in the background and shows on the next open. A failed check is not cached. On join the server pre-checks the joiner against up to 10 other players (`PREWARM_LIMIT`).
 - `Waystones.Travel` (client to server): `(targetId: string)`. The check accepts only a string of at most 40 characters that names an existing stone.
 - The handler then runs `refusal`. A trip is allowed only when:
   - the target is unlocked and is not the stone the player stands at
   - the player stands within `USE_RANGE` of a stone they have unlocked
-  - `COOLDOWN` has passed
+  - `COOLDOWN` has passed (it starts when a trip starts, so an aborted trip uses it up too, and restarts when a trip arrives)
   - the player has taken no damage in `COMBAT_LOCK` (the server watches Humanoid health drops itself)
   - the player is alive and not already travelling
 - A refusal fires `Waystones.Refused` `(reason: string)` to the player.
