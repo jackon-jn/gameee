@@ -1,7 +1,7 @@
 --!strict
 -- Sword (StarterPack "Sword", hotbar slot 2): a 4-hit M1 combo. Each click is checked against the shared combo
 -- rule (ReplicatedStorage.Shared.SwordCombo); when the blade lands, every NPC Humanoid in a box in front of the
--- swinger takes damage, and the last hit throws them back. The client plays the matching animation itself.
+-- swinger takes damage, and the last hit throws them back. No swing animation yet (character animations are being redone).
 -- No RemoteEvent: Tool.Activated already reaches the server, and the server picks the targets itself.
 
 local Players = game:GetService("Players")
@@ -10,8 +10,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 
 local TOOL_NAME = "Sword"
-local REACH = Vector3.new(7, 6, 7) -- hit box size (studs)
-local REACH_OFFSET = CFrame.new(0, 0, -4) -- box centre, in front of the root part
 local HIT_PLAYERS = false -- PvP off, same as Ember Bolt
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 
@@ -25,7 +23,7 @@ local function land(tool: Tool, character: Model, root: BasePart, step: number)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	local hit: { [Humanoid]: boolean } = {}
-	for _, part in workspace:GetPartBoundsInBox(root.CFrame * REACH_OFFSET, REACH, params) do
+	for _, part in workspace:GetPartBoundsInBox(root.CFrame * SwordCombo.REACH_OFFSET, SwordCombo.REACH, params) do
 		local model = part:FindFirstAncestorOfClass("Model")
 		local victim = if model then model:FindFirstChildOfClass("Humanoid") else nil
 		if model and victim and not hit[victim] and victim.Health > 0 then
@@ -55,7 +53,7 @@ local function swing(tool: Tool, state: SwordCombo.State)
 	end
 	local step = SwordCombo.next(state, os.clock(), SLACK)
 	if step then
-		task.delay(SwordCombo.HIT_DELAY, land, tool, character, root, step)
+		task.delay(SwordCombo.HIT_AT[step], land, tool, character, root, step)
 	end
 end
 
