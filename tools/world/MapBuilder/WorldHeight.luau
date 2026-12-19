@@ -183,6 +183,35 @@ return function(Kit: any): any
 		return k
 	end
 
+	-- How far the land past the seals has fallen into the sea (0..1) and the sea floor there. South (+Z) and east
+	-- (+X) are sea cliffs whose line wanders COAST_CLIFF_VAR studs, with a beach at their foot and shoals beyond; the
+	-- south-west corner and the north-east keep their mountains, and north and west fall only at the rim.
+	local function coast(x: number, z: number): (number, number)
+		local best, floorY = 0, 0
+		for side = 1, 4 do
+			local s = if side == 1 then z elseif side == 2 then x elseif side == 3 then -z else -x
+			if s > W.PLAY_HALF then
+				local along = if side == 1 or side == 3 then x else z
+				local w = if side == 1 then smooth(-3400, -2600, x) elseif side == 2 then smooth(-2400, -1600, z) else 0
+				local n = math.clamp(fbm(along / 500 + side * 0.37, 0.53, 71.3) * 0.5 + 0.5, 0, 1)
+				local start = lerp(W.HALF - 220, W.PLAY_HALF + W.COAST_CLIFF_MIN + W.COAST_CLIFF_VAR * n, w)
+				local foot = start + lerp(80, 40 + 100 * n, w)
+				local d = smooth(start, foot, s)
+				if d > best then
+					best = d
+					-- the floor rises to a shallow reef at HALF, so the terrain water has no deep side wall where the
+					-- client ocean (Seascape) takes over
+					floorY = lerp(
+						W.SEA_Y + 3 - 50 * smooth(foot, foot + 260, s),
+						W.SEA_Y - 1.5,
+						smooth(W.HALF - 200, W.HALF - 40, s)
+					)
+				end
+			end
+		end
+		return best, floorY
+	end
+
 	-- Raw ground of the open world, the gentle low layer under it (both 0 in the hub square and blended up over the
 	-- 440 studs round it so the hub edge has no step), and the Noctis weight and calm at the point (for marsh pools).
 	-- H.sample adds HubLayout.groundY (the village hillside and its mountain), which is 0 wherever they are.
@@ -215,6 +244,10 @@ return function(Kit: any): any
 		local seal = smooth(W.PLAY_HALF - 250, W.HALF - 100, sq) -- the mountains past the lore barrier
 		if seal > 0 then
 			h = h * (1 - 0.4 * seal) + seal * (260 + 200 * (fbm(x / 650 + 0.2, z / 650 + 0.9, 33.3) * 0.5 + 0.5))
+		end
+		if sq > W.PLAY_HALF then -- past the seals the land falls into the sea (play heights inside are unchanged)
+			local drop, floorY = coast(x, z)
+			h = lerp(h, floorY, drop)
 		end
 		local edge = smooth(HALF_FLAT, HALF_FLAT + 440, sq)
 		return h * edge, low * edge, noc, k
@@ -401,6 +434,12 @@ return function(Kit: any): any
 			end
 		end
 
+		if math.max(math.abs(x), math.abs(z)) > W.PLAY_HALF and h < W.SEA_Y + 4 then -- beach and sea floor
+			surf = H.S_SAND
+			if h < W.SEA_Y then
+				liq, liqKind = W.SEA_Y, H.WATER
+			end
+		end
 		return h, liq, liqKind, surf
 	end
 

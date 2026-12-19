@@ -4,7 +4,7 @@ local Frontier = require(script.Parent.Frontier)
 
 local Readables = {}
 
-export type Page = { action: string, title: string, lines: { string }, grant: string? }
+export type Page = { action: string, title: string, lines: { string }, grant: string?, lore: boolean? }
 
 Readables.GRANTS = { ShrineWindSlash = true } :: { [string]: boolean }
 
@@ -86,6 +86,89 @@ Readables.PAGES = {
 		lines = {
 			"The post and the vault will keep your things safe.",
 			"They open once the town's ledgers are ready.",
+		},
+	},
+	-- Landmark lore (tools/world/MapBuilder/WorldPortals): reading one records it in the Memory Book.
+	LoreRootHollow = {
+		action = "Read",
+		title = "The Root Hollow",
+		lore = true,
+		lines = {
+			"Before the kingdoms, the World Tree drank from the first river.",
+			"Its roots keep a hollow where the Sylvan wardens slept through the long winter.",
+			"Lay a hand on the bark and the way below opens.",
+		},
+	},
+	LoreRootHollowInner = {
+		action = "Read",
+		title = "The Wardens' Rest",
+		lore = true,
+		lines = {
+			"Here the wardens laid down their bows and asked the Tree to remember them.",
+			"Every ring of the trunk is one of their names.",
+		},
+	},
+	LoreNoctisCrypt = {
+		action = "Read",
+		title = "The Crypt of Vigils",
+		lore = true,
+		lines = {
+			"Noctis keeps its dead beneath the cathedral, and keeps watch over them.",
+			"When the Blood Moon rises, the vigil candles light themselves.",
+		},
+	},
+	LoreNoctisCryptInner = {
+		action = "Read",
+		title = "The Last Vigil",
+		lore = true,
+		lines = {
+			"The night-priests swore to stand guard until the moon forgot its colour.",
+			"None of them has left their post.",
+		},
+	},
+	LoreSunVault = {
+		action = "Read",
+		title = "The Sun Vault",
+		lore = true,
+		lines = {
+			"The Solarian kings sealed their first sunrise in gold and stone.",
+			"Only those who walk the long road from the gate may stand in its light.",
+		},
+	},
+	LoreSunVaultInner = {
+		action = "Read",
+		title = "The First Sunrise",
+		lore = true,
+		lines = {
+			"The vault holds the morning the kingdom was crowned.",
+			"Its light never sets; it only waits.",
+		},
+	},
+	LoreDragonForge = {
+		action = "Read",
+		title = "The Dragon Forge",
+		lore = true,
+		lines = {
+			"Cinderhold was built around a dragon's breath that never cooled.",
+			"Its smiths still feed the fire below the walls.",
+		},
+	},
+	LoreDragonForgeInner = {
+		action = "Read",
+		title = "The Banked Fire",
+		lore = true,
+		lines = {
+			"The dragon gave its last flame so the forge would never go dark.",
+			"Strike well here, and the anvil remembers.",
+		},
+	},
+	LoreAbyssalDeep = {
+		action = "Read",
+		title = "The Abyssal Deep",
+		lore = true,
+		lines = {
+			"Below the Starlight Abyss lies a deeper dark the stars never reached.",
+			"The gate is sealed with a sigil no living hand has drawn.",
 		},
 	},
 } :: { [string]: Page }

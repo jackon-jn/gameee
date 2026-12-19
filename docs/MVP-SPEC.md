@@ -326,7 +326,24 @@ Later passes, each run once in Edit through Studio MCP, in this order (each one 
 Pages live in `src/shared/Readables.luau` (`Readables.PAGES[page] = { action, title, lines, grant? }`), checked by `Readables.spec.luau`: every page has an action of 1 to 24 characters, a title and 1 to 8 lines; `grant`, when set, is one of `Readables.GRANTS`.
 - Server: for every `Readable` part (now and added later) it makes a ProximityPrompt (`ActionText` = action, `ObjectText` = title, range 10, no line of sight). On `Triggered` it checks the player's character is within 14 studs of the part; a page with `grant` then sets that player attribute to true (session only).
 - Client: when its own player triggers a `Readable` prompt, it shows the page as a parchment panel (Theme tokens) with a Close button; walking more than 16 studs away closes it.
+- `lore = true` (optional, boolean) on a page: reading it also records Memory Book entry `lore:<PageKey>` (chapter "Lore", note = the page title), once per player.
 - Wind Shrine hook for omivie: page `WindShrine` grants `ShrineWindSlash`. The ability itself is not built here; omivie's ability code reads that attribute.
+
+## Landmark portals (2026-12-20)
+
+Big landmarks get an entry hook: a door part, an arrival point inside, and one server system `src/server/Systems/LandmarkPortals`. No new remote.
+
+| Tag | On | Attributes | Read by |
+|---|---|---|---|
+| `LandmarkPortal` | BasePart, the doorway | `LandmarkId` string; `Title` string (the prompt's object text); `EntryMode` "Seamless" or "InstancePlace"; `ReturnSpawnCFrame` CFrame (where leaving puts you); `LockedByFlag` string ("" = open, else the name of a player attribute the server sets that must be `true`) | LandmarkPortals |
+| `InteriorAnchor` | BasePart with the same `LandmarkId` | `LandmarkId` | LandmarkPortals (arrival at `anchor.CFrame * CFrame.new(0, 3, 0)`) |
+| `AltarAnchor` | BasePart, the altar top in a landmark's pocket hall | `LandmarkId` | nothing yet (a hook for a landmark reward) |
+| `ChestAnchor` | invisible BasePart beside the altar | `LandmarkId` | nothing yet (a hook for a landmark chest) |
+
+The map (jackon-jn) places them with `tools/world/MapBuilder/WorldPortals` (five sites: RootHollow, NoctisCrypt, SunVault, DragonForge as Seamless pocket halls at Y -900; AbyssalDeep as a sealed InstancePlace gate); the code never finds them by path. Each door has a `Readable` tablet `Lore<LandmarkId>` and each hall a second one `Lore<LandmarkId>Inner`; both are `lore` pages, so reading them records a Memory Book line.
+- Server: every portal gets a ProximityPrompt "Enter" (`ObjectText` = `Title`, hold 0.25 s, range 10, no line of sight); every anchor gets "Leave", which sends the player to the portal's `ReturnSpawnCFrame`. Parts added or removed later are wired or cleaned up.
+- On `Triggered` the server checks: the character is alive with a `HumanoidRootPart`; the root is within 16 studs (prompt range + 6) of the prompt's part; the player's 3 s cooldown (cleared on leave). `InstancePlace` is sealed in this version (a `TeleportAsync` is added once that place exists). A non-empty `LockedByFlag` needs `player:GetAttribute(flag) == true`. `Seamless` entry needs `Frontier.allows(player, destination)`. Sealed or locked sends `Secrets.Hint` (the existing toast, `(text: string)`). Then the move copies `TrapTeleporter`: anchor, `RequestStreamAroundAsync` (5 s cap), `PivotTo`, zero velocity, unanchor.
+- Cheats: spamming the prompt hits the 3 s cooldown; triggering from far away fails the 16-stud server check (the client cannot choose the destination: it comes from the instances); a player attribute set from the client does not replicate to the server, so the flag cannot be faked; an `InstancePlace` realm has no teleport at all yet, and a `Seamless` one inside a sealed Frontier region is refused by `Frontier.allows`. Leaving is not frontier-checked, so a player is never trapped inside.
 
 ## World QA (2026-12-14)
 
