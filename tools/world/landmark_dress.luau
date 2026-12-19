@@ -711,7 +711,7 @@ function sections.FarRead(): string
 			lobes += 1
 		end
 	end
-	tree:SetAttribute("SkylineBrightness", 3)
+	tree:SetAttribute("SkylineBrightness", 3) -- MistRead raises it to 4 under the denser mist; re-run both together
 	for _, rift in map.OpenWorld.VistaHook:GetChildren() do
 		if string.match(rift.Name, "^RiftSilhouette") then
 			for _, part in rift:GetChildren() do

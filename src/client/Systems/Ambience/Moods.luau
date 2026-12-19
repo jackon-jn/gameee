@@ -36,6 +36,11 @@ Moods.BY_ZONE = {
 			cloudColor = c(128, 104, 100),
 			brightnessMul = 0.85,
 		},
+		-- at night the day's ash-red fog would glow twice as bright as the horror night round it, so it turns dark rust
+		night = {
+			weight = 0.75,
+			look = { atmoColor = c(56, 40, 42), decay = c(44, 26, 30), cloudColor = c(60, 46, 46) },
+		},
 	},
 	-- Crimson Mire: crimson sky (Decay, the far hue) over teal ground fog (Color, the near hue); Decay needs Glare > 0
 	CrimsonMire = {
@@ -87,7 +92,7 @@ Moods.BY_ZONE = {
 			atmoColor = c(240, 210, 130),
 			decay = c(240, 170, 70),
 			saturation = 0.05,
-			-- as thin as the day palette (Gate 2, 2026-12-19): thicker haze here hid the tree's crown from its own waystone
+			-- thinner than the day mist (Gate 2, 2026-12-19): thicker haze here hid the tree's crown from its own waystone
 			haze = 1.2,
 			density = 0.2,
 		},

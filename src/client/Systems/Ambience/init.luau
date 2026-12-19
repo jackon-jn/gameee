@@ -330,6 +330,7 @@ function Ambience.start()
 	motePart.Parent = camera
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
+	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
 	for id, kingdom in Kingdoms.BY_ID do
@@ -484,12 +485,16 @@ function Ambience.start()
 			end
 		end
 		local lair = 0
-		for _, boss in WorldLayout.MINIBOSSES do
-			local d = (Vector2.new(camPos.X, camPos.Z) - boss.home).Magnitude
-			lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
+		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
+			local camXZ = Vector2.new(camPos.X, camPos.Z)
+			for _, boss in WorldLayout.MINIBOSSES do
+				local d = (camXZ - boss.home).Magnitude
+				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
+			end
 		end
-		if lair > 0 then
-			look = Moods.apply(look, "Lair", lair)
+		lairWeight += math.clamp(lair - lairWeight, -step, step)
+		if lairWeight > 0.001 then
+			look = Moods.apply(look, "Lair", lairWeight)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in

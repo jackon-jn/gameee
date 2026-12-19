@@ -20,8 +20,10 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
   abyss landing slab (`BottomY` = floor + 1.6), so a ride arrives in about 7.5 s instead of waiting for the snap.
 - TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.
 - RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to players within range of the death (`Inventory`).
-- Lair cue (client, `Ambience`): within 400 studs of a `WorldLayout.MINIBOSSES` home the `Lair` mood fades in (full at 150): ash-red haze, drained colour, heavier cloud, so a new player reads danger well before the boss wakes at 60 studs. Not a zone box, so zone systems (MapFog, MemoryBook, WorldMap) do not see it. No waystone stands within 150 studs of a home (nearest 368, Mirefang).
 - Waystones auto-unlock within `Waystones.AUTO_RANGE` (40 studs), checked every second on the server.
+
+## Client look
+- Lair cue (`Ambience`, client only): on the overworld (camera above `UNDER_Y / 2`, so the Crimson Mire cave under Thornmaw is not tinted), within 400 studs of a `WorldLayout.MINIBOSSES` home the `Lair` mood eases in (full at 150, same 6 s blend as zone moods): ash-red haze, drained colour, heavier cloud by day, dark rust fog at night, so a new player reads danger well before the boss wakes at 60 studs. Not a zone box, so zone systems (MapFog, MemoryBook, WorldMap) do not see it. No waystone stands within 150 studs of a home (nearest 368, Mirefang), but the north edge of Riverbend village is 147 studs from Mirefang's home and gets nearly the full cue.
 
 ## Saved data
 - Key `Waystones` (written only by the Waystones system): `{ Unlocked = { [id]: true } }`.
