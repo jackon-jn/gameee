@@ -14,6 +14,8 @@ local ORDER = {
 	"WorldSky",
 	"WorldBarriers",
 	"WorldZones",
+	"WorldPortals",
+	"WorldCoast",
 }
 
 return function(Kit: any): string
