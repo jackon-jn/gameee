@@ -10,7 +10,8 @@ local AssetService = game:GetService("AssetService")
 local LOOKS = require(SS:WaitForChild("WorldTools"):WaitForChild("aev_materials"):Clone() :: ModuleScript) :: any
 
 -- far: skyline landmarks out of reach; no collision, and full detail since they are only ever seen from far away
-type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean? }
+-- shell: walkable landmarks whose hidden greybox parts collide (landmark_dress); the meshes only draw
+type Kit = { ref: string, centre: Vector3, origins: { [string]: { number } }, far: boolean?, shell: boolean? }
 
 local KITS: { [string]: Kit } = {
 	AevBookTowerKit = { -- the tower is split by tier to keep each mesh under 8k triangles; all share one origin
@@ -103,6 +104,113 @@ local KITS: { [string]: Kit } = {
 			OreNode = { 70, 0 },
 		},
 	},
+	LmTowerKit = { -- the Book Tower landmark (art/lm_tower); in place: origin = tower centre (0, -260) at height 0
+		ref = "LmTowerShaft1_Stone",
+		centre = Vector3.new(0.0, 315.5, -0.0),
+		origins = {
+			LmTowerBridgeBack = { 0, 0 },
+			LmTowerBridgeEast = { 0, 0 },
+			LmTowerBridgeWest = { 0, 0 },
+			LmTowerCrown = { 0, 0 },
+			LmTowerDrum = { 0, 0 },
+			LmTowerFlyer110 = { 0, 0 },
+			LmTowerFlyer150 = { 0, 0 },
+			LmTowerFlyer210 = { 0, 0 },
+			LmTowerFlyer250 = { 0, 0 },
+			LmTowerGallery = { 0, 0 },
+			LmTowerMidRing = { 0, 0 },
+			LmTowerPages = { 0, 0 },
+			LmTowerSatBack = { 0, 0 },
+			LmTowerSatEast = { 0, 0 },
+			LmTowerSatWest = { 0, 0 },
+			LmTowerShaft1 = { 0, 0 },
+			LmTowerShaft2 = { 0, 0 },
+			LmTowerShaft3 = { 0, 0 },
+		},
+		shell = true,
+	},
+	LmTreeKit = { -- the World Tree landmark (art/lm_tree); in place: origin = trunk centre (2352, 2034) at height 0
+		ref = "LmTreeDeck_Wood",
+		centre = Vector3.new(0.0, 999.925, -0.0),
+		origins = {
+			LmTreeCrownA = { 0, 0 },
+			LmTreeCrownB = { 0, 0 },
+			LmTreeCrownC = { 0, 0 },
+			LmTreeCrownD = { 0, 0 },
+			LmTreeCrownE = { 0, 0 },
+			LmTreeCrownF = { 0, 0 },
+			LmTreeDeck = { 0, 0 },
+			LmTreeLeader = { 0, 0 },
+			LmTreeLimbA = { 0, 0 },
+			LmTreeLimbB = { 0, 0 },
+			LmTreeLimbC = { 0, 0 },
+			LmTreeLimbD = { 0, 0 },
+			LmTreeLimbE = { 0, 0 },
+			LmTreeLimbF = { 0, 0 },
+			LmTreeRootA = { 0, 0 },
+			LmTreeRootB = { 0, 0 },
+			LmTreeRootC = { 0, 0 },
+			LmTreeRootD = { 0, 0 },
+			LmTreeRootE = { 0, 0 },
+			LmTreeRootF = { 0, 0 },
+			LmTreeRootG = { 0, 0 },
+			LmTreeRootH = { 0, 0 },
+			LmTreeSeeds = { 0, 0 },
+			LmTreeTrunkHigh = { 0, 0 },
+			LmTreeTrunkLow = { 0, 0 },
+			LmTreeTrunkMid = { 0, 0 },
+		},
+		shell = true,
+	},
+	LmCitadelKit = { -- the Citadel landmark (art/lm_citadel); in place: origin = keep centre (2150, -2150) at height 0
+		ref = "LmCitadelArches_Stone",
+		centre = Vector3.new(0.0, 1075.0, -0.0),
+		origins = {
+			LmCitadelArches = { 0, 0 },
+			LmCitadelBalcony = { 0, 0 },
+			LmCitadelCausewayA = { 0, 0 },
+			LmCitadelCausewayB = { 0, 0 },
+			LmCitadelDrum = { 0, 0 },
+			LmCitadelGate11 = { 0, 0 },
+			LmCitadelGate12 = { 0, 0 },
+			LmCitadelGate21 = { 0, 0 },
+			LmCitadelGate22 = { 0, 0 },
+			LmCitadelGate31 = { 0, 0 },
+			LmCitadelGateRamp = { 0, 0 },
+			LmCitadelNave = { 0, 0 },
+			LmCitadelNeedle1 = { 0, 0 },
+			LmCitadelNeedle2 = { 0, 0 },
+			LmCitadelNeedle3 = { 0, 0 },
+			LmCitadelNeedle4 = { 0, 0 },
+			LmCitadelPlaza = { 0, 0 },
+			LmCitadelRamp1 = { 0, 0 },
+			LmCitadelRamp2 = { 0, 0 },
+			LmCitadelSpire = { 0, 0 },
+			LmCitadelTerrace1 = { 0, 0 },
+			LmCitadelTerrace2 = { 0, 0 },
+			LmCitadelTerrace3 = { 0, 0 },
+			LmCitadelTower11 = { 0, 0 },
+			LmCitadelTower12 = { 0, 0 },
+			LmCitadelTower13 = { 0, 0 },
+			LmCitadelTower14 = { 0, 0 },
+			LmCitadelTower15 = { 0, 0 },
+			LmCitadelTower16 = { 0, 0 },
+			LmCitadelTower17 = { 0, 0 },
+			LmCitadelTower18 = { 0, 0 },
+			LmCitadelTower21 = { 0, 0 },
+			LmCitadelTower22 = { 0, 0 },
+			LmCitadelTower23 = { 0, 0 },
+			LmCitadelTower24 = { 0, 0 },
+			LmCitadelTower25 = { 0, 0 },
+			LmCitadelTower26 = { 0, 0 },
+			LmCitadelTower27 = { 0, 0 },
+			LmCitadelTower28 = { 0, 0 },
+			LmCitadelWall1 = { 0, 0 },
+			LmCitadelWall2 = { 0, 0 },
+			LmCitadelWall3 = { 0, 0 },
+		},
+		shell = true,
+	},
 }
 
 -- surfaces a player passes through
@@ -115,8 +223,13 @@ out.Name = "AevKit"
 out.Parent = SS
 local raw = SS:WaitForChild("AevKitRaw")
 local report = {}
+-- optional: SS:SetAttribute("AssembleOnly", "KitA,KitB") rebuilds just those kits
+local only = SS:GetAttribute("AssembleOnly")
 
 for kitName, kit in KITS do
+	if type(only) == "string" and not table.find(string.split(only, ","), kitName) then
+		continue
+	end
 	local src = raw:FindFirstChild(kitName)
 	if not src then
 		table.insert(report, kitName .. ": no raw import, skipped")
@@ -166,7 +279,7 @@ for kitName, kit in KITS do
 		if suffix == "Water" then
 			c.Transparency = 0.35
 		end
-		local soft = SOFT[suffix] == true or kit.far == true
+		local soft = SOFT[suffix] == true or kit.far == true or kit.shell == true
 		if not soft then
 			-- Studio ignores a script writing CollisionFidelity; ApplyMesh copies it from a fresh MeshPart.
 			-- Every kit asset has openings (doors, arches, porches, stairs) that a hull would fill.

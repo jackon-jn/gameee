@@ -25,7 +25,7 @@ local HILL_SNOW = 0.35 -- share of the hill above the horizon that is snow
 local HILL_TOP = 0.45 -- hill half-width at the model's foot, as a share of the copy's width
 local HILL_FOOT = 1.1 -- hill half-width at the horizon, as a share of the copy's width; it keeps widening below
 local GROUND_STUDS = 200 -- the hill reaches down to sea level this far out, nearer than low quality stops drawing terrain
-local BEHIND_RADII = 2 -- the copy sits this many radii past the centre, behind every part of the model
+local BEHIND_RADII = 1 -- the copy sits at the back of the model's bounding sphere: behind every part, and no deeper in the haze
 local HIDE_RADII = 1.5 -- nearer than this the outlines stop matching the model; the engine draws it anyway
 local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far (at least; grows with distance)
 local MOVE_SHARE = 0.03 -- ...or this share of the camera-to-impostor distance
@@ -91,10 +91,24 @@ local function newSlope(parent: Instance, zIndex: number): Slope
 	return { middle = newFrame(parent, zIndex), left = newFlank(parent, zIndex), right = newFlank(parent, zIndex) }
 end
 
+-- A greybox block or ball blown up by a SpecialMesh (the World Tree's crown lobes are 4-stud parts scaled about 90x)
+-- is drawn at its mesh size, not its part size.
+local function sphereMesh(part: BasePart): SpecialMesh?
+	local mesh = part:FindFirstChildOfClass("SpecialMesh")
+	return if mesh and (mesh.MeshType == Enum.MeshType.Sphere or mesh.MeshType == Enum.MeshType.Brick)
+		then mesh
+		else nil
+end
+
+local function drawnSize(part: BasePart): Vector3
+	local mesh = sphereMesh(part)
+	return if mesh then part.Size * mesh.Scale else part.Size
+end
+
 -- The screen rectangle around a part's 8 corners, in billboard scale (0..1 is the billboard).
 local function outline(part: BasePart, view: CFrame, scale: number): (number, number, number, number)
 	local minU, minV, maxU, maxV = math.huge, math.huge, -math.huge, -math.huge
-	local half = part.Size / 2
+	local half = drawnSize(part) / 2
 	for corner = 0, 7 do
 		local offset = Vector3.new(
 			if corner % 2 == 0 then -half.X else half.X,
@@ -214,12 +228,35 @@ local function colourSlope(slope: Slope, colour: Color3, light: Color3, sunRight
 	slope.right.BackgroundColor3 = shade(colour, light, if sunRight then LIT else SHADOWED)
 end
 
+-- The bounds of the hidden greybox in a kit-mesh landmark's Impostor folder, so a tall beacon beam beside it does not
+-- inflate the radius (and with it the distance inside which the copy hides); the whole model when it has none.
+local function bounds(model: Model): (CFrame, Vector3)
+	local source = model:FindFirstChild("Impostor")
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	local parts: { Instance } = if source then source:GetDescendants() else {}
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			local h, r = drawnSize(part) / 2, part.CFrame
+			local e = Vector3.new(
+				math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
+				math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
+				math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z
+			)
+			lo, hi = lo:Min(r.Position - e), hi:Max(r.Position + e)
+		end
+	end
+	if lo.X > hi.X then
+		return model:GetBoundingBox()
+	end
+	return CFrame.new((lo + hi) / 2), hi - lo
+end
+
 -- shortcut: snapshots the model's parts once when its tag arrives (Persistent models arrive whole); rebuild if a landmark ever changes in play.
 local function add(model: Instance)
 	if impostors[model] or not model:IsA("Model") then
 		return
 	end
-	local cf, size = model:GetBoundingBox()
+	local cf, size = bounds(model)
 	local anchor = Instance.new("Part")
 	anchor.Name = "SkylineImpostor"
 	anchor.Anchored = true
@@ -231,6 +268,9 @@ local function add(model: Instance)
 	anchor.Size = Vector3.one
 	local gui = Instance.new("BillboardGui")
 	gui.LightInfluence = 0 -- lit by hand in update, from the outdoor ambient
+	-- a model's SkylineBrightness lifts its copy through the haze (the World Tree's gold crown)
+	local brightness = model:GetAttribute("SkylineBrightness")
+	gui.Brightness = if type(brightness) == "number" then brightness else 1
 	gui.MaxDistance = math.huge
 	gui.AlwaysOnTop = false
 	gui.Enabled = false
@@ -255,7 +295,11 @@ local function add(model: Instance)
 			else
 				layer = 0
 				frames = { newFrame(gui, 3) }
-				if part:IsA("Part") and part.Shape == Enum.PartType.Ball then
+				local mesh = sphereMesh(part)
+				if
+					part:IsA("Part") and part.Shape == Enum.PartType.Ball
+					or mesh and mesh.MeshType == Enum.MeshType.Sphere
+				then
 					local corner = Instance.new("UICorner")
 					corner.CornerRadius = UDim.new(0.5, 0)
 					corner.Parent = frames[1]

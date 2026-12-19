@@ -1,6 +1,7 @@
 --!strict
 -- The Book Tower: stair and gold portal, the enterable lobby (balcony, stair, pillars, chandeliers, sealed test-floor
--- room), the 1240-tall tapering shaft (Skyline), a cloud bank, guardian statues, leaderboards and queue circles.
+-- room), a cloud bank, guardian statues, leaderboards and queue circles. The tower above the lobby is the landmark
+-- Workspace.Map.SpawnHub.LandmarkGreybox.TowerGreybox (kit meshes from art/lm_tower, dressed by landmark_dress.luau).
 -- Builds Workspace.Map.SpawnHub.BookTowerEntrance.
 local P = require(script.Parent.HubParts)
 local HK = require(script.Parent.HubHeroKit)
@@ -210,64 +211,6 @@ local function approach(Kit: any, BT: any, f: Instance)
 	P.night(plane, Color3.fromRGB(255, 225, 150))
 end
 
-local function shaft(Kit: any, BT: any, f: Instance)
-	local c = BT.c
-	local sky = Kit.model(f, "TowerShaft")
-	local count = 12
-	local y = BT.lobby.floorY + BT.lobby.height + 8.2 -- 84.2
-	local each = (BT.topY - y) / count
-	local function radius(i: number): number
-		return 88 - 30 * i / count
-	end
-	for i = 0, count - 1 do
-		local r = radius(i + 0.5)
-		Kit.column(sky, "Drum", V3(c.X, y + i * each, c.Y), each, r * 2, "WhiteStone", false)
-		Kit.column(sky, "DrumBand", V3(c.X, y + i * each, c.Y), 3, r * 2 + 3, "Gold", false)
-		for k = 0, 7 do
-			local a = 45 * k + (i % 2) * 22.5
-			local p = P.polar(r + 0.4, a)
-			local w = Kit.part(
-				sky,
-				"ShaftWindow",
-				V3(1, 14, 5),
-				CFrame.new(c.X + p.X, y + i * each + each * 0.5, c.Y + p.Y) * CFrame.Angles(0, rad(90 - a), 0),
-				"Glow",
-				false
-			)
-			P.night(w, Color3.fromRGB(255, 220, 150))
-		end
-		for k = 0, 3 do
-			local p = P.polar(r + 0.6, 90 * k + 45)
-			Kit.part(
-				sky,
-				"ShaftSpine",
-				V3(1.6, each - 4, 3),
-				CFrame.new(c.X + p.X, y + i * each + each / 2, c.Y + p.Y) * CFrame.Angles(0, rad(90 - (90 * k + 45)), 0),
-				"Gold",
-				false
-			)
-		end
-	end
-	-- crown: stacked drums and a gold orb
-	local base = BT.topY
-	for i, d in { 46, 36, 26, 18, 10 } do
-		Kit.column(
-			sky,
-			"SpireTier",
-			V3(c.X, base + (i - 1) * 24, c.Y),
-			24,
-			d,
-			if i % 2 == 0 then "Gold" else "WhiteStone",
-			false
-		)
-	end
-	local orb = Kit.ball(sky, "CrownOrb", V3(c.X, base + 5 * 24 + 7, c.Y), 16, "Glow", false)
-	P.night(orb, Color3.fromRGB(255, 215, 120))
-	Kit.light(orb, Color3.fromRGB(255, 215, 120), 60, 2)
-	sky.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	Kit.tag(sky, "Skyline")
-end
-
 local function clouds(Kit: any, BT: any, f: Instance)
 	local m = Kit.model(f, "CloudBank")
 	local rng = Random.new(3)
@@ -333,7 +276,6 @@ return function(Kit: any): string
 	local f = P.section(Kit, "BookTowerEntrance")
 	lobby(Kit, BT, f)
 	approach(Kit, BT, f)
-	shaft(Kit, BT, f)
 	clouds(Kit, BT, f)
 	guardians(BT, f)
 	boards(Kit, BT, f)

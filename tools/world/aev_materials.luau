@@ -25,6 +25,7 @@ local LOOKS: { [string]: Look } = {
 	Paving = pbr("Flagstone"), -- plaza, yards and wall walks: large matte flagstones
 	Cobble = pbr("Cobble"), -- roads: mossy setts
 	DarkStone = look(M.Slate, "Aev_WeatheredStone", C(205, 205, 198)), -- foundations, ruins, mossy
+	NightStone = look(M.Slate, nil, C(34, 28, 44)), -- deep window and gate recesses (citadel kit)
 	WhiteStone = look(M.Limestone, "Aev_IvoryStone", C(248, 244, 232)), -- gazebo, book tower
 	Rune = pbr(Registry.RUNE_DEFAULT), -- old rune accents; Kit.apply picks the look by part name (RUNE_PARTS)
 	Crystal = look(M.Glacier, "Aev_MagicalCrystal", C(255, 255, 255)), -- crystal grove only

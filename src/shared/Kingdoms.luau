@@ -70,8 +70,8 @@ Kingdoms.BY_ID = {
 			atmoColor = c(168, 160, 112),
 			decay = c(74, 106, 108),
 			saturation = -0.02,
-			haze = 2,
-			density = 0.34,
+			haze = 1.2,
+			density = 0.2, -- thin enough that the 1,000-stud landmarks read from spawn (Gate 2)
 			brightnessMul = 1.2,
 			exposureAdd = 0.05,
 		},

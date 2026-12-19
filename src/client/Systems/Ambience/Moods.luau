@@ -70,8 +70,9 @@ Moods.BY_ZONE = {
 			atmoColor = c(240, 210, 130),
 			decay = c(240, 170, 70),
 			saturation = 0.05,
-			haze = 1.8,
-			density = 0.34,
+			-- as thin as the day palette (Gate 2, 2026-12-19): thicker haze here hid the tree's crown from its own waystone
+			haze = 1.2,
+			density = 0.2,
 		},
 	},
 	TempleRuins = {
