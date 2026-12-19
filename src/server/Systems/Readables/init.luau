@@ -4,6 +4,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
+local MemoryBook = require(script.Parent.MemoryBook)
+local Frontier = require(script.Parent.Frontier)
 
 local Readables = {}
 
@@ -42,6 +44,9 @@ local function addPrompt(part: Instance)
 		end
 		if page.grant then
 			player:SetAttribute(page.grant, true)
+		end
+		if page.lore and Frontier.allows(player, root.Position) then
+			MemoryBook.record(player, "lore:" .. tostring(id), page.title)
 		end
 	end)
 	prompt.Parent = part

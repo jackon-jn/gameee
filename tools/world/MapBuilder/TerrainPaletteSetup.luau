@@ -35,8 +35,11 @@ return function(_: any): string
 	terrain.WaterTransparency = 0.75
 	terrain.WaterReflectance = 0.9
 	terrain.WaterColor = Color3.fromRGB(28, 42, 48)
-	workspace.StreamingMinRadius = 512
-	workspace.StreamingTargetRadius = 1024 -- 2026-12-17: 2500 cost 18 ms of render CPU at the hub (Studio, 40k vs 13k parts streamed); haze hides the difference
+	workspace.StreamingMinRadius = 256
+	-- 2026-12-17: 2500 cost 18 ms of render CPU at the hub (Studio, 40k vs 13k parts streamed); haze hides the difference.
+	-- 2026-12-20: 1200 for the Aevrathos overhaul (15.8k parts, 28-30 ms vs 27 ms at 1024, see MVP-SPEC).
+	workspace.StreamingTargetRadius = 1200
+	workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic
 	local g, r = terrain:GetMaterialColor(Enum.Material.Grass), terrain:GetMaterialColor(Enum.Material.Rock)
-	return `grass {g}, rock {r}, water {terrain.WaterColor} T{terrain.WaterTransparency} R{terrain.WaterReflectance}, streaming {workspace.StreamingMinRadius}/{workspace.StreamingTargetRadius} enabled {workspace.StreamingEnabled}`
+	return `grass {g}, rock {r}, water {terrain.WaterColor} T{terrain.WaterTransparency} R{terrain.WaterReflectance}, streaming {workspace.StreamingMinRadius}/{workspace.StreamingTargetRadius} {workspace.StreamOutBehavior.Name} enabled {workspace.StreamingEnabled}`
 end

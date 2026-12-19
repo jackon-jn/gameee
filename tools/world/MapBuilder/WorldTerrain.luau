@@ -16,7 +16,7 @@ local COLS = CH // RES
 local DEPTH = 20 -- rock under the surface; empty below
 local DEEP = 8 -- cells deeper than this under the surface turn to rock (cliff faces)
 local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in aev_terrain)
-local STALE = 600 -- a rewrite can lower the ground: this much above the chunk's new top is cleared to air
+local STALE = 800 -- a rewrite can lower the ground: this much above the chunk's new top is cleared to air
 local HUB_Y0, HUB_Y1 = -64, 320 -- the hub's terrain lies between these (measured -32..232 on 2026-12-16)
 
 -- Realm palettes: flat ground, a second patch material, slopes, and cliffs.

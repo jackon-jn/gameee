@@ -1,7 +1,8 @@
 --!strict
 -- Kingdom data for the zone banner, the world map labels and the per-realm mood, particles and sound bed. Keyed by the
 -- WorldLayout zone id of each realm; a missing zone id simply never matches. Mood numbers are blend targets for client
--- Ambience (colours, haze, multipliers), never ClockTime: WorldClock owns the day cycle.
+-- Ambience (colours, haze, multipliers); `clock` holds the hour a client shows inside a realm, while WorldClock still
+-- owns the day cycle (night events, spawns).
 local ZoneRules = require(script.Parent.ZoneDiscovery)
 
 export type Crest = { image: string, color: Color3, trim: Color3 }
@@ -15,7 +16,9 @@ export type Mood = {
 	density: number,
 	brightnessMul: number, -- multiplies the day cycle's brightness (Dawn: 2.6 at 16.8h x 1.35 = the brief's 3.5)
 	exposureAdd: number,
-	moonScale: number?, -- Noctis: the moon grows by this factor
+	clock: number?, -- Solarian: the sky holds this hour inside the realm (client look only)
+	rays: number?, -- SunRays intensity target
+	moonScale: number?, -- Noctis: a crimson Blood Moon stands in for the moon, this many times its size
 	night: NightMood?, -- blended in from dusk to full night and out again by dawn (Ambience Moods.nightAt)
 }
 -- The night-only look of a realm (Noctis Starlight): sky and shade colours plus a thinner cloud deck so stars show.
@@ -93,6 +96,8 @@ Kingdoms.BY_ID = {
 			density = 0.24,
 			brightnessMul = 1.3,
 			exposureAdd = 0.15,
+			clock = 16.9, -- eternal late afternoon
+			rays = 0.45,
 		},
 		fx = { texture = SPARK, color = c(255, 246, 215), rate = 10, speed = 1.2, size = 0.28, drift = 0.8 },
 		bed = { sound = "FountainLoop", volume = 0.2, dayOnly = false },

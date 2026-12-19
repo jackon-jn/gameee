@@ -13,6 +13,12 @@ W.HALF = 4096
 W.PLAY_HALF = 3700 -- FrontierSeal lore barriers stand on this square; the seal mountains rise beyond it
 W.UNDER_Y = -600
 W.DAWN_MEADOW_R = 1000 -- beginner safe meadow around the hub; the Golem never enters it
+W.SEA_Y = -8 -- sea level: terrain water on the coast band past the seals, the client ocean (Seascape) beyond HALF
+-- The coast past the seals (WorldHeight): south and east are sea cliffs with a beach at their foot, the cliff line
+-- starting COAST_CLIFF_MIN..+COAST_CLIFF_VAR past PLAY_HALF; north and west keep their mountains, which only fall
+-- into the sea at the rim.
+W.COAST_CLIFF_MIN = 0
+W.COAST_CLIFF_VAR = 40
 
 local CASTLE = V2(2150, -2150)
 local SANCTUM = CASTLE + V2(-125, 535) -- the Solarian Sanctum terrace below the castle, on the causeway

@@ -73,6 +73,26 @@ end
 
 local Ambient = {}
 
+-- The wyvern before the World Tree: five dark parts re-posed every frame (body, head, tail, two flapping wings). Built
+-- on the client so it shows from the spawn, past the streaming radius.
+local function wyvern(parent: Instance): (CFrame, number) -> ()
+	local s = A.wyvern.span / 90
+	local function piece(size: Vector3): Part
+		local p = dot(Color3.fromRGB(46, 34, 40), Enum.Material.SmoothPlastic, size * s)
+		p.Parent = parent
+		return p
+	end
+	local body, head, tail = piece(Vector3.new(9, 8, 34)), piece(Vector3.new(5, 5, 12)), piece(Vector3.new(3, 3, 30))
+	local wingL, wingR = piece(Vector3.new(42, 1.5, 22)), piece(Vector3.new(42, 1.5, 22))
+	return function(cf: CFrame, flap: number)
+		body.CFrame = cf
+		head.CFrame = cf * CFrame.new(0, 3 * s, -22 * s)
+		tail.CFrame = cf * CFrame.new(0, 0, 30 * s) * CFrame.Angles(0.15, 0, 0)
+		wingL.CFrame = cf * CFrame.new(-4 * s, 2 * s, 0) * CFrame.Angles(0, 0, -flap) * CFrame.new(-21 * s, 0, 0)
+		wingR.CFrame = cf * CFrame.new(4 * s, 2 * s, 0) * CFrame.Angles(0, 0, flap) * CFrame.new(21 * s, 0, 0)
+	end
+end
+
 function Ambient.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "EcosystemAmbient"
@@ -97,6 +117,7 @@ function Ambient.start()
 		table.insert(flies, { part = p, home = Vector3.zero, seed = math.random() * 100, speed = 0, retry = 0 })
 	end
 
+	local poseWyvern = wyvern(folder)
 	local wasDay: boolean? = nil
 	local flockCentre = Vector3.zero
 	local nextHome = 0
@@ -147,6 +168,19 @@ function Ambient.start()
 			nextHome = now + 25
 			flockCentre = camPos
 				+ Vector3.new(math.random(-1, 1) * A.birdRange * 0.5, 0, math.random(-1, 1) * A.birdRange * 0.5)
+		end
+		do
+			-- the wyvern glides in a circle, banked into the turn, beating its wings in bursts
+			local a = now * A.wyvern.omega
+			local centre = WorldLayout.POI.worldTree * A.wyvern.along
+			local at = Vector3.new(
+				centre.X + math.cos(a) * A.wyvern.radius,
+				A.wyvern.altitude + math.sin(now * 0.3) * 40,
+				centre.Y + math.sin(a) * A.wyvern.radius
+			)
+			local heading = Vector3.new(-math.sin(a), 0, math.cos(a))
+			local beat = 0.3 + 0.7 * math.max(0, math.sin(now * 0.25))
+			poseWyvern(CFrame.lookAt(at, at + heading) * CFrame.Angles(0, 0, -0.35), math.sin(now * 3) * 0.45 * beat)
 		end
 		for i, b in birds do
 			b.part.Parent = if day then folder else nil

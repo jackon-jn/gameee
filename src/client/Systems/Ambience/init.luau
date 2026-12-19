@@ -236,6 +236,52 @@ local function buildRealmFx(fx: Kingdoms.Fx): (Part, ParticleEmitter)
 	return part, emitter
 end
 
+-- Noctis Blood Moon: a crimson disc on a billboard far out along the moon's direction (no image asset). The real moon
+-- shrinks away under it while that realm's weight is up. Hills nearer than the billboard still hide it.
+local BLOOD_MOON_DISTANCE = 2000
+local function buildBloodMoon(degrees: number): (Part, (number) -> ())
+	local part = Instance.new("Part")
+	part.Name = "BloodMoon"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	local size = 2 * BLOOD_MOON_DISTANCE * math.tan(math.rad(degrees / 2))
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(size * 1.6, size * 1.6) -- scale is studs on a BillboardGui; the outer 0.6 is the halo
+	gui.LightInfluence = 0
+	gui.Brightness = 4 -- the night grade darkens world GUIs too; at 1 the moon reads as a dim maroon smudge
+	gui.Enabled = false
+	gui.Parent = part
+	local function disc(scale: number, color: Color3): Frame
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(0.5, 0.5)
+		f.Size = UDim2.fromScale(scale, scale)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = f
+		f.Parent = gui
+		return f
+	end
+	local halo = disc(1, Color3.fromRGB(150, 20, 28))
+	local moon = disc(1 / 1.6, Color3.new(1, 1, 1))
+	local shade = Instance.new("UIGradient") -- lit upper-left limb, dark lower-right
+	shade.Color = ColorSequence.new(Color3.fromRGB(236, 84, 64), Color3.fromRGB(96, 10, 18))
+	shade.Rotation = 40
+	shade.Parent = moon
+	return part,
+		function(visible: number)
+			gui.Enabled = visible > 0.01
+			moon.BackgroundTransparency = 1 - visible
+			halo.BackgroundTransparency = 1 - visible * 0.22
+		end
+end
+
 local function streak(camera: Camera)
 	local angle = math.random() * math.pi * 2
 	local elevation = math.rad(25 + math.random() * 45)
@@ -292,6 +338,12 @@ function Ambience.start()
 	end
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local baseMoon = if sky then sky.MoonAngularSize else 9
+	local bloodScale = 0
+	for _, kingdom in Kingdoms.BY_ID do
+		bloodScale = math.max(bloodScale, kingdom.mood.moonScale or 0)
+	end
+	local bloodPart, showBlood = buildBloodMoon(baseMoon * math.max(bloodScale, 1))
+	bloodPart.Parent = camera
 	local eraRate = 0 -- workspace CyberisationRate (server-set, nil = 0)
 	local function readEra()
 		local value = workspace:GetAttribute("CyberisationRate")
@@ -301,6 +353,7 @@ function Ambience.start()
 	workspace:GetAttributeChangedSignal("CyberisationRate"):Connect(readEra)
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
+	local tolledNight = false
 
 	for _, inst in CollectionService:GetTagged("NightGlow") do
 		trackGlow(inst)
@@ -345,7 +398,9 @@ function Ambience.start()
 			for _, fxPart in realmParts do
 				fxPart.Parent = camera
 			end
+			bloodPart.Parent = camera
 		end
+		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
 		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
 		for _, fxPart in realmParts do
@@ -363,13 +418,28 @@ function Ambience.start()
 			return
 		end
 
-		local clockTime = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local realClock = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local clockTime = realClock
+		-- a realm with its own hour (Solarian's late afternoon) turns the shown sky to it as you walk in, the short way
+		-- round the dial; WorldClock still runs the real cycle
+		for id, kingdom in Kingdoms.BY_ID do
+			local hold, w = kingdom.mood.clock, moodWeights[id]
+			if hold and w and w > 0.001 then
+				clockTime = (clockTime + ((hold - clockTime + 12) % 24 - 12) * w) % 24
+			end
+		end
 		local night = clockTime >= DUSK or clockTime < DAWN
+		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
+		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
 			clockSeen = true
+			tolledNight = realNight
 			switchGlows(night, false)
 		elseif night ~= lit then
 			switchGlows(night, true)
+		end
+		if realNight ~= tolledNight then
+			tolledNight = realNight
 			tolls()
 		end
 		Lighting.ClockTime = clockTime
@@ -391,7 +461,7 @@ function Ambience.start()
 		local camPos = camera.CFrame.Position
 		-- night fog and weather clouds: zone moods may tint them, never thin them (Noctis starlight excepted at night)
 		local fogDensity, fogHaze = look.density, look.haze
-		local weatherCover, weatherClouds = look.cover, look.cloudDensity
+		local weatherCover, weatherClouds, weatherRays = look.cover, look.cloudDensity, look.rays
 		for part, farLook in farGlows do
 			local far = (part.Position - camPos).Magnitude > farLook.at
 			if far ~= farLook.on then
@@ -411,21 +481,25 @@ function Ambience.start()
 				look = Moods.apply(look, id, w)
 			end
 		end
-		local moon = 0 -- the moon swells while the Noctis weight is up
+		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
 			fxEmitter.Rate = kingdom.fx.rate * w
 			fxEmitter.Enabled = w > 0.05
-			moon += ((kingdom.mood.moonScale or 1) - 1) * w
+			if kingdom.mood.moonScale then
+				blood = math.max(blood, w)
+			end
 			if kingdom.mood.night then
 				starlit = math.max(starlit, w)
 			end
 		end
 		if sky then
-			sky.MoonAngularSize = baseMoon * (1 + moon)
+			sky.MoonAngularSize = baseMoon * (1 - blood)
 		end
+		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
+		showBlood(blood * moonUp * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		if night then
 			local keep = 1 - starlit * (1 - wet)
@@ -434,6 +508,7 @@ function Ambience.start()
 		end
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
+		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE

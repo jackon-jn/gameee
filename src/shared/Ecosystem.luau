@@ -145,6 +145,10 @@ Eco.AMBIENT = {
 	waterMargin = 45, -- fireflies hover this close to a lake rim or river bank
 	spinRange = 250, -- SpitRoast parts spin and ForgeSparks emit only this close to the camera
 	spitSpeed = 0.9, -- radians per second
+	-- one wyvern circling over the meadows between the spawn and the Golden World Tree, so it shows against the tree:
+	-- its orbit's centre sits this fraction of the way from the hub centre to the tree. Nearer than the tree itself,
+	-- because low graphics quality draws only a short way.
+	wyvern = { along = 0.4, radius = 300, altitude = 450, omega = 0.07, span = 120 },
 }
 
 Eco.TAGS = {

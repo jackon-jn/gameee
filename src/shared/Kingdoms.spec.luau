@@ -20,6 +20,8 @@ return function()
 		assert(inRange(m.brightnessMul, 0.5, 2), id .. " brightnessMul")
 		assert(inRange(m.exposureAdd, -1, 1), id .. " exposureAdd")
 		assert(m.moonScale == nil or inRange(m.moonScale, 1, 4), id .. " moonScale")
+		assert(m.clock == nil or inRange(m.clock, 0, 24), id .. " clock")
+		assert(m.rays == nil or inRange(m.rays, 0, 1), id .. " rays")
 		local n = m.night
 		if n then
 			assert(inRange(n.weight, 0.1, 1) and inRange(n.saturation, -0.5, 0.5), id .. " night weight/saturation")
