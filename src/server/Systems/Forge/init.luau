@@ -1,5 +1,5 @@
 --!strict
--- Runs the anvil forging minigame: prompts, server-timed strikes, the result roll and the announcements.
+-- Runs the anvil forging minigame (strike or stop): prompts, server-timed strikes, banking, shatters, the altar offerings.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,19 +7,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Inventory = require(script.Parent.Inventory)
 local WorldClock = require(script.Parent.WorldClock)
 
 local ANVIL_TAG = "ForgeAnvil"
-local MAX_PING_COMPENSATION = 0.3 -- seconds of latency the server will subtract from a strike
+local ALTAR_TAG = "ForgeAltar"
 local STRIKES_PER_SECOND = 6
+local WATCHDOG_INTERVAL = 0.5
 
 type Session = {
 	anvil: BasePart,
 	character: Model?,
-	beats: { number },
-	nextBeat: number,
-	perfects: number,
-	goods: number,
+	base: string,
+	blade: Forge.Blade,
+	lastActive: number, -- clock time of Begin, then of each landed strike
 }
 
 type FinestEntry = Forge.Entry & { base: string, forger: string }
@@ -33,7 +34,9 @@ local rng = Random.new()
 local sessions: { [Player]: Session } = {}
 local busy: { [BasePart]: Player } = {}
 local prompts: { [BasePart]: ProximityPrompt } = {}
-local pity: { [Player]: number } = {}
+local altarPrompts: { [BasePart]: ProximityPrompt } = {}
+local pity: { [Player]: number } = {} -- shattered blades in a row
+local charges: { [Player]: { [string]: number } } = {} -- Forge.BOOSTS id -> charges left
 local cooldownUntil: { [Player]: number } = {}
 
 local function roll(): number
@@ -44,38 +47,68 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+local function getCharges(player: Player, boost: Forge.Boost): number
+	local held = charges[player]
+	return if held then held[boost.id] or 0 else 0
+end
+
+local function setCharges(player: Player, boost: Forge.Boost, n: number)
+	local held = charges[player]
+	if not held then
+		held = {}
+		charges[player] = held
+	end
+	held[boost.id] = n
+	player:SetAttribute(boost.attribute, n)
+end
+
+local function spendCharge(player: Player, id: string)
+	local boost = Forge.boost(id)
+	if boost then
+		setCharges(player, boost, math.max(0, getCharges(player, boost) - 1))
+	end
+end
+
+local function chargesOf(player: Player, id: string): number
+	local boost = Forge.boost(id)
+	return if boost then getCharges(player, boost) else 0
+end
+
 local function freeAnvil(anvil: BasePart)
 	busy[anvil] = nil
 	anvil:SetAttribute("Forger", "")
-	anvil:SetAttribute("ForgeUntil", 0)
 	local prompt = prompts[anvil]
 	if prompt then
 		prompt.Enabled = true
 	end
 end
 
--- Ends a session (result or cancel): frees the anvil and starts the player's cooldown.
--- A session that ends without a result tells the player with Forge.Cancel.
-local function endSession(player: Player, session: Session, cancelled: boolean)
+-- Ends a session: spends the Steady / Long Heat charges of a forge that landed a strike, frees the anvil, starts the cooldown.
+local function endSession(player: Player, session: Session)
 	if sessions[player] ~= session then
 		return
 	end
 	sessions[player] = nil
+	if session.blade.landed > 0 then
+		if session.blade.steady then
+			spendCharge(player, "Steady")
+		end
+		if session.blade.longHeat then
+			spendCharge(player, "LongHeat")
+		end
+	end
 	cooldownUntil[player] = now() + Forge.COOLDOWN
 	freeAnvil(session.anvil)
-	if cancelled and player.Parent == Players then
-		Net.fire("Forge.Cancel", player, session.anvil)
-	end
 end
 
-local function nearAnvil(player: Player, anvil: BasePart): boolean
+local function nearPart(player: Player, part: BasePart): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not (humanoid and humanoid.Health > 0 and root and root:IsA("BasePart")) then
 		return false
 	end
-	return (root.Position - anvil.Position).Magnitude <= Forge.MAX_DISTANCE
+	return (root.Position - part.Position).Magnitude <= Forge.MAX_DISTANCE
 end
 
 -- Writes the top three onto the FinestPlinth parts by their Place attribute ("" for an empty place).
@@ -99,17 +132,19 @@ local function recordFinest(entry: FinestEntry)
 	writeFinest()
 end
 
-local function resolve(player: Player, session: Session)
-	local valid = sessions[player] == session
-		and player.Parent == Players
-		and player.Character == session.character
-		and session.anvil:IsDescendantOf(workspace)
-		and nearAnvil(player, session.anvil)
-	if not valid then
-		endSession(player, session, true)
+-- Banks the blade (Inventory item, mutation, announcement), or cancels when no strike landed.
+local function bank(player: Player, session: Session)
+	if sessions[player] ~= session then
 		return
 	end
-	local rarity, base = Forge.roll(roll, session.perfects, session.goods, pity[player] or 0)
+	if session.blade.landed == 0 then
+		endSession(player, session)
+		if player.Parent == Players then
+			Net.fire("Forge.Cancel", player, session.anvil)
+		end
+		return
+	end
+	local rarity = Forge.rarityFor(session.blade.value)
 	local mutation = Mutations.roll(roll, WorldClock.conditions())
 	if player:GetAttribute("StarShard") == true then -- Starfall: the shard makes this forge Starforged
 		mutation = STARFORGED
@@ -121,50 +156,77 @@ local function resolve(player: Player, session: Session)
 			player:SetAttribute("ForgeBlessing", nil)
 		end
 	end
-	pity[player] = if rarity.rank >= Forge.ANNOUNCE_RANK then 0 else (pity[player] or 0) + 1
+	if not Inventory.add(player, Forge.itemId(rarity.id), 1) then
+		-- shortcut: a full or unloaded inventory loses the item but the forge is still announced; add a refund when bags can fill.
+		warn(`[Forge] {player.DisplayName}'s {rarity.id} blade could not be added to the inventory`)
+	end
+	pity[player] = 0
 	Net.fireAll("Forge.Result", session.anvil, {
 		name = player.DisplayName,
 		userId = player.UserId,
 		rarity = rarity.id,
-		base = base,
+		base = session.base,
 		mutation = mutation,
 	})
-	recordFinest({ rarity = rarity.id, mutation = mutation, at = now(), base = base, forger = player.DisplayName })
-	print(`[Forge] {player.DisplayName} forged {mutation or ""} {rarity.id} {base}`)
-	endSession(player, session, false)
+	recordFinest({
+		rarity = rarity.id,
+		mutation = mutation,
+		at = now(),
+		base = session.base,
+		forger = player.DisplayName,
+	})
+	print(
+		`[Forge] {player.DisplayName} banked {mutation or ""} {rarity.id} {session.base} (value {session.blade.value})`
+	)
+	endSession(player, session)
+end
+
+local function shatter(player: Player, session: Session)
+	if sessions[player] ~= session then
+		return
+	end
+	pity[player] = (pity[player] or 0) + 1
+	local rarity = Forge.rarityFor(session.blade.value)
+	Net.fireAll("Forge.Shatter", session.anvil, {
+		name = player.DisplayName,
+		rarity = rarity.id,
+		base = session.base,
+	})
+	print(`[Forge] {player.DisplayName} shattered {rarity.id} {session.base}`)
+	endSession(player, session)
+end
+
+-- True while the forger is alive, in range, on the same character, and the anvil is in the world.
+local function valid(player: Player, session: Session): boolean
+	return sessions[player] == session
+		and player.Parent == Players
+		and player.Character == session.character
+		and session.anvil:IsDescendantOf(workspace)
+		and nearPart(player, session.anvil)
+		and os.clock() - session.lastActive <= Forge.IDLE_SECONDS
 end
 
 local function begin(player: Player, anvil: BasePart)
-	if sessions[player] or busy[anvil] or now() < (cooldownUntil[player] or 0) or not nearAnvil(player, anvil) then
+	if sessions[player] or busy[anvil] or now() < (cooldownUntil[player] or 0) or not nearPart(player, anvil) then
 		return
 	end
-	local start = now()
-	local beats = Forge.beats(roll)
-	for i, offset in beats do
-		beats[i] = start + offset
+	local base = Forge.BASES[rng:NextInteger(1, #Forge.BASES)]
+	local tempered = (pity[player] or 0) >= Forge.PITY
+	if tempered then
+		pity[player] = 0
 	end
 	local session: Session = {
 		anvil = anvil,
 		character = player.Character,
-		beats = beats,
-		nextBeat = 1,
-		perfects = 0,
-		goods = 0,
+		base = base,
+		blade = Forge.newBlade(tempered, chargesOf(player, "Steady") > 0, chargesOf(player, "LongHeat") > 0),
+		lastActive = os.clock(),
 	}
-	local resolveAt = beats[#beats] + Forge.RESULT_DELAY
 	sessions[player] = session
 	busy[anvil] = player
 	anvil:SetAttribute("Forger", player.DisplayName)
-	anvil:SetAttribute("ForgeUntil", resolveAt)
 	prompts[anvil].Enabled = false
-	-- pityLeft: forges before the guaranteed one; 0 means this forge is guaranteed Epic or better.
-	local pityLeft = math.max(0, Forge.PITY - 1 - (pity[player] or 0))
-	Net.fire("Forge.Begin", player, anvil, beats, pityLeft)
-	task.delay(resolveAt - now(), function()
-		if sessions[player] == session then
-			resolve(player, session)
-		end
-	end)
+	Net.fire("Forge.Begin", player, anvil, { base = base, tempered = tempered })
 end
 
 local function setupAnvil(instance: Instance)
@@ -181,7 +243,6 @@ local function setupAnvil(instance: Instance)
 	prompt.Parent = instance
 	prompts[instance] = prompt
 	instance:SetAttribute("Forger", "")
-	instance:SetAttribute("ForgeUntil", 0)
 	prompt.Triggered:Connect(function(player)
 		begin(player, instance)
 	end)
@@ -191,7 +252,7 @@ local function removeAnvil(instance: Instance)
 	local forger = if instance:IsA("BasePart") then busy[instance] else nil
 	local session = if forger then sessions[forger] else nil
 	if forger and session then
-		endSession(forger, session, true)
+		bank(forger, session)
 	end
 	local prompt = prompts[instance :: BasePart]
 	if prompt then
@@ -200,60 +261,166 @@ local function removeAnvil(instance: Instance)
 	end
 end
 
+-- The altar panel opens on the client; the server only supplies the prompt.
+local function setupAltar(instance: Instance)
+	if not instance:IsA("BasePart") or altarPrompts[instance] then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Offer blades"
+	prompt.ObjectText = "Forge Altar"
+	prompt.MaxActivationDistance = Forge.PROMPT_DISTANCE
+	prompt.HoldDuration = 0
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = instance
+	altarPrompts[instance] = prompt
+end
+
+local function removeAltar(instance: Instance)
+	local prompt = altarPrompts[instance :: BasePart]
+	if prompt then
+		prompt:Destroy()
+		altarPrompts[instance :: BasePart] = nil
+	end
+end
+
+local function nearAltar(player: Player): boolean
+	for _, altar in CollectionService:GetTagged(ALTAR_TAG) do
+		if altar:IsA("BasePart") and nearPart(player, altar) then
+			return true
+		end
+	end
+	return false
+end
+
 local function onStrike(player: Player)
 	local session = sessions[player]
-	if not session or session.nextBeat > #session.beats then
+	if not session then
 		return
 	end
-	-- shortcut: assumes GetNetworkPing is a round trip (the docs do not say); halve it, cap the credit.
-	local oneWay = math.clamp(player:GetNetworkPing() / 2, 0, MAX_PING_COMPENSATION)
-	local at = now() - oneWay
-	-- A beat whose window has fully passed is a Miss, so skipping one never shifts the later grades.
-	while session.nextBeat <= #session.beats and at > session.beats[session.nextBeat] + Forge.GOOD do
-		session.nextBeat += 1
-		Net.fireAll("Forge.Spark", session.anvil, "Miss")
-	end
-	if session.nextBeat > #session.beats then
+	if not valid(player, session) then
+		bank(player, session)
 		return
 	end
-	local grade = Forge.grade(at - session.beats[session.nextBeat])
-	session.nextBeat += 1
-	if grade == "Perfect" then
-		session.perfects += 1
-	elseif grade == "Good" then
-		session.goods += 1
+	local blade = session.blade
+	local at = os.clock()
+	local outcome = Forge.strike(blade, at, roll, chargesOf(player, "Ward") > 0)
+	if outcome == "Ignored" then
+		return
 	end
-	Net.fireAll("Forge.Spark", session.anvil, grade)
+	if outcome == "Shattered" then
+		shatter(player, session)
+		return
+	end
+	if outcome == "Warded" then
+		spendCharge(player, "Ward")
+	end
+	session.lastActive = at
+	Net.fireAll("Forge.Hit", session.anvil, {
+		value = blade.value,
+		rarity = Forge.rarityFor(blade.value).id,
+		heat = blade.heat,
+		hotFor = math.max(0, blade.hotUntil - at),
+		risk = Forge.risk(blade, at),
+		warded = outcome == "Warded",
+	})
+	if blade.value >= Forge.MAX_VALUE then
+		bank(player, session)
+	end
+end
+
+local function onStop(player: Player)
+	local session = sessions[player]
+	if session then
+		bank(player, session)
+	end
+end
+
+local function onOffer(player: Player, boostId: string)
+	local boost = Forge.boost(boostId)
+	if not boost then
+		return
+	end
+	local ok = false
+	local message
+	if not nearAltar(player) then
+		message = "Stand at the Forge Altar to offer blades."
+	elseif getCharges(player, boost) + boost.charges > boost.cap then
+		message = `{boost.name} is full.`
+	elseif not Inventory.remove(player, boost.cost, boost.count) then
+		message = "You need more blades for that offering."
+	else
+		setCharges(player, boost, getCharges(player, boost) + boost.charges)
+		ok = true
+		message = `{boost.name}: {getCharges(player, boost)} forges`
+	end
+	Net.fire("Forge.Offered", player, ok, message)
+end
+
+local function resetCharges(player: Player)
+	charges[player] = nil
+	for _, boost in Forge.BOOSTS do
+		player:SetAttribute(boost.attribute, 0)
+	end
 end
 
 local ForgeSystem = {}
 
 function ForgeSystem.start()
-	for _, name in { "Forge.Begin", "Forge.Spark", "Forge.Result", "Forge.Cancel" } do
+	for _, name in { "Forge.Begin", "Forge.Hit", "Forge.Shatter", "Forge.Result", "Forge.Cancel", "Forge.Offered" } do
 		Net.declare(name)
 	end
-	Net.on("Forge.Strike", {
-		check = function(_player, ...)
-			return select("#", ...) == 0
+	local noArgs = function(_player: Player, ...: any)
+		return select("#", ...) == 0
+	end
+	Net.on("Forge.Strike", { check = noArgs, perSecond = STRIKES_PER_SECOND }, onStrike)
+	Net.on("Forge.Stop", { check = noArgs, perSecond = 2 }, onStop)
+	Net.on("Forge.Offer", {
+		check = function(_player: Player, ...: any)
+			local boostId = ...
+			return select("#", ...) == 1 and type(boostId) == "string" and Forge.boost(boostId) ~= nil
 		end,
-		perSecond = STRIKES_PER_SECOND,
-	}, onStrike)
+		perSecond = 2,
+	}, onOffer)
 
+	Players.PlayerAdded:Connect(resetCharges)
+	for _, player in Players:GetPlayers() do
+		resetCharges(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
-		local session = sessions[player]
-		if session then
-			endSession(player, session, true)
+		sessions[player] = nil -- the blade is lost; no bank
+		for anvil, forger in busy do
+			if forger == player then
+				freeAnvil(anvil)
+			end
 		end
 		pity[player] = nil
+		charges[player] = nil
 		cooldownUntil[player] = nil
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(WATCHDOG_INTERVAL)
+			for player, session in sessions do
+				if not valid(player, session) then
+					bank(player, session)
+				end
+			end
+		end
 	end)
 
 	writeFinest() -- plinths read "" not nil before the first forge
 	CollectionService:GetInstanceAddedSignal(PLINTH_TAG):Connect(writeFinest)
 	CollectionService:GetInstanceAddedSignal(ANVIL_TAG):Connect(setupAnvil)
 	CollectionService:GetInstanceRemovedSignal(ANVIL_TAG):Connect(removeAnvil)
+	CollectionService:GetInstanceAddedSignal(ALTAR_TAG):Connect(setupAltar)
+	CollectionService:GetInstanceRemovedSignal(ALTAR_TAG):Connect(removeAltar)
 	for _, instance in CollectionService:GetTagged(ANVIL_TAG) do
 		setupAnvil(instance)
+	end
+	for _, instance in CollectionService:GetTagged(ALTAR_TAG) do
+		setupAltar(instance)
 	end
 end
 

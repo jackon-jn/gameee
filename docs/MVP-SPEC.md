@@ -60,19 +60,30 @@ Numbers live in `src/shared/WorldClock.luau`.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
-## Forge
+## Forge (v2, 2026-12-18): strike or stop
 
-Numbers live in `src/shared/Forge.luau` and `src/shared/Mutations.luau`.
+Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Forge.spec.luau`); mutations in `src/shared/Mutations.luau`. Push your luck: every strike raises the blade's value and the chance the next strike shatters it, and the player decides when to stop. There are no timing rings, so nothing the client knows helps a bot (issue #4): a strike every 0.6 s is all a streak needs, which any player can do.
 
-- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges.
-- Trigger: the server sets `Forger` (display name) and `ForgeUntil`, then sends `Forge.Begin` to the player: `(anvil: BasePart, beats: { number }, pityLeft: number)`, three server times from `Forge.beats(rng)`: the first at start + 1.2 to 1.6 s, then two gaps of 0.6 to 1.0 s. `pityLeft` is the number of forges before the guaranteed one (`PITY - 1 - pity`, at least 0); 0 means this forge is guaranteed Epic or better. Pity counts forges in a row below Epic and resets on Epic or better. The client draws a closing ring for each beat with `workspace:GetServerTimeNow()`.
-- `Forge.Strike` (client to server): no arguments, 6 per second. The server times the strike itself (`GetServerTimeNow()` minus the player's `GetNetworkPing()`), first counts every beat whose Good window has fully passed as a Miss (each sends its own `Forge.Spark`), then matches the strike to the next beat and grades it: Perfect within 0.10 s, Good within 0.25 s, else Miss. It sends `Forge.Spark` to all: `(anvil: BasePart, grade: string)`. Extra strikes are ignored. Each Perfect raises Rare-and-up weights by 40% (Good: 10%).
-- `Forge.Cancel` (server to that player): `(anvil: BasePart)`, when a session ends without a result (out of range, died, respawned, left, anvil removed). The server clears `Forger` and `ForgeUntil`. A respawn (new Character) ends the session.
-- Result 0.7 s after the last beat: `Forge.roll(rng, perfects, goods, pity)` picks the rarity and a base; `Mutations.roll(rng, WorldClock.conditions())` may add a mutation. `Forge.Result` to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay`, tinted by rarity, over the anvil for 6 s; Legendary or better, or a mutation on Rare or better, also shows a toast to the whole server (Epic already gets the stage show for everyone nearby).
-- Rarity weights: Common 56, Uncommon 26, Rare 12, Epic 5, Legendary 1. Each Perfect multiplies Rare-and-up weights by +40%, each Good by +10% (at most 3 each). Pity: the 10th forge in a row without Epic-or-better is at least Epic (counted per player per server, reset on Epic+).
-- Mutations: Night "Moonlit" 10%, Rain "Tide-kissed" 15%, Storm "Storm-touched" 20%, Fog "Veiled" 15%, Starfall "Starforged" 35%. Rarest condition rolls first; the first hit wins. Monster drops will use the same `Mutations.roll`.
-- Cancel without a result: the player leaves, their character dies or is removed, or they are more than 14 studs away when the result is due.
-- A cheater can at most time every strike perfectly (+120% on Rare-and-up weights); the server ignores everything else they send.
+- The server puts a ProximityPrompt ("Forge", distance 10) on each `ForgeAnvil`. One forger per anvil; a player waits 2 s between forges. Trigger: the server rolls a base (Blade, Greatsword, Axe, Spear, Warhammer), sets the anvil's `Forger` (display name) and sends `Forge.Begin` to the player: `(anvil: BasePart, info: { base: string, tempered: boolean })`.
+- `Forge.Strike` (client to server): no arguments, 6 per second. The server times it with its own clock and runs `Forge.strike` (spec'd):
+  - A strike under 0.2 s after the last accepted one is ignored.
+  - Shatter roll: unless the blade is White-hot or Tempered, the chance is `min(0.40, 0.03 + 0.02 x strikes landed)`, x0.7 with Steady Hand. A shatter with a Ward charge uses the charge instead and the strike lands (`warded`).
+  - A landed strike adds 6 to 10 value. Heat: +1 when within 0.6 s of the previous strike, else 1. At 6 heat the blade is White-hot for 1.0 s (2.0 s with Long Heat) and heat resets; White-hot strikes cannot shatter and add no heat.
+  - `Forge.Hit` to all: `(anvil: BasePart, hit: { value: number, rarity: string, heat: number, hotFor: number, risk: number, warded: boolean })`. `hotFor` is the White-hot seconds left, `risk` the next strike's shatter chance (0 while protected).
+  - A blade that reaches 160 (Legendary) banks itself.
+- `Forge.Stop` (client to server): no arguments, 2 per second. Banks the blade.
+- Rarity by value: Common 0, Uncommon 20, Rare 50, Epic 90, Legendary 160. Simulated survival when stopping at a rarity, slow strikes / on a heat streak: Rare 54% / 60%, Epic 17% / 31%, Legendary 0.4% / 3.3% (Steady Hand: 9.7%).
+- Banking: the mutation is rolled as before (a held `StarShard` makes it Starforged and is spent; else a `ForgeBlessing`; else `Mutations.roll(rng, WorldClock.conditions())`), the blade goes into the Inventory as `Blade<Rarity>` (`BladeCommon` .. `BladeLegendary`, kind `Blade`, the merchant never buys them; players trade them at stalls), and `Forge.Result` goes to all: `(anvil: BasePart, result: { name: string, userId: number, rarity: string, base: string, mutation: string? })`. Every client floats `ForgeDisplay` tinted by rarity for 6 s; the Finest board, Moments and announcements work as before.
+- Shatter: the blade is lost. `Forge.Shatter` to all: `(anvil: BasePart, shatter: { name: string, rarity: string, base: string })` (the rarity it had reached). A held `StarShard` or `ForgeBlessing` stays for the next forge.
+- Other ends: out of range (more than 14 studs), the character dies or respawns, the anvil is removed, or 20 s without a strike: the blade is banked if it has a landed strike, else `Forge.Cancel` (server to that player): `(anvil: BasePart)`. A player who leaves loses the blade. The server clears `Forger`.
+- Pity (Tempered): the server counts a player's shattered blades in a row; any banked blade resets it. At 5, the next forge is Tempered: it cannot shatter below 90 value (Epic). The count resets when that forge begins.
+- Altar: the server puts a ProximityPrompt ("Offer blades", distance 10) on each `ForgeAltar` (tag, a BasePart near the anvil). Triggering it opens the altar panel on that client. `Forge.Offer` (client to server): `(boostId: string)`, 2 per second; the check refuses anything but a `Forge.BOOSTS` id. The server checks the character is alive within 14 studs of a `ForgeAltar`, holds the cost and is under the cap, then removes the blades and adds the charges. `Forge.Offered` (server to that player): `(ok: boolean, message: string)`.
+- Offerings (charges are per player per server, lost on leave, mirrored to the player attributes `ForgeSteady`, `ForgeLongHeat`, `ForgeWard`):
+  - Steady Hand: 3 Common blades, shatter chance x0.7 for the next 3 forges (cap 9).
+  - Long Heat: 2 Uncommon blades, White-hot +1.0 s for the next 3 forges (cap 9).
+  - Ward: 1 Rare blade, blocks one shatter (cap 3).
+  - A forge spends a Steady Hand or Long Heat charge when it ends after at least one landed strike.
+- A cheater can only strike, stop and offer: the server keeps the clock, the rolls and the charges. Blades bring no gold from the merchant, so a macro farms nothing it could cash in.
 
 ## Market (client only)
 
@@ -130,7 +141,7 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 - The anvil stands on a two-step stone dais (r 9 and 6) in the forecourt so a crowd can gather round and watch (world build, no code).
 - Every client, not only the forger, sees an Epic-or-better result: the light pillar, an ink burst and gold motes at the anvil, and hears a bell toll from the anvil (3D). The camera shakes only within 30 studs of the anvil. The forger still gets the rarity climb first.
 - A mutation adds a ring of particles in the mutation's colour around the floating display.
-- Sound: an anvil strike on every Perfect or Good spark, a dull strike on a Miss, a short rising stinger for the forger during the climb.
+- Sound: an anvil strike on every landed strike, a brighter ring while White-hot, a glass-crack and falling shards on a shatter, a short rising stinger for the forger during the climb.
 
 ### Finest this server (Forge server, Finest client)
 
@@ -143,7 +154,7 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 - While `Weather` is `Starfall`: the first star falls 20 s after it starts, then every 90 to 150 s. The server picks a random `StarLanding` (not the last one; if none, a point within 40 studs of the `WeatherCentre`) and sends `Starfall.Fall` to all: `(position: Vector3, landsAt: number, label: string)`, `landsAt = now + 4`.
 - At `landsAt` the server places a shard (tag `StarShard`, anchored, no collision) with a ProximityPrompt "Take a star shard" (hold 0.5 s, distance 10). It lasts 60 s. Each player takes at most one shard per star and holds at most one at a time: the server checks the character is alive and within 12 studs, and refuses with a reason otherwise. Taking sets the Player attribute `StarShard = true` (server).
 - `Starfall.Taken` (server to that player): `(ok: boolean, message: string)`.
-- Forge server: when a result is due and the forger has `StarShard`, the mutation is `Starforged` and the attribute is cleared. A cancelled forge keeps the shard. The shard is lost when the player leaves.
+- Forge server: when a blade is banked and the forger has `StarShard`, the mutation is `Starforged` and the attribute is cleared. A shattered or cancelled forge keeps the shard. The shard is lost when the player leaves.
 - Client: a toast "A star is falling" naming the label; a tall light beam at the landing point during the 4 s warning (visible from the Spawn Terrace); a streak from the sky to the point; a flash, particles and an impact sound on landing; a shake within 60 studs; a glow on every `StarShard`; a small chip "Star shard: your next forge is Starforged" while the player holds one.
 - Debug (Studio only): `DebugWeather = "Starfall"` already starts the weather.
 - A cheater can only take a shard when near one; a shard only changes the mutation, never the rarity.

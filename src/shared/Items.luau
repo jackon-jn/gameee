@@ -25,6 +25,12 @@ local Items: { [string]: Item } = {
 	RoastMeat = { name = "Hearth Roast", kind = "Food", sell = 16 },
 	GrilledFish = { name = "Grilled Fish", kind = "Food", sell = 15 },
 	HoneyBread = { name = "Honey Bread", kind = "Food", sell = 12 },
+	-- Forged at the anvil (docs/MVP-SPEC.md, Forge). The merchant never buys blades: players trade them at stalls.
+	BladeCommon = { name = "Common Blade", kind = "Blade", sell = 0 },
+	BladeUncommon = { name = "Uncommon Blade", kind = "Blade", sell = 0 },
+	BladeRare = { name = "Rare Blade", kind = "Blade", sell = 0 },
+	BladeEpic = { name = "Epic Blade", kind = "Blade", sell = 0 },
+	BladeLegendary = { name = "Legendary Blade", kind = "Blade", sell = 0 },
 	-- Dropped by bosses (after Combat lands).
 	GolemCore = { name = "Golem Core", kind = "Trophy", sell = 250 },
 	WardenSigil = { name = "Warden Sigil", kind = "Trophy", sell = 120 },
