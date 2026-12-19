@@ -69,12 +69,13 @@ Kingdoms.BY_ID = {
 		mood = {
 			weight = 0.6,
 			tint = c(250, 234, 188),
-			-- olive gold near, teal at the horizon: the sun rim-lights, the distance stays cool
-			atmoColor = c(168, 160, 112),
-			decay = c(74, 106, 108),
+			-- teal-grey mist near, deep teal at the horizon: the sun rim-lights, the distance stays cool
+			atmoColor = c(138, 146, 136),
+			decay = c(58, 92, 102),
 			saturation = -0.02,
-			haze = 1.2,
-			density = 0.2, -- thin enough that the 1,000-stud landmarks read from spawn (Gate 2)
+			haze = 2.25,
+			-- landmarks 3,000 studs out still read as dark silhouettes from spawn at this density (Edit A/B 2026-12-20)
+			density = 0.28,
 			brightnessMul = 1.2,
 			exposureAdd = 0.05,
 		},

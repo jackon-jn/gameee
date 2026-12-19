@@ -76,6 +76,8 @@ end
 -- FarGlow: a landmark that turns Neon in GlowColor only beyond FAR_GLOW studs, so it reads through the mist from
 -- afar without looking flat up close. A part's FarGlowAt attribute moves its switch distance (the World Tree crown).
 local FAR_GLOW = 1500
+-- A mini-boss lair's mood fades in from LAIR_FAR studs of its home and is full at LAIR_NEAR.
+local LAIR_FAR, LAIR_NEAR = 400, 150
 type FarLook = { material: Enum.Material, color: Color3, on: boolean, at: number }
 local farGlows: { [BasePart]: FarLook } = {}
 
@@ -328,6 +330,7 @@ function Ambience.start()
 	motePart.Parent = camera
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
+	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
 	for id, kingdom in Kingdoms.BY_ID do
@@ -480,6 +483,18 @@ function Ambience.start()
 			if w > 0.001 then
 				look = Moods.apply(look, id, w)
 			end
+		end
+		local lair = 0
+		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
+			local camXZ = Vector2.new(camPos.X, camPos.Z)
+			for _, boss in WorldLayout.MINIBOSSES do
+				local d = (camXZ - boss.home).Magnitude
+				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
+			end
+		end
+		lairWeight += math.clamp(lair - lairWeight, -step, step)
+		if lairWeight > 0.001 then
+			look = Moods.apply(look, "Lair", lairWeight)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
