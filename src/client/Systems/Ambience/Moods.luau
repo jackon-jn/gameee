@@ -113,7 +113,7 @@ Moods.BY_ZONE = {
 } :: { [string]: Mood }
 
 -- Each kingdom's mood (shared/Kingdoms.luau). The multiplier and exposure offset ride on the day cycle's own brightness
--- (ClockTime stays WorldClock's), so a realm is a tint on the current hour, never a fixed hour.
+-- (a realm's `clock` is held by Ambience before the palette is read), so a realm is a tint on the hour it shows.
 for id, kingdom in Kingdoms.BY_ID do
 	local m = kingdom.mood
 	local n = m.night
@@ -128,6 +128,7 @@ for id, kingdom in Kingdoms.BY_ID do
 			density = m.density,
 			brightnessMul = m.brightnessMul,
 			exposureAdd = m.exposureAdd,
+			rays = m.rays,
 		},
 		night = n and {
 			weight = n.weight,
