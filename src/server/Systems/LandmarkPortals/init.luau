@@ -29,7 +29,7 @@ end
 local function findByTag(tag: string, id: string): BasePart?
 	for _, inst in CollectionService:GetTagged(tag) do
 		local part = partOf(inst)
-		if part and part:GetAttribute("LandmarkId") == id then
+		if part and part:IsDescendantOf(workspace) and part:GetAttribute("LandmarkId") == id then
 			return part
 		end
 	end
@@ -55,7 +55,7 @@ local function move(player: Player, character: Model, root: BasePart, dest: CFra
 	end
 end
 
--- Runs the shared checks; `dest` and `blocked` come from the caller. Returns nothing: it moves or says why not.
+-- Runs the shared checks; `dest` comes from the caller. Returns nothing: it moves or says why not.
 local function use(player: Player, source: BasePart, portal: BasePart, dest: CFrame?, enter: boolean)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")

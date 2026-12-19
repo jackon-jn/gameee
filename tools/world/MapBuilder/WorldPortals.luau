@@ -147,7 +147,7 @@ local function hall(Kit: any, model: Instance, x: number, z: number, site: Site)
 	Kit.room(model, "Wall", x - hw, z - hd, x + hw, z + hd, y, HALL_H, 3, site.wall)
 	door(Kit, model, CFrame.lookAt(Vector3.new(x, y, z + hd - 4), Vector3.new(x, y, z)), site, "Doorway")
 	local arrival =
-		Kit.part(model, "Arrival", Vector3.new(4, 1, 4), CFrame.new(x, y + 0.5, z + hd - 22), site.floor, false)
+		Kit.part(model, "Arrival", Vector3.new(4, 1, 4), CFrame.new(x, y + 0.5, z + hd - 10), site.floor, false) -- the Leave prompt sits here, 6 studs inside the doorway
 	arrival.Transparency = 1
 	Kit.tag(arrival, "InteriorAnchor", { LandmarkId = site.id })
 	for _, dx in { -13, 13 } do

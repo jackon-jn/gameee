@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for Readables (`lune run test`).
 local Readables = require(script.Parent.Readables)
+local MemoryBook = require(script.Parent.MemoryBook)
 
 return function()
 	for id, page in Readables.PAGES do
@@ -11,6 +12,8 @@ return function()
 			assert(#line > 0, `{id} has no empty line`)
 		end
 		assert(page.grant == nil or Readables.GRANTS[page.grant], `{id} grant is a known grant`)
+		assert(page.lore == nil or type(page.lore) == "boolean", `{id} lore is a boolean`)
+		assert(not page.lore or #("lore:" .. id) <= MemoryBook.ID_MAX, `{id} lore id fits MemoryBook.ID_MAX`)
 	end
 	local map = table.concat(Readables.PAGES.WorldMap.lines, " ")
 	for _, region in require(script.Parent.Frontier).REGIONS do

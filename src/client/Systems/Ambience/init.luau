@@ -353,6 +353,7 @@ function Ambience.start()
 	workspace:GetAttributeChangedSignal("CyberisationRate"):Connect(readEra)
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
+	local tolledNight = false
 
 	for _, inst in CollectionService:GetTagged("NightGlow") do
 		trackGlow(inst)
@@ -417,7 +418,8 @@ function Ambience.start()
 			return
 		end
 
-		local clockTime = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local realClock = WorldClock.phaseAt(workspace:GetServerTimeNow() - cycleStart)
+		local clockTime = realClock
 		-- a realm with its own hour (Solarian's late afternoon) turns the shown sky to it as you walk in, the short way
 		-- round the dial; WorldClock still runs the real cycle
 		for id, kingdom in Kingdoms.BY_ID do
@@ -427,11 +429,17 @@ function Ambience.start()
 			end
 		end
 		local night = clockTime >= DUSK or clockTime < DAWN
+		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
+		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
 			clockSeen = true
+			tolledNight = realNight
 			switchGlows(night, false)
 		elseif night ~= lit then
 			switchGlows(night, true)
+		end
+		if realNight ~= tolledNight then
+			tolledNight = realNight
 			tolls()
 		end
 		Lighting.ClockTime = clockTime
@@ -453,7 +461,7 @@ function Ambience.start()
 		local camPos = camera.CFrame.Position
 		-- night fog and weather clouds: zone moods may tint them, never thin them (Noctis starlight excepted at night)
 		local fogDensity, fogHaze = look.density, look.haze
-		local weatherCover, weatherClouds = look.cover, look.cloudDensity
+		local weatherCover, weatherClouds, weatherRays = look.cover, look.cloudDensity, look.rays
 		for part, farLook in farGlows do
 			local far = (part.Position - camPos).Magnitude > farLook.at
 			if far ~= farLook.on then
@@ -500,6 +508,7 @@ function Ambience.start()
 		end
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
+		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
