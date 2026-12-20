@@ -1,7 +1,8 @@
 --!strict
 -- The lore barriers: FrontierSeal walls on the +-PLAY_HALF square (north solarian, east cyber, south sea, west
 -- noctis from WorldLayout.FRONTIER), tiled in segments under the 2048 part limit. Attributes Region and ShowSign
--- match src/server/Systems/Frontier; only the middle segment of each side shows the COMING SOON sign.
+-- match src/server/Systems/Frontier; only the middle segment of each side shows the COMING SOON sign. Invisible
+-- EdgeWall segments stand on the world edge (+-HALF), so a swimmer off an open coast cannot leave the terrain.
 local SEGMENTS = 11
 local HEIGHT = 900
 local THICK = 12
@@ -39,5 +40,20 @@ return function(Kit: any): string
 			Kit.tag(part, "FrontierSeal", { Region = side.region, ShowSign = i == (SEGMENTS + 1) // 2 })
 		end
 	end
-	return `{#folder:GetChildren()} seal segments at +-{half}`
+	local edge = W.HALF - THICK / 2
+	for _, side in sides do
+		local alongX = side.dir.X == 0
+		for i = 1, 4 do -- 4 x 2048 = the 8192 side, at the part size limit
+			local offset = -W.HALF + (i - 0.5) * 2048
+			local centre = side.dir * edge
+				+ (if alongX then Vector3.new(offset, 0, 0) else Vector3.new(0, 0, offset))
+				+ Vector3.new(0, HEIGHT / 2 - 100, 0)
+			local size = if alongX then Vector3.new(2048, HEIGHT, THICK) else Vector3.new(THICK, HEIGHT, 2048)
+			local wall = Kit.part(folder, `EdgeWall_{side.region}_{i}`, size, CFrame.new(centre), "Glow", true)
+			wall.Transparency = 1
+			wall.CastShadow = false
+			wall.CanTouch = false
+		end
+	end
+	return `{#folder:GetChildren()} seal and edge segments at +-{half} and +-{W.HALF}`
 end

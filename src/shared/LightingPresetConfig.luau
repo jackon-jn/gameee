@@ -28,8 +28,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(250, 230, 186),
 	},
 	sunRays = { intensity = 0.28 },
-	-- heavy warm-grey overcast: the blue skybox shows only through gaps
-	sky = { cover = 0.78, cloudDensity = 0.7, cloudColor = Color3.fromRGB(200, 186, 150), motes = 22 },
+	-- heavy warm-grey overcast, near-closed so the blue skybox stays hidden
+	sky = { cover = 0.85, cloudDensity = 0.75, cloudColor = Color3.fromRGB(200, 186, 150), motes = 22 },
 }
 
 return LightingPresetConfig

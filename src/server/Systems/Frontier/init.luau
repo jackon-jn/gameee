@@ -69,6 +69,7 @@ local function updateSeal(seal: Instance)
 		end
 	end
 	seal.CanCollide = not open
+	seal.Transparency = if open then 1 else 0.6 -- an open region's wall goes; 0.6 is WorldBarriers' look
 end
 
 local function watchPlayer(player: Player)

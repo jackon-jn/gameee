@@ -72,7 +72,7 @@ W.GOLEM = {
 W.MINIBOSSES = {
 	{ id = "Thornmaw", home = V2(-1400, -800), roam = 260 },
 	{ id = "Ashen Warden", home = V2(250, -2100), roam = 260 }, -- north of the Golem's loop
-	{ id = "Mirefang", home = V2(900, 1500), roam = 260 },
+	{ id = "Mirefang", home = V2(1000, 1800), roam = 260 }, -- past Mirror Tarn, so its roam and lair stay out of Riverbend
 }
 
 -- Zones named on discovery (ZoneDiscovery) and labelled on the map once found. Boxes are min/max corners; the first
@@ -315,6 +315,8 @@ W.WAYSTONES = {
 	{ id = "Pinehollow", label = "Pinehollow", at = P.villagePinehollow, layer = "Overworld" },
 	{ id = "Ashford", label = "Ashford", at = P.villageAshford, layer = "Overworld" },
 	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
+	-- on the sand under the south cliff where the south road ends: players glide down, this stone takes them back
+	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
 } :: { WaystoneSite }
 
 -- Frontier lore barriers: the kingdom beyond each side of the play square (ids from Frontier.REGIONS).
