@@ -409,6 +409,7 @@ function Ambience.start()
 		for _, fxPart in realmParts do
 			fxPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 8, 0))
 		end
+		Skyline.cull(camera)
 
 		pending += frameDt
 		if pending < UPDATE_SECONDS then

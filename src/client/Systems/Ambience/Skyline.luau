@@ -7,7 +7,9 @@
 -- drawn as a mountain peak instead: two flanks meeting at the top of its outline, lit on the sun's side. The engine
 -- hazes the billboard like a far part. Where the engine does draw the real model (and its hill), they are nearer
 -- than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the copy is built from plain
--- Frames; a flank is a Frame cut along its diagonal by a hard-edged UIGradient.
+-- Frames; a flank is a Frame cut along its diagonal by a hard-edged UIGradient. A BillboardGui faces the screen, not
+-- the eye, so a copy far off to one side is drawn huge and can reach into view while its model is out of it: cull
+-- shows a copy only while its model is in view, and its hill only while the hill's outline is.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
@@ -70,6 +72,10 @@ type Impostor = {
 	hill: Slope,
 	snow: Slope,
 	right: Vector3, -- the view's right, to tell which flank faces the sun
+	far: boolean, -- far enough for the copy to match the model (update)
+	raised: boolean, -- it stands above eye level, so a hill is drawn under it (reshape)
+	hillCorners: { Vector3 }, -- where that hill's four corners would stand in the world
+	hillShown: boolean,
 	lastEye: Vector3?,
 	lastLight: Color3?,
 }
@@ -221,8 +227,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening, so no sky shows between it and the
 	-- farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
 	local raised = not impostor.floating and impostor.foot > eye.Y
-	showSlope(impostor.hill, raised)
-	showSlope(impostor.snow, raised and impostor.snowy)
+	impostor.raised = raised
 	if not raised then
 		return
 	end
@@ -234,7 +239,18 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	local middle = (left + right) / 2
 	local topHalf = (right - left) * HILL_TOP
 	local widen = (right - left) * (HILL_FOOT - HILL_TOP) / math.max(level - bottom, 0.05) -- half-width per unit down
-	placeSlope(impostor.hill, middle, bottom, base, topHalf, topHalf + widen * (base - bottom))
+	local baseHalf = topHalf + widen * (base - bottom)
+	placeSlope(impostor.hill, middle, bottom, base, topHalf, baseHalf)
+	-- where the hill's corners lie in the world, at the model's depth, for cull
+	local function at(u: number, v: number): Vector3
+		return view:PointToWorldSpace(Vector3.new((u - 0.5) / scale, (0.5 - v) / scale, -1) * distance)
+	end
+	impostor.hillCorners = {
+		at(middle - topHalf, bottom),
+		at(middle + topHalf, bottom),
+		at(middle - baseHalf, base),
+		at(middle + baseHalf, base),
+	}
 	local snowBottom = bottom + (level - bottom) * HILL_SNOW
 	placeSlope(impostor.snow, middle, bottom, snowBottom, topHalf, topHalf + widen * (snowBottom - bottom))
 end
@@ -360,7 +376,30 @@ local function add(model: Instance)
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
 		right = Vector3.xAxis,
+		far = false,
+		raised = false,
+		hillCorners = {},
+		hillShown = true, -- new frames start visible; the first cull hides them
 	}
+end
+
+-- Distances in studs, positive inside, from a point to the view's right, left, top and bottom planes. All four pass
+-- through the eye, so a point behind it is outside one of them.
+local function sides(view: CFrame, tanX: number, tanY: number, point: Vector3): (number, number, number, number)
+	local p = view:PointToObjectSpace(point)
+	local depth = -p.Z
+	local kx, ky = 1 / math.sqrt(1 + tanX * tanX), 1 / math.sqrt(1 + tanY * tanY)
+	return (depth * tanX - p.X) * kx, (depth * tanX + p.X) * kx, (depth * tanY - p.Y) * ky, (depth * tanY + p.Y) * ky
+end
+
+-- False only when every corner is outside one plane, so it never hides an outline that reaches into view.
+local function cornersInView(view: CFrame, tanX: number, tanY: number, corners: { Vector3 }): boolean
+	local right, left, top, bottom = -math.huge, -math.huge, -math.huge, -math.huge
+	for _, corner in corners do
+		local r, l, t, b = sides(view, tanX, tanY, corner)
+		right, left, top, bottom = math.max(right, r), math.max(left, l), math.max(top, t), math.max(bottom, b)
+	end
+	return math.min(right, left, top, bottom) > 0
 end
 
 function Skyline.start()
@@ -384,7 +423,7 @@ function Skyline.update(eye: Vector3, light: Color3)
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
 		local show = distance > impostor.radius * HIDE_RADII
-		impostor.gui.Enabled = show
+		impostor.far = show -- cull turns the copy on and off
 		if show then
 			-- The billboard covers exactly the model's bounding sphere as seen from the eye.
 			local far = distance + impostor.radius * BEHIND_RADII
@@ -423,6 +462,29 @@ function Skyline.update(eye: Vector3, light: Color3)
 				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
 				colourSlope(impostor.snow, SNOW_COLOUR, light, sunRight)
 			end
+		end
+	end
+end
+
+-- Called every frame, as the camera turns faster than update runs.
+function Skyline.cull(camera: Camera)
+	local view = camera.CFrame
+	local tanY = math.tan(math.rad(camera.FieldOfView) / 2) -- FieldOfView is vertical
+	local tanX = tanY * camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1)
+	for _, impostor in impostors do
+		local hill = impostor.far and impostor.raised and cornersInView(view, tanX, tanY, impostor.hillCorners)
+		local seen = hill
+		if impostor.far and not seen then
+			local right, left, top, bottom = sides(view, tanX, tanY, impostor.centre)
+			seen = math.min(right, left, top, bottom) > -impostor.radius -- its bounding sphere reaches into view
+		end
+		if impostor.gui.Enabled ~= seen then
+			impostor.gui.Enabled = seen
+		end
+		if impostor.hillShown ~= hill then
+			impostor.hillShown = hill
+			showSlope(impostor.hill, hill)
+			showSlope(impostor.snow, hill and impostor.snowy)
 		end
 	end
 end
