@@ -5,15 +5,16 @@ local LightingPresetConfig = {}
 LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the spawn vista)
 
 -- Meadow Overcast (docs/art-direction-research.md, reference look): a warm low sun rim-lights everything against
--- teal-slate shade under an olive-gold overcast; olive-gold mist near the ground fades to a teal horizon, so distant
--- ruins sink into it, while the 1,000-stud landmarks still read from spawn (thin density, low haze).
+-- teal-slate shade under a warm overcast; teal-grey mist near the ground fades to a deep teal horizon, so distant
+-- ruins sink into it, while the 1,000-stud landmarks still read from spawn as dark silhouettes.
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.2,
-		color = Color3.fromRGB(176, 164, 116), -- olive-gold overcast mist
-		decay = Color3.fromRGB(78, 108, 110), -- teal valley horizon
-		glare = 0.55,
-		haze = 1.2,
+		-- teal-grey aerial mist (2026-12-20): far ridges fade in layers and the landmarks stand as dark silhouettes
+		density = 0.28,
+		color = Color3.fromRGB(138, 146, 136),
+		decay = Color3.fromRGB(58, 92, 102), -- teal valley horizon
+		glare = 0.5,
+		haze = 2.25,
 	},
 	lighting = {
 		brightness = 2.6,
@@ -27,7 +28,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(250, 230, 186),
 	},
 	sunRays = { intensity = 0.28 },
-	sky = { cover = 0.62, cloudDensity = 0.68, cloudColor = Color3.fromRGB(214, 196, 140), motes = 22 },
+	-- heavy warm-grey overcast: the blue skybox shows only through gaps
+	sky = { cover = 0.78, cloudDensity = 0.7, cloudColor = Color3.fromRGB(200, 186, 150), motes = 22 },
 }
 
 return LightingPresetConfig

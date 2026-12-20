@@ -18,6 +18,7 @@ local LIGHT = 1.3 -- copy colour = part colour x outdoor ambient x this, close t
 local LIT = 1.15 -- a flank facing the sun
 local SHADOWED = 0.75 -- a flank facing away from it
 local PEAK_SPREAD = 1.4 -- a peak's flank runs this far out per unit down (about 35 degrees, like the terrain's slopes)
+-- a part's PeakSpread attribute overrides it: a crystal spike is far narrower than a mountain
 local HILL_COLOUR = Color3.fromRGB(78, 82, 88) -- the rock a raised landmark stands on
 local SNOW_COLOUR = Color3.fromRGB(235, 238, 242)
 local SNOW_LINE = 450 -- studs; a raised landmark whose foot is above this stands on snow (the Citadel, not Noctis)
@@ -44,6 +45,7 @@ type Piece = {
 	part: BasePart,
 	frames: { Frame }, -- one, or a peak's left and right flank
 	layer: number, -- a peak's Peak attribute (1 rock, 2 snow cap), 0 for any other part
+	spread: number, -- a peak's flank run per unit down
 }
 
 -- A trapezoid: a middle rectangle with a flank on each side.
@@ -184,7 +186,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	for _, piece in impostor.pieces do
 		local minU, minV, maxU, maxV = outline(piece.part, view, scale)
 		if #piece.frames == 2 then
-			local middle, spread = (minU + maxU) / 2, (maxV - minV) * PEAK_SPREAD
+			local middle, spread = (minU + maxU) / 2, (maxV - minV) * piece.spread
 			placeFlank(piece.frames[1], middle - spread, minV, middle, maxV, true)
 			placeFlank(piece.frames[2], middle, minV, middle + spread, maxV, false)
 		else
@@ -308,7 +310,13 @@ local function add(model: Instance)
 			for _, frame in frames do
 				frame.BackgroundTransparency = transparency
 			end
-			table.insert(pieces, { part = part, frames = frames, layer = layer :: number })
+			local spread = part:GetAttribute("PeakSpread")
+			table.insert(pieces, {
+				part = part,
+				frames = frames,
+				layer = layer :: number,
+				spread = if type(spread) == "number" then spread else PEAK_SPREAD,
+			})
 		end
 	end
 	anchor.Parent = workspace
