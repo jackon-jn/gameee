@@ -15,13 +15,13 @@ local HAZE_PERIOD = 0.25 -- seconds between haze updates
 local HAZE_SATURATION = -0.2 -- at the border
 local SIGN_DISTANCE = 400
 local SIGN_SIZE = Vector2.new(24, 8) -- studs
-local SIGN_LIFT = 6 -- studs above the top of the part
+local SIGN_LIFT = 6 -- studs above the top of the part, for a seal built without a SignAt spot
 local VEIL_SIZE = Vector3.new(300, 400, 4) -- studs; a local wall of tint that follows the player along the border,
 -- tall so its foot stays below the ground when the player looks down from a ridge
 local VEIL_TOP = 80 -- veil top above the higher of the root and the ground at the border, so a climb never buries it
 local VEIL_FADE = 66 -- studs at the top that fade out like fog
 local VEIL_SIDE_FADE = 0.2 -- share of the width at each end that fades out, so the sheet has no hard side edges
-local VEIL_BEHIND = 6 -- studs past the border, so it never shares a plane with a seal
+local VEIL_BEHIND = 14 -- studs past the border, beyond the 12-thick border wall, so it never shares a plane with one
 local VEIL_CLEAREST = 0.45 -- transparency when the player is at the border
 
 local function regionById(id: string): Rules.Region?
@@ -47,7 +47,10 @@ local function addSign(seal: Instance)
 	sign.AlwaysOnTop = false
 	sign.MaxDistance = SIGN_DISTANCE
 	sign.Size = UDim2.fromScale(SIGN_SIZE.X, SIGN_SIZE.Y) -- scale is studs on a BillboardGui
-	sign.StudsOffset = Vector3.new(0, seal.Size.Y / 2 + SIGN_LIFT, 0)
+	local at = seal:GetAttribute("SignAt") -- WorldBarriers: on the ground in front of the wall
+	sign.StudsOffsetWorldSpace = if typeof(at) == "Vector3"
+		then at - seal.Position
+		else Vector3.new(0, seal.Size.Y / 2 + SIGN_LIFT, 0)
 	sign.ResetOnSpawn = false
 	local top = Theme.label(sign, "COMING SOON", {
 		size = 40,

@@ -2,7 +2,8 @@
 -- Far landmarks on low graphics quality: low quality levels stop drawing far parts and far terrain, so each
 -- Skyline-tagged model (Persistent, so the client always has it) gets a flat copy in a BillboardGui behind it: one
 -- Frame per part at that part's outline as seen from the camera (round for a ball), plus a hill under the model when
--- it stands above eye level, snow-capped above the snow line. A part with a Peak attribute (the far-ridge slabs) is
+-- it stands above eye level (not under one with a true SkylineFloating attribute, the Book Tower's cloud),
+-- snow-capped above the snow line. A part with a Peak attribute (the far-ridge slabs) is
 -- drawn as a mountain peak instead: two flanks meeting at the top of its outline, lit on the sun's side. The engine
 -- hazes the billboard like a far part. Where the engine does draw the real model (and its hill), they are nearer
 -- than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the copy is built from plain
@@ -46,6 +47,7 @@ type Piece = {
 	frames: { Frame }, -- one, or a peak's left and right flank
 	layer: number, -- a peak's Peak attribute (1 rock, 2 snow cap), 0 for any other part
 	spread: number, -- a peak's flank run per unit down
+	round: boolean, -- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium)
 }
 
 -- A trapezoid: a middle rectangle with a flank on each side.
@@ -60,6 +62,7 @@ type Impostor = {
 	radius: number,
 	foot: number, -- world height of the model's lowest point
 	snowy: boolean,
+	floating: boolean, -- nothing holds it up, so no hill is drawn under it
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
@@ -126,6 +129,25 @@ local function outline(part: BasePart, view: CFrame, scale: number): (number, nu
 	return minU, minV, maxU, maxV
 end
 
+-- The box round the screen ellipse of a ball or sphere-meshed part. A box of its 8 corners would overshoot a turned
+-- ellipsoid by up to 1.4x, a rim of copy round the real billows. Seen from far enough, the projection is nearly parallel.
+local function ellipseOutline(part: BasePart, view: CFrame, scale: number): (number, number, number, number)
+	local half = drawnSize(part) / 2
+	local cf = part.CFrame
+	local function extent(direction: Vector3): number
+		return math.sqrt(
+			(half.X * cf.RightVector:Dot(direction)) ^ 2
+				+ (half.Y * cf.UpVector:Dot(direction)) ^ 2
+				+ (half.Z * cf.LookVector:Dot(direction)) ^ 2
+		)
+	end
+	local point = view:PointToObjectSpace(part.Position)
+	local depth = -point.Z
+	local u, v = 0.5 + scale * point.X / depth, 0.5 - scale * point.Y / depth
+	local du, dv = scale * extent(view.RightVector) / depth, scale * extent(view.UpVector) / depth
+	return u - du, v - dv, u + du, v + dv
+end
+
 local function place(frame: Frame, minU: number, minV: number, maxU: number, maxV: number)
 	frame.Position = UDim2.fromScale(minU, minV)
 	frame.Size = UDim2.fromScale(maxU - minU, maxV - minV)
@@ -184,7 +206,8 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	end
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
 	for _, piece in impostor.pieces do
-		local minU, minV, maxU, maxV = outline(piece.part, view, scale)
+		local shape: typeof(outline) = if piece.round then ellipseOutline else outline
+		local minU, minV, maxU, maxV = shape(piece.part, view, scale)
 		if #piece.frames == 2 then
 			local middle, spread = (minU + maxU) / 2, (maxV - minV) * piece.spread
 			placeFlank(piece.frames[1], middle - spread, minV, middle, maxV, true)
@@ -197,7 +220,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	end
 	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening, so no sky shows between it and the
 	-- farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
-	local raised = impostor.foot > eye.Y
+	local raised = not impostor.floating and impostor.foot > eye.Y
 	showSlope(impostor.hill, raised)
 	showSlope(impostor.snow, raised and impostor.snowy)
 	if not raised then
@@ -291,6 +314,7 @@ local function add(model: Instance)
 				else part.Transparency
 			local layer = part:GetAttribute("Peak")
 			local frames
+			local round = false
 			if type(layer) == "number" then
 				frames = { newFlank(gui, 3), newFlank(gui, 3) } -- layered in reshape
 				peaked = true
@@ -302,6 +326,7 @@ local function add(model: Instance)
 					part:IsA("Part") and part.Shape == Enum.PartType.Ball
 					or mesh and mesh.MeshType == Enum.MeshType.Sphere
 				then
+					round = true
 					local corner = Instance.new("UICorner")
 					corner.CornerRadius = UDim.new(0.5, 0)
 					corner.Parent = frames[1]
@@ -316,6 +341,7 @@ local function add(model: Instance)
 				frames = frames,
 				layer = layer :: number,
 				spread = if type(spread) == "number" then spread else PEAK_SPREAD,
+				round = round,
 			})
 		end
 	end
@@ -326,6 +352,7 @@ local function add(model: Instance)
 		radius = size.Magnitude / 2,
 		foot = foot,
 		snowy = foot > SNOW_LINE,
+		floating = model:GetAttribute("SkylineFloating") == true,
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,

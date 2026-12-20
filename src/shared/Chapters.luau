@@ -7,8 +7,9 @@ export type Chapter = { title: string, goal: string, prefix: string, need: numbe
 
 local Chapters = {}
 
--- The four realms whose seals count for chapter 6 (Frontier region ids).
-Chapters.KINGDOM_SEALS = { "seal:solarian", "seal:sylvana", "seal:draconic", "seal:noctis" }
+-- The seals that count for chapter 6 (Frontier region ids): in Week 1 every mythic realm is open and only the
+-- cyber east is sealed, so the last chapter walks the player to the unwritten edge before the prophecy.
+Chapters.SEALS = { "seal:cyber" }
 
 Chapters.LIST = {
 	{ title = "The Beginning", goal = "Finish the tale of the Sanctuary", prefix = "story:", need = #StoryQuest.STEPS },
@@ -17,11 +18,11 @@ Chapters.LIST = {
 	{ title = "Shard of Oryndal", goal = "Fell the Dawn Giant", prefix = "boss:", need = 1 },
 	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3 },
 	{
-		title = "Sealed Borders",
-		goal = "Reach the 4 kingdom seals",
+		title = "The Unwritten Edge",
+		goal = "Find where the story stops, in the east",
 		prefix = "seal:",
-		need = 4,
-		only = Chapters.KINGDOM_SEALS,
+		need = 1,
+		only = Chapters.SEALS,
 	},
 } :: { Chapter }
 

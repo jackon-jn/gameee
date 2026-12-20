@@ -29,21 +29,21 @@ return function()
 	assert(Frontier.isOpen(region("meadows"), 1), "meadows open in week 1")
 	assert(not Frontier.isOpen(region("cyber"), 1), "cyber locked in week 1")
 	assert(Frontier.isOpen(region("cyber"), 2), "cyber open in week 2")
-	assert(not Frontier.isOpen(region("noctis"), 99), "noctis never opens")
-	assert(
-		Frontier.isOpen(region("astral"), 1) and Frontier.isOpen(region("sea"), 1),
-		"the south coast opens in week 1"
-	)
-	assert(not Frontier.isOpen(region("harbour"), 1), "the harbour beside it stays sealed")
+	for _, candidate in Frontier.REGIONS do
+		if candidate.id ~= "cyber" then
+			assert(Frontier.isOpen(candidate, 1), `{candidate.id} (mythic) open in week 1`)
+		end
+	end
 
-	-- with the south open, the nearest sealed border from the spawn is the noctis one, west: |s| / 2 from the origin
+	-- only the cyber east is sealed in week 1: from the spawn its border is |seed| / 2 east (x 2100)
 	local distance, locked = Frontier.lockedEdge(0, 0, 1)
-	assert(math.abs(distance - math.sqrt(3700 ^ 2 + 300 ^ 2) / 2) < 1, "edge from the spawn")
-	assert(locked ~= nil and locked.id == "noctis", "edge names the noctis region")
+	assert(math.abs(distance - 4200 / 2) < 1, "edge from the spawn")
+	assert(locked ~= nil and locked.id == "cyber", "edge names the cyber region")
 	local beach = Frontier.lockedEdge(-300, 3832, 1)
 	assert(beach > Frontier.WARN_DISTANCE, "the beach waystone stands clear of the sealed haze")
-	local inside, insideRegion = Frontier.lockedEdge(2150, -2150, 1)
-	assert(inside == 0 and insideRegion ~= nil and insideRegion.id == "solarian", "inside solarian is 0")
+	local inside, insideRegion = Frontier.lockedEdge(3900, 0, 1)
+	assert(inside == 0 and insideRegion ~= nil and insideRegion.id == "cyber", "inside cyber is 0")
+	assert(Frontier.lockedEdge(0, 0, 2) == math.huge, "nothing is sealed once cyber opens")
 
 	local seen: { [string]: boolean } = {}
 	for _, candidate in Frontier.REGIONS do

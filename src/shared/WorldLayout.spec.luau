@@ -1,6 +1,6 @@
 --!strict
 -- Headless spec for the open-world layout (`lune run test`): everything stands inside the play square, build pads do
--- not overlap, each kingdom landmark lies in its own sealed Frontier region and the early ring stays in the meadows.
+-- not overlap, each kingdom landmark lies in its own (week 1 open) Frontier region and the early ring stays in the meadows.
 local W = require(script.Parent.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
 
@@ -24,7 +24,7 @@ return function()
 		end
 	end
 
-	-- each kingdom landmark (its whole footprint) in its own region, sealed in week 1
+	-- each kingdom landmark (its whole footprint) in its own region, open in week 1 (only the cyber east is sealed)
 	local kingdomOf = {
 		Castle = "solarian",
 		GreatWaterfall = "solarian",
@@ -40,7 +40,7 @@ return function()
 			local edge = f.c + Vector2.new(math.cos(a * math.pi / 8), math.sin(a * math.pi / 8)) * f.r
 			assert(regionId(f.c) == want and regionId(edge) == want, `landmark {f.id} lies in {want}`)
 		end
-		assert(not Frontier.isOpen(Frontier.regionAt(f.c.X, f.c.Y), 1), `{f.id} is sealed in week 1`)
+		assert(Frontier.isOpen(Frontier.regionAt(f.c.X, f.c.Y), 1), `{f.id} is open in week 1`)
 	end
 
 	-- the early ring and the Golem's loop stay in the open meadows
