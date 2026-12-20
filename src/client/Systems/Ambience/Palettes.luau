@@ -146,7 +146,7 @@ local KEYS: { { t: number, look: Look } } = {
 		t = 9.5,
 		look = {
 			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
-			-- day (2026-12-20), so ridges fade in layers and the blue skybox shows only through gaps
+			-- day (2026-12-20), so ridges fade in layers; near-closed cover keeps the blue skybox hidden
 			ambient = c(84, 86, 98),
 			outdoor = c(126, 124, 130),
 			brightness = 2.4,
@@ -159,8 +159,8 @@ local KEYS: { { t: number, look: Look } } = {
 			tint = c(252, 244, 230),
 			saturation = 0,
 			contrast = 0.12,
-			cover = 0.72,
-			cloudDensity = 0.7,
+			cover = 0.84,
+			cloudDensity = 0.75,
 			cloudColor = c(236, 232, 222),
 			rays = 0.1,
 			motes = 6,
@@ -170,7 +170,7 @@ local KEYS: { { t: number, look: Look } } = {
 		t = 15.5,
 		look = {
 			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
-			-- day (2026-12-20), so ridges fade in layers and the blue skybox shows only through gaps
+			-- day (2026-12-20), so ridges fade in layers; near-closed cover keeps the blue skybox hidden
 			ambient = c(84, 86, 98),
 			outdoor = c(126, 124, 130),
 			brightness = 2.4,
@@ -183,8 +183,8 @@ local KEYS: { { t: number, look: Look } } = {
 			tint = c(252, 244, 230),
 			saturation = 0,
 			contrast = 0.12,
-			cover = 0.72,
-			cloudDensity = 0.7,
+			cover = 0.84,
+			cloudDensity = 0.75,
 			cloudColor = c(236, 232, 222),
 			rays = 0.1,
 			motes = 6,
@@ -259,8 +259,8 @@ Palettes.OVERLAYS = {
 		cloudDark = 0.35,
 	},
 	Fog = {
-		cover = 0.7,
-		cloudDensity = 0.6,
+		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
+		cloudDensity = 0.8,
 		density = 0.6,
 		haze = 3,
 		brightness = 0.7,

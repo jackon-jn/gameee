@@ -1,22 +1,27 @@
 --!strict
 -- A waystone at every WorldLayout.WAYSTONES site except the hub's own: marble base, the hero rune obelisk, glow orb,
 -- and a campfire at the Dawn Meadow camp. A hidden part in the obelisk is the tagged part (tag Waystone; attributes
--- WaystoneId, Label, Landing, Layer) the Waystones system reads.
+-- WaystoneId, Label, Landing, Layer) the Waystones system reads. With an id (MapBuilder("WorldWaystones", "SouthShore"))
+-- only that stone is (re)built, so stones later passes dressed or copied (vista_hook's Meadowgate) are kept.
 local HK = require(script.Parent.HubHeroKit)
 local P = require(script.Parent.HubParts)
 
-return function(Kit: any): string
+return function(Kit: any, only: string?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
 	local area = Kit.area("OpenWorld", "jackon-jn")
-	local old = area:FindFirstChild("Waystones")
+	local old = if only then nil else area:FindFirstChild("Waystones")
 	if old then
 		old:Destroy()
 	end
 	local folder = Kit.folder(area, "Waystones")
 	local n = 0
 	for _, site in W.WAYSTONES do
-		if site.id ~= "Hub" then
+		local stale = if only == site.id then folder:FindFirstChild(site.id) else nil
+		if stale then
+			stale:Destroy()
+		end
+		if site.id ~= "Hub" and (only == nil or only == site.id) then
 			n += 1
 			local x, z = site.at.X, site.at.Y
 			local y = if site.layer == "Underground" then W.UNDER.starlightAbyss.floorY + 1.5 else (H.sample(x, z))

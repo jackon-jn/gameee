@@ -73,7 +73,7 @@ Frontier.REGIONS = {
 		id = "astral",
 		name = "Astral & Abyssal Enclave",
 		seed = { x = -400, z = 2900 },
-		opensWeek = nil,
+		opensWeek = 1, -- the south coast: walk the Astral land to the cliff, glide to the beach
 		tint = Color3.fromRGB(190, 140, 255),
 		line = "The rift has not opened.",
 	},
@@ -89,7 +89,7 @@ Frontier.REGIONS = {
 		id = "sea",
 		name = "The Southern Sea",
 		seed = { x = 0, z = 4200 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(120, 170, 210),
 		line = "The sea is not yet written.",
 	},

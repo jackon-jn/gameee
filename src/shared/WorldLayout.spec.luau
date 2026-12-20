@@ -43,7 +43,7 @@ return function()
 		assert(not Frontier.isOpen(Frontier.regionAt(f.c.X, f.c.Y), 1), `{f.id} is sealed in week 1`)
 	end
 
-	-- the early ring, the Golem's loop and the mini-bosses' homes stay in the open meadows
+	-- the early ring and the Golem's loop stay in the open meadows
 	local P = W.POI
 	for _, id in
 		{
@@ -66,8 +66,26 @@ return function()
 	for i, p in W.GOLEM.circuit do
 		assert(regionId(p) == "meadows", `Golem circuit point {i} in the meadows`)
 	end
+	local villages = { Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }
 	for _, boss in W.MINIBOSSES do
-		assert(regionId(boss.home) == "meadows", `{boss.id} home in the meadows`)
+		local home = Frontier.regionAt(boss.home.X, boss.home.Y)
+		assert(Frontier.isOpen(home, Frontier.CURRENT_WEEK), `{boss.id} home in an open region`)
+		-- the whole roam stays in open land, so the Frontier pullback never fires mid-fight
+		local edge = Frontier.lockedEdge(boss.home.X, boss.home.Y, Frontier.CURRENT_WEEK)
+		assert(edge >= boss.roam, `{boss.id} roam crosses a sealed border ({math.floor(edge)} studs)`)
+		for _, stone in W.WAYSTONES do
+			local d = (stone.at - boss.home).Magnitude
+			assert(d >= 600, `waystone {stone.id} {math.floor(d)} studs from {boss.id}`)
+		end
+		-- the boss never roams into a village, and the village edge stays out of the lair cue (Ambience LAIR_FAR 400)
+		for _, z in W.ZONES do
+			if villages[z.id] then
+				local dx = math.max(z.min.X - boss.home.X, 0, boss.home.X - z.max.X)
+				local dz = math.max(z.min.Z - boss.home.Y, 0, boss.home.Y - z.max.Z)
+				local gap = math.sqrt(dx * dx + dz * dz)
+				assert(gap >= math.max(boss.roam + 40, 400), `{boss.id} home {math.floor(gap)} studs from {z.id}`)
+			end
+		end
 	end
 
 	-- each realm zone lies inside its kingdom's region (all four corners), and zone ids are unique
