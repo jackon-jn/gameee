@@ -241,15 +241,15 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	local widen = (right - left) * (HILL_FOOT - HILL_TOP) / math.max(level - bottom, 0.05) -- half-width per unit down
 	local baseHalf = topHalf + widen * (base - bottom)
 	placeSlope(impostor.hill, middle, bottom, base, topHalf, baseHalf)
-	-- where the hill's corners lie in the world, at the model's depth, for cull
+	-- where the hill's corners lie in the world, at the model's depth, in outline order, for cull
 	local function at(u: number, v: number): Vector3
 		return view:PointToWorldSpace(Vector3.new((u - 0.5) / scale, (0.5 - v) / scale, -1) * distance)
 	end
 	impostor.hillCorners = {
 		at(middle - topHalf, bottom),
 		at(middle + topHalf, bottom),
-		at(middle - baseHalf, base),
 		at(middle + baseHalf, base),
+		at(middle - baseHalf, base),
 	}
 	local snowBottom = bottom + (level - bottom) * HILL_SNOW
 	placeSlope(impostor.snow, middle, bottom, snowBottom, topHalf, topHalf + widen * (snowBottom - bottom))
@@ -392,14 +392,39 @@ local function sides(view: CFrame, tanX: number, tanY: number, point: Vector3): 
 	return (depth * tanX - p.X) * kx, (depth * tanX + p.X) * kx, (depth * tanY - p.Y) * ky, (depth * tanY + p.Y) * ky
 end
 
--- False only when every corner is outside one plane, so it never hides an outline that reaches into view.
-local function cornersInView(view: CFrame, tanX: number, tanY: number, corners: { Vector3 }): boolean
-	local right, left, top, bottom = -math.huge, -math.huge, -math.huge, -math.huge
-	for _, corner in corners do
-		local r, l, t, b = sides(view, tanX, tanY, corner)
-		right, left, top, bottom = math.max(right, r), math.max(left, l), math.max(top, t), math.max(bottom, b)
+-- Whether a flat convex outline (corners in order) reaches into view: it is clipped against the four planes in turn,
+-- as a hill's outline spans so wide that some corner is inside each plane while none is in view.
+local function outlineInView(view: CFrame, tanX: number, tanY: number, corners: { Vector3 }): boolean
+	local polygon = {}
+	for index, corner in corners do
+		polygon[index] = view:PointToObjectSpace(corner)
 	end
-	return math.min(right, left, top, bottom) > 0
+	for plane = 1, 4 do
+		local function inside(p: Vector3): number -- unnormalised distance, positive inside
+			local depth = -p.Z
+			return if plane == 1
+				then depth * tanX - p.X
+				elseif plane == 2 then depth * tanX + p.X
+				elseif plane == 3 then depth * tanY - p.Y
+				else depth * tanY + p.Y
+		end
+		local kept = {}
+		for index, a in polygon do
+			local b = polygon[index % #polygon + 1]
+			local da, db = inside(a), inside(b)
+			if da >= 0 then
+				table.insert(kept, a)
+			end
+			if (da >= 0) ~= (db >= 0) then
+				table.insert(kept, a:Lerp(b, da / (da - db)))
+			end
+		end
+		if #kept == 0 then
+			return false
+		end
+		polygon = kept
+	end
+	return true
 end
 
 function Skyline.start()
@@ -472,7 +497,9 @@ function Skyline.cull(camera: Camera)
 	local tanY = math.tan(math.rad(camera.FieldOfView) / 2) -- FieldOfView is vertical
 	local tanX = tanY * camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1)
 	for _, impostor in impostors do
-		local hill = impostor.far and impostor.raised and cornersInView(view, tanX, tanY, impostor.hillCorners)
+		local hill = impostor.far and impostor.raised and outlineInView(view, tanX, tanY, impostor.hillCorners)
+		-- shortcut: with only the hill in view the whole copy shows, its pieces just outside the screen's top edge;
+		-- hide the piece frames too if a stretched peak is ever seen there.
 		local seen = hill
 		if impostor.far and not seen then
 			local right, left, top, bottom = sides(view, tanX, tanY, impostor.centre)
