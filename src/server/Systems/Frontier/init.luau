@@ -14,10 +14,12 @@ local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local SEAL_GROUP = "FrontierSeal"
 local DEV_GROUP = "DevCharacter"
 local RESPAWN_LIFT = 3 -- studs above the last good spot
+local TOUCH = 10 -- flat studs from a locked border at which a root stands against its wall (half 12 thick + the root)
 local FALLBACK_SPAWN = Vector3.new(0, 24, 19) -- the hub lawn by the gazebo, used only if the hub waystone is missing
 
 local lastGood: { [Player]: CFrame } = {}
 local lastBlockedAt: { [Player]: number } = {}
+local atWall: { [Player]: boolean } = {} -- touching a locked border wall since the last check
 
 local function debugOpen(): boolean
 	return RunService:IsStudio() and workspace:GetAttribute("DebugFrontierOpen") == true -- a saved attribute never opens live servers
@@ -107,6 +109,17 @@ end
 local Frontier = {}
 Frontier.onBlocked = nil :: ((Player, string, string) -> ())?
 
+local function blocked(player: Player, region: Rules.Region)
+	local now = os.clock()
+	if now - (lastBlockedAt[player] or -math.huge) >= Rules.BLOCKED_COOLDOWN then
+		lastBlockedAt[player] = now
+		Net.fire("Frontier.Blocked", player, region.id)
+		if Frontier.onBlocked then
+			Frontier.onBlocked(player, region.id, region.name)
+		end
+	end
+end
+
 local function check(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -121,8 +134,19 @@ local function check(player: Player)
 		return
 	end
 	local region = Rules.regionAt(root.Position.X, root.Position.Z)
-	if debugOpen() or Rules.isOpen(region, Rules.CURRENT_WEEK) then
+	if debugOpen() then
 		lastGood[player] = root.CFrame
+		return
+	end
+	if Rules.isOpen(region, Rules.CURRENT_WEEK) then
+		lastGood[player] = root.CFrame
+		-- the walls stand on the border itself, so a walker never crosses it: touching the wall counts as blocked
+		local distance, near = Rules.lockedEdge(root.Position.X, root.Position.Z, Rules.CURRENT_WEEK)
+		local touching = near ~= nil and distance <= TOUCH
+		if touching and not atWall[player] and near then
+			blocked(player, near) -- once per walk up to the wall, not every cooldown while leaning on it
+		end
+		atWall[player] = touching
 		return
 	end
 	local back = lastGood[player]
@@ -130,14 +154,7 @@ local function check(player: Player)
 	local target = if back then back + lift else CFrame.new(hubSpawn() + lift)
 	character:PivotTo(target)
 	root.AssemblyLinearVelocity = Vector3.zero
-	local now = os.clock()
-	if now - (lastBlockedAt[player] or -math.huge) >= Rules.BLOCKED_COOLDOWN then
-		lastBlockedAt[player] = now
-		Net.fire("Frontier.Blocked", player, region.id)
-		if Frontier.onBlocked then
-			Frontier.onBlocked(player, region.id, region.name)
-		end
-	end
+	blocked(player, region)
 end
 
 -- True when progress may be credited at this spot: an open region, a developer who bypasses the seals, or the Studio
@@ -175,6 +192,7 @@ function Frontier.start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastGood[player] = nil
 		lastBlockedAt[player] = nil
+		atWall[player] = nil
 	end)
 
 	while true do

@@ -2,6 +2,7 @@
 -- Headless spec for IslandCatalog (`lune run test`).
 local C = require(script.Parent.IslandCatalog)
 local W = require(script.Parent.WorldLayout)
+local H = require(script.Parent.HubLayout)
 
 return function()
 	assert(#C.ORDER == 10, "ten pieces")
@@ -22,6 +23,7 @@ return function()
 		local x, y, z = C.slotOrigin(i)
 		assert(math.abs(x) <= W.PLAY_HALF and math.abs(z) <= W.PLAY_HALF and y == C.SLOT.y, "slot in the play square")
 		assert((Vector2.new(x, z) - W.POI.worldTree).Magnitude > 1000, "clear of the World Tree")
+		assert((Vector2.new(x, z) - H.BOOK_TOWER.c).Magnitude > C.TOWER_CLEAR, "clear of the Book Tower's cloud")
 		assert(not used[`{x},{z}`], "slots are unique")
 		used[`{x},{z}`] = true
 	end

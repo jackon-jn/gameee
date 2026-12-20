@@ -12,8 +12,10 @@ local ARCHES = {
 -- the viaduct's near end and its axis (WorldVista builds it); the statues stand either side, facing the spawn
 local BRIDGE_END, BRIDGE_DIR = Vector3.new(597, 0, 587), Vector3.new(0.766, 0, 0.643)
 local STATUE_SIDE = 34 -- studs from the bridge's centre line; the deck is 32 wide
-local STATUE_SCALE = 2.2 -- about 105 studs tall, so the heads clear the village roofs from the spawn 800 studs away
+local STATUE_SCALE = 2.2 -- plinth scale
+local GUARDIAN_SCALE = 2.35 -- the 37-stud kit knight at this scale tops out near 105, so the heads clear the village roofs from the spawn 800 studs away
 local HALF_SPAN = 9 -- studs from an arch's centre to each pier's centre
+local HK = require(script.Parent.HubHeroKit)
 
 return function(Kit: any): string
 	local area = Kit.area("SpawnHub", "jackon-jn")
@@ -91,21 +93,13 @@ return function(Kit: any): string
 		end
 		Kit.part(model, "Plinth", v(14, 7, 14), at(0, 3.5, 0), "DarkAshlar")
 		Kit.part(model, "PlinthTrim", v(15, 1.2, 15), at(0, 7.6, 0), "HGold", false)
-		for arm = -1, 1, 2 do
-			Kit.part(model, "Leg", v(3.6, 16, 4.2), at(arm * 2.4, 16.2, 0), "Marble", false)
-			Kit.ball(model, "Pauldron", (at(arm * 5.6, 37.5, 0)).Position, 5.5 * k, "Marble", false)
-			local shoulder, hand = at(arm * 4.6, 36, -1).Position, at(arm * 1.2, 33.5, -6).Position
-			local armSize = v(2.8, 3, (hand - shoulder).Magnitude / k + 1.5)
-			Kit.part(model, "Arm", armSize, CFrame.lookAt((shoulder + hand) / 2, hand), "Marble", false)
+		-- the Blender knight from the Book Tower entrance, greatsword point down, stood on the trim and facing the spawn
+		local figure = HK.place("HubGuardian", model, at(0, 8.2, 0), Vector3.one * GUARDIAN_SCALE, "Figure")
+		for _, p in figure:GetChildren() do
+			if p:IsA("BasePart") then
+				p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
+			end
 		end
-		Kit.part(model, "Torso", v(10, 14, 6), at(0, 31, 0), "Marble", false)
-		Kit.part(model, "Tabard", v(6.5, 13, 0.6), at(0, 27, -3.2), "HGold", false)
-		Kit.column(model, "Helm", (at(0, 38, 0)).Position, 7 * k, 5.6 * k, "Iron", false)
-		Kit.part(model, "Crest", v(0.8, 3, 5), at(0, 46, 0), "HGold", false)
-		-- the greatsword stands point down before the knight, both hands on the pommel
-		Kit.part(model, "Blade", v(1.4, 22, 3.2), at(0, 19, -6), "Iron", false)
-		Kit.part(model, "Guard", v(9, 1.3, 1.8), at(0, 30.5, -6), "HGold", false)
-		Kit.part(model, "Grip", v(1.4, 5, 1.4), at(0, 33.6, -6), "Wood", false)
 		table.insert(out, `{model.Name} ({math.round(cf.X)},{math.round(y)},{math.round(cf.Z)})`)
 	end
 	return "WorldSpawnFrame: " .. table.concat(out, ", ")

@@ -1,5 +1,6 @@
 --!strict
 -- Frontier regions: Voronoi cells around seed points, which week each opens, and the distance to a locked border (docs/MVP-SPEC.md, Frontier).
+-- Week 1 (2026-12-20): every mythic region is open; only the cyber east stays sealed until Week 2.
 local Frontier = {}
 
 Frontier.CURRENT_WEEK = 1
@@ -33,7 +34,7 @@ Frontier.REGIONS = {
 		id = "solarian",
 		name = "Solarian Sanctum",
 		seed = { x = 2700, z = -2700 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(255, 226, 150),
 		line = "The sun-sealed pass is still unwritten.",
 	},
@@ -41,7 +42,7 @@ Frontier.REGIONS = {
 		id = "sylvana",
 		name = "Sylvana Concordat",
 		seed = { x = 2900, z = 2600 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(150, 230, 160),
 		line = "The World Tree's roots hold the way shut.",
 	},
@@ -49,7 +50,7 @@ Frontier.REGIONS = {
 		id = "draconic",
 		name = "Draconic Hegemony",
 		seed = { x = -2700, z = -2700 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(255, 140, 90),
 		line = "The bridge over the fire has fallen.",
 	},
@@ -65,7 +66,7 @@ Frontier.REGIONS = {
 		id = "noctis",
 		name = "Noctis Dominion",
 		seed = { x = -3700, z = 300 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(170, 120, 230),
 		line = "Twilight will not let you pass. Not yet.",
 	},
@@ -81,7 +82,7 @@ Frontier.REGIONS = {
 		id = "harbour",
 		name = "Harbour Reach",
 		seed = { x = -2900, z = 2900 },
-		opensWeek = nil,
+		opensWeek = 1,
 		tint = Color3.fromRGB(150, 200, 230),
 		line = "The harbour road waits for its chapter.",
 	},

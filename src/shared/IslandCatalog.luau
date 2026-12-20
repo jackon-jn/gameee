@@ -4,6 +4,8 @@
 -- Coordinates: a piece sits on grid cell (x, z) (its lowest-x, lowest-z cell), cells are CELL studs wide, island
 -- origin = the centre of the island's top surface. `rot` is 0-3 quarter turns; `level` stacks LEVEL_H studs apart.
 
+local HubLayout = require(script.Parent.HubLayout)
+
 export type Part = {
 	shape: string, -- "Block" | "Wedge" | "Ball"
 	size: { number },
@@ -34,7 +36,7 @@ C.MAX_PIECES = 300
 C.REFUND = 0.5 -- share of the cost returned when a piece is removed
 C.FLOOR_THICK = 1
 
-C.SLOT = { x0 = -3300, z0 = 900, y = 4000, spacing = 1000, cols = 7, rows = 4 }
+C.SLOT = { x0 = -3300, z0 = 900, y = 4000, spacing = 1000, cols = 7, rows = 5 } -- 5 rows: 31 slots after the tower skip
 C.PLATFORM = 104 -- stud width of the island body (the grid plus a 4 stud rim)
 C.LANDING = { 0, 3, -36 } -- where arrivals stand, relative to the origin
 C.PORTAL = { 0, 0, -50 } -- the return portal, relative to the origin
@@ -165,14 +167,26 @@ C.PIECES = {
 
 C.ORDER = { "Floor", "StoneFloor", "Wall", "Fence", "Stairs", "Lamp", "Tree", "Bench", "Crate", "ShopCounter" }
 
--- Origin of island slot `index` (1-based): flat position and Y.
-function C.slotOrigin(index: number): (number, number, number)
-	local s = C.SLOT
-	local i = index - 1
-	return s.x0 + (i % s.cols) * s.spacing, s.y, s.z0 - math.floor(i / s.cols) * s.spacing
+-- The slot grid minus its cells near the Book Tower, whose cloud fills y 1,716 to 5,691 out to about 1,120 studs from
+-- the tower's centre line (tools/world/tower_rise.luau): no island sits inside or just under it.
+C.TOWER_CLEAR = 1150
+local origins: { { number } } = {}
+for i = 0, C.SLOT.cols * C.SLOT.rows - 1 do
+	local x = C.SLOT.x0 + (i % C.SLOT.cols) * C.SLOT.spacing
+	local z = C.SLOT.z0 - math.floor(i / C.SLOT.cols) * C.SLOT.spacing
+	local dx, dz = x - HubLayout.BOOK_TOWER.c.X, z - HubLayout.BOOK_TOWER.c.Y
+	if dx * dx + dz * dz > C.TOWER_CLEAR * C.TOWER_CLEAR then
+		table.insert(origins, { x, C.SLOT.y, z })
+	end
 end
 
-C.SLOTS = C.SLOT.cols * C.SLOT.rows
+-- Origin of island slot `index` (1-based): flat position and Y.
+function C.slotOrigin(index: number): (number, number, number)
+	local o = origins[index]
+	return o[1], o[2], o[3]
+end
+
+C.SLOTS = #origins
 
 local function whole(n: any): boolean
 	return type(n) == "number" and n == n and n % 1 == 0

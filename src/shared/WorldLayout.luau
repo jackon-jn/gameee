@@ -10,7 +10,7 @@ local V3 = Vector3.new
 local W = {}
 
 W.HALF = 4096
-W.PLAY_HALF = 3700 -- FrontierSeal lore barriers stand on this square; the seal mountains rise beyond it
+W.PLAY_HALF = 3700 -- the play square; the seal mountains rise beyond it
 W.UNDER_Y = -600
 W.DAWN_MEADOW_R = 1000 -- beginner safe meadow around the hub; the Golem never enters it
 W.SEA_Y = -8 -- sea level: terrain water on the coast band past the seals, the client ocean (Seascape) beyond HALF
@@ -318,8 +318,5 @@ W.WAYSTONES = {
 	-- on the sand under the south cliff, past the Astral forest: players glide down, this stone takes them back
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
 } :: { WaystoneSite }
-
--- Frontier lore barriers: the kingdom beyond each side of the play square (ids from Frontier.REGIONS).
-W.FRONTIER = { north = "solarian", east = "cyber", south = "sea", west = "noctis" }
 
 return W

@@ -14,7 +14,7 @@ return function()
 	for _, id in { "seal:solarian", "seal:astral", "seal:cyber", "seal:harbour" } do
 		table.insert(entries, { id = id })
 	end
-	assert(Chapters.tally(entries)[6] == 1, "only the four kingdom seals count")
+	assert(Chapters.tally(entries)[6] == 1, "only the cyber seal counts")
 	for _, id in { "way:A", "way:B", "way:C", "way:D", "way:E" } do
 		table.insert(entries, { id = id })
 	end
