@@ -43,7 +43,7 @@ return function()
 		assert(not Frontier.isOpen(Frontier.regionAt(f.c.X, f.c.Y), 1), `{f.id} is sealed in week 1`)
 	end
 
-	-- the early ring, the Golem's loop and the mini-bosses' homes stay in the open meadows
+	-- the early ring and the Golem's loop stay in the open meadows
 	local P = W.POI
 	for _, id in
 		{
@@ -70,6 +70,13 @@ return function()
 	for _, boss in W.MINIBOSSES do
 		local home = Frontier.regionAt(boss.home.X, boss.home.Y)
 		assert(Frontier.isOpen(home, Frontier.CURRENT_WEEK), `{boss.id} home in an open region`)
+		-- the whole roam stays in open land, so the Frontier pullback never fires mid-fight
+		local edge = Frontier.lockedEdge(boss.home.X, boss.home.Y, Frontier.CURRENT_WEEK)
+		assert(edge >= boss.roam, `{boss.id} roam crosses a sealed border ({math.floor(edge)} studs)`)
+		for _, stone in W.WAYSTONES do
+			local d = (stone.at - boss.home).Magnitude
+			assert(d >= 600, `waystone {stone.id} {math.floor(d)} studs from {boss.id}`)
+		end
 		-- the boss never roams into a village, and the village edge stays out of the lair cue (Ambience LAIR_FAR 400)
 		for _, z in W.ZONES do
 			if villages[z.id] then

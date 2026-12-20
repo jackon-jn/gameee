@@ -259,8 +259,8 @@ Palettes.OVERLAYS = {
 		cloudDark = 0.35,
 	},
 	Fog = {
-		cover = 0.7,
-		cloudDensity = 0.6,
+		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
+		cloudDensity = 0.8,
 		density = 0.6,
 		haze = 3,
 		brightness = 0.7,

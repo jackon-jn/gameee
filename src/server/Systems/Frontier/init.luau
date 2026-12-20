@@ -69,7 +69,13 @@ local function updateSeal(seal: Instance)
 		end
 	end
 	seal.CanCollide = not open
-	seal.Transparency = if open then 1 else 0.6 -- an open region's wall goes; 0.6 is WorldBarriers' look
+	-- an open region's wall goes; a sealed one keeps the look it was built with
+	local built = seal:GetAttribute("BuiltTransparency")
+	if type(built) ~= "number" then
+		built = seal.Transparency
+		seal:SetAttribute("BuiltTransparency", built)
+	end
+	seal.Transparency = if open then 1 else built :: number
 end
 
 local function watchPlayer(player: Player)

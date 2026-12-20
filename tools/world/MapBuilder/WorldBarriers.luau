@@ -5,6 +5,7 @@
 -- EdgeWall segments stand on the world edge (+-HALF), so a swimmer off an open coast cannot leave the terrain.
 local SEGMENTS = 11
 local HEIGHT = 900
+local WALL_HEIGHT = 2048 -- the part limit: from y -100 to 1948, above a glide off the sky islands (y about 990)
 local THICK = 12
 
 return function(Kit: any): string
@@ -47,8 +48,8 @@ return function(Kit: any): string
 			local offset = -W.HALF + (i - 0.5) * 2048
 			local centre = side.dir * edge
 				+ (if alongX then Vector3.new(offset, 0, 0) else Vector3.new(0, 0, offset))
-				+ Vector3.new(0, HEIGHT / 2 - 100, 0)
-			local size = if alongX then Vector3.new(2048, HEIGHT, THICK) else Vector3.new(THICK, HEIGHT, 2048)
+				+ Vector3.new(0, WALL_HEIGHT / 2 - 100, 0)
+			local size = if alongX then Vector3.new(2048, WALL_HEIGHT, THICK) else Vector3.new(THICK, WALL_HEIGHT, 2048)
 			local wall = Kit.part(folder, `EdgeWall_{side.region}_{i}`, size, CFrame.new(centre), "Glow", true)
 			wall.Transparency = 1
 			wall.CastShadow = false

@@ -71,8 +71,8 @@ W.GOLEM = {
 -- Roaming mini-bosses (hidden from the map): home point and roam radius.
 W.MINIBOSSES = {
 	{ id = "Thornmaw", home = V2(-1400, -800), roam = 260 },
-	{ id = "Ashen Warden", home = V2(250, -2100), roam = 260 }, -- north of the Golem's loop
-	{ id = "Mirefang", home = V2(1000, 1800), roam = 260 }, -- past Mirror Tarn, so its roam and lair stay out of Riverbend
+	{ id = "Ashen Warden", home = V2(250, -2050), roam = 260 }, -- north of the Golem's loop, its roam short of the Solarian seal
+	{ id = "Mirefang", home = V2(700, 1900), roam = 260 }, -- west of Mirror Tarn, clear of Riverbend and the Sylvana seal
 }
 
 -- Zones named on discovery (ZoneDiscovery) and labelled on the map once found. Boxes are min/max corners; the first
@@ -315,7 +315,7 @@ W.WAYSTONES = {
 	{ id = "Pinehollow", label = "Pinehollow", at = P.villagePinehollow, layer = "Overworld" },
 	{ id = "Ashford", label = "Ashford", at = P.villageAshford, layer = "Overworld" },
 	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
-	-- on the sand under the south cliff where the south road ends: players glide down, this stone takes them back
+	-- on the sand under the south cliff, past the Astral forest: players glide down, this stone takes them back
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
 } :: { WaystoneSite }
 
