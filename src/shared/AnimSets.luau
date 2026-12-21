@@ -23,6 +23,10 @@ AnimSets.WALK = {
 	lean = 3,
 	leanRock = 0, -- extra lean (degrees) with each step: most with the legs apart, least as they pass
 	bob = 0.05,
+	armSlide = 0.1, -- studs each arm slides forward and back with its swing, on top of the turn at the shoulder
+	armGap = 0, -- studs each arm stands off the side of the torso
+	legSlide = 0.05, -- studs each leg slides forward and back with its swing
+	legReach = 0.05, -- studs the forward leg lifts and the back leg stretches down (push-off)
 }
 AnimSets.SPRINT = {
 	cycleLength = 13, -- studs per cycle at BaseSpeed 16 (0.56 s per cycle at the 23.2 studs/s sprint)
@@ -32,9 +36,13 @@ AnimSets.SPRINT = {
 	armFlare = 1,
 	twist = 8,
 	sway = 8,
-	lean = 10, -- rocks 8 to 12 with each step (side view of the reference)
-	leanRock = 2,
+	lean = 24, -- rocks 20 to 28 with each step: the chest drives low toward the ground (user, 2026-12-21)
+	leanRock = 4,
 	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
+	armSlide = 0.6, -- the whole arm travels in front of the body, then behind it, apart from the shoulder
+	armGap = 0.15,
+	legSlide = 0.3,
+	legReach = 0.3, -- the back leg stretches down and back: it pushes off the ground
 	mult = MovementConfig.SPRINT_MULT, -- sprint speed / BaseSpeed, so the real sprint gets the full sprint pose
 }
 -- Share of the body lean the legs take back, so the feet stay under the body.
@@ -148,11 +156,21 @@ function AnimSets.limbs(phase: number, sprint: number, dir: Vector3): Limbs
 		* CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lerp(w.lean, s.lean, sprint)), 0, 0)
 	local axis = AnimSets.legAxis(dir)
 
+	local armSlide, armGap = lerp(w.armSlide, s.armSlide, sprint), lerp(w.armGap, s.armGap, sprint)
+	local legSlide, legReach = lerp(w.legSlide, s.legSlide, sprint), lerp(w.legReach, s.legReach, sprint)
+	-- Limbs also move apart from their joints: arms and legs slide along the move with their swing, the arms stand off
+	-- the torso, the forward leg lifts and the back leg stretches down, so the swings read bigger than R6 joints allow.
 	local function leg(side: number): CFrame
-		return back * CFrame.fromAxisAngle(axis, rad((legCenter + legSwing * wave * side) * legScale))
+		local forwardness = wave * side -- 1 with this leg fully forward, -1 fully back
+		local slide = dir * (legSlide * forwardness * legScale) + Vector3.new(0, legReach * forwardness, 0)
+		return CFrame.new(slide)
+			* back
+			* CFrame.fromAxisAngle(axis, rad((legCenter + legSwing * wave * side) * legScale))
 	end
 	local function arm(side: number, abduct: number): CFrame
-		return CFrame.Angles(rad((armCenter - armSwing * wave * side) * armScale), 0, abduct)
+		local forwardness = -wave * side * armScale -- 1 with this arm fully forward
+		local offset = Vector3.new(armGap * math.sign(abduct), 0, -armSlide * forwardness)
+		return CFrame.new(offset) * CFrame.Angles(rad((armCenter - armSwing * wave * side) * armScale), 0, abduct)
 	end
 	return {
 		LeftHip = leg(1),

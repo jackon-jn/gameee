@@ -70,9 +70,19 @@ return function()
 	assert(near(AnimSets.bob(0, 1), -AnimSets.SPRINT.bob) and near(AnimSets.bob(0.5, 1), -AnimSets.SPRINT.bob), "low")
 	assert(near(AnimSets.bob(0.25, 1), 0), "high at full stride")
 
-	-- Sprint lean rocks 8 to 12 degrees: most with the legs apart, least as they pass; the real sprint gets it all.
-	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0.25, 1), 12), "most lean with the legs apart")
-	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0, 1), 8), "least lean as the legs pass")
+	-- Sprint lean rocks 20 to 28 degrees: most with the legs apart, least as they pass; the real sprint gets it all.
+	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0.25, 1), 28), "most lean with the legs apart")
+	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0, 1), 20), "least lean as the legs pass")
+
+	-- Limbs move apart from their joints at a sprint: the forward arm slides ahead of the shoulder and the back arm
+	-- behind it, arms stand off the torso, the forward leg lifts and the back leg stretches down (push-off).
+	local apart = AnimSets.limbs(0.25, 1, FORWARD) -- left leg forward, left arm back
+	assert(apart.RightShoulder.Position.Z < -0.5 and apart.LeftShoulder.Position.Z > 0.5, "arms slide front and back")
+	assert(apart.RightShoulder.Position.X > 0.1 and apart.LeftShoulder.Position.X < -0.1, "arms stand off the torso")
+	assert(apart.LeftHip.Position.Z < -0.2 and apart.LeftHip.Position.Y > 0.2, "forward leg reaches and lifts")
+	assert(apart.RightHip.Position.Z > 0.2 and apart.RightHip.Position.Y < -0.2, "back leg pushes down and back")
+	local passing = AnimSets.limbs(0, 1, FORWARD)
+	assert(passing.LeftHip.Position.Magnitude < 1e-6, "legs back at the hips as they pass")
 	assert(near(AnimSets.leanRock(0.3, 0), 0), "walk lean does not rock")
 	assert(near(AnimSets.sprintWeight(24 * AnimSets.SPRINT.mult, 24), 1), "real sprint speed is the full sprint pose")
 
