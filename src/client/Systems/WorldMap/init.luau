@@ -1219,7 +1219,7 @@ local function build()
 	view.Name = "View"
 	view.Position = UDim2.fromOffset(margin, margin)
 	view.Size = UDim2.new(1, -2 * margin, 1, -2 * margin)
-	view.BackgroundColor3 = BACK
+	view.BackgroundColor3 = Color3.new(1, 1, 1) -- the vignette below tints it
 	view.BorderSizePixel = 0
 	view.ClipsDescendants = true
 	view.Active = true
