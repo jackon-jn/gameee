@@ -48,4 +48,25 @@ return function()
 		assert(tier.motes >= 0 and tier.motes <= 1, `{name}.motes`)
 	end
 	assert(V.TIERS.Ultra.dof and not V.TIERS.Balanced.dof and not V.TIERS.Performance.dof, "DoF only on Ultra")
+
+	local F = V.FIRE
+	assert(F.REF_SIZE > 0, "fire reference size")
+	for _, texture in { F.FLAME_TEXTURE, F.SMOKE_TEXTURE } do
+		assert(string.match(texture, "^rbxassetid://%d+$"), "fire textures are asset ids")
+	end
+	for name, layer in { core = F.core, flame = F.flame, smoke = F.smoke } :: { [string]: any } do
+		assert(#layer.size >= 2 and #layer.alpha >= 2, `{name} has size and alpha curves`)
+		assert(layer.life[1] > 0 and layer.life[1] <= layer.life[2], `{name} lifetime range`)
+		assert(layer.speed[1] >= 0 and layer.speed[1] <= layer.speed[2], `{name} speed range`)
+		assert(layer.rate > 0 and layer.rate <= 40, `{name} rate stays far under the mobile cap (100/s)`)
+		assert(layer.emission >= 0 and layer.emission <= 1, `{name} LightEmission in 0..1`)
+		assert(layer.alpha[#layer.alpha] == 1, `{name} fades out`)
+	end
+	assert(F.core.zOffset > F.flame.zOffset and F.flame.zOffset > F.smoke.zOffset, "core in front, smoke behind")
+	assert(F.smoke.emission == 0, "smoke does not glow")
+
+	local L = V.FILL_LIGHT
+	assert(L.CORE_RANGE < 1 and L.CORE_BRIGHTNESS > 1, "the core gets shorter and brighter")
+	assert(L.FILL_RANGE > 1 and L.FILL_BRIGHTNESS < 0.5, "the fill spills wider and dimmer")
+	assert(L.MAX_RANGE > 0 and L.MAX_RANGE <= 60, "PointLight range cap")
 end

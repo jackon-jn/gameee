@@ -38,6 +38,13 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow colour. By day, windows, lamps and the hub orbs are dark glass (`DAY_GLASS`); client `Ambience` turns them Neon in their `GlowColor` at dusk (`NightGlow`). Flames keep a small half-transparent Neon core (`FLAME_CORE`) inside the Fire and embers. Spirit flora, fairy petals and rift crystals use dim, desaturated glow colours, so the World Tree crown (`FarGlow`) and the braziers are the brightest things in view.
 
+## Fire and light rule
+
+- Flames are cel flipbook particles, never the legacy `Fire` instance: `MapBuilder/Hearth.flame` puts three looping layers on an attachment (a bright core, the flame body, soft smoke that takes the scene's light) using the Fireball's own `flame_loop` and `smoke_toon` sheets, so world fire and combat fire share one look. Numbers are `VisualDirection.FIRE`; rates stay far under the docs' 100 particles a second per emitter on mobile.
+- Flame, torch, lantern and pocket-hall lights are two-layer: the PointLight is a short, brighter core and a shadowless `FillLight` sibling spills wide and dim (`VisualDirection.FILL_LIGHT`), Ice Guy's falloff trick, since Roblox lights have no falloff curve. TorchFlicker flickers only the core; NightGlow switches both, because the fill sits on the same part.
+- Pocket halls have a carved screen across the middle (the altar and chest are found by walking round it), a sconce on its door side, and dark gradient strips along the wall feet as a fake contact shadow (`Hearth.hall`).
+- `tools/world` pass `WorldHearth` applies all of this to the place and is safe to re-run; run it after any MapBuilder rebuild.
+
 ## Measured budget (2026-12-17, spawn view, golden hour, SceneAnalysisService)
 
 | Graphics level | Before (draw calls / triangles) | After | Shadow pass before / after |
