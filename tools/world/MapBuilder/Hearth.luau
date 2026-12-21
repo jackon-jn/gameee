@@ -42,6 +42,7 @@ local function emitter(name: string, layer: any, texture: string, scale: number,
 	e.Color = color
 	e.EmissionDirection = Enum.NormalId.Top
 	e.Rotation = NumberRange.new(-12, 12)
+	e.SpreadAngle = Vector2.new(layer.spread, layer.spread)
 	e.Orientation = Enum.ParticleOrientation.FacingCamera
 	return e
 end
@@ -54,8 +55,9 @@ local function shades(base: Color3, lighter: number, darker: number): ColorSeque
 	})
 end
 
-function Hearth.flame(part: BasePart, size: number)
+function Hearth.flame(part: BasePart, size: number, tint: Color3?)
 	local F = VD.FIRE
+	local base = tint or Glow.FLAME
 	local scale = size / F.REF_SIZE
 	local old = part:FindFirstChild("Hearth")
 	if old then
@@ -64,26 +66,23 @@ function Hearth.flame(part: BasePart, size: number)
 	local at = Instance.new("Attachment")
 	at.Name = "Hearth"
 
-	local core = emitter("Core", F.core, F.FLAME_TEXTURE, scale, shades(Glow.FLAME, 0.7, 0.2))
+	local core = emitter("Core", F.core, F.FLAME_TEXTURE, scale, shades(base, 0.7, 0.2))
 	core.LightInfluence = 0
-	core.SpreadAngle = Vector2.new(6, 6)
 	core.Acceleration = Vector3.new(0, F.RISE * scale, 0)
 	core.Parent = at
 
-	local flame = emitter("Flame", F.flame, F.FLAME_TEXTURE, scale, shades(Glow.FLAME, 0.35, 0.55))
+	local flame = emitter("Flame", F.flame, F.FLAME_TEXTURE, scale, shades(base, 0.35, 0.55))
 	flame.LightInfluence = 0
-	flame.SpreadAngle = Vector2.new(10, 10)
 	flame.Acceleration = Vector3.new(0, F.RISE * scale, 0)
 	flame.Parent = at
 
 	local smoke = emitter("Smoke", F.smoke, F.SMOKE_TEXTURE, scale, ColorSequence.new(F.SMOKE_COLOR))
 	smoke.LightInfluence = 1 -- lit by the scene: grey by day, dark at night
-	smoke.SpreadAngle = Vector2.new(14, 14)
 	smoke.Rotation = NumberRange.new(0, 360)
-	smoke.RotSpeed = NumberRange.new(-30, 30)
-	smoke.Drag = 0.6
+	smoke.RotSpeed = NumberRange.new(-F.SMOKE_SPIN, F.SMOKE_SPIN)
+	smoke.Drag = F.SMOKE_DRAG
 	smoke.WindAffectsDrag = true -- drifts with workspace.GlobalWind
-	smoke.Acceleration = Vector3.new(0, 1.5 * scale, 0)
+	smoke.Acceleration = Vector3.new(0, F.SMOKE_RISE * scale, 0)
 	smoke.Parent = at
 
 	at.Parent = part
@@ -113,8 +112,8 @@ end
 -- Pocket hall dressing (Ice Guy's interior tips): a carved screen across the hall's middle, so from the door the altar
 -- and chest are found by walking round it, not seen at once, with a sconce lighting its door side. The hall lies along
 -- Z with its door at +Z (WorldPortals). The stone look is copied from the hall's own Column. Once per hall.
-local SCREEN_W, SCREEN_H, SCREEN_T = 18, 10, 1.6
-local SCONCE_RANGE, SCONCE_BRIGHTNESS = 20, 1.2
+Hearth.HALL = VD.HALL
+local SCREEN_W, SCREEN_H, SCREEN_T = VD.HALL.SCREEN_W, VD.HALL.SCREEN_H, VD.HALL.SCREEN_T
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, look: BasePart?, collide: boolean)
 	local p = Instance.new("Part")
@@ -174,8 +173,8 @@ function Hearth.hall(model: Instance, floor: BasePart): boolean
 	sconce.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = if glow then glow.Color else Color3.fromRGB(255, 214, 140)
-	light.Range = SCONCE_RANGE
-	light.Brightness = SCONCE_BRIGHTNESS
+	light.Range = VD.HALL.SCONCE_RANGE
+	light.Brightness = VD.HALL.SCONCE_BRIGHTNESS
 	light.Shadows = false
 	light.Parent = sconce
 

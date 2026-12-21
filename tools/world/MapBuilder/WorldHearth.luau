@@ -3,14 +3,12 @@
 --   1. every legacy Fire becomes a cel flame (MapBuilder/Hearth.flame at its Size); the Fire is removed
 --   2. spawn-grove torches (a TorchFlicker light beside a "Flames" emitter on the stock fire_main texture) get the
 --      same cel flame, keeping their embers
---   3. each pocket hall (an InteriorAnchor's model) gets its screen, sconce and wall-foot shade, and a cel flame on
---      its two brazier Flame balls
+--   3. each pocket hall (an InteriorAnchor's model) gets its screen and sconce, and a cel flame on its two brazier
+--      Flame balls, tinted by the brazier's own light (Noctis Crypt burns lavender)
 --   4. every flame, torch, lantern and hall PointLight becomes a two-layer light (Hearth.fill)
 -- Safe to run again: converted Fires are gone, halls with a HallScreen and lights with HearthBase are skipped.
 -- Run in Edit after a MapBuilder rebuild: return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldHearth")
 local CollectionService = game:GetService("CollectionService")
-
-local HALL_FLAME = 4 -- a hall brazier's flame, as a Fire size (its Neon ball is 1.8 studs)
 
 return function(_Kit: any): string
 	local Hearth = (require :: any)(script.Parent.Hearth)
@@ -70,7 +68,8 @@ return function(_Kit: any): string
 			end
 			for _, child in model:GetChildren() do
 				if child.Name == "Flame" and child:IsA("BasePart") and not child:FindFirstChild("Hearth") then
-					Hearth.flame(child, HALL_FLAME)
+					local glow = child:FindFirstChildOfClass("PointLight")
+					Hearth.flame(child, Hearth.HALL.FLAME, glow and glow.Color)
 				end
 			end
 		end

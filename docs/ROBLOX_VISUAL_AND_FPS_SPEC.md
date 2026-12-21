@@ -36,7 +36,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 ## Glow rule
 
-Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow colour. By day, windows, lamps and the hub orbs are dark glass (`DAY_GLASS`); client `Ambience` turns them Neon in their `GlowColor` at dusk (`NightGlow`). Flames keep a small half-transparent Neon core (`FLAME_CORE`) inside the Fire and embers. Spirit flora, fairy petals and rift crystals use dim, desaturated glow colours, so the World Tree crown (`FarGlow`) and the braziers are the brightest things in view.
+Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow colour. By day, windows, lamps and the hub orbs are dark glass (`DAY_GLASS`); client `Ambience` turns them Neon in their `GlowColor` at dusk (`NightGlow`). Flames keep a small half-transparent Neon core (`FLAME_CORE`) inside the cel flame and embers. Spirit flora, fairy petals and rift crystals use dim, desaturated glow colours, so the World Tree crown (`FarGlow`) and the braziers are the brightest things in view.
 
 ## Fire and light rule
 

@@ -80,6 +80,7 @@ export type FireLayer = {
 	brightness: number,
 	alpha: { number },
 	zOffset: number,
+	spread: number, -- SpreadAngle, degrees
 }
 VisualDirection.FIRE = {
 	REF_SIZE = 8,
@@ -94,6 +95,7 @@ VisualDirection.FIRE = {
 		brightness = 3,
 		alpha = { 0.1, 0.1, 1 },
 		zOffset = 0.6,
+		spread = 6,
 	} :: FireLayer,
 	flame = {
 		size = { 2.6, 4, 1.1 },
@@ -104,6 +106,7 @@ VisualDirection.FIRE = {
 		brightness = 2.5,
 		alpha = { 0.2, 0.12, 1 },
 		zOffset = 0.3,
+		spread = 10,
 	} :: FireLayer,
 	smoke = {
 		size = { 1.2, 2.8, 3.8 },
@@ -114,9 +117,13 @@ VisualDirection.FIRE = {
 		brightness = 1,
 		alpha = { 0.62, 0.74, 1 },
 		zOffset = -0.4,
+		spread = 14,
 	} :: FireLayer,
 	SMOKE_COLOR = Color3.fromRGB(70, 62, 58),
 	RISE = 5, -- studs/s^2 of upward pull on the flame layers
+	SMOKE_RISE = 1.5, -- the smoke's own, slower pull
+	SMOKE_DRAG = 0.6,
+	SMOKE_SPIN = 30, -- degrees a second, either way
 }
 
 -- Two-layer light (Ice Guy's falloff trick, Roblox has no falloff curve): each flame or lantern PointLight becomes a
@@ -129,5 +136,10 @@ VisualDirection.FILL_LIGHT = {
 	FILL_BRIGHTNESS = 0.3,
 	MAX_RANGE = 60,
 }
+
+-- Pocket hall dressing (MapBuilder/Hearth.hall): a carved screen across the middle with a sconce on its door side. FLAME
+-- is the hall braziers' cel flame as a Fire size (their Neon balls are 1.8 studs).
+VisualDirection.HALL =
+	{ SCREEN_W = 18, SCREEN_H = 10, SCREEN_T = 1.6, SCONCE_RANGE = 20, SCONCE_BRIGHTNESS = 1.2, FLAME = 4 }
 
 return VisualDirection

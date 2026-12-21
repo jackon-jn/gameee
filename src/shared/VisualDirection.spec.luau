@@ -61,6 +61,7 @@ return function()
 		assert(layer.rate > 0 and layer.rate <= 40, `{name} rate stays far under the mobile cap (100/s)`)
 		assert(layer.emission >= 0 and layer.emission <= 1, `{name} LightEmission in 0..1`)
 		assert(layer.alpha[#layer.alpha] == 1, `{name} fades out`)
+		assert(layer.spread >= 0 and layer.spread <= 45, `{name} spread stays a column, not a burst`)
 	end
 	assert(F.core.zOffset > F.flame.zOffset and F.flame.zOffset > F.smoke.zOffset, "core in front, smoke behind")
 	assert(F.smoke.emission == 0, "smoke does not glow")
@@ -69,4 +70,9 @@ return function()
 	assert(L.CORE_RANGE < 1 and L.CORE_BRIGHTNESS > 1, "the core gets shorter and brighter")
 	assert(L.FILL_RANGE > 1 and L.FILL_BRIGHTNESS < 0.5, "the fill spills wider and dimmer")
 	assert(L.MAX_RANGE > 0 and L.MAX_RANGE <= 60, "PointLight range cap")
+
+	local Hall = V.HALL
+	assert(Hall.SCREEN_W < 44 - 2 * 8, "the hall screen leaves an 8-stud aisle each side of a 44-wide hall")
+	assert(Hall.SCONCE_RANGE <= 60 and Hall.SCONCE_BRIGHTNESS > 0, "sconce light in range")
+	assert(Hall.FLAME > 0, "hall brazier flame size")
 end
