@@ -478,7 +478,7 @@ Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROB
 
 ## Vista hook, movement, combat HUD and world era (2026-12-17)
 
-Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, look south-south-east over the Central Meadows to the first waystone, the stone viaduct and the World Tree on the horizon; sprint, dash, double jump and glide down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
+Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, look south-south-east over the Central Meadows to the first waystone, the stone viaduct and the World Tree on the horizon; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
 
 ### Shared configs (pure, each checked by its `.spec`)
 
@@ -502,14 +502,13 @@ The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is p
 
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
-- Shift: a press shorter than `HOLD_THRESHOLD` 0.2 s is a dash; holding it sprints. Gamepad: ButtonB the same way; touch: one button left of the jump button, tap dash, hold sprint (a finger that slides off the button still ends the sprint).
-- Sprint: WalkSpeed = `BaseSpeed` x `SPRINT_MULT` 1.45, drains `SPRINT_DRAIN` 12 stamina/s; it needs `SPRINT_MIN` 10 to start and stops at 0; after running dry the held key is spent, so sprint needs a fresh press (no stop-start as stamina regenerates).
-- Crouch: while the character attribute `Crouching` is true (set by `CharacterAnims`, key C), WalkSpeed = `BaseSpeed` x `CROUCH_MULT` 0.5 and sprint cannot start (a running sprint stops).
-- Dash: `DASH_SPEED` 72 studs/s along the move direction (camera forward when standing) for `DASH_TIME` 0.22 s, then speed blends back. One press is either a dash (released inside `HOLD_THRESHOLD`, the dash fires on release) or a sprint (held past it), never both. `DASH_COST` 18, `DASH_COOLDOWN` 0.45 s, one air dash per airtime; no dash while gliding (nothing spent).
-- Jump presses (`UserInputService.JumpRequest`, so Space, ButtonA and the touch jump all work): `JumpRequest` repeats while the key is held, so a request less than `JUMP_DEBOUNCE` 0.15 s after the previous one is the same press and does nothing (holding Space never cycles the glide); in the air the first press is a double jump (vertical speed `DOUBLE_JUMP_SPEED` 52, `DOUBLE_JUMP_COST` 15, once per airtime); the next press starts the glide; a press while gliding stops it.
-- Glide: fall speed capped at `GLIDE_FALL` 9 studs/s, horizontal speed `GLIDE_SPEED` 30 along the move direction, `GLIDE_DRAIN` 9/s; it ends on landing or at 0 stamina. The vertical speed is set on Heartbeat, after physics, plus `Gravity x dt / 2`, so the frame's average fall is the target at any frame rate (without it the glide fell at about 18 studs/s at 22 FPS). From the ground the key hint reads "Space x3 glide": jump, double jump, glide.
+- Shift: a press dashes. Gamepad: ButtonB the same way; touch: one button left of the jump button, a tap dashes. (2026-12-21, omivie's request: Shift is dash only, sprint is automatic, no glide.)
+- Sprint: after `SPRINT_AFTER` 1 s of moving the character sprints by itself (WalkSpeed = `BaseSpeed` x `SPRINT_MULT` 1.45, no stamina cost); letting go of the move input ends it, and the next move walks for 1 s again. Pure helper `MovementConfig.autoSprint(movingFor, crouching)`. Not before `IntroDone`.
+- Crouch: while the character attribute `Crouching` is true (set by `CharacterAnims`, key C), WalkSpeed = `BaseSpeed` x `CROUCH_MULT` 0.5 and no sprint.
+- Dash: `DASH_SPEED` 72 studs/s along the move direction (camera forward when standing) for `DASH_TIME` 0.22 s, then speed blends back. Fires on press. `DASH_COST` 18, `DASH_COOLDOWN` 0.45 s, one air dash per airtime.
+- Jump presses (`UserInputService.JumpRequest`, so Space, ButtonA and the touch jump all work): `JumpRequest` repeats while the key is held, so a request less than `JUMP_DEBOUNCE` 0.15 s after the previous one is the same press and does nothing; in the air one press is a double jump (vertical speed `DOUBLE_JUMP_SPEED` 52, `DOUBLE_JUMP_COST` 15, once per airtime). There is no glide (removed 2026-12-21).
 - Stamina: `STAMINA_MAX` 100; regenerates `REGEN` 28/s after `REGEN_DELAY` 0.8 s without spending, on the ground only. Written to LocalPlayer attributes `Stamina` and `StaminaMax` (local only, for the HUD).
-- `Windstream` parts: while gliding inside one, push along its LookVector at its `Strength` (default 40) and hold the vertical speed at `WINDSTREAM_LIFT` 18 (a target, so it cannot pile up each frame; measured: 14.7 studs up in 1.06 s), and stamina does not drain.
+- `Windstream` parts: only drawn (wind wisps along the LookVector); with the glide gone they no longer lift or push.
 - `GuidancePage` parts: golden pages that hover along roads; passing within 6 studs refills `PAGE_STAMINA` 25 and hides that page for 20 s. Both tags are drawn and checked only within `CULL_DISTANCE` 250 studs.
 - Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
 - Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.

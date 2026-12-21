@@ -1,14 +1,13 @@
 --!strict
--- Genshin-style movement, all client-side: tap Shift/ButtonB (or the touch button) = dash, hold = sprint; in the air
--- the first jump press is a double jump, the next starts a glide, the next stops it. Stamina goes to LocalPlayer
--- attributes Stamina/StaminaMax for the HUD. Windstream parts lift a glider; GuidancePage parts refill stamina.
+-- Movement, all client-side: Shift/ButtonB (or the touch button) = dash; after SPRINT_AFTER seconds of moving the
+-- character sprints by itself, and stopping ends it; in the air one jump press is a double jump. Stamina goes to
+-- LocalPlayer attributes Stamina/StaminaMax for the HUD. Windstream parts show wind wisps; GuidancePage parts refill stamina.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.MovementConfig)
-local Lava = require(ReplicatedStorage.Shared.Lava)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -26,14 +25,13 @@ local charConns: { RBXScriptConnection } = {}
 local stamina = Config.STAMINA_MAX
 local shownStamina = -1
 local lastSpend = 0
-local shiftDown, shiftDownAt, sprinting = false, 0, false
+local movingSince, sprinting = -1, false
 local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
-local airDashUsed, doubleJumped, gliding = false, false, false
+local airDashUsed, doubleJumped = false, false
 local lastJumpRequest = -1
 local fallbackBase = 16
 local button: TextButton
 
-local winds = {} :: TaggedSet.Set
 local windEmitters: { [BasePart]: ParticleEmitter } = {}
 local pages = {} :: TaggedSet.Set
 local pageBase: { [BasePart]: CFrame } = {}
@@ -56,16 +54,9 @@ local function spend(cost: number)
 	lastSpend = os.clock()
 end
 
-local function shiftPressed()
-	if not player:GetAttribute("IntroDone") then -- no dash or sprint under the title screen or the cinematic
-		return
-	end
-	shiftDown, shiftDownAt = true, os.clock()
-end
-
 local function tryDash(hum: Humanoid, now: number)
 	local air = root and hum.FloorMaterial == Enum.Material.Air
-	if gliding or stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
+	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
 		return
 	end
 	spend(Config.DASH_COST)
@@ -76,11 +67,9 @@ local function tryDash(hum: Humanoid, now: number)
 	Sounds.play("Whoosh", root)
 end
 
-local function shiftReleased()
-	local was = shiftDown
-	shiftDown = false
+local function shiftPressed()
 	local hum = humanoid
-	if was and hum and Config.classifyPress(os.clock() - shiftDownAt) == "dash" then
+	if hum and player:GetAttribute("IntroDone") then -- no dash under the title screen or the cinematic
 		tryDash(hum, os.clock())
 	end
 end
@@ -101,18 +90,12 @@ local function jumpPressed()
 	then
 		return
 	end
-	if gliding then
-		gliding = false
-	elseif not doubleJumped then
-		if stamina >= Config.DOUBLE_JUMP_COST then
-			doubleJumped = true
-			spend(Config.DOUBLE_JUMP_COST)
-			local v = rp.AssemblyLinearVelocity
-			rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
-			Sounds.play("Whoosh", rp)
-		end
-	elseif stamina > 0 then
-		gliding = true
+	if not doubleJumped and stamina >= Config.DOUBLE_JUMP_COST then
+		doubleJumped = true
+		spend(Config.DOUBLE_JUMP_COST)
+		local v = rp.AssemblyLinearVelocity
+		rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
+		Sounds.play("Whoosh", rp)
 	end
 end
 
@@ -122,15 +105,6 @@ local function setPublished()
 		shownStamina = rounded
 		player:SetAttribute("Stamina", rounded)
 	end
-end
-
-local function inWindstream(pos: Vector3): BasePart?
-	for _, part in winds.parts do
-		if Lava.inside(part.CFrame, part.Size, false, pos) then
-			return part
-		end
-	end
-	return nil
 end
 
 local function onHeartbeat(dt: number)
@@ -143,37 +117,17 @@ local function onHeartbeat(dt: number)
 	local air = hum.FloorMaterial == Enum.Material.Air
 		and (state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping)
 	if not air then
-		doubleJumped, airDashUsed, gliding = false, false, false
+		doubleJumped, airDashUsed = false, false
 	end
 
 	local crouching = hum.Parent ~= nil and (hum.Parent :: Instance):GetAttribute("Crouching") == true
-	if
-		shiftDown
-		and not sprinting
-		and not crouching
-		and now - shiftDownAt >= Config.HOLD_THRESHOLD
-		and stamina >= Config.SPRINT_MIN
-	then
-		sprinting = true
-	elseif sprinting and (not shiftDown or stamina <= 0 or crouching) then
-		sprinting = false
-		shiftDown = false -- out of stamina: the held key stays spent (no dash on release), a new press sprints again
+	if hum.MoveDirection.Magnitude <= 0.1 or not player:GetAttribute("IntroDone") then
+		movingSince = -1
+	elseif movingSince < 0 then
+		movingSince = now
 	end
-
-	local stream = if gliding then inWindstream(rp.Position) else nil
-	local drain = 0
-	if gliding and not stream then
-		drain = Config.GLIDE_DRAIN
-	elseif sprinting and not gliding and hum.MoveDirection.Magnitude > 0.1 then
-		drain = Config.SPRINT_DRAIN
-	end
-	if drain > 0 then
-		lastSpend = now
-	end
-	stamina = Config.stepStamina(stamina, drain, dt, now - lastSpend, not air)
-	if gliding and stamina <= 0 then
-		gliding = false
-	end
+	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching)
+	stamina = Config.stepStamina(stamina, 0, dt, now - lastSpend, not air)
 
 	local base = hum:GetAttribute("BaseSpeed")
 	if type(base) ~= "number" then
@@ -191,20 +145,7 @@ local function onHeartbeat(dt: number)
 
 	local v = rp.AssemblyLinearVelocity
 	local sinceDash = now - dashStart
-	if gliding then
-		local dir = heading(hum) * Config.GLIDE_SPEED
-		-- set after physics, so half of the next frame's gravity goes back in: the frame's average is then the target at any FPS
-		local lift = workspace.Gravity * dt / 2
-		local vy = if v.Y < -Config.GLIDE_FALL then -Config.GLIDE_FALL + lift else v.Y
-		if stream then
-			local strength = stream:GetAttribute("Strength")
-			dir += stream.CFrame.LookVector * (if type(strength) == "number"
-				then strength
-				else Config.WINDSTREAM_DEFAULT_STRENGTH)
-			vy = Config.WINDSTREAM_LIFT + lift -- a target, not an addition, so it cannot pile up every frame
-		end
-		rp.AssemblyLinearVelocity = Vector3.new(dir.X, vy, dir.Z)
-	elseif sinceDash >= 0 and sinceDash < Config.DASH_TIME + Config.DASH_BLEND then
+	if sinceDash >= 0 and sinceDash < Config.DASH_TIME + Config.DASH_BLEND then
 		local blend = math.max(0, sinceDash - Config.DASH_TIME) / Config.DASH_BLEND
 		local speed = Config.DASH_SPEED + (walk - Config.DASH_SPEED) * blend
 		rp.AssemblyLinearVelocity = Vector3.new(dashDir.X * speed, v.Y, dashDir.Z * speed)
@@ -310,7 +251,7 @@ local function bindCharacter(char: Model)
 	end
 	humanoid, root = hum, rp
 	stamina, shownStamina, lastSpend = Config.STAMINA_MAX, -1, os.clock()
-	shiftDown, sprinting, gliding, doubleJumped, airDashUsed, dashStart = false, false, false, false, false, -1
+	movingSince, sprinting, doubleJumped, airDashUsed, dashStart = -1, false, false, false, -1
 	fallbackBase = hum.WalkSpeed
 	table.insert(
 		charConns,
@@ -348,7 +289,6 @@ local function makeInput()
 		binding.Parent = act
 	end
 	act.Pressed:Connect(shiftPressed)
-	act.Released:Connect(shiftReleased)
 	context.Parent = ReplicatedStorage
 end
 
@@ -370,25 +310,6 @@ local function makeButton()
 			or input.UserInputType == Enum.UserInputType.MouseButton1
 		then
 			shiftPressed()
-			-- a finger that slides off the button ends outside it, where InputEnded never fires
-			local watch: RBXScriptConnection
-			watch = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
-				if
-					input.UserInputState == Enum.UserInputState.End
-					or input.UserInputState == Enum.UserInputState.Cancel
-				then
-					watch:Disconnect()
-					shiftReleased()
-				end
-			end)
-		end
-	end)
-	button.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseButton1
-		then
-			shiftReleased()
 		end
 	end)
 end
@@ -397,7 +318,7 @@ function Movement.start()
 	player:SetAttribute("StaminaMax", Config.STAMINA_MAX)
 	makeInput()
 	makeButton()
-	winds = TaggedSet.watch("Windstream", addWind, removeWind)
+	TaggedSet.watch("Windstream", addWind, removeWind)
 	pages = TaggedSet.watch("GuidancePage", addPage, removePage)
 	UserInputService.JumpRequest:Connect(jumpPressed)
 	player.CharacterAdded:Connect(bindCharacter)
