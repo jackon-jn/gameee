@@ -971,6 +971,10 @@ end
 
 function Combat.start()
 	makeInput()
+	-- CombatHud rewrites the E button when this changes (the save loads after spawn), so name our skill again after it.
+	player:GetAttributeChangedSignal("WindSlash"):Connect(function()
+		task.defer(refreshSlot)
+	end)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)
