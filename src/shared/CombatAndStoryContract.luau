@@ -13,6 +13,7 @@ Contract.REMOTES = {
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
+	{ name = "CharacterAnims.Look", direction = "toServer", payload = { "number", "number" } }, -- head yaw, pitch (degrees)
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },

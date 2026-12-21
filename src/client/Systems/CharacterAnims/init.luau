@@ -1,194 +1,264 @@
 --!strict
--- Puts the player's animation set (Shared.AnimSets) into the default Animate script of each new character, so the
--- built-in walk/run/jump logic plays our clips. The set name comes from the player attribute AnimSet (none = Default).
--- Each frame it also matches the run clip's cadence to the real ground speed, poses every joint from the smooth run
--- cycle (Shared.AnimSets.runPose) while running and from the jump curves (airPose, landPose) in the air and on landing,
--- and keeps the head level, facing ahead.
+-- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): walk and
+-- sprint strides driven by distance, lean and roll into turns and strafes, legs following the move direction, and the
+-- head following the camera. Works from each character's replicated velocity, so other players look the same; only
+-- the look direction is sent (CharacterAnims.Look, about 5 per second). On the ground only: in the air, swimming,
+-- climbing, seated or dead the default Animate script shows.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
+local Net = require(ReplicatedStorage.Shared.Net)
 
--- Share of the head's tilt and turn the neck takes back out while running (1 = head fully level, facing ahead).
-local HEAD_STEADY = 1
-
-local JOINTS = {
-	"Root",
-	"Waist",
-	"Neck",
-	"LeftShoulder",
-	"RightShoulder",
-	"LeftElbow",
-	"RightElbow",
-	"LeftWrist",
-	"RightWrist",
-	"LeftHip",
-	"RightHip",
-	"LeftKnee",
-	"RightKnee",
-	"LeftAnkle",
-	"RightAnkle",
-}
+local FORWARD = Vector3.new(0, 0, -1)
+local GROUND_RAY = 4 -- studs below the root; an R6 root stands 3 studs above the floor
+local MAX_GROUND_VY = 6 -- faster vertical speed counts as air
+local BLEND_IN, BLEND_OUT = 0.15, 0.25 -- seconds for the ground pose to fade in and out
+local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
+local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10 }
+local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
 
 local player = Players.LocalPlayer
 local CharacterAnims = {}
 
-type Joints = { [string]: AnimationConstraint }
-local jointCache: { [Model]: Joints } = setmetatable({}, { __mode = "k" }) :: any
+type Rig = {
+	humanoid: Humanoid,
+	root: BasePart,
+	root6: Motor6D,
+	neck: Motor6D,
+	LeftHip: Motor6D,
+	RightHip: Motor6D,
+	LeftShoulder: Motor6D,
+	RightShoulder: Motor6D,
+	params: RaycastParams,
+}
 
--- The R15 joints step() drives, found once per character; nil when one is missing.
-local function joints(char: Model): Joints?
-	local cached = jointCache[char]
+type State = {
+	phase: number,
+	ground: number,
+	move: number,
+	moveV: number,
+	sprint: number,
+	sprintV: number,
+	vx: number,
+	vxV: number,
+	vz: number,
+	vzV: number,
+	lean: number,
+	leanV: number,
+	roll: number,
+	rollV: number,
+	yaw: number,
+	yawV: number,
+	pitch: number,
+	pitchV: number,
+}
+
+local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
+local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
+
+-- The R6 joints of a character, found once; false when it is not an R6 rig.
+local function rigOf(char: Model): Rig?
+	local cached = rigs[char]
 	if cached then
-		return cached
+		return cached :: Rig
+	elseif cached == false then
+		return nil
 	end
-	local found: Joints = {}
-	for _, name in JOINTS do
-		local joint = char:FindFirstChild(name, true)
-		if not (joint and joint:IsA("AnimationConstraint")) then
-			return nil
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local torso = char:FindFirstChild("Torso")
+	if not (humanoid and root and torso and root:IsA("BasePart")) then
+		return nil -- still loading: try again next frame
+	end
+	local function motor(parent: Instance, name: string): Motor6D?
+		local m = parent:FindFirstChild(name)
+		return if m and m:IsA("Motor6D") then m else nil
+	end
+	local root6, neck = motor(root, "RootJoint"), motor(torso, "Neck")
+	local lh, rh = motor(torso, "Left Hip"), motor(torso, "Right Hip")
+	local ls, rs = motor(torso, "Left Shoulder"), motor(torso, "Right Shoulder")
+	if humanoid.RigType ~= Enum.HumanoidRigType.R6 or not (root6 and neck and lh and rh and ls and rs) then
+		rigs[char] = false
+		return nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	params.IgnoreWater = false
+	local rig: Rig = {
+		humanoid = humanoid,
+		root = root,
+		root6 = root6,
+		neck = neck,
+		LeftHip = lh,
+		RightHip = rh,
+		LeftShoulder = ls,
+		RightShoulder = rs,
+		params = params,
+	}
+	rigs[char] = rig
+	return rig
+end
+
+local function stateOf(char: Model): State
+	local s = states[char]
+	if not s then
+		s = {
+			phase = 0,
+			ground = 0,
+			move = 0,
+			moveV = 0,
+			sprint = 0,
+			sprintV = 0,
+			vx = 0,
+			vxV = 0,
+			vz = 0,
+			vzV = 0,
+			lean = 0,
+			leanV = 0,
+			roll = 0,
+			rollV = 0,
+			yaw = 0,
+			yawV = 0,
+			pitch = 0,
+			pitchV = 0,
+		}
+		states[char] = s
+	end
+	return s
+end
+
+local function grounded(rig: Rig, velocity: Vector3): boolean
+	local h = rig.humanoid
+	if h.Health <= 0 or h.Sit or math.abs(velocity.Y) > MAX_GROUND_VY then
+		return false
+	end
+	local state = h:GetState()
+	if state == Enum.HumanoidStateType.Swimming or state == Enum.HumanoidStateType.Climbing then
+		return false
+	end
+	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -GROUND_RAY, 0), rig.params)
+	return hit ~= nil and hit.Material ~= Enum.Material.Water
+end
+
+local function blend(joint: Motor6D, pose: CFrame, weight: number)
+	joint.Transform = joint.Transform:Lerp(AnimSets.toTransform(joint.C0, pose), weight)
+end
+
+-- Look target (degrees) for a character: the camera for the local player, the replicated attributes for others.
+local function lookTarget(char: Model, root: BasePart): (number, number)
+	if char == player.Character then
+		local camera = workspace.CurrentCamera
+		if camera then
+			return AnimSets.look(root.CFrame:VectorToObjectSpace(camera.CFrame.LookVector))
 		end
-		found[name] = joint
+		return 0, 0
 	end
-	jointCache[char] = found
-	return found
+	local yaw, pitch = char:GetAttribute("LookYaw"), char:GetAttribute("LookPitch")
+	return if type(yaw) == "number" then yaw else 0, if type(pitch) == "number" then pitch else 0
 end
 
-local function idOf(track: AnimationTrack): number?
-	return tonumber(string.match(track.Animation and track.Animation.AnimationId or "", "%d+$"))
-end
-
-local function apply(char: Model)
-	local animate = char:WaitForChild("Animate", 10)
-	if not animate then
+local function step(char: Model, dt: number)
+	local rig = rigOf(char)
+	if not rig then
 		return
 	end
-	local setName = player:GetAttribute("AnimSet")
-	for _, slot in animate:GetChildren() do
-		local id = slot:IsA("StringValue")
-			and AnimSets.idFor(if type(setName) == "string" then setName else nil, slot.Name)
-		if id then
-			for _, anim in slot:GetChildren() do
-				-- Animate listens to each Animation's Changed signal and reloads the slot.
-				if anim:IsA("Animation") then
-					anim.AnimationId = `rbxassetid://{id}`
-				end
-			end
-		end
-	end
-end
-
--- Stride phase of the run cycle (0..1); it advances with distance run, so the cadence follows the ground speed.
-local runPhase = 0
--- Jump state: air blend (0..1 before easing), seconds in the air this time, the last air vertical speed, and the
--- landing bend spring (value, speed, push, rate).
-local airT, airTime, airVy = 0, 0, 0
--- Run weight at the last ground frame; held in the air so the run pose does not fade (with the run clip) faster than
--- the air pose blends in.
-local groundRun = 0
-local bend, bendSpeed, bendPush, bendOmega = 0, 0, 0, AnimSets.JUMP.land.lightOmega
-
--- Blends a pose into the joints by weight. The Root keeps rootPos as its offset; other joints keep their own.
-local function setPose(j: Joints, pose: { [string]: AnimSets.Angles }, weight: number, rootPos: Vector3)
-	for name, a in pose do
-		local joint = j[name]
-		local target = CFrame.Angles(math.rad(a.x), math.rad(a.y), math.rad(a.z))
-			+ (if name == "Root" then rootPos else joint.Transform.Position)
-		joint.Transform = joint.Transform:Lerp(target, weight)
-	end
-end
-
-local function isAir(state: Enum.HumanoidStateType): boolean
-	return state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping
-end
-
--- Runs each frame for the local character: speed-matched playback, then the run, jump and landing poses and the
--- steady head.
-local function step(dt: number)
-	local char = player.Character
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not (char and humanoid and animator and root) then
-		return
-	end
-	local j = joints(char)
-	if not j then
-		return
-	end
+	local s = stateOf(char)
+	local root = rig.root
 	local velocity = root.AssemblyLinearVelocity
-	local flat = velocity * Vector3.new(1, 0, 1)
-	local runWeight = 0
-	for _, track in animator:GetPlayingAnimationTracks() do
-		local id = idOf(track)
-		local rate = id and AnimSets.playRate(id, flat.Magnitude)
-		if rate then
-			if math.abs(track.Speed - rate) > 0.01 then
-				track:AdjustSpeed(rate)
-			end
-			runWeight = math.max(runWeight, track.WeightCurrent)
-		end
-	end
-	-- Air: blend in over JUMP.blend seconds and out over JUMP.blendOut, so the legs move into and out of the jump
-	-- instead of snapping.
-	local inAir = isAir(humanoid:GetState())
-	airT = math.clamp(airT + (if inAir then dt / AnimSets.JUMP.blend else -dt / AnimSets.JUMP.blendOut), 0, 1)
-	local airWeight = AnimSets.ease(airT)
-	if inAir then
-		runWeight = groundRun
-	else
-		groundRun = runWeight
-	end
-	if inAir then
-		airTime += dt
-		airVy = velocity.Y
-	elseif airTime > 0 then
-		-- Touch-down: a normal jump gives a small bend, a long fall a deep, slower one, a tiny bounce almost none.
-		local depth, omega = AnimSets.landing(-airVy)
-		bendOmega = omega
-		bendPush += AnimSets.landKick(depth) * AnimSets.ease(airTime / AnimSets.JUMP.land.settle)
-		airTime = 0
-	end
-	bend, bendSpeed, bendPush = AnimSets.landStep(bend, bendSpeed, bendPush, bendOmega, dt)
+	local flat = Vector3.new(velocity.X, 0, velocity.Z)
+	local speed = flat.Magnitude
+	local base = rig.humanoid:GetAttribute("BaseSpeed")
+	local baseSpeed = if type(base) == "number" and base > 0 then base else 16
 
-	if runWeight > 0 then
-		runPhase = (runPhase + dt * flat.Magnitude / AnimSets.RUN.cycleLength) % 1
-		local pose, bob = AnimSets.runPose(runPhase)
-		setPose(j, pose, runWeight, Vector3.new(0, bob, 0))
+	local onGround = grounded(rig, velocity)
+	s.ground = math.clamp(s.ground + (if onGround then dt / BLEND_IN else -dt / BLEND_OUT), 0, 1)
+	local g = s.ground * s.ground * (3 - 2 * s.ground)
+
+	-- Smoothed speeds; the velocity spring's rate is the acceleration the tilt reacts to.
+	s.move, s.moveV = AnimSets.spring(s.move, s.moveV, math.clamp(speed / MOVE_FULL, 0, 1), OMEGA.move, dt)
+	local sprintTarget = AnimSets.sprintWeight(speed, baseSpeed)
+	s.sprint, s.sprintV = AnimSets.spring(s.sprint, s.sprintV, sprintTarget, OMEGA.sprint, dt)
+	s.vx, s.vxV = AnimSets.spring(s.vx, s.vxV, flat.X, OMEGA.vel, dt)
+	s.vz, s.vzV = AnimSets.spring(s.vz, s.vzV, flat.Z, OMEGA.vel, dt)
+	local move = math.clamp(s.move, 0, 1)
+	local sprint = math.clamp(s.sprint, 0, 1)
+
+	local cf = root.CFrame
+	local accel = Vector3.new(s.vxV, 0, s.vzV)
+	local smoothVel = Vector3.new(s.vx, 0, s.vz)
+	local extraLean, rollTarget =
+		AnimSets.tilt(accel:Dot(cf.LookVector), accel:Dot(cf.RightVector), smoothVel:Dot(cf.RightVector), baseSpeed)
+	local leanTarget = AnimSets.baseLean(move, sprint) + extraLean * move
+	s.lean, s.leanV = AnimSets.spring(s.lean, s.leanV, leanTarget * s.ground, OMEGA.tilt, dt)
+	s.roll, s.rollV = AnimSets.spring(s.roll, s.rollV, rollTarget * move * s.ground, OMEGA.tilt, dt)
+
+	local yawTarget, pitchTarget = lookTarget(char, root)
+	s.yaw, s.yawV = AnimSets.spring(s.yaw, s.yawV, yawTarget, OMEGA.head, dt)
+	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
+
+	if g <= 0 then
+		return
 	end
-	if airWeight > 0 then
-		-- After touch-down the fading pose keeps the last air speed (the ground speed, 0, is the tucked top pose).
-		setPose(j, AnimSets.airPose(if inAir then velocity.Y else airVy), airWeight, Vector3.zero)
+	if onGround then
+		s.phase = (s.phase + speed * dt / AnimSets.cycleLength(sprint, baseSpeed)) % 1
 	end
-	if bend > 0.001 then
-		local add, drop = AnimSets.landPose(bend)
-		for name, a in add do
-			j[name].Transform = CFrame.Angles(math.rad(a.x), 0, 0) * j[name].Transform
+	local localVel = cf:VectorToObjectSpace(smoothVel)
+	local dir = if localVel.Magnitude > 0.5 then localVel.Unit else FORWARD
+	local limbs = AnimSets.limbs(s.phase, sprint, dir)
+	local limbWeight = g * move
+	if limbWeight > 0 then
+		blend(rig.LeftHip, limbs.LeftHip, limbWeight)
+		blend(rig.RightHip, limbs.RightHip, limbWeight)
+		blend(rig.LeftShoulder, limbs.LeftShoulder, limbWeight)
+		-- A held tool keeps the Animate script's arm-out hold.
+		if not char:FindFirstChildOfClass("Tool") then
+			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
-		j.Root.Transform = CFrame.new(0, -drop, 0) * j.Root.Transform
 	end
-	-- Head: faces straight ahead, chin up, whatever the hips and chest do.
-	local steadyWeight = HEAD_STEADY * math.max(runWeight, airWeight)
-	if steadyWeight > 0 then
-		local body = (j.Root.Transform * j.Waist.Transform).Rotation
-		local head = body * j.Neck.Transform.Rotation
-		j.Neck.Transform = body:Inverse() * head:Lerp(CFrame.identity, steadyWeight) + j.Neck.Transform.Position
+	local rootPose = AnimSets.root(s.lean, s.roll, AnimSets.bob(s.phase, sprint) * move)
+	blend(rig.root6, rootPose, g)
+	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), g)
+end
+
+-- Sends the local player's look direction when it changes, so other clients can turn this head.
+local sentYaw, sentPitch, sinceSend = 0, 0, 0
+local remoteReady = false -- Net.fireServer waits for the remote; never let that wait start each frame
+local function sendLook(dt: number)
+	sinceSend += dt
+	if not remoteReady then
+		return
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local camera = workspace.CurrentCamera
+	if sinceSend < SEND_EVERY or not (root and root:IsA("BasePart") and camera) then
+		return
+	end
+	local yaw, pitch = AnimSets.look(root.CFrame:VectorToObjectSpace(camera.CFrame.LookVector))
+	if math.abs(yaw - sentYaw) >= SEND_MIN_CHANGE or math.abs(pitch - sentPitch) >= SEND_MIN_CHANGE then
+		sentYaw, sentPitch, sinceSend = yaw, pitch, 0
+		Net.fireServer("CharacterAnims.Look", yaw, pitch)
 	end
 end
 
 function CharacterAnims.start()
-	player.CharacterAdded:Connect(apply)
-	player:GetAttributeChangedSignal("AnimSet"):Connect(function()
-		if player.Character then
-			apply(player.Character)
-		end
+	task.spawn(function()
+		Net.fireServer("CharacterAnims.Look", 0, 0)
+		remoteReady = true
 	end)
-	if player.Character then
-		apply(player.Character)
-	end
 	-- After the Animator has written this frame's joint transforms (Roblox: set Transform in PreSimulation).
-	RunService.PreSimulation:Connect(step)
+	RunService.PreSimulation:Connect(function(dt: number)
+		for _, other in Players:GetPlayers() do
+			local char = other.Character
+			if char then
+				step(char, dt)
+			end
+		end
+		sendLook(dt)
+	end)
 end
 
 return CharacterAnims
