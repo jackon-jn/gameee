@@ -1,6 +1,7 @@
 --!strict
 -- Smooth shift lock (Left Ctrl): the mouse stays in the centre, the camera slides over the right shoulder on a spring
--- and the body turns smoothly to where the camera looks. It replaces Roblox's own mouse lock, which is switched off.
+-- and the body turns smoothly to where the camera looks. It replaces Roblox's own mouse lock, which is switched off
+-- (StarterPlayer.EnableMouseLockOption, set in default.project.json; clients may not change it at runtime).
 -- CameraFeel calls step() each frame after the default camera. A new character starts unlocked.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -105,7 +106,6 @@ function ShiftLock.step(char: Model, hum: Humanoid, root: BasePart, active: bool
 end
 
 function ShiftLock.start()
-	player.DevEnableMouseLock = false
 	local context = Instance.new("InputContext")
 	context.Name = "ShiftLock"
 	local action = Instance.new("InputAction")
