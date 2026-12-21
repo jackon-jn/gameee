@@ -22,4 +22,15 @@ return function()
 	assert(CombatUIConfig.HOTBAR.touchSlot < CombatUIConfig.HOTBAR.slot, "touch slots are smaller")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	assert(CombatUIConfig.SCALE.touch < CombatUIConfig.SCALE.desktop, "touch is smaller")
+	local bar = CombatUIConfig.HOTBAR
+	assert(CombatUIConfig.touchSlot(874) == bar.touchSlot, "a modern phone keeps full-size touch slots")
+	assert(CombatUIConfig.touchSlot(750) == bar.touchSlot, "a 750 px phone keeps full-size touch slots")
+	assert(CombatUIConfig.touchSlot(300) == 28, "touch slots never shrink under 28 px")
+	-- on a 667 px phone the bar's right end clears the Quick slot's left edge (measured 530 px in Studio) by the gap
+	local size = CombatUIConfig.touchSlot(667)
+	local right = 667 / 2 + (bar.slots * size + (bar.slots - 1) * bar.gap) / 2
+	assert(
+		size < bar.touchSlot and right <= 530 - bar.gap,
+		`667 px phone: the bar ends at {right}, under the Quick slot`
+	)
 end

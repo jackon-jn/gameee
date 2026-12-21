@@ -42,6 +42,26 @@ Moods.BY_ZONE = {
 			look = { atmoColor = c(56, 40, 42), decay = c(44, 26, 30), cloudColor = c(60, 46, 46) },
 		},
 	},
+	-- The south and east coasts. Not a zone box: Ambience fades it in toward the coast. A clear, bright sky with
+	-- white cumulus over a turquoise sea (owner's surfing reference, 2026-12-21). By day only: it fades out at night.
+	Sea = {
+		weight = 0.8,
+		look = {
+			tint = c(244, 251, 255),
+			atmoColor = c(210, 234, 248), -- pale blue near haze, so the horizon melts into the sky
+			decay = c(178, 216, 240),
+			glare = 0.45, -- a bright sun halo over open water
+			saturation = 0.04, -- on top of BASE_SATURATION, which mutes the golden hour elsewhere
+			haze = 0.8, -- pastel (Fable Gate 1: the sky read too saturated); much more whitens the whole sky
+			density = 0.22,
+			cover = 0.5, -- big separate cumulus with blue between; higher cover merges them into a sheet
+			cloudDensity = 0.85,
+			cloudColor = c(255, 255, 255),
+			brightnessMul = 1.15,
+			rays = 0.09,
+		},
+		night = { weight = 0, look = {} },
+	},
 	-- Crimson Mire: crimson sky (Decay, the far hue) over teal ground fog (Color, the near hue); Decay needs Glare > 0
 	CrimsonMire = {
 		weight = 0.7,

@@ -9,6 +9,7 @@ local P = require(script.Parent.HubParts)
 return function(Kit: any, only: string?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
+	local Sea = Kit.shared("SeaLayout") -- stones on the Southern Sea islands stand on its ground, not WorldHeight's
 	local area = Kit.area("OpenWorld", "jackon-jn")
 	local old = if only then nil else area:FindFirstChild("Waystones")
 	if old then
@@ -24,7 +25,10 @@ return function(Kit: any, only: string?): string
 		if site.id ~= "Hub" and (only == nil or only == site.id) then
 			n += 1
 			local x, z = site.at.X, site.at.Y
-			local y = if site.layer == "Underground" then W.UNDER.starlightAbyss.floorY + 1.5 else (H.sample(x, z))
+			local y = if site.layer == "Underground"
+				then W.UNDER.starlightAbyss.floorY + 1.5
+				elseif Sea.inSea(x, z) then (Sea.groundAt(x, z))
+				else (H.sample(x, z))
 			local model = Kit.model(folder, site.id)
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 			Kit.disc(model, "Base", site.at, y + 0.8, 11, 4, "Marble").Color = Color3.fromRGB(210, 206, 198)

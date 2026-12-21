@@ -4,7 +4,7 @@
 -- the week that region opens, with no rebuild. The border is the Voronoi edge of the two seeds inside the world square,
 -- tiled under the 2048 part limit; only the segment of a border nearest the hub shows the COMING SOON sign, at
 -- `SignAt`: on the ground on the open side, in front of the wall. Invisible EdgeWall
--- segments stand on the world edge (+-HALF), so a swimmer off an open coast cannot leave the terrain.
+-- segments stand on the world edge (+-HALF; the south one at SeaLayout.SOUTH), so a swimmer cannot leave the terrain.
 local HEIGHT = 900 -- from y -100 to 800, above the terrain peaks (about 764)
 local WALL_HEIGHT = 2048 -- the part limit: from y -100 to 1948, above a glide off the sky islands (y about 990)
 local THICK = 12
@@ -116,26 +116,32 @@ return function(Kit: any): string
 			end
 		end
 	end
+	-- the world square, except that the south side stands at the far edge of the Southern Sea (SeaLayout.SOUTH)
+	local south = Kit.shared("SeaLayout").SOUTH
 	local sides = {
-		{ name = "north", dir = Vector3.new(0, 0, -1) },
-		{ name = "east", dir = Vector3.new(1, 0, 0) },
-		{ name = "south", dir = Vector3.new(0, 0, 1) },
-		{ name = "west", dir = Vector3.new(-1, 0, 0) },
+		{ name = "north", fixed = -W.HALF, from = -W.HALF, to = W.HALF, alongX = true },
+		{ name = "south", fixed = south, from = -W.HALF, to = W.HALF, alongX = true },
+		{ name = "east", fixed = W.HALF, from = -W.HALF, to = south, alongX = false },
+		{ name = "west", fixed = -W.HALF, from = -W.HALF, to = south, alongX = false },
 	}
-	local edge = W.HALF - THICK / 2
 	for _, side in sides do
-		local alongX = side.dir.X == 0
-		for i = 1, 4 do -- 4 x 2048 = the 8192 side, at the part size limit
-			local offset = -W.HALF + (i - 0.5) * 2048
-			local centre = side.dir * edge
-				+ (if alongX then Vector3.new(offset, 0, 0) else Vector3.new(0, 0, offset))
-				+ Vector3.new(0, WALL_HEIGHT / 2 - 100, 0)
-			local size = if alongX then Vector3.new(2048, WALL_HEIGHT, THICK) else Vector3.new(THICK, WALL_HEIGHT, 2048)
+		local inward = if side.fixed > 0 then -THICK / 2 else THICK / 2
+		local count = math.ceil((side.to - side.from) / 2048) -- segments at the part size limit
+		local length = (side.to - side.from) / count
+		for i = 1, count do
+			local along = side.from + (i - 0.5) * length
+			local y = WALL_HEIGHT / 2 - 100
+			local centre = if side.alongX
+				then Vector3.new(along, y, side.fixed + inward)
+				else Vector3.new(side.fixed + inward, y, along)
+			local size = if side.alongX
+				then Vector3.new(length, WALL_HEIGHT, THICK)
+				else Vector3.new(THICK, WALL_HEIGHT, length)
 			local wall = Kit.part(folder, `EdgeWall_{side.name}_{i}`, size, CFrame.new(centre), "Glow", true)
 			wall.Transparency = 1
 			wall.CastShadow = false
 			wall.CanTouch = false
 		end
 	end
-	return `{seals} border seal segments, {#folder:GetChildren() - seals} edge segments at +-{W.HALF}`
+	return `{seals} border seal segments, {#folder:GetChildren() - seals} edge segments (south at {south})`
 end

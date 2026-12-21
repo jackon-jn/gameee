@@ -47,4 +47,16 @@ CombatUIConfig.OFFSETS = {
 	Quick = { x = -122, y = 36 },
 } :: { [string]: { x: number, y: number } }
 
+-- Touch hotbar slot size for a screen `width` px wide: the centred bar must end left of the skill cluster, whose
+-- lowest-left slot (Quick) hangs level with it on the right edge. Full size on most phones, smaller on narrow ones
+-- (a 667 px iPhone 7 gets 36 px), never under 28.
+function CombatUIConfig.touchSlot(width: number): number
+	local bar = CombatUIConfig.HOTBAR
+	local sizes, quick = CombatUIConfig.SIZES, CombatUIConfig.OFFSETS.Quick
+	-- the cluster's Attack centre sits 8 px plus half its size in from the right edge (CombatHud anchorX)
+	local reserve = 8 + (sizes.attack / 2 - quick.x + sizes.small / 2) * CombatUIConfig.SCALE.touch
+	local room = width - 2 * (reserve + bar.gap) - (bar.slots - 1) * bar.gap
+	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
+end
+
 return CombatUIConfig

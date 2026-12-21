@@ -140,6 +140,12 @@ function SettingsPanel.toggle()
 		screen = build()
 	end
 	local gui = screen :: ScreenGui
+	if not gui.Enabled then
+		-- claim first: claiming runs the last closer, which may be this panel's own from its previous open
+		Theme.claimPanel(function()
+			gui.Enabled = false
+		end)
+	end
 	gui.Enabled = not gui.Enabled
 end
 

@@ -14,9 +14,9 @@ W.PLAY_HALF = 3700 -- the play square; the seal mountains rise beyond it
 W.UNDER_Y = -600
 W.DAWN_MEADOW_R = 1000 -- beginner safe meadow around the hub; the Golem never enters it
 W.SEA_Y = -8 -- sea level: terrain water on the coast band past the seals, the client ocean (Seascape) beyond HALF
--- The coast past the seals (WorldHeight): south and east are sea cliffs with a beach at their foot, the cliff line
--- starting COAST_CLIFF_MIN..+COAST_CLIFF_VAR past PLAY_HALF; north and west keep their mountains, which only fall
--- into the sea at the rim.
+-- The coast past the seals (WorldHeight): every side falls into the sea just past PLAY_HALF, as a sea cliff with a beach
+-- at its foot (the cliff line starting COAST_CLIFF_MIN..+COAST_CLIFF_VAR past PLAY_HALF), or, on the west shore from
+-- Noctis south and the south-west corner, as a gentle beach (#53).
 W.COAST_CLIFF_MIN = 0
 W.COAST_CLIFF_VAR = 40
 
@@ -122,6 +122,12 @@ W.ZONES = {
 	zone("RealmSylvana", "Sylvana Wildwood", "Overworld", V2(2700, 2400), 1000, -200, 2400, false),
 	zone("RealmNoctis", "Noctis Reach", "Overworld", V2(-3000, 300), 700, -200, 2400, false),
 	zone("RealmDraconic", "Draconic Ashlands", "Overworld", V2(-2650, -2650), 1050, -200, 2400, false),
+	-- the Southern Sea past the old south edge (src/shared/SeaLayout.luau holds the islands; the spec checks these match)
+	zone("Gullstone", "Gullstone Cay", "Overworld", V2(-750, 4340), 190, -100, 600, false),
+	zone("QuillStacks", "The Quill Stacks", "Overworld", V2(570, 4800), 260, -100, 600, false),
+	zone("Driftwood", "Driftwood Key", "Overworld", V2(-2400, 5050), 330, -100, 600, false),
+	zone("Inkwell", "Inkwell Atoll", "Overworld", V2(1900, 5150), 390, -100, 600, false),
+	zone("Farshore", "Farshore", "Overworld", V2(-150, 5600), 420, -100, 600, false),
 	zone("DawnMeadow", "Dawn Meadow", "Overworld", V2(0, 0), W.DAWN_MEADOW_R, -100, 1400, true),
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }
@@ -317,6 +323,8 @@ W.WAYSTONES = {
 	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
 	-- on the sand under the south cliff, past the Astral forest: players glide down, this stone takes them back
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
+	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
+	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
 
 return W
