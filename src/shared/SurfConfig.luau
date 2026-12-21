@@ -1,6 +1,9 @@
 --!strict
--- Numbers for the client Surf system (the page board on the sea) and the small pure helpers it uses, so the spec can
--- test them. Contract: docs/MVP-SPEC.md "Surfing".
+-- Numbers for the client Surf system (the page board on the sea, the sword on grass slopes) and the small pure helpers
+-- it uses, so the spec can test them. Contract: docs/MVP-SPEC.md "Surfing" and "Sword surfing".
+local HubLayout = require(script.Parent.HubLayout)
+local WorldLayout = require(script.Parent.WorldLayout)
+
 local SurfConfig = {
 	SPEED = 58, -- studs per second at full speed
 	ACCEL = 45, -- studs per second squared while there is input
@@ -15,6 +18,55 @@ local SurfConfig = {
 	PROBE_AHEAD = 6, -- studs looked ahead beyond speed * 0.25
 	BOARD_LIFT = 0.3, -- thickness of the board under the feet
 }
+
+-- The sword on land (owner's sword-surf reference, 2026-12-21): speed only from the slope, a crash into a wall at
+-- speed ragdolls the rider and costs a little health (the server's numbers: CRASH_SPEED, crashDamage, RAGDOLL_SECONDS).
+SurfConfig.SWORD = {
+	MAX_SPEED = 96, -- studs per second
+	PULL = 0.35, -- fraction of gravity that pulls along the slope: about 18 studs/s^2 on a 15 degree run
+	FRICTION = 6, -- studs per second squared lost on any ground
+	DRAG = 0.0012, -- per stud: speed^2 * DRAG more lost, so the top speed comes on gently
+	TURN_RATE = 1.8, -- radians per second the heading can turn
+	FALL_LINE_TURN = 0.5, -- radians per second the heading drifts downhill without input
+	STOP_SPEED = 4, -- below this for STOP_SECONDS the rider steps off
+	STOP_SECONDS = 1,
+	GROUND_REACH = 6, -- studs under the board within which the ground still holds it; farther is air
+	FOV_ADD = 14,
+	CRASH_SPEED = 40, -- studs per second into a wall: at or above this the rider crashes, below it the board stops
+	RAGDOLL_SECONDS = 1.8,
+	CRASH_COOLDOWN = 1.5, -- seconds after getting up before the next ride
+	DAMAGE_MIN = 6,
+	DAMAGE_MAX = 25,
+	DAMAGE_PER_SPEED = 0.4, -- health per stud/s above CRASH_SPEED
+}
+
+-- Studs per second squared along a flat unit `heading` on ground with unit `normal`: positive downhill, negative uphill.
+-- The normal leans toward the downhill side, so its flat part dotted with the heading gives the slope's pull.
+function SurfConfig.slopeAccel(normal: Vector3, heading: Vector3, gravity: number): number
+	return gravity * SurfConfig.SWORD.PULL * (normal.X * heading.X + normal.Z * heading.Z)
+end
+
+-- Sword speed after `dt` seconds with slope pull `accel`: friction and drag slow it, it never goes below 0.
+function SurfConfig.nextSwordSpeed(speed: number, accel: number, dt: number): number
+	local S = SurfConfig.SWORD
+	local next = speed + (accel - S.FRICTION - speed * speed * S.DRAG) * dt
+	return math.clamp(next, 0, S.MAX_SPEED)
+end
+
+-- Health a crash at `speed` (studs per second into the wall) costs; 0 below CRASH_SPEED.
+function SurfConfig.crashDamage(speed: number): number
+	local S = SurfConfig.SWORD
+	if speed ~= speed or speed < S.CRASH_SPEED then
+		return 0
+	end
+	local raw = S.DAMAGE_MIN + (math.min(speed, S.MAX_SPEED) - S.CRASH_SPEED) * S.DAMAGE_PER_SPEED
+	return math.clamp(math.floor(raw + 0.5), S.DAMAGE_MIN, S.DAMAGE_MAX)
+end
+
+-- True inside the hub square (the same box as server HubSafeZone): no sword riding there.
+function SurfConfig.inHub(pos: Vector3): boolean
+	return math.abs(pos.X) <= HubLayout.HALF and math.abs(pos.Z) <= HubLayout.HALF and pos.Y > WorldLayout.UNDER_Y / 2
+end
 
 local EPSILON = 0.01
 

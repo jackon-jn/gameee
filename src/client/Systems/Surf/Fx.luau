@@ -1,16 +1,24 @@
 --!strict
 -- Local-only surf feel: the field of view widens with speed, the camera banks a little into carved turns, wind specks
--- stream past a camera-attached emitter, and the WindLoop plus sea FountainLoop follow the speed. begin() starts it,
--- setMotion() feeds it, finish() fades it all out (restoring the field of view it began from) and tears itself down.
+-- stream past a camera-attached emitter, and the WindLoop (plus the sea FountainLoop on a page) follow the speed.
+-- begin(mode) starts it, setMotion() feeds it, finish() fades it all out (restoring the field of view it began from)
+-- and tears itself down. crash() bursts dust, grass and sparks where a sword rider hit a wall.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
+local Debris = game:GetService("Debris")
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
-local LOOPS = { "WindLoop", "FountainLoop" }
+type Mode = { full: number, fovAdd: number, loops: { string } }
+local MODES: { [string]: Mode } = {
+	Page = { full = SurfConfig.SPEED, fovAdd = SurfConfig.FOV_ADD, loops = { "WindLoop", "FountainLoop" } },
+	Sword = { full = SurfConfig.SWORD.MAX_SPEED, fovAdd = SurfConfig.SWORD.FOV_ADD, loops = { "WindLoop" } },
+}
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local FADE = 4 -- per second, for the volume and speed smoothing
 local FOV_EASE = 6
 local FOV_FROM = 0.3 -- fraction of full speed where the field of view starts to widen
@@ -30,6 +38,7 @@ local wind: Part? = nil
 local windEmitter: ParticleEmitter? = nil
 local folder: Folder? = nil
 local players: { [string]: AudioPlayer } = {}
+local mode: Mode = MODES.Page
 
 local function makeLoop(name: string): AudioPlayer?
 	local asset = Sounds.IDS[name]
@@ -56,7 +65,7 @@ local function build()
 	f.Name = "SurfFx"
 	f.Parent = SoundService
 	folder = f
-	for _, name in LOOPS do
+	for _, name in mode.loops do
 		local p = makeLoop(name)
 		if p then
 			players[name] = p
@@ -118,12 +127,12 @@ end
 
 local function step(dt: number)
 	local camera = workspace.CurrentCamera
-	local full = SurfConfig.SPEED
+	local full = mode.full
 	local k = 1 - math.exp(-FADE * dt)
 	shownSpeed += ((if active then targetSpeed else 0) - shownSpeed) * k
 	local frac = math.clamp(shownSpeed / full, 0, 1)
 	local fast = active and frac > 0.5
-	local goal = startFov + SurfConfig.FOV_ADD * math.clamp((frac - FOV_FROM) / (1 - FOV_FROM), 0, 1)
+	local goal = startFov + mode.fovAdd * math.clamp((frac - FOV_FROM) / (1 - FOV_FROM), 0, 1)
 	camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-FOV_EASE * dt))
 
 	if wind and windEmitter then
@@ -152,8 +161,9 @@ local function step(dt: number)
 	end
 end
 
-function Fx.begin()
+function Fx.begin(modeName: string)
 	if conn == nil then
+		mode = MODES[modeName] or MODES.Page
 		startFov = workspace.CurrentCamera.FieldOfView
 		build()
 		shownSpeed, shownBank = 0, 0
@@ -170,6 +180,47 @@ end
 
 function Fx.finish()
 	active = false
+end
+
+local function burst(
+	parent: Attachment,
+	texture: string,
+	color: ColorSequence,
+	count: number,
+	speed: NumberRange,
+	size: number
+)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = texture
+	e.Rate = 0
+	e.Color = color
+	e.Lifetime = NumberRange.new(0.4, 0.9)
+	e.Speed = speed
+	e.SpreadAngle = Vector2.new(70, 70)
+	e.Acceleration = Vector3.new(0, -30, 0)
+	e.Drag = 3
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 0.3) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Parent = parent
+	e:Emit(count)
+end
+
+-- A sword crash at `at` against a wall facing `normal`: a puff of dust, flung grass bits and a ring of bright sparks.
+function Fx.crash(at: Vector3, normal: Vector3)
+	local holder = Instance.new("Part")
+	holder.Name = "SurfCrash"
+	holder.Anchored, holder.CanCollide, holder.CanQuery, holder.CanTouch, holder.CastShadow =
+		true, false, false, false, false
+	holder.Transparency = 1
+	holder.Size = Vector3.one
+	holder.CFrame = CFrame.lookAt(at, at + normal) * CFrame.Angles(-math.pi / 2, 0, 0) -- local Y (emit) faces off the wall
+	holder.Parent = workspace
+	local a = Instance.new("Attachment")
+	a.Parent = holder
+	burst(a, PUFF, ColorSequence.new(Color3.fromRGB(214, 190, 150)), 18, NumberRange.new(6, 14), 3)
+	burst(a, PUFF, ColorSequence.new(Color3.fromRGB(150, 190, 80)), 14, NumberRange.new(14, 24), 0.8)
+	burst(a, SPARK, ColorSequence.new(Color3.fromRGB(255, 236, 180)), 24, NumberRange.new(20, 34), 0.9)
+	Debris:AddItem(holder, 1.5)
 end
 
 return Fx

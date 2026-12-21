@@ -1,7 +1,8 @@
 --!strict
--- The glowing page board under every surfing character near the camera (any Player with the "Surfing" attribute): a
--- parchment slab with a gold rim and light, round bow spray at the front corners, white wake trails at the tail and,
--- at speed, sparkling droplets thrown off behind.
+-- The board under every surfing character near the camera (any Player with the "Surfing" attribute). "Page": a glowing
+-- parchment slab with a gold rim and light, round bow spray at the front corners, white wake trails at the tail and, at
+-- speed, sparkling droplets thrown off behind. "Sword": a broad steel blade with a thin gold inlay, a gold guard at the
+-- tail, wind streaks off its edges and grass and dust kicked up behind.
 -- Scanned at 10 Hz; the board is removed when the attribute clears, the character goes or the player walks far off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,14 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
 local PARCHMENT = Color3.fromRGB(236, 222, 182)
 local GOLD = Color3.fromRGB(255, 205, 120)
+local STEEL = Color3.fromRGB(196, 204, 214)
+local BRASS = Color3.fromRGB(201, 164, 92)
+local LEATHER = Color3.fromRGB(74, 50, 36)
+local GRASS_BITS = Color3.fromRGB(150, 196, 84)
+local DUST = Color3.fromRGB(214, 192, 152)
+local KICK_MIN_SPEED = 10
+local KICK_RATE = 0.9 -- particles per second per stud/s of speed
+local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local SCAN_SECONDS = 0.1
 local TRAIL_MIN_SPEED = 8
 local SPRAY_MIN_SPEED = 5
@@ -19,7 +28,14 @@ local GLINT_RATE = 0.8
 local DROPLET = "rbxasset://textures/whiteCircle.png" -- built-in round white disc
 local GLINT = "rbxasset://textures/glow.png" -- built-in soft dot
 
-type Entry = { root: BasePart, folder: Folder, spray: { ParticleEmitter }, glints: ParticleEmitter, trails: { Trail } }
+type Entry = {
+	mode: string,
+	root: BasePart,
+	folder: Folder,
+	spray: { ParticleEmitter }, -- page: bow spray; sword: grass and dust kicked up behind
+	glints: ParticleEmitter?,
+	trails: { Trail },
+}
 
 local Board = {}
 local entries: { [Player]: Entry } = {}
@@ -110,7 +126,77 @@ local function trail(parent: BasePart, x: number): Trail
 	return t
 end
 
-local function build(char: Model, root: BasePart): Entry
+-- Grass bits or dust thrown back and up from the tail of the sword.
+local function kickEmitter(parent: BasePart, color: Color3, size: number, speed: number): ParticleEmitter
+	local attach = Instance.new("Attachment")
+	attach.CFrame = CFrame.new(0, 0, 3.4) * CFrame.Angles(1, 0, 0) -- local Y (the emit direction) leans back and up
+	attach.Parent = parent
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = PUFF
+	e.Rate = 0
+	e.Enabled = false
+	e.Lifetime = NumberRange.new(0.4, 0.8)
+	e.Speed = NumberRange.new(speed * 0.6, speed)
+	e.SpreadAngle = Vector2.new(35, 25)
+	e.Acceleration = Vector3.new(0, -25, 0)
+	e.Drag = 2
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 1.6) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(color)
+	e.Parent = attach
+	return e
+end
+
+local function weldAll(root: BasePart, folder: Folder, parts: { BasePart })
+	for _, p in parts do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = root, p
+		weld.Parent = p
+		p.Parent = folder
+	end
+end
+
+-- Blade centre under the feet, tip at the front (-Z), guard, grip and pommel at the tail.
+local function buildSword(char: Model, root: BasePart): Entry
+	local folder = Instance.new("Folder")
+	folder.Name = "SurfBoard"
+	local down = Board.rideOffset(char) - SurfConfig.BOARD_LIFT / 2
+	local at = root.CFrame * CFrame.new(0, -down, 0)
+	local blade = part("Blade", Vector3.new(1.2, SurfConfig.BOARD_LIFT, 6.8), STEEL, Enum.Material.Metal)
+	blade.CFrame = at
+	local tip = part("Tip", Vector3.new(0.85, SurfConfig.BOARD_LIFT, 0.85), STEEL, Enum.Material.Metal)
+	tip.CFrame = at * CFrame.new(0, 0, -3.4) * CFrame.Angles(0, math.pi / 4, 0)
+	local inlay = part("Inlay", Vector3.new(0.12, 0.04, 5.8), GOLD, Enum.Material.Neon)
+	inlay.CFrame = at * CFrame.new(0, SurfConfig.BOARD_LIFT / 2 + 0.01, 0)
+	local guard = part("Guard", Vector3.new(3.2, 0.4, 0.5), BRASS, Enum.Material.Metal)
+	guard.CFrame = at * CFrame.new(0, 0.05, 3.6)
+	local grip = part("Grip", Vector3.new(0.36, 0.36, 1.2), LEATHER, Enum.Material.Fabric)
+	grip.CFrame = at * CFrame.new(0, 0, 4.45)
+	local pommel = part("Pommel", Vector3.new(0.6, 0.6, 0.6), BRASS, Enum.Material.Metal)
+	pommel.Shape = Enum.PartType.Ball
+	pommel.CFrame = at * CFrame.new(0, 0, 5.2)
+	weldAll(root, folder, { blade, tip, inlay, guard, grip, pommel })
+	local entry: Entry = {
+		mode = "Sword",
+		root = root,
+		folder = folder,
+		spray = { kickEmitter(blade, GRASS_BITS, 0.5, 16), kickEmitter(blade, DUST, 1.6, 10) },
+		glints = nil,
+		trails = { trail(blade, -0.5), trail(blade, 0.5) },
+	}
+	for _, t in entry.trails do
+		t.Lifetime = 0.45 -- thin wind streaks, not foam
+		t.WidthScale = NumberSequence.new(1, 0.2)
+		t.LightEmission = 0.6
+	end
+	folder.Parent = char
+	return entry
+end
+
+local function build(char: Model, root: BasePart, mode: string): Entry
+	if mode == "Sword" then
+		return buildSword(char, root)
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "SurfBoard"
 	local board = part("Board", Vector3.new(2.4, SurfConfig.BOARD_LIFT, 6), PARCHMENT, Enum.Material.SmoothPlastic)
@@ -118,18 +204,14 @@ local function build(char: Model, root: BasePart): Entry
 	local down = Board.rideOffset(char) - SurfConfig.BOARD_LIFT / 2 -- root to board centre
 	board.CFrame = root.CFrame * CFrame.new(0, -down, 0)
 	rim.CFrame = board.CFrame * CFrame.new(0, -0.1, 0)
-	for _, p in { board, rim } do
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = root, p
-		weld.Parent = p
-		p.Parent = folder
-	end
+	weldAll(root, folder, { board, rim })
 	local light = Instance.new("PointLight")
 	light.Color = GOLD
 	light.Brightness = 1.2
 	light.Range = 12
 	light.Parent = board
 	local entry: Entry = {
+		mode = "Page",
 		root = root,
 		folder = folder,
 		spray = { sprayEmitter(board, -1.1), sprayEmitter(board, 1.1) },
@@ -156,30 +238,39 @@ local function scan()
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local want = player:GetAttribute("Surfing") == true
+		local value = player:GetAttribute("Surfing")
+		local mode = if value == "Sword" then "Sword" elseif value ~= nil then "Page" else nil
+		local want = mode ~= nil
 			and char ~= nil
 			and root ~= nil
 			and root:IsA("BasePart")
 			and camera ~= nil
 			and (root.Position - camera.CFrame.Position).Magnitude <= SurfConfig.LOOK_RANGE
 		local entry: Entry? = entries[player]
-		if entry and (not want or entry.root ~= root or not entry.folder:IsDescendantOf(workspace)) then
+		if
+			entry
+			and (not want or entry.mode ~= mode or entry.root ~= root or not entry.folder:IsDescendantOf(workspace))
+		then
 			remove(player)
 			entry = nil
 		end
-		if want and not entry and char and root and root:IsA("BasePart") then
-			entry = build(char, root)
+		if want and mode and not entry and char and root and root:IsA("BasePart") then
+			entry = build(char, root, mode)
 			entries[player] = entry
 		end
 		if entry then
 			local v = entry.root.AssemblyLinearVelocity
 			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+			local sword = entry.mode == "Sword"
 			for _, e in entry.spray do
-				e.Enabled = speed > SPRAY_MIN_SPEED
-				e.Rate = speed * SPRAY_RATE * scale
+				e.Enabled = speed > (if sword then KICK_MIN_SPEED else SPRAY_MIN_SPEED)
+				e.Rate = speed * (if sword then KICK_RATE else SPRAY_RATE) * scale
 			end
-			entry.glints.Enabled = speed > SurfConfig.SPEED / 2
-			entry.glints.Rate = speed * GLINT_RATE * scale
+			local glints = entry.glints
+			if glints then
+				glints.Enabled = speed > SurfConfig.SPEED / 2
+				glints.Rate = speed * GLINT_RATE * scale
+			end
 			for _, t in entry.trails do
 				t.Enabled = speed > TRAIL_MIN_SPEED
 			end

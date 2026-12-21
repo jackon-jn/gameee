@@ -1,8 +1,10 @@
 --!strict
--- Surfing, client half: V / ButtonX / the touch button toggles a page board on the sea. While riding the humanoid is
--- PlatformStanding and a LinearVelocity plus an AlignOrientation on the root steer it (speed and turning from
--- Shared.SurfConfig); shallow water ahead ends the ride, a rock stops it. Contract: docs/MVP-SPEC.md "Surfing".
--- Board.luau draws the boards of every surfer, Fx.luau the local field of view, wind specks and loops.
+-- Surfing, client half: V / ButtonX / the touch button toggles a page board on the sea, or the sword on land outside the
+-- hub. While riding the humanoid is PlatformStanding and a LinearVelocity plus an AlignOrientation on the root steer it
+-- (speed and turning from Shared.SurfConfig). Sea: shallow water ahead ends the ride, a rock stops it. Sword: the slope
+-- gives the speed, the board follows the ground, a wall hit at speed crashes (Surf.Crash: damage and ragdoll on the
+-- server). Contract: docs/MVP-SPEC.md "Surfing" and "Sword surfing".
+-- Board.luau draws the boards of every surfer, Fx.luau the local field of view, wind specks, loops and the crash burst.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +16,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Banners = require(script.Parent.Banners)
+local Feel = require(script.Parent.Parent.Feel)
 local Theme = require(script.Parent.Parent.Theme)
 local Board = require(script.Board)
 local Fx = require(script.Fx)
@@ -37,6 +40,8 @@ local player = Players.LocalPlayer
 local Surf = {}
 
 type Ride = {
+	mode: string, -- "Page" or "Sword"
+	still: number, -- sword: seconds spent below STOP_SPEED
 	hum: Humanoid,
 	root: BasePart,
 	attach: Attachment,
@@ -55,7 +60,10 @@ type Ride = {
 local ride: Ride? = nil
 local button: TextButton? = nil
 local hinted = false -- the "press V" toast has shown this session
+local swordHinted = false -- the same, for the sword on a slope
 local lastNote = -math.huge
+local readyAt = 0 -- os.clock before which no ride starts (a crash's ragdoll and cooldown)
+local SWORD_HINT_SLOPE = 0.2 -- flat part of the ground normal (about 12 degrees) that counts as a slope for the hint
 
 local function keyName(): string
 	local input = UserInputService.PreferredInput
@@ -148,6 +156,35 @@ local function canStartNow(): boolean
 	return SurfConfig.canStart(depthAt(root.Position.X, root.Position.Z), gap)
 end
 
+-- The ground under a live character's board, or nil in the air (water counts: the caller checks the material).
+local function groundUnder(root: BasePart, offset: number): RaycastResult?
+	return workspace:Raycast(
+		root.Position,
+		Vector3.new(0, -(offset + SurfConfig.SWORD.GROUND_REACH), 0),
+		rayParams(false)
+	)
+end
+
+-- Sword start: intro done, a live character standing on dry ground outside the hub, no crash cooldown.
+local function swordStartNow(): (boolean, string?)
+	if player:GetAttribute("IntroDone") ~= true or os.clock() < readyAt then
+		return false, nil
+	end
+	local hum, root = liveCharacter()
+	if not hum or not root then
+		return false, nil
+	end
+	if SurfConfig.inHub(root.Position) then
+		return false, "The hub is no place for sword riding"
+	end
+	local char = player.Character :: Model
+	local hit = groundUnder(root, Board.rideOffset(char))
+	if not hit or hit.Material == Enum.Material.Water or hum:GetState() == Enum.HumanoidStateType.Swimming then
+		return false, nil
+	end
+	return true, nil
+end
+
 local function endRide(keepSpeed: boolean)
 	local r = ride
 	if not r then
@@ -174,6 +211,29 @@ local function endRide(keepSpeed: boolean)
 	Fx.finish()
 end
 
+-- A sword crash at `impact` studs/s into the wall at `at`: tell the server (damage, ragdoll), tumble back off the wall,
+-- shake and burst; the humanoid stays in Physics for RAGDOLL_SECONDS, then gets up.
+local function crashRide(r: Ride, at: Vector3, normal: Vector3, impact: number)
+	local S = SurfConfig.SWORD
+	local hum, root = r.hum, r.root
+	Net.fireServer("Surf.Crash", impact)
+	endRide(false)
+	readyAt = os.clock() + S.RAGDOLL_SECONDS + S.CRASH_COOLDOWN
+	hum:ChangeState(Enum.HumanoidStateType.Physics)
+	local side = r.heading:Cross(Vector3.yAxis)
+	root.AssemblyLinearVelocity = normal * impact * 0.35 + Vector3.new(0, 26, 0)
+	root.AssemblyAngularVelocity = side * 9
+	local char = player.Character
+	Feel.hit("large", at, if char then { char } else nil)
+	Sounds.play("StarImpact", at, 0.7)
+	Fx.crash(at, normal)
+	task.delay(S.RAGDOLL_SECONDS, function()
+		if hum.Parent and hum.Health > 0 and hum:GetState() == Enum.HumanoidStateType.Physics then
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+end
+
 local function idleTrack(hum: Humanoid, char: Model): AnimationTrack?
 	local animate = char:FindFirstChild("Animate")
 	local idle = animate and animate:FindFirstChild("idle")
@@ -189,22 +249,10 @@ local function idleTrack(hum: Humanoid, char: Model): AnimationTrack?
 	return track
 end
 
--- Wall ahead: stop and bump. Shallow ahead or under: end the ride (the player steps off).
-local function onHeartbeat(dt: number)
-	local r = ride
-	if not r then
-		return
-	end
+-- Sea. Wall ahead: stop and bump. Shallow ahead or under: end the ride (the player steps off).
+local function seaStep(r: Ride, dt: number)
 	local hum, root = r.hum, r.root
 	local pos = root.Position
-	if hum.Health <= 0 or not root:IsDescendantOf(workspace) or player:GetAttribute("IntroDone") ~= true then
-		return endRide(false)
-	end
-	if (pos - r.lastPos).Magnitude > SurfConfig.TELEPORT_JUMP then
-		return endRide(false)
-	end
-	r.lastPos = pos
-
 	local now = os.clock()
 	local wish = wishDirection(hum)
 	local oldHeading = r.heading
@@ -257,8 +305,123 @@ local function onHeartbeat(dt: number)
 	Fx.setMotion(r.speed, turn)
 end
 
-local function startRide()
-	if ride or not canStartNow() then
+-- Sword. The slope pulls (uphill slows, flat coasts down), the board follows the ground and leaves it over a crest, a
+-- wall ahead stops it, or crashes it at CRASH_SPEED or more head-on; a glancing hit slides along the wall.
+local function swordStep(r: Ride, dt: number)
+	local S = SurfConfig.SWORD
+	local hum, root = r.hum, r.root
+	local pos = root.Position
+	if SurfConfig.inHub(pos) then
+		note("The hub is no place for sword riding")
+		return endRide(true)
+	end
+	local hit = groundUnder(root, r.offset)
+	if hit and hit.Material == Enum.Material.Water then
+		note("Swords sink: press V out at sea for a page")
+		return endRide(true)
+	end
+	local normal = if hit then hit.Normal else Vector3.yAxis
+	local gap = if hit then pos.Y - (hit.Position.Y + r.offset) else math.huge
+	if r.hopping and r.vy < 0 and gap <= 0.5 then
+		r.hopping = false
+		Sounds.play("Whoosh", root, 0.4)
+	end
+	local onGround = hit ~= nil and gap <= 1.5 and not r.hopping
+
+	local wish = wishDirection(hum)
+	local oldHeading = r.heading
+	local fall = Vector3.new(normal.X, 0, normal.Z)
+	if wish.Magnitude > 0 then
+		r.heading = SurfConfig.steer(r.heading, wish, S.TURN_RATE * dt)
+	elseif onGround and fall.Magnitude > 0.1 then
+		r.heading = SurfConfig.steer(r.heading, fall, S.FALL_LINE_TURN * dt)
+	end
+	local look = r.heading
+	if onGround then
+		r.speed = SurfConfig.nextSwordSpeed(r.speed, SurfConfig.slopeAccel(normal, look, workspace.Gravity), dt)
+	end
+
+	-- look ahead at chest height and just above the board
+	local length = r.speed * 0.15 + SurfConfig.PROBE_AHEAD
+	for _, dy in { 0, 0.8 - r.offset } do
+		local wall = workspace:Raycast(pos + Vector3.new(0, dy, 0), look * length, rayParams(true))
+		if wall and wall.Normal.Y < STEEP then
+			local into = math.max(0, -wall.Normal:Dot(look))
+			local impact = r.speed * into
+			if impact >= S.CRASH_SPEED then
+				return crashRide(r, wall.Position, wall.Normal, impact)
+			elseif into > 0.7 then
+				if r.speed > S.STOP_SPEED * 3 then -- head-on but slow: a felt bump, no crash
+					Feel.shake(0.3)
+					Sounds.play("Hit", wall.Position, 0.4)
+				end
+				r.speed = 0
+			else
+				local slide = flat(look - wall.Normal * look:Dot(wall.Normal))
+				if slide.Magnitude > 0 then
+					r.heading = slide
+				end
+				r.speed *= 0.7
+			end
+			break
+		end
+	end
+
+	-- vertical: spring onto the ground plus its rise along the heading, or fall freely in the air
+	if onGround and hit then
+		local rise = -(normal.X * look.X + normal.Z * look.Z) / math.max(normal.Y, 0.3) * r.speed
+		r.vy = math.clamp((hit.Position.Y + r.offset - pos.Y) * SPRING + rise, -3 * MAX_VERTICAL, 3 * MAX_VERTICAL)
+	else
+		r.vy -= workspace.Gravity * dt
+	end
+
+	r.still = if onGround and r.speed < S.STOP_SPEED then r.still + dt else 0
+	if r.still >= S.STOP_SECONDS then
+		return endRide(true)
+	end
+
+	local turn = math.atan2(oldHeading.X * r.heading.Z - oldHeading.Z * r.heading.X, oldHeading:Dot(r.heading)) / dt
+	local roll = math.clamp(turn * LEAN, -MAX_LEAN, MAX_LEAN)
+	local up = if onGround then normal else Vector3.yAxis
+	local along = r.heading - up * r.heading:Dot(up)
+	along = if along.Magnitude > 0.01 then along.Unit else r.heading
+	r.ao.CFrame = CFrame.lookAt(Vector3.zero, along, up) * CFrame.Angles(0, 0, roll)
+	r.lv.VectorVelocity = r.heading * r.speed + Vector3.new(0, r.vy, 0)
+	Fx.setMotion(r.speed, turn)
+end
+
+local function onHeartbeat(dt: number)
+	local r = ride
+	if not r then
+		return
+	end
+	local hum, root = r.hum, r.root
+	local pos = root.Position
+	if hum.Health <= 0 or not root:IsDescendantOf(workspace) or player:GetAttribute("IntroDone") ~= true then
+		return endRide(false)
+	end
+	if (pos - r.lastPos).Magnitude > SurfConfig.TELEPORT_JUMP then
+		return endRide(false)
+	end
+	r.lastPos = pos
+	if r.mode == "Sword" then
+		swordStep(r, dt)
+	else
+		seaStep(r, dt)
+	end
+end
+
+-- True while the board sits on its surface (the sea, or the ground under the sword), so a jump may hop.
+local function onSurface(r: Ride): boolean
+	if r.mode == "Sword" then
+		local hit = groundUnder(r.root, r.offset)
+		return hit ~= nil and r.root.Position.Y - (hit.Position.Y + r.offset) <= 1.5
+	end
+	return r.root.Position.Y <= WorldLayout.SEA_Y + r.offset + 1.5
+end
+
+local function startRide(mode: string)
+	if ride then
 		return
 	end
 	local hum, root = liveCharacter()
@@ -284,11 +447,15 @@ local function startRide()
 	ao.RigidityEnabled = false
 	ao.MaxTorque = 1e8
 	ao.Responsiveness = 40
-	local start = flat(root.CFrame.LookVector)
+	local moving = flat(root.AssemblyLinearVelocity)
+	local start = if mode == "Sword" and moving.Magnitude > 0 then moving else flat(root.CFrame.LookVector)
 	ao.CFrame = CFrame.lookAt(Vector3.zero, if start.Magnitude > 0 then start else Vector3.zAxis)
 	ao.Parent = root
 
+	local v = root.AssemblyLinearVelocity
 	local r: Ride = {
+		mode = mode,
+		still = 0,
 		hum = hum,
 		root = root,
 		attach = attach,
@@ -297,7 +464,7 @@ local function startRide()
 		track = idleTrack(hum, char),
 		offset = Board.rideOffset(char),
 		heading = if start.Magnitude > 0 then start else Vector3.zAxis,
-		speed = 0,
+		speed = if mode == "Sword" then math.min(Vector3.new(v.X, 0, v.Z).Magnitude, SurfConfig.SWORD.MAX_SPEED) else 0,
 		vy = 0,
 		hopping = false,
 		lastPos = root.Position,
@@ -307,7 +474,7 @@ local function startRide()
 	table.insert(
 		r.conns,
 		UserInputService.JumpRequest:Connect(function()
-			if ride == r and not r.hopping and root.Position.Y <= WorldLayout.SEA_Y + r.offset + 1.5 then
+			if ride == r and not r.hopping and onSurface(r) then
 				r.hopping = true
 				r.vy = SurfConfig.HOP_SPEED
 			end
@@ -330,19 +497,35 @@ local function startRide()
 			end
 		end)
 	)
-	Net.fireServer("Surf.Set", true)
-	Fx.begin()
+	Net.fireServer("Surf.Set", true, mode)
+	Fx.begin(mode)
 	Sounds.play("Whoosh", root)
-	Sounds.play("Splash", root)
+	if mode == "Page" then
+		Sounds.play("Splash", root)
+	end
 end
 
 local function toggle()
 	if ride then
 		endRide(true)
-	elseif canStartNow() then
-		startRide()
-	elseif player:GetAttribute("IntroDone") == true and liveCharacter() then
-		note("Wade out into deeper water to surf")
+		return
+	end
+	if os.clock() < readyAt then
+		return
+	end
+	if canStartNow() then
+		return startRide("Page")
+	end
+	local sword, why = swordStartNow()
+	if sword then
+		startRide("Sword")
+	elseif why then
+		note(why)
+	elseif player:GetAttribute("IntroDone") == true then
+		local hum = liveCharacter()
+		if hum and hum:GetState() == Enum.HumanoidStateType.Swimming then
+			note("Wade out into deeper water to surf")
+		end
 	end
 end
 
@@ -388,9 +571,23 @@ function Surf.start()
 				hinted = true
 				Banners.toast("Surf the sea", `Press {keyName()} to ride a page across the water`, Theme.GOLD)
 			end
+			local sword = ride == nil and not can and swordStartNow()
+			if sword and not swordHinted then
+				local _, root = liveCharacter()
+				local hit = root and groundUnder(root, Board.rideOffset(player.Character :: Model))
+				if hit and Vector3.new(hit.Normal.X, 0, hit.Normal.Z).Magnitude >= SWORD_HINT_SLOPE then
+					swordHinted = true
+					Banners.toast(
+						"Ride your sword",
+						`Press {keyName()} on a grassy slope and let it carry you down`,
+						Theme.GOLD
+					)
+				end
+			end
 			local b = button
 			if b then
-				b.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch and (ride ~= nil or can)
+				b.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+					and (ride ~= nil or can or sword)
 			end
 			task.wait(BUTTON_TICK)
 		end

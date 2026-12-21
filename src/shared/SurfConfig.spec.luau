@@ -43,4 +43,39 @@ return function()
 	assert(near(C.rideOffset("R6", 0, 2), 3 + C.BOARD_LIFT), "R6 feet are 3 below the root")
 	assert(near(C.rideOffset("R15", 2, 2), 3 + C.BOARD_LIFT), "R15: hip height plus half the root")
 	assert(C.rideOffset("R15", 2.5, 2) > C.rideOffset("R15", 2, 2), "taller hips ride higher")
+
+	-- sword: slope pull
+	local S = C.SWORD
+	local g = 196.2
+	local slope = math.rad(15)
+	local n = Vector3.new(math.sin(slope), math.cos(slope), 0) -- ground falling toward +X
+	assert(C.slopeAccel(n, Vector3.new(1, 0, 0), g) > 0, "downhill pulls")
+	assert(C.slopeAccel(n, Vector3.new(-1, 0, 0), g) < 0, "uphill slows")
+	assert(near(C.slopeAccel(n, Vector3.new(0, 0, 1), g), 0), "across the slope: no pull")
+	assert(C.slopeAccel(Vector3.yAxis, Vector3.new(1, 0, 0), g) == 0, "flat ground: no pull")
+	local pull = C.slopeAccel(n, Vector3.new(1, 0, 0), g)
+	assert(pull > S.FRICTION, "a 15 degree run beats friction")
+
+	-- sword: speed
+	assert(C.nextSwordSpeed(0, 0, 1) == 0, "flat from a stop stays stopped")
+	assert(C.nextSwordSpeed(20, 0, 0.5) < 20, "flat slows")
+	assert(C.nextSwordSpeed(20, -40, 1) == 0, "uphill stops, never negative")
+	assert(C.nextSwordSpeed(20, pull, 0.5) > 20, "downhill speeds up")
+	local v = 0
+	for _ = 1, 600 do
+		v = C.nextSwordSpeed(v, pull * 3, 1 / 60)
+	end
+	assert(v <= S.MAX_SPEED, "clamps to MAX_SPEED")
+
+	-- sword: crash damage
+	assert(C.crashDamage(S.CRASH_SPEED - 0.1) == 0, "below the crash speed costs nothing")
+	assert(C.crashDamage(S.CRASH_SPEED) == S.DAMAGE_MIN, "the crash speed costs the minimum")
+	assert(C.crashDamage(S.MAX_SPEED) <= S.DAMAGE_MAX and C.crashDamage(1e9) <= S.DAMAGE_MAX, "capped")
+	assert(C.crashDamage(70) > C.crashDamage(50), "faster hurts more")
+	assert(C.crashDamage(0 / 0) == 0, "NaN costs nothing")
+	assert(S.DAMAGE_MAX < 100 / 3, "small damage: a full-health rider survives three worst crashes")
+
+	-- sword: hub
+	assert(C.inHub(Vector3.new(0, 40, 0)), "the hub centre is in the hub")
+	assert(not C.inHub(Vector3.new(5000, 40, 0)), "far out is not")
 end
