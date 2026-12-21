@@ -1,8 +1,10 @@
 --!strict
--- Full-screen painted world map (MapArt tiles, 2026-12-18): pin icons, fog of war over cells not yet walked (MapFog), realm and place
--- names that change with zoom, an exploration panel, waystone / landmark / pin cards (Teleport, Track, Remove), custom
--- pins (right click or long press), a filter bar, a zoom slider with scale bar and a compass. Opens with M (Input Action
--- System), the touch Map button or a MapKiosk prompt. The Underground tab keeps plain zone boxes.
+-- Painted world map (MapArt tiles, 2026-12-18) on a sheet held in both hands (HeldPaper, 2026-12-22): pin icons, fog of
+-- war over cells not yet walked (MapFog), realm and place names that change with zoom, an exploration panel, waystone /
+-- landmark / pin cards (Teleport, Track, Remove), custom pins (right click or long press), a filter bar, a zoom slider
+-- with scale bar and a compass. Opens with M (Input Action System), the touch Map button or a MapKiosk prompt. The
+-- Underground tab keeps plain zone boxes. Input on the sheet comes in canvas pixels; UserInputService positions go
+-- through HeldPaper's toCanvas.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -17,6 +19,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
+local HeldPaper = require(script.Parent.Parent.HeldPaper)
 local Theme = require(script.Parent.Parent.Theme)
 local Minimap = require(script.Parent.Minimap)
 
@@ -28,9 +31,10 @@ local FOG_PUFF = "rbxassetid://140176376084070" -- soft smoke puff (FireballFx s
 local FOG_COLOR = Color3.fromRGB(150, 158, 178) -- dusk-grey, not paper white
 local FOG_SHADE = Color3.fromRGB(205, 210, 222) -- lighter wisps on top of the fog
 local LONG_PRESS = 0.6
+local SHEET_MARGIN = 12 -- px of cream paper around the painted map
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
-local BACK = Color3.fromRGB(12, 14, 20)
+local BACK = Theme.PAPER_SHADE -- the sheet's paper around the painted map
 local LOCKED = Color3.fromRGB(140, 140, 140)
 local LABEL_AT: { [string]: Vector2 } = { Wilds = Vector2.new(-1500, -1000), DawnMeadow = Vector2.new(0, 650) } -- realm names placed off the box centre
 local FILTERS = { { "way", "Waystones" }, { "site", "Landmarks" }, { "pin", "Pins" }, { "boss", "Boss" } }
@@ -69,8 +73,8 @@ local player = Players.LocalPlayer
 
 local WorldMap = {}
 
-local gui: ScreenGui
-local shade: ScreenGui -- full-screen backdrop under the map, also behind Roblox's top bar
+local paper: HeldPaper.Paper
+local gui: SurfaceGui
 local view: Frame
 local world: Frame
 local hint: TextLabel
@@ -319,8 +323,7 @@ local function setOpen(want: boolean)
 		end)
 	end
 	isOpen = want
-	gui.Enabled = want
-	shade.Enabled = want
+	paper.setOpen(want)
 	closeContext.Enabled = want
 	openCard(nil)
 	if not want and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
@@ -1049,8 +1052,9 @@ local function buildControls()
 	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject)
 		local kind = input.UserInputType
-		if sliding and (kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch) then
-			slideTo(input.Position.Y)
+		local at = if sliding then paper.toCanvas(Vector2.new(input.Position.X, input.Position.Y)) else nil
+		if at and (kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch) then
+			slideTo(at.Y)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
@@ -1128,29 +1132,29 @@ local function buildControls()
 end
 
 local function build()
-	shade = Theme.screen("WorldMapShade", 29)
-	shade.IgnoreGuiInset = true
-	shade.ScreenInsets = Enum.ScreenInsets.None
-	shade.Enabled = false
-	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = BACK
-	back.BorderSizePixel = 0
-	back.Parent = shade
-	gui = Theme.screen("WorldMap", 30)
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- keep the buttons off notches and Roblox's own buttons
-	gui.Enabled = false
+	paper = HeldPaper.new("WorldMap", function()
+		setOpen(false)
+	end)
+	gui = paper.surface
+	local sheet = Instance.new("Frame") -- the paper the map is painted on: a cream margin and an ink edge
+	sheet.Name = "Sheet"
+	sheet.Size = UDim2.fromScale(1, 1)
+	sheet.BackgroundColor3 = Theme.PAPER
+	sheet.BorderSizePixel = 0
+	Theme.stroke(sheet, Theme.WOOD_DARK, 3, 0)
+	sheet.Parent = gui
 	view = Instance.new("Frame")
 	view.Name = "View"
-	view.Size = UDim2.fromScale(1, 1)
+	view.Position = UDim2.fromOffset(SHEET_MARGIN, SHEET_MARGIN)
+	view.Size = UDim2.new(1, -2 * SHEET_MARGIN, 1, -2 * SHEET_MARGIN)
 	view.BackgroundColor3 = BACK
 	view.BorderSizePixel = 0
 	view.ClipsDescendants = true
 	view.Active = true
-	view.Parent = gui
-	local vignette = Instance.new("UIGradient") -- darker edges, lighter middle
-	vignette.Color = ColorSequence.new(Color3.fromRGB(28, 32, 44), BACK)
+	Theme.stroke(view, Theme.INK_MUTED, 1, 0.3)
+	view.Parent = sheet
+	local vignette = Instance.new("UIGradient") -- lighter paper at the top, shaded at the bottom
+	vignette.Color = ColorSequence.new(Theme.PAPER, BACK)
 	vignette.Rotation = 90
 	vignette.Parent = view
 	buildWorld()
@@ -1322,7 +1326,8 @@ function WorldMap.start()
 	end)
 	UserInputService.InputChanged:Connect(function(input)
 		local kind = input.UserInputType
-		if kind == Enum.UserInputType.Touch and (point(input) - pressAt).Magnitude > 12 then
+		local at = if kind == Enum.UserInputType.Touch then paper.toCanvas(point(input)) else nil
+		if at and (at - pressAt).Magnitude > 12 then -- pressAt is on the sheet's canvas, this input on the screen
 			pressMoved = true
 		end
 		if dragging and (kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch) then

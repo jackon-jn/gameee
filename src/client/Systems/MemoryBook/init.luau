@@ -15,6 +15,7 @@ local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
+local HeldPaper = require(script.Parent.Parent.HeldPaper)
 local Theme = require(script.Parent.Parent.Theme)
 local CollectionsTab = require(script.CollectionsTab)
 local QuestsTab = require(script.QuestsTab)
@@ -39,9 +40,7 @@ local TABS = { "Quests", "Story", "Collections", "Stats" }
 local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less gets the tab row along the top
 local SIDE_RIBBONS_HEIGHT = 560 -- px of screen the four side ribbons need; a shorter screen gets the top row too
 local TAB_ROW = 56 -- px of the cover the phone's tab row takes
-local DIM = 0.45 -- backdrop transparency while the book is open
-local LIFT_IN, LIFT_OUT = 0.3, 0.2 -- s to raise the book into view and to lower it away
-local BELOW = UDim2.fromScale(0.5, 1.6) -- where the book is held before it is raised: under the screen
+local COVER_MAX = Vector2.new(1000, 590) -- canvas px: on a big screen the book's layout stops growing (it shows larger)
 
 local MemoryBook = {}
 
@@ -56,7 +55,8 @@ local pageIndex = 1
 local isOpen = false
 local flipping = false
 
-local gui: ScreenGui? = nil
+local paper: HeldPaper.Paper? = nil
+local gui: SurfaceGui? = nil
 local leftTitle: TextLabel? = nil
 local leftCount: TextLabel? = nil
 local leftIcon: ImageLabel? = nil
@@ -69,10 +69,6 @@ local closeContext: InputContext? = nil
 local closeButton: TextButton? = nil
 local leftPage: CanvasGroup? = nil
 local content: Frame? = nil
-local coverRatio: UIAspectRatioConstraint? = nil
-local coverFrame: Frame? = nil
-local backdrop: Frame? = nil
-local lift: Tween? = nil
 local tabButtons: { [string]: TextButton } = {}
 local tabModules: { [string]: Ui.Tab } = {}
 local currentTab = "Quests" -- the last tab used; the book opens on it
@@ -243,8 +239,9 @@ local function layout()
 			page.Size = size
 		end
 	end
-	if coverRatio then
-		coverRatio.AspectRatio = if phone then 2.4 else 1.7 -- a phone screen is wide and short: use its width
+	if paper then
+		-- a phone screen is wide and short: use its width
+		paper.setShape(if phone then 2.4 else 1.7, if phone then nil else COVER_MAX)
 	end
 	if content then
 		content.Position = UDim2.new(0.03, 0, y.Y.Scale, y.Y.Offset)
@@ -300,37 +297,22 @@ local function showTab(name: string)
 end
 
 local function build()
-	local screen = Theme.screen("MemoryBook", 20)
-	screen.IgnoreGuiInset = true
-	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- keep the book off notches and Roblox's own buttons
-	screen.Enabled = false
-	local dim = Instance.new("Frame")
-	dim.Name = "Backdrop"
-	dim.BackgroundColor3 = Color3.new(0, 0, 0)
-	dim.BackgroundTransparency = DIM
-	dim.BorderSizePixel = 0
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.Parent = screen
-	backdrop = dim
+	local held = HeldPaper.new("MemoryBook", function()
+		MemoryBook.setOpen(false)
+	end)
+	paper = held
+	local screen = held.surface
 
-	local cover = Instance.new("Frame") -- dark leather cover with a gold edge
+	local cover = Instance.new("Frame") -- dark leather cover with a gold edge, held in both hands
 	cover.Name = "Cover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
-	cover.Size = UDim2.fromScale(0.96, 0.96)
-	local coverMax = Instance.new("UISizeConstraint") -- on desktop the book stops growing
-	coverMax.MaxSize = Vector2.new(1000, 590)
-	coverMax.Parent = cover
+	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the gold edge inside the sheet
 	cover.BackgroundColor3 = Color3.fromRGB(46, 30, 22)
 	cover.BorderSizePixel = 0
 	Theme.corner(cover, 6)
 	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 1.7
-	ratio.Parent = cover
-	coverRatio = ratio
-	cover.Parent = dim
-	coverFrame = cover
+	cover.Parent = screen
 
 	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.04))
 	leftPage = left
@@ -472,41 +454,6 @@ local function build()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 end
 
--- The book is raised into view from below the screen like a book held up to read, and lowered away on close
--- (the screen turns off once it is down). Reduced motion skips the movement.
-local function raise(open: boolean)
-	local screen, cover, dim = gui :: ScreenGui, coverFrame :: Frame, backdrop :: Frame
-	if lift then
-		lift:Cancel()
-	end
-	if GuiService.ReducedMotionEnabled then
-		cover.Position = UDim2.fromScale(0.5, 0.5)
-		dim.BackgroundTransparency = DIM
-		screen.Enabled = open
-		return
-	end
-	local time = if open then LIFT_IN else LIFT_OUT
-	if open then
-		cover.Position = BELOW
-		dim.BackgroundTransparency = 1
-	end
-	TweenService:Create(dim, TweenInfo.new(time), { BackgroundTransparency = if open then DIM else 1 }):Play()
-	local tween = TweenService:Create(
-		cover,
-		if open
-			then TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-			else TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Position = if open then UDim2.fromScale(0.5, 0.5) else BELOW }
-	)
-	tween.Completed:Connect(function(state: Enum.PlaybackState)
-		if state == Enum.PlaybackState.Completed and not isOpen then
-			screen.Enabled = false
-		end
-	end)
-	lift = tween
-	tween:Play()
-end
-
 function MemoryBook.setOpen(open: boolean)
 	if open == isOpen then
 		return
@@ -521,8 +468,7 @@ function MemoryBook.setOpen(open: boolean)
 		if not gui then
 			build()
 		end
-		(gui :: ScreenGui).Enabled = true
-		raise(true)
+		(paper :: HeldPaper.Paper).setOpen(true)
 		Net.fireServer("MemoryBook.Open")
 		task.spawn(Net.fireServer, "Journal.Open")
 		rebuildPages()
@@ -533,7 +479,9 @@ function MemoryBook.setOpen(open: boolean)
 		end
 	elseif gui then
 		QuestsTab.closed()
-		raise(false)
+		if paper then
+			paper.setOpen(false)
+		end
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
 		end
