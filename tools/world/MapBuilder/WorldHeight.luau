@@ -200,12 +200,12 @@ return function(Kit: any): any
 				if d > best then
 					best = d
 					-- the floor rises to a shallow reef at HALF, so the terrain water has no deep side wall where the
-					-- client ocean (Seascape) takes over
-					floorY = lerp(
-						W.SEA_Y + 3 - 50 * smooth(foot, foot + 260, s),
-						W.SEA_Y - 1.5,
-						smooth(W.HALF - 200, W.HALF - 40, s)
-					)
+					-- client ocean (Seascape) takes over; not on the south side, where the Southern Sea (SeaLayout,
+					-- built by WorldSea) carries on past HALF
+					floorY = W.SEA_Y + 3 - 50 * smooth(foot, foot + 260, s)
+					if side ~= 1 then
+						floorY = lerp(floorY, W.SEA_Y - 1.5, smooth(W.HALF - 200, W.HALF - 40, s))
+					end
 				end
 			end
 		end
