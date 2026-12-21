@@ -1,9 +1,9 @@
 --!strict
--- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): walk and
--- sprint strides driven by distance, lean and roll into turns and strafes, legs following the move direction, and the
--- head following the camera. Works from each character's replicated velocity, so other players look the same; only
--- the look direction is sent (CharacterAnims.Look, about 5 per second). On the ground only: in the air, swimming,
--- climbing, seated or dead the default Animate script shows.
+-- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): a breathing
+-- idle, walk and sprint strides driven by distance, lean and roll into turns and strafes, legs following the move
+-- direction, and the head following the camera. Works from each character's replicated velocity, so other players
+-- look the same; only the look direction is sent (CharacterAnims.Look, about 5 per second). On the ground
+-- only: in the air, swimming, climbing, seated or dead the default Animate script shows.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -36,6 +36,7 @@ type Rig = {
 
 type State = {
 	phase: number,
+	idleTime: number,
 	ground: number,
 	move: number,
 	moveV: number,
@@ -107,6 +108,7 @@ local function stateOf(char: Model): State
 	if not s then
 		s = {
 			phase = 0,
+			idleTime = math.random() * AnimSets.IDLE.period * 2, -- players breathe out of step
 			ground = 0,
 			move = 0,
 			moveV = 0,
@@ -209,20 +211,31 @@ local function step(char: Model, dt: number)
 	local dir = if localVel.Magnitude > 0.5 then localVel.Unit else FORWARD
 	local limbs = AnimSets.limbs(s.phase, sprint, dir)
 	local limbWeight = g * move
+	-- Idle first, then the stride on top of it, so the idle fades out as the body starts moving.
+	s.idleTime += dt
+	local idle, rise, rock = AnimSets.idle(s.idleTime)
+	local hasTool = char:FindFirstChildOfClass("Tool") ~= nil
+	blend(rig.LeftHip, idle.LeftHip, g)
+	blend(rig.RightHip, idle.RightHip, g)
+	blend(rig.LeftShoulder, idle.LeftShoulder, g)
+	if not hasTool then
+		blend(rig.RightShoulder, idle.RightShoulder, g)
+	end
 	if limbWeight > 0 then
 		blend(rig.LeftHip, limbs.LeftHip, limbWeight)
 		blend(rig.RightHip, limbs.RightHip, limbWeight)
 		blend(rig.LeftShoulder, limbs.LeftShoulder, limbWeight)
 		-- A held tool keeps the Animate script's arm-out hold.
-		if not char:FindFirstChildOfClass("Tool") then
+		if not hasTool then
 			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
 	end
 	local gait = move * s.ground
+	local still = 1 - move
 	local rootPose = AnimSets.root(
 		s.lean,
-		s.roll + AnimSets.sway(s.phase, sprint) * gait,
-		AnimSets.bob(s.phase, sprint) * move,
+		s.roll + AnimSets.sway(s.phase, sprint) * gait + rock * still,
+		AnimSets.bob(s.phase, sprint) * move + rise * still,
 		AnimSets.twist(s.phase, sprint) * gait
 	)
 	blend(rig.root6, rootPose, g)

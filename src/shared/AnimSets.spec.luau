@@ -26,7 +26,7 @@ return function()
 	-- 4 degrees of slack: they turn back against the torso twist, which shortens their swing seen from the side.
 	local STEPS = 240
 	for _, case in
-		{ { sprint = 0, leg = { 36, -36 }, arm = { 22, -22 } }, { sprint = 1, leg = { 50, -74 }, arm = { 60, -50 } } }
+		{ { sprint = 0, leg = { 32, -40 }, arm = { 26, -26 } }, { sprint = 1, leg = { 50, -74 }, arm = { 60, -50 } } }
 	do
 		local legHi, legLo, armHi, armLo = -999, 999, -999, 999
 		for i = 0, STEPS - 1 do
@@ -77,6 +77,24 @@ return function()
 	assert(foot.X > 0.15 and math.abs(foot.Z) < 0.05, "strafe right: left foot swings right")
 	local backPose = AnimSets.limbs(0.25, 0, Vector3.new(0, 0, 1))
 	assert(backPose.LeftHip:VectorToWorldSpace(DOWN).Z > 0.1, "walking back: lead foot swings back")
+
+	-- Idle: loops over two breaths, moves slowly, arms and feet stay out from the body, mirrored left and right.
+	local period = AnimSets.IDLE.period
+	local i0, rise0, rock0 = AnimSets.idle(0)
+	local i2, rise2, rock2 = AnimSets.idle(2 * period)
+	assert(angleBetween(i0.LeftShoulder, i2.LeftShoulder) < 1e-3 and near(rise0, rise2) and near(rock0, rock2), "loop")
+	local prevIdle = i0
+	for i = 1, 200 do
+		local p, rise = AnimSets.idle(i * period / 100)
+		assert(rise >= 0 and rise <= AnimSets.IDLE.rise + 1e-9, "idle rise stays in range")
+		for name, cf in p :: any do
+			assert(angleBetween((prevIdle :: any)[name], cf) <= 0.5, `idle {name} moves too fast`)
+		end
+		local l, r = p.LeftShoulder:VectorToWorldSpace(DOWN), p.RightShoulder:VectorToWorldSpace(DOWN)
+		assert(l.X < 0 and r.X > 0 and near(l.X, -r.X, 1e-6), "idle arms out and mirrored")
+		assert(p.LeftHip:VectorToWorldSpace(DOWN).X < 0, "idle left foot out")
+		prevIdle = p
+	end
 
 	-- Sprint weight and cadence.
 	assert(AnimSets.sprintWeight(16, 16) == 0 and AnimSets.sprintWeight(26, 16) == 1, "sprint weight ends")

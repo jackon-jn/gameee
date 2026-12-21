@@ -12,12 +12,12 @@ local rad = math.rad
 -- steps); the right side is the left side half a cycle later, and each arm swings with the opposite leg.
 AnimSets.WALK = {
 	cycleLength = 10, -- studs per cycle at BaseSpeed 16 (0.63 s per cycle at 16 studs/s)
-	leg = { center = 0, swing = 36 },
-	arm = { center = 0, swing = 22 },
-	armOut = 5, -- arms held a little out from the body
-	armFlare = 2, -- extra outward swing at both ends of the arm swing
-	twist = 4, -- torso yaw with the stride: the shoulder of the forward arm leads
-	sway = 2, -- body roll toward the standing leg
+	leg = { center = -4, swing = 36 }, -- +32 forward, -40 back (the back foot kicks up, seen from behind)
+	arm = { center = 0, swing = 26 },
+	armOut = 8, -- arms held out from the body
+	armFlare = 4, -- extra outward swing at both ends of the arm swing
+	twist = 6, -- torso yaw with the stride: the shoulder of the forward arm leads
+	sway = 5, -- body roll toward the standing leg
 	lean = 3,
 	bob = 0.05,
 }
@@ -39,6 +39,17 @@ AnimSets.LEG_LEAN_BACK = 0.7
 AnimSets.SIDE_SWING = 0.6
 -- Arms keep at least this share of their swing when strafing (they swing front-back only).
 AnimSets.ARM_MIN = 0.35
+
+-- Standing still: slow breathing. The chest rises, the arms drift out and a little forward, the body rocks gently.
+AnimSets.IDLE = {
+	period = 3.4, -- seconds per breath
+	rise = 0.04, -- studs the body rises on the in-breath
+	armOut = 4, -- arms rest this far out from the body
+	armBreath = 3, -- extra outward drift on the in-breath
+	armSwing = 2, -- forward drift on the in-breath
+	rock = 1, -- degrees of slow side rock (one rock per two breaths)
+	stance = 2, -- degrees each leg turns out, feet a little apart
+}
 
 -- Tilt into turns and strafes, and tip on start and stop. Degrees per stud/s^2 and per stud/s.
 AnimSets.TILT = {
@@ -120,6 +131,23 @@ function AnimSets.limbs(phase: number, sprint: number, dir: Vector3): Limbs
 		LeftShoulder = arm(1, -(out + flare)),
 		RightShoulder = arm(-1, out + flare),
 	}
+end
+
+-- Idle pose at time t (seconds): limbs, body rise (studs, >= 0) and body roll (degrees). Smooth and looping.
+function AnimSets.idle(t: number): (Limbs, number, number)
+	local c = AnimSets.IDLE
+	local breath = 0.5 - 0.5 * math.cos(TAU * t / c.period) -- 0 out, 1 in
+	local out = rad(c.armOut + c.armBreath * breath)
+	local fwd = rad(c.armSwing * breath)
+	local stance = rad(c.stance)
+	return {
+		LeftHip = CFrame.Angles(0, 0, -stance),
+		RightHip = CFrame.Angles(0, 0, stance),
+		LeftShoulder = CFrame.Angles(fwd, 0, -out),
+		RightShoulder = CFrame.Angles(fwd, 0, out),
+	},
+		c.rise * breath,
+		c.rock * math.sin(TAU * t / (2 * c.period))
 end
 
 -- Torso yaw (degrees, > 0 = left) at phase: the shoulder of the forward arm leads.
