@@ -6,7 +6,7 @@
 
 export type Skill = {
 	name: string,
-	kind: string, -- "dash" | "orb" | "pages" | "slam" | "rush"
+	kind: string, -- "dash" | "orb" | "pages" | "slam" | "lunge"
 	cooldown: number,
 	windup: number,
 	active: number,
@@ -16,13 +16,14 @@ export type Skill = {
 	width: number?, -- dash hit width
 	radius: number?, -- orb burst and slam ring
 	speed: number?, -- orb and page studs/s
-	count: number?, -- pages or rush blows
-	finish: number?, -- rush: palm push damage
+	count: number?, -- pages
+	push: number?, -- lunge knockback speed
 	hitstop: number,
 	shake: number,
 }
 
 export type Weapon = {
+	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, F blocks, whole-body clips (Shared.FistClips)
 	hits: number,
 	gaps: { number },
 	endLag: number,
@@ -40,6 +41,7 @@ export type Weapon = {
 
 local Weapons = {}
 
+Weapons.DEFAULT = "Fists" -- the Tool in every player's hands when they spawn
 Weapons.ORDER = { "Sword", "Staff", "Book", "Spear", "Greatsword", "Fists" }
 
 Weapons.DATA = {
@@ -172,28 +174,29 @@ Weapons.DATA = {
 			shake = 0.5,
 		},
 	},
+	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows that alternate for as long as you click.
 	Fists = {
-		hits = 5,
-		gaps = { 0.3, 0.3, 0.32, 0.35 },
-		endLag = 0.5,
-		reset = 0.8,
-		hitAt = { 0.07, 0.07, 0.07, 0.08, 0.18 },
-		damage = { 7, 7, 7, 8, 18 },
-		box = { 5, 5, 5, 3 },
-		push = 40,
-		hitstop = { 0.03, 0.03, 0.03, 0.04, 0.09 },
-		shake = { 0, 0, 0, 0, 0.2 },
+		bare = true,
+		hits = 2,
+		gaps = { 0.7 },
+		endLag = 0.7,
+		reset = math.huge,
+		hitAt = { 0.15, 0.15 },
+		damage = { 8, 8 },
+		box = { 5, 6, 5, 3.5 },
+		push = 15,
+		hitstop = { 0.04, 0.04 },
+		shake = { 0, 0 },
 		skill = {
-			name = "Rush",
-			kind = "rush",
-			cooldown = 7,
-			windup = 0.12,
-			active = 0.7,
-			recovery = 0.35,
-			damage = 5,
-			count = 6,
-			finish = 14,
-			hitstop = 0.03,
+			name = "Heavy Lunge",
+			kind = "lunge",
+			cooldown = 1.2,
+			windup = 0.45, -- the fist reaches full length here
+			active = 0.1,
+			recovery = 0.45,
+			damage = 20,
+			push = 40,
+			hitstop = 0.08,
 			shake = 0.3,
 		},
 	},
@@ -205,12 +208,23 @@ function Weapons.newState(): State
 	return { step = 0, at = -math.huge }
 end
 
+-- Seconds until the next click is allowed.
+function Weapons.busy(state: State, weapon: Weapon, now: number): number
+	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
+	return math.max(state.at + wait - now, 0)
+end
+
+-- Holds the clicks until the skill that starts at `now` is over; the combo then starts again at hit 1.
+function Weapons.lock(state: State, weapon: Weapon, now: number)
+	state.step = weapon.hits
+	state.at = now + Weapons.skillTime(weapon.skill) - weapon.endLag
+end
+
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
 -- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1.
 function Weapons.next(state: State, weapon: Weapon, now: number, slack: number): number?
 	local since = now - state.at
-	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
-	if since < wait - slack then
+	if Weapons.busy(state, weapon, now) > slack then
 		return nil
 	end
 	if since > weapon.reset or state.step >= weapon.hits then
@@ -231,6 +245,35 @@ end
 -- Length of the whole skill.
 function Weapons.skillTime(skill: Skill): number
 	return skill.windup + skill.active + skill.recovery
+end
+
+-- Block (bare hands). A blocked hit lets a fifth of the damage through and costs guard; at none left the guard breaks and
+-- the whole hit lands. Guard comes back once no hit has been blocked for a while. Being struck stops attacks for a
+-- moment (`stun`); a broken guard stops attacks and blocking (`broken`).
+Weapons.GUARD = { full = 100, cost = 25, regen = 15, wait = 1.2, through = 0.2, stun = 0.4, broken = 1.5 }
+
+export type Guard = { left: number, at: number, stunned: number, broken: number }
+
+function Weapons.newGuard(): Guard
+	return { left = Weapons.GUARD.full, at = -math.huge, stunned = -math.huge, broken = -math.huge }
+end
+
+-- An enemy hit at `now`: what happens ("blockHit" | "guardBreak" | "hurt") and the share of the damage that lands.
+function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string, number)
+	local g = Weapons.GUARD
+	if not blocking or now < guard.broken then
+		guard.stunned = math.max(guard.stunned, now + g.stun)
+		return "hurt", 1
+	end
+	local rested = math.max(now - guard.at - g.wait, 0)
+	guard.left = math.min(guard.left + rested * g.regen, g.full) - g.cost
+	guard.at = now
+	if guard.left > 0 then
+		return "blockHit", g.through
+	end
+	guard.left = 0
+	guard.stunned, guard.broken = now + g.broken, now + g.broken
+	return "guardBreak", 1
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------

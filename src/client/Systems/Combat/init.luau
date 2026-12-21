@@ -3,17 +3,22 @@
 -- Shared.WeaponAnims, plays its light trails, sparks and sounds, and sends the E skill. CharacterAnims calls
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
+-- Bare hands (FistStyle) pose the whole body through Combat.fistPose instead, and block while F is held.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local CombatHud = require(script.Parent.CombatHud)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+
+local FistStyle = require(script.FistStyle)
 
 local Combat = {}
 
@@ -70,16 +75,33 @@ type CharState = {
 	t: number,
 	freeze: number, -- os.clock() until which the clip clock stands still (hit-stop)
 	attack: string?, -- last `Attack` attribute seen
+	guard: any, -- last `Guard` attribute seen (bare hands)
 	trails: Trails?,
 	trailOn: boolean,
 	rest: CFrame?, -- the tome's float point in Torso space, eased each frame
 }
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
 
-local combo = Weapons.newState()
+local combos: { [Tool]: Weapons.State } = setmetatable({}, { __mode = "k" }) :: any -- one per Tool, like the server
+local blockHeld, blocking = false, false -- the block key is down; the local player blocks
+local stunnedUntil, brokenUntil = 0, 0 -- os.clock() until which being struck stops attacks, a broken guard also blocks
 local lastFreeze = -math.huge
 local skillReady: { [string]: number } = {}
 local dashing: { dir: Vector3, speed: number, from: number, to: number }? = nil
+
+local function comboOf(tool: Tool): Weapons.State
+	local state = combos[tool]
+	if not state then
+		state = Weapons.newState()
+		combos[tool] = state
+	end
+	return state
+end
+
+-- The last hit of a combo and the E skill are heavy; bare hands have no finisher.
+local function isHeavy(data: Weapons.Weapon, step: number): boolean
+	return step == 0 or (step == data.hits and not data.bare)
+end
 
 local function tierScale(): number
 	local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string]
@@ -410,20 +432,30 @@ end
 
 local function startClip(char: Model, name: string, step: number)
 	local set = WeaponAnims.SETS[name]
-	if not set then
+	local data = Weapons.DATA[name]
+	local bare = data ~= nil and data.bare == true
+	if not (set or bare) then
 		return
 	end
 	local s = stateOf(char)
-	s.clip = if step == 0 then set.skill else set.combo[step]
-	s.t = 0
+	if bare then
+		FistStyle.play(char, if step == 0 then "lunge" else `punch{step}`)
+	elseif set then
+		s.clip = if step == 0 then set.skill else set.combo[step]
+		s.t = 0
+	end
 	s.freeze = 0
 	local root = rootOf(char)
-	local data = Weapons.DATA[name]
 	local sfx = SFX[FAMILY[name] or "blade"]
 	if root and data then
-		local heavy = step == 0 or step == data.hits
 		Kit.play("cloth", root)
-		Kit.play(if heavy then sfx.heavy else sfx.swing, root, { volume = if char == player.Character then 1 else 0.7 })
+		local cue = if isHeavy(data, step) then sfx.heavy else sfx.swing
+		local volume = if char == player.Character then 1 else 0.7
+		if bare and step == 0 then
+			task.delay(data.skill.windup - 0.1, Kit.play, cue, root, { volume = volume }) -- the lunge swings late
+		else
+			Kit.play(cue, root, { volume = volume })
+		end
 		if data.ranged and step > 0 then
 			task.delay(data.hitAt[step], function()
 				if char.Parent then
@@ -446,7 +478,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	toward = Vector3.new(toward.X, 0, toward.Z)
 	local away = if toward.Magnitude > 1e-3 then -toward.Unit else aRoot.CFrame.LookVector
 	local at = center - away * 0.9 + Vector3.new(0, 0.4, 0)
-	local heavy = step == 0 or step == data.hits
+	local heavy = isHeavy(data, step)
 	local scale = tierScale()
 	Kit.burst(
 		SPARKS,
@@ -520,8 +552,77 @@ local function floatTome(s: CharState, tool: Tool, grip: Weld, shoulder: Motor6D
 	grip.C0 = armInTorso:Inverse() * rest * tool.Grip
 end
 
+-- The state of a character holding weapon `name`: a new Tool gets its trails, and a new `Attack` value starts its clip
+-- for other players (the local player starts its own at the click).
+local function track(char: Model, tool: Tool, name: string): CharState
+	local s = stateOf(char)
+	if s.tool ~= tool then
+		s.tool, s.name, s.clip, s.trailOn = tool, name, nil, false
+		s.trails = makeTrails(tool, char, name)
+		s.rest = nil
+		local handle = tool:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") then
+			handle.Massless = true -- the grip turns locally each frame; keep it out of the body's balance
+		end
+		if FistStyle.on(char) then
+			s.guard = char:GetAttribute("Guard")
+			FistStyle.clear(char)
+			FistStyle.play(char, "fistEquip")
+		end
+	end
+	local attack = char:GetAttribute("Attack")
+	if type(attack) == "string" and attack ~= s.attack then
+		s.attack = attack
+		local weapon, stepText = string.match(attack, "^(%a+)|(%d+)|")
+		if char ~= player.Character and weapon == name and stepText then
+			startClip(char, name, tonumber(stepText) :: number)
+		end
+	end
+	return s
+end
+
+-- An enemy struck this bare-handed character: the clip and sound, and for the local player how long it holds them.
+local function onGuard(char: Model, kind: string?)
+	local root = rootOf(char)
+	if not (root and kind) then
+		return
+	end
+	FistStyle.play(char, if kind == "hurt" then `hurt{math.random(2)}` else kind)
+	Kit.play(if kind == "blockHit" then "block_hit" elseif kind == "guardBreak" then "heavy_hit" else "punch", root)
+	if char == player.Character then
+		local now = os.clock()
+		if kind == "hurt" then
+			stunnedUntil = math.max(stunnedUntil, now + Weapons.GUARD.stun)
+		elseif kind == "guardBreak" then
+			brokenUntil = now + Weapons.GUARD.broken
+			stunnedUntil = brokenUntil
+		end
+	end
+end
+
+-- Bare hands: lays the punches, block and hurt clips over CharacterAnims' whole-body pose. Any other weapon: `pose` as is.
+function Combat.fistPose(char: Model, pose: MoveAnims.Pose, weight: number, dt: number): MoveAnims.Pose
+	local tool = char:FindFirstChildOfClass("Tool")
+	if not (tool and FistStyle.on(char)) then
+		return pose
+	end
+	local s = track(char, tool, tool:GetAttribute("Weapon") :: string)
+	local guard = char:GetAttribute("Guard")
+	if type(guard) == "string" and guard ~= s.guard then
+		s.guard = guard
+		onGuard(char, string.match(guard, "^%a+"))
+	end
+	local up = if char == player.Character then blocking else char:GetAttribute("Blocking") == true
+	local out, trail = FistStyle.pose(char, pose, up, os.clock() < s.freeze, weight, dt)
+	setTrails(s, trail)
+	return out
+end
+
 -- Called by CharacterAnims for every character, after its movement pose, before the climb or swim pose.
 function Combat.pose(char: Model, rig: Rig, info: Info)
+	if FistStyle.on(char) then
+		return -- fistPose did it
+	end
 	local s = states[char]
 	local tool = char:FindFirstChildOfClass("Tool")
 	local name = if tool then tool:GetAttribute("Weapon") else nil
@@ -533,25 +634,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		end
 		return
 	end
-	s = stateOf(char)
-	if s.tool ~= tool then
-		s.tool, s.name, s.clip, s.trailOn = tool, name, nil, false
-		s.trails = makeTrails(tool, char, name)
-		s.rest = nil
-		local handle = tool:FindFirstChild("Handle")
-		if handle and handle:IsA("BasePart") then
-			handle.Massless = true -- the grip turns locally each frame; keep it out of the body's balance
-		end
-	end
-	-- Other players: a new `Attack` value starts its clip here (the local player starts its own at the click).
-	local attack = char:GetAttribute("Attack")
-	if type(attack) == "string" and attack ~= s.attack then
-		s.attack = attack
-		local weapon, stepText = string.match(attack, "^(%a+)|(%d+)|")
-		if char ~= player.Character and weapon == name and stepText then
-			startClip(char, name, tonumber(stepText) :: number)
-		end
-	end
+	s = track(char, tool, name)
 	local clip = s.clip
 	local clipW = 0
 	local row = WeaponAnims.holdRow(set.hold, info.move, info.phase)
@@ -637,6 +720,45 @@ local function heldWeapon(): (Tool?, string?)
 	return nil, nil
 end
 
+-- Blocking or just struck: no attack starts (the server checks the same).
+local function heldBack(): boolean
+	return blocking or os.clock() < stunnedUntil
+end
+
+-- A prompt on screen that uses this key gets the press.
+local prompts: { [ProximityPrompt]: true } = {}
+local function promptHas(code: Enum.KeyCode): boolean
+	for prompt in prompts do
+		if prompt.Enabled and prompt.KeyboardKeyCode == code and prompt:IsDescendantOf(workspace) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Blocks while the key is held, bare hands are up and no blow is still running; tells the server when that changes.
+local function stepBlock()
+	local on = false
+	if blockHeld then
+		local char = player.Character
+		local tool, name = heldWeapon()
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		local data = if name then Weapons.DATA[name] else nil
+		local now = os.clock()
+		on = tool ~= nil
+			and data ~= nil
+			and data.bare == true
+			and humanoid ~= nil
+			and humanoid.Health > 0
+			and now >= brokenUntil
+			and Weapons.busy(comboOf(tool), data, now) <= 0
+	end
+	if on ~= blocking then
+		blocking = on
+		Net.fireServer("Combat.Block", on)
+	end
+end
+
 -- Local-only hit check at the hit time: sparks and hit-stop at once. The server decides the damage on its own.
 local function predictHit(char: Model, name: string, step: number)
 	local data = Weapons.DATA[name]
@@ -658,7 +780,10 @@ local function onActivated(tool: Tool)
 		return
 	end
 	local data = Weapons.DATA[name]
-	local step = Weapons.next(combo, data, os.clock(), 0)
+	if heldBack() then
+		return
+	end
+	local step = Weapons.next(comboOf(tool), data, os.clock(), 0)
 	if not step then
 		return
 	end
@@ -673,6 +798,8 @@ end
 
 local function refreshSlot()
 	local _, name = heldWeapon()
+	local bare = name ~= nil and Weapons.DATA[name].bare == true
+	CombatHud.setSlot("Ability3", if bare then { name = "Block" } else { name = "", locked = true })
 	if name then
 		CombatHud.setSlot("Ability1", { name = Weapons.DATA[name].skill.name })
 		local left = (skillReady[name] or 0) - os.clock()
@@ -694,10 +821,18 @@ local function useSkill()
 	if not (char and tool and name and root and humanoid and humanoid.Health > 0) then
 		return
 	end
-	local skill = Weapons.DATA[name].skill
+	local data = Weapons.DATA[name]
+	local skill = data.skill
 	local now = os.clock()
-	if now < (skillReady[name] or 0) then
+	if now < (skillReady[name] or 0) or heldBack() or promptHas(Enum.KeyCode.E) then
 		return
+	end
+	if data.bare then
+		local combo = comboOf(tool)
+		if Weapons.busy(combo, data, now) > 0 then
+			return
+		end
+		Weapons.lock(combo, data, now)
 	end
 	skillReady[name] = now + skill.cooldown
 	CombatHud.setCooldown("Ability1", skill.cooldown)
@@ -740,24 +875,40 @@ local function stepDash()
 	end
 end
 
-local function makeSkillInput()
+local function makeInput()
 	local context = Instance.new("InputContext")
 	context.Name = "Combat"
-	local act = Instance.new("InputAction")
-	act.Name = "Skill"
-	act.Type = Enum.InputActionType.Bool
-	act.Parent = context
-	for _, code in { Enum.KeyCode.E, Enum.KeyCode.ButtonX } do
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = code
-		binding.Parent = act
+	local function action(name: string, codes: { Enum.KeyCode }): InputAction
+		local act = Instance.new("InputAction")
+		act.Name = name
+		act.Type = Enum.InputActionType.Bool
+		for _, code in codes do
+			local binding = Instance.new("InputBinding")
+			binding.KeyCode = code
+			binding.Parent = act
+		end
+		act.Parent = context
+		return act
 	end
-	act.Pressed:Connect(useSkill)
+	action("Skill", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }).Pressed:Connect(useSkill)
+	local block = action("Block", { Enum.KeyCode.F, Enum.KeyCode.ButtonL2 })
+	block.Pressed:Connect(function()
+		blockHeld = not promptHas(Enum.KeyCode.F)
+	end)
+	block.Released:Connect(function()
+		blockHeld = false
+	end)
 	context.Parent = ReplicatedStorage -- same home as Movement's context
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		prompts[prompt] = true
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		prompts[prompt] = nil
+	end)
 end
 
 local function watchCharacter(char: Model)
-	combo = Weapons.newState()
+	blocking, stunnedUntil, brokenUntil = false, 0, 0
 	local function hook(child: Instance)
 		if child:IsA("Tool") and type(child:GetAttribute("Weapon")) == "string" then
 			child.Activated:Connect(function()
@@ -783,7 +934,7 @@ local function watchCharacter(char: Model)
 end
 
 function Combat.start()
-	makeSkillInput()
+	makeInput()
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)
@@ -791,6 +942,7 @@ function Combat.start()
 	local RunService = game:GetService("RunService")
 	RunService.PreSimulation:Connect(stepDash)
 	RunService.RenderStepped:Connect(stepOrbs)
+	RunService.PreSimulation:Connect(stepBlock)
 	Net.onClient("Combat.Cast", onCast)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then

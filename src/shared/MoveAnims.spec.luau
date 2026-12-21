@@ -2,6 +2,7 @@
 -- Checks the movement clips: loops close, strides line up on the phase, ranges stay as big as the reference, a stride
 -- turns toward the move direction, and mixing keeps the parts a clip does not pose.
 local MoveAnims = require(script.Parent.MoveAnims)
+local Weapons = require(script.Parent.Weapons)
 
 local function pitchOf(pose: CFrame): number
 	local v = pose:VectorToWorldSpace(Vector3.new(0, -1, 0))
@@ -14,7 +15,7 @@ local function gap(a: CFrame, b: CFrame): (number, number)
 end
 
 return function()
-	for _, name in { "idle", "walk", "run", "crouchWalk", "fall", "climb" } do
+	for _, name in { "idle", "walk", "run", "crouchWalk", "fall", "climb", "fistIdle", "fistWalk", "fistRun" } do
 		local length = MoveAnims.length(name)
 		local a, b = MoveAnims.sample(name, 0), MoveAnims.sample(name, length - 1e-4)
 		for part, cf in a :: any do
@@ -42,7 +43,7 @@ return function()
 	end
 
 	-- Every stride: left leg in front at a quarter, right leg at three quarters.
-	for _, name in { "walk", "run", "crouchWalk" } do
+	for _, name in { "walk", "run", "crouchWalk", "fistWalk", "fistRun" } do
 		local a, b = MoveAnims.stride(name, 0.25), MoveAnims.stride(name, 0.75)
 		assert(pitchOf(a.LeftHip :: CFrame) > pitchOf(a.RightHip :: CFrame) + 30, `{name}: left leg not in front`)
 		assert(pitchOf(b.RightHip :: CFrame) > pitchOf(b.LeftHip :: CFrame) + 30, `{name}: right leg not in front`)
@@ -59,6 +60,18 @@ return function()
 		end
 		assert(reach > 25, `{name}: the front leg reaches only {reach} degrees ahead`)
 	end
+
+	-- Bare hands (Shared.FistClips): when a blow lands (Shared.Weapons), its fist is well in front of the chest.
+	local function fist(name: string, side: number, t: number): number
+		local pose = MoveAnims.sample(name, t)
+		local arm = (if side > 0 then pose.RightShoulder else pose.LeftShoulder) :: CFrame
+		local hand = (pose.Root :: CFrame) * CFrame.new(side, 0.5, 0) * arm * Vector3.new(0.5 * side, -1.5, 0)
+		return -hand.Z
+	end
+	local fists = Weapons.DATA.Fists
+	assert(fist("punch1", -1, fists.hitAt[1]) > 1.8, "punch 1: left fist not out at the hit")
+	assert(fist("punch2", 1, fists.hitAt[2]) > 1.8, "punch 2: right fist not out at the hit")
+	assert(fist("lunge", 1, fists.skill.windup) > 2.8, "lunge: right fist not out at the hit")
 
 	-- Clips that do not loop hold their ends.
 	local last = MoveAnims.sample("jump", MoveAnims.length("jump"))

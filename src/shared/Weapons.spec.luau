@@ -46,4 +46,28 @@ return function()
 	local slack = Weapons.newState()
 	Weapons.next(slack, sword, 0, 0)
 	assert(Weapons.next(slack, sword, sword.gaps[1] - 0.05, 0.1) == 2, "slack accepts an early click")
+
+	-- Bare hands: the two blows alternate even after a long pause, and the skill holds the clicks until it is over.
+	local fists = Weapons.DATA[Weapons.DEFAULT]
+	assert(fists.bare, "the default weapon is the bare-hand style")
+	local bare = Weapons.newState()
+	assert(Weapons.next(bare, fists, 0, 0) == 1 and Weapons.next(bare, fists, 60, 0) == 2, "the second blow follows")
+	assert(Weapons.next(bare, fists, 61, 0) == 1, "then the first again")
+	Weapons.lock(bare, fists, 70)
+	local over = 70 + Weapons.skillTime(fists.skill)
+	assert(Weapons.next(bare, fists, over - 0.01, 0) == nil, "no punch during the skill")
+	assert(Weapons.next(bare, fists, over + 0.01, 0) == 1, "the skill leads back to hit 1")
+
+	-- Guard: three hits blocked, the fourth breaks it; a broken guard cannot block; rest brings it back.
+	local guard = Weapons.newGuard()
+	for i = 1, 3 do
+		local kind, share = Weapons.takeHit(guard, true, i)
+		assert(kind == "blockHit" and share < 1, `hit {i} is blocked`)
+	end
+	local kind, share = Weapons.takeHit(guard, true, 4)
+	assert(kind == "guardBreak" and share == 1, "the fourth hit breaks the guard")
+	assert(Weapons.takeHit(guard, true, 4.5) == "hurt", "no blocking with a broken guard")
+	assert(guard.stunned == 4 + Weapons.GUARD.broken, "a hit never shortens the break")
+	assert(Weapons.takeHit(guard, true, 20) == "blockHit" and guard.left == 75, "a rested guard is full again")
+	assert(Weapons.takeHit(guard, false, 21) == "hurt" and guard.stunned > 21, "an open hit stuns")
 end

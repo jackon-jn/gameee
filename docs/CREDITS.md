@@ -89,5 +89,6 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | What we use | Source | Author | URL |
 |---|---|---|---|
 | Character keyframes in `src/shared/MoveClips.luau`: idle, walk, run, crouch, crouch walk, jump, fall, three landings, climb | "[Free] Movement System (Ultimate Version)", an R6 movement pack | Arczi | https://www.youtube.com/watch?v=Z4DXHUX37aA |
+| Fist keyframes in `src/shared/FistClips.luau`: idle, walk, run, equip, two punches, lunge, block, block hit, guard break, two hurt clips | "Arczis Combat System", an R6 fist combat pack (the hit numbers in `src/shared/Weapons.luau` follow it too) | Arczi | file `Arczis Combat System.rbxm`; no page recorded |
 
-The author gives the pack away for free but states no licence. None of its scripts, sounds or interface are in this repo. Ask the author before a use that goes beyond playing these animations in the game.
+The author gives the movement pack away for free; neither pack states a licence. None of their scripts, sounds or interface are in this repo. Ask the author before a use that goes beyond playing these animations in the game.

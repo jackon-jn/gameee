@@ -17,6 +17,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
 
 local Combat = require(script.Parent.Combat)
+local FistStyle = require(script.Parent.Combat.FistStyle)
 local MoveFx = require(script.MoveFx)
 local Parkour = require(script.Parent.Parkour)
 
@@ -281,7 +282,7 @@ local function blendSpecial(char: Model, rig: Rig, s: State)
 	blend(rig.LeftHip, limbs.LeftHip, w)
 	blend(rig.RightHip, limbs.RightHip, w)
 	blend(rig.LeftShoulder, limbs.LeftShoulder, w)
-	if not char:FindFirstChildOfClass("Tool") then
+	if not char:FindFirstChildOfClass("Tool") or FistStyle.on(char) then
 		blend(rig.RightShoulder, limbs.RightShoulder, w)
 	end
 	blend(rig.root6, rootPose, w)
@@ -493,9 +494,10 @@ local function step(char: Model, dt: number)
 	local lean = MoveAnims.LEAN
 	local full = math.min(speed / baseSpeed, 1)
 	s.idleTime += dt
-	local pose = MoveAnims.sample("idle", s.idleTime)
+	local idleClip, walkClip, runClip = FistStyle.gaits(char)
+	local pose = MoveAnims.sample(idleClip, s.idleTime)
 	if move > 0 and s.ground > 0 then
-		local stride = MoveAnims.mix(MoveAnims.stride("walk", s.phase), MoveAnims.stride("run", s.phase), sprint)
+		local stride = MoveAnims.mix(MoveAnims.stride(walkClip, s.phase), MoveAnims.stride(runClip, s.phase), sprint)
 		stride = MoveAnims.steer(stride, share.X, share.Z, (lean.walk + (lean.run - lean.walk) * sprint) * full)
 		stride.Root = CFrame.Angles(-s.punch, 0, 0) * (stride.Root :: CFrame)
 		pose = MoveAnims.mix(pose, stride, move)
@@ -552,6 +554,9 @@ local function step(char: Model, dt: number)
 		over(tuck, nil, flipW)
 	end
 
+	-- Bare hands: punches, block and hurt clips over the whole body.
+	pose = Combat.fistPose(char, pose, (1 - s.special) * (1 - flipW), dt)
+
 	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
 	local feetW = g * (1 - move) * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0))
 	local k = 1 - math.exp(-AnimSets.FEET.omega * dt)
@@ -562,8 +567,8 @@ local function step(char: Model, dt: number)
 	blend(rig.LeftHip, CFrame.new(0, s.feetL, 0) * (pose.LeftHip :: CFrame), weight)
 	blend(rig.RightHip, CFrame.new(0, s.feetR, 0) * (pose.RightHip :: CFrame), weight)
 	blend(rig.LeftShoulder, pose.LeftShoulder :: CFrame, weight)
-	-- A held tool keeps the Animate script's arm-out hold.
-	if not char:FindFirstChildOfClass("Tool") then
+	-- A held tool keeps the Animate script's arm-out hold; bare hands have nothing to hold.
+	if not char:FindFirstChildOfClass("Tool") or FistStyle.on(char) then
 		blend(rig.RightShoulder, pose.RightShoulder :: CFrame, weight)
 	end
 	-- The flip spins the whole body about its middle; the head turns with it.
