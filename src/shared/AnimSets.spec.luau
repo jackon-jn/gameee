@@ -1,6 +1,6 @@
 --!strict
 -- Checks the R6 movement poses: ranges, left/right symmetry, smooth loop, strafe axis, tilt limits, head limits, the
--- spring, and that toTransform puts a limb where the pose says for real R6 joint frames.
+-- spring, jump and landing, climb and swim, and that toTransform puts a limb where the pose says for real R6 joints.
 local AnimSets = require(script.Parent.AnimSets)
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -184,4 +184,49 @@ return function()
 	assert(angleBetween(rest.LeftHip, CFrame.new()) < 1e-6 and restLean == 0, "land at 0 is rest")
 	local hard, hardLean = AnimSets.land(1, 1, -1)
 	assert(hardLean > 20 and pitchOf(hard.RightHip) > pitchOf(hard.LeftHip), "hard landing dips, lead leg ahead")
+
+	-- Climbing: hands at or above the shoulders, taking turns; the leg under the low hand is the high one; smooth loop.
+	local UP = Vector3.new(0, 1, 0)
+	local prevClimb: AnimSets.Limbs? = nil
+	local highLeft, highRight = false, false
+	for i = 0, 240 do
+		local c = AnimSets.climb(i / 240)
+		local l, r = c.LeftShoulder:VectorToWorldSpace(DOWN), c.RightShoulder:VectorToWorldSpace(DOWN)
+		assert(l:Dot(UP) > 0.1 and r:Dot(UP) > 0.1, "climb hands at or above the shoulders")
+		assert(l.X < 0 and r.X > 0, "climb arms out")
+		highLeft = highLeft or l.Y > r.Y + 0.2
+		highRight = highRight or r.Y > l.Y + 0.2
+		if l.Y > r.Y + 0.2 then
+			assert(pitchOf(c.RightHip) > pitchOf(c.LeftHip), "leg under the low hand steps up")
+		end
+		if prevClimb then
+			assert(angleBetween(prevClimb.LeftShoulder, c.LeftShoulder) < 3, "climb arms smooth")
+			assert(angleBetween(prevClimb.RightHip, c.RightHip) < 3, "climb legs smooth")
+		end
+		prevClimb = c
+	end
+	assert(highLeft and highRight, "climb hands take turns")
+	assert(angleBetween(AnimSets.climb(0).LeftShoulder, AnimSets.climb(1).LeftShoulder) < 1e-6, "climb loops")
+
+	-- The stroke reaches past the head and opens wide; treading keeps the arms out; both loop smoothly, any blend.
+	local reach = AnimSets.swim(0, 1)
+	local spread = AnimSets.swim(0.5, 1)
+	assert(reach.LeftShoulder:VectorToWorldSpace(DOWN).Y > 0.9, "stroke reaches past the head")
+	assert(spread.LeftShoulder:VectorToWorldSpace(DOWN).X < -0.9, "stroke opens wide")
+	for _, k in { 0, 0.5, 1 } do
+		local prevSwim: AnimSets.Limbs? = nil
+		for i = 0, 240 do
+			local sw, root = AnimSets.swim(i / 240, k)
+			if k == 0 then
+				assert(sw.LeftShoulder:VectorToWorldSpace(DOWN).X < -0.6, "treading arms out")
+				local tip = math.deg(math.acos(math.clamp(root:VectorToWorldSpace(UP).Y, -1, 1)))
+				assert(tip < 12, "treading body near upright")
+			end
+			if prevSwim then
+				assert(angleBetween(prevSwim.LeftShoulder, sw.LeftShoulder) < 4, "swim arms smooth")
+				assert(angleBetween(prevSwim.LeftHip, sw.LeftHip) < 4, "swim legs smooth")
+			end
+			prevSwim = sw
+		end
+	end
 end

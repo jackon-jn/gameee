@@ -1,6 +1,6 @@
 --!strict
--- R6 movement poses built in code (spec: docs/anims/walk-sprint.md). Pure functions of the stride phase, the sprint
--- blend and the move direction; Client.Systems.CharacterAnims writes them into the Motor6D joints each frame.
+-- R6 movement poses built in code (specs: docs/anims/walk-sprint.md, jump-land.md, climb-swim.md). Pure functions
+-- of phases, blends and velocities; Client.Systems.CharacterAnims writes them into the Motor6D joints each frame.
 -- Every pose is a CFrame in its joint's Part0 space (Torso, or HumanoidRootPart for the Root), about the joint's pivot;
 -- AnimSets.toTransform turns it into the joint's Transform. Space: X right, Y up, -Z forward.
 local AnimSets = {}
@@ -255,6 +255,75 @@ function AnimSets.tilt(accelForward: number, accelRight: number, velRight: numbe
 	local side = if base > 0 then velRight / base else 0
 	local roll = math.clamp(accelRight * t.accelRoll + side * t.strafeRoll, -t.maxRoll, t.maxRoll)
 	return lean, roll
+end
+
+-- Climbing a ladder or truss (facing it): hands reach high in turn, one arm near straight up while the other comes
+-- down to about head height, both a little out from the body; the leg under the low hand steps up. The body rocks a
+-- little toward the high hand. One cycle = two hand moves, driven by the height climbed. Degrees and studs.
+AnimSets.CLIMB = {
+	cycle = 4, -- studs climbed per full cycle
+	arm = 140, -- mean arm angle up from hanging
+	armSwing = 30, -- each arm swings this far above and below the mean
+	armOut = 35,
+	leg = 18, -- mean leg angle forward, toward the ladder
+	legSwing = 28,
+	legOut = 4,
+	lean = 4, -- body toward the ladder
+	roll = 4,
+	bob = 0.08,
+	look = 15, -- head looks up
+}
+
+-- Climbing pose at a cycle phase: limbs, Root pose, Neck pose.
+function AnimSets.climb(phase: number): (Limbs, CFrame, CFrame)
+	local c = AnimSets.CLIMB
+	local w = math.sin(TAU * phase)
+	local out, legOut = rad(c.armOut), rad(c.legOut)
+	local root = AnimSets.root(c.lean, c.roll * w, c.bob * math.abs(w))
+	return {
+		LeftShoulder = CFrame.Angles(rad(c.arm + c.armSwing * w), 0, -out),
+		RightShoulder = CFrame.Angles(rad(c.arm - c.armSwing * w), 0, out),
+		LeftHip = CFrame.Angles(rad(c.leg - c.legSwing * w), 0, -legOut),
+		RightHip = CFrame.Angles(rad(c.leg + c.legSwing * w), 0, legOut),
+	},
+		root,
+		AnimSets.neck(root, 0, c.look)
+end
+
+-- Swimming. Still in the water: treading, body near upright, arms out to the sides sculling front and back, legs
+-- kicking in turn. Moving: the Humanoid itself turns the HumanoidRootPart so its up points along the swim (level for a
+-- flat swim, head down for a dive), so the pose only does the arms: a wide breaststroke that reaches together past
+-- the head, sweeps out to the sides and comes back; the legs flutter twice per stroke. Degrees, seconds.
+AnimSets.SWIM = {
+	treadPeriod = 1.4,
+	strokePeriod = 1.1,
+	tread = { lean = 8, armOut = 62, armSwing = 28, leg = 22 },
+	stroke = { reach = 170, spread = 90, outReach = 6, outSpread = 92, kick = 20, legOut = 6 },
+	speedFull = 10, -- studs/s for the full stroke
+}
+
+-- Swimming pose: stroke phase and swim blend (0 treading, 1 full stroke).
+function AnimSets.swim(phase: number, k: number): (Limbs, CFrame, CFrame)
+	local c = AnimSets.SWIM
+	local t, st = c.tread, c.stroke
+	local a = math.sin(TAU * phase)
+	local open = 0.5 - 0.5 * math.cos(TAU * phase) -- 0 reach, 1 spread
+	local kick = math.sin(2 * TAU * phase)
+	local strokeFwd = lerp(st.reach, st.spread, open)
+	local fwd = lerp(t.armSwing * a, strokeFwd, k) -- treading arms scull in turn, the stroke moves both together
+	local rightFwd = lerp(-t.armSwing * a, strokeFwd, k)
+	local out = rad(lerp(t.armOut, lerp(st.outReach, st.outSpread, open), k))
+	local leg = lerp(t.leg * a, st.kick * kick, k)
+	local legOut = rad(st.legOut * k)
+	local root = AnimSets.root(t.lean * (1 - k), 0, 0)
+	return {
+		LeftShoulder = CFrame.Angles(rad(fwd), 0, -out),
+		RightShoulder = CFrame.Angles(rad(rightFwd), 0, out),
+		LeftHip = CFrame.Angles(rad(leg), 0, -legOut),
+		RightHip = CFrame.Angles(rad(-leg), 0, legOut),
+	},
+		root,
+		AnimSets.neck(root, 0, 0)
 end
 
 -- Root pose in HumanoidRootPart space: lean forward, roll right and twist left (degrees) about hip level, plus the

@@ -3,7 +3,8 @@
 -- idle, walk and sprint strides driven by distance, lean and roll into turns and strafes, legs following the move
 -- direction, and the head following the camera. Works from each character's replicated velocity, so other players
 -- look the same; only the look direction is sent (CharacterAnims.Look, about 5 per second). In the air a frozen
--- stride with arms out, then a landing dip on touchdown. Swimming, climbing, seated or dead: the default Animate shows.
+-- stride with arms out, then a landing dip on touchdown. Climbing and swimming have their own poses (climb-swim.md).
+-- Seated or dead: the default Animate shows.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,8 +16,9 @@ local FORWARD = Vector3.new(0, 0, -1)
 local GROUND_RAY = 4 -- studs below the root; an R6 root stands 3 studs above the floor
 local MAX_GROUND_VY = 6 -- faster vertical speed counts as air
 local BLEND_IN, BLEND_OUT = 0.15, 0.25 -- seconds for the ground pose to fade in and out
+local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
-local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10 }
+local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
 
 local player = Players.LocalPlayer
@@ -58,6 +60,12 @@ type State = {
 	landV: number,
 	lead: number,
 	fallSpeed: number,
+	special: number, -- climb or swim pose weight
+	kind: string, -- "climb" or "swim": which pose special shows
+	climbPhase: number,
+	swimPhase: number,
+	swimK: number,
+	swimKV: number,
 }
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
@@ -134,13 +142,19 @@ local function stateOf(char: Model): State
 			landV = 0,
 			lead = 1,
 			fallSpeed = 0,
+			special = 0,
+			kind = "climb",
+			climbPhase = 0,
+			swimPhase = 0,
+			swimK = 0,
+			swimKV = 0,
 		}
 		states[char] = s
 	end
 	return s
 end
 
--- False while dead, seated, swimming or climbing: then the default Animate poses the body.
+-- False while dead, seated, swimming or climbing: the stride and air poses are off (climb and swim have their own).
 local function posable(h: Humanoid): boolean
 	if h.Health <= 0 or h.Sit then
 		return false
@@ -172,6 +186,55 @@ local function lookTarget(char: Model, root: BasePart): (number, number)
 	end
 	local yaw, pitch = char:GetAttribute("LookYaw"), char:GetAttribute("LookPitch")
 	return if type(yaw) == "number" then yaw else 0, if type(pitch) == "number" then pitch else 0
+end
+
+-- Climb or swim pose over everything else, at the special weight (eased).
+local function blendSpecial(char: Model, rig: Rig, s: State)
+	if s.special <= 0 then
+		return
+	end
+	local w = s.special * s.special * (3 - 2 * s.special)
+	local limbs, rootPose, neckPose
+	if s.kind == "climb" then
+		limbs, rootPose, neckPose = AnimSets.climb(s.climbPhase)
+	else
+		limbs, rootPose, neckPose = AnimSets.swim(s.swimPhase, math.clamp(s.swimK, 0, 1))
+	end
+	blend(rig.LeftHip, limbs.LeftHip, w)
+	blend(rig.RightHip, limbs.RightHip, w)
+	blend(rig.LeftShoulder, limbs.LeftShoulder, w)
+	if not char:FindFirstChildOfClass("Tool") then
+		blend(rig.RightShoulder, limbs.RightShoulder, w)
+	end
+	blend(rig.root6, rootPose, w)
+	blend(rig.neck, neckPose, w)
+end
+
+-- Climb and swim state: which pose, its weight, and its phases.
+local function stepSpecial(rig: Rig, s: State, velocity: Vector3, dt: number)
+	local h = rig.humanoid
+	local state = h:GetState()
+	local alive = h.Health > 0
+	local climbing = alive and state == Enum.HumanoidStateType.Climbing
+	local swimming = alive and state == Enum.HumanoidStateType.Swimming
+	s.special = math.clamp(s.special + (if climbing or swimming then dt / SPECIAL_IN else -dt / SPECIAL_OUT), 0, 1)
+	if climbing then
+		s.kind = "climb"
+		s.climbPhase = (s.climbPhase + math.abs(velocity.Y) * dt / AnimSets.CLIMB.cycle) % 1
+	elseif swimming then
+		local c = AnimSets.SWIM
+		if s.kind ~= "swim" then
+			s.kind = "swim"
+			s.swimK, s.swimKV = 0, 0
+		end
+		local k = math.clamp(velocity.Magnitude / c.speedFull, 0, 1)
+		s.swimK, s.swimKV = AnimSets.spring(s.swimK, s.swimKV, k, OMEGA.swim, dt)
+		local period = c.treadPeriod + (c.strokePeriod - c.treadPeriod) * math.clamp(s.swimK, 0, 1)
+		s.swimPhase = (s.swimPhase + dt / period) % 1
+	end
+	if climbing or swimming then
+		s.fallSpeed = 0 -- no landing dip for climbing off or leaving the water
+	end
 end
 
 local function step(char: Model, dt: number)
@@ -224,8 +287,10 @@ local function step(char: Model, dt: number)
 	s.yaw, s.yawV = AnimSets.spring(s.yaw, s.yawV, yawTarget, OMEGA.head, dt)
 	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
 
+	stepSpecial(rig, s, velocity, dt)
 	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
 	if weight <= 0 then
+		blendSpecial(char, rig, s)
 		return
 	end
 	if onGround then
@@ -287,6 +352,7 @@ local function step(char: Model, dt: number)
 	)
 	blend(rig.root6, rootPose, weight)
 	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), weight)
+	blendSpecial(char, rig, s)
 end
 
 -- Sends the local player's look direction when it changes, so other clients can turn this head.
