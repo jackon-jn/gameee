@@ -5,6 +5,7 @@ local CaptureService = game:GetService("CaptureService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
+local UserInputService = game:GetService("UserInputService")
 
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Config = require(ReplicatedStorage.Shared.MomentsConfig)
@@ -69,7 +70,16 @@ local function show(title: string)
 	current = gui
 	local card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(0.5, 0, 1, -Config.BOTTOM_OFFSET)
+	card.Position = UDim2.new(
+		0.5,
+		0,
+		1,
+		-(
+				if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+					then Config.TOUCH_BOTTOM_OFFSET
+					else Config.BOTTOM_OFFSET
+			)
+	)
 	card.Size = UDim2.fromOffset(Config.CARD_WIDTH, 32 + Config.BUTTON_HEIGHT + 10)
 	local label = Theme.label(card, title, { size = 18, title = true, color = Theme.GOLD })
 	label.Position = UDim2.fromOffset(10, 4)

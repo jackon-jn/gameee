@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(ReplicatedStorage.Shared.Readables)
 local MemoryBook = require(script.Parent.MemoryBook)
 local Frontier = require(script.Parent.Frontier)
+local Journal = require(script.Parent.Journal)
 
 local Readables = {}
 
@@ -41,6 +42,9 @@ local function addPrompt(part: Instance)
 		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
 		if not (root and root:IsA("BasePart")) or (root.Position - part.Position).Magnitude > TRIGGER_DISTANCE then
 			return
+		end
+		if id == "QuestBoard" then
+			Journal.openBoard(player)
 		end
 		if page.grant then
 			player:SetAttribute(page.grant, true)

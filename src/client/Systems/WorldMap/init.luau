@@ -715,13 +715,14 @@ local function buildCard()
 	shut.BackgroundTransparency = 1
 	shut.Text = "X"
 	shut.FontFace = Theme.TITLE_FONT
-	shut.TextColor3 = Theme.MUTED
+	shut.TextColor3 = Theme.ink(Theme.MUTED)
 	shut.TextSize = 18
 	shut.Parent = head
 	shut.Activated:Connect(function()
 		openCard(nil)
 	end)
-	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.MUTED })
+	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.ink(Theme.MUTED) })
+	cardSub.TextStrokeTransparency = 1
 	cardSub.Size = UDim2.new(1, 0, 0, 18)
 	row(cardSub, 2)
 	cardChip =
@@ -736,7 +737,8 @@ local function buildCard()
 	chipPad.PaddingRight = UDim.new(0, 9)
 	chipPad.Parent = cardChip
 	row(cardChip, 3)
-	cardInfo = Theme.label(nil :: any, "", { size = 14, color = Theme.TEXT })
+	cardInfo = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
+	cardInfo.TextStrokeTransparency = 1
 	cardInfo.Size = UDim2.new(1, 0, 0, 20)
 	row(cardInfo, 4)
 
@@ -795,7 +797,7 @@ local function buildCard()
 		layout()
 	end)
 	removeButton = cardButton("Remove pin", 8)
-	removeButton.TextColor3 = Theme.EMBER
+	removeButton.TextColor3 = Theme.TEXT
 	removeButton.Activated:Connect(function()
 		local spec = cardSpec
 		if spec and spec.onRemove then
@@ -867,7 +869,7 @@ local function buildExplore()
 	fold.Size = UDim2.fromOffset(30, 30)
 	fold.BackgroundTransparency = 1
 	fold.Text = "–"
-	fold.TextColor3 = Theme.MUTED
+	fold.TextColor3 = Theme.ink(Theme.MUTED)
 	fold.TextSize = 20
 	fold.Parent = head
 

@@ -6,7 +6,8 @@
 -- Rise: six copies of the upper shaft stand on the drum; the crown, the floating pages and the beacon move up on top
 -- of them. Nothing above the drum casts a shadow: the cloud hides it and does not cast one itself. The old crown's
 -- hidden greybox parts move to the archive, so the tower's far copy (Ambience/Skyline) ends at the drum.
--- Clouds: a Model "CloudCrown" of opaque billows round the tower from the drum top to above the spire, tagged Skyline
+-- Clouds: a Model "CloudCrown" of opaque billows round the tower from just under the crown to above the spire (raised
+-- from the drum top on 2026-12-21: low down it filled the spawn view as a white blob), tagged Skyline
 -- itself so low graphics quality draws its own flat copy far away (SkylineFloating: no hill under that copy). It is
 -- rebuilt each time the section runs.
 -- Run through Studio MCP execute_luau in Edit:
@@ -141,8 +142,7 @@ function sections.Clouds(): string
 	if old then
 		old:Destroy() -- the cloud is rebuilt, not stacked
 	end
-	local _, drumTop = span((kit :: any).LmTowerDrum)
-	local _, tip = span((kit :: any).LmTowerCrown)
+	local crownBottom, tip = span((kit :: any).LmTowerCrown)
 	local rng = Random.new(SEED)
 	local cloud = Instance.new("Model")
 	cloud.Name = "CloudCrown"
@@ -169,7 +169,7 @@ function sections.Clouds(): string
 		p.Parent = cloud
 		count += 1
 	end
-	local base = drumTop - 30 -- the drum's top edge disappears into the cloud base
+	local base = crownBottom - 30 -- the shaft's top edge disappears into the cloud base; the crown and spire stay hidden
 	local crest = tip + 380 -- the beam leaves the cloud a little above the beacon
 	local function toneAt(y: number): number
 		return 0.35 + 0.65 * math.clamp((y - base) / (crest - base), 0, 1) ^ 0.6
