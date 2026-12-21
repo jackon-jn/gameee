@@ -634,7 +634,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 ### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
 
 - Period keys from server UTC time `t` (`os.time()`): day `math.floor(t / 86400)`, week `math.floor((math.floor(t / 86400) + 3) / 7)` (weeks start Monday 00:00 UTC; 1970-01-01 was a Thursday). `nextDay(t)` and `nextWeek(t)` give the unix time of the next reset, for the timers.
-- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that went through), `golem` (credited at the roaming golem's payout), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
+- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
 - `DAILY` pool (pick `DAILY_COUNT` = 3 distinct, `DAILY_GOLD` = 80 each): strike 2 blades, travel twice by waystone, walk 1,500 m, greet 2 kinds of creatures.
 - `WEEKLY` pool (pick `WEEKLY_COUNT` = 2 distinct, `WEEKLY_GOLD` = 400 each): strike 10 blades, travel 8 times by waystone, walk 10,000 m, fell the golem, greet 4 kinds of creatures.
 - The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
@@ -647,7 +647,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 - Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold } }`. `state` is `"active"` or `"claimed"`.
 - On load and whenever a period key differs from the saved one, that period's quests are picked again; unclaimed rewards of the old period are lost.
 - `Journal.count(player, kind, amount)` is the one entry point the other systems call: it updates stats and every active quest of that kind, and fires `Journal.Done` once when a goal is reached. It ignores a player whose data is not loaded.
-- Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once the trip goes through; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
+- Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once its checks pass and the trip starts; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
 - A 1 s server loop per player: `playtime` +1; `walk` adds the root's flat move since the last sample when it is between 1 and 40 studs (teleports, glides and lifts do not count); every 2 s the nearest `EcoSpecies` model root within 30 studs counts as met.
 - Collections are read, never written, from other systems' saves: lore pages (`MemoryBook` entries `lore:`), places (`ZoneDiscovery.found`), waystones (`Waystones.Unlocked`), foes (`MemoryBook` `boss:` and `mini:`), creatures (`Journal.met.ever`, 5 species).
 - Tracking: `tracked` is `"main"`, `"daily:<i>"`, `"weekly:<i>"` or `"side:<id>"`. The server publishes the tracked quest as player attributes `TrackedQuest` (title, empty for main) and `TrackedProgress` (`"n/goal"`); the Objective line shows them instead of the chapter when set.
@@ -656,7 +656,7 @@ Remotes (all in `CombatAndStoryContract`):
 
 | Remote | Direction | Payload | Server checks |
 |---|---|---|---|
-| `Journal.Data` | to client | `table` snapshot | sent on load, after a change (at most every 0.5 s) and on `Journal.Open` |
+| `Journal.Data` | to client | `table` snapshot | sent on load, after a change (at most every 0.5 s; walking alone at most every 5 s) and on `Journal.Open` |
 | `Journal.Open` | to server | none | rate limit |
 | `Journal.Claim` | to server | `string` kind (`daily` or `weekly`), `number` index | whole index in range, goal reached, not claimed, current period; then `Inventory.addGold` and `claimed` in the same save |
 | `Journal.Track` | to server | `string` key | at most 32 characters, names an existing quest |
@@ -669,7 +669,7 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 
 ### Client (`src/client/Systems/MemoryBook`, `Objective`)
 
-- The book keeps its cover, size and T / Book button; tabs are bookmark ribbons on the right edge (on phones a row along the top). It opens on the last tab used; the board opens it on Quests with the board view.
+- The book keeps its cover, size and T / Book button; tabs are bookmark ribbons on the right edge. On a touch screen whose shorter side is 500 px or less, and on any screen under 560 px tall (the ribbons need that height), they become a row along the top with Close at its right end; the book then widens to a 2.4 aspect and the Quests, Collections and Stats lists run to the bottom edge. It opens on the last tab used; the board opens it on Quests with the board view.
 - Quests tab: filter chips All, Main, Side, Daily, Weekly, Done; one row per quest with title, giver or kind, a progress bar `n / goal`, the reward, a Follow toggle and, once done, Claim (daily, weekly) or "Hand in at the notice board" (side). Main rows come from the story step and the current chapter. Each filter has its own written empty state. The footer holds the followed quest's ribbon, "N open · N done" and the reset timers.
 - Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.

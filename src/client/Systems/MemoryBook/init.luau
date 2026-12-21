@@ -2,6 +2,8 @@
 -- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
 -- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
+-- It is also the quest journal: four tabs (Quests, Story, Collections, Stats); the three new ones live in their own modules
+-- and are fed by the server's Journal.Data snapshot.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +16,10 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
+local CollectionsTab = require(script.CollectionsTab)
+local QuestsTab = require(script.QuestsTab)
+local StatsTab = require(script.StatsTab)
+local Ui = require(script.Ui)
 
 local PER_PAGE = 5
 -- Watercolor plates for Chapters.LIST, in order: art/renders/chapter_N.png (tools/book/paint_chapters.py).
@@ -29,6 +35,10 @@ local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
+local TABS = { "Quests", "Story", "Collections", "Stats" }
+local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less gets the tab row along the top
+local SIDE_RIBBONS_HEIGHT = 560 -- px of screen the four side ribbons need; a shorter screen gets the top row too
+local TAB_ROW = 56 -- px of the cover the phone's tab row takes
 
 local MemoryBook = {}
 
@@ -54,6 +64,13 @@ local prevButton: TextButton? = nil
 local nextButton: TextButton? = nil
 local closeContext: InputContext? = nil
 local closeButton: TextButton? = nil
+local leftPage: CanvasGroup? = nil
+local content: Frame? = nil
+local coverRatio: UIAspectRatioConstraint? = nil
+local tabButtons: { [string]: TextButton } = {}
+local tabModules: { [string]: Ui.Tab } = {}
+local currentTab = "Quests" -- the last tab used; the book opens on it
+local journal: Ui.Data? = nil
 
 -- Raises the smallest size a Theme label may shrink to, so scaled text stays readable on phones.
 local function minText(label: GuiObject, size: number)
@@ -68,6 +85,13 @@ local function touchSize(button: GuiObject, minWidth: number)
 	local bounds = Instance.new("UISizeConstraint")
 	bounds.MinSize = Vector2.new(minWidth, 44)
 	bounds.Parent = button
+end
+
+local function isPhone(): boolean
+	local viewport = workspace.CurrentCamera.ViewportSize
+	return viewport.Y < SIDE_RIBBONS_HEIGHT
+		or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			and math.min(viewport.X, viewport.Y) <= PHONE_SHORT_SIDE
 end
 
 -- Entries the server sent, for other client systems.
@@ -165,8 +189,8 @@ local function render()
 			label.Text = if row.plain then row.line else `{os.date("%d %b", row.at)}  -  {row.line}`
 		end
 	end
-	prevButton.Visible = pageIndex > 1
-	nextButton.Visible = pageIndex < #pages
+	prevButton.Visible = currentTab == "Story" and pageIndex > 1
+	nextButton.Visible = currentTab == "Story" and pageIndex < #pages
 end
 
 local function flipTo(target: number)
@@ -201,6 +225,74 @@ local function pageFrame(parent: Instance, name: string, position: UDim2): Canva
 	return page
 end
 
+-- Pages, tab ribbons (right edge, or a row along the top on phones) and the journal frame follow the screen.
+local function layout()
+	local phone = isPhone()
+	local top = if phone then TAB_ROW else 0
+	local y = UDim2.new(0, 0, if phone then 0 else 0.04, top)
+	local size = UDim2.new(0.46, 0, if phone then 0.83 else 0.76, -top)
+	for _, page in { leftPage, rightPage } do
+		if page then
+			page.Position = UDim2.new(if page == leftPage then 0.03 else 0.51, 0, y.Y.Scale, y.Y.Offset)
+			page.Size = size
+		end
+	end
+	if coverRatio then
+		coverRatio.AspectRatio = if phone then 2.4 else 1.7 -- a phone screen is wide and short: use its width
+	end
+	if content then
+		content.Position = UDim2.new(0.03, 0, y.Y.Scale, y.Y.Offset)
+		-- On a phone Close sits in the tab row, so the quest, collection and stat lists run to the bottom edge.
+		content.Size = if phone
+			then UDim2.new(0.94, 0, 1, -top - 10)
+			else UDim2.new(0.94, 0, size.Y.Scale, size.Y.Offset)
+	end
+	if closeButton then
+		closeButton.AnchorPoint = if phone then Vector2.new(1, 0) else Vector2.new(0.5, 1)
+		closeButton.Position = if phone then UDim2.new(0.97, 0, 0, 6) else UDim2.fromScale(0.5, 0.97)
+		closeButton.Size = if phone then UDim2.new(0.11, 0, 0, 44) else UDim2.fromScale(0.18, 0.13)
+	end
+	for i, name in TABS do
+		local button = tabButtons[name]
+		local label = button:FindFirstChildOfClass("TextLabel")
+		local on = name == currentTab
+		button.BackgroundColor3 = if on then Ui.RIBBON else Color3.fromRGB(88, 38, 34)
+		if phone then
+			button.AnchorPoint = Vector2.new(0, 0)
+			button.Position = UDim2.new(0.03 + (i - 1) * 0.205, 0, 0, 6)
+			button.Size = UDim2.new(0.195, 0, 0, 44)
+		else
+			button.AnchorPoint = Vector2.new(0, 0)
+			button.Position = UDim2.new(1, if on then -2 else -8, 0, 24 + (i - 1) * 108)
+			button.Size = UDim2.fromOffset(if on then 52 else 46, 100)
+		end
+		if label then
+			label.Rotation = if phone then 0 else 90
+			label.Size = if phone then UDim2.fromScale(1, 1) else UDim2.fromOffset(100, 46)
+		end
+	end
+	if prevButton and nextButton then
+		prevButton.Visible = currentTab == "Story" and pageIndex > 1
+		nextButton.Visible = currentTab == "Story" and pageIndex < #pages
+	end
+end
+
+local function showTab(name: string)
+	currentTab = name
+	if leftPage and rightPage and content then
+		leftPage.Visible = name == "Story"
+		rightPage.Visible = name == "Story"
+		content.Visible = name ~= "Story"
+	end
+	for tabName, module in tabModules do
+		module.root.Visible = tabName == name
+		if tabName == name then
+			module.update(journal) -- chapter counts may have moved since the last snapshot
+		end
+	end
+	layout()
+end
+
 local function build()
 	local screen = Theme.screen("MemoryBook", 20)
 	screen.IgnoreGuiInset = true
@@ -229,9 +321,11 @@ local function build()
 	local ratio = Instance.new("UIAspectRatioConstraint")
 	ratio.AspectRatio = 1.7
 	ratio.Parent = cover
+	coverRatio = ratio
 	cover.Parent = dim
 
 	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.04))
+	leftPage = left
 	local icon = Icons.image(left, Icons.BOOK, INK)
 	icon.Position = UDim2.fromScale(0.5, 0.17)
 	icon.Size = UDim2.fromScale(0.24, 0.24)
@@ -283,6 +377,59 @@ local function build()
 		table.insert(rowLabels, row)
 	end
 
+	-- the other three tabs share one paper frame over both pages
+	local body = Instance.new("Frame")
+	body.Name = "Journal"
+	body.BackgroundColor3 = PAPER
+	body.BorderSizePixel = 0
+	body.Visible = false
+	Theme.corner(body, 3)
+	local shade = Instance.new("UIGradient")
+	shade.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, PAPER_DARK),
+		ColorSequenceKeypoint.new(0.5, PAPER),
+		ColorSequenceKeypoint.new(1, PAPER_DARK),
+	})
+	shade.Parent = body
+	body.Parent = cover
+	content = body
+	local ctx: Ui.Ctx = {
+		phone = isPhone,
+		chapters = function()
+			local counts = Chapters.tally(entries :: any)
+			return Chapters.current(counts), counts
+		end,
+	}
+	tabModules.Quests = QuestsTab.build(body, ctx)
+	tabModules.Collections = CollectionsTab.build(body, ctx)
+	tabModules.Stats = StatsTab.build(body, ctx)
+	for _, name in TABS do
+		local button = Instance.new("TextButton")
+		button.Name = `Tab{name}`
+		button.Text = ""
+		button.AutoButtonColor = true
+		button.BorderSizePixel = 0
+		button.Selectable = true
+		Theme.corner(button, 3)
+		Theme.stroke(button, Theme.GOLD, 1, 0.4)
+		local label = Theme.label(
+			button,
+			name,
+			{ size = 16, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		)
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.TextWrapped = false
+		button.Parent = cover
+		button.Activated:Connect(function()
+			showTab(name)
+			if name == "Story" then
+				render()
+			end
+		end)
+		tabButtons[name] = button
+	end
+
 	local prev = Theme.button(cover, "< Back", 18)
 	prev.AnchorPoint = Vector2.new(0, 1)
 	prev.Position = UDim2.fromScale(0.05, 0.97)
@@ -312,6 +459,9 @@ local function build()
 	gui, leftTitle, leftCount, rightPage, prevButton, nextButton = screen, title, count, right, prev, nxt
 	leftIcon = icon
 	leftArt = plate
+	layout()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 end
 
 function MemoryBook.setOpen(open: boolean)
@@ -330,12 +480,15 @@ function MemoryBook.setOpen(open: boolean)
 		end
 		(gui :: ScreenGui).Enabled = true
 		Net.fireServer("MemoryBook.Open")
+		task.spawn(Net.fireServer, "Journal.Open")
 		rebuildPages()
+		showTab(currentTab)
 		render()
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = closeButton
 		end
 	elseif gui then
+		QuestsTab.closed()
 		gui.Enabled = false
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
@@ -456,6 +609,33 @@ function MemoryBook.start()
 				render()
 			end
 		end
+	end)
+	-- the journal's remotes may not exist yet while the server starts, so each listener waits in its own thread
+	task.spawn(function()
+		Net.onClient("Journal.Data", function(raw: any)
+			journal = Ui.parse(raw)
+			for _, module in tabModules do
+				module.update(journal)
+			end
+		end)
+	end)
+	task.spawn(function()
+		Net.onClient("Journal.Board", function()
+			if not Players.LocalPlayer:GetAttribute("IntroDone") then
+				return
+			end
+			currentTab = "Quests"
+			MemoryBook.setOpen(true)
+			showTab("Quests")
+			QuestsTab.openBoard()
+		end)
+	end)
+	task.spawn(function()
+		Net.onClient("Journal.Done", function(title: any)
+			if type(title) == "string" then
+				Banners.toast("Quest complete", title)
+			end
+		end)
 	end)
 	-- ask once so other systems know the entries before the first open; the server may still be loading the save
 	task.spawn(function()
