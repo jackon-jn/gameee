@@ -165,7 +165,7 @@ local function build(guis: { Instance }, isDone: () -> boolean, finish: () -> ()
 	local function showLine(id: string?)
 		local entry = if id then Bloodlines.get(id) else nil
 		name.Text = if entry then entry.name else "?"
-		name.TextColor3 = if entry then entry.color else Theme.MUTED
+		name.TextColor3 = if entry then entry.color:Lerp(Theme.INK_TEXT, 0.45) else Theme.ink(Theme.MUTED)
 		edge.Color = if entry then entry.color else Theme.GOLD
 		lore.Text = if entry then entry.lore else "Your blood has not woken yet."
 	end
@@ -244,7 +244,7 @@ local function build(guis: { Instance }, isDone: () -> boolean, finish: () -> ()
 				i = i % #Bloodlines.LIST + 1
 				local entry = Bloodlines.LIST[i]
 				name.Text = entry.name
-				name.TextColor3 = entry.color
+				name.TextColor3 = entry.color:Lerp(Theme.INK_TEXT, 0.45)
 				edge.Color = entry.color
 				task.wait(FLICK_STEP + waited * 0.05)
 			end

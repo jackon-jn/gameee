@@ -50,7 +50,7 @@ type View = {
 local counts: { [string]: number } = {}
 local entries: { Entry } = {}
 local views: { View } = {}
-local seen: { [Tool]: number } = {} -- arrival order of every tool
+local seen: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any -- arrival order; weak, so old tools go
 local nextSeen = 0
 local readyAt = 0 -- os.clock() when the shared item cooldown ends
 local row: Frame
@@ -111,6 +111,10 @@ local function makeView(i: number): View
 	local name = Theme.label(button, "", { size = 11, alignX = Enum.TextXAlignment.Center })
 	name.Position = UDim2.fromScale(0.06, 0.2)
 	name.Size = UDim2.fromScale(0.88, 0.6)
+	name.TextScaled = true -- long names ("Starlight Phial") shrink instead of breaking mid-word on a phone slot
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 11
+	fit.Parent = name
 	local key = Theme.label(button, tostring(i), { size = 11, bold = true, color = Theme.GOLD })
 	key.Position = UDim2.fromOffset(4, 1)
 	key.Size = UDim2.fromOffset(12, 13)
