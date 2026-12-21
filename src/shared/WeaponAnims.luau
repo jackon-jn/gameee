@@ -19,6 +19,7 @@ export type Hold = {
 	swing: number, -- right arm swing (degrees) with the stride while moving
 	leftFree: boolean, -- the stride swings the left arm unless a clip moves it
 	twoHand: number?, -- left hand this far along the blade/shaft from the right hand (studs); nil = one hand
+	float: boolean?, -- the weapon floats by the shoulder (Book) instead of sitting in the hand
 }
 export type Set = { hold: Hold, combo: { Clip }, skill: Clip, length: number? }
 
@@ -86,7 +87,9 @@ end
 -- The hold row while moving (move 0..1) at stride phase 0..1.
 function WeaponAnims.holdRow(hold: Hold, move: number, phase: number): Row
 	local row = WeaponAnims.lerpRow(hold.idle, hold.run, move)
-	row[1] += hold.swing * move * math.sin(2 * math.pi * phase)
+	local swing = hold.swing * move * math.sin(2 * math.pi * phase)
+	row[1] += swing
+	row[5] -= swing -- the left arm counter-swings (used when the hold, not the stride, owns it)
 	return row
 end
 

@@ -8,7 +8,14 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 
-local env = { CFrame = roblox.CFrame, Vector3 = roblox.Vector3 }
+local env = {
+	CFrame = roblox.CFrame,
+	Vector3 = roblox.Vector3,
+	script = { Parent = {} },
+	require = function()
+		return {}
+	end,
+}
 local W = luau.load(fs.readFile("src/shared/WeaponAnims.luau"), { debugName = "WeaponAnims", environment = env })()
 local DESIGN = luau.load(fs.readFile("scripts/weapon_design.luau"), { debugName = "weapon_design" })()
 local V = roblox.Vector3.new
@@ -80,8 +87,14 @@ local function row(key, prev, label)
 		local shoulder = V(1, 0.5, 0)
 		local want = body:PointToObjectSpace(vec(key.hand)) - shoulder
 		local handMiss, bladeMiss
-		x, handMiss, bladeMiss = solve(shoulder + want.Unit * REACH, body:VectorToObjectSpace(vec(key.blade).Unit), prev)
-		note = string.format("hand off sphere %.2f, miss %.2f, blade miss %.0f", want.Magnitude - REACH, handMiss, bladeMiss)
+		x, handMiss, bladeMiss =
+			solve(shoulder + want.Unit * REACH, body:VectorToObjectSpace(vec(key.blade).Unit), prev)
+		note = string.format(
+			"hand off sphere %.2f, miss %.2f, blade miss %.0f",
+			want.Magnitude - REACH,
+			handMiss,
+			bladeMiss
+		)
 		if handMiss > 0.2 or bladeMiss > 10 then
 			note ..= "  <-- check"
 		end
@@ -126,6 +139,9 @@ for _, name in names do
 	table.insert(out, `\t\t\trun = {fmt(run)},`)
 	table.insert(out, `\t\t\tswing = {d.hold.swing},`)
 	table.insert(out, `\t\t\tleftFree = {tostring(d.hold.leftFree == true)},`)
+	if d.hold.float then
+		table.insert(out, `\t\t\tfloat = true,`)
+	end
 	if d.hold.twoHand then
 		table.insert(out, `\t\t\ttwoHand = {d.hold.twoHand},`)
 	end
@@ -138,9 +154,7 @@ for _, name in names do
 		table.insert(lines, "\t\t\t\tkeys = {")
 		local prev = { idle[1], idle[2], idle[3], idle[4] }
 		for i, key in c.keys do
-			local r = if key.hold
-				then table.clone(idle)
-				else row(key, prev, `{label} key {i} t={key.t}`)
+			local r = if key.hold then table.clone(idle) else row(key, prev, `{label} key {i} t={key.t}`)
 			prev = { r[1], r[2], r[3], r[4] }
 			table.insert(r, 1, key.t)
 			table.insert(lines, `\t\t\t\t\t{fmt(r)},`)

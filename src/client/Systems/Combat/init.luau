@@ -62,7 +62,7 @@ local STAR: Kit.Spec = {
 	alpha = { 0.1, 0.3, 1 },
 }
 
-type Trails = { glow: Trail, core: Trail }
+type Trails = { Trail }
 type CharState = {
 	tool: Tool?,
 	name: string?,
@@ -72,6 +72,7 @@ type CharState = {
 	attack: string?, -- last `Attack` attribute seen
 	trails: Trails?,
 	trailOn: boolean,
+	rest: CFrame?, -- the tome's float point in Torso space, eased each frame
 }
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -94,8 +95,65 @@ local function stateOf(char: Model): CharState
 	return s
 end
 
--- Two native trails per blade: a soft gold glow from guard to tip and a thin ivory core near the tip.
-local function makeTrails(tool: Tool): Trails?
+local function trailPair(parent: Instance, a0: Attachment, a1: Attachment, tip: Attachment, scale: number): Trails
+	local function trail(from: Attachment, color: Color3, alpha: number, life: number): Trail
+		local t = Instance.new("Trail")
+		t.Name = "CombatTrail"
+		t.Attachment0, t.Attachment1 = from, tip
+		t.Color = ColorSequence.new(color)
+		t.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, alpha),
+			NumberSequenceKeypoint.new(0.4, (alpha + 1) / 2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		t.WidthScale = NumberSequence.new(1, 0.15) -- tapers into a thin crescent tail
+		t.Lifetime = life * scale
+		t.LightEmission = 1
+		t.LightInfluence = 0
+		t.FaceCamera = true
+		t.MinLength = 0.05
+		t.Enabled = false
+		t.Parent = parent
+		return t
+	end
+	return { trail(a0, GOLD, 0.7, 0.1), trail(a1, IVORY, 0.25, 0.07) }
+end
+
+local function attachment(parent: Instance, name: string, at: Vector3): Attachment
+	local found = parent:FindFirstChild(name)
+	if found and found:IsA("Attachment") then
+		return found
+	end
+	local a = Instance.new("Attachment")
+	a.Name = name
+	a.Position = at
+	a.Parent = parent
+	return a
+end
+
+-- Two native trails per blade (Handle attachments Base, TipIn, Tip): a soft gold glow from guard to tip and a thin
+-- ivory core near the tip. Fists get a short pair on each fist instead (made on the arms, removed with the tool).
+local function makeTrails(tool: Tool, char: Model, name: string): Trails?
+	if name == "Fists" then
+		local list: Trails = {}
+		for _, armName in { "Right Arm", "Left Arm" } do
+			local arm = char:FindFirstChild(armName)
+			if arm and arm:IsA("BasePart") then
+				local base = attachment(arm, "FistBase", Vector3.new(0, -0.5, 0))
+				local mid = attachment(arm, "FistMid", Vector3.new(0, -0.75, 0))
+				local tip = attachment(arm, "FistTip", Vector3.new(0, -1, 0))
+				for _, t in trailPair(arm, base, mid, tip, 0.7) do
+					table.insert(list, t)
+				end
+			end
+		end
+		tool.AncestryChanged:Once(function()
+			for _, t in list do
+				t:Destroy()
+			end
+		end)
+		return list
+	end
 	local handle = tool:FindFirstChild("Handle")
 	local base = handle and handle:FindFirstChild("Base")
 	local tipIn = handle and handle:FindFirstChild("TipIn")
@@ -113,33 +171,14 @@ local function makeTrails(tool: Tool): Trails?
 	then
 		return nil
 	end
-	local function trail(a0: Attachment, color: Color3, alpha: number, life: number): Trail
-		local t = Instance.new("Trail")
-		t.Name = "CombatTrail"
-		t.Attachment0, t.Attachment1 = a0, tip
-		t.Color = ColorSequence.new(color)
-		t.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, alpha),
-			NumberSequenceKeypoint.new(0.4, (alpha + 1) / 2),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		t.WidthScale = NumberSequence.new(1, 0.15) -- tapers into a thin crescent tail
-		t.Lifetime = life
-		t.LightEmission = 1
-		t.LightInfluence = 0
-		t.FaceCamera = true
-		t.MinLength = 0.05
-		t.Enabled = false
-		t.Parent = handle
-		return t
-	end
-	return { glow = trail(base, GOLD, 0.7, 0.1), core = trail(tipIn, IVORY, 0.25, 0.07) }
+	return trailPair(handle, base, tipIn, tip, 1)
 end
 
 local function setTrails(s: CharState, on: boolean)
 	if s.trails and on ~= s.trailOn then
-		s.trails.glow.Enabled = on
-		s.trails.core.Enabled = on
+		for _, t in s.trails do
+			t.Enabled = on
+		end
 	end
 	s.trailOn = on
 end
@@ -147,6 +186,226 @@ end
 local function rootOf(char: Model): BasePart?
 	local root = char:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
+end
+
+-- Skill and page visuals (every client draws them; the server already decided the hits) ------------------------------
+
+local DUST: Kit.Spec = {
+	texture = T.smoke,
+	size = { 1.6, 4.5 },
+	life = { 0.5, 0.9 },
+	speed = { 8, 16 },
+	spread = 85,
+	drag = 4,
+	emission = 0,
+	brightness = 1,
+	tint = Color3.fromRGB(214, 200, 176),
+	alpha = { 0.55, 1 },
+}
+local MOTES: Kit.Spec = {
+	texture = T.dot,
+	size = { 0.25, 0 },
+	life = { 0.3, 0.6 },
+	speed = { 3, 9 },
+	spread = 180,
+	drag = 3,
+	emission = 1,
+	brightness = 3,
+	tint = GOLD,
+}
+
+local function softBurst(at: Vector3, size: number, chime: boolean)
+	local scale = tierScale()
+	Kit.shape("ball", {
+		cframe = CFrame.new(at),
+		from = Vector3.one * size * 0.3,
+		to = Vector3.one * size,
+		color = IVORY,
+		life = 0.3,
+		alpha = { 0.45, 1 },
+	})
+	Kit.burst(MOTES, CFrame.new(at), GOLD, 1, math.max(1, math.round(10 * scale)))
+	Kit.burst(STAR, CFrame.new(at), IVORY, size / 6, 1)
+	Kit.flash(at, GOLD, size * 2)
+	if chime then
+		Kit.play("chime", at, { volume = 0.8 })
+	end
+end
+
+-- A page: a small ivory sheet with a gold trail that flutters along a low arc to `to`, then twinkles out.
+local function flyPage(from: Vector3, to: Vector3, speed: number)
+	local sheet = Kit.part("Page")
+	sheet.Size = Vector3.new(0.7, 0.05, 0.9)
+	sheet.Color = IVORY
+	sheet.Material = Enum.Material.SmoothPlastic
+	sheet.Transparency = 0
+	local trail = Kit.trail(from, GOLD, 0.45, 0.18)
+	local time = math.max((to - from).Magnitude / speed, 0.05)
+	local spin = (math.random() - 0.5) * 8
+	local born = os.clock()
+	local connection
+	connection = game:GetService("RunService").RenderStepped:Connect(function()
+		local t = math.min((os.clock() - born) / time, 1)
+		local at = from:Lerp(to, t) + Vector3.new(0, math.sin(math.pi * t) * 0.8, 0)
+		local look = if (to - from).Magnitude > 1e-3 then (to - from).Unit else Vector3.new(0, 0, -1)
+		sheet.CFrame = CFrame.lookAt(at, at + look) * CFrame.Angles(math.sin(t * 9) * 0.5, 0, spin * t)
+		trail.Position = at
+		if t >= 1 then
+			connection:Disconnect()
+			sheet:Destroy()
+			Kit.dropTrail(trail)
+			Kit.burst(MOTES, CFrame.new(to), GOLD, 0.7, math.max(1, math.round(5 * tierScale())))
+			Kit.play("sparkle", to, { volume = 0.5 })
+		end
+	end)
+end
+
+-- The pages a Book click sends, from the tome toward the closest target in the cone (the server aims the same way).
+local function bookPages(char: Model, name: string, step: number)
+	local data = Weapons.DATA[name]
+	local ranged = data and data.ranged
+	local root = rootOf(char)
+	if not (ranged and root) then
+		return
+	end
+	local tool = char:FindFirstChildOfClass("Tool")
+	local handle = tool and tool:FindFirstChild("Handle")
+	local from = if handle and handle:IsA("BasePart") then handle.Position else root.Position + Vector3.new(0, 1.5, 0)
+	local look = root.CFrame.LookVector
+	local target = Weapons.aimed(char, root.Position, look, ranged.range, ranged.cone, HIT_PLAYERS)
+	local to = if target then target:GetPivot().Position else root.Position + look * ranged.range
+	local fan: { number } = if step == data.hits then { -12, 0, 12 } else { 0 }
+	for _, degrees in fan do
+		local turned = CFrame.new(from) * CFrame.Angles(0, math.rad(degrees), 0) * CFrame.new(-from)
+		flyPage(from, turned * to, ranged.speed)
+	end
+end
+
+type Orb = { core: Part, glow: Part, trail: Part, at: Vector3, dir: Vector3, speed: number, born: number }
+local orbs: { [Model]: Orb } = setmetatable({}, { __mode = "k" }) :: any
+local ORB_LIFE = 3 -- seconds: an orb whose OrbEnd never came is removed anyway
+
+local function dropOrb(caster: Model)
+	local orb = orbs[caster]
+	if orb then
+		orbs[caster] = nil
+		orb.core:Destroy()
+		orb.glow:Destroy()
+		Kit.dropTrail(orb.trail)
+	end
+end
+
+local function launchOrb(caster: Model, from: Vector3, dir: Vector3)
+	dropOrb(caster)
+	local skill = Weapons.DATA.Staff.skill
+	local core = Kit.part("Orb")
+	core.Shape = Enum.PartType.Ball
+	core.Size = Vector3.one * 1.1
+	core.Material = Enum.Material.Neon -- a light, so Neon is allowed
+	core.Color = IVORY
+	core.Transparency = 0.05
+	local light = Instance.new("PointLight")
+	light.Color = GOLD
+	light.Brightness = 1.4
+	light.Range = 10
+	light.Parent = core
+	local glow = Kit.part("OrbGlow")
+	glow.Shape = Enum.PartType.Ball
+	glow.Size = Vector3.one * 2
+	glow.Material = Enum.Material.Neon
+	glow.Color = GOLD
+	glow.Transparency = 0.8
+	orbs[caster] = {
+		core = core,
+		glow = glow,
+		trail = Kit.trail(from, GOLD, 0.9, 0.3),
+		at = from,
+		dir = dir.Unit,
+		speed = skill.speed or 40,
+		born = os.clock(),
+	}
+	Kit.play("charge_up", from, { volume = 0.4, pitch = 1.3 })
+end
+
+local function stepOrbs(dt: number)
+	for caster, orb in orbs do
+		if os.clock() - orb.born > ORB_LIFE then
+			dropOrb(caster)
+			continue
+		end
+		orb.at += orb.dir * orb.speed * dt
+		local pulse = 1 + math.sin((os.clock() - orb.born) * 14) * 0.08
+		orb.core.CFrame = CFrame.new(orb.at)
+		orb.glow.CFrame = CFrame.new(orb.at)
+		orb.glow.Size = Vector3.one * 2 * pulse
+		orb.trail.Position = orb.at
+	end
+end
+
+local function orbEnd(caster: Model, at: Vector3)
+	dropOrb(caster)
+	local radius = Weapons.DATA.Staff.skill.radius or 6
+	softBurst(at, radius * 1.2, true)
+	Kit.shape("ring", {
+		cframe = CFrame.new(Kit.ground(at) + Vector3.new(0, 0.15, 0)),
+		from = Vector3.new(1, 0.2, 1),
+		to = Vector3.new(radius * 2.2, 0.1, radius * 2.2),
+		color = GOLD,
+		life = 0.4,
+		alpha = { 0.35, 1 },
+	})
+	if caster == player.Character then
+		Feel.shake(Weapons.DATA.Staff.skill.shake, at, 60)
+	end
+end
+
+local function slam(caster: Model, center: Vector3)
+	local skill = Weapons.DATA.Greatsword.skill
+	local radius = skill.radius or 10
+	local floor = Kit.floor(center + Vector3.new(0, 1, 0))
+	local ground = if floor then floor.position else Kit.ground(center)
+	Kit.shape("ring", {
+		cframe = CFrame.new(ground + Vector3.new(0, 0.15, 0)),
+		from = Vector3.new(2, 0.3, 2),
+		to = Vector3.new(radius * 2.2, 0.1, radius * 2.2),
+		color = GOLD,
+		life = 0.45,
+		alpha = { 0.3, 1 },
+	})
+	Kit.shape("dome", {
+		cframe = CFrame.new(ground),
+		from = Vector3.new(2, 0.6, 2),
+		to = Vector3.new(radius * 1.3, 2.5, radius * 1.3),
+		color = IVORY,
+		life = 0.35,
+		alpha = { 0.6, 1 },
+		base = true,
+	})
+	if floor then
+		Kit.mark(floor, T.crack, radius * 0.9, 4, nil, 0.35)
+	end
+	Kit.burst(DUST, CFrame.new(ground), DUST.tint :: Color3, 1, math.max(2, math.round(14 * tierScale())))
+	Kit.burst(MOTES, CFrame.new(ground + Vector3.new(0, 0.5, 0)), GOLD, 1.4, math.max(1, math.round(12 * tierScale())))
+	Kit.play("rock_debris", ground, { volume = 0.5 })
+	Kit.play("heavy_hit", ground, { volume = 0.7, pitch = 0.85 })
+	if caster == player.Character or Kit.nearMe(ground, 40) then
+		Feel.shake(skill.shake, ground, 50)
+	end
+end
+
+local function onCast(caster: Instance, kind: string, a: Vector3, b: Vector3)
+	if not (caster and caster:IsA("Model")) then
+		return
+	end
+	if kind == "Orb" then
+		launchOrb(caster, a, b)
+	elseif kind == "OrbEnd" then
+		orbEnd(caster, a)
+	elseif kind == "Page" then
+		flyPage(a, b, Weapons.DATA.Book.skill.speed or 60)
+	elseif kind == "Slam" then
+		slam(caster, a)
+	end
 end
 
 local function startClip(char: Model, name: string, step: number)
@@ -165,6 +424,13 @@ local function startClip(char: Model, name: string, step: number)
 		local heavy = step == 0 or step == data.hits
 		Kit.play("cloth", root)
 		Kit.play(if heavy then sfx.heavy else sfx.swing, root, { volume = if char == player.Character then 1 else 0.7 })
+		if data.ranged and step > 0 then
+			task.delay(data.hitAt[step], function()
+				if char.Parent then
+					bookPages(char, name, step)
+				end
+			end)
+		end
 	end
 end
 
@@ -240,6 +506,20 @@ local function blend(joint: Motor6D, pose: CFrame, w: number)
 	joint.Transform = joint.Transform:Lerp(toTransform(joint.C0, pose), w)
 end
 
+-- The tome floats by the right shoulder with a slow bob and drifts in front of the chest while a clip plays.
+-- The grip weld hangs off the right arm, so undo the arm's pose to place it in Torso space.
+local TOME_REST = Vector3.new(1.7, 0.5, -0.5)
+local TOME_CAST = Vector3.new(0.8, 0.6, -1.7)
+local function floatTome(s: CharState, tool: Tool, grip: Weld, shoulder: Motor6D, clipW: number, dt: number)
+	local bob = math.sin(os.clock() * 2.2) * 0.12
+	local spot = TOME_REST:Lerp(TOME_CAST, clipW) + Vector3.new(0, bob, 0)
+	local goal = CFrame.new(spot) * CFrame.Angles(math.rad(-25 + 35 * clipW), math.rad(-20 * (1 - clipW)), 0)
+	local rest = if s.rest then s.rest:Lerp(goal, 1 - math.exp(-14 * dt)) else goal
+	s.rest = rest
+	local armInTorso = shoulder.C0 * shoulder.Transform * shoulder.C1:Inverse()
+	grip.C0 = armInTorso:Inverse() * rest * tool.Grip
+end
+
 -- Called by CharacterAnims for every character, after its movement pose, before the climb or swim pose.
 function Combat.pose(char: Model, rig: Rig, info: Info)
 	local s = states[char]
@@ -256,7 +536,8 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	s = stateOf(char)
 	if s.tool ~= tool then
 		s.tool, s.name, s.clip, s.trailOn = tool, name, nil, false
-		s.trails = makeTrails(tool)
+		s.trails = makeTrails(tool, char, name)
+		s.rest = nil
 		local handle = tool:FindFirstChild("Handle")
 		if handle and handle:IsA("BasePart") then
 			handle.Massless = true -- the grip turns locally each frame; keep it out of the body's balance
@@ -300,7 +581,11 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")
 	if grip and grip:IsA("Weld") then
-		grip.C0 = WeaponAnims.grip(row[4])
+		if set.hold.float then
+			floatTome(s, tool, grip, rig.RightShoulder, clipW, info.dt)
+		else
+			grip.C0 = WeaponAnims.grip(row[4])
+		end
 	end
 	-- Left arm: on the shaft for two-handed weapons, else the clip's counter-swing over the stride.
 	if set.hold.twoHand then
@@ -503,7 +788,10 @@ function Combat.start()
 	if player.Character then
 		watchCharacter(player.Character)
 	end
-	game:GetService("RunService").PreSimulation:Connect(stepDash)
+	local RunService = game:GetService("RunService")
+	RunService.PreSimulation:Connect(stepDash)
+	RunService.RenderStepped:Connect(stepOrbs)
+	Net.onClient("Combat.Cast", onCast)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then
 			return
