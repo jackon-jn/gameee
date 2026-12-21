@@ -20,6 +20,8 @@ local JOINTS = {
 	"RightShoulder",
 	"LeftElbow",
 	"RightElbow",
+	"LeftWrist",
+	"RightWrist",
 	"LeftHip",
 	"RightHip",
 	"LeftKnee",
@@ -91,10 +93,12 @@ local function strideLeg(hip: AnimationConstraint, knee: AnimationConstraint, we
 	addPitch(knee, (newKnee - kneePitch) * weight)
 end
 
--- Overwrites one arm's shoulder and elbow from the opposite hip; out is +1 for the right arm, -1 for the left.
+-- Overwrites one arm's shoulder and elbow from the opposite hip, and holds the wrist straight (the clip lets the hand
+-- flop); out is +1 for the right arm, -1 for the left.
 local function swingArm(
 	shoulder: AnimationConstraint,
 	elbow: AnimationConstraint,
+	wrist: AnimationConstraint,
 	hip: AnimationConstraint,
 	out: number,
 	weight: number
@@ -103,6 +107,7 @@ local function swingArm(
 	local arm = CFrame.Angles(math.rad(pitch), 0, math.rad(AnimSets.RUN_ARMS.outward * out))
 	shoulder.Transform = shoulder.Transform:Lerp(arm + shoulder.Transform.Position, weight)
 	elbow.Transform = elbow.Transform:Lerp(CFrame.Angles(math.rad(bend), 0, 0) + elbow.Transform.Position, weight)
+	wrist.Transform = wrist.Transform:Lerp(CFrame.new(wrist.Transform.Position), weight)
 end
 
 -- Runs each frame for the local character: speed-matched playback, then run arms, a longer stride and the steady head.
@@ -141,8 +146,8 @@ local function step()
 		j.Root.Transform = CFrame.Angles(0, math.rad(-yaw * runWeight), 0) * j.Root.Transform
 	end
 	-- Arms: each shoulder swings with the opposite hip, in line with the shoulder; elbow stays bent.
-	swingArm(j.LeftShoulder, j.LeftElbow, j.RightHip, -1, runWeight)
-	swingArm(j.RightShoulder, j.RightElbow, j.LeftHip, 1, runWeight)
+	swingArm(j.LeftShoulder, j.LeftElbow, j.LeftWrist, j.RightHip, -1, runWeight)
+	swingArm(j.RightShoulder, j.RightElbow, j.RightWrist, j.LeftHip, 1, runWeight)
 	-- Legs after the arms: the arms read the clip's own hip pitch.
 	strideLeg(j.LeftHip, j.LeftKnee, runWeight)
 	strideLeg(j.RightHip, j.RightKnee, runWeight)
