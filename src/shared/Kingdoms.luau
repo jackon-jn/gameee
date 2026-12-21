@@ -68,15 +68,13 @@ Kingdoms.BY_ID = {
 		crest = { image = "rbxassetid://97118168798916", color = c(236, 190, 96), trim = c(255, 240, 200) },
 		mood = {
 			weight = 0.6,
-			tint = c(250, 234, 188),
-			-- teal-grey mist near, deep teal at the horizon: the sun rim-lights, the distance stays cool
-			atmoColor = c(138, 146, 136),
-			decay = c(58, 92, 102),
-			saturation = -0.02,
-			haze = 2.25,
-			-- landmarks 3,000 studs out still read as dark silhouettes from spawn at this density (Edit A/B 2026-12-20)
-			density = 0.28,
-			brightnessMul = 1.2,
+			-- the hub and the open meadow: close to the clock palette (Meadow Gold, Ambience/Palettes), which carries the
+			-- haze colours; lush, light haze
+			tint = c(255, 238, 204),
+			saturation = 0.24,
+			haze = 1.2,
+			density = 0.22,
+			brightnessMul = 1.1,
 			exposureAdd = 0.05,
 		},
 		fx = { texture = SPARK, color = c(255, 214, 120), rate = 8, speed = 1, size = 0.3, drift = 0.5 },

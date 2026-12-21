@@ -51,6 +51,28 @@ local GOLDEN: Look = {
 	motes = G.sky.motes,
 }
 
+-- A clear warm day (2026-12-21): cream haze near, a soft blue horizon, white cumulus with blue sky between, warm
+-- shade. The golden afternoon above grows out of it.
+local DAY: Look = {
+	ambient = c(104, 98, 92),
+	outdoor = c(150, 142, 128),
+	brightness = 2.6,
+	exposure = 0.05,
+	density = 0.22,
+	haze = 1.3,
+	atmoColor = c(222, 208, 182),
+	decay = c(168, 186, 206),
+	glare = 0.3,
+	tint = c(255, 246, 228),
+	saturation = 0.18,
+	contrast = 0.1,
+	cover = 0.5,
+	cloudDensity = 0.55,
+	cloudColor = c(255, 250, 240),
+	rays = 0.12,
+	motes = 10,
+}
+
 -- Horror night: dense grey-blue fog closes the view to a short distance, while a raised neutral
 -- ambient keeps the player's own character readable up close.
 local NIGHT: Look = {
@@ -120,7 +142,7 @@ local KEYS: { { t: number, look: Look } } = {
 		},
 	},
 	{
-		-- golden morning over cool shade: warm haze, sun shafts and floating motes
+		-- golden morning: warm haze, sun shafts and floating motes
 		t = 7.5,
 		look = {
 			ambient = c(92, 88, 92),
@@ -129,11 +151,11 @@ local KEYS: { { t: number, look: Look } } = {
 			exposure = 0,
 			density = 0.26,
 			haze = 2,
-			atmoColor = c(210, 192, 160),
-			decay = c(150, 140, 130),
+			atmoColor = c(232, 206, 168),
+			decay = c(200, 172, 150),
 			glare = 0.35,
 			tint = c(255, 238, 214),
-			saturation = 0.06,
+			saturation = 0.14,
 			contrast = 0.1,
 			cover = 0.55,
 			cloudDensity = 0.65,
@@ -142,54 +164,8 @@ local KEYS: { { t: number, look: Look } } = {
 			motes = 20,
 		},
 	},
-	{
-		t = 9.5,
-		look = {
-			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
-			-- day (2026-12-20), so ridges fade in layers; near-closed cover keeps the blue skybox hidden
-			ambient = c(84, 86, 98),
-			outdoor = c(126, 124, 130),
-			brightness = 2.4,
-			exposure = 0,
-			density = 0.26,
-			haze = 2,
-			atmoColor = c(160, 164, 152),
-			decay = c(96, 112, 120),
-			glare = 0.25,
-			tint = c(252, 244, 230),
-			saturation = 0,
-			contrast = 0.12,
-			cover = 0.84,
-			cloudDensity = 0.75,
-			cloudColor = c(236, 232, 222),
-			rays = 0.1,
-			motes = 6,
-		},
-	},
-	{
-		t = 15.5,
-		look = {
-			-- a grey-gold day under pale mist: shade stays cool slate, the sun stays warm; teal-grey aerial mist all
-			-- day (2026-12-20), so ridges fade in layers; near-closed cover keeps the blue skybox hidden
-			ambient = c(84, 86, 98),
-			outdoor = c(126, 124, 130),
-			brightness = 2.4,
-			exposure = 0,
-			density = 0.26,
-			haze = 2,
-			atmoColor = c(160, 164, 152),
-			decay = c(96, 112, 120),
-			glare = 0.25,
-			tint = c(252, 244, 230),
-			saturation = 0,
-			contrast = 0.12,
-			cover = 0.84,
-			cloudDensity = 0.75,
-			cloudColor = c(236, 232, 222),
-			rays = 0.1,
-			motes = 6,
-		},
-	},
+	{ t = 9.5, look = DAY },
+	{ t = 15.5, look = DAY },
 	-- the long golden afternoon: full from the hero clock, held to 17.5
 	{ t = LightingPresetConfig.HERO_CLOCK, look = GOLDEN },
 	{ t = 17.5, look = GOLDEN },
