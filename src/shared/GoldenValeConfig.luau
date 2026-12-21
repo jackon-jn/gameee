@@ -64,7 +64,6 @@ GoldenValeConfig.GROVES = {
 	{ x = -900, z = 430, n = 5 },
 	{ x = -1120, z = 600, n = 6 },
 	{ x = -1420, z = -40, n = 5 },
-	{ x = -1400, z = 250, n = 3 },
 }
 GoldenValeConfig.GROVE_R = 34
 

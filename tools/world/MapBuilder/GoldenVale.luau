@@ -3,7 +3,7 @@
 -- tree groves on the rolling hills west of the hub (numbers in src/shared/GoldenValeConfig). Edit mode, command bar:
 --   local B = require(game.ServerStorage.WorldTools.MapBuilder:Clone())
 --   B("GoldenVale")            -- builds everything again from scratch in Workspace.Map.GoldenVale (the reset for props)
---   B("GoldenVale", "clear")   -- removes everything it built (the dirt square stays until a terrain rewrite)
+--   B("GoldenVale", "clear")   -- removes everything it built (the dirt square and roads stay until a terrain rewrite)
 --   B("GoldenVale", "hills")   -- writes the rolling hills into the terrain; then run B("GoldenVale") as a second command
 --   B("GoldenVale", "flat")    -- writes the old flat meadow back; then run B("WorldReground", "apply")
 -- The second command is needed because a raycast in the call that wrote terrain still sees the old ground.
@@ -11,8 +11,12 @@
 -- a SLIM far mesh, except the windmills, pillars and arch, which are Persistent: they are the skyline that guides players.
 local V3 = Vector3.new
 local M = Enum.Material
-local MAUVE = Color3.fromRGB(150, 134, 146) -- the pillars and the arch: grey rock with a breath of violet
-local LEAF = { Color3.fromRGB(156, 178, 70), Color3.fromRGB(134, 164, 66), Color3.fromRGB(178, 190, 82) }
+local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, whose photo is orange: reads as grey rock with a breath of violet
+local LEAF = { Color3.fromRGB(150, 176, 72), Color3.fromRGB(132, 162, 66), Color3.fromRGB(172, 184, 80) }
+local LEAF_SHADE = Color3.fromRGB(98, 130, 56) -- the lower clumps
+local STONE = Color3.fromRGB(176, 168, 164)
+local TILE = Color3.fromRGB(206, 158, 128)
+local DOOR = Color3.fromRGB(178, 112, 62)
 local PLASTER = Color3.fromRGB(240, 226, 196)
 local SEED = 20261222
 
@@ -23,15 +27,17 @@ return function(Kit: any, mode: string?): string
 	local builders = script.Parent
 	local storage = game:GetService("ServerStorage")
 
+	-- the box the hills touch, in world studs and in WorldTerrain's 256-stud chunks
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, h in V.HILLS do
+		x0, x1 = math.min(x0, h.x - h.r), math.max(x1, h.x + h.r)
+		z0, z1 = math.min(z0, h.z - h.r), math.max(z1, h.z + h.r)
+	end
+	local function chunk(v: number): number
+		return (v + HALF) // 256 + 1
+	end
+
 	if mode == "hills" or mode == "flat" then
-		local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
-		for _, h in V.HILLS do
-			x0, x1 = math.min(x0, h.x - h.r), math.max(x1, h.x + h.r)
-			z0, z1 = math.min(z0, h.z - h.r), math.max(z1, h.z + h.r)
-		end
-		local function chunk(v: number): number
-			return (v + HALF) // 256 + 1
-		end
 		local marked = (require :: any)(builders.WorldReground)(Kit, "mark", x0, z0, x1, z1)
 		Kit.valeLift = mode == "hills" -- WorldHeight reads it from this same Kit
 		local wrote = (require :: any)(builders.WorldTerrain)(
@@ -117,7 +123,9 @@ return function(Kit: any, mode: string?): string
 		return m
 	end
 	local function rockTint(p: BasePart)
-		p.Color = MAUVE
+		if p.Name == "Rock" then -- the grass caps keep their green
+			p.Material, p.MaterialVariant, p.Color = M.Sandstone, "", MAUVE
+		end
 	end
 
 	-- pillars and arch
@@ -136,17 +144,17 @@ return function(Kit: any, mode: string?): string
 		local z = a.z + math.cos(t) * a.half
 		local foot = math.min(i, a.rocks - 1 - i)
 		local size = a.rock * (if foot == 0 then 1.35 elseif foot == 1 then 1.15 else 1) * rng:NextNumber(0.92, 1.08)
-		local y = ground(a.x, z) + math.sin(t) * a.rise - size * 0.45
-		local m = place(
-			arch,
-			({ "BiomeBoulderA", "BiomeBoulderB", "BiomeBoulderC" })[i % 3 + 1],
-			CFrame.new(a.x + rng:NextNumber(-3, 3), y, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0),
-			Vector3.one,
-			rockTint
-		)
-		-- to the wanted size, whatever the boulder's own is
+		local at = V3(a.x + rng:NextNumber(-3, 3), ground(a.x, z) + math.sin(t) * a.rise, z)
+		local crown = foot >= (a.rocks - 1) // 2 - 1 -- the top three stay upright and carry grass
+		local turn = CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		if not crown then
+			turn *= CFrame.Angles(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2))
+		end
+		local m = place(arch, if crown then "Boulder_D" else "Boulder_C", CFrame.new(at) * turn, Vector3.one, rockTint)
+		-- to the wanted size, whatever the boulder's own is, centred on the curve
 		local e = m:GetExtentsSize()
 		m:ScaleTo(size / ((e.X + e.Y + e.Z) / 3))
+		m:PivotTo(m:GetPivot() + (at - m:GetBoundingBox().Position))
 	end
 	stream(arch, true, true)
 
@@ -155,12 +163,21 @@ return function(Kit: any, mode: string?): string
 		Kit.tag(p, "NightGlow", { GlowColor = Glow.NIGHT_WINDOW })
 	end
 	local function plaster(p: BasePart)
-		p.Material, p.MaterialVariant, p.Color = M.Plaster, "Aev_PlasterWall", PLASTER
+		p.Material, p.MaterialVariant, p.Color = M.Plaster, "", PLASTER -- the photo variant reads as dirty brown
+	end
+	local function stone(p: BasePart)
+		p.Material, p.MaterialVariant, p.Color = M.Limestone, "Aev_IvoryStone", STONE
+	end
+	local function tiles(p: BasePart)
+		p.Material, p.MaterialVariant, p.Color = M.ClayRoofTiles, "Aev_TerracottaRoof", TILE
+	end
+	local function wood(p: BasePart)
+		p.Material, p.MaterialVariant, p.Color = M.WoodPlanks, "", DOOR
 	end
 
 	-- a windmill facing east (+Z of its own frame), `k` times its base size
 	local function windmill(parent: Instance, x: number, z: number, k: number)
-		local origin = CFrame.new(x, footing(x, z, 14 * k) - 1, z) * CFrame.Angles(0, math.pi / 2, 0)
+		local origin = CFrame.new(x, ground(x, z) - 0.5, z) * CFrame.Angles(0, math.pi / 2, 0)
 		local body = Kit.model(parent, "Windmill")
 		local function box(
 			name: string,
@@ -183,7 +200,9 @@ return function(Kit: any, mode: string?): string
 				local face = turn * CFrame.new(0, y0 + h / 2, mid) * CFrame.Angles(lean, 0, 0)
 				local w = 2 * mid * math.tan(math.pi / 8)
 				local panel = box(name, w + 0.6, h, 1.4, face * CFrame.new(0, 0, -0.7), look)
-				if look == "HPaper" then
+				if look == "HStone" then
+					stone(panel)
+				else
 					plaster(panel)
 					box("Rail", w, 0.7, 0.5, face * CFrame.new(0, h / 2 - 0.4, 0.1), "HTimber", false)
 					box("Rail", w, 0.7, 0.5, face * CFrame.new(0, -h / 2 + 0.4, 0.1), "HTimber", false)
@@ -211,7 +230,7 @@ return function(Kit: any, mode: string?): string
 				end
 			end
 		end
-		storey("Base", -4, 20, 11.5, 10, "HStone", 0)
+		storey("Base", -8, 24, 11.5, 10, "HStone", 0)
 		storey("Tower", 16, 13, 9.2, 8.2, "HPaper", 1.1)
 		storey("Tower", 29, 12, 8.2, 7.2, "HPaper", 1.1)
 		for side = 0, 7 do -- the balcony: floor, rail and its struts
@@ -247,15 +266,16 @@ return function(Kit: any, mode: string?): string
 				* CFrame.new(V3(s * 4.75, 46.5, 0) * k)
 				* CFrame.Angles(0, if s > 0 then -math.pi / 2 else math.pi / 2, 0)
 			Kit.apply(wedge, "HRoof")
+			tiles(wedge)
 			wedge.Parent = body
 		end
 		box("CapBeam", 17, 1.2, 19, CFrame.new(0, 41, 0), "HTimber", false)
 		box("Axle", 2, 2, 11, CFrame.new(0, 44, 11), "HTimber", false)
 		-- the arched door, warm at night
 		box("DoorFrame", 6.6, 10.5, 1, CFrame.new(0, 5, 11.1), "HTimber", false)
-		lit(box("Door", 4.6, 7, 1, CFrame.new(0, 4.4, 11.4), "HGlass", false))
+		wood(box("Door", 4.6, 7, 1, CFrame.new(0, 4.4, 11.4), "HTimber", false))
 		local top =
-			box("Door", 1, 4.6, 4.6, CFrame.new(0, 7.9, 11.4) * CFrame.Angles(0, math.pi / 2, 0), "HGlass", false)
+			box("Door", 1, 4.6, 4.6, CFrame.new(0, 7.9, 11.55) * CFrame.Angles(0, math.pi / 2, 0), "HGlass", false)
 		top.Shape = Enum.PartType.Cylinder
 		lit(top)
 		stream(body, true, true)
@@ -312,8 +332,8 @@ return function(Kit: any, mode: string?): string
 		local x0, x1, z0, z1 = h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2
 		local y = footing(h.x, h.z, h.w / 2)
 		local cx, cz = h.x, h.z
-		local mid, top = y + 9, y + 19
-		Kit.part(m, "Stone", V3(h.w, 13, h.d), CFrame.new(cx, mid - 6.5, cz), "HStone")
+		local mid, top = y + 11, y + 21
+		stone(Kit.part(m, "Stone", V3(h.w, 15, h.d), CFrame.new(cx, mid - 7.5, cz), "HStone"))
 		plaster(Kit.part(m, "Upper", V3(h.w + 2, 10, h.d + 2), CFrame.new(cx, mid + 5, cz), "HPaper"))
 		for _, ry in { mid, top - 0.5 } do
 			Kit.part(m, "Beam", V3(h.w + 2.8, 1, h.d + 2.8), CFrame.new(cx, ry, cz), "HTimber", false)
@@ -343,13 +363,27 @@ return function(Kit: any, mode: string?): string
 				end
 			end
 		end
-		Kit.gable(m, "Roof", { x0 = x0 - 1, z0 = z0 - 1, x1 = x1 + 1, z1 = z1 + 1 }, top, 11, 2.5, "HRoof")
-		Kit.part(m, "Chimney", V3(3.4, 13, 3.4), CFrame.new(cx + h.w * 0.28, top + 7, cz - h.d * 0.2), "HStone")
+		Kit.gable(m, "Roof", { x0 = x0 - 1, z0 = z0 - 1, x1 = x1 + 1, z1 = z1 + 1 }, top, 12, 2.5, "HRoof")
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and p.Material == M.RoofShingles then
+				tiles(p)
+			end
+		end
+		stone(Kit.part(m, "Chimney", V3(3.4, 14, 3.4), CFrame.new(cx + h.w * 0.28, top + 7, cz - h.d * 0.2), "HStone"))
 		local doorZ = if h.door > 0 then z1 else z0
-		Kit.part(m, "DoorFrame", V3(6, 8, 0.8), CFrame.new(cx, y + 4, doorZ), "HTimber", false)
-		Kit.part(m, "Door", V3(4.4, 7, 1.2), CFrame.new(cx, y + 3.5, doorZ), "HTimber", false).Color =
-			Color3.fromRGB(112, 74, 48)
+		Kit.part(m, "DoorFrame", V3(7, 9.5, 1), CFrame.new(cx, y + 4.7, doorZ), "HTimber", false)
+		wood(Kit.part(m, "Door", V3(5.2, 8.4, 1.4), CFrame.new(cx, y + 4.2, doorZ), "HTimber", false))
 		stream(m, false, true)
+	end
+
+	-- the vale's roads are warm packed earth: their cobbles turn to Ground, chunk by chunk
+	for cx = chunk(x0), chunk(x1) do
+		for cz = chunk(z0), chunk(z1) do
+			local x, z = (cx - 1) * 256 - HALF, (cz - 1) * 256 - HALF
+			local region = Region3.new(V3(x, -64, z), V3(x + 256, 448, z + 256))
+			workspace.Terrain:ReplaceMaterial(region, 4, M.Cobblestone, M.Ground)
+			task.wait()
+		end
 	end
 
 	-- the packed-dirt square: grass turns to earth, column by column, in a ragged circle
@@ -398,7 +432,9 @@ return function(Kit: any, mode: string?): string
 			place(grove, ({ "Oak_A", "Oak_C", "Oak_B" })[k % 3 + 1], cf, V3(s, s, s), function(p)
 				local n = string.lower(p.Name)
 				if string.find(n, "lea") or string.find(n, "canopy") or string.find(n, "foliage") then
-					p.Color = leaf:Lerp(LEAF[1], rng:NextNumber(0, 0.5))
+					-- plain Grass is matte; the canopy photo variant turns these round clumps dark and glossy
+					p.Material, p.MaterialVariant = M.Grass, ""
+					p.Color = if n == "leafdark" then LEAF_SHADE else leaf:Lerp(LEAF[1], rng:NextNumber(0, 0.5))
 				end
 			end)
 			trees += 1
