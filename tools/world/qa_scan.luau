@@ -1299,7 +1299,8 @@ end
 -- Markers --------------------------------------------------------------------------------------------------------------
 
 local SPAWN_TAGS = { "EnemySpawn_Patrol", "EnemySpawn_Camp", "RoamingBoss_Arena" }
-local NPC_ROLES = { Blacksmith = true, Potions = true, Inn = true, BloodlineAltar = true, Outpost = true }
+local NPC_ROLES =
+	{ Blacksmith = true, Potions = true, Inn = true, BloodlineAltar = true, Outpost = true, Townsfolk = true }
 
 -- Problems with the attributes of the marker parts (docs/MVP-SPEC.md, "Tags"): enemy spawns and boss arenas, NPC
 -- anchors, story trigger zones (LineId must be a Chronicle line; needs Shared in ReplicatedStorage, as in Studio) and
@@ -1337,7 +1338,7 @@ function Qa.markers(): { string }
 	for _, inst in CollectionService:GetTagged("NPC_Anchor") do
 		local role = inst:GetAttribute("Role")
 		if type(role) ~= "string" or not NPC_ROLES[role] then
-			bad(inst, "NPC_Anchor Role is not one of Blacksmith, Potions, Inn, BloodlineAltar, Outpost")
+			bad(inst, "NPC_Anchor Role is not one of Blacksmith, Potions, Inn, BloodlineAltar, Outpost, Townsfolk")
 		end
 	end
 	local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")

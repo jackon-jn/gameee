@@ -396,6 +396,55 @@ function Journal.count(player: Player, kind: string, amount: number)
 	advance(player, j, kind, amount)
 end
 
+-- Side request `id` for the player: its state (nil before it is taken, "active" or "claimed") and progress. The
+-- caller checks `id` (SIDE_BY).
+function Journal.sideState(player: Player, id: string): (string?, number)
+	local j = loaded(player)
+	local entry = if j then j.side[id] else nil
+	return if entry then entry.state else nil, if entry then entry.n else 0
+end
+
+-- Takes side request `id` (the board or its giver checked the range): "taken", "full" (MAX_ACTIVE_SIDE active), or
+-- nil when it is unknown, not loaded or already taken.
+function Journal.accept(player: Player, id: string): string?
+	local j = loaded(player)
+	if not j or SIDE_BY[id] == nil or j.side[id] then
+		return nil
+	end
+	local active = 0
+	for _, entry in j.side do
+		if entry.state == "active" then
+			active += 1
+		end
+	end
+	if active >= Rules.MAX_ACTIVE_SIDE then
+		return "full"
+	end
+	j.side[id] = { n = 0, state = "active" }
+	changed(player, j)
+	return "taken"
+end
+
+-- Hands in side request `id` once its goal is met and pays its gold; true when paid.
+function Journal.handIn(player: Player, id: string): boolean
+	local j = loaded(player)
+	local entry, def = if j then j.side[id] else nil, SIDE_BY[id]
+	if
+		j
+		and def
+		and entry
+		and entry.state == "active"
+		and entry.n >= def.goal
+		and Inventory.addGold(player, def.gold)
+	then
+		entry.state = "claimed"
+		j.stats.questGold += def.gold
+		changed(player, j)
+		return true
+	end
+	return false
+end
+
 -- Sends the data, then tells the client to open on the board view.
 function Journal.openBoard(player: Player)
 	if PlayerData.get(player) then
@@ -529,20 +578,7 @@ function Journal.start()
 			return validId(id) and boardNear(player)
 		end,
 	}, function(player: Player, id: string)
-		local j = loaded(player)
-		if not j or j.side[id] then
-			return
-		end
-		local active = 0
-		for _, entry in j.side do
-			if entry.state == "active" then
-				active += 1
-			end
-		end
-		if active < Rules.MAX_ACTIVE_SIDE then
-			j.side[id] = { n = 0, state = "active" }
-			changed(player, j)
-		end
+		Journal.accept(player, id)
 	end)
 
 	Net.on("Journal.HandIn", {
@@ -551,13 +587,7 @@ function Journal.start()
 			return validId(id) and boardNear(player)
 		end,
 	}, function(player: Player, id: string)
-		local j = loaded(player)
-		local entry, def = if j then j.side[id] else nil, SIDE_BY[id]
-		if j and entry and entry.state == "active" and entry.n >= def.goal and Inventory.addGold(player, def.gold) then
-			entry.state = "claimed"
-			j.stats.questGold += def.gold
-			changed(player, j)
-		end
+		Journal.handIn(player, id)
 	end)
 
 	PlayerData.onLoaded(function(player: Player)
