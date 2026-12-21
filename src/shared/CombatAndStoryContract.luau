@@ -71,6 +71,9 @@ Contract.REMOTES = {
 	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label
 	{ name = "Starfall.Taken", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
+	{ name = "Townsfolk.HandIn", direction = "toServer", payload = { "string" } }, -- person id
+	{ name = "Townsfolk.Take", direction = "toServer", payload = { "string" } }, -- person id
+	{ name = "Townsfolk.Talk", direction = "toClient", payload = { "string", "string", "number" } }, -- person id, step, progress
 	{ name = "TrainingYard.Dodged", direction = "toClient", payload = { "string" } },
 	{ name = "Waystones.Burst", direction = "toAll", payload = { "Vector3", "string" } }, -- position, "Depart" | "Arrive"
 	{ name = "Settings.Set", direction = "toServer", payload = { "string", "number" } }, -- key, value (PlayerSettings.RANGES)
