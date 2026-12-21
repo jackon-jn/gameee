@@ -14,9 +14,9 @@ W.PLAY_HALF = 3700 -- the play square; the seal mountains rise beyond it
 W.UNDER_Y = -600
 W.DAWN_MEADOW_R = 1000 -- beginner safe meadow around the hub; the Golem never enters it
 W.SEA_Y = -8 -- sea level: terrain water on the coast band past the seals, the client ocean (Seascape) beyond HALF
--- The coast past the seals (WorldHeight): south and east are sea cliffs with a beach at their foot, the cliff line
--- starting COAST_CLIFF_MIN..+COAST_CLIFF_VAR past PLAY_HALF; north and west keep their mountains, which only fall
--- into the sea at the rim.
+-- The coast past the seals (WorldHeight): every side falls into the sea just past PLAY_HALF, as a sea cliff with a beach
+-- at its foot (the cliff line starting COAST_CLIFF_MIN..+COAST_CLIFF_VAR past PLAY_HALF), or, on the west shore from
+-- Noctis south and the south-west corner, as a gentle beach (#53).
 W.COAST_CLIFF_MIN = 0
 W.COAST_CLIFF_VAR = 40
 
