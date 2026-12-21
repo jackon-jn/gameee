@@ -6,3 +6,7 @@
 # Later lines win over earlier ones.
 
 * @jackon-jn @omivie
+/src/client/Systems/CharacterAnims/ @omivie
+/src/shared/AnimSets.luau @omivie
+/src/shared/AnimSets.spec.luau @omivie
+/docs/anims/ @omivie
