@@ -86,13 +86,16 @@ function System.start()
 		Net.fire("Consumables.Used", player, itemId, Consumables.COOLDOWN)
 	end)
 
-	-- Studio only: setting the workspace attribute DebugConsumables to true gives every player 3 of each (playtests).
+	-- Studio only: setting the workspace attribute DebugConsumables to true tops every player up to 3 of each (playtests).
 	if RunService:IsStudio() then
 		workspace:GetAttributeChangedSignal("DebugConsumables"):Connect(function()
 			if workspace:GetAttribute("DebugConsumables") == true then
 				for _, player in Players:GetPlayers() do
 					for _, id in Consumables.ORDER do
-						Inventory.add(player, id, 3)
+						local short = 3 - Inventory.count(player, id)
+						if short > 0 then
+							Inventory.add(player, id, short)
+						end
 					end
 				end
 			end

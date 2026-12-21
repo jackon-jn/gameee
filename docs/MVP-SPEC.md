@@ -472,7 +472,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
-| `CombatUIConfig` | slot list, bookmark count, ultimate ring, layout sizes | CombatHud (client) |
+| `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
 
 The design doc has five arcs (0, 10, 25, 40, 50 %); the brief has four weeks, so week 3 starts at 0.25 and 0.40 is a later live value of `WEEKS[3].rate`.
 
@@ -514,7 +514,7 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
-- Studio only: setting the workspace attribute `DebugConsumables` to true gives every player 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
+- Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
 - No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
@@ -590,7 +590,8 @@ The owner's sword-surf reference pass, stage 3: a warm parchment look for every 
 
 - Roblox's Backpack bar is off for good (`SetCoreGuiEnabled(Backpack, false)` in `Hotbar.start`; the title screen no longer turns it back on). The hotbar replaces it at the bottom centre, 24 px above the screen edge (touch: 82 px, above the touch row), slots 52 px (touch 42), 6 px apart, with the vitals on top of it.
 - Slots, at most 9 and only filled ones shown: the player's tools (Backpack and the held one) in the order they arrived, then the potions and food they carry in `Consumables.ORDER`, each with its count (`x3`). A tool slot shows the tool's `TextureId` or its name, and a gold 3 px frame while held. Keys 1 to 9 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
-- Bag: I or the menu's Bag button opens a parchment panel (580 by 430 at most, 92% by 84% of a small screen) with the gold (`Gold` attribute) and every item the player carries (counts from `Inventory.Sync`), grouped Potion, Food, Material, Forged blade, Trophy, then by name; potions and food have a Use button (the same `Hotbar.use`). Empty: "Your bag is empty. Herbs, ore and fish wait out in the wilds." One full-screen panel at a time (`Theme.claimPanel`).
+- Bag: I (its InputContext sinks I, so the default camera does not also zoom in) or the menu's Bag button opens a parchment panel (580 by 430 at most, 92% by 84% of a small screen) with the gold (`Gold` attribute) and every item the player carries (counts from `Inventory.Sync`), grouped Potion, Food, Material, Forged blade, Trophy, then by name; potions and food have a Use button (the same `Hotbar.use`). Empty: "Your bag is empty. Herbs, ore and fish wait out in the wilds." One full-screen panel at a time (`Theme.claimPanel`).
+- Gamepad: no button binds the slots or the Bag yet; the hotbar and the Bag's Use buttons are reached by GUI selection, and the menu column's Bag button opens the Bag.
 
 ### Townsfolk and the dialogue box (server `Townsfolk`, client `Townsfolk` and `Dialogue`, data in `Shared.Townsfolk`)
 
@@ -609,7 +610,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - The Bag, Memory Book, Map, Gfx and Settings buttons live in the CombatHud menu column under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets.
 - The Chronicler's prose line is centred and as narrow on both sides as `CombatHud.reach()` plus 12 px, so it never runs under the skill cluster (at most 640 px wide, text 13 to 24 px).
 - Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens.
-- Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 130 px up on touch, 84 px on desktop.
+- Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 6 px above the vitals (desktop 130 px up, touch 178 px).
 
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
 

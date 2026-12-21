@@ -18,7 +18,7 @@ Theme.MUTED = Color3.fromRGB(160, 156, 146)
 Theme.SHADOW = Color3.fromRGB(0, 0, 0)
 
 Theme.PAPER = Color3.fromRGB(240, 228, 198) -- panel paper
-Theme.PAPER_ALPHA = 0.03
+Theme.PAPER_ALPHA = 0 -- opaque: the world must not show through paper
 Theme.PAPER_SHADE = Color3.fromRGB(222, 204, 166) -- the paper's lower edge, as a gradient
 Theme.WOOD = Color3.fromRGB(116, 78, 46) -- buttons
 Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26) -- panel frames
@@ -56,8 +56,9 @@ function Theme.screen(name: string, displayOrder: number?): ScreenGui
 end
 
 -- Thin outline; used for the gold accents.
+-- A frame has one border stroke: a second call (a screen restyling its Theme.panel rim) changes the first.
 function Theme.stroke(parent: Instance, color: Color3?, thickness: number?, transparency: number?): UIStroke
-	local stroke = Instance.new("UIStroke")
+	local stroke = parent:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
 	stroke.Color = color or Theme.GOLD
 	stroke.Thickness = thickness or 1
 	stroke.Transparency = transparency or 0.3

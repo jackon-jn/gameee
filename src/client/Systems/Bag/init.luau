@@ -31,14 +31,15 @@ local function setOpen(open: boolean)
 	if open == isOpen or (open and player:GetAttribute("IntroDone") ~= true) then
 		return
 	end
-	isOpen = open
-	if screen then
-		screen.Enabled = open
-	end
 	if open then
+		-- Claim first: claimPanel runs the last closer, which may be this panel's own from its previous open.
 		Theme.claimPanel(function()
 			setOpen(false)
 		end)
+	end
+	isOpen = open
+	if screen then
+		screen.Enabled = open
 	end
 end
 
@@ -97,7 +98,7 @@ local function fill()
 end
 
 local function build(): ScreenGui
-	local gui = Theme.screen("Bag", 12)
+	local gui = Theme.screen("Bag", 21) -- above the Banners clock chip (20), which covers its close button on a phone
 	gui.Enabled = false
 	panel = Theme.panel(gui, "BagPanel")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -167,7 +168,8 @@ function Bag.start()
 
 	local context = Instance.new("InputContext")
 	context.Name = "Bag"
-	context.Priority = 1
+	context.Priority = 2000 -- above the default camera's context, so I opens the Bag without also zooming in
+	context.Sink = true
 	local action = Instance.new("InputAction")
 	action.Name = "ToggleBag"
 	action.Type = Enum.InputActionType.Bool
