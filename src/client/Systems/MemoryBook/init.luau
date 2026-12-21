@@ -39,6 +39,9 @@ local TABS = { "Quests", "Story", "Collections", "Stats" }
 local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less gets the tab row along the top
 local SIDE_RIBBONS_HEIGHT = 560 -- px of screen the four side ribbons need; a shorter screen gets the top row too
 local TAB_ROW = 56 -- px of the cover the phone's tab row takes
+local DIM = 0.45 -- backdrop transparency while the book is open
+local LIFT_IN, LIFT_OUT = 0.3, 0.2 -- s to raise the book into view and to lower it away
+local BELOW = UDim2.fromScale(0.5, 1.6) -- where the book is held before it is raised: under the screen
 
 local MemoryBook = {}
 
@@ -67,6 +70,9 @@ local closeButton: TextButton? = nil
 local leftPage: CanvasGroup? = nil
 local content: Frame? = nil
 local coverRatio: UIAspectRatioConstraint? = nil
+local coverFrame: Frame? = nil
+local backdrop: Frame? = nil
+local lift: Tween? = nil
 local tabButtons: { [string]: TextButton } = {}
 local tabModules: { [string]: Ui.Tab } = {}
 local currentTab = "Quests" -- the last tab used; the book opens on it
@@ -301,10 +307,11 @@ local function build()
 	local dim = Instance.new("Frame")
 	dim.Name = "Backdrop"
 	dim.BackgroundColor3 = Color3.new(0, 0, 0)
-	dim.BackgroundTransparency = 0.45
+	dim.BackgroundTransparency = DIM
 	dim.BorderSizePixel = 0
 	dim.Size = UDim2.fromScale(1, 1)
 	dim.Parent = screen
+	backdrop = dim
 
 	local cover = Instance.new("Frame") -- dark leather cover with a gold edge
 	cover.Name = "Cover"
@@ -323,6 +330,7 @@ local function build()
 	ratio.Parent = cover
 	coverRatio = ratio
 	cover.Parent = dim
+	coverFrame = cover
 
 	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.04))
 	leftPage = left
@@ -464,6 +472,41 @@ local function build()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 end
 
+-- The book is raised into view from below the screen like a book held up to read, and lowered away on close
+-- (the screen turns off once it is down). Reduced motion skips the movement.
+local function raise(open: boolean)
+	local screen, cover, dim = gui :: ScreenGui, coverFrame :: Frame, backdrop :: Frame
+	if lift then
+		lift:Cancel()
+	end
+	if GuiService.ReducedMotionEnabled then
+		cover.Position = UDim2.fromScale(0.5, 0.5)
+		dim.BackgroundTransparency = DIM
+		screen.Enabled = open
+		return
+	end
+	local time = if open then LIFT_IN else LIFT_OUT
+	if open then
+		cover.Position = BELOW
+		dim.BackgroundTransparency = 1
+	end
+	TweenService:Create(dim, TweenInfo.new(time), { BackgroundTransparency = if open then DIM else 1 }):Play()
+	local tween = TweenService:Create(
+		cover,
+		if open
+			then TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			else TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Position = if open then UDim2.fromScale(0.5, 0.5) else BELOW }
+	)
+	tween.Completed:Connect(function(state: Enum.PlaybackState)
+		if state == Enum.PlaybackState.Completed and not isOpen then
+			screen.Enabled = false
+		end
+	end)
+	lift = tween
+	tween:Play()
+end
+
 function MemoryBook.setOpen(open: boolean)
 	if open == isOpen then
 		return
@@ -479,6 +522,7 @@ function MemoryBook.setOpen(open: boolean)
 			build()
 		end
 		(gui :: ScreenGui).Enabled = true
+		raise(true)
 		Net.fireServer("MemoryBook.Open")
 		task.spawn(Net.fireServer, "Journal.Open")
 		rebuildPages()
@@ -489,7 +533,7 @@ function MemoryBook.setOpen(open: boolean)
 		end
 	elseif gui then
 		QuestsTab.closed()
-		gui.Enabled = false
+		raise(false)
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
 		end
