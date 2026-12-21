@@ -25,9 +25,6 @@ return function()
 			"crawlIdle",
 			"fall",
 			"climb",
-			"fistIdle",
-			"fistWalk",
-			"fistRun",
 		}
 	do
 		local length = MoveAnims.length(name)
@@ -57,7 +54,7 @@ return function()
 	end
 
 	-- Every stride: left leg in front at a quarter, right leg at three quarters.
-	for _, name in { "walk", "run", "crouchWalk", "fistWalk", "fistRun" } do
+	for _, name in { "walk", "run", "crouchWalk" } do
 		local a, b = MoveAnims.stride(name, 0.25), MoveAnims.stride(name, 0.75)
 		assert(pitchOf(a.LeftHip :: CFrame) > pitchOf(a.RightHip :: CFrame) + 30, `{name}: left leg not in front`)
 		assert(pitchOf(b.RightHip :: CFrame) > pitchOf(b.LeftHip :: CFrame) + 30, `{name}: right leg not in front`)

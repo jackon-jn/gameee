@@ -41,8 +41,22 @@ export type Weapon = {
 
 local Weapons = {}
 
-Weapons.DEFAULT = "Fists" -- the Tool in every player's hands when they spawn
+Weapons.DEFAULT = "Fists" -- how a character with no Tool in its hands fights
 Weapons.ORDER = { "Sword", "Staff", "Book", "Spear", "Greatsword", "Fists" }
+
+-- What a character fights with: the weapon Tool it holds, or with empty hands the character itself and Weapons.DEFAULT.
+-- Nothing while it holds any other Tool. The instance is the key its combo is kept under.
+function Weapons.held(character: Instance): (Instance?, string?)
+	local tool = character:FindFirstChildOfClass("Tool")
+	if not tool then
+		return character, Weapons.DEFAULT
+	end
+	local name = tool:GetAttribute("Weapon")
+	if type(name) == "string" and Weapons.DATA[name] then
+		return tool, name
+	end
+	return nil, nil
+end
 
 Weapons.DATA = {
 	Sword = {

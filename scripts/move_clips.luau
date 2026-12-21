@@ -28,10 +28,6 @@ local MOVE = { -- pack name, our name, loops, stride (find when the left leg is 
 	{ "crawltocrouch", "crawlUp", false },
 }
 local FISTS = {
-	{ "Idle", "fistIdle", true },
-	{ "walking", "fistWalk", true, true },
-	{ "Running", "fistRun", true, true },
-	{ "Equip", "fistEquip", false },
 	{ "Punch1_Optimized", "punch1", false },
 	{ "Punch2_Optimized", "punch2", false },
 	{ "Fists_Lunge_Optimized_Optimized", "lunge", false },

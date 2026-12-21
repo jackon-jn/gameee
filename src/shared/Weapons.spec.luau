@@ -58,6 +58,29 @@ return function()
 	assert(Weapons.next(bare, fists, over - 0.01, 0) == nil, "no punch during the skill")
 	assert(Weapons.next(bare, fists, over + 0.01, 0) == 1, "the skill leads back to hit 1")
 
+	-- Empty hands fight with the default style, a weapon Tool with its own; any other Tool does not fight.
+	local function holding(tool: any): any
+		return {
+			FindFirstChildOfClass = function()
+				return tool
+			end,
+		}
+	end
+	local function tool(weapon: string?): any
+		return {
+			GetAttribute = function()
+				return weapon
+			end,
+		}
+	end
+	local empty, blade, other = holding(nil), tool("Sword"), tool(nil)
+	local key, style = Weapons.held(empty)
+	assert(key == empty and style == Weapons.DEFAULT, "empty hands: the character and the default style")
+	key, style = Weapons.held(holding(blade))
+	assert(key == blade and style == "Sword", "a weapon Tool: itself and its weapon")
+	key, style = Weapons.held(holding(other))
+	assert(key == nil and style == nil, "another Tool: nothing")
+
 	-- Guard: three hits blocked, the fourth breaks it; a broken guard cannot block; rest brings it back.
 	local guard = Weapons.newGuard()
 	for i = 1, 3 do

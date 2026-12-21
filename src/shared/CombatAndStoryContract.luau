@@ -21,6 +21,7 @@ Contract.REMOTES = {
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
 	{ name = "Combat.Cast", direction = "toAll", payload = { "Instance", "string", "Vector3", "Vector3" } }, -- caster, "Orb" | "OrbEnd" | "Page" | "Slam", from/at, direction/to
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = skill)
+	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
 	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim (unit)
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds

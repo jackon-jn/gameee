@@ -1,7 +1,7 @@
 --!strict
--- The bare-hand style's body (spec: docs/anims/fists.md): which Shared.FistClips clip plays on a character holding a
--- `bare` weapon, how the clips fade over the movement pose, and the block. Systems/Combat starts the clips; CharacterAnims
--- asks for the stance's own idle and strides and calls pose() once its whole-body pose is ready.
+-- The bare-hand style's body (spec: docs/anims/fists.md): which Shared.FistClips clip plays on a character with empty
+-- hands, how the clips fade over the movement pose, and the block. Systems/Combat starts the clips and calls pose()
+-- once CharacterAnims' whole-body pose is ready. With no clip playing the movement pose stays as it is.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
@@ -19,7 +19,6 @@ local SHOTS: { [string]: Shot } = {
 	punch1 = { stop = fists.gaps[1], trail = { 0.06, 0.22, 0.43, 0.55 } },
 	punch2 = { stop = fists.endLag, trail = { 0.06, 0.28, 0.42, 0.55 } },
 	lunge = { stop = Weapons.skillTime(fists.skill), trail = { 0.38, 0.55 } },
-	fistEquip = { stop = MoveAnims.length("fistEquip") },
 	blockHit = { stop = MoveAnims.length("blockHit") },
 	guardBreak = { stop = Weapons.GUARD.broken },
 	hurt1 = { stop = MoveAnims.length("hurt1") },
@@ -39,20 +38,10 @@ local function bodyOf(char: Model): Body
 	return b
 end
 
--- The character fights bare-handed: it holds a Tool whose weapon is `bare`.
+-- The character fights bare-handed: no Tool in its hands.
 function FistStyle.on(char: Model): boolean
-	local tool = char:FindFirstChildOfClass("Tool")
-	local name = tool and tool:GetAttribute("Weapon")
-	local data = if type(name) == "string" then Weapons.DATA[name] else nil
-	return data ~= nil and data.bare == true
-end
-
--- Clip names for standing, walking and running.
-function FistStyle.gaits(char: Model): (string, string, string)
-	if FistStyle.on(char) then
-		return "fistIdle", "fistWalk", "fistRun"
-	end
-	return "idle", "walk", "run"
+	local _, name = Weapons.held(char)
+	return name ~= nil and Weapons.DATA[name].bare == true
 end
 
 -- Starts a one-shot clip; whatever was playing fades out under it.

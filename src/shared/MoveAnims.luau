@@ -97,7 +97,7 @@ end
 -- Pose of a stride clip at a stride phase (0..1): every stride has its left leg in front at 0.25 and its right leg at
 -- about 0.75, so walk, run and crouch strides blend without the legs crossing. The hips keep only part of the clip's slide
 -- off the body (HIP_SLIDE), so the legs stay attached at the biggest stride.
-local HIP_SLIDE: { [string]: number } = { walk = 0.6, run = 0.6, fistWalk = 0.6, fistRun = 0.6 }
+local HIP_SLIDE: { [string]: number } = { walk = 0.6, run = 0.6 }
 function MoveAnims.stride(name: string, phase: number): Pose
 	local clip = clips[name]
 	local pose = MoveAnims.sample(name, (phase - 0.25 + clip.leftFront) * clip.length)
