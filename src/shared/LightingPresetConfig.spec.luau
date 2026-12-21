@@ -7,7 +7,8 @@ return function()
 	assert(LightingPresetConfig.HERO_CLOCK == 16.8, "hero clock")
 	assert(g.atmosphere.density >= 0.18 and g.atmosphere.density <= 0.36, "atmosphere density 0.18-0.36")
 	local a, o = g.lighting.ambient, g.lighting.outdoor
-	assert(a.R < 0.35 and o.R < 0.45 and a.B > a.R and o.B > o.R, "shade is dark and cool")
+	-- Meadow Gold (2026-12-21): warm, readable shade, never black and never washed out
+	assert(a.R >= a.B and o.R >= o.B and a.R > 0.3 and a.R < 0.6 and o.R < 0.8, "shade is warm and readable")
 	assert(g.atmosphere.glare >= 0 and g.atmosphere.glare <= 1, "glare in range")
 	assert(g.atmosphere.haze >= 0 and g.atmosphere.haze <= 10, "haze in range")
 	assert(g.lighting.brightness > 0 and g.lighting.brightness <= 6, "brightness in range")
