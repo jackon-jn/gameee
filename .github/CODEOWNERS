@@ -28,3 +28,15 @@
 /src/shared/WeaponClips.luau @omivie
 /scripts/weapon_design.luau @omivie
 /scripts/weapon_solve.luau @omivie
+/src/server/Systems/FallDamage/ @omivie
+/src/server/Systems/Death/ @omivie
+/src/server/Systems/PlayerCollision/ @omivie
+/src/client/Systems/CameraFeel/ @omivie
+/src/client/Systems/Death/ @omivie
+/src/client/Systems/DamageScreen/ @omivie
+/src/client/ViewAngle.luau @omivie
+/src/client/PixelArt.luau @omivie
+/src/shared/BodyConfig.luau @omivie
+/src/shared/BodyConfig.spec.luau @omivie
+/src/shared/StepSounds.luau @omivie
+/src/shared/StepSounds.spec.luau @omivie

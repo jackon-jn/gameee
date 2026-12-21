@@ -11,6 +11,7 @@ local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Debris = game:GetService("Debris")
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
+local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 type Mode = { full: number, fovAdd: number, loops: { string } }
 local MODES: { [string]: Mode } = {
@@ -164,7 +165,7 @@ end
 function Fx.begin(modeName: string)
 	if conn == nil then
 		mode = MODES[modeName] or MODES.Page
-		startFov = workspace.CurrentCamera.FieldOfView
+		startFov = ViewAngle.base()
 		build()
 		shownSpeed, shownBank = 0, 0
 		conn = RunService.Heartbeat:Connect(step)

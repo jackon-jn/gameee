@@ -13,6 +13,7 @@ Contract.REMOTES = {
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
+	{ name = "CharacterAnims.Crawl", direction = "toServer", payload = { "boolean" } }, -- crawling on/off, from a crouch
 	{ name = "CharacterAnims.Crouch", direction = "toServer", payload = { "boolean" } }, -- crouching on/off
 	{ name = "CharacterAnims.Look", direction = "toServer", payload = { "number", "number" } }, -- head yaw, pitch (degrees)
 	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none

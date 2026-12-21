@@ -14,7 +14,6 @@ return function()
 	assert(B.fallDrop(500, 5) < 1, "a teleport or a lift down is no fall")
 	assert(B.fallDrop(-3, 50) == 0, "never negative")
 
-	local size, seconds = B.fallShake(100)
-	assert(size == 2 and seconds == 0.7, "shake is capped")
+	assert(B.fallShake(100) == 1 and B.fallShake(16) > B.fallShake(10), "shake grows and is capped")
 	assert(B.fallShake(3) == 0, "no shake for a small step")
 end

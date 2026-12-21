@@ -52,15 +52,10 @@ function BodyConfig.fallDamage(drop: number): number
 	return math.floor((drop - BodyConfig.SMALL_DROP) * BodyConfig.DAMAGE_PER_STUD)
 end
 
--- Camera shake of a landing: size (the pack's magnitude, 0 to 2) and seconds.
-function BodyConfig.fallShake(drop: number): (number, number)
+-- Camera shake of a landing for Feel.shake (0 to 1), growing with the drop like the pack's.
+function BodyConfig.fallShake(drop: number): number
 	local tier = BodyConfig.fallTier(drop)
-	if tier == "none" then
-		return 0, 0
-	elseif tier == "small" then
-		return 0.15, 0.35
-	end
-	return math.min(0.2 + drop / 10, 2), math.min(0.3 + drop / 50, 0.7)
+	return if tier == "none" then 0 elseif tier == "small" then 0.3 else math.min(0.4 + drop / 30, 1)
 end
 
 return BodyConfig

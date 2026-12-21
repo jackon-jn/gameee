@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
+local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -18,7 +19,9 @@ local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
 
 local Combat = require(script.Parent.Combat)
 local FistStyle = require(script.Parent.Combat.FistStyle)
+local Feel = require(script.Parent.Parent.Feel)
 local MoveFx = require(script.MoveFx)
+local Stance = require(script.Stance)
 local Parkour = require(script.Parent.Parkour)
 
 local GROUND_RAY = 4 -- studs below the root; an R6 root stands 3 studs above the floor
@@ -31,6 +34,8 @@ local LAND_MOVING = 0.15 -- seconds before the landing starts to fade when the b
 local MIN_LAND_FALL = 12 -- studs/s falling below which a touchdown plays no landing
 local CLIMB_SPEED = 12 -- studs/s up at which the climb clip plays at its own speed
 local CROUCH_FADE = 0.2 -- seconds
+local CRAWL_IN, CRAWL_OUT = 0.15, 0.2 -- seconds for the crawl clips to replace the crouch and back
+local CRAWL_STRIDE = 4.75 -- studs per crawl cycle (the clip's length at the pack's 3 studs/s)
 local BACKWARD = 0.2 -- share of the speed going back past which the stride plays backwards
 local PUNCH = { angle = 0.6, omega = 6 } -- the body throws itself forward as a sprint starts (radians, spring rate)
 local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
@@ -77,6 +82,7 @@ type State = {
 	pitchV: number,
 	landKind: string, -- landing clip
 	landTime: number, -- seconds since touchdown
+	leaveY: number, -- height where the feet left the ground
 	peakY: number, -- highest point since leaving the ground
 	offTime: number, -- seconds since leaving the ground (kept through the landing fade)
 	jumpTime: number, -- seconds into the jump clip; past its end the fall clip shows
@@ -100,6 +106,9 @@ type State = {
 	pkKind: string?, -- the parkour move shown (kept while it fades out)
 	pkTime: number, -- seconds since that move started
 	crouch: number,
+	crawl: number,
+	crawling: boolean,
+	crawlTime: number, -- seconds since crawling started or ended
 	feetL: number,
 	feetR: number,
 }
@@ -175,6 +184,7 @@ local function stateOf(char: Model): State
 			pitchV = 0,
 			landKind = "landNormal",
 			landTime = math.huge,
+			leaveY = 0,
 			peakY = -math.huge,
 			offTime = 0,
 			jumpTime = math.huge,
@@ -198,6 +208,9 @@ local function stateOf(char: Model): State
 			pkKind = nil,
 			pkTime = 0,
 			crouch = 0,
+			crawl = 0,
+			crawling = false,
+			crawlTime = math.huge,
 			feetL = 0,
 			feetR = 0,
 		}
@@ -351,6 +364,43 @@ local function stepMoves(
 	end
 	s.dash = fade(s.dash, dashing, d.blendIn, d.blendOut, dt)
 	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, CROUCH_FADE, CROUCH_FADE, dt)
+	local crawling = char:GetAttribute("Crawling") == true
+	if crawling ~= s.crawling then
+		s.crawling, s.crawlTime = crawling, 0
+	end
+	s.crawlTime += dt
+	local show = onGround and (crawling or s.crawlTime < MoveAnims.length("crawlUp"))
+	s.crawl = fade(s.crawl, show, CRAWL_IN, CRAWL_OUT, dt)
+end
+
+-- The crawl: the way down from a crouch, the loop, then the way back up.
+local function crawlPose(s: State, move: number): MoveAnims.Pose
+	if not s.crawling then
+		return MoveAnims.sample("crawlUp", s.crawlTime)
+	end
+	local pose = MoveAnims.mix(MoveAnims.sample("crawlIdle", s.idleTime), MoveAnims.stride("crawl", s.phase), move)
+	local down = MoveAnims.length("crawlDown")
+	return MoveAnims.mix(
+		MoveAnims.sample("crawlDown", math.min(s.crawlTime, down)),
+		pose,
+		smooth((s.crawlTime - down) / CRAWL_OUT)
+	)
+end
+
+-- A hard landing of your own character shakes the camera and stops the feet for a moment. A jump that lands where it
+-- started is no fall; past the height that hurts, the whole way down counts.
+local function landHard(char: Model, s: State, y: number)
+	local drop = s.peakY - y
+	if drop <= BodyConfig.LARGE_DROP then
+		drop = s.leaveY - y
+	end
+	local tier = BodyConfig.fallTier(drop)
+	if tier == "none" then
+		return
+	end
+	Feel.shake(BodyConfig.fallShake(drop))
+	local hold = if tier == "large" then BodyConfig.LARGE_HOLD else BodyConfig.SMALL_HOLD
+	char:SetAttribute("MoveHold", os.clock() + hold)
 end
 
 -- Height (studs) of the ground under a point beside the root, relative to where an R6 foot stands; 0 when none.
@@ -383,6 +433,9 @@ local function step(char: Model, dt: number)
 			if s.fallSpeed > 15 then
 				MoveFx.event(char, root, "land", s.fallSpeed)
 			end
+			if char == player.Character then
+				landHard(char, s, root.Position.Y)
+			end
 		end
 		s.fallSpeed = 0
 		s.peakY = root.Position.Y
@@ -391,6 +444,7 @@ local function step(char: Model, dt: number)
 		s.peakY = math.max(s.peakY, root.Position.Y)
 		if s.wasGround then
 			s.offTime = 0
+			s.leaveY = root.Position.Y
 			s.jumped = active and velocity.Y > JUMP_VY
 			s.jumpTime = if s.jumped then 0 else math.huge
 			if s.jumped then
@@ -417,6 +471,7 @@ local function step(char: Model, dt: number)
 	local sprint = math.clamp(s.sprint, 0, 1)
 	if sprintTarget > 0.6 and onGround and not s.sprinting then
 		s.sprinting = true
+		MoveFx.event(char, root, "sprint")
 		s.punchV += PUNCH.angle * PUNCH.omega * math.exp(1)
 	elseif sprintTarget < 0.2 then
 		s.sprinting = false
@@ -451,7 +506,7 @@ local function step(char: Model, dt: number)
 	s.pk = fade(s.pk, pkNow ~= nil, 0.08, 0.15, dt)
 	if s.pk > 0 then
 		s.fallSpeed = 0 -- landing from a ledge is no hard fall
-		s.peakY = root.Position.Y
+		s.peakY, s.leaveY = root.Position.Y, root.Position.Y
 		if pkNow == "wallL" or pkNow == "wallR" then
 			local was = s.phase
 			s.phase = (s.phase + speed * dt / AnimSets.cycleLength(1, baseSpeed)) % 1
@@ -477,6 +532,7 @@ local function step(char: Model, dt: number)
 		local was = s.phase
 		local cycle = AnimSets.cycleLength(sprint, baseSpeed)
 		cycle += (AnimSets.STRIDE.crouch * baseSpeed / 16 - cycle) * s.crouch
+		cycle += (CRAWL_STRIDE - cycle) * s.crawl
 		local way = if share.Z > BACKWARD then -1 else 1
 		s.phase = (s.phase + way * speed * dt / cycle) % 1
 		-- A foot strikes as each leg reaches its front (a quarter and three quarters of the stride).
@@ -505,6 +561,9 @@ local function step(char: Model, dt: number)
 	if s.crouch > 0 then
 		local low = MoveAnims.mix(MoveAnims.sample("crouch", 0), MoveAnims.stride("crouchWalk", s.phase), move)
 		pose = MoveAnims.mix(pose, MoveAnims.steer(low, share.X * move, share.Z * move, lean.crouch), smooth(s.crouch))
+	end
+	if s.crawl > 0 then
+		pose = MoveAnims.mix(pose, crawlPose(s, move), smooth(s.crawl))
 	end
 	local landHold = MoveAnims.length(s.landKind)
 	landHold += (LAND_MOVING - landHold) * move * full
@@ -555,7 +614,7 @@ local function step(char: Model, dt: number)
 	end
 
 	-- Bare hands: punches, block and hurt clips over the whole body.
-	pose = Combat.fistPose(char, pose, (1 - s.special) * (1 - flipW), dt)
+	pose = Combat.fistPose(char, pose, (1 - s.special) * (1 - flipW) * (1 - s.crawl), dt)
 
 	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
 	local feetW = g * (1 - move) * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0))
@@ -572,10 +631,15 @@ local function step(char: Model, dt: number)
 		blend(rig.RightShoulder, pose.RightShoulder :: CFrame, weight)
 	end
 	-- The flip spins the whole body about its middle; the head turns with it.
+	local upright = (1 - flipW) * (1 - s.crawl)
 	blend(rig.root6, spin * rootPose, weight)
-	blend(rig.neck, headPose(rootPose, pose.Head, s.yaw * (1 - flipW), s.pitch * (1 - flipW)), weight)
+	blend(rig.neck, headPose(rootPose, pose.Head, s.yaw * upright, s.pitch * upright), weight)
 	-- A held weapon (Systems/Combat) poses the arms and turns the body on top of the stride.
-	Combat.pose(char, rig, { move = move, phase = s.phase, special = s.special, flip = flipW, dt = dt })
+	Combat.pose(
+		char,
+		rig,
+		{ move = move, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
+	)
 	blendSpecial(char, rig, s)
 end
 
@@ -601,38 +665,13 @@ local function sendLook(dt: number)
 	end
 end
 
--- C (or the right stick press) toggles crouch: set on this client at once, and sent so others see it too.
--- ponytail: no touch button yet; add one to the touch row when phones need crouch.
-local function makeCrouchInput()
-	local context = Instance.new("InputContext")
-	context.Name = "CharacterAnims"
-	local act = Instance.new("InputAction")
-	act.Name = "Crouch"
-	act.Type = Enum.InputActionType.Bool
-	act.Parent = context
-	for _, code in { Enum.KeyCode.C, Enum.KeyCode.ButtonR3 } do
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = code
-		binding.Parent = act
-	end
-	act.Pressed:Connect(function()
-		local char = player.Character
-		if not (char and remoteReady) then
-			return
-		end
-		local on = char:GetAttribute("Crouching") ~= true
-		char:SetAttribute("Crouching", on)
-		Net.fireServer("CharacterAnims.Crouch", on)
-	end)
-	context.Parent = ReplicatedStorage -- same home as Movement's context
-end
-
 function CharacterAnims.start()
 	task.spawn(function()
 		Net.fireServer("CharacterAnims.Look", 0, 0)
 		remoteReady = true
+		Stance.ready()
 	end)
-	makeCrouchInput()
+	Stance.start()
 	-- After the Animator has written this frame's joint transforms (Roblox: set Transform in PreSimulation).
 	RunService.PreSimulation:Connect(function(dt: number)
 		for _, other in Players:GetPlayers() do

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
+local StepSounds = require(ReplicatedStorage.Shared.StepSounds)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
 local MoveFx = {}
@@ -14,37 +15,32 @@ local MoveFx = {}
 -- Free Creator Store audio, each checked in Studio (IsReady, TimeLength). Added to Sounds.IDS only when the name is
 -- free, so the owner of Sounds can take them over.
 local IDS: { [string]: string } = {
-	MoveStepGround1 = "rbxassetid://111340116520328", -- YuvoNet "Ground Footstep 1", 0.67 s
-	MoveStepGround2 = "rbxassetid://139406838352611", -- YuvoNet "Ground Footstep 2", 1.08 s
-	MoveStepGround3 = "rbxassetid://115839208850044", -- YuvoNet "Ground Footstep 4", 0.79 s
-	MoveStepStone1 = "rbxassetid://133325104274958", -- YuvoNet "Stone Footstep 1", 0.50 s
-	MoveStepStone2 = "rbxassetid://93803555891980", -- YuvoNet "Stone Footstep 2", 0.50 s
-	MoveStepStone3 = "rbxassetid://85682518019906", -- YuvoNet "Stone Footstep 3", 0.48 s
-	MoveStepStone4 = "rbxassetid://80346333847986", -- YuvoNet "Stone Footstep 4", 0.41 s
+	Crouch = "rbxassetid://3746956704", -- the pack's crouch sound
+	GetUp = "rbxassetid://9113468907", -- ProSoundEffects "Body Bag Movement 4 (SFX)", 1.20 s
+	HeartBeat = "rbxassetid://72495845036245", -- ghostfox_storm "heartbeat-sound", 5.04 s; out of stamina
 	MoveBodyFall = "rbxassetid://9113469292", -- ProSoundEffects "Body Fall 1 (SFX)", 1.74 s
 	MoveCloth1 = "rbxassetid://9113819689", -- ProSoundEffects "Cloth Flap 12 (SFX)", 0.59 s
 	MoveCloth2 = "rbxassetid://9113820124", -- ProSoundEffects "Cloth Flap 20 (SFX)", 0.61 s
 }
+for _, kind in { StepSounds.step, StepSounds.land, StepSounds.jump } do
+	for _, ids in kind.sounds do
+		for _, id in ids do
+			IDS[`Floor{id}`] = `rbxassetid://{id}`
+		end
+	end
+end
 for name, id in IDS do
 	if Sounds.IDS[name] == nil then
 		Sounds.IDS[name] = id
 	end
 end
 
-local SOFT = { -- floors that sound like earth; everything else sounds like stone
-	[Enum.Material.Grass] = true,
-	[Enum.Material.LeafyGrass] = true,
-	[Enum.Material.Ground] = true,
-	[Enum.Material.Mud] = true,
-	[Enum.Material.Sand] = true,
-	[Enum.Material.Snow] = true,
-	[Enum.Material.Fabric] = true,
-	[Enum.Material.Wood] = true,
-	[Enum.Material.WoodPlanks] = true,
-}
 local DUST_COLOR = Color3.fromRGB(214, 196, 160) -- warm light tan, reads in golden hour
+local KICK_DARK = Color3.fromRGB(150, 138, 118)
 local SOUND_RANGE = 70 -- studs; footsteps of far players fade to silence
 local FX_RANGE = 160 -- studs from the camera; farther characters get no effects
+local LOUDNESS = 0.6 -- the pack's footstep volumes times this, so they sit under the music and combat
+local HARD_FALL = 40 -- studs/s, a drop of about 4 studs: bigger dust and a body thud
 local OTHER_VOLUME = 0.6 -- other players' sounds, relative to your own
 local RAY = 6
 
@@ -55,6 +51,8 @@ params.IgnoreWater = true
 
 local dust: ParticleEmitter? = nil
 local ripple: ParticleEmitter? = nil
+local cloud: ParticleEmitter? = nil -- one big flat cloud under a hard landing
+local burst: { { emitter: ParticleEmitter, count: number } } = {} -- the kick of a sprint start
 
 local function emitter(name: string, props: { [string]: any }): ParticleEmitter
 	local a = Instance.new("Attachment")
@@ -99,6 +97,38 @@ local function ensure()
 		Speed = NumberRange.new(0.01),
 		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
 	})
+	-- Textures and shapes from Arczi's pack (docs/CREDITS.md).
+	cloud = emitter("MoveFxCloud", {
+		Texture = "rbxassetid://9660494013",
+		Color = ColorSequence.new(DUST_COLOR),
+		Size = NumberSequence.new(0, 7.5),
+		Transparency = NumberSequence.new(0.4, 1),
+		Lifetime = NumberRange.new(0.5, 0.7),
+		Speed = NumberRange.new(0.01),
+		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+	})
+	for i, kick in
+		{
+			{ texture = "9544354287", count = 5, speed = NumberRange.new(4, 14), color = DUST_COLOR },
+			{ texture = "7216854921", count = 4, speed = NumberRange.new(3, 10), color = DUST_COLOR },
+			{ texture = "9544354287", count = 5, speed = NumberRange.new(8, 22), color = KICK_DARK },
+		}
+	do
+		burst[i] = {
+			count = kick.count,
+			emitter = emitter(`MoveFxKick{i}`, {
+				Texture = `rbxassetid://{kick.texture}`,
+				Color = ColorSequence.new(kick.color),
+				Size = NumberSequence.new(0.6, 2.4),
+				Transparency = NumberSequence.new(0.6, 1),
+				Lifetime = NumberRange.new(0.3, 0.6),
+				Speed = kick.speed,
+				SpreadAngle = Vector2.new(80, 80),
+				Drag = 6,
+				Rotation = NumberRange.new(0, 360),
+			}),
+		}
+	end
 end
 
 local function particleScale(): number
@@ -130,21 +160,32 @@ local function near(root: BasePart): boolean
 	return cam ~= nil and (cam.CFrame.Position - root.Position).Magnitude <= FX_RANGE
 end
 
-local function play(char: Model, name: string, at: Vector3, volume: number)
+local function play(char: Model, name: string, at: Vector3, volume: number, speed: number?)
 	local mine = char == player.Character
-	Sounds.play(name, at, volume * (if mine then 1 else OTHER_VOLUME), SOUND_RANGE)
+	Sounds.play(name, at, volume * (if mine then 1 else OTHER_VOLUME), SOUND_RANGE, speed)
 end
 
-local stepCount = 0
-local function stepSound(material: Enum.Material): string
-	stepCount += 1
-	if SOFT[material] then
-		return `MoveStepGround{stepCount % 3 + 1}`
+-- One sound of `kind` for the floor, with the deep layer under your own character's.
+local function floorSound(
+	char: Model,
+	kind: StepSounds.Kind,
+	material: Enum.Material,
+	at: Vector3,
+	pace: number,
+	pitch: number
+)
+	local ids = StepSounds.ids(kind, material.Name)
+	play(char, `Floor{ids[math.random(#ids)]}`, at, kind.volume * pace * LOUDNESS, kind.pitch * pitch)
+	if char == player.Character then
+		local bass = kind.sounds.Bass
+		play(char, `Floor{bass[math.random(#bass)]}`, at, kind.bass * math.max(pace - 0.5, 0.2) * LOUDNESS)
 	end
-	return `MoveStepStone{stepCount % 4 + 1}`
 end
 
--- A foot strikes the ground; `sprint` is 0 (walk) to 1 (sprint).
+local rightFoot = false
+
+-- A foot strikes the ground; `sprint` is 0 (walk) to 1 (sprint). Faster feet are louder and higher, and the two feet
+-- differ a little.
 function MoveFx.step(char: Model, root: BasePart, sprint: number)
 	if not near(root) then
 		return
@@ -153,14 +194,18 @@ function MoveFx.step(char: Model, root: BasePart, sprint: number)
 	if not hit then
 		return
 	end
-	play(char, stepSound(hit.Material), hit.Position, 0.18 + 0.17 * sprint)
+	rightFoot = not rightFoot
+	local v = root.AssemblyLinearVelocity
+	local pace = StepSounds.pace(Vector3.new(v.X, 0, v.Z).Magnitude)
+	local pitch = (0.95 + 0.1 * math.random()) * (0.5 + 0.5 * pace) * (if rightFoot then 1.05 else 0.95)
+	floorSound(char, StepSounds.step, hit.Material, hit.Position, pace, pitch)
 	if sprint > 0.5 then
 		ensure()
 		puff(dust, hit.Position, 1)
 	end
 end
 
--- A one-off body event: "jump", "land" (k = fall speed), "dash", "flip", "ledge", "wall" (a wall
+-- A one-off body event: "jump", "sprint" (a sprint starts), "land" (k = fall speed), "dash", "flip", "ledge", "wall" (a wall
 -- run starts), "wallstep", "climb" or "swim" (entering water).
 function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	if not near(root) then
@@ -171,15 +216,23 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	local at = if hit then hit.Position else root.Position - Vector3.new(0, 3, 0)
 	if kind == "jump" then
 		play(char, "MoveCloth1", root.Position, 0.15)
+		if hit then
+			floorSound(char, StepSounds.jump, hit.Material, at, 1, 1)
+		end
 		puff(dust, at, 3)
+	elseif kind == "sprint" then
+		for _, kick in burst do
+			puff(kick.emitter, at, kick.count)
+		end
 	elseif kind == "land" then
 		local fall = k or 0
 		local w = math.clamp((fall - 20) / 50, 0, 1)
 		if hit then
-			play(char, stepSound(hit.Material), at, 0.3 + 0.25 * w)
+			floorSound(char, StepSounds.land, hit.Material, at, 0.7 + 0.5 * w, 1)
 		end
-		if w > 0.6 then
-			play(char, "MoveBodyFall", at, 0.25 * w)
+		if fall > HARD_FALL then
+			play(char, "MoveBodyFall", at, 0.15 + 0.35 * w, 1.1 - 0.3 * w)
+			puff(cloud, at, 1)
 		end
 		puff(dust, at, 2 + math.round(6 * w))
 	elseif kind == "dash" then
@@ -191,10 +244,10 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	elseif kind == "ledge" then
 		play(char, "MoveCloth1", root.Position, 0.3)
 		if hit then
-			play(char, stepSound(hit.Material), at, 0.25)
+			floorSound(char, StepSounds.step, hit.Material, at, 0.8, 1)
 		end
 	elseif kind == "wallstep" then
-		play(char, stepSound(Enum.Material.Slate), root.Position, 0.22)
+		floorSound(char, StepSounds.step, Enum.Material.Slate, root.Position, 0.8, 1)
 	elseif kind == "climb" then
 		play(char, "MoveCloth1", root.Position, 0.1)
 	elseif kind == "swim" then

@@ -15,7 +15,21 @@ local function gap(a: CFrame, b: CFrame): (number, number)
 end
 
 return function()
-	for _, name in { "idle", "walk", "run", "crouchWalk", "fall", "climb", "fistIdle", "fistWalk", "fistRun" } do
+	for _, name in
+		{
+			"idle",
+			"walk",
+			"run",
+			"crouchWalk",
+			"crawl",
+			"crawlIdle",
+			"fall",
+			"climb",
+			"fistIdle",
+			"fistWalk",
+			"fistRun",
+		}
+	do
 		local length = MoveAnims.length(name)
 		local a, b = MoveAnims.sample(name, 0), MoveAnims.sample(name, length - 1e-4)
 		for part, cf in a :: any do

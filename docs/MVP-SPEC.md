@@ -503,15 +503,26 @@ The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is p
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
 - Shift: a press dashes. Gamepad: ButtonB the same way; touch: one button left of the jump button, a tap dashes. (2026-12-21, omivie's request: Shift is dash only, sprint is automatic, no glide.)
-- Sprint: after `SPRINT_AFTER` 1 s of moving the character sprints by itself (WalkSpeed = `BaseSpeed` x `SPRINT_MULT` 1.45, no stamina cost); letting go of the move input ends it, and the next move walks for 1 s again. Pure helper `MovementConfig.autoSprint(movingFor, crouching)`. Not before `IntroDone`.
-- Crouch: while the character attribute `Crouching` is true (set by `CharacterAnims`, key C), WalkSpeed = `BaseSpeed` x `CROUCH_MULT` 0.5 and no sprint.
+- Sprint: after `SPRINT_AFTER` 1 s of moving the character sprints by itself (WalkSpeed = `BaseSpeed` x `SPRINT_MULT` 1.45); letting go of the move input ends it, and the next move walks for 1 s again. Sprinting on the ground drains `SPRINT_DRAIN` 22 stamina/s; at 0 the character is exhausted (attribute `Exhausted`) and cannot sprint until stamina is back at `RECOVERED` 50. Pure helpers `MovementConfig.autoSprint(movingFor, crouching)` and `exhausted(was, stamina)`. Not before `IntroDone`.
+- Crouch: while the character attribute `Crouching` is true (set by `CharacterAnims`, key C), WalkSpeed = `BaseSpeed` x `CROUCH_MULT` 0.5 and no sprint. Crawl (attribute `Crawling`, key X while crouched): x `CRAWL_MULT` 0.25, no dash. Neither can jump. The character attribute `MoveHold` (an `os.clock()` time, local only) stops the feet until then.
 - Dash: `DASH_SPEED` 72 studs/s along the move direction (camera forward when standing) for `DASH_TIME` 0.22 s, then speed blends back. Fires on press. `DASH_COST` 18, `DASH_COOLDOWN` 0.45 s, one air dash per airtime.
 - Jump presses (`UserInputService.JumpRequest`, so Space, ButtonA and the touch jump all work): `JumpRequest` repeats while the key is held, so a request less than `JUMP_DEBOUNCE` 0.15 s after the previous one is the same press and does nothing; in the air one press is a double jump (vertical speed `DOUBLE_JUMP_SPEED` 52, `DOUBLE_JUMP_COST` 15, once per airtime). There is no glide (removed 2026-12-21).
-- Stamina: `STAMINA_MAX` 100; regenerates `REGEN` 28/s after `REGEN_DELAY` 0.8 s without spending, on the ground only. Written to LocalPlayer attributes `Stamina` and `StaminaMax` (local only, for the HUD).
+- Stamina: `STAMINA_MAX` 100; regenerates `REGEN` 14/s after `REGEN_DELAY` 1.2 s without spending, on the ground only. Written to LocalPlayer attributes `Stamina` and `StaminaMax` (local only, for the HUD).
 - `Windstream` parts: only drawn (wind wisps along the LookVector); with the glide gone they no longer lift or push.
 - `GuidancePage` parts: golden pages that hover along roads; passing within 6 studs refills `PAGE_STAMINA` 25 and hides that page for 20 s. Both tags are drawn and checked only within `CULL_DISTANCE` 250 studs.
 - Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
 - Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.
+
+### Body feel (falls, death, camera; numbers in `BodyConfig`)
+
+From Arczi's R6 movement pack, rewritten for this repo (`docs/CREDITS.md`).
+
+- Falls (server `FallDamage`): the server measures height lost and landing speed. Past `LARGE_DROP` 15 studs a fall costs `DAMAGE_PER_STUD` 1.5 for each stud past 4. No damage in the hub square, in water, seated, surfing or knocked down. The client only adds the shake and the short stop of the feet. Trust: positions come from the client, as all movement does.
+- Death (server and client `Death`): the body goes limp (`Surf.Ragdoll`), player attribute `Deaths` counts this session's deaths, `Players.RespawnTime` is `DEATH_SCREEN` 4.5 s plus `DEATH_FADE` 1.1 s. The client shows the pixel death screen, then fades through white into the respawn.
+- Remote `CharacterAnims.Crawl` (toServer, `boolean`): accepted only while `Crouching`; standing up clears it.
+- Camera (client `CameraFeel`): bob, sway, mouse tilt, landing dip, +20 degrees of view while sprinting, lower and darker while crouched or crawling. Reduced motion turns the bob, tilt and sprint view off. Left Ctrl is a smooth shift lock (`CameraFeel.ShiftLock`) in place of Roblox's own. Code that writes `camera.FieldOfView` reads the normal angle from `src/client/ViewAngle.luau`.
+- Players do not collide with each other (server `PlayerCollision`, collision group `PlayerBody`).
+- `DamageScreen` flashes a red edge on lost health; the vitals are ten-block pixel bars.
 
 ### Consumables (server `Consumables`, numbers in `Consumables`)
 

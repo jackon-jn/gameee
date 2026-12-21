@@ -1,6 +1,6 @@
 --!strict
 -- Relays each player's head look direction (degrees) to the other clients as character attributes LookYaw and
--- LookPitch, crouch as attribute Crouching and the parkour move as attribute Parkour; Client.Systems.CharacterAnims
+-- LookPitch, crouch and crawl as attributes Crouching and Crawling, and the parkour move as attribute Parkour; Client.Systems.CharacterAnims
 -- poses them. Display only: nothing in the game reads them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,6 +36,22 @@ function CharacterAnims.start()
 		local char = player.Character
 		if char then
 			char:SetAttribute("Crouching", on)
+			if not on then
+				char:SetAttribute("Crawling", false)
+			end
+		end
+	end)
+	Net.on("CharacterAnims.Crawl", {
+		perSecond = 4,
+		check = function(player, on)
+			local char = player.Character
+			-- Crawling starts from a crouch only.
+			return type(on) == "boolean" and (not on or (char ~= nil and char:GetAttribute("Crouching") == true))
+		end,
+	}, function(player: Player, on: boolean)
+		local char = player.Character
+		if char then
+			char:SetAttribute("Crawling", on)
 		end
 	end)
 	Net.on("CharacterAnims.Parkour", {
