@@ -10,20 +10,32 @@ local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 
 local FALLING = -20 -- studs/s; faster down than this is a fall
-local GROUND_RAY = 8
+local FEET = 5 -- studs below the root where a landing finds ground (3 to the soles, the rest for a jump on landing)
+local TELEPORT_QUIET = 0.5 -- seconds
+local WATER = 12 -- studs above and below the root to look for a water surface
 
 type Fall = { char: Model, top: number, speed: number }
 
 local FallDamage = {}
 
+local quietUntil: { [Player]: number } = {} -- after a server teleport
 local falls: { [Player]: Fall } = {}
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
+params.RespectCanCollide = true
+local waterParams = RaycastParams.new()
+waterParams.FilterType = Enum.RaycastFilterType.Include
+waterParams.FilterDescendantsInstances = { workspace.Terrain }
 
 local function onSolidGround(char: Model, root: BasePart): boolean
 	params.FilterDescendantsInstances = { char }
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -GROUND_RAY, 0), params)
-	return hit ~= nil and hit.Material ~= Enum.Material.Water
+	local hit = workspace:Spherecast(root.Position, 1, Vector3.new(0, -FEET, 0), params)
+	if hit == nil or hit.Material == Enum.Material.Water then
+		return false
+	end
+	local up = Vector3.new(0, WATER, 0)
+	local water = workspace:Raycast(root.Position + up, -2 * up, waterParams)
+	return water == nil or water.Material ~= Enum.Material.Water
 end
 
 local function step(player: Player)
@@ -37,6 +49,8 @@ local function step(player: Player)
 		or hum.Sit
 		or hum.PlatformStand
 		or player:GetAttribute("Surfing")
+		or char:GetAttribute("Ragdolled")
+		or os.clock() < (quietUntil[player] or 0)
 		or not root
 		or not root:IsA("BasePart")
 	then
@@ -67,9 +81,17 @@ local function step(player: Player)
 	end
 end
 
+-- Ends the current fall without damage (a teleport by the server). The owning client still reports its old falling
+-- speed for a moment, so new falls wait too.
+function FallDamage.forget(player: Player)
+	falls[player] = nil
+	quietUntil[player] = os.clock() + TELEPORT_QUIET
+end
+
 function FallDamage.start()
 	Players.PlayerRemoving:Connect(function(player)
 		falls[player] = nil
+		quietUntil[player] = nil
 	end)
 	RunService.Heartbeat:Connect(function()
 		for _, player in Players:GetPlayers() do

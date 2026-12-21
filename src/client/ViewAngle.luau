@@ -15,6 +15,13 @@ function ViewAngle.base(): number
 	return fov
 end
 
+-- Moves the normal angle and keeps the extra degrees on top (for effects that ease the angle frame by frame).
+function ViewAngle.setBase(fov: number)
+	local camera = workspace.CurrentCamera
+	camera.FieldOfView = fov + added
+	written = camera.FieldOfView
+end
+
 function ViewAngle.apply(degrees: number)
 	if degrees == 0 and added == 0 then
 		return

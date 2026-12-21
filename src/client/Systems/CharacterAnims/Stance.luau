@@ -15,6 +15,8 @@ local STAND_ROOM = 2.5 -- studs above the root that must be free to stand up fro
 local CRAWL_ROOM = 1 -- the same for a crawl up to a crouch
 local AIR_CANCEL = 0.5 -- seconds in the air after which the stance ends
 
+local CONFIRM = 1.2 -- seconds
+
 local player = Players.LocalPlayer
 local Stance = {}
 
@@ -25,12 +27,30 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 
+-- The server drops presses that come too fast, so the last stance is sent once more when the keys are quiet.
+local want = { Crouching = false, Crawling = false }
+local changes = 0
+local function confirm(char: Model)
+	changes += 1
+	local mine = changes
+	task.delay(CONFIRM, function()
+		if mine == changes and char == player.Character then
+			char:SetAttribute("Crouching", want.Crouching)
+			char:SetAttribute("Crawling", want.Crawling)
+			Net.fireServer("CharacterAnims.Crouch", want.Crouching)
+			Net.fireServer("CharacterAnims.Crawl", want.Crawling)
+		end
+	end)
+end
+
 local function set(char: Model, name: "Crouching" | "Crawling", on: boolean)
 	if (char:GetAttribute(name) == true) == on then
 		return
 	end
+	want[name] = on
 	char:SetAttribute(name, on)
 	Net.fireServer(if name == "Crouching" then "CharacterAnims.Crouch" else "CharacterAnims.Crawl", on)
+	confirm(char)
 end
 
 local function roomAbove(char: Model, root: BasePart, studs: number): boolean

@@ -137,7 +137,9 @@ local function onHeartbeat(dt: number)
 		movingSince = now
 	end
 	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching) and not exhausted
-	local draining = sprinting and not air and not held
+	-- Only real running costs stamina: not swimming, climbing, sitting or a ride.
+	local running = state == Enum.HumanoidStateType.Running or state == Enum.HumanoidStateType.RunningNoPhysics
+	local draining = sprinting and running and not air and not held and not player:GetAttribute("Surfing")
 	if draining then
 		lastSpend = now
 	end

@@ -134,7 +134,9 @@ local function step(dt: number)
 	local frac = math.clamp(shownSpeed / full, 0, 1)
 	local fast = active and frac > 0.5
 	local goal = startFov + mode.fovAdd * math.clamp((frac - FOV_FROM) / (1 - FOV_FROM), 0, 1)
-	camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-FOV_EASE * dt))
+	local base = ViewAngle.base()
+	base += (goal - base) * (1 - math.exp(-FOV_EASE * dt))
+	ViewAngle.setBase(base)
 
 	if wind and windEmitter then
 		local look = camera.CFrame
@@ -151,13 +153,8 @@ local function step(dt: number)
 		p.Volume = cue.volume * AudioMix.BUSES[cue.bus] * gain * frac
 	end
 
-	if
-		not active
-		and shownSpeed < 0.5
-		and math.abs(camera.FieldOfView - startFov) < 0.05
-		and math.abs(shownBank) < 0.002
-	then
-		camera.FieldOfView = startFov
+	if not active and shownSpeed < 0.5 and math.abs(base - startFov) < 0.05 and math.abs(shownBank) < 0.002 then
+		ViewAngle.setBase(startFov)
 		teardown()
 	end
 end

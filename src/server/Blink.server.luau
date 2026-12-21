@@ -6,6 +6,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FallDamage = require(script.Parent.Systems.FallDamage)
+
 local TOOL_NAME = "Blink"
 local RANGE = 1000 -- studs from the root part to the clicked point
 local COOLDOWN = 0.1 -- no gameplay cooldown; only stops remote spam (max 10 blinks a second)
@@ -63,4 +65,5 @@ remote.OnServerEvent:Connect(function(player: Player, target: unknown)
 	local look = if facing.Magnitude > 0.01 then facing.Unit else root.CFrame.LookVector
 	character:PivotTo(CFrame.lookAt(stand, stand + look))
 	root.AssemblyLinearVelocity = Vector3.zero
+	FallDamage.forget(player) -- a blink ends the fall; it is not a landing
 end)

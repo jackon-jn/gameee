@@ -14,10 +14,27 @@ local SPEED_IN, SPEED_OUT = 10, 14
 local TURN_SPEED = 15 -- per second
 local FIRST_PERSON = 1.5 -- studs from head to camera; closer than this there is no shoulder
 
+-- Screens that need the mouse, and the child that shows they are open ("" = the screen itself is only there or enabled
+-- while open). ponytail: a list by name; a shared "panel open" flag in Theme would be better once every panel uses it.
+local MENUS = {
+	WorldMap = "",
+	MemoryBook = "",
+	Bag = "",
+	Settings = "",
+	Dialogue = "",
+	Waystones = "",
+	IslandMenu = "",
+	IslandShop = "",
+	ForgeAltar = "",
+	Forge = "Panel",
+	IslandBuild = "Bar",
+}
+
 local player = Players.LocalPlayer
 local ShiftLock = {}
 
 local on = false
+local captured = false -- we hold the mouse in the centre
 local turning = false -- we switched AutoRotate off
 local position, velocity = Vector3.zero, Vector3.zero
 
@@ -31,28 +48,45 @@ local function spring(target: Vector3, dt: number): Vector3
 	return position
 end
 
-local function set(value: boolean)
-	if on == value then
-		return
+local function menuOpen(): boolean
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	if gui then
+		for name, childName in MENUS do
+			local screen = gui:FindFirstChild(name)
+			if screen and screen:IsA("ScreenGui") and screen.Enabled then
+				local child = if childName == "" then nil else screen:FindFirstChild(childName)
+				if childName == "" or (child and child:IsA("GuiObject") and child.Visible) then
+					return true
+				end
+			end
+		end
 	end
-	on = value
-	UserInputService.MouseBehavior = if on then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	return false
 end
 
 -- Turns the body and returns the shoulder offset for the camera.
 function ShiftLock.step(char: Model, hum: Humanoid, root: BasePart, active: boolean, dt: number): Vector3
-	if on and active then
+	if on and active and not menuOpen() then
+		captured = true
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter -- the default camera resets it each frame
+	elseif captured then
+		captured = false
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
+	local state = hum:GetState()
 	-- Moves that steer the body themselves keep it.
 	local turn = on
 		and active
 		and not (hum.Sit or hum.PlatformStand or root.Anchored)
 		and not char:GetAttribute("Crawling")
 		and not char:GetAttribute("Ragdolled")
+		and state ~= Enum.HumanoidStateType.Climbing
+		and state ~= Enum.HumanoidStateType.Swimming
 		and Parkour.state() == nil
 	local camera = workspace.CurrentCamera
-	if turn then
+	if char:GetAttribute("Planted") then
+		turn = false -- a cast holds AutoRotate; ours is settled when it ends
+	elseif turn then
 		turning = true
 		hum.AutoRotate = false
 		local _, yaw = camera.CFrame:ToOrientation()
@@ -82,12 +116,12 @@ function ShiftLock.start()
 	binding.Parent = action
 	action.Parent = context
 	action.Pressed:Connect(function()
-		set(not on)
+		on = not on
 	end)
 	context.Parent = ReplicatedStorage -- same home as Movement's context
 	player.CharacterAdded:Connect(function()
 		turning = false
-		set(false)
+		on = false
 	end)
 end
 
