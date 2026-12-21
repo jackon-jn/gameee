@@ -1,10 +1,10 @@
 # Climb + swim (R6)
 
-Move 3 of the R6 movement set. Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video (truss climb about 196-204 s, swimming about 226-238 s). Every pose is our own code (`AnimSets.climb`, `AnimSets.swim`, driven by `Client.Systems.CharacterAnims`).
+Move 3 of the R6 movement set. Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video (truss climb about 196-204 s, swimming about 226-238 s). The climb plays the climb clip of the "Ultimate R6 Movement System" pack (since 2026-12-22, credit in `docs/CREDITS.md`); the swim is our own code (`AnimSets.swim`). Both are driven by `Client.Systems.CharacterAnims`.
 
 ## Climb
 Start: walking into a ladder or truss (Humanoid state Climbing). The pose fades in over 0.15 s and out over 0.2 s.
-Hands: both arms high and out from the body (about 35 degrees out). They take turns: one near straight up (about 170 degrees), the other down to shoulder height (about 110). Two hand moves per 4 studs climbed, so the hands stop when the climb stops.
+Hands and feet: the pack's climb clip, played by the climb speed, so it stops when the climb stops.
 Hips/chest: body upright, tipped about 4 degrees toward the ladder, rocks about 4 degrees toward the high hand, small bounce on each reach.
 Feet: the leg under the low hand steps up (about 18 degrees mean, 28 each way).
 Head: looks up about 15 degrees.

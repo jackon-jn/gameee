@@ -1,6 +1,6 @@
 # Dash, double-jump flip, crouch + feet on stairs (R6)
 
-Move set 4 of the R6 movement set, first pass (2026-12-21). Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video. Every pose is our own code (`AnimSets.dash`, `flip`, `crouch`, `feetLift`), driven by `Client.Systems.CharacterAnims`. The glide pose was removed on 2026-12-21 together with the glide itself. The gameplay (speeds, stamina, which press does what) belongs to `Movement`; these poses only read what the character is doing. Each move will be tuned again on its own later.
+Move set 4 of the R6 movement set, first pass (2026-12-21). Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video. The crouch and crouch walk play the clips of the "Ultimate R6 Movement System" pack (since 2026-12-22, credit in `docs/CREDITS.md`); the other poses are our own code (`AnimSets.dash`, `flip`, `feetLift`), driven by `Client.Systems.CharacterAnims`. The glide pose was removed on 2026-12-21 together with the glide itself. The gameplay (speeds, stamina, which press does what) belongs to `Movement`; these poses only read what the character is doing. Each move will be tuned again on its own later.
 
 ## Dash (Shift tap)
 Start: the ground speed goes over the sprint speed by more than 8 studs/s (Movement's dash is 72 studs/s for 0.22 s).
@@ -13,8 +13,7 @@ Pose: one forward somersault in 0.5 s around the hips. Legs tuck up in front (95
 
 ## Crouch (C key, R3 on a gamepad)
 Input: InputAction "Crouch" in the `CharacterAnims` InputContext. The client sends `CharacterAnims.Crouch` (boolean, at most 4 a second); the server sets the character attribute `Crouching`, so every player sees it.
-Still: body drops 0.8 studs and leans 18 forward, the legs split front and back 52 degrees from straight down so the feet still reach the floor, arms forward and ready (25, 12 out).
-Moving: the legs swing 40 degrees about that split over a 6-stud cycle, arms swing 18.
+Still and moving: the pack's crouch and crouch walk clips; the crouch walk is played by distance travelled.
 Blend: in over 0.15 s, out over 0.2 s.
 Limit today: Movement does not read `Crouching` yet, so a crouch walk still moves at walk speed and can sprint. Slowing it is a Movement change for its owner.
 
@@ -24,7 +23,6 @@ Each frame a ray under each foot finds the floor. A foot over a higher step lift
 ## Measured in play (2026-12-21)
 - Dash: torso tips about 34 degrees while the speed is 72, back upright within 0.3 s after.
 - Flip: torso turns a full circle in about 0.4 s and comes back upright before the fall; no flip on a hard landing.
-- Crouch: torso drops 0.85 studs. The lowest corner of a tilted foot sinks about 0.5 studs into the floor (the middle of the foot about 0.15).
 - Stairs: walking up, both feet sit on the step tops. Standing across a step edge, the upper foot is exact, the lower foot stops about 0.3 studs above its step.
 
 Not done: prone and crawl (removed by the user), slope slide (needs physics in Movement).

@@ -1,0 +1,157 @@
+--!strict
+-- Plays the keyframed R6 movement clips in Shared.MoveClips (specs: docs/anims/walk-sprint.md, jump-land.md). Pure:
+-- samples a clip at a time or stride phase, mixes poses, and turns a stride toward the move direction. Every pose is a
+-- CFrame in its joint's Part0 space about the joint's pivot (X right, Y up, -Z forward), as in Shared.AnimSets.
+local MoveClips = require(script.Parent.MoveClips)
+
+local MoveAnims = {}
+
+-- A missing part means the clip leaves that part alone. Head is the head's turn in HumanoidRootPart space (not Torso
+-- space), so leaning or turning the body afterwards does not drag the head along.
+export type Pose = {
+	Root: CFrame?,
+	Head: CFrame?,
+	LeftHip: CFrame?,
+	RightHip: CFrame?,
+	LeftShoulder: CFrame?,
+	RightShoulder: CFrame?,
+}
+
+type Track = { times: { number }, poses: { CFrame } }
+type Clip = { length: number, loop: boolean, leftFront: number, tracks: { [string]: Track } }
+
+local KEY = 7 -- numbers per key in MoveClips
+
+local clips: { [string]: Clip } = {}
+for name, raw in MoveClips :: { [string]: any } do
+	local clip: Clip = { length = raw.length, loop = raw.loop, leftFront = raw.leftFront, tracks = {} }
+	for joint, flat in raw.tracks :: { [string]: { number } } do
+		local track: Track = { times = {}, poses = {} }
+		for i = 1, #flat, KEY do
+			local turn = Vector3.new(flat[i + 4], flat[i + 5], flat[i + 6])
+			local rotation = if turn.Magnitude < 1e-5
+				then CFrame.new()
+				else CFrame.fromAxisAngle(turn.Unit, turn.Magnitude)
+			table.insert(track.times, flat[i])
+			table.insert(track.poses, CFrame.new(flat[i + 1], flat[i + 2], flat[i + 3]) * rotation)
+		end
+		clip.tracks[joint] = track
+	end
+	clips[name] = clip
+end
+
+-- Seconds a clip lasts.
+function MoveAnims.length(name: string): number
+	return clips[name].length
+end
+
+local function at(track: Track, t: number): CFrame
+	local times, poses = track.times, track.poses
+	local lo, hi = 1, #times
+	if t <= times[lo] then
+		return poses[lo]
+	elseif t >= times[hi] then
+		return poses[hi]
+	end
+	while hi - lo > 1 do
+		local mid = (lo + hi) // 2
+		if times[mid] <= t then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	return poses[lo]:Lerp(poses[hi], (t - times[lo]) / (times[hi] - times[lo]))
+end
+
+-- Pose of a clip at t seconds: loops wrap, the others hold their first and last pose.
+function MoveAnims.sample(name: string, t: number): Pose
+	local clip = clips[name]
+	if clip.loop then
+		t %= clip.length
+	end
+	local parts: { [string]: CFrame } = {}
+	for joint, track in clip.tracks do
+		parts[joint] = at(track, t)
+	end
+	local neck, root = parts.Neck, parts.Root
+	return {
+		Root = root,
+		Head = if neck
+			then CFrame.new(neck.Position) * (if root then root.Rotation else CFrame.new()) * neck.Rotation
+			else nil,
+		LeftHip = parts.LeftHip,
+		RightHip = parts.RightHip,
+		LeftShoulder = parts.LeftShoulder,
+		RightShoulder = parts.RightShoulder,
+	}
+end
+
+-- Pose of a stride clip at a stride phase (0..1): every stride has its left leg in front at 0.25 and its right leg at
+-- about 0.75, so walk, run and crouch strides blend without the legs crossing. The hips keep only part of the clip's slide
+-- off the body (HIP_SLIDE), so the legs stay attached at the biggest stride.
+local HIP_SLIDE: { [string]: number } = { walk = 0.6, run = 0.6 }
+function MoveAnims.stride(name: string, phase: number): Pose
+	local clip = clips[name]
+	local pose = MoveAnims.sample(name, (phase - 0.25 + clip.leftFront) * clip.length)
+	local cut = (HIP_SLIDE[name] or 1) - 1
+	if cut ~= 0 and pose.LeftHip and pose.RightHip then
+		pose.LeftHip = pose.LeftHip + pose.LeftHip.Position * cut
+		pose.RightHip = pose.RightHip + pose.RightHip.Position * cut
+	end
+	return pose
+end
+
+local PARTS = { "Root", "Head", "LeftHip", "RightHip", "LeftShoulder", "RightShoulder" }
+
+-- over on top of under at weight w (0..1); a part only one of them has comes from that one.
+function MoveAnims.mix(under: Pose, over: Pose, w: number): Pose
+	if w <= 0 then
+		return under
+	end
+	local out: any = {}
+	for _, part in PARTS do
+		local a, b = (under :: any)[part], (over :: any)[part]
+		out[part] = if a and b then (a :: CFrame):Lerp(b, math.min(w, 1)) else a or b
+	end
+	return out
+end
+
+-- Turning a stride toward the move direction, and leaning into it. Radians and studs, from the pack: the torso turns
+-- part of the way, the hips the rest; moving diagonally each turns less. Leans are at full speed for each gait.
+MoveAnims.TURN = { side = 0.698, diagonal = 0.349, hipShift = 0.286 }
+MoveAnims.LEAN = { walk = 0.24, run = 0.19, crouch = 0.15 }
+-- Ours, not the pack's: moving forward, the body leans less (lean, share of LEAN) and both legs swing further forward
+-- (legs, radians), so the front leg lands ahead of the torso instead of the legs trailing behind it.
+MoveAnims.FORWARD = { lean = 0.4, legs = 0.25 }
+
+-- A stride pose moving along (x right, z back: the share of full speed each way), leaning `lean` radians that way.
+function MoveAnims.steer(pose: Pose, x: number, z: number, lean: number): Pose
+	local t = MoveAnims.TURN
+	local flip = if z > 0.1 then -1 else 1 -- moving back, the body turns the other way and the stride plays backwards
+	local turn = x * (t.side - math.abs(z) * t.diagonal) * flip
+	local shift = x * t.hipShift * (1 - math.abs(z) * 0.5) * flip
+	local yaw = CFrame.Angles(0, -turn, 0)
+	local ahead = math.clamp(-z, 0, 1)
+	local pitch = z * lean * (1 - ahead * (1 - MoveAnims.FORWARD.lean))
+	local legs = yaw * CFrame.Angles(ahead * MoveAnims.FORWARD.legs, 0, 0)
+	local out = table.clone(pose)
+	local root = pose.Root or CFrame.new()
+	out.Root = yaw * CFrame.Angles(pitch, 0, -x * lean) * root
+	if pose.LeftHip and pose.RightHip then
+		out.LeftHip = CFrame.new(0, 0, -shift) * legs * pose.LeftHip
+		out.RightHip = CFrame.new(0, 0, shift) * legs * pose.RightHip
+	end
+	return out
+end
+
+-- Landings by the height fallen (studs), as the pack picks them.
+MoveAnims.LAND = { normal = 4, short = 15 }
+
+-- The landing clip for a fall of `drop` studs.
+function MoveAnims.landing(drop: number): string
+	local l = MoveAnims.LAND
+	return if drop <= l.normal then "landNormal" elseif drop <= l.short then "landShort" else "landLong"
+end
+
+return MoveAnims

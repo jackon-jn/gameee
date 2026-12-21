@@ -1,8 +1,11 @@
 --!strict
--- R6 movement poses built in code (specs: docs/anims/walk-sprint.md, jump-land.md, climb-swim.md). Pure functions
--- of phases, blends and velocities; Client.Systems.CharacterAnims writes them into the Motor6D joints each frame.
+-- R6 movement poses built in code: swim, dash, flip, ledge and wall run, plus the shared pose helpers (specs:
+-- docs/anims/climb-swim.md, moves.md, parkour.md). Idle, walk, run, jump, fall, landing, crouch and climb are keyframed
+-- clips in Shared.MoveAnims. Pure functions of phases, blends and velocities; Client.Systems.CharacterAnims writes them
+-- into the Motor6D joints each frame.
 -- Every pose is a CFrame in its joint's Part0 space (Torso, or HumanoidRootPart for the Root), about the joint's pivot;
 -- AnimSets.toTransform turns it into the joint's Transform. Space: X right, Y up, -Z forward.
+local MoveAnims = require(script.Parent.MoveAnims)
 local MovementConfig = require(script.Parent.MovementConfig)
 
 local AnimSets = {}
@@ -10,92 +13,10 @@ local AnimSets = {}
 local TAU = 2 * math.pi
 local rad = math.rad
 
--- Walk and sprint ends of the blend. Degrees and studs. Each limb follows one sine wave of the phase (one cycle = two
--- steps); the right side is the left side half a cycle later, and each arm swings with the opposite leg.
-AnimSets.WALK = {
-	cycleLength = 10, -- studs per cycle at BaseSpeed 16 (0.63 s per cycle at 16 studs/s)
-	leg = { center = -4, swing = 36 }, -- +32 forward, -40 back (the back foot kicks up, seen from behind)
-	arm = { center = 0, swing = 26 },
-	armOut = 3, -- arms hang close to the body (seen from behind)
-	armFlare = 2, -- extra outward swing at both ends of the arm swing
-	twist = 6, -- torso yaw with the stride: the shoulder of the forward arm leads
-	sway = 5, -- body roll toward the standing leg
-	lean = 3,
-	leanRock = 0, -- extra lean (degrees) with each step: most with the legs apart, least as they pass
-	bob = 0.05,
-	armSlide = 0.1, -- studs each arm slides forward and back with its swing, on top of the turn at the shoulder
-	armGap = 0, -- studs each arm stands off the side of the torso
-	legSlide = 0.05, -- studs each leg slides forward and back with its swing
-	legReach = 0.05, -- studs the forward leg lifts and the back leg stretches down (push-off)
-}
-AnimSets.SPRINT = {
-	cycleLength = 13, -- studs per cycle at BaseSpeed 16 (0.56 s per cycle at the 23.2 studs/s sprint)
-	leg = { center = -18, swing = 66 }, -- +48 forward, -84 back (the back leg kicks up near flat, seen from behind)
-	arm = { center = -5, swing = 70 }, -- +65 forward, -75 back: the back arm swings up near shoulder height
-	armOut = 2,
-	armFlare = 1,
-	twist = 8,
-	sway = 11,
-	lean = 24, -- rocks 20 to 28 with each step: the chest drives low toward the ground (user, 2026-12-21)
-	leanRock = 4,
-	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
-	armSlide = 0.6, -- the whole arm travels in front of the body, then behind it, apart from the shoulder
-	armGap = 0, -- arms stay against the torso sides
-	legSlide = 0.3,
-	legReach = 0.3, -- the back leg stretches down and back: it pushes off the ground
-	mult = MovementConfig.SPRINT_MULT, -- sprint speed / BaseSpeed, so the real sprint gets the full sprint pose
-}
+-- Studs per stride cycle (two steps) at BaseSpeed 16. The sprint gives the pack's 0.49 s cycle at full sprint speed.
+AnimSets.STRIDE = { walk = 10, sprint = 11.3, crouch = 8 }
 -- Share of the body lean the legs take back, so the feet stay under the body.
 AnimSets.LEG_LEAN_BACK = 0.7
--- Strafing: legs swing toward the move direction, with this share of the swing when moving straight sideways.
-AnimSets.SIDE_SWING = 0.6
--- Arms keep at least this share of their swing when strafing (they swing front-back only).
-AnimSets.ARM_MIN = 0.35
-
--- Standing still: slow breathing. The chest rises, the arms drift out and a little forward, the body rocks gently.
-AnimSets.IDLE = {
-	period = 3.4, -- seconds per breath
-	rise = 0.04, -- studs the body rises on the in-breath
-	armOut = 4, -- arms rest this far out from the body
-	armBreath = 3, -- extra outward drift on the in-breath
-	armSwing = 2, -- forward drift on the in-breath
-	rock = 1, -- degrees of slow side rock (one rock per two breaths)
-	stance = 2, -- degrees each leg turns out, feet a little apart
-}
-
--- In the air: one leg leading, set by which leg was forward at take-off. Standing jumps raise that knee high and spread
--- the arms near level for balance; running jumps pull the legs in under the body and keep the arms front and back.
--- The body stays near upright in the air; the big forward dip comes on landing.
--- Each pair is { standing, running } at the top of the jump and while falling. Degrees.
-AnimSets.AIR = {
-	lead = { rise = { 45, 22 }, fall = { 35, 28 } }, -- leading leg forward
-	trail = { rise = { -8, -10 }, fall = { -4, -14 } }, -- other leg back
-	legOut = 4,
-	armOut = { rise = { 70, 16 }, fall = { 78, 24 } },
-	leadArm = { 10, 50 }, -- arm opposite the leading leg, forward
-	trailArm = { 10, -35 },
-	lean = { rise = { 0, 4 }, fall = { 2, 10 } },
-	fallSpeed = 40, -- studs/s of vertical speed across which rise turns into fall (centred on 0)
-}
--- Landing: a short dip forward, arms thrown out, legs split; strength 0..1 from the fall speed, eased by a spring.
-AnimSets.LAND = {
-	minSpeed = 12, -- studs/s falling below which a touchdown shows no landing
-	fullSpeed = 50, -- studs/s falling for a full landing
-	omega = 7, -- spring rate; peak about 0.14 s after touchdown, gone after about 0.6 s
-	lean = { 12, 38 }, -- { standing, running }
-	armOut = { 30, 14 },
-	armForward = 20,
-	split = { 14, 30 },
-}
-
--- Tilt into turns and strafes, and tip on start and stop. Degrees per stud/s^2 and per stud/s.
-AnimSets.TILT = {
-	accelLean = 0.08,
-	accelRoll = 0.08,
-	strafeRoll = 6, -- degrees of roll at BaseSpeed sideways
-	maxLeanExtra = 8,
-	maxRoll = 12,
-}
 -- Head follows the camera within these limits; past fadeFrom degrees of yaw (camera in front) it eases back ahead.
 AnimSets.HEAD = { yaw = 70, pitch = 40, fadeFrom = 120, fadeTo = 150 }
 
@@ -120,17 +41,12 @@ function AnimSets.sprintWeight(speed: number, base: number): number
 	if base <= 0 then
 		return 0
 	end
-	return clamp01((speed / base - 1) / (AnimSets.SPRINT.mult - 1))
+	return clamp01((speed / base - 1) / (MovementConfig.SPRINT_MULT - 1))
 end
 
 -- Studs per stride cycle; cadence stays the same at any BaseSpeed.
 function AnimSets.cycleLength(sprint: number, base: number): number
-	return lerp(AnimSets.WALK.cycleLength, AnimSets.SPRINT.cycleLength, sprint) * math.max(base, 1) / 16
-end
-
--- Axis a leg swings about so the foot moves toward dir (unit, horizontal, Torso space). Forward gives +X.
-function AnimSets.legAxis(dir: Vector3): Vector3
-	return Vector3.new(-dir.Z, 0, dir.X)
+	return lerp(AnimSets.STRIDE.walk, AnimSets.STRIDE.sprint, sprint) * math.max(base, 1) / 16
 end
 
 export type Limbs = {
@@ -139,183 +55,6 @@ export type Limbs = {
 	LeftShoulder: CFrame,
 	RightShoulder: CFrame,
 }
-
--- Arm and leg poses at phase (0..1) and sprint blend (0..1), moving along dir (unit, horizontal, Torso space).
-function AnimSets.limbs(phase: number, sprint: number, dir: Vector3): Limbs
-	local w, s = AnimSets.WALK, AnimSets.SPRINT
-	local wave = math.sin(TAU * phase)
-	local forward = -dir.Z
-	local legScale = lerp(AnimSets.SIDE_SWING, 1, math.abs(forward))
-	local legCenter, legSwing = lerp(w.leg.center, s.leg.center, sprint), lerp(w.leg.swing, s.leg.swing, sprint)
-	local armCenter, armSwing = lerp(w.arm.center, s.arm.center, sprint), lerp(w.arm.swing, s.arm.swing, sprint)
-	local armScale = (if forward < 0 then -1 else 1) * math.max(math.abs(forward), AnimSets.ARM_MIN)
-	local out = rad(lerp(w.armOut, s.armOut, sprint))
-	local flare = rad(lerp(w.armFlare, s.armFlare, sprint)) * (0.5 - 0.5 * math.cos(2 * TAU * phase))
-	-- Legs undo the torso twist so the feet keep pointing along the move direction.
-	local back = CFrame.Angles(0, rad(-AnimSets.twist(phase, sprint)), 0)
-		* CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lerp(w.lean, s.lean, sprint)), 0, 0)
-	local axis = AnimSets.legAxis(dir)
-
-	local armSlide, armGap = lerp(w.armSlide, s.armSlide, sprint), lerp(w.armGap, s.armGap, sprint)
-	local legSlide, legReach = lerp(w.legSlide, s.legSlide, sprint), lerp(w.legReach, s.legReach, sprint)
-	-- Limbs also move apart from their joints: arms and legs slide along the move with their swing, the arms stand off
-	-- the torso, the forward leg lifts and the back leg stretches down, so the swings read bigger than R6 joints allow.
-	local function leg(side: number): CFrame
-		local forwardness = wave * side -- 1 with this leg fully forward, -1 fully back
-		local slide = dir * (legSlide * forwardness * legScale) + Vector3.new(0, legReach * forwardness, 0)
-		return CFrame.new(slide)
-			* back
-			* CFrame.fromAxisAngle(axis, rad((legCenter + legSwing * wave * side) * legScale))
-	end
-	local function arm(side: number, abduct: number): CFrame
-		local forwardness = -wave * side * armScale -- 1 with this arm fully forward
-		local offset = Vector3.new(armGap * math.sign(abduct), 0, -armSlide * forwardness)
-		return CFrame.new(offset) * CFrame.Angles(rad((armCenter - armSwing * wave * side) * armScale), 0, abduct)
-	end
-	return {
-		LeftHip = leg(1),
-		RightHip = leg(-1),
-		LeftShoulder = arm(1, -(out + flare)),
-		RightShoulder = arm(-1, out + flare),
-	}
-end
-
--- Idle pose at time t (seconds): limbs, body rise (studs, >= 0) and body roll (degrees). Smooth and looping.
-function AnimSets.idle(t: number): (Limbs, number, number)
-	local c = AnimSets.IDLE
-	local breath = 0.5 - 0.5 * math.cos(TAU * t / c.period) -- 0 out, 1 in
-	local out = rad(c.armOut + c.armBreath * breath)
-	local fwd = rad(c.armSwing * breath)
-	local stance = rad(c.stance)
-	return {
-		LeftHip = CFrame.Angles(0, 0, -stance),
-		RightHip = CFrame.Angles(0, 0, stance),
-		LeftShoulder = CFrame.Angles(fwd, 0, -out),
-		RightShoulder = CFrame.Angles(fwd, 0, out),
-	},
-		c.rise * breath,
-		c.rock * math.sin(TAU * t / (2 * c.period))
-end
-
--- Air pose from vertical speed vy (studs/s, > 0 = rising), run 0..1 (horizontal speed share) and lead (1 = left leg
--- forward, -1 = right): limbs and body lean (degrees forward).
-function AnimSets.air(vy: number, run: number, lead: number): (Limbs, number)
-	local c = AnimSets.AIR
-	local f = clamp01(0.5 - vy / c.fallSpeed)
-	local function pick(p: { rise: { number }, fall: { number } }): number
-		return lerp(lerp(p.rise[1], p.rise[2], run), lerp(p.fall[1], p.fall[2], run), f)
-	end
-	local lean = pick(c.lean)
-	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lean), 0, 0)
-	local leadLeg, trailLeg = pick(c.lead), pick(c.trail)
-	local out = rad(pick(c.armOut))
-	local leadArm, trailArm = lerp(c.leadArm[1], c.leadArm[2], run), lerp(c.trailArm[1], c.trailArm[2], run)
-	local legOut = rad(c.legOut)
-	local left = lead > 0
-	return {
-		LeftHip = back * CFrame.Angles(rad(if left then leadLeg else trailLeg), 0, -legOut),
-		RightHip = back * CFrame.Angles(rad(if left then trailLeg else leadLeg), 0, legOut),
-		LeftShoulder = CFrame.Angles(rad(if left then trailArm else leadArm), 0, -out),
-		RightShoulder = CFrame.Angles(rad(if left then leadArm else trailArm), 0, out),
-	},
-		lean
-end
-
--- Landing strength (0..1) for a touchdown at fall speed (studs/s, > 0 = down).
-function AnimSets.landStrength(fallSpeed: number): number
-	local c = AnimSets.LAND
-	if fallSpeed < c.minSpeed then
-		return 0
-	end
-	return clamp01(0.3 + 0.7 * (fallSpeed - c.minSpeed) / (c.fullSpeed - c.minSpeed))
-end
-
--- Landing offsets at strength k (0..1, the spring's value): limb rotations to put in front of the current pose, and
--- extra body lean (degrees forward). The leading leg reaches forward, the other back, so the feet stay apart.
-function AnimSets.land(k: number, run: number, lead: number): (Limbs, number)
-	local c = AnimSets.LAND
-	local lean = lerp(c.lean[1], c.lean[2], run) * k
-	local out = rad(lerp(c.armOut[1], c.armOut[2], run) * k)
-	local fwd = rad(c.armForward * k)
-	local split = lerp(c.split[1], c.split[2], run) * k
-	local back = AnimSets.LEG_LEAN_BACK * lean
-	local left = lead > 0
-	return {
-		LeftHip = CFrame.Angles(rad(back + (if left then split else -split)), 0, 0),
-		RightHip = CFrame.Angles(rad(back + (if left then -split else split)), 0, 0),
-		LeftShoulder = CFrame.Angles(fwd, 0, -out),
-		RightShoulder = CFrame.Angles(fwd, 0, out),
-	},
-		lean
-end
-
--- Torso yaw (degrees, > 0 = left) at phase: the shoulder of the forward arm leads.
-function AnimSets.twist(phase: number, sprint: number): number
-	return lerp(AnimSets.WALK.twist, AnimSets.SPRINT.twist, sprint) * math.sin(TAU * phase)
-end
-
--- Body roll (degrees, > 0 = right) at phase: toward the standing leg, once per step.
-function AnimSets.sway(phase: number, sprint: number): number
-	return lerp(AnimSets.WALK.sway, AnimSets.SPRINT.sway, sprint) * math.cos(TAU * phase)
-end
-
--- Bounce height (studs, <= 0) at phase: lowest twice per cycle, when the legs pass each other.
-function AnimSets.bob(phase: number, sprint: number): number
-	local amp = lerp(AnimSets.WALK.bob, AnimSets.SPRINT.bob, sprint)
-	return -amp * (0.5 + 0.5 * math.cos(2 * TAU * phase))
-end
-
--- Body lean (degrees forward) from moving, before the start/stop tip.
-function AnimSets.baseLean(move: number, sprint: number): number
-	return move * lerp(AnimSets.WALK.lean, AnimSets.SPRINT.lean, sprint)
-end
-
--- Lean change (degrees) with the stride: most with the legs apart, least as they pass (two rocks per cycle).
-function AnimSets.leanRock(phase: number, sprint: number): number
-	return -lerp(AnimSets.WALK.leanRock, AnimSets.SPRINT.leanRock, sprint) * math.cos(2 * TAU * phase)
-end
-
--- Extra lean and roll targets (degrees) from root-local acceleration and sideways speed. Roll > 0 tips right.
-function AnimSets.tilt(accelForward: number, accelRight: number, velRight: number, base: number): (number, number)
-	local t = AnimSets.TILT
-	local lean = math.clamp(accelForward * t.accelLean, -t.maxLeanExtra, t.maxLeanExtra)
-	local side = if base > 0 then velRight / base else 0
-	local roll = math.clamp(accelRight * t.accelRoll + side * t.strafeRoll, -t.maxRoll, t.maxRoll)
-	return lean, roll
-end
-
--- Climbing a ladder or truss (facing it): hands reach high in turn, one arm near straight up while the other comes
--- down to about head height, both a little out from the body; the leg under the low hand steps up. The body rocks a
--- little toward the high hand. One cycle = two hand moves, driven by the height climbed. Degrees and studs.
-AnimSets.CLIMB = {
-	cycle = 4, -- studs climbed per full cycle
-	arm = 140, -- mean arm angle up from hanging
-	armSwing = 30, -- each arm swings this far above and below the mean
-	armOut = 35,
-	leg = 18, -- mean leg angle forward, toward the ladder
-	legSwing = 28,
-	legOut = 4,
-	lean = 4, -- body toward the ladder
-	roll = 4,
-	bob = 0.08,
-	look = 15, -- head looks up
-}
-
--- Climbing pose at a cycle phase: limbs, Root pose, Neck pose.
-function AnimSets.climb(phase: number): (Limbs, CFrame, CFrame)
-	local c = AnimSets.CLIMB
-	local w = math.sin(TAU * phase)
-	local out, legOut = rad(c.armOut), rad(c.legOut)
-	local root = AnimSets.root(c.lean, c.roll * w, c.bob * math.abs(w))
-	return {
-		LeftShoulder = CFrame.Angles(rad(c.arm + c.armSwing * w), 0, -out),
-		RightShoulder = CFrame.Angles(rad(c.arm - c.armSwing * w), 0, out),
-		LeftHip = CFrame.Angles(rad(c.leg - c.legSwing * w), 0, -legOut),
-		RightHip = CFrame.Angles(rad(c.leg + c.legSwing * w), 0, legOut),
-	},
-		root,
-		AnimSets.neck(root, 0, c.look)
-end
 
 -- Swimming. Still in the water: treading, body near upright, arms out to the sides sculling front and back, legs
 -- kicking in turn. Moving: the Humanoid itself turns the HumanoidRootPart so its up points along the swim (level for a
@@ -444,56 +183,21 @@ function AnimSets.ledge(up: number, inward: number): (Limbs, number, number)
 		c.lean * math.sin(math.pi * up * 0.5 + math.pi * 0.5 * inward)
 end
 
--- Wall run: the sprint stride with the body tilted off the wall (feet toward it, head away), not flat on the wall.
+-- Wall run: the run clip's stride with the body tilted off the wall (feet toward it, head away), not flat on the wall.
 AnimSets.WALLRUN = { tilt = 30, lean = 12 }
 
 -- Wall run at stride phase `phase` with the wall on `side` (1 right, -1 left): limbs, lean and roll.
 function AnimSets.wallRun(phase: number, side: number): (Limbs, number, number)
 	local c = AnimSets.WALLRUN
-	return AnimSets.limbs(phase, 1, Vector3.new(0, 0, -1)), c.lean, -side * c.tilt
-end
-
--- Crouch (C): the body drops and leans forward, legs apart front and back. Moving, the legs swing in short low steps.
--- R6 legs cannot bend, so each leg slides up into the hip by as much as it would sink below the floor: the feet stay
--- on the ground at every angle. Degrees and studs.
-AnimSets.CROUCH = {
-	drop = 0.8, -- body lowered
-	lean = 18,
-	stance = 52, -- each leg's angle from straight down when still (2 * cos(52) = 2 - 0.77: the feet just touch)
-	swing = 40, -- legs swing about the stance angle while moving
-	arms = 25, -- arms forward, ready
-	armOut = 12,
-	armSwing = 18,
-	cycleLength = 6, -- studs per cycle
-	blendIn = 0.15,
-	blendOut = 0.2,
-}
-
--- Lift (studs, >= 0) a straight R6 leg (2 studs) at angle deg from down needs so its foot stays on a floor drop
--- studs higher than the standing height.
-function AnimSets.footLift(deg: number, drop: number): number
-	return math.max(0, drop - (2 - 2 * math.cos(rad(deg))))
-end
-
--- Crouch pose at a stride phase and move blend (0 still, 1 walking): limbs, body lean (degrees), drop (studs).
-function AnimSets.crouch(phase: number, move: number): (Limbs, number, number)
-	local c = AnimSets.CROUCH
-	local wave = math.sin(TAU * phase) * clamp01(move)
-	local still = 1 - clamp01(move)
-	local back = AnimSets.LEG_LEAN_BACK * c.lean
-	local function leg(side: number): CFrame
-		local a = c.stance * side * still + c.swing * wave * side
-		return CFrame.new(0, AnimSets.footLift(a, c.drop), 0) * CFrame.Angles(rad(back + a), 0, 0)
-	end
-	local out = rad(c.armOut)
+	local run = MoveAnims.stride("run", phase)
 	return {
-		LeftHip = leg(1),
-		RightHip = leg(-1),
-		LeftShoulder = CFrame.Angles(rad(c.arms - c.armSwing * wave), 0, -out),
-		RightShoulder = CFrame.Angles(rad(c.arms + c.armSwing * wave), 0, out),
+		LeftHip = run.LeftHip :: CFrame,
+		RightHip = run.RightHip :: CFrame,
+		LeftShoulder = run.LeftShoulder :: CFrame,
+		RightShoulder = run.RightShoulder :: CFrame,
 	},
 		c.lean,
-		-c.drop
+		-side * c.tilt
 end
 
 -- Feet on steps and slopes: a standing leg over higher ground slides up into the hip (a lower one hangs down a little)
