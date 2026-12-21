@@ -754,6 +754,7 @@ function sections.Flicker(): string
 			l:IsA("PointLight")
 			and l.Parent
 			and (l.Parent.Name == "BrazierFlame" or l.Parent.Name == "HearthFire")
+			and l.Name ~= "FillLight" -- WorldHearth's wide fill stays steady; only the core flickers
 			and not CS:HasTag(l, "TorchFlicker")
 		then
 			CS:AddTag(l, "TorchFlicker")

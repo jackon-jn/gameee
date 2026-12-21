@@ -22,7 +22,7 @@ Status: spec only. No mesh in this list is built or uploaded yet (owner's choice
 | Gothic arch / doorway | Hub, Noctis | 1,500-4,000 | trim sheet | Default | Pointed arch silhouette reads from 30 studs |
 | Buttress | Noctis | 800-2,000 | trim sheet | Hull | |
 | Ruined wall end (broken top) | Meadows | 800-2,500 | trim sheet + moss tint via `SurfaceAppearance.Color` | Hull | Three variants by rotation, not by new meshes |
-| Brazier (bowl + stand) | All | 600-1,500 | 512 iron | Box | Fire is a ParticleEmitter + one PointLight (Shadows off, Range 12-20); tag `TorchFlicker` |
+| Brazier (bowl + stand) | All | 600-1,500 | 512 iron | Box | Fire is the cel flame (`MapBuilder/Hearth.flame`) + a two-layer light: a PointLight core tagged `TorchFlicker` and a wide dim `FillLight` (both Shadows off; ranges from `VisualDirection.FILL_LIGHT`) |
 | Lamp post | Noctis | 300-800 | 256 iron | Box | Glass is a separate small part with the `NightGlow` tag |
 | Dead tree (3 variants) | Crimson Mire, Noctis | 1,500-4,000 | 512 bark | Hull (trunk only) | Bare branches are geometry; no leaf cards |
 | Gargoyle | Volcanic, Noctis | 3,000-8,000 | 1024 hero | Box | Pivot at the base; sits on wall caps |
