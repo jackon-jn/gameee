@@ -12,6 +12,7 @@
 /src/shared/MoveAnims.luau @omivie
 /src/shared/MoveAnims.spec.luau @omivie
 /src/shared/MoveClips.luau @omivie
+/src/shared/FistClips.luau @omivie
 /scripts/move_clips.luau @omivie
 /src/client/Systems/Parkour/ @omivie
 /src/client/Systems/Crosshair/ @omivie

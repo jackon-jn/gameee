@@ -682,66 +682,6 @@ local DESIGN = {
 			},
 		},
 	},
-	-- Fists: arm angles set directly ({pitch, out, roll, wrist}); both arms guard, the stride swings them.
-	Fists = {
-		hold = {
-			idle = { arm = { 50, -15, 0, 0 }, left = { 55, -15, 0 }, st = 10, twist = -8 },
-			run = { arm = { -5, 6, 0, 0 }, left = { -5, 6, 0 } },
-			swing = 35,
-			leftFree = false,
-		},
-		combo = {
-			{ -- 1 left jab
-				trail = { 0.03, 0.12 },
-				keys = {
-					HOLD,
-					{ t = 0.07, arm = { 45, -12, 0, 0 }, left = { 95, -12, 0 }, lean = 4, twist = -18, st = 14 },
-					{ t = 0.13, arm = { 45, -12, 0, 0 }, left = { 92, -12, 0 }, lean = 4, twist = -16, st = 14 },
-					{ t = 0.28, hold = true },
-				},
-			},
-			{ -- 2 right cross
-				trail = { 0.03, 0.12 },
-				keys = {
-					HOLD,
-					{ t = 0.07, arm = { 95, -14, 0, 0 }, left = { 45, -12, 0 }, lean = 6, twist = 22, st = 16 },
-					{ t = 0.13, arm = { 92, -14, 0, 0 }, left = { 45, -12, 0 }, lean = 6, twist = 20, st = 16 },
-					{ t = 0.28, hold = true },
-				},
-			},
-			{ -- 3 left hook
-				trail = { 0.02, 0.13 },
-				keys = {
-					HOLD,
-					{ t = 0.03, arm = { 50, -15, 0, 0 }, left = { 80, 35, 0 }, lean = 3, twist = 12, st = 12 },
-					{ t = 0.07, arm = { 45, -12, 0, 0 }, left = { 90, -25, 0 }, lean = 6, twist = -26, st = 14 },
-					{ t = 0.14, arm = { 45, -12, 0, 0 }, left = { 85, -30, 0 }, lean = 6, twist = -28, st = 14 },
-					{ t = 0.3, hold = true },
-				},
-			},
-			{ -- 4 right uppercut
-				trail = { 0.04, 0.15 },
-				keys = {
-					HOLD,
-					{ t = 0.04, arm = { 20, -10, 0, 0 }, left = { 55, -15, 0 }, lean = 10, twist = 10, st = 10 },
-					{ t = 0.08, arm = { 150, -15, 0, 0 }, left = { 45, -12, 0 }, lean = -6, twist = 16, st = 14 },
-					{ t = 0.17, arm = { 142, -10, 0, 0 }, left = { 45, -12, 0 }, lean = -5, twist = 14, st = 14 },
-					{ t = 0.33, hold = true },
-				},
-			},
-			{ -- 5 finisher: both palms drive forward
-				trail = { 0.12, 0.26 },
-				keys = {
-					HOLD,
-					{ t = 0.1, arm = { 15, 18, 0, 0 }, left = { 15, 18, 0 }, lean = -4, twist = 0, st = 12 },
-					{ t = 0.18, arm = { 95, -8, 0, 0 }, left = { 95, -8, 0 }, lean = 14, twist = 0, st = 28 },
-					{ t = 0.3, arm = { 93, -8, 0, 0 }, left = { 93, -8, 0 }, lean = 13, twist = 0, st = 26 },
-					{ t = 0.5, hold = true },
-				},
-			},
-		},
-		skill = nil, -- filled below: the rush is a row of alternating blows
-	},
 	-- Book: the tome floats by the right shoulder (Combat moves it); the hands cast.
 	Book = {
 		hold = {
@@ -800,22 +740,5 @@ local DESIGN = {
 		},
 	},
 }
-
--- Fists E rush: six blows (windup 0.12, then one every 0.7 / 6 s), alternating hands, then a two-palm push.
-local rush = { HOLD }
-for i = 0, 5 do
-	local t = 0.12 + i * 0.7 / 6
-	local right = i % 2 == 0
-	local out = if right
-		then { arm = { 95, -12, 0, 0 }, left = { 40, -10, 0 } }
-		else { arm = { 40, -10, 0, 0 }, left = { 95, -12, 0 } }
-	table.insert(rush, { t = t, arm = out.arm, left = out.left, lean = 8, twist = if right then 16 else -16, st = 18 })
-	table.insert(rush, { t = t + 0.06, arm = { 55, -12, 0, 0 }, left = { 55, -12, 0 }, lean = 7, twist = 0, st = 18 })
-end
-table.insert(rush, { t = 0.78, arm = { 15, 18, 0, 0 }, left = { 15, 18, 0 }, lean = -2, twist = 0, st = 14 })
-table.insert(rush, { t = 0.85, arm = { 95, -8, 0, 0 }, left = { 95, -8, 0 }, lean = 14, twist = 0, st = 28 })
-table.insert(rush, { t = 0.97, arm = { 93, -8, 0, 0 }, left = { 93, -8, 0 }, lean = 13, twist = 0, st = 26 })
-table.insert(rush, { t = 1.17, hold = true })
-DESIGN.Fists.skill = { trail = { 0.1, 0.96 }, keys = rush }
 
 return DESIGN

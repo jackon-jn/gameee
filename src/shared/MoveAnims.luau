@@ -1,7 +1,9 @@
 --!strict
--- Plays the keyframed R6 movement clips in Shared.MoveClips (specs: docs/anims/walk-sprint.md, jump-land.md). Pure:
+-- Plays the keyframed R6 clips in Shared.MoveClips and Shared.FistClips (specs: docs/anims/walk-sprint.md, jump-land.md,
+-- fists.md). Pure:
 -- samples a clip at a time or stride phase, mixes poses, and turns a stride toward the move direction. Every pose is a
 -- CFrame in its joint's Part0 space about the joint's pivot (X right, Y up, -Z forward), as in Shared.AnimSets.
+local FistClips = require(script.Parent.FistClips)
 local MoveClips = require(script.Parent.MoveClips)
 
 local MoveAnims = {}
@@ -23,7 +25,7 @@ type Clip = { length: number, loop: boolean, leftFront: number, tracks: { [strin
 local KEY = 7 -- numbers per key in MoveClips
 
 local clips: { [string]: Clip } = {}
-for name, raw in MoveClips :: { [string]: any } do
+local function load(name: string, raw: any)
 	local clip: Clip = { length = raw.length, loop = raw.loop, leftFront = raw.leftFront, tracks = {} }
 	for joint, flat in raw.tracks :: { [string]: { number } } do
 		local track: Track = { times = {}, poses = {} }
@@ -38,6 +40,11 @@ for name, raw in MoveClips :: { [string]: any } do
 		clip.tracks[joint] = track
 	end
 	clips[name] = clip
+end
+for _, file in { MoveClips :: any, FistClips :: any } do
+	for name, raw in file :: { [string]: any } do
+		load(name, raw)
+	end
 end
 
 -- Seconds a clip lasts.
@@ -90,7 +97,7 @@ end
 -- Pose of a stride clip at a stride phase (0..1): every stride has its left leg in front at 0.25 and its right leg at
 -- about 0.75, so walk, run and crouch strides blend without the legs crossing. The hips keep only part of the clip's slide
 -- off the body (HIP_SLIDE), so the legs stay attached at the biggest stride.
-local HIP_SLIDE: { [string]: number } = { walk = 0.6, run = 0.6 }
+local HIP_SLIDE: { [string]: number } = { walk = 0.6, run = 0.6, fistWalk = 0.6, fistRun = 0.6 }
 function MoveAnims.stride(name: string, phase: number): Pose
 	local clip = clips[name]
 	local pose = MoveAnims.sample(name, (phase - 0.25 + clip.leftFront) * clip.length)

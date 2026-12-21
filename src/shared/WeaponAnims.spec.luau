@@ -5,7 +5,7 @@
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local Weapons = require(script.Parent.Weapons)
 
-local BLADE = { Sword = 3.6, Staff = 3, Book = 0, Spear = 4.5, Greatsword = 4.5, Fists = 0 }
+local BLADE = { Sword = 3.6, Staff = 3, Book = 0, Spear = 4.5, Greatsword = 4.5 }
 
 local function same(a: { number }, b: { number }, from: number): boolean
 	for i = 1, WeaponAnims.CHANNELS do
@@ -17,6 +17,9 @@ local function same(a: { number }, b: { number }, from: number): boolean
 end
 
 return function()
+	for _, name in Weapons.ORDER do
+		assert(WeaponAnims.SETS[name] or Weapons.DATA[name].bare, `{name}: has poses`)
+	end
 	for name, set in WeaponAnims.SETS do
 		local data = Weapons.DATA[name]
 		assert(data, `{name}: has weapon data`)
