@@ -14,3 +14,15 @@ Chain: from walk / into sprint, jump, dash; momentum kept by the Humanoid, the c
 Feel extras: none (no hitstop, no shake, no sound, no VFX).
 Model: default R15 StarterCharacter.
 Timing: about 0.7 s per stride cycle (two steps), in place (no root travel), looped.
+
+## How it is built (2026-12-21)
+The clip (`SETS.Default.run`) only tells the client that the character is running and sets the blend weight. Every
+joint is posed in code from one smooth cycle, `AnimSets.runPose(phase)`, written in `RunService.PreSimulation` by
+`Client.Systems.CharacterAnims`:
+- The phase moves with distance run (`RUN.cycleLength` = 18 studs per two steps), so the cadence follows the real speed.
+- Every joint is a sine wave of that phase, so nothing stops mid-swing; each joint turns around only at the ends of
+  its swing (spec checks this). Right side = left side half a cycle later, so both sides look the same.
+- Left arm swings with the right leg. Arm about 22 forward and 64 back (hand ends behind the body), elbow 77 to 94.
+- Thigh 37 back to 47 forward, knee folds to 105 just after the thigh passes under the body (rear heel kicks up).
+- Wrists straight (hands stay in line with the forearms). Head held level, facing ahead.
+- Small hip/chest counter-twist and a 0.06-stud bob, lowest when the legs pass each other.

@@ -1,8 +1,8 @@
 --!strict
 -- Puts the player's animation set (Shared.AnimSets) into the default Animate script of each new character, so the
 -- built-in walk/run/jump logic plays our clips. The set name comes from the player attribute AnimSet (none = Default).
--- Each frame it also matches the run clip's cadence to the real ground speed, and while running drives the arms from
--- the opposite hip (Shared.AnimSets.runArm), lengthens the stride (runLeg) and keeps the head level, facing ahead.
+-- Each frame it also matches the run clip's cadence to the real ground speed, and while running poses every joint from
+-- the smooth run cycle (Shared.AnimSets.runPose) and keeps the head level, facing ahead.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
 
 -- Share of the head's tilt and turn the neck takes back out while running (1 = head fully level, facing ahead).
-local HEAD_STEADY = 0.9
+local HEAD_STEADY = 1
 
 local JOINTS = {
 	"Root",
@@ -26,6 +26,8 @@ local JOINTS = {
 	"RightHip",
 	"LeftKnee",
 	"RightKnee",
+	"LeftAnkle",
+	"RightAnkle",
 }
 
 local player = Players.LocalPlayer
@@ -76,42 +78,11 @@ local function apply(char: Model)
 	end
 end
 
--- Adds delta degrees of pitch to a joint, keeping its other rotation (CFrame.Angles applies X first).
-local function addPitch(joint: AnimationConstraint, delta: number)
-	joint.Transform = CFrame.Angles(math.rad(delta), 0, 0) * joint.Transform
-end
+-- Stride phase of the run cycle (0..1); it advances with distance run, so the cadence follows the ground speed.
+local runPhase = 0
 
-local function pitchOf(joint: AnimationConstraint): number
-	return math.deg((joint.Transform:ToEulerAnglesXYZ()))
-end
-
--- Widens one leg's stride (Shared.AnimSets.runLeg), blended by weight.
-local function strideLeg(hip: AnimationConstraint, knee: AnimationConstraint, weight: number)
-	local hipPitch, kneePitch = pitchOf(hip), pitchOf(knee)
-	local newHip, newKnee = AnimSets.runLeg(hipPitch, kneePitch)
-	addPitch(hip, (newHip - hipPitch) * weight)
-	addPitch(knee, (newKnee - kneePitch) * weight)
-end
-
--- Overwrites one arm's shoulder and elbow from the opposite hip, and holds the wrist straight (the clip lets the hand
--- flop); out is +1 for the right arm, -1 for the left.
-local function swingArm(
-	shoulder: AnimationConstraint,
-	elbow: AnimationConstraint,
-	wrist: AnimationConstraint,
-	hip: AnimationConstraint,
-	out: number,
-	weight: number
-)
-	local pitch, bend = AnimSets.runArm(pitchOf(hip))
-	local arm = CFrame.Angles(math.rad(pitch), 0, math.rad(AnimSets.RUN_ARMS.outward * out))
-	shoulder.Transform = shoulder.Transform:Lerp(arm + shoulder.Transform.Position, weight)
-	elbow.Transform = elbow.Transform:Lerp(CFrame.Angles(math.rad(bend), 0, 0) + elbow.Transform.Position, weight)
-	wrist.Transform = wrist.Transform:Lerp(CFrame.new(wrist.Transform.Position), weight)
-end
-
--- Runs each frame for the local character: speed-matched playback, then run arms, a longer stride and the steady head.
-local function step()
+-- Runs each frame for the local character: speed-matched playback, then the run pose and the steady head.
+local function step(dt: number)
 	local char = player.Character
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
@@ -120,7 +91,7 @@ local function step()
 		return
 	end
 	local flat = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
-	local runWeight, runId = 0, nil
+	local runWeight = 0
 	for _, track in animator:GetPlayingAnimationTracks() do
 		local id = idOf(track)
 		local rate = id and AnimSets.playRate(id, flat.Magnitude)
@@ -128,9 +99,7 @@ local function step()
 			if math.abs(track.Speed - rate) > 0.01 then
 				track:AdjustSpeed(rate)
 			end
-			if track.WeightCurrent > runWeight then
-				runWeight, runId = track.WeightCurrent, id
-			end
+			runWeight = math.max(runWeight, track.WeightCurrent)
 		end
 	end
 	if runWeight <= 0 then
@@ -140,17 +109,18 @@ local function step()
 	if not j then
 		return
 	end
-	-- Body: take out the clip's constant turn so both sides look the same.
-	local yaw = runId and AnimSets.ROOT_YAW[runId]
-	if yaw then
-		j.Root.Transform = CFrame.Angles(0, math.rad(-yaw * runWeight), 0) * j.Root.Transform
+	runPhase = (runPhase + dt * flat.Magnitude / AnimSets.RUN.cycleLength) % 1
+	local pose, bob = AnimSets.runPose(runPhase)
+	for name, a in pose do
+		local joint = j[name]
+		local target = CFrame.Angles(math.rad(a.x), math.rad(a.y), math.rad(a.z))
+		if name == "Root" then
+			target += Vector3.new(0, bob, 0)
+		else
+			target += joint.Transform.Position
+		end
+		joint.Transform = joint.Transform:Lerp(target, runWeight)
 	end
-	-- Arms: each shoulder swings with the opposite hip, in line with the shoulder; elbow stays bent.
-	swingArm(j.LeftShoulder, j.LeftElbow, j.LeftWrist, j.RightHip, -1, runWeight)
-	swingArm(j.RightShoulder, j.RightElbow, j.RightWrist, j.LeftHip, 1, runWeight)
-	-- Legs after the arms: the arms read the clip's own hip pitch.
-	strideLeg(j.LeftHip, j.LeftKnee, runWeight)
-	strideLeg(j.RightHip, j.RightKnee, runWeight)
 	-- Head: faces straight ahead, chin up, whatever the hips and chest do.
 	local body = (j.Root.Transform * j.Waist.Transform).Rotation
 	local head = body * j.Neck.Transform.Rotation
