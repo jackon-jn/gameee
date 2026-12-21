@@ -16,8 +16,8 @@ AnimSets.WALK = {
 	cycleLength = 10, -- studs per cycle at BaseSpeed 16 (0.63 s per cycle at 16 studs/s)
 	leg = { center = -4, swing = 36 }, -- +32 forward, -40 back (the back foot kicks up, seen from behind)
 	arm = { center = 0, swing = 26 },
-	armOut = 8, -- arms held out from the body
-	armFlare = 4, -- extra outward swing at both ends of the arm swing
+	armOut = 3, -- arms hang close to the body (seen from behind)
+	armFlare = 2, -- extra outward swing at both ends of the arm swing
 	twist = 6, -- torso yaw with the stride: the shoulder of the forward arm leads
 	sway = 5, -- body roll toward the standing leg
 	lean = 3,
@@ -30,17 +30,17 @@ AnimSets.WALK = {
 }
 AnimSets.SPRINT = {
 	cycleLength = 13, -- studs per cycle at BaseSpeed 16 (0.56 s per cycle at the 23.2 studs/s sprint)
-	leg = { center = -12, swing = 62 }, -- +50 forward, -74 back (big back kick, seen from behind)
-	arm = { center = 5, swing = 55 }, -- +60 forward, -50 back, hands stay below the shoulders
-	armOut = 3,
+	leg = { center = -18, swing = 66 }, -- +48 forward, -84 back (the back leg kicks up near flat, seen from behind)
+	arm = { center = -5, swing = 70 }, -- +65 forward, -75 back: the back arm swings up near shoulder height
+	armOut = 2,
 	armFlare = 1,
 	twist = 8,
-	sway = 8,
+	sway = 11,
 	lean = 24, -- rocks 20 to 28 with each step: the chest drives low toward the ground (user, 2026-12-21)
 	leanRock = 4,
 	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
 	armSlide = 0.6, -- the whole arm travels in front of the body, then behind it, apart from the shoulder
-	armGap = 0.15,
+	armGap = 0, -- arms stay against the torso sides
 	legSlide = 0.3,
 	legReach = 0.3, -- the back leg stretches down and back: it pushes off the ground
 	mult = MovementConfig.SPRINT_MULT, -- sprint speed / BaseSpeed, so the real sprint gets the full sprint pose
