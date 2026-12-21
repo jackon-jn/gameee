@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
@@ -275,8 +276,10 @@ local function showHint()
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	-- above the CombatHud Vitals bar, which touch lifts over its button row; lower on desktop to clear the skill cluster
-	panel.Position = UDim2.new(0.5, 0, 1, if touch then -130 else -84)
+	-- above the hotbar and the CombatHud vitals on it (Vitals.layout; the vitals are 42 px tall)
+	local bar = CombatUIConfig.HOTBAR
+	local above = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap + 42 + bar.gap
+	panel.Position = UDim2.new(0.5, 0, 1, -above)
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(
 		panel,
