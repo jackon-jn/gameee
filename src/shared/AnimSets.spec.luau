@@ -26,7 +26,7 @@ return function()
 	-- 4 degrees of slack: they turn back against the torso twist, which shortens their swing seen from the side.
 	local STEPS = 240
 	for _, case in
-		{ { sprint = 0, leg = { 32, -40 }, arm = { 26, -26 } }, { sprint = 1, leg = { 50, -74 }, arm = { 60, -50 } } }
+		{ { sprint = 0, leg = { 32, -40 }, arm = { 26, -26 } }, { sprint = 1, leg = { 48, -84 }, arm = { 65, -75 } } }
 	do
 		local legHi, legLo, armHi, armLo = -999, 999, -999, 999
 		for i = 0, STEPS - 1 do
@@ -75,10 +75,13 @@ return function()
 	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0, 1), 20), "least lean as the legs pass")
 
 	-- Limbs move apart from their joints at a sprint: the forward arm slides ahead of the shoulder and the back arm
-	-- behind it, arms stand off the torso, the forward leg lifts and the back leg stretches down (push-off).
+	-- behind it, arms stay against the torso, the forward leg lifts and the back leg stretches down (push-off).
 	local apart = AnimSets.limbs(0.25, 1, FORWARD) -- left leg forward, left arm back
 	assert(apart.RightShoulder.Position.Z < -0.5 and apart.LeftShoulder.Position.Z > 0.5, "arms slide front and back")
-	assert(apart.RightShoulder.Position.X > 0.1 and apart.LeftShoulder.Position.X < -0.1, "arms stand off the torso")
+	assert(
+		math.abs(apart.RightShoulder.Position.X) < 1e-6 and math.abs(apart.LeftShoulder.Position.X) < 1e-6,
+		"arms stay against the torso"
+	)
 	assert(apart.LeftHip.Position.Z < -0.2 and apart.LeftHip.Position.Y > 0.2, "forward leg reaches and lifts")
 	assert(apart.RightHip.Position.Z > 0.2 and apart.RightHip.Position.Y < -0.2, "back leg pushes down and back")
 	local passing = AnimSets.limbs(0, 1, FORWARD)
