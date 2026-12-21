@@ -303,7 +303,7 @@ local function build()
 	paper = held
 	local screen = held.surface
 
-	local cover = Instance.new("Frame") -- dark leather cover with a gold edge, held in both hands
+	local cover = Instance.new("Frame") -- dark leather cover with a gold edge, held in one hand
 	cover.Name = "Cover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
