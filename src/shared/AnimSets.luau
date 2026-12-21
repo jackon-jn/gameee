@@ -3,6 +3,8 @@
 -- of phases, blends and velocities; Client.Systems.CharacterAnims writes them into the Motor6D joints each frame.
 -- Every pose is a CFrame in its joint's Part0 space (Torso, or HumanoidRootPart for the Root), about the joint's pivot;
 -- AnimSets.toTransform turns it into the joint's Transform. Space: X right, Y up, -Z forward.
+local MovementConfig = require(script.Parent.MovementConfig)
+
 local AnimSets = {}
 
 local TAU = 2 * math.pi
@@ -19,19 +21,21 @@ AnimSets.WALK = {
 	twist = 6, -- torso yaw with the stride: the shoulder of the forward arm leads
 	sway = 5, -- body roll toward the standing leg
 	lean = 3,
+	leanRock = 0, -- extra lean (degrees) with each step: most with the legs apart, least as they pass
 	bob = 0.05,
 }
 AnimSets.SPRINT = {
-	cycleLength = 13, -- 0.5 s per cycle at 26 studs/s
+	cycleLength = 13, -- studs per cycle at BaseSpeed 16 (0.56 s per cycle at the 23.2 studs/s sprint)
 	leg = { center = -12, swing = 62 }, -- +50 forward, -74 back (big back kick, seen from behind)
 	arm = { center = 5, swing = 55 }, -- +60 forward, -50 back, hands stay below the shoulders
 	armOut = 3,
 	armFlare = 1,
 	twist = 8,
 	sway = 8,
-	lean = 10,
+	lean = 10, -- rocks 8 to 12 with each step (side view of the reference)
+	leanRock = 2,
 	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
-	mult = 1.625, -- sprint speed / BaseSpeed (walk 16, sprint 26)
+	mult = MovementConfig.SPRINT_MULT, -- sprint speed / BaseSpeed, so the real sprint gets the full sprint pose
 }
 -- Share of the body lean the legs take back, so the feet stay under the body.
 AnimSets.LEG_LEAN_BACK = 0.7
@@ -246,6 +250,11 @@ end
 -- Body lean (degrees forward) from moving, before the start/stop tip.
 function AnimSets.baseLean(move: number, sprint: number): number
 	return move * lerp(AnimSets.WALK.lean, AnimSets.SPRINT.lean, sprint)
+end
+
+-- Lean change (degrees) with the stride: most with the legs apart, least as they pass (two rocks per cycle).
+function AnimSets.leanRock(phase: number, sprint: number): number
+	return -lerp(AnimSets.WALK.leanRock, AnimSets.SPRINT.leanRock, sprint) * math.cos(2 * TAU * phase)
 end
 
 -- Extra lean and roll targets (degrees) from root-local acceleration and sideways speed. Roll > 0 tips right.

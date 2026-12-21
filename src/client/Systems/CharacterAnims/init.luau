@@ -345,7 +345,7 @@ local function step(char: Model, dt: number)
 	local gait = move * s.ground
 	local still = 1 - move
 	local rootPose = AnimSets.root(
-		s.lean * g + airLean * (1 - g) * airWeight + landLean,
+		s.lean * g + AnimSets.leanRock(s.phase, sprint) * gait + airLean * (1 - g) * airWeight + landLean,
 		s.roll + AnimSets.sway(s.phase, sprint) * gait + rock * still * g,
 		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g,
 		AnimSets.twist(s.phase, sprint) * gait

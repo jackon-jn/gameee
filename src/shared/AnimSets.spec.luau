@@ -70,6 +70,12 @@ return function()
 	assert(near(AnimSets.bob(0, 1), -AnimSets.SPRINT.bob) and near(AnimSets.bob(0.5, 1), -AnimSets.SPRINT.bob), "low")
 	assert(near(AnimSets.bob(0.25, 1), 0), "high at full stride")
 
+	-- Sprint lean rocks 8 to 12 degrees: most with the legs apart, least as they pass; the real sprint gets it all.
+	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0.25, 1), 12), "most lean with the legs apart")
+	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0, 1), 8), "least lean as the legs pass")
+	assert(near(AnimSets.leanRock(0.3, 0), 0), "walk lean does not rock")
+	assert(near(AnimSets.sprintWeight(24 * AnimSets.SPRINT.mult, 24), 1), "real sprint speed is the full sprint pose")
+
 	-- Strafe: moving right, legs swing sideways (foot goes toward +X), not forward.
 	assert(AnimSets.legAxis(FORWARD):FuzzyEq(Vector3.new(1, 0, 0), 1e-6), "forward swings about +X")
 	local right = AnimSets.limbs(0.25, 0, Vector3.new(1, 0, 0))

@@ -6,11 +6,11 @@ Model: R6 `StarterCharacter` (blocky, six parts). Joints: RootJoint, Neck, Left/
 
 Start: from idle. Pressing W walks. Holding W (or the stick forward) for 1 s blends into a sprint over about 0.3 s.
 Ends: letting go of W, stopping, walking backwards or running out of stamina goes back to a walk (or idle).
-Speeds: walk 16 studs/s, sprint 26 (sprint multiplier 1.625 on the server's `BaseSpeed`; inside the hub, where the base is 24, the sprint is 39). Shift stays dash only.
+Speeds: walk 16 studs/s; sprint is `MovementConfig.SPRINT_MULT` (1.45 today) times the server's `BaseSpeed` (inside the hub the base is 24, so the sprint is 34.8). The sprint pose reads that multiplier, so the real sprint always gets the full sprint pose. Shift stays dash only.
 
 Idle: standing still, slow breathing (one breath about every 3.4 s): the body rises a little, the arms rest about 4 degrees out and drift out and forward a few degrees on the in-breath, the feet stand a little apart and the body rocks about 1 degree side to side. Each player breathes out of step with the others. The idle fades out as the stride fades in.
 Walk: upright body, small forward lean (about 3 degrees). Legs swing about 32 degrees forward and 40 back (the back foot kicks up, seen from behind). Arms held out from the body (about 8 degrees, flaring out to about 12 at both ends of the swing) and swing about 26 degrees, opposite arm with leg. The torso turns about 6 degrees with the stride and rolls about 5 degrees toward the standing leg. Head level.
-Sprint: forward lean about 10 degrees. Legs swing about 50 degrees forward and kick about 74 back (the big back kick shows the sole of the foot from behind). Arms stay close to the body (about 3 degrees out) and pump about 60 forward and 50 back, hands below the shoulders. Small torso twist (about 8 degrees, legs turn back) and a clear side-to-side rock of about 8 degrees toward the standing leg. Bounce of the torso, two per cycle. Tuned frame by frame against the reference, which is filmed from behind the character, from the same behind camera (2026-12-21).
+Sprint: forward lean about 10 degrees, rocking from 8 (legs passing) to 12 (legs apart) with each step, measured from the reference's closest side view (2026-12-21). Legs swing about 50 degrees forward and kick about 74 back (the big back kick shows the sole of the foot from behind). Arms stay close to the body (about 3 degrees out) and pump about 60 forward and 50 back, hands below the shoulders. Small torso twist (about 8 degrees, legs turn back) and a clear side-to-side rock of about 8 degrees toward the standing leg. Bounce of the torso, two per cycle. Tuned frame by frame against the reference, which is filmed from behind the character, from the same behind camera (2026-12-21).
 
 Tilt: the body leans toward where it is moving. Turning while running rolls the torso into the turn (up to about 12 degrees at a sprint, less at a walk). Starting to move tips it forward a little; stopping tips it back a little, then it settles. Smooth springs, no snaps.
 Strafing (shift lock or first person): the body keeps facing the camera; the legs swing along the real move direction (sideways for A/D, diagonal for W+A, backwards stride for S), and the torso rolls a little toward the side it moves to.
@@ -28,6 +28,6 @@ Feel: no hitstop, no shake. No sound or VFX in this move (footstep sounds and du
 - Feet do not slide: stride length matches speed at both walk and sprint.
 
 ## Changes outside our own files
-- Sprint start (hold W 1 s instead of hold Shift) and the 1.625 multiplier live in Jackson's `Movement` system and `MovementConfig`: a separate small PR for him to review.
+- Sprint start (hold W 1 s instead of hold Shift) and any change to the sprint multiplier live in Jackson's `Movement` system and `MovementConfig`: a separate small PR for him to review.
 - `StarterCharacter` goes from R15 to R6 in the live place (backup of the R15 one kept in `ServerStorage`).
 - The head look direction needs one new remote (`CharacterAnims.Look`, checked and rate-limited, listed in the contract).
