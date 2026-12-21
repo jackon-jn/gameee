@@ -21,6 +21,10 @@ local CLIPS = { -- pack name, our name, loops, stride (find when the left leg is
 	{ "Short", "landShort", false },
 	{ "Long", "landLong", false },
 	{ "Climbing", "climb", true, true },
+	{ "Crawl", "crawl", true, true },
+	{ "CrawlIdle", "crawlIdle", true },
+	{ "Crouchtocrawl", "crawlDown", false },
+	{ "crawltocrouch", "crawlUp", false },
 }
 local JOINTS = { -- posed part, joint name in the pack, our track
 	{ "Torso", "Root Hip", "Root" },

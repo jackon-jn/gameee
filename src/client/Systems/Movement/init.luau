@@ -30,6 +30,8 @@ local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
 local airDashUsed, doubleJumped = false, false
 local lastJumpRequest = -1
 local fallbackBase = 16
+local appliedWalk = -1 -- the WalkSpeed this system set last; any other value came from outside
+local exhausted = false
 local button: TextButton
 
 local windEmitters: { [BasePart]: ParticleEmitter } = {}
@@ -56,6 +58,9 @@ end
 
 local function tryDash(hum: Humanoid, now: number)
 	local air = root and hum.FloorMaterial == Enum.Material.Air
+	if hum.Parent and (hum.Parent :: Instance):GetAttribute("Crawling") then
+		return
+	end
 	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
 		return
 	end
@@ -120,25 +125,45 @@ local function onHeartbeat(dt: number)
 		doubleJumped, airDashUsed = false, false
 	end
 
-	local crouching = hum.Parent ~= nil and (hum.Parent :: Instance):GetAttribute("Crouching") == true
+	local char = hum.Parent :: Instance
+	local crouching = char:GetAttribute("Crouching") == true
+	local crawling = char:GetAttribute("Crawling") == true
+	-- Heavy landings and crawl transitions stop the feet until this os.clock() time (set by CharacterAnims).
+	local hold = char:GetAttribute("MoveHold")
+	local held = type(hold) == "number" and now < hold
 	if hum.MoveDirection.Magnitude <= 0.1 or not player:GetAttribute("IntroDone") then
 		movingSince = -1
 	elseif movingSince < 0 then
 		movingSince = now
 	end
-	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching)
-	stamina = Config.stepStamina(stamina, 0, dt, now - lastSpend, not air)
+	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching) and not exhausted
+	local draining = sprinting and not air and not held
+	if draining then
+		lastSpend = now
+	end
+	stamina = Config.stepStamina(stamina, if draining then Config.SPRINT_DRAIN else 0, dt, now - lastSpend, not air)
+	local wasExhausted = exhausted
+	exhausted = Config.exhausted(exhausted, stamina)
+	if exhausted and not wasExhausted then
+		Sounds.play("HeartBeat")
+	end
+	player:SetAttribute("Exhausted", exhausted) -- read by the stamina bar; Sprinting by CameraFeel
+	player:SetAttribute("Sprinting", sprinting and not held)
 
 	local base = hum:GetAttribute("BaseSpeed")
 	if type(base) ~= "number" then
-		if not sprinting and not crouching then
+		if hum.WalkSpeed ~= appliedWalk then
 			fallbackBase = hum.WalkSpeed
 		end
 		base = fallbackBase
 	end
 	local buff = hum:GetAttribute("SpeedBuff")
 	local buffMult = if type(buff) == "number" and buff > 0 and buff <= 2 then buff else 1
-	local walk = Config.walkSpeed(base :: number, sprinting, crouching) * buffMult
+	local walk = Config.walkSpeed(base :: number, sprinting, crouching, crawling) * buffMult
+	if held then
+		walk = 0
+	end
+	appliedWalk = walk
 	if hum.WalkSpeed ~= walk then
 		hum.WalkSpeed = walk
 	end
@@ -252,12 +277,13 @@ local function bindCharacter(char: Model)
 	humanoid, root = hum, rp
 	stamina, shownStamina, lastSpend = Config.STAMINA_MAX, -1, os.clock()
 	movingSince, sprinting, doubleJumped, airDashUsed, dashStart = -1, false, false, false, -1
-	fallbackBase = hum.WalkSpeed
+	fallbackBase, appliedWalk, exhausted = hum.WalkSpeed, -1, false
 	table.insert(
 		charConns,
 		hum:GetAttributeChangedSignal("BaseSpeed"):Connect(function()
 			local base = hum:GetAttribute("BaseSpeed")
-			if type(base) == "number" then
+			local crouched = char:GetAttribute("Crouching") or char:GetAttribute("Crawling")
+			if type(base) == "number" and not crouched and hum.WalkSpeed > 0 then
 				hum.WalkSpeed = base * (if sprinting then Config.SPRINT_MULT else 1)
 			end
 		end)

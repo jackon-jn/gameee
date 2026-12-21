@@ -18,10 +18,14 @@ return function()
 	)
 	assert(C.walkSpeed(24, true, true) == 12 and C.walkSpeed(24, false, true) == 12, "crouch walks at half, no sprint")
 
+	assert(C.walkSpeed(24, true, true, true) == 6, "crawl walks at a quarter")
+	assert(C.exhausted(false, 0) and C.exhausted(true, C.RECOVERED - 1), "empty bar: out of breath until RECOVERED")
+	assert(not C.exhausted(true, C.RECOVERED) and not C.exhausted(false, 1), "recovered, or never empty")
+
 	assert(C.stepStamina(50, 12, 0.5, 0, true) == 44, "drain 12/s over 0.5 s")
 	assert(C.stepStamina(1, 12, 1, 0, false) == 0, "drain stops at 0")
 	assert(C.stepStamina(50, 0, 1, C.REGEN_DELAY - 0.1, true) == 50, "no regen before the delay")
 	assert(C.stepStamina(50, 0, 1, C.REGEN_DELAY, false) == 50, "no regen in the air")
-	assert(C.stepStamina(50, 0, 0.5, C.REGEN_DELAY, true) == 64, "regen 28/s on the ground")
+	assert(C.stepStamina(50, 0, 0.5, C.REGEN_DELAY, true) == 57, "regen 14/s on the ground")
 	assert(C.stepStamina(99, 0, 1, 5, true) == C.STAMINA_MAX, "regen caps at max")
 end

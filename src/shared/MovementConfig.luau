@@ -13,9 +13,12 @@ local MovementConfig = {
 	DOUBLE_JUMP_SPEED = 52,
 	DOUBLE_JUMP_COST = 15,
 	JUMP_DEBOUNCE = 0.15, -- JumpRequest can fire several times per press
+	CRAWL_MULT = 0.25, -- while the character attribute Crawling is true
 	STAMINA_MAX = 100,
-	REGEN = 28,
-	REGEN_DELAY = 0.8,
+	SPRINT_DRAIN = 22, -- stamina per second of sprinting
+	RECOVERED = 50, -- an empty bar must refill to this before sprinting again (sprint is automatic, so a low value stutters)
+	REGEN = 14,
+	REGEN_DELAY = 1.2,
 	PAGE_STAMINA = 25,
 	PAGE_RADIUS = 6,
 	PAGE_HIDE = 20,
@@ -23,8 +26,11 @@ local MovementConfig = {
 	CULL_TICK = 0.5,
 }
 
--- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints.
-function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean): number
+-- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints, crawling slowest.
+function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean, crawling: boolean?): number
+	if crawling then
+		return base * MovementConfig.CRAWL_MULT
+	end
 	if crouching then
 		return base * MovementConfig.CROUCH_MULT
 	end
@@ -34,6 +40,11 @@ end
 -- Sprint once the character has kept moving for SPRINT_AFTER seconds; never while crouching.
 function MovementConfig.autoSprint(movingFor: number, crouching: boolean): boolean
 	return not crouching and movingFor >= MovementConfig.SPRINT_AFTER
+end
+
+-- Out of breath: starts when the bar is empty and lasts until it has refilled to RECOVERED.
+function MovementConfig.exhausted(was: boolean, stamina: number): boolean
+	return stamina <= 0 or (was and stamina < MovementConfig.RECOVERED)
 end
 
 -- One stamina step: drains while drainPerSecond > 0, otherwise regenerates on the ground after REGEN_DELAY.
