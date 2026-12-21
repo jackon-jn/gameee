@@ -1,11 +1,12 @@
 --!strict
 -- Relays each player's head look direction (degrees) to the other clients as character attributes LookYaw and
--- LookPitch, and crouch as attribute Crouching; Client.Systems.CharacterAnims poses them. Display only: nothing in
--- the game reads them.
+-- LookPitch, crouch as attribute Crouching and the parkour move as attribute Parkour; Client.Systems.CharacterAnims
+-- poses them. Display only: nothing in the game reads them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Parkour = require(ReplicatedStorage.Shared.Parkour)
 
 local function inRange(x: any, limit: number): boolean
 	return type(x) == "number" and x == x and math.abs(x) <= limit
@@ -35,6 +36,17 @@ function CharacterAnims.start()
 		local char = player.Character
 		if char then
 			char:SetAttribute("Crouching", on)
+		end
+	end)
+	Net.on("CharacterAnims.Parkour", {
+		perSecond = 10,
+		check = function(_, kind)
+			return kind == "" or Parkour.isKind(kind)
+		end,
+	}, function(player: Player, kind: string)
+		local char = player.Character
+		if char then
+			char:SetAttribute("Parkour", if kind == "" then nil else kind)
 		end
 	end)
 end

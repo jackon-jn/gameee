@@ -281,15 +281,20 @@ return function()
 		assert(f.duration > 0.3 and f.duration < 0.6, "flip: duration")
 	end
 
-	-- Glide: arms spread wide, body near level, a slow loop.
+	-- Parkour poses: ledge goes from arms up to arms down and lets go once the body is on top; the wall-run tilt puts the feet toward the wall.
 	do
-		local g = AnimSets.GLIDE
-		local p, glideLean = AnimSets.glide(0)
-		local later = AnimSets.glide(g.period)
-		local _, _, out = p.RightShoulder:ToEulerAnglesXYZ()
-		assert(math.deg(out) > 75, "glide: arms out")
-		assert(glideLean > 50, "glide: near level")
-		assert(angleBetween(p.LeftShoulder, later.LeftShoulder) < 1e-3, "glide: loops")
+		local hang, hw = AnimSets.ledge(0, 0)
+		local top, tw = AnimSets.ledge(1, 1)
+		assert(math.abs(pitchOf(hang.LeftShoulder)) > 150, "ledge: arms up while hanging")
+		assert(math.abs(pitchOf(top.LeftShoulder)) < 20, "ledge: arms down on top")
+		assert(hw == 1 and tw == 0, "ledge: full while hanging, gone on top")
+		local mid = AnimSets.ledge(0.45, 0)
+		assert(pitchOf(mid.RightHip) > 60, "ledge: knee up mid-pull")
+		local _, _, rightRoll = AnimSets.wallRun(0, 1)
+		local _, _, leftRoll = AnimSets.wallRun(0, -1)
+		assert(rightRoll < 0 and leftRoll > 0 and near(rightRoll, -leftRoll), "wall run: tilt off the wall, mirrored")
+		local feet = AnimSets.root(0, rightRoll, 0):PointToWorldSpace(Vector3.new(0, -3, 0))
+		assert(feet.X > 0.5, "wall run: feet swing toward a wall on the right")
 	end
 
 	-- Crouch: body drops and leans; a straight leg slides up into the hip by as much as it would sink.

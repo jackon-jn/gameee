@@ -36,7 +36,7 @@ Only the owner changes a system; anyone else asks first or opens a PR the owner 
 | System | Owner |
 |---|---|
 | `src/shared/` infra (Loader, Net, RateLimiter, SaveMigrations, CombatAndStoryContract), `PlayerData`, entry scripts, project files, this file | both: small PR, the other reviews |
-| Skills and combat and anything they need: the combat scripts above, `src/client/FireballFx`, `src/shared/Fireball`, `src/shared/SwordCombo`. Also omivie's live-place work from #23: `MapFog`, `MapPins`, `Settings` (server), `SettingsPanel` (client), `src/client/Settings.luau`, `src/client/MapArt.luau`, `src/shared/MapFog`, `src/shared/PlayerSettings`. Character animation: `CharacterAnims` (server and client), `src/shared/AnimSets` | omivie |
+| Skills and combat and anything they need: the combat scripts above, `src/client/FireballFx`, `src/shared/Fireball`, `src/shared/SwordCombo`. Also omivie's live-place work from #23: `MapFog`, `MapPins`, `Settings` (server), `SettingsPanel` (client), `src/client/Settings.luau`, `src/client/MapArt.luau`, `src/shared/MapFog`, `src/shared/PlayerSettings`. Character animation: `CharacterAnims` (server and client), `src/shared/AnimSets`; parkour: `Parkour` (client), `src/shared/Parkour`; the center cursor: `Crosshair` (client) | omivie |
 | Every other system in `src/server/Systems/` and `src/client/Systems/`, its data tables in `src/shared/`, `Theme.luau` and the other `src/client/*.luau` helpers, `tools/world` | jackon-jn |
 
 ## Team

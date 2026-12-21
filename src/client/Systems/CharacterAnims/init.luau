@@ -4,7 +4,7 @@
 -- direction, and the head following the camera. Works from each character's replicated velocity, so other players
 -- look the same; only the look direction (CharacterAnims.Look, about 5 per second) and crouch (C,
 -- CharacterAnims.Crouch) are sent. In the air a frozen stride with arms out, then a landing dip on touchdown. Climbing
--- and swimming have their own poses (climb-swim.md). Dash, double-jump flip and glide are read from the velocity
+-- and swimming have their own poses (climb-swim.md). Dash and double-jump flip are read from the velocity
 -- Movement sets; standing feet reach the ground under them on steps (moves.md). Seated or dead: the default Animate.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,10 @@ local RunService = game:GetService("RunService")
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
+
+local MoveFx = require(script.MoveFx)
+local Parkour = require(script.Parent.Parkour)
 
 local FORWARD = Vector3.new(0, 0, -1)
 local GROUND_RAY = 4 -- studs below the root; an R6 root stands 3 studs above the floor
@@ -22,9 +26,8 @@ local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose 
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
 local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
--- ponytail: dash, double jump and glide are guessed from the velocity because Movement keeps them in locals; a
--- character attribute set by Movement would be exact.
-local GLIDE_STEADY = 30 -- studs/s^2: an airborne vertical speed changing slower than this is held by Movement (glide)
+-- ponytail: dash and double jump are guessed from the velocity because Movement keeps them in locals; a character
+-- attribute set by Movement would be exact.
 local FEET_RAY = 6 -- studs below the root for the feet-on-steps rays
 
 local player = Players.LocalPlayer
@@ -74,11 +77,14 @@ type State = {
 	swimKV: number,
 	lastVy: number,
 	airTime: number,
-	steadyTime: number, -- seconds airborne with a held vertical speed
-	glide: number,
-	glideTime: number,
 	dash: number,
 	flip: number, -- flip progress 0..1, or -1 when not flipping
+	wasGround: boolean, -- on the ground last frame (jump takeoff)
+	fxWind: boolean, -- wind lines on (dash)
+	fxSwim: boolean, -- in the water last frame (splash on entry)
+	pk: number, -- parkour pose weight 0..1
+	pkKind: string?, -- the parkour move shown (kept while it fades out)
+	pkTime: number, -- seconds since that move started
 	crouch: number,
 	crouchPhase: number,
 	feetL: number,
@@ -167,11 +173,14 @@ local function stateOf(char: Model): State
 			swimKV = 0,
 			lastVy = 0,
 			airTime = 0,
-			steadyTime = 0,
-			glide = 0,
-			glideTime = 0,
 			dash = 0,
 			flip = -1,
+			wasGround = true,
+			fxWind = false,
+			fxSwim = false,
+			pk = 0,
+			pkKind = nil,
+			pkTime = 0,
 			crouch = 0,
 			crouchPhase = 0,
 			feetL = 0,
@@ -279,9 +288,10 @@ local function fade(w: number, on: boolean, inTime: number, outTime: number, dt:
 	return math.clamp(w + (if on then dt / inTime else -dt / outTime), 0, 1)
 end
 
--- Dash, flip, glide and crouch state from the velocity Movement sets and the Crouching attribute.
+-- Dash, flip and crouch state from the velocity Movement sets and the Crouching attribute.
 local function stepMoves(
 	char: Model,
+	root: BasePart,
 	s: State,
 	velocity: Vector3,
 	speed: number,
@@ -293,11 +303,6 @@ local function stepMoves(
 	local kick = vy - s.lastVy
 	s.lastVy = vy
 	s.airTime = if onGround then 0 else s.airTime + dt
-	local steady = not onGround and dt > 0 and math.abs(kick) / dt < GLIDE_STEADY
-	s.steadyTime = if steady then s.steadyTime + dt else 0
-	local gliding = s.steadyTime >= AnimSets.GLIDE.sustain
-	s.glide = fade(s.glide, gliding, AnimSets.GLIDE.blendIn, AnimSets.GLIDE.blendOut, dt)
-	s.glideTime += dt
 	local f = AnimSets.FLIP
 	if onGround then
 		s.flip = -1
@@ -306,11 +311,15 @@ local function stepMoves(
 		if s.flip >= 1 then
 			s.flip = -1
 		end
-	elseif kick > f.minKick and vy > f.minKick and s.airTime > f.minAir and s.glide <= 0 then
+	elseif kick > f.minKick and vy > f.minKick and s.airTime > f.minAir then
 		s.flip = 0
+		MoveFx.event(char, root, "flip")
 	end
 	local d = AnimSets.DASH
-	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver and s.glide <= 0
+	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver
+	if dashing and s.dash <= 0 then
+		MoveFx.event(char, root, "dash")
+	end
 	s.dash = fade(s.dash, dashing, d.blendIn, d.blendOut, dt)
 	local c = AnimSets.CROUCH
 	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, c.blendIn, c.blendOut, dt)
@@ -344,6 +353,9 @@ local function step(char: Model, dt: number)
 	if onGround then
 		if s.ground < 1 and s.fallSpeed > 0 then
 			s.landV += AnimSets.landStrength(s.fallSpeed) * AnimSets.LAND.omega * math.exp(1)
+			if not s.wasGround and s.fallSpeed > 15 then
+				MoveFx.event(char, root, "land", s.fallSpeed)
+			end
 		end
 		s.fallSpeed = 0
 	else
@@ -375,15 +387,64 @@ local function step(char: Model, dt: number)
 	s.yaw, s.yawV = AnimSets.spring(s.yaw, s.yawV, yawTarget, OMEGA.head, dt)
 	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
 
+	if s.wasGround and not onGround and velocity.Y > 10 and active then
+		MoveFx.event(char, root, "jump")
+	end
+	s.wasGround = onGround
+	local climbWas = s.climbPhase
 	stepSpecial(rig, s, velocity, dt)
-	stepMoves(char, s, velocity, speed, baseSpeed, onGround, dt)
+	local swimming = s.special > 0 and s.kind == "swim"
+	if swimming and not s.fxSwim then
+		MoveFx.event(char, root, "swim")
+	end
+	s.fxSwim = swimming
+	if s.special > 0.5 and s.kind == "climb" and math.floor(climbWas * 2) ~= math.floor(s.climbPhase * 2) then
+		MoveFx.event(char, root, "climb")
+	end
+	-- Parkour: the local move straight from Client.Systems.Parkour, other players' from the attribute the server sets.
+	local pkNow: string? = if char == player.Character then Parkour.state() else nil
+	if char ~= player.Character then
+		local a = char:GetAttribute("Parkour")
+		pkNow = if ParkourRules.isKind(a) then a :: string else nil
+	end
+	if pkNow and (pkNow ~= s.pkKind or s.pk <= 0) then
+		s.pkKind, s.pkTime = pkNow, 0
+		MoveFx.event(char, root, if pkNow == "ledge" then "ledge" else "wall")
+	end
+	s.pkTime += dt
+	s.pk = fade(s.pk, pkNow ~= nil, 0.08, 0.15, dt)
+	if s.pk > 0 then
+		s.fallSpeed = 0 -- landing from a ledge is no hard fall
+		if pkNow == "wallL" or pkNow == "wallR" then
+			local was = s.phase
+			s.phase = (s.phase + speed * dt / AnimSets.cycleLength(1, baseSpeed)) % 1
+			if math.floor(was * 2 + 0.5) % 2 ~= math.floor(s.phase * 2 + 0.5) % 2 then
+				MoveFx.event(char, root, "wallstep")
+			end
+		end
+	end
+	stepMoves(char, root, s, velocity, speed, baseSpeed, onGround, dt)
+	local wind = s.dash > 0.5
+	if wind ~= s.fxWind then
+		s.fxWind = wind
+		MoveFx.wind(char, wind)
+	end
 	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
 	if weight <= 0 then
 		blendSpecial(char, rig, s)
 		return
 	end
 	if onGround then
+		local was = s.phase
 		s.phase = (s.phase + speed * dt / AnimSets.cycleLength(sprint, baseSpeed)) % 1
+		-- A foot strikes as each leg reaches its front (a quarter and three quarters of the stride).
+		if
+			speed > MOVE_FULL
+			and s.ground > 0.5
+			and math.floor(was * 2 + 0.5) % 2 ~= math.floor(s.phase * 2 + 0.5) % 2
+		then
+			MoveFx.step(char, root, sprint)
+		end
 		s.lead = if math.sin(2 * math.pi * s.phase) >= 0 then 1 else -1 -- the leg in front leads a jump
 	end
 	local run = math.clamp(speed / baseSpeed, 0, 1)
@@ -421,7 +482,7 @@ local function step(char: Model, dt: number)
 			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
 	end
-	-- Moves on top of the ground and air poses: crouch, glide, dash, then the flip's tuck over everything.
+	-- Moves on top of the ground and air poses: crouch, dash, then the flip's tuck over everything.
 	local function over(pose: AnimSets.Limbs, w: number)
 		if w <= 0 then
 			return
@@ -437,11 +498,21 @@ local function step(char: Model, dt: number)
 	local crouchW = s.crouch * g
 	local crouchLimbs, crouchLean, crouchDrop = AnimSets.crouch(s.crouchPhase, move)
 	over(crouchLimbs, crouchW)
-	local glideW = s.glide * (1 - g)
-	local glideLimbs, glideLean, glideRoll = AnimSets.glide(s.glideTime)
-	over(glideLimbs, glideW)
 	local dashLimbs, dashLean = AnimSets.dash(s.lead)
 	over(dashLimbs, s.dash)
+	local pkLean, pkRoll, pkW = 0, 0, 0
+	if s.pk > 0 and s.pkKind then
+		local pose, w
+		if s.pkKind == "ledge" then
+			local up, inward = ParkourRules.ledgePath(s.pkTime)
+			pose, w, pkLean = AnimSets.ledge(up, inward)
+		else
+			pose, pkLean, pkRoll = AnimSets.wallRun(s.phase, if s.pkKind == "wallR" then 1 else -1)
+			w = 1
+		end
+		pkW = s.pk * w
+		over(pose, pkW)
+	end
 	local flipW, spin = 0, CFrame.identity
 	if s.flip >= 0 then
 		local tuck
@@ -474,11 +545,13 @@ local function step(char: Model, dt: number)
 	local gait = move * s.ground
 	local lean = s.lean * g + AnimSets.leanRock(s.phase, sprint) * gait + airLean * (1 - g) * airWeight + landLean
 	lean += (crouchLean - lean) * crouchW
-	lean += (glideLean - lean) * glideW
 	lean += (dashLean - lean) * s.dash
+	lean += (pkLean - lean) * pkW
+	local roll = s.roll + AnimSets.sway(s.phase, sprint) * gait * (1 - s.dash) + rock * still * g
+	roll += (pkRoll - roll) * pkW
 	local rootPose = AnimSets.root(
 		lean,
-		s.roll + AnimSets.sway(s.phase, sprint) * gait * (1 - s.dash) + rock * still * g + glideRoll * glideW,
+		roll,
 		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g + crouchDrop * crouchW,
 		AnimSets.twist(s.phase, sprint) * gait * (1 - s.dash)
 	)
@@ -490,6 +563,7 @@ end
 
 -- Sends the local player's look direction when it changes, so other clients can turn this head.
 local sentYaw, sentPitch, sinceSend = 0, 0, 0
+local sentParkour: string? = nil
 local remoteReady = false -- Net.fireServer waits for the remote; never let that wait start each frame
 local function sendLook(dt: number)
 	sinceSend += dt
@@ -550,6 +624,11 @@ function CharacterAnims.start()
 			end
 		end
 		sendLook(dt)
+		local kind = Parkour.state()
+		if remoteReady and kind ~= sentParkour then
+			sentParkour = kind
+			Net.fireServer("CharacterAnims.Parkour", kind or "")
+		end
 	end)
 end
 

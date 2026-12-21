@@ -415,36 +415,42 @@ function AnimSets.flip(t: number): (Limbs, number, CFrame)
 		CFrame.Angles(-TAU * smooth(t), 0, 0)
 end
 
--- Glide (Movement's third jump press, seen as a vertical speed held steady in the air: a slow fall or a windstream
--- lift): the body near level, arms spread wide like wings and swept a little back, legs together behind, a slow wing
--- sway. Degrees, seconds.
-AnimSets.GLIDE = {
-	sustain = 0.2, -- seconds of a held vertical speed in the air before the pose starts (gravity never holds it)
-	lean = 62,
-	armOut = 82,
-	armBack = -12,
-	legs = -8,
-	sway = 6, -- body roll
-	period = 2.4,
-	blendIn = 0.25,
-	blendOut = 0.2,
+-- Parkour poses (parkour.md); Client.Systems.Parkour moves the body, these only pose it.
+-- Ledge climb: hang with both arms straight up on the edge, then pull up: the arms sweep down to push beside the
+-- hips, the right knee comes up onto the top, the chest leans over the edge. Degrees.
+AnimSets.LEDGE = {
+	armsUp = 172,
+	armsPush = -5,
+	armOut = 10,
+	hangLegs = 12,
+	knee = 85, -- the right knee comes up onto the top mid-pull
+	lean = 28, -- the chest goes over the edge
 }
 
--- Glide pose at time t (seconds): limbs, body lean (degrees forward) and roll (degrees).
-function AnimSets.glide(t: number): (Limbs, number, number)
-	local c = AnimSets.GLIDE
-	local wave = math.sin(TAU * t / c.period)
-	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * c.lean + c.legs), 0, 0)
+-- Ledge pose from the path (up, inward), both 0..1 as Shared.Parkour.ledgePath gives them: limbs, weight, lean.
+function AnimSets.ledge(up: number, inward: number): (Limbs, number, number)
+	local c = AnimSets.LEDGE
+	up, inward = clamp01(up), clamp01(inward)
+	local arms = rad(lerp(c.armsUp, c.armsPush, smooth(up)))
 	local out = rad(c.armOut)
-	local flap = rad(3 * wave)
+	local step = math.sin(math.pi * clamp01(up * 1.2)) -- the knee rises and settles again on the top
 	return {
-		LeftHip = back * CFrame.Angles(0, 0, rad(-2)),
-		RightHip = back * CFrame.Angles(0, 0, rad(2)),
-		LeftShoulder = CFrame.Angles(rad(c.armBack), 0, -out - flap),
-		RightShoulder = CFrame.Angles(rad(c.armBack), 0, out - flap),
+		LeftHip = CFrame.Angles(rad(c.hangLegs + 20 * step), 0, 0),
+		RightHip = CFrame.Angles(rad(c.hangLegs + (c.knee - c.hangLegs) * step), 0, 0),
+		LeftShoulder = CFrame.Angles(arms, 0, -out),
+		RightShoulder = CFrame.Angles(arms, 0, out),
 	},
-		c.lean,
-		c.sway * wave
+		1 - smooth((inward - 0.7) / 0.3),
+		c.lean * math.sin(math.pi * up * 0.5 + math.pi * 0.5 * inward)
+end
+
+-- Wall run: the sprint stride with the body tilted off the wall (feet toward it, head away), not flat on the wall.
+AnimSets.WALLRUN = { tilt = 30, lean = 12 }
+
+-- Wall run at stride phase `phase` with the wall on `side` (1 right, -1 left): limbs, lean and roll.
+function AnimSets.wallRun(phase: number, side: number): (Limbs, number, number)
+	local c = AnimSets.WALLRUN
+	return AnimSets.limbs(phase, 1, Vector3.new(0, 0, -1)), c.lean, -side * c.tilt
 end
 
 -- Crouch (C): the body drops and leans forward, legs apart front and back. Moving, the legs swing in short low steps.
