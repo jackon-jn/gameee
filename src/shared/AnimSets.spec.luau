@@ -26,7 +26,7 @@ return function()
 	-- 4 degrees of slack: they turn back against the torso twist, which shortens their swing seen from the side.
 	local STEPS = 240
 	for _, case in
-		{ { sprint = 0, leg = { 36, -36 }, arm = { 22, -22 } }, { sprint = 1, leg = { 85, -51 }, arm = { 105, -55 } } }
+		{ { sprint = 0, leg = { 36, -36 }, arm = { 22, -22 } }, { sprint = 1, leg = { 50, -74 }, arm = { 60, -50 } } }
 	do
 		local legHi, legLo, armHi, armLo = -999, 999, -999, 999
 		for i = 0, STEPS - 1 do

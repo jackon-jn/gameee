@@ -23,13 +23,13 @@ AnimSets.WALK = {
 }
 AnimSets.SPRINT = {
 	cycleLength = 13, -- 0.5 s per cycle at 26 studs/s
-	leg = { center = 17, swing = 68 }, -- +85 forward (thigh near level), -51 back
-	arm = { center = 25, swing = 80 }, -- +105 forward (hand above shoulder height), -55 back
-	armOut = 10,
-	armFlare = 6,
-	twist = 24,
-	sway = 3,
-	lean = 14,
+	leg = { center = -12, swing = 62 }, -- +50 forward, -74 back (big back kick, seen from behind)
+	arm = { center = 5, swing = 55 }, -- +60 forward, -50 back, hands stay below the shoulders
+	armOut = 3,
+	armFlare = 1,
+	twist = 8,
+	sway = 8,
+	lean = 10,
 	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
 	mult = 1.625, -- sprint speed / BaseSpeed (walk 16, sprint 26)
 }
