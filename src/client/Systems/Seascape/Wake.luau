@@ -100,7 +100,7 @@ function Wake.update(cameraPosition: Vector3)
 			wake.attachment.WorldCFrame = CFrame.new(surface + Vector3.new(0, 0.15, 0))
 			wake.foam.Rate = speed * FOAM_PER_SPEED * scale
 			-- a surfer's board throws its own bow spray (Surf/Board)
-			wake.spray.Rate = if player:GetAttribute("Surfing") == true then 0 else speed * SPRAY_PER_SPEED * scale
+			wake.spray.Rate = if player:GetAttribute("Surfing") == "Page" then 0 else speed * SPRAY_PER_SPEED * scale
 		elseif wake then
 			wake.foam.Rate = 0
 			wake.spray.Rate = 0
