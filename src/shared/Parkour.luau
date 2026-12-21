@@ -1,21 +1,8 @@
 --!strict
 -- Rules and paths for the parkour moves (spec: docs/anims/parkour.md), pure so a spec can check them: which obstacle
--- height is a vault or a ledge climb, when a wall run may start, and the ledge pull-up path. Heights are studs above
+-- height is a ledge climb, when a wall run may start, and the ledge pull-up path. Heights are studs above
 -- the feet, speeds studs/s, times seconds. Client.Systems.Parkour does the raycasts and moves the character.
 local Parkour = {}
-
-Parkour.VAULT = {
-	minHeight = 1, -- lower is a step the Humanoid climbs by itself
-	maxHeight = 3.5,
-	minSpeed = 10,
-	reach = 3, -- studs ahead of the body checked for an obstacle, plus `reachPerSpeed` per stud/s
-	reachPerSpeed = 0.1,
-	clear = 0.6, -- the feet pass this far above the top
-	riseRate = 16, -- 1/s: how fast the body closes the gap to the vault height
-	maxRise = 40,
-	duration = 0.5,
-	minForward = 20, -- forward speed kept over the obstacle
-}
 
 Parkour.LEDGE = {
 	minHeight = 3.5,
@@ -47,8 +34,8 @@ Parkour.WALL = {
 	cooldown = 0.35,
 }
 
-export type Kind = "vault" | "ledge" | "wallL" | "wallR"
-Parkour.KINDS = { "vault", "ledge", "wallL", "wallR" }
+export type Kind = "ledge" | "wallL" | "wallR"
+Parkour.KINDS = { "ledge", "wallL", "wallR" }
 
 function Parkour.isKind(x: any): boolean
 	return table.find(Parkour.KINDS, x) ~= nil
@@ -59,16 +46,10 @@ local function smooth(x: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- Obstacle height (top above the feet) to the move it allows, on the ground or in the air.
-function Parkour.classify(height: number, onGround: boolean): Kind?
-	local v, l = Parkour.VAULT, Parkour.LEDGE
-	if onGround and height >= v.minHeight and height <= v.maxHeight then
-		return "vault"
-	end
-	if height > l.minHeight and height <= l.maxHeight then
-		return "ledge"
-	end
-	return nil
+-- Obstacle height (top above the feet) to the move it allows. Lower walls are jumped over by hand.
+function Parkour.classify(height: number): Kind?
+	local l = Parkour.LEDGE
+	return if height > l.minHeight and height <= l.maxHeight then "ledge" else nil
 end
 
 -- Wall run start: in the air long enough after a jump, fast, and moving along the wall, not into it.

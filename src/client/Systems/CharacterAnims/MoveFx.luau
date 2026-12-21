@@ -1,7 +1,7 @@
 --!strict
 -- Light movement effects that CharacterAnims fires for every character on this client (spec: docs/anims/move-fx.md):
--- footstep sounds by floor, soft dust puffs on sprint steps, jumps, landings, rolls and dashes, a splash on entering
--- water, and two thin wind lines from the torso while dashing or gliding. Particles follow the QualityTier attribute
+-- footstep sounds by floor, soft dust puffs on sprint steps, jumps, landings and dashes, a splash on entering
+-- water, and two thin wind lines from the torso while dashing. Particles follow the QualityTier attribute
 -- (Performance: none); sounds always play. No Neon, no shadows, no network.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -160,7 +160,7 @@ function MoveFx.step(char: Model, root: BasePart, sprint: number)
 	end
 end
 
--- A one-off body event: "jump", "land" (k = fall speed), "roll", "dash", "flip", "vault", "ledge", "wall" (a wall
+-- A one-off body event: "jump", "land" (k = fall speed), "dash", "flip", "ledge", "wall" (a wall
 -- run starts), "wallstep", "climb" or "swim" (entering water).
 function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	if not near(root) then
@@ -182,23 +182,17 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 			play(char, "MoveBodyFall", at, 0.25 * w)
 		end
 		puff(dust, at, 2 + math.round(6 * w))
-	elseif kind == "roll" then
-		play(char, "MoveBodyFall", at, 0.35)
-		play(char, "MoveCloth2", root.Position, 0.3)
-		puff(dust, at, 9)
 	elseif kind == "dash" then
 		if hit then
 			puff(dust, at, 5)
 		end
-	elseif kind == "flip" then
+	elseif kind == "flip" or kind == "wall" then
 		play(char, "MoveCloth2", root.Position, 0.25)
-	elseif kind == "vault" or kind == "ledge" then
+	elseif kind == "ledge" then
 		play(char, "MoveCloth1", root.Position, 0.3)
 		if hit then
 			play(char, stepSound(hit.Material), at, 0.25)
 		end
-	elseif kind == "wall" then
-		play(char, "MoveCloth2", root.Position, 0.25)
 	elseif kind == "wallstep" then
 		play(char, stepSound(Enum.Material.Slate), root.Position, 0.22)
 	elseif kind == "climb" then
@@ -210,7 +204,7 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	end
 end
 
--- Thin wind lines on each side of the torso while dashing or gliding; made once per character, then toggled.
+-- Thin wind lines on each side of the torso while dashing; made once per character, then toggled.
 function MoveFx.wind(char: Model, on: boolean)
 	local torso = char:FindFirstChild("Torso")
 	if not torso or not torso:IsA("BasePart") then

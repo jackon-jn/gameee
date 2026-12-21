@@ -1,8 +1,8 @@
 --!strict
--- Parkour for the local character (spec: docs/anims/parkour.md): vault low walls when running at them, climb onto
--- ledges up to about head height and a half when jumping at them, and wall run after jumping onto a wall at speed,
+-- Parkour for the local character (spec: docs/anims/parkour.md): climb onto ledges up to about head height and a half
+-- when jumping at them, and wall run after jumping onto a wall at speed,
 -- with Space to wall jump. Rules come from Shared.Parkour; the body is moved only by setting the root's velocity each
--- Heartbeat, as Movement does for dash and glide. CharacterAnims poses it from Parkour.state() and tells the server,
+-- Heartbeat, as Movement does for the dash. CharacterAnims poses it from Parkour.state() and tells the server,
 -- which shows it to other players as the character attribute Parkour.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,9 +25,9 @@ params.IgnoreWater = true
 type Move = {
 	kind: Rules.Kind,
 	t: number,
-	dir: Vector3, -- vault and wall run: flat travel direction
+	dir: Vector3, -- wall run: flat travel direction
 	normal: Vector3, -- ledge and wall run: wall normal (flat, out of the wall)
-	topY: number, -- vault and ledge: height of the top
+	topY: number, -- ledge: height of the top
 	from: Vector3, -- ledge: hang point
 	to: Vector3, -- ledge: end point on the top
 	speed: number,
@@ -102,22 +102,18 @@ local function detect(root: BasePart, hum: Humanoid, onGround: boolean)
 	wish = wish.Unit
 	local feetY = pos.Y - FEET
 
-	-- Vault and ledge: a wall in the direction the player pushes.
-	local v = Rules.VAULT
-	local reach = if onGround then v.reach + speed * v.reachPerSpeed else Rules.LEDGE.reach
-	local front = wallHit(pos - UP * 1, wish, reach) or wallHit(pos + UP * 0.5, wish, reach)
+	-- Ledge: a wall in the direction the player pushes, while in the air.
+	local front = if onGround
+		then nil
+		else wallHit(pos - UP * 1, wish, Rules.LEDGE.reach) or wallHit(pos + UP * 0.5, wish, Rules.LEDGE.reach)
 	if front and wish:Dot(-front.Normal) > 0.6 then
 		local into = -flat(front.Normal).Unit
 		local topY = topOf(front, into, Rules.LEDGE.maxHeight + 1)
-		local kind = if topY then Rules.classify(topY - feetY, onGround) else nil
-		if kind == "vault" and speed >= v.minSpeed then
-			begin("vault", { dir = wish, topY = topY, speed = math.max(speed, v.minForward) })
-			return
-		elseif kind == "ledge" and not onGround then
+		if topY and Rules.classify(topY - feetY) == "ledge" then
 			local l = Rules.LEDGE
 			local edge = front.Position -- the wall face under the edge
-			local hangAt = Vector3.new(edge.X, (topY :: number) - l.hangBelow, edge.Z) + front.Normal * 0.9
-			local topAt = Vector3.new(edge.X, (topY :: number) + FEET + 0.1, edge.Z) + into * l.inset
+			local hangAt = Vector3.new(edge.X, topY - l.hangBelow, edge.Z) + front.Normal * 0.9
+			local topAt = Vector3.new(edge.X, topY + FEET + 0.1, edge.Z) + into * l.inset
 			begin("ledge", { normal = flat(front.Normal).Unit, topY = topY, from = hangAt, to = topAt })
 			return
 		end
@@ -190,19 +186,7 @@ local function step(dt: number)
 	local pos = root.Position
 	local vel = root.AssemblyLinearVelocity
 
-	if m.kind == "vault" then
-		local v = Rules.VAULT
-		local goalY = m.topY + v.clear + FEET
-		-- Rise to clear the top for the first part, then let gravity bring the body down on the far side or the top.
-		local vy = vel.Y
-		if m.t < v.duration * 0.55 then
-			vy = math.clamp((goalY - pos.Y) * v.riseRate, -5, v.maxRise)
-		end
-		root.AssemblyLinearVelocity = m.dir * m.speed + UP * vy
-		if m.t >= v.duration or (m.t > 0.25 and onGround) then
-			finish()
-		end
-	elseif m.kind == "ledge" then
+	if m.kind == "ledge" then
 		local l = Rules.LEDGE
 		local up, inward = Rules.ledgePath(m.t)
 		local y = m.from.Y + (m.to.Y - m.from.Y) * up

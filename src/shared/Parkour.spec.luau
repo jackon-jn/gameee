@@ -1,15 +1,13 @@
 --!strict
--- Checks the parkour rules: height bands for vault and ledge climb, the wall-run start gate, and the ledge path.
+-- Checks the parkour rules: the ledge climb height band, the wall-run start gate, and the ledge path.
 local Parkour = require(script.Parent.Parkour)
 
 return function()
-	local v, l, w = Parkour.VAULT, Parkour.LEDGE, Parkour.WALL
-	assert(Parkour.classify(0.5, true) == nil, "a small step is no vault")
-	assert(Parkour.classify(2, true) == "vault", "waist-high wall on the ground: vault")
-	assert(Parkour.classify(2, false) == nil, "no vault in the air")
-	assert(Parkour.classify(5, true) == "ledge" and Parkour.classify(5, false) == "ledge", "head-high: ledge")
-	assert(Parkour.classify(9, false) == nil, "too tall")
-	assert(v.maxHeight == l.minHeight, "vault and ledge bands meet")
+	local l, w = Parkour.LEDGE, Parkour.WALL
+	assert(Parkour.classify(2) == nil, "waist-high wall: no move (no vault)")
+	assert(Parkour.classify(5) == "ledge", "head-high: ledge")
+	assert(Parkour.classify(9) == nil, "too tall")
+	assert(not Parkour.isKind("vault"), "vault removed")
 
 	assert(not Parkour.canWallRun(20, 0, 0), "no wall run from the ground or a walk-in")
 	assert(Parkour.canWallRun(20, 0.2, 0.3), "jumped along the wall: wall run")
