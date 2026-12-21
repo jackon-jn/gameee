@@ -98,7 +98,13 @@ local function zone(
 		safe = safe,
 	}
 end
-local P, U = W.POI, W.UNDER
+-- Secret spots up a climb vine, each the top of its floor (tools/world/MapBuilder/WorldVines builds them; docs/MVP-SPEC.md,
+-- Playground, "Vines"): a ledge under an overhang in the Sylvana wall of the Mistfall Ravine, and a deck on the World Tree.
+W.VINE_SPOTS = {
+	MistfallHollow = V3(1683, 42, 1172),
+	SeedkeeperLedge = V3(2155, 215, 1989),
+}
+local P, U, VS = W.POI, W.UNDER, W.VINE_SPOTS
 W.ZONES = {
 	zone("Hub", "Aevrathos Spawn", "Overworld", V2(0, 0), 550, -60, 1400, true),
 	zone("StarlightAbyss", "Starlight Abyss", "Underground", U.starlightAbyss.c, 800, -700, -380, false),
@@ -109,6 +115,27 @@ W.ZONES = {
 	zone("Cinderhold", "Cinderhold Manor", "Overworld", P.cinderhold, 420, -200, 1400, false),
 	zone("Solarian", "Solarian Sanctum", "Overworld", SANCTUM, 320, -100, 1400, false),
 	zone("Noctis", "Noctis Cathedrals", "Overworld", NOCTIS, 480, -100, 1400, false),
+	-- the vine spots, before the zones that hold them (zoneAt takes the first match)
+	zone(
+		"MistfallHollow",
+		"Mistfall Hollow",
+		"Overworld",
+		V2(VS.MistfallHollow.X, VS.MistfallHollow.Z),
+		14,
+		VS.MistfallHollow.Y - 4,
+		VS.MistfallHollow.Y + 20,
+		false
+	),
+	zone(
+		"SeedkeeperLedge",
+		"Seedkeeper's Ledge",
+		"Overworld",
+		V2(VS.SeedkeeperLedge.X, VS.SeedkeeperLedge.Z),
+		19,
+		VS.SeedkeeperLedge.Y - 3,
+		VS.SeedkeeperLedge.Y + 30,
+		false
+	),
 	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
 	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
 	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),
