@@ -109,8 +109,6 @@ local function makeView(i: number): View
 	icon.Visible = false
 	icon.Parent = button
 	local name = Theme.label(button, "", { size = 11, alignX = Enum.TextXAlignment.Center })
-	name.Position = UDim2.fromScale(0.06, 0.2)
-	name.Size = UDim2.fromScale(0.88, 0.6)
 	name.TextScaled = true -- long names ("Starlight Phial") shrink instead of breaking mid-word on a phone slot
 	local fit = Instance.new("UITextSizeConstraint")
 	fit.MaxTextSize = 11
@@ -183,12 +181,15 @@ end
 
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local size = if touch then BAR.touchSlot else BAR.slot
+	local size = if touch then CombatUIConfig.touchSlot((row.Parent :: ScreenGui).AbsoluteSize.X) else BAR.slot
 	row.Position = UDim2.new(0.5, 0, 1, -(if touch then BAR.touchBottom else BAR.bottom))
 	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * BAR.gap, size)
+	local top = if touch then 2 else 13 -- desktop: under the key caption in the top-left corner
 	for _, view in views do
 		view.button.Size = UDim2.fromOffset(size, size)
 		view.key.Visible = not touch
+		view.name.Position = UDim2.new(0.06, 0, 0, top)
+		view.name.Size = UDim2.new(0.88, 0, 1, -(top + 15)) -- ends above the count line (14 px at the bottom)
 	end
 end
 
@@ -300,6 +301,7 @@ function Hotbar.start()
 	end
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- a narrow phone or a rotation re-fits the slots
 	makeInput()
 
 	watch(player:FindFirstChildOfClass("Backpack"))
