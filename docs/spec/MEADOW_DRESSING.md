@@ -59,7 +59,9 @@ Three depth layers, seen from the spawn and from the top of each run:
 - Each far landmark sits on its own bearing from the spawn, and its top clears the ridge line by 3 degrees or more
   (the `place_vistas.luau` rule), so it reads as a silhouette against the peach horizon.
 - Existing pieces to reuse: the riverside farm (farmhouses, barn, mill wheel and a windmill greybox) in
-  `tools/world/aev_greybox.luau`, the `Cart_A` kit and the grounding `place()` helper in `tools/world/dress_b4.luau`.
+  `tools/world/aev_greybox.luau` (code only: no windmill stands in Gameeee as of place v575), the `Cart_A` kit (in the
+  place as the `brokenCart_*` micro-POIs in `Map.OpenWorld.MicroPois`) and the grounding `place()` helper in
+  `tools/world/dress_b4.luau`.
 
 ## 6. Sword-surf runs (stage 2)
 
