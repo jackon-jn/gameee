@@ -5,6 +5,8 @@ Run: blender -b --python tools/blender_village_kit.py -- buildings|houses|terrac
 along x. Writes art/export/village_<group>.glb, renders art/renders/sanct_village_<asset>.png (front | side | 45
 degrees, plus an interior cutaway panel for enterable buildings), prints the triangles per mesh and the Luau KitSpec
 origin table for tools/world/MapBuilder/HubHeroKit.luau, and merges tools/world/MapBuilder/VillageCollision.json.
+VILLAGE_LIGHT=1 (opt-in light build): finish() skips the Bevel modifier (the modelled chamfers stay) and Decimates
+(ratio >= LIGHT_MIN_RATIO, UVs kept) any mesh still above LIGHT_TRIS. Without it the output is unchanged.
 A second argument (an asset name) builds and renders only that asset and skips the GLB and JSON (for iteration).
 
 village_collision.json = { "<Asset>": [ {name, cx, cy, cz, sx, sy, sz, yawDeg, pitchDeg}, ... ] }: boxes in
@@ -217,6 +219,8 @@ def spandrel(F, suf, uc, zs, R, ua, ub, ztop, v0, v1, segs=8):
 
 
 CAP = 10000  # tris per exported mesh (lead's gate)
+LIGHT = os.environ.get("VILLAGE_LIGHT") == "1"
+LIGHT_TRIS, LIGHT_MIN_RATIO = 2500, 0.6
 ROUGH = {"Stone": 0.14, "DarkStone": 0.1, "Cobble": 0.12, "Paving": 0.08, "Rock": 0.25, "WhiteStone": 0.12,
          "Brick": 0.06}
 NOBEV = {"Glow", "Water", "Lava", "Glass", "Leaf", "LeafDark", "LeafGold", "Grass", "Cloth", "ClothBlue", "Canvas",
@@ -243,13 +247,17 @@ def finish(a, seed=0):
     for o in objs:
         suf = o.name.rsplit("_", 1)[1]
         o.data.set_sharp_from_angle(angle=RAD(35))
-        if suf not in NOBEV:
+        if suf not in NOBEV and not LIGHT:
             b = o.modifiers.new("Bevel", 'BEVEL')
             b.limit_method, b.angle_limit, b.width, b.segments = 'ANGLE', RAD(60), 0.06, 1
             if etris(o) > CAP:
                 o.modifiers.remove(b)
                 print(f"NOTE {o.name}: Bevel modifier dropped (would pass {CAP}); modelled chamfers only")
         n = etris(o)
+        if LIGHT and n > LIGHT_TRIS:
+            d = o.modifiers.new("DecimateLight", 'DECIMATE')
+            d.ratio = max(LIGHT_MIN_RATIO, LIGHT_TRIS / n)
+            n = etris(o)
         if n > CAP:
             d = o.modifiers.new("Decimate", 'DECIMATE')
             d.ratio = CAP * 0.95 / n
