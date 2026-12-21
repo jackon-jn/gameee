@@ -595,7 +595,7 @@ The owner's sword-surf reference pass, stage 3: a warm parchment look for every 
 
 ### HUD layout rules (as built)
 
-- The Bag, Memory Book, Map, Gfx and Settings buttons live in the CombatHud menu column under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets.
+- The Bag, Memory Book, Map, Gfx and Settings buttons live in the CombatHud menu column under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets. Bag, Book, Map and the Settings window open one at a time (`Theme.claimPanel`): opening one closes the other (a playtest found Settings left open under the Bag).
 - The Chronicler's prose line is centred and as narrow on both sides as `CombatHud.reach()` plus 12 px, so it never runs under the skill cluster (at most 640 px wide, text 13 to 24 px).
 - Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens.
 - Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 6 px above the vitals (desktop 130 px up, touch 178 px).

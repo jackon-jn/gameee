@@ -186,7 +186,7 @@ function Theme.touchRowPosition(slot: number): UDim2
 	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
 end
 
--- Full-screen panels (map, book) open one at a time: claiming one runs the close function of the one claimed before.
+-- Panels (map, book, bag, settings) open one at a time: claiming one runs the close function of the one claimed before.
 local closeOpenPanel: (() -> ())? = nil
 function Theme.claimPanel(close: () -> ())
 	local previous = closeOpenPanel
