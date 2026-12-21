@@ -83,3 +83,11 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | ch_anomalies_page | Lorc | https://game-icons.net/1x1/lorc/papers.html |
 | ch_travel_footprint | Lorc | https://game-icons.net/1x1/lorc/footprint.html |
 | ch_bloodline_crystal | Lorc | https://game-icons.net/1x1/lorc/crystal-shine.html |
+
+## Free Roblox pack, no licence text stated
+
+| What we use | Source | Author | URL |
+|---|---|---|---|
+| Character keyframes in `src/shared/MoveClips.luau`: idle, walk, run, crouch, crouch walk, jump, fall, three landings, climb | "[Free] Movement System (Ultimate Version)", an R6 movement pack | Arczi | https://www.youtube.com/watch?v=Z4DXHUX37aA |
+
+The author gives the pack away for free but states no licence. None of its scripts, sounds or interface are in this repo. Ask the author before a use that goes beyond playing these animations in the game.

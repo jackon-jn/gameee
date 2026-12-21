@@ -1,16 +1,17 @@
 --!strict
--- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): a breathing
--- idle, walk and sprint strides driven by distance, lean and roll into turns and strafes, legs following the move
--- direction, and the head following the camera. Works from each character's replicated velocity, so other players
--- look the same; only the look direction (CharacterAnims.Look, about 5 per second) and crouch (C,
--- CharacterAnims.Crouch) are sent. In the air a frozen stride with arms out, then a landing dip on touchdown. Climbing
--- and swimming have their own poses (climb-swim.md). Dash and double-jump flip are read from the velocity
--- Movement sets; standing feet reach the ground under them on steps (moves.md). Seated or dead: the default Animate.
+-- Poses every R6 player character on this client (specs: docs/anims/walk-sprint.md, jump-land.md, climb-swim.md,
+-- moves.md). Idle, walk, run, crouch, jump, fall, landing and climb play the keyframed clips in Shared.MoveAnims; the
+-- strides are driven by distance and turn and lean toward the move direction. Swim, dash, flip and parkour are code
+-- poses from Shared.AnimSets. The head follows the camera. Works from each character's replicated velocity, so other
+-- players look the same; only the look direction (CharacterAnims.Look, about 5 per second) and crouch (C,
+-- CharacterAnims.Crouch) are sent. Standing feet reach the ground under them on steps. Seated or dead: the default
+-- Animate.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
+local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
@@ -19,13 +20,21 @@ local Combat = require(script.Parent.Combat)
 local MoveFx = require(script.MoveFx)
 local Parkour = require(script.Parent.Parkour)
 
-local FORWARD = Vector3.new(0, 0, -1)
 local GROUND_RAY = 4 -- studs below the root; an R6 root stands 3 studs above the floor
 local MAX_GROUND_VY = 6 -- faster vertical speed counts as air
-local BLEND_IN, BLEND_OUT = 0.15, 0.25 -- seconds for the ground pose to fade in and out
+local GROUND_IN = 0.1 -- seconds for the ground pose to replace the air pose on touchdown
+local JUMP_IN, FALL_IN = 0.1, 0.3 -- seconds for the jump or fall clip to replace what came before it
+local JUMP_VY = 10 -- studs/s up when leaving the ground that counts as a jump, not a step off an edge
+local LAND_IN, LAND_OUT = 0.06, 0.25 -- seconds the landing clip fades in and out
+local LAND_MOVING = 0.15 -- seconds before the landing starts to fade when the body keeps moving (still: the whole clip)
+local MIN_LAND_FALL = 12 -- studs/s falling below which a touchdown plays no landing
+local CLIMB_SPEED = 12 -- studs/s up at which the climb clip plays at its own speed
+local CROUCH_FADE = 0.2 -- seconds
+local BACKWARD = 0.2 -- share of the speed going back past which the stride plays backwards
+local PUNCH = { angle = 0.6, omega = 6 } -- the body throws itself forward as a sprint starts (radians, spring rate)
 local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
-local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10, swim = 5 }
+local OMEGA = { move = 10, sprint = 8, vel = 10, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
 -- ponytail: dash and double jump are guessed from the velocity because Movement keeps them in locals; a character
 -- attribute set by Movement would be exact.
@@ -54,20 +63,23 @@ type State = {
 	moveV: number,
 	sprint: number,
 	sprintV: number,
-	vx: number,
+	vx: number, -- smoothed velocity in the character's space
 	vxV: number,
 	vz: number,
 	vzV: number,
-	lean: number,
-	leanV: number,
-	roll: number,
-	rollV: number,
+	punch: number, -- sprint start: extra lean forward (radians)
+	punchV: number,
+	sprinting: boolean,
 	yaw: number,
 	yawV: number,
 	pitch: number,
 	pitchV: number,
-	land: number,
-	landV: number,
+	landKind: string, -- landing clip
+	landTime: number, -- seconds since touchdown
+	peakY: number, -- highest point since leaving the ground
+	offTime: number, -- seconds since leaving the ground (kept through the landing fade)
+	jumpTime: number, -- seconds into the jump clip; past its end the fall clip shows
+	jumped: boolean,
 	lead: number,
 	fallSpeed: number,
 	special: number, -- climb or swim pose weight
@@ -87,7 +99,6 @@ type State = {
 	pkKind: string?, -- the parkour move shown (kept while it fades out)
 	pkTime: number, -- seconds since that move started
 	crouch: number,
-	crouchPhase: number,
 	feetL: number,
 	feetR: number,
 }
@@ -144,7 +155,7 @@ local function stateOf(char: Model): State
 	if not s then
 		s = {
 			phase = 0,
-			idleTime = math.random() * AnimSets.IDLE.period * 2, -- players breathe out of step
+			idleTime = math.random() * MoveAnims.length("idle"), -- players breathe out of step
 			ground = 0,
 			move = 0,
 			moveV = 0,
@@ -154,16 +165,19 @@ local function stateOf(char: Model): State
 			vxV = 0,
 			vz = 0,
 			vzV = 0,
-			lean = 0,
-			leanV = 0,
-			roll = 0,
-			rollV = 0,
+			punch = 0,
+			punchV = 0,
+			sprinting = false,
 			yaw = 0,
 			yawV = 0,
 			pitch = 0,
 			pitchV = 0,
-			land = 0,
-			landV = 0,
+			landKind = "landNormal",
+			landTime = math.huge,
+			peakY = -math.huge,
+			offTime = 0,
+			jumpTime = math.huge,
+			jumped = false,
 			lead = 1,
 			fallSpeed = 0,
 			special = 0,
@@ -183,7 +197,6 @@ local function stateOf(char: Model): State
 			pkKind = nil,
 			pkTime = 0,
 			crouch = 0,
-			crouchPhase = 0,
 			feetL = 0,
 			feetR = 0,
 		}
@@ -219,6 +232,15 @@ local function grounded(rig: Rig, velocity: Vector3): boolean
 	return hit ~= nil and hit.Material ~= Enum.Material.Water
 end
 
+local function fade(w: number, on: boolean, inTime: number, outTime: number, dt: number): number
+	return math.clamp(w + (if on then dt / inTime else -dt / outTime), 0, 1)
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
 local function blend(joint: Motor6D, pose: CFrame, weight: number)
 	joint.Transform = joint.Transform:Lerp(AnimSets.toTransform(joint.C0, pose), weight)
 end
@@ -236,15 +258,23 @@ local function lookTarget(char: Model, root: BasePart): (number, number)
 	return if type(yaw) == "number" then yaw else 0, if type(pitch) == "number" then pitch else 0
 end
 
+-- Neck pose: the clip's own head move on top of the look, whatever way the body leans.
+local function headPose(root: CFrame, head: CFrame?, yaw: number, pitch: number): CFrame
+	local neck = AnimSets.neck(root, yaw, pitch)
+	return if head then CFrame.new(head.Position) * neck * head.Rotation else neck
+end
+
 -- Climb or swim pose over everything else, at the special weight (eased).
 local function blendSpecial(char: Model, rig: Rig, s: State)
 	if s.special <= 0 then
 		return
 	end
 	local w = s.special * s.special * (3 - 2 * s.special)
-	local limbs, rootPose, neckPose
+	local limbs: any, rootPose, neckPose
 	if s.kind == "climb" then
-		limbs, rootPose, neckPose = AnimSets.climb(s.climbPhase)
+		limbs = MoveAnims.sample("climb", s.climbPhase * MoveAnims.length("climb"))
+		rootPose = limbs.Root
+		neckPose = headPose(rootPose, limbs.Head, 0, 0)
 	else
 		limbs, rootPose, neckPose = AnimSets.swim(s.swimPhase, math.clamp(s.swimK, 0, 1))
 	end
@@ -268,7 +298,7 @@ local function stepSpecial(rig: Rig, s: State, velocity: Vector3, dt: number)
 	s.special = math.clamp(s.special + (if climbing or swimming then dt / SPECIAL_IN else -dt / SPECIAL_OUT), 0, 1)
 	if climbing then
 		s.kind = "climb"
-		s.climbPhase = (s.climbPhase + math.abs(velocity.Y) * dt / AnimSets.CLIMB.cycle) % 1
+		s.climbPhase = (s.climbPhase + velocity.Y / CLIMB_SPEED * dt / MoveAnims.length("climb")) % 1
 	elseif swimming then
 		local c = AnimSets.SWIM
 		if s.kind ~= "swim" then
@@ -281,12 +311,9 @@ local function stepSpecial(rig: Rig, s: State, velocity: Vector3, dt: number)
 		s.swimPhase = (s.swimPhase + dt / period) % 1
 	end
 	if climbing or swimming then
-		s.fallSpeed = 0 -- no landing dip for climbing off or leaving the water
+		s.fallSpeed = 0 -- no landing for climbing off or leaving the water
+		s.peakY = rig.root.Position.Y
 	end
-end
-
-local function fade(w: number, on: boolean, inTime: number, outTime: number, dt: number): number
-	return math.clamp(w + (if on then dt / inTime else -dt / outTime), 0, 1)
 end
 
 -- Dash, flip and crouch state from the velocity Movement sets and the Crouching attribute.
@@ -322,9 +349,7 @@ local function stepMoves(
 		MoveFx.event(char, root, "dash")
 	end
 	s.dash = fade(s.dash, dashing, d.blendIn, d.blendOut, dt)
-	local c = AnimSets.CROUCH
-	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, c.blendIn, c.blendOut, dt)
-	s.crouchPhase = (s.crouchPhase + speed * dt / c.cycleLength) % 1
+	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, CROUCH_FADE, CROUCH_FADE, dt)
 end
 
 -- Height (studs) of the ground under a point beside the root, relative to where an R6 foot stands; 0 when none.
@@ -350,48 +375,57 @@ local function step(char: Model, dt: number)
 
 	local active = posable(rig.humanoid)
 	local onGround = active and grounded(rig, velocity)
-	-- Landing: on touchdown the spring gets a kick sized by the fastest fall since leaving the ground.
+	-- Landing: on touchdown the clip for the height fallen starts.
 	if onGround then
-		if s.ground < 1 and s.fallSpeed > 0 then
-			s.landV += AnimSets.landStrength(s.fallSpeed) * AnimSets.LAND.omega * math.exp(1)
-			if not s.wasGround and s.fallSpeed > 15 then
+		if not s.wasGround and s.fallSpeed > MIN_LAND_FALL then
+			s.landKind, s.landTime = MoveAnims.landing(s.peakY - root.Position.Y), 0
+			if s.fallSpeed > 15 then
 				MoveFx.event(char, root, "land", s.fallSpeed)
 			end
 		end
 		s.fallSpeed = 0
+		s.peakY = root.Position.Y
 	else
 		s.fallSpeed = math.max(s.fallSpeed, -velocity.Y)
+		s.peakY = math.max(s.peakY, root.Position.Y)
+		if s.wasGround then
+			s.offTime = 0
+			s.jumped = active and velocity.Y > JUMP_VY
+			s.jumpTime = if s.jumped then 0 else math.huge
+			if s.jumped then
+				MoveFx.event(char, root, "jump")
+			end
+		end
 	end
-	s.land, s.landV = AnimSets.spring(s.land, s.landV, 0, AnimSets.LAND.omega, dt)
-	s.ground = math.clamp(s.ground + (if onGround then dt / BLEND_IN else -dt / BLEND_OUT), 0, 1)
-	local g = s.ground * s.ground * (3 - 2 * s.ground)
+	s.wasGround = onGround
+	s.landTime += dt
+	s.jumpTime += dt
+	s.offTime += dt
+	s.ground = fade(s.ground, onGround, GROUND_IN, if s.jumped then JUMP_IN else FALL_IN, dt)
+	local g = smooth(s.ground)
 
-	-- Smoothed speeds; the velocity spring's rate is the acceleration the tilt reacts to.
+	-- Smoothed speeds, in the character's own space.
+	local cf = root.CFrame
+	local localVel = cf:VectorToObjectSpace(flat)
 	s.move, s.moveV = AnimSets.spring(s.move, s.moveV, math.clamp(speed / MOVE_FULL, 0, 1), OMEGA.move, dt)
 	local sprintTarget = AnimSets.sprintWeight(speed, baseSpeed)
 	s.sprint, s.sprintV = AnimSets.spring(s.sprint, s.sprintV, sprintTarget, OMEGA.sprint, dt)
-	s.vx, s.vxV = AnimSets.spring(s.vx, s.vxV, flat.X, OMEGA.vel, dt)
-	s.vz, s.vzV = AnimSets.spring(s.vz, s.vzV, flat.Z, OMEGA.vel, dt)
+	s.vx, s.vxV = AnimSets.spring(s.vx, s.vxV, localVel.X, OMEGA.vel, dt)
+	s.vz, s.vzV = AnimSets.spring(s.vz, s.vzV, localVel.Z, OMEGA.vel, dt)
 	local move = math.clamp(s.move, 0, 1)
 	local sprint = math.clamp(s.sprint, 0, 1)
-
-	local cf = root.CFrame
-	local accel = Vector3.new(s.vxV, 0, s.vzV)
-	local smoothVel = Vector3.new(s.vx, 0, s.vz)
-	local extraLean, rollTarget =
-		AnimSets.tilt(accel:Dot(cf.LookVector), accel:Dot(cf.RightVector), smoothVel:Dot(cf.RightVector), baseSpeed)
-	local leanTarget = AnimSets.baseLean(move, sprint) + extraLean * move
-	s.lean, s.leanV = AnimSets.spring(s.lean, s.leanV, leanTarget * s.ground, OMEGA.tilt, dt)
-	s.roll, s.rollV = AnimSets.spring(s.roll, s.rollV, rollTarget * move * s.ground, OMEGA.tilt, dt)
+	if sprintTarget > 0.6 and onGround and not s.sprinting then
+		s.sprinting = true
+		s.punchV += PUNCH.angle * PUNCH.omega * math.exp(1)
+	elseif sprintTarget < 0.2 then
+		s.sprinting = false
+	end
+	s.punch, s.punchV = AnimSets.spring(s.punch, s.punchV, 0, PUNCH.omega, dt)
 
 	local yawTarget, pitchTarget = lookTarget(char, root)
 	s.yaw, s.yawV = AnimSets.spring(s.yaw, s.yawV, yawTarget, OMEGA.head, dt)
 	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
 
-	if s.wasGround and not onGround and velocity.Y > 10 and active then
-		MoveFx.event(char, root, "jump")
-	end
-	s.wasGround = onGround
 	local climbWas = s.climbPhase
 	stepSpecial(rig, s, velocity, dt)
 	local swimming = s.special > 0 and s.kind == "swim"
@@ -399,7 +433,7 @@ local function step(char: Model, dt: number)
 		MoveFx.event(char, root, "swim")
 	end
 	s.fxSwim = swimming
-	if s.special > 0.5 and s.kind == "climb" and math.floor(climbWas * 2) ~= math.floor(s.climbPhase * 2) then
+	if s.special > 0.5 and s.kind == "climb" and math.floor(climbWas * 4) ~= math.floor(s.climbPhase * 4) then
 		MoveFx.event(char, root, "climb")
 	end
 	-- Parkour: the local move straight from Client.Systems.Parkour, other players' from the attribute the server sets.
@@ -416,6 +450,7 @@ local function step(char: Model, dt: number)
 	s.pk = fade(s.pk, pkNow ~= nil, 0.08, 0.15, dt)
 	if s.pk > 0 then
 		s.fallSpeed = 0 -- landing from a ledge is no hard fall
+		s.peakY = root.Position.Y
 		if pkNow == "wallL" or pkNow == "wallR" then
 			local was = s.phase
 			s.phase = (s.phase + speed * dt / AnimSets.cycleLength(1, baseSpeed)) % 1
@@ -435,9 +470,14 @@ local function step(char: Model, dt: number)
 		blendSpecial(char, rig, s)
 		return
 	end
+	local gait = Vector3.new(s.vx, 0, s.vz)
+	local share = gait / math.max(gait.Magnitude, MOVE_FULL) -- which way the body moves in its own space, 0..1
 	if onGround then
 		local was = s.phase
-		s.phase = (s.phase + speed * dt / AnimSets.cycleLength(sprint, baseSpeed)) % 1
+		local cycle = AnimSets.cycleLength(sprint, baseSpeed)
+		cycle += (AnimSets.STRIDE.crouch * baseSpeed / 16 - cycle) * s.crouch
+		local way = if share.Z > BACKWARD then -1 else 1
+		s.phase = (s.phase + way * speed * dt / cycle) % 1
 		-- A foot strikes as each leg reaches its front (a quarter and three quarters of the stride).
 		if
 			speed > MOVE_FULL
@@ -446,119 +486,89 @@ local function step(char: Model, dt: number)
 		then
 			MoveFx.step(char, root, sprint)
 		end
-		s.lead = if math.sin(2 * math.pi * s.phase) >= 0 then 1 else -1 -- the leg in front leads a jump
+		s.lead = if math.sin(2 * math.pi * s.phase) >= 0 then 1 else -1 -- the leg in front leads a dash
 	end
-	local run = math.clamp(speed / baseSpeed, 0, 1)
-	local air, airLean = AnimSets.air(velocity.Y, run, s.lead)
-	local landK = math.max(s.land, 0)
-	local landLimbs, landLean = AnimSets.land(landK, run, s.lead)
-	local localVel = cf:VectorToObjectSpace(smoothVel)
-	local dir = if localVel.Magnitude > 0.5 then localVel.Unit else FORWARD
-	local limbs = AnimSets.limbs(s.phase, sprint, dir)
-	local limbWeight = g * move
-	local still = 1 - move
-	-- Idle first, then the stride on top of it, so the idle fades out as the body starts moving.
+
+	-- Ground: idle, the stride over it as the body starts moving, crouch, then the landing.
+	local lean = MoveAnims.LEAN
+	local full = math.min(speed / baseSpeed, 1)
 	s.idleTime += dt
-	local idle, rise, rock = AnimSets.idle(s.idleTime)
-	local hasTool = char:FindFirstChildOfClass("Tool") ~= nil
-	local airWeight = if active then 1 else 0
-	blend(rig.LeftHip, air.LeftHip, airWeight)
-	blend(rig.RightHip, air.RightHip, airWeight)
-	blend(rig.LeftShoulder, air.LeftShoulder, airWeight)
-	if not hasTool then
-		blend(rig.RightShoulder, air.RightShoulder, airWeight)
+	local pose = MoveAnims.sample("idle", s.idleTime)
+	if move > 0 and s.ground > 0 then
+		local stride = MoveAnims.mix(MoveAnims.stride("walk", s.phase), MoveAnims.stride("run", s.phase), sprint)
+		stride = MoveAnims.steer(stride, share.X, share.Z, (lean.walk + (lean.run - lean.walk) * sprint) * full)
+		stride.Root = CFrame.Angles(-s.punch, 0, 0) * (stride.Root :: CFrame)
+		pose = MoveAnims.mix(pose, stride, move)
 	end
-	blend(rig.LeftHip, idle.LeftHip, g)
-	blend(rig.RightHip, idle.RightHip, g)
-	blend(rig.LeftShoulder, idle.LeftShoulder, g)
-	if not hasTool then
-		blend(rig.RightShoulder, idle.RightShoulder, g)
+	if s.crouch > 0 then
+		local low = MoveAnims.mix(MoveAnims.sample("crouch", 0), MoveAnims.stride("crouchWalk", s.phase), move)
+		pose = MoveAnims.mix(pose, MoveAnims.steer(low, share.X * move, share.Z * move, lean.crouch), smooth(s.crouch))
 	end
-	if limbWeight > 0 then
-		blend(rig.LeftHip, limbs.LeftHip, limbWeight)
-		blend(rig.RightHip, limbs.RightHip, limbWeight)
-		blend(rig.LeftShoulder, limbs.LeftShoulder, limbWeight)
-		-- A held tool keeps the Animate script's arm-out hold.
-		if not hasTool then
-			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
+	local landHold = MoveAnims.length(s.landKind)
+	landHold += (LAND_MOVING - landHold) * move * full
+	local landW = math.min(s.landTime / LAND_IN, 1) * smooth(1 - (s.landTime - landHold) / LAND_OUT)
+	if landW > 0 then
+		pose = MoveAnims.mix(pose, MoveAnims.sample(s.landKind, s.landTime), landW)
+	end
+	-- Air: the jump clip, then the fall loop.
+	if g < 1 and active then
+		local jumpLength = MoveAnims.length("jump")
+		local air = MoveAnims.sample("fall", s.offTime)
+		local jumpW = 1 - smooth((s.jumpTime - jumpLength) / FALL_IN)
+		if jumpW > 0 then
+			air = MoveAnims.mix(air, MoveAnims.sample("jump", s.jumpTime), jumpW)
 		end
+		pose = MoveAnims.mix(air, pose, g)
 	end
-	-- Moves on top of the ground and air poses: crouch, dash, then the flip's tuck over everything.
-	local function over(pose: AnimSets.Limbs, w: number)
-		if w <= 0 then
-			return
-		end
-		w = w * w * (3 - 2 * w)
-		blend(rig.LeftHip, pose.LeftHip, w)
-		blend(rig.RightHip, pose.RightHip, w)
-		blend(rig.LeftShoulder, pose.LeftShoulder, w)
-		if not hasTool then
-			blend(rig.RightShoulder, pose.RightShoulder, w)
-		end
+	-- Moves on top: dash, parkour, then the flip's tuck over everything.
+	local function over(limbs: AnimSets.Limbs, body: CFrame?, w: number)
+		pose = MoveAnims.mix(pose, {
+			Root = body,
+			Head = if body then CFrame.new() else nil,
+			LeftHip = limbs.LeftHip,
+			RightHip = limbs.RightHip,
+			LeftShoulder = limbs.LeftShoulder,
+			RightShoulder = limbs.RightShoulder,
+		}, w)
 	end
-	local crouchW = s.crouch * g
-	local crouchLimbs, crouchLean, crouchDrop = AnimSets.crouch(s.crouchPhase, move)
-	over(crouchLimbs, crouchW)
-	local dashLimbs, dashLean = AnimSets.dash(s.lead)
-	over(dashLimbs, s.dash)
-	local pkLean, pkRoll, pkW = 0, 0, 0
+	if s.dash > 0 then
+		local limbs, dashLean = AnimSets.dash(s.lead)
+		over(limbs, AnimSets.root(dashLean, 0, 0), smooth(s.dash))
+	end
 	if s.pk > 0 and s.pkKind then
-		local pose, w
 		if s.pkKind == "ledge" then
 			local up, inward = ParkourRules.ledgePath(s.pkTime)
-			pose, w, pkLean = AnimSets.ledge(up, inward)
+			local limbs, w, pkLean = AnimSets.ledge(up, inward)
+			over(limbs, AnimSets.root(pkLean, 0, 0), smooth(s.pk * w))
 		else
-			pose, pkLean, pkRoll = AnimSets.wallRun(s.phase, if s.pkKind == "wallR" then 1 else -1)
-			w = 1
+			local limbs, pkLean, pkRoll = AnimSets.wallRun(s.phase, if s.pkKind == "wallR" then 1 else -1)
+			over(limbs, AnimSets.root(pkLean, pkRoll, 0), smooth(s.pk))
 		end
-		pkW = s.pk * w
-		over(pose, pkW)
 	end
 	local flipW, spin = 0, CFrame.identity
 	if s.flip >= 0 then
 		local tuck
 		tuck, flipW, spin = AnimSets.flip(s.flip)
-		over(tuck, flipW)
+		over(tuck, nil, flipW)
 	end
+
 	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
-	local feetW = g * still * (1 - s.crouch) * (1 - s.dash)
+	local feetW = g * (1 - move) * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0))
 	local k = 1 - math.exp(-AnimSets.FEET.omega * dt)
 	s.feetL += ((if feetW > 0 then groundRise(rig, -1) * feetW else 0) - s.feetL) * k
 	s.feetR += ((if feetW > 0 then groundRise(rig, 1) * feetW else 0) - s.feetR) * k
-	if landK > 0.001 then
-		local function offset(joint: Motor6D, pose: CFrame)
-			joint.Transform = AnimSets.toTransform(joint.C0, pose) * joint.Transform
-		end
-		offset(rig.LeftHip, landLimbs.LeftHip)
-		offset(rig.RightHip, landLimbs.RightHip)
-		offset(rig.LeftShoulder, landLimbs.LeftShoulder)
-		if not hasTool then
-			offset(rig.RightShoulder, landLimbs.RightShoulder)
-		end
+
+	local rootPose = pose.Root :: CFrame
+	blend(rig.LeftHip, CFrame.new(0, s.feetL, 0) * (pose.LeftHip :: CFrame), weight)
+	blend(rig.RightHip, CFrame.new(0, s.feetR, 0) * (pose.RightHip :: CFrame), weight)
+	blend(rig.LeftShoulder, pose.LeftShoulder :: CFrame, weight)
+	-- A held tool keeps the Animate script's arm-out hold.
+	if not char:FindFirstChildOfClass("Tool") then
+		blend(rig.RightShoulder, pose.RightShoulder :: CFrame, weight)
 	end
-	local function reach(joint: Motor6D, lift: number)
-		if math.abs(lift) > 0.01 then
-			joint.Transform = AnimSets.toTransform(joint.C0, CFrame.new(0, lift, 0)) * joint.Transform
-		end
-	end
-	reach(rig.LeftHip, s.feetL)
-	reach(rig.RightHip, s.feetR)
-	local gait = move * s.ground
-	local lean = s.lean * g + AnimSets.leanRock(s.phase, sprint) * gait + airLean * (1 - g) * airWeight + landLean
-	lean += (crouchLean - lean) * crouchW
-	lean += (dashLean - lean) * s.dash
-	lean += (pkLean - lean) * pkW
-	local roll = s.roll + AnimSets.sway(s.phase, sprint) * gait * (1 - s.dash) + rock * still * g
-	roll += (pkRoll - roll) * pkW
-	local rootPose = AnimSets.root(
-		lean,
-		roll,
-		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g + crouchDrop * crouchW,
-		AnimSets.twist(s.phase, sprint) * gait * (1 - s.dash)
-	)
 	-- The flip spins the whole body about its middle; the head turns with it.
 	blend(rig.root6, spin * rootPose, weight)
-	blend(rig.neck, AnimSets.neck(rootPose, s.yaw * (1 - flipW), s.pitch * (1 - flipW)), weight)
+	blend(rig.neck, headPose(rootPose, pose.Head, s.yaw * (1 - flipW), s.pitch * (1 - flipW)), weight)
 	-- A held weapon (Systems/Combat) poses the arms and turns the body on top of the stride.
 	Combat.pose(char, rig, { move = move, phase = s.phase, special = s.special, flip = flipW, dt = dt })
 	blendSpecial(char, rig, s)

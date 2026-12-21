@@ -1,9 +1,9 @@
 --!strict
--- Checks the R6 movement poses: ranges, left/right symmetry, smooth loop, strafe axis, tilt limits, head limits, the
--- spring, jump and landing, climb and swim, and that toTransform puts a limb where the pose says for real R6 joints.
+-- Checks the R6 code poses: cadence, root tilt, head limits, the spring, swim, dash, flip and parkour, and that
+-- toTransform puts a limb where the pose says for real R6 joints. The keyframed clips: MoveAnims.spec.
 local AnimSets = require(script.Parent.AnimSets)
 
-local FORWARD = Vector3.new(0, 0, -1)
+local UP = Vector3.new(0, 1, 0)
 local DOWN = Vector3.new(0, -1, 0)
 
 local function near(a: number, b: number, eps: number?): boolean
@@ -22,109 +22,12 @@ local function angleBetween(a: CFrame, b: CFrame): number
 end
 
 return function()
-	-- Ranges at the walk and sprint ends (forward move): legs and arms reach the spec's front and back angles. Legs get
-	-- 4 degrees of slack: they turn back against the torso twist, which shortens their swing seen from the side.
-	local STEPS = 240
-	for _, case in
-		{ { sprint = 0, leg = { 32, -40 }, arm = { 26, -26 } }, { sprint = 1, leg = { 48, -84 }, arm = { 65, -75 } } }
-	do
-		local legHi, legLo, armHi, armLo = -999, 999, -999, 999
-		for i = 0, STEPS - 1 do
-			local p = AnimSets.limbs(i / STEPS, case.sprint, FORWARD)
-			local back = AnimSets.LEG_LEAN_BACK * AnimSets.baseLean(1, case.sprint)
-			local legPitch = pitchOf(p.LeftHip) - back
-			legHi, legLo = math.max(legHi, legPitch), math.min(legLo, legPitch)
-			local armPitch = pitchOf(p.LeftShoulder)
-			armHi, armLo = math.max(armHi, armPitch), math.min(armLo, armPitch)
-		end
-		assert(near(legHi, case.leg[1], 4) and near(legLo, case.leg[2], 4), `sprint {case.sprint}: leg range`)
-		assert(near(armHi, case.arm[1], 0.5) and near(armLo, case.arm[2], 0.5), `sprint {case.sprint}: arm range`)
-	end
-
-	-- Symmetry: the right side is the left side half a cycle later; each arm moves against its own leg.
-	for i = 0, 19 do
-		local phase = i / 20
-		local a = AnimSets.limbs(phase, 0.6, FORWARD)
-		local b = AnimSets.limbs((phase + 0.5) % 1, 0.6, FORWARD)
-		assert(near(pitchOf(a.LeftHip), pitchOf(b.RightHip), 1e-4), "legs mirror half a cycle apart")
-		assert(near(pitchOf(a.LeftShoulder), pitchOf(b.RightShoulder), 1e-4), "arms mirror half a cycle apart")
-	end
-	local q = AnimSets.limbs(0.25, 0, FORWARD)
-	assert(pitchOf(q.LeftHip) > 0 and pitchOf(q.LeftShoulder) < 0, "left leg forward while left arm is back")
-
-	-- Smooth and looping: no joint moves more than 3 degrees per step at 240 steps, and phase 1 equals phase 0.
-	for _, sprint in { 0, 0.5, 1 } do
-		local prev = AnimSets.limbs(0, sprint, FORWARD)
-		for i = 1, STEPS do
-			local p = AnimSets.limbs(i / STEPS, sprint, FORWARD)
-			for name, cf in p :: any do
-				assert(angleBetween((prev :: any)[name], cf) <= 3, `{name} jumps at sprint {sprint}, step {i}`)
-			end
-			prev = p
-		end
-		local first, last = AnimSets.limbs(0, sprint, FORWARD), AnimSets.limbs(1, sprint, FORWARD)
-		assert(angleBetween(first.LeftHip, last.LeftHip) < 1e-3, "cycle loops")
-	end
-
-	-- Bounce: two lows per cycle at the leg crossings, never above rest.
-	assert(near(AnimSets.bob(0, 1), -AnimSets.SPRINT.bob) and near(AnimSets.bob(0.5, 1), -AnimSets.SPRINT.bob), "low")
-	assert(near(AnimSets.bob(0.25, 1), 0), "high at full stride")
-
-	-- Sprint lean rocks 20 to 28 degrees: most with the legs apart, least as they pass; the real sprint gets it all.
-	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0.25, 1), 28), "most lean with the legs apart")
-	assert(near(AnimSets.baseLean(1, 1) + AnimSets.leanRock(0, 1), 20), "least lean as the legs pass")
-
-	-- Limbs move apart from their joints at a sprint: the forward arm slides ahead of the shoulder and the back arm
-	-- behind it, arms stay against the torso, the forward leg lifts and the back leg stretches down (push-off).
-	local apart = AnimSets.limbs(0.25, 1, FORWARD) -- left leg forward, left arm back
-	assert(apart.RightShoulder.Position.Z < -0.5 and apart.LeftShoulder.Position.Z > 0.5, "arms slide front and back")
-	assert(
-		math.abs(apart.RightShoulder.Position.X) < 1e-6 and math.abs(apart.LeftShoulder.Position.X) < 1e-6,
-		"arms stay against the torso"
-	)
-	assert(apart.LeftHip.Position.Z < -0.2 and apart.LeftHip.Position.Y > 0.2, "forward leg reaches and lifts")
-	assert(apart.RightHip.Position.Z > 0.2 and apart.RightHip.Position.Y < -0.2, "back leg pushes down and back")
-	local passing = AnimSets.limbs(0, 1, FORWARD)
-	assert(passing.LeftHip.Position.Magnitude < 1e-6, "legs back at the hips as they pass")
-	assert(near(AnimSets.leanRock(0.3, 0), 0), "walk lean does not rock")
-	assert(near(AnimSets.sprintWeight(24 * AnimSets.SPRINT.mult, 24), 1), "real sprint speed is the full sprint pose")
-
-	-- Strafe: moving right, legs swing sideways (foot goes toward +X), not forward.
-	assert(AnimSets.legAxis(FORWARD):FuzzyEq(Vector3.new(1, 0, 0), 1e-6), "forward swings about +X")
-	local right = AnimSets.limbs(0.25, 0, Vector3.new(1, 0, 0))
-	local foot = right.LeftHip:VectorToWorldSpace(DOWN)
-	assert(foot.X > 0.15 and math.abs(foot.Z) < 0.05, "strafe right: left foot swings right")
-	local backPose = AnimSets.limbs(0.25, 0, Vector3.new(0, 0, 1))
-	assert(backPose.LeftHip:VectorToWorldSpace(DOWN).Z > 0.1, "walking back: lead foot swings back")
-
-	-- Idle: loops over two breaths, moves slowly, arms and feet stay out from the body, mirrored left and right.
-	local period = AnimSets.IDLE.period
-	local i0, rise0, rock0 = AnimSets.idle(0)
-	local i2, rise2, rock2 = AnimSets.idle(2 * period)
-	assert(angleBetween(i0.LeftShoulder, i2.LeftShoulder) < 1e-3 and near(rise0, rise2) and near(rock0, rock2), "loop")
-	local prevIdle = i0
-	for i = 1, 200 do
-		local p, rise = AnimSets.idle(i * period / 100)
-		assert(rise >= 0 and rise <= AnimSets.IDLE.rise + 1e-9, "idle rise stays in range")
-		for name, cf in p :: any do
-			assert(angleBetween((prevIdle :: any)[name], cf) <= 0.5, `idle {name} moves too fast`)
-		end
-		local l, r = p.LeftShoulder:VectorToWorldSpace(DOWN), p.RightShoulder:VectorToWorldSpace(DOWN)
-		assert(l.X < 0 and r.X > 0 and near(l.X, -r.X, 1e-6), "idle arms out and mirrored")
-		assert(p.LeftHip:VectorToWorldSpace(DOWN).X < 0, "idle left foot out")
-		prevIdle = p
-	end
-
 	-- Sprint weight and cadence.
 	assert(AnimSets.sprintWeight(16, 16) == 0 and AnimSets.sprintWeight(26, 16) == 1, "sprint weight ends")
 	assert(AnimSets.sprintWeight(5, 0) == 0, "no base speed: no sprint")
 	assert(near(AnimSets.cycleLength(0, 24), 15), "cadence scales with BaseSpeed")
 
-	-- Tilt: clamped, rolls toward the strafe side and into the turn, tips forward when speeding up.
-	local lean, roll = AnimSets.tilt(1000, 1000, 1000, 16)
-	assert(lean == AnimSets.TILT.maxLeanExtra and roll == AnimSets.TILT.maxRoll, "tilt clamps")
-	local _, strafeRoll = AnimSets.tilt(0, 0, 16, 16)
-	assert(near(strafeRoll, AnimSets.TILT.strafeRoll), "strafe right rolls right")
+	-- Root: tips the way its angles say, about the hips.
 	local rootRight = AnimSets.root(0, 10, 0)
 	assert(rootRight:VectorToWorldSpace(Vector3.yAxis).X > 0.1, "positive roll tips the body right")
 	local rootFwd = AnimSets.root(15, 0, 0)
@@ -166,66 +69,6 @@ return function()
 	local shPose = CFrame.Angles(math.rad(-30), 0, math.rad(-5))
 	local armDir = (shC0 * AnimSets.toTransform(shC0, shPose) * shC0:Inverse()):VectorToWorldSpace(DOWN)
 	assert(armDir:FuzzyEq(shPose:VectorToWorldSpace(DOWN), 1e-5), "shoulder transform follows the pose")
-
-	-- Air: the leading leg is in front, arms out and mirrored, smooth from rising to falling.
-	for _, lead in { 1, -1 } do
-		for _, run in { 0, 1 } do
-			local prev: AnimSets.Limbs? = nil
-			for vy = 50, -60, -1 do
-				local a, airLean = AnimSets.air(vy, run, lead)
-				local ll, rl = pitchOf(a.LeftHip), pitchOf(a.RightHip)
-				assert(if lead > 0 then ll > rl else rl > ll, "leading leg in front")
-				local lx = a.LeftShoulder:VectorToWorldSpace(DOWN).X
-				local rx = a.RightShoulder:VectorToWorldSpace(DOWN).X
-				assert(lx < 0 and rx > 0, "air arms out")
-				assert(airLean >= -1e-9 and airLean <= 25, "air lean range")
-				if prev then
-					assert(angleBetween(prev.LeftShoulder, a.LeftShoulder) < 2, "air arms smooth")
-					assert(angleBetween(prev.LeftHip, a.LeftHip) < 2, "air legs smooth")
-				end
-				prev = a
-			end
-		end
-	end
-	-- Standing jumps spread the arms more than running ones; a falling running body tips forward a little.
-	local stand = AnimSets.air(-30, 0, 1)
-	local runA, runLean = AnimSets.air(-30, 1, 1)
-	assert(-stand.LeftShoulder:VectorToWorldSpace(DOWN).X > -runA.LeftShoulder:VectorToWorldSpace(DOWN).X, "arms")
-	assert(runLean > 5 and runLean < 20, "running fall leans forward a little")
-	local standUp = AnimSets.air(10, 0, 1)
-	local runUp = AnimSets.air(10, 1, 1)
-	assert(pitchOf(standUp.LeftHip) > pitchOf(runUp.LeftHip) + 10, "standing jump raises the knee higher")
-
-	-- Landing: none for a step down, strength grows with fall speed, zero strength is the rest pose.
-	assert(AnimSets.landStrength(5) == 0, "no landing for small drops")
-	assert(AnimSets.landStrength(30) < AnimSets.landStrength(60) and AnimSets.landStrength(60) == 1, "land scale")
-	local rest, restLean = AnimSets.land(0, 1, 1)
-	assert(angleBetween(rest.LeftHip, CFrame.new()) < 1e-6 and restLean == 0, "land at 0 is rest")
-	local hard, hardLean = AnimSets.land(1, 1, -1)
-	assert(hardLean > 20 and pitchOf(hard.RightHip) > pitchOf(hard.LeftHip), "hard landing dips, lead leg ahead")
-
-	-- Climbing: hands at or above the shoulders, taking turns; the leg under the low hand is the high one; smooth loop.
-	local UP = Vector3.new(0, 1, 0)
-	local prevClimb: AnimSets.Limbs? = nil
-	local highLeft, highRight = false, false
-	for i = 0, 240 do
-		local c = AnimSets.climb(i / 240)
-		local l, r = c.LeftShoulder:VectorToWorldSpace(DOWN), c.RightShoulder:VectorToWorldSpace(DOWN)
-		assert(l:Dot(UP) > 0.1 and r:Dot(UP) > 0.1, "climb hands at or above the shoulders")
-		assert(l.X < 0 and r.X > 0, "climb arms out")
-		highLeft = highLeft or l.Y > r.Y + 0.2
-		highRight = highRight or r.Y > l.Y + 0.2
-		if l.Y > r.Y + 0.2 then
-			assert(pitchOf(c.RightHip) > pitchOf(c.LeftHip), "leg under the low hand steps up")
-		end
-		if prevClimb then
-			assert(angleBetween(prevClimb.LeftShoulder, c.LeftShoulder) < 3, "climb arms smooth")
-			assert(angleBetween(prevClimb.RightHip, c.RightHip) < 3, "climb legs smooth")
-		end
-		prevClimb = c
-	end
-	assert(highLeft and highRight, "climb hands take turns")
-	assert(angleBetween(AnimSets.climb(0).LeftShoulder, AnimSets.climb(1).LeftShoulder) < 1e-6, "climb loops")
 
 	-- The stroke reaches past the head and opens wide; treading keeps the arms out; both loop smoothly, any blend.
 	local reach = AnimSets.swim(0, 1)
@@ -295,23 +138,6 @@ return function()
 		assert(rightRoll < 0 and leftRoll > 0 and near(rightRoll, -leftRoll), "wall run: tilt off the wall, mirrored")
 		local feet = AnimSets.root(0, rightRoll, 0):PointToWorldSpace(Vector3.new(0, -3, 0))
 		assert(feet.X > 0.5, "wall run: feet swing toward a wall on the right")
-	end
-
-	-- Crouch: body drops and leans; a straight leg slides up into the hip by as much as it would sink.
-	do
-		local c = AnimSets.CROUCH
-		local p, crouchLean, drop = AnimSets.crouch(0, 0)
-		assert(drop < -0.5 and crouchLean > 10, "crouch: low and leaning")
-		assert(near(AnimSets.footLift(0, c.drop), c.drop), "crouch: straight leg lifts the full drop")
-		for a = 0, 60, 5 do
-			local footDrop = 2 * math.cos(math.rad(a)) - AnimSets.footLift(a, c.drop)
-			assert(footDrop <= 2 - c.drop + 1e-6, `crouch: foot below the floor at {a}`)
-			assert(AnimSets.footLift(a, c.drop) >= 0, "crouch: lift never pushes down")
-		end
-		assert(pitchOf(p.LeftHip) > 20 and pitchOf(p.RightHip) < 0, "crouch: one leg forward, one back when still")
-		local w1 = AnimSets.crouch(0.25, 1)
-		local w2 = AnimSets.crouch(0.75, 1)
-		assert(near(pitchOf(w1.LeftHip), pitchOf(w2.RightHip), 1e-4), "crouch walk: symmetric")
 	end
 
 	-- Feet on steps: a leg reaches up at most FEET.up and down at most FEET.down.

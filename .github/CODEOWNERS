@@ -9,6 +9,10 @@
 /src/client/Systems/CharacterAnims/ @omivie
 /src/shared/AnimSets.luau @omivie
 /src/shared/AnimSets.spec.luau @omivie
+/src/shared/MoveAnims.luau @omivie
+/src/shared/MoveAnims.spec.luau @omivie
+/src/shared/MoveClips.luau @omivie
+/scripts/move_clips.luau @omivie
 /src/client/Systems/Parkour/ @omivie
 /src/client/Systems/Crosshair/ @omivie
 /src/shared/Parkour.luau @omivie

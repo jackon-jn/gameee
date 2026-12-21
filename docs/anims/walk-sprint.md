@@ -1,6 +1,6 @@
 # Walk + sprint (R6)
 
-Move 1 of the R6 movement set. Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video (sprint, directional tilt, strafing, head rotation). Every pose is our own code, no copied animations or assets.
+Move 1 of the R6 movement set. Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video (sprint, directional tilt, strafing, head rotation). Since 2026-12-22 idle, walk and sprint play the keyframes of the "Ultimate R6 Movement System" pack (credit in `docs/CREDITS.md`), generated into `src/shared/MoveClips.luau` by `scripts/move_clips.luau` and played by `src/shared/MoveAnims.luau`. Tilt, strafing, head turn and speeds are our own code.
 
 Model: R6 `StarterCharacter` (blocky, six parts). Joints: RootJoint, Neck, Left/Right Shoulder, Left/Right Hip (Motor6D). R6 has no elbows or knees, so arms and legs swing as straight blocks; the look comes from swing size, lean and timing.
 
@@ -8,9 +8,13 @@ Start: from idle. Pressing W walks. Holding W (or the stick forward) for 1 s ble
 Ends: letting go of W, stopping, walking backwards or running out of stamina goes back to a walk (or idle).
 Speeds: walk 16 studs/s; sprint is `MovementConfig.SPRINT_MULT` (1.45 today) times the server's `BaseSpeed` (inside the hub the base is 24, so the sprint is 34.8). The sprint pose reads that multiplier, so the real sprint always gets the full sprint pose. Shift stays dash only.
 
-Idle: standing still, slow breathing (one breath about every 3.4 s): the body rises a little, the arms rest about 4 degrees out and drift out and forward a few degrees on the in-breath, the feet stand a little apart and the body rocks about 1 degree side to side. Each player breathes out of step with the others. The idle fades out as the stride fades in.
-Walk: upright body, small forward lean (about 3 degrees). Legs swing about 32 degrees forward and 40 back (the back foot kicks up, seen from behind). Arms hang close to the body (about 3 degrees out, flaring to about 5 at both ends of the swing) and swing about 26 degrees, opposite arm with leg. The torso turns about 6 degrees with the stride and rolls about 5 degrees toward the standing leg. Head level.
-Sprint: the body drives low, leaning about 24 degrees and rocking from 20 (legs passing) to 28 (legs apart) with each step (user, 2026-12-21: more horizontal than the first 8 to 12). The limbs also move apart from their joints so the swings look bigger than R6 joints allow: each arm slides about 0.6 studs in front of the body, then behind it, and stays against the side of the torso; each leg slides about 0.3 studs with its swing, the forward leg lifts about 0.3 and the back leg stretches about 0.3 down, so it reads as pushing off the ground. A walk uses a small part of this (arms 0.1, legs 0.05). Legs swing about 48 degrees forward and kick about 84 back (the back leg comes up near flat and shows the sole of the foot from behind). Arms stay close to the body (about 2 degrees out) and pump about 65 forward and 75 back, so the back arm rises near shoulder height. Small torso twist (about 8 degrees, legs turn back) and a clear side-to-side rock of about 11 degrees toward the standing leg. Bounce of the torso, two per cycle. Tuned frame by frame against the reference, which is filmed from behind the character, from the same behind camera (2026-12-21; second pass the same day: arms tight to the body, higher back arm and back kick, more roll).
+Idle: the pack's idle clip. It fades out as the stride fades in.
+Walk and sprint: the pack's walk and run clips, played by distance travelled so the feet match the speed, and blended into each other by the sprint amount. The arms swing through more than 100 degrees at a sprint, close to the body.
+Our changes to the clips (user, 2026-12-22: legs slightly ahead of the torso, limbs not off the body), all constants in `MoveAnims`:
+- `FORWARD.legs`: both legs swing 0.25 rad further forward while moving forward. At a sprint the front leg reaches about 50 degrees ahead of straight down, before about 29.
+- `FORWARD.lean`: only 40% of the added forward lean is used, so the body stays more upright.
+- `HIP_SLIDE`: the legs keep 60% of the clip's slide off the hip. The biggest gap falls from about 1.4 studs to 0.83.
+A run that starts tips the body forward for a moment (`PUNCH` in `CharacterAnims`).
 
 Tilt: the body leans toward where it is moving. Turning while running rolls the torso into the turn (up to about 12 degrees at a sprint, less at a walk). Starting to move tips it forward a little; stopping tips it back a little, then it settles. Smooth springs, no snaps.
 Strafing (shift lock or first person): the body keeps facing the camera; the legs swing along the real move direction (sideways for A/D, diagonal for W+A, backwards stride for S), and the torso rolls a little toward the side it moves to.
