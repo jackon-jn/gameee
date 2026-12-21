@@ -118,7 +118,12 @@ local function makeTrails(tool: Tool): Trails?
 		t.Name = "CombatTrail"
 		t.Attachment0, t.Attachment1 = a0, tip
 		t.Color = ColorSequence.new(color)
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, alpha), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, alpha),
+			NumberSequenceKeypoint.new(0.4, (alpha + 1) / 2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		t.WidthScale = NumberSequence.new(1, 0.15) -- tapers into a thin crescent tail
 		t.Lifetime = life
 		t.LightEmission = 1
 		t.LightInfluence = 0
@@ -128,7 +133,7 @@ local function makeTrails(tool: Tool): Trails?
 		t.Parent = handle
 		return t
 	end
-	return { glow = trail(base, GOLD, 0.45, 0.12), core = trail(tipIn, IVORY, 0.1, 0.08) }
+	return { glow = trail(base, GOLD, 0.7, 0.1), core = trail(tipIn, IVORY, 0.25, 0.07) }
 end
 
 local function setTrails(s: CharState, on: boolean)
