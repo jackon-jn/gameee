@@ -499,10 +499,6 @@ local function buildWorld()
 	local random = Random.new(7)
 	for i = 1, Fog.N * Fog.N do
 		local cx, cz = (i - 1) % Fog.N, (i - 1) // Fog.N
-		local edge = math.max(math.abs(cx + 0.5 - Fog.N / 2), math.abs(cz + 0.5 - Fog.N / 2)) * Fog.CELL
-		if edge > WorldLayout.PLAY_HALF then
-			continue -- the painted paper border stays clear
-		end
 		-- a solid round blob (covers, gives a cloud-like scalloped edge) with a smoke puff over it for texture
 		local size = random:NextNumber(1.45, 1.75) / Fog.N
 		local jitter = 0.18 / Fog.N
@@ -524,7 +520,7 @@ local function buildWorld()
 		puff.BackgroundTransparency = 1
 		puff.Image = FOG_PUFF
 		puff.ImageColor3 = FOG_SHADE
-		puff.ImageTransparency = 0.55
+		puff.ImageTransparency = 0.85
 		puff.Rotation = random:NextInteger(0, 359)
 		puff.Position = UDim2.fromScale(0.5, 0.5)
 		puff.Size = UDim2.fromScale(1.25, 1.25)
@@ -1159,8 +1155,8 @@ local function buildPrint(small: boolean, margin: number)
 	compass.ZIndex = 200
 
 	local ruler = Instance.new("Frame")
-	ruler.AnchorPoint = Vector2.new(0, 1)
-	ruler.Position = UDim2.new(0, margin + 16, 1, -margin - 16)
+	ruler.AnchorPoint = Vector2.new(if small then 0.5 else 0, 1)
+	ruler.Position = UDim2.new(if small then 0.5 else 0, if small then 0 else margin + 16, 1, -margin - 16) -- clear of the thumbstick
 	ruler.Size = UDim2.fromOffset(160, 32)
 	ruler.BackgroundColor3 = Theme.PAPER
 	ruler.BorderSizePixel = 0
@@ -1445,6 +1441,10 @@ end
 local function drag(input: InputObject)
 	local was = dragAt
 	dragAt = point(input)
+	if not was and input.UserInputType == Enum.UserInputType.Touch and HeldPaper.onControls(point(input)) then
+		dragInput = nil -- a thumb walking or jumping, not one on the paper
+		return
+	end
 	local from = if was then paper.toCanvas(was) else nil
 	local to = paper.toCanvas(point(input))
 	if not from or not to then
@@ -1504,7 +1504,8 @@ function WorldMap.start()
 			return
 		end
 		dragInput = nil
-		if tapAt and pressMoved < TAP_MOVE and os.clock() - pressTime < TAP_TIME then
+		local onPaper = held.UserInputType ~= Enum.UserInputType.Touch or not HeldPaper.onControls(point(input))
+		if tapAt and onPaper and pressMoved < TAP_MOVE and os.clock() - pressTime < TAP_TIME then
 			if cardSpec then
 				openCard(nil)
 			else

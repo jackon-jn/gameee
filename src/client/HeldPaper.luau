@@ -42,6 +42,7 @@ local LAG, LAG_MAX = 0.35, math.rad(3) -- share of a view turn the sheet trails 
 local LAG_SPRING, LAG_DAMP = 110, 13 -- pulls it back, with one small overshoot
 local TELL_WAIT = 0.2 -- s a sheet must stay out (or away) before the server hears of it
 local HUD_BELOW = 16 -- our screens under this display order (HUD, the zone banner) hide while a sheet is out
+local STICK_ZONE = Vector2.new(150, 130) -- px of the bottom left corner that still walks while a sheet is out
 local SKIN = Color3.fromRGB(234, 184, 146) -- hands when the character has no arm colour
 local BACKING = Color3.fromRGB(64, 42, 26) -- the opaque board behind the sheet's UI (it hides the sun's rays)
 local FLIP = CFrame.Angles(0, math.pi, 0) -- the part's front face (where the SurfaceGui is) turned to the eye
@@ -91,6 +92,8 @@ local shrink = 1 -- < 1 when a wall is closer than the sheet: the rig moves towa
 local phase = 0
 local hiddenHud: { ScreenGui } = {}
 local hiddenBody: { [BasePart]: number } = {} -- each body part's LocalTransparencyModifier before the sheet came out
+local stickZone: GuiObject? = nil -- the touch thumbstick's area, cut down to STICK_ZONE while a sheet is out
+local stickPosition, stickSize = UDim2.new(), UDim2.new()
 local promptsWere = true
 local mouseGui: ScreenGui? = nil
 local mouseFree: TextButton? = nil
@@ -240,6 +243,47 @@ local function overSheet(screen: Vector2): boolean
 	return false
 end
 
+-- The touch thumbstick answers to the whole lower left of the screen, which the sheet covers.
+local function narrowStick()
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	local zone = touchGui and touchGui:FindFirstChild("DynamicThumbstickFrame", true)
+	if not (zone and zone:IsA("GuiObject") and zone.Parent and zone.Parent:IsA("GuiObject")) then
+		return
+	end
+	stickZone, stickPosition, stickSize = zone, zone.Position, zone.Size
+	local from = zone.AbsolutePosition - zone.Parent.AbsolutePosition
+	local bottom = from.Y + zone.AbsoluteSize.Y
+	local top = zone.Parent.AbsoluteSize.Y - STICK_ZONE.Y
+	zone.Position = UDim2.fromOffset(from.X, top)
+	zone.Size = UDim2.fromOffset(STICK_ZONE.X - from.X, bottom - top)
+end
+
+local function widenStick()
+	if stickZone then
+		stickZone.Position, stickZone.Size = stickPosition, stickSize
+	end
+	stickZone = nil
+end
+
+-- Whether a screen point is on the touch thumbstick or the jump button.
+function HeldPaper.onControls(screen: Vector2): boolean
+	local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+	if not touchGui then
+		return false
+	end
+	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame", "JumpButton" } do
+		local control = touchGui:FindFirstChild(name, true)
+		if control and control:IsA("GuiObject") and control.Visible then
+			local from = screen - control.AbsolutePosition
+			local size = control.AbsoluteSize
+			if from.X >= 0 and from.Y >= 0 and from.X <= size.X and from.Y <= size.Y then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function stopLooking()
 	if not looking then
 		return
@@ -261,7 +305,8 @@ local function watchLook()
 			if looking or not (mouse or kind == Enum.UserInputType.Touch) then
 				return
 			end
-			local beside = not processed and not overSheet(Vector2.new(input.Position.X, input.Position.Y))
+			local at = Vector2.new(input.Position.X, input.Position.Y)
+			local beside = not processed and not overSheet(at) and not HeldPaper.onControls(at)
 			if kind ~= Enum.UserInputType.MouseButton2 and not beside then
 				return
 			end
@@ -375,6 +420,7 @@ local function begin(camera: Camera, root: BasePart)
 	end
 	(mouseGui :: ScreenGui).Parent = player:FindFirstChildOfClass("PlayerGui");
 	(mouseGui :: ScreenGui).Enabled = true
+	narrowStick()
 	watchLook()
 end
 
@@ -384,6 +430,7 @@ local function finish(restoreCamera: boolean)
 	lastCamera = nil
 	RunService:UnbindFromRenderStep("HeldPaper")
 	stopLooking()
+	widenStick()
 	for _, watch in lookWatch do
 		watch:Disconnect()
 	end
