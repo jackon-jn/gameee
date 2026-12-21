@@ -111,11 +111,9 @@ function Hearth.fill(light: PointLight): PointLight?
 end
 
 -- Pocket hall dressing (Ice Guy's interior tips): a carved screen across the hall's middle, so from the door the altar
--- and chest are found by walking round it, not seen at once, with a sconce lighting its door side; and soft dark strips
--- along every wall foot and both screen feet as a fake contact shadow (Roblox has no bounce light). The hall lies along
--- Z with its door at +Z (WorldPortals). Looks are copied from the hall's own Column and AltarInlay. Once per hall.
+-- and chest are found by walking round it, not seen at once, with a sconce lighting its door side. The hall lies along
+-- Z with its door at +Z (WorldPortals). The stone look is copied from the hall's own Column. Once per hall.
 local SCREEN_W, SCREEN_H, SCREEN_T = 18, 10, 1.6
-local SHADE_DEPTH, SHADE_ALPHA = 7, 0.45 -- studs out from the wall foot; transparency at the wall
 local SCONCE_RANGE, SCONCE_BRIGHTNESS = 20, 1.2
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, look: BasePart?, collide: boolean)
@@ -138,73 +136,15 @@ local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, 
 	return p
 end
 
--- a flat strip on the floor, darkest at `from` (a wall foot) and clear SHADE_DEPTH studs toward the room
-local function shade(parent: Instance, from: Vector3, along: Vector3, into: Vector3, length: number)
-	local centre = from + into * (SHADE_DEPTH / 2)
-	local p = Instance.new("Part")
-	p.Name = "HallShade"
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Transparency = 1
-	p.Size = Vector3.new(length, 0.05, SHADE_DEPTH)
-	-- local X runs along the wall, local -Z points at the wall, so the top face's gradient starts there
-	p.CFrame = CFrame.fromMatrix(centre, along, Vector3.yAxis, into)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Top
-	gui.LightInfluence = 0
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 4 -- a soft gradient needs no detail: keeps the texture tiny
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.new()
-	frame.BorderSizePixel = 0
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90 -- top (the wall side) to bottom (the room side)
-	gradient.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, SHADE_ALPHA),
-		NumberSequenceKeypoint.new(0.6, 0.85),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	gradient.Parent = frame
-	frame.Parent = gui
-	gui.Parent = p
-	p.Parent = parent
-end
-
 function Hearth.hall(model: Instance, floor: BasePart): boolean
 	if model:FindFirstChild("HallScreen") then
 		return false
 	end
 	local column = model:FindFirstChild("Column") :: BasePart?
-	local inlay = model:FindFirstChild("AltarInlay") :: BasePart?
 	local flame = model:FindFirstChild("Flame") :: BasePart?
 	local glow = flame and flame:FindFirstChildOfClass("PointLight")
 	local c = floor.Position
 	local top = c.Y + floor.Size.Y / 2
-
-	-- wall feet: rays at knee height find the inner faces of the side walls and the altar wall (the door wall is
-	-- skipped: its arrival step covers the floor there). The altar wall ray runs down the side aisle, past the altar.
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { model }
-	local aisle = floor.Size.X * 0.375
-	for _, ray in
-		{
-			{ Vector3.xAxis, Vector3.zero },
-			{ -Vector3.xAxis, Vector3.zero },
-			{ -Vector3.zAxis, Vector3.new(aisle, 0, 0) },
-		}
-	do
-		local dir, offset = ray[1], ray[2]
-		local hit = workspace:Raycast(Vector3.new(c.X, top + 1.5, c.Z) + offset, dir * 80, params)
-		if hit then
-			local wall = if dir.Z ~= 0
-				then Vector3.new(c.X, top + 0.03, hit.Position.Z)
-				else Vector3.new(hit.Position.X, top + 0.03, c.Z)
-			local along = Vector3.new(dir.Z, 0, -dir.X) -- up x dir: runs along the wall
-			local length = if dir.Z ~= 0 then floor.Size.X else floor.Size.Z
-			shade(model, wall, along, -dir, length)
-		end
-	end
 
 	block(
 		model,
@@ -219,7 +159,7 @@ function Hearth.hall(model: Instance, floor: BasePart): boolean
 		"HallScreenCap",
 		Vector3.new(SCREEN_W + 1, 0.6, SCREEN_T + 0.6),
 		CFrame.new(c.X, top + SCREEN_H + 0.3, c.Z),
-		inlay,
+		column,
 		false
 	)
 	local sconce = block(
@@ -239,11 +179,6 @@ function Hearth.hall(model: Instance, floor: BasePart): boolean
 	light.Shadows = false
 	light.Parent = sconce
 
-	-- both feet of the screen
-	for _, side in { 1, -1 } do
-		local foot = Vector3.new(c.X, top + 0.03, c.Z + side * SCREEN_T / 2)
-		shade(model, foot, Vector3.xAxis, Vector3.zAxis * side, SCREEN_W)
-	end
 	return true
 end
 
