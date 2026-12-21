@@ -142,7 +142,9 @@ end
 function Vitals.layout(touch: boolean, scale: number)
 	local width = CombatUIConfig.SIZES.vitalsWidth * (if touch then math.max(scale, 0.8) else scale)
 	root.Size = UDim2.fromOffset(width, 16 + 3 + 14 + 3 + 6)
-	root.Position = UDim2.new(0.5, 0, 1, if touch then -82 else -24)
+	local bar = CombatUIConfig.HOTBAR -- the vitals sit on top of the hotbar
+	local above = if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot
+	root.Position = UDim2.new(0.5, 0, 1, -(above + bar.gap))
 end
 
 return Vitals

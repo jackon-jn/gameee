@@ -97,7 +97,7 @@ local function strike()
 	lastStrike = now
 	Net.fireServer("Forge.Strike")
 	current.strikeButton.BackgroundColor3 = Theme.EMBER
-	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.INK }):Play()
+	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.WOOD }):Play()
 end
 
 local function stop()

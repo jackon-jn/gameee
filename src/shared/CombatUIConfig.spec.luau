@@ -18,7 +18,8 @@ return function()
 	end
 	assert(abilities == 4, "exactly 4 ability slots")
 	assert(ultimates == 1, "exactly 1 ultimate")
-	assert(CombatUIConfig.BOOKMARKS == 4, "4 bookmarks")
+	assert(CombatUIConfig.HOTBAR.slots == 9, "9 hotbar slots, keys 1 to 9")
+	assert(CombatUIConfig.HOTBAR.touchSlot < CombatUIConfig.HOTBAR.slot, "touch slots are smaller")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	assert(CombatUIConfig.SCALE.touch < CombatUIConfig.SCALE.desktop, "touch is smaller")
 end

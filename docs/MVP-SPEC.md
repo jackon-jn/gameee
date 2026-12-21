@@ -497,15 +497,34 @@ The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is p
 - Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
 - Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.
 
+### Consumables (server `Consumables`, numbers in `Consumables`)
+
+Potions and food are used from the hotbar (keys 1 to 9).
+
+- Remotes: `Consumables.Use` (toServer, `string` item id) and `Consumables.Used` (toClient, `string` item id, `number` cooldown seconds, fired only on success so the hotbar can start its sweep).
+- Server checks: the id is a string and a key of `Consumables.EFFECTS` (`Net.on` check, 4 per second); the character has a Humanoid with Health above 0; the player's cooldown `COOLDOWN` 5 s (shared by every item) has passed; a heal-only item at full health is refused and nothing is spent; then `Inventory.remove(player, itemId, 1)` must succeed. Only then the cooldown starts and the effect applies.
+- Effects: instant heal is `min(MaxHealth, Health + heal)`. Heal over time ticks every second for `healOver` seconds with `heal / healOver` each, and stops when the humanoid dies or the character changes; a new heal over time replaces the old one. A speed buff sets the Humanoid attribute `SpeedBuff` (multiplier) and clears it after `seconds`, unless a newer buff replaced it. The client `Movement` multiplies WalkSpeed by `SpeedBuff` when it is a number in (0, 2], else 1 (a separate attribute because `HubSafeZone` rewrites `BaseSpeed` every check).
+
+| Item | Effect |
+|---|---|
+| `HealingDraught` | heal 40, instant |
+| `SwiftTonic` | speed x1.25 for 20 s |
+| `EmberElixir` | heal 60 over 15 s |
+| `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
+| `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+
+- Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
+- Studio only: setting the workspace attribute `DebugConsumables` to true gives every player 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
+- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
 Display shell only: it binds no ability keys.
 
 - Bottom-right cluster: Attack (LMB), Dash (Shift), Quick item (Z tap), Ability slots E, R, F, C and the Ultimate Q in a larger ring with an animated gold gradient when full. Slot `Ability1` shows Wind Slash when the LocalPlayer attribute `WindSlash` (`StoryQuest.FLAG_WIND`) is true, else a locked slot. On touch the cluster sits above and left of the jump button and the touch row.
 - Hook API for Combat (omivie): `CombatHud.setSlot(slotId, { name, icon?, locked? })`, `CombatHud.setCooldown(slotId, seconds)`, `CombatHud.setUltCharge(0..1)`, `CombatHud.quickItem` (a signal fired by a Z tap). `setSlot` and `setUltCharge` called before `CombatHud.start` are kept and applied when the HUD is built; `setCooldown` before it is dropped. A new `setCooldown` (or 0) cancels the running sweep. `CombatHud.reach()` gives how far the cluster reaches in from the right edge, in pixels.
-- Right side: four locked loadout Bookmarks, keys 1 to 4.
-- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook).
-- Top-right, under the time chip: Memory Book (T), World Map (M), Hero (shown as "Soon" and disabled until the bloodline panel exists), Settings (quality tier), and a ping and FPS readout.
+- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook), on top of the parchment hotbar (below).
+- Right edge, under the time chip and its ping and FPS readout: a column of wood buttons, Bag (I), Memory Book (T), World Map (M), Gfx (quality tier, the caption names it) and Settings. A short window shrinks the buttons (down to 28 px) so the column stops above Ability4. Touch: a row left of the time chip, without Book and Map (they are in the touch row). (2026-12-21: the four locked loadout Bookmarks and the "Soon" Hero button are gone; keys 1 to 9 belong to the hotbar.)
 - Top-centre: the story tracker (moved from top-left) with the distance to the target in metres (studs x 0.28); Banners toasts start below it.
 - Top-left: the minimap (unchanged), the region name (from `Zone`) under it, then the Objective line. Hold Z still zooms 2.5 x; zoom starts after 0.15 s so a tap is the quick item. The minimap shows `NPC_Anchor` roles and revealed `VistaLandmark`s.
 - Bottom-left: the chat window (TextChatService `ChatWindowConfiguration` bottom-left, background 0.6 transparent); the key-hint line moves under the vitals.
@@ -559,11 +578,25 @@ Runs over every `Workspace.Map` area whose `Owner` is jackon-jn; safe to run aga
 - Texture: kit foliage and bark parts named in `VisualDirection.FOLIAGE_TEXTURE` (Leaf, LeafDark, LeafAutumn, Pine, Ivy, Bark) that still have no variant get their photo variant (`Aev_LeafCanopy`, `Aev_GoldenLeaf`, `Aev_OakBark`) and a light tint picked per tree from `tones`, so canopies read as leaves, not brown rock. The leaf variants' metalness maps are cleared (they made pale glossy patches; the old id is kept in `OldMetalnessMap`). 2026-12-17: 21,305 parts and 37 `GameeeKit` parts; 0 plain foliage parts left. `assemble_kit.luau` still builds plain parts, so run this pass again after a kit rebuild.
 - Budget: the shadow and query rules in `docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` (Clutter rule). Results: 24,857 parts stopped casting shadows, 17,259 stopped answering raycasts, 43,058 meshes got Box collision; tagged, collidable, prompted and attributed parts were left alone.
 
+### Parchment UI theme (client `Theme`, 2026-12-21)
+
+The owner's sword-surf reference pass, stage 3: a warm parchment look for every screen; our own art and wording.
+
+- `Theme.panel` is cream paper (`PAPER`, a gradient to `PAPER_SHADE` at the bottom) in a 2 px dark wood frame (`WOOD_DARK`), with the attribute `Paper`. `Theme.button` is wood (`WOOD`) with cream serif text and a thin gold edge. Dark discs and strips over the world use `INK`, now a dark walnut.
+- `Theme.label` made on paper (the nearest ancestor with an opaque background is a `Paper` frame) is inked: the light theme colours become their ink (`TEXT` and `PARCHMENT` to `INK_TEXT`, `MUTED` to `INK_MUTED`, `GOLD` to `INK_GOLD`, `Theme.ink`) and the dark text shadow is off. Over the world, labels stay light with the shadow. Other colours are kept as given.
+- Fonts stay Garamond (titles, buttons) and Merriweather (body).
+
+### Hotbar and Bag (client `Hotbar`, `Bag`; layout in `CombatUIConfig.HOTBAR`)
+
+- Roblox's Backpack bar is off for good (`SetCoreGuiEnabled(Backpack, false)` in `Hotbar.start`; the title screen no longer turns it back on). The hotbar replaces it at the bottom centre, 24 px above the screen edge (touch: 82 px, above the touch row), slots 52 px (touch 42), 6 px apart, with the vitals on top of it.
+- Slots, at most 9 and only filled ones shown: the player's tools (Backpack and the held one) in the order they arrived, then the potions and food they carry in `Consumables.ORDER`, each with its count (`x3`). A tool slot shows the tool's `TextureId` or its name, and a gold 3 px frame while held. Keys 1 to 9 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
+- Bag: I or the menu's Bag button opens a parchment panel (580 by 430 at most, 92% by 84% of a small screen) with the gold (`Gold` attribute) and every item the player carries (counts from `Inventory.Sync`), grouped Potion, Food, Material, Forged blade, Trophy, then by name; potions and food have a Use button (the same `Hotbar.use`). Empty: "Your bag is empty. Herbs, ore and fish wait out in the wilds." One full-screen panel at a time (`Theme.claimPanel`).
+
 ### HUD layout rules (as built)
 
-- The Memory Book, Map, Hero and Settings buttons live in the CombatHud menu under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets.
+- The Bag, Memory Book, Map, Gfx and Settings buttons live in the CombatHud menu column under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets.
 - The Chronicler's prose line is centred and as narrow on both sides as `CombatHud.reach()` plus 12 px, so it never runs under the skill cluster (at most 640 px wide, text 13 to 24 px).
-- Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens. Bookmarks are hidden on small phones (shorter side 500 px or less).
+- Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens.
 - Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 130 px up on touch, 84 px on desktop.
 
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
