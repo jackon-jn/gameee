@@ -734,6 +734,15 @@ local function promptHas(code: Enum.KeyCode): boolean
 	return false
 end
 
+-- Bare hands are always up, so they rest under the title screen and while something else moves the body (surfing,
+-- ragdoll, a seat).
+local function handsFree(humanoid: Humanoid): boolean
+	return humanoid.Health > 0
+		and not humanoid.PlatformStand
+		and not humanoid.Sit
+		and player:GetAttribute("IntroDone") == true
+end
+
 -- Blocks while the key is held, bare hands are up and no blow is still running; tells the server when that changes.
 local function stepBlock()
 	local on = false
@@ -747,7 +756,7 @@ local function stepBlock()
 			and data ~= nil
 			and data.bare == true
 			and humanoid ~= nil
-			and humanoid.Health > 0
+			and handsFree(humanoid)
 			and now >= brokenUntil
 			and Weapons.busy(comboOf(key), data, now) <= 0
 	end
@@ -798,19 +807,11 @@ local function attack(expected: Instance)
 	end)
 end
 
--- A click on the world with empty hands. Not under the title screen, and not while something else moves the body
--- (surfing, ragdoll, a seat).
+-- A click on the world with empty hands.
 local function punch()
 	local char = player.Character
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	if
-		char
-		and humanoid
-		and humanoid.Health > 0
-		and not humanoid.PlatformStand
-		and not humanoid.Sit
-		and player:GetAttribute("IntroDone") == true
-	then
+	if char and humanoid and handsFree(humanoid) then
 		attack(char)
 	end
 end
@@ -847,6 +848,9 @@ local function useSkill()
 		return
 	end
 	if data.bare then
+		if not handsFree(humanoid) then
+			return
+		end
 		local combo = comboOf(key)
 		if Weapons.busy(combo, data, now) > 0 then
 			return
