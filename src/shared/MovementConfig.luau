@@ -4,6 +4,7 @@
 local MovementConfig = {
 	HOLD_THRESHOLD = 0.2, -- a Shift/ButtonB press shorter than this is a dash, longer a sprint
 	SPRINT_MULT = 1.45,
+	CROUCH_MULT = 0.5, -- walk speed share while the character attribute Crouching is true (set by CharacterAnims)
 	SPRINT_DRAIN = 12, -- stamina per second
 	SPRINT_MIN = 10, -- stamina needed to start a sprint
 	DASH_SPEED = 72,
@@ -28,6 +29,14 @@ local MovementConfig = {
 	CULL_DISTANCE = 250,
 	CULL_TICK = 0.5,
 }
+
+-- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints.
+function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean): number
+	if crouching then
+		return base * MovementConfig.CROUCH_MULT
+	end
+	return base * (if sprinting then MovementConfig.SPRINT_MULT else 1)
+end
 
 -- "dash" for a short press, "sprint" once held for HOLD_THRESHOLD.
 function MovementConfig.classifyPress(heldSeconds: number): "dash" | "sprint"

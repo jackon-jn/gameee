@@ -17,6 +17,12 @@ return function()
 		"cooldown, glide and drain sanity"
 	)
 
+	assert(
+		C.walkSpeed(24, false, false) == 24 and C.walkSpeed(24, true, false) == 24 * C.SPRINT_MULT,
+		"walk and sprint speed"
+	)
+	assert(C.walkSpeed(24, true, true) == 12 and C.walkSpeed(24, false, true) == 12, "crouch walks at half, no sprint")
+
 	assert(C.stepStamina(50, 12, 0.5, 0, true) == 44, "drain 12/s over 0.5 s")
 	assert(C.stepStamina(1, 12, 1, 0, false) == 0, "drain stops at 0")
 	assert(C.stepStamina(50, 0, 1, C.REGEN_DELAY - 0.1, true) == 50, "no regen before the delay")

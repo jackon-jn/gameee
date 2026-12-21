@@ -146,9 +146,16 @@ local function onHeartbeat(dt: number)
 		doubleJumped, airDashUsed, gliding = false, false, false
 	end
 
-	if shiftDown and not sprinting and now - shiftDownAt >= Config.HOLD_THRESHOLD and stamina >= Config.SPRINT_MIN then
+	local crouching = hum.Parent ~= nil and (hum.Parent :: Instance):GetAttribute("Crouching") == true
+	if
+		shiftDown
+		and not sprinting
+		and not crouching
+		and now - shiftDownAt >= Config.HOLD_THRESHOLD
+		and stamina >= Config.SPRINT_MIN
+	then
 		sprinting = true
-	elseif sprinting and (not shiftDown or stamina <= 0) then
+	elseif sprinting and (not shiftDown or stamina <= 0 or crouching) then
 		sprinting = false
 		shiftDown = false -- out of stamina: the held key stays spent (no dash on release), a new press sprints again
 	end
@@ -170,12 +177,12 @@ local function onHeartbeat(dt: number)
 
 	local base = hum:GetAttribute("BaseSpeed")
 	if type(base) ~= "number" then
-		if not sprinting then
+		if not sprinting and not crouching then
 			fallbackBase = hum.WalkSpeed
 		end
 		base = fallbackBase
 	end
-	local walk = (base :: number) * (if sprinting then Config.SPRINT_MULT else 1)
+	local walk = Config.walkSpeed(base :: number, sprinting, crouching)
 	if hum.WalkSpeed ~= walk then
 		hum.WalkSpeed = walk
 	end
