@@ -4,9 +4,12 @@
 -- Sylvana realms, outside the hub square and inside the play square, every visible Ground or LeafyGrass voxel becomes
 -- Grass under WorldTerrain's rule: Ground stays on dirt patches (patch noise > 0.3 on flat ground) and on banks
 -- steeper than 45 degrees, LeafyGrass stays in its noise patches, and roads, ravines, mud and sand are left alone.
--- Only surface materials change, never shapes. Safe to run again (a second run changes nothing).
--- Run in Edit, in row bands so no call runs long (rows of 128-stud chunks, north to south):
---   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldGrass", "rows", 0, 14)
+-- Only the SolidMaterial channel is written (occupancy and water stay as they are), so shapes and shorelines never
+-- change. Safe to run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
+-- WorldTerrain stays the source of truth: it measures slope per 8-stud node, this pass per 4-stud voxel, so a later
+-- WorldTerrain rebuild can repaint a few borderline columns (bank feet, road edges) the other way.
+-- Run in Edit, in row bands so no call runs long (rows of 128-stud chunks, 1 = north edge, as in WorldTerrain):
+--   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldGrass", "rows", 1, 20)
 --   WorldGrass "count" a b      -- the same walk, writes nothing, returns what it would change
 local M = Enum.Material
 local RES, CHUNK = 4, 128
@@ -14,6 +17,7 @@ local GRASS_SLOPE = 1 -- WorldTerrain.GRASS_SLOPE: rise over run, 45 degrees
 local FLAT = 0.7 -- WorldTerrain: below this a cell is flat ground (where dirt patches lie)
 local DIRT_PATCH = 0.3 -- WorldTerrain: flat ground with patch noise above this is a Ground patch
 local LEAFY_PATCH: { [string]: number } = { meadows = -0.35, sylvana = -0.25 } -- WorldTerrain.LEAFY_PATCH
+local SNOW_Y = 420 -- WorldTerrain: Snow above this height
 
 return function(Kit: any, mode: string?, a: number?, b: number?): string
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
@@ -22,13 +26,14 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 	local T = workspace.Terrain
 	local HUB = HL.HALF + 2 -- WorldTerrain never rewrites the hub square, nor does this
 	local PLAY = W.PLAY_HALF
-	local write = mode ~= "count"
+	assert(mode == "rows" or mode == "count", 'WorldGrass mode is "rows" or "count"')
+	local write = mode == "rows"
 	local rows = math.ceil(2 * PLAY / CHUNK)
-	local r0, r1 = a or 0, math.min(b or rows - 1, rows - 1)
+	local r0, r1 = math.max(a or 1, 1), math.min(b or rows, rows)
 
 	local cells, columns, chunks = 0, 0, 0
 	for row = r0, r1 do
-		local z0 = -PLAY + row * CHUNK
+		local z0 = -PLAY + (row - 1) * CHUNK
 		for x0 = -PLAY, PLAY - 1, CHUNK do
 			-- the chunk's realms and height band, sampled every 16 studs
 			local grassy, lo, hi = false, math.huge, -math.huge
@@ -50,9 +55,10 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 				Vector3.new(x0 + CHUNK + RES, hi + 40, z0 + CHUNK + RES)
 			):ExpandToGrid(RES)
 			local min = region.CFrame.Position - region.Size / 2
-			local mats, occ = T:ReadVoxels(region, RES)
-			local nx, ny, nz = mats.Size.X, mats.Size.Y, mats.Size.Z
-			-- per column: first voxel with any terrain, first mostly-solid voxel and the surface height in voxels
+			local channels = T:ReadVoxelChannels(region, RES, { "SolidMaterial", "SolidOccupancy" })
+			local mats, occ = channels.SolidMaterial, channels.SolidOccupancy
+			local nx, ny, nz = #mats, #mats[1], #mats[1][1]
+			-- per column: first voxel with any solid, first mostly-solid voxel and the surface height in voxels
 			local surf: { { number } }, solid: { { number } }, height: { { number } } = {}, {}, {}
 			for i = 1, nx do
 				surf[i], solid[i], height[i] = {}, {}, {}
@@ -60,7 +66,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 					surf[i][k], solid[i][k], height[i][k] = 0, 0, 0
 					for j = ny, 1, -1 do
 						local o = occ[i][j][k]
-						if o > 0 and surf[i][k] == 0 and mats[i][j][k] ~= M.Water then
+						if o > 0 and surf[i][k] == 0 then
 							surf[i][k] = j
 						end
 						if o > 0.4 then
@@ -75,7 +81,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 				for k = 2, nz - 1 do
 					local top = surf[i][k]
 					local x, z = min.X + (i - 0.5) * RES, min.Z + (k - 0.5) * RES
-					local realm = if top > 0 then H.realm(x, z) else ""
+					local realm = if top > 0 and min.Y + top * RES <= SNOW_Y then H.realm(x, z) else ""
 					local leafyAt = LEAFY_PATCH[realm]
 					if
 						leafyAt
@@ -119,7 +125,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 				end
 			end
 			if dirty and write then
-				T:WriteVoxels(region, RES, mats, occ)
+				T:WriteVoxelChannels(region, RES, { SolidMaterial = mats })
 			end
 			chunks += 1
 			task.wait()

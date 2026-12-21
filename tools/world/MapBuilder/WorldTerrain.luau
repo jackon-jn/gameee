@@ -259,7 +259,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					elseif h > 420 and slope < 0.9 then
 						top = M.Snow
 					elseif slope > 0.7 then
-						top = if GRASSY[pal] and slope <= GRASS_SLOPE then M.Grass else pal.slope
+						top = if GRASSY[pal] and slope <= GRASS_SLOPE and h <= 420 then M.Grass else pal.slope
 					else
 						top = pal.flat
 						for _, p in plazas do
