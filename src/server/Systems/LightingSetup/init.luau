@@ -45,6 +45,9 @@ function LightingSetup.start()
 	atmosphere.Haze = 1.7
 	atmosphere.Glare = 0.35
 	atmosphere.Offset = 0.3 -- far landmarks keep their colour against the sky
+	pcall(function()
+		(atmosphere :: any).StartDistance = VisualDirection.HAZE_START
+	end)
 
 	local bloom = ensure("BloomEffect", nil) :: BloomEffect
 	bloom.Intensity = VisualDirection.BLOOM.intensity

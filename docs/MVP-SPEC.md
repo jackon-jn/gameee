@@ -36,7 +36,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `SeaChest` | Model, a sea chest on a Southern Sea island, with a ProximityPrompt "Open" | `ChestId` (a `SeaLayout.CHESTS` id) | SeaTreasure (server pays once, client shows it open) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
-| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis); also the attribute `Hover = true` for world QA | HubFx (client) |
+| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis), `HoverRange` (studs from the camera inside which it moves, 220 unless set); also the attribute `Hover = true` for world QA | HubFx (client) |
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
@@ -58,7 +58,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
-- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (7.5) at start.
+- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
@@ -485,7 +485,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -498,7 +498,7 @@ On start, server `Frontier` sets `workspace` attributes `EraWeek` (= `Frontier.C
 
 ### Long golden afternoon (shared WorldClock)
 
-The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise: clock 6 to 15.5 in the first 240 s, 15.5 to 17.5 over the next 420 s, 17.5 to 18.5 in the last 120 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` becomes 16.0, so a new server opens in the golden afternoon. The night flag is unchanged.
+The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise (2026-12-22): clock 6 to 15.2 in the first 180 s, 15.2 to 16.2 over 60 s, 16.2 to 16.8 (golden hour) over 360 s, 16.8 to 18.5 in the last 180 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` is 16.2, so a new server opens in the golden afternoon. The night flag is unchanged.
 
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
@@ -738,3 +738,15 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
 - Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
 - Opening and closing: the book is raised into view from below the screen (0.3 s, a small overshoot) while the backdrop darkens, and lowered away in 0.2 s on close; the screen turns off once it is down, and opening again mid-way turns it back. Roblox's Reduced Motion setting skips the movement.
+
+## Golden Vale: the meadow west of the hub (2026-12-22)
+
+The land between the hub and the Noctis pass becomes the golden-hour meadow players run, ride and surf through. All numbers are in `src/shared/GoldenValeConfig.luau`; `GoldenValeConfig.spec` keeps roads, pads and the golem's path flat and every added slope under 25 degrees.
+
+- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (five hills, 19 to 36 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back.
+- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, and nine tree groves.
+- Windmill sails carry `Hover` with `Spin` 20 and `HoverRange` 1400, so `HubFx` turns them for as far as they read. The sails are their own Persistent model: SLIM skips models that move.
+- Doors and windows carry `NightGlow`; nothing in the area is Neon.
+- `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground; seven hero clouds and three thin bands that circle the horizon, hidden while `Clouds.Cover` is 0.8 or more (storm, night). `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.
+- No remotes, no saved data, nothing for a client to send.
+- How to add or swap models here: `MAP_STYLE_GUIDE.md`.

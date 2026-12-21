@@ -6,7 +6,7 @@ WorldClock.CYCLE = 1200 -- seconds in one day/night cycle
 WorldClock.DAY = 780 -- the first 780 s of a cycle are day
 WorldClock.DAWN_CLOCK = 6 -- Lighting.ClockTime when the day starts
 WorldClock.DUSK_CLOCK = 18.5 -- Lighting.ClockTime when the night starts
-WorldClock.START_CLOCK = 16.0 -- ClockTime a new server starts at (golden afternoon)
+WorldClock.START_CLOCK = 16.2 -- ClockTime a new server starts at (the golden hour, LightingPresetConfig)
 
 export type WeatherId = string -- a key of WorldClock.WEATHER
 export type Weather = { id: WeatherId, name: string, duration: number, rare: boolean }
@@ -30,12 +30,13 @@ WorldClock.LIGHTNING_MIN = 8 -- seconds between lightning strikes during a Storm
 WorldClock.LIGHTNING_MAX = 16
 WorldClock.ROD_CHARGE = 20 -- seconds a struck rod stays charged
 
--- The day is piecewise: a long golden afternoon (15.5 to 17.5) takes 420 of the 780 day seconds.
+-- The day is piecewise: the golden hour (16.2 to 16.8) alone takes 360 of the 780 day seconds.
 -- Segments are consecutive: `secs` seconds of day move the clock from `from` to `to`.
 WorldClock.DAY_SEGMENTS = {
-	{ secs = 240, from = 6, to = 15.5 },
-	{ secs = 420, from = 15.5, to = 17.5 },
-	{ secs = 120, from = 17.5, to = 18.5 },
+	{ secs = 180, from = 6, to = 15.2 },
+	{ secs = 60, from = 15.2, to = 16.2 },
+	{ secs = 360, from = 16.2, to = 16.8 },
+	{ secs = 180, from = 16.8, to = 18.5 },
 } :: { { secs: number, from: number, to: number } }
 
 -- ClockTime and night flag for `elapsed` seconds since CycleStart.
