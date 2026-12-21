@@ -78,6 +78,8 @@ end
 local FAR_GLOW = 1500
 -- A mini-boss lair's mood fades in from LAIR_FAR studs of its home and is full at LAIR_NEAR.
 local LAIR_FAR, LAIR_NEAR = 400, 150
+-- The Sea mood fades in toward the south and east coasts (+Z, +X): none SEA_FROM out, full past the cliff foot.
+local SEA_FROM, SEA_FULL = WorldLayout.PLAY_HALF - 300, WorldLayout.PLAY_HALF + 100
 type FarLook = { material: Enum.Material, color: Color3, on: boolean, at: number }
 local farGlows: { [BasePart]: FarLook } = {}
 
@@ -331,6 +333,7 @@ function Ambience.start()
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
+	local seaWeight = 0 -- the same, for the coast
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
 	for id, kingdom in Kingdoms.BY_ID do
@@ -483,6 +486,11 @@ function Ambience.start()
 			if w > 0.001 then
 				look = Moods.apply(look, id, w)
 			end
+		end
+		local sea = math.clamp((math.max(camPos.X, camPos.Z) - SEA_FROM) / (SEA_FULL - SEA_FROM), 0, 1)
+		seaWeight += math.clamp(sea - seaWeight, -step, step)
+		if seaWeight > 0.001 then
+			look = Moods.apply(look, "Sea", seaWeight)
 		end
 		local lair = 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
