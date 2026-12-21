@@ -278,6 +278,54 @@ return function()
 		assert(f.duration > 0.3 and f.duration < 0.6, "flip: duration")
 	end
 
+	-- Roll: like the flip, plus the body sinks toward the floor mid-roll and comes back up.
+	do
+		local r = AnimSets.ROLL
+		local _, w0, s0 = AnimSets.roll(0)
+		local _, w1, s1 = AnimSets.roll(1)
+		local tuck, wMid, sMid = AnimSets.roll(0.5)
+		assert(w0 == 0 and w1 == 0 and near(wMid, 1), "roll: tuck fades at the ends")
+		assert(s0.Position.Magnitude < 1e-6 and s1.Position.Magnitude < 1e-6, "roll: no drop at the ends")
+		assert(angleBetween(s0, CFrame.identity) < 1e-3 and angleBetween(s1, CFrame.identity) < 1e-3, "roll: full turn")
+		assert(near(sMid.Position.Y, -r.drop, 1e-6), "roll: lowest mid-roll")
+		assert(select(3, AnimSets.roll(0.3)).LookVector.Y < 0, "roll: forward")
+		assert(pitchOf(tuck.LeftHip) > 60 and pitchOf(tuck.LeftShoulder) > 50, "roll: tucked")
+		local ROLL_STEPS = 120
+		local prev = select(3, AnimSets.roll(0))
+		for i = 1, ROLL_STEPS do
+			local _, _, sp = AnimSets.roll(i / ROLL_STEPS)
+			assert(angleBetween(prev, sp) <= 1.5 * 360 / ROLL_STEPS + 1e-3, `roll: smooth at {i}`)
+			assert((sp.Position - prev.Position).Magnitude < 0.1, `roll: drop smooth at {i}`)
+			prev = sp
+		end
+		assert(r.minFall > AnimSets.LAND.fullSpeed, "roll: only falls harder than a full landing")
+	end
+
+	-- Parkour poses: vault fades at both ends with the left hand planted forward; ledge goes from arms up to arms down
+	-- and lets go once the body is on top; the wall-run tilt puts the feet toward the wall.
+	do
+		local _, w0 = AnimSets.vault(0)
+		local _, w1 = AnimSets.vault(1)
+		local vault, wMid, vaultLean, vaultRoll = AnimSets.vault(0.4)
+		assert(w0 == 0 and w1 == 0 and wMid > 0.9, "vault: fades at the ends")
+		assert(
+			pitchOf(vault.LeftShoulder) > 45 and vaultLean > 0 and vaultRoll < 0,
+			"vault: hand planted, tipped over it"
+		)
+		local hang, hw = AnimSets.ledge(0, 0)
+		local top, tw = AnimSets.ledge(1, 1)
+		assert(math.abs(pitchOf(hang.LeftShoulder)) > 150, "ledge: arms up while hanging")
+		assert(math.abs(pitchOf(top.LeftShoulder)) < 20, "ledge: arms down on top")
+		assert(hw == 1 and tw == 0, "ledge: full while hanging, gone on top")
+		local mid = AnimSets.ledge(0.45, 0)
+		assert(pitchOf(mid.RightHip) > 60, "ledge: knee up mid-pull")
+		local _, _, rightRoll = AnimSets.wallRun(0, 1)
+		local _, _, leftRoll = AnimSets.wallRun(0, -1)
+		assert(rightRoll < 0 and leftRoll > 0 and near(rightRoll, -leftRoll), "wall run: tilt off the wall, mirrored")
+		local feet = AnimSets.root(0, rightRoll, 0):PointToWorldSpace(Vector3.new(0, -3, 0))
+		assert(feet.X > 0.5, "wall run: feet swing toward a wall on the right")
+	end
+
 	-- Glide: arms spread wide, body near level, a slow loop.
 	do
 		local g = AnimSets.GLIDE

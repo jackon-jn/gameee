@@ -415,6 +415,104 @@ function AnimSets.flip(t: number): (Limbs, number, CFrame)
 		CFrame.Angles(-TAU * smooth(t), 0, 0)
 end
 
+-- Roll on a hard landing (roll.md): touching down from a long fall while moving turns into one forward roll over the
+-- shoulder instead of the stiff landing. Tucked into a ball, the body drops toward the floor and turns once.
+-- Degrees, studs, seconds.
+AnimSets.ROLL = {
+	duration = 0.55,
+	minFall = 72, -- studs/s of fall speed at touchdown
+	minSpeed = 6, -- studs/s of ground speed; a straight drop lands normally
+	legs = 100,
+	arms = 80,
+	armOut = 12,
+	drop = 1.6, -- how far the body's middle sinks at mid-roll (the ball rolls on the floor)
+	edge = 0.12,
+}
+
+-- Roll at progress t (0..1): tuck limbs, the tuck's weight, and the Root offset (drop and one forward turn).
+function AnimSets.roll(t: number): (Limbs, number, CFrame)
+	local c = AnimSets.ROLL
+	t = clamp01(t)
+	local weight = smooth(t / c.edge) * smooth((1 - t) / c.edge)
+	local legs, arms, out = rad(c.legs), rad(c.arms), rad(c.armOut)
+	return {
+		LeftHip = CFrame.Angles(legs, 0, 0),
+		RightHip = CFrame.Angles(legs, 0, 0),
+		LeftShoulder = CFrame.Angles(arms, 0, -out),
+		RightShoulder = CFrame.Angles(arms, 0, out),
+	},
+		weight,
+		CFrame.new(0, -c.drop * math.sin(math.pi * t), 0) * CFrame.Angles(-TAU * smooth(t), 0, 0)
+end
+
+-- Parkour poses (parkour.md); Client.Systems.Parkour moves the body, these only pose it.
+-- Vault: a speed vault over the left hand. The left hand plants on the top, the right arm swings out for balance,
+-- the knees come up and pass to the right side while the body tips over the planted hand. Degrees.
+AnimSets.VAULT = {
+	legs = 75,
+	legSide = 25, -- feet swing out to the right
+	plant = 65, -- left arm reaches forward and down to the top
+	armOut = 70, -- right arm out to the side
+	roll = -25, -- top of the body tips left, over the planted hand
+	lean = 12,
+	edgeIn = 0.15,
+	edgeOut = 0.3,
+}
+
+-- Vault at progress t (0..1): limbs, weight, lean and roll.
+function AnimSets.vault(t: number): (Limbs, number, number, number)
+	local c = AnimSets.VAULT
+	t = clamp01(t)
+	local w = smooth(t / c.edgeIn) * smooth((1 - t) / c.edgeOut)
+	local legs = CFrame.Angles(rad(c.legs), 0, rad(c.legSide))
+	return {
+		LeftHip = legs,
+		RightHip = legs,
+		LeftShoulder = CFrame.Angles(rad(c.plant), 0, 0),
+		RightShoulder = CFrame.Angles(rad(20), 0, rad(c.armOut)),
+	},
+		w,
+		c.lean,
+		c.roll
+end
+
+-- Ledge climb: hang with both arms straight up on the edge, then pull up: the arms sweep down to push beside the
+-- hips, the right knee comes up onto the top, the chest leans over the edge. Degrees.
+AnimSets.LEDGE = {
+	armsUp = 172,
+	armsPush = -5,
+	armOut = 10,
+	hangLegs = 12,
+	knee = 85, -- the right knee comes up onto the top mid-pull
+	lean = 28, -- the chest goes over the edge
+}
+
+-- Ledge pose from the path (up, inward), both 0..1 as Shared.Parkour.ledgePath gives them: limbs, weight, lean.
+function AnimSets.ledge(up: number, inward: number): (Limbs, number, number)
+	local c = AnimSets.LEDGE
+	up, inward = clamp01(up), clamp01(inward)
+	local arms = rad(lerp(c.armsUp, c.armsPush, smooth(up)))
+	local out = rad(c.armOut)
+	local step = math.sin(math.pi * clamp01(up * 1.2)) -- the knee rises and settles again on the top
+	return {
+		LeftHip = CFrame.Angles(rad(c.hangLegs + 20 * step), 0, 0),
+		RightHip = CFrame.Angles(rad(c.hangLegs + (c.knee - c.hangLegs) * step), 0, 0),
+		LeftShoulder = CFrame.Angles(arms, 0, -out),
+		RightShoulder = CFrame.Angles(arms, 0, out),
+	},
+		1 - smooth((inward - 0.7) / 0.3),
+		c.lean * math.sin(math.pi * up * 0.5 + math.pi * 0.5 * inward)
+end
+
+-- Wall run: the sprint stride with the body tilted off the wall (feet toward it, head away), not flat on the wall.
+AnimSets.WALLRUN = { tilt = 30, lean = 12 }
+
+-- Wall run at stride phase `phase` with the wall on `side` (1 right, -1 left): limbs, lean and roll.
+function AnimSets.wallRun(phase: number, side: number): (Limbs, number, number)
+	local c = AnimSets.WALLRUN
+	return AnimSets.limbs(phase, 1, Vector3.new(0, 0, -1)), c.lean, -side * c.tilt
+end
+
 -- Glide (Movement's third jump press, seen as a vertical speed held steady in the air: a slow fall or a windstream
 -- lift): the body near level, arms spread wide like wings and swept a little back, legs together behind, a slow wing
 -- sway. Degrees, seconds.

@@ -9,4 +9,7 @@
 /src/client/Systems/CharacterAnims/ @omivie
 /src/shared/AnimSets.luau @omivie
 /src/shared/AnimSets.spec.luau @omivie
+/src/client/Systems/Parkour/ @omivie
+/src/shared/Parkour.luau @omivie
+/src/shared/Parkour.spec.luau @omivie
 /docs/anims/ @omivie
