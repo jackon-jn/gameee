@@ -39,9 +39,11 @@ Parkour.WALL = {
 	lift = 0.7, -- share of gravity cancelled while running
 	minVy = -6,
 	startVy = 6, -- a small hop up the wall when the run starts
+	maxStartVy = 12, -- a full jump's rise is cut to this, so the run follows the wall instead of climbing it
 	jumpOut = 30, -- wall jump: away from the wall
 	jumpUp = 45,
 	jumpAlong = 0.8, -- share of the run speed kept along the wall
+	kickTime = 0.25, -- seconds the push away from the wall is held, so air control does not cancel it at once
 	cooldown = 0.35,
 }
 

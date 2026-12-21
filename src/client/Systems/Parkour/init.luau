@@ -38,6 +38,7 @@ local airTime = 0
 local cooldownUntil = 0
 local wallLocked = false -- a wall run ended without a jump: none again until the ground
 local jumpQueued = false
+local kick: { untilT: number, vel: Vector3 }? = nil -- wall jump push, held for WALL.kickTime
 
 function Parkour.state(): Rules.Kind?
 	return if move then move.kind else nil
@@ -138,7 +139,7 @@ local function detect(root: BasePart, hum: Humanoid, onGround: boolean)
 					normal = n,
 					speed = math.max(speed, Rules.WALL.holdSpeed),
 				})
-				local vy = math.max(vel.Y, Rules.WALL.startVy)
+				local vy = math.clamp(vel.Y, Rules.WALL.startVy, Rules.WALL.maxStartVy)
 				root.AssemblyLinearVelocity = along * (move :: Move).speed + UP * vy
 				return
 			end
@@ -168,6 +169,15 @@ local function step(dt: number)
 	end
 	local jump = jumpQueued
 	jumpQueued = false
+
+	local k = kick
+	if k then
+		if os.clock() < k.untilT and not onGround then
+			root.AssemblyLinearVelocity = k.vel + UP * root.AssemblyLinearVelocity.Y
+		else
+			kick = nil
+		end
+	end
 
 	local m = move
 	if m == nil then
@@ -214,7 +224,9 @@ local function step(dt: number)
 		local right = m.dir:Cross(UP)
 		local hit = wallHit(pos, right * side, w.reach + 0.6)
 		if jump then
-			root.AssemblyLinearVelocity = m.normal * w.jumpOut + m.dir * m.speed * w.jumpAlong + UP * w.jumpUp
+			local push = m.normal * w.jumpOut + m.dir * m.speed * w.jumpAlong
+			root.AssemblyLinearVelocity = push + UP * w.jumpUp
+			kick = { untilT = os.clock() + w.kickTime, vel = push }
 			move = nil
 			cooldownUntil = os.clock() + w.cooldown
 			airTime = w.minAir -- a jump to the next wall may run it

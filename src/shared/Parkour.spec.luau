@@ -16,6 +16,8 @@ return function()
 	assert(not Parkour.canWallRun(20, 0.9, 0.3), "jumped into the wall: no wall run")
 	assert(not Parkour.canWallRun(8, 0, 0.3), "too slow")
 	assert(w.lift < 1 and w.minVy < 0, "a wall run still sinks")
+	local rise = w.maxStartVy ^ 2 / (2 * 196.2 * (1 - w.lift))
+	assert(w.startVy <= w.maxStartVy and rise < 2, `a jump onto the wall climbs only {rise} studs`)
 
 	local up0, in0 = Parkour.ledgePath(0)
 	assert(up0 == 0 and in0 == 0, "ledge: hang first")
