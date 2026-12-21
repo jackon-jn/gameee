@@ -18,7 +18,7 @@ local MAX_ACTIVE_SIDE = 3 -- the server's cap (docs/MVP-SPEC.md, Quest journal);
 local EMPTY: { [string]: string } = {
 	All = "Nothing is written here yet. Walk the world a while and this page will fill itself.",
 	Main = "Every page of the main tale is turned. The next one is still being written.",
-	Side = "No requests yet. The notice board by the town gate always has someone asking for help.",
+	Side = "No requests yet. The townsfolk on the plaza by the spawn always need a hand.",
 	Daily = "Today's small tasks are all done. Come back when the sun turns over.",
 	Weekly = "This week's pages are filled. A fresh set comes with the new week.",
 	Done = "Nothing finished yet. Every deed you complete is pressed into this page.",
@@ -239,7 +239,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			button.Activated:Connect(act.run)
 			return button
 		elseif item.ready and item.section == "side" then
-			local note = Ui.text(row, "Hand in at the notice board", 12, { alignX = Enum.TextXAlignment.Right })
+			local note = Ui.text(row, "Hand it in to whoever asked", 12, { alignX = Enum.TextXAlignment.Right })
 			note.AnchorPoint = Vector2.new(1, 1)
 			note.Position = UDim2.new(1, x, 1, -6)
 			note.Size = UDim2.fromOffset(130, 30)

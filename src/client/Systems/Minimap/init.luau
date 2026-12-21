@@ -32,6 +32,7 @@ local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 	Inn = { letter = "I", color = Color3.fromRGB(220, 190, 130) },
 	BloodlineAltar = { letter = "A", color = Color3.fromRGB(190, 120, 220) },
 	Outpost = { letter = "O", color = Color3.fromRGB(150, 190, 230) },
+	Townsfolk = { letter = "!", color = Color3.fromRGB(232, 190, 92) }, -- a side-request giver (Townsfolk)
 }
 
 local player = Players.LocalPlayer

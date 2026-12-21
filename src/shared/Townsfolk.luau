@@ -36,7 +36,7 @@ Townsfolk.PEOPLE = {
 		trousers = Color3.fromRGB(64, 48, 38),
 		lines = {
 			offer = "Mind the sparks, traveller.",
-			waiting = "Still cold over there? Three blades is all I ask. You have struck {n} of {goal}.",
+			waiting = "Still cold over there? {goal} blades is all I ask. You have struck {n} of {goal}.",
 			ready = "Hear that ring? That is my anvil singing again. You have earned your pay.",
 			thanks = "Come by whenever you like. The fire is always lit.",
 		},
@@ -51,14 +51,14 @@ Townsfolk.PEOPLE = {
 		lines = {
 			offer = "Oh! Sorry, I am all parcels today.",
 			waiting = "Any good stones yet? {n} of {goal} so far. My feet are counting on you.",
-			ready = "Three trips and not a scratch? You must tell me your secret.",
+			ready = "Every trip and not a scratch? You must tell me your secret.",
 			thanks = "I will take the kind stones first, thanks to you.",
 		},
 	},
 	{
 		id = "pilgrim",
 		name = "Sister Olwen",
-		title = "Pilgrim",
+		title = "the Pilgrim",
 		skin = Color3.fromRGB(196, 150, 112),
 		shirt = Color3.fromRGB(226, 218, 196),
 		trousers = Color3.fromRGB(150, 134, 108),
@@ -86,7 +86,7 @@ Townsfolk.PEOPLE = {
 	{
 		id = "golem",
 		name = "Captain Ressa",
-		title = "Town Watch",
+		title = "of the Watch",
 		skin = Color3.fromRGB(226, 186, 150),
 		shirt = Color3.fromRGB(46, 62, 92),
 		trousers = Color3.fromRGB(52, 46, 44),

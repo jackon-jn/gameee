@@ -48,7 +48,8 @@ local function talk(player: Player, id: string, override: string?)
 	Net.fire("Townsfolk.Talk", player, id, override or s, n)
 end
 
--- A still copy of the StarterCharacter rig in the person's colours, standing on the anchor's top face.
+-- A still copy of the StarterCharacter rig in the person's colours, feet on the anchor's bottom face (an NPC_Anchor
+-- is a 6-stud marker post standing on the ground), facing the anchor's front.
 local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	local template = StarterPlayer:FindFirstChild("StarterCharacter")
 	if not template or not template:IsA("Model") then
@@ -63,6 +64,7 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 		elseif d:IsA("BasePart") then
 			d.Anchored = d.Name == "HumanoidRootPart"
 			d.CanCollide = false
+			d.CanQuery = false -- swords and spells look for NPC Humanoids by query; the townsfolk are not targets
 		end
 	end
 	local colors = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
@@ -82,8 +84,8 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	hum.BreakJointsOnDeath = false
 	hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false)
 	local height = hum.HipHeight + root.Size.Y / 2 + (if hum.RigType == Enum.HumanoidRigType.R6 then 2 else 0)
-	local top = anchor.CFrame * CFrame.new(0, anchor.Size.Y / 2, 0)
-	model:PivotTo(top * CFrame.new(0, height, 0))
+	local feet = anchor.CFrame * CFrame.new(0, -anchor.Size.Y / 2, 0)
+	model:PivotTo(feet * CFrame.new(0, height, 0))
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Talk"

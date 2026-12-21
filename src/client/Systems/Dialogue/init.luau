@@ -1,7 +1,7 @@
 --!strict
 -- The parchment dialogue box (docs/MVP-SPEC.md "Dialogue box"): a paper panel at the bottom centre, above the hotbar
 -- and vitals, with the speaker's name on a wood tab at its top-left, the line inked in letter by letter (a click on the
--- box shows it all) and wood choice buttons at the bottom-right. Escape, ButtonB or walking away from `anchor` closes
+-- box shows it all) and wood choice buttons at the bottom-right. ButtonB, a Goodbye choice or walking away from `anchor` closes
 -- it. Dialogue.show replaces whatever it showed before.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +51,20 @@ local function stopTyping()
 	line.MaxVisibleGraphemes = -1
 end
 
+-- On touch a phone has no room above the hotbar and vitals, so the box takes their place (they hide while it is open).
+local function setStackHidden(hidden: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local hotbar = gui and gui:FindFirstChild("Hotbar")
+	if hotbar and hotbar:IsA("ScreenGui") then
+		hotbar.Enabled = not hidden
+	end
+	local hud = gui and gui:FindFirstChild("CombatHud")
+	local vitals = hud and hud:FindFirstChild("Vitals")
+	if vitals and vitals:IsA("GuiObject") then
+		vitals.Visible = not hidden
+	end
+end
+
 function Dialogue.close()
 	shown = nil
 	stopTyping()
@@ -60,6 +74,7 @@ function Dialogue.close()
 	end
 	screen.Enabled = false
 	closeContext.Enabled = false
+	setStackHidden(false)
 	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(screen) then
 		GuiService.SelectedObject = nil
 	end
@@ -72,9 +87,10 @@ end
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local bar = CombatUIConfig.HOTBAR
-	local below = if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot
-	box.Position = UDim2.new(0.5, 0, 1, -(below + bar.gap + VITALS + GAP))
+	local below = if touch then bar.touchBottom else bar.bottom + bar.slot + bar.gap + VITALS + GAP
+	box.Position = UDim2.new(0.5, 0, 1, -below)
 	box.Size = UDim2.new(0.92, 0, 0, if touch then TOUCH_HEIGHT else HEIGHT)
+	setStackHidden(touch)
 end
 
 function Dialogue.show(spec: Spec)
@@ -155,7 +171,7 @@ function Dialogue.show(spec: Spec)
 end
 
 function Dialogue.start()
-	screen = Theme.screen("Dialogue", 8)
+	screen = Theme.screen("Dialogue", 21) -- above the Banners clock chip (20)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	screen.Enabled = false
 
@@ -200,6 +216,7 @@ function Dialogue.start()
 	titleLabel.ZIndex = 2
 
 	line = Theme.label(box, "", { size = 17, alignY = Enum.TextYAlignment.Top })
+	line.TextScaled = true -- a long offer shrinks (Theme's size constraint keeps 8 to 17 px) instead of running under the choices
 	line.Position = UDim2.fromOffset(20, 26)
 	line.Size = UDim2.new(1, -40, 1, -76)
 
@@ -236,7 +253,7 @@ function Dialogue.start()
 	shut.Name = "CloseDialogue"
 	shut.Type = Enum.InputActionType.Bool
 	shut.Parent = closeContext
-	for _, code in { Enum.KeyCode.Escape, Enum.KeyCode.ButtonB } do
+	for _, code in { Enum.KeyCode.ButtonB } do -- Escape is Roblox's own menu; it cannot be taken
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = shut
