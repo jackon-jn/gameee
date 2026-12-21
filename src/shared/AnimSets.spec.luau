@@ -147,4 +147,41 @@ return function()
 	local shPose = CFrame.Angles(math.rad(-30), 0, math.rad(-5))
 	local armDir = (shC0 * AnimSets.toTransform(shC0, shPose) * shC0:Inverse()):VectorToWorldSpace(DOWN)
 	assert(armDir:FuzzyEq(shPose:VectorToWorldSpace(DOWN), 1e-5), "shoulder transform follows the pose")
+
+	-- Air: the leading leg is in front, arms out and mirrored, smooth from rising to falling.
+	for _, lead in { 1, -1 } do
+		for _, run in { 0, 1 } do
+			local prev: AnimSets.Limbs? = nil
+			for vy = 50, -60, -1 do
+				local a, airLean = AnimSets.air(vy, run, lead)
+				local ll, rl = pitchOf(a.LeftHip), pitchOf(a.RightHip)
+				assert(if lead > 0 then ll > rl else rl > ll, "leading leg in front")
+				local lx = a.LeftShoulder:VectorToWorldSpace(DOWN).X
+				local rx = a.RightShoulder:VectorToWorldSpace(DOWN).X
+				assert(lx < 0 and rx > 0, "air arms out")
+				assert(airLean >= -1e-9 and airLean <= 25, "air lean range")
+				if prev then
+					assert(angleBetween(prev.LeftShoulder, a.LeftShoulder) < 2, "air arms smooth")
+					assert(angleBetween(prev.LeftHip, a.LeftHip) < 2, "air legs smooth")
+				end
+				prev = a
+			end
+		end
+	end
+	-- Standing jumps spread the arms more than running ones; a falling running body tips forward a little.
+	local stand = AnimSets.air(-30, 0, 1)
+	local runA, runLean = AnimSets.air(-30, 1, 1)
+	assert(-stand.LeftShoulder:VectorToWorldSpace(DOWN).X > -runA.LeftShoulder:VectorToWorldSpace(DOWN).X, "arms")
+	assert(runLean > 5 and runLean < 20, "running fall leans forward a little")
+	local standUp = AnimSets.air(10, 0, 1)
+	local runUp = AnimSets.air(10, 1, 1)
+	assert(pitchOf(standUp.LeftHip) > pitchOf(runUp.LeftHip) + 10, "standing jump raises the knee higher")
+
+	-- Landing: none for a step down, strength grows with fall speed, zero strength is the rest pose.
+	assert(AnimSets.landStrength(5) == 0, "no landing for small drops")
+	assert(AnimSets.landStrength(30) < AnimSets.landStrength(60) and AnimSets.landStrength(60) == 1, "land scale")
+	local rest, restLean = AnimSets.land(0, 1, 1)
+	assert(angleBetween(rest.LeftHip, CFrame.new()) < 1e-6 and restLean == 0, "land at 0 is rest")
+	local hard, hardLean = AnimSets.land(1, 1, -1)
+	assert(hardLean > 20 and pitchOf(hard.RightHip) > pitchOf(hard.LeftHip), "hard landing dips, lead leg ahead")
 end

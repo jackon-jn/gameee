@@ -2,8 +2,8 @@
 -- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): a breathing
 -- idle, walk and sprint strides driven by distance, lean and roll into turns and strafes, legs following the move
 -- direction, and the head following the camera. Works from each character's replicated velocity, so other players
--- look the same; only the look direction is sent (CharacterAnims.Look, about 5 per second). On the ground
--- only: in the air, swimming, climbing, seated or dead the default Animate script shows.
+-- look the same; only the look direction is sent (CharacterAnims.Look, about 5 per second). In the air a frozen
+-- stride with arms out, then a landing dip on touchdown. Swimming, climbing, seated or dead: the default Animate shows.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -54,6 +54,10 @@ type State = {
 	yawV: number,
 	pitch: number,
 	pitchV: number,
+	land: number,
+	landV: number,
+	lead: number,
+	fallSpeed: number,
 }
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
@@ -126,19 +130,27 @@ local function stateOf(char: Model): State
 			yawV = 0,
 			pitch = 0,
 			pitchV = 0,
+			land = 0,
+			landV = 0,
+			lead = 1,
+			fallSpeed = 0,
 		}
 		states[char] = s
 	end
 	return s
 end
 
-local function grounded(rig: Rig, velocity: Vector3): boolean
-	local h = rig.humanoid
-	if h.Health <= 0 or h.Sit or math.abs(velocity.Y) > MAX_GROUND_VY then
+-- False while dead, seated, swimming or climbing: then the default Animate poses the body.
+local function posable(h: Humanoid): boolean
+	if h.Health <= 0 or h.Sit then
 		return false
 	end
 	local state = h:GetState()
-	if state == Enum.HumanoidStateType.Swimming or state == Enum.HumanoidStateType.Climbing then
+	return state ~= Enum.HumanoidStateType.Swimming and state ~= Enum.HumanoidStateType.Climbing
+end
+
+local function grounded(rig: Rig, velocity: Vector3): boolean
+	if math.abs(velocity.Y) > MAX_GROUND_VY then
 		return false
 	end
 	local hit = workspace:Raycast(rig.root.Position, Vector3.new(0, -GROUND_RAY, 0), rig.params)
@@ -175,7 +187,18 @@ local function step(char: Model, dt: number)
 	local base = rig.humanoid:GetAttribute("BaseSpeed")
 	local baseSpeed = if type(base) == "number" and base > 0 then base else 16
 
-	local onGround = grounded(rig, velocity)
+	local active = posable(rig.humanoid)
+	local onGround = active and grounded(rig, velocity)
+	-- Landing: on touchdown the spring gets a kick sized by the fastest fall since leaving the ground.
+	if onGround then
+		if s.ground < 1 and s.fallSpeed > 0 then
+			s.landV += AnimSets.landStrength(s.fallSpeed) * AnimSets.LAND.omega * math.exp(1)
+		end
+		s.fallSpeed = 0
+	else
+		s.fallSpeed = math.max(s.fallSpeed, -velocity.Y)
+	end
+	s.land, s.landV = AnimSets.spring(s.land, s.landV, 0, AnimSets.LAND.omega, dt)
 	s.ground = math.clamp(s.ground + (if onGround then dt / BLEND_IN else -dt / BLEND_OUT), 0, 1)
 	local g = s.ground * s.ground * (3 - 2 * s.ground)
 
@@ -201,12 +224,18 @@ local function step(char: Model, dt: number)
 	s.yaw, s.yawV = AnimSets.spring(s.yaw, s.yawV, yawTarget, OMEGA.head, dt)
 	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
 
-	if g <= 0 then
+	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
+	if weight <= 0 then
 		return
 	end
 	if onGround then
 		s.phase = (s.phase + speed * dt / AnimSets.cycleLength(sprint, baseSpeed)) % 1
+		s.lead = if math.sin(2 * math.pi * s.phase) >= 0 then 1 else -1 -- the leg in front leads a jump
 	end
+	local run = math.clamp(speed / baseSpeed, 0, 1)
+	local air, airLean = AnimSets.air(velocity.Y, run, s.lead)
+	local landK = math.max(s.land, 0)
+	local landLimbs, landLean = AnimSets.land(landK, run, s.lead)
 	local localVel = cf:VectorToObjectSpace(smoothVel)
 	local dir = if localVel.Magnitude > 0.5 then localVel.Unit else FORWARD
 	local limbs = AnimSets.limbs(s.phase, sprint, dir)
@@ -215,6 +244,13 @@ local function step(char: Model, dt: number)
 	s.idleTime += dt
 	local idle, rise, rock = AnimSets.idle(s.idleTime)
 	local hasTool = char:FindFirstChildOfClass("Tool") ~= nil
+	local airWeight = if active then 1 else 0
+	blend(rig.LeftHip, air.LeftHip, airWeight)
+	blend(rig.RightHip, air.RightHip, airWeight)
+	blend(rig.LeftShoulder, air.LeftShoulder, airWeight)
+	if not hasTool then
+		blend(rig.RightShoulder, air.RightShoulder, airWeight)
+	end
 	blend(rig.LeftHip, idle.LeftHip, g)
 	blend(rig.RightHip, idle.RightHip, g)
 	blend(rig.LeftShoulder, idle.LeftShoulder, g)
@@ -230,16 +266,27 @@ local function step(char: Model, dt: number)
 			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
 	end
+	if landK > 0.001 then
+		local function offset(joint: Motor6D, pose: CFrame)
+			joint.Transform = AnimSets.toTransform(joint.C0, pose) * joint.Transform
+		end
+		offset(rig.LeftHip, landLimbs.LeftHip)
+		offset(rig.RightHip, landLimbs.RightHip)
+		offset(rig.LeftShoulder, landLimbs.LeftShoulder)
+		if not hasTool then
+			offset(rig.RightShoulder, landLimbs.RightShoulder)
+		end
+	end
 	local gait = move * s.ground
 	local still = 1 - move
 	local rootPose = AnimSets.root(
-		s.lean,
-		s.roll + AnimSets.sway(s.phase, sprint) * gait + rock * still,
-		AnimSets.bob(s.phase, sprint) * move + rise * still,
+		s.lean * g + airLean * (1 - g) * airWeight + landLean,
+		s.roll + AnimSets.sway(s.phase, sprint) * gait + rock * still * g,
+		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g,
 		AnimSets.twist(s.phase, sprint) * gait
 	)
-	blend(rig.root6, rootPose, g)
-	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), g)
+	blend(rig.root6, rootPose, weight)
+	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), weight)
 end
 
 -- Sends the local player's look direction when it changes, so other clients can turn this head.

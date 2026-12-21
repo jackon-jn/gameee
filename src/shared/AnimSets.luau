@@ -51,6 +51,31 @@ AnimSets.IDLE = {
 	stance = 2, -- degrees each leg turns out, feet a little apart
 }
 
+-- In the air: one leg leading, set by which leg was forward at take-off. Standing jumps raise that knee high and spread
+-- the arms near level for balance; running jumps pull the legs in under the body and keep the arms front and back.
+-- The body stays near upright in the air; the big forward dip comes on landing.
+-- Each pair is { standing, running } at the top of the jump and while falling. Degrees.
+AnimSets.AIR = {
+	lead = { rise = { 45, 22 }, fall = { 35, 28 } }, -- leading leg forward
+	trail = { rise = { -8, -10 }, fall = { -4, -14 } }, -- other leg back
+	legOut = 4,
+	armOut = { rise = { 70, 16 }, fall = { 78, 24 } },
+	leadArm = { 10, 50 }, -- arm opposite the leading leg, forward
+	trailArm = { 10, -35 },
+	lean = { rise = { 0, 4 }, fall = { 2, 10 } },
+	fallSpeed = 40, -- studs/s of vertical speed across which rise turns into fall (centred on 0)
+}
+-- Landing: a short dip forward, arms thrown out, legs split; strength 0..1 from the fall speed, eased by a spring.
+AnimSets.LAND = {
+	minSpeed = 12, -- studs/s falling below which a touchdown shows no landing
+	fullSpeed = 50, -- studs/s falling for a full landing
+	omega = 7, -- spring rate; peak about 0.14 s after touchdown, gone after about 0.6 s
+	lean = { 12, 38 }, -- { standing, running }
+	armOut = { 30, 14 },
+	armForward = 20,
+	split = { 14, 30 },
+}
+
 -- Tilt into turns and strafes, and tip on start and stop. Degrees per stud/s^2 and per stud/s.
 AnimSets.TILT = {
 	accelLean = 0.08,
@@ -148,6 +173,58 @@ function AnimSets.idle(t: number): (Limbs, number, number)
 	},
 		c.rise * breath,
 		c.rock * math.sin(TAU * t / (2 * c.period))
+end
+
+-- Air pose from vertical speed vy (studs/s, > 0 = rising), run 0..1 (horizontal speed share) and lead (1 = left leg
+-- forward, -1 = right): limbs and body lean (degrees forward).
+function AnimSets.air(vy: number, run: number, lead: number): (Limbs, number)
+	local c = AnimSets.AIR
+	local f = clamp01(0.5 - vy / c.fallSpeed)
+	local function pick(p: { rise: { number }, fall: { number } }): number
+		return lerp(lerp(p.rise[1], p.rise[2], run), lerp(p.fall[1], p.fall[2], run), f)
+	end
+	local lean = pick(c.lean)
+	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lean), 0, 0)
+	local leadLeg, trailLeg = pick(c.lead), pick(c.trail)
+	local out = rad(pick(c.armOut))
+	local leadArm, trailArm = lerp(c.leadArm[1], c.leadArm[2], run), lerp(c.trailArm[1], c.trailArm[2], run)
+	local legOut = rad(c.legOut)
+	local left = lead > 0
+	return {
+		LeftHip = back * CFrame.Angles(rad(if left then leadLeg else trailLeg), 0, -legOut),
+		RightHip = back * CFrame.Angles(rad(if left then trailLeg else leadLeg), 0, legOut),
+		LeftShoulder = CFrame.Angles(rad(if left then trailArm else leadArm), 0, -out),
+		RightShoulder = CFrame.Angles(rad(if left then leadArm else trailArm), 0, out),
+	},
+		lean
+end
+
+-- Landing strength (0..1) for a touchdown at fall speed (studs/s, > 0 = down).
+function AnimSets.landStrength(fallSpeed: number): number
+	local c = AnimSets.LAND
+	if fallSpeed < c.minSpeed then
+		return 0
+	end
+	return clamp01(0.3 + 0.7 * (fallSpeed - c.minSpeed) / (c.fullSpeed - c.minSpeed))
+end
+
+-- Landing offsets at strength k (0..1, the spring's value): limb rotations to put in front of the current pose, and
+-- extra body lean (degrees forward). The leading leg reaches forward, the other back, so the feet stay apart.
+function AnimSets.land(k: number, run: number, lead: number): (Limbs, number)
+	local c = AnimSets.LAND
+	local lean = lerp(c.lean[1], c.lean[2], run) * k
+	local out = rad(lerp(c.armOut[1], c.armOut[2], run) * k)
+	local fwd = rad(c.armForward * k)
+	local split = lerp(c.split[1], c.split[2], run) * k
+	local back = AnimSets.LEG_LEAN_BACK * lean
+	local left = lead > 0
+	return {
+		LeftHip = CFrame.Angles(rad(back + (if left then split else -split)), 0, 0),
+		RightHip = CFrame.Angles(rad(back + (if left then -split else split)), 0, 0),
+		LeftShoulder = CFrame.Angles(fwd, 0, -out),
+		RightShoulder = CFrame.Angles(fwd, 0, out),
+	},
+		lean
 end
 
 -- Torso yaw (degrees, > 0 = left) at phase: the shoulder of the forward arm leads.
