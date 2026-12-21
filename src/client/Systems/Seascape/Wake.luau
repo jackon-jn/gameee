@@ -1,6 +1,6 @@
 --!strict
--- Foam wake for Seascape: a flat trail of round white foam and a little spray behind every character moving through terrain
--- water near the camera. Client-only visuals; nothing is sent to the server.
+-- Foam wake for Seascape: a flat trail of round white foam behind every surfing character on terrain water near the
+-- camera. Swimmers get none (the round discs read as white circles coming off the body). Client-only visuals; nothing is sent to the server.
 local Players = game:GetService("Players")
 
 local VisualDirection = require(game:GetService("ReplicatedStorage").Shared.VisualDirection)
@@ -82,7 +82,7 @@ function Wake.update(cameraPosition: Vector3)
 		local wake = wakes[root]
 		local speed = 0
 		local surface: Vector3? = nil
-		if (root.Position - cameraPosition).Magnitude < RANGE then
+		if player:GetAttribute("Surfing") ~= nil and (root.Position - cameraPosition).Magnitude < RANGE then
 			local hit = workspace:Raycast(
 				root.Position + Vector3.new(0, SURFACE_PROBE, 0),
 				Vector3.new(0, -2 * SURFACE_PROBE, 0),
