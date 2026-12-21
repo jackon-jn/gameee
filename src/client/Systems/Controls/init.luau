@@ -47,9 +47,9 @@ function Controls.start()
 		label.Visible = mode ~= Enum.PreferredInput.Touch
 		label.Text = if mode == Enum.PreferredInput.Gamepad
 			then "Select Map  Y Book  DPadUp Guide  DPadDown Beacon  hold DPadRight Zoom  B dash / hold sprint  A x3 glide"
-			else `{key(Enum.KeyCode.M)} Map  {key(Enum.KeyCode.T)} Book  {key(Enum.KeyCode.G)} Guide  {key(
-				Enum.KeyCode.B
-			)} Beacon  hold {key(Enum.KeyCode.Z)} Zoom  Shift dash / hold sprint  Space x3 glide  Ctrl shift lock`
+			else `1-9 hotbar  {key(Enum.KeyCode.I)} Bag  {key(Enum.KeyCode.M)} Map  {key(Enum.KeyCode.T)} Book  {key(
+				Enum.KeyCode.G
+			)} Guide  {key(Enum.KeyCode.B)} Beacon  hold {key(Enum.KeyCode.Z)} Zoom  Shift dash / hold sprint  Space x3 glide  Ctrl shift lock`
 	end
 	apply()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(apply)

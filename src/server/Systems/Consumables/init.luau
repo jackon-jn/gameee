@@ -1,0 +1,109 @@
+--!strict
+-- Use a potion or food from the hotbar (docs/MVP-SPEC.md "Consumables"). The client names an item; the server checks
+-- the character, the cooldown and ownership, spends one item, then applies the effect from Shared.Consumables.
+-- A speed buff is the Humanoid attribute `SpeedBuff` (read by the client Movement system).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Inventory = require(script.Parent.Inventory)
+
+local lastUse: { [Player]: number } = {}
+local healToken: { [Player]: number } = {}
+local speedToken: { [Player]: number } = {}
+
+local function bump(tokens: { [Player]: number }, player: Player): number
+	local n = (tokens[player] or 0) + 1
+	tokens[player] = n
+	return n
+end
+
+local function healOverTime(player: Player, hum: Humanoid, total: number, seconds: number)
+	local token = bump(healToken, player)
+	local character = player.Character
+	local ticks = math.max(1, math.floor(seconds))
+	task.spawn(function()
+		for _ = 1, ticks do
+			task.wait(1)
+			if healToken[player] ~= token or player.Character ~= character or hum.Health <= 0 then
+				return
+			end
+			hum.Health = math.min(hum.MaxHealth, hum.Health + total / ticks)
+		end
+	end)
+end
+
+local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: number)
+	local token = bump(speedToken, player)
+	hum:SetAttribute("SpeedBuff", mult)
+	task.delay(seconds, function()
+		if speedToken[player] == token then
+			hum:SetAttribute("SpeedBuff", nil)
+		end
+	end)
+end
+
+local System = {}
+
+function System.start()
+	Net.declare("Consumables.Used")
+	Net.on("Consumables.Use", {
+		perSecond = 4,
+		check = function(_, itemId)
+			return type(itemId) == "string" and Consumables.EFFECTS[itemId] ~= nil
+		end,
+	}, function(player: Player, itemId: string)
+		local effect = Consumables.EFFECTS[itemId]
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not effect or not hum or hum.Health <= 0 then
+			return
+		end
+		if os.clock() - (lastUse[player] or -math.huge) < Consumables.COOLDOWN then
+			return
+		end
+		if effect.speed == nil and hum.Health >= hum.MaxHealth then
+			return -- heal-only item at full health: nothing spent
+		end
+		if not Inventory.remove(player, itemId, 1) then
+			return
+		end
+		lastUse[player] = os.clock()
+
+		local heal = effect.heal
+		if heal then
+			local over = effect.healOver
+			if over then
+				healOverTime(player, hum, heal, over)
+			else
+				hum.Health = math.min(hum.MaxHealth, hum.Health + heal)
+			end
+		end
+		if effect.speed and effect.seconds then
+			speedBuff(player, hum, effect.speed, effect.seconds)
+		end
+		Net.fire("Consumables.Used", player, itemId, Consumables.COOLDOWN)
+	end)
+
+	-- Studio only: setting the workspace attribute DebugConsumables to true gives every player 3 of each (playtests).
+	if RunService:IsStudio() then
+		workspace:GetAttributeChangedSignal("DebugConsumables"):Connect(function()
+			if workspace:GetAttribute("DebugConsumables") == true then
+				for _, player in Players:GetPlayers() do
+					for _, id in Consumables.ORDER do
+						Inventory.add(player, id, 3)
+					end
+				end
+			end
+		end)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastUse[player] = nil
+		healToken[player] = nil
+		speedToken[player] = nil
+	end)
+end
+
+return System

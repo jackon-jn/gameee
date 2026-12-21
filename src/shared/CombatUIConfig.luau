@@ -1,5 +1,5 @@
 --!strict
--- Combat HUD layout data (pure): slot list, bookmark count, sizes for desktop and touch, metres per stud.
+-- Combat HUD layout data (pure): slot list, hotbar size, sizes for desktop and touch, metres per stud.
 local CombatUIConfig = {}
 
 export type Slot = { id: string, key: string, kind: string }
@@ -16,7 +16,9 @@ CombatUIConfig.SLOTS = {
 	{ id = "Ultimate", key = "Q", kind = "ultimate" },
 } :: { Slot }
 
-CombatUIConfig.BOOKMARKS = 4
+-- The parchment hotbar at the bottom centre (client Hotbar): up to `slots` slots on keys 1 to 9, its bottom edge
+-- `bottom` px above the screen's (clear of the key-hint line; on touch, of the touch row), the vitals above it.
+CombatUIConfig.HOTBAR = { slots = 9, slot = 52, touchSlot = 42, gap = 6, bottom = 24, touchBottom = 82 }
 CombatUIConfig.METRES_PER_STUD = 0.28
 CombatUIConfig.STAMINA_HIDE_DELAY = 2 -- seconds a full stamina bar stays before it fades
 
@@ -26,7 +28,6 @@ CombatUIConfig.SIZES = {
 	ability = 44,
 	ultimate = 64,
 	small = 34, -- Dash and Quick item
-	bookmark = 44,
 	menu = 40,
 	vitalsWidth = 340,
 } :: { [string]: number }
