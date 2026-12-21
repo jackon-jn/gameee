@@ -30,6 +30,14 @@ Contract.REMOTES = {
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
+	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
+	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view
+	{ name = "Journal.Claim", direction = "toServer", payload = { "string", "number" } }, -- "daily" | "weekly", index
+	{ name = "Journal.Data", direction = "toClient", payload = { "table" } }, -- snapshot {now,nextDay,nextWeek,tracked,nearBoard,daily,weekly,side,stats,collections}
+	{ name = "Journal.Done", direction = "toClient", payload = { "string" } }, -- quest title
+	{ name = "Journal.HandIn", direction = "toServer", payload = { "string" } }, -- side request id
+	{ name = "Journal.Open", direction = "toServer", payload = {} },
+	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
@@ -84,6 +92,20 @@ Contract.SAVE = {
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
 	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
+	{
+		key = "Journal",
+		owner = "Journal",
+		fields = {
+			day = "number",
+			daily = "{ {id: string, n: number, claimed: boolean} }",
+			week = "number",
+			weekly = "{ {id: string, n: number, claimed: boolean} }",
+			side = "{ [id]: {n: number, state: string} }",
+			tracked = "string",
+			met = "{ day, week, side, ever }: species sets",
+			stats = "{ walked, forged, travels, golems, playtime, questGold }",
+		},
+	},
 	{ key = "MapPins", owner = "MapPins", fields = { List = "{ {x: number, z: number, c: number} }" } },
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },

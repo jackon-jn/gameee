@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Frontier = require(script.Parent.Frontier)
+local Journal = require(script.Parent.Journal)
 local PlayerData = require(script.Parent.PlayerData)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 
@@ -312,6 +313,7 @@ local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 		return
 	end
 	local fromPos = if fromMap == true and root then root.Position else stones[atId :: string].Position
+	Journal.count(player, "travel", 1)
 	startTrip(player, session, fromPos, target :: BasePart)
 end
 
