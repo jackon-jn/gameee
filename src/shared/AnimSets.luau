@@ -12,19 +12,25 @@ local rad = math.rad
 -- steps); the right side is the left side half a cycle later, and each arm swings with the opposite leg.
 AnimSets.WALK = {
 	cycleLength = 10, -- studs per cycle at BaseSpeed 16 (0.63 s per cycle at 16 studs/s)
-	leg = { center = 0, swing = 25 },
-	arm = { center = 0, swing = 15 },
-	armOut = 3,
+	leg = { center = 0, swing = 36 },
+	arm = { center = 0, swing = 22 },
+	armOut = 5, -- arms held a little out from the body
+	armFlare = 2, -- extra outward swing at both ends of the arm swing
+	twist = 4, -- torso yaw with the stride: the shoulder of the forward arm leads
+	sway = 2, -- body roll toward the standing leg
 	lean = 3,
-	bob = 0.04,
+	bob = 0.05,
 }
 AnimSets.SPRINT = {
 	cycleLength = 13, -- 0.5 s per cycle at 26 studs/s
-	leg = { center = 5, swing = 50 }, -- +55 forward, -45 back
-	arm = { center = 5, swing = 55 }, -- +60 forward, -50 back
-	armOut = 6,
-	lean = 15,
-	bob = 0.12, -- two small bounces per cycle, lowest when the legs pass each other
+	leg = { center = 17, swing = 68 }, -- +85 forward (thigh near level), -51 back
+	arm = { center = 25, swing = 80 }, -- +105 forward (hand above shoulder height), -55 back
+	armOut = 10,
+	armFlare = 6,
+	twist = 24,
+	sway = 3,
+	lean = 14,
+	bob = 0.15, -- two bounces per cycle, lowest when the legs pass each other
 	mult = 1.625, -- sprint speed / BaseSpeed (walk 16, sprint 26)
 }
 -- Share of the body lean the legs take back, so the feet stay under the body.
@@ -96,7 +102,10 @@ function AnimSets.limbs(phase: number, sprint: number, dir: Vector3): Limbs
 	local armCenter, armSwing = lerp(w.arm.center, s.arm.center, sprint), lerp(w.arm.swing, s.arm.swing, sprint)
 	local armScale = (if forward < 0 then -1 else 1) * math.max(math.abs(forward), AnimSets.ARM_MIN)
 	local out = rad(lerp(w.armOut, s.armOut, sprint))
-	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lerp(w.lean, s.lean, sprint)), 0, 0)
+	local flare = rad(lerp(w.armFlare, s.armFlare, sprint)) * (0.5 - 0.5 * math.cos(2 * TAU * phase))
+	-- Legs undo the torso twist so the feet keep pointing along the move direction.
+	local back = CFrame.Angles(0, rad(-AnimSets.twist(phase, sprint)), 0)
+		* CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * lerp(w.lean, s.lean, sprint)), 0, 0)
 	local axis = AnimSets.legAxis(dir)
 
 	local function leg(side: number): CFrame
@@ -108,9 +117,19 @@ function AnimSets.limbs(phase: number, sprint: number, dir: Vector3): Limbs
 	return {
 		LeftHip = leg(1),
 		RightHip = leg(-1),
-		LeftShoulder = arm(1, -out),
-		RightShoulder = arm(-1, out),
+		LeftShoulder = arm(1, -(out + flare)),
+		RightShoulder = arm(-1, out + flare),
 	}
+end
+
+-- Torso yaw (degrees, > 0 = left) at phase: the shoulder of the forward arm leads.
+function AnimSets.twist(phase: number, sprint: number): number
+	return lerp(AnimSets.WALK.twist, AnimSets.SPRINT.twist, sprint) * math.sin(TAU * phase)
+end
+
+-- Body roll (degrees, > 0 = right) at phase: toward the standing leg, once per step.
+function AnimSets.sway(phase: number, sprint: number): number
+	return lerp(AnimSets.WALK.sway, AnimSets.SPRINT.sway, sprint) * math.cos(TAU * phase)
 end
 
 -- Bounce height (studs, <= 0) at phase: lowest twice per cycle, when the legs pass each other.
@@ -133,10 +152,12 @@ function AnimSets.tilt(accelForward: number, accelRight: number, velRight: numbe
 	return lean, roll
 end
 
--- Root pose in HumanoidRootPart space: lean forward and roll right (degrees) about hip level, plus the bounce.
-function AnimSets.root(lean: number, roll: number, bob: number): CFrame
+-- Root pose in HumanoidRootPart space: lean forward, roll right and twist left (degrees) about hip level, plus the
+-- bounce.
+function AnimSets.root(lean: number, roll: number, bob: number, twist: number?): CFrame
 	local pivot = CFrame.new(0, -1, 0)
-	return CFrame.new(0, bob, 0) * pivot * CFrame.Angles(rad(-lean), 0, rad(-roll)) * pivot:Inverse()
+	local turn = CFrame.Angles(0, rad(twist or 0), 0)
+	return CFrame.new(0, bob, 0) * pivot * CFrame.Angles(rad(-lean), 0, rad(-roll)) * turn * pivot:Inverse()
 end
 
 -- Head target (degrees, yaw > 0 = left, pitch > 0 = up) from a look vector in HumanoidRootPart space.

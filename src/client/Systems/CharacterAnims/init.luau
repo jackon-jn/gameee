@@ -218,7 +218,13 @@ local function step(char: Model, dt: number)
 			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
 	end
-	local rootPose = AnimSets.root(s.lean, s.roll, AnimSets.bob(s.phase, sprint) * move)
+	local gait = move * s.ground
+	local rootPose = AnimSets.root(
+		s.lean,
+		s.roll + AnimSets.sway(s.phase, sprint) * gait,
+		AnimSets.bob(s.phase, sprint) * move,
+		AnimSets.twist(s.phase, sprint) * gait
+	)
 	blend(rig.root6, rootPose, g)
 	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), g)
 end
