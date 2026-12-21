@@ -1,0 +1,93 @@
+--!strict
+-- Checks the weapon key poses (Shared.WeaponClips via Shared.WeaponAnims) against the weapon data: keys in time
+-- order, every clip starts and ends on the hold, each melee hit lands inside its trail window with the tip in front,
+-- the trail sweeps a real arc, the sampler stays between its keys, and the body turn helpers keep the legs in place.
+local WeaponAnims = require(script.Parent.WeaponAnims)
+local Weapons = require(script.Parent.Weapons)
+
+local BLADE = { Sword = 3.6, Staff = 3, Book = 0, Spear = 4.5, Greatsword = 4.5, Fists = 0 }
+
+local function same(a: { number }, b: { number }, from: number): boolean
+	for i = 1, WeaponAnims.CHANNELS do
+		if math.abs(a[i + from] - b[i]) > 1e-6 then
+			return false
+		end
+	end
+	return true
+end
+
+return function()
+	for name, set in WeaponAnims.SETS do
+		local data = Weapons.DATA[name]
+		assert(data, `{name}: has weapon data`)
+		assert(#set.combo == data.hits, `{name}: one clip per combo hit`)
+		assert(#set.hold.idle == WeaponAnims.CHANNELS and #set.hold.run == WeaponAnims.CHANNELS, `{name}: hold rows`)
+		local clips = table.clone(set.combo)
+		table.insert(clips, set.skill)
+		for i, clip in clips do
+			local label = if i > data.hits then `{name} skill` else `{name} hit {i}`
+			local keys = clip.keys
+			for k = 2, #keys do
+				assert(keys[k][1] > keys[k - 1][1], `{label}: keys in time order`)
+				assert(#keys[k] == WeaponAnims.CHANNELS + 1, `{label}: key {k} has every channel`)
+			end
+			assert(keys[1][1] == 0, `{label}: starts at 0`)
+			assert(
+				same(keys[1], set.hold.idle, 1) and same(keys[#keys], set.hold.idle, 1),
+				`{label}: hold at both ends`
+			)
+			local len = WeaponAnims.length(clip)
+			if i <= data.hits then
+				local limit = if i < data.hits then data.gaps[i] else data.endLag
+				assert(len <= limit + 0.05, `{label}: clip ends about when the next click is allowed`)
+				local hitAt = data.hitAt[i]
+				local trail = assert(clip.trail, `{label}: has a trail window`)
+				assert(trail[1] < hitAt and hitAt < trail[2] and trail[2] < len, `{label}: hit inside the trail window`)
+				local blade = BLADE[name]
+				if blade > 0 then
+					local tipAt = WeaponAnims.tip(WeaponAnims.sample(keys, hitAt), blade)
+					assert(tipAt.Z < -1.5, `{label}: tip in front at the hit ({tipAt.Z})`)
+					local from = WeaponAnims.tip(WeaponAnims.sample(keys, trail[1]), blade)
+					local to = WeaponAnims.tip(WeaponAnims.sample(keys, trail[2]), blade)
+					assert((to - from).Magnitude > 1.5, `{label}: the trail sweeps an arc`)
+				end
+			end
+			-- The monotone sampler never leaves the range of the two keys around t.
+			for k = 1, #keys - 1 do
+				local a, b = keys[k], keys[k + 1]
+				for s = 1, 9 do
+					local row = WeaponAnims.sample(keys, a[1] + (b[1] - a[1]) * s / 10)
+					for c = 1, WeaponAnims.CHANNELS do
+						local lo, hi = math.min(a[c + 1], b[c + 1]), math.max(a[c + 1], b[c + 1])
+						assert(row[c] >= lo - 1e-6 and row[c] <= hi + 1e-6, `{label}: no overshoot`)
+					end
+				end
+			end
+		end
+	end
+
+	-- Arms: a hanging arm (no pose) has its hand at the R6 grip point; left mirrors right.
+	local hand = WeaponAnims.hand(1, CFrame.identity)
+	assert((hand - Vector3.new(1.5, -1, 0)).Magnitude < 1e-6, "right grip point")
+	local r = WeaponAnims.hand(1, WeaponAnims.arm(1, 40, 25, 30))
+	local l = WeaponAnims.hand(-1, WeaponAnims.arm(-1, 40, 25, 30))
+	assert((r - Vector3.new(-l.X, l.Y, l.Z)).Magnitude < 1e-6, "left arm mirrors right")
+	-- Wrist 0 with the arm hanging points the blade forward; the grip weld is the R6 default there.
+	local b = WeaponAnims.blade(CFrame.identity, 0)
+	assert((b - Vector3.new(0, 0, -1)).Magnitude < 1e-6, "blade forward")
+	local g = WeaponAnims.grip(0)
+	assert((g.Position - Vector3.new(0, -1, 0)).Magnitude < 1e-6, "grip at the hand")
+	assert((g:VectorToWorldSpace(Vector3.new(0, 1, 0)) - b).Magnitude < 1e-6, "grip +Y is the blade")
+	-- Left reach puts the hand on a reachable point, and slides the shoulder toward a far one.
+	local target = Vector3.new(0, -0.2, -1.2)
+	local reach = WeaponAnims.hand(-1, WeaponAnims.leftReach(target))
+	assert((reach - target).Magnitude < 0.2, "left hand reaches the point")
+	-- A body turn with its hip counter leaves the hip joints' legs where they were.
+	local body = WeaponAnims.body(15, 30, 5)
+	for _, side in { 1, -1 } do
+		local foot = CFrame.new(side, -1, 0) * WeaponAnims.hipCounter(side, body) * Vector3.new(0, -2, 0)
+		local moved = body:PointToWorldSpace(foot)
+		assert((moved - Vector3.new(side, -3, 0)).Magnitude < 1e-5, "legs stay put under a body turn")
+	end
+	assert(math.abs(WeaponAnims.stanceDrop(0)) < 1e-9 and WeaponAnims.stanceDrop(40) > 0, "stance drop")
+end

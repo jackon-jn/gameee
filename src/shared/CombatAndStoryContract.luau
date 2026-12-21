@@ -17,6 +17,9 @@ Contract.REMOTES = {
 	{ name = "CharacterAnims.Look", direction = "toServer", payload = { "number", "number" } }, -- head yaw, pitch (degrees)
 	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Combat.Cast", direction = "toAll", payload = { "Instance", "string", "Vector3", "Vector3" } }, -- caster, "Orb" | "OrbEnd" | "Page" | "Slam", from/at, direction/to
+	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = skill)
+	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim (unit)
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}

@@ -15,6 +15,7 @@ local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
 
+local Combat = require(script.Parent.Combat)
 local MoveFx = require(script.MoveFx)
 local Parkour = require(script.Parent.Parkour)
 
@@ -558,6 +559,8 @@ local function step(char: Model, dt: number)
 	-- The flip spins the whole body about its middle; the head turns with it.
 	blend(rig.root6, spin * rootPose, weight)
 	blend(rig.neck, AnimSets.neck(rootPose, s.yaw * (1 - flipW), s.pitch * (1 - flipW)), weight)
+	-- A held weapon (Systems/Combat) poses the arms and turns the body on top of the stride.
+	Combat.pose(char, rig, { move = move, phase = s.phase, special = s.special, flip = flipW, dt = dt })
 	blendSpecial(char, rig, s)
 end
 
