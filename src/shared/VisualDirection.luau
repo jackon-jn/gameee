@@ -7,11 +7,12 @@ VisualDirection.ENV_DIFFUSE = 1 -- Lighting.EnvironmentDiffuseScale: shade picks
 VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone, metal and leaves catch the sky
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.18 -- Lighting.ShadowSoftness: crisp low-sun shadows ground the ruins
-VisualDirection.BLOOM = { intensity = 0.3, size = 24, threshold = 2.1 } -- only flames and the brightest sky bloom
+VisualDirection.BLOOM = { intensity = 0.5, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
 VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
+VisualDirection.WIND = Vector3.new(9, 0, 5) -- workspace.GlobalWind: terrain grass, clouds and wind-drag particles sway with it
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
 -- Render budget for decoration (tools/world/visual_pass.luau and the kit builders). Docs target: under 1,000 draw

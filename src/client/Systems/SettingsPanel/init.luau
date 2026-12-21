@@ -120,7 +120,6 @@ local function build(): ScreenGui
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, 64 + #ROWS * ROW + 16)
-	panel.BackgroundTransparency = 0.08
 	local title = Theme.label(panel, "Settings", { size = 24, title = true, color = Theme.GOLD })
 	title.Position = UDim2.fromOffset(20, 12)
 	title.Size = UDim2.fromOffset(200, 30)
@@ -141,6 +140,12 @@ function SettingsPanel.toggle()
 		screen = build()
 	end
 	local gui = screen :: ScreenGui
+	if not gui.Enabled then
+		-- claim first: claiming runs the last closer, which may be this panel's own from its previous open
+		Theme.claimPanel(function()
+			gui.Enabled = false
+		end)
+	end
 	gui.Enabled = not gui.Enabled
 end
 

@@ -182,7 +182,9 @@ local function onHeartbeat(dt: number)
 		end
 		base = fallbackBase
 	end
-	local walk = Config.walkSpeed(base :: number, sprinting, crouching)
+	local buff = hum:GetAttribute("SpeedBuff")
+	local buffMult = if type(buff) == "number" and buff > 0 and buff <= 2 then buff else 1
+	local walk = Config.walkSpeed(base :: number, sprinting, crouching) * buffMult
 	if hum.WalkSpeed ~= walk then
 		hum.WalkSpeed = walk
 	end

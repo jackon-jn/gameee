@@ -51,14 +51,14 @@ local function reveal(id: string, isNew: boolean)
 	local name = Theme.label(
 		card,
 		line.name,
-		{ size = 48, title = true, color = line.color, alignX = Enum.TextXAlignment.Center }
+		{ size = 48, title = true, color = line.color:Lerp(Theme.INK_TEXT, 0.45), alignX = Enum.TextXAlignment.Center }
 	)
 	name.Position = UDim2.fromScale(0.05, 0.24)
 	name.Size = UDim2.fromScale(0.9, 0.36)
 	local lore = Theme.label(card, line.lore, { size = 15, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
 	lore.Position = UDim2.fromScale(0.08, 0.62)
 	lore.Size = UDim2.fromScale(0.84, 0.3)
-	TweenService:Create(card, TweenInfo.new(0.5), { BackgroundTransparency = Theme.INK_ALPHA }):Play()
+	TweenService:Create(card, TweenInfo.new(0.5), { BackgroundTransparency = Theme.PAPER_ALPHA }):Play()
 	Sounds.play("Reveal", nil, 0.6)
 	task.delay(SHOW_SECONDS, function()
 		if ticket == mine and screen.Parent then

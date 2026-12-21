@@ -4,7 +4,6 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -20,8 +19,8 @@ local FLICK_STEP = 0.06 -- seconds per name at the start; it slows as the roll g
 
 local Title = {}
 
--- Hides every other enabled ScreenGui, any made while the title is up, and the tool hotbar (it sits on Begin on phones);
--- returns the function that shows them again.
+-- Hides every other enabled ScreenGui (the parchment hotbar included) and any made while the title is up; returns the
+-- function that shows them again. Roblox's own Backpack bar stays off for good (client Hotbar).
 local function hideOthers(keep: { Instance }): () -> ()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local hidden: { ScreenGui } = {}
@@ -35,19 +34,12 @@ local function hideOthers(keep: { Instance }): () -> ()
 		hide(child)
 	end
 	local conn = playerGui.ChildAdded:Connect(hide)
-	local backpack = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack)
-	if backpack then
-		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
-	end
 	return function()
 		conn:Disconnect()
 		for _, gui in hidden do
 			if gui.Parent == playerGui then
 				gui.Enabled = true
 			end
-		end
-		if backpack then
-			pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, true)
 		end
 	end
 end
@@ -60,7 +52,7 @@ end
 
 -- The one button to press next is gold; on a gamepad it also takes the selection.
 local function setPrimary(button: TextButton, on: boolean)
-	button.BackgroundColor3 = if on then Theme.GOLD else Theme.INK
+	button.BackgroundColor3 = if on then Theme.GOLD else Theme.WOOD
 	button.TextColor3 = if on then Theme.INK else Theme.PARCHMENT
 	if on and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = button
@@ -173,7 +165,7 @@ local function build(guis: { Instance }, isDone: () -> boolean, finish: () -> ()
 	local function showLine(id: string?)
 		local entry = if id then Bloodlines.get(id) else nil
 		name.Text = if entry then entry.name else "?"
-		name.TextColor3 = if entry then entry.color else Theme.MUTED
+		name.TextColor3 = if entry then entry.color:Lerp(Theme.INK_TEXT, 0.45) else Theme.ink(Theme.MUTED)
 		edge.Color = if entry then entry.color else Theme.GOLD
 		lore.Text = if entry then entry.lore else "Your blood has not woken yet."
 	end
@@ -252,7 +244,7 @@ local function build(guis: { Instance }, isDone: () -> boolean, finish: () -> ()
 				i = i % #Bloodlines.LIST + 1
 				local entry = Bloodlines.LIST[i]
 				name.Text = entry.name
-				name.TextColor3 = entry.color
+				name.TextColor3 = entry.color:Lerp(Theme.INK_TEXT, 0.45)
 				edge.Color = entry.color
 				task.wait(FLICK_STEP + waited * 0.05)
 			end

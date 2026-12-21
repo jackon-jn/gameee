@@ -1,7 +1,7 @@
 --!strict
 -- Combat HUD shell (display only, binds no ability keys): bottom-right skill cluster (Attack, Dash, Quick item, four
--- ability slots, ultimate with a charge ring), right-edge Bookmarks, chat window placement, and the vitals and system
--- menu from the helper modules. Hook API for Combat: setSlot, setCooldown, setUltCharge, quickItem (see MVP-SPEC).
+-- ability slots, ultimate with a charge ring), chat window placement, and the vitals and the right-edge system menu
+-- from the helper modules (the parchment hotbar is the Hotbar system). Hook API for Combat: setSlot, setCooldown, setUltCharge, quickItem (see MVP-SPEC).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,8 +17,7 @@ local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
 
 local GOLD = Palette.ACCENT.AetherGold.color
-local BOOKMARK_GAP = 6
-local BOOKMARK_MIN = 26 -- smallest bookmark a short window shrinks to
+local MENU_GAP = 6 -- between the system menu column and the top of the skill cluster
 local NAME_MIN = 34 -- smallest slot whose name ("Locked") still fits at Theme's 8 px text floor
 
 local player = Players.LocalPlayer
@@ -42,8 +41,6 @@ type SlotView = {
 }
 
 local views: { [string]: SlotView } = {}
-local bookmarkPanels: { Frame } = {}
-local bookmarkColumn: Frame
 local ring: Frame
 local ringGradient: UIGradient
 local ringLink: RBXScriptConnection? = nil
@@ -198,22 +195,9 @@ local function layout()
 		end
 	end
 	Vitals.layout(touch, scale)
-	-- Bookmarks hang under the menu readout and stop above whatever sits under the right edge: Ability4 on desktop,
-	-- Roblox's jump button on touch. Short windows shrink them rather than overlap.
-	local top = Menu.layout(touch, small) + BOOKMARK_GAP
-	local floor = ay - (CombatUIConfig.OFFSETS.Ability4.y - CombatUIConfig.SIZES.ability / 2) * scale + BOOKMARK_GAP
-	-- shortcut: the four slots are locked placeholders, so small phones drop them; place them when they carry content
-	bookmarkColumn.Visible = not (touch and small)
-	local count = CombatUIConfig.BOOKMARKS
-	local fit = (screen.AbsoluteSize.Y - floor - top - (count - 1) * BOOKMARK_GAP) / count
-	local book = math.floor(math.clamp(fit, BOOKMARK_MIN, CombatUIConfig.SIZES.bookmark * scale))
-	bookmarkColumn.Position = UDim2.new(1, -8, 0, top)
-	bookmarkColumn.Size = UDim2.fromOffset(book, count * book + (count - 1) * BOOKMARK_GAP)
-	for _, panel in bookmarkPanels do
-		panel.Size = UDim2.fromOffset(book, book)
-		local lock = panel:FindFirstChild("Lock") :: TextLabel
-		lock.Visible = book >= 32 -- below that "Locked" no longer fits at Theme's 8 px floor
-	end
+	-- the menu column stops above Ability4, the highest slot under the right edge
+	local floor = ay - (CombatUIConfig.OFFSETS.Ability4.y - CombatUIConfig.SIZES.ability / 2) * scale + MENU_GAP
+	Menu.layout(touch, small, floor)
 end
 
 -- How far the skill cluster reaches in from the right screen edge, in pixels (the ultimate ring's 5 px rim included),
@@ -325,31 +309,6 @@ local function refreshWindSlash()
 	end
 end
 
-local function buildBookmarks()
-	bookmarkColumn = Instance.new("Frame")
-	bookmarkColumn.Name = "Bookmarks"
-	bookmarkColumn.AnchorPoint = Vector2.new(1, 0)
-	bookmarkColumn.BackgroundTransparency = 1
-	bookmarkColumn.Parent = screen
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, BOOKMARK_GAP)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = bookmarkColumn
-	for i = 1, CombatUIConfig.BOOKMARKS do
-		local panel = Theme.panel(bookmarkColumn, `Bookmark{i}`)
-		panel.LayoutOrder = i
-		local number = Theme.label(panel, tostring(i), { size = 12, bold = true, color = Theme.GOLD })
-		number.Position = UDim2.fromOffset(4, 1)
-		number.Size = UDim2.fromOffset(14, 14)
-		local lock =
-			Theme.label(panel, "Locked", { size = 9, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center })
-		lock.Name = "Lock"
-		lock.Position = UDim2.fromScale(0.05, 0.3)
-		lock.Size = UDim2.fromScale(0.9, 0.6)
-		table.insert(bookmarkPanels, panel)
-	end
-end
-
 -- Chat bottom-left with a lighter background. pcall: a property may not be settable in every client.
 local function placeChat()
 	local ok, err = pcall(function()
@@ -400,7 +359,6 @@ function CombatHud.start()
 	table.clear(pendingSlots)
 	paintRing()
 
-	buildBookmarks()
 	Vitals.build(screen)
 	Menu.build(screen)
 	layout()
