@@ -309,7 +309,7 @@ The open world is split into regions; regular players can only be in regions ope
 - `<Week>.Vistas` holds the far landmarks, one per kingdom, built by `tools/world/place_vistas.luau` (run once in Edit): SolarianCitadel (north, scaled 1.6), CyberSpire with its skyline cluster (east, Week 2 area; parked in `ServerStorage.ParkedAreas` until Week 2, because the Week 1 hub is pure myth era: move the folder back to `Workspace.Map` when Week 2 opens, and re-running place_vistas rebuilds it), NoctisCastle (west), WorldTree (north-west), DraconicVolcano (north-east), AstralRift (south-east), HarbourLighthouse (south-west).
 - Each landmark is a Model with `ModelStreamingMode = Persistent`, the `Skyline` tag and attribute `KitAsset` = `Vista_<Name>` (the Blender mesh that replaces the greybox). Parts are anchored, with no collision, queries, touch or shadows.
 - Low graphics quality: the engine stops drawing far parts and far terrain, so `Ambience/Skyline.luau` draws each `Skyline` model as flat frames in a BillboardGui. Neon parts keep their own colour and transparent parts stay transparent. A part with attribute `Peak` is drawn as a peak with sloped flanks, 1.4 studs out per stud down, or its own `PeakSpread` (the Astral Rift crystals use 0.15, so they read as thin spikes and not as pyramids). Once a landmark has its kit mesh, its greybox parts move, hidden, into a child Folder `Impostor` (old transparency kept in the attribute `Transparency`), and Skyline draws those instead of the mesh.
-- Daytime haze: `Ambience/Palettes.luau` keeps Atmosphere Density 0.26 and Haze 2 from 07:30 to 15:30; from 09:30 the mist is teal-grey (160, 164, 152) fading to (96, 112, 120) at the horizon under cloud cover 0.84 and cloud density 0.75 (GOLDEN 0.85 / 0.75; since 2026-12-20: at 0.2 and 1.2 the blue skybox read as a clear summer day, and at 0.72 it still showed through the gaps), so far ridges fade in layers and the landmarks stand as hazy silhouettes while the Citadel still reads from the spawn. The 07:30 key keeps a warm sand haze for the sunrise; the midday keys keep pale cream clouds and a warm grade tint, so the 1800s look never turns blue at midday. Weather overlays (Rain, Storm, Fog) still thicken it: their cloud cover (0.85, 0.95, 0.9) is above the clear-day 0.84. The 07:30 and 18:30 keys keep cover 0.55 for the sunrise and sunset light.
+- Daytime haze (2026-12-21, Meadow Gold under the "Mix" rule): `Ambience/Palettes.luau` holds one clear warm `DAY` look from 09:30 to 15:30: Atmosphere Density 0.22, Haze 1.3, cream haze (222, 208, 182) fading to a soft blue horizon (168, 186, 206), broken white cumulus (cover 0.5, density 0.55) with blue sky between, warm shade (104, 98, 92). The 07:30 key is a warm sand haze for the sunrise; from 15:30 it grows into the golden afternoon (`GOLDEN`). Lairs, far landmark zones and the night keep their own dark moods. Weather overlays (Rain, Storm, Fog) still thicken it with cloud cover 0.85, 0.95 and 0.9.
 
 ## The Unwritten hub (2026-12-15)
 
@@ -488,7 +488,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
-| `CombatUIConfig` | slot list, bookmark count, ultimate ring, layout sizes | CombatHud (client) |
+| `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
 
 The design doc has five arcs (0, 10, 25, 40, 50 %); the brief has four weeks, so week 3 starts at 0.25 and 0.40 is a later live value of `WEEKS[3].rate`.
 
@@ -513,15 +513,34 @@ The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is p
 - Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
 - Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.
 
+### Consumables (server `Consumables`, numbers in `Consumables`)
+
+Potions and food are used from the hotbar (keys 1 to 9).
+
+- Remotes: `Consumables.Use` (toServer, `string` item id) and `Consumables.Used` (toClient, `string` item id, `number` cooldown seconds, fired only on success so the hotbar can start its sweep).
+- Server checks: the id is a string and a key of `Consumables.EFFECTS` (`Net.on` check, 4 per second); the character has a Humanoid with Health above 0; the player's cooldown `COOLDOWN` 5 s (shared by every item) has passed; a heal-only item at full health is refused and nothing is spent; then `Inventory.remove(player, itemId, 1)` must succeed. Only then the cooldown starts and the effect applies.
+- Effects: instant heal is `min(MaxHealth, Health + heal)`. Heal over time ticks every second for `healOver` seconds with `heal / healOver` each, and stops when the humanoid dies or the character changes; a new heal over time replaces the old one. A speed buff sets the Humanoid attribute `SpeedBuff` (multiplier) and clears it after `seconds`, unless a newer buff replaced it. The client `Movement` multiplies WalkSpeed by `SpeedBuff` when it is a number in (0, 2], else 1 (a separate attribute because `HubSafeZone` rewrites `BaseSpeed` every check).
+
+| Item | Effect |
+|---|---|
+| `HealingDraught` | heal 40, instant |
+| `SwiftTonic` | speed x1.25 for 20 s |
+| `EmberElixir` | heal 60 over 15 s |
+| `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
+| `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+
+- Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
+- Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
+- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
 Display shell only: it binds no ability keys.
 
 - Bottom-right cluster: Attack (LMB), Dash (Shift), Quick item (Z tap), Ability slots E, R, F, C and the Ultimate Q in a larger ring with an animated gold gradient when full. Slot `Ability1` shows Wind Slash when the LocalPlayer attribute `WindSlash` (`StoryQuest.FLAG_WIND`) is true, else a locked slot. On touch the cluster sits above and left of the jump button and the touch row.
 - Hook API for Combat (omivie): `CombatHud.setSlot(slotId, { name, icon?, locked? })`, `CombatHud.setCooldown(slotId, seconds)`, `CombatHud.setUltCharge(0..1)`, `CombatHud.quickItem` (a signal fired by a Z tap). `setSlot` and `setUltCharge` called before `CombatHud.start` are kept and applied when the HUD is built; `setCooldown` before it is dropped. A new `setCooldown` (or 0) cancels the running sweep. `CombatHud.reach()` gives how far the cluster reaches in from the right edge, in pixels.
-- Right side: four locked loadout Bookmarks, keys 1 to 4.
-- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook).
-- Top-right, under the time chip: Memory Book (T), World Map (M), Hero (shown as "Soon" and disabled until the bloodline panel exists), Settings (quality tier), and a ping and FPS readout.
+- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook), on top of the parchment hotbar (below).
+- Right edge, under the time chip and its ping and FPS readout: a column of wood buttons, Bag (I), Memory Book (T), World Map (M), Gfx (quality tier, the caption names it) and Settings. A short window shrinks the buttons (down to 28 px) so the column stops above Ability4. Touch: a row left of the time chip, without Book and Map (they are in the touch row). (2026-12-21: the four locked loadout Bookmarks and the "Soon" Hero button are gone; keys 1 to 9 belong to the hotbar.)
 - Top-centre: the story tracker (moved from top-left) with the distance to the target in metres (studs x 0.28); Banners toasts start below it.
 - Top-left: the minimap (unchanged), the region name (from `Zone`) under it, then the Objective line. Hold Z still zooms 2.5 x; zoom starts after 0.15 s so a tap is the quick item. The minimap shows `NPC_Anchor` roles and revealed `VistaLandmark`s.
 - Bottom-left: the chat window (TextChatService `ChatWindowConfiguration` bottom-left, background 0.6 transparent); the key-hint line moves under the vitals.
@@ -533,7 +552,8 @@ Display shell only: it binds no ability keys.
 | `EnemySpawn_Patrol` | invisible anchored marker Part on ground of 18 degrees or less | `FactionId` string, `AggroRadius`, `LeashRadius` (> AggroRadius), `CyberisationStage` 0 to 0.5, `PatrolRadius` | the enemy spawner (planned); `tools/world/qa_scan.luau` checks the attributes |
 | `EnemySpawn_Camp` | same | same, plus `CampSize` | same |
 | `RoamingBoss_Arena` | invisible anchored Part, centre of a boss's field | same, plus `BossId`, `Radius` | same |
-| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost"), `Label` | Minimap (client) |
+| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost", "Townsfolk"), `Label`, `Giver` (Townsfolk only: a `Shared.Townsfolk` id) | Minimap (client), Townsfolk (server) |
+| `Townsfolk` | an NPC model the server builds (never placed by hand) | `Person` (a `Shared.Townsfolk` id) | Townsfolk (client: the Dialogue anchor) |
 | `StoryTriggerZone` | invisible, non-colliding volume Part | `LineId` (a `Chronicle.LINES` key), `Once` bool (default true) | StoryTriggers (server): fires `Chronicle.Line` to a player inside it, once per player per session |
 | `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when the server fires `Waystones.Unlocked` for a freshly found stone (never for saved stones loading at join) whose id is `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
 | `Windstream` | invisible, non-colliding volume Part, LookVector = wind direction | `Strength` number | Movement (client) |
@@ -564,7 +584,7 @@ Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow
 - Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
 - Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
 - Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
-- Mood: shade is cool and readable (golden hour Ambient (66, 69, 82), OutdoorAmbient (106, 107, 119) since 2026-12-17; the darker (49, 52, 61) crushed shade to black), Atmosphere Density 0.28 and Haze 2.25 (the `GOLDEN` look and the Dawn Meadow mood, since 2026-12-20), a teal-grey mist (138, 146, 136) near and deep teal (58, 92, 102) at the horizon, so the warm sun rim-lights the near ground, far landmarks stand as dark silhouettes and the World Tree's crown shows warm through the mist (its low-quality copy at `SkylineBrightness` 4).
+- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (110, 92, 80), OutdoorAmbient (170, 140, 112)), Atmosphere Density 0.26 and Haze 1.6 with honey-cream haze (242, 206, 160) near and a peach horizon (232, 150, 108), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
 
 ### The visual pass (place, `tools/world/visual_pass.luau`, 2026-12-17)
 
@@ -575,12 +595,39 @@ Runs over every `Workspace.Map` area whose `Owner` is jackon-jn; safe to run aga
 - Texture: kit foliage and bark parts named in `VisualDirection.FOLIAGE_TEXTURE` (Leaf, LeafDark, LeafAutumn, Pine, Ivy, Bark) that still have no variant get their photo variant (`Aev_LeafCanopy`, `Aev_GoldenLeaf`, `Aev_OakBark`) and a light tint picked per tree from `tones`, so canopies read as leaves, not brown rock. The leaf variants' metalness maps are cleared (they made pale glossy patches; the old id is kept in `OldMetalnessMap`). 2026-12-17: 21,305 parts and 37 `GameeeKit` parts; 0 plain foliage parts left. `assemble_kit.luau` still builds plain parts, so run this pass again after a kit rebuild.
 - Budget: the shadow and query rules in `docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` (Clutter rule). Results: 24,857 parts stopped casting shadows, 17,259 stopped answering raycasts, 43,058 meshes got Box collision; tagged, collidable, prompted and attributed parts were left alone.
 
+### Parchment UI theme (client `Theme`, 2026-12-21)
+
+The owner's sword-surf reference pass, stage 3: a warm parchment look for every screen; our own art and wording.
+
+- `Theme.panel` is cream paper (`PAPER`, a gradient to `PAPER_SHADE` at the bottom) in a 2 px dark wood frame (`WOOD_DARK`), with the attribute `Paper`. `Theme.button` is wood (`WOOD`) with cream serif text and a thin gold edge. Dark discs and strips over the world use `INK`, now a dark walnut.
+- `Theme.label` made on paper (the nearest ancestor with an opaque background is a `Paper` frame) is inked: the light theme colours become their ink (`TEXT` and `PARCHMENT` to `INK_TEXT`, `MUTED` to `INK_MUTED`, `GOLD` to `INK_GOLD`, `Theme.ink`) and the dark text shadow is off. Over the world, labels stay light with the shadow. Other colours are kept as given.
+- Fonts stay Garamond (titles, buttons) and Merriweather (body).
+
+### Hotbar and Bag (client `Hotbar`, `Bag`; layout in `CombatUIConfig.HOTBAR`)
+
+- Roblox's Backpack bar is off for good (`SetCoreGuiEnabled(Backpack, false)` in `Hotbar.start`; the title screen no longer turns it back on). The hotbar replaces it at the bottom centre, 24 px above the screen edge (touch: 82 px, above the touch row), slots 52 px (touch 42), 6 px apart, with the vitals on top of it. On a narrow touch screen the slots shrink (`CombatUIConfig.touchSlot`, never under 28 px) so the bar ends left of the skill cluster's Quick slot: a 667 px iPhone 7 gets 36 px slots.
+- Slots, at most 9 and only filled ones shown: the player's tools (Backpack and the held one) in the order they arrived, then the potions and food they carry in `Consumables.ORDER`, each with its count (`x3`). A tool slot shows the tool's `TextureId` or its name, and a gold 3 px frame while held. Keys 1 to 9 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
+- Bag: I (its InputContext sinks I, so the default camera does not also zoom in) or the menu's Bag button opens a parchment panel (580 by 430 at most, 92% by 84% of a small screen) with the gold (`Gold` attribute) and every item the player carries (counts from `Inventory.Sync`), grouped Potion, Food, Material, Forged blade, Trophy, then by name; potions and food have a Use button (the same `Hotbar.use`). Empty: "Your bag is empty. Herbs, ore and fish wait out in the wilds." One full-screen panel at a time (`Theme.claimPanel`).
+- Gamepad: no button binds the slots or the Bag yet; the hotbar and the Bag's Use buttons are reached by GUI selection, and the menu column's Bag button opens the Bag.
+
+### Townsfolk and the dialogue box (server `Townsfolk`, client `Townsfolk` and `Dialogue`, data in `Shared.Townsfolk`)
+
+Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the givers of the side requests stand in the hub as NPCs, and talking to them takes and hands in their request in a parchment dialogue box. Our own characters and wording.
+
+- People (`Townsfolk.PEOPLE`, checked by `Townsfolk.spec`: one per `Journal.SIDE` request, same id): Brenna the Smith (`smith`), Tobin the Courier (`courier`), Sister Olwen the Pilgrim (`pilgrim`), Marrow the Shepherd (`shepherd`), Captain Ressa of the Watch (`golem`). Each has skin, shirt and trouser colours and four lines: `offer` (said before the request's own text), `waiting` (most with `{n}` of `{goal}`), `ready` and `thanks`. `Townsfolk.FULL` is said when the player already carries `Journal.MAX_ACTIVE_SIDE` requests.
+- World: an `NPC_Anchor` part with `Role` "Townsfolk" and the attribute `Giver` (a person id) is where that person stands, facing the anchor's front. The world builder (`tools/world/vista_hook.luau`, Markers) puts the five in an arc on the spawn plaza in front of the spawn (30 studs out, the Watch captain at 44), facing it; the minimap marks them with a gold "!". The server copies `StarterPlayer.StarterCharacter` (scripts and clothing removed, BodyColors from the data, root anchored, every part `CanCollide` and `CanQuery` off so no attack hits them, `DisplayName` "Brenna the Smith", health bar off, no Dead state), stands it with its feet on the anchor's bottom face in `workspace.Townsfolk`, tags it `Townsfolk` with the attribute `Person`, and gives its root a ProximityPrompt "Talk" (no hold, `TALK_RANGE` 12, no line of sight). One NPC per person; a removed anchor removes it.
+- `Townsfolk.Talk` (server to that client): `(id: string, step: string, n: number)`. On the prompt, and after a Take or Hand in, the server sends the player's step from their journal: `offer` (not taken), `waiting` (taken, `n` below the goal), `ready` (goal met), `thanks` (claimed), or `full` (a Take refused for `MAX_ACTIVE_SIDE`).
+- `Townsfolk.Take` and `Townsfolk.HandIn` (client to server): `(id: string)`, 3 a second. Checked: a known person whose NPC stands within `SERVER_RANGE` 18 studs of the player's root. They run the same `Journal.accept` and `Journal.handIn` as the board (`Journal.Accept` and `Journal.HandIn` still work at a `QuestBoard`), so the reward, the cap and the once-only claim are the journal's.
+- Dialogue box (client `Dialogue`, reusable: `Dialogue.show({ speaker, title?, text, choices, anchor?, range? })`, `Dialogue.close()`): a `Theme.panel` at the bottom centre above the vitals (at most 680 px wide, 92% of a small screen; 150 px tall; DisplayOrder 21, over the clock chip). On touch it is 128 px tall and sits where the hotbar and vitals are (82 px up, over the touch row), which hide while it is open; a long line shrinks to fit (8 to 17 px), the speaker's name and title on a wood tab over its top-left edge, the line inked at 70 letters a second (a click or tap on the box shows it all; `PenScratch` plays), wood choice buttons at the bottom-right (the first is selected on a gamepad). ButtonB or a Goodbye, Not now or Later choice closes it, and so does walking more than `range` from `anchor` (Escape stays Roblox's menu: a playtest showed it opens the menu, not this). A new `show` replaces the old one.
+- Choices by step: `offer` "Take it (150 gold)" and "Not now"; `ready` "Hand in (150 gold)" and "Later"; otherwise "Goodbye".
+- Abuse: the client only names a person. Range, the journal state, the cap and the gold are server-side; a Take from afar or for an unknown id is dropped by the check.
+
 ### HUD layout rules (as built)
 
-- The Memory Book, Map, Hero and Settings buttons live in the CombatHud menu under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets.
+- The Bag, Memory Book, Map, Gfx and Settings buttons live in the CombatHud menu column under the time chip. On desktop the old separate Map and Book buttons are gone; touch keeps them in the touch row as thumb targets. Bag, Book, Map and the Settings window open one at a time (`Theme.claimPanel`): opening one closes the other (a playtest found Settings left open under the Bag).
 - The Chronicler's prose line is centred and as narrow on both sides as `CombatHud.reach()` plus 12 px, so it never runs under the skill cluster (at most 640 px wide, text 13 to 24 px).
-- Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens. Bookmarks are hidden on small phones (shorter side 500 px or less).
-- Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 130 px up on touch, 84 px on desktop.
+- Touch: the combat cluster sits above the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)), with room for the Quick slot on large screens.
+- Short phones: the Banners chip becomes one line under 320 px of screen height (weather and forecast rows hidden); the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`. The Intro forge hint sits 6 px above the vitals (desktop 130 px up, touch 178 px).
 
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
 
@@ -642,3 +689,52 @@ Plugging in a later phase:
 - Week 3 (Myth, Infected, Merged; 25 to 40 %): the region state comes from `CyberisationRate` plus a per-region attribute set by the server at start (to be specced with the feature); props swap by tag, never by path. 0.40 is a later live value of `WEEKS[3].rate`, a candidate for `ConfigService`.
 - Week 4 (50 %, the finale, then the sandbox): the Unwritten Abyss roguelike and raids are separate places reached through `LandmarkPortal` `InstancePlace` doors and reserved servers; `TeleportData` is visible to the client, so the server of the realm re-checks everything.
 - Post-launch (Forgotten Book, Dreaming Book, Infinite Library, First Page, seasonal world-law shifts): new `Frontier.REGIONS` entries with a later `opensWeek` get border walls from the next `WorldBarriers` run; new saved progress gets its own top-level save key and a `SaveMigrations` step.
+
+## Quest journal (2026-12-21)
+
+The Memory Book becomes the player's journal, with four bookmark tabs on its right edge: **Quests**, **Story** (the Chronicle pages as before), **Collections** and **Stats**. Owner's answers (2026-12-21): build Main + Side + Daily + Weekly quests, Collections and Stats; 3 dailies at 80 gold each, 2 weeklies at 400 gold each, reset at 00:00 UTC (weeklies on Monday 00:00 UTC). Side requests (150 gold, the golem request 300) are this spec's default. Our own wording and look; nothing is copied from the reference videos.
+
+### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
+
+- Period keys from server UTC time `t` (`os.time()`): day `math.floor(t / 86400)`, week `math.floor((math.floor(t / 86400) + 3) / 7)` (weeks start Monday 00:00 UTC; 1970-01-01 was a Thursday). `nextDay(t)` and `nextWeek(t)` give the unix time of the next reset, for the timers.
+- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
+- `DAILY` pool (pick `DAILY_COUNT` = 3 distinct, `DAILY_GOLD` = 80 each): strike 2 blades, travel twice by waystone, walk 1,500 m, greet 2 kinds of creatures.
+- `WEEKLY` pool (pick `WEEKLY_COUNT` = 2 distinct, `WEEKLY_GOLD` = 400 each): strike 10 blades, travel 8 times by waystone, walk 10,000 m, fell the golem, greet 4 kinds of creatures.
+- The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
+- `SIDE` requests (one-time, `MAX_ACTIVE_SIDE` = 3 at once): `id`, `title`, `giver` (the townsperson who also gives it in the hub, see Townsfolk), `text`, `kind`, `goal`, `gold`. Progress counts only after the request is taken. Five to start: the smith (forge 3), the courier (travel 3), the pilgrim (walk 3,000 m), the shepherd (meet 3 species), the golem hunt (golem 1, 300 gold).
+- `apply(entry, goal, amount)` caps progress at the goal; `canClaim` needs the goal reached, not yet claimed and a current period key.
+- Warden kills, first finds (places, waystones, lore) and Delves are left out until the open-world pass's `RoamingMiniBoss` and `MemoryBook` changes are merged; they become new kinds then.
+
+### Server (`src/server/Systems/Journal`)
+
+- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold } }`. `state` is `"active"` or `"claimed"`.
+- On load and whenever a period key differs from the saved one, that period's quests are picked again; unclaimed rewards of the old period are lost.
+- `Journal.count(player, kind, amount)` is the one entry point the other systems call: it updates stats and every active quest of that kind, and fires `Journal.Done` once when a goal is reached. It ignores a player whose data is not loaded.
+- Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once its checks pass and the trip starts; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
+- A 1 s server loop per player: `playtime` +1; `walk` adds the root's flat move since the last sample when it is between 1 and 40 studs (teleports, glides and lifts do not count); every 2 s the nearest `EcoSpecies` model root within 30 studs counts as met.
+- Collections are read, never written, from other systems' saves: lore pages (`MemoryBook` entries `lore:`), places (`ZoneDiscovery.found`), waystones (`Waystones.Unlocked`), foes (`MemoryBook` `boss:` and `mini:`), creatures (`Journal.met.ever`, 5 species).
+- Tracking: `tracked` is `"main"`, `"daily:<i>"`, `"weekly:<i>"` or `"side:<id>"`. The server publishes the tracked quest as player attributes `TrackedQuest` (title, empty for main) and `TrackedProgress` (`"n/goal"`); the Objective line shows them instead of the chapter when set.
+
+Remotes (all in `CombatAndStoryContract`):
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `Journal.Data` | to client | `table` snapshot | sent on load, after a change (at most every 0.5 s; walking alone at most every 5 s) and on `Journal.Open` |
+| `Journal.Open` | to server | none | rate limit |
+| `Journal.Claim` | to server | `string` kind (`daily` or `weekly`), `number` index | whole index in range, goal reached, not claimed, current period; then `Inventory.addGold` and `claimed` in the same save |
+| `Journal.Track` | to server | `string` key | at most 32 characters, names an existing quest |
+| `Journal.Accept` | to server | `string` side id | a known id, never taken, under the active cap, the player's root within 24 studs of a `Readable` with `Page = "QuestBoard"` |
+| `Journal.HandIn` | to server | `string` side id | active, goal reached, near the board as above; then gold and `claimed` |
+| `Journal.Board` | to client | none | opens the journal on the board view |
+| `Journal.Done` | to client | `string` title | toast |
+
+Cheats: the client only asks. Every count comes from a server event or the server's own position samples, rewards are paid once per period entry or per request, and the pick cannot be rerolled by rejoining.
+
+### Client (`src/client/Systems/MemoryBook`, `Objective`)
+
+- The book keeps its cover, size and T / Book button; tabs are bookmark ribbons on the right edge. On a touch screen whose shorter side is 500 px or less, and on any screen under 560 px tall (the ribbons need that height), they become a row along the top with Close at its right end; the book then widens to a 2.4 aspect and the Quests, Collections and Stats lists run to the bottom edge. It opens on the last tab used; the board opens it on Quests with the board view.
+- Quests tab: filter chips All, Main, Side, Daily, Weekly, Done; one row per quest with title, giver or kind, a progress bar `n / goal`, the reward, a Follow toggle and, once done, Claim (daily, weekly) or "Hand it in to whoever asked" (side: at the giver on the plaza, or a `QuestBoard`). Main rows come from the story step and the current chapter. Each filter has its own written empty state. The footer holds the followed quest's ribbon, "N open · N done" and the reset timers.
+- Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
+- Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
+- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
+- Opening and closing: the book is raised into view from below the screen (0.3 s, a small overshoot) while the backdrop darkens, and lowered away in 0.2 s on close; the screen turns off once it is down, and opening again mid-way turns it back. Roblox's Reduced Motion setting skips the movement.

@@ -30,6 +30,7 @@ function LightingSetup.start()
 	pcall(function()
 		workspace.Terrain.GrassLength = VisualDirection.GRASS_LENGTH
 	end)
+	workspace.GlobalWind = VisualDirection.WIND
 	Lighting.ShadowSoftness = VisualDirection.SHADOW_SOFTNESS
 
 	local sky = ensure("Sky", nil) :: Sky

@@ -16,6 +16,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
+local Journal = require(script.Parent.Journal)
 
 local RULES = Bosses.GOLEM
 local RAY_UP, RAY_DOWN = 400, 1200
@@ -87,6 +88,7 @@ local function pay(position: Vector3)
 		then
 			Inventory.addGold(player, RULES.gold)
 			Inventory.add(player, RULES.item, RULES.itemCount)
+			Journal.count(player, "golem", 1)
 		end
 	end
 end

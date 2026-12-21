@@ -615,6 +615,30 @@ function sections.Markers(): string
 	anchor("Inn", "Inn", 242, -80)
 	local outpost = NAVE * CFrame.new(22, 0, 66)
 	anchor("Outpost", "Cathedral Outpost", outpost.X, outpost.Z)
+	-- The side-request givers (Townsfolk, docs/MVP-SPEC.md): an arc on the spawn plaza in front of the spawn, facing it.
+	local spawnAt = Vector3.new(60, 0, 0)
+	for _, g in
+		{
+			{ id = "smith", label = "Brenna the Smith", deg = -56, r = 30 },
+			{ id = "courier", label = "Tobin the Courier", deg = -28, r = 30 },
+			{ id = "golem", label = "Captain Ressa of the Watch", deg = 0, r = 44 },
+			{ id = "pilgrim", label = "Sister Olwen the Pilgrim", deg = 28, r = 30 },
+			{ id = "shepherd", label = "Marrow the Shepherd", deg = 56, r = 30 },
+		}
+	do
+		local a = math.rad(g.deg)
+		local x, z = spawnAt.X + g.r * math.cos(a), spawnAt.Z + g.r * math.sin(a)
+		local at = Vector3.new(x, top(x, z, 70) + 3, z)
+		local cf = CFrame.lookAt(at, Vector3.new(spawnAt.X, at.Y, spawnAt.Z))
+		marker(
+			"NPC_Anchor",
+			"Giver_" .. g.id,
+			cf,
+			Vector3.new(2, 6, 2),
+			{ Role = "Townsfolk", Label = g.label, Giver = g.id },
+			m
+		)
+	end
 	local camp = NAVE * CFrame.new(0, 2, -16)
 	marker("EnemySpawn_Camp", "CathedralCamp", CFrame.new(camp.Position), Vector3.new(4, 4, 4), {
 		FactionId = "Noctis",

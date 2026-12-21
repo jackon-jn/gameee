@@ -8,6 +8,7 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
+local Journal = require(script.Parent.Journal)
 local PlayerData = require(script.Parent.PlayerData)
 local WorldClock = require(script.Parent.WorldClock)
 
@@ -148,6 +149,7 @@ local function bank(player: Player, session: Session)
 		end
 		return
 	end
+	Journal.count(player, "forge", 1)
 	local rarity = Forge.rarityFor(session.blade.value)
 	local mutation = Mutations.roll(roll, WorldClock.conditions())
 	if session.keeps then -- over the hourly cap the shard and blessing wait for a blade that is kept

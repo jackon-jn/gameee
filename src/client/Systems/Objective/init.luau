@@ -42,6 +42,12 @@ local function refresh()
 	if not label then
 		return
 	end
+	local tracked = player:GetAttribute("TrackedQuest")
+	if type(tracked) == "string" and tracked ~= "" then
+		local progress = player:GetAttribute("TrackedProgress")
+		label.Text = `{tracked}  {if type(progress) == "string" then progress else ""}`
+		return
+	end
 	local n, counts = current()
 	local chapter = Chapters.LIST[n]
 	label.Text = if chapter
@@ -217,6 +223,8 @@ function Objective.start()
 	makeButton(Theme.screen("GuideButton", 4)) -- the touch row is laid out on a full screen, like MapButton
 	makeInput()
 	MemoryBook.onChanged(refresh)
+	player:GetAttributeChangedSignal("TrackedQuest"):Connect(refresh)
+	player:GetAttributeChangedSignal("TrackedProgress"):Connect(refresh)
 	refresh()
 end
 

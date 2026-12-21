@@ -1,13 +1,14 @@
 --!strict
--- One-time Edit-mode setup, saved with the place: a muted dark high-fantasy terrain palette, dark cold water, and the
+-- One-time Edit-mode setup, saved with the place: a muted high-fantasy terrain palette with lush meadow grass, dark cold water, and the
 -- streaming radii for the 8,192 stud world. Terrain:SetMaterialColor tints a material everywhere (the best-practice
 -- SetMaterialSlot is for local variation, which this pass does not need).
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("TerrainPaletteSetup")
 -- Every material here except LeafyGrass carries a photo PBR map (PbrMaps.luau); the tint multiplies the photo, so the
 -- tints stay light or the ground turns black (QA gate 2026-12-16: Noctis mud and Draconic basalt read as black).
 local TINTS: { [Enum.Material]: Color3 } = {
-	[Enum.Material.Grass] = Color3.fromRGB(176, 190, 132),
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(104, 116, 64), -- no photo map: darker so it matches the photo grass
+	-- lush yellow-green meadow under the golden-hour light (2026-12-21; it was 176, 190, 132 and 104, 116, 64)
+	[Enum.Material.Grass] = Color3.fromRGB(198, 222, 120),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(124, 146, 68), -- no photo map: darker so it matches the photo grass
 	[Enum.Material.Rock] = Color3.fromRGB(150, 146, 140),
 	[Enum.Material.Slate] = Color3.fromRGB(128, 124, 122),
 	[Enum.Material.Basalt] = Color3.fromRGB(122, 116, 110),
