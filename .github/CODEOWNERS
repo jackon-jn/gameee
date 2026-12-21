@@ -14,3 +14,12 @@
 /src/shared/Parkour.luau @omivie
 /src/shared/Parkour.spec.luau @omivie
 /docs/anims/ @omivie
+/src/server/Systems/Combat/ @omivie
+/src/client/Systems/Combat/ @omivie
+/src/shared/Weapons.luau @omivie
+/src/shared/Weapons.spec.luau @omivie
+/src/shared/WeaponAnims.luau @omivie
+/src/shared/WeaponAnims.spec.luau @omivie
+/src/shared/WeaponClips.luau @omivie
+/scripts/weapon_design.luau @omivie
+/scripts/weapon_solve.luau @omivie
