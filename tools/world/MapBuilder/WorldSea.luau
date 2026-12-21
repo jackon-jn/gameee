@@ -5,6 +5,7 @@
 --   WorldSea "rows" a b c d   -- only chunk columns c..d of 32 (west to east), to try a change on a small piece
 --   WorldSea "dress"      -- the lintel (terrain) and Workspace.Map.OpenWorld.Sea (Tome, wreck, chests); safe to rerun
 --   WorldSea "check"      -- raycast samples against SeaLayout.groundAt
+--   WorldSea "apron"      -- water EDGE_APRON studs on past the north, west and east edges of the terrain square (#53)
 -- North of the old edge (HALF) a column is only rewritten where it is already sea floor and the new floor is deeper,
 -- so the beach and cliffs are never touched. Terrain writes are permanent (no undo): test one row first.
 local M = Enum.Material
@@ -13,6 +14,11 @@ local CH = 256
 -- The water runs on under the client ocean past SOUTH: where it stopped at the tiles' edge, a dark line showed across
 -- the horizon from far away (only at distance, so in the coarse far terrain), whatever the tiles did (seen in Studio).
 local APRON = 128
+-- North, west and east the water runs as far out as the Southern Sea does (#53): where a 128-stud apron met the
+-- tiles, a ruler-straight seam showed about 420 studs off the shore, from the water and from the cliff tops
+-- (rippled water against the tiles' matte plane; no one tile colour matched every view).
+-- Plus APRON under the second tile ring, as past SOUTH: stopping flush with the tiles left a thin line near the horizon.
+local EDGE_APRON = 2048 + APRON
 local DEPTH = 20 -- solid crust under the ground; empty below (as WorldTerrain)
 local DEEP = 8 -- cells deeper than this under a rock surface turn to cliff stone
 local LIFT = 2 -- Roblox draws a full voxel about 2 studs above its top (WorldTerrain)
@@ -123,6 +129,35 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		return `rows {first}..{last} of {rows}: {columns} columns written`
 	end
 
+	if mode == "apron" then
+		-- North, west and east of the terrain square (WorldTerrain) the water runs on under the client ocean, over sand
+		-- at REEF_Y, as it does past SOUTH; from REBUILD_FROM south the rows above already reach past the sides.
+		local function slab(x0: number, z0: number, x1: number, z1: number)
+			for x = x0, x1 - 1, 2048 do
+				local w = math.min(2048, x1 - x)
+				local cx, cz, depth = x + w / 2, (z0 + z1) / 2, z1 - z0
+				terrain:FillBlock(CFrame.new(cx, S.REEF_Y - 4, cz), Vector3.new(w, 8, depth), M.Sand)
+				local h = S.SEA_Y - S.REEF_Y
+				terrain:FillBlock(CFrame.new(cx, S.REEF_Y + h / 2, cz), Vector3.new(w, h, depth), M.Water)
+			end
+		end
+		local edge = EDGE_APRON
+		slab(S.WEST - edge, -S.HALF - edge, S.EAST + edge, -S.HALF)
+		local function column(x0: number, x1: number, z0: number, z1: number)
+			for z = z0, z1 - 1, 2048 do
+				slab(x0, z, x1, math.min(z + 2048, z1))
+				task.wait()
+			end
+		end
+		-- beside the terrain square, then beside the Southern Sea rows (which reach one chunk past each side)
+		local seaEnd = S.SOUTH + APRON
+		column(S.WEST - edge, S.WEST, -S.HALF, S.REBUILD_FROM)
+		column(S.WEST - edge, S.WEST - CH, S.REBUILD_FROM, seaEnd)
+		column(S.EAST, S.EAST + edge, -S.HALF, S.REBUILD_FROM)
+		column(S.EAST + CH, S.EAST + edge, S.REBUILD_FROM, seaEnd)
+		return `apron: {edge} studs north, west and east`
+	end
+
 	if mode == "dress" then
 		-- the arch lintel: a stone block from leg to leg, under the legs' tops
 		local legA, legB = S.ARCH.legs[1], S.ARCH.legs[2]
@@ -207,9 +242,9 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 			Kit.part(pier, "Deck", Vector3.new(8, 1, SPAN - 0.4), CFrame.new(PIER_X, deckY, z), "HTimber", true)
 			for _, dx in { -3.5, 3.5 } do
 				local at = Vector2.new(PIER_X + dx, PIER_FROM + (i + 1) * SPAN)
-				local foot = groundY(at)
-				local post = CFrame.new(at.X, (foot + deckY) / 2, at.Y)
-				Kit.part(pier, "Post", Vector3.new(1.2, deckY - foot, 1.2), post, "HTimber", true)
+				local ground = groundY(at)
+				local post = CFrame.new(at.X, (ground + deckY) / 2, at.Y)
+				Kit.part(pier, "Post", Vector3.new(1.2, deckY - ground, 1.2), post, "HTimber", true)
 			end
 		end
 		local fallen = CFrame.new(PIER_X + 1, S.SEA_Y + 1, PIER_FROM + SPANS * SPAN + 16)

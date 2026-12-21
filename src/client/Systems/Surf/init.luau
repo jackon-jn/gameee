@@ -219,7 +219,8 @@ local function onHeartbeat(dt: number)
 		if r.speed > 8 then
 			Sounds.play("Splash", root, 0.5)
 		end
-		if pos.Z > SeaLayout.SOUTH - EDGE_NEAR or math.abs(pos.X) > WorldLayout.HALF - EDGE_NEAR then
+		local far = pos.Z > SeaLayout.SOUTH - EDGE_NEAR or pos.Z < EDGE_NEAR - WorldLayout.HALF
+		if far or math.abs(pos.X) > WorldLayout.HALF - EDGE_NEAR then
 			note("Unwritten waters: the page goes no further")
 		end
 		r.speed = 0

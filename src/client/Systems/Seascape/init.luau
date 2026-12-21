@@ -1,14 +1,13 @@
 --!strict
--- Visual-only sea round the continent: ocean tiles with scrolling waves, far mountain silhouettes and the abyssal
--- rift with its whirlpool and sunken ruins; near the south and east coasts the terrain water
--- turns turquoise, the sun glints on it by day, and swimmers leave a foam wake. All client-local, built once in start().
+-- Visual-only sea round the continent, open to the horizon on every side (#53): ocean tiles with scrolling waves and
+-- the abyssal rift with its whirlpool and sunken ruins; near any coast the terrain water turns turquoise, the sun
+-- glints on it by day, and swimmers leave a foam wake. All client-local, built once in start().
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
-local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local Wake = require(script.Wake)
 
 local Seascape = {}
@@ -21,7 +20,7 @@ local RINGS = 4
 -- (rendered 84,178,209 against the water's 86,191,219 before the last nudge, 2026-12-21).
 local TILE_NEAR = Color3.fromRGB(140, 220, 215)
 local TILE_FAR = Color3.fromRGB(160, 222, 228) -- paler toward the horizon, as in the reference
--- Terrain water near the south and east coasts (+Z, +X) blends to the sea look; inland water keeps the place's own.
+-- Terrain water near any coast blends to the sea look; inland water keeps the place's own.
 -- Full from the cliff line out, so the coast band matches the tiles wherever the coast can be seen through the haze.
 local SEA_WATER = Color3.fromRGB(0, 190, 220)
 local SEA_WATER_CLARITY = 0.55 -- Terrain.WaterTransparency at full blend
@@ -36,63 +35,6 @@ local WAVE_TILE = 80 -- studs per wave texture repeat
 local WAVE_TEXTURE = "rbxasset://textures/water/normal_01.dds"
 local WAVE_FALLBACK = "rbxasset://textures/noise.dds"
 local UPDATE_STEP = 1 / 15
-
--- Far mountain masses: centre (x, z) and parts {kind, dx, y above sea, dz, w, h, d, yaw, tilt (radians)}.
--- Every centre sits 5,400-6,200 out on its main axis, inside the haze's ~2,000-stud reach from the coast. None to the
--- south: past the Southern Sea it read as a place to reach (Fable Gate 1), and the sea's horizon stays open sky.
-local MASSES: { { x: number, z: number, parts: { { any } } } } = {
-	{ -- north
-		x = 0,
-		z = -6000,
-		parts = {
-			{ "B", 0, 0, 0, 900, 420, 600, 0.2, 0.05 },
-			{ "W", -300, 0, 120, 500, 560, 420, 1.0, 0 },
-			{ "B", 260, 180, -80, 360, 300, 280, -0.4, 0.12 },
-			{ "W", 80, 380, 0, 260, 300, 240, 2.4, 0.08 },
-		},
-	},
-	{ -- north-east
-		x = 5800,
-		z = -3800,
-		parts = {
-			{ "B", 0, 0, 0, 700, 360, 800, 0.7, 0.04 },
-			{ "W", 250, 0, -200, 480, 640, 400, 3.9, 0 },
-			{ "B", -180, 160, 100, 320, 260, 300, 0.3, -0.1 },
-			{ "W", 40, 330, 0, 260, 320, 260, 5.2, 0.06 },
-		},
-	},
-	{ -- east, past the rift
-		x = 6200,
-		z = 3000,
-		parts = {
-			{ "B", 0, 0, 0, 800, 300, 700, 1.3, 0.03 },
-			{ "W", -250, 0, 150, 500, 480, 460, 0.1, 0 },
-			{ "B", 200, 140, -120, 380, 220, 300, 0.9, 0.1 },
-		},
-	},
-	{ -- west
-		x = -6000,
-		z = 1700,
-		parts = {
-			{ "B", 0, 0, 0, 600, 520, 900, 0.1, 0.05 },
-			{ "W", 100, 0, -350, 440, 700, 380, 3.0, 0 },
-			{ "B", -50, 300, 100, 300, 360, 320, 0.6, 0.1 },
-			{ "W", 0, 560, 100, 220, 140, 220, 1.7, 0.08 },
-		},
-	},
-	{ -- north-west
-		x = -5400,
-		z = -4000,
-		parts = {
-			{ "B", 0, 0, 0, 800, 380, 700, 0.9, 0.04 },
-			{ "W", -250, 0, 200, 520, 600, 420, 5.6, 0 },
-			{ "B", 180, 170, -100, 340, 280, 300, 0.2, -0.09 },
-			{ "W", 30, 360, 20, 280, 320, 240, 3.3, 0.05 },
-		},
-	},
-}
-local MASS_COLOUR = Color3.fromRGB(104, 112, 126) -- light enough that the haze, not the material, sets the tone
-local MASS_STRETCH = 1.8 -- vertical stretch: the masses must clear the 300-470 coast ridge seen from inside
 
 local RIFT = Vector3.new(5100, SEA_Y, 1200) -- within ~1,500 of the east coast: the haze swallows anything past ~2,000
 local WHIRLPOOL: { { any } } = { -- radius, height above the ocean top (tenths of a stud apart), rad/s, colour
@@ -154,15 +96,15 @@ function Seascape.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Seascape"
 
-	-- Ocean: square rings of tiles round the terrain square, darker and bluer with distance.
+	-- Ocean: square rings of tiles past the terrain water (2,048 studs out on every side), paler with distance.
 	local waves: { Texture } = {}
 	local cells = RINGS + 2 -- cells per side of the origin
 	for i = -cells, cells - 1 do
 		for j = -cells, cells - 1 do
 			local cx, cz = (i + 0.5) * TILE, (j + 0.5) * TILE
 			local ring = math.max(math.floor(math.abs(cx) / TILE), math.floor(math.abs(cz) / TILE)) + 1 - HALF / TILE
-			local overSea = math.abs(cx) < HALF and cz > HALF and cz < SeaLayout.SOUTH -- the Southern Sea is terrain
-			if ring >= 1 and not overSea then
+			-- the first ring is terrain water on every side: the Southern Sea, and the edge apron (WorldSea, #53)
+			if ring >= 2 then
 				local colour = TILE_NEAR:Lerp(TILE_FAR, (ring - 1) / (RINGS - 1))
 				local tile = newPart(
 					"B",
@@ -186,16 +128,6 @@ function Seascape.start()
 				end
 				tile.Parent = folder
 			end
-		end
-	end
-
-	-- Far mountain masses: overlapping crags, tilted so they read as a ridge line, not one cone.
-	for _, mass in MASSES do
-		for _, p in mass.parts do
-			local foot = CFrame.new(mass.x + p[2], SEA_Y + p[3] * MASS_STRETCH, mass.z + p[4])
-				* CFrame.Angles(0, p[8], 0)
-				* CFrame.Angles(p[9], 0, 0)
-			newCrag(folder, foot, (p[5] + p[7]) / 2, p[6] * MASS_STRETCH, MASS_COLOUR)
 		end
 	end
 
@@ -266,7 +198,11 @@ function Seascape.start()
 		local step = sinceWrite
 		sinceWrite = 0
 		local camPos = camera.CFrame.Position
-		local coast = math.clamp((math.max(camPos.X, camPos.Z) - WATER_FROM) / (WATER_FULL - WATER_FROM), 0, 1)
+		local coast = math.clamp(
+			(math.max(math.abs(camPos.X), math.abs(camPos.Z)) - WATER_FROM) / (WATER_FULL - WATER_FROM),
+			0,
+			1
+		)
 		local blend = if seaBlend < 0
 			then coast
 			else seaBlend + math.clamp(coast - seaBlend, -step / WATER_BLEND_SECONDS, step / WATER_BLEND_SECONDS)
