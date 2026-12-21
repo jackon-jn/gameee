@@ -1,7 +1,7 @@
 --!strict
 -- Visual-only sea round the continent: ocean tiles with scrolling waves, far mountain silhouettes and the abyssal
 -- rift with its whirlpool and sunken ruins; near the south and east coasts the terrain water
--- turns turquoise, the sun glints on it by day, and swimmers leave a foam wake. All client-local, built once in start().
+-- turns turquoise, the sun glints on it by day, and surfers leave a foam wake. All client-local, built once in start().
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
