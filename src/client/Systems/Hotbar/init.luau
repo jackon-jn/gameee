@@ -3,7 +3,9 @@
 -- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 9,
 -- click or tap a slot. A tool slot equips or puts away the tool; an item slot asks the server to use one
 -- (Consumables.Use) and, once it confirms (Consumables.Used), every item slot sweeps the shared cooldown.
--- Contract: docs/MVP-SPEC.md "Hotbar and Bag". Bag reads the counts through Hotbar.counts and Hotbar.changed.
+-- Contract: docs/MVP-SPEC.md "Hotbar and Bag". Bag reads the counts and tools through Hotbar.counts,
+-- Hotbar.tools and Hotbar.changed, and moves the bar under its panel with Hotbar.dock.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -34,7 +36,7 @@ local player = Players.LocalPlayer
 local changedEvent = Instance.new("BindableEvent")
 
 local Hotbar = {}
-Hotbar.changed = changedEvent.Event -- fires after the item counts change
+Hotbar.changed = changedEvent.Event -- fires after the item counts or the tools change
 
 type Entry = { tool: Tool?, item: string? }
 type View = {
@@ -55,6 +57,8 @@ local nextSeen = 0
 local readyAt = 0 -- os.clock() when the shared item cooldown ends
 local row: Frame
 local queued = false
+local ORDER = 5
+local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
 
 local function humanoid(): Humanoid?
 	local char = player.Character
@@ -62,7 +66,8 @@ local function humanoid(): Humanoid?
 	return if hum and hum.Health > 0 then hum else nil
 end
 
-local function tools(): { Tool }
+-- The player's tools, held or stowed, in the order they arrived.
+function Hotbar.tools(): { Tool }
 	local list: { Tool } = {}
 	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
 		if holder then
@@ -139,10 +144,30 @@ local function makeView(i: number): View
 	return { button = button, stroke = stroke, key = key, name = name, count = count, icon = icon, sweep = sweep }
 end
 
+local function layout()
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local size = if touch then CombatUIConfig.touchSlot((row.Parent :: ScreenGui).AbsoluteSize.X) else BAR.slot
+	local position = UDim2.new(0.5, 0, 1, -(if touch then BAR.touchBottom else BAR.bottom))
+	if docked then
+		local shown = math.max(1, #entries)
+		size = math.clamp((docked.width - (shown - 1) * BAR.gap) // shown, 28, size)
+		position = UDim2.new(0, docked.x, 1, -docked.bottom)
+	end
+	row.Position = position
+	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * BAR.gap, size)
+	local top = if touch then 2 else 13 -- desktop: under the key caption in the top-left corner
+	for _, view in views do
+		view.button.Size = UDim2.fromOffset(size, size)
+		view.key.Visible = not touch
+		view.name.Position = UDim2.new(0.06, 0, 0, top)
+		view.name.Size = UDim2.new(0.88, 0, 1, -(top + 15)) -- ends above the count line (14 px at the bottom)
+	end
+end
+
 local function paint()
 	queued = false
 	table.clear(entries)
-	for _, tool in tools() do
+	for _, tool in Hotbar.tools() do
 		table.insert(entries, { tool = tool })
 	end
 	for _, id in Consumables.ORDER do
@@ -169,6 +194,10 @@ local function paint()
 			view.sweep.Visible = item ~= nil
 		end
 	end
+	if docked then
+		layout() -- the docked size follows the number of slots
+	end
+	changedEvent:Fire()
 end
 
 -- Coalesces bursts (respawn, a Backpack refill) into one repaint next frame.
@@ -176,20 +205,6 @@ local function repaint()
 	if not queued then
 		queued = true
 		task.defer(paint)
-	end
-end
-
-local function layout()
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local size = if touch then CombatUIConfig.touchSlot((row.Parent :: ScreenGui).AbsoluteSize.X) else BAR.slot
-	row.Position = UDim2.new(0.5, 0, 1, -(if touch then BAR.touchBottom else BAR.bottom))
-	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * BAR.gap, size)
-	local top = if touch then 2 else 13 -- desktop: under the key caption in the top-left corner
-	for _, view in views do
-		view.button.Size = UDim2.fromOffset(size, size)
-		view.key.Visible = not touch
-		view.name.Position = UDim2.new(0.06, 0, 0, top)
-		view.name.Size = UDim2.new(0.88, 0, 1, -(top + 15)) -- ends above the count line (14 px at the bottom)
 	end
 end
 
@@ -212,6 +227,23 @@ local function flash(view: View, text: string)
 			view.count.Text = before
 		end
 	end)
+end
+
+-- Moves the bar to centre `x`, `bottom` px above the screen edge and at most `width` px wide, over the Bag's screen;
+-- nil puts it back.
+function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
+	docked = place
+	local gui = row.Parent :: ScreenGui
+	gui.DisplayOrder = if place then 22 else ORDER
+	local from = row.AbsolutePosition - gui.AbsolutePosition
+	layout()
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	local to = row.Position
+	row.Position = UDim2.fromOffset(from.X + row.Size.X.Offset / 2, from.Y + row.Size.Y.Offset)
+	TweenService:Create(row, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = to })
+		:Play()
 end
 
 function Hotbar.counts(): { [string]: number }
@@ -283,7 +315,7 @@ end
 function Hotbar.start()
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
 
-	local screen = Theme.screen("Hotbar", 5)
+	local screen = Theme.screen("Hotbar", ORDER)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	row = Instance.new("Frame")
 	row.Name = "Row"
@@ -327,7 +359,6 @@ function Hotbar.start()
 			end
 		end
 		repaint()
-		changedEvent:Fire()
 	end)
 	Net.onClient("Consumables.Used", function(itemId: any, seconds: any)
 		if type(itemId) == "string" and type(seconds) == "number" and seconds > 0 and seconds < 60 then
