@@ -23,13 +23,19 @@ local HUB_Y0, HUB_Y1 = -64, 320 -- the hub's terrain lies between these (measure
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
 -- Realm palettes: flat ground, a second patch material, slopes, and cliffs.
+-- Roblox's animated grass grows only on Grass (docs: parts/terrain), so the meadows and Sylvana grow Grass on their
+-- flats and on slopes up to GRASS_SLOPE (45 degrees), keeping LeafyGrass only in noise patches and Ground in dirt
+-- patches and on steeper banks. WorldGrass repaints an existing terrain with the same rule.
 local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enum.Material, cliff: Enum.Material } } = {
 	meadows = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	solarian = { flat = M.Limestone, patch = M.Sandstone, slope = M.Sandstone, cliff = M.Limestone },
-	sylvana = { flat = M.LeafyGrass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
+	sylvana = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	noctis = { flat = M.Mud, patch = M.Slate, slope = M.Slate, cliff = M.Slate },
 	draconic = { flat = M.Basalt, patch = M.Asphalt, slope = M.Basalt, cliff = M.Basalt },
 }
+local GRASSY = { [REALM.meadows] = true, [REALM.sylvana] = true }
+local GRASS_SLOPE = 1 -- rise over run (45 degrees): grassy realms grow Grass on slopes up to this
+local LEAFY_PATCH = { [REALM.meadows] = -0.35, [REALM.sylvana] = -0.25 } -- patch noise below this stays LeafyGrass
 
 return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, colA: number?, colB: number?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
@@ -253,7 +259,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					elseif h > 420 and slope < 0.9 then
 						top = M.Snow
 					elseif slope > 0.7 then
-						top = pal.slope
+						top = if GRASSY[pal] and slope <= GRASS_SLOPE then M.Grass else pal.slope
 					else
 						top = pal.flat
 						for _, p in plazas do
@@ -266,7 +272,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 								top = M.CrackedLava
 							elseif patch > 0.3 then
 								top = pal.patch
-							elseif pal == REALM.meadows and (surf == H.S_FOREST or patch < -0.35) then
+							elseif GRASSY[pal] and patch < LEAFY_PATCH[pal] then
 								top = M.LeafyGrass
 							end
 						end

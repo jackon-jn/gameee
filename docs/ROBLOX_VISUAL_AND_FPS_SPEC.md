@@ -15,6 +15,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 - Colour grade: saturation -0.12 and contrast +0.05, added to every palette and mood by client `Ambience`. Muted colour with soft contrast and readable, cool shade is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
 - Ambient floor `AMBIENT_FLOOR` (a cool blue-grey, 58/62/76): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
 - `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
+- Animated grass grows only on the `Grass` terrain material (docs: parts/terrain). The meadows and Sylvana are Grass on their flats and on slopes up to 45 degrees (`WorldTerrain` `GRASS_SLOPE`); Ground stays on dirt patches and steeper banks and LeafyGrass in its noise patches. `tools/world` pass `WorldGrass` repainted the live terrain to this rule on 2026-12-22 (before it: Sylvana 0% Grass, the meadows 42%).
 
 ## Future lighting
 
