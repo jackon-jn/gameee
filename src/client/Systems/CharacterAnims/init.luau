@@ -2,14 +2,16 @@
 -- Poses every R6 player character on this client from Shared.AnimSets (spec: docs/anims/walk-sprint.md): a breathing
 -- idle, walk and sprint strides driven by distance, lean and roll into turns and strafes, legs following the move
 -- direction, and the head following the camera. Works from each character's replicated velocity, so other players
--- look the same; only the look direction is sent (CharacterAnims.Look, about 5 per second). In the air a frozen
--- stride with arms out, then a landing dip on touchdown. Climbing and swimming have their own poses (climb-swim.md).
--- Seated or dead: the default Animate shows.
+-- look the same; only the look direction (CharacterAnims.Look, about 5 per second) and crouch (C,
+-- CharacterAnims.Crouch) are sent. In the air a frozen stride with arms out, then a landing dip on touchdown. Climbing
+-- and swimming have their own poses (climb-swim.md). Dash, double-jump flip and glide are read from the velocity
+-- Movement sets; standing feet reach the ground under them on steps (moves.md). Seated or dead: the default Animate.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
+local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local FORWARD = Vector3.new(0, 0, -1)
@@ -20,6 +22,10 @@ local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose 
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
 local OMEGA = { move = 10, sprint = 8, vel = 10, tilt = 9, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
+-- ponytail: dash, double jump and glide are guessed from the velocity because Movement keeps them in locals; a
+-- character attribute set by Movement would be exact.
+local GLIDE_STEADY = 30 -- studs/s^2: an airborne vertical speed changing slower than this is held by Movement (glide)
+local FEET_RAY = 6 -- studs below the root for the feet-on-steps rays
 
 local player = Players.LocalPlayer
 local CharacterAnims = {}
@@ -66,6 +72,17 @@ type State = {
 	swimPhase: number,
 	swimK: number,
 	swimKV: number,
+	lastVy: number,
+	airTime: number,
+	steadyTime: number, -- seconds airborne with a held vertical speed
+	glide: number,
+	glideTime: number,
+	dash: number,
+	flip: number, -- flip progress 0..1, or -1 when not flipping
+	crouch: number,
+	crouchPhase: number,
+	feetL: number,
+	feetR: number,
 }
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
@@ -148,6 +165,17 @@ local function stateOf(char: Model): State
 			swimPhase = 0,
 			swimK = 0,
 			swimKV = 0,
+			lastVy = 0,
+			airTime = 0,
+			steadyTime = 0,
+			glide = 0,
+			glideTime = 0,
+			dash = 0,
+			flip = -1,
+			crouch = 0,
+			crouchPhase = 0,
+			feetL = 0,
+			feetR = 0,
 		}
 		states[char] = s
 	end
@@ -164,6 +192,16 @@ local function posable(h: Humanoid): boolean
 end
 
 local function grounded(rig: Rig, velocity: Vector3): boolean
+	-- Walking up or down a slope moves fast vertically, but the humanoid still stands on its floor.
+	local h = rig.humanoid
+	local state = h:GetState()
+	if
+		h.FloorMaterial ~= Enum.Material.Air
+		and h.FloorMaterial ~= Enum.Material.Water
+		and state == Enum.HumanoidStateType.Running
+	then
+		return true
+	end
 	if math.abs(velocity.Y) > MAX_GROUND_VY then
 		return false
 	end
@@ -237,6 +275,56 @@ local function stepSpecial(rig: Rig, s: State, velocity: Vector3, dt: number)
 	end
 end
 
+local function fade(w: number, on: boolean, inTime: number, outTime: number, dt: number): number
+	return math.clamp(w + (if on then dt / inTime else -dt / outTime), 0, 1)
+end
+
+-- Dash, flip, glide and crouch state from the velocity Movement sets and the Crouching attribute.
+local function stepMoves(
+	char: Model,
+	s: State,
+	velocity: Vector3,
+	speed: number,
+	base: number,
+	onGround: boolean,
+	dt: number
+)
+	local vy = velocity.Y
+	local kick = vy - s.lastVy
+	s.lastVy = vy
+	s.airTime = if onGround then 0 else s.airTime + dt
+	local steady = not onGround and dt > 0 and math.abs(kick) / dt < GLIDE_STEADY
+	s.steadyTime = if steady then s.steadyTime + dt else 0
+	local gliding = s.steadyTime >= AnimSets.GLIDE.sustain
+	s.glide = fade(s.glide, gliding, AnimSets.GLIDE.blendIn, AnimSets.GLIDE.blendOut, dt)
+	s.glideTime += dt
+	local f = AnimSets.FLIP
+	if onGround then
+		s.flip = -1
+	elseif s.flip >= 0 then
+		s.flip += dt / f.duration
+		if s.flip >= 1 then
+			s.flip = -1
+		end
+	elseif kick > f.minKick and vy > f.minKick and s.airTime > f.minAir and s.glide <= 0 then
+		s.flip = 0
+	end
+	local d = AnimSets.DASH
+	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver and s.glide <= 0
+	s.dash = fade(s.dash, dashing, d.blendIn, d.blendOut, dt)
+	local c = AnimSets.CROUCH
+	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, c.blendIn, c.blendOut, dt)
+	s.crouchPhase = (s.crouchPhase + speed * dt / c.cycleLength) % 1
+end
+
+-- Height (studs) of the ground under a point beside the root, relative to where an R6 foot stands; 0 when none.
+local function groundRise(rig: Rig, side: number): number
+	local cf = rig.root.CFrame
+	local hit =
+		workspace:Raycast((cf * CFrame.new(0.5 * side, 0, 0)).Position, Vector3.new(0, -FEET_RAY, 0), rig.params)
+	return if hit then AnimSets.feetLift(hit.Position.Y - (cf.Position.Y - 3)) else 0
+end
+
 local function step(char: Model, dt: number)
 	local rig = rigOf(char)
 	if not rig then
@@ -288,6 +376,7 @@ local function step(char: Model, dt: number)
 	s.pitch, s.pitchV = AnimSets.spring(s.pitch, s.pitchV, pitchTarget, OMEGA.head, dt)
 
 	stepSpecial(rig, s, velocity, dt)
+	stepMoves(char, s, velocity, speed, baseSpeed, onGround, dt)
 	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
 	if weight <= 0 then
 		blendSpecial(char, rig, s)
@@ -305,6 +394,7 @@ local function step(char: Model, dt: number)
 	local dir = if localVel.Magnitude > 0.5 then localVel.Unit else FORWARD
 	local limbs = AnimSets.limbs(s.phase, sprint, dir)
 	local limbWeight = g * move
+	local still = 1 - move
 	-- Idle first, then the stride on top of it, so the idle fades out as the body starts moving.
 	s.idleTime += dt
 	local idle, rise, rock = AnimSets.idle(s.idleTime)
@@ -331,6 +421,38 @@ local function step(char: Model, dt: number)
 			blend(rig.RightShoulder, limbs.RightShoulder, limbWeight)
 		end
 	end
+	-- Moves on top of the ground and air poses: crouch, glide, dash, then the flip's tuck over everything.
+	local function over(pose: AnimSets.Limbs, w: number)
+		if w <= 0 then
+			return
+		end
+		w = w * w * (3 - 2 * w)
+		blend(rig.LeftHip, pose.LeftHip, w)
+		blend(rig.RightHip, pose.RightHip, w)
+		blend(rig.LeftShoulder, pose.LeftShoulder, w)
+		if not hasTool then
+			blend(rig.RightShoulder, pose.RightShoulder, w)
+		end
+	end
+	local crouchW = s.crouch * g
+	local crouchLimbs, crouchLean, crouchDrop = AnimSets.crouch(s.crouchPhase, move)
+	over(crouchLimbs, crouchW)
+	local glideW = s.glide * (1 - g)
+	local glideLimbs, glideLean, glideRoll = AnimSets.glide(s.glideTime)
+	over(glideLimbs, glideW)
+	local dashLimbs, dashLean = AnimSets.dash(s.lead)
+	over(dashLimbs, s.dash)
+	local flipW, spin = 0, CFrame.identity
+	if s.flip >= 0 then
+		local tuck
+		tuck, flipW, spin = AnimSets.flip(s.flip)
+		over(tuck, flipW)
+	end
+	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
+	local feetW = g * still * (1 - s.crouch) * (1 - s.dash)
+	local k = 1 - math.exp(-AnimSets.FEET.omega * dt)
+	s.feetL += ((if feetW > 0 then groundRise(rig, -1) * feetW else 0) - s.feetL) * k
+	s.feetR += ((if feetW > 0 then groundRise(rig, 1) * feetW else 0) - s.feetR) * k
 	if landK > 0.001 then
 		local function offset(joint: Motor6D, pose: CFrame)
 			joint.Transform = AnimSets.toTransform(joint.C0, pose) * joint.Transform
@@ -342,16 +464,27 @@ local function step(char: Model, dt: number)
 			offset(rig.RightShoulder, landLimbs.RightShoulder)
 		end
 	end
+	local function reach(joint: Motor6D, lift: number)
+		if math.abs(lift) > 0.01 then
+			joint.Transform = AnimSets.toTransform(joint.C0, CFrame.new(0, lift, 0)) * joint.Transform
+		end
+	end
+	reach(rig.LeftHip, s.feetL)
+	reach(rig.RightHip, s.feetR)
 	local gait = move * s.ground
-	local still = 1 - move
+	local lean = s.lean * g + AnimSets.leanRock(s.phase, sprint) * gait + airLean * (1 - g) * airWeight + landLean
+	lean += (crouchLean - lean) * crouchW
+	lean += (glideLean - lean) * glideW
+	lean += (dashLean - lean) * s.dash
 	local rootPose = AnimSets.root(
-		s.lean * g + AnimSets.leanRock(s.phase, sprint) * gait + airLean * (1 - g) * airWeight + landLean,
-		s.roll + AnimSets.sway(s.phase, sprint) * gait + rock * still * g,
-		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g,
-		AnimSets.twist(s.phase, sprint) * gait
+		lean,
+		s.roll + AnimSets.sway(s.phase, sprint) * gait * (1 - s.dash) + rock * still * g + glideRoll * glideW,
+		(AnimSets.bob(s.phase, sprint) * move + rise * still) * g + crouchDrop * crouchW,
+		AnimSets.twist(s.phase, sprint) * gait * (1 - s.dash)
 	)
-	blend(rig.root6, rootPose, weight)
-	blend(rig.neck, AnimSets.neck(rootPose, s.yaw, s.pitch), weight)
+	-- The flip spins the whole body about its middle; the head turns with it.
+	blend(rig.root6, spin * rootPose, weight)
+	blend(rig.neck, AnimSets.neck(rootPose, s.yaw * (1 - flipW), s.pitch * (1 - flipW)), weight)
 	blendSpecial(char, rig, s)
 end
 
@@ -376,11 +509,38 @@ local function sendLook(dt: number)
 	end
 end
 
+-- C (or the right stick press) toggles crouch: set on this client at once, and sent so others see it too.
+-- ponytail: no touch button yet; add one to the touch row when phones need crouch.
+local function makeCrouchInput()
+	local context = Instance.new("InputContext")
+	context.Name = "CharacterAnims"
+	local act = Instance.new("InputAction")
+	act.Name = "Crouch"
+	act.Type = Enum.InputActionType.Bool
+	act.Parent = context
+	for _, code in { Enum.KeyCode.C, Enum.KeyCode.ButtonR3 } do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = act
+	end
+	act.Pressed:Connect(function()
+		local char = player.Character
+		if not (char and remoteReady) then
+			return
+		end
+		local on = char:GetAttribute("Crouching") ~= true
+		char:SetAttribute("Crouching", on)
+		Net.fireServer("CharacterAnims.Crouch", on)
+	end)
+	context.Parent = ReplicatedStorage -- same home as Movement's context
+end
+
 function CharacterAnims.start()
 	task.spawn(function()
 		Net.fireServer("CharacterAnims.Look", 0, 0)
 		remoteReady = true
 	end)
+	makeCrouchInput()
 	-- After the Animator has written this frame's joint transforms (Roblox: set Transform in PreSimulation).
 	RunService.PreSimulation:Connect(function(dt: number)
 		for _, other in Players:GetPlayers() do

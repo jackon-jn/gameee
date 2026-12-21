@@ -353,6 +353,152 @@ function AnimSets.swim(phase: number, k: number): (Limbs, CFrame, CFrame)
 		AnimSets.neck(root, 0, 0)
 end
 
+-- Dash (Movement's Shift tap, seen as horizontal speed well past a sprint): a low burst with the body thrown forward,
+-- both arms swept back and out, the legs held apart in a long stride. Degrees.
+AnimSets.DASH = {
+	minOver = 8, -- studs/s past the sprint speed that count as a dash
+	lean = 34,
+	arm = -55, -- both arms back
+	armOut = 22,
+	lead = 38, -- leading leg forward
+	trail = -48,
+	legOut = 3,
+	blendIn = 0.06,
+	blendOut = 0.2, -- seconds
+}
+
+-- Dash pose for the leading leg (1 = left): limbs and body lean (degrees forward).
+function AnimSets.dash(lead: number): (Limbs, number)
+	local c = AnimSets.DASH
+	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * c.lean), 0, 0)
+	local left = lead > 0
+	local out, legOut = rad(c.armOut), rad(c.legOut)
+	return {
+		LeftHip = back * CFrame.Angles(rad(if left then c.lead else c.trail), 0, -legOut),
+		RightHip = back * CFrame.Angles(rad(if left then c.trail else c.lead), 0, legOut),
+		LeftShoulder = CFrame.Angles(rad(c.arm), 0, -out),
+		RightShoulder = CFrame.Angles(rad(c.arm), 0, out),
+	},
+		c.lean
+end
+
+-- Double jump (seen as a sudden rise in mid-air): one forward somersault in a tuck. The spin eases in and out; the
+-- tuck opens at both ends so the flip joins the air pose before and after it. Degrees, seconds.
+AnimSets.FLIP = {
+	duration = 0.5,
+	minKick = 25, -- studs/s of upward speed gained in one frame; the speed after it must be upward by as much
+	minAir = 0.1, -- seconds off the ground before a rise counts as a double jump
+	legs = 95, -- legs come up in front of the body
+	arms = 70, -- arms reach forward around the knees
+	armOut = 18,
+	edge = 0.15, -- share of the flip at each end that fades the tuck in and out
+}
+
+local function smooth(x: number): number
+	x = clamp01(x)
+	return x * x * (3 - 2 * x)
+end
+
+-- Flip at progress t (0..1): tuck limbs, the tuck's weight, and the spin (Root offset about the body's center).
+function AnimSets.flip(t: number): (Limbs, number, CFrame)
+	local c = AnimSets.FLIP
+	t = clamp01(t)
+	local weight = smooth(t / c.edge) * smooth((1 - t) / c.edge)
+	local legs, arms, out = rad(c.legs), rad(c.arms), rad(c.armOut)
+	return {
+		LeftHip = CFrame.Angles(legs, 0, 0),
+		RightHip = CFrame.Angles(legs, 0, 0),
+		LeftShoulder = CFrame.Angles(arms, 0, -out),
+		RightShoulder = CFrame.Angles(arms, 0, out),
+	},
+		weight,
+		CFrame.Angles(-TAU * smooth(t), 0, 0)
+end
+
+-- Glide (Movement's third jump press, seen as a vertical speed held steady in the air: a slow fall or a windstream
+-- lift): the body near level, arms spread wide like wings and swept a little back, legs together behind, a slow wing
+-- sway. Degrees, seconds.
+AnimSets.GLIDE = {
+	sustain = 0.2, -- seconds of a held vertical speed in the air before the pose starts (gravity never holds it)
+	lean = 62,
+	armOut = 82,
+	armBack = -12,
+	legs = -8,
+	sway = 6, -- body roll
+	period = 2.4,
+	blendIn = 0.25,
+	blendOut = 0.2,
+}
+
+-- Glide pose at time t (seconds): limbs, body lean (degrees forward) and roll (degrees).
+function AnimSets.glide(t: number): (Limbs, number, number)
+	local c = AnimSets.GLIDE
+	local wave = math.sin(TAU * t / c.period)
+	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * c.lean + c.legs), 0, 0)
+	local out = rad(c.armOut)
+	local flap = rad(3 * wave)
+	return {
+		LeftHip = back * CFrame.Angles(0, 0, rad(-2)),
+		RightHip = back * CFrame.Angles(0, 0, rad(2)),
+		LeftShoulder = CFrame.Angles(rad(c.armBack), 0, -out - flap),
+		RightShoulder = CFrame.Angles(rad(c.armBack), 0, out - flap),
+	},
+		c.lean,
+		c.sway * wave
+end
+
+-- Crouch (C): the body drops and leans forward, legs apart front and back. Moving, the legs swing in short low steps.
+-- R6 legs cannot bend, so each leg slides up into the hip by as much as it would sink below the floor: the feet stay
+-- on the ground at every angle. Degrees and studs.
+AnimSets.CROUCH = {
+	drop = 0.8, -- body lowered
+	lean = 18,
+	stance = 52, -- each leg's angle from straight down when still (2 * cos(52) = 2 - 0.77: the feet just touch)
+	swing = 40, -- legs swing about the stance angle while moving
+	arms = 25, -- arms forward, ready
+	armOut = 12,
+	armSwing = 18,
+	cycleLength = 6, -- studs per cycle
+	blendIn = 0.15,
+	blendOut = 0.2,
+}
+
+-- Lift (studs, >= 0) a straight R6 leg (2 studs) at angle deg from down needs so its foot stays on a floor drop
+-- studs higher than the standing height.
+function AnimSets.footLift(deg: number, drop: number): number
+	return math.max(0, drop - (2 - 2 * math.cos(rad(deg))))
+end
+
+-- Crouch pose at a stride phase and move blend (0 still, 1 walking): limbs, body lean (degrees), drop (studs).
+function AnimSets.crouch(phase: number, move: number): (Limbs, number, number)
+	local c = AnimSets.CROUCH
+	local wave = math.sin(TAU * phase) * clamp01(move)
+	local still = 1 - clamp01(move)
+	local back = AnimSets.LEG_LEAN_BACK * c.lean
+	local function leg(side: number): CFrame
+		local a = c.stance * side * still + c.swing * wave * side
+		return CFrame.new(0, AnimSets.footLift(a, c.drop), 0) * CFrame.Angles(rad(back + a), 0, 0)
+	end
+	local out = rad(c.armOut)
+	return {
+		LeftHip = leg(1),
+		RightHip = leg(-1),
+		LeftShoulder = CFrame.Angles(rad(c.arms - c.armSwing * wave), 0, -out),
+		RightShoulder = CFrame.Angles(rad(c.arms + c.armSwing * wave), 0, out),
+	},
+		c.lean,
+		-c.drop
+end
+
+-- Feet on steps and slopes: a standing leg over higher ground slides up into the hip (a lower one hangs down a little)
+-- so the foot meets the ground under it. Studs.
+AnimSets.FEET = { up = 1.2, down = 0.5, omega = 18 }
+
+-- Leg lift (studs) for ground rise studs above the floor under the body.
+function AnimSets.feetLift(rise: number): number
+	return math.clamp(rise, -AnimSets.FEET.down, AnimSets.FEET.up)
+end
+
 -- Root pose in HumanoidRootPart space: lean forward, roll right and twist left (degrees) about hip level, plus the
 -- bounce.
 function AnimSets.root(lean: number, roll: number, bob: number, twist: number?): CFrame

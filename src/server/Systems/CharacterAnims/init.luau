@@ -1,6 +1,7 @@
 --!strict
 -- Relays each player's head look direction (degrees) to the other clients as character attributes LookYaw and
--- LookPitch; Client.Systems.CharacterAnims turns the head. Display only: nothing in the game reads it.
+-- LookPitch, and crouch as attribute Crouching; Client.Systems.CharacterAnims poses them. Display only: nothing in
+-- the game reads them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimSets = require(ReplicatedStorage.Shared.AnimSets)
@@ -23,6 +24,17 @@ function CharacterAnims.start()
 		if char then
 			char:SetAttribute("LookYaw", math.round(yaw))
 			char:SetAttribute("LookPitch", math.round(pitch))
+		end
+	end)
+	Net.on("CharacterAnims.Crouch", {
+		perSecond = 4,
+		check = function(_, on)
+			return type(on) == "boolean"
+		end,
+	}, function(player: Player, on: boolean)
+		local char = player.Character
+		if char then
+			char:SetAttribute("Crouching", on)
 		end
 	end)
 end

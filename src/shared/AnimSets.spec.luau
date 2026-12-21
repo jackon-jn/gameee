@@ -245,4 +245,68 @@ return function()
 			prevSwim = sw
 		end
 	end
+
+	-- Dash: both arms swept back, legs apart with the lead leg in front, a deep lean; mirrored for the other lead.
+	do
+		local p, dashLean = AnimSets.dash(1)
+		local m = AnimSets.dash(-1)
+		assert(dashLean == AnimSets.DASH.lean and dashLean >= 30, "dash: deep lean")
+		assert(pitchOf(p.LeftShoulder) < -40 and pitchOf(p.RightShoulder) < -40, "dash: arms back")
+		assert(pitchOf(p.LeftHip) > pitchOf(p.RightHip) + 60, "dash: lead leg in front")
+		assert(near(pitchOf(p.LeftHip), pitchOf(m.RightHip)), "dash: mirror")
+	end
+
+	-- Flip: no tuck and no turn at both ends, one full forward turn, fully tucked mid-air, no sudden jumps.
+	do
+		local f = AnimSets.FLIP
+		local _, w0, s0 = AnimSets.flip(0)
+		local _, w1, s1 = AnimSets.flip(1)
+		local tuck, wMid, sMid = AnimSets.flip(0.5)
+		assert(w0 == 0 and w1 == 0 and near(wMid, 1), "flip: tuck fades at the ends")
+		assert(angleBetween(s0, CFrame.identity) < 1e-3 and angleBetween(s1, CFrame.identity) < 1e-3, "flip: full turn")
+		assert(near(angleBetween(sMid, CFrame.identity), 180, 1e-3), "flip: half turn mid-air")
+		local _, _, quarter = AnimSets.flip(0.3)
+		assert(quarter.LookVector.Y < 0, "flip: forward, the face turns down first")
+		assert(pitchOf(tuck.LeftHip) > 60 and pitchOf(tuck.LeftShoulder) > 50, "flip: tucked")
+		local FLIP_STEPS = 120
+		local prev = select(3, AnimSets.flip(0))
+		for i = 1, FLIP_STEPS do
+			local _, _, sp = AnimSets.flip(i / FLIP_STEPS)
+			assert(angleBetween(prev, sp) <= 1.5 * 360 / FLIP_STEPS + 1e-3, `flip: smooth at {i}`)
+			prev = sp
+		end
+		assert(f.duration > 0.3 and f.duration < 0.6, "flip: duration")
+	end
+
+	-- Glide: arms spread wide, body near level, a slow loop.
+	do
+		local g = AnimSets.GLIDE
+		local p, glideLean = AnimSets.glide(0)
+		local later = AnimSets.glide(g.period)
+		local _, _, out = p.RightShoulder:ToEulerAnglesXYZ()
+		assert(math.deg(out) > 75, "glide: arms out")
+		assert(glideLean > 50, "glide: near level")
+		assert(angleBetween(p.LeftShoulder, later.LeftShoulder) < 1e-3, "glide: loops")
+	end
+
+	-- Crouch: body drops and leans; a straight leg slides up into the hip by as much as it would sink.
+	do
+		local c = AnimSets.CROUCH
+		local p, crouchLean, drop = AnimSets.crouch(0, 0)
+		assert(drop < -0.5 and crouchLean > 10, "crouch: low and leaning")
+		assert(near(AnimSets.footLift(0, c.drop), c.drop), "crouch: straight leg lifts the full drop")
+		for a = 0, 60, 5 do
+			local footDrop = 2 * math.cos(math.rad(a)) - AnimSets.footLift(a, c.drop)
+			assert(footDrop <= 2 - c.drop + 1e-6, `crouch: foot below the floor at {a}`)
+			assert(AnimSets.footLift(a, c.drop) >= 0, "crouch: lift never pushes down")
+		end
+		assert(pitchOf(p.LeftHip) > 20 and pitchOf(p.RightHip) < 0, "crouch: one leg forward, one back when still")
+		local w1 = AnimSets.crouch(0.25, 1)
+		local w2 = AnimSets.crouch(0.75, 1)
+		assert(near(pitchOf(w1.LeftHip), pitchOf(w2.RightHip), 1e-4), "crouch walk: symmetric")
+	end
+
+	-- Feet on steps: a leg reaches up at most FEET.up and down at most FEET.down.
+	assert(AnimSets.feetLift(5) == AnimSets.FEET.up and AnimSets.feetLift(-5) == -AnimSets.FEET.down, "feet: clamp")
+	assert(AnimSets.feetLift(0.4) == 0.4, "feet: follows a small step")
 end
