@@ -65,6 +65,7 @@ return function()
 	end
 	assert(F.core.zOffset > F.flame.zOffset and F.flame.zOffset > F.smoke.zOffset, "core in front, smoke behind")
 	assert(F.smoke.emission == 0, "smoke does not glow")
+	assert(F.CAMPFIRE > 0 and F.CAMPFIRE <= F.REF_SIZE, "campfire flame size")
 
 	local L = V.FILL_LIGHT
 	assert(L.CORE_RANGE < 1 and L.CORE_BRIGHTNESS > 1, "the core gets shorter and brighter")

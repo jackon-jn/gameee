@@ -113,6 +113,7 @@ end
 -- and chest are found by walking round it, not seen at once, with a sconce lighting its door side. The hall lies along
 -- Z with its door at +Z (WorldPortals). The stone look is copied from the hall's own Column. Once per hall.
 Hearth.HALL = VD.HALL
+Hearth.CAMPFIRE = VD.FIRE.CAMPFIRE
 local SCREEN_W, SCREEN_H, SCREEN_T = VD.HALL.SCREEN_W, VD.HALL.SCREEN_H, VD.HALL.SCREEN_T
 
 local function block(parent: Instance, name: string, size: Vector3, cf: CFrame, look: BasePart?, collide: boolean)

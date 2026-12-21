@@ -124,6 +124,7 @@ VisualDirection.FIRE = {
 	SMOKE_RISE = 1.5, -- the smoke's own, slower pull
 	SMOKE_DRAG = 0.6,
 	SMOKE_SPIN = 30, -- degrees a second, either way
+	CAMPFIRE = 5, -- a road or waystone campfire's flame, as a Fire size
 }
 
 -- Two-layer light (Ice Guy's falloff trick, Roblox has no falloff curve): each flame or lantern PointLight becomes a

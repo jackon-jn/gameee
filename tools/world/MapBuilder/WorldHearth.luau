@@ -5,13 +5,17 @@
 --      same cel flame, keeping their embers
 --   3. each pocket hall (an InteriorAnchor's model) gets its screen and sconce, and a cel flame on its two brazier
 --      Flame balls, tinted by the brazier's own light (Noctis Crypt burns lavender)
---   4. every flame, torch, lantern and hall PointLight becomes a two-layer light (Hearth.fill)
+--   4. campfires (BiomeCampfire, Campfire) get a cel flame on their Glow
+--   5. every flame, torch, lantern and hall PointLight becomes a two-layer light (Hearth.fill); a lantern is a
+--      NightGlow part with a warm (HubParts.WARM) light or a Lantern ball, so street posts, roadside stone lanterns
+--      and house lamps all get the same falloff
 -- Safe to run again: converted Fires are gone, halls with a HallScreen and lights with HearthBase are skipped.
 -- Run in Edit after a MapBuilder rebuild: return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldHearth")
 local CollectionService = game:GetService("CollectionService")
 
 return function(_Kit: any): string
 	local Hearth = (require :: any)(script.Parent.Hearth)
+	local WARM = (require :: any)(script.Parent.HubParts).WARM:ToHex()
 	local map: Instance = (workspace :: any).Map
 	local areas: { Instance } = {}
 	for _, area in map:GetChildren() do
@@ -35,6 +39,12 @@ return function(_Kit: any): string
 				Hearth.flame(d.Parent, d.Size)
 				d:Destroy()
 				fires += 1
+			elseif d:IsA("Model") and (d.Name == "BiomeCampfire" or d.Name == "Campfire") then
+				local glow = d:FindFirstChild("Glow")
+				if glow and glow:IsA("BasePart") and not glow:FindFirstChild("Hearth") then
+					Hearth.flame(glow, Hearth.CAMPFIRE)
+					fires += 1
+				end
 			end
 		end
 	end
@@ -81,7 +91,11 @@ return function(_Kit: any): string
 				local host = d.Parent
 				local part = if host and host:IsA("Attachment") then host.Parent else host
 				local flame = part ~= nil and part:FindFirstChild("Hearth") ~= nil
-				local lantern = part ~= nil and part.Name == "Lantern"
+				local lantern = part ~= nil
+					and (
+						part.Name == "Lantern"
+						or (CollectionService:HasTag(part, "NightGlow") and d.Color:ToHex() == WARM)
+					)
 				local inHall = false
 				for model in hallModels do
 					if d:IsDescendantOf(model) then
@@ -98,5 +112,5 @@ return function(_Kit: any): string
 		end
 	end
 
-	return `{fires} fires and {torches} torches to cel flame, {halls} halls dressed, {fills} two-layer lights`
+	return `{fires} fires and campfires and {torches} torches to cel flame, {halls} halls dressed, {fills} two-layer lights`
 end
