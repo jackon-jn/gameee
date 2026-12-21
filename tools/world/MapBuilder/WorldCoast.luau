@@ -1,10 +1,13 @@
 --!strict
--- Coast dressing past the seals (WorldHeight coast()): stone lighthouses on the south and east cliff tops and broken
--- wooden piers on the beaches below. Read off the built terrain, so run it after WorldTerrain. All decor: anchored,
--- no collision, touch or query (players reach the coast only once its regions open).
+-- Coast dressing past the seals (WorldHeight coast()): stone lighthouses on the cliff tops and broken wooden piers on
+-- the beaches, on every side (#53). Read off the built terrain, so run it after WorldTerrain. Anchored; a swimmer can
+-- reach every coast, so the plinth, the tower, the planks and the posts are solid, the rest decor. Below each
+-- lighthouse a sea-wind column (an Updraft volume, Playground client) lifts a swimmer from the cliff foot to the top.
 local LIGHT = Color3.fromRGB(255, 205, 130)
+local WIND_WIDTH = 28
+local WIND_POWER = 80 -- studs/s up: a 300-stud cliff in about 4 s
 
-type Site = { kind: string, side: number, along: number } -- side 1 = south (+Z), 2 = east (+X)
+type Site = { kind: string, side: number, along: number } -- side 1 = south (+Z), 2 = east (+X), 3 = north, 4 = west
 
 local SITES: { Site } = {
 	{ kind = "Lighthouse", side = 1, along = -1800 },
@@ -13,6 +16,11 @@ local SITES: { Site } = {
 	{ kind = "Pier", side = 1, along = 2600 },
 	{ kind = "Pier", side = 1, along = -900 },
 	{ kind = "Pier", side = 2, along = 900 },
+	{ kind = "Lighthouse", side = 3, along = -1400 },
+	{ kind = "Lighthouse", side = 3, along = 2100 },
+	{ kind = "Lighthouse", side = 4, along = -2900 },
+	{ kind = "Pier", side = 4, along = 400 },
+	{ kind = "Pier", side = 4, along = 2700 },
 }
 
 return function(Kit: any): string
@@ -31,9 +39,10 @@ return function(Kit: any): string
 	local out = {}
 	for i, site in SITES do
 		-- out = the way to the sea, pos(s) = the point s studs from the centre on this side
-		local outDir = if site.side == 1 then Vector3.zAxis else Vector3.xAxis
+		local outDir = ({ Vector3.zAxis, Vector3.xAxis, -Vector3.zAxis, -Vector3.xAxis })[site.side]
 		local function pos(s: number): Vector3
-			return if site.side == 1 then Vector3.new(site.along, 0, s) else Vector3.new(s, 0, site.along)
+			local alongDir = if site.side % 2 == 1 then Vector3.xAxis else Vector3.zAxis
+			return outDir * s + alongDir * site.along
 		end
 		local function ground(s: number): number
 			local hit = workspace:Raycast(pos(s) + Vector3.new(0, 1500, 0), Vector3.new(0, -2000, 0), params)
@@ -48,14 +57,35 @@ return function(Kit: any): string
 			end
 			local c = pos(s - 14)
 			local y = math.min(ground(s - 22), ground(s - 14), ground(s - 6)) -- the plinth reaches the lowest corner
-			Kit.part(model, "Plinth", Vector3.new(26, 8, 26), CFrame.new(c.X, y + 2, c.Z), "DarkAshlar", false)
-			Kit.column(model, "Tower", Vector3.new(c.X, y + 6, c.Z), 62, 15, "Marble", false)
+			Kit.part(model, "Plinth", Vector3.new(26, 8, 26), CFrame.new(c.X, y + 2, c.Z), "DarkAshlar", true)
+			Kit.column(model, "Tower", Vector3.new(c.X, y + 6, c.Z), 62, 15, "Marble", true)
 			Kit.column(model, "Band", Vector3.new(c.X, y + 30, c.Z), 2, 16, "HGold", false)
 			Kit.column(model, "Gallery", Vector3.new(c.X, y + 68, c.Z), 2.5, 21, "DarkAshlar", false)
 			Kit.column(model, "Lantern", Vector3.new(c.X, y + 70.5, c.Z), 9, 10, "Crystal", false)
 			local flame = Kit.ball(model, "Flame", Vector3.new(c.X, y + 75, c.Z), 6, "Firelight", false)
 			Kit.light(flame, LIGHT, 60, 2)
 			Kit.ball(model, "Dome", Vector3.new(c.X, y + 79.5, c.Z), 11, "HGold", false)
+			-- the sea wind: from just off the cliff edge out past its foot, from under the water to above the top
+			local foot = s
+			while foot < W.HALF - 60 and ground(foot) > W.SEA_Y do
+				foot += 4
+			end
+			local near, far = s + 2, foot + 30
+			local low, high = W.SEA_Y - 10, y + 24
+			local mid = pos((near + far) / 2)
+			local size = if site.side % 2 == 1
+				then Vector3.new(WIND_WIDTH, high - low, far - near)
+				else Vector3.new(far - near, high - low, WIND_WIDTH)
+			local wind = Kit.part(model, "SeaWind", size, CFrame.new(mid.X, (low + high) / 2, mid.Z), "Glass", false)
+			wind.Transparency = 1
+			wind.CanQuery = false -- invisible to the surf board's wall probe and to builders' raycasts
+			wind.CanTouch = false
+			Kit.tag(wind, "Updraft", { Power = WIND_POWER })
+			local ringAt = pos(foot + 14) -- the mark a swimmer looks for, on the water at the column's foot
+			local ring =
+				Kit.column(model, "WindRing", Vector3.new(ringAt.X, W.SEA_Y, ringAt.Z), 0.4, 22, "Glass", false)
+			ring.Color = Color3.fromRGB(180, 240, 255)
+			Kit.tag(ring, "Pulse", { PulseLow = 0.3, PulseHigh = 0.8, PulsePeriod = 2 })
 			table.insert(out, `{model.Name} ({math.round(c.X)},{math.round(y)},{math.round(c.Z)})`)
 		else
 			-- the waterline: the first point past the cliffs where the beach dips under the sea
@@ -74,7 +104,7 @@ return function(Kit: any): string
 						Vector3.new(at.X, deckY - math.max(0, k - 14) * 0.7, at.Z),
 						Vector3.new(at.X, deckY, at.Z) + outDir
 					) * CFrame.Angles(sag, 0, 0)
-					Kit.part(model, "Plank", Vector3.new(10, 0.8, 3.6), cf, "Wood", false)
+					Kit.part(model, "Plank", Vector3.new(10, 0.8, 3.6), cf, "Wood", true)
 					planks += 1
 				end
 				if k % 2 == 0 then
@@ -88,7 +118,7 @@ return function(Kit: any): string
 							deckY - floor + 3,
 							1.4,
 							"Wood",
-							false
+							true
 						)
 					end
 				end
