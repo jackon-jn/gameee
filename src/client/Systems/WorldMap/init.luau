@@ -1126,12 +1126,11 @@ end
 -- The legend, printed on the paper. Its rows switch their marks on and off; "Explored" turns it to the list of regions.
 local function buildLegend(small: boolean)
 	local rowHeight = if small then 36 else 32
-	local across = if small then 0.5 else 1 -- two columns on a phone, so it ends above the thumbstick
+	local across = if small then 0.5 else 1 -- two columns on a phone, whose paper is short
 	legend = Instance.new("Frame")
 	legend.Name = "Legend"
 	legend.Active = true
 	legend:SetAttribute("Paper", true)
-	legend.Position = UDim2.fromOffset(if small then 34 else 46, if small then 30 else 46)
 	legend.AutomaticSize = Enum.AutomaticSize.Y
 	legend.BackgroundColor3 = Theme.PAPER
 	legend.BorderSizePixel = 0
@@ -1247,6 +1246,10 @@ local function buildLegend(small: boolean)
 
 	local explored = row("")
 	explored.TextColor3 = Theme.INK_GOLD
+	if small then
+		title.LayoutOrder, explored.LayoutOrder = 0, 1 -- one row for both
+		explored.Size = UDim2.new(across, 0, 0, rowHeight)
+	end
 	overall = explored
 	local page = marks
 	local folded = small -- a phone's paper is too small to keep it open
@@ -1257,7 +1260,14 @@ local function buildLegend(small: boolean)
 			end
 		end
 		explored.Visible = not folded
-		legend.Size = UDim2.fromOffset(if not small then 230 elseif folded then 200 else 360, 0)
+		if not small then
+			legend.Position = UDim2.fromOffset(46, 46)
+			legend.Size = UDim2.fromOffset(230, 0)
+		else
+			legend.Position = UDim2.fromOffset(if folded then 34 else 84, 30) -- opens beside the thumbstick
+			legend.Size = UDim2.fromOffset(if folded then 200 else 360, 0)
+			title.Size = UDim2.new(if folded then 1 else across, 0, 0, rowHeight)
+		end
 	end
 	title.Activated:Connect(function()
 		folded = not folded
