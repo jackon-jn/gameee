@@ -10,32 +10,44 @@ Config.SPACE_START_Y = 7200 -- the blue starts to thin out
 Config.SPACE_FULL_Y = 9500 -- black sky, aurora, glowing rim
 Config.EDGE = 150 -- soft half-width of the cloud layer's two edges (needs TOP - BASE of at least 4 of these)
 
--- Own images, drawn by tools/make_sky_textures.py.
+-- Own images, drawn by tools/make_sky_textures.py, the dome and the veil by tools/make_sky_dome.py.
 Config.TEXTURES = {
 	stars = "rbxassetid://98802922017157", -- the same image on all six Sky faces
 	planetClouds = "rbxassetid://116624366766179",
 	horizonRing = "rbxassetid://122858438222989",
 	aurora = "rbxassetid://107611067584255",
-	cumulus = { "rbxassetid://97722432914460", "rbxassetid://105020961132180", "rbxassetid://79070123312606" },
+	dome = {
+		"rbxassetid://81005493512657",
+		"rbxassetid://80737131360023",
+		"rbxassetid://103995764403450",
+		"rbxassetid://87024793121305",
+		"rbxassetid://104558705806418",
+		"rbxassetid://94139828972563",
+		"rbxassetid://122238595334372",
+		"rbxassetid://126997677750452",
+	}, -- in order round the horizon: neighbours join up
+	sunVeil = "rbxassetid://136496979142438",
 }
 
--- The ring of cumulus round the horizon at ground level (the painterly default clouds).
+-- The painted clouds round the horizon at ground level (the painterly default sky): one picture on upright panels.
 Config.HERO_CLOUDS = {
 	enabled = true, -- off: only the engine's Clouds layer
-	count = 18,
-	near = 3800, -- studs from the camera: behind the mountains and landmarks
-	far = 5600,
-	low = 600, -- height of the middles over the camera
-	high = 1700,
-	size = Vector2.new(1500, 3000), -- width, smallest and largest
+	reach = 5600, -- studs from the camera: behind the mountains and landmarks
+	rise = 2, -- a panel's height as a share of `reach`; the picture is cut for it (RISE in make_sky_dome.py)
 	drift = 0.05, -- degrees per second round the horizon
 	dayFrom = 5.8, -- ClockTimes between which they show: the night sky belongs to the stars
 	dayTo = 19,
 	dusk = 0.6, -- hours they take to fade in and out
 	hideCover = 0.8, -- storm and night skies (Clouds.Cover at or above this) take them away
 	thin = 0.72, -- the engine's own Clouds.Cover times this while they show, so the painted ones lead
-	glowNoon = 1.65, -- brightness of the image: upright planes catch little light from a high sun
-	glowLow = 1.15, -- and with the sun low
+	-- colour of the picture with the sun high, and with it low
+	noon = Color3.fromRGB(255, 255, 255),
+	low = Color3.fromRGB(255, 222, 198),
+	brightNoon = 4.5, -- the picture's light; far haze dims it, so more than 1
+	brightLow = 2.8,
+	veilColor = Color3.fromRGB(255, 226, 170),
+	veil = 0.75, -- how far the low sun melts the clouds round it into its own light
+	veilWidth = 1.5, -- the veil's width as a share of `reach`
 }
 
 -- What lies under the player above the clouds.
@@ -88,11 +100,6 @@ end
 -- 0 with the sun high, 1 with it low (and at night).
 function Config.lowSun(clock: number): number
 	return 1 - smooth(7, 9.5, clock) * (1 - smooth(14, 16.2, clock))
-end
-
-function Config.heroGlow(clock: number): number
-	local H = Config.HERO_CLOUDS
-	return H.glowNoon + (H.glowLow - H.glowNoon) * Config.lowSun(clock)
 end
 
 function Config.middle(): number
