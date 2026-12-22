@@ -21,6 +21,7 @@ return function()
 			assert(light(look.ambient) <= light(last.ambient) + 1e-4, `ambient never rises at {depth}`)
 			assert(light(look.color) <= light(last.color) + 1e-4, `water never gets lighter at {depth}`)
 			assert(light(last.color) - light(look.color) < 0.05, `no jump at {depth}`)
+			assert(light(look.water) <= light(last.water) + 1e-4, `the water's glow never rises at {depth}`)
 			assert(math.abs(look.density - last.density) < 0.01, `no fog jump at {depth}`)
 			last = look
 		end
@@ -28,6 +29,7 @@ return function()
 	local top, deep = Config.at(0, 0), Config.at(Config.MAX_DEPTH, 0)
 	assert(top.color.G > top.color.R * 2 and top.color.B > top.color.R * 2, "the shallows are teal")
 	assert(light(deep.color) < 0.25 and light(deep.ambient) > 0.1, "the abyss is dark, never blank")
+	assert(top.water == Color3.new(1, 1, 1), "the surface keeps the water's own colour")
 	assert(light(Config.at(0, 1).color) < light(top.color), "night dims the shallows")
 	assert(light(Config.at(250, 1).color) > light(deep.color) * 0.9, "night changes nothing in the abyss")
 

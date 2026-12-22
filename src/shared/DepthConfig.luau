@@ -16,6 +16,7 @@ export type Look = {
 	saturation: number,
 	contrast: number,
 	rays: number,
+	water: Color3, -- share of the terrain water's own colour left, per channel: that water glows whatever the lighting is
 	sky: number, -- share of the sky's fill light (EnvironmentDiffuseScale, the ambient floor) that gets down here
 }
 
@@ -50,14 +51,15 @@ Config.KEYS = {
 			saturation = 0.06,
 			contrast = 0.04,
 			rays = 0.12,
+			water = Color3.new(1, 1, 1),
 			sky = 1,
 		},
 	},
 	{
 		depth = 40,
 		look = {
-			ambient = rgb(46, 92, 112),
-			outdoor = rgb(60, 118, 142),
+			ambient = rgb(62, 108, 126),
+			outdoor = rgb(76, 128, 146),
 			brightness = 1.5,
 			exposure = -0.05,
 			density = 0.5,
@@ -68,15 +70,16 @@ Config.KEYS = {
 			saturation = 0,
 			contrast = 0.06,
 			rays = 0.06,
+			water = Color3.new(0.9, 0.86, 0.94),
 			sky = 0.7,
 		},
 	},
 	{
 		depth = 120,
 		look = {
-			ambient = rgb(20, 40, 70),
-			outdoor = rgb(24, 48, 84),
-			brightness = 0.6,
+			ambient = rgb(58, 86, 120),
+			outdoor = rgb(62, 92, 126),
+			brightness = 0.8,
 			exposure = -0.15,
 			density = 0.6,
 			haze = 2.4,
@@ -86,15 +89,16 @@ Config.KEYS = {
 			saturation = -0.06,
 			contrast = 0.08,
 			rays = 0,
+			water = Color3.new(0.6, 0.62, 0.8),
 			sky = 0.25,
 		},
 	},
 	{
 		depth = 220,
 		look = {
-			ambient = rgb(9, 15, 28),
-			outdoor = rgb(9, 16, 32),
-			brightness = 0.12,
+			ambient = rgb(50, 70, 104),
+			outdoor = rgb(50, 70, 104),
+			brightness = 0.3,
 			exposure = -0.2,
 			density = 0.68,
 			haze = 2.6,
@@ -104,6 +108,7 @@ Config.KEYS = {
 			saturation = -0.12,
 			contrast = 0.08,
 			rays = 0,
+			water = Color3.new(0.3, 0.33, 0.5),
 			sky = 0.05,
 		},
 	},

@@ -25,6 +25,7 @@ local Underwater = {}
 local share = 0 -- 0 dry to 1 in the water, eased
 local depth = 0 -- studs, kept while the look fades out
 local lastStep = 0
+local waterLeft = Color3.new(1, 1, 1)
 
 -- Studs of water over a point, or nil when the point is dry.
 local function depthAt(at: Vector3): number?
@@ -42,6 +43,11 @@ end
 -- How much the water has taken over the view, 0 to 1: rain, lightning and falling stars fade with it.
 function Underwater.share(): number
 	return share
+end
+
+-- The terrain water's colour at the eye's depth. Seascape, its only writer, passes in the colour it would set.
+function Underwater.water(own: Color3): Color3
+	return own:Lerp(Color3.new(own.R * waterLeft.R, own.G * waterLeft.G, own.B * waterLeft.B), share)
 end
 
 -- Called by Ambience with its finished look. Returns the look and the share of the sky's fill light left, 0 to 1.
@@ -62,6 +68,7 @@ function Underwater.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, num
 	end
 	local water =
 		Config.at(depth, Moods.nightAt(Lighting.ClockTime), player:GetAttribute(Config.LANTERN_ATTRIBUTE) == true)
+	waterLeft = water.water
 	local wet = table.clone(look)
 	wet.ambient, wet.outdoor = water.ambient, water.outdoor
 	wet.brightness, wet.exposure = water.brightness, water.exposure
