@@ -233,7 +233,7 @@ local function currentWeather(): string
 end
 
 local function buildChip(): (TextLabel, TextLabel, TextLabel)
-	local screen = ensureGui()
+	local screen = Theme.screen("TimeChip", 1) -- its own low HUD screen, so it fades with the HUD while a map is held
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(1, 0)
 	chip.Position = UDim2.new(1, -8, 0, 16) -- clear of the StoryQuest tracker's bottom on narrow screens
