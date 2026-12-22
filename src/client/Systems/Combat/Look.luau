@@ -192,21 +192,42 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 		e.LightInfluence = 0
 		return e
 	end
-	local fire = emitter(Kit.T.flameLoop)
-	fire.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
-	fire.FlipbookMode = Enum.ParticleFlipbookMode.Loop
-	fire.FlipbookFramerate = NumberRange.new(30)
-	fire.FlipbookStartRandom = true
-	fire.Lifetime = NumberRange.new(0.3, 0.6)
-	fire.Speed = NumberRange.new(1.5, 3.5)
-	fire.SpreadAngle = Vector2.new(14, 14)
-	fire.Acceleration = Vector3.new(0, 5, 0)
-	fire.Rotation = NumberRange.new(-15, 15)
-	fire.LightEmission, fire.Brightness, fire.ZOffset = 0.35, 2.4, 0.4
-	fire.Color = BLAZE
-	fire.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.5),
-		NumberSequenceKeypoint.new(0.25, 0),
+	-- the body of the fire: soft strips of light that run from the guard to the point (flame pictures read as red cones)
+	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
+	low.Position, high.Position = Vector3.new(0, -box.Size.Y / 2 - 0.2, 0), Vector3.new(0, box.Size.Y / 2 + 0.7, 0)
+	low.Parent, high.Parent = box, box
+	local strips: { Beam } = {}
+	for i, wide in { 1.5, 0.8 } do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = low, high
+		beam.FaceCamera = true
+		beam.Texture = Kit.T.ray
+		beam.TextureMode = Enum.TextureMode.Static
+		beam.TextureLength, beam.TextureSpeed = 3 + i, 1 + i * 0.7
+		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.7, 0, 2
+		beam.Color = if i == 1
+			then ColorSequence.new(Color3.fromRGB(200, 10, 34), Color3.fromRGB(110, 0, 26))
+			else ColorSequence.new(Color3.fromRGB(255, 70, 50), Color3.fromRGB(230, 16, 36))
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.12, 0.25),
+			NumberSequenceKeypoint.new(0.75, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		beam:SetAttribute("Wide", wide)
+		beam.Parent = box
+		table.insert(strips, beam)
+	end
+	local haze = emitter(Kit.T.smoke) -- the soft body of the fire, under the flames
+	haze.VelocityInheritance = 0.3
+	haze.Lifetime = NumberRange.new(0.3, 0.6)
+	haze.Speed = NumberRange.new(0.5, 2)
+	haze.Rotation, haze.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-90, 90)
+	haze.LightEmission, haze.Brightness = 0.8, 2
+	haze.Color = BLAZE
+	haze.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.6),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	local sparks = emitter(Kit.T.dot)
@@ -222,20 +243,21 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 	local function feed()
 		local charge = tool:GetAttribute("Charge")
 		local k = if type(charge) == "number" then math.clamp(charge / (every - 1), 0, 1) else 0
-		fire.Rate = (34 + 40 * k) * scale
+		for _, beam in strips do
+			local wide = (beam:GetAttribute("Wide") :: number) * (0.7 + 0.6 * k)
+			beam.Width0, beam.Width1 = wide, wide * 0.35 -- it closes to a point
+		end
+		haze.Rate = (24 + 24 * k) * scale
 		sparks.Rate = (12 + 30 * k) * scale
-		local size = 1 + 0.8 * k
-		fire.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size * 0.6),
-			NumberSequenceKeypoint.new(0.3, size),
-			NumberSequenceKeypoint.new(1, size * 0.25),
-		})
+		local size = 0.35 + 0.3 * k
+		haze.Size = NumberSequence.new(size, size * 2)
 		if light then
+			light.Range = 7
 			light.Brightness = 0.4 + 0.8 * k
 		end
 	end
 	feed()
-	fire.Parent, sparks.Parent = box, box
+	haze.Parent, sparks.Parent = box, box
 	local connection = tool:GetAttributeChangedSignal("Charge"):Connect(feed)
 	box.Destroying:Once(function()
 		connection:Disconnect()

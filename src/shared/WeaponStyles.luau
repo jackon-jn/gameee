@@ -347,7 +347,16 @@ WeaponStyles.DATA = {
 		"moon"
 	),
 	-- the third tree: Dojigiri
-	dyrnwyn = row("Copper Sword", "Sword", "level back over", 4.2, 1, rgb(1, 0.78, 0.55), rgb(0.5, 0.22, 0.1), "steel"),
+	dyrnwyn = row(
+		"Copper Sword",
+		"Sword",
+		"level back over",
+		4.2,
+		1,
+		rgb(1, 0.55, 0.25),
+		rgb(0.42, 0.14, 0.04),
+		"steel"
+	),
 	stymph = row("Stymphalian Bow", "Bow", "shot quick twin", 3, 2, rgb(1, 0.72, 0.3), rgb(0.45, 0.2, 0.05), "shard"),
 	serket = row(
 		"Serket's Stings",
@@ -359,7 +368,7 @@ WeaponStyles.DATA = {
 		rgb(0.2, 0.04, 0.4),
 		"shard"
 	),
-	yuki = row("Steel Katana", "Katana", "draw swallow men", 4.9, 3, rgb(0.86, 0.93, 1), rgb(0.24, 0.32, 0.5), "steel"),
+	yuki = row("Steel Katana", "Katana", "draw swallow men", 4.9, 3, rgb(0.55, 0.78, 1), rgb(0.1, 0.2, 0.5), "steel"),
 	vasilisa = row(
 		"Vasilisa's Lantern",
 		"Staff",

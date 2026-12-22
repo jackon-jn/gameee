@@ -81,6 +81,9 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 			aim = CFrame.Angles(0, 0, rad(28)) * aim
 		end
 	end
+	if sweep > rad(240) then -- it comes all the way round, so it passes under the camera: closer in
+		radius = math.min(radius, 7)
+	end
 	local head = math.clamp(path.to - path.from, 0.12, 0.2)
 	local life, width = LIFE[band] * (if heavy then 1.2 else 1), WIDTH[band]
 	local function frame(): CFrame

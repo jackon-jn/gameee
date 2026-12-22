@@ -529,7 +529,7 @@ end
 
 export type Floor = { position: Vector3, normal: Vector3, color: Color3, material: Enum.Material }
 
-local TARGET_TAG = "FireballTarget"
+local TARGET_TAGS = { "FireballTarget", "Enemy", "TrainingDummy" }
 local GROUND_LIFT = 0.15
 local DEFAULT_ROCK = Color3.fromRGB(120, 108, 96)
 local floorParams = RaycastParams.new()
@@ -541,8 +541,10 @@ local function castDown(position: Vector3, depth: number): RaycastResult?
 	local now = os.clock()
 	if now - filterAt > 0.5 then
 		filterAt = now
-		local ignore: { Instance } = CollectionService:GetTagged(TARGET_TAG)
-		table.insert(ignore, workspace.CurrentCamera)
+		local ignore: { Instance } = { workspace.CurrentCamera }
+		for _, tag in TARGET_TAGS do
+			table.move(CollectionService:GetTagged(tag), 1, #CollectionService:GetTagged(tag), #ignore + 1, ignore)
+		end
 		for _, player in Players:GetPlayers() do
 			if player.Character then
 				table.insert(ignore, player.Character)

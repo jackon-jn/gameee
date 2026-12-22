@@ -274,7 +274,7 @@ Shows.OF.noon = {
 				arc(id, "body", function()
 					return frame
 				end, {
-					radius = power.radius * 0.9,
+					radius = math.min(power.radius * 0.9, 6.5),
 					sweep = rad(235),
 					width = 0.28,
 					head = 0.12,
@@ -316,8 +316,8 @@ Shows.OF.baize = {
 				+ look * power.radius * (1 - 0.16 * fan * fan)
 				+ side * fan * (power.width or 8) * 0.55
 				+ Vector3.yAxis * (0.3 + (i % 3) * 0.7)
-			local page = Spirits.copy(id, 1.15)
-			local tail = Kit.trail(from, style.glow, 1.1, 0.22)
+			local page = Spirits.copy(id, 2.2)
+			local tail = Kit.trail(from, style.glow, 2, 0.26)
 			local spin = math.random() * math.pi * 2
 			local turned = false
 			run(time * 2, function(k)
