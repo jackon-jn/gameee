@@ -83,3 +83,12 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | ch_anomalies_page | Lorc | https://game-icons.net/1x1/lorc/papers.html |
 | ch_travel_footprint | Lorc | https://game-icons.net/1x1/lorc/footprint.html |
 | ch_bloodline_crystal | Lorc | https://game-icons.net/1x1/lorc/crystal-shine.html |
+
+## Roblox catalog assets (made by Roblox, used by id inside Roblox)
+
+Tome menu looks (`src/shared/Looks.luau`):
+
+| Look | Asset IDs |
+|---|---|
+| Hair | 26658141, 62743701, 63690008, 376548738, 62724852, 376526888, 62234425 |
+| Faces | `rbxasset://textures/face.png`, 144080495, 12145059, 31117192, 23931977, 25165947, 15431991, 8329438 |

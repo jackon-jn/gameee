@@ -8,7 +8,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 
 | Tag | On | Attributes | Read by |
 |---|---|---|---|
-| `IntroCamera` | invisible anchored Part, its CFrame is a camera pose | `Step` (1, 2, 3) | Intro (client) |
+| `IntroCamera` | invisible anchored Part, its CFrame is a camera pose | `Step` (1, 2, 3) | nothing since the tome menu (2026-12-22); the parts stay in the map |
 | `ForgeAnvil` | BasePart, top of the anvil | `Forger` string (server writes) | Forge |
 | `ForgeAltar` | BasePart near the anvil | none | Forge |
 | `MarketStall` | BasePart at the stall counter | `StallId` string, a key of `Market.STALLS` | Market (client) |
@@ -102,38 +102,51 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 - Element props (`ElementSource`): brazier Pyro, water trough Hydro, lightning rod Electro. Their effect on fighters is Combat's job after the port; until then they are visual, and rods are struck during Storm.
 - Gate: until omivie's Combat is ported, players have no attack, so only the counter dummy and the visuals work in normal play.
 
-## Title screen and first bloodline roll (2026-12-17)
+## Tome menu (2026-12-22)
 
-The owner's answers (2026-12-17): a new title screen comes before the opening; the first roll there is free and happens
-once; later rerolls cost a fixed 300 gold and happen only at the Bloodline Shrine; the old 10-minute cooldown is gone.
+The owner's brief (2026-12-22, issue #88): the way into the game is a leather-bound tome with the bloodline roll inside
+it. It replaces the title screen and the falling-camera cinematic of 2026-12-17. Client `Intro`; plays on every join.
 
-- Client `Intro/Title.luau`, shown on every join before the cinematic. The camera sits at `IntroCamera` Step 3 (the
-  view over the town) and sways 6 degrees back and forth. Every other ScreenGui of the game and the tool hotbar
-  (it covers Begin on phones) are hidden until Begin and then restored. The character is held still; dash, the
-  Memory Book (T) and the map (M) wait for `IntroDone`, as they do during the cinematic. Left column: the logo "AEVRATHOS" and "The Unwritten Era", a bloodline card (name in the
-  bloodline's colour, its lore), a note line, then the buttons "Roll your bloodline" and "Begin" (48 px tall).
-- It waits for the player attribute `Bloodline`: the server sets `""` once the save is loaded and the player has
-  none, or the id. With none, only Roll is live and Begin stays disabled until the roll lands. With one, the card
-  shows it, the note says "Reroll at the Bloodline Shrine for 300 gold", and Begin is live.
-- Roll sends `Bloodline.Roll` (no arguments). The card flicks through the six names for at least 1.2 s until the
-  attribute changes, then lands on the result with the `Reveal` sound. No answer in 6 s: Roll and Begin both come back.
-- If the attribute has not arrived after 15 s, Begin is enabled anyway with a note that the Bloodline Shrine is in
-  town (it still gives a free first roll), so the screen never traps a player.
-- The reveal card of the client `Bloodline` system shows only after `IntroDone`, so the title result is not shown
-  twice. StoryQuest step 1 completes on the title roll as before (its first-roll hook); its
-  chapter banner waits for `IntroDone` so it is not played under the title.
-- Server `Bloodline.Roll`: `check` refuses any argument, 2 calls a second. It rolls only when the save is loaded and
-  the player has no bloodline yet, so it can only ever be the free first roll; it needs no character.
-- Shrine prompt "Reroll bloodline" / "300 gold", hold 1.5 s (holding is the confirm). Checks: save loaded, live
-  character, within 24 studs, 1 s use gap. A player with no bloodline rolls free there. Otherwise
-  `Inventory.spendGold(player, Bloodlines.REROLL_COST)` runs first; if the player is short, `Bloodline.Refused(cost)`
-  and nothing changes. A reroll never lands on the current bloodline.
-- Abuse: firing `Bloodline.Roll` again does nothing (they have one); rejoining keeps the saved one; gold is taken
-  and the bloodline rolled in one server step with no yield between, so one payment buys exactly one roll.
+Flow:
+- **Closed book** (`TomeSet`): a 3D book, desk, candle and dust in a set built on the client, with its own camera. Hover
+  tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
+- **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
+  Journey, Settings, Credits / Help; right an ink plate. `Plate.IMAGE` is the one place to swap in finished art.
+- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left the tabs Appearance (skin, face, hair, outfit) and
+  Bloodline, with Back and Begin Journey below; right a live `ViewportFrame` portrait showing look and bloodline.
+- **Way in**: the portal grows to the whole screen, a dark fade, then the camera and controls return on the spawn pad:
+  within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
+  hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
+  walk 500 studs.
 
-## Intro (client)
+Rules:
+- The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
+  book under 480 px high uses the compact layout.
+- While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
+  the study. Everything the menu made is destroyed on the way in, even if the menu errors.
+- The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
+  brings Continue and the saved look back into the open menu; if the player is already in the world, only the parts of
+  the look they picked are saved over it, and `Funnel.IntroDone` waits until they have a bloodline.
+- `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette or zoom; fades only.
+- New Journey on an existing save warns, then opens the Hero spread. It changes looks and bloodline only: gold, items and
+  story stay. A full reset is not built.
+- Begin Journey needs a bloodline once the save is loaded; without one it leads to the roll.
 
-On every join, after the title screen (it plays every time; there is no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Find the Forge to the west, then take the north-east gate" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on a spawn pad: within 120 studs of the `Hub` Waystone the camera looks at a point 6 studs above it (the arches and the Book above the dais in frame), with the zoom pinned to 10 for 0.2 s (a longer zoom at that pitch would put the Custom camera under the plaza); elsewhere it keeps the character's facing.
+Appearance (server `Appearance`, saved key `Appearance` = `{ skin, face, hair, outfit }`): the choices are ids in
+`src/shared/Looks.luau`; `src/shared/Dress.luau` puts them on the real character and the portrait alike. The menu sends
+`Appearance.Set(skin, face, hair, outfit)` once, at Begin Journey (2 a second); the server refuses any id not in `Looks`.
+Player attributes `Look_skin`, `Look_face`, `Look_hair`, `Look_outfit`.
+Every player is the same character (owner, 2026-12-22): the game's own R6 rig `StarterPlayer.StarterCharacter`, starting
+from `Looks.DEFAULT`, in the portrait and in the world. A player's Roblox avatar is never shown
+(`StarterPlayer.LoadCharacterAppearance` is false).
+
+Bloodline tab: name, rarity, passive, stats, free rolls left, price, and the real odds of the next roll. A reroll asks
+first, and "Yes" ignores taps for 0.7 s because it sits where Roll was. The names spin, then the server's result lands
+with a border in the rarity's colour, sound and sparks; a tap skips the spin. Server rules: `docs/spec/SYSTEMS.md`
+"Bloodline".
+
+Abuse: the client sends no price, chance or result. A roll names the bloodline the player was looking at, so a repeated or
+late request is dropped. The charge, roll and save change happen in one server step with no yield.
 
 ## Shared moments (2026-12-13)
 
@@ -429,7 +442,7 @@ Gate (2026-12-20): every circuit point lies in `meadows` under the current seeds
 Owner: jackon-jn. Server `src/server/Systems/PlayerData` on ProfileStore (`src/server/Packages`, vendored).
 - Store `PlayerData_<PlaceId>`; Studio uses `PlayerData_Studio_<PlaceId>` (Rojo serves into the live place, so a playtest has its PlaceId). A test copy of the place has its own PlaceId, so it never touches live saves.
 - One top-level key per system, named after it (`Waystones`, `ZoneDiscovery`, `MemoryBook`, ...), registered with `PlayerData.register(key, default)` at require time and written only by that system. The exception is a migration step (below).
-- The key `PlayerData` holds `version`, the schema version (now 2). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
+- The key `PlayerData` holds `version`, the schema version (now 3; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
 - A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates.
 - Release: publish a schema change with "restart servers for updates", so no older server writes an old id back into a new save.
 
@@ -468,7 +481,8 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 - Client `Chronicler`: shows a prose line as ink bleeding in letter by letter at the lower third, and a Fable banner as a gold-edged parchment strip, with pen, page and bell sounds (`Sounds.IDS` `PenScratch`, `PageTurn`, `Bell`). Local triggers: `firstSteps` after the intro, `golemSeen` the first time the golem is within 160 studs.
 - Client `MemoryBook`: opens on **T** (and ButtonY); adds the chapter pages with progress, the shard count and the prophecy page.
 - Client `Objective`: one line under the minimap with the current chapter and its count; **G** (DPadUp, touch button) lays a short golden trail toward the nearest target of the current chapter.
-- Client `Minimap`: top-left brass frame, redrawn at 20 Hz, north up; hold **Z** (DPadRight; tap the map on touch) to grow it 2.5x. **B** (DPadDown, touch button) drops a local sky-beam beacon at the cursor or ahead of the player, also shown on the minimap and the world map. On the player's own island B stays the build toggle.
+- Client `Minimap`: top-left brass frame, redrawn at 20 Hz, north up; hold **Z** (DPadRight; tap the map on touch) to grow it 2.5x. **B** (DPadDown, touch button) drops a local sky-beam beacon at the cursor or ahead of the player, also shown on the minimap and the world map. On the player's own island B stays the build toggle. Waystones not yet attuned are dimmed, mini-boss lairs carry a check once beaten (Memory Book `mini:<id>`), and the stone `WayGuide` suggests is ringed.
+- Client `WayGuide`: within `OpenWorld.GUIDE.range` of an attuned stone, a few warm motes run along the ground toward the nearest waystone not yet attuned in an open region. Local only: no remotes, nothing saved. (`Shared.OpenWorld` also holds the tunables of the rest of the open-world pass, whose systems are not in this repo yet.)
 - Client `Controls`: a small key-hint line by `UserInputService.PreferredInput` (hidden on touch). The touch buttons live with the action they fire: Guide in `Objective` (`Theme.touchRowPosition(2)`), Beacon in `Minimap` (`Theme.touchRowPosition(3)`), each on its own full-screen ScreenGui like `MapButton`.
 - Cheats: there is nothing to send. A client can only change what it draws.
 
@@ -748,11 +762,13 @@ Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, wi
 - **Holding.** The camera eases into the head, the character is hidden locally, and one blocky right hand in the character's arm colour lifts the sheet from below by its bottom-right corner. The sheet covers up to 84% of the width and 74% of the height below Roblox's top bar (88% and 82% on a screen under 500 px high). If a wall is closer than the sheet, the whole rig shrinks toward the eye. No blur.
 - **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
 - **Unroll (map only).** The paper comes up rolled, flattens, then the ink fades in; closing fades the ink and rolls it up. A SurfaceGui cannot bend, so blank strips stand in for the bent paper.
-- **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 hide and come back on close; touch controls, banners and toasts stay.
+- **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 (development buttons too) fade out and fade back on close, or return at once on death (`src/client/HudFade.luau`); touch controls, banners and toasts stay.
 - **Never stuck.** If another system takes the camera or the character is removed, the sheets close at once. Reduced Motion skips the unroll, the trailing and the sway.
 - **Map: moving it.** A drag slides the paper, it glides on after release and stops softly at the edge (`src/shared/MapPan.luau`, checked by `MapPan.spec`). Wheel, pinch, R1/L1 or `=`/`-` zoom. A gamepad cannot slide the map yet.
-- **Map: pins.** A short click or tap on empty paper draws an ink cross there in the current colour; clicking a pin opens its card (colours, Track, Remove). Remotes `MapPins.*` are unchanged. The pointer is a quill.
-- **Map: printed on the paper.** Ink border, compass, scale bar, a line with the controls, and a legend whose rows switch marks on and off; its last row turns to the explored list and the art credit. It starts folded on a phone. The wax seal in the corner closes the map.
+- **Map: pins.** A short click or tap on empty paper draws an ink cross there in the current colour; clicking a pin opens its card (colour, icon, note, Track, Remove). The icons are cross, flag, boss, mine and town (`src/shared/MapPinData.luau`). `MapPins.Edit` (`number` x, `number` z, then only what changes: `number?` colour, `number?` icon, `string?` note; 5 per second) and `MapPins.Remove` (`number` x, `number` z) name a pin by its spot, never by its place in the list. The server checks that the pin exists, the ranges and the length, cuts the note to 24 characters and filters it with TextService. If the filter fails, the old note stays; of two quick notes, the last one wins. The card shows what the server saved. Old saved pins read as a cross without a note, so there is no `SaveMigrations` step. The pointer is a quill.
+- **Map: tracking.** One spot at a time. It pulses on the map, shows on the minimap, and has a marker in the world with its icon, note and distance in metres along the ground, or an arrow at the screen edge when it is out of view. Client only, not saved.
+- **Map: waystone card.** Name, region, distance, the region's motto and share explored, and Fast Travel, which is locked until this player has attuned the stone. The server checks that again (`Waystones.Travel`).
+- **Map: printed on the paper.** Ink border, compass, scale bar, a line with the controls, two zoom buttons, and a legend whose rows switch marks on and off (Underground switches the layer); its last row turns to the explored list and the art credit. It starts folded on a phone. The wax seal in the corner closes the map.
 - **Map: new land.** Unexplored land is blank paper marked "Unwritten". Land found since the map was last open bleeds in as ink a moment after it opens.
 - **Others see it.** The client sends `HeldPaper.Show` with `"WorldMap"`, `"MemoryBook"` or `""`; the server accepts only those three (5 per second) and sets the character attribute `Holding`. Other clients raise that character's right arm and put a parchment sheet with a seal, or the book, in front of it (within 150 studs). It changes no rule of play.
 - **Sounds.** `MapOpen`, `MapClose`, `PaperRustle` while dragging, `PenScratch` for a pin.
