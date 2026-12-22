@@ -58,9 +58,9 @@ GoldenValeConfig.PROPS = {
 GoldenValeConfig.GROVES = {
 	{ x = -905, z = 95, n = 5 },
 	{ x = -960, z = 290, n = 6 },
-	{ x = -1165, z = 170, n = 4 },
+	{ x = -1110, z = 110, n = 4 },
 	{ x = -860, z = -90, n = 5 },
-	{ x = -1130, z = -95, n = 6 },
+	{ x = -1150, z = -35, n = 6 },
 	{ x = -900, z = 430, n = 5 },
 	{ x = -1120, z = 600, n = 6 },
 	{ x = -1420, z = -40, n = 5 },
@@ -75,6 +75,8 @@ GoldenValeConfig.HERO_CLOUDS = {
 	bands = 3, -- long thin streaks low on the horizon
 	distance = 2600, -- studs from the camera
 	drift = 0.12, -- degrees per second round the horizon
+	dayFrom = 6, -- ClockTimes between which they show: the night sky belongs to the stars
+	dayTo = 18.8,
 	hideCover = 0.8, -- storm and night skies (Clouds.Cover at or above this) take them away
 }
 

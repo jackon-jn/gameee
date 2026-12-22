@@ -4,6 +4,7 @@
 -- Clouds layer. Numbers live in GoldenValeConfig (LEAVES, HERO_CLOUDS); the QualityTier attribute scales the leaves down
 -- to none and thins the clouds. Hook for landing and dash effects:
 -- `Breeze.burst(position, amount)` throws up leaves.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -193,7 +194,12 @@ function Breeze.start()
 			return
 		end
 		local layer = Workspace.Terrain:FindFirstChildOfClass("Clouds")
-		local show = layer ~= nil and layer.Cover < HERO.hideCover
+		local clock = Lighting.ClockTime
+		local show = layer ~= nil
+			and layer.Cover < HERO.hideCover
+			and clock > HERO.dayFrom
+			and clock < HERO.dayTo
+			and Workspace:GetAttribute("Weather") ~= "Starfall"
 		if show ~= (sky.Parent ~= nil) then
 			sky.Parent = if show then folder else nil
 		end
@@ -210,10 +216,14 @@ function Breeze.start()
 				+ Vector3.new(math.cos(a) * cloud.reach, cloud.height, math.sin(a) * cloud.reach)
 			local frame = CFrame.lookAt(at, Vector3.new(eye.X, at.Y, eye.Z))
 			for k, puff in cloud.puffs do
-				puff.Color = layer.Color
+				if puff.Color ~= layer.Color then
+					puff.Color = layer.Color
+				end
 				puff.LocalTransparencyModifier = if i <= kept then 0 else 1
-				table.insert(parts, puff)
-				table.insert(frames, frame * cloud.offsets[k])
+				if i <= kept then
+					table.insert(parts, puff)
+					table.insert(frames, frame * cloud.offsets[k])
+				end
 			end
 		end
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

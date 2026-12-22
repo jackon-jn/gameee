@@ -6,9 +6,12 @@
 --   B("GoldenVale", "clear")   -- removes everything it built (the dirt square and roads stay until a terrain rewrite)
 --   B("GoldenVale", "hills")   -- writes the rolling hills into the terrain; then run B("GoldenVale") as a second command
 --   B("GoldenVale", "flat")    -- writes the old flat meadow back; then run B("WorldReground", "apply")
+-- Workspace.Map remembers "flat" (attribute ValeFlat), so a later terrain build keeps it until "hills" runs again.
+-- Run B("GoldenVale") again after WorldGrass or a terrain rewrite: both put the cobbles and grass back.
 -- The second command is needed because a raycast in the call that wrote terrain still sees the old ground.
--- Streaming: keep StreamingEnabled on with Opportunistic out, min 256, target 1200. Everything here streams Atomic with
--- a SLIM far mesh, except the windmills, pillars and arch, which are Persistent: they are the skyline that guides players.
+-- Streaming: keep StreamingEnabled on with Opportunistic out, min 256, target 1200. Everything here streams Atomic,
+-- except the windmills, pillars and arch, which are Persistent: they are the skyline that guides players. Models that
+-- neither move nor hold a night window get a SLIM far mesh (a NightGlow part would keep its model out of SLIM).
 local V3 = Vector3.new
 local M = Enum.Material
 local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, whose photo is orange: reads as grey rock with a breath of violet
@@ -19,8 +22,13 @@ local TILE = Color3.fromRGB(206, 158, 128)
 local DOOR = Color3.fromRGB(178, 112, 62)
 local PLASTER = Color3.fromRGB(240, 226, 196)
 local SEED = 20261222
+local HUB_EDGE = -560 -- the hub keeps its own paving east of this x
 
 return function(Kit: any, mode: string?): string
+	assert(
+		mode == nil or mode == "clear" or mode == "hills" or mode == "flat",
+		"GoldenVale: no mode | clear | hills | flat"
+	) -- before anything is cleared
 	local V = Kit.shared("GoldenValeConfig")
 	local Glow = Kit.shared("GlowConfig")
 	local HALF = Kit.shared("WorldLayout").HALF
@@ -39,7 +47,7 @@ return function(Kit: any, mode: string?): string
 
 	if mode == "hills" or mode == "flat" then
 		local marked = (require :: any)(builders.WorldReground)(Kit, "mark", x0, z0, x1, z1)
-		Kit.valeLift = mode == "hills" -- WorldHeight reads it from this same Kit
+		workspace:FindFirstChild("Map"):SetAttribute("ValeFlat", if mode == "flat" then true else nil) -- WorldHeight reads it
 		local wrote = (require :: any)(builders.WorldTerrain)(
 			Kit,
 			"rows",
@@ -58,7 +66,6 @@ return function(Kit: any, mode: string?): string
 	if mode == "clear" then
 		return "cleared"
 	end
-	assert(mode == nil, "GoldenVale: no mode | clear | hills | flat")
 	local settled = (require :: any)(builders.WorldReground)(Kit, "apply")
 
 	local H = (require :: any)(builders.WorldHeight)(Kit)
@@ -83,9 +90,12 @@ return function(Kit: any, mode: string?): string
 	local function stream(m: Model, persistent: boolean, slim: boolean)
 		m.ModelStreamingMode = if persistent then Enum.ModelStreamingMode.Persistent else Enum.ModelStreamingMode.Atomic
 		if slim then
-			pcall(function()
+			local ok, why = pcall(function()
 				m.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
 			end)
+			if not ok then
+				warn(`GoldenVale: no SLIM for {m.Name}: {why}`)
+			end
 		end
 	end
 
@@ -278,7 +288,19 @@ return function(Kit: any, mode: string?): string
 			box("Door", 1, 4.6, 4.6, CFrame.new(0, 7.9, 11.55) * CFrame.Angles(0, math.pi / 2, 0), "HGlass", false)
 		top.Shape = Enum.PartType.Cylinder
 		lit(top)
-		stream(body, true, true)
+		stream(body, true, false)
+		-- a photo spot on the grass in front of the door: a reason to walk up, and the best view of the vale
+		local front = origin * V3(0, 0, 24 * k)
+		local pad = Kit.part(
+			body,
+			"PhotoSpot",
+			V3(6, 0.3, 6),
+			CFrame.new(front.X, ground(front.X, front.Z) + 0.1, front.Z),
+			"HStone",
+			false
+		)
+		stone(pad)
+		Kit.tag(pad, "PhotoSpot", { Label = "The Golden Vale" })
 
 		-- the sails are their own model: SLIM skips anything that moves. Its pivot's up axis is the axle, so `Spin` turns it.
 		local sails = Kit.model(parent, "WindmillSails")
@@ -316,7 +338,7 @@ return function(Kit: any, mode: string?): string
 		stream(sails, true, false)
 		for _, p in sails:GetChildren() do
 			if p:IsA("BasePart") then
-				p.CastShadow = p.Name == "Cloth"
+				p.CastShadow = false -- a turning caster redraws the shadow map every frame
 			end
 		end
 	end
@@ -324,6 +346,24 @@ return function(Kit: any, mode: string?): string
 	for _, s in V.WINDMILLS do
 		windmill(mills, s.x, s.z, s.scale)
 	end
+	-- the near windmill joins the hub's vista: a gold pillar and a minimap mark once the Meadowgate stone is unlocked
+	local near = V.WINDMILLS[1]
+	local vista = Kit.model(mills, "Vista")
+	vista.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local mark = Kit.part(
+		vista,
+		"OldWindmill",
+		V3(4, 4, 4),
+		CFrame.new(near.x, ground(near.x, near.z) + 40, near.z),
+		"HStone",
+		false
+	)
+	mark.Transparency, mark.CanQuery, mark.CanTouch = 1, false, false
+	Kit.tag(mark, "VistaLandmark", {
+		RevealBy = "Meadowgate",
+		Label = "The Old Windmill",
+		Hint = "West road, over the golden meadow",
+	})
 
 	-- the village: closed half-timbered houses, plaster over a stone ground floor
 	local village = Kit.folder(area, "Village")
@@ -373,14 +413,14 @@ return function(Kit: any, mode: string?): string
 		local doorZ = if h.door > 0 then z1 else z0
 		Kit.part(m, "DoorFrame", V3(7, 9.5, 1), CFrame.new(cx, y + 4.7, doorZ), "HTimber", false)
 		wood(Kit.part(m, "Door", V3(5.2, 8.4, 1.4), CFrame.new(cx, y + 4.2, doorZ), "HTimber", false))
-		stream(m, false, true)
+		stream(m, false, false)
 	end
 
-	-- the vale's roads are warm packed earth: their cobbles turn to Ground, chunk by chunk
+	-- the vale's roads are warm packed earth from the hub's edge out: their cobbles turn to Ground, chunk by chunk
 	for cx = chunk(x0), chunk(x1) do
 		for cz = chunk(z0), chunk(z1) do
 			local x, z = (cx - 1) * 256 - HALF, (cz - 1) * 256 - HALF
-			local region = Region3.new(V3(x, -64, z), V3(x + 256, 448, z + 256))
+			local region = Region3.new(V3(x, -64, z), V3(math.min(x + 256, HUB_EDGE), 448, z + 256))
 			workspace.Terrain:ReplaceMaterial(region, 4, M.Cobblestone, M.Ground)
 			task.wait()
 		end
@@ -406,6 +446,17 @@ return function(Kit: any, mode: string?): string
 
 	-- round clumped trees, never on a road, a pad or a steep bank
 	local groves = Kit.folder(area, "Groves")
+	local others = OverlapParams.new()
+	others.FilterType = Enum.RaycastFilterType.Exclude
+	others.FilterDescendantsInstances = { workspace.Terrain, area }
+	local function taken(at: Vector2): boolean -- something the open world already planted or built here
+		for _, p in workspace:GetPartBoundsInRadius(V3(at.X, ground(at.X, at.Y) + 8, at.Y), 9, others) do
+			if p.Transparency < 1 then
+				return true
+			end
+		end
+		return false
+	end
 	local trees = 0
 	for i, g in V.GROVES do
 		local grove = Kit.model(groves, `Grove{i}`)
@@ -420,7 +471,7 @@ return function(Kit: any, mode: string?): string
 			for _, s in spots do
 				free = free and (s - at).Magnitude > 19
 			end
-			if free then
+			if free and not taken(at) then
 				table.insert(spots, at)
 			end
 		end
@@ -434,6 +485,7 @@ return function(Kit: any, mode: string?): string
 				if string.find(n, "lea") or string.find(n, "canopy") or string.find(n, "foliage") then
 					-- plain Grass is matte; the canopy photo variant turns these round clumps dark and glossy
 					p.Material, p.MaterialVariant = M.Grass, ""
+					p.CastShadow = n ~= "leafdark" -- the inner clumps: their shadow falls inside the outer ones'
 					p.Color = if n == "leafdark" then LEAF_SHADE else leaf:Lerp(LEAF[1], rng:NextNumber(0, 0.5))
 				end
 			end)
@@ -446,6 +498,9 @@ return function(Kit: any, mode: string?): string
 	for _, d in area:GetDescendants() do
 		if d:IsA("BasePart") then
 			parts += 1
+			if d.Material == M.WoodPlanks and not d.CanCollide and math.min(d.Size.X, d.Size.Y, d.Size.Z) < 1.6 then
+				d.CastShadow = false -- thin trim on a wall that already casts
+			end
 		end
 	end
 	return `{settled}; {#V.PILLARS} pillars, 1 arch, {#V.WINDMILLS} windmills, {#V.HOUSES} houses, {#V.PROPS} props, {trees} trees, {parts} parts`

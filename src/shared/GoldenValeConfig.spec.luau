@@ -43,6 +43,7 @@ return function()
 	for _, mill in V.WINDMILLS do
 		assert(lift(mill.x, mill.z) > 17, `the windmill at {mill.x}, {mill.z} stands on a hill`)
 	end
-	assert(V.ARCH.half * 2 - V.ARCH.rock >= 50, "the arch leaves the road and a rider room")
+	-- the foot rocks are the biggest: 1.35 times `rock`, up to 8% more (GoldenVale.luau)
+	assert(V.ARCH.half * 2 - V.ARCH.rock * 1.35 * 1.08 >= 40, "the arch leaves the 20-stud road and a rider room")
 	assert(#V.WINDMILLS > 0 and V.LEAVES.runRate + V.LEAVES.rate <= 40, "leaf rate stays light")
 end

@@ -28,7 +28,7 @@ LightingPresetConfig.GOLDEN = {
 		saturation = 0.28, -- on top of VisualDirection.GRADE_SATURATION (-0.12): 0.16 on screen, lush, not neon
 		tint = Color3.fromRGB(255, 240, 216),
 	},
-	sunRays = { intensity = 0.3 },
+	sunRays = { intensity = 0.2 },
 	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
 	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
 }

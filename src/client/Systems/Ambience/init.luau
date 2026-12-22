@@ -542,6 +542,9 @@ function Ambience.start()
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
+		-- the clear foreground belongs to thin daytime haze; thick fog (night, storm, lairs) starts at the camera
+		local air = atmosphere :: any -- luau-lsp's API dump has no StartDistance yet
+		air.StartDistance = VisualDirection.HAZE_START * math.clamp((0.4 - look.density) / 0.12, 0, 1)
 		atmosphere.Color = look.atmoColor
 		Skyline.update(camera.CFrame.Position, look.outdoor)
 		atmosphere.Decay = look.decay

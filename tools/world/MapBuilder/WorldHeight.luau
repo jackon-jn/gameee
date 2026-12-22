@@ -74,6 +74,8 @@ return function(Kit: any): any
 	local W = Kit.shared("WorldLayout")
 	local HL = Kit.shared("HubLayout")
 	local Vale = Kit.shared("GoldenValeConfig")
+	local map = workspace:FindFirstChild("Map")
+	local valeFlat = map ~= nil and map:GetAttribute("ValeFlat") == true -- set by GoldenVale "flat"
 	local Frontier = Kit.shared("Frontier")
 	local H: any = { WATER = 1, LAVA = 2 }
 	-- surface kinds
@@ -635,7 +637,7 @@ return function(Kit: any): any
 		if surf == 0 and H.forest(x, z) > 0.5 then
 			surf = H.S_FOREST
 		end
-		if Kit.valeLift ~= false then -- GoldenVale "reset" turns the hills off
+		if not valeFlat then
 			h += Vale.lift(x, z, W)
 		end
 		return h, liq, liqKind, surf
