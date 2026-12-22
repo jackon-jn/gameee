@@ -537,7 +537,7 @@ function Ambience.start()
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
-		-- above the clouds the height decides (unchanged below them); the ground's weather stays on the ground
+		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
 		look = CloudAtmosphereController.step(look, camPos)
 		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
 

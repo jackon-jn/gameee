@@ -19,6 +19,12 @@ return function()
 	local m2, a2, s2 = C.weights(C.SPACE_FULL_Y)
 	assert(m2 == 0 and a2 == 1 and s2 == 1, "space is not reached")
 
+	-- the cloud floor lies over every peak and under the islands, and shows only from above
+	local floor = C.FLOOR
+	assert(floor.y > 2400 and floor.y < IslandCatalog.SLOT.y - 500, "the cloud floor touches land")
+	assert(floor.from > floor.y + 100, "the cloud floor shows from inside it")
+	assert(C.floorShare(2500) == 0 and C.floorShare(IslandCatalog.SLOT.y) == 1, "cloud floor heights")
+
 	-- no jumps on the way up
 	local lm, la, ls = 0, 0, 0
 	for y = 4000, 10000, 10 do
@@ -36,4 +42,9 @@ return function()
 	assert(C.crossing(base - 30, 40000, 0.1) == nil, "a teleport is quiet")
 	assert(C.crossing(100, 200, 0.1) == nil, "a jump on the ground is quiet")
 	assert(C.strength(0) == 0.35 and C.strength(9999) == 1, "strength range")
+
+	assert(C.heroShare(12, 0.58) == 1 and C.heroShare(16.5, 0.6) == 1, "no painted clouds by day")
+	assert(C.heroShare(0, 0.5) == 0 and C.heroShare(22, 0.5) == 0, "painted clouds at night")
+	assert(C.heroShare(12, 0.95) == 0, "painted clouds in a storm")
+	assert(C.heroGlow(12) > C.heroGlow(16.5), "clouds are brighter at noon")
 end

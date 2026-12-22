@@ -123,4 +123,4 @@ Engine terrain grass is the default: it waves with the wind, needs no parts, and
 
 ## Sky by height
 
-Clouds are sculpted meshes, not realistic volume: white tops, periwinkle (176, 188, 232) undersides, a flat base, no texture. `B("SkyClouds")` builds the four shapes. Heights, counts and sizes are in `CloudAtmosphereConfig`; the looks above the clouds are in `CloudAtmosphereController/Looks.luau`. See "Sky by height" in `docs/MVP-SPEC.md`.
+Clouds are painted, not realistic volume: white tops, periwinkle (176, 188, 232) undersides, a flat base. From the ground they are flat images (`tools/make_sky_textures.py`, 1024x512, transparent); from above they are untextured meshes (`B("SkyClouds")` builds the four shapes). Heights, counts and sizes are in `CloudAtmosphereConfig`; the looks above the clouds are in `CloudAtmosphereController/Looks.luau`. See "Sky by height" in `docs/MVP-SPEC.md`.

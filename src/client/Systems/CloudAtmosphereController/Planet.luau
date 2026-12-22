@@ -9,7 +9,8 @@ local Config = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Cumulus = require(script.Parent.Cumulus)
 
 local P = Config.PLANET
-local TOP = Config.CLOUD_TOP_Y - 60 -- the standing cumulus reach over the cloud line
+-- as high as the whiteout is still full: the globe comes and goes unseen, and its flat facets never cut the view
+local TOP = Config.CLOUD_TOP_Y - Config.EDGE
 local CENTRE = Vector3.new(0, TOP - P.radius, 0)
 local SHEET = 8000 -- width of one painted cloud sheet
 local PLATE = 2000 -- a part's largest useful size; a mesh scales it up, and culling still sees a large part
@@ -26,6 +27,8 @@ local ringMesh: SpecialMesh? = nil
 local ringDecal: Decal? = nil
 local aurora: BasePart? = nil
 local seaMix = -1
+local floor: Folder? = nil
+local floorMix = -1
 
 local function part(name: string, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -68,12 +71,15 @@ local function buildAurora(parent: Instance): BasePart
 		high.Position = foot + Vector3.new(0, 1500 + 500 * math.sin(i * 1.7), 0)
 		low.Parent, high.Parent = holder, holder
 		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = low, high
-		beam.Width0, beam.Width1 = span * 1.2, span * 1.35
+		beam.Attachment0, beam.Attachment1 = high, low -- the image's top is drawn at Attachment0
+		beam.Width0, beam.Width1 = span * 2.7, span * 2.4 -- the texture's sides are clear: neighbours overlap
 		beam.FaceCamera = true
 		beam.Segments = 6
 		beam.LightEmission, beam.LightInfluence = 1, 0
-		beam.Color = ColorSequence.new(Color3.fromRGB(80, 255, 170), Color3.fromRGB(130, 90, 255))
+		beam.Texture = Config.TEXTURES.aurora
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureSpeed = 0 -- it scrolls by default
+		beam.Color = ColorSequence.new(Color3.fromRGB(130, 90, 255), Color3.fromRGB(80, 255, 170))
 		beam.Parent = holder
 	end
 	return holder
@@ -83,10 +89,10 @@ local function build(low: boolean): Folder
 	local made = Instance.new("Folder")
 	made.Name = "HighSky"
 	-- the engine draws a ball mesh with few sides: copies turned against each other round off its outline
-	for i = 0, 3 do
+	for i = 1, 9 do
 		local ball = part("Globe", made)
 		ball.Size = Vector3.one * 1000
-		ball.CFrame = CFrame.new(CENTRE) * CFrame.Angles(0, math.rad(i * 4.5), 0)
+		ball.CFrame = CFrame.new(CENTRE) * CFrame.Angles(math.rad(i * 5.3), math.rad(i * 37), math.rad(i * 8.7))
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Scale = Vector3.one * P.radius * 2 / 1000
@@ -125,10 +131,53 @@ local function build(low: boolean): Folder
 	return made
 end
 
--- `over`: the eye is above the middle of the clouds. `space` 0 to 1.
-function Planet.update(eye: Vector3, over: boolean, space: number, low: boolean)
+-- The cloud floor between the land and the cloud layer, while the eye is over it and still under the whiteout.
+function Planet.floor(y: number, over: boolean)
+	local share = if over then 0 else Config.floorShare(y)
+	if share == floorMix then
+		return
+	end
+	floorMix = share
+	if share == 0 then
+		if floor then
+			floor.Parent = nil
+		end
+		return
+	end
+	local home = floor
+	if not home then
+		local made = Instance.new("Folder")
+		made.Name = "CloudFloor"
+		local F = Config.FLOOR
+		local base = part("Base", made)
+		base.Size = Vector3.new(PLATE, 1, PLATE)
+		base.Position = Vector3.new(0, F.y - 20, 0)
+		base.Color = SEA_DAY
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Brick
+		mesh.Scale = Vector3.new(F.base / PLATE, 1, F.base / PLATE)
+		mesh.Parent = base
+		for i = 0, 8 do
+			local sheet = plate("CloudSheet", made, Config.TEXTURES.planetClouds, F.sheet)
+			-- each a little higher than the last, so overlapping sheets never flicker
+			sheet.CFrame = CFrame.new((i % 3 - 1) * F.step, F.y + i * 8, (i // 3 - 1) * F.step)
+				* CFrame.Angles(0, i * 1.9, 0)
+		end
+		floor = made
+		home = made
+	end
+	for _, item in (home :: Folder):GetDescendants() do
+		if item:IsA("Decal") or item.Name == "Base" then
+			(item :: any).Transparency = 1 - share
+		end
+	end
+	(home :: Folder).Parent = Workspace
+end
+
+-- `space` 0 to 1.
+function Planet.update(eye: Vector3, space: number, low: boolean)
 	local home = folder
-	if not over then
+	if eye.Y <= TOP then
 		if home and home.Parent then
 			home.Parent = nil
 		end
@@ -172,12 +221,9 @@ function Planet.update(eye: Vector3, over: boolean, space: number, low: boolean)
 			if beam:IsA("Beam") then
 				beam.Enabled = show
 				if show then
-					local clear = 1 - space * (0.42 + 0.2 * math.sin(os.clock() * 0.6 + i * 0.35))
-					beam.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.15, clear),
-						NumberSequenceKeypoint.new(1, 1),
-					})
+					local clear = 1 - space * (0.65 + 0.2 * math.sin(os.clock() * 0.6 + i * 0.35))
+					-- one value: a beam this large is not drawn when the sequence ends at 1, so the texture fades it
+					beam.Transparency = NumberSequence.new(clear)
 				end
 			end
 		end

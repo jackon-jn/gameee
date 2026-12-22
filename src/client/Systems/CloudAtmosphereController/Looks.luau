@@ -1,5 +1,5 @@
 --!strict
--- The three looks above the ground (visual-only numbers): inside the clouds, over them and in space. The first two are
+-- The looks above the ground (visual-only numbers): inside the clouds, over them and in space. The first two are
 -- the hour's own look with some fields replaced, so noon, gold and night stay different; space is the same at any hour.
 local Palettes = require(script.Parent.Parent.Ambience.Palettes)
 
@@ -12,7 +12,7 @@ local function c(r: number, g: number, b: number): Color3
 end
 
 -- 1 by day, 0 by night, sloped over the hours round sunrise and sunset.
-local function daylight(clock: number): number
+function Looks.daylight(clock: number): number
 	return math.clamp((clock - 5.2) / 1.2, 0, 1) * math.clamp((19.2 - clock) / 1.2, 0, 1)
 end
 
@@ -28,7 +28,7 @@ local SPACE: Look = {
 	glare = 0,
 	tint = c(255, 255, 255),
 	saturation = 0.12,
-	contrast = 0.08,
+	contrast = 0.16, -- pulls the star sky's deep blue down to near-black
 	cover = 0,
 	cloudDensity = 0,
 	cloudColor = c(255, 255, 255),
@@ -37,7 +37,7 @@ local SPACE: Look = {
 }
 
 function Looks.at(look: Look, clock: number, mist: number, above: number, space: number): Look
-	local day = daylight(clock)
+	local day = Looks.daylight(clock)
 	if above > 0 then
 		local over = table.clone(look)
 		over.ambient = c(46, 52, 84):Lerp(c(122, 122, 150), day)
@@ -45,8 +45,8 @@ function Looks.at(look: Look, clock: number, mist: number, above: number, space:
 		over.exposure = 0
 		over.brightness = 0.8 + 1.8 * day -- a storm stays under the clouds
 		over.contrast = 0.08
-		over.density = 0.3
-		over.haze = 0.4
+		over.density = 0 -- any haze turns the cloud sea navy and cuts the starry sky off at the horizon
+		over.haze = 0
 		over.glare = 0.2 * day
 		over.atmoColor = c(30, 44, 96):Lerp(c(108, 156, 232), day)
 		over.decay = c(18, 26, 66):Lerp(c(66, 104, 200), day)
@@ -60,14 +60,12 @@ function Looks.at(look: Look, clock: number, mist: number, above: number, space:
 		look = Palettes.lerp(look, SPACE, space)
 	end
 	if mist > 0 then
+		-- the white itself is Whiteout's: the engine's haze takes its colour from the Sky, so it would turn black there
 		local fog = table.clone(look)
-		local colour = c(52, 60, 88):Lerp(c(236, 232, 232), day)
-		fog.density = 0.86
-		fog.haze = 2.5
+		fog.density = 0
+		fog.haze = 0
 		fog.glare = 0
-		fog.atmoColor = colour
-		fog.decay = colour
-		fog.rays = 0.02
+		fog.rays = 0
 		fog.cover = 0
 		fog.motes = 0
 		look = Palettes.lerp(look, fog, mist)

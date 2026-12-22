@@ -1,13 +1,14 @@
 --!strict
--- The sky by height, client only: painterly cumulus round the horizon at ground level, a whiteout inside the cloud
+-- The sky by height, client only: painted cumulus round the horizon at ground level, a whiteout inside the cloud
 -- layer, a sunlit cloud sea above it and black, starry space over a curved planet. Ambience stays the only writer of
--- Lighting: it passes its finished look through `step`, which returns it untouched below the clouds, so the day and
--- night cycle is simply still there on the way down. Heights and counts live in shared/CloudAtmosphereConfig.
+-- Lighting: it passes its finished look through `step`, which below the clouds only thins the engine's cloud cover, so
+-- the day and night cycle is simply still there on the way down. Heights and counts: shared/CloudAtmosphereConfig.
 --
 -- Trigger the breach effect from any client system (a flight skill, a finisher, the Tower's climb):
 --   CloudAtmosphereController.breach(position, velocity)        -- strength follows the speed
 --   CloudAtmosphereController.breach(position, velocity, 0.6)   -- or a fixed 0 to 1
 -- Players who cross the layer's edges fast enough trigger it by themselves.
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,7 @@ local Breach = require(script.Breach)
 local Cumulus = require(script.Cumulus)
 local Looks = require(script.Looks)
 local Planet = require(script.Planet)
+local Whiteout = require(script.Whiteout)
 
 local STEP = 0.1 -- seconds between looks at the player's height
 
@@ -43,6 +45,20 @@ local function makeStars(day: Sky): Sky
 	return stars
 end
 
+-- The Book Tower's cloud glows (Neon) so it reads through the ground's haze. In the clear air above it would burn out
+-- to flat white, so there it is lit by the sun like the other clouds. Only on this client.
+local function lightCrown(sunlit: boolean)
+	for _, model in CollectionService:GetTagged("Skyline") do
+		if model:GetAttribute("SkylineFloating") then
+			for _, puff in model:GetDescendants() do
+				if puff:IsA("BasePart") then
+					puff.Material = if sunlit then Enum.Material.SmoothPlastic else Enum.Material.Neon
+				end
+			end
+		end
+	end
+end
+
 -- Swaps the Sky object inside the whiteout, where nobody can see it happen.
 local function showStars(on: boolean)
 	if on == starry then
@@ -54,6 +70,7 @@ local function showStars(on: boolean)
 	end
 	local stars = starSky or makeStars(day)
 	daySky, starSky, starry = day, stars, on
+	lightCrown(on)
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
 	if on then
 		day.Parent = nil
@@ -75,14 +92,18 @@ end
 function Controller.step(look: Palettes.Look, eye: Vector3): Palettes.Look
 	local mist, above, space = Config.weights(eye.Y)
 	local low = Players.LocalPlayer:GetAttribute("QualityTier") == "Performance"
-	Cumulus.update(eye, look, mist < 0.95 and above == 0, low) -- they go once the whiteout hides them
+	local painted = Cumulus.update(eye, look, mist, eye.Y < Config.middle())
+	look.cover *= 1 - (1 - Config.HERO_CLOUDS.thin) * painted
 	local over = eye.Y > Config.middle()
 	showStars(over)
-	Planet.update(eye, over, space, low)
+	Planet.floor(eye.Y, over)
+	Planet.update(eye, space, low)
+	local clock = Lighting.ClockTime
+	Whiteout.update(mist, Looks.daylight(clock), Config.lowSun(clock))
 	if mist == 0 and above == 0 then
 		return look
 	end
-	return Looks.at(look, Lighting.ClockTime, mist, above, space)
+	return Looks.at(look, clock, mist, above, space)
 end
 
 -- Clouds part round `position` along `velocity`. `amount` 0 to 1; left out, it follows the speed.

@@ -12,27 +12,43 @@ Config.EDGE = 150 -- soft half-width of the cloud layer's two edges (needs TOP -
 
 -- Own images, drawn by tools/make_sky_textures.py.
 Config.TEXTURES = {
-	stars = "rbxassetid://102584319985308", -- the same image on all six Sky faces
+	stars = "rbxassetid://98802922017157", -- the same image on all six Sky faces
 	planetClouds = "rbxassetid://116624366766179",
 	horizonRing = "rbxassetid://122858438222989",
+	aurora = "rbxassetid://107611067584255",
+	cumulus = { "rbxassetid://97722432914460", "rbxassetid://105020961132180", "rbxassetid://79070123312606" },
 }
 
 -- The ring of cumulus round the horizon at ground level (the painterly default clouds).
 Config.HERO_CLOUDS = {
 	enabled = true, -- off: only the engine's Clouds layer
-	count = 14,
-	near = 1700, -- studs from the camera
-	far = 3000,
-	low = 420, -- height of the bases over the camera
-	high = 900,
-	size = Vector2.new(520, 1050), -- width, smallest and largest
-	drift = 0.12, -- degrees per second round the horizon
-	dayFrom = 6, -- ClockTimes between which they show: the night sky belongs to the stars
-	dayTo = 18.8,
+	count = 18,
+	near = 3800, -- studs from the camera: behind the mountains and landmarks
+	far = 5600,
+	low = 600, -- height of the middles over the camera
+	high = 1700,
+	size = Vector2.new(1500, 3000), -- width, smallest and largest
+	drift = 0.05, -- degrees per second round the horizon
+	dayFrom = 5.8, -- ClockTimes between which they show: the night sky belongs to the stars
+	dayTo = 19,
+	dusk = 0.6, -- hours they take to fade in and out
 	hideCover = 0.8, -- storm and night skies (Clouds.Cover at or above this) take them away
+	thin = 0.72, -- the engine's own Clouds.Cover times this while they show, so the painted ones lead
+	glowNoon = 1.65, -- brightness of the image: upright planes catch little light from a high sun
+	glowLow = 1.15, -- and with the sun low
 }
 
 -- What lies under the player above the clouds.
+-- The cloud floor a climber sees below them: it hides ground that has not streamed in and the sea's far edge.
+Config.FLOOR = {
+	y = 3000,
+	from = 3150, -- the eye's height where it starts to show
+	full = 3700,
+	base = 60000, -- width of the plain layer under the painted sheets
+	sheet = 10000, -- width of one painted sheet, 3 x 3 of them
+	step = 8000, -- between sheet centres
+}
+
 Config.PLANET = {
 	radius = 30000, -- smaller curves more
 	clouds = 60, -- cumulus standing on the cloud sea
@@ -61,6 +77,24 @@ local function smooth(a: number, b: number, v: number): number
 	return t * t * (3 - 2 * t)
 end
 
+-- How much of the painted clouds shows at this hour under this much engine cloud, 0 to 1.
+function Config.heroShare(clock: number, cover: number): number
+	local H = Config.HERO_CLOUDS
+	return smooth(H.dayFrom, H.dayFrom + H.dusk, clock)
+		* (1 - smooth(H.dayTo - H.dusk, H.dayTo, clock))
+		* (1 - smooth(H.hideCover - 0.1, H.hideCover, cover))
+end
+
+-- 0 with the sun high, 1 with it low (and at night).
+function Config.lowSun(clock: number): number
+	return 1 - smooth(7, 9.5, clock) * (1 - smooth(14, 16.2, clock))
+end
+
+function Config.heroGlow(clock: number): number
+	local H = Config.HERO_CLOUDS
+	return H.glowNoon + (H.glowLow - H.glowNoon) * Config.lowSun(clock)
+end
+
 function Config.middle(): number
 	return (Config.CLOUD_BASE_Y + Config.CLOUD_TOP_Y) / 2
 end
@@ -72,6 +106,11 @@ function Config.weights(y: number): (number, number, number)
 	return smooth(base - edge, base + edge, y) * (1 - smooth(top - edge, top + edge, y)),
 		smooth(Config.middle(), top + edge, y),
 		smooth(Config.SPACE_START_Y, Config.SPACE_FULL_Y, y)
+end
+
+-- 0 to 1: how much of the cloud floor shows from height `y`.
+function Config.floorShare(y: number): number
+	return smooth(Config.FLOOR.from, Config.FLOOR.full, y)
 end
 
 -- How much of the ground's own weather (rain, motes, realm effects) is left at `y`: 1 on the ground, 0 mid-cloud.
