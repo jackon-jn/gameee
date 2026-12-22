@@ -17,6 +17,9 @@ type Template = { pieces: { MeshPart }, meshes: { EditableMesh }, copies: { Inst
 local built: { [string]: Template } = {}
 local building: { [string]: boolean } = {}
 local blocked = false
+local unfinished: { EditableMesh } = {} -- made for a weapon that is not complete yet; freed if it fails
+-- Set by Spirits: lets go of a spirit nobody uses now, true if there was one.
+WeaponModels.spare = nil :: (() -> boolean)?
 
 local function read(id: string): (Vector3?, Vector3?, string?)
 	local module = script:FindFirstChild(id)
@@ -40,6 +43,7 @@ end
 local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, EditableMesh)
 	local points, faces = buffer.readu16(bytes, 0), buffer.readu16(bytes, 2)
 	local mesh = AssetService:CreateEditableMesh()
+	table.insert(unfinished, mesh)
 	local vertices: { number } = table.create(points)
 	local normals: { number } = table.create(points)
 	local colors: { number } = table.create(points)
@@ -73,6 +77,7 @@ local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, Edi
 	end
 	-- a fixed-size copy costs the memory budget far less than the growable one
 	local fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
+	table.insert(unfinished, fixed)
 	mesh:Destroy()
 	local part = AssetService:CreateMeshPartAsync(
 		Content.fromObject(fixed),
@@ -135,6 +140,19 @@ local function make(id: string): Template?
 	return template
 end
 
+-- make(), but a failure half way leaves no mesh behind (they would keep the memory full).
+local function attempt(id: string): (boolean, any)
+	table.clear(unfinished)
+	local ok, result = pcall(make, id)
+	if not ok then
+		for _, mesh in unfinished do
+			mesh:Destroy()
+		end
+	end
+	table.clear(unfinished)
+	return ok, result
+end
+
 -- Whether `id` can be shown right now without waiting.
 function WeaponModels.ready(id: string): boolean
 	return built[id] ~= nil
@@ -142,7 +160,7 @@ end
 
 -- Builds a weapon once. Yields. False when there is no such model or the mesh API is not allowed here.
 function WeaponModels.load(id: string): boolean
-	while building[id] do
+	while next(building) do -- one at a time, so two never fill the memory together
 		task.wait()
 	end
 	if built[id] or blocked then
@@ -150,10 +168,10 @@ function WeaponModels.load(id: string): boolean
 	end
 	building[id] = true
 	trim(id, MAX_KEPT - 1)
-	local ok, result = pcall(make, id)
-	while not ok and trim(id, 0) do -- out of mesh memory: make room and try again
-		task.wait()
-		ok, result = pcall(make, id)
+	local ok, result = attempt(id)
+	while not ok and (trim(id, 0) or (WeaponModels.spare and WeaponModels.spare())) do
+		task.wait() -- out of mesh memory: made room, try again
+		ok, result = attempt(id)
 	end
 	building[id] = nil
 	if not ok then

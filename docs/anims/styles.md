@@ -10,6 +10,10 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 - Every slash ends in a point. The enemy stays visible: upright slashes are at most 8 studs in radius, others 10, and none opens behind the wielder.
 - The screen flash belongs to the tier 10 finisher only.
 
+## Remade weapons
+
+Six weapons are remade so far: `doji`, `dyrnwyn`, `yuki`, `vasilisa`, `noon` and `baize`. They have no painted pictures or patterns in their attacks. Each has one main idea of its own (`WeaponPowers.IDEA`; the spec fails when two weapons share one), drawn in `WeaponFx/Shows.luau`, or in `WeaponFx/Powers.luau` for `doji`. Glowing 3D creatures (`WeaponFx/Spirits.luau`) belong to tiers 9 and 10 only. The dark world belongs to `doji`. The other weapons still use the older painted slashes until they are remade.
+
 ## Types
 
 | Type | How it fights | Put away |
@@ -98,22 +102,22 @@ Six recipe trees, 73 weapons. The first ends in Samjogo, the second in Pangu, th
 | Arash's Border Bow (`arash`) | Bow | 2 | quick, shot, quick | True Border | Dawn to Noon (7, wave) | The mountains his arrow flew over |
 | Kamaitachi (`kama`) | Scythe | 4 | hook, reapBack, reap, harvest | Third Weasel's Salve | Three on One Wind (6, chain) | Three sickle weasels riding the wind |
 | Xingtian's Defiance (`xingtian`) | Axe | 5 | hew, chop, hewBack, fell | Headless Stand, Old Grudge | War Dance (8, ring) | The headless giant, eyes on his breast |
-| Bai Ze Codex (`baize`) | Book | 5 | lift, point, wave, point, prophecy | Named Spirit, Known Weakness | Nine Eyes Open (9, rain) | The nine eyes of the beast that knows every spirit |
+| Bai Ze Codex (`baize`) | Book | 5 | lift, point, wave, point, prophecy | Named Spirit, Known Weakness | Loose Pages (8, back) | The pages of the book of spirits fly out as 3D blades and cut again on the way back |
 | Scylla's Hounds (`scylla`) | Daggers | 6 | right, left, scissor, fangs, rush, pounce | Salt Wound, Sailor's Toll | One for Each Head (12, chain) | The hounds at Scylla's waist |
 | The Dagda's Club (`dagda`) | Warhammer | 7 | golf, swing, whirl, golf, thunder | Killing End, Cauldron's Fill | Nine Fall, One Rises (7, ring) | One end kills, the other brings back to life |
 | Gae Bulg (`gae`) | Spear | 8 | jab, whirl, peck, jab, whirl, impale | Barbed Wound, Last Barb | Thirty Barbs (9, pull) | The barbs that open inside the wound |
 | Gram, the Reforged (`gram`) | Greatsword | 9 | heave, cleave, crush, tide, heave, moonfall | Dragon-Blood Skin, Fafnir's Heart, Twice Forged | Dragon Furrow (8, wave) | The dragon Fafnir |
 | Pangu, Splitter of Heaven and Earth (`pangu`) | Axe | 10 | hew, hewBack, reel, split, sunder | Weight of Earth, Rising Sky, First Light | Heaven and Earth Part (10, cuts) | Stars above, mountains below, one seam between |
-| Dyrnwyn (`dyrnwyn`) | Sword | 1 | level, back, over | Worthy Hand | Hilt to Point (8, wave) | The blade that burns from hilt to point in a worthy hand |
+| Copper Sword (`dyrnwyn`) | Sword | 1 | level, back, over | Honest Edge | Full Weight (8, wave) | None: a plain first sword, one heavy cut |
 | Stymphalian Bow (`stymph`) | Bow | 2 | shot, quick, twin | Bronze Feather | Birds of the Lake (7, rain) | The bronze-feathered birds of the lake |
 | Serket's Stings (`serket`) | Daggers | 3 | lowLeft, right, scissor, pounce | Tail Sting | Breath Withheld (10, ring) | The scorpion: pincers first, then the tail |
-| Yuki-onna's Breath (`yuki`) | Katana | 3 | draw, swallow, men | Cold Breath | One Breath (7, wave) | The snow woman's one cold breath |
-| Vasilisa's Lantern (`vasilisa`) | Staff | 4 | arc, bolt, volley, arcBack, bloom | Burning Eyes | Fence of Skulls (8, chain) | The burning skulls of the witch's fence |
-| Lady Midday (`noon`) | Scythe | 5 | reapBack, reap, hook, reapBack, harvest | Highest Sun, Heatstroke | Wrong Answer (8, ring) | The wheat field at the hour of noon |
+| Steel Katana (`yuki`) | Katana | 3 | draw, swallow, men | Still Water | Single Draw (7, line) | None: one draw, and the cut opens a moment later |
+| Vasilisa's Lantern (`vasilisa`) | Staff | 4 | arc, bolt, volley, arcBack, bloom | Burning Eyes | The Fire Goes Looking (8, hunt) | The flame leaves the lantern and hunts foes by itself |
+| Midday Scythe (`noon`) | Scythe | 5 | reapBack, reap, hook, reapBack, harvest | Highest Sun, Heatstroke | Stroke of Noon (8, fall) | The light of noon falls in one burning column |
 | Sedna's Harpoon (`sedna`) | Spear | 6 | peck, jab, whirl, peck, impale | Drowning Cold, Seal Skin | Keeper of the Deep (8, pull) | The whale that keeps the deep |
 | Tablet of Destinies (`destinies`) | Book | 7 | wave, point, point, lift, wave, prophecy | Written Down, Last Line | So It Is Written (8, rain) | The first written signs, pressed into clay |
 | The Hundred-Handed (`hundred`) | Gauntlets | 9 | straight, hookRight, jab, hookLeft, barrage, upper, barrage, quake | Another Hand, Three Brothers, Fifty Heads | Three Hundred Rocks (12, ring) | Three brothers with a hundred arms each |
-| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (10, cuts) | Maple leaves, one cut, and the demon's head that bites back |
+| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (5, cuts) | The world goes dark, one cut, then the demon king's 3D head slams down and bites |
 | Dokkaebi Club (`dokkae`) | Warhammer | 1 | swing, golf, thunder | Goblin Luck | Gold, Come Out (8, rain) | Blue goblin fires, and the quake of a club that strikes gold |
 | Carnwennan (`carn`) | Daggers | 2 | left, right, fangs | Out of the Shadow | Little White Hilt (8, chain) | The shadow cloak that hides Arthur, closing like a mouth |
 | Grendel's Claws (`grendel`) | Gauntlets | 3 | hookRight, hookLeft, backfist, upper | Hall Raider | The Torn Door (9, pull) | Four claws rake, and the great hand shuts |

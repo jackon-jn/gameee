@@ -21,6 +21,7 @@ Spirits.THROWN = {
 } :: { [string]: Spirit }
 
 local KEPT = 30 -- seconds the models stay loaded after the weapon was last in hand
+local SPARE_AFTER = 3 -- seconds after which a spirit may go when mesh memory is full
 local WARM = Color3.new(1, 0.86, 0.82) -- laid over the model's own colours, so horns and teeth do not wash out
 
 local FLAME: Kit.Spec = {
@@ -87,11 +88,28 @@ local function make(id: string, spirit: Spirit)
 		return
 	end
 	rigs[id] = { folder = folder, upper = upper, lower = lower }
-	while os.clock() - used[id] < KEPT do
-		task.wait(5)
+	while os.clock() - used[id] < KEPT and rigs[id] do
+		task.wait(1)
 	end
 	rigs[id] = nil
 	folder:Destroy()
+end
+
+-- Mesh memory is full: the spirit that waited longest goes, unless its weapon was in hand a moment ago.
+WeaponModels.spare = function(): boolean
+	local oldest: string? = nil
+	for id in rigs do
+		if os.clock() - used[id] > SPARE_AFTER and (not oldest or used[id] < used[oldest]) then
+			oldest = id
+		end
+	end
+	if not oldest then
+		return false
+	end
+	rigs[oldest].folder:Destroy()
+	rigs[oldest] = nil
+	used[oldest] = -math.huge -- it may be made again at the next draw
+	return true
 end
 
 -- Loads the spirit of weapon `id`, if it has one.

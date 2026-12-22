@@ -197,21 +197,21 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 	low.Position, high.Position = Vector3.new(0, -box.Size.Y / 2 - 0.2, 0), Vector3.new(0, box.Size.Y / 2 + 0.7, 0)
 	low.Parent, high.Parent = box, box
 	local strips: { Beam } = {}
-	for i, wide in { 1.5, 0.8 } do
+	for i, wide in { 2.3, 1.2 } do
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = low, high
 		beam.FaceCamera = true
 		beam.Texture = Kit.T.ray
 		beam.TextureMode = Enum.TextureMode.Static
 		beam.TextureLength, beam.TextureSpeed = 3 + i, 1 + i * 0.7
-		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.7, 0, 2
+		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.6, 0, 3
 		beam.Color = if i == 1
 			then ColorSequence.new(Color3.fromRGB(200, 10, 34), Color3.fromRGB(110, 0, 26))
 			else ColorSequence.new(Color3.fromRGB(255, 70, 50), Color3.fromRGB(230, 16, 36))
 		beam.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.12, 0.25),
-			NumberSequenceKeypoint.new(0.75, 0.3),
+			NumberSequenceKeypoint.new(0.12, 0.05),
+			NumberSequenceKeypoint.new(0.75, 0.1),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		beam:SetAttribute("Wide", wide)
