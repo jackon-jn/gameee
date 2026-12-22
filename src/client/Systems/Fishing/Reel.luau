@@ -14,14 +14,14 @@ local VITALS = 48 -- px the CombatHud bars take above the hotbar
 
 local Reel = {}
 
-local function isTouch(): boolean
+function Reel.isTouch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
 
 -- A clear frame over the screen above the hotbar; on touch it can also stay clear of the skill cluster at both sides.
 function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
 	local bar, sizes = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES
-	local touch = isTouch()
+	local touch = Reel.isTouch()
 	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
 	local side = 0
 	if clearSides then
@@ -130,13 +130,18 @@ function Reel.show(rarity: string)
 	Reel.hide()
 	local gui = Theme.screen("FishingReel", 6)
 	reelGui = gui
-	local width = if isTouch() then 34 else 46
+	local width = if Reel.isTouch() then 34 else 46
 
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
-	holder.AnchorPoint = Vector2.new(0, 0.5)
-	holder.Position = UDim2.new(0.5, 40, 0.5, 0)
-	holder.Size = UDim2.new(0, 200, 0.96, 0)
+	if Reel.isTouch() then -- the free strip between the minimap and the Bag button, above the health bar
+		holder.Position = UDim2.new(0.5, -145, 0.02, 0)
+		holder.Size = UDim2.new(0, 200, 0.76, 0)
+	else
+		holder.AnchorPoint = Vector2.new(0, 0.5)
+		holder.Position = UDim2.new(0.5, 40, 0.5, 0)
+		holder.Size = UDim2.new(0, 200, 0.96, 0)
+	end
 	holder.Parent = Reel.safeArea(gui, false)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(200, 260 + 36)
