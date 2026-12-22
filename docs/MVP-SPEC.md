@@ -830,3 +830,10 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 - Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
 - Lantern (#86 builds it): the boolean attribute `IsLightOn` on the **Player**, set only by the server and false again on respawn. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
 - No remotes, no saved data.
+
+## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
+
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`; the mini-boss system on main does not act on `nightOnly` yet.
+- **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
+- **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
+- **Chronicle lines** `nightFalls`, `dawnBreaks`, `trapFell` and `delve` are defined for the open-world pass; the systems that send them (`TimeHints`, `TrapTeleporter`, `Delves`) are not on main yet.
