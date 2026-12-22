@@ -41,6 +41,7 @@ export type Weapon = {
 }
 
 local StyleMoves = require(script.Parent.StyleMoves)
+local WeaponBlocks = require(script.Parent.WeaponBlocks)
 
 local Weapons = {}
 
@@ -278,29 +279,46 @@ function Weapons.skillTime(skill: Skill): number
 	return skill.windup + skill.active + skill.recovery
 end
 
--- Block (bare hands). A blocked hit lets a fifth of the damage through and costs guard; at none left the guard breaks and
--- the whole hit lands. Guard comes back once no hit has been blocked for a while. Being struck stops attacks for a
--- moment (`stun`); a broken guard stops attacks and blocking (`broken`).
+-- Block. A blocked hit lets a part of the damage through and costs guard; at none left the guard breaks and the whole
+-- hit lands. Guard comes back once no hit has been blocked for a while. A broken guard stops attacks and blocking
+-- (`broken`). The numbers here are the bare hands'; a weapon's own come from Shared.WeaponBlocks, and a hit within
+-- `perfect` seconds of raising it is parried. Struck with bare hands, attacks stop for a moment (`stun`).
 Weapons.GUARD = { full = 100, cost = 25, regen = 15, wait = 1.2, through = 0.2, stun = 0.4, broken = 1.5 }
+local AGAIN = 0.5 -- seconds a guard must be down before raising it can parry again: tapping the key is no defence
 
-export type Guard = { left: number, at: number, stunned: number, broken: number }
+export type Guard = { left: number, at: number, stunned: number, broken: number, raised: number, lowered: number }
 
 function Weapons.newGuard(): Guard
-	return { left = Weapons.GUARD.full, at = -math.huge, stunned = -math.huge, broken = -math.huge }
+	local never = -math.huge
+	return { left = Weapons.GUARD.full, at = never, stunned = never, broken = never, raised = never, lowered = never }
 end
 
--- An enemy hit at `now`: what happens ("blockHit" | "guardBreak" | "hurt") and the share of the damage that lands.
-function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string, number)
+function Weapons.raise(guard: Guard, now: number)
+	guard.raised = if now - guard.lowered >= AGAIN then now else -math.huge
+end
+
+function Weapons.lower(guard: Guard, now: number)
+	guard.lowered = now
+end
+
+-- An enemy hit at `now`: what happens ("parry" | "blockHit" | "guardBreak" | "hurt") and the share of the damage that
+-- lands. `block` is the weapon's (Shared.WeaponBlocks), nil = bare hands.
+function Weapons.takeHit(guard: Guard, blocking: boolean, now: number, block: WeaponBlocks.Block?): (string, number)
 	local g = Weapons.GUARD
 	if not blocking or now < guard.broken then
-		guard.stunned = math.max(guard.stunned, now + g.stun)
+		if not block then
+			guard.stunned = math.max(guard.stunned, now + g.stun)
+		end
 		return "hurt", 1
 	end
+	if block and now - guard.raised <= block.perfect then
+		return "parry", 0
+	end
 	local rested = math.max(now - guard.at - g.wait, 0)
-	guard.left = math.min(guard.left + rested * g.regen, g.full) - g.cost
+	guard.left = math.min(guard.left + rested * g.regen, g.full) - (if block then block.cost else g.cost)
 	guard.at = now
 	if guard.left > 0 then
-		return "blockHit", g.through
+		return "blockHit", if block then block.through else g.through
 	end
 	guard.left = 0
 	guard.stunned, guard.broken = now + g.broken, now + g.broken

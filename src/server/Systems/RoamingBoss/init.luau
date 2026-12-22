@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Combat = require(script.Parent.Combat)
 local Frontier = require(script.Parent.Frontier)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
@@ -359,7 +360,7 @@ local function live(points: { Vector3 })
 					if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
 				)
 			then
-				victim:TakeDamage(damage)
+				Combat.enemyHit(model, player.Character :: Model, damage)
 			end
 		end
 		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)

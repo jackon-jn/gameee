@@ -116,4 +116,18 @@ return function()
 	assert(guard.stunned == 4 + Weapons.GUARD.broken, "a hit never shortens the break")
 	assert(Weapons.takeHit(guard, true, 20) == "blockHit" and guard.left == 75, "a rested guard is full again")
 	assert(Weapons.takeHit(guard, false, 21) == "hurt" and guard.stunned > 21, "an open hit stuns")
+
+	-- A weapon: raised just in time it parries for free, raised early it blocks, and tapping the key never parries.
+	local parry = { name = "", through = 0.1, cost = 40, perfect = 0.3, push = 0 }
+	guard = Weapons.newGuard()
+	Weapons.raise(guard, 10)
+	local first, none = Weapons.takeHit(guard, true, 10.2, parry)
+	assert(first == "parry" and none == 0 and guard.left == 100, "in time: nothing lands, nothing is spent")
+	local second, some = Weapons.takeHit(guard, true, 10.4, parry)
+	assert(second == "blockHit" and some == 0.1 and guard.left == 60, "too early: the weapon's own numbers")
+	Weapons.lower(guard, 11)
+	Weapons.raise(guard, 11.2)
+	assert(Weapons.takeHit(guard, true, 11.3, parry) == "blockHit", "raised again at once: no parry")
+	Weapons.lower(guard, 12)
+	assert(Weapons.takeHit(guard, false, 12, parry) == "hurt" and guard.stunned < 12, "an armed fighter keeps swinging")
 end

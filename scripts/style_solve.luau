@@ -150,7 +150,15 @@ local function holdRow(h, prev)
 	local r = solve(1, body, vec(h.hand), vec(h.blade), vec(h.edge or { 0, -1, -0.3 }), prev)
 	local l = h.left or { 4, 8, 0 }
 	if h.leftHand then
-		l = solve(-1, body, vec(h.leftHand), V(0, 0, -1), vec(h.leftEdge or { 0, 0, -1 }), { 0, 0, 0, 0 }, 60)
+		l = solve(
+			-1,
+			body,
+			vec(h.leftHand),
+			vec(h.leftBlade or { 0, 0, -1 }),
+			vec(h.leftEdge or { 0, 0, -1 }),
+			{ 0, 0, 0, 0 },
+			60
+		)
 	end
 	return { r[1], r[2], r[3], r[4], l[1], l[2], l[3], h.lean or 0, h.twist or 0, h.roll or 0, h.st or 0, 0, 0, 0 }
 end
@@ -349,6 +357,7 @@ for _, kind in sorted(DESIGN) do
 		table.insert(out, "\t\t\tfloat = true,")
 	end
 	table.insert(out, "\t\t},")
+	table.insert(out, `\t\tblock = {fmt(holdRow(style.block, { idle[1], idle[2], idle[3], idle[4] }))},`)
 	table.insert(out, "\t\tmoves = {")
 	for _, name in sorted(style.moves) do
 		local c = build(style, style.moves[name], idle, ending, `{kind}.{name}`)

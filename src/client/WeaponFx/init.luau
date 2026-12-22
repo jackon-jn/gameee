@@ -13,6 +13,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
 local Beasts = require(script.Beasts)
+local Blocks = require(script.Blocks)
 local Powers = require(script.Powers)
 local Skins = require(script.Skins)
 local Spirits = require(script.Spirits)
@@ -26,6 +27,7 @@ function WeaponFx.prepare(id: string)
 	Strokes.prepare(id)
 	Spirits.prepare(id)
 end
+WeaponFx.block = Blocks
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad

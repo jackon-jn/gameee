@@ -4,7 +4,7 @@
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead, and block while F is held.
+-- through Combat.fistPose instead. While F is held every weapon blocks in its own way (Shared.WeaponBlocks).
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponBlocks = require(ReplicatedStorage.Shared.WeaponBlocks)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
@@ -88,7 +89,7 @@ type CharState = {
 	t: number,
 	freeze: number, -- os.clock() until which the clip clock stands still (hit-stop)
 	attack: string?, -- last `Attack` attribute seen
-	guard: any, -- last `Guard` attribute seen (bare hands)
+	guard: any, -- last `Guard` attribute seen
 	last: WeaponAnims.Row?, -- the pose shown last frame
 	from: WeaponAnims.Row?, -- the pose of the clip this one cut short
 	look: Look.Look?, -- the model in its hands (recipe-tree weapons)
@@ -113,6 +114,10 @@ type CharState = {
 	wayLeft: Vector2,
 	scraped: number, -- os.clock() of the last scrape heard
 	dragged: number, -- os.clock() of the last dust a dragged blade threw up
+	block: number, -- 0..1, how far the guard is up
+	jolt: number, -- 1 when a blow just landed on it, falling to 0
+	whirl: number, -- radians a weapon spinning in its guard has turned
+	pulse: number, -- os.clock() of the guard's next effect
 }
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -164,6 +169,10 @@ local function stateOf(char: Model): CharState
 			way = Vector2.zero,
 			wayLeft = Vector2.zero,
 			scraped = 0,
+			block = 0,
+			jolt = 0,
+			whirl = 0,
+			pulse = 0,
 		}
 		states[char] = s
 	end
@@ -970,8 +979,8 @@ local function track(char: Model, key: Instance, name: string): CharState
 		if handle and handle:IsA("BasePart") then
 			handle.Massless = true -- the grip turns locally each frame; keep it out of the body's balance
 		end
+		s.guard, s.block, s.jolt = char:GetAttribute("Guard"), 0, 0
 		if FistStyle.on(char) then
-			s.guard = char:GetAttribute("Guard")
 			FistStyle.clear(char)
 		end
 	end
@@ -990,17 +999,36 @@ local function track(char: Model, key: Instance, name: string): CharState
 	return s
 end
 
--- An enemy struck this bare-handed character: the clip and sound, and for the local player how long it holds them.
-local function onGuard(char: Model, kind: string?)
-	local root = rootOf(char)
+-- Is this character's guard up?
+local function guarding(char: Model): boolean
+	return if char == player.Character then blocking else char:GetAttribute("Blocking") == true
+end
+
+-- An enemy struck this character: the clip or effect and the sound, and for the local player how long it holds them.
+local function onGuard(char: Model, s: CharState)
+	local guard = char:GetAttribute("Guard")
+	if type(guard) ~= "string" or guard == s.guard then
+		return
+	end
+	s.guard = guard
+	local root, kind = rootOf(char), string.match(guard, "^%a+")
 	if not (root and kind) then
 		return
 	end
-	FistStyle.play(char, if kind == "hurt" then `hurt{math.random(2)}` else kind)
-	Kit.play(if kind == "blockHit" then "block_hit" elseif kind == "guardBreak" then "heavy_hit" else "punch", root)
-	if char == player.Character then
+	local bare, mine = FistStyle.on(char), char == player.Character
+	if bare then
+		FistStyle.play(char, if kind == "hurt" then `hurt{math.random(2)}` else kind)
+		Kit.play(if kind == "blockHit" then "block_hit" elseif kind == "guardBreak" then "heavy_hit" else "punch", root)
+	elseif kind == "hurt" then
+		Kit.play("punch", root)
+	elseif s.name then
+		s.jolt = 1
+		local id = s.key and s.key:GetAttribute("Style")
+		WeaponFx.block.hit(if type(id) == "string" then id else s.name, root, kind, tierScale(), mine)
+	end
+	if mine then
 		local now = os.clock()
-		if kind == "hurt" then
+		if kind == "hurt" and bare then
 			stunnedUntil = math.max(stunnedUntil, now + Weapons.GUARD.stun)
 		elseif kind == "guardBreak" then
 			brokenUntil = now + Weapons.GUARD.broken
@@ -1009,21 +1037,67 @@ local function onGuard(char: Model, kind: string?)
 	end
 end
 
+local JOLT: WeaponAnims.Row = { -9, 5, 0, 0, -9, 5, 0, -9, 0, 0, 8, 0, 0, 0 } -- a blow drives the guard back
+local WHIRL_SPEED = 17 -- radians a second
+
+-- Raises or lowers the guard and lays its pose over `row`.
+local function guardPose(
+	s: CharState,
+	char: Model,
+	set: WeaponAnims.Set,
+	row: WeaponAnims.Row,
+	dt: number
+): WeaponAnims.Row
+	onGuard(char, s)
+	local pose, up = set.block, guarding(char)
+	if not pose then
+		return row
+	end
+	local was = s.block
+	s.block = math.clamp(was + (if up then dt / 0.1 else -dt / 0.16), 0, 1)
+	s.jolt = math.max(s.jolt - dt / 0.22, 0)
+	if up then
+		s.used = os.clock()
+	end
+	if s.block <= 0 then
+		return row
+	end
+	local root, id = rootOf(char), s.key and s.key:GetAttribute("Style")
+	local weapon = if type(id) == "string" then id else s.name
+	if up and was <= 0 and root and weapon then
+		s.pulse = os.clock() + 0.12
+		WeaponFx.block.raise(weapon, root, tierScale())
+	end
+	s.whirl += WHIRL_SPEED * (1 + s.jolt) * dt
+	local k = s.block * s.block * (3 - 2 * s.block)
+	row = WeaponAnims.over(row, table.clone(pose), k)
+	for i, by in JOLT do
+		row[i] += by * s.jolt * k
+	end
+	return row
+end
+
 -- Bare hands: lays the punches, block and hurt clips over CharacterAnims' whole-body pose. Any other weapon: `pose` as is.
 function Combat.fistPose(char: Model, pose: MoveAnims.Pose, weight: number, dt: number): MoveAnims.Pose
 	if not FistStyle.on(char) then
 		return pose
 	end
 	local s = track(char, char, Weapons.DEFAULT)
-	local guard = char:GetAttribute("Guard")
-	if type(guard) == "string" and guard ~= s.guard then
-		s.guard = guard
-		onGuard(char, string.match(guard, "^%a+"))
-	end
-	local up = if char == player.Character then blocking else char:GetAttribute("Blocking") == true
-	local out, trail = FistStyle.pose(char, pose, up, os.clock() < s.freeze, weight, dt)
+	onGuard(char, s)
+	local out, trail = FistStyle.pose(char, pose, guarding(char), os.clock() < s.freeze, weight, dt)
 	setTrails(s, if trail then 1 else 0)
 	return out
+end
+
+-- How the weapon is held in its guard ("whirl", "plant", "brace"), when it is more than a pose.
+local function guardStyle(s: CharState): string?
+	local block = if s.block > 0 and s.name then WeaponBlocks.of(s.name) else nil
+	return if block then block.style else nil
+end
+
+-- Spinning in front of its owner, in one hand; in first person that would hide everything, so there it is held across.
+local function whirls(s: CharState): boolean
+	return guardStyle(s) == "whirl" and not (s == states[player.Character :: Model] and ViewAngle.first())
 end
 
 -- Called by CharacterAnims for every character, after its movement pose, before the climb or swim pose.
@@ -1073,6 +1147,8 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 			setTrails(s, side)
 		end
 	end
+	row = guardPose(s, char, set, row, info.dt)
+	clipW = math.max(clipW, s.block) -- a guard is a full pose, like a clip
 	s.last, s.clipW = row, clipW
 	stow(s, set, info.move > 0.3, info.special > 0.5, info.dt)
 	local w = (1 - info.special) * (1 - info.flip) * s.out
@@ -1105,8 +1181,8 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		return WeaponGuard.arm(Vector3.new(side, 0.5, 0), WeaponAnims.hand(side, pose), blocks) * pose
 	end
 	blend(rig.RightShoulder, arm(1, row[1], row[2], row[3]), w)
-	if not set.hold.twoHand then
-		local leftW = if set.hold.leftFree then clipW else 1
+	local leftW = if set.hold.twoHand then (if whirls(s) then s.block else 0) elseif set.hold.leftFree then clipW else 1
+	if leftW > 0 then
 		blend(rig.LeftShoulder, arm(-1, row[5], row[6], row[7]), w * leftW)
 	end
 end
@@ -1182,7 +1258,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local rightArm, leftArm = inTorso(rig.RightShoulder), inTorso(rig.LeftShoulder)
 	local feet = root.Position.Y - 3
 	-- a blade that drags runs along the ground behind its owner and lags a little in the turns
-	local trails = set.hold.drag == true and points ~= nil and s.clip == nil and info.move > 0.15
+	local trails = set.hold.drag == true and points ~= nil and s.clip == nil and s.block <= 0 and info.move > 0.15
 	s.drag += ((if trails then 1 else 0) - s.drag) * (1 - math.exp(-(if trails then 6 else 24) * info.dt))
 	local function trail(at: CFrame, rest: CFrame): CFrame
 		local right, back = root.CFrame.RightVector, -root.CFrame.LookVector
@@ -1206,7 +1282,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local turn = CFrame.new()
 		if points then
 			local plan = WeaponGuard.planned(id, side, info.move, if s.clip then s.step else nil, s.t, s.clipW)
-			local rest = CFrame.new():Lerp(plan, w) * at.Rotation
+			local rest = CFrame.new():Lerp(plan, w * (1 - s.block)) * at.Rotation
 			if side == 1 and s.drag > 0.02 then
 				local laid = trail(at, rest)
 				return CFrame.new(at.Position) * laid * CFrame.new(0, slide, 0), laid * rest:Inverse()
@@ -1231,17 +1307,39 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		floatTome(s, tool, grip, rig.RightShoulder, s.clipW, info.dt)
 	elseif grip then
 		local at = rightArm * WeaponAnims.grip(set.wrist or row[4])
-		s.slide += (WeaponGuard.slide(id, set, at.Position, at.UpVector) - s.slide) * ease
-		local hand = at.Position
-		at, s.turn = hold(1, at, s.slide, s.turn)
+		local hand, how, whirl = at.Position, guardStyle(s), whirls(s)
+		local top, butt = WeaponGuard.top(id) or 4, WeaponGuard.butt(id)
+		local slide = WeaponGuard.slide(id, set, hand, at.UpVector)
+		if whirl then
+			slide = (butt - top) / 2 -- it turns about its middle
+		elseif how == "plant" and at.UpVector.Y < -0.5 then
+			local up = at.UpVector
+			local reach = (hand.Y + 3 - WeaponGuard.broad(id) * math.sqrt(1 - up.Y * up.Y)) / -up.Y -- along it to the floor
+			slide = math.clamp(reach - top - 0.05, 0.6 - top, 0)
+		end
+		s.slide += (slide - s.slide) * ease
+		if whirl and s.block >= 0.6 then
+			-- a wheel leaning away at the foot, so it clears the legs and the ground
+			local wheel = CFrame.new(hand) * CFrame.Angles(math.rad(24), 0, 0) * CFrame.Angles(0, 0, s.whirl)
+			at, s.turn = wheel * CFrame.new(0, s.slide, 0), CFrame.new()
+			if os.clock() >= s.pulse then
+				s.pulse = WeaponFx.block.hold(id, root, torso * wheel, tierScale())
+			end
+		else
+			at, s.turn = hold(1, at, s.slide, s.turn)
+		end
 		grip.C0 = rightArm:Inverse() * at
 		if set.hold.twoHand then
 			local along = set.hold.twoHand
 			if at.UpVector.Z < -0.15 then -- behind the right hand would be inside the body: take the shaft further ahead
 				along = math.clamp((LEFT_AHEAD + hand.Z) / -at.UpVector.Z, along, math.max(along, 1.6))
 			end
+			if how == "brace" then
+				along += (1.7 - along) * s.block
+			end
 			s.left += (along - s.left) * ease
-			blend(rig.LeftShoulder, WeaponAnims.leftReach(hand + at.UpVector * s.left), w * (1 - s.drag))
+			local onShaft = if whirl then 1 - s.block else 1 - s.drag
+			blend(rig.LeftShoulder, WeaponAnims.leftReach(hand + at.UpVector * s.left), w * onShaft)
 		end
 	end
 	local left = s.look and s.look.left
@@ -1251,6 +1349,9 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local at
 		at, s.turnLeft = hold(-1, leftArm * WeaponAnims.grip(set.leftWrist or 0), 0, s.turnLeft)
 		weld.C0 = leftArm:Inverse() * at
+	end
+	if s.block > 0.6 and not near and os.clock() >= s.pulse and guardStyle(s) ~= "whirl" then
+		s.pulse = WeaponFx.block.hold(id, root, root.CFrame, tierScale())
 	end
 	if near then
 		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, tool, set, s.clipW, grip, weld)
@@ -1303,7 +1404,9 @@ local function handsFree(humanoid: Humanoid): boolean
 		and player:GetAttribute("IntroDone") == true
 end
 
--- Blocks while the key is held, bare hands are up and no blow is still running; tells the server when that changes.
+-- Blocks while the key is held and no blow is still running; tells the server when that changes. Another weapon in hand
+-- starts the block again, as on the server.
+local blockKey: Instance? = nil
 local function stepBlock()
 	local on = false
 	if blockHeld then
@@ -1314,11 +1417,12 @@ local function stepBlock()
 		local now = os.clock()
 		on = key ~= nil
 			and data ~= nil
-			and data.bare == true
 			and humanoid ~= nil
 			and handsFree(humanoid)
 			and now >= brokenUntil
 			and Weapons.busy(comboOf(key), data, now) <= 0
+			and (not blocking or key == blockKey)
+		blockKey = key
 	end
 	if on ~= blocking then
 		blocking = on
@@ -1407,8 +1511,11 @@ end
 
 local function refreshSlot()
 	local _, name = heldWeapon()
-	local bare = name ~= nil and Weapons.DATA[name].bare == true
-	CombatHud.setSlot("Ability3", if bare then { name = "Block" } else { name = "", locked = true })
+	local block = if name then WeaponBlocks.of(name) else nil
+	CombatHud.setSlot(
+		"Ability3",
+		if name then { name = if block then block.name else "Block" } else { name = "", locked = true }
+	)
 	local power = if name then WeaponPowers.DATA[name] else nil
 	if name and power then -- no skill to press: the slot counts the hits to the weapon's power
 		local tool = heldWeapon()

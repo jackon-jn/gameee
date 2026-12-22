@@ -64,6 +64,14 @@ end
 return {
 	Sword = {
 		tempo = { 0.1, 0.17, 0.26 },
+		block = {
+			hand = { 0.1, -0.35, -0.95 },
+			blade = { -0.75, 0.65, -0.1 },
+			edge = { 0, 0, -1 },
+			left = { 20, 24, 0 },
+			st = 20,
+			twist = -10,
+		},
 		idle = {
 			hand = { 0.55, -0.85, -0.2 },
 			blade = { 0.35, 0.22, -0.91 },
@@ -137,6 +145,14 @@ return {
 
 	Daggers = {
 		tempo = { 0.06, 0.12, 0.17 },
+		block = {
+			hand = { -0.35, 0.05, -0.95 },
+			blade = { -0.5, 0.8, -0.3 },
+			leftHand = { 0.35, 0.05, -0.95 },
+			leftBlade = { 0.5, 0.8, -0.3 },
+			st = 22,
+			lean = 8,
+		},
 		guard = true,
 		idle = {
 			hand = { 0.2, -0.55, -0.8 },
@@ -217,6 +233,14 @@ return {
 
 	Gauntlets = {
 		tempo = { 0.07, 0.11, 0.18 },
+		block = {
+			hand = { -0.35, 0.25, -0.9 },
+			blade = { 0, 1, -0.2 },
+			leftHand = { 0.35, 0.25, -0.9 },
+			leftBlade = { 0, 1, -0.2 },
+			st = 26,
+			lean = 10,
+		},
 		guard = true,
 		idle = {
 			hand = { 0.05, -0.2, -0.95 },
@@ -262,6 +286,13 @@ return {
 
 	Axe = {
 		tempo = { 0.16, 0.18, 0.3 },
+		block = {
+			hand = { 0, -0.05, -1 },
+			blade = { -0.95, 0.25, 0 },
+			leftHand = { 0.05, -0.05, -1 },
+			st = 28,
+			lean = 8,
+		},
 		idle = { hand = { 0.55, -0.85, 0 }, blade = { 0.35, 0.35, -0.87 }, left = { 10, 16, 0 }, st = 20, twist = -16 },
 		-- laid over the shoulder
 		ending = {
@@ -302,6 +333,7 @@ return {
 
 	Scythe = {
 		tempo = { 0.17, 0.22, 0.28 },
+		block = { hand = { 0, -0.3, -0.9 }, blade = { -0.35, 0.9, -0.2 }, edge = { 0, 0, -1 }, st = 26, twist = 16 },
 		twoHand = -1.3,
 		idle = { hand = { -0.1, -0.55, -0.85 }, blade = { 0.6, 0.75, -0.25 }, st = 14, twist = -14 },
 		-- held out level, the crescent hanging behind the reaper
@@ -318,6 +350,7 @@ return {
 
 	Spear = {
 		tempo = { 0.11, 0.13, 0.22 },
+		block = { hand = { -0.4, 0.2, -0.9 }, blade = { 0.95, 0.2, 0 }, left = { -20, 34, 0 }, st = 24, twist = -8 },
 		twoHand = -1.4,
 		idle = { hand = { 0.15, -0.8, -0.55 }, blade = { -0.2, 0.18, -0.96 }, st = 26, twist = -28, lean = 4 },
 		-- planted upright
@@ -356,6 +389,7 @@ return {
 
 	Warhammer = {
 		tempo = { 0.24, 0.2, 0.36 },
+		block = { hand = { -0.25, -0.25, -1 }, blade = { 0, -1, 0 }, st = 34, lean = 6 },
 		twoHand = -1.2,
 		idle = { hand = { 0.1, -0.85, -0.45 }, blade = { 0.55, 0.5, -0.67 }, st = 22, twist = -14, lean = 4 },
 		-- the head rests on the ground in front
@@ -376,6 +410,7 @@ return {
 	-- A caster: the staff in one hand aims, the open hand throws; nothing touches the enemy.
 	Staff = {
 		tempo = { 0.13, 0.16, 0.28 },
+		block = { hand = { -0.35, 0, -1 }, blade = { 0, 1, 0 }, leftHand = { 0.2, 0.1, -1 }, st = 18, lean = -3 },
 		idle = { hand = { 0.6, -0.55, -0.5 }, blade = { 0.05, 1, -0.08 }, left = { 14, 14, 0 }, st = 10, twist = -10 },
 		ending = { hand = { 0.75, -0.2, -0.55 }, blade = { 0.1, 1, 0 }, left = { 62, 18, 0 }, st = 16, twist = -20 },
 		run = { hand = { 0.5, -0.8, -0.3 }, blade = { 0.1, 0.55, -0.8 }, left = { 0, 10, 0 }, lean = 6 },
@@ -415,6 +450,14 @@ return {
 
 	Katana = {
 		tempo = { 0.11, 0.11, 0.28 },
+		block = {
+			hand = { 0.15, 0.35, -0.95 },
+			blade = { -0.8, -0.55, -0.25 },
+			edge = { 0, 0, -1 },
+			st = 26,
+			twist = 8,
+			lean = 4,
+		},
 		twoHand = -0.45,
 		-- at the left hip as if in its scabbard: every combo starts as a draw
 		idle = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.4, 0, 0.91 }, st = -24, lean = 8, twist = 24 },
@@ -443,6 +486,14 @@ return {
 
 	Bow = {
 		tempo = { 0.2, 0.12, 0.24 },
+		block = {
+			hand = { -0.3, 0, -1 },
+			blade = { 0, 0, -1 },
+			leftHand = { 0.45, 0.05, -0.95 },
+			leftEdge = { 0.7, 0.7, -0.3 },
+			st = 20,
+			twist = 12,
+		},
 		guard = true,
 		idle = {
 			hand = { 0.35, -0.9, -0.3 },
@@ -474,6 +525,7 @@ return {
 
 	Book = {
 		tempo = { 0.13, 0.16, 0.26 },
+		block = { hand = { -0.2, 0.1, -1 }, blade = { 0, 0, -1 }, left = { 10, 26, 0 }, st = 18, lean = -4 },
 		float = true,
 		idle = { hand = { 0.4, -0.85, -0.35 }, blade = { 0, 0, -1 }, left = { 10, 12, 0 }, st = 10 },
 		-- palm out over the page
@@ -493,6 +545,13 @@ return {
 
 	Greatsword = {
 		tempo = { 0.24, 0.2, 0.36 },
+		block = {
+			hand = { 0.1, -0.55, -0.85 },
+			blade = { -0.55, 0.83, 0 },
+			edge = { -0.83, -0.55, 0 },
+			st = 32,
+			lean = 10,
+		},
 		twoHand = -0.6,
 		idle = { hand = { 0.3, -0.85, -0.3 }, blade = { 0.6, -0.42, 0.65 }, st = 26, lean = 8, twist = -20 }, -- the tip rests on the ground: Shared.WeaponGuard lifts it to touch
 		-- up on the shoulder

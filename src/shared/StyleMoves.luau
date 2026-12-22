@@ -74,6 +74,7 @@ for id, style in WeaponStyles.DATA do
 	local hands = HANDS[style.kind] or {}
 	StyleMoves.SETS[id] = {
 		hold = kind.hold,
+		block = kind.block,
 		combo = combo,
 		summon = if band == 4 then kind.moves.summon else nil,
 		length = style.reach,

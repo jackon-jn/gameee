@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
+local Combat = require(script.Parent.Combat)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
 local Omen = require(script.Parent.Omen)
@@ -79,7 +80,7 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 		local theirs = rootOf(player)
 		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-			victim:TakeDamage(spec.swipeDamage)
+			Combat.enemyHit(model, player.Character :: Model, spec.swipeDamage)
 		end
 	end
 end

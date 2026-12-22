@@ -4,8 +4,9 @@
 -- ("weapon|step|seq", step 0 = the E skill) tells every client which clip to play, and at the hit time the server
 -- checks the hit box itself. With no Tool in its hands a character fights with Weapons.DEFAULT (bare hands): the
 -- client sends Combat.Punch for each click. E sends Combat.Skill(aim); the server checks the weapon is held and ready,
--- then runs the skill (dash, orb, pages, slam or lunge). Bare hands can block: the client sends Combat.Block(on), the
--- character attributes `Blocking` and `Guard` ("kind|seq": blockHit, guardBreak, hurt) tell every client. Combat.Hit
+-- then runs the skill (dash, orb, pages, slam or lunge). Every weapon blocks in its own way (Shared.WeaponBlocks): the
+-- client sends Combat.Block(on), the character attributes `Blocking` and `Guard` ("kind|seq": parry, blockHit,
+-- guardBreak, hurt) tell every client. Combat.Hit
 -- tells every client who was struck (sparks and sound), Combat.Cast where a thrown thing flies. Recipe-tree weapons
 -- have no E skill but passives and a power every few hits (Powers). Also answers
 -- TrainingYard's Combat.enemyHit (an enemy striking a player).
@@ -15,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local WeaponBlocks = require(ReplicatedStorage.Shared.WeaponBlocks)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local Powers = require(script.Powers)
@@ -361,30 +363,53 @@ local function useSkill(player: Player, aim: Vector3)
 	run(key, character, data, name, aim.Unit)
 end
 
--- TrainingYard (and later enemies) call this when an enemy strikes a player character: applies the damage.
--- Returns (hit, unused, avoided): `avoided` is "Dodge" or "Parry" when the player escaped it (none yet).
-function Combat.enemyHit(_enemy: Model, character: Model, damage: number): (boolean, nil, string?)
+local function lower(character: Model)
+	if character:GetAttribute("Blocking") then
+		character:SetAttribute("Blocking", nil)
+		Weapons.lower(guardOf(character), os.clock())
+	end
+end
+
+-- Every enemy that strikes a player character calls this: applies the damage.
+-- Returns (hit, unused, avoided): `avoided` is "Dodge" or "Parry" when the player escaped it.
+function Combat.enemyHit(enemy: Model, character: Model, damage: number): (boolean, nil, string?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 or type(damage) ~= "number" or damage <= 0 then
 		return false, nil, nil
 	end
 	local _, data, weapon = held(character)
-	if data and not data.skill then
+	if not data then
+		humanoid:TakeDamage(damage)
+		return true, nil, nil
+	end
+	if not data.skill then
 		damage *= Powers.ward(weapon)
 	end
-	if data and data.bare then
-		local guard = guardOf(character)
-		local kind, share = Weapons.takeHit(guard, character:GetAttribute("Blocking") == true, os.clock())
-		if kind == "guardBreak" then
-			character:SetAttribute("Blocking", nil)
-		end
-		local seq = (seqs[character] or 0) + 1
-		seqs[character] = seq
-		character:SetAttribute("Guard", `{kind}|{seq}`)
-		damage *= share
+	local block = WeaponBlocks.of(weapon)
+	local kind, share =
+		Weapons.takeHit(guardOf(character), character:GetAttribute("Blocking") == true, os.clock(), block)
+	if kind == "guardBreak" then
+		lower(character)
 	end
-	humanoid:TakeDamage(damage)
-	return true, nil, nil
+	local seq = (seqs[character] or 0) + 1
+	seqs[character] = seq
+	character:SetAttribute("Guard", `{kind}|{seq}`)
+	local push = if not block
+		then 0
+		elseif kind == "parry" then WeaponBlocks.PARRY_PUSH
+		elseif kind == "blockHit" then block.push
+		else 0
+	local root, mine = rootOf(enemy), rootOf(character)
+	if push > 0 and root and mine and not root.Anchored then
+		local away = (root.Position - mine.Position) * Vector3.new(1, 0, 1)
+		if away.Magnitude > 1e-3 then
+			shove(root, away.Unit * push)
+		end
+	end
+	if share > 0 then
+		humanoid:TakeDamage(damage * share)
+	end
+	return true, nil, if kind == "parry" then "Parry" else nil
 end
 
 local function setBlocking(player: Player, on: boolean)
@@ -393,11 +418,13 @@ local function setBlocking(player: Player, on: boolean)
 		return
 	end
 	local _, data = held(character)
-	local can = data ~= nil
-		and data.bare == true
-		and alive(character)
-		and os.clock() >= guardOf(character).broken - SLACK
-	character:SetAttribute("Blocking", if on and can then true else nil)
+	local now = os.clock()
+	if not (on and data and alive(character) and now >= guardOf(character).broken - SLACK) then
+		lower(character)
+	elseif not character:GetAttribute("Blocking") then
+		character:SetAttribute("Blocking", true)
+		Weapons.raise(guardOf(character), now)
+	end
 end
 
 local function hook(child: Instance)
@@ -416,7 +443,7 @@ end
 local function watchCharacter(character: Model)
 	character.ChildAdded:Connect(function(child)
 		if child:IsA("Tool") then
-			character:SetAttribute("Blocking", nil) -- only bare hands block
+			lower(character) -- another weapon: the block starts again
 		end
 		hook(child)
 	end)

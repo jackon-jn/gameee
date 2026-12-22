@@ -41,6 +41,7 @@ export type Set = {
 	hold: Hold,
 	combo: { Clip },
 	skill: Clip?,
+	block: Row?, -- the guard (Shared.WeaponBlocks), same columns as a key, without t
 	summon: Clip?, -- the pose of a tier 10 weapon taken up for the first time
 	length: number?,
 	wrist: number?, -- the right wrist stays at this angle (gauntlets are worn, not held)
@@ -249,6 +250,13 @@ WeaponAnims.SETS = (require(script.Parent.WeaponClips) :: any) :: { [string]: Se
 -- The recipe-tree weapons (nothing under the clip solvers, which stub `require`).
 for id, set in (require(script.Parent.StyleMoves) :: any).SETS or {} do
 	WeaponAnims.SETS[id] = set
+end
+-- The base weapons guard like the others of their type.
+for kind, style in require(script.Parent.StyleClips) :: any do
+	local set = WeaponAnims.SETS[kind]
+	if type(style) == "table" and set then
+		set.block = style.block
+	end
 end
 
 return WeaponAnims

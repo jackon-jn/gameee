@@ -832,7 +832,7 @@ function Powers.draw(id: string, handle: BasePart, scale: number)
 	Kit.burst(EMBER, handle.CFrame * CFrame.new(0, style.reach * 0.5, 0), style.glow, 0.8, amount(12, scale))
 end
 
--- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
+-- A legendary drawn for the first time (1.5 s): the cut opens a beat late and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
 -- The demon cutter waits at the hip while red light leaks out of it, and is drawn in one cut. The feathered serpent climbs its staff.
 -- The staff of the Monkey King grows up to the clouds and is small again. Two dragons leave the twin swords and return.

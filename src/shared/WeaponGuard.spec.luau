@@ -13,6 +13,10 @@ local function degrees(turn: CFrame): number
 end
 
 return function()
+	-- the aura follows the blade: the Oni-Cutter bends away near its point
+	local hilt, point = WeaponGuard.middle("doji", 2.6), WeaponGuard.middle("doji", 5.27)
+	assert(math.abs(hilt) < 0.1 and point < -0.35, "the middle of a curved blade follows its curve")
+	assert(WeaponGuard.middle("no such weapon", 1) == 0, "an unknown weapon is straight")
 	for id, set in WeaponAnims.SETS do
 		local points = WeaponGuard.points(id)
 		if not points then

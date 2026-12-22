@@ -9,6 +9,7 @@ return {
 			swing = 8,
 			leftFree = true,
 		},
+		block = { 95.14, -18.43, -105.42, 150, 95.14, -21.29, -82.16, 8, 0, 0, 28, 0, 0, 0 },
 		moves = {
 			chop = {
 				trail = { 0.18, 0.33 },
@@ -523,6 +524,7 @@ return {
 			leftFree = true,
 			float = true,
 		},
+		block = { 91.71, -29.69, -101.41, 59.81, 10, 26, 0, -4, 0, 0, 18, 0, 0, 0 },
 		moves = {
 			lift = {
 				trail = { 0.15, 0.29 },
@@ -753,6 +755,7 @@ return {
 			swing = 12,
 			leftFree = false,
 		},
+		block = { 90, -23.13, -90, 54.87, 93.42, -55.73, 20.95, 0, 12, 0, 20, 0, 0, 0 },
 		moves = {
 			quick = {
 				trail = { 0.11, 0.22 },
@@ -892,6 +895,7 @@ return {
 			swing = 12,
 			leftFree = false,
 		},
+		block = { 101.01, -38.63, -167.24, 144.2, 101.01, -38.63, -94.82, 8, 0, 0, 22, 0, 0, 0 },
 		moves = {
 			cyclone = {
 				trail = { 0.1, 0.4 },
@@ -1354,6 +1358,7 @@ return {
 			swing = 14,
 			leftFree = false,
 		},
+		block = { 115.52, -38.98, 162.35, 150, 115.52, -38.98, -113.83, 10, 0, 0, 26, 0, 0, 0 },
 		moves = {
 			backfist = {
 				trail = { 0.09, 0.25 },
@@ -1665,6 +1670,7 @@ return {
 			twoHand = -0.6,
 			drag = true,
 		},
+		block = { 67.09, -12.79, 42.4, -18.62, 4, 8, 0, 10, 0, 0, 32, 0, 0, 0 },
 		moves = {
 			cleave = {
 				trail = { 0.26, 0.43 },
@@ -1912,6 +1918,7 @@ return {
 			leftFree = false,
 			twoHand = -0.45,
 		},
+		block = { 114.83, -2.51, -229.47, 9.93, 4, 8, 0, 4, 8, 0, 26, 0, 0, 0 },
 		moves = {
 			beheading = {
 				trail = { 0.94, 1.05 },
@@ -2136,6 +2143,7 @@ return {
 			leftFree = false,
 			twoHand = -1.3,
 		},
+		block = { 70.88, -3.28, 16.62, -0.35, 4, 8, 0, 0, 16, 0, 26, 0, 0, 0 },
 		moves = {
 			harvest = {
 				trail = { 0.22, 0.58 },
@@ -2267,6 +2275,7 @@ return {
 			leftFree = false,
 			twoHand = -1.4,
 		},
+		block = { 103.46, -49.69, -257.56, 150, -20, 34, 0, 0, -8, 0, 24, 0, 0, 0 },
 		moves = {
 			impale = {
 				trail = { 0.16, 0.32 },
@@ -2477,6 +2486,7 @@ return {
 			swing = 8,
 			leftFree = true,
 		},
+		block = { 87, -37.72, 180, 150, 92.71, -29.69, -101.41, -3, 0, 0, 18, 0, 0, 0 },
 		moves = {
 			arc = {
 				trail = { 0.15, 0.29 },
@@ -2774,6 +2784,7 @@ return {
 			swing = 10,
 			leftFree = true,
 		},
+		block = { 69.83, -22.18, 53.02, 2.89, 20, 24, 0, 0, -10, 0, 20, 0, 0, 0 },
 		moves = {
 			back = {
 				trail = { 0.12, 0.26 },
@@ -3630,6 +3641,7 @@ return {
 			leftFree = false,
 			twoHand = -1.2,
 		},
+		block = { 81.96, -32.07, 187.56, 11.86, 4, 8, 0, 6, 0, 0, 34, 0, 0, 0 },
 		moves = {
 			golf = {
 				trail = { 0.26, 0.43 },
