@@ -16,6 +16,7 @@ local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Icons = require(script.Parent.Parent.Icons)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -183,9 +184,17 @@ local function paint()
 		if entry then
 			local tool, item = entry.tool, entry.item
 			local texture = if tool then tool.TextureId else ""
-			view.icon.Image = texture
-			view.icon.Visible = texture ~= ""
-			view.name.Visible = texture == ""
+			local pictured = docked ~= nil and texture == "" -- a docked slot is too small for a name
+			if pictured then
+				Icons.setBag(view.icon, if tool then tool.Name else item :: string)
+				view.icon.ImageColor3 = Theme.WOOD_DARK
+			else
+				view.icon.Image = texture
+				view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
+				view.icon.ImageColor3 = Color3.new(1, 1, 1)
+			end
+			view.icon.Visible = pictured or texture ~= ""
+			view.name.Visible = not view.icon.Visible
 			view.name.Text = if tool then tool.Name elseif item then (Items :: any)[item].name else ""
 			view.count.Text = if item then `x{counts[item]}` else ""
 			local held = tool ~= nil and char ~= nil and tool.Parent == char
@@ -236,6 +245,7 @@ function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 	local gui = row.Parent :: ScreenGui
 	gui.DisplayOrder = if place then 22 else ORDER
 	local from = row.AbsolutePosition - gui.AbsolutePosition
+	paint() -- item slots switch between name and icon
 	layout()
 	if GuiService.ReducedMotionEnabled then
 		return

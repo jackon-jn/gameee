@@ -56,7 +56,7 @@ function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel
 end
 
 -- The Bag's icons: one 768 px sheet of 128 px cells, six to a row, counted from 0 (docs/CREDITS.md lists each cell).
-local SHEET = "rbxassetid://0"
+local SHEET = "rbxassetid://120065521661641"
 local SHEET_CELL, SHEET_COLUMNS = 128, 6
 Icons.BAG = {
 	Moonpetal = 0,
@@ -77,7 +77,7 @@ Icons.BAG = {
 	RoastMeat = 15,
 	GrilledFish = 16,
 	HoneyBread = 17,
-	Blade = 18, -- every forged blade and any tool without its own TextureId
+	Blade = 18, -- every forged blade and any tool without its own icon
 	GolemCore = 19,
 	WardenSigil = 20,
 	Head = 21,
@@ -91,6 +91,9 @@ Icons.BAG = {
 	Stamina = 29,
 	Defense = 30,
 	Gold = 31,
+	Sword = 18, -- the tools, by name
+	Fireball = 32,
+	Blink = 33,
 	Speed = 35,
 } :: { [string]: number }
 

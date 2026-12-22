@@ -48,6 +48,7 @@ InventoryConfig.GRID = {
 	cellMax = 72,
 }
 InventoryConfig.SHORT_SCREEN = 520 -- px of height: phones get the short layout below this
+InventoryConfig.NARROW_SCREEN = 700 -- px of width: and below this
 
 InventoryConfig.CAMERA = {
 	distance = 9.5, -- studs in front of the character

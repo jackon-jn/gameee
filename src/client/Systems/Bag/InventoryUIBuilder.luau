@@ -71,6 +71,7 @@ local function makeCell(parent: Instance, index: number): Cell
 	count.AnchorPoint = Vector2.new(1, 1)
 	count.Position = UDim2.new(1, -4, 1, -1)
 	count.Size = UDim2.new(1, -6, 0, 14)
+	count.TextScaled = true -- a tool's name shrinks to fit
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 	return {
@@ -293,7 +294,7 @@ end
 -- Sizes and places everything for the gui's current size. The caller settles or animates the sliders afterwards.
 function InventoryUIBuilder.layout(view: View)
 	local size = view.gui.AbsoluteSize
-	local short = size.Y < InventoryConfig.SHORT_SCREEN
+	local short = size.Y < InventoryConfig.SHORT_SCREEN or size.X < InventoryConfig.NARROW_SCREEN
 	local rows = if short then GRID.shortRows else GRID.rows
 	local cell = math.clamp(math.floor(size.Y * GRID.cellShare), GRID.cellMin, GRID.cellMax)
 	local gap, pad = GRID.gap, if short then 10 else 18
@@ -364,8 +365,10 @@ function InventoryUIBuilder.layout(view: View)
 	local rowHeight = 50
 	if short then
 		local sheetW = math.min(panelX - 12, 300)
+		sheet.Visible = sheetW > 120
 		place(sheet, centre - sheetW / 2, size.Y - 46, sheetW, 42)
 	else
+		sheet.Visible = true
 		place(sheet, panelX + width + 10, panelY, sheetWidth, #STATS * rowHeight + 16)
 	end
 	for i, stat in STATS do
@@ -394,10 +397,11 @@ function InventoryUIBuilder.layout(view: View)
 	local sliders = view.parts.sliders
 	sliders[1].shown = view.panel.Position
 	sliders[2].shown = sheet.Position
-	sliders[1].hidden = UDim2.fromOffset(size.X + 40, panelY)
+	-- By scale: on the first frame after the gui is turned on, `size` can still be the old, smaller one.
+	sliders[1].hidden = UDim2.new(1, 40, 0, panelY)
 	sliders[2].hidden = if short
-		then UDim2.fromOffset(sheet.Position.X.Offset, size.Y + 60)
-		else UDim2.fromOffset(size.X + 60 + width, panelY)
+		then UDim2.new(0, sheet.Position.X.Offset, 1, 60)
+		else UDim2.new(1, 60 + width, 0, panelY)
 end
 
 -- Puts the item card beside a cell or slot: over the side with more room, growing up from the lower half.

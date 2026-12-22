@@ -115,4 +115,6 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | bag_icons cell 29 | Lorc | https://game-icons.net/1x1/lorc/sprint.html |
 | bag_icons cell 30 | Lorc | https://game-icons.net/1x1/lorc/bolt-shield.html |
 | bag_icons cell 31 | Delapouite | https://game-icons.net/1x1/delapouite/two-coins.html |
+| bag_icons cell 32 | Lorc | https://game-icons.net/1x1/lorc/fireball.html |
+| bag_icons cell 33 | Lorc | https://game-icons.net/1x1/lorc/teleport.html |
 | bag_icons cell 35 | Lorc | https://game-icons.net/1x1/lorc/run.html |

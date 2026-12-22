@@ -4,10 +4,13 @@
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
 -- (Theme.claimPanel). Nothing here is a new server request: tools equip as from the hotbar, potions and food go
 -- through Hotbar.use. Contract: docs/MVP-SPEC.md "Hotbar and Bag".
+local ContentProvider = game:GetService("ContentProvider")
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
@@ -15,6 +18,7 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
+local Dialogue = require(script.Parent.Dialogue)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local InventoryAnimator = require(script.InventoryAnimator)
@@ -24,6 +28,7 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local HUD_ORDER = 20 -- screens below this are the HUD, hidden while the Bag is open
+local KEEP = { Hotbar = true, TouchGui = true, FireballHint = true } -- not ours to hide: docked, hidden, self-managed
 local STATS_EVERY = 0.25 -- seconds
 local EMPTY_BAG = "Your bag is empty. Herbs, ore and fish wait out in the wilds."
 local EMPTY_TAB = "Nothing of this kind yet."
@@ -48,6 +53,7 @@ local toolOf: { [string]: Tool? } = {}
 local shownId: string? = nil -- the entry on the item card
 local hidden: { ScreenGui } = {}
 local promptsWereOn, touchWasOn = true, true
+local watching: RBXScriptConnection? = nil
 
 local function humanoid(): Humanoid?
 	local character = player.Character
@@ -68,9 +74,8 @@ local function hideHud()
 		if
 			gui:IsA("ScreenGui")
 			and gui.Enabled
-			and gui.DisplayOrder < HUD_ORDER
-			and gui.Name ~= "Hotbar"
-			and gui.Name ~= "TouchGui"
+			and not KEEP[gui.Name]
+			and (gui.DisplayOrder < HUD_ORDER or gui.Name == "Banners")
 		then
 			gui.Enabled = false
 			table.insert(hidden, gui)
@@ -125,7 +130,7 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 		image.ImageRectSize, image.ImageRectOffset = Vector2.zero, Vector2.zero
 		image.ImageColor3 = Color3.new(1, 1, 1)
 	else
-		Icons.setBag(image, entry.id)
+		Icons.setBag(image, if tool then tool.Name else entry.id)
 		image.ImageColor3 = Theme.WOOD_DARK
 	end
 end
@@ -240,12 +245,14 @@ local function fill()
 		cell.button.Selectable = entry ~= nil
 		cell.button.BackgroundTransparency = if entry then 0 else 0.75
 		cell.icon.Visible = entry ~= nil
-		cell.count.Visible = entry ~= nil and entry.count > 1
+		cell.count.Visible = false
 		if entry then
 			entries[i] = entry
 			setIcon(cell.icon, entry)
-			cell.count.Text = `x{entry.count}`
 			local tool = toolOf[entry.id]
+			local named = tool ~= nil and tool.TextureId == "" and not Icons.BAG[tool.Name] -- these share one icon
+			cell.count.Text = if named then entry.name else `x{entry.count}`
+			cell.count.Visible = named or entry.count > 1
 			local inHand = tool ~= nil and tool.Parent == player.Character
 			local plain = (rarityRank[entry.rarity] or 1) <= 1
 			cell.stroke.Color = if inHand
@@ -283,7 +290,7 @@ local function fill()
 		hand.icon.Image = tool.TextureId
 		hand.icon.ImageRectSize, hand.icon.ImageRectOffset = Vector2.zero, Vector2.zero
 	else
-		Icons.setBag(hand.icon, "Blade")
+		Icons.setBag(hand.icon, if tool then tool.Name else "Blade")
 	end
 	hand.label.Text = if tool then tool.Name else "Main hand"
 	paintStats()
@@ -308,11 +315,38 @@ local function focusFirst()
 	end
 end
 
-local function setOpen(open: boolean, instant: boolean?)
-	if open == isOpen or (open and (player:GetAttribute("IntroDone") ~= true or not humanoid())) then
+local posed = false -- the camera and the character are in the Bag's pose
+local openedAt = 0 -- os.clock() of the last opening
+
+local setOpen: (open: boolean, instant: boolean?) -> ()
+
+-- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
+-- count until they are let go.
+local function watch(hum: Humanoid): RBXScriptConnection
+	local health, wasStill = hum.Health, false
+	return RunService.Heartbeat:Connect(function()
+		local moving = hum.MoveDirection.Magnitude > 0.05
+		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
+			setOpen(false, true)
+		elseif hum.Health < health or (moving and wasStill) then
+			setOpen(false)
+		end
+		health = hum.Health
+		wasStill = wasStill or not moving
+	end)
+end
+
+function setOpen(open: boolean, instant: boolean?)
+	if open == isOpen then
 		return
 	end
+	local hum = humanoid()
 	if open then
+		-- Photo mode is the one thing that turns prompts off: it owns the whole screen until it is left.
+		if not hum or player:GetAttribute("IntroDone") ~= true or not ProximityPromptService.Enabled then
+			return
+		end
+		Dialogue.close()
 		-- Claim first: claimPanel runs the last closer, which may be this panel's own from its previous open. The next
 		-- panel may want the camera, so its claim closes this one at once.
 		Theme.claimPanel(function()
@@ -322,6 +356,10 @@ local function setOpen(open: boolean, instant: boolean?)
 	isOpen = open
 	shutContext.Enabled = open
 	player:SetAttribute("BagOpen", open) -- for anything that should follow it, such as a pose
+	if watching then
+		watching:Disconnect()
+		watching = nil
+	end
 	if not open then
 		hideCard()
 		local selected = GuiService.SelectedObject
@@ -347,15 +385,18 @@ local function setOpen(open: boolean, instant: boolean?)
 	end
 	page = 1
 	fill()
-	local posed = InventoryCameraController.open(view.fraction)
+	posed = InventoryCameraController.open(view.fraction)
 	view.parts.slots.Visible = view.parts.slots.Visible and posed -- they belong around the character
+	openedAt = os.clock()
 	hideHud()
 	Hotbar.dock(view.dock)
 	InventoryAnimator.open(view.parts)
+	local mine = watch(hum :: Humanoid)
+	watching = mine
 	Sounds.play("Whoosh", nil, 0.4)
 	focusFirst()
 	task.spawn(function()
-		while isOpen do
+		while watching == mine do -- not `isOpen`: a quick close and reopen would leave two of these running
 			paintStats()
 			task.wait(STATS_EVERY)
 		end
@@ -421,13 +462,20 @@ local function wire()
 			Sounds.play("UiClick")
 		end
 	end)
-	InventoryCameraController.interrupted:Connect(function(instant: boolean)
-		setOpen(false, instant)
+	InventoryCameraController.interrupted:Connect(function()
+		setOpen(false, true)
 	end)
 	view.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if isOpen then
 			InventoryUIBuilder.layout(view)
-			InventoryAnimator.settle(view.parts, true)
+			view.parts.slots.Visible = view.parts.slots.Visible and posed
+			-- A gui that was off reports the size it last had (800x600 at first), then the real one a frame after it is
+			-- turned on: play the opening again from there instead of jumping to its end.
+			local opening = os.clock() - openedAt < 0.2
+			InventoryAnimator.settle(view.parts, not opening)
+			if opening then
+				InventoryAnimator.open(view.parts)
+			end
 			InventoryCameraController.frame(view.fraction)
 			Hotbar.dock(view.dock)
 			hideCard()
@@ -445,27 +493,39 @@ function Bag.toggle()
 	setOpen(not isOpen)
 end
 
+-- Turns the gui on once, with everything parked off screen: a gui that was never on reports 800x600 and its images
+-- are only made ready when first drawn, so the first opening would flash and show empty icons (seen in Studio).
+local function warmUp()
+	InventoryUIBuilder.layout(view)
+	InventoryAnimator.settle(view.parts, false)
+	local icon = Icons.image(view.gui, "", Color3.new(1, 1, 1))
+	Icons.setBag(icon, "Blade")
+	icon.Size = UDim2.fromOffset(1, 1)
+	icon.ImageTransparency = 0.99 -- fully transparent images are not drawn, so not loaded
+	view.gui.Enabled = true
+	ContentProvider:PreloadAsync({ icon })
+	local deadline = os.clock() + 10
+	repeat
+		task.wait(0.5)
+	until icon.IsLoaded or os.clock() > deadline
+	icon:Destroy()
+	if not isOpen then
+		view.gui.Enabled = false
+	end
+end
+
 function Bag.start()
 	view = InventoryUIBuilder.build()
 	player:SetAttribute("BagOpen", false)
 
-	local context = Instance.new("InputContext")
-	context.Name = "Bag"
-	context.Priority = 2000 -- above the default camera's context, so I opens the Bag without also zooming in
-	context.Sink = true
-	local action = Instance.new("InputAction")
-	action.Name = "ToggleBag"
-	action.Type = Enum.InputActionType.Bool
-	action.Parent = context
-	local binding = Instance.new("InputBinding")
-	binding.KeyCode = Enum.KeyCode.I
-	binding.Parent = action
-	context.Parent = ReplicatedStorage
-	action.Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() == nil then
+	-- ContextActionService, not an InputContext: the default camera binds I (zoom in) through it, and those bindings
+	-- take a key before any InputContext sees it, whatever its Priority (seen in Studio, 2026-12-22).
+	ContextActionService:BindActionAtPriority("ToggleBag", function(_name, state)
+		if state == Enum.UserInputState.Begin and UserInputService:GetFocusedTextBox() == nil then
 			Bag.toggle()
 		end
-	end)
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.I)
 
 	shutContext = Instance.new("InputContext")
 	shutContext.Name = "BagShut"
@@ -485,6 +545,7 @@ function Bag.start()
 	end)
 
 	wire()
+	task.spawn(warmUp)
 	Hotbar.changed:Connect(fill)
 	player:GetAttributeChangedSignal("Gold"):Connect(fill)
 end

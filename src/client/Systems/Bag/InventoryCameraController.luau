@@ -1,8 +1,8 @@
 --!strict
 -- The Bag's camera: eases from the player's view to a front view with the character standing beside the panel, turns
 -- the character to face it, and softens the background; closing plays the same path back. One value `t` (0 player
--- view, 1 bag view) drives everything, so a close halfway through an open just turns round. Moving, being hurt,
--- dying or another system taking the camera ends it (`interrupted`). Numbers: InventoryConfig.CAMERA and TIME.
+-- view, 1 bag view) drives everything, so a close halfway through an open just turns round. Another system taking
+-- the camera ends it (`interrupted`). Numbers: InventoryConfig.CAMERA and TIME.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -15,6 +15,7 @@ local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local CAMERA, TIME = InventoryConfig.CAMERA, InventoryConfig.TIME
 local gameSettings = UserSettings():GetService("UserGameSettings")
 local STEP = "BagCamera"
+local HOME_FOV = 70 -- the engine's default, which every system here rests at; reading it live could catch a zoom kick
 local TAKEN_JUMP = 2 -- studs the camera may be off from where this put it before someone else is steering it
 
 type Shot = {
@@ -22,15 +23,13 @@ type Shot = {
 	root: BasePart,
 	humanoid: Humanoid,
 	home: CFrame, -- the player's view, relative to the root part's position (not its turn)
-	homeFov: number,
 	homeYaw: number,
 	look: Vector3, -- level view direction, kept through the shot
 	fraction: number,
 	t: number,
 	opening: boolean,
-	wasStill: boolean, -- the player has let go of the movement keys since opening
 	written: CFrame,
-	hurt: RBXScriptConnection,
+	writtenFov: number,
 	rotation: Enum.RotationType, -- CameraRelative under shift lock, which would turn the character's back again
 	dof: DepthOfFieldEffect?,
 	dofBase: { far: number, focus: number, radius: number }?,
@@ -40,7 +39,7 @@ local interruptedEvent = Instance.new("BindableEvent")
 local shot: Shot? = nil
 
 local InventoryCameraController = {}
-InventoryCameraController.interrupted = interruptedEvent.Event -- the Bag should close: (instant: boolean)
+InventoryCameraController.interrupted = interruptedEvent.Event -- someone else has the camera: the Bag should close at once
 
 local function setDof(s: Shot, alpha: number)
 	local dof, base = s.dof, s.dofBase
@@ -55,11 +54,12 @@ end
 local function release(s: Shot, restoreView: boolean)
 	RunService:UnbindFromRenderStep(STEP)
 	shot = nil
-	s.hurt:Disconnect()
 	gameSettings.RotationType = s.rotation
 	setDof(s, 0)
+	if restoreView or math.abs(s.camera.FieldOfView - s.writtenFov) < 0.01 then -- not a view the new owner has set
+		s.camera.FieldOfView = HOME_FOV
+	end
 	if restoreView then
-		s.camera.FieldOfView = s.homeFov
 		if s.root.Parent then
 			s.camera.CFrame = CFrame.new(s.root.Position) * s.home
 		end
@@ -68,11 +68,11 @@ local function release(s: Shot, restoreView: boolean)
 end
 
 -- Another system that found the camera Scriptable will put it back to Scriptable when it ends: hand the camera back
--- to the player once nothing has moved it for a second.
-local function freeWhenStill(camera: Camera, fov: number)
+-- to the player once nothing has moved it for longer than any trip holds it still (a waystone landing waits 3 s).
+local function freeWhenStill(camera: Camera)
 	task.spawn(function()
 		local last, still = camera.CFrame, 0
-		while still < 1 and camera.CameraType == Enum.CameraType.Scriptable and shot == nil do
+		while still < 4 and camera.CameraType == Enum.CameraType.Scriptable and shot == nil do
 			still += task.wait(0.2)
 			if camera.CFrame ~= last then
 				last, still = camera.CFrame, 0
@@ -80,7 +80,7 @@ local function freeWhenStill(camera: Camera, fov: number)
 		end
 		if camera.CameraType == Enum.CameraType.Scriptable and shot == nil then
 			camera.CameraType = Enum.CameraType.Custom
-			camera.FieldOfView = fov
+			camera.FieldOfView = HOME_FOV
 		end
 	end)
 end
@@ -119,24 +119,19 @@ local function step(dt: number)
 	end
 	if not s.root:IsDescendantOf(workspace) or s.humanoid.Health <= 0 then
 		release(s, true)
-		interruptedEvent:Fire(true)
 		return
 	end
 	local jumped = (s.camera.CFrame.Position - s.written.Position).Magnitude > TAKEN_JUMP
 	if s.camera.CameraType ~= Enum.CameraType.Scriptable or jumped then
 		release(s, false)
-		freeWhenStill(s.camera, s.homeFov)
-		interruptedEvent:Fire(true)
+		freeWhenStill(s.camera)
+		interruptedEvent:Fire()
 		return
 	end
 
-	local moving = s.humanoid.MoveDirection.Magnitude > 0.05
-	if not moving then
-		s.wasStill = true
+	if s.humanoid.MoveDirection.Magnitude < 0.05 then
 		gameSettings.RotationType = Enum.RotationType.MovementRelative
 		turn(s, dt)
-	elseif s.wasStill and s.opening then
-		interruptedEvent:Fire(false) -- the Bag answers with close(), which turns `opening` off
 	end
 
 	local seconds = if s.opening then TIME.camera else TIME.close
@@ -150,8 +145,8 @@ local function step(dt: number)
 	local home = CFrame.new(s.root.Position) * s.home
 	s.camera.CFrame = home:Lerp(stageView(s), alpha)
 	s.camera.Focus = CFrame.new(s.root.Position)
-	s.camera.FieldOfView = math.lerp(s.homeFov, CAMERA.fov, alpha)
-	s.written = s.camera.CFrame
+	s.camera.FieldOfView = math.lerp(HOME_FOV, CAMERA.fov, alpha)
+	s.written, s.writtenFov = s.camera.CFrame, s.camera.FieldOfView
 	setDof(s, alpha)
 end
 
@@ -162,7 +157,6 @@ function InventoryCameraController.open(fraction: number): boolean
 	local running = shot
 	if running then
 		running.opening = true
-		running.wasStill = false
 		running.fraction = fraction
 		return true
 	end
@@ -188,7 +182,6 @@ function InventoryCameraController.open(fraction: number): boolean
 		look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	end
 	local _, yaw = root.CFrame:ToOrientation()
-	local health = humanoid.Health
 	local dof = Lighting:FindFirstChild("QualityDof") -- made by Quality, off on the low tiers
 	local effect = if dof and dof:IsA("DepthOfFieldEffect") then dof else nil
 	shot = {
@@ -196,20 +189,13 @@ function InventoryCameraController.open(fraction: number): boolean
 		root = root,
 		humanoid = humanoid,
 		home = CFrame.new(-root.Position) * camera.CFrame,
-		homeFov = camera.FieldOfView,
 		homeYaw = yaw,
 		look = look.Unit,
 		fraction = fraction,
 		t = 0,
 		opening = true,
-		wasStill = false,
 		written = camera.CFrame,
-		hurt = humanoid.HealthChanged:Connect(function(now)
-			if now < health then
-				interruptedEvent:Fire(false)
-			end
-			health = now
-		end),
+		writtenFov = camera.FieldOfView,
 		rotation = gameSettings.RotationType,
 		dof = effect,
 		dofBase = if effect
