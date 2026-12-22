@@ -232,6 +232,7 @@ function Voice.power(id: string, kind: string, at: Vector3)
 		task.delay(0.32, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
 		task.delay(land - 0.7, Kit.play, "bass_boom", at, { volume = 0.5, pitch = 0.6 }) -- it rises
 		task.delay(land, jaws, at, 1.1)
+		task.delay(land + 0.35, Kit.play, "bass_boom", at, { volume = 0.7, pitch = 0.5 }) -- it swallows
 		return
 	end
 	if id == TWINS then
@@ -328,8 +329,9 @@ function Voice.reveal(id: string, at: Vector3)
 		return
 	end
 	if id == ONI then
-		Kit.play("melt_away", at, { volume = 0.7, pitch = 0.8 })
-		task.delay(0.6, Kit.play, "whoosh_light", at, { volume = 0.6, pitch = 0.6 })
+		Kit.play("fire_ignite", at, { volume = 0.8, pitch = 0.6 })
+		Kit.play("bass_boom", at, { volume = 0.5, pitch = 0.6 })
+		task.delay(0.6, Kit.play, "whoosh_heavy", at, { volume = 0.7, pitch = 0.5 })
 		task.delay(1.35, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(1.4, Kit.play, "bass_boom", at, { volume = 0.6, pitch = 0.8 })
 		return

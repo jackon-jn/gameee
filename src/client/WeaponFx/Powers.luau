@@ -5,6 +5,7 @@
 -- the skin of the slash (Skins) loose.
 -- Painted strokes when they are ready, plain rings of light when not. Timings match Server.Systems.Combat.Powers.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
@@ -478,6 +479,41 @@ local function circling(id: string, center: () -> CFrame, radius: number, turns:
 	end
 end
 
+-- Broken stones thrown up and out of `floor`; they fall, turn and shrink away.
+local function scatter(id: string, floor: Kit.Floor, count: number, speed: number)
+	for _ = 1, count do
+		local rock = Spirits.stone(id)
+		if not rock then
+			return
+		end
+		local big = 0.4 + math.random() ^ 2 * 1.1
+		local size = Vector3.new(big, big * (0.7 + math.random() * 0.5), big)
+		local turn = math.random() * math.pi * 2
+		local out = Vector3.new(math.cos(turn), 0, math.sin(turn))
+		local velocity = out * speed * (0.3 + math.random() * 0.4)
+			+ Vector3.new(0, speed * (0.6 + math.random() * 0.5), 0)
+		local spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+		local from = floor.position + out * 4
+		rock.Color = floor.color:Lerp(Color3.new(1, 1, 1), 0.15 + math.random() * 0.2)
+		rock.Size = size
+		rock.CFrame = CFrame.new(from)
+		rock.Parent = Kit.folder()
+		local t = 0
+		local step: RBXScriptConnection
+		step = RunService.RenderStepped:Connect(function(dt)
+			t += dt
+			if t >= 1.3 then
+				step:Disconnect()
+				rock:Destroy()
+				return
+			end
+			rock.Size = size * math.min((1.3 - t) / 0.4, 1)
+			rock.CFrame = CFrame.new(from + velocity * t - Vector3.new(0, 35 * t * t, 0))
+				* CFrame.Angles(spin.X * t, spin.Y * t, spin.Z * t)
+		end)
+	end
+end
+
 -- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
 -- them land as "Bolt"). Then they all break at once.
 local CUTS = 13
@@ -495,8 +531,7 @@ function SHOW.cuts(id, power, at, look, scale)
 		task.delay(land, function()
 			local floor = Kit.floor(center)
 			if floor then
-				Kit.crater(floor, 7, 9, 1.2, true)
-				Kit.fling(floor, amount(12, scale), 38, 1.1)
+				scatter(id, floor, amount(16, scale), 38)
 				Kit.mark(floor, Kit.T.crack, 24, 2.5)
 			end
 			Kit.flash(center, style.glow, 40)
@@ -816,6 +851,106 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 	)
 end
 
+-- Whoever holds `handle`.
+local function wielder(handle: BasePart): Model?
+	local at: Instance? = handle
+	while at and at ~= workspace do
+		if at:IsA("Model") and at:FindFirstChildOfClass("Humanoid") then
+			return at
+		end
+		at = at.Parent
+	end
+	return nil
+end
+
+-- `count` tongues of fire run round the wielder from `radius` studs away, closing in and up, into the blade.
+local function gather(
+	root: BasePart,
+	handle: BasePart,
+	color: Color3,
+	seconds: number,
+	radius: number,
+	count: number,
+	scale: number
+)
+	local units: { Kit.Unit } = {}
+	for _ = 1, count do
+		table.insert(units, Kit.stream(Spirits.FLAME, root.CFrame, color, 0.42, 46 * scale))
+	end
+	local t = 0
+	local step: RBXScriptConnection
+	step = RunService.RenderStepped:Connect(function(dt)
+		t += dt
+		local k = t / seconds
+		if k >= 1 or not (root.Parent and handle.Parent) then
+			step:Disconnect()
+			for _, unit in units do
+				Kit.finish(unit)
+			end
+			return
+		end
+		local into = math.clamp((k - 0.7) / 0.3, 0, 1) ^ 2
+		for i, unit in units do
+			local turn = i / count * math.pi * 2 + k * math.pi * 3
+			local far = radius * (1 - 0.45 * k)
+			local at = root.Position + Vector3.new(math.cos(turn) * far, -2.6 + 2.8 * k, math.sin(turn) * far)
+			unit.attachment.WorldCFrame = CFrame.new(at:Lerp(handle.Position, into))
+		end
+	end)
+end
+
+-- Stones break out of the ground round the wielder, hang there turning, and are thrown outward after `seconds`.
+local function lift(id: string, root: BasePart, seconds: number, count: number)
+	local floor = Kit.floor(root.Position)
+	if not floor then
+		return
+	end
+	type Stone = { rock: MeshPart, turn: number, far: number, tall: number, spin: Vector3, late: number, size: Vector3 }
+	local stones: { Stone } = {}
+	for i = 1, count do
+		local rock = Spirits.stone(id)
+		if not rock then
+			break
+		end
+		local big = 0.5 + math.random() ^ 2 * 1.3
+		rock.Color = floor.color:Lerp(Color3.new(1, 1, 1), 0.15 + math.random() * 0.2)
+		rock.Parent = Kit.folder()
+		table.insert(stones, {
+			rock = rock,
+			turn = i / count * math.pi * 2 + math.random() * 0.4,
+			far = 5 + math.random() * 3.5,
+			tall = 0.8 + math.random() * 4,
+			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5,
+			late = math.random() * 0.35,
+			size = Vector3.new(big, big * (0.7 + math.random() * 0.5), big),
+		})
+	end
+	local t = 0
+	local step: RBXScriptConnection
+	step = RunService.RenderStepped:Connect(function(dt)
+		t += dt
+		local out = math.max(t - seconds, 0) / 0.5
+		if out >= 1 then
+			step:Disconnect()
+			for _, stone in stones do
+				stone.rock:Destroy()
+			end
+			return
+		end
+		for _, stone in stones do
+			local up = 1 - (1 - math.clamp((t - stone.late) / 0.6, 0, 1)) ^ 3
+			local turn = stone.turn + t * 0.9
+			local far = stone.far + 16 * (1 - (1 - out) ^ 2)
+			local tall = -0.8 + stone.tall * up + 0.8 * up + math.sin(t * 5 + stone.turn * 3) * 0.15
+			local spin = stone.spin * (t + out * 2)
+			stone.rock.Size = stone.size * (1 - out)
+			stone.rock.CFrame = CFrame.new(
+				floor.position + Vector3.new(math.cos(turn) * far, tall, math.sin(turn) * far)
+			) * CFrame.Angles(spin.X, spin.Y, spin.Z)
+		end
+	end)
+end
+
 -- A legendary drawn again: light runs up the blade and one clean arc of it opens round the hand (0.4 s).
 function Powers.draw(id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
@@ -830,6 +965,26 @@ function Powers.draw(id: string, handle: BasePart, scale: number)
 		return handle.CFrame * CFrame.new(0, style.reach * 0.4, 0) * CFrame.Angles(rad(70), 0, 0)
 	end, { radius = 2.4, sweep = rad(250), width = 0.35, head = 0.14, life = 0.4, delay = 0.05, grow = 0.5 })
 	Kit.burst(EMBER, handle.CFrame * CFrame.new(0, style.reach * 0.5, 0), style.glow, 0.8, amount(12, scale))
+	-- and round the wielder: a ring under the feet, a stroke round the body, and fire that runs in to the blade
+	local char = wielder(handle)
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local look = root.CFrame.LookVector
+	groundRing(id, root.Position, look, 8, scale, 0.08)
+	wear(id, function()
+		return flat(root.Position - Vector3.new(0, 0.8, 0), root.CFrame.LookVector)
+	end, 4.2, 0.45, 0.04)
+	if id == ONI then
+		local floor = Kit.floor(root.Position)
+		if floor then
+			Kit.mark(floor, Kit.T.crack, 11, 0.8, style.glow)
+			Kit.fling(floor, amount(6, scale), 20, 0.5)
+		end
+		gather(root, handle, style.glow, 0.45, 5, 3, scale)
+		Kit.flash(root.Position, style.glow, 18)
+	end
 end
 
 -- A legendary drawn for the first time (1.5 s): the cut opens a beat late and light gathers into the hand, a line
@@ -886,16 +1041,38 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 			return at.Position, at.UpVector
 		end, { span = 19, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.22, fold = 0.35 })
 	elseif id == ONI then
+		-- the ground splits and stones hang in the air; the demon king rises before the wielder and roars; the draw takes
+		-- his head, and his fire runs round the wielder into the blade
+		local look = flat(root.Position, root.CFrame.LookVector).RightVector -- the first side of a flat circle
+		local face = root.Position + look * 13
 		task.spawn(leak, handle, style.glow, SNAP, scale)
-		sever(
-			id,
-			root.Position + root.CFrame.LookVector * 7 + Vector3.new(0, 1, 0),
-			root.CFrame.LookVector,
-			9,
-			SNAP - 0.05,
-			0.12,
-			scale
-		)
+		Spirits.behead(id, Kit.ground(face), look, 4.2, SNAP, style.glow, scale)
+		sever(id, face + Vector3.new(0, 1.6, 0), look, 9, SNAP - 0.05, 0.1, scale)
+		lift(id, root, SNAP, amount(14, scale))
+		gather(root, handle, style.glow, SNAP - 0.05, 7.5, 4, scale)
+		for i = 0, 2 do
+			wear(id, function()
+				return flat(root.Position + Vector3.new(0, i * 0.8 - 2, 0), root.CFrame.LookVector)
+			end, 5.5 - i * 0.6, 0.6, 0.25 + i * 0.3)
+		end
+		local floor = Kit.floor(root.Position)
+		if floor then
+			Kit.mark(floor, Kit.T.crack, 15, SNAP + 0.8, style.glow)
+		end
+		Feel.shake(0.25, root.Position, 60)
+		task.delay(SNAP, function()
+			if not root.Parent then
+				return
+			end
+			local under = Kit.floor(root.Position)
+			if under then
+				Kit.mark(under, Kit.T.crack, 26, 2.2, style.glow)
+			end
+			groundRing(id, root.Position, look, 20, scale, 0.1)
+			Kit.flash(root.Position, style.glow, 40)
+			Feel.shake(0.6, root.Position, 80)
+			gather(root, handle, style.glow, 0.6, 9, 5, scale)
+		end)
 	elseif id == TWINS then
 		circling(id, function() -- one dragon out of each sword, round the hands and back into the steel
 			return flat(root.Position + root.CFrame.LookVector * 2.5, root.CFrame.LookVector)
@@ -949,7 +1126,7 @@ function Powers.reveal(char: Model, id: string, handle: BasePart, scale: number,
 	task.spawn(function()
 		local style = WeaponStyles.DATA[id]
 		local waited = 0
-		while not Strokes.ready(id) and waited < REVEAL_WAIT do
+		while not (Strokes.ready(id) and Spirits.ready(id)) and waited < REVEAL_WAIT do
 			waited += task.wait(0.1)
 		end
 		local root = char:FindFirstChild("HumanoidRootPart")

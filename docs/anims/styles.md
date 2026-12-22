@@ -61,7 +61,9 @@ Samjogo's power, Dawnbreaker, is staged like an anime finishing blow: cuts hang 
 
 Pangu's power splits heaven from earth: two halves of a starry sky swing up and the ground opens under them. Its voice is air and earth, with no metal, fire or wings.
 
-Dojigiri's power is one cut: a thin line across the field, then the demon king's head, half see-through, comes down over the enemy, closes round it and bursts.
+Dojigiri's power is one cut: a thin line across the field, then the demon king's head (a horned mask of red skin, gold eyes and tusks, half see-through) comes down with its jaw wide open, scoops the enemy up and shuts. The enemy is gone from the screen for about 0.9 s while the head gulps, then the head bursts and the enemy is back. Only the picture is hidden: the body, the damage and the timing stay with the server.
+
+The first draw happens round the wielder: the ground splits and glows, broken stones lift and hang in the air, fire runs in to the blade, and the demon king's head rises 13 studs ahead and roars. The draw cuts the head in two and throws the stones outward. Later draws stay short (0.4 s).
 
 Quetzalcoatl's power is the serpent itself: three rings of its feathered body wind down out of the sky round the foe, each lower and wider, and then its jaws shut. When the staff is first drawn, the serpent climbs it.
 
@@ -117,7 +119,7 @@ Six recipe trees, 73 weapons. The first ends in Samjogo, the second in Pangu, th
 | Sedna's Harpoon (`sedna`) | Spear | 6 | peck, jab, whirl, peck, impale | Drowning Cold, Seal Skin | Keeper of the Deep (8, pull) | The whale that keeps the deep |
 | Tablet of Destinies (`destinies`) | Book | 7 | wave, point, point, lift, wave, prophecy | Written Down, Last Line | So It Is Written (8, rain) | The first written signs, pressed into clay |
 | The Hundred-Handed (`hundred`) | Gauntlets | 9 | straight, hookRight, jab, hookLeft, barrage, upper, barrage, quake | Another Hand, Three Brothers, Fifty Heads | Three Hundred Rocks (12, ring) | Three brothers with a hundred arms each |
-| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (5, cuts) | One cut, then the demon king's 3D ghost head comes down and engulfs the enemy |
+| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (5, cuts) | One cut, then the demon king's 3D ghost head comes down with its jaw open and swallows the enemy |
 | Dokkaebi Club (`dokkae`) | Warhammer | 1 | swing, golf, thunder | Goblin Luck | Gold, Come Out (8, rain) | Blue goblin fires, and the quake of a club that strikes gold |
 | Carnwennan (`carn`) | Daggers | 2 | left, right, fangs | Out of the Shadow | Little White Hilt (8, chain) | The shadow cloak that hides Arthur, closing like a mouth |
 | Grendel's Claws (`grendel`) | Gauntlets | 3 | hookRight, hookLeft, backfist, upper | Hall Raider | The Torn Door (9, pull) | Four claws rake, and the great hand shuts |

@@ -479,8 +479,12 @@ return {
 			beheading = move({
 				cut(-8, -134, 128, { time = 1.05, wait = 6.2, st = 34, body = 1.2 }),
 			}, { step = 11, power = 2, slow = 1.35, shape = "round" }),
-			-- no attack: a tier 10 katana taken up for the first time. It waits at the hip, then one fast draw (1.35 s in).
-			summon = move({ cut(-8, -134, 128, { time = 1.7, wait = 11.6, st = 34, body = 1.1 }) }),
+			-- no attack: a tier 10 katana taken up for the first time. It waits low at the hip, whirls up into
+			-- one fast draw (1.35 s in), and a second cut comes down with the landing.
+			summon = move({
+				cut(-8, -134, 128, { time = 1.7, wait = 11.6, st = 40, body = 1.2 }),
+				cut(48, 132, -108, { time = 1.5, st = 40, body = 1.1 }),
+			}, { spin = 360, lift = 2.4 }),
 		},
 	},
 

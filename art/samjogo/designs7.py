@@ -308,9 +308,10 @@ def doji(c):
     turned([(0, 0.04, dim), (-0.08, 0.06, red), (-0.35, 0.08, red), (-0.66, 0.11, dim), (-0.67, 0.02, dim)], -3.08, 1, 1, 12, "body", 0.2)
 
 
-# ---- the demon. Its jaw is a part of its own, hinged at JAW
-JAW = (0, 0.02, -0.28)
-SKIN = ((0.5, 0.05, 0.08), (1, 0.3, 0.2), (0.13, 0.015, 0.06))
+# ---- the demon: a horned mask of a face. Its jaw is a part of its own, hinged at JAW, below the ears
+JAW = (0, 0.12, -0.02)
+SKIN = ((0.62, 0.05, 0.07), (1, 0.36, 0.2), (0.16, 0.015, 0.06))
+GUM = np.array((0.3, 0.012, 0.045))
 
 
 def fold(p):
@@ -319,88 +320,128 @@ def fold(p):
     return q
 
 
+def flesh(z0, z1, inside):
+    """the skin finish, and a wet dark red wherever inside(folded points) is below zero"""
+    skin = paint(*SKIN, z0, z1)
+
+    def f(P, N, bump):
+        wet = np.clip(-inside(fold(P)) / 0.05, 0, 1)[:, None]
+        brow = np.clip(-cord(fold(P), [(0.15, -0.68, 0.9), (0.27, -0.6, 1.04), (0.42, -0.45, 1.08)], [0.05, 0.1, 0.02]) / 0.04, 0, 1)[:, None]
+        return (skin(P, N, bump) * (1 - wet) + GUM * wet) * (1 - 0.8 * brow)
+
+    return f
+
+
+def palate(p):
+    return ball(p, (0, -0.28, -0.48), (0.56, 0.68, 0.42))
+
+
 def oni_skull(c):
     def f(p):
         p = fold(p)
-        d = ball(p, (0, 0.14, 0.3), (0.76, 0.82, 0.7))
-        d = join(d, ball(p, (0, -0.38, 0.0), (0.6, 0.42, 0.5)), 0.2)
-        d = join(d, ball(p, (0.52, -0.42, -0.1), (0.2, 0.26, 0.16)), 0.2)  # cheek
-        d = join(d, cord(p, [(0.62, -0.2, -0.12), (0.7, 0.1, -0.2)], [0.13, 0.12]), 0.15)
-        d = cut(d, cord(p, [(0.17, -0.94, 0.08), (0.36, -0.88, 0.17), (0.6, -0.7, 0.32)], [0.1, 0.17, 0.08]), 0.08)  # eye pit
-        d = join(d, cord(p, [(0.0, -0.84, 0.17), (0.16, -0.88, 0.25), (0.42, -0.8, 0.44), (0.74, -0.46, 0.74)], [0.13, 0.15, 0.15, 0.05]), 0.05)  # brow
-        d = join(d, cord(p, [(0, -0.8, 0.25), (0, -0.95, 0.05), (0, -1.02, -0.1)], [0.11, 0.1, 0.15]), 0.07)  # nose
-        d = join(d, ball(p, (0.15, -0.92, -0.12), (0.12, 0.13, 0.1)), 0.05)
-        d = cut(d, ball(p, (0.14, -1.06, -0.17), (0.06, 0.09, 0.05)), 0.03)
-        d = join(d, cord(p, [(0, -0.86, -0.3), (0.24, -0.83, -0.27), (0.44, -0.62, -0.32), (0.56, -0.4, -0.46)], [0.12, 0.15, 0.13, 0.07]), 0.08)  # lip
-        d = cut(d, cord(p, [(0.24, -1.0, -0.08), (0.36, -0.86, -0.1), (0.5, -0.72, -0.26)], [0.02, 0.035, 0.015]), 0.06)  # sneer
-        d = cut(d, ball(p, (0, -0.35, -0.62), (0.44, 0.5, 0.33)), 0.05)  # palate
-        for k in (0, 1):
-            d = cut(d, cord(p, [(0, -0.82 + 0.1 * k, 0.52 + 0.16 * k), (0.2, -0.76 + 0.1 * k, 0.6 + 0.16 * k), (0.42, -0.58 + 0.1 * k, 0.8 + 0.12 * k)], [0.03, 0.055, 0.015]), 0.06)  # frown
-        ear = cord(p, [(0.72, 0.12, 0.1), (0.98, 0.2, 0.26), (1.22, 0.34, 0.6)], [0.13, 0.13, 0.015])
-        d = join(d, ear, 0.08)
-        return cut(d, cord(p, [(0.8, 0.05, 0.14), (1.0, 0.1, 0.3), (1.12, 0.2, 0.46)], [0.02, 0.04, 0.01]), 0.06)
+        d = ball(p, (0, 0.15, 0.48), (0.68, 0.76, 0.84))
+        d = join(d, ball(p, (0, -0.36, 0.04), (0.58, 0.46, 0.46)), 0.16)
+        d = join(d, ball(p, (0.58, -0.44, 0.02), (0.17, 0.27, 0.15)), 0.1)  # cheekbone
+        d = join(d, cord(p, [(0.62, -0.25, -0.02), (0.66, 0.08, -0.02)], [0.13, 0.13]), 0.12)  # down to the hinge
+        d = cut(d, cord(p, [(0.17, -0.92, 0.17), (0.36, -0.86, 0.2), (0.6, -0.62, 0.27)], [0.09, 0.15, 0.09]), 0.06)  # eye pit
+        d = join(d, cord(p, [(0.05, -0.86, 0.2), (0.2, -0.93, 0.37), (0.46, -0.8, 0.53), (0.68, -0.52, 0.5), (0.76, -0.32, 0.3)], [0.1, 0.13, 0.15, 0.13, 0.08]), 0.07)  # brow roll
+        d = join(d, cord(p, [(0.03, -0.72, 0.4), (0.13, -0.74, 0.62), (0.32, -0.62, 0.76), (0.6, -0.3, 0.72)], [0.06, 0.08, 0.08, 0.05]), 0.13)  # second roll
+        d = join(d, cord(p, [(0.03, -0.76, 0.4), (0.1, -0.6, 0.85), (0.24, -0.26, 1.24)], [0.05, 0.055, 0.04]), 0.16)  # peak
+        d = join(d, cord(p, [(0.16, -0.88, 0.05), (0.38, -0.78, 0.03), (0.6, -0.54, 0.14)], [0.05, 0.07, 0.05]), 0.06)  # lower lid
+        d = join(d, cord(p, [(0, -0.8, 0.3), (0, -1.03, 0.14), (0, -1.12, -0.07)], [0.11, 0.11, 0.13]), 0.09)  # nose
+        d = join(d, ball(p, (0.18, -0.93, -0.09), (0.14, 0.14, 0.1)), 0.06)
+        d = cut(d, ball(p, (0.12, -1.07, -0.17), (0.065, 0.1, 0.05)), 0.02)
+        d = join(d, cord(p, [(0.2, -0.88, 0.0), (0.42, -0.78, -0.12), (0.62, -0.5, -0.12), (0.7, -0.28, 0.03)], [0.05, 0.08, 0.08, 0.05]), 0.07)  # snarl fold
+        d = join(d, cord(p, [(0, -0.9, -0.3), (0.26, -0.86, -0.27), (0.5, -0.62, -0.25), (0.66, -0.32, -0.13), (0.7, -0.08, 0.0)], [0.09, 0.1, 0.09, 0.07, 0.05]), 0.04)  # lip, far up the cheek
+        d = join(d, ball(p, (0, 0.3, -0.3), (0.62, 0.24, 0.5)), 0.1)  # the back of the mouth
+        d = cut(d, palate(p), 0.03)
+        ear = cord(p, [(0.66, 0.16, 0.1), (0.88, 0.2, 0.3), (1.02, 0.26, 0.62), (1.14, 0.36, 1.0)], [0.12, 0.17, 0.12, 0.012])
+        d = join(d, ear, 0.05)
+        return cut(d, cord(p, [(0.8, 0.02, 0.18), (0.95, 0.06, 0.4), (1.05, 0.16, 0.7)], [0.03, 0.08, 0.015]), 0.04)
 
-    sculpt(f, (-1.35, -1.3, -0.75), (1.35, 1.1, 1.3), paint(*SKIN, -0.7, 1.1), 0.03, 8000)
-    mane()
+    sculpt(f, (-1.3, -1.4, -0.6), (1.3, 1.1, 1.5), flesh(-0.6, 1.1, palate), 0.026, 8400)
+    hair()
     for s in (1, -1):
-        horn([(s * 0.42, -0.3, 0.85), (s * 0.78, -0.42, 1.12), (s * 1.08, -0.42, 1.55), (s * 1.02, -0.25, 2.1), (s * 0.72, -0.1, 2.55)], 0.25, 5, 48, 16)
-        tube([(s * 0.2, -0.86, 0.1), (s * 0.37, -0.83, 0.19), (s * 0.56, -0.68, 0.31)], lambda t: 0.075 * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.7, lambda t, a: (1, 0.82, 0.35), 14, 10, 1, "glow")
-        for x, y, z, L, r in ((0.085, -0.84, -0.36, 0.2, 0.09), (0.245, -0.79, -0.36, 0.23, 0.09), (0.41, -0.65, -0.36, 0.62, 0.125), (0.53, -0.45, -0.46, 0.2, 0.08), (0.58, -0.28, -0.42, 0.16, 0.07)):
+        longhorn([(s * 0.42, -0.28, 0.98), (s * 0.78, -0.36, 1.12), (s * 1.12, -0.36, 1.5), (s * 1.28, -0.28, 2.05), (s * 1.2, -0.16, 2.7)], 0.25)
+        tube([(s * 0.19, -0.87, 0.14), (s * 0.37, -0.82, 0.18), (s * 0.57, -0.62, 0.27)], lambda t: 0.062 * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.7, lambda t, a: (1, 0.82, 0.3), 14, 10, 1, "glow")
+        for x, y, z, L, r in ((0.08, -0.87, -0.34, 0.2, 0.085), (0.23, -0.84, -0.33, 0.22, 0.085), (0.38, -0.73, -0.31, 0.44, 0.1), (0.5, -0.58, -0.28, 0.2, 0.075), (0.58, -0.43, -0.23, 0.18, 0.07), (0.63, -0.28, -0.17, 0.15, 0.06)):
             tooth(s * x, y, z, -L, r, s)
+    sculpt(lambda p: ball(p, (0, 0.33, -0.42), (0.3, 0.1, 0.2)), (-0.4, 0, -0.7), (0.4, 0.5, -0.1), lambda P, N, bump: np.tile((1, 0.5, 0.12), (len(P), 1)), 0.05, 300, "glow")  # the throat burns
 
 
-def mane():
-    """burning hair: one smooth mass whose tongues sweep back and lick upward"""
-    tongues = []
-    for a, L, r in ((0, 1.7, 0.27), (27, 1.35, 0.25), (52, 1.75, 0.27), (80, 1.3, 0.25), (106, 1.55, 0.25), (134, 1.0, 0.2)):
-        x, z = math.sin(math.radians(a)), math.cos(math.radians(a))
-        bend = 0.16 if L > 1.4 else -0.12
-        line = [(x * 0.5, 0.3, 0.3 + z * 0.45), (x * 0.95, 0.55, 0.32 + z * 0.85), (x * (1.0 + 0.2 * L) + bend * z, 0.55 + 0.45 * L, 0.35 + z * (0.9 + 0.2 * L) + bend * x), (x * (1.0 + 0.36 * L) - bend * z, 0.6 + 0.7 * L, 0.42 + z * (0.9 + 0.36 * L) + 0.32 * L), (x * (0.95 + 0.42 * L), 0.65 + 0.8 * L, 0.5 + z * (0.9 + 0.42 * L) + 0.72 * L)]
-        tongues.append((line, [r, r * 1.15, r * 0.95, r * 0.5, 0.012]))
+def longhorn(pts, r):
+    """a smooth horn: dark where it grows, ivory at the point"""
+    dark, mid, tip = (0.13, 0.05, 0.08), (0.6, 0.36, 0.27), (1, 0.94, 0.8)
+    tube(pts, lambda t: r * (1 - t) ** 0.7 * (1 + 0.035 * max(0, 1 - 1.6 * t) * math.cos(t * 44)), lambda t, a: lerp(lerp(dark, mid, ease(t * 2)), tip, ease(t * 1.9 - 0.75)), 48, 16)
+
+
+def hair():
+    """swept back in long locks from the temples, the ends still burning"""
+    locks = []
+    for k in range(15):
+        t = k / 14
+        x, y, z = 0.08 + 0.62 * math.sin(t * 1.75), -0.16 + 0.36 * t, 1.3 - 1.25 * t**1.35
+        L = (1.5, 2.0, 1.65, 2.2, 1.75)[k % 5] * (1.12 - 0.2 * t)
+        out, lift = 0.05 + 0.24 * t, 0.42 * (1 - t) - 0.3 * t
+        wave = 0.09 if k % 2 else -0.07
+        line = [(x * 0.95, y, z), (x + out * 0.4, y + 0.36 * L, z + 0.06 + lift * 0.4), (x + out * 0.8 + wave, y + 0.7 * L, z - 0.06 + lift * 0.5), (x + out * 1.3 - wave, y + L, z + 0.2 + lift * 1.2)]
+        locks.append((line, [0.08, 0.12, 0.1, 0.028]))
 
     def f(p):
         p = fold(p)
-        d = ball(p, (0, 0.6, 0.3), (0.72, 0.6, 0.75))
-        for line, radii in tongues:
-            d = join(d, cord(p, line, radii, 20), 0.13)
+        d = ball(p, (0, 0.4, 0.5), (0.7, 0.62, 0.84))
+        for line, radii in locks:
+            d = join(d, cord(p, line, radii, 12), 0.02)
         return d
 
-    def burn(P, N, bump):
-        t = np.clip((np.linalg.norm(P - np.array((0, 0.4, 0.3)), axis=1) - 0.75) / 1.5, 0, 1)[:, None]
-        a, b, c = (np.array(k) for k in ((0.2, 0.015, 0.05), (0.75, 0.07, 0.05), (1, 0.55, 0.16)))
-        return np.where(t < 0.5, a + (b - a) * t * 2, b + (c - b) * (t * 2 - 1))
+    def tone(P, N, bump):
+        t = np.clip((P[:, 1] - 0.9) / 1.4, 0, 1)[:, None]
+        a, b, c = (np.array(k) for k in ((0.09, 0.03, 0.08), (0.55, 0.04, 0.06), (1, 0.5, 0.14)))
+        col = np.where(t < 0.5, a + (b - a) * t * 2, b + (c - b) * (t * 2 - 1))
+        return np.clip(col * (1 + 0.6 * np.clip(bump, -0.8, 1)[:, None]), 0, 1)
 
-    sculpt(f, (-2.1, -0.4, -1.5), (2.1, 2.4, 3.2), burn, 0.04, 6500, soft=2)
+    sculpt(f, (-1.7, -0.4, -0.7), (1.7, 2.9, 2.3), tone, 0.03, 6700)
 
 
 def tooth(x, y, z, L, r, s):
     base, light, dark = IVORY
-    tube([(x, y, z), (x + s * r * 0.35, y - r * 0.5, z + L * 0.5), (x + s * r * 0.1, y - r * 0.15, z + L)], lambda t: r * (1 - t) ** 0.55 * (0.85 + 0.6 * t), lambda t, a: lerp(lerp(dark, base, ease(t * 3)), light, ease(t * 1.5 - 0.5)), 12, 10)
+    tube([(x, y, z), (x + s * r * 0.35, y - r * 0.5, z + L * 0.5), (x + s * r * 0.1, y - r * 0.15, z + L)], lambda t: r * (1 - t) ** 0.55 * (0.85 + 0.6 * t), lambda t, a: lerp(lerp(dark, base, ease(t * 3)), light, ease(t * 1.5 - 0.5)), 10, 8)
 
 
 def oni_jaw(c):
+    def floor(p):
+        return ball(p, (0, -0.2, -0.42), (0.55, 0.62, 0.36))
+
     def f(p):
         p = fold(p)
-        bone = [(0.66, 0.06, -0.26), (0.62, -0.2, -0.62), (0.42, -0.6, -0.8), (0, -0.82, -0.84)]
-        d = cord(p, bone, [0.12, 0.15, 0.17, 0.19])
-        d = join(d, ball(p, (0, -0.4, -0.86), (0.42, 0.42, 0.12)), 0.12)
-        d = join(d, cord(p, [(0, -0.9, -0.92), (0, -0.98, -1.1), (0, -0.94, -1.34)], [0.17, 0.12, 0.02]), 0.14)  # chin
-        d = join(d, cord(p, [(0, -0.88, -0.7), (0.26, -0.8, -0.69), (0.5, -0.52, -0.62)], [0.09, 0.09, 0.06]), 0.05)
-        return d
+        d = cord(p, [(0.66, 0.12, -0.02), (0.66, -0.1, -0.4), (0.58, -0.5, -0.7), (0.32, -0.82, -0.82), (0, -0.88, -0.8)], [0.14, 0.2, 0.18, 0.17, 0.18])
+        d = join(d, ball(p, (0, -0.36, -0.74), (0.5, 0.52, 0.17)), 0.12)
+        d = join(d, cord(p, [(0, -0.94, -0.84), (0.0, -1.0, -0.98), (0, -1.02, -1.04)], [0.18, 0.18, 0.13]), 0.14)  # the chin juts
+        d = join(d, cord(p, [(0, -0.97, -1.0), (0.27, -0.86, -0.97)], [0.14, 0.13]), 0.14)
+        d = join(d, cord(p, [(0, -0.98, -0.66), (0.28, -0.9, -0.65), (0.52, -0.62, -0.54), (0.68, -0.3, -0.34)], [0.09, 0.09, 0.075, 0.04]), 0.03)  # lower lip
+        d = cut(d, floor(p), 0.03)
+        return join(d, cord(p, [(0, 0.02, -0.62), (0, -0.35, -0.6), (0, -0.7, -0.58)], [0.2, 0.17, 0.07]), 0.03)  # tongue
 
-    sculpt(f, (-0.95, -1.25, -1.5), (0.95, 0.35, 0.0), paint(*SKIN, -1.5, -0.3), 0.03, 3500)
+    sculpt(f, (-0.95, -1.3, -1.45), (0.95, 0.35, 0.15), flesh(-1.35, -0.1, floor), 0.028, 5000)
     for s in (1, -1):
-        for x, y, z, L, r in ((0.085, -0.86, -0.68, 0.2, 0.09), (0.33, -0.76, -0.68, 0.54, 0.12), (0.2, -0.82, -0.68, 0.18, 0.06), (0.49, -0.54, -0.62, 0.2, 0.08), (0.59, -0.34, -0.6, 0.17, 0.07)):
+        for x, y, z, L, r in ((0.08, -0.88, -0.62, 0.17, 0.08), (0.22, -0.84, -0.62, 0.17, 0.08), (0.48, -0.6, -0.54, 0.18, 0.075), (0.57, -0.44, -0.47, 0.16, 0.065), (0.62, -0.28, -0.38, 0.14, 0.055)):
             tooth(s * x, y, z, L, r, s)
+        # a tusk at each side, curling out over the upper lip
+        base, light, dark = IVORY
+        tube([(s * 0.36, -0.8, -0.62), (s * 0.45, -0.96, -0.42), (s * 0.58, -1.0, -0.18), (s * 0.74, -0.92, -0.02)], lambda t: 0.105 * (1 - t) ** 0.6, lambda t, a: lerp(lerp(dark, base, ease(t * 3)), light, ease(t * 1.5 - 0.5)), 20, 10)
 
 
-def oni(c):
+def oni(c, deg=12):
     """picture only: both parts together, mouth open"""
     oni_jaw(c)
-    a = math.radians(30)
+    a = math.radians(deg)
     for k, (vs, *rest) in enumerate(MESH):
         MESH[k] = ([(x, JAW[1] + (y - JAW[1]) * math.cos(a) - (z - JAW[2]) * math.sin(a), JAW[2] + (y - JAW[1]) * math.sin(a) + (z - JAW[2]) * math.cos(a)) for x, y, z in vs], *rest)
     oni_skull(c)
+
+
+def oni_wide(c):
+    oni(c, 58)
 
 
 STEEL, GOLD = (0.78, 0.83, 0.93), (1, 0.66, 0.16)
@@ -410,7 +451,20 @@ D["vasilisa"] = (vasilisa, "Vasilisa's Lantern", "Staff", 4, "Russia", "A girl c
 D["noon"] = (noon, "Midday Scythe", *D["noon"][2:])
 D["baize"] = (baize, *D["baize"][1:])
 D["doji"] = (doji, *D["doji"][1:])
+
+
+def rock(c):
+    """a broken stone, one unit across: flat chipped faces, nearly white, so the game can give it the colour of the ground"""
+    rng = np.random.default_rng(5)
+    ways = rng.normal(size=(15, 3))
+    ways /= np.linalg.norm(ways, axis=1)[:, None]
+    far = 0.3 + 0.16 * rng.random(15)
+    stretch = np.array((1.0, 0.85, 1.2))
+    sculpt(lambda p: ((p * stretch) @ ways.T - far).max(axis=1), (-0.8,) * 3, (0.8,) * 3, paint((0.62, 0.6, 0.6), (1, 0.98, 0.95), (0.4, 0.38, 0.4), -0.5, 0.5), 0.035, 260)
+
+
 SPIRITS = {
+    "rock": (rock, "Broken stone", "Spirit", 10, "Japan", "", STEEL, GOLD, INK, CORE, "", ()),
     "oni_skull": (oni_skull, "Demon head", "Spirit", 10, "Japan", "", STEEL, GOLD, INK, CORE, "", ()),
     "oni_jaw": (oni_jaw, "Demon jaw", "Spirit", 10, "Japan", "", STEEL, GOLD, INK, CORE, "", ()),
 }
@@ -441,4 +495,4 @@ def page(c):
 
 SPIRITS["page"] = (page, "Loose page", "Spirit", 5, "China", "", STEEL, GOLD, INK, CORE, "", ())
 D.update(SPIRITS)
-SHOWN = {"oni": (oni, "Demon", *SPIRITS["oni_skull"][2:])}  # pictures only
+SHOWN = {"oni": (oni, "Demon", *SPIRITS["oni_skull"][2:]), "oni_wide": (oni_wide, "Demon, wide", *SPIRITS["oni_skull"][2:])}  # pictures only
