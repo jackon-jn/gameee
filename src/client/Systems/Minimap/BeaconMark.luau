@@ -13,7 +13,7 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 local ORDER = 1
 local ABOVE = 7 -- studs over the ground
 local HIDE_WITHIN = 10 -- studs along the ground: standing on it, the marker would only be in the way
-local OVAL = Vector2.new(0.36, 0.3) -- half axes as shares of the view
+local OVAL = Vector2.new(0.22, 0.18) -- half axes as shares of the view: right of the minimap, above the health bar
 
 export type Look = { glyph: string, color: Color3, note: string }
 

@@ -1126,12 +1126,12 @@ end
 -- The legend, printed on the paper. Its rows switch their marks on and off; "Explored" turns it to the list of regions.
 local function buildLegend(small: boolean)
 	local rowHeight = if small then 36 else 32
+	local across = if small then 0.5 else 1 -- two columns on a phone, so it ends above the thumbstick
 	legend = Instance.new("Frame")
 	legend.Name = "Legend"
 	legend.Active = true
 	legend:SetAttribute("Paper", true)
 	legend.Position = UDim2.fromOffset(if small then 34 else 46, if small then 30 else 46)
-	legend.Size = UDim2.fromOffset(if small then 200 else 230, 0)
 	legend.AutomaticSize = Enum.AutomaticSize.Y
 	legend.BackgroundColor3 = Theme.PAPER
 	legend.BorderSizePixel = 0
@@ -1143,6 +1143,8 @@ local function buildLegend(small: boolean)
 	pad.Parent = legend
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.Wraps = true
 	list.Parent = legend
 	legend.Parent = gui
 
@@ -1157,7 +1159,7 @@ local function buildLegend(small: boolean)
 		button.AutoButtonColor = false
 		button.FontFace = Theme.BODY_BOLD_FONT
 		button.LayoutOrder = order
-		button.Size = UDim2.new(1, 0, 0, rowHeight)
+		button.Size = UDim2.new(if group then across else 1, 0, 0, rowHeight)
 		button.Text = text
 		button.TextColor3 = Theme.INK_TEXT
 		button.TextSize = 15
@@ -1212,7 +1214,7 @@ local function buildLegend(small: boolean)
 		local line = Instance.new("Frame")
 		line.BackgroundTransparency = 1
 		line.LayoutOrder = order
-		line.Size = UDim2.new(1, 0, 0, 22)
+		line.Size = UDim2.new(across, 0, 0, 22)
 		line.Visible = false
 		line.Parent = legend
 		table.insert(shares, line)
@@ -1227,7 +1229,7 @@ local function buildLegend(small: boolean)
 		)
 		pct.TextStrokeTransparency = 1
 		pct.AnchorPoint = Vector2.new(1, 0)
-		pct.Position = UDim2.fromScale(1, 0)
+		pct.Position = UDim2.new(1, if small then -10 else 0, 0, 0)
 		pct.Size = UDim2.new(0, 44, 1, 0)
 		region.pct = pct
 	end
@@ -1255,6 +1257,7 @@ local function buildLegend(small: boolean)
 			end
 		end
 		explored.Visible = not folded
+		legend.Size = UDim2.fromOffset(if not small then 230 elseif folded then 200 else 360, 0)
 	end
 	title.Activated:Connect(function()
 		folded = not folded
