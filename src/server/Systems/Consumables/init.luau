@@ -7,10 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 
-local lastUse: { [Player]: number } = {}
+local readyAt: { [Player]: number } = {} -- os.clock() when the next item may be used
 local healToken: { [Player]: number } = {}
 local speedToken: { [Player]: number } = {}
 
@@ -60,7 +61,7 @@ function System.start()
 		if not effect or not hum or hum.Health <= 0 then
 			return
 		end
-		if os.clock() - (lastUse[player] or -math.huge) < Consumables.COOLDOWN then
+		if os.clock() < (readyAt[player] or 0) then
 			return
 		end
 		if effect.speed == nil and hum.Health >= hum.MaxHealth then
@@ -69,7 +70,9 @@ function System.start()
 		if not Inventory.remove(player, itemId, 1) then
 			return
 		end
-		lastUse[player] = os.clock()
+		local cooldown = Consumables.COOLDOWN
+			* (if Limbs.read(player.Character, "LeftArm") == "Broken" then Limbs.ARM_COOLDOWN else 1)
+		readyAt[player] = os.clock() + cooldown
 
 		local heal = effect.heal
 		if heal then
@@ -83,7 +86,7 @@ function System.start()
 		if effect.speed and effect.seconds then
 			speedBuff(player, hum, effect.speed, effect.seconds)
 		end
-		Net.fire("Consumables.Used", player, itemId, Consumables.COOLDOWN)
+		Net.fire("Consumables.Used", player, itemId, cooldown)
 	end)
 
 	-- Studio only: setting the workspace attribute DebugConsumables to true tops every player up to 3 of each (playtests).
@@ -103,7 +106,7 @@ function System.start()
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
-		lastUse[player] = nil
+		readyAt[player] = nil
 		healToken[player] = nil
 		speedToken[player] = nil
 	end)

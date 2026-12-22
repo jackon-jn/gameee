@@ -43,6 +43,8 @@ Contract.REMOTES = {
 	{ name = "Journal.Open", direction = "toServer", payload = {} },
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "Limbs.Sync", direction = "toClient", payload = { "string", "string", "string" } }, -- limb, status, source ("" = none)
+	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{
 		name = "MapPins.Edit",

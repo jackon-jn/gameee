@@ -40,6 +40,11 @@ Limbs.SOURCES = {
 	Swipe = { group = "Arm", label = "A claw swipe" },
 } :: { [string]: { group: "Arm" | "Leg", damage: number?, label: string } }
 
+-- What a broken right arm does to the damage of the weapon in it.
+function Limbs.weaponMultiplier(character: Instance?): number
+	return if Limbs.read(character, "RightArm") == "Broken" then Limbs.ARM_DAMAGE else 1
+end
+
 -- The character attribute that holds a limb's Status (unset means Normal).
 function Limbs.attribute(limb: Limb): string
 	return "Limb" .. limb

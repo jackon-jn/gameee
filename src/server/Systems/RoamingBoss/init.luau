@@ -17,6 +17,7 @@ local Frontier = require(script.Parent.Frontier)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
+local Limbs = require(script.Parent.Limbs)
 
 local RULES = Bosses.GOLEM
 local RAY_UP, RAY_DOWN = 400, 1200
@@ -360,6 +361,7 @@ local function live(points: { Vector3 })
 				)
 			then
 				victim:TakeDamage(damage)
+				Limbs.hit(player, damage, attack, strikeCenter)
 			end
 		end
 		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)
