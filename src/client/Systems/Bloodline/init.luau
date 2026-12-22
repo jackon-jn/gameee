@@ -1,6 +1,6 @@
 --!strict
 -- Bloodline reveal card (name in the bloodline's colour) after a shrine reroll, and the notice when gold is short.
--- The first roll is shown by the title screen (Intro/Title.luau), so the card waits for IntroDone.
+-- Rolls in the tome menu are shown there (Intro/HeroSpread.luau), so the card waits for IntroDone.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -74,10 +74,14 @@ function Bloodline.start()
 			reveal(id, isNew == true)
 		end
 	end)
-	Net.onClient("Bloodline.Refused", function(cost: any)
-		if type(cost) == "number" then
-			Banners.toast("Bloodline", `Not enough gold. A reroll costs {cost} gold.`, Theme.MUTED)
+	Net.onClient("Bloodline.Refused", function(why: any)
+		if not Players.LocalPlayer:GetAttribute("IntroDone") then
+			return -- the tome menu shows its own note
 		end
+		local text = if why == "locked"
+			then "Your bloodline is locked. Unlock it in the tome menu when you next join."
+			else `Not enough gold. A reroll costs {Bloodlines.REROLL_COST} gold.`
+		Banners.toast("Bloodline", text, Theme.MUTED)
 	end)
 end
 
