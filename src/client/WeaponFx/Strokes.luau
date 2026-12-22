@@ -167,7 +167,7 @@ local function play(id: string, kind: Sheets.Kind, delay: number, life: number, 
 end
 
 local EYES_REACH = 20 -- in first person, strokes this near the eyes are drawn thin, the nearest almost clear
-local EYES_LEAST = 0.12
+local EYES_LEAST = 0.08
 
 RunService.PreRender:Connect(function()
 	local now = os.clock()
@@ -186,7 +186,7 @@ RunService.PreRender:Connect(function()
 			local reach = math.max(EYES_REACH, part.Size.Magnitude * 1.4) -- a huge stroke blocks the view from further away
 			local near = if eyes then (part.Position - eyes).Magnitude / reach else 1
 			if near < 1 then
-				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.6, EYES_LEAST)
+				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.3, EYES_LEAST)
 			end
 			p.sheet.part.Transparency = faded
 		end
