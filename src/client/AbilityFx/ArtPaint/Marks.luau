@@ -639,11 +639,88 @@ function Marks.bubble(c)
 	c:dot(-0.3, 0.42, 0.055)
 end
 
-function Marks.note(c) -- our own sign for sound: a struck drop and three waves leaving it
-	c:stroke(bez({ -0.55, 0.62, -0.62, 0.1, -0.36, -0.5 }, 28), tail(28, 0.13, 0.25))
-	c:dot(-0.52, 0.55, 0.2)
-	for i, w in { V(0.42, 0.075, CORE), V(0.74, 0.062, BODY), V(1.06, 0.05, RIM) } do
-		c:stroke(arc(w.x, -1.12 + 0.02 * i, 0.42, 40, -0.42, 0.3), both(40, w.y, 0.45), w.z)
+function Marks.note(c) -- our own sign for sound: a small bell shape with one long curling wave leaving it
+	c:stroke(bez({ -0.62, 0.42, -0.6, -0.3, -0.3, -0.72 }, 28), tail(28, 0.12, 0.2))
+	c:poly(arc(0.24, 0, TAU, 48, -0.46, 0.5))
+	c:poly(arc(0.09, 0, TAU, 24, -0.52, 0.44), RIM)
+	c:stroke(bez({ -0.3, -0.72, 0.1, -0.95, 0.3, -0.2, 0.62, -0.42 }, 40), tail(40, 0.12, 0.3))
+	c:stroke(bez({ 0.0, 0.1, 0.28, -0.12, 0.42, 0.42, 0.78, 0.12 }, 36), both(36, 0.06, 0.5), BODY)
+end
+
+-- Light and rings: soft falls of light made of many faint discs, and rings that thin out along their way.
+
+function Marks.glow(c)
+	for i = 1, 26 do
+		c:dot(0, 0, 0.94 * (1 - (i - 1) / 26) ^ 1.15, CORE, 0.035 + 0.004 * i)
+	end
+end
+
+function Marks.moon(c)
+	c:dot(0, 0, 0.8, BODY)
+	c:dot(-0.08, 0.08, 0.7, CORE, 0.5)
+	for _, spot in { V(-0.3, -0.2, 0.17), V(0.28, 0.22, 0.12), V(0.05, -0.45, 0.09), V(0.42, -0.2, 0.07) } do
+		c:dot(spot.x, spot.y, spot.z, RIM, 0.45)
+	end
+end
+
+-- A closed ring whose line swells and thins, so that it never looks like a machine drew it.
+local function swell(c: Canvas, radius: number, w: number, waves: number, turn: number, tone: number?)
+	local line = arc(radius, 0, TAU, 181)
+	local widths = table.create(#line)
+	for i = 1, #line do
+		widths[i] = w * (0.65 + 0.35 * sin(TAU * waves * (i - 1) / 180 + turn))
+	end
+	c:stroke(line, widths, tone)
+end
+
+function Marks.ringThin(c)
+	swell(c, 0.86, 0.035, 2, 0.6)
+end
+
+function Marks.ringDouble(c)
+	swell(c, 0.88, 0.032, 2, 0.6)
+	swell(c, 0.72, 0.02, 3, 2.2, BODY)
+end
+
+function Marks.ringSoft(c)
+	for i = 1, 12 do
+		local half = 0.17 * (1 - (i - 1) / 12)
+		c:poly(joined(arc(0.72 + half, 0, TAU, 121), arc(0.72 - half, TAU, 0, 121)), CORE, 0.09)
+	end
+end
+
+function Marks.ringBroken(c)
+	local roll = Canvas.dice(37)
+	for i = 0, 4 do
+		local a = TAU * i / 5 + roll(-0.1, 0.1)
+		c:stroke(arc(0.86, a, a + roll(0.75, 1.05), 40), both(40, 0.055, 0.5))
+	end
+	for i = 0, 3 do
+		local a = TAU * i / 4 + roll(0, 0.6)
+		c:stroke(arc(0.7, a, a + roll(0.4, 0.8), 30), both(30, 0.024, 0.5), BODY)
+	end
+end
+
+function Marks.glint(c)
+	c:glint(0, 0, 0.94, 4, 0.08)
+	c:glint(0, 0, 0.5, 4, 0.1, BODY, PI / 4)
+end
+
+function Marks.eye(c)
+	local top, low =
+		bez({ -0.88, 0, -0.35, -0.62, 0.35, -0.62, 0.88, 0 }, 40),
+		bez({ 0.88, 0, 0.35, 0.55, -0.35, 0.55, -0.88, 0 }, 40)
+	c:stroke(top, both(40, 0.1, 0.5))
+	c:stroke(low, both(40, 0.05, 0.5))
+	c:ring(0.27, 0.06, BODY)
+	c:shape({ 0, -0.24, 0.07, 0, 0, 0.24, -0.07, 0 })
+end
+
+function Marks.speedLines(c)
+	local roll = Canvas.dice(58)
+	for i = 1, 26 do
+		local a = TAU * i / 26 + roll(-0.09, 0.09)
+		c:stroke({ polar(roll(0.42, 0.62), a), polar(0.78, a), polar(0.96, a) }, { 0, roll(0.018, 0.04), 0 })
 	end
 end
 

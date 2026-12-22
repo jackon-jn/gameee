@@ -1029,7 +1029,7 @@ Stars["Robe of Night"] = {
 				return (body:GetPivot() * CFrame.new(s * 0.7, 1.2, 0.6)).Position
 			end, function()
 				return (body:GetPivot() * CFrame.new(s * 1.6, -2.2 + math.sin(os.clock() * 3 + s) * 0.25, 2.3)).Position
-			end, { width = 1.5, color = fx.c.deep, strip = "stars", wave = 0.2, alpha = 0.2, taper = false })
+			end, { width = 1.5, color = NIGHT, strip = "stars", wave = 0.2, alpha = 0.05, taper = false })
 		end
 		fx:stream("star", { on = on, rate = 7, area = 1.4, height = 3, scale = 0.5, color = fx.c.core })
 		fx:voice("cast")

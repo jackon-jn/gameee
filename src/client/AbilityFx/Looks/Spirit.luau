@@ -13,7 +13,7 @@ local WHITE = Color3.new(1, 1, 1)
 local DARK = Color3.fromHex("0d3a44")
 local PAPER = Color3.fromHex("fff0cf")
 local LAMP = Color3.fromHex("ffc27a")
-local CLAY = Color3.fromHex("8a7f6d")
+local CLAY = Color3.fromHex("b0683f")
 local TAU = math.pi * 2
 
 local function nothing() end
@@ -680,20 +680,34 @@ Spirit["Clay Watchman"] = {
 				sink = 0.6,
 			})
 		end
-		lump(CFrame.new(-1.5, 1.7, 0), Vector3.new(2.3, 3.4, 2.3), nil, 0.2)
-		lump(CFrame.new(1.5, 1.7, 0), Vector3.new(2.3, 3.4, 2.3), nil, 0.2)
-		lump(CFrame.new(0, 6, 0), Vector3.new(6, 6.4, 4.6), true)
-		lump(CFrame.new(0, 4, 0), Vector3.new(4.4, 2.6, 3.6), true, 0.1)
-		lump(CFrame.new(-3.3, 7.6, 0), Vector3.new(2.8, 2.8, 2.8), true, 0.1)
-		lump(CFrame.new(3.3, 7.6, 0), Vector3.new(2.8, 2.8, 2.8), true, 0.1)
-		lump(CFrame.new(-3.7, 4.6, -0.6), Vector3.new(1.8, 5, 1.8), nil, 0.15)
-		lump(CFrame.new(3.7, 4.6, -0.6), Vector3.new(1.8, 5, 1.8), nil, 0.15)
-		lump(CFrame.new(-3.7, 2, -0.8), Vector3.new(2.5, 2.3, 2.5), true)
-		lump(CFrame.new(3.7, 2, -0.8), Vector3.new(2.5, 2.3, 2.5), true)
-		lump(CFrame.new(0, 10.3, -0.4), Vector3.new(3, 3, 3), true, 0.05)
+		-- A grave figure of baked clay: a bell skirt, banded drum body, stub arms and a hollow-eyed pot of a head.
+		lump(CFrame.new(0, 0.5, 0), Vector3.new(6, 1, 6), nil, 0.25)
+		lump(CFrame.new(0, 1.9, 0), Vector3.new(5, 2.2, 5), nil, 0.05)
+		lump(CFrame.new(0, 3.2, 0), Vector3.new(5.3, 0.5, 5.3), nil, 0.35)
+		lump(CFrame.new(0, 5.2, 0), Vector3.new(4.2, 3.8, 4.2))
+		lump(CFrame.new(0, 7, 0), Vector3.new(4.5, 0.4, 4.5), nil, 0.35)
+		for _, side in { -1, 1 } do
+			lump(
+				CFrame.new(side * 2.6, 5.6, -0.7) * CFrame.Angles(0.5, 0, side * 0.45),
+				Vector3.new(1.4, 3.2, 1.4),
+				nil,
+				0.1
+			)
+			lump(
+				CFrame.new(side * 0.6, 9.1, -1.22) * CFrame.Angles(math.pi / 2, 0, 0),
+				Vector3.new(0.7, 0.5, 0.45),
+				nil,
+				0.95
+			)
+		end
+		lump(CFrame.new(0, 7.6, 0), Vector3.new(1.8, 1, 1.8), nil, 0.2)
+		lump(CFrame.new(0, 9, 0), Vector3.new(2.8, 2.2, 2.8))
+		lump(CFrame.new(0, 10, 0), Vector3.new(2.8, 2, 2.8), true)
+		lump(CFrame.new(0, 10.9, 0), Vector3.new(3.4, 0.35, 3.4), nil, 0.3)
+		lump(CFrame.new(0, 8.4, -1.25) * CFrame.Angles(math.pi / 2, 0, 0), Vector3.new(0.9, 0.4, 0.3), nil, 0.95)
 		for _, side in { -1, 1 } do -- the word on its brow, front and back
 			fx:flat("markRunes", {
-				at = (base * CFrame.new(0, 10.7, -0.4 + side * 1.65)).Position,
+				at = (base * CFrame.new(0, 5.4, side * 2.2)).Position,
 				dir = base.LookVector * -side,
 				double = true,
 				size = 1.6,
@@ -703,10 +717,13 @@ Spirit["Clay Watchman"] = {
 			})
 		end
 		for _, s in { -0.6, 0.6 } do
-			fx:flat(
-				"glow",
-				{ at = (base * CFrame.new(s, 10, -2)).Position, face = true, size = 0.9, color = fx.c.core, glow = 3 }
-			)
+			fx:flat("glow", {
+				at = (base * CFrame.new(s, 9.1, -1.7)).Position,
+				face = true,
+				size = 0.9,
+				color = fx.c.core,
+				glow = 3,
+			})
 		end
 		fx:stream("dust", { rate = 4, area = 3, scale = 0.7, color = CLAY })
 	end,

@@ -37,24 +37,24 @@ end
 Paint.PALETTE = {
 	Fire = palette("fff1c4", "ff7a2e", "b3230f", "ffc94a"),
 	Water = palette("e6fbff", "3fa9f5", "1450a8", "7ff0e0"),
-	Ice = palette("ffffff", "a5e4ff", "4a86d8", "d9c9ff"),
-	Lightning = palette("ffffff", "ffe45c", "7a5cff", "9fd8ff"),
-	Wind = palette("ffffff", "b8f2d8", "5fb8a0", "f4ffd0"),
+	Ice = palette("ffffff", "74d2ff", "3a78dc", "d9c9ff"),
+	Lightning = palette("ffffff", "8f6dff", "3a1fb0", "ffe14a"),
+	Wind = palette("f4fff4", "3fdc9c", "128a74", "d4ff8a"),
 	Earth = palette("ffe9c2", "c98d4a", "6b4426", "ffbe55"),
 	Nature = palette("f6ffd6", "7ed957", "2c7a3f", "ff9ec4"),
-	Light = palette("ffffff", "ffe9a8", "e0a63a", "ffd0e8"),
+	Light = palette("ffffff", "ffd45e", "dc8f1e", "ffd0e8"),
 	Shadow = palette("cdb8ff", "6a4bd0", "17102e", "ff5f8f"),
-	Time = palette("fffbe0", "e8c66a", "8a6420", "7fe0e8"),
-	Space = palette("ffffff", "8f7bff", "1d1450", "ff8ae2"),
-	Stars = palette("ffffff", "9dbcff", "2b3f9e", "ffe07a"),
-	Spirit = palette("f2ffff", "8ef0d6", "2a8f96", "d8b8ff"),
+	Time = palette("fffbe0", "f2bc38", "8a5a14", "7fe0e8"),
+	Space = palette("ffffff", "7f62ff", "1d1450", "ff8ae2"),
+	Stars = palette("ffffff", "6c93ff", "2433a8", "ffe07a"),
+	Spirit = palette("f2ffff", "58e8c4", "15808c", "d8b8ff"),
 	Blood = palette("ffd9dc", "e23a4e", "7d1030", "ffb27a"),
 	Sound = palette("ffffff", "ff9d5c", "c0457a", "7fd8ff"),
 	Illusion = palette("fff0ff", "e58cff", "7a3fd0", "7dffe4"),
-	Mirrors = palette("ffffff", "cfe8f5", "7c9cc4", "ffc6f0"),
+	Mirrors = palette("ffffff", "9ed6f7", "5b86cc", "ffc6f0"),
 	Ink = palette("f4efe2", "3a3550", "0d0b14", "d8412f"),
-	Threads = palette("ffffff", "ff6f91", "a8204f", "ffd88a"),
-	Metal = palette("ffffff", "c3ccd8", "5d6b80", "ffb45c"),
+	Threads = palette("ffd0da", "f5305f", "a8204f", "ffd88a"),
+	Metal = palette("ffffff", "a3b8d6", "4a5d80", "ffb45c"),
 	Poison = palette("f3ffd0", "a6e03a", "5a2c86", "d66bff"),
 } :: { [string]: Palette }
 
@@ -66,9 +66,20 @@ end
 
 local T = Kit.T
 local GLOW = T.dot
+-- How much light adds up on what is behind it. Full glow turns every colour white in front of a sunny field.
+local GLOW_SHARE = 0.35
+local MAX_GLOW = 1.35 -- pictures: brighter than this and the bloom eats the colour
+
+-- Strong colours may glow; near-white ones only burn out into a blank shape.
+local function brightest(color: Color3): number
+	local _, saturation = color:ToHSV()
+	return 0.95 + (MAX_GLOW - 0.95) * math.min(1, saturation * 1.6)
+end
 local function soft(spec: any): Kit.Spec
 	spec.texture = spec.texture or GLOW
 	spec.speed = spec.speed or { 4, 14 }
+	spec.brightness = if spec.brightness then math.max(1, spec.brightness * 0.55) else nil
+	spec.emission = if spec.emission then spec.emission * 0.6 else nil
 	return spec
 end
 
@@ -644,8 +655,8 @@ function Fx.flat(fx: Fx, picture: string, o: FlatOptions?): BasePart?
 			local decal = Instance.new("Decal")
 			decal.Face = face
 			decal.Transparency = 1
-			local glow = options.glow or 1.6
 			local color: Color3 = options.color or fx.c.main
+			local glow = math.min(options.glow or MAX_GLOW, brightest(color))
 			decal.Color3 = Color3.new(color.R * glow, color.G * glow, color.B * glow)
 			Art.draw(decal, picture)
 			decal.Parent = part
@@ -751,7 +762,7 @@ function Fx.flutter(fx: Fx, picture: string, o: FlutterOptions?)
 	local options: any = o or {}
 	local at: Vector3 = options.at or fx.at
 	local color: Color3 = options.color or fx.c.main
-	local glow = options.glow or 1.4
+	local wanted = options.glow or MAX_GLOW
 	for _ = 1, count(fx, options.amount or 8) do
 		if flats >= MAX_FLATS then
 			return
@@ -760,7 +771,8 @@ function Fx.flutter(fx: Fx, picture: string, o: FlutterOptions?)
 		local part = Kit.part("Flutter")
 		local size = (options.size or 0.6) * (0.7 + math.random() * 0.6)
 		part.Size = Vector3.new(size, size, 0.05)
-		local tint = color:Lerp(fx.c.core, math.random() * 0.5)
+		local tint = color:Lerp(fx.c.core, math.random() * 0.3)
+		local glow = math.min(wanted, brightest(tint))
 		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 			local decal = Instance.new("Decal")
 			decal.Face = face
@@ -814,8 +826,8 @@ local function newTrail(
 	trail.Texture = strip
 	trail.TextureMode = Enum.TextureMode.Stretch
 	trail.LightInfluence = 0
-	trail.LightEmission = 0.8
-	trail.Brightness = bright
+	trail.LightEmission = GLOW_SHARE
+	trail.Brightness = bright * 0.45
 	trail.Lifetime = life
 	trail.MinLength = 0.05
 	-- closes to a point at both ends
@@ -858,10 +870,13 @@ function Fx.ribbon(fx: Fx, path: (k: number) -> Vector3, o: RibbonOptions?)
 	local part = Kit.part("Ribbon")
 	part.Position = path(0)
 	local strip = Art.STRIP[options.strip or "ray"]
-	local shade = ColorSequence.new(color:Lerp(WHITE, 0.25), options.tail or fx.c.deep)
+	local shade = ColorSequence.new(color:Lerp(WHITE, 0.1), options.tail or fx.c.deep)
 	local trails = { newTrail(part, width, life, shade, strip, options.bright or 2.5) }
 	if options.core ~= false then
-		table.insert(trails, newTrail(part, width * 0.32, life * 0.7, ColorSequence.new(fx.c.core, color), T.ray, 5))
+		table.insert(
+			trails,
+			newTrail(part, width * 0.26, life * 0.7, ColorSequence.new(fx.c.core:Lerp(color, 0.2), color), T.ray, 4)
+		)
 	end
 	for _, trail in trails do
 		trail.FaceCamera = options.flat == nil
@@ -956,8 +971,8 @@ local function newBeam(parent: Instance, a: Attachment, b: Attachment, color: Co
 	beam.Attachment0, beam.Attachment1 = a, b
 	beam.FaceCamera = true
 	beam.LightInfluence = 0
-	beam.LightEmission = 0.8
-	beam.Brightness = 3
+	beam.LightEmission = GLOW_SHARE
+	beam.Brightness = 1.15
 	beam.Texture = strip
 	beam.TextureMode = Enum.TextureMode.Stretch
 	beam.Segments = 12
@@ -980,6 +995,8 @@ export type BeamOptions = {
 }
 
 -- A band of light between two places; it follows them.
+local CLOTH = { ribbon = true, stars = true } -- painted cloth: no line of light down the middle
+
 function Fx.beam(fx: Fx, a: Place, b: Place, o: BeamOptions?)
 	local options: any = o or {}
 	local part = Kit.part("Beam")
@@ -994,13 +1011,17 @@ function Fx.beam(fx: Fx, a: Place, b: Place, o: BeamOptions?)
 	local width, clear = options.width or 0.6, options.alpha or 0.05
 	local tip = if options.taper == false then width else 0
 	local beams = {}
-	for pass, share in { 1, 0.35 } do
-		local shade = ColorSequence.new(if pass == 1 then color else fx.c.core)
+	local shares: { number } = if options.strip and CLOTH[options.strip] then { 1 } else { 1, 0.3 }
+	for pass, share in shares do
+		local shade = ColorSequence.new(if pass == 1 then color else fx.c.core:Lerp(color, 0.2))
 		local first = newBeam(part, points[1], points[2], shade, if pass == 1 then strip else T.ray)
 		local second = newBeam(part, points[2], points[3], shade, if pass == 1 then strip else T.ray)
 		first.Width0, first.Width1 = tip * share, width * share
 		second.Width0, second.Width1 = width * share, tip * share
 		first.TextureSpeed, second.TextureSpeed = options.flow or 1, options.flow or 1
+		if pass == 2 then
+			first.Brightness, second.Brightness = 2, 2
+		end
 		table.insert(beams, first)
 		table.insert(beams, second)
 	end
@@ -1132,7 +1153,7 @@ function Fx.bolt(fx: Fx, a: Place, b: Place, o: BoltOptions?)
 					return width * thin * share * (0.25 + 0.75 * math.sin(math.pi * k)) * 0.5
 				end
 				beam.Width0, beam.Width1 = wide((i - 1) / PIECES), wide(i / PIECES)
-				beam.Brightness = if pass == 1 then 2 else 6
+				beam.Brightness = if pass == 1 then 1.3 else 3
 				table.insert(beams, beam)
 			end
 		end

@@ -17,7 +17,7 @@ type Slot = { image: EditableImage, size: number, name: string?, used: number }
 ArtPaint.KEEP = 40
 
 local BIG, SMALL = 512, 256
-local MOST = { [BIG] = 14, [SMALL] = 28 } -- pictures of each size: about 21 MB when all are in use
+local MOST = { [BIG] = 14, [SMALL] = 40 } -- pictures of each size: about 24 MB when all are in use
 local BUDGET = 0.002 -- seconds of painting in one frame
 
 local slots: { Slot } = {}

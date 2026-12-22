@@ -97,7 +97,7 @@ local function stroke(fx: Fx, a: Vector3, b: Vector3, o: Brush?)
 			double = true,
 			size = size,
 			-- The painted band fills about a quarter of the height of its picture.
-			tall = (options.width or 1) * (if rim then 4.9 else 3.8) / size,
+			tall = (options.width or 1) * (if rim then 5.4 else 3.8) / size,
 			turn = math.deg(math.atan2(flat.Y, flat.X)),
 			from = 0.15,
 			time = options.time,
@@ -105,7 +105,7 @@ local function stroke(fx: Fx, a: Vector3, b: Vector3, o: Brush?)
 			fadeOut = options.fadeOut or 0.4,
 			color = if rim then PAPER else color,
 			glow = 1,
-			alpha = if rim then math.max(0.3, options.alpha or 0) else options.alpha or 0,
+			alpha = if rim then math.max(0.12, options.alpha or 0) else options.alpha or 0,
 		})
 	end
 end
