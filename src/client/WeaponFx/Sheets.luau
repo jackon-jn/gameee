@@ -8,10 +8,12 @@ local AssetService = game:GetService("AssetService")
 local WeaponStyles = require(game:GetService("ReplicatedStorage").Shared.WeaponStyles)
 
 local Beasts = require(script.Parent.Beasts)
+local Brush = require(script.Parent.Brush)
+local Skins = require(script.Parent.Skins)
 
 local Sheets = {}
 
-export type Kind = "body" | "strands" | "rays" | "stab" | "beast"
+export type Kind = "body" | "strands" | "rays" | "stab" | "beast" | "skin"
 export type Sheet = { mesh: EditableMesh, part: MeshPart, ids: { number }, busy: boolean }
 type Images = { color: EditableImage, mask: EditableImage }
 
@@ -93,25 +95,23 @@ local function rays(u: number, v: number): (number, number)
 	return best, heat
 end
 
--- A creature of a weapon's myth, in its colours.
-local function paintBeast(style: WeaponStyles.Style, beast: Beasts.Beast): Images
-	local drawn = Beasts.paint(beast)
-	local count = Beasts.SIZE * Beasts.SIZE
-	local size = Vector2.new(Beasts.SIZE, Beasts.SIZE)
+-- A drawing (a creature, the skin of a slash) as light in a weapon's colours; `bright` ones are white-hot inside.
+local function light(style: WeaponStyles.Style, drawn: Brush.Painting, bright: boolean): Images
+	local count = drawn.width * drawn.height
+	local size = Vector2.new(drawn.width, drawn.height)
 	local pixels, glow = buffer.create(count * 4), buffer.create(count * 4)
 	local ramp = {} -- colour by heat, worked out once
 	local hot = WHITE:Lerp(style.glow, 0.12)
-	local bright = beast == "bird" or beast == "web" or beast == "runes"
 	for i = 0, 255 do
-		-- fur skin and scales need their drawing: only the birds of fire are white inside
+		-- fur and scales need their drawing: only what is made of light is white inside
 		local heat = if bright then i / 255 else 0.16 + i / 255 * 1.1
 		local color = hot:Lerp(style.glow, clamp((heat - 0.05) * 3.2, 0, 1))
 			:Lerp(style.deep, clamp((heat - 0.45) * 1.9, 0, 1))
-		local light = clamp(1.05 - heat * 0.8, 0.25, 1) * (if bright then 255 else 115)
-		if beast == "rainbow" then
-			color, light = Color3.fromHSV(i / 255 * 0.8, 0.8, 1), 100
+		local shine = clamp(1.05 - heat * 0.8, 0.25, 1) * (if bright then 255 else 115)
+		if style.pattern == "rainbow" then
+			color, shine = Color3.fromHSV(i / 255 * 0.8, 0.8, 1), 100
 		end
-		ramp[i] = { color.R * 255, color.G * 255, color.B * 255, light }
+		ramp[i] = { color.R * 255, color.G * 255, color.B * 255, shine }
 	end
 	for i = 0, count - 1 do
 		local c, at = ramp[buffer.readu8(drawn.heat, i)], i * 4
@@ -137,7 +137,11 @@ end
 local function paint(id: string, kind: string): Images
 	local style = WeaponStyles.DATA[id]
 	if kind == "beast" then
-		return paintBeast(style, Beasts.OF[id].beast)
+		local beast = Beasts.OF[id].beast
+		return light(style, Beasts.paint(beast :: Beasts.Beast), beast == "bird")
+	elseif kind == "skin" then
+		local skin = Skins.OF[id]
+		return light(style, Skins.paint(skin.skin), skin.bright == true)
 	end
 	local size = Vector2.new(WIDTH, HEIGHT)
 	local pixels, glow = buffer.create(WIDTH * HEIGHT * 4), buffer.create(WIDTH * HEIGHT * 4)
@@ -165,10 +169,10 @@ local function paint(id: string, kind: string): Images
 			buffer.writeu8(pixels, at + 1, color.G * 255)
 			buffer.writeu8(pixels, at + 2, color.B * 255)
 			buffer.writeu8(pixels, at + 3, alpha * 255)
-			local light = clamp(1.1 - heat * 0.95, 0.15, 1) * 255
-			buffer.writeu8(glow, at, light)
-			buffer.writeu8(glow, at + 1, light)
-			buffer.writeu8(glow, at + 2, light)
+			local shine = clamp(1.1 - heat * 0.95, 0.15, 1) * 255
+			buffer.writeu8(glow, at, shine)
+			buffer.writeu8(glow, at + 1, shine)
+			buffer.writeu8(glow, at + 2, shine)
 			buffer.writeu8(glow, at + 3, 255)
 		end
 		if py % 16 == 15 then
@@ -286,7 +290,7 @@ function Sheets.free(id: string, sheets: { Sheet })
 	for _, sheet in sheets do
 		sheet.mesh:Destroy()
 	end
-	for _, kind in { "body", "strands", "rays", "beast" } do
+	for _, kind in { "body", "strands", "rays", "beast", "skin" } do
 		local images = painted[`{id}|{kind}`]
 		if images then
 			painted[`{id}|{kind}`] = nil
@@ -390,10 +394,15 @@ function Sheets.body(sheet: Sheet, spine: (u: number) -> (Vector3, Vector3))
 	end
 end
 
--- The whole texture, flat.
-function Sheets.flat(sheet: Sheet)
+-- The skin of a slash: a band `width` deep whose rim runs from `tail` to `head` of the arc. It leans out of the slash's
+-- plane by `lean` (-1..1), so its drawing faces the camera even when the slash itself is seen from its edge.
+function Sheets.skin(sheet: Sheet, tail: number, head: number, sweep: number, width: number, lean: number)
+	local inward = math.sqrt(1 - lean * lean)
 	Sheets.body(sheet, function(u)
-		return Vector3.new(u * 2 - 1, 0, 0), Vector3.yAxis
+		local angle = (tail + (head - tail) * u - 0.5) * sweep
+		local out = Vector3.new(math.cos(angle), math.sin(angle), 0)
+		local half = width * 0.5
+		return out * (1 - half * inward), (out * inward + Vector3.zAxis * lean) * half
 	end)
 end
 

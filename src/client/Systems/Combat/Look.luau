@@ -305,8 +305,10 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number): Look?
 			end
 		end
 		if fresh then
-			WeaponFx.reveal(char, id, scale)
+			WeaponFx.reveal(char, id, hands[1], scale)
 			Voice.reveal(id, char:GetPivot().Position)
+		else
+			WeaponFx.draw(id, hands[1], scale)
 		end
 	end)
 	return { left = left, folder = folder, root = hands[1], sparks = sparks, lit = true }

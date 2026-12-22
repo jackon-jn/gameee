@@ -806,7 +806,11 @@ local function stow(s: CharState, set: WeaponAnims.Set, moving: boolean, handsBu
 		s.shown = 0
 		Look.sparkle(s.look, if away then 26 else 18)
 		if s.look and s.key then
-			Voice.stow(s.key:GetAttribute("Style") :: string, s.look.root, away)
+			local id = s.key:GetAttribute("Style") :: string
+			Voice.stow(id, s.look.root, away)
+			if not away then
+				WeaponFx.draw(id, s.look.root, tierScale())
+			end
 		end
 	end
 	local gone = s.onBack and since > (if set.hold.drag then DRAG_WAIT else STAND_WAIT) + BACK_TIME

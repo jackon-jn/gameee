@@ -1,6 +1,8 @@
 --!strict
 -- The look of the recipe-tree weapons (Shared.WeaponStyles): slashes, stabs and hits made of painted light (Sheets) with
 -- a few sparks, wisps and flames. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
+-- Every slash wears its weapon's myth (Skins): a wing streams off the blade, a serpent chases it. It grows with each blow
+-- of the combo, and the last blow lets it loose (Powers.finisher).
 -- Cosmetic and local: Systems/Combat calls prepare when a styled weapon is in hand, swing at each attack, hit at each hit.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,7 +12,9 @@ local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
+local Beasts = require(script.Beasts)
 local Powers = require(script.Powers)
+local Skins = require(script.Skins)
 local Strokes = require(script.Strokes)
 
 local WeaponFx = {}
@@ -49,7 +53,8 @@ local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
 	return list
 end
 
-local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
+-- `share` (0..1) is how far the combo has come: the myth grows with it.
+local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number, share: number)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
 	local radius = path.radius * REACH[band] * (if heavy then 1.12 else 1)
@@ -87,50 +92,33 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 		return out
 	end
 	arc(id, "body", frame, base)
-	if band >= 2 then -- a second, thinner blade of light just behind, slightly tilted
-		arc(
-			id,
-			"body",
-			frame,
-			with({
-				radius = radius * 0.8,
-				width = width * 0.6,
-				delay = 0.05,
-				tilt = CFrame.Angles(rad(9), rad(-7), rad(-12)),
-			})
-		)
+	Strokes.skin(id, frame, {
+		radius = radius * (1 + 0.14 * share),
+		sweep = sweep,
+		head = head * 1.15,
+		life = life * 1.3,
+		wide = 0.7 + 0.3 * share,
+		strength = 0.55 + 0.45 * share,
+		fly = fly,
+		grow = 0.12,
+	})
+	if band >= 2 then -- thin threads of light outside it
 		arc(
 			id,
 			"strands",
 			frame,
 			with({
-				radius = radius * 1.14,
+				radius = radius * 1.2,
 				sweep = math.min(sweep + rad(40), rad(350)),
-				width = 0.42,
+				width = 0.3,
 				delay = 0.02,
-				life = life * 1.1,
 				grow = 0.14,
 				tilt = CFrame.Angles(rad(-5), rad(4), 0),
 			})
 		)
 	end
-	if band >= 3 then
-		arc(
-			id,
-			"strands",
-			frame,
-			with({
-				radius = radius * 0.72,
-				sweep = math.min(sweep + rad(70), rad(320)),
-				width = 0.55,
-				delay = 0.06,
-				tilt = CFrame.Angles(rad(12), rad(10), rad(30)),
-				grow = 0.3,
-			})
-		)
-		if heavy then -- the finisher crosses itself
-			arc(id, "body", frame, with({ delay = 0.07, width = width * 0.8, tilt = CFrame.Angles(rad(55), 0, 0) }))
-		end
+	if heavy and band >= 3 then -- the finisher crosses itself
+		arc(id, "body", frame, with({ delay = 0.07, width = width * 0.8, tilt = CFrame.Angles(rad(55), 0, 0) }))
 	end
 	if band >= 4 then
 		arc(
@@ -173,7 +161,15 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 	Kit.flash(middle, style.glow, 7 + band)
 end
 
-local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
+local function drawStab(
+	root: BasePart,
+	id: string,
+	path: SlashPath.Path,
+	heavy: boolean,
+	scale: number,
+	share: number,
+	many: boolean
+)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
 	local frame = root.CFrame * path.frame
@@ -182,6 +178,15 @@ local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy:
 	local length = path.radius * (1.35 + band * 0.25) * (if heavy then 1.25 else 1)
 	local life = LIFE[band] * 0.85
 	stab(id, frame.Position, dir, length, 1.7 + band * 0.5, head, life, 0)
+	local beast = Beasts.OF[id]
+	if beast and beast.beast == "bird" then
+		if heavy or not many then -- the thrust is the bird itself; a flurry stays its talons
+			Powers.dart(id, frame.Position + dir, dir, length, 4 + band * 1.6 * share, life * 1.3)
+		end
+	elseif Skins.OF[id] then
+		local thick = (2 + band * 0.7) * (0.7 + 0.3 * share) * (if heavy then 1.3 else 1)
+		Strokes.lance(id, frame.Position, dir, length * 1.1, thick, head * 1.4, life * 1.3, 0.55 + 0.45 * share)
+	end
 	for i = 1, band do -- thin strokes beside it
 		local around = CFrame.Angles(0, 0, i * 2.4 + math.random())
 			* CFrame.new(0.35 + band * 0.18, 0, -length * 0.12 * i)
@@ -235,6 +240,21 @@ local function drawShot(root: BasePart, id: string, heavy: boolean, scale: numbe
 	local size = if heavy then 1.5 else 1
 	stab(id, at - dir, dir, 7 * size, (0.8 + band * 0.25) * size, 0.08, 0.3, 0)
 	burst(id, at + dir, CFrame.lookAt(at + dir, at + dir * 2), (1.2 + band * 0.4) * size, 0.34, 0)
+	local muzzle = CFrame.fromMatrix(at + dir * 1.2, root.CFrame.RightVector, Vector3.yAxis)
+	Strokes.skin(id, function() -- the shot goes through its own myth: a sun, a wheel of runes, a crown of leaves
+		return muzzle
+	end, {
+		radius = (1.7 + band * 0.4) * size,
+		sweep = rad(345),
+		head = 0.1,
+		life = 0.5,
+		grow = 0.35,
+		run = 0.12,
+		lean = 0.2,
+	})
+	if heavy and Beasts.OF[id] then -- a sun crow flies in the great arrow
+		Powers.dart(id, at, dir, 34, 9, 0.7)
+	end
 	for i = 1, if heavy then band else 1 do
 		local ring = CFrame.lookAt(at + dir * i * 1.8, at + dir * 40)
 		arc(id, "strands", function()
@@ -279,6 +299,7 @@ function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, c
 		end
 		return
 	end
+	local share = if heavy then 1 else math.clamp(step / #WeaponStyles.DATA[id].moves, 0, 0.8)
 	local list: { SlashPath.Path } = {}
 	if clip then
 		list = pathsOf(id, clip)
@@ -299,12 +320,12 @@ function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, c
 			}
 			local last = heavy and i == #list
 			if swing.thrust then
-				drawStab(root, id, swing, last, scale)
+				drawStab(root, id, swing, last, scale, share, #list > 2)
 			else
-				drawArc(root, id, swing, last, scale)
+				drawArc(root, id, swing, last, scale, share)
 			end
 			if last then
-				Powers.finisher(char, root, id, scale)
+				Powers.finisher(char, root, id, swing, scale)
 			end
 		end)
 	end
@@ -374,5 +395,6 @@ end
 
 WeaponFx.power = Powers.power
 WeaponFx.reveal = Powers.reveal
+WeaponFx.draw = Powers.draw
 
 return WeaponFx
