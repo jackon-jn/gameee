@@ -5,9 +5,9 @@
 --   B("GoldenVale")            -- builds everything again from scratch in Workspace.Map.GoldenVale (the reset for props)
 --   B("GoldenVale", "clear")   -- removes everything it built (the dirt square and roads stay until a terrain rewrite)
 --   B("GoldenVale", "hills")   -- writes the rolling hills into the terrain; then run B("GoldenVale") as a second command
---   B("GoldenVale", "flat")    -- writes the old flat meadow back; then run B("WorldReground", "apply")
+--   B("GoldenVale", "flat")    -- writes the old flat meadow back; then run B("GoldenVale") as a second command
 -- Workspace.Map remembers "flat" (attribute ValeFlat), so a later terrain build keeps it until "hills" runs again.
--- Run B("GoldenVale") again after WorldGrass or a terrain rewrite: both put the cobbles and grass back.
+-- Run B("GoldenVale") again after WorldGrass (it repaints the square) or a terrain rewrite (cobbles and grass come back).
 -- The second command is needed because a raycast in the call that wrote terrain still sees the old ground.
 -- Streaming: keep StreamingEnabled on with Opportunistic out, min 256, target 1200. Everything here streams Atomic,
 -- except the windmills, pillars and arch, which are Persistent: they are the skyline that guides players. Models that

@@ -208,7 +208,7 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 
 ### Secrets (server and client): the runes and the sundial
 
-- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 16.2 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
 - At 7 of 7: Player attribute `RuneAura = true`.
 - Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 16.2 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
 - A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
@@ -485,7 +485,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -584,7 +584,7 @@ Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow
 - Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
 - Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
 - Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
-- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a peach horizon (232, 150, 108), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
+- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a pale peach horizon (240, 196, 160), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
 
 ### The visual pass (place, `tools/world/visual_pass.luau`, 2026-12-17)
 
@@ -743,12 +743,32 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 
 The land between the hub and the Noctis pass becomes the golden-hour meadow players run, ride and surf through. All numbers are in `src/shared/GoldenValeConfig.luau`; `GoldenValeConfig.spec` keeps roads, pads and the golem's path flat and every added slope under 25 degrees.
 
-- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (five hills, 19 to 36 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
-- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (the cobbles inside the hills box become Ground), and eight tree groves.
+- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (four hills, 20 to 32 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
+- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (cobbles become Ground between x -1792 and -560, z -512 and 1024), and eight tree groves.
 - Windmill sails carry `Hover` with `Spin` 20 and `HoverRange` 1400, so `HubFx` turns them for as far as they read. The sails are their own Persistent model: SLIM skips models that move.
-- Windows and windmill door tops carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
+- Windows carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
 - The near windmill carries a `VistaLandmark` ("The Old Windmill", revealed by the Meadowgate stone), and each windmill has a `PhotoSpot` before its door.
 - `Atmosphere.StartDistance` is `VisualDirection.HAZE_START` (180) in thin haze and shrinks to 0 as Density goes from 0.28 to 0.4, so night, storm and lair fog still starts at the camera.
-- `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground; seven hero clouds and three thin bands that circle the horizon, shown from ClockTime 6 to 18.8, hidden in Starfall and while `Clouds.Cover` is 0.8 or more. `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.
+- `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground. `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.
 - No remotes, no saved data, nothing for a client to send.
 - How to add or swap models here: `MAP_STYLE_GUIDE.md`.
+
+## Sky by height (#83, 2026-12-22, client only)
+
+One script changes the sky with altitude; there is no remote, save or server half. It only changes what a player sees.
+
+| Height (world Y) | Constant | What the player sees |
+|---|---|---|
+| below 4,550 | | the ground's own look, unchanged, plus the ring of sculpted cumulus by day |
+| 4,700 | `CLOUD_BASE_Y` | the whiteout begins (soft over `EDGE` 150 either side) |
+| 5,100 | middle | full whiteout; the `Sky` object is swapped here, unseen |
+| 5,500 | `CLOUD_TOP_Y` | the cloud sea: sun, deep blue, the globe curving away |
+| 7,200 to 9,500 | `SPACE_START_Y`, `SPACE_FULL_Y` | the blue thins out to black sky, stars, sun halo, glowing rim, aurora |
+
+- Numbers and pure rules: `src/shared/CloudAtmosphereConfig.luau`. Its spec fails when the layer would touch the islands (y 4,000), when the heights are out of order or when the blend jumps.
+- `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which returns it untouched below the clouds, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back.
+- Rain, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
+- Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
+- Cloud meshes: `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`. Without the kit the sky falls back to the engine's `Clouds` alone. Images: `tools/make_sky_textures.py`.
+- The Performance tier shows half the ring and no aurora.
+- No normal route reaches the clouds yet: the highest place players stand is the islands.

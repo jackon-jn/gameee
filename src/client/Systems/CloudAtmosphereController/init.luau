@@ -29,45 +29,42 @@ local Controller = {}
 
 local daySky: Sky? = nil
 local starSky: Sky? = nil
+local starry = false
 local baseSpread = 0.8
+
+local function makeStars(day: Sky): Sky
+	local stars = day:Clone()
+	for _, face in { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" } do
+		(stars :: any)[face] = Config.TEXTURES.stars
+	end
+	stars.Name = "StarSky"
+	stars.SunAngularSize = 5
+	return stars
+end
 
 -- Swaps the Sky object inside the whiteout, where nobody can see it happen.
 local function showStars(on: boolean)
-	local day, stars = daySky, starSky
-	if not day then
-		day = Lighting:FindFirstChildOfClass("Sky")
-		if not day then
-			return
-		end
-		daySky = day
-	end
-	if not stars then
-		if not on then
-			return
-		end
-		stars = (day :: Sky):Clone()
-		for _, face in { "SkyboxBk", "SkyboxDn", "SkyboxFt", "SkyboxLf", "SkyboxRt", "SkyboxUp" } do
-			(stars :: any)[face] = Config.TEXTURES.stars
-		end
-		(stars :: Sky).Name = "StarSky"
-		(stars :: Sky).SunAngularSize = 5
-		starSky = stars
-	end
-	if ((stars :: Sky).Parent ~= nil) == on then
+	if on == starry then
 		return
 	end
+	local day = daySky or Lighting:FindFirstChildOfClass("Sky")
+	if not day then
+		return
+	end
+	local stars = starSky or makeStars(day)
+	daySky, starSky, starry = day, stars, on
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
 	if on then
-		(stars :: Sky).MoonAngularSize = (day :: Sky).MoonAngularSize;
-		(day :: Sky).Parent = nil
-		(stars :: Sky).Parent = Lighting
+		stars.MoonAngularSize = day.MoonAngularSize
+		day.Parent = nil
+		stars.Parent = Lighting
 		if rays then
 			baseSpread = rays.Spread
 			rays.Spread = 0.35
 		end
 	else
-		(stars :: Sky).Parent = nil
-		(day :: Sky).Parent = Lighting
+		stars.Parent = nil
+		day.Parent = Lighting
 		if rays then
 			rays.Spread = baseSpread
 		end

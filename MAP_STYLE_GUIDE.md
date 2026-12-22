@@ -82,7 +82,7 @@ local B = require(game.ServerStorage.WorldTools.MapBuilder:Clone())
 B("GoldenVale")           -- rebuild every prop from nothing (this is also the reset)
 B("GoldenVale", "clear")  -- remove every model (dirt roads and the square stay until "hills" or "flat" rewrites the terrain)
 B("GoldenVale", "hills")  -- write the hills into the terrain, then run B("GoldenVale") as a second command
-B("GoldenVale", "flat")   -- back to the flat meadow, then run B("WorldReground", "apply")
+B("GoldenVale", "flat")   -- back to the flat meadow, then run B("GoldenVale") as a second command
 ```
 
 ## Turning a windmill or any other model
@@ -120,3 +120,7 @@ Engine terrain grass is the default: it waves with the wind, needs no parts, and
 1. Screenshots from the same fixed cameras before and after, at clock 16.5, noon and midnight.
 2. Draw calls, triangles and frame time at graphics levels 21, 8 and 4, before and after.
 3. Walk, ride and surf the road once: no blocked path, no floating or buried prop.
+
+## Sky by height
+
+Clouds are sculpted meshes, not realistic volume: white tops, periwinkle (176, 188, 232) undersides, a flat base, no texture. `B("SkyClouds")` builds the four shapes. Heights, counts and sizes are in `CloudAtmosphereConfig`; the looks above the clouds are in `CloudAtmosphereController/Looks.luau`. See "Sky by height" in `docs/MVP-SPEC.md`.

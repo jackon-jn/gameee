@@ -524,7 +524,7 @@ function Ambience.start()
 			sky.MoonAngularSize = baseMoon * (1 - blood)
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
-		showBlood(blood * moonUp * (0.4 + 0.6 * Moods.nightAt(clockTime)))
+		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		if night then
 			local keep = 1 - starlit * (1 - wet)

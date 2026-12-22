@@ -26,6 +26,20 @@ return function()
 		end
 	end
 
+	-- the Golem walks its circuit through anything: flat ground, and nothing of ours within its 30 studs
+	local circuit = WorldLayout.GOLEM.circuit
+	for i, from in circuit do
+		local to = circuit[i % #circuit + 1]
+		for k = 0, 200 do
+			local p = from:Lerp(to, k / 200)
+			assert(lift(p.X, p.Y) == 0, `the Golem's path is lifted at {p.X}, {p.Y}`)
+			for _, prop in V.PROPS do
+				local gap = (Vector2.new(prop.x, prop.z) - p).Magnitude
+				assert(gap > 30, `{prop.asset} at {prop.x}, {prop.z} stands in the Golem's path`)
+			end
+		end
+	end
+
 	-- slopes stay runnable (25 degrees is 0.466) and the hills really rise
 	local top, steep = 0, 0
 	for x = -1500, -700, 8 do

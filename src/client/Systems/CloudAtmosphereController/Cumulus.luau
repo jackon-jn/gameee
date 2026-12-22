@@ -83,7 +83,6 @@ function Cumulus.update(eye: Vector3, look: Palettes.Look, below: boolean, low: 
 		end
 		(home :: Folder).Parent = if want > 0 then Workspace else nil
 		shown = want
-		table.clear(frames) -- BulkMoveTo wants two lists of one length
 	end
 	if want == 0 then
 		return

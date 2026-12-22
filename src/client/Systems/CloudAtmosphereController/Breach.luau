@@ -113,7 +113,7 @@ function Breach.start()
 	holder.Anchored = true
 	holder.CanCollide, holder.CanQuery, holder.CanTouch, holder.CastShadow = false, false, false, false
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = VisualDirection.SMOKE_TEXTURE
+	e.Texture = VisualDirection.FIRE.SMOKE_TEXTURE
 	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
 	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	e.Size = NumberSequence.new(14, 42)
@@ -160,7 +160,7 @@ function Breach.play(position: Vector3, velocity: Vector3, amount: number)
 	end
 	if #puffs == 0 then
 		local rng = Random.new()
-		for i = 1, B.puffs do
+		for _ = 1, B.puffs do
 			local part = Cumulus.make(rng, rng:NextNumber(B.puffSize.X, B.puffSize.Y))
 			if not part then
 				break
