@@ -168,7 +168,7 @@ return function(Kit: any, mode: string?): string
 	end
 	stream(arch, true, true)
 
-	-- windows and doors: lit at night by Ambience
+	-- windows: lit at night by Ambience
 	local function lit(p: BasePart)
 		Kit.tag(p, "NightGlow", { GlowColor = Glow.NIGHT_WINDOW })
 	end
@@ -281,13 +281,13 @@ return function(Kit: any, mode: string?): string
 		end
 		box("CapBeam", 17, 1.2, 19, CFrame.new(0, 41, 0), "HTimber", false)
 		box("Axle", 2, 2, 11, CFrame.new(0, 44, 11), "HTimber", false)
-		-- the arched door, warm at night
+		-- the arched door
 		box("DoorFrame", 6.6, 10.5, 1, CFrame.new(0, 5, 11.1), "HTimber", false)
 		wood(box("Door", 4.6, 7, 1, CFrame.new(0, 4.4, 11.4), "HTimber", false))
 		local top =
-			box("Door", 1, 4.6, 4.6, CFrame.new(0, 7.9, 11.55) * CFrame.Angles(0, math.pi / 2, 0), "HGlass", false)
+			box("Door", 1, 4.6, 4.6, CFrame.new(0, 7.9, 11.55) * CFrame.Angles(0, math.pi / 2, 0), "HTimber", false)
 		top.Shape = Enum.PartType.Cylinder
-		lit(top)
+		wood(top)
 		stream(body, true, false)
 		-- a photo spot on the grass in front of the door: a reason to walk up, and the best view of the vale
 		local front = origin * V3(0, 0, 24 * k)
