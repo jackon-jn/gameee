@@ -550,10 +550,12 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `EmberElixir` | heal 60 over 15 s |
 | `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+| `FisherBroth` | heal 40 over 10 s, speed x1.15 for 60 s |
+| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s (not saved: lost on leaving) |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
-- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+- Sources: `GrilledFish`, `FisherBroth` and `AnglerFeast` are cooked from caught fish (see Fishing). The potions and the other food have no brewing or cooking yet (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one of those.
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
@@ -580,6 +582,8 @@ Display shell only: it binds no ability keys.
 | `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when the server fires `Waystones.Unlocked` for a freshly found stone (never for saved stones loading at join) whose id is `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
 | `Windstream` | invisible, non-colliding volume Part, LookVector = wind direction | `Strength` number | Movement (client) |
 | `GuidancePage` | small anchored Part, no collision | none | Movement (client) |
+| `FishMerchant` | anchored Part or Model at a fish stall | none | Fishing (server): adds the "Sell fish" prompt and accepts sales within 16 studs |
+| `CookingFire` | anchored Part or Model at a fire or cooking pot | none | Fishing (server): adds the "Cook" prompt and accepts cooking within 16 studs |
 
 `Chronicle.LINES.firstSteps` reads "The final page of this world remains blank. Your first step shall be the opening sentence of this era."
 
@@ -817,6 +821,54 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Fishing, the fish merchant and cooking (#90, 2026-12-22)
+
+Cast at any water, hook the bite, win a short hold-and-release game, keep the fish, then sell or cook it. Every fish is saved with its own weight. All species and names are our own.
+
+### Numbers and where they live
+
+- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 270 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
+- `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
+- `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
+| `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
+| `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
+| `Fishing.Sell` | toServer | a fish's `u`, or 0 | whole number; a `FishMerchant` within 16 studs; the player holds the fish. 0 sells everything below Legendary |
+| `Fishing.Cook` | toServer | recipe id | known recipe; a `CookingFire` within 16 studs; the creel holds the fish. Uses the cheapest fish that fit, never Legendary or Mythic |
+| `Fishing.State` | toClient | phase, detail | `Floating` {water, bobber}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
+| `Fishing.Landed` | toClient | {u, id, g}, new species, new best weight | |
+| `Fishing.Creel` | toClient | {fish, best} | the whole creel: on load, after a sale and after cooking. A catch sends only `Landed` |
+| `Fishing.Sold`, `Fishing.Cooked` | toClient | count and gold; item id | |
+
+### Rules
+
+- The rod is a normal hotbar tool, given to everyone through StarterPack. Leaving it, dying or walking 85 studs from the bobber ends the line.
+- A bite comes after 4 to 11 s. Until a player has landed their first fish it comes after 2 s and is Common. A missed bite leaves the bobber out for another.
+- Save key `Fishing`: `fish` (each `{u, id, g}`), `nextId`, `landed`, `best`. At most 1,000 fish; a full creel refuses the cast and says so.
+- A sale pays first (`Inventory.addGold`, which refuses past its cap) and then takes the fish; cooking adds the food first. Neither yields in between, so a fish cannot be spent twice.
+- Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
+- Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
+
+### Place
+
+`Workspace.Map.SpawnHub.FishingCorner` at the foot of the pond dock, about 450 studs from the spawn: a stall where Tobin the Fishmonger stands (the server builds him on the `FishMerchant` post, as it does the townsfolk) and a cooking fire with a pot. Builder: `tools/world/MapBuilder/HubFishing.luau`, run by itself in Edit.
+
+### Screens (client `Fishing`)
+
+All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the touch buttons at phone size.
+
+- Casting: hold (mouse, touch on the world, or gamepad R2 through the Tool's Activated and Deactivated) fills a small meter over `CHARGE_TIME`; release casts between `MIN_CAST` and `MAX_CAST` studs along the way the camera faces. A press while floating reels in; a press at the bite hooks.
+- Bite: the bobber dips and splashes, a large "!" and a sound. The reel: a vertical track with the player's bar, the fish and a progress strip in the rarity's colour; hold to rise, release to fall.
+- Landed card: name, rarity, weight, price, and "New" or "Best".
+- Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
+- The Bag lists the creel's count and total worth.
 
 ## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
 
