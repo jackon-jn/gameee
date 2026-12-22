@@ -1,0 +1,186 @@
+--!strict
+-- What a line shows: the cast meter, the "!" and splash at the bite, and the reel track. It only draws; the rules
+-- are in Shared.FishingSim. safeArea keeps fishing screens clear of the hotbar and the touch skill buttons.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local FishData = require(ReplicatedStorage.Shared.FishData)
+local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
+local Sounds = require(script.Parent.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Parent.Theme)
+
+local VITALS = 48 -- px the CombatHud bars take above the hotbar
+
+local Reel = {}
+
+local function isTouch(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+-- A clear frame over the screen above the hotbar; on touch it can also stay clear of the skill cluster at both sides.
+function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
+	local bar, sizes = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES
+	local touch = isTouch()
+	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
+	local side = 0
+	if clearSides then
+		local cluster = sizes.attack / 2 - CombatUIConfig.OFFSETS.Ultimate.x + sizes.ultimate / 2
+		side = if touch then math.ceil(8 + cluster * CombatUIConfig.SCALE.touch + 5) else 16
+	end
+	local area = Instance.new("Frame")
+	area.Name = "Safe"
+	area.BackgroundTransparency = 1
+	area.Position = UDim2.fromOffset(side, 0)
+	area.Size = UDim2.new(1, -2 * side, 1, -bottom)
+	area.Parent = parent
+	return area
+end
+
+local function box(parent: Instance, color: Color3, transparency: number): Frame
+	local frame = Instance.new("Frame")
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = transparency
+	frame.BorderSizePixel = 0
+	Theme.corner(frame)
+	frame.Parent = parent
+	return frame
+end
+
+local meterGui: ScreenGui? = nil
+local meterFill: Frame? = nil
+local reelGui: ScreenGui? = nil
+local playerBar: Frame
+local marker: Frame
+local progress: Frame
+local bang: BillboardGui? = nil
+
+-- alpha 0 to 1; nil hides it.
+function Reel.meter(alpha: number?)
+	if not alpha then
+		if meterGui then
+			meterGui:Destroy()
+			meterGui, meterFill = nil, nil
+		end
+		return
+	end
+	if not meterFill then
+		local gui = Theme.screen("FishingMeter", 6)
+		local back = box(Reel.safeArea(gui, false), Theme.INK, Theme.INK_ALPHA)
+		back.AnchorPoint = Vector2.new(0.5, 1)
+		back.Position = UDim2.new(0.5, 0, 1, -VITALS)
+		back.Size = UDim2.fromOffset(160, 10)
+		Theme.stroke(back)
+		meterGui, meterFill = gui, box(back, Theme.GOLD, 0)
+	end
+	(meterFill :: Frame).Size = UDim2.fromScale(alpha, 1)
+end
+
+function Reel.clearBite()
+	if bang then
+		bang:Destroy()
+		bang = nil
+	end
+end
+
+-- The "!" and splash at the bobber; only the sound when it has not streamed in.
+function Reel.bite(bobber: BasePart?)
+	Reel.clearBite()
+	if not bobber or not bobber.Parent then
+		Sounds.play("Splash")
+		return
+	end
+	Sounds.play("Splash", bobber)
+
+	local splash = Instance.new("ParticleEmitter")
+	splash.Enabled = false
+	splash.Color = ColorSequence.new(Color3.fromRGB(220, 238, 250))
+	splash.Size = NumberSequence.new(0.3, 0)
+	splash.Lifetime = NumberRange.new(0.4, 0.7)
+	splash.Speed = NumberRange.new(6, 11)
+	splash.SpreadAngle = Vector2.new(45, 45)
+	splash.Acceleration = Vector3.new(0, -30, 0)
+	splash.EmissionDirection = Enum.NormalId.Top
+	splash.Parent = bobber
+	splash:Emit(18)
+	task.delay(1, splash.Destroy, splash)
+
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(40, 56)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+	board.AlwaysOnTop = true
+	local mark =
+		Theme.label(board, "!", { size = 48, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
+	mark.Size = UDim2.fromScale(1, 1)
+	mark.TextStrokeTransparency = 0
+	board.Parent = bobber
+	bang = board
+end
+
+function Reel.hide()
+	Reel.meter(nil)
+	Reel.clearBite()
+	if reelGui then
+		reelGui:Destroy()
+		reelGui = nil
+	end
+end
+
+function Reel.show(rarity: string)
+	Reel.hide()
+	local gui = Theme.screen("FishingReel", 6)
+	reelGui = gui
+	local width = if isTouch() then 34 else 46
+
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0, 0.5)
+	holder.Position = UDim2.new(0.5, 40, 0.5, 0)
+	holder.Size = UDim2.new(0, 200, 0.96, 0)
+	holder.Parent = Reel.safeArea(gui, false)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(200, 260 + 36)
+	limit.Parent = holder
+
+	local track = box(holder, Theme.INK, Theme.INK_ALPHA)
+	track.AnchorPoint = Vector2.new(0.5, 0)
+	track.Position = UDim2.fromScale(0.5, 0)
+	track.Size = UDim2.new(0, width, 1, -36)
+	Theme.stroke(track, Theme.WOOD_DARK, 2, 0)
+	playerBar = box(track, Theme.GOLD, 0.1)
+	playerBar.AnchorPoint = Vector2.new(0, 1)
+	marker = box(track, Theme.PARCHMENT, 0)
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.Size = UDim2.new(0.7, 0, 0, 8)
+	marker.ZIndex = 2
+	Theme.stroke(marker, Theme.WOOD_DARK, 1, 0)
+
+	local strip = box(holder, Theme.INK, Theme.INK_ALPHA)
+	strip.Position = UDim2.new(0.5, width / 2 + 6, 0, 0)
+	strip.Size = UDim2.new(0, 8, 1, -36)
+	progress = box(strip, FishData.RARITY[rarity].color, 0)
+	progress.AnchorPoint = Vector2.new(0, 1)
+	progress.Position = UDim2.fromScale(0, 1)
+
+	local hint =
+		Theme.label(holder, "Hold to pull, release to give line", { size = 12, alignX = Enum.TextXAlignment.Center })
+	hint.AnchorPoint = Vector2.new(0, 1)
+	hint.Position = UDim2.fromScale(0, 1)
+	hint.Size = UDim2.new(1, 0, 0, 32)
+	hint.TextStrokeTransparency = 0.2
+end
+
+-- 0 is the bottom of the track.
+function Reel.draw(state: FishingSim.State)
+	if not reelGui then
+		return
+	end
+	local width = state.params.bar
+	playerBar.Position = UDim2.fromScale(0, 1 - state.bar / FishingSim.WIDTH)
+	playerBar.Size = UDim2.fromScale(1, width / FishingSim.WIDTH)
+	playerBar.BackgroundTransparency = if state.inside then 0.1 else 0.55
+	marker.Position = UDim2.fromScale(0.5, 1 - state.fish / FishingSim.WIDTH)
+	progress.Size = UDim2.fromScale(1, math.clamp(state.progress / FishingSim.FULL, 0, 1))
+end
+
+return Reel

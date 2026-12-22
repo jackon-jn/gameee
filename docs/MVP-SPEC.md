@@ -542,10 +542,12 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `EmberElixir` | heal 60 over 15 s |
 | `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+| `FisherBroth` | heal 40 over 10 s, speed x1.15 for 60 s |
+| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
-- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+- Sources: `GrilledFish`, `FisherBroth` and `AnglerFeast` are cooked from caught fish (see Fishing). The potions and the other food have no brewing or cooking yet (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one of those.
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
