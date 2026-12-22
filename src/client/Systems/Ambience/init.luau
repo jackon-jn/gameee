@@ -576,6 +576,10 @@ function Ambience.start()
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6
 			Lighting.ExposureCompensation = 0
+			-- the outdoor grade turns the leather and wood flat red
+			colorGrade.TintColor = Color3.new(1, 1, 1)
+			colorGrade.Saturation = -0.1
+			colorGrade.Contrast = 0
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE
 		local rate = if indoors then 0 else (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * ground
