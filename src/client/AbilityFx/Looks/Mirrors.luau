@@ -10,7 +10,7 @@ local Mirrors: { [string]: { [string]: (Fx) -> () } } = {}
 
 local UP = Vector3.yAxis
 local M = Enum.Material
-local WHITE = Color3.fromHex("ffffff")
+local WHITE = Color3.fromHex("a4d8ff") -- tinted: pure white vanishes in daylight
 local PANE = Color3.fromHex("d6e9f4")
 local GLASS = Color3.fromHex("a9c4d4") -- lit from within, so a pane is pale from its shadow side too
 local BRONZE = Color3.fromHex("d8b571")

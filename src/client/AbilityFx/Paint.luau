@@ -38,7 +38,7 @@ Paint.PALETTE = {
 	Fire = palette("fff1c4", "ff7a2e", "b3230f", "ffc94a"),
 	Water = palette("e6fbff", "3fa9f5", "1450a8", "7ff0e0"),
 	Ice = palette("ffffff", "74d2ff", "3a78dc", "d9c9ff"),
-	Lightning = palette("ffffff", "8f6dff", "3a1fb0", "ffe14a"),
+	Lightning = palette("efe6ff", "7a4dff", "2c1296", "ffd42e"),
 	Wind = palette("f4fff4", "3fdc9c", "128a74", "d4ff8a"),
 	Earth = palette("ffe9c2", "c98d4a", "6b4426", "ffbe55"),
 	Nature = palette("f6ffd6", "7ed957", "2c7a3f", "ff9ec4"),
@@ -51,7 +51,7 @@ Paint.PALETTE = {
 	Blood = palette("ffd9dc", "e23a4e", "7d1030", "ffb27a"),
 	Sound = palette("ffffff", "ff9d5c", "c0457a", "7fd8ff"),
 	Illusion = palette("fff0ff", "e58cff", "7a3fd0", "7dffe4"),
-	Mirrors = palette("ffffff", "9ed6f7", "5b86cc", "ffc6f0"),
+	Mirrors = palette("eafaff", "5fc0f5", "2c5fb8", "ff9fe4"),
 	Ink = palette("f4efe2", "3a3550", "0d0b14", "d8412f"),
 	Threads = palette("ffd0da", "f5305f", "a8204f", "ffd88a"),
 	Metal = palette("ffffff", "a3b8d6", "4a5d80", "ffb45c"),
@@ -1144,16 +1144,19 @@ function Fx.bolt(fx: Fx, a: Place, b: Place, o: BoltOptions?)
 			points[i].Parent = part
 		end
 		for i = 1, PIECES do
-			for pass, share in { 1, 0.35 } do
-				local shade = ColorSequence.new(if pass == 1 then color else fx.c.core)
+			-- a dark sheath, the color, a pale core: without the sheath a bolt disappears against a bright sky
+			for pass, share in { 1.6, 0.85, 0.3 } do
+				local shade = ColorSequence.new(if pass == 1 then fx.c.deep elseif pass == 2 then color else fx.c.core)
 				local beam = newBeam(part, points[i], points[i + 1], shade, GLOW)
 				beam.Texture = "" -- a solid line: bends of a textured one show gaps
 				beam.Segments = 1
 				local function wide(k: number): number
-					return width * thin * share * (0.25 + 0.75 * math.sin(math.pi * k)) * 0.5
+					return width * thin * share * (0.25 + 0.75 * math.sin(math.pi * k)) * 0.8
 				end
 				beam.Width0, beam.Width1 = wide((i - 1) / PIECES), wide(i / PIECES)
-				beam.Brightness = if pass == 1 then 1.3 else 3
+				beam.Brightness = if pass == 3 then 3 else 1.3
+				beam.LightEmission = if pass == 1 then 0 else beam.LightEmission
+				beam.ZOffset = pass * 0.05
 				table.insert(beams, beam)
 			end
 		end

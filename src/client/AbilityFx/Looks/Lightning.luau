@@ -11,7 +11,7 @@ local Lightning: { [string]: { [string]: (Fx) -> () } } = {}
 local M = Enum.Material
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
-local WHITE = Paint.WHITE
+local WHITE = Color3.fromHex("a98aff") -- tinted: pure white vanishes in daylight
 local VIOLET = Color3.fromHex("8f6bff")
 local PALE = Color3.fromHex("d9ccff")
 local DEEP = Color3.fromHex("4a34b8")
@@ -29,18 +29,18 @@ local function near(r: number): Vector3
 	return Vector3.new(rng:NextNumber(-r, r), rng:NextNumber(-r, r), rng:NextNumber(-r, r))
 end
 
--- One stroke of lightning: white, then a thin violet line that stays in the eye.
+-- One stroke of lightning: bright, then a thin violet line that stays in the eye.
 local function zap(fx: Fx, a: Paint.Place, b: Paint.Place, width: number, forks: number?)
 	fx:bolt(a, b, { width = width, color = WHITE, time = 0.13, forks = forks or 0, flicker = false })
 	fx:after(0.07, function()
-		fx:bolt(a, b, { width = width * 0.45, color = VIOLET, time = 0.4, forks = 0, flicker = false })
+		fx:bolt(a, b, { width = width * 0.8, color = VIOLET, time = 0.4, forks = 0, flicker = false })
 	end)
 end
 
--- A line that was travelled: straight and white for a blink, violet a little longer.
+-- A line that was travelled: straight and bright for a blink, violet a little longer.
 local function streak(fx: Fx, a: Vector3, b: Vector3, width: number)
 	fx:beam(a, b, { width = width, color = WHITE, time = 0.08, strip = "ray", grow = 0.02 })
-	fx:beam(a, b, { width = width * 0.5, color = VIOLET, time = 0.45, strip = "energy", grow = 0.02, alpha = 0.3 })
+	fx:beam(a, b, { width = width * 0.8, color = VIOLET, time = 0.45, strip = "energy", grow = 0.02, alpha = 0.1 })
 end
 
 -- Down from the sky. The top leans, so no two look the same.

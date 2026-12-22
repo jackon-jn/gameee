@@ -167,7 +167,10 @@ local function flourish(fx: Paint.Fx, look: string)
 			return
 		end
 		struck[fx.target] = now
-		local size = math.clamp(3 + damage * 0.12, 3.5, 9)
+		-- Far blows are drawn bigger, so they still read on screen.
+		local camera = workspace.CurrentCamera
+		local gap = if camera then (camera.CFrame.Position - fx.at).Magnitude else 0
+		local size = math.clamp(3 + damage * 0.12, 3.5, 9) * math.clamp(gap / 28, 1, 1.8)
 		local common = { at = fx.at, face = true, from = 0.35, fadeIn = 0.03, turn = math.random(0, 359) }
 		local burst: any = table.clone(common)
 		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
