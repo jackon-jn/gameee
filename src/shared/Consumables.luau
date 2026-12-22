@@ -1,7 +1,8 @@
 --!strict
 -- Potion and food effects (docs/MVP-SPEC.md "Consumables"). Pure data: the server `Consumables` system applies them.
--- heal = instant HP (spread over healOver seconds when set); speed = WalkSpeed multiplier for `seconds`.
-export type Effect = { heal: number?, healOver: number?, speed: number?, seconds: number? }
+-- heal = instant HP (spread over healOver seconds when set); speed = WalkSpeed multiplier for `seconds`;
+-- luck = how much likelier Rare and better fish are for `seconds` (docs/MVP-SPEC.md "Fishing").
+export type Effect = { heal: number?, healOver: number?, speed: number?, luck: number?, seconds: number? }
 
 local Consumables = {}
 
@@ -19,6 +20,8 @@ Consumables.EFFECTS = {
 	RoastMeat = FOOD,
 	GrilledFish = FOOD,
 	HoneyBread = FOOD,
+	FisherBroth = { heal = 40, healOver = 10, speed = 1.15, seconds = 60 },
+	AnglerFeast = { heal = 60, healOver = 10, luck = 1.5, seconds = 600 },
 } :: { [string]: Effect }
 
 -- Hotbar and Bag order: potions first, then food.
@@ -31,6 +34,8 @@ Consumables.ORDER = {
 	"RoastMeat",
 	"GrilledFish",
 	"HoneyBread",
+	"FisherBroth",
+	"AnglerFeast",
 }
 
 return Consumables

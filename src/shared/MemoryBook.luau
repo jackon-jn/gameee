@@ -21,6 +21,7 @@ MemoryBook.KINDS = {
 	story = { chapter = "The Story", line = "A page of the tale was finished: {note}." },
 	island = { chapter = "Your Island", line = "{note}" },
 	shop = { chapter = "Your Island", line = "{note}" },
+	fish = { chapter = "Great Deeds", line = "{note}" },
 	boss = { chapter = "Great Deeds", line = "A great foe fell: {note}." },
 	mini = { chapter = "Great Deeds", line = "A warden fell: {note}." },
 	error = { chapter = "The Unwritten", line = "You found a place the story forgot: {note}." },

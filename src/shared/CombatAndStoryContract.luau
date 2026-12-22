@@ -20,6 +20,17 @@ Contract.REMOTES = {
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
+	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
+	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3" } }, -- where; the server uses x and z only
+	{ name = "Fishing.Cook", direction = "toServer", payload = { "string" } }, -- FishingConfig recipe id
+	{ name = "Fishing.Cooked", direction = "toClient", payload = { "string" } }, -- item id
+	{ name = "Fishing.Creel", direction = "toClient", payload = { "table" } }, -- {fish={{u,id,g}}, best={id=grams}}
+	{ name = "Fishing.Done", direction = "toServer", payload = { "table" } }, -- ticks at which the reel button changed
+	{ name = "Fishing.Hook", direction = "toServer", payload = {} },
+	{ name = "Fishing.Landed", direction = "toClient", payload = { "table", "boolean", "boolean" } }, -- {u,id,g}, new species, new best
+	{ name = "Fishing.Sell", direction = "toServer", payload = { "number" } }, -- a fish's u; 0 = all below Legendary
+	{ name = "Fishing.Sold", direction = "toClient", payload = { "number", "number" } }, -- fish, gold
+	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
@@ -111,6 +122,16 @@ Contract.SAVE = {
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{
+		key = "Fishing",
+		owner = "Fishing",
+		fields = {
+			fish = "{ {u: number, id: string, g: number} }", -- own number, species, grams
+			nextId = "number",
+			landed = "number",
+			best = "{ [string]: number }", -- species id -> grams
+		},
+	},
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
 	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
