@@ -22,6 +22,7 @@ local P = require(script.Parent.HubParts)
 local V3 = Vector3.new
 local M = Enum.Material
 local SEED = 8513
+local LANE = 22 -- props keep this far either side of a site's approach axis, so the way in and the view stay open
 -- the kit sets WorldKitDress plants in each kingdom
 local TREES: { [string]: { string } } = {
 	Dawn = { "BiomeOakAncient", "BiomeMapleGolden", "BiomeOakAncientSm", "BiomeMapleGoldenSm" },
@@ -45,7 +46,7 @@ local DRESS: { [string]: Dress } = {
 	tower = { soil = M.Ground, r = 28, trees = 4, rocks = 4, ferns = 6 },
 	fort = { soil = M.Ground, r = 70, trees = 5, rocks = 6, ferns = 4 },
 	bridge = { r = 0, trees = 3, rocks = 6, ferns = 6 },
-	fungal = { soil = M.Mud, r = 80, trees = 0, rocks = 4, ferns = 14 },
+	fungal = { soil = M.LeafyGrass, r = 80, trees = 0, rocks = 4, ferns = 14 },
 	barrow = { soil = M.Ground, r = 40, trees = 5, rocks = 6, ferns = 6 },
 	shrine = { soil = M.Cobblestone, r = 20, trees = 4, rocks = 3, ferns = 8 },
 	fossil = { soil = M.Sand, r = 85, trees = 0, rocks = 8, ferns = 0 },
@@ -474,17 +475,14 @@ return function(Kit: any, only: string?): string
 					piece(`Gill{i}`, CFrame.new(s[1], s[3] - 1.5, s[2]), V3(1.5, s[4] * 0.8, s[4] * 0.8), "Wood")
 				gill.Shape = Enum.PartType.Cylinder
 				gill.CFrame = f * CFrame.new(s[1], s[3] - 1.5, s[2]) * CFrame.Angles(0, 0, math.rad(90))
-				for k = 1, 3 do -- pale spots on the cap
+				for k = 1, 3 do -- pale spots flat on the cap's top
 					local a, r = i * 2.1 + k * 2.2, s[4] * (0.12 + k * 0.08)
-					local spot = s[4] * 0.1
-					local dot = piece(
-						`Spot{i}_{k}`,
-						CFrame.new(s[1] + math.cos(a) * r, s[3] + 7, s[2] + math.sin(a) * r),
-						V3(spot, spot, spot),
-						"Plaster",
-						false
-					)
-					dot.Shape = Enum.PartType.Ball
+					local spot = s[4] * 0.22
+					local dot = piece(`Spot{i}_{k}`, CFrame.new(), V3(0.6, spot, spot), "Plaster", false)
+					dot.Shape = Enum.PartType.Cylinder
+					dot.CFrame = f
+						* CFrame.new(s[1] + math.cos(a) * r, s[3] + 7.2, s[2] + math.sin(a) * r)
+						* CFrame.Angles(0, 0, math.rad(90))
 				end
 			end
 			anchor("CapShaft", CFrame.new(22, 34, 8) * CFrame.Angles(0.3, 0, 0.2), V3(12, 60, 12), "GodRay")
@@ -648,7 +646,8 @@ return function(Kit: any, only: string?): string
 		local overlap = OverlapParams.new()
 		overlap.RespectCanCollide = true
 		local placed = 0
-		-- `count` props from `names` on dry, even ground clear of every solid part, each finished to the clutter rule
+		-- `count` props from `names` on dry, even ground clear of every solid part and of the approach lane, each
+		-- finished to the clutter rule
 		local function scatter(names: { string }?, count: number, s0: number, s1: number, how: string)
 			if not names or #names == 0 then
 				return
@@ -661,7 +660,8 @@ return function(Kit: any, only: string?): string
 				local x, z = c.X + math.cos(a) * r, c.Z + math.sin(a) * r
 				local top = workspace:Raycast(V3(x, 3000, z), V3(0, -4000, 0), withWater)
 				local near = stone and Vector2.new(x - stone.X, z - stone.Y).Magnitude < 30
-				if near or not top or top.Material == M.Water then
+				local inLane = math.abs(V3(x - c.X, 0, z - c.Z):Cross(face.Unit).Y) < LANE
+				if near or inLane or not top or top.Material == M.Water then
 					continue
 				end
 				local g = top.Position.Y
