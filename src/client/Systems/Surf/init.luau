@@ -513,6 +513,10 @@ local function toggle()
 	if os.clock() < readyAt then
 		return
 	end
+	-- Not from under the Bag or while its camera eases back: the ride would keep that zoom as the player's own.
+	if player:GetAttribute("BagOpen") == true or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+		return
+	end
 	if canStartNow() then
 		return startRide("Page")
 	end

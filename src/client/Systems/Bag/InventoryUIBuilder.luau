@@ -134,6 +134,7 @@ function InventoryUIBuilder.build(): View
 	outside.AutoButtonColor = false
 	outside.BackgroundTransparency = 1
 	outside.Modal = true
+	outside.Visible = false -- only while the Bag is open: it would cover the whole HUD
 	outside.Selectable = false
 	outside.Size = UDim2.fromScale(1, 1)
 	outside.Parent = gui

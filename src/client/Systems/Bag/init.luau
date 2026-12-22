@@ -346,7 +346,9 @@ function setOpen(open: boolean, instant: boolean?)
 		if not hum or player:GetAttribute("IntroDone") ~= true or not ProximityPromptService.Enabled then
 			return
 		end
-		Dialogue.close()
+		if Dialogue.isOpen() then -- its close shows the hotbar and vitals, which the island's build bar may have hidden
+			Dialogue.close()
+		end
 		-- Claim first: claimPanel runs the last closer, which may be this panel's own from its previous open. The next
 		-- panel may want the camera, so its claim closes this one at once.
 		Theme.claimPanel(function()
@@ -496,6 +498,12 @@ end
 -- Turns the gui on once, with everything parked off screen: a gui that was never on reports 800x600 and its images
 -- are only made ready when first drawn, so the first opening would flash and show empty icons (seen in Studio).
 local function warmUp()
+	while player:GetAttribute("IntroDone") ~= true do -- the title turns every screen it hid back on, this one included
+		player:GetAttributeChangedSignal("IntroDone"):Wait()
+	end
+	if isOpen then
+		return
+	end
 	InventoryUIBuilder.layout(view)
 	InventoryAnimator.settle(view.parts, false)
 	local icon = Icons.image(view.gui, "", Color3.new(1, 1, 1))

@@ -16,6 +16,7 @@ local CAMERA, TIME = InventoryConfig.CAMERA, InventoryConfig.TIME
 local gameSettings = UserSettings():GetService("UserGameSettings")
 local STEP = "BagCamera"
 local HOME_FOV = 70 -- the engine's default, which every system here rests at; reading it live could catch a zoom kick
+local HAND_BACK = 10 -- seconds after letting go in which a camera held Scriptable at our zoom is still ours to free
 local TAKEN_JUMP = 2 -- studs the camera may be off from where this put it before someone else is steering it
 
 type Shot = {
@@ -30,6 +31,7 @@ type Shot = {
 	opening: boolean,
 	written: CFrame,
 	writtenFov: number,
+	fovs: { [number]: boolean }, -- every zoom written in this shot, but the player's own
 	rotation: Enum.RotationType, -- CameraRelative under shift lock, which would turn the character's back again
 	dof: DepthOfFieldEffect?,
 	dofBase: { far: number, focus: number, radius: number }?,
@@ -50,6 +52,28 @@ local function setDof(s: Shot, alpha: number)
 	end
 end
 
+-- A system that found the camera Scriptable (a fireball's shot, a waystone trip) puts it back to Scriptable when it
+-- ends, even after this let go: hand it to the player then. At once when it brings back a zoom this wrote; otherwise,
+-- if it was taken mid-shot, once nothing has moved it for longer than any trip holds it still (3 s).
+local function watchHandBack(camera: Camera, fovs: { [number]: boolean }, taken: boolean)
+	local ends = os.clock() + HAND_BACK
+	local last, still = camera.CFrame, 0
+	while shot == nil and (os.clock() < ends or camera.CameraType == Enum.CameraType.Scriptable) do
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			taken = false
+		elseif fovs[camera.FieldOfView] or (taken and still >= 4) then
+			camera.CameraType = Enum.CameraType.Custom
+			camera.FieldOfView = HOME_FOV
+		elseif not taken and os.clock() > ends then
+			return
+		end
+		still += task.wait(0.1)
+		if camera.CFrame ~= last then
+			last, still = camera.CFrame, 0
+		end
+	end
+end
+
 -- Lets go of everything. `restoreView`: put the player's own view back too (not when another system has the camera).
 local function release(s: Shot, restoreView: boolean)
 	RunService:UnbindFromRenderStep(STEP)
@@ -65,24 +89,7 @@ local function release(s: Shot, restoreView: boolean)
 		end
 		s.camera.CameraType = Enum.CameraType.Custom
 	end
-end
-
--- Another system that found the camera Scriptable will put it back to Scriptable when it ends: hand the camera back
--- to the player once nothing has moved it for longer than any trip holds it still (a waystone landing waits 3 s).
-local function freeWhenStill(camera: Camera)
-	task.spawn(function()
-		local last, still = camera.CFrame, 0
-		while still < 4 and camera.CameraType == Enum.CameraType.Scriptable and shot == nil do
-			still += task.wait(0.2)
-			if camera.CFrame ~= last then
-				last, still = camera.CFrame, 0
-			end
-		end
-		if camera.CameraType == Enum.CameraType.Scriptable and shot == nil then
-			camera.CameraType = Enum.CameraType.Custom
-			camera.FieldOfView = HOME_FOV
-		end
-	end)
+	task.spawn(watchHandBack, s.camera, s.fovs, not restoreView)
 end
 
 local function stageView(s: Shot): CFrame
@@ -124,7 +131,6 @@ local function step(dt: number)
 	local jumped = (s.camera.CFrame.Position - s.written.Position).Magnitude > TAKEN_JUMP
 	if s.camera.CameraType ~= Enum.CameraType.Scriptable or jumped then
 		release(s, false)
-		freeWhenStill(s.camera)
 		interruptedEvent:Fire()
 		return
 	end
@@ -147,6 +153,9 @@ local function step(dt: number)
 	s.camera.Focus = CFrame.new(s.root.Position)
 	s.camera.FieldOfView = math.lerp(HOME_FOV, CAMERA.fov, alpha)
 	s.written, s.writtenFov = s.camera.CFrame, s.camera.FieldOfView
+	if s.writtenFov ~= HOME_FOV then
+		s.fovs[s.writtenFov] = true
+	end
 	setDof(s, alpha)
 end
 
@@ -196,6 +205,7 @@ function InventoryCameraController.open(fraction: number): boolean
 		opening = true,
 		written = camera.CFrame,
 		writtenFov = camera.FieldOfView,
+		fovs = {},
 		rotation = gameSettings.RotationType,
 		dof = effect,
 		dofBase = if effect
