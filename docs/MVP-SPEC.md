@@ -737,7 +737,26 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
 - Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
-- Opening and closing: the book is raised into view from below the screen (0.3 s, a small overshoot) while the backdrop darkens, and lowered away in 0.2 s on close; the screen turns off once it is down, and opening again mid-way turns it back. Roblox's Reduced Motion setting skips the movement.
+- Opening and closing: the book is held in one hand (see [Held paper](#held-paper-the-map-and-the-book-in-hand-2026-12-22)).
+
+## Held paper: the map and the book in hand (2026-12-22)
+
+The owner's held-map reference clip (another creator's game): the same way of holding a sheet, in our own parchment art and wording. Issue #46. Client `src/client/HeldPaper.luau` (used by `MemoryBook` and `WorldMap`) plus a small server and client system `HeldPaper` that lets others see it. Nothing is saved.
+
+Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, with the world visible above and beside a large sheet that stays put; dragging the paper moves the map and dragging beside it (or the right mouse button) turns the view; all four animations (paper bend, hand weight, smooth drag, paper sounds) and all four extras (legend and controls printed on the map, quill and ink pins, ink reveal of new land, others see you holding it). From #46: walk at half speed while a sheet is out, no sprint, dash, double jump or glide.
+
+- **Holding.** The camera eases into the head, the character is hidden locally, and one blocky right hand in the character's arm colour lifts the sheet from below by its bottom-right corner. The sheet covers up to 84% of the width and 74% of the height below Roblox's top bar (88% and 82% on a screen under 500 px high). If a wall is closer than the sheet, the whole rig shrinks toward the eye. No blur.
+- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
+- **Unroll (map only).** The paper comes up rolled, flattens, then the ink fades in; closing fades the ink and rolls it up. A SurfaceGui cannot bend, so blank strips stand in for the bent paper.
+- **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 hide and come back on close; touch controls, banners and toasts stay.
+- **Never stuck.** If another system takes the camera or the character is removed, the sheets close at once. Reduced Motion skips the unroll, the trailing and the sway.
+- **Map: moving it.** A drag slides the paper, it glides on after release and stops softly at the edge (`src/shared/MapPan.luau`, checked by `MapPan.spec`). Wheel, pinch, R1/L1 or `=`/`-` zoom. A gamepad cannot slide the map yet.
+- **Map: pins.** A short click or tap on empty paper draws an ink cross there in the current colour; clicking a pin opens its card (colours, Track, Remove). Remotes `MapPins.*` are unchanged. The pointer is a quill.
+- **Map: printed on the paper.** Ink border, compass, scale bar, a line with the controls, and a legend whose rows switch marks on and off; its last row turns to the explored list and the art credit. It starts folded on a phone. The wax seal in the corner closes the map.
+- **Map: new land.** Unexplored land is blank paper marked "Unwritten". Land found since the map was last open bleeds in as ink a moment after it opens.
+- **Others see it.** The client sends `HeldPaper.Show` with `"WorldMap"`, `"MemoryBook"` or `""`; the server accepts only those three (5 per second) and sets the character attribute `Holding`. Other clients raise that character's right arm and put a parchment sheet with a seal, or the book, in front of it (within 150 studs). It changes no rule of play.
+- **Sounds.** `MapOpen`, `MapClose`, `PaperRustle` while dragging, `PenScratch` for a pin.
+- **Book.** Held the same way, without the unroll; its tabs, pages and phone layout are as before.
 
 ## Golden Vale: the meadow west of the hub (2026-12-22)
 
