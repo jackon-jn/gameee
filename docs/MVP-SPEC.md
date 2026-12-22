@@ -809,3 +809,24 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
+
+`Ambience` is the one writer of `Lighting`, `Atmosphere` and the colour grade. A new layer never writes them itself: it is a function that takes the finished look and returns the changed look, called from the same 10 Hz loop. Later in the list wins:
+
+| Order | Layer | Chosen by | Where |
+|---|---|---|---|
+| 1 | hour, weather, zone and kingdom moods | server clock and weather, camera position | `Ambience` |
+| 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
+| 3 | underworld (planned, same issue) | camera inside the underworld's bounds | its own `step` |
+| 4 | water | terrain water at the camera | `Underwater.step` |
+| 5 | the tome menu's study | `InTome` on the player | `Ambience` |
+
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+
+- Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
+- Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
+- The deepest floor allowed is 280 studs under the surface (world y -288): below y -300 the map, the safe zone and the fog count a player as underground.
+- Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
+- Lantern (#86 builds it): the boolean attribute `LanternOn` on the **Player**, set by the server. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
+- No remotes, no saved data.
