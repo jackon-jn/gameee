@@ -2,6 +2,8 @@
 -- Genshin-style movement, all client-side: tap Shift/ButtonB (or the touch button) = dash, hold = sprint; in the air
 -- the first jump press is a double jump, the next starts a glide, the next stops it. Stamina goes to LocalPlayer
 -- attributes Stamina/StaminaMax for the HUD. Windstream parts lift a glider; GuidancePage parts refill stamina.
+-- While the player holds a sheet (LocalPlayer attribute Reading, from HeldPaper) they walk at half speed, no sprint,
+-- dash, double jump or glide.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,6 +17,7 @@ local TaggedSet = require(script.Parent.Parent.TaggedSet)
 
 local TOUCH_SLOT = 4 -- slots 0-3 are WorldMap, MemoryBook, Objective, Minimap beacon
 local WIND_COLOR = ColorSequence.new(Color3.fromRGB(255, 244, 214))
+local READING_MULT = 0.5 -- walk speed while a map or book is held up
 
 local player = Players.LocalPlayer
 local Movement = {}
@@ -57,7 +60,8 @@ local function spend(cost: number)
 end
 
 local function shiftPressed()
-	if not player:GetAttribute("IntroDone") then -- no dash or sprint under the title screen or the cinematic
+	-- no dash or sprint under the title screen or the cinematic, or with a sheet held up
+	if not player:GetAttribute("IntroDone") or player:GetAttribute("Reading") then
 		return
 	end
 	shiftDown, shiftDownAt = true, os.clock()
@@ -91,7 +95,7 @@ local function jumpPressed()
 	-- JumpRequest repeats while the key is held: only a request after a quiet gap is a new press
 	local gap = now - lastJumpRequest
 	lastJumpRequest = now
-	if not hum or not rp or gap < Config.JUMP_DEBOUNCE then
+	if not hum or not rp or gap < Config.JUMP_DEBOUNCE or player:GetAttribute("Reading") then
 		return
 	end
 	local state = hum:GetState()
@@ -145,6 +149,10 @@ local function onHeartbeat(dt: number)
 	if not air then
 		doubleJumped, airDashUsed, gliding = false, false, false
 	end
+	local reading = player:GetAttribute("Reading") == true
+	if reading then
+		shiftDown, sprinting, gliding = false, false, false
+	end
 
 	if shiftDown and not sprinting and now - shiftDownAt >= Config.HOLD_THRESHOLD and stamina >= Config.SPRINT_MIN then
 		sprinting = true
@@ -177,7 +185,10 @@ local function onHeartbeat(dt: number)
 	end
 	local buff = hum:GetAttribute("SpeedBuff")
 	local buffMult = if type(buff) == "number" and buff > 0 and buff <= 2 then buff else 1
-	local walk = (base :: number) * (if sprinting then Config.SPRINT_MULT else 1) * buffMult
+	local walk = (base :: number)
+		* (if sprinting then Config.SPRINT_MULT else 1)
+		* buffMult
+		* (if reading then READING_MULT else 1)
 	if hum.WalkSpeed ~= walk then
 		hum.WalkSpeed = walk
 	end

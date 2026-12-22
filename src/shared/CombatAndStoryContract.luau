@@ -29,6 +29,7 @@ Contract.REMOTES = {
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
+	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view
