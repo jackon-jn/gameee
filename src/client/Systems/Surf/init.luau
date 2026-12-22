@@ -541,7 +541,11 @@ local function makeInput()
 		binding.KeyCode = code
 		binding.Parent = act
 	end
-	act.Pressed:Connect(toggle)
+	act.Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() == nil then
+			toggle()
+		end
+	end)
 	context.Parent = ReplicatedStorage
 end
 
