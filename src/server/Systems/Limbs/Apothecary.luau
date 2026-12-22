@@ -1,6 +1,6 @@
 --!strict
 -- The apothecary who sells the first-aid kit (docs/MVP-SPEC.md "Limb injuries", First aid): stands on the NPC_Anchor
--- whose Role is Potions, with one held Buy prompt. The server checks range, gold and room before it takes gold.
+-- whose Role is Potions, with one held Buy prompt. The server checks range, room and gold before it takes gold.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

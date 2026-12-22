@@ -576,7 +576,7 @@ Display shell only: it binds no ability keys.
 | `EnemySpawn_Patrol` | invisible anchored marker Part on ground of 18 degrees or less | `FactionId` string, `AggroRadius`, `LeashRadius` (> AggroRadius), `CyberisationStage` 0 to 0.5, `PatrolRadius` | the enemy spawner (planned); `tools/world/qa_scan.luau` checks the attributes |
 | `EnemySpawn_Camp` | same | same, plus `CampSize` | same |
 | `RoamingBoss_Arena` | invisible anchored Part, centre of a boss's field | same, plus `BossId`, `Radius` | same |
-| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost", "Townsfolk"), `Label`, `Giver` (Townsfolk only: a `Shared.Townsfolk` id) | Minimap (client), Townsfolk (server) |
+| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost", "Townsfolk"), `Label`, `Giver` (Townsfolk only: a `Shared.Townsfolk` id) | Minimap (client), Townsfolk (server), Limbs (server, `Potions`) |
 | `Townsfolk` | an NPC model the server builds (never placed by hand) | `Person` (a `Shared.Townsfolk` id) | Townsfolk (client: the Dialogue anchor) |
 | `StoryTriggerZone` | invisible, non-colliding volume Part | `LineId` (a `Chronicle.LINES` key), `Once` bool (default true) | StoryTriggers (server): fires `Chronicle.Line` to a player inside it, once per player per session |
 | `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when the server fires `Waystones.Unlocked` for a freshly found stone (never for saved stones loading at join) whose id is `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
@@ -928,7 +928,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 - A player with a broken limb carries a server-made ProximityPrompt "Splint" (hold `TREAT_TIME` 2 s, `HELP_RANGE` 8 studs). Each client hides it on its own character and while it has no splint.
 - It spends the **helper's** splint and heals the worst broken limb to Normal at once (a splint you put on yourself takes 60 s more). The helper gets the journal stat `mended` ("Friends splinted") and no gold, so it cannot be farmed for anything.
-- Comeback: a boss that falls while one of your legs is Broken (not Splinted) shows the share card with the title "Won on one leg". Cosmetic only, so staying hurt never pays.
+- Comeback: a boss that falls while one of your legs is Broken (not Splinted) shows the share card with the title "Won on one leg", within the card limits every moment shares (`MomentsConfig.COOLDOWN`, `MAX_PER_SESSION`). Cosmetic only, so staying hurt never pays.
 
 ### Server `Limbs`
 
