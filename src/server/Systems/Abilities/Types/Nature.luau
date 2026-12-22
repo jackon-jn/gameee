@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 
 local Cast = require(script.Parent.Parent.Cast)
+local World = require(script.Parent.Parent.World)
 
 local Nature: { [string]: (Cast.Cast) -> () } = {}
 
@@ -687,7 +688,7 @@ Nature["World Shade"] = function(c)
 		look = "ash",
 		heal = 1.6,
 		onShot = function(shot)
-			if shot.velocity.Unit.Y < -0.3 then
+			if shot.velocity.Unit.Y < -0.3 and World.hostile(shot.caster, c.caster) then
 				c:tell("caught", { at = shot.at })
 				shot.alive = false
 			end
