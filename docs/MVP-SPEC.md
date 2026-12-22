@@ -810,7 +810,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft, lying east-west along the floor of a valley, its belfry beside the door (north)
   - Wyvern Roost: a crag the wyverns circle (north-east)
   - Sunwatch Tower: a ruined watchtower beside the royal causeway, above the Sunder Gorge
-  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 270-stud signal keep hung with crimson pennants that shows over the hills round its basin (from the west, its top half clears the ridge 600 studs out)
+  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 270-stud signal keep hung with crimson pennants that shows over the hills round its basin (from the west its top 50 to 80 studs clear the ridge 600 studs out, small against the sealed east skyline: Phase 2 gives it a day-visible fire and a wider crown)
   - Silverrun Bridge and Mosswater Bridge: stone bridges with a gate arch at each end, over the two rivers
   - Lantern Caps: giant golden fungi (south)
   - Barrow Camp: standing stones round a hunters' fire, and a barrow mound (south-west)
@@ -834,7 +834,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - apart from every other site
   - reading its own tier
   - every bridge has a span direction
-  - every beacon site has its waystone inside the zone (at 0.98 of its half-size, 147 studs out) and more than 5 studs beyond the reach of the site's boss (`ARENA_RADIUS` + `LEASH` + its `swipeRadius`, 136 at most), so an arrival or a respawn there is never chased or hit; and its centre more than `ARENA_RADIUS` + 60 from locked land
+  - every beacon site has its waystone inside the zone (at 0.98 of its half-size, 147 studs out) and more than 5 studs beyond the reach of the site's boss (`ARENA_RADIUS` + `LEASH` + its `swipeRadius`, 136 at most), so an arrival or a respawn there is never chased or hit (its landing is 14 studs further out, away from the arena, and the stone stands on the graded terrain); and its centre more than `ARENA_RADIUS` + 60 from locked land
   - at least three beacons
 
 ### Zone tiers (`WorldLayout.TIER_OF`, `WorldLayout.tierAt`)
@@ -862,7 +862,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
   - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
   - Once felled it stays down, wherever its killer stands (a long-range hit from outside its reach included).
-  - Its **reach** is `ARENA_RADIUS` + `LEASH` (120 studs, flat) from the site centre. It chases the nearest living player in reach (so stepping just over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is. At the Cinder Scar it waits on the altar.
+  - Its **reach** is `ARENA_RADIUS` + `LEASH` (120 studs, flat) from the site centre, and no higher above the boss than its swipe reaches (its `height` in `Bosses.MINI`). A player perched higher is out of reach: it does not chase them, they earn no presence, and it heals. A player in reach is swiped once they are within `swipeRange` flat, whatever their height within the swipe. It chases the nearest living player in reach (so stepping just over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is. At the Cinder Scar it waits on the altar.
   - **Telegraph.** Before each swipe it stops for the whole windup and a red neon disc of the swipe's radius (red, apart from the orange of lava and torches) lies on the ground under it; the hit lands on whoever still stands in the disc when the windup ends. Measured: standing still, a 100 hp player died to four swipes of 28; stepping out of each disc, eight swipes in a row did no damage.
   - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
   - It is tagged `MiniBoss` and `Enemy`, with `BossId` set to its mini-boss id (MemoryBook and the Journal count the kill) and the attribute `WorldEvent` = true.
@@ -906,6 +906,6 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - Torches are PointLights tagged `TorchFlicker`, and light shafts are invisible anchor parts tagged `GodRay`. Molten cracks are Neon parts; a crack that burns gets an invisible, non-colliding, non-query box tagged `Lava` over it (as at the Cinder Scar).
   - Keep each `RewardMarker` where it is, or move it to where the reward should stand: the chest or node built later goes there.
   - Re-running `WorldSites` for a site rebuilds its greybox and throws the dressing away, so dress only once the blockout has passed review.
-- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8.5 studs), and walks round taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) mostly open, with gaps of at least 12 studs between tall parts and wall stubs of 8 studs or less along the fight lanes, so the boss is never boxed in and the camera has room.
+- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8.5 studs), and walks round taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) mostly open, with gaps of at least 12 studs between tall parts and wall stubs of 8 studs or less along the fight lanes, so the boss is never boxed in and the camera has room. A ledge a player can reach inside the reach is fine at any height: up to the boss's swipe height they are hit there, and above it they are out of the fight.
 - **Cleared foliage.** Foliage cleared from a footprint waits in `ServerStorage.WildSitesCleared`, where each model's `ClearedFrom` names its old folder. Put a model back by parenting it there again.
 - **StreamingEnabled.** The site Models stream whole (Atomic). The event column and the sky flyers are built on each client, so they show from anywhere without streaming.

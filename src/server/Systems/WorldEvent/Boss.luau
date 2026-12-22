@@ -1,6 +1,7 @@
 --!strict
 -- The world-event boss (WorldEvent): a mini-boss body (RoamingMiniBoss's BossModel) called awake to a beacon arena. It
--- chases the nearest living player in its reach of the arena, and before each swipe it stops and marks the ground it will
+-- chases the nearest living player in its reach of the arena (no higher above it than its swipe reaches, so a perch
+-- never leaves it helpless: it heals instead), and before each swipe it stops and marks the ground it will
 -- hit with a ring for the whole windup. It walks back to the beacon and slowly heals when no one is in reach, and
 -- leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides along taller
 -- site parts (walls) instead of passing through them, and never targets or hits a player who is anchored, travelling
@@ -188,7 +189,7 @@ function Boss.fight(
 				if theirs then
 					local flat = Vector2.new(theirs.Position.X - home.X, theirs.Position.Z - home.Z).Magnitude
 					local d = (theirs.Position - pos).Magnitude
-					if flat <= reach and d < best then
+					if flat <= reach and theirs.Position.Y - pos.Y <= spec.height and d < best then
 						target, best = theirs, d
 					end
 				end
@@ -212,7 +213,10 @@ function Boss.fight(
 				local ny = surface(params, nx, nz, feet.Y + STEP_UP, RAY_DOWN, feet.Y)
 				root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0)
 			end
-			if target and best <= spec.swipeRange and os.clock() - lastSwipe >= spec.swipeCooldown then
+			local near = if target
+				then Vector2.new(target.Position.X - pos.X, target.Position.Z - pos.Z).Magnitude
+				else math.huge
+			if near <= spec.swipeRange and os.clock() - lastSwipe >= spec.swipeCooldown then
 				lastSwipe = os.clock()
 				winding = true
 				task.spawn(swipe, spec, model, humanoid, root.Position, function()

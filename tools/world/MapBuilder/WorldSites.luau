@@ -332,7 +332,7 @@ return function(Kit: any, only: string?): string
 				local a = i / 12 * math.pi * 2
 				block(`Stone{i}`, math.cos(a) * 44, math.sin(a) * 44, V3(6, 20, 4), 18 + (i % 3) * 5, "Rock", a)
 			end
-			brazier("Beacon", 0, 0, 3)
+			brazier("Beacon", 6, 6, 3) -- off the centre, so the boss waits on the ground, not on the fire
 			block("Mound", 0, 70, V3(40, 20, 30), 14, "Rock")
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
 			-- the king stone on the mound: the cue over the hub-side rise (113 studs up at 150, 171 at 300)

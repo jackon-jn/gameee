@@ -27,6 +27,7 @@ type Fight = {
 	seen: { [Player]: number },
 	scaled: number,
 	base: number,
+	up: number, -- studs above the boss (or the site) a player may stand and still be in reach: its swipe's height
 	stoodAt: number?,
 	model: Model?,
 	humanoid: Humanoid?,
@@ -105,8 +106,8 @@ local function rescale(f: Fight)
 end
 
 -- Once a second from the beacon to the end: who is in the boss's reach (the arena and its LEASH), within ARENA_HEIGHT
--- of the site's ground or of the boss. Being there finds the site's waystone; presence counts toward the reward only
--- while the boss stands.
+-- of the site's ground or of the boss and no higher above it than its swipe reaches (a perch the boss cannot hit earns
+-- nothing). Being there finds the site's waystone; presence counts toward the reward only while the boss stands.
 local function track(f: Fight, siteId: string)
 	while fight == f do
 		local root = f.model and f.model.PrimaryPart
@@ -118,7 +119,8 @@ local function track(f: Fight, siteId: string)
 			if theirs and humanoid and humanoid.Health > 0 then
 				local p = theirs.Position
 				local flat = Vector2.new(p.X - f.home.X, p.Z - f.home.Z).Magnitude
-				local level = math.abs(p.Y - f.home.Y) <= C.ARENA_HEIGHT or math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT
+				local near = math.abs(p.Y - f.home.Y) <= C.ARENA_HEIGHT or math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT
+				local level = near and p.Y - at.Y <= f.up
 				if flat <= C.ARENA_RADIUS + C.LEASH and level and Frontier.allows(player, p) then
 					if not f.seen[player] then
 						Waystones.unlockId(player, siteId)
@@ -172,6 +174,7 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 		seen = {},
 		scaled = 1,
 		base = spec.health,
+		up = spec.height,
 	}
 	fight = f
 	setState("Gathering", site, workspace:GetServerTimeNow() + gather)
