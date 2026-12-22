@@ -34,6 +34,7 @@ local function floorColor(c: Color3): Color3
 end
 
 local BLEND_SECONDS = 6
+local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 local RAIN_RATE = 220
 local STORM_RATE = 520
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -568,7 +569,16 @@ function Ambience.start()
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
-		local rate = (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * ground
+		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
+		if indoors then -- lit by its own lamps, whatever the hour and weather outside
+			motes.Enabled = false
+			Lighting.Ambient = STUDY_AMBIENT
+			Lighting.OutdoorAmbient = STUDY_AMBIENT
+			Lighting.Brightness = 0.6
+			Lighting.ExposureCompensation = 0
+		end
+		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE
+		local rate = if indoors then 0 else (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * ground
 		rain.Rate = rate
 		rain.Enabled = rate > 1
 

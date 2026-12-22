@@ -118,3 +118,12 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | bag_icons cell 32 | Lorc | https://game-icons.net/1x1/lorc/fireball.html |
 | bag_icons cell 33 | Lorc | https://game-icons.net/1x1/lorc/teleport.html |
 | bag_icons cell 35 | Lorc | https://game-icons.net/1x1/lorc/run.html |
+
+## Roblox catalog assets (made by Roblox, used by id inside Roblox)
+
+Tome menu looks (`src/shared/Looks.luau`):
+
+| Look | Asset IDs |
+|---|---|
+| Hair | 26658141, 62743701, 63690008, 376548738, 62724852, 376526888, 62234425 |
+| Faces | `rbxasset://textures/face.png`, 144080495, 12145059, 31117192, 23931977, 25165947, 15431991, 8329438 |

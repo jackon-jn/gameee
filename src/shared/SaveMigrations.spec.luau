@@ -12,7 +12,7 @@ local function ids(list: { any }): { [string]: boolean }
 end
 
 return function()
-	assert(SaveMigrations.VERSION == 2, "one step so far: saves are written as version 2")
+	assert(SaveMigrations.VERSION == 3, "two steps so far: saves are written as version 3")
 
 	-- The rename this step follows is the one WorldLayout has now.
 	local zones, stones = ids(WorldLayout.ZONES), ids(WorldLayout.WAYSTONES)
@@ -65,15 +65,25 @@ return function()
 	assert(both.Waystones.Unlocked.Cinderhold == true and both.Waystones.Unlocked.VolcanicManor == nil, "one stone")
 	assert(#both.MemoryBook.entries == 1 and both.MemoryBook.entries[1].at == 5, "no duplicate page")
 
+	-- A bloodline from before the lock is locked when a new roll of it would be; a common one is not.
+	local function lockOf(id: any, version: number): any
+		local save = { PlayerData = { version = version }, Bloodline = { id = id, at = 1 } }
+		return (SaveMigrations.migrate(save).Bloodline :: any).locked
+	end
+	assert(lockOf("Stormborn", 2) and lockOf("Duskwalker", 2) and lockOf("Sunforged", 1), "Epic and up get the lock")
+	assert(not lockOf("Emberblood", 2) and not lockOf("Frostveil", 2) and not lockOf("", 2), "the others stay open")
+	assert(not lockOf("Stormborn", 3), "a lock the player took off later stays off")
+
 	-- Missing and malformed keys do not stop a load.
-	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 2, "an empty save migrates")
+	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 3, "an empty save migrates")
 	local odd = SaveMigrations.migrate({
 		ZoneDiscovery = "junk",
 		Waystones = { Unlocked = 5 },
 		MemoryBook = { entries = { 7, { id = 3 } } :: { any } },
 		PlayerData = "junk",
+		Bloodline = { id = 7 },
 	})
-	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 2, "malformed keys are left for their system")
+	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 3, "malformed keys are left for their system")
 
 	-- A new profile (the template carries the current version) is not migrated.
 	local fresh = { PlayerData = { version = SaveMigrations.VERSION }, ZoneDiscovery = { found = { "VolcanicManor" } } }
@@ -81,7 +91,7 @@ return function()
 	assert(fresh.ZoneDiscovery.found[1] == "VolcanicManor", "and no step ran on it")
 
 	-- A save this server cannot read is refused, not guessed at.
-	for _, version in { 3, 0, 1.5, 0 / 0 } do
+	for _, version in { 4, 0, 1.5, 0 / 0 } do
 		assert(not pcall(SaveMigrations.migrate, { PlayerData = { version = version } }), `version {version} refused`)
 	end
 
