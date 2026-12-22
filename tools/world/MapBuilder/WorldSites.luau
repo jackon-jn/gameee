@@ -60,7 +60,8 @@ local ROCK_TINT = Color3.fromRGB(196, 188, 176) -- kit rock: the place's Rock te
 local PERCH_ROOT = 2.5 -- a standing player's root above its floor, less the boss root's above its own
 local STANDOFF = 4.5 -- the boss's body stops BODY (4) off a wall it cannot climb (Boss.luau), plus half a stud
 local FOOT_R = 6.5 -- an updraft's gold circle reaches this far from its centre
-local FOOT_LIFT = 0.1 -- the circle's seat over the highest ground under its rim
+local DAIS = 1.5 -- the circle's stone dais tops the highest ground under its rim by this and reaches below the
+-- lowest, so on a slope it never shows a gap under the circle
 local SHELL = 20 -- terrain is a shell this deep under the surface (WorldTerrain DEPTH): a cut refills it
 
 return function(Kit: any, only: string?): string
@@ -239,8 +240,8 @@ return function(Kit: any, only: string?): string
 			piece(name, o, V3(5, 14, 0.4), look, false)
 		end
 		-- a column of rising air (the Playground system lifts a player inside it), up to a reward on high
-		-- (its foot marked by a gold rune circle on the ground)
-		-- (the column reaches down to the lowest ground under its foot, so a player walks in from any side)
+		-- (its foot marked by a gold rune circle on a low stone dais; the column reaches down to the lowest ground under
+		-- the dais, so a player walks in from any side)
 		local function updraft(o: CFrame, height: number)
 			local foot = (f * o).Position
 			local low, seat = ground(foot), ground(foot)
@@ -254,16 +255,13 @@ return function(Kit: any, only: string?): string
 			anchor(
 				"Updraft",
 				CFrame.new(o.X, (top + bottom) / 2, o.Z) * o.Rotation,
-				V3(14, top - bottom, 14),
+				V3(FOOT_R * 2 + 5, top - bottom, FOOT_R * 2 + 5), -- 2 studs past the dais all round: touching it lifts you
 				"Updraft"
 			)
-			HK.place(
-				"HubQueueCircleGold",
-				m,
-				CFrame.new(foot.X, seat + FOOT_LIFT, foot.Z),
-				Vector3.one * 0.9,
-				"UpdraftFoot"
-			)
+			local dais = seat + DAIS
+			Kit.disc(m, "UpdraftDais", Vector2.new(foot.X, foot.Z), dais, FOOT_R * 2 + 1, dais - low + 2, "Marble").Color =
+				Color3.fromRGB(210, 206, 198)
+			HK.place("HubQueueCircleGold", m, CFrame.new(foot.X, dais + 0.05, foot.Z), Vector3.one * 0.9, "UpdraftFoot")
 		end
 		-- where the site's reward (a chest, or a resource node) will stand; no system reads it yet
 		local function reward(kindOf: string, o: CFrame)
@@ -514,7 +512,20 @@ return function(Kit: any, only: string?): string
 					piece(`Gill{i}`, CFrame.new(s[1], s[3] - 1.5, s[2]), V3(1.5, s[4] * 0.8, s[4] * 0.8), "Wood")
 				gill.Shape = Enum.PartType.Cylinder
 				gill.CFrame = f * CFrame.new(s[1], s[3] - 1.5, s[2]) * CFrame.Angles(0, 0, math.rad(90))
-				Kit.tag(gill, "NightGlow", { GlowColor = Glow.LANTERN_GILL }) -- a dim lantern glow by night
+				local rim = s[4] * 0.4 -- the gill's edge: by night only a thin ring of it glows, never the whole disc
+				for k = 1, 8 do
+					local a = k * math.pi / 4
+					local seg = piece(
+						`GillRim{i}_{k}`,
+						CFrame.new(s[1] + math.cos(a) * rim, s[3] - 2.3, s[2] + math.sin(a) * rim)
+							* CFrame.Angles(0, -a, 0),
+						V3(0.8, 0.5, rim * 0.8),
+						"Wood",
+						false
+					)
+					seg.CastShadow = false
+					Kit.tag(seg, "NightGlow", { GlowColor = Glow.LANTERN_GILL })
+				end
 				for k = 1, 3 do -- pale spots flat on the cap's top
 					local a, r = i * 2.1 + k * 2.2, s[4] * (0.12 + k * 0.08)
 					local spot = s[4] * 0.22
@@ -547,7 +558,8 @@ return function(Kit: any, only: string?): string
 			end
 			brazier("Beacon", 6, 6, 3, 6) -- off the centre, so the boss waits on the ground, not on the fire
 			-- the mound stands over every boss's swipe height, so a player on it is out of the fight, never a free perch
-			block("Mound", 0, 70, V3(40, 20, 30), 30, "Moss")
+			block("Mound", 0, 70, V3(40, 20, 30), 30, "Moss").Color = Color3.fromRGB(150, 182, 112) -- moss lit through the
+			-- place's LeafyGrass override, which turns the look's own green near-black
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
 			for side = -1, 1, 2 do -- the door's stone frame
 				block(`DoorPost{side}`, side * 5.5, 53, V3(2, 11, 3), 11, "DarkStone")
