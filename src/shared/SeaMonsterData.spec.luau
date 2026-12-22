@@ -34,5 +34,10 @@ return function()
 	assert(Data.swims(Vector3.new(3050, sea - 20, 5080)) and Data.swims(Vector3.new(0, sea, 4900)), "swimmers")
 	assert(not Data.swims(Vector3.new(3050, sea + 4, 5080)), "a surfer is left alone")
 	assert(not Data.swims(Vector3.new(0, sea - 20, 0)), "nobody inland is hunted")
+	for id, kind in Data.KINDS do
+		local top = math.min(sea, sea - kind.minDepth + kind.strikeRange)
+		assert(Data.reaches(kind, Vector3.new(3050, top - 1, 5080)), `{id}: hunts and pays a swimmer it can bite`)
+		assert(not Data.reaches(kind, Vector3.new(3050, top + 2, 5080)), `{id}: nobody is paid from out of its reach`)
+	end
 	assert(Data.keep(Data.KINDS.Blotwyrm, Vector3.new(0, -40, 4900)) == nil, "the wyrm stays in the deep")
 end

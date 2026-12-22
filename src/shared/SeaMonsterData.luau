@@ -140,6 +140,12 @@ function Data.swims(p: Vector3): boolean
 	return SeaLayout.inSea(p.X, p.Z) and p.Y < SeaLayout.SEA_Y + Data.SWIM_TOP
 end
 
+-- Whether this kind can bite a swimmer at `p` from the shallowest it goes. Only such a swimmer is hunted and paid, so
+-- nobody earns from the safe water above it.
+function Data.reaches(kind: Kind, p: Vector3): boolean
+	return Data.swims(p) and p.Y <= SeaLayout.SEA_Y - kind.minDepth + kind.strikeRange
+end
+
 -- `p` moved up or down into the water this kind keeps to; nil where the water is too shallow for it.
 function Data.keep(kind: Kind, p: Vector3): Vector3?
 	local low = (SeaLayout.groundAt(p.X, p.Z)) + kind.clear
