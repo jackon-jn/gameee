@@ -3,7 +3,8 @@
 -- the first jump press is a double jump, the next starts a glide, the next stops it. Stamina goes to LocalPlayer
 -- attributes Stamina/StaminaMax for the HUD. Windstream parts lift a glider; GuidancePage parts refill stamina.
 -- While the player holds a sheet (LocalPlayer attribute Reading, from HeldPaper) they walk at half speed, no sprint,
--- dash, double jump or glide.
+-- dash, double jump or glide. A broken limb (Shared.Limbs) slows the walk, lowers the jump and takes sprint, double jump
+-- or glide away, never the dash.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.MovementConfig)
 local Lava = require(ReplicatedStorage.Shared.Lava)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -34,6 +36,7 @@ local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
 local airDashUsed, doubleJumped, gliding = false, false, false
 local lastJumpRequest = -1
 local fallbackBase = 16
+local jumpPower, jumpHeight = 50, 7.2 -- the character's own, before an injury
 local button: TextButton
 
 local winds = {} :: TaggedSet.Set
@@ -52,6 +55,19 @@ end
 local function heading(hum: Humanoid): Vector3
 	local move = hum.MoveDirection
 	return if move.Magnitude > 0.1 then move.Unit else flat(workspace.CurrentCamera.CFrame.LookVector)
+end
+
+local function broken(limb: Limbs.Limb): boolean
+	return Limbs.read(player.Character, limb) == "Broken"
+end
+
+local function legBroken(): boolean
+	return broken("LeftLeg") or broken("RightLeg")
+end
+
+local function legMultiplier(): number
+	local character = player.Character
+	return Limbs.walkMultiplier(Limbs.read(character, "LeftLeg"), Limbs.read(character, "RightLeg"))
 end
 
 local function spend(cost: number)
@@ -107,7 +123,7 @@ local function jumpPressed()
 	end
 	if gliding then
 		gliding = false
-	elseif not doubleJumped then
+	elseif not doubleJumped and not legBroken() then -- a broken leg skips the double jump, not the glide
 		if stamina >= Config.DOUBLE_JUMP_COST then
 			doubleJumped = true
 			spend(Config.DOUBLE_JUMP_COST)
@@ -115,7 +131,7 @@ local function jumpPressed()
 			rp.AssemblyLinearVelocity = Vector3.new(v.X, Config.DOUBLE_JUMP_SPEED, v.Z)
 			Sounds.play("Whoosh", rp)
 		end
-	elseif stamina > 0 then
+	elseif stamina > 0 and not broken("LeftArm") then
 		gliding = true
 	end
 end
@@ -153,8 +169,23 @@ local function onHeartbeat(dt: number)
 	if reading then
 		shiftDown, sprinting, gliding = false, false, false
 	end
+	local hurtLeg = legBroken()
+	if hurtLeg then
+		sprinting = false
+	end
+	if gliding and broken("LeftArm") then
+		gliding = false
+	end
+	hum.JumpPower = jumpPower * (if hurtLeg then Limbs.LEG_JUMP else 1)
+	hum.JumpHeight = jumpHeight * (if hurtLeg then Limbs.LEG_JUMP else 1)
 
-	if shiftDown and not sprinting and now - shiftDownAt >= Config.HOLD_THRESHOLD and stamina >= Config.SPRINT_MIN then
+	if
+		shiftDown
+		and not sprinting
+		and not hurtLeg
+		and now - shiftDownAt >= Config.HOLD_THRESHOLD
+		and stamina >= Config.SPRINT_MIN
+	then
 		sprinting = true
 	elseif sprinting and (not shiftDown or stamina <= 0) then
 		sprinting = false
@@ -189,6 +220,7 @@ local function onHeartbeat(dt: number)
 		* (if sprinting then Config.SPRINT_MULT else 1)
 		* buffMult
 		* (if reading then READING_MULT else 1)
+		* legMultiplier()
 	if hum.WalkSpeed ~= walk then
 		hum.WalkSpeed = walk
 	end
@@ -316,12 +348,13 @@ local function bindCharacter(char: Model)
 	stamina, shownStamina, lastSpend = Config.STAMINA_MAX, -1, os.clock()
 	shiftDown, sprinting, gliding, doubleJumped, airDashUsed, dashStart = false, false, false, false, false, -1
 	fallbackBase = hum.WalkSpeed
+	jumpPower, jumpHeight = hum.JumpPower, hum.JumpHeight
 	table.insert(
 		charConns,
 		hum:GetAttributeChangedSignal("BaseSpeed"):Connect(function()
 			local base = hum:GetAttribute("BaseSpeed")
 			if type(base) == "number" then
-				hum.WalkSpeed = base * (if sprinting then Config.SPRINT_MULT else 1)
+				hum.WalkSpeed = base * (if sprinting then Config.SPRINT_MULT else 1) * legMultiplier()
 			end
 		end)
 	)
