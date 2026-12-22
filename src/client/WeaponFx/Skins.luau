@@ -58,15 +58,27 @@ Skins.OF = {
 	destinies = { skin = "signs", wide = 0.55, last = "ring" }, -- what is written on the tablet
 	hundred = { skin = "fists", follow = true, wide = 0.66, last = "quake" },
 	doji = { skin = "maple", wide = 0.6, bright = true, last = "bite" }, -- the leaves of Mount Oe, and the demon's head
+	-- the fourth tree: Quetzalcoatl
+	dokkae = { skin = "goblin", wide = 0.6, bright = true, last = "quake" }, -- goblin fire, and the gold it knocks out
+	carn = { skin = "shade", follow = true, wide = 0.6, last = "bite" }, -- a shadow with one white edge
+	grendel = { skin = "rakes", follow = true, wide = 0.7, last = "bite" }, -- the hand that was torn off
+	stag = { skin = "antlers", wide = 0.62, bright = true, last = "ring" }, -- stars caught in the antlers
+	oakfell = { skin = "timber", wide = 0.62, last = "quake" }, -- the rings of the great oak
+	ankou = { skin = "cart", wide = 0.62, last = "ring" }, -- the cart of the dead and those who walk behind it
+	naga = { skin = "globes", follow = true, wide = 0.62, last = "bite" }, -- red globes rising over the river
+	calibur = { skin = "vipers", follow = true, wide = 0.66, last = "bite" }, -- the two serpents of its hilt
+	gungnir = { skin = "hunt", follow = true, wide = 0.7, last = "bite" }, -- the Wild Hunt
+	quetz = { skin = "plumed", follow = true, wide = 0.72, last = "bite" }, -- the Feathered Serpent
 } :: { [string]: Skin }
 
 local WIDTH, HEIGHT = 768, 192
 
 local sin, cos, rad = math.sin, math.cos, math.rad
 local polar = Brush.polar
+local TWICE = 13 -- radians: a circle drawn round twice, so the joints of the first round are covered
 type Stroke = Brush.Stroke
 
--- A part of a circle, drawn as one line of even width.
+-- A part of a circle, drawn as one line of even width; `from` and `to` in radians.
 local function arc(brush: Stroke, x: number, y: number, r: number, from: number, to: number, wide: number, heat: number)
 	local pieces = math.max(math.ceil(math.abs(to - from) / 0.9), 1)
 	for i = 0, pieces - 1 do
@@ -1370,6 +1382,419 @@ function DRAW.maple(brush)
 		)
 	end
 	brush({ -3.98, 0.48 }, { 0.2, 1.16 }, { 3.98, 0.55 }, 0.11, 0, 0, 0.4, 0.6)
+end
+
+-- Dokkaebi: tongues of goblin fire, and the coins the club knocks out of the air.
+function DRAW.goblin(brush)
+	for i = 0, 12 do -- low fire that licks backwards
+		local x = 3.7 - i * 0.58
+		local tall = 0.95 - i * 0.045
+		local low = -0.75 + (i % 3) * 0.16
+		brush(
+			{ x, low },
+			{ x + 0.15, low + tall * 0.8 },
+			{ x - 0.75, low + tall * 1.25 },
+			0.24 - i * 0.008,
+			0.25,
+			0.85,
+			0.9,
+			0.12
+		)
+		brush(
+			{ x - 0.06, low + 0.02 },
+			{ x + 0.02, low + tall * 0.5 },
+			{ x - 0.4, low + tall * 0.8 },
+			0.1,
+			0,
+			0.3,
+			0.8,
+			0.12
+		)
+	end
+	brush({ -3.9, -0.6 }, { 0, -0.95 }, { 3.95, -0.45 }, 0.17, 0.5, 0.15, 0.2, 0.7)
+	for i, c in
+		{ { 2.7, 0.5, 0.25 }, { 1.1, 0.66, 0.2 }, { -0.3, 0.38, 0.23 }, { -1.8, 0.55, 0.17 }, { -2.9, 0.3, 0.13 } }
+	do
+		local x, y, r = c[1], c[2], c[3]
+		arc(brush, x, y, r * 0.55, 0, TWICE, r * 0.55, 0.12 + i * 0.03) -- a coin
+		arc(brush, x, y, r, 0, TWICE, 0.035, 0)
+		local h = r * 0.3
+		brush({ x - h, y }, { x, y }, { x + h, y }, h, 1, 1, 0.2, 0.2) -- its square hole
+	end
+end
+
+-- Carnwennan: a cloak of shadow pulled behind one white cut.
+function DRAW.shade(brush)
+	for i = 0, 8 do -- the cloak, in rags
+		local t = i / 8
+		local y = 0.75 - t * 1.35
+		brush(
+			{ 3.1 - t * 0.5, y * 0.55 },
+			{ 0.6, y + 0.3 - t * 0.2 },
+			{ -3.7 + (i * 0.618 % 1) * 1.7, y - 0.1 },
+			0.3 - t * 0.08,
+			0.8,
+			1,
+			0.7,
+			0.14
+		)
+	end
+	for i = 0, 5 do -- folds
+		local y = 0.6 - i * 0.22
+		brush({ 2.9, y * 0.6 }, { 0.7, y + 0.22 }, { -2.4 + i * 0.25, y }, 0.03, 0.15, 0.7)
+	end
+	brush({ -3.9, 0.3 }, { 0.6, 0.98 }, { 3.98, 0.12 }, 0.085, 0.1, 0, 0.25, 0.3) -- the white edge
+	brush({ -2.6, -0.78 }, { 0.9, -0.95 }, { 3.7, -0.08 }, 0.045, 0.3, 0, 0.25, 0.3)
+end
+
+-- Grendel: four long nails drawn through wet dark, and the weed of the mere hanging off them.
+function DRAW.rakes(brush)
+	for i = 0, 3 do
+		local y = 0.72 - i * 0.44
+		local tip = 3.95 - math.abs(i - 1.2) * 0.35
+		brush({ -3.6 + i * 0.4, y - 0.25 }, { 0.4, y + 0.24 }, { tip, y * 0.72 }, 0.24, 1, 0.55, 0.15, 0.3)
+		brush({ -2.8 + i * 0.3, y - 0.12 }, { 0.8, y + 0.26 }, { tip, y * 0.72 }, 0.09, 0.45, 0, 0.2, 0.2)
+		for j = 0, 5 do -- strands running off it
+			local x = 1.9 - j * 0.85 - i * 0.12
+			brush(
+				{ x, y + 0.04 },
+				{ x - 0.2, y - 0.16 },
+				{ x - 0.1 - (j % 2) * 0.2, y - 0.34 },
+				0.04,
+				0.35,
+				0.95,
+				0.7,
+				0.2
+			)
+		end
+	end
+end
+
+-- The Wonder Stag: antlers branching back along the cut, a star on every point.
+function DRAW.antlers(brush)
+	local function star(x: number, y: number, r: number)
+		for i = 0, 3 do
+			local a = rad(i * 90)
+			brush(
+				{ x, y },
+				{ x + cos(a) * r * 0.5, y + sin(a) * r * 0.5 },
+				{ x + cos(a) * r, y + sin(a) * r },
+				r * 0.28,
+				0,
+				0.25,
+				1,
+				0.1
+			)
+		end
+		arc(brush, x, y, r * 0.2, 0, TWICE, r * 0.35, 0)
+	end
+	for side = -1, 1, 2 do
+		local lift = if side > 0 then 1 else 0.8
+		brush({ 3.95, 0 }, { 1.4, 0.16 * side }, { -3.6, 0.42 * side * lift }, 0.17, 0.1, 0.65, 0.9, 0.12) -- the beam
+		for i = 0, 5 do -- tines
+			local t = i / 5
+			local x = 2.5 - i * 1.02
+			local y = (0.07 + t * 0.26) * side
+			local long = (0.62 - t * 0.1) * lift
+			local tipX, tipY = x - 0.72, y + long * side
+			brush({ x + 0.12, y }, { x - 0.05, y + long * 0.75 * side }, { tipX, tipY }, 0.1, 0.12, 0.35, 0.8, 0.14)
+			if (i + side) % 2 == 0 or i < 3 then
+				star(tipX - 0.05, math.clamp(tipY, -0.84, 0.84), 0.2 - t * 0.05)
+			end
+		end
+	end
+	brush({ -3.9, 0.62 }, { 0, 1.02 }, { 3.95, 0.1 }, 0.035, 0.2, 0, 0.3, 0.4)
+end
+
+-- The Oak-Feller: the ring-marked wood of the great oak, chips flying, and daylight through the cut.
+function DRAW.timber(brush)
+	for i = 0, 6 do -- years of the oak
+		local y = 0.86 - i * 0.2
+		local wide = 0.13 - i * 0.008
+		brush(
+			{ -3.85 + i * 0.35, y - 0.42 },
+			{ 0.2, y + 0.24 },
+			{ 3.9 - i * 0.24, y - 0.32 },
+			wide,
+			0.15 + i * 0.13,
+			0.1 + i * 0.1,
+			0.3,
+			0.6
+		)
+	end
+	for i = 0, 1 do -- a knot
+		local x = 1.6 - i * 2.7
+		for j = 0, 2 do
+			arc(brush, x, 0.2 - i * 0.1, 0.09 + j * 0.1, 0, TWICE, 0.04, 0.1 + j * 0.25)
+		end
+	end
+	for i = 0, 7 do -- chips off the lower edge
+		local x = 2.7 - i * 0.78
+		local y = -0.5 - (i * 0.618 % 1) * 0.36
+		local turn = rad(i * 67)
+		local dx, dy = cos(turn) * 0.17, sin(turn) * 0.13
+		brush({ x - dx, y - dy }, { x, y + 0.02 }, { x + dx, y + dy }, 0.13, 0.1, 0.55, 0.6, 0.6)
+	end
+	for i = 0, 4 do -- the sun comes back
+		local x = 3.5 - i * 0.5
+		brush({ x, -0.1 - i * 0.08 }, { x - 1, 0.35 }, { x - 2.3, 0.95 }, 0.045, 0, 0.35, 0.4, 0.2)
+	end
+end
+
+-- The Ankou: the wheels of his cart, and the souls that walk behind it.
+function DRAW.cart(brush)
+	for i, w in { { 2.75, -0.05, 0.82 }, { 0.75, -0.2, 0.62 }, { -0.8, -0.32, 0.45 } } do
+		local x, y, r = w[1], w[2], w[3]
+		local dim = i * 0.12
+		arc(brush, x, y, r, 0, TWICE, 0.13 * r + 0.03, dim)
+		arc(brush, x, y, r * 0.8, 0, TWICE, 0.03, 0.5)
+		arc(brush, x, y, r * 0.1, 0, TWICE, r * 0.18, dim)
+		for j = 0, 7 do
+			local a = rad(j * 45 + i * 17)
+			brush(
+				polar({ x, y }, a, r * 0.16, r * 0.16),
+				polar({ x, y }, a, r * 0.5, r * 0.5),
+				polar({ x, y }, a, r * 0.92, r * 0.92),
+				0.06 * r + 0.02,
+				dim,
+				0.35,
+				0.7,
+				0.7
+			)
+		end
+	end
+	for i = 0, 5 do -- souls: a bowed head and a long torn shroud
+		local x = -1.35 - i * 0.44
+		local y = 0.42 - i * 0.13 + (i % 2) * 0.16
+		brush(
+			{ x + 0.16, y },
+			{ x - 0.1, y - 0.12 },
+			{ x - 0.85, y - 0.42 },
+			0.24 - i * 0.018,
+			0.25 + i * 0.06,
+			1,
+			0.95,
+			0.12
+		)
+		brush({ x + 0.13, y + 0.03 }, { x + 0.07, y + 0.03 }, { x + 0.02, y + 0.01 }, 0.045, 1, 1, 0.2, 0.2)
+	end
+	brush({ -3.95, 0.45 }, { 0.3, 1.08 }, { 3.98, 0.45 }, 0.1, 0.15, 0, 0.3, 0.6)
+end
+
+-- Naga Fire: the river naga's back, and the globes it breathes up through the water.
+function DRAW.globes(brush)
+	local STEPS = 34
+	local function back(t: number, up: number): { number }
+		return { -3.7 + t * 6.6, -0.5 + sin(t * 19 - 1.2) * (0.12 + t * 0.14) + (0.1 + t * 0.2) * up }
+	end
+	for i = 0, STEPS - 1 do
+		local a, b = i / STEPS, math.min((i + 1.6) / STEPS, 1)
+		local middle = (a + b) / 2
+		brush(back(a, 0), back(middle, 0), back(b, 0), 0.1 + a * 0.2, 0.85, 0.75, 0.1, 0.1)
+		brush(back(a, 0.42), back(middle, 0.42), back(b, 0.42), 0.035, 0.15, 0.15, 0.1, 0.1)
+		local fin = back(a - 0.03, 1.05 + a * 0.3)
+		brush(back(a, 0.4), back(a, 0.85), fin, 0.09, 0.35, 0.8, 0.8, 0.15) -- crest
+	end
+	for i = 0, 2 do
+		brush(
+			{ -3.8 + i * 0.4, -0.72 - i * 0.09 },
+			{ 0, -0.62 - i * 0.12 },
+			{ 3.6 - i * 0.4, -0.5 - i * 0.12 },
+			0.05,
+			0.4,
+			0.15,
+			0.3,
+			0.4
+		)
+	end
+	for i, g in
+		{
+			{ 3.35, 0.05, 0.34 },
+			{ 2.25, 0.5, 0.25 },
+			{ 1.1, 0.3, 0.2 },
+			{ 0.1, 0.66, 0.23 },
+			{ -1.1, 0.42, 0.15 },
+			{ -2.1, 0.7, 0.13 },
+			{ -3, 0.35, 0.09 },
+		}
+	do
+		local x, y, r = g[1], g[2], g[3]
+		brush({ x, y }, { x - r * 2, y - r * 0.4 }, { x - r * 4.5, y - r * 2.2 }, r * 1.3, 0.55, 1, 0.9, 0.12) -- its tail
+		arc(brush, x, y, r * 0.65, 0, TWICE, r * 0.7, 0.3)
+		arc(brush, x, y, r * 0.25, 0, TWICE, r * 0.5, 0)
+		arc(brush, x, y, r * 1.12, rad(20 + i * 30), rad(230 + i * 30), 0.025, 0.1)
+	end
+end
+
+-- Excalibur: the two golden serpents of its hilt run out along the blade, wound round each other, fire in their mouths.
+function DRAW.vipers(brush)
+	local STEPS = 40
+	for side = -1, 1, 2 do
+		local function at(t: number, up: number): { number }
+			return { -3.8 + t * 6.35, sin(t * 11) * side * (0.2 + t * 0.2) + (0.07 + t * 0.17) * up }
+		end
+		local heat = if side > 0 then 0.25 else 0.5
+		for i = 0, STEPS - 1 do
+			local a, b = i / STEPS, math.min((i + 1.6) / STEPS, 1)
+			local middle = (a + b) / 2
+			brush(at(a, 0), at(middle, 0), at(b, 0), 0.07 + a * 0.17, heat, heat, 0.1, 0.1)
+			brush(at(a, 0.28), at(middle, 0.28), at(b, 0.28), 0.02 + a * 0.03, 0, 0, 0.1, 0.1)
+			if i % 2 == 0 then -- scales
+				brush(at(middle, 0.45), at(middle + 0.012, 0), at(middle, -0.45), 0.02, 0.9, 0.9)
+			end
+		end
+		local function head(x: number, y: number): { number }
+			return { 2.35 + x, (0.4 + y) * side }
+		end
+		brush(head(0, 0.02), head(0.35, 0.3), head(0.8, 0.16), 0.34, 0.35, 0.25, 0.35, 0.3) -- skull
+		brush(head(0.45, 0.18), head(0.9, 0.2), head(1.4, 0.06), 0.2, 0.25, 0.1, 0.2, 0.2) -- snout
+		brush(head(0.1, -0.08), head(0.55, -0.26), head(1.12, -0.3), 0.12, 0.6, 0.4, 0.25, 0.3) -- jaw
+		brush(head(0.4, 0.33), head(0.65, 0.4), head(0.95, 0.27), 0.05, 0, 0.1, 0.5, 0.4) -- brow
+		brush(head(0.6, 0.22), head(0.7, 0.25), head(0.8, 0.2), 0.07, 1, 1, 0.3, 0.3) -- eye
+		for i = 0, 1 do
+			local x = 1.26 - i * 0.24
+			brush(head(x, 0.02), head(x + 0.02, -0.08), head(x - 0.06, -0.22), 0.06, 0, 0, 0.8, 0.15)
+		end
+		brush(head(0.7, -0.1), head(1.15, -0.08), head(1.62, -0.2), 0.03, 0, 0) -- tongue
+	end
+	brush({ -3.95, 0.66 }, { 0.3, 1.1 }, { 3.98, 0.42 }, 0.05, 0.1, 0, 0.3, 0.5)
+end
+
+-- Gungnir: the Wild Hunt. The eight-legged horse in front, riderless horses behind it, ravens above.
+function DRAW.hunt(brush)
+	local function horse(x: number, y: number, s: number, pairs: number, dim: number)
+		local function limb(
+			a: { number },
+			b: { number },
+			c: { number },
+			wide: number,
+			cool: number,
+			warm: number,
+			blunt: number,
+			front: number
+		)
+			local function at(p: { number }): { number }
+				return { x + p[1] * s, y + p[2] * s }
+			end
+			brush(at(a), at(b), at(c), wide * s, dim + cool, dim + warm, blunt, front)
+		end
+		for i = 0, 5 do -- tail on the wind
+			limb(
+				{ -0.92, 0.22 },
+				{ -1.4, 0.5 - i * 0.05 },
+				{ -2.2 - (i % 2) * 0.35, 0.36 - i * 0.13 },
+				0.1,
+				0.25,
+				0.7,
+				0.8,
+				0.15
+			)
+		end
+		for i = pairs - 1, 0, -1 do -- legs at full stretch, the far ones darker
+			local far = i * 0.12
+			local knee, hoof = { 1.12 - i * 0.24, -0.3 - i * 0.12 }, { 1.62 - i * 0.42, -0.36 - i * 0.2 }
+			limb({ 0.62, -0.05 }, { 0.8, -0.24 }, knee, 0.17, 0.35 + far, 0.3 + far, 0.3, 0.1)
+			limb(knee, { (knee[1] + hoof[1]) / 2, knee[2] }, hoof, 0.09, 0.25 + far, 0.1 + far, 0.15, 0.1)
+			local hock, heel = { -1.12 + i * 0.2, -0.3 - i * 0.14 }, { -1.66 + i * 0.36, -0.42 - i * 0.18 }
+			limb({ -0.66, 0 }, { -0.74, -0.3 }, hock, 0.22, 0.35 + far, 0.3 + far, 0.4, 0.1)
+			limb(hock, { (hock[1] + heel[1]) / 2, hock[2] - 0.04 }, heel, 0.09, 0.25 + far, 0.1 + far, 0.15, 0.1)
+		end
+		limb({ -0.98, 0.08 }, { 0, -0.04 }, { 0.86, 0.06 }, 0.42, 0.45, 0.35, 0.3, 0.2) -- barrel
+		limb({ -0.95, 0.12 }, { -0.7, 0.2 }, { -0.4, 0.06 }, 0.4, 0.4, 0.4, 0.4, 0.4) -- haunch
+		limb({ 0.5, 0.06 }, { 0.98, 0.26 }, { 1.24, 0.66 }, 0.3, 0.35, 0.25, 0.25, 0.15) -- neck
+		limb({ 1.14, 0.7 }, { 1.4, 0.62 }, { 1.76, 0.36 }, 0.2, 0.2, 0.1, 0.15, 0.2) -- the long head
+		limb({ 1.2, 0.58 }, { 1.3, 0.5 }, { 1.4, 0.48 }, 0.16, 0.25, 0.2, 0.3, 0.3) -- cheek
+		limb({ 1.2, 0.76 }, { 1.2, 0.86 }, { 1.12, 0.97 }, 0.08, 0.05, 0.2, 0.8, 0.2) -- ear
+		limb({ 1.36, 0.65 }, { 1.4, 0.64 }, { 1.44, 0.6 }, 0.05, 0, 0, 0.3, 0.3) -- eye
+		limb({ -0.85, 0.28 }, { 0, 0.14 }, { 0.6, 0.26 }, 0.04, 0, 0, 0.5, 0.4) -- light along its back
+		for i = 0, 7 do -- mane
+			local t = i / 7
+			limb(
+				{ 1.2 - t * 0.6, 0.78 - t * 0.5 },
+				{ 0.85 - t * 0.6, 0.98 - t * 0.5 },
+				{ 0.3 - t * 0.6, 0.86 - t * 0.46 },
+				0.1,
+				0,
+				0.6,
+				0.8,
+				0.15
+			)
+		end
+	end
+	horse(-2.3, -0.1, 0.5, 2, 0.25)
+	horse(-0.4, -0.02, 0.68, 2, 0.12)
+	horse(2.2, 0, 0.95, 4, 0) -- the one with eight legs
+	brush({ -3.95, -0.8 }, { 0, -1 }, { 3.95, -0.72 }, 0.05, 0.4, 0, 0.3, 0.4)
+end
+
+-- Quetzalcoatl: a serpent feathered from tail to crown.
+function DRAW.plumed(brush)
+	brush({ -3.95, -0.16 }, { -0.8, 0 }, { 2.75, -0.05 }, 0.42, 0.75, 0.55, 0.2, 0.9) -- body
+	brush({ -3.7, -0.26 }, { -0.8, -0.3 }, { 2.6, -0.29 }, 0.12, 0.05, 0.02, 0.3, 0.85) -- belly
+	for row = 0, 1 do -- feathers laid over each other
+		for i = 0, 19 do
+			local t = i / 19
+			local x = -3.2 + t * 5.5 + row * 0.13
+			local tall = 0.13 + t * 0.13
+			brush(
+				{ x + 0.3, tall - row * 0.19 },
+				{ x + 0.08, tall - 0.02 - row * 0.19 },
+				{ x - 0.14, tall - 0.14 - row * 0.19 },
+				0.11,
+				0.2 + row * 0.2,
+				0.9,
+				0.85,
+				0.3
+			)
+			brush(
+				{ x + 0.27, tall - row * 0.19 },
+				{ x + 0.08, tall - row * 0.19 },
+				{ x - 0.1, tall - 0.12 - row * 0.19 },
+				0.018,
+				0,
+				0.3
+			)
+		end
+	end
+	for i = 0, 11 do -- plumes along its back
+		local t = i / 11
+		local x = -2.9 + t * 4.7
+		local tall = 0.24 + t * 0.32
+		brush(
+			{ x, 0.12 + t * 0.06 },
+			{ x - 0.1, 0.12 + tall },
+			{ x - 0.72, 0.26 + tall * 1.12 },
+			0.14,
+			0.4,
+			0.85,
+			0.7,
+			0.14
+		)
+		brush({ x, 0.12 + t * 0.06 }, { x - 0.1, 0.12 + tall }, { x - 0.66, 0.25 + tall * 1.1 }, 0.025, 0, 0.1)
+	end
+	for i = 0, 10 do -- the crown
+		local a = rad(66 + i * 17.5)
+		local long = 1.35 - math.abs(i - 4.5) * 0.045
+		local up = math.min(long, 0.95)
+		local root = { 2.6, 0 }
+		local middle, tip = polar(root, a - 0.1, long * 0.6, up * 0.62), polar(root, a, long, up)
+		brush(root, middle, tip, 0.23, if i % 2 == 0 then 0.35 else 0.75, if i % 2 == 0 then 0.7 else 1, 0.35, 0.5)
+		brush(root, middle, tip, 0.03, 0, 0, 0.4, 0.5)
+		arc(brush, tip[1] * 0.93 + root[1] * 0.07, tip[2] * 0.9, 0.05, 0, TWICE, 0.05, 0.05) -- the eye of the plume
+	end
+	brush({ 2.25, 0.02 }, { 3, 0.54 }, { 3.96, 0.16 }, 0.3, 0.4, 0.2, 0.5, 0.45) -- skull and snout
+	brush({ 3.78, 0.24 }, { 3.98, 0.42 }, { 3.78, 0.56 }, 0.07, 0, 0.1, 0.7, 0.2) -- the curl of its nose
+	brush({ 2.35, -0.18 }, { 2.95, -0.52 }, { 3.7, -0.56 }, 0.16, 0.5, 0.25, 0.5, 0.4) -- jaw
+	brush({ 2.8, -0.1 }, { 3.4, -0.02 }, { 3.95, -0.34 }, 0.07, 0, 0.2, 0.5, 0.2) -- tongue
+	for i = 0, 4 do -- fangs
+		local x = 2.95 + i * 0.2
+		local long = if i == 3 then 0.32 else 0.17
+		brush({ x, 0.1 }, { x + 0.02, 0 }, { x - 0.03, 0.1 - long }, 0.055, 0, 0, 0.7, 0.15)
+		brush({ x - 0.05, -0.46 }, { x - 0.05, -0.38 }, { x - 0.07, -0.28 }, 0.045, 0, 0, 0.7, 0.15)
+	end
+	arc(brush, 2.98, 0.3, 0.075, 0, TWICE, 0.05, 0) -- eye, ringed like a carved one
+	brush({ 2.95, 0.3 }, { 2.98, 0.31 }, { 3.01, 0.3 }, 0.05, 1, 1, 0.2, 0.2)
+	brush({ 2.7, 0.36 }, { 2.98, 0.52 }, { 3.25, 0.36 }, 0.05, 0, 0.1)
 end
 
 function Skins.paint(skin: string): Brush.Painting

@@ -347,6 +347,20 @@ return {
 				{ cut(86, 150, 12, { time = 1.7, st = 20 }) },
 				{ shape = "shot", lift = 3, step = 0, power = 1.8, slow = 1.6 }
 			),
+			-- the staff goes up to the sky and calls the serpent down with it
+			descent = move(
+				{ cut(88, 172, -34, { time = 1.4, st = 30 }) },
+				{ shape = "shot", lift = 5, step = 0, power = 2, slow = 1.7, slam = true }
+			),
+			-- no attack: a tier 10 staff taken up for the first time. Held up to the sky, then set down at the side.
+			summon = move({
+				poses({
+					{ hand = { 0.55, -0.7, -0.5 }, blade = { 0.15, 0.9, -0.4 }, lean = 10, twist = -18 },
+					{ hand = { 0.45, 0.85, -0.45 }, blade = { 0.05, 1, -0.05 }, lean = -8, twist = -8 },
+					{ hand = { 0.45, 0.85, -0.45 }, blade = { 0.05, 1, -0.05 }, lean = -8, twist = -8 },
+					{ hand = { 0.75, -0.3, -0.55 }, blade = { 0.12, 1, -0.05 }, lean = 4, twist = -20 },
+				}, { wait = 4.2, time = 6.2, st = 14 }),
+			}),
 		},
 	},
 

@@ -8,7 +8,7 @@ local EncodingService = game:GetService("EncodingService")
 
 local WeaponModels = {}
 
-local MAX_KEPT = 6 -- built weapons kept in memory; ones still held by someone stay longer
+local MAX_KEPT = 4 -- built weapons kept in memory; ones still held by someone stay longer
 local PER_STEP = 2500 -- triangles or points built before giving the frame back
 local VERTEX = 12 -- bytes per point: position u16 x3, normal i8 x3, colour u8 x3
 
@@ -91,7 +91,8 @@ local function forget(id: string)
 	built[id] = nil
 end
 
-local function trim(newest: string)
+-- Forgets the oldest weapon nobody holds once there are more than `most`; false when there was none to forget.
+local function trim(newest: string, most: number): boolean
 	local count, oldest = 0, nil :: string?
 	for id, template in built do
 		count += 1
@@ -107,9 +108,11 @@ local function trim(newest: string)
 			oldest = id
 		end
 	end
-	if count > MAX_KEPT and oldest then
+	if count > most and oldest then
 		forget(oldest)
+		return true
 	end
+	return false
 end
 
 local function make(id: string): Template?
@@ -146,7 +149,12 @@ function WeaponModels.load(id: string): boolean
 		return built[id] ~= nil
 	end
 	building[id] = true
+	trim(id, MAX_KEPT - 1)
 	local ok, result = pcall(make, id)
+	while not ok and trim(id, 0) do -- out of mesh memory: make room and try again
+		task.wait()
+		ok, result = pcall(make, id)
+	end
 	building[id] = nil
 	if not ok then
 		blocked = string.find(tostring(result), "not accessible", 1, true) ~= nil
@@ -155,7 +163,6 @@ function WeaponModels.load(id: string): boolean
 	end
 	if result then
 		built[id] = result
-		trim(id)
 	end
 	return result ~= nil
 end

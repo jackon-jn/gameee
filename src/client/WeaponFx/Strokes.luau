@@ -67,6 +67,7 @@ local EXTRA: { [string]: { [string]: number } } = {
 	samjogo = { body = 10, stab = 20 },
 	pangu = { body = 12, strands = 9 },
 	doji = { body = 10, stab = 9, skin = 8 },
+	quetz = { body = 9, stab = 9, skin = 10 },
 }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
@@ -85,7 +86,7 @@ local function dropOldest()
 	local count, oldest = 0, nil :: string?
 	for id, pool in pools do
 		count += 1
-		if pool.state ~= "making" and (not oldest or pool.used < pools[oldest].used) then
+		if not oldest or pool.used < pools[oldest].used then
 			oldest = id
 		end
 	end
@@ -137,7 +138,14 @@ function Strokes.prepare(id: string)
 			pool.sheets[kind] = {}
 			for _ = 1, count do
 				local sheet = Sheets.new(id, kind, folder)
-				if not sheet then
+				if pools[id] ~= pool then -- put away for good while it was being made
+					if sheet and pools[id] then
+						sheet.mesh:Destroy()
+					elseif sheet then
+						Sheets.free(id, { sheet })
+					end
+					return
+				elseif not sheet then
 					pool.state = "failed" -- not allowed here: the plain trails stay on
 					return
 				end

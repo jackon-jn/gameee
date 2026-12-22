@@ -59,9 +59,11 @@ Pangu's power splits heaven from earth: two halves of a starry sky swing up and 
 
 Dojigiri's power is one cut: silence, a thin line across the field, then the world slides apart along it and the demon king's head bites down.
 
+Quetzalcoatl's power is the serpent itself: three rings of its feathered body wind down out of the sky round the foe, each lower and wider, and then its jaws shut. When the staff is first drawn, the serpent climbs it.
+
 ## Weapons
 
-Three recipe trees, 43 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri.
+Four recipe trees, 53 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri, the fourth in Quetzalcoatl.
 
 | Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
 |---|---|---|---|---|---|---|
@@ -108,6 +110,16 @@ Three recipe trees, 43 weapons. The first ends in Samjogo, the second in Pangu, 
 | Tablet of Destinies (`destinies`) | Book | 7 | wave, point, point, lift, wave, prophecy | Written Down, Last Line | So It Is Written (8, rain) | The first written signs, pressed into clay |
 | The Hundred-Handed (`hundred`) | Gauntlets | 9 | straight, hookRight, jab, hookLeft, barrage, upper, barrage, quake | Another Hand, Three Brothers, Fifty Heads | Three Hundred Rocks (12, ring) | Three brothers with a hundred arms each |
 | Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (10, cuts) | Maple leaves, one cut, and the demon's head that bites back |
+| Dokkaebi Club (`dokkae`) | Warhammer | 1 | swing, golf, thunder | Goblin Luck | Gold, Come Out (8, rain) | Blue goblin fires, and the quake of a club that strikes gold |
+| Carnwennan (`carn`) | Daggers | 2 | left, right, fangs | Out of the Shadow | Little White Hilt (8, chain) | The shadow cloak that hides Arthur, closing like a mouth |
+| Grendel's Claws (`grendel`) | Gauntlets | 3 | hookRight, hookLeft, backfist, upper | Hall Raider | The Torn Door (9, pull) | Four claws rake, and the great hand shuts |
+| The Wonder Stag (`stag`) | Bow | 3 | quick, twin, quick, shot | The Long Chase | To the New Land (7, wave) | Antlers full of stars, the deer two brothers followed |
+| Oak-Feller (`oakfell`) | Axe | 4 | hew, hewBack, chop, split, fell | Deeper Notch | The Great Oak Falls (8, ring) | Tree rings and flying splinters, then the oak falls |
+| The Ankou's Harvest (`ankou`) | Scythe | 5 | reap, hook, reapBack, reap, harvest | Creaking Axle, Last of the Year | The Cart Comes By (8, wave) | The wheels of the death cart, and the souls that follow it |
+| Naga Fire (`naga`) | Staff | 6 | arc, arcBack, bolt, pirouette, volley, bloom | River Fire, Pearl of the Naga | Lights on the Mekong (8, rain) | The serpent under the river, breathing red fire globes |
+| Excalibur (`calibur`) | Sword | 8 | lunge, back, rise, flurry, spin, leap | The Scabbard, Thirty Torches | Two Golden Serpents (9, pull) | The two gold serpents of the hilt, breathing flame |
+| Gungnir (`gungnir`) | Spear | 9 | peck, whirl, jab, peck, whirl, impale | Never Misses, Runes on the Point, Odin Owns You All | The Wild Hunt (12, wave) | Odin's hunt: horses, the one with eight legs, and the wolf |
+| Quetzalcoatl, Feathered Serpent (`quetz`) | Staff | 10 | bolt, arc, arcBack, volley, pirouette, descent | Ninth Wind, Breath of Life, Rain Before Him | Down the Temple Steps (10, cuts) | The feathered serpent winds down out of the sky |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 

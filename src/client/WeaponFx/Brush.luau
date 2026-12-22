@@ -19,6 +19,7 @@ export type Stroke = (
 ) -> ()
 
 local BUDGET = 0.003 -- seconds of painting a frame
+local SHARE = 0.25 -- of a slow frame: else a drawing takes forever at a low frame rate
 
 local noise, clamp = math.noise, math.clamp
 
@@ -32,10 +33,10 @@ function Brush.paint(width: number, height: number, mirror: boolean, draw: (Stro
 	local alpha, heat = buffer.create(width * height), buffer.create(width * height)
 	buffer.fill(heat, 0, 255)
 	local reach = width / height
-	local started = os.clock()
+	local started, budget = os.clock(), BUDGET
 	local function rest()
-		if os.clock() - started > BUDGET then
-			task.wait()
+		if os.clock() - started > budget then
+			budget = math.clamp(task.wait() * SHARE, BUDGET, 0.03)
 			started = os.clock()
 		end
 	end

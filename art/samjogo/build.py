@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import designs
 import designs2  # adds the second tree to designs.D
 import designs3  # adds the third tree
+import designs4  # adds the fourth tree
 import solid
 from solid import OPT, PARTS, TF, METAL, Gl, T
 
@@ -37,8 +38,10 @@ FIT = {
     "scylla": (-0.65, 0.88), "dagda": (-1.4, 0.95), "gae": (-0.9, 1.0), "gram": (-1.35, 0.86), "pangu": (-1.5, 0.88),
     "dyrnwyn": (-0.7, 0.98), "stymph": (0.0, 0.85), "serket": (-0.65, 0.88), "yuki": (-1.2, 0.85), "vasilisa": (-0.6, 0.95),
     "noon": (-0.9, 0.95), "sedna": (-0.9, 1.0), "destinies": (0.2, 0.55), "hundred": (0.55, 0.92), "doji": (-1.3, 0.84),
+    "dokkae": (-1.4, 0.95), "carn": (-0.65, 0.88), "grendel": (0.55, 0.92), "stag": (0.0, 0.85), "oakfell": (-1.3, 0.92),
+    "ankou": (-0.9, 0.93), "naga": (-0.6, 0.93), "calibur": (-1.25, 0.86), "gungnir": (-0.9, 0.95), "quetz": (-0.7, 0.92),
 }
-DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred"}
+DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight
 CHUNK = 170_000  # a script holds 200,000 characters
 KINDS = ("body", "metal", "glow")

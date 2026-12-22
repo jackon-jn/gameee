@@ -415,6 +415,96 @@ WeaponPowers.DATA = {
 			"One cut nobody sees, then the demon king's head comes down"
 		),
 	},
+	dokkae = {
+		passives = { crit("Goblin Luck", 0.12, 0.5) },
+		burst = burst(8, "rain", "Gold, Come Out", 0.3, 16, "Goblin fires drop out of nowhere", { count = 4 }),
+	},
+	carn = {
+		passives = { crit("Out of the Shadow", 0.15, 0.5) },
+		burst = burst(
+			8,
+			"chain",
+			"Little White Hilt",
+			0.45,
+			16,
+			"The shadow cloak passes from foe to foe",
+			{ count = 3 }
+		),
+	},
+	grendel = {
+		passives = { leech("Hall Raider", 0.05) },
+		burst = burst(9, "pull", "The Torn Door", 0.9, 11, "A great claw drags everyone out of the hall"),
+	},
+	stag = {
+		passives = { mark("The Long Chase", 6, 0.05) },
+		burst = burst(
+			7,
+			"wave",
+			"To the New Land",
+			0.8,
+			26,
+			"The stag runs ahead, stars on its antlers",
+			{ width = 6 }
+		),
+	},
+	oakfell = {
+		passives = { mark("Deeper Notch", 6, 0.06) },
+		burst = burst(8, "ring", "The Great Oak Falls", 1.1, 12, "The tree that hid the sun comes down"),
+	},
+	ankou = {
+		passives = { slow("Creaking Axle", 0.3, 2), execute("Last of the Year", 0.2, 0.3) },
+		burst = burst(8, "wave", "The Cart Comes By", 1.2, 26, "The cart of the dead rolls through", { width = 8 }),
+	},
+	naga = {
+		passives = { dot("River Fire", "Burn", 0.4, 3), leech("Pearl of the Naga", 0.05) },
+		burst = burst(
+			8,
+			"rain",
+			"Lights on the Mekong",
+			0.45,
+			20,
+			"Red fireballs rise from the river and come down",
+			{ count = 7 }
+		),
+	},
+	calibur = {
+		passives = { ward("The Scabbard", 0.2), crit("Thirty Torches", 0.2, 0.8) },
+		burst = burst(
+			9,
+			"pull",
+			"Two Golden Serpents",
+			2,
+			15,
+			"The serpents of the hilt wind round the foe and strike"
+		),
+	},
+	gungnir = {
+		passives = {
+			mark("Never Misses", 9, 0.05),
+			crit("Runes on the Point", 0.2, 0.8),
+			execute("Odin Owns You All", 0.2, 0.4),
+		},
+		burst = burst(
+			12,
+			"wave",
+			"The Wild Hunt",
+			2.2,
+			34,
+			"Eight hooves and a pack of wolves ride over the field",
+			{ width = 10 }
+		),
+	},
+	quetz = {
+		passives = { echo("Ninth Wind", 0.25), leech("Breath of Life", 0.08), slow("Rain Before Him", 0.35, 2) },
+		burst = burst(
+			10,
+			"cuts",
+			"Down the Temple Steps",
+			3,
+			20,
+			"The feathered serpent winds down out of the sky and closes its jaws"
+		),
+	},
 } :: { [string]: Powers }
 
 function WeaponPowers.passive(id: string, kind: string): Passive?

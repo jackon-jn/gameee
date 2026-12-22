@@ -12,7 +12,8 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Voice = {}
 
-local CROW, GIANT, ONI = "samjogo", "pangu", "doji" -- the legendaries, each with a voice of its own
+-- the legendaries, each with a voice of its own
+local CROW, GIANT, ONI, SNAKE = "samjogo", "pangu", "doji", "quetz"
 
 type Body = {
 	swing: string,
@@ -32,7 +33,9 @@ local SUN = voice("whoosh_light", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.95
 local EARTH = voice("whoosh_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.8)
 -- The cut nobody hears: thin air, then the demon's weight.
 local HUSH = voice("whoosh_light", "thin_swish", "blade_hit", "hit_heavy", 0.9)
-local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH }
+-- The feathered serpent: wind in feathers, and the weight of its body.
+local WIND = voice("whoosh_light", "whoosh_heavy", "cast_hit", "hit_heavy", 0.85)
+local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH, [SNAKE] = WIND }
 local BODY: { [string]: Body } = {
 	Sword = BLADE,
 	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
@@ -119,6 +122,9 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 				quake(root, 0.6 * volume)
 			elseif last and id == ONI then
 				jaws(root, 0.7 * volume)
+			elseif last and id == SNAKE then
+				wings(root, 2, 0.7 * volume)
+				task.delay(0.3, jaws, root, 0.6 * volume)
 			elseif last and id == CROW then
 				Kit.play("fire_ignite", root, { volume = 0.5 * volume, pitch = 0.9 })
 				wings(root, 3, 0.7 * volume)
@@ -162,6 +168,15 @@ function Voice.power(id: string, kind: string, at: Vector3)
 		task.delay(CUTS_BREAK, jaws, at, 1.1)
 		return
 	end
+	if id == SNAKE then
+		-- wind turning lower and lower, feathers in it, and the jaws shut
+		for i = 0, 2 do
+			task.delay(0.22 * i, Kit.play, "whoosh_heavy", at, { volume = 0.6 + 0.12 * i, pitch = 1 - 0.15 * i })
+		end
+		wings(at, 4, 0.8)
+		task.delay(CUTS_BREAK, jaws, at, 1.1)
+		return
+	end
 	if id == CROW then
 		-- a breath in, the cuts rush past faster and faster, then dawn breaks and the crow beats its wings
 		Kit.play("fire_ignite", at, { volume = 0.8, pitch = 0.8 })
@@ -198,6 +213,8 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 		Kit.play("glow", root, { volume = 0.6, pitch = 0.8 })
 	elseif id == ONI then
 		Kit.play("whoosh_light", root, { volume = 0.7, pitch = 0.8 })
+	elseif id == SNAKE then
+		wings(root, 1, 0.7)
 	elseif id == CROW then
 		Kit.play("fire_ignite", root, { volume = 0.6, pitch = 1.1 })
 	else
@@ -221,6 +238,13 @@ function Voice.reveal(id: string, at: Vector3)
 		task.delay(0.6, Kit.play, "whoosh_light", at, { volume = 0.6, pitch = 0.6 })
 		task.delay(1.35, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(1.4, Kit.play, "bass_boom", at, { volume = 0.6, pitch = 0.8 })
+		return
+	end
+	if id == SNAKE then
+		Kit.play("whoosh_light", at, { volume = 0.8, pitch = 0.7 })
+		task.delay(0.35, wings, at, 4, 0.8)
+		task.delay(1.35, Kit.play, "whoosh_heavy", at, { volume = 0.9, pitch = 0.7 })
+		task.delay(1.35, Kit.play, "bass_boom", at, { volume = 0.7, pitch = 0.85 })
 		return
 	end
 	if id == CROW then

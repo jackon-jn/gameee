@@ -27,7 +27,8 @@ local rad = math.rad
 local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
 local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
-local CROW, ONI = "samjogo", "doji" -- the crow flies out of one, the other cuts once; Pangu parts the world
+-- the crow flies out of one, one cuts once, the serpent winds down; Pangu parts the world
+local CROW, ONI, SNAKE = "samjogo", "doji", "quetz"
 
 -- A circle lying on the ground whose first side is `look`.
 local function flat(center: Vector3, look: Vector3): CFrame
@@ -433,6 +434,24 @@ function SHOW.pull(id, power, at, look, scale)
 	groundRing(id, center, look, power.radius * 0.7, scale, PULL_TIME)
 end
 
+-- The feathered serpent comes down round `center`: three rings of its body, each lower and wider than the last.
+local function descend(id: string, center: Vector3, look: Vector3, radius: number, time: number)
+	for i = 0, 2 do
+		local ring = flat(center + Vector3.new(0, 7 - i * 3.2, 0), look) * CFrame.Angles(rad(10), i * 2.1, rad(8))
+		Strokes.skin(id, function()
+			return ring
+		end, {
+			radius = radius * (0.6 + i * 0.2),
+			sweep = rad(280),
+			head = time * 0.45,
+			life = time + 0.2 - i * 0.05,
+			delay = i * time * 0.22,
+			run = 0.6,
+			grow = -0.1,
+		})
+	end
+end
+
 -- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
 -- them land as "Bolt"). Then they all break at once.
 local CUTS = 13
@@ -446,6 +465,14 @@ function SHOW.cuts(id, power, at, look, scale)
 		Strokes.bite(id, function()
 			return center + Vector3.new(0, 2.5, 0)
 		end, 15, CUTS_BREAK)
+		return
+	end
+	if id == SNAKE then -- it winds down out of the sky round its prey, ring by ring
+		descend(id, center, look, power.radius * 0.6, CUTS_BREAK)
+		Strokes.bite(id, function()
+			return center + Vector3.new(0, 2, 0)
+		end, 15, CUTS_BREAK - 0.1)
+		groundRing(id, center, look, power.radius * 0.8, scale, CUTS_BREAK)
 		return
 	end
 	if id ~= CROW then
@@ -551,6 +578,9 @@ local function bolt(id: string, blade: Vector3, at: Vector3, index: number, scal
 	elseif id == ONI then -- one thin cut through the foe
 		local cut = Vector3.new(math.cos(turn), math.sin(turn) * 0.6, math.sin(turn)).Unit
 		stab(id, at - cut * 9, cut, 18, 0.9, 0.05, 0.4, 0)
+	elseif id == SNAKE then -- a plume of wind falls through the foe
+		local fall = Vector3.new(math.cos(turn) * 0.5, -1, math.sin(turn) * 0.5).Unit
+		stab(id, at - fall * 14, fall, 18, 2.4, 0.08, 0.42, 0)
 	elseif DIVE[id] then
 		dive(id, blade, at, index)
 	else
@@ -675,6 +705,10 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 		sever(id, from + look * 5, look, 9, 0.02, 0.1, scale)
 		return
 	end
+	if id == SNAKE then
+		descend(id, from + look * 8, look, 6, 0.3)
+		return
+	end
 	if id ~= CROW then
 		part(id, from + look * 4, look, 9, 0.04, scale)
 		return
@@ -723,7 +757,8 @@ end
 
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
--- The demon cutter is drawn slowly in falling leaves, and cuts once. The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
+-- The demon cutter is drawn slowly in falling leaves, and cuts once. The feathered serpent climbs its staff.
+-- The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
 local WINGS, SNAP = 0.6, 1.35 -- seconds
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
@@ -774,6 +809,19 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 			0.12,
 			scale
 		)
+	elseif id == SNAKE then
+		for i = 0, 2 do -- the serpent climbs the staff
+			Strokes.skin(id, function()
+				return middle() * CFrame.new(0, i * 1.7 - 2.4, 0) * CFrame.Angles(rad(12), i * 2.1, 0)
+			end, {
+				radius = 3.6 - i * 0.5,
+				sweep = rad(290),
+				head = 0.24,
+				life = 0.8,
+				delay = WINGS - 0.25 + i * 0.16,
+				grow = -0.1,
+			})
+		end
 	else
 		shell(id, middle, 5, 5, WINGS - 0.1, SNAP - WINGS)
 		part(id, root.Position + root.CFrame.LookVector * 2, root.CFrame.LookVector, 9, SNAP, scale)

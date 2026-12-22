@@ -1,5 +1,5 @@
 --!strict
--- The weapon recipe trees (Samjogo, Pangu, Dojigiri): each weapon's type, tier, combo and effect colours. `moves` are clip names of
+-- The weapon recipe trees (Samjogo, Pangu, Dojigiri, Quetzalcoatl): each weapon's type, tier, combo and effect colours. `moves` are clip names of
 -- its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
@@ -427,6 +427,98 @@ WeaponStyles.DATA = {
 		10,
 		rgb(1, 0.16, 0.2),
 		rgb(0.4, 0, 0.06),
+		"wind"
+	),
+	-- the fourth tree: Quetzalcoatl
+	dokkae = row(
+		"Dokkaebi Club",
+		"Warhammer",
+		"swing golf thunder",
+		4.3,
+		1,
+		rgb(0.3, 0.6, 1),
+		rgb(0.08, 0.1, 0.6),
+		"flame"
+	),
+	carn = row("Carnwennan", "Daggers", "left right fangs", 2.8, 2, rgb(0.62, 0.5, 1), rgb(0.09, 0.05, 0.28), "wind"),
+	grendel = row(
+		"Grendel's Claws",
+		"Gauntlets",
+		"hookRight hookLeft backfist upper",
+		1.6,
+		3,
+		rgb(0.55, 1, 0.45),
+		rgb(0.03, 0.2, 0.14),
+		"wave"
+	),
+	stag = row(
+		"The Wonder Stag",
+		"Bow",
+		"quick twin quick shot",
+		3,
+		3,
+		rgb(0.65, 0.85, 1),
+		rgb(0.2, 0.25, 0.7),
+		"shard"
+	),
+	oakfell = row(
+		"Oak-Feller",
+		"Axe",
+		"hew hewBack chop split fell",
+		4.1,
+		4,
+		rgb(1, 0.8, 0.3),
+		rgb(0.5, 0.2, 0.05),
+		"shard"
+	),
+	ankou = row(
+		"The Ankou's Harvest",
+		"Scythe",
+		"reap hook reapBack reap harvest",
+		4.4,
+		5,
+		rgb(0.45, 1, 0.8),
+		rgb(0.05, 0.2, 0.35),
+		"moon"
+	),
+	naga = row(
+		"Naga Fire",
+		"Staff",
+		"arc arcBack bolt pirouette volley bloom",
+		3.9,
+		6,
+		rgb(1, 0.3, 0.4),
+		rgb(0.35, 0.02, 0.2),
+		"flame"
+	),
+	calibur = row(
+		"Excalibur",
+		"Sword",
+		"lunge back rise flurry spin leap",
+		4.8,
+		8,
+		rgb(1, 0.84, 0.35),
+		rgb(0.1, 0.45, 0.9),
+		"wave"
+	),
+	gungnir = row(
+		"Gungnir",
+		"Spear",
+		"peck whirl jab peck whirl impale",
+		5.6,
+		9,
+		rgb(0.5, 0.7, 1),
+		rgb(0.08, 0.08, 0.4),
+		"wind"
+	),
+	quetz = row(
+		"Quetzalcoatl, Feathered Serpent",
+		"Staff",
+		"bolt arc arcBack volley pirouette descent",
+		4.6,
+		10,
+		rgb(0.25, 1, 0.65),
+		rgb(0.02, 0.25, 0.45),
 		"wind"
 	),
 } :: { [string]: Style }

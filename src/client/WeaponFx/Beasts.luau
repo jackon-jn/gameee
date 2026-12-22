@@ -5,7 +5,22 @@ local Brush = require(script.Parent.Brush)
 
 local Beasts = {}
 
-export type Beast = "bird" | "bat" | "moth" | "jaw" | "weasel" | "pincer" | "skull" | "fluke" | "oni"
+export type Beast =
+	"bird"
+	| "bat"
+	| "moth"
+	| "jaw"
+	| "weasel"
+	| "pincer"
+	| "skull"
+	| "fluke"
+	| "oni"
+	| "cloak"
+	| "talon"
+	| "naga"
+	| "viper"
+	| "wolf"
+	| "plumed"
 
 -- Which weapon has which creature, and how many can be in the air at once.
 Beasts.OF = {
@@ -29,6 +44,12 @@ Beasts.OF = {
 	vasilisa = { beast = "skull", count = 5 }, -- the lanterns off the witch's fence
 	sedna = { beast = "fluke", count = 4 }, -- a whale's tail coming down
 	doji = { beast = "oni", count = 4 }, -- Shuten-doji's head, still biting
+	carn = { beast = "cloak", count = 4 }, -- the shadow closes over it
+	grendel = { beast = "talon", count = 4 }, -- the torn-off hand still grips
+	naga = { beast = "naga", count = 4 }, -- the one that breathes the globes out
+	calibur = { beast = "viper", count = 4 }, -- the two golden serpents of the hilt
+	gungnir = { beast = "wolf", count = 4 }, -- Odin's wolves
+	quetz = { beast = "plumed", count = 4 }, -- the Feathered Serpent's own jaws
 } :: { [string]: { beast: Beast, count: number } }
 
 local SIZE = 384
@@ -307,6 +328,201 @@ function DRAW.oni(brush)
 			0.6,
 			1
 		)
+	end
+end
+
+-- The next six shut like jaws: only the upper half is drawn, Strokes.bite turns a second one over for the lower.
+
+-- Two folds of shadow, each with a white edge, closing.
+function DRAW.cloak(brush)
+	for i = 0, 5 do
+		local t = i / 5
+		brush({ 0.98, 0.7 - t * 0.5 }, { 0.6, 0.98 - t * 0.35 }, { -0.1, 0.3 - t * 0.02 }, 0.26, 0.95, 0.75, 0.3, 0.6)
+	end
+	for i = 0, 4 do -- its ragged hem
+		local x = 0.12 + i * 0.18
+		brush({ x, 0.42 - i * 0.03 }, { x + 0.05, 0.2 }, { x - 0.05, 0.02 - (i % 2) * 0.14 }, 0.13, 0.85, 1, 0.8, 0.12)
+	end
+	brush({ 0.98, 0.06 }, { 0.6, 0.38 }, { -0.1, 0.16 }, 0.045, 0.2, 0, 0.2, 0.5)
+end
+
+-- Grendel's hand from the front, nails down.
+function DRAW.talon(brush)
+	brush({ -0.2, 0.92 }, { 0.3, 0.98 }, { 0.72, 0.66 }, 0.42, 0.9, 0.7, 0.9, 0.7) -- back of the hand
+	for i = 0, 2 do
+		local x = 0.12 + i * 0.29
+		local low = -0.42 + i * 0.16
+		brush({ x, 0.85 - i * 0.07 }, { x + 0.13, 0.6 }, { x + 0.08, 0.32 }, 0.2, 0.75, 0.5, 0.9, 0.85) -- finger
+		brush({ x + 0.09, 0.36 }, { x + 0.12, 0 }, { x - 0.1, low }, 0.13, 0.35, 0, 0.9, 0.1) -- nail
+		brush({ x + 0.12, 0.3 }, { x + 0.12, 0.05 }, { x - 0.05, low + 0.12 }, 0.025, 0, 0)
+		brush({ x - 0.02, 0.56 }, { x + 0.1, 0.62 }, { x + 0.22, 0.54 }, 0.03, 0.1, 0.2) -- knuckle
+	end
+	for i = 0, 4 do -- wet weed
+		local x = 0.25 + i * 0.16
+		brush({ x, 0.98 - i * 0.08 }, { x + 0.12, 0.98 }, { x + 0.22, 0.86 - i * 0.12 }, 0.05, 0.4, 1, 0.8, 0.12)
+	end
+end
+
+-- A river naga: crested jaw, and the globe between its teeth.
+function DRAW.naga(brush)
+	for i = 0, 6 do -- crest of flames
+		local t = i / 6
+		brush(
+			{ t * 0.8, 0.78 - t * 0.32 },
+			{ 0.12 + t * 0.95, 0.98 - t * 0.2 },
+			{ 0.02 + t * 0.94, 1 - t * 0.55 + 0.06 },
+			0.12,
+			0.45,
+			0.9,
+			0.8,
+			0.12
+		)
+	end
+	brush({ 0.92, 0.1 }, { 0.8, 0.72 }, { -0.2, 0.68 }, 0.24, 0.8, 0.45, 0.4, 0.7) -- lip
+	brush({ 0.88, 0.1 }, { 0.76, 0.6 }, { -0.2, 0.58 }, 0.035, 0, 0)
+	for i = 0, 4 do -- fangs
+		local x = 0.12 + i * 0.16
+		local long = ({ 0.2, 0.52, 0.3, 0.24, 0.18 })[i + 1]
+		brush(
+			{ x, 0.58 - i * 0.05 },
+			{ x + 0.03, 0.45 - long * 0.5 },
+			{ x - 0.03, 0.56 - long - i * 0.05 },
+			0.08,
+			0.1,
+			0,
+			0.8,
+			0.12
+		)
+	end
+	for r = 0, 3 do -- half of the globe; the other jaw brings the rest
+		brush(
+			{ 0.3 - r * 0.07, 0.02 },
+			{ 0.26 - r * 0.06, 0.28 - r * 0.07 },
+			{ -0.1, 0.27 - r * 0.07 },
+			0.1,
+			0.5 - r * 0.16,
+			0.5 - r * 0.16,
+			0.9,
+			0.9
+		)
+	end
+end
+
+-- Two serpents striking down side by side.
+function DRAW.viper(brush)
+	for i = 0, 1 do -- neck: a dark side and a lit one
+		brush(
+			{ 0.98 - i * 0.05, 0.98 },
+			{ 0.98 - i * 0.06, 0.55 },
+			{ 0.7, 0.58 },
+			0.24 - i * 0.12,
+			0.8 - i * 0.4,
+			0.5 - i * 0.25,
+			0.2,
+			0.2
+		)
+	end
+	for i = 0, 4 do -- belly scales
+		local t = i / 4
+		brush(
+			{ 0.98 - t * 0.2, 0.88 - t * 0.28 },
+			{ 0.93 - t * 0.16, 0.86 - t * 0.28 },
+			{ 0.86 - t * 0.12, 0.87 - t * 0.22 },
+			0.025,
+			0,
+			0.2
+		)
+	end
+	brush({ 0.8, 0.6 }, { 0.6, 0.82 }, { 0.38, 0.58 }, 0.32, 0.5, 0.3, 0.35, 0.3) -- skull
+	brush({ 0.52, 0.62 }, { 0.3, 0.56 }, { 0.06, 0.3 }, 0.22, 0.3, 0.1, 0.2, 0.2) -- snout
+	brush({ 0.7, 0.44 }, { 0.52, 0.22 }, { 0.3, 0.02 }, 0.13, 0.6, 0.35, 0.25, 0.25) -- jaw
+	brush({ 0.62, 0.48 }, { 0.4, 0.36 }, { 0.2, 0.18 }, 0.12, 1, 0.8, 0.5, 0.3) -- the dark of its mouth
+	brush({ 0.62, 0.8 }, { 0.44, 0.8 }, { 0.26, 0.6 }, 0.045, 0, 0.1, 0.5, 0.3) -- brow
+	brush({ 0.5, 0.67 }, { 0.44, 0.66 }, { 0.38, 0.61 }, 0.07, 1, 1, 0.3, 0.3) -- eye
+	brush({ 0.45, 0.655 }, { 0.44, 0.65 }, { 0.43, 0.64 }, 0.03, 0, 0, 0.3, 0.3)
+	for i = 0, 1 do -- fangs
+		local x, y = 0.12 + i * 0.13, 0.27 + i * 0.12
+		brush({ x, y }, { x + 0.05, y - 0.14 }, { x + 0.02, y - 0.3 + i * 0.06 }, 0.07, 0, 0, 0.8, 0.15)
+		brush(
+			{ x + 0.22, 0.02 + i * 0.12 },
+			{ x + 0.2, 0.08 + i * 0.12 },
+			{ x + 0.17, 0.15 + i * 0.12 },
+			0.045,
+			0,
+			0,
+			0.8,
+			0.15
+		)
+	end
+end
+
+-- A wolf's muzzle from the front.
+function DRAW.wolf(brush)
+	for i = 0, 7 do -- fur, blown back
+		local t = i / 7
+		brush(
+			{ 0.1 + t * 0.62, 0.72 - t * 0.35 },
+			{ 0.3 + t * 0.62, 0.95 - t * 0.5 },
+			{ 0.36 + t * 0.6, 1 - t * 0.95 },
+			0.14,
+			0.6,
+			1,
+			0.8,
+			0.12
+		)
+	end
+	brush({ 0.3, 0.74 }, { 0.5, 0.86 }, { 0.6, 1 }, 0.16, 0.5, 0.2, 0.9, 0.12) -- ear
+	brush({ -0.2, 0.62 }, { 0.3, 0.66 }, { 0.72, 0.2 }, 0.3, 0.7, 0.55, 0.9, 0.6) -- muzzle
+	brush({ -0.2, 0.66 }, { 0.04, 0.68 }, { 0.14, 0.58 }, 0.1, 1, 1, 0.9, 0.5) -- nose
+	brush({ 0.24, 0.72 }, { 0.36, 0.72 }, { 0.46, 0.82 }, 0.055, 0, 0, 0.6, 0.3) -- eye
+	brush({ -0.2, 0.44 }, { 0.3, 0.48 }, { 0.72, 0.08 }, 0.035, 0, 0.1, 0.9, 0.4) -- lip
+	for i = 0, 5 do
+		local x = 0.05 + i * 0.115
+		local top = 0.46 - (i / 5) ^ 2 * 0.3
+		local long = ({ 0.14, 0.14, 0.56, 0.18, 0.24, 0.18 })[i + 1]
+		brush(
+			{ x, top },
+			{ x + 0.02, top - long * 0.5 },
+			{ x - 0.02, top - long },
+			if i == 2 then 0.1 else 0.075,
+			0,
+			0,
+			0.8,
+			0.12
+		)
+	end
+end
+
+-- The Feathered Serpent: a fan of plumes over its jaw. Both halves together make a sun.
+function DRAW.plumed(brush)
+	for i = 0, 6 do
+		local a = rad(86 - i * 14)
+		local long = 0.98 - i * 0.015
+		local function at(r: number, bend: number): { number }
+			return { math.cos(a + bend) * r, sin(a + bend) * r }
+		end
+		brush(
+			at(0.4, 0),
+			at(0.72, 0.04),
+			at(long, 0),
+			0.2,
+			if i % 2 == 0 then 0.4 else 0.85,
+			if i % 2 == 0 then 0.65 else 1,
+			0.6,
+			0.5
+		)
+		brush(at(0.4, 0), at(0.72, 0.04), at(long - 0.04, 0), 0.025, 0, 0.1)
+		brush(at(long - 0.17, 0), at(long - 0.12, 0), at(long - 0.07, 0), 0.085, 0, 0, 0.2, 0.2)
+	end
+	brush({ 0.66, 0.02 }, { 0.62, 0.52 }, { -0.2, 0.5 }, 0.24, 0.6, 0.35, 0.5, 0.8) -- lip
+	brush({ 0.6, 0.02 }, { 0.56, 0.42 }, { -0.2, 0.41 }, 0.035, 0, 0)
+	brush({ 0.2, 0.55 }, { 0.32, 0.62 }, { 0.44, 0.5 }, 0.08, 0, 0, 0.7, 0.5) -- eye
+	brush({ 0.3, 0.56 }, { 0.32, 0.56 }, { 0.34, 0.55 }, 0.045, 1, 1, 0.2, 0.2)
+	for i = 0, 3 do
+		local x = 0.08 + i * 0.14
+		local top = 0.4 - i * i * 0.03
+		local long = ({ 0.18, 0.44, 0.24, 0.16 })[i + 1]
+		brush({ x, top }, { x + 0.04, top - long * 0.5 }, { x - 0.05, top - long }, 0.09, 0, 0, 0.8, 0.12)
 	end
 end
 
