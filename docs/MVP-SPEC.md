@@ -106,22 +106,30 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 
 The owner's brief (2026-12-22, issue #88): the way into the game is a leather-bound tome with the bloodline roll inside
 it. It replaces the title screen and the falling-camera cinematic of 2026-12-17. Client `Intro`; plays on every join.
+Look (owner, 2026-12-23): layout and motion follow the owner's reference clip, with our own title, emblem and art. The
+art is painted by `tools/book/paint_tome.py`; its asset ids, sprite rects and colours are in `TomeArt`.
 
 Flow:
-- **Closed book** (`TomeSet`): a 3D book, desk, candle and dust in a set built on the client, with its own camera. Hover
+- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a plank desk, with dust, in a set built on the
+  client, with its own camera. Hover
   tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
 - **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
-  Journey, Settings, Credits / Help; right an ink plate. `Plate.IMAGE` is the one place to swap in finished art.
-- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left the tabs Appearance (skin, face, hair, outfit) and
-  Bloodline, with Back and Begin Journey below; right a live `ViewportFrame` portrait showing look and bloodline.
-- **Way in**: the portal grows to the whole screen, a dark fade, then the camera and controls return on the spawn pad:
+  Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
+  finished art.
+- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
+  over a grid of tiles, with Begin Journey and Back below; right a live `ViewportFrame` portrait in a torn frame showing
+  look and bloodline.
+- **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
+  leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
+  fade. Continue does the same: its ink plate first fades to the live portrait. Then the
+  camera and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
   hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
 - The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
-  book under 480 px high uses the compact layout.
+  screen under 520 px high uses the compact layout, a taller one scales the full layout.
 - While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
   the study. Everything the menu made is destroyed on the way in, even if the menu errors.
 - The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
