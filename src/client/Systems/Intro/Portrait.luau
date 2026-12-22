@@ -1,8 +1,7 @@
 --!strict
--- The live portrait on the tome's right page: the player's own R6 body in a ViewportFrame, over a small meadow, dressed
+-- The live portrait on the tome's right page: the game's own R6 character in a ViewportFrame, over a small meadow, dressed
 -- by Shared.Dress exactly as the server dresses the real one, with the bloodline's aura drawn around it.
 local GuiService = game:GetService("GuiService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -100,10 +99,12 @@ function Portrait.new(parent: GuiObject): Portrait
 	)
 	prop(Enum.PartType.Cylinder, Vector3.new(6, 2, 2), CFrame.new(-11, 20, 46) * upright, stone:Lerp(Theme.GOLD, 0.45))
 
-	-- The body: the game's own starter rig, or the live character where a place has none.
+	-- The body: the game's own starter rig, the same for every player. Never the player's Roblox avatar.
 	local body: Model? = nil
-	local source = StarterPlayer:FindFirstChild("StarterCharacter") or Players.LocalPlayer.Character
-	if source and source:IsA("Model") then
+	local source = StarterPlayer:FindFirstChild("StarterCharacter")
+	if not source then
+		warn("Portrait: no StarterCharacter rig to show")
+	elseif source:IsA("Model") then
 		local wasArchivable = source.Archivable
 		source.Archivable = true
 		local copy = source:Clone() :: Model

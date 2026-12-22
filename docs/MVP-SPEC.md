@@ -136,6 +136,9 @@ Appearance (server `Appearance`, saved key `Appearance` = `{ skin, face, hair, o
 `src/shared/Looks.luau`; `src/shared/Dress.luau` puts them on the real character and the portrait alike. The menu sends
 `Appearance.Set(skin, face, hair, outfit)` once, at Begin Journey (2 a second); the server refuses any id not in `Looks`.
 Player attributes `Look_skin`, `Look_face`, `Look_hair`, `Look_outfit`.
+Every player is the same character (owner, 2026-12-22): the game's own R6 rig `StarterPlayer.StarterCharacter`, starting
+from `Looks.DEFAULT`, in the portrait and in the world. A player's Roblox avatar is never shown
+(`StarterPlayer.LoadCharacterAppearance` is false).
 
 Bloodline tab: name, rarity, passive, stats, free rolls left, price, and the real odds of the next roll. A reroll asks
 first, and "Yes" ignores taps for 0.7 s because it sits where Roll was. The names spin, then the server's result lands
