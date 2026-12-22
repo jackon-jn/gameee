@@ -177,6 +177,9 @@ function Boss.fight(
 		local side = 1
 		while humanoid.Health > 0 and os.clock() < ends do -- anchored bodies never fire Died, so poll Health
 			local dt = RunService.Heartbeat:Wait()
+			if humanoid.Health <= 0 then
+				break -- felled during the wait: never heal it back up below
+			end
 			local pos = root.Position
 			local target: BasePart? = nil
 			local best = math.huge

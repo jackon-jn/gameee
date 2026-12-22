@@ -250,7 +250,7 @@ return function(Kit: any, only: string?): string
 				block(`WallB{side}`, side * 24, 40, V3(30, 18, 6), 18, "DarkStone")
 				for back = -1, 1, 2 do
 					local keep = side == -1 and back == 1
-					local top = if keep then 210 else 40
+					local top = if keep then 270 else 40
 					block(
 						`Tower{side}{back}`,
 						side * 40,
@@ -260,6 +260,18 @@ return function(Kit: any, only: string?): string
 						"DarkStone"
 					)
 					brazier(`TowerFire{side}{back}`, side * 40, back * 40, top)
+					if keep then -- long crimson pennants on every face, so the keep reads against the sealed east skyline
+						for k = 0, 3 do
+							local turn = CFrame.Angles(0, k * math.pi / 2, 0)
+							piece(
+								`KeepBanner{k}`,
+								CFrame.new(-40, top - 34, 40) * turn * CFrame.new(0, 0, -10.4),
+								V3(12, 50, 0.6),
+								"BanCrimson",
+								false
+							)
+						end
+					end
 				end
 				banner(`GateBanner{side}`, CFrame.new(side * 12, 14, -43.5), "BanEmber")
 			end

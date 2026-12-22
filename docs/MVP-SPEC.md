@@ -810,7 +810,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft, lying east-west along the floor of a valley, its belfry beside the door (north)
   - Wyvern Roost: a crag the wyverns circle (north-east)
   - Sunwatch Tower: a ruined watchtower beside the royal causeway, above the Sunder Gorge
-  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 210-stud signal keep that shows over the hills round its basin
+  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 270-stud signal keep hung with crimson pennants that shows over the hills round its basin (from the west, its top half clears the ridge 600 studs out)
   - Silverrun Bridge and Mosswater Bridge: stone bridges with a gate arch at each end, over the two rivers
   - Lantern Caps: giant golden fungi (south)
   - Barrow Camp: standing stones round a hunters' fire, and a barrow mound (south-west)
@@ -825,7 +825,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **Part budget.** At most 400 parts and 8 lights (all shadowless) per site once dressed; greybox stands at 266 parts and 25 lights for all twelve.
 - `WorldSites` builds one Model per site in `Workspace.Map.OpenWorld.WildSites`:
   - on the measured ground (a beacon site on its levelled arena), facing the hub (a bridge, and the nave, face along `across`)
-  - with a silhouette cue tall enough to clear the ground round it: measured in Gameeee, each top is seen from at least two of eight directions 400 to 800 studs out, and nine sites from five or more (the Sunken Nave's belfry, 220 studs above its valley floor, from four; the Wyvern Roost's 270-stud spire from six)
+  - with a silhouette cue tall enough to clear the ground round it: measured in Gameeee, each top is seen from at least four of eight directions 400 to 800 studs out, and eleven sites from five or more (the Sunken Nave's belfry, 220 studs above its valley floor, from four; the Wyvern Roost's 270-stud spire from six)
   - Atomic and SLIM, per MAP_STYLE_GUIDE
   - lights are PointLights tagged `TorchFlicker`; the nave's sun shaft is a `GodRay` anchor
   - foliage and micro props in a footprint move to `ServerStorage.WildSitesCleared` (with `ClearedFrom`), and only from areas whose `Owner` is `jackon-jn`
@@ -861,6 +861,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
 - **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
   - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
+  - Once felled it stays down, wherever its killer stands (a long-range hit from outside its reach included).
   - Its **reach** is `ARENA_RADIUS` + `LEASH` (120 studs, flat) from the site centre. It chases the nearest living player in reach (so stepping just over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is. At the Cinder Scar it waits on the altar.
   - **Telegraph.** Before each swipe it stops for the whole windup and a red neon disc of the swipe's radius (red, apart from the orange of lava and torches) lies on the ground under it; the hit lands on whoever still stands in the disc when the windup ends. Measured: standing still, a 100 hp player died to four swipes of 28; stepping out of each disc, eight swipes in a row did no damage.
   - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
