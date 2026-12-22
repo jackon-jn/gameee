@@ -1318,7 +1318,7 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
 	force:SetAttribute("Reach", reach)
 	force:SetAttribute("Origin", origin)
 	force.Parent = c.root
-	local age, top, still = 0, origin.Y, 0
+	local age, top, still, low = 0, origin.Y, 0, math.huge
 	local landed: Vector3? = nil
 	while age < Casting.DIVE_TIME and c:alive() and not c.caster:GetAttribute("Stunned") and force.Parent do
 		local dt = task.wait()
@@ -1332,10 +1332,15 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
 		if age > Casting.RISE + Casting.HANG + 0.1 then
 			local falling = -c.root.AssemblyLinearVelocity.Y
 			-- The body of a player still hangs at the top here for a moment after it fell on their own screen.
-			still = if falling < 4 and age > Casting.RISE + Casting.HANG + 0.6 then still + dt else 0
+			-- Its height tells whether it hangs on something: against a wall its speed is no guide, it bounces.
+			if at.Y < low - 0.2 or age < Casting.RISE + Casting.HANG + 0.6 then
+				low, still = at.Y, 0
+			else
+				still += dt
+			end
 			-- A player's body arrives late, so the ground is looked for a little ahead of it.
 			local ground = World.ray(at, UP * -(4 + math.clamp(falling, 0, 150) * (if c.player then 0.1 else 0.03)))
-			if ground or still > 0.15 then
+			if ground or still > 0.25 then
 				landed = if ground then ground.Position else World.floor(at)
 				break
 			end

@@ -33,6 +33,7 @@ type Held = {
 local WHITE_HOT = Color3.fromRGB(255, 248, 215)
 local YELLOW = Color3.fromRGB(255, 205, 70)
 local ORANGE = Color3.fromRGB(255, 110, 30)
+local EMBER = Color3.fromRGB(255, 84, 14) -- a paler one turns lime on lit ground
 local SOOT = Color3.fromRGB(24, 16, 14)
 local DUST = Color3.fromRGB(150, 135, 115)
 local UP = Vector3.yAxis
@@ -75,8 +76,8 @@ function Forge.circle(at: Vector3?, radius: number?)
 		for _ = 1, EDGE do
 			local piece = Kit.part("LandingEdge")
 			piece.Material = Enum.Material.Neon
-			piece.Color = YELLOW
-			piece.Transparency = 0.1
+			piece.Color = EMBER
+			piece.Transparency = 0.1 -- parts start invisible
 			table.insert(edge, piece)
 		end
 	end
@@ -365,11 +366,11 @@ function Forge.blast(at: Vector3, radius: number)
 	local ground = Kit.ground(at)
 	Forge.explode(ground + UP * 1.5, radius / 3, nil)
 	Kit.burst(Sun.STAR, CFrame.new(ground + UP * 2), YELLOW, radius / 3, 1)
-	for index = 1, 7 do
-		local angle = index / 7 * math.pi * 2 + math.random() * 0.5
+	for index = 1, 5 do
+		local angle = index / 5 * math.pi * 2 + math.random() * 0.5
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius * 0.55
 		task.delay(0.02 * index, function()
-			Kit.burst(Sun.BURST, CFrame.new(ground + out + UP * radius * 0.18), ORANGE, radius / 5, 1)
+			Kit.burst(Sun.BURST, CFrame.new(ground + out + UP * radius * 0.18), EMBER, radius / 5, 1)
 		end)
 		task.delay(0.12 + 0.03 * index, function()
 			Kit.burst(Sun.BLACK, CFrame.new(ground + out * 0.7 + UP * radius * 0.3), SOOT, radius / 9, 1)
@@ -379,8 +380,8 @@ function Forge.blast(at: Vector3, radius: number)
 	Kit.burst(Sun.SPARKS, Kit.facing(ground + UP, UP), YELLOW, 1.4, 24)
 	local floor = Kit.floor(at)
 	if floor and (floor.position - at).Magnitude < 6 then
-		Kit.crater(floor, radius * 0.6, 12, 4, false)
-		Kit.fling(floor, 9, 38, radius * 0.06)
+		Kit.crater(floor, radius * 0.5, 12, 4, false)
+		Kit.fling(floor, 9, 38, radius * 0.035)
 		Kit.mark(floor, Kit.T.scorch, radius * 2.4, 6, nil, 0.1)
 	end
 	if Kit.nearMe(at, 30) then

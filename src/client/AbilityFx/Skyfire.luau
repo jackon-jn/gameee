@@ -17,6 +17,7 @@ type Comet = { ball: any?, trails: { Part } }
 
 local WHITE_HOT = Color3.fromRGB(255, 248, 215)
 local YELLOW = Color3.fromRGB(255, 205, 70)
+local EMBER = Color3.fromRGB(255, 84, 14) -- circles on the ground: a paler one turns lime
 local ORANGE = Color3.fromRGB(255, 110, 30)
 local SOOT = Color3.fromRGB(24, 16, 14)
 local DUST = Color3.fromRGB(150, 135, 115)
@@ -158,7 +159,7 @@ function Skyfire.ring(fx: Fx)
 	local black = newHoop(Kit.T.flameStrip, SOOT, 0, 1, 1.1)
 	local body = newHoop(Kit.T.flameStrip, ORANGE, 0.75, 3, 1.6)
 	local core = newHoop(Kit.T.ray, WHITE_HOT, 1, 6, 0)
-	local brand = newHoop(Kit.T.flameStrip, ORANGE, 0.8, 3, 0.4)
+	local brand = newHoop(Kit.T.flameStrip, EMBER, 0.5, 2.5, 0.4)
 	local late = 0 -- the twin's scale, two frames behind
 	local nextShed = 0
 	local function draw(scale: number, heat: number, age: number, dt: number)
@@ -250,7 +251,7 @@ function Skyfire.fall(fx: Fx)
 	local from = Paint.where(fx.data.from) or (ground + UP * 46)
 	local size = fx.radius * 0.62
 	local wait = CLOSE * 0.7
-	local brand = newHoop(Kit.T.flameStrip, YELLOW, 1, 4, 0.8)
+	local brand = newHoop(Kit.T.flameStrip, EMBER, 0.5, 2.5, 0.8)
 	shadow(fx, ground, fx.radius, fx.time)
 	local comet: Comet? = nil
 	Kit.play("whoosh_heavy", from, { volume = 0.8, pitch = 0.55 })
