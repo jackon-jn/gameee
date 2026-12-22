@@ -274,7 +274,7 @@ local function build()
 			place(medal, GAP + RING_WIDTH / 2 + math.cos(angle) * rx, mid + math.sin(angle) * ry, MEDAL, MEDAL)
 		end
 		medal.Activated:Connect(function()
-			kind, selected, picked = name, nil, false
+			kind, selected, picked = name, Abilities.BY_TYPE[name].abilities[1].name, false
 			showType()
 			showDetail()
 		end)
@@ -385,6 +385,7 @@ function Map.setOpen(want: boolean)
 		closeContext.Enabled = want
 	end
 	if want then
+		selected = selected or Abilities.BY_TYPE[kind].abilities[1].name
 		showDetail()
 		showSlots()
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
