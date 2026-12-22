@@ -49,6 +49,8 @@
 /src/client/WeaponModels/ @omivie
 /src/shared/WeaponPowers.luau @omivie
 /src/shared/WeaponPowers.spec.luau @omivie
+/src/shared/WeaponBlocks.luau @omivie
+/src/shared/WeaponBlocks.spec.luau @omivie
 /src/shared/StyleClips.luau @omivie
 /src/shared/StyleMoves.luau @omivie
 /scripts/style_design.luau @omivie

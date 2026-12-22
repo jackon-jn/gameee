@@ -12,7 +12,7 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 
 ## Remade weapons
 
-Six weapons are remade so far: `doji`, `dyrnwyn`, `yuki`, `vasilisa`, `noon` and `baize`. They have no painted pictures or patterns in their attacks. Each has one main idea of its own (`WeaponPowers.IDEA`; the spec fails when two weapons share one), drawn in `WeaponFx/Shows.luau`, or in `WeaponFx/Powers.luau` for `doji`. Glowing 3D creatures (`WeaponFx/Spirits.luau`) belong to tiers 9 and 10 only. The dark world belongs to `doji`. The other weapons still use the older painted slashes until they are remade.
+Six weapons are remade so far: `doji`, `dyrnwyn`, `yuki`, `vasilisa`, `noon` and `baize`. They have no painted pictures or patterns in their attacks. Each has one main idea of its own (`WeaponPowers.IDEA`; the spec fails when two weapons share one), drawn in `WeaponFx/Shows.luau`, or in `WeaponFx/Powers.luau` for `doji`. Glowing 3D creatures (`WeaponFx/Spirits.luau`) belong to tiers 9 and 10 only. No attack darkens or greys the screen (user, 2026-12-23): `Cinema.hush` and `Cinema.impact` are kept for abilities. A power should take the enemy in (close over it, wrap it, swallow it) rather than only hit it. How each weapon type blocks: [block.md](block.md). The other weapons still use the older painted slashes until they are remade.
 
 ## Types
 
@@ -57,11 +57,11 @@ The model is plain on purpose. The show is light around the weapon only, never t
 
 Each legendary is summoned in full the first time it is equipped (about 1.5 s) and quickly on every later draw (about 0.4 s). Samjogo flies in as the sun crow. For Pangu, an egg of light threads closes round the axe and cracks into sky and ground. Dojigiri is drawn slowly before the eyes in falling maple leaves, then cuts once.
 
-Samjogo's power, Dawnbreaker, is staged like an anime finishing blow: the world goes grey, cuts hang in the air, one frame of black and white, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
+Samjogo's power, Dawnbreaker, is staged like an anime finishing blow: cuts hang in the air, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
 
 Pangu's power splits heaven from earth: two halves of a starry sky swing up and the ground opens under them. Its voice is air and earth, with no metal, fire or wings.
 
-Dojigiri's power is one cut: silence, a thin line across the field, then the world slides apart along it and the demon king's head bites down.
+Dojigiri's power is one cut: a thin line across the field, then the demon king's head, half see-through, comes down over the enemy, closes round it and bursts.
 
 Quetzalcoatl's power is the serpent itself: three rings of its feathered body wind down out of the sky round the foe, each lower and wider, and then its jaws shut. When the staff is first drawn, the serpent climbs it.
 
@@ -117,7 +117,7 @@ Six recipe trees, 73 weapons. The first ends in Samjogo, the second in Pangu, th
 | Sedna's Harpoon (`sedna`) | Spear | 6 | peck, jab, whirl, peck, impale | Drowning Cold, Seal Skin | Keeper of the Deep (8, pull) | The whale that keeps the deep |
 | Tablet of Destinies (`destinies`) | Book | 7 | wave, point, point, lift, wave, prophecy | Written Down, Last Line | So It Is Written (8, rain) | The first written signs, pressed into clay |
 | The Hundred-Handed (`hundred`) | Gauntlets | 9 | straight, hookRight, jab, hookLeft, barrage, upper, barrage, quake | Another Hand, Three Brothers, Fifty Heads | Three Hundred Rocks (12, ring) | Three brothers with a hundred arms each |
-| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (5, cuts) | The world goes dark, one cut, then the demon king's 3D head slams down and bites |
+| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (5, cuts) | One cut, then the demon king's 3D ghost head comes down and engulfs the enemy |
 | Dokkaebi Club (`dokkae`) | Warhammer | 1 | swing, golf, thunder | Goblin Luck | Gold, Come Out (8, rain) | Blue goblin fires, and the quake of a club that strikes gold |
 | Carnwennan (`carn`) | Daggers | 2 | left, right, fangs | Out of the Shadow | Little White Hilt (8, chain) | The shadow cloak that hides Arthur, closing like a mouth |
 | Grendel's Claws (`grendel`) | Gauntlets | 3 | hookRight, hookLeft, backfist, upper | Hall Raider | The Torn Door (9, pull) | Four claws rake, and the great hand shuts |
