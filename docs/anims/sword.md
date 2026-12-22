@@ -1,4 +1,4 @@
-# Sword (R6): hold, 5-hit combo, E dash-slash
+# Sword (R6): hold, 5-hit combo
 
 The template weapon for the weapon set (2026-12-22, first pass). Reference for the feel only: the xtradevelop R6 movement video (soft, fluid, anime timing). Every pose is our own code in `Shared.WeaponAnims`; numbers for hits and timing are in `Shared.Weapons`. `Client.Systems.Combat` plays the clips, `Server.Systems.Combat` owns every hit.
 
@@ -21,11 +21,8 @@ Timing: gaps 0.55, 0.58, 0.40, 0.48 s between clicks, 0.6 s end lag, reset after
 5. Finisher, plane change: overhead cleave from behind the head down to the front, body arching back then leaning 22 in. Strike at 0.27, hold the end.
 Left arm: counter-swings each strike (goes back and out as the sword comes across), guides the overhead cleave.
 
-## E skill: dash-slash
-Wind-up 0.2 (sword drawn back low, body coiled), dash 0.15 s over 11 studs along the camera's flat look, one wide slash on arrival, recovery 0.35. 30 damage to every enemy along the path (5 studs wide). Cooldown 6 s on the E slot.
-
 ## Feel, light and sound
 - Trail: gold glow over the whole blade and a thin ivory core near the tip, only on the strike frames (life 0.12 s).
 - Hit: small gold-white spark star and 6 to 10 sparks; finisher 20 sparks, a thin gold ring and a soft flash.
-- Hitstop 40 ms on hits 1 to 3, 50 on 4, 100 on the finisher; the clip clock pauses with it. Shake only on the finisher (0.25) and the skill (0.35), local player only.
+- Hitstop 40 ms on hits 1 to 3, 50 on 4, 100 on the finisher; the clip clock pauses with it. Shake only on the finisher (0.25), local player only.
 - Sound: cloth at the wind-up, a light sword whoosh just before the strike (pitch 0.94 to 1.06), a quiet blade hit on contact, a soft chime on the finisher.

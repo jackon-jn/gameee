@@ -37,7 +37,7 @@ local function addPrompt(part: Instance)
 	prompt.HoldDuration = 0
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Default
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.KeyboardKeyCode = Enum.KeyCode.T -- E is an ability; every prompt in the world is T
 	prompt.Triggered:Connect(function(player: Player)
 		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
 		if not (root and root:IsA("BasePart")) or (root.Position - part.Position).Magnitude > TRIGGER_DISTANCE then

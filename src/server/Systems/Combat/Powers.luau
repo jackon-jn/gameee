@@ -1,16 +1,21 @@
 --!strict
 -- Runs the recipe-tree weapons' passives and the power that goes off every few hits (numbers: Shared.WeaponPowers).
 -- Server.Systems.Combat calls `scale` before a blow's damage, `struck` after it, `count` once per blow that struck
--- anyone, and `ward` when the holder is hurt. Damage done here never sets off more passives. The hit count is the Tool
+-- anyone, and `ward` when the holder is hurt; plain weapons have no powers and pass through. Damage done here never sets off more passives. The hit count is the Tool
 -- attribute `Charge`; the statuses on a target are its attribute `Statuses` ("Burn,Slow"). Combat.Cast tells clients
 -- what to draw: "Burst" (at, direction x size) for the power, "Bolt" (at) for one strike of it, "Link" (from, to).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
-export type Strike = (Model, Model, number, string, number, Vector3?, number?) -> ()
+local Harm = require(script.Parent.Harm)
+local Pace = require(script.Parent.Pace)
+local shove = require(script.Parent.Shove)
+
+export type Strike = (Model, Model, number, string, number, Vector3?, number?) -> number
 
 local Powers = {}
 
@@ -22,7 +27,7 @@ local PULL_SPEED = 45 -- the fastest drag, studs/s
 local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they all break
 local TICK = 0.5 -- seconds between ticks of a burn, bleed or venom
 
-type Effect = { ends: number, damage: number?, marks: number?, speed: number? }
+type Effect = { ends: number, damage: number?, by: Model?, marks: number?, slow: number? } -- by: whose damage it is
 local effects: { [Model]: { [string]: Effect } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function humanoidOf(model: Model): Humanoid?
@@ -47,13 +52,12 @@ local function run(target: Model, on: { [string]: Effect })
 		local now, changed = os.clock(), false
 		for name, effect in table.clone(on) do
 			if humanoid and effect.damage then
-				humanoid:TakeDamage(effect.damage)
+				Harm.deal(effect.by, target, effect.damage, "tick")
 			end
 			if not humanoid or now >= effect.ends then
 				on[name], changed = nil, true
-				local body = target:FindFirstChildOfClass("Humanoid")
-				if effect.speed and body then
-					body.WalkSpeed = effect.speed
+				if effect.slow then
+					Pace.set(target, name, nil)
 				end
 			end
 		end
@@ -101,30 +105,31 @@ function Powers.scale(weapon: string, target: Model): number
 	return (WeaponPowers.scale(weapon, math.random(), marks, humanoid.Health / math.max(humanoid.MaxHealth, 1)))
 end
 
-local EXTRA = -1 -- the step clients get for a passive's own hit; a burst sends 0, like a skill
+local EXTRA = -1 -- the step clients get for a passive's own hit; a burst sends 0
 
--- The passives that follow a blow which did `damage` to `target`.
-function Powers.struck(character: Model, target: Model, weapon: string, damage: number, strike: Strike)
-	for _, p in WeaponPowers.DATA[weapon].passives do
+-- The passives that follow a blow of `damage` on `target`, of which `done` came through (player share, block, shield).
+function Powers.struck(character: Model, target: Model, weapon: string, damage: number, done: number, strike: Strike)
+	local powers = WeaponPowers.DATA[weapon]
+	if not powers then
+		return -- a plain weapon
+	end
+	for _, p in powers.passives do
 		local share, time = p.share or 0, p.time or 0
 		if p.kind == "dot" then
 			-- a new hit replaces the damage left if it is stronger; burns do not add up
 			local effect = put(target, p.status :: string, time)
 			effect.damage = math.max(effect.damage or 0, damage * share * TICK / time)
+			effect.by = character
 		elseif p.kind == "slow" then
-			local humanoid = humanoidOf(target)
-			if humanoid and not game:GetService("Players"):GetPlayerFromCharacter(target) then
-				local effect = put(target, p.status :: string, time)
-				if not effect.speed then
-					effect.speed = humanoid.WalkSpeed
-					humanoid.WalkSpeed *= 1 - share
-				end
-			end
+			local effect = put(target, p.status :: string, time)
+			local slow = math.max(effect.slow or 0, share)
+			effect.slow = slow
+			Pace.set(target, p.status :: string, 1 - slow)
 		elseif p.kind == "mark" then
 			local effect = put(target, p.status :: string, time)
 			effect.marks = math.min((effect.marks or 0) + 1, p.max or 1)
 		elseif p.kind == "leech" then
-			heal(character, damage * share)
+			heal(character, done * share)
 		elseif p.kind == "echo" then
 			task.delay(time, function()
 				if target.Parent then
@@ -133,7 +138,7 @@ function Powers.struck(character: Model, target: Model, weapon: string, damage: 
 			end)
 		elseif p.kind == "chain" then
 			local from, left = target:GetPivot().Position, p.count or 1
-			for _, other in Weapons.inRadius(character, from, p.radius or 12, false) do
+			for _, other in Harm.only(character, Weapons.inRadius(character, from, p.radius or 12, true)) do
 				if other ~= target and left > 0 then
 					left -= 1
 					Net.fireAll("Combat.Cast", character, "Link", from, other:GetPivot().Position)
@@ -159,7 +164,7 @@ type Run = (Model, BasePart, WeaponPowers.Burst, Hit) -> ()
 local BURSTS: { [string]: Run } = {}
 
 local function ringAt(character: Model, center: Vector3, radius: number, hit: Hit, push: number)
-	for _, target in Weapons.inRadius(character, center, radius, false) do
+	for _, target in Harm.only(character, Weapons.inRadius(character, center, radius, true)) do
 		hit(target, target:GetPivot().Position - center, push)
 	end
 end
@@ -171,7 +176,8 @@ end
 function BURSTS.wave(character, root, burst, hit)
 	local start = root.CFrame
 	local size = Vector3.new(burst.width or 8, 8, burst.radius)
-	for _, target in Weapons.inBox(character, start * CFrame.new(0, 0, -burst.radius / 2), size, false) do
+	local frame = start * CFrame.new(0, 0, -burst.radius / 2)
+	for _, target in Harm.only(character, Weapons.inBox(character, frame, size, true)) do
 		local ahead = -start:PointToObjectSpace(target:GetPivot().Position).Z
 		task.delay(math.max(ahead, 0) / WAVE_SPEED, hit, target, start.LookVector, 30)
 	end
@@ -183,7 +189,7 @@ local function bolts(character: Model, root: BasePart, count: number, radius: nu
 			if not root.Parent then
 				return
 			end
-			local near = Weapons.inRadius(character, root.Position, radius, false)
+			local near = Harm.only(character, Weapons.inRadius(character, root.Position, radius, true))
 			local target = near[(i - 1) % math.max(#near, 1) + 1]
 			local turn = math.rad(137.5 * i)
 			local at = if target
@@ -205,7 +211,7 @@ function BURSTS.chain(character, root, burst, hit)
 		local from, seen = root.Position, {}
 		for _ = 1, burst.count or 1 do
 			local best: Model?, nearest = nil, math.huge
-			for _, target in Weapons.inRadius(character, from, burst.radius, false) do
+			for _, target in Harm.only(character, Weapons.inRadius(character, from, burst.radius, true)) do
 				local distance = (target:GetPivot().Position - from).Magnitude
 				if not seen[target] and distance < nearest then
 					best, nearest = target, distance
@@ -226,11 +232,16 @@ end
 
 function BURSTS.pull(character, root, burst, hit)
 	local center = root.Position + root.CFrame.LookVector * 4
-	for _, target in Weapons.inRadius(character, root.Position, burst.radius, false) do
+	for _, target in Harm.only(character, Weapons.inRadius(character, root.Position, burst.radius, true)) do
 		local body = target:FindFirstChild("HumanoidRootPart")
 		if body and body:IsA("BasePart") and not body.Anchored then
 			local way = center - body.Position
-			body.AssemblyLinearVelocity = way.Unit * math.min(way.Magnitude / PULL_TIME, PULL_SPEED)
+			local velocity = way.Unit * math.min(way.Magnitude / PULL_TIME, PULL_SPEED)
+			if Players:GetPlayerFromCharacter(target) then
+				shove(body, velocity, PULL_TIME)
+			else
+				body.AssemblyLinearVelocity = velocity
+			end
 		end
 	end
 	task.delay(PULL_TIME, ringAt, character, center, burst.radius, hit, 0)
@@ -249,6 +260,10 @@ end
 
 -- One blow struck something: counts it on the weapon and, on the last of the count, sets the power off.
 function Powers.count(key: Instance, character: Model, weapon: string, strike: Strike)
+	local powers = WeaponPowers.DATA[weapon]
+	if not powers then
+		return -- a plain weapon
+	end
 	local before = key:GetAttribute("Charge")
 	local count, goes = WeaponPowers.charge(weapon, if type(before) == "number" then before else 0)
 	key:SetAttribute("Charge", count)
@@ -256,7 +271,7 @@ function Powers.count(key: Instance, character: Model, weapon: string, strike: S
 	if not goes or not (root and root:IsA("BasePart")) then
 		return
 	end
-	local burst = WeaponPowers.DATA[weapon].burst
+	local burst = powers.burst
 	local damage = WeaponPowers.burstDamage(weapon)
 	Net.fireAll("Combat.Cast", character, "Burst", root.Position, root.CFrame.LookVector)
 	if burst.heal then

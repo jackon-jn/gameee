@@ -1,0 +1,427 @@
+--!strict
+-- Casting: players press Q E R F, the server checks key, cooldown and mana, waits for the hands, then runs the ability
+-- from Types/<Type>. Monsters and practice rivals cast through Abilities.cast. Client half: client Systems/Abilities.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local List = require(ReplicatedStorage.Shared.Abilities)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerData)
+local Cast = require(script.Cast)
+local Reactions = require(script.Reactions)
+local Status = require(script.Status)
+local World = require(script.World)
+
+type Recast = { ends: number, fn: (c: any) -> () }
+type Caster = {
+	loadout: { string },
+	ready: { [string]: number }, -- ability to the time it is ready again
+	recast: { [string]: Recast },
+	held: { [number]: any }, -- slot to its running cast (charge or channel)
+	charging: { [number]: { since: number, id: number } },
+	mana: number,
+	last: number,
+	aim: Vector3?, -- last one sent while a key is held
+}
+
+local Abilities = {}
+
+local GAP = 0.12 -- least seconds between two casts
+local EARLY = 0.05 -- the effect leaves this much before the hands arrive, to hide the trip to the server
+
+local casters: { [Player]: Caster } = {}
+local runs: { [string]: (c: any) -> () } = {}
+
+PlayerData.register("Abilities", { loadout = {} })
+
+Net.declare("Abilities.Fx")
+Net.declare("Abilities.Slot")
+Net.declare("Abilities.Loadout")
+
+local function stateOf(player: Player): Caster
+	local state = casters[player]
+	if not state then
+		state = {
+			loadout = List.loadout(nil),
+			ready = {},
+			recast = {},
+			held = {},
+			charging = {},
+			mana = List.MANA,
+			last = 0,
+			aim = nil,
+		}
+		casters[player] = state
+		player:SetAttribute("Mana", List.MANA)
+	end
+	return state
+end
+
+local function tellSlot(player: Player, slot: number, what: string, value: any)
+	Net.fire("Abilities.Slot", player, slot, what, value)
+end
+
+local function slotOf(state: Caster, name: string): number?
+	return table.find(state.loadout, name)
+end
+
+local function cool(player: Player, name: string, seconds: number)
+	local state = stateOf(player)
+	state.ready[name] = os.clock() + seconds
+	local slot = slotOf(state, name)
+	if slot then
+		tellSlot(player, slot, "cooldown", seconds)
+	end
+end
+
+local function able(caster: Model): boolean
+	return World.living(caster) ~= nil
+		and World.root(caster) ~= nil
+		and not caster:GetAttribute("Stunned")
+		and not caster:GetAttribute("Silenced")
+end
+
+local function finite(v: any): boolean
+	return typeof(v) == "Vector3" and v == v and math.abs(v.X) < 1e5 and math.abs(v.Y) < 1e5 and math.abs(v.Z) < 1e5
+end
+
+-- The aim point, pulled in to the ability's range.
+local function reach(root: BasePart, aim: Vector3, range: number): Vector3
+	local move = aim - root.Position
+	return if move.Magnitude > range then root.Position + move.Unit * range else aim
+end
+
+local function run(c: any, fn: (c: any) -> ())
+	local ok, err = xpcall(fn :: any, debug.traceback, c)
+	if not ok then
+		warn(`[Abilities] {c.name}: {err}`)
+	end
+end
+
+local function go(c: any)
+	local before = Cast.casting[c.kind]
+	if before then
+		run(c, before)
+	end
+	local fn = runs[c.name]
+	if fn then
+		run(c, fn)
+	end
+	if c.kind == "Sound" and fn and Reactions.echo(c.caster) then
+		task.wait(0.6)
+		if c:alive() then
+			local again = Cast.like(c, c.name)
+			again.power = c.power / 3
+			run(again, fn)
+		end
+	end
+end
+
+-- Casts for anyone, without cost: practice rivals, bosses, tests. Returns false when it can not.
+function Abilities.cast(caster: Model, name: string, aim: Vector3, charge: number?): boolean
+	local ability = List.BY_NAME[name]
+	local root = World.root(caster)
+	if not ability or not root or not able(caster) then
+		return false
+	end
+	local c = Cast.new(caster, name, reach(root, aim, ability.move.range or List.RANGE))
+	c.charge = charge or 1
+	c:tell("cast", { aim = c.aim, time = ability.move.hit })
+	task.delay(ability.move.hit, function()
+		if able(caster) then
+			c.held = ability.move.channel ~= nil
+			if ability.move.channel then
+				task.delay(ability.move.channel, function()
+					c.held = false
+				end)
+			end
+			go(c)
+		end
+	end)
+	return true
+end
+
+local function release(player: Player, state: Caster, slot: number, aim: Vector3?)
+	local held = state.held[slot]
+	if held then
+		held.held = false
+	end
+	state.held[slot] = nil
+	local charging = state.charging[slot]
+	if not charging then
+		return
+	end
+	state.charging[slot] = nil
+	local caster = player.Character
+	local name = state.loadout[slot]
+	local ability = List.BY_NAME[name]
+	local root = caster and World.root(caster)
+	if not (caster and root) then
+		return
+	end
+	if not able(caster) then
+		World.tell(caster, name, "end", charging.id, {})
+		return
+	end
+	local c = Cast.new(caster, name, reach(root, aim or root.Position, ability.move.range or List.RANGE))
+	c.slot = slot
+	c.charge = math.clamp((os.clock() - charging.since) / (ability.move.charge or 1), 0.15, 1)
+	World.tell(caster, name, "end", charging.id, {})
+	c:tell("release", { aim = c.aim, charge = c.charge })
+	go(c)
+end
+
+local function press(player: Player, slot: number, aim: Vector3)
+	local state = stateOf(player)
+	local name = state.loadout[slot]
+	local ability = List.BY_NAME[name]
+	local caster = player.Character
+	local root = caster and World.root(caster)
+	local now = os.clock()
+	if not (caster and root and ability) or not able(caster) or now - state.last < GAP then
+		return
+	end
+	local move = ability.move
+	local point = reach(root, aim, move.range or List.RANGE)
+	local again = state.recast[name]
+	if again and again.ends > now then
+		state.recast[name] = nil
+		state.last = now
+		local c = Cast.new(caster, name, point)
+		c.slot = slot
+		c:tell("again", { aim = point })
+		cool(player, name, ability.cooldown)
+		run(c, again.fn)
+		return
+	end
+	if (state.ready[name] or 0) > now + 0.05 then
+		return
+	end
+	local cost = ability.mana * (if Status.has(caster, "dear") then 2 else 1)
+	if state.mana < cost then
+		tellSlot(player, slot, "poor", 0)
+		return
+	end
+	state.last = now
+	state.mana -= cost
+	player:SetAttribute("Mana", math.floor(state.mana))
+	Status.speed(caster, "cast", 0.55, math.min(move.root or 0.25, List.LOCK))
+	cool(player, name, ability.cooldown)
+	if move.charge then
+		local id = World.id()
+		state.charging[slot] = { since = now, id = id }
+		World.tell(caster, name, "charge", id, { thing = id, time = move.charge, aim = point })
+		task.delay(move.charge + 1.5, function() -- never held for ever
+			local still = state.charging[slot]
+			if still and still.id == id then
+				release(player, state, slot, state.aim or point)
+			end
+		end)
+		return
+	end
+	local c = Cast.new(caster, name, point)
+	c.slot = slot
+	c:tell("cast", { aim = point, time = move.hit })
+	if move.channel then
+		c.held = true
+		state.held[slot] = c
+		task.delay(move.hit + move.channel, function()
+			c.held = false
+			if state.held[slot] == c then
+				state.held[slot] = nil
+				tellSlot(player, slot, "stop", 0)
+			end
+		end)
+	end
+	task.delay(math.max(0, move.hit - EARLY), function()
+		if able(caster) then
+			go(c)
+		end
+	end)
+end
+
+local function equip(player: Player, names: any, save: boolean)
+	local state = stateOf(player)
+	for _, c in state.held do
+		c.held = false
+	end
+	table.clear(state.held)
+	table.clear(state.charging)
+	state.loadout = List.loadout(names)
+	if player.Character then
+		World.clear(player.Character)
+	end
+	Net.fire("Abilities.Loadout", player, state.loadout)
+	for slot, name in state.loadout do
+		local left = (state.ready[name] or 0) - os.clock()
+		if left > 0 then
+			tellSlot(player, slot, "cooldown", left)
+		end
+	end
+	local data = PlayerData.get(player)
+	if save and data then
+		data.Abilities.loadout = table.clone(state.loadout)
+	end
+end
+
+local function slotOk(slot: any): boolean
+	return type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= List.SLOTS
+end
+
+function Abilities.start()
+	for _, kind in List.TYPES do
+		local file = script.Types:FindFirstChild(kind)
+		if file then
+			-- One broken file must not take the other types down with it.
+			local ok, list = pcall(require, file)
+			if not ok then
+				warn(`[Abilities] {kind} failed to load: {list}`)
+				continue
+			end
+			for name, fn in list :: any do
+				if List.BY_NAME[name] then
+					runs[name] = fn
+				else
+					warn(`[Abilities] {kind} has no ability "{name}"`)
+				end
+			end
+		end
+	end
+	Cast.onRecast = function(c, time, fn)
+		local player = c.player
+		if not player then
+			return
+		end
+		local state = stateOf(player)
+		local entry = { ends = os.clock() + time, fn = fn }
+		state.recast[c.name] = entry
+		local slot = slotOf(state, c.name)
+		if slot then
+			tellSlot(player, slot, "again", time)
+		end
+		task.delay(time, function()
+			if state.recast[c.name] == entry then
+				state.recast[c.name] = nil
+				local ready = state.ready[c.name] or 0
+				local index = slotOf(state, c.name)
+				if index then
+					tellSlot(player, index, "cooldown", math.max(0, ready - os.clock()))
+				end
+			end
+		end)
+	end
+	Cast.onCooldown = function(c, seconds)
+		if c.player then
+			cool(c.player, c.name, seconds)
+		end
+	end
+	Cast.onMana = function(player, amount)
+		local state = stateOf(player)
+		state.mana = math.clamp(state.mana + amount, 0, List.MANA)
+		player:SetAttribute("Mana", math.floor(state.mana))
+	end
+	Cast.onCount = function(c, text)
+		if c.player then
+			for slot, name in stateOf(c.player).loadout do
+				if name == c.name or List.BY_NAME[c.name] == nil then
+					tellSlot(c.player, slot, "count", text)
+				end
+			end
+		end
+	end
+	Cast.start()
+	Status.start()
+	Reactions.start()
+
+	Net.on("Abilities.Cast", {
+		check = function(_, slot, down, aim)
+			return slotOk(slot) and type(down) == "boolean" and finite(aim)
+		end,
+		perSecond = 20,
+	}, function(player, slot, down, aim)
+		if down then
+			press(player, slot, aim)
+		else
+			release(player, stateOf(player), slot, aim)
+		end
+	end)
+	Net.on("Abilities.Aim", {
+		check = function(_, aim)
+			return finite(aim)
+		end,
+		perSecond = 15,
+	}, function(player, aim)
+		local state = stateOf(player)
+		state.aim = aim
+		local root = player.Character and World.root(player.Character)
+		if root then
+			for _, c in state.held do
+				c.aim = reach(root, aim, List.BY_NAME[c.name].move.range or List.RANGE)
+			end
+		end
+	end)
+	Net.on("Abilities.Equip", {
+		check = function(_, names)
+			return type(names) == "table"
+		end,
+		perSecond = 4,
+	}, function(player, names)
+		equip(player, names, true)
+	end)
+
+	PlayerData.onLoaded(function(player, data)
+		equip(player, data.Abilities.loadout, false)
+	end)
+	local function joined(player: Player)
+		stateOf(player)
+		player.CharacterRemoving:Connect(function(character)
+			local state = stateOf(player)
+			for _, c in state.held do
+				c.held = false
+			end
+			table.clear(state.held)
+			table.clear(state.charging)
+			table.clear(state.recast)
+			Cast.forget(character)
+		end)
+		player.CharacterAdded:Connect(function()
+			local state = stateOf(player)
+			state.mana = List.MANA
+			table.clear(state.ready)
+			Net.fire("Abilities.Loadout", player, state.loadout)
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		task.spawn(joined, player)
+	end
+	Players.PlayerAdded:Connect(joined)
+	Players.PlayerRemoving:Connect(function(player)
+		casters[player] = nil
+	end)
+
+	task.spawn(function()
+		while true do
+			local dt = task.wait(0.25)
+			for player, state in casters do
+				local caster = player.Character
+				if state.mana < List.MANA and not (caster and Status.has(caster, "dry")) then
+					state.mana = math.min(List.MANA, state.mana + List.MANA_REGEN * dt)
+					player:SetAttribute("Mana", math.floor(state.mana))
+				end
+				if caster and World.living(caster) and World.root(caster) then
+					local done = {}
+					for _, name in state.loadout do
+						local kind = List.BY_NAME[name].type
+						local rule = Cast.ticking[kind]
+						if rule and not done[kind] then
+							done[kind] = true
+							run(Cast.new(caster, name, caster:GetPivot().Position), rule)
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+return Abilities

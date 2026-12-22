@@ -1,18 +1,18 @@
 --!strict
 -- Weapon combat, client half (specs: docs/anims/<weapon>.md): poses every character holding a weapon Tool from
--- Shared.WeaponAnims, plays its light trails, sparks and sounds, and sends the E skill. CharacterAnims calls
+-- Shared.WeaponAnims, plays its light trails, sparks and sounds. CharacterAnims calls
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead, and block while F is held.
+-- through Combat.fistPose instead, and block while the right mouse button (gamepad: L2) is held.
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
@@ -21,6 +21,7 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local CombatHud = require(script.Parent.CombatHud)
+local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
@@ -41,7 +42,6 @@ local GOLD = Color3.fromRGB(255, 211, 128)
 local IVORY = Color3.fromRGB(255, 247, 230)
 local HITSTOP_GAP = 0.08 -- seconds: at most one freeze this often
 local NECK_COUNTER = 0.7 -- share of the body turn the head undoes, so the eyes stay on the target
-local HIT_PLAYERS = false
 
 -- Sound roles (Kit SOUNDS) per weapon family.
 local SFX: { [string]: { swing: string, heavy: string, hit: string } } = {
@@ -102,7 +102,7 @@ type CharState = {
 	shown: number, -- 0..1, how solid it is
 	slide: number, -- studs a long shaft slides forward through the hands so its end stays out of the body
 	left: number, -- studs along the shaft from the right hand to the left
-	step: number?, -- which clip of the combo plays (nil: the skill, or none)
+	step: number?, -- which clip of the combo plays (nil: none)
 	clipW: number, -- 0..1, how much of the pose is that clip
 	turn: CFrame, -- how WeaponGuard turned the weapon in the hand last frame, and the left one
 	turnLeft: CFrame,
@@ -120,7 +120,6 @@ local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" })
 local blockHeld, blocking = false, false -- the block key is down; the local player blocks
 local stunnedUntil, brokenUntil = 0, 0 -- os.clock() until which being struck stops attacks, a broken guard also blocks
 local lastFreeze = -math.huge
-local skillReady: { [string]: number } = {}
 local dashing: { dir: Vector3, speed: number, from: number, to: number }? = nil
 
 local function comboOf(key: Instance): Weapons.State
@@ -132,9 +131,9 @@ local function comboOf(key: Instance): Weapons.State
 	return state
 end
 
--- The last hit of a combo and the E skill are heavy; bare hands have no finisher.
+-- The last hit of a combo is heavy, and so is a power (step 0).
 local function isHeavy(data: Weapons.Weapon, step: number): boolean
-	return step == 0 or (step == data.hits and not data.bare)
+	return step == 0 or step == data.hits
 end
 
 local function tierScale(): number
@@ -274,20 +273,8 @@ local function rootOf(char: Model): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- Skill and page visuals (every client draws them; the server already decided the hits) ------------------------------
+-- Shot and power visuals (every client draws them; the server already decided the hits) ------------------------------
 
-local DUST: Kit.Spec = {
-	texture = T.smoke,
-	size = { 1.6, 4.5 },
-	life = { 0.5, 0.9 },
-	speed = { 8, 16 },
-	spread = 85,
-	drag = 4,
-	emission = 0,
-	brightness = 1,
-	tint = Color3.fromRGB(214, 200, 176),
-	alpha = { 0.55, 1 },
-}
 local DRAG_DUST: Kit.Spec = {
 	texture = T.smoke,
 	size = { 0.5, 1.6 },
@@ -311,24 +298,6 @@ local MOTES: Kit.Spec = {
 	brightness = 3,
 	tint = GOLD,
 }
-
-local function softBurst(at: Vector3, size: number, chime: boolean)
-	local scale = tierScale()
-	Kit.shape("ball", {
-		cframe = CFrame.new(at),
-		from = Vector3.one * size * 0.3,
-		to = Vector3.one * size,
-		color = IVORY,
-		life = 0.3,
-		alpha = { 0.45, 1 },
-	})
-	Kit.burst(MOTES, CFrame.new(at), GOLD, 1, math.max(1, math.round(10 * scale)))
-	Kit.burst(STAR, CFrame.new(at), IVORY, size / 6, 1)
-	Kit.flash(at, GOLD, size * 2)
-	if chime then
-		Kit.play("chime", at, { volume = 0.8 })
-	end
-end
 
 -- A page: a small ivory sheet with a gold trail that flutters along a low arc to `to`, then twinkles out.
 local function flyPage(from: Vector3, to: Vector3, speed: number, tint: Color3?)
@@ -432,6 +401,14 @@ local function flyBolt(id: string, from: Vector3, to: Vector3, speed: number, si
 	end)
 end
 
+-- Whether the local prediction may strike `target` (the server decides with Combat.Harm): no player in a safe zone.
+local function mayHit(char: Model, target: Model): boolean
+	if not Players:GetPlayerFromCharacter(target) then
+		return true
+	end
+	return not (Pvp.safe(char:GetPivot().Position) or Pvp.safe(target:GetPivot().Position))
+end
+
 -- What a ranged click sends (a book its pages, a staff its bolts, a bow its arrows),
 -- toward the closest target in the cone (the server aims the same way). `n` = which stroke of the clip.
 local function bookPages(char: Model, name: string, step: number, n: number)
@@ -449,7 +426,9 @@ local function bookPages(char: Model, name: string, step: number, n: number)
 	end
 	local from = if handle and handle:IsA("BasePart") then handle.Position else root.Position + Vector3.new(0, 1.5, 0)
 	local ahead = root.CFrame.LookVector
-	local target = Weapons.aimed(char, root.Position, ahead, ranged.range, ranged.cone, HIT_PLAYERS)
+	local target = Weapons.aimed(char, root.Position, ahead, ranged.range, ranged.cone, true, function(model)
+		return mayHit(char, model)
+	end)
 	local to = if target then target:GetPivot().Position else root.Position + ahead * ranged.range
 	if look and look.left then
 		flyArrow(name, from, to, ranged.speed, step == data.hits)
@@ -490,138 +469,16 @@ local function bookPages(char: Model, name: string, step: number, n: number)
 	end
 end
 
-type Orb = { core: Part, glow: Part, trail: Part, at: Vector3, dir: Vector3, speed: number, born: number }
-local orbs: { [Model]: Orb } = setmetatable({}, { __mode = "k" }) :: any
-local ORB_LIFE = 3 -- seconds: an orb whose OrbEnd never came is removed anyway
-
-local function dropOrb(caster: Model)
-	local orb = orbs[caster]
-	if orb then
-		orbs[caster] = nil
-		orb.core:Destroy()
-		orb.glow:Destroy()
-		Kit.dropTrail(orb.trail)
-	end
-end
-
-local function launchOrb(caster: Model, from: Vector3, dir: Vector3)
-	dropOrb(caster)
-	local skill = Weapons.DATA.Staff.skill
-	local core = Kit.part("Orb")
-	core.Shape = Enum.PartType.Ball
-	core.Size = Vector3.one * 1.1
-	core.Material = Enum.Material.Neon -- a light, so Neon is allowed
-	core.Color = IVORY
-	core.Transparency = 0.05
-	local light = Instance.new("PointLight")
-	light.Color = GOLD
-	light.Brightness = 1.4
-	light.Range = 10
-	light.Parent = core
-	local glow = Kit.part("OrbGlow")
-	glow.Shape = Enum.PartType.Ball
-	glow.Size = Vector3.one * 2
-	glow.Material = Enum.Material.Neon
-	glow.Color = GOLD
-	glow.Transparency = 0.8
-	orbs[caster] = {
-		core = core,
-		glow = glow,
-		trail = Kit.trail(from, GOLD, 0.9, 0.3),
-		at = from,
-		dir = dir.Unit,
-		speed = skill.speed or 40,
-		born = os.clock(),
-	}
-	Kit.play("charge_up", from, { volume = 0.4, pitch = 1.3 })
-end
-
-local function stepOrbs(dt: number)
-	for caster, orb in orbs do
-		if os.clock() - orb.born > ORB_LIFE then
-			dropOrb(caster)
-			continue
-		end
-		orb.at += orb.dir * orb.speed * dt
-		local pulse = 1 + math.sin((os.clock() - orb.born) * 14) * 0.08
-		orb.core.CFrame = CFrame.new(orb.at)
-		orb.glow.CFrame = CFrame.new(orb.at)
-		orb.glow.Size = Vector3.one * 2 * pulse
-		orb.trail.Position = orb.at
-	end
-end
-
-local function orbEnd(caster: Model, at: Vector3)
-	dropOrb(caster)
-	local radius = Weapons.DATA.Staff.skill.radius or 6
-	softBurst(at, radius * 1.2, true)
-	Kit.shape("ring", {
-		cframe = CFrame.new(Kit.ground(at) + Vector3.new(0, 0.15, 0)),
-		from = Vector3.new(1, 0.2, 1),
-		to = Vector3.new(radius * 2.2, 0.1, radius * 2.2),
-		color = GOLD,
-		life = 0.4,
-		alpha = { 0.35, 1 },
-	})
-	if caster == player.Character then
-		Feel.shake(Weapons.DATA.Staff.skill.shake, at, 60)
-	end
-end
-
-local function slam(caster: Model, center: Vector3)
-	local skill = Weapons.DATA.Greatsword.skill
-	local radius = skill.radius or 10
-	local floor = Kit.floor(center + Vector3.new(0, 1, 0))
-	local ground = if floor then floor.position else Kit.ground(center)
-	Kit.shape("ring", {
-		cframe = CFrame.new(ground + Vector3.new(0, 0.15, 0)),
-		from = Vector3.new(2, 0.3, 2),
-		to = Vector3.new(radius * 2.2, 0.1, radius * 2.2),
-		color = GOLD,
-		life = 0.45,
-		alpha = { 0.3, 1 },
-	})
-	Kit.shape("dome", {
-		cframe = CFrame.new(ground),
-		from = Vector3.new(2, 0.6, 2),
-		to = Vector3.new(radius * 1.3, 2.5, radius * 1.3),
-		color = IVORY,
-		life = 0.35,
-		alpha = { 0.6, 1 },
-		base = true,
-	})
-	if floor then
-		Kit.mark(floor, T.crack, radius * 0.9, 4, nil, 0.35)
-	end
-	Kit.burst(DUST, CFrame.new(ground), DUST.tint :: Color3, 1, math.max(2, math.round(14 * tierScale())))
-	Kit.burst(MOTES, CFrame.new(ground + Vector3.new(0, 0.5, 0)), GOLD, 1.4, math.max(1, math.round(12 * tierScale())))
-	Kit.play("rock_debris", ground, { volume = 0.5 })
-	Kit.play("heavy_hit", ground, { volume = 0.7, pitch = 0.85 })
-	if caster == player.Character or Kit.nearMe(ground, 40) then
-		Feel.shake(skill.shake, ground, 50)
-	end
-end
-
 local function onCast(caster: Instance, kind: string, a: Vector3, b: Vector3)
 	if not (caster and caster:IsA("Model")) then
 		return
 	end
-	if kind == "Orb" then
-		launchOrb(caster, a, b)
-	elseif kind == "OrbEnd" then
-		orbEnd(caster, a)
-	elseif kind == "Page" then
-		flyPage(a, b, Weapons.DATA.Book.skill.speed or 60)
-	elseif kind == "Slam" then
-		slam(caster, a)
-	else
-		local _, held = Weapons.held(caster)
-		if held and WeaponStyles.DATA[held] then
-			Voice.power(held, kind, a)
-			WeaponFx.power(caster, held, kind, a, b, tierScale())
-			if kind == "Burst" and caster == player.Character then
-				Feel.shake(0.25 + 0.12 * WeaponStyles.band(WeaponStyles.DATA[held].tier), a, 60)
-			end
+	local _, held = Weapons.held(caster)
+	if held and WeaponStyles.DATA[held] then
+		Voice.power(held, kind, a)
+		WeaponFx.power(caster, held, kind, a, b, tierScale())
+		if kind == "Burst" and caster == player.Character then
+			Feel.shake(0.25 + 0.12 * WeaponStyles.band(WeaponStyles.DATA[held].tier), a, 60)
 		end
 	end
 end
@@ -634,12 +491,14 @@ local function startClip(char: Model, name: string, step: number)
 		return
 	end
 	local s = stateOf(char)
+	Body.cut(char) -- a swing ends a cast's pose at once
+	local lunge = bare and data ~= nil and step == data.hits
 	if bare then
-		FistStyle.play(char, if step == 0 then "lunge" else `punch{step}`)
+		FistStyle.play(char, if lunge then "lunge" else `punch{step}`)
 	elseif set then
 		s.from = if s.clip then s.last else nil -- cut short: the new clip starts from there
-		s.clip = if step == 0 then set.skill else set.combo[step]
-		s.step = if step == 0 then nil else step
+		s.clip = set.combo[step]
+		s.step = step
 		s.t = 0
 		s.used = os.clock()
 	end
@@ -656,13 +515,13 @@ local function startClip(char: Model, name: string, step: number)
 		Kit.play("cloth", root)
 		local cue = if isHeavy(data, step) then sfx.heavy else sfx.swing
 		local volume = if char == player.Character then 1 else 0.7
-		if bare and step == 0 then
-			task.delay(data.skill.windup - 0.1, Kit.play, cue, root, { volume = volume }) -- the lunge swings late
+		if lunge then
+			task.delay(data.hitAt[step] - 0.1, Kit.play, cue, root, { volume = volume }) -- the lunge swings late
 		else
 			Kit.play(cue, root, { volume = volume })
 		end
 	end
-	if data and data.ranged and step > 0 then
+	if data and data.ranged then
 		for n, at in Weapons.strokes(data, step) do
 			task.delay(at, function()
 				if char.Parent then
@@ -724,14 +583,14 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 		})
 	end
 	if attacker == player.Character then
-		local stop = if step == 0 and data.skill then data.skill.hitstop else data.hitstop[step] or 0
+		local stop = data.hitstop[step] or 0
 		local now = os.clock()
 		if stop > 0 and now - lastFreeze >= HITSTOP_GAP then
 			lastFreeze = now
 			stateOf(attacker).freeze = now + stop
 			Feel.hitstop(stop, { target })
 		end
-		local shake = if step == 0 and data.skill then data.skill.shake else data.shake[step] or 0
+		local shake = data.shake[step] or 0
 		if shake > 0 then
 			Feel.shake(shake, at, 60)
 		end
@@ -1248,7 +1107,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 end
 
--- Local player: clicks, the E skill, the HUD ---------------------------------------------------------------------------
+-- Local player: clicks, blocking, the HUD ---------------------------------------------------------------------------
 
 local function flatLook(): Vector3
 	local camera = workspace.CurrentCamera
@@ -1272,17 +1131,6 @@ end
 -- Blocking or just struck: no attack starts (the server checks the same).
 local function heldBack(): boolean
 	return blocking or os.clock() < stunnedUntil
-end
-
--- A prompt on screen that uses this key gets the press.
-local prompts: { [ProximityPrompt]: true } = {}
-local function promptHas(code: Enum.KeyCode): boolean
-	for prompt in prompts do
-		if prompt.Enabled and prompt.KeyboardKeyCode == code and prompt:IsDescendantOf(workspace) then
-			return true
-		end
-	end
-	return false
 end
 
 -- Bare hands are always up, so they rest under the title screen and while something else moves the body (surfing,
@@ -1325,8 +1173,10 @@ local function predictHit(char: Model, name: string, step: number)
 		return -- ranged hits wait for the server (Combat.Hit)
 	end
 	local size, z = Weapons.box(data, step)
-	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, HIT_PLAYERS) do
-		hitFx(char, target, name, step)
+	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, true) do
+		if mayHit(char, target) then
+			hitFx(char, target, name, step)
+		end
 	end
 end
 
@@ -1343,6 +1193,8 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	local hit = workspace:Spherecast(root.Position, 1, flatLook() * (far + gap), params)
 	return if hit then math.max(hit.Distance - gap, 0) else far
 end
+
+local LUNGE_TIME = 0.2 -- seconds before its hit that the bare-hand lunge moves the body
 
 -- One click with `expected`: the clicked Tool, or the character itself for bare hands.
 local function attack(expected: Instance)
@@ -1373,14 +1225,15 @@ local function attack(expected: Instance)
 		end)
 	end
 	-- the blow carries the body along while the blade moves
-	local clip = WeaponAnims.SETS[name] and WeaponAnims.SETS[name].combo[step]
-	local carry = if clip then clip.step or 0 else 0
+	local set = WeaponAnims.SETS[name]
+	local clip = set and set.combo[step]
+	local carry = if clip then clip.step or 0 elseif step == data.hits then data.lunge or 0 else 0
 	if carry > 0 then
-		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
+		carry = math.min(carry, roomAhead(char, carry, (set and set.length or 4) * 0.7))
 	end
-	if clip and carry ~= 0 then
+	if carry ~= 0 then
 		local strokes = Weapons.strokes(data, step)
-		local from = (clip.windup or 0) * 0.6
+		local from = if clip then (clip.windup or 0) * 0.6 else strokes[1] - LUNGE_TIME
 		local to = math.max(strokes[#strokes], from + 0.12)
 		local now = os.clock()
 		dashing = { dir = flatLook(), speed = carry / (to - from), from = now + from, to = now + to }
@@ -1396,74 +1249,15 @@ local function punch()
 	end
 end
 
-local function refreshSlot()
-	local _, name = heldWeapon()
-	local bare = name ~= nil and Weapons.DATA[name].bare == true
-	CombatHud.setSlot("Ability3", if bare then { name = "Block" } else { name = "", locked = true })
+-- A recipe-tree weapon counts the hits to its power on the attack slot.
+local function refreshCharge()
+	local tool, name = heldWeapon()
 	local power = if name then WeaponPowers.DATA[name] else nil
-	if name and power then -- no skill to press: the slot counts the hits to the weapon's power
-		local tool = heldWeapon()
-		local charge = tool and tool:GetAttribute("Charge")
-		CombatHud.setSlot("Ability1", { name = `{charge or 0}/{power.burst.every}`, locked = true })
-		CombatHud.setCooldown("Ability1", 0)
-	elseif name then
-		CombatHud.setSlot("Ability1", { name = Weapons.DATA[name].skill.name })
-		local left = (skillReady[name] or 0) - os.clock()
-		CombatHud.setCooldown("Ability1", math.max(left, 0))
-	elseif player:GetAttribute("WindSlash") == true then
-		CombatHud.setSlot("Ability1", { name = "Wind Slash" }) -- what CombatHud shows without a weapon
-		CombatHud.setCooldown("Ability1", 0)
-	else
-		CombatHud.setSlot("Ability1", { name = "", locked = true })
-		CombatHud.setCooldown("Ability1", 0)
-	end
+	local text = if tool and power then `{tool:GetAttribute("Charge") or 0}/{power.burst.every}` else nil
+	CombatHud.setCount("Attack", text)
 end
 
-local function useSkill()
-	local char = player.Character
-	local key, name = heldWeapon()
-	local root = char and rootOf(char)
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	if not (char and key and name and root and humanoid and humanoid.Health > 0) then
-		return
-	end
-	local data = Weapons.DATA[name]
-	local skill = data.skill
-	if not skill then
-		return -- recipe-tree weapons have none (WeaponPowers)
-	end
-	local now = os.clock()
-	if now < (skillReady[name] or 0) or heldBack() or promptHas(Enum.KeyCode.E) then
-		return
-	end
-	if data.bare then
-		if not handsFree(humanoid) then
-			return
-		end
-		local combo = comboOf(key)
-		if Weapons.busy(combo, data, now) > 0 then
-			return
-		end
-		Weapons.lock(combo, data, now)
-	end
-	skillReady[name] = now + skill.cooldown
-	CombatHud.setCooldown("Ability1", skill.cooldown)
-	local camera = workspace.CurrentCamera
-	local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
-	local dir = flatLook()
-	face(root, dir)
-	Net.fireServer("Combat.Skill", aim)
-	startClip(char, name, 0)
-	if skill.kind == "dash" then
-		local start = now + skill.windup
-		dashing = { dir = dir, speed = (skill.distance or 10) / skill.active, from = start, to = start + skill.active }
-		task.delay(skill.windup, function()
-			Kit.play("whoosh_heavy", root, { volume = 0.5 })
-		end)
-	end
-end
-
--- The skill dash moves the body itself, the same way Movement's dash does (velocity set every frame).
+-- A blow that carries the body moves it itself, the same way Movement's dash does (velocity set every frame).
 local function stepDash()
 	local dash = dashing
 	if not dash then
@@ -1502,20 +1296,26 @@ local function makeInput()
 		act.Parent = context
 		return act
 	end
-	action("Skill", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }).Pressed:Connect(useSkill)
-	local block = action("Block", { Enum.KeyCode.F, Enum.KeyCode.ButtonL2 })
+	local block = action("Block", { Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = not promptHas(Enum.KeyCode.F)
+		blockHeld = true
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
 	end)
-	-- The gamepad trigger is an action, so a panel that sinks it keeps it; mouse and touch need the "was it on the
+	-- The gamepad triggers are actions, so a panel that sinks them keeps them; mouse and touch need the "was it on the
 	-- interface" flag, which only UserInputService gives.
 	action("Punch", { Enum.KeyCode.ButtonR2 }).Pressed:Connect(punch)
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and not onInterface then
+			blockHeld = true -- only listened to, so dragging still turns the camera
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			blockHeld = false
 		end
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(_position, onInterface)
@@ -1524,12 +1324,6 @@ local function makeInput()
 		end
 	end)
 	context.Parent = ReplicatedStorage -- same home as Movement's context
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		prompts[prompt] = true
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		prompts[prompt] = nil
-	end)
 end
 
 local function watchCharacter(char: Model)
@@ -1539,40 +1333,35 @@ local function watchCharacter(char: Model)
 			child.Activated:Connect(function()
 				attack(child)
 			end)
-			child:GetAttributeChangedSignal("Charge"):Connect(refreshSlot)
+			child:GetAttributeChangedSignal("Charge"):Connect(refreshCharge)
 		end
 	end
 	char.ChildAdded:Connect(function(child)
 		hook(child)
 		if child:IsA("Tool") then
-			refreshSlot()
+			refreshCharge()
 		end
 	end)
 	char.ChildRemoved:Connect(function(child)
 		if child:IsA("Tool") then
-			task.defer(refreshSlot)
+			task.defer(refreshCharge)
 		end
 	end)
 	for _, child in char:GetChildren() do
 		hook(child)
 	end
-	refreshSlot()
+	refreshCharge()
 end
 
 function Combat.start()
 	FirstPerson.start()
 	makeInput()
-	-- CombatHud rewrites the E button when this changes (the save loads after spawn), so name our skill again after it.
-	player:GetAttributeChangedSignal("WindSlash"):Connect(function()
-		task.defer(refreshSlot)
-	end)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)
 	end
 	local RunService = game:GetService("RunService")
 	RunService.PreSimulation:Connect(stepDash)
-	RunService.RenderStepped:Connect(stepOrbs)
 	RunService.PreSimulation:Connect(stepBlock)
 	Net.onClient("Combat.Cast", onCast)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)

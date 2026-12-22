@@ -82,7 +82,7 @@ return function()
 	local fists = Weapons.DATA.Fists
 	assert(fist("punch1", -1, fists.hitAt[1]) > 1.8, "punch 1: left fist not out at the hit")
 	assert(fist("punch2", 1, fists.hitAt[2]) > 1.8, "punch 2: right fist not out at the hit")
-	assert(fist("lunge", 1, fists.skill.windup) > 2.8, "lunge: right fist not out at the hit")
+	assert(fist("lunge", 1, fists.hitAt[3]) > 2.8, "lunge: right fist not out at the hit")
 
 	-- Clips that do not loop hold their ends.
 	local last = MoveAnims.sample("jump", MoveAnims.length("jump"))

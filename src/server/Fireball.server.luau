@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Fireball.Config)
+local Harm = require(script.Parent.Systems.Combat.Harm)
 
 local ABILITY = "EmberBolt" -- cooldown and rate-limit key
 local TARGET_TAG = "FireballTarget" -- test dummies; every Humanoid that is not the caster can be hit anyway
@@ -36,7 +37,7 @@ type Target = { model: Model, humanoid: Humanoid, root: BasePart }
 local charges: { [Player]: Charge } = {}
 local cooldownUntil: { [string]: number } = {} -- "<userId>:<ability>"
 local lastCall: { [string]: number } = {} -- "<userId>:<remote>"
-local burns: { [Humanoid]: { stacks: number, ends: number } } = {}
+local burns: { [Humanoid]: { stacks: number, ends: number, by: Model } } = {}
 
 -- Checks -----------------------------------------------------------------------------------------------------------
 
@@ -104,13 +105,10 @@ end
 local function targetOf(model: Model, caster: Model): Target?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model:FindFirstChild("HumanoidRootPart")
-	if model == caster or humanoid == nil or root == nil or not root:IsA("BasePart") then
+	if humanoid == nil or root == nil or not root:IsA("BasePart") then
 		return nil
 	end
-	if not Config.HIT_PLAYERS and Players:GetPlayerFromCharacter(model) then
-		return nil
-	end
-	if humanoid.Health <= 0 or model:FindFirstChildOfClass("ForceField") then
+	if not Harm.can(caster, model) then
 		return nil
 	end
 	return { model = model, humanoid = humanoid, root = root }
@@ -184,14 +182,15 @@ local function shove(target: Target, from: Vector3, studs: number)
 end
 
 -- Scorch: a burn that ticks every second; a second hit adds a stack (up to BURN_MAX_STACKS) and restarts the clock.
-local function ignite(humanoid: Humanoid)
+local function ignite(target: Target, by: Model)
+	local humanoid = target.humanoid
 	local burn = burns[humanoid]
 	if burn then
 		burn.stacks = math.min(burn.stacks + 1, Config.BURN_MAX_STACKS)
-		burn.ends = os.clock() + Config.BURN_TIME
+		burn.ends, burn.by = os.clock() + Config.BURN_TIME, by
 		return
 	end
-	local fresh = { stacks = 1, ends = os.clock() + Config.BURN_TIME }
+	local fresh = { stacks = 1, ends = os.clock() + Config.BURN_TIME, by = by }
 	burns[humanoid] = fresh
 	task.spawn(function()
 		while true do
@@ -199,7 +198,7 @@ local function ignite(humanoid: Humanoid)
 			if humanoid.Parent == nil or humanoid.Health <= 0 then
 				break
 			end
-			humanoid:TakeDamage(Config.BURN_DPS_PER_STACK * fresh.stacks)
+			Harm.deal(fresh.by, target.model, Config.BURN_DPS_PER_STACK * fresh.stacks, "tick")
 			if os.clock() >= fresh.ends then
 				break
 			end
@@ -213,11 +212,11 @@ type Cast = { burned: { [Humanoid]: boolean }, hit: { [Model]: boolean }, origin
 
 local function strike(cast: Cast, target: Target, scale: number, push: number, from: Vector3)
 	cast.hit[target.model] = true
-	target.humanoid:TakeDamage(Config.damage(scale))
+	Harm.deal(cast.caster, target.model, Config.damage(scale), "ability")
 	shove(target, from, push)
 	if not cast.burned[target.humanoid] then
 		cast.burned[target.humanoid] = true
-		ignite(target.humanoid)
+		ignite(target, cast.caster)
 	end
 end
 
@@ -344,7 +343,7 @@ local function lobBolt(cast: Cast, root: BasePart, aim: Vector3, grown: number)
 		for _ = 1, math.floor(fieldLife) do
 			task.wait(1)
 			for _, target in targetsNear(landing, radius, caster) do
-				target.humanoid:TakeDamage(Config.FIELD_DPS)
+				Harm.deal(caster, target.model, Config.FIELD_DPS, "tick")
 			end
 		end
 	end)

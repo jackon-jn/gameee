@@ -82,6 +82,7 @@ function StrikePanel.close()
 	current.frame:Destroy()
 	if context then
 		context.Enabled = false
+		Players.LocalPlayer:SetAttribute("KeysTaken", nil)
 	end
 end
 
@@ -394,6 +395,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	)
 	if context then
 		context.Enabled = true
+		Players.LocalPlayer:SetAttribute("KeysTaken", true) -- F strikes here: the abilities stay quiet
 	end
 end
 

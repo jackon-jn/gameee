@@ -4,26 +4,8 @@
 -- Times in seconds, distances in studs. `box` is the hit box (width, height, depth) whose centre sits `z` studs in
 -- front of the root; `boxes[step]` overrides it for one hit. `hitstop` and `shake` are per hit (client feel only).
 
-export type Skill = {
-	name: string,
-	kind: string, -- "dash" | "orb" | "pages" | "slam" | "lunge"
-	cooldown: number,
-	windup: number,
-	active: number,
-	recovery: number,
-	damage: number,
-	distance: number?, -- dash and lunge length; orb and page range
-	width: number?, -- dash hit width
-	radius: number?, -- orb burst and slam ring
-	speed: number?, -- orb and page studs/s
-	count: number?, -- pages
-	push: number?, -- lunge knockback speed
-	hitstop: number,
-	shake: number,
-}
-
 export type Weapon = {
-	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, F blocks, whole-body clips (Shared.FistClips)
+	bare: boolean?, -- bare hands: they can block, whole-body clips (Shared.FistClips)
 	hits: number,
 	gaps: { number },
 	endLag: number,
@@ -33,11 +15,12 @@ export type Weapon = {
 	box: { number },
 	boxes: { [number]: { number } }?,
 	push: number, -- finisher knockback speed
+	nudge: number?, -- knockback speed of the hits before it
+	lunge: number?, -- studs a bare-hand finisher carries the body (weapons: `step` in Shared.WeaponAnims)
 	hitstop: { number },
 	shake: { number },
 	ranged: { range: number, cone: number, speed: number }?, -- Book: auto-aimed pages, no box
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
-	skill: Skill, -- nil on the recipe-tree weapons (Shared.WeaponPowers instead): check before use
 }
 
 local StyleMoves = require(script.Parent.StyleMoves)
@@ -73,19 +56,6 @@ Weapons.DATA = {
 		push = 45,
 		hitstop = { 0.04, 0.04, 0.04, 0.05, 0.1 },
 		shake = { 0, 0, 0, 0, 0.25 },
-		skill = {
-			name = "Dash Slash",
-			kind = "dash",
-			cooldown = 6,
-			windup = 0.2,
-			active = 0.15,
-			recovery = 0.35,
-			damage = 30,
-			distance = 11,
-			width = 5,
-			hitstop = 0.06,
-			shake = 0.35,
-		},
 	},
 	Staff = {
 		hits = 4,
@@ -99,20 +69,6 @@ Weapons.DATA = {
 		push = 30,
 		hitstop = { 0.04, 0.04, 0.05, 0.09 },
 		shake = { 0, 0, 0, 0.2 },
-		skill = {
-			name = "Light Orb",
-			kind = "orb",
-			cooldown = 7,
-			windup = 0.3,
-			active = 0.1,
-			recovery = 0.3,
-			damage = 32,
-			distance = 60,
-			radius = 6,
-			speed = 40,
-			hitstop = 0.06,
-			shake = 0.3,
-		},
 	},
 	Book = {
 		hits = 4,
@@ -126,20 +82,6 @@ Weapons.DATA = {
 		hitstop = { 0.03, 0.03, 0.03, 0.06 },
 		shake = { 0, 0, 0, 0.15 },
 		ranged = { range = 30, cone = 40, speed = 70 },
-		skill = {
-			name = "Page Storm",
-			kind = "pages",
-			cooldown = 8,
-			windup = 0.25,
-			active = 0.6,
-			recovery = 0.3,
-			damage = 7,
-			distance = 40,
-			speed = 60,
-			count = 6,
-			hitstop = 0.03,
-			shake = 0.3,
-		},
 	},
 	Spear = {
 		hits = 4,
@@ -153,19 +95,6 @@ Weapons.DATA = {
 		push = 50,
 		hitstop = { 0.04, 0.04, 0.05, 0.09 },
 		shake = { 0, 0, 0, 0.25 },
-		skill = {
-			name = "Lunge",
-			kind = "dash",
-			cooldown = 6,
-			windup = 0.3,
-			active = 0.18,
-			recovery = 0.4,
-			damage = 34,
-			distance = 14,
-			width = 4,
-			hitstop = 0.07,
-			shake = 0.35,
-		},
 	},
 	Greatsword = {
 		hits = 4,
@@ -178,44 +107,23 @@ Weapons.DATA = {
 		push = 60,
 		hitstop = { 0.08, 0.08, 0.09, 0.14 },
 		shake = { 0.1, 0.1, 0.12, 0.4 },
-		skill = {
-			name = "Ground Slam",
-			kind = "slam",
-			cooldown = 9,
-			windup = 0.5,
-			active = 0.1,
-			recovery = 0.6,
-			damage = 50,
-			radius = 10,
-			hitstop = 0.12,
-			shake = 0.5,
-		},
 	},
-	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows that alternate for as long as you click.
+	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows, then the heavy
+	-- lunge that ends the combo.
 	Fists = {
 		bare = true,
-		hits = 2,
-		gaps = { 0.7 },
-		endLag = 0.7,
-		reset = math.huge,
-		hitAt = { 0.15, 0.15 },
-		damage = { 8, 8 },
+		hits = 3,
+		gaps = { 0.7, 0.7 },
+		endLag = 1,
+		reset = 1.5,
+		hitAt = { 0.15, 0.15, 0.45 }, -- the lunge's fist reaches full length late
+		damage = { 8, 8, 20 },
 		box = { 5, 6, 5, 3.5 },
-		push = 15,
-		hitstop = { 0.04, 0.04 },
-		shake = { 0, 0 },
-		skill = {
-			name = "Heavy Lunge",
-			kind = "lunge",
-			cooldown = 1.2,
-			windup = 0.45, -- the fist reaches full length here
-			active = 0.1,
-			recovery = 0.45,
-			damage = 20,
-			push = 40,
-			hitstop = 0.08,
-			shake = 0.3,
-		},
+		push = 40,
+		nudge = 15,
+		lunge = 8,
+		hitstop = { 0.04, 0.04, 0.08 },
+		shake = { 0, 0, 0.3 },
 	},
 } :: { [string]: Weapon }
 
@@ -245,12 +153,6 @@ function Weapons.strokes(weapon: Weapon, step: number): { number }
 	return times
 end
 
--- Holds the clicks until the skill that starts at `now` is over; the combo then starts again at hit 1.
-function Weapons.lock(state: State, weapon: Weapon, now: number)
-	state.step = weapon.hits
-	state.at = now + (if weapon.skill then Weapons.skillTime(weapon.skill) else 0) - weapon.endLag
-end
-
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
 -- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1.
 function Weapons.next(state: State, weapon: Weapon, now: number, slack: number): number?
@@ -273,11 +175,6 @@ function Weapons.box(weapon: Weapon, step: number): (Vector3, number)
 	return Vector3.new(b[1], b[2], b[3]), b[4]
 end
 
--- Length of the whole skill.
-function Weapons.skillTime(skill: Skill): number
-	return skill.windup + skill.active + skill.recovery
-end
-
 -- Block (bare hands). A blocked hit lets a fifth of the damage through and costs guard; at none left the guard breaks and
 -- the whole hit lands. Guard comes back once no hit has been blocked for a while. Being struck stops attacks for a
 -- moment (`stun`); a broken guard stops attacks and blocking (`broken`).
@@ -289,7 +186,7 @@ function Weapons.newGuard(): Guard
 	return { left = Weapons.GUARD.full, at = -math.huge, stunned = -math.huge, broken = -math.huge }
 end
 
--- An enemy hit at `now`: what happens ("blockHit" | "guardBreak" | "hurt") and the share of the damage that lands.
+-- A hit at `now`: what happens ("blockHit" | "guardBreak" | "hurt") and the share of the damage that lands.
 function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string, number)
 	local g = Weapons.GUARD
 	if not blocking or now < guard.broken then
@@ -308,7 +205,8 @@ function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string,
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------
--- A target is a Model with a living Humanoid and the `Enemy` tag; players only when `players` is true (PvP is off).
+-- A target is a Model with a living Humanoid and the `Enemy` tag; players only when `players` is
+-- true: the server then asks Combat.Harm who may be hurt (Shared.Pvp).
 
 local function targetOf(part: BasePart, players: boolean): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
@@ -358,14 +256,16 @@ function Weapons.inRadius(attacker: Model, center: Vector3, radius: number, play
 	return found
 end
 
--- The closest target within `range` and `cone` degrees of `direction` (flat), for auto-aimed bolts and pages.
+-- The closest target within `range` and `cone` degrees of `direction` (flat), for auto-aimed bolts and pages. `can`
+-- leaves out targets that may not be hurt.
 function Weapons.aimed(
 	attacker: Model,
 	origin: Vector3,
 	direction: Vector3,
 	range: number,
 	cone: number,
-	players: boolean
+	players: boolean,
+	can: ((Model) -> boolean)?
 ): Model?
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 1e-3 then
@@ -378,7 +278,7 @@ function Weapons.aimed(
 		local offset = Vector3.new(pivot.X - origin.X, 0, pivot.Z - origin.Z)
 		local distance = offset.Magnitude
 		local angle = if distance < 1e-3 then 0 else math.deg(math.acos(math.clamp(offset.Unit:Dot(flat), -1, 1)))
-		if angle <= cone and distance < bestDistance then
+		if angle <= cone and distance < bestDistance and (not can or can(model)) then
 			best, bestDistance = model, distance
 		end
 	end

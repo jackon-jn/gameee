@@ -551,7 +551,7 @@ local function makeInput()
 	open.Name = "ToggleMemoryBook"
 	open.Type = Enum.InputActionType.Bool
 	open.Parent = context
-	for _, code in { Enum.KeyCode.T, Enum.KeyCode.ButtonY } do
+	for _, code in { Enum.KeyCode.J, Enum.KeyCode.DPadLeft } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = open
@@ -594,9 +594,9 @@ local function makeButton()
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- left of the Map button on desktop and on touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (T), clear of the skill cluster
+		button.Visible = touch -- desktop opens it from the CombatHud system menu (J), clear of the skill cluster
 		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
-		button.Text = if touch then "Book" else "Book (T)"
+		button.Text = if touch then "Book" else "Book (J)"
 		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
 	end
 	place()

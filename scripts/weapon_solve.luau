@@ -168,8 +168,6 @@ for _, name in names do
 		table.insert(out, clip(c, `hit {i}`))
 	end
 	table.insert(out, "\t\t},")
-	table.insert(out, "\t\tskill = " .. string.sub(clip(d.skill, "skill"), 4) .. "")
-	out[#out] = string.gsub(out[#out], ",$", ",")
 	table.insert(out, "\t},")
 end
 table.insert(out, "}")

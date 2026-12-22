@@ -26,12 +26,8 @@ return function()
 		assert(data, `{name}: has weapon data`)
 		assert(#set.combo == data.hits, `{name}: one clip per combo hit`)
 		assert(#set.hold.idle == WeaponAnims.CHANNELS and #set.hold.run == WeaponAnims.CHANNELS, `{name}: hold rows`)
-		local clips = table.clone(set.combo)
-		if set.skill then
-			table.insert(clips, set.skill)
-		end
-		for i, clip in clips do
-			local label = if i > data.hits then `{name} skill` else `{name} hit {i}`
+		for i, clip in set.combo do
+			local label = `{name} hit {i}`
 			local keys = clip.keys
 			for k = 2, #keys do
 				assert(keys[k][1] > keys[k - 1][1], `{label}: keys in time order`)
@@ -43,28 +39,23 @@ return function()
 				`{label}: hold at both ends`
 			)
 			local len = WeaponAnims.length(clip)
-			if i <= data.hits then
-				local limit = if i < data.hits then data.gaps[i] else data.endLag
-				-- A recipe-tree clip runs on after its gap; the next one takes over from wherever it is.
-				assert(clip.gap or len <= limit + 0.05, `{label}: clip ends about when the next click is allowed`)
-				local hitAt = data.hitAt[i]
-				local trail = assert(clip.trail, `{label}: has a trail window`)
-				assert(
-					trail[1] < hitAt and hitAt <= trail[2] and trail[2] < len,
-					`{label}: hit inside the trail window`
-				)
-				local blade = BLADE[name] or set.length or 0
-				if clip.shape == "shot" or clip.left then
-					blade = 0 -- the right hand's tip is not what strikes
-				end
-				if blade > 0 then
-					local tipAt = WeaponAnims.tip(WeaponAnims.sample(keys, hitAt), blade)
-					assert(tipAt.Z < -1.5, `{label}: tip in front at the hit ({tipAt.Z})`)
-					local from = WeaponAnims.tip(WeaponAnims.sample(keys, trail[1]), blade)
-					local to = WeaponAnims.tip(WeaponAnims.sample(keys, trail[2]), blade)
-					-- a full spin ends where it began
-					assert(clip.shape == "round" or (to - from).Magnitude > 1.5, `{label}: the trail sweeps an arc`)
-				end
+			local limit = if i < data.hits then data.gaps[i] else data.endLag
+			-- A recipe-tree clip runs on after its gap; the next one takes over from wherever it is.
+			assert(clip.gap or len <= limit + 0.05, `{label}: clip ends about when the next click is allowed`)
+			local hitAt = data.hitAt[i]
+			local trail = assert(clip.trail, `{label}: has a trail window`)
+			assert(trail[1] < hitAt and hitAt <= trail[2] and trail[2] < len, `{label}: hit inside the trail window`)
+			local blade = BLADE[name] or set.length or 0
+			if clip.shape == "shot" or clip.left then
+				blade = 0 -- the right hand's tip is not what strikes
+			end
+			if blade > 0 then
+				local tipAt = WeaponAnims.tip(WeaponAnims.sample(keys, hitAt), blade)
+				assert(tipAt.Z < -1.5, `{label}: tip in front at the hit ({tipAt.Z})`)
+				local from = WeaponAnims.tip(WeaponAnims.sample(keys, trail[1]), blade)
+				local to = WeaponAnims.tip(WeaponAnims.sample(keys, trail[2]), blade)
+				-- a full spin ends where it began
+				assert(clip.shape == "round" or (to - from).Magnitude > 1.5, `{label}: the trail sweeps an arc`)
 			end
 			-- The monotone sampler never leaves the range of the two keys around t.
 			for k = 1, #keys - 1 do

@@ -214,6 +214,8 @@ local SOUNDS: { [string]: { Variant } } = {
 	},
 }
 
+Kit.SOUNDS = SOUNDS -- AbilityFx adds its roles
+
 -- Parts under the camera ----------------------------------------------------------------------------------------------
 
 local folder: Folder? = nil
@@ -348,6 +350,8 @@ local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEm
 	emitter.Speed = NumberRange.new(spec.speed[1] * scale, spec.speed[2] * scale)
 	return emitter
 end
+
+Kit.emitter = makeEmitter
 
 export type Unit = { attachment: Attachment, emitter: ParticleEmitter, rate: number, carry: number }
 

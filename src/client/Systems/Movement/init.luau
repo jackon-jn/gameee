@@ -161,7 +161,9 @@ local function onHeartbeat(dt: number)
 	end
 	local buff = hum:GetAttribute("SpeedBuff")
 	local buffMult = if type(buff) == "number" and buff > 0 and buff <= 2 then buff else 1
-	local walk = Config.walkSpeed(base :: number, sprinting, crouching, crawling) * buffMult
+	local walk = Config.walkSpeed(base :: number, sprinting, crouching, crawling)
+		* buffMult
+		* Config.speedShare(hum:GetAttribute("SpeedShare"))
 	if held then
 		walk = 0
 	end
@@ -286,7 +288,9 @@ local function bindCharacter(char: Model)
 			local base = hum:GetAttribute("BaseSpeed")
 			local crouched = char:GetAttribute("Crouching") or char:GetAttribute("Crawling")
 			if type(base) == "number" and not crouched and hum.WalkSpeed > 0 then
-				hum.WalkSpeed = base * (if sprinting then Config.SPRINT_MULT else 1)
+				hum.WalkSpeed = base
+					* (if sprinting then Config.SPRINT_MULT else 1)
+					* Config.speedShare(hum:GetAttribute("SpeedShare"))
 			end
 		end)
 	)

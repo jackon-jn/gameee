@@ -23,6 +23,7 @@ local function addPrompt(spot: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "PhotoPrompt"
 	prompt.ActionText = "Take a photo"
 	prompt.ObjectText = ""

@@ -1,0 +1,126 @@
+--!strict
+-- The one door for damage from a fighter (weapon, ability, burn tick, monster): who may hurt whom, the player versus
+-- player share, the filters other systems add (shields, wards), the bare-hands guard, then TakeDamage and the listeners.
+-- Never requires Combat (Combat requires this). Fall and lava damage do not pass here.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
+
+export type Kind = "weapon" | "ability" | "tick"
+export type Filter = (attacker: Model?, target: Model, damage: number, kind: string) -> number
+export type Listener = (attacker: Model?, target: Model, damage: number, kind: string) -> ()
+
+local Harm = {}
+
+local filters: { Filter } = {}
+local listeners: { Listener } = {}
+local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
+local guardSeqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Characters seen with a player: a burn still counts as a player's after its caster has respawned or left.
+local people: { [Model]: true } = setmetatable({}, { __mode = "k" }) :: any
+
+local function isPlayer(model: Model): boolean
+	if Players:GetPlayerFromCharacter(model) then
+		people[model] = true
+	end
+	return people[model] == true
+end
+
+-- Both are player characters and one stands in a safe zone.
+local function sheltered(attacker: Model, target: Model): boolean
+	return isPlayer(attacker)
+		and isPlayer(target)
+		and (Pvp.safe(attacker:GetPivot().Position) or Pvp.safe(target:GetPivot().Position))
+end
+
+local function living(target: Model): Humanoid?
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 or target:FindFirstChildOfClass("ForceField") then
+		return nil
+	end
+	return humanoid
+end
+
+function Harm.can(attacker: Model, target: Model): boolean
+	return attacker ~= target and living(target) ~= nil and not sheltered(attacker, target)
+end
+
+-- The targets of a hit query (Weapons.inBox, inRadius) that `attacker` may hurt.
+function Harm.only(attacker: Model, targets: { Model }): { Model }
+	local list = {}
+	for _, target in targets do
+		if Harm.can(attacker, target) then
+			table.insert(list, target)
+		end
+	end
+	return list
+end
+
+-- The bare-hands guard of a character (block, stun, guard break).
+function Harm.guardOf(character: Model): Weapons.Guard
+	local guard = guards[character]
+	if not guard then
+		guard = Weapons.newGuard()
+		guards[character] = guard
+	end
+	return guard
+end
+
+-- A blow at a player with empty hands: the share that gets through the block. `Guard` ("kind|seq") tells every client.
+local function throughGuard(target: Model): number
+	local _, weapon = Weapons.held(target)
+	if not (weapon and Weapons.DATA[weapon].bare) then
+		return 1
+	end
+	local kind, share = Weapons.takeHit(Harm.guardOf(target), target:GetAttribute("Blocking") == true, os.clock())
+	if kind == "guardBreak" then
+		target:SetAttribute("Blocking", nil)
+	end
+	local seq = (guardSeqs[target] or 0) + 1
+	guardSeqs[target] = seq
+	target:SetAttribute("Guard", `{kind}|{seq}`)
+	return share
+end
+
+-- Hurts `target` and returns the damage done (0 when it is dead, shielded or sheltered). `attacker` nil: nobody's.
+function Harm.deal(attacker: Model?, target: Model, damage: number, kind: Kind): number
+	local humanoid = living(target)
+	if not humanoid or damage ~= damage or damage <= 0 then
+		return 0
+	end
+	local person = isPlayer(target)
+	if attacker and attacker ~= target and person and isPlayer(attacker) then
+		if sheltered(attacker, target) then
+			return 0
+		end
+		damage *= Pvp.SHARE
+	end
+	for _, filter in filters do
+		damage = filter(attacker, target, damage, kind)
+	end
+	if damage <= 0 then
+		return 0
+	end
+	if person and kind == "weapon" then
+		damage *= throughGuard(target)
+	end
+	humanoid:TakeDamage(damage)
+	for _, listener in listeners do
+		task.spawn(listener, attacker, target, damage, kind)
+	end
+	return damage
+end
+
+-- Adds a rule that changes every damage dealt, run in the order added, before the guard. It must not yield.
+function Harm.filter(fn: Filter)
+	table.insert(filters, fn)
+end
+
+-- Calls `fn` after every damage dealt.
+function Harm.onDealt(fn: Listener)
+	table.insert(listeners, fn)
+end
+
+return Harm

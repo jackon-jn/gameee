@@ -48,6 +48,7 @@ end
 local function bind(model: Instance)
 	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true)
 	if prompt and model:IsA("Model") then
+		prompt.KeyboardKeyCode = Enum.KeyCode.T -- the map builder's older chests carry E
 		prompt.Triggered:Connect(function(player)
 			onTriggered(model, player)
 		end)

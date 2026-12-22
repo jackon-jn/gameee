@@ -15,7 +15,6 @@ local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 70
 local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 150, 128
-local VITALS = 42 -- the vitals block's height (CombatHud Vitals)
 local GAP = 10
 
 local player = Players.LocalPlayer
@@ -87,7 +86,9 @@ end
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local bar = CombatUIConfig.HOTBAR
-	local below = if touch then bar.touchBottom else bar.bottom + bar.slot + bar.gap + VITALS + GAP
+	local below = if touch
+		then bar.touchBottom
+		else bar.bottom + bar.slot + bar.gap + CombatUIConfig.SIZES.vitalsHeight + GAP
 	box.Position = UDim2.new(0.5, 0, 1, -below)
 	box.Size = UDim2.new(0.92, 0, 0, if touch then TOUCH_HEIGHT else HEIGHT)
 	setStackHidden(touch)

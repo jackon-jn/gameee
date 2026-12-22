@@ -17,8 +17,8 @@ local fists = Weapons.DATA.Fists
 type Shot = { stop: number, trail: { number }? }
 local SHOTS: { [string]: Shot } = {
 	punch1 = { stop = fists.gaps[1], trail = { 0.06, 0.22, 0.43, 0.55 } },
-	punch2 = { stop = fists.endLag, trail = { 0.06, 0.28, 0.42, 0.55 } },
-	lunge = { stop = Weapons.skillTime(fists.skill), trail = { 0.38, 0.55 } },
+	punch2 = { stop = fists.gaps[2], trail = { 0.06, 0.28, 0.42, 0.55 } },
+	lunge = { stop = fists.endLag, trail = { 0.38, 0.55 } },
 	blockHit = { stop = MoveAnims.length("blockHit") },
 	guardBreak = { stop = Weapons.GUARD.broken },
 	hurt1 = { stop = MoveAnims.length("hurt1") },

@@ -28,4 +28,13 @@ return function()
 	assert(C.stepStamina(50, 0, 1, C.REGEN_DELAY, false) == 50, "no regen in the air")
 	assert(C.stepStamina(50, 0, 0.5, C.REGEN_DELAY, true) == 57, "regen 14/s on the ground")
 	assert(C.stepStamina(99, 0, 1, 5, true) == C.STAMINA_MAX, "regen caps at max")
+
+	assert(
+		C.speedShare(nil) == 1 and C.speedShare("2") == 1 and C.speedShare(0 / 0) == 1,
+		"no real number: normal speed"
+	)
+	assert(C.speedShare(-1) == 0 and C.speedShare(0.6) == 0.6 and C.speedShare(9) == C.SHARE_MAX, "clamped")
+	assert(C.combineShares({}) == 1 and C.combineShares({ slow = 0.5, haste = 1.5 }) == 0.75, "shares multiply")
+	assert(C.combineShares({ root = 0, haste = 2 }) == 0, "rooted stays rooted")
+	assert(C.combineShares({ a = 2, b = 2 }) == C.SHARE_MAX, "boosts are capped together")
 end

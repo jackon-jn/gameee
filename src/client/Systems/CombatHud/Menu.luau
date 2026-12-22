@@ -61,7 +61,7 @@ function Menu.build(screen: ScreenGui)
 	list.Parent = bar
 
 	addButton("Bag", "I", 1, Bag.toggle)
-	thumbRow[addButton("Book", "T", 2, MemoryBook.toggle)] = true
+	thumbRow[addButton("Book", "J", 2, MemoryBook.toggle)] = true
 	thumbRow[addButton("Map", "M", 3, WorldMap.toggle)] = true
 	local gfx: TextButton
 	gfx = addButton("Gfx", "Auto", 4, function()

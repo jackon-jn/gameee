@@ -262,7 +262,7 @@ local function drawShot(root: BasePart, id: string, heavy: boolean, scale: numbe
 end
 
 -- One attack: draws each of its slashes, stabs or shots when that hand's blade starts to move. `clip` is nil for bare
--- hands (`step` picks the fist, 0 = the lunge).
+-- hands (`step` picks the fist, 3 = the lunge).
 function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, clip: WeaponAnims.Clip?, scale: number)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
@@ -284,7 +284,7 @@ function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, c
 		list = pathsOf(id, clip)
 	else
 		local side = if step == 1 then -0.7 else 0.7
-		local start = if step == 0 then 0.36 else 0.08
+		local start = if step == 3 then 0.36 else 0.08
 		list[1] = SlashPath.thrust(Vector3.new(side, 0.6, -1), Vector3.new(side * 0.2, 0.6, -4.2), start, start + 0.1)
 	end
 	for i, swing in list do

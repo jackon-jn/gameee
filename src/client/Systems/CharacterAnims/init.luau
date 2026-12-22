@@ -19,6 +19,7 @@ local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
 
 local Combat = require(script.Parent.Combat)
 local FistStyle = require(script.Parent.Combat.FistStyle)
+local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Feel = require(script.Parent.Parent.Feel)
 local MoveFx = require(script.MoveFx)
 local Stance = require(script.Stance)
@@ -638,6 +639,7 @@ local function step(char: Model, dt: number)
 	local info = { move = move, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
 	Combat.pose(char, rig, info)
 	blendSpecial(char, rig, s)
+	Body.pose(char, rig :: any, 1 - info.special, move, dt)
 	Combat.place(char, rig, info) -- last: the weapon follows the arms as they are now
 end
 

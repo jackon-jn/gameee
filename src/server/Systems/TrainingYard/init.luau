@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Harm = require(script.Parent.Combat.Harm)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local DUMMY_HEALTH = 5000
@@ -45,7 +46,7 @@ local function playersNear(center: Vector3, radius: number): { [Player]: Model }
 	return found
 end
 
-local function hitPlayer(dummy: Model, player: Player, character: Model)
+local function hitPlayer(dummy: Model, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return
@@ -54,18 +55,7 @@ local function hitPlayer(dummy: Model, player: Player, character: Model)
 	if damage <= 0 then
 		return
 	end
-	local combatModule = script.Parent:FindFirstChild("Combat")
-	if combatModule then
-		local ok, combat = pcall(require, combatModule)
-		if ok and type(combat) == "table" and type(combat.enemyHit) == "function" then
-			local okHit, _, avoided = pcall(combat.enemyHit, dummy, character, damage)
-			if okHit and avoided then
-				Net.fire("TrainingYard.Dodged", player, avoided)
-			end
-			return
-		end
-	end
-	humanoid:TakeDamage(damage)
+	Harm.deal(dummy, character, damage, "weapon")
 end
 
 local function runCounter(dummy: Model)
@@ -87,8 +77,8 @@ local function runCounter(dummy: Model)
 		end
 		local center = (rootOf(dummy) or root).Position
 		local hit = playersNear(center, TELEGRAPH_RADIUS)
-		for player, character in hit do
-			hitPlayer(dummy, player, character)
+		for _, character in hit do
+			hitPlayer(dummy, character)
 		end
 		for player in inside do
 			local character = player.Character

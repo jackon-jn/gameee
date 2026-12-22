@@ -8,9 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
+local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local Omen = require(script.Parent.Omen)
 
@@ -77,9 +79,9 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	end
 	for _, player in Players:GetPlayers() do
 		local theirs = rootOf(player)
-		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local victim = player.Character
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-			victim:TakeDamage(spec.swipeDamage)
+			Harm.deal(model, victim, spec.swipeDamage, "weapon")
 		end
 	end
 end
@@ -144,7 +146,8 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
-				local nx, nz = pos.X + dir.X * spec.speed * dt, pos.Z + dir.Z * spec.speed * dt
+				local studs = spec.speed * MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare")) * dt
+				local nx, nz = pos.X + dir.X * studs, pos.Z + dir.Z * studs
 				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz) * CFrame.Angles(0, heading, 0)
 			elseif goal == home then
 				-- home again and nobody about: sink and sleep

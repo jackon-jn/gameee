@@ -24,7 +24,22 @@ local MovementConfig = {
 	PAGE_HIDE = 20,
 	CULL_DISTANCE = 250,
 	CULL_TICK = 0.5,
+	SHARE_MAX = 2.5, -- the most the Humanoid attribute SpeedShare can multiply a speed by
 }
+
+-- A SpeedShare attribute as a multiplier: 1 when unset or not a real number, clamped to 0..SHARE_MAX.
+function MovementConfig.speedShare(value: any): number
+	return if type(value) == "number" and value == value then math.clamp(value, 0, MovementConfig.SHARE_MAX) else 1
+end
+
+-- Several named slows and boosts on one body multiply.
+function MovementConfig.combineShares(shares: { [string]: number }): number
+	local product = 1
+	for _, share in shares do
+		product *= math.max(share, 0)
+	end
+	return MovementConfig.speedShare(product)
+end
 
 -- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints, crawling slowest.
 function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean, crawling: boolean?): number

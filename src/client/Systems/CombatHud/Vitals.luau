@@ -1,6 +1,6 @@
 --!strict
--- CombatHud bottom-centre vitals: Reader rank, pixel HP bar (Humanoid) and stamina bar (LocalPlayer attributes Stamina and
--- StaminaMax; the bar hides after STAMINA_HIDE_DELAY seconds at full, like Genshin).
+-- CombatHud bottom-centre vitals: Reader rank, pixel HP bar (Humanoid), stamina bar (LocalPlayer attributes Stamina and
+-- StaminaMax) and mana bar (Vitals.setMana); the last two hide after BAR_HIDE_DELAY seconds at full, like Genshin.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,10 +22,12 @@ local STAMINA_MID = Color3.fromRGB(200, 220, 60)
 local STAMINA_LOW = Color3.fromRGB(220, 100, 40)
 local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- exhausted
 local STAMINA_RIM = Color3.fromRGB(255, 120, 0) -- the rim while exhausted
+local MANA = Color3.fromRGB(70, 140, 255)
 local HEART = { "01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000" }
+local DROP = { "001100", "001100", "011110", "111111", "111111", "011110" }
 local BOLT = { "001110", "011100", "111110", "001100", "011000", "110000" }
 
-type Bar = { holder: Frame, body: Frame, icon: Frame, rim: UIStroke, cells: { Frame } }
+type Bar = { holder: Frame, body: Frame, icon: Frame, rim: UIStroke, cells: { Frame }, ticket: number } -- ticket: counts the repaints, so a late hide knows it is stale
 
 local player = Players.LocalPlayer
 
@@ -34,11 +36,12 @@ local Vitals = {}
 local root: Frame
 local health: Bar
 local stamina: Bar
+local mana: Bar
+local manaValue, manaMax = 1, 1 -- kept so a setMana before build is shown
 local lastHealth = 0
 local hurtTicket = 0
 local hpText: TextLabel
 local rankText: TextLabel
-local hideTicket = 0
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A row of ten blocks in a black frame with a white rim, a pixel icon at its left end.
@@ -71,7 +74,7 @@ local function bar(parent: Instance, height: number, icon: { string }, order: nu
 		cell.Parent = frame
 		cells[i] = cell
 	end
-	return { holder = holder, body = body, icon = picture, rim = rim, cells = cells }
+	return { holder = holder, body = body, icon = picture, rim = rim, cells = cells, ticket = 0 }
 end
 
 local function fill(target: Bar, share: number, color: Color3, iconColor: Color3)
@@ -143,6 +146,29 @@ local function bindCharacter(character: Model)
 	)
 end
 
+-- Shows a bar while it is not full, and a little longer.
+local function settle(target: Bar, full: boolean)
+	target.ticket += 1
+	if not full then
+		target.holder.Visible = true
+		return
+	end
+	local mine = target.ticket
+	task.delay(CombatUIConfig.BAR_HIDE_DELAY, function()
+		if target.ticket == mine then
+			target.holder.Visible = false
+		end
+	end)
+end
+
+function Vitals.setMana(value: number, max: number)
+	manaValue, manaMax = value, math.max(max, 1)
+	if mana then
+		fill(mana, math.clamp(manaValue / manaMax, 0, 1), MANA, MANA)
+		settle(mana, manaValue >= manaMax)
+	end
+end
+
 local function showStamina()
 	local value = player:GetAttribute("Stamina")
 	local max = player:GetAttribute("StaminaMax")
@@ -157,17 +183,7 @@ local function showStamina()
 		else STAMINA_FULL
 	fill(stamina, share, color, color)
 	stamina.rim.Color = if out then STAMINA_RIM else Color3.new(1, 1, 1)
-	hideTicket += 1
-	if current < limit then
-		stamina.holder.Visible = true
-		return
-	end
-	local mine = hideTicket
-	task.delay(CombatUIConfig.STAMINA_HIDE_DELAY, function()
-		if hideTicket == mine then
-			stamina.holder.Visible = false
-		end
-	end)
+	settle(stamina, current >= limit)
 end
 
 local function showRank()
@@ -201,6 +217,8 @@ function Vitals.build(screen: ScreenGui)
 
 	health = bar(root, 22, HEART, 2)
 	stamina = bar(root, 16, BOLT, 3)
+	mana = bar(root, 16, DROP, 4)
+	Vitals.setMana(manaValue, manaMax)
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)

@@ -40,7 +40,6 @@ export type Hold = {
 export type Set = {
 	hold: Hold,
 	combo: { Clip },
-	skill: Clip?,
 	length: number?,
 	wrist: number?, -- the right wrist stays at this angle (gauntlets are worn, not held)
 	leftWrist: number?, -- the left hand holds one too, at this wrist angle
