@@ -2,6 +2,7 @@
 
     Blender -b -P art/samjogo/build.py -- <picture folder> [id ...]
 
+With PREVIEW=1 only the pictures are made and no game file is touched.
 Writes src/client/WeaponModels/<id>.luau (packed triangles, read by WeaponModels/init.luau) and one picture a weapon.
 Unit = stud, origin = the middle of the grip, blade along +Y, front toward +Z (Roblox axes).
 """
@@ -23,11 +24,14 @@ import designs3  # adds the third tree
 import designs4  # adds the fourth tree
 import designs5  # adds the fifth tree
 import designs6  # adds the sixth tree
+import designs7  # remakes the third tree
+import forge
 import solid
 from solid import OPT, PARTS, TF, METAL, Gl, T
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT, WANT = ARGS[0], ARGS[1:]
+PREVIEW = os.environ.get("PREVIEW") == "1"
 DATA = os.path.join(HERE, "..", "..", "src", "client", "WeaponModels")
 # id: grip height in the drawing, studs per drawing unit
 FIT = {
@@ -46,6 +50,7 @@ FIT = {
     "rabbit": (-1.4, 0.92), "kronos": (-0.9, 0.93), "durandal": (-1.4, 0.84), "omukade": (0.0, 0.85), "wukong": (-0.9, 0.88),
     "circe": (-0.7, 0.9), "skofnung": (-1.15, 0.9), "sibyl": (0.2, 0.55), "nue": (-1.25, 0.86), "sampo": (-1.4, 0.92),
     "nuada": (0.55, 0.92), "nuhoko": (-0.9, 0.92), "ammit": (-0.9, 0.93), "kunpeng": (-1.45, 0.84), "moye": (-0.8, 0.9),
+    "oni_skull": (0, 1), "oni_jaw": (0, 1), "oni": (0, 1),
 }
 DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel", "catsith", "nemea", "nuada", "moye"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight
@@ -58,7 +63,7 @@ class C:
 
 
 def gather(id_):
-    d = designs.D[id_]
+    d = designs.D.get(id_) or designs7.SHOWN[id_]
     c = C()
     c.id, c.tier = id_, d[3]
     c.M, c.G, c.H, c.g, c.w = T(*d[6]), T(*d[7]), T(*d[8]), Gl(d[9]), Gl(tuple(0.6 + 0.4 * x for x in d[9]))
@@ -67,6 +72,7 @@ def gather(id_):
     if d[2] not in ("Gauntlets", "Staff", "Axe", "Bow", "Book"):
         METAL.add(tuple(d[6]))
     PARTS.clear()
+    forge.MESH.clear()
     TF[:] = [1, 0, 0, 0, 1]
     OPT["dual"] = id_ in DUAL
     d[0](c)
@@ -77,7 +83,8 @@ def triangles(id_):
     """kind -> list of ((a, b, c) positions, colour) in studs, wound outward"""
     z0, k = FIT[id_]
     out = {n: [] for n in KINDS}
-    for vs, fs, cols, kind in PARTS:
+    smooth = [(vs, fs, [tuple(cs[i] for i in f) for f in fs], kind) for vs, fs, cs, kind in forge.MESH]
+    for vs, fs, cols, kind in PARTS + smooth:
         w = [Vector((x * k, (z - z0) * k, -y * k)) for x, y, z in vs]
         tris = []
         vol = 0.0
@@ -86,9 +93,10 @@ def triangles(id_):
             for i in range(1, len(f) - 1):
                 a, b, c = w[f[0]], w[f[i]], w[f[i + 1]]
                 if (b - a).cross(c - a).length > 1e-7:
-                    tris.append((a, b, c, col))
+                    paint = (col[0], col[i], col[i + 1]) if isinstance(col[0], tuple) else (col,) * 3
+                    tris.append((a, b, c, paint))
                     vol += (a - mid).dot((b - mid).cross(c - mid))
-        out[kind] += [(a, b, c, col) if vol >= 0 else (a, c, b, col) for a, b, c, col in tris]
+        out[kind] += [(a, b, c, col) if vol >= 0 else (a, c, b, (col[0], col[2], col[1])) for a, b, c, col in tris]
     return out
 
 
@@ -128,10 +136,10 @@ def pack(tris, bvh, kind, box):
     units = [n.normalized() for n in normals]
     for i, (a, b, c, col) in enumerate(tris):
         f = []
-        for p in (a, b, c):
+        for p, tone in zip((a, b, c), col):
             key = tuple(round(q, 3) for q in p)
             n = sum((normals[j] for j in at[key] if units[j].dot(units[i]) > 0.8), Vector()).normalized()
-            v = (key, 0 if kind == "glow" else tuple(round(q * 12) for q in n), col)
+            v = (key, 0 if kind == "glow" else tuple(round(q * 12) for q in n), tone)
             if v not in index:
                 light = 1.0
                 if kind != "glow":
@@ -146,7 +154,7 @@ def pack(tris, bvh, kind, box):
                     light = shade[s]
                     light *= 0.86 + 0.2 * (p.y - box[0]) / (box[1] - box[0])
                 index[v] = len(verts)
-                verts.append((p, n, tuple(min(1, x ** GAMMA * light) for x in col)))
+                verts.append((p, n, tuple(min(1, x ** GAMMA * light) for x in tone)))
             f.append(index[v])
         faces.append(f)
     return verts, faces
@@ -192,6 +200,11 @@ def picture(id_, meshes):
         if kind == "glow":
             m.node_tree.links.new(v.outputs[0], b.inputs["Emission Color"])
             b.inputs["Emission Strength"].default_value = 1.6
+        elif designs.D.get(id_, ("",) * 3)[2] == "Spirit" or id_ in designs7.SHOWN:  # how a spirit should look in the game: dark core, burning edges
+            f = m.node_tree.nodes.new("ShaderNodeLayerWeight")
+            f.inputs[0].default_value = 0.32
+            b.inputs["Emission Color"].default_value = (1, 0.07, 0.03, 1)
+            m.node_tree.links.new(f.outputs["Facing"], b.inputs["Emission Strength"])
         me.materials.append(m)
         s.collection.objects.link(bpy.data.objects.new(kind, me))
     mid = (lo + hi) / 2
@@ -199,22 +212,25 @@ def picture(id_, meshes):
     s.collection.objects.link(cam)
     s.camera = cam
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = max(hi.y - lo.y, hi.x - lo.x) * 1.06
-    cam.location = (mid.x + 7, -mid.z - 17, mid.y + 3)
-    cam.rotation_euler = (Vector((mid.x, -mid.z, mid.y)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-    for e, r in ((3.2, (0.8, 0.3, 0.6)), (1.3, (1.1, 0, -2.2))):
+    for power, colour, turn in ((3.0, (1, 0.95, 0.88), (0.8, 0.3, 0.6)), (1.2, (0.6, 0.7, 1), (1.1, 0, -1.2)), (4.0, (0.75, 0.82, 1), (-1.0, 0, 0.6))):
         sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN"))
-        sun.data.energy, sun.rotation_euler = e, r
+        sun.data.energy, sun.data.color, sun.rotation_euler = power, colour, turn
         s.collection.objects.link(sun)
     s.world = bpy.data.worlds.new("w")
     s.world.use_nodes = True
-    s.world.node_tree.nodes["Background"].inputs[0].default_value = (0.09, 0.1, 0.2, 1)
+    s.world.node_tree.nodes["Background"].inputs[0].default_value = (0.1, 0.1, 0.16, 1)
     s.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in {e.identifier for e in type(s.render).bl_rna.properties["engine"].enum_items} else "BLENDER_EEVEE_NEXT"
     s.view_settings.view_transform = "Standard"
-    s.render.resolution_x = s.render.resolution_y = 700
-    s.render.filepath = os.path.join(OUT, id_ + ".png")
-    bpy.ops.render.render(write_still=True)
-
+    s.render.film_transparent = True
+    s.render.resolution_x = s.render.resolution_y = 1400
+    whole = max(hi.y - lo.y, hi.x - lo.x) * 1.14
+    for name, at, width in ((id_, mid, whole), (id_ + "_close", Vector((mid.x, 0.35, 0)), 2.9)):
+        cam.data.ortho_scale = width
+        aim = Vector((at.x, -at.z, at.y))
+        cam.location = aim + Vector((7, -17, 3))
+        cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+        s.render.filepath = os.path.join(OUT, name + ".png")
+        bpy.ops.render.render(write_still=True)
 
 os.makedirs(DATA, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
@@ -233,7 +249,11 @@ for id_ in WANT or designs.D:
     for k in KINDS:
         meshes[k] = pack(tris[k], bvh, k, (lo.y, hi.y))
     n = len(every)
-    assert n <= 20000, f"{id_}: {n} triangles"
+    assert id_ in designs7.SHOWN or n <= 20000, f"{id_}: {n} triangles"
+    if PREVIEW:
+        print(f"PREVIEW {id_:10} tris {n:6}")
+        picture(id_, meshes)
+        continue
     for old in os.listdir(DATA):
         if old == id_ + ".luau" or old.startswith(id_ + "_"):
             os.remove(os.path.join(DATA, old))
