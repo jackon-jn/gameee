@@ -778,7 +778,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 
 | Height (world Y) | Constant | What the player sees |
 |---|---|---|
-| below 4,550 | | the ground's own look, plus 18 painted cumulus round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
+| below 4,550 | | the ground's own look, plus the painted cumulus sky round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
 | 3,150 to 3,700 | `FLOOR` | a painted cloud floor at y 3,000 fades in below the player: it hides ground that has not streamed in and the sea's edge, and the islands float over it |
 | 4,700 | `CLOUD_BASE_Y` | the whiteout begins (soft over `EDGE` 150 either side) |
 | 5,100 | middle | full whiteout (two unlit sheets in front of the camera, `Whiteout.luau`; the engine's fog would take the star sky's dark colour); the `Sky` object is swapped here, unseen |
@@ -789,7 +789,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which below the clouds changes only the cloud cover, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back. It also turns the Book Tower's `CloudCrown` from Neon to SmoothPlastic on this client while the eye is above the clouds, because Neon burns out to flat white in the clear air.
 - Rain, lightning, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
 - Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
-- The ground's cumulus are flat painted images (2 triangles each) behind the landmarks; they fade with dusk, storm and Starfall. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. All images are drawn by `tools/make_sky_textures.py`.
+- The ground's painted sky is one seamless picture, 0 to about 58 degrees high, on eight upright beams 5,600 studs from the camera (16 triangles), drifting slowly round. A low sun turns its foot pink and its tops cream, and a soft disc of light melts the clouds round the sun. It fades with dusk, storm and Starfall; the zenith stays with the engine's Clouds. `tools/make_sky_dome.py` paints it. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. The other images are drawn by `tools/make_sky_textures.py`.
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.

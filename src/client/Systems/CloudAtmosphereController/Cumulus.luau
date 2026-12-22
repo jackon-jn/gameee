@@ -1,7 +1,7 @@
 --!strict
 -- Two kinds of cumulus. `make`: sculpted meshes from ReplicatedStorage.SkyKit (built once by MapBuilder/SkyClouds) for
--- the cloud sea seen from above. `update`: the ring of painted ones round the horizon at ground level, one flat image
--- each (2 triangles), turned to the camera and moved together ten times a second.
+-- the cloud sea seen from above. `update`: the painted sky round the horizon at ground level, one picture on eight
+-- upright beams that move with the camera. Beams, because nothing lights them: lit panels would differ and show seams.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -26,42 +26,75 @@ function Cumulus.make(rng: Random, width: number): BasePart?
 	return cloud
 end
 
-local folder: Folder? = nil
-local parts: { BasePart } = {}
-local decals: { Decal } = {}
-local frames: { CFrame } = {}
-local rings: { { angle: number, reach: number, height: number } } = {}
+local PANELS = #Config.TEXTURES.dome
+local dome: Part? = nil
+local panels: { Beam } = {}
+local veil: Beam? = nil
 local fade = 0 -- 0 to 1, so clouds never pop in or out with the hour or the weather
-local lastClear, lastGlow = -1, -1
+local lastClear, lastLow = -1, -1
 
-local function build(): Folder
-	local made = Instance.new("Folder")
-	made.Name = "HeroClouds"
-	local rng = Random.new(41)
-	for i = 1, HERO.count do
-		local reach = rng:NextNumber(HERO.near, HERO.far)
-		-- farther clouds are larger, so the ring reads as one sky and not as near and far models
-		local width = rng:NextNumber(HERO.size.X, HERO.size.Y) * reach / HERO.far
-		local part = Instance.new("Part")
-		part.Name = "PaintedCloud"
-		part.Anchored = true
-		part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
-		part.Transparency = 1
-		part.Size = Vector3.new(width, width / 2, 1) -- the images are 2 to 1
-		local decal = Instance.new("Decal")
-		decal.Face = Enum.NormalId.Front
-		decal.Texture = Config.TEXTURES.cumulus[i % #Config.TEXTURES.cumulus + 1]
-		decal.Parent = part
-		part.Parent = made
-		table.insert(parts, part)
-		table.insert(decals, decal)
-		table.insert(rings, {
-			angle = (i + rng:NextNumber(-0.35, 0.35)) / HERO.count * 2 * math.pi,
-			reach = reach,
-			height = rng:NextNumber(HERO.low, HERO.high) * reach / HERO.far,
-		})
+local function beam(home: Part, foot: Vector3, height: number, width: number, texture: string): Beam
+	local bottom, top = Instance.new("Attachment"), Instance.new("Attachment")
+	bottom.Position, top.Position = foot, foot + Vector3.yAxis * height
+	bottom.Parent, top.Parent = home, home
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = top, bottom -- the image's top is drawn at Attachment0
+	b.Width0, b.Width1 = width, width
+	b.FaceCamera = true
+	b.Segments = 1
+	b.LightEmission, b.LightInfluence = 0, 0
+	b.Texture = texture
+	b.TextureMode = Enum.TextureMode.Stretch
+	b.TextureSpeed = 0 -- it scrolls by default
+	b.Parent = home
+	return b
+end
+
+local function build(): Part
+	local home = Instance.new("Part")
+	home.Name = "PaintedSky"
+	home.Anchored = true
+	home.CanCollide, home.CanQuery, home.CanTouch, home.CastShadow = false, false, false, false
+	home.Transparency = 1
+	home.Size = Vector3.one
+	local reach = HERO.reach
+	for i, texture in Config.TEXTURES.dome do
+		local a = i / PANELS * 2 * math.pi
+		local foot = Vector3.new(math.cos(a), 0, math.sin(a)) * reach
+		panels[i] = beam(home, foot, reach * HERO.rise, 2 * reach * math.tan(math.pi / PANELS), texture)
 	end
-	return made
+	return home
+end
+
+-- The disc of light round the low sun, just in front of the clouds. It stands still while the dome drifts, so it has
+-- attachments of its own in the world.
+local function placeVeil(home: Part, eye: Vector3, clear: number, low: number)
+	local sun = Lighting:GetSunDirection()
+	local share = clear * low * HERO.veil * math.clamp((sun.Y + 0.12) / 0.12, 0, 1)
+	local size = HERO.reach * HERO.veilWidth
+	local made: Beam = veil or beam(home, Vector3.zero, size, size, Config.TEXTURES.sunVeil)
+	if not veil then
+		made.LightEmission = 0.4
+		made.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170))
+		veil = made
+	end
+	made.Enabled = share > 0.01
+	if made.Enabled then
+		made.Transparency = NumberSequence.new(1 - share)
+		local middle = eye + sun * HERO.reach * 0.9
+		local up = sun:Cross(Vector3.yAxis):Cross(sun).Unit * size / 2
+		local top, bottom = made.Attachment0 :: Attachment, made.Attachment1 :: Attachment
+		top.WorldPosition, bottom.WorldPosition = middle + up, middle - up
+	end
+end
+
+local function colours(low: number): ColorSequence
+	local at = { 0, 0.72, 1 } -- a beam starts at its top; the lowest quarter is the band over the horizon
+	local keys: { ColorSequenceKeypoint } = {}
+	for i, t in at do
+		keys[i] = ColorSequenceKeypoint.new(t, HERO.noon[4 - i]:Lerp(HERO.low[4 - i], low))
+	end
+	return ColorSequence.new(keys)
 end
 
 -- `mist` 0 to 1 hides them in the whiteout. Returns how much they show, 0 to 1.
@@ -76,32 +109,28 @@ function Cumulus.update(eye: Vector3, look: Palettes.Look, mist: number, below: 
 	fade += math.clamp(goal - fade, -FADE_STEP, FADE_STEP)
 	local clear = if below then fade * (1 - mist) else 0
 	local show = clear > 0.01
-	if not show and not folder then
+	if not show and not dome then
 		return 0
 	end
-	local home = folder or build()
-	folder = home
+	local home: Part = dome or build()
+	dome = home
 	if show ~= (home.Parent ~= nil) then
 		home.Parent = if show then Workspace else nil
 	end
 	if not show then
 		return 0
 	end
-	local glow = Config.heroGlow(clock)
-	if math.abs(clear - lastClear) > 0.01 or math.abs(glow - lastGlow) > 0.01 then
-		lastClear, lastGlow = clear, glow
-		for _, decal in decals do
-			decal.Transparency = 1 - clear
-			decal.Color3 = Color3.new(glow, glow, glow)
+	local low = Config.lowSun(clock)
+	if math.abs(clear - lastClear) > 0.01 or math.abs(low - lastLow) > 0.01 then
+		lastClear, lastLow = clear, low
+		local colour, clearness = colours(low), NumberSequence.new(1 - clear)
+		for _, b in panels do
+			b.Color, b.Transparency = colour, clearness
 		end
 	end
-	local turn = math.rad(HERO.drift) * Workspace:GetServerTimeNow() % (2 * math.pi)
-	for i, ring in rings do
-		local a = ring.angle + turn
-		local at = eye + Vector3.new(math.cos(a) * ring.reach, ring.height, math.sin(a) * ring.reach)
-		frames[i] = CFrame.lookAt(at, Vector3.new(eye.X, at.Y, eye.Z))
-	end
-	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	home.CFrame = CFrame.new(eye)
+		* CFrame.Angles(0, math.rad(HERO.drift) * Workspace:GetServerTimeNow() % (2 * math.pi), 0)
+	placeVeil(home, eye, clear, low)
 	return clear
 end
 
