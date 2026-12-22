@@ -45,8 +45,6 @@ function Looks.at(look: Look, clock: number, mist: number, above: number, space:
 		over.exposure = 0
 		over.brightness = 0.8 + 1.8 * day -- a storm stays under the clouds
 		over.contrast = 0.08
-		over.density = 0 -- any haze turns the cloud sea navy and cuts the starry sky off at the horizon
-		over.haze = 0
 		over.glare = 0.2 * day
 		over.atmoColor = c(30, 44, 96):Lerp(c(108, 156, 232), day)
 		over.decay = c(18, 26, 66):Lerp(c(66, 104, 200), day)
@@ -69,6 +67,12 @@ function Looks.at(look: Look, clock: number, mist: number, above: number, space:
 		fog.cover = 0
 		fog.motes = 0
 		look = Palettes.lerp(look, fog, mist)
+	end
+	if above > 0 then
+		-- exactly none, not nearly: a ten-thousandth still draws a hard blue band under the horizon. The whiteout is solid
+		-- where this starts, so the step is never seen
+		look.density = 0
+		look.haze = 0
 	end
 	return look
 end
