@@ -55,11 +55,16 @@ local DRESS: { [string]: Dress } = {
 }
 local SOIL = { M.Grass, M.LeafyGrass, M.Ground, M.Mud, M.Sand, M.Rock, M.Slate, M.Sandstone, M.Cobblestone }
 local PAD_BLEND = 50
+local PERCH_ROOT = 2.5 -- a standing player's root above its floor, less the boss root's above its own
+local SHOULDER = 3 -- the boss stops this far off a wall (Boss.luau SHOULDER)
 local SHELL = 20 -- terrain is a shell this deep under the surface (WorldTerrain DEPTH): a cut refills it
 
 return function(Kit: any, only: string?): string
 	local W = Kit.shared("WorldLayout")
-	local ARENA: number = Kit.shared("WorldEventConfig").ARENA_RADIUS
+	local C = Kit.shared("WorldEventConfig")
+	local Bosses = Kit.shared("Bosses")
+	local ARENA: number = C.ARENA_RADIUS
+	local REACH: number = C.ARENA_RADIUS + C.LEASH -- the boss chases this far from the centre
 	local Glow = Kit.shared("GlowConfig")
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local ferns = SS:FindFirstChild("FernBush", true)
@@ -284,7 +289,7 @@ return function(Kit: any, only: string?): string
 				end
 			end
 			piece("Aisle", CFrame.new(0, 2.1, -4), V3(8, 0.2, 104), "Marble")
-			anchor("FloorMist", CFrame.new(0, 7, 0), V3(44, 6, 110), "ValleyMist")
+			anchor("NaveHaze", CFrame.new(0, 44, 0), V3(44, 8, 110), "ValleyMist") -- at the wall tops, clear of the fight
 		elseif kind == "roost" then
 			-- a crag of rock spires with bones round its foot; the tallest carries the nest ledge
 			-- the ground round it rises 230 to 300 studs within 500, so the main spire stands taller still
@@ -310,7 +315,7 @@ return function(Kit: any, only: string?): string
 					`Bone{i}`,
 					CFrame.new(math.cos(a) * 40, 2, math.sin(a) * 40) * CFrame.Angles(0, a, 0.3),
 					V3(2, 2, 14),
-					"Stone"
+					"Marble"
 				)
 			end
 		elseif kind == "tower" then
@@ -466,7 +471,10 @@ return function(Kit: any, only: string?): string
 					{ 56, -14, 30, 24 },
 				}
 			do
-				block(`Stem{i}`, s[1], s[2], V3(s[4] * 0.18, 10, s[4] * 0.18), s[3], "BarkBirch")
+				local stem = block(`Stem{i}`, s[1], s[2], V3(s[4] * 0.18, 10, s[4] * 0.18), s[3], "BarkBirch")
+				stem.Shape = Enum.PartType.Cylinder -- round, its axis turned upright
+				stem.Size = V3(stem.Size.Y, stem.Size.X, stem.Size.Z)
+				stem.CFrame *= CFrame.Angles(0, 0, math.rad(90))
 				local cap = piece(`Cap{i}`, CFrame.new(s[1], s[3] + 3, s[2]), V3(s[4], 8, s[4]), "LeafGold")
 				cap.Shape = Enum.PartType.Cylinder
 				cap.Size = V3(8, s[4], s[4])
@@ -475,6 +483,7 @@ return function(Kit: any, only: string?): string
 					piece(`Gill{i}`, CFrame.new(s[1], s[3] - 1.5, s[2]), V3(1.5, s[4] * 0.8, s[4] * 0.8), "Wood")
 				gill.Shape = Enum.PartType.Cylinder
 				gill.CFrame = f * CFrame.new(s[1], s[3] - 1.5, s[2]) * CFrame.Angles(0, 0, math.rad(90))
+				Kit.tag(gill, "NightGlow", { GlowColor = Color3.fromRGB(190, 140, 80) }) -- a dim lantern glow by night
 				for k = 1, 3 do -- pale spots flat on the cap's top
 					local a, r = i * 2.1 + k * 2.2, s[4] * (0.12 + k * 0.08)
 					local spot = s[4] * 0.22
@@ -496,7 +505,8 @@ return function(Kit: any, only: string?): string
 				block(`Stone{i}`, math.cos(a) * 44, math.sin(a) * 44, V3(6, 20, 4), 18 + (i % 3) * 5, "Rock", a)
 			end
 			brazier("Beacon", 6, 6, 3, 6) -- off the centre, so the boss waits on the ground, not on the fire
-			block("Mound", 0, 70, V3(40, 20, 30), 14, "Rock")
+			-- the mound stands over every boss's swipe height, so a player on it is out of the fight, never a free perch
+			block("Mound", 0, 70, V3(40, 20, 30), 30, "Moss")
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
 			for side = -1, 1, 2 do -- the door's stone frame
 				block(`DoorPost{side}`, side * 5.5, 53, V3(2, 11, 3), 11, "Rock")
@@ -506,12 +516,11 @@ return function(Kit: any, only: string?): string
 				local a = 2.4 + i * 0.7
 				local o = CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34) * CFrame.Angles(0, a, 0)
 				for side = -1, 1, 2 do
-					piece(`RackPost{i}{side}`, o * CFrame.new(side * 3, 3, 0), V3(0.6, 6, 0.6), "Timber")
+					piece(`RackPost{i}{side}`, o * CFrame.new(side * 3, 3, 0), V3(0.6, 6, 0.6), "Timber", false)
 				end
 				piece(`RackBar{i}`, o * CFrame.new(0, 5.8, 0), V3(7, 0.5, 0.5), "Timber", false)
 				piece(`Hide{i}`, o * CFrame.new(0, 4, 0), V3(5, 3.4, 0.2), "Canvas", false)
 			end
-			anchor("LowMist", CFrame.new(0, 3, 0), V3(96, 4, 96), "ValleyMist")
 			-- the king stone on the mound: the cue over the hub-side rise (113 studs up at 150, 171 at 300)
 			block("KingStone", 0, 76, V3(12, 30, 9), 120, "Rock", 0.1)
 			for i = 1, 3 do
@@ -543,8 +552,8 @@ return function(Kit: any, only: string?): string
 			for i = 0, 9 do
 				local z = -54 + i * 12
 				local top = 10 + math.sin(i / 9 * math.pi) * 14
-				block(`Vertebra{i}`, 0, z, V3(8, 8, 6), top, "Stone")
-				piece(`Spine{i}`, CFrame.new(0, top + 3.5, z) * CFrame.Angles(-0.3, 0, 0), V3(1.5, 8, 2), "Stone")
+				block(`Vertebra{i}`, 0, z, V3(8, 8, 6), top, "Marble")
+				piece(`Spine{i}`, CFrame.new(0, top + 3.5, z) * CFrame.Angles(-0.3, 0, 0), V3(1.5, 8, 2), "Marble")
 				if i >= 2 and i <= 8 then
 					for side = -1, 1, 2 do
 						local h = 40 + math.sin(i / 9 * math.pi) * 24
@@ -552,14 +561,14 @@ return function(Kit: any, only: string?): string
 							`Rib{i}{side}`,
 							CFrame.new(side * 14, h / 2, z) * CFrame.Angles(0, 0, -side * 0.42),
 							V3(3, h, 3),
-							"Stone"
+							"Marble"
 						)
 					end
 				end
 			end
-			block("Skull", 0, -66, V3(18, 14, 22), 12, "Stone")
+			block("Skull", 0, -66, V3(18, 14, 22), 12, "Marble")
 			for k = -2, 2 do -- the jaw's teeth
-				piece(`Tooth{k}`, CFrame.new(k * 3, 4, -77.5) * CFrame.Angles(0.25, 0, 0), V3(1.2, 5, 1.2), "Stone")
+				piece(`Tooth{k}`, CFrame.new(k * 3, 4, -77.5) * CFrame.Angles(0.25, 0, 0), V3(1.2, 5, 1.2), "Marble")
 			end
 			reward("chest", CFrame.new(0, 1.5, -6))
 		elseif kind == "scar" then
@@ -640,7 +649,7 @@ return function(Kit: any, only: string?): string
 			end
 		end
 		local biome = H.biome(c.X, c.Z)
-		local rMin = if site.beacon then math.max(site.half * 0.55, ARENA + 8) else site.half * 0.55
+		local rMin = if site.beacon then math.max(site.half * 0.55, REACH + 8) else site.half * 0.55
 		local rMax = site.half * 1.1
 		local rng = Random.new(SEED + math.floor(c.X) * 7 + math.floor(c.Z))
 		local overlap = OverlapParams.new()
@@ -661,7 +670,7 @@ return function(Kit: any, only: string?): string
 				local top = workspace:Raycast(V3(x, 3000, z), V3(0, -4000, 0), withWater)
 				local near = stone and Vector2.new(x - stone.X, z - stone.Y).Magnitude < 30
 				local inLane = math.abs(V3(x - c.X, 0, z - c.Z):Cross(face.Unit).Y) < LANE
-				if near or inLane or not top or top.Material == M.Water then
+				if near or inLane or not top or top.Material == M.Water or H.blocked(x, z, 6) then
 					continue
 				end
 				local g = top.Position.Y
@@ -711,6 +720,33 @@ return function(Kit: any, only: string?): string
 		scatter(ROCKS[biome], dress.rocks, 0.7, 1.3, "rock")
 		if ferns then
 			scatter({ "FernBush" }, dress.ferns, 0.8, 1.4, "fern")
+		end
+		-- a collidable top in a beacon's reach the boss cannot step onto, low enough that it still targets a player there,
+		-- with a spot further than its swipe from every side, is a free perch: refuse the build
+		if site.beacon then
+			local spec = Bosses.MINI[C.BOSS[site.id]]
+			local perches = {}
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") and p.CanCollide then
+					local cf, size = p.CFrame, p.Size
+					local ext = (
+						(cf.RightVector * size.X):Abs()
+						+ (cf.UpVector * size.Y):Abs()
+						+ (cf.LookVector * size.Z):Abs()
+					) / 2
+					local top = p.Position.Y + ext.Y - cy
+					local flat = Vector2.new(p.Position.X - c.X, p.Position.Z - c.Z).Magnitude
+					if
+						flat - math.max(ext.X, ext.Z) <= REACH
+						and top > C.STEP_UP
+						and top + PERCH_ROOT <= spec.height
+						and math.min(ext.X, ext.Z) + SHOULDER > spec.swipeRange
+					then
+						table.insert(perches, `{p.Name} (top {math.floor(top)})`)
+					end
+				end
+			end
+			assert(#perches == 0, `{site.id}: free perches in the boss's reach: {table.concat(perches, ", ")}`)
 		end
 		return `{site.id} ({kind}, {biome}) moved {moved}, dressed with {placed} props`
 	end

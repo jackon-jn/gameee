@@ -41,13 +41,22 @@ return function(Kit: any, only: string?): string
 				else (H.sample(x, z))
 			local centre = wild[site.id]
 			local hit = centre and workspace:Raycast(Vector3.new(x, 3000, z), Vector3.new(0, -4000, 0), terrainOnly)
+			local deep = 0 -- how far the ground under the base's rim falls below its centre, on a slope
 			if hit then
 				y = hit.Position.Y
+				for a = 0, 7 do
+					local t = a * math.pi / 4
+					local rim = Vector3.new(x + math.cos(t) * 5.5, 3000, z + math.sin(t) * 5.5)
+					local under = workspace:Raycast(rim, Vector3.new(0, -4000, 0), terrainOnly)
+					if under then
+						deep = math.max(deep, y - under.Position.Y)
+					end
+				end
 			end
 			local away = if centre then (site.at - centre).Unit * 14 else Vector2.new(0, 14)
 			local model = Kit.model(folder, site.id)
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-			Kit.disc(model, "Base", site.at, y + 0.8, 11, 4, "Marble").Color = Color3.fromRGB(210, 206, 198)
+			Kit.disc(model, "Base", site.at, y + 0.8, 11, 4 + deep, "Marble").Color = Color3.fromRGB(210, 206, 198)
 			Kit.disc(model, "Step", site.at, y + 1.6, 7.5, 2, "WhiteStone")
 			-- gold rune circle laid on the base: its stone face 0.03 above the marble, the gold rim proud of it
 			HK.place("HubQueueCircleGold", model, CFrame.new(x, y + 0.43, z), Vector3.one * 0.72, "RuneCircle")

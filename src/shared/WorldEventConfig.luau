@@ -13,6 +13,7 @@ C.LIMIT = 420 -- the boss leaves undefeated after this long
 C.ARENA_RADIUS = 110 -- flat studs round the site centre: the arena, kept open ground
 C.LEASH = 10 -- studs past the arena edge the boss still chases, so the line gives no free hits; its reach is
 -- ARENA_RADIUS + LEASH, and the site's waystone stands further out than that plus its swipe (WorldLayout.spec)
+C.STEP_UP = 8.5 -- studs the boss climbs in one stride (a site's floors and slabs); anything taller is a wall
 C.ARENA_HEIGHT = 40 -- studs above or below the site's ground (or the boss) a player may be and still count
 C.MIN_PRESENCE = 20 -- seconds in the arena (gathering counts) that make a player a contributor; a fight shorter
 -- than twice this needs half its length

@@ -16,7 +16,7 @@ local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
 
 local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
-local STEP_UP = 8.5 -- studs the boss climbs in one stride (a site's floors and slabs); anything taller is a wall
+local STEP_UP: number = require(ReplicatedStorage.Shared.WorldEventConfig).STEP_UP -- anything taller is a wall
 local RAY_DOWN = 400
 local BODY = 4 -- studs from the root to the front of the body, for the wall check
 local SHOULDER = 3 -- studs from the root to each side of the body, so it never threads a gap narrower than itself
