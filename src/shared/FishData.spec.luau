@@ -2,6 +2,16 @@
 -- Headless spec for the fish table (`lune run test`).
 local FishData = require(script.Parent.FishData)
 
+local CATCHES_AN_HOUR = 270 -- a careful player without a break (docs/MVP-SPEC.md "Fishing")
+
+local function meanPrice(fish: FishData.Fish): number
+	local sum = 0
+	for i = 0, 99 do
+		sum += FishData.price(fish, FishData.weigh(fish, i / 99))
+	end
+	return sum / 100
+end
+
 return function()
 	local ids: { [string]: boolean } = {}
 	for _, fish in FishData.LIST do
@@ -18,7 +28,7 @@ return function()
 			`{fish.id}: weights`
 		)
 		assert(FishData.price(fish, fish.minG) >= 1, `{fish.id}: sells for at least 1`)
-		assert(FishData.price(fish, fish.maxG) <= 1500, `{fish.id}: no single fish pays more than 1,500`)
+		assert(FishData.price(fish, fish.maxG) <= 750, `{fish.id}: no single fish pays more than 750`)
 		assert(FishData.price(fish, fish.maxG) > FishData.price(fish, fish.minG), `{fish.id}: heavier pays more`)
 		assert(FishData.weigh(fish, 0) == fish.minG and FishData.weigh(fish, 1) == fish.maxG, `{fish.id}: weigh`)
 	end
@@ -30,12 +40,12 @@ return function()
 			for _, entry in odds do
 				total += entry.chance
 				common = common or entry.fish.rarity == "Common"
-				gold += entry.chance * entry.fish.value
+				gold += entry.chance * meanPrice(entry.fish) * CATCHES_AN_HOUR
 			end
 			assert(math.abs(total - 1) < 1e-9, `{water}: chances add up`)
 			assert(common, `{water}: a Common always bites`)
-			-- about 150 catches an hour at a steady pace: fishing pays like the other pastimes, not above them
-			assert(gold >= 4 and gold <= 13, `{water}: a catch is worth {gold} on average`)
+			-- endless and solo, so it pays below a mini-boss (about 1,900 to 2,250 an hour)
+			assert(gold >= 500 and gold <= 1500, `{water}: fishing pays {gold} gold an hour`)
 			assert(
 				FishData.pick(water, conditions, 1, 0) and FishData.pick(water, conditions, 1, 0.999999),
 				"always a fish"

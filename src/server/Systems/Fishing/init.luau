@@ -45,7 +45,8 @@ local FISHMONGER = {
 	trousers = Color3.fromRGB(70, 56, 44),
 }
 
-local rng = Random.new()
+local rng = Random.new() -- fish and weights
+local openRng = Random.new() -- what the client sees or can ask for at will: bite waits and reel seeds
 local sessions: { [Player]: Session } = {}
 
 local function saved(player: Player): Save?
@@ -103,7 +104,7 @@ local function startWait(player: Player, session: Session, save: Save)
 	local wait = FishingConfig.BITE_WAIT
 	session.phase = "Floating"
 	session.untilAt = os.clock()
-		+ (if save.landed == 0 then FishingConfig.FIRST_BITE_WAIT else rng:NextNumber(wait.min, wait.max))
+		+ (if save.landed == 0 then FishingConfig.FIRST_BITE_WAIT else openRng:NextNumber(wait.min, wait.max))
 	Net.fire("Fishing.State", player, "Floating", { water = session.water, bobber = session.bobber })
 end
 
@@ -185,7 +186,7 @@ local function hook(player: Player)
 	end
 	session.phase = "Reel"
 	session.fish = fish
-	session.seed = rng:NextInteger(1, 2147483646)
+	session.seed = openRng:NextInteger(1, 2147483646)
 	session.startedAt = os.clock()
 	session.untilAt = os.clock() + FishingSim.MAX_TICKS / FishingSim.TICKS_PER_SECOND + FishingConfig.REEL_GRACE
 	Net.fire("Fishing.State", player, "Reel", { rarity = fish.rarity, seed = session.seed })
@@ -220,7 +221,7 @@ local function done(player: Player, flips: { number })
 		return
 	end
 	local result, ticks = FishingSim.replay(FishingSim.PARAMS[fish.rarity], session.seed, flips)
-	local played = os.clock() - session.startedAt + FishingConfig.PING_GRACE
+	local played = os.clock() - session.startedAt -- latency only makes this longer
 	if result ~= "Won" or ticks / FishingSim.TICKS_PER_SECOND > played then -- lost, or answered faster than it plays
 		return stop(player, "Escaped")
 	end
@@ -268,8 +269,9 @@ local function sell(player: Player, uid: number)
 	local gold, count, gone = 0, 0, {}
 	for _, caught in save.fish do
 		local fish = FishData.BY_ID[caught.id]
-		if fish and (caught.u == uid or (uid == 0 and FishData.RARITY[fish.rarity].rank < KEEP_RANK)) then
-			gold += FishData.price(fish, caught.g)
+		local keep = fish and FishData.RARITY[fish.rarity].rank >= KEEP_RANK
+		if caught.u == uid or (uid == 0 and not keep) then
+			gold += if fish then FishData.price(fish, caught.g) else 1 -- a species later taken out of the table
 			count += 1
 			gone[caught.u] = true
 		end
@@ -365,7 +367,7 @@ function Fishing.start()
 		end,
 	}, sell)
 	Net.on("Fishing.Cook", {
-		perSecond = 5,
+		perSecond = 2,
 		check = function(_, recipeId)
 			return type(recipeId) == "string" and FishingConfig.RECIPE[recipeId] ~= nil
 		end,

@@ -49,7 +49,7 @@ FishData.LIST = {
 		waters = { "Pond", "River", "Lake" },
 		minG = 50,
 		maxG = 300,
-		value = 3,
+		value = 2,
 	},
 	{
 		id = "ReedPerch",
@@ -58,7 +58,7 @@ FishData.LIST = {
 		waters = { "Pond", "River", "Lake" },
 		minG = 300,
 		maxG = 1600,
-		value = 3,
+		value = 2,
 	},
 	{
 		id = "SilverDarter",
@@ -67,7 +67,7 @@ FishData.LIST = {
 		waters = { "River" },
 		minG = 200,
 		maxG = 1000,
-		value = 3,
+		value = 2,
 	},
 	{
 		id = "PaperCarp",
@@ -76,7 +76,7 @@ FishData.LIST = {
 		waters = { "Pond", "Lake" },
 		minG = 1000,
 		maxG = 7000,
-		value = 6,
+		value = 3,
 	},
 	{
 		id = "LanternLoach",
@@ -86,7 +86,7 @@ FishData.LIST = {
 		time = "Night",
 		minG = 200,
 		maxG = 1200,
-		value = 7,
+		value = 4,
 	},
 	{
 		id = "MossTrout",
@@ -95,7 +95,7 @@ FishData.LIST = {
 		waters = { "River" },
 		minG = 500,
 		maxG = 4000,
-		value = 6,
+		value = 3,
 	},
 	{
 		id = "GildedKoi",
@@ -104,7 +104,7 @@ FishData.LIST = {
 		waters = { "Pond" },
 		minG = 2000,
 		maxG = 9000,
-		value = 16,
+		value = 8,
 	},
 	{
 		id = "MirrorPike",
@@ -113,7 +113,7 @@ FishData.LIST = {
 		waters = { "Lake", "River" },
 		minG = 2000,
 		maxG = 14000,
-		value = 16,
+		value = 8,
 	},
 	{
 		id = "ThunderEel",
@@ -123,7 +123,7 @@ FishData.LIST = {
 		weather = RAIN,
 		minG = 2000,
 		maxG = 12000,
-		value = 20,
+		value = 10,
 	},
 	{
 		id = "CrownSturgeon",
@@ -132,7 +132,7 @@ FishData.LIST = {
 		waters = { "Lake", "River" },
 		minG = 20000,
 		maxG = 120000,
-		value = 40,
+		value = 20,
 	},
 	{
 		id = "Fogwhisker",
@@ -142,7 +142,7 @@ FishData.LIST = {
 		weather = { "Fog" },
 		minG = 4000,
 		maxG = 25000,
-		value = 45,
+		value = 22,
 	},
 	{
 		id = "MoonCarp",
@@ -152,7 +152,7 @@ FishData.LIST = {
 		time = "Night",
 		minG = 6000,
 		maxG = 30000,
-		value = 130,
+		value = 65,
 	},
 	{
 		id = "SunkenScribe",
@@ -162,7 +162,7 @@ FishData.LIST = {
 		time = "Day",
 		minG = 9000,
 		maxG = 45000,
-		value = 130,
+		value = 65,
 	},
 	{
 		id = "FallenStarKoi",
@@ -172,11 +172,11 @@ FishData.LIST = {
 		weather = { "Starfall" },
 		minG = 5000,
 		maxG = 40000,
-		value = 400,
+		value = 200,
 	},
 	-- the sea, down to FishingConfig.DEEP_AT
-	{ id = "TideSprat", name = "Tide Sprat", rarity = "Common", waters = { "Sea" }, minG = 50, maxG = 200, value = 3 },
-	{ id = "SandSole", name = "Sand Sole", rarity = "Common", waters = { "Sea" }, minG = 300, maxG = 2000, value = 3 },
+	{ id = "TideSprat", name = "Tide Sprat", rarity = "Common", waters = { "Sea" }, minG = 50, maxG = 200, value = 2 },
+	{ id = "SandSole", name = "Sand Sole", rarity = "Common", waters = { "Sea" }, minG = 300, maxG = 2000, value = 2 },
 	{
 		id = "CoralWrasse",
 		name = "Coral Wrasse",
@@ -184,7 +184,7 @@ FishData.LIST = {
 		waters = { "Sea" },
 		minG = 500,
 		maxG = 5000,
-		value = 6,
+		value = 3,
 	},
 	{
 		id = "SailMackerel",
@@ -194,9 +194,9 @@ FishData.LIST = {
 		time = "Day",
 		minG = 1000,
 		maxG = 6000,
-		value = 6,
+		value = 3,
 	},
-	{ id = "Glassfin", name = "Glassfin", rarity = "Rare", waters = { "Sea" }, minG = 1000, maxG = 8000, value = 17 },
+	{ id = "Glassfin", name = "Glassfin", rarity = "Rare", waters = { "Sea" }, minG = 1000, maxG = 8000, value = 9 },
 	{
 		id = "HarbourGrouper",
 		name = "Harbour Grouper",
@@ -204,7 +204,7 @@ FishData.LIST = {
 		waters = { "Sea" },
 		minG = 15000,
 		maxG = 90000,
-		value = 40,
+		value = 20,
 	},
 	{
 		id = "StormMarlin",
@@ -214,7 +214,7 @@ FishData.LIST = {
 		weather = RAIN,
 		minG = 60000,
 		maxG = 300000,
-		value = 48,
+		value = 24,
 	},
 	{
 		id = "DawnwingRay",
@@ -224,7 +224,7 @@ FishData.LIST = {
 		time = "Day",
 		minG = 40000,
 		maxG = 180000,
-		value = 130,
+		value = 65,
 	},
 	{
 		id = "CometTuna",
@@ -234,7 +234,7 @@ FishData.LIST = {
 		weather = { "Starfall" },
 		minG = 80000,
 		maxG = 400000,
-		value = 400,
+		value = 200,
 	},
 	-- the deep sea
 	{
@@ -244,7 +244,7 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 1000,
 		maxG = 9000,
-		value = 4,
+		value = 2,
 	},
 	{
 		id = "InkveilSquid",
@@ -253,9 +253,9 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 2000,
 		maxG = 14000,
-		value = 8,
+		value = 4,
 	},
-	{ id = "RiftEel", name = "Rift Eel", rarity = "Rare", waters = { "Deep" }, minG = 8000, maxG = 40000, value = 20 },
+	{ id = "RiftEel", name = "Rift Eel", rarity = "Rare", waters = { "Deep" }, minG = 8000, maxG = 40000, value = 10 },
 	{
 		id = "Bellwhale",
 		name = "Bellwhale Calf",
@@ -263,7 +263,7 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 80000,
 		maxG = 400000,
-		value = 50,
+		value = 25,
 	},
 	{
 		id = "DrownedKing",
@@ -272,7 +272,7 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 150000,
 		maxG = 600000,
-		value = 160,
+		value = 80,
 	},
 	{
 		id = "Unwritten",
@@ -282,7 +282,7 @@ FishData.LIST = {
 		time = "Night",
 		minG = 300000,
 		maxG = 900000,
-		value = 450,
+		value = 225,
 	},
 } :: { Fish }
 

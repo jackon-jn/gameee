@@ -543,7 +543,7 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
 | `FisherBroth` | heal 40 over 10 s, speed x1.15 for 60 s |
-| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s |
+| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s (not saved: lost on leaving) |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
@@ -820,7 +820,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 ### Numbers and where they live
 
-- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 1,500. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds the average catch between 4 and 13 gold in every water and weather.
+- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 270 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
 - `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
 - `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
 
