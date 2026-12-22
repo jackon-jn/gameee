@@ -13,7 +13,7 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 local Voice = {}
 
 -- the legendaries, each with a voice of its own
-local CROW, GIANT, ONI, SNAKE, MONKEY = "samjogo", "pangu", "doji", "quetz", "wukong"
+local CROW, GIANT, ONI, SNAKE, MONKEY, TWINS = "samjogo", "pangu", "doji", "quetz", "wukong", "moye"
 
 type Body = {
 	swing: string,
@@ -37,7 +37,10 @@ local HUSH = voice("whoosh_light", "thin_swish", "blade_hit", "hit_heavy", 0.9)
 local WIND = voice("whoosh_light", "whoosh_heavy", "cast_hit", "hit_heavy", 0.85)
 -- The staff that weighs as much as the sea floor, in the hands of someone very quick.
 local TOWER = voice("whoosh_light", "whoosh_heavy", "heavy_hit", "hit_heavy", 1.05)
-local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH, [SNAKE] = WIND, [MONKEY] = TOWER }
+-- The two swords in the river: quick air, and the water they leapt into.
+local RIVER = voice("whoosh_light", "whoosh_heavy", "blade_hit", "hit_heavy", 1.15, "splash")
+local LEGENDS: { [string]: Body } =
+	{ [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH, [SNAKE] = WIND, [MONKEY] = TOWER, [TWINS] = RIVER }
 local BODY: { [string]: Body } = {
 	Sword = BLADE,
 	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
@@ -124,6 +127,9 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 				quake(root, 0.6 * volume)
 			elseif last and id == ONI then
 				jaws(root, 0.7 * volume)
+			elseif last and id == TWINS then
+				Kit.play("surf", root, { volume = 0.6 * volume, pitch = 1.1 })
+				task.delay(0.15, jaws, root, 0.6 * volume)
 			elseif last and id == MONKEY then
 				quake(root, 0.7 * volume)
 			elseif last and id == SNAKE then
@@ -169,6 +175,21 @@ function Voice.power(id: string, kind: string, at: Vector3)
 		Kit.play("melt_away", at, { volume = 0.6, pitch = 0.8 })
 		task.delay(0.4, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(0.42, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
+		task.delay(CUTS_BREAK, jaws, at, 1.1)
+		return
+	end
+	if id == TWINS then
+		-- one passes, then the other, closer each time, and their jaws meet
+		Kit.play("surf", at, { volume = 0.8, pitch = 0.9 })
+		for i = 0, 3 do
+			task.delay(
+				0.1 + 0.18 * i,
+				Kit.play,
+				"whoosh_heavy",
+				at,
+				{ volume = 0.5 + 0.1 * i, pitch = 0.8 + 0.12 * (i % 2) }
+			)
+		end
 		task.delay(CUTS_BREAK, jaws, at, 1.1)
 		return
 	end
@@ -226,6 +247,8 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 		Kit.play("glow", root, { volume = 0.6, pitch = 0.8 })
 	elseif id == ONI then
 		Kit.play("whoosh_light", root, { volume = 0.7, pitch = 0.8 })
+	elseif id == TWINS then
+		Kit.play("splash", root, { volume = 0.5, pitch = 1.2 })
 	elseif id == MONKEY then
 		Kit.play("whoosh_light", root, { volume = 0.8, pitch = 1.1 })
 	elseif id == SNAKE then
@@ -253,6 +276,13 @@ function Voice.reveal(id: string, at: Vector3)
 		task.delay(0.6, Kit.play, "whoosh_light", at, { volume = 0.6, pitch = 0.6 })
 		task.delay(1.35, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(1.4, Kit.play, "bass_boom", at, { volume = 0.6, pitch = 0.8 })
+		return
+	end
+	if id == TWINS then
+		Kit.play("whoosh_light", at, { volume = 0.8, pitch = 0.9 })
+		task.delay(0.4, Kit.play, "surf", at, { volume = 0.7, pitch = 1 })
+		task.delay(0.6, Kit.play, "whoosh_heavy", at, { volume = 0.8, pitch = 1 })
+		task.delay(1.35, jaws, at, 0.6)
 		return
 	end
 	if id == MONKEY then

@@ -69,6 +69,7 @@ local EXTRA: { [string]: { [string]: number } } = {
 	doji = { body = 10, stab = 9, skin = 8 },
 	quetz = { body = 9, stab = 9, skin = 10 },
 	wukong = { body = 9, stab = 9, skin = 10 },
+	moye = { body = 9, stab = 9, skin = 10 },
 }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------

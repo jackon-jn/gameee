@@ -22,6 +22,7 @@ import designs2  # adds the second tree to designs.D
 import designs3  # adds the third tree
 import designs4  # adds the fourth tree
 import designs5  # adds the fifth tree
+import designs6  # adds the sixth tree
 import solid
 from solid import OPT, PARTS, TF, METAL, Gl, T
 
@@ -43,8 +44,10 @@ FIT = {
     "ankou": (-0.9, 0.93), "naga": (-0.6, 0.93), "calibur": (-1.25, 0.86), "gungnir": (-0.9, 0.95), "quetz": (-0.7, 0.92),
     "kalevi": (-1.1, 0.9), "kappa": (-1.2, 0.88), "catsith": (-0.65, 0.88), "nemea": (0.55, 0.92), "thoth": (0.2, 0.55),
     "rabbit": (-1.4, 0.92), "kronos": (-0.9, 0.93), "durandal": (-1.4, 0.84), "omukade": (0.0, 0.85), "wukong": (-0.9, 0.88),
+    "circe": (-0.7, 0.9), "skofnung": (-1.15, 0.9), "sibyl": (0.2, 0.55), "nue": (-1.25, 0.86), "sampo": (-1.4, 0.92),
+    "nuada": (0.55, 0.92), "nuhoko": (-0.9, 0.92), "ammit": (-0.9, 0.93), "kunpeng": (-1.45, 0.84), "moye": (-0.8, 0.9),
 }
-DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel", "catsith", "nemea"}
+DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel", "catsith", "nemea", "nuada", "moye"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight
 CHUNK = 170_000  # a script holds 200,000 characters
 KINDS = ("body", "metal", "glow")

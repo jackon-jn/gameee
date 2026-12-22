@@ -576,6 +576,85 @@ WeaponPowers.DATA = {
 			"Pillars come down all round, and then the great one"
 		),
 	},
+	circe = {
+		passives = { slow("The Drugged Cup", 0.2, 1.5) },
+		burst = burst(8, "chain", "Swine, All of You", 0.5, 14, "The herd runs from foe to foe", { count = 3 }),
+	},
+	skofnung = {
+		passives = { crit("The Bear Fights Beside Him", 0.12, 0.5) },
+		burst = burst(8, "ring", "The Bear of Hrolf's Hall", 0.6, 10, "A great paw comes down with the blade"),
+	},
+	sibyl = {
+		passives = { dot("Burned Unread", "Burn", 0.3, 3) },
+		burst = burst(8, "ring", "The Price Stays the Same", 0.8, 11, "Another book burns, and the fire goes round"),
+	},
+	nue = {
+		passives = { crit("Arrow in the Black Cloud", 0.15, 0.6) },
+		burst = burst(
+			8,
+			"rain",
+			"The Cloud Over the Palace",
+			1,
+			13,
+			"The black cloud breaks open and lightning falls out of it",
+			{ count = 5 }
+		),
+	},
+	sampo = {
+		passives = { leech("Flour, Salt and Gold", 0.04), mark("The Mill Turns", 6, 0.05) },
+		burst = burst(9, "pull", "The Many-Coloured Lid", 0.9, 12, "The mill of stars turns and draws everyone in"),
+	},
+	nuada = {
+		passives = { ward("Every Joint Restored", 0.12), echo("The Hand Moves Alone", 0.15) },
+		burst = burst(
+			9,
+			"chain",
+			"Knot Without End",
+			1.2,
+			20,
+			"The silver line ties one foe to the next",
+			{ count = 5 }
+		),
+	},
+	nuhoko = {
+		passives = { slow("Brine", 0.25, 2), mark("The Stirring", 7, 0.05) },
+		burst = burst(9, "pull", "The First Island", 1.5, 14, "The sea is stirred, and everyone in it goes round"),
+	},
+	ammit = {
+		passives = { execute("Heavier Than the Feather", 0.25, 0.35), leech("Eater of Hearts", 0.06) },
+		burst = burst(10, "ring", "The Scales Tip", 1.9, 15, "The Devourer turns once round and closes her jaws"),
+	},
+	kunpeng = {
+		passives = {
+			ward("A Back Like a Mountain", 0.15),
+			slow("Three Thousand Miles of Spray", 0.25, 2),
+			crit("Ninety Thousand Up", 0.2, 0.8),
+		},
+		burst = burst(
+			10,
+			"wave",
+			"The Fish Becomes a Bird",
+			2.2,
+			34,
+			"The great fish leaves the sea with wings open",
+			{ width = 10 }
+		),
+	},
+	moye = {
+		passives = {
+			echo("Never One Without the Other", 0.25),
+			mark("Yin and Yang", 9, 0.05),
+			leech("What Went Into the Furnace", 0.05),
+		},
+		burst = burst(
+			12,
+			"cuts",
+			"Two Dragons in the River",
+			3,
+			20,
+			"Both swords let go of the hand and circle the field as dragons, then meet"
+		),
+	},
 } :: { [string]: Powers }
 
 function WeaponPowers.passive(id: string, kind: string): Passive?

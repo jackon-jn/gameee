@@ -1,6 +1,6 @@
 --!strict
--- The weapon recipe trees (Samjogo, Pangu, Dojigiri, Quetzalcoatl, Ruyi Jingu Bang): each weapon's type, tier, combo and effect colours. `moves` are clip names of
--- its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
+-- The weapon recipe trees (Samjogo, Pangu, Dojigiri, Quetzalcoatl, Ruyi Jingu Bang, Gan Jiang and Mo Ye): each
+-- weapon's type, tier, combo and effect colours. `moves` are clip names of its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
 local WeaponStyles = {}
@@ -621,6 +621,98 @@ WeaponStyles.DATA = {
 		rgb(1, 0.66, 0.16),
 		rgb(0.6, 0.05, 0.05),
 		"flame"
+	),
+	-- the sixth tree: the two swords that became dragons
+	circe = row("Circe's Wand", "Staff", "bolt arc volley", 4.4, 1, rgb(0.95, 0.42, 0.85), rgb(0.3, 0.08, 0.4), "moon"),
+	skofnung = row(
+		"Skofnung",
+		"Greatsword",
+		"cleave tide crush",
+		5.4,
+		2,
+		rgb(0.98, 0.62, 0.4),
+		rgb(0.3, 0.12, 0.06),
+		"shard"
+	),
+	sibyl = row(
+		"The Sibyl's Last Three Books",
+		"Book",
+		"point wave lift",
+		1.6,
+		3,
+		rgb(1, 0.5, 0.16),
+		rgb(0.4, 0.06, 0.08),
+		"flame"
+	),
+	nue = row(
+		"Bane of the Nue",
+		"Katana",
+		"draw kesa swallow men",
+		4.9,
+		4,
+		rgb(1, 0.9, 0.25),
+		rgb(0.1, 0.05, 0.22),
+		"bolt"
+	),
+	sampo = row(
+		"Hammer of the Sampo",
+		"Warhammer",
+		"swing golf whirl thunder",
+		4.3,
+		5,
+		rgb(0.35, 1, 0.78),
+		rgb(0.05, 0.12, 0.4),
+		"moon"
+	),
+	nuada = row(
+		"Nuada's Silver Hand",
+		"Gauntlets",
+		"jab hookLeft straight upper backfist quake",
+		1.6,
+		6,
+		rgb(0.72, 1, 0.86),
+		rgb(0.08, 0.28, 0.3),
+		"thread"
+	),
+	nuhoko = row(
+		"Ame-no-nuhoko",
+		"Spear",
+		"whirl peck jab whirl impale",
+		5.8,
+		7,
+		rgb(0.35, 0.92, 1),
+		rgb(0.04, 0.16, 0.5),
+		"wave"
+	),
+	ammit = row(
+		"Ammit the Devourer",
+		"Scythe",
+		"reap hook reapBack reap hook harvest",
+		4.4,
+		8,
+		rgb(0.68, 1, 0.3),
+		rgb(0.08, 0.2, 0.06),
+		"wind"
+	),
+	kunpeng = row(
+		"Kun and Peng",
+		"Greatsword",
+		"tide cleave heave tide crush moonfall",
+		6,
+		9,
+		rgb(0.3, 0.62, 1),
+		rgb(0.04, 0.08, 0.4),
+		"wave"
+	),
+	moye = row(
+		"Gan Jiang and Mo Ye",
+		"Daggers",
+		"right left scissor fangs cyclone lowRight lowLeft dragons",
+		4.2,
+		10,
+		rgb(0.3, 0.9, 0.78),
+		rgb(0.16, 0.08, 0.42),
+		"wave"
 	),
 } :: { [string]: Style }
 

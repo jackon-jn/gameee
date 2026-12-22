@@ -63,9 +63,11 @@ Quetzalcoatl's power is the serpent itself: three rings of its feathered body wi
 
 The Monkey King's power is his staff at its true size: a ring of pillars falls out of the sky round the foe, then the one that held the sea comes down in the middle. When it is first drawn, the staff grows up into the clouds and is small again.
 
+Gan Jiang and Mo Ye are the two swords that became dragons: one dark, one light, wound round each other in every cut. For their power both dragons circle the foe in opposite directions, closing in until their jaws meet. When the pair is first drawn, a dragon leaves each sword, circles the hands and returns to the steel.
+
 ## Weapons
 
-Five recipe trees, 63 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri, the fourth in Quetzalcoatl, the fifth in the Ruyi Jingu Bang.
+Six recipe trees, 73 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri, the fourth in Quetzalcoatl, the fifth in the Ruyi Jingu Bang, the sixth in Gan Jiang and Mo Ye.
 
 | Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
 |---|---|---|---|---|---|---|
@@ -132,6 +134,16 @@ Five recipe trees, 63 weapons. The first ends in Samjogo, the second in Pangu, t
 | Durandal (`durandal`) | Greatsword | 8 | heave, cleave, tide, cleave, crush, moonfall | Relics in the Hilt, The Unbroken Edge | Oliphant (10, wave) | Roland's horn sounds along the cut |
 | Hidesato's Last Arrow (`omukade`) | Bow | 9 | quick, shot, quick, twin, sunshot | The Third Arrow, Centipede Venom, Between the Eyes | Seven Times Round the Mountain (10, wave) | The giant centipede coils round the bow and flies with the arrow |
 | Ruyi Jingu Bang (`wukong`) | Spear | 10 | jab, whirl, peck, jab, whirl, pillar | Longer, Longer, Hairs of the Monkey King, Gold-Banded Body | The Pillar That Holds the Sea (12, cuts) | The staff grows as it swings, over the Monkey King's cloud |
+| Circe's Wand (`circe`) | Staff | 1 | bolt, arc, volley | The Drugged Cup | Swine, All of You (8, chain) | Her herd of boars runs along the cast |
+| Skofnung (`skofnung`) | Greatsword | 2 | cleave, tide, crush | The Bear Fights Beside Him | The Bear of Hrolf's Hall (8, ring) | The cut is a bear's arm, the last is its jaws |
+| The Sibyl's Last Three Books (`sibyl`) | Book | 3 | point, wave, lift | Burned Unread | The Price Stays the Same (8, ring) | The scroll burns as it unrolls |
+| Bane of the Nue (`nue`) | Katana | 4 | draw, kesa, swallow, men | Arrow in the Black Cloud | The Cloud Over the Palace (8, rain) | Black cloud, tiger's claws and a snake for a tail |
+| Hammer of the Sampo (`sampo`) | Warhammer | 5 | swing, golf, whirl, thunder | Flour, Salt and Gold, The Mill Turns | The Many-Coloured Lid (9, pull) | The head drags the rim of the starry mill |
+| Nuada's Silver Hand (`nuada`) | Gauntlets | 6 | jab, hookLeft, straight, upper, backfist, quake | Every Joint Restored, The Hand Moves Alone | Knot Without End (9, chain) | Each punch weaves a silver knot |
+| Ame-no-nuhoko (`nuhoko`) | Spear | 7 | whirl, peck, jab, whirl, impale | Brine, The Stirring | The First Island (9, pull) | The spear stirs the sea and islands rise in its wake |
+| Ammit the Devourer (`ammit`) | Scythe | 8 | reap, hook, reapBack, reap, hook, harvest | Heavier Than the Feather, Eater of Hearts | The Scales Tip (10, ring) | The crocodile lunges with the blade and shuts its jaws |
+| Kun and Peng (`kunpeng`) | Greatsword | 9 | tide, cleave, heave, tide, crush, moonfall | A Back Like a Mountain, Three Thousand Miles of Spray, Ninety Thousand Up | The Fish Becomes a Bird (10, wave) | The great fish swims along the cut and dives as a bird |
+| Gan Jiang and Mo Ye (`moye`) | Daggers | 10 | right, left, scissor, fangs, cyclone, lowRight, lowLeft, dragons | Never One Without the Other, Yin and Yang, What Went Into the Furnace | Two Dragons in the River (12, cuts) | Two dragons, one dark and one light, follow the two blades |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 

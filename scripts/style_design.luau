@@ -177,6 +177,41 @@ return {
 				{ cut(82, 145, -60, { both = true, time = 2.3, st = 42 }) },
 				{ lift = 3.2, flip = 360, step = 10, power = 1.5, slow = 1.7, slam = true, shape = "round" }
 			),
+			-- both blades sweep in from the sides and cross, as two jaws close
+			dragons = move(
+				{ cut(12, 150, -80, { both = true, time = 2, st = 44, body = 1.2 }) },
+				{ lift = 1.6, step = 9, power = 2, slow = 1.7, shape = "round" }
+			),
+			-- no attack: a tier 10 pair taken up for the first time. Crossed before the chest, then thrown wide open.
+			summon = move({
+				poses({
+					{
+						hand = { -0.25, -0.35, -0.85 },
+						blade = { -0.55, 0.8, -0.2 },
+						leftHand = { 0.25, -0.35, -0.85 },
+						lean = 12,
+					},
+					{
+						hand = { -0.2, 0.05, -0.95 },
+						blade = { -0.5, 0.85, -0.1 },
+						leftHand = { 0.2, 0.05, -0.95 },
+						lean = -4,
+					},
+					{
+						hand = { -0.2, 0.05, -0.95 },
+						blade = { -0.5, 0.85, -0.1 },
+						leftHand = { 0.2, 0.05, -0.95 },
+						lean = -4,
+					},
+					{
+						hand = { 0.9, -0.3, -0.25 },
+						blade = { 0.75, 0.2, -0.6 },
+						leftHand = { -0.9, -0.3, -0.25 },
+						lean = 8,
+						st = 30,
+					},
+				}, { wait = 4.2, time = 6.2, st = 20 }),
+			}),
 		},
 	},
 

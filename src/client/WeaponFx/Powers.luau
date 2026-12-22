@@ -28,7 +28,7 @@ local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
 local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
 -- the crow flies out of one, one cuts once, the serpent winds down; Pangu parts the world
-local CROW, ONI, SNAKE, MONKEY = "samjogo", "doji", "quetz", "wukong"
+local CROW, ONI, SNAKE, MONKEY, TWINS = "samjogo", "doji", "quetz", "wukong", "moye"
 
 -- A circle lying on the ground whose first side is `look`.
 local function flat(center: Vector3, look: Vector3): CFrame
@@ -465,6 +465,27 @@ local function pillar(id: string, at: Vector3, tall: number, thick: number, dela
 	groundRing(id, foot, Vector3.zAxis, thick * 1.5, scale, delay + 0.1)
 end
 
+-- The two swords that became dragons circle `center` against each other, `turns` rings each, closing in until they meet
+-- after `time`.
+local function circling(id: string, center: () -> CFrame, radius: number, turns: number, time: number, delay: number)
+	for i = 0, turns * 2 - 1 do
+		local pair = i // 2
+		-- the second one is the first turned over: it runs the other way round
+		local place = CFrame.new(0, pair * 1.6, 0) * CFrame.Angles(rad(10), 0, if i % 2 == 0 then 0 else math.pi)
+		Strokes.skin(id, function()
+			return center() * place
+		end, {
+			radius = radius * (1 - pair * 0.25),
+			sweep = rad(270),
+			head = time * 0.45,
+			life = time * 0.75,
+			delay = delay + pair * time * 0.3,
+			run = 0.5,
+			grow = -0.35,
+		})
+	end
+end
+
 -- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
 -- them land as "Bolt"). Then they all break at once.
 local CUTS = 13
@@ -478,6 +499,17 @@ function SHOW.cuts(id, power, at, look, scale)
 		Strokes.bite(id, function()
 			return center + Vector3.new(0, 2.5, 0)
 		end, 15, CUTS_BREAK)
+		return
+	end
+	if id == TWINS then
+		local river = flat(center, look)
+		circling(id, function()
+			return river
+		end, power.radius * 0.75, 2, CUTS_BREAK, 0)
+		Strokes.bite(id, function()
+			return center + Vector3.new(0, 2.5, 0)
+		end, 15, CUTS_BREAK - 0.1)
+		groundRing(id, center, look, power.radius * 0.8, scale, CUTS_BREAK)
 		return
 	end
 	if id == MONKEY then -- one staff, then many: a ring of pillars falls, and the one that held the sea falls last
@@ -599,6 +631,10 @@ local function bolt(id: string, blade: Vector3, at: Vector3, index: number, scal
 	elseif id == ONI then -- one thin cut through the foe
 		local cut = Vector3.new(math.cos(turn), math.sin(turn) * 0.6, math.sin(turn)).Unit
 		stab(id, at - cut * 9, cut, 18, 0.9, 0.05, 0.4, 0)
+	elseif id == TWINS then -- they pass through the foe from both sides
+		local pass = Vector3.new(math.cos(turn), 0.25, math.sin(turn)).Unit
+		stab(id, at - pass * 8, pass, 16, 1.6, 0.07, 0.4, 0)
+		stab(id, at + pass * 8, -pass, 16, 1.6, 0.07, 0.4, 0.05)
 	elseif id == MONKEY then
 		stab(id, at + Vector3.new(0, 15, 0), -Vector3.yAxis, 17, 2, 0.08, 0.42, 0)
 	elseif id == SNAKE then -- a plume of wind falls through the foe
@@ -728,6 +764,13 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 		sever(id, from + look * 5, look, 9, 0.02, 0.1, scale)
 		return
 	end
+	if id == TWINS then
+		local place = flat(from + look * 6, look)
+		circling(id, function()
+			return place
+		end, 8, 1, 0.6, 0)
+		return
+	end
 	if id == MONKEY then
 		pillar(id, from + look * 9, 22, 6, 0, scale)
 		return
@@ -785,7 +828,7 @@ end
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
 -- The demon cutter is drawn slowly in falling leaves, and cuts once. The feathered serpent climbs its staff.
--- The staff of the Monkey King grows up to the clouds and is small again.
+-- The staff of the Monkey King grows up to the clouds and is small again. Two dragons leave the twin swords and return.
 -- The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
 local WINGS, SNAP = 0.6, 1.35 -- seconds
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
@@ -837,6 +880,10 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 			0.12,
 			scale
 		)
+	elseif id == TWINS then
+		circling(id, function() -- one dragon out of each sword, round the hands and back into the steel
+			return flat(root.Position + root.CFrame.LookVector * 2.5, root.CFrame.LookVector)
+		end, 5, 2, SNAP - WINGS + 0.1, WINGS - 0.2)
 	elseif id == MONKEY then
 		task.delay(WINGS, function() -- it grows out of the hand up to the clouds, and is small again
 			local at = handle.CFrame

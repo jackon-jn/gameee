@@ -80,6 +80,17 @@ Skins.OF = {
 	durandal = { skin = "olifant", wide = 0.62, last = "quake" }, -- the call of Roland's horn
 	omukade = { skin = "manyleg", follow = true, wide = 0.66, last = "bite" }, -- the centipede of Mount Mikami
 	wukong = { skin = "pillar", wide = 0.7, last = "quake" }, -- the pillar of the sea, on the Monkey King's cloud
+	-- the sixth tree: Gan Jiang and Mo Ye
+	circe = { skin = "swine", follow = true, wide = 0.62, last = "ring" }, -- the sailors she turned, charging
+	skofnung = { skin = "paw", follow = true, wide = 0.64, last = "bite" }, -- the bear that fought for King Hrolf
+	sibyl = { skin = "pages", wide = 0.62, last = "ring" }, -- prophecy that burns as it unrolls
+	nue = { skin = "nue", wide = 0.66, last = "ring" }, -- the black cloud, its stripes and its snake
+	sampo = { skin = "mill", wide = 0.66, last = "quake" }, -- the starry lid turning, flour, salt and gold
+	nuada = { skin = "knots", wide = 0.62, last = "ring" }, -- silver strands that weave themselves
+	nuhoko = { skin = "brine", wide = 0.66, last = "ring" }, -- the stirred sea, and islands made of drops
+	ammit = { skin = "croc", follow = true, wide = 0.68, last = "bite" }, -- the Devourer, jaws first
+	kunpeng = { skin = "kunpeng", follow = true, bright = true, wide = 0.7, last = "dive" }, -- a fish at one end, a bird at the other
+	moye = { skin = "twins", follow = true, wide = 0.7 }, -- two dragons, one dark and one light
 } :: { [string]: Skin }
 
 local WIDTH, HEIGHT = 768, 192
@@ -2325,6 +2336,612 @@ function DRAW.pillar(brush)
 	for i = 0, 1 do -- silk
 		brush({ 2.5, 0.42 - i * 0.05 }, { 1.5, 1.08 - i * 0.2 }, { 0.3, 0.78 - i * 0.05 }, 0.12, 0.2, 0.6, 0.4, 0.2)
 		brush({ 0.45, 0.79 - i * 0.05 }, { -0.7, 0.55 + i * 0.12 }, { -1.7, 0.88 - i * 0.08 }, 0.1, 0.6, 0.9, 0.3, 0.15)
+	end
+end
+
+-- Circe: three boars at full charge, bristles up.
+function DRAW.swine(brush)
+	for n = 2, 0, -1 do
+		local x, y, k = 2.55 - n * 2.3, 0.02 + (n % 2) * 0.16, 1 - n * 0.13
+		local function at(a: number, b: number): { number }
+			return { x + a * k, y + b * k }
+		end
+		for i = 0, 1 do -- legs, thrown forward and back
+			brush(
+				at(0.1 - i * 0.2, -0.2),
+				at(0.6 - i * 0.2, -0.45),
+				at(0.75 - i * 0.3, -0.82),
+				0.16 * k,
+				0.9,
+				0.7,
+				0.3,
+				0.3
+			)
+			brush(
+				at(-1.2 + i * 0.2, -0.15),
+				at(-1.75 + i * 0.2, -0.4),
+				at(-1.95 + i * 0.35, -0.78),
+				0.17 * k,
+				0.9,
+				0.7,
+				0.3,
+				0.3
+			)
+		end
+		for i = 0, 7 do -- body, heavy at the shoulder
+			local t = i / 7
+			brush(
+				at(-1.4 + t * 1.55, 0.06),
+				at(-1.2 + t * 1.55, 0.09),
+				at(-1 + t * 1.55, 0.06),
+				(0.52 + sin(t * 2.6) * 0.3) * k,
+				0.85,
+				0.7,
+				0.2,
+				0.2
+			)
+		end
+		brush(at(0.05, 0.05), at(0.7, 0.06), at(1.3, -0.22), 0.52 * k, 0.65, 0.45, 0.2, 0.3) -- head
+		brush(at(1.2, -0.08), at(1.3, -0.2), at(1.28, -0.34), 0.13 * k, 0.05, 0.05, 0.3, 0.3) -- snout
+		brush(at(0.35, 0.28), at(0.3, 0.6), at(-0.05, 0.72), 0.2 * k, 0.6, 0.3, 0.7, 0.2) -- ear
+		brush(at(0.85, -0.32), at(1.35, -0.42), at(1.2, 0.14), 0.11 * k, 0, 0, 0.6, 0.15) -- tusk
+		brush(at(0.55, 0.14), at(0.65, 0.2), at(0.76, 0.12), 0.075 * k, 0, 0, 0.4, 0.4) -- eye
+		for i = 0, 6 do -- bristles
+			local a = 0.15 - i * 0.24
+			brush(
+				at(a, 0.34 - i * 0.02),
+				at(a - 0.1, 0.62),
+				at(a - 0.42, 0.72 - i * 0.05),
+				0.07 * k,
+				0.1,
+				0.4,
+				0.7,
+				0.15
+			)
+		end
+		brush(at(-1.35, 0.2), at(-1.75, 0.5), at(-1.85, 0.16), 0.05 * k, 0.1, 0.1, 0.4, 0.4) -- tail
+		brush(at(-1.85, 0.16), at(-1.72, 0), at(-2.05, 0.1), 0.045 * k, 0.1, 0.1, 0.4, 0.3)
+	end
+	for i = 0, 9 do -- bubbles of the potion
+		local x, y = 3.6 - i * 0.78, 0.86 - (i * 0.618 % 1) * 0.3
+		arc(brush, x, y, 0.045 + (i % 3) * 0.02, 0, TWICE, 0.028, 0)
+	end
+end
+
+-- Skofnung: the forearm of a bear, fur blown back, and its five claws.
+function DRAW.paw(brush)
+	for row = 0, 2 do -- shaggy fur along the arm
+		for i = 0, 10 do
+			local x = 2 - i * 0.5 - row * 0.12
+			local y = 0.42 - row * 0.42
+			local fall = i * 0.022
+			brush(
+				{ x + 0.3, y - fall * 0.4 },
+				{ x - 0.3, y + 0.16 - fall },
+				{ x - 1.05, y - 0.12 + row * 0.05 },
+				0.42 - i * 0.02,
+				0.62 + row * 0.12,
+				0.95,
+				0.4,
+				0.12
+			)
+			brush(
+				{ x + 0.2, y + 0.1 - fall * 0.4 },
+				{ x - 0.3, y + 0.24 - fall },
+				{ x - 0.95, y - 0.05 + row * 0.05 },
+				0.032,
+				0.05,
+				0.3,
+				0.5,
+				0.2
+			)
+		end
+	end
+	brush({ 1.4, 0 }, { 2.1, 0.04 }, { 2.75, 0 }, 0.95, 0.8, 0.65, 0.2, 0.2) -- the palm
+	brush({ 1.75, -0.02 }, { 2.05, 0.1 }, { 2.35, -0.02 }, 0.62, 0.25, 0.2, 0.2, 0.2) -- its pad
+	for i = 0, 4 do
+		local y = 0.62 - i * 0.31
+		local x = 2.75 - math.abs(i - 2) * 0.12
+		brush({ x - 0.2, y }, { x + 0.05, y + 0.01 }, { x + 0.24, y }, 0.34, 0.7, 0.6, 0.2, 0.2) -- toes
+		brush({ x - 0.08, y }, { x + 0.04, y + 0.01 }, { x + 0.15, y }, 0.17, 0.2, 0.15, 0.2, 0.2)
+		brush({ x + 0.24, y }, { x + 0.75, y + 0.14 }, { x + 1.15, y - 0.14 }, 0.13, 0, 0, 0.25, 0.12) -- claws
+	end
+end
+
+-- The Sibyl: a scroll that burns from its far end while it unrolls.
+function DRAW.pages(brush)
+	local function lie(x: number): number
+		return sin(x * 1.15) * 0.16
+	end
+	for i = 0, 17 do -- the sheet
+		local x = -1.9 + i * 0.3
+		brush({ x - 0.24, lie(x - 0.24) }, { x, lie(x) }, { x + 0.24, lie(x + 0.24) }, 0.7, 0.45, 0.4, 0.1, 0.1)
+	end
+	for side = -1, 1, 2 do -- its edges
+		for i = 0, 4 do
+			local x = -1.8 + i
+			brush(
+				{ x, lie(x) + side * 0.46 },
+				{ x + 0.5, lie(x + 0.5) + side * 0.46 },
+				{ x + 1.02, lie(x + 1.02) + side * 0.46 },
+				0.045,
+				0,
+				0,
+				0.3,
+				0.3
+			)
+		end
+	end
+	for row = 0, 4 do -- lines of verse
+		local x = -1.7 + (row % 2) * 0.1
+		while x < 2.95 do
+			local long = 0.12 + (x * 7.3 + row * 0.37) % 0.24
+			local y = 0.3 - row * 0.15
+			brush(
+				{ x, lie(x) + y },
+				{ x + long / 2, lie(x + long / 2) + y + 0.012 },
+				{ x + long, lie(x + long) + y },
+				0.055,
+				1,
+				1,
+				0.3,
+				0.3
+			)
+			x += long + 0.1
+		end
+	end
+	brush({ 3.42, -0.62 }, { 3.5, 0 }, { 3.42, 0.62 }, 0.42, 0.6, 0.6, 0.2, 0.2) -- the roll it comes off
+	brush({ 3.36, -0.56 }, { 3.44, 0 }, { 3.36, 0.56 }, 0.07, 0, 0, 0.3, 0.3)
+	arc(brush, 3.44, 0.62, 0.1, 0, TWICE, 0.045, 0)
+	arc(brush, 3.44, -0.62, 0.1, 0, TWICE, 0.045, 0)
+	for i = 0, 8 do -- fire eats the other end
+		local y = -0.5 + i * 0.125
+		local long = 1 + (i * 0.618 % 1) * 0.9
+		brush({ -1.35, y }, { -1.9 - long * 0.3, y + 0.24 }, { -2 - long, y + 0.1 }, 0.27, 0.1, 0.7, 0.4, 0.12)
+		brush({ -1.45, y }, { -1.9 - long * 0.2, y + 0.16 }, { -2 - long * 0.6, y + 0.08 }, 0.1, 0, 0, 0.5, 0.15)
+	end
+	for i = 0, 9 do -- ash
+		local x, y = -2.6 - (i * 0.37 % 1) * 1.3, -0.75 + (i * 0.618 % 1) * 1.6
+		brush({ x, y }, { x - 0.06, y + 0.06 }, { x - 0.16, y + 0.02 }, 0.07, 0, 0.3, 0.6, 0.4)
+	end
+end
+
+-- The Nue: a rolling black cloud with a tiger's stripes in it, and the snake it has for a tail.
+function DRAW.nue(brush)
+	for i = 0, 8 do -- the cloud
+		local x = 3.2 - i * 0.62
+		local y = if i % 2 == 0 then 0.24 else -0.24
+		local r = 0.5 - i * 0.018
+		brush({ x - 0.55, y }, { x, y + 0.02 }, { x + 0.5, y }, r * 1.15, 1, 0.9, 0.35, 0.35)
+		arc(brush, x, y, r * 0.86, if i % 2 == 0 then -0.3 else 2.8, if i % 2 == 0 then 3.2 else 6.2, 0.055, 0.1)
+		arc(brush, x + 0.04, y, r * 0.42, 0.6, 4.4, 0.04, 0.3)
+	end
+	for i = 0, 7 do -- stripes
+		local x = 3 - i * 0.62
+		brush({ x + 0.1, 0.7 - i * 0.02 }, { x - 0.22, 0.25 }, { x - 0.02, -0.12 }, 0.13, 0, 0.1, 0.5, 0.12)
+		brush({ x - 0.25, -0.7 + i * 0.02 }, { x - 0.02, -0.36 }, { x - 0.3, -0.08 }, 0.11, 0, 0.1, 0.5, 0.12)
+	end
+	for i = 0, 3 do -- a tiger's paw leads
+		local y = 0.36 - i * 0.24
+		brush({ 3.25, y }, { 3.7, y + 0.12 }, { 3.97, y - 0.12 }, 0.1, 0, 0, 0.3, 0.12)
+	end
+	brush({ -1.7, 0.1 }, { -2.2, 0.62 }, { -2.65, 0.06 }, 0.24, 0.7, 0.55, 0.3, 0.2) -- the snake
+	brush({ -2.6, 0.12 }, { -2.98, -0.5 }, { -3.35, 0 }, 0.2, 0.55, 0.4, 0.2, 0.2)
+	brush({ -1.8, 0.24 }, { -2.2, 0.68 }, { -2.58, 0.2 }, 0.035, 0, 0, 0.5, 0.4)
+	brush({ -2.7, -0.02 }, { -2.98, -0.38 }, { -3.3, 0.06 }, 0.035, 0, 0, 0.5, 0.4)
+	brush({ -3.25, -0.08 }, { -3.5, 0.22 }, { -3.8, 0.12 }, 0.28, 0.4, 0.25, 0.3, 0.3)
+	arc(brush, -3.55, 0.17, 0.02, 0, TWICE, 0.05, 0)
+	brush({ -3.78, 0.1 }, { -3.88, 0.08 }, { -3.97, 0.17 }, 0.025, 0, 0, 0.5, 0.2)
+	brush({ -3.78, 0.1 }, { -3.88, 0.04 }, { -3.97, -0.02 }, 0.025, 0, 0, 0.5, 0.2)
+end
+
+-- The Sampo: the rim of the great mill, its lid of stars, and the flour, salt and gold it grinds.
+function DRAW.mill(brush)
+	local function rim(t: number, up: number): { number } -- a slice of a wheel far too big to see whole
+		local x = -3.6 + t * 7.3
+		return { x, up + 0.3 - (x * x) * 0.026 }
+	end
+	for i = 0, 12 do -- teeth
+		local t = (i + 0.5) / 13
+		brush(rim(t - 0.022, 0.28), rim(t, 0.52), rim(t + 0.022, 0.28), 0.2, 0.25, 0.25, 0.4, 0.4)
+		brush(rim(t - 0.012, 0.2), rim(t, 0.42), rim(t + 0.012, 0.2), 0.17, 0.5, 0.5, 0.4, 0.4)
+	end
+	for i = 0, 17 do -- the lid
+		local t = i / 17
+		brush(rim(t - 0.04, 0), rim(t, 0), rim(t + 0.04, 0), 0.62, 0.95, 0.9, 0.1, 0.1)
+	end
+	for _, up in { 0.3, -0.28 } do
+		for i = 0, 5 do
+			local t = i / 6
+			brush(rim(t, up), rim(t + 1 / 12, up), rim(t + 1 / 6 + 0.01, up), 0.06, 0, 0, 0.3, 0.3)
+		end
+	end
+	for i = 0, 15 do -- stars on it
+		local at = rim(0.03 + i / 16, -0.18 + (i * 0.618 % 1) * 0.38)
+		local r = if i % 4 == 0 then 0.15 else 0.07
+		for j = 0, 1 do
+			local a = j * math.pi / 2
+			brush(polar(at, a, r, r), at, polar(at, a + math.pi, r, r), r * 0.42, 0, 0, 0.9, 0.9)
+		end
+	end
+	for i = 0, 12 do -- what it grinds
+		local from = rim(0.9 - i * 0.065, -0.34)
+		local fall = 0.35 + (i * 0.618 % 1) * 0.3
+		brush(
+			from,
+			{ from[1] - 0.3, from[2] - fall * 0.35 },
+			{ from[1] - 0.85, math.max(from[2] - fall, -0.96) },
+			0.12,
+			0.05,
+			0.55,
+			0.5,
+			0.12
+		)
+	end
+	for i = 0, 15 do
+		local x, y = 2.8 - i * 0.42, -0.62 - (i * 0.618 % 1) * 0.3
+		arc(brush, x, y, 0.012, 0, TWICE, 0.045 + (i % 3) * 0.015, 0)
+	end
+end
+
+-- Nuada: three silver strands woven over and under each other, tied off in a knot at the front.
+function DRAW.knots(brush)
+	local function strand(n: number, x: number): number
+		return sin(x * 2.1 + n * math.pi * 2 / 3) * (0.5 - math.max(0, -x - 1) * 0.1)
+	end
+	for i = 0, 23 do -- each step draws the lower strands first
+		local x = -3.8 + i * 0.25
+		local order = { 0, 1, 2 }
+		table.sort(order, function(a, b)
+			return math.cos(x * 4.2 + a * 2.09) < math.cos(x * 4.2 + b * 2.09)
+		end)
+		for _, n in order do
+			local a, b, c = { x, strand(n, x) }, { x + 0.14, strand(n, x + 0.14) }, { x + 0.29, strand(n, x + 0.29) }
+			brush(a, b, c, 0.24, 1, 1, 0.1, 0.1)
+			brush(a, b, c, 0.16, 0.35 + n * 0.1, 0.35 + n * 0.1, 0.1, 0.1)
+			brush({ x, a[2] + 0.035 }, { x + 0.14, b[2] + 0.035 }, { x + 0.29, c[2] + 0.035 }, 0.04, 0, 0, 0.1, 0.1)
+		end
+	end
+	for _, w in { { 0.19, 1 }, { 0.12, 0.2 }, { 0.035, 0 } } do -- the knot of three
+		for j = 0, 2 do
+			local a = j * math.pi * 2 / 3
+			local mid = polar({ 2.95, 0 }, a, 0.36, 0.36)
+			arc(brush, mid[1], mid[2], 0.38, 0, TWICE, w[1], w[2])
+		end
+		arc(brush, 2.95, 0, 0.42, 0, TWICE, w[1] * 0.7, w[2])
+	end
+	for i = 0, 3 do -- silver fingers
+		local y = 0.33 - i * 0.22
+		brush({ 3.55, y }, { 3.8, y + 0.05 }, { 3.98, y - 0.02 }, 0.12, 0, 0, 0.3, 0.2)
+	end
+end
+
+-- Ame-no-nuhoko: the whirl it stirs in the sea, and the drops that harden into islands behind it.
+function DRAW.brine(brush)
+	for arm = 0, 4 do -- the whirl
+		local a = arm * math.pi * 2 / 5
+		for i = 0, 6 do
+			local t, u = i / 7, (i + 1) / 7
+			local function on(v: number, more: number): { number }
+				return polar({ 2.4, 0.02 }, a + v * 3.6, (1.5 - v * 1.35) + more, (0.88 - v * 0.8) + more * 0.6)
+			end
+			brush(
+				on(t, 0),
+				on((t + u) / 2, 0),
+				on(u + 0.03, 0),
+				0.24 * (1 - t * 0.6),
+				0.85 - t * 0.5,
+				0.75 - t * 0.5,
+				0.2,
+				0.2
+			)
+			brush(on(t, 0.05), on((t + u) / 2, 0.05), on(u + 0.03, 0.05), 0.05 * (1 - t * 0.4), 0, 0, 0.2, 0.2)
+		end
+	end
+	arc(brush, 2.4, 0.02, 0.05, 0, TWICE, 0.12, 0)
+	for i = 0, 4 do -- the wake
+		local y = 0.62 - i * 0.3
+		brush({ 1.6, y }, { -0.6, y * 0.3 - 0.35 }, { -3.7 + i * 0.35, y * 0.4 - 0.3 }, 0.19, 0.75, 0.95, 0.4, 0.12)
+		brush({ 1.4, y + 0.04 }, { -0.6, y * 0.3 - 0.29 }, { -3.2 + i * 0.35, y * 0.4 - 0.25 }, 0.04, 0, 0.2, 0.4, 0.2)
+	end
+	for i = 0, 2 do -- islands
+		local x, y, k = 0.1 - i * 1.45, 0.05 - i * 0.05, 1 - i * 0.2
+		brush({ x - 0.62 * k, y }, { x - 0.1, y + 0.75 * k }, { x + 0.6 * k, y }, 0.36 * k, 0.9, 0.8, 0.5, 0.5)
+		brush(
+			{ x - 0.3 * k, y + 0.04 },
+			{ x + 0.05, y + 0.42 * k },
+			{ x + 0.34 * k, y + 0.02 },
+			0.26 * k,
+			0.8,
+			0.8,
+			0.4,
+			0.4
+		)
+		brush(
+			{ x - 0.55 * k, y + 0.12 * k },
+			{ x - 0.1, y + 0.92 * k },
+			{ x + 0.5 * k, y + 0.12 * k },
+			0.04,
+			0,
+			0,
+			0.5,
+			0.5
+		)
+		brush(
+			{ x + 0.05 * k, y + 0.44 * k },
+			{ x + 0.12 * k, y + 0.6 * k },
+			{ x + 0.04 * k, y + 0.78 * k },
+			0.035,
+			0.1,
+			0.1,
+			0.3,
+			0.3
+		) -- a pine on top
+		for j = 0, 1 do
+			brush(
+				{ x - (0.24 - j * 0.09) * k, y + (0.68 + j * 0.13) * k },
+				{ x + 0.04 * k, y + (0.76 + j * 0.13) * k },
+				{ x + (0.3 - j * 0.09) * k, y + (0.68 + j * 0.13) * k },
+				0.075 * k,
+				0.15,
+				0.15,
+				0.5,
+				0.5
+			)
+		end
+		brush({ x - 0.8 * k, y - 0.08 }, { x, y - 0.2 }, { x + 0.8 * k, y - 0.08 }, 0.06, 0, 0, 0.5, 0.5) -- surf round it
+	end
+	for i = 0, 8 do -- drops
+		local x, y = 1.5 - i * 0.58, 0.9 - (i * 0.618 % 1) * 0.16
+		brush({ x, y - 0.05 }, { x + 0.03, y }, { x, y + 0.08 }, 0.08 - i * 0.004, 0, 0, 0.3, 0.7)
+	end
+end
+
+-- Ammit: a crocodile that lunges, jaws open, a lion's mane behind its head.
+function DRAW.croc(brush)
+	brush({ -1.6, 0 }, { -2.7, 0.4 }, { -3.95, -0.32 }, 0.42, 0.9, 0.7, 0.2, 0.7) -- tail
+	for i = 0, 11 do -- body
+		local t = i / 11
+		local x = -1.9 + t * 3
+		brush({ x - 0.24, -0.02 }, { x, 0 }, { x + 0.24, -0.02 }, 0.55 + sin(t * 3) * 0.24, 0.92, 0.85, 0.15, 0.15)
+	end
+	for i = 0, 1 do -- legs
+		brush({ 0.7 - i * 2.1, -0.25 }, { 0.85 - i * 2.1, -0.62 }, { 0.35 - i * 2.1, -0.82 }, 0.24, 0.85, 0.7, 0.3, 0.3)
+		for j = 0, 2 do
+			brush(
+				{ 0.4 - i * 2.1, -0.76 },
+				{ 0.6 - i * 2.1 + j * 0.05, -0.8 },
+				{ 0.62 - i * 2.1 + j * 0.13, -0.93 + j * 0.07 },
+				0.05,
+				0,
+				0,
+				0.4,
+				0.2
+			)
+		end
+	end
+	for row = 0, 2 do -- scales
+		for i = 0, 11 do
+			local x, y = 0.95 - i * 0.27 - (row % 2) * 0.13, 0.12 - row * 0.15
+			brush({ x + 0.08, y + 0.07 }, { x - 0.09, y }, { x + 0.08, y - 0.07 }, 0.03, 0.15, 0.15, 0.4, 0.4)
+		end
+	end
+	for i = 0, 15 do -- ridges
+		local x = 0.9 - i * 0.29
+		local y = 0.32 - math.max(0, i - 8) * 0.035
+		brush({ x + 0.12, y - 0.06 }, { x, y + 0.2 }, { x - 0.16, y + 0.24 }, 0.12, 0.35, 0.1, 0.5, 0.15)
+	end
+	for i = 0, 7 do -- mane
+		local y = 0.46 - i * 0.13
+		brush({ 1.35, y * 0.8 }, { 0.9, y * 1.5 + 0.12 }, { 0.12 + (i % 2) * 0.2, y * 1.55 }, 0.2, 0.2, 0.6, 0.5, 0.12)
+		brush({ 1.3, y * 0.8 }, { 0.9, y * 1.45 + 0.13 }, { 0.3 + (i % 2) * 0.2, y * 1.55 }, 0.03, 0, 0, 0.5, 0.2)
+	end
+	brush({ 1.1, 0.12 }, { 1.8, 0.42 }, { 2.3, 0.4 }, 0.6, 0.8, 0.75, 0.2, 0.2) -- skull
+	brush({ 1.9, 0.38 }, { 3, 0.42 }, { 3.92, 0.68 }, 0.32, 0.75, 0.6, 0.2, 0.35) -- upper jaw
+	brush({ 1.3, -0.12 }, { 2.5, -0.32 }, { 3.7, -0.5 }, 0.27, 0.8, 0.6, 0.3, 0.4) -- lower jaw
+	brush({ 3.62, 0.74 }, { 3.8, 0.88 }, { 3.93, 0.72 }, 0.12, 0.5, 0.5, 0.5, 0.5) -- nostril
+	brush({ 1.8, 0.62 }, { 2.05, 0.84 }, { 2.32, 0.58 }, 0.2, 0.7, 0.65, 0.4, 0.4) -- brow
+	brush({ 1.94, 0.6 }, { 2.08, 0.7 }, { 2.24, 0.58 }, 0.12, 0, 0, 0.5, 0.5) -- eye
+	brush({ 2.09, 0.55 }, { 2.1, 0.62 }, { 2.09, 0.69 }, 0.04, 1, 1, 0.5, 0.5)
+	for i = 0, 8 do -- teeth
+		local t = i / 8
+		local x = 2.15 + t * 1.65
+		local long = 0.2 + (i % 3) * 0.05
+		brush(
+			{ x, 0.28 + t * t * 0.24 },
+			{ x + 0.04, 0.2 + t * t * 0.24 },
+			{ x + 0.02, 0.28 + t * t * 0.24 - long },
+			0.1,
+			0,
+			0,
+			0.3,
+			0.15
+		)
+		if i < 8 then
+			brush(
+				{ x - 0.05, -0.2 - t * 0.2 },
+				{ x, -0.12 - t * 0.2 },
+				{ x - 0.02, -0.2 - t * 0.2 + long },
+				0.09,
+				0,
+				0,
+				0.3,
+				0.15
+			)
+		end
+	end
+end
+
+-- Kun and Peng: the great fish, tail first, that turns into the great bird along its own length.
+function DRAW.kunpeng(brush)
+	for side = -1, 1, 2 do -- flukes
+		brush({ -3, 0 }, { -3.35, side * 0.3 }, { -3.95, side * 0.72 }, 0.26, 0.85, 0.5, 0.3, 0.15)
+		brush({ -3.05, side * 0.02 }, { -3.35, side * 0.36 }, { -3.9, side * 0.75 }, 0.035, 0, 0, 0.4, 0.2)
+	end
+	for i = 0, 15 do -- one body for both
+		local t = i / 15
+		local x = -3.1 + t * 5.6
+		brush(
+			{ x - 0.26, sin(t * 3.4) * 0.08 },
+			{ x, sin(t * 3.4) * 0.08 + 0.01 },
+			{ x + 0.26, sin(t * 3.4) * 0.08 },
+			0.2 + sin(math.min(1, t * 1.05) * 2.6) * 0.5,
+			0.95 - t * 0.55,
+			0.9 - t * 0.55,
+			0.15,
+			0.15
+		)
+	end
+	for row = 0, 2 do -- scales, on the fish's half
+		for i = 0, 8 do
+			local x, y = -0.2 - i * 0.29 - (row % 2) * 0.14, 0.2 - row * 0.16
+			if math.abs(y - 0.05) < 0.24 - i * 0.012 then
+				brush({ x + 0.06, y + 0.1 }, { x - 0.14, y }, { x + 0.06, y - 0.1 }, 0.035, 0.1, 0.1, 0.4, 0.4)
+			end
+		end
+	end
+	brush({ -0.9, -0.2 }, { -1.5, -0.45 }, { -2, -0.8 }, 0.24, 0.75, 0.5, 0.3, 0.15) -- a fin
+	brush({ -0.95, -0.24 }, { -1.5, -0.5 }, { -1.95, -0.82 }, 0.03, 0, 0, 0.4, 0.2)
+	for i = 0, 9 do -- the wing, on the bird's
+		local t = i / 9
+		brush(
+			{ 2.05 - t * 0.9, 0.12 },
+			{ 1.75 - t * 1.35, 0.86 - t * 0.06 },
+			{ 0.75 - t * 2.5, 0.96 - t * 0.38 },
+			0.24,
+			0.05 + t * 0.2,
+			0.55 + t * 0.35,
+			0.4,
+			0.2
+		)
+		brush(
+			{ 2 - t * 0.9, 0.18 },
+			{ 1.72 - t * 1.35, 0.87 - t * 0.06 },
+			{ 0.85 - t * 2.5, 0.95 - t * 0.38 },
+			0.026,
+			0,
+			0,
+			0.5,
+			0.3
+		)
+	end
+	for i = 0, 4 do -- and the far one below
+		local t = i / 4
+		brush(
+			{ 1.7 - t * 0.6, -0.14 },
+			{ 1.4 - t * 0.7, -0.7 },
+			{ 0.6 - t * 1, -0.92 + t * 0.16 },
+			0.17,
+			0.3 + t * 0.2,
+			0.8,
+			0.4,
+			0.2
+		)
+	end
+	brush({ 2.05, 0 }, { 2.6, 0.2 }, { 3.1, 0.2 }, 0.42, 0.35, 0.2, 0.2, 0.3) -- head
+	brush({ 3, 0.27 }, { 3.6, 0.36 }, { 3.96, -0.1 }, 0.2, 0.1, 0, 0.3, 0.2) -- beak
+	brush({ 2.95, 0.06 }, { 3.3, 0.06 }, { 3.6, -0.06 }, 0.09, 0.2, 0.1, 0.4, 0.2)
+	brush({ 2.72, 0.24 }, { 2.86, 0.3 }, { 3, 0.23 }, 0.08, 1, 1, 0.4, 0.4) -- eye
+	for i = 0, 2 do -- crest
+		brush(
+			{ 2.75 - i * 0.12, 0.34 },
+			{ 2.4 - i * 0.12, 0.62 - i * 0.04 },
+			{ 1.9 - i * 0.1, 0.62 - i * 0.12 },
+			0.09,
+			0,
+			0.3,
+			0.5,
+			0.15
+		)
+	end
+end
+
+-- Gan Jiang and Mo Ye: two dragons round one line, the light one over the dark one and under it again.
+function DRAW.twins(brush)
+	local function spine(n: number, t: number): (number, number)
+		return -3.85 + t * 6.7, sin(t * 11 + n * math.pi) * 0.44 * (1 - t * 0.15)
+	end
+	local function body(n: number, i: number)
+		local t, u = i / 34, (i + 1) / 34
+		local x, y = spine(n, t)
+		local mx, my = spine(n, (t + u) / 2)
+		local ex, ey = spine(n, u + 0.006)
+		local w = 0.08 + 0.26 * math.min(1, t * 2.4)
+		local deep = if n == 0 then 0.08 else 0.95
+		local line = if n == 0 then 0.6 else 0
+		if i % 2 == 0 then -- the fin along its back
+			brush(
+				{ x, y + w * 0.4 },
+				{ x - 0.02, y + w * 0.95 },
+				{ x - 0.22, y + w * 1.05 },
+				w * 0.4,
+				line,
+				line,
+				0.5,
+				0.15
+			)
+		end
+		brush(
+			{ x, y },
+			{ mx, my },
+			{ ex, ey },
+			w * 1.12,
+			if n == 0 then 0.75 else 0.2,
+			if n == 0 then 0.75 else 0.2,
+			0.1,
+			0.1
+		)
+		brush({ x, y }, { mx, my }, { ex, ey }, w * 0.94, deep, deep, 0.1, 0.1)
+		brush({ x + 0.03, y + w * 0.3 }, { x - 0.05, y }, { x + 0.03, y - w * 0.3 }, 0.026, line, line, 0.4, 0.4)
+	end
+	for i = 0, 33 do -- whichever is nearer goes on top
+		local front = if math.cos(i / 34 * 11) > 0 then 0 else 1
+		body(1 - front, i)
+		body(front, i)
+	end
+	for n = 1, 0, -1 do
+		local x, y = spine(n, 1)
+		local deep = if n == 0 then 0.06 else 0.9
+		local line = if n == 0 then 0.75 else 0
+		for i = 0, 3 do -- mane
+			brush(
+				{ x + 0.1, y + 0.12 - i * 0.08 },
+				{ x - 0.3, y + 0.3 - i * 0.15 },
+				{ x - 0.8 + i * 0.08, y + 0.2 - i * 0.14 },
+				0.1,
+				line,
+				line,
+				0.5,
+				0.12
+			)
+		end
+		brush({ x - 0.15, y }, { x + 0.3, y + 0.14 }, { x + 0.72, y + 0.06 }, 0.36, deep, deep, 0.2, 0.3) -- head
+		brush({ x + 0.55, y + 0.08 }, { x + 0.85, y + 0.14 }, { x + 1.08, y + 0.04 }, 0.17, deep, deep, 0.2, 0.3)
+		brush({ x + 0.25, y - 0.12 }, { x + 0.6, y - 0.2 }, { x + 0.92, y - 0.2 }, 0.11, deep, deep, 0.3, 0.2) -- jaw
+		brush({ x + 0.3, y + 0.2 }, { x + 0.1, y + 0.42 }, { x - 0.3, y + 0.44 }, 0.07, line, line, 0.5, 0.15) -- horn
+		brush({ x + 0.36, y + 0.1 }, { x + 0.46, y + 0.17 }, { x + 0.56, y + 0.09 }, 0.06, line, line, 0.4, 0.4) -- eye
+		brush(
+			{ x + 0.95, y + 0.06 },
+			{ x + 0.75, y + (0.5 - n) * 0.66 },
+			{ x + 0.15, y + (0.5 - n) * 0.9 },
+			0.028,
+			0,
+			0.1,
+			0.4,
+			0.2
+		) -- whisker
+		for i = 0, 2 do -- teeth
+			brush(
+				{ x + 0.62 + i * 0.13, y - 0.01 },
+				{ x + 0.64 + i * 0.13, y - 0.06 },
+				{ x + 0.62 + i * 0.13, y - 0.13 },
+				0.045,
+				line,
+				line,
+				0.3,
+				0.2
+			)
+		end
 	end
 end
 
