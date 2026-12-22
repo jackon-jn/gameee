@@ -202,8 +202,7 @@ end
 Wind["Dust Dancer"] = function(c)
 	local at = c:spot(45)
 	local worn: string? = nil
-	local dancer: Cast.Thing
-	dancer = drift(c, {
+	drift(c, {
 		at = at,
 		radius = 6,
 		time = 6,
@@ -218,14 +217,14 @@ Wind["Dust Dancer"] = function(c)
 				c:add(target, 1, worn)
 			end
 		end,
-		onBeat = function(zone)
+		onBeat = function(zone: Cast.Thing)
 			if worn then
 				return
 			end
 			for _, thing in c:find(nil, zone.at, 9) do
 				if thing.kind ~= "Wind" and not thing.model then
 					worn = thing.kind
-					c:tell("wear", { host = zone.id, at = zone.at, worn = worn, time = dancer.ends - os.clock() })
+					c:tell("wear", { host = zone.id, at = zone.at, worn = worn, time = zone.ends - os.clock() })
 					break
 				end
 			end

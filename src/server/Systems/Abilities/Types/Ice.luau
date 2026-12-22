@@ -382,6 +382,10 @@ Ice["Curling Stone"] = function(c)
 	local seen: { [Model]: boolean } = {}
 	while stone.alive and stone.model and stone.model.PrimaryPart do
 		local dt = task.wait()
+		local body = stone.model and stone.model.PrimaryPart
+		if not body then
+			break -- broken while we waited
+		end
 		speed = math.max(speed - 9 * dt, 20)
 		local home = (c.root.Position - pos) * FLAT
 		if not out then
@@ -399,7 +403,7 @@ Ice["Curling Stone"] = function(c)
 		end
 		pos = World.floor(pos + dir * step, 1) -- from inside the stone, or it would climb on its own top
 		stone.at = pos
-		stone.model.PrimaryPart.CFrame = CFrame.lookAlong(pos + UP * TALL / 2, dir)
+		body.CFrame = CFrame.lookAlong(pos + UP * TALL / 2, dir)
 		for _, target in c:enemies(pos + UP * 1.5, 3.6) do
 			if not seen[target] then
 				seen[target] = true

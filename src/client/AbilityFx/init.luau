@@ -115,10 +115,12 @@ local function follow(fx: Paint.Fx)
 	local part: BasePart? = data.part
 	local host = data.host or data.target
 	local late = part == nil and (data.base == "minion" or data.base == "wall")
-	if not part and not late and not host and not data.to then
+	-- A body as `to` is where a line ends, except for a thing that flies to it.
+	local from = fx.at
+	local to: any = if typeof(data.to) == "Vector3" or data.base == "zone" then data.to else nil
+	if not part and not late and not host and not to then
 		return
 	end
-	local from, to = fx.at, data.to :: Vector3?
 	fx:each(nil, function(_, _, age): boolean?
 		local at: Vector3?
 		if late and not part then
@@ -130,7 +132,8 @@ local function follow(fx: Paint.Fx)
 		elseif host then
 			at = Paint.where(placeOf(host))
 		elseif to then
-			at = from:Lerp(to, math.min(1, age / math.max(fx.time, 0.1)))
+			local goal = Paint.where(placeOf(to))
+			at = goal and from:Lerp(goal, math.min(1, age / math.max(fx.time, 0.1)))
 		end
 		if at then
 			fx.at = at
