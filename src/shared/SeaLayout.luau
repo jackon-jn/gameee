@@ -105,6 +105,8 @@ S.POIS = {
 	{ id = "BuoyAtoll", kind = "Buoy", c = V2(1660, 4660) },
 	{ id = "BuoyCrossing", kind = "Buoy", c = V2(2330, 4640) },
 	{ id = "BuoyRim", kind = "Buoy", c = V2(2660, 4790) },
+	{ id = "BuoyDrop", kind = "Buoy", c = V2(2850, 4930) },
+	{ id = "BuoyInkdeep", kind = "Buoy", c = V2(3040, 5120) }, -- right over the Scriptorium
 	-- the western crossing
 	{ id = "BuoyWest", kind = "Buoy", c = V2(-1580, 4620) },
 	{ id = "BuoyArch", kind = "Buoy", c = V2(-1050, 5130) },

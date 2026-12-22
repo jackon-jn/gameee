@@ -51,11 +51,16 @@ local function nearestSwimmer(kind: Data.Kind, home: Vector3, p: Vector3, range:
 	return best
 end
 
--- Each player near the body gets a full share of their own; nothing lies in the water to be taken by another.
+-- Each player in the water near the body (a rider on the surface did not fight it) gets a full share of their own; nothing lies in the water to be taken by another.
 local function pay(kind: Data.Kind, p: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = living(player)
-		if root and (root.Position - p).Magnitude <= kind.lootRadius and Frontier.allows(player, root.Position) then
+		if
+			root
+			and Data.swims(root.Position)
+			and (root.Position - p).Magnitude <= kind.lootRadius
+			and Frontier.allows(player, root.Position)
+		then
 			Inventory.addGold(player, kind.gold)
 			if kind.item then
 				Inventory.add(player, kind.item, 1)

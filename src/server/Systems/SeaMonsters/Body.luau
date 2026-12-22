@@ -1,5 +1,5 @@
 --!strict
--- Builds a sea monster from parts: an invisible anchored Root at the head, and a tail of segments, each hung from the
+-- Builds a sea monster from parts: an invisible anchored HumanoidRootPart at the head, and a tail of segments, each hung from the
 -- one before by a Motor6D the client bends (client SeaMonsters). It faces -Z.
 local Data = require(game:GetService("ReplicatedStorage").Shared.SeaMonsterData)
 
@@ -14,6 +14,7 @@ local function piece(model: Model, name: string, size: Vector3, cf: CFrame, colo
 	p.Material = if glow then Enum.Material.Neon else Enum.Material.Slate
 	p.CanCollide = false
 	p.CanTouch = false
+	p.CastShadow = name == "Head" or name == "Segment" -- eyes and fins move every frame for nothing
 	p.Massless = true
 	p.Parent = model
 	return p
@@ -36,7 +37,7 @@ function Body.build(kind: Data.Kind): Model
 	local model = Instance.new("Model")
 	model.Name = kind.name
 
-	local root = piece(model, "Root", Vector3.one * g, CFrame.identity, kind.body)
+	local root = piece(model, "HumanoidRootPart", Vector3.one * g, CFrame.identity, kind.body)
 	root.Transparency = 1
 	root.Anchored = true
 	root.CanQuery = false
