@@ -25,6 +25,7 @@ local Panels = {}
 
 local creel: () -> { FishingConfig.Caught }
 local screen: ScreenGui? = nil
+local status: TextLabel? = nil -- the open panel's line under its title: the last sale or meal
 local render: (() -> ())? = nil
 local walk: RBXScriptConnection? = nil
 local card: ScreenGui? = nil
@@ -36,12 +37,12 @@ local function close()
 	end
 	if screen then
 		screen:Destroy()
-		screen, render = nil, nil
+		screen, render, status = nil, nil, nil
 	end
 end
 
 local function rarityInk(rarity: string): Color3
-	return FishData.RARITY[rarity].color:Lerp(Color3.new(), 0.4) -- dark enough to read on paper
+	return FishData.RARITY[rarity].color:Lerp(Color3.new(), 0.55) -- dark enough to read on paper
 end
 
 local function line(parent: Instance, text: string, y: number, right: number, size: number, color: Color3?): TextLabel
@@ -83,8 +84,8 @@ local function clear(list: Instance)
 	end
 end
 
--- A paper panel with a title, a close button and a scrolling list `top` px down.
-local function frame(name: string, title: string, top: number): (Frame, ScrollingFrame)
+-- A paper panel with a title, a line of text under it, a close button and a scrolling list.
+local function frame(name: string, title: string, about: string): (Frame, ScrollingFrame)
 	local gui = Theme.screen(name, 21) -- as the Bag
 	screen = gui
 	local panel = Theme.panel(Reel.safeArea(gui, true), "Panel")
@@ -99,6 +100,10 @@ local function frame(name: string, title: string, top: number): (Frame, Scrollin
 	local head = Theme.label(panel, title, { size = Theme.TEXT_TITLE, title = true })
 	head.Position = UDim2.fromOffset(14, 6)
 	head.Size = UDim2.new(1, -60, 0, 30)
+	local under = Theme.label(panel, about, { size = 12, color = Theme.MUTED })
+	under.Position = UDim2.fromOffset(14, 40)
+	under.Size = UDim2.new(1, -28, 0, 16)
+	status = under
 	local x = Theme.button(panel, "X", 16)
 	x.AnchorPoint = Vector2.new(1, 0)
 	x.Position = UDim2.new(1, -8, 0, 6)
@@ -108,8 +113,8 @@ local function frame(name: string, title: string, top: number): (Frame, Scrollin
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(14, top)
-	list.Size = UDim2.new(1, -24, 1, -top - 8)
+	list.Position = UDim2.fromOffset(14, 60)
+	list.Size = UDim2.new(1, -24, 1, -68)
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -124,7 +129,7 @@ local function frame(name: string, title: string, top: number): (Frame, Scrollin
 end
 
 local function merchant()
-	local panel, list = frame("Fishmonger", "Fishmonger", 60)
+	local panel, list = frame("Fishmonger", "Fishmonger", "Keeps Legendary and Mythic fish")
 	local all = Theme.button(panel, "Sell all", 14)
 	all.AnchorPoint = Vector2.new(1, 0)
 	all.Position = UDim2.new(1, -46, 0, 6)
@@ -135,9 +140,6 @@ local function merchant()
 			Net.fireServer("Fishing.Sell", 0)
 		end
 	end)
-	local keeps = Theme.label(panel, "Keeps Legendary and Mythic fish", { size = 12, color = Theme.MUTED })
-	keeps.Position = UDim2.fromOffset(14, 40)
-	keeps.Size = UDim2.new(1, -28, 0, 16)
 
 	render = function()
 		clear(list)
@@ -183,7 +185,7 @@ local function needsText(recipe: FishingConfig.Recipe): string
 end
 
 local function cooking()
-	local _, list = frame("Cooking", "Cooking fire", 44)
+	local _, list = frame("Cooking", "Cooking fire", "Never uses Legendary or Mythic fish")
 	render = function()
 		clear(list)
 		for i, recipe in FishingConfig.RECIPES do
@@ -233,6 +235,16 @@ local function open(build: () -> (), at: PVInstance)
 	end)
 end
 
+-- An open panel covers the toasts, so what happened is written on the panel itself.
+local function tell(head: string, body: string, color: Color3?)
+	if status then
+		status.Text = `{head}: {body}`
+		status.TextColor3 = Theme.GOLD:Lerp(Color3.new(), 0.45)
+	else
+		Banners.toast(head, body, color)
+	end
+end
+
 -- The card for a landed fish: it leaves by itself and never takes input.
 function Panels.card(caught: FishingConfig.Caught, isNew: boolean, isBest: boolean)
 	local fish = FishData.BY_ID[caught.id]
@@ -245,8 +257,7 @@ function Panels.card(caught: FishingConfig.Caught, isNew: boolean, isBest: boole
 	local gui = Theme.screen("FishingCard", 6)
 	card = gui
 	local panel = Theme.panel(gui, "Card")
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.fromScale(0.5, 0.14)
+	panel.Position = UDim2.new(0.5, 40, 0.42, 0) -- where the reel was, below the toasts
 	panel.Size = UDim2.fromOffset(250, 100)
 	local function text(body: string, y: number, size: number, color: Color3?)
 		local label = Theme.label(panel, body, { size = size, color = color, alignX = Enum.TextXAlignment.Center })
@@ -282,12 +293,12 @@ function Panels.start(getCreel: () -> { FishingConfig.Caught }, changed: RBXScri
 		end
 	end)
 	Net.onClient("Fishing.Sold", function(count: number, gold: number)
-		Banners.toast("Sold", `{count} fish for {gold} gold`, Theme.GOLD)
+		tell("Sold", `{count} fish for {gold} gold`, Theme.GOLD)
 		Sounds.play("ShardTake")
 	end)
 	Net.onClient("Fishing.Cooked", function(itemId: string)
 		local item = (Items :: any)[itemId]
-		Banners.toast("Cooked", if item then item.name else itemId)
+		tell("Cooked", if item then item.name else itemId)
 		Sounds.play("QuestChime")
 	end)
 end

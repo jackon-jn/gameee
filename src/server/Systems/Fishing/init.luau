@@ -35,6 +35,7 @@ type Session = {
 
 local STEP = 0.2
 local RAY_UP, RAY_DOWN, BED_DOWN = 15, 130, 600
+local CAST_STEP = 4 -- studs between the spots a cast tries on its way back
 local KEEP_RANK = 5 -- "sell all" leaves Legendary and Mythic fish; they sell one at a time
 
 local FISHMONGER = {
@@ -100,6 +101,20 @@ local function findWater(root: BasePart, target: Vector3): (Vector3?, number)
 	return surface.Position, if bed then bed.Distance else BED_DOWN
 end
 
+-- Where a cast lands: its target, or the first deep enough water on the way back to the player, so a cast that flies
+-- over a small pond still drops into it.
+local function landing(root: BasePart, flat: Vector3): (Vector3?, number)
+	local length = flat.Magnitude
+	for back = 0, math.max(0, length - FishingConfig.MIN_CAST), CAST_STEP do
+		local along = if back == 0 then flat else flat * (1 - back / length)
+		local surface, depth = findWater(root, root.Position + along)
+		if surface and depth >= FishingConfig.MIN_DEPTH then
+			return surface, depth
+		end
+	end
+	return nil, 0
+end
+
 local function startWait(player: Player, session: Session, save: Save)
 	local wait = FishingConfig.BITE_WAIT
 	session.phase = "Floating"
@@ -148,8 +163,8 @@ local function cast(player: Player, target: Vector3)
 		Net.fire("Fishing.State", player, "Over", { reason = "Full" })
 		return
 	end
-	local surface, depth = findWater(root, target)
-	if not surface or depth < FishingConfig.MIN_DEPTH then
+	local surface, depth = landing(root, flat)
+	if not surface then
 		Net.fire("Fishing.State", player, "Over", { reason = "Dry" })
 		return
 	end

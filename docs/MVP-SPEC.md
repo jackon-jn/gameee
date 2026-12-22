@@ -828,7 +828,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth |
+| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
 | `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
 | `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
 | `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
