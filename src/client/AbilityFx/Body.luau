@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 type Rig = {
 	root6: Motor6D,
@@ -19,7 +21,9 @@ type Rig = {
 }
 type Cast = {
 	name: string,
-	move: Abilities.Move,
+	phase: string?, -- one of Casting's clips; nil: the ability's own move
+	keys: { WeaponAnims.Row },
+	stop: number, -- where a held cast waits
 	t: number,
 	w: number, -- how much of the body it has
 	held: number, -- seconds it may still wait at `hold`
@@ -34,24 +38,48 @@ local Body = {}
 local casts: { [Model]: Cast } = {}
 local rigs: { [Model]: Rig } = {}
 
--- Starts an ability's body move. `held`: it waits at `hold` until Body.release.
+local function begin(char: Model, name: string, phase: string?, keys: { WeaponAnims.Row }, stop: number, held: number)
+	local before = casts[char]
+	casts[char] = {
+		name = name,
+		phase = phase,
+		keys = keys,
+		stop = stop,
+		t = 0,
+		w = if before then before.w else 0,
+		held = held,
+		over = false,
+		from = if before and before.w > 0.1 then before.last else nil,
+		last = nil,
+	}
+end
+
+-- One of the shared body moves (Casting), done with the weapon in hand. `held`: seconds it may wait at its `hold`.
+function Body.phase(char: Model, name: string, phase: string, held: number?)
+	local clip = Casting.clip(select(2, Weapons.held(char)), phase)
+	if clip then
+		begin(char, name, phase, clip.keys, clip.hold or clip.hit, held or 0)
+	end
+end
+
+-- Starts an ability's body move. `held`: it waits until Body.release. An ability that stays in hand is taken out, one
+-- that is placed is raised; every other has its own move.
 function Body.play(char: Model, name: string, held: boolean?)
 	local ability = Abilities.BY_NAME[name]
 	if not ability then
 		return
 	end
-	local move, before = ability.move, casts[char]
-	local cast: Cast = {
-		name = name,
-		move = move,
-		t = 0,
-		w = if before then before.w else 0,
-		held = if held then (move.charge or 0) + (move.channel or 0) + 1.6 else 0,
-		over = false,
-		from = if before and before.w > 0.1 then before.last else nil,
-		last = nil,
-	}
-	casts[char] = cast
+	local move = ability.move
+	if move.ready then
+		Body.phase(char, name, "draw", move.ready)
+	else
+		local wait = if held then (move.charge or 0) + (move.channel or 0) + 1.6 else 0
+		if move.place then
+			Body.phase(char, name, "raise", wait)
+		else
+			begin(char, name, nil, move.keys, move.hold or move.hit, wait)
+		end
+	end
 end
 
 -- The key came up (or the ability ended): the rest of the move plays.
@@ -75,6 +103,20 @@ function Body.casting(char: Model): string?
 	return if cast and not cast.over then cast.name else nil
 end
 
+function Body.phaseOf(char: Model): string?
+	local cast = casts[char]
+	return if cast and not cast.over then cast.phase else nil
+end
+
+-- How far the cast bends the right wrist, in degrees, and how much of the body it has (0: nothing plays).
+function Body.wrist(char: Model): (number, number)
+	local cast = casts[char]
+	if cast and cast.last and cast.phase then
+		return cast.last[4], cast.w
+	end
+	return 0, 0
+end
+
 local function toTransform(c0: CFrame, pose: CFrame): CFrame
 	local r = c0.Rotation
 	return r:Inverse() * pose * r
@@ -86,9 +128,9 @@ local function advance(char: Model, dt: number): (WeaponAnims.Row?, number)
 	if not cast then
 		return nil, 0
 	end
-	local keys = cast.move.keys
+	local keys = cast.keys
 	local length = keys[#keys][1]
-	local stop = cast.move.hold or cast.move.hit
+	local stop = cast.stop
 	if cast.held > 0 and cast.t + dt >= stop then
 		cast.held -= dt
 		cast.t = stop

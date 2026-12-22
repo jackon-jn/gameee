@@ -2,7 +2,9 @@
 -- What each Fire ability does. One function per ability, run when the cast leaves the hands (see ../Cast).
 -- Burning ground is a zone with the tag "fuel": Kiln, Smother, the hound and Ash Double look for it.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local Cast = require(script.Parent.Parent.Cast)
 
 type Cast = Cast.Cast
@@ -27,30 +29,31 @@ local function flames(c: Cast, at: Vector3, radius: number): ({ Cast.Thing }, { 
 	return c:find("fuel", at, radius), bodies
 end
 
--- Tapped: a small quick ball. Held: slower, larger, and it bursts. Thrown at your own feet it is lobbed and stays.
+-- In hand it grows. Thrown: a comet, and a big one bursts. Lobbed: always bursts, and leaves the ground burning.
 Fire["Ember Bolt"] = function(c)
-	local big = c.charge
-	local near = big > 0.5 and (c.aim - c.root.Position).Magnitude < 22
-	local spot = c:spot(22)
-	local from = c.root.Position + UP * 1.2 + c:dir() * 2
+	local big, style = c.charge, Casting.style(c.weapon)
+	local lob = c.how == "lob"
+	local from = c:hand()
 	local function land(at: Vector3, shot: Cast.Shot) -- the shot's own cast: a reflected one belongs to someone else
-		if big > 0.35 then
-			shot.cast:burst({ at = at, radius = 4 + 7 * big, damage = 10 + 16 * big, push = 26 * big, lift = 14 * big })
-			if near then
-				burning(shot.cast, c:floor(at), 6, 5, "crater")
+		if lob or big > 0.35 then
+			local radius = (if lob then 5 + 6 * big else 4 + 7 * big) * style.size
+			shot.cast:burst({ at = at, radius = radius, damage = 10 + 16 * big, push = 26 * big, lift = 14 * big })
+			if lob then
+				burning(shot.cast, c:floor(at), radius * 0.7, 5, "crater")
 			end
 		end
 	end
-	if near then
-		local time = 0.7
-		local throw = (spot - from) / time + UP * (60 * time / 2)
+	if lob then
+		local spot = c:spot(Casting.LOB * style.range)
+		local time = 0.6 + (spot - from).Magnitude / 90
+		local throw = Casting.lobSpeed(from, spot, time, 90)
 		c:shot({
 			from = from,
 			dir = throw,
 			speed = throw.Magnitude,
-			gravity = 60,
-			range = throw.Magnitude * 1.4,
-			radius = 1.8,
+			gravity = 90,
+			range = throw.Magnitude * (time + 0.6),
+			radius = 1.4,
 			size = 1 + 1.6 * big,
 			damage = 8,
 			look = "bolt",
@@ -59,11 +62,13 @@ Fire["Ember Bolt"] = function(c)
 	else
 		c:shot({
 			from = from,
-			speed = 105 - 40 * big,
-			radius = 1.1 + big,
-			size = 1 + 1.6 * big,
+			speed = (135 - 35 * big) * style.speed,
+			range = 130 * style.range,
+			radius = (1.1 + big) * style.size,
+			size = (1 + 1.6 * big) * style.size,
 			damage = 11 + 5 * big,
 			push = 10,
+			through = style.pierce,
 			look = "bolt",
 			onEnd = land,
 		})
@@ -153,31 +158,35 @@ Fire["Ploughed Flame"] = function(c)
 	})
 end
 
--- Kick off the ground, then off up to two more enemies.
+-- A blast under the feet, a steered fall, a landing that hits harder from higher up. On an enemy's head: once more.
 Fire["Kettle Kick"] = function(c)
 	local left = 3
 	local function leap(again: Cast)
 		left -= 1
-		again:burst({ at = again.root.Position - UP * 2, radius = 6, damage = 9, push = 14, look = "stamp" })
-		local hits = again:dash({
-			distance = 20,
-			time = 0.5,
-			up = 46,
-			radius = 5,
-			damage = 13,
-			lift = 22,
-			stopOnHit = true,
-			look = "kick",
+		again:burst({ at = again.root.Position - UP * 2, radius = 7, damage = 8, push = 16, look = "stamp" })
+		again:count(nil)
+		local at, fallen, lit = again:dive(60)
+		if not at then
+			return
+		end
+		local far = math.clamp(fallen / 70, 0.15, 1)
+		local radius = 8 + 4 * far + (if lit then 2 else 0)
+		local under = again:enemies(at, 5)
+		again:burst({
+			at = at,
+			radius = radius,
+			damage = 10 + 16 * far + (if lit then 5 else 0),
+			lift = 14 + 14 * far,
+			push = 14,
+			layers = 2,
+			look = "meteor",
 		})
-		if #hits > 0 and left > 0 then
+		if lit then
+			burning(again, at, radius * 0.7, 4, "crater")
+		end
+		if #under > 0 and left > 0 then
 			again:count(tostring(left))
-			again:push(again.caster, UP * 34, 0.14)
-			c:recast(1.4, function(next_)
-				next_:count(nil)
-				leap(next_)
-			end)
-		else
-			again:count(nil)
+			c:recast(1.6, leap)
 		end
 	end
 	leap(c)
@@ -435,26 +444,54 @@ Fire["White Heat"] = function(c)
 	})
 end
 
--- Every flame around flies up into one kiln, and the kiln is poured out.
+-- A burning ring in the sky. Held: small stones fall inside its circle, which follows the aim. Let go: the ring itself
+-- comes down. Every flame around makes that one bigger.
 Fire["Kiln of the Sky"] = function(c)
-	local at = c:spot(60)
+	local style = Casting.style(c.weapon)
+	local reach = 60 * style.range
+	local at, ring = c:spot(reach), 11 * style.size
+	local sky = UP * 46
+	local id = c.id
+	c:tell("kiln", { thing = id, at = at, radius = ring, sky = at + sky, time = 6 })
+	local since, fell = os.clock(), 0
+	while c.held and c:alive() and not c.caster:GetAttribute("Stunned") do
+		local dt = task.wait()
+		local move = c:spot(reach) - at
+		at += if move.Magnitude > 32 * dt then move.Unit * 32 * dt else move
+		if os.clock() - since > 0.45 + 0.34 * fell then
+			fell += 1
+			c:tell("steer", { thing = id, at = at, radius = ring, sky = at + sky })
+			local turn, out = math.random() * math.pi * 2, math.sqrt(math.random()) * (ring - 3)
+			local spot = c:floor(at + Vector3.new(math.cos(turn) * out, 0, math.sin(turn) * out))
+			c:tell("stone", { from = at + sky, at = spot, radius = 5, time = 0.6 })
+			c:after(0.6, function()
+				c:burst({ at = spot, radius = 5, damage = 7, layers = 1, look = "stoneHit" })
+			end)
+		end
+	end
+	if not c:alive() or c.caster:GetAttribute("Stunned") then
+		c:tell("kilnEnd", { thing = id, at = at })
+		return
+	end
+	at = c:floor(at)
 	local places, bodies = flames(c, at, 55)
 	for _, thing in places do
-		c:tell("rise", { from = thing.at, at = at + UP * 34 })
+		c:tell("rise", { from = thing.at, at = at + sky })
 		c:stop(thing)
 	end
 	for _, target in bodies do
-		c:tell("rise", { from = c:at(target), at = at + UP * 34 })
+		c:tell("rise", { from = c:at(target), at = at + sky })
 		c:take(target, 5, "Fire")
 	end
 	local fed = math.min(#places + 0.6 * #bodies, 6)
-	local radius = 9 + 2.2 * fed
-	c:tell("kiln", { at = at, radius = radius, time = 1.5 })
-	c:wait(1.5)
+	local held = math.min((os.clock() - since) / 3, 1)
+	local radius = (9 + 3 * held + 1.6 * fed) * style.size
+	c:tell("fall", { thing = id, from = at + sky, at = at, radius = radius, time = 1.05 })
+	c:wait(1.05)
 	c:burst({
 		at = at,
 		radius = radius,
-		damage = 26 + 6 * fed,
+		damage = 22 + 6 * held + 5 * fed,
 		layers = 2,
 		lift = 18,
 		slow = 0.6,

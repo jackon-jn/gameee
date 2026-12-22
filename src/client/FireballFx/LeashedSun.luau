@@ -63,7 +63,7 @@ local HOT: Spec = {
 	alpha = { 0, 0.5 },
 }
 local SMOKE_TRAIL: Spec = {
-	texture = T.smokeToon,
+	texture = T.smoke,
 	size = { 0.5, 1.3, 1.8 },
 	life = { 0.35, 0.55 },
 	speed = { 0, 1 },
@@ -116,7 +116,7 @@ local SPARKS: Spec = {
 	orient = PARALLEL,
 }
 local SMOKE: Spec = {
-	texture = T.smokeToon,
+	texture = T.smoke,
 	size = { 1.5, 3.2, 4.2 },
 	life = { 0.7, 1.1 },
 	speed = { 2, 6 },
@@ -1101,6 +1101,27 @@ local function onBlast(fx: any)
 		bigBlast(at, fx.radius)
 	end
 end
+
+-- What AbilityFx/Forge builds its own fire from.
+LeashedSun.Pieces = {
+	SMALL = SMALL_BALL,
+	FULL = FULL_BALL,
+	HELD = HELD,
+	TWIN_LATE = TWIN_LATE,
+	STAR = STAR,
+	SPARKS = SPARKS,
+	SMOKE = SMOKE_TRAIL,
+	PUFF = PUFF,
+	newBall = newBall,
+	placeBall = placeBall,
+	freeBall = freeBall,
+	newLeash = newLeash,
+	placeLeash = placeLeash,
+	drawIn = drawIn,
+	explode = explode,
+	burnField = burnField,
+	bigBlast = bigBlast,
+}
 
 function LeashedSun.isCharging(caster: Model): boolean
 	return charging[caster] ~= nil

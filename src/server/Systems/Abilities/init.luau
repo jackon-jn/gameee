@@ -4,21 +4,25 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local List = require(ReplicatedStorage.Shared.Abilities)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerData)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Cast = require(script.Cast)
 local Reactions = require(script.Reactions)
 local Status = require(script.Status)
 local World = require(script.World)
 
 type Recast = { ends: number, fn: (c: any) -> () }
+type Out = { slot: number, name: string, since: number, id: number, weapon: string } -- an ability in hand
 type Caster = {
 	loadout: { string },
 	ready: { [string]: number }, -- ability to the time it is ready again
 	recast: { [string]: Recast },
 	held: { [number]: any }, -- slot to its running cast (charge or channel)
 	charging: { [number]: { since: number, id: number } },
+	out: Out?,
 	mana: number,
 	last: number,
 	aim: Vector3?, -- last one sent while a key is held
@@ -29,6 +33,9 @@ local Abilities = {}
 local GAP = 0.08 -- least seconds between two casts
 local SWAP = 2 -- seconds before a newly equipped ability can be cast
 local EARLY = 0.05 -- the effect leaves this much before the hands arrive, to hide the trip to the server
+
+local AWAY = 0.4 -- least seconds between putting an ability away and taking it out again
+local ACTIONS = { down = true, up = true, throw = true, lob = true, away = true }
 
 local casters: { [Player]: Caster } = {}
 local runs: { [string]: (c: any) -> () } = {}
@@ -48,6 +55,7 @@ local function stateOf(player: Player): Caster
 			recast = {},
 			held = {},
 			charging = {},
+			out = nil,
 			mana = List.MANA,
 			last = 0,
 			aim = nil,
@@ -105,6 +113,23 @@ local function reach(root: BasePart, aim: Vector3, range: number): Vector3
 	return from + move
 end
 
+local function rangeOf(move: List.Move, weapon: string): number
+	return (move.range or List.RANGE) * (if move.ready or move.place then Casting.style(weapon).range else 1)
+end
+
+local function weaponOf(caster: Model): string
+	local _, name = Weapons.held(caster)
+	return name or Weapons.DEFAULT
+end
+
+-- When the effect leaves: abilities that are called with the weapon take the weapon's own time.
+local function hitOf(move: List.Move, weapon: string): number
+	return if move.ready
+		then Casting.style(weapon).draw.hit
+		elseif move.place then Casting.style(weapon).raise.hit
+		else move.hit
+end
+
 local function run(c: any, fn: (c: any) -> ())
 	local ok, err = xpcall(fn :: any, debug.traceback, c)
 	if not ok then
@@ -132,17 +157,30 @@ local function go(c: any)
 	end
 end
 
--- Casts for anyone, without cost: practice rivals, bosses, tests. Returns false when it can not.
-function Abilities.cast(caster: Model, name: string, aim: Vector3, charge: number?): boolean
+-- Casts for anyone, without cost: practice rivals, bosses, tests. `how`: "throw" (default) or "lob", when it is taken in
+-- hand first. Returns false when it can not.
+function Abilities.cast(caster: Model, name: string, aim: Vector3, charge: number?, how: string?): boolean
 	local ability = List.BY_NAME[name]
 	local root = World.root(caster)
 	if not ability or not root or not able(caster) then
 		return false
 	end
-	local c = Cast.new(caster, name, reach(root, aim, ability.move.range or List.RANGE))
+	local weapon = weaponOf(caster)
+	local c = Cast.new(caster, name, reach(root, aim, rangeOf(ability.move, weapon)))
 	c.charge = charge or 1
-	c:tell("cast", { aim = c.aim, time = ability.move.hit })
-	task.delay(ability.move.hit, function()
+	local hit = hitOf(ability.move, weapon)
+	c:tell("cast", { aim = c.aim, time = hit })
+	if ability.move.ready then
+		local way = how or "throw"
+		c.how = way
+		local wait = hit + (ability.move.charge or 0) * c.charge
+		local swing = (Casting.style(weapon) :: any)[way].hit
+		task.delay(wait, function()
+			c:tell(if able(caster) then way else "away", { aim = c.aim, time = swing, charge = c.charge })
+		end)
+		hit = wait + swing
+	end
+	task.delay(hit, function()
 		if able(caster) then
 			c.held = ability.move.channel ~= nil
 			if ability.move.channel then
@@ -186,6 +224,79 @@ local function release(player: Player, state: Caster, slot: number, aim: Vector3
 	go(c)
 end
 
+-- Back into nothing: the same key, the time is up, a stun, another weapon. Free.
+-- `quiet`: the client asked for it, so it knows; a late "stop" would take the next ability out of its hand.
+local function putAway(player: Player, state: Caster, quiet: boolean?)
+	local out = state.out
+	if not out then
+		return
+	end
+	state.out = nil
+	state.ready[out.name] = math.max(state.ready[out.name] or 0, os.clock() + AWAY)
+	if player.Character then
+		World.tell(player.Character, out.name, "away", out.id, {})
+	end
+	if not quiet then
+		tellSlot(player, out.slot, "stop", 0)
+	end
+end
+
+-- What it costs right now, or nil when there is not enough mana for it (the player is told).
+local function costOf(player: Player, state: Caster, caster: Model, slot: number, ability: List.Ability): number?
+	local cost = ability.mana * (if Status.has(caster, "dear") then 2 else 1)
+	if state.mana < cost then
+		tellSlot(player, slot, "poor", 0)
+		return nil
+	end
+	return cost
+end
+
+local function pay(player: Player, state: Caster, cost: number)
+	state.mana -= cost
+	player:SetAttribute("Mana", math.floor(state.mana))
+end
+
+-- Throws or lobs what is in hand. Mana and cooldown start here.
+local function throw(player: Player, slot: number, how: string, aim: Vector3)
+	local state = stateOf(player)
+	local caster = player.Character
+	local root = caster and World.root(caster)
+	if not (caster and root) then
+		return
+	end
+	local out = state.out
+	if not out or out.slot ~= slot then
+		local ability = List.BY_NAME[state.loadout[slot]]
+		if not (how == "throw" and ability and ability.move.dive and Cast.ignite(caster)) then
+			tellSlot(player, slot, "stop", 0)
+		end
+		return
+	end
+	local ability = List.BY_NAME[out.name]
+	local cost = if able(caster) then costOf(player, state, caster, slot, ability) else nil
+	if not cost then
+		putAway(player, state)
+		return
+	end
+	local now = os.clock()
+	local style = Casting.style(out.weapon)
+	local drawn = out.since + style.draw.hit
+	state.out = nil
+	state.last = now
+	pay(player, state, cost)
+	cool(player, out.name, ability.cooldown)
+	local c = Cast.new(caster, out.name, reach(root, aim, rangeOf(ability.move, out.weapon)))
+	c.slot, c.how, c.weapon = slot, how, out.weapon
+	c.charge = math.clamp((now - out.since) / (ability.move.charge or 1), 0.15, 1)
+	local hit = if how == "lob" then style.lob.hit else style.throw.hit
+	c:tell(how, { aim = c.aim, time = hit, charge = c.charge })
+	task.delay(math.max(0, drawn - now) + hit - EARLY, function()
+		if able(caster) then
+			go(c)
+		end
+	end)
+end
+
 local function press(player: Player, slot: number, aim: Vector3)
 	local state = stateOf(player)
 	local name = state.loadout[slot]
@@ -196,8 +307,16 @@ local function press(player: Player, slot: number, aim: Vector3)
 	if not (caster and root and ability) or not able(caster) or now - state.last < GAP then
 		return
 	end
+	local out = state.out
+	if out then
+		putAway(player, state, out.slot ~= slot)
+		if out.slot == slot then
+			return
+		end
+	end
 	local move = ability.move
-	local point = reach(root, aim, move.range or List.RANGE)
+	local weapon = weaponOf(caster)
+	local point = reach(root, aim, rangeOf(move, weapon))
 	local again = state.recast[name]
 	if again and again.ends > now then
 		state.recast[name] = nil
@@ -210,16 +329,29 @@ local function press(player: Player, slot: number, aim: Vector3)
 		return
 	end
 	if (state.ready[name] or 0) > now + 0.05 then
+		if move.ready then
+			tellSlot(player, slot, "stop", 0) -- the client may have shown it already
+		end
 		return
 	end
-	local cost = ability.mana * (if Status.has(caster, "dear") then 2 else 1)
-	if state.mana < cost then
-		tellSlot(player, slot, "poor", 0)
+	local cost = costOf(player, state, caster, slot, ability)
+	if not cost then
 		return
 	end
 	state.last = now
-	state.mana -= cost
-	player:SetAttribute("Mana", math.floor(state.mana))
+	if move.ready then
+		local id = World.id()
+		local mine: Out = { slot = slot, name = name, since = now, id = id, weapon = weapon }
+		state.out = mine
+		World.tell(caster, name, "cast", id, { aim = point, time = hitOf(move, weapon) })
+		task.delay(move.ready, function()
+			if state.out == mine then
+				putAway(player, state)
+			end
+		end)
+		return
+	end
+	pay(player, state, cost)
 	Status.speed(caster, "cast", 0.55, math.min(move.root or 0.25, List.LOCK))
 	cool(player, name, ability.cooldown)
 	if move.charge then
@@ -236,11 +368,12 @@ local function press(player: Player, slot: number, aim: Vector3)
 	end
 	local c = Cast.new(caster, name, point)
 	c.slot = slot
-	c:tell("cast", { aim = point, time = move.hit })
+	local hit = hitOf(move, weapon)
+	c:tell("cast", { aim = point, time = hit })
 	if move.channel then
 		c.held = true
 		state.held[slot] = c
-		task.delay(move.hit + move.channel, function()
+		task.delay(hit + move.channel, function()
 			c.held = false
 			if state.held[slot] == c then
 				state.held[slot] = nil
@@ -248,7 +381,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 			end
 		end)
 	end
-	task.delay(math.max(0, move.hit - EARLY), function()
+	task.delay(math.max(0, hit - EARLY), function()
 		if able(caster) then
 			go(c)
 		end
@@ -265,6 +398,7 @@ local function equip(player: Player, names: any, save: boolean)
 		c.held = false
 	end
 	table.clear(state.held)
+	putAway(player, state)
 	if player.Character then
 		for slot, charging in state.charging do
 			World.tell(player.Character, state.loadout[slot], "end", charging.id, {})
@@ -366,13 +500,17 @@ function Abilities.start()
 	Reactions.start()
 
 	Net.on("Abilities.Cast", {
-		check = function(_, slot, down, aim)
-			return slotOk(slot) and type(down) == "boolean" and finite(aim)
+		check = function(_, slot, action, aim)
+			return slotOk(slot) and type(action) == "string" and ACTIONS[action] ~= nil and finite(aim)
 		end,
 		perSecond = 20,
-	}, function(player, slot, down, aim)
-		if down then
+	}, function(player, slot, action, aim)
+		if action == "down" then
 			press(player, slot, aim)
+		elseif action == "throw" or action == "lob" then
+			throw(player, slot, action, aim)
+		elseif action == "away" then
+			putAway(player, stateOf(player), true)
 		else
 			release(player, stateOf(player), slot, aim)
 		end
@@ -388,7 +526,7 @@ function Abilities.start()
 		local root = player.Character and World.root(player.Character)
 		if root then
 			for _, c in state.held do
-				c.aim = reach(root, aim, List.BY_NAME[c.name].move.range or List.RANGE)
+				c.aim = reach(root, aim, rangeOf(List.BY_NAME[c.name].move, c.weapon))
 			end
 		end
 	end)
@@ -413,6 +551,7 @@ function Abilities.start()
 			end
 			table.clear(state.held)
 			table.clear(state.charging)
+			state.out = nil
 			table.clear(state.recast)
 			Cast.forget(character)
 		end)
@@ -440,6 +579,10 @@ function Abilities.start()
 					continue
 				end
 				local caster = player.Character
+				local out = state.out
+				if out and not (caster and able(caster) and weaponOf(caster) == out.weapon) then
+					putAway(player, state)
+				end
 				if caster and not able(caster) then -- stunned or silenced: nothing is held on
 					for slot, c in table.clone(state.held) do
 						c.held = false

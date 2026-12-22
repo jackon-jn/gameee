@@ -4,9 +4,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local PropPoses = require(ReplicatedStorage.Shared.PropPoses)
 
 local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
+local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
+local Forge = require(script.Parent.Parent.Forge)
 local Paint = require(script.Parent.Parent.Paint)
 local Creatures = require(script.Parent.Parent.Creatures)
 
@@ -21,6 +24,7 @@ local GOLD = Color3.fromHex("ffd45e")
 local COAL = Color3.fromHex("2a1512")
 local ASH = Color3.fromHex("8c8088")
 local SILVER = Color3.fromHex("5b5966")
+local FLAME = Color3.fromRGB(255, 110, 30)
 local RED = Color3.fromHex("d8261c")
 local DUSK = Color3.fromHex("3a0710")
 
@@ -442,92 +446,36 @@ end
 
 Fire["Ember Bolt"] = {
 	cast = function(fx)
-		local hand = fx:hand()
-		fx:puff("glow", { at = hand, amount = 1, scale = 1.1 })
-		fx:puff("ember", { at = hand, amount = 8, scale = 0.7 })
+		local move = Abilities.BY_NAME[fx.name].move
+		Forge.take(fx, move.charge or 1, (move.ready or 6) + 1)
 	end,
-	charge = function(fx)
-		local hand = fx:hand()
-		local ball = fx:solid({
-			at = hand,
-			round = true,
-			size = Vector3.one * 1.6,
-			color = WHITE,
-			material = M.Neon,
-			rise = 0.01,
-		})
-		if ball then
-			ball.Size = Vector3.one * 0.2
-		end
-		-- The sun grows between the hands and the air bends in toward it.
-		fx:each(nil, function(_, _, age)
-			if ball and ball.Parent then
-				local k = math.min(age / math.max(fx.time, 0.2), 1)
-				local at = (fx:hand(0)) + fx.caster:GetPivot().LookVector * 0.8
-				ball.Size = Vector3.one * (0.3 + 1.3 * k + 0.1 * math.sin(age * 30) * k)
-				ball.CFrame = CFrame.new(at)
-			end
-			return nil
-		end)
-		if ball then
-			fx:flat(
-				"glow",
-				{ on = ball, face = true, size = 7, from = 0.1, time = fx.time, color = fx.c.main, glow = 2.4 }
-			)
-			fx:flat(
-				"cloud",
-				{ on = ball, face = true, size = 3.6, from = 0.1, spin = 300, color = fx.c.main, glow = 2.6 }
-			)
-		end
-		coat(fx, fx.caster, 8)
-		dusk(fx, 1.2, 0.4)
-		fx:sigil({ on = fx.caster, offset = UP * -2.8, size = 11, spin = 70, alpha = 0.15 })
-		fx:stream("mote", { on = fx.caster, rate = 26, area = 4.5, inward = true, height = 4 })
-		fx:light({ on = fx.caster, range = 15 })
-		fx:hum(nil, 0.8)
+	throw = function(fx)
+		Forge.sling(fx, fx.time, false)
 	end,
-	release = function(fx)
-		local size = 0.6 + (fx.data.charge or 0)
-		local hand = fx:hand()
-		fx:ring({
-			at = hand + fx.dir * 2,
-			dir = fx.dir,
-			from = 0.4,
-			to = 2.6 * size,
-			time = 0.2,
-			color = GOLD,
-			thick = 0.2,
-		})
-		fx:slash({ at = hand, dir = fx.dir, radius = 3.4 * size, arc = 190, tilt = 55, strip = "flame", width = 1.1 })
-		fx:card("burst", { at = hand + fx.dir * 2, size = 3.5 + 4 * size, time = 0.3, glow = 1.6 })
-		fx:card("wave", { at = hand + fx.dir * 3, dir = fx.dir, size = 4 + 6 * size, time = 0.35 })
-		fx:puff("ember", { at = hand, dir = fx.dir, spread = 30, amount = 10 })
-		fx:voice("cast", { pitch = 1.1 - 0.15 * size })
+	lob = function(fx)
+		Forge.sling(fx, fx.time, true)
+	end,
+	away = function(fx)
+		Forge.out(fx.caster)
 	end,
 	bolt = function(fx)
-		local size = fx.data.size or 1
-		sun(fx, size * 1.3)
-		fx:stream("ember", { rate = 14, scale = 0.7, dir = -fx.dir, spread = 30 })
-		fx:light({ on = fx.part, range = 9 + size * 4 })
+		Forge.comet(fx, (fx.data.size or 1) * 1.9)
+		fx:sound("fireball_launch", { volume = 0.7 })
 	end,
 	boltEnd = function(fx)
-		fx:strike({ size = 1, dir = -fx.dir })
-		fx:card("burst", { size = 7, time = 0.35 })
+		Forge.explode(fx.at, 1, fx.dir)
+		fx:sound("fire_explosion_small", { volume = 0.6 })
 	end,
 	burst = function(fx)
-		local power = math.clamp(fx.radius / 11, 0.4, 1)
-		blast(fx, power)
-		if power > 0.8 then
-			inferno(fx, Paint.ground(fx.at), fx.radius * 0.9, fx.radius * 2.6, 0.6)
-			secondSun(fx, Paint.ground(fx.at) + UP * fx.radius * 1.4, fx.radius * 0.45, 1.1, 0.3)
-			dusk(fx, 0.9)
-			fx:freeze(0.05)
-			fx:impact()
-		end
-		fx:voice(if power > 0.6 then "big" else "hit", { volume = 0.9 })
+		Forge.blast(fx.at, fx.radius)
 	end,
 	crater = function(fx)
-		burning(fx, 1.1)
+		local floor = Kit.floor(fx.at)
+		if floor then
+			Kit.crater(floor, fx.radius * 0.9, 10, fx.time, true)
+			Kit.mark(floor, Kit.T.crack, fx.radius * 2.4, fx.time + 0.5, FLAME, 0.1)
+		end
+		Forge.burn(fx.at, fx.radius, fx.time)
 	end,
 }
 

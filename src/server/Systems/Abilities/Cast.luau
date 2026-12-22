@@ -8,9 +8,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local Harm = require(script.Parent.Parent.Combat.Harm)
 local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local Status = require(script.Parent.Status)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local World = require(script.Parent.World)
 
 export type Thing = World.Thing
@@ -195,6 +197,8 @@ type Fields = {
 	power: number, -- every damage of this cast is multiplied by it
 	slot: number,
 	held: boolean, -- the key is still down
+	how: string?, -- "throw" or "lob", for an ability that was in hand
+	weapon: string, -- what the caster held when it started (see Shared.Abilities.Casting)
 	mem: { [string]: any }, -- kept between casts, for each caster and type
 }
 
@@ -262,6 +266,7 @@ function Cast.new(caster: Model, name: string, aim: Vector3): Cast
 			power = 1,
 			slot = 0,
 			held = false,
+			weapon = select(2, Weapons.held(caster)) or Weapons.DEFAULT,
 			mem = all[kind],
 		} :: Fields,
 		Cast
@@ -320,6 +325,12 @@ function Cast.flat(c: Cast): Vector3
 	local move = (c.aim - c.root.Position) * Vector3.new(1, 0, 1)
 	local look = c.root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return if move.Magnitude > 1 then move.Unit elseif look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
+end
+
+-- Where the ability gathers on the weapon in hand; a step back when that is inside a wall.
+function Cast.hand(c: Cast): Vector3
+	local from = c.root.Position
+	return World.short(from, c.root.CFrame:PointToWorldSpace(Casting.style(c.weapon).offset) - from)
 end
 
 -- A point `ahead` studs in front (to the right: `side`), on the ground.
@@ -452,6 +463,7 @@ function Cast.push(_c: Cast, target: Model, velocity: Vector3, time: number?)
 	end)
 end
 
+local UP = Vector3.yAxis
 local BODY_ROOM = 4 -- studs a pulled body stays away from the caster
 
 -- Draws a body toward a point; it stops about there.
@@ -1281,6 +1293,87 @@ end
 -- Moving yourself ---------------------------------------------------------------------------------------------------------
 
 -- Moves you fast in a straight line and waits until you are there. Returns everyone you passed.
+-- Up, over the top, and a fall the caster steers (Shared.Abilities.Casting has the speeds). A player's own client moves
+-- the body: it finds the force by name. The server decides when it is over and where it landed: at most `reach` studs from
+-- the start. Yields. Returns the landing, the studs fallen and whether it was lit; nil when a stun or the time ended it.
+local dives: { [Model]: { lit: boolean, cast: Cast } } = {}
+function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
+	if dives[c.caster] then
+		return nil, 0, false
+	end
+	local dive = { lit = false, cast = c }
+	dives[c.caster] = dive
+	local origin = c.root.Position
+	local roof = World.ray(origin, UP * (Casting.HEIGHT + 4))
+	local height = if roof then math.max(3, roof.Distance - 4) else Casting.HEIGHT
+	c.caster:SetAttribute("Diving", true) -- no fall damage from it
+	c:tell("dive", { at = origin, height = height, time = Casting.DIVE_TIME })
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = c.root
+	local force = Instance.new("LinearVelocity")
+	force.Name = Casting.FORCE
+	force.Attachment0 = attachment
+	force.MaxForce = math.huge
+	force.VectorVelocity = Casting.diveSpeed(0, height, false, Vector3.zero)
+	force:SetAttribute("Height", height)
+	force:SetAttribute("Reach", reach)
+	force:SetAttribute("Origin", origin)
+	force.Parent = c.root
+	local age, top, still = 0, origin.Y, 0
+	local landed: Vector3? = nil
+	while age < Casting.DIVE_TIME and c:alive() and not c.caster:GetAttribute("Stunned") and force.Parent do
+		local dt = task.wait()
+		age += dt
+		local at = c.root.Position
+		top = math.max(top, math.min(at.Y, origin.Y + height))
+		if not c.player then
+			local wish = Casting.diveWish(origin, at, (c.aim - at) / 10, reach)
+			force.VectorVelocity = Casting.diveSpeed(age, height, dive.lit, wish)
+		end
+		if age > Casting.RISE + Casting.HANG + 0.1 then
+			local falling = -c.root.AssemblyLinearVelocity.Y
+			still = if falling < 4 then still + dt else 0
+			-- A player's body arrives late, so the ground is looked for a little ahead of it.
+			local ground = World.ray(at, UP * -(4 + math.clamp(falling, 0, 150) * (if c.player then 0.1 else 0.03)))
+			if ground or still > 0.15 then
+				landed = if ground then ground.Position else World.floor(at)
+				break
+			end
+		end
+	end
+	force:Destroy()
+	attachment:Destroy()
+	dives[c.caster] = nil
+	local caster = c.caster
+	task.delay(0.6, function()
+		if not dives[caster] then
+			caster:SetAttribute("Diving", nil)
+		end
+	end)
+	if not c:alive() then
+		coroutine.yield()
+	end
+	if landed then
+		local move = (landed - origin) * Vector3.new(1, 0, 1)
+		if move.Magnitude > reach + 6 then
+			landed = World.floor(origin + move.Unit * reach + UP * (landed.Y - origin.Y))
+		end
+	end
+	c:tell("diveEnd", { at = landed or c.root.Position })
+	return landed, if landed then math.max(0, top - landed.Y) else 0, dive.lit
+end
+
+-- A click during the dive: faster, and it burns.
+function Cast.ignite(caster: Model): boolean
+	local dive = dives[caster]
+	if not dive or dive.lit then
+		return false
+	end
+	dive.lit = true
+	dive.cast:tell("ignite", { at = dive.cast.root.Position })
+	return true
+end
+
 function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	local dir = (spec.dir or c:flat()).Unit
 	local distance, time = spec.distance or 18, spec.time or 0.22

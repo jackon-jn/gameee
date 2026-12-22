@@ -643,8 +643,15 @@ end
 local STAND_WAIT, WALK_WAIT = 3.2, 1.1 -- seconds armed after the last clip, standing or moving
 local DRAG_WAIT = 6 -- a blade that drags stays in the hand for a good run
 local BACK_TIME = 5 -- seconds it hangs on the back before it fades
-local function stow(s: CharState, set: WeaponAnims.Set, moving: boolean, handsBusy: boolean, dt: number)
-	if s.clip then
+local function stow(
+	s: CharState,
+	set: WeaponAnims.Set,
+	moving: boolean,
+	handsBusy: boolean,
+	casting: boolean,
+	dt: number
+)
+	if s.clip or casting then
 		s.used = os.clock()
 	end
 	local worn = set.wrist ~= nil -- gauntlets stay on; only the guard drops
@@ -924,7 +931,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		end
 	end
 	s.last, s.clipW = row, clipW
-	stow(s, set, info.move > 0.3, info.special > 0.5, info.dt)
+	stow(s, set, info.move > 0.3, info.special > 0.5, Body.phaseOf(char) ~= nil, info.dt)
 	local w = (1 - info.special) * (1 - info.flip) * s.out
 	if w <= 0 then
 		setTrails(s, 0)
@@ -1025,6 +1032,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	local torso = root.CFrame * inTorso(rig.root6)
 	local w = (1 - info.special) * (1 - info.flip) * s.out
+	local castWrist, cast = Body.wrist(char) -- an ability done with the weapon turns it its own way
 	local style = tool:GetAttribute("Style")
 	local id = if type(style) == "string" then style else name
 	local points = WeaponGuard.points(id)
@@ -1032,7 +1040,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local rightArm, leftArm = inTorso(rig.RightShoulder), inTorso(rig.LeftShoulder)
 	local feet = root.Position.Y - 3
 	-- a blade that drags runs along the ground behind its owner and lags a little in the turns
-	local trails = set.hold.drag == true and points ~= nil and s.clip == nil and info.move > 0.15
+	local trails = set.hold.drag == true and points ~= nil and s.clip == nil and cast <= 0 and info.move > 0.15
 	s.drag += ((if trails then 1 else 0) - s.drag) * (1 - math.exp(-(if trails then 6 else 24) * info.dt))
 	local function trail(at: CFrame, rest: CFrame): CFrame
 		local right, back = root.CFrame.RightVector, -root.CFrame.LookVector
@@ -1056,7 +1064,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local turn = CFrame.new()
 		if points then
 			local plan = WeaponGuard.planned(id, side, info.move, if s.clip then s.step else nil, s.t, s.clipW)
-			local rest = CFrame.new():Lerp(plan, w) * at.Rotation
+			local rest = CFrame.new():Lerp(plan, w * (1 - cast)) * at.Rotation
 			if side == 1 and s.drag > 0.02 then
 				local laid = trail(at, rest)
 				return CFrame.new(at.Position) * laid * CFrame.new(0, slide, 0), laid * rest:Inverse()
@@ -1064,7 +1072,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
 			local floor = floorUnder(s, torso, feet, tip, info.dt)
 			turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, was, info.dt, slide)
-			if s.clip == nil then -- between blows a weapon never snaps from one place to another
+			if s.clip == nil and cast <= 0 then -- between blows a weapon never snaps from one place to another
 				local _, by = (was:Inverse() * turn):ToAxisAngle()
 				turn = was:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 			end
@@ -1080,7 +1088,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	if grip and set.hold.float then
 		floatTome(s, tool, grip, rig.RightShoulder, s.clipW, info.dt)
 	elseif grip then
-		local at = rightArm * WeaponAnims.grip(set.wrist or row[4])
+		local wrist = set.wrist or row[4]
+		local at = rightArm * WeaponAnims.grip(wrist + (castWrist - wrist) * cast)
 		s.slide += (WeaponGuard.slide(id, set, at.Position, at.UpVector) - s.slide) * ease
 		local hand = at.Position
 		at, s.turn = hold(1, at, s.slide, s.turn)
@@ -1091,7 +1100,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 				along = math.clamp((LEFT_AHEAD + hand.Z) / -at.UpVector.Z, along, math.max(along, 1.6))
 			end
 			s.left += (along - s.left) * ease
-			blend(rig.LeftShoulder, WeaponAnims.leftReach(hand + at.UpVector * s.left), w * (1 - s.drag))
+			blend(rig.LeftShoulder, WeaponAnims.leftReach(hand + at.UpVector * s.left), w * (1 - s.drag) * (1 - cast))
 		end
 	end
 	local left = s.look and s.look.left
@@ -1133,9 +1142,9 @@ local function stunned(): boolean
 	return char ~= nil and char:GetAttribute("Stunned") ~= nil
 end
 
--- Blocking, stunned or just struck: no attack starts (the server checks the same).
+-- Blocking, stunned, just struck or holding an ability (Systems/Abilities): no attack starts (the server checks the same).
 local function heldBack(): boolean
-	return blocking or stunned() or os.clock() < stunnedUntil
+	return blocking or stunned() or os.clock() < stunnedUntil or player:GetAttribute("HandsFull") ~= nil
 end
 
 -- Bare hands are always up, so they rest under the title screen and while something else moves the body (surfing,
@@ -1163,6 +1172,7 @@ local function stepBlock()
 			and handsFree(humanoid)
 			and now >= brokenUntil
 			and not stunned()
+			and not player:GetAttribute("HandsFull")
 			and Weapons.busy(comboOf(key), data, now) <= 0
 	end
 	if on ~= blocking then
@@ -1308,7 +1318,7 @@ local function makeInput()
 	end
 	local block = action("Block", { Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = true
+		blockHeld = not player:GetAttribute("HandsFull")
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
@@ -1319,7 +1329,11 @@ local function makeInput()
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and not onInterface then
+		elseif
+			input.UserInputType == Enum.UserInputType.MouseButton2
+			and not onInterface
+			and not player:GetAttribute("HandsFull")
+		then
 			blockHeld = true -- only listened to, so dragging still turns the camera
 		end
 	end)

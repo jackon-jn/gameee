@@ -8,7 +8,7 @@ local Abilities = {}
 
 -- Both hands gather the ball at the right hip, one full turn, the right arm throws.
 Abilities["Ember Bolt"] = {
-	hit = 0.12, hold = 0.1, charge = 1.1, keys = {
+	hit = 0.12, hold = 0.1, charge = 1.2, ready = 6, range = 120, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
 		{ 0.1, 40, 14, 0, 0, 58, -22, 0, 12, -38, 4, 0.5, 0, 0, 0 },
 		{ 0.2, 60, 30, 0, 0, 40, 10, 0, 4, -10, 0, 0.3, 150, 0.6, 0 },
@@ -43,7 +43,7 @@ Abilities["Ploughed Flame"] = {
 
 -- One leg stamps, the blast carries the whole body over it.
 Abilities["Kettle Kick"] = {
-	hit = 0.12, keys = {
+	hit = 0.12, dive = 60, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
 		{ 0.08, 60, 26, 0, 0, 60, 26, 0, 20, 0, 0, 0.5, 0, -0.3, 0 },
 		{ 0.16, -46, 26, 0, 0, -46, 26, 0, -10, 12, 0, 1, 0, 0.3, 0 },
@@ -148,7 +148,7 @@ Abilities["White Heat"] = {
 
 -- Both hands lift the whole sky, then pull it down.
 Abilities["Kiln of the Sky"] = {
-	hit = 0.36, root = 0.4, range = 60, keys = {
+	hit = 0.36, root = 0.2, range = 90, channel = 4, place = 11, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
 		{ 0.16, 60, 40, 0, 0, 60, 40, 0, 6, 0, 0, 0.4, 0, 0, 0 },
 		{ 0.36, 166, 22, 0, 0, 166, 22, 0, -16, 0, 0, 0.4, 0, 0.3, 0 },

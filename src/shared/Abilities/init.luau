@@ -11,6 +11,9 @@ export type Move = {
 	charge: number?, -- hold the key up to this many seconds; let go to cast
 	channel: number?, -- keeps working while the key is held, up to this many seconds
 	hold: number?, -- charging or channelling: the clip waits at this time until the key is let go
+	ready: number?, -- stays in hand this many seconds: click to throw or lob, same key to put away (see Casting)
+	place: number?, -- while held, a ground circle of this radius follows the aim
+	dive: number?, -- the caster rises and steers the fall, at most this many studs from the start
 	root: number?, -- seconds the feet are slowed at the start (never above 0.4)
 	cooldown: number?,
 	mana: number?,

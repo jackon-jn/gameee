@@ -50,6 +50,7 @@ local function step(player: Player)
 		or hum.PlatformStand
 		or player:GetAttribute("Surfing")
 		or char:GetAttribute("Ragdolled")
+		or char:GetAttribute("Diving")
 		or os.clock() < (quietUntil[player] or 0)
 		or not root
 		or not root:IsA("BasePart")

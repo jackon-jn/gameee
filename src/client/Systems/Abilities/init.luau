@@ -8,11 +8,13 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local AbilityFx = require(script.Parent.Parent.AbilityFx)
+local Forge = require(script.Parent.Parent.AbilityFx.Forge)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Paint = require(script.Parent.Parent.AbilityFx.Paint)
 local CombatHud = require(script.Parent.CombatHud)
@@ -23,6 +25,11 @@ local MEMORY, MEMORY_TOUCH = 0.15, 0.2 -- seconds a press that came too early is
 local HELP, HELP_TOUCH = 5, 16 -- degrees around the aim in which it settles on an enemy
 local AIM_EVERY = 1 / 12 -- seconds between aim updates while a key is held
 local GAP = 0.14 -- seconds between two casts; the server allows 0.12
+local AWAY = 0.45 -- seconds before an ability that was put away can be taken out again; the server allows 0.4
+local LET_GO = 0.15 -- seconds the mouse still belongs to an ability after it left the hand
+local HOLD_TOUCH = 0.25 -- a finger this long on the slot lobs; shorter puts away
+local LOOK_DOWN = math.rad(-46) -- a dive tips the view this far down
+local OUT_TEXT = "throw / lob / put away"
 
 type Slot = {
 	ready: number, -- os.clock() at which its cooldown is over
@@ -41,6 +48,14 @@ end
 local last = 0
 local waiting: { slot: number, untilTime: number }? = nil -- the newest press that came too early
 local sinceAim = 0
+-- The ability in hand, and the dive under way. While either runs, the attack and block buttons belong to it: the player
+-- attribute `HandsFull` keeps Systems/Combat off them.
+local out: { slot: number, name: string, since: number }? = nil
+local dive: { slot: number, force: LinearVelocity, since: number, lit: boolean }? = nil
+local handsUntil = 0
+local fingerSince: number? = nil -- a finger went down on the slot of the ability in hand
+local tapAt: Vector2? = nil -- where the finger that throws touched the world
+local tilt, tiltGoal = 0, 0 -- radians the view was tipped during a dive, handed back afterwards
 
 local function hudId(slot: number): string
 	return `Ability{slot}`
@@ -59,7 +74,7 @@ end
 local function aimPoint(from: Vector3, range: number): Vector3
 	local camera = workspace.CurrentCamera
 	local mouse = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	local at = if mouse then UserInputService:GetMouseLocation() else camera.ViewportSize / 2
+	local at = tapAt or if mouse then UserInputService:GetMouseLocation() else camera.ViewportSize / 2
 	local ray = camera:ViewportPointToRay(at.X, at.Y)
 	local reach = range + (camera.CFrame.Position - from).Magnitude
 	local params = RaycastParams.new()
@@ -96,7 +111,35 @@ end
 local function aimFor(slot: number): Vector3?
 	local body = root()
 	local ability = Abilities.BY_NAME[loadout[slot]]
-	return if body and ability then aimPoint(body.Position, ability.move.range or Abilities.RANGE) else nil
+	if not (body and ability) then
+		return nil
+	end
+	local style = Casting.style(select(2, Weapons.held(player.Character :: Model)))
+	return aimPoint(body.Position, (ability.move.range or Abilities.RANGE) * style.range)
+end
+
+-- Keeps the weapon still while the hands are full: neither this client nor the engine swings it.
+local function hands()
+	local full = out ~= nil or dive ~= nil or os.clock() < handsUntil
+	if full ~= (player:GetAttribute("HandsFull") ~= nil) then
+		player:SetAttribute("HandsFull", if full then true else nil)
+	end
+	local char = player.Character
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	if tool and tool.ManualActivationOnly ~= full and tool:GetAttribute("Weapon") then
+		tool.ManualActivationOnly = full
+	end
+end
+
+local function dropOut()
+	if out then
+		CombatHud.setCount(hudId(out.slot), nil)
+		out = nil
+		fingerSince = nil
+		handsUntil = os.clock() + LET_GO
+		Forge.circle(nil)
+		hands()
+	end
 end
 
 local function face(at: Vector3)
@@ -121,6 +164,60 @@ local function able(): boolean
 		and not char:GetAttribute("Silenced")
 end
 
+local function poor(slot: number, ability: Abilities.Ability): boolean
+	local body = root()
+	if (player:GetAttribute("Mana") :: number? or Abilities.MANA) >= ability.mana then
+		return false
+	end
+	CombatHud.poor(hudId(slot))
+	if body then
+		Kit.play("denied", body)
+	end
+	return true
+end
+
+local function putAway()
+	local char = player.Character
+	if out and char then
+		slots[out.slot].ready = os.clock() + AWAY
+		Body.release(char, out.name)
+		AbilityFx.predict(char, out.name, {}, "away")
+		Net.fireServer("Abilities.Cast", out.slot, "away", char:GetPivot().Position)
+	end
+	dropOut()
+end
+
+-- Throws or lobs what is in hand.
+local function send(how: string)
+	local char, mine = player.Character, out
+	if not (char and mine) or not able() or poor(mine.slot, Abilities.BY_NAME[mine.name]) then
+		return
+	end
+	local aim = aimFor(mine.slot)
+	local clip = Casting.clip(select(2, Weapons.held(char)), how)
+	if not (aim and clip) then
+		return
+	end
+	last = os.clock()
+	face(aim)
+	CombatHud.pressSlot(hudId(mine.slot))
+	Body.phase(char, mine.name, how)
+	local grown = (last - mine.since) / (Abilities.BY_NAME[mine.name].move.charge or 1)
+	AbilityFx.predict(char, mine.name, { aim = aim, time = clip.hit, charge = math.clamp(grown, 0.15, 1) }, how)
+	Net.fireServer("Abilities.Cast", mine.slot, how, aim)
+	dropOut()
+end
+
+-- The attack button ("throw") or the block button ("lob") while they belong to an ability.
+local function click(how: string)
+	if out then
+		send(how)
+	elseif dive and how == "throw" and not dive.lit then
+		dive.lit = true
+		Net.fireServer("Abilities.Cast", dive.slot, "throw", dive.force:GetAttribute("Origin") :: Vector3)
+	end
+end
+
 -- Starts slot's ability if it can start now. False: too early, worth keeping.
 local function try(slot: number): boolean
 	local name = loadout[slot]
@@ -136,11 +233,10 @@ local function try(slot: number): boolean
 	if not able() or now - last < GAP or (not again and state.ready > now) then
 		return false
 	end
-	if not again and (player:GetAttribute("Mana") :: number? or Abilities.MANA) < ability.mana then
-		CombatHud.poor(hudId(slot))
-		Kit.play("denied", body)
+	if not again and poor(slot, ability) then
 		return true
 	end
+	dropOut() -- another ability takes the hand; the server puts this one away too
 	last = now
 	CombatHud.pressSlot(hudId(slot))
 	face(aim)
@@ -149,13 +245,18 @@ local function try(slot: number): boolean
 	Body.play(char, name, state.held)
 	if again then
 		state.again = 0
+	elseif move.ready then
+		out = { slot = slot, name = name, since = now }
+		CombatHud.setCount(hudId(slot), OUT_TEXT)
+		hands()
+		AbilityFx.predict(char, name, { aim = aim, time = move.hit })
 	else
 		state.ready = now + 0.5 -- until the server's answer says how long
 		if not move.charge then
 			AbilityFx.predict(char, name, { aim = aim, time = move.hit })
 		end
 	end
-	Net.fireServer("Abilities.Cast", slot, true, aim)
+	Net.fireServer("Abilities.Cast", slot, "down", aim)
 	if not state.down then -- a kept press whose key is already up
 		Client.lift(slot)
 	end
@@ -165,6 +266,10 @@ end
 function Client.lift(slot: number)
 	local state = slots[slot]
 	state.down = false
+	if fingerSince and out and out.slot == slot then
+		putAway()
+	end
+	fingerSince = nil
 	if not state.held then
 		return
 	end
@@ -176,7 +281,7 @@ function Client.lift(slot: number)
 	local aim = aimFor(slot)
 	if aim then
 		face(aim)
-		Net.fireServer("Abilities.Cast", slot, false, aim)
+		Net.fireServer("Abilities.Cast", slot, "up", aim)
 	end
 end
 
@@ -186,12 +291,110 @@ local function press(slot: number)
 	end
 	slots[slot].down = true
 	waiting = nil
+	if out and out.slot == slot then
+		if onTouch() then
+			fingerSince = os.clock() -- a short touch puts away, a long one lobs
+		else
+			putAway()
+		end
+		return
+	end
 	if not try(slot) then
 		waiting = { slot = slot, untilTime = os.clock() + (if onTouch() then MEMORY_TOUCH else MEMORY) }
 	end
 end
 
+-- The circle on the ground shows where a lob would land, as long as the ability is in hand.
+local function stepOut()
+	local mine, body, char = out, root(), player.Character
+	if not mine then
+		return
+	end
+	local move = Abilities.BY_NAME[mine.name].move
+	if not (body and char) or not able() or os.clock() - mine.since > (move.ready or 0) then
+		dropOut()
+		return
+	end
+	if fingerSince and os.clock() - fingerSince > HOLD_TOUCH then
+		send("lob")
+		return
+	end
+	local aim = aimFor(mine.slot)
+	if aim then
+		local style = Casting.style(select(2, Weapons.held(char)))
+		local big = math.clamp((os.clock() - mine.since) / (move.charge or 1), 0.15, 1)
+		local way = aim - body.Position
+		local flat = way * Vector3.new(1, 0, 1)
+		local most = Casting.LOB * style.range
+		local at = if flat.Magnitude > most then body.Position + flat.Unit * most else aim
+		Forge.circle(at, (5 + 6 * big) * style.size)
+	end
+end
+
+-- The server starts and ends a dive; between them this client moves its own body. The keys steer, or else the aim.
+local function stepDive()
+	local body, char = root(), player.Character
+	local found = body and body:FindFirstChild(Casting.FORCE)
+	if not (body and char and found and found:IsA("LinearVelocity")) then
+		if dive then
+			dive, tiltGoal = nil, 0
+			handsUntil = os.clock() + LET_GO
+			Forge.circle(nil)
+		end
+		return
+	end
+	local mine = dive
+	if not mine or mine.force ~= found then
+		local slot = 1
+		for i, name in loadout do
+			local ability = Abilities.BY_NAME[name]
+			slot = if ability and ability.move.dive then i else slot
+		end
+		mine = { slot = slot, force = found, since = os.clock(), lit = false }
+		dive = mine
+	end
+	local now = mine :: any
+	local age = os.clock() - now.since
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	local wish = if humanoid then humanoid.MoveDirection else Vector3.zero
+	local aim = aimFor(now.slot)
+	local falling = age > Casting.RISE + Casting.HANG
+	if wish.Magnitude < 0.1 and aim and falling then
+		wish = (aim - body.Position) * Vector3.new(1, 0, 1) / 12
+	end
+	local origin, reach = found:GetAttribute("Origin") :: Vector3, found:GetAttribute("Reach") :: number
+	local flat = Casting.diveWish(origin, body.Position, wish, reach)
+	local speed = Casting.diveSpeed(age, found:GetAttribute("Height") :: number, now.lit, flat)
+	found.VectorVelocity = speed
+	if age > Casting.RISE * 0.6 then
+		if tiltGoal == 0 then
+			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
+			tiltGoal = math.min(LOOK_DOWN - pitch, -1e-3)
+		end
+		local under = Kit.ground(body.Position)
+		local time = if falling then (body.Position.Y - under.Y) / math.max(-speed.Y, 20) else 0
+		Forge.circle(Kit.ground(body.Position + speed * Vector3.new(time, 0, time)), if now.lit then 11 else 9)
+	end
+end
+
+-- Tips the view down for the fall and back again after it. Added to the player's own turning, never instead of it.
+local function stepView(dt: number)
+	if math.abs(tilt - tiltGoal) < 1e-4 then
+		tilt = tiltGoal
+		return
+	end
+	local was = tilt
+	tilt += (tiltGoal - tilt) * (1 - math.exp(-(if tiltGoal == 0 then 9 else 4) * dt))
+	local camera = workspace.CurrentCamera
+	if camera.CameraType == Enum.CameraType.Custom then
+		camera.CFrame *= CFrame.Angles(tilt - was, 0, 0)
+	end
+end
+
 local function step(dt: number)
+	stepOut()
+	stepDive()
+	hands()
 	local kept = waiting
 	if kept then
 		if os.clock() > kept.untilTime then
@@ -242,7 +445,37 @@ local function makeInput()
 		end)
 		action.Parent = context
 	end
+	local triggers: { [string]: Enum.KeyCode } = { throw = Enum.KeyCode.ButtonR2, lob = Enum.KeyCode.ButtonL2 }
+	for how, code in triggers do
+		local action = Instance.new("InputAction")
+		action.Name = how
+		action.Type = Enum.InputActionType.Bool
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = action
+		action.Pressed:Connect(function()
+			click(how)
+		end)
+		action.Parent = context
+	end
 	context.Parent = ReplicatedStorage
+	-- Mouse and touch need the "was it on the interface" flag, which only UserInputService gives (as in Systems/Combat).
+	UserInputService.InputBegan:Connect(function(input, onInterface)
+		if onInterface then
+			return
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			click("throw")
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			click("lob")
+		end
+	end)
+	UserInputService.TouchTapInWorld:Connect(function(position, onInterface)
+		if not onInterface then
+			tapAt = position
+			click("throw")
+			tapAt = nil
+		end
+	end)
 	CombatHud.onAbility(function(slot, down)
 		if down then
 			press(slot)
@@ -253,6 +486,7 @@ local function makeInput()
 end
 
 local function showLoadout(names: { string })
+	dropOut()
 	loadout = names
 	for slot, name in names do
 		local ability = Abilities.BY_NAME[name]
@@ -284,8 +518,14 @@ local function onSlot(slot: number, what: string, value: any)
 	elseif what == "poor" then
 		state.ready, state.held = 0, false
 		CombatHud.poor(id)
+		if out and out.slot == slot then
+			dropOut()
+		end
 	elseif what == "stop" then
 		state.held = false
+		if out and out.slot == slot then
+			dropOut()
+		end
 		local char = player.Character
 		if char then
 			Body.release(char, loadout[slot])
@@ -307,6 +547,7 @@ function Client.start()
 	Net.onClient("Abilities.Slot", onSlot)
 	makeInput()
 	RunService.Heartbeat:Connect(step)
+	RunService:BindToRenderStep("AbilityView", Enum.RenderPriority.Camera.Value - 1, stepView)
 end
 
 return Client

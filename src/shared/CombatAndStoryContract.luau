@@ -11,7 +11,7 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
 	{ name = "Abilities.Aim", direction = "toServer", payload = { "Vector3" } }, -- aim point while a key is held
-	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "boolean", "Vector3" } }, -- slot 1-4, down, aim point
+	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "string", "Vector3" } }, -- slot 1-4, "down" | "up" | "throw" | "lob" | "away", aim point
 	{ name = "Abilities.Equip", direction = "toServer", payload = { "table" } }, -- four ability names
 	{ name = "Abilities.Fx", direction = "toAll", payload = { "Instance", "string", "string", "number", "table" } }, -- caster, ability, look, id, data
 	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the four names in use

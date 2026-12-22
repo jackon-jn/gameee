@@ -7,11 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local Kit = require(script.Parent.FireballFx.Kit)
 
 local Body = require(script.Body)
+local Forge = require(script.Forge)
 local Fade = require(script.Fade)
 local Creatures = require(script.Creatures)
 local Default = require(script.Default)
@@ -155,8 +157,12 @@ local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any --
 
 -- What every ability shares, on top of its own drawing: the type's circle opens under the caster, and a drawn burst
 -- cracks open on whoever is hit. Bigger for costly abilities and heavy blows.
+-- Abilities played by hand (in hand, placed, steered) are solid fire from end to end (Forge) and get none of it.
 local function flourish(fx: Paint.Fx, look: string)
 	local ability = Abilities.BY_NAME[fx.name]
+	if ability and (ability.move.ready or ability.move.place or ability.move.dive) then
+		return
+	end
 	if look == "cast" and ability then
 		local size = 6 + math.min(ability.mana, 50) * 0.12
 		fx:sigil({ size = size, from = 0.15, time = 0.75, fadeIn = 0.08, fadeOut = 0.45, spin = 150 })
@@ -278,12 +284,30 @@ function AbilityFx.show(caster: Model, name: string, look: string, id: number, d
 	return fx
 end
 
--- When this player's own cast was last shown ahead of the server's word, per ability.
+-- When this player's own cast (or throw, lob...) was last shown ahead of the server's word, per ability and look.
 local predicted: { [string]: number } = {}
 
-function AbilityFx.predict(caster: Model, name: string, data: Data)
-	predicted[name] = os.clock()
-	AbilityFx.show(caster, name, "cast", 0, data)
+function AbilityFx.predict(caster: Model, name: string, data: Data, look: string?)
+	local what = look or "cast"
+	predicted[name .. what] = os.clock()
+	AbilityFx.show(caster, name, what, 0, data)
+end
+
+-- True once for a look that `predict` has already shown.
+local function foreseen(name: string, look: string): boolean
+	local at = predicted[name .. look]
+	predicted[name .. look] = nil
+	return at ~= nil and os.clock() - at < 2
+end
+
+-- A dive: up, then over and head first, until the server says where it landed.
+local function dive(caster: Model, name: string)
+	Body.phase(caster, name, "rise", Casting.RISE + 1)
+	task.delay(Casting.RISE, function()
+		if Body.phaseOf(caster) == "rise" then
+			Body.phase(caster, name, "fall", Casting.DIVE_TIME)
+		end
+	end)
 end
 
 local function onEvent(caster: Model?, name: string, look: string, id: number, data: Data)
@@ -306,6 +330,12 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 			fx.part.Position = data.at
 			fx.data.velocity, fx.data.target = data.velocity, data.target
 		end
+	elseif look == "steer" then
+		local fx = live[data.thing]
+		if fx then
+			fx.data.goal = data.at
+		end
+		return
 	elseif look == "shotEnd" then
 		local flying = live[data.shot]
 		if flying then
@@ -320,18 +350,22 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 		return
 	end
 	local mine = caster == player.Character
-	if look == "cast" then
-		if mine and os.clock() - (predicted[name] or -9) < 2 then
-			predicted[name] = nil
-			return -- shown the moment the key went down (Systems/Abilities)
-		end
+	if mine and foreseen(name, look) then
+		return -- shown the moment the key went down (Systems/Abilities)
+	elseif look == "cast" then
 		local ability = Abilities.BY_NAME[name]
 		Body.play(caster, name, ability ~= nil and ability.move.channel ~= nil)
 	elseif look == "charge" then
 		if not mine then
 			Body.play(caster, name, true)
 		end
-	elseif look == "release" then
+	elseif look == "throw" or look == "lob" or look == "raise" then
+		Body.phase(caster, name, look)
+	elseif look == "dive" then
+		dive(caster, name)
+	elseif look == "diveEnd" then
+		Body.phase(caster, name, "land")
+	elseif look == "release" or look == "away" or look == "kilnEnd" then
 		Body.release(caster, name)
 	elseif look == "again" and not mine then
 		Body.play(caster, name)
@@ -346,6 +380,7 @@ function AbilityFx.start()
 	task.spawn(Creatures.start) -- first: a mesh needs more of the memory budget at once than any picture
 	Paint.start()
 	Body.start()
+	Forge.start()
 	Fade.start()
 	for _, file in script.Looks:GetChildren() do
 		if file:IsA("ModuleScript") then
