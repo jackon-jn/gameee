@@ -239,7 +239,7 @@ local function gate(Kit: any, R: any): string
 			V3(x, y + 0.6 - rise, edge + 1.6 * math.round(rise)),
 			V3(0, 0, -1),
 			rise,
-			40,
+			44,
 			"HObs"
 		)
 	end

@@ -30,7 +30,7 @@ Realms.ISLES = {
 
 Realms.LIFTS = {
 	-- the great column: over the breach effect's full speed (CloudAtmosphereConfig.BREACH) when it meets the clouds
-	{ at = V2(400, -700), base = 9, hover = 5908, radius = 21, speed = 280 },
+	{ at = V2(400, -700), base = 9, hover = 5908, radius = 23, speed = 280 },
 	-- a feather draft from the landing isle up past the Perch's rim
 	{ at = V2(345, -735), base = 5900, hover = 6048, radius = 7, speed = 60 },
 } :: { Lift }
