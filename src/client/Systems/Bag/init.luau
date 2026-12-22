@@ -18,6 +18,8 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Dialogue = require(script.Parent.Dialogue)
+local FishData = require(ReplicatedStorage.Shared.FishData)
+local Fishing = require(script.Parent.Fishing)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local InventoryAnimator = require(script.InventoryAnimator)
@@ -119,8 +121,24 @@ local function carried(): { InventoryConfig.Entry }
 			table.insert(all, { id = id, name = item.name, kind = item.kind, rarity = item.rarity, count = count })
 		end
 	end
+	-- the creel: one entry a species; the merchant and the fires list every fish with its weight
+	for _, caught in Fishing.creel() do
+		local id = `fish:{caught.id}`
+		local known = byId[id]
+		if known then
+			known.count += 1
+		else
+			local fish = FishData.BY_ID[caught.id]
+			local entry = { id = id, name = fish.name, kind = "Fish", rarity = fish.rarity, count = 1 }
+			byId[id] = entry
+			table.insert(all, entry)
+		end
+	end
 	return all
 end
+
+-- The fishing dishes borrow the closest icon on the sheet.
+local DISH_ICONS: { [string]: string } = { FisherBroth = "HerbStew", AnglerFeast = "GrilledFish" }
 
 local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 	local tool = toolOf[entry.id]
@@ -129,7 +147,10 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 		image.ImageRectSize, image.ImageRectOffset = Vector2.zero, Vector2.zero
 		image.ImageColor3 = Color3.new(1, 1, 1)
 	else
-		Icons.setBag(image, if tool then tool.Name else entry.id)
+		Icons.setBag(
+			image,
+			if tool then tool.Name elseif entry.kind == "Fish" then "GrilledFish" else DISH_ICONS[entry.id] or entry.id
+		)
 		image.ImageColor3 = Theme.WOOD_DARK
 	end
 end
@@ -180,6 +201,9 @@ local function effectText(id: string): string?
 	if effect.speed then
 		table.insert(parts, `{math.round((effect.speed - 1) * 100)}% faster for {effect.seconds} s`)
 	end
+	if effect.luck then
+		table.insert(parts, `Rare fish bite more often for {(effect.seconds or 0) // 60} minutes`)
+	end
 	return table.concat(parts, "\n")
 end
 
@@ -224,6 +248,15 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 		if damage then
 			table.insert(lines, `{damage} damage a hit`)
 		end
+	end
+	if entry.kind == "Fish" then
+		local worth = 0
+		for _, caught in Fishing.creel() do
+			if `fish:{caught.id}` == entry.id then
+				worth += FishData.price(FishData.BY_ID[caught.id], caught.g)
+			end
+		end
+		table.insert(lines, `The fish merchant pays {worth} gold`)
 	end
 	view.cardText.Text = table.concat(lines, "\n")
 	view.cardText.Visible = #lines > 0
@@ -573,6 +606,7 @@ function Bag.start()
 	wire()
 	task.spawn(warmUp)
 	Hotbar.changed:Connect(fill)
+	Fishing.changed:Connect(fill)
 	player:GetAttributeChangedSignal("Gold"):Connect(fill)
 end
 

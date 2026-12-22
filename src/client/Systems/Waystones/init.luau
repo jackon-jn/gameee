@@ -156,13 +156,11 @@ local function viewOf(at: Vector3, height: number, back: number, away: Vector3):
 	return CFrame.lookAt(position, at, up)
 end
 
-local function getControls(player: Player): any
+-- The move controls' public switch (`Enabled`), as in Intro: the engine runs PlayerModule from StarterPlayer.
+local function getControls(): any
 	local ok, controls = pcall(function(): any
-		local module = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("PlayerModule")
-		if module and module:IsA("ModuleScript") then
-			return (require(module) :: any):GetControls()
-		end
-		return nil
+		local module = game:GetService("StarterPlayer"):FindFirstChild("PlayerModule")
+		return if module and module:IsA("ModuleScript") then (require(module) :: any).ControlModule else nil
 	end)
 	return if ok then controls else nil
 end
@@ -170,7 +168,7 @@ end
 local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vector3?)
 	local player = Players.LocalPlayer
 	local camera = workspace.CurrentCamera :: Camera
-	local controls = getControls(player)
+	local controls = getControls()
 	local rig = Instance.new("CFrameValue")
 	local wipeGui: ScreenGui? = nil
 	local shakeConn: RBXScriptConnection? = nil
@@ -216,7 +214,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 				camera.CameraSubject = humanoid
 			end
 			if controls then
-				controls:Enable()
+				controls.Enabled = true
 			end
 			blur:Destroy()
 			thin:Destroy()
@@ -230,7 +228,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 
 	local ok, err = pcall(function(): any
 		if controls then
-			controls:Disable()
+			controls.Enabled = false
 		end
 		removedConn = player.CharacterRemoving:Connect(function()
 			aborted = true
