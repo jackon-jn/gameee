@@ -723,7 +723,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 ### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
 
 - Period keys from server UTC time `t` (`os.time()`): day `math.floor(t / 86400)`, week `math.floor((math.floor(t / 86400) + 3) / 7)` (weeks start Monday 00:00 UTC; 1970-01-01 was a Thursday). `nextDay(t)` and `nextWeek(t)` give the unix time of the next reset, for the timers.
-- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
+- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `mend` (another player's limb splinted, see Limb injuries), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
 - `DAILY` pool (pick `DAILY_COUNT` = 3 distinct, `DAILY_GOLD` = 80 each): strike 2 blades, travel twice by waystone, walk 1,500 m, greet 2 kinds of creatures.
 - `WEEKLY` pool (pick `WEEKLY_COUNT` = 2 distinct, `WEEKLY_GOLD` = 400 each): strike 10 blades, travel 8 times by waystone, walk 10,000 m, fell the golem, greet 4 kinds of creatures.
 - The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
@@ -733,7 +733,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 
 ### Server (`src/server/Systems/Journal`)
 
-- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold } }`. `state` is `"active"` or `"claimed"`.
+- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold, mended } }`. `state` is `"active"` or `"claimed"`.
 - On load and whenever a period key differs from the saved one, that period's quests are picked again; unclaimed rewards of the old period are lost.
 - `Journal.count(player, kind, amount)` is the one entry point the other systems call: it updates stats and every active quest of that kind, and fires `Journal.Done` once when a goal is reached. It ignores a player whose data is not loaded.
 - Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once its checks pass and the trip starts; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
@@ -762,7 +762,7 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Quests tab: filter chips All, Main, Side, Daily, Weekly, Done; one row per quest with title, giver or kind, a progress bar `n / goal`, the reward, a Follow toggle and, once done, Claim (daily, weekly) or "Hand it in to whoever asked" (side: at the giver on the plaza, or a `QuestBoard`). Main rows come from the story step and the current chapter. Each filter has its own written empty state. The footer holds the followed quest's ribbon, "N open · N done" and the reset timers.
 - Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
-- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
+- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, friends splinted, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
 - Opening and closing: the book is held in one hand (see [Held paper](#held-paper-the-map-and-the-book-in-hand-2026-12-22)).
 
 ## Held paper: the map and the book in hand (2026-12-22)
@@ -900,7 +900,7 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 
 ## Limb injuries (#101, contract 2026-12-23)
 
-Boss hits can hurt one of the four R6 limbs. The server owns every injury; a client can only ask to use a splint. Numbers and pure rules: `src/shared/Limbs.luau`; its spec fails when a boss ring could not be dodged with two broken legs.
+Boss hits can hurt one of the four R6 limbs. The server owns every injury; a client can only ask to use a splint or a bandage. Numbers and pure rules: `src/shared/Limbs.luau`; its spec fails when a boss ring could not be dodged with two broken legs.
 
 ### Rules
 
@@ -916,25 +916,39 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 - **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
 - Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s.
-- Everybody gets `STARTER_SPLINTS` 2 per session. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
+- Bandage: the same 2 s and the same rules on a **Sprained** limb; it is Normal with full health at once.
+- Everybody gets `STARTER_SPLINTS` 2 per session, spent before the ones in the bag. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
+
+### First aid
+
+- Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+
+### Helping
+
+- A player with a broken limb carries a server-made ProximityPrompt "Splint" (hold `TREAT_TIME` 2 s, `HELP_RANGE` 8 studs). Each client hides it on its own character and while it has no splint.
+- It spends the **helper's** splint and heals the worst broken limb to Normal at once (a splint you put on yourself takes 60 s more). The helper gets the journal stat `mended` ("Friends splinted") and no gold, so it cannot be farmed for anything.
+- Comeback: a boss that falls while one of your legs is Broken (not Splinted) shows the share card with the title "Won on one leg". Cosmetic only, so staying hurt never pays.
 
 ### Server `Limbs`
 
-- `hit(player, damage, source, from, part?)`: called by the system that just dealt HP damage. `breakLimb(player, limb, source?)`, `healLimb(player, limb)`.
-- Character attributes `LimbLeftArm`, `LimbRightArm`, `LimbLeftLeg`, `LimbRightLeg` (a `Limbs.Status`, unset = Normal) tell every client. Player attribute `Splints` is the number left.
-- Remotes: `Limbs.Treat` (toServer, `string` limb), checked for a real limb name, 4 per second; the server then checks alive, limb Broken, a splint left, not already treating. `Limbs.Sync` (toClient, `string` limb, `string` status, `string` source or "") fires to the owner on each change, so the client can say what hit them.
+- `hit(player, damage, source, from, part?)`: called by the system that just dealt HP damage. `breakLimb(player, limb, source?)`, `healLimb(player, limb)`. `bossFelled(player, "Golem" | "Warden")`: called by a boss system for each player it pays; gives the drops and the comeback card.
+- Character attributes `LimbLeftArm`, `LimbRightArm`, `LimbLeftLeg`, `LimbRightLeg` (a `Limbs.Status`, unset = Normal) tell every client. Player attributes `Splints` (starters plus the bag) and `Bandages` are the numbers left.
+- Remotes: `Limbs.Treat` (toServer, `string` limb), checked for a real limb name, 4 per second; the server then checks alive, limb Broken with a splint left or Sprained with a bandage left, not already treating. `Limbs.Sync` (toClient, `string` limb, `string` status, `string` source or "") fires to the owner on each change, so the client can say what hit them.
+- `Limbs.Helped` (toClient, `string` limb, `string` other player's display name, `boolean` true for the helper), `Limbs.Shop` (toClient, `string` "bought", "gold" or "full"), `Limbs.Comeback` (toClient, nothing).
 - Studio only: setting the workspace attribute `DebugBreakLimb` to a limb name breaks it for every player.
 
 ### Client `Limbs`
 
-- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses a splint on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
+- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses first aid on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
 - `Movement` multiplies walk speed and jump, and refuses sprint, double jump and glide, from the attributes.
 
 ### Abuse
 
-- No remote reports a hit, a fall or a heal. `Limbs.Treat` names a limb only; spamming it, naming a healthy limb or having no splint does nothing.
+- No remote reports a hit, a fall or a heal. `Limbs.Treat` names a limb only; spamming it, naming a healthy limb or having no first aid does nothing.
+- The server times the hold on the help prompt (`HELP_SLACK` 0.5 s of lag allowed) and refuses a trigger without it, out of range, on yourself, or without a splint.
 - Speed and jump are client-simulated like all movement (see Movement, Trust), so a cheater can ignore a limp; the cooldown and the weapon damage are server-side. Leaving and rejoining clears injuries, as dying does.
 
 ### Later, not built
 
-Teammate healing, the comeback share card, splint drops and bandages; then limb gear with durability; boss limb breaks; hard landings.
+Limb gear with durability; boss limb breaks; hard landings.

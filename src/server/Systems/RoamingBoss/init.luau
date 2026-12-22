@@ -89,6 +89,7 @@ local function pay(position: Vector3)
 		then
 			Inventory.addGold(player, RULES.gold)
 			Inventory.add(player, RULES.item, RULES.itemCount)
+			Limbs.bossFelled(player, "Golem")
 			Journal.count(player, "golem", 1)
 		end
 	end

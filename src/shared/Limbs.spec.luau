@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for the limb injury numbers and rules (`lune run test`).
 local Bosses = require(script.Parent.Bosses)
+local Items = require(script.Parent.Items)
 local Limbs = require(script.Parent.Limbs)
 local MovementConfig = require(script.Parent.MovementConfig)
 
@@ -44,6 +45,25 @@ return function()
 	assert(#Limbs.ORDER == 4, "four limbs")
 	for _, limb in Limbs.PARTS do
 		assert(table.find(Limbs.ORDER, limb), `{limb} is in ORDER`)
+	end
+
+	-- treatment order
+	local function treat(state: { [string]: string }, splints: number, bandages: number): string?
+		return Limbs.nextTreatment(function(limb)
+			return (state[limb] or "Normal") :: any
+		end, splints, bandages)
+	end
+	local hurt = { RightArm = "Broken", LeftLeg = "Broken", RightLeg = "Sprained" }
+	assert(treat(hurt, 1, 1) == "LeftLeg", "a broken leg before a broken arm")
+	assert(treat(hurt, 0, 1) == "RightLeg", "no splint: the sprain")
+	assert(treat(hurt, 1, 0) == "LeftLeg" and treat(hurt, 0, 0) == nil, "nothing left, nothing to do")
+	assert(treat({ LeftArm = "Splinted" }, 1, 1) == nil, "a splinted limb needs nothing")
+	assert(#Limbs.TREAT_ORDER == #Limbs.ORDER, "every limb can be treated")
+	for _, list in { Limbs.DROPS.Golem, Limbs.DROPS.Warden, Limbs.KIT } do
+		for id, n in list do
+			assert(Items[id] ~= nil and n > 0 and n % 1 == 0, `{id} is an item`)
+			assert(Items[id].sell == 0, `{id} cannot be turned back into gold`)
+		end
 	end
 
 	-- walking

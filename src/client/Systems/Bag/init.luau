@@ -12,8 +12,15 @@ local Theme = require(script.Parent.Parent.Theme)
 local Hotbar = require(script.Parent.Hotbar)
 local Fishing = require(script.Parent.Fishing)
 
-local KIND_ORDER = { Potion = 1, Food = 2, Material = 3, Blade = 4, Trophy = 5 }
-local KIND_NAME = { Potion = "Potion", Food = "Food", Material = "Material", Blade = "Forged blade", Trophy = "Trophy" }
+local KIND_ORDER = { Potion = 1, Food = 2, Remedy = 3, Material = 4, Blade = 5, Trophy = 6 }
+local KIND_NAME = {
+	Potion = "Potion",
+	Food = "Food",
+	Remedy = "First aid",
+	Material = "Material",
+	Blade = "Forged blade",
+	Trophy = "Trophy",
+}
 local CELL = Vector2.new(168, 58)
 local WIDTH, HEIGHT = 580, 430
 

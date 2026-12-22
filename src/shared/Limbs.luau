@@ -23,6 +23,21 @@ Limbs.TREAT_TIME = 2 -- seconds standing still to put a splint on
 Limbs.TREAT_MOVE = 2 -- studs the player may drift before it is interrupted
 Limbs.SPLINT_TIME = 60 -- seconds from splinted to healed
 Limbs.STARTER_SPLINTS = 2 -- free per session
+Limbs.TREAT_ORDER = { "LeftLeg", "RightLeg", "RightArm", "LeftArm" } :: { Limb } -- what slows you down most first
+Limbs.HELP_PROMPT = "SplintPrompt" -- the ProximityPrompt on a hurt player's root
+Limbs.HELP_RANGE = 8 -- studs from a hurt player to splint them
+Limbs.HELP_SLACK = 0.5 -- seconds a hold may measure short on the server because of lag
+
+-- What one boss leaves for every player it pays, on top of its gold and trophy (item id -> count).
+Limbs.DROPS = {
+	Golem = { Splint = 2, Bandage = 1 },
+	Warden = { Splint = 1, Bandage = 1 },
+} :: { [string]: { [string]: number } }
+-- The first-aid kit the apothecary sells.
+Limbs.KIT = { Splint = 1, Bandage = 1 } :: { [string]: number }
+Limbs.KIT_PRICE = 60 -- gold
+Limbs.KIT_HOLD = 0.5 -- seconds the Buy prompt is held, so a stray tap never spends gold
+Limbs.SHOP_RANGE = 12 -- studs
 Limbs.HUB_HEAL_TIME = 20 -- seconds in the hub until every limb is healed
 
 Limbs.ONE_LEG_SPEED = 0.7
@@ -86,6 +101,25 @@ end
 -- The status of an unbroken, unsplinted limb with this much health.
 function Limbs.stage(health: number): Status
 	return if health <= Limbs.HEALTH / 2 then "Sprained" else "Normal"
+end
+
+-- The limb to treat next: the worst broken one if there is a splint, else the worst sprained one if there is a bandage.
+function Limbs.nextTreatment(read: (Limb) -> Status, splints: number, bandages: number): Limb?
+	for _, need in { { "Broken", splints }, { "Sprained", bandages } } :: { { any } } do
+		if need[2] > 0 then
+			for _, limb: Limb in Limbs.TREAT_ORDER do
+				if read(limb) == need[1] then
+					return limb
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- True while a leg is broken: a boss felled like this earns the comeback card.
+function Limbs.onOneLeg(character: Instance?): boolean
+	return Limbs.read(character, "LeftLeg") == "Broken" or Limbs.read(character, "RightLeg") == "Broken"
 end
 
 -- Walk speed multiplier for the two legs. The dash is never slowed: it is how a hurt player leaves a boss ring.

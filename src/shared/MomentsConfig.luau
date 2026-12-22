@@ -20,6 +20,7 @@ MomentsConfig.TOUCH_BOTTOM_OFFSET = 180
 MomentsConfig.SHARE_TEXT = "Share"
 MomentsConfig.INVITE_TEXT = "Invite friends"
 MomentsConfig.TITLE_BOSS = "A legend is written"
+MomentsConfig.TITLE_COMEBACK = "Won on one leg"
 MomentsConfig.TITLE_FORGE = "A fine piece forged"
 MomentsConfig.INVITE_MESSAGE = "Come adventure with me!"
 MomentsConfig.LAUNCH_DATA = "moment" -- passed to PromptShareCapture, max 200 chars

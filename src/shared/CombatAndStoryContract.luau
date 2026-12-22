@@ -54,8 +54,11 @@ Contract.REMOTES = {
 	{ name = "Journal.Open", direction = "toServer", payload = {} },
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "Limbs.Comeback", direction = "toClient", payload = {} }, -- a boss fell while your leg was broken
+	{ name = "Limbs.Helped", direction = "toClient", payload = { "string", "string", "boolean" } }, -- limb, the other player's display name, true = you helped them
+	{ name = "Limbs.Shop", direction = "toClient", payload = { "string" } }, -- "bought", "gold" or "full"
 	{ name = "Limbs.Sync", direction = "toClient", payload = { "string", "string", "string" } }, -- limb, status, source ("" = none)
-	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint
+	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint or bandage
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{
 		name = "MapPins.Edit",
@@ -148,7 +151,7 @@ Contract.SAVE = {
 			side = "{ [id]: {n: number, state: string} }",
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
-			stats = "{ walked, forged, travels, golems, playtime, questGold }",
+			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
 		},
 	},
 	{
