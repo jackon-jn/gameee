@@ -33,6 +33,8 @@ return function()
 	for name, clip in Casting.DIVE do
 		check(name, clip)
 	end
+	assert(Casting.style("pike") == Casting.STYLES.Spear, "a recipe-tree weapon casts like its kind")
+	assert(Casting.style("tengu") == Casting.STYLES.Sword, "a katana casts like a sword")
 	assert(Casting.style("Gauntlets of nobody") == Casting.STYLES.Fists, "an unknown weapon casts like bare hands")
 
 	-- up by HEIGHT, down again within the time a dive has, never steered faster than allowed

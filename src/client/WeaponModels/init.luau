@@ -8,7 +8,7 @@ local EncodingService = game:GetService("EncodingService")
 
 local WeaponModels = {}
 
-local MAX_KEPT = 6 -- built weapons kept in memory; ones still held by someone stay longer
+local MAX_KEPT = 4 -- built weapons kept in memory; ones still held by someone stay longer
 local PER_STEP = 2500 -- triangles or points built before giving the frame back
 local VERTEX = 12 -- bytes per point: position u16 x3, normal i8 x3, colour u8 x3
 
@@ -17,6 +17,9 @@ type Template = { pieces: { MeshPart }, meshes: { EditableMesh }, copies: { Inst
 local built: { [string]: Template } = {}
 local building: { [string]: boolean } = {}
 local blocked = false
+local unfinished: { EditableMesh } = {} -- made for a weapon that is not complete yet; freed if it fails
+-- Set by Spirits: lets go of a spirit nobody uses now, true if there was one.
+WeaponModels.spare = nil :: (() -> boolean)?
 
 local function read(id: string): (Vector3?, Vector3?, string?)
 	local module = script:FindFirstChild(id)
@@ -40,6 +43,7 @@ end
 local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, EditableMesh)
 	local points, faces = buffer.readu16(bytes, 0), buffer.readu16(bytes, 2)
 	local mesh = AssetService:CreateEditableMesh()
+	table.insert(unfinished, mesh)
 	local vertices: { number } = table.create(points)
 	local normals: { number } = table.create(points)
 	local colors: { number } = table.create(points)
@@ -73,6 +77,7 @@ local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, Edi
 	end
 	-- a fixed-size copy costs the memory budget far less than the growable one
 	local fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
+	table.insert(unfinished, fixed)
 	mesh:Destroy()
 	local part = AssetService:CreateMeshPartAsync(
 		Content.fromObject(fixed),
@@ -91,7 +96,8 @@ local function forget(id: string)
 	built[id] = nil
 end
 
-local function trim(newest: string)
+-- Forgets the oldest weapon nobody holds once there are more than `most`; false when there was none to forget.
+local function trim(newest: string, most: number): boolean
 	local count, oldest = 0, nil :: string?
 	for id, template in built do
 		count += 1
@@ -107,9 +113,11 @@ local function trim(newest: string)
 			oldest = id
 		end
 	end
-	if count > MAX_KEPT and oldest then
+	if count > most and oldest then
 		forget(oldest)
+		return true
 	end
+	return false
 end
 
 local function make(id: string): Template?
@@ -132,6 +140,19 @@ local function make(id: string): Template?
 	return template
 end
 
+-- make(), but a failure half way leaves no mesh behind (they would keep the memory full).
+local function attempt(id: string): (boolean, any)
+	table.clear(unfinished)
+	local ok, result = pcall(make, id)
+	if not ok then
+		for _, mesh in unfinished do
+			mesh:Destroy()
+		end
+	end
+	table.clear(unfinished)
+	return ok, result
+end
+
 -- Whether `id` can be shown right now without waiting.
 function WeaponModels.ready(id: string): boolean
 	return built[id] ~= nil
@@ -139,14 +160,19 @@ end
 
 -- Builds a weapon once. Yields. False when there is no such model or the mesh API is not allowed here.
 function WeaponModels.load(id: string): boolean
-	while building[id] do
+	while next(building) do -- one at a time, so two never fill the memory together
 		task.wait()
 	end
 	if built[id] or blocked then
 		return built[id] ~= nil
 	end
 	building[id] = true
-	local ok, result = pcall(make, id)
+	trim(id, MAX_KEPT - 1)
+	local ok, result = attempt(id)
+	while not ok and (trim(id, 0) or (WeaponModels.spare and WeaponModels.spare())) do
+		task.wait() -- out of mesh memory: made room, try again
+		ok, result = attempt(id)
+	end
 	building[id] = nil
 	if not ok then
 		blocked = string.find(tostring(result), "not accessible", 1, true) ~= nil
@@ -155,7 +181,6 @@ function WeaponModels.load(id: string): boolean
 	end
 	if result then
 		built[id] = result
-		trim(id)
 	end
 	return result ~= nil
 end

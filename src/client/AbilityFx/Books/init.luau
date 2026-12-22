@@ -41,6 +41,8 @@ Books.INK = {
 	plain = ink("555555", "999999", "cccccc", "ffffff"),
 } :: { [string]: { number } }
 
+-- Shown at half size: a full sheet is 4 MB, and eight of them left no memory for the weapon models.
+local HALF = 2
 local BUDGET = 0.003 -- seconds of unpacking in one frame
 local made: { [string]: Book } = {}
 local runs: { [string]: buffer } = {}
@@ -55,7 +57,8 @@ local function unpack(book: Book, name: string, colors: { number })
 	end
 	local data = runs[name]
 	local wide, high, cols = raw.wide, raw.high, raw.cols
-	local pixels = buffer.create(wide * high * 4)
+	local small = Vector2.new(book.wide, book.high)
+	local pixels = buffer.create(small.X * small.Y * 4)
 	local read = 0
 	local started = os.clock()
 	for cell = 0, cols * raw.rows - 1 do
@@ -65,7 +68,10 @@ local function unpack(book: Book, name: string, colors: { number })
 			local color = colors[byte % 8 + 1]
 			read += 1
 			for _ = 0, byte // 8 do
-				buffer.writeu32(pixels, at * 4, color)
+				local x, y = at % wide, at // wide
+				if x % HALF == 0 and y % HALF == 0 then
+					buffer.writeu32(pixels, (y // HALF * small.X + x // HALF) * 4, color)
+				end
 				at += 1
 			end
 			if read % 512 == 0 and os.clock() - started > BUDGET then
@@ -73,11 +79,7 @@ local function unpack(book: Book, name: string, colors: { number })
 				started = os.clock()
 			end
 		end
-		book.image:WritePixelsBuffer(
-			Vector2.new(cell % cols * wide, cell // cols * high),
-			Vector2.new(wide, high),
-			pixels
-		)
+		book.image:WritePixelsBuffer(Vector2.new(cell % cols, cell // cols) * small, small, pixels)
 	end
 	book.ready = true
 end
@@ -89,16 +91,17 @@ function Books.get(name: string, inkName: string): Book?
 		return made[key]
 	end
 	local raw = (Frames :: any)[name] :: Raw
+	local wide, high = raw.wide // HALF, raw.high // HALF
 	local ok, image = pcall(function()
-		return AssetService:CreateEditableImage({ Size = Vector2.new(raw.wide * raw.cols, raw.high * raw.rows) })
+		return AssetService:CreateEditableImage({ Size = Vector2.new(wide * raw.cols, high * raw.rows) })
 	end)
 	if not ok or not image then
 		return nil
 	end
 	local book: Book = {
 		image = image,
-		wide = raw.wide,
-		high = raw.high,
+		wide = wide,
+		high = high,
 		cols = raw.cols,
 		rows = raw.rows,
 		loop = raw.loop,

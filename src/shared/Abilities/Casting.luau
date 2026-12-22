@@ -3,6 +3,7 @@
 -- small differences in feel. Damage never depends on the weapon. Spec: docs/anims/casting.md.
 -- Rows have the columns of a weapon clip (Shared.WeaponAnims).
 local WeaponAnims = require(script.Parent.Parent.WeaponAnims)
+local WeaponStyles = require(script.Parent.Parent.WeaponStyles)
 
 type Row = WeaponAnims.Row
 export type Clip = { keys: { Row }, hit: number, hold: number? }
@@ -392,8 +393,15 @@ Casting.DIVE = {
 -- Head first and back up again is one whole turn forward.
 Casting.DIVE.fall.keys[4][15] = 360
 
+-- The other kinds of recipe-tree weapons cast like the nearest of the six; the rest (bows, gauntlets) by hand.
+local LIKE: { [string]: string } =
+	{ Katana = "Sword", Daggers = "Sword", Axe = "Greatsword", Warhammer = "Greatsword", Scythe = "Greatsword" }
+
+-- `weapon`: a kind ("Spear") or the id of a recipe-tree weapon.
 function Casting.style(weapon: string?): Style
-	return Casting.STYLES[weapon or "Fists"] or Casting.STYLES.Fists
+	local made = WeaponStyles.DATA[weapon or ""]
+	local kind = if made then made.kind else weapon or "Fists"
+	return Casting.STYLES[LIKE[kind] or kind] or Casting.STYLES.Fists
 end
 
 -- The body move of a phase: "draw", "throw", "lob", "raise" (by weapon) or "rise", "fall", "land" (a dive).
