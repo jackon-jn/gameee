@@ -98,17 +98,32 @@ local function fly(fx: Paint.Fx)
 	end)
 end
 
+-- The part of a wall or a summon. The message can come before the body does, so it is also looked up by its number.
+local function bodyOf(data: Data): BasePart?
+	local things = workspace:FindFirstChild("AbilityThings")
+	for _, model in if things and data.thing then things:GetChildren() else {} do
+		if model:IsA("Model") and model:GetAttribute("Thing") == data.thing then
+			return model.PrimaryPart
+		end
+	end
+	return nil
+end
+
 -- Keeps fx.part with what it belongs to: a body, another thing, a part, or on its way from one point to another.
 local function follow(fx: Paint.Fx)
 	local data = fx.data
 	local part: BasePart? = data.part
 	local host = data.host or data.target
-	if not part and not host and not data.to then
+	local late = part == nil and (data.base == "minion" or data.base == "wall")
+	if not part and not late and not host and not data.to then
 		return
 	end
 	local from, to = fx.at, data.to :: Vector3?
 	fx:each(nil, function(_, _, age): boolean?
 		local at: Vector3?
+		if late and not part then
+			part = bodyOf(data)
+		end
 		if part and part.Parent then
 			fx.part.CFrame = part.CFrame
 			at = part.Position

@@ -388,6 +388,9 @@ end
 
 -- Draws `look` on every client. `data` may hold numbers, vectors, instances: at, to, radius, time, target ...
 function Cast.tell(c: Cast, look: string, data: { [string]: any }?)
+	if look == "" then -- asked for nothing to see
+		return
+	end
 	World.tell(c.caster, c.name, look, c.id, data or {})
 end
 
@@ -1217,10 +1220,17 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	force.VectorVelocity = dir * (distance / time) + Vector3.new(0, up, 0)
 	force.Parent = c.root
 	local hits, seen = {}, {}
+	local start = c.root.Position
 	local t = 0
 	while t < time and c:alive() do
 		if spec.damage or spec.onHit then
-			for _, target in c:enemies(c.root.Position, spec.radius or 4) do
+			local reached = c:enemies(c.root.Position, spec.radius or 4)
+			-- The server sees a player's body late, so it also looks where the dash should be by now.
+			local due = start + dir * distance * math.min(1, t / time + 0.2)
+			for _, target in c:enemies(due, spec.radius or 4) do
+				table.insert(reached, target)
+			end
+			for _, target in reached do
 				if not seen[target] then
 					seen[target] = true
 					local hit = table.clone(spec :: any)
