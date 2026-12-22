@@ -54,3 +54,8 @@
 /scripts/style_design.luau @omivie
 /scripts/style_solve.luau @omivie
 /art/samjogo/ @omivie
+/src/server/Systems/Abilities/ @omivie
+/src/client/Systems/Abilities/ @omivie
+/src/client/AbilityFx/ @omivie
+/src/shared/Abilities/ @omivie
+/src/shared/Pvp.luau @omivie

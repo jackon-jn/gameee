@@ -657,6 +657,21 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Players can hit each other outside the hub (2026-12-23, omivie's request). `Pvp.safe(position)` is the hub square; `Harm.can(attacker, target)` is false when either player stands in it, and for the dead, a ForceField or oneself.
 - `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
 
+### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)
+
+- 21 types of magic with 20 abilities each (2026-12-23, omivie's request). One item will be one ability; how each is earned is written in its data (`earn`) but nothing hands them out yet: **all are unlocked**. No levels.
+- A player carries four at a time, of any types, on Q E R F. The Powers map (K, or the menu button) shows every type and ability, filters by playstyle (`STYLES`: damage, tank, trickster, mage, warrior, support) and sets the keys. The four names are saved (`Abilities.loadout`).
+- Costs: a cooldown each, and mana (`MANA` 100, `MANA_REGEN` 7 a second, Player attribute `Mana`).
+- Data: `Data/<Type>` (texts and numbers, generated from the designs), `Moves/<Type>` (the R6 body move, hand-written). Behaviour: server `Types/<Type>`, one function per ability, written with the `Cast` toolkit. Picture and sound: client `Looks/<Type>`; a look nobody wrote falls back to `Default`. `Abilities.spec` checks that each ability has all parts and that each type holds two or more of every playstyle.
+- Trust: the client sends a slot, down or up, and an aim point. The server owns loadout, cooldown, mana, range, timing, targets and damage (through `Harm.deal`).
+- Flow: a cast can start in the middle of a weapon combo, the combo goes on where it was, and a dash cuts a cast's body move. Keys pressed slightly early are remembered. A cast slows the feet for at most `LOCK` 0.4 s.
+- Statuses (`Status`): each hit leaves a layer of its type, up to `LAYERS` 5, for `LAYER_TIME` 6 s; more layers make the type's own effect stronger. The target's attribute `Layers` ("Fire=3,Ice=1") tells every client.
+- Control on players is short and wears off: full, then half, then immune, back to full after 10 s. Slows never go under half speed.
+- Reactions (`Reactions`): two different types on one target use both statuses up and do something new. The ten pairs are in `Abilities.REACTIONS`.
+- Things on the field (`World`: zones, traps, walls, mirrors, minions) are shared, so one ability can feed, use or break what another left.
+- `Abilities.cast(model, name, aim, charge?)` lets monsters and practice rivals use the same abilities.
+- Tags: a wall or summon that can be hit has the tag `Summon`.
+
 ### Weapon effects (client `WeaponFx`, looks in `src/shared/WeaponStyles.luau`, paths in `src/shared/SlashPath.luau`)
 
 - A weapon with the attribute `Style` (on the Tool, or on the character for bare hands) paints its slashes and hits as light sheets: an `EditableMesh` moved each frame, with drawn colour and glow maps. No look means the plain trails and sparks as before.

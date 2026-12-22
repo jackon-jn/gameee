@@ -205,10 +205,11 @@ function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string,
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------
--- A target is a Model with a living Humanoid and the `Enemy` tag; players only when `players` is
--- true: the server then asks Combat.Harm who may be hurt (Shared.Pvp).
+-- A target is a Model with a living Humanoid and the `Enemy` tag, or someone else's `Summon` (a wall or creature of an
+-- ability, with an `Owner` value); players only when `players` is true: the server then asks Combat.Harm who may be
+-- hurt (Shared.Pvp).
 
-local function targetOf(part: BasePart, players: boolean): Model?
+local function targetOf(attacker: Model, part: BasePart, players: boolean): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
 	while model and not model:FindFirstChildOfClass("Humanoid") do
 		model = model:FindFirstAncestorOfClass("Model")
@@ -221,7 +222,11 @@ local function targetOf(part: BasePart, players: boolean): Model?
 	if isPlayer then
 		return if players then model else nil
 	end
-	return if game:GetService("CollectionService"):HasTag(model, "Enemy") then model else nil
+	if model:HasTag("Summon") then
+		local owner = model:FindFirstChild("Owner")
+		return if owner and owner:IsA("ObjectValue") and owner.Value == attacker then nil else model
+	end
+	return if model:HasTag("Enemy") then model else nil
 end
 
 -- Every target with a part inside the box, once each, never `attacker` itself.
@@ -231,7 +236,7 @@ function Weapons.inBox(attacker: Model, frame: CFrame, size: Vector3, players: b
 	params.FilterDescendantsInstances = { attacker }
 	local found, seen = {}, {}
 	for _, part in workspace:GetPartBoundsInBox(frame, size, params) do
-		local model = targetOf(part, players)
+		local model = targetOf(attacker, part, players)
 		if model and not seen[model] then
 			seen[model] = true
 			table.insert(found, model)
@@ -247,7 +252,7 @@ function Weapons.inRadius(attacker: Model, center: Vector3, radius: number, play
 	params.FilterDescendantsInstances = { attacker }
 	local found, seen = {}, {}
 	for _, part in workspace:GetPartBoundsInRadius(center, radius, params) do
-		local model = targetOf(part, players)
+		local model = targetOf(attacker, part, players)
 		if model and not seen[model] then
 			seen[model] = true
 			table.insert(found, model)
