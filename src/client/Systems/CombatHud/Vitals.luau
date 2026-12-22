@@ -13,6 +13,7 @@ local HP_RED = Color3.fromRGB(196, 62, 58)
 local TRAIL = Color3.fromRGB(246, 226, 176)
 local DRAIN_HOLD = 0.35 -- seconds the pale strip waits before it drains
 local STAMINA = Palette.ACCENT.ArcaneCyan.color
+local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- while the player attribute Exhausted is true
 
 local player = Players.LocalPlayer
 
@@ -101,6 +102,7 @@ local function showStamina()
 	local current = if type(value) == "number" then value else 100
 	local limit = if type(max) == "number" and max > 0 then max else 100
 	staminaFill.Size = UDim2.fromScale(math.clamp(current / limit, 0, 1), 1)
+	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else STAMINA
 end
 
 local function showRank()
@@ -148,6 +150,7 @@ function Vitals.build(screen: ScreenGui)
 	showStamina()
 	player:GetAttributeChangedSignal("Stamina"):Connect(showStamina)
 	player:GetAttributeChangedSignal("StaminaMax"):Connect(showStamina)
+	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
 	if player.Character then
 		task.spawn(bindCharacter, player.Character)
 	end
