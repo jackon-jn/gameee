@@ -196,6 +196,26 @@ local function worldMapLines(): { string }
 	add("Still sealed: ", sealed)
 	return lines
 end
+Readables.PAGES.LoreHalcyon = {
+	action = "Read",
+	title = "The Halcyon Isles",
+	lore = true,
+	lines = {
+		"Before the first page was written, the makers of the world kept their drafts up here, out of the rain.",
+		"The wind that carried you is the breath they held while they worked.",
+		"Step off the edge when you are ready. It has never let anyone fall.",
+	},
+}
+Readables.PAGES.LoreEmbermaw = {
+	action = "Read",
+	title = "The Embermaw",
+	lore = true,
+	lines = {
+		"What the makers struck out had to go somewhere.",
+		"It sank, line by line, until it found the fire under the mountains, and there it learned to burn without ending.",
+		"Keep to the causeway. The ink down here is still wet.",
+	},
+}
 Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
 
 return Readables

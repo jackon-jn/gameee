@@ -808,7 +808,20 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - The ground's cumulus are flat painted images (2 triangles each) behind the landmarks; they fade with dusk, storm and Starfall. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. All images are drawn by `tools/make_sky_textures.py`.
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
-- No normal route reaches the clouds yet: the highest place players stand is the islands.
+- The normal way through the clouds is the updraft to the sky isles (Realms above and below).
+
+## Realms above and below (#90, 2026-12-23)
+
+Two realms, both in this same place. `src/shared/Realms.luau` holds every position and number (spec beside it); the greybox is built by `tools/world/MapBuilder/WorldRealms` into the areas `HalcyonIsles`, `EmbermawGate` and `Embermaw`.
+
+**Same place, not a sub-place.** The climb goes through the real cloud layer, which a teleport screen would cut; saves, parties and the shared clock stay as they are; streaming keeps both realms unloaded for everyone else. If one outgrows its budget, `LandmarkPortals` already has an `InstancePlace` entry mode: that branch is the only code a move to a sub-place changes.
+
+- **The Halcyon Isles** (sky, y 5,900 to 6,040): a column of light at (400, -700), north-east of the hub, lifts any character that walks in, 21 s to the landing isle's open middle, where the climb eases to a hover and the player steers onto the grass. It meets the clouds at 280 studs/s, so the breach effect plays in full. A small feather draft goes on to the Perch; a bridge leads to the Temple of Light.
+- **The way down** is a jump. From the first ride until the next landing on the ground, a fall is held to 220 studs/s and slows to 40 near the ground, or to 60 low down while the ground has not streamed in.
+- **The Embermaw** (y -620 to -430 under Draconic): its gate is in the hillside at (-2100, -3168), facing south. It is a `LandmarkPortal` with a matching `InteriorAnchor`, so the server checks and moves; the client only shows a fade. Lava burns through the `Lava` tag.
+- **Who decides:** the lift moves the player's own character on that client, as the playground updrafts do. Nothing up there is worth cheating for yet: before a reward goes on the isles, the server must check the way the player got there.
+- **Limits:** the isles stay within 1,500 studs of the map's centre and under y 6,200, where the sky's far scenery does not yet switch to its small copy round the camera.
+- The game has no music system: ambience comes from the existing beds and `AmbientLoop` emitters.
 
 ## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
 
@@ -818,7 +831,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 |---|---|---|---|
 | 1 | hour, weather, zone and kingdom moods | server clock and weather, camera position | `Ambience` |
 | 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
-| 3 | underworld (planned, same issue) | camera inside the underworld's bounds | its own `step` |
+| 3 | underworld | camera inside the underworld's bounds | `Realms.step` |
 | 4 | water | terrain water at the camera | `Underwater.step` |
 | 5 | the tome menu's study | `InTome` on the player | `Ambience` |
 

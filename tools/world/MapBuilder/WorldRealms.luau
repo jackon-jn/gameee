@@ -1,0 +1,325 @@
+--!strict
+-- The sky isles, the underworld's gate in the Draconic hillside and the underworld itself (docs/MVP-SPEC.md, Realms
+-- above and below), as a walkable greybox. Places and sizes come from shared/Realms; the updrafts are the client's.
+-- Run: require(...MapBuilder:Clone())("WorldRealms") or with one of "isles", "gate", "under". Safe to re-run: it
+-- rebuilds only its own areas Map.HalcyonIsles, Map.EmbermawGate and Map.Embermaw. Changes no terrain.
+local V3 = Vector3.new
+local FIRE = Color3.fromRGB(255, 140, 70)
+local SUN = Color3.fromRGB(255, 226, 170)
+local GATE = Vector2.new(-2100, -3168) -- the mountain rises north of here; the way in faces south (+Z)
+
+local function fresh(Kit: any, name: string): Folder
+	local area = Kit.area(name, "jackon-jn")
+	assert(area:GetAttribute("Owner") == "jackon-jn", `{name} belongs to someone else`)
+	Kit.clear(area)
+	return area
+end
+
+local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, color: Color3, lit: boolean)
+	Kit.column(model, "Brazier", at, 5, 3.5, stone)
+	local flame = Kit.ball(model, "Flame", at + V3(0, 6, 0), 2.6, "Firelight", false)
+	if lit then
+		Kit.light(flame, color, 60, 2)
+	end
+end
+
+local function tablet(Kit: any, model: Instance, at: Vector3, facing: Vector3, stone: string, page: string)
+	local mid = at + V3(0, 3.5, 0)
+	local slab = Kit.part(model, "Tablet", V3(5, 7, 1.2), CFrame.lookAt(mid, mid + facing), stone)
+	Kit.tag(slab, "Readable", { Page = page })
+end
+
+-- A round isle: a grass top over tapering rock. With a hole it is a ring of blocks.
+local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: number, hole: number?)
+	local layers =
+		{ { 1, 0, 6, "Moss" }, { 0.86, 6, 14, "HRock" }, { 0.62, 20, 20, "HRock" }, { 0.36, 40, 24, "HRock" } }
+	for _, layer in layers do
+		local share, down, thick, look = layer[1], layer[2], layer[3], layer[4]
+		local r = radius * share
+		if not hole then
+			Kit.disc(model, "Isle", at, y - down, r * 2, thick, look)
+			continue
+		end
+		if r < hole + 6 then
+			break
+		end
+		for i = 1, 12 do
+			local turn = CFrame.Angles(0, i * math.pi / 6, 0)
+			-- every other block sits a hair lower, so the overlapping tops never flicker
+			local top = y - down - (i % 2) * 0.05
+			local size = V3(2 * r * math.tan(math.pi / 12), thick, r - hole)
+			local place = CFrame.new(at.X, top - thick / 2, at.Y) * turn * CFrame.new(0, 0, (r + hole) / 2)
+			Kit.part(model, "Isle", size, place, look)
+		end
+	end
+end
+
+local function isles(Kit: any, R: any): string
+	local area = fresh(Kit, "HalcyonIsles")
+	local by: { [string]: any } = {}
+	for _, spec in R.ISLES do
+		by[spec.id] = spec
+		isle(Kit, Kit.model(area, spec.id), spec.at, spec.y, spec.radius, spec.hole)
+		Kit.flush(40)
+	end
+
+	-- landing: a marble kerb round the hole and an arch that frames the temple
+	local landing, temple = by.Landing, by.Temple
+	local from, to = V3(landing.at.X, landing.y, landing.at.Y), V3(temple.at.X, temple.y, temple.at.Y)
+	local flat = V3(to.X - from.X, 0, to.Z - from.Z)
+	local dir = flat.Unit
+	local side = dir:Cross(Vector3.yAxis)
+	local start = Kit.model(area, "LandingRuins")
+	for i = 1, 12 do
+		if i % 3 ~= 0 then -- gaps to walk through
+			local place = CFrame.new(from) * CFrame.Angles(0, i * math.pi / 6, 0) * CFrame.new(0, 0.6, landing.hole + 5)
+			Kit.part(start, "Kerb", V3(12, 1.2, 2), place, "HMarble")
+		end
+	end
+	for s = -1, 1, 2 do
+		Kit.column(start, "Pillar", from + dir * 72 + side * (s * 13), 30, 5, "HMarble")
+		brazier(Kit, start, from + dir * 60 + side * (s * 24), "HMarble", SUN, true)
+	end
+	local lintel = CFrame.lookAt(from + dir * 72 + V3(0, 32, 0), from + dir * 172 + V3(0, 32, 0))
+	Kit.part(start, "Lintel", V3(36, 4, 6), lintel, "HMarble")
+	Kit.part(start, "LintelTrim", V3(37, 0.8, 7), lintel * CFrame.new(0, -2, 0), "HGold")
+	tablet(Kit, start, from + dir * 50 + side * 34, -dir, "HMarble", "LoreHalcyon")
+
+	-- the bridge, rim to rim
+	local a, b = from + dir * (landing.radius - 6), to - dir * (temple.radius - 6)
+	local span = (b - a).Magnitude
+	local bridge = Kit.model(area, "Bridge")
+	local frame = CFrame.lookAt((a + b) / 2, b)
+	Kit.part(bridge, "Deck", V3(16, 3, span), frame * CFrame.new(0, -1.3, 0), "Marble")
+	for s = -1, 1, 2 do
+		Kit.part(bridge, "Rail", V3(1.4, 3, span), frame * CFrame.new(s * 7.6, 1.5, 0), "HMarble")
+	end
+	for i = 1, 5 do
+		local rib = frame * CFrame.new(0, -9, (i / 6 - 0.5) * span)
+		Kit.part(bridge, "Rib", V3(12, 14, 5), rib, "HMarble")
+	end
+
+	-- temple of light: three steps, a ring of columns under a gilded ring, an altar with the only lamp
+	local hall = Kit.model(area, "TempleOfLight")
+	for i, r in { 64, 58, 52 } do
+		Kit.disc(hall, "Step", temple.at, temple.y + i * 1.2, r * 2, 1.4, "Marble")
+	end
+	local floorY = temple.y + 3.6
+	for i = 1, 12 do
+		local turn = CFrame.Angles(0, i * math.pi / 6 + math.pi / 12, 0)
+		local spot = (CFrame.new(to.X, floorY, to.Z) * turn * CFrame.new(0, 0, 44)).Position
+		local broken = i == 4 or i == 9
+		Kit.column(hall, "Column", spot, if broken then 17 else 40, 6, "HMarble")
+		if not broken then
+			local beam = CFrame.new(to.X, floorY + 42, to.Z) * CFrame.Angles(0, i * math.pi / 6, 0)
+			if i ~= 5 and i ~= 10 and i ~= 1 then
+				Kit.part(hall, "Beam", V3(27, 4, 6), beam * CFrame.new(0, 0, 43), "HMarble")
+				Kit.part(hall, "BeamTrim", V3(27, 0.8, 7), beam * CFrame.new(0, 2.4, 43), "HGold")
+			end
+		end
+		Kit.flush(40)
+	end
+	Kit.disc(hall, "AltarStep", temple.at, floorY + 1, 22, 1, "HGold")
+	Kit.column(hall, "Altar", V3(to.X, floorY + 1, to.Z), 5, 7, "HMarble")
+	local sun = Kit.ball(hall, "Sun", V3(to.X, floorY + 14, to.Z), 8, "Firelight", false)
+	Kit.light(sun, SUN, 60, 2.5)
+	Kit.tag(sun, "Hover")
+
+	-- the perch: a lone gold-leafed tree over the view
+	local perch = by.Perch
+	local tree = Kit.model(area, "PerchTree")
+	local foot = V3(perch.at.X - 18, perch.y, perch.at.Y - 10)
+	Kit.column(tree, "Trunk", foot, 26, 5, "Bark")
+	for i, off in { V3(0, 32, 0), V3(10, 27, 5), V3(-9, 28, 7), V3(1, 27, -11) } do
+		Kit.ball(tree, "Leaves", foot + off, if i == 1 then 26 else 19, "LeafGold", false)
+	end
+	return "isles"
+end
+
+local function gate(Kit: any, R: any): string
+	local area = fresh(Kit, "EmbermawGate")
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local function ground(x: number, z: number): number
+		local hit = workspace:Raycast(V3(x, 600, z), V3(0, -900, 0), params)
+		assert(hit, `WorldRealms: no ground at {x}, {z}`)
+		return hit.Position.Y
+	end
+	local y = -math.huge
+	for dx = -24, 24, 8 do
+		y = math.max(y, ground(GATE.X + dx, GATE.Y + 2))
+	end
+	local x, z = GATE.X, GATE.Y
+	local model = Kit.model(area, "Gate")
+	-- the maw: stepped stone round a dark opening 40 wide and 46 high, its back buried in the mountain
+	Kit.box(model, "Veil", V3(x - 20, y, z - 3), V3(x + 20, y + 46, z - 1), "HObs")
+	local dark = model:FindFirstChild("Veil") :: Part
+	dark.Color, dark.Material, dark.MaterialVariant = Color3.fromRGB(8, 4, 4), Enum.Material.SmoothPlastic, ""
+	for s = -1, 1, 2 do
+		for i, tall in { 50, 40, 28 } do
+			local near = x + s * (20 + (i - 1) * 11)
+			local far = near + s * 12
+			local min = V3(math.min(near, far), y - 30, z - 46)
+			Kit.box(model, "Jamb", min, V3(math.max(near, far), y + tall, z + 8 - i * 3), "HObs")
+		end
+		-- fangs over the opening, and a slot of fire down each side
+		for i = 0, 2 do
+			local tall = 16 - i * 4
+			local at = CFrame.new(x + s * (4 + i * 6.5), y + 46 - tall / 2, z + 1)
+			Kit.wedge(model, "Fang", V3(3, tall, 6), at * CFrame.Angles(math.pi, 0, 0), "HObs")
+		end
+		Kit.part(model, "Ember", V3(0.8, 34, 0.4), CFrame.new(x + s * 24, y + 20, z + 5.1), "Lava", false)
+		brazier(Kit, model, V3(x + s * 27, y, z + 14), "HObs", FIRE, true)
+	end
+	Kit.box(model, "Brow", V3(x - 26, y + 46, z - 46), V3(x + 26, y + 60, z + 4), "HObs")
+	Kit.box(model, "Sill", V3(x - 34, y - 24, z - 3), V3(x + 34, y + 0.6, z + 24), "HObs")
+	local drop = y + 0.6 - ground(x, z + 30)
+	if drop > 1 then
+		local rise = y + 0.6 - ground(x, z + 24 + 1.6 * drop)
+		Kit.stairs(
+			model,
+			"Stairs",
+			V3(x, y + 0.6 - rise, z + 24 + 1.6 * math.round(rise)),
+			V3(0, 0, -1),
+			rise,
+			40,
+			"HObs"
+		)
+	end
+	tablet(Kit, model, V3(x + 14, y + 0.6, z + 16), V3(0, 0, 1), "HObs", "LoreEmbermaw")
+	local door = Kit.part(model, "Door", V3(14, 9, 2), CFrame.new(x, y + 5.1, z), "HObs", false)
+	door.Transparency = 1
+	local out = V3(x, y + 4, z + 18)
+	Kit.tag(door, "LandmarkPortal", {
+		LandmarkId = R.UNDERWORLD.portal,
+		Title = "The Embermaw",
+		EntryMode = "Seamless",
+		ReturnSpawnCFrame = CFrame.lookAt(out, out + V3(0, 0, 10)),
+		LockedByFlag = "",
+	})
+	return `gate at y {math.round(y)}`
+end
+
+local function lava(Kit: any, model: Instance, min: Vector3, max: Vector3)
+	Kit.box(model, "Lava", min, max, "Lava")
+	local zone = Kit.box(model, "LavaZone", min, max + V3(0, 0.9, 0), "Lava", false)
+	zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
+	Kit.tag(zone, "Lava")
+end
+
+local function under(Kit: any, R: any): string
+	local area = fresh(Kit, "Embermaw")
+	local box = R.UNDERWORLD
+	local lo, hi = box.centre - box.size / 2, box.centre + box.size / 2
+	local cx, cz, y = box.centre.X, box.centre.Z, lo.Y
+	local shell = Kit.model(area, "Shell")
+	Kit.box(shell, "Floor", V3(lo.X, y - 8, lo.Z), V3(hi.X, y, hi.Z), "DarkStone")
+	Kit.box(shell, "Ceiling", V3(lo.X, hi.Y, lo.Z), V3(hi.X, hi.Y + 6, hi.Z), "DarkStone")
+	Kit.box(shell, "Wall", V3(lo.X - 12, y - 8, lo.Z - 12), V3(lo.X, hi.Y + 6, hi.Z + 12), "DarkStone")
+	Kit.box(shell, "Wall", V3(hi.X, y - 8, lo.Z - 12), V3(hi.X + 12, hi.Y + 6, hi.Z + 12), "DarkStone")
+	Kit.box(shell, "Wall", V3(lo.X, y - 8, lo.Z - 12), V3(hi.X, hi.Y + 6, lo.Z), "DarkStone")
+	Kit.box(shell, "Wall", V3(lo.X, y - 8, hi.Z), V3(hi.X, hi.Y + 6, hi.Z + 12), "DarkStone")
+
+	-- south to north: arrival terrace, the lava field with its causeway, the citadel
+	local DECK = y + 10
+	local terrace = Kit.model(area, "Terrace")
+	Kit.box(terrace, "Terrace", V3(cx - 90, y, cz + 250), V3(cx + 90, DECK, hi.Z), "HObs")
+	local arrive = V3(cx, DECK + 0.5, cz + 400)
+	local anchor = Kit.part(terrace, "Arrival", V3(4, 1, 4), CFrame.new(arrive), "HObs", false) -- faces -Z, the citadel
+	anchor.Transparency = 1
+	Kit.tag(anchor, "InteriorAnchor", { LandmarkId = box.portal })
+	Kit.box(terrace, "Maw", V3(cx - 16, DECK, hi.Z - 6), V3(cx + 16, DECK + 34, hi.Z), "HObs")
+	for s = -1, 1, 2 do
+		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 420), "HObs", FIRE, true)
+		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 262), "HObs", FIRE, true)
+		-- ways down to the cavern floor and, from the lava's shore, back up
+		Kit.stairs(terrace, "Stairs", V3(cx + s * 106, y, cz + 350), V3(-s, 0, 0), 10, 24, "HObs")
+	end
+
+	local field = Kit.model(area, "LavaField")
+	lava(Kit, field, V3(lo.X, y, cz - 60), V3(cx - 14, y + 1, cz + 200))
+	lava(Kit, field, V3(cx + 14, y, cz - 60), V3(hi.X, y + 1, cz + 200))
+	Kit.box(field, "Causeway", V3(cx - 14, y, cz - 60), V3(cx + 14, DECK, cz + 250), "HObs")
+	for s = -1, 1, 2 do
+		for i = 0, 5 do
+			local at = V3(cx + s * 12, DECK, cz - 40 + i * 50)
+			Kit.column(field, "Post", at, 7, 2.4, "HObs")
+			if i % 2 == 0 then
+				Kit.ball(field, "Flame", at + V3(0, 8, 0), 2, "Firelight", false)
+			end
+		end
+		-- the lava's own light, so the cavern glows from below
+		for i = -1, 1, 2 do
+			local glow = Kit.part(
+				field,
+				"LavaGlow",
+				V3(1, 1, 1),
+				CFrame.new(cx + s * 180, y + 14, cz + 70 + i * 70),
+				"Lava",
+				false
+			)
+			glow.Transparency = 1
+			Kit.light(glow, FIRE, 60, 3)
+		end
+	end
+	Kit.flush(40)
+
+	-- citadel: a stepped keep with spires, open in front, its hall lit by two braziers
+	local keep = Kit.model(area, "Citadel")
+	local n = cz - 60
+	Kit.box(keep, "Court", V3(cx - 180, y, lo.Z + 40), V3(cx + 180, DECK, n), "DarkAshlar")
+	local back, front = lo.Z + 70, n - 130
+	local top = DECK + 90
+	Kit.box(keep, "Wall", V3(cx - 90, DECK, back), V3(cx + 90, top, back + 10), "HObs")
+	for s = -1, 1, 2 do
+		local x0, x1 = cx + s * 80, cx + s * 90
+		Kit.box(keep, "Wall", V3(math.min(x0, x1), DECK, back), V3(math.max(x0, x1), top, front), "HObs")
+		x0, x1 = cx + s * 18, cx + s * 90
+		Kit.box(keep, "Front", V3(math.min(x0, x1), DECK, front - 10), V3(math.max(x0, x1), top, front), "HObs")
+		for i, spire in { V3(100, 0, front), V3(100, 0, back + 10), V3(26, 0, front + 4) } do
+			local at = V3(cx + s * spire.X, DECK, spire.Z)
+			local tall = if i == 3 then 104 else 118
+			local wide = if i == 3 then 12 else 26
+			Kit.column(keep, "Spire", at, tall, wide, "HObs")
+			Kit.column(keep, "SpireTip", at + V3(0, tall, 0), 16, wide * 0.5, "HObs")
+			Kit.part(keep, "SpireSlit", V3(1.6, 26, 0.6), CFrame.new(at + V3(0, tall * 0.6, wide / 2)), "Lava", false)
+		end
+		brazier(Kit, keep, V3(cx + s * 30, DECK, front + 24), "HObs", FIRE, true)
+		brazier(Kit, keep, V3(cx + s * 40, DECK, back + 40), "HObs", FIRE, true)
+		for i = 1, 3 do
+			Kit.column(keep, "HallColumn", V3(cx + s * 48, DECK, back + 20 + i * 40), 80, 9, "DarkAshlar")
+		end
+		Kit.stairs(keep, "Stairs", V3(cx + s * 196, y, n - 60), V3(-s, 0, 0), 10, 24, "HObs")
+	end
+	Kit.box(keep, "Lintel", V3(cx - 18, DECK + 54, front - 10), V3(cx + 18, top, front), "HObs")
+	Kit.box(keep, "Roof", V3(cx - 92, top, back - 2), V3(cx + 92, top + 6, front + 2), "HObs")
+	Kit.box(keep, "Throne", V3(cx - 12, DECK, back + 12), V3(cx + 12, DECK + 26, back + 22), "DarkAshlar")
+
+	-- rock teeth from the floor and the ceiling, clear of every path; the same every build
+	local teeth = Kit.model(area, "Teeth")
+	local rng = Random.new(90)
+	for i = 1, 70 do
+		local s = if i % 2 == 0 then 1 else -1
+		local at = V3(cx + s * rng:NextNumber(215, 425), 0, cz + rng:NextNumber(-430, 430))
+		local tall, wide = rng:NextNumber(30, 95), rng:NextNumber(14, 34)
+		local base = if i % 3 == 0 then y else hi.Y - tall
+		Kit.column(teeth, "Tooth", V3(at.X, base, at.Z), tall, wide, "DarkStone")
+		local tip = if i % 3 == 0 then base + tall else base - tall * 0.4
+		Kit.column(teeth, "ToothTip", V3(at.X, tip, at.Z), tall * 0.4, wide * 0.5, "DarkStone")
+		Kit.flush(40)
+	end
+	return "underworld"
+end
+
+return function(Kit: any, only: string?): string
+	local R = Kit.shared("Realms")
+	local out = {}
+	for _, step in { { "isles", isles }, { "gate", gate }, { "under", under } } :: { { any } } do
+		if only == nil or only == step[1] then
+			table.insert(out, step[2](Kit, R))
+		end
+	end
+	assert(#out > 0, `WorldRealms: no part named {only}`)
+	return table.concat(out, ", ")
+end

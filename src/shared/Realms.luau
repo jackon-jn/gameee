@@ -1,0 +1,101 @@
+--!strict
+-- The sky isles and the underworld (docs/MVP-SPEC.md, Realms above and below): where they are and the numbers of the
+-- updrafts that carry a player up. Data and pure functions only. Used by the client system Realms, WorldLayout's zones
+-- and tools/world/MapBuilder/WorldRealms.
+local Realms = {}
+
+local V2, V3 = Vector2.new, Vector3.new
+
+export type Lift = {
+	at: Vector2,
+	base: number, -- ground under it
+	hover: number, -- where the climb eases to a stop: the isle's top plus HOVER_OVER
+	radius: number,
+	speed: number, -- studs per second at most
+}
+export type Isle = {
+	id: string,
+	at: Vector2,
+	y: number, -- top
+	radius: number,
+	hole: number?, -- open middle that a lift comes up through
+}
+
+Realms.HOVER_OVER = 6
+Realms.ISLES = {
+	{ id = "Landing", at = V2(400, -700), y = 5900, radius = 90, hole = 23 },
+	{ id = "Temple", at = V2(820, -1000), y = 5930, radius = 110 },
+	{ id = "Perch", at = V2(299, -764), y = 6040, radius = 45 },
+} :: { Isle }
+
+Realms.LIFTS = {
+	-- the great column: over the breach effect's full speed (CloudAtmosphereConfig.BREACH) when it meets the clouds
+	{ at = V2(400, -700), base = 9, hover = 5906, radius = 21, speed = 280 },
+	-- a feather draft from the landing isle up past the Perch's rim
+	{ at = V2(345, -735), base = 5900, hover = 6046, radius = 7, speed = 60 },
+} :: { Lift }
+
+-- The sky's far scenery becomes a small copy round the camera over this height or outside this reach
+-- (CloudAtmosphereController/Planet, TOWER_FROM and TOWER_REACH); the isles stay inside so it never covers them.
+Realms.SKY_REACH = 1500
+Realms.SKY_TOP = 6200
+
+Realms.UNDERWORLD = {
+	portal = "Embermaw", -- LandmarkId of its door and arrival (LandmarkPortals)
+	centre = V3(-2100, -525, -2600),
+	size = V3(900, 190, 900), -- inside the shell: floor y -620, ceiling y -430
+	skyFill = 0.2, -- share of the sky's fill light left
+}
+
+local GAIN = 1.5
+local START = 40 -- climb at the ground
+local GRIP = 0.7 -- share of the radius a rider moves freely in
+local INWARD = 24
+local FREE_BELOW = 12 -- studs under the hover where the hold ends, so the rider can steer onto the isle
+
+-- The lift a point is in, or nil.
+function Realms.liftAt(at: Vector3): Lift?
+	for _, lift in Realms.LIFTS do
+		if at.Y >= lift.base - 4 and at.Y <= lift.hover + 10 then
+			if (V2(at.X, at.Z) - lift.at).Magnitude <= lift.radius then
+				return lift
+			end
+		end
+	end
+	return nil
+end
+
+-- A rider's velocity: up, easing in at the ground and out at the top, and back inward near the edge on the way.
+function Realms.ride(lift: Lift, at: Vector3, velocity: Vector3): Vector3
+	local up = math.clamp((lift.hover - at.Y) * GAIN, -20, lift.speed)
+	up = math.min(up, START + math.max(0, at.Y - lift.base) * GAIN)
+	local off = lift.at - V2(at.X, at.Z)
+	local climbing = at.Y > lift.base + 20 and at.Y < lift.hover - FREE_BELOW
+	if climbing and off.Magnitude > lift.radius * GRIP then
+		local inward = off.Unit * INWARD
+		return V3(inward.X, up, inward.Y)
+	end
+	return V3(velocity.X, up, velocity.Z)
+end
+
+local FALL_FAST, FALL_SOFT, FALL_BLIND = 220, 40, 60
+Realms.FALL_LOOK = 400 -- studs the ground is looked for
+
+-- The fastest fall allowed after a visit to the isles. `gap` is the distance to the ground, nil when none was found:
+-- low down that means it has not streamed in, so the fall slows and waits for it.
+function Realms.fallCap(y: number, gap: number?): number
+	if gap then
+		return math.clamp(gap, FALL_SOFT, FALL_FAST)
+	end
+	return if y < 600 then FALL_BLIND else FALL_FAST
+end
+
+local EDGE = 12
+-- 1 inside the underworld, 0 outside, blended over EDGE studs past its walls.
+function Realms.underworldShare(at: Vector3): number
+	local box = Realms.UNDERWORLD
+	local d = (at - box.centre):Abs() - box.size / 2
+	return 1 - math.clamp(math.max(d.X, d.Y, d.Z) / EDGE, 0, 1)
+end
+
+return Realms
