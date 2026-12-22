@@ -782,7 +782,7 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number, turns
 		end
 	end
 	local wall = World.ray(shot.at, move + move.Unit * radius * 0.5)
-	local stop = if wall then wall.Position else shot.at + move
+	local stop = if wall then wall.Position + wall.Normal * 0.3 else shot.at + move -- in front of it, so a burst is not inside
 	for _, target in World.around(shot.caster, (shot.at + stop) / 2, move.Magnitude / 2 + radius) do
 		if not shot.seen[target] and World.gap(target, near(shot.at, stop, c:at(target))) <= radius then
 			shot.seen[target] = true
