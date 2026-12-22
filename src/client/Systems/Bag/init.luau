@@ -17,7 +17,6 @@ local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
-local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 local Dialogue = require(script.Parent.Dialogue)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
@@ -140,12 +139,27 @@ local function held(): Tool?
 	return character and character:FindFirstChildOfClass("Tool")
 end
 
+-- Damage a hit, first to last ("12-27"), or nil for a tool that is no weapon. Shared.Weapons (PR #67) replaces
+-- Shared.SwordCombo and the shared place already runs it: read whichever is there.
+-- ponytail: two sources; drop the SwordCombo half when #67 is on main.
+local function damageText(tool: Tool): string?
+	local shared = ReplicatedStorage.Shared
+	local weapons, combo = shared:FindFirstChild("Weapons"), shared:FindFirstChild("SwordCombo")
+	local damage: { number }? = nil
+	if weapons then
+		local data = (require :: any)(weapons).DATA[tool:GetAttribute("Weapon") or tool.Name]
+		damage = data and data.damage
+	elseif combo and tool.Name == "Sword" then
+		damage = (require :: any)(combo).DAMAGE
+	end
+	return if damage then `{damage[1]}-{damage[#damage]}` else nil
+end
+
 local function paintStats()
 	local hum = humanoid()
 	local tool = held()
-	local damage = SwordCombo.DAMAGE
 	view.stats.Health.Text = if hum then `{math.ceil(hum.Health)}/{math.round(hum.MaxHealth)}` else "0"
-	view.stats.Attack.Text = if tool and tool.Name == "Sword" then `{damage[1]}-{damage[#damage]}` else "-"
+	view.stats.Attack.Text = (tool and damageText(tool)) or "-"
 	view.stats.Defense.Text = "0" -- nothing lowers damage until armour exists
 	view.stats.Stamina.Text = tostring(math.round((player:GetAttribute("Stamina") :: number?) or 0))
 	view.stats.Speed.Text = tostring(if hum then math.round(hum.WalkSpeed) else 0)
@@ -204,8 +218,12 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 		if item.sell > 0 then
 			table.insert(lines, `Sells for {item.sell} gold`)
 		end
-	elseif entry.name == "Sword" then
-		table.insert(lines, `{SwordCombo.DAMAGE[1]}-{SwordCombo.DAMAGE[#SwordCombo.DAMAGE]} damage a hit`)
+	else
+		local tool = toolOf[entry.id]
+		local damage = tool and damageText(tool)
+		if damage then
+			table.insert(lines, `{damage} damage a hit`)
+		end
 	end
 	view.cardText.Text = table.concat(lines, "\n")
 	view.cardText.Visible = #lines > 0
