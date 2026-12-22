@@ -194,7 +194,7 @@ local function swing(fx: Fx, o: Swing)
 	local cf = CFrame.lookAlong(o.at, o.dir, if math.abs(o.dir.Y) > 0.95 then Vector3.zAxis else UP)
 		* CFrame.Angles(0, 0, math.rad(o.tilt or 50) * side)
 	pull(fx, function(k)
-		local a = (k - 0.5) * 2.6 * side
+		local a = (k - 0.5) * (if o.broad then 1.7 else 2.6) * side -- a wide sweep of the broad brush leaves the screen
 		return (cf * CFrame.new(math.sin(a) * o.radius, 0, -math.cos(a) * o.radius)).Position
 	end, { time = time * 0.4, width = o.radius * (if o.broad then 0.36 else 0.26), life = time * 0.8 })
 end
@@ -441,7 +441,8 @@ Ink["Broad Stroke"] = common({
 	end,
 	sweep = function(fx)
 		local at = fx.at + UP * 0.4
-		swing(fx, { at = at, dir = fx.dir, radius = 10, broad = true, tilt = 38, time = 0.65 })
+		-- ahead of the hand, so the whole stroke stays in view
+		swing(fx, { at = at + fx.dir * 4, dir = fx.dir, radius = 6.5, broad = true, tilt = 30, time = 0.65 })
 		drops(fx, at + fx.dir * 9, 12, 1, fx.dir * 6)
 		fx:sound("breath", { volume = 0.5 })
 		fx:shake(0.15, fx.at)
