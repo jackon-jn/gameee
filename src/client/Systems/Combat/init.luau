@@ -4,7 +4,7 @@
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead. While F is held every weapon blocks in its own way (Shared.WeaponBlocks).
+-- through Combat.fistPose instead. While right click is held every weapon blocks in its own way (Shared.WeaponBlocks).
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1513,11 +1513,6 @@ end
 
 local function refreshSlot()
 	local _, name = heldWeapon()
-	local block = if name then WeaponBlocks.of(name) else nil
-	CombatHud.setSlot(
-		"Ability3",
-		if name then { name = if block then block.name else "Block" } else { name = "", locked = true }
-	)
 	local power = if name then WeaponPowers.DATA[name] else nil
 	if name and power then -- no skill to press: the slot counts the hits to the weapon's power
 		local tool = heldWeapon()
@@ -1621,9 +1616,9 @@ local function makeInput()
 		return act
 	end
 	action("Skill", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }).Pressed:Connect(useSkill)
-	local block = action("Block", { Enum.KeyCode.F, Enum.KeyCode.ButtonL2 })
+	local block = action("Block", { Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = not promptHas(Enum.KeyCode.F)
+		blockHeld = true
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
@@ -1634,6 +1629,13 @@ local function makeInput()
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and not onInterface then
+			blockHeld = true -- only listened to, so dragging still turns the camera
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			blockHeld = false
 		end
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(_position, onInterface)

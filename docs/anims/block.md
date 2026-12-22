@@ -1,10 +1,11 @@
 # Weapon blocks (R6)
 
-Hold F (gamepad L2) to block with the weapon in hand. Every weapon type blocks in its own way. Bare hands: [fists.md](fists.md).
+Hold the right mouse button (gamepad L2) to block with the weapon in hand. Every weapon type blocks in its own way. Bare hands: [fists.md](fists.md).
 
 Numbers: `src/shared/WeaponBlocks.luau`. Poses: `block` in `scripts/style_design.luau`, solved into `Shared.StyleClips`. Effects: `src/client/WeaponFx/Blocks.luau`. Rules: `Weapons.takeHit`, called by the server's `Combat.enemyHit`.
 
 ## Rules
+- The camera still turns while the button is held. F is an ability key (Q E R F) and never blocks.
 - The server decides everything. The client only sends `Combat.Block(on)`.
 - A blocked hit does the "through" share of its damage and costs guard, out of 100. Guard returns at 15 per second after 1.2 s without a blocked hit.
 - A block raised just before the blow lands is a parry: no damage, no guard spent, and the attacker is thrown back at 45 studs/s. Tapping the key is no defence: the guard must be down for 0.5 s before it can parry again.

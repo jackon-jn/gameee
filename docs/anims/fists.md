@@ -15,16 +15,16 @@ Two blows that alternate for as long as you click: left jab with a right cross, 
 ## Heavy lunge (E, gamepad X)
 20 damage, push 40, 1 s long, cooldown 1.2 s. The pack hits at 0.15 s, but its fist arrives at 0.45 s; ours hits at 0.45 s, with the fist.
 
-## Block (hold F, gamepad L2)
+## Block (hold the right mouse button, gamepad L2)
+The camera still turns with the button held.
 - A blocked hit does 20% of its damage and costs 25 of 100 guard. Guard returns at 15 per second after 1.2 s without a blocked hit.
 - At no guard left it breaks: that hit does full damage, and the player cannot attack or block for 1.5 s.
 - Struck without blocking: a hurt clip, and no attacks for 0.4 s.
 - No attacking while blocking, and no blocking during a blow.
 - The server decides all of this. Attributes on the character tell every client: `Blocking`, and `Guard` = "kind|seq" (`blockHit`, `guardBreak`, `hurt`).
 
-E and F do nothing here while a ProximityPrompt that uses that key is on screen.
+E does nothing here while a ProximityPrompt that uses that key is on screen.
 
 ## Left out of the pack
 - The clash minigame (needs PvP, which is off).
 - Stamina cost, and slower walking while attacking or blocking: `Movement` owns stamina and speed.
-- Blocking with the right mouse button: it turns the camera.

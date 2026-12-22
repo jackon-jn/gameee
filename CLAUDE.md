@@ -6,6 +6,8 @@ The shared Claude tooling (project skills, the `playtester` and `reviewer` agent
 
 Architecture rules: the server owns every number; the client sends intent only. Content lives in code-free data tables in `src/shared/` checked by a `.spec`.
 
+Controls (both devs' work must keep to these): left click attacks, **right click blocks**, **Q E R F are the four abilities**, Shift dash, Ctrl shift lock, Z quick item, 1-0 hotbar, T read/talk, J Memory Book, K Powers map. Never put another action on Q E R F.
+
 ## Code layout
 
 ```

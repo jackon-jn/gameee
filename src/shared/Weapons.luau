@@ -23,7 +23,7 @@ export type Skill = {
 }
 
 export type Weapon = {
-	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, F blocks, whole-body clips (Shared.FistClips)
+	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, right click blocks, whole-body clips (Shared.FistClips)
 	hits: number,
 	gaps: { number },
 	endLag: number,
