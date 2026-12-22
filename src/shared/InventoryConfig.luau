@@ -12,17 +12,18 @@ export type Slot = { id: string, label: string, side: number, row: number, open:
 InventoryConfig.TABS = {
 	{ id = "All", kinds = nil, weight = 0.14 },
 	{ id = "Equipment", kinds = { Weapon = true, Blade = true }, weight = 0.28 },
-	{ id = "Consumables", kinds = { Potion = true, Food = true }, weight = 0.32 },
+	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.32 },
 	{ id = "Materials", kinds = { Material = true, Trophy = true }, weight = 0.26 },
 } :: { Tab }
 
 InventoryConfig.SORTS = { "Type", "Name", "Rarity" }
 InventoryConfig.KIND_ORDER =
-	{ Weapon = 1, Potion = 2, Food = 3, Material = 4, Blade = 5, Trophy = 6 } :: { [string]: number }
+	{ Weapon = 1, Potion = 2, Food = 3, Remedy = 4, Material = 5, Blade = 6, Trophy = 7 } :: { [string]: number }
 InventoryConfig.KIND_NAME = {
 	Weapon = "Weapon",
 	Potion = "Potion",
 	Food = "Food",
+	Remedy = "First aid",
 	Material = "Material",
 	Blade = "Forged blade",
 	Trophy = "Trophy",

@@ -15,6 +15,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
+local Limbs = require(script.Parent.Limbs)
 local Omen = require(script.Parent.Omen)
 
 type Entry = { id: string, home: Vector2, roam: number }
@@ -75,6 +76,7 @@ local function pay(spec: Bosses.Mini, position: Vector3)
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
+			Limbs.bossFelled(player, "Warden")
 		end
 	end
 end
@@ -93,6 +95,7 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
 			victim:TakeDamage(spec.swipeDamage)
+			Limbs.hit(player, spec.swipeDamage, "Swipe", origin)
 		end
 	end
 end
