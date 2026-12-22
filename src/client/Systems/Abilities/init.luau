@@ -402,7 +402,11 @@ local function stepDive()
 			tiltGoal = math.min(LOOK_DOWN - pitch, -1e-3)
 		end
 		local under = Kit.ground(body.Position, DEEP)
-		local time = if falling then (body.Position.Y - under.Y) / math.max(-speed.Y, 20) else 0
+		local time, drop = 0, body.Position.Y - under.Y
+		while falling and drop > 0 and time < Casting.DIVE_TIME do -- it falls faster and faster: count the rest of the way
+			time += 0.05
+			drop += Casting.diveSpeed(age + time, found:GetAttribute("Height") :: number, now.lit, flat).Y * 0.05
+		end
 		Forge.circle(Kit.ground(body.Position + speed * Vector3.new(time, 0, time), DEEP), if now.lit then 11 else 9)
 	end
 end

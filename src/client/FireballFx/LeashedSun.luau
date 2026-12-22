@@ -84,26 +84,27 @@ local BURST: Spec = {
 	speed = { 0, 0.5 },
 	rot = { 0, 360 },
 	emission = 0.85,
-	brightness = 5,
+	brightness = 3.5,
+	zOffset = 2, -- in front of the ground it meets, which would cut it off in a straight line
 	tint = ORANGE,
 	shades = { 0.7, 0.1, -0.55 },
 	alpha = { 0, 0, 1 },
 }
 local STAR: Spec = {
-	texture = T.impactStar,
+	texture = T.dot,
 	size = { 0.6, 3, 3.4 },
 	life = { 0.08, 0.12 },
 	speed = { 0, 0 },
 	rot = { 0, 360 },
 	emission = 1,
-	brightness = 12,
+	brightness = 5,
 	tint = YELLOW,
 	shades = { 0.8, 0.4 },
-	alpha = { 0, 0, 1 },
+	alpha = { 0.15, 0.4, 1 },
 }
 local SPARKS: Spec = {
-	texture = T.emberStreak,
-	size = { 0.45, 0.35, 0 },
+	texture = T.dot,
+	size = { 0.3, 0.2, 0 },
 	life = { 0.3, 0.55 },
 	speed = { 25, 45 },
 	spread = 70,
@@ -113,7 +114,6 @@ local SPARKS: Spec = {
 	brightness = 6,
 	tint = YELLOW,
 	shades = { 0.6, 0, -0.3 },
-	orient = PARALLEL,
 }
 local SMOKE: Spec = {
 	texture = T.smoke,
@@ -201,8 +201,8 @@ local CORONA: Spec = {
 }
 -- an ember streak that flies in to the ball (shot from a shell round it)
 local DRAWN_EMBER: Spec = {
-	texture = T.emberStreak,
-	size = { 0.55, 0.4, 0 },
+	texture = T.dot,
+	size = { 0.28, 0.2, 0 },
 	life = { 0.24, 0.24 },
 	speed = { 10, 10 },
 	spread = 0,

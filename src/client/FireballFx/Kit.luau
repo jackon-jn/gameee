@@ -337,7 +337,7 @@ local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEm
 	emitter.LightEmission = spec.emission or 0.6
 	emitter.LightInfluence = 0
 	emitter.Brightness = spec.brightness or 1.5
-	emitter.ZOffset = spec.zOffset or 0
+	emitter.ZOffset = (spec.zOffset or 0) * math.max(scale, 1)
 	emitter.Orientation = spec.orient or Enum.ParticleOrientation.FacingCamera
 	local grid = GRID[spec.texture]
 	if grid then

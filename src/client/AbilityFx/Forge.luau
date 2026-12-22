@@ -41,7 +41,7 @@ local REACH = 5.5 -- studs the leash stretches to in the spin of bare hands
 local WAIT = 0.35 -- seconds a slung sun waits for the server's shot before it goes
 local JOIN = 0.12 -- seconds a comet takes from where the sun was to its real flight
 
-local Forge = { at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
+local Forge = { Sun = Sun, at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
 local suns: { [Model]: Held } = {}
 local gone: { [Model]: { at: Vector3, when: number } } = {} -- where a slung sun was last
 
@@ -70,12 +70,13 @@ function Forge.circle(at: Vector3?, radius: number?)
 		made.Shape = Enum.PartType.Cylinder
 		made.Material = Enum.Material.Neon
 		made.Color = ORANGE
-		made.Transparency = 0.88
+		made.Transparency = 0.94
 		disc = made
 		for _ = 1, EDGE do
 			local piece = Kit.part("LandingEdge")
 			piece.Material = Enum.Material.Neon
 			piece.Color = YELLOW
+			piece.Transparency = 0.1
 			table.insert(edge, piece)
 		end
 	end
@@ -86,7 +87,7 @@ function Forge.circle(at: Vector3?, radius: number?)
 	local wide = math.max(0.4, (workspace.CurrentCamera.CFrame.Position - at).Magnitude * 0.014) -- still seen from far
 	for index, piece in edge do
 		local frame = CFrame.new(at + UP * 0.16) * CFrame.Angles(0, turn + index / EDGE * math.pi * 2, 0)
-		piece.Size = Vector3.new(wide, 0.12, r * math.pi * 2 / EDGE * 0.6)
+		piece.Size = Vector3.new(wide, 0.12, r * math.pi * 2 / EDGE * 1.05)
 		piece.CFrame = frame * CFrame.new(r, 0, 0)
 	end
 end
@@ -222,8 +223,8 @@ function Forge.sling(fx: Fx, time: number, lob: boolean)
 		time = math.max(time, 0.05),
 		lob = lob,
 		from = sun.at,
-		ribbon = Kit.trail(sun.at, ORANGE, sun.diameter * 1.2, 0.32),
-		thread = Kit.trail(sun.at, WHITE_HOT, sun.diameter * 0.5, 0.24),
+		ribbon = Kit.trail(sun.at, ORANGE, sun.diameter * 0.6, 0.22),
+		thread = Kit.trail(sun.at, WHITE_HOT, sun.diameter * 0.25, 0.16),
 	}
 	local root = fx.caster.PrimaryPart
 	if root then

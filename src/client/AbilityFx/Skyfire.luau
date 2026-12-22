@@ -1,13 +1,13 @@
 --!strict
 -- Fire from above: the burning ring that opens in the sky, what falls out of it, and the body that dives as a meteor.
 -- Every bright shape has a black twin that comes a little late. Built on Forge and the pieces of the Leashed Sun.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 
 local FireballFx = script.Parent.Parent.FireballFx
 local Kit = require(FireballFx.Kit)
-local Sun = require(FireballFx.LeashedSun).Pieces
 local Forge = require(script.Parent.Forge)
 local Paint = require(script.Parent.Paint)
 
@@ -23,7 +23,10 @@ local DUST = Color3.fromRGB(150, 135, 115)
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local ARC = 0.5523 -- how far a quarter circle's control points lie, as a share of its radius
+local OWN_TAIL = 6 -- studs of fire a falling player sees behind their own body
 local OPEN, CLOSE = 0.4, 0.35 -- seconds the ring takes to open and to fall shut
+
+local Sun = Forge.Sun
 
 local Skyfire = {}
 
@@ -155,7 +158,7 @@ function Skyfire.ring(fx: Fx)
 	local black = newHoop(Kit.T.flameStrip, SOOT, 0, 1, 1.1)
 	local body = newHoop(Kit.T.flameStrip, ORANGE, 0.75, 3, 1.6)
 	local core = newHoop(Kit.T.ray, WHITE_HOT, 1, 6, 0)
-	local brand = newHoop(Kit.T.ray, ORANGE, 0.8, 3, 0.4)
+	local brand = newHoop(Kit.T.flameStrip, ORANGE, 0.8, 3, 0.4)
 	local late = 0 -- the twin's scale, two frames behind
 	local nextShed = 0
 	local function draw(scale: number, heat: number, age: number, dt: number)
@@ -247,7 +250,7 @@ function Skyfire.fall(fx: Fx)
 	local from = Paint.where(fx.data.from) or (ground + UP * 46)
 	local size = fx.radius * 0.62
 	local wait = CLOSE * 0.7
-	local brand = newHoop(Kit.T.ray, YELLOW, 1, 4, 0.8)
+	local brand = newHoop(Kit.T.flameStrip, YELLOW, 1, 4, 0.8)
 	shadow(fx, ground, fx.radius, fx.time)
 	local comet: Comet? = nil
 	Kit.play("whoosh_heavy", from, { volume = 0.8, pitch = 0.55 })
@@ -277,7 +280,7 @@ function Skyfire.fall(fx: Fx)
 	end)
 end
 
--- The big one lands: the blast, a column of fire, three rings one after another, and a stalk of black smoke.
+-- The big one lands: the blast, a column of fire, a ring, and a stalk of black smoke.
 function Skyfire.pour(fx: Fx)
 	local at, r = Kit.ground(fx.at + UP * 2), fx.radius
 	Forge.blast(at + UP, r)
@@ -344,9 +347,11 @@ function Skyfire.dive(fx: Fx)
 	end
 	local me = { lit = false }
 	divers[fx.caster] = me
-	local jet = newComet(root.Position - UP * 3, 2.6, 0.5, false)
+	-- the camera falls right behind its own diver: fire left in the air there would fly through it and fill the screen
+	local mine = fx.caster == Players.LocalPlayer.Character
+	local jet = newComet(root.Position - UP * 3, 4, 0.5, false)
 	local fire: Comet? = nil
-	local nextShed, rings, tipped = 0, 0, false
+	local nextShed, rings, tipped, heat = 0, 0, false, 0.5
 	local dir = UP
 	fx:each(Casting.DIVE_TIME + 1, function(_, dt, age)
 		if divers[fx.caster] ~= me or not root.Parent then
@@ -359,9 +364,16 @@ function Skyfire.dive(fx: Fx)
 		end
 		local at = root.Position
 		placeComet(jet, at - dir * 2.6, 0, dir)
-		if age > nextShed then
-			nextShed = age + 0.04 / fx.scale
-			Kit.burst(Sun.FLAME, Kit.facing(at - dir * 3, -dir), ORANGE, if me.lit then 2 else 1.3, 1)
+		if mine and tipped then
+			for _, part in jet.trails do
+				local trail = part:FindFirstChildOfClass("Trail")
+				if trail then
+					trail.Lifetime = math.clamp(OWN_TAIL / math.max(speed.Magnitude, 1), 0.03, 0.3)
+				end
+			end
+		elseif age > nextShed then
+			nextShed = age + 0.016 / fx.scale
+			Kit.burst(Sun.FLAME, Kit.facing(at - dir * 3, -dir), ORANGE, 2, 1)
 			Kit.burst(Sun.SPARKS, Kit.facing(at - dir * 3, -dir), YELLOW, 0.8, 1)
 		end
 		if rings == 0 and age > 0.16 then -- it breaks through one ring on the way up
@@ -373,13 +385,14 @@ function Skyfire.dive(fx: Fx)
 			fx:lines(0.5)
 			Kit.play("whoosh_heavy", root, { volume = 0.5, pitch = 0.8 })
 		end
-		if me.lit then
+		if me.lit or tipped then -- fire gathers ahead of the hands; lit, it swallows the whole body
 			local ball = fire
 			if not ball then
-				ball = newComet(at, 2.8, 0.3, true)
+				ball = newComet(at, 2.8, if mine then 0.05 else 0.3, true)
 				fire = ball
 			end
-			placeComet(ball :: Comet, at + dir * 1.6, 5.4, dir)
+			heat += ((if me.lit then 5.4 else 2.2) - heat) * math.min(1, dt * 12)
+			placeComet(ball :: Comet, at + dir * (if me.lit then 1.6 else 3), heat, dir)
 		end
 		return nil
 	end, function()
