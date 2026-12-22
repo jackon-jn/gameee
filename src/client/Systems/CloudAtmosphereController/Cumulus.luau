@@ -1,9 +1,12 @@
 --!strict
 -- Two kinds of cumulus. `make`: sculpted meshes from ReplicatedStorage.SkyKit (built once by MapBuilder/SkyClouds) for
 -- the cloud sea seen from above. `update`: the painted sky round the horizon at ground level, one picture on eight
--- upright beams that move with the camera. Beams, because nothing lights them: lit panels would differ and show seams.
+-- upright panels inside a ViewportFrame, on a card that fills the view far behind everything. The card is a BillboardGui
+-- because low quality levels stop drawing far parts, decals, beams and SurfaceGuis; it draws at every level.
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
@@ -27,78 +30,128 @@ function Cumulus.make(rng: Random, width: number): BasePart?
 end
 
 local PANELS = #Config.TEXTURES.dome
-local dome: Part? = nil
-local panels: { Beam } = {}
-local veil: Beam? = nil
-local fade = 0 -- 0 to 1, so clouds never pop in or out with the hour or the weather
-local lastClear, lastLow = -1, -1
+local RADIUS = 100 -- of the dome inside the ViewportFrame; only its shape matters
+local FOLLOW = "PaintedSky"
 
-local function beam(home: Part, foot: Vector3, height: number, width: number, texture: string): Beam
-	local bottom, top = Instance.new("Attachment"), Instance.new("Attachment")
-	bottom.Position, top.Position = foot, foot + Vector3.yAxis * height
-	bottom.Parent, top.Parent = home, home
-	local b = Instance.new("Beam")
-	b.Attachment0, b.Attachment1 = top, bottom -- the image's top is drawn at Attachment0
-	b.Width0, b.Width1 = width, width
-	b.FaceCamera = true
-	b.Segments = 1
-	b.LightEmission, b.LightInfluence = 0, 0
-	b.Texture = texture
-	b.TextureMode = Enum.TextureMode.Stretch
-	b.TextureSpeed = 0 -- it scrolls by default
-	b.Parent = home
-	return b
+type Sky = {
+	card: Part,
+	gui: BillboardGui,
+	view: ViewportFrame,
+	camera: Camera,
+	panels: { Decal },
+	veil: Decal,
+	veilPart: Part,
+}
+local sky: Sky? = nil
+local shown = false
+local fade = 0 -- 0 to 1, so clouds never pop in or out with the hour or the weather
+
+local function block(name: string, size: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Transparency = 1
+	part.Size = size
+	return part
 end
 
-local function build(): Part
-	local home = Instance.new("Part")
-	home.Name = "PaintedSky"
-	home.Anchored = true
-	home.CanCollide, home.CanQuery, home.CanTouch, home.CastShadow = false, false, false, false
-	home.Transparency = 1
-	home.Size = Vector3.one
-	local reach = HERO.reach
+-- A picture inside the ViewportFrame, upright side up, facing the middle.
+local function picture(view: ViewportFrame, name: string, size: Vector3, texture: string): (Part, Decal)
+	local part = block(name, size)
+	local decal = Instance.new("Decal")
+	decal.Texture = texture
+	decal.Parent = part
+	part.Parent = view
+	return part, decal
+end
+
+local function build(): Sky
+	local card = block("PaintedSky", Vector3.one)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "PaintedSky"
+	gui.ResetOnSpawn = false
+	gui.Active = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = 1e9
+	local view = Instance.new("ViewportFrame")
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundTransparency = 1
+	view.Ambient, view.LightColor = Color3.new(1, 1, 1), Color3.new() -- the picture's own colours, unlit
+	local camera = Instance.new("Camera")
+	camera.Parent = view
+	view.CurrentCamera = camera
+
+	local panels: { Decal } = {}
+	local size = Vector3.new(2 * RADIUS * math.tan(math.pi / PANELS), RADIUS * HERO.rise, 0.05)
 	for i, texture in Config.TEXTURES.dome do
 		local a = i / PANELS * 2 * math.pi
-		local foot = Vector3.new(math.cos(a), 0, math.sin(a)) * reach
-		panels[i] = beam(home, foot, reach * HERO.rise, 2 * reach * math.tan(math.pi / PANELS), texture)
+		local middle = Vector3.new(math.cos(a) * RADIUS, size.Y / 2, math.sin(a) * RADIUS)
+		local part, decal = picture(view, "Panel" .. i, size, texture)
+		part.CFrame = CFrame.lookAt(middle, Vector3.new(0, middle.Y, 0))
+		panels[i] = decal
 	end
-	return home
+	local wide = RADIUS * HERO.veilWidth
+	local veilPart, veil = picture(view, "SunVeil", Vector3.new(wide, wide, 0.05), Config.TEXTURES.sunVeil)
+	veil.Color3 = HERO.veilColor
+	view.Parent = gui
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	return { card = card, gui = gui, view = view, camera = camera, panels = panels, veil = veil, veilPart = veilPart }
 end
 
--- The disc of light round the low sun, just in front of the clouds. It stands still while the dome drifts, so it has
--- attachments of its own in the world.
-local function placeVeil(home: Part, eye: Vector3, clear: number, low: number)
-	local sun = Lighting:GetSunDirection()
-	local share = clear * low * HERO.veil * math.clamp((sun.Y + 0.12) / 0.12, 0, 1)
-	local size = HERO.reach * HERO.veilWidth
-	local made: Beam = veil or beam(home, Vector3.zero, size, size, Config.TEXTURES.sunVeil)
-	if not veil then
-		made.LightEmission = 0.4
-		made.Color = ColorSequence.new(Color3.fromRGB(255, 226, 170))
-		veil = made
+-- The dome's slow turn round the horizon, the same for every player.
+local function drift(): number
+	return math.rad(HERO.drift) * Workspace:GetServerTimeNow() % (2 * math.pi)
+end
+
+-- Every frame, after the last camera change: keeps the card filling the view and turns the picture with it.
+local function follow()
+	local made, camera = sky, Workspace.CurrentCamera
+	if not made or not camera then
+		return
 	end
-	made.Enabled = share > 0.01
-	if made.Enabled then
-		made.Transparency = NumberSequence.new(1 - share)
-		local middle = eye + sun * HERO.reach * 0.9
-		local up = sun:Cross(Vector3.yAxis):Cross(sun).Unit * size / 2
-		local top, bottom = made.Attachment0 :: Attachment, made.Attachment1 :: Attachment
-		top.WorldPosition, bottom.WorldPosition = middle + up, middle - up
+	local frame, viewport = camera.CFrame, camera.ViewportSize
+	local tall = 2 * HERO.reach * math.tan(math.rad(camera.FieldOfView / 2))
+	made.card.CFrame = frame * CFrame.new(0, 0, -HERO.reach)
+	made.gui.Size = UDim2.fromScale(tall * viewport.X / math.max(viewport.Y, 1), tall)
+	made.camera.FieldOfView = camera.FieldOfView
+	-- the picture stands still and the eye turns the other way, so nothing inside has to move
+	made.camera.CFrame = CFrame.Angles(0, -drift(), 0) * frame.Rotation
+end
+
+local function show(on: boolean)
+	if on == shown then
+		return
+	end
+	shown = on
+	local made: Sky = sky or build()
+	sky = made
+	made.gui.Enabled = on
+	made.card.Parent = if on then Workspace else nil
+	made.gui.Adornee = (if on then made.card else nil) :: any -- set only once the card is in the world, or it never draws
+	if on then
+		RunService:BindToRenderStep(FOLLOW, Enum.RenderPriority.Last.Value + 2, follow)
+	else
+		RunService:UnbindFromRenderStep(FOLLOW)
 	end
 end
 
-local function colours(low: number): ColorSequence
-	local at = { 0, 0.72, 1 } -- a beam starts at its top; the lowest quarter is the band over the horizon
-	local keys: { ColorSequenceKeypoint } = {}
-	for i, t in at do
-		keys[i] = ColorSequenceKeypoint.new(t, HERO.noon[4 - i]:Lerp(HERO.low[4 - i], low))
+-- Colours for the height of the sun, and the disc of light that melts the clouds round a low one.
+local function paint(made: Sky, clear: number, low: number)
+	made.view.ImageTransparency = 1 - clear
+	made.gui.Brightness = HERO.brightNoon + (HERO.brightLow - HERO.brightNoon) * low
+	local sun = CFrame.Angles(0, -drift(), 0) * Lighting:GetSunDirection()
+	local colour = HERO.noon:Lerp(HERO.low, low) -- one for all: panels of different colours would show their edges
+	for _, decal in made.panels do
+		decal.Color3 = colour
 	end
-	return ColorSequence.new(keys)
+	local share = low * HERO.veil * math.clamp((sun.Y + 0.12) / 0.12, 0, 1)
+	made.veil.Transparency = 1 - share
+	made.veilPart.CFrame = CFrame.lookAt(sun * RADIUS * 0.9, Vector3.zero)
 end
 
 -- `mist` 0 to 1 hides them in the whiteout. Returns how much they show, 0 to 1.
-function Cumulus.update(eye: Vector3, look: Palettes.Look, mist: number, below: boolean): number
+function Cumulus.update(look: Palettes.Look, mist: number, below: boolean): number
 	if not HERO.enabled then
 		return 0
 	end
@@ -108,29 +161,11 @@ function Cumulus.update(eye: Vector3, look: Palettes.Look, mist: number, below: 
 		else 0
 	fade += math.clamp(goal - fade, -FADE_STEP, FADE_STEP)
 	local clear = if below then fade * (1 - mist) else 0
-	local show = clear > 0.01
-	if not show and not dome then
+	show(clear > 0.01)
+	if not shown or not sky then
 		return 0
 	end
-	local home: Part = dome or build()
-	dome = home
-	if show ~= (home.Parent ~= nil) then
-		home.Parent = if show then Workspace else nil
-	end
-	if not show then
-		return 0
-	end
-	local low = Config.lowSun(clock)
-	if math.abs(clear - lastClear) > 0.01 or math.abs(low - lastLow) > 0.01 then
-		lastClear, lastLow = clear, low
-		local colour, clearness = colours(low), NumberSequence.new(1 - clear)
-		for _, b in panels do
-			b.Color, b.Transparency = colour, clearness
-		end
-	end
-	home.CFrame = CFrame.new(eye)
-		* CFrame.Angles(0, math.rad(HERO.drift) * Workspace:GetServerTimeNow() % (2 * math.pi), 0)
-	placeVeil(home, eye, clear, low)
+	paint(sky, clear, Config.lowSun(clock))
 	return clear
 end
 

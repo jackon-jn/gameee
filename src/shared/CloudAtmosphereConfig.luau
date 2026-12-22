@@ -40,9 +40,12 @@ Config.HERO_CLOUDS = {
 	dusk = 0.6, -- hours they take to fade in and out
 	hideCover = 0.8, -- storm and night skies (Clouds.Cover at or above this) take them away
 	thin = 0.72, -- the engine's own Clouds.Cover times this while they show, so the painted ones lead
-	-- colour of the picture from the horizon up: with the sun high, and with it low (a pink band under cream clouds)
-	noon = { Color3.fromRGB(235, 243, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255) },
-	low = { Color3.fromRGB(255, 176, 160), Color3.fromRGB(255, 214, 190), Color3.fromRGB(255, 236, 214) },
+	-- colour of the picture with the sun high, and with it low
+	noon = Color3.fromRGB(255, 255, 255),
+	low = Color3.fromRGB(255, 222, 198),
+	brightNoon = 4.5, -- the picture's light; far haze dims it, so more than 1
+	brightLow = 2.8,
+	veilColor = Color3.fromRGB(255, 226, 170),
 	veil = 0.75, -- how far the low sun melts the clouds round it into its own light
 	veilWidth = 1.5, -- the veil's width as a share of `reach`
 }
