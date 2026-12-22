@@ -243,4 +243,12 @@ Abilities["Nian's Bane"] = {
 }
 -- stylua: ignore end
 
+-- Fire is played big: the body leans, twists, sinks and jumps further than the rows say.
+for _, move in Abilities do
+	for _, key in (move :: any).keys do
+		-- Columns: 9 lean, 10 twist, 12 stance, 14 lift. Spin (13) stays, or a turn would not end where it began.
+		key[9], key[10], key[12], key[14] = key[9] * 1.35, key[10] * 1.35, key[12] * 1.3, key[14] * 1.4
+	end
+end
+
 return Abilities

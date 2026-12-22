@@ -35,8 +35,9 @@ end
 Books.INK = {
 	fire = ink("8f1606", "f2500c", "ffb41f", "fff6cf"),
 	blue = ink("101f8f", "1c6bf2", "57d2ff", "f2fdff"),
-	soot = ink("140c0c", "2b1b19", "4a322c", "8c5a40"),
-	ash = ink("4a403f", "8b807c", "c4bab2", "f3ece2"),
+	-- Smoke has bands that are almost alike, so it reads as one mass and not as a spotted hide.
+	soot = ink("1f1614", "261b18", "30231f", "43312b"),
+	ash = ink("8d827b", "988d86", "a89d95", "bbb0a7"),
 	plain = ink("555555", "999999", "cccccc", "ffffff"),
 } :: { [string]: { number } }
 

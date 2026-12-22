@@ -654,7 +654,8 @@ local function newRock(floor: Floor, size: Vector3): Part?
 	end
 	local part = Kit.part("Rock")
 	part.Size = size
-	part.Color = floor.color:Lerp(Color3.new(), math.random() * 0.25)
+	-- never as black as a dark road, or a crater reads as a hole
+	part.Color = floor.color:Lerp(Color3.fromRGB(150, 118, 96), 0.3):Lerp(Color3.new(), math.random() * 0.25)
 	part.Material = if PLASTIC[floor.material] then Enum.Material.Slate else floor.material
 	part.Transparency = 0
 	return part
@@ -668,7 +669,7 @@ function Kit.crater(floor: Floor, radius: number, amount: number, linger: number
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local size, tilt, reach, buried, lift
 		if slabs then
-			local wide = radius * (0.35 + math.random() * 0.2)
+			local wide = math.min(radius * (0.35 + math.random() * 0.2), 3.4)
 			size = Vector3.new(wide, 0.8 + radius * 0.06, wide * (0.6 + math.random() * 0.4))
 			tilt = CFrame.Angles(math.rad(35 + math.random() * 30), 0, math.rad((math.random() - 0.5) * 20))
 			reach, buried, lift = 0.6 + math.random() * 0.35, wide * 0.6, wide * 0.1
@@ -683,6 +684,13 @@ function Kit.crater(floor: Floor, radius: number, amount: number, linger: number
 			return
 		end
 		local raised = CFrame.lookAlong(floor.position + out * radius * reach, out) * tilt
+		local camera = workspace.CurrentCamera
+		local view = if camera then camera.CFrame.Position - floor.position else Vector3.zero
+		view = Vector3.new(view.X, 0, view.Z)
+		if view.Magnitude > 0.1 and view.Magnitude < 32 and out:Dot(view.Unit) > 0.25 then
+			part:Destroy() -- it would stand in front of the camera
+			continue
+		end
 		table.insert(rocks, {
 			part = part,
 			age = 0,

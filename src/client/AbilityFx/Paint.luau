@@ -831,7 +831,7 @@ function Fx.card(fx: Fx, name: string, o: CardOptions?)
 	label.ImageRectSize = Vector2.new(if options.mirror then -book.wide else book.wide, book.high)
 	local gui: any = Instance.new(if dir then "SurfaceGui" else "BillboardGui")
 	gui.LightInfluence = 0
-	gui.Brightness = options.glow or 1.3
+	gui.Brightness = options.glow or if options.ink == "ash" or options.ink == "soot" then 0.9 else 1.3
 	gui.ClipsDescendants = false
 	if dir then
 		gui.Face = Enum.NormalId.Front
@@ -849,6 +849,7 @@ function Fx.card(fx: Fx, name: string, o: CardOptions?)
 	local shown = -1
 	local ending: number? = nil
 	local aim: Vector3? = options.aim
+	local thin = 0 -- how far a card right in front of the camera is cleared
 	run(time, function(k, _, age)
 		if ending == nil and lasts and not fx.alive then
 			ending = age
@@ -886,7 +887,7 @@ function Fx.card(fx: Fx, name: string, o: CardOptions?)
 		elseif book.loop then
 			w, h = w * sink, h * sink
 		else
-			label.ImageTransparency = 1 - (1 - clear) * sink
+			label.ImageTransparency = 1 - (1 - clear) * sink * (1 - thin)
 			if double then
 				double.ImageLabel.ImageTransparency = label.ImageTransparency
 			end
@@ -901,6 +902,10 @@ function Fx.card(fx: Fx, name: string, o: CardOptions?)
 		end
 		local camera = workspace.CurrentCamera
 		if camera then
+			if not book.loop then
+				local near = (here - camera.CFrame.Position).Magnitude
+				thin = 1 - math.clamp((near - 3) / math.max(w * 0.4, 1), 0, 1)
+			end
 			if options.back then
 				here += (here - camera.CFrame.Position).Unit * options.back
 			end
