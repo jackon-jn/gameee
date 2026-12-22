@@ -38,4 +38,25 @@ GlowConfig.WAYSTONE_BEAM = {
 	farTransparency = 0.88, -- 0.78 drew six bright streaks across the golden-hour sky
 }
 
+-- Personal loot pillars (client Loot): thin and half-clear, toned by what the drop is.
+GlowConfig.LOOT = {
+	gold = c(236, 190, 96),
+	uncommon = c(112, 196, 146),
+	rare = c(156, 124, 226),
+	width = 1.6,
+	height = 26,
+	transparency = 0.55,
+}
+
+-- The world-event beacon (client WorldEvent): a flame-toned column over its site, seen across the map, fading out
+-- as the camera comes close so it never fills the screen.
+GlowConfig.EVENT_BEACON = {
+	color = c(255, 150, 64),
+	width = 8,
+	height = 1400,
+	farTransparency = 0.72,
+	fadeFrom = 900, -- studs: fully at farTransparency beyond this
+	fadeTo = 250, -- studs: invisible within this
+}
+
 return GlowConfig

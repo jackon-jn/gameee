@@ -132,6 +132,135 @@ W.ZONES = {
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }
 
+-- Wild sites (2026-12-22, #85): destinations in the ring between the villages and the kingdoms, where the map was
+-- empty, each on a flat, open spot clear of roads, rivers and zones (measured in Gameeee; bridges sit on their river's
+-- centreline and span `across`). `tier` is the zone tier (W.tierAt). Beacon sites hold the world event's arena and a
+-- waystone outside the arena. Each site is a zone, listed just before the realms: it wins over them and the Wilds,
+-- and the towns, landmarks and coasts listed earlier keep their own ground.
+export type Site = {
+	id: string,
+	name: string,
+	kind: string,
+	at: Vector2,
+	half: number,
+	tier: number,
+	beacon: boolean?,
+	across: Vector2?,
+}
+W.WILD_SITES = {
+	{
+		id = "SunkenNave",
+		name = "The Sunken Nave",
+		kind = "nave",
+		at = V2(-110, -3006),
+		half = 150,
+		tier = 2,
+		beacon = true,
+	},
+	{ id = "WyvernRoost", name = "Wyvern Roost", kind = "roost", at = V2(1104, -2669), half = 110, tier = 3 },
+	{ id = "Sunwatch", name = "Sunwatch Tower", kind = "tower", at = V2(1061, -1221), half = 80, tier = 1 },
+	{
+		id = "FrontierWatch",
+		name = "Frontier Watch",
+		kind = "fort",
+		at = V2(1800, -150), -- 300 studs short of the eastern seal, so its arena stays in open land
+		half = 140,
+		tier = 2,
+		beacon = true,
+	},
+	{
+		id = "SilverrunBridge",
+		name = "Silverrun Bridge",
+		kind = "bridge",
+		at = V2(2685, -2160),
+		half = 70,
+		tier = 3,
+		across = V2(0.812, -0.584),
+	},
+	{ id = "LanternCaps", name = "Lantern Caps", kind = "fungal", at = V2(131, 2762), half = 130, tier = 1 },
+	{
+		id = "BarrowCamp",
+		name = "Barrow Camp",
+		kind = "barrow",
+		at = V2(-2008, 2219),
+		half = 150,
+		tier = 2,
+		beacon = true,
+	},
+	{ id = "PilgrimsRest", name = "Pilgrim's Rest", kind = "shrine", at = V2(-2104, 107), half = 80, tier = 1 },
+	{
+		id = "MosswaterBridge",
+		name = "Mosswater Bridge",
+		kind = "bridge",
+		at = V2(-3325, 1485),
+		half = 70,
+		tier = 3,
+		across = V2(0.874, -0.486),
+	},
+	{ id = "AshenOssuary", name = "Ashen Ossuary", kind = "fossil", at = V2(-1570, -1350), half = 120, tier = 2 },
+	{
+		id = "CinderScar",
+		name = "Cinder Scar",
+		kind = "scar",
+		at = V2(-2541, -1705),
+		half = 150,
+		tier = 3,
+		beacon = true,
+	},
+	{ id = "HollowrootGate", name = "Hollowroot Undercroft", kind = "gate", at = V2(1319, 2827), half = 100, tier = 2 },
+} :: { Site }
+do
+	local realmAt = #W.ZONES
+	for i, z in W.ZONES do
+		if string.sub(z.id, 1, 5) == "Realm" then
+			realmAt = i
+			break
+		end
+	end
+	for i, site in W.WILD_SITES do
+		local z = zone(site.id, site.name, "Overworld", site.at, site.half, -100, 1400, false)
+		table.insert(W.ZONES, realmAt + i - 1, z)
+	end
+end
+
+-- Zone tiers: how dangerous and how rewarding a place is. 0 = safe (the hub and the Dawn Meadow), 1 = the meadows,
+-- villages and the Wilds, 2 = underground and the far wild sites, 3 = the kingdoms. A zone not named here takes its
+-- layer's default. Combat (owner omivie) reads W.tierAt for enemy strength and loot tier.
+W.TIER_OF = {
+	Hub = 0,
+	DawnMeadow = 0,
+	RealmSolarian = 3,
+	RealmSylvana = 3,
+	RealmNoctis = 3,
+	RealmDraconic = 3,
+	Castle = 3,
+	Cinderhold = 3,
+	Solarian = 3,
+	Noctis = 3,
+	WorldTree = 3,
+} :: { [string]: number }
+for _, site in W.WILD_SITES do
+	W.TIER_OF[site.id] = site.tier
+end
+local LAYER_TIER: { [string]: number } = { Overworld = 1, Underground = 2 }
+
+-- The tier of the first zone holding `p` (the order ZoneDiscovery uses), or 1 outside every zone.
+function W.tierAt(p: Vector3): number
+	for _, z in W.ZONES do
+		if
+			p.X >= z.min.X
+			and p.X <= z.max.X
+			and p.Y >= z.min.Y
+			and p.Y <= z.max.Y
+			and p.Z >= z.min.Z
+			and p.Z <= z.max.Z
+		then
+			return W.TIER_OF[z.id] or if z.safe then 0 else LAYER_TIER[z.layer] or 1
+		end
+	end
+	return 1
+end
+
 -- Flat build pads (terrain flattened to the local ground at the centre plus `raise`, then blended out over `blend`
 -- studs) so the architecture builders find level ground. The castle stands on a plateau whose cliff face carries the
 -- Great Waterfall. Solarian comes before the castle so the castle's plateau wins where their blends meet; its terrace
@@ -326,5 +455,16 @@ W.WAYSTONES = {
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
+-- a waystone on the hub side of each beacon site, inside its zone but outside the event arena (WorldEventConfig
+-- ARENA_RADIUS), so arrivals gather there without landing in the boss's reach
+for _, site in W.WILD_SITES do
+	if site.beacon then
+		local toHub = -site.at.Unit
+		table.insert(
+			W.WAYSTONES,
+			{ id = site.id, label = site.name, at = site.at + toHub * site.half * 0.92, layer = "Overworld" }
+		)
+	end
+end
 
 return W

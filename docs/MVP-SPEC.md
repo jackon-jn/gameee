@@ -46,6 +46,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
+| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -793,3 +794,109 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Living world (2026-12-22, #85)
+
+The owner's answers to the "living world" brief. The reference was a co-op action-RPG trailer with dragons over a Gothic city, torch-lit vaults, fossil deserts, lava arenas and glowing drops; it sets the mood only, and every design is ours.
+- The kingdoms stay where they are, and the empty ring between the villages and the kingdoms gets destinations.
+- There is a world event every 20 minutes, at a different site each time.
+- Rewards are gold and existing items only, so no save key changes.
+
+Measured on Gameeee before the change: almost every destination (waystones, chests, runes, readables, portals) sat inside the central 1,850-stud square, and the ring from r 2,100 to 2,900 was empty.
+
+### Wild sites (data `WorldLayout.WILD_SITES`, built by `tools/world/MapBuilder/WorldSites.luau`)
+
+- Twelve sites, each centred on an open spot in open land, away from roads, rivers, ravines and other zones (measured in Gameeee):
+  - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft (north)
+  - Wyvern Roost: a crag the wyverns circle (north-east)
+  - Sunwatch Tower: a ruined watchtower beside the royal causeway, above the Sunder Gorge
+  - Frontier Watch: a walled fort 300 studs short of the eastern seal
+  - Silverrun Bridge and Mosswater Bridge: stone bridges with a gate arch at each end, over the two rivers
+  - Lantern Caps: giant golden fungi (south)
+  - Barrow Camp: standing stones round a hunters' fire, and a barrow mound (south-west)
+  - Pilgrim's Rest: a shrine south of the Pilgrim Road, its spire seen from it
+  - Ashen Ossuary: a half-buried ribcage beside the Cinderhold road
+  - Cinder Scar: a basalt arena cracked by glowing fissures, east of Cinderhold
+  - the Hollowroot Undercroft: a Gothic doorway set into the slope (south-east)
+- Each site is a zone, listed just before the realm zones. It wins over the realms and the Wilds, and the towns, landmarks and coasts keep their own ground. Its first visit is a Memory Book entry through ZoneDiscovery.
+- Four are beacon sites (Sunken Nave, Frontier Watch, Barrow Camp, Cinder Scar). Each holds a world-event arena, and a waystone on its hub side inside the zone but outside the arena.
+- `WorldSites` builds one Model per site in `Workspace.Map.OpenWorld.WildSites`:
+  - on the measured ground, facing the hub (a bridge faces along its span)
+  - with a silhouette cue that reads from the nearest road
+  - Atomic and SLIM, per MAP_STYLE_GUIDE
+  - lights are PointLights tagged `TorchFlicker`; the nave's sun shaft is a `GodRay` anchor
+  - foliage and micro props in a footprint move to `ServerStorage.WildSitesCleared` (with `ClearedFrom`), and only from areas whose `Owner` is `jackon-jn`
+- Spec (`WorldLayout.spec`) checks every site:
+  - in open land, outside the Dawn Meadow, inside the play square
+  - apart from every other site
+  - reading its own tier
+  - every bridge has a span direction
+  - every beacon site has its waystone inside the zone and more than `ARENA_RADIUS` + 10 from the centre, and its centre more than `ARENA_RADIUS` + 60 from locked land
+  - at least three beacons
+
+### Zone tiers (`WorldLayout.TIER_OF`, `WorldLayout.tierAt`)
+
+- 0: the hub and the Dawn Meadow (safe).
+- 1: the meadows, villages, the Wilds and anything outside every zone.
+- 2: underground and the far wild sites.
+- 3: the kingdoms and their landmarks.
+- A zone not named takes its layer's default (Overworld 1, Underground 2; a safe zone 0). `tierAt(position)` returns the tier of the first zone holding the position, in the order ZoneDiscovery uses.
+- Contract for Combat (owner omivie): Combat may scale enemy health, damage and drops by `tierAt` of the enemy's position. Nothing in this PR changes enemy numbers.
+
+### Sky life (client `Ecosystem/Ambient`, data `Ecosystem.AMBIENT.flyers`)
+
+- Nine circles of flyers over the kingdoms and the wild sites, some by day or by night only: wyverns, eagles and raven flocks, 26 flyers and 102 parts in all.
+- Built once on the client. Every 0.5 s only the circles within `skyRange` of the camera that match the time of day are drawn, nearest first, at most `skyMax` flyers; only a flyer whose drawn state changes is re-parented. The rest are unparented and cost nothing.
+- Nothing is replicated; the server knows nothing of them.
+
+### World event (server `WorldEvent` and `WorldEvent/Boss`, client `WorldEvent`, numbers in `WorldEventConfig`)
+
+- **When and where.** Once in every day/night cycle (`WorldClock.CYCLE`, 1,200 s), `START` seconds in, a beacon is lit at a beacon site. The site is `WorldEventConfig.siteFor` of whole cycles of server time, so servers agree at any moment and a new server does not always start at the same site.
+- **What clients see.**
+  - A toast with the time until the boss comes.
+  - The site on the minimap, unless the player tracks a spot of their own.
+  - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close.
+- **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
+  - Awake at once, it walks on the terrain and on the site's floors and low steps (through its walls). It chases the nearest living player inside `ARENA_RADIUS` of the site centre and walks back to it when the arena is empty.
+  - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
+  - It is tagged `MiniBoss` and `Enemy`, with `BossId` set to its mini-boss id (MemoryBook and the Journal count the kill) and the attribute `WorldEvent` = true.
+  - A plate over it shows its health and the time left. It leaves undefeated after `LIMIT` seconds.
+- **Taking part.**
+  - From the beacon on, once a second, each living player in open land gains a second of presence when they are within `ARENA_RADIUS` (flat) of the site and within `ARENA_HEIGHT` of the boss (or of the site's ground, before the boss stands), so waiting counts.
+  - A contributor is a player with `MIN_PRESENCE` seconds, or with credited damage of at least `MIN_DAMAGE_SHARE` of the boss's health. When the boss falls sooner than twice `MIN_PRESENCE` after standing, half the fight's length is enough (at least 5 s).
+  - Each contributor after the first adds `SCALE_PER` of the base health (up to `SCALE_CAP` contributors), keeping the share of health left.
+- **Reward.**
+  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet.
+  - `share` is their credited damage against the top contributor's. While Combat credits no damage, every contributor gets the floor (`FLOOR` of `GOLD`), raised by the site's tier.
+- **Contract for Combat (owner omivie).** Combat calls `WorldEvent.credit(player, damage)` for damage it deals to a model whose `WorldEvent` attribute is true.
+- **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
+- **Abuse.**
+  - A player standing in the arena without fighting gets the floor once they reach `MIN_PRESENCE`, the same as everyone until damage is credited. That is accepted: the boss still has to be beaten, and the floor is a fixed sum.
+  - Hovering high above the boss does not count (`ARENA_HEIGHT`).
+  - Only players in the server when the boss falls are paid.
+
+### Personal loot (server `Loot`, client `Loot`)
+
+- `Loot.drop(player, position, { gold?, items? })` pays the grant at once, so a crash or a leave loses nothing. It then fires `Loot.Show` (id, position, label, rarity) to that player alone. Their client draws a thin pillar and a turning gem (`GlowConfig.LOOT`) that no one else sees.
+- Collecting. After `SHOW_BEFORE_TAKE` seconds, once the owner's character is within `TAKE_RANGE`, their client sends `Loot.Take(id)` (6 per second at most). The server checks that the id names a drop of that player, that the character is alive, and that the root is within `TAKE_RANGE` + 4 of the drop. It then fires `Loot.Taken(id, true)`, and the client plays a chime and shows one toast with all the drop held.
+- A full wallet or stack. The grant is not paid. Taking it tries again: on success the client gets `Loot.Taken(id, true)`; otherwise it gets `Loot.Taken(id, false)` and says the bag is full, and the drop stays.
+- After `TTL` seconds a paid drop closes by itself (the toast still shows), and an unpaid one is tried again and kept.
+- Past `MAX_OPEN` shown drops, a paid grant shows no pillar. A player's drops go when they leave: paid ones were already paid.
+- Abuse: ids are made by the server, and the check rejects any id that is not the caller's own drop. A client cannot see or take another player's loot. It cannot be paid twice: a grant is paid once, and a drop is closed when taken. Distance is checked against the server's copy of the drop's position.
+
+### Placing and dressing the sites by hand (Studio)
+
+- **Moving a site.** Positions live in data, not in the place.
+  1. Change its `at` (and `half`) in `WorldLayout.WILD_SITES`.
+  2. Run `lune run test`; it checks open land, spacing, the beacon waystones and the arena edge.
+  3. In Edit mode, run `MapBuilder("WorldSites", "<id>")`, and for a beacon site also `MapBuilder("WorldWaystones", "<id>")`.
+
+  The event arena, the zone, the tier and the waystone all follow the data.
+- **Dressing.**
+  - Replace or add parts inside `Workspace.Map.OpenWorld.WildSites.<id>`, in an area with `Owner` = `jackon-jn`.
+  - Keep everything anchored, and give no part a script.
+  - Torches are PointLights tagged `TorchFlicker`, and light shafts are invisible anchor parts tagged `GodRay`. Molten cracks are Neon parts; add the `Lava` tag only on an invisible box over real lava.
+  - Re-running `WorldSites` for a site rebuilds its greybox and throws the dressing away, so dress only once the blockout has passed review.
+- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8 studs), and passes through taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) open ground, so the fight does not happen inside walls.
+- **Cleared foliage.** Foliage cleared from a footprint waits in `ServerStorage.WildSitesCleared`, where each model's `ClearedFrom` names its old folder. Put a model back by parenting it there again.
+- **StreamingEnabled.** The site Models stream whole (Atomic). The event column and the sky flyers are built on each client, so they show from anywhere without streaming.

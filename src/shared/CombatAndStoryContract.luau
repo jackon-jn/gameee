@@ -40,6 +40,9 @@ Contract.REMOTES = {
 	{ name = "Journal.Open", direction = "toServer", payload = {} },
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "Loot.Show", direction = "toClient", payload = { "string", "Vector3", "string", "string" } }, -- id, where, label, rarity (owner only)
+	{ name = "Loot.Take", direction = "toServer", payload = { "string" } }, -- id of one of the caller's own drops
+	{ name = "Loot.Taken", direction = "toClient", payload = { "string", "boolean" } }, -- id, paid (false: bag or wallet full)
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note

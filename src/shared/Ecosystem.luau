@@ -135,6 +135,18 @@ Eco.FACTION_COLOR = {
 Eco.PATROL_ROADS = { 1, 2, 3, 4, 5, 7, 8, 9 }
 
 -- Client ambience.
+export type Flyer = {
+	kind: string, -- "wyvern" | "eagle" | "raven"
+	centre: Vector2, -- world X, Z of the circle
+	radius: number,
+	altitude: number, -- world Y
+	omega: number, -- radians per second; negative circles the other way
+	span: number, -- wingspan in studs
+	count: number, -- flyers on this circle, spaced evenly
+	tint: Color3,
+	time: string?, -- "day" | "night"; nil = always
+}
+local EMBER_DARK = Color3.fromRGB(46, 34, 40)
 Eco.AMBIENT = {
 	birdFlocks = 3,
 	birdsPerFlock = 7,
@@ -145,10 +157,106 @@ Eco.AMBIENT = {
 	waterMargin = 45, -- fireflies hover this close to a lake rim or river bank
 	spinRange = 250, -- SpitRoast parts spin and ForgeSparks emit only this close to the camera
 	spitSpeed = 0.9, -- radians per second
-	-- one wyvern circling over the meadows between the spawn and the Golden World Tree, so it shows against the tree:
-	-- its orbit's centre sits this fraction of the way from the hub centre to the tree. Nearer than the tree itself,
-	-- because low graphics quality draws only a short way.
-	wyvern = { along = 0.4, radius = 300, altitude = 450, omega = 0.07, span = 120 },
+	-- sky life: every flyer circle, one or more per region, drawn only within skyRange of the camera (at most skyMax
+	-- flyers at once). The World Tree wyvern's centre is WorldLayout.POI.worldTree * 0.4: nearer than the tree, because
+	-- low graphics quality draws only a short way.
+	skyRange = 3000, -- flat studs from the camera to a circle's centre within which it is drawn
+	skyMax = 10,
+	flyers = {
+		{
+			kind = "wyvern",
+			centre = Vector2.new(920, 800),
+			radius = 300,
+			altitude = 450,
+			omega = 0.07,
+			span = 120,
+			count = 1,
+			tint = EMBER_DARK,
+		}, -- World Tree
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2200, -2200),
+			radius = 520,
+			altitude = 720,
+			omega = 0.06,
+			span = 140,
+			count = 2,
+			tint = EMBER_DARK,
+		}, -- Cinderhold
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2541, -1705),
+			radius = 260,
+			altitude = 330,
+			omega = -0.09,
+			span = 110,
+			count = 1,
+			tint = EMBER_DARK,
+		}, -- Cinder Scar
+		{
+			kind = "wyvern",
+			centre = Vector2.new(1104, -2669),
+			radius = 200,
+			altitude = 420,
+			omega = 0.1,
+			span = 90,
+			count = 3,
+			tint = Color3.fromRGB(58, 44, 40),
+		}, -- Wyvern Roost
+		{
+			kind = "eagle",
+			centre = Vector2.new(2150, -2150),
+			radius = 380,
+			altitude = 950,
+			omega = 0.08,
+			span = 40,
+			count = 2,
+			tint = Color3.fromRGB(226, 200, 130),
+			time = "day",
+		}, -- White Castle
+		{
+			kind = "raven",
+			centre = Vector2.new(-2900, 300),
+			radius = 180,
+			altitude = 320,
+			omega = 0.12,
+			span = 7,
+			count = 8,
+			tint = Color3.fromRGB(14, 14, 18),
+		}, -- Noctis
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2900, 300),
+			radius = 600,
+			altitude = 800,
+			omega = -0.05,
+			span = 160,
+			count = 1,
+			tint = Color3.fromRGB(34, 28, 48),
+			time = "night",
+		}, -- Noctis
+		{
+			kind = "eagle",
+			centre = Vector2.new(2700, 2400),
+			radius = 450,
+			altitude = 1500,
+			omega = 0.07,
+			span = 40,
+			count = 2,
+			tint = Color3.fromRGB(120, 92, 60),
+			time = "day",
+		}, -- Sylvana
+		{
+			kind = "raven",
+			centre = Vector2.new(-2008, 2219),
+			radius = 150,
+			altitude = 260,
+			omega = -0.14,
+			span = 7,
+			count = 6,
+			tint = Color3.fromRGB(18, 18, 22),
+		}, -- Barrow Camp
+	} :: { Flyer },
 }
 
 Eco.TAGS = {
