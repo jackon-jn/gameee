@@ -1,0 +1,55 @@
+--!strict
+-- No weapon in its owner or under the floor, in any stance or clip of any weapon, with the turns baked by
+-- scripts/guard_bake.luau. A failure after changing a clip, a hold or a weapon's outline means: bake again.
+local WeaponAnims = require(script.Parent.WeaponAnims)
+local WeaponGuard = require(script.Parent.WeaponGuard)
+
+local STEP = 1 / WeaponGuard.RATE
+local JUMP = 85 -- degrees a weapon may turn in the hand from one frame to the next
+
+local function degrees(turn: CFrame): number
+	local cos = (turn.RightVector.X + turn.UpVector.Y - turn.LookVector.Z - 1) / 2
+	return math.deg(math.acos(math.clamp(cos, -1, 1)))
+end
+
+return function()
+	for id, set in WeaponAnims.SETS do
+		local points = WeaponGuard.points(id)
+		if not points then
+			continue
+		end
+		for _, side in { 1, -1 } do
+			if (side == 1 and set.leftOnly) or (side == -1 and not set.leftWrist) then
+				continue
+			end
+			local function check(row: { number }, turn: CFrame, label: string)
+				local held, slide, blocks, floor = WeaponGuard.scene(id, set, row, side)
+				local at = CFrame.new(held.Position) * turn * held.Rotation * CFrame.new(0, slide, 0)
+				assert(
+					WeaponGuard.clear(at, points, blocks, floor),
+					`{id} {label}: the weapon is in its owner or the floor`
+				)
+			end
+			for move = 0, 1 do
+				for k = 0, 7 do
+					local row = WeaponAnims.holdRow(set.hold, move, k / 8)
+					check(row, WeaponGuard.planned(id, side, move, nil, 0, 0), if move == 1 then "run" else "idle")
+				end
+			end
+			for step, clip in set.combo do
+				local length = WeaponAnims.length(clip)
+				local last: CFrame? = nil
+				for i = 0, math.ceil(length / STEP) do
+					local label = string.format("clip %d at %.2f s", step, i * STEP)
+					local turn = WeaponGuard.planned(id, side, 0, step, i * STEP, 1)
+					check(WeaponAnims.sample(clip.keys, math.min(i * STEP, length)), turn, label)
+					assert(
+						not last or degrees(last:Inverse() * turn) < JUMP,
+						`{id} {label}: the weapon jumps in the hand`
+					)
+					last = turn
+				end
+			end
+		end
+	end
+end

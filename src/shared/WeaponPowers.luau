@@ -22,7 +22,7 @@ export type Passive = {
 }
 
 export type Burst = {
-	kind: string, -- "ring" | "wave" | "rain" | "chain" | "pull" | "sun"
+	kind: string, -- "ring" | "wave" | "rain" | "chain" | "pull" | "cuts"
 	name: string,
 	text: string,
 	every: number,
@@ -248,7 +248,7 @@ WeaponPowers.DATA = {
 			crit("Three Talons", 0.25, 1),
 			execute("Sunset", 0.35, 0.5),
 		},
-		burst = burst(10, "sun", "First Sunrise", 3, 20, "Three crows dive, then the first sun rises"),
+		burst = burst(10, "cuts", "Dawnbreaker", 3, 20, "Time stops, a web of cuts hangs in the air, then it breaks"),
 	},
 } :: { [string]: Powers }
 

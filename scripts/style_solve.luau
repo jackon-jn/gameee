@@ -22,6 +22,7 @@ local W = luau.load(fs.readFile("src/shared/WeaponAnims.luau"), {
 local DESIGN = luau.load(fs.readFile("scripts/style_design.luau"), { debugName = "style_design" })()
 local V = roblox.Vector3.new
 local deg, rad = math.deg, math.rad
+local REACH, FRONT = math.sqrt(2.5), 0.95 -- hand from shoulder, and how far in front of the body's middle it stays
 local ARM = deg(math.atan2(1.5, 0.5)) -- the hanging hand sits this far under the shoulder's outward line
 
 local function vec(t)
@@ -40,6 +41,12 @@ local function solve(side, body, hand, blade, edge, prev, wrist)
 		return V(t.X * side, t.Y, t.Z)
 	end
 	local h = into(hand)
+	for _ = 1, 4 do -- a hand that would end in the chest or the belly goes in front of it
+		local x, y, z = 1 + h.X * REACH, 0.5 + h.Y * REACH, h.Z * REACH
+		if math.abs(x) < 1.42 and math.abs(y) < 1.42 and z > -FRONT and z < 0.95 then
+			h = V(h.X, h.Y, -FRONT / REACH).Unit
+		end
+	end
 	local pitch = near(deg(math.atan2(-h.Z, -h.Y)), prev[1])
 	local out = ARM - deg(math.acos(math.clamp(h.X, -1, 1)))
 	local arm = roblox.CFrame.Angles(rad(pitch), 0, 0) * roblox.CFrame.Angles(0, 0, rad(out))

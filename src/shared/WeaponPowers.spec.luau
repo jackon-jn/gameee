@@ -3,7 +3,7 @@
 local WeaponPowers = require(script.Parent.WeaponPowers)
 local WeaponStyles = require(script.Parent.WeaponStyles)
 
-local BURSTS = { ring = true, wave = true, rain = true, chain = true, pull = true, sun = true }
+local BURSTS = { ring = true, wave = true, rain = true, chain = true, pull = true, cuts = true }
 
 return function()
 	local names = {}

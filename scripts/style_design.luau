@@ -66,7 +66,7 @@ return {
 		tempo = { 0.1, 0.17, 0.26 },
 		idle = {
 			hand = { 0.55, -0.85, -0.2 },
-			blade = { 0.3, -0.35, -0.88 },
+			blade = { 0.35, 0.22, -0.91 },
 			left = { 6, 14, 0 },
 			st = 14,
 			twist = -14,
@@ -74,13 +74,13 @@ return {
 		-- the blade flicked out to the side, the free arm back
 		ending = {
 			hand = { 0.85, -0.45, -0.1 },
-			blade = { 0.75, -0.45, -0.5 },
+			blade = { 0.82, -0.1, -0.55 },
 			left = { -28, 24, 0 },
 			st = 26,
 			twist = -26,
 			lean = 4,
 		},
-		run = { hand = { 0.4, -0.9, 0.25 }, blade = { 0.25, -0.35, 0.9 }, left = { 0, 8, 0 } },
+		run = { hand = { 0.4, -0.9, 0.25 }, blade = { 0.5, 0.12, 0.86 }, left = { 0, 8, 0 } },
 		swing = 10,
 		moves = {
 			down = move({ down }),
@@ -145,7 +145,7 @@ return {
 			st = 40,
 			lean = 20,
 		},
-		run = { hand = { 0.45, -0.85, 0.5 }, blade = { 0.3, -0.2, 0.93 }, left = { -35, 14, 0 }, lean = 8 },
+		run = { hand = { 0.45, -0.85, 0.5 }, blade = { 0.35, 0.1, 0.93 }, left = { -35, 14, 0 }, lean = 8 },
 		swing = 12,
 		moves = {
 			right = move({ cut(20, 105, -90) }, { step = 3 }),
@@ -218,7 +218,7 @@ return {
 
 	Axe = {
 		tempo = { 0.16, 0.18, 0.3 },
-		idle = { hand = { 0.55, -0.85, 0 }, blade = { 0.25, -0.3, -0.92 }, left = { 10, 16, 0 }, st = 20, twist = -16 },
+		idle = { hand = { 0.55, -0.85, 0 }, blade = { 0.35, 0.35, -0.87 }, left = { 10, 16, 0 }, st = 20, twist = -16 },
 		-- laid over the shoulder
 		ending = {
 			hand = { 0.35, -0.3, -0.75 },
@@ -285,7 +285,7 @@ return {
 	Warhammer = {
 		tempo = { 0.24, 0.2, 0.36 },
 		twoHand = -1.2,
-		idle = { hand = { 0.1, -0.85, -0.45 }, blade = { 0.5, -0.5, -0.7 }, st = 22, twist = -14, lean = 4 },
+		idle = { hand = { 0.1, -0.85, -0.45 }, blade = { 0.55, 0.5, -0.67 }, st = 22, twist = -14, lean = 4 },
 		-- the head rests on the ground in front
 		ending = { hand = { 0, -0.65, -0.75 }, blade = { 0.1, -0.75, -0.65 }, st = 30, lean = 14 },
 		run = { hand = { 0.1, -0.6, -0.8 }, blade = { 0.6, 0.6, 0.5 }, lean = 8 },
@@ -331,10 +331,10 @@ return {
 		tempo = { 0.11, 0.11, 0.28 },
 		twoHand = -0.45,
 		-- at the left hip as if in its scabbard: every combo starts as a draw
-		idle = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.35, -0.3, 0.88 }, st = -24, lean = 8, twist = 24 },
+		idle = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.4, 0, 0.91 }, st = -24, lean = 8, twist = 24 },
 		-- the flick that cleans the blade, before it goes back to the hip
-		ending = { hand = { 0.8, -0.5, -0.35 }, blade = { 0.65, -0.55, -0.5 }, st = 26, twist = -18 },
-		run = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.35, -0.2, 0.9 }, lean = 12, twist = 10 },
+		ending = { hand = { 0.8, -0.5, -0.35 }, blade = { 0.78, -0.15, -0.6 }, st = 26, twist = -18 },
+		run = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.4, 0.05, 0.91 }, lean = 12, twist = 10 },
 		swing = 0,
 		moves = {
 			draw = move({ cut(-14, -128, 112) }, { step = 5 }),
@@ -367,7 +367,7 @@ return {
 			st = 22,
 			twist = -52,
 		},
-		run = { hand = { 0.35, -0.9, 0.1 }, blade = { 0, -0.2, -1 }, leftHand = { -0.5, -0.85, 0.1 }, lean = 6 },
+		run = { hand = { 0.35, -0.9, 0.1 }, blade = { 0, -0.2, -1 }, leftHand = { -0.6, -0.55, -0.5 }, lean = 6 },
 		swing = 12,
 		moves = {
 			shot = move({ draw() }, { shape = "shot", step = -0.5 }),
@@ -402,10 +402,10 @@ return {
 	Greatsword = {
 		tempo = { 0.24, 0.2, 0.36 },
 		twoHand = -0.6,
-		idle = { hand = { 0.3, -0.85, -0.3 }, blade = { 0.6, -0.4, 0.65 }, st = 26, lean = 8, twist = -20 }, -- dragged low behind
+		idle = { hand = { 0.3, -0.85, -0.3 }, blade = { 0.6, -0.42, 0.65 }, st = 26, lean = 8, twist = -20 }, -- the tip rests on the ground: Shared.WeaponGuard lifts it to touch
 		-- up on the shoulder
 		ending = { hand = { 0.2, -0.3, -0.85 }, blade = { 0.35, 0.65, 0.65 }, st = 24, twist = 10, lean = -4 },
-		run = { hand = { 0.3, -0.85, -0.2 }, blade = { 0.5, -0.25, 0.82 }, lean = 14, twist = -10 },
+		run = { hand = { 0.3, -0.85, -0.2 }, blade = { 0.5, -0.42, 0.75 }, lean = 14, twist = -10 },
 		swing = 0,
 		moves = {
 			cleave = move({ cut(40, 135, -112, { body = 1.25, st = 34 }) }, { step = 4 }),

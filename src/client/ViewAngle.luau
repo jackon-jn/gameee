@@ -1,6 +1,8 @@
 --!strict
 -- The one place that widens or narrows the camera's view angle on top of the normal one. Code that sets
 -- camera.FieldOfView itself reads the normal angle from ViewAngle.base(), so it never keeps our extra degrees by mistake.
+local Players = game:GetService("Players")
+
 local ViewAngle = {}
 
 local added = 0
@@ -30,6 +32,15 @@ function ViewAngle.apply(degrees: number)
 	local base = ViewAngle.base()
 	camera.FieldOfView = base + degrees
 	added, written = degrees, camera.FieldOfView
+end
+
+-- The local player looks out of their own character's head.
+function ViewAngle.first(): boolean
+	local char = Players.LocalPlayer.Character
+	local head = char and char:FindFirstChild("Head")
+	return head ~= nil
+		and head:IsA("BasePart")
+		and (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude < 1.6
 end
 
 return ViewAngle

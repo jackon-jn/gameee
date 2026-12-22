@@ -1,6 +1,6 @@
 --!strict
--- The strokes of painted light the weapon effects are drawn with: slashes, stabs, bursts, crows and suns, each played on
--- a Sheet from a small pool made when a weapon is first held. Without the pool (see Sheets) every call does nothing.
+-- The strokes of painted light the weapon effects are drawn with: slashes, stabs and bursts, each played on a
+-- Sheet from a small pool made when a weapon is first held. Without the pool (see Sheets) every call does nothing.
 local RunService = game:GetService("RunService")
 
 local SlashPath = require(game:GetService("ReplicatedStorage").Shared.SlashPath)
@@ -8,6 +8,7 @@ local WeaponStyles = require(game:GetService("ReplicatedStorage").Shared.WeaponS
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local Sheets = require(script.Parent.Sheets)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
 
 local Strokes = {}
 
@@ -59,7 +60,8 @@ local POOL: { { [Sheets.Kind]: number } } = {
 	{ body = 8, stab = 6, rays = 4, strands = 4 },
 }
 
-local EXTRA: { [string]: { [string]: number } } = { samjogo = { crow = 3, sun = 1 } } -- shapes only one weapon has
+-- the legendary draws a web of cuts at once
+local EXTRA: { [string]: { [string]: number } } = { samjogo = { body = 10, stab = 20 } }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
 
@@ -156,8 +158,12 @@ local function play(id: string, kind: Sheets.Kind, delay: number, life: number, 
 	end
 end
 
+local EYES_REACH = 18 -- in first person, strokes this near the eyes are drawn thin
+local EYES_SHOWN = 0.4
+
 RunService.PreRender:Connect(function()
 	local now = os.clock()
+	local eyes = if ViewAngle.first() then workspace.CurrentCamera.CFrame.Position else nil
 	for i = #playing, 1, -1 do
 		local p = playing[i]
 		local t = now - p.born
@@ -167,7 +173,11 @@ RunService.PreRender:Connect(function()
 			table.remove(playing, i)
 		elseif t >= 0 then
 			-- 0 would drop the texture's soft edge
-			p.sheet.part.Transparency = math.max(p.step(p.sheet, t / p.life, t) or 0, 0.02)
+			local faded = math.max(p.step(p.sheet, t / p.life, t) or 0, 0.02)
+			if eyes and (p.sheet.part.Position - eyes).Magnitude < EYES_REACH then
+				faded = 1 - (1 - faded) * EYES_SHOWN
+			end
+			p.sheet.part.Transparency = faded
 		end
 	end
 end)
@@ -239,37 +249,6 @@ function Strokes.burst(id: string, at: Vector3, turn: CFrame?, radius: number, l
 		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
 		sheet.part.CFrame = frame * CFrame.Angles(0, 0, spin)
 		return math.clamp((k - 0.5) / 0.22, 0, 1) -- quick: half-faded streaks look grey
-	end)
-end
-
--- A crow of fire flying from `from` to `to`, `span` studs wide, beating its wings; it dives with its back to the camera.
-function Strokes.crow(id: string, from: Vector3, to: Vector3, span: number, life: number, delay: number)
-	local way = to - from
-	play(id, "crow", delay, life, function(sheet, k, t)
-		local at = from + way * (k ^ 1.4)
-		local eye = workspace.CurrentCamera.CFrame.Position - at
-		local dir = way.Unit
-		local side = dir:Cross(eye)
-		side = if side.Magnitude > 1e-3 then side.Unit else dir:Cross(Vector3.yAxis).Unit
-		Sheets.wings(sheet, math.sin(t * 17) * (1 - k * 0.6))
-		local open = math.min(k / 0.12, 1)
-		sheet.part.Size = Vector3.new(span * (0.4 + 0.6 * open), span * 0.95, span * 0.7)
-		-- +Y is the beak, +Z the back, turned up to the camera
-		sheet.part.CFrame = CFrame.fromMatrix(at, side, dir)
-		return math.clamp((k - 0.72) / 0.28, 0, 1)
-	end)
-end
-
--- A sun rising at `at` by `rise` studs, facing the camera.
-function Strokes.sun(id: string, at: Vector3, radius: number, rise: number, life: number, delay: number)
-	play(id, "sun", delay, life, function(sheet, k)
-		local out = 1 - (1 - math.min(k / 0.35, 1)) ^ 3
-		Sheets.disc(sheet, 0.25 + 0.75 * out)
-		local place = at + Vector3.new(0, rise * out, 0)
-		local camera = workspace.CurrentCamera.CFrame
-		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
-		sheet.part.CFrame = (camera.Rotation + place) * CFrame.Angles(0, 0, k * 0.5)
-		return math.clamp((k - 0.6) / 0.4, 0, 1)
 	end)
 end
 

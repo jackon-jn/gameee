@@ -32,6 +32,16 @@ A weapon stays in the hand for 3.2 s after the last blow (1.1 s when moving). Th
 
 Long shafts slide forward through the hands when their end would go through the body (`WeaponAnims.buttRoom`), and the left hand then holds the shaft further ahead.
 
+On the back the broad side lies flat against the body, high enough to stay off the ground, and moves aside when the head or a leg swings near.
+
+A weapon never enters the body or the ground. `Shared.WeaponGuard` turns it away while a clip plays, following turns baked ahead in `Shared.GuardTurns`. Run `lune run scripts/guard_bake` after any change to a clip, a hold or a model outline. The heaviest weapons drag on the ground while running, with dust and a scrape.
+
+A blow's step forward stops at weapon range from what is in front (`roomAhead` in `Combat`).
+
+## First person
+
+`Combat/FirstPerson.luau` keeps the weapon low on the right, and slashes near the eyes are drawn faint (`Strokes`).
+
 ## Sound
 
 `Combat/Voice.luau` gives each type its own layers: an airy swish, a ring for metal, a shimmer for magic, a deeper layer on the finisher, and soft cues for drawing and putting away. Ids are in `FireballFx/Kit.luau`, all from the Pro Sound Effects catalogue on Roblox. No sound, animation or model is taken from another game.
@@ -39,6 +49,8 @@ Long shafts slide forward through the hands when their end would go through the 
 ## Tier 10
 
 The model is plain on purpose. The show is light around the weapon only, never the player: a glowing skin, stars, dust and two ribbons that spiral the blade, with colours that shift between gold, rose, violet and blue (`legend` in `Combat/Look.luau`).
+
+Its power, Dawnbreaker, is staged like an anime finishing blow: the world goes grey, cuts hang in the air, one frame of black and white, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
 
 ## Weapons
 
@@ -66,10 +78,10 @@ The model is plain on purpose. The show is light around the weapon only, never t
 | Heaven's Cave Tachi (`cave`) | Sword | 8 | rise, cross, lunge, spinRise, leap | Morning Light, Mirror Glare | The Cave Opens (9, ring) |
 | Haetae Guardians (`hfist`) | Gauntlets | 8 | jab, straight, hookLeft, upper, barrage, backfist, quake | Guardian Hide, Fire Eater | Twin Guardian Roar (12, ring) |
 | Surtr's Twilight (`surtr`) | Sword | 9 | over, cross, spin, lunge, storm, flip | Muspel Fire, End of Days, Second Dusk | Twilight of Fire (8, wave) |
-| Samjogo, Crow of the First Sun (`samjogo`) | Sword | 10 | rise, back, flurry, eclipse, skyfall | Sun Core, Three Talons, Sunset | First Sunrise (10, sun) |
+| Samjogo, Crow of the First Sun (`samjogo`) | Sword | 10 | rise, back, flurry, eclipse, skyfall | Sun Core, Three Talons, Sunset | Dawnbreaker (10, cuts) |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 
 ## Checked
 
-Filmed in a local copy of the place, one or more weapons of all 12 types: combos against a dummy and the put-away pose from behind (8 types also idle from the front). No script errors. Not checked: phone, gamepad, how other players see it, and the sound mix by ear (volumes were set from measured loudness).
+Filmed in a local copy of the place, one or more weapons of all 12 types: combos against a dummy and the put-away pose from behind (8 types also idle from the front). No script errors, 60 fps. Weapon against body and ground, measured frame by frame in play: none in attacks (17 weapons), none while putting away and drawing (15), and one frame while running (19; the katana touches a leg as it fades). Bow, book and gauntlets were not measured; two swords only in part. Not checked: phone, gamepad, how other players see it, and the sound mix by ear.

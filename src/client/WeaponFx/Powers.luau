@@ -2,9 +2,6 @@
 -- What the powers of the recipe-tree weapons look like (Shared.WeaponPowers): the burst that goes off every few hits,
 -- its bolts and links, the finisher of a legendary, and the moment a weapon is first drawn. Painted strokes when they
 -- are ready, plain rings of light when not. Timings match Server.Systems.Combat.Powers.
-local GuiService = game:GetService("GuiService")
-local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -12,6 +9,8 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+local Feel = require(script.Parent.Parent.Feel)
+local Cinema = require(script.Parent.Cinema)
 local Strokes = require(script.Parent.Strokes)
 
 local Powers = {}
@@ -22,7 +21,7 @@ local rad = math.rad
 
 local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
-local SUN_RISE = 0.9 -- seconds until the sun strikes
+local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
 local LEGEND = "samjogo"
 
 -- A circle lying on the ground whose first side is `look`.
@@ -30,28 +29,6 @@ local function flat(center: Vector3, look: Vector3): CFrame
 	local ahead = Vector3.new(look.X, 0, look.Z)
 	ahead = if ahead.Magnitude > 1e-3 then ahead.Unit else Vector3.zAxis
 	return CFrame.fromMatrix(center, ahead, -ahead:Cross(Vector3.yAxis), Vector3.yAxis)
-end
-
--- The whole screen glows for a blink; only for the one who struck, and softer than a white-out.
-local function screenFlash(char: Model, color: Color3, strength: number)
-	if char ~= Players.LocalPlayer.Character or GuiService.ReducedMotionEnabled then
-		return
-	end
-	local flash = Instance.new("ColorCorrectionEffect")
-	flash.Name = "WeaponFlash"
-	flash.Brightness = 0.22 * strength
-	flash.Contrast = 0.3 * strength
-	flash.TintColor = Color3.new(1, 1, 1):Lerp(color, 0.35)
-	flash.Parent = Lighting
-	local fade = TweenService:Create(
-		flash,
-		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Brightness = 0, Contrast = 0, TintColor = Color3.new(1, 1, 1) }
-	)
-	fade.Completed:Once(function()
-		flash:Destroy()
-	end)
-	fade:Play()
 end
 
 -- A ring of `radius` running out along the ground.
@@ -238,16 +215,60 @@ function SHOW.pull(id, power, at, look, scale)
 	groundRing(id, center, look, power.radius * 0.7, scale, PULL_TIME)
 end
 
--- Three crows dive (each a "Bolt"), then the first sun comes up over the field and its light runs out.
-function SHOW.sun(id, power, at, look, scale)
+-- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
+-- them land as "Bolt"). Then they all break at once.
+local CUTS = 13
+function SHOW.cuts(id, power, at, look, scale)
 	local style = WeaponStyles.DATA[id]
-	SHOW.rain(id, power, at, look, scale)
-	Strokes.sun(id, at + look * 12 + Vector3.new(0, 2, 0), 7, 11, 1.9, 0.35)
-	groundRing(id, at, look, power.radius, scale, SUN_RISE)
-	burst(id, at + look * 4, nil, 9, 0.5, SUN_RISE)
-	task.delay(SUN_RISE, function()
-		Kit.flash(at + Vector3.new(0, 6, 0), style.glow, 24)
-		Kit.burst(EMBER, CFrame.new(at + look * 12 + Vector3.new(0, 11, 0)), style.glow, 1.6, amount(40, scale))
+	local side = look:Cross(Vector3.yAxis)
+	local center = at + look * 9 + Vector3.new(0, 1.5, 0)
+	local dice = Random.new()
+	for i = 1, CUTS do
+		local start = 0.12 + (i / CUTS) ^ 0.7 * 0.55 -- they come faster and faster
+		local lean = i * 2.4 -- the golden turn: no two cuts lie alike
+		local along = (
+			side * math.cos(lean)
+			+ Vector3.yAxis * math.sin(lean) * 0.55
+			+ look * dice:NextNumber(-0.5, 0.5)
+		).Unit
+		local long = dice:NextNumber(24, 40)
+		local through = center
+			+ side * dice:NextNumber(-5, 5)
+			+ look * dice:NextNumber(-3, 7)
+			+ Vector3.new(0, dice:NextNumber(-1, 4), 0)
+		stab(
+			id,
+			through - along * long / 2,
+			along,
+			long,
+			dice:NextNumber(0.7, 1.5),
+			0.06,
+			CUTS_BREAK + 0.12 - start,
+			start
+		)
+	end
+	groundRing(id, at, look, power.radius, scale, CUTS_BREAK)
+	burst(id, center, nil, 10, 0.4, CUTS_BREAK)
+	-- the last cut: one clean crescent across everything
+	local frame = flat(at + look * 4, look) * CFrame.Angles(rad(28), 0, 0) * CFrame.Angles(0, rad(-40), 0)
+	for i = 0, 1 do
+		arc(id, "body", function()
+			return frame
+		end, {
+			radius = 15 - i * 2,
+			sweep = rad(165),
+			width = 0.34 - i * 0.12,
+			head = 0.09,
+			life = 0.6,
+			delay = CUTS_BREAK - 0.03 + i * 0.05,
+			fly = look * 30,
+			grow = 0.35,
+		})
+	end
+	task.delay(CUTS_BREAK, function()
+		Kit.flash(center, style.glow, 26)
+		Kit.burst(EMBER, CFrame.new(center), style.glow, 1.5, amount(40, scale))
+		Feel.shake(0.7, at, 70)
 	end)
 end
 
@@ -263,7 +284,11 @@ local function bolt(id: string, at: Vector3, index: number, scale: number)
 		TweenService:Create(trail, TweenInfo.new(0.1), { Position = at }):Play()
 		task.delay(0.12, Kit.dropTrail, trail)
 	elseif id == LEGEND then
-		Strokes.crow(id, from + Vector3.new(0, 4, 0), at, 9, 0.5, 0)
+		-- a great cross cut where the foe stands
+		for side = -1, 1, 2 do
+			local along = Vector3.new(math.cos(turn), 1.1 * side, math.sin(turn)).Unit
+			stab(id, at - along * 13, along, 26, 2.4, 0.06, 0.34, if side == 1 then 0.05 else 0)
+		end
 	else
 		stab(id, from, way.Unit, way.Magnitude, 1.6 + band * 0.5, 0.07, 0.34, 0)
 	end
@@ -304,21 +329,48 @@ function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Ve
 		SHOW[data.burst.kind](id, data.burst, a, if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis, scale)
 		local band = WeaponStyles.band(WeaponStyles.DATA[id].tier)
 		if band == 4 then
-			local strike = if data.burst.kind == "sun" then SUN_RISE else 0
-			task.delay(strike, screenFlash, caster, WeaponStyles.DATA[id].glow, 1)
+			if data.burst.kind == "cuts" then
+				Cinema.hush(caster, CUTS_BREAK)
+				Cinema.lens(caster, 9, CUTS_BREAK, 13)
+				task.delay(CUTS_BREAK, function()
+					Cinema.impact(caster)
+					Cinema.lines(caster, WeaponStyles.DATA[id].glow, 0.45)
+				end)
+			else
+				Cinema.flash(caster, WeaponStyles.DATA[id].glow, 1)
+			end
 		end
 	end
 end
 
--- The last blow of a legendary's combo: a crow of fire leaves the blade.
+-- The last blow of a legendary's combo: a tall crescent leaves the blade, and the cuts nobody saw follow it.
 function Powers.finisher(char: Model, root: BasePart, id: string, scale: number)
 	if id ~= LEGEND then
 		return
 	end
 	local style = WeaponStyles.DATA[id]
 	local look = root.CFrame.LookVector
-	local from = root.Position + look * 2 + Vector3.new(0, 1, 0)
-	Strokes.crow(id, from, from + look * 24 + Vector3.new(0, 5, 0), 12, 0.75, 0.06)
+	local side = root.CFrame.RightVector
+	local from = root.Position + look * 4 + Vector3.new(0, 1, 0)
+	local frame = flat(from, look) * CFrame.Angles(rad(62), 0, 0) * CFrame.Angles(0, rad(-35), 0)
+	arc(id, "body", function()
+		return frame
+	end, {
+		radius = 11,
+		sweep = rad(150),
+		width = 0.36,
+		head = 0.08,
+		life = 0.55,
+		delay = 0.04,
+		fly = look * 42,
+		grow = 0.3,
+	})
+	for i = 1, 5 do
+		local lean = i * 2.4
+		local along = (side * math.cos(lean) + Vector3.yAxis * math.sin(lean) * 0.7 + look * 0.25).Unit
+		local through = from + look * (5 + i * 1.5)
+		stab(id, through - along * 9, along, 18, 1, 0.05, 0.3, 0.14 + i * 0.035)
+	end
 	Kit.shoot(
 		EMBER,
 		CFrame.lookAt(from, from + look) * CFrame.Angles(-math.pi / 2, 0, 0),
@@ -327,7 +379,11 @@ function Powers.finisher(char: Model, root: BasePart, id: string, scale: number)
 		25,
 		55
 	)
-	task.delay(0.06, screenFlash, char, style.glow, 0.6)
+	task.delay(0.05, function()
+		Cinema.impact(char)
+		Cinema.lines(char, style.glow, 0.35)
+		Cinema.lens(char, 0, 0.01, 8)
+	end)
 end
 
 local REVEAL_WAIT = 3 -- seconds the painted strokes may take before the reveal goes on without them
@@ -363,8 +419,15 @@ function Powers.reveal(char: Model, id: string, scale: number)
 		Kit.flash(root.Position, style.glow, 10 + band * 3)
 		Kit.burst(EMBER, CFrame.new(root.Position), style.glow, 1, amount(8 * band, scale))
 		if id == LEGEND then
-			Strokes.sun(id, root.Position + root.CFrame.LookVector * 10 + Vector3.new(0, 1, 0), 6, 9, 2.2, 0.3)
-			Strokes.crow(id, root.Position, top + Vector3.new(0, 16, 0), 10, 1, 0.35)
+			-- one cut from the ground to the sky, and the field answers
+			local foot = root.Position - Vector3.new(0, 3, 0) + root.CFrame.LookVector * 3
+			stab(id, foot, Vector3.yAxis, 42, 3.4, 0.12, 0.7, 0.45)
+			stab(id, foot, Vector3.yAxis, 30, 1.4, 0.1, 0.9, 0.5)
+			groundRing(id, root.Position, root.CFrame.LookVector, 14, scale, 0.5)
+			task.delay(0.5, function()
+				Cinema.lines(char, style.glow, 0.4)
+				Cinema.lens(char, 0, 0.01, 7)
+			end)
 		end
 	end)
 end

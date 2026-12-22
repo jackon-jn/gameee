@@ -19,7 +19,7 @@ local BOLT_GAP = 0.11 -- seconds between the strikes of a rain or a chain
 local BOLT_RADIUS = 4
 local PULL_TIME = 0.35 -- seconds of dragging before the crush
 local PULL_SPEED = 45 -- the fastest drag, studs/s
-local SUN_RISE = 0.9 -- seconds from the first crow to the sun
+local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they all break
 local TICK = 0.5 -- seconds between ticks of a burn, bleed or venom
 
 type Effect = { ends: number, damage: number?, marks: number?, speed: number? }
@@ -236,11 +236,11 @@ function BURSTS.pull(character, root, burst, hit)
 	task.delay(PULL_TIME, ringAt, character, center, burst.radius, hit, 0)
 end
 
-function BURSTS.sun(character, root, burst, hit)
+function BURSTS.cuts(character, root, burst, hit)
 	bolts(character, root, 3, burst.radius, function(target)
 		hit(target, nil, nil, 0.25)
 	end)
-	task.delay(SUN_RISE, function()
+	task.delay(CUTS_BREAK, function()
 		if root.Parent then
 			ringAt(character, root.Position, burst.radius, hit, 60)
 		end

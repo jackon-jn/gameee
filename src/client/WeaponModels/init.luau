@@ -31,6 +31,12 @@ local function read(id: string): (Vector3?, Vector3?, string?)
 	return head.low, head.size, table.concat(data)
 end
 
+-- Studs from the middle of the model to its front face, crossguard and gems included.
+function WeaponModels.half(id: string): number?
+	local module = script:FindFirstChild(id)
+	return if module and module:IsA("ModuleScript") then (require :: any)(module).size.Z / 2 else nil
+end
+
 local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, EditableMesh)
 	local points, faces = buffer.readu16(bytes, 0), buffer.readu16(bytes, 2)
 	local mesh = AssetService:CreateEditableMesh()

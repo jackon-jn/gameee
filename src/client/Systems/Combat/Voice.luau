@@ -53,19 +53,11 @@ local ELEMENT: { [string]: Element } = {
 }
 local LOUD = { 0.25, 0.4, 0.55, 0.75 } -- the element, by tier band
 local LEGEND = "samjogo"
-local LEGEND_GAP = 9 -- seconds between two plays of the long sunrise music
-local sunrise = -math.huge
+local CUTS_BREAK = 0.9 -- seconds until the hanging cuts of its power break (server: CUTS_BREAK)
 
 local function voiceOf(id: string): (Body, Element, number)
 	local style = WeaponStyles.DATA[id]
 	return BODY[style.kind] or BLADE, ELEMENT[style.pattern], WeaponStyles.band(style.tier)
-end
-
-local function music(at: Vector3, volume: number)
-	if os.clock() - sunrise > LEGEND_GAP then
-		sunrise = os.clock()
-		Kit.play("legend", at, { volume = volume })
-	end
 end
 
 -- One attack: every stroke of its clip is heard when that blade moves; the last stroke of a heavy one is the loud one.
@@ -87,15 +79,17 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 			if body.extra and (last or i == 1) then
 				Kit.play(body.extra, root, { volume = volume * (if last then 1 else 0.55), pitch = pitch })
 			end
-			if last and band >= 2 then
+			if last and band >= 2 and id ~= LEGEND then
 				Kit.play("shine_pass", root, { volume = 0.25 * band * volume, pitch = pitch })
 			end
 			if last and band >= 3 then
 				Kit.play("bass_boom", root, { volume = 0.12 * band * volume, pitch = 1.1 })
 			end
 			if last and id == LEGEND then
-				Kit.play("crow", root, { volume = volume })
-				Kit.play("fire_sheet", root, { volume = 0.6 * volume, pitch = 1.2 })
+				-- air, steel, then the weight: nothing that sings
+				Kit.play("whoosh_heavy", root, { volume = volume, pitch = 0.8 })
+				Kit.play("thin_swish", root, { volume = 0.8 * volume, pitch = 0.9 })
+				task.delay(0.1, Kit.play, "hit_heavy", root, { volume = 0.6 * volume, pitch = 0.75 })
 			end
 		end)
 	end
@@ -118,22 +112,29 @@ function Voice.power(id: string, kind: string, at: Vector3)
 	local _, element, band = voiceOf(id)
 	if kind ~= "Burst" then
 		Kit.play(element.hit, at, { volume = 0.35 + band * 0.08, pitch = 1.15 })
-		if id == LEGEND and kind == "Bolt" then
-			Kit.play("crow", at, { volume = 0.7, pitch = 1.1 })
+		if id == LEGEND then
+			Kit.play("steel_hit", at, { volume = 0.9, pitch = 0.85 })
 		end
+		return
+	end
+	if id == LEGEND then
+		-- the sword is drawn, the cuts whisper past, a breath of silence, then all of them land at once
+		Kit.play("draw", at, { volume = 1, pitch = 0.9 })
+		for i = 1, 6 do
+			task.delay(0.1 + 0.085 * i, Kit.play, "thin_swish", at, { volume = 0.5 + 0.06 * i, pitch = 1 + 0.05 * i })
+		end
+		task.delay(CUTS_BREAK, function()
+			Kit.play("steel_hit", at, { volume = 1.2, pitch = 0.7 })
+			Kit.play("hit_heavy", at, { volume = 1.1, pitch = 0.7 })
+			Kit.play("bass_boom", at, { volume = 0.9, pitch = 0.85 })
+			Kit.play("fire_explosion_big", at, { volume = 0.5, pitch = 0.85 })
+		end)
 		return
 	end
 	Kit.play(element.burst, at, { volume = 0.6 + band * 0.1 })
 	Kit.play("bass_boom", at, { volume = 0.3 + band * 0.12, pitch = 1.15 - band * 0.06 })
 	if WeaponPowers.DATA[id].burst.heal then
 		Kit.play("sparkle", at)
-	end
-	if id == LEGEND then
-		music(at, 1)
-		task.delay(0.9, function() -- the sun is up (SUN_RISE on the server)
-			Kit.play("fire_explosion_big", at, { volume = 0.8 })
-			Kit.play("gong", at, { volume = 0.8, pitch = 0.85 })
-		end)
 	end
 end
 
@@ -146,20 +147,25 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 	end
 	local caster = style.kind == "Staff" or style.kind == "Book"
 	Kit.play(if caster then "glow" else "draw", root, { volume = 0.7 })
-	Kit.play("glow", root, { volume = 0.5, pitch = 1.3 })
+	if id ~= LEGEND then
+		Kit.play("glow", root, { volume = 0.5, pitch = 1.3 })
+	end
 end
 
 -- The weapon is drawn for the first time.
 function Voice.reveal(id: string, at: Vector3)
 	local _, element, band = voiceOf(id)
+	if id == LEGEND then
+		Kit.play("draw", at, { volume = 1.2, pitch = 0.8 })
+		task.delay(0.5, Kit.play, "whoosh_heavy", at, { pitch = 0.7 })
+		task.delay(0.5, Kit.play, "bass_boom", at, { volume = 0.8, pitch = 0.9 })
+		return
+	end
 	Kit.play("charge_up", at, { volume = 0.25 + band * 0.06, pitch = 1.3 - band * 0.08 })
 	Kit.play("glow", at)
 	Kit.play("draw", at)
 	if band >= 2 then
 		Kit.play(element.burst, at, { volume = 0.2 + band * 0.1 })
-	end
-	if id == LEGEND then
-		music(at, 0.8)
 	end
 end
 

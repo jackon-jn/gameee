@@ -15,6 +15,7 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -22,8 +23,11 @@ local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local CombatHud = require(script.Parent.CombatHud)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local WeaponFx = require(script.Parent.Parent.WeaponFx)
+local WeaponModels = require(script.Parent.Parent.WeaponModels)
 
+local FirstPerson = require(script.FirstPerson)
 local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
 local Voice = require(script.Voice)
@@ -98,6 +102,15 @@ type CharState = {
 	shown: number, -- 0..1, how solid it is
 	slide: number, -- studs a long shaft slides forward through the hands so its end stays out of the body
 	left: number, -- studs along the shaft from the right hand to the left
+	step: number?, -- which clip of the combo plays (nil: the skill, or none)
+	clipW: number, -- 0..1, how much of the pose is that clip
+	turn: CFrame, -- how WeaponGuard turned the weapon in the hand last frame, and the left one
+	turnLeft: CFrame,
+	ground: { at: Vector3, normal: Vector3 }?, -- the floor under the blade's end, eased
+	way: Vector2, -- how far the weapon on the back gives way to the head and legs
+	wayLeft: Vector2,
+	scraped: number, -- os.clock() of the last scrape heard
+	dragged: number, -- os.clock() of the last dust a dragged blade threw up
 }
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -140,6 +153,13 @@ local function stateOf(char: Model): CharState
 			shown = 1,
 			slide = 0,
 			left = 0,
+			clipW = 0,
+			turn = CFrame.new(),
+			turnLeft = CFrame.new(),
+			dragged = 0,
+			way = Vector2.zero,
+			wayLeft = Vector2.zero,
+			scraped = 0,
 		}
 		states[char] = s
 	end
@@ -263,6 +283,18 @@ local DUST: Kit.Spec = {
 	brightness = 1,
 	tint = Color3.fromRGB(214, 200, 176),
 	alpha = { 0.55, 1 },
+}
+local DRAG_DUST: Kit.Spec = {
+	texture = T.smoke,
+	size = { 0.5, 1.6 },
+	life = { 0.3, 0.6 },
+	speed = { 2, 6 },
+	spread = 35,
+	drag = 3,
+	emission = 0,
+	brightness = 1,
+	tint = Color3.fromRGB(214, 200, 176),
+	alpha = { 0.65, 1 },
 }
 local MOTES: Kit.Spec = {
 	texture = T.dot,
@@ -603,6 +635,7 @@ local function startClip(char: Model, name: string, step: number)
 	elseif set then
 		s.from = if s.clip then s.last else nil -- cut short: the new clip starts from there
 		s.clip = if step == 0 then set.skill else set.combo[step]
+		s.step = if step == 0 then nil else step
 		s.t = 0
 		s.used = os.clock()
 	end
@@ -722,6 +755,11 @@ local function blend(joint: Motor6D, pose: CFrame, w: number)
 	joint.Transform = joint.Transform:Lerp(toTransform(joint.C0, pose), w)
 end
 
+-- A limb in Torso space, or the torso in root space, as posed this frame.
+local function inTorso(joint: Motor6D): CFrame
+	return joint.C0 * joint.Transform * joint.C1:Inverse()
+end
+
 -- The tome floats by the right shoulder with a slow bob and drifts in front of the chest while a clip plays.
 -- The grip weld hangs off the right arm, so undo the arm's pose to place it in Torso space.
 local TOME_REST = Vector3.new(1.7, 0.5, -0.5)
@@ -732,23 +770,24 @@ local function floatTome(s: CharState, tool: Tool, grip: Weld, shoulder: Motor6D
 	local goal = CFrame.new(spot) * CFrame.Angles(math.rad(-25 + 35 * clipW), math.rad(-20 * (1 - clipW)), 0)
 	local rest = if s.rest then s.rest:Lerp(goal, 1 - math.exp(-14 * dt)) else goal
 	s.rest = rest
-	local armInTorso = shoulder.C0 * shoulder.Transform * shoulder.C1:Inverse()
-	grip.C0 = armInTorso:Inverse() * rest * tool.Grip
+	grip.C0 = inTorso(shoulder):Inverse() * rest * tool.Grip
 end
 
 -- Putting a weapon away: some seconds after the last blow the arms drop back into the stride and the weapon dissolves
 -- out of the hand, forms again on the back in a line of sparkles, hangs there a while and fades. A click has it back in
 -- the hand at once. Only looks: the server knows nothing of it.
+-- `handsBusy` (climbing, swimming, crawling) puts it away at once.
 local STAND_WAIT, WALK_WAIT = 3.2, 1.1 -- seconds armed after the last clip, standing or moving
 local BACK_TIME = 5 -- seconds it hangs on the back before it fades
-local function stow(s: CharState, set: WeaponAnims.Set, moving: boolean, dt: number)
+local function stow(s: CharState, set: WeaponAnims.Set, moving: boolean, handsBusy: boolean, dt: number)
 	if s.clip then
 		s.used = os.clock()
 	end
 	local worn = set.wrist ~= nil -- gauntlets stay on; only the guard drops
 	local since = os.clock() - s.used
-	local away = since > (if moving or s.out < 1 then WALK_WAIT else STAND_WAIT)
-	s.out = math.clamp(s.out + (if away then -dt / 0.4 else dt / 0.07), 0, 1)
+	local away = handsBusy or since > (if moving or s.out < 1 or s.shown < 1 then WALK_WAIT else STAND_WAIT)
+	local lower = away and (worn or s.onBack) -- the arms drop once the weapon has left the hand, so it never sweeps the body
+	s.out = math.clamp(s.out + (if lower then -dt / 0.4 else dt / 0.07), 0, 1)
 	if worn then
 		return
 	end
@@ -769,24 +808,24 @@ local function stow(s: CharState, set: WeaponAnims.Set, moving: boolean, dt: num
 	s.shown = if goal == 1 then math.min(s.shown + dt * speed, 1) else math.max(s.shown - dt * speed, 0)
 end
 
--- Long shafts slide through the hands (Combat.pose).
-local BUTT: { [string]: number } = { Spear = 3.65, Staff = 3.75, Scythe = 3.45, Warhammer = 3.25, Axe = 3.05 } -- studs of shaft behind the hand
-local BUTT_LEFT = 0.25 -- at least this much stays behind the last hand
 local LEFT_AHEAD = 1 -- studs in front of the body's middle where the left hand can hold a shaft
 
 -- Where a weapon hangs in Torso space (+Y of the handle is the blade): hilts over the right shoulder, long shafts head
 -- up, a pair crossed at the small of the back.
 local HEAD_UP: { [string]: number } = { Spear = 0.3, Staff = 0.3, Scythe = 1.4, Warhammer = 1.8, Axe = 1.6 }
-local function mountOf(kind: string, reach: number, side: number): CFrame
+-- `half` is half of the weapon's thickness: it rests on the back, neither in it nor floating behind it.
+-- `butt` is how much of it lies behind the grip: long ones hang high enough to stay off the ground.
+local function mountOf(kind: string, reach: number, side: number, half: number, butt: number): CFrame
+	local out = 0.54 + half
 	local flat = Vector3.new(0, 0, 1) -- the broad side lies on the back
 	local function hang(at: Vector3, blade: Vector3): CFrame
 		local up = blade.Unit
-		return CFrame.fromMatrix(at, flat, up, flat:Cross(up))
+		return CFrame.fromMatrix(at, up:Cross(flat), up, flat)
 	end
 	if kind == "Daggers" then
-		return hang(Vector3.new(0.95 * side, -0.35, 0.62 + 0.12 * side), Vector3.new(-side, -0.45, 0))
+		return hang(Vector3.new(0.95 * side, -0.35, out + half * (1 + side)), Vector3.new(-side, -0.45, 0))
 	elseif kind == "Bow" then
-		return hang(Vector3.new(0, 0.1, 0.75), Vector3.new(-0.7, -0.7, 0))
+		return hang(Vector3.new(0, 0.1, out), Vector3.new(-0.7, -0.7, 0))
 	end
 	local along = HEAD_UP[kind]
 	local steep = math.acos(math.clamp(3.3 / math.max(reach, 0.1), 0.45, 0.82))
@@ -794,30 +833,68 @@ local function mountOf(kind: string, reach: number, side: number): CFrame
 	if along then
 		blade = Vector3.new(math.sin(0.6), math.cos(0.6), 0)
 	end
-	return hang(Vector3.new(0, 0.15, 0.72) - blade * (along or reach * 0.42), blade)
+	local down = if along then math.min(along, 3.3 - butt) else math.max(reach * 0.42, reach - 3.6)
+	return hang(Vector3.new(0, 0.15, out) - blade * down, blade)
+end
+
+-- What a weapon and its hands must stay out of, but for the arms (Torso space).
+local function blocksOf(rig: Rig): { WeaponGuard.Block }
+	local blocks = WeaponGuard.body()
+	blocks[2].cf = inTorso(rig.neck)
+	table.insert(blocks, WeaponGuard.leg(inTorso(rig.LeftHip)))
+	table.insert(blocks, WeaponGuard.leg(inTorso(rig.RightHip)))
+	return blocks
+end
+
+-- A weapon on the back gives way to the head and to legs that swing back: it moves off the back or its lower end tips
+-- out, at once, and settles again slowly. `way` is how far (studs) and how much (degrees), kept from frame to frame.
+local TOP = CFrame.new(0, 1, 0.5)
+local function giveWay(way: Vector2, at: CFrame, id: string, blocks: { WeaponGuard.Block }, half: number, dt: number)
+	local points = WeaponGuard.points(id)
+	if not points then
+		return at, way
+	end
+	local upper = { blocks[1], blocks[2] }
+	local off, tip = way.X * math.exp(-3 * dt), way.Y * math.exp(-3 * dt)
+	local cf = at
+	for _ = 1, 40 do
+		cf = CFrame.new(0, 0, off) * TOP * CFrame.Angles(math.rad(-tip), 0, 0) * TOP:Inverse() * at
+		if not WeaponGuard.clear(cf, points, upper, nil, half) then
+			off += 0.04
+		elseif not WeaponGuard.clear(cf, points, blocks, nil, half) then
+			tip += 2
+		else
+			break
+		end
+	end
+	return cf, Vector2.new(off, tip)
 end
 
 -- Hangs a weapon that is off the hand: the grip welds hang off the arms, so undo the arms' poses first.
 local TOME_BACK = CFrame.new(1.5, 0.1, 1.1) * CFrame.Angles(math.rad(-10), math.rad(150), 0)
-local function hang(s: CharState, tool: Tool, set: WeaponAnims.Set, rig: Rig, grip: Weld?)
+local function hang(s: CharState, tool: Tool, set: WeaponAnims.Set, rig: Rig, grip: Weld?, dt: number)
 	local id = tool:GetAttribute("Style")
 	local style = if type(id) == "string" then WeaponStyles.DATA[id] else nil
 	local kind = if style then style.kind else tostring(tool:GetAttribute("Weapon"))
 	local reach = set.length or 4
-	local function inTorso(joint: Motor6D): CFrame
-		return joint.C0 * joint.Transform * joint.C1:Inverse()
-	end
+	local half = if type(id) == "string" then WeaponModels.half(id) or 0.2 else 0.2
+	local name, blocks = if type(id) == "string" then id else kind, blocksOf(rig)
 	if grip then
-		local at = mountOf(kind, reach, 1)
+		local at = mountOf(kind, reach, 1, half, WeaponGuard.butt(name))
 		if set.hold.float then
 			at = TOME_BACK + Vector3.new(0, math.sin(os.clock() * 2.2) * 0.12, 0)
+		else
+			at, s.way = giveWay(s.way, at, name, blocks, half, dt)
 		end
 		grip.C0 = inTorso(rig.RightShoulder):Inverse() * at * tool.Grip
 	end
 	local left = s.look and s.look.left
 	local weld = left and left:FindFirstChildOfClass("Weld")
 	if weld then
-		weld.C0 = inTorso(rig.LeftShoulder):Inverse() * mountOf(kind, reach, -1)
+		local at
+		at, s.wayLeft =
+			giveWay(s.wayLeft, mountOf(kind, reach, -1, half, WeaponGuard.butt(name)), name, blocks, half, dt)
+		weld.C0 = inTorso(rig.LeftShoulder):Inverse() * at
 	end
 end
 
@@ -852,6 +929,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		end
 		s.rest = nil
 		s.used, s.out, s.onBack, s.shown = os.clock(), 1, false, 1
+		s.turn, s.turnLeft, s.ground = CFrame.new(), CFrame.new(), nil
 		s.slide, s.left = 0, if WeaponAnims.SETS[name] then WeaponAnims.SETS[name].hold.twoHand or 0 else 0
 		local handle = key:FindFirstChild("Handle")
 		if handle and handle:IsA("BasePart") then
@@ -960,60 +1038,12 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 			setTrails(s, side)
 		end
 	end
-	s.last = row
-	stow(s, set, info.move > 0.3, info.dt)
-	Look.fade(tool, s.look, s.shown)
+	s.last, s.clipW = row, clipW
+	stow(s, set, info.move > 0.3, info.special > 0.5, info.dt)
 	local w = (1 - info.special) * (1 - info.flip) * s.out
-	local arm = char:FindFirstChild("Right Arm")
-	local found = arm and arm:FindFirstChild("RightGrip")
-	local grip = if found and found:IsA("Weld") then found else nil
 	if w <= 0 then
 		setTrails(s, 0)
-		if s.onBack then
-			hang(s, tool, set, rig, grip)
-		end
 		return
-	end
-	local id = tool:GetAttribute("Style")
-	local style = if type(id) == "string" then WeaponStyles.DATA[id] else nil
-	local butt = if style then BUTT[style.kind] else nil
-	-- Right arm and the wrist (the grip weld turns; R6 has no wrist joint).
-	local armPose = WeaponAnims.arm(1, row[1], row[2], row[3])
-	blend(rig.RightShoulder, armPose, w)
-	if grip and not s.onBack then
-		if set.hold.float then
-			floatTome(s, tool, grip, rig.RightShoulder, clipW, info.dt)
-		else
-			if butt then
-				local room = WeaponAnims.buttRoom(WeaponAnims.hand(1, armPose), WeaponAnims.blade(armPose, row[4]))
-				local goal = math.clamp(butt - room, 0, butt - BUTT_LEFT - math.abs(set.hold.twoHand or 0.45))
-				s.slide += (goal - s.slide) * (1 - math.exp(-22 * info.dt))
-			end
-			grip.C0 = WeaponAnims.grip(set.wrist or row[4]) * CFrame.new(0, s.slide, 0)
-		end
-	end
-	-- Left arm: on the shaft for two-handed weapons, else the clip's counter-swing over the stride.
-	if set.hold.twoHand then
-		local hand = WeaponAnims.hand(1, armPose)
-		local blade = WeaponAnims.blade(armPose, row[4])
-		local along = set.hold.twoHand
-		if butt and blade.Z < -0.15 then -- behind the right hand would be inside the body: take the shaft further ahead
-			along = math.clamp((LEFT_AHEAD + hand.Z) / -blade.Z, along, 1.6)
-		end
-		s.left += (along - s.left) * (1 - math.exp(-22 * info.dt))
-		local target = hand + blade * s.left
-		blend(rig.LeftShoulder, WeaponAnims.leftReach(target), w)
-	else
-		local leftW = if set.hold.leftFree then clipW else 1
-		blend(rig.LeftShoulder, WeaponAnims.arm(-1, row[5], row[6], row[7]), w * leftW)
-	end
-	if s.onBack then
-		hang(s, tool, set, rig, grip)
-	elseif s.look and s.look.left then
-		local weld = s.look.left:FindFirstChildOfClass("Weld")
-		if weld then
-			weld.C0 = WeaponAnims.grip(set.leftWrist or 0)
-		end
 	end
 	-- Body turn about the hips; the legs and most of the head stay where they were.
 	local still = 1 - info.move
@@ -1033,6 +1063,135 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	local back = body.Rotation:Inverse()
 	local headBack = CFrame.new():Lerp(back, NECK_COUNTER)
 	rig.neck.Transform = toTransform(rig.neck.C0, headBack) * rig.neck.Transform
+	-- The arms. A hand never reaches into the body; the left one of a two-handed weapon follows the shaft (Combat.place).
+	local blocks = blocksOf(rig)
+	local function arm(side: number, pitch: number, out: number, roll: number): CFrame
+		local pose = WeaponAnims.arm(side, pitch, out, roll)
+		return WeaponGuard.arm(Vector3.new(side, 0.5, 0), WeaponAnims.hand(side, pose), blocks) * pose
+	end
+	blend(rig.RightShoulder, arm(1, row[1], row[2], row[3]), w)
+	if not set.hold.twoHand then
+		local leftW = if set.hold.leftFree then clipW else 1
+		blend(rig.LeftShoulder, arm(-1, row[5], row[6], row[7]), w * leftW)
+	end
+end
+
+-- The floor under the end of a blade, in Torso space. Walls and high ledges do not count.
+local function floorUnder(s: CharState, torso: CFrame, feet: number, tip: Vector3, dt: number): WeaponGuard.Floor?
+	local hit = Kit.floor(Vector3.new(tip.X, math.max(torso.Y, feet + 2), tip.Z))
+	if not hit then
+		s.ground = nil
+		return nil
+	end
+	local at, normal = hit.position, hit.normal
+	if normal.Y < 0.7 or at.Y > feet + 1.5 then
+		at, normal = Vector3.new(at.X, math.min(at.Y, feet), at.Z), Vector3.yAxis
+	end
+	local was = s.ground
+	if was then -- a stair or an edge does not kick the blade
+		local k = 1 - math.exp(-25 * dt)
+		at = Vector3.new(at.X, was.at.Y + (at.Y - was.at.Y) * k, at.Z)
+		normal = was.normal:Lerp(normal, k).Unit
+	end
+	s.ground = { at = at, normal = normal }
+	return { normal = torso:VectorToObjectSpace(normal), at = normal:Dot(at - torso.Position) }
+end
+
+-- A heavy blade held low scrapes along behind its runner: dust, sparks and steel on stone.
+local function drag(s: CharState, tip: Vector3, way: Vector3)
+	local ground, now = s.ground, os.clock()
+	if not ground or way.Magnitude < 6 or (tip - ground.at):Dot(ground.normal) > 0.35 or now - s.dragged < 0.07 then
+		return
+	end
+	s.dragged = now
+	local at = CFrame.lookAt(ground.at, ground.at - way) * CFrame.Angles(math.rad(-60), 0, 0)
+	local amount = tierScale()
+	if now - s.scraped > 0.34 then
+		s.scraped = now
+		Kit.play("blade_drag", ground.at)
+	end
+	Kit.burst(DRAG_DUST, at, IVORY, 1, 1)
+	Kit.burst(SPARKS, at, GOLD, 0.6, math.max(1, math.round(3 * amount)))
+end
+
+-- Puts the weapon in the hand or on the back, after CharacterAnims has posed the arms for good. In the hand it turns as
+-- much as it must to stay out of its owner and the floor (Shared.WeaponGuard).
+function Combat.place(char: Model, rig: Rig, info: Info)
+	local s = states[char]
+	local tool = s and s.key
+	local name = s and s.name
+	local set = if name then WeaponAnims.SETS[name] else nil
+	local root = rootOf(char)
+	local row = s and s.last
+	if not (tool and tool:IsA("Tool") and name and set and root and row) or FistStyle.on(char) then
+		return
+	end
+	local near = char == player.Character and ViewAngle.first()
+	Look.fade(tool, s.look, s.shown, near)
+	local held = char:FindFirstChild("Right Arm")
+	local found = held and held:FindFirstChild("RightGrip")
+	local grip = if found and found:IsA("Weld") then found else nil
+	if s.onBack then
+		hang(s, tool, set, rig, grip, info.dt)
+		return
+	end
+	local torso = root.CFrame * inTorso(rig.root6)
+	local w = (1 - info.special) * (1 - info.flip) * s.out
+	local style = tool:GetAttribute("Style")
+	local id = if type(style) == "string" then style else name
+	local points = WeaponGuard.points(id)
+	local blocks = blocksOf(rig)
+	local rightArm, leftArm = inTorso(rig.RightShoulder), inTorso(rig.LeftShoulder)
+	local feet = root.Position.Y - 3
+	-- the weapon in one hand, in Torso space
+	local function hold(side: number, at: CFrame, slide: number, was: CFrame): (CFrame, CFrame)
+		local turn = CFrame.new()
+		if points then
+			local plan = WeaponGuard.planned(id, side, info.move, if s.clip then s.step else nil, s.t, s.clipW)
+			local rest = CFrame.new():Lerp(plan, w) * at.Rotation
+			local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
+			local floor = floorUnder(s, torso, feet, tip, info.dt)
+			turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, was, info.dt, slide)
+			at = CFrame.new(at.Position) * turn * rest * CFrame.new(0, slide, 0)
+			if s.clip == nil and info.move > 0.3 then
+				drag(s, torso * at * Vector3.new(0, set.length or 4, 0), root.AssemblyLinearVelocity)
+			end
+		end
+		return at, turn
+	end
+	local ease = 1 - math.exp(-22 * info.dt)
+	table.insert(blocks, WeaponGuard.sleeve(rightArm))
+	if not set.hold.twoHand and not set.leftWrist then
+		table.insert(blocks, WeaponGuard.sleeve(leftArm))
+	end
+	if grip and set.hold.float then
+		floatTome(s, tool, grip, rig.RightShoulder, s.clipW, info.dt)
+	elseif grip then
+		local at = rightArm * WeaponAnims.grip(set.wrist or row[4])
+		s.slide += (WeaponGuard.slide(id, set, at.Position, at.UpVector) - s.slide) * ease
+		local hand = at.Position
+		at, s.turn = hold(1, at, s.slide, s.turn)
+		grip.C0 = rightArm:Inverse() * at
+		if set.hold.twoHand then
+			local along = set.hold.twoHand
+			if at.UpVector.Z < -0.15 then -- behind the right hand would be inside the body: take the shaft further ahead
+				along = math.clamp((LEFT_AHEAD + hand.Z) / -at.UpVector.Z, along, math.max(along, 1.6))
+			end
+			s.left += (along - s.left) * ease
+			blend(rig.LeftShoulder, WeaponAnims.leftReach(hand + at.UpVector * s.left), w)
+		end
+	end
+	local left = s.look and s.look.left
+	local weld = left and left:FindFirstChildOfClass("Weld")
+	if weld then
+		blocks[#blocks] = WeaponGuard.sleeve(leftArm)
+		local at
+		at, s.turnLeft = hold(-1, leftArm * WeaponAnims.grip(set.leftWrist or 0), 0, s.turnLeft)
+		weld.C0 = leftArm:Inverse() * at
+	end
+	if near then
+		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, tool, set, s.clipW, grip, weld)
+	end
 end
 
 -- Local player: clicks, the E skill, the HUD ---------------------------------------------------------------------------
@@ -1117,6 +1276,20 @@ local function predictHit(char: Model, name: string, step: number)
 	end
 end
 
+-- How far a blow may carry the body, up to `far`, before it stands `gap` studs from what is in front: nose to nose with
+-- a foe the blade passes behind it, and in first person the foe fills the screen.
+local function roomAhead(char: Model, far: number, gap: number): number
+	local root = rootOf(char)
+	if not root then
+		return far
+	end
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { char }
+	params.RespectCanCollide = true -- not the glow of a slash or a trigger
+	local hit = workspace:Spherecast(root.Position, 1, flatLook() * (far + gap), params)
+	return if hit then math.max(hit.Distance - gap, 0) else far
+end
+
 -- One click with `expected`: the clicked Tool, or the character itself for bare hands.
 local function attack(expected: Instance)
 	local char = player.Character
@@ -1148,6 +1321,9 @@ local function attack(expected: Instance)
 	-- the blow carries the body along while the blade moves
 	local clip = WeaponAnims.SETS[name] and WeaponAnims.SETS[name].combo[step]
 	local carry = if clip then clip.step or 0 else 0
+	if carry > 0 then
+		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
+	end
 	if clip and carry ~= 0 then
 		local strokes = Weapons.strokes(data, step)
 		local from = (clip.windup or 0) * 0.6
@@ -1330,6 +1506,7 @@ local function watchCharacter(char: Model)
 end
 
 function Combat.start()
+	FirstPerson.start()
 	makeInput()
 	-- CombatHud rewrites the E button when this changes (the save loads after spawn), so name our skill again after it.
 	player:GetAttributeChangedSignal("WindSlash"):Connect(function()

@@ -248,14 +248,14 @@ function Look.sparkle(look: Look?, amount: number)
 	end
 end
 
--- How solid the weapon is (0..1), for this client only.
-function Look.fade(tool: Tool, look: Look?, shown: number)
+-- How solid the weapon is (0..1), for this client only; `near` (first person) turns its lights and particles off.
+function Look.fade(tool: Tool, look: Look?, shown: number, near: boolean)
 	for _, part in tool:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.LocalTransparencyModifier = 1 - shown
 		end
 	end
-	local lit = shown > 0.5
+	local lit = shown > 0.5 and not near
 	if look and look.lit ~= lit then
 		look.lit = lit
 		for _, item in look.folder:GetDescendants() do

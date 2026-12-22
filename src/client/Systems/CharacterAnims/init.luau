@@ -635,12 +635,10 @@ local function step(char: Model, dt: number)
 	blend(rig.root6, spin * rootPose, weight)
 	blend(rig.neck, headPose(rootPose, pose.Head, s.yaw * upright, s.pitch * upright), weight)
 	-- A held weapon (Systems/Combat) poses the arms and turns the body on top of the stride.
-	Combat.pose(
-		char,
-		rig,
-		{ move = move, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
-	)
+	local info = { move = move, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
+	Combat.pose(char, rig, info)
 	blendSpecial(char, rig, s)
+	Combat.place(char, rig, info) -- last: the weapon follows the arms as they are now
 end
 
 -- Sends the local player's look direction when it changes, so other clients can turn this head.
