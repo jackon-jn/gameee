@@ -31,11 +31,15 @@ end
 
 -- A round isle: a grass top over tapering rock. With a hole it is a ring of blocks.
 local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: number, hole: number?)
-	local layers =
-		{ { 1, 0, 6, "Moss" }, { 0.86, 6, 14, "HRock" }, { 0.62, 20, 20, "HRock" }, { 0.36, 40, 24, "HRock" } }
+	local layers = {
+		{ share = 1, down = 0, thick = 6, look = "Moss" },
+		{ share = 0.86, down = 6, thick = 14, look = "HRock" },
+		{ share = 0.62, down = 20, thick = 20, look = "HRock" },
+		{ share = 0.36, down = 40, thick = 24, look = "HRock" },
+	}
 	for _, layer in layers do
-		local share, down, thick, look = layer[1], layer[2], layer[3], layer[4]
-		local r = radius * share
+		local down, thick, look = layer.down, layer.thick, layer.look
+		local r = radius * layer.share
 		if not hole then
 			Kit.disc(model, "Isle", at, y - down, r * 2, thick, look)
 			continue
