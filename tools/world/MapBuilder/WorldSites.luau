@@ -49,12 +49,14 @@ local DRESS: { [string]: Dress } = {
 	fungal = { soil = M.LeafyGrass, r = 80, trees = 0, rocks = 4, ferns = 14 },
 	barrow = { soil = M.Ground, r = 40, trees = 5, rocks = 6, ferns = 6 },
 	shrine = { soil = M.Cobblestone, r = 20, trees = 4, rocks = 3, ferns = 8 },
-	fossil = { soil = M.Sand, r = 85, trees = 0, rocks = 8, ferns = 0 },
+	fossil = { r = 85, trees = 0, rocks = 8, ferns = 0 }, -- keeps the realm's dark ash, so the ivory bones stand out
 	scar = { soil = M.Basalt, r = 110, trees = 3, rocks = 6, ferns = 0 },
 	gate = { soil = M.Slate, r = 36, trees = 5, rocks = 5, ferns = 8 },
 }
 local SOIL = { M.Grass, M.LeafyGrass, M.Ground, M.Mud, M.Sand, M.Rock, M.Slate, M.Sandstone, M.Cobblestone }
 local PAD_BLEND = 50
+local CRAG = Color3.fromRGB(150, 126, 104) -- the roost crag: sandstone like its hills (Rock maps near-black on a tall face)
+local ROCK_TINT = Color3.fromRGB(196, 188, 176) -- kit rock: the place's Rock texture turns its grey near-black
 local PERCH_ROOT = 2.5 -- a standing player's root above its floor, less the boss root's above its own
 local SHOULDER = 3 -- the boss stops this far off a wall (Boss.luau SHOULDER)
 local SHELL = 20 -- terrain is a shell this deep under the surface (WorldTerrain DEPTH): a cut refills it
@@ -242,7 +244,7 @@ return function(Kit: any, only: string?): string
 			HK.place(
 				"HubQueueCircleGold",
 				m,
-				CFrame.new(foot.X, ground(foot) + 0.1, foot.Z),
+				CFrame.new(foot.X, ground(foot) + 1.6, foot.Z), -- the terrain renders about 1.5 over its collision here
 				Vector3.one * 0.9,
 				"UpdraftFoot"
 			)
@@ -294,7 +296,20 @@ return function(Kit: any, only: string?): string
 			-- a crag of rock spires with bones round its foot; the tallest carries the nest ledge
 			-- the ground round it rises 230 to 300 studs within 500, so the main spire stands taller still
 			for i, s in { { 0, 0, 34, 270 }, { 26, 14, 22, 160 }, { -22, 18, 20, 110 }, { 8, -26, 16, 80 } } do
-				block(`Spire{i}`, s[1], s[2], V3(s[3], 20, s[3]), s[4], "Rock", i * 0.7)
+				for k, share in { 1, 0.82, 0.64 } do -- a stepped tower: each tier narrower, turned and taller
+					local tier = block(
+						if k == 1 then `Spire{i}` else `Spire{i}_{k}`,
+						s[1],
+						s[2],
+						V3(s[3] * share, 20, s[3] * share),
+						s[4] * (0.4 + 0.2 * k),
+						"Rock",
+						i * 0.7 + k * 0.45
+					)
+					tier.Material = Enum.Material.Sandstone
+					tier.MaterialVariant = ""
+					tier.Color = CRAG
+				end
 			end
 			piece("Nest", CFrame.new(0, 271, 0), V3(40, 3, 40), "Timber")
 			for i = 0, 9 do -- the nest's rim of branches
@@ -502,16 +517,16 @@ return function(Kit: any, only: string?): string
 			-- a ring of standing stones round a hunters' fire, a barrow mound with its door, and tents
 			for i = 0, 11 do
 				local a = i / 12 * math.pi * 2
-				block(`Stone{i}`, math.cos(a) * 44, math.sin(a) * 44, V3(6, 20, 4), 18 + (i % 3) * 5, "Rock", a)
+				block(`Stone{i}`, math.cos(a) * 44, math.sin(a) * 44, V3(6, 20, 4), 18 + (i % 3) * 5, "DarkStone", a)
 			end
 			brazier("Beacon", 6, 6, 3, 6) -- off the centre, so the boss waits on the ground, not on the fire
 			-- the mound stands over every boss's swipe height, so a player on it is out of the fight, never a free perch
 			block("Mound", 0, 70, V3(40, 20, 30), 30, "Moss")
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
 			for side = -1, 1, 2 do -- the door's stone frame
-				block(`DoorPost{side}`, side * 5.5, 53, V3(2, 11, 3), 11, "Rock")
+				block(`DoorPost{side}`, side * 5.5, 53, V3(2, 11, 3), 11, "DarkStone")
 			end
-			piece("DoorLintel", CFrame.new(0, 12, 53), V3(13, 2, 3.6), "Rock")
+			piece("DoorLintel", CFrame.new(0, 12, 53), V3(13, 2, 3.6), "DarkStone")
 			for i = 1, 2 do -- hide racks by the tents
 				local a = 2.4 + i * 0.7
 				local o = CFrame.new(math.cos(a) * 34, 0, math.sin(a) * 34) * CFrame.Angles(0, a, 0)
@@ -522,7 +537,7 @@ return function(Kit: any, only: string?): string
 				piece(`Hide{i}`, o * CFrame.new(0, 4, 0), V3(5, 3.4, 0.2), "Canvas", false)
 			end
 			-- the king stone on the mound: the cue over the hub-side rise (113 studs up at 150, 171 at 300)
-			block("KingStone", 0, 76, V3(12, 30, 9), 120, "Rock", 0.1)
+			block("KingStone", 0, 76, V3(12, 30, 9), 120, "DarkStone", 0.1)
 			for i = 1, 3 do
 				local a = 2.2 + i * 0.5
 				piece(
@@ -698,6 +713,9 @@ return function(Kit: any, only: string?): string
 						part.CanCollide = hard
 						part.CanQuery = hard
 						part.CanTouch = false
+						if part.Material == M.Rock and part.MaterialVariant == "" then
+							part.Color = ROCK_TINT -- reads as the terrain's own rock
+						end
 						if how == "fern" or math.max(part.Size.X, part.Size.Y, part.Size.Z) < 4 then
 							part.CastShadow = false
 						end
