@@ -1320,7 +1320,9 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		s.slide += (slide - s.slide) * ease
 		if whirl and s.block >= 0.6 then
 			-- a wheel leaning away at the foot, so it clears the legs and the ground
-			local wheel = CFrame.new(hand) * CFrame.Angles(math.rad(24), 0, 0) * CFrame.Angles(0, 0, s.whirl)
+			local wheel = CFrame.new(hand + Vector3.new(0, 0.25, -0.1))
+				* CFrame.Angles(math.rad(20), 0, 0)
+				* CFrame.Angles(0, 0, s.whirl)
 			at, s.turn = wheel * CFrame.new(0, s.slide, 0), CFrame.new()
 			if os.clock() >= s.pulse then
 				s.pulse = WeaponFx.block.hold(id, root, torso * wheel, tierScale())

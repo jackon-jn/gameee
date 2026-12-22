@@ -10,6 +10,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local Feel = require(script.Parent.Parent.Feel)
+local Skins = require(script.Parent.Skins)
 local Spirits = require(script.Parent.Spirits)
 local Strokes = require(script.Parent.Strokes)
 
@@ -21,8 +22,8 @@ local STEEL = Color3.fromRGB(255, 226, 170) -- the light of the base weapons, wh
 local DUST_COLOR = Color3.new(0.72, 0.66, 0.56)
 
 local SPARK: Kit.Spec = {
-	texture = Kit.T.emberStreak,
-	size = { 0.6, 0.4, 0 },
+	texture = Kit.T.dot, -- points of light: streaks read as little cones
+	size = { 0.3, 0.2, 0 },
 	life = { 0.2, 0.5 },
 	speed = { 14, 36 },
 	spread = 32,
@@ -31,7 +32,6 @@ local SPARK: Kit.Spec = {
 	emission = 1,
 	brightness = 4,
 	shades = { 0.8, 0.2, -0.3 },
-	orient = Enum.ParticleOrientation.VelocityParallel,
 }
 local MOTE: Kit.Spec = {
 	texture = Kit.T.dot,
@@ -86,13 +86,21 @@ end
 
 -- One stroke that hangs where it was cut.
 local function hang(g: Guard, kind: any, frame: CFrame, radius: number, sweep: number, width: number, fly: Vector3?)
-	arc(g.id, kind, function()
+	-- a weapon whose strokes still carry its old painted pattern answers in plain light
+	arc(g.id, if Skins.OF[g.id] then "strands" else kind, function()
 		return frame
 	end, { radius = radius, sweep = rad(sweep), width = width, head = 0.09, life = 0.36, grow = 0.18, fly = fly })
 end
 
+-- Points of light from the guard. Right before a first-person camera they would be blots: finer there, and further out.
+local function lights(g: Guard, spec: Kit.Spec, dir: Vector3, count: number, size: number)
+	local near = (workspace.CurrentCamera.CFrame.Position - g.root.Position).Magnitude < 3
+	local at = if near then g.at + g.look * 3 else g.at
+	Kit.burst(spec, Kit.facing(at, dir), g.color, if near then size * 0.4 else size, amount(count, g.scale))
+end
+
 local function sparks(g: Guard, dir: Vector3, count: number, size: number)
-	Kit.burst(SPARK, Kit.facing(g.at, dir), g.color, size, amount(count, g.scale))
+	lights(g, SPARK, dir, count, size)
 end
 
 local function dust(g: Guard, ahead: number, dir: Vector3, count: number, size: number)
@@ -107,8 +115,9 @@ local HIT: { [string]: (Guard, number) -> () } = {
 		sparks(g, (g.right + Vector3.yAxis - g.look * 0.3).Unit, 12 * p, p)
 	end,
 	Katana = function(g, p) -- the blow slides off down the hanging blade: one thin line
-		local dir = (-g.right - Vector3.yAxis * 0.75).Unit
-		stab(g.id, g.at - dir * 3.6 * p, dir, 7.2 * p, 0.8, 0.07, 0.3, 0)
+		local dir = (-g.right - Vector3.yAxis * 0.3).Unit
+		local at = g.at + Vector3.new(0, 1.2, 0) -- where the blade hangs, over the shoulder
+		stab(g.id, at - dir * 3.6 * p, dir, 7.2 * p, 1.3, 0.07, 0.3, 0)
 		sparks(g, dir, 16 * p, 0.8 * p)
 	end,
 	Daggers = function(g, p) -- caught in the cross
@@ -118,11 +127,12 @@ local HIT: { [string]: (Guard, number) -> () } = {
 		sparks(g, Vector3.yAxis, 12 * p, 0.8 * p)
 	end,
 	Gauntlets = function(g, p) -- fists like a wall
-		burst(g.id, g.at + g.look * 0.4, facing(g, g.at + g.look * 0.4, 0), 2.1 * p, 0.28, 0)
+		burst(g.id, g.at + g.look * 0.4, facing(g, g.at + g.look * 0.4, 0), 2.6 * p, 0.32, 0)
+		hang(g, "body", facing(g, g.at, 90), 2.8 * p, 170, 0.3)
 		dust(g, 0.5, -g.look, 4 * p, 0.7 * p)
 	end,
 	Axe = function(g, p) -- shoved back off the haft
-		hang(g, "body", level(g, g.at, 0), 2.8 * p, 130, 0.34, g.look * 14)
+		hang(g, "body", level(g, g.at, 0), 3.3 * p, 150, 0.4, g.look * 14)
 		dust(g, 2.5, (g.look + Vector3.yAxis * 0.4).Unit, 7 * p, p)
 	end,
 	Scythe = function(g, p) -- hooked and swept away
@@ -154,11 +164,11 @@ local HIT: { [string]: (Guard, number) -> () } = {
 		for i = 0, 2 do
 			hang(g, "strands", facing(g, g.at + g.look * (0.8 - i * 0.4), i * 120), (1.7 + i * 0.7) * p, 330, 0.24)
 		end
-		Kit.burst(MOTE, CFrame.new(g.at), g.color, 1, amount(14 * p, g.scale))
+		lights(g, MOTE, Vector3.yAxis, 14 * p, 1)
 	end,
 	Book = function(g, p) -- the pages close up and their writing flares
 		hang(g, "strands", level(g, g.at, 0), 2.6 * p, 200, 0.4)
-		Kit.burst(MOTE, CFrame.new(g.at), g.color, 0.8, amount(20 * p, g.scale))
+		lights(g, MOTE, Vector3.yAxis, 20 * p, 0.8)
 	end,
 	Bow = function(g, p) -- the wind parts on the bow and carries the blow past on both sides
 		for _, side in { 1, -1 } do
@@ -271,7 +281,7 @@ function Blocks.hold(id: string, root: BasePart, centre: CFrame, scale: number):
 		arc(id, "strands", function()
 			return level(g, root.Position + Vector3.new(0, height, 0), spin) * CFrame.Angles(rad(12), 0, 0)
 		end, { radius = 2.7, sweep = rad(210), width = 0.2, head = 0.34, life = 0.75, grow = 0.04 })
-		Kit.burst(MOTE, CFrame.new(root.Position), g.color, 0.6, 1)
+		lights(g, MOTE, Vector3.yAxis, 1, 0.6)
 		return now + 0.26
 	elseif kind == "Book" then
 		page(id, root, g.color)
