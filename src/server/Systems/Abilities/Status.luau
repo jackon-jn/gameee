@@ -176,6 +176,43 @@ function Status.speed(target: Model, key: string, share: number, time: number, b
 	timed(target, name, time, nil, true)
 end
 
+-- Jump height, the same way: every key holds a share of the body's own height for a while (time 0 ends it).
+type Leap = { own: number, shares: { [string]: { share: number, ends: number } } }
+local leaps: { [Humanoid]: Leap } = setmetatable({}, { __mode = "k" }) :: any
+
+local function settleJump(humanoid: Humanoid)
+	local leap = leaps[humanoid]
+	if not leap then
+		return
+	end
+	local height, now = leap.own, os.clock()
+	for key, entry in leap.shares do
+		if entry.ends <= now then
+			leap.shares[key] = nil
+		else
+			height *= entry.share
+		end
+	end
+	humanoid.JumpHeight = height
+	if not next(leap.shares) then
+		leaps[humanoid] = nil
+	end
+end
+
+function Status.jump(target: Model, key: string, share: number, time: number)
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local leap: Leap = leaps[humanoid] or { own = humanoid.JumpHeight, shares = {} }
+	leaps[humanoid] = leap
+	leap.shares[key] = { share = share, ends = os.clock() + time }
+	settleJump(humanoid)
+	if time > 0 then
+		task.delay(time + 0.02, settleJump, humanoid)
+	end
+end
+
 -- Ends a slow or a boost early.
 function Status.unspeed(target: Model, key: string)
 	local body = bodies[target]

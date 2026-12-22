@@ -1328,24 +1328,6 @@ function Cast.guard(c: Cast, spec: GuardSpec): Guard
 	return guard
 end
 
--- One jump height for a body: its own times every jump buff it has now.
-local ownJump: { [Humanoid]: number } = setmetatable({}, { __mode = "k" }) :: any
-local function setJump(target: Model)
-	local humanoid = target:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-	local share = 1
-	local list: { Buff } = buffs[target] or {}
-	for _, buff in list do
-		local jump: number = buff.spec.jump or 1
-		share *= jump
-	end
-	local own = ownJump[humanoid] or humanoid.JumpHeight
-	ownJump[humanoid] = if share ~= 1 then own else nil :: any
-	humanoid.JumpHeight = own * share
-end
-
 -- Changes a body for a while: speed, power, armour, something each blow or each beat.
 function Cast.buff(c: Cast, spec: BuffSpec): Buff
 	local target = spec.target or c.caster
@@ -1369,7 +1351,7 @@ function Cast.buff(c: Cast, spec: BuffSpec): Buff
 				buffs[target] = nil
 			end
 			if spec.jump then
-				setJump(target)
+				Status.jump(target, `buff{id}`, 1, 0)
 			end
 			if spec.speed then
 				local more: boolean = false
@@ -1390,7 +1372,7 @@ function Cast.buff(c: Cast, spec: BuffSpec): Buff
 	}
 	table.insert(list, buff)
 	if spec.jump then
-		setJump(target)
+		Status.jump(target, `buff{id}`, spec.jump, spec.time)
 	end
 	if spec.look ~= "" then
 		c:tell(spec.look or "buff", { base = "buff", thing = id, target = target, time = spec.time })
