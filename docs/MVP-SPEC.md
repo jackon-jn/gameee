@@ -550,10 +550,12 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `EmberElixir` | heal 60 over 15 s |
 | `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+| `FisherBroth` | heal 40 over 10 s, speed x1.15 for 60 s |
+| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s (not saved: lost on leaving) |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
-- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+- Sources: `GrilledFish`, `FisherBroth` and `AnglerFeast` are cooked from caught fish (see Fishing). The potions and the other food have no brewing or cooking yet (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one of those.
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
@@ -580,6 +582,8 @@ Display shell only: it binds no ability keys.
 | `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when the server fires `Waystones.Unlocked` for a freshly found stone (never for saved stones loading at join) whose id is `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
 | `Windstream` | invisible, non-colliding volume Part, LookVector = wind direction | `Strength` number | Movement (client) |
 | `GuidancePage` | small anchored Part, no collision | none | Movement (client) |
+| `FishMerchant` | anchored Part or Model at a fish stall | none | Fishing (server): adds the "Sell fish" prompt and accepts sales within 16 studs |
+| `CookingFire` | anchored Part or Model at a fire or cooking pot | none | Fishing (server): adds the "Cook" prompt and accepts cooking within 16 studs |
 
 `Chronicle.LINES.firstSteps` reads "The final page of this world remains blank. Your first step shall be the opening sentence of this era."
 
@@ -802,7 +806,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 
 | Height (world Y) | Constant | What the player sees |
 |---|---|---|
-| below 4,550 | | the ground's own look, plus 18 painted cumulus round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
+| below 4,550 | | the ground's own look, plus the painted cumulus sky round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
 | 3,150 to 3,700 | `FLOOR` | a painted cloud floor at y 3,000 fades in below the player: it hides ground that has not streamed in and the sea's edge, and the islands float over it |
 | 4,700 | `CLOUD_BASE_Y` | the whiteout begins (soft over `EDGE` 150 either side) |
 | 5,100 | middle | full whiteout (two unlit sheets in front of the camera, `Whiteout.luau`; the engine's fog would take the star sky's dark colour); the `Sky` object is swapped here, unseen |
@@ -813,10 +817,79 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which below the clouds changes only the cloud cover, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back. It also turns the Book Tower's `CloudCrown` from Neon to SmoothPlastic on this client while the eye is above the clouds, because Neon burns out to flat white in the clear air.
 - Rain, lightning, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
 - Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
-- The ground's cumulus are flat painted images (2 triangles each) behind the landmarks; they fade with dusk, storm and Starfall. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. All images are drawn by `tools/make_sky_textures.py`.
+- The ground's painted sky is one seamless picture, 0 to about 58 degrees high, on eight upright panels in a ViewportFrame, on a view-filling BillboardGui 5,600 studs from the camera, drifting slowly round (a BillboardGui is the only far picture drawn at every quality level). A low sun turns the clouds cream, and a soft disc of light melts the clouds round the sun. It fades with dusk, storm and Starfall; the zenith stays with the engine's Clouds. `tools/make_sky_dome.py` paints it. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. The other images are drawn by `tools/make_sky_textures.py`.
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Fishing, the fish merchant and cooking (#90, 2026-12-22)
+
+Cast at any water, hook the bite, win a short hold-and-release game, keep the fish, then sell or cook it. Every fish is saved with its own weight. All species and names are our own.
+
+### Numbers and where they live
+
+- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 270 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
+- `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
+- `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
+| `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
+| `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
+| `Fishing.Sell` | toServer | a fish's `u`, or 0 | whole number; a `FishMerchant` within 16 studs; the player holds the fish. 0 sells everything below Legendary |
+| `Fishing.Cook` | toServer | recipe id | known recipe; a `CookingFire` within 16 studs; the creel holds the fish. Uses the cheapest fish that fit, never Legendary or Mythic |
+| `Fishing.State` | toClient | phase, detail | `Floating` {water, bobber}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
+| `Fishing.Landed` | toClient | {u, id, g}, new species, new best weight | |
+| `Fishing.Creel` | toClient | {fish, best} | the whole creel: on load, after a sale and after cooking. A catch sends only `Landed` |
+| `Fishing.Sold`, `Fishing.Cooked` | toClient | count and gold; item id | |
+
+### Rules
+
+- The rod is a normal hotbar tool, given to everyone through StarterPack. Leaving it, dying or walking 85 studs from the bobber ends the line.
+- A bite comes after 4 to 11 s. Until a player has landed their first fish it comes after 2 s and is Common. A missed bite leaves the bobber out for another.
+- Save key `Fishing`: `fish` (each `{u, id, g}`), `nextId`, `landed`, `best`. At most 1,000 fish; a full creel refuses the cast and says so.
+- A sale pays first (`Inventory.addGold`, which refuses past its cap) and then takes the fish; cooking adds the food first. Neither yields in between, so a fish cannot be spent twice.
+- Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
+- Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
+
+### Place
+
+`Workspace.Map.SpawnHub.FishingCorner` at the foot of the pond dock, about 450 studs from the spawn: a stall where Tobin the Fishmonger stands (the server builds him on the `FishMerchant` post, as it does the townsfolk) and a cooking fire with a pot. Builder: `tools/world/MapBuilder/HubFishing.luau`, run by itself in Edit.
+
+### Screens (client `Fishing`)
+
+All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the touch buttons at phone size.
+
+- Casting: hold (mouse, touch on the world, or gamepad R2 through the Tool's Activated and Deactivated) fills a small meter over `CHARGE_TIME`; release casts between `MIN_CAST` and `MAX_CAST` studs along the way the camera faces. A press while floating reels in; a press at the bite hooks.
+- Bite: the bobber dips and splashes, a large "!" and a sound. The reel: a vertical track with the player's bar, the fish and a progress strip in the rarity's colour; hold to rise, release to fall.
+- Landed card: name, rarity, weight, price, and "New" or "Best".
+- Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
+- The Bag lists the creel's count and total worth.
+
+## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
+
+`Ambience` is the one writer of `Lighting`, `Atmosphere` and the colour grade. A new layer never writes them itself: it is a function that takes the finished look and returns the changed look, called from the same 10 Hz loop. Later in the list wins:
+
+| Order | Layer | Chosen by | Where |
+|---|---|---|---|
+| 1 | hour, weather, zone and kingdom moods | server clock and weather, camera position | `Ambience` |
+| 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
+| 3 | underworld (planned, same issue) | camera inside the underworld's bounds | its own `step` |
+| 4 | water | terrain water at the camera | `Underwater.step` |
+| 5 | the tome menu's study | `InTome` on the player | `Ambience` |
+
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+
+- Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
+- Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
+- The deepest floor allowed is 280 studs under the surface (world y -288): below y -300 the map, the safe zone and the fog count a player as underground.
+- Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
+- Lantern (#86 builds it): the boolean attribute `IsLightOn` on the **Player**, set only by the server and false again on respawn. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
+- No remotes, no saved data.
 
 ## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
 

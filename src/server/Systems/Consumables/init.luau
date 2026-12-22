@@ -14,6 +14,7 @@ local Inventory = require(script.Parent.Inventory)
 local readyAt: { [Player]: number } = {} -- os.clock() when the next item may be used
 local healToken: { [Player]: number } = {}
 local speedToken: { [Player]: number } = {}
+local luckToken: { [Player]: number } = {}
 
 local function bump(tokens: { [Player]: number }, player: Player): number
 	local n = (tokens[player] or 0) + 1
@@ -46,6 +47,17 @@ local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: n
 	end)
 end
 
+-- On the Player, not the Humanoid: a long meal outlives a respawn. The server's Fishing system reads it.
+local function luckBuff(player: Player, luck: number, seconds: number)
+	local token = bump(luckToken, player)
+	player:SetAttribute("FishingLuck", luck)
+	task.delay(seconds, function()
+		if luckToken[player] == token then
+			player:SetAttribute("FishingLuck", nil)
+		end
+	end)
+end
+
 local System = {}
 
 function System.start()
@@ -64,7 +76,7 @@ function System.start()
 		if os.clock() < (readyAt[player] or 0) then
 			return
 		end
-		if effect.speed == nil and hum.Health >= hum.MaxHealth then
+		if effect.seconds == nil and hum.Health >= hum.MaxHealth then
 			return -- heal-only item at full health: nothing spent
 		end
 		if not Inventory.remove(player, itemId, 1) then
@@ -85,6 +97,9 @@ function System.start()
 		end
 		if effect.speed and effect.seconds then
 			speedBuff(player, hum, effect.speed, effect.seconds)
+		end
+		if effect.luck and effect.seconds then
+			luckBuff(player, effect.luck, effect.seconds)
 		end
 		Net.fire("Consumables.Used", player, itemId, cooldown)
 	end)
@@ -109,6 +124,7 @@ function System.start()
 		readyAt[player] = nil
 		healToken[player] = nil
 		speedToken[player] = nil
+		luckToken[player] = nil
 	end)
 end
 

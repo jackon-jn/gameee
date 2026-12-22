@@ -10,6 +10,7 @@ local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Theme = require(script.Parent.Parent.Theme)
 local Hotbar = require(script.Parent.Hotbar)
+local Fishing = require(script.Parent.Fishing)
 
 local KIND_ORDER = { Potion = 1, Food = 2, Material = 3, Blade = 4, Trophy = 5 }
 local KIND_NAME = { Potion = "Potion", Food = "Food", Material = "Material", Blade = "Forged blade", Trophy = "Trophy" }
@@ -25,6 +26,7 @@ local panel: Frame
 local grid: ScrollingFrame
 local gold: TextLabel
 local empty: TextLabel
+local fishLine: TextLabel
 local isOpen = false
 
 local function setOpen(open: boolean)
@@ -95,6 +97,7 @@ local function fill()
 	end
 	empty.Visible = #ids == 0
 	gold.Text = `{player:GetAttribute("Gold") or 0} gold`
+	fishLine.Text = `Fish: {#Fishing.creel()}, worth {Fishing.worth()} gold`
 end
 
 local function build(): ScreenGui
@@ -115,6 +118,9 @@ local function build(): ScreenGui
 	gold.AnchorPoint = Vector2.new(1, 0)
 	gold.Position = UDim2.new(1, -56, 0, 14)
 	gold.Size = UDim2.fromOffset(160, 20)
+	fishLine = Theme.label(panel, "", { size = 13, color = Theme.MUTED })
+	fishLine.Position = UDim2.fromOffset(72, 14)
+	fishLine.Size = UDim2.new(1, -300, 0, 20)
 	local close = Theme.button(panel, "X", 16)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, -10, 0, 10)
@@ -164,6 +170,7 @@ function Bag.start()
 	screen = build()
 	fill()
 	Hotbar.changed:Connect(fill)
+	Fishing.changed:Connect(fill)
 	player:GetAttributeChangedSignal("Gold"):Connect(fill)
 
 	local context = Instance.new("InputContext")
