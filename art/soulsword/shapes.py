@@ -1,11 +1,13 @@
-"""Soul sword, step 1: six blade shapes, each empty and full of souls, on one sheet for the user's pick.
+"""Soul sword, step 1: three blade shapes in the Ruined King family, each empty and full of souls, on one sheet for the user's pick.
 Run: Blender -b -P art/soulsword/shapes.py -- <out.png> [samples] [letters]"""
 import bpy, bmesh, sys, math, time
-from mathutils import Vector, Matrix
+import numpy as np
+from mathutils import Vector, Matrix, noise
+from mathutils.geometry import delaunay_2d_cdt
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT, SAMPLES = ARGS[0], int(ARGS[1]) if len(ARGS) > 1 else 64
-ONLY = ARGS[2] if len(ARGS) > 2 else "ABCDEF"
+ONLY = ARGS[2] if len(ARGS) > 2 else "123"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 
@@ -63,12 +65,28 @@ STEEL = material("steel", (0.05, 0.09, 0.145), 0.85, 0.3, edge=(0.3, 0.42, 0.5))
 SILVER = material("silver", (0.42, 0.45, 0.46), 1, 0.33, edge=(0.8, 0.84, 0.85))
 GRIP = material("grip", (0.022, 0.03, 0.042), 0, 0.62)
 SOUL = material("soul", (0.16, 0.86, 0.74), 0, 0.5, emit=2.4)
-EMBER = material("ember", (0.12, 0.7, 0.62), 0, 0.5, emit=0.7)
+GEM = material("gem", (0.06, 0.62, 0.56), 0, 0.2, emit=1.0)
 AURA = material("aura", (0.1, 0.72, 0.64), 0, 0.5, emit=1.6, alpha=0.2)
 n_ = AURA.node_tree.nodes
 z_ = n_.new("ShaderNodeAttribute")
 z_.attribute_name = "glow"
 AURA.node_tree.links.new(z_.outputs["Fac"], n_["Principled BSDF"].inputs["Alpha"])
+FORGE = material("forge", (0.2, 0.26, 0.315), 0.55, 0.3)
+n_, l_ = FORGE.node_tree.nodes, FORGE.node_tree.links
+z_, r_, t_, q_, m_ = (n_.new("ShaderNode" + k) for k in ("Attribute", "ValToRGB", "TexNoise", "MapRange", "Mix"))
+z_.attribute_name = "tone"
+r_.color_ramp.elements[0].color, r_.color_ramp.elements[1].color = (.012, .026, .048, 1), (.5, .62, .69, 1)
+r_.color_ramp.elements.new(.45).color = (.05, .095, .15, 1)
+t_.inputs["Scale"].default_value, t_.inputs["Detail"].default_value = 9, 5
+q_.inputs[3].default_value, q_.inputs[4].default_value = .2, .46
+m_.data_type, m_.blend_type = "RGBA", "MULTIPLY"
+m_.inputs[0].default_value = .55
+l_.new(z_.outputs["Fac"], r_.inputs[0])
+l_.new(r_.outputs[0], m_.inputs[6])
+l_.new(t_.outputs[0], m_.inputs[7])
+l_.new(m_.outputs[2], n_["Principled BSDF"].inputs["Base Color"])
+l_.new(t_.outputs[0], q_.inputs[0])
+l_.new(q_.outputs[0], n_["Principled BSDF"].inputs["Roughness"])
 PARTS = []
 
 
@@ -105,17 +123,6 @@ def span(a, b, n):
     return [a + (b - a) * i / (n - 1) for i in range(n)]
 
 
-def rail(z0, z1, inner, outer, thick, mat=STEEL, y=lambda z: 0, n=90):
-    """One side of the blade: sharp outer edge, broad bevel, flat, inner lip at the hollow."""
-    rings = []
-    for z in span(z0, z1, n):
-        i, o, t, c = inner(z), outer(z), thick(z), y(z)
-        d = o - i
-        rings.append([Vector((i + d*u, c + v*t, z)) for u, v in
-                      ((1, 0), (.5, .92), (.44, 1), (.1, .8), (0, .45), (0, -.45), (.1, -.8), (.44, -1), (.5, -.92))])
-    return loft(rings, mat, 0.0025)
-
-
 def slab(z0, z1, left, right, t, mat, n=70):
     rings = []
     for z in span(z0, z1, n):
@@ -137,21 +144,6 @@ def tube(path, radius, mat, flat=1.0, n=16, bevel=0.0):
     return loft(rings, mat, bevel)
 
 
-def bez(a, b, c, d, n=40):
-    P = [Vector((x, 0, z)) for x, z in (a, b, c, d)]
-    return [P[0]*(1-t)**3 + P[1]*3*t*(1-t)**2 + P[2]*3*t*t*(1-t) + P[3]*t**3 for t in span(0, 1, n)]
-
-
-def follow(f, z0, z1, r, mat=SILVER, y=0.0, n=60, flat=1.0):
-    pts = [Vector((f(z), y, z)) for z in span(z0, z1, n)]
-    return tube(pts, lambda u: r * min(1, 8*u + .1, 8*(1-u) + .1), mat, flat, 10)
-
-
-def orb(x, z, r, mat, flat=0.7):
-    return tube([Vector((x, 0, z - r*math.cos(math.pi*u))) for u in span(0.02, 0.98, 16)],
-                lambda u: r*math.sin(math.pi*(0.02 + .96*u)), mat, flat, 20)
-
-
 def handle(length=0.27, top=-0.03, r=0.021, lean=0.0):
     path = [Vector((lean*math.sin(math.pi*u), 0, top - length*u)) for u in span(0, 1, 60)]
     # wrapped grip: smooth swell with raised turns
@@ -161,194 +153,216 @@ def handle(length=0.27, top=-0.03, r=0.021, lean=0.0):
     return top - length
 
 
-def mirror(f):
-    return lambda z: -f(z)
+def cub(a, b, c, d, n=12):
+    """Points along a curve, without the first one."""
+    return [tuple(a[k]*(1-t)**3 + b[k]*3*t*(1-t)**2 + c[k]*3*t*t*(1-t) + d[k]*t**3 for k in (0, 1)) for t in span(0, 1, n)][1:]
 
 
-def facet(path, radius, mat, flat):
-    """Guard arm with a ridge: diamond section, crisp planes, pointed but not spiky end."""
-    rings = []
-    for k, p in enumerate(path):
-        a, b = Vector(path[max(k-1, 0)]), Vector(path[min(k+1, len(path)-1)])
-        d = (b - a).normalized()
-        s, r = Vector((d.z, 0, -d.x)), max(radius(k / (len(path)-1)), 1e-4)
-        rings.append([Vector(p) + s*r*u + Vector((0, r*flat*v, 0)) for u, v in ((1, 0), (.72, .62), (0, 1), (-.72, .62), (-1, 0), (-.72, -.62), (0, -1), (.72, -.62))])
-    return loft(rings, mat, .002)
+def both(right):
+    """Whole outline, counter-clockwise, from its right half (bottom to top)."""
+    return right + [(-x, z) for x, z in reversed(right) if x > 1e-6]
 
 
-def wings(tip, a, b, r, mat=STEEL, flat=0.95, under=None):
-    for s in (1, -1):
-        facet(bez((0, -.012), (s*a[0], a[1]), (s*b[0], b[1]), (s*tip[0], tip[1])), lambda u: r*(1 - .7*u**1.4)*min(1, (1.0001-u)*7)**.6, mat, flat)
-        if under:
-            x, z = under
-            facet(bez((0, -.024), (s*x*.4, -.03), (s*x*.75, z*.4 - .02), (s*x, z)), lambda u: r*.55*(1 - .6*u)*min(1, (1.0001-u)*7)**.6, SILVER, 1.5)
+def inset(pts, d, limit=6.0):
+    """Outline moved inwards by d (outwards when negative), corners kept sharp."""
+    out = []
+    for i, p in enumerate(pts):
+        a, b = Vector(pts[i-1]), Vector(pts[(i+1) % len(pts)])
+        p = Vector(p)
+        u, v = (p - a).normalized(), (b - p).normalized()
+        n = Vector((-u.y - v.y, u.x + v.x))
+        n = n.normalized() if n.length > 1e-6 else Vector((-u.y, u.x))
+        out.append(tuple(p + n * d / max(n.dot(Vector((-u.y, u.x))), 1/limit)))
+    return out
 
 
-def collar(width, up, down=.03, mat=STEEL):
-    """Shield-shaped cap where blade meets guard, with a silver rim."""
-    w = curve((-down, .02), (0, width), (up*.45, width*.82), (up, .001))
-    for t, k, m in ((.03, 1.0, SILVER), (.036, .78, mat)):
-        rings = [[Vector((k*max(w(z), 1e-4)*u, t*v*(1 - .45*max(z, 0)/up), z*k)) for u, v in ((1, 0), (.7, .8), (0, 1), (-.7, .8), (-1, 0), (-.7, -.8), (0, -1), (.7, -.8))] for z in span(-down, up, 26)]
-        loft(rings, m, .0015)
+def plate(pts, t, bevel, mat, taper=0.0, soft=.0016):
+    """Flat piece with a sharp rim and one broad bevel, like a forged blade."""
+    n, inner = len(pts), inset(pts, bevel)
+    y = lambda z: t * (1 - taper*max(z, 0))
+    vs = [(x, 0, z) for x, z in pts] + [(x, -y(z), z) for x, z in inner] + [(x, y(z), z) for x, z in inner]
+    fs = []
+    for i in range(n):
+        j = (i + 1) % n
+        fs += [(i, j, n+j, n+i), (j, i, 2*n+i, 2*n+j)]
+    fs += [tuple(range(n, 2*n)), tuple(range(2*n, 3*n))[::-1]]
+    me = bpy.data.meshes.new("plate")
+    me.from_pydata(vs, [], fs)
+    me.materials.append(mat)
+    o = bpy.data.objects.new("plate", me)
+    S.collection.objects.link(o)
+    b = o.modifiers.new("b", "BEVEL")
+    b.width, b.segments, b.limit_method, b.angle_limit = soft, 2, "ANGLE", math.radians(20)
+    PARTS.append(o)
 
 
-# Each design draws itself; `full` adds the light. h = hollow half width, w = blade half width.
-def pair(z1, h, w, t, top, low=0.03, trim=True):
-    rail(0, z1, h, w, t)
-    rail(0, z1, mirror(h), mirror(w), t)
-    if trim:
-        for f in (h, mirror(h)):
-            follow(f, low, top, .0042, SILVER, flat=2.6)
+def walk(pts, step):
+    """The closed outline with points at most one step apart."""
+    out = []
+    for i, p in enumerate(pts):
+        q = pts[(i+1) % len(pts)]
+        k = max(1, math.ceil(math.dist(p, q) / step))
+        out += [(p[0] + (q[0]-p[0])*j/k, p[1] + (q[1]-p[1])*j/k) for j in range(k)]
+    return out
 
 
-def light(full, a, b, left, right, bridges=()):
-    if full:
-        slab(a, b, left, right, .011, SOUL)
-    for z in bridges:
-        l, r = left(z), right(z)
-        for x in (l, r):
-            orb(x, z, .0095, SILVER, 2.0)
+def distance(P, pts):
+    """Distance from each point to the outline, and whether the point is inside it."""
+    A = np.array(pts)
+    D = np.roll(A, -1, 0) - A
+    best, inside = np.full(len(P), 9.0), np.zeros(len(P), bool)
+    for a, d in zip(A, D):
+        r = P - a
+        t = np.clip(r @ d / max(d @ d, 1e-12), 0, 1)
+        best = np.minimum(best, np.hypot(*(r - t[:, None]*d).T))
+        if d[1]:
+            inside ^= ((a[1] > P[:, 1]) != (a[1] + d[1] > P[:, 1])) & (r[:, 0] < r[:, 1]*d[0]/d[1])
+    return best, inside
 
 
-def aura(full, z0, z1, left, right):
-    """The one huge soul blade: clear inside, a bright soft rim, fading into the guard."""
-    if not full:
-        return
-    U, N = [-1, -.97, -.93, -.86, -.7, -.45, 0, .45, .7, .86, .93, .97, 1], 90
-    vs, glow = [], []
-    for z in span(z0, z1, N):
-        a, b = left(z), right(z)
-        for u in U:
-            vs.append(((a + b)/2 + u*max(b - a, 0)/2, -.05, z))
-            k = abs(u)
-            rim = 0 if k == 1 else .1 + .62*k**9
-            glow.append(rim*min(1, max(0, (z - z0)/.3)))
-    w = len(U)
-    me = bpy.data.meshes.new("aura")
-    me.from_pydata(vs, [], [(i*w+j, i*w+j+1, i*w+w+j+1, i*w+w+j) for i in range(N-1) for j in range(w-1)])
-    at = me.attributes.new("glow", "FLOAT", "POINT")
-    at.data.foreach_set("value", glow)
-    me.materials.append(AURA)
-    o = bpy.data.objects.new("aura", me)
+def lattice(pts, step, room=0.0):
+    A = np.array(pts)
+    lo, hi = A.min(0) - room, A.max(0) + room
+    X, Z = np.meshgrid(np.arange(lo[0], hi[0] + step, step), np.arange(lo[1], hi[1] + step, step))
+    return np.column_stack([X.ravel(), Z.ravel()]), X.shape
+
+
+def mesh(name, vs, fs, mat, attr, values, smooth=True):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(vs, [], fs)
+    me.attributes.new(attr, "FLOAT", "POINT").data.foreach_set("value", values)
+    me.materials.append(mat)
+    me.shade_smooth()
+    o = bpy.data.objects.new(name, me)
     S.collection.objects.link(o)
     PARTS.append(o)
 
 
-def A(full):  # Regent: straight, broad, calm; long almond hollow
-    h = curve((0, .012), (.12, .04), (.45, .043), (.7, .026), (.8, 0), (1.02, 0))
-    w = curve((0, .072), (.08, .088), (.3, .082), (.65, .094), (.82, .078), (1.0, .002))
-    t = curve((0, .021), (.7, .016), (1, .003))
-    pair(1.0, h, w, t, .79)
-    light(full, .02, .8, mirror(h), h, (.2, .4, .6))
-    aura(full, .05, 1.14, curve((.05, -.09), (.6, -.15), (.85, -.12), (1.14, 0)), curve((.05, .09), (.6, .15), (.85, .12), (1.14, 0)))
-    wings((.2, .06), (.07, -.04), (.15, -.03), .034, under=(.12, -.055))
-    collar(.05, .15)
-    orb(0, .012, .019, SOUL if full else EMBER, 2.7)
-    e = handle()
-    orb(0, e - .024, .032, STEEL, .85); orb(0, e - .024, .015, SILVER, 2.3)
+def forged(pts, t, rim, taper=0.0, step=.0024):
+    """One forged piece: sharp dark rim, a groove, then a pale face that rises to a ridge. The depth comes from the distance to the outline, so it cannot fold over itself."""
+    edge = walk(pts, step)
+    P, _ = lattice(pts, step)
+    d, inside = distance(P, pts)
+    P = P[inside & (d > step*.6)]
+    co, _, fs, *_ = delaunay_2d_cdt([Vector(p) for p in edge] + [Vector(p) for p in P], [(i, (i+1) % len(edge)) for i in range(len(edge))], [], 1, 1e-6)
+    C = np.array([tuple(c) for c in co])
+    d, _ = distance(C, pts)
+    d[d < 1e-5] = 0
+    y = t*np.interp(d/rim, (0, .5, .85, 1, 1.4, 5), (0, .75, .8, .55, 1, 1.75))*(1 - taper*np.maximum(C[:, 1], 0)*.6)
+    tone = np.interp(d/rim, (0, .12, .5, .85, .95, 1.05, 1.15, 1.4, 1.6, 5), (.95, .55, .42, .3, 0, 0, .75, 1, .72, .95))
+    n = len(C)
+    vs = [(x, -h, z) for (x, z), h in zip(C, y)] + [(x, h, z) for (x, z), h in zip(C, y)]
+    fs = [tuple(f) for f in fs]
+    mesh("forged", vs, fs + [tuple(n + i for i in f[::-1]) for f in fs], FORGE, "tone", np.tile(tone, 2))
 
 
-def B(full):  # Crescent: one clean curve, sabre with the hollow near the back
-    c = curve((0, 0), (.35, -.012), (.7, .035), (1.02, .16))
-    k = lambda f, s=1: (lambda z: c(z) + s*f(z))
-    ih, il = curve((0, .008), (.15, .026), (.55, .026), (.76, 0), (1.02, 0)), curve((0, .008), (.15, .026), (.55, .026), (.76, 0), (1.02, 0))
-    edge, back = curve((0, .052), (.4, .078), (.75, .082), (1.02, .001)), curve((0, .05), (.4, .052), (.76, .036), (1.02, .001))
-    t = curve((0, .02), (.7, .015), (1.02, .003))
-    rail(0, 1.02, k(il, -1), k(edge, -1), t)
-    rail(0, 1.02, k(ih), k(back), t)
-    follow(k(ih), .03, .75, .0042, flat=2.6); follow(k(il, -1), .03, .75, .0042, flat=2.6)
-    light(full, .02, .76, k(il, -1), k(ih), (.2, .38, .56))
-    aura(full, .05, 1.16, curve((.05, -.08), (.5, -.15), (.85, -.03), (1.16, .235)), curve((.05, .07), (.5, .08), (.85, .15), (1.16, .24)))
-    facet(bez((0, -.01), (-.06, -.02), (-.12, .0), (-.135, .075)), lambda u: .032*(1 - .7*u)*min(1, (1.0001-u)*7)**.6, STEEL, .95)
-    facet(bez((0, -.01), (.06, -.0), (.12, -.05), (.15, -.12)), lambda u: .032*(1 - .7*u)*min(1, (1.0001-u)*7)**.6, STEEL, .95)
-    collar(.044, .11)
-    orb(0, .006, .018, SOUL if full else EMBER, 2.7)
-    e = handle(lean=.012)
-    tube(bez((0, e + .01), (0, e - .03), (.01, e - .045), (.045, e - .05)), lambda u: .026*(1 - .55*u)*min(1, (1.0001-u)*8)**.5, STEEL, .9)
+def flame(pts, size, power, y=.035):
+    """Soul mist that clings to the outline and drifts towards the tip."""
+    P, (rows, w) = lattice(pts, .006, size*2)
+    N = np.array([noise.noise(Vector((x*13, z*5, size*40))) + .5*noise.noise(Vector((x*30, z*11, 3))) for x, z in P])
+    Q = P - np.column_stack([N*size*.25, size*(.35 + .5*N)])
+    d, inside = distance(Q, pts)
+    d1, in1 = distance(P, pts)
+    glow = np.where(inside, 1, np.clip(1 - d/size, 0, 1)**2)*(.45 + .55*np.clip(.5 + N, 0, 1))
+    glow = np.maximum(glow, np.where(in1, 0, np.clip(1 - d1/(size*.32), 0, 1)**1.5))*power
+    glow = np.where(in1, power*np.maximum(np.clip(1.5 - d1/.022, 0, 1), .16*np.clip(.4 + 1.6*N, 0, 1.5)), glow)
+    mesh("flame", [(x, y, z) for x, z in P], [(i*w+j, i*w+j+1, i*w+w+j+1, i*w+w+j) for i in range(rows-1) for j in range(w-1)], AURA, "glow", glow)
 
 
-def C(full):  # Open Crown: two edges that never meet; the soul makes the point
-    h = curve((0, .014), (.15, .032), (.6, .036), (.94, .03))
-    w = curve((0, .066), (.1, .082), (.5, .076), (.8, .08), (.94, .032))
-    t = curve((0, .021), (.7, .016), (.94, .004))
-    rail(0, .94, h, w, t)
-    rail(0, .84, mirror(h), mirror(curve((0, .066), (.1, .082), (.45, .076), (.7, .08), (.84, .0375))), t)
-    for f, z in ((h, .91), (mirror(h), .81)):
-        follow(f, .03, z, .0042, flat=2.6)
-    light(full, .02, .82, mirror(h), h, (.2, .4, .6))
+def aura(full, right):
+    """5th hit: the same blade again, huge and made of soul light. Clear inside, bright soft rim."""
+    if not full:
+        return
+    pts = both([(x*1.55, .02 + (z - .02)*1.2) for x, z in right])
+    P, (rows, w) = lattice(pts, .005, .03)
+    d, inside = distance(P, pts)
+    glow = np.where(inside, .1 + .75*np.exp(-d/.009) + .12*np.exp(-d/.04), .5*np.clip(1 - d/.025, 0, 1)**2)*np.clip((P[:, 1] - .03)/.12, 0, 1)
+    mesh("aura", [(x, -.05, z) for x, z in P], [(i*w+j, i*w+j+1, i*w+w+j+1, i*w+w+j) for i in range(rows-1) for j in range(w-1)], AURA, "glow", glow)
+
+
+def eye(z, w, h, full, t=.05):
+    """Pointed gem in a dark setting."""
+    diamond = lambda k: both([(0, z - h*k), (w*k*.55, z - h*k*.42), (w*k, z), (w*k*.55, z + h*k*.42), (0, z + h*k)])
+    plate(diamond(1.55), t*.8, .008, STEEL)
+    plate(diamond(1.0), t, w*.5, SOUL if full else GEM)
+    plate(diamond(.42), t*1.12, w*.2, STEEL)
+
+
+def core(full, hollow):
+    """Souls that fill the gap: hollow = right half of the gap, bottom to top."""
     if full:
-        slab(.8, 1.14, curve((.8, -.034), (.95, -.03), (1.14, -.001)), curve((.8, .034), (.95, .03), (1.14, .001)), .011, SOUL)
-    aura(full, .05, 1.24, curve((.05, -.09), (.6, -.14), (.95, -.11), (1.24, 0)), curve((.05, .09), (.6, .14), (.95, .11), (1.24, 0)))
-    wings((.125, .17), (.1, -.05), (.18, .03), .036)
-    collar(.048, .1)
-    orb(0, .006, .019, SOUL if full else EMBER, 2.7)
-    e = handle()
-    tube([Vector((.03*math.sin(a), 0, e - .034 - .03*math.cos(a))) for a in span(0, math.tau, 40)], lambda u: .0095, STEEL, 1.1)
+        f = curve(*[(z, x) for x, z in hollow])
+        slab(hollow[0][1], hollow[-1][1], lambda z: -f(z), f, .011, SOUL)
 
 
-def D(full):  # Willow: narrow waist, full leaf belly, big hollow
-    h = curve((0, .008), (.16, .014), (.42, .05), (.6, .052), (.82, 0), (1.02, 0))
-    w = curve((0, .056), (.14, .05), (.42, .1), (.6, .108), (.85, .062), (1.02, .001))
-    t = curve((0, .021), (.7, .016), (1.02, .003))
-    pair(1.02, h, w, t, .81)
-    light(full, .04, .82, mirror(h), h, (.28, .45, .63))
-    aura(full, .05, 1.16, curve((.05, -.07), (.2, -.075), (.55, -.165), (.85, -.11), (1.16, 0)), curve((.05, .07), (.2, .075), (.55, .165), (.85, .11), (1.16, 0)))
-    wings((.15, -.075), (.05, .05), (.14, .05), .034)
-    collar(.042, .2)
-    orb(0, .012, .018, SOUL if full else EMBER, 2.7)
-    e = handle()
-    orb(0, e - .03, .026, STEEL, .9); orb(0, e - .03, .012, SILVER, 2.4)
+def blade(right, hollow, t, rim, full, taper=.6):
+    pts = both(right)
+    open_ = right + [(-x, z) for x, z in reversed(right[:-1])] + [(-x, z) for x, z in hollow[:-1]] + [hollow[-1]] + [(x, z) for x, z in reversed(hollow[:-1])]
+    forged(open_, t, rim, taper)
+    core(full, hollow)
+    flame(pts, .1 if full else .07, .8 if full else .55)
+    aura(full, right)
 
 
-def ribbon(z0, z1, mid, half, t, dy):
-    rings = []
-    for z in span(z0, z1, 110):
-        c, h, k, y = mid(z), max(half(z), 1e-4), t(z), dy(z)
-        rings.append([Vector((c + h*u, y + k*v, z)) for u, v in ((1, 0), (.3, 1), (-.3, 1), (-1, 0), (-.3, -1), (.3, -1))])
-    return loft(rings, STEEL, .0025)
+def cross(z, reach, drop, r, full):
+    """Three-armed cross below the grip, each arm ending in a crescent."""
+    a, e = r*.42, r*1.9
+    side = [(reach - r, z - a), *cub((reach - r, z - a), (reach - r*.5, z - a), (reach - r*.3, z - e*.6), (reach - r*.55, z - e)),
+            *cub((reach - r*.55, z - e), (reach + r*.25, z - e*.6), (reach + r*.45, z - e*.25), (reach + r*.5, z)),
+            *cub((reach + r*.5, z), (reach + r*.45, z + e*.25), (reach + r*.25, z + e*.6), (reach - r*.55, z + e)),
+            *cub((reach - r*.55, z + e), (reach - r*.3, z + e*.6), (reach - r*.5, z + a), (reach - r, z + a))]
+    b = z - drop
+    low = [(0, b - r*.5), *cub((0, b - r*.5), (e*.35, b - r*.45), (e*.7, b - r*.1), (e, b + r*.65)),
+           *cub((e, b + r*.65), (e*.6, b + r*.35), (a, b + r*.5), (a, b + r))]
+    forged(both(low + [(a, z - r*1.0), (r*1.0, z - a)] + side + [(r*1.0, z + a), (r*.55, z + r*.9), (0, z + r*1.05)]), .025, .0095)
+    eye(z, r*.56, r*.7, full, .042)
 
 
-def E_(full):  # Entwined: two blades that cross once, two hollows
-    m = curve((0, .034), (.2, .072), (.33, .042), (.44, 0), (.55, -.044), (.7, -.07), (.88, -.034), (1.0, -.004), (1.04, 0))
-    wd = curve((0, .03), (.2, .034), (.44, .036), (.7, .038), (.9, .034), (1.04, .001))
-    t = curve((0, .015), (.7, .013), (1.04, .003))
-    dy = curve((0, 0), (.28, .002), (.44, .017), (.6, .002), (1.04, 0))
-    for q in (1, -1):
-        ribbon(0, 1.04, lambda z, q=q: q*m(z), wd, t, lambda z, q=q: q*dy(z))
-    g1 = curve((.0, .01), (.2, .036), (.41, .001))
-    g2 = curve((.47, .001), (.64, .032), (.8, .02), (.9, .001))
-    light(full, .02, .4, mirror(g1), g1); light(full, .47, .9, mirror(g2), g2)
-    aura(full, .05, 1.16, curve((.05, -.1), (.2, -.135), (.44, -.08), (.65, -.14), (.85, -.11), (1.16, 0)), curve((.05, .1), (.2, .135), (.44, .08), (.65, .14), (.85, .11), (1.16, 0)))
-    wings((.17, .05), (.06, .05), (.1, -.1), .032, under=(.09, -.07))
-    collar(.05, .09)
-    orb(0, .004, .019, SOUL if full else EMBER, 2.7)
-    e = handle()
-    orb(0, e - .026, .03, STEEL, .85); orb(0, e - .026, .013, SILVER, 2.4)
+def one(full):  # closest to the item picture: broad hooked blade, axe-ended guard
+    right = [(.03, -.02), (.034, .05), *cub((.034, .05), (.045, .125), (.1, .15), (.165, .07)), (.138, .2), (.106, .37), (.108, .4), (.086, .43),
+             (.074, .7), (.077, .73), (.06, .755), (.05, .88), (0, 1.03)]
+    blade(right, [(.012, -.02), (.014, .1), (.03, .22), (.026, .56), (0, .72)], .017, .0155, full)
+    g = [(0, -.07), (.035, -.055), *cub((.035, -.055), (.07, -.03), (.1, -.035), (.13, -.045)), (.142, -.092), (.205, -.075), (.222, -.01), (.2, .062),
+         *cub((.2, .062), (.175, .03), (.16, .012), (.13, .008)), (.07, .012), (.04, .05), (0, .065)]
+    forged(both(g), .028, .0095)
+    flame(both(g), .05, .5, .05)
+    eye(-.004, .029, .046, full, .056)
+    e = handle(top=-.06, length=.25)
+    q = [(0, e - .125), (.03, e - .09), *cub((.03, e - .09), (.06, e - .075), (.08, e - .04), (.082, e + .012)), *cub((.082, e + .012), (.06, e - .025), (.035, e - .02), (.026, e + .006)), (0, e + .008)]
+    forged(both(q), .024, .0085)
 
 
-def F(full):  # Half Crown: strong cutting edge, slim bow-shaped back rail, half ring guard
-    c = curve((0, .0), (1.02, -.012))
-    main_i, main_o = curve((0, .004), (.5, -.012), (.84, .018), (1.02, -.012)), curve((0, -.066), (.3, -.086), (.7, -.09), (.9, -.066), (1.02, -.013))
-    bow_i, bow_o = curve((0, .03), (.2, .068), (.5, .078), (.72, .05), (.86, .016)), curve((0, .058), (.2, .098), (.5, .104), (.72, .076), (.86, .019))
-    t = curve((0, .021), (.7, .016), (1.02, .003))
-    rail(0, 1.02, main_i, main_o, t)
-    rail(0, .86, bow_i, bow_o, curve((0, .017), (.86, .008)))
-    follow(main_i, .03, .84, .0042, flat=2.6)
-    light(full, .02, .845, main_i, bow_i, (.2, .4, .6))
-    aura(full, .05, 1.16, curve((.05, -.08), (.5, -.145), (.85, -.12), (1.16, -.015)), curve((.05, .08), (.45, .155), (.8, .1), (1.16, -.013)))
-    facet([Vector((.012 + .125*math.cos(a), 0, .055 + .085*math.sin(a))) for a in span(math.radians(-196), math.radians(8), 50)],
-         lambda u: .026*min(1, 5*u + .12, 5*(1-u) + .12), STEEL, .95)
-    collar(.05, .12)
-    orb(0, .006, .019, SOUL if full else EMBER, 2.7)
-    e = handle()
-    orb(0, e - .026, .029, STEEL, .85); orb(0, e - .026, .013, SILVER, 2.4)
+def two(full):  # the king's own sword, sized for one hand: long narrow blade, great cross below the grip
+    right = [(.024, -.02), (.03, .03), (.05, .055), *cub((.05, .055), (.04, .1), (.046, .125), (.088, .15)), (.074, .3), (.066, .47), (.068, .5), (.05, .53),
+             (.043, .9), (.046, .92), (0, 1.1)]
+    blade(right, [(.008, -.02), (.009, .12), (.02, .24), (.016, .74), (0, .86)], .015, .0115, full)
+    g = [(0, -.05), (.03, -.035), (.075, -.022), *cub((.075, -.022), (.1, -.022), (.105, -.04), (.1, -.065)), *cub((.1, -.065), (.135, -.04), (.145, .01), (.118, .068)),
+         *cub((.118, .068), (.115, .03), (.1, .012), (.075, .012)), (.035, .02), (0, .05)]
+    forged(both(g), .024, .0078)
+    flame(both(g), .045, .5, .05)
+    eye(0, .024, .038, full, .05)
+    e = handle(top=-.045, length=.24, r=.018)
+    cross(e - .048, .178, .175, .042, full)
 
 
-DESIGNS = [("A", "Regent", A), ("B", "Crescent", B), ("C", "Open Tip", C), ("D", "Willow", D), ("E", "Entwined", E_), ("F", "Bow Back", F)]
+def three(full):  # both together: hooked blade with a wide soul gap, swept guard, small cross pommel
+    right = [(.036, -.02), (.04, .04), *cub((.04, .04), (.045, .11), (.085, .125), (.15, .05)), *cub((.15, .05), (.142, .16), (.118, .24), (.106, .36)), (.112, .4), (.092, .425),
+             (.09, .66), (.098, .7), (.074, .73), *cub((.074, .73), (.07, .86), (.04, .97), (0, 1.07))]
+    blade(right, [(.016, -.02), (.02, .08), (.046, .24), (.043, .58), (0, .8)], .017, .0135, full)
+    g = [(0, -.075), (.03, -.06), *cub((.03, -.06), (.07, -.045), (.11, -.06), (.135, -.1)), *cub((.135, -.1), (.175, -.075), (.21, -.02), (.215, .06)),
+         *cub((.215, .06), (.18, .02), (.13, -.002), (.075, .002)), (.042, .04), (0, .06)]
+    forged(both(g), .028, .0095)
+    flame(both(g), .05, .5, .05)
+    eye(-.008, .028, .046, full, .056)
+    e = handle(top=-.062, length=.25)
+    cross(e - .034, .098, .092, .031, full)
+
+
+DESIGNS = [("1", "Item blade", one), ("2", "King's cross", two), ("3", "Mix", three)]
 DESIGNS = [d for d in DESIGNS if d[0] in ONLY]
 COLS = min(3, len(DESIGNS))
 ROWS = math.ceil(len(DESIGNS) / COLS)
-CW, CH = 1.12, 1.86
+CW, CH = 1.2, 2.16
 TEXT = material("text", (.75, .82, .84), 0, 1, emit=.8)
 
 
@@ -366,12 +380,12 @@ for k, (letter, name, draw) in enumerate(DESIGNS):
     for full in (False, True):
         PARTS.clear()
         draw(full)
-        M = Matrix.Translation((cx + (.25 if full else -.25), 0, cz - .38)) @ Matrix.Rotation(math.radians(-24), 4, "Z")
+        M = Matrix.Translation((cx + (.28 if full else -.28), 0, cz - .31)) @ Matrix.Rotation(math.radians(-24), 4, "Z")
         for o in PARTS:
             o.matrix_world = M @ o.matrix_world
-    label(f"{letter}   {name}", cx, cz - .9, .07)
-    label("empty", cx - .25, cz - .8, .032)
-    label("5th hit", cx + .25, cz - .8, .032)
+    label(f"{letter}   {name}", cx, cz - 1.02, .07)
+    label("empty", cx - .28, cz - .93, .032)
+    label("5th hit", cx + .28, cz - .93, .032)
 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type, cam.data.ortho_scale = "ORTHO", max(COLS*CW, ROWS*CH)
