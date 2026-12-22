@@ -25,6 +25,8 @@ local Items: { [string]: Item } = {
 	RoastMeat = { name = "Hearth Roast", kind = "Food", sell = 16 },
 	GrilledFish = { name = "Grilled Fish", kind = "Food", sell = 15 },
 	HoneyBread = { name = "Honey Bread", kind = "Food", sell = 12 },
+	FisherBroth = { name = "Fisher's Broth", kind = "Food", sell = 16 },
+	AnglerFeast = { name = "Angler's Feast", kind = "Food", sell = 16 },
 	-- Forged at the anvil (docs/MVP-SPEC.md, Forge). The merchant never buys blades: players trade them at stalls.
 	BladeCommon = { name = "Common Blade", kind = "Blade", sell = 0 },
 	BladeUncommon = { name = "Uncommon Blade", kind = "Blade", sell = 0 },
