@@ -1,21 +1,36 @@
 --!strict
 -- TEMPORARY test tool (remove before release): puts a recipe-tree weapon in the player's hands, picked in the client half.
--- Until the tree's own models are in the game, the weapon is a copy of the StarterPack Tool whose moves it borrows.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterPack = game:GetService("StarterPack")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local WeaponLab = {}
 
-local function stand(moves: string): Tool?
-	for _, tool in StarterPack:GetChildren() do
-		if tool:IsA("Tool") and tool:GetAttribute("Weapon") == moves then
-			return tool
-		end
+-- The Tool: a small unseen handle in the right hand; the client draws the weapon on it (Client.WeaponModels) and
+-- moves the marks to its real length. `Style` picks its effects, `Weapon` its moves and powers.
+local function build(id: string): Tool
+	local style = WeaponStyles.DATA[id]
+	local tool = Instance.new("Tool")
+	tool.Name = style.name
+	tool.CanBeDropped = false
+	tool:SetAttribute("Weapon", id)
+	tool:SetAttribute("Style", id)
+	tool:SetAttribute("Charge", 0)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 1, 0.2)
+	handle.Transparency = 1
+	handle.CanCollide, handle.CanQuery, handle.CanTouch, handle.Massless = false, false, false, true
+	handle.Parent = tool
+	local marks: { [string]: number } = { Base = 0.6, TipIn = style.reach * 0.6, Tip = style.reach }
+	for name, y in marks do
+		local mark = Instance.new("Attachment")
+		mark.Name = name
+		mark.Position = Vector3.new(0, y, 0)
+		mark.Parent = handle
 	end
-	return nil
+	return tool
 end
 
 -- "" puts the test weapon away.
@@ -33,24 +48,11 @@ local function pick(player: Player, id: string)
 			end
 		end
 	end
-	character:SetAttribute("Style", nil)
 	humanoid:UnequipTools()
-	local style = WeaponStyles.DATA[id]
-	if not style then
+	if not WeaponStyles.DATA[id] then
 		return
 	end
-	if style.moves == "Fists" then
-		character:SetAttribute("Style", id) -- bare hands: the character itself carries the look
-		return
-	end
-	local source = stand(style.moves)
-	if not source then
-		warn(`[WeaponLab] no {style.moves} in StarterPack to lend its moves to {style.name}`)
-		return
-	end
-	local tool = source:Clone()
-	tool.Name = style.name
-	tool:SetAttribute("Style", id)
+	local tool = build(id)
 	tool.Parent = backpack
 	humanoid:EquipTool(tool)
 end

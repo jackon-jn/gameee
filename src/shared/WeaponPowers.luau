@@ -1,0 +1,301 @@
+--!strict
+-- What each recipe-tree weapon does beyond its blows: passives that work on every hit, and one power that goes off by
+-- itself every `every` hits. There are no skill buttons. Shared by Server.Systems.Combat.Powers (which runs them) and
+-- the client (effects and texts). Shares are parts of the hit's own damage; `power` is in seconds of the weapon's
+-- damage a second; times in seconds, distances in studs.
+local WeaponStyles = require(script.Parent.WeaponStyles)
+
+local WeaponPowers = {}
+
+export type Passive = {
+	kind: string, -- a key of KINDS
+	name: string,
+	text: string,
+	status: string?, -- dot and slow and mark: the name shown on the target
+	share: number?,
+	time: number?,
+	chance: number?,
+	below: number?, -- execute: under this share of the target's health
+	max: number?, -- mark: most stacks
+	count: number?, -- chain: most targets
+	radius: number?,
+}
+
+export type Burst = {
+	kind: string, -- "ring" | "wave" | "rain" | "chain" | "pull" | "sun"
+	name: string,
+	text: string,
+	every: number,
+	power: number, -- for each target struck (rain and chain: for each strike)
+	radius: number, -- wave: length
+	width: number?, -- wave
+	count: number?, -- rain and chain
+	heal: number?, -- share of your health given back
+}
+
+export type Powers = { passives: { Passive }, burst: Burst }
+
+WeaponPowers.KINDS = {
+	dot = true,
+	slow = true,
+	mark = true,
+	chain = true,
+	echo = true,
+	leech = true,
+	ward = true,
+	crit = true,
+	execute = true,
+}
+
+local function percent(share: number): string
+	return `{math.round(share * 100)}%`
+end
+
+local function dot(name: string, status: string, share: number, time: number): Passive
+	return {
+		kind = "dot",
+		name = name,
+		status = status,
+		share = share,
+		time = time,
+		text = `Hits leave {status}: {percent(share)} more damage over {time} s`,
+	}
+end
+local function slow(name: string, share: number, time: number): Passive
+	return {
+		kind = "slow",
+		name = name,
+		status = "Slow",
+		share = share,
+		time = time,
+		text = `Hits slow by {percent(share)} for {time} s`,
+	}
+end
+local function mark(name: string, max: number, share: number): Passive
+	return {
+		kind = "mark",
+		name = name,
+		status = "Marked",
+		max = max,
+		share = share,
+		time = 6,
+		text = `Each hit marks: +{percent(share)} damage a mark, up to {max}`,
+	}
+end
+local function chain(name: string, share: number, count: number): Passive
+	return {
+		kind = "chain",
+		name = name,
+		share = share,
+		count = count,
+		radius = 14,
+		text = `Hits jump to {count} more for {percent(share)}`,
+	}
+end
+local function echo(name: string, share: number): Passive
+	return {
+		kind = "echo",
+		name = name,
+		share = share,
+		time = 0.35,
+		text = `Every hit strikes again for {percent(share)}`,
+	}
+end
+local function leech(name: string, share: number): Passive
+	return { kind = "leech", name = name, share = share, text = `Heals you for {percent(share)} of the damage` }
+end
+local function ward(name: string, share: number): Passive
+	return { kind = "ward", name = name, share = share, text = `You take {percent(share)} less damage` }
+end
+local function crit(name: string, chance: number, share: number): Passive
+	return {
+		kind = "crit",
+		name = name,
+		chance = chance,
+		share = share,
+		text = `{percent(chance)} chance of a hit with +{percent(share)}`,
+	}
+end
+local function execute(name: string, below: number, share: number): Passive
+	return {
+		kind = "execute",
+		name = name,
+		below = below,
+		share = share,
+		text = `+{percent(share)} damage to foes under {percent(below)} health`,
+	}
+end
+
+local function burst(
+	every: number,
+	kind: string,
+	name: string,
+	power: number,
+	radius: number,
+	text: string,
+	more: { width: number?, count: number?, heal: number? }?
+): Burst
+	local m: { width: number?, count: number?, heal: number? } = more or {}
+	return {
+		every = every,
+		kind = kind,
+		name = name,
+		power = power,
+		radius = radius,
+		text = text,
+		width = m.width,
+		count = m.count,
+		heal = m.heal,
+	}
+end
+
+WeaponPowers.DATA = {
+	talos = {
+		passives = { dot("Molten Ichor", "Burn", 0.2, 3) },
+		burst = burst(8, "ring", "Bronze Stomp", 0.8, 7, "The ground rings with a wave of hot bronze"),
+	},
+	firebird = {
+		passives = { crit("Bright Feather", 0.15, 0.5) },
+		burst = burst(10, "wave", "Feather Fan", 0.8, 22, "A fan of burning feathers flies forward", { width = 9 }),
+	},
+	anansi = {
+		passives = { slow("Sticky Thread", 0.3, 2) },
+		burst = burst(10, "pull", "Web Snare", 0.7, 9, "Threads drag every foe near you together"),
+	},
+	simurgh = {
+		passives = { leech("Healing Feather", 0.06) },
+		burst = burst(8, "wave", "Wingbeat", 0.9, 24, "One beat of the great wings rolls forward", { width = 10 }),
+	},
+	butterfly = {
+		passives = { dot("Obsidian Splinters", "Bleed", 0.25, 4) },
+		burst = burst(6, "rain", "Night Swarm", 0.3, 16, "Six obsidian moths dive on your foes", { count = 6 }),
+	},
+	maui = {
+		passives = { slow("Snared", 0.35, 2) },
+		burst = burst(9, "pull", "Hauled Sun", 1, 12, "The hook hauls every foe near you in"),
+	},
+	sickle = {
+		passives = { mark("Gate Toll", 7, 0.04) },
+		burst = burst(7, "ring", "Seventh Gate", 1.1, 10, "The seventh hit opens the gate below"),
+	},
+	pike = {
+		passives = { echo("Second Jaw", 0.35) },
+		burst = burst(8, "wave", "River Rush", 1.1, 28, "A river breaks loose ahead of you", { width = 8 }),
+	},
+	xibalba = {
+		passives = { dot("House of Knives", "Bleed", 0.35, 4) },
+		burst = burst(8, "rain", "House of Bats", 0.3, 18, "Eight shadow bats fall on your foes", { count = 8 }),
+	},
+	leigong = {
+		passives = { chain("Drum Spark", 0.35, 2) },
+		burst = burst(5, "ring", "Duke's Drumbeat", 1, 12, "Every fifth hit beats the thunder drum"),
+	},
+	barque = {
+		passives = { mark("Weighed Heart", 5, 0.06), ward("Night Deck", 0.1) },
+		burst = burst(9, "wave", "Night Crossing", 1.3, 32, "The barque of night sails through", { width = 11 }),
+	},
+	ygg = {
+		passives = { ward("Bark Skin", 0.2), leech("Living Sap", 0.05) },
+		burst = burst(9, "ring", "World Bloom", 1, 13, "Roots burst up; you heal a tenth", { heal = 0.1 }),
+	},
+	keris = {
+		passives = { dot("Naga Venom", "Venom", 0.4, 4), slow("Cold Coil", 0.25, 2) },
+		burst = burst(12, "pull", "Naga Coil", 1.4, 12, "The serpent coils and crushes"),
+	},
+	impundulu = {
+		passives = { chain("Arc Feather", 0.35, 3), leech("Storm Thirst", 0.05) },
+		burst = burst(9, "rain", "Storm Nest", 0.45, 20, "Seven bolts fall from the nest", { count = 7 }),
+	},
+	tengu = {
+		passives = { crit("Keen Wind", 0.2, 0.8), echo("After-Cut", 0.25) },
+		burst = burst(8, "wave", "Gale Cutter", 1.4, 34, "The gale itself becomes the blade", { width = 12 }),
+	},
+	houyi = {
+		passives = { dot("Sun Fire", "Burn", 0.4, 3), crit("Archer's Eye", 0.2, 0.6) },
+		burst = burst(9, "rain", "Nine Suns", 0.4, 24, "Nine arrows of sun fall", { count = 9 }),
+	},
+	caladbolg = {
+		passives = { echo("Hard Light", 0.35), mark("Hilltop", 6, 0.05) },
+		burst = burst(10, "wave", "Rainbow Arc", 1.9, 40, "A rainbow that levels hills", { width = 14 }),
+	},
+	volva = {
+		passives = { mark("Foretold", 8, 0.05), execute("Last Page", 0.3, 0.35) },
+		burst = burst(8, "chain", "Prophecy Fulfilled", 0.8, 22, "Fate's thread ties six foes", { count = 6 }),
+	},
+	bakunawa = {
+		passives = { slow("Deep Tide", 0.4, 2.5), leech("Moon Hunger", 0.08) },
+		burst = burst(6, "pull", "Swallow the Moon", 1.9, 16, "The sea dragon swallows everything near"),
+	},
+	cave = {
+		passives = { ward("Morning Light", 0.2), dot("Mirror Glare", "Burn", 0.45, 3) },
+		burst = burst(9, "ring", "The Cave Opens", 1.9, 16, "Daylight breaks out; you heal", { heal = 0.12 }),
+	},
+	hfist = {
+		passives = { ward("Guardian Hide", 0.25), slow("Fire Eater", 0.35, 2) },
+		burst = burst(12, "ring", "Twin Guardian Roar", 2.1, 15, "Both guardians roar at once"),
+	},
+	surtr = {
+		passives = {
+			dot("Muspel Fire", "Burn", 0.5, 3),
+			execute("End of Days", 0.3, 0.4),
+			echo("Second Dusk", 0.25),
+		},
+		burst = burst(8, "wave", "Twilight of Fire", 2.4, 38, "A wall of fire ends the day", { width = 16 }),
+	},
+	samjogo = {
+		passives = {
+			dot("Sun Core", "Burn", 0.6, 4),
+			crit("Three Talons", 0.25, 1),
+			execute("Sunset", 0.35, 0.5),
+		},
+		burst = burst(10, "sun", "First Sunrise", 3, 20, "Three crows dive, then the first sun rises"),
+	},
+} :: { [string]: Powers }
+
+function WeaponPowers.passive(id: string, kind: string): Passive?
+	local powers = WeaponPowers.DATA[id]
+	if powers then
+		for _, passive in powers.passives do
+			if passive.kind == kind then
+				return passive
+			end
+		end
+	end
+	return nil
+end
+
+-- What one hit's damage is multiplied by, and whether it was a critical one. `roll` is 0..1, `marks` the marks already
+-- on the target, `health` the share of health it has left.
+function WeaponPowers.scale(id: string, roll: number, marks: number, health: number): (number, boolean)
+	local factor, critical = 1, false
+	local marked = WeaponPowers.passive(id, "mark")
+	if marked then
+		factor += math.min(marks, marked.max :: number) * (marked.share :: number)
+	end
+	local ending = WeaponPowers.passive(id, "execute")
+	if ending and health < (ending.below :: number) then
+		factor += ending.share :: number
+	end
+	local lucky = WeaponPowers.passive(id, "crit")
+	if lucky and roll < (lucky.chance :: number) then
+		factor *= 1 + (lucky.share :: number)
+		critical = true
+	end
+	return factor, critical
+end
+
+-- The hit count after one more hit, and whether the power goes off (the count then starts again).
+function WeaponPowers.charge(id: string, count: number): (number, boolean)
+	local every = WeaponPowers.DATA[id].burst.every
+	if count + 1 >= every then
+		return 0, true
+	end
+	return count + 1, false
+end
+
+-- Damage of one strike of the weapon's power.
+function WeaponPowers.burstDamage(id: string): number
+	return math.round(WeaponPowers.DATA[id].burst.power * WeaponStyles.dps(WeaponStyles.DATA[id].tier))
+end
+
+return WeaponPowers

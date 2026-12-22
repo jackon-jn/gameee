@@ -1,0 +1,350 @@
+-- The fighting styles: one per weapon type, turned into clips by scripts/style_solve.luau (docs/anims/styles.md).
+-- tempo = seconds of wind-up, blow and recovery. A cut swings the blade from `from` to `to` degrees (0 = straight
+-- ahead, + = to the right or, with a tilt, up) on a plane tilted `tilt` degrees. `spin`, `lift` and `flip` move the whole
+-- body; `step` is how far the blow carries the fighter; `power` scales its damage; `slow` stretches its timing.
+
+local function cut(tilt, from, to, more)
+	local s = { kind = "slash", tilt = tilt, from = from, to = to }
+	for k, v in more or {} do
+		s[k] = v
+	end
+	return s
+end
+
+local function stab(more)
+	local s = { kind = "thrust" }
+	for k, v in more or {} do
+		s[k] = v
+	end
+	return s
+end
+
+local function poses(list, more)
+	local s = { kind = "pose", poses = list }
+	for k, v in more or {} do
+		s[k] = v
+	end
+	return s
+end
+
+local function move(strokes, more)
+	local m = { strokes = strokes }
+	for k, v in more or {} do
+		m[k] = v
+	end
+	return m
+end
+
+-- An archer's shot: side on, the string hand drawn back level with the cheek, then flung open.
+local function draw(more)
+	return poses({
+		{ hand = { 0.35, 0.02, 0.35 }, left = { -0.12, 0.04, -1 }, leftEdge = { 0, 0.9, -0.3 }, twist = -62, lean = 2 },
+		{ hand = { 0.6, 0.02, 0.6 }, left = { -0.1, 0.06, -1 }, leftEdge = { 0, 0.9, -0.3 }, twist = -66, lean = -3 },
+		{ hand = { 0.85, -0.25, 0.7 }, left = { -0.14, 0.12, -1 }, leftEdge = { 0, 0.9, -0.3 }, twist = -58, lean = 0 },
+	}, more)
+end
+
+-- The cuts every bladed style shares; each style picks and re-times what suits it.
+local down = cut(38, 125, -105) -- high right to low left
+local back = cut(-24, -118, 108) -- high left to low right
+local level = cut(6, 128, -118)
+local rise = cut(-52, 118, -112) -- low right to high left
+local riseBack = cut(52, -118, 108) -- low left to high right
+local over = cut(88, 150, -58)
+
+local ROUND = { shape = "round", power = 1.2, step = 4 }
+local function round(more)
+	local out = table.clone(ROUND)
+	for k, v in more do
+		out[k] = v
+	end
+	return out
+end
+
+return {
+	Sword = {
+		tempo = { 0.1, 0.17, 0.26 },
+		idle = { hand = { 0.35, -0.8, -0.45 }, blade = { -0.25, 0.75, -0.65 }, left = { 8, 12, 0 }, st = 12, twist = -8 },
+		run = { hand = { 0.4, -0.9, 0.25 }, blade = { 0.25, -0.35, 0.9 }, left = { 0, 8, 0 } },
+		swing = 10,
+		moves = {
+			down = move({ down }),
+			back = move({ back }),
+			level = move({ level }, { step = 3 }),
+			rise = move({ rise }),
+			riseBack = move({ riseBack }),
+			over = move({ over }, { power = 1.2, slow = 1.15 }),
+			stab = move({ stab() }, { shape = "thrust", step = 4 }),
+			lunge = move({ stab({ st = 44, body = 1.2 }) }, { shape = "thrust", step = 9, power = 1.3, slow = 1.2 }),
+			cross = move({ down, cut(-38, -125, 105) }, { power = 1.25, step = 4 }),
+			spin = move({ cut(4, 118, 40, { time = 2.1, body = 0.6 }) }, round({ spin = 360 })),
+			spinRise = move({ cut(-40, 115, -110, { time = 1.7, body = 0.7 }) }, round({ spin = 360, lift = 1.6 })),
+			flurry = move(
+				{ stab({ time = 0.55 }), stab({ time = 0.55, height = 0.2 }), stab({ time = 0.6, height = -0.25 }) },
+				{ shape = "thrust", power = 1.2, step = 3 }
+			),
+			leap = move(
+				{ cut(86, 155, -62, { time = 1.5, st = 40 }) },
+				{ lift = 3.4, step = 8, power = 1.45, slow = 1.5, slam = true, shape = "round" }
+			),
+			flip = move(
+				{ cut(84, 150, -65, { time = 2.1, st = 40 }) },
+				{ lift = 4, flip = 360, step = 9, power = 1.55, slow = 1.6, slam = true, shape = "round" }
+			),
+			storm = move({
+				cut(35, 125, -110, { time = 0.75 }),
+				cut(-30, -120, 110, { time = 0.75 }),
+				cut(-55, 118, -112, { time = 0.75 }),
+				cut(8, -122, 118, { time = 0.75 }),
+			}, { power = 1.35, step = 5 }),
+			-- the black sun: three cuts, each faster, that wind into a full turn
+			eclipse = move({
+				cut(30, 125, -112, { time = 0.7 }),
+				cut(-8, -122, 118, { time = 0.7 }),
+				cut(2, 124, -118, { time = 1.4, body = 0.8 }),
+			}, round({ spin = 720, lift = 1.8, power = 1.5, step = 5, slow = 1.15 })),
+			-- the last blow of the best sword: up into the air, a hanging moment, and the sky comes down
+			skyfall = move({
+				cut(-70, 118, -128, { time = 0.9, st = 30 }),
+				cut(87, 158, -68, { time = 1.3, wait = 5.2, st = 48 }),
+			}, { lift = 6, flip = 360, step = 9, power = 2, slow = 1.35, slam = true, shape = "round" }),
+		},
+	},
+
+	Daggers = {
+		tempo = { 0.06, 0.12, 0.17 },
+		guard = true,
+		idle = {
+			hand = { 0.2, -0.55, -0.8 },
+			blade = { -0.5, 0.45, -0.75 },
+			leftHand = { -0.2, -0.7, -0.7 },
+			st = 18,
+			lean = 10,
+			twist = -10,
+		},
+		run = { hand = { 0.45, -0.85, 0.5 }, blade = { 0.3, -0.2, 0.93 }, left = { -35, 14, 0 }, lean = 8 },
+		swing = 12,
+		moves = {
+			right = move({ cut(20, 105, -90) }, { step = 3 }),
+			left = move({ cut(20, 105, -90, { side = -1 }) }, { step = 3 }),
+			lowRight = move({ cut(-45, 105, -95) }, { step = 3 }),
+			lowLeft = move({ cut(-45, 105, -95, { side = -1 }) }, { step = 3 }),
+			scissor = move({ cut(28, 118, -75, { both = true, time = 1.2 }) }, { power = 1.3, step = 5, slow = 1.2 }),
+			fangs = move({ stab({ time = 0.9 }), stab({ side = -1, time = 0.9 }) }, { shape = "thrust", step = 4 }),
+			rush = move({
+				stab({ time = 0.75 }),
+				stab({ side = -1, time = 0.75 }),
+				stab({ time = 0.75, height = 0.2 }),
+				stab({ side = -1, time = 0.75, height = -0.2 }),
+			}, { shape = "thrust", power = 1.15, step = 5 }),
+			cyclone = move(
+				{ cut(6, 112, 60, { both = true, time = 2.9, body = 0.5 }) },
+				round({ spin = 720, lift = 1.4, step = 6 })
+			),
+			pounce = move(
+				{ cut(82, 145, -60, { both = true, time = 2.3, st = 42 }) },
+				{ lift = 3.2, flip = 360, step = 10, power = 1.5, slow = 1.7, slam = true, shape = "round" }
+			),
+		},
+	},
+
+	Gauntlets = {
+		tempo = { 0.07, 0.11, 0.18 },
+		guard = true,
+		idle = {
+			hand = { 0.05, -0.2, -0.95 },
+			blade = { 0, 0.4, -0.9 },
+			leftHand = { 0.1, 0.05, -1 },
+			st = 24,
+			lean = 6,
+			twist = -22,
+		},
+		run = { hand = { 0.3, -0.6, -0.6 }, blade = { 0, 0.4, -0.9 }, leftHand = { -0.3, -0.6, -0.6 }, lean = 8 },
+		swing = 14,
+		moves = {
+			jab = move({ stab({ side = -1, body = 0.7 }) }, { shape = "thrust", step = 2.5 }),
+			straight = move({ stab({ body = 1.2 }) }, { shape = "thrust", step = 3.5 }),
+			hookRight = move({ cut(8, 100, -72, { body = 1.4 }) }, { step = 3 }),
+			hookLeft = move({ cut(8, 100, -72, { side = -1, body = 1.4 }) }, { step = 3 }),
+			upper = move(
+				{ cut(-82, 62, -118, { body = 1.2, time = 1.3 }) },
+				{ step = 3, power = 1.25, lift = 1.2, slow = 1.2 }
+			),
+			barrage = move({
+				stab({ time = 0.7 }),
+				stab({ side = -1, time = 0.7 }),
+				stab({ time = 0.7, height = 0.15 }),
+				stab({ side = -1, time = 0.7, height = -0.15 }),
+				stab({ time = 0.9 }),
+			}, { shape = "thrust", power = 1.25, step = 4 }),
+			backfist = move({ cut(4, 104, -60, { time = 1.7 }) }, round({ spin = 360 })),
+			quake = move(
+				{ cut(86, 150, -70, { both = true, time = 1.6, st = 44 }) },
+				{ lift = 3.6, step = 7, power = 1.6, slow = 1.9, slam = true, shape = "round" }
+			),
+		},
+	},
+
+	Axe = {
+		tempo = { 0.16, 0.18, 0.3 },
+		idle = { hand = { 0.45, -0.75, -0.4 }, blade = { 0.2, 0.92, -0.3 }, left = { 12, 14, 0 }, st = 16, twist = -12 },
+		run = { hand = { 0.45, -0.75, -0.3 }, blade = { 0.3, 0.75, 0.55 }, left = { 0, 10, 0 } },
+		swing = 8,
+		moves = {
+			chop = move({ cut(68, 140, -75) }, { step = 3 }),
+			hew = move({ cut(12, 132, -108, { body = 1.2 }) }, { step = 3 }),
+			hewBack = move({ cut(-14, -120, 115, { body = 1.2 }) }, { step = 3 }),
+			split = move({ cut(89, 160, -72, { st = 36 }) }, { power = 1.3, slow = 1.2, slam = true }),
+			reel = move({ cut(8, 118, 50, { time = 2, body = 0.6 }) }, round({ spin = 360, step = 5 })),
+			fell = move(
+				{ cut(80, 155, -68, { time = 1.6, st = 42 }) },
+				{ lift = 3, step = 7, power = 1.5, slow = 1.3, slam = true, shape = "round" }
+			),
+		},
+	},
+
+	Scythe = {
+		tempo = { 0.17, 0.22, 0.28 },
+		twoHand = -1.3,
+		idle = { hand = { -0.1, -0.55, -0.85 }, blade = { 0.6, 0.75, -0.25 }, st = 14, twist = -14 },
+		run = { hand = { 0.0, -0.7, -0.7 }, blade = { 0.75, 0.45, 0.45 }, lean = 6 },
+		swing = 0,
+		moves = {
+			reap = move({ cut(-6, 130, -120, { body = 1.2 }) }, { step = 3 }),
+			reapBack = move({ cut(-12, -120, 122, { body = 1.2 }) }, { step = 3 }),
+			hook = move({ cut(72, 145, -70) }, { power = 1.15 }),
+			harvest = move({ cut(-4, 122, 60, { time = 1.9, body = 0.6 }) }, round({ spin = 360, power = 1.35 })),
+		},
+	},
+
+	Spear = {
+		tempo = { 0.11, 0.13, 0.22 },
+		twoHand = -1.4,
+		idle = { hand = { 0.15, -0.8, -0.55 }, blade = { -0.2, 0.18, -0.96 }, st = 22, twist = -24, lean = 4 },
+		run = { hand = { 0.3, -0.85, -0.3 }, blade = { -0.35, 0.3, -0.9 }, lean = 6 },
+		swing = 0,
+		moves = {
+			jab = move({ stab({ body = 0.9 }) }, { shape = "thrust", step = 3 }),
+			high = move({ stab({ height = 0.25 }) }, { shape = "thrust", step = 3 }),
+			sweep = move({ cut(-4, 112, -112, { time = 1.4 }) }, { step = 2 }),
+			impale = move({ stab({ st = 46, body = 1.25, time = 1.2 }) }, {
+				shape = "thrust",
+				step = 9,
+				power = 1.45,
+				slow = 1.3,
+			}),
+		},
+	},
+
+	Warhammer = {
+		tempo = { 0.24, 0.2, 0.36 },
+		twoHand = -1.2,
+		idle = { hand = { 0.05, -0.65, -0.75 }, blade = { 0.45, 0.8, -0.35 }, st = 18, twist = -10 },
+		run = { hand = { 0.1, -0.6, -0.8 }, blade = { 0.6, 0.6, 0.5 }, lean = 8 },
+		swing = 0,
+		moves = {
+			swing = move({ cut(6, 125, -112, { body = 1.3 }) }, { step = 3 }),
+			golf = move({ cut(-64, 122, -122, { body = 1.2 }) }, { step = 3, power = 1.1 }),
+			whirl = move({ cut(4, 118, 60, { time = 2.1, body = 0.6 }) }, round({ spin = 360, step = 5 })),
+			thunder = move(
+				{ cut(88, 160, -66, { time = 1.5, st = 44 }) },
+				{ lift = 3.6, step = 7, power = 1.6, slow = 1.3, slam = true, shape = "round" }
+			),
+		},
+	},
+
+	Staff = {
+		tempo = { 0.12, 0.17, 0.25 },
+		twoHand = -1.1,
+		idle = { hand = { 0.15, -0.6, -0.75 }, blade = { -0.35, 0.9, -0.2 }, st = 10, twist = -8 },
+		run = { hand = { 0.2, -0.7, -0.65 }, blade = { -0.4, 0.7, -0.55 }, lean = 5 },
+		swing = 0,
+		moves = {
+			strike = move({ cut(60, 135, -70) }, { step = 2.5 }),
+			sweep = move({ cut(-10, -118, 112) }, { step = 2.5 }),
+			prod = move({ stab({}) }, { shape = "thrust", step = 3 }),
+			twirl = move({ cut(6, 122, -90, { time = 1.9, body = 0.7 }) }, round({ spin = 360 })),
+			bloom = move(
+				{ cut(88, 150, -78, { time = 1.4, st = 34 }) },
+				{ lift = 2, step = 3, power = 1.5, slow = 1.4, slam = true, shape = "round" }
+			),
+		},
+	},
+
+	Katana = {
+		tempo = { 0.11, 0.11, 0.28 },
+		twoHand = -0.45,
+		idle = { hand = { -0.2, -0.6, -0.8 }, blade = { 0.15, 0.6, -0.8 }, st = 20, lean = 4 },
+		run = { hand = { 0.1, -0.85, -0.4 }, blade = { 0.55, 0.05, 0.83 }, lean = 10 },
+		swing = 0,
+		moves = {
+			draw = move({ cut(-14, -128, 112) }, { step = 5 }),
+			kesa = move({ cut(48, 132, -108) }, { step = 3 }),
+			swallow = move({ cut(-50, 118, -115) }, { step = 3 }),
+			men = move({ cut(89, 150, -48) }, { step = 4, power = 1.15 }),
+			twin = move({ cut(40, 128, -108), cut(-32, -122, 112) }, { step = 5, power = 1.25 }),
+			whirlwind = move(
+				{ cut(3, 122, -100, { time = 2.1, body = 0.7 }) },
+				round({ spin = 360, lift = 1.5, step = 9, power = 1.5, slow = 1.3 })
+			),
+		},
+	},
+
+	Bow = {
+		tempo = { 0.2, 0.12, 0.24 },
+		guard = true,
+		idle = {
+			hand = { 0.35, -0.9, -0.3 },
+			blade = { 0, -0.2, -1 },
+			leftHand = { -0.45, -0.75, -0.5 },
+			st = 14,
+			twist = -14,
+		},
+		run = { hand = { 0.35, -0.9, 0.1 }, blade = { 0, -0.2, -1 }, leftHand = { -0.5, -0.85, 0.1 }, lean = 6 },
+		swing = 12,
+		moves = {
+			shot = move({ draw() }, { shape = "shot", step = -0.5 }),
+			quick = move({ draw({ wait = 0.5 }) }, { shape = "shot", step = 0, power = 0.9 }),
+			twin = move({ draw({ wait = 0.8 }), draw({ wait = 1.1 }) }, { shape = "shot", step = 0, power = 1.1 }),
+			sunshot = move(
+				{ draw({ wait = 1.2, time = 1.4 }) },
+				{ shape = "shot", lift = 3.4, step = -6, spin = 360, power = 1.8, slow = 1.5 }
+			),
+		},
+	},
+
+	Book = {
+		tempo = { 0.13, 0.16, 0.26 },
+		float = true,
+		idle = { hand = { 0.4, -0.85, -0.35 }, blade = { 0, 0, -1 }, left = { 10, 12, 0 }, st = 10 },
+		run = { hand = { 0.4, -0.9, 0.15 }, blade = { 0, 0, -1 }, left = { 0, 8, 0 }, lean = 5 },
+		swing = 12,
+		moves = {
+			point = move({ stab({ height = 0.05 }) }, { shape = "shot", step = 0.5 }),
+			wave = move({ cut(20, 105, -80) }, { shape = "shot", step = 0.5 }),
+			lift = move({ cut(-80, 60, -110, { side = -1 }) }, { shape = "shot", step = 0.5 }),
+			prophecy = move(
+				{ cut(85, 140, -40, { both = true, time = 1.6 }) },
+				{ shape = "shot", lift = 2.2, spin = 360, step = 0, power = 1.8, slow = 1.7 }
+			),
+		},
+	},
+
+	Greatsword = {
+		tempo = { 0.24, 0.2, 0.36 },
+		twoHand = -0.6,
+		idle = { hand = { -0.15, -0.65, -0.75 }, blade = { 0.35, -0.55, -0.75 }, st = 20, lean = 6, twist = 6 },
+		run = { hand = { 0.1, -0.5, -0.85 }, blade = { 0.5, 0.55, 0.65 }, lean = 10 },
+		swing = 0,
+		moves = {
+			cleave = move({ cut(40, 135, -112, { body = 1.25, st = 34 }) }, { step = 4 }),
+			heave = move({ cut(46, -125, 112, { body = 1.2, st = 32 }) }, { step = 3 }),
+			crush = move({ cut(88, 160, -66, { body = 1.2, st = 40 }) }, { step = 4, power = 1.25, slam = true }),
+			tide = move({ cut(2, 120, 50, { time = 2.2, body = 0.6 }) }, round({ spin = 360, step = 5 })),
+			moonfall = move(
+				{ cut(84, 158, -70, { time = 2, st = 48 }) },
+				{ lift = 4.4, flip = 360, step = 10, power = 1.7, slow = 1.35, slam = true, shape = "round" }
+			),
+		},
+	},
+}

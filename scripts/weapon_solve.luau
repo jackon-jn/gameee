@@ -74,7 +74,7 @@ local function solve(hand, blade, prev)
 	return best, handMiss, bladeMiss
 end
 
--- One channel row (11 numbers) from a design key.
+-- One channel row (14 numbers) from a design key.
 local function row(key, prev, label)
 	local lean, twist, roll = key.lean or 0, key.twist or 0, key.roll or 0
 	local body = W.body(lean, twist, roll)
@@ -101,7 +101,7 @@ local function row(key, prev, label)
 	end
 	local left = key.left or { 0, 8, 0 }
 	print(string.format("  %-26s %s", label, note))
-	return { x[1], x[2], x[3], x[4], left[1], left[2], left[3], lean, twist, roll, key.st or 0 }
+	return { x[1], x[2], x[3], x[4], left[1], left[2], left[3], lean, twist, roll, key.st or 0, 0, 0, 0 }
 end
 
 local function round(v)

@@ -3,7 +3,6 @@
 local SlashPath = require(script.Parent.SlashPath)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local WeaponStyles = require(script.Parent.WeaponStyles)
-local Weapons = require(script.Parent.Weapons)
 
 return function()
 	for name, set in WeaponAnims.SETS do
@@ -29,7 +28,7 @@ return function()
 	local names = {}
 	for _, id in WeaponStyles.ORDER do
 		local style = WeaponStyles.DATA[id]
-		assert(Weapons.DATA[style.moves], `{id}: known moves`)
+		assert(#style.moves >= 3, `{id}: a combo`)
 		assert(style.tier >= 1 and style.tier <= 10, `{id}: tier 1..10`)
 		assert(not names[style.name], `{id}: unique name`)
 		names[style.name] = true

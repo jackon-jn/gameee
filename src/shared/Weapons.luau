@@ -36,8 +36,11 @@ export type Weapon = {
 	hitstop: { number },
 	shake: { number },
 	ranged: { range: number, cone: number, speed: number }?, -- Book: auto-aimed pages, no box
-	skill: Skill,
+	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
+	skill: Skill, -- nil on the recipe-tree weapons (Shared.WeaponPowers instead): check before use
 }
+
+local StyleMoves = require(script.Parent.StyleMoves)
 
 local Weapons = {}
 
@@ -216,6 +219,10 @@ Weapons.DATA = {
 	},
 } :: { [string]: Weapon }
 
+for id, data in StyleMoves.DATA do
+	Weapons.DATA[id] = data :: any
+end
+
 export type State = { step: number, at: number }
 
 function Weapons.newState(): State
@@ -228,10 +235,20 @@ function Weapons.busy(state: State, weapon: Weapon, now: number): number
 	return math.max(state.at + wait - now, 0)
 end
 
+-- Every hit time of one step, first to last.
+function Weapons.strokes(weapon: Weapon, step: number): { number }
+	local times = { weapon.hitAt[step] }
+	local extra = weapon.strokes and weapon.strokes[step]
+	if extra then
+		table.move(extra, 1, #extra, 2, times)
+	end
+	return times
+end
+
 -- Holds the clicks until the skill that starts at `now` is over; the combo then starts again at hit 1.
 function Weapons.lock(state: State, weapon: Weapon, now: number)
 	state.step = weapon.hits
-	state.at = now + Weapons.skillTime(weapon.skill) - weapon.endLag
+	state.at = now + (if weapon.skill then Weapons.skillTime(weapon.skill) else 0) - weapon.endLag
 end
 
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter

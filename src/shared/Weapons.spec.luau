@@ -1,16 +1,23 @@
 --!strict
 -- Headless spec for Weapons (`lune run test`): every weapon's data is complete and the click-combo rule holds.
+local WeaponStyles = require(script.Parent.WeaponStyles)
 local Weapons = require(script.Parent.Weapons)
 
 return function()
-	for _, name in Weapons.ORDER do
+	local names = table.clone(Weapons.ORDER)
+	table.move(WeaponStyles.ORDER, 1, #WeaponStyles.ORDER, #names + 1, names)
+	for _, name in names do
 		local w = Weapons.DATA[name]
 		assert(w, `{name} has data`)
 		assert(#w.damage == w.hits and #w.hitAt == w.hits, `{name}: one damage and hit time per hit`)
 		assert(#w.hitstop == w.hits and #w.shake == w.hits, `{name}: one hitstop and shake per hit`)
 		assert(#w.gaps == w.hits - 1, `{name}: one gap between each pair of hits`)
 		for i, g in w.gaps do
-			assert(w.hitAt[i] < g, `{name}: hit {i} lands before the next click is allowed`)
+			local last = 0
+			for _, at in Weapons.strokes(w, i) do
+				assert(at > last and at < g, `{name}: hit {i} lands before the next click is allowed`)
+				last = at
+			end
 			assert(g < w.reset, `{name}: gap {i} shorter than the reset`)
 		end
 		assert(w.hitAt[w.hits] < w.endLag, `{name}: finisher lands before the end lag ends`)
@@ -18,10 +25,26 @@ return function()
 			assert(s >= 0 and s <= 0.15, `{name}: hitstop {i} stays small`)
 		end
 		local sk = w.skill
-		assert(sk.cooldown > Weapons.skillTime(sk), `{name}: skill cooldown longer than the skill`)
-		assert(sk.damage > 0 and sk.windup > 0, `{name}: skill has damage and a wind-up`)
+		assert(sk or WeaponStyles.DATA[name], `{name}: has a skill, or powers instead`)
+		if sk then
+			assert(sk.cooldown > Weapons.skillTime(sk), `{name}: skill cooldown longer than the skill`)
+			assert(sk.damage > 0 and sk.windup > 0, `{name}: skill has damage and a wind-up`)
+		end
 		local size, z = Weapons.box(w, 1)
 		assert(size.Magnitude > 0 and z >= 0, `{name}: hit box in front`)
+	end
+
+	-- A weapon always beats the ones it is made from: damage a second goes up with every tier.
+	local best = {}
+	for _, id in WeaponStyles.ORDER do
+		local w, total, time = Weapons.DATA[id], 0, 0
+		for step = 1, w.hits do
+			total += w.damage[step] * #Weapons.strokes(w, step)
+			time += if step < w.hits then w.gaps[step] else w.endLag
+		end
+		local tier = WeaponStyles.DATA[id].tier
+		assert(total / time > (best[tier - 3] or 0), `{id}: stronger than three tiers below ({total / time})`)
+		best[tier] = math.max(best[tier] or 0, total / time)
 	end
 
 	local sword = Weapons.DATA.Sword

@@ -6,7 +6,8 @@
 -- client sends Combat.Punch for each click. E sends Combat.Skill(aim); the server checks the weapon is held and ready,
 -- then runs the skill (dash, orb, pages, slam or lunge). Bare hands can block: the client sends Combat.Block(on), the
 -- character attributes `Blocking` and `Guard` ("kind|seq": blockHit, guardBreak, hurt) tell every client. Combat.Hit
--- tells every client who was struck (sparks and sound), Combat.Cast where a thrown thing flies. Also answers
+-- tells every client who was struck (sparks and sound), Combat.Cast where a thrown thing flies. Recipe-tree weapons
+-- have no E skill but passives and a power every few hits (Powers). Also answers
 -- TrainingYard's Combat.enemyHit (an enemy striking a player).
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -15,6 +16,8 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+
+local Powers = require(script.Powers)
 
 local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
@@ -127,6 +130,26 @@ local function hitBox(character: Model, frame: CFrame, size: Vector3): { Model }
 	return Weapons.inBox(character, frame, size, HIT_PLAYERS)
 end
 
+-- One combo hit on one target, with the passives of a recipe-tree weapon.
+local function blow(
+	character: Model,
+	target: Model,
+	data: Weapons.Weapon,
+	weapon: string,
+	step: number,
+	away: Vector3,
+	push: number?
+)
+	local damage = data.damage[step]
+	if data.skill then
+		strike(character, target, damage, weapon, step, away, push)
+		return
+	end
+	damage *= Powers.scale(weapon, target)
+	strike(character, target, damage, weapon, step, away, push)
+	Powers.struck(character, target, weapon, step, damage, strike)
+end
+
 -- One combo hit lands: the box in front of the root, or (Book) the closest target in the aim cone.
 local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, step: number)
 	local root = rootOf(character)
@@ -142,31 +165,30 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 			local distance = (target:GetPivot().Position - root.Position).Magnitude
 			task.delay(distance / ranged.speed, function()
 				if target.Parent then
-					strike(
+					blow(
 						character,
 						target,
-						data.damage[step],
+						data,
 						weapon,
 						step,
 						root.CFrame.LookVector,
 						if finisher then data.push else nil
 					)
+					if not data.skill then
+						Powers.count(key, character, weapon, strike)
+					end
 				end
 			end)
 		end
 		return
 	end
 	local size, z = Weapons.box(data, step)
-	for _, target in hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size) do
-		strike(
-			character,
-			target,
-			data.damage[step],
-			weapon,
-			step,
-			root.CFrame.LookVector,
-			if finisher then data.push else nil
-		)
+	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)
+	for _, target in targets do
+		blow(character, target, data, weapon, step, root.CFrame.LookVector, if finisher then data.push else nil)
+	end
+	if #targets > 0 and not data.skill then
+		Powers.count(key, character, weapon, strike)
 	end
 end
 
@@ -179,7 +201,9 @@ local function swing(character: Model, expected: Instance)
 	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK)
 	if step then
 		announce(character, name, step)
-		task.delay(data.hitAt[step], land, key, character, data, name, step)
+		for _, at in Weapons.strokes(data, step) do
+			task.delay(at, land, key, character, data, name, step)
+		end
 	end
 end
 
@@ -312,7 +336,7 @@ local function useSkill(player: Player, aim: Vector3)
 		return
 	end
 	local key, data, name = held(character)
-	if not (key and data) or heldBack(character) then
+	if not (key and data and data.skill) or heldBack(character) then
 		return
 	end
 	local now = os.clock()
@@ -344,7 +368,10 @@ function Combat.enemyHit(_enemy: Model, character: Model, damage: number): (bool
 	if not humanoid or humanoid.Health <= 0 or type(damage) ~= "number" or damage <= 0 then
 		return false, nil, nil
 	end
-	local _, data = held(character)
+	local _, data, weapon = held(character)
+	if data and not data.skill then
+		damage *= Powers.ward(weapon)
+	end
 	if data and data.bare then
 		local guard = guardOf(character)
 		local kind, share = Weapons.takeHit(guard, character:GetAttribute("Blocking") == true, os.clock())

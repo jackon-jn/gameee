@@ -1,7 +1,8 @@
 --!strict
 -- R6 weapon poses as pure data and math (specs: docs/anims/<weapon>.md). Client.Systems.Combat samples these each
 -- frame and writes them into the joints after CharacterAnims' movement pose. A key row is, in degrees:
---   t (seconds), right arm pitch / out / roll / wrist, left arm pitch / out / roll, body lean / twist / roll, stance.
+--   t (seconds), right arm pitch / out / roll / wrist, left arm pitch / out / roll, body lean / twist / roll, stance,
+-- then the whole body: spin (+ turns left), lift (studs up), flip (+ forward); a clip ends on full turns.
 -- Arm pitch + swings the arm forward, out + lifts it away from the body (at pitch 90 it sweeps sideways), roll turns
 -- it about its own length. The wrist tips the held blade toward the arm line (+) or back toward the shoulder (-).
 -- Lean + bends forward, twist + turns the chest left, body roll + tips right, stance + puts the left foot forward.
@@ -12,7 +13,20 @@ local WeaponAnims = {}
 local rad = math.rad
 
 export type Row = { number }
-export type Clip = { keys: { Row }, trail: { number }? }
+export type Clip = {
+	keys: { Row },
+	trail: { number }?,
+	-- only the clips of Shared.StyleClips have the rest
+	more: { { number } }?, -- further strokes: from, to, hit, side (-1 = left hand)
+	left: boolean?, -- the first stroke is the left hand's
+	slam: boolean?, -- ends on the ground
+	hit: number?,
+	gap: number?, -- seconds until the next click may cut the clip short
+	windup: number?, -- seconds the pose blends over from the last blow, so a combo flows
+	shape: string?, -- hit box: "cut" | "thrust" | "round" | "shot"
+	power: number?,
+	step: number?, -- studs the attack carries the fighter forward
+}
 export type Hold = {
 	idle: Row, -- same columns as a key, without t
 	run: Row,
@@ -21,9 +35,9 @@ export type Hold = {
 	twoHand: number?, -- left hand this far along the blade/shaft from the right hand (studs); nil = one hand
 	float: boolean?, -- the weapon floats by the shoulder (Book) instead of sitting in the hand
 }
-export type Set = { hold: Hold, combo: { Clip }, skill: Clip, length: number? }
+export type Set = { hold: Hold, combo: { Clip }, skill: Clip?, length: number? }
 
-WeaponAnims.CHANNELS = 11
+WeaponAnims.CHANNELS = 14
 WeaponAnims.FADE_IN, WeaponAnims.FADE_OUT = 0.05, 0.14 -- seconds a clip blends in from and out to the hold
 
 local SHOULDER = Vector3.new(1, 0.5, 0) -- right shoulder pivot in Torso space (left mirrors x)
@@ -41,16 +55,16 @@ local function tangent(h0: number, h1: number, d0: number, d1: number): number
 	return 3 * (h0 + h1) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1)
 end
 
--- Channel values (11) of a clip at time t (seconds).
+-- Channel values of a clip at time t (seconds).
 function WeaponAnims.sample(keys: { Row }, t: number): Row
 	local n = #keys
 	local out = table.create(WeaponAnims.CHANNELS, 0) :: Row
 	if t <= keys[1][1] or n == 1 then
-		table.move(keys[1], 2, 12, 1, out)
+		table.move(keys[1], 2, WeaponAnims.CHANNELS + 1, 1, out)
 		return out
 	end
 	if t >= keys[n][1] then
-		table.move(keys[n], 2, 12, 1, out)
+		table.move(keys[n], 2, WeaponAnims.CHANNELS + 1, 1, out)
 		return out
 	end
 	local i = 1
@@ -63,7 +77,7 @@ function WeaponAnims.sample(keys: { Row }, t: number): Row
 	local s2, s3 = s * s, s * s * s
 	local h00, h10, h01, h11 = 2 * s3 - 3 * s2 + 1, s3 - 2 * s2 + s, -2 * s3 + 3 * s2, s3 - s2
 	local prev, nxt = keys[i - 1], keys[i + 2]
-	for c = 2, 12 do
+	for c = 2, WeaponAnims.CHANNELS + 1 do
 		local d = (b[c] - a[c]) / h
 		local m0 = if prev then tangent(a[1] - prev[1], h, (a[c] - prev[c]) / (a[1] - prev[1]), d) else 0
 		local m1 = if nxt then tangent(h, nxt[1] - b[1], d, (nxt[c] - b[c]) / (nxt[1] - b[1])) else 0
@@ -152,6 +166,11 @@ function WeaponAnims.body(lean: number, twist: number, roll: number): CFrame
 		* HIP_CENTER:Inverse()
 end
 
+-- The whole body's spin, lift and flip, legs included.
+function WeaponAnims.whole(row: Row): CFrame
+	return CFrame.new(0, row[13], 0) * CFrame.Angles(0, rad(row[12]), 0) * CFrame.Angles(rad(-row[14]), 0, 0)
+end
+
 -- Hip pose (Torso space) that undoes a body turn, so the legs keep their place while the chest moves.
 function WeaponAnims.hipCounter(side: number, body: CFrame): CFrame
 	local h = CFrame.new(HIP.X * side, HIP.Y, 0)
@@ -167,10 +186,14 @@ end
 function WeaponAnims.tip(row: Row, bladeLength: number): Vector3
 	local pose = WeaponAnims.arm(1, row[1], row[2], row[3])
 	local hand = WeaponAnims.hand(1, pose)
-	local body = WeaponAnims.body(row[8], row[9], row[10])
+	local body = WeaponAnims.whole(row) * WeaponAnims.body(row[8], row[9], row[10])
 	return body:PointToWorldSpace(hand + WeaponAnims.blade(pose, row[4]) * bladeLength)
 end
 
 WeaponAnims.SETS = (require(script.Parent.WeaponClips) :: any) :: { [string]: Set }
+-- The recipe-tree weapons (nothing under the clip solvers, which stub `require`).
+for id, set in (require(script.Parent.StyleMoves) :: any).SETS or {} do
+	WeaponAnims.SETS[id] = set
+end
 
 return WeaponAnims
