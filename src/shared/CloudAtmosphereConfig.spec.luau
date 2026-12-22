@@ -46,5 +46,6 @@ return function()
 	assert(C.heroShare(12, 0.58) == 1 and C.heroShare(16.5, 0.6) == 1, "no painted clouds by day")
 	assert(C.heroShare(0, 0.5) == 0 and C.heroShare(22, 0.5) == 0, "painted clouds at night")
 	assert(C.heroShare(12, 0.95) == 0, "painted clouds in a storm")
-	assert(C.heroGlow(12) > C.heroGlow(16.5), "clouds are brighter at noon")
+	assert(C.lowSun(12) == 0 and C.lowSun(17) == 1, "the low sun's colours and veil")
+	assert(#C.TEXTURES.dome == 8, "the picture is cut into 8 panels (tools/make_sky_dome.py)")
 end

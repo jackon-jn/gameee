@@ -13,6 +13,7 @@ local MapArt = require(script.Parent.Parent.Parent.MapArt)
 local Page = require(script.Parent.Page)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local TomeArt = require(script.Parent.TomeArt)
 
 local CONFIRM_DELAY = 0.7 -- "Yes" sits where Roll was: a double tap must not answer it
 local ROLL_LIMIT = 6 -- seconds to wait for the server before the button comes back
@@ -31,7 +32,7 @@ return function(pane: Frame, ctx: Page.Context, onChange: (Bloodlines.Bloodline?
 	local player = Players.LocalPlayer
 	local compact = ctx.compact
 	local still = GuiService.ReducedMotionEnabled
-	local list = Page.list(pane, if compact then 1 else 8)
+	local list = Page.list(pane, if compact then 1 else 6)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Left
 
 	local center = Enum.TextXAlignment.Center
@@ -45,10 +46,10 @@ return function(pane: Frame, ctx: Page.Context, onChange: (Bloodlines.Bloodline?
 	strip.AutoButtonColor = false
 	strip.Active = true
 	strip.Selectable = false
-	strip.BackgroundColor3 = Theme.PAPER_SHADE
+	strip.BackgroundColor3 = TomeArt.TILE
 	strip.BorderSizePixel = 0
 	strip.ClipsDescendants = true
-	strip.Size = UDim2.new(1, 0, 0, height(36, 92))
+	strip.Size = UDim2.new(1, 0, 0, height(36, 72))
 	strip.LayoutOrder = 1
 	strip:SetAttribute("Paper", true)
 	Theme.corner(strip)
@@ -59,35 +60,36 @@ return function(pane: Frame, ctx: Page.Context, onChange: (Bloodlines.Bloodline?
 	bloom.ImageTransparency = 1
 	local cells: { TextLabel } = {}
 	for _ = 1, 5 do
-		local cell = Theme.label(strip, "", { size = height(26, 48), title = true, alignX = center })
+		local cell = Theme.label(strip, "", { size = height(26, 42), title = true, alignX = center })
 		cell.AnchorPoint = Vector2.new(0.5, 0.5)
 		cell.Size = UDim2.fromScale(0.6, 0.9)
 		cell.TextScaled = true
 		table.insert(cells, cell)
 	end
 
-	local kind = Page.text(pane, "", height(18, 28), { size = 20, bold = true, alignX = center })
+	local kind = Page.text(pane, "", height(18, 26), { size = 20, bold = true, alignX = center })
 	kind.LayoutOrder = 2
-	local effect = Page.text(pane, "", height(16, 26), { size = 18, alignX = center })
+	local effect = Page.text(pane, "", height(16, 24), { size = 18, alignX = center })
 	effect.LayoutOrder = 3
-	local lore = Page.text(pane, "", 48, { size = 17, color = Theme.MUTED, alignX = center })
+	local lore = Page.text(pane, "", 40, { size = 17, color = Theme.MUTED, alignX = center })
 	lore.LayoutOrder = 4
 	lore.Visible = not compact
-	local odds = Page.text(pane, "", height(26, 52), { size = 16, alignX = center })
+	local odds = Page.text(pane, "", height(26, 42), { size = 16, alignX = center })
 	odds.LayoutOrder = 5
 	odds.RichText = true
-	local note = Page.text(pane, "", height(16, 48), { size = 17, bold = true, alignX = center })
+	local note = Page.text(pane, "", height(16, 38), { size = 17, bold = true, alignX = center })
 	note.LayoutOrder = 6
-	local row = Page.box(pane, "Row", UDim2.new(1, 0, 0, height(Page.ROW, 54)))
+	local row = Page.box(pane, "Row", UDim2.new(1, 0, 0, height(Page.ROW, 46)))
 	row.LayoutOrder = 7
-	local roll = Theme.button(row, "Roll Bloodline", height(18, 22))
+	local roll = Page.button(row, "Roll Bloodline", height(18, 20))
 	roll.Name = "Roll"
-	roll.Size = UDim2.new(0.66, -3, 1, 0)
+	roll.Position = UDim2.fromOffset(3, 1)
+	roll.Size = UDim2.new(0.66, -9, 1, -3)
 	roll.TextScaled = true
-	local lock = Theme.button(row, "Lock", height(18, 22))
+	local lock = Page.button(row, "Lock", height(18, 20))
 	lock.Name = "Lock"
-	lock.Position = UDim2.new(0.66, 3, 0, 0)
-	lock.Size = UDim2.new(0.34, -3, 1, 0)
+	lock.Position = UDim2.new(0.66, 3, 0, 1)
+	lock.Size = UDim2.new(0.34, -6, 1, -3)
 	lock.TextScaled = true
 	for _, button in { roll, lock } do
 		local pad = Instance.new("UIPadding")

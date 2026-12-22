@@ -92,7 +92,7 @@ end
 function Controller.step(look: Palettes.Look, eye: Vector3): Palettes.Look
 	local mist, above, space = Config.weights(eye.Y)
 	local low = Players.LocalPlayer:GetAttribute("QualityTier") == "Performance"
-	local painted = Cumulus.update(eye, look, mist, eye.Y < Config.middle())
+	local painted = Cumulus.update(look, mist, eye.Y < Config.middle())
 	look.cover *= 1 - (1 - Config.HERO_CLOUDS.thin) * painted
 	local over = eye.Y > Config.middle()
 	showStars(over)

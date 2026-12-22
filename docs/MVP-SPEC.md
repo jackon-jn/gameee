@@ -106,22 +106,30 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 
 The owner's brief (2026-12-22, issue #88): the way into the game is a leather-bound tome with the bloodline roll inside
 it. It replaces the title screen and the falling-camera cinematic of 2026-12-17. Client `Intro`; plays on every join.
+Look (owner, 2026-12-23): layout and motion follow the owner's reference clip, with our own title, emblem and art. The
+art is painted by `tools/book/paint_tome.py`; its asset ids, sprite rects and colours are in `TomeArt`.
 
 Flow:
-- **Closed book** (`TomeSet`): a 3D book, desk, candle and dust in a set built on the client, with its own camera. Hover
+- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a plank desk, with dust, in a set built on the
+  client, with its own camera. Hover
   tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
 - **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
-  Journey, Settings, Credits / Help; right an ink plate. `Plate.IMAGE` is the one place to swap in finished art.
-- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left the tabs Appearance (skin, face, hair, outfit) and
-  Bloodline, with Back and Begin Journey below; right a live `ViewportFrame` portrait showing look and bloodline.
-- **Way in**: the portal grows to the whole screen, a dark fade, then the camera and controls return on the spawn pad:
+  Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
+  finished art.
+- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
+  over a grid of tiles, with Begin Journey and Back below; right a live `ViewportFrame` portrait in a torn frame showing
+  look and bloodline.
+- **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
+  leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
+  fade. Continue does the same: its ink plate first fades to the live portrait. Then the
+  camera and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
   hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
 - The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
-  book under 480 px high uses the compact layout.
+  screen under 520 px high uses the compact layout, a taller one scales the full layout.
 - While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
   the study. Everything the menu made is destroyed on the way in, even if the menu errors.
 - The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
@@ -798,7 +806,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 
 | Height (world Y) | Constant | What the player sees |
 |---|---|---|
-| below 4,550 | | the ground's own look, plus 18 painted cumulus round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
+| below 4,550 | | the ground's own look, plus the painted cumulus sky round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
 | 3,150 to 3,700 | `FLOOR` | a painted cloud floor at y 3,000 fades in below the player: it hides ground that has not streamed in and the sea's edge, and the islands float over it |
 | 4,700 | `CLOUD_BASE_Y` | the whiteout begins (soft over `EDGE` 150 either side) |
 | 5,100 | middle | full whiteout (two unlit sheets in front of the camera, `Whiteout.luau`; the engine's fog would take the star sky's dark colour); the `Sky` object is swapped here, unseen |
@@ -809,7 +817,7 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which below the clouds changes only the cloud cover, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back. It also turns the Book Tower's `CloudCrown` from Neon to SmoothPlastic on this client while the eye is above the clouds, because Neon burns out to flat white in the clear air.
 - Rain, lightning, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
 - Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
-- The ground's cumulus are flat painted images (2 triangles each) behind the landmarks; they fade with dusk, storm and Starfall. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. All images are drawn by `tools/make_sky_textures.py`.
+- The ground's painted sky is one seamless picture, 0 to about 58 degrees high, on eight upright panels in a ViewportFrame, on a view-filling BillboardGui 5,600 studs from the camera, drifting slowly round (a BillboardGui is the only far picture drawn at every quality level). A low sun turns the clouds cream, and a soft disc of light melts the clouds round the sun. It fades with dusk, storm and Starfall; the zenith stays with the engine's Clouds. `tools/make_sky_dome.py` paints it. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. The other images are drawn by `tools/make_sky_textures.py`.
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
@@ -861,6 +869,27 @@ All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the tou
 - Landed card: name, rarity, weight, price, and "New" or "Best".
 - Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
 - The Bag lists the creel's count and total worth.
+
+## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
+
+`Ambience` is the one writer of `Lighting`, `Atmosphere` and the colour grade. A new layer never writes them itself: it is a function that takes the finished look and returns the changed look, called from the same 10 Hz loop. Later in the list wins:
+
+| Order | Layer | Chosen by | Where |
+|---|---|---|---|
+| 1 | hour, weather, zone and kingdom moods | server clock and weather, camera position | `Ambience` |
+| 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
+| 3 | underworld (planned, same issue) | camera inside the underworld's bounds | its own `step` |
+| 4 | water | terrain water at the camera | `Underwater.step` |
+| 5 | the tome menu's study | `InTome` on the player | `Ambience` |
+
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+
+- Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
+- Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
+- The deepest floor allowed is 280 studs under the surface (world y -288): below y -300 the map, the safe zone and the fog count a player as underground.
+- Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
+- Lantern (#86 builds it): the boolean attribute `IsLightOn` on the **Player**, set only by the server and false again on respawn. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
+- No remotes, no saved data.
 
 ## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
 

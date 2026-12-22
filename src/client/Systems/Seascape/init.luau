@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Underwater = require(script.Parent.Underwater)
 local Wake = require(script.Wake)
 
 local Seascape = {}
@@ -185,6 +186,7 @@ function Seascape.start()
 	local terrain = workspace.Terrain
 	local inlandWater, inlandClarity = terrain.WaterColor, terrain.WaterTransparency
 	local seaBlend = -1 -- forces the first write
+	local lastWater: Color3? = nil
 	local camera = workspace.CurrentCamera
 
 	-- One slow update for waves, whirlpool, water blend, glints and wakes: 15 Hz is plenty for such slow motion.
@@ -208,8 +210,12 @@ function Seascape.start()
 			else seaBlend + math.clamp(coast - seaBlend, -step / WATER_BLEND_SECONDS, step / WATER_BLEND_SECONDS)
 		if math.abs(blend - seaBlend) > 0.002 then
 			seaBlend = blend
-			terrain.WaterColor = inlandWater:Lerp(SEA_WATER, blend)
 			terrain.WaterTransparency = inlandClarity + (SEA_WATER_CLARITY - inlandClarity) * blend
+		end
+		local water = Underwater.water(inlandWater:Lerp(SEA_WATER, seaBlend))
+		if water ~= lastWater then
+			lastWater = water
+			terrain.WaterColor = water
 		end
 		local sun = Lighting:GetSunDirection()
 		local day = math.clamp(sun.Y * 4, 0, 1) -- full once the sun is ~15 degrees up
