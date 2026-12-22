@@ -204,7 +204,7 @@ local function layout()
 		local size = view.diameter * scale
 		view.frame.Size = UDim2.fromOffset(size, size)
 		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
-		view.count.Position = view.frame.Position + UDim2.fromOffset(size * 0.3, -size * 0.4)
+		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
 		view.key.Text = if gamepad then view.def.pad else view.def.key
 		view.key.Visible = not touch
 		if view.touch then

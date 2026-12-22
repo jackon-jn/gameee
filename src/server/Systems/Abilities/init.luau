@@ -246,6 +246,11 @@ local function equip(player: Player, names: any, save: boolean)
 		c.held = false
 	end
 	table.clear(state.held)
+	if player.Character then
+		for slot, charging in state.charging do
+			World.tell(player.Character, state.loadout[slot], "end", charging.id, {})
+		end
+	end
 	table.clear(state.charging)
 	state.loadout = List.loadout(names)
 	if player.Character then
