@@ -110,7 +110,7 @@ end
 
 -- Adds layers of a type and lets it react with what is already there. Returns the layers now on the target.
 function Status.add(target: Model, kind: string, by: Model, n: number?): number
-	if not World.living(target) then
+	if not World.living(target) or target:GetAttribute("Proof") == kind then
 		return 0
 	end
 	local body = bodyOf(target)

@@ -1,6 +1,11 @@
 --!strict
 -- How each Fire ability looks and sounds. One table per ability, one function per event (see ../Paint).
 -- Fire here is drawn: a white heart, an orange body, a deep red edge, and soft smoke after it. Nothing roars.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local PropPoses = require(ReplicatedStorage.Shared.PropPoses)
+
 local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
 local Paint = require(script.Parent.Parent.Paint)
 local Creatures = require(script.Parent.Parent.Creatures)
@@ -156,10 +161,11 @@ local function petals(fx: Fx, centre: Vector3, radius: number, amount: number, t
 		fx:card("flame", {
 			at = at,
 			aim = axis,
-			size = tall * 0.72,
-			tall = tall * 1.12,
-			time = 0.46,
-			wait = wait + 0.033,
+			size = tall * 0.7,
+			tall = tall * 1.08,
+			time = 0.3, -- gone before the flame is: alone it reads as a thorn
+			wait = wait,
+			fadeOut = 0.12,
 			move = out * tall * 0.24,
 			ink = "soot",
 			back = 0.7,
@@ -827,6 +833,23 @@ Fire["Swallowed Blaze"] = {
 				scale = 1.7,
 				life = { 0.35, 0.6 },
 			})
+			-- The jet: long flames fanned out from the mouth, tips first.
+			for lane = -2, 2 do
+				local way = (fx.dir + side * (lane * 0.24 + (math.random() - 0.5) * 0.12) + UP * 0.06).Unit
+				local long = r * (0.95 - math.abs(lane) * 0.12)
+				fx:card("flame", {
+					at = from + way * (1 + long * 0.42),
+					aim = way,
+					size = long * 0.42,
+					tall = long,
+					time = 0.3,
+					wait = 0.012 * math.abs(lane),
+					move = way * long * 0.25,
+					fps = 24,
+					mirror = (i + lane) % 2 == 0,
+					glow = 1.5,
+				})
+			end
 			-- Each breath rolls out as a row of bursts that grow as they go.
 			for step = 1, 4 do
 				local far = r * step / 4
@@ -1065,6 +1088,8 @@ Fire["Smother"] = {
 
 -- 9 Drumming Heart --------------------------------------------------------------------------------------------------------------------------------
 
+local beats: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when each caster's heart last beat
+
 Fire["Drumming Heart"] = {
 	cast = function(fx)
 		fx:sound("heartbeat", { volume = 0.8 })
@@ -1072,11 +1097,31 @@ Fire["Drumming Heart"] = {
 	heart = function(fx)
 		local on = fx.target or fx.caster
 		fx:aura({ target = on, color = fx.c.main, edge = fx.c.accent, fill = 0.93, line = 0.35 })
-		fx:figure("heart", { on = on, face = true, size = 3.4, time = 0.5, color = fx.c.main, glow = 2.4, from = 1.5 })
+		-- a second heart hangs over the shoulder, on a soft spring, and does what the drum does
+		local place: Vector3?, pace = nil, Vector3.zero
+		local frame = CFrame.new(fx.at)
+		beats[fx.caster] = os.clock()
+		Creatures.prop(fx, "heart", nil, function(age, dt)
+			local since = os.clock() - (beats[fx.caster] or 0)
+			if on.Parent then
+				local pivot = on:GetPivot()
+				local goal = pivot * Vector3.new(-3.1, 2.5 + 0.15 * math.sin(age * 1.7), 0.6)
+				local now = place or goal
+				if dt > 0 then
+					now, pace = TweenService:SmoothDamp(now, goal, pace, 0.09, math.huge, dt)
+				end
+				place = now
+				frame = CFrame.new(now - UP * 1.5 * (1 - math.min(1, age / 0.25)) ^ 2)
+					* pivot.Rotation
+					* CFrame.Angles(0, 0.35 + 0.12 * math.sin(age * 0.9), -0.12)
+			end
+			return frame, PropPoses.heart(since, age)
+		end)
 		coat(fx, on, 8)
 		fx:card("burst", { on = on, size = 13, time = 0.4, back = 1 })
 	end,
 	beat = function(fx)
+		beats[fx.caster] = os.clock()
 		local fast = math.clamp((fx.radius - 7) / 3, 0, 1)
 		local floor = Paint.ground(fx.at)
 		fx:flat(
@@ -1199,25 +1244,26 @@ Fire["Cautery"] = {
 	palm = function(fx)
 		local on = fx.target or fx.caster
 		local chest = Paint.where(on) or fx.at
-		fx:figure("hand", {
-			on = on,
-			offset = -fx.caster:GetPivot().LookVector * -1.2,
-			face = true,
-			size = 5,
-			time = 0.9,
-			from = 1.5,
-			color = WHITE,
-			glow = 3,
-			fadeOut = 0.6,
-		})
-		fx:puff("star", { at = chest, amount = 8, color = WHITE })
-		fx:card("burst", { at = chest, size = 13, time = 0.4, glow = 1.6, back = 1 })
-		fx:card("spark", { at = chest, size = 16, time = 0.34, glow = 1.8 })
-		petals(fx, Paint.ground(chest), 2.5, 8, 6)
-		coat(fx, on, 9, 0.9)
-		fx:puff("cloud", { at = chest, amount = 3, scale = 0.5, color = ASH })
-		fx:ring({ at = chest, dir = fx.dir, from = 2.4, to = 0.4, time = 0.22, color = GOLD, thick = 0.15 })
-		fx:sound("fire_hit", { volume = 0.5, pitch = 1.3 })
+		-- a hand of cooled coal rushes in from the caster's side and lays its palm on the wound
+		local way = (chest - fx.caster:GetPivot().Position) * Vector3.new(1, 0, 1)
+		way = if way.Magnitude > 1 then way.Unit else fx.caster:GetPivot().LookVector
+		Creatures.prop(fx, "hand", 0.95, function(age)
+			local wound = Paint.where(on) or chest
+			local frame = CFrame.lookAlong(wound - way * (1.1 + PropPoses.reach(age)), way)
+				* CFrame.Angles(0, 0, -0.4)
+				* CFrame.new(0, -1.1, 0)
+			return frame, PropPoses.hand(age)
+		end)
+		fx:after(PropPoses.PRESS, function()
+			fx:puff("star", { at = chest, amount = 8, color = WHITE })
+			fx:card("burst", { at = chest, size = 13, time = 0.4, glow = 1.6, back = 1 })
+			fx:card("spark", { at = chest, size = 16, time = 0.34, glow = 1.8 })
+			petals(fx, Paint.ground(chest), 2.5, 8, 6)
+			coat(fx, on, 9, 0.9)
+			fx:puff("cloud", { at = chest, amount = 3, scale = 0.5, color = ASH })
+			fx:ring({ at = chest, dir = way, from = 2.4, to = 0.4, time = 0.22, color = GOLD, thick = 0.15 })
+			fx:sound("fire_hit", { volume = 0.5, pitch = 1.3 })
+		end)
 	end,
 	seal = function(fx)
 		local on = fx.target or fx.caster

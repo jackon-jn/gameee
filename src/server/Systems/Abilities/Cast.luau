@@ -160,6 +160,7 @@ export type MinionSpec = {
 	at: Vector3?,
 	time: number, -- seconds it stays
 	health: number?, -- 30
+	proof: string?, -- a type that cannot hurt it, like "Fire"
 	speed: number?, -- 14 studs a second; 0 = stands
 	fly: number?, -- height above the ground
 	size: number?, -- 3
@@ -202,6 +203,8 @@ Cast.__index = Cast
 
 export type Cast = typeof(setmetatable({} :: Fields, Cast))
 
+-- True while a shot lands: its blast counts as ranged too, so what stops the shot stops the blast.
+local landing = false
 -- What the damage being dealt right now is; read by guards.
 local context: { ranged: boolean, pierce: boolean, from: Vector3? }? = nil
 local guards: { [Model]: { Guard } } = {}
@@ -499,7 +502,7 @@ end
 -- Hurts one body and leaves this type's status on it. Returns the damage done (0: it was blocked or is not an enemy).
 function Cast.hit(c: Cast, target: Model, damage: number, hit: Hit?, from: Vector3?, ranged: boolean?): number
 	local spec: Hit = hit or {}
-	if not World.hostile(c.caster, target) or World.clearing == c.caster then
+	if not World.hostile(c.caster, target) or World.clearing == c.caster or target:GetAttribute("Proof") == c.kind then
 		return 0
 	end
 	local origin = from or c.root.Position
@@ -512,7 +515,7 @@ function Cast.hit(c: Cast, target: Model, damage: number, hit: Hit?, from: Vecto
 		amount = rule(c, target, amount, spec)
 	end
 	local outer = context
-	context = { ranged = ranged == true, pierce = spec.pierce == true, from = origin }
+	context = { ranged = ranged == true or landing, pierce = spec.pierce == true, from = origin }
 	local ok, done = pcall(Harm.deal :: any, World.master(c.caster), target, math.max(amount, 0.01), "ability")
 	context = outer
 	if not ok then
@@ -750,7 +753,10 @@ local function endShot(entry: any, target: Model?)
 	shot.alive = false
 	shot.cast:tell("shotEnd", { at = shot.at, shot = shot.id, target = target, of = spec.look })
 	if spec.onEnd then
+		local outer = landing
+		landing = true
 		task.spawn(spec.onEnd, shot.at, shot, target)
+		landing = outer
 	end
 end
 
@@ -1173,6 +1179,7 @@ function Cast.minion(c: Cast, spec: MinionSpec): Thing
 	local up = Vector3.new(0, size / 2 + fly, 0)
 	local frame = CFrame.lookAlong(at + up, c:flat())
 	local model = body(c, minion, Vector3.one * size, frame, spec.health or 30, false)
+	model:SetAttribute("Proof", spec.proof)
 	local root = model.PrimaryPart :: BasePart
 	if spec.onEnd then
 		table.insert(minion.onStop, spec.onEnd)

@@ -258,6 +258,7 @@ Fire["Lantern Hound"] = function(c)
 		at = c:front(4),
 		time = 12,
 		health = 5,
+		proof = "Fire", -- it runs through flames to eat them
 		speed = 26,
 		size = 2.6,
 		every = 0.2,
