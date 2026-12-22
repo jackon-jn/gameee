@@ -56,13 +56,19 @@ local function spend(cost: number)
 	lastSpend = os.clock()
 end
 
+-- Rooted or stunned by an ability.
+local function bound(hum: Humanoid): boolean
+	return hum:GetAttribute("SpeedShare") == 0
+		or (hum.Parent and (hum.Parent :: Instance):GetAttribute("Stunned")) == true
+end
+
 local function tryDash(hum: Humanoid, now: number)
 	local air = root and hum.FloorMaterial == Enum.Material.Air
 	if hum.Parent and (hum.Parent :: Instance):GetAttribute("Crawling") then
 		return
 	end
-	if hum:GetAttribute("SpeedShare") == 0 or (hum.Parent and (hum.Parent :: Instance):GetAttribute("Stunned")) then
-		return -- rooted or stunned by an ability
+	if bound(hum) then
+		return
 	end
 	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
 		return
@@ -88,7 +94,7 @@ local function jumpPressed()
 	-- JumpRequest repeats while the key is held: only a request after a quiet gap is a new press
 	local gap = now - lastJumpRequest
 	lastJumpRequest = now
-	if not hum or not rp or gap < Config.JUMP_DEBOUNCE then
+	if not hum or not rp or gap < Config.JUMP_DEBOUNCE or bound(hum) then
 		return
 	end
 	local state = hum:GetState()
@@ -177,7 +183,7 @@ local function onHeartbeat(dt: number)
 
 	local v = rp.AssemblyLinearVelocity
 	local sinceDash = now - dashStart
-	if sinceDash >= 0 and sinceDash < Config.DASH_TIME + Config.DASH_BLEND then
+	if sinceDash >= 0 and sinceDash < Config.DASH_TIME + Config.DASH_BLEND and not bound(hum) then
 		local blend = math.max(0, sinceDash - Config.DASH_TIME) / Config.DASH_BLEND
 		local speed = Config.DASH_SPEED + (walk - Config.DASH_SPEED) * blend
 		rp.AssemblyLinearVelocity = Vector3.new(dashDir.X * speed, v.Y, dashDir.Z * speed)

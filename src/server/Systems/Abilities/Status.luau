@@ -391,7 +391,10 @@ function Status.start()
 					target:SetAttribute("Layers", nil)
 					Pace.set(target, "layers")
 				else
-					tick(target, body)
+					local ok, err = pcall(tick :: any, target, body)
+					if not ok then
+						warn(`[Abilities] status: {err}`)
+					end
 				end
 			end
 		end

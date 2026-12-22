@@ -16,6 +16,7 @@ export type Listener = (attacker: Model?, target: Model, damage: number, kind: s
 local Harm = {}
 
 local filters: { Filter } = {}
+local lasts: { Filter } = {}
 local listeners: { Listener } = {}
 local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
 local guardSeqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -101,7 +102,11 @@ local function throughGuard(target: Model): number
 	if not (weapon and Weapons.DATA[weapon].bare) then
 		return 1
 	end
-	local kind, share = Weapons.takeHit(Harm.guardOf(target), target:GetAttribute("Blocking") == true, os.clock())
+	local kind, share = Weapons.takeHit(
+		Harm.guardOf(target),
+		target:GetAttribute("Blocking") == true and not target:GetAttribute("Stunned"),
+		os.clock()
+	)
 	if kind == "guardBreak" then
 		target:SetAttribute("Blocking", nil)
 	end
@@ -133,6 +138,12 @@ function Harm.deal(attacker: Model?, target: Model, damage: number, kind: Kind):
 	if person and kind == "weapon" then
 		damage *= throughGuard(target)
 	end
+	for _, filter in lasts do
+		damage = filter(attacker, target, damage, kind)
+	end
+	if damage <= 0 then
+		return 0
+	end
 	humanoid:TakeDamage(damage)
 	for _, listener in listeners do
 		task.spawn(listener, attacker, target, damage, kind)
@@ -143,6 +154,11 @@ end
 -- Adds a rule that changes every damage dealt, run in the order added, before the guard. It must not yield.
 function Harm.filter(fn: Filter)
 	table.insert(filters, fn)
+end
+
+-- The same, but run after the guard: for rules about the blow that really lands ("this would kill").
+function Harm.last(fn: Filter)
+	table.insert(lasts, fn)
 end
 
 -- Calls `fn` after every damage dealt.

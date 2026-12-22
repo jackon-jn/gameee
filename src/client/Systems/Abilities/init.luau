@@ -181,7 +181,7 @@ function Client.lift(slot: number)
 end
 
 local function press(slot: number)
-	if player:GetAttribute("KeysTaken") or Map.isOpen() then
+	if not player:GetAttribute("IntroDone") or player:GetAttribute("KeysTaken") or Map.isOpen() then
 		return
 	end
 	slots[slot].down = true

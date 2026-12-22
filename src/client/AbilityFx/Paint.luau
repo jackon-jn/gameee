@@ -252,7 +252,10 @@ local function frame(dt: number)
 			jobs[i] = jobs[#jobs]
 			jobs[#jobs] = nil
 			if job.done then
-				job.done()
+				local fine, err = pcall(job.done :: any)
+				if not fine then
+					warn("[AbilityFx]", err)
+				end
 			end
 		end
 	end

@@ -46,7 +46,7 @@ local function playersNear(center: Vector3, radius: number): { [Player]: Model }
 	return found
 end
 
-local function hitPlayer(dummy: Model, character: Model)
+local function hitPlayer(dummy: Model, player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return
@@ -55,7 +55,9 @@ local function hitPlayer(dummy: Model, character: Model)
 	if damage <= 0 then
 		return
 	end
-	Harm.deal(dummy, character, damage, "weapon")
+	if Harm.deal(dummy, character, damage, "weapon") <= 0 then
+		Net.fire("TrainingYard.Dodged", player, "Dodge") -- blocked or shielded
+	end
 end
 
 local function runCounter(dummy: Model)
@@ -77,8 +79,8 @@ local function runCounter(dummy: Model)
 		end
 		local center = (rootOf(dummy) or root).Position
 		local hit = playersNear(center, TELEGRAPH_RADIUS)
-		for _, character in hit do
-			hitPlayer(dummy, character)
+		for player, character in hit do
+			hitPlayer(dummy, player, character)
 		end
 		for player in inside do
 			local character = player.Character

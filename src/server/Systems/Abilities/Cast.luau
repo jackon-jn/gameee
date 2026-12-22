@@ -656,6 +656,8 @@ function Cast.cone(c: Cast, spec: Cone): { Model }
 	return list
 end
 
+local MAX_SHOTS = 60 -- flying at once, for one caster
+
 local function near(a: Vector3, b: Vector3, p: Vector3): Vector3
 	local ab = b - a
 	local k = if ab.Magnitude > 0.01 then math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1) else 0
@@ -721,6 +723,16 @@ function Cast.shot(c: Cast, spec: ShotSpec): Shot
 		seen = {},
 		cast = c,
 	}
+	local own = 0
+	for i = #shots, 1, -1 do
+		if shots[i].shot.caster == c.caster then
+			own += 1
+			if own >= MAX_SHOTS then
+				shots[i].left = 0 -- the oldest one makes room
+				break
+			end
+		end
+	end
 	table.insert(shots, { shot = shot, spec = spec, left = (spec.range or 90) / (spec.speed or 80), turns = 0 })
 	c:tell(spec.look or "shot", {
 		base = "shot",
@@ -784,6 +796,7 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number, turns
 			end
 		end
 	end
+	c = shot.cast :: Cast -- something on the way may have turned it to a new owner
 	local wall = World.ray(shot.at, move + move.Unit * radius * 0.5)
 	local stop = if wall then wall.Position + wall.Normal * 0.3 else shot.at + move -- in front of it, so a burst is not inside
 	for _, target in World.around(shot.caster, (shot.at + stop) / 2, move.Magnitude / 2 + radius) do
@@ -998,13 +1011,19 @@ function Cast.trap(c: Cast, spec: TrapSpec): Thing
 				break
 			end
 			trap.at = placeOf(spec.host) or trap.at
-			local target = c:enemies(trap.at, radius)[1]
+			local caught = {}
+			for _, body in c:enemies(trap.at, radius) do
+				if World.sees(trap.at, body) then
+					table.insert(caught, body)
+				end
+			end
+			local target = caught[1]
 			if target then
 				World.stop(trap, "go")
 				local hit = table.clone(spec :: any)
 				hit.look = nil
 				if spec.damage then
-					for _, other in c:enemies(trap.at, radius) do
+					for _, other in caught do
 						c:hit(other, spec.damage, hit, trap.at)
 					end
 				end
@@ -1065,7 +1084,9 @@ function Cast.wall(c: Cast, spec: WallSpec): Thing
 	wall.data.dir = dir
 	wall.data.size = Vector3.new(length, height, thick)
 	local frame = CFrame.lookAlong(at + Vector3.new(0, height / 2, 0), dir)
-	local solid = spec.solid ~= false and not (c.player and Pvp.safe(at))
+	local side = dir:Cross(Vector3.yAxis) * (length / 2)
+	local solid = spec.solid ~= false
+		and not (c.player and (Pvp.safe(at) or Pvp.safe(at + side) or Pvp.safe(at - side)))
 	local model = body(c, wall, Vector3.new(length, height, thick), frame, health, solid)
 	if spec.onEnd then
 		table.insert(wall.onStop, spec.onEnd)
@@ -1222,7 +1243,7 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	local hits, seen = {}, {}
 	local start = c.root.Position
 	local t = 0
-	while t < time and c:alive() do
+	while t < time and c:alive() and not c.caster:GetAttribute("Stunned") do
 		if spec.damage or spec.onHit then
 			local reached = c:enemies(c.root.Position, spec.radius or 4)
 			-- The server sees a player's body late, so it also looks where the dash should be by now.
@@ -1231,7 +1252,7 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 				table.insert(reached, target)
 			end
 			for _, target in reached do
-				if not seen[target] then
+				if not seen[target] and World.sees(c.root.Position, target, 1) then
 					seen[target] = true
 					local hit = table.clone(spec :: any)
 					hit.look = nil
@@ -1479,7 +1500,7 @@ function Cast.start()
 		end
 		return damage - soak
 	end)
-	Harm.filter(function(_, target, damage)
+	Harm.last(function(_, target, damage)
 		local humanoid = World.living(target)
 		if humanoid and damage >= humanoid.Health then
 			for _, buff in table.clone(buffs[target] or {} :: { Buff }) do

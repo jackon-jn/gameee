@@ -88,8 +88,21 @@ end
 
 -- The aim point, pulled in to the ability's range.
 local function reach(root: BasePart, aim: Vector3, range: number): Vector3
-	local move = aim - root.Position
-	return if move.Magnitude > range then root.Position + move.Unit * range else aim
+	local from = root.Position
+	local move = aim - from
+	if move.Magnitude > range then
+		move = move.Unit * range
+	end
+	-- Behind a wall: only a place that is open from above your head (a lob over it) counts.
+	local wall = World.ray(from, move)
+	if wall and (wall.Position - from - move).Magnitude > 3 then
+		local lift = Vector3.new(0, 12, 0)
+		local over = World.ray(from + lift, move - lift)
+		if World.ray(from, lift) or (over and (over.Position - from - move).Magnitude > 3) then
+			return wall.Position + wall.Normal * 0.3
+		end
+	end
+	return from + move
 end
 
 local function run(c: any, fn: (c: any) -> ())
@@ -113,6 +126,7 @@ local function go(c: any)
 		if c:alive() then
 			local again = Cast.like(c, c.name)
 			again.power = c.power / 3
+			again.charge = c.charge
 			run(again, fn)
 		end
 	end

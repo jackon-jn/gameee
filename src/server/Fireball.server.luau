@@ -85,6 +85,11 @@ local function casterOf(player: Player): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
+-- Stunned or silenced by an ability.
+local function bound(character: Model): boolean
+	return character:GetAttribute("Stunned") ~= nil or character:GetAttribute("Silenced") ~= nil
+end
+
 -- The hotbar Tool is in the character's hands (players can only equip what the server gave them).
 local function equipped(character: Model): boolean
 	local tool = character:FindFirstChild(Config.TOOL_NAME)
@@ -371,7 +376,7 @@ local function release(player: Player, aim: Vector3, lob: boolean)
 		end
 		return
 	end
-	if not equipped(character) then -- put away mid-charge: cancelled, cooldown still spent
+	if not equipped(character) or bound(character) then -- put away, stunned or silenced mid-charge: cancelled, cooldown still spent
 		endCharge(player, character)
 		return
 	end
@@ -404,6 +409,7 @@ castRemote.OnServerEvent:Connect(function(player: Player, aimValue: unknown)
 		character == nil
 		or aim == nil
 		or not equipped(character)
+		or bound(character)
 		or charges[player]
 		or now < (cooldownUntil[cooldownKey] or 0)
 	then

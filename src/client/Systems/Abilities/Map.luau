@@ -453,9 +453,16 @@ local function makeButton()
 		show()
 		rebuild()
 	end)
+	local sized = 0
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		show()
-		task.defer(rebuild)
+		sized += 1
+		local mine = sized
+		task.delay(0.2, function()
+			if mine == sized then -- once, when the window stops changing
+				rebuild()
+			end
+		end)
 	end)
 end
 

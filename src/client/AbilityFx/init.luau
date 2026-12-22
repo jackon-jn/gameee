@@ -170,7 +170,7 @@ function AbilityFx.show(caster: Model, name: string, look: string, id: number, d
 	local camera = workspace.CurrentCamera
 	local gap = if camera then (camera.CFrame.Position - at).Magnitude else 0
 	local lasting = data.thing ~= nil or (data.velocity ~= nil and look ~= "turn")
-	if gap > GONE and not mine and not lasting then
+	if not mine and gap > (if lasting then GONE * 1.5 else GONE) then
 		return nil
 	end
 	local part = Kit.part("AbilityFx")
@@ -283,6 +283,7 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 	local mine = caster == player.Character
 	if look == "cast" then
 		if mine and os.clock() - (predicted[name] or -9) < 2 then
+			predicted[name] = nil
 			return -- shown the moment the key went down (Systems/Abilities)
 		end
 		local ability = Abilities.BY_NAME[name]

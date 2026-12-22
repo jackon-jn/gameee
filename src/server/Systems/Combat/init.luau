@@ -131,7 +131,7 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 		if target then
 			local distance = (target:GetPivot().Position - root.Position).Magnitude
 			task.delay(distance / ranged.speed, function()
-				if target.Parent then
+				if target.Parent and alive(character) then
 					blow(character, target, data, weapon, step, root.CFrame.LookVector, push)
 					Powers.count(key, character, weapon, strike)
 				end
