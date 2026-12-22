@@ -114,9 +114,7 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 		if clock >= nextSense then
 			nextSense = clock + SENSE_PERIOD
 			target = nearestSwimmer(kind, home, p, if target then kind.giveUp else kind.sense)
-			if target then
-				calmSince = clock
-			elseif clock - calmSince > Data.CALM and humanoid.Health > 0 then
+			if not target and clock - calmSince > Data.CALM and humanoid.Health > 0 then
 				humanoid.Health = humanoid.MaxHealth
 			end
 		end
@@ -127,6 +125,7 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 			lungeUntil = clock + LUNGE_TIME
 		elseif not mark and target and clock >= nextBite and (target.Position - p).Magnitude <= kind.strikeRange then
 			mark = target.Position
+			calmSince = clock -- only a fight in its reach keeps it hurt
 			biteAt = clock + kind.windup
 			nextBite = clock + kind.cooldown
 			model:SetAttribute("StrikeCenter", target.Position)

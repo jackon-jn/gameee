@@ -131,7 +131,7 @@ Data.SPAWNS = {
 } :: { Spawn }
 
 Data.WAKE = 500 -- studs: with no player this close a monster stands still and costs nothing
-Data.CALM = 8 -- seconds without a target before a hurt monster is whole again
+Data.CALM = 8 -- seconds since its last strike, with no target left, before a hurt monster is whole again
 Data.SWIM_TOP = 1.5 -- a root higher than this over the water is not swimming
 Data.SWIM_SPEED = 14 -- studs/s of a slow swimmer: every mark can be left in time (the spec holds this)
 
