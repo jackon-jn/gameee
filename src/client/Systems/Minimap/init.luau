@@ -122,6 +122,15 @@ function Minimap.cardSpan(screenWidth: number): (number, number)
 	return x, math.clamp(screenWidth - x - Minimap.menuInset() - 2 * 44 - 14, 150, CARD_WIDTH) -- clear of the menu row
 end
 
+-- Where a small card tied to the map goes (anchor, position): left of the map's foot, or on its foot on a phone.
+function Minimap.footSpot(): (Vector2, UDim2)
+	local size = Minimap.size()
+	if onRight() then
+		return Vector2.new(1, 1), UDim2.new(1, -MARGIN - size - 10, 0, MARGIN + size)
+	end
+	return Vector2.new(0.5, 1), UDim2.fromOffset(MARGIN + size / 2, MARGIN + size)
+end
+
 local function rootPart(): BasePart?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
