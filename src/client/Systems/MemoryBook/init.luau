@@ -506,7 +506,8 @@ local function makeInput()
 	end
 	context.Parent = ReplicatedStorage
 	open.Pressed:Connect(function()
-		if Players.LocalPlayer:GetAttribute("IntroDone") then -- not over the title screen or the cinematic
+		-- Not over the title screen or the cinematic, nor while writing a map note.
+		if Players.LocalPlayer:GetAttribute("IntroDone") and UserInputService:GetFocusedTextBox() == nil then
 			MemoryBook.setOpen(not isOpen)
 		end
 	end)

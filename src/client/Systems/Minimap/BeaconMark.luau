@@ -12,7 +12,7 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local ORDER = 1
 local ABOVE = 7 -- studs over the ground
-local HIDE_WITHIN = 10 -- studs: standing on it, the marker would only be in the way
+local HIDE_WITHIN = 10 -- studs along the ground: standing on it, the marker would only be in the way
 local OVAL = Vector2.new(0.36, 0.3) -- half axes as shares of the view
 
 export type Look = { glyph: string, color: Color3, note: string }
@@ -79,7 +79,9 @@ function BeaconMark.show(at: Vector3, look: Look)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local camera = workspace.CurrentCamera
-		local studs = if root and root:IsA("BasePart") then (root.Position - at).Magnitude else 0
+		local studs = if root and root:IsA("BasePart")
+			then ((root.Position - at) * Vector3.new(1, 0, 1)).Magnitude
+			else 0
 		mark.Visible = studs > HIDE_WITHIN
 		if not mark.Visible then
 			return

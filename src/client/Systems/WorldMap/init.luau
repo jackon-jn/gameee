@@ -90,7 +90,7 @@ type Card = {
 	goLocked: boolean?,
 	onRemove: (() -> ())?,
 	pin: MapPinData.Pin?,
-	onEdit: (() -> ())?, -- the card changed `pin`
+	onEdit: ((c: number?, icon: number?, note: string?) -> ())?, -- asks the server; the card shows its answer
 	noTrack: boolean?,
 }
 
@@ -152,6 +152,7 @@ local glide = Vector2.zero -- studs per second
 local pressTime, pressMoved = 0, 0 -- when the press began, px it has moved since
 local rustleAt, rustleMoved = 0, 0
 local pinchStart = 1
+local NOTE_WAIT = 3 -- seconds for the text filter to answer
 local pinColour = 1 -- the last colour picked; new pins are drawn in it
 local shownFog = "" -- the MapFog the paper shows
 local closeContext: InputContext
@@ -248,7 +249,7 @@ end
 
 local function tracking(at: Vector2): boolean
 	local beacon = Minimap.beacon()
-	return beacon ~= nil and math.abs(beacon.X - at.X) < 2 and math.abs(beacon.Z - at.Y) < 2
+	return beacon ~= nil and math.abs(beacon.X - at.X) < 0.5 and math.abs(beacon.Z - at.Y) < 0.5
 end
 
 local function refreshCard()
@@ -261,7 +262,7 @@ local function refreshCard()
 	cardTitle.Text = if pin and pin.n ~= "" then pin.n :: string else spec.title
 	local root = rootPart()
 	cardSub.Text = spec.sub
-	if root then
+	if root and not spec.noTrack then
 		local studs = (Vector2.new(root.Position.X, root.Position.Z) - spec.at).Magnitude
 		cardSub.Text ..= `  ·  {commas(studs * CombatUIConfig.METRES_PER_STUD)} m`
 	end
@@ -291,14 +292,14 @@ local function refreshCard()
 			noteBox.Text = pin.n or ""
 		end
 	end
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = if goButton.Visible and not spec.goLocked then goButton else trackButton
-	end
 end
 
 local function openCard(spec: Card?)
 	cardSpec = spec
 	refreshCard()
+	if spec and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if goButton.Visible and not spec.goLocked then goButton else trackButton
+	end
 end
 
 local function realmAt(x: number, z: number): any
@@ -453,10 +454,11 @@ local function setOpen(want: boolean)
 	closeContext.Enabled = want
 	noteBox:ReleaseFocus()
 	openCard(nil)
+	pulse:Cancel()
+	local wave = pulse.Instance :: ImageLabel
+	wave.Size, wave.ImageTransparency = UDim2.fromScale(1, 1), 0 -- a cancelled tween leaves them where it stopped
 	if want and not GuiService.ReducedMotionEnabled then
 		pulse:Play()
-	else
-		pulse:Cancel()
 	end
 	if not want then
 		quill.Visible = false
@@ -862,17 +864,16 @@ local function rebuildPins()
 				sub = `Waypoint  ·  {regionOf(at.X, at.Y)}`,
 				at = at,
 				pin = pin,
-				onEdit = function()
-					local new = spec.pin :: MapPinData.Pin
-					pinColour = new.c
-					Net.fireServer("MapPins.Edit", i, new.c, new.i or 1, new.n or "")
+				onEdit = function(c, icon, note)
+					pinColour = c or pinColour
+					Net.fireServer("MapPins.Edit", pin.x, pin.z, c, icon, note)
 					Sounds.play("PenScratch")
 				end,
 				onRemove = function()
 					if tracking(at) then
 						Minimap.setBeacon(nil, nil)
 					end
-					Net.fireServer("MapPins.Remove", i)
+					Net.fireServer("MapPins.Remove", pin.x, pin.z)
 					openCard(nil)
 				end,
 			}
@@ -994,9 +995,7 @@ local function buildCard(small: boolean)
 				button.Activated:Connect(function()
 					local spec = cardSpec
 					if spec and spec.pin and spec.onEdit then
-						(spec.pin :: any)[key] = value
-						spec.onEdit()
-						refreshCard()
+						spec.onEdit(if key == "c" then value else nil, if key == "i" then value else nil)
 					end
 				end)
 				button.Parent = frame
@@ -1050,10 +1049,9 @@ local function buildCard(small: boolean)
 		end
 		local text = MapPinData.cleanNote(noteBox.Text)
 		if text ~= spec.pin.n then
-			spec.pin.n = text
-			spec.onEdit()
+			spec.onEdit(nil, nil, text)
+			task.delay(NOTE_WAIT, refreshCard) -- a note the server did not take gives way to the saved one
 		end
-		refreshCard()
 	end)
 
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)

@@ -192,7 +192,11 @@ local function makeInput()
 		binding.Parent = action
 	end
 	context.Parent = ReplicatedStorage
-	action.Pressed:Connect(guide)
+	action.Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() == nil then
+			guide()
+		end
+	end)
 end
 
 local function makeButton(screen: ScreenGui)

@@ -41,6 +41,8 @@ local player = Players.LocalPlayer
 local Minimap = {}
 
 local beaconAt: Vector3? = nil
+local SEEK_EVERY = 2 -- seconds between looks for a tracked spot's ground
+local seeking: thread? = nil
 local beaconPart: Part? = nil
 local ring: Part? = nil
 local zoomed = false
@@ -279,9 +281,25 @@ local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
 	end
 end
 
--- Track a spot from the world map (nil clears it). The ground there may not be streamed in, so the beam starts
--- at the player's height when the downward ray finds nothing; the beam is tall enough to see either way.
+local function groundAt(x: number, z: number): Vector3?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if player.Character then { player.Character :: Instance } else {}
+	local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -2600, 0), params)
+	return hit and hit.Position
+end
+
+local function stopSeeking()
+	if seeking then
+		task.cancel(seeking)
+		seeking = nil
+	end
+end
+
+-- Track a spot from the world map (nil clears it). The ground there may not be streamed in: the beam then starts at
+-- the player's height (it is tall enough to see either way) and drops to the ground once that is there.
 function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
+	stopSeeking()
 	if not x or not z then
 		beaconAt = nil
 		BeaconMark.hide()
@@ -292,11 +310,19 @@ function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
 		return
 	end
 	local root = rootPart()
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = if player.Character then { player.Character :: Instance } else {}
-	local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -2600, 0), params)
-	placeBeacon(if hit then hit.Position else Vector3.new(x, if root then root.Position.Y - 3 else 0, z), look)
+	local ground = groundAt(x, z)
+	placeBeacon(ground or Vector3.new(x, if root then root.Position.Y - 3 else 0, z), look)
+	if not ground then
+		seeking = task.spawn(function()
+			local found: Vector3?
+			repeat
+				task.wait(SEEK_EVERY)
+				found = groundAt(x, z)
+			until found
+			seeking = nil
+			placeBeacon(found :: Vector3, look)
+		end)
+	end
 end
 
 local function dropBeacon()
@@ -321,6 +347,7 @@ local function dropBeacon()
 		local hit = workspace:Raycast(spot + Vector3.new(0, 200, 0), Vector3.new(0, -600, 0), params)
 		at = if hit then hit.Position else Vector3.new(spot.X, root.Position.Y - 3, spot.Z)
 	end
+	stopSeeking()
 	placeBeacon(at :: Vector3)
 end
 
@@ -390,6 +417,9 @@ local function makeInput()
 	end
 	local zoom = action("MinimapZoom", Enum.KeyCode.Z, Enum.KeyCode.DPadRight)
 	zoom.Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() then
+			return
+		end
 		zoomHeld += 1
 		local mine = zoomHeld
 		task.delay(HOLD_TO_ZOOM, function()
@@ -402,11 +432,15 @@ local function makeInput()
 		zoomHeld += 1 -- cancels a pending zoom
 		if zoomed then
 			setZoom(false)
-		else
+		elseif UserInputService:GetFocusedTextBox() == nil then
 			tapEvent:Fire()
 		end
 	end)
-	action("DropBeacon", Enum.KeyCode.B, Enum.KeyCode.DPadDown).Pressed:Connect(dropBeacon)
+	action("DropBeacon", Enum.KeyCode.B, Enum.KeyCode.DPadDown).Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() == nil then
+			dropBeacon()
+		end
+	end)
 	context.Parent = ReplicatedStorage
 end
 

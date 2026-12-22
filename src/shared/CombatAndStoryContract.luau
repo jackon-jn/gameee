@@ -41,8 +41,12 @@ Contract.REMOTES = {
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
-	{ name = "MapPins.Edit", direction = "toServer", payload = { "number", "number", "number", "string" } }, -- pin index, colour, icon, note
-	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
+	{
+		name = "MapPins.Edit",
+		direction = "toServer",
+		payload = { "number", "number", "number?", "number?", "string?" },
+	}, -- x, z, then what changes: colour, icon, note
+	{ name = "MapPins.Remove", direction = "toServer", payload = { "number", "number" } }, -- x, z
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
