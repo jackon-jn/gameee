@@ -51,11 +51,12 @@ Strokes.CORE = {
 	zOffset = 1.5,
 } :: Kit.Spec
 
+-- Enough for a power on top of the swing that set it off: a stroke without a free sheet is not drawn.
 local POOL: { { [Sheets.Kind]: number } } = {
-	{ body = 2, stab = 3, rays = 1, strands = 1 },
-	{ body = 4, stab = 4, rays = 3, strands = 2 },
-	{ body = 5, stab = 5, rays = 3, strands = 3 },
-	{ body = 6, stab = 6, rays = 4, strands = 4 },
+	{ body = 5, stab = 3, rays = 2, strands = 1 },
+	{ body = 6, stab = 4, rays = 3, strands = 2 },
+	{ body = 7, stab = 5, rays = 3, strands = 3 },
+	{ body = 8, stab = 6, rays = 4, strands = 4 },
 }
 
 local EXTRA: { [string]: { [string]: number } } = { samjogo = { crow = 3, sun = 1 } } -- shapes only one weapon has

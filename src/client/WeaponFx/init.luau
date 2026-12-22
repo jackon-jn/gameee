@@ -58,10 +58,24 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 		sweep = rad(330)
 	end
 	sweep = math.min(sweep, rad(345))
+	-- A slash that comes round behind the wielder passes the camera and fills the screen: none reaches that far, and
+	-- an upright one (a somersault's middle is behind the back) opens ahead instead.
+	radius = math.min(radius, 10)
+	local aim = path.frame
+	if math.abs(aim.ZVector.Y) < 0.75 then
+		radius, sweep = math.min(radius, 8), math.min(sweep, rad(175))
+		if aim.XVector.Z > -0.2 then
+			local ahead = aim:VectorToObjectSpace(Vector3.new(0, 0, -1))
+			aim *= CFrame.Angles(0, 0, math.atan2(ahead.Y, ahead.X))
+		end
+		if math.abs(aim.ZVector.X) > 0.85 then -- straight up and down is only a line to the camera behind: lean it
+			aim = CFrame.Angles(0, 0, rad(28)) * aim
+		end
+	end
 	local head = math.clamp(path.to - path.from, 0.12, 0.2)
 	local life, width = LIFE[band] * (if heavy then 1.2 else 1), WIDTH[band]
 	local function frame(): CFrame
-		return root.CFrame * path.frame
+		return root.CFrame * aim
 	end
 	local fly = if heavy and band >= 3 then root.CFrame.LookVector * (6 + band * 3) else nil
 	local base: Strokes.Arc = { radius = radius, sweep = sweep, width = width, head = head, life = life, fly = fly }
@@ -107,7 +121,7 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 			frame,
 			with({
 				radius = radius * 0.72,
-				sweep = rad(320),
+				sweep = math.min(sweep + rad(70), rad(320)),
 				width = 0.55,
 				delay = 0.06,
 				tilt = CFrame.Angles(rad(12), rad(10), rad(30)),

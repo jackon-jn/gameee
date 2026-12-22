@@ -46,3 +46,11 @@
 /src/shared/SlashPath.luau @omivie
 /src/shared/SlashPath.spec.luau @omivie
 /src/shared/WeaponStyles.luau @omivie
+/src/client/WeaponModels/ @omivie
+/src/shared/WeaponPowers.luau @omivie
+/src/shared/WeaponPowers.spec.luau @omivie
+/src/shared/StyleClips.luau @omivie
+/src/shared/StyleMoves.luau @omivie
+/scripts/style_design.luau @omivie
+/scripts/style_solve.luau @omivie
+/art/samjogo/ @omivie

@@ -20,7 +20,7 @@ local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strok
 local EMBER, WISP = Strokes.EMBER, Strokes.WISP
 local rad = math.rad
 
-local WAVE_SPEED = 70 -- studs per second
+local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
 local SUN_RISE = 0.9 -- seconds until the sun strikes
 local LEGEND = "samjogo"
@@ -134,20 +134,21 @@ end
 function SHOW.wave(id, power, at, look, scale)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
-	local life = power.radius / WAVE_SPEED + 0.22
-	local size = (power.width or 8) / 2
-	local start = at + look * 1.5
+	local life = power.radius / WAVE_SPEED + 0.3
+	local size = (power.width or 8) * 0.7
+	local start = at + look * 3
 	if Strokes.ready(id) then
-		local lying = flat(start, look)
-		-- upright: the same circle rolled a quarter turn about the way it flies
-		local upright = lying * CFrame.Angles(math.pi / 2, 0, 0)
+		-- Raised to face back and banked: a flat crescent is only a thin line to the camera behind the wielder.
+		local function banked(degrees: number): CFrame
+			return flat(start, look) * CFrame.Angles(rad(degrees), 0, 0) * CFrame.Angles(0, rad(-50), 0)
+		end
 		local fly = look * WAVE_SPEED
 		local function crescent(kind: any, frame: CFrame, radius: number, delay: number)
 			arc(id, kind, function()
 				return frame
 			end, {
 				radius = radius,
-				sweep = rad(190),
+				sweep = rad(140), -- its points must not reach back to the camera
 				width = 0.5,
 				head = 0.1,
 				life = life,
@@ -156,14 +157,14 @@ function SHOW.wave(id, power, at, look, scale)
 				grow = 0.3,
 			})
 		end
-		crescent("body", lying, size * 1.15, 0)
+		crescent("body", banked(18), size * 1.2, 0)
 		if band >= 2 then
-			crescent("body", upright * CFrame.Angles(rad(-20), 0, 0), size, 0.04)
-			crescent("strands", lying, size * 1.35, 0.06)
+			crescent("body", banked(-24), size * 1.1, 0.04)
+			crescent("strands", banked(18), size * 1.4, 0.06)
 		end
 		if band >= 3 then
-			crescent("body", upright * CFrame.Angles(rad(25), 0, 0), size * 1.1, 0.09)
-			crescent("strands", upright, size * 1.3, 0.1)
+			crescent("body", flat(start, look), size * 1.3, 0.09)
+			crescent("strands", banked(-24), size * 1.35, 0.1)
 		end
 	else
 		Kit.shape("ring", {

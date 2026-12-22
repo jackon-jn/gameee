@@ -656,6 +656,9 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - A weapon with the attribute `Style` (on the Tool, or on the character for bare hands) paints its slashes and hits as light sheets: an `EditableMesh` moved each frame, with drawn colour and glow maps. No look means the plain trails and sparks as before.
 - Every slash narrows to a point at its tail. Strength follows the tier: 1-3 clean, 4-6, 7-9, and 10 the most (more strands, wider reach, flash and swirls).
 - Memory: only the last few looks stay loaded (`KEPT`). If the client cannot make editable meshes, `WeaponFx.ready` is false and the plain trails show. A published game needs "Allow Mesh / Image APIs" in Experience Settings, Security.
+- Moves, passives and powers of the 23 weapons: [anims/styles.md](anims/styles.md). There are no skill buttons on them. The server (`Combat.Powers`) counts hits in the Tool attribute `Charge`, fires the power when it is full and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Powers`).
+- Models: `src/client/WeaponModels/<id>.luau` holds packed triangles made by `art/samjogo/build.py` and is built into meshes on the client, so nothing is uploaded. Without the mesh API the Tool keeps its stand-in model.
+- Sounds (client `Combat/Voice`): the weapon's body plus its element, richer with the tier.
 - `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button lists the 23 weapons of the first recipe tree and fires `WeaponLab.Pick` (style id, "" puts it away). The weapon is a copy of the StarterPack Tool whose moves it borrows. Remove both halves and the remote before release.
 
 ## Overall fix (2026-12-17): respawn, omen, invites

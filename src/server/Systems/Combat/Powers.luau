@@ -14,7 +14,7 @@ export type Strike = (Model, Model, number, string, number, Vector3?, number?) -
 
 local Powers = {}
 
-local WAVE_SPEED = 70 -- studs/s
+local WAVE_SPEED = 50 -- studs/s
 local BOLT_GAP = 0.11 -- seconds between the strikes of a rain or a chain
 local BOLT_RADIUS = 4
 local PULL_TIME = 0.35 -- seconds of dragging before the crush

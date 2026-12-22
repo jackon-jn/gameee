@@ -94,3 +94,17 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 From the movement pack also come: the sound id lists and loudness in `src/shared/StepSounds.luau`, the crouch, get-up and heartbeat sound ids, the camera, fall and death numbers in `src/shared/BodyConfig.luau`, the particle, vignette and damage image ids, and the look of the pixel bars and the death screen. The code is our own, rewritten from the pack's scripts; the sounds and images are used by their Roblox asset ids. Left out: its water steps and death sound (taken from other works) and its fall sounds (private).
 
 The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
+
+## Sounds from the Roblox Creator Store (recipe-tree weapons)
+
+Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "recipe-tree weapons".
+
+| Sounds | Asset ids |
+|---|---|
+| Electric zaps | 9116277954, 9116279561, 9116276961 |
+| Sheet of fire | 9114438764 |
+| Surf and splash | 9119679789, 9119681553, 9120605532 |
+| Gong | 9116696053 |
+| Arrow hits | 9113161719, 9113161406, 9113161553 |
+| Crow caw | 5829815715 |
+| Sunrise music | 9042181389 |

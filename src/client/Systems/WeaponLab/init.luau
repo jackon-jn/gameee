@@ -5,13 +5,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Theme = require(script.Parent.Parent.Theme)
 
 local WeaponLab = {}
 
-local ROW = 40
+local ROW = 56
 
 function WeaponLab.start()
 	local player = Players.LocalPlayer
@@ -86,8 +87,13 @@ function WeaponLab.start()
 	end
 	-- the strongest first
 	for i, id in WeaponStyles.ORDER do
-		local style = WeaponStyles.DATA[id]
-		row(#WeaponStyles.ORDER - i, `T{style.tier}  {style.name}  ({style.kind})`, id, style.glow)
+		local style, burst = WeaponStyles.DATA[id], WeaponPowers.DATA[id].burst
+		row(
+			#WeaponStyles.ORDER - i,
+			`T{style.tier}  {style.name}  ({style.kind})\n{burst.every} hits: {burst.name}`,
+			id,
+			style.glow
+		)
 	end
 	row(100, "Put away", "")
 end
