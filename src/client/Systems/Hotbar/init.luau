@@ -269,7 +269,7 @@ function Hotbar.use(itemId: string): boolean
 	if not hum or not effect or (counts[itemId] or 0) <= 0 or os.clock() < readyAt then
 		return false
 	end
-	if effect.speed == nil and hum.Health >= hum.MaxHealth then
+	if effect.seconds == nil and hum.Health >= hum.MaxHealth then
 		return false -- the server refuses it too: nothing would be spent
 	end
 	Net.fireServer("Consumables.Use", itemId)
@@ -310,7 +310,7 @@ function Hotbar.activate(i: number)
 			views[i],
 			if os.clock() < readyAt
 				then "Wait"
-				elseif (counts[item] or 0) > 0 and effect.speed == nil then "Full"
+				elseif (counts[item] or 0) > 0 and effect.seconds == nil then "Full"
 				else ""
 		)
 	end

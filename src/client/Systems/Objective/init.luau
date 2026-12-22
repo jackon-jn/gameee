@@ -46,7 +46,18 @@ local function refresh()
 	local inStory = Quest.STEPS[Quest.clamp(player:GetAttribute("StoryStep"))] ~= nil
 	local x, width = Minimap.cardSpan((card.Parent :: ScreenGui).AbsoluteSize.X)
 	card.Position = UDim2.fromOffset(x, Minimap.MARGIN + if inStory then STORY_CARD else 0)
-	card.Size = UDim2.fromOffset(width, 56)
+	-- Beside the map (a phone) there is no room for two full cards above the health bar: this one becomes a single line.
+	local slim = inStory and x > Minimap.MARGIN
+	if slim then
+		card.Position -= UDim2.fromOffset(0, 4)
+	end
+	card.Size = UDim2.fromOffset(width, if slim then 24 else 56)
+	title.Position = UDim2.fromOffset(10, if slim then 1 else 4)
+	title.Size = UDim2.new(1, if slim then -90 else -20, 0, 22)
+	label.Position = if slim then UDim2.new(1, -78, 0, 1) else UDim2.fromOffset(10, 26)
+	label.Size = if slim then UDim2.fromOffset(68, 22) else UDim2.new(1, -20, 0, 26)
+	label.TextXAlignment = if slim then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+	label.TextYAlignment = if slim then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
 	local tracked = player:GetAttribute("TrackedQuest")
 	if type(tracked) == "string" and tracked ~= "" then
 		local progress = player:GetAttribute("TrackedProgress")
@@ -216,11 +227,8 @@ function Objective.start()
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 	local box = Theme.panel(screen, "Objective")
 	local name = Theme.label(box, "", { size = 16, title = true, color = Theme.GOLD })
-	name.Position = UDim2.fromOffset(10, 4)
-	name.Size = UDim2.new(1, -20, 0, 22)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local line = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
-	line.Position = UDim2.fromOffset(10, 26)
-	line.Size = UDim2.new(1, -20, 0, 26)
 	card, title, label = box, name, line
 	Minimap.resized:Connect(refresh)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
