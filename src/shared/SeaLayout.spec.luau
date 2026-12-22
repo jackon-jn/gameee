@@ -87,10 +87,56 @@ return function()
 	assert(math.abs(S.groundAt(0, S.SOUTH - 10) - S.REEF_Y) < 2, "a reef along the south edge")
 	assert(S.groundAt(-1800, 4700) < W.SEA_Y - 30, "the open sea is deep")
 
+	-- the Inkdeep: clear of everything else, its shelves near flat, its floor above the underground, no gap at the rim
+	local deep = S.INKDEEP
+	inside(deep.id, deep.c, deep.r)
+	for _, island in S.ISLANDS do
+		assert((island.c - deep.c).Magnitude > island.shoal + deep.r, `{island.id} stands clear of the Inkdeep`)
+	end
+	for i, stack in stacks do
+		assert((stack.c - deep.c).Magnitude > stack.r + 14 + deep.r, `stack {i} stands clear of the Inkdeep`)
+	end
+	local lowest = 0
+	for a = 0, 2 * math.pi, 0.05 do
+		local way = V2(math.cos(a), math.sin(a))
+		local last = S.groundAt((deep.c + way * (deep.r + 4)).X, (deep.c + way * (deep.r + 4)).Y)
+		for d = deep.r, 0, -4 do
+			local p = deep.c + way * d
+			local y = S.groundAt(p.X, p.Y)
+			lowest = math.min(lowest, y)
+			assert(math.abs(y - last) < 14, `a cliff the terrain crust cannot cover at ({p.X}, {p.Y})`)
+			last = y
+		end
+	end
+	assert(lowest < -276 and lowest > -290, `the Inkdeep's lowest ground is {lowest}`)
+
+	local poiAt = {}
+	for _, poi in S.POIS do
+		assert(not poiAt[poi.id], `{poi.id} listed once`)
+		poiAt[poi.id] = poi
+		assert(S.inSea(poi.c.X, poi.c.Y), `{poi.id} in the sea`)
+		local y = S.groundAt(poi.c.X, poi.c.Y)
+		if poi.kind == "Beacon" then
+			assert(y > W.SEA_Y + 50, `{poi.id} stands on a stack`)
+		else
+			assert(y < W.SEA_Y - 20, `{poi.id} has water over it`)
+		end
+	end
+	local function depthOf(id: string): number
+		return W.SEA_Y - S.groundAt(poiAt[id].c.X, poiAt[id].c.Y)
+	end
+	assert(math.abs(depthOf("Marginalia") - 104) < 8, `the wreck lies on the first shelf ({depthOf("Marginalia")})`)
+	assert(math.abs(depthOf("SunkenCloister") - 184) < 8, "the cloister stands on the second shelf")
+	assert(depthOf("Scriptorium") > 268, "the scriptorium stands on the floor")
+
 	for _, chest in S.CHESTS do
-		local island = byId[chest.island]
-		assert(island, `{chest.id} names an island`)
-		assert(S.groundAt(chest.at.X, chest.at.Y) > W.SEA_Y + 1, `{chest.id} stands on land`)
+		local y = S.groundAt(chest.at.X, chest.at.Y)
+		if chest.island then
+			assert(byId[chest.island], `{chest.id} names an island`)
+			assert(y > W.SEA_Y + 1, `{chest.id} stands on land`)
+		else
+			assert(y < W.SEA_Y - 90, `{chest.id} lies deep`)
+		end
 		assert(chest.gold > 0 and chest.gold <= 200, `{chest.id} gold in range`)
 	end
 	assert(S.groundAt(S.WAYSTONE.at.X, S.WAYSTONE.at.Y) > W.SEA_Y + 1, "the Farshore waystone stands on land")

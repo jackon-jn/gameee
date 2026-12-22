@@ -1,0 +1,38 @@
+--!strict
+-- Checks the sea monster table: bites can be dodged, homes are in fitting water, pay stays near the other bosses.
+local Bosses = require(script.Parent.Bosses)
+local Items = require(script.Parent.Items)
+local Data = require(script.Parent.SeaMonsterData)
+local SeaLayout = require(script.Parent.SeaLayout)
+
+return function()
+	for id, kind in Data.KINDS do
+		assert(kind.windup * Data.SWIM_SPEED > kind.radius + 1, `{id}: a swimmer can leave the mark in time`)
+		assert(kind.sense < kind.giveUp and kind.roam < kind.leash, `{id}: ranges in order`)
+		assert(kind.strikeRange > kind.radius and kind.cooldown > kind.windup, `{id}: strike numbers in order`)
+		assert(kind.lootRadius >= kind.strikeRange * 2, `{id}: a fighter is always in loot range`)
+		assert(kind.gold >= 0 and kind.gold <= kind.health / 20, `{id}: gold follows health`)
+		assert(kind.gold / kind.respawn * 3600 <= 2300, `{id}: pays no more an hour than the land bosses`)
+		assert(kind.item == nil or Items[kind.item], `{id}: drops a known item`)
+	end
+	local golem = Bosses.MINI["Ashen Warden"]
+	assert(Data.KINDS.Blotwyrm.gold <= golem.gold and Data.KINDS.Blotwyrm.health >= golem.health, "wyrm pay")
+
+	for i, spawn in Data.SPAWNS do
+		local kind = Data.KINDS[spawn.kind]
+		assert(kind, `spawn {i} names a kind`)
+		local kept = Data.keep(kind, spawn.home)
+		assert(kept and (kept - spawn.home).Magnitude < 1, `spawn {i} ({spawn.kind}) starts in its water`)
+		for t = 0, 600, 5 do
+			local p = Data.wander(kind, spawn.home, i, t)
+			assert(Data.inLeash(kind, spawn.home, p), `spawn {i} wanders inside its leash`)
+			assert(Data.keep(kind, p), `spawn {i} ({spawn.kind}) wanders into shallows at {p}`)
+		end
+	end
+
+	local sea = SeaLayout.SEA_Y
+	assert(Data.swims(Vector3.new(3050, sea - 20, 5080)) and Data.swims(Vector3.new(0, sea, 4900)), "swimmers")
+	assert(not Data.swims(Vector3.new(3050, sea + 4, 5080)), "a surfer is left alone")
+	assert(not Data.swims(Vector3.new(0, sea - 20, 0)), "nobody inland is hunted")
+	assert(Data.keep(Data.KINDS.Blotwyrm, Vector3.new(0, -40, 4900)) == nil, "the wyrm stays in the deep")
+end

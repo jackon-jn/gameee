@@ -80,13 +80,52 @@ S.ARCH = {
 S.TOME = { c = V2(-150, 5360), facing = V2(0, -1) }
 S.WAYSTONE = { id = "Farshore", at = V2(0, 5480) } -- also in WorldLayout.WAYSTONES (the spec checks they match)
 
+-- The Inkdeep: the one place the sea goes truly deep, a stepped basin between the atoll and the two eastern corner
+-- stacks. Each step is a flat shelf with something on it, so a dive always has a next stop. `d` is a share of `r`.
+-- The floor stays above y -300, where the underground begins (Ambience, MapFog, WorldMap).
+S.INKDEEP = {
+	id = "Inkdeep",
+	name = "The Inkdeep",
+	c = V2(3050, 5080),
+	r = 526,
+	wobble = 26, -- studs the rims wander, so the steps are not perfect rings
+	steps = { -- outside in: the shelf at y runs from share `from` in to share `to`; slopes join them
+		{ y = -112, from = 0.9, to = 0.75 },
+		{ y = -192, from = 0.64, to = 0.5 },
+		{ y = -282, from = 0.36, to = 0 },
+	},
+}
+
+-- What stands in the open water, so no stretch of it is empty (WorldSea "deep" builds these; `y` is measured there).
+export type Poi = { id: string, kind: "Buoy" | "Beacon" | "Reef" | "Wreck" | "Columns" | "Scriptorium", c: Vector2 }
+S.POIS = {
+	-- a line of bell buoys leads from the Southern Shore past the stacks to the Inkdeep
+	{ id = "BuoyShore", kind = "Buoy", c = V2(260, 4330) },
+	{ id = "BuoyStacks", kind = "Buoy", c = V2(980, 4560) },
+	{ id = "BuoyAtoll", kind = "Buoy", c = V2(1660, 4660) },
+	{ id = "BuoyCrossing", kind = "Buoy", c = V2(2330, 4640) },
+	{ id = "BuoyRim", kind = "Buoy", c = V2(2660, 4790) },
+	-- the western crossing
+	{ id = "BuoyWest", kind = "Buoy", c = V2(-1580, 4620) },
+	{ id = "BuoyArch", kind = "Buoy", c = V2(-1050, 5130) },
+	{ id = "InkdeepLight", kind = "Beacon", c = V2(3000, 4500) }, -- on the corner stack, seen from the shore
+	{ id = "GullReef", kind = "Reef", c = V2(-1300, 4700) },
+	{ id = "QuillReef", kind = "Reef", c = V2(1180, 4900) },
+	{ id = "FarReef", kind = "Reef", c = V2(780, 5480) },
+	{ id = "Marginalia", kind = "Wreck", c = V2(2660, 4870) }, -- first shelf, under BuoyRim
+	{ id = "SunkenCloister", kind = "Columns", c = V2(3200, 5345) }, -- second shelf
+	{ id = "Scriptorium", kind = "Scriptorium", c = V2(3050, 5080) }, -- the floor
+} :: { Poi }
+
 -- Sea chests (server SeaTreasure): one-time gold for each player, opened with a prompt. The server reads gold here.
-export type Chest = { id: string, island: string, at: Vector2, gold: number }
+export type Chest = { id: string, island: string?, at: Vector2, gold: number } -- no island: on the sea floor
 S.CHESTS = {
 	{ id = "GullstoneChest", island = "Gullstone", at = V2(-735, 4360), gold = 60 },
 	{ id = "DriftwoodChest", island = "Driftwood", at = V2(-2460, 5090), gold = 80 },
 	{ id = "InkwellChest", island = "Inkwell", at = V2(1900, 5380), gold = 80 },
 	{ id = "FarshoreChest", island = "Farshore", at = V2(-150, 5620), gold = 150 }, -- the hilltop behind the Tome
+	{ id = "MarginaliaChest", at = V2(2672, 4896), gold = 100 }, -- beside the wreck
+	{ id = "ScriptoriumChest", at = V2(3050, 5052), gold = 200 }, -- at the foot of the great book
 } :: { Chest }
 S.CHEST_RANGE = 12 -- studs from the chest model the server accepts an open (the prompt reaches 8)
 
@@ -117,13 +156,42 @@ local function islandGround(island: Island, d: number, a: number): number?
 	return lerp(sea - 1.5, sea + 2.5, beach) + (island.top - 2.5) * hill
 end
 
--- Height of the sea floor or island ground at (x, z), and what it is made of ("sand", "grass" or "rock"). Pure: the
+-- The basin's floor at (x, z) and whether it is one of the steep slopes; nil outside it.
+local function deepGround(x: number, z: number, outer: number): (number?, boolean)
+	local deep = S.INKDEEP
+	local d = (V2(x, z) - deep.c).Magnitude
+	if d > deep.r then
+		return nil, false
+	end
+	-- the wander fades out at the rim, so the basin never reaches past r, and at the middle
+	d += deep.wobble * math.noise(x / 130, z / 130, 9.2) * smooth(deep.r, deep.r * 0.85, d)
+	local y, inner = outer, 1
+	for _, step in deep.steps do
+		local share = d / deep.r
+		if share >= inner then
+			return y, false
+		elseif share > step.from then
+			return lerp(step.y, y, smooth(step.from, inner, share)), true
+		end
+		y, inner = step.y, step.to
+	end
+	return y, false
+end
+
+-- Height of the sea floor or island ground at (x, z), and what it is made of ("sand", "grass", "rock", or "wall": bare
+-- stone on the Inkdeep's slopes and floor, a crust like sand). Pure: the
 -- builder and the spec both read it.
 function S.groundAt(x: number, z: number): (number, string)
 	local sea = SEA_Y
 	local floor = S.FLOOR + 6 * math.noise(x / 420, z / 420, 3.7)
 	-- the shelf below the old south beach slopes down into the open sea
 	floor = math.max(floor, lerp(sea - 6, S.FLOOR, smooth(S.REBUILD_FROM, HALF + 150, z)))
+	local bed = "sand"
+	local deepY, slope = deepGround(x, z, floor)
+	if deepY then
+		floor = deepY + 2 * math.noise(x / 60, z / 60, 5.1)
+		bed = if slope or deepY < -200 then "wall" else "sand"
+	end
 	local land, kind = -math.huge, "sand"
 	for _, island in S.ISLANDS do
 		local dx, dz = x - island.c.X, z - island.c.Y
@@ -162,7 +230,7 @@ function S.groundAt(x: number, z: number): (number, string)
 	if land > floor then
 		return land, kind
 	end
-	return floor, "sand"
+	return floor, bed
 end
 
 -- True when (x, z) lies inside the playable sea rectangle south of the old world edge.
