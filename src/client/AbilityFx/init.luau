@@ -147,6 +147,37 @@ local function drawn(look: Look, fx: Paint.Fx)
 	end
 end
 
+local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a body last got a burst
+
+-- What every ability shares, on top of its own drawing: the type's circle opens under the caster, and a drawn burst
+-- cracks open on whoever is hit. Bigger for costly abilities and heavy blows.
+local function flourish(fx: Paint.Fx, look: string)
+	local ability = Abilities.BY_NAME[fx.name]
+	if look == "cast" and ability then
+		local size = 6 + math.min(ability.mana, 50) * 0.12
+		fx:sigil({ size = size, from = 0.15, time = 0.75, fadeIn = 0.08, fadeOut = 0.45, spin = 150 })
+		fx:ring({ from = 1, to = size * 0.6, time = 0.3, thick = 0.12, color = fx.c.accent })
+	elseif fx.data.base == "hit" and fx.target then
+		local now, damage = os.clock(), fx.data.damage or 0
+		local small = damage < 8
+		if damage <= 0 or now - (struck[fx.target] or 0) < (if small then 0.5 else 0.12) then
+			return
+		end
+		struck[fx.target] = now
+		local size = math.clamp(3 + damage * 0.12, 3.5, 9)
+		local common = { at = fx.at, face = true, from = 0.35, fadeIn = 0.03, turn = math.random(0, 359) }
+		local burst: any = table.clone(common)
+		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
+		fx:flat("impactBurst", burst)
+		if not small then
+			local ring: any = table.clone(common)
+			ring.size, ring.time, ring.fadeOut, ring.color = size * 1.35, 0.32, 0.22, fx.c.accent
+			fx:flat("ringBroken", ring)
+			fx:puff("streak", { at = fx.at, amount = 6, dir = fx.dir, color = fx.c.accent })
+		end
+	end
+end
+
 -- Shows one event. Also used for what the local player casts, before the server answers.
 function AbilityFx.show(caster: Model, name: string, look: string, id: number, data: Data): Paint.Fx?
 	local draw = lookOf(name, look, data.base)
@@ -235,6 +266,9 @@ function AbilityFx.show(caster: Model, name: string, look: string, id: number, d
 	end
 	if draw then
 		drawn(draw, fx)
+	end
+	if draw ~= (Default :: any).cast then -- the plain cast already opens a circle
+		flourish(fx, look)
 	end
 	return fx
 end

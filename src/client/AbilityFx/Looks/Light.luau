@@ -9,11 +9,11 @@ local Light: { [string]: { [string]: (Fx) -> () } } = {}
 
 local UP = Vector3.yAxis
 local M = Enum.Material
-local WHITE = Color3.fromHex("fffdf6")
-local GOLD = Color3.fromHex("ffc94f")
-local AMBER = Color3.fromHex("e08a2a")
-local ROSE = Color3.fromHex("ff9fb4")
-local SKY = Color3.fromHex("9fd8ff")
+local WHITE = Color3.fromHex("fff0b8")
+local GOLD = Color3.fromHex("ffb520")
+local AMBER = Color3.fromHex("d87410")
+local ROSE = Color3.fromHex("ff7f9e")
+local SKY = Color3.fromHex("62bcff")
 local INK = Color3.fromHex("1c1712")
 local RAINBOW = {
 	Color3.fromHex("ff5a5f"),

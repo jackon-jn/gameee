@@ -12,11 +12,11 @@ local M = Enum.Material
 local WHITE = Paint.WHITE
 local NIGHT = Color3.fromRGB(26, 16, 58)
 local DUSK = Color3.fromRGB(74, 48, 150)
-local VIOLET = Color3.fromRGB(160, 136, 255)
-local PALE = Color3.fromRGB(222, 212, 255)
-local ROSE = Color3.fromRGB(255, 150, 230)
-local MOON = Color3.fromRGB(214, 210, 228)
-local STONE = Color3.fromRGB(168, 158, 190)
+local VIOLET = Color3.fromRGB(112, 70, 255)
+local PALE = Color3.fromRGB(176, 150, 255)
+local ROSE = Color3.fromRGB(255, 96, 214)
+local MOON = Color3.fromRGB(186, 176, 226)
+local STONE = Color3.fromRGB(104, 90, 142)
 
 -- Shared pieces -----------------------------------------------------------------------------------------------------------
 
