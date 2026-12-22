@@ -32,11 +32,11 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Bouncy` | BasePart, an awning or mushroom | `Power` number (studs/s up, default 90) | Playground (client) |
 | `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
 | `Updraft` | BasePart volume (not collidable), a wind column | `Power` number (studs/s up, default 60) | Playground (client) |
-| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
+| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 16.2 to 18) | Secrets (server, client) |
 | `SeaChest` | Model, a sea chest on a Southern Sea island, with a ProximityPrompt "Open" | `ChestId` (a `SeaLayout.CHESTS` id) | SeaTreasure (server pays once, client shows it open) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
-| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis); also the attribute `Hover = true` for world QA | HubFx (client) |
+| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis), `HoverRange` (studs from the camera inside which it moves, 220 unless set); also the attribute `Hover = true` for world QA | HubFx (client) |
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
@@ -53,12 +53,12 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 
 Numbers live in `src/shared/WorldClock.luau`.
 
-- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
+- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, slowest from 16.2 to 16.8), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
 - **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
-- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (7.5) at start.
+- A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
@@ -208,9 +208,9 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 
 ### Secrets (server and client): the runes and the sundial
 
-- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 16.2 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
 - At 7 of 7: Player attribute `RuneAura = true`.
-- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 17 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
+- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 16.2 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
 - A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
 
 ## Waystones (2026-12-13): GTA-style fast travel
@@ -485,7 +485,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -498,7 +498,7 @@ On start, server `Frontier` sets `workspace` attributes `EraWeek` (= `Frontier.C
 
 ### Long golden afternoon (shared WorldClock)
 
-The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise: clock 6 to 15.5 in the first 240 s, 15.5 to 17.5 over the next 420 s, 17.5 to 18.5 in the last 120 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` becomes 16.0, so a new server opens in the golden afternoon. The night flag is unchanged.
+The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise (2026-12-22): clock 6 to 15.2 in the first 180 s, 15.2 to 16.2 over 60 s, 16.2 to 16.8 (golden hour) over 360 s, 16.8 to 18.5 in the last 180 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` is 16.2, so a new server opens in the golden afternoon. The night flag is unchanged.
 
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
@@ -584,7 +584,7 @@ Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow
 - Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
 - Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
 - Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
-- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (110, 92, 80), OutdoorAmbient (170, 140, 112)), Atmosphere Density 0.26 and Haze 1.6 with honey-cream haze (242, 206, 160) near and a peach horizon (232, 150, 108), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
+- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a pale peach horizon (240, 196, 160), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
 
 ### The visual pass (place, `tools/world/visual_pass.luau`, 2026-12-17)
 
@@ -758,3 +758,16 @@ Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, wi
 - **Sounds.** `MapOpen`, `MapClose`, `PaperRustle` while dragging, `PenScratch` for a pin.
 - **Book.** Held the same way, without the unroll; its tabs, pages and phone layout are as before.
 
+## Golden Vale: the meadow west of the hub (2026-12-22)
+
+The land between the hub and the Noctis pass becomes the golden-hour meadow players run, ride and surf through. All numbers are in `src/shared/GoldenValeConfig.luau`; `GoldenValeConfig.spec` keeps roads, pads and the golem's path flat and every added slope under 25 degrees.
+
+- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (four hills, 20 to 32 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
+- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (cobbles become Ground between x -1792 and -560, z -512 and 1024), and eight tree groves.
+- Windmill sails carry `Hover` with `Spin` 20 and `HoverRange` 1400, so `HubFx` turns them for as far as they read. The sails are their own Persistent model: SLIM skips models that move.
+- Windows carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
+- The near windmill carries a `VistaLandmark` ("The Old Windmill", revealed by the Meadowgate stone), and each windmill has a `PhotoSpot` before its door.
+- `Atmosphere.StartDistance` is `VisualDirection.HAZE_START` (180) in thin haze and shrinks to 0 as Density goes from 0.28 to 0.4, so night, storm and lair fog still starts at the camera.
+- `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground; seven hero clouds and three thin bands that circle the horizon, shown from ClockTime 6 to 18.8, hidden in Starfall and while `Clouds.Cover` is 0.8 or more. `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.
+- No remotes, no saved data, nothing for a client to send.
+- How to add or swap models here: `MAP_STYLE_GUIDE.md`.

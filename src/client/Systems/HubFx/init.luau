@@ -6,10 +6,10 @@ local RunService = game:GetService("RunService")
 
 local HubFx = {}
 
-local RANGE = 220 -- studs from the camera; the Book floats ~58 studs up, pads sit 42 out
+local RANGE = 220 -- studs from the camera (a Hover prop can set its own `HoverRange`); the Book floats ~58 studs up, pads sit 42 out
 local TAU = 2 * math.pi
 
-type Hover = { base: CFrame, amp: number, period: number, spin: number, phase: number }
+type Hover = { base: CFrame, amp: number, period: number, spin: number, phase: number, range: number }
 type Pulse = { low: number, high: number, period: number, phase: number }
 
 local hovers: { [PVInstance]: Hover } = {}
@@ -28,6 +28,7 @@ local function addHover(inst: Instance)
 			amp = number(inst, "HoverAmp", 0),
 			period = math.max(number(inst, "HoverPeriod", 4), 0.1),
 			spin = number(inst, "Spin", 0),
+			range = number(inst, "HoverRange", RANGE),
 			phase = math.random() * TAU,
 		}
 	end
@@ -66,7 +67,7 @@ function HubFx.start()
 		local eye = camera.CFrame.Position
 		local t = os.clock()
 		for inst, h in hovers do
-			if (h.base.Position - eye).Magnitude <= RANGE then
+			if (h.base.Position - eye).Magnitude <= h.range then
 				local y = h.amp * math.sin(t * TAU / h.period + h.phase)
 				inst:PivotTo(h.base * CFrame.Angles(0, math.rad(h.spin * t), 0) + Vector3.new(0, y, 0))
 			end
