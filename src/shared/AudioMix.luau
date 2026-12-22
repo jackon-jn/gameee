@@ -24,6 +24,7 @@ AudioMix.CUES = {
 	StarFall = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarImpact = { bus = "Sfx", volume = 1, jitter = 0.04 },
 	ShardTake = { bus = "Sfx", volume = 1, jitter = 0.06 },
+	LanternLight = { bus = "Sfx", volume = 0.5, jitter = 0.05 },
 	Shutter = { bus = "Ui", volume = 1, jitter = 0 },
 	Rumble = { bus = "Sfx", volume = 1, jitter = 0.04 },
 	Boing = { bus = "Sfx", volume = 1, jitter = 0.08 },

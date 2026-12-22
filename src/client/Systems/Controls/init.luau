@@ -6,6 +6,7 @@ local Controls = {}
 Controls.KEYBOARD = {
 	{ "1 - 6", "Hotbar" },
 	{ "Q E R F C", "Skills" },
+	{ "L", "Lantern" },
 	{ "B / I", "Bag" },
 	{ "P", "Character" },
 	{ "M", "Map" },

@@ -1,8 +1,10 @@
 --!strict
 -- The parchment hotbar at the bottom centre (the system menu continues its row, CombatHud/Menu), in place of Roblox's Backpack bar (turned off for good here): the
--- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 6,
--- click or tap a slot. A tool slot equips or puts away the tool; an item slot asks the server to use one
--- (Consumables.Use) and, once it confirms (Consumables.Used), every item slot sweeps the shared cooldown.
+-- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
+-- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
+-- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
+-- every item slot sweeps the shared cooldown; the lantern's slot lights it. With an item picked in the open Bag a slot
+-- takes that item instead (Hotbar.pick).
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag". Bag reads the counts and tools through Hotbar.counts,
 -- Hotbar.tools and Hotbar.changed, and moves the bar under its panel with Hotbar.dock.
 local GuiService = game:GetService("GuiService")
@@ -15,9 +17,11 @@ local UserInputService = game:GetService("UserInputService")
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Net = require(ReplicatedStorage.Shared.Net)
+local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Icons = require(script.Parent.Parent.Icons)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local Lantern = require(script.Parent.Lantern)
 
 local BAR = CombatUIConfig.HOTBAR
 local KEYS = {
@@ -35,7 +39,7 @@ local changedEvent = Instance.new("BindableEvent")
 local Hotbar = {}
 Hotbar.changed = changedEvent.Event -- fires after the item counts or the tools change
 
-type Entry = { tool: Tool?, item: string? }
+type Entry = { value: string, tool: Tool?, item: string?, lantern: boolean? } -- no tool nor item: placed, not carried
 type View = {
 	button: TextButton,
 	stroke: UIStroke,
@@ -54,6 +58,7 @@ local readyAt = 0 -- os.clock() when the shared item cooldown ends
 local row: Frame
 local list: UIListLayout
 local queued = false
+local picked: string? = nil -- the QuickSlots value a slot takes while the Bag is open
 local ORDER = 5
 local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
 
@@ -151,34 +156,56 @@ local function layout()
 	end
 end
 
+local function savedSlots(): { string }
+	local text = player:GetAttribute("HotbarSlots")
+	return QuickSlots.clean(if type(text) == "string" then string.split(text, "|") else nil)
+end
+
 local function paint()
 	queued = false
 	table.clear(entries)
-	for _, tool in Hotbar.tools() do
-		table.insert(entries, { tool = tool })
+	local tools, names = Hotbar.tools(), {}
+	for i, tool in tools do
+		names[i] = tool.Name
 	end
-	for _, id in Consumables.ORDER do
-		if (counts[id] or 0) > 0 then
-			table.insert(entries, { item = id })
+	for i, value in QuickSlots.resolve(savedSlots(), names, counts) do
+		local name = string.match(value, "^tool:(.+)$")
+		local at = name and table.find(names, name)
+		if at then
+			names[at] = "" -- a second tool of this name goes to the next slot that asks for it
 		end
+		entries[i] = {
+			value = value,
+			tool = if at then tools[at] else nil,
+			item = if Consumables.EFFECTS[value] then value else nil,
+			lantern = value == QuickSlots.LANTERN,
+		}
 	end
 	local char = player.Character
 	for i, view in views do
 		local entry = entries[i]
-		local tool, item = entry and entry.tool, entry and entry.item
-		view.button.BackgroundTransparency = if entry then 0 else 0.3
-		view.icon.Visible = entry ~= nil
+		local tool, item = entry.tool, entry.item
+		local filled = entry.value ~= ""
+		local carried = tool ~= nil or entry.lantern or (item ~= nil and (counts[item] or 0) > 0)
+		view.button.BackgroundTransparency = if carried then 0 else 0.3
+		view.icon.Visible = filled
+		view.icon.ImageTransparency = if carried then 0 else 0.6
 		view.sweep.Visible = item ~= nil
-		view.count.Text = if item then tostring(counts[item]) else ""
-		local held = tool ~= nil and char ~= nil and tool.Parent == char
+		local lampKey = entry.lantern and view.key.Visible
+		view.count.Text = if item then tostring(counts[item] or 0) elseif lampKey then "L" else ""
+		local held = (tool ~= nil and char ~= nil and tool.Parent == char)
+			or (entry.lantern and player:GetAttribute("IsLightOn") == true)
 		view.stroke.Color = if held then Theme.GOLD else Theme.WOOD_DARK
 		view.stroke.Thickness = if held then 3 else 2
 		if tool and tool.TextureId ~= "" then
 			view.icon.Image = tool.TextureId
 			view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
 			view.icon.ImageColor3 = Color3.new(1, 1, 1)
-		elseif entry then
-			local name = if tool then tool.Name else item :: string
+		elseif entry.lantern then
+			Icons.setHud(view.icon, "Lantern")
+			view.icon.ImageColor3 = Theme.WOOD_DARK
+		elseif filled then
+			local name = string.gsub(entry.value, "^tool:", "")
 			Icons.setBag(view.icon, name)
 			view.icon.ImageColor3 = Icons.TINT[name] or Theme.WOOD_DARK
 		end
@@ -249,14 +276,28 @@ function Hotbar.use(itemId: string): boolean
 	return true
 end
 
+-- The Bag's shown item (a QuickSlots value) for the next slot pressed, or nil. Pressing the slot it was placed in lets
+-- that slot fill itself again.
+function Hotbar.pick(value: string?)
+	picked = value
+end
+
 function Hotbar.activate(i: number)
+	local value = picked
+	if docked and value and QuickSlots.valid(i, value) then
+		Net.fireServer("Hotbar.Set", i, if savedSlots()[i] == value then "" else value)
+		Sounds.play("PaperRustle")
+		return
+	end
 	local entry = entries[i]
 	local hum = humanoid()
 	if not entry or not hum or player:GetAttribute("IntroDone") ~= true then
 		return
 	end
 	local tool, item = entry.tool, entry.item
-	if tool then
+	if entry.lantern then
+		Lantern.toggle()
+	elseif tool then
 		if tool.Parent == player.Character then
 			hum:UnequipTools()
 		else
@@ -265,7 +306,13 @@ function Hotbar.activate(i: number)
 		Sounds.play("UiClick")
 	elseif item and not Hotbar.use(item) then
 		local effect = Consumables.EFFECTS[item]
-		flash(views[i], if os.clock() < readyAt then "Wait" elseif effect.speed == nil then "Full" else "")
+		flash(
+			views[i],
+			if os.clock() < readyAt
+				then "Wait"
+				elseif (counts[item] or 0) > 0 and effect.speed == nil then "Full"
+				else ""
+		)
 	end
 end
 
@@ -317,7 +364,12 @@ function Hotbar.start()
 		views[i] = makeView(i)
 	end
 	layout()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		layout()
+		repaint()
+	end)
+	player:GetAttributeChangedSignal("HotbarSlots"):Connect(repaint)
+	player:GetAttributeChangedSignal("IsLightOn"):Connect(repaint)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- a narrow phone or a rotation re-fits the slots
 	makeInput()
 
