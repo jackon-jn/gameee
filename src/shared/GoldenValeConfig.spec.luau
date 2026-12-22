@@ -37,6 +37,11 @@ return function()
 				local gap = (Vector2.new(prop.x, prop.z) - p).Magnitude
 				assert(gap > 30, `{prop.asset} at {prop.x}, {prop.z} stands in the Golem's path`)
 			end
+			for _, house in V.HOUSES do
+				local dx = math.max(math.abs(house.x - p.X) - house.w / 2, 0)
+				local dz = math.max(math.abs(house.z - p.Y) - house.d / 2, 0)
+				assert(dx * dx + dz * dz > 900, `the house at {house.x}, {house.z} stands in the Golem's path`)
+			end
 		end
 	end
 
