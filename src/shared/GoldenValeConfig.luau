@@ -36,7 +36,7 @@ GoldenValeConfig.SAIL_RANGE = 1400 -- studs from the camera within which the sai
 
 GoldenValeConfig.PLAZA = { x = -1267, z = 312, r = 38 } -- packed-dirt square round the waystone; NPCs stand here
 GoldenValeConfig.HOUSES = { -- half-timbered, doors toward the plaza (`door` is the z side)
-	{ x = -1222, z = 250, w = 30, d = 22, door = 1 },
+	{ x = -1231, z = 250, w = 30, d = 22, door = 1 },
 	{ x = -1290, z = 236, w = 26, d = 20, door = 1 },
 	{ x = -1350, z = 266, w = 24, d = 20, door = 1 },
 }

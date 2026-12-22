@@ -4,7 +4,7 @@ How to add or replace trees, rocks and buildings in the open world so they match
 
 ## The look in one paragraph
 
-Big simple shapes, few small details. Yellow-green light on top, olive green in the shade, warm brown dirt, mauve-grey rock, cream plaster with dark timber. Large landmarks stand against a pale peach horizon, and the player can always see one. Stone and wood are matte; only flames, windows and doors glow.
+Big simple shapes, few small details. Yellow-green light on top, olive green in the shade, warm brown dirt, mauve-grey rock, cream plaster with dark timber. Large landmarks stand against a pale peach horizon, and the player can always see one. Stone and wood are matte; only flames and lit windows glow.
 
 | Surface | Colour (RGB) | Material |
 |---|---|---|

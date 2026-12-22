@@ -6,6 +6,7 @@
 --   B("GoldenVale", "clear")   -- removes everything it built (the dirt square and roads stay until a terrain rewrite)
 --   B("GoldenVale", "hills")   -- writes the rolling hills into the terrain; then run B("GoldenVale") as a second command
 --   B("GoldenVale", "flat")    -- writes the old flat meadow back; then run B("GoldenVale") as a second command
+-- To remove the vale: "flat", then B("GoldenVale") so everything settles on the old ground, then "clear".
 -- Workspace.Map remembers "flat" (attribute ValeFlat), so a later terrain build keeps it until "hills" runs again.
 -- Run B("GoldenVale") again after WorldGrass (it repaints the square) or a terrain rewrite (cobbles and grass come back).
 -- The second command is needed because a raycast in the call that wrote terrain still sees the old ground.
@@ -291,11 +292,17 @@ return function(Kit: any, mode: string?): string
 		stream(body, true, false)
 		-- a photo spot on the grass in front of the door: a reason to walk up, and the best view of the vale
 		local front = origin * V3(0, 0, 24 * k)
+		local function rise(dx: number, dz: number): Vector3 -- along the ground, over 6 studs
+			local a, b = front - V3(dx, 0, dz) * 3, front + V3(dx, 0, dz) * 3
+			return V3(dx * 6, ground(b.X, b.Z) - ground(a.X, a.Z), dz * 6)
+		end
+		local side, ahead = rise(1, 0), rise(0, 1)
 		local pad = Kit.part(
 			body,
 			"PhotoSpot",
 			V3(6, 0.3, 6),
-			CFrame.new(front.X, ground(front.X, front.Z) + 0.1, front.Z),
+			CFrame.new(front.X, ground(front.X, front.Z) + 0.1, front.Z)
+				* CFrame.fromMatrix(Vector3.zero, side.Unit, side:Cross(ahead).Unit * -1), -- lies on the slope
 			"HStone",
 			false
 		)
@@ -450,7 +457,7 @@ return function(Kit: any, mode: string?): string
 	others.FilterType = Enum.RaycastFilterType.Exclude
 	others.FilterDescendantsInstances = { workspace.Terrain, area }
 	local function taken(at: Vector2): boolean -- something the open world already planted or built here
-		for _, p in workspace:GetPartBoundsInRadius(V3(at.X, ground(at.X, at.Y) + 8, at.Y), 9, others) do
+		for _, p in workspace:GetPartBoundsInRadius(V3(at.X, ground(at.X, at.Y) + 8, at.Y), 20, others) do
 			if p.Transparency < 1 then
 				return true
 			end
