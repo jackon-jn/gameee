@@ -1,14 +1,14 @@
 --!strict
--- The study behind the tome menu: a wooden desk with the closed leather tome, a candle and drifting gold dust. Built
+-- The study behind the tome menu: a wooden desk with the closed cloth-bound tome and drifting gold dust. Built
 -- on this client only, far outside the map, and destroyed with the menu. TomeMenu drives it.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local MapArt = require(script.Parent.Parent.Parent.MapArt)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local TomeArt = require(script.Parent.TomeArt)
 
 local HOME = CFrame.new(-7000, 200, -7000) -- outside every zone and the skyline's reach
 local W, L, T = 4.4, 6, 0.8 -- the closed book: width, length and thickness in studs
@@ -18,12 +18,13 @@ local HOVER_TILT = math.rad(5) -- how far the cover lifts under the pointer
 local OPEN_SECONDS = 1.1
 local SHEETS = 5 -- loose pages that follow the cover over
 local GOLD = Theme.GOLD
-local LEATHER = Color3.fromRGB(79, 41, 27) -- darker than Theme.LEATHER: the study lamps lift it
+local CLOTH = TomeArt.CLOTH
+local PAPER = Color3.fromRGB(150, 134, 100) -- darker than the page art: the lamps lift it to the same tan
 
 export type Set = {
 	hover: (on: boolean) -> (),
 	open: () -> (), -- yields until the book lies open
-	bookRect: () -> (Vector2, Vector2), -- viewport position and size of the closed cover
+	bookRect: () -> (Vector2, Vector2), -- position and size of the closed cover, in ScreenGui space
 	destroy: () -> (),
 }
 
@@ -65,27 +66,27 @@ function TomeSet.new(): Set
 		part("Wall", wall[1], CFrame.new(wall[2]), Color3.fromRGB(20, 14, 10), Enum.Material.SmoothPlastic)
 	end
 	for i = -4, 4 do
-		local tone = Theme.WOOD:Lerp(Theme.WOOD_DARK, 0.35 + (i % 3) * 0.12)
+		local tone = Color3.fromRGB(112, 80, 62):Lerp(Color3.fromRGB(84, 58, 46), (i % 3) * 0.3)
 		part("Plank", Vector3.new(40, 1, 2.96), CFrame.new(0, -0.5, i * 3), tone, Enum.Material.Wood)
 	end
 	part("DeskUnder", Vector3.new(40, 0.8, 28), CFrame.new(0, -0.62, 0), Color3.fromRGB(24, 16, 10), Enum.Material.Wood)
 
 	-- The book: back board, spine and page block stay; the front cover swings on the spine edge (x = -W / 2).
 	local half = Vector3.new(W, COVER, L)
-	part("Back", half, CFrame.new(0, COVER / 2, 0), LEATHER, Enum.Material.Leather)
+	part("Back", half, CFrame.new(0, COVER / 2, 0), CLOTH, Enum.Material.SmoothPlastic)
 	local spine = part(
 		"Spine",
 		Vector3.new(L, T, T),
 		CFrame.new(-W / 2, T / 2, 0) * CFrame.Angles(0, math.rad(90), 0),
-		LEATHER,
-		Enum.Material.Leather
+		CLOTH,
+		Enum.Material.SmoothPlastic
 	)
 	spine.Shape = Enum.PartType.Cylinder
 	part(
 		"Pages",
 		Vector3.new(W - 0.22, T - COVER * 2, L - 0.3),
 		CFrame.new(0, T / 2, 0),
-		Theme.PAPER_SHADE,
+		PAPER,
 		Enum.Material.SmoothPlastic
 	)
 	for i = 1, 4 do -- the page edges
@@ -94,11 +95,11 @@ function TomeSet.new(): Set
 			"Leaf",
 			Vector3.new(W - 0.2, 0.015, L - 0.28),
 			CFrame.new(0, y, 0),
-			Theme.INK_MUTED,
+			PAPER:Lerp(Theme.WOOD_DARK, 0.4),
 			Enum.Material.SmoothPlastic
 		)
 	end
-	for _, z in { -0.36, -0.12, 0.12, 0.36 } do -- raised bands on the spine
+	for _, z in { -0.42, -0.34, 0.34, 0.42 } do -- a pair of raised bands near each end of the spine
 		local band = part(
 			"Band",
 			Vector3.new(0.12, T + 0.08, T + 0.08),
@@ -114,65 +115,44 @@ function TomeSet.new(): Set
 	local function onCover(p: BasePart)
 		cover[p] = (HOME * hinge):ToObjectSpace(p.CFrame)
 	end
-	local board = part("Cover", half, CFrame.new(0, T - COVER / 2, 0), LEATHER, Enum.Material.Leather)
+	local board = part("Cover", half, CFrame.new(0, T - COVER / 2, 0), CLOTH, Enum.Material.SmoothPlastic)
 	onCover(board)
 	local endpaper = part(
 		"Endpaper",
 		Vector3.new(W - 0.24, 0.02, L - 0.3),
 		CFrame.new(0, T - COVER - 0.005, 0),
-		Theme.PAPER_SHADE,
+		PAPER,
 		Enum.Material.SmoothPlastic
 	)
 	onCover(endpaper)
-	local top = T + 0.02
-	for _, sx in { -1, 1 } do
-		onCover(
-			part(
-				"Rim",
-				Vector3.new(0.07, 0.05, L - 0.36),
-				CFrame.new(sx * (W / 2 - 0.18), top, 0),
-				GOLD,
-				Enum.Material.Metal
-			)
+	for _, sz in { -1, 1 } do
+		-- A triangular gold corner on the open edge: a wedge laid flat, its right angle in the book's corner.
+		local wedge = Instance.new("WedgePart")
+		wedge.Name = "Corner"
+		wedge.Size = Vector3.new(0.12, 1.3, 1.3)
+		local up, back = Vector3.new(-1, 0, 0), Vector3.new(0, 0, sz)
+		local at = Vector3.new(W / 2 - 0.63, T + 0.03, sz * (L / 2 - 0.63))
+		wedge.CFrame = HOME * CFrame.fromMatrix(at, up:Cross(back), up, back)
+		wedge.Color = GOLD
+		wedge.Material = Enum.Material.Metal
+		wedge.Anchored = true
+		wedge.CanCollide = false
+		wedge.CanQuery = false
+		wedge.CanTouch = false
+		wedge.Parent = folder
+		onCover(wedge)
+		local rivet = part(
+			"Rivet",
+			Vector3.one * 0.2,
+			CFrame.new(W / 2 - 0.32, T + 0.08, sz * (L / 2 - 0.32)),
+			GOLD:Lerp(Theme.WOOD_DARK, 0.4),
+			Enum.Material.Metal
 		)
-		onCover(
-			part(
-				"Rim",
-				Vector3.new(W - 0.36, 0.05, 0.07),
-				CFrame.new(0, top, sx * (L / 2 - 0.18)),
-				GOLD,
-				Enum.Material.Metal
-			)
-		)
-		for _, sz in { -1, 1 } do
-			-- A triangular gold corner: a wedge laid flat, its right angle in the book's corner.
-			local wedge = Instance.new("WedgePart")
-			wedge.Name = "Corner"
-			wedge.Size = Vector3.new(0.12, 1, 1)
-			local up, back = Vector3.new(-sx, 0, 0), Vector3.new(0, 0, sz)
-			local at = Vector3.new(sx * (W / 2 - 0.48), T + 0.03, sz * (L / 2 - 0.48))
-			wedge.CFrame = HOME * CFrame.fromMatrix(at, up:Cross(back), up, back)
-			wedge.Color = GOLD
-			wedge.Material = Enum.Material.Metal
-			wedge.Anchored = true
-			wedge.CanCollide = false
-			wedge.CanQuery = false
-			wedge.CanTouch = false
-			wedge.Parent = folder
-			onCover(wedge)
-			local stud = part(
-				"Stud",
-				Vector3.new(0.2, 0.2, 0.2),
-				CFrame.new(sx * (W / 2 - 0.36), T + 0.1, sz * (L / 2 - 0.36)),
-				Theme.WAX,
-				Enum.Material.Glass
-			)
-			stud.Shape = Enum.PartType.Ball
-			onCover(stud)
-		end
+		rivet.Shape = Enum.PartType.Ball
+		onCover(rivet)
 	end
 
-	-- The embossed face of the cover.
+	-- The printed face of the cover.
 	local face = Instance.new("SurfaceGui")
 	face.Face = Enum.NormalId.Top
 	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -186,80 +166,20 @@ function TomeSet.new(): Set
 	canvas.Size = UDim2.fromOffset(W * 130, L * 130)
 	canvas.Rotation = 90 -- a Top face runs its canvas along the part's Z
 	canvas.Parent = face
-	local inner = Instance.new("Frame")
-	inner.BackgroundTransparency = 1
-	inner.Position = UDim2.fromScale(0.14, 0.11)
-	inner.Size = UDim2.fromScale(0.72, 0.78)
-	inner.Parent = canvas
-	Theme.stroke(inner, GOLD, 3, 0.25)
-	local function gilt(text: string, y: number, height: number, size: number): TextLabel
+	TomeArt.picture(canvas, TomeArt.COVER)
+	local function gilt(text: string, y: number, height: number, size: number)
 		local label = Theme.label(canvas, text, {
 			size = size,
 			title = true,
 			color = Theme.GOLD:Lerp(Theme.TEXT, 0.25),
 			alignX = Enum.TextXAlignment.Center,
 		})
-		label.Position = UDim2.fromScale(0.16, y)
-		label.Size = UDim2.fromScale(0.68, height)
+		label.Position = UDim2.fromScale(0.2, y)
+		label.Size = UDim2.fromScale(0.6, height)
 		label.TextScaled = true
-		label.TextStrokeTransparency = 0.35
-		return label
 	end
-	gilt("AEVRATHOS", 0.17, 0.14, 100)
-	gilt("The Unwritten Era", 0.77, 0.07, 40)
-	for _, y in { 0.33, 0.74 } do
-		local rule = MapArt.divider(canvas, 250)
-		rule.Position = UDim2.fromScale(0.5, y)
-	end
-	local glow = MapArt.image(canvas, "glow", 420)
-	glow.Position = UDim2.fromScale(0.5, 0.53)
-	glow.ImageColor3 = Theme.GOLD
-	glow.ImageTransparency = 0.75
-	local seal = MapArt.image(canvas, "compass", 230)
-	seal.Position = UDim2.fromScale(0.5, 0.53)
-
-	-- Candle and inkwell.
-	local wax = part(
-		"Candle",
-		Vector3.new(1.5, 0.7, 0.7),
-		CFrame.new(4.6, 0.75, -2.6) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(196, 176, 140),
-		Enum.Material.SmoothPlastic
-	)
-	wax.Shape = Enum.PartType.Cylinder
-	local dish = part(
-		"Dish",
-		Vector3.new(0.12, 1.5, 1.5),
-		CFrame.new(4.6, 0.06, -2.6) * CFrame.Angles(0, 0, math.rad(90)),
-		GOLD,
-		Enum.Material.Metal
-	)
-	dish.Shape = Enum.PartType.Cylinder
-	local flame = part(
-		"Flame",
-		Vector3.new(0.2, 0.42, 0.2),
-		CFrame.new(4.6, 1.72, -2.6),
-		Color3.fromRGB(255, 150, 60),
-		Enum.Material.Neon
-	)
-	local flameMesh = Instance.new("SpecialMesh")
-	flameMesh.MeshType = Enum.MeshType.Sphere
-	flameMesh.Parent = flame
-	local well = part(
-		"Inkwell",
-		Vector3.new(0.8, 0.9, 0.9),
-		CFrame.new(-4.4, 0.4, -2.3) * CFrame.Angles(0, 0, math.rad(90)),
-		Theme.INK,
-		Enum.Material.Glass
-	)
-	well.Shape = Enum.PartType.Cylinder
-	part(
-		"Quill",
-		Vector3.new(0.04, 3, 0.26),
-		CFrame.new(-4.75, 1.6, -2.7) * CFrame.Angles(math.rad(-22), 0, math.rad(20)),
-		Color3.fromRGB(176, 164, 140),
-		Enum.Material.SmoothPlastic
-	)
+	gilt("AEVRATHOS", 0.69, 0.095, 90)
+	gilt("THE UNWRITTEN ERA", 0.795, 0.05, 36)
 
 	local function light(at: Vector3, color: Color3, brightness: number, range: number): PointLight
 		local holder = part("Lamp", Vector3.one * 0.2, CFrame.new(at), color, Enum.Material.SmoothPlastic)
@@ -271,8 +191,8 @@ function TomeSet.new(): Set
 		lamp.Parent = holder
 		return lamp
 	end
-	light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 230, 196), 0.8, 26)
-	local candle = light(Vector3.new(4.4, 2.6, -2.4), Color3.fromRGB(255, 160, 80), 2, 16)
+	local key = light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 240, 220), 0.9, 26)
+	local candle = light(Vector3.new(4.4, 5, -3), Color3.fromRGB(255, 208, 160), 1, 20)
 	local rim = light(Vector3.new(0, 2.6, 0), Theme.GOLD, 0, 9) -- rises under the pointer
 
 	local air = part("Air", Vector3.new(12, 0.2, 9), CFrame.new(0, 0.6, 0), GOLD, Enum.Material.SmoothPlastic)
@@ -301,7 +221,7 @@ function TomeSet.new(): Set
 			"Sheet",
 			Vector3.new(W - 0.24, 0.015, L - 0.32),
 			CFrame.new(0, T - COVER - 0.03, 0),
-			Theme.PAPER,
+			PAPER,
 			Enum.Material.SmoothPlastic
 		)
 		sheet.Transparency = 1
@@ -318,7 +238,8 @@ function TomeSet.new(): Set
 			p.CFrame = turn * place
 		end
 		for i, sheet in sheets do
-			local t = math.clamp(opened.Value * 1.5 - i * 0.09, 0, 1)
+			local wait = i * 0.07 -- each sheet leaves after the one before it, so none passes through the cover
+			local t = math.clamp((opened.Value - wait) / (1 - wait), 0, 1)
 			sheet.Transparency = if t > 0 then 0 else 1
 			local at = HOME * CFrame.new(-W / 2, T - COVER + i * 0.004, 0)
 			sheet.CFrame = at * CFrame.Angles(0, 0, t * math.pi * 0.985) * CFrame.new(W / 2 - 0.05, 0, 0)
@@ -350,10 +271,11 @@ function TomeSet.new(): Set
 		camera.CFrame = view() * drift
 		lift += (liftGoal - lift) * math.min(1, dt * 9)
 		rim.Brightness = lift / HOVER_TILT * 2.2
-		glow.ImageTransparency = 0.75 - lift / HOVER_TILT * 0.25
-		if not still then
-			candle.Brightness = 2 + math.noise(now * 3) * 0.7
-		end
+		-- A faint candle flicker. It also has to change: a lamp built while the camera was still far away in the world is
+		-- not drawn until one of its properties changes.
+		local flicker = math.sin(now * 5.1) * 0.02 + math.sin(now * 8.3) * 0.015
+		key.Brightness = 0.9 + flicker
+		candle.Brightness = 1 + flicker
 		pose()
 	end)
 
@@ -385,7 +307,7 @@ function TomeSet.new(): Set
 		local low, high = Vector2.one * math.huge, Vector2.one * -math.huge
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
-				local at = camera:WorldToViewportPoint((HOME * CFrame.new(sx * W / 2, T, sz * L / 2)).Position)
+				local at = camera:WorldToScreenPoint((HOME * CFrame.new(sx * W / 2, T, sz * L / 2)).Position)
 				low = low:Min(Vector2.new(at.X, at.Y))
 				high = high:Max(Vector2.new(at.X, at.Y))
 			end

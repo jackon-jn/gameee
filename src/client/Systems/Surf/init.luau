@@ -64,6 +64,7 @@ local swordHinted = false -- the same, for the sword on a slope
 local lastNote = -math.huge
 local readyAt = 0 -- os.clock before which no ride starts (a crash's ragdoll and cooldown)
 local SWORD_HINT_SLOPE = 0.2 -- flat part of the ground normal (about 12 degrees) that counts as a slope for the hint
+local atEdge = false -- a swimmer was told about the world-edge wall and has not yet gone 200 studs back
 
 local function keyName(): string
 	local input = UserInputService.PreferredInput
@@ -80,6 +81,14 @@ local function note(text: string)
 		lastNote = os.clock()
 		Banners.toast(text, nil, Theme.MUTED)
 	end
+end
+
+-- within EDGE_NEAR (plus margin) of the world-edge wall: past HALF north, west and east, at SeaLayout.SOUTH south
+local function nearEdge(pos: Vector3, margin: number): boolean
+	local near = EDGE_NEAR + margin
+	return pos.Z > SeaLayout.SOUTH - near
+		or pos.Z < near - WorldLayout.HALF
+		or math.abs(pos.X) > WorldLayout.HALF - near
 end
 
 local function flat(v: Vector3): Vector3
@@ -267,8 +276,7 @@ local function seaStep(r: Ride, dt: number)
 		if r.speed > 8 then
 			Sounds.play("Splash", root, 0.5)
 		end
-		local far = pos.Z > SeaLayout.SOUTH - EDGE_NEAR or pos.Z < EDGE_NEAR - WorldLayout.HALF
-		if far or math.abs(pos.X) > WorldLayout.HALF - EDGE_NEAR then
+		if nearEdge(pos, 0) then
 			note("Unwritten waters: the page goes no further")
 		end
 		r.speed = 0
@@ -594,6 +602,19 @@ function Surf.start()
 			if b then
 				b.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 					and (ride ~= nil or can or sword)
+			end
+			-- a swimmer at the world-edge wall gets the same word as a surfer (#53), once until they are well away again
+			-- (bobbing at the line, or the swim state flickering, would repeat it)
+			local hum, root = liveCharacter()
+			if hum and root then
+				if not atEdge and ride == nil and hum:GetState() == Enum.HumanoidStateType.Swimming then
+					if nearEdge(root.Position, 0) then
+						atEdge = true
+						Banners.toast("Unwritten waters", "Turn back: nothing is written past here", Theme.MUTED)
+					end
+				elseif atEdge and not nearEdge(root.Position, 200) then
+					atEdge = false
+				end
 			end
 			task.wait(BUTTON_TICK)
 		end

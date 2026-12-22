@@ -106,22 +106,30 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 
 The owner's brief (2026-12-22, issue #88): the way into the game is a leather-bound tome with the bloodline roll inside
 it. It replaces the title screen and the falling-camera cinematic of 2026-12-17. Client `Intro`; plays on every join.
+Look (owner, 2026-12-23): layout and motion follow the owner's reference clip, with our own title, emblem and art. The
+art is painted by `tools/book/paint_tome.py`; its asset ids, sprite rects and colours are in `TomeArt`.
 
 Flow:
-- **Closed book** (`TomeSet`): a 3D book, desk, candle and dust in a set built on the client, with its own camera. Hover
+- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a plank desk, with dust, in a set built on the
+  client, with its own camera. Hover
   tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
 - **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
-  Journey, Settings, Credits / Help; right an ink plate. `Plate.IMAGE` is the one place to swap in finished art.
-- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left the tabs Appearance (skin, face, hair, outfit) and
-  Bloodline, with Back and Begin Journey below; right a live `ViewportFrame` portrait showing look and bloodline.
-- **Way in**: the portal grows to the whole screen, a dark fade, then the camera and controls return on the spawn pad:
+  Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
+  finished art.
+- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
+  over a grid of tiles, with Begin Journey and Back below; right a live `ViewportFrame` portrait in a torn frame showing
+  look and bloodline.
+- **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
+  leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
+  fade. Continue does the same: its ink plate first fades to the live portrait. Then the
+  camera and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
   hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
 - The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
-  book under 480 px high uses the compact layout.
+  screen under 520 px high uses the compact layout, a taller one scales the full layout.
 - While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
   the study. Everything the menu made is destroyed on the way in, even if the menu errors.
 - The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
@@ -816,3 +824,10 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
 - The Performance tier shows half the clouds of the cloud sea and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
+
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`; the mini-boss system on main does not act on `nightOnly` yet.
+- **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
+- **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
+- **Chronicle lines** `nightFalls`, `dawnBreaks`, `trapFell` and `delve` are defined for the open-world pass; the systems that send them (`TimeHints`, `TrapTeleporter`, `Delves`) are not on main yet.
