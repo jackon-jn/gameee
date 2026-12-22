@@ -35,7 +35,15 @@ export type Hold = {
 	twoHand: number?, -- left hand this far along the blade/shaft from the right hand (studs); nil = one hand
 	float: boolean?, -- the weapon floats by the shoulder (Book) instead of sitting in the hand
 }
-export type Set = { hold: Hold, combo: { Clip }, skill: Clip?, length: number? }
+export type Set = {
+	hold: Hold,
+	combo: { Clip },
+	skill: Clip?,
+	length: number?,
+	wrist: number?, -- the right wrist stays at this angle (gauntlets are worn, not held)
+	leftWrist: number?, -- the left hand holds one too, at this wrist angle
+	leftOnly: boolean?, -- and the right hand holds nothing (a bow)
+}
 
 WeaponAnims.CHANNELS = 14
 WeaponAnims.FADE_IN, WeaponAnims.FADE_OUT = 0.05, 0.14 -- seconds a clip blends in from and out to the hold
@@ -182,12 +190,38 @@ function WeaponAnims.stanceDrop(stance: number): number
 	return 2 * (1 - math.cos(rad(stance / 2)))
 end
 
+-- Degrees brought into -180..180.
+function WeaponAnims.wrap(degrees: number): number
+	return (degrees + 180) % 360 - 180
+end
+
+-- A clip's pose laid over the hold with weight `w`. Whole turns are the same pose, so a finished spin does not unwind.
+function WeaponAnims.over(hold: Row, row: Row, w: number): Row
+	if w < 1 then
+		row[12], row[14] = WeaponAnims.wrap(row[12]), WeaponAnims.wrap(row[14])
+	end
+	return WeaponAnims.lerpRow(hold, row, w)
+end
+
+-- A clip's pose while it takes over from the pose `from` of the clip it cut short; k 0..1. Spins go the short way.
+function WeaponAnims.takeOver(from: Row, row: Row, k: number): Row
+	local start = table.clone(from)
+	for _, channel in { 12, 14 } do
+		start[channel] = row[channel] + WeaponAnims.wrap(from[channel] - row[channel])
+	end
+	return WeaponAnims.lerpRow(start, row, k * k * (3 - 2 * k))
+end
+
 -- Where the blade tip is (Torso space) for a row, with the body turn applied: for specs and for the trail check.
-function WeaponAnims.tip(row: Row, bladeLength: number): Vector3
-	local pose = WeaponAnims.arm(1, row[1], row[2], row[3])
-	local hand = WeaponAnims.hand(1, pose)
+-- `side` -1 = the left hand's; `wrist` replaces the row's own angle (the left hand has none).
+function WeaponAnims.tip(row: Row, bladeLength: number, side: number?, wrist: number?): Vector3
+	local left = side == -1
+	local pose = if left
+		then WeaponAnims.arm(-1, row[5], row[6], row[7])
+		else WeaponAnims.arm(1, row[1], row[2], row[3])
+	local hand = WeaponAnims.hand(if left then -1 else 1, pose)
 	local body = WeaponAnims.whole(row) * WeaponAnims.body(row[8], row[9], row[10])
-	return body:PointToWorldSpace(hand + WeaponAnims.blade(pose, row[4]) * bladeLength)
+	return body:PointToWorldSpace(hand + WeaponAnims.blade(pose, wrist or row[4]) * bladeLength)
 end
 
 WeaponAnims.SETS = (require(script.Parent.WeaponClips) :: any) :: { [string]: Set }

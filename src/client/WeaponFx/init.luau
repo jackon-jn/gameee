@@ -10,9 +10,15 @@ local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
-local Sheets = require(script.Sheets)
+local Powers = require(script.Powers)
+local Strokes = require(script.Strokes)
 
 local WeaponFx = {}
+
+local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strokes.amount
+local EMBER, WISP, CORE = Strokes.EMBER, Strokes.WISP, Strokes.CORE
+WeaponFx.prepare = Strokes.prepare
+WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad
 
@@ -21,241 +27,26 @@ local LIFE = { 0.42, 0.5, 0.6, 0.72 } -- seconds a slash lives
 local REACH = { 1.2, 1.3, 1.45, 1.7 } -- slash radius over the blade tip's own
 local WIDTH = { 0.34, 0.44, 0.52, 0.6 } -- crescent thickness over its radius
 local SWEEP = { 150, 180, 215, 250 } -- degrees, at least
-local POOL: { { [Sheets.Kind]: number } } = {
-	{ body = 2, stab = 3, rays = 1, strands = 1 },
-	{ body = 4, stab = 4, rays = 2, strands = 1 },
-	{ body = 5, stab = 5, rays = 2, strands = 3 },
-	{ body = 6, stab = 6, rays = 3, strands = 4 },
-}
-
--- Only soft round lights and mist: hard-edged sparks and stars read as triangles.
-local EMBER: Kit.Spec = {
-	texture = Kit.T.dot,
-	size = { 0.2, 0.15, 0 },
-	life = { 0.3, 0.75 },
-	speed = { 8, 26 },
-	spread = 26,
-	drag = 4,
-	accel = Vector3.new(0, 3, 0),
-	emission = 1,
-	brightness = 5,
-	shades = { 0.75, 0.2, 0 },
-	alpha = { 0, 0, 0.4 },
-}
-local WISP: Kit.Spec = {
-	texture = Kit.T.smoke,
-	size = { 0.9, 2.4 },
-	life = { 0.35, 0.65 },
-	speed = { 2, 6 },
-	spread = 40,
-	drag = 3,
-	rot = { 0, 360 },
-	rotSpeed = { -90, 90 },
-	emission = 0.6,
-	brightness = 1.2,
-	shades = { 0.1, -0.3 },
-	alpha = { 0.6, 0.8, 1 },
-}
-local CORE: Kit.Spec = {
-	texture = Kit.T.dot,
-	size = { 0.8, 2.2, 0.3 },
-	life = { 0.12, 0.16 },
-	speed = { 0, 0 },
-	emission = 1,
-	brightness = 4,
-	shades = { 0.9, 0.4 },
-	alpha = { 0.35, 0.55, 1 },
-	zOffset = 1.5,
-}
-
--- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
-
--- A step may return how far the sheet has faded (0..1).
-type Step = (sheet: Sheets.Sheet, k: number, t: number) -> number?
-type Playing = { sheet: Sheets.Sheet, born: number, life: number, step: Step }
-type Pool = { folder: Folder, sheets: { [string]: { Sheets.Sheet } }, used: number, state: string } -- making, ready, failed
-
-local KEPT = 4 -- weapons whose sheets stay in memory
-
-local pools: { [string]: Pool } = {}
-local playing: { Playing } = {}
-
-local function dropOldest()
-	local count, oldest = 0, nil :: string?
-	for id, pool in pools do
-		count += 1
-		if pool.state ~= "making" and (not oldest or pool.used < pools[oldest].used) then
-			oldest = id
-		end
-	end
-	if count < KEPT or not oldest then
-		return
-	end
-	local pool = pools[oldest]
-	pools[oldest] = nil
-	for i = #playing, 1, -1 do
-		if playing[i].sheet.part.Parent == pool.folder then
-			table.remove(playing, i)
-		end
-	end
-	local all = {}
-	for _, list in pool.sheets do
-		table.move(list, 1, #list, #all + 1, all)
-	end
-	pool.folder:Destroy()
-	Sheets.free(oldest, all)
-end
-
--- Makes the sheets of weapon `id`; call it when the weapon comes into someone's hands.
-function WeaponFx.prepare(id: string)
-	local style = WeaponStyles.DATA[id]
-	if not style then
-		return
-	elseif pools[id] then
-		pools[id].used = os.clock()
-		return
-	end
-	dropOldest()
-	local folder = Instance.new("Folder")
-	folder.Name = `WeaponFx_{id}`
-	folder.Parent = workspace
-	local pool: Pool = { folder = folder, sheets = {}, used = os.clock(), state = "making" }
-	pools[id] = pool
-	task.spawn(function()
-		for kind: Sheets.Kind, count in POOL[WeaponStyles.band(style.tier)] :: any do
-			pool.sheets[kind] = {}
-			for _ = 1, count do
-				local sheet = Sheets.new(id, kind, folder)
-				if not sheet then
-					pool.state = "failed" -- not allowed here: the plain trails stay on
-					return
-				end
-				table.insert(pool.sheets[kind], sheet)
-			end
-		end
-		pool.state = "ready"
-	end)
-end
-
--- The painted effects of weapon `id` can be drawn (else the caller keeps its plain trails).
-function WeaponFx.ready(id: string): boolean
-	return pools[id] ~= nil and pools[id].state == "ready"
-end
-
-local function play(id: string, kind: Sheets.Kind, delay: number, life: number, step: Step)
-	local list = pools[id] and pools[id].sheets[kind]
-	if not list then
-		return
-	end
-	for _, sheet in list do
-		if not sheet.busy then
-			sheet.busy = true
-			table.insert(playing, { sheet = sheet, born = os.clock() + delay, life = life, step = step })
-			return
-		end
-	end
-end
-
-RunService.PreRender:Connect(function()
-	local now = os.clock()
-	for i = #playing, 1, -1 do
-		local p = playing[i]
-		local t = now - p.born
-		if t >= p.life then
-			p.sheet.part.Transparency = 1
-			p.sheet.busy = false
-			table.remove(playing, i)
-		elseif t >= 0 then
-			-- 0 would drop the texture's soft edge
-			p.sheet.part.Transparency = math.max(p.step(p.sheet, t / p.life, t) or 0, 0.02)
-		end
-	end
-end)
-
--- Slashes ---------------------------------------------------------------------------------------------------------------
-
-type Arc = {
-	radius: number,
-	sweep: number,
-	width: number,
-	head: number, -- seconds the head travels
-	life: number,
-	delay: number?,
-	tilt: CFrame?, -- turned about the slash's own centre
-	grow: number?, -- extra size by the end (0.1 = 10 %)
-	fly: Vector3?, -- studs per second, once the head stopped
-}
-
--- `frame` gives the arc's place each frame; it stops being asked once the head has stopped, so the slash hangs in the
--- air where it was cut.
-local function arc(id: string, kind: Sheets.Kind, frame: () -> CFrame, a: Arc)
-	local last = CFrame.new()
-	local tilt = a.tilt or CFrame.new()
-	play(id, kind, a.delay or 0, a.life, function(sheet, k, t)
-		if t <= a.head or last == CFrame.new() then
-			last = frame() * tilt
-		end
-		local head, tail = SlashPath.ends(t, a.head, a.life)
-		Sheets.arc(sheet, tail, head, a.sweep, a.width * (1 - k ^ 3 * 0.6))
-		local r = a.radius * (1 + (a.grow or 0.06) * k)
-		sheet.part.Size = Vector3.new(r * 2, r * 2, r * 0.6)
-		sheet.part.CFrame = if a.fly then last + a.fly * math.max(t - a.head, 0) else last
-		return nil
-	end)
-end
-
--- A stroke through space from `from` along `dir`, turned about its own line to face the camera.
-local function stab(
-	id: string,
-	from: Vector3,
-	dir: Vector3,
-	length: number,
-	width: number,
-	head: number,
-	life: number,
-	delay: number
-)
-	play(id, "stab", delay, life, function(sheet, k, t)
-		local h, tail = SlashPath.ends(t, head, life)
-		Sheets.stab(sheet, tail, h, 0.9 * (1 - k ^ 3 * 0.6))
-		local middle = from + dir * length / 2
-		local eye = workspace.CurrentCamera.CFrame.Position - middle
-		local side = dir:Cross(eye)
-		side = if side.Magnitude > 1e-3 then side.Unit else dir:Cross(Vector3.yAxis).Unit
-		sheet.part.Size = Vector3.new(length, width, 0.1)
-		sheet.part.CFrame = CFrame.fromMatrix(middle, dir, side)
-		return nil
-	end)
-end
-
--- A burst of light spikes opening in the plane of `frame` (its Z), or facing the camera without `turn`.
-local function burst(id: string, at: Vector3, turn: CFrame?, radius: number, life: number, delay: number)
-	local spin = math.random() * math.pi * 2
-	play(id, "rays", delay, life, function(sheet, k)
-		local out = 1 - (1 - k) ^ 3
-		Sheets.ring(sheet, 0.02 + 0.75 * out * k, 0.2 + 0.8 * out) -- the streaks fly out and thin away
-		local camera = workspace.CurrentCamera.CFrame
-		local frame = turn or (camera.Rotation + (at + (camera.Position - at).Unit * 1.2))
-		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
-		sheet.part.CFrame = frame * CFrame.Angles(0, 0, spin)
-		return math.clamp((k - 0.5) / 0.22, 0, 1) -- quick: half-faded streaks look grey
-	end)
-end
-
-local function amount(count: number, scale: number): number
-	return math.max(1, math.round(count * scale))
-end
 
 local cut: { [Model]: { dir: Vector3, normal: Vector3 } } = setmetatable({}, { __mode = "k" }) :: any -- the last swing, for hits
-local paths: { [WeaponAnims.Clip]: { [number]: SlashPath.Path | false } } = {}
+local paths: { [WeaponAnims.Clip]: { SlashPath.Path } } = {} -- a clip has one weapon
 
-local function pathOf(clip: WeaponAnims.Clip, length: number): SlashPath.Path?
-	local byLength = paths[clip] or {}
-	paths[clip] = byLength
-	if byLength[length] == nil then
-		byLength[length] = SlashPath.read(clip, length) or false
+local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
+	local known = paths[clip]
+	if known then
+		return known
 	end
-	return byLength[length] or nil
+	local list: { SlashPath.Path } = {}
+	paths[clip] = list
+	local set, reach = WeaponAnims.SETS[id], WeaponStyles.DATA[id].reach
+	for _, stroke in SlashPath.strokes(clip) do
+		local wrist = if stroke.side == 1 then set.wrist else set.leftWrist
+		local path = SlashPath.read(clip, reach, stroke, wrist)
+		if path then
+			table.insert(list, path)
+		end
+	end
+	return list
 end
 
 local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
@@ -273,8 +64,8 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 		return root.CFrame * path.frame
 	end
 	local fly = if heavy and band >= 3 then root.CFrame.LookVector * (6 + band * 3) else nil
-	local base: Arc = { radius = radius, sweep = sweep, width = width, head = head, life = life, fly = fly }
-	local function with(changes: any): Arc
+	local base: Strokes.Arc = { radius = radius, sweep = sweep, width = width, head = head, life = life, fly = fly }
+	local function with(changes: any): Strokes.Arc
 		local out: any = table.clone(base)
 		for key, value in changes do
 			out[key] = value
@@ -421,48 +212,88 @@ local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy:
 	Kit.flash(tip, style.glow, 6 + band * 3)
 end
 
--- One attack: draws its slash or stab when the blade starts to move. `clip` is nil for bare hands (`step` picks the
--- fist, 0 = the lunge); `length` is the blade's.
-function WeaponFx.swing(
-	char: Model,
-	id: string,
-	step: number,
-	heavy: boolean,
-	clip: WeaponAnims.Clip?,
-	length: number,
-	scale: number
-)
+-- The bow lets go: light breaks open round the arrow and streaks along it.
+local function drawShot(root: BasePart, id: string, heavy: boolean, scale: number)
+	local style = WeaponStyles.DATA[id]
+	local band = WeaponStyles.band(style.tier)
+	local dir = root.CFrame.LookVector
+	local at = root.Position + dir * 2.4 + Vector3.new(0, 0.9, 0)
+	local size = if heavy then 1.5 else 1
+	stab(id, at - dir, dir, 7 * size, (0.8 + band * 0.25) * size, 0.08, 0.3, 0)
+	burst(id, at + dir, CFrame.lookAt(at + dir, at + dir * 2), (1.2 + band * 0.4) * size, 0.34, 0)
+	for i = 1, if heavy then band else 1 do
+		local ring = CFrame.lookAt(at + dir * i * 1.8, at + dir * 40)
+		arc(id, "strands", function()
+			return ring
+		end, {
+			radius = (1 + i * 0.35) * size,
+			sweep = rad(330),
+			width = 0.4,
+			head = 0.12,
+			life = 0.36,
+			delay = 0.03 * i,
+			grow = 0.5,
+			tilt = CFrame.Angles(0, 0, i * 2),
+		})
+	end
+	Kit.shoot(
+		EMBER,
+		CFrame.lookAt(at, at + dir) * CFrame.Angles(rad(-90), 0, 0),
+		style.glow,
+		amount(3 * band, scale),
+		14,
+		34
+	)
+	Kit.flash(at, style.glow, 6 + band * 2)
+end
+
+-- One attack: draws each of its slashes, stabs or shots when that hand's blade starts to move. `clip` is nil for bare
+-- hands (`step` picks the fist, 0 = the lunge).
+function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, clip: WeaponAnims.Clip?, scale: number)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
 	end
-	local path: SlashPath.Path?
+	if clip and clip.shape == "shot" then
+		for _, stroke in SlashPath.strokes(clip) do
+			task.delay(stroke.from, function()
+				if char.Parent then
+					cut[char] = { dir = root.CFrame.LookVector, normal = root.CFrame.RightVector }
+					drawShot(root, id, heavy, scale)
+				end
+			end)
+		end
+		return
+	end
+	local list: { SlashPath.Path } = {}
 	if clip then
-		path = pathOf(clip, math.round(length * 10) / 10)
+		list = pathsOf(id, clip)
 	else
 		local side = if step == 1 then -0.7 else 0.7
 		local start = if step == 0 then 0.36 else 0.08
-		path = SlashPath.thrust(Vector3.new(side, 0.6, -1), Vector3.new(side * 0.2, 0.6, -4.2), start, start + 0.1)
+		list[1] = SlashPath.thrust(Vector3.new(side, 0.6, -1), Vector3.new(side * 0.2, 0.6, -4.2), start, start + 0.1)
 	end
-	if not path then
-		return
+	for i, swing in list do
+		task.delay(math.max(swing.from - 0.02, 0), function()
+			if not char.Parent then
+				return
+			end
+			local frame = root.CFrame * swing.frame
+			cut[char] = {
+				dir = if swing.thrust then frame.LookVector else frame.UpVector,
+				normal = if swing.thrust then frame.RightVector else -frame.LookVector,
+			}
+			local last = heavy and i == #list
+			if swing.thrust then
+				drawStab(root, id, swing, last, scale)
+			else
+				drawArc(root, id, swing, last, scale)
+			end
+			if last then
+				Powers.finisher(char, root, id, scale)
+			end
+		end)
 	end
-	local swing = path
-	task.delay(math.max(swing.from - 0.02, 0), function()
-		if not char.Parent then
-			return
-		end
-		local frame = root.CFrame * swing.frame
-		cut[char] = {
-			dir = if swing.thrust then frame.LookVector else frame.UpVector,
-			normal = if swing.thrust then frame.RightVector else -frame.LookVector,
-		}
-		if swing.thrust then
-			drawStab(root, id, swing, heavy, scale)
-		else
-			drawArc(root, id, swing, heavy, scale)
-		end
-	end)
 end
 
 -- One hit at `at`: a cut in the swing's direction and an opening burst; higher bands add rings of light round the target,
@@ -526,5 +357,8 @@ function WeaponFx.hit(attacker: Model, id: string, at: Vector3, heavy: boolean, 
 	end
 	Kit.flash(at, style.glow, 7 + loud)
 end
+
+WeaponFx.power = Powers.power
+WeaponFx.reveal = Powers.reveal
 
 return WeaponFx

@@ -147,7 +147,7 @@ local function blow(
 	end
 	damage *= Powers.scale(weapon, target)
 	strike(character, target, damage, weapon, step, away, push)
-	Powers.struck(character, target, weapon, step, damage, strike)
+	Powers.struck(character, target, weapon, damage, strike)
 end
 
 -- One combo hit lands: the box in front of the root, or (Book) the closest target in the aim cone.

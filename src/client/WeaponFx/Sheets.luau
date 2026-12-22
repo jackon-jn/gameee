@@ -9,7 +9,7 @@ local WeaponStyles = require(game:GetService("ReplicatedStorage").Shared.WeaponS
 
 local Sheets = {}
 
-export type Kind = "body" | "strands" | "rays" | "stab"
+export type Kind = "body" | "strands" | "rays" | "stab" | "crow" | "sun"
 export type Sheet = { mesh: EditableMesh, part: MeshPart, ids: { number }, busy: boolean }
 type Images = { color: EditableImage, mask: EditableImage }
 
@@ -91,6 +91,59 @@ local function rays(u: number, v: number): (number, number)
 	return best, heat
 end
 
+-- Opacity rises from 0 at the edge of a shape to 1 `soft` inside it.
+local function inside(depth: number, soft: number): number
+	return clamp(depth / soft, 0, 1)
+end
+
+-- The three-legged sun crow from above, beak up: a dark body rimmed with white fire, long finger feathers, flames
+-- blowing off its trailing edge.
+local function crow(x: number, y: number): (number, number)
+	local a = math.abs(x)
+	-- how far inside the nearest part of the bird this pixel is (below 0 = outside)
+	local body = 0.1 * (1 - ((y - 0.04) / 0.42) ^ 2) - a
+	local head = 0.09 - math.sqrt(x * x + (y - 0.46) ^ 2)
+	local beak = if y > 0.5 and y < 0.72 then 0.055 * ((0.72 - y) / 0.22) ^ 0.8 - a else -1
+	local tail = -1
+	if y < -0.25 and y > -0.78 then
+		local k = (-0.25 - y) / 0.53
+		tail = (0.05 + 0.15 * k) * (1 - k ^ 6) - a - math.abs(math.sin(a * 48)) * 0.02 * k
+	end
+	local lead = 0.2 + 0.32 * math.sin(a * 2.7) - 0.34 * a ^ 3
+	local finger = math.abs(math.sin((a + (lead - y) * 0.35) * 25))
+	local chord = 0.46 * (1 - a) ^ 0.55 * (1 - finger * (0.12 + 0.5 * a * a))
+	local wing = if a < 0.98 then math.min(lead - y, y - (lead - chord)) else -1
+	local legs = -1
+	if y < -0.6 and y > -0.98 then
+		local k = (-0.6 - y) / 0.38
+		legs = 0.02 - math.min(a, math.abs(a - 0.16 * k - 0.04)) -- one in the middle, one each side
+	end
+	local depth = math.max(body, head, beak, tail, wing, legs)
+	if depth > 0 then
+		local shaft = if wing == depth then (1 - finger) * 0.2 else 0
+		return inside(depth, 0.02), clamp(0.05 + depth * 11 - shaft, 0, 0.9)
+	end
+	-- flames behind the wings
+	local below = lead - chord - y
+	if a < 0.95 and below > 0 and below < 0.4 then
+		local n = noise(x * 7, y * 2.4, 5.1) + 0.5 * noise(x * 15, y * 5, 8.8) + 0.42
+		return clamp((n - below * 2.4) * 2, 0, 1) * 0.9, 0.12 + below * 1.3
+	end
+	return 0, 1
+end
+
+-- The first sun: white-gold with a turning surface and tongues of fire round it. u runs round (seamless), v outward.
+local function sun(u: number, v: number): (number, number)
+	local x, y = math.cos(u * math.pi * 2), math.sin(u * math.pi * 2)
+	if v < 0.56 then
+		local n = noise(x * v * 7, y * v * 7, 3.3) + 0.5 * noise(x * v * 15, y * v * 15, 6.1)
+		return 1, clamp(0.34 + n * 0.3 - (v / 0.56) ^ 5 * 0.34, 0, 1)
+	end
+	local out = (v - 0.56) / 0.44
+	local n = noise(x * 5, y * 5, out * 1.6) + 0.6 * noise(x * 11, y * 11, out * 2.4) + 0.62
+	return clamp((n - out * 1.15) * 2.4, 0, 1) * clamp((1 - out) * 6, 0, 1), out * 0.75
+end
+
 local function paint(style: WeaponStyles.Style, kind: string): Images
 	local size = Vector2.new(WIDTH, HEIGHT)
 	local pixels, glow = buffer.create(WIDTH * HEIGHT * 4), buffer.create(WIDTH * HEIGHT * 4)
@@ -104,6 +157,10 @@ local function paint(style: WeaponStyles.Style, kind: string): Images
 				alpha, heat = strands(u, v)
 			elseif kind == "rays" then
 				alpha, heat = rays(u, v)
+			elseif kind == "crow" then
+				alpha, heat = crow(u * 2 - 1, 1 - v * 2)
+			elseif kind == "sun" then
+				alpha, heat = sun(u, v)
 			else
 				alpha, heat = stroke(u, v, style.pattern)
 			end
@@ -239,7 +296,7 @@ function Sheets.free(id: string, sheets: { Sheet })
 	for _, sheet in sheets do
 		sheet.mesh:Destroy()
 	end
-	for _, kind in { "body", "strands", "rays" } do
+	for _, kind in { "body", "strands", "rays", "crow", "sun" } do
 		local images = painted[`{id}|{kind}`]
 		if images then
 			painted[`{id}|{kind}`] = nil
@@ -299,6 +356,33 @@ function Sheets.stab(sheet: Sheet, tail: number, head: number, width: number)
 		for j = 0, ROWS do
 			k += 1
 			mesh:SetPosition(ids[k], Vector3.new(x, (j / ROWS * 2 - 1) * half, 0))
+		end
+	end
+end
+
+-- The whole sheet as a pair of wings: `beat` (-1..1) lifts the tips over the body or drops them under it.
+function Sheets.wings(sheet: Sheet, beat: number)
+	local mesh, ids, k = sheet.mesh, sheet.ids, 0
+	for i = 0, COLS do
+		local x = i / COLS * 2 - 1
+		local a = math.abs(x)
+		for j = 0, ROWS do
+			k += 1
+			local z = clamp(beat, -1, 1) * DEPTH * a ^ 1.5
+			mesh:SetPosition(ids[k], Vector3.new(x * (1 - 0.12 * math.abs(beat) * a), 1 - j / ROWS * 2, z))
+		end
+	end
+end
+
+-- An even disc of `radius` (0..1).
+function Sheets.disc(sheet: Sheet, radius: number)
+	local mesh, ids, k = sheet.mesh, sheet.ids, 0
+	for i = 0, COLS do
+		local angle = i / COLS * math.pi * 2
+		local x, y = math.cos(angle) * radius, math.sin(angle) * radius
+		for j = 0, ROWS do
+			k += 1
+			mesh:SetPosition(ids[k], Vector3.new(x * j / ROWS, y * j / ROWS, 0))
 		end
 	end
 end

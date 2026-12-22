@@ -101,8 +101,10 @@ function Powers.scale(weapon: string, target: Model): number
 	return (WeaponPowers.scale(weapon, math.random(), marks, humanoid.Health / math.max(humanoid.MaxHealth, 1)))
 end
 
+local EXTRA = -1 -- the step clients get for a passive's own hit; a burst sends 0, like a skill
+
 -- The passives that follow a blow which did `damage` to `target`.
-function Powers.struck(character: Model, target: Model, weapon: string, step: number, damage: number, strike: Strike)
+function Powers.struck(character: Model, target: Model, weapon: string, damage: number, strike: Strike)
 	for _, p in WeaponPowers.DATA[weapon].passives do
 		local share, time = p.share or 0, p.time or 0
 		if p.kind == "dot" then
@@ -126,7 +128,7 @@ function Powers.struck(character: Model, target: Model, weapon: string, step: nu
 		elseif p.kind == "echo" then
 			task.delay(time, function()
 				if target.Parent then
-					strike(character, target, damage * share, weapon, step)
+					strike(character, target, damage * share, weapon, EXTRA)
 				end
 			end)
 		elseif p.kind == "chain" then
@@ -135,7 +137,7 @@ function Powers.struck(character: Model, target: Model, weapon: string, step: nu
 				if other ~= target and left > 0 then
 					left -= 1
 					Net.fireAll("Combat.Cast", character, "Link", from, other:GetPivot().Position)
-					strike(character, other, damage * share, weapon, step)
+					strike(character, other, damage * share, weapon, EXTRA)
 				end
 			end
 		end
@@ -255,7 +257,7 @@ function Powers.count(key: Instance, character: Model, weapon: string, strike: S
 		return
 	end
 	local burst = WeaponPowers.DATA[weapon].burst
-	local damage, last = WeaponPowers.burstDamage(weapon), Weapons.DATA[weapon].hits
+	local damage = WeaponPowers.burstDamage(weapon)
 	Net.fireAll("Combat.Cast", character, "Burst", root.Position, root.CFrame.LookVector)
 	if burst.heal then
 		local humanoid = humanoidOf(character)
@@ -263,7 +265,7 @@ function Powers.count(key: Instance, character: Model, weapon: string, strike: S
 	end
 	BURSTS[burst.kind](character, root, burst, function(target, away, push, share)
 		if target.Parent then
-			strike(character, target, damage * (share or 1), weapon, last, away, push)
+			strike(character, target, damage * (share or 1), weapon, 0, away, push)
 		end
 	end)
 end

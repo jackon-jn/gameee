@@ -28,17 +28,35 @@ function SlashPath.thrust(from: Vector3, to: Vector3, start: number, stop: numbe
 	}
 end
 
--- The path of `clip` for a blade of `length` studs, or nil when the clip has no swing (no trail window).
-function SlashPath.read(clip: WeaponAnims.Clip, length: number): Path?
-	local window = clip.trail
+export type Stroke = { from: number, to: number, side: number }
+
+-- Every stroke of a clip: when the blade cuts and which hand's (1 right, -1 left).
+function SlashPath.strokes(clip: WeaponAnims.Clip): { Stroke }
+	if not clip.trail then
+		return {}
+	end
+	local list = { { from = clip.trail[1], to = clip.trail[2], side = if clip.left then -1 else 1 } }
+	if clip.more then
+		for _, more in clip.more do
+			table.insert(list, { from = more[1], to = more[2], side = more[4] or 1 })
+		end
+	end
+	return list
+end
+
+-- The path of one stroke of `clip` (its first without `stroke`) for a blade of `length` studs, or nil when the clip has
+-- no swing. `wrist` as in WeaponAnims.tip.
+function SlashPath.read(clip: WeaponAnims.Clip, length: number, stroke: Stroke?, wrist: number?): Path?
+	local window = if stroke then { stroke.from, stroke.to } else clip.trail
+	local side = if stroke then stroke.side else 1
 	if not window then
 		return nil
 	end
 	local hands, blades = table.create(STEPS + 1) :: { Vector3 }, table.create(STEPS + 1) :: { Vector3 }
 	for i = 0, STEPS do
 		local row = WeaponAnims.sample(clip.keys, window[1] + (window[2] - window[1]) * i / STEPS)
-		hands[i + 1] = WeaponAnims.tip(row, 0)
-		blades[i + 1] = WeaponAnims.tip(row, length)
+		hands[i + 1] = WeaponAnims.tip(row, 0, side, wrist)
+		blades[i + 1] = WeaponAnims.tip(row, length, side, wrist)
 	end
 	local turned = 0
 	for i = 1, STEPS do

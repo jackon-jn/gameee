@@ -7,6 +7,13 @@ local StyleClips = require(script.Parent.StyleClips) :: any
 
 local RANGED = { Bow = { range = 60, cone = 25, speed = 120 }, Book = { range = 40, cone = 30, speed = 60 } }
 
+-- Weapons worn or held in the left hand (WeaponAnims.Set)
+local HANDS: { [string]: any } = {
+	Daggers = { leftWrist = 60 },
+	Gauntlets = { wrist = 90, leftWrist = 90 },
+	Bow = { leftWrist = 0, leftOnly = true },
+}
+
 local StyleMoves = { DATA = {} :: { [string]: any }, SETS = {} :: { [string]: any } }
 
 -- Hit box of one clip: a thrust is long and narrow, a round one circles the body, a cut covers the front.
@@ -60,7 +67,15 @@ for id, style in WeaponStyles.DATA do
 		shake = shake,
 		ranged = RANGED[style.kind],
 	}
-	StyleMoves.SETS[id] = { hold = kind.hold, combo = combo, length = style.reach }
+	local hands = HANDS[style.kind] or {}
+	StyleMoves.SETS[id] = {
+		hold = kind.hold,
+		combo = combo,
+		length = style.reach,
+		wrist = hands.wrist,
+		leftWrist = hands.leftWrist,
+		leftOnly = hands.leftOnly,
+	}
 end
 
 return StyleMoves
