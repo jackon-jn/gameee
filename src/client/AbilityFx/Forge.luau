@@ -41,7 +41,7 @@ local REACH = 5.5 -- studs the leash stretches to in the spin of bare hands
 local WAIT = 0.35 -- seconds a slung sun waits for the server's shot before it goes
 local JOIN = 0.12 -- seconds a comet takes from where the sun was to its real flight
 
-local Forge = {}
+local Forge = { at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
 local suns: { [Model]: Held } = {}
 local gone: { [Model]: { at: Vector3, when: number } } = {} -- where a slung sun was last
 
@@ -53,6 +53,7 @@ local EDGE = 28
 
 -- This player's own landing circle: a faint glow and a burning edge. Call each frame; nil hides it.
 function Forge.circle(at: Vector3?, radius: number?)
+	Forge.at = at
 	if not at then
 		if disc then
 			disc:Destroy()
@@ -82,9 +83,10 @@ function Forge.circle(at: Vector3?, radius: number?)
 	made.Size = Vector3.new(0.12, r * 2, r * 2)
 	made.CFrame = CFrame.new(at + UP * 0.12) * CFrame.Angles(0, 0, math.pi / 2)
 	local turn = os.clock() * 0.6
+	local wide = math.max(0.4, (workspace.CurrentCamera.CFrame.Position - at).Magnitude * 0.014) -- still seen from far
 	for index, piece in edge do
 		local frame = CFrame.new(at + UP * 0.16) * CFrame.Angles(0, turn + index / EDGE * math.pi * 2, 0)
-		piece.Size = Vector3.new(0.16, 0.1, r * math.pi * 2 / EDGE * 0.6)
+		piece.Size = Vector3.new(wide, 0.12, r * math.pi * 2 / EDGE * 0.6)
 		piece.CFrame = frame * CFrame.new(r, 0, 0)
 	end
 end
@@ -116,13 +118,45 @@ local function hold(caster: Model, from: string, size: number): (Vector3, Vector
 		local tip = mark(caster, "Tip") or hand
 		return tip, tip, 0.9 + size * 0.5
 	elseif from == "ground" then -- out of the ground beside the planted blade
-		local foot = Kit.ground(pivot:PointToWorldSpace(Vector3.new(2.6, 0, -2.4)))
+		local beside: Vector3 = pivot:PointToWorldSpace(Vector3.new(2.6, 0, -2.4))
+		local foot = Kit.ground(beside)
 		return foot, foot + UP * (2.6 + size * 0.5), 0.4
 	elseif from == "beside" then -- floats on its own over the open book
 		local book = mark(caster, "Tip") or hand
 		return book, pivot:PointToWorldSpace(Vector3.new(-2.6, 2.4 + size * 0.3, -1)), 0.3
 	end
 	return hand, hand + UP * (size * 0.5 + 1.5), 1.1
+end
+
+-- A white ring that races out from `from` to `to` studs, lying in `frame`, and its black twin two frames later.
+function Forge.ring(frame: CFrame, from: number, to: number, life: number)
+	for layer, color in { WHITE_HOT, SOOT } do
+		task.delay((layer - 1) * Sun.TWIN_LATE, function()
+			local wide = if layer == 2 then 1.1 else 1
+			Kit.shape("ring", {
+				cframe = frame,
+				from = Vector3.new(from * wide, 0.3, from * wide),
+				to = Vector3.new(to * wide, 0.1, to * wide),
+				color = color,
+				material = if layer == 2 then Enum.Material.SmoothPlastic else nil,
+				life = life,
+				alpha = { if layer == 2 then 0.3 else 0, 1 },
+			})
+		end)
+	end
+end
+
+-- White inside and mostly flame: three hard shells in daylight read as a painted target.
+function Forge.newBall(at: Vector3): any
+	local ball = Sun.newBall(at)
+	ball.core.Color = WHITE_HOT
+	ball.body.Transparency = 0.55
+	ball.rim.Transparency = 0.93
+	local light = ball.body:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Color, light.Brightness = Color3.fromRGB(255, 190, 110), 0.8
+	end
+	return ball
 end
 
 -- The sun ----------------------------------------------------------------------------------------------------------------------
@@ -156,7 +190,7 @@ function Forge.take(fx: Fx, grow: number, life: number)
 	local from = Casting.style(select(2, Weapons.held(caster))).from
 	local foot, at = hold(caster, from, Sun.SMALL * Sun.HELD)
 	suns[caster] = {
-		ball = Sun.newBall(at),
+		ball = Forge.newBall(at),
 		leash = Sun.newLeash(),
 		at = foot,
 		diameter = 0.2,
@@ -213,20 +247,8 @@ local function pop(caster: Model, sun: Held)
 	if caster == Players.LocalPlayer.Character then
 		Feel.shake(0.15)
 	end
-	for layer, color in { WHITE_HOT, SOOT } do
-		task.delay((layer - 1) * Sun.TWIN_LATE, function()
-			local wide = Sun.FULL * Sun.HELD * (if layer == 2 then 1.1 else 1)
-			Kit.shape("ring", {
-				cframe = CFrame.new(at) * CFrame.Angles(math.pi / 2, 0, 0),
-				from = Vector3.new(wide, 0.3, wide),
-				to = Vector3.new(wide * 3, 0.1, wide * 3),
-				color = color,
-				material = if layer == 2 then Enum.Material.SmoothPlastic else nil,
-				life = 0.25,
-				alpha = { if layer == 2 then 0.3 else 0, 1 },
-			})
-		end)
-	end
+	local wide = Sun.FULL * Sun.HELD
+	Forge.ring(CFrame.new(at) * CFrame.Angles(math.pi / 2, 0, 0), wide, wide * 3, 0.25)
 end
 
 local function sling(caster: Model, sun: Held, now: number)
@@ -310,7 +332,7 @@ function Forge.comet(fx: Fx, diameter: number)
 	if off.Magnitude > 14 then
 		off = Vector3.zero
 	end
-	local ball = Sun.newBall(start + off)
+	local ball = Forge.newBall(start + off)
 	local ribbon = Kit.trail(start + off, ORANGE, diameter * 1.1, 0.3)
 	local thread = Kit.trail(start + off, WHITE_HOT, diameter * 0.45, 0.2)
 	Kit.burst(Sun.STAR, CFrame.new(start + off), YELLOW, 0.4 + diameter * 0.2, 1)
@@ -335,7 +357,41 @@ function Forge.comet(fx: Fx, diameter: number)
 end
 
 Forge.explode = Sun.explode
-Forge.blast = Sun.bigBlast
+
+-- A big landing: white-hot in the middle, solid fire thrown out round it, black smoke over that, rings and a crater.
+-- No see-through domes: in daylight they read as flat orange discs.
+function Forge.blast(at: Vector3, radius: number)
+	local ground = Kit.ground(at)
+	Forge.explode(ground + UP * 1.5, radius / 3, nil)
+	Kit.burst(Sun.STAR, CFrame.new(ground + UP * 2), YELLOW, radius / 3, 1)
+	for index = 1, 7 do
+		local angle = index / 7 * math.pi * 2 + math.random() * 0.5
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius * 0.55
+		task.delay(0.02 * index, function()
+			Kit.burst(Sun.BURST, CFrame.new(ground + out + UP * radius * 0.18), ORANGE, radius / 5, 1)
+		end)
+		task.delay(0.12 + 0.03 * index, function()
+			Kit.burst(Sun.BLACK, CFrame.new(ground + out * 0.7 + UP * radius * 0.3), SOOT, radius / 9, 1)
+		end)
+	end
+	Forge.ring(CFrame.new(ground + UP * 0.3), radius * 0.8, radius * 2.6, 0.35)
+	Kit.burst(Sun.SPARKS, Kit.facing(ground + UP, UP), YELLOW, 1.4, 24)
+	local floor = Kit.floor(at)
+	if floor and (floor.position - at).Magnitude < 6 then
+		Kit.crater(floor, radius * 0.6, 12, 4, false)
+		Kit.fling(floor, 9, 38, radius * 0.06)
+		Kit.mark(floor, Kit.T.scorch, radius * 2.4, 6, nil, 0.1)
+	end
+	if Kit.nearMe(at, 30) then
+		Feel.impactFrame()
+	end
+	if Kit.nearMe(at, 45) then
+		Feel.shake(0.9)
+	end
+	Kit.play("fire_explosion_big", at)
+	Kit.play("bass_boom", at)
+end
+
 Forge.burn = Sun.burnField
 
 function Forge.start()

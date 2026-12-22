@@ -28,6 +28,7 @@ local GAP = 0.14 -- seconds between two casts; the server allows 0.12
 local AWAY = 0.45 -- seconds before an ability that was put away can be taken out again; the server allows 0.4
 local LET_GO = 0.15 -- seconds the mouse still belongs to an ability after it left the hand
 local HOLD_TOUCH = 0.25 -- a finger this long on the slot lobs; shorter puts away
+local DEEP = 160 -- studs under a diver in which the ground is looked for
 local LOOK_DOWN = math.rad(-46) -- a dive tips the view this far down
 local OUT_TEXT = "throw / lob / put away"
 
@@ -331,6 +332,35 @@ local function stepOut()
 	end
 end
 
+-- The circle of an ability that is placed while its key is held. It moves as fast as the server moves the real one.
+local placed: Vector3? = nil
+local function stepPlace(dt: number)
+	local body, char = root(), player.Character
+	for slot, state in slots do
+		local ability = Abilities.BY_NAME[loadout[slot]]
+		local radius = ability and ability.move.place
+		local aim = if state.held and radius then aimFor(slot) else nil
+		if radius and aim and body and char and able() then
+			local style = Casting.style(select(2, Weapons.held(char)))
+			local way = (aim - body.Position) * Vector3.new(1, 0, 1)
+			local most = Casting.PLACE_REACH * style.range
+			local goal = body.Position + (if way.Magnitude > most then way.Unit * most else way)
+			goal = Vector3.new(goal.X, math.max(aim.Y, body.Position.Y), goal.Z)
+			local at = placed or goal
+			local move = goal - at
+			local far = Casting.PLACE_SPEED * dt
+			at += if move.Magnitude > far then move.Unit * far else move
+			placed = at
+			Forge.circle(Kit.ground(at + Vector3.yAxis * 3), radius * style.size)
+			return
+		end
+	end
+	if placed then
+		placed = nil
+		Forge.circle(nil)
+	end
+end
+
 -- The server starts and ends a dive; between them this client moves its own body. The keys steer, or else the aim.
 local function stepDive()
 	local body, char = root(), player.Character
@@ -371,9 +401,9 @@ local function stepDive()
 			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
 			tiltGoal = math.min(LOOK_DOWN - pitch, -1e-3)
 		end
-		local under = Kit.ground(body.Position)
+		local under = Kit.ground(body.Position, DEEP)
 		local time = if falling then (body.Position.Y - under.Y) / math.max(-speed.Y, 20) else 0
-		Forge.circle(Kit.ground(body.Position + speed * Vector3.new(time, 0, time)), if now.lit then 11 else 9)
+		Forge.circle(Kit.ground(body.Position + speed * Vector3.new(time, 0, time), DEEP), if now.lit then 11 else 9)
 	end
 end
 
@@ -393,6 +423,7 @@ end
 
 local function step(dt: number)
 	stepOut()
+	stepPlace(dt)
 	stepDive()
 	hands()
 	local kept = waiting

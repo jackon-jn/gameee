@@ -436,7 +436,8 @@ local function placeBall(ball: Ball, at: Vector3, diameter: number, stretch: Vec
 	end
 	-- the flames keep the ball's size: a new stream each time it has grown a step
 	local wanted = math.max(math.floor(diameter * 2 + 0.5) / 2, 0.5)
-	if wanted ~= ball.flameScale then
+	-- (0.3 of slack: a throbbing ball on the edge of a step would restart its flames every few frames)
+	if math.abs(diameter - ball.flameScale) > 0.3 and wanted ~= ball.flameScale then
 		if ball.flames then
 			Kit.finish(ball.flames)
 		end
@@ -1109,9 +1110,13 @@ LeashedSun.Pieces = {
 	HELD = HELD,
 	TWIN_LATE = TWIN_LATE,
 	STAR = STAR,
+	BURST = BURST,
+	BLACK = SMOKE,
 	SPARKS = SPARKS,
 	SMOKE = SMOKE_TRAIL,
 	PUFF = PUFF,
+	FLAME = GROUND_FLAME,
+	PILLAR = PILLAR_FLAME,
 	newBall = newBall,
 	placeBall = placeBall,
 	freeBall = freeBall,

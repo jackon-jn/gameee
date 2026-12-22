@@ -30,6 +30,7 @@ local T = {
 	scorch = asset(123456005118471), -- scorch.png: dark scorch splat (decal)
 	crack = asset(93394838966505), -- ground_crack.png: radial ground cracks (decal)
 	ray = asset(79892533546000), -- a soft strip of light with a slow braid, for the leash and trails
+	flameStrip = asset(97677801208131), -- flame_strip.png: a tiling band of flame, for rings and jets
 	smoke = asset(140176376084070), -- smoke_05.png: cloud puff
 	dot = asset(126019832229202), -- circle_05.png: soft dot
 }
@@ -577,8 +578,8 @@ function Kit.facing(position: Vector3, direction: Vector3): CFrame
 end
 
 -- The floor under a point, just lifted, so rings lie on the ground and not on a head.
-function Kit.ground(position: Vector3): Vector3
-	local result = castDown(position, 14)
+function Kit.ground(position: Vector3, depth: number?): Vector3
+	local result = castDown(position, depth or 14)
 	return (if result then result.Position else position) + Vector3.new(0, GROUND_LIFT, 0)
 end
 

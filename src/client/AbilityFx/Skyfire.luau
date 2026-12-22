@@ -1,0 +1,421 @@
+--!strict
+-- Fire from above: the burning ring that opens in the sky, what falls out of it, and the body that dives as a meteor.
+-- Every bright shape has a black twin that comes a little late. Built on Forge and the pieces of the Leashed Sun.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
+
+local FireballFx = script.Parent.Parent.FireballFx
+local Kit = require(FireballFx.Kit)
+local Sun = require(FireballFx.LeashedSun).Pieces
+local Forge = require(script.Parent.Forge)
+local Paint = require(script.Parent.Paint)
+
+type Fx = Paint.Fx
+type Hoop = { part: Part, attachments: { Attachment }, beams: { Beam } }
+type Comet = { ball: any?, trails: { Part } }
+
+local WHITE_HOT = Color3.fromRGB(255, 248, 215)
+local YELLOW = Color3.fromRGB(255, 205, 70)
+local ORANGE = Color3.fromRGB(255, 110, 30)
+local SOOT = Color3.fromRGB(24, 16, 14)
+local DUST = Color3.fromRGB(150, 135, 115)
+local UP = Vector3.yAxis
+local FLAT = Vector3.new(1, 0, 1)
+local ARC = 0.5523 -- how far a quarter circle's control points lie, as a share of its radius
+local OPEN, CLOSE = 0.4, 0.35 -- seconds the ring takes to open and to fall shut
+
+local Skyfire = {}
+
+-- Pieces -----------------------------------------------------------------------------------------------------------------------
+
+-- A lying circle of fire: four quarter arcs that always turn their width to the camera.
+local function newHoop(texture: string, color: Color3, emission: number, brightness: number, speed: number): Hoop
+	local part = Kit.part("Hoop")
+	local attachments: { Attachment }, beams: { Beam } = {}, {}
+	for index = 1, 4 do
+		local attachment = Instance.new("Attachment")
+		attachment.Parent = part
+		attachments[index] = attachment
+	end
+	for index = 1, 4 do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = attachments[index], attachments[index % 4 + 1]
+		beam.FaceCamera = true
+		beam.Segments = 18
+		beam.Texture = texture
+		beam.TextureMode = Enum.TextureMode.Wrap
+		beam.TextureSpeed = speed
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = emission
+		beam.LightInfluence = 0
+		beam.Brightness = brightness
+		beam.Parent = part
+		beams[index] = beam
+	end
+	return { part = part, attachments = attachments, beams = beams }
+end
+
+local function placeHoop(hoop: Hoop, centre: Vector3, radius: number, width: number, alpha: number, turn: number)
+	hoop.part.CFrame = CFrame.new(centre)
+	for index, attachment in hoop.attachments do
+		local angle = (index - 1) * math.pi / 2 + turn
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		-- its X axis runs along the circle: a beam leaves and arrives along it
+		attachment.CFrame = CFrame.fromMatrix(out * radius, Vector3.new(-out.Z, 0, out.X), UP)
+	end
+	local arc = radius * math.pi / 2
+	for _, beam in hoop.beams do
+		beam.CurveSize0, beam.CurveSize1 = radius * ARC, radius * ARC
+		beam.Width0, beam.Width1 = width, width
+		beam.TextureLength = math.max(arc / math.max(math.floor(arc / (width * 2.5) + 0.5), 1), 0.5)
+		beam.Transparency = NumberSequence.new(math.clamp(alpha, 0, 1))
+	end
+end
+
+-- Something that burns through the air: a ball if it has a size, a wide flame, a white thread in it and black behind it.
+local function newComet(at: Vector3, width: number, life: number, ball: boolean): Comet
+	local soot = Kit.trail(at, SOOT, width * 1.3, life * 1.5)
+	local trail = soot:FindFirstChildOfClass("Trail")
+	if trail then
+		trail.LightEmission = 0
+		trail.Color = ColorSequence.new(SOOT)
+		trail.Transparency = NumberSequence.new(0.35, 1)
+	end
+	return {
+		ball = if ball then Forge.newBall(at) else nil,
+		trails = { soot, Kit.trail(at, ORANGE, width, life), Kit.trail(at, WHITE_HOT, width * 0.4, life * 0.7) },
+	}
+end
+
+local function placeComet(comet: Comet, at: Vector3, diameter: number, dir: Vector3)
+	if comet.ball then
+		Sun.placeBall(comet.ball, at, diameter, dir)
+	end
+	for _, trail in comet.trails do
+		trail.Position = at - dir * diameter * 0.3
+	end
+end
+
+local function dropComet(comet: Comet)
+	if comet.ball then
+		Sun.freeBall(comet.ball)
+	end
+	for _, trail in comet.trails do
+		Kit.dropTrail(trail)
+	end
+end
+
+-- The dark spot under something that falls: it closes in and darkens until the thing is there.
+local function shadow(fx: Fx, at: Vector3, radius: number, time: number)
+	local spot = Kit.part("Shadow")
+	spot.Shape = Enum.PartType.Cylinder
+	spot.Material = Enum.Material.SmoothPlastic
+	spot.Color = SOOT
+	local floor = Kit.ground(at + UP)
+	fx:each(time, function(k)
+		local wide = radius * 2 * (1.25 - 0.95 * k)
+		spot.Size = Vector3.new(0.1, wide, wide)
+		spot.CFrame = CFrame.new(floor + UP * 0.1) * CFrame.Angles(0, 0, math.pi / 2)
+		spot.Transparency = 0.8 - 0.45 * k
+		return nil
+	end, function()
+		spot:Destroy()
+	end)
+end
+
+-- The ring in the sky ------------------------------------------------------------------------------------------------------------
+
+-- Fire climbs from the caster to where the ring will open.
+function Skyfire.flare(fx: Fx)
+	local from = Kit.hand(fx.caster, false) or fx.at
+	local flat = (fx.to - from) * FLAT
+	local to = from + flat * math.min(1, 60 / math.max(flat.Magnitude, 1)) + UP * 46
+	local comet = newComet(from, 1.3, 0.35, true)
+	Kit.burst(Sun.STAR, CFrame.new(from), YELLOW, 1, 1)
+	Kit.burst(Sun.SPARKS, Kit.facing(from, UP), YELLOW, 0.8, 12)
+	Kit.play("fireball_launch", from, { volume = 0.5, pitch = 1.15 })
+	local was = from
+	fx:each(0.5, function(k)
+		local at = from:Lerp(to, k) + UP * math.sin(k * math.pi) * 10
+		placeComet(comet, at, 1.4, if (at - was).Magnitude > 0.05 then (at - was).Unit else UP)
+		was = at
+		return nil
+	end, function()
+		dropComet(comet)
+	end)
+end
+
+-- Opens with a snap, breathes, sheds embers, follows the aim, and falls shut when the look ends. For its own caster it
+-- hangs over the ground circle (Forge.circle), which moves the way the server moves the real one.
+function Skyfire.ring(fx: Fx)
+	local ground = fx.at
+	local up = ((fx.data.sky or (ground + UP * 46)) :: Vector3) - ground
+	local radius = fx.radius
+	local black = newHoop(Kit.T.flameStrip, SOOT, 0, 1, 1.1)
+	local body = newHoop(Kit.T.flameStrip, ORANGE, 0.75, 3, 1.6)
+	local core = newHoop(Kit.T.ray, WHITE_HOT, 1, 6, 0)
+	local brand = newHoop(Kit.T.ray, ORANGE, 0.8, 3, 0.4)
+	local late = 0 -- the twin's scale, two frames behind
+	local nextShed = 0
+	local function draw(scale: number, heat: number, age: number, dt: number)
+		local sky, turn = ground + up, age * 0.5
+		local wide = math.max(radius * scale, 0.5)
+		late += (scale - late) * math.min(1, dt / Sun.TWIN_LATE)
+		placeHoop(core, sky, wide, 1.6 + 3 * heat, 0, turn)
+		placeHoop(body, sky, wide, 6 + 4 * heat, 0.1, turn)
+		placeHoop(black, sky + UP * 0.8, math.max(radius * 1.1 * late, 0.5), 9, 0.3, turn)
+		local glow = if fx.mine and fx.alive then 1 else 0.35 + 0.15 * math.sin(age * 9)
+		placeHoop(brand, Kit.ground(ground + UP * 3) + UP * 0.25, radius, 0.7, glow, -turn)
+	end
+	Kit.play("fire_ignite", ground + up, { volume = 0.8, pitch = 0.7 })
+	Kit.play("fire_whoosh", ground + up, { volume = 0.6, pitch = 0.75 })
+	Kit.burst(Sun.STAR, CFrame.new(ground + up), YELLOW, 5, 1)
+	Kit.flash(ground + up, ORANGE, 40)
+	local clock = 0
+	fx:each(nil, function(_, dt, age)
+		clock = age
+		local goal = (fx.mine and Forge.at) or fx.data.goal
+		if goal then
+			ground = ground:Lerp(goal, 1 - math.exp(-10 * dt))
+		end
+		fx.at = ground
+		local u = math.min(age / OPEN, 1) - 1
+		local pop = 1 + 2.9 * u ^ 3 + 1.9 * u ^ 2
+		draw(pop * (1 + 0.025 * math.sin(age * 7)), math.max(0, 1 - age / OPEN), age, dt)
+		if age > nextShed then
+			nextShed = age + 0.05 / fx.scale
+			local a = math.random() * math.pi * 2
+			local out = Vector3.new(math.cos(a), 0, math.sin(a))
+			local at = ground + up + out * radius
+			local along = Vector3.new(-out.Z, 0.35, out.X)
+			Kit.burst(Sun.FLAME, Kit.facing(at, along), ORANGE, 2.6, 1)
+			Kit.burst(Sun.SMOKE, CFrame.new(at + UP), SOOT, 2.4, 1)
+			if math.random() < 0.5 then
+				Kit.burst(Sun.SPARKS, Kit.facing(at, -UP), YELLOW, 0.9, 1)
+			end
+		end
+		return nil
+	end)
+	fx:onEnd(function()
+		fx:each(CLOSE, function(k, dt)
+			draw(1 - k * k, k, clock + k * CLOSE, dt)
+			return nil
+		end, function()
+			for _, hoop in { black, body, core, brand } do
+				hoop.part:Destroy()
+			end
+			Kit.burst(Sun.STAR, CFrame.new(ground + up), YELLOW, 4, 1)
+		end)
+	end)
+end
+
+-- A small meteor out of the ring's edge.
+function Skyfire.stone(fx: Fx)
+	local a = math.random() * math.pi * 2
+	local from = (Paint.where(fx.data.from) or (fx.at + UP * 46)) + Vector3.new(math.cos(a), 0, math.sin(a)) * 8
+	local to, was = fx.at + UP, from
+	local size = fx.radius * 0.36
+	local comet = newComet(from, size * 1.1, 0.22, true)
+	shadow(fx, fx.at, fx.radius, fx.time)
+	Kit.play("whoosh_light", from, { volume = 0.35, pitch = 0.7 })
+	fx:each(fx.time, function(k)
+		local at = from:Lerp(to, k * (0.45 + 0.55 * k))
+		placeComet(comet, at, size, if (at - was).Magnitude > 0.05 then (at - was).Unit else -UP)
+		was = at
+		return nil
+	end, function()
+		dropComet(comet)
+	end)
+end
+
+function Skyfire.stoneHit(fx: Fx)
+	local at = Kit.ground(fx.at + UP)
+	Forge.explode(at + UP, fx.radius * 0.42, -UP)
+	Forge.ring(CFrame.new(at + UP * 0.3), fx.radius * 0.7, fx.radius * 2.1, 0.28)
+	local floor = Kit.floor(at + UP)
+	if floor then
+		Kit.fling(floor, 3, 28, 0.35)
+	end
+	fx:shake(0.15, at)
+	Kit.play("fire_explosion_small", at, { volume = 0.45, pitch = 0.95 })
+end
+
+-- The ring's whole fire gathers into one ball and comes down. fx ends by itself when it lands.
+function Skyfire.fall(fx: Fx)
+	local ground = Kit.ground(fx.at + UP * 2)
+	local from = Paint.where(fx.data.from) or (ground + UP * 46)
+	local size = fx.radius * 0.62
+	local wait = CLOSE * 0.7
+	local brand = newHoop(Kit.T.ray, YELLOW, 1, 4, 0.8)
+	shadow(fx, ground, fx.radius, fx.time)
+	local comet: Comet? = nil
+	Kit.play("whoosh_heavy", from, { volume = 0.8, pitch = 0.55 })
+	fx:each(fx.time, function(k, _, age)
+		placeHoop(brand, ground + UP * 0.3, fx.radius, 0.8 + 0.8 * k, 0.15 + 0.15 * math.sin(age * 24), age)
+		if age < wait then
+			return nil
+		end
+		local mine = comet
+		if not mine then
+			mine = newComet(from, size * 1.15, 0.4, true)
+			comet = mine
+			Kit.burst(Sun.STAR, CFrame.new(from), YELLOW, size, 1)
+			Forge.ring(CFrame.new(from), size, size * 4, 0.3)
+		end
+		local t = (age - wait) / (fx.time - wait)
+		local at = from:Lerp(ground + UP * size * 0.3, t * t)
+		placeComet(mine :: Comet, at, size * math.min(1, 0.3 + t * 3), -UP)
+		Kit.burst(Sun.SPARKS, Kit.facing(at, UP), YELLOW, 1.4, 1)
+		return nil
+	end, function()
+		if comet then
+			dropComet(comet)
+		end
+		brand.part:Destroy()
+		fx:stop()
+	end)
+end
+
+-- The big one lands: the blast, a column of fire, three rings one after another, and a stalk of black smoke.
+function Skyfire.pour(fx: Fx)
+	local at, r = Kit.ground(fx.at + UP * 2), fx.radius
+	Forge.blast(at + UP, r)
+	Kit.burst(Sun.PILLAR, Kit.facing(at, UP), ORANGE, r / 6, 14)
+	Kit.burst(Sun.SPARKS, Kit.facing(at + UP, UP), YELLOW, 1.6, 30)
+	Kit.burst(Sun.PUFF, CFrame.new(at), DUST, r / 4, 10)
+	for i = 1, 8 do -- a tall black stalk that keeps climbing after the fire is gone
+		task.delay(0.14 * i, function()
+			Kit.burst(Sun.SMOKE, CFrame.new(at + UP * i * r * 0.32), SOOT, r * (0.24 + 0.03 * i), 3)
+		end)
+	end
+	local floor = Kit.floor(at + UP)
+	if floor then
+		Kit.crater(floor, r * 0.75, 12, 4, true)
+		Kit.fling(floor, 8, 46, r * 0.08)
+	end
+	Kit.play("ground_crack", at, { volume = 0.6 })
+	task.delay(0.3, Kit.play, "rock_debris", at, { volume = 0.6 })
+end
+
+-- Burning ground nearby is drawn up into the ring.
+function Skyfire.rise(fx: Fx)
+	local from = Paint.where(fx.data.from) or fx.at
+	local bend = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 16
+	local comet = newComet(from, 1.8, 0.4, false)
+	Kit.burst(Sun.SPARKS, Kit.facing(from, UP), YELLOW, 1, 8)
+	fx:each(0.6, function(k)
+		placeComet(comet, from:Lerp(fx.at, k * k) + bend * math.sin(k * math.pi), 1, UP)
+		return nil
+	end, function()
+		dropComet(comet)
+	end)
+end
+
+-- The dive ------------------------------------------------------------------------------------------------------------------------
+
+local divers: { [Model]: { lit: boolean } } = {}
+
+-- The blast that throws the body up.
+function Skyfire.stamp(fx: Fx)
+	local at, r = Kit.ground(fx.at + UP), fx.radius
+	Forge.explode(at + UP, r * 0.35, UP)
+	Kit.burst(Sun.BURST, CFrame.new(at + UP), ORANGE, r / 3, 2)
+	Kit.burst(Sun.BLACK, CFrame.new(at + UP), SOOT, r / 7, 3)
+	Forge.ring(CFrame.new(at + UP * 0.3), r * 0.6, r * 2.6, 0.32)
+	Kit.burst(Sun.PILLAR, Kit.facing(at, UP), ORANGE, r / 5, 10)
+	Kit.burst(Sun.PUFF, CFrame.new(at), DUST, 1.6, 12)
+	local floor = Kit.floor(at + UP)
+	if floor then
+		Kit.crater(floor, r * 0.5, 9, 3, true)
+		Kit.fling(floor, 6, 34, 0.4)
+		Kit.mark(floor, Kit.T.crack, r * 1.8, 3, ORANGE, 0.15)
+	end
+	fx:shake(0.4, at)
+	Kit.play("fire_explosion_small", at, { volume = 0.8, pitch = 0.85 })
+	Kit.play("fireball_launch", at, { volume = 0.7, pitch = 0.8 })
+end
+
+-- A jet of fire behind the body all the way. Lit, a burning ball with the diver in it.
+function Skyfire.dive(fx: Fx)
+	local root = fx.caster.PrimaryPart
+	if not root then
+		return
+	end
+	local me = { lit = false }
+	divers[fx.caster] = me
+	local jet = newComet(root.Position - UP * 3, 2.6, 0.5, false)
+	local fire: Comet? = nil
+	local nextShed, rings, tipped = 0, 0, false
+	local dir = UP
+	fx:each(Casting.DIVE_TIME + 1, function(_, dt, age)
+		if divers[fx.caster] ~= me or not root.Parent then
+			return true
+		end
+		local speed = root.AssemblyLinearVelocity
+		if speed.Magnitude > 8 then
+			dir = dir:Lerp(speed.Unit, math.min(1, dt * 14))
+			dir = if dir.Magnitude > 0.05 then dir.Unit else speed.Unit
+		end
+		local at = root.Position
+		placeComet(jet, at - dir * 2.6, 0, dir)
+		if age > nextShed then
+			nextShed = age + 0.04 / fx.scale
+			Kit.burst(Sun.FLAME, Kit.facing(at - dir * 3, -dir), ORANGE, if me.lit then 2 else 1.3, 1)
+			Kit.burst(Sun.SPARKS, Kit.facing(at - dir * 3, -dir), YELLOW, 0.8, 1)
+		end
+		if rings == 0 and age > 0.16 then -- it breaks through one ring on the way up
+			rings += 1
+			Forge.ring(CFrame.lookAlong(at, dir, Vector3.xAxis) * CFrame.Angles(math.pi / 2, 0, 0), 2, 8, 0.22)
+		end
+		if not tipped and age > Casting.RISE + Casting.HANG then
+			tipped = true
+			fx:lines(0.5)
+			Kit.play("whoosh_heavy", root, { volume = 0.5, pitch = 0.8 })
+		end
+		if me.lit then
+			local ball = fire
+			if not ball then
+				ball = newComet(at, 2.8, 0.3, true)
+				fire = ball
+			end
+			placeComet(ball :: Comet, at + dir * 1.6, 5.4, dir)
+		end
+		return nil
+	end, function()
+		dropComet(jet)
+		if fire then
+			dropComet(fire)
+		end
+	end)
+end
+
+function Skyfire.ignite(fx: Fx)
+	local me, root = divers[fx.caster], fx.caster.PrimaryPart
+	if not me or not root then
+		return
+	end
+	me.lit = true
+	Kit.burst(Sun.STAR, CFrame.new(root.Position), YELLOW, 3, 1)
+	Kit.burst(Sun.SPARKS, Kit.facing(root.Position, UP), YELLOW, 1.4, 20)
+	Kit.flash(root.Position, ORANGE, 30)
+	Forge.ring(CFrame.new(root.Position), 4, 18, 0.35)
+	fx:lines(0.8)
+	Kit.play("fire_ignite", root, { volume = 0.9, pitch = 0.8 })
+end
+
+function Skyfire.diveEnd(fx: Fx)
+	divers[fx.caster] = nil
+end
+
+-- What is left where something big came down: a burning crater.
+function Skyfire.crater(fx: Fx)
+	local floor = Kit.floor(fx.at)
+	if floor then
+		Kit.crater(floor, fx.radius * 0.9, 10, fx.time, true)
+		Kit.mark(floor, Kit.T.crack, fx.radius * 2.4, fx.time + 0.5, ORANGE, 0.1)
+	end
+	Forge.burn(fx.at, fx.radius, fx.time)
+end
+
+return Skyfire

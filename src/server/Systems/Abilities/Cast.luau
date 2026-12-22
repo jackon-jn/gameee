@@ -1292,7 +1292,6 @@ end
 
 -- Moving yourself ---------------------------------------------------------------------------------------------------------
 
--- Moves you fast in a straight line and waits until you are there. Returns everyone you passed.
 -- Up, over the top, and a fall the caster steers (Shared.Abilities.Casting has the speeds). A player's own client moves
 -- the body: it finds the force by name. The server decides when it is over and where it landed: at most `reach` studs from
 -- the start. Yields. Returns the landing, the studs fallen and whether it was lit; nil when a stun or the time ended it.
@@ -1332,7 +1331,8 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
 		end
 		if age > Casting.RISE + Casting.HANG + 0.1 then
 			local falling = -c.root.AssemblyLinearVelocity.Y
-			still = if falling < 4 then still + dt else 0
+			-- The body of a player still hangs at the top here for a moment after it fell on their own screen.
+			still = if falling < 4 and age > Casting.RISE + Casting.HANG + 0.6 then still + dt else 0
 			-- A player's body arrives late, so the ground is looked for a little ahead of it.
 			local ground = World.ray(at, UP * -(4 + math.clamp(falling, 0, 150) * (if c.player then 0.1 else 0.03)))
 			if ground or still > 0.15 then
@@ -1374,6 +1374,7 @@ function Cast.ignite(caster: Model): boolean
 	return true
 end
 
+-- Moves you fast in a straight line and waits until you are there. Returns everyone you passed.
 function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	local dir = (spec.dir or c:flat()).Unit
 	local distance, time = spec.distance or 18, spec.time or 0.22

@@ -8,9 +8,9 @@ local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local PropPoses = require(ReplicatedStorage.Shared.PropPoses)
 
 local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
-local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 local Forge = require(script.Parent.Parent.Forge)
 local Paint = require(script.Parent.Parent.Paint)
+local Skyfire = require(script.Parent.Parent.Skyfire)
 local Creatures = require(script.Parent.Parent.Creatures)
 
 type Fx = Paint.Fx
@@ -24,7 +24,6 @@ local GOLD = Color3.fromHex("ffd45e")
 local COAL = Color3.fromHex("2a1512")
 local ASH = Color3.fromHex("8c8088")
 local SILVER = Color3.fromHex("5b5966")
-local FLAME = Color3.fromRGB(255, 110, 30)
 local RED = Color3.fromHex("d8261c")
 local DUSK = Color3.fromHex("3a0710")
 
@@ -469,14 +468,7 @@ Fire["Ember Bolt"] = {
 	burst = function(fx)
 		Forge.blast(fx.at, fx.radius)
 	end,
-	crater = function(fx)
-		local floor = Kit.floor(fx.at)
-		if floor then
-			Kit.crater(floor, fx.radius * 0.9, 10, fx.time, true)
-			Kit.mark(floor, Kit.T.crack, fx.radius * 2.4, fx.time + 0.5, FLAME, 0.1)
-		end
-		Forge.burn(fx.at, fx.radius, fx.time)
-	end,
+	crater = Skyfire.crater,
 }
 
 -- 2 Clinging Coal ---------------------------------------------------------------------------------------------------------------
@@ -662,49 +654,15 @@ Fire["Ploughed Flame"] = {
 -- 4 Kettle Kick ---------------------------------------------------------------------------------------------------------------------
 
 Fire["Kettle Kick"] = {
-	stamp = function(fx)
-		local floor = Paint.ground(fx.at)
-		local r = fx.radius
-		fx:puff("glow", { at = floor + UP, amount = 1, scale = 2.4 })
-		fx:ring({ at = floor + UP * 0.4, from = 1, to = r * 1.3, time = 0.26, color = GOLD, thick = 0.35 })
-		fx:mark("scorch", { at = floor, size = r * 1.8, time = 2, color = COAL, glow = 0.4 })
-		fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = r * 3, time = 0.4 })
-		fx:card("burst", { at = floor + UP * 2, size = r * 2, time = 0.4, back = 1 })
-		fx:crater({ radius = r * 0.5, amount = 8, time = 2 })
-		petals(fx, floor, r * 0.5, 12, r * 1.5)
-		punch(fx, 0.5)
-		-- Steam from under the lid.
-		for i = 1, 5 do
-			local out = round(i, 5, 1, math.random() * 2)
-			tongue(fx, floor + out * 2.4, 5, out * 3.6, 1.6, 0.2)
-		end
-		fx:puff("cloud", { at = floor, amount = 5, area = r * 0.4, color = ASH })
-		fx:shake(0.2, fx.at)
-		fx:sound("stomp", { volume = 0.6 })
-		fx:voice("hit", { volume = 0.7 })
+	stamp = Skyfire.stamp,
+	dive = Skyfire.dive,
+	ignite = Skyfire.ignite,
+	diveEnd = Skyfire.diveEnd,
+	meteor = function(fx)
+		Forge.blast(fx.at + UP, fx.radius)
+		Forge.ring(CFrame.new(fx.at + UP * 0.4), fx.radius * 0.6, fx.radius * 2.8, 0.4)
 	end,
-	kick = function(fx)
-		local body = fx.caster
-		fx:rush({ time = fx.time, ghosts = 3, width = 1.6, puff = "ember" })
-		coat(fx, body, 8, fx.time)
-		fx:card("burst", { at = Paint.ground(fx.at) + UP, size = 9, time = 0.4 })
-		fx:card("slash", { on = body, size = 13, time = 0.32, wait = 0.08, glow = 1.6, turn = 90 })
-		for _, name in { "Left Leg", "Right Leg" } do
-			local leg = body:FindFirstChild(name)
-			if leg and leg:IsA("BasePart") then
-				local last = leg.Position
-				fx:ribbon(function()
-					if leg.Parent then
-						last = leg.Position - leg.CFrame.UpVector
-					end
-					return last
-				end, { time = fx.time, width = 1.7, life = 0.34, strip = "flame", puff = "ember", rate = 30 })
-			end
-		end
-		fx:lines(0.2)
-		fx:lens(5, 0.1)
-		fx:sound("dash", { volume = 0.7 })
-	end,
+	crater = Skyfire.crater,
 	count = function() end,
 }
 
@@ -1306,176 +1264,17 @@ Fire["White Heat"] = {
 -- 13 Kiln of the Sky -----------------------------------------------------------------------------------------------------------------------------------------
 
 Fire["Kiln of the Sky"] = {
-	cast = function(fx)
-		fx:sigil({ at = Paint.ground(fx.at) + UP * 0.1, size = 11, time = 0.9, spin = 50 })
-		fx:stream(
-			"ember",
-			{ on = fx.caster, rate = 40, time = 0.4, area = 4, dir = UP, spread = 5, speed = { 14, 26 } }
-		)
-		fx:sound("fire_cast", { volume = 0.8, pitch = 0.75 })
+	cast = Skyfire.flare,
+	kiln = Skyfire.ring,
+	stone = Skyfire.stone,
+	stoneHit = Skyfire.stoneHit,
+	kilnEnd = function(fx)
+		fx:stop() -- it took the ring's place, which fell shut
 	end,
-	rise = function(fx)
-		local from = Paint.where(fx.data.from) or fx.at
-		local bend = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 16
-		fx:card("flame", { at = from, aim = UP, size = 5, tall = 11, time = 0.5, move = UP * 16 })
-		fx:ribbon(function(k)
-			return from:Lerp(fx.at, k * k) + bend * math.sin(k * math.pi)
-		end, { time = 0.75, width = 2.2, life = 0.4, strip = "flame", puff = "ember" })
-	end,
-	kiln = function(fx)
-		local floor, r = Paint.ground(fx.at), fx.radius
-		local sky = floor + UP * 34
-		local pivot = fx.caster:GetPivot()
-		if (pivot.Position - floor).Magnitude < 120 then
-			fissure(fx, pivot.Position, floor, 0.5)
-			shot(fx, pivot.Position - pivot.LookVector * 9 + UP * 1, sky, 80, 0.75)
-		end
-		-- The bright circle says where it lands.
-		fx:sigil({ at = floor + UP * 0.12, size = r * 2, time = fx.time + 0.1, spin = 40, glow = 2.2, from = 0.6 })
-		fx:ring({
-			at = floor + UP * 0.4,
-			from = r * 1.05,
-			to = r,
-			time = fx.time,
-			color = GOLD,
-			thick = 0.25,
-			alpha = { 0.3, 0.1, 0 },
-		})
-		-- A mouth of spinning fire snaps open in the sky.
-		fx:ring({ at = sky, from = r * 0.2, to = r * 1.7, time = 0.28, color = WHITE, thick = 0.6 })
-		for i = 1, 3 do
-			fx:flat("circleFire", {
-				at = sky + UP * (i * 1.8),
-				dir = -UP,
-				double = true,
-				size = r * (2.1 - i * 0.4),
-				time = fx.time + 0.5,
-				spin = (if i % 2 == 0 then -1 else 1) * (70 + 40 * i),
-				glow = 2.4,
-				from = 0.1,
-				fadeIn = 0.8,
-			})
-		end
-		fx:flat("cloud", {
-			at = sky + UP * 6,
-			dir = -UP,
-			double = true,
-			size = r * 3,
-			time = fx.time + 0.5,
-			spin = 90,
-			color = fx.c.deep,
-			glow = 1.6,
-			from = 0.2,
-			fadeIn = 0.9,
-		})
-		for i = 1, 4 do
-			fx:after((i - 1) * 0.28, function()
-				fx:spiral({
-					at = sky + UP * 2,
-					from = r * 1.5,
-					to = r * 0.3,
-					up = 4,
-					turns = 1.2,
-					phase = i / 4,
-					time = 0.55,
-					width = 2.6,
-					life = 0.4,
-					strip = "flame",
-				})
-			end)
-		end
-		dusk(fx, fx.time + 1.2, 0.5)
-		for i = 1, 7 do
-			local out = round(i, 7, r * 1.1)
-			fx:card("smoke", {
-				at = sky + out + UP * 6,
-				ink = "soot",
-				size = r * 1.4,
-				time = fx.time + 0.8,
-				spin = 24,
-				turn = i * 50,
-				wait = 0.05 * i,
-			})
-		end
-		-- The sun itself: it swells in the mouth, then falls the last stretch.
-		fx:card("burst", { at = sky, size = r * 1.6, time = fx.time, from = 0.1, glow = 1.7, spin = 50 })
-		for i = 1, 8 do
-			flame(fx, floor + round(i, 8, r), 3 + 2 * math.random(), fx.time * 0.8, 0.1 * i)
-		end
-		fx:after(fx.time - 0.2, function()
-			fx:card("flame", {
-				at = sky,
-				aim = UP,
-				size = r * 1.7,
-				tall = r * 3,
-				time = 0.26,
-				move = UP * -30,
-				from = 0.9,
-				glow = 1.7,
-				fps = 30,
-			})
-			fx:puff("glow", { at = sky, amount = 1, scale = r * 0.9, color = WHITE })
-		end)
-		fx:sound("rumble", { at = floor, volume = 0.45 })
-	end,
-	pour = function(fx)
-		local floor, r = Paint.ground(fx.at), fx.radius
-		-- Molten colour comes down as one fat stream, then spreads.
-		inferno(fx, floor, r * 1.3, 46, 0.9)
-		for i = 1, 4 do
-			local out = round(i, 4, r * 0.3)
-			fx:ribbon(function(k)
-				return floor + out * (1 + k) + UP * 34 * (1 - k)
-			end, { time = 0.14, width = 3, life = 0.35, strip = "flame" })
-		end
-		secondSun(fx, floor + UP * 26, r * 0.45, 1.5, 0.35)
-		-- Burning stones fall round the edge, one after another.
-		for i = 1, 6 do
-			local at = Paint.ground(floor + round(i, 6, r * (0.75 + 0.35 * math.random())) + UP * 4)
-			local wait = 0.2 + 0.09 * i
-			fx:card("flame", {
-				at = at + UP * 34,
-				aim = UP,
-				size = 5,
-				tall = 13,
-				time = 0.3,
-				wait = wait,
-				move = UP * -32,
-				from = 0.9,
-				glow = 1.6,
-			})
-			fx:after(wait + 0.2, function()
-				fx:card("burst", { at = at + UP * 2, size = 8.5, time = 0.42, turn = i * 60, glow = 1.6 })
-				fx:card("burst", { at = at + UP * 2, size = 9.6, time = 0.5, turn = i * 60, ink = "soot", back = 1.5 })
-				fx:card("wave", { at = at + UP * 0.4, dir = UP, size = 10, time = 0.36 })
-				flame(fx, at, 5, 0.8)
-			end)
-		end
-		fx:after(0.08, function()
-			blast(fx, 1)
-			fx:dome({ at = floor, from = r * 0.3, to = r, time = 0.35, color = GOLD, alpha = { 0.3, 0.6, 1 } })
-			for i = 1, 9 do
-				local out = round(i, 9, 1)
-				tongue(fx, floor + out * r * 0.7, 9, out * 4, 2.6, 0.34)
-			end
-			fx:crater({ radius = r * 0.9, amount = 14, time = 3.4 })
-			fx:impact()
-			fx:shake(0.6, fx.at)
-		end)
-		fx:voice("big")
-	end,
-	molten = function(fx)
-		burning(fx, 1.2)
-		fx:flat("cloud", {
-			at = Paint.ground(fx.at) + UP * 0.14,
-			size = fx.radius * 1.7,
-			color = fx.c.main,
-			glow = 2,
-			spin = 14,
-			alpha = 0.3,
-			fadeOut = 1,
-		})
-	end,
+	rise = Skyfire.rise,
+	fall = Skyfire.fall,
+	pour = Skyfire.pour,
+	molten = Skyfire.crater,
 }
 
 -- 14 Anvil Drop -----------------------------------------------------------------------------------------------------------------------------------------------

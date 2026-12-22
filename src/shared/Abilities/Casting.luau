@@ -24,6 +24,8 @@ local Casting = {}
 
 Casting.LIMIT = 0.15 -- no number of a weapon is further from bare hands than this share
 Casting.LOB = 40 -- studs a lob reaches
+Casting.PLACE_REACH = 60 -- studs away an ability that is placed while held can be steered
+Casting.PLACE_SPEED = 32 -- studs a second it follows the aim
 
 local function rest(t: number, spin: number?): Row
 	return { t, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, spin or 0, 0, 0 }

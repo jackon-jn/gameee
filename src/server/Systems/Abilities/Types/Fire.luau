@@ -448,7 +448,7 @@ end
 -- comes down. Every flame around makes that one bigger.
 Fire["Kiln of the Sky"] = function(c)
 	local style = Casting.style(c.weapon)
-	local reach = 60 * style.range
+	local reach = Casting.PLACE_REACH * style.range
 	local at, ring = c:spot(reach), 11 * style.size
 	local sky = UP * 46
 	local id = c.id
@@ -457,7 +457,8 @@ Fire["Kiln of the Sky"] = function(c)
 	while c.held and c:alive() and not c.caster:GetAttribute("Stunned") do
 		local dt = task.wait()
 		local move = c:spot(reach) - at
-		at += if move.Magnitude > 32 * dt then move.Unit * 32 * dt else move
+		local far = Casting.PLACE_SPEED * dt
+		at += if move.Magnitude > far then move.Unit * far else move
 		if os.clock() - since > 0.45 + 0.34 * fell then
 			fell += 1
 			c:tell("steer", { thing = id, at = at, radius = ring, sky = at + sky })
