@@ -10,9 +10,11 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
-	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
+	{ name = "Appearance.Set", direction = "toServer", payload = { "string", "string", "string", "string" } }, -- skin, face, hair, outfit
+	{ name = "Bloodline.Lock", direction = "toServer", payload = { "boolean" } }, -- locked: no roll can replace it
+	{ name = "Bloodline.Refused", direction = "toClient", payload = { "string" } }, -- why: "gold" or "locked"
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
-	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
+	{ name = "Bloodline.Roll", direction = "toServer", payload = { "string", "boolean" } }, -- bloodline id it replaces ("" = none), may charge gold
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
@@ -28,7 +30,7 @@ Contract.REMOTES = {
 	{ name = "Forge.Stop", direction = "toServer", payload = {} },
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
-	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
+	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the tome menu is over
 	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
@@ -92,7 +94,16 @@ Contract.REMOTES = {
 -- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".
 Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
-	{ key = "Bloodline", owner = "Bloodline", fields = { id = "string", at = "number" } },
+	{
+		key = "Appearance",
+		owner = "Appearance",
+		fields = { skin = "string", face = "string", hair = "string", outfit = "string" },
+	},
+	{
+		key = "Bloodline",
+		owner = "Bloodline",
+		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
+	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
