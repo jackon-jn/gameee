@@ -12,6 +12,7 @@ local Cinema = require(script.Parent.Parent.WeaponFx.Cinema)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local Art = require(script.Parent.Art)
+local Books = require(script.Parent.Books)
 
 local Paint = {}
 
@@ -227,6 +228,55 @@ Paint.PUFF = {
 		shades = { 0.8, 0.2 },
 		alpha = { 0, 0, 0 },
 	}),
+	-- Hand-drawn, in their own colours (Books). Big and solid: they shrink away or burn out, they never fade.
+	blaze = {
+		texture = T.flameLoop,
+		book = { "flame", "fire" },
+		size = { 0.8, 3, 2, 0 },
+		life = { 0.3, 0.6 },
+		speed = { 2, 6 },
+		accel = Vector3.new(0, 9, 0),
+		spread = 20,
+		rot = { -14, 14 },
+		orient = Enum.ParticleOrientation.FacingCameraWorldUp,
+		alpha = { 0, 0 },
+	},
+	boom = {
+		texture = T.fireBurst,
+		book = { "burst", "fire" },
+		size = { 1.2, 3, 3.4 },
+		life = { 0.35, 0.6 },
+		speed = { 4, 16 },
+		drag = 4,
+		rot = { 0, 360 },
+		alpha = { 0, 0 },
+	},
+	soot = {
+		texture = T.smokeToon,
+		book = { "smoke", "soot" },
+		size = { 1.4, 3.4, 4 },
+		life = { 0.7, 1.4 },
+		speed = { 3, 10 },
+		drag = 3,
+		rot = { 0, 360 },
+		rotSpeed = { -30, 30 },
+		accel = Vector3.new(0, 4, 0),
+		tint = Color3.fromHex("2a1512"),
+		alpha = { 0, 0, 0.1, 1 },
+		zOffset = -1,
+	},
+	cloud = {
+		texture = T.smokeToon,
+		book = { "smoke", "ash" },
+		size = { 1.2, 3, 3.6 },
+		life = { 0.6, 1.2 },
+		speed = { 3, 12 },
+		drag = 4,
+		rot = { 0, 360 },
+		accel = Vector3.new(0, 2, 0),
+		tint = Color3.fromHex("c4bab2"),
+		alpha = { 0, 0, 0.2, 1 },
+	},
 } :: { [string]: Kit.Spec }
 
 -- The frame loop: everything that changes over time -----------------------------------------------------------------------------
@@ -709,6 +759,170 @@ function Fx.flat(fx: Fx, picture: string, o: FlatOptions?): BasePart?
 		part:Destroy()
 	end)
 	return part
+end
+
+-- Drawn moving pictures ---------------------------------------------------------------------------------------------------------------------
+
+export type CardOptions = {
+	ink: string?, -- Books.INK, default "fire"
+	at: Vector3?,
+	on: (BasePart | Model)?, -- rides this
+	offset: Vector3?,
+	size: number?, -- width in studs (default twice fx.radius)
+	tall: number?, -- height in studs (default from the picture)
+	stand: boolean?, -- `at` is where it stands, not its middle; it grows up from there and sinks back
+	aim: Vector3?, -- the tip of the picture points this way (a comet's tail); it stays turned to the camera
+	trail: boolean?, -- with `on`: the tip points back along its flight
+	move: Vector3?, -- how far it drifts in its time
+	dir: Vector3?, -- lies flat, facing this way (UP = on the ground) instead of facing the camera
+	time: number?, -- default: one run of the picture, or as long as the look lasts
+	wait: number?, -- seconds before it shows
+	fps: number?, -- default 24
+	from: number?, -- starting size share, default 0.4
+	grow: number?, -- share it grows by over its time (0.3 = 30 % bigger at the end)
+	fadeOut: number?, -- seconds, default 0.2
+	turn: number?,
+	spin: number?, -- degrees a second
+	mirror: boolean?,
+	alpha: number?,
+	glow: number?, -- brightness, default 1.3
+	back: number?, -- studs behind its place, seen from the camera
+}
+
+local MAX_CARDS = 130
+local cards = 0
+
+-- One big drawn picture that plays its frames: flame, column (loops), burst, smoke, wave, slash, spark (once).
+function Fx.card(fx: Fx, name: string, o: CardOptions?)
+	local options: any = o or {}
+	if options.wait then
+		local later = table.clone(options)
+		later.wait = nil
+		fx:after(options.wait, function()
+			fx:card(name, later)
+		end)
+		return
+	end
+	local book = if cards < MAX_CARDS then Books.get(name, options.ink or "fire") else nil
+	if not book then
+		return
+	end
+	cards += 1
+	local total, fps = book.cols * book.rows, options.fps or 24
+	local wide = options.size or math.max(fx.radius, 1) * 2
+	local high = options.tall or wide * book.high / book.wide
+	local lasts = options.time == nil and fx.lasting and book.loop
+	local time = options.time or if lasts then math.huge elseif book.loop then 0.8 else total / fps
+	local fadeOut = math.min(options.fadeOut or if book.loop then 0.25 else 0.1, time)
+	local from, grow, clear = options.from or 0.4, options.grow or 0, options.alpha or 0
+	local on: BasePart? = if options.on then host(fx, options.on) else nil
+	local at: Vector3 = options.at or if on then on.Position else fx.at
+	local offset: Vector3 = options.offset or Vector3.zero
+	local dir: Vector3? = options.dir
+	local first = if book.loop then math.random(0, total - 1) else 0
+
+	local part = Kit.part("Card")
+	part.Size = Vector3.one * 0.05
+	part.CFrame = CFrame.new(at + offset)
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ImageContent = Content.fromObject(book.image)
+	label.ImageRectSize = Vector2.new(if options.mirror then -book.wide else book.wide, book.high)
+	local gui: any = Instance.new(if dir then "SurfaceGui" else "BillboardGui")
+	gui.LightInfluence = 0
+	gui.Brightness = options.glow or 1.3
+	gui.ClipsDescendants = false
+	if dir then
+		gui.Face = Enum.NormalId.Front
+		gui.CanvasSize = Vector2.new(book.wide, book.high)
+	else
+		gui.SizeOffset = Vector2.new(0, if options.stand then 0.5 else 0)
+	end
+	label.Parent = gui
+	gui.Parent = part
+	local double = if dir and math.abs(dir.Y) < 0.95 then gui:Clone() else nil
+	if double then
+		double.Face = Enum.NormalId.Back
+		double.Parent = part
+	end
+	local shown = -1
+	local ending: number? = nil
+	local aim: Vector3? = options.aim
+	run(time, function(k, _, age)
+		if ending == nil and lasts and not fx.alive then
+			ending = age
+		end
+		local left = if ending then fadeOut - (age - ending) elseif time < math.huge then time - age else 1
+		if left <= 0 or not part.Parent then
+			return true
+		end
+		if on and on.Parent then
+			local flown = on.Position - at
+			if options.trail and flown.Magnitude > 0.02 then
+				aim = if aim then aim:Lerp(-flown.Unit, 0.4) else -flown.Unit
+			end
+			at = on.Position
+		end
+		-- a longer time than the picture has slows its frames down
+		local step = if book.loop
+			then math.floor(age * fps + first) % total
+			else math.min(total - 1, math.floor(k * total))
+		if step ~= shown then
+			shown = step
+			local x = step % book.cols * book.wide + (if options.mirror then book.wide else 0)
+			local rect = Vector2.new(x, step // book.cols * book.high)
+			label.ImageRectOffset = rect
+			if double then
+				double.ImageLabel.ImageRectOffset = rect
+			end
+		end
+		local rise = out(math.min(1, age / 0.14))
+		local share = (from + (1 - from) * rise) * (1 + grow * out(k))
+		local sink = math.min(1, left / fadeOut)
+		local w, h = wide * share, high * share
+		if options.stand then -- flames sink back into the ground, they do not fade
+			w, h = w * (0.4 + 0.6 * sink), h * sink
+		elseif book.loop then
+			w, h = w * sink, h * sink
+		else
+			label.ImageTransparency = 1 - (1 - clear) * sink
+			if double then
+				double.ImageLabel.ImageTransparency = label.ImageTransparency
+			end
+		end
+		local here = at + offset + if options.move then options.move * out(k) else Vector3.zero
+		local turn = (options.turn or 0) + (options.spin or 0) * age
+		if dir then
+			local up = if math.abs(dir.Y) > 0.95 then Vector3.zAxis else Vector3.yAxis
+			part.Size = Vector3.new(w, h, 0.05)
+			part.CFrame = CFrame.lookAlong(here, dir, up) * CFrame.Angles(0, 0, math.rad(turn))
+			return nil
+		end
+		local camera = workspace.CurrentCamera
+		if camera then
+			if options.back then
+				here += (here - camera.CFrame.Position).Unit * options.back
+			end
+			if aim and aim.Magnitude > 0.01 then
+				-- the tail as the camera sees it: shorter when it flies straight away
+				local flat = camera.CFrame:VectorToObjectSpace(aim.Unit)
+				local length = Vector2.new(flat.X, flat.Y).Magnitude
+				turn += math.deg(math.atan2(flat.X, flat.Y))
+				h *= math.max(0.6, length)
+				local view = camera.CFrame
+				local side = view.RightVector * flat.X + view.UpVector * flat.Y
+				here += (if length > 0.05 then side.Unit else view.UpVector) * h * 0.24
+			end
+		end
+		part.CFrame = CFrame.new(here)
+		label.Rotation = turn
+		gui.Size = UDim2.fromScale(w, h)
+		return nil
+	end, function()
+		cards -= 1
+		part:Destroy()
+	end)
 end
 
 -- The type's own magic circle. Lies on the ground, or pass dir = fx.dir to stand it in front of a hand.
@@ -1679,6 +1893,7 @@ function Fx.gather(fx: Fx, o: { at: Vector3?, radius: number?, time: number?, co
 end
 
 function Paint.start()
+	Books.warm()
 	RunService.PreRender:Connect(frame)
 end
 

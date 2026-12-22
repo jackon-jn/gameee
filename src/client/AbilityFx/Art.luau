@@ -3,8 +3,8 @@
 -- STAND-INS: every id here. None is our own painted set: that set is made by art/abilities/paint.py and waits for an
 -- upload; when it is uploaded, put the new ids under the same keys. Closest in look already: IMAGE.glow, ringBroken,
 -- impactBurst, ember, cloud; BOOK.fire, burst, smoke; MARK.crack, scorch; STRIP.ray.
--- Art.draw(decal, "circleFire") gives a flat part the real drawing (keys: Art.PAINTED). The engine shows an
--- EditableImage on Decal, Texture, MeshPart and SurfaceAppearance only, never on ParticleEmitter, Beam or Trail.
+-- Art.draw(decal, "circleFire") gives a flat part the real drawing (keys: Art.PAINTED). Moving
+-- pictures (flames, bursts, smoke) that need no upload: see Books.
 local ArtPaint = require(script.Parent.ArtPaint)
 
 local Art = {}

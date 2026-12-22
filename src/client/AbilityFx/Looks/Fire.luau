@@ -1,6 +1,7 @@
 --!strict
 -- How each Fire ability looks and sounds. One table per ability, one function per event (see ../Paint).
 -- Fire here is drawn: a white heart, an orange body, a deep red edge, and soft smoke after it. Nothing roars.
+local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
 local Paint = require(script.Parent.Parent.Paint)
 
 type Fx = Paint.Fx
@@ -15,31 +16,61 @@ local COAL = Color3.fromHex("2a1512")
 local ASH = Color3.fromHex("8c8088")
 local SILVER = Color3.fromHex("5b5966")
 local RED = Color3.fromHex("d8261c")
+local DUSK = Color3.fromHex("3a0710")
 
 -- Shared pieces -------------------------------------------------------------------------------------------------------------
 
--- A small sun: white heart, orange skin, a glow round it.
+local function round(i: number, amount: number, radius: number, turn: number?): Vector3
+	local a = (i / amount) * math.pi * 2 + (turn or 0)
+	return Vector3.new(math.cos(a), 0, math.sin(a)) * radius
+end
+
+-- Most of the fire is drawn frame by frame (fx:card and the "blaze", "boom", "soot" and "cloud" particles): big shapes
+-- with a dark edge, and a black twin behind the brightest ones.
+
+-- One flame that stands on the ground.
+local function flame(fx: Fx, at: Vector3, tall: number, time: number?, wait: number?)
+	fx:card("flame", {
+		at = at,
+		stand = true,
+		size = tall * (0.75 + 0.3 * math.random()),
+		tall = tall,
+		time = time,
+		wait = wait,
+		fps = 15 + 7 * math.random(),
+		mirror = math.random() < 0.5,
+	})
+end
+
+-- The edges of the view go dark red for a moment, so the fire is the brightest thing in it. Caster only.
+local function dusk(fx: Fx, seconds: number, strength: number?)
+	if fx.mine then
+		Feel.vignette(DUSK, seconds, strength or 0.6)
+	end
+end
+
+-- A burning comet: white heart, a long drawn flame behind it, a black twin behind that.
 local function sun(fx: Fx, size: number)
-	fx:flat("glow", { on = fx.part, face = true, size = size * 4.6, glow = 2.2, alpha = 0.2, color = fx.c.main })
-	-- The heart is almost white; the colour lives in the flames that turn round it.
+	fx:card(
+		"flame",
+		{ on = fx.part, trail = true, aim = -fx.dir, size = size * 5, tall = size * 9, ink = "soot", back = 1 }
+	)
+	fx:card(
+		"flame",
+		{ on = fx.part, trail = true, aim = -fx.dir, size = size * 4, tall = size * 7.4, fps = 22, glow = 1.6 }
+	)
 	fx:solid({
 		on = fx.part,
 		round = true,
-		size = Vector3.one * size * 0.62,
+		size = Vector3.one * size * 0.9,
 		color = WHITE,
 		material = M.Neon,
 		rise = 0.06,
 		sink = 0.05,
 	})
-	fx:flat("glow", { on = fx.part, face = true, size = size * 1.9, glow = 3, alpha = 0, color = GOLD })
-	fx:flat(
-		"cloud",
-		{ on = fx.part, face = true, size = size * 2.1, spin = 260, color = fx.c.main, glow = 2.6, alpha = 0.1 }
-	)
-	fx:flat(
-		"flame",
-		{ on = fx.part, face = true, size = size * 1.7, spin = -340, color = fx.c.accent, glow = 2.4, alpha = 0.2 }
-	)
+	fx:flat("glow", { on = fx.part, face = true, size = size * 7, glow = 1.6, alpha = 0.4, color = fx.c.main })
+	fx:stream("blaze", { rate = 26, scale = size * 0.7, speed = { 0, 3 }, life = { 0.25, 0.5 } })
+	fx:stream("soot", { rate = 9, scale = size * 0.6, speed = { 0, 2 }, life = { 0.5, 0.9 } })
 end
 
 local function trailOf(fx: Fx, size: number, strip: string?)
@@ -52,63 +83,141 @@ local function trailOf(fx: Fx, size: number, strip: string?)
 	end, { time = math.min(fx.time, 6), width = size * 1.7, life = 0.3, strip = strip or "flame" })
 end
 
--- Burning ground: low flames, a glowing floor, embers, for as long as it burns.
+-- Burning ground: real flames as tall as a person, a cracked glowing floor, embers, for as long as it burns.
 local function burning(fx: Fx, strength: number?)
 	local r, power = fx.radius, strength or 1
 	local floor = Paint.ground(fx.at)
-	fx:flat("markScorch", { at = floor + UP * 0.06, size = r * 2.3, color = COAL, glow = 0.4, fadeOut = 0.8 })
-	fx:flat("markCrack", { at = floor + UP * 0.1, size = r * 1.9, color = fx.c.main, glow = 2.4, fadeOut = 0.6 })
-	fx:stream(
-		"fire",
-		{ rate = (5 + r * 2.4) * power, area = r * 0.8, scale = 0.9 + r * 0.05, offset = CFrame.new(0, 0.6, 0) }
-	)
-	fx:stream("ember", { rate = 4 * power, area = r * 0.7, speed = { 2, 7 }, dir = UP, spread = 25 })
-	fx:light({ on = fx.part, range = 8 + r })
+	fx:flat("markScorch", { at = floor + UP * 0.06, size = r * 2.5, color = COAL, glow = 0.4, fadeOut = 0.8 })
+	fx:flat("markCrack", { at = floor + UP * 0.1, size = r * 2, color = fx.c.main, glow = 2.4, fadeOut = 0.6 })
+	local amount = math.floor(math.clamp(r * 1.3, 4, 11))
+	local turn = math.random() * 6
+	for i = 1, amount do
+		local out = if i <= 2
+			then round(i, 2, r * 0.25, turn)
+			else round(i, amount - 2, r * (0.62 + 0.25 * math.random()), turn)
+		flame(fx, floor + out, (3 + r * 0.22) * power * (0.7 + 0.6 * math.random()), nil, 0.03 * i)
+	end
+	fx:stream("ember", { rate = 6 * power, area = r * 0.7, speed = { 3, 9 }, dir = UP, spread = 25 })
+	fx:light({ on = fx.part, range = 10 + r })
 	fx:hum(nil, 0.5)
 end
 
--- A blast drawn in order: flash, body, ring, sparks, smoke, scorched ground.
+-- A blast drawn in order: flash, the burst and its black twin, a wave over the ground, flung fire, a smoke head,
+-- flames left standing on broken ground.
 local function blast(fx: Fx, power: number)
 	local r, floor = fx.radius, Paint.ground(fx.at)
 	local low = (fx.at - floor).Magnitude < 7
+	local turn = math.random(360)
 	fx:puff("glow", { amount = 1, scale = r * 0.5, color = WHITE })
-	fx:flat("impactBurst", {
-		at = fx.at,
-		face = true,
-		size = r * 1.9,
-		from = 0.5,
-		time = 0.12,
-		turn = math.random(360),
-		color = GOLD,
-		glow = 3,
-	})
-	fx:ball({ from = r * 0.25, to = r * 0.75, time = 0.2, color = GOLD })
+	fx:card("burst", { size = r * 3.1, ink = "soot", back = 2, time = 0.62, wait = 0.05, turn = turn + 20 })
+	fx:card("burst", { size = r * 2.7, time = 0.5, turn = turn, from = 0.6, glow = 1.6 })
+	fx:card("spark", { size = r * 3.6, time = 0.34, turn = turn, glow = 1.8 })
 	fx:puff("streak", { amount = 8 + 10 * power, scale = 0.7 + r * 0.06, color = fx.c.accent })
-	fx:after(0.04, function()
-		fx:puff("flame", { amount = 8 + 8 * power, scale = 0.7 + r * 0.09, area = r * 0.3 })
-		fx:ring({ at = floor + UP * 0.5, from = r * 0.3, to = r * 1.2, time = 0.32, color = fx.c.main, thick = 0.35 })
+	fx:after(0.05, function()
+		fx:puff("boom", {
+			amount = 4 + 7 * power,
+			scale = 0.4 + r * 0.09,
+			area = r * 0.2,
+			speed = { r * 1.5, r * 5 },
+		})
+		if low then
+			fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = r * 3.2, time = 0.42, turn = turn })
+		end
 	end)
-	fx:after(0.1, function()
-		fx:puff("smoke", { amount = 3 + 4 * power, scale = 0.7 + r * 0.08, area = r * 0.5, color = COAL })
+	fx:after(0.16, function()
+		for i = 1, if power > 0.6 then 4 else 2 do
+			local out = round(i, 4, r * 0.55, turn)
+			fx:card("smoke", {
+				at = fx.at + out + UP * r * 0.2,
+				ink = if i % 2 == 0 then "ash" else "soot",
+				size = r * (1.1 + 0.5 * math.random()),
+				time = 0.9 + 0.5 * math.random(),
+				move = out * 0.5 + UP * r * (0.6 + 0.5 * math.random()),
+				back = 1,
+				turn = math.random(360),
+				spin = 30,
+			})
+		end
 		fx:puff("ember", { amount = 10 * power, area = r * 0.5, dir = UP, spread = 50, life = { 0.7, 1.5 } })
 	end)
 	if low then
-		fx:mark("scorch", { at = floor, size = r * 2.2, time = 2.4, color = COAL, glow = 0.4 })
+		fx:mark("scorch", { at = floor, size = r * 2.4, time = 4, color = COAL, glow = 0.4 })
+		fx:mark("crack", { at = floor, size = r * 2, time = 1.6, color = fx.c.main })
+		for i = 1, math.floor(3 + 4 * power) do
+			local out = round(i, 3 + 4 * power, r * (0.5 + 0.4 * math.random()), turn)
+			flame(fx, floor + out, r * (0.35 + 0.3 * math.random()), 0.6 + 0.7 * math.random(), 0.12)
+		end
+		if power > 0.6 then
+			fx:crater({ radius = r * 0.55, amount = 10, time = 3 })
+		end
 	end
-	fx:light({ range = 14 + r })
-	fx:shake(0.12 + 0.2 * power, fx.at)
+	fx:light({ range = 16 + r * 1.5 })
+	fx:shake(0.15 + 0.3 * power, fx.at)
 end
 
--- A tongue of flame that lifts off the ground and closes to nothing.
+-- A flame that shoots up and sinks back.
 local function tongue(fx: Fx, at: Vector3, tall: number, lean: Vector3, width: number, time: number?)
-	fx:ribbon(function(k)
-		return at + UP * tall * k + lean * math.sin(k * math.pi) + lean * 0.6 * k * k
-	end, { time = time or 0.28, width = width, life = 0.26, strip = "flame", ease = true })
+	fx:card("flame", {
+		at = at,
+		stand = true,
+		size = math.max(width * 2, tall * 0.6),
+		tall = tall * 1.15,
+		time = (time or 0.28) + 0.3,
+		move = lean,
+		fps = 22,
+		mirror = math.random() < 0.5,
+	})
 end
 
-local function round(i: number, amount: number, radius: number, turn: number?): Vector3
-	local a = (i / amount) * math.pi * 2 + (turn or 0)
-	return Vector3.new(math.cos(a), 0, math.sin(a)) * radius
+-- A tower of fire: black twin, drawn column, white core, a burst and a wave at its foot.
+local function inferno(fx: Fx, floor: Vector3, width: number, tall: number, time: number)
+	fx:card("column", {
+		at = floor,
+		stand = true,
+		size = width * 1.35,
+		tall = tall * 1.05,
+		time = time + 0.1,
+		ink = "soot",
+		back = 2,
+		fadeOut = 0.3,
+	})
+	fx:card("column", { at = floor, stand = true, size = width, tall = tall, time = time, fadeOut = 0.25, glow = 1.6 })
+	fx:pillar({
+		at = floor,
+		tall = tall * 0.9,
+		width = width * 0.22,
+		time = time * 0.7,
+		color = WHITE,
+		strip = "energy",
+	})
+	fx:card("wave", { at = floor + UP * 0.4, dir = UP, size = width * 3.2, time = 0.45 })
+	fx:card("wave", { at = floor + UP * 0.6, dir = UP, size = width * 2.4, time = 0.4, wait = 0.18, ink = "soot" })
+	for i = 1, 7 do
+		flame(fx, floor + round(i, 7, width * 0.62), width * (0.55 + 0.3 * math.random()), time * 1.1, 0.02 * i)
+	end
+	fx:stream(
+		"ember",
+		{ at = floor, rate = 50, time = time, area = width * 0.4, dir = UP, spread = 14, speed = { 20, 45 } }
+	)
+end
+
+-- Fire all over a body: a tall flame behind it, licks in front of the legs.
+local function coat(fx: Fx, on: Model, tall: number, time: number?)
+	fx:card(
+		"flame",
+		{ on = on, offset = UP * -3, stand = true, size = tall * 0.85, tall = tall, time = time, back = 1.4 }
+	)
+	fx:card("flame", {
+		on = on,
+		offset = UP * -3,
+		stand = true,
+		size = tall * 0.6,
+		tall = tall * 0.36,
+		time = time,
+		back = -1.6,
+		fps = 19,
+	})
+	fx:stream("blaze", { on = on, rate = 12, area = 1.2, height = 3, scale = 0.6, time = time })
 end
 
 -- 1 Ember Bolt ----------------------------------------------------------------------------------------------------------------
@@ -152,7 +261,9 @@ Fire["Ember Bolt"] = {
 				{ on = ball, face = true, size = 3.6, from = 0.1, spin = 300, color = fx.c.main, glow = 2.6 }
 			)
 		end
-		fx:sigil({ on = fx.caster, offset = UP * -2.8, size = 9, spin = 70, alpha = 0.25 })
+		coat(fx, fx.caster, 8)
+		dusk(fx, 1.2, 0.4)
+		fx:sigil({ on = fx.caster, offset = UP * -2.8, size = 11, spin = 70, alpha = 0.15 })
 		fx:stream("mote", { on = fx.caster, rate = 26, area = 4.5, inward = true, height = 4 })
 		fx:light({ on = fx.caster, range = 15 })
 		fx:hum(nil, 0.8)
@@ -170,30 +281,27 @@ Fire["Ember Bolt"] = {
 			thick = 0.2,
 		})
 		fx:slash({ at = hand, dir = fx.dir, radius = 3.4 * size, arc = 190, tilt = 55, strip = "flame", width = 1.1 })
+		fx:card("burst", { at = hand + fx.dir * 2, size = 3.5 + 4 * size, time = 0.3, glow = 1.6 })
+		fx:card("wave", { at = hand + fx.dir * 3, dir = fx.dir, size = 4 + 6 * size, time = 0.35 })
 		fx:puff("ember", { at = hand, dir = fx.dir, spread = 30, amount = 10 })
 		fx:voice("cast", { pitch = 1.1 - 0.15 * size })
 	end,
 	bolt = function(fx)
 		local size = fx.data.size or 1
 		sun(fx, size * 1.3)
-		trailOf(fx, size * 1.2)
-		fx:stream("flame", { rate = 22, scale = 0.35 + size * 0.25, speed = { 0, 3 }, life = { 0.2, 0.45 } })
 		fx:stream("ember", { rate = 14, scale = 0.7, dir = -fx.dir, spread = 30 })
 		fx:light({ on = fx.part, range = 9 + size * 4 })
 	end,
 	boltEnd = function(fx)
 		fx:strike({ size = 1, dir = -fx.dir })
-		fx:puff("flame", { amount = 6, scale = 0.8 })
+		fx:card("burst", { size = 7, time = 0.35 })
 	end,
 	burst = function(fx)
 		local power = math.clamp(fx.radius / 11, 0.4, 1)
 		blast(fx, power)
 		if power > 0.8 then
-			fx:crater({ radius = fx.radius * 0.5, amount = 9, time = 2.4 })
-			for i = 1, 6 do
-				local out = round(i, 6, 1, 0.4)
-				tongue(fx, Paint.ground(fx.at) + out * fx.radius * 0.5, 6, out * 3, 1.8)
-			end
+			inferno(fx, Paint.ground(fx.at), fx.radius * 0.9, fx.radius * 2.6, 0.6)
+			dusk(fx, 0.9)
 			fx:freeze(0.05)
 			fx:impact()
 		end
@@ -222,7 +330,7 @@ Fire["Clinging Coal"] = {
 			spin = 600,
 		})
 		fx:flat("glow", { on = fx.part, face = true, size = 1.8, glow = 1.4, alpha = 0.3 })
-		trailOf(fx, 0.35, "ray")
+		sun(fx, 0.45)
 	end,
 	coalEnd = function(fx)
 		fx:puff("ember", { amount = 5, scale = 0.7 })
@@ -270,7 +378,7 @@ Fire["Clinging Coal"] = {
 		pulse(0)
 		fx:onEnd(function(how)
 			if how == "break" then
-				fx:puff("smoke", { at = fx.part.Position, amount = 3, scale = 0.5, color = ASH })
+				fx:puff("cloud", { at = fx.part.Position, amount = 3, scale = 0.5, color = ASH })
 			end
 		end)
 	end,
@@ -294,7 +402,8 @@ Fire["Clinging Coal"] = {
 Fire["Ploughed Flame"] = {
 	cast = function(fx)
 		local foot = Paint.ground(fx.at)
-		fx:slash({ at = foot + UP * 0.3, radius = 4, arc = 170, tilt = 0, width = 1, strip = "flame" })
+		fx:slash({ at = foot + UP * 0.3, radius = 6, arc = 190, tilt = 0, width = 2, strip = "flame" })
+		fx:card("slash", { at = foot + UP * 0.5 + fx.dir * 2, dir = UP, size = 13, time = 0.35 })
 		fx:puff("dust", { at = foot, amount = 6, dir = fx.dir })
 		fx:sound("fire_cast", { volume = 0.7, pitch = 0.9 })
 	end,
@@ -312,41 +421,37 @@ Fire["Ploughed Flame"] = {
 			if not fx.alive then
 				return
 			end
-			fx:beam(
-				a + UP * 2.1,
-				b + UP * 2.1,
-				{ width = 5.4, strip = "flame", flow = 1.4, grow = 0.3, alpha = 0.2, wave = 0.8 }
-			)
-			fx:beam(
-				a + UP * 1.4,
-				b + UP * 1.4,
-				{ width = 3, strip = "flame", flow = -1, grow = 0.3, color = GOLD, alpha = 0.3 }
-			)
-			for i = 0, 3 do
-				local at = CFrame.new(along * ((i + 0.5) / 4) + UP * 0.8)
-				fx:stream("fire", { rate = 13, area = length / 9, offset = at, scale = 1.35 })
+			-- Two rows of tall flames, the front one lower, so it reads as one thick wall.
+			local amount = math.clamp(math.floor(length / 2.4), 4, 10)
+			for i = 0, amount do
+				local at = a + dir * length * i / amount
+				flame(fx, at, 8.5 + 2.5 * math.random(), nil, 0.03 * i)
+				flame(fx, at + dir * 1.2 + dir:Cross(UP) * 0.9, 5 + 1.5 * math.random(), nil, 0.05 + 0.03 * i)
+				fx:card(
+					"smoke",
+					{ at = at + UP * 8, ink = "soot", size = 4, time = 0.9, move = UP * 5, wait = 0.1 + 0.03 * i }
+				)
 			end
+			fx:flat(
+				"markScorch",
+				{ at = (a + b) / 2 + UP * 0.08, size = length * 1.2, tall = 7, color = COAL, glow = 0.4 }
+			)
 			fx:stream(
 				"ember",
 				{ rate = 9, area = length / 3, offset = CFrame.new(along / 2 + UP), dir = UP, spread = 20 }
 			)
-			for i = 0, 5 do
-				fx:after(i * 0.04, function()
-					tongue(fx, a + dir * length * (i + 0.5) / 6, 6, dir * 1.2, 1.7)
-				end)
-			end
 			fx:voice("cast", { at = (a + b) / 2, volume = 0.8 })
 		end)
 		fx:light({ on = fx.part, range = 16 })
 		fx:hum(nil, 0.7)
 		fx:onEnd(function()
 			for i = 0, 3 do
-				fx:puff("smoke", { at = a + dir * length * (i + 0.5) / 4 + UP, amount = 2, color = COAL, scale = 0.8 })
+				fx:puff("soot", { at = a + dir * length * (i + 0.5) / 4 + UP, amount = 2, color = COAL, scale = 0.8 })
 			end
 		end)
 	end,
 	stoked = function(fx)
-		fx:puff("flame", { amount = 8, scale = 1.2 })
+		fx:puff("boom", { amount = 8, scale = 1.2 })
 		fx:ring({ dir = fx.dir, from = 0.6, to = 3.4, time = 0.22, color = GOLD, thick = 0.2 })
 		fx:sound("ready", { volume = 0.5 })
 	end,
@@ -361,13 +466,15 @@ Fire["Kettle Kick"] = {
 		fx:puff("glow", { at = floor + UP, amount = 1, scale = 2.4 })
 		fx:ring({ at = floor + UP * 0.4, from = 1, to = r * 1.3, time = 0.26, color = GOLD, thick = 0.35 })
 		fx:mark("scorch", { at = floor, size = r * 1.8, time = 2, color = COAL, glow = 0.4 })
-		fx:puff("flame", { at = floor + UP * 0.5, amount = 9, scale = 1.1, area = 1.5 })
+		fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = r * 3, time = 0.4 })
+		fx:card("burst", { at = floor + UP * 2, size = r * 2, time = 0.4, back = 1 })
+		fx:crater({ radius = r * 0.5, amount = 8, time = 2 })
 		-- Steam from under the lid.
 		for i = 1, 5 do
 			local out = round(i, 5, 1, math.random() * 2)
-			tongue(fx, floor + out * 1.4, 3, out * 3.6, 1.1, 0.2)
+			tongue(fx, floor + out * 2.4, 5, out * 3.6, 1.6, 0.2)
 		end
-		fx:puff("smoke", { at = floor, amount = 5, area = r * 0.4, color = ASH })
+		fx:puff("cloud", { at = floor, amount = 5, area = r * 0.4, color = ASH })
 		fx:shake(0.2, fx.at)
 		fx:sound("stomp", { volume = 0.6 })
 		fx:voice("hit", { volume = 0.7 })
@@ -375,6 +482,9 @@ Fire["Kettle Kick"] = {
 	kick = function(fx)
 		local body = fx.caster
 		fx:rush({ time = fx.time, ghosts = 3, width = 1.6, puff = "ember" })
+		coat(fx, body, 8, fx.time)
+		fx:card("burst", { at = Paint.ground(fx.at) + UP, size = 9, time = 0.4 })
+		fx:card("slash", { on = body, size = 13, time = 0.32, wait = 0.08, glow = 1.6, turn = 90 })
 		for _, name in { "Left Leg", "Right Leg" } do
 			local leg = body:FindFirstChild(name)
 			if leg and leg:IsA("BasePart") then
@@ -403,6 +513,12 @@ Fire["Swallowed Blaze"] = {
 	inhale = function(fx)
 		local on = fx.target or fx.caster
 		fx:aura({ target = on, color = fx.c.deep, edge = GOLD, fill = 0.8, line = 0.1 })
+		dusk(fx, 0.8, 0.5)
+		fx:card(
+			"smoke",
+			{ on = on, ink = "soot", size = 13, time = 0.5, from = 1.3, grow = -0.7, spin = -260, back = 2 }
+		)
+		fx:card("wave", { on = on, size = 15, time = 0.45, from = 1.2, grow = -0.8, back = 1 })
 		fx:stream("mote", { on = on, rate = 60, area = 6, height = 5, inward = true, life = { 0.25, 0.4 } })
 		for i = 1, 4 do
 			fx:after((i - 1) * 0.1, function()
@@ -428,6 +544,8 @@ Fire["Swallowed Blaze"] = {
 		fx:gather({ at = chest, radius = 5, time = 0.16, color = GOLD })
 		fx:aura({ target = on, time = 0.6, color = GOLD, edge = WHITE, fill = 0.35, line = 0 })
 		fx:flat("glow", { on = on, face = true, size = 5, time = 0.6, color = GOLD, glow = 2.4 })
+		coat(fx, on, 9, 0.8)
+		fx:card("burst", { on = on, size = 11, time = 0.4, back = 1, glow = 1.6 })
 		fx:freeze(0.06)
 		fx:sound("guard_hit", { volume = 0.6, pitch = 0.8 })
 	end,
@@ -437,15 +555,28 @@ Fire["Swallowed Blaze"] = {
 		local r = fx.radius
 		fx:every(0.09, 6, function(i)
 			local from = (Paint.where(fx.caster) or fx.at) + UP * 1.4
-			fx:puff("flame", {
+			fx:puff("boom", {
 				at = from + fx.dir * 2.5,
 				amount = 9,
 				dir = fx.dir,
 				spread = 26,
 				speed = { r * 1.5, r * 2.6 },
-				scale = 1.5,
+				scale = 1.7,
 				life = { 0.35, 0.6 },
 			})
+			-- Each breath rolls out as a row of bursts that grow as they go.
+			for step = 1, 4 do
+				local far = r * step / 4
+				fx:card(if step % 2 == i % 2 then "burst" else "smoke", {
+					at = from + fx.dir * far + side * (math.random() - 0.5) * far * 0.6,
+					ink = if step % 2 == i % 2 then "fire" else "soot",
+					size = 3 + far * 0.55,
+					time = 0.42,
+					move = fx.dir * 4 + UP * 1.5,
+					wait = 0.035 * step,
+					turn = math.random(360),
+				})
+			end
 			local bend = (if i % 2 == 0 then 1 else -1) * (0.5 + math.random()) * r * 0.24
 			fx:ribbon(function(k)
 				local swell = math.sin(k * math.pi * 1.4)
@@ -459,7 +590,13 @@ Fire["Swallowed Blaze"] = {
 			{ time = 0.5, width = 4, strip = "flame", flow = 3, color = GOLD, alpha = 0.3 }
 		)
 		fx:light({ at = mouth + fx.dir * 5, range = 20 })
-		fx:shake(0.18)
+		fx:card(
+			"flame",
+			{ at = mouth + fx.dir * 2, aim = fx.dir, size = r * 0.55, tall = r * 1.5, time = 0.6, glow = 1.6 }
+		)
+		dusk(fx, 0.8)
+		fx:lens(-3, 0.1, 8)
+		fx:shake(0.3)
 		fx:voice("big", { volume = 0.8 })
 	end,
 }
@@ -490,6 +627,7 @@ Fire["False Treasure"] = {
 			if how then
 				fx.radius = 5
 				blast(fx, 0.8)
+				inferno(fx, Paint.ground(fx.at), 5, 17, 0.5)
 				for i = 1, 6 do
 					local out = round(i, 6, 1)
 					tongue(fx, Paint.ground(fx.at) + out * 1.5, 8, out * 2.4, 1.7)
@@ -498,7 +636,7 @@ Fire["False Treasure"] = {
 				fx:sound("trap_go", { volume = 0.6 })
 				fx:voice("big", { volume = 0.8 })
 			else
-				fx:puff("smoke", { amount = 2, scale = 0.5, color = ASH })
+				fx:puff("cloud", { amount = 2, scale = 0.5, color = ASH })
 			end
 		end)
 	end,
@@ -512,7 +650,8 @@ Fire["False Treasure"] = {
 Fire["Lantern Hound"] = {
 	cast = function(fx)
 		local at = Paint.ground(fx.at + fx.dir * 3)
-		fx:sigil({ at = at + UP * 0.1, size = 6, time = 0.9, spin = 60 })
+		fx:sigil({ at = at + UP * 0.1, size = 9, time = 0.9, spin = 60 })
+		inferno(fx, at, 4, 13, 0.45)
 		fx:sound("summon", { volume = 0.6 })
 	end,
 	hound = function(fx)
@@ -525,11 +664,12 @@ Fire["Lantern Hound"] = {
 			"glow",
 			{ on = fx.part, offset = UP * 0.9, face = true, size = 2.2, color = GOLD, glow = 2.6, alpha = 0.2 }
 		)
-		fx:stream("fire", { rate = 12, area = 0.8, height = 1, scale = 0.6, offset = CFrame.new(0, 0.8, 0) })
-		trailOf(fx, 0.7)
+		fx:card("flame", { on = fx.part, offset = UP * -1, stand = true, size = 6.5, tall = 6.5, back = 1 })
+		fx:stream("blaze", { rate = 16, area = 0.9, height = 1.4, scale = 0.8, offset = CFrame.new(0, 0.8, 0) })
+		trailOf(fx, 1.3)
 		fx:light({ on = fx.part, range = 12 })
 		fx:onEnd(function()
-			fx:puff("flame", { at = fx.part.Position, amount = 6 })
+			fx:puff("boom", { at = fx.part.Position, amount = 6 })
 			fx:puff("mote", { at = fx.part.Position, amount = 12, area = 1.4, color = GOLD })
 			fx:sound("vanish", { at = fx.part.Position, volume = 0.4 })
 		end)
@@ -569,11 +709,13 @@ Fire["Smother"] = {
 			alpha = { 1, 0.5, 0.2 },
 			thick = 0.2,
 		})
+		fx:card("wave", { at = Paint.ground(fx.at) + UP * 0.4, dir = UP, size = r * 2, time = 0.6, ink = "soot" })
+		fx:card("burst", { at = hand, size = 6, time = 0.3, ink = "ash" })
 		fx:sound("clap", { volume = 0.7 })
 	end,
 	snuff = function(fx)
 		local from = Paint.where(fx.data.from) or fx.at
-		fx:puff("smoke", { at = from, amount = 6, color = SILVER, area = 2 })
+		fx:puff("cloud", { at = from, amount = 6, color = SILVER, area = 2 })
 		fx:ribbon(function(k)
 			return from:Lerp(fx.at, k) + UP * (1 + math.sin(k * math.pi) * 3)
 		end, { time = 0.4, width = 1.6, strip = "smoke", color = SILVER, tail = COAL, core = false, life = 0.5 })
@@ -581,8 +723,21 @@ Fire["Smother"] = {
 	smoke = function(fx)
 		local r = fx.radius
 		local floor = Paint.ground(fx.at)
-		fx:puff("smoke", { at = floor + UP, amount = 24, area = r * 0.8, scale = 2, color = SILVER })
-		fx:stream("smoke", {
+		fx:puff("cloud", { at = floor + UP, amount = 24, area = r * 0.8, scale = 2, color = SILVER })
+		for i = 1, 9 do
+			local out = round(i, 9, r * (0.35 + 0.5 * math.random()))
+			fx:card("smoke", {
+				at = floor + out + UP * 3,
+				ink = if i % 3 == 0 then "ash" else "soot",
+				size = r * 0.9,
+				time = 1.8,
+				move = out * 0.35 + UP * 3,
+				wait = 0.03 * i,
+				turn = math.random(360),
+				spin = 20,
+			})
+		end
+		fx:stream("cloud", {
 			rate = 15,
 			area = r * 0.85,
 			height = 3,
@@ -645,7 +800,8 @@ Fire["Drumming Heart"] = {
 		local on = fx.target or fx.caster
 		fx:aura({ target = on, color = fx.c.main, edge = fx.c.accent, fill = 0.93, line = 0.35 })
 		fx:figure("heart", { on = on, face = true, size = 3.4, time = 0.5, color = fx.c.main, glow = 2.4, from = 1.5 })
-		fx:stream("ember", { on = on, rate = 9, area = 1.4, height = 4, dir = UP, spread = 20 })
+		coat(fx, on, 6.5)
+		fx:card("burst", { on = on, size = 9, time = 0.4, back = 1 })
 	end,
 	beat = function(fx)
 		local fast = math.clamp((fx.radius - 7) / 3, 0, 1)
@@ -663,11 +819,14 @@ Fire["Drumming Heart"] = {
 			thick = 0.3,
 		})
 		fx:ring({ at = floor + UP * 1.6, from = 0.8, to = fx.radius * 0.75, time = 0.26, color = GOLD, thick = 0.12 })
-		if fast > 0.6 then
-			for i = 1, 5 do
-				local out = round(i, 5, 1, os.clock() * 3)
-				tongue(fx, floor + out * fx.radius * 0.6, 3, out * 1.4, 1, 0.18)
-			end
+		fx:card(
+			"wave",
+			{ at = floor + UP * 0.35, dir = UP, size = fx.radius * 2.2, time = 0.36, turn = math.random(360) }
+		)
+		local licks = 4 + math.floor(4 * fast)
+		for i = 1, licks do
+			local out = round(i, licks, 1, os.clock() * 3)
+			tongue(fx, floor + out * fx.radius * 0.6, 3 + 3 * fast, out * 2.5, 1.4, 0.18)
 		end
 		fx:puff("ember", { at = floor + UP * 0.5, amount = 5 + 6 * fast, area = 2 })
 		fx:sound("heartbeat", { volume = 0.45 + 0.2 * fast, pitch = 0.95 + 0.2 * fast })
@@ -724,6 +883,8 @@ Fire["Obsidian Crust"] = {
 				})
 			end
 		end
+		fx:card("flame", { on = on, offset = UP * -3, stand = true, size = 8, tall = 3.4 })
+		fx:card("burst", { on = on, size = 9, time = 0.35, ink = "soot", back = 1 })
 		fx:stream("ember", { on = on, rate = 6, area = 1.5, height = 4, speed = { 1, 4 } })
 		fx:sound("guard_up", { volume = 0.7, pitch = 0.85 })
 		fx:onEnd(function(how)
@@ -736,6 +897,8 @@ Fire["Obsidian Crust"] = {
 		blast(fx, 0.9)
 		fx:shatter({ amount = 18, size = 0.9, speed = 34, color = COAL, material = M.Glass, time = 0.9 })
 		fx:shatter({ amount = 8, size = 0.6, speed = 28, color = fx.c.main, material = M.Neon, time = 0.6 })
+		dusk(fx, 0.7)
+		fx:impact()
 		fx:lens(-3, 0.05, 6)
 		fx:freeze(0.05)
 		fx:sound("guard_break", { volume = 0.7, pitch = 0.9 })
@@ -771,7 +934,9 @@ Fire["Cautery"] = {
 			fadeOut = 0.6,
 		})
 		fx:puff("star", { at = chest, amount = 8, color = WHITE })
-		fx:puff("smoke", { at = chest, amount = 3, scale = 0.5, color = ASH })
+		fx:card("burst", { at = chest, size = 7, time = 0.35, glow = 1.6 })
+		coat(fx, on, 7, 0.6)
+		fx:puff("cloud", { at = chest, amount = 3, scale = 0.5, color = ASH })
 		fx:ring({ at = chest, dir = fx.dir, from = 2.4, to = 0.4, time = 0.22, color = GOLD, thick = 0.15 })
 		fx:sound("fire_hit", { volume = 0.5, pitch = 1.3 })
 	end,
@@ -806,7 +971,8 @@ Fire["White Heat"] = {
 	end,
 	ignite = function(fx)
 		blast(fx, 0.8)
-		fx:pillar({ at = fx.at, tall = 24, width = 5, time = 0.45, color = GOLD, strip = "flame" })
+		inferno(fx, Paint.ground(fx.at), 9, 32, 0.6)
+		dusk(fx, 1)
 		fx:tint(GOLD, 0.18)
 		fx:lens(4, 0.1, 8)
 		fx:impact()
@@ -816,17 +982,9 @@ Fire["White Heat"] = {
 		local on = fx.target or fx.caster
 		fx:aura({ target = on, color = GOLD, edge = WHITE, fill = 0.72, line = 0 })
 		fx:flat("glow", { on = on, face = true, size = 9, color = GOLD, glow = 0.8, alpha = 0.6 })
-		fx:stream("flame", {
-			on = on,
-			rate = 9,
-			area = 1.1,
-			height = 4,
-			scale = 0.55,
-			dir = UP,
-			spread = 12,
-			speed = { 6, 12 },
-			color = GOLD,
-		})
+		-- White heat burns blue at the edge.
+		fx:card("flame", { on = on, offset = UP * -3, stand = true, size = 9, tall = 12, ink = "blue", back = 2 })
+		coat(fx, on, 9)
 		fx:stream("ember", { on = on, rate = 12, area = 1.8, height = 4, dir = UP, spread = 15, color = WHITE })
 		fx:every(0.6, nil, function(i)
 			if not fx.alive then
@@ -851,15 +1009,15 @@ Fire["White Heat"] = {
 	end,
 	sear = function(fx)
 		fx:puff("star", { amount = 4, color = WHITE })
-		fx:puff("flame", { amount = 4, scale = 0.8 })
+		fx:card("burst", { size = 5, time = 0.3, turn = math.random(360) })
 	end,
 	step = function(fx)
 		local floor = Paint.ground(fx.at)
 		fx:flat("markScorch", { at = floor + UP * 0.07, size = 2.6, color = GOLD, glow = 2.2, fadeOut = 0.8 })
-		fx:stream("fire", { rate = 9, area = 1, scale = 0.7, offset = CFrame.new(0, 0.5, 0) })
+		flame(fx, floor, 3.4)
 	end,
 	spent = function(fx)
-		fx:puff("smoke", { amount = 8, color = ASH, area = 1.4 })
+		fx:puff("cloud", { amount = 8, color = ASH, area = 1.4 })
 		fx:aura({ target = fx.target, time = 0.8, color = COAL, edge = SILVER, fill = 0.5, line = 0.5 })
 		fx:sound("breath", { volume = 0.5, pitch = 0.8 })
 	end,
@@ -879,7 +1037,7 @@ Fire["Kiln of the Sky"] = {
 	rise = function(fx)
 		local from = Paint.where(fx.data.from) or fx.at
 		local bend = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 16
-		fx:puff("flame", { at = from, amount = 6 })
+		fx:card("flame", { at = from, aim = UP, size = 5, tall = 11, time = 0.5, move = UP * 16 })
 		fx:ribbon(function(k)
 			return from:Lerp(fx.at, k * k) + bend * math.sin(k * math.pi)
 		end, { time = 0.75, width = 2.2, life = 0.4, strip = "flame", puff = "ember" })
@@ -940,7 +1098,36 @@ Fire["Kiln of the Sky"] = {
 				})
 			end)
 		end
+		dusk(fx, fx.time + 1.2, 0.5)
+		for i = 1, 7 do
+			local out = round(i, 7, r * 1.1)
+			fx:card("smoke", {
+				at = sky + out + UP * 6,
+				ink = "soot",
+				size = r * 1.4,
+				time = fx.time + 0.8,
+				spin = 24,
+				turn = i * 50,
+				wait = 0.05 * i,
+			})
+		end
+		-- The sun itself: it swells in the mouth, then falls the last stretch.
+		fx:card("burst", { at = sky, size = r * 1.6, time = fx.time, from = 0.1, glow = 1.7, spin = 50 })
+		for i = 1, 8 do
+			flame(fx, floor + round(i, 8, r), 3 + 2 * math.random(), fx.time * 0.8, 0.1 * i)
+		end
 		fx:after(fx.time - 0.2, function()
+			fx:card("flame", {
+				at = sky,
+				aim = UP,
+				size = r * 1.7,
+				tall = r * 3,
+				time = 0.26,
+				move = UP * -30,
+				from = 0.9,
+				glow = 1.7,
+				fps = 30,
+			})
 			fx:puff("glow", { at = sky, amount = 1, scale = r * 0.9, color = WHITE })
 		end)
 		fx:sound("rumble", { at = floor, volume = 0.45 })
@@ -948,8 +1135,7 @@ Fire["Kiln of the Sky"] = {
 	pour = function(fx)
 		local floor, r = Paint.ground(fx.at), fx.radius
 		-- Molten colour comes down as one fat stream, then spreads.
-		fx:pillar({ at = floor, tall = 38, width = r * 1.1, time = 0.55, strip = "flame" })
-		fx:pillar({ at = floor, tall = 38, width = r * 0.5, time = 0.45, color = WHITE, strip = "energy" })
+		inferno(fx, floor, r * 1.3, 46, 0.9)
 		for i = 1, 4 do
 			local out = round(i, 4, r * 0.3)
 			fx:ribbon(function(k)
@@ -963,7 +1149,7 @@ Fire["Kiln of the Sky"] = {
 				local out = round(i, 9, 1)
 				tongue(fx, floor + out * r * 0.7, 9, out * 4, 2.6, 0.34)
 			end
-			fx:crater({ radius = r * 0.6, amount = 12, time = 2.6 })
+			fx:crater({ radius = r * 0.9, amount = 14, time = 3.4 })
 			fx:impact()
 			fx:shake(0.6, fx.at)
 		end)
@@ -988,6 +1174,12 @@ Fire["Kiln of the Sky"] = {
 local function ironRing(fx: Fx, at: Vector3, power: number)
 	local floor = Paint.ground(at)
 	fx:puff("glow", { at = at, amount = 1, scale = 1.8 * power, color = WHITE })
+	fx:card("burst", { at = at, size = 9 * power, time = 0.4, back = 1, glow = 1.6 })
+	fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = 17 * power, time = 0.38 })
+	fx:crater({ at = floor, radius = 4.5 * power, amount = 9, time = 2.4 })
+	for i = 1, 6 do
+		flame(fx, floor + round(i, 6, 4 * power), 3 + 2 * power * math.random(), 0.7, 0.08)
+	end
 	fx:flat("impactInk", {
 		at = at,
 		face = true,
@@ -1026,7 +1218,8 @@ end
 Fire["Anvil Drop"] = {
 	leap = function(fx)
 		fx:rush({ time = fx.time, ghosts = 2, width = 1.8, puff = "ember" })
-		fx:puff("dust", { at = Paint.ground(fx.at), amount = 6 })
+		coat(fx, fx.caster, 7.5, fx.time + 0.1)
+		fx:card("smoke", { at = Paint.ground(fx.at) + UP * 1.5, ink = "ash", size = 9, time = 0.6 })
 		fx:sound("leap", { volume = 0.6 })
 	end,
 	anvil = function(fx)
@@ -1048,6 +1241,8 @@ Fire["Anvil Drop"] = {
 	end,
 	crack = function(fx)
 		ironRing(fx, fx.at, 1.35)
+		inferno(fx, Paint.ground(fx.at), 7, 26, 0.5)
+		dusk(fx, 0.8)
 		fx:shatter({ amount = 14, size = 0.6, speed = 26, color = fx.c.main, material = M.Neon })
 		fx:flat("markCrack", { on = fx.target, face = true, size = 6, time = 0.5, color = WHITE, glow = 3 })
 		fx:impact()
@@ -1076,7 +1271,10 @@ Fire["Salamander's Bath"] = {
 			"markRipple",
 			{ at = floor + UP * 0.28, size = r * 1.9, color = GOLD, glow = 1.6, spin = 8, alpha = 0.35 }
 		)
-		fx:stream("fire", { rate = 9, area = r * 0.85, scale = 0.7, offset = CFrame.new(0, 0.5, 0) })
+		for i = 1, 11 do
+			flame(fx, floor + round(i, 11, r * 0.95), 3 + 2 * math.random(), nil, 0.03 * i)
+		end
+		fx:card("wave", { at = floor + UP * 0.4, dir = UP, size = r * 3, time = 0.5 })
 		fx:stream("mote", { rate = 12, area = r * 0.8, color = GOLD, offset = CFrame.new(0, 0.5, 0) })
 		-- Small tails break the surface and slip under again.
 		fx:every(0.45, nil, function(i)
@@ -1090,7 +1288,7 @@ Fire["Salamander's Bath"] = {
 					+ way * 4 * k
 					+ UP * (math.sin(k * math.pi) * 1.7 - 0.2)
 					+ way:Cross(UP) * math.sin(k * 9) * 0.5
-			end, { time = 0.55, width = 0.9, life = 0.28, strip = "flame", color = GOLD })
+			end, { time = 0.55, width = 1.8, life = 0.32, strip = "flame", color = GOLD })
 			if i % 2 == 0 then
 				fx:ring({
 					at = floor + UP * 0.35,
@@ -1114,7 +1312,7 @@ Fire["Salamander's Bath"] = {
 
 Fire["Phoenix Debt"] = {
 	cast = function(fx)
-		fx:puff("flame", { at = fx:hand(), amount = 5, scale = 0.7 })
+		fx:puff("boom", { at = fx:hand(), amount = 5, scale = 0.7 })
 		fx:sound("wing", { volume = 0.5 })
 	end,
 	feather = function(fx)
@@ -1170,7 +1368,26 @@ Fire["Phoenix Debt"] = {
 				end)
 			end
 		end
-		fx:pillar({ at = fx.at, tall = 30, width = 5, time = 0.6, color = GOLD, strip = "flame" })
+		inferno(fx, Paint.ground(fx.at), 8, 34, 0.8)
+		-- Two great wings of drawn fire.
+		for _, s in { -1, 1 } do
+			for i = 1, 4 do
+				local way = side * s * (0.5 + 0.25 * i) + UP * (1.25 - 0.32 * i)
+				fx:card("flame", {
+					at = at + way.Unit * 1.5,
+					aim = way,
+					size = 5.5,
+					tall = 15 - i * 1.4,
+					time = 0.9,
+					wait = 0.08 + 0.03 * i,
+					fps = 20,
+					glow = 1.6,
+					back = 0.5,
+				})
+			end
+		end
+		dusk(fx, 1.1)
+		fx:impact()
 		fx:aura({ target = on, time = 1, color = WHITE, edge = GOLD, fill = 0.35, line = 0 })
 		fx:flutter(
 			"feather",
@@ -1184,7 +1401,7 @@ Fire["Phoenix Debt"] = {
 		fx:sound("bell_low", { volume = 0.5 })
 	end,
 	fizzle = function(fx)
-		fx:puff("smoke", { at = fx:hand(), amount = 4, scale = 0.5, color = ASH })
+		fx:puff("cloud", { at = fx:hand(), amount = 4, scale = 0.5, color = ASH })
 		fx:sound("denied", { volume = 0.5 })
 	end,
 	warm = warm,
@@ -1194,15 +1411,15 @@ Fire["Phoenix Debt"] = {
 
 Fire["Ash Double"] = {
 	flare = function(fx)
-		tongue(fx, fx.at, 8, Vector3.new(0.6, 0, 0.4), 2.6, 0.16)
+		inferno(fx, Paint.ground(fx.at), 4.5, 14, 0.3)
 		fx:ring({ at = fx.at + UP * 0.3, from = 3.5, to = 0.5, time = 0.18, color = GOLD, thick = 0.2 })
-		fx:puff("flame", { amount = 6 })
+		fx:puff("boom", { amount = 6 })
 	end,
 	ash = function(fx)
 		-- The outline stands a heartbeat, then blows away.
 		fx:ghost({ of = fx.caster, time = 1.5, color = ASH, alpha = 0.15, material = M.Slate, drift = UP * 0.5 })
 		fx:stream(
-			"smoke",
+			"cloud",
 			{ rate = 12, area = 1.4, height = 4, scale = 0.7, color = ASH, offset = CFrame.new(0, 2.5, 0) }
 		)
 		fx:flutter("shard", {
@@ -1220,6 +1437,7 @@ Fire["Ash Double"] = {
 			"ember",
 			{ rate = 9, area = 1, height = 4, speed = { 0.5, 3 }, offset = CFrame.new(0, 2.5, 0), color = fx.c.deep }
 		)
+		fx:card("smoke", { at = fx.at + UP * 2.5, ink = "ash", size = 8, time = 0.9, move = UP * 3 })
 		fx:sound("vanish", { volume = 0.5 })
 	end,
 	ashstep = function(fx)
@@ -1238,7 +1456,9 @@ Fire["Ash Double"] = {
 			rate = 90,
 		})
 		fx:after(0.08, function()
-			fx:puff("flame", { amount = 12, scale = 1.3 })
+			fx:card("burst", { size = 11, time = 0.42, glow = 1.6 })
+			fx:card("wave", { at = Paint.ground(fx.at) + UP * 0.4, dir = UP, size = 14, time = 0.36 })
+			coat(fx, fx.caster, 8, 0.5)
 			fx:spiral({
 				at = Paint.ground(fx.at),
 				from = 3,
@@ -1281,13 +1501,34 @@ Fire["Poi Storm"] = {
 				return at(os.clock() - born)
 			end, {
 				time = fx.time,
-				width = 2.1,
-				life = 0.34,
+				width = 3.4,
+				life = 0.4,
 				strip = "flame",
-				puff = "ember",
-				rate = 34,
+				puff = "blaze",
+				rate = 26,
 				color = if s < 0 then fx.c.main else GOLD,
 			})
+			-- The weight itself: a burning head.
+			local weight = fx:solid({
+				cf = CFrame.new(at(0)),
+				round = true,
+				size = Vector3.one * 1.3,
+				color = WHITE,
+				material = M.Neon,
+				time = fx.time,
+			})
+			if weight then
+				fx:each(fx.time, function()
+					if weight.Parent then
+						weight.CFrame = CFrame.new(at(os.clock() - born))
+					end
+					return nil
+				end)
+				fx:card(
+					"flame",
+					{ on = weight, trail = true, size = 4.6, tall = 7.5, time = fx.time, fps = 22, glow = 1.6 }
+				)
+			end
 			local arm = body:FindFirstChild(hand)
 			if arm and arm:IsA("BasePart") then
 				fx:beam(function()
@@ -1307,6 +1548,11 @@ Fire["Poi Storm"] = {
 				time = 0.22,
 				thick = 0.12,
 			})
+			local under = Paint.ground(Paint.where(body) or fx.at)
+			fx:card("wave", { at = under + UP * 0.35, dir = UP, size = wide.value * 2.6, time = 0.34, turn = i * 70 })
+			for step = 1, 4 do
+				tongue(fx, under + round(step, 4, wide.value, i * 0.5), 4.5, Vector3.zero, 1.6, 0.16)
+			end
 			fx:sound("fire_cast", { volume = 0.35, pitch = 1 + 0.05 * (i % 2) })
 			return nil
 		end)
@@ -1314,6 +1560,10 @@ Fire["Poi Storm"] = {
 	wider = function(fx)
 		fx:ring({ from = fx.radius * 0.5, to = fx.radius, time = 0.24, color = GOLD, thick = 0.4 })
 		fx:slash({ radius = fx.radius * 0.9, arc = 300, tilt = 6, width = 2.4, strip = "flame", color = GOLD })
+		fx:card(
+			"wave",
+			{ at = Paint.ground(fx.at) + UP * 0.5, dir = UP, size = fx.radius * 2.6, time = 0.42, glow = 1.6 }
+		)
 		fx:puff("ember", { amount = 16, area = 3 })
 		fx:sound("ready", { volume = 0.4 })
 	end,
@@ -1363,8 +1613,8 @@ Fire["Sleeping Vent"] = {
 	vent = function(fx)
 		local floor, r = Paint.ground(fx.at), fx.radius
 		blast(fx, 1)
-		fx:pillar({ at = floor, tall = 34, width = r * 0.95, time = 0.7, strip = "flame" })
-		fx:pillar({ at = floor, tall = 30, width = r * 0.4, time = 0.5, color = WHITE, strip = "energy" })
+		inferno(fx, floor, r * 1.5, 44, 1)
+		dusk(fx, 1.1)
 		for i = 1, 6 do
 			local out = round(i, 6, 1, 0.3)
 			fx:ribbon(function(k)
@@ -1449,6 +1699,18 @@ Fire["Nian's Bane"] = {
 				glow = 3,
 				turn = math.random(360),
 			})
+			fx:card(
+				"burst",
+				{ at = at, size = 5 + 3 * math.random(), time = 0.36, turn = math.random(360), glow = 1.6 }
+			)
+			fx:card("smoke", {
+				at = at + UP,
+				ink = if i % 2 == 0 then "soot" else "ash",
+				size = 4.5,
+				time = 0.8,
+				move = UP * 3,
+				wait = 0.12,
+			})
 			fx:puff("star", { at = at, amount = 5, color = GOLD, speed = { 8, 18 } })
 			return nil
 		end)
@@ -1457,7 +1719,7 @@ Fire["Nian's Bane"] = {
 			{ amount = 12, size = 0.45, speed = 11, up = 11, fall = 9, time = 1.6, color = RED, glow = 1 }
 		)
 		fx:ring({ from = 0.6, to = fx.radius, time = 0.2, color = RED, thick = 0.2 })
-		fx:puff("smoke", { amount = 3, scale = 0.6, color = ASH })
+		fx:puff("cloud", { amount = 3, scale = 0.6, color = ASH })
 		fx:shake(0.1, fx.at)
 		fx:sound("snap", { volume = 0.6 })
 	end,

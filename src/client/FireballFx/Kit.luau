@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Books = require(script.Parent.Parent.AbilityFx.Books)
+
 local Kit = {}
 
 -- Assets (the same ids as the old game) ---------------------------------------------------------------------------------
@@ -271,6 +273,7 @@ end
 
 export type Spec = {
 	texture: string,
+	book: { string }?, -- { name, ink } of a drawn sheet (AbilityFx/Books); `texture` is the fallback
 	size: { number }, -- studs at scale 1, over the particle's life
 	life: { number }, -- min, max seconds
 	speed: { number }, -- min, max studs per second
@@ -346,6 +349,16 @@ local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEm
 		emitter.FlipbookStartRandom = spec.flipbook == false
 	end
 	emitter.Color = colors(spec, color)
+	local book = if spec.book then Books.get(spec.book[1], spec.book[2]) else nil
+	if book then -- drawn in its own colours: no tint and no added light
+		emitter.TextureContent = Content.fromObject(book.image)
+		emitter.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		emitter.FlipbookMode = if book.loop then Enum.ParticleFlipbookMode.Loop else Enum.ParticleFlipbookMode.OneShot
+		emitter.FlipbookFramerate = NumberRange.new(18)
+		emitter.FlipbookStartRandom = book.loop
+		emitter.Color = ColorSequence.new(WHITE)
+		emitter.LightEmission, emitter.Brightness = 0, 1.2
+	end
 	emitter.Size = sequence(spec.size, scale)
 	emitter.Speed = NumberRange.new(spec.speed[1] * scale, spec.speed[2] * scale)
 	return emitter
