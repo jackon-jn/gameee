@@ -10,6 +10,7 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
+	{ name = "BossPhases.Telegraph", direction = "toAll", payload = { "Vector3", "number", "number" } }, -- position, radius, delay
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
@@ -135,7 +136,10 @@ Contract.SAVE = {
 -- count toward the chapters (Chapters.LIST). Chapter progress is derived from entries, never saved.
 Contract.HOOKS = {
 	chronicleLines = {
+		"bossPhase",
 		"chapter",
+		"dawnBreaks",
+		"delve",
 		"firstSteps",
 		"golemFell",
 		"golemSeen",
@@ -144,7 +148,9 @@ Contract.HOOKS = {
 		"inkRecovered",
 		"meadowEdge",
 		"meadowgate",
+		"nightFalls",
 		"seal",
+		"trapFell",
 		"wardenFell",
 		"way",
 		"zone",
