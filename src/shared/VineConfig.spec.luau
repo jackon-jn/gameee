@@ -43,19 +43,26 @@ return function()
 	assert(amplitude < math.rad(40), "default damping shrinks the swing")
 
 	-- A held key (forward, or back for a player facing the other way) pumps from rest to both stops, never past them;
-	-- a steady push that only tilted the swing would leave one side low.
+	-- a steady push that only tilted the swing would leave one side low. It turns at the stops: a swing still moving
+	-- fast when it meets one stops dead in a frame.
 	for _, m in { 1, -1 } do
 		local tp, op = 0, 0
 		local front, back = 0, 0
+		local jolt = 0
 		for _ = 1, 60 * 30 do
+			local before = op
 			tp, op = C.step(tp, op, 1 / 60, g, L, m)
 			front, back = math.max(front, tp), math.min(back, tp)
 			assert(math.abs(tp) <= C.MAX_ANGLE + 1e-9, "pumping stops at MAX_ANGLE")
+			if math.abs(tp) >= C.MAX_ANGLE - 1e-9 then
+				jolt = math.max(jolt, math.abs(before) * L)
+			end
 		end
 		assert(
-			near(front, C.MAX_ANGLE, 1e-6) and near(back, -C.MAX_ANGLE, 1e-6),
+			near(front, C.MAX_ANGLE, 0.03) and near(back, -C.MAX_ANGLE, 0.03),
 			`a held pump ({m}) reaches both stops`
 		)
+		assert(jolt < 10, `a held pump ({m}) turns at the stops (met one at {math.round(jolt)} studs/s)`)
 	end
 	local ts, os2 = C.step(C.MAX_ANGLE, 5, 1 / 60, g, L, 1)
 	assert(ts <= C.MAX_ANGLE and os2 <= 0, "at the stop the outward speed is lost")

@@ -27,6 +27,8 @@ local VineConfig = {
 	LENGTH_MAX = 60,
 	LENGTH_DEFAULT = 24,
 	TELEPORT_JUMP = 20, -- studs moved in one step that ends the swing
+	BODY_RADIUS = 2, -- studs: the sphere round the root that a swing pushes off solid things with
+	BOUNCE = 0.3, -- the share of the swing speed kept, reversed, on pushing off
 	SERVER_SLACK = 15, -- studs the server accepts beyond Length + HANG
 	MAX_SUBSTEP = 1 / 120,
 	ARM_RAISE = 2.8, -- radians the R6 shoulders lift the arms
@@ -41,7 +43,8 @@ end
 
 -- One frame of the pendulum, in substeps of at most MAX_SUBSTEP (symplectic Euler, so no energy drift). `m` is the
 -- input along the swing in [-1, 1]: any input pumps the way the swing already moves, so a held key or stick grows it
--- whichever way the player faces (a steady push would only tilt it); from rest it starts the way the input points.
+-- whichever way the player faces (a steady push would only tilt it); from rest it starts the way the input points. The
+-- pump stops once the swing has the energy to reach MAX_ANGLE, so it slows to a turn there instead of hitting the stop.
 -- Returns the new theta and omega.
 function VineConfig.step(
 	theta: number,
@@ -56,9 +59,12 @@ function VineConfig.step(
 	local damp = damping or C.DAMPING
 	local n = math.max(1, math.ceil(dt / C.MAX_SUBSTEP - 1e-9))
 	local h = dt / n
+	local pull = gravity / length
+	local full = pull * (1 - math.cos(C.MAX_ANGLE))
 	for _ = 1, n do
-		local push = if math.abs(omega) > 0.05 then math.sign(omega) * math.abs(m) else m
-		omega += (-(gravity / length) * math.sin(theta) - damp * omega + C.PUMP * push) * h
+		local energy = 0.5 * omega * omega + pull * (1 - math.cos(theta))
+		local push = if energy >= full then 0 elseif math.abs(omega) > 0.05 then math.sign(omega) * math.abs(m) else m
+		omega += (-pull * math.sin(theta) - damp * omega + C.PUMP * push) * h
 		theta += omega * h
 		if theta > C.MAX_ANGLE then
 			theta, omega = C.MAX_ANGLE, math.min(omega, 0)

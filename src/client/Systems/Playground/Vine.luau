@@ -37,6 +37,10 @@ local carry: { velocity: Vector3, untilTime: number, lastJump: number }? = nil
 
 -- The local swing, or nil.
 local swing: { vine: Vine, theta: number, omega: number, stop: (Vector3?) -> () }? = nil
+-- What a swinger can push off: anything solid but their own character.
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Exclude
+solid.RespectCanCollide = true
 
 local function localParts(): (BasePart?, Humanoid?)
 	local character = player.Character
@@ -131,6 +135,7 @@ local function startSwing(vine: Vine, root: BasePart, humanoid: Humanoid)
 	swing = state
 
 	humanoid.PlatformStand = true
+	solid.FilterDescendantsInstances = { humanoid.Parent :: Instance }
 	Sounds.play("Whoosh", root)
 	Net.fireServer("Playground.Vine", anchor)
 
@@ -147,12 +152,20 @@ local function startSwing(vine: Vine, root: BasePart, humanoid: Humanoid)
 			end
 			dt = math.min(dt, 0.1)
 			local m = humanoid.MoveDirection:Dot(look)
-			state.theta, state.omega = C.step(state.theta, state.omega, dt, workspace.Gravity, vine.length, m)
+			local lastTheta, lastOmega = state.theta, state.omega
+			state.theta, state.omega = C.step(lastTheta, lastOmega, dt, workspace.Gravity, vine.length, m)
 			local target = anchor.Position + C.offset(state.theta, vine.length, look)
 			elapsed += dt
 			local position = if elapsed < C.CATCH_BLEND
 				then startPosition:Lerp(target, elapsed / C.CATCH_BLEND)
 				else target
+			-- The swing places the root itself, so nothing solid stops it: a swinger who meets a wall, a trunk or the
+			-- ground pushes off it and swings back instead of passing through.
+			local move = position - lastPlaced
+			if move.Magnitude > 0.01 and workspace:Spherecast(lastPlaced, C.BODY_RADIUS, move, solid) then
+				state.theta, state.omega = lastTheta, -lastOmega * C.BOUNCE
+				position = lastPlaced
+			end
 			lastPlaced = position
 			root.CFrame = CFrame.lookAt(position, position + facing)
 			root.AssemblyLinearVelocity = C.swingVelocity(state.theta, state.omega, vine.length, look)

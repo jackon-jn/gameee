@@ -15,6 +15,8 @@ local FIRE = Color3.fromRGB(255, 170, 90)
 local LEAF_STEP = 3 -- studs between leaves on a swing vine
 local IVY_STEP = 2.5 -- studs between ivy leaves on a climb vine
 local TREE_TRUNK = Vector2.new(2356, 2032) -- the World Tree trunk's centre (LandmarkGreybox WorldTreeGreybox kit)
+-- The kit's meshes come untextured, one mesh per Kenney material, named <Prop>_<Material>: each takes this look.
+local PROP_LOOKS = { Stone = "DarkAshlar", Timber = "Timber", Metal = "Iron" }
 
 type Frame = { at: (along: number, off: number, y: number) -> Vector3, along: Vector3, across: Vector3 }
 
@@ -72,6 +74,10 @@ return function(Kit: any): string
 			return false
 		end
 		local copy = template:Clone()
+		local link = copy:FindFirstChildWhichIsA("PackageLink", true)
+		if link then
+			link:Destroy()
+		end
 		local model: Model
 		if copy:IsA("Model") then
 			model = copy
@@ -88,6 +94,10 @@ return function(Kit: any): string
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
+				local look = PROP_LOOKS[d.Name:match("_(%a+)$") or ""]
+				if look then
+					Kit.apply(d, look)
+				end
 			end
 		end
 		model.Parent = parent
@@ -162,9 +172,14 @@ return function(Kit: any): string
 		table.insert(out, `{id} climb {h}`)
 	end
 
-	local function tower(parent: Instance, base: Vector3, top: number, toward: Vector3): Vector3
+	local function tower(parent: Instance, base: Vector3, top: number, toward: Vector3, reach: number): Vector3
 		local model = Kit.model(parent, "RuinedTower")
-		local g = math.min(ground(base + Vector3.new(4, 0, 4)), ground(base - Vector3.new(4, 0, 4)))
+		local g = math.huge
+		for _, x in { -6.5, 6.5 } do
+			for _, z in { -6.5, 6.5 } do
+				g = math.min(g, ground(base + Vector3.new(x, 0, z)))
+			end
+		end
 		local cf = CFrame.lookAt(Vector3.new(base.X, g - 2, base.Z), Vector3.new(base.X, g - 2, base.Z) + toward)
 		if not prop(model, "RuinedTower", cf, top - g + 2) then
 			local h = top - g + 2
@@ -185,19 +200,27 @@ return function(Kit: any): string
 			end
 		end
 		-- the beam the rope line is tied to, out over the drop
-		local tie = Vector3.new(base.X, top - 1, base.Z) + toward * 7
+		local tie = Vector3.new(base.X, top - 1, base.Z) + toward * reach
 		rod(model, "Beam", Vector3.new(base.X, top - 1, base.Z) - toward * 3, tie, 1.6, "Timber")
 		return tie
 	end
 
-	local function windColumn(parent: Instance, f: Frame, s: number, off: number, top: number)
+	-- A wind column `width` across from the lowest floor under it up to `top`: it stands at the foot of a rim wall
+	-- and tops out above the rim, so a faller who rides it out lands on the rim.
+	local function windColumn(parent: Instance, f: Frame, s: number, off: number, top: number, width: number)
 		local surface = ground(f.at(s, off, 0))
-		local size = Vector3.new(16, top - surface + 8, 16)
-		local centre = f.at(s, off, (top + surface - 8) / 2)
+		local floor = surface
+		for _, ds in { -width / 2, width / 2 } do
+			for _, doff in { -width / 2, width / 2 } do
+				floor = math.min(floor, ground(f.at(s + ds, off + doff, 0)))
+			end
+		end
+		local size = Vector3.new(width, top - floor + 8, width)
+		local centre = f.at(s, off, (top + floor - 8) / 2)
 		local wind = Kit.part(parent, "WindColumn", size, CFrame.lookAt(centre, centre + f.across), "Glass", false)
 		wind.Transparency = 1
 		Kit.tag(wind, "Updraft", { Power = 60 })
-		local ring = Kit.column(parent, "WindRing", f.at(s, off, surface), 0.4, 15, "Glass", false)
+		local ring = Kit.column(parent, "WindRing", f.at(s, off, surface), 0.4, width - 1, "Glass", false)
 		ring.Color = Color3.fromRGB(180, 240, 255)
 		Kit.tag(ring, "Pulse", { PulseLow = 0.3, PulseHigh = 0.8, PulsePeriod = 2 })
 	end
@@ -232,8 +255,9 @@ return function(Kit: any): string
 		local site = Kit.model(root, "MistfallCrossing")
 		local f = frame(Vector2.new(1650, 1155), Vector2.new(0.986, -0.164), Vector2.new(0.164, 0.986))
 		local ropeTop = 106
-		local hubTie = tower(site, f.at(0, -58, 0), ropeTop, f.across)
-		local farTie = tower(site, f.at(0, 58, 0), ropeTop, -f.across)
+		-- the towers stand beside the swing line, their beams out over it: a swing or a throw to a rim meets no tower
+		local hubTie = tower(site, f.at(-12, -58, 0), ropeTop, f.along, 12)
+		local farTie = tower(site, f.at(-12, 58, 0), ropeTop, f.along, 12)
 		local anchors = { f.at(0, -34, 100), f.at(0, 0, 98), f.at(0, 34, 100) }
 		local line = { hubTie, anchors[1], anchors[2], anchors[3], farTie }
 		for i = 1, #line - 1 do
@@ -265,7 +289,7 @@ return function(Kit: any): string
 				)
 			end
 		end
-		windColumn(site, f, -24, -27, 80)
+		windColumn(site, f, -16, -31, 80, 24)
 
 		-- Mistfall Hollow: a ledge in the Sylvana wall below an overhang, reached by a climb vine from the water
 		local spot = W.VINE_SPOTS.MistfallHollow
