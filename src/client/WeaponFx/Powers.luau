@@ -16,6 +16,7 @@ local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local Feel = require(script.Parent.Parent.Feel)
 local Beasts = require(script.Parent.Beasts)
 local Cinema = require(script.Parent.Cinema)
+local Shows = require(script.Parent.Shows)
 local Skins = require(script.Parent.Skins)
 local Spirits = require(script.Parent.Spirits)
 local Strokes = require(script.Parent.Strokes)
@@ -140,7 +141,7 @@ function Powers.dart(id: string, from: Vector3, dir: Vector3, length: number, sp
 end
 
 -- Bats, moths and sun crows leave the blade one by one, curve out and dive through the foe.
-local DIVE: { [string]: number } = { xibalba = 6, butterfly = 5, houyi = 6, kama = 5, stymph = 5, vasilisa = 4 } -- wingspan
+local DIVE: { [string]: number } = { xibalba = 6, butterfly = 5, houyi = 6, kama = 5, stymph = 5 } -- wingspan
 local function dive(id: string, from: Vector3, at: Vector3, index: number)
 	local way = at - from
 	local side = way:Cross(Vector3.yAxis)
@@ -674,8 +675,13 @@ end
 -- where it lands, b.Y = which one) or "Link" (from a to b).
 function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Vector3, scale: number)
 	local data = WeaponPowers.DATA[id]
+	local own = Shows.OF[id]
 	if not data then
 		return
+	elseif own then
+		if own[kind] then
+			own[kind](id, a, b, scale)
+		end
 	elseif kind == "Bolt" then
 		local root = caster:FindFirstChild("HumanoidRootPart")
 		bolt(id, if root and root:IsA("BasePart") then root.Position else a + Vector3.new(0, 20, 0), a, b.Y, scale)

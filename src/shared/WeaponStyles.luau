@@ -5,7 +5,7 @@
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
 local WeaponStyles = {}
 
-export type Pattern = "flame" | "bolt" | "wave" | "wind" | "moon" | "shard" | "thread" | "rainbow"
+export type Pattern = "flame" | "bolt" | "wave" | "wind" | "moon" | "shard" | "thread" | "rainbow" | "steel"
 export type Style = {
 	name: string,
 	kind: string, -- weapon type, a key of Shared.StyleClips
@@ -347,7 +347,7 @@ WeaponStyles.DATA = {
 		"moon"
 	),
 	-- the third tree: Dojigiri
-	dyrnwyn = row("Dyrnwyn", "Sword", "level back over", 4.2, 1, rgb(0.4, 0.72, 1), rgb(0.1, 0.15, 0.7), "flame"),
+	dyrnwyn = row("Copper Sword", "Sword", "level back over", 4.2, 1, rgb(1, 0.78, 0.55), rgb(0.5, 0.22, 0.1), "steel"),
 	stymph = row("Stymphalian Bow", "Bow", "shot quick twin", 3, 2, rgb(1, 0.72, 0.3), rgb(0.45, 0.2, 0.05), "shard"),
 	serket = row(
 		"Serket's Stings",
@@ -359,16 +359,7 @@ WeaponStyles.DATA = {
 		rgb(0.2, 0.04, 0.4),
 		"shard"
 	),
-	yuki = row(
-		"Yuki-onna's Breath",
-		"Katana",
-		"draw swallow men",
-		4.9,
-		3,
-		rgb(0.55, 0.88, 1),
-		rgb(0.15, 0.35, 0.8),
-		"shard"
-	),
+	yuki = row("Steel Katana", "Katana", "draw swallow men", 4.9, 3, rgb(0.86, 0.93, 1), rgb(0.24, 0.32, 0.5), "steel"),
 	vasilisa = row(
 		"Vasilisa's Lantern",
 		"Staff",
@@ -380,7 +371,7 @@ WeaponStyles.DATA = {
 		"flame"
 	),
 	noon = row(
-		"Lady Midday",
+		"Midday Scythe",
 		"Scythe",
 		"reapBack reap hook reapBack harvest",
 		4.3,

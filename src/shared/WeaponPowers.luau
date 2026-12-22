@@ -22,19 +22,35 @@ export type Passive = {
 }
 
 export type Burst = {
-	kind: string, -- "ring" | "wave" | "rain" | "chain" | "pull" | "cuts"
+	-- "ring" | "wave" | "rain" | "chain" | "pull" | "cuts", and for the remade weapons: "line" (all along a line at once),
+	-- "hunt" (one strike after another, the same foe again if it is alone), "fall" (on the nearest foe), "back" (out and
+	-- back again)
+	kind: string,
 	name: string,
 	text: string,
 	every: number,
-	power: number, -- for each target struck (rain and chain: for each strike)
-	radius: number, -- wave: length
-	width: number?, -- wave
-	count: number?, -- rain and chain
+	power: number, -- for each target struck (rain, chain and hunt: for each strike; back: each way)
+	radius: number, -- wave, line and back: length
+	width: number?, -- wave, line and back
+	count: number?, -- rain, chain and hunt
 	heal: number?, -- share of your health given back
-	land: number?, -- cuts: seconds until the last blow comes down
+	land: number?, -- cuts, line and fall: seconds until the blow comes down
 }
 
 export type Powers = { passives: { Passive }, burst: Burst }
+
+WeaponPowers.HUNT_TIME = 0.3 -- seconds the flame of a hunt flies from one foe to the next
+WeaponPowers.BACK_TIME = 0.42 -- seconds the pages fly out; the way back takes as long
+
+-- The one idea each remade weapon is built on. No two may share one (spec), so no two feel alike.
+WeaponPowers.IDEA = {
+	doji = "demon head bites", -- the only one that turns the world dark
+	dyrnwyn = "heavy chop",
+	yuki = "late line",
+	vasilisa = "hunting flame",
+	noon = "column of light",
+	baize = "returning pages",
+} :: { [string]: string }
 
 WeaponPowers.KINDS = {
 	dot = true,
@@ -279,13 +295,13 @@ WeaponPowers.DATA = {
 	baize = {
 		passives = { mark("Named Spirit", 7, 0.05), slow("Known Weakness", 0.3, 2) },
 		burst = burst(
-			9,
-			"rain",
-			"Nine Eyes Open",
-			0.35,
-			20,
-			"Nine eyes look down, and light falls where they look",
-			{ count = 9 }
+			8,
+			"back",
+			"Loose Pages",
+			0.85,
+			22,
+			"The pages fly out as blades, then cut again on the way back",
+			{ width = 14 }
 		),
 	},
 	scylla = {
@@ -332,16 +348,8 @@ WeaponPowers.DATA = {
 		),
 	},
 	dyrnwyn = {
-		passives = { dot("Worthy Hand", "Burn", 0.25, 2) },
-		burst = burst(
-			8,
-			"wave",
-			"Hilt to Point",
-			0.8,
-			24,
-			"Fire runs out along the ground from the point of the sword",
-			{ width = 6 }
-		),
+		passives = { crit("Honest Edge", 0.15, 0.5) },
+		burst = burst(8, "wave", "Full Weight", 1.1, 11, "One heavy cut with the whole arm behind it", { width = 8 }),
 	},
 	stymph = {
 		passives = { mark("Bronze Feather", 5, 0.05) },
@@ -360,24 +368,40 @@ WeaponPowers.DATA = {
 		burst = burst(10, "ring", "Breath Withheld", 1, 9, "The scorpion turns once and its tail comes round"),
 	},
 	yuki = {
-		passives = { slow("Cold Breath", 0.3, 2) },
+		passives = { crit("Still Water", 0.2, 0.6) },
 		burst = burst(
 			7,
-			"wave",
-			"One Breath",
-			1,
-			24,
-			"The snow woman breathes, and frost runs over the ground",
-			{ width = 8 }
+			"line",
+			"Single Draw",
+			1.2,
+			20,
+			"The blade is drawn once, and the cut opens a moment later",
+			{ width = 6, land = 0.4 }
 		),
 	},
 	vasilisa = {
 		passives = { dot("Burning Eyes", "Burn", 0.35, 3) },
-		burst = burst(8, "chain", "Fence of Skulls", 0.65, 18, "Lantern skulls fly from foe to foe", { count = 4 }),
+		burst = burst(
+			8,
+			"hunt",
+			"The Fire Goes Looking",
+			0.4,
+			22,
+			"The flame leaves the lantern and hunts foes by itself",
+			{ count = 5 }
+		),
 	},
 	noon = {
 		passives = { crit("Highest Sun", 0.15, 0.7), slow("Heatstroke", 0.3, 2) },
-		burst = burst(8, "ring", "Wrong Answer", 1.3, 12, "The whole field is cut at noon"),
+		burst = burst(
+			8,
+			"fall",
+			"Stroke of Noon",
+			1.7,
+			9,
+			"The light of midday falls on a foe in one burning column",
+			{ land = 0.55 }
+		),
 	},
 	sedna = {
 		passives = { slow("Drowning Cold", 0.35, 2), ward("Seal Skin", 0.15) },

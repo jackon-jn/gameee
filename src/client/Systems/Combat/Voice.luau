@@ -67,6 +67,7 @@ local ELEMENT: { [string]: Element } = {
 	shard = { swing = "sparkle", hit = "sparkle", burst = "sparkle" },
 	thread = { swing = "sparkle", hit = "glow", burst = "shine_pass" },
 	rainbow = { swing = "glow", hit = "sparkle", burst = "gong" },
+	steel = { swing = "whoosh_light", hit = "blade_hit", burst = "blade_heavy" },
 }
 local LOUD = { 0.25, 0.4, 0.55, 0.75 } -- the element, by tier band
 local CUTS_BREAK = 0.9 -- seconds until the hanging cuts of its power break (server: CUTS_BREAK)
@@ -152,9 +153,62 @@ function Voice.hit(id: string, at: Vector3, heavy: boolean)
 	end
 end
 
+-- The powers of the remade weapons (Client.WeaponFx.Shows), by kind of Combat.Cast. Times match what is seen.
+local POWER: { [string]: { [string]: (Vector3) -> () } } = {
+	dyrnwyn = {
+		Burst = function(at)
+			Kit.play("blade_heavy", at, { volume = 0.9, pitch = 0.85 })
+			task.delay(0.1, Kit.play, "heavy_hit", at, { volume = 0.9, pitch = 0.8 })
+		end,
+	},
+	yuki = {
+		Burst = function(at)
+			Kit.play("thin_swish", at, { volume = 1, pitch = 1.25 })
+			local land = WeaponPowers.DATA.yuki.burst.land or 0
+			task.delay(land, Kit.play, "sword_swish", at, { volume = 0.9, pitch = 0.8 })
+			task.delay(land, Kit.play, "blade_hit", at, { volume = 0.8, pitch = 0.9 })
+		end,
+	},
+	vasilisa = {
+		Burst = function(at)
+			Kit.play("fire_ignite", at, { volume = 0.8, pitch = 1.1 })
+		end,
+		Link = function(at)
+			Kit.play("whoosh_light", at, { volume = 0.5, pitch = 1.2 })
+			task.delay(WeaponPowers.HUNT_TIME, Kit.play, "fire_explosion_small", at, { volume = 0.6, pitch = 1.2 })
+		end,
+	},
+	noon = {
+		Bolt = function(at)
+			local land = WeaponPowers.DATA.noon.burst.land or 0
+			Kit.play("glow", at, { volume = 0.7, pitch = 1.3 })
+			task.delay(land, Kit.play, "bass_boom", at, { volume = 0.9, pitch = 0.8 })
+			task.delay(land, Kit.play, "fire_sheet", at, { volume = 0.9, pitch = 1 })
+		end,
+	},
+	baize = {
+		Burst = function(at)
+			local time = WeaponPowers.BACK_TIME
+			for i = 0, 3 do
+				task.delay(0.05 * i, Kit.play, "page", at, { volume = 0.7, pitch = 1 + 0.1 * i })
+			end
+			Kit.play("whoosh_light", at, { volume = 0.7, pitch = 1.1 })
+			task.delay(time, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.9 })
+			task.delay(time * 2 - 0.05, Kit.play, "page", at, { volume = 0.9, pitch = 0.85 })
+		end,
+	},
+}
+
 -- A power going off ("Burst"), or one of its strikes ("Bolt", "Link").
 function Voice.power(id: string, kind: string, at: Vector3)
 	local _, element, band = voiceOf(id)
+	local own = POWER[id]
+	if own then
+		if own[kind] then
+			own[kind](at)
+		end
+		return
+	end
 	if kind ~= "Burst" then
 		Kit.play(element.hit, at, { volume = 0.35 + band * 0.08, pitch = 1.15 })
 		return

@@ -11,9 +11,13 @@ local WeaponModels = require(script.Parent.Parent.WeaponModels)
 local Spirits = {}
 
 -- Models face +Z. `lower` is a jaw that turns about `hinge` (studs at scale 1).
-type Spirit = { upper: string, lower: string, hinge: Vector3 }
+type Spirit = { upper: string, lower: string?, hinge: Vector3? }
 Spirits.OF = {
 	doji = { upper = "oni_skull", lower = "oni_jaw", hinge = Vector3.new(0, -0.28, -0.02) }, -- Shuten-doji's head
+} :: { [string]: Spirit }
+-- Loose things a weapon throws: loaded the same way, but plain matter and no creature.
+Spirits.THROWN = {
+	baize = { upper = "page" },
 } :: { [string]: Spirit }
 
 local KEPT = 30 -- seconds the models stay loaded after the weapon was last in hand
@@ -33,6 +37,21 @@ local FLAME: Kit.Spec = {
 	alpha = { 0.6, 0.15, 1 },
 	flipbook = false,
 }
+local ASH: Kit.Spec = { -- what is left of it, blown apart: many small soft puffs
+	texture = Kit.T.smoke,
+	size = { 1.4, 2.6, 3.4 },
+	life = { 0.3, 0.7 },
+	speed = { 6, 20 },
+	spread = 180,
+	drag = 4,
+	accel = Vector3.new(0, 8, 0),
+	rot = { 0, 360 },
+	rotSpeed = { -60, 60 },
+	emission = 0.6,
+	brightness = 1.8,
+	shades = { 0.1, -0.2, -0.6 },
+	alpha = { 0.35, 0.65, 1 },
+}
 local SPARK: Kit.Spec = {
 	texture = Kit.T.dot,
 	size = { 0.35, 0.22, 0 },
@@ -45,13 +64,13 @@ local SPARK: Kit.Spec = {
 	brightness = 5,
 }
 
-type Rig = { folder: Folder, upper: Model, lower: Model }
+type Rig = { folder: Folder, upper: Model, lower: Model? }
 local rigs: { [string]: Rig } = {}
 local making: { [string]: boolean } = {}
 local used: { [string]: number } = {}
 
 local function make(id: string, spirit: Spirit)
-	if not (WeaponModels.load(spirit.upper) and WeaponModels.load(spirit.lower)) then
+	if not WeaponModels.load(spirit.upper) or (spirit.lower and not WeaponModels.load(spirit.lower)) then
 		return -- not allowed here: the power goes on without its spirit
 	end
 	-- a copy that stays in the game keeps WeaponModels from forgetting the meshes
@@ -62,8 +81,8 @@ local function make(id: string, spirit: Spirit)
 	root.Parent = folder
 	folder.Parent = ReplicatedStorage
 	local upper = WeaponModels.attach(spirit.upper, root, CFrame.new(), folder)
-	local lower = WeaponModels.attach(spirit.lower, root, CFrame.new(), folder)
-	if not (upper and lower) then
+	local lower = if spirit.lower then WeaponModels.attach(spirit.lower, root, CFrame.new(), folder) else nil
+	if not upper or (spirit.lower and not lower) then
 		folder:Destroy()
 		return
 	end
@@ -77,7 +96,7 @@ end
 
 -- Loads the spirit of weapon `id`, if it has one.
 function Spirits.prepare(id: string)
-	local spirit = Spirits.OF[id]
+	local spirit = Spirits.OF[id] or Spirits.THROWN[id]
 	if not spirit then
 		return
 	end
@@ -93,6 +112,29 @@ function Spirits.prepare(id: string)
 		end
 		making[id] = nil
 	end)
+end
+
+-- A copy of what weapon `id` throws, `size` times its own size, for the caller to move (PivotTo) and destroy.
+function Spirits.copy(id: string, size: number): Model?
+	local rig = rigs[id]
+	if not rig then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "Thrown"
+	model.WorldPivot = CFrame.new()
+	for _, child in rig.upper:GetChildren() do
+		if child:IsA("MeshPart") then
+			local part = child:Clone()
+			part:ClearAllChildren()
+			part.Anchored = true
+			part.Size *= size
+			part.CFrame = CFrame.new()
+			part.Parent = model
+		end
+	end
+	model.Parent = Kit.folder()
+	return model
 end
 
 type Piece = { part: MeshPart, size: Vector3, jaw: boolean }
@@ -119,7 +161,8 @@ function Spirits.bite(
 	local spirit = Spirits.OF[id]
 	task.delay(land - RISE, function()
 		local rig = rigs[id]
-		if not (spirit and rig) then
+		local hinge = spirit and spirit.hinge
+		if not (hinge and rig and rig.lower) then
 			return
 		end
 		local model = Instance.new("Model")
@@ -173,9 +216,7 @@ function Spirits.bite(
 			head = CFrame.lookAt(at, at + look) * CFrame.Angles(math.rad(pitch), 0, 0)
 			local open = 46 * smooth((t - 0.12) / 0.4) * (1 - smooth((fall - 0.55) / 0.45))
 			local s = size * (0.35 + 0.65 * rise) * (1 + over * 0.18)
-			local jaw = CFrame.new(spirit.hinge * s)
-				* CFrame.Angles(math.rad(open), 0, 0)
-				* CFrame.new(-spirit.hinge * s)
+			local jaw = CFrame.new(hinge * s) * CFrame.Angles(math.rad(open), 0, 0) * CFrame.new(-hinge * s)
 			for _, piece in pieces do
 				piece.part.Size = piece.size * s
 				piece.part.CFrame = if piece.jaw then head * jaw else head
@@ -193,7 +234,7 @@ function Spirits.bite(
 				end
 				for i = -1, 1 do
 					local spot = head * CFrame.new(i * s * 0.9, s * (0.7 - math.abs(i) * 0.4), 0)
-					Kit.burst(FLAME, spot, color, size / 2.6, math.ceil(12 * scale))
+					Kit.burst(ASH, spot, color, size / 4, math.ceil(14 * scale))
 					Kit.burst(SPARK, spot, color, 1, math.ceil(26 * scale))
 				end
 			end

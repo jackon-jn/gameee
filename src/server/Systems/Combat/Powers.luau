@@ -247,6 +247,76 @@ function BURSTS.cuts(character, root, burst, hit)
 	end)
 end
 
+-- Everyone on a line ahead at once, a moment after the draw.
+function BURSTS.line(character, root, burst, hit)
+	local box = root.CFrame * CFrame.new(0, 0, -burst.radius / 2)
+	task.delay(burst.land or 0, function()
+		if root.Parent then
+			for _, target in Weapons.inBox(character, box, Vector3.new(burst.width or 6, 8, burst.radius), false) do
+				hit(target)
+			end
+		end
+	end)
+end
+
+-- A flame that goes for the nearest foe but the one it just burned; a foe that is alone is burned again and again.
+function BURSTS.hunt(character, root, burst, hit)
+	task.spawn(function()
+		local from, last = root.Position, nil :: Model?
+		for _ = 1, burst.count or 1 do
+			local best: Model?, nearest = nil, math.huge
+			for _, target in Weapons.inRadius(character, from, burst.radius, false) do
+				local distance = (target:GetPivot().Position - from).Magnitude + (if target == last then 1e3 else 0)
+				if distance < nearest then
+					best, nearest = target, distance
+				end
+			end
+			if not best then
+				return
+			end
+			local to = best:GetPivot().Position
+			Net.fireAll("Combat.Cast", character, "Link", from, to)
+			task.wait(WeaponPowers.HUNT_TIME)
+			if not (character.Parent and best.Parent) then
+				return
+			end
+			hit(best)
+			from, last = to, best
+		end
+	end)
+end
+
+local FALL_SEEK = 24 -- studs a falling power looks for a foe; with none it falls just ahead
+
+function BURSTS.fall(character, root, burst, hit)
+	local at, nearest = root.Position + root.CFrame.LookVector * 9, math.huge
+	for _, target in Weapons.inRadius(character, root.Position, FALL_SEEK, false) do
+		local place = target:GetPivot().Position
+		local distance = (place - root.Position).Magnitude
+		if distance < nearest then
+			at, nearest = place, distance
+		end
+	end
+	Net.fireAll("Combat.Cast", character, "Bolt", at, Vector3.yAxis)
+	task.delay(burst.land or 0, function()
+		if root.Parent then
+			ringAt(character, at, burst.radius, hit, 20)
+		end
+	end)
+end
+
+function BURSTS.back(character, root, burst, hit)
+	local start = root.CFrame
+	local size = Vector3.new(burst.width or 8, 8, burst.radius)
+	local time = WeaponPowers.BACK_TIME
+	for _, target in Weapons.inBox(character, start * CFrame.new(0, 0, -burst.radius / 2), size, false) do
+		local ahead = -start:PointToObjectSpace(target:GetPivot().Position).Z
+		local out = time * math.clamp(ahead / burst.radius, 0, 1)
+		task.delay(out, hit, target, start.LookVector, 10)
+		task.delay(2 * time - out, hit, target, -start.LookVector, 10)
+	end
+end
+
 -- One blow struck something: counts it on the weapon and, on the last of the count, sets the power off.
 function Powers.count(key: Instance, character: Model, weapon: string, strike: Strike)
 	local before = key:GetAttribute("Charge")

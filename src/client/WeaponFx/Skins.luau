@@ -42,7 +42,6 @@ Skins.OF = {
 	arash = { skin = "border", wide = 0.5, bright = true, last = "ring" }, -- mountains the arrow flew over
 	kama = { skin = "weasels", follow = true, wide = 0.55, last = "swarm" },
 	xingtian = { skin = "giant", follow = true, wide = 0.62, last = "quake" }, -- eyes on the breast, mouth at the navel
-	baize = { skin = "eyes", wide = 0.55, bright = true, last = "ring" },
 	scylla = { skin = "hounds", follow = true, wide = 0.58, last = "bite" },
 	dagda = { skin = "cauldron", wide = 0.62, last = "quake" }, -- one half dead, one half alive
 	gae = { skin = "barbs", follow = true, wide = 0.55, last = "ring" },
@@ -50,9 +49,6 @@ Skins.OF = {
 	pangu = { skin = "heaven", wide = 0.7, bright = true, last = "quake" }, -- stars above, mountains below, one seam
 	stymph = { skin = "quills", wide = 0.6, last = "dive" }, -- the bronze birds of the lake
 	serket = { skin = "scorpion", follow = true, wide = 0.72, last = "bite" },
-	yuki = { skin = "frost", wide = 0.6, last = "ring" }, -- the snow woman's breath
-	vasilisa = { skin = "skulls", follow = true, wide = 0.55, last = "swarm" },
-	noon = { skin = "wheat", wide = 0.62, last = "ring" }, -- the field at noon
 	sedna = { skin = "deep", follow = true, wide = 0.62, last = "dive" }, -- whales, and their tails
 	destinies = { skin = "signs", wide = 0.55, last = "ring" }, -- what is written on the tablet
 	hundred = { skin = "fists", follow = true, wide = 0.66, last = "quake" },

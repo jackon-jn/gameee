@@ -50,7 +50,7 @@ FIT = {
     "rabbit": (-1.4, 0.92), "kronos": (-0.9, 0.93), "durandal": (-1.4, 0.84), "omukade": (0.0, 0.85), "wukong": (-0.9, 0.88),
     "circe": (-0.7, 0.9), "skofnung": (-1.15, 0.9), "sibyl": (0.2, 0.55), "nue": (-1.25, 0.86), "sampo": (-1.4, 0.92),
     "nuada": (0.55, 0.92), "nuhoko": (-0.9, 0.92), "ammit": (-0.9, 0.93), "kunpeng": (-1.45, 0.84), "moye": (-0.8, 0.9),
-    "oni_skull": (0, 1), "oni_jaw": (0, 1), "oni": (0, 1),
+    "page": (0, 1), "oni_skull": (0, 1), "oni_jaw": (0, 1), "oni": (0, 1),
 }
 DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel", "catsith", "nemea", "nuada", "moye"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight

@@ -36,6 +36,7 @@ local BRUSH: { [string]: { lines: number, warp: number, gap: number } } = {
 	shard = { lines = 22, warp = 6, gap = 0.95 },
 	thread = { lines = 40, warp = 3, gap = 1 },
 	rainbow = { lines = 18, warp = 4, gap = 0.75 },
+	steel = { lines = 24, warp = 0.8, gap = 0.85 },
 }
 
 -- Paint --------------------------------------------------------------------------------------------------------------
