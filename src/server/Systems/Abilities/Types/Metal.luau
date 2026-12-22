@@ -235,7 +235,6 @@ Metal["Iron Ox"] = function(c)
 				look = "anchored",
 			})
 			local tripped: { [Model]: number } = {}
-			c.caster:SetAttribute("Braced", true)
 			c:link({
 				a = c.caster,
 				b = ox,
@@ -245,6 +244,7 @@ Metal["Iron Ox"] = function(c)
 				look = "chain",
 				onTick = function()
 					c:slow(c.caster, 0.75, 0.3)
+					c:brace(c.caster, 0.3)
 					local a, b = c.root.Position - UP, ox.at
 					local along = b - a
 					for _, target in c:enemies((a + b) / 2, along.Magnitude / 2 + 2) do
@@ -263,7 +263,6 @@ Metal["Iron Ox"] = function(c)
 					end
 				end,
 				onEnd = function()
-					c.caster:SetAttribute("Braced", nil)
 					c:stop(ox)
 				end,
 			})
@@ -591,7 +590,7 @@ Metal["Walking Bronze"] = function(c)
 				local way = (root.Position - c.root.Position) * FLAT
 				local body = World.living(c.caster)
 				if body and way.Magnitude > 0.1 and c.root.CFrame.LookVector:Dot(way.Unit) < -0.5 then
-					body:TakeDamage(math.min(damage, body.Health - 1))
+					body:TakeDamage(math.clamp(body.Health - 1, 0, damage))
 					c:tell("leak", { target = c.caster })
 				end
 			end

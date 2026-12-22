@@ -505,6 +505,9 @@ Shadow["Under My Coat"] = function(c)
 			end
 			guard.stop()
 			c:reveal(friend)
+			if not own then
+				c:unsilence(friend)
+			end
 			c:tell("unfold", { target = friend })
 		end,
 	})

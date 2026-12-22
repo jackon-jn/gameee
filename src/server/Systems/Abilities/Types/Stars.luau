@@ -456,13 +456,13 @@ end
 -- 10 Nothing moves the pole star, until it moves itself.
 Stars["Fixed Star"] = function(c)
 	local place = c.root.Position
-	c.caster:SetAttribute("Braced", true)
 	local own = c:buff({
 		time = 6,
 		armour = 0.55,
 		look = "pole",
-		onEnd = function()
-			c.caster:SetAttribute("Braced", nil)
+		every = 0.2,
+		onTick = function()
+			c:brace(c.caster, 0.3)
 		end,
 	})
 	c:zone({

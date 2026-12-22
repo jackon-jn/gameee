@@ -261,10 +261,15 @@ function World.find(tag: string?, at: Vector3?, radius: number?, owner: Model?):
 end
 
 -- Clears what a caster left behind (respawn, leaving, new loadout).
+-- What ends that way does no damage: a trap must not go off because its owner swapped abilities.
+World.clearing = nil :: Model?
 function World.clear(owner: Model)
+	local outer = World.clearing
+	World.clearing = owner
 	for _, thing in World.find(nil, nil, nil, owner) do
 		World.stop(thing)
 	end
+	World.clearing = outer
 end
 
 return World

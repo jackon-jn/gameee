@@ -266,6 +266,14 @@ function Status.silence(target: Model, time: number)
 	timed(target, "silence", time, "Silenced")
 end
 
+function Status.unsilence(target: Model)
+	local body = bodies[target]
+	if body then
+		body.timed["silence"] = nil :: any
+	end
+	target:SetAttribute("Silenced", nil)
+end
+
 -- Takes off everything bad: layers, poison, silence, stun, roots and the slows of others. Own boosts stay.
 function Status.cleanse(target: Model)
 	local body = bodies[target]

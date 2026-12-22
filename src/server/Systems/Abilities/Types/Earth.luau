@@ -43,25 +43,6 @@ local function standing(target: Model): boolean
 	return humanoid ~= nil and humanoid.FloorMaterial ~= AIR
 end
 
--- For `time` seconds pushes move this body far less (the push code reads `Braced`).
-local braced: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
-local function brace(target: Model, time: number)
-	local ends = os.clock() + time
-	braced[target] = math.max(braced[target] or 0, ends)
-	target:SetAttribute("Braced", true)
-	task.delay(time + 0.02, function()
-		if (braced[target] or 0) <= os.clock() then
-			braced[target] = nil
-			target:SetAttribute("Braced", nil)
-		end
-	end)
-end
-
-local function unbrace(target: Model)
-	braced[target] = nil
-	target:SetAttribute("Braced", nil)
-end
-
 -- Heavy bodies jump lower while the weight is on them.
 local function weigh(c: Cast, target: Model)
 	Status.jump(target, "Earth", 1 - 0.1 * math.min(5, c:layers(target) + 1), 4)
@@ -90,7 +71,7 @@ Cast.casting.Earth = function(c: Cast)
 	end
 	c.power *= 1 + 0.06 * rings(c)
 	if rings(c) >= 2 then
-		brace(c.caster, 0.8)
+		c:brace(c.caster, 0.8)
 	end
 end
 
@@ -257,7 +238,7 @@ end
 -- Rooted for a moment: half the blow goes down through the feet and comes up behind the one who struck.
 Earth["Through the Soles"] = function(c)
 	local blows = 0
-	brace(c.caster, 0.65)
+	c:brace(c.caster, 0.65)
 	local guard
 	guard = c:guard({
 		time = 0.6,
@@ -562,13 +543,12 @@ Earth["Weeping Statue"] = function(c)
 	})
 	local born = os.clock()
 	while c.held and guard.alive and os.clock() - born < 4 do
-		brace(c.caster, 0.4)
+		c:brace(c.caster, 0.4)
 		c:slow(c.caster, 0.01, 0.3)
 		c:silence(c.caster, 0.2)
 		c:wait(0.1)
 	end
 	guard.stop()
-	unbrace(c.caster)
 	c:slow(c.caster, 1, 0.05)
 end
 
@@ -607,7 +587,7 @@ Earth["Mother's Clay"] = function(c)
 		onTick = function()
 			if standing(friend) then
 				up = 0
-				brace(friend, 0.6)
+				c:brace(friend, 0.6)
 				c:heal(friend, each, "")
 			else
 				up += 1
@@ -706,7 +686,7 @@ end
 
 -- A block of raw stone, swung once. It does not care about guards or walls.
 Earth["Quarry Maul"] = function(c)
-	brace(c.caster, 1)
+	c:brace(c.caster, 1)
 	local at = c:front(7)
 	local radius = 6.5 * grow(c)
 	for _, wall in c:find("wall", at, radius, true) do
@@ -742,9 +722,9 @@ Earth["Standing Stones"] = function(c)
 		every = 0.5,
 		look = "circle",
 		onAlly = function(target: Model)
-			brace(target, 0.7)
+			c:brace(target, 0.7)
 			for _, item in (World.root(target) :: BasePart):GetChildren() do
-				if item:IsA("LinearVelocity") and target ~= c.caster then
+				if item.Name == "AbilityPush" and target ~= c.caster then
 					item:Destroy()
 				end
 			end
@@ -803,6 +783,9 @@ Earth["Borrowed Mountain"] = function(c)
 		every = 0.2,
 		look = "mountain",
 		onTick = function()
+			if not World.hostile(c.caster, victim) then
+				return -- in a safe zone it weighs nothing
+			end
 			local at = c:at(victim)
 			walked += math.min(8, ((at - last) * FLAT).Magnitude)
 			last = at

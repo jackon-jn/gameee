@@ -258,6 +258,9 @@ end
 local function equip(player: Player, names: any, save: boolean)
 	local state = stateOf(player)
 	local before = state.loadout
+	if save and table.concat(List.loadout(names), "|") == table.concat(before, "|") then
+		return -- nothing changed
+	end
 	for _, c in state.held do
 		c.held = false
 	end

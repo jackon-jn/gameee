@@ -270,9 +270,7 @@ function AbilityFx.show(caster: Model, name: string, look: string, id: number, d
 	if draw then
 		drawn(draw, fx)
 	end
-	if draw ~= (Default :: any).cast then -- the plain cast already opens a circle
-		flourish(fx, look)
-	end
+	flourish(fx, look)
 	return fx
 end
 

@@ -377,17 +377,17 @@ Sound["War Drum"] = {
 		fx:solid({
 			on = part,
 			cf = face,
-			size = Vector3.new(4.6, 2.6, 4.6),
+			size = Vector3.new(3, 1.7, 3),
 			column = true,
 			color = Color3.fromHex("a8263a"),
 			material = M.Wood,
 			rise = 0.3,
 		})
-		for _, high in { 1.35, -1.35 } do
+		for _, high in { 0.88, -0.88 } do
 			fx:solid({
 				on = part,
 				cf = face * CFrame.new(0, high, 0),
-				size = Vector3.new(4.9, 0.35, 4.9),
+				size = Vector3.new(3.2, 0.25, 3.2),
 				column = true,
 				color = GOLD,
 				material = M.Metal,
@@ -396,7 +396,7 @@ Sound["War Drum"] = {
 			fx:solid({
 				on = part,
 				cf = face * CFrame.new(0, high * 1.14, 0),
-				size = Vector3.new(4.3, 0.12, 4.3),
+				size = Vector3.new(2.8, 0.1, 2.8),
 				column = true,
 				color = Color3.fromHex("f6e6cc"),
 				material = M.Fabric,

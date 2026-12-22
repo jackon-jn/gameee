@@ -208,6 +208,18 @@ local guards: { [Model]: { Guard } } = {}
 local buffs: { [Model]: { Buff } } = {}
 local memory: { [Model]: { [string]: { [string]: any } } } = setmetatable({}, { __mode = "k" }) :: any
 
+-- Runs a guard's or buff's answer. While a body is answering, a blow that comes back does not make it answer again:
+-- two counters facing each other would otherwise strike each other without end.
+local answering: { [Model]: boolean } = {}
+local function answer(owner: Model, fn: any, ...: any)
+	if answering[owner] then
+		return
+	end
+	answering[owner] = true
+	task.spawn(fn, ...)
+	answering[owner] = nil
+end
+
 Cast.onRecast = nil :: ((c: any, time: number, fn: (c: any) -> ()) -> ())?
 Cast.onCooldown = nil :: ((c: any, seconds: number) -> ())?
 Cast.onMana = nil :: ((player: Player, amount: number) -> ())?
@@ -223,8 +235,16 @@ Cast.ticking = {} :: { [string]: (c: any) -> () }
 function Cast.new(caster: Model, name: string, aim: Vector3): Cast
 	local ability = Abilities.BY_NAME[name]
 	local kind = if ability then ability.type else name
-	local all = memory[caster] or {}
-	memory[caster] = all
+	local all = memory[caster]
+	if not all then
+		all = {}
+		memory[caster] = all
+		if not Players:GetPlayerFromCharacter(caster) then -- players are forgotten when their character goes
+			caster.Destroying:Once(function()
+				Cast.forget(caster)
+			end)
+		end
+	end
 	all[kind] = all[kind] or {}
 	return setmetatable(
 		{
@@ -419,6 +439,7 @@ function Cast.push(_c: Cast, target: Model, velocity: Vector3, time: number?)
 	attachment.Parent = root
 	local force = Instance.new("LinearVelocity")
 	force.Attachment0 = attachment
+	force.Name = "AbilityPush"
 	force.VectorVelocity = move
 	force.MaxForce = math.huge
 	force.Parent = root
@@ -467,7 +488,7 @@ end
 -- Hurts one body and leaves this type's status on it. Returns the damage done (0: it was blocked or is not an enemy).
 function Cast.hit(c: Cast, target: Model, damage: number, hit: Hit?, from: Vector3?, ranged: boolean?): number
 	local spec: Hit = hit or {}
-	if not World.hostile(c.caster, target) then
+	if not World.hostile(c.caster, target) or World.clearing == c.caster then
 		return 0
 	end
 	local origin = from or c.root.Position
@@ -479,9 +500,10 @@ function Cast.hit(c: Cast, target: Model, damage: number, hit: Hit?, from: Vecto
 	if rule then
 		amount = rule(c, target, amount, spec)
 	end
+	local outer = context
 	context = { ranged = ranged == true, pierce = spec.pierce == true, from = origin }
 	local ok, done = pcall(Harm.deal :: any, World.master(c.caster), target, math.max(amount, 0.01), "ability")
-	context = nil
+	context = outer
 	if not ok then
 		warn(`[Abilities] {c.name}: {done}`)
 		return 0
@@ -560,6 +582,23 @@ function Cast.silence(_c: Cast, target: Model, time: number)
 	Status.silence(target, time)
 end
 
+function Cast.unsilence(_c: Cast, target: Model)
+	Status.unsilence(target)
+end
+
+-- For `time` seconds pushes move this body far less. Call it again to go on; the longest one counts.
+local braced: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Cast.brace(_c: Cast, target: Model, time: number)
+	braced[target] = math.max(braced[target] or 0, os.clock() + time)
+	target:SetAttribute("Braced", true)
+	task.delay(time + 0.02, function()
+		if (braced[target] or 0) <= os.clock() then
+			braced[target] = nil
+			target:SetAttribute("Braced", nil)
+		end
+	end)
+end
+
 function Cast.hide(c: Cast, time: number, target: Model?)
 	Status.hide(target or c.caster, time)
 end
@@ -598,7 +637,7 @@ function Cast.pay(c: Cast, amount: number): number
 	if not humanoid then
 		return 0
 	end
-	local paid = math.min(amount, humanoid.Health - 1)
+	local paid = math.clamp(humanoid.Health - 1, 0, amount)
 	humanoid.Health -= paid
 	return paid
 end
@@ -782,15 +821,16 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number, turns
 	shot.velocity -= Vector3.new(0, (spec.gravity or 0) * dt, 0)
 	local move = shot.velocity * dt
 	local radius = spec.radius or 1.2
-	for _, thing in World.things do
-		if thing.onShot and not shot.seen[thing] then
+	for _, thing in table.clone(World.things) do
+		if thing.alive and thing.onShot and not shot.seen[thing] then
 			local a, b = thing.at, (thing.data.to or thing.at) :: Vector3
 			local spot = near(a, b, shot.at + move)
 			if (spot - shot.at - move).Magnitude <= thing.radius + radius + move.Magnitude / 2 then
 				shot.seen[thing] = true
 				thing.onShot(shot, thing)
-				if not shot.alive then
-					return endShot(entry)
+				if not shot.alive then -- swallowed: it stops without its burst
+					shot.cast:tell("shotEnd", { at = shot.at, shot = shot.id })
+					return
 				end
 				move = shot.velocity * dt
 			end
@@ -815,7 +855,7 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number, turns
 				)
 				entry.left = math.max(entry.left, 1)
 				if guard.spec.onBlock then
-					task.spawn(guard.spec.onBlock, c.caster, shot.damage, true)
+					answer(target, guard.spec.onBlock, c.caster, shot.damage, true)
 				end
 				if guard.spec.once then
 					task.defer(guard.stop)
@@ -1491,7 +1531,7 @@ function Cast.start()
 			World.tell(target, "Guard", "blocked", 0, { target = target, from = from })
 		end
 		if spec.onBlock then
-			task.spawn(spec.onBlock, attacker, damage, ranged)
+			answer(target, spec.onBlock, attacker, damage, ranged)
 		end
 		if spec.once then
 			task.defer(guard.stop)
@@ -1523,7 +1563,7 @@ function Cast.start()
 		end
 		for _, buff in table.clone(buffs[target] or {} :: { Buff }) do
 			if buff.spec.onHurt then
-				task.spawn(buff.spec.onHurt, attacker, damage)
+				answer(target, buff.spec.onHurt, attacker, damage)
 			end
 		end
 	end)
