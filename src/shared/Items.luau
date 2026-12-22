@@ -134,6 +134,20 @@ local Items: { [string]: Item } = {
 		rarity = "Common",
 		desc = "Still soft, and sticky on the fingers.",
 	},
+	FisherBroth = {
+		name = "Fisher's Broth",
+		kind = "Food",
+		sell = 16,
+		rarity = "Common",
+		desc = "A clear soup that keeps the legs quick.",
+	},
+	AnglerFeast = {
+		name = "Angler's Feast",
+		kind = "Food",
+		sell = 16,
+		rarity = "Uncommon",
+		desc = "A whole platter. Rare fish seem to like whoever eats it.",
+	},
 	-- Forged at the anvil (docs/MVP-SPEC.md, Forge). The merchant never buys blades: players trade them at stalls.
 	BladeCommon = {
 		name = "Common Blade",
