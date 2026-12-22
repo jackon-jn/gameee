@@ -80,6 +80,15 @@ function WeaponGuard.butt(id: string): number
 	return if o then -o[1] else 0
 end
 
+-- Half of its width where it is widest.
+function WeaponGuard.broad(id: string): number
+	local most, points = 0, WeaponGuard.points(id) or {}
+	for i = 1, #points, 2 do
+		most = math.max(most, math.abs(points[i]))
+	end
+	return most
+end
+
 -- The chest and the head; a leg, and an arm down to the wrist, around the middle of their part.
 function WeaponGuard.body(): { Block }
 	return {
@@ -211,7 +220,7 @@ function WeaponGuard.arm(shoulder: Vector3, hand: Vector3, blocks: { Block }): C
 end
 
 -- The turn (about the hand) for a weapon held at `cf` whose shaft has slid `slide` studs forward through that hand.
--- `was` is last frame's: a turn grows at once and fades softly.
+-- `was` is last frame's: a turn grows from there at once and fades softly.
 function WeaponGuard.turn(
 	cf: CFrame,
 	points: { number },
@@ -226,18 +235,64 @@ function WeaponGuard.turn(
 	local function ok(turn: CFrame): boolean
 		return WeaponGuard.clear(CFrame.new(grip) * turn * held, points, against, floor, 0.04)
 	end
-	local soft = was:Lerp(CFrame.new(), 1 - math.exp(-SOFT * dt))
-	local goal = CFrame.new()
-	if not ok(goal) then
-		local free = escape(cf.UpVector, ok)
-		if not free then -- hemmed in: brushing a sleeve is better than cutting through the body
-			against = table.move(blocks, 1, BODY_BLOCKS, 1, {})
-			free = escape(cf.UpVector, ok)
-		end
-		goal = free or goal
-		soft = was:Lerp(goal, 1 - math.exp(-SOFT * dt))
+	local none = CFrame.new()
+	local soft = was:Lerp(none, 1 - math.exp(-SOFT * dt))
+	if ok(soft) or ok(none) then
+		return soft
+	elseif ok(was) then
+		return was
 	end
-	return if ok(soft) then soft else goal
+	-- The smallest way out from where the weapon is now. Looking for it anew from the pose each frame made big blades
+	-- flop from one side to the other while the legs ran.
+	local function onward(turn: CFrame): boolean
+		return ok(turn * was)
+	end
+	local free = escape((was * cf).UpVector, onward)
+	if not free then -- hemmed in: brushing a sleeve is better than cutting through the body
+		against = table.move(blocks, 1, BODY_BLOCKS, 1, {})
+		free = escape((was * cf).UpVector, onward)
+	end
+	return if free then free * was else soft
+end
+
+-- A blade dragged by one hand at `grip`: it trails toward `way` (level) with its edge down until its lowest point rests on
+-- the floor. Gives the hold and that point. Everything in Torso space.
+local STEEP, RISE = math.rad(32), math.rad(-25)
+function WeaponGuard.trail(
+	grip: Vector3,
+	way: Vector3,
+	points: { number },
+	floor: Floor,
+	roll: number
+): (CFrame, Vector3)
+	local n = floor.normal
+	local ahead = (way - n * way:Dot(n)).Unit
+	local function at(angle: number): (CFrame, number, Vector3)
+		local up = ahead * math.cos(angle) - n * math.sin(angle)
+		local right = ahead * math.sin(angle) + n * math.cos(angle)
+		local cf = CFrame.fromMatrix(grip, right, up) * CFrame.Angles(0, roll, 0)
+		local low, where = math.huge, grip
+		for i = 1, #points, 2 do
+			local p = cf * Vector3.new(points[i], points[i + 1], 0)
+			local h = n:Dot(p) - floor.at
+			if h < low then
+				low, where = h, p
+			end
+		end
+		return cf, low, where
+	end
+	local high, low = RISE, STEEP
+	for _ = 1, 10 do
+		local mid = (high + low) / 2
+		local _, h = at(mid)
+		if h > 0.03 then
+			high = mid
+		else
+			low = mid
+		end
+	end
+	local cf, _, where = at(high)
+	return cf, where
 end
 
 -- How far a two-handed weapon slides forward so the end behind the hand stays out of the body.

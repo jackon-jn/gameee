@@ -51,5 +51,21 @@ return function()
 				end
 			end
 		end
+		-- a dragged blade touches the floor, stays out of its running owner and never snaps
+		if set.hold.drag then
+			local lastTrail: CFrame? = nil
+			for k = 0, 60 do
+				local row = WeaponAnims.holdRow(set.hold, 1, k / 60)
+				local held, _, blocks, floor = WeaponGuard.scene(id, set, row, 1)
+				floor.at += 0.25 * math.sin(k / 60 * math.pi * 4) -- the stride's bob
+				table.remove(blocks) -- its own sleeve
+				local way = Vector3.new(0.2, 0, 1)
+				local laid, low = WeaponGuard.trail(held.Position, way, points, floor, math.rad(20))
+				assert(math.abs(floor.normal:Dot(low) - floor.at) < 0.1, `{id}: a dragged blade leaves the floor`)
+				assert(WeaponGuard.clear(laid, points, blocks, nil), `{id}: a dragged blade is in its owner`)
+				assert(not lastTrail or degrees(lastTrail:Inverse() * laid) < 6, `{id}: a dragged blade snaps`)
+				lastTrail = laid
+			end
+		end
 	end
 end

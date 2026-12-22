@@ -34,6 +34,7 @@ export type Hold = {
 	swing: number, -- right arm swing (degrees) with the stride while moving
 	leftFree: boolean, -- the stride swings the left arm unless a clip moves it
 	twoHand: number?, -- left hand this far along the blade/shaft from the right hand (studs); nil = one hand
+	drag: boolean?, -- running: one hand only, the blade trails along the ground
 	float: boolean?, -- the weapon floats by the shoulder (Book) instead of sitting in the hand
 }
 export type Set = {

@@ -12,6 +12,8 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Voice = {}
 
+local LEGEND = "samjogo"
+
 type Body = {
 	swing: string,
 	heavy: string,
@@ -24,6 +26,8 @@ local function voice(swing: string, heavy: string, hit: string, heavyHit: string
 	return { swing = swing, heavy = heavy, hit = hit, heavyHit = heavyHit, pitch = pitch, extra = extra }
 end
 local BLADE = voice("sword_swish", "blade_heavy", "steel_hit", "steel_hit", 1, "steel_ring")
+-- The legendary has no steel in its voice: air, fire and weight, and the wings of its crow.
+local SUN = voice("whoosh_light", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.95)
 local BODY: { [string]: Body } = {
 	Sword = BLADE,
 	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
@@ -52,12 +56,21 @@ local ELEMENT: { [string]: Element } = {
 	rainbow = { swing = "glow", hit = "sparkle", burst = "gong" },
 }
 local LOUD = { 0.25, 0.4, 0.55, 0.75 } -- the element, by tier band
-local LEGEND = "samjogo"
 local CUTS_BREAK = 0.9 -- seconds until the hanging cuts of its power break (server: CUTS_BREAK)
 
 local function voiceOf(id: string): (Body, Element, number)
 	local style = WeaponStyles.DATA[id]
-	return BODY[style.kind] or BLADE, ELEMENT[style.pattern], WeaponStyles.band(style.tier)
+	return if id == LEGEND then SUN else BODY[style.kind] or BLADE,
+		ELEMENT[style.pattern],
+		WeaponStyles.band(style.tier)
+end
+
+-- Great wings beating away.
+local function wings(at: any, beats: number, volume: number)
+	for i = 1, beats do
+		local fade = 1 - (i - 1) * 0.28
+		task.delay(0.12 + 0.4 * (i - 1), Kit.play, "whoosh_heavy", at, { volume = volume * fade, pitch = 0.6 })
+	end
 end
 
 -- One attack: every stroke of its clip is heard when that blade moves; the last stroke of a heavy one is the loud one.
@@ -86,10 +99,8 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 				Kit.play("bass_boom", root, { volume = 0.12 * band * volume, pitch = 1.1 })
 			end
 			if last and id == LEGEND then
-				-- air, steel, then the weight: nothing that sings
-				Kit.play("whoosh_heavy", root, { volume = volume, pitch = 0.8 })
-				Kit.play("thin_swish", root, { volume = 0.8 * volume, pitch = 0.9 })
-				task.delay(0.1, Kit.play, "hit_heavy", root, { volume = 0.6 * volume, pitch = 0.75 })
+				Kit.play("fire_ignite", root, { volume = 0.5 * volume, pitch = 0.9 })
+				wings(root, 3, 0.7 * volume)
 			end
 		end)
 	end
@@ -99,9 +110,6 @@ function Voice.hit(id: string, at: Vector3, heavy: boolean)
 	local body, element, band = voiceOf(id)
 	Kit.play(if heavy then body.heavyHit else body.hit, at, { pitch = body.pitch })
 	Kit.play(element.hit, at, { volume = LOUD[band] * (if heavy then 1 else 0.6) })
-	if id == LEGEND then
-		Kit.play("steel_ring", at, { volume = if heavy then 1 else 0.6, pitch = 1.2 })
-	end
 	if heavy and band >= 3 then
 		Kit.play("bass_boom", at, { volume = 0.15 * band })
 	end
@@ -112,22 +120,21 @@ function Voice.power(id: string, kind: string, at: Vector3)
 	local _, element, band = voiceOf(id)
 	if kind ~= "Burst" then
 		Kit.play(element.hit, at, { volume = 0.35 + band * 0.08, pitch = 1.15 })
-		if id == LEGEND then
-			Kit.play("steel_hit", at, { volume = 0.9, pitch = 0.85 })
-		end
 		return
 	end
 	if id == LEGEND then
-		-- the sword is drawn, the cuts whisper past, a breath of silence, then all of them land at once
-		Kit.play("draw", at, { volume = 1, pitch = 0.9 })
+		-- a breath in, the cuts rush past faster and faster, then dawn breaks and the crow beats its wings
+		Kit.play("fire_ignite", at, { volume = 0.8, pitch = 0.8 })
 		for i = 1, 6 do
-			task.delay(0.1 + 0.085 * i, Kit.play, "thin_swish", at, { volume = 0.5 + 0.06 * i, pitch = 1 + 0.05 * i })
+			local pitch = 1 + 0.07 * i
+			task.delay(0.1 + 0.085 * i, Kit.play, "whoosh_light", at, { volume = 0.5 + 0.06 * i, pitch = pitch })
 		end
 		task.delay(CUTS_BREAK, function()
-			Kit.play("steel_hit", at, { volume = 1.2, pitch = 0.7 })
 			Kit.play("hit_heavy", at, { volume = 1.1, pitch = 0.7 })
 			Kit.play("bass_boom", at, { volume = 0.9, pitch = 0.85 })
-			Kit.play("fire_explosion_big", at, { volume = 0.5, pitch = 0.85 })
+			Kit.play("fire_explosion_big", at, { volume = 0.8, pitch = 0.85 })
+			Kit.play("fire_sheet", at, { volume = 0.7, pitch = 0.8 })
+			wings(at, 3, 1)
 		end)
 		return
 	end
@@ -146,8 +153,10 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 		return
 	end
 	local caster = style.kind == "Staff" or style.kind == "Book"
-	Kit.play(if caster then "glow" else "draw", root, { volume = 0.7 })
-	if id ~= LEGEND then
+	if id == LEGEND then
+		Kit.play("fire_ignite", root, { volume = 0.6, pitch = 1.1 })
+	else
+		Kit.play(if caster then "glow" else "draw", root, { volume = 0.7 })
 		Kit.play("glow", root, { volume = 0.5, pitch = 1.3 })
 	end
 end
@@ -156,9 +165,10 @@ end
 function Voice.reveal(id: string, at: Vector3)
 	local _, element, band = voiceOf(id)
 	if id == LEGEND then
-		Kit.play("draw", at, { volume = 1.2, pitch = 0.8 })
+		Kit.play("fire_ignite", at, { volume = 1, pitch = 0.8 })
 		task.delay(0.5, Kit.play, "whoosh_heavy", at, { pitch = 0.7 })
 		task.delay(0.5, Kit.play, "bass_boom", at, { volume = 0.8, pitch = 0.9 })
+		task.delay(0.6, wings, at, 3, 0.8)
 		return
 	end
 	Kit.play("charge_up", at, { volume = 0.25 + band * 0.06, pitch = 1.3 - band * 0.08 })

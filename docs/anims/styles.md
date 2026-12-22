@@ -6,6 +6,7 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 
 - Click only: no skill buttons. Passives work on every hit; the weapon's power goes off by itself after a set number of hits (`Shared.WeaponPowers`).
 - Combos grow in steps. Tiers 1-3: short and plain. Tiers 4-6: a spin or a leap. Tiers 7-9: longer. Tier 10: moves of its own (`storm`, `eclipse`, `skyfall`).
+- Every weapon shows its myth in its attacks: a creature or a sign painted in brush strokes (`WeaponFx/Beasts.luau`, moved by `MYTH` in `WeaponFx/Powers.luau`). Never plain shapes.
 - Every slash ends in a point. The enemy stays visible: upright slashes are at most 8 studs in radius, others 10, and none opens behind the wielder.
 - The screen flash belongs to the tier 10 finisher only.
 
@@ -34,7 +35,7 @@ Long shafts slide forward through the hands when their end would go through the 
 
 On the back the broad side lies flat against the body, high enough to stay off the ground, and moves aside when the head or a leg swings near.
 
-A weapon never enters the body or the ground. `Shared.WeaponGuard` turns it away while a clip plays, following turns baked ahead in `Shared.GuardTurns`. Run `lune run scripts/guard_bake` after any change to a clip, a hold or a model outline. The heaviest weapons drag on the ground while running, with dust and a scrape.
+A weapon never enters the body or the ground. `Shared.WeaponGuard` turns it away while a clip plays, following turns baked ahead in `Shared.GuardTurns`. Run `lune run scripts/guard_bake` after any change to a clip, a hold or a model outline. A greatsword is carried in one hand while running and its blade drags on the ground behind, with dust and a scrape; it turns at a limited rate, so it cannot flap, and it stays in the hand for 6 s after the last blow. A guard turn must be checked for how far it moves from one frame to the next, not only for overlap.
 
 A blow's step forward stops at weapon range from what is in front (`roomAhead` in `Combat`).
 
@@ -44,7 +45,7 @@ A blow's step forward stops at weapon range from what is in front (`roomAhead` i
 
 ## Sound
 
-`Combat/Voice.luau` gives each type its own layers: an airy swish, a ring for metal, a shimmer for magic, a deeper layer on the finisher, and soft cues for drawing and putting away. Ids are in `FireballFx/Kit.luau`, all from the Pro Sound Effects catalogue on Roblox. No sound, animation or model is taken from another game.
+`Combat/Voice.luau` gives each type its own layers: an airy swish, a ring for metal, a shimmer for magic, a deeper layer on the finisher, and soft cues for drawing and putting away. The tier 10 sword has no metal in its voice, only air, fire, weight and wings. Ids are in `FireballFx/Kit.luau`, all from the Pro Sound Effects catalogue on Roblox. No sound, animation or model is taken from another game.
 
 ## Tier 10
 
@@ -54,34 +55,34 @@ Its power, Dawnbreaker, is staged like an anime finishing blow: the world goes g
 
 ## Weapons
 
-| Weapon | Type | Tier | Combo | Passives | Power (every N hits) |
-|---|---|---|---|---|---|
-| Talos Shard (`talos`) | Sword | 1 | down, back, over | Molten Ichor | Bronze Stomp (8, ring) |
-| Firebird Knives (`firebird`) | Daggers | 1 | right, left, scissor | Bright Feather | Feather Fan (10, wave) |
-| Anansi Threads (`anansi`) | Gauntlets | 1 | jab, straight, hookLeft | Sticky Thread | Web Snare (10, pull) |
-| Simurgh Saber (`simurgh`) | Sword | 2 | down, riseBack, lunge | Healing Feather | Wingbeat (8, wave) |
-| Obsidian Butterfly (`butterfly`) | Axe | 2 | chop, reel, split | Obsidian Splinters | Night Swarm (6, rain) |
-| Sunsnare Hook (`maui`) | Sword | 3 | back, level, over | Snared | Hauled Sun (9, pull) |
-| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, harvest | Gate Toll | Seventh Gate (7, ring) |
-| Pike-Jaw Spear (`pike`) | Spear | 3 | peck, whirl, impale | Second Jaw | River Rush (8, wave) |
-| Xibalba Edge (`xibalba`) | Sword | 4 | down, back, stab, spin | House of Knives | House of Bats (8, rain) |
-| Thunder Duke's Drum (`leigong`) | Warhammer | 4 | swing, golf, whirl, thunder | Drum Spark | Duke's Drumbeat (5, ring) |
-| Night Barque Khopesh (`barque`) | Sword | 5 | level, riseBack, down, spinRise | Weighed Heart, Night Deck | Night Crossing (9, wave) |
-| World Tree Branch (`ygg`) | Staff | 5 | bolt, arc, arcBack, volley, bloom | Bark Skin, Living Sap | World Bloom (9, ring) |
-| Naga Keris (`keris`) | Daggers | 5 | lowRight, left, fangs, cyclone, pounce | Naga Venom, Cold Coil | Naga Coil (12, pull) |
-| Lightning Bird Edge (`impundulu`) | Sword | 6 | stab, rise, cross, leap | Arc Feather, Storm Thirst | Storm Nest (9, rain) |
-| Tengu Gale (`tengu`) | Katana | 6 | draw, kesa, swallow, twin, whirlwind | Keen Wind, After-Cut | Gale Cutter (8, wave) |
-| Nine Suns Bow (`houyi`) | Bow | 6 | shot, quick, twin, sunshot | Sun Fire, Archer's Eye | Nine Suns (9, rain) |
-| Caladbolg (`caladbolg`) | Sword | 7 | down, riseBack, spin, flurry, flip | Hard Light, Hilltop | Rainbow Arc (10, wave) |
-| Seeress's Prophecy (`volva`) | Book | 7 | point, wave, lift, wave, prophecy | Foretold, Last Page | Prophecy Fulfilled (8, chain) |
-| Bakunawa, Moon Eater (`bakunawa`) | Greatsword | 7 | cleave, heave, tide, crush, moonfall | Deep Tide, Moon Hunger | Swallow the Moon (6, pull) |
-| Heaven's Cave Tachi (`cave`) | Sword | 8 | rise, cross, lunge, spinRise, leap | Morning Light, Mirror Glare | The Cave Opens (9, ring) |
-| Haetae Guardians (`hfist`) | Gauntlets | 8 | jab, straight, hookLeft, upper, barrage, backfist, quake | Guardian Hide, Fire Eater | Twin Guardian Roar (12, ring) |
-| Surtr's Twilight (`surtr`) | Sword | 9 | over, cross, spin, lunge, storm, flip | Muspel Fire, End of Days, Second Dusk | Twilight of Fire (8, wave) |
-| Samjogo, Crow of the First Sun (`samjogo`) | Sword | 10 | rise, back, flurry, eclipse, skyfall | Sun Core, Three Talons, Sunset | Dawnbreaker (10, cuts) |
+| Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
+|---|---|---|---|---|---|---|
+| Talos Shard (`talos`) | Sword | 1 | down, back, over | Molten Ichor | Bronze Stomp (8, ring) | The bronze giant of Crete |
+| Firebird Knives (`firebird`) | Daggers | 1 | right, left, scissor | Bright Feather | Feather Fan (10, wave) | The Firebird itself |
+| Anansi Threads (`anansi`) | Gauntlets | 1 | jab, straight, hookLeft | Sticky Thread | Web Snare (10, pull) | Anansi the spider |
+| Simurgh Saber (`simurgh`) | Sword | 2 | down, riseBack, lunge | Healing Feather | Wingbeat (8, wave) | The great bird of Persian legend |
+| Obsidian Butterfly (`butterfly`) | Axe | 2 | chop, reel, split | Obsidian Splinters | Night Swarm (6, rain) | The Obsidian Butterfly's night moths |
+| Sunsnare Hook (`maui`) | Sword | 3 | back, level, over | Snared | Hauled Sun (9, pull) | The sun that Maui caught |
+| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, harvest | Gate Toll | Seventh Gate (7, ring) | The seven gates of the world below |
+| Pike-Jaw Spear (`pike`) | Spear | 3 | peck, whirl, impale | Second Jaw | River Rush (8, wave) | The great pike of the river of the dead |
+| Xibalba Edge (`xibalba`) | Sword | 4 | down, back, stab, spin | House of Knives | House of Bats (8, rain) | The House of Bats |
+| Thunder Duke's Drum (`leigong`) | Warhammer | 4 | swing, golf, whirl, thunder | Drum Spark | Duke's Drumbeat (5, ring) | The drums of the thunder duke |
+| Night Barque Khopesh (`barque`) | Sword | 5 | level, riseBack, down, spinRise | Weighed Heart, Night Deck | Night Crossing (9, wave) | The boat that carries the sun through the night |
+| World Tree Branch (`ygg`) | Staff | 5 | bolt, arc, arcBack, volley, bloom | Bark Skin, Living Sap | World Bloom (9, ring) | The world tree |
+| Naga Keris (`keris`) | Daggers | 5 | lowRight, left, fangs, cyclone, pounce | Naga Venom, Cold Coil | Naga Coil (12, pull) | The naga that lives in the blade |
+| Lightning Bird Edge (`impundulu`) | Sword | 6 | stab, rise, cross, leap | Arc Feather, Storm Thirst | Storm Nest (9, rain) | The lightning bird |
+| Tengu Gale (`tengu`) | Katana | 6 | draw, kesa, swallow, twin, whirlwind | Keen Wind, After-Cut | Gale Cutter (8, wave) | The crow of the mountain |
+| Nine Suns Bow (`houyi`) | Bow | 6 | shot, quick, twin, sunshot | Sun Fire, Archer's Eye | Nine Suns (9, rain) | Every sun Hou Yi shot down carried a crow |
+| Caladbolg (`caladbolg`) | Sword | 7 | down, riseBack, spin, flurry, flip | Hard Light, Hilltop | Rainbow Arc (10, wave) | Its swing drew a rainbow |
+| Seeress's Prophecy (`volva`) | Book | 7 | point, wave, lift, wave, prophecy | Foretold, Last Page | Prophecy Fulfilled (8, chain) | The seer's runes |
+| Bakunawa, Moon Eater (`bakunawa`) | Greatsword | 7 | cleave, heave, tide, crush, moonfall | Deep Tide, Moon Hunger | Swallow the Moon (6, pull) | The dragon that swallows the moon |
+| Heaven's Cave Tachi (`cave`) | Sword | 8 | rise, cross, lunge, spinRise, leap | Morning Light, Mirror Glare | The Cave Opens (9, ring) | The sun goddess leaves her cave |
+| Haetae Guardians (`hfist`) | Gauntlets | 8 | jab, straight, hookLeft, upper, barrage, backfist, quake | Guardian Hide, Fire Eater | Twin Guardian Roar (12, ring) | The twin fire-eating guardians |
+| Surtr's Twilight (`surtr`) | Sword | 9 | over, cross, spin, lunge, storm, flip | Muspel Fire, End of Days, Second Dusk | Twilight of Fire (8, wave) | The fire giant |
+| Samjogo, Crow of the First Sun (`samjogo`) | Sword | 10 | rise, back, flurry, eclipse, skyfall | Sun Core, Three Talons, Sunset | Dawnbreaker (10, cuts) | The three-legged crow of the sun |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 
 ## Checked
 
-Filmed in a local copy of the place, one or more weapons of all 12 types: combos against a dummy and the put-away pose from behind (8 types also idle from the front). No script errors, 60 fps. Weapon against body and ground, measured frame by frame in play: none in attacks (17 weapons), none while putting away and drawing (15), and one frame while running (19; the katana touches a leg as it fades). Bow, book and gauntlets were not measured; two swords only in part. Not checked: phone, gamepad, how other players see it, and the sound mix by ear.
+Filmed in a local copy of the place, one or more weapons of all 12 types: combos against a dummy and the put-away pose from behind (8 types also idle from the front). No script errors, 60 fps. Weapon against body and ground, measured frame by frame in play: none in attacks (17 weapons), none while putting away and drawing (15), and one frame while running (19; the katana touches a leg as it fades). Bow, book and gauntlets were not measured; two swords only in part. Later round: the greatsword's run measured at most about 8 degrees of turn a frame once settled (it was up to 77), and the tier 10 combo filmed in third and first person at 60 fps. Not checked: phone, gamepad, how other players see it, and the sound mix by ear.

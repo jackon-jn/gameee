@@ -342,6 +342,9 @@ for _, kind in sorted(DESIGN) do
 	if style.twoHand then
 		table.insert(out, `\t\t\ttwoHand = {style.twoHand},`)
 	end
+	if style.drag then
+		table.insert(out, "\t\t\tdrag = true,")
+	end
 	if style.float then
 		table.insert(out, "\t\t\tfloat = true,")
 	end

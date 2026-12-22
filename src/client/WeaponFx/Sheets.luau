@@ -7,9 +7,11 @@ local AssetService = game:GetService("AssetService")
 
 local WeaponStyles = require(game:GetService("ReplicatedStorage").Shared.WeaponStyles)
 
+local Beasts = require(script.Parent.Beasts)
+
 local Sheets = {}
 
-export type Kind = "body" | "strands" | "rays" | "stab"
+export type Kind = "body" | "strands" | "rays" | "stab" | "beast"
 export type Sheet = { mesh: EditableMesh, part: MeshPart, ids: { number }, busy: boolean }
 type Images = { color: EditableImage, mask: EditableImage }
 
@@ -91,7 +93,52 @@ local function rays(u: number, v: number): (number, number)
 	return best, heat
 end
 
-local function paint(style: WeaponStyles.Style, kind: string): Images
+-- A creature of a weapon's myth, in its colours.
+local function paintBeast(style: WeaponStyles.Style, beast: Beasts.Beast): Images
+	local drawn = Beasts.paint(beast)
+	local count = Beasts.SIZE * Beasts.SIZE
+	local size = Vector2.new(Beasts.SIZE, Beasts.SIZE)
+	local pixels, glow = buffer.create(count * 4), buffer.create(count * 4)
+	local ramp = {} -- colour by heat, worked out once
+	local hot = WHITE:Lerp(style.glow, 0.12)
+	local bright = beast == "bird" or beast == "web" or beast == "runes"
+	for i = 0, 255 do
+		-- fur skin and scales need their drawing: only the birds of fire are white inside
+		local heat = if bright then i / 255 else 0.16 + i / 255 * 1.1
+		local color = hot:Lerp(style.glow, clamp((heat - 0.05) * 3.2, 0, 1))
+			:Lerp(style.deep, clamp((heat - 0.45) * 1.9, 0, 1))
+		local light = clamp(1.05 - heat * 0.8, 0.25, 1) * (if bright then 255 else 115)
+		if beast == "rainbow" then
+			color, light = Color3.fromHSV(i / 255 * 0.8, 0.8, 1), 100
+		end
+		ramp[i] = { color.R * 255, color.G * 255, color.B * 255, light }
+	end
+	for i = 0, count - 1 do
+		local c, at = ramp[buffer.readu8(drawn.heat, i)], i * 4
+		buffer.writeu8(pixels, at, c[1])
+		buffer.writeu8(pixels, at + 1, c[2])
+		buffer.writeu8(pixels, at + 2, c[3])
+		buffer.writeu8(pixels, at + 3, buffer.readu8(drawn.alpha, i))
+		buffer.writeu8(glow, at, c[4])
+		buffer.writeu8(glow, at + 1, c[4])
+		buffer.writeu8(glow, at + 2, c[4])
+		buffer.writeu8(glow, at + 3, 255)
+		if i % 8192 == 8191 then
+			task.wait()
+		end
+	end
+	local color = AssetService:CreateEditableImage({ Size = size })
+	color:WritePixelsBuffer(Vector2.zero, size, pixels)
+	local mask = AssetService:CreateEditableImage({ Size = size })
+	mask:WritePixelsBuffer(Vector2.zero, size, glow)
+	return { color = color, mask = mask }
+end
+
+local function paint(id: string, kind: string): Images
+	local style = WeaponStyles.DATA[id]
+	if kind == "beast" then
+		return paintBeast(style, Beasts.OF[id].beast)
+	end
 	local size = Vector2.new(WIDTH, HEIGHT)
 	local pixels, glow = buffer.create(WIDTH * HEIGHT * 4), buffer.create(WIDTH * HEIGHT * 4)
 	local hot = WHITE:Lerp(style.glow, 0.12)
@@ -145,7 +192,7 @@ local function imagesOf(id: string, kind: Kind): Images
 	end
 	if not painted[key] then
 		painting[key] = true
-		local ok, result = pcall(paint, WeaponStyles.DATA[id], kind)
+		local ok, result = pcall(paint, id, kind)
 		painting[key] = nil
 		if not ok then
 			error(result)
@@ -239,7 +286,7 @@ function Sheets.free(id: string, sheets: { Sheet })
 	for _, sheet in sheets do
 		sheet.mesh:Destroy()
 	end
-	for _, kind in { "body", "strands", "rays" } do
+	for _, kind in { "body", "strands", "rays", "beast" } do
 		local images = painted[`{id}|{kind}`]
 		if images then
 			painted[`{id}|{kind}`] = nil
@@ -301,6 +348,53 @@ function Sheets.stab(sheet: Sheet, tail: number, head: number, width: number)
 			mesh:SetPosition(ids[k], Vector3.new(x, (j / ROWS * 2 - 1) * half, 0))
 		end
 	end
+end
+
+-- A winged creature, beak to +Y: `beat` is the phase of its wings, `power` how far they swing, `open` how far they are
+-- spread. The tips follow the shoulders, so the wing bends like a whip.
+function Sheets.wings(sheet: Sheet, beat: number, power: number, open: number)
+	local mesh, ids, k = sheet.mesh, sheet.ids, 0
+	for i = 0, COLS do
+		local x = i / COLS * 2 - 1
+		local out = math.abs(x)
+		local lift = math.sin(beat - out * 1.3) * power * out ^ 1.4
+		local reach = x * open * (1 - math.abs(lift) * 0.22)
+		local drop = (1 - open) * out * 0.7 -- folded wings trail behind
+		for j = 0, ROWS do
+			k += 1
+			local y = 1 - j / ROWS * 2
+			local tail = math.max(-y - 0.3, 0) * math.sin(beat * 0.7) * 0.1 -- the plumes sway
+			mesh:SetPosition(
+				ids[k],
+				Vector3.new(
+					clamp(reach + tail, -1, 1),
+					clamp(y - drop + lift * 0.18, -1, 1),
+					clamp(lift * DEPTH, -DEPTH, DEPTH)
+				)
+			)
+		end
+	end
+end
+
+-- A long body drawn along a path: `spine` gives its middle and `back` the way its back points, both in the sheet's unit
+-- box, from the tail (0) to the head (1).
+function Sheets.body(sheet: Sheet, spine: (u: number) -> (Vector3, Vector3))
+	local mesh, ids, k = sheet.mesh, sheet.ids, 0
+	for i = 0, COLS do
+		local at, back = spine(i / COLS)
+		for j = 0, ROWS do
+			k += 1
+			local p = at + back * (1 - j / ROWS * 2)
+			mesh:SetPosition(ids[k], Vector3.new(clamp(p.X, -1, 1), clamp(p.Y, -1, 1), clamp(p.Z, -DEPTH, DEPTH)))
+		end
+	end
+end
+
+-- The whole texture, flat.
+function Sheets.flat(sheet: Sheet)
+	Sheets.body(sheet, function(u)
+		return Vector3.new(u * 2 - 1, 0, 0), Vector3.yAxis
+	end)
 end
 
 return Sheets

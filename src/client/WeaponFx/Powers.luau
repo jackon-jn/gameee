@@ -85,6 +85,190 @@ local function groundRing(id: string, center: Vector3, look: Vector3, radius: nu
 	end)
 end
 
+-- The creatures of the myths ------------------------------------------------------------------------------------------
+
+-- A bird with a trail of embers that bursts apart where its flight ends.
+local function flyBird(id: string, from: Vector3, bend: Vector3, to: Vector3, scale: number, f: Strokes.Flight)
+	local style = WeaponStyles.DATA[id]
+	local function path(k: number): (Vector3, Vector3)
+		local s = 1 - (1 - k) ^ 1.5 -- off the blade fast, then it soars
+		local at = from:Lerp(bend, s):Lerp(bend:Lerp(to, s), s)
+		local way = (bend - from):Lerp(to - bend, s)
+		-- its breast lifts, so the wings stand open to the eye behind it
+		return at, way.Unit + Vector3.new(0, 1.1, 0)
+	end
+	Strokes.fly(id, path, f)
+	for i = 1, 5 do
+		task.delay((f.delay or 0) + f.life * i / 7, function()
+			local at = path(i / 7)
+			Kit.burst(EMBER, CFrame.new(at), style.glow, f.span * 0.12, amount(5, scale))
+		end)
+	end
+	task.delay((f.delay or 0) + f.life * 0.8, function()
+		local at = path(0.8)
+		Kit.burst(EMBER, CFrame.new(at), style.glow, f.span * 0.16, amount(16, scale))
+	end)
+end
+
+-- What a weapon calls on top of its burst (Beasts.OF).
+local MYTH: { [string]: (string, WeaponPowers.Burst, Vector3, Vector3, number) -> () } = {}
+
+-- The bird flies out with the wave, wing beside wing.
+local function withWave(span: number)
+	return function(id: string, power: WeaponPowers.Burst, at: Vector3, look: Vector3, scale: number)
+		local far = at + look * (power.radius + 4)
+		local over = at + look * power.radius * 0.5 + Vector3.new(0, 5, 0) -- above the wave and the foe
+		flyBird(id, at + look * 3 + Vector3.new(0, 1, 0), over, far + Vector3.new(0, 11, 0), scale, {
+			span = span,
+			life = 1.2,
+			beats = 2,
+			unfold = 0.22,
+			grow = 0.25,
+		})
+	end
+end
+MYTH.firebird = withWave(14)
+MYTH.simurgh = withWave(18)
+MYTH.tengu = withWave(18)
+
+-- The lightning bird opens its wings over the field, and its strikes fall from them.
+function MYTH.impundulu(id, _, at, look, scale)
+	local over = at + look * 9 + Vector3.new(0, 7, 0)
+	flyBird(id, over - Vector3.new(0, 7, 0), over, over + Vector3.new(0, 3, 0), scale, {
+		span = 19,
+		life = 1.3,
+		beats = 1.5,
+		unfold = 0.3,
+		grow = 0.15,
+	})
+end
+
+-- The moon eater runs once round its prey and closes on it.
+function MYTH.bakunawa(id, power, at, look, scale)
+	local center = at + look * 4
+	local frame = flat(center + Vector3.new(0, 0.8, 0), look)
+	Strokes.coil(id, frame, power.radius * 0.95, 3.2, 1.25, 6.5, 1.15, 0)
+	-- then it leaps out of the ground across the whole view, over the prey, and dives back in
+	local side = look:Cross(Vector3.yAxis)
+	Strokes.swim(id, function(u)
+		local high = math.sin(math.clamp(u, -0.2, 1.2) * math.pi) * 14 - 2
+		return at + look * 9 + side * (u - 0.5) * 24 + Vector3.new(0, high, 0)
+	end, 0.8, 7.5, 1.25, PULL_TIME)
+	for i = -1, 1, 2 do
+		Kit.burst(EMBER, CFrame.new(at + look * 9 + side * 11 * i), WeaponStyles.DATA[id].glow, 2, amount(14, scale))
+	end
+end
+
+function MYTH.keris(id, power, at, look)
+	local frame = flat(at + look * 4 + Vector3.new(0, 0.6, 0), look)
+	Strokes.coil(id, frame, power.radius * 0.85, 2.6, 1.1, 4.6, 0.95, 0)
+end
+
+-- Stands a sign up `ahead` studs in front and `high` over the feet, facing the eye behind the wielder.
+local function stand(id: string, at: Vector3, look: Vector3, ahead: number, high: number, f: Strokes.Sign)
+	Strokes.sign(id, CFrame.lookAlong(at + look * ahead + Vector3.new(0, high, 0), look), f)
+end
+
+function MYTH.anansi(id, power, at, look)
+	local center = Kit.ground(at + look * 4) + Vector3.new(0, 0.7, 0)
+	Strokes.sign(id, flat(center, look), { radius = power.radius, life = 0.7, spin = 0.5 })
+	stand(id, at, look, 7, 1, { radius = power.radius * 0.6, life = 0.7, delay = 0.05, spin = 0.5 })
+end
+
+-- The bronze giant looks up out of the ground he shook.
+function MYTH.talos(id, _, at, look)
+	stand(id, at, look, 9, 0, { radius = 5, life = 0.9, rise = 5 })
+end
+
+-- The caught sun is hauled down out of the sky.
+function MYTH.maui(id, _, at, look)
+	stand(id, at, look, 12, 13, { radius = 6, life = 1, rise = -8, spin = -2.5 })
+end
+
+function MYTH.sickle(id, _, at, look)
+	stand(id, at, look, 10, 0, { radius = 6.5, life = 1.1, rise = 4 })
+end
+
+-- The pike breaks out of the river it brings.
+function MYTH.pike(id, power, at, look)
+	local side = look:Cross(Vector3.yAxis)
+	Strokes.swim(id, function(u)
+		local high = math.sin(math.clamp(u, -0.2, 1.2) * math.pi) * 8 - 1.5
+		return at + look * (5 + u * power.radius * 0.35) + side * (u - 0.5) * 20 + Vector3.new(0, high, 0)
+	end, 0.5, 14, 1.1, 0, 0.035)
+end
+
+-- Two drums, struck one after the other.
+function MYTH.leigong(id, _, at, look)
+	local side = look:Cross(Vector3.yAxis)
+	for i = -1, 1, 2 do
+		stand(id, at + side * 6 * i, look, 9, 5, {
+			radius = 4.6,
+			life = 0.8,
+			delay = if i < 0 then 0 else 0.18,
+			spin = 1.6 * i,
+			swell = 0.25,
+		})
+	end
+end
+
+-- The boat of the sun sails on ahead with the wave.
+function MYTH.barque(id, _, at, look)
+	stand(id, at, look, 12, 4, { radius = 10, life = 1.4, delay = 0.1, rise = 5, swell = 0.15 })
+end
+
+function MYTH.ygg(id, _, at, look)
+	stand(id, at, look, 11, 0, { radius = 9, life = 1.5, rise = 7 })
+end
+
+function MYTH.caladbolg(id, power, at, look)
+	stand(id, at, look, power.radius * 0.4, 3, { radius = 13, life = 1.3, rise = 2, swell = 0.2 })
+end
+
+-- The seer's wheel turns on the ground and opens before her.
+function MYTH.volva(id, _, at, look)
+	local floor = Kit.ground(at) + Vector3.new(0, 0.7, 0)
+	Strokes.sign(id, flat(floor, look), { radius = 9, life = 1.2, spin = 1.2 })
+	stand(id, at, look, 9, 6, { radius = 5, life = 1.1, delay = 0.1, spin = -1.2 })
+end
+
+-- The goddess steps out and it is morning.
+function MYTH.cave(id, _, at, look)
+	stand(id, at, look, 14, 0, { radius = 9, life = 1.5, rise = 8, spin = 0.8, swell = 0.1 })
+end
+
+-- Both guardians roar, one on each side.
+function MYTH.hfist(id, _, at, look)
+	local side = look:Cross(Vector3.yAxis)
+	for i = -1, 1, 2 do
+		local spot = at + side * 7 * i
+		stand(id, spot, look, 10, 3, { radius = 5.5, life = 1.2, rise = 2.5, swell = 0.35 })
+	end
+end
+
+-- The fire giant rises behind the wall of fire.
+function MYTH.surtr(id, _, at, look)
+	stand(id, at, look, 18, 0, { radius = 13, life = 1.6, rise = 10, swell = 0.1 })
+end
+
+-- Bats, moths and suns dive on the foe one by one.
+local DIVE: { [string]: number } = { xibalba = 8, butterfly = 6.5, houyi = 7.5 } -- wingspan
+local function dive(id: string, at: Vector3, index: number)
+	local turn = 2.4 * index
+	local from = at + Vector3.new(math.cos(turn) * 9, 11, math.sin(turn) * 9)
+	local bend = at + Vector3.new(math.cos(turn + 1.4) * 7, 6, math.sin(turn + 1.4) * 7)
+	local away = at + Vector3.new(math.cos(turn + 3) * 9, 8, math.sin(turn + 3) * 9)
+	Strokes.fly(id, function(k)
+		if k > 0.45 then -- through the foe and up again
+			local s = (k - 0.45) / 0.55
+			return at:Lerp(away, s) - Vector3.new(0, s * (1 - s) * 8, 0), (away - at).Unit + Vector3.yAxis
+		end
+		local s = (k / 0.45) ^ 1.5
+		local spot = from:Lerp(bend, s):Lerp(bend:Lerp(at, s), s)
+		return spot, (bend - from):Lerp(at - bend, s).Unit + Vector3.new(0, 0.9, 0)
+	end, { span = DIVE[id], life = 0.8, beats = 4, unfold = 0.1 })
+end
+
 local SHOW: { [string]: (string, WeaponPowers.Burst, Vector3, Vector3, number) -> () } = {}
 
 function SHOW.ring(id, power, at, look, scale)
@@ -248,7 +432,23 @@ function SHOW.cuts(id, power, at, look, scale)
 		)
 	end
 	groundRing(id, at, look, power.radius, scale, CUTS_BREAK)
-	burst(id, center, nil, 10, 0.4, CUTS_BREAK)
+	-- dawn: the sun crow rises through the breaking cuts and opens its wings over the field
+	local rise = at + look * 13
+	flyBird(
+		id,
+		rise - Vector3.new(0, 3, 0),
+		rise + Vector3.new(0, 7, 0),
+		rise + look * 9 + Vector3.new(0, 15, 0),
+		scale,
+		{
+			span = 27,
+			life = 1.7,
+			delay = CUTS_BREAK - 0.02,
+			beats = 1.1,
+			unfold = 0.22,
+			grow = 0.3,
+		}
+	)
 	-- the last cut: one clean crescent across everything
 	local frame = flat(at + look * 4, look) * CFrame.Angles(rad(28), 0, 0) * CFrame.Angles(0, rad(-40), 0)
 	for i = 0, 1 do
@@ -284,11 +484,16 @@ local function bolt(id: string, at: Vector3, index: number, scale: number)
 		TweenService:Create(trail, TweenInfo.new(0.1), { Position = at }):Play()
 		task.delay(0.12, Kit.dropTrail, trail)
 	elseif id == LEGEND then
-		-- a great cross cut where the foe stands
-		for side = -1, 1, 2 do
-			local along = Vector3.new(math.cos(turn), 1.1 * side, math.sin(turn)).Unit
-			stab(id, at - along * 13, along, 26, 2.4, 0.06, 0.34, if side == 1 then 0.05 else 0)
+		-- three talons rake the foe
+		local rake = Vector3.new(math.cos(turn) * 0.7, -1.2, math.sin(turn) * 0.7).Unit
+		local apart = rake:Cross(workspace.CurrentCamera.CFrame.LookVector)
+		apart = if apart.Magnitude > 1e-3 then apart.Unit else Vector3.xAxis
+		for i = -1, 1 do
+			local long = if i == 0 then 21 else 16
+			stab(id, at + apart * i * 2 - rake * long * 0.6, rake, long, 1.9, 0.07, 0.36, 0.03 * (i + 1))
 		end
+	elseif DIVE[id] then
+		dive(id, at, index)
 	else
 		stab(id, from, way.Unit, way.Magnitude, 1.6 + band * 0.5, 0.07, 0.34, 0)
 	end
@@ -326,7 +531,11 @@ function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Ve
 		link(id, a, b, scale)
 	elseif kind == "Burst" then
 		local look = Vector3.new(b.X, 0, b.Z)
-		SHOW[data.burst.kind](id, data.burst, a, if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis, scale)
+		look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
+		SHOW[data.burst.kind](id, data.burst, a, look, scale)
+		if MYTH[id] and Strokes.ready(id) then
+			MYTH[id](id, data.burst, a, look, scale)
+		end
 		local band = WeaponStyles.band(WeaponStyles.DATA[id].tier)
 		if band == 4 then
 			if data.burst.kind == "cuts" then
@@ -343,14 +552,13 @@ function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Ve
 	end
 end
 
--- The last blow of a legendary's combo: a tall crescent leaves the blade, and the cuts nobody saw follow it.
+-- The last blow of a legendary's combo: a tall crescent leaves the blade, and the sun crow flies with it.
 function Powers.finisher(char: Model, root: BasePart, id: string, scale: number)
 	if id ~= LEGEND then
 		return
 	end
 	local style = WeaponStyles.DATA[id]
 	local look = root.CFrame.LookVector
-	local side = root.CFrame.RightVector
 	local from = root.Position + look * 4 + Vector3.new(0, 1, 0)
 	local frame = flat(from, look) * CFrame.Angles(rad(62), 0, 0) * CFrame.Angles(0, rad(-35), 0)
 	arc(id, "body", function()
@@ -365,12 +573,15 @@ function Powers.finisher(char: Model, root: BasePart, id: string, scale: number)
 		fly = look * 42,
 		grow = 0.3,
 	})
-	for i = 1, 5 do
-		local lean = i * 2.4
-		local along = (side * math.cos(lean) + Vector3.yAxis * math.sin(lean) * 0.7 + look * 0.25).Unit
-		local through = from + look * (5 + i * 1.5)
-		stab(id, through - along * 9, along, 18, 1, 0.05, 0.3, 0.14 + i * 0.035)
-	end
+	-- the sun crow leaves the blade with it
+	flyBird(id, from, from + look * 16, from + look * 30 + Vector3.new(0, 13, 0), scale, {
+		span = 15,
+		life = 1.15,
+		delay = 0.06,
+		beats = 2,
+		unfold = 0.2,
+		grow = 0.35,
+	})
 	Kit.shoot(
 		EMBER,
 		CFrame.lookAt(from, from + look) * CFrame.Angles(-math.pi / 2, 0, 0),
@@ -422,7 +633,14 @@ function Powers.reveal(char: Model, id: string, scale: number)
 			-- one cut from the ground to the sky, and the field answers
 			local foot = root.Position - Vector3.new(0, 3, 0) + root.CFrame.LookVector * 3
 			stab(id, foot, Vector3.yAxis, 42, 3.4, 0.12, 0.7, 0.45)
-			stab(id, foot, Vector3.yAxis, 30, 1.4, 0.1, 0.9, 0.5)
+			flyBird(id, foot, foot + Vector3.new(0, 9, 0), foot + Vector3.new(0, 20, 0), scale, {
+				span = 17,
+				life = 1.6,
+				delay = 0.55,
+				beats = 1.3,
+				unfold = 0.25,
+				grow = 0.2,
+			})
 			groundRing(id, root.Position, root.CFrame.LookVector, 14, scale, 0.5)
 			task.delay(0.5, function()
 				Cinema.lines(char, style.glow, 0.4)

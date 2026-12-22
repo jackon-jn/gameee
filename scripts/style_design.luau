@@ -405,7 +405,9 @@ return {
 		idle = { hand = { 0.3, -0.85, -0.3 }, blade = { 0.6, -0.42, 0.65 }, st = 26, lean = 8, twist = -20 }, -- the tip rests on the ground: Shared.WeaponGuard lifts it to touch
 		-- up on the shoulder
 		ending = { hand = { 0.2, -0.3, -0.85 }, blade = { 0.35, 0.65, 0.65 }, st = 24, twist = 10, lean = -4 },
-		run = { hand = { 0.3, -0.85, -0.2 }, blade = { 0.5, -0.42, 0.75 }, lean = 14, twist = -10 },
+		-- one hand behind, the blade along the ground (Shared.WeaponGuard.trail lays it there), the left arm runs free
+		drag = true,
+		run = { hand = { 0.5, -0.75, 0.45 }, blade = { 0.2, -0.2, 0.95 }, left = { 0, 10, 0 }, lean = 16, twist = -14 },
 		swing = 0,
 		moves = {
 			cleave = move({ cut(40, 135, -112, { body = 1.25, st = 34 }) }, { step = 4 }),

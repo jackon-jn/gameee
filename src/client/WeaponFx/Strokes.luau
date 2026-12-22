@@ -7,6 +7,7 @@ local SlashPath = require(game:GetService("ReplicatedStorage").Shared.SlashPath)
 local WeaponStyles = require(game:GetService("ReplicatedStorage").Shared.WeaponStyles)
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+local Beasts = require(script.Parent.Beasts)
 local Sheets = require(script.Parent.Sheets)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
 
@@ -123,6 +124,9 @@ function Strokes.prepare(id: string)
 			for kind, count in extra do
 				wanted[kind] = count
 			end
+		end
+		if Beasts.OF[id] then
+			wanted.beast = Beasts.OF[id].count
 		end
 		for kind: any, count in wanted do
 			pool.sheets[kind] = {}
@@ -249,6 +253,118 @@ function Strokes.burst(id: string, at: Vector3, turn: CFrame?, radius: number, l
 		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
 		sheet.part.CFrame = frame * CFrame.Angles(0, 0, spin)
 		return math.clamp((k - 0.5) / 0.22, 0, 1) -- quick: half-faded streaks look grey
+	end)
+end
+
+-- Creatures -------------------------------------------------------------------------------------------------------------
+
+-- How far a creature has faded: it flares up at once and burns out over the last part of its life.
+local function burn(k: number): number
+	return math.max(1 - k / 0.08, (k - 0.72) / 0.28, 0)
+end
+
+export type Flight = {
+	span: number, -- studs from wing tip to wing tip
+	life: number,
+	delay: number?,
+	beats: number, -- wing beats a second
+	unfold: number?, -- share of its life until the wings are open
+	grow: number?, -- extra size by the end
+}
+
+-- A winged creature: `path` gives where it is and where its beak points over its life. It turns about its own line to
+-- show its wings to the camera.
+function Strokes.fly(id: string, path: (k: number) -> (Vector3, Vector3), f: Flight)
+	play(id, "beast", f.delay or 0, f.life, function(sheet, k, t)
+		local at, way = path(k)
+		local beak = way.Unit
+		local side = beak:Cross(workspace.CurrentCamera.CFrame.Position - at)
+		side = if side.Magnitude > 1e-3 then side.Unit else beak:Cross(Vector3.yAxis).Unit
+		local open = math.clamp(k / (f.unfold or 0.12), 0, 1)
+		open = 0.12 + 0.88 * (1 - (1 - open) ^ 3)
+		Sheets.wings(sheet, t * f.beats * math.pi * 2 + 1.2, 0.95, open)
+		local span = f.span * (1 + (f.grow or 0) * k)
+		sheet.part.Size = Vector3.new(span, span, span * 0.7)
+		sheet.part.CFrame = CFrame.fromMatrix(at, side, beak)
+		return burn(k)
+	end)
+end
+
+-- A serpent of `thick` studs that runs round `frame` (its Z is the axis) from `wide` studs out to `close`, `turns` times,
+-- its back outward and up so it shows from behind as well as from above.
+function Strokes.coil(
+	id: string,
+	frame: CFrame,
+	wide: number,
+	close: number,
+	turns: number,
+	thick: number,
+	life: number,
+	delay: number
+)
+	local LONG = math.pi * 1.35 -- radians of the circle the body covers
+	play(id, "beast", delay, life, function(sheet, k)
+		local run = 1 - (1 - k) ^ 1.6
+		local r = wide + (close - wide) * run
+		local half, tall = r + thick, thick * 2
+		Sheets.body(sheet, function(u)
+			local angle = run * turns * math.pi * 2 - (1 - u) * LONG
+			local out = Vector3.new(math.cos(angle), math.sin(angle), 0)
+			local far = r * (1 + (1 - u) * 0.15) + math.sin(u * 13 - k * 16) * thick * 0.14
+			local up = math.sin(u * 9 - k * 14) * thick * 0.25 + (u - 0.5) * thick * 0.5
+			local back = (out * 0.62 + Vector3.new(0, 0, 0.78)) * thick * 0.5
+			local fit = Vector3.new(1 / half, 1 / half, 0.3 / tall)
+			return (out * far + Vector3.new(0, 0, up)) * fit, back * fit
+		end)
+		sheet.part.Size = Vector3.new(half * 2, half * 2, tall * 2)
+		sheet.part.CFrame = frame
+		return burn(k)
+	end)
+end
+
+-- A serpent or a fish that swims along `path` (points in space from u = 0 to 1), its whole length `long` of it.
+function Strokes.swim(
+	id: string,
+	path: (u: number) -> Vector3,
+	long: number,
+	thick: number,
+	life: number,
+	delay: number,
+	sway: number? -- how far it bends, as a part of `thick`
+)
+	play(id, "beast", delay, life, function(sheet, k)
+		local head = k * (1 + long)
+		local middle = path(math.clamp(head - long / 2, 0, 1))
+		local eye = workspace.CurrentCamera.CFrame.Position
+		local box = CFrame.new(middle)
+		local half = 40 -- studs the box reaches; the body stays well inside
+		Sheets.body(sheet, function(u)
+			local s = head - (1 - u) * long
+			local at = path(s)
+			local way = path(s + 0.02) - path(s - 0.02)
+			local back = way:Cross(at - eye)
+			back = if back.Magnitude > 1e-3 then back.Unit else Vector3.yAxis
+			back = if back.Y < 0 then -back else back
+			at += back * math.sin(u * 11 - k * 14) * thick * (sway or 0.18)
+			local fit = Vector3.new(1 / half, 1 / half, 0.3 / half)
+			return (at - middle) * fit, back * thick * 0.5 * fit
+		end)
+		sheet.part.Size = Vector3.new(half * 2, half * 2, half * 2)
+		sheet.part.CFrame = box
+		return burn(k)
+	end)
+end
+
+-- A web or a sign that opens at `frame`, holds and burns away. `spin` turns it, `rise` lifts it, `swell` lets it grow on.
+export type Sign = { radius: number, life: number, delay: number?, spin: number?, rise: number?, swell: number? }
+function Strokes.sign(id: string, frame: CFrame, f: Sign)
+	play(id, "beast", f.delay or 0, f.life, function(sheet, k)
+		Sheets.flat(sheet)
+		local open = 1 - (1 - math.min(k / 0.25, 1)) ^ 3
+		local size = f.radius * 2 * (0.35 + 0.65 * open) * (1 + (f.swell or 0) * k)
+		sheet.part.Size = Vector3.new(size, size, 0.1)
+		sheet.part.CFrame = (frame + Vector3.new(0, (f.rise or 0) * open, 0)) * CFrame.Angles(0, 0, k * (f.spin or 0))
+		return math.max(1 - k / 0.12, (k - 0.6) / 0.4, 0)
 	end)
 end
 
