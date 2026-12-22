@@ -103,6 +103,10 @@ local function rewind(body: Model, list: { Then }, time: number)
 		if not (sample and body.Parent and World.living(body)) then
 			return
 		end
+		local here = body:GetPivot().Position
+		if World.ray(here, sample.frame.Position - here) then
+			break -- a wall has gone up since
+		end
 		body:PivotTo(sample.frame)
 		task.wait(0.04)
 	end

@@ -232,7 +232,12 @@ Space["Paired Rings"] = function(c)
 				local root = World.root(body) :: BasePart
 				local out = (other.data.dir :: Vector3) * 5
 				c:tell("pass", { from = self.at, at = other.at, target = body })
-				body:PivotTo(CFrame.lookAlong(World.floor(other.at + out) + UP * 3, root.CFrame.LookVector * FLAT))
+				body:PivotTo(
+					CFrame.lookAlong(
+						World.floor(World.short(other.at + UP * 3, out)) + UP * 3,
+						root.CFrame.LookVector * FLAT
+					)
+				)
 			end
 		end
 	end

@@ -283,9 +283,9 @@ Mirrors["Cracked Luck"] = function(c)
 			spent("dash")
 		end
 		local gain = humanoid.Health - last
-		if not soured and gain >= 3 then
+		if not soured and gain >= 3 and World.hostile(c.caster, target) then
 			soured = true
-			humanoid.Health -= gain / 2
+			humanoid.Health = math.max(1, humanoid.Health - gain / 2)
 			spent("heal")
 		end
 		last = humanoid.Health

@@ -164,6 +164,12 @@ function World.ray(from: Vector3, move: Vector3): RaycastResult?
 	return workspace:Raycast(from, move, params())
 end
 
+-- Where a step from a point ends: at its full length, or a body's width before a wall.
+function World.short(from: Vector3, move: Vector3): Vector3
+	local hit = World.ray(from, move)
+	return if hit then from + move.Unit * math.max(0, hit.Distance - 1.5) else from + move
+end
+
 -- No wall between a point (looked at from `up` studs above it, default 2.5) and a body.
 function World.sees(from: Vector3, target: Model, up: number?): boolean
 	local root = World.root(target)

@@ -642,8 +642,10 @@ Stars["Even Scales"] = function(c)
 	if not (a and b) or a.Health <= 0 or b.Health <= 0 then
 		return
 	end
-	if a == b then
-		c:heal(friend, 12) -- nobody to share with
+	-- Nobody to share with. A player's health is never poured out by someone else's press.
+	local richer = b.Health / b.MaxHealth > a.Health / a.MaxHealth
+	if a == b or (richer and Players:GetPlayerFromCharacter(friend)) then
+		c:heal(c.caster, 12)
 		return
 	end
 	local share = (a.Health / a.MaxHealth + b.Health / b.MaxHealth) / 2 + 0.08

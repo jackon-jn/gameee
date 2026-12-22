@@ -287,7 +287,7 @@ Sound["Tripwire String"] = function(c)
 		look = "string",
 	})
 	task.wait(0.6)
-	while wall.alive and c.root.Parent do
+	while wall.alive and c:alive() do
 		for _, target in c:enemies(at, half.Magnitude + 2) do
 			if offLine(a, b, c:at(target)) < 2.2 and math.abs(c:at(target).Y - at.Y) < 5 then
 				c:stop(wall, "twang")

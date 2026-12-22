@@ -110,7 +110,7 @@ local function loose(c: Cast)
 	c:cooldown(1)
 end
 
-local wrapped: { [Model]: number } = {} -- weapons with a thread round them hit weaker, until when
+local wrapped: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- weapons with a thread round them hit weaker, until when
 
 Harm.filter(function(attacker, _, damage)
 	if attacker and (wrapped[attacker] or 0) > os.clock() then
@@ -865,7 +865,12 @@ Threads["Thread From Heaven"] = function(c)
 				local k = (i - 1) / 20
 				if World.living(friend) then
 					local way = c.root.CFrame.LookVector * FLAT
-					friend:PivotTo(CFrame.lookAlong(from:Lerp(to, k) + UP * 9 * math.sin(k * math.pi), way.Unit))
+					local at = from:Lerp(to, k) + UP * 9 * math.sin(k * math.pi)
+					local here = c:at(friend)
+					if World.ray(here, at - here) then
+						return false -- a wall or roof is in the way: they drop here
+					end
+					friend:PivotTo(CFrame.lookAlong(at, way.Unit))
 				end
 				return nil
 			end)

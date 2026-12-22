@@ -157,7 +157,7 @@ local function spill(c: Cast, at: Vector3, amount: number, source: Model?, time:
 	})
 	task.spawn(function()
 		task.wait(0.45)
-		while ribbon.alive and ribbon.ends > os.clock() and c.root.Parent do
+		while ribbon.alive and ribbon.ends > os.clock() and c:alive() do
 			for _, body in drinkers(c, spot) do
 				if body ~= source or os.clock() - ribbon.born > PATIENCE then
 					World.stop(ribbon, "go")

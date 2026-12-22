@@ -496,7 +496,7 @@ Illusion["Hall of Doors"] = function(c)
 					if out then
 						rest[target] = os.clock() + 0.9
 						local way = CFrame.fromAxisAngle(UP, math.random() * math.pi * 2).LookVector
-						local to = World.floor(out.at + UP * 3 + way * 3) + UP * 3
+						local to = World.floor(World.short(out.at + UP * 3, way * 3)) + UP * 3
 						c:tell("through", { from = at, at = to })
 						target:PivotTo(CFrame.lookAlong(to, way))
 						fool(c, target, 1)
@@ -564,7 +564,7 @@ Illusion["Rope or Snake"] = function(c)
 			look = if i == real then "snake" else "rope",
 		})
 		task.delay(0.6, function()
-			while rope.alive and c.root.Parent do
+			while rope.alive and c:alive() do
 				local target = c:enemies(at, 4)[1]
 				if target and math.abs(c:at(target).Y - at.Y) < 5 then
 					if i == real then
@@ -760,7 +760,7 @@ Illusion["Butterfly Dream"] = function(c)
 		swarm.stop()
 	end)
 	local passed: { [Model]: boolean } = {}
-	while swarm.alive and c.root.Parent do
+	while swarm.alive and c:alive() do
 		local height = c.root.Position.Y - World.floor(c.root.Position).Y
 		rise.LineVelocity = math.clamp((9 - height) * 4, -14, 26)
 		for _, target in c:enemies(c.root.Position, 11) do

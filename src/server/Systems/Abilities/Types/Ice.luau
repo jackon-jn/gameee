@@ -389,7 +389,7 @@ Ice["Curling Stone"] = function(c)
 		speed = math.max(speed - 9 * dt, 20)
 		local home = (c.root.Position - pos) * FLAT
 		if not out then
-			if home.Magnitude < 7 or not c.root.Parent then
+			if home.Magnitude < 7 or not c:alive() then
 				break
 			end
 			dir = home.Unit
@@ -561,12 +561,15 @@ Ice["Numbing Frost"] = function(c)
 			end
 			c:tell("thaw", { target = friend, time = 6 })
 			local part = owed / 12
-			c:every(0.5, 12, function()
-				local humanoid = World.living(friend)
-				if humanoid then
+			task.spawn(function() -- owed even when the caster is gone
+				for _ = 1, 12 do
+					local humanoid = World.living(friend)
+					if not humanoid then
+						return
+					end
 					humanoid.Health = math.max(1, humanoid.Health - part) -- pain that comes late never kills
+					task.wait(0.5)
 				end
-				return nil
 			end)
 		end,
 	})
