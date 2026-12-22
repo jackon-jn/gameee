@@ -5,7 +5,7 @@
 -- behind the turn like something with weight and sways with walking. A sheet made with a paper colour also unrolls when
 -- taken out and rolls up when put away: a SurfaceGui cannot bend, so blank strips stand in for it, then the ink fades in.
 -- Owners build their UI in `surface` (a canvas pixel is about a screen pixel) and call setOpen. While any sheet is out
--- the HUD under it is hidden and the local player's `Reading` attribute is set (Movement walks at half speed); the
+-- the HUD under it fades away (HudFade) and the local player's `Reading` attribute is set (Movement walks at half speed); the
 -- server hears which sheet it is, so other players see it. If another system takes the camera, or the character goes,
 -- every sheet closes at once.
 local GuiService = game:GetService("GuiService")
@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local HudFade = require(script.Parent.HudFade)
 
 local DISTANCE = 1.6 -- studs from the eye to the sheet
 local FILL_X, FILL_Y = 0.84, 0.74 -- most of the free screen (below Roblox's top bar) the sheet may cover
@@ -90,7 +91,6 @@ local mouseWas = Enum.MouseBehavior.Default
 local toldServer = ""
 local shrink = 1 -- < 1 when a wall is closer than the sheet: the rig moves toward the eye
 local phase = 0
-local hiddenHud: { ScreenGui } = {}
 local hiddenBody: { [BasePart]: number } = {} -- each body part's LocalTransparencyModifier before the sheet came out
 local stickZone: GuiObject? = nil -- the touch thumbstick's area, cut down to STICK_ZONE while a sheet is out
 local stickPosition, stickSize = UDim2.new(), UDim2.new()
@@ -395,13 +395,7 @@ local function begin(camera: Camera, root: BasePart)
 		end
 		rayParams.FilterDescendantsInstances = { character, camera }
 	end
-	table.clear(hiddenHud)
-	for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
-		if gui:IsA("ScreenGui") and gui.Enabled and gui.DisplayOrder < HUD_BELOW and gui.Name ~= "TouchGui" then
-			gui.Enabled = false
-			table.insert(hiddenHud, gui)
-		end
-	end
+	HudFade.hide(HUD_BELOW)
 	promptsWere = ProximityPromptService.Enabled
 	ProximityPromptService.Enabled = false
 	if not mouseGui then
@@ -424,8 +418,8 @@ local function begin(camera: Camera, root: BasePart)
 	watchLook()
 end
 
--- Puts back what begin changed; the camera only if nothing else has taken it.
-local function finish(restoreCamera: boolean)
+-- Puts back what begin changed; the camera only if nothing else has taken it. The HUD fades in unless `atOnce`.
+local function finish(restoreCamera: boolean, atOnce: boolean)
 	active = false
 	lastCamera = nil
 	RunService:UnbindFromRenderStep("HeldPaper")
@@ -444,13 +438,7 @@ local function finish(restoreCamera: boolean)
 	for _, sheet in sheets do
 		sheet.part.Parent = nil
 	end
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	for _, gui in hiddenHud do
-		if gui.Parent == playerGui then
-			gui.Enabled = true
-		end
-	end
-	table.clear(hiddenHud)
+	HudFade.show(atOnce)
 	ProximityPromptService.Enabled = promptsWere
 	if mouseGui then
 		mouseGui.Enabled = false
@@ -471,7 +459,7 @@ local function lose(restoreCamera: boolean)
 			task.spawn(sheet.onLost)
 		end
 	end
-	finish(restoreCamera)
+	finish(restoreCamera, true)
 	tell()
 end
 
@@ -494,7 +482,7 @@ local function step(dt: number)
 		anyOpen = anyOpen or sheet.open
 	end
 	if not anyOpen and cameraAlpha <= 0 then
-		finish(true)
+		finish(true, false)
 		return
 	end
 

@@ -41,6 +41,7 @@ Contract.REMOTES = {
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
+	{ name = "MapPins.Edit", direction = "toServer", payload = { "number", "number", "number", "string" } }, -- pin index, colour, icon, note
 	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
@@ -111,7 +112,11 @@ Contract.SAVE = {
 			stats = "{ walked, forged, travels, golems, playtime, questGold }",
 		},
 	},
-	{ key = "MapPins", owner = "MapPins", fields = { List = "{ {x: number, z: number, c: number} }" } },
+	{
+		key = "MapPins",
+		owner = "MapPins",
+		fields = { List = "{ {x: number, z: number, c: number, i: number?, n: string?} }" },
+	},
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },

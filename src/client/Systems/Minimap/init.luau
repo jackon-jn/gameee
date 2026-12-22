@@ -1,12 +1,13 @@
 --!strict
 -- Round minimap (top-left under the Roblox top bar, north up) over the painted world tiles (MapArt), plus a client-only
--- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away. Custom map pins
--- show as flags. Clicking it opens the world map; its size is the MinimapSize setting (Settings panel).
+-- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away, and as a marker with the distance
+-- over the world (BeaconMark). Custom map pins show as their icon. Clicking it opens the world map; its size is the MinimapSize setting (Settings panel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -14,6 +15,7 @@ local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
+local BeaconMark = require(script.BeaconMark)
 
 local HALF = WorldLayout.HALF
 local ZOOM = 2.5
@@ -232,8 +234,9 @@ local function build()
 	beaconButton.Size = UDim2.fromOffset(56, 56)
 end
 
-local function placeBeacon(pos: Vector3)
+local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
 	beaconAt = pos
+	BeaconMark.show(pos, look or { glyph = "flag", color = BEACON_GOLD, note = "" })
 	if not beaconPart then
 		local anchor = Instance.new("Part")
 		anchor.Name = "LocalBeacon"
@@ -278,9 +281,10 @@ end
 
 -- Track a spot from the world map (nil clears it). The ground there may not be streamed in, so the beam starts
 -- at the player's height when the downward ray finds nothing; the beam is tall enough to see either way.
-function Minimap.setBeacon(x: number?, z: number?)
+function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
 	if not x or not z then
 		beaconAt = nil
+		BeaconMark.hide()
 		if beaconPart then
 			beaconPart:Destroy()
 			beaconPart, ring = nil, nil
@@ -292,7 +296,7 @@ function Minimap.setBeacon(x: number?, z: number?)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = if player.Character then { player.Character :: Instance } else {}
 	local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -2600, 0), params)
-	placeBeacon(if hit then hit.Position else Vector3.new(x, if root then root.Position.Y - 3 else 0, z))
+	placeBeacon(if hit then hit.Position else Vector3.new(x, if root then root.Position.Y - 3 else 0, z), look)
 end
 
 local function dropBeacon()
@@ -325,8 +329,8 @@ local function updatePins()
 		entry.mark:Destroy()
 	end
 	table.clear(pinMarks)
-	for _, pin in MapArt.pins(player:GetAttribute("MapPins")) do
-		local mark = MapArt.image(clip, "flag", 18)
+	for _, pin in MapPinData.decode(player:GetAttribute("MapPins")) do
+		local mark = MapArt.image(clip, MapArt.pinGlyph(pin.i), 18)
 		mark.ImageColor3 = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
 		mark.ZIndex = 3
 		table.insert(pinMarks, { mark = mark, x = pin.x, z = pin.z })

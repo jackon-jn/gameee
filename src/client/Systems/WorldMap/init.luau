@@ -2,8 +2,9 @@
 -- Painted world map (MapArt tiles, 2026-12-18) on a paper sheet held in one hand (HeldPaper, 2026-12-22). The paper
 -- slides under the finger and glides on (MapPan); a short click or tap on it draws a pin. Everything else is printed on
 -- the sheet: a legend whose rows switch their marks on and off, how much is explored, a compass, a scale bar, a line of
--- controls and a wax seal that closes the map. Ground not yet walked (MapFog) is blank paper, and what was found since
--- the map was last out bleeds in like ink. Waystone, landmark and pin cards have Teleport, Track and Remove. Opens with
+-- controls, two zoom buttons and a wax seal that closes the map. Ground not yet walked (MapFog) is blank paper, and what was found since
+-- the map was last out bleeds in like ink. A waystone's card tells of its region and travels there once
+-- attuned; a pin's card sets its colour, icon and note; the tracked spot pulses (Minimap shows it in the world). Opens with
 -- M (Input Action System), the touch Map button or a MapKiosk prompt. Input on the sheet comes in canvas pixels;
 -- UserInputService positions go through HeldPaper's toCanvas.
 local CollectionService = game:GetService("CollectionService")
@@ -16,7 +17,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
+local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -51,9 +54,14 @@ local LABEL_AT: { [string]: Vector2 } = { Wilds = Vector2.new(-1500, -1000), Daw
 local FILTERS = {
 	{ "way", "Waystones", "way" },
 	{ "site", "Landmarks", "ruin" },
-	{ "pin", "Your pins", "flag" },
+	{ "pin", "Waypoints", "flag" },
 	{ "boss", "Boss", "boss" },
+	{ "you", "You", "arrow" },
 } -- category, name in the legend, MapArt glyph
+local BOLD_ICONS = { boss = true, mine = true } -- drawn in full ink: their thin lines are lost in gold
+local HEARTLANDS = "The open land between the realms."
+local UNDERWORLD = "The deep roads under the realms."
+local PULSE = TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1)
 
 type Item = {
 	frame: GuiObject,
@@ -76,10 +84,13 @@ type Card = {
 	at: Vector2,
 	chip: string?,
 	chipOn: boolean?,
-	go: string?,
+	about: string?,
+	glyph: string?, -- its marker in the world while tracked
 	onGo: (() -> ())?,
+	goLocked: boolean?,
 	onRemove: (() -> ())?,
-	onSwatch: ((number) -> ())?,
+	pin: MapPinData.Pin?,
+	onEdit: (() -> ())?, -- the card changed `pin`
 	noTrack: boolean?,
 }
 
@@ -98,7 +109,7 @@ local items: { Item } = {}
 local pinItems: { Item } = {}
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
 local stoneMarks: { { id: string, art: ImageLabel } } = {}
-local realmTexts: { { zone: any, text: TextLabel, crest: Frame? } } = {}
+local realmTexts: { { zone: any, text: TextLabel, halo: UIStroke, crest: Frame? } } = {}
 local puffs: { GuiObject } = {}
 local regions: { Region } = {}
 local overall: TextButton
@@ -110,17 +121,21 @@ local scaleText: TextLabel
 local legend: Frame
 local underButton: TextButton
 local quill: ImageLabel
-local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true }
+local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true, you = true }
 local closeButton: ImageButton
 local card: Frame
 local cardTitle: TextLabel
 local cardSub: TextLabel
 local cardChip: TextLabel
-local cardInfo: TextLabel
+local cardAbout: TextLabel
 local goButton: TextButton
 local trackButton: TextButton
 local removeButton: TextButton
 local swatches: Frame
+local iconRow: Frame
+local choices: { { stroke: UIStroke, key: string, value: number } } = {} -- the card's colour and icon buttons
+local noteBox: TextBox
+local pulse: Tween
 local cardSpec: Card? = nil
 local seen: { [string]: boolean } = {}
 local open: { [string]: boolean } = {}
@@ -242,23 +257,42 @@ local function refreshCard()
 	if not spec then
 		return
 	end
-	cardTitle.Text = spec.title
+	local pin = spec.pin
+	cardTitle.Text = if pin and pin.n ~= "" then pin.n :: string else spec.title
+	local root = rootPart()
 	cardSub.Text = spec.sub
+	if root then
+		local studs = (Vector2.new(root.Position.X, root.Position.Z) - spec.at).Magnitude
+		cardSub.Text ..= `  ·  {commas(studs * CombatUIConfig.METRES_PER_STUD)} m`
+	end
 	cardChip.Visible = spec.chip ~= nil
 	cardChip.Text = spec.chip or ""
 	cardChip.BackgroundColor3 = if spec.chipOn then Theme.GOLD else Theme.MUTED
-	local root = rootPart()
-	cardInfo.Text = if root
-		then `{commas((Vector2.new(root.Position.X, root.Position.Z) - spec.at).Magnitude)} studs away`
-		else ""
-	goButton.Visible = spec.go ~= nil
-	goButton.Text = spec.go or ""
+	cardAbout.Visible = spec.about ~= nil
+	cardAbout.Text = spec.about or ""
+	goButton.Visible = spec.onGo ~= nil
+	goButton.Active, goButton.AutoButtonColor, goButton.TextTransparency = true, true, 0
+	goButton.BackgroundColor3 = if spec.goLocked then Theme.MUTED else Theme.GOLD
+	if spec.goLocked then
+		Theme.disable(goButton)
+	end
 	trackButton.Visible = not spec.noTrack
 	trackButton.Text = if tracking(spec.at) then "Stop tracking" else "Track"
+	trackButton.Size = UDim2.new(if spec.onRemove then 0.5 else 1, if spec.onRemove then -4 else 0, 1, 0)
 	removeButton.Visible = spec.onRemove ~= nil
-	swatches.Visible = spec.onSwatch ~= nil
+	swatches.Visible, iconRow.Visible, noteBox.Visible = pin ~= nil, pin ~= nil, pin ~= nil
+	if pin then
+		for _, choice in choices do
+			local on = (pin :: any)[choice.key] == choice.value
+			choice.stroke.Thickness = if on then 3 else 1
+			choice.stroke.Color = if on then Theme.INK_TEXT else Theme.INK_MUTED
+		end
+		if not noteBox:IsFocused() then
+			noteBox.Text = pin.n or ""
+		end
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = if goButton.Visible then goButton else trackButton
+		GuiService.SelectedObject = if goButton.Visible and not spec.goLocked then goButton else trackButton
 	end
 end
 
@@ -267,13 +301,43 @@ local function openCard(spec: Card?)
 	refreshCard()
 end
 
-local function regionOf(x: number, z: number): string
+local function realmAt(x: number, z: number): any
 	for _, zone in WorldLayout.ZONES do
 		if isRealm(zone) and inBox(zone, x, z) then
-			return zoneName(zone)
+			return zone
 		end
 	end
-	return "Heartlands"
+	return nil
+end
+
+local function regionOf(x: number, z: number): string
+	local zone = realmAt(x, z)
+	return if zone then zoneName(zone) else "Heartlands"
+end
+
+-- A line on the land around a spot: its kingdom's motto and how much of it the player has found.
+local function aboutRegion(x: number, z: number): string
+	local zone = realmAt(x, z)
+	local kingdom = zone and Kingdoms.BY_ID[zone.id]
+	local name = regionOf(x, z)
+	for _, region in regions do
+		if region.name == name and region.pct then
+			return `{if kingdom then kingdom.motto else HEARTLANDS} {region.pct.Text} explored.`
+		end
+	end
+	return HEARTLANDS
+end
+
+-- How a tracked spot is marked in the world.
+local function lookOf(glyph: string?, pin: MapPinData.Pin?, name: string): any
+	if pin then
+		return {
+			glyph = MapArt.pinGlyph(pin.i),
+			color = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT,
+			note = pin.n or "",
+		}
+	end
+	return { glyph = glyph or "flag", color = Theme.PARCHMENT, note = name }
 end
 
 -- Lets ground found since the last look bleed in: the blank paper stains, then clears, outward from the player.
@@ -323,7 +387,7 @@ local function paint()
 		local found = seen[entry.zone.id] == true
 		entry.text.Text = if found then spaced(zoneName(entry.zone)) else "Unwritten"
 		entry.text.TextColor3 = if found then Theme.PARCHMENT else Theme.INK_MUTED
-		entry.text.TextStrokeTransparency = if found then 0.35 else 1
+		entry.halo.Color = if found then Theme.INK else Theme.PAPER -- ink round light names, paper round ink ones
 		entry.text.FontFace = if found
 			then Theme.TITLE_FONT
 			else Font.new(Theme.TITLE_FONT.Family, Theme.TITLE_FONT.Weight, Enum.FontStyle.Italic)
@@ -370,6 +434,7 @@ end
 local function setLayer(name: string)
 	layer = name
 	underButton.Text = if name == UNDER then "Back to the surface" else "Underground"
+	underButton.BackgroundTransparency = if name == UNDER then 0 else 1
 end
 
 local function setOpen(want: boolean)
@@ -386,7 +451,13 @@ local function setOpen(want: boolean)
 	paper.setOpen(want)
 	Sounds.play(if want then "MapOpen" else "MapClose")
 	closeContext.Enabled = want
+	noteBox:ReleaseFocus()
 	openCard(nil)
+	if want and not GuiService.ReducedMotionEnabled then
+		pulse:Play()
+	else
+		pulse:Cancel()
+	end
 	if not want then
 		quill.Visible = false
 		UserInputService.MouseIconEnabled = true
@@ -418,6 +489,7 @@ end
 -- Zoom eases toward zoomTarget each frame (stepZoom), keeping the map point under zoomAnchor still.
 local zoomAnchor = Vector2.zero
 local ZOOM_EASE = 14 -- higher = snappier
+local ZOOM_STEP = 1.5 -- one press of a zoom button or key
 
 local function zoomTo(target: number, anchor: Vector2)
 	zoomTarget = math.clamp(target, minScale, MAX_SCALE)
@@ -569,8 +641,12 @@ local function buildWorld()
 				{ size = 22, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 			)
 			text.Size = UDim2.new(1, 0, 0, 30)
-			text.TextStrokeColor3 = Theme.INK
-			text.TextStrokeTransparency = 0.35
+			text.TextStrokeTransparency = 1
+			local halo = Instance.new("UIStroke") -- round the letters (Theme.stroke draws round the box)
+			halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			halo.Thickness = 2
+			halo.Transparency = 0.25
+			halo.Parent = text
 			local line = MapArt.divider(holder, 200)
 			line.Position = UDim2.new(0.5, 0, 0, 36)
 			local crest: Frame? = nil
@@ -590,7 +666,7 @@ local function buildWorld()
 				disc.Parent = holder
 				crest = disc
 			end
-			table.insert(realmTexts, { zone = zone, text = text, crest = crest })
+			table.insert(realmTexts, { zone = zone, text = text, halo = halo, crest = crest })
 			local at = LABEL_AT[zone.id] or Vector2.new(cx, cz)
 			addItem({
 				frame = holder,
@@ -630,7 +706,12 @@ local function buildWorld()
 			local zone = ZoneRules.zoneAt(boxes, Vector3.new(at.X, 0, at.Y))
 			local button = pinButton(MapArt.poiGlyph(key), 34, 30)
 			button.Activated:Connect(function()
-				openCard({ title = pretty(key), sub = `Landmark  ·  {regionOf(at.X, at.Y)}`, at = at })
+				openCard({
+					title = pretty(key),
+					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
+					at = at,
+					glyph = MapArt.poiGlyph(key),
+				})
 			end)
 			addItem({
 				frame = button,
@@ -655,8 +736,13 @@ local function buildWorld()
 				at = stone.at,
 				chip = if on then "Attuned" else "Not attuned: visit it to travel here",
 				chipOn = on,
-				go = if on then "Teleport" else nil,
+				about = if stone.layer == UNDER then UNDERWORLD else aboutRegion(stone.at.X, stone.at.Y),
+				glyph = if stone.id == "Hub" then "hub" else "way",
+				goLocked = not on,
 				onGo = function()
+					if not open[stone.id] then
+						return
+					end
 					setOpen(false)
 					Net.fireServer("Waystones.Travel", stone.id, true)
 				end,
@@ -668,6 +754,10 @@ local function buildWorld()
 
 	local beaconMark = MapArt.image(nil, "ring", 40) -- the tracked spot / sky beacon (Minimap)
 	beaconMark.ZIndex = 33
+	local wave = MapArt.image(beaconMark, "ring", 40) -- spreads from it and fades, over and over
+	wave.Position = UDim2.fromScale(0.5, 0.5)
+	wave.Size = UDim2.fromScale(1, 1)
+	pulse = TweenService:Create(wave, PULSE, { Size = UDim2.fromScale(2.4, 2.4), ImageTransparency = 1 })
 	local beaconItem: Item
 	beaconItem = {
 		frame = beaconMark,
@@ -684,9 +774,13 @@ local function buildWorld()
 	}
 	addItem(beaconItem)
 
-	golem = MapArt.pin(view, "boss", 42)
+	golem = MapArt.pin(view, "boss", 46)
 	golem.ImageColor3 = Color3.fromRGB(255, 160, 140)
 	golem.ZIndex = 34
+	local shade = MapArt.image(golem, "glow", 62) -- dark behind it, so it stands out on any ground
+	shade.ImageColor3 = Theme.INK
+	shade.Position = UDim2.fromScale(0.5, 0.45)
+	shade.ZIndex = -1
 	golem.Visible = false
 
 	arrow = MapArt.image(view, "arrow", 54)
@@ -735,24 +829,44 @@ local function rebuildPins()
 		item.frame:Destroy()
 	end
 	table.clear(pinItems)
-	local pins = MapArt.pins(player:GetAttribute("MapPins"))
+	local pins = MapPinData.decode(player:GetAttribute("MapPins"))
 	for i, pin in pins do
-		local button = crossPin(
-			MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT,
-			isOpen and i == #pins and #pins > before -- the server adds a new pin last
-		)
+		local colour = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
 		local at = Vector2.new(pin.x, pin.z)
+		local button: TextButton
+		if (pin.i or 1) > 1 then
+			local art: ImageLabel
+			button, art = pinButton(MapArt.pinGlyph(pin.i), 40, 32)
+			art.ImageColor3 = colour
+		else
+			button = crossPin(colour, isOpen and i == #pins and #pins > before) -- the server adds a new pin last
+		end
+		if pin.n and pin.n ~= "" then
+			local note = plate(pin.n, 12)
+			note.AnchorPoint = Vector2.new(0.5, 0)
+			note.Position = UDim2.new(0.5, 0, 1, 2)
+			note.Parent = button
+		end
+		if tracking(at) then
+			Minimap.setBeacon(at.X, at.Y, lookOf(nil, pin, ""))
+		end
+		local shown = cardSpec
+		if shown and shown.pin and shown.at == at then
+			shown.pin = pin
+			refreshCard()
+		end
 		button.Activated:Connect(function()
-			openCard({
+			local spec: Card
+			spec = {
 				title = "Your pin",
-				sub = `Marker  ·  {regionOf(at.X, at.Y)}`,
+				sub = `Waypoint  ·  {regionOf(at.X, at.Y)}`,
 				at = at,
-				onSwatch = function(c: number)
-					pinColour = c
-					Net.fireServer("MapPins.Remove", i)
-					Net.fireServer("MapPins.Add", at.X, at.Y, c)
+				pin = pin,
+				onEdit = function()
+					local new = spec.pin :: MapPinData.Pin
+					pinColour = new.c
+					Net.fireServer("MapPins.Edit", i, new.c, new.i or 1, new.n or "")
 					Sounds.play("PenScratch")
-					openCard(nil)
 				end,
 				onRemove = function()
 					if tracking(at) then
@@ -761,7 +875,8 @@ local function rebuildPins()
 					Net.fireServer("MapPins.Remove", i)
 					openCard(nil)
 				end,
-			})
+			}
+			openCard(spec)
 		end)
 		button.Parent = view
 		local item: Item = { frame = button, wx = pin.x, wz = pin.z, layer = OVER, cat = "pin" }
@@ -789,7 +904,7 @@ local function newPin(at: Vector2)
 	Sounds.play("PenScratch")
 end
 
-local function buildCard()
+local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
 	card.Position = UDim2.new(1, -44, 0.45, 0) -- clear of the hand below
@@ -802,11 +917,11 @@ local function buildCard()
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		local any: any = pad
-		any[side] = UDim.new(0, 14)
+		any[side] = UDim.new(0, if small then 9 else 14)
 	end
 	pad.Parent = card
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim.new(0, if small then 5 else 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
 
@@ -836,6 +951,7 @@ local function buildCard()
 	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.ink(Theme.MUTED) })
 	cardSub.TextStrokeTransparency = 1
 	cardSub.Size = UDim2.new(1, 0, 0, 18)
+	cardSub.TextScaled = true -- a long region name with its distance still fits the line
 	row(cardSub, 2)
 	cardChip =
 		Theme.label(nil :: any, "", { size = 13, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
@@ -849,52 +965,112 @@ local function buildCard()
 	chipPad.PaddingRight = UDim.new(0, 9)
 	chipPad.Parent = cardChip
 	row(cardChip, 3)
-	cardInfo = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
-	cardInfo.TextStrokeTransparency = 1
-	cardInfo.Size = UDim2.new(1, 0, 0, 20)
-	row(cardInfo, 4)
+	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
+	cardAbout.TextStrokeTransparency = 1
+	cardAbout.Size = UDim2.new(1, 0, 0, 36)
+	row(cardAbout, 4)
 
-	swatches = Instance.new("Frame")
-	swatches.BackgroundTransparency = 1
-	swatches.Size = UDim2.new(1, 0, 0, 38)
-	local swatchRow = Instance.new("UIListLayout")
-	swatchRow.FillDirection = Enum.FillDirection.Horizontal
-	swatchRow.Padding = UDim.new(0, 8)
-	swatchRow.Parent = swatches
-	for c, color in MapArt.PIN_COLORS do
-		local swatch = Instance.new("TextButton")
-		swatch.Size = UDim2.fromOffset(34, 34)
-		swatch.Text = ""
-		swatch.BackgroundColor3 = color
-		swatch.LayoutOrder = c
-		Theme.corner(swatch, 17)
-		Theme.stroke(swatch, Theme.INK, 2, 0)
-		swatch.Activated:Connect(function()
-			local spec = cardSpec
-			if spec and spec.onSwatch then
-				spec.onSwatch(c)
+	-- A row of square buttons that each set one field of the pin to their number.
+	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.new(1, 0, 0, 36)
+		local flow = Instance.new("UIListLayout")
+		flow.FillDirection = Enum.FillDirection.Horizontal
+		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
+		flow.VerticalAlignment = Enum.VerticalAlignment.Center
+		flow.SortOrder = Enum.SortOrder.LayoutOrder
+		flow.Parent = frame
+		row(frame, order)
+		return frame,
+			function(value: number, face: Color3): TextButton
+				local button = Instance.new("TextButton")
+				button.Size = UDim2.fromOffset(36, 34)
+				button.Text = ""
+				button.BackgroundColor3 = face
+				button.LayoutOrder = value
+				Theme.corner(button)
+				table.insert(choices, { stroke = Theme.stroke(button), key = key, value = value })
+				button.Activated:Connect(function()
+					local spec = cardSpec
+					if spec and spec.pin and spec.onEdit then
+						(spec.pin :: any)[key] = value
+						spec.onEdit()
+						refreshCard()
+					end
+				end)
+				button.Parent = frame
+				return button
 			end
-		end)
-		swatch.Parent = swatches
 	end
-	row(swatches, 5)
+	local addColour, addIcon
+	swatches, addColour = choiceRow("c", 5)
+	for c, colour in MapArt.PIN_COLORS do
+		addColour(c, colour)
+	end
+	iconRow, addIcon = choiceRow("i", 6)
+	for i, glyph in MapPinData.ICONS do
+		local button = addIcon(i, Theme.PAPER)
+		if glyph == "cross" then
+			button.Text = "X"
+			button.FontFace = Theme.TITLE_FONT
+			button.TextColor3 = Theme.INK_TEXT
+			button.TextSize = 22
+		else
+			local art = MapArt.image(button, glyph, 26)
+			art.ImageColor3 = Theme.INK_TEXT
+			art.Position = UDim2.fromScale(0.5, 0.5)
+		end
+	end
 
-	local function cardButton(text: string, order: number): TextButton
-		local button = Theme.button(nil :: any, text, 16)
-		button.Size = UDim2.new(1, 0, 0, 40)
-		row(button, order)
-		return button
-	end
-	goButton = cardButton("Teleport", 6)
-	goButton.BackgroundColor3 = Theme.GOLD
+	noteBox = Instance.new("TextBox")
+	noteBox.Name = "Note"
+	noteBox.Size = UDim2.new(1, 0, 0, 34)
+	noteBox.BackgroundColor3 = Theme.PAPER
+	noteBox.FontFace = Theme.BODY_FONT
+	noteBox.PlaceholderText = "Write a note"
+	noteBox.PlaceholderColor3 = Theme.INK_MUTED
+	noteBox.Text = ""
+	noteBox.TextColor3 = Theme.INK_TEXT
+	noteBox.TextSize = 15
+	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
+	noteBox.ClearTextOnFocus = false
+	Theme.corner(noteBox)
+	Theme.stroke(noteBox, Theme.INK_MUTED, 1, 0)
+	row(noteBox, 7)
+	local writing: Card? = nil -- the card may have closed by the time the box lets go
+	noteBox.Focused:Connect(function()
+		writing = cardSpec
+	end)
+	noteBox.FocusLost:Connect(function()
+		local spec = writing
+		writing = nil
+		if not spec or not spec.pin or not spec.onEdit then
+			return
+		end
+		local text = MapPinData.cleanNote(noteBox.Text)
+		if text ~= spec.pin.n then
+			spec.pin.n = text
+			spec.onEdit()
+		end
+		refreshCard()
+	end)
+
+	goButton = Theme.button(nil :: any, "Fast Travel", 16)
+	goButton.Size = UDim2.new(1, 0, 0, 40)
 	goButton.TextColor3 = Theme.INK
+	row(goButton, 8)
 	goButton.Activated:Connect(function()
 		local spec = cardSpec
-		if spec and spec.onGo then
+		if spec and spec.onGo and not spec.goLocked then
 			spec.onGo()
 		end
 	end)
-	trackButton = cardButton("Track", 7)
+	local foot = Instance.new("Frame")
+	foot.BackgroundTransparency = 1
+	foot.Size = UDim2.new(1, 0, 0, 40)
+	row(foot, 9)
+	trackButton = Theme.button(foot, "Track", 16)
 	trackButton.Activated:Connect(function()
 		local spec = cardSpec
 		if not spec then
@@ -903,13 +1079,15 @@ local function buildCard()
 		if tracking(spec.at) then
 			Minimap.setBeacon(nil, nil)
 		else
-			Minimap.setBeacon(spec.at.X, spec.at.Y)
+			Minimap.setBeacon(spec.at.X, spec.at.Y, lookOf(spec.glyph, spec.pin, spec.title))
 		end
 		refreshCard()
 		layout()
 	end)
-	removeButton = cardButton("Remove pin", 8)
-	removeButton.TextColor3 = Theme.TEXT
+	removeButton = Theme.button(foot, "Remove", 16)
+	removeButton.AnchorPoint = Vector2.new(1, 0)
+	removeButton.Position = UDim2.fromScale(1, 0)
+	removeButton.Size = UDim2.new(0.5, -4, 1, 0)
 	removeButton.Activated:Connect(function()
 		local spec = cardSpec
 		if spec and spec.onRemove then
@@ -992,7 +1170,10 @@ local function buildLegend(small: boolean)
 			inset.Parent = button
 			local art = MapArt.image(button, icon, 26)
 			art.Name = "Icon"
-			art.ImageColor3 = if icon == "arrow" then Color3.new(1, 1, 1) else Theme.INK_GOLD
+			art.ImageColor3 = if icon == "arrow"
+				then Color3.new(1, 1, 1)
+				elseif BOLD_ICONS[icon] then Theme.INK_TEXT
+				else Theme.INK_GOLD
 			art.Position = UDim2.new(0, -22, 0.5, 0)
 		end
 		button.Parent = legend
@@ -1018,9 +1199,8 @@ local function buildLegend(small: boolean)
 			layout()
 		end)
 	end
-	local you = row("You", "arrow", marks)
-	you.Interactable = false
 	underButton = row("Underground", "mine", marks)
+	underButton.BackgroundColor3 = Theme.PAPER_SHADE
 	underButton.Activated:Connect(function()
 		setLayer(if layer == UNDER then OVER else UNDER)
 		glide = Vector2.zero
@@ -1183,6 +1363,26 @@ local function buildPrint(small: boolean, margin: number)
 	scaleText.Size = UDim2.new(1, -20, 0, 16)
 	scaleText.TextStrokeTransparency = 1
 
+	for i, entry in { { "-", 1 / ZOOM_STEP }, { "+", ZOOM_STEP } } :: { { any } } do
+		local button = Instance.new("TextButton")
+		button.Name = if i == 1 then "ZoomOut" else "ZoomIn"
+		button.AnchorPoint = Vector2.new(0, 1)
+		button.Position = UDim2.new(1, 8 + (i - 1) * 50, 1, 0)
+		button.Size = UDim2.fromOffset(44, 44)
+		button.BackgroundColor3 = Theme.PAPER
+		button.BorderSizePixel = 0
+		button.FontFace = Theme.TITLE_FONT
+		button.Text = entry[1]
+		button.TextColor3 = Theme.INK_TEXT
+		button.TextSize = 28
+		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
+		button.Activated:Connect(function()
+			Sounds.play("UiClick")
+			zoomAt(entry[2], view.AbsoluteSize / 2)
+		end)
+		button.Parent = ruler
+	end
+
 	hint = Theme.label(gui, "", { size = 13, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center })
 	hint.AnchorPoint = Vector2.new(0.5, 1)
 	hint.Position = UDim2.new(0.45, 0, 1, -3) -- left of the thumb
@@ -1233,7 +1433,7 @@ local function build()
 	buildRegions()
 	buildPrint(small, margin)
 	buildLegend(small)
-	buildCard()
+	buildCard(small)
 end
 
 local function updateHint()
@@ -1285,7 +1485,7 @@ local function live()
 	local root = rootPart()
 	if root then
 		local under = root.Position.Y < WorldLayout.UNDER_Y / 2
-		arrow.Visible = (layer == UNDER) == under
+		arrow.Visible = filters.you and (layer == UNDER) == under
 		if arrow.Visible then
 			local at = toScreen(root.Position.X, root.Position.Z)
 			arrow.Position = UDim2.fromOffset(at.X, at.Y)
@@ -1322,7 +1522,7 @@ local function makeInput()
 	end
 	context.Parent = ReplicatedStorage
 	toggle.Pressed:Connect(function()
-		if player:GetAttribute("IntroDone") then -- not over the title screen or the cinematic
+		if player:GetAttribute("IntroDone") and not noteBox:IsFocused() then -- not over the title screen or the cinematic
 			setOpen(not isOpen)
 		end
 	end)
@@ -1352,14 +1552,19 @@ local function makeInput()
 			binding.Parent = action
 		end
 		action.Pressed:Connect(function()
+			if noteBox:IsFocused() then
+				return
+			end
 			zoomAt(factor, view.AbsoluteSize / 2)
 		end)
 	end
-	zoomAction("ZoomIn", 1.5, { Enum.KeyCode.ButtonR1, Enum.KeyCode.Equals })
-	zoomAction("ZoomOut", 1 / 1.5, { Enum.KeyCode.ButtonL1, Enum.KeyCode.Minus })
+	zoomAction("ZoomIn", ZOOM_STEP, { Enum.KeyCode.ButtonR1, Enum.KeyCode.Equals })
+	zoomAction("ZoomOut", 1 / ZOOM_STEP, { Enum.KeyCode.ButtonL1, Enum.KeyCode.Minus })
 	closeContext.Parent = ReplicatedStorage
 	shut.Pressed:Connect(function()
-		if cardSpec then
+		if noteBox:IsFocused() then
+			noteBox:ReleaseFocus()
+		elseif cardSpec then
 			openCard(nil)
 		else
 			setOpen(false)
