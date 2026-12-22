@@ -20,19 +20,25 @@ local RED = Color3.fromHex("d8261c")
 
 -- A small sun: white heart, orange skin, a glow round it.
 local function sun(fx: Fx, size: number)
-	fx:flat("glow", { on = fx.part, face = true, size = size * 4, glow = 1.8, alpha = 0.25 })
+	fx:flat("glow", { on = fx.part, face = true, size = size * 4.6, glow = 2.2, alpha = 0.2, color = fx.c.main })
+	-- The heart is almost white; the colour lives in the flames that turn round it.
 	fx:solid({
 		on = fx.part,
 		round = true,
-		size = Vector3.one * size,
-		color = GOLD,
+		size = Vector3.one * size * 0.62,
+		color = WHITE,
 		material = M.Neon,
 		rise = 0.06,
 		sink = 0.05,
 	})
+	fx:flat("glow", { on = fx.part, face = true, size = size * 1.9, glow = 3, alpha = 0, color = GOLD })
 	fx:flat(
 		"cloud",
-		{ on = fx.part, face = true, size = size * 2, spin = 260, color = fx.c.main, glow = 2.6, alpha = 0.15 }
+		{ on = fx.part, face = true, size = size * 2.1, spin = 260, color = fx.c.main, glow = 2.6, alpha = 0.1 }
+	)
+	fx:flat(
+		"flame",
+		{ on = fx.part, face = true, size = size * 1.7, spin = -340, color = fx.c.accent, glow = 2.4, alpha = 0.2 }
 	)
 end
 
@@ -118,8 +124,8 @@ Fire["Ember Bolt"] = {
 		local ball = fx:solid({
 			at = hand,
 			round = true,
-			size = Vector3.one * 2.4,
-			color = GOLD,
+			size = Vector3.one * 1.6,
+			color = WHITE,
 			material = M.Neon,
 			rise = 0.01,
 		})
@@ -131,11 +137,21 @@ Fire["Ember Bolt"] = {
 			if ball and ball.Parent then
 				local k = math.min(age / math.max(fx.time, 0.2), 1)
 				local at = (fx:hand(0)) + fx.caster:GetPivot().LookVector * 0.8
-				ball.Size = Vector3.one * (0.4 + 2 * k + 0.1 * math.sin(age * 30) * k)
+				ball.Size = Vector3.one * (0.3 + 1.3 * k + 0.1 * math.sin(age * 30) * k)
 				ball.CFrame = CFrame.new(at)
 			end
 			return nil
 		end)
+		if ball then
+			fx:flat(
+				"glow",
+				{ on = ball, face = true, size = 7, from = 0.1, time = fx.time, color = fx.c.main, glow = 2.4 }
+			)
+			fx:flat(
+				"cloud",
+				{ on = ball, face = true, size = 3.6, from = 0.1, spin = 300, color = fx.c.main, glow = 2.6 }
+			)
+		end
 		fx:sigil({ on = fx.caster, offset = UP * -2.8, size = 9, spin = 70, alpha = 0.25 })
 		fx:stream("mote", { on = fx.caster, rate = 26, area = 4.5, inward = true, height = 4 })
 		fx:light({ on = fx.caster, range = 15 })
@@ -456,8 +472,8 @@ Fire["False Treasure"] = {
 	end,
 	treasure = function(fx)
 		local lift = UP * 1.3
-		fx:flat("coin", { on = fx.part, offset = lift, face = true, size = 1.3, color = GOLD, glow = 1.8, bob = 0.25 })
-		fx:flat("glow", { on = fx.part, offset = lift, face = true, size = 3.6, color = GOLD, glow = 1, alpha = 0.55 })
+		fx:flat("coin", { on = fx.part, offset = lift, face = true, size = 1.3, color = WHITE, glow = 1.2, bob = 0.25 })
+		fx:flat("glow", { on = fx.part, offset = lift, face = true, size = 3.6, color = GOLD, glow = 1, alpha = 0.75 })
 		fx:stream("star", { rate = 5, area = 1, height = 2, color = GOLD, offset = CFrame.new(lift) })
 		-- The tell: now and then the glint shivers and shows a red heart.
 		fx:every(1.7, nil, function()

@@ -432,40 +432,28 @@ local function inputContext(name: string, codes: { Enum.KeyCode }, pressed: () -
 	return context
 end
 
+-- Touch only: keyboard has K, and every screen has the Powers button in the CombatHud menu.
 local function makeButton()
 	local screen = Theme.screen("PowersButton", 4)
 	local button = Theme.button(screen, "Powers", 16)
-	button.AnchorPoint = Vector2.new(0, 1)
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Size = UDim2.fromOffset(56, 56)
 	button.Activated:Connect(function()
 		Map.setOpen(not open)
 	end)
-	local function put()
-		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-			button.AnchorPoint = Vector2.new(1, 1)
-			button.Position = Theme.touchRowPosition(TOUCH_SLOT)
-			button.Size = UDim2.fromOffset(56, 56)
-			button.Text = "Powers"
-		else -- bottom left, above the island's Build button
-			button.AnchorPoint = Vector2.new(0, 1)
-			button.Position = UDim2.new(0, 16, 1, -68)
-			button.Size = UDim2.fromOffset(110, 44)
-			button.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-				then "Powers"
-				else "Powers (K)"
-		end
-	end
 	local function show()
+		button.Position = Theme.touchRowPosition(TOUCH_SLOT)
 		screen.Enabled = player:GetAttribute("IntroDone") == true
+			and UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	end
-	put()
 	show()
 	player:GetAttributeChangedSignal("IntroDone"):Connect(show)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		put()
+		show()
 		rebuild()
 	end)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		put()
+		show()
 		task.defer(rebuild)
 	end)
 end

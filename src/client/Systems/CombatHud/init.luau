@@ -260,6 +260,7 @@ local function finishCooldown(view: SlotView)
 	end
 	view.overlay.Size = UDim2.fromScale(1, 0)
 	view.countdown.Text = ""
+	view.name.TextTransparency = view.icon.ImageTransparency -- the same fade setSlot gave both
 end
 
 local function coolingTick()
@@ -281,6 +282,7 @@ local function coolingTick()
 						TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
 					end
 				elseif view then
+					view.name.TextTransparency = 1 -- the number stands where the name is
 					view.countdown.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
 				end
 			end
