@@ -240,7 +240,7 @@ function BURSTS.cuts(character, root, burst, hit)
 	bolts(character, root, 3, burst.radius, function(target)
 		hit(target, nil, nil, 0.25)
 	end)
-	task.delay(CUTS_BREAK, function()
+	task.delay(burst.land or CUTS_BREAK, function()
 		if root.Parent then
 			ringAt(character, root.Position, burst.radius, hit, 60)
 		end

@@ -49,7 +49,6 @@ Beasts.OF = {
 	serket = { beast = "pincer", count = 4 }, -- the scorpion's claws
 	vasilisa = { beast = "skull", count = 5 }, -- the lanterns off the witch's fence
 	sedna = { beast = "fluke", count = 4 }, -- a whale's tail coming down
-	doji = { beast = "oni", count = 4 }, -- Shuten-doji's head, still biting
 	carn = { beast = "cloak", count = 4 }, -- the shadow closes over it
 	grendel = { beast = "talon", count = 4 }, -- the torn-off hand still grips
 	naga = { beast = "naga", count = 4 }, -- the one that breathes the globes out

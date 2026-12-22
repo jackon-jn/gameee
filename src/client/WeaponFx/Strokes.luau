@@ -66,7 +66,7 @@ local POOL: { { [Sheets.Kind]: number } } = {
 local EXTRA: { [string]: { [string]: number } } = {
 	samjogo = { body = 10, stab = 20 },
 	pangu = { body = 12, strands = 9 },
-	doji = { body = 10, stab = 9, skin = 8 },
+	doji = { body = 10, stab = 9 },
 	quetz = { body = 9, stab = 9, skin = 10 },
 	wukong = { body = 9, stab = 9, skin = 10 },
 	moye = { body = 9, stab = 9, skin = 10 },
@@ -126,17 +126,20 @@ function Strokes.prepare(id: string)
 	local pool: Pool = { folder = folder, sheets = {}, used = os.clock(), state = "making" }
 	pools[id] = pool
 	task.spawn(function()
-		local wanted: { [string]: number } = table.clone(POOL[WeaponStyles.band(style.tier)]) :: any
+		local wanted: { [string]: number? } = table.clone(POOL[WeaponStyles.band(style.tier)]) :: any
 		local extra = EXTRA[id]
 		if extra then
 			for kind, count in extra do
 				wanted[kind] = count
 			end
 		end
+		if not Skins.OF[id] then
+			wanted.skin = nil
+		end
 		if Beasts.OF[id] then
 			wanted.beast = Beasts.OF[id].count
 		end
-		for kind: any, count in wanted do
+		for kind: any, count: any in wanted :: any do
 			pool.sheets[kind] = {}
 			for _ = 1, count do
 				local sheet = Sheets.new(id, kind, folder)

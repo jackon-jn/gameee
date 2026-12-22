@@ -48,7 +48,6 @@ Skins.OF = {
 	gae = { skin = "barbs", follow = true, wide = 0.55, last = "ring" },
 	gram = { skin = "dragon", follow = true, wide = 0.66, last = "bite" }, -- Fafnir
 	pangu = { skin = "heaven", wide = 0.7, bright = true, last = "quake" }, -- stars above, mountains below, one seam
-	dyrnwyn = { skin = "hearth", wide = 0.56, last = "ring" }, -- fire from the hilt to the point
 	stymph = { skin = "quills", wide = 0.6, last = "dive" }, -- the bronze birds of the lake
 	serket = { skin = "scorpion", follow = true, wide = 0.72, last = "bite" },
 	yuki = { skin = "frost", wide = 0.6, last = "ring" }, -- the snow woman's breath
@@ -57,7 +56,6 @@ Skins.OF = {
 	sedna = { skin = "deep", follow = true, wide = 0.62, last = "dive" }, -- whales, and their tails
 	destinies = { skin = "signs", wide = 0.55, last = "ring" }, -- what is written on the tablet
 	hundred = { skin = "fists", follow = true, wide = 0.66, last = "quake" },
-	doji = { skin = "maple", wide = 0.6, bright = true, last = "bite" }, -- the leaves of Mount Oe, and the demon's head
 	-- the fourth tree: Quetzalcoatl
 	dokkae = { skin = "goblin", wide = 0.6, bright = true, last = "quake" }, -- goblin fire, and the gold it knocks out
 	carn = { skin = "shade", follow = true, wide = 0.6, last = "bite" }, -- a shadow with one white edge

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Client = script.Parent.Parent.Parent
@@ -175,8 +176,75 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 	end)
 end
 
+-- The aura of the Oni-Cutter: dark red fire that licks along the blade, with a few bright sparks. It grows with every
+-- blow counted towards the power (the Tool's attribute `Charge`).
+local BLAZE = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 104, 60)),
+	ColorSequenceKeypoint.new(0.3, Color3.fromRGB(224, 20, 34)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 0, 18)),
+})
+local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
+	local function emitter(texture: string): ParticleEmitter
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = texture
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.EmissionDirection = Enum.NormalId.Top
+		e.LightInfluence = 0
+		return e
+	end
+	local fire = emitter(Kit.T.flameLoop)
+	fire.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
+	fire.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+	fire.FlipbookFramerate = NumberRange.new(30)
+	fire.FlipbookStartRandom = true
+	fire.Lifetime = NumberRange.new(0.3, 0.6)
+	fire.Speed = NumberRange.new(1.5, 3.5)
+	fire.SpreadAngle = Vector2.new(14, 14)
+	fire.Acceleration = Vector3.new(0, 5, 0)
+	fire.Rotation = NumberRange.new(-15, 15)
+	fire.LightEmission, fire.Brightness, fire.ZOffset = 0.35, 2.4, 0.4
+	fire.Color = BLAZE
+	fire.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(0.25, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	local sparks = emitter(Kit.T.dot)
+	sparks.Lifetime = NumberRange.new(0.4, 0.9)
+	sparks.Speed = NumberRange.new(1, 4)
+	sparks.SpreadAngle = Vector2.new(50, 50)
+	sparks.Acceleration = Vector3.new(0, 5, 0)
+	sparks.LightEmission, sparks.Brightness = 1, 5
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 170, 120), Color3.fromRGB(255, 30, 40))
+	sparks.Size = NumberSequence.new(0.13, 0)
+	local light = box:FindFirstChildOfClass("PointLight")
+	local every = WeaponPowers.DATA[id].burst.every
+	local function feed()
+		local charge = tool:GetAttribute("Charge")
+		local k = if type(charge) == "number" then math.clamp(charge / (every - 1), 0, 1) else 0
+		fire.Rate = (34 + 40 * k) * scale
+		sparks.Rate = (12 + 30 * k) * scale
+		local size = 1 + 0.8 * k
+		fire.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.6),
+			NumberSequenceKeypoint.new(0.3, size),
+			NumberSequenceKeypoint.new(1, size * 0.25),
+		})
+		if light then
+			light.Brightness = 0.4 + 0.8 * k
+		end
+	end
+	feed()
+	fire.Parent, sparks.Parent = box, box
+	local connection = tool:GetAttributeChangedSignal("Charge"):Connect(feed)
+	box.Destroying:Once(function()
+		connection:Disconnect()
+	end)
+end
+
 -- Soft lights that rise off the blade; the higher the tier the more of them, then mist, then a glow on the holder.
-local function aura(style: WeaponStyles.Style, root: BasePart, folder: Instance, scale: number)
+local function aura(tool: Tool, id: string, root: BasePart, folder: Instance, scale: number)
+	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
 	local long = math.max(style.reach - 0.6, 0.6)
 	local box = unseen("Aura", Vector3.new(0.5, long, 0.5))
@@ -206,8 +274,11 @@ local function aura(style: WeaponStyles.Style, root: BasePart, folder: Instance,
 		})
 		e.Parent = box
 	end
-	emitter(Kit.T.dot, 2 + band * band * 1.5, 0.9, { 0.12 + band * 0.03, 0.03 }, 0.1, style.glow)
-	if band >= 3 then
+	local burning = id == "doji"
+	if not burning then
+		emitter(Kit.T.dot, 2 + band * band * 1.5, 0.9, { 0.12 + band * 0.03, 0.03 }, 0.1, style.glow)
+	end
+	if band >= 3 and not burning then
 		emitter(Kit.T.smoke, 5 * (band - 2), 0.8, { 0.5, 1.3 }, 0.82, style.deep:Lerp(style.glow, 0.5))
 	end
 	if band >= 2 then
@@ -219,7 +290,9 @@ local function aura(style: WeaponStyles.Style, root: BasePart, folder: Instance,
 		light.Parent = box
 	end
 	box.Parent = folder
-	if style.tier == 10 then
+	if burning then
+		blaze(box, tool, id, scale)
+	elseif style.tier == 10 then
 		legend(root, box, long, scale)
 	end
 end
@@ -295,7 +368,7 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number, summoned:
 	local sparks: { ParticleEmitter } = {}
 	for _, hand in hands do
 		table.insert(sparks, sparkLine(style, hand, folder))
-		aura(style, hand, folder, scale / #hands)
+		aura(tool, id, hand, folder, scale / #hands)
 	end
 	local fresh = not seen[tool]
 	seen[tool] = true

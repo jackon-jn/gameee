@@ -1,7 +1,8 @@
 --!strict
 -- What the powers of the recipe-tree weapons look like (Shared.WeaponPowers): the burst that goes off every few hits,
 -- its bolts and links, the last blow of a combo, and the moment a weapon is drawn. The myth of a weapon is never a
--- picture beside the fight: a power is the skin of the slash (Skins) let loose, and creatures leave the blade itself.
+-- picture beside the fight: remade weapons show it in one way of their own (Spirits: a 3D creature), the others still let
+-- the skin of the slash (Skins) loose.
 -- Painted strokes when they are ready, plain rings of light when not. Timings match Server.Systems.Combat.Powers.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -16,6 +17,7 @@ local Feel = require(script.Parent.Parent.Feel)
 local Beasts = require(script.Parent.Beasts)
 local Cinema = require(script.Parent.Cinema)
 local Skins = require(script.Parent.Skins)
+local Spirits = require(script.Parent.Spirits)
 local Strokes = require(script.Parent.Strokes)
 
 local Powers = {}
@@ -26,7 +28,7 @@ local rad = math.rad
 
 local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
-local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
+local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break, unless the burst has its own `land` (server: same)
 -- the crow flies out of one, one cuts once, the serpent winds down; Pangu parts the world
 local CROW, ONI, SNAKE, MONKEY, TWINS = "samjogo", "doji", "quetz", "wukong", "moye"
 
@@ -221,8 +223,7 @@ local function shell(id: string, center: () -> CFrame, radius: number, count: nu
 	end
 end
 
--- One clean cut across the world at `at`: a white line, a breath, then what was above it slides off what was below, and
--- red leaves run out along both sides.
+-- One clean cut across the world at `at`: a white line, a breath, then what was above it slides off what was below.
 local function sever(id: string, at: Vector3, look: Vector3, size: number, delay: number, hold: number, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local along = (look:Cross(Vector3.yAxis) + Vector3.new(0, 0.3, 0)).Unit
@@ -241,17 +242,6 @@ local function sever(id: string, at: Vector3, look: Vector3, size: number, delay
 			delay = delay + hold,
 			fly = slide + look * size * 0.4,
 			grow = 0.25,
-		})
-		Strokes.skin(id, function()
-			return frame
-		end, {
-			radius = size * 0.95,
-			sweep = rad(190),
-			head = 0.12,
-			life = 0.95,
-			delay = delay + hold + 0.03,
-			fly = slide * 1.3 + look * size * 0.5,
-			grow = 0.35,
 		})
 	end
 	task.delay(delay + hold, function()
@@ -317,7 +307,8 @@ function SHOW.wave(id, power, at, look, scale)
 		end
 		crescent("body", banked(18), size * 1.2, 0)
 		-- the myth flies on the wave: a wing to each side, a pike, a boat under sail
-		for i = 0, if band >= 2 and not Skins.OF[id].follow then 1 else 0 do
+		local own = Skins.OF[id]
+		for i = 0, if band >= 2 and not (own and own.follow) then 1 else 0 do
 			local lift = banked(if i == 0 then 18 else -24)
 			Strokes.skin(id, function()
 				return lift
@@ -401,7 +392,7 @@ function SHOW.pull(id, power, at, look, scale)
 			})
 		end
 		local skin = Skins.OF[id]
-		if skin.follow then -- the serpent runs round its prey, then its jaws shut
+		if skin and skin.follow then -- the serpent runs round its prey, then its jaws shut
 			local round = flat(center + Vector3.new(0, 0.6, 0), look)
 			Strokes.coil(id, round, power.radius * 0.8, 3, 0.9, 3 + WeaponStyles.DATA[id].tier * 0.35, 0.95, 0)
 			Strokes.bite(id, function()
@@ -489,16 +480,28 @@ end
 -- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
 -- them land as "Bolt"). Then they all break at once.
 local CUTS = 13
+local ONI_SIZE = 4.6 -- the demon head: about 17 studs from chin to flame
 function SHOW.cuts(id, power, at, look, scale)
 	local style = WeaponStyles.DATA[id]
 	local side = look:Cross(Vector3.yAxis)
 	local center = at + look * 9 + Vector3.new(0, 1.5, 0)
 	if id == ONI then
-		sever(id, center, look, power.radius * 0.8, 0.4, CUTS_BREAK - 0.4, scale)
-		groundRing(id, center, look, power.radius * 0.8, scale, CUTS_BREAK)
-		Strokes.bite(id, function()
-			return center + Vector3.new(0, 2.5, 0)
-		end, 15, CUTS_BREAK)
+		-- one cut; it opens a beat late, and the demon king's head rises behind it and falls on what is left
+		local land = power.land or CUTS_BREAK
+		sever(id, center, look, power.radius * 0.8, 0.3, 0.35, scale)
+		Spirits.bite(id, center, look, ONI_SIZE, land, style.glow, scale)
+		groundRing(id, center, look, power.radius * 0.8, scale, land)
+		task.delay(land, function()
+			local floor = Kit.floor(center)
+			if floor then
+				Kit.crater(floor, 7, 9, 1.2, true)
+				Kit.fling(floor, amount(12, scale), 38, 1.1)
+				Kit.mark(floor, Kit.T.crack, 24, 2.5)
+			end
+			Kit.flash(center, style.glow, 40)
+			Kit.burst(EMBER, CFrame.new(center), style.glow, 1.3, amount(40, scale))
+			Feel.shake(0.8, center, 80)
+		end)
 		return
 	end
 	if id == TWINS then
@@ -685,9 +688,10 @@ function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Ve
 		local band = WeaponStyles.band(WeaponStyles.DATA[id].tier)
 		if band == 4 then
 			if data.burst.kind == "cuts" then
-				Cinema.hush(caster, CUTS_BREAK)
-				Cinema.lens(caster, 9, CUTS_BREAK, 13)
-				task.delay(CUTS_BREAK, function()
+				local land = data.burst.land or CUTS_BREAK
+				Cinema.hush(caster, math.min(land, CUTS_BREAK))
+				Cinema.lens(caster, 9, land, 13)
+				task.delay(land, function()
 					Cinema.impact(caster)
 					Cinema.lines(caster, WeaponStyles.DATA[id].glow, 0.45)
 				end)
@@ -827,10 +831,31 @@ end
 
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
--- The demon cutter is drawn slowly in falling leaves, and cuts once. The feathered serpent climbs its staff.
+-- The demon cutter waits at the hip while red light leaks out of it, and is drawn in one cut. The feathered serpent climbs its staff.
 -- The staff of the Monkey King grows up to the clouds and is small again. Two dragons leave the twin swords and return.
 -- The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
 local WINGS, SNAP = 0.6, 1.35 -- seconds
+
+-- Light that leaks from the mouth of a scabbard, more and more of it, for `seconds`.
+local function leak(handle: BasePart, color: Color3, seconds: number, scale: number)
+	local sparks = Kit.stream(EMBER, handle.CFrame, color, 0.6, 30 * scale)
+	local smoke = Kit.stream(WISP, handle.CFrame, color, 0.5, 9 * scale)
+	local light = Instance.new("PointLight")
+	light.Color, light.Shadows, light.Range = color, false, 9
+	light.Parent = handle
+	local began = os.clock()
+	while os.clock() - began < seconds and handle.Parent do
+		local k = (os.clock() - began) / seconds
+		light.Brightness = 6 * k * k * (0.8 + 0.2 * math.sin(k * 60))
+		sparks.attachment.WorldCFrame = handle.CFrame
+		smoke.attachment.WorldCFrame = handle.CFrame
+		sparks.rate = (8 + 50 * k * k) * scale
+		task.wait()
+	end
+	light:Destroy()
+	Kit.finish(sparks)
+	Kit.finish(smoke)
+end
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local function middle(): CFrame
@@ -859,18 +884,7 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 			return at.Position, at.UpVector
 		end, { span = 19, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.22, fold = 0.35 })
 	elseif id == ONI then
-		for i = 0, 1 do -- leaves wind up round the blade
-			Strokes.skin(id, function()
-				return middle() * CFrame.new(0, i * 1.6 - 0.8, 0)
-			end, {
-				radius = 4.2 - i,
-				sweep = rad(290),
-				head = 0.2,
-				life = 0.85,
-				delay = WINGS - 0.2 + i * 0.12,
-				grow = -0.2,
-			})
-		end
+		task.spawn(leak, handle, style.glow, SNAP, scale)
 		sever(
 			id,
 			root.Position + root.CFrame.LookVector * 7 + Vector3.new(0, 1, 0),

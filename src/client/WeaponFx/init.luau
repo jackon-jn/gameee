@@ -15,13 +15,17 @@ local Kit = require(script.Parent.FireballFx.Kit)
 local Beasts = require(script.Beasts)
 local Powers = require(script.Powers)
 local Skins = require(script.Skins)
+local Spirits = require(script.Spirits)
 local Strokes = require(script.Strokes)
 
 local WeaponFx = {}
 
 local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strokes.amount
 local EMBER, WISP, CORE = Strokes.EMBER, Strokes.WISP, Strokes.CORE
-WeaponFx.prepare = Strokes.prepare
+function WeaponFx.prepare(id: string)
+	Strokes.prepare(id)
+	Spirits.prepare(id)
+end
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad

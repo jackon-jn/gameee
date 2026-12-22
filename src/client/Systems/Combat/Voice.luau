@@ -126,7 +126,7 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 			if last and id == GIANT then
 				quake(root, 0.6 * volume)
 			elseif last and id == ONI then
-				jaws(root, 0.7 * volume)
+				Kit.play("bass_boom", root, { volume = 0.45 * volume, pitch = 0.9 })
 			elseif last and id == TWINS then
 				Kit.play("surf", root, { volume = 0.6 * volume, pitch = 1.1 })
 				task.delay(0.15, jaws, root, 0.6 * volume)
@@ -173,9 +173,11 @@ function Voice.power(id: string, kind: string, at: Vector3)
 	if id == ONI then
 		-- quiet, one thin cut, quiet again, and the head comes down
 		Kit.play("melt_away", at, { volume = 0.6, pitch = 0.8 })
-		task.delay(0.4, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
-		task.delay(0.42, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
-		task.delay(CUTS_BREAK, jaws, at, 1.1)
+		local land = WeaponPowers.DATA[ONI].burst.land or CUTS_BREAK
+		task.delay(0.3, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
+		task.delay(0.32, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
+		task.delay(land - 0.7, Kit.play, "bass_boom", at, { volume = 0.5, pitch = 0.6 }) -- it rises
+		task.delay(land, jaws, at, 1.1)
 		return
 	end
 	if id == TWINS then

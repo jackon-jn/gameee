@@ -31,6 +31,7 @@ export type Burst = {
 	width: number?, -- wave
 	count: number?, -- rain and chain
 	heal: number?, -- share of your health given back
+	land: number?, -- cuts: seconds until the last blow comes down
 }
 
 export type Powers = { passives: { Passive }, burst: Burst }
@@ -133,9 +134,9 @@ local function burst(
 	power: number,
 	radius: number,
 	text: string,
-	more: { width: number?, count: number?, heal: number? }?
+	more: { width: number?, count: number?, heal: number?, land: number? }?
 ): Burst
-	local m: { width: number?, count: number?, heal: number? } = more or {}
+	local m: { width: number?, count: number?, heal: number?, land: number? } = more or {}
 	return {
 		every = every,
 		kind = kind,
@@ -146,6 +147,7 @@ local function burst(
 		width = m.width,
 		count = m.count,
 		heal = m.heal,
+		land = m.land,
 	}
 end
 
@@ -407,12 +409,13 @@ WeaponPowers.DATA = {
 	doji = {
 		passives = { execute("Beheader", 0.3, 0.6), leech("Demon Blood", 0.08), crit("Clean Cut", 0.25, 1) },
 		burst = burst(
-			10,
+			5,
 			"cuts",
 			"The Head Bites Back",
-			3,
+			1.5,
 			20,
-			"One cut nobody sees, then the demon king's head comes down"
+			"One cut nobody sees, then the demon king's head comes down",
+			{ land = 1.4 }
 		),
 	},
 	dokkae = {
