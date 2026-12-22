@@ -29,6 +29,36 @@ local function tablet(Kit: any, model: Instance, at: Vector3, facing: Vector3, s
 	Kit.tag(slab, "Readable", { Page = page })
 end
 
+-- The same chest as WorldSea's: a body, and a lid that swings on its Hinge. `facing` is the side it opens to.
+local function chest(Kit: any, area: Instance, spec: any)
+	local model = Kit.model(area, spec.id)
+	local at = CFrame.lookAt(spec.at, spec.at + spec.facing)
+	local body = Kit.part(model, "Body", V3(4, 2.4, 2.6), at * CFrame.new(0, 1.2, 0), "HTimber", true)
+	local lid = Kit.part(model, "Lid", V3(4, 0.9, 2.6), at * CFrame.new(0, 2.85, 0), "HTimber", true)
+	for _, dx in { -1.3, 1.3 } do
+		Kit.part(model, "Band", V3(0.4, 3.4, 2.7), at * CFrame.new(dx, 1.7, 0), "HGold", false)
+	end
+	lid:SetAttribute("Hinge", V3(0, 0.45, 1.3))
+	model.PrimaryPart = body
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Open"
+	prompt.ObjectText = "Chest"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = body
+	Kit.tag(model, "SeaChest", { ChestId = spec.id })
+end
+
+local function chestOf(R: any, id: string): any
+	for _, spec in R.CHESTS do
+		if spec.id == id then
+			return spec
+		end
+	end
+	error(`WorldRealms: no chest {id}`)
+end
+
 -- A round isle: a grass top over tapering rock. With a hole it is a ring of blocks.
 local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: number, hole: number?)
 	local layers = {
@@ -49,8 +79,8 @@ local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: n
 		end
 		for i = 1, 12 do
 			local turn = CFrame.Angles(0, i * math.pi / 6, 0)
-			-- every other block sits a hair lower, so the overlapping tops never flicker
-			local top = y - down - (i % 2) * 0.05
+			-- neighbours sit a hair apart in height, so the overlapping tops never flicker
+			local top = y - down - (i % 4) * 0.05
 			local size = V3(2 * r * math.tan(math.pi / 12), thick, r - hole)
 			local place = CFrame.new(at.X, top - thick / 2, at.Y) * turn * CFrame.new(0, 0, (r + hole) / 2)
 			Kit.part(model, "Isle", size, place, look)
@@ -63,7 +93,11 @@ local function isles(Kit: any, R: any): string
 	local by: { [string]: any } = {}
 	for _, spec in R.ISLES do
 		by[spec.id] = spec
-		isle(Kit, Kit.model(area, spec.id), spec.at, spec.y, spec.radius, spec.hole)
+		local model = Kit.model(area, spec.id)
+		if spec.hole then
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- a fast rider must never outrun its ground
+		end
+		isle(Kit, model, spec.at, spec.y, spec.radius, spec.hole)
 		Kit.flush(40)
 	end
 
@@ -128,6 +162,7 @@ local function isles(Kit: any, R: any): string
 	local sun = Kit.ball(hall, "Sun", V3(to.X, floorY + 14, to.Z), 8, "Firelight", false)
 	Kit.light(sun, SUN, 60, 2.5)
 	Kit.tag(sun, "Hover")
+	tablet(Kit, hall, V3(to.X, floorY + 1, to.Z) - dir * 7 + side * 6, -dir, "HMarble", "LoreTemple")
 
 	-- the perch: a lone gold-leafed tree over the view
 	local perch = by.Perch
@@ -137,6 +172,7 @@ local function isles(Kit: any, R: any): string
 	for i, off in { V3(0, 32, 0), V3(10, 27, 5), V3(-9, 28, 7), V3(1, 27, -11) } do
 		Kit.ball(tree, "Leaves", foot + off, if i == 1 then 26 else 19, "LeafGold", false)
 	end
+	chest(Kit, area, chestOf(R, "PerchChest"))
 	return "isles"
 end
 
@@ -202,6 +238,12 @@ local function gate(Kit: any, R: any): string
 		ReturnSpawnCFrame = CFrame.lookAt(out, out + V3(0, 0, 10)),
 		LockedByFlag = "",
 	})
+	-- braziers from the Cinderhold waystone to the gate, so the way is seen from one to the next
+	local from, to = Vector2.new(-1780, -1820), Vector2.new(x, z + 30)
+	for i = 1, 5 do
+		local spot = from:Lerp(to, i / 6)
+		brazier(Kit, model, V3(spot.X, ground(spot.X, spot.Y) - 0.5, spot.Y), "HObs", FIRE, true)
+	end
 	return `gate at y {math.round(y)}`
 end
 
@@ -228,6 +270,7 @@ local function under(Kit: any, R: any): string
 	-- south to north: arrival terrace, the lava field with its causeway, the citadel
 	local DECK = y + 10
 	local terrace = Kit.model(area, "Terrace")
+	terrace.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the ground a traveller arrives on
 	Kit.box(terrace, "Terrace", V3(cx - 90, y, cz + 250), V3(cx + 90, DECK, hi.Z), "HObs")
 	local arrive = V3(cx, DECK + 0.5, cz + 400)
 	local anchor = Kit.part(terrace, "Arrival", V3(4, 1, 4), CFrame.new(arrive), "HObs", false) -- faces -Z, the citadel
@@ -299,6 +342,9 @@ local function under(Kit: any, R: any): string
 	Kit.box(keep, "Lintel", V3(cx - 18, DECK + 54, front - 10), V3(cx + 18, top, front), "HObs")
 	Kit.box(keep, "Roof", V3(cx - 92, top, back - 2), V3(cx + 92, top + 6, front + 2), "HObs")
 	Kit.box(keep, "Throne", V3(cx - 12, DECK, back + 12), V3(cx + 12, DECK + 26, back + 22), "DarkAshlar")
+
+	tablet(Kit, keep, V3(cx + 20, DECK, back + 26), V3(0, 0, 1), "HObs", "LoreThrone")
+	chest(Kit, area, chestOf(R, "ThroneChest"))
 
 	-- rock teeth from the floor and the ceiling, clear of every path; the same every build
 	local teeth = Kit.model(area, "Teeth")

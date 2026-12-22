@@ -21,7 +21,7 @@ export type Isle = {
 	hole: number?, -- open middle that a lift comes up through
 }
 
-Realms.HOVER_OVER = 6
+Realms.HOVER_OVER = 8
 Realms.ISLES = {
 	{ id = "Landing", at = V2(400, -700), y = 5900, radius = 90, hole = 23 },
 	{ id = "Temple", at = V2(820, -1000), y = 5930, radius = 110 },
@@ -30,9 +30,9 @@ Realms.ISLES = {
 
 Realms.LIFTS = {
 	-- the great column: over the breach effect's full speed (CloudAtmosphereConfig.BREACH) when it meets the clouds
-	{ at = V2(400, -700), base = 9, hover = 5906, radius = 21, speed = 280 },
+	{ at = V2(400, -700), base = 9, hover = 5908, radius = 21, speed = 280 },
 	-- a feather draft from the landing isle up past the Perch's rim
-	{ at = V2(345, -735), base = 5900, hover = 6046, radius = 7, speed = 60 },
+	{ at = V2(345, -735), base = 5900, hover = 6048, radius = 7, speed = 60 },
 } :: { Lift }
 
 -- The sky's far scenery becomes a small copy round the camera over this height or outside this reach
@@ -47,11 +47,20 @@ Realms.UNDERWORLD = {
 	skyFill = 0.2, -- share of the sky's fill light left
 }
 
+-- One chest at the end of each realm. They work as the sea chests do (server SeaTreasure): once per player, paid by the
+-- server, which checks only that the player stands at the chest. So the one on the isles, where the client moves its own
+-- character, stays small.
+export type Chest = { id: string, at: Vector3, gold: number, facing: Vector3 }
+Realms.CHESTS = {
+	{ id = "PerchChest", at = V3(289, 6040, -764), gold = 60, facing = V3(1, 0, 0) },
+	{ id = "ThroneChest", at = V3(-2100, -610, -2946), gold = 150, facing = V3(0, 0, 1) },
+} :: { Chest }
+
 local GAIN = 1.5
 local START = 40 -- climb at the ground
 local GRIP = 0.7 -- share of the radius a rider moves freely in
 local INWARD = 24
-local FREE_BELOW = 12 -- studs under the hover where the hold ends, so the rider can steer onto the isle
+local FREE_BELOW = 2 -- studs under the hover where the hold ends: any lower and a rider walks out under the isle's top
 
 -- The lift a point is in, or nil.
 function Realms.liftAt(at: Vector3): Lift?
@@ -78,7 +87,7 @@ function Realms.ride(lift: Lift, at: Vector3, velocity: Vector3): Vector3
 	return V3(velocity.X, up, velocity.Z)
 end
 
-local FALL_FAST, FALL_SOFT, FALL_BLIND = 220, 40, 60
+local FALL_FAST, FALL_SOFT, FALL_BLIND = 300, 40, 60
 Realms.FALL_LOOK = 400 -- studs the ground is looked for
 
 -- The fastest fall allowed after a visit to the isles. `gap` is the distance to the ground, nil when none was found:

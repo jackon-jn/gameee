@@ -9,22 +9,24 @@ return function()
 	end
 	for i, lift in Realms.LIFTS do
 		-- each lift ends over one isle: through its hole, or just off its rim
-		local ends = false
+		local over: Realms.Isle? = nil
 		for _, isle in Realms.ISLES do
 			local gap = (isle.at - lift.at).Magnitude
 			local clear = if isle.hole then gap + lift.radius <= isle.hole else gap >= isle.radius + lift.radius
 			if isle.y + Realms.HOVER_OVER == lift.hover then
-				ends = ends or (clear and gap - lift.radius - isle.radius < 6)
+				if clear and gap - lift.radius - isle.radius < 6 then
+					over = isle
+				end
 			end
 		end
-		assert(ends, `lift {i} ends at no isle`)
+		assert(over, `lift {i} ends at no isle`)
 		-- a ride from the ground reaches the hover, stays inside and gets there in half a minute
 		local at = Vector3.new(lift.at.X + lift.radius * 0.9, lift.base + 3, lift.at.Y)
 		local top, seconds = 0, 0
 		while at.Y < lift.hover - 1 and seconds < 40 do
 			assert(Realms.liftAt(at) == lift, `lift {i} lost its rider at y {at.Y}`)
 			local v = Realms.ride(lift, at, Vector3.new(16, 0, 0)) -- walking outward all the way
-			if at.Y > lift.hover - 12 then
+			if at.Y > lift.hover - 2 then
 				v = Vector3.new(0, v.Y, 0)
 			end
 			top = math.max(top, v.Y)
@@ -41,10 +43,34 @@ return function()
 		)
 		assert(i > 1 or top >= CloudAtmosphereConfig.BREACH.fullSpeed, "the column is too slow for the full breach")
 	end
+	-- a rider who holds forward the whole way up still lands on the isle, not under it
+	for i, lift in Realms.LIFTS do
+		local isle = Realms.ISLES[if i == 1 then 1 else 3]
+		local way = if isle.hole then Vector2.xAxis else (isle.at - lift.at).Unit
+		local walk = Vector3.new(way.X, 0, way.Y) * 16
+		local at = Vector3.new(lift.at.X, lift.hover - 40, lift.at.Y) + walk.Unit * lift.radius * 0.7
+		local v = Vector3.zero
+		local function onIsle(): boolean
+			local d = (Vector2.new(at.X, at.Z) - isle.at).Magnitude
+			return if isle.hole then d >= isle.hole else d <= isle.radius
+		end
+		for _ = 1, 600 do
+			if onIsle() then
+				break
+			end
+			local riding = Realms.liftAt(at)
+			v = if riding then Realms.ride(riding, at, walk) else Vector3.new(walk.X, v.Y - 196.2 / 60, walk.Z)
+			at += v / 60
+		end
+		assert(onIsle() and at.Y - 3 > isle.y, `lift {i} leaves its rider under the isle (feet at {at.Y - 3})`)
+	end
+	for _, chest in Realms.CHESTS do
+		assert(chest.gold > 0 and chest.gold <= 200, `{chest.id} gold in range`)
+	end
 	assert(Realms.liftAt(Vector3.new(0, 40, 0)) == nil, "the hub has no lift")
 
-	assert(Realms.fallCap(3000, nil) == 220 and Realms.fallCap(100, nil) == 60, "fall with no ground found")
-	assert(Realms.fallCap(100, 1) == 40 and Realms.fallCap(100, 399) == 220, "fall near the ground")
+	assert(Realms.fallCap(3000, nil) == 300 and Realms.fallCap(100, nil) == 60, "fall with no ground found")
+	assert(Realms.fallCap(100, 1) == 40 and Realms.fallCap(100, 399) == 300, "fall near the ground")
 
 	local box = Realms.UNDERWORLD
 	assert(Realms.underworldShare(box.centre) == 1, "inside")

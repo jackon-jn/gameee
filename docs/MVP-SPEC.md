@@ -33,7 +33,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
 | `Updraft` | BasePart volume (not collidable), a wind column | `Power` number (studs/s up, default 60) | Playground (client) |
 | `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 16.2 to 18) | Secrets (server, client) |
-| `SeaChest` | Model, a sea chest on a Southern Sea island, with a ProximityPrompt "Open" | `ChestId` (a `SeaLayout.CHESTS` id) | SeaTreasure (server pays once, client shows it open) |
+| `SeaChest` | Model, a sea chest on a Southern Sea island or a chest in one of the realms, with a ProximityPrompt "Open" | `ChestId` (a `SeaLayout.CHESTS` or `Realms.CHESTS` id) | SeaTreasure (server pays once, client shows it open) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
 | `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis), `HoverRange` (studs from the camera inside which it moves, 220 unless set); also the attribute `Hover = true` for world QA | HubFx (client) |
@@ -814,12 +814,13 @@ One script changes the sky with altitude; there is no remote, save or server hal
 
 Two realms, both in this same place. `src/shared/Realms.luau` holds every position and number (spec beside it); the greybox is built by `tools/world/MapBuilder/WorldRealms` into the areas `HalcyonIsles`, `EmbermawGate` and `Embermaw`.
 
-**Same place, not a sub-place.** The climb goes through the real cloud layer, which a teleport screen would cut; saves, parties and the shared clock stay as they are; streaming keeps both realms unloaded for everyone else. If one outgrows its budget, `LandmarkPortals` already has an `InstancePlace` entry mode: that branch is the only code a move to a sub-place changes.
+**Same place, not a sub-place.** The climb goes through the real cloud layer, which a teleport screen would cut; saves, parties and the shared clock stay as they are; streaming unloads the isles for everyone below, and the underworld for everyone but players on the ground right above it. The isle and the terrace that players arrive on are `Persistent`, so nobody lands before their ground. If one outgrows its budget, `LandmarkPortals` already has an `InstancePlace` entry mode: that branch is the only code a move to a sub-place changes.
 
 - **The Halcyon Isles** (sky, y 5,900 to 6,040): a column of light at (400, -700), north-east of the hub, lifts any character that walks in, 21 s to the landing isle's open middle, where the climb eases to a hover and the player steers onto the grass. It meets the clouds at 280 studs/s, so the breach effect plays in full. A small feather draft goes on to the Perch; a bridge leads to the Temple of Light.
-- **The way down** is a jump. From the first ride until the next landing on the ground, a fall is held to 220 studs/s and slows to 40 near the ground, or to 60 low down while the ground has not streamed in.
-- **The Embermaw** (y -620 to -430 under Draconic): its gate is in the hillside at (-2100, -3168), facing south. It is a `LandmarkPortal` with a matching `InteriorAnchor`, so the server checks and moves; the client only shows a fade. Lava burns through the `Lava` tag.
-- **Who decides:** the lift moves the player's own character on that client, as the playground updrafts do. Nothing up there is worth cheating for yet: before a reward goes on the isles, the server must check the way the player got there.
+- **The way down** is a jump off an outer rim (the open middle carries you back up). From the first ride until the next landing on the ground, a fall is held to 300 studs/s and slows to 40 near the ground, or to 60 low down while the ground has not streamed in.
+- **The Embermaw** (y -620 to -430 under Draconic): its gate is in the hillside at (-2100, -3168), facing south. It is a `LandmarkPortal` with a matching `InteriorAnchor`, so the server checks and moves; the client only shows a fade. Lava burns through the `Lava` tag. Five braziers lead there from the Cinderhold waystone, and the quest board in town names both realms.
+- **Who decides:** the lift moves the player's own character on that client, as the playground updrafts do. So the only reward up there is one small chest: before anything worth cheating for goes on the isles, the server must check the way the player got there.
+- **Chests** (`Realms.CHESTS`): 60 gold on the Perch, 150 at the throne. They are `SeaChest` models, paid once per player by `SeaTreasure` under the same checks and the same saved key as the sea chests.
 - **Limits:** the isles stay within 1,500 studs of the map's centre and under y 6,200, where the sky's far scenery does not yet switch to its small copy round the camera.
 - The game has no music system: ambience comes from the existing beds and `AmbientLoop` emitters.
 
