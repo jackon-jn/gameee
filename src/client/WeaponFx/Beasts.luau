@@ -21,6 +21,9 @@ export type Beast =
 	| "viper"
 	| "wolf"
 	| "plumed"
+	| "cat"
+	| "maned"
+	| "centipede"
 
 -- Which weapon has which creature, and how many can be in the air at once.
 Beasts.OF = {
@@ -50,6 +53,9 @@ Beasts.OF = {
 	calibur = { beast = "viper", count = 4 }, -- the two golden serpents of the hilt
 	gungnir = { beast = "wolf", count = 4 }, -- Odin's wolves
 	quetz = { beast = "plumed", count = 4 }, -- the Feathered Serpent's own jaws
+	catsith = { beast = "cat", count = 4 }, -- the king of the cats
+	nemea = { beast = "maned", count = 4 }, -- the lion of Nemea
+	omukade = { beast = "centipede", count = 4 }, -- the centipede that ate dragons
 } :: { [string]: { beast: Beast, count: number } }
 
 local SIZE = 384
@@ -524,6 +530,122 @@ function DRAW.plumed(brush)
 		local long = ({ 0.18, 0.44, 0.24, 0.16 })[i + 1]
 		brush({ x, top }, { x + 0.04, top - long * 0.5 }, { x - 0.05, top - long }, 0.09, 0, 0, 0.8, 0.12)
 	end
+end
+
+-- The king of the cats: a black lip, a slit eye and whiskers.
+function DRAW.cat(brush)
+	brush({ 0.42, 0.72 }, { 0.62, 0.95 }, { 0.9, 0.96 }, 0.24, 0.95, 0.6, 0.7, 0.2) -- ear
+	brush({ 0.46, 0.76 }, { 0.62, 0.9 }, { 0.8, 0.93 }, 0.05, 0.1, 0.1, 0.6, 0.3)
+	brush({ -0.2, 0.68 }, { 0.45, 0.78 }, { 0.76, 0.14 }, 0.38, 0.95, 0.85, 0.5, 0.6) -- cheek
+	brush({ -0.2, 0.52 }, { 0.08, 0.5 }, { 0.2, 0.42 }, 0.15, 0.85, 0.8, 0.5, 0.4)
+	brush({ -0.2, 0.62 }, { 0, 0.66 }, { 0.08, 0.58 }, 0.09, 0, 0, 0.5, 0.4) -- nose
+	brush({ 0.18, 0.7 }, { 0.36, 0.84 }, { 0.52, 0.66 }, 0.14, 0, 0, 0.6, 0.4) -- eye
+	brush({ 0.35, 0.68 }, { 0.36, 0.74 }, { 0.35, 0.8 }, 0.045, 1, 1, 0.5, 0.5)
+	brush({ -0.2, 0.42 }, { 0.35, 0.46 }, { 0.7, 0.08 }, 0.035, 0, 0.1, 0.5, 0.4) -- lip
+	for i = 0, 2 do -- whiskers
+		brush({ 0.28, 0.52 - i * 0.05 }, { 0.66, 0.56 - i * 0.12 }, { 0.98, 0.5 - i * 0.17 }, 0.02, 0, 0, 0.4, 0.3)
+	end
+	for i, long in { 0.12, 0.42, 0.14, 0.2, 0.15 } do -- fangs
+		local x = 0.02 + i * 0.105
+		local top = 0.44 - (i / 5) ^ 2 * 0.24
+		brush(
+			{ x, top },
+			{ x + 0.03, top - long * 0.5 },
+			{ x - 0.03, top - long },
+			if i == 2 then 0.095 else 0.06,
+			0,
+			0,
+			0.8,
+			0.12
+		)
+	end
+end
+
+-- The lion of Nemea: a crown of mane round a broad muzzle.
+function DRAW.maned(brush)
+	for row = 0, 1 do
+		for i = 0, 7 do -- locks
+			local a = rad(100 - i * 13.5 - row * 6)
+			local r = 0.98 - row * 0.2
+			brush(
+				{ math.cos(a) * 0.45, sin(a) * 0.45 },
+				{ math.cos(a + 0.16) * r * 0.85, sin(a + 0.16) * r * 0.85 },
+				{ math.cos(a - 0.08) * r, sin(a - 0.08) * r },
+				0.2,
+				0.45 + row * 0.2,
+				0.85,
+				0.6,
+				0.15
+			)
+			brush(
+				{ math.cos(a) * 0.5, sin(a) * 0.5 },
+				{ math.cos(a + 0.18) * r * 0.84, sin(a + 0.18) * r * 0.84 },
+				{ math.cos(a - 0.06) * r * 0.95, sin(a - 0.06) * r * 0.95 },
+				0.025,
+				0,
+				0.1
+			)
+		end
+	end
+	brush({ -0.2, 0.56 }, { 0.42, 0.66 }, { 0.68, 0.12 }, 0.3, 0.4, 0.3, 0.5, 0.6) -- muzzle
+	brush({ -0.2, 0.63 }, { 0.04, 0.68 }, { 0.13, 0.57 }, 0.12, 1, 1, 0.5, 0.4) -- nose
+	brush({ 0.2, 0.68 }, { 0.36, 0.76 }, { 0.5, 0.62 }, 0.08, 0, 0, 0.6, 0.4) -- eye
+	brush({ 0.33, 0.68 }, { 0.36, 0.69 }, { 0.38, 0.67 }, 0.05, 1, 1, 0.2, 0.2)
+	brush({ 0.14, 0.78 }, { 0.36, 0.86 }, { 0.56, 0.7 }, 0.07, 0.9, 0.9, 0.6, 0.4) -- brow
+	brush({ -0.2, 0.42 }, { 0.35, 0.48 }, { 0.68, 0.06 }, 0.05, 0.95, 0.95, 0.5, 0.4) -- lip
+	for i, long in { 0.13, 0.5, 0.16, 0.26, 0.18 } do -- fangs
+		local x = 0.02 + i * 0.11
+		local top = 0.44 - (i / 5) ^ 2 * 0.26
+		brush(
+			{ x, top },
+			{ x + 0.04, top - long * 0.5 },
+			{ x - 0.03, top - long },
+			if i == 2 then 0.13 else 0.08,
+			0,
+			0,
+			0.8,
+			0.12
+		)
+	end
+end
+
+-- The centipede of Mount Mikami: a plated brow, and one great hooked fang on each side.
+function DRAW.centipede(brush)
+	for i = 0, 4 do -- legs reach round the prey
+		local a = rad(80 - i * 17)
+		brush(
+			{ math.cos(a) * 0.55, sin(a) * 0.6 },
+			{ math.cos(a + 0.1) * 0.95, sin(a + 0.1) * 0.98 },
+			{ math.cos(a - 0.2) * 0.98, sin(a - 0.2) * 0.98 },
+			0.07,
+			0.2,
+			0,
+			0.4,
+			0.15
+		)
+	end
+	for i = 0, 2 do -- plates
+		local y = 0.86 - i * 0.13
+		brush({ -0.2, y }, { 0.5 + i * 0.06, y + 0.06 }, { 0.68 + i * 0.05, y - 0.38 }, 0.22, 0.95, 0.75, 0.4, 0.4)
+		brush(
+			{ -0.2, y - 0.09 },
+			{ 0.46 + i * 0.06, y - 0.04 },
+			{ 0.62 + i * 0.05, y - 0.42 },
+			0.03,
+			0.05,
+			0.1,
+			0.4,
+			0.3
+		)
+	end
+	for i = 0, 1 do -- eyes
+		local x, y = 0.2 + i * 0.17, 0.62 - i * 0.05
+		brush({ x - 0.05, y }, { x, y + 0.01 }, { x + 0.05, y }, 0.1 - i * 0.02, 0, 0, 0.2, 0.2)
+	end
+	brush({ 0.62, 0.42 }, { 0.72, -0.02 }, { 0.06, 0.02 }, 0.22, 0.45, 0, 0.5, 0.12) -- the fang
+	brush({ 0.66, 0.36 }, { 0.68, 0.06 }, { 0.16, 0.05 }, 0.035, 0, 0, 0.5, 0.2)
+	brush({ 0.3, 0.44 }, { 0.36, 0.22 }, { 0.1, 0.16 }, 0.1, 0.2, 0, 0.6, 0.15) -- the small one
+	brush({ -0.2, 0.46 }, { 0.2, 0.48 }, { 0.5, 0.36 }, 0.07, 0.6, 0.6, 0.4, 0.4)
 end
 
 function Beasts.paint(beast: Beast): Brush.Painting

@@ -61,9 +61,11 @@ Dojigiri's power is one cut: silence, a thin line across the field, then the wor
 
 Quetzalcoatl's power is the serpent itself: three rings of its feathered body wind down out of the sky round the foe, each lower and wider, and then its jaws shut. When the staff is first drawn, the serpent climbs it.
 
+The Monkey King's power is his staff at its true size: a ring of pillars falls out of the sky round the foe, then the one that held the sea comes down in the middle. When it is first drawn, the staff grows up into the clouds and is small again.
+
 ## Weapons
 
-Four recipe trees, 53 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri, the fourth in Quetzalcoatl.
+Five recipe trees, 63 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri, the fourth in Quetzalcoatl, the fifth in the Ruyi Jingu Bang.
 
 | Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
 |---|---|---|---|---|---|---|
@@ -120,6 +122,16 @@ Four recipe trees, 53 weapons. The first ends in Samjogo, the second in Pangu, t
 | Excalibur (`calibur`) | Sword | 8 | lunge, back, rise, flurry, spin, leap | The Scabbard, Thirty Torches | Two Golden Serpents (9, pull) | The two gold serpents of the hilt, breathing flame |
 | Gungnir (`gungnir`) | Spear | 9 | peck, whirl, jab, peck, whirl, impale | Never Misses, Runes on the Point, Odin Owns You All | The Wild Hunt (12, wave) | Odin's hunt: horses, the one with eight legs, and the wolf |
 | Quetzalcoatl, Feathered Serpent (`quetz`) | Staff | 10 | bolt, arc, arcBack, volley, pirouette, descent | Ninth Wind, Breath of Life, Rain Before Him | Down the Temple Steps (10, cuts) | The feathered serpent winds down out of the sky |
+| Kalevipoeg's Board (`kalevi`) | Greatsword | 1 | cleave, heave, crush | The Hedgehog's Advice | Edge On (8, ring) | The planks he struck with, edge first |
+| Kappa's Bargain (`kappa`) | Katana | 2 | draw, kesa, swallow | Pulled Under | The Spilled Bowl (8, pull) | The cut is the river it drags you into |
+| Cat Sìth (`catsith`) | Daggers | 3 | scissor, lowRight, lowLeft, pounce | Ninth Life | King of the Cats (8, chain) | The black cat prowls along the blades and pounces |
+| Hide of Nemea (`nemea`) | Gauntlets | 4 | jab, straight, hookRight, hookLeft, quake | No Blade Bites | The Lion's Roar (9, ring) | Each punch is the mane, the last is the lion's jaws |
+| Book of Thoth (`thoth`) | Book | 5 | wave, point, lift, wave, prophecy | The First Page, The Second Page | Speech of the Birds (8, chain) | The scroll unrolls with an ibis at its head |
+| The Moon Rabbit's Mallet (`rabbit`) | Warhammer | 6 | swing, golf, swing, golf, whirl, thunder | Full Moon, Elixir | Pounding the Mochi (9, ring) | The rabbit's moons and stretched mochi follow the head |
+| Scythe of Cronus (`kronos`) | Scythe | 7 | hook, reap, reapBack, hook, reap, harvest | The Hours Stop, Every Second Counts | The Clock Runs Back (9, pull) | The reap drags the hours behind it |
+| Durandal (`durandal`) | Greatsword | 8 | heave, cleave, tide, cleave, crush, moonfall | Relics in the Hilt, The Unbroken Edge | Oliphant (10, wave) | Roland's horn sounds along the cut |
+| Hidesato's Last Arrow (`omukade`) | Bow | 9 | quick, shot, quick, twin, sunshot | The Third Arrow, Centipede Venom, Between the Eyes | Seven Times Round the Mountain (10, wave) | The giant centipede coils round the bow and flies with the arrow |
+| Ruyi Jingu Bang (`wukong`) | Spear | 10 | jab, whirl, peck, jab, whirl, pillar | Longer, Longer, Hairs of the Monkey King, Gold-Banded Body | The Pillar That Holds the Sea (12, cuts) | The staff grows as it swings, over the Monkey King's cloud |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 

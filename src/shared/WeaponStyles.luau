@@ -1,5 +1,5 @@
 --!strict
--- The weapon recipe trees (Samjogo, Pangu, Dojigiri, Quetzalcoatl): each weapon's type, tier, combo and effect colours. `moves` are clip names of
+-- The weapon recipe trees (Samjogo, Pangu, Dojigiri, Quetzalcoatl, Ruyi Jingu Bang): each weapon's type, tier, combo and effect colours. `moves` are clip names of
 -- its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
@@ -520,6 +520,107 @@ WeaponStyles.DATA = {
 		rgb(0.25, 1, 0.65),
 		rgb(0.02, 0.25, 0.45),
 		"wind"
+	),
+	-- the fifth tree: the staff of the Monkey King
+	kalevi = row(
+		"Kalevipoeg's Board",
+		"Greatsword",
+		"cleave heave crush",
+		5.2,
+		1,
+		rgb(1, 0.8, 0.35),
+		rgb(0.45, 0.2, 0.06),
+		"shard"
+	),
+	kappa = row(
+		"Kappa's Bargain",
+		"Katana",
+		"draw kesa swallow",
+		4.7,
+		2,
+		rgb(0.35, 0.95, 0.85),
+		rgb(0.03, 0.25, 0.35),
+		"wave"
+	),
+	catsith = row(
+		"Cat Sìth",
+		"Daggers",
+		"scissor lowRight lowLeft pounce",
+		2.8,
+		3,
+		rgb(0.8, 1, 0.3),
+		rgb(0.06, 0.04, 0.16),
+		"moon"
+	),
+	nemea = row(
+		"Hide of Nemea",
+		"Gauntlets",
+		"jab straight hookRight hookLeft quake",
+		1.6,
+		4,
+		rgb(1, 0.72, 0.2),
+		rgb(0.55, 0.14, 0.03),
+		"flame"
+	),
+	thoth = row(
+		"Book of Thoth",
+		"Book",
+		"wave point lift wave prophecy",
+		3,
+		5,
+		rgb(0.4, 0.75, 1),
+		rgb(0.1, 0.12, 0.5),
+		"thread"
+	),
+	rabbit = row(
+		"The Moon Rabbit's Mallet",
+		"Warhammer",
+		"swing golf swing golf whirl thunder",
+		4.3,
+		6,
+		rgb(0.7, 0.85, 1),
+		rgb(0.22, 0.24, 0.62),
+		"moon"
+	),
+	kronos = row(
+		"Scythe of Cronus",
+		"Scythe",
+		"hook reap reapBack hook reap harvest",
+		4.4,
+		7,
+		rgb(0.72, 0.58, 1),
+		rgb(0.16, 0.06, 0.36),
+		"thread"
+	),
+	durandal = row(
+		"Durandal",
+		"Greatsword",
+		"heave cleave tide cleave crush moonfall",
+		5.6,
+		8,
+		rgb(0.4, 0.62, 1),
+		rgb(0.06, 0.12, 0.55),
+		"wave"
+	),
+	omukade = row(
+		"Hidesato's Last Arrow",
+		"Bow",
+		"quick shot quick twin sunshot",
+		3,
+		9,
+		rgb(1, 0.4, 0.12),
+		rgb(0.28, 0.03, 0.08),
+		"flame"
+	),
+	wukong = row(
+		"Ruyi Jingu Bang",
+		"Spear",
+		"jab whirl peck jab whirl pillar",
+		5.7,
+		10,
+		rgb(1, 0.66, 0.16),
+		rgb(0.6, 0.05, 0.05),
+		"flame"
 	),
 } :: { [string]: Style }
 

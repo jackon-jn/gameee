@@ -302,6 +302,20 @@ return {
 				power = 1.45,
 				slow = 1.3,
 			}),
+			-- the staff grows to the sky and comes down like a tower
+			pillar = move(
+				{ cut(86, 166, -58, { time = 1.6, st = 42 }) },
+				{ lift = 4.5, step = 6, power = 2, slow = 1.7, slam = true, shape = "round" }
+			),
+			-- no attack: a tier 10 spear taken up for the first time. Raised overhead, then its foot is set down hard.
+			summon = move({
+				poses({
+					{ hand = { 0.4, -0.6, -0.6 }, blade = { 0.1, 0.95, -0.3 }, lean = 10, twist = -20 },
+					{ hand = { 0.4, 0.8, -0.5 }, blade = { 0.03, 1, -0.05 }, lean = -8, twist = -8 },
+					{ hand = { 0.4, 0.8, -0.5 }, blade = { 0.03, 1, -0.05 }, lean = -8, twist = -8 },
+					{ hand = { 0.45, -0.3, -0.8 }, blade = { 0.05, 1, 0 }, lean = 6, twist = -18, st = 24 },
+				}, { wait = 4.2, time = 6.2, st = 14 }),
+			}),
 		},
 	},
 

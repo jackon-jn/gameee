@@ -505,6 +505,77 @@ WeaponPowers.DATA = {
 			"The feathered serpent winds down out of the sky and closes its jaws"
 		),
 	},
+	kalevi = {
+		passives = { ward("The Hedgehog's Advice", 0.08) },
+		burst = burst(8, "ring", "Edge On", 0.5, 9, "The boards are swung edgewise and split the ground"),
+	},
+	kappa = {
+		passives = { slow("Pulled Under", 0.2, 1.5) },
+		burst = burst(8, "pull", "The Spilled Bowl", 0.6, 9, "The river turns and drags everyone in"),
+	},
+	catsith = {
+		passives = { execute("Ninth Life", 0.2, 0.25) },
+		burst = burst(8, "chain", "King of the Cats", 0.5, 16, "A black cat leaps from foe to foe", { count = 4 }),
+	},
+	nemea = {
+		passives = { ward("No Blade Bites", 0.15) },
+		burst = burst(9, "ring", "The Lion's Roar", 1, 12, "The mane opens and the roar throws everyone back"),
+	},
+	thoth = {
+		passives = { mark("The First Page", 6, 0.05), echo("The Second Page", 0.12) },
+		burst = burst(
+			8,
+			"chain",
+			"Speech of the Birds",
+			0.6,
+			22,
+			"The ibis reads the foes one after another",
+			{ count = 5 }
+		),
+	},
+	rabbit = {
+		passives = { crit("Full Moon", 0.15, 0.6), leech("Elixir", 0.05) },
+		burst = burst(9, "ring", "Pounding the Mochi", 1.3, 13, "The mallet comes down on the moon, and it rings"),
+	},
+	kronos = {
+		passives = { slow("The Hours Stop", 0.3, 2), mark("Every Second Counts", 7, 0.05) },
+		burst = burst(9, "pull", "The Clock Runs Back", 1.5, 14, "Time turns backwards and carries everyone with it"),
+	},
+	durandal = {
+		passives = { ward("Relics in the Hilt", 0.15), crit("The Unbroken Edge", 0.18, 0.8) },
+		burst = burst(10, "wave", "Oliphant", 1.8, 30, "The horn sounds, and the whole valley hears it", { width = 9 }),
+	},
+	omukade = {
+		passives = {
+			crit("The Third Arrow", 0.2, 0.9),
+			dot("Centipede Venom", "Burn", 0.5, 3),
+			execute("Between the Eyes", 0.2, 0.4),
+		},
+		burst = burst(
+			10,
+			"wave",
+			"Seven Times Round the Mountain",
+			2.2,
+			34,
+			"The great centipede runs over the field",
+			{ width = 9 }
+		),
+	},
+	wukong = {
+		passives = {
+			mark("Longer, Longer", 9, 0.05),
+			echo("Hairs of the Monkey King", 0.25),
+			ward("Gold-Banded Body", 0.2),
+		},
+		burst = burst(
+			12,
+			"cuts",
+			"The Pillar That Holds the Sea",
+			3,
+			20,
+			"Pillars come down all round, and then the great one"
+		),
+	},
 } :: { [string]: Powers }
 
 function WeaponPowers.passive(id: string, kind: string): Passive?

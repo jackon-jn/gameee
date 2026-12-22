@@ -24,7 +24,7 @@ return function()
 		local head, tail = SlashPath.ends(life, 0.16, life)
 		assert(head == 1 and tail == 1, "the slash closes to a point")
 	end
-	assert(#WeaponStyles.ORDER == 53, "four trees: 23, 10, 10 and 10 weapons")
+	assert(#WeaponStyles.ORDER == 63, "five trees: 23, 10, 10, 10 and 10 weapons")
 	local names = {}
 	for _, id in WeaponStyles.ORDER do
 		local style = WeaponStyles.DATA[id]

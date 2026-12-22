@@ -21,6 +21,7 @@ import designs
 import designs2  # adds the second tree to designs.D
 import designs3  # adds the third tree
 import designs4  # adds the fourth tree
+import designs5  # adds the fifth tree
 import solid
 from solid import OPT, PARTS, TF, METAL, Gl, T
 
@@ -40,8 +41,10 @@ FIT = {
     "noon": (-0.9, 0.95), "sedna": (-0.9, 1.0), "destinies": (0.2, 0.55), "hundred": (0.55, 0.92), "doji": (-1.3, 0.84),
     "dokkae": (-1.4, 0.95), "carn": (-0.65, 0.88), "grendel": (0.55, 0.92), "stag": (0.0, 0.85), "oakfell": (-1.3, 0.92),
     "ankou": (-0.9, 0.93), "naga": (-0.6, 0.93), "calibur": (-1.25, 0.86), "gungnir": (-0.9, 0.95), "quetz": (-0.7, 0.92),
+    "kalevi": (-1.1, 0.9), "kappa": (-1.2, 0.88), "catsith": (-0.65, 0.88), "nemea": (0.55, 0.92), "thoth": (0.2, 0.55),
+    "rabbit": (-1.4, 0.92), "kronos": (-0.9, 0.93), "durandal": (-1.4, 0.84), "omukade": (0.0, 0.85), "wukong": (-0.9, 0.88),
 }
-DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel"}
+DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred", "carn", "grendel", "catsith", "nemea"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight
 CHUNK = 170_000  # a script holds 200,000 characters
 KINDS = ("body", "metal", "glow")
@@ -169,6 +172,7 @@ def picture(id_, meshes):
             continue
         me = bpy.data.meshes.new(kind)
         me.from_pydata([(p.x, -p.z, p.y) for p, _, _ in verts], [], faces)
+        me.validate()  # two faces on the same corners crash the next steps
         ca = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")
         for i, (p, n, c) in enumerate(verts):
             ca.data[i].color = (*(x**2.2 for x in c), 1)

@@ -13,7 +13,7 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 local Voice = {}
 
 -- the legendaries, each with a voice of its own
-local CROW, GIANT, ONI, SNAKE = "samjogo", "pangu", "doji", "quetz"
+local CROW, GIANT, ONI, SNAKE, MONKEY = "samjogo", "pangu", "doji", "quetz", "wukong"
 
 type Body = {
 	swing: string,
@@ -35,7 +35,9 @@ local EARTH = voice("whoosh_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.
 local HUSH = voice("whoosh_light", "thin_swish", "blade_hit", "hit_heavy", 0.9)
 -- The feathered serpent: wind in feathers, and the weight of its body.
 local WIND = voice("whoosh_light", "whoosh_heavy", "cast_hit", "hit_heavy", 0.85)
-local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH, [SNAKE] = WIND }
+-- The staff that weighs as much as the sea floor, in the hands of someone very quick.
+local TOWER = voice("whoosh_light", "whoosh_heavy", "heavy_hit", "hit_heavy", 1.05)
+local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH, [SNAKE] = WIND, [MONKEY] = TOWER }
 local BODY: { [string]: Body } = {
 	Sword = BLADE,
 	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
@@ -122,6 +124,8 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 				quake(root, 0.6 * volume)
 			elseif last and id == ONI then
 				jaws(root, 0.7 * volume)
+			elseif last and id == MONKEY then
+				quake(root, 0.7 * volume)
 			elseif last and id == SNAKE then
 				wings(root, 2, 0.7 * volume)
 				task.delay(0.3, jaws, root, 0.6 * volume)
@@ -166,6 +170,15 @@ function Voice.power(id: string, kind: string, at: Vector3)
 		task.delay(0.4, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(0.42, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
 		task.delay(CUTS_BREAK, jaws, at, 1.1)
+		return
+	end
+	if id == MONKEY then
+		-- pillar after pillar, each lower, then the great one
+		for i = 0, 4 do
+			task.delay(0.2 + 0.12 * i, Kit.play, "heavy_hit", at, { volume = 0.5 + 0.06 * i, pitch = 1.1 - 0.08 * i })
+		end
+		task.delay(0.65, Kit.play, "whoosh_heavy", at, { volume = 0.9, pitch = 0.6 })
+		task.delay(CUTS_BREAK, quake, at, 1.1)
 		return
 	end
 	if id == SNAKE then
@@ -213,6 +226,8 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 		Kit.play("glow", root, { volume = 0.6, pitch = 0.8 })
 	elseif id == ONI then
 		Kit.play("whoosh_light", root, { volume = 0.7, pitch = 0.8 })
+	elseif id == MONKEY then
+		Kit.play("whoosh_light", root, { volume = 0.8, pitch = 1.1 })
 	elseif id == SNAKE then
 		wings(root, 1, 0.7)
 	elseif id == CROW then
@@ -238,6 +253,12 @@ function Voice.reveal(id: string, at: Vector3)
 		task.delay(0.6, Kit.play, "whoosh_light", at, { volume = 0.6, pitch = 0.6 })
 		task.delay(1.35, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
 		task.delay(1.4, Kit.play, "bass_boom", at, { volume = 0.6, pitch = 0.8 })
+		return
+	end
+	if id == MONKEY then
+		Kit.play("whoosh_light", at, { volume = 0.8, pitch = 0.9 })
+		task.delay(0.6, Kit.play, "whoosh_heavy", at, { volume = 0.9, pitch = 0.8 })
+		task.delay(1.35, quake, at, 0.7)
 		return
 	end
 	if id == SNAKE then

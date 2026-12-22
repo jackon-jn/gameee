@@ -28,7 +28,7 @@ local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
 local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
 -- the crow flies out of one, one cuts once, the serpent winds down; Pangu parts the world
-local CROW, ONI, SNAKE = "samjogo", "doji", "quetz"
+local CROW, ONI, SNAKE, MONKEY = "samjogo", "doji", "quetz", "wukong"
 
 -- A circle lying on the ground whose first side is `look`.
 local function flat(center: Vector3, look: Vector3): CFrame
@@ -452,6 +452,19 @@ local function descend(id: string, center: Vector3, look: Vector3, radius: numbe
 	end
 end
 
+-- The staff of the Monkey King, grown to a tower `tall` studs high, comes down on `at` after `delay` and stands there.
+local function pillar(id: string, at: Vector3, tall: number, thick: number, delay: number, scale: number)
+	local style = WeaponStyles.DATA[id]
+	local foot = Kit.ground(at)
+	task.delay(delay, function()
+		Strokes.lance(id, foot + Vector3.yAxis * tall, -Vector3.yAxis, tall, thick, 0.12, 0.7, 1)
+		task.wait(0.1) -- it lands
+		Kit.burst(EMBER, CFrame.new(foot), style.glow, thick * 0.2, amount(thick * 3, scale))
+		Feel.shake(0.08 * thick, foot, 60)
+	end)
+	groundRing(id, foot, Vector3.zAxis, thick * 1.5, scale, delay + 0.1)
+end
+
 -- The world holds its breath: cuts too fast to follow cross the whole field one after another and hang there (three of
 -- them land as "Bolt"). Then they all break at once.
 local CUTS = 13
@@ -465,6 +478,14 @@ function SHOW.cuts(id, power, at, look, scale)
 		Strokes.bite(id, function()
 			return center + Vector3.new(0, 2.5, 0)
 		end, 15, CUTS_BREAK)
+		return
+	end
+	if id == MONKEY then -- one staff, then many: a ring of pillars falls, and the one that held the sea falls last
+		for i = 0, 4 do
+			local turn = CFrame.Angles(0, i * rad(144), 0):VectorToWorldSpace(look)
+			pillar(id, center + turn * power.radius * 0.45, 17, 3, 0.1 + i * 0.12, scale)
+		end
+		pillar(id, center, 30, 8, CUTS_BREAK - 0.1, scale)
 		return
 	end
 	if id == SNAKE then -- it winds down out of the sky round its prey, ring by ring
@@ -578,6 +599,8 @@ local function bolt(id: string, blade: Vector3, at: Vector3, index: number, scal
 	elseif id == ONI then -- one thin cut through the foe
 		local cut = Vector3.new(math.cos(turn), math.sin(turn) * 0.6, math.sin(turn)).Unit
 		stab(id, at - cut * 9, cut, 18, 0.9, 0.05, 0.4, 0)
+	elseif id == MONKEY then
+		stab(id, at + Vector3.new(0, 15, 0), -Vector3.yAxis, 17, 2, 0.08, 0.42, 0)
 	elseif id == SNAKE then -- a plume of wind falls through the foe
 		local fall = Vector3.new(math.cos(turn) * 0.5, -1, math.sin(turn) * 0.5).Unit
 		stab(id, at - fall * 14, fall, 18, 2.4, 0.08, 0.42, 0)
@@ -705,6 +728,10 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 		sever(id, from + look * 5, look, 9, 0.02, 0.1, scale)
 		return
 	end
+	if id == MONKEY then
+		pillar(id, from + look * 9, 22, 6, 0, scale)
+		return
+	end
 	if id == SNAKE then
 		descend(id, from + look * 8, look, 6, 0.3)
 		return
@@ -758,6 +785,7 @@ end
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
 -- The demon cutter is drawn slowly in falling leaves, and cuts once. The feathered serpent climbs its staff.
+-- The staff of the Monkey King grows up to the clouds and is small again.
 -- The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
 local WINGS, SNAP = 0.6, 1.35 -- seconds
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
@@ -809,6 +837,16 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 			0.12,
 			scale
 		)
+	elseif id == MONKEY then
+		task.delay(WINGS, function() -- it grows out of the hand up to the clouds, and is small again
+			local at = handle.CFrame
+			Strokes.lance(id, at.Position - at.UpVector * 3, at.UpVector, 24, 4, 0.22, 0.75, 1)
+		end)
+		for i = 0, 1 do -- his cloud
+			wear(id, function()
+				return flat(Kit.ground(root.Position) + Vector3.new(0, 0.8 + i * 0.7, 0), root.CFrame.LookVector)
+			end, 5 - i * 1.4, 0.9, WINGS - 0.3 + i * 0.14)
+		end
 	elseif id == SNAKE then
 		for i = 0, 2 do -- the serpent climbs the staff
 			Strokes.skin(id, function()
