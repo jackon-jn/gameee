@@ -2,6 +2,8 @@
 local CloudAtmosphereConfig = require(script.Parent.CloudAtmosphereConfig)
 local Realms = require(script.Parent.Realms)
 
+local GRAVITY = 196.2
+
 return function()
 	for _, isle in Realms.ISLES do
 		assert(isle.at.Magnitude + isle.radius < Realms.SKY_REACH, `{isle.id} leaves the reach`)
@@ -25,7 +27,7 @@ return function()
 		local top, seconds = 0, 0
 		while at.Y < lift.hover - 1 and seconds < 40 do
 			assert(Realms.liftAt(at) == lift, `lift {i} lost its rider at y {at.Y}`)
-			local v = Realms.ride(lift, at, Vector3.new(16, 0, 0)) -- walking outward all the way
+			local v = Realms.ride(lift, at, Vector3.new(16, 0, 0), 0) -- walking outward all the way
 			if at.Y > lift.hover - 2 then
 				v = Vector3.new(0, v.Y, 0)
 			end
@@ -38,7 +40,7 @@ return function()
 		end
 		assert(seconds < 30, `lift {i} takes {seconds} s`)
 		assert(
-			math.abs(Realms.ride(lift, Vector3.new(lift.at.X, lift.hover, lift.at.Y), Vector3.zero).Y) < 1,
+			math.abs(Realms.ride(lift, Vector3.new(lift.at.X, lift.hover, lift.at.Y), Vector3.zero, 0).Y) < 1,
 			`lift {i} does not hover`
 		)
 		assert(i > 1 or top >= CloudAtmosphereConfig.BREACH.fullSpeed, "the column is too slow for the full breach")
@@ -48,21 +50,27 @@ return function()
 		local isle = Realms.ISLES[if i == 1 then 1 else 3]
 		local way = if isle.hole then Vector2.xAxis else (isle.at - lift.at).Unit
 		local walk = Vector3.new(way.X, 0, way.Y) * 16
-		local at = Vector3.new(lift.at.X, lift.hover - 40, lift.at.Y) + walk.Unit * lift.radius * 0.7
-		local v = Vector3.zero
-		local function onIsle(): boolean
-			local d = (Vector2.new(at.X, at.Z) - isle.at).Magnitude
-			return if isle.hole then d >= isle.hole else d <= isle.radius
-		end
-		for _ = 1, 600 do
-			if onIsle() then
-				break
+		for _, hz in { 60, 30, 20 } do -- the client writes the speed once a frame and gravity pulls until the next
+			local at = Vector3.new(lift.at.X, lift.hover - 40, lift.at.Y) + walk.Unit * lift.radius * 0.7
+			local fall = GRAVITY / hz
+			local v = Vector3.zero
+			local function onIsle(): boolean
+				local d = (Vector2.new(at.X, at.Z) - isle.at).Magnitude
+				return if isle.hole then d >= isle.hole else d <= isle.radius
 			end
-			local riding = Realms.liftAt(at)
-			v = if riding then Realms.ride(riding, at, walk) else Vector3.new(walk.X, v.Y - 196.2 / 60, walk.Z)
-			at += v / 60
+			for _ = 1, hz * 10 do
+				if onIsle() then
+					break
+				end
+				local riding = Realms.liftAt(at)
+				if riding then
+					v = Realms.ride(riding, at, walk, fall / 2)
+				end
+				at += (v - Vector3.yAxis * fall / 2) / hz
+				v = Vector3.new(walk.X, v.Y - fall, walk.Z)
+			end
+			assert(onIsle() and at.Y - 3 > isle.y, `lift {i} at {hz} FPS leaves its rider under the isle ({at.Y - 3})`)
 		end
-		assert(onIsle() and at.Y - 3 > isle.y, `lift {i} leaves its rider under the isle (feet at {at.Y - 3})`)
 	end
 	for _, chest in Realms.CHESTS do
 		assert(chest.gold > 0 and chest.gold <= 200, `{chest.id} gold in range`)

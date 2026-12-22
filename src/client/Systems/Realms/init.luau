@@ -126,7 +126,7 @@ local function rideLoop(home: Instance)
 	dust.Enabled = false
 	local soft = false -- falls slowly from the first ride until the next landing on the ground
 	local lastGust = 0
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -143,7 +143,8 @@ local function rideLoop(home: Instance)
 		local lift = Config.liftAt(at)
 		if lift then
 			soft = true
-			root.AssemblyLinearVelocity = Config.ride(lift, at, root.AssemblyLinearVelocity)
+			local sink = workspace.Gravity * math.min(dt, 0.1) / 2
+			root.AssemblyLinearVelocity = Config.ride(lift, at, root.AssemblyLinearVelocity, sink)
 			local climb = root.AssemblyLinearVelocity.Y
 			if humanoid:GetState() ~= Enum.HumanoidStateType.Freefall and climb > 10 then
 				humanoid:ChangeState(Enum.HumanoidStateType.Freefall) -- or its feet hold it to the ground

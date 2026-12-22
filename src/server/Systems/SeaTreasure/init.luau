@@ -62,11 +62,7 @@ local SeaTreasure = {}
 
 function SeaTreasure.start()
 	PlayerData.onLoaded(function(player, data)
-		for id in data.SeaTreasure.opened do
-			if not GOLD[id] then
-				data.SeaTreasure.opened[id] = nil -- a chest the map no longer has
-			end
-		end
+		-- unknown ids stay: a server of an older version must not forget a newer chest, or it would pay twice
 		publish(player, data.SeaTreasure.opened)
 	end)
 	for _, model in CollectionService:GetTagged("SeaChest") do

@@ -75,9 +75,12 @@ function Realms.liftAt(at: Vector3): Lift?
 end
 
 -- A rider's velocity: up, easing in at the ground and out at the top, and back inward near the edge on the way.
-function Realms.ride(lift: Lift, at: Vector3, velocity: Vector3): Vector3
+-- `sink` is what gravity takes from the climb over the frame (gravity * dt / 2): without it a slow device hovers too low
+-- to leave the lift.
+function Realms.ride(lift: Lift, at: Vector3, velocity: Vector3, sink: number): Vector3
 	local up = math.clamp((lift.hover - at.Y) * GAIN, -20, lift.speed)
 	up = math.min(up, START + math.max(0, at.Y - lift.base) * GAIN)
+	up += sink
 	local off = lift.at - V2(at.X, at.Z)
 	local climbing = at.Y > lift.base + 20 and at.Y < lift.hover - FREE_BELOW
 	if climbing and off.Magnitude > lift.radius * GRIP then

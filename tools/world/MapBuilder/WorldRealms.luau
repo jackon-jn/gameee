@@ -176,6 +176,8 @@ local function isles(Kit: any, R: any): string
 	return "isles"
 end
 
+local BRIDGE_END = 72 -- studs south of the gate, past the river's far rim
+
 local function gate(Kit: any, R: any): string
 	local area = fresh(Kit, "EmbermawGate")
 	local params = RaycastParams.new()
@@ -214,13 +216,27 @@ local function gate(Kit: any, R: any): string
 	end
 	Kit.box(model, "Brow", V3(x - 26, y + 46, z - 46), V3(x + 26, y + 60, z + 4), "HObs")
 	Kit.box(model, "Sill", V3(x - 34, y - 24, z - 3), V3(x + 34, y + 0.6, z + 24), "HObs")
-	local drop = y + 0.6 - ground(x, z + 30)
+	-- the Cinderrun (WorldLayout.LAVA_RIVERS) runs past the foot of the hill: a bridge to its far bank, stairs from there
+	local edge = z + BRIDGE_END
+	Kit.box(model, "Bridge", V3(x - 24, y - 2.4, z + 24), V3(x + 24, y + 0.6, edge), "HObs")
+	Kit.box(model, "Abutment", V3(x - 24, y - 30, edge - 3), V3(x + 24, y - 2.4, edge), "HObs")
+	for s = -1, 1, 2 do
+		local near, far = x + s * 22, x + s * 24
+		Kit.box(
+			model,
+			"Parapet",
+			V3(math.min(near, far), y + 0.6, z + 24),
+			V3(math.max(near, far), y + 4, edge),
+			"HObs"
+		)
+	end
+	local drop = y + 0.6 - ground(x, edge + 6)
 	if drop > 1 then
-		local rise = y + 0.6 - ground(x, z + 24 + 1.6 * drop)
+		local rise = y + 0.6 - ground(x, edge + 1.6 * drop)
 		Kit.stairs(
 			model,
 			"Stairs",
-			V3(x, y + 0.6 - rise, z + 24 + 1.6 * math.round(rise)),
+			V3(x, y + 0.6 - rise, edge + 1.6 * math.round(rise)),
 			V3(0, 0, -1),
 			rise,
 			40,
@@ -239,7 +255,7 @@ local function gate(Kit: any, R: any): string
 		LockedByFlag = "",
 	})
 	-- braziers from the Cinderhold waystone to the gate, so the way is seen from one to the next
-	local from, to = Vector2.new(-1780, -1820), Vector2.new(x, z + 30)
+	local from, to = Vector2.new(-1780, -1820), Vector2.new(x, edge + 30)
 	for i = 1, 5 do
 		local spot = from:Lerp(to, i / 6)
 		brazier(Kit, model, V3(spot.X, ground(spot.X, spot.Y) - 0.5, spot.Y), "HObs", FIRE, true)
