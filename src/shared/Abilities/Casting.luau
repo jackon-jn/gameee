@@ -14,7 +14,6 @@ export type Style = {
 	size: number, -- of its blast
 	range: number, -- of its aim
 	pierce: number, -- enemies a throw passes through before it stops
-	walk: number, -- running speed while something is out
 	draw: Clip, -- take it out; waits at `hold`
 	throw: Clip,
 	lob: Clip,
@@ -41,7 +40,6 @@ Casting.STYLES = {
 		size = 1,
 		range = 1,
 		pierce = 0,
-		walk = 1,
 		draw = {
 			hit = 0.16,
 			hold = 0.2,
@@ -96,7 +94,6 @@ Casting.STYLES = {
 		size = 1,
 		range = 1,
 		pierce = 0,
-		walk = 1,
 		draw = {
 			hit = 0.18,
 			hold = 0.24,
@@ -150,7 +147,6 @@ Casting.STYLES = {
 		size = 1.14,
 		range = 1,
 		pierce = 0,
-		walk = 0.9,
 		draw = {
 			hit = 0.24,
 			hold = 0.3,
@@ -204,7 +200,6 @@ Casting.STYLES = {
 		size = 0.88,
 		range = 1.05,
 		pierce = 1,
-		walk = 1,
 		draw = {
 			hit = 0.18,
 			hold = 0.24,
@@ -257,7 +252,6 @@ Casting.STYLES = {
 		size = 1,
 		range = 1.15,
 		pierce = 0,
-		walk = 1,
 		draw = {
 			hit = 0.18,
 			hold = 0.24,
@@ -310,7 +304,6 @@ Casting.STYLES = {
 		size = 1,
 		range = 1.08,
 		pierce = 0,
-		walk = 1,
 		draw = {
 			hit = 0.16,
 			hold = 0.22,

@@ -355,7 +355,7 @@ function Skyfire.dive(fx: Fx)
 	local nextShed, rings, tipped, heat = 0, 0, false, 0.5
 	local dir = UP
 	fx:each(Casting.DIVE_TIME + 1, function(_, dt, age)
-		if divers[fx.caster] ~= me or not root.Parent then
+		if divers[fx.caster] ~= me or not root.Parent or fx.caster:GetAttribute("Diving") == nil and age > 1 then
 			return true
 		end
 		local speed = root.AssemblyLinearVelocity

@@ -44,7 +44,7 @@ local JOIN = 0.12 -- seconds a comet takes from where the sun was to its real fl
 
 local Forge = { Sun = Sun, at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
 local suns: { [Model]: Held } = {}
-local gone: { [Model]: { at: Vector3, when: number } } = {} -- where a slung sun was last
+local gone: { [Model]: { at: Vector3, when: number } } = setmetatable({}, { __mode = "k" }) :: any -- where a slung sun was last
 
 -- The ground circle -----------------------------------------------------------------------------------------------------------
 

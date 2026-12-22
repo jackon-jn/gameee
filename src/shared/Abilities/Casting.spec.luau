@@ -26,7 +26,7 @@ return function()
 			check(`{weapon} {phase}`, clip)
 			assert((clip.hold ~= nil) == (phase == "draw" or phase == "raise"), `{weapon} {phase}: hold`)
 		end
-		for _, number in { style.speed, style.size, style.range, style.walk } do
+		for _, number in { style.speed, style.size, style.range } do
 			assert(math.abs(number - 1) <= Casting.LIMIT + 1e-6, `{weapon} is too different: {number}`)
 		end
 	end

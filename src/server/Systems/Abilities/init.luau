@@ -237,6 +237,7 @@ local function putAway(player: Player, state: Caster, quiet: boolean?)
 		World.tell(player.Character, out.name, "away", out.id, {})
 	end
 	if not quiet then
+		tellSlot(player, out.slot, "cooldown", AWAY)
 		tellSlot(player, out.slot, "stop", 0)
 	end
 end
@@ -304,7 +305,18 @@ local function press(player: Player, slot: number, aim: Vector3)
 	local caster = player.Character
 	local root = caster and World.root(caster)
 	local now = os.clock()
-	if not (caster and root and ability) or not able(caster) or now - state.last < GAP then
+	if not ability then
+		return
+	end
+	local move = ability.move
+	-- The client shows a press at once, so what it may hold in its hands must be taken back when the press is refused.
+	local function refuse()
+		if move.ready or move.channel or move.charge then
+			tellSlot(player, slot, "stop", 0)
+		end
+	end
+	if not (caster and root) or not able(caster) or now - state.last < GAP then
+		refuse()
 		return
 	end
 	local out = state.out
@@ -314,7 +326,6 @@ local function press(player: Player, slot: number, aim: Vector3)
 			return
 		end
 	end
-	local move = ability.move
 	local weapon = weaponOf(caster)
 	local point = reach(root, aim, rangeOf(move, weapon))
 	local again = state.recast[name]
@@ -329,9 +340,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 		return
 	end
 	if (state.ready[name] or 0) > now + 0.05 then
-		if move.ready then
-			tellSlot(player, slot, "stop", 0) -- the client may have shown it already
-		end
+		refuse()
 		return
 	end
 	local cost = costOf(player, state, caster, slot, ability)

@@ -417,12 +417,13 @@ local function stepView(dt: number)
 		tilt = tiltGoal
 		return
 	end
+	local camera = workspace.CurrentCamera
+	if camera.CameraType ~= Enum.CameraType.Custom then
+		return -- someone else has the camera: the rest of the turn waits
+	end
 	local was = tilt
 	tilt += (tiltGoal - tilt) * (1 - math.exp(-(if tiltGoal == 0 then 9 else 4) * dt))
-	local camera = workspace.CurrentCamera
-	if camera.CameraType == Enum.CameraType.Custom then
-		camera.CFrame *= CFrame.Angles(tilt - was, 0, 0)
-	end
+	camera.CFrame *= CFrame.Angles(tilt - was, 0, 0)
 end
 
 local function step(dt: number)
@@ -535,6 +536,21 @@ local function showLoadout(names: { string })
 	Map.setLoadout(names)
 end
 
+-- The server did not let it happen, or ended it: out of the hand, and the body goes on.
+local function takeBack(slot: number)
+	slots[slot].held = false
+	if out and out.slot == slot then
+		dropOut()
+	end
+	local char, ability = player.Character, Abilities.BY_NAME[loadout[slot]]
+	if char and ability then
+		Body.release(char, ability.name)
+		if ability.move.ready then
+			Forge.out(char)
+		end
+	end
+end
+
 local function onSlot(slot: number, what: string, value: any)
 	local state = slots[slot]
 	local id = hudId(slot)
@@ -551,20 +567,11 @@ local function onSlot(slot: number, what: string, value: any)
 	elseif what == "count" then
 		CombatHud.setCount(id, value)
 	elseif what == "poor" then
-		state.ready, state.held = 0, false
+		state.ready = 0
 		CombatHud.poor(id)
-		if out and out.slot == slot then
-			dropOut()
-		end
+		takeBack(slot)
 	elseif what == "stop" then
-		state.held = false
-		if out and out.slot == slot then
-			dropOut()
-		end
-		local char = player.Character
-		if char then
-			Body.release(char, loadout[slot])
-		end
+		takeBack(slot)
 	end
 end
 

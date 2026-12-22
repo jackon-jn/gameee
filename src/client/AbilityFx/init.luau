@@ -347,6 +347,9 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 		data.base = "shotEnd"
 	end
 	if not caster or not caster.Parent then
+		if look == "kilnEnd" and live[data.thing] then
+			live[data.thing]:stop()
+		end
 		return
 	end
 	local mine = caster == player.Character
