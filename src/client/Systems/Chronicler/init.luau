@@ -171,6 +171,8 @@ local function push(id: string, arg: string?)
 	table.insert(queue, { id = id, arg = arg })
 	task.spawn(drain)
 end
+-- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).
+Chronicler.say = push
 
 function Chronicler.start()
 	Net.onClient("Chronicle.Line", function(id: any, arg: any)

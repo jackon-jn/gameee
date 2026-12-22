@@ -60,6 +60,7 @@ Bosses.GOLEM = {
 	item = "GolemCore",
 	itemCount = 1,
 	respawn = 900, -- seconds after death
+	danger = 3, -- skulls on the nameplate and the map; the Golem is optional: roads go round its loop
 }
 
 export type Mini = {
@@ -82,6 +83,8 @@ export type Mini = {
 	respawn: number,
 	body: Color3,
 	accent: Color3,
+	danger: number, -- 1..3 skulls on the nameplate and the map: how hard it hits, never a gate
+	nightOnly: boolean?, -- true: it wakes only at night (WorldClock) and goes home at dawn
 }
 
 Bosses.MINI = {
@@ -105,6 +108,7 @@ Bosses.MINI = {
 		respawn = 420,
 		body = Color3.fromRGB(78, 62, 40),
 		accent = Color3.fromRGB(120, 200, 70),
+		danger = 2,
 	},
 	["Ashen Warden"] = {
 		name = "Ashen Warden",
@@ -126,6 +130,7 @@ Bosses.MINI = {
 		respawn = 480,
 		body = Color3.fromRGB(70, 70, 76),
 		accent = Color3.fromRGB(255, 150, 60),
+		danger = 2,
 	},
 	Mirefang = {
 		name = "Mirefang",
@@ -147,6 +152,8 @@ Bosses.MINI = {
 		respawn = 450,
 		body = Color3.fromRGB(60, 84, 66),
 		accent = Color3.fromRGB(190, 40, 60),
+		danger = 3,
+		nightOnly = true,
 	},
 } :: { [string]: Mini }
 
