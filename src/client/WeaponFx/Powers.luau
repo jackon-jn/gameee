@@ -27,7 +27,7 @@ local rad = math.rad
 local WAVE_SPEED = 50 -- studs per second
 local PULL_TIME = 0.35 -- seconds until a pull strikes
 local CUTS_BREAK = 0.9 -- seconds the cuts hang in the air until they break (server: CUTS_BREAK)
-local LEGEND = "samjogo"
+local CROW = "samjogo" -- the legendary whose crow flies out of it; any other legendary parts the world
 
 -- A circle lying on the ground whose first side is `look`.
 local function flat(center: Vector3, look: Vector3): CFrame
@@ -137,7 +137,7 @@ function Powers.dart(id: string, from: Vector3, dir: Vector3, length: number, sp
 end
 
 -- Bats, moths and sun crows leave the blade one by one, curve out and dive through the foe.
-local DIVE: { [string]: number } = { xibalba = 6, butterfly = 5, houyi = 6 } -- wingspan
+local DIVE: { [string]: number } = { xibalba = 6, butterfly = 5, houyi = 6, kama = 5 } -- wingspan
 local function dive(id: string, from: Vector3, at: Vector3, index: number)
 	local way = at - from
 	local side = way:Cross(Vector3.yAxis)
@@ -154,6 +154,70 @@ local function dive(id: string, from: Vector3, at: Vector3, index: number)
 		local spot = from:Lerp(bend, s):Lerp(bend:Lerp(at, s), s)
 		return spot, (bend - from):Lerp(at - bend, s).Unit + Vector3.new(0, 0.9, 0)
 	end, { span = DIVE[id], life = 0.7, beats = 4, unfold = 0.2 })
+end
+
+-- Heaven and earth part at `at`: one white seam, the clear half opens and rises, the heavy half sinks and spreads.
+local function part(id: string, at: Vector3, look: Vector3, size: number, delay: number, scale: number)
+	local style = WeaponStyles.DATA[id]
+	local ground = Kit.ground(at)
+	stab(id, ground - Vector3.yAxis * 2, Vector3.yAxis, size * 2.2, size * 0.16, 0.07, 0.6, delay)
+	for i = -1, 1, 2 do -- heaven: two halves of the sky swing open and up
+		local frame = flat(at + Vector3.new(0, size * 0.12, 0), look)
+			* CFrame.Angles(rad(62), 0, 0)
+			* CFrame.Angles(0, rad(30 * i), 0)
+		for j = 0, 1 do
+			arc(id, "body", function()
+				return frame
+			end, {
+				radius = size * (0.85 - j * 0.2),
+				sweep = rad(150),
+				width = 0.3 - j * 0.1,
+				head = 0.12,
+				life = 0.75,
+				delay = delay + 0.05 * j,
+				fly = Vector3.new(0, size * (0.7 + j * 0.25), 0) + look * size * 0.3,
+				grow = 0.45,
+			})
+		end
+	end
+	local sky = flat(at + Vector3.new(0, size * 0.2, 0), look) * CFrame.Angles(rad(58), 0, 0)
+	Strokes.skin(id, function()
+		return sky
+	end, {
+		radius = size,
+		sweep = rad(170),
+		head = 0.14,
+		life = 1,
+		delay = delay + 0.04,
+		fly = Vector3.new(0, size * 0.45, 0) + look * size * 0.4,
+		grow = 0.3,
+	})
+	local earth = flat(ground + Vector3.new(0, 0.7, 0), look)
+	Strokes.skin(id, function()
+		return earth
+	end, { radius = size * 0.9, sweep = rad(300), head = 0.2, life = 0.95, delay = delay + 0.06, grow = 0.35 })
+	groundRing(id, at, look, size, scale, delay)
+	task.delay(delay, function()
+		Kit.flash(at, style.glow, size * 1.6)
+		Kit.burst(EMBER, CFrame.new(at), style.glow, 1.4, amount(34, scale))
+		Feel.shake(0.5, at, 60)
+	end)
+end
+
+-- The egg before the world: threads of light close round `center` from every side.
+local function shell(id: string, center: () -> CFrame, radius: number, count: number, delay: number, life: number)
+	for i = 1, count do
+		arc(id, "strands", center, {
+			radius = radius,
+			sweep = rad(290),
+			width = 0.4,
+			head = 0.22,
+			life = life,
+			delay = delay + (i - 1) * 0.06,
+			tilt = CFrame.Angles(rad(35 + i * 137.5), rad(i * 61), 0),
+			grow = -0.35,
+		})
+	end
 end
 
 local SHOW: { [string]: (string, WeaponPowers.Burst, Vector3, Vector3, number) -> () } = {}
@@ -336,6 +400,14 @@ function SHOW.cuts(id, power, at, look, scale)
 	local style = WeaponStyles.DATA[id]
 	local side = look:Cross(Vector3.yAxis)
 	local center = at + look * 9 + Vector3.new(0, 1.5, 0)
+	if id ~= CROW then
+		local egg = flat(center + Vector3.new(0, 1.5, 0), look)
+		shell(id, function()
+			return egg
+		end, 8, 9, 0, 0.55)
+		part(id, center, look, power.radius * 0.85, CUTS_BREAK, scale)
+		return
+	end
 	local dice = Random.new()
 	for i = 1, CUTS do
 		local start = 0.12 + (i / CUTS) ^ 0.7 * 0.55 -- they come faster and faster
@@ -419,7 +491,7 @@ local function bolt(id: string, blade: Vector3, at: Vector3, index: number, scal
 		local trail = Kit.trail(from, style.glow, 1.2, 0.25)
 		TweenService:Create(trail, TweenInfo.new(0.1), { Position = at }):Play()
 		task.delay(0.12, Kit.dropTrail, trail)
-	elseif id == LEGEND then
+	elseif id == CROW then
 		-- three talons rake the foe
 		local rake = Vector3.new(math.cos(turn) * 0.7, -1.2, math.sin(turn) * 0.7).Unit
 		local apart = rake:Cross(workspace.CurrentCamera.CFrame.LookVector)
@@ -538,11 +610,20 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 	if skin and skin.last then
 		LAST[skin.last](root, id, swing, WeaponStyles.band(style.tier), scale)
 	end
-	if id ~= LEGEND then
+	if WeaponStyles.band(style.tier) < 4 then
 		return
 	end
 	local look = root.CFrame.LookVector
 	local from = root.Position + look * 4 + Vector3.new(0, 1, 0)
+	task.delay(0.05, function()
+		Cinema.impact(char)
+		Cinema.lines(char, style.glow, 0.35)
+		Cinema.lens(char, 0, 0.01, 8)
+	end)
+	if id ~= CROW then
+		part(id, from + look * 4, look, 9, 0.04, scale)
+		return
+	end
 	local frame = flat(from, look) * CFrame.Angles(rad(62), 0, 0) * CFrame.Angles(0, rad(-35), 0)
 	arc(id, "body", function()
 		return frame
@@ -567,11 +648,6 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 		25,
 		55
 	)
-	task.delay(0.05, function()
-		Cinema.impact(char)
-		Cinema.lines(char, style.glow, 0.35)
-		Cinema.lens(char, 0, 0.01, 8)
-	end)
 end
 
 -- A legendary drawn again: light runs up the blade and one clean arc of it opens round the hand (0.4 s).
@@ -592,6 +668,7 @@ end
 
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
+-- The axe of the giant is born in the egg instead: it closes round the blade, and cracks into sky and ground.
 local WINGS, SNAP = 0.6, 1.35 -- seconds
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
@@ -615,10 +692,15 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 	Strokes.blade(id, function()
 		return handle.CFrame
 	end, style.reach, 3.2, 0.2, SNAP - WINGS + 0.25, WINGS - 0.12)
-	Strokes.fly(id, function()
-		local at = middle()
-		return at.Position, at.UpVector
-	end, { span = 19, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.22, fold = 0.35 })
+	if id == CROW then
+		Strokes.fly(id, function()
+			local at = middle()
+			return at.Position, at.UpVector
+		end, { span = 19, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.22, fold = 0.35 })
+	else
+		shell(id, middle, 5, 5, WINGS - 0.1, SNAP - WINGS)
+		part(id, root.Position + root.CFrame.LookVector * 2, root.CFrame.LookVector, 9, SNAP, scale)
+	end
 	task.delay(WINGS, function()
 		Kit.flash(handle.Position, style.glow, 26)
 		Kit.burst(EMBER, middle(), style.glow, 1.4, amount(34, scale))
@@ -649,7 +731,7 @@ function Powers.reveal(char: Model, id: string, handle: BasePart, scale: number,
 			return
 		end
 		began()
-		if id == LEGEND then
+		if WeaponStyles.band(style.tier) == 4 then
 			summon(char, root, id, handle, scale)
 			return
 		end

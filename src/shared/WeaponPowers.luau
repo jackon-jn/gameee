@@ -250,6 +250,85 @@ WeaponPowers.DATA = {
 		},
 		burst = burst(10, "cuts", "Dawnbreaker", 3, 20, "Time stops, a web of cuts hangs in the air, then it breaks"),
 	},
+	labrys = {
+		passives = { slow("Wrong Turning", 0.25, 1.5) },
+		burst = burst(9, "ring", "Walls of the Maze", 0.9, 8, "The maze closes round your foes"),
+	},
+	arash = {
+		passives = { crit("True Border", 0.12, 0.6) },
+		burst = burst(7, "wave", "Dawn to Noon", 0.9, 32, "One arrow draws a border across the land", { width = 7 }),
+	},
+	kama = {
+		passives = { leech("Third Weasel's Salve", 0.05) },
+		burst = burst(
+			6,
+			"chain",
+			"Three on One Wind",
+			0.6,
+			18,
+			"Three weasels ride the wind from foe to foe",
+			{ count = 3 }
+		),
+	},
+	xingtian = {
+		passives = { ward("Headless Stand", 0.18), mark("Old Grudge", 6, 0.05) },
+		burst = burst(8, "ring", "War Dance", 1.3, 12, "Shield and axe beat the ground without a head to stop them"),
+	},
+	baize = {
+		passives = { mark("Named Spirit", 7, 0.05), slow("Known Weakness", 0.3, 2) },
+		burst = burst(
+			9,
+			"rain",
+			"Nine Eyes Open",
+			0.35,
+			20,
+			"Nine eyes look down, and light falls where they look",
+			{ count = 9 }
+		),
+	},
+	scylla = {
+		passives = { dot("Salt Wound", "Venom", 0.4, 3), leech("Sailor's Toll", 0.06) },
+		burst = burst(12, "chain", "One for Each Head", 0.75, 20, "Six heads strike, one foe each", { count = 6 }),
+	},
+	dagda = {
+		passives = { crit("Killing End", 0.15, 0.8), leech("Cauldron's Fill", 0.07) },
+		burst = burst(
+			7,
+			"ring",
+			"Nine Fall, One Rises",
+			1.7,
+			15,
+			"The dead end strikes them down; the living end heals you",
+			{ heal = 0.12 }
+		),
+	},
+	gae = {
+		passives = { dot("Barbed Wound", "Venom", 0.5, 3), execute("Last Barb", 0.3, 0.4) },
+		burst = burst(9, "pull", "Thirty Barbs", 2, 15, "The barbs open and drag every foe in"),
+	},
+	gram = {
+		passives = { ward("Dragon-Blood Skin", 0.25), crit("Fafnir's Heart", 0.2, 0.9), echo("Twice Forged", 0.25) },
+		burst = burst(
+			8,
+			"wave",
+			"Dragon Furrow",
+			2.4,
+			38,
+			"The dragon's own breath ploughs the ground ahead",
+			{ width = 15 }
+		),
+	},
+	pangu = {
+		passives = { slow("Weight of Earth", 0.4, 2.5), mark("Rising Sky", 10, 0.05), crit("First Light", 0.25, 1) },
+		burst = burst(
+			10,
+			"cuts",
+			"Heaven and Earth Part",
+			3,
+			20,
+			"Everything holds still, then the world splits into sky and ground"
+		),
+	},
 } :: { [string]: Powers }
 
 function WeaponPowers.passive(id: string, kind: string): Passive?

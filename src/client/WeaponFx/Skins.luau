@@ -38,6 +38,16 @@ Skins.OF = {
 	hfist = { skin = "lion", follow = true, wide = 0.6, last = "bite" },
 	surtr = { skin = "inferno", wide = 0.66, last = "quake" }, -- the fire giant's own sword
 	samjogo = { skin = "wing", wide = 0.66, bright = true, last = "dive" },
+	labrys = { skin = "maze", wide = 0.5, last = "quake" }, -- the walls of the labyrinth
+	arash = { skin = "border", wide = 0.5, bright = true, last = "ring" }, -- mountains the arrow flew over
+	kama = { skin = "weasels", follow = true, wide = 0.55, last = "swarm" },
+	xingtian = { skin = "giant", follow = true, wide = 0.62, last = "quake" }, -- eyes on the breast, mouth at the navel
+	baize = { skin = "eyes", wide = 0.55, bright = true, last = "ring" },
+	scylla = { skin = "hounds", follow = true, wide = 0.58, last = "bite" },
+	dagda = { skin = "cauldron", wide = 0.62, last = "quake" }, -- one half dead, one half alive
+	gae = { skin = "barbs", follow = true, wide = 0.55, last = "ring" },
+	gram = { skin = "dragon", follow = true, wide = 0.66, last = "bite" }, -- Fafnir
+	pangu = { skin = "heaven", wide = 0.7, bright = true, last = "quake" }, -- stars above, mountains below, one seam
 } :: { [string]: Skin }
 
 local WIDTH, HEIGHT = 768, 192
@@ -585,6 +595,382 @@ function DRAW.inferno(brush)
 		local x = -2.6 + i * 0.75
 		brush({ x, 0.75 }, { x + 0.12, 0.6 }, { x + 0.02, 0.45 }, 0.03, 0, 0.2)
 	end
+end
+
+-- The walls of the labyrinth: one long key pattern, closing in toward the head, with the bull's horns before it.
+function DRAW.maze(brush)
+	local function wall(a: { number }, b: { number }, wide: number, heat: number)
+		brush(a, { (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 }, b, wide, heat, heat + 0.2, 0.9, 0.5)
+	end
+	brush({ -3.9, 0.55 }, { 0, 0.98 }, { 3.9, 0.55 }, 0.12, 0, 0, 0.35, 0.6)
+	brush({ -3.6, -0.75 }, { 0, -0.62 }, { 3, -0.72 }, 0.08, 0.3, 0.6, 0.4, 0.6)
+	for i = 0, 6 do
+		local x, big = -3.3 + i * 0.86, 0.5 + 0.5 * i / 6
+		local top, low = 0.62 * big, -0.62 * big
+		local wide, heat = 0.05 + 0.04 * big, 0.65 - 0.4 * i / 6
+		wall({ x, low }, { x, top }, wide, heat)
+		wall({ x, top }, { x + 0.62, top }, wide, heat)
+		wall({ x + 0.62, top }, { x + 0.62, low * 0.45 }, wide, heat)
+		wall({ x + 0.62, low * 0.45 }, { x + 0.24, low * 0.45 }, wide, heat)
+		wall({ x + 0.24, low * 0.45 }, { x + 0.24, top * 0.35 }, wide, heat)
+		wall({ x, low }, { x + 0.86, low }, wide, heat + 0.1)
+	end
+	brush({ 2.75, 0.1 }, { 3.35, 0.95 }, { 3.98, 0.85 }, 0.17, 0.05, 0, 0.5, 0.25) -- horns
+	brush({ 2.75, -0.1 }, { 3.35, -0.95 }, { 3.98, -0.8 }, 0.17, 0.15, 0.05, 0.5, 0.25)
+end
+
+-- The border that one arrow drew: ridge behind ridge in ink, and the arrow's light running over all of them.
+function DRAW.border(brush)
+	for layer = 0, 2 do
+		local base, x = 0.25 - layer * 0.38, -3.7 + layer * 0.35
+		for i = 0, 6 do
+			local long = 0.8 + 0.35 * ((i + layer * 2) * 0.618 % 1)
+			local high = base + 0.12 + 0.5 * ((i * 0.382 + layer * 0.3) % 1)
+			local heat = 0.35 + layer * 0.25
+			brush(
+				{ x, base - 0.15 },
+				{ x + long * 0.42, high + 0.12 },
+				{ x + long, base - 0.1 },
+				0.09,
+				heat,
+				heat,
+				0.3,
+				0.5
+			)
+			for j = 1, 3 do -- the hill under its ridge, contour in contour
+				local k = 1 - j * 0.24
+				local mid, low = x + long * 0.45, base - 0.13
+				local top = low + (high + 0.2 - low) * k
+				brush(
+					{ mid - long * 0.45 * k, low },
+					{ mid, top },
+					{ mid + long * 0.5 * k, low },
+					0.09,
+					heat + 0.1 * j,
+					1,
+					0.5,
+					0.5
+				)
+			end
+			brush(
+				{ x - 0.2, base - 0.2 },
+				{ x + 0.4, base - 0.13 },
+				{ x + 1.1, base - 0.22 },
+				0.07,
+				heat + 0.2,
+				1,
+				0.3,
+				0.5
+			) -- mist
+			x += long * 0.88
+		end
+	end
+	brush({ -3.95, 0.5 }, { 0.4, 1.05 }, { 3.98, 0.42 }, 0.15, 0, 0, 0.3, 0.75)
+	brush({ -2.6, 0.42 }, { 0.8, 0.82 }, { 3.7, 0.3 }, 0.04, 0.1, 0.4)
+	for i = 0, 4 do -- feathers of the arrow
+		local x = -3.7 + i * 0.22
+		brush({ x, 0.56 }, { x - 0.1, 0.75 }, { x - 0.22, 0.86 }, 0.05, 0.1, 0.5)
+	end
+end
+
+-- The three weasels that ride one gust: the first knocks you down, the second cuts, the third heals the wound.
+function DRAW.weasels(brush)
+	for i = 0, 2 do
+		local x, y = 1.05 - i * 1.15, 0.52 - i * 0.5
+		brush({ x - 3.1, y - 0.12 }, { x - 2, y + 0.42 }, { x - 0.8, y - 0.02 }, 0.13, 0.7, 0.35, 0.2, 0.7) -- tail
+		brush({ x - 1.3, y + 0.08 }, { x + 0.5, y + 0.42 }, { x + 2, y }, 0.24, 0.35, 0.2, 0.5, 0.55) -- back
+		brush({ x - 1, y - 0.03 }, { x + 0.5, y + 0.2 }, { x + 1.9, y - 0.08 }, 0.1, 0, 0, 0.4, 0.6) -- pale belly
+		brush({ x + 1.6, y + 0.07 }, { x + 2.2, y + 0.18 }, { x + 2.85, y - 0.1 }, 0.2, 0.25, 0.1, 0.5, 0.35) -- head
+		brush({ x + 1.85, y + 0.14 }, { x + 1.72, y + 0.3 }, { x + 1.58, y + 0.32 }, 0.08, 0.2, 0.4, 0.8, 0.3) -- ear
+		brush({ x + 2.22, y + 0.07 }, { x + 2.3, y + 0.1 }, { x + 2.4, y + 0.05 }, 0.045, 1, 1) -- eye
+		brush({ x + 1.35, y - 0.05 }, { x + 2, y - 0.3 }, { x + 2.75, y - 0.36 }, 0.06, 0.05, 0, 0.4, 0.4) -- sickle claw
+		brush({ x - 0.7, y }, { x - 0.75, y - 0.3 }, { x - 1.4, y - 0.36 }, 0.06, 0.2, 0.5, 0.4, 0.4)
+	end
+	for i = 0, 9 do -- the gust
+		local x, y = -3.8 + (i * 0.618 % 1) * 4, -0.9 + i * 0.19
+		brush({ x, y }, { x + 1, y + 0.14 }, { x + 2.2, y + 0.04 }, 0.025, 0.2, 0.7)
+	end
+end
+
+-- The giant who lost his head and fought on: eyes on his breast, a mouth at his navel, war fire over his shoulders.
+function DRAW.giant(brush)
+	for i = 0, 24 do
+		local t = i / 24
+		local x = 3 - t * 6.4
+		local long = 0.5 + 0.5 * (i * 0.618 % 1)
+		brush({ x, 0.45 }, { x - 0.2, 0.45 + long * 0.4 }, { x - 0.65, 0.4 + long * 0.55 }, 0.14, 0.45, 1, 0.8, 0.2)
+	end
+	brush({ -3.8, 0 }, { 0, 0.4 }, { 3.6, 0 }, 0.62, 0.95, 0.85, 0.4, 0.5) -- the breast in the dark
+	brush({ -3.95, 0.4 }, { 0, 0.92 }, { 3.95, 0.4 }, 0.09, 0, 0, 0.3, 0.6) -- shoulders
+	for s = -1, 1, 2 do
+		brush({ 0.35 + s * 0.35, 0.3 }, { 0.35 + s * 1.1, 0.72 }, { 0.35 + s * 2, 0.6 }, 0.11, 0.15, 0.5, 0.6, 0.3) -- brow
+		brush({ 0.35 + s * 0.5, 0.16 }, { 0.35 + s * 1, 0.46 }, { 0.35 + s * 1.6, 0.28 }, 0.1, 0, 0, 0.3, 0.5) -- eye
+		brush({ 0.35 + s * 0.5, 0.15 }, { 0.35 + s * 1.05, 0.05 }, { 0.35 + s * 1.6, 0.27 }, 0.06, 0, 0.2, 0.3, 0.5)
+		arc(brush, 0.35 + s * 1.05, 0.22, 0.045, 0, 6.2, 0.05, 0)
+		brush({ 0.35 + s * 0.2, 0.12 }, { 0.35 + s * 0.35, -0.12 }, { 0.35 + s * 0.12, -0.2 }, 0.05, 0.4, 0.6)
+	end
+	brush({ -0.75, -0.72 }, { 0.35, 0.02 }, { 1.45, -0.72 }, 0.1, 0, 0, 0.4, 0.5) -- mouth, roaring
+	brush({ -0.75, -0.76 }, { 0.35, -0.98 }, { 1.45, -0.76 }, 0.09, 0.1, 0.1, 0.4, 0.5)
+	for i = 0, 6 do
+		local t = (i - 3) / 3
+		local x, top = 0.35 + t * 0.72, -0.38 - t * t * 0.17
+		local long = if i == 1 or i == 5 then 0.3 else 0.14
+		brush({ x, top }, { x, top - long * 0.5 }, { x + 0.02, top - long }, 0.08, 0, 0.1, 0.7, 0.2)
+	end
+end
+
+-- The nine eyes of the beast that knows every spirit by name, opening one after the other.
+function DRAW.eyes(brush)
+	local AT = {
+		{ 2.75, 0.02, 0.92 },
+		{ 1.2, 0.36, 0.62 },
+		{ 1.05, -0.42, 0.56 },
+		{ -0.15, 0.02, 0.6 },
+		{ -1.1, 0.46, 0.44 },
+		{ -1.2, -0.38, 0.46 },
+		{ -2.1, 0.06, 0.4 },
+		{ -2.85, 0.34, 0.28 },
+		{ -3.05, -0.2, 0.26 },
+	}
+	for i, e in AT do
+		local x, y, s = e[1], e[2], e[3]
+		local dim = 0.05 * (i - 1)
+		brush({ x - s, y }, { x, y + s * 1.05 }, { x + s, y + s * 0.1 }, 0.17 * s, dim, 0, 0.3, 0.5)
+		brush({ x - s, y }, { x, y - s * 0.95 }, { x + s, y + s * 0.1 }, 0.1 * s, 0.1 + dim, 0.2, 0.3, 0.5)
+		arc(brush, x, y, 0.3 * s, 0, 6.25, 0.17 * s, 0.55)
+		arc(brush, x, y, 0.09 * s, 0, 6.25, 0.13 * s, 0)
+		for j = 0, 4 do -- lashes of light
+			local a = rad(40 + j * 25)
+			brush(
+				polar({ x, y }, a, s * 0.75, s * 0.62),
+				polar({ x, y }, a + 0.1, s * 0.9, s * 0.8),
+				polar({ x, y }, a + 0.3, s * 1.08, s * 0.95),
+				0.05 * s,
+				0.2,
+				0.9
+			)
+		end
+	end
+	brush({ -3.95, 0.62 }, { 0, 1.1 }, { 3.9, 0.72 }, 0.06, 0, 0.1, 0.3, 0.6)
+	brush({ -3.8, -0.55 }, { 0, -0.98 }, { 3.6, -0.75 }, 0.04, 0.3, 0.6, 0.3, 0.6)
+end
+
+-- Scylla's dogs: three long necks out of the surf, jaws open, the biggest in front.
+function DRAW.hounds(brush)
+	for i = 0, 11 do -- surf they rise from
+		local x, y = -3.8 + i * 0.3, -0.8 + (i * 0.618 % 1) * 1.5
+		brush({ x, y }, { x + 0.7, y + 0.25 }, { x + 1.7, y + 0.1 }, 0.06, 0.6, 0.9, 0.3, 0.4)
+	end
+	for i, d in { { 0.2, 0.52, 0.72 }, { 0.9, -0.55, 0.72 }, { 1.95, 0.05, 1 } } do
+		local x, y, s = d[1], d[2], d[3]
+		local function at(a: number, b: number): { number }
+			return { x + a * s, y + b * s }
+		end
+		brush({ -3.4 + i * 0.3, y * 0.4 }, { x - 1.3 * s, y + 0.35 * s }, at(0.35, 0.05), 0.34 * s, 0.75, 0.4, 0.3, 0.7) -- neck
+		brush({ -2.8 + i * 0.3, y * 0.4 + 0.15 }, { x - 1.1 * s, y + 0.52 * s }, at(0.2, 0.26), 0.06 * s, 0.1, 0.05)
+		brush(at(0, 0.12), at(0.9, 0.42), at(1.95, 0.24), 0.23 * s, 0.35, 0.15, 0.6, 0.35) -- upper jaw
+		brush(at(0.1, -0.1), at(0.8, -0.32), at(1.6, -0.5), 0.13 * s, 0.4, 0.2, 0.5, 0.35) -- lower jaw
+		brush(at(0.2, 0.28), at(-0.05, 0.6), at(-0.5, 0.62), 0.15 * s, 0.25, 0.6, 0.8, 0.3) -- ear
+		brush(at(0.72, 0.33), at(0.84, 0.4), at(1, 0.33), 0.07 * s, 0, 0) -- eye
+		for j = 0, 4 do
+			local a = 0.9 + j * 0.23
+			local long = if j == 3 then 0.32 else 0.18
+			brush(at(a, 0.16), at(a + 0.03, 0.05), at(a, 0.16 - long), 0.07 * s, 0, 0, 0.7, 0.15)
+			brush(
+				at(a - 0.15, -0.27 - j * 0.05),
+				at(a - 0.13, -0.15),
+				at(a - 0.14, -0.08 - j * 0.03),
+				0.06 * s,
+				0,
+				0,
+				0.7,
+				0.15
+			)
+		end
+	end
+	brush({ -3.9, 0.45 }, { -0.5, 1.08 }, { 2.8, 0.75 }, 0.06, 0, 0.2, 0.3, 0.6)
+end
+
+-- One end of the club kills and the other gives life back: bare thorns behind, leaves before, three spirals between.
+function DRAW.cauldron(brush)
+	brush({ -3.95, 0.1 }, { -1.8, 0.45 }, { 0.2, 0 }, 0.13, 0.9, 0.7, 0.3, 0.6) -- the dead branch
+	for i = 0, 9 do
+		local x, side = -3.5 + i * 0.32, if i % 2 == 0 then 1 else -1
+		local long = 0.4 + 0.06 * i
+		brush(
+			{ x, 0.2 },
+			{ x - 0.05, 0.2 + side * long * 0.8 },
+			{ x - 0.45, 0.15 + side * long * 1.2 },
+			0.075,
+			0.8,
+			0.3,
+			0.7,
+			0.15
+		)
+	end
+	brush({ -0.2, 0 }, { 1.9, 0.4 }, { 3.95, -0.05 }, 0.09, 0.2, 0.1, 0.3, 0.5) -- the living one
+	for i = 0, 13 do
+		local x, side = 0.5 + i * 0.25, if i % 2 == 0 then 1 else -1
+		local long = 0.72 - 0.03 * i
+		local tip = { x + 0.42, 0.18 + side * long }
+		brush({ x, 0.18 }, { x + 0.02, 0.18 + side * long * 0.7 }, tip, 0.17, 0.3, 0.6, 0.4, 0.5)
+		brush({ x, 0.18 }, { x + 0.07, 0.18 + side * long * 0.6 }, tip, 0.025, 0, 0)
+	end
+	for i = 0, 2 do -- triskele: three arms that each curl up into a spiral
+		local a = rad(90 + i * 120)
+		local last = { 0.05, 0.05 }
+		for j = 1, 9 do
+			local r = 0.36 - j * 0.036
+			local spot = polar({ 0.05 + math.cos(a) * 0.36, 0.05 + sin(a) * 0.36 }, a + math.pi + j * 0.85, r, r)
+			brush(last, { (last[1] + spot[1]) / 2, (last[2] + spot[2]) / 2 }, spot, 0.075, 0, 0, 0.9, 0.5)
+			last = spot
+		end
+	end
+	brush({ -3.9, 0.6 }, { 0, 1.1 }, { 3.95, 0.6 }, 0.08, 0, 0, 0.3, 0.6)
+end
+
+-- The spear that enters as one point and opens into thirty barbs.
+function DRAW.barbs(brush)
+	for i = 0, 14 do
+		local t = i / 14
+		local x = 3 - t * 5.6
+		local long = 0.3 + 0.72 * sin(0.25 + t * 2.3)
+		for side = -1, 1, 2 do
+			brush(
+				{ x, 0.04 * side },
+				{ x - 0.35, side * long * 0.35 },
+				{ x - 1.15, side * long },
+				0.105,
+				0.15,
+				0.75,
+				0.5,
+				0.2
+			)
+			brush(
+				{ x - 0.75, side * long * 0.6 },
+				{ x - 0.75, side * long * 0.85 },
+				{ x - 0.5, side * long },
+				0.045,
+				0.3,
+				0.7,
+				0.5,
+				0.2
+			)
+		end
+	end
+	brush({ -3.95, 0 }, { 0.5, 0.05 }, { 3.98, 0 }, 0.17, 0.1, 0, 0.3, 0.75)
+	brush({ -3.3, 0 }, { 0, 0.03 }, { 3.2, 0 }, 0.04, 0.9, 0.7)
+	for i = 0, 7 do -- blood thrown off it
+		local x, side = -3.4 + i * 0.7, if i % 2 == 0 then 1 else -1
+		brush({ x, side * 0.75 }, { x + 0.2, side * 0.9 }, { x + 0.48, side * 0.86 }, 0.05, 0.4, 0.8, 0.6, 0.7)
+	end
+end
+
+-- Fafnir: horned head and open jaws, scales down the neck, a wing thrown back and the fire he breathes.
+function DRAW.dragon(brush)
+	for i = 0, 5 do -- wing, finger by finger
+		local t = i / 5
+		brush(
+			{ -0.3, 0.2 },
+			{ -0.9 - t * 0.9, 0.98 - t * 0.12 },
+			{ -1.7 - t * 2, 0.96 - t * 0.85 },
+			0.16,
+			0.5,
+			0.95,
+			0.5,
+			0.5
+		)
+		brush({ -0.3, 0.22 }, { -0.9 - t * 0.9, 1.02 - t * 0.12 }, { -1.7 - t * 2, 0.98 - t * 0.85 }, 0.035, 0, 0.3)
+	end
+	brush({ -3.95, -0.5 }, { -1, -0.75 }, { 1.7, 0.1 }, 0.36, 0.85, 0.6, 0.15, 0.75) -- body
+	brush({ -3.6, -0.62 }, { -0.8, -0.95 }, { 1.7, -0.12 }, 0.08, 0.05, 0.05, 0.3, 0.6)
+	for i = 0, 13 do -- scales
+		local t = i / 13
+		local x = -2.3 + t * 3.5
+		local y = -0.55 + t * t * 0.62
+		brush({ x, y + 0.12 }, { x + 0.13, y }, { x + 0.02, y - 0.12 }, 0.035, 0.1, 0.3)
+		brush({ x, y + 0.2 }, { x - 0.1, y + 0.36 }, { x - 0.28, y + 0.42 }, 0.07, 0.3, 0.7, 0.7, 0.2) -- crest
+	end
+	brush({ 1.1, 0.12 }, { 2.3, 0.6 }, { 3.5, 0.24 }, 0.26, 0.5, 0.25, 0.6, 0.35) -- upper jaw
+	brush({ 1.4, -0.14 }, { 2.2, -0.42 }, { 3.05, -0.55 }, 0.14, 0.5, 0.25, 0.5, 0.35) -- lower jaw
+	brush({ 1.5, 0.35 }, { 0.9, 0.78 }, { 0.1, 0.72 }, 0.1, 0.05, 0.3, 0.6, 0.2) -- horns
+	brush({ 1.7, 0.42 }, { 1.3, 0.95 }, { 0.6, 1 }, 0.09, 0, 0.3, 0.6, 0.2)
+	brush({ 2.12, 0.4 }, { 2.28, 0.46 }, { 2.48, 0.36 }, 0.065, 0, 0) -- eye
+	for i = 0, 6 do
+		local x = 2 + i * 0.2
+		local long = if i == 5 then 0.32 else 0.19
+		brush({ x, 0.17 }, { x + 0.02, 0.05 }, { x - 0.02, 0.17 - long }, 0.06, 0, 0, 0.7, 0.15)
+		if i < 5 then
+			brush(
+				{ x - 0.1, -0.36 - i * 0.03 },
+				{ x - 0.1, -0.24 },
+				{ x - 0.06, -0.17 - i * 0.03 },
+				0.05,
+				0,
+				0,
+				0.7,
+				0.15
+			)
+		end
+	end
+	for i = 0, 6 do -- fire
+		local y = -0.3 + i * 0.07
+		brush({ 1.9, -0.1 }, { 2.9, y }, { 3.98, -0.75 + i * 0.22 }, 0.12, 0, 0.6, 0.4, 0.7)
+	end
+end
+
+-- The egg broken open: stars and drifting light above, mountains below, and between them the seam the axe cut.
+function DRAW.heaven(brush)
+	for i = 0, 6 do -- the clear part, going up
+		local y = 0.3 + i * 0.1
+		brush(
+			{ -3.7 + i * 0.12, y - 0.2 },
+			{ 0.2, y + 0.2 },
+			{ 3.8 - i * 0.2, y - 0.15 },
+			0.13,
+			0.7 + i * 0.04,
+			1,
+			0.3,
+			0.5
+		)
+	end
+	for i = 0, 25 do -- stars
+		local x, y = -3.2 + (i * 0.618 % 1) * 6.4, 0.32 + (i * i * 0.7071 % 1) * 0.55
+		local s = 0.05 + 0.09 * (i * 0.755 % 1)
+		brush({ x - s, y }, { x, y }, { x + s, y }, 0.035, 0, 0)
+		brush({ x, y - s * 1.6 }, { x, y }, { x, y + s * 1.6 }, 0.035, 0, 0)
+	end
+	for layer = 0, 4 do -- the heavy part, sinking: bed under bed of rock
+		local y, half = -0.16 - layer * 0.17, 3.5 - layer * 0.5
+		local x = -half
+		local i = layer
+		while x < half do
+			local long = 0.5 + 0.6 * (i * 0.618 % 1)
+			local drop = 0.05 * (i * 0.382 % 1)
+			brush(
+				{ x, y - drop },
+				{ x + long / 2, y - drop - 0.03 },
+				{ x + long, y - drop },
+				0.17,
+				0.6 + layer * 0.08,
+				1,
+				1,
+				0.5
+			)
+			brush(
+				{ x + 0.04, y - drop + 0.07 },
+				{ x + long / 2, y - drop + 0.06 },
+				{ x + long, y - drop + 0.02 },
+				0.03,
+				0.05,
+				0.4
+			)
+			x += long * 0.95
+			i += 1
+		end
+	end
+	brush({ -3.98, 0.04 }, { 0, 0.2 }, { 3.98, 0.04 }, 0.16, 0, 0, 0.25, 0.6) -- first light
+	brush({ -3.8, 0.7 }, { 0.2, 1.12 }, { 3.9, 0.66 }, 0.05, 0, 0.2, 0.3, 0.6)
 end
 
 function Skins.paint(skin: string): Brush.Painting

@@ -62,8 +62,11 @@ local POOL: { { [Sheets.Kind]: number } } = {
 	{ body = 8, stab = 6, rays = 4, strands = 4, skin = 6 },
 }
 
--- the legendary draws a web of cuts at once
-local EXTRA: { [string]: { [string]: number } } = { samjogo = { body = 10, stab = 20 } }
+-- the legendaries draw more at once: a web of cuts, a shell of threads
+local EXTRA: { [string]: { [string]: number } } = {
+	samjogo = { body = 10, stab = 20 },
+	pangu = { body = 12, strands = 9 },
+}
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
 
@@ -179,7 +182,9 @@ RunService.PreRender:Connect(function()
 		elseif t >= 0 then
 			-- 0 would drop the texture's soft edge
 			local faded = math.max(p.step(p.sheet, t / p.life, t) or 0, 0.02)
-			local near = if eyes then (p.sheet.part.Position - eyes).Magnitude / EYES_REACH else 1
+			local part = p.sheet.part
+			local reach = math.max(EYES_REACH, part.Size.Magnitude * 1.4) -- a huge stroke blocks the view from further away
+			local near = if eyes then (part.Position - eyes).Magnitude / reach else 1
 			if near < 1 then
 				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.6, EYES_LEAST)
 			end

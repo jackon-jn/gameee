@@ -6,7 +6,7 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 
 - Click only: no skill buttons. Passives work on every hit; the weapon's power goes off by itself after a set number of hits (`Shared.WeaponPowers`).
 - Combos grow in steps. Tiers 1-3: short and plain. Tiers 4-6: a spin or a leap. Tiers 7-9: longer. Tier 10: moves of its own (`storm`, `eclipse`, `skyfall`).
-- Every weapon shows its myth in its attacks: a creature or a sign painted in brush strokes (`WeaponFx/Beasts.luau`, moved by `MYTH` in `WeaponFx/Powers.luau`). Never plain shapes.
+- The swing is the myth. Every slash is painted with its weapon's creature or sign (`WeaponFx/Skins.luau`), and the last blow of a combo finishes it: a dive, a bite, a swarm, a ring or a quake (`last` in the same table). No picture appears apart from a blow. Never plain shapes.
 - Every slash ends in a point. The enemy stays visible: upright slashes are at most 8 studs in radius, others 10, and none opens behind the wielder.
 - The screen flash belongs to the tier 10 finisher only.
 
@@ -51,9 +51,15 @@ A blow's step forward stops at weapon range from what is in front (`roomAhead` i
 
 The model is plain on purpose. The show is light around the weapon only, never the player: a glowing skin, stars, dust and two ribbons that spiral the blade, with colours that shift between gold, rose, violet and blue (`legend` in `Combat/Look.luau`).
 
-Its power, Dawnbreaker, is staged like an anime finishing blow: the world goes grey, cuts hang in the air, one frame of black and white, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
+Each legendary is summoned in full the first time it is equipped (about 1.5 s) and quickly on every later draw (about 0.4 s). Samjogo flies in as the sun crow. For Pangu, an egg of light threads closes round the axe and cracks into sky and ground.
+
+Samjogo's power, Dawnbreaker, is staged like an anime finishing blow: the world goes grey, cuts hang in the air, one frame of black and white, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
+
+Pangu's power splits heaven from earth: two halves of a starry sky swing up and the ground opens under them. Its voice is air and earth, with no metal, fire or wings.
 
 ## Weapons
+
+Two recipe trees, 33 weapons. The first ends in Samjogo, the second in Pangu.
 
 | Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
 |---|---|---|---|---|---|---|
@@ -63,10 +69,10 @@ Its power, Dawnbreaker, is staged like an anime finishing blow: the world goes g
 | Simurgh Saber (`simurgh`) | Sword | 2 | down, riseBack, lunge | Healing Feather | Wingbeat (8, wave) | The great bird of Persian legend |
 | Obsidian Butterfly (`butterfly`) | Axe | 2 | chop, reel, split | Obsidian Splinters | Night Swarm (6, rain) | The Obsidian Butterfly's night moths |
 | Sunsnare Hook (`maui`) | Sword | 3 | back, level, over | Snared | Hauled Sun (9, pull) | The sun that Maui caught |
-| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, harvest | Gate Toll | Seventh Gate (7, ring) | The seven gates of the world below |
+| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, harvest | Gate Toll | Seventh Gate (7, ring) | The seven veils given up at the gates of the world below |
 | Pike-Jaw Spear (`pike`) | Spear | 3 | peck, whirl, impale | Second Jaw | River Rush (8, wave) | The great pike of the river of the dead |
 | Xibalba Edge (`xibalba`) | Sword | 4 | down, back, stab, spin | House of Knives | House of Bats (8, rain) | The House of Bats |
-| Thunder Duke's Drum (`leigong`) | Warhammer | 4 | swing, golf, whirl, thunder | Drum Spark | Duke's Drumbeat (5, ring) | The drums of the thunder duke |
+| Thunder Duke's Drum (`leigong`) | Warhammer | 4 | swing, golf, whirl, thunder | Drum Spark | Duke's Drumbeat (5, ring) | The duke's thunderheads and the bolt in them |
 | Night Barque Khopesh (`barque`) | Sword | 5 | level, riseBack, down, spinRise | Weighed Heart, Night Deck | Night Crossing (9, wave) | The boat that carries the sun through the night |
 | World Tree Branch (`ygg`) | Staff | 5 | bolt, arc, arcBack, volley, bloom | Bark Skin, Living Sap | World Bloom (9, ring) | The world tree |
 | Naga Keris (`keris`) | Daggers | 5 | lowRight, left, fangs, cyclone, pounce | Naga Venom, Cold Coil | Naga Coil (12, pull) | The naga that lives in the blade |
@@ -80,6 +86,16 @@ Its power, Dawnbreaker, is staged like an anime finishing blow: the world goes g
 | Haetae Guardians (`hfist`) | Gauntlets | 8 | jab, straight, hookLeft, upper, barrage, backfist, quake | Guardian Hide, Fire Eater | Twin Guardian Roar (12, ring) | The twin fire-eating guardians |
 | Surtr's Twilight (`surtr`) | Sword | 9 | over, cross, spin, lunge, storm, flip | Muspel Fire, End of Days, Second Dusk | Twilight of Fire (8, wave) | The fire giant |
 | Samjogo, Crow of the First Sun (`samjogo`) | Sword | 10 | rise, back, flurry, eclipse, skyfall | Sun Core, Three Talons, Sunset | Dawnbreaker (10, cuts) | The three-legged crow of the sun |
+| Labyrinth Labrys (`labrys`) | Axe | 2 | chop, hewBack, split | Wrong Turning | Walls of the Maze (9, ring) | The walls of the labyrinth |
+| Arash's Border Bow (`arash`) | Bow | 2 | quick, shot, quick | True Border | Dawn to Noon (7, wave) | The mountains his arrow flew over |
+| Kamaitachi (`kama`) | Scythe | 4 | hook, reapBack, reap, harvest | Third Weasel's Salve | Three on One Wind (6, chain) | Three sickle weasels riding the wind |
+| Xingtian's Defiance (`xingtian`) | Axe | 5 | hew, chop, hewBack, fell | Headless Stand, Old Grudge | War Dance (8, ring) | The headless giant, eyes on his breast |
+| Bai Ze Codex (`baize`) | Book | 5 | lift, point, wave, point, prophecy | Named Spirit, Known Weakness | Nine Eyes Open (9, rain) | The nine eyes of the beast that knows every spirit |
+| Scylla's Hounds (`scylla`) | Daggers | 6 | right, left, scissor, fangs, rush, pounce | Salt Wound, Sailor's Toll | One for Each Head (12, chain) | The hounds at Scylla's waist |
+| The Dagda's Club (`dagda`) | Warhammer | 7 | golf, swing, whirl, golf, thunder | Killing End, Cauldron's Fill | Nine Fall, One Rises (7, ring) | One end kills, the other brings back to life |
+| Gae Bulg (`gae`) | Spear | 8 | jab, whirl, peck, jab, whirl, impale | Barbed Wound, Last Barb | Thirty Barbs (9, pull) | The barbs that open inside the wound |
+| Gram, the Reforged (`gram`) | Greatsword | 9 | heave, cleave, crush, tide, heave, moonfall | Dragon-Blood Skin, Fafnir's Heart, Twice Forged | Dragon Furrow (8, wave) | The dragon Fafnir |
+| Pangu, Splitter of Heaven and Earth (`pangu`) | Axe | 10 | hew, hewBack, reel, split, sunder | Weight of Earth, Rising Sky, First Light | Heaven and Earth Part (10, cuts) | Stars above, mountains below, one seam between |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 

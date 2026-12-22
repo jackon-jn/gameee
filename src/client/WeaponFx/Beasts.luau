@@ -5,7 +5,7 @@ local Brush = require(script.Parent.Brush)
 
 local Beasts = {}
 
-export type Beast = "bird" | "bat" | "moth" | "jaw"
+export type Beast = "bird" | "bat" | "moth" | "jaw" | "weasel"
 
 -- Which weapon has which creature, and how many can be in the air at once.
 Beasts.OF = {
@@ -21,6 +21,9 @@ Beasts.OF = {
 	bakunawa = { beast = "jaw", count = 4 }, -- the dragon that swallows the moon
 	hfist = { beast = "jaw", count = 4 }, -- the twin fire-eating guardians
 	samjogo = { beast = "bird", count = 4 }, -- the three-legged crow of the sun
+	kama = { beast = "weasel", count = 3 }, -- three weasels on one wind
+	scylla = { beast = "jaw", count = 6 }, -- six heads
+	gram = { beast = "jaw", count = 4 }, -- Fafnir
 } :: { [string]: { beast: Beast, count: number } }
 
 local SIZE = 384
@@ -148,6 +151,28 @@ function DRAW.jaw(brush)
 		local x = 0.1 + i * 0.2
 		brush({ x, 0.85 - i * 0.07 }, { x + 0.1, 1 }, { x + 0.24, 0.92 - i * 0.05 }, 0.04, 0.2, 0.8)
 	end
+end
+
+-- A weasel of the wind from above, stretched in its leap, a sickle for each forepaw.
+function DRAW.weasel(brush)
+	for i = 0, 3 do -- the gust off its claws
+		local t = i / 3
+		brush(
+			{ 0.05, 0.3 - t * 0.25 },
+			{ 0.6, 0.55 - t * 0.4 },
+			{ 0.96 - t * 0.2, -0.05 - t * 0.5 },
+			0.07,
+			0.3,
+			1,
+			0.4,
+			0.3
+		)
+	end
+	brush({ 0.04, 0.34 }, { 0.62, 0.7 }, { 0.97, 0.02 }, 0.06, 0, 0, 0.5, 0.3) -- sickle
+	brush({ 0.02, 0.62 }, { 0.12, 0.1 }, { 0.03, -0.45 }, 0.11, 0.2, 0.4, 0.6, 0.5) -- body
+	brush({ 0.02, -0.35 }, { 0.09, -0.7 }, { 0.01, -0.98 }, 0.07, 0.4, 0.9, 0.7, 0.4) -- tail
+	brush({ 0.01, 0.98 }, { 0.13, 0.82 }, { 0.03, 0.6 }, 0.09, 0, 0.15, 0.5, 0.6) -- head
+	brush({ 0.08, 0.72 }, { 0.17, 0.74 }, { 0.2, 0.66 }, 0.05, 0.1, 0.4) -- ear
 end
 
 function Beasts.paint(beast: Beast): Brush.Painting

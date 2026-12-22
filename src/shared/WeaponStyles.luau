@@ -1,5 +1,5 @@
 --!strict
--- The first weapon recipe tree (Samjogo): each weapon's type, tier, combo and effect colours. `moves` are clip names of
+-- The weapon recipe trees (Samjogo, Pangu): each weapon's type, tier, combo and effect colours. `moves` are clip names of
 -- its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
@@ -244,6 +244,107 @@ WeaponStyles.DATA = {
 		rgb(1, 0.5, 0.08),
 		rgb(0.75, 0.02, 0.05),
 		"flame"
+	),
+	-- the second tree: Pangu
+	labrys = row(
+		"Labyrinth Labrys",
+		"Axe",
+		"chop hewBack split",
+		4.8,
+		2,
+		rgb(1, 0.42, 0.16),
+		rgb(0.5, 0.08, 0.03),
+		"flame"
+	),
+	arash = row(
+		"Arash's Border Bow",
+		"Bow",
+		"quick shot quick",
+		3,
+		2,
+		rgb(0.35, 0.9, 1),
+		rgb(0.08, 0.25, 0.75),
+		"wind"
+	),
+	kama = row(
+		"Kamaitachi",
+		"Scythe",
+		"hook reapBack reap harvest",
+		4.4,
+		4,
+		rgb(0.45, 1, 0.78),
+		rgb(0.05, 0.4, 0.42),
+		"wind"
+	),
+	xingtian = row(
+		"Xingtian's Defiance",
+		"Axe",
+		"hew chop hewBack fell",
+		4.8,
+		5,
+		rgb(1, 0.3, 0.08),
+		rgb(0.5, 0.02, 0.02),
+		"flame"
+	),
+	baize = row(
+		"Bai Ze Codex",
+		"Book",
+		"lift point wave point prophecy",
+		1.6,
+		5,
+		rgb(0.3, 0.65, 1),
+		rgb(0.25, 0.15, 0.7),
+		"moon"
+	),
+	scylla = row(
+		"Scylla's Hounds",
+		"Daggers",
+		"right left scissor fangs rush pounce",
+		3.5,
+		6,
+		rgb(0.35, 1, 0.85),
+		rgb(0.02, 0.25, 0.5),
+		"wave"
+	),
+	dagda = row(
+		"The Dagda's Club",
+		"Warhammer",
+		"golf swing whirl golf thunder",
+		5.4,
+		7,
+		rgb(0.5, 1, 0.35),
+		rgb(0.05, 0.35, 0.12),
+		"wind"
+	),
+	gae = row(
+		"Gae Bulg",
+		"Spear",
+		"jab whirl peck jab whirl impale",
+		5.5,
+		8,
+		rgb(1, 0.12, 0.25),
+		rgb(0.35, 0, 0.12),
+		"shard"
+	),
+	gram = row(
+		"Gram, the Reforged",
+		"Greatsword",
+		"heave cleave crush tide heave moonfall",
+		6,
+		9,
+		rgb(1, 0.62, 0.15),
+		rgb(0.1, 0.4, 0.28),
+		"shard"
+	),
+	pangu = row(
+		"Pangu, Splitter of Heaven and Earth",
+		"Axe",
+		"hew hewBack reel split sunder",
+		5.7,
+		10,
+		rgb(0.75, 0.6, 1),
+		rgb(0.16, 0.08, 0.5),
+		"moon"
 	),
 } :: { [string]: Style }
 
