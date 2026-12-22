@@ -487,10 +487,10 @@ function SHOW.cuts(id, power, at, look, scale)
 	local side = look:Cross(Vector3.yAxis)
 	local center = at + look * 9 + Vector3.new(0, 1.5, 0)
 	if id == ONI then
-		-- one cut; it opens a beat late, and the demon king's head rises behind it and falls on what is left
+		-- one cut; it opens a beat late, and the demon king comes down out of the sky and swallows what is left
 		local land = power.land or CUTS_BREAK
 		sever(id, center, look, power.radius * 0.8, 0.3, 0.35, scale)
-		Spirits.bite(id, center, look, ONI_SIZE, land, style.glow, scale)
+		Spirits.engulf(id, center, look, ONI_SIZE, land, style.glow, scale)
 		groundRing(id, center, look, power.radius * 0.8, scale, land)
 		task.delay(land, function()
 			local floor = Kit.floor(center)
@@ -695,10 +695,8 @@ function Powers.power(caster: Model, id: string, kind: string, a: Vector3, b: Ve
 		if band == 4 then
 			if data.burst.kind == "cuts" then
 				local land = data.burst.land or CUTS_BREAK
-				Cinema.hush(caster, math.min(land, CUTS_BREAK))
 				Cinema.lens(caster, 9, land, 13)
 				task.delay(land, function()
-					Cinema.impact(caster)
 					Cinema.lines(caster, WeaponStyles.DATA[id].glow, 0.45)
 				end)
 			else
@@ -766,7 +764,6 @@ function Powers.finisher(char: Model, root: BasePart, id: string, swing: SlashPa
 	local look = root.CFrame.LookVector
 	local from = root.Position + look * 4 + Vector3.new(0, 1, 0)
 	task.delay(0.05, function()
-		Cinema.impact(char)
 		Cinema.lines(char, style.glow, 0.35)
 		Cinema.lens(char, 0, 0.01, 8)
 	end)
@@ -867,7 +864,6 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 	local function middle(): CFrame
 		return handle.CFrame * CFrame.new(0, style.reach * 0.55, 0)
 	end
-	Cinema.hush(char, WINGS)
 	Cinema.lens(char, 6, WINGS, 9)
 	for i = 0, 3 do -- threads of light closing in on the blade
 		arc(id, "strands", middle, {

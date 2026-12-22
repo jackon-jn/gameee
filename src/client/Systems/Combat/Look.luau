@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
@@ -85,6 +86,43 @@ local function standIn(style: WeaponStyles.Style, root: BasePart, folder: Instan
 	)
 end
 
+-- Where the light of a weapon comes from: unseen boxes laid end to end along it, so that it follows a curved blade and
+-- the breadth of a head.
+type Shape = { boxes: { BasePart }, low: number, high: number, turn: CFrame, light: PointLight? }
+local BOXES = 4
+
+local function outline(id: string, reach: number, root: BasePart, turn: CFrame): Shape
+	local low = 0.6
+	local high = math.max(WeaponGuard.top(id) or reach, low + 0.6)
+	local count = if high - low > 1.5 then BOXES else 1
+	local boxes: { BasePart } = {}
+	for i = 1, count do
+		local y0, y1 = low + (high - low) * (i - 1) / count, low + (high - low) * i / count
+		local x0, x1 = WeaponGuard.middle(id, y0), WeaponGuard.middle(id, y1)
+		local _, wide = WeaponGuard.middle(id, (y0 + y1) / 2)
+		local box =
+			unseen("Aura", Vector3.new(math.max(wide * 0.9, 0.4), math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2), 0.4))
+		weld(
+			root,
+			box,
+			turn * CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, 0) * CFrame.Angles(0, 0, math.atan2(x0 - x1, y1 - y0))
+		)
+		table.insert(boxes, box)
+	end
+	return { boxes = boxes, low = low, high = high, turn = turn }
+end
+
+-- One `e` in every box of `shape`.
+local function along(shape: Shape, e: ParticleEmitter): { ParticleEmitter }
+	local all = {}
+	for i, box in shape.boxes do
+		local copy = if i == 1 then e else e:Clone()
+		copy.Parent = box
+		table.insert(all, copy)
+	end
+	return all
+end
+
 -- The aura of a tier 10 weapon, on the weapon alone: a skin of light, a dust of stars and two ribbons that wind about
 -- the blade, all sliding through the colours of a sunrise.
 local DAWN = {
@@ -97,12 +135,13 @@ local function dawn(t: number): Color3
 	local i = math.floor(t) % #DAWN
 	return DAWN[i + 1]:Lerp(DAWN[(i + 1) % #DAWN + 1], t % 1)
 end
-local function legend(root: BasePart, box: BasePart, long: number, scale: number)
+local function legend(root: BasePart, shape: Shape, id: string, scale: number)
+	local box = shape.boxes[1]
 	local function emitter(texture: string, rate: number, life: number, size: number, alpha: number, stays: boolean)
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = texture
 		e.Shape = Enum.ParticleEmitterShape.Box
-		e.Rate = rate * scale
+		e.Rate = rate * scale / #shape.boxes
 		e.Lifetime = NumberRange.new(life * 0.6, life)
 		e.Speed = if stays then NumberRange.new(0) else NumberRange.new(0.4, 1.8)
 		e.SpreadAngle = Vector2.new(180, 180)
@@ -120,14 +159,13 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 			NumberSequenceKeypoint.new(0.3, alpha),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		e.Parent = box
-		return e
+		return along(shape, e)
 	end
 	local skin = emitter(Kit.T.dot, 14, 0.7, 1.5, 0.82, true)
 	local stars = emitter(Kit.T.impactStar, 16, 0.9, 0.5, 0, false)
 	local dust = emitter(Kit.T.dot, 34, 1.1, 0.16, 0, false)
 	local ring = unseen("Ribbons", Vector3.new(0.1, 0.1, 0.1))
-	weld(root, ring, CFrame.new())
+	weld(root, ring, shape.turn)
 	local joint = ring:FindFirstChildOfClass("Weld") :: Weld
 	local ribbons: { Trail } = {}
 	for i = 1, 2 do
@@ -145,7 +183,7 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 		table.insert(ribbons, trail)
 	end
 	ring.Parent = box
-	local light = box:FindFirstChildOfClass("PointLight")
+	local light = shape.light
 	local was = box.Position
 	local connection: RBXScriptConnection
 	connection = RunService.RenderStepped:Connect(function(dt)
@@ -157,16 +195,18 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 		end
 		local t = os.clock()
 		local now, soon, late = dawn(t * 0.5), dawn(t * 0.5 + 1), dawn(t * 0.5 + 2)
-		skin.Color = ColorSequence.new(now, soon)
-		stars.Color = ColorSequence.new(Color3.new(1, 1, 1), soon)
-		dust.Color = ColorSequence.new(now, late)
+		for i in skin do
+			skin[i].Color = ColorSequence.new(now, soon)
+			stars[i].Color = ColorSequence.new(Color3.new(1, 1, 1), soon)
+			dust[i].Color = ColorSequence.new(now, late)
+		end
 		ribbons[1].Color, ribbons[2].Color = ColorSequence.new(now, soon), ColorSequence.new(late, now)
 		if light then
 			light.Color = now
 		end
 		-- up and down the blade, round and round
-		local up = 0.8 + (long - 0.4) * (0.5 - 0.5 * math.cos(t * 2.4))
-		joint.C0 = CFrame.new(0, up, 0) * CFrame.Angles(0, t * 11, 0)
+		local up = shape.low + 0.2 + (shape.high - shape.low - 0.4) * (0.5 - 0.5 * math.cos(t * 2.4))
+		joint.C0 = shape.turn * CFrame.new(WeaponGuard.middle(id, up), up, 0) * CFrame.Angles(0, t * 11, 0)
 		-- a swung blade would pull the ribbons into straight-edged zigzags: they only wind about a blade at rest
 		if (box.Position - was).Magnitude > 22 * dt then
 			ribbons[1]:Clear()
@@ -183,7 +223,8 @@ local BLAZE = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.3, Color3.fromRGB(224, 20, 34)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 0, 18)),
 })
-local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
+local function blaze(shape: Shape, tool: Tool, id: string, scale: number)
+	local box = shape.boxes[1]
 	local function emitter(texture: string): ParticleEmitter
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = texture
@@ -192,14 +233,25 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 		e.LightInfluence = 0
 		return e
 	end
-	-- the body of the fire: soft strips of light that run from the guard to the point (flame pictures read as red cones)
+	-- the body of the fire: soft strips of light that run from the guard to the point (flame pictures read as red cones),
+	-- bent like the blade: a curve through its foot, its middle and its point
+	local function on(y: number): Vector3
+		return Vector3.new(WeaponGuard.middle(id, y), y, 0)
+	end
+	local from, to = on(shape.low - 0.1), on(shape.high)
+	local bend = on((shape.low + shape.high) / 2) * 2 - (from + to) / 2
+	to += (to - bend).Unit * 0.45
+	local base = (box:FindFirstChildOfClass("Weld") :: Weld).C0:Inverse() * shape.turn
 	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
-	low.Position, high.Position = Vector3.new(0, -box.Size.Y / 2 - 0.2, 0), Vector3.new(0, box.Size.Y / 2 + 0.7, 0)
+	low.CFrame = base * CFrame.fromMatrix(from, (bend - from).Unit, Vector3.zAxis)
+	high.CFrame = base * CFrame.fromMatrix(to, (to - bend).Unit, Vector3.zAxis)
 	low.Parent, high.Parent = box, box
 	local strips: { Beam } = {}
 	for i, wide in { 2.3, 1.2 } do
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1 = low, high
+		beam.CurveSize0, beam.CurveSize1 = (bend - from).Magnitude * 2 / 3, (to - bend).Magnitude * 2 / 3
+		beam.Segments = 16
 		beam.FaceCamera = true
 		beam.Texture = Kit.T.ray
 		beam.TextureMode = Enum.TextureMode.Static
@@ -238,26 +290,28 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 	sparks.LightEmission, sparks.Brightness = 1, 5
 	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 170, 120), Color3.fromRGB(255, 30, 40))
 	sparks.Size = NumberSequence.new(0.13, 0)
-	local light = box:FindFirstChildOfClass("PointLight")
+	local hazes, sparkles = along(shape, haze), along(shape, sparks)
+	local light = shape.light
 	local every = WeaponPowers.DATA[id].burst.every
 	local function feed()
 		local charge = tool:GetAttribute("Charge")
 		local k = if type(charge) == "number" then math.clamp(charge / (every - 1), 0, 1) else 0
 		for _, beam in strips do
 			local wide = (beam:GetAttribute("Wide") :: number) * (0.7 + 0.6 * k)
-			beam.Width0, beam.Width1 = wide, wide * 0.35 -- it closes to a point
+			beam.Width0, beam.Width1 = wide, wide * 0.5 -- it closes to a point
 		end
-		haze.Rate = (24 + 24 * k) * scale
-		sparks.Rate = (12 + 30 * k) * scale
 		local size = 0.35 + 0.3 * k
-		haze.Size = NumberSequence.new(size, size * 2)
+		for i, mist in hazes do
+			mist.Rate = (24 + 24 * k) * scale / #hazes
+			mist.Size = NumberSequence.new(size, size * 2)
+			sparkles[i].Rate = (12 + 30 * k) * scale / #hazes
+		end
 		if light then
 			light.Range = 7
 			light.Brightness = 0.4 + 0.8 * k
 		end
 	end
 	feed()
-	haze.Parent, sparks.Parent = box, box
 	local connection = tool:GetAttributeChangedSignal("Charge"):Connect(feed)
 	box.Destroying:Once(function()
 		connection:Disconnect()
@@ -265,17 +319,15 @@ local function blaze(box: BasePart, tool: Tool, id: string, scale: number)
 end
 
 -- Soft lights that rise off the blade; the higher the tier the more of them, then mist, then a glow on the holder.
-local function aura(tool: Tool, id: string, root: BasePart, folder: Instance, scale: number)
+local function aura(tool: Tool, id: string, root: BasePart, turn: CFrame, folder: Instance, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
-	local long = math.max(style.reach - 0.6, 0.6)
-	local box = unseen("Aura", Vector3.new(0.5, long, 0.5))
-	weld(root, box, CFrame.new(0, 0.6 + long / 2, 0))
+	local shape = outline(id, style.reach, root, turn)
 	local function emitter(texture: string, rate: number, life: number, size: { number }, alpha: number, color: Color3)
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = texture
 		e.Shape = Enum.ParticleEmitterShape.Box
-		e.Rate = rate * scale
+		e.Rate = rate * scale / #shape.boxes
 		e.Lifetime = NumberRange.new(life * 0.6, life)
 		e.Speed = NumberRange.new(0.2, 0.9)
 		e.SpreadAngle = Vector2.new(180, 180)
@@ -294,7 +346,7 @@ local function aura(tool: Tool, id: string, root: BasePart, folder: Instance, sc
 			NumberSequenceKeypoint.new(0.25, alpha),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		e.Parent = box
+		along(shape, e)
 	end
 	local burning = id == "doji"
 	if not burning then
@@ -309,13 +361,16 @@ local function aura(tool: Tool, id: string, root: BasePart, folder: Instance, sc
 		light.Brightness = 0.3 * band
 		light.Range = 4 + band * 2
 		light.Shadows = false
-		light.Parent = box
+		light.Parent = shape.boxes[math.ceil(#shape.boxes / 2)]
+		shape.light = light
 	end
-	box.Parent = folder
+	for _, box in shape.boxes do
+		box.Parent = folder
+	end
 	if burning then
-		blaze(box, tool, id, scale)
+		blaze(shape, tool, id, scale)
 	elseif style.tier == 10 then
-		legend(root, box, long, scale)
+		legend(root, shape, id, scale)
 	end
 end
 
@@ -361,7 +416,12 @@ function Look.fade(tool: Tool, look: Look?, shown: number, near: boolean)
 	if look and look.lit ~= lit then
 		look.lit = lit
 		for _, item in look.folder:GetDescendants() do
-			if (item:IsA("ParticleEmitter") and item.Rate > 0) or item:IsA("Light") or item:IsA("Trail") then
+			if
+				(item:IsA("ParticleEmitter") and item.Rate > 0)
+				or item:IsA("Light")
+				or item:IsA("Trail")
+				or item:IsA("Beam")
+			then
 				(item :: any).Enabled = lit
 			end
 		end
@@ -387,10 +447,14 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number, summoned:
 	if left then
 		table.insert(hands, left)
 	end
+	-- the left one is turned about, so a pair mirrors
+	local function turned(hand: BasePart): CFrame
+		return if hand == left and not set.leftOnly then CFrame.Angles(0, math.pi, 0) else CFrame.new()
+	end
 	local sparks: { ParticleEmitter } = {}
 	for _, hand in hands do
 		table.insert(sparks, sparkLine(style, hand, folder))
-		aura(tool, id, hand, folder, scale / #hands)
+		aura(tool, id, hand, turned(hand), folder, scale / #hands)
 	end
 	local fresh = not seen[tool]
 	seen[tool] = true
@@ -400,9 +464,7 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number, summoned:
 			return -- put away meanwhile
 		end
 		for _, hand in hands do
-			-- the left one is turned about, so a pair mirrors
-			local turn = if hand == left and not set.leftOnly then CFrame.Angles(0, math.pi, 0) else CFrame.new()
-			if not (loaded and WeaponModels.attach(id, hand, turn, folder)) then
+			if not (loaded and WeaponModels.attach(id, hand, turned(hand), folder)) then
 				standIn(style, hand, folder)
 			end
 		end

@@ -1,6 +1,7 @@
 --!strict
--- The camera work of an anime finishing blow, for the one who strikes only: the world loses its colour while the cuts
--- hang in the air, one frame of hard black and white when they break, speed lines at the edges and a kick of the lens.
+-- The camera work of an anime finishing blow, for the one who strikes only: speed lines at the edges and a kick of the
+-- lens. `hush` (the world loses its colour) and `impact` (a black and white frame) are not for weapons: the picture
+-- stays clear in a weapon fight. They wait for the abilities.
 -- Nothing here plays with reduced motion on.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")

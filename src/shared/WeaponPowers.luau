@@ -44,7 +44,7 @@ WeaponPowers.BACK_TIME = 0.42 -- seconds the pages fly out; the way back takes a
 
 -- The one idea each remade weapon is built on. No two may share one (spec), so no two feel alike.
 WeaponPowers.IDEA = {
-	doji = "demon head bites", -- the only one that turns the world dark
+	doji = "demon head engulfs",
 	dyrnwyn = "heavy chop",
 	yuki = "late line",
 	vasilisa = "hunting flame",

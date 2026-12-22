@@ -119,6 +119,26 @@ function WeaponGuard.points(id: string): { number }?
 	return out
 end
 
+-- Where the weapon's middle is at height `y` (a curved blade leans off to one side), and how wide it is there.
+function WeaponGuard.middle(id: string, y: number): (number, number)
+	local o = OUTLINE[id]
+	if not o then
+		return 0, 0.4
+	end
+	local at = (y - o[1]) / (o[2] - o[1]) * 6 - 0.5
+	local slice = math.clamp(math.floor(at), 0, 4)
+	local k = math.clamp(at - slice, 0, 1.5) -- past the last slice the curve goes on to the point
+	local l0, r0, l1, r1 = o[3 + slice * 2], o[4 + slice * 2], o[5 + slice * 2], o[6 + slice * 2]
+	local x0, x1 = (l0 + r0) / 2, (l1 + r1) / 2
+	return x0 + (x1 - x0) * k, (r0 - l0) + ((r1 - l1) - (r0 - l0)) * math.min(k, 1)
+end
+
+-- How far the weapon reaches from the hand.
+function WeaponGuard.top(id: string): number?
+	local o = OUTLINE[id]
+	return if o then o[2] else nil
+end
+
 -- How much of a two-handed weapon lies behind the hand (its shaft slides forward when the body is in the way).
 function WeaponGuard.butt(id: string): number
 	local o = OUTLINE[id]

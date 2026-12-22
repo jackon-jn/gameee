@@ -162,12 +162,14 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
-local RISE, GAPE = 0.8, 0.2 -- seconds before the bite: the head starts to rise; it begins to fall
-local HOLD, BREAK = 0.2, 0.3 -- seconds after the bite: the jaws stay shut; then it falls apart
+local FORM, DIVE = 0.75, 0.24 -- seconds before the jaws shut: the head gathers in the air; it begins to dive
+local HOLD, BREAK = 0.32, 0.35 -- seconds after: the prey is inside the closed head; then the head bursts
+local GHOST = 0.42 -- how much of the world shows through it
 
--- A giant head rises out of the ground beyond `center`, opens its jaws and falls on `center`, biting shut `land`
--- seconds from now. It looks back at the wielder (`look` is the wielder's way), so its face is always seen.
-function Spirits.bite(
+-- A giant ghostly head gathers in the air beyond `center`, gapes, dives and takes in all that stands there: the jaws
+-- shut round it `land` seconds from now, and it burns inside until the head bursts. The head looks back at the wielder
+-- (`look` is the wielder's way), so its face is always seen, and it never comes between the wielder and the camera.
+function Spirits.engulf(
 	id: string,
 	center: Vector3,
 	look: Vector3,
@@ -177,7 +179,7 @@ function Spirits.bite(
 	scale: number
 )
 	local spirit = Spirits.OF[id]
-	task.delay(land - RISE, function()
+	task.delay(land - FORM, function()
 		local rig = rigs[id]
 		local hinge = spirit and spirit.hinge
 		if not (hinge and rig and rig.lower) then
@@ -195,55 +197,61 @@ function Spirits.bite(
 					part.CastShadow = false
 					part.Material = Enum.Material.Neon
 					part.Color = WARM
+					part.Transparency = 1
 					part.Parent = model
 					table.insert(pieces, { part = part, size = part.Size, jaw = from == rig.lower })
 				end
 			end
 		end
 		local light = Instance.new("PointLight")
-		light.Color, light.Brightness, light.Range, light.Shadows = color, 2, 24, false
+		light.Color, light.Brightness, light.Range, light.Shadows = color, 0, 26, false
 		light.Parent = pieces[1].part
 		model.Parent = Kit.folder()
 
 		local ground = Kit.ground(center)
-		local far = ground + look * size * 2.2
+		local high = ground + look * size * 1.7 + Vector3.new(0, size * 3.3, 0)
+		local low = ground + look * size * 0.15 + Vector3.new(0, size * 1.05, 0) -- the prey stands in its mouth
 		local flames: { Kit.Unit } = {}
 		for _ = 1, 3 do
-			table.insert(flames, Kit.stream(FLAME, CFrame.new(far), color, size / 3, 26 * scale))
+			table.insert(flames, Kit.stream(FLAME, CFrame.new(high), color, size / 3, 26 * scale))
 		end
-		local head = CFrame.new(far)
 		local t = 0
-		local dissolved = false
+		local shut, dissolved = false, false
 		local connection: RBXScriptConnection
 		connection = RunService.RenderStepped:Connect(function(dt)
 			t += dt
-			local rise = smooth(t / (RISE - GAPE - 0.1))
-			local fall = math.clamp((t - (RISE - GAPE)) / GAPE, 0, 1)
-			fall = fall * fall
-			local over = math.max(t - RISE - HOLD, 0) / BREAK
+			local form = smooth(t / (FORM - DIVE))
+			local dive = math.clamp((t - (FORM - DIVE)) / DIVE, 0, 1)
+			dive *= dive
+			local over = math.max(t - FORM - HOLD, 0) / BREAK
 			if over >= 1 then
 				connection:Disconnect()
 				model:Destroy()
 				return
 			end
-			-- up out of the ground, leaning back to gape, then forward and down on the prey
-			local up = far + Vector3.new(0, size * (4.2 * rise - 1.6), 0)
-			local down = ground + look * size * 0.7 + Vector3.new(0, size * 1.5, 0)
-			local at = up:Lerp(down, fall) + Vector3.new(0, math.sin(fall * math.pi) * size * 0.35, 0)
-			local pitch = -14 * rise * (1 - fall) + 24 * fall
-			head = CFrame.lookAt(at, at + look) * CFrame.Angles(math.rad(pitch), 0, 0)
-			local open = 46 * smooth((t - 0.12) / 0.4) * (1 - smooth((fall - 0.55) / 0.45))
-			local s = size * (0.35 + 0.65 * rise) * (1 + over * 0.18)
+			-- it draws back and gapes, then falls mouth first; the jaws close only when the prey is inside
+			local at = high:Lerp(low, dive) + Vector3.new(0, size * 0.35 * form * (1 - dive), 0)
+			local pitch = 34 * form * (1 - dive) + 6 * dive
+			local head = CFrame.lookAt(at, at + look) * CFrame.Angles(math.rad(pitch), 0, 0)
+			local open = 62 * smooth((t - 0.1) / 0.35) * (1 - smooth((dive - 0.72) / 0.28))
+			local chew = if shut then math.sin((t - FORM) * 40) * 0.02 * (1 - over) else 0
+			local s = size * (0.5 + 0.5 * form) * (1 + chew + over * 0.25)
 			local jaw = CFrame.new(hinge * s) * CFrame.Angles(math.rad(open), 0, 0) * CFrame.new(-hinge * s)
+			local clear = GHOST + (1 - GHOST) * math.max(over, 1 - form)
 			for _, piece in pieces do
 				piece.part.Size = piece.size * s
 				piece.part.CFrame = if piece.jaw then head * jaw else head
-				piece.part.Transparency = math.max(over, 1 - rise * 3)
+				piece.part.Transparency = clear
 			end
-			light.Brightness = 2 * (1 - over)
-			for i, flame in flames do -- the mane burns
+			light.Brightness = (1.5 + (if shut then 3 else 0)) * form * (1 - over)
+			for i, flame in flames do -- the mane burns, and streams behind it in the dive
 				flame.attachment.WorldCFrame = head
 					* CFrame.new((i - 2) * s * 1.1, s * (1.5 - math.abs(i - 2) * 0.7), -s * 0.6)
+			end
+			if t >= FORM and not shut then -- fire fills the mouth
+				shut = true
+				Kit.burst(FLAME, CFrame.new(ground), color, size / 3, math.ceil(16 * scale))
+				Kit.burst(SPARK, CFrame.new(low), color, 1, math.ceil(24 * scale))
 			end
 			if over > 0 and not dissolved then
 				dissolved = true
