@@ -824,3 +824,44 @@ One script changes the sky with altitude; there is no remote, save or server hal
 - **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
 - **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
 - **Chronicle lines** `nightFalls`, `dawnBreaks`, `trapFell` and `delve` are defined for the open-world pass; the systems that send them (`TimeHints`, `TrapTeleporter`, `Delves`) are not on main yet.
+
+## Limb injuries (#101, contract 2026-12-23)
+
+Boss hits can hurt one of the four R6 limbs. The server owns every injury; a client can only ask to use a splint. Numbers and pure rules: `src/shared/Limbs.luau`; its spec fails when a boss ring could not be dodged with two broken legs.
+
+### Rules
+
+- Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo and the mini-boss swipes deal their HP damage to an arm. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+
+| Broken | Effect until splinted |
+|---|---|
+| one leg | walk speed x0.7, jump x0.6, no sprint, no double jump |
+| both legs | walk speed x0.5, same limits |
+| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 |
+| left arm | potion and food cooldown x2, no glide |
+
+- **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
+- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s.
+- Everybody gets `STARTER_SPLINTS` 2 per session. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
+
+### Server `Limbs`
+
+- `hit(player, damage, source, from, part?)`: called by the system that just dealt HP damage. `breakLimb(player, limb, source?)`, `healLimb(player, limb)`.
+- Character attributes `LimbLeftArm`, `LimbRightArm`, `LimbLeftLeg`, `LimbRightLeg` (a `Limbs.Status`, unset = Normal) tell every client. Player attribute `Splints` is the number left.
+- Remotes: `Limbs.Treat` (toServer, `string` limb), checked for a real limb name, 4 per second; the server then checks alive, limb Broken, a splint left, not already treating. `Limbs.Sync` (toClient, `string` limb, `string` status, `string` source or "") fires to the owner on each change, so the client can say what hit them.
+- Studio only: setting the workspace attribute `DebugBreakLimb` to a limb name breaks it for every player.
+
+### Client `Limbs`
+
+- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key H) uses a splint on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
+- `Movement` multiplies walk speed and jump, and refuses sprint, double jump and glide, from the attributes.
+
+### Abuse
+
+- No remote reports a hit, a fall or a heal. `Limbs.Treat` names a limb only; spamming it, naming a healthy limb or having no splint does nothing.
+- Speed and jump are client-simulated like all movement (see Movement, Trust), so a cheater can ignore a limp; the cooldown and the weapon damage are server-side. Leaving and rejoining clears injuries, as dying does.
+
+### Later, not built
+
+Teammate healing, the comeback share card, splint drops and bandages; then limb gear with durability; boss limb breaks; hard landings.
