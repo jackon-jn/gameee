@@ -25,7 +25,6 @@ Sounds.IDS = {
 	PageTurn = "rbxassetid://70390414161353", -- scripts/sfx_engine.py ui_page_turn_myth_1, 0.57 s
 	MapOpen = "rbxassetid://9125723595", -- ProSoundEffects "Paper Packet Handling Unfolding Crumpled She (SFX)", 1.84 s
 	MapClose = "rbxassetid://9125723912", -- ProSoundEffects, same series, 0.76 s
-	BoneBreak = "rbxassetid://9113542363", -- ProSoundEffects "Bone Cracks 10 (SFX)", 0.59 s
 	PaperRustle = "rbxassetid://9125723588", -- ProSoundEffects, same series, 0.47 s
 	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
 	-- looping ambience (Soundscape)
@@ -79,8 +78,8 @@ function Sounds.ambienceGain(): number
 end
 
 -- `range` (3D only): a linear rolloff to silence at that many studs, for far sounds the default inverse-square curve
--- would mute.
-function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?)
+-- would mute. `speed` is the playback speed (pitch), 1 by default.
+function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?, speed: number?)
 	local id = Sounds.IDS[name]
 	if id == nil or id == "" then
 		return
@@ -110,6 +109,9 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	player.Volume = (volume or if cue then cue.volume else 1) * bus * AudioMix.BUSES.Master
 	if cue and cue.jitter > 0 then
 		player.PlaybackSpeed = 1 + (math.random() * 2 - 1) * cue.jitter
+	end
+	if speed then
+		player.PlaybackSpeed *= speed
 	end
 	player.Parent = holder
 
