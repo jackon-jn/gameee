@@ -43,6 +43,8 @@ function Looks.at(look: Look, clock: number, mist: number, above: number, space:
 		over.ambient = c(46, 52, 84):Lerp(c(122, 122, 150), day)
 		over.outdoor = c(54, 62, 104):Lerp(c(150, 150, 184), day)
 		over.exposure = 0
+		over.brightness = 0.8 + 1.8 * day -- a storm stays under the clouds
+		over.contrast = 0.08
 		over.density = 0.3
 		over.haze = 0.4
 		over.glare = 0.2 * day

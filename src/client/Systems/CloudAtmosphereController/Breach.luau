@@ -35,43 +35,88 @@ local centre = Vector3.zero
 local drift = Vector3.zero
 local spread = 1
 
-local fovBase: number? = nil
-local fovLast = 0
+local fovCamera: Camera? = nil -- set while the view is widened
+local fovOwn = 0 -- the view the rest of the game set
+local fovWide = 0
+local fovFrom = 0
+local fovAmount = 0
+local fovAfter: RBXScriptConnection? = nil
+
+local function unwiden()
+	local camera = fovCamera
+	if camera and math.abs(camera.FieldOfView - fovWide) < 0.01 then
+		camera.FieldOfView = fovOwn
+	end
+end
 
 function Breach.stopCamera()
-	if not fovBase then
+	if not fovCamera then
 		return
 	end
 	RunService:UnbindFromRenderStep(FOV_STEP)
-	local camera = Workspace.CurrentCamera
-	if camera and math.abs(camera.FieldOfView - fovLast) < 0.05 then
-		camera.FieldOfView = fovBase :: number
+	unwiden()
+	if fovAfter then
+		fovAfter:Disconnect()
+		fovAfter = nil
 	end
-	fovBase = nil
+	fovCamera = nil
 end
 
--- Widens the view and lets it settle. Another system that writes FieldOfView meanwhile (surf, fireball) wins.
+-- Widens the view and lets it settle. The extra degrees are added last thing before a frame is drawn and taken off right
+-- after it, so systems that save or ease FieldOfView themselves (surf, fireball) never see them.
 local function widen(amount: number)
 	local camera = Workspace.CurrentCamera
-	if fovBase or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+	if not camera then
 		return
 	end
-	local base = camera.FieldOfView
-	fovBase, fovLast = base, base
-	local from = os.clock()
-	RunService:BindToRenderStep(FOV_STEP, Enum.RenderPriority.Camera.Value + 2, function()
-		local t = (os.clock() - from) / FOV_SECONDS
-		if t >= 1 or math.abs(camera.FieldOfView - fovLast) > 0.05 then
+	Breach.stopCamera()
+	fovCamera, fovFrom, fovAmount = camera, os.clock(), amount
+	fovOwn, fovWide = camera.FieldOfView, -1
+	RunService:BindToRenderStep(FOV_STEP, Enum.RenderPriority.Last.Value + 1, function()
+		local t = (os.clock() - fovFrom) / FOV_SECONDS
+		if t >= 1 then
 			Breach.stopCamera()
 			return
 		end
 		local swell = if t < 0.2 then t / 0.2 else ((1 - t) / 0.8) ^ 2
-		camera.FieldOfView = base + B.fov * amount * swell
-		fovLast = camera.FieldOfView
+		fovOwn = camera.FieldOfView
+		camera.FieldOfView = fovOwn + B.fov * fovAmount * swell
+		fovWide = camera.FieldOfView
 	end)
+	fovAfter = RunService.PreAnimation:Connect(unwiden)
+end
+
+local function dropTrails()
+	for _, thing in ends do
+		thing:Destroy()
+	end
+	table.clear(ends)
+	table.clear(trails)
+end
+
+-- New for each breach: they live on the character, which a respawn destroys.
+local function addTrails(root: BasePart)
+	dropTrails()
+	for side = -1, 1, 2 do
+		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+		a.Name, b.Name = "CloudTrail", "CloudTrail"
+		a.Position, b.Position = Vector3.new(side * 1.5, 0.35, 0), Vector3.new(side * 1.5, -0.35, 0)
+		a.Parent, b.Parent = root, root
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a, b
+		trail.Lifetime = 0.5
+		trail.LightEmission = 0.4
+		trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 205, 255))
+		trail.Transparency = NumberSequence.new(0.35, 1)
+		trail.Parent = a -- goes with it
+		table.insert(trails, trail)
+		table.insert(ends, a)
+		table.insert(ends, b)
+	end
 end
 
 local function stop()
+	dropTrails()
 	if running then
 		running:Disconnect()
 		running = nil
@@ -133,23 +178,6 @@ function Breach.start()
 	e.Parent = holder
 	holder.Parent = made
 	mist, mistPart = e, holder
-
-	for side = -1, 1, 2 do
-		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		a.Name, b.Name = "CloudTrail", "CloudTrail"
-		a.Position, b.Position = Vector3.new(side * 1.5, 0.35, 0), Vector3.new(side * 1.5, -0.35, 0)
-		local trail = Instance.new("Trail")
-		trail.Attachment0, trail.Attachment1 = a, b
-		trail.Lifetime = 0.7
-		trail.LightEmission = 0.4
-		trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 205, 255))
-		trail.Transparency = NumberSequence.new(0.35, 1)
-		trail.Enabled = false
-		trail.Parent = a
-		table.insert(trails, trail)
-		table.insert(ends, a)
-		table.insert(ends, b)
-	end
 end
 
 -- `amount` 0 to 1.
@@ -192,9 +220,7 @@ function Breach.play(position: Vector3, velocity: Vector3, amount: number)
 	local character = Players.LocalPlayer.Character
 	local root = character and character.PrimaryPart
 	if root and (root.Position - position).Magnitude < 400 then -- trails only when it is the player who breaks through
-		for _, attachment in ends do
-			attachment.Parent = root
-		end
+		addTrails(root)
 	end
 
 	began = os.clock()

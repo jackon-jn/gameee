@@ -64,6 +64,9 @@ function Cumulus.update(eye: Vector3, look: Palettes.Look, below: boolean, low: 
 			return
 		end
 		home = build()
+		if #parts == 0 then
+			return -- the kit is still arriving
+		end
 		folder = home
 	end
 	local clock = Lighting.ClockTime

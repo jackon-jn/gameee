@@ -22,10 +22,6 @@ local function ball(parent: Instance, size: number, at: Vector3, color: Color3):
 end
 
 return function(_Kit: any): string
-	local old = ReplicatedStorage:FindFirstChild("SkyKit")
-	if old then
-		old:Destroy()
-	end
 	local kit = Instance.new("Folder")
 	kit.Name = "SkyKit"
 	local bench = Instance.new("Folder") -- unions need their parts in the DataModel
@@ -66,6 +62,10 @@ return function(_Kit: any): string
 		table.insert(out, `{cloud.Name} {(cloud :: any).TriangleCount} tris`)
 	end
 	bench:Destroy()
+	local old = ReplicatedStorage:FindFirstChild("SkyKit")
+	if old then
+		old:Destroy()
+	end
 	kit.Parent = ReplicatedStorage
 	return table.concat(out, ", ")
 end

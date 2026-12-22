@@ -79,7 +79,7 @@ local function buildAurora(parent: Instance): BasePart
 	return holder
 end
 
-local function build(): Folder
+local function build(low: boolean): Folder
 	local made = Instance.new("Folder")
 	made.Name = "HighSky"
 	-- the engine draws a ball mesh with few sides: copies turned against each other round off its outline
@@ -105,14 +105,15 @@ local function build(): Folder
 			* CFrame.Angles(0, i * 1.9, 0)
 	end
 	local rng = Random.new(7)
-	for i = 1, P.clouds do
+	local count = if low then P.clouds // 2 else P.clouds
+	for i = 1, count do
 		local width = rng:NextNumber(P.cloudSize.X, P.cloudSize.Y)
 		local cloud = Cumulus.make(rng, width)
 		if not cloud then
 			break
 		end
 		-- a sunflower spread: even, with no rows to notice
-		local r, a = math.sqrt((i - 0.5) / P.clouds) * P.cloudReach, i * 2.39996
+		local r, a = math.sqrt((i - 0.5) / count) * P.cloudReach, i * 2.39996
 		local x, z = math.cos(a) * r, math.sin(a) * r
 		local y = CENTRE.Y + math.sqrt(P.radius ^ 2 - x * x - z * z)
 		cloud.CFrame = CFrame.new(x, y + cloud.Size.Y * 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
@@ -134,7 +135,7 @@ function Planet.update(eye: Vector3, over: boolean, space: number, low: boolean)
 		return
 	end
 	if not home then
-		home = build()
+		home = build(low)
 		folder = home
 	end
 	if not (home :: Folder).Parent then

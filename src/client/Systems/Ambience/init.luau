@@ -582,8 +582,8 @@ function Ambience.start()
 	end)
 
 	Net.onClient("World.Lightning", function(position: any)
-		if typeof(position) ~= "Vector3" then
-			return
+		if typeof(position) ~= "Vector3" or CloudAtmosphereConfig.groundShare(camera.CFrame.Position.Y) < 0.5 then
+			return -- the storm stays under the clouds
 		end
 		colorGrade.Brightness = 0.35
 		task.delay(0.4 + math.random() * 2.1, Sounds.play, "Thunder")

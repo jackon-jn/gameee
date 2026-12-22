@@ -767,8 +767,8 @@ One script changes the sky with altitude; there is no remote, save or server hal
 
 - Numbers and pure rules: `src/shared/CloudAtmosphereConfig.luau`. Its spec fails when the layer would touch the islands (y 4,000), when the heights are out of order or when the blend jumps.
 - `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which returns it untouched below the clouds, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back.
-- Rain, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
+- Rain, lightning, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
 - Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
 - Cloud meshes: `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`. Without the kit the sky falls back to the engine's `Clouds` alone. Images: `tools/make_sky_textures.py`.
-- The Performance tier shows half the ring and no aurora.
+- The Performance tier shows half the clouds and no aurora.
 - No normal route reaches the clouds yet: the highest place players stand is the islands.

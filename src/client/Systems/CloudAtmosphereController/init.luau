@@ -39,6 +39,7 @@ local function makeStars(day: Sky): Sky
 	end
 	stars.Name = "StarSky"
 	stars.SunAngularSize = 5
+	stars.MoonAngularSize = 9 -- not the day sky's: a Blood Moon shrinks that one to 0
 	return stars
 end
 
@@ -55,7 +56,6 @@ local function showStars(on: boolean)
 	daySky, starSky, starry = day, stars, on
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
 	if on then
-		stars.MoonAngularSize = day.MoonAngularSize
 		day.Parent = nil
 		stars.Parent = Lighting
 		if rays then
@@ -75,7 +75,7 @@ end
 function Controller.step(look: Palettes.Look, eye: Vector3): Palettes.Look
 	local mist, above, space = Config.weights(eye.Y)
 	local low = Players.LocalPlayer:GetAttribute("QualityTier") == "Performance"
-	Cumulus.update(eye, look, mist == 0 and above == 0, low)
+	Cumulus.update(eye, look, mist < 0.95 and above == 0, low) -- they go once the whiteout hides them
 	local over = eye.Y > Config.middle()
 	showStars(over)
 	Planet.update(eye, over, space, low)
@@ -92,7 +92,7 @@ end
 
 function Controller.start()
 	Breach.start()
-	local elapsed, quietUntil = 0, 0
+	local elapsed, quietUntil, lastEdge = 0, 0, 0
 	local lastRoot: BasePart? = nil
 	local last = Vector3.zero
 	RunService.Heartbeat:Connect(function(dt)
@@ -107,7 +107,8 @@ function Controller.start()
 			local at = root.Position
 			local velocity = (at - last) / elapsed
 			local edge = Config.crossing(at.Y, velocity.Y, elapsed)
-			if edge and os.clock() > quietUntil then
+			if edge and (edge ~= lastEdge or os.clock() > quietUntil) then
+				lastEdge = edge
 				quietUntil = os.clock() + Config.BREACH.cooldown
 				local ahead = math.max((edge - at.Y) / velocity.Y, 0.12) -- always in front, or the camera never sees it
 				Controller.breach(at + velocity * ahead, velocity)
