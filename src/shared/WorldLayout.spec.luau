@@ -4,6 +4,7 @@
 local W = require(script.Parent.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
 local WorldEventConfig = require(script.Parent.WorldEventConfig)
+local Bosses = require(script.Parent.Bosses)
 
 local function regionId(p: Vector2): string
 	return Frontier.regionAt(p.X, p.Y).id
@@ -159,7 +160,9 @@ return function()
 				if stone.id == site.id then
 					local d = stone.at - site.at
 					found = math.abs(d.X) < site.half and math.abs(d.Y) < site.half
-					assert(d.Magnitude > WorldEventConfig.ARENA_RADIUS + 10, `{site.id} waystone outside the arena`)
+					local boss = Bosses.MINI[WorldEventConfig.BOSS[site.id]]
+					local reach = WorldEventConfig.ARENA_RADIUS + WorldEventConfig.LEASH + boss.swipeRadius
+					assert(d.Magnitude > reach + 5, `{site.id} waystone out of the boss's reach and swipe`)
 				end
 			end
 			assert(found, `beacon site {site.id} has a waystone inside its zone`)

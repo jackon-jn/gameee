@@ -166,7 +166,7 @@ W.WILD_SITES = {
 		name = "Frontier Watch",
 		kind = "fort",
 		at = V2(1800, -150), -- 300 studs short of the eastern seal, so its arena stays in open land
-		half = 140,
+		half = 150,
 		tier = 2,
 		beacon = true,
 	},
@@ -457,14 +457,14 @@ W.WAYSTONES = {
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
--- a waystone on the entrance side of each beacon site (`across`, else toward the hub), inside its zone but outside
--- the event arena (WorldEventConfig ARENA_RADIUS), so arrivals gather there without landing in the boss's reach
+-- a waystone on the entrance side of each beacon site (`across`, else toward the hub), at the edge of its zone and
+-- outside the event boss's reach and swipe (WorldLayout.spec), so arrivals and respawns are never in the fight
 for _, site in W.WILD_SITES do
 	if site.beacon then
 		local out = site.across or -site.at.Unit
 		table.insert(
 			W.WAYSTONES,
-			{ id = site.id, label = site.name, at = site.at + out * site.half * 0.92, layer = "Overworld" }
+			{ id = site.id, label = site.name, at = site.at + out * site.half * 0.98, layer = "Overworld" }
 		)
 	end
 end

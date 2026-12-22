@@ -104,9 +104,9 @@ local function rescale(f: Fight)
 	f.scaled = want
 end
 
--- Once a second from the beacon to the end: who is in the arena (or within ARENA_HEIGHT of the boss, wherever it has
--- chased them), at the boss's height (or the site's, before it stands). Being there finds the site's waystone;
--- presence counts toward the reward only while the boss stands.
+-- Once a second from the beacon to the end: who is in the boss's reach (the arena and its LEASH), within ARENA_HEIGHT
+-- of the site's ground or of the boss. Being there finds the site's waystone; presence counts toward the reward only
+-- while the boss stands.
 local function track(f: Fight, siteId: string)
 	while fight == f do
 		local root = f.model and f.model.PrimaryPart
@@ -117,10 +117,9 @@ local function track(f: Fight, siteId: string)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if theirs and humanoid and humanoid.Health > 0 then
 				local p = theirs.Position
-				-- in the arena, or close to the boss wherever its chase has led (it follows a little past the edge)
 				local flat = Vector2.new(p.X - f.home.X, p.Z - f.home.Z).Magnitude
-				local inside = flat <= C.ARENA_RADIUS or (p - at).Magnitude <= C.ARENA_HEIGHT
-				if inside and math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT and Frontier.allows(player, p) then
+				local level = math.abs(p.Y - f.home.Y) <= C.ARENA_HEIGHT or math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT
+				if flat <= C.ARENA_RADIUS + C.LEASH and level and Frontier.allows(player, p) then
 					if not f.seen[player] then
 						Waystones.unlockId(player, siteId)
 					end
@@ -183,7 +182,7 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 		Boss.fight,
 		bossId,
 		f.home,
-		C.ARENA_RADIUS,
+		C.ARENA_RADIUS + C.LEASH,
 		os.clock() + limit,
 		function(model: Model, humanoid: Humanoid)
 			f.model, f.humanoid, f.stoodAt = model, humanoid, os.clock()

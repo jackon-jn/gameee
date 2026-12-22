@@ -1,6 +1,6 @@
 --!strict
 -- The world-event boss (WorldEvent): a mini-boss body (RoamingMiniBoss's BossModel) called awake to a beacon arena. It
--- chases the nearest living player in reach of the arena, and before each swipe it stops and marks the ground it will
+-- chases the nearest living player in its reach of the arena, and before each swipe it stops and marks the ground it will
 -- hit with a ring for the whole windup. It walks back to the beacon and slowly heals when no one is in reach, and
 -- leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides along taller
 -- site parts (walls) instead of passing through them, and never targets or hits a player who is anchored, travelling
@@ -15,13 +15,13 @@ local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
 
 local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
-local STEP_UP = 8 -- studs the boss climbs in one stride: a site's floors and slabs, never its walls
+local STEP_UP = 8.5 -- studs the boss climbs in one stride (a site's floors and slabs); anything taller is a wall
 local RAY_DOWN = 400
-local LEASH = 30 -- studs past the arena edge within which a player is still chased (no free hits from the line)
 local BODY = 4 -- studs from the root to the front of the body, for the wall check
+local SHOULDER = 3 -- studs from the root to each side of the body, so it never threads a gap narrower than itself
 local HEAL_SHARE = 0.02 -- of its health a second, while no one is in reach
-local RING_COLOR = Color3.fromRGB(255, 120, 60)
-local DETOURS = { 0.7, -0.7, 1.4, -1.4, 2.1, -2.1 } -- radians tried in turn when the way ahead is walled
+local RING_COLOR = Color3.fromRGB(255, 56, 56) -- red, apart from the orange of lava and torches
+local DETOURS = { 0.7, 1.4, 2.1 } -- radians tried in turn, to one side then the other, when the way ahead is walled
 
 local Boss = {}
 
@@ -69,33 +69,43 @@ function Boss.target(player: Player): BasePart?
 	return root
 end
 
--- The flat move `step` from `feet`, turned to slide along a site wall it would walk into, or further round (up to
--- 120 degrees either way) to find a way past pillars and corners; nothing when every way is shut.
-local function unblocked(params: RaycastParams, feet: Vector3, step: Vector3): Vector3
-	local knee = feet + Vector3.new(0, STEP_UP + 1, 0)
+-- The flat move `step` from `feet`, turned to slide along a site wall its body would walk into, or further round (up
+-- to 120 degrees either way, trying `side` first) to get past pillars and corners; nothing when every way is shut.
+-- Also returns the side that worked, so the boss keeps going round the same way instead of turning back and forth.
+local function unblocked(params: RaycastParams, feet: Vector3, step: Vector3, side: number): (Vector3, number)
+	local knee = feet + Vector3.new(0, STEP_UP, 0)
 	local function hits(v: Vector3): RaycastResult?
 		if v.Magnitude < 1e-3 then
 			return nil
 		end
-		local hit = workspace:Raycast(knee, v + v.Unit * BODY, params)
-		return if hit and hit.Instance ~= workspace.Terrain then hit else nil
+		local reach = v + v.Unit * BODY
+		local across = Vector3.new(-v.Unit.Z, 0, v.Unit.X) * SHOULDER
+		for _, from in { knee, knee + across, knee - across } do
+			local hit = workspace:Raycast(from, reach, params)
+			if hit and hit.Instance ~= workspace.Terrain then
+				return hit
+			end
+		end
+		return nil
 	end
 	local wall = hits(step)
 	if not wall then
-		return step
+		return step, side
 	end
 	local n = Vector3.new(wall.Normal.X, 0, wall.Normal.Z)
 	local slide = if n.Magnitude > 1e-3 then step - n.Unit * step:Dot(n.Unit) else Vector3.zero
 	if slide.Magnitude > step.Magnitude * 0.3 and not hits(slide) then
-		return slide
+		return slide, side
 	end
 	for _, turn in DETOURS do
-		local around = CFrame.Angles(0, turn, 0):VectorToWorldSpace(step)
-		if not hits(around) then
-			return around
+		for _, way in { side, -side } do
+			local around = CFrame.Angles(0, turn * way, 0):VectorToWorldSpace(step)
+			if not hits(around) then
+				return around, way
+			end
 		end
 	end
-	return Vector3.zero
+	return Vector3.zero, side
 end
 
 -- The windup: a ring on the ground the size of the hit, the body fading, then the hit on whoever still stands in it.
@@ -132,13 +142,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	done()
 end
 
--- Stands the boss up at `home` (a ground point) and yields until it falls or the time `ends` (os.clock) passes.
+-- Stands the boss up at `home` (a ground point) and yields until it falls or the time `ends` (os.clock) passes. It
+-- chases players within `reach` (flat) of home.
 -- `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where it last stood. The
 -- body is removed however the fight ends, an error included (which is raised again after).
 function Boss.fight(
 	id: string,
 	home: Vector3,
-	radius: number,
+	reach: number,
 	ends: number,
 	started: (Model, Humanoid) -> ()
 ): (boolean, Vector3)
@@ -163,7 +174,7 @@ function Boss.fight(
 		local heading = 0
 		local lastSwipe = -math.huge
 		local winding = false
-		local reach = radius + LEASH
+		local side = 1
 		while humanoid.Health > 0 and os.clock() < ends do -- anchored bodies never fire Died, so poll Health
 			local dt = RunService.Heartbeat:Wait()
 			local pos = root.Position
@@ -193,7 +204,7 @@ function Boss.fight(
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local feet = pos - Vector3.new(0, 0.5, 0)
 				local step = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * spec.speed * dt
-				step = unblocked(params, feet, step)
+				step, side = unblocked(params, feet, step, side)
 				local nx, nz = pos.X + step.X, pos.Z + step.Z
 				local ny = surface(params, nx, nz, feet.Y + STEP_UP, RAY_DOWN, feet.Y)
 				root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0)

@@ -34,11 +34,12 @@ return function(Kit: any, only: string?): string
 	withWater.FilterType = Enum.RaycastFilterType.Include
 	withWater.FilterDescendantsInstances = { workspace.Terrain }
 
-	-- levels a beacon site's arena once and returns its height
+	-- levels a beacon site's arena once and returns its height (graded again when the terrain under the kept height
+	-- has changed since, as after a terrain rebuild)
 	local function level(site: any): number
 		local key = `{site.id}PadY`
 		local kept = root:GetAttribute(key)
-		if type(kept) == "number" then
+		if type(kept) == "number" and math.abs(ground(V3(site.at.X, 0, site.at.Y)) - kept) <= 3 then
 			return kept
 		end
 		local ring = {}
@@ -163,6 +164,15 @@ return function(Kit: any, only: string?): string
 		local function banner(name: string, o: CFrame, look: string)
 			piece(name, o, V3(5, 14, 0.4), look, false)
 		end
+		-- a column of rising air (the Playground system lifts a player inside it), up to a reward on high
+		local function updraft(o: CFrame, height: number)
+			local column = piece("Updraft", o, V3(14, height, 14), "Glow", false)
+			column.Transparency = 1
+			column.CanQuery = false
+			column.CanTouch = false
+			column.CastShadow = false
+			Kit.tag(column, "Updraft")
+		end
 		-- where the site's reward (a chest, or a resource node) will stand; no system reads it yet
 		local function reward(kindOf: string, o: CFrame)
 			local mark = piece("RewardMarker", o, V3(4, 3, 3), "Iron")
@@ -180,6 +190,8 @@ return function(Kit: any, only: string?): string
 					block(`Wall{side}_{i}`, side * 26, -52 + i * 15, V3(5, h, 9), 2 + h, "DarkStone")
 					if i % 2 == 0 then
 						banner(`Banner{side}_{i}`, CFrame.new(side * 23, 22, -52 + i * 15), "BanCrimson")
+					end
+					if i % 2 == 0 and i < 6 then -- the beacon lights the apse end
 						brazier(`Torch{side}_{i}`, side * 20, -45 + i * 15, 6)
 					end
 				end
@@ -204,6 +216,7 @@ return function(Kit: any, only: string?): string
 			end
 			piece("Nest", CFrame.new(0, 271, 0), V3(40, 3, 40), "Timber")
 			reward("chest", CFrame.new(6, 274.5, 4))
+			updraft(CFrame.new(-26, 145, -10), 290) -- the way up: ride it and drift onto the nest
 			for i = 1, 6 do
 				local a = i * 1.05
 				piece(
@@ -300,6 +313,7 @@ return function(Kit: any, only: string?): string
 				cap.CFrame = f * CFrame.new(s[1], s[3] + 3, s[2]) * CFrame.Angles(0, 0, math.rad(90))
 			end
 			reward("node", CFrame.new(0, 98.5, 0))
+			updraft(CFrame.new(0, 58, 42), 120) -- the way up to the tallest cap, clear of every cap above it
 		elseif kind == "barrow" then
 			-- a ring of standing stones round a hunters' fire, a barrow mound with its door, and tents
 			for i = 0, 11 do
@@ -371,8 +385,8 @@ return function(Kit: any, only: string?): string
 				local a = i / 8 * math.pi * 2 + 0.2
 				block(`Spike{i}`, math.cos(a) * 66, math.sin(a) * 66, V3(7, 30, 7), 34 + (i % 3) * 14, "Basalt", a)
 			end
-			block("Altar", 0, 0, V3(14, 6, 14), 7, "Basalt")
-			brazier("Beacon", 0, 0, 11)
+			block("Altar", 0, 0, V3(14, 6, 14), 7, "Basalt") -- the Warden waits on it between fights
+			brazier("Beacon", 5, 5, 11)
 		elseif kind == "gate" then
 			-- a Gothic undercroft facade set into the slope: a pointed doorway between buttress towers, a paved threshold
 			block("Facade", 0, 0, V3(52, 40, 8), 40, "DarkStone")
