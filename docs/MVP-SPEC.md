@@ -659,7 +659,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Moves, passives and powers of the 23 weapons: [anims/styles.md](anims/styles.md). There are no skill buttons on them. The server (`Combat.Powers`) counts hits in the Tool attribute `Charge`, fires the power when it is full and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Powers`).
 - Models: `src/client/WeaponModels/<id>.luau` holds packed triangles made by `art/samjogo/build.py` and is built into meshes on the client, so nothing is uploaded. Without the mesh API the Tool keeps its stand-in model.
 - Sounds (client `Combat/Voice`): the weapon's body plus its element, richer with the tier.
-- `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button lists the 23 weapons of the first recipe tree and fires `WeaponLab.Pick` (style id, "" puts it away). The weapon is a copy of the StarterPack Tool whose moves it borrows. Remove both halves and the remote before release.
+- `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button opens a page of the 23 weapons of the first recipe tree, sorted by weapon type (or All); a tap on a weapon fires `WeaponLab.Pick` (style id, "" puts it away). The weapon is a copy of the StarterPack Tool whose moves it borrows. Remove both halves and the remote before release.
 
 ## Overall fix (2026-12-17): respawn, omen, invites
 
