@@ -1128,9 +1128,14 @@ local function heldWeapon(): (Instance?, string?)
 	return nil, nil
 end
 
--- Blocking or just struck: no attack starts (the server checks the same).
+local function stunned(): boolean
+	local char = player.Character
+	return char ~= nil and char:GetAttribute("Stunned") ~= nil
+end
+
+-- Blocking, stunned or just struck: no attack starts (the server checks the same).
 local function heldBack(): boolean
-	return blocking or os.clock() < stunnedUntil
+	return blocking or stunned() or os.clock() < stunnedUntil
 end
 
 -- Bare hands are always up, so they rest under the title screen and while something else moves the body (surfing,
@@ -1157,6 +1162,7 @@ local function stepBlock()
 			and humanoid ~= nil
 			and handsFree(humanoid)
 			and now >= brokenUntil
+			and not stunned()
 			and Weapons.busy(comboOf(key), data, now) <= 0
 	end
 	if on ~= blocking then
@@ -1230,6 +1236,10 @@ local function attack(expected: Instance)
 	local carry = if clip then clip.step or 0 elseif step == data.hits then data.lunge or 0 else 0
 	if carry > 0 then
 		carry = math.min(carry, roomAhead(char, carry, (set and set.length or 4) * 0.7))
+	end
+	local body = char:FindFirstChildOfClass("Humanoid")
+	if body and body:GetAttribute("SpeedShare") == 0 then
+		carry = 0 -- rooted: the blow stays, the step does not
 	end
 	if carry ~= 0 then
 		local strokes = Weapons.strokes(data, step)

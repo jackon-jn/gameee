@@ -2,6 +2,7 @@
 -- The one door for damage from a fighter (weapon, ability, burn tick, monster): who may hurt whom, the player versus
 -- player share, the filters other systems add (shields, wards), the bare-hands guard, then TakeDamage and the listeners.
 -- Never requires Combat (Combat requires this). Fall and lava damage do not pass here.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -43,8 +44,34 @@ local function living(target: Model): Humanoid?
 	return humanoid
 end
 
+-- The player or monster behind a summon.
+function Harm.master(model: Model): Model
+	local owner = model:FindFirstChild("Owner")
+	return if owner and owner:IsA("ObjectValue") and owner.Value then owner.Value :: Model else model
+end
+
+local function sameSide(a: Model, b: Model): boolean
+	local side = a:GetAttribute("Side")
+	if side ~= nil and side == b:GetAttribute("Side") then
+		return true
+	end
+	local pa, pb = Players:GetPlayerFromCharacter(a), Players:GetPlayerFromCharacter(b)
+	if pa and pb then
+		return (pa :: any).PartyId ~= "" and (pa :: any).PartyId == (pb :: any).PartyId
+	end
+	return CollectionService:HasTag(a, "Enemy") and CollectionService:HasTag(b, "Enemy")
+end
+
+-- Allies: yourself, your summons, players in your party (or with the same `Side` attribute), villagers tagged `Friend`.
+function Harm.ally(a: Model, b: Model): boolean
+	local ma, mb = Harm.master(a), Harm.master(b)
+	return ma == mb
+		or sameSide(ma, mb)
+		or CollectionService:HasTag(mb, "Friend") and not CollectionService:HasTag(ma, "Enemy")
+end
+
 function Harm.can(attacker: Model, target: Model): boolean
-	return attacker ~= target and living(target) ~= nil and not sheltered(attacker, target)
+	return living(target) ~= nil and not Harm.ally(attacker, target) and not sheltered(attacker, Harm.master(target))
 end
 
 -- The targets of a hit query (Weapons.inBox, inRadius) that `attacker` may hurt.

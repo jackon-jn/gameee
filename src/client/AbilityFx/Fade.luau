@@ -10,6 +10,7 @@ local EVERY = 0.1
 local STEP = 0.2 -- of the way each time, so it takes about half a second
 
 local share: { [Model]: number } = {}
+local bars: { [Humanoid]: Enum.HumanoidHealthDisplayType } = setmetatable({}, { __mode = "k" }) :: any -- as they were
 
 local function each(act: (Model) -> ())
 	for _, player in Players:GetPlayers() do
@@ -31,9 +32,9 @@ local function paint(body: Model, amount: number)
 		if part:IsA("BasePart") or part:IsA("Decal") then
 			(part :: any).LocalTransparencyModifier = amount
 		elseif part:IsA("Humanoid") then
-			part.HealthDisplayType = if amount > 0.8
-				then Enum.HumanoidHealthDisplayType.AlwaysOff
-				else Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+			local own = bars[part] or part.HealthDisplayType
+			bars[part] = if amount > 0 then own else nil :: any
+			part.HealthDisplayType = if amount > 0.8 then Enum.HumanoidHealthDisplayType.AlwaysOff else own
 		end
 	end
 end

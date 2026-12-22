@@ -54,9 +54,11 @@ local function alive(character: Model): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and rootOf(character) ~= nil
 end
 
--- Blocking, struck or guard broken: no attack starts.
+-- Blocking, struck, stunned by an ability or guard broken: no attack starts.
 local function heldBack(character: Model): boolean
-	return character:GetAttribute("Blocking") == true or os.clock() < Harm.guardOf(character).stunned - SLACK
+	return character:GetAttribute("Blocking") == true
+		or character:GetAttribute("Stunned") ~= nil
+		or os.clock() < Harm.guardOf(character).stunned - SLACK
 end
 
 -- Tells every client to play clip `step` of `weapon` on this character.
@@ -81,7 +83,7 @@ local function strike(
 	end
 	local done = Harm.deal(character, target, damage, "weapon")
 	local root = rootOf(target)
-	if root and away and push and push > 0 and not root.Anchored then
+	if done > 0 and root and away and push and push > 0 and not root.Anchored then
 		local flat = Vector3.new(away.X, 0, away.Z)
 		if flat.Magnitude > 1e-3 then
 			if Weapons.DATA[weapon].bare or Players:GetPlayerFromCharacter(target) then
@@ -115,8 +117,8 @@ end
 -- One combo hit lands: the box in front of the root, or (Book) the closest target in the aim cone.
 local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, step: number)
 	local root = rootOf(character)
-	if held(character) ~= key or not root or not alive(character) then
-		return -- changed weapon or died mid-swing
+	if held(character) ~= key or not root or not alive(character) or character:GetAttribute("Stunned") then
+		return -- changed weapon, died or was stunned mid-swing
 	end
 	local push = if step == data.hits then data.push else data.nudge
 	local ranged = data.ranged
@@ -171,6 +173,7 @@ local function setBlocking(player: Player, on: boolean)
 	local can = data ~= nil
 		and data.bare == true
 		and alive(character)
+		and not character:GetAttribute("Stunned")
 		and os.clock() >= Harm.guardOf(character).broken - SLACK
 	character:SetAttribute("Blocking", if on and can then true else nil)
 end

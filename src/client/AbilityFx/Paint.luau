@@ -226,7 +226,7 @@ local jobs: { Job } = {}
 local MAX_JOBS = 420
 
 local function run(time: number, step: (number, number, number) -> boolean?, done: (() -> ())?): Job?
-	if #jobs >= MAX_JOBS then
+	if #jobs >= MAX_JOBS and time < math.huge then -- what lasts (a flying shot's mover) is never refused
 		if done then
 			done()
 		end
@@ -868,7 +868,11 @@ function Fx.ribbon(fx: Fx, path: (k: number) -> Vector3, o: RibbonOptions?)
 		fx:stream(options.puff, stream)
 	end
 	local last = part.Position
+	local bound = fx.lasting and fx.alive and time > 1 -- a flying shot's trail ends with the shot
 	run(time, function(k)
+		if bound and not fx.alive then
+			return true
+		end
 		local at = path(if options.ease then out(k) else k)
 		if options.flat then
 			local move = at - last

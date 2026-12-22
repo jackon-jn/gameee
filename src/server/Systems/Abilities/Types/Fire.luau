@@ -33,11 +33,11 @@ Fire["Ember Bolt"] = function(c)
 	local near = big > 0.5 and (c.aim - c.root.Position).Magnitude < 22
 	local spot = c:spot(22)
 	local from = c.root.Position + UP * 1.2 + c:dir() * 2
-	local function land(at: Vector3)
+	local function land(at: Vector3, shot: Cast.Shot) -- the shot's own cast: a reflected one belongs to someone else
 		if big > 0.35 then
-			c:burst({ at = at, radius = 4 + 7 * big, damage = 10 + 16 * big, push = 26 * big, lift = 14 * big })
+			shot.cast:burst({ at = at, radius = 4 + 7 * big, damage = 10 + 16 * big, push = 26 * big, lift = 14 * big })
 			if near then
-				burning(c, c:floor(at), 6, 5, "crater")
+				burning(shot.cast, c:floor(at), 6, 5, "crater")
 			end
 		end
 	end
@@ -660,11 +660,12 @@ Fire["Nian's Bane"] = function(c)
 		end
 		c:burst({ at = at, radius = 5, damage = if hopped == 0 then 11 else 8, lift = 12, look = "cracker" })
 		hopped += 1
-		if victim then
+		local body = victim and victim:FindFirstChildOfClass("Humanoid")
+		if victim and body then
 			seen[victim] = (seen[victim] or 0) + 1
 			if Players:GetPlayerFromCharacter(victim) then
 				people += 1
-			elseif (victim:FindFirstChildOfClass("Humanoid") :: Humanoid).MaxHealth <= 150 then
+			elseif body.MaxHealth <= 150 then
 				c:push(victim, (at - c.root.Position).Unit * 40, 0.3)
 			end
 		end

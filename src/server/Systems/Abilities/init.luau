@@ -26,7 +26,8 @@ type Caster = {
 
 local Abilities = {}
 
-local GAP = 0.12 -- least seconds between two casts
+local GAP = 0.08 -- least seconds between two casts
+local SWAP = 2 -- seconds before a newly equipped ability can be cast
 local EARLY = 0.05 -- the effect leaves this much before the hands arrive, to hide the trip to the server
 
 local casters: { [Player]: Caster } = {}
@@ -242,6 +243,7 @@ end
 
 local function equip(player: Player, names: any, save: boolean)
 	local state = stateOf(player)
+	local before = state.loadout
 	for _, c in state.held do
 		c.held = false
 	end
@@ -256,8 +258,16 @@ local function equip(player: Player, names: any, save: boolean)
 	if player.Character then
 		World.clear(player.Character)
 	end
+	for name in state.recast do
+		if not slotOf(state, name) then
+			state.recast[name] = nil
+		end
+	end
 	Net.fire("Abilities.Loadout", player, state.loadout)
 	for slot, name in state.loadout do
+		if save and not table.find(before, name) then -- no swapping in the middle of a fight for a fresh one
+			state.ready[name] = math.max(state.ready[name] or 0, os.clock() + SWAP)
+		end
 		local left = (state.ready[name] or 0) - os.clock()
 		if left > 0 then
 			tellSlot(player, slot, "cooldown", left)
@@ -334,8 +344,8 @@ function Abilities.start()
 			end
 		end
 	end
-	Cast.start()
 	Status.start()
+	Cast.start()
 	Reactions.start()
 
 	Net.on("Abilities.Cast", {
@@ -408,7 +418,21 @@ function Abilities.start()
 		while true do
 			local dt = task.wait(0.25)
 			for player, state in casters do
+				if not player.Parent then
+					casters[player] = nil
+					continue
+				end
 				local caster = player.Character
+				if caster and not able(caster) then -- stunned or silenced: nothing is held on
+					for slot, c in table.clone(state.held) do
+						c.held = false
+						state.held[slot] = nil
+						tellSlot(player, slot, "stop", 0)
+					end
+					for slot in table.clone(state.charging) do
+						release(player, state, slot)
+					end
+				end
 				if state.mana < List.MANA and not (caster and Status.has(caster, "dry")) then
 					state.mana = math.min(List.MANA, state.mana + List.MANA_REGEN * dt)
 					player:SetAttribute("Mana", math.floor(state.mana))
@@ -420,7 +444,7 @@ function Abilities.start()
 						local rule = Cast.ticking[kind]
 						if rule and not done[kind] then
 							done[kind] = true
-							run(Cast.new(caster, name, caster:GetPivot().Position), rule)
+							task.spawn(run, Cast.new(caster, name, caster:GetPivot().Position), rule)
 						end
 					end
 				end

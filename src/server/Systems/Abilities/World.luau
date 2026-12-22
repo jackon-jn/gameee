@@ -4,6 +4,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Harm = require(script.Parent.Parent.Combat.Harm)
@@ -57,52 +58,46 @@ function World.living(model: Model?): Humanoid?
 	return if humanoid and humanoid.Health > 0 and model and model.Parent then humanoid else nil
 end
 
--- The player or monster behind a summon.
-function World.master(model: Model): Model
-	local owner = model:FindFirstChild("Owner")
-	return if owner and owner:IsA("ObjectValue") and owner.Value then owner.Value :: Model else model
-end
-
-local function sameSide(a: Model, b: Model): boolean
-	local side = a:GetAttribute("Side")
-	if side ~= nil and side == b:GetAttribute("Side") then
-		return true
-	end
-	local pa, pb = Players:GetPlayerFromCharacter(a), Players:GetPlayerFromCharacter(b)
-	if pa and pb then
-		return (pa :: any).PartyId ~= "" and (pa :: any).PartyId == (pb :: any).PartyId
-	end
-	return CollectionService:HasTag(a, "Enemy") and CollectionService:HasTag(b, "Enemy")
-end
-
--- Allies: yourself, your summons, players in your party (or with the same `Side` attribute), villagers tagged `Friend`.
-function World.ally(a: Model, b: Model): boolean
-	local ma, mb = World.master(a), World.master(b)
-	return ma == mb
-		or sameSide(ma, mb)
-		or CollectionService:HasTag(mb, "Friend") and not CollectionService:HasTag(ma, "Enemy")
-end
+World.master = Harm.master
+World.ally = Harm.ally -- yourself, your summons, your party, the same `Side`, villagers tagged `Friend`
 
 function World.hostile(a: Model, b: Model): boolean
-	return not World.ally(a, b) and Harm.can(World.master(a), b)
+	return Harm.can(World.master(a), b)
 end
 
--- Everyone who can be fought or helped.
+-- Everyone who can be fought or helped, looked up once a frame.
+local frame, listed, filtered = 0, -1, -1
+local everyone: { Model } = {}
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+rays.RespectCanCollide = true
+rays.IgnoreWater = false
+RunService.Heartbeat:Connect(function()
+	frame += 1
+end)
+
 function World.bodies(): { Model }
-	local list = {}
+	if listed == frame then
+		return everyone
+	end
+	listed = frame
+	local seen: { [Model]: boolean } = {}
+	everyone = {}
+	local function add(model: Instance?)
+		if model and model:IsA("Model") and not seen[model] and model:IsDescendantOf(workspace) then
+			seen[model] = true
+			table.insert(everyone, model)
+		end
+	end
 	for _, tag in { "Enemy", "Summon", "Friend" } do
 		for _, model in CollectionService:GetTagged(tag) do
-			if model:IsA("Model") and model:IsDescendantOf(workspace) then
-				table.insert(list, model)
-			end
+			add(model)
 		end
 	end
 	for _, player in Players:GetPlayers() do
-		if player.Character then
-			table.insert(list, player.Character)
-		end
+		add(player.Character)
 	end
-	return list
+	return everyone
 end
 
 -- How far a point is from a body (0 inside it).
@@ -151,23 +146,33 @@ function World.around(caster: Model, at: Vector3, radius: number, side: string?)
 end
 
 local function params(): RaycastParams
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Exclude
-	rays.RespectCanCollide = true
-	rays.IgnoreWater = false
-	local skip: { Instance } = {}
-	for _, model in World.bodies() do
-		if not model:GetAttribute("Solid") then
-			table.insert(skip, model)
+	if filtered ~= frame then
+		filtered = frame
+		local skip: { Instance } = {}
+		for _, model in World.bodies() do
+			if not model:GetAttribute("Solid") then
+				table.insert(skip, model)
+			end
 		end
+		rays.FilterDescendantsInstances = skip
 	end
-	rays.FilterDescendantsInstances = skip
 	return rays
 end
 
 -- A ray against the world and standing walls, never against bodies.
 function World.ray(from: Vector3, move: Vector3): RaycastResult?
 	return workspace:Raycast(from, move, params())
+end
+
+-- No wall between a point (looked at from `up` studs above it, default 2.5) and a body.
+function World.sees(from: Vector3, target: Model, up: number?): boolean
+	local root = World.root(target)
+	if not root then
+		return false
+	end
+	local start = from + Vector3.new(0, up or 2.5, 0)
+	local hit = World.ray(start, root.Position - start)
+	return hit == nil or hit.Instance:IsDescendantOf(target)
 end
 
 -- The ground under a point (or the point itself when there is none within 60 studs).

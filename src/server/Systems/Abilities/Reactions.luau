@@ -8,8 +8,8 @@ local World = require(script.Parent.World)
 
 local Reactions = {}
 
-local late: { [Model]: { by: Model, ends: number } } = {} -- Late Thunder: the next hit is kept
-local dreams: { [Model]: { by: Model, ends: number } } = {} -- Bad Dream: attacks come back
+local late: { [Model]: { by: Model, ends: number } } = setmetatable({}, { __mode = "k" }) :: any -- Late Thunder: the next hit is kept
+local dreams: { [Model]: { by: Model, ends: number } } = setmetatable({}, { __mode = "k" }) :: any -- Bad Dream: attacks come back
 local haunted: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Haunted Song: how many of this caster's sound abilities still echo; takes one off.
@@ -19,6 +19,9 @@ function Reactions.echo(caster: Model): boolean
 		haunted[caster] = left - 1
 	else
 		haunted[caster] = nil
+	end
+	if left > 0 then
+		Cast.new(caster, "Haunted Song", Vector3.zero):count(if left > 1 then "1 echo" else nil)
 	end
 	return left > 0
 end

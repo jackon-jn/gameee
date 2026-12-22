@@ -61,6 +61,9 @@ local function tryDash(hum: Humanoid, now: number)
 	if hum.Parent and (hum.Parent :: Instance):GetAttribute("Crawling") then
 		return
 	end
+	if hum:GetAttribute("SpeedShare") == 0 or (hum.Parent and (hum.Parent :: Instance):GetAttribute("Stunned")) then
+		return -- rooted or stunned by an ability
+	end
 	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
 		return
 	end

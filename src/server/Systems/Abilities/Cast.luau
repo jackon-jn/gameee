@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local Harm = require(script.Parent.Parent.Combat.Harm)
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local Status = require(script.Parent.Status)
 local World = require(script.Parent.World)
 
@@ -154,7 +155,7 @@ export type BuffSpec = {
 	onEnd: (() -> ())?,
 	look: string?,
 }
-export type Buff = { spec: BuffSpec, target: Model, ends: number, alive: boolean, stop: () -> () }
+export type Buff = { name: string, spec: BuffSpec, target: Model, ends: number, alive: boolean, stop: () -> () }
 export type MinionSpec = {
 	at: Vector3?,
 	time: number, -- seconds it stays
@@ -344,7 +345,7 @@ local function aimed(c: Cast, range: number, side: string): Model?
 			if (c.aim - root.Position).Magnitude < 6 then
 				off = math.min(off, 0.05)
 			end
-			if off < score then
+			if off < score and (side ~= "enemy" or World.sees(c.root.Position, model, 1.5)) then
 				best, score = model, off
 			end
 		end
@@ -362,9 +363,14 @@ function Cast.friend(c: Cast, range: number?): Model
 	return aimed(c, range or 50, "ally") or c.caster
 end
 
-function Cast.at(_c: Cast, model: Model): Vector3
+-- Where a body is, or was last seen when it is gone.
+local lastAt: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
+function Cast.at(c: Cast, model: Model): Vector3
 	local root = World.root(model)
-	return if root then root.Position else Vector3.zero
+	if root then
+		lastAt[model] = root.Position
+	end
+	return lastAt[model] or c.root.Position
 end
 
 -- True when `target` can not see you coming: you are behind it or hidden.
@@ -499,7 +505,7 @@ function Cast.hit(c: Cast, target: Model, damage: number, hit: Hit?, from: Vecto
 		c:push(target, way + Vector3.new(0, lift or 0, 0))
 	end
 	if spec.slow then
-		Status.speed(target, c.name, spec.slow, spec.slowTime or 1.5)
+		Status.speed(target, c.name, spec.slow, spec.slowTime or 1.5, c.caster)
 	end
 	if spec.root then
 		Status.root(target, spec.root)
@@ -527,7 +533,7 @@ function Cast.cleanse(_c: Cast, target: Model)
 end
 
 function Cast.slow(c: Cast, target: Model, share: number, time: number)
-	Status.speed(target, c.name, share, time)
+	Status.speed(target, c.name, share, time, c.caster)
 end
 
 function Cast.rooted(_c: Cast, target: Model, time: number): boolean
@@ -603,12 +609,15 @@ end
 
 -- Shapes ------------------------------------------------------------------------------------------------------------------
 
--- Everyone within a circle. Returns who was hit.
+-- Everyone within a circle whom no wall hides from its middle. Returns who was hit.
 function Cast.burst(c: Cast, spec: Area): { Model }
 	local at = spec.at or c.root.Position
 	c:tell(spec.look or "burst", { base = "burst", at = at, radius = spec.radius })
 	local list = {}
 	for _, target in World.around(c.caster, at, spec.radius, spec.side) do
+		if (spec.side or "enemy") == "enemy" and not World.sees(at, target) then
+			continue
+		end
 		local hit = table.clone(spec :: any)
 		hit.look = nil
 		if not spec.damage or c:hit(target, spec.damage, hit, at) > 0 then
@@ -630,7 +639,7 @@ function Cast.cone(c: Cast, spec: Cone): { Model }
 	local least = math.cos(math.rad((spec.angle or 90) / 2))
 	for _, target in World.around(c.caster, from, spec.range) do
 		local move = (c:at(target) - from) * Vector3.new(1, 0, 1)
-		if move.Magnitude < 3 or move.Unit:Dot(dir) >= least then
+		if (move.Magnitude < 3 or move.Unit:Dot(dir) >= least) and World.sees(from, target, 1.5) then
 			local hit = table.clone(spec :: any)
 			hit.look = nil
 			if not spec.damage or c:hit(target, spec.damage, hit, from) > 0 then
@@ -675,7 +684,8 @@ end
 
 -- Shots -------------------------------------------------------------------------------------------------------------------
 
-local shots: { { shot: Shot, spec: ShotSpec, left: number } } = {}
+local TURNS = 3 -- times one shot can be reflected before it just hits
+local shots: { { shot: Shot, spec: ShotSpec, left: number, turns: number } } = {}
 
 local function endShot(entry: any, target: Model?)
 	local shot, spec = entry.shot :: Shot, entry.spec :: ShotSpec
@@ -708,7 +718,7 @@ function Cast.shot(c: Cast, spec: ShotSpec): Shot
 		seen = {},
 		cast = c,
 	}
-	table.insert(shots, { shot = shot, spec = spec, left = (spec.range or 90) / (spec.speed or 80) })
+	table.insert(shots, { shot = shot, spec = spec, left = (spec.range or 90) / (spec.speed or 80), turns = 0 })
 	c:tell(spec.look or "shot", {
 		base = "shot",
 		shot = shot.id,
@@ -739,7 +749,7 @@ function Cast.turn(_c: Cast, shot: Shot, velocity: Vector3, owner: Model?)
 	shot.cast:tell("turn", { shot = shot.id, at = shot.at, velocity = velocity, target = shot.home })
 end
 
-local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number }, dt: number)
+local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number, turns: number }, dt: number)
 	local shot, spec = entry.shot, entry.spec
 	local c = shot.cast :: Cast
 	entry.left -= dt
@@ -777,7 +787,8 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number }, dt:
 		if not shot.seen[target] and World.gap(target, near(shot.at, stop, c:at(target))) <= radius then
 			shot.seen[target] = true
 			local guard = guardOf(target, true, shot.at)
-			if guard and guard.spec.reflect and not spec.pierce then
+			if guard and guard.spec.reflect and not spec.pierce and entry.turns < TURNS then
+				entry.turns += 1
 				local back = c:at(c.caster) - shot.at
 				guard.soaked += shot.damage
 				Cast.turn(
@@ -789,6 +800,11 @@ local function stepShot(entry: { shot: Shot, spec: ShotSpec, left: number }, dt:
 				entry.left = math.max(entry.left, 1)
 				if guard.spec.onBlock then
 					task.spawn(guard.spec.onBlock, c.caster, shot.damage, true)
+				end
+				if guard.spec.once then
+					task.defer(guard.stop)
+				elseif guard.spec.pool and guard.soaked >= guard.spec.pool - 0.01 then
+					task.defer(guard.stop, true)
 				end
 				return
 			end
@@ -1035,7 +1051,7 @@ local function body(c: Cast, thing: Thing, size: Vector3, frame: CFrame, health:
 	return model
 end
 
--- A wall that can be broken. Shots and feet stop at it when it is solid.
+-- A wall that can be broken. Shots and feet stop at it when it is solid (players' walls in a safe zone never are).
 function Cast.wall(c: Cast, spec: WallSpec): Thing
 	local at = spec.at or c:spot(30)
 	local dir = ((spec.dir or c:flat()) * Vector3.new(1, 0, 1)).Unit
@@ -1046,7 +1062,8 @@ function Cast.wall(c: Cast, spec: WallSpec): Thing
 	wall.data.dir = dir
 	wall.data.size = Vector3.new(length, height, thick)
 	local frame = CFrame.lookAlong(at + Vector3.new(0, height / 2, 0), dir)
-	local model = body(c, wall, Vector3.new(length, height, thick), frame, health, spec.solid ~= false)
+	local solid = spec.solid ~= false and not (c.player and Pvp.safe(at))
+	local model = body(c, wall, Vector3.new(length, height, thick), frame, health, solid)
 	if spec.onEnd then
 		table.insert(wall.onStop, spec.onEnd)
 	end
@@ -1211,7 +1228,7 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 					if not spec.damage or c:hit(target, spec.damage, hit) > 0 then
 						table.insert(hits, target)
 						if spec.onHit then
-							spec.onHit(target)
+							task.spawn(spec.onHit, target) -- an error in it must not leave the push on
 						end
 					end
 				end
@@ -1311,16 +1328,33 @@ function Cast.guard(c: Cast, spec: GuardSpec): Guard
 	return guard
 end
 
+-- One jump height for a body: its own times every jump buff it has now.
+local ownJump: { [Humanoid]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function setJump(target: Model)
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local share = 1
+	local list: { Buff } = buffs[target] or {}
+	for _, buff in list do
+		local jump: number = buff.spec.jump or 1
+		share *= jump
+	end
+	local own = ownJump[humanoid] or humanoid.JumpHeight
+	ownJump[humanoid] = if share ~= 1 then own else nil :: any
+	humanoid.JumpHeight = own * share
+end
+
 -- Changes a body for a while: speed, power, armour, something each blow or each beat.
 function Cast.buff(c: Cast, spec: BuffSpec): Buff
 	local target = spec.target or c.caster
-	local list = buffs[target] or {}
+	local list: { Buff } = buffs[target] or {}
 	buffs[target] = list
 	local buff: Buff
 	local id = World.id()
-	local humanoid = World.living(target)
-	local jump = if spec.jump and humanoid then humanoid.JumpHeight else nil
 	buff = {
+		name = c.name,
 		spec = spec,
 		target = target,
 		ends = os.clock() + spec.time,
@@ -1334,8 +1368,17 @@ function Cast.buff(c: Cast, spec: BuffSpec): Buff
 			if #list == 0 and buffs[target] == list then
 				buffs[target] = nil
 			end
-			if jump and humanoid then
-				humanoid.JumpHeight = jump
+			if spec.jump then
+				setJump(target)
+			end
+			if spec.speed then
+				local more: boolean = false
+				for _, other in list do
+					more = more or other.name == c.name and other.spec.speed ~= nil
+				end
+				if not more then
+					Status.unspeed(target, c.name)
+				end
 			end
 			if spec.look ~= "" then
 				World.tell(c.caster, c.name, "end", id, { target = target })
@@ -1346,14 +1389,14 @@ function Cast.buff(c: Cast, spec: BuffSpec): Buff
 		end,
 	}
 	table.insert(list, buff)
-	if jump and humanoid then
-		humanoid.JumpHeight = jump * (spec.jump :: number)
+	if spec.jump then
+		setJump(target)
 	end
 	if spec.look ~= "" then
 		c:tell(spec.look or "buff", { base = "buff", thing = id, target = target, time = spec.time })
 	end
 	if spec.speed then
-		Status.speed(target, c.name, spec.speed, spec.time)
+		Status.speed(target, c.name, spec.speed, spec.time, c.caster)
 	end
 	task.spawn(function()
 		while buff.alive and buff.ends > os.clock() and World.living(target) do
@@ -1370,7 +1413,7 @@ end
 -- Casting again -----------------------------------------------------------------------------------------------------------
 
 -- For `time` seconds pressing the same key runs `fn` (free of charge) instead of casting anew. `fn` gets a fresh cast
--- with the new aim point. The cooldown starts when it is used or the time is over.
+-- with the new aim point. Used: the cooldown starts then. Not used: it has been running since the first cast.
 function Cast.recast(c: Cast, time: number, fn: (again: Cast) -> ())
 	if Cast.onRecast then
 		Cast.onRecast(c, time, fn :: any)

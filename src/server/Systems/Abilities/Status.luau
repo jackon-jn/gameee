@@ -16,6 +16,9 @@ type Body = {
 	timed: { [string]: number }, -- effect name to its end
 	reacted: { [string]: number },
 	immune: number, -- no stun or root before this time
+	quiet: number, -- no silence before this time
+	bad: { [string]: boolean }, -- slows put here by somebody else; cleansing ends them
+	poisoner: Model?,
 }
 
 local Status = {}
@@ -29,7 +32,7 @@ local bodies: { [Model]: Body } = {}
 local function bodyOf(target: Model): Body
 	local body = bodies[target]
 	if not body then
-		body = { layers = {}, timed = {}, reacted = {}, immune = 0 }
+		body = { layers = {}, timed = {}, reacted = {}, immune = 0, quiet = 0, bad = {} }
 		bodies[target] = body
 	end
 	return body
@@ -90,15 +93,6 @@ function Status.take(target: Model, kind: string, n: number?): number
 	return gone
 end
 
-function Status.cleanse(target: Model)
-	local body = bodies[target]
-	if body then
-		table.clear(body.layers)
-		show(target, body)
-		pace(target, body)
-	end
-end
-
 local function react(target: Model, body: Body, kind: string, by: Model)
 	for other, layer in body.layers do
 		local name = if other ~= kind then Abilities.pair(kind, other) else nil
@@ -139,9 +133,9 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	return count
 end
 
-local function timed(target: Model, name: string, time: number, attribute: string?)
+local function timed(target: Model, name: string, time: number, attribute: string?, exact: boolean?)
 	local body = bodyOf(target)
-	body.timed[name] = math.max(body.timed[name] or 0, os.clock() + time)
+	body.timed[name] = if exact then os.clock() + time else math.max(body.timed[name] or 0, os.clock() + time)
 	if attribute then
 		target:SetAttribute(attribute, true)
 	end
@@ -169,10 +163,26 @@ function Status.mark(target: Model, name: string, time: number)
 	timed(target, name, time)
 end
 
--- Slows or speeds up: share 0.6 = 40 % slower, 1.3 = 30 % faster. One share for each key.
-function Status.speed(target: Model, key: string, share: number, time: number)
-	Pace.set(target, `pace:{key}`, share)
-	timed(target, `pace:{key}`, time)
+-- Slows or speeds up: share 0.6 = 40 % slower, 1.3 = 30 % faster. One share for each key; a new one replaces it.
+-- `by`: who does it. A player slowed by somebody else keeps at least half the speed (roots, near 0, are not slows).
+function Status.speed(target: Model, key: string, share: number, time: number, by: Model?)
+	local name = `pace:{key}`
+	local bad = by ~= nil and by ~= target and share < 1
+	if bad and share > 0.05 and Players:GetPlayerFromCharacter(target) then
+		share = math.max(share, 0.5)
+	end
+	bodyOf(target).bad[name] = if bad then true else nil :: any
+	Pace.set(target, name, share)
+	timed(target, name, time, nil, true)
+end
+
+-- Ends a slow or a boost early.
+function Status.unspeed(target: Model, key: string)
+	local body = bodies[target]
+	if body then
+		body.timed[`pace:{key}`] = nil :: any
+	end
+	Pace.set(target, `pace:{key}`)
 end
 
 local function firm(target: Model, body: Body, time: number): number
@@ -191,6 +201,7 @@ function Status.root(target: Model, time: number): boolean
 	local length = firm(target, bodyOf(target), time)
 	if length > 0 then
 		Status.speed(target, "root", 0, length)
+		bodyOf(target).bad["pace:root"] = true
 	end
 	return length > 0
 end
@@ -205,9 +216,39 @@ function Status.stun(target: Model, time: number): boolean
 	return length > 0
 end
 
--- Can not cast.
+-- Can not cast. Players: at most 2 s, and 3 s without another one after it.
 function Status.silence(target: Model, time: number)
-	timed(target, "silence", if Players:GetPlayerFromCharacter(target) then math.min(time, 2) else time, "Silenced")
+	local body = bodyOf(target)
+	if Players:GetPlayerFromCharacter(target) then
+		if body.quiet > os.clock() then
+			return
+		end
+		time = math.min(time, 2)
+		body.quiet = os.clock() + time + 3
+	end
+	timed(target, "silence", time, "Silenced")
+end
+
+-- Takes off everything bad: layers, poison, silence, stun, roots and the slows of others. Own boosts stay.
+function Status.cleanse(target: Model)
+	local body = bodies[target]
+	if not body then
+		return
+	end
+	table.clear(body.layers)
+	show(target, body)
+	pace(target, body)
+	for _, name in { "poisoned", "silence", "stun" } do
+		body.timed[name] = nil :: any
+	end
+	target:SetAttribute("Silenced", nil)
+	target:SetAttribute("Stunned", nil)
+	Pace.set(target, "stun")
+	for name in body.bad do
+		body.timed[name] = nil :: any
+		Pace.set(target, name)
+	end
+	table.clear(body.bad)
 end
 
 -- Hard to see: clients fade the body, monsters and aiming help lose it. Striking ends it.
@@ -239,7 +280,7 @@ local function tick(target: Model, body: Body)
 		end
 	end
 	if Status.has(target, "poisoned") then
-		Harm.deal(body.layers.Poison and body.layers.Poison.by or nil, target, 2, "tick")
+		Harm.deal(body.poisoner, target, 2, "tick")
 	end
 	if changed then
 		show(target, body)
@@ -266,6 +307,7 @@ function Status.start()
 	Status.onLayer.Poison = function(target, by, n)
 		if n >= Abilities.LAYERS then
 			World.tell(by, "Poison", "poisoned", 0, { target = target, time = 8 })
+			bodyOf(target).poisoner = by
 			timed(target, "poisoned", 8)
 			Status.take(target, "Poison", 4)
 		end
@@ -310,6 +352,7 @@ function Status.start()
 				if not target.Parent or not World.living(target) then
 					bodies[target] = nil
 					target:SetAttribute("Layers", nil)
+					Pace.set(target, "layers")
 				else
 					tick(target, body)
 				end

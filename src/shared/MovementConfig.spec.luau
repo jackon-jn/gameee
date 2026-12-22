@@ -35,6 +35,8 @@ return function()
 	)
 	assert(C.speedShare(-1) == 0 and C.speedShare(0.6) == 0.6 and C.speedShare(9) == C.SHARE_MAX, "clamped")
 	assert(C.combineShares({}) == 1 and C.combineShares({ slow = 0.5, haste = 1.5 }) == 0.75, "shares multiply")
+	assert(C.combineShares({ a = 0.6, b = 0.6, c = 0.6 }) == 0.5, "small slows never add up to more than half")
+	assert(C.combineShares({ a = 0.3, b = 0.6 }) == 0.3, "one strong slow keeps its own strength")
 	assert(C.combineShares({ root = 0, haste = 2 }) == 0, "rooted stays rooted")
 	assert(C.combineShares({ a = 2, b = 2 }) == C.SHARE_MAX, "boosts are capped together")
 end

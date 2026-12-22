@@ -233,11 +233,11 @@ function AbilityFx.predict(caster: Model, name: string, data: Data)
 end
 
 local function onEvent(caster: Model?, name: string, look: string, id: number, data: Data)
-	if not caster or not caster.Parent then
-		return
-	end
+	-- What ends or moves something already shown must work after its caster is gone.
 	if look == "end" then
-		Body.release(caster, name)
+		if caster and caster.Parent then
+			Body.release(caster, name)
+		end
 		local fx = live[id]
 		if fx then
 			if typeof(data.at) == "Vector3" and not fx.data.target then
@@ -245,6 +245,24 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 			end
 			fx:stop(data.how)
 		end
+		return
+	elseif look == "turn" then
+		local fx = live[data.shot]
+		if fx then
+			fx.part.Position = data.at
+			fx.data.velocity, fx.data.target = data.velocity, data.target
+		end
+	elseif look == "shotEnd" then
+		local flying = live[data.shot]
+		if flying then
+			flying.at = data.at
+			flying.part.Position = data.at
+			flying:stop()
+		end
+		look = (data.of or "shot") .. "End"
+		data.base = "shotEnd"
+	end
+	if not caster or not caster.Parent then
 		return
 	end
 	local mine = caster == player.Character
@@ -262,21 +280,6 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 		Body.release(caster, name)
 	elseif look == "again" and not mine then
 		Body.play(caster, name)
-	elseif look == "turn" then
-		local fx = live[data.shot]
-		if fx then
-			fx.part.Position = data.at
-			fx.data.velocity, fx.data.target = data.velocity, data.target
-		end
-	elseif look == "shotEnd" then
-		local flying = live[data.shot]
-		if flying then
-			flying.at = data.at
-			flying.part.Position = data.at
-			flying:stop()
-		end
-		look = (data.of or "shot") .. "End"
-		data.base = "shotEnd"
 	end
 	AbilityFx.show(caster, name, look, id, data)
 end

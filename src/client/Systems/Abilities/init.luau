@@ -68,11 +68,25 @@ local function aimPoint(from: Vector3, range: number): Vector3
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * reach, params)
 	local best: Vector3? = nil
 	local least = if mouse then HELP else HELP_TOUCH
+	local side = (player.Character :: Model):GetAttribute("Side")
 	for _, model in Weapons.inRadius(player.Character :: Model, from, range, true) do
+		local other = Players:GetPlayerFromCharacter(model)
+		local party = (player :: any).PartyId
+		if
+			model:GetAttribute("Hidden")
+			or (side ~= nil and side == model:GetAttribute("Side"))
+			or (other and party ~= "" and (other :: any).PartyId == party)
+		then
+			continue
+		end
 		local middle = model:GetPivot().Position
 		local way = middle - ray.Origin
 		local angle = math.deg(math.acos(math.clamp(way.Unit:Dot(ray.Direction.Unit), -1, 1)))
 		if angle < least then
+			local wall = workspace:Raycast(from, middle - from, params)
+			if wall and not wall.Instance:IsDescendantOf(model) and (wall.Position - middle).Magnitude > 4 then
+				continue
+			end
 			best, least = middle, angle
 		end
 	end
