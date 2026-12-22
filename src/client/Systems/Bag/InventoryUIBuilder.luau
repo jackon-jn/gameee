@@ -296,16 +296,19 @@ end
 function InventoryUIBuilder.layout(view: View)
 	local size = view.gui.AbsoluteSize
 	local short = size.Y < InventoryConfig.SHORT_SCREEN or size.X < InventoryConfig.NARROW_SCREEN
-	local rows = if short then GRID.shortRows else GRID.rows
 	local cell = math.clamp(math.floor(size.Y * GRID.cellShare), GRID.cellMin, GRID.cellMax)
 	local gap, pad = GRID.gap, if short then 10 else 18
 	local head, foot = if short then 36 else 44, if short then 32 else 36
 	local tabHeight = if short then 34 else 36
 	local inner = GRID.columns * cell + (GRID.columns - 1) * gap
-	local gridHeight = rows * cell + (rows - 1) * gap
 	local width = inner + pad * 2
-	local height = pad + head + 4 + tabHeight + 8 + gridHeight + 6 + foot + pad / 2
-	local barSpace = if short then 44 else 92
+	local frame = pad + head + 4 + tabHeight + 8 + 6 + foot + pad / 2 -- the panel without its grid
+	local barSpace = if short then 48 else 92
+	-- As many rows as fit above the docked hotbar: a very low phone (Galaxy A06) loses one.
+	local fits = (size.Y - barSpace - frame + gap) // (cell + gap)
+	local rows = math.clamp(fits, 2, if short then GRID.shortRows else GRID.rows)
+	local gridHeight = rows * cell + (rows - 1) * gap
+	local height = frame + gridHeight
 	local sheetWidth = if short then 0 else 176
 	local margin = if short then 6 else 24
 	local panelX = size.X - margin - width - (if short then 0 else sheetWidth + 10)

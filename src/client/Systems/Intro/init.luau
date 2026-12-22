@@ -82,14 +82,21 @@ local function showHint()
 	local screen = Theme.screen("ForgeHint", 10)
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
+	local text = Theme.label(panel, "", { size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center })
+	text.Size = UDim2.fromScale(1, 1)
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		-- A short phone has room for one slim line between the quest card and the health bar.
+		text.Text = if touch
+			then "Find the Forge to the west"
+			else "Find the Forge to the west, then take the north-east gate"
+		text.TextSize = if touch then 14 else 16
 		local up = CombatUIConfig.stackTop(touch)
 		if not touch and screen.AbsoluteSize.X / 2 - 210 < CombatHud.reach() then
 			up += CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap -- a narrow window: over the lifted skills
 		end
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
-		panel.Size = if touch then UDim2.fromOffset(264, 44) else UDim2.fromOffset(420, 32) -- two lines beside the minimap
+		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
@@ -97,12 +104,6 @@ local function showHint()
 	screen.Destroying:Once(function()
 		placing:Disconnect()
 	end)
-	local text = Theme.label(
-		panel,
-		"Find the Forge to the west, then take the north-east gate",
-		{ size = 16, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
-	)
-	text.Size = UDim2.fromScale(1, 1)
 	local conn: RBXScriptConnection
 	conn = Net.onClient("Forge.Begin", function()
 		conn:Disconnect()
