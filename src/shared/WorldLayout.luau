@@ -134,9 +134,10 @@ W.ZONES = {
 
 -- Wild sites (2026-12-22, #85): destinations in the ring between the villages and the kingdoms, where the map was
 -- empty, each on a flat, open spot clear of roads, rivers and zones (measured in Gameeee; bridges sit on their river's
--- centreline and span `across`). `tier` is the zone tier (W.tierAt). Beacon sites hold the world event's arena and a
--- waystone outside the arena. Each site is a zone, listed just before the realms: it wins over them and the Wilds,
--- and the towns, landmarks and coasts listed earlier keep their own ground.
+-- centreline and span `across`; any other site with `across` faces it instead of the hub). `tier` is the zone tier
+-- (W.tierAt). Beacon sites hold the world event's arena, levelled by WorldSites, and a waystone outside the arena.
+-- Each site is a zone, listed just before the realms: it wins over them and the Wilds, and the towns, landmarks and
+-- coasts listed earlier keep their own ground.
 export type Site = {
 	id: string,
 	name: string,
@@ -156,6 +157,7 @@ W.WILD_SITES = {
 		half = 150,
 		tier = 2,
 		beacon = true,
+		across = V2(1, 0), -- the nave lies along its valley, its door and waystone on the low east side
 	},
 	{ id = "WyvernRoost", name = "Wyvern Roost", kind = "roost", at = V2(1104, -2669), half = 110, tier = 3 },
 	{ id = "Sunwatch", name = "Sunwatch Tower", kind = "tower", at = V2(1061, -1221), half = 80, tier = 1 },
@@ -455,14 +457,14 @@ W.WAYSTONES = {
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
--- a waystone on the hub side of each beacon site, inside its zone but outside the event arena (WorldEventConfig
--- ARENA_RADIUS), so arrivals gather there without landing in the boss's reach
+-- a waystone on the entrance side of each beacon site (`across`, else toward the hub), inside its zone but outside
+-- the event arena (WorldEventConfig ARENA_RADIUS), so arrivals gather there without landing in the boss's reach
 for _, site in W.WILD_SITES do
 	if site.beacon then
-		local toHub = -site.at.Unit
+		local out = site.across or -site.at.Unit
 		table.insert(
 			W.WAYSTONES,
-			{ id = site.id, label = site.name, at = site.at + toHub * site.half * 0.92, layer = "Overworld" }
+			{ id = site.id, label = site.name, at = site.at + out * site.half * 0.92, layer = "Overworld" }
 		)
 	end
 end

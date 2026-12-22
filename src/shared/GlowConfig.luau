@@ -52,9 +52,10 @@ GlowConfig.LOOT = {
 -- as the camera comes close so it never fills the screen.
 GlowConfig.EVENT_BEACON = {
 	color = c(255, 150, 64),
-	width = 8,
+	width = 8, -- studs, up close
+	widthPerStud = 0.01, -- and this much per stud of distance past that (30 wide at 3,000: ~6 pixels on a phone)
 	height = 1400,
-	farTransparency = 0.72,
+	farTransparency = 0.55,
 	fadeFrom = 900, -- studs: fully at farTransparency beyond this
 	fadeTo = 250, -- studs: invisible within this
 }

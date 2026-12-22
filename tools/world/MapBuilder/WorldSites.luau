@@ -1,15 +1,24 @@
 --!strict
 -- The wild sites (WorldLayout.WILD_SITES, docs/MVP-SPEC.md "Wild sites"), blockout stage: one Model per site under
 -- Workspace.Map.OpenWorld.WildSites, built from parts on the measured ground, facing the hub, with each site's
--- silhouette cue (a tower, spire, crag, ribcage or cap) tall enough to read from its road. Foliage and micro props
--- standing in a site's footprint are moved to ServerStorage.WildSitesCleared (kept, so they can be put back).
+-- silhouette cue (a tower, spire, crag, ribcage or cap) tall enough to read from its road. Each beacon site first
+-- levels its event arena: terrain inside WorldEventConfig.ARENA_RADIUS is cut and filled to one height (the median
+-- ground 60 studs out), blended back to the old ground over PAD_BLEND; the height is kept on the WildSites folder
+-- (attribute <id>PadY), so a rebuild reuses it and never grades twice (run again after a WorldTerrain rebuild of those
+-- chunks: clear the attribute first). Each other site holds one greybox RewardMarker (attribute RewardKind: chest or
+-- node) where its reward will go. Foliage and micro props standing in a site's footprint are moved to
+-- ServerStorage.WildSitesCleared (kept, so they can be put back).
 --   MapBuilder("WorldSites")            -- (re)builds every site
 --   MapBuilder("WorldSites", "Sunwatch") -- (re)builds one
 local SS = game:GetService("ServerStorage")
 local V3 = Vector3.new
+local M = Enum.Material
+local PAD_BLEND = 50
+local SHELL = 20 -- terrain is a shell this deep under the surface (WorldTerrain DEPTH): a cut refills it
 
 return function(Kit: any, only: string?): string
 	local W = Kit.shared("WorldLayout")
+	local ARENA: number = Kit.shared("WorldEventConfig").ARENA_RADIUS
 	local area = Kit.area("OpenWorld", "jackon-jn")
 	local root = area:FindFirstChild("WildSites") or Kit.folder(area, "WildSites")
 
@@ -21,13 +30,58 @@ return function(Kit: any, only: string?): string
 		local hit = workspace:Raycast(V3(p.X, 3000, p.Z), V3(0, -4000, 0), terrainOnly)
 		return if hit then hit.Position.Y else 0
 	end
+	local withWater = RaycastParams.new()
+	withWater.FilterType = Enum.RaycastFilterType.Include
+	withWater.FilterDescendantsInstances = { workspace.Terrain }
+
+	-- levels a beacon site's arena once and returns its height
+	local function level(site: any): number
+		local key = `{site.id}PadY`
+		local kept = root:GetAttribute(key)
+		if type(kept) == "number" then
+			return kept
+		end
+		local ring = {}
+		for k = 0, 15 do
+			local a = k / 16 * math.pi * 2
+			table.insert(ring, ground(V3(site.at.X + math.cos(a) * 60, 0, site.at.Y + math.sin(a) * 60)))
+		end
+		table.sort(ring)
+		local h = math.floor((ring[8] + ring[9]) / 2 + 0.5)
+		local reach = ARENA + PAD_BLEND
+		for x = site.at.X - reach, site.at.X + reach, 4 do
+			for z = site.at.Y - reach, site.at.Y + reach, 4 do
+				local d = Vector2.new(x - site.at.X, z - site.at.Y).Magnitude
+				local solid = workspace:Raycast(V3(x, 3000, z), V3(0, -4000, 0), terrainOnly)
+				local top = workspace:Raycast(V3(x, 3000, z), V3(0, -4000, 0), withWater)
+				if d > reach or not solid or (top and top.Material == M.Water) then
+					continue
+				end
+				local g = solid.Position.Y
+				local t = math.clamp((d - ARENA) / PAD_BLEND, 0, 1)
+				local s = t * t * (3 - 2 * t)
+				local want = h + (g - h) * s
+				if math.abs(want - g) < 0.5 then
+					continue
+				end
+				local steep = math.abs(g - h) * 6 * t * (1 - t) / PAD_BLEND > 1
+				local mat = if steep then M.Rock else solid.Material
+				local low, high = math.min(g, want) - SHELL, math.max(g, want) + 4
+				workspace.Terrain:FillBlock(CFrame.new(x, (want + high) / 2, z), V3(4, high - want, 4), M.Air)
+				workspace.Terrain:FillBlock(CFrame.new(x, (low + want) / 2, z), V3(4, want - low, 4), mat)
+				Kit.flush(60)
+			end
+		end
+		root:SetAttribute(key, h)
+		return h
+	end
 
 	local cleared = SS:FindFirstChild("WildSitesCleared") or Instance.new("Folder")
 	cleared.Name = "WildSitesCleared"
 	cleared.Parent = SS
 	local function clearFootprint(site: any): number
 		local n = 0
-		local r = site.half * 0.85
+		local r = if site.beacon then math.max(site.half * 0.85, ARENA + PAD_BLEND) else site.half * 0.85
 		local holders = { area:FindFirstChild("FoliageClusters"), area:FindFirstChild("MicroPois") }
 		local vale = workspace.Map:FindFirstChild("GoldenVale")
 		if vale and vale:GetAttribute("Owner") == "jackon-jn" then
@@ -63,7 +117,8 @@ return function(Kit: any, only: string?): string
 			m.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
 		end)
 		local c = V3(site.at.X, 0, site.at.Y)
-		local cy = ground(c)
+		local moved = clearFootprint(site)
+		local cy = if site.beacon then level(site) else ground(c)
 		local face = if site.across then V3(site.across.X, 0, site.across.Y) else -V3(c.X, 0, c.Z).Unit
 		local f = CFrame.lookAt(V3(c.X, cy, c.Z), V3(c.X, cy, c.Z) + face) -- -Z faces the hub (or along a bridge)
 
@@ -108,14 +163,20 @@ return function(Kit: any, only: string?): string
 		local function banner(name: string, o: CFrame, look: string)
 			piece(name, o, V3(5, 14, 0.4), look, false)
 		end
+		-- where the site's reward (a chest, or a resource node) will stand; no system reads it yet
+		local function reward(kindOf: string, o: CFrame)
+			local mark = piece("RewardMarker", o, V3(4, 3, 3), "Iron")
+			mark:SetAttribute("RewardKind", kindOf)
+		end
 
 		local kind = site.kind
 		if kind == "nave" then
-			-- a roofless Gothic nave on a raised floor, its long axis toward the hub, a belfry stub at the door
+			-- a roofless Gothic nave on a raised floor, its long axis along `across` (the door and belfry at its -Z end),
+			-- every third wall bay fallen to a stub low enough to step over, so the fight crosses the walls
 			block("Floor", 0, 0, V3(56, 4, 120), 2, "Paving")
 			for side = -1, 1, 2 do
 				for i = 0, 7 do
-					local h = if i % 3 == 1 then 18 else 34 + (i % 2) * 8
+					local h = if i % 3 == 1 then 6 else 34 + (i % 2) * 8
 					block(`Wall{side}_{i}`, side * 26, -52 + i * 15, V3(5, h, 9), 2 + h, "DarkStone")
 					if i % 2 == 0 then
 						banner(`Banner{side}_{i}`, CFrame.new(side * 23, 22, -52 + i * 15), "BanCrimson")
@@ -127,9 +188,9 @@ return function(Kit: any, only: string?): string
 				local a = math.pi * i / 6
 				block(`Apse{i}`, math.cos(a) * 24, 60 + math.sin(a) * 14, V3(5, 30, 5), 32, "DarkStone")
 			end
-			-- the nave sits in a bowl whose rim stands ~120 studs above its floor: the belfry rises well clear of it
-			block("Belfry", 0, -66, V3(20, 160, 20), 180, "DarkStone")
-			piece("Spire", CFrame.new(0, 200, -66), V3(10, 40, 10), "NightStone")
+			-- the nave sits in a valley whose sides stand ~120 studs above its floor: the belfry rises well clear of them
+			block("Belfry", -40, -56, V3(20, 160, 20), 180, "DarkStone") -- beside the door, never in its way
+			piece("Spire", CFrame.new(-40, 200, -56), V3(10, 40, 10), "NightStone")
 			local ray =
 				piece("SunShaft", CFrame.new(0, 40, 10) * CFrame.Angles(0.35, 0, 0), V3(14, 80, 14), "Glow", false)
 			ray.Transparency = 1 -- an invisible anchor: Rays draws the shaft
@@ -137,10 +198,12 @@ return function(Kit: any, only: string?): string
 			brazier("Beacon", 0, 50, 8)
 		elseif kind == "roost" then
 			-- a crag of rock spires with bones round its foot; the tallest carries the nest ledge
-			for i, s in { { 0, 0, 30, 120 }, { 26, 14, 20, 80 }, { -22, 18, 18, 64 }, { 8, -26, 16, 52 } } do
+			-- the ground round it rises 230 to 300 studs within 500, so the main spire stands taller still
+			for i, s in { { 0, 0, 34, 270 }, { 26, 14, 22, 160 }, { -22, 18, 20, 110 }, { 8, -26, 16, 80 } } do
 				block(`Spire{i}`, s[1], s[2], V3(s[3], 20, s[3]), s[4], "Rock", i * 0.7)
 			end
-			piece("Nest", CFrame.new(0, 121, 0), V3(36, 3, 36), "Timber")
+			piece("Nest", CFrame.new(0, 271, 0), V3(40, 3, 40), "Timber")
+			reward("chest", CFrame.new(6, 274.5, 4))
 			for i = 1, 6 do
 				local a = i * 1.05
 				piece(
@@ -157,24 +220,33 @@ return function(Kit: any, only: string?): string
 				block(`Corner{i}`, s[1], s[2], V3(4, 60, 4), 64 - (i % 2) * 10, "DarkStone")
 			end
 			piece("Deck", CFrame.new(0, 50, 0), V3(18, 2, 18), "Wood")
-			for i = 0, 9 do
-				piece(
-					`Step{i}`,
-					CFrame.new(-12, 4 + i * 5, 10 - i * 2.4) * CFrame.Angles(0, 0, 0),
-					V3(6, 1.6, 4),
-					"Stone"
-				)
+			-- a straight stair up the west side: risers under 3 studs, landing on the deck between its corner posts
+			for i = 0, 15 do
+				piece(`Step{i}`, CFrame.new(-12, 4 + i * 2.9, 30 - i * 2), V3(6, 1.6, 4), "Stone")
 			end
 			brazier("Lookout", 6, -6, 52)
+			reward("chest", CFrame.new(-4, 52.5, 4))
 		elseif kind == "fort" then
-			-- a walled watch fort: four corner towers, a gate toward the hub, the courtyard is the arena
+			-- a walled watch fort: corner towers, one of them a tall signal keep that shows over the hills round its
+			-- basin, a gate toward the hub and a breach in the back and both side walls: the courtyard is the arena
 			for side = -1, 1, 2 do
-				block(`WallL{side}`, side * 40, 0, V3(6, 18, 80), 18, "DarkStone")
+				for half = -1, 1, 2 do
+					block(`WallL{side}{half}`, side * 40, half * 24, V3(6, 18, 28), 18, "DarkStone")
+				end
 				block(`WallF{side}`, side * 24, -40, V3(30, 18, 6), 18, "DarkStone")
 				block(`WallB{side}`, side * 24, 40, V3(30, 18, 6), 18, "DarkStone")
 				for back = -1, 1, 2 do
-					block(`Tower{side}{back}`, side * 40, back * 40, V3(14, 40, 14), 40, "DarkStone")
-					brazier(`TowerFire{side}{back}`, side * 40, back * 40, 40)
+					local keep = side == -1 and back == 1
+					local top = if keep then 210 else 40
+					block(
+						`Tower{side}{back}`,
+						side * 40,
+						back * 40,
+						V3(if keep then 20 else 14, 40, if keep then 20 else 14),
+						top,
+						"DarkStone"
+					)
+					brazier(`TowerFire{side}{back}`, side * 40, back * 40, top)
 				end
 				banner(`GateBanner{side}`, CFrame.new(side * 12, 14, -43.5), "BanEmber")
 			end
@@ -205,6 +277,10 @@ return function(Kit: any, only: string?): string
 			end
 			brazier("BridgeLamp1", 5, -span / 2 + 8, deckY + 4)
 			brazier("BridgeLamp2", -5, span / 2 - 8, deckY + 4)
+			reward(
+				"chest",
+				CFrame.new(10, ground((f * CFrame.new(10, 0, -span / 2 + 6)).Position) - cy + 1.5, -span / 2 + 6)
+			)
 		elseif kind == "fungal" then
 			-- a grove of giant caps; the tallest shows over the forest from the south road
 			for i, s in
@@ -223,6 +299,7 @@ return function(Kit: any, only: string?): string
 				cap.Size = V3(8, s[4], s[4])
 				cap.CFrame = f * CFrame.new(s[1], s[3] + 3, s[2]) * CFrame.Angles(0, 0, math.rad(90))
 			end
+			reward("node", CFrame.new(0, 98.5, 0))
 		elseif kind == "barrow" then
 			-- a ring of standing stones round a hunters' fire, a barrow mound with its door, and tents
 			for i = 0, 11 do
@@ -232,6 +309,8 @@ return function(Kit: any, only: string?): string
 			brazier("Beacon", 0, 0, 3)
 			block("Mound", 0, 70, V3(40, 20, 30), 14, "Rock")
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
+			-- the king stone on the mound: the cue over the hub-side rise (113 studs up at 150, 171 at 300)
+			block("KingStone", 0, 76, V3(12, 30, 9), 120, "Rock", 0.1)
 			for i = 1, 3 do
 				local a = 2.2 + i * 0.5
 				piece(
@@ -251,7 +330,8 @@ return function(Kit: any, only: string?): string
 			block("Statue", 0, 4, V3(4, 10, 4), 12, "Marble")
 			brazier("Fire1", -6, -10, 4)
 			brazier("Fire2", 6, -10, 4)
-			block("Spire", 0, 18, V3(4, 36, 4), 36, "WhiteStone")
+			block("Spire", 0, 18, V3(5, 64, 5), 64, "WhiteStone")
+			reward("chest", CFrame.new(0, 3.5, 9))
 		elseif kind == "fossil" then
 			-- the half-buried ribcage of something vast; its spine leads the eye down the road toward Cinderhold
 			for i = 0, 9 do
@@ -259,7 +339,7 @@ return function(Kit: any, only: string?): string
 				block(`Vertebra{i}`, 0, z, V3(8, 8, 6), 10 + math.sin(i / 9 * math.pi) * 14, "Stone")
 				if i >= 2 and i <= 8 then
 					for side = -1, 1, 2 do
-						local h = 30 + math.sin(i / 9 * math.pi) * 16
+						local h = 40 + math.sin(i / 9 * math.pi) * 24
 						piece(
 							`Rib{i}{side}`,
 							CFrame.new(side * 14, h / 2, z) * CFrame.Angles(0, 0, -side * 0.42),
@@ -270,23 +350,26 @@ return function(Kit: any, only: string?): string
 				end
 			end
 			block("Skull", 0, -66, V3(18, 14, 22), 12, "Stone")
+			reward("chest", CFrame.new(0, 1.5, -6))
 		elseif kind == "scar" then
-			-- a basalt arena cracked by glowing fissures, ringed by obsidian spikes, a broken altar at its heart
+			-- a basalt arena cracked by glowing fissures that burn (a Lava zone over each), ringed by obsidian spikes, a
+			-- broken altar at its heart: the fight is fought round the cracks
 			block("Arena", 0, 0, V3(120, 3, 120), 2, "Basalt")
 			for i = 1, 5 do
 				local a = i * 1.26
-				local crack = piece(
-					`Fissure{i}`,
-					CFrame.new(math.cos(a) * 26, 2.2, math.sin(a) * 26) * CFrame.Angles(0, a, 0),
-					V3(2, 0.4, 44),
-					"Lava",
-					false
-				)
+				local at = CFrame.new(math.cos(a) * 26, 2.2, math.sin(a) * 26) * CFrame.Angles(0, a, 0)
+				local crack = piece(`Fissure{i}`, at, V3(3, 0.4, 44), "Lava", false)
 				crack.Transparency = 0.15
+				local zone = piece(`FissureLava{i}`, at * CFrame.new(0, 1.2, 0), V3(3, 3, 44), "Basalt", false)
+				zone.Transparency = 1
+				zone.CanQuery = false
+				zone.CanTouch = false
+				zone.CastShadow = false
+				Kit.tag(zone, "Lava")
 			end
 			for i = 0, 7 do
 				local a = i / 8 * math.pi * 2 + 0.2
-				block(`Spike{i}`, math.cos(a) * 66, math.sin(a) * 66, V3(7, 30, 7), 26 + (i % 3) * 9, "Basalt", a)
+				block(`Spike{i}`, math.cos(a) * 66, math.sin(a) * 66, V3(7, 30, 7), 34 + (i % 3) * 14, "Basalt", a)
 			end
 			block("Altar", 0, 0, V3(14, 6, 14), 7, "Basalt")
 			brazier("Beacon", 0, 0, 11)
@@ -302,8 +385,9 @@ return function(Kit: any, only: string?): string
 				banner(`Banner{side}`, CFrame.new(side * 19, 24, -4.6), "BanObs")
 			end
 			block("Threshold", 0, -10, V3(22, 2, 10), 1, "Paving")
+			reward("chest", CFrame.new(8, 2.5, -10))
 		end
-		return `{site.id} ({kind}) moved {clearFootprint(site)}`
+		return `{site.id} ({kind}) moved {moved}`
 	end
 
 	local done = {}

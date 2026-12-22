@@ -1,10 +1,11 @@
 --!strict
 -- The world-event boss (WorldEvent): a mini-boss body (RoamingMiniBoss's BossModel) called awake to a beacon arena. It
--- chases the nearest living player inside the arena, swipes after the same telegraphed windup as the roaming ones,
--- walks back to the beacon when the arena is empty, and leaves when its time is up. It walks on the terrain and on the
--- site's floors and low steps, through its walls, and never targets or hits a player who is anchored, travelling or
--- shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id (MemoryBook and the Journal count the kill) and
--- WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World event").
+-- chases the nearest living player in reach of the arena, and before each swipe it stops and marks the ground it will
+-- hit with a ring for the whole windup. It walks back to the beacon and slowly heals when no one is in reach, and
+-- leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides along taller
+-- site parts (walls) instead of passing through them, and never targets or hits a player who is anchored, travelling
+-- or shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id (MemoryBook
+-- and the Journal count the kill) and WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World event").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,6 +17,11 @@ local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
 local STEP_UP = 8 -- studs the boss climbs in one stride: a site's floors and slabs, never its walls
 local RAY_DOWN = 400
+local LEASH = 30 -- studs past the arena edge within which a player is still chased (no free hits from the line)
+local BODY = 4 -- studs from the root to the front of the body, for the wall check
+local HEAL_SHARE = 0.02 -- of its health a second, while no one is in reach
+local RING_COLOR = Color3.fromRGB(255, 120, 60)
+local DETOURS = { 0.7, -0.7, 1.4, -1.4, 2.1, -2.1 } -- radians tried in turn when the way ahead is walled
 
 local Boss = {}
 
@@ -63,25 +69,72 @@ function Boss.target(player: Player): BasePart?
 	return root
 end
 
-local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
-	local origin = (model.PrimaryPart :: BasePart).Position
-	BossModel.setTransparency(model, 0.35)
-	task.wait(spec.swipeWindup)
-	BossModel.setTransparency(model, 0)
-	if humanoid.Health <= 0 or not model.Parent then
-		return
+-- The flat move `step` from `feet`, turned to slide along a site wall it would walk into, or further round (up to
+-- 120 degrees either way) to find a way past pillars and corners; nothing when every way is shut.
+local function unblocked(params: RaycastParams, feet: Vector3, step: Vector3): Vector3
+	local knee = feet + Vector3.new(0, STEP_UP + 1, 0)
+	local function hits(v: Vector3): RaycastResult?
+		if v.Magnitude < 1e-3 then
+			return nil
+		end
+		local hit = workspace:Raycast(knee, v + v.Unit * BODY, params)
+		return if hit and hit.Instance ~= workspace.Terrain then hit else nil
 	end
-	for _, player in Players:GetPlayers() do
-		local theirs = Boss.target(player)
-		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-			victim:TakeDamage(spec.swipeDamage)
+	local wall = hits(step)
+	if not wall then
+		return step
+	end
+	local n = Vector3.new(wall.Normal.X, 0, wall.Normal.Z)
+	local slide = if n.Magnitude > 1e-3 then step - n.Unit * step:Dot(n.Unit) else Vector3.zero
+	if slide.Magnitude > step.Magnitude * 0.3 and not hits(slide) then
+		return slide
+	end
+	for _, turn in DETOURS do
+		local around = CFrame.Angles(0, turn, 0):VectorToWorldSpace(step)
+		if not hits(around) then
+			return around
 		end
 	end
+	return Vector3.zero
+end
+
+-- The windup: a ring on the ground the size of the hit, the body fading, then the hit on whoever still stands in it.
+local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin: Vector3, done: () -> ())
+	local ring = Instance.new("Part")
+	ring.Name = "SwipeRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.3, spec.swipeRadius * 2, spec.swipeRadius * 2)
+	ring.CFrame = CFrame.new(origin - Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = RING_COLOR
+	ring.Transparency = 0.55
+	ring.Parent = model
+	BossModel.setTransparency(model, 0.35)
+	task.wait(spec.swipeWindup)
+	ring:Destroy()
+	if model.Parent then
+		BossModel.setTransparency(model, 0)
+	end
+	if humanoid.Health > 0 and model.Parent then
+		for _, player in Players:GetPlayers() do
+			local theirs = Boss.target(player)
+			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
+				victim:TakeDamage(spec.swipeDamage)
+			end
+		end
+	end
+	done()
 end
 
 -- Stands the boss up at `home` (a ground point) and yields until it falls or the time `ends` (os.clock) passes.
--- `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where it last stood.
+-- `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where it last stood. The
+-- body is removed however the fight ends, an error included (which is raised again after).
 function Boss.fight(
 	id: string,
 	home: Vector3,
@@ -103,48 +156,65 @@ function Boss.fight(
 	model:AddTag("MiniBoss")
 	model:AddTag("Enemy")
 	model.Parent = workspace
-	started(model, humanoid)
 
-	local params = standable()
-	local heading = 0
-	local lastSwipe = -math.huge
-	while humanoid.Health > 0 and os.clock() < ends do -- anchored bodies never fire Died, so poll Health
-		local dt = RunService.Heartbeat:Wait()
-		local pos = root.Position
-		local target: BasePart? = nil
-		local best = math.huge
-		for _, player in Players:GetPlayers() do
-			local theirs = Boss.target(player)
-			if theirs then
-				local inArena = Vector2.new(theirs.Position.X - home.X, theirs.Position.Z - home.Z).Magnitude <= radius
-				local d = (theirs.Position - pos).Magnitude
-				if inArena and d < best then
-					target, best = theirs, d
+	local ok, err = pcall(function()
+		started(model, humanoid)
+		local params = standable()
+		local heading = 0
+		local lastSwipe = -math.huge
+		local winding = false
+		local reach = radius + LEASH
+		while humanoid.Health > 0 and os.clock() < ends do -- anchored bodies never fire Died, so poll Health
+			local dt = RunService.Heartbeat:Wait()
+			local pos = root.Position
+			local target: BasePart? = nil
+			local best = math.huge
+			for _, player in Players:GetPlayers() do
+				local theirs = Boss.target(player)
+				if theirs then
+					local flat = Vector2.new(theirs.Position.X - home.X, theirs.Position.Z - home.Z).Magnitude
+					local d = (theirs.Position - pos).Magnitude
+					if flat <= reach and d < best then
+						target, best = theirs, d
+					end
 				end
 			end
+			if not target then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * HEAL_SHARE * dt)
+			end
+			if winding then
+				continue -- stands still for the whole windup, so the ring is where the hit lands
+			end
+			local goal = if target then target.Position else home
+			local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
+			if to.Magnitude > (if target then spec.swipeRange * 0.7 else HOME_RADIUS) then
+				local want = math.atan2(-to.X, -to.Z)
+				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
+				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
+				local feet = pos - Vector3.new(0, 0.5, 0)
+				local step = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * spec.speed * dt
+				step = unblocked(params, feet, step)
+				local nx, nz = pos.X + step.X, pos.Z + step.Z
+				local ny = surface(params, nx, nz, feet.Y + STEP_UP, RAY_DOWN, feet.Y)
+				root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0)
+			end
+			if target and best <= spec.swipeRange and os.clock() - lastSwipe >= spec.swipeCooldown then
+				lastSwipe = os.clock()
+				winding = true
+				task.spawn(swipe, spec, model, humanoid, root.Position, function()
+					winding = false
+				end)
+			end
 		end
-		local goal = if target then target.Position else home
-		local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
-		if to.Magnitude > (if target then spec.swipeRange * 0.7 else HOME_RADIUS) then
-			local want = math.atan2(-to.X, -to.Z)
-			local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
-			heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
-			local nx = pos.X - math.sin(heading) * spec.speed * dt
-			local nz = pos.Z - math.cos(heading) * spec.speed * dt
-			local feet = pos.Y - 0.5
-			local ny = surface(params, nx, nz, feet + STEP_UP, RAY_DOWN, feet)
-			root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0)
-		end
-		if target and best <= spec.swipeRange and os.clock() - lastSwipe >= spec.swipeCooldown then
-			lastSwipe = os.clock()
-			task.spawn(swipe, spec, model, humanoid)
-		end
-	end
+	end)
 
 	local fell = humanoid.Health <= 0
 	local at = root.Position
 	model:SetAttribute("Alive", false)
 	model:Destroy()
+	if not ok then
+		error(err, 0)
+	end
 	return fell, at
 end
 

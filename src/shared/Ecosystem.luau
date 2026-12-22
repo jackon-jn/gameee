@@ -204,6 +204,16 @@ Eco.AMBIENT = {
 			tint = Color3.fromRGB(58, 44, 40),
 		}, -- Wyvern Roost
 		{
+			kind = "wyvern",
+			centre = Vector2.new(-60, -3006),
+			radius = 150,
+			altitude = 440,
+			omega = -0.08,
+			span = 100,
+			count = 2,
+			tint = Color3.fromRGB(66, 50, 48),
+		}, -- Sunken Nave: round its belfry spire, as in the reference's dragons over spires
+		{
 			kind = "eagle",
 			centre = Vector2.new(2150, -2150),
 			radius = 380,
@@ -232,7 +242,7 @@ Eco.AMBIENT = {
 			omega = -0.05,
 			span = 160,
 			count = 1,
-			tint = Color3.fromRGB(34, 28, 48),
+			tint = Color3.fromRGB(78, 66, 104), -- moonlit violet: a darker one is lost against the night sky
 			time = "night",
 		}, -- Noctis
 		{

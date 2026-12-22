@@ -189,7 +189,8 @@ function WorldEvent.start()
 		task.spawn(watch, model)
 	end
 
-	-- the column fades out as the camera comes close, so it marks the place from afar but never fills the screen
+	-- the column fades out as the camera comes close, so it marks the place from afar but never fills the screen, and
+	-- widens with distance, so it keeps a few pixels' width on a phone from the far side of the map
 	RunService.Heartbeat:Connect(function()
 		local camera = workspace.CurrentCamera
 		if not column or not columnSite or not camera then
@@ -199,6 +200,10 @@ function WorldEvent.start()
 		local flat = Vector2.new(here.X - columnSite.at.X, here.Z - columnSite.at.Y).Magnitude
 		local seen = math.clamp((flat - LOOK.fadeTo) / (LOOK.fadeFrom - LOOK.fadeTo), 0, 1)
 		column.Transparency = 1 - (1 - LOOK.farTransparency) * seen
+		local width = math.max(LOOK.width, flat * LOOK.widthPerStud)
+		if math.abs(width - column.Size.X) > 1 then
+			column.Size = Vector3.new(width, LOOK.height, width)
+		end
 	end)
 end
 

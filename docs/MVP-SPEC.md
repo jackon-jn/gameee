@@ -807,22 +807,25 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 ### Wild sites (data `WorldLayout.WILD_SITES`, built by `tools/world/MapBuilder/WorldSites.luau`)
 
 - Twelve sites, each centred on an open spot in open land, away from roads, rivers, ravines and other zones (measured in Gameeee):
-  - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft (north)
+  - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft, lying east-west along the floor of a valley, its belfry beside the door (north)
   - Wyvern Roost: a crag the wyverns circle (north-east)
   - Sunwatch Tower: a ruined watchtower beside the royal causeway, above the Sunder Gorge
-  - Frontier Watch: a walled fort 300 studs short of the eastern seal
+  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 210-stud signal keep that shows over the hills round its basin
   - Silverrun Bridge and Mosswater Bridge: stone bridges with a gate arch at each end, over the two rivers
   - Lantern Caps: giant golden fungi (south)
   - Barrow Camp: standing stones round a hunters' fire, and a barrow mound (south-west)
-  - Pilgrim's Rest: a shrine south of the Pilgrim Road, its spire seen from it
+  - Pilgrim's Rest: a shrine 280 studs north of the Pilgrim Road, its 64-stud spire seen from it
   - Ashen Ossuary: a half-buried ribcage beside the Cinderhold road
-  - Cinder Scar: a basalt arena cracked by glowing fissures, east of Cinderhold
+  - Cinder Scar: a basalt arena cracked by glowing fissures that burn (a `Lava` zone over each), east of Cinderhold
   - the Hollowroot Undercroft: a Gothic doorway set into the slope (south-east)
 - Each site is a zone, listed just before the realm zones. It wins over the realms and the Wilds, and the towns, landmarks and coasts keep their own ground. Its first visit is a Memory Book entry through ZoneDiscovery.
-- Four are beacon sites (Sunken Nave, Frontier Watch, Barrow Camp, Cinder Scar). Each holds a world-event arena, and a waystone on its hub side inside the zone but outside the arena.
+- Four are beacon sites (Sunken Nave, Frontier Watch, Barrow Camp, Cinder Scar). Each holds a world-event arena, and a waystone on its entrance side (`across` where set, else toward the hub) inside the zone but outside the arena.
+- **Arena ground.** Before building a beacon site, `WorldSites` levels its arena once: the terrain inside `ARENA_RADIUS` is cut and filled to one height (the median ground 60 studs out), then blended back to the old ground over 50 studs, refilling the 20-stud rock shell under any cut and leaving water alone. The height is kept on the `WildSites` folder (attribute `<id>PadY`), so a rebuild never grades twice. Measured after grading: every arena is level within 2.5 studs out to `ARENA_RADIUS`. The Sunken Nave's cut leaves steep valley walls to the north and south and open ends east and west.
+- **Rewards (greybox).** Each non-beacon site holds one `RewardMarker` part (attribute `RewardKind`: `chest`, or `node` on the tallest Lantern Cap) where its reward will stand: on the roost's nest, the watchtower's deck, a bridge's bank, the shrine's plinth, inside the ribcage and at the undercroft's door. No system reads it yet, so it carries no tag.
+- **Part budget.** At most 400 parts and 8 lights (all shadowless) per site once dressed; greybox stands at 266 parts and 25 lights for all twelve.
 - `WorldSites` builds one Model per site in `Workspace.Map.OpenWorld.WildSites`:
-  - on the measured ground, facing the hub (a bridge faces along its span)
-  - with a silhouette cue that reads from the nearest road
+  - on the measured ground (a beacon site on its levelled arena), facing the hub (a bridge, and the nave, face along `across`)
+  - with a silhouette cue tall enough to clear the ground round it: measured in Gameeee, each top is seen from at least two of eight directions 400 to 800 studs out, and nine sites from five or more (the Sunken Nave's belfry, 220 studs above its valley floor, from four; the Wyvern Roost's 270-stud spire from six)
   - Atomic and SLIM, per MAP_STYLE_GUIDE
   - lights are PointLights tagged `TorchFlicker`; the nave's sun shaft is a `GodRay` anchor
   - foliage and micro props in a footprint move to `ServerStorage.WildSitesCleared` (with `ClearedFrom`), and only from areas whose `Owner` is `jackon-jn`
@@ -845,31 +848,35 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 
 ### Sky life (client `Ecosystem/Ambient`, data `Ecosystem.AMBIENT.flyers`)
 
-- Nine circles of flyers over the kingdoms and the wild sites, some by day or by night only: wyverns, eagles and raven flocks, 26 flyers and 102 parts in all.
+- Ten circles of flyers over the kingdoms and the wild sites, some by day or by night only: wyverns, eagles and raven flocks, 28 flyers and 112 parts in all. Two wyverns circle the Sunken Nave's belfry; the Noctis night wyvern is a moonlit violet, so it shows against the night sky.
 - Built once on the client. Every 0.5 s only the circles within `skyRange` of the camera that match the time of day are drawn, nearest first, at most `skyMax` flyers; only a flyer whose drawn state changes is re-parented. The rest are unparented and cost nothing.
 - Nothing is replicated; the server knows nothing of them.
 
 ### World event (server `WorldEvent` and `WorldEvent/Boss`, client `WorldEvent`, numbers in `WorldEventConfig`)
 
-- **When and where.** Once in every day/night cycle (`WorldClock.CYCLE`, 1,200 s), `START` seconds in, a beacon is lit at a beacon site. The site is `WorldEventConfig.siteFor` of whole cycles of server time, so servers agree at any moment and a new server does not always start at the same site.
+- **When and where.** Once every `WorldClock.CYCLE` (1,200 s) of server time, `START` seconds into it, a beacon is lit at a beacon site. The cycle is counted from server time itself, not from the server's boot, so every server runs its event at the same moment and hopping servers finds no extra events. The site is `WorldEventConfig.siteFor` of the cycle number.
 - **What clients see.**
   - A toast with the time until the boss comes.
   - The site on the minimap, unless the player tracks a spot of their own.
-  - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close.
+  - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
 - **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
-  - Awake at once, it walks on the terrain and on the site's floors and low steps (through its walls). It chases the nearest living player inside `ARENA_RADIUS` of the site centre and walks back to it when the arena is empty.
+  - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8 studs a stride). It slides along a site wall it walks into, or turns up to 120 degrees either way to get past pillars and corners; it never walks through one.
+  - It chases the nearest living player within `ARENA_RADIUS` + 30 of the site centre (so stepping over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is.
+  - **Telegraph.** Before each swipe it stops for the whole windup and an orange neon disc of the swipe's radius lies on the ground under it; the hit lands on whoever still stands in the disc when the windup ends. Measured: standing still, a 100 hp player died to four swipes of 28; stepping out of each disc, eight swipes in a row did no damage.
   - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
   - It is tagged `MiniBoss` and `Enemy`, with `BossId` set to its mini-boss id (MemoryBook and the Journal count the kill) and the attribute `WorldEvent` = true.
   - A plate over it shows its health and the time left. It leaves undefeated after `LIMIT` seconds.
 - **Taking part.**
-  - From the beacon on, once a second, each living player in open land gains a second of presence when they are within `ARENA_RADIUS` (flat) of the site and within `ARENA_HEIGHT` of the boss (or of the site's ground, before the boss stands), so waiting counts.
+  - Once a second from the beacon on, a living player in open land is **in the arena** when they are within `ARENA_RADIUS` (flat) of the site or within `ARENA_HEIGHT` of the boss (where its chase has led), and within `ARENA_HEIGHT` of the boss's height (or the site's ground, before it stands).
+  - Being in the arena once finds the site's waystone (`Waystones.unlockId`), from whichever side the player came. Each second there while the boss stands is a second of presence; waiting before it stands does not count.
   - A contributor is a player with `MIN_PRESENCE` seconds, or with credited damage of at least `MIN_DAMAGE_SHARE` of the boss's health. When the boss falls sooner than twice `MIN_PRESENCE` after standing, half the fight's length is enough (at least 5 s).
-  - Each contributor after the first adds `SCALE_PER` of the base health (up to `SCALE_CAP` contributors), keeping the share of health left.
+  - Its health follows the players in the arena now (seen there in the last 5 s): each one after the first adds `SCALE_PER` of the base health, up to `SCALE_CAP`, and it drops again when they leave, always keeping the share of health left.
 - **Reward.**
   - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet.
   - `share` is their credited damage against the top contributor's. While Combat credits no damage, every contributor gets the floor (`FLOOR` of `GOLD`), raised by the site's tier.
 - **Contract for Combat (owner omivie).** Combat calls `WorldEvent.credit(player, damage)` for damage it deals to a model whose `WorldEvent` attribute is true.
 - **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
+- **Failure.** The boss's body is removed however its fight ends, an error included; an error in the pay-out is logged and the event still ends.
 - **Abuse.**
   - A player standing in the arena without fighting gets the floor once they reach `MIN_PRESENCE`, the same as everyone until damage is credited. That is accepted: the boss still has to be beaten, and the floor is a fixed sum.
   - Hovering high above the boss does not count (`ARENA_HEIGHT`).
@@ -881,7 +888,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - Collecting. After `SHOW_BEFORE_TAKE` seconds, once the owner's character is within `TAKE_RANGE`, their client sends `Loot.Take(id)` (6 per second at most). The server checks that the id names a drop of that player, that the character is alive, and that the root is within `TAKE_RANGE` + 4 of the drop. It then fires `Loot.Taken(id, true)`, and the client plays a chime and shows one toast with all the drop held.
 - A full wallet or stack. The grant is not paid. Taking it tries again: on success the client gets `Loot.Taken(id, true)`; otherwise it gets `Loot.Taken(id, false)` and says the bag is full, and the drop stays.
 - After `TTL` seconds a paid drop closes by itself (the toast still shows), and an unpaid one is tried again and kept.
-- Past `MAX_OPEN` shown drops, a paid grant shows no pillar. A player's drops go when they leave: paid ones were already paid.
+- Past `MAX_OPEN` shown drops, a paid grant shows no pillar. A player's drops go when they leave: paid ones were already paid, and an unpaid one (a full wallet or stack) is lost.
 - Abuse: ids are made by the server, and the check rejects any id that is not the caller's own drop. A client cannot see or take another player's loot. It cannot be paid twice: a grant is paid once, and a drop is closed when taken. Distance is checked against the server's copy of the drop's position.
 
 ### Placing and dressing the sites by hand (Studio)
@@ -889,14 +896,15 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **Moving a site.** Positions live in data, not in the place.
   1. Change its `at` (and `half`) in `WorldLayout.WILD_SITES`.
   2. Run `lune run test`; it checks open land, spacing, the beacon waystones and the arena edge.
-  3. In Edit mode, run `MapBuilder("WorldSites", "<id>")`, and for a beacon site also `MapBuilder("WorldWaystones", "<id>")`.
+  3. In Edit mode, run `MapBuilder("WorldSites", "<id>")`, and for a beacon site also `MapBuilder("WorldWaystones", "<id>")`. A beacon site that moved needs its arena levelled again: first clear the `<id>PadY` attribute on `WildSites` (the old pad stays in the terrain).
 
   The event arena, the zone, the tier and the waystone all follow the data.
 - **Dressing.**
   - Replace or add parts inside `Workspace.Map.OpenWorld.WildSites.<id>`, in an area with `Owner` = `jackon-jn`.
   - Keep everything anchored, and give no part a script.
-  - Torches are PointLights tagged `TorchFlicker`, and light shafts are invisible anchor parts tagged `GodRay`. Molten cracks are Neon parts; add the `Lava` tag only on an invisible box over real lava.
+  - Torches are PointLights tagged `TorchFlicker`, and light shafts are invisible anchor parts tagged `GodRay`. Molten cracks are Neon parts; a crack that burns gets an invisible, non-colliding, non-query box tagged `Lava` over it (as at the Cinder Scar).
+  - Keep each `RewardMarker` where it is, or move it to where the reward should stand: the chest or node built later goes there.
   - Re-running `WorldSites` for a site rebuilds its greybox and throws the dressing away, so dress only once the blockout has passed review.
-- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8 studs), and passes through taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) open ground, so the fight does not happen inside walls.
+- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8 studs), and walks round taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) mostly open, with gaps of at least 12 studs between tall parts and wall stubs of 8 studs or less along the fight lanes, so the boss is never boxed in and the camera has room.
 - **Cleared foliage.** Foliage cleared from a footprint waits in `ServerStorage.WildSitesCleared`, where each model's `ClearedFrom` names its old folder. Put a model back by parenting it there again.
 - **StreamingEnabled.** The site Models stream whole (Atomic). The event column and the sky flyers are built on each client, so they show from anywhere without streaming.

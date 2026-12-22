@@ -2,7 +2,8 @@
 -- Personal loot (docs/MVP-SPEC.md "Personal loot"): a drop belongs to one player. The server pays it at once, so a
 -- crash or a leave loses nothing, and tells only that player where it lies: they alone see its glow pillar and walk
 -- over it to collect the toast. When the wallet or a stack is full the drop stays unpaid, and is paid when its owner
--- takes it from within TAKE_RANGE or when a later retry succeeds. Nobody else can see or take it.
+-- takes it from within TAKE_RANGE or when a later retry succeeds; an unpaid drop is lost if its owner leaves first.
+-- Nobody else can see or take it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

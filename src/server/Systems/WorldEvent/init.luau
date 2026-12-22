@@ -1,11 +1,12 @@
 --!strict
--- The world event (docs/MVP-SPEC.md "World event"): once in every day/night cycle a beacon is lit at one beacon site
--- (WorldLayout.WILD_SITES, in turn by server time) and GATHER seconds later its mini-boss stands up there (Boss).
--- Everyone in the arena takes part, waiting included, and the boss's health grows with each contributor. When it
--- falls, each contributor gets gold, the boss's own item and one item roll as personal loot (Loot). The state is on
--- workspace attributes, which every client reads: EventSite (a site id), EventAt (server time the boss comes) and
--- EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order. In Studio, setting the
--- workspace attribute EventForce to a beacon site id starts one there at once.
+-- The world event (docs/MVP-SPEC.md "World event"): once every WorldClock.CYCLE seconds of server time (the same moment
+-- on every server, so hopping finds no extra events) a beacon is lit at one beacon site (WorldLayout.WILD_SITES, in
+-- turn) and GATHER seconds later its mini-boss stands up there (Boss). Reaching the arena finds the site's waystone.
+-- Everyone who stays in the arena while the boss stands takes part, and its health follows the number of players in
+-- the arena now. When it falls, each contributor gets gold, the boss's own item and one item roll as personal loot
+-- (Loot). The state is on workspace attributes, which every client reads: EventSite (a site id), EventAt (server
+-- time the boss comes) and EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order. In
+-- Studio, setting the workspace attribute EventForce to a beacon site id starts one there at once.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,14 +17,14 @@ local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
 local Loot = require(script.Parent.Loot)
+local Waystones = require(script.Parent.Waystones)
 local Boss = require(script.Boss)
 
 type Fight = {
 	home: Vector3,
 	presence: { [Player]: number },
 	damage: { [Player]: number },
-	counted: { [Player]: boolean },
-	contributors: number,
+	seen: { [Player]: number },
 	scaled: number,
 	base: number,
 	stoodAt: number?,
@@ -32,6 +33,7 @@ type Fight = {
 }
 
 local STUDIO_GATHER = 5 -- seconds from a forced beacon to its boss
+local PRESENT_FOR = 5 -- seconds since a player was last in the arena that they still count toward its health
 
 local beacons: { WorldLayout.Site } = {}
 for _, site in WorldLayout.WILD_SITES do
@@ -81,11 +83,19 @@ local function contributes(f: Fight, player: Player, minPresence: number): boole
 	return (f.presence[player] or 0) >= minPresence or (f.damage[player] or 0) >= C.MIN_DAMAGE_SHARE * maxHealth(f)
 end
 
--- More health for each contributor past the first (up to SCALE_CAP), keeping the share of health left.
+-- More health for each player in the arena past the first (up to SCALE_CAP), less again when they leave, keeping the
+-- share of health left.
 local function rescale(f: Fight)
 	local humanoid = f.humanoid
-	local want = math.clamp(f.contributors, 1, C.SCALE_CAP)
-	if not humanoid or humanoid.Health <= 0 or want <= f.scaled then
+	local now = os.clock()
+	local present = 0
+	for player, at in f.seen do
+		if player.Parent and now - at <= PRESENT_FOR then
+			present += 1
+		end
+	end
+	local want = math.clamp(present, 1, C.SCALE_CAP)
+	if not humanoid or humanoid.Health <= 0 or want == f.scaled then
 		return
 	end
 	local left = humanoid.Health / humanoid.MaxHealth
@@ -94,9 +104,10 @@ local function rescale(f: Fight)
 	f.scaled = want
 end
 
--- Once a second from the beacon to the end: time in the arena for each live player near the boss (or the site, before
--- it stands), so those who wait for it count too.
-local function track(f: Fight)
+-- Once a second from the beacon to the end: who is in the arena (or within ARENA_HEIGHT of the boss, wherever it has
+-- chased them), at the boss's height (or the site's, before it stands). Being there finds the site's waystone;
+-- presence counts toward the reward only while the boss stands.
+local function track(f: Fight, siteId: string)
 	while fight == f do
 		local root = f.model and f.model.PrimaryPart
 		local at = if root then root.Position else f.home
@@ -106,14 +117,18 @@ local function track(f: Fight)
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if theirs and humanoid and humanoid.Health > 0 then
 				local p = theirs.Position
+				-- in the arena, or close to the boss wherever its chase has led (it follows a little past the edge)
 				local flat = Vector2.new(p.X - f.home.X, p.Z - f.home.Z).Magnitude
-				if flat <= C.ARENA_RADIUS and math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT and Frontier.allows(player, p) then
-					f.presence[player] = (f.presence[player] or 0) + 1
+				local inside = flat <= C.ARENA_RADIUS or (p - at).Magnitude <= C.ARENA_HEIGHT
+				if inside and math.abs(p.Y - at.Y) <= C.ARENA_HEIGHT and Frontier.allows(player, p) then
+					if not f.seen[player] then
+						Waystones.unlockId(player, siteId)
+					end
+					f.seen[player] = os.clock()
+					if f.stoodAt then
+						f.presence[player] = (f.presence[player] or 0) + 1
+					end
 				end
-			end
-			if not f.counted[player] and contributes(f, player, C.MIN_PRESENCE) then
-				f.counted[player] = true
-				f.contributors += 1
 			end
 		end
 		rescale(f)
@@ -122,7 +137,7 @@ local function track(f: Fight)
 end
 
 local function payOut(f: Fight, site: WorldLayout.Site, spec: Bosses.Mini, at: Vector3)
-	-- a fight shorter than twice MIN_PRESENCE asks for half its length (gathering counts), at least 5 s
+	-- a fight shorter than twice MIN_PRESENCE asks for half its length, at least 5 s
 	local length = os.clock() - (f.stoodAt or os.clock())
 	local minPresence = math.min(C.MIN_PRESENCE, math.max(5, length / 2))
 	local top = 0
@@ -155,14 +170,13 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 		home = Boss.ground(site.at),
 		presence = {},
 		damage = {},
-		counted = {},
-		contributors = 0,
+		seen = {},
 		scaled = 1,
 		base = spec.health,
 	}
 	fight = f
 	setState("Gathering", site, workspace:GetServerTimeNow() + gather)
-	task.spawn(track, f)
+	task.spawn(track, f, site.id)
 	task.wait(gather)
 	setState("Active", site, workspace:GetServerTimeNow())
 	local ok, defeated, at = pcall(
@@ -180,7 +194,10 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 	if not ok then
 		warn(`[WorldEvent] {site.id}: {defeated}`)
 	elseif defeated then
-		payOut(f, site, spec, at)
+		local paid, err: any = pcall(payOut, f, site, spec, at)
+		if not paid then
+			warn(`[WorldEvent] {site.id} pay-out: {err}`)
+		end
 	end
 	fight = nil
 	setState(if ok and defeated then "Won" else "Lost", site)
@@ -202,16 +219,14 @@ function WorldEvent.start()
 				task.spawn(run, site, STUDIO_GATHER, C.LIMIT)
 			end
 		end
-		local start = workspace:GetAttribute("CycleStart")
-		if type(start) == "number" and not running and #beacons > 0 then
+		if not running and #beacons > 0 then
 			local now = workspace:GetServerTimeNow()
-			local elapsed = now - start
-			local cycle = math.floor(elapsed / WorldClock.CYCLE)
-			local t = elapsed % WorldClock.CYCLE
+			local cycle = math.floor(now / WorldClock.CYCLE)
+			local t = now % WorldClock.CYCLE
 			-- start inside the gathering window only, so a server that boots mid-fight waits for the next cycle
 			if cycle ~= lastCycle and C.phase(t) == "Gathering" then
 				lastCycle = cycle
-				local site = siteById(C.siteFor(math.floor(now / WorldClock.CYCLE), beaconIds)) :: WorldLayout.Site
+				local site = siteById(C.siteFor(cycle, beaconIds)) :: WorldLayout.Site
 				task.spawn(run, site, C.START + C.GATHER - t, C.LIMIT)
 			end
 		end
