@@ -14,11 +14,13 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local CombatHud = require(script.Parent.CombatHud)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+local WeaponFx = require(script.Parent.Parent.WeaponFx)
 
 local FistStyle = require(script.FistStyle)
 
@@ -193,7 +195,16 @@ local function makeTrails(key: Instance, char: Model, name: string): Trails?
 	return trailPair(handle, base, tipIn, tip, 1)
 end
 
+-- The recipe-tree look (Shared.WeaponStyles id) of what a character fights with, or nil for a plain weapon.
+local function styleOf(char: Model): string?
+	local key = Weapons.held(char)
+	local id = key and key:GetAttribute("Style")
+	return if type(id) == "string" and WeaponStyles.DATA[id] then id else nil
+end
+
 local function setTrails(s: CharState, on: boolean)
+	local id = s.key and s.key:GetAttribute("Style")
+	on = on and not (type(id) == "string" and WeaponFx.ready(id)) -- its slashes are painted instead
 	if s.trails and on ~= s.trailOn then
 		for _, t in s.trails do
 			t.Enabled = on
@@ -442,6 +453,18 @@ local function startClip(char: Model, name: string, step: number)
 		s.t = 0
 	end
 	s.freeze = 0
+	local id = styleOf(char)
+	if id and data then
+		local tool = char:FindFirstChildOfClass("Tool")
+		local handle = tool and tool:FindFirstChild("Handle")
+		local tip = handle and handle:FindFirstChild("Tip")
+		local length = if tool
+				and tip
+				and tip:IsA("Attachment")
+			then (tool.Grip:Inverse() * tip.Position).Magnitude
+			else 2
+		WeaponFx.swing(char, id, step, isHeavy(data, step), if bare then nil else s.clip, length, tierScale())
+	end
 	local root = rootOf(char)
 	local sfx = SFX[FAMILY[name] or "blade"]
 	if root and data then
@@ -477,6 +500,11 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	local at = center - away * 0.9 + Vector3.new(0, 0.4, 0)
 	local heavy = isHeavy(data, step)
 	local scale = tierScale()
+	local id = styleOf(attacker)
+	local painted = id ~= nil and WeaponFx.ready(id)
+	if id and painted then
+		WeaponFx.hit(attacker, id, at, heavy, scale)
+	end
 	Kit.burst(
 		SPARKS,
 		CFrame.lookAt(at, at + away) * CFrame.Angles(-math.pi / 2, 0, 0),
@@ -489,6 +517,8 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	Kit.play(if heavy then "heavy_hit" else sfx.hit, at)
 	if heavy then
 		Kit.play("chime", at)
+	end
+	if heavy and not painted then
 		local floor = Kit.ground(center)
 		Kit.shape("ring", {
 			cframe = CFrame.new(floor + Vector3.new(0, 0.15, 0)),
@@ -570,6 +600,10 @@ local function track(char: Model, key: Instance, name: string): CharState
 			s.guard = char:GetAttribute("Guard")
 			FistStyle.clear(char)
 		end
+	end
+	local id = key:GetAttribute("Style")
+	if type(id) == "string" then
+		WeaponFx.prepare(id)
 	end
 	local attack = char:GetAttribute("Attack")
 	if type(attack) == "string" and attack ~= s.attack then

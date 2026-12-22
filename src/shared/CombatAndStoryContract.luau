@@ -95,6 +95,7 @@ Contract.REMOTES = {
 	{ name = "Waystones.Unlocked", direction = "toClient", payload = { "string" } }, -- label
 	{ name = "World.Lightning", direction = "toAll", payload = { "Vector3" } },
 	{ name = "ZoneDiscovery.Entered", direction = "toClient", payload = { "string", "boolean" } }, -- id, first
+	{ name = "WeaponLab.Pick", direction = "toServer", payload = { "string" } }, -- weapon style id, "" puts it away (temporary test tool)
 } :: { Remote }
 
 -- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".

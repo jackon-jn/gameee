@@ -40,3 +40,9 @@
 /src/shared/BodyConfig.spec.luau @omivie
 /src/shared/StepSounds.luau @omivie
 /src/shared/StepSounds.spec.luau @omivie
+/src/client/WeaponFx/ @omivie
+/src/client/Systems/WeaponLab/ @omivie
+/src/server/Systems/WeaponLab/ @omivie
+/src/shared/SlashPath.luau @omivie
+/src/shared/SlashPath.spec.luau @omivie
+/src/shared/WeaponStyles.luau @omivie

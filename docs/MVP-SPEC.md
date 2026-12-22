@@ -651,6 +651,13 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Tiers (`TIERS`): small trauma 0.15 and no hit-stop; medium 0.35 and 0.05 s; large 0.8 and 0.12 s. `SCALE` (0..1) multiplies every shake, so a future "reduce shake" setting only sets it.
 - Called from: TrainingYard (medium, when a dummy loses health and the local character is within `HIT_RADIUS`), RoamingBoss (golem stomp shake plus `Rumble`; medium on golem or `MiniBoss` health drops near the local player; large at 0 health within `BOSS_DEATH_RADIUS`), Starfall impact and Forge Epic-or-better results (shake only). The Waystones ascent keeps its own cinematic shake. No new remotes: bosses are read from the replicated Humanoid health.
 
+### Weapon effects (client `WeaponFx`, looks in `src/shared/WeaponStyles.luau`, paths in `src/shared/SlashPath.luau`)
+
+- A weapon with the attribute `Style` (on the Tool, or on the character for bare hands) paints its slashes and hits as light sheets: an `EditableMesh` moved each frame, with drawn colour and glow maps. No look means the plain trails and sparks as before.
+- Every slash narrows to a point at its tail. Strength follows the tier: 1-3 clean, 4-6, 7-9, and 10 the most (more strands, wider reach, flash and swirls).
+- Memory: only the last few looks stay loaded (`KEPT`). If the client cannot make editable meshes, `WeaponFx.ready` is false and the plain trails show. A published game needs "Allow Mesh / Image APIs" in Experience Settings, Security.
+- `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button lists the 23 weapons of the first recipe tree and fires `WeaponLab.Pick` (style id, "" puts it away). The weapon is a copy of the StarterPack Tool whose moves it borrows. Remove both halves and the remote before release.
+
 ## Overall fix (2026-12-17): respawn, omen, invites
 
 ### Respawn at the nearest waystone (server `Waystones`)
