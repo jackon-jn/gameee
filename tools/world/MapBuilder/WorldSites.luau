@@ -58,7 +58,9 @@ local PAD_BLEND = 50
 local CRAG = Color3.fromRGB(150, 126, 104) -- the roost crag: sandstone like its hills (Rock maps near-black on a tall face)
 local ROCK_TINT = Color3.fromRGB(196, 188, 176) -- kit rock: the place's Rock texture turns its grey near-black
 local PERCH_ROOT = 2.5 -- a standing player's root above its floor, less the boss root's above its own
-local SHOULDER = 3 -- the boss stops this far off a wall (Boss.luau SHOULDER)
+local STANDOFF = 4.5 -- the boss's body stops BODY (4) off a wall it cannot climb (Boss.luau), plus half a stud
+local FOOT_R = 6.5 -- an updraft's gold circle reaches this far from its centre
+local FOOT_LIFT = 0.1 -- the circle's seat over the highest ground under its rim
 local SHELL = 20 -- terrain is a shell this deep under the surface (WorldTerrain DEPTH): a cut refills it
 
 return function(Kit: any, only: string?): string
@@ -238,13 +240,27 @@ return function(Kit: any, only: string?): string
 		end
 		-- a column of rising air (the Playground system lifts a player inside it), up to a reward on high
 		-- (its foot marked by a gold rune circle on the ground)
+		-- (the column reaches down to the lowest ground under its foot, so a player walks in from any side)
 		local function updraft(o: CFrame, height: number)
-			anchor("Updraft", o, V3(14, height, 14), "Updraft")
 			local foot = (f * o).Position
+			local low, seat = ground(foot), ground(foot)
+			for k = 1, 8 do
+				local t = k * math.pi / 4
+				local g = ground(foot + V3(math.cos(t), 0, math.sin(t)) * FOOT_R)
+				low, seat = math.min(low, g), math.max(seat, g)
+			end
+			local top = o.Y + height / 2
+			local bottom = math.min(o.Y - height / 2, low - 2 - cy)
+			anchor(
+				"Updraft",
+				CFrame.new(o.X, (top + bottom) / 2, o.Z) * o.Rotation,
+				V3(14, top - bottom, 14),
+				"Updraft"
+			)
 			HK.place(
 				"HubQueueCircleGold",
 				m,
-				CFrame.new(foot.X, ground(foot) + 1.6, foot.Z), -- the terrain renders about 1.5 over its collision here
+				CFrame.new(foot.X, seat + FOOT_LIFT, foot.Z),
 				Vector3.one * 0.9,
 				"UpdraftFoot"
 			)
@@ -498,7 +514,7 @@ return function(Kit: any, only: string?): string
 					piece(`Gill{i}`, CFrame.new(s[1], s[3] - 1.5, s[2]), V3(1.5, s[4] * 0.8, s[4] * 0.8), "Wood")
 				gill.Shape = Enum.PartType.Cylinder
 				gill.CFrame = f * CFrame.new(s[1], s[3] - 1.5, s[2]) * CFrame.Angles(0, 0, math.rad(90))
-				Kit.tag(gill, "NightGlow", { GlowColor = Color3.fromRGB(190, 140, 80) }) -- a dim lantern glow by night
+				Kit.tag(gill, "NightGlow", { GlowColor = Glow.LANTERN_GILL }) -- a dim lantern glow by night
 				for k = 1, 3 do -- pale spots flat on the cap's top
 					local a, r = i * 2.1 + k * 2.2, s[4] * (0.12 + k * 0.08)
 					local spot = s[4] * 0.22
@@ -517,7 +533,17 @@ return function(Kit: any, only: string?): string
 			-- a ring of standing stones round a hunters' fire, a barrow mound with its door, and tents
 			for i = 0, 11 do
 				local a = i / 12 * math.pi * 2
-				block(`Stone{i}`, math.cos(a) * 44, math.sin(a) * 44, V3(6, 20, 4), 18 + (i % 3) * 5, "DarkStone", a)
+				if i ~= 3 then -- the ring opens before the mound's door
+					block(
+						`Stone{i}`,
+						math.cos(a) * 44,
+						math.sin(a) * 44,
+						V3(6, 20, 4),
+						18 + (i % 3) * 5,
+						"DarkStone",
+						a
+					)
+				end
 			end
 			brazier("Beacon", 6, 6, 3, 6) -- off the centre, so the boss waits on the ground, not on the fire
 			-- the mound stands over every boss's swipe height, so a player on it is out of the fight, never a free perch
@@ -574,7 +600,7 @@ return function(Kit: any, only: string?): string
 						local h = 40 + math.sin(i / 9 * math.pi) * 24
 						piece(
 							`Rib{i}{side}`,
-							CFrame.new(side * 14, h / 2, z) * CFrame.Angles(0, 0, -side * 0.42),
+							CFrame.new(side * 14, h / 2, z) * CFrame.Angles(0, 0, side * 0.42), -- leaning in over the spine: a cage
 							V3(3, h, 3),
 							"Marble"
 						)
@@ -666,6 +692,27 @@ return function(Kit: any, only: string?): string
 		local biome = H.biome(c.X, c.Z)
 		local rMin = if site.beacon then math.max(site.half * 0.55, REACH + 8) else site.half * 0.55
 		local rMax = site.half * 1.1
+		local spec = if site.beacon then Bosses.MINI[C.BOSS[site.id]] else nil
+		-- a collidable top in a beacon's reach the boss cannot step onto, low enough that it still targets a player
+		-- there (the boss may stand a stride up), and wider than its swipe lands from its standoff, is a free perch.
+		-- Each part is judged alone: two parts joined into one wide top are not.
+		local function perch(p: BasePart): boolean
+			if not spec or not p.CanCollide then
+				return false
+			end
+			local cf, size = p.CFrame, p.Size
+			local ext = (
+				(cf.RightVector * size.X):Abs()
+				+ (cf.UpVector * size.Y):Abs()
+				+ (cf.LookVector * size.Z):Abs()
+			) / 2
+			local top = p.Position.Y + ext.Y - cy
+			local flat = Vector2.new(p.Position.X - c.X, p.Position.Z - c.Z).Magnitude
+			return flat - math.max(ext.X, ext.Z) <= REACH
+				and top > C.STEP_UP
+				and top + PERCH_ROOT <= spec.height + C.STEP_UP
+				and math.min(ext.X, ext.Z) + STANDOFF > spec.swipeRadius
+		end
 		local rng = Random.new(SEED + math.floor(c.X) * 7 + math.floor(c.Z))
 		local overlap = OverlapParams.new()
 		overlap.RespectCanCollide = true
@@ -721,6 +768,14 @@ return function(Kit: any, only: string?): string
 						end
 					end
 				end
+				local blocked = false
+				for _, part in model:GetDescendants() do
+					blocked = blocked or (part:IsA("BasePart") and perch(part))
+				end
+				if blocked then -- a rock the boss would have to walk round, with room on top: no free perch
+					model:Destroy()
+					continue
+				end
 				if how == "tree" then -- kit trees do not collide: an invisible trunk does
 					local base = name:gsub("^Biome", ""):gsub("Sm$", "")
 					local w = (TRUNK[base] or 5) * s * (if name:sub(-2) == "Sm" then 0.6 else 1)
@@ -739,33 +794,14 @@ return function(Kit: any, only: string?): string
 		if ferns then
 			scatter({ "FernBush" }, dress.ferns, 0.8, 1.4, "fern")
 		end
-		-- a collidable top in a beacon's reach the boss cannot step onto, low enough that it still targets a player there,
-		-- with a spot further than its swipe from every side, is a free perch: refuse the build
-		if site.beacon then
-			local spec = Bosses.MINI[C.BOSS[site.id]]
-			local perches = {}
-			for _, p in m:GetDescendants() do
-				if p:IsA("BasePart") and p.CanCollide then
-					local cf, size = p.CFrame, p.Size
-					local ext = (
-						(cf.RightVector * size.X):Abs()
-						+ (cf.UpVector * size.Y):Abs()
-						+ (cf.LookVector * size.Z):Abs()
-					) / 2
-					local top = p.Position.Y + ext.Y - cy
-					local flat = Vector2.new(p.Position.X - c.X, p.Position.Z - c.Z).Magnitude
-					if
-						flat - math.max(ext.X, ext.Z) <= REACH
-						and top > C.STEP_UP
-						and top + PERCH_ROOT <= spec.height
-						and math.min(ext.X, ext.Z) + SHOULDER > spec.swipeRange
-					then
-						table.insert(perches, `{p.Name} (top {math.floor(top)})`)
-					end
-				end
+		-- refuse a free perch (judged after the site is built, so a refused site is still in the place to inspect)
+		local perches = {}
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") and perch(p) then
+				table.insert(perches, `{p.Name} (top {math.floor(p.Position.Y + p.Size.Y / 2 - cy)})`)
 			end
-			assert(#perches == 0, `{site.id}: free perches in the boss's reach: {table.concat(perches, ", ")}`)
 		end
+		assert(#perches == 0, `{site.id}: free perches in the boss's reach: {table.concat(perches, ", ")}`)
 		return `{site.id} ({kind}, {biome}) moved {moved}, dressed with {placed} props`
 	end
 

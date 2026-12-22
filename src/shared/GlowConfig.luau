@@ -19,6 +19,7 @@ GlowConfig.FLAME = c(255, 150, 64) -- brazier, campfire and hearth flames (alway
 -- the flame's Neon core sits half-transparent and small inside its bowl, so the Fire and embers carry the flame
 GlowConfig.FLAME_CORE = { transparency = 0.45, maxSize = 2 }
 GlowConfig.SPIRIT_FLORA = c(78, 160, 138) -- spirit-lantern flora: a dim teal glow, not mint neon
+GlowConfig.LANTERN_GILL = c(190, 140, 80) -- the gills under the Lantern Caps' giant mushrooms, by night: dim amber
 GlowConfig.FAIRY_PETAL = c(92, 150, 176) -- fairy-ring petals
 GlowConfig.RIFT_CRYSTAL = c(104, 90, 150) -- the eastern rift silhouette, a teaser in the mist
 

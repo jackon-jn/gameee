@@ -54,7 +54,8 @@ local WorldEvent = {}
 
 -- Damage a player dealt to the event boss (a model whose WorldEvent attribute is true). Combat calls this
 -- (contract in docs/MVP-SPEC.md, owner omivie); until it does, every contributor gets the floor share. Only a player
--- in the boss's reach now (seen in the last PRESENT_FOR seconds) is credited, so a perch or a long shot earns nothing.
+-- seen in the boss's reach in the last PRESENT_FOR seconds is credited: one who never stood in reach earns nothing,
+-- and one who steps out keeps earning for at most that long.
 function WorldEvent.credit(player: Player, amount: number)
 	local seen = if fight then fight.seen[player] else nil
 	if fight and seen and os.clock() - seen <= PRESENT_FOR and amount > 0 and amount < math.huge then
