@@ -3,6 +3,7 @@
 -- Fire here is drawn: a white heart, an orange body, a deep red edge, and soft smoke after it. Nothing roars.
 local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
 local Paint = require(script.Parent.Parent.Paint)
+local Creatures = require(script.Parent.Parent.Creatures)
 
 type Fx = Paint.Fx
 
@@ -84,16 +85,6 @@ local function sun(fx: Fx, size: number)
 	fx:flat("glow", { on = fx.part, face = true, size = size * 7, glow = 1.6, alpha = 0.4, color = fx.c.main })
 	fx:stream("blaze", { rate = 26, scale = size * 0.7, speed = { 0, 3 }, life = { 0.25, 0.5 } })
 	fx:stream("soot", { rate = 9, scale = size * 0.6, speed = { 0, 2 }, life = { 0.5, 0.9 } })
-end
-
-local function trailOf(fx: Fx, size: number, strip: string?)
-	local part, last = fx.part, fx.part.Position
-	fx:ribbon(function()
-		if part.Parent then
-			last = part.Position
-		end
-		return last
-	end, { time = math.min(fx.time, 6), width = size * 1.7, life = 0.3, strip = strip or "flame" })
 end
 
 -- Burning ground: real flames as tall as a person, a cracked glowing floor, embers, for as long as it burns.
@@ -574,6 +565,9 @@ Fire["Clinging Coal"] = {
 				return
 			end
 			local k = math.min(i / 11, 1)
+			if i % 3 == 0 then -- the fire climbs the body
+				coat(fx, fx.part, 4 + 1.3 * i, nil, nil, 2.6)
+			end
 			fx:flat("glow", {
 				on = fx.part,
 				face = true,
@@ -593,8 +587,9 @@ Fire["Clinging Coal"] = {
 			})
 			fx:card("burst", {
 				on = fx.part,
-				size = 4 + 6 * k,
-				time = 0.3,
+				size = 7 + 7 * k,
+				time = 0.36,
+				back = -2,
 				turn = math.random(360),
 				ink = if i % 2 == 0 then "fire" else "soot",
 			})
@@ -775,6 +770,19 @@ Fire["Swallowed Blaze"] = {
 		)
 		fx:card("wave", { on = on, size = 15, time = 0.45, from = 1.2, grow = -0.8, back = 1 })
 		fx:stream("mote", { on = on, rate = 60, area = 6, height = 5, inward = true, life = { 0.25, 0.4 } })
+		for i = 1, 5 do
+			fx:card("slash", {
+				on = on,
+				dir = (UP + round(i, 5, 0.5)).Unit,
+				size = 17 - i,
+				time = 0.42,
+				wait = 0.04 * i,
+				from = 1.3,
+				grow = -0.75,
+				turn = 72 * i,
+				spin = -420,
+			})
+		end
 		for i = 1, 4 do
 			fx:after((i - 1) * 0.1, function()
 				if fx.alive then
@@ -902,6 +910,8 @@ Fire["False Treasure"] = {
 
 -- 7 Lantern Hound --------------------------------------------------------------------------------------------------------------------------
 
+local hounds: { [Model]: Creatures.Creature } = setmetatable({}, { __mode = "k" }) :: any -- the one each caster has out
+
 Fire["Lantern Hound"] = {
 	cast = function(fx)
 		local at = Paint.ground(fx.at + fx.dir * 3)
@@ -910,31 +920,38 @@ Fire["Lantern Hound"] = {
 		fx:sound("summon", { volume = 0.6 })
 	end,
 	hound = function(fx)
-		-- A paper-thin hound with a lantern for a heart.
-		fx:figure(
-			"hound",
-			{ on = fx.part, face = true, size = 6.4, offset = UP * 1.3, color = fx.c.main, glow = 2.2, bob = 0.2 }
-		)
-		fx:flat(
-			"glow",
-			{ on = fx.part, offset = UP * 0.9, face = true, size = 2.2, color = GOLD, glow = 2.6, alpha = 0.2 }
-		)
-		coat(fx, fx.part, 7, nil, nil, 1)
-		fx:stream("blaze", { rate = 16, area = 0.9, height = 1.4, scale = 0.8, offset = CFrame.new(0, 0.8, 0) })
-		trailOf(fx, 1.3)
-		fx:light({ on = fx.part, range = 12 })
+		-- A guardian dog of cooled coal: flame for a mane, a gold lantern at its throat, fire under every paw.
+		local hound = Creatures.show(fx, "hound", 1.3)
+		hounds[fx.caster] = hound
+		hound.step = function(at)
+			fx:card("flame", { at = at, stand = true, size = 1.5, tall = 1.9, time = 0.4, fps = 22 })
+			fx:puff("ember", { at = at, amount = 2 })
+		end
+		fx:stream("blaze", { on = hound.core, rate = 9, area = 0.9, height = 1.2, scale = 0.55 })
+		fx:light({ on = hound.core, range = 14 })
 		fx:onEnd(function()
-			fx:puff("boom", { at = fx.part.Position, amount = 6 })
-			fx:puff("mote", { at = fx.part.Position, amount = 12, area = 1.4, color = GOLD })
-			fx:sound("vanish", { at = fx.part.Position, volume = 0.4 })
+			if hounds[fx.caster] == hound then
+				hounds[fx.caster] = nil
+			end
+			local at = hound.core.Position
+			inferno(fx, Paint.ground(at), 3, 7, 0.35)
+			fx:puff("boom", { at = at, amount = 6 })
+			fx:puff("mote", { at = at, amount = 12, area = 1.4, color = GOLD })
+			fx:sound("vanish", { at = at, volume = 0.4 })
 		end)
 	end,
 	eat = function(fx)
+		if hounds[fx.caster] then
+			hounds[fx.caster]:bite()
+		end
 		fx:gather({ at = fx.at + UP, radius = math.max(fx.radius, 4), time = 0.3, color = GOLD })
 		fx:puff("ember", { amount = 10 })
 		fx:sound("snap", { volume = 0.4, pitch = 0.8 })
 	end,
 	fed = function(fx)
+		if hounds[fx.caster] then
+			hounds[fx.caster]:cheer()
+		end
 		local from = Paint.where(fx.data.from) or fx.at
 		fx:ribbon(function(k)
 			local to = Paint.where(fx.target or fx.caster) or fx.at
@@ -964,8 +981,9 @@ Fire["Smother"] = {
 			alpha = { 1, 0.5, 0.2 },
 			thick = 0.2,
 		})
-		fx:card("wave", { at = Paint.ground(fx.at) + UP * 0.4, dir = UP, size = r * 2, time = 0.6, ink = "soot" })
-		fx:card("burst", { at = hand, size = 6, time = 0.3, ink = "ash" })
+		fx:card("wave", { at = Paint.ground(fx.at) + UP * 0.4, dir = UP, size = r * 2, time = 0.6, ink = "ash" })
+		fx:card("burst", { at = hand, size = 10, time = 0.35 })
+		fx:card("burst", { at = hand, size = 13, time = 0.45, ink = "ash", back = 2 })
 		fx:sound("clap", { volume = 0.7 })
 	end,
 	snuff = function(fx)
@@ -979,14 +997,14 @@ Fire["Smother"] = {
 		local r = fx.radius
 		local floor = Paint.ground(fx.at)
 		fx:puff("cloud", { at = floor + UP, amount = 24, area = r * 0.8, scale = 2, color = SILVER })
-		for i = 1, 9 do
-			local out = round(i, 9, r * (0.35 + 0.5 * math.random()))
+		for i = 1, 14 do
+			local out = round(i, 14, r * (0.45 + 0.45 * math.random()))
 			fx:card("smoke", {
-				at = floor + out + UP * 3,
-				ink = if i % 3 == 0 then "ash" else "soot",
-				size = r * 0.9,
-				time = 1.8,
-				move = out * 0.35 + UP * 3,
+				at = floor + out + UP * 1.5,
+				ink = "ash",
+				size = r * (0.3 + 0.2 * math.random()),
+				time = 1.5 + 0.8 * math.random(),
+				move = out * 0.35 + UP * 4,
 				wait = 0.03 * i,
 				turn = math.random(360),
 				spin = 20,
@@ -1471,11 +1489,12 @@ Fire["Kiln of the Sky"] = {
 local function ironRing(fx: Fx, at: Vector3, power: number)
 	local floor = Paint.ground(at)
 	fx:puff("glow", { at = at, amount = 1, scale = 1.8 * power, color = WHITE })
-	fx:card("burst", { at = at, size = 9 * power, time = 0.4, back = 1, glow = 1.6 })
-	fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = 17 * power, time = 0.38 })
-	fx:crater({ at = floor, radius = 4.5 * power, amount = 9, time = 2.4 })
-	for i = 1, 6 do
-		flame(fx, floor + round(i, 6, 4 * power), 3 + 2 * power * math.random(), 0.7, 0.08)
+	fx:card("burst", { at = at, size = 16 * power, time = 0.45, back = 1, glow = 1.6 })
+	fx:card("wave", { at = floor + UP * 0.35, dir = UP, size = 21 * power, time = 0.42 })
+	fx:crater({ at = floor, radius = 4.5 * power, amount = 10, time = 1.2, slabs = false })
+	petals(fx, floor, 2.5 * power, 9, 7 * power)
+	for i = 1, 8 do
+		flame(fx, floor + round(i, 8, 4.5 * power), 4 + 3 * power * math.random(), 0.8 + 0.5 * math.random(), 0.08)
 	end
 	fx:flat("impactInk", {
 		at = at,

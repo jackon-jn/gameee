@@ -13,6 +13,7 @@ local Kit = require(script.Parent.FireballFx.Kit)
 
 local Body = require(script.Body)
 local Fade = require(script.Fade)
+local Creatures = require(script.Creatures)
 local Default = require(script.Default)
 local Paint = require(script.Paint)
 local SoundBank = require(script.SoundBank)
@@ -342,6 +343,7 @@ function AbilityFx.start()
 	for role, variants in SoundBank do
 		Kit.SOUNDS[role] = variants :: any
 	end
+	task.spawn(Creatures.start) -- first: a mesh needs more of the memory budget at once than any picture
 	Paint.start()
 	Body.start()
 	Fade.start()
