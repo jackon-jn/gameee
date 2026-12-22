@@ -28,10 +28,9 @@ Config.ENTER = 4 -- studs under the surface until the water's look is full
 Config.EASE = 0.35 -- seconds the look takes to come and go
 Config.GAUGE_FROM = 3 -- studs: the gauge shows while the player's root is deeper than this
 Config.NIGHT_DIM = 0.6 -- how much darker the lit water is at midnight
-Config.DAYLIGHT = { full = 40, none = 220 } -- depths between which the hour of day stops mattering
 
 -- The lantern (issue #86) sets this boolean attribute on the Player; true thins the dark water in front of the eye.
-Config.LANTERN_ATTRIBUTE = "LanternOn"
+Config.LANTERN_ATTRIBUTE = "IsLightOn"
 Config.LANTERN = { from = 30, full = 120, density = 0.7, lift = rgb(34, 32, 26) }
 
 -- Teal shallows, then navy, then almost no light. Looks between two rows are blended.
@@ -141,13 +140,15 @@ function Config.at(depth: number, night: number, lantern: boolean?): Look
 			break
 		end
 	end
-	local lit = 1 - math.clamp((depth - Config.DAYLIGHT.full) / (Config.DAYLIGHT.none - Config.DAYLIGHT.full), 0, 1)
-	local dim = 1 - math.clamp(night, 0, 1) * Config.NIGHT_DIM * lit
-	local black = Color3.new()
+	-- night dims the water down to the abyss's own light and no further, so going deeper never gets lighter
+	local dim = 1 - math.clamp(night, 0, 1) * Config.NIGHT_DIM
+	local least = keys[#keys].look :: any
 	for _, key in { "ambient", "outdoor", "color", "decay" } do
-		(look :: any)[key] = black:Lerp((look :: any)[key], dim)
+		local now: Color3, low: Color3 = (look :: any)[key], least[key];
+		(look :: any)[key] =
+			Color3.new(math.max(now.R * dim, low.R), math.max(now.G * dim, low.G), math.max(now.B * dim, low.B))
 	end
-	look.brightness *= dim
+	look.brightness = math.max(look.brightness * dim, least.brightness)
 	look.rays *= dim
 	if lantern then
 		local L = Config.LANTERN

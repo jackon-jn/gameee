@@ -828,5 +828,5 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 - Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
 - The deepest floor allowed is 280 studs under the surface (world y -288): below y -300 the map, the safe zone and the fog count a player as underground.
 - Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
-- Lantern (#86 builds it): the boolean attribute `LanternOn` on the **Player**, set by the server. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
+- Lantern (#86 builds it): the boolean attribute `IsLightOn` on the **Player**, set only by the server and false again on respawn. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
 - No remotes, no saved data.
