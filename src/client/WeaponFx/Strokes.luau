@@ -163,8 +163,8 @@ local function play(id: string, kind: Sheets.Kind, delay: number, life: number, 
 	end
 end
 
-local EYES_REACH = 18 -- in first person, strokes this near the eyes are drawn thin
-local EYES_SHOWN = 0.4
+local EYES_REACH = 20 -- in first person, strokes this near the eyes are drawn thin, the nearest almost clear
+local EYES_LEAST = 0.12
 
 RunService.PreRender:Connect(function()
 	local now = os.clock()
@@ -179,8 +179,9 @@ RunService.PreRender:Connect(function()
 		elseif t >= 0 then
 			-- 0 would drop the texture's soft edge
 			local faded = math.max(p.step(p.sheet, t / p.life, t) or 0, 0.02)
-			if eyes and (p.sheet.part.Position - eyes).Magnitude < EYES_REACH then
-				faded = 1 - (1 - faded) * EYES_SHOWN
+			local near = if eyes then (p.sheet.part.Position - eyes).Magnitude / EYES_REACH else 1
+			if near < 1 then
+				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.6, EYES_LEAST)
 			end
 			p.sheet.part.Transparency = faded
 		end
