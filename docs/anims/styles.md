@@ -5,7 +5,7 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 ## Rules
 
 - Click only: no skill buttons. Passives work on every hit; the weapon's power goes off by itself after a set number of hits (`Shared.WeaponPowers`).
-- Combos grow in steps. Tiers 1-3: short and plain. Tiers 4-6: a spin or a leap. Tiers 7-9: longer. Tier 10: moves of its own (`storm`, `eclipse`, `skyfall`).
+- Combos grow in steps. Tiers 1-3: short and plain. Tiers 4-6: a spin or a leap. Tiers 7-9: longer. Tier 10: moves of its own (`storm`, `eclipse`, `skyfall`, `sunder`, `beheading`).
 - The swing is the myth. Every slash is painted with its weapon's creature or sign (`WeaponFx/Skins.luau`), and the last blow of a combo finishes it: a dive, a bite, a swarm, a ring or a quake (`last` in the same table). No picture appears apart from a blow. Never plain shapes.
 - Every slash ends in a point. The enemy stays visible: upright slashes are at most 8 studs in radius, others 10, and none opens behind the wielder.
 - The screen flash belongs to the tier 10 finisher only.
@@ -51,15 +51,17 @@ A blow's step forward stops at weapon range from what is in front (`roomAhead` i
 
 The model is plain on purpose. The show is light around the weapon only, never the player: a glowing skin, stars, dust and two ribbons that spiral the blade, with colours that shift between gold, rose, violet and blue (`legend` in `Combat/Look.luau`).
 
-Each legendary is summoned in full the first time it is equipped (about 1.5 s) and quickly on every later draw (about 0.4 s). Samjogo flies in as the sun crow. For Pangu, an egg of light threads closes round the axe and cracks into sky and ground.
+Each legendary is summoned in full the first time it is equipped (about 1.5 s) and quickly on every later draw (about 0.4 s). Samjogo flies in as the sun crow. For Pangu, an egg of light threads closes round the axe and cracks into sky and ground. Dojigiri is drawn slowly before the eyes in falling maple leaves, then cuts once.
 
 Samjogo's power, Dawnbreaker, is staged like an anime finishing blow: the world goes grey, cuts hang in the air, one frame of black and white, then they all break at once (`WeaponFx/Cinema.luau`). Only the player who strikes sees the camera work, and it is off with reduced motion.
 
 Pangu's power splits heaven from earth: two halves of a starry sky swing up and the ground opens under them. Its voice is air and earth, with no metal, fire or wings.
 
+Dojigiri's power is one cut: silence, a thin line across the field, then the world slides apart along it and the demon king's head bites down.
+
 ## Weapons
 
-Two recipe trees, 33 weapons. The first ends in Samjogo, the second in Pangu.
+Three recipe trees, 43 weapons. The first ends in Samjogo, the second in Pangu, the third in Dojigiri.
 
 | Weapon | Type | Tier | Combo | Passives | Power (every N hits) | Myth in the attack |
 |---|---|---|---|---|---|---|
@@ -96,6 +98,16 @@ Two recipe trees, 33 weapons. The first ends in Samjogo, the second in Pangu.
 | Gae Bulg (`gae`) | Spear | 8 | jab, whirl, peck, jab, whirl, impale | Barbed Wound, Last Barb | Thirty Barbs (9, pull) | The barbs that open inside the wound |
 | Gram, the Reforged (`gram`) | Greatsword | 9 | heave, cleave, crush, tide, heave, moonfall | Dragon-Blood Skin, Fafnir's Heart, Twice Forged | Dragon Furrow (8, wave) | The dragon Fafnir |
 | Pangu, Splitter of Heaven and Earth (`pangu`) | Axe | 10 | hew, hewBack, reel, split, sunder | Weight of Earth, Rising Sky, First Light | Heaven and Earth Part (10, cuts) | Stars above, mountains below, one seam between |
+| Dyrnwyn (`dyrnwyn`) | Sword | 1 | level, back, over | Worthy Hand | Hilt to Point (8, wave) | The blade that burns from hilt to point in a worthy hand |
+| Stymphalian Bow (`stymph`) | Bow | 2 | shot, quick, twin | Bronze Feather | Birds of the Lake (7, rain) | The bronze-feathered birds of the lake |
+| Serket's Stings (`serket`) | Daggers | 3 | lowLeft, right, scissor, pounce | Tail Sting | Breath Withheld (10, ring) | The scorpion: pincers first, then the tail |
+| Yuki-onna's Breath (`yuki`) | Katana | 3 | draw, swallow, men | Cold Breath | One Breath (7, wave) | The snow woman's one cold breath |
+| Vasilisa's Lantern (`vasilisa`) | Staff | 4 | arc, bolt, volley, arcBack, bloom | Burning Eyes | Fence of Skulls (8, chain) | The burning skulls of the witch's fence |
+| Lady Midday (`noon`) | Scythe | 5 | reapBack, reap, hook, reapBack, harvest | Highest Sun, Heatstroke | Wrong Answer (8, ring) | The wheat field at the hour of noon |
+| Sedna's Harpoon (`sedna`) | Spear | 6 | peck, jab, whirl, peck, impale | Drowning Cold, Seal Skin | Keeper of the Deep (8, pull) | The whale that keeps the deep |
+| Tablet of Destinies (`destinies`) | Book | 7 | wave, point, point, lift, wave, prophecy | Written Down, Last Line | So It Is Written (8, rain) | The first written signs, pressed into clay |
+| The Hundred-Handed (`hundred`) | Gauntlets | 9 | straight, hookRight, jab, hookLeft, barrage, upper, barrage, quake | Another Hand, Three Brothers, Fifty Heads | Three Hundred Rocks (12, ring) | Three brothers with a hundred arms each |
+| Dojigiri, Oni-Cutter (`doji`) | Katana | 10 | draw, swallow, twin, whirlwind, beheading | Beheader, Demon Blood, Clean Cut | The Head Bites Back (10, cuts) | Maple leaves, one cut, and the demon's head that bites back |
 
 Numbers are in `Shared.WeaponPowers`; every row above comes from the two data tables.
 

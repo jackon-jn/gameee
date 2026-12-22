@@ -48,6 +48,16 @@ Skins.OF = {
 	gae = { skin = "barbs", follow = true, wide = 0.55, last = "ring" },
 	gram = { skin = "dragon", follow = true, wide = 0.66, last = "bite" }, -- Fafnir
 	pangu = { skin = "heaven", wide = 0.7, bright = true, last = "quake" }, -- stars above, mountains below, one seam
+	dyrnwyn = { skin = "hearth", wide = 0.56, last = "ring" }, -- fire from the hilt to the point
+	stymph = { skin = "quills", wide = 0.6, last = "dive" }, -- the bronze birds of the lake
+	serket = { skin = "scorpion", follow = true, wide = 0.72, last = "bite" },
+	yuki = { skin = "frost", wide = 0.6, last = "ring" }, -- the snow woman's breath
+	vasilisa = { skin = "skulls", follow = true, wide = 0.55, last = "swarm" },
+	noon = { skin = "wheat", wide = 0.62, last = "ring" }, -- the field at noon
+	sedna = { skin = "deep", follow = true, wide = 0.62, last = "dive" }, -- whales, and their tails
+	destinies = { skin = "signs", wide = 0.55, last = "ring" }, -- what is written on the tablet
+	hundred = { skin = "fists", follow = true, wide = 0.66, last = "quake" },
+	doji = { skin = "maple", wide = 0.6, bright = true, last = "bite" }, -- the leaves of Mount Oe, and the demon's head
 } :: { [string]: Skin }
 
 local WIDTH, HEIGHT = 768, 192
@@ -971,6 +981,395 @@ function DRAW.heaven(brush)
 	end
 	brush({ -3.98, 0.04 }, { 0, 0.2 }, { 3.98, 0.04 }, 0.16, 0, 0, 0.25, 0.6) -- first light
 	brush({ -3.8, 0.7 }, { 0.2, 1.12 }, { 3.9, 0.66 }, 0.05, 0, 0.2, 0.3, 0.6)
+end
+
+-- Dyrnwyn takes fire: thin tongues that all run from the hilt up to the point, two of them wound around each other.
+function DRAW.hearth(brush)
+	for i = 0, 17 do
+		local t = i / 17
+		local x = 3.1 - t * 6
+		local long = (0.55 + 0.5 * (i * 0.618 % 1)) * (0.7 + 0.5 * sin(t * 3))
+		local bend = if i % 2 == 0 then 0.28 else -0.12
+		brush(
+			{ x + 0.4, 0.5 },
+			{ x - 0.2, 0.55 - long * 0.5 + bend },
+			{ x - 1.15, 0.35 - long },
+			0.13,
+			0.05,
+			0.9,
+			0.7,
+			0.2
+		)
+	end
+	for side = -1, 1, 2 do -- the two flames that climb the blade
+		for i = 0, 7 do
+			local x = -3.4 + i * 0.85
+			local y = 0.42 + 0.05 * i * 0.3
+			brush(
+				{ x, y },
+				{ x + 0.43, y + side * (if i % 2 == 0 then 0.42 else -0.42) },
+				{ x + 0.85, y },
+				0.05,
+				0,
+				0,
+				0.3,
+				0.4
+			)
+		end
+	end
+	brush({ -3.95, 0.5 }, { 0.3, 1.1 }, { 3.98, 0.5 }, 0.12, 0, 0, 0.35, 0.6)
+end
+
+-- The bronze birds shoot their feathers: every feather is an arrow of its own.
+function DRAW.quills(brush)
+	for i = 0, 11 do
+		local row = i % 3
+		local x = 3.7 - (i // 3) * 1.95 - row * 0.62
+		local y = 0.55 - row * 0.52 + (i * 0.618 % 1) * 0.1
+		local long = 2.1 - row * 0.15
+		local function at(t: number, up: number): { number }
+			return { x - long * t, y + up }
+		end
+		brush(at(1, -0.06), at(0.5, 0.05), at(0.08, 0), 0.34, 0.95, 0.55, 0.6, 0.35) -- the vane
+		for j = 0, 6 do -- its barbs, swept back
+			local t = 0.2 + j * 0.115
+			local open = 0.24 * math.sin(math.pi * (0.25 + j * 0.1))
+			brush(at(t, 0), at(t + 0.06, open * 0.7), at(t + 0.17, open), 0.075, 0.25, 0.7, 0.6, 0.2)
+			brush(at(t, 0), at(t + 0.06, -open * 0.7), at(t + 0.17, -open), 0.075, 0.5, 0.9, 0.6, 0.2)
+		end
+		brush(at(1.1, -0.06), at(0.5, 0.05), at(-0.04, 0), 0.045, 0, 0, 0.4, 0.4) -- the shaft
+		brush(at(0.16, 0), at(0.06, 0.04), at(-0.08, 0), 0.12, 0.05, 0, 0.8, 0.1) -- its bronze point
+	end
+	brush({ -3.9, 0.72 }, { 0.3, 1.12 }, { 3.9, 0.78 }, 0.06, 0, 0.1, 0.3, 0.6)
+end
+
+-- Serket's scorpion runs after the blade: two open pincers in front, the jointed tail arched over its back.
+function DRAW.scorpion(brush)
+	for i = 0, 4 do -- legs
+		for side = -1, 1, 2 do
+			local x = 1.55 - i * 0.42
+			brush(
+				{ x, -0.1 },
+				{ x - 0.05, -0.1 + side * 0.55 },
+				{ x - 0.55, -0.12 + side * 0.72 },
+				0.05,
+				0.4,
+				0.8,
+				0.4,
+				0.3
+			)
+		end
+	end
+	brush({ -0.6, -0.12 }, { 0.8, 0 }, { 2.15, -0.1 }, 0.32, 0.8, 0.55, 0.5, 0.8) -- body
+	for i = 0, 6 do
+		local x = -0.3 + i * 0.36
+		brush({ x, 0.18 }, { x + 0.12, -0.1 }, { x, -0.38 }, 0.035, 0.05, 0.25)
+	end
+	for side = -1, 1, 2 do -- pincers
+		local y = -0.1
+		brush({ 1.9, y + side * 0.12 }, { 2.4, y + side * 0.62 }, { 2.85, y + side * 0.42 }, 0.12, 0.5, 0.35, 0.5, 0.6)
+		brush(
+			{ 2.75, y + side * 0.46 },
+			{ 3.35, y + side * 0.78 },
+			{ 3.95, y + side * 0.16 },
+			0.17,
+			0.3,
+			0.02,
+			0.8,
+			0.2
+		)
+		brush({ 2.8, y + side * 0.32 }, { 3.25, y + side * 0.2 }, { 3.72, y + side * 0.06 }, 0.1, 0.4, 0.05, 0.8, 0.2)
+	end
+	local last = { -0.6, -0.1 }
+	for i = 1, 8 do -- the tail: back, up and forward again
+		local a = rad(200 - i * 21)
+		local at = { -1.5 + cos(a) * 1.9 + 1.2, 0.02 + sin(a) * 0.72 }
+		brush(last, { (last[1] + at[1]) / 2, (last[2] + at[2]) / 2 + 0.05 }, at, 0.17 - i * 0.008, 0.65, 0.4, 0.9, 0.7)
+		brush({ at[1] - 0.06, at[2] + 0.12 }, { at[1], at[2] }, { at[1] - 0.02, at[2] - 0.12 }, 0.03, 0, 0.15)
+		last = at
+	end
+	brush(last, { last[1] + 0.6, last[2] + 0.24 }, { last[1] + 0.95, last[2] - 0.32 }, 0.14, 0.1, 0, 0.9, 0.15) -- sting
+	for i = 0, 6 do -- venom left behind
+		local x = -1.4 - i * 0.36
+		brush(
+			{ x, -0.25 + (i % 3) * 0.22 },
+			{ x - 0.4, -0.2 + (i % 3) * 0.2 },
+			{ x - 1, -0.3 + (i % 3) * 0.24 },
+			0.06,
+			0.3,
+			0.9
+		)
+	end
+end
+
+-- The snow woman breathes: frost grows in ferns behind the blade, with flakes caught in it.
+function DRAW.frost(brush)
+	for i = 0, 11 do -- ferns of ice
+		local t = i / 11
+		local root = { 3.4 - t * 6.2, 0.7 }
+		local long = 0.95 + 0.5 * (i * 0.618 % 1)
+		local tip = { root[1] - 0.95, root[2] - long }
+		brush(root, { root[1] - 0.25, root[2] - long * 0.55 }, tip, 0.045, 0, 0.5, 0.4, 0.2)
+		for j = 1, 5 do
+			local q = j / 6
+			local x, y = root[1] - 0.95 * q * q - 0.1 * q, root[2] - long * q
+			local arm = 0.34 * (1 - q * 0.7)
+			brush({ x, y }, { x - arm * 0.6, y }, { x - arm, y + arm * 0.12 }, 0.028, 0.15, 0.7)
+			brush({ x, y }, { x + arm * 0.15, y - arm * 0.5 }, { x - arm * 0.05, y - arm }, 0.028, 0.15, 0.7)
+		end
+	end
+	for i, f in { { 2.4, -0.35, 0.34 }, { 0.7, -0.5, 0.26 }, { -1, -0.3, 0.3 }, { -2.7, -0.2, 0.2 } } do
+		for j = 0, 5 do -- a flake
+			local a = rad(j * 60 + i * 13)
+			local centre = { f[1], f[2] }
+			brush(centre, polar(centre, a, f[3] * 0.5, f[3] * 0.5), polar(centre, a, f[3], f[3]), 0.032, 0, 0, 0.7, 0.4)
+			for side = -1, 1, 2 do
+				local from = polar(centre, a, f[3] * 0.55, f[3] * 0.55)
+				local to = polar(centre, a + side * 0.42, f[3] * 0.9, f[3] * 0.9)
+				brush(from, { (from[1] + to[1]) / 2, (from[2] + to[2]) / 2 }, to, 0.022, 0, 0.1)
+			end
+		end
+	end
+	brush({ -3.95, 0.5 }, { 0.3, 1.1 }, { 3.98, 0.6 }, 0.1, 0, 0, 0.35, 0.6)
+end
+
+-- The skulls off the witch's fence, their eyes burning, each dragging its own fire.
+function DRAW.skulls(brush)
+	for _, d in { { 2.55, 0.02, 1.05 }, { 0.3, 0.36, 0.72 }, { -0.2, -0.5, 0.62 }, { -2.1, 0.1, 0.52 } } do
+		local x, y, s = d[1], d[2], d[3]
+		local function at(a: number, b: number): { number }
+			return { x + a * s, y + b * s }
+		end
+		for j = 0, 6 do -- fire behind it
+			local lift = 0.6 - j * 0.18
+			brush(
+				at(0.1, lift),
+				at(-0.9, lift * 1.5 + 0.12),
+				at(-1.9 - (j % 3) * 0.4, lift * 0.7 + 0.1),
+				0.17 * s,
+				0.4,
+				0.95,
+				0.8,
+				0.2
+			)
+		end
+		brush(at(-0.42, 0.22), at(0.2, 0.3), at(0.8, 0.2), 0.72 * s, 0.12, 0.05, 0.95, 0.95) -- the dome
+		brush(at(-0.05, -0.12), at(0.35, -0.16), at(0.78, -0.12), 0.42 * s, 0.1, 0.05, 0.95, 0.95) -- the face
+		brush(at(0.02, -0.45), at(0.35, -0.54), at(0.7, -0.45), 0.17 * s, 0.2, 0.12, 0.95, 0.9) -- the jaw
+		for j = 0, 1 do -- eyes: dark holes with a fire in each
+			local e = 0.16 + j * 0.42
+			brush(at(e - 0.12, 0.02), at(e, 0.12), at(e + 0.13, 0.02), 0.26 * s, 1, 1, 0.9, 0.9)
+			brush(at(e - 0.04, 0.02), at(e, 0.08), at(e - 0.06, 0.2), 0.09 * s, 0, 0.2, 0.9, 0.2)
+		end
+		brush(at(0.37, -0.1), at(0.39, -0.16), at(0.42, -0.22), 0.09 * s, 1, 1) -- nose
+		brush(at(0.05, -0.36), at(0.36, -0.4), at(0.7, -0.35), 0.045 * s, 1, 1, 0.8, 0.8)
+		for j = 0, 4 do -- teeth
+			brush(at(0.13 + j * 0.12, -0.26), at(0.13 + j * 0.12, -0.35), at(0.13 + j * 0.12, -0.46), 0.022 * s, 1, 1)
+		end
+	end
+end
+
+-- Lady Midday walks the field: ripe wheat bows away from the blade under a flat white sky.
+function DRAW.wheat(brush)
+	for i = 0, 17 do
+		local t = i / 17
+		local x = 3.3 - t * 6.4
+		local long = 1.1 + 0.35 * (i * 0.618 % 1)
+		local root, tip = { x + 0.35, 0.72 }, { x - 0.95, 0.75 - long }
+		brush(root, { x + 0.15, 0.7 - long * 0.7 }, tip, 0.03, 0.3, 0.45)
+		for j = 0, 4 do -- the ear, grain by grain
+			local q = 0.45 + j * 0.12
+			local gx = root[1] * (1 - q) ^ 2 + 2 * (x + 0.15) * q * (1 - q) + tip[1] * q * q
+			local gy = root[2] * (1 - q) ^ 2 + 2 * (0.7 - long * 0.7) * q * (1 - q) + tip[2] * q * q
+			brush({ gx, gy }, { gx - 0.16, gy + 0.08 }, { gx - 0.32, gy + 0.02 }, 0.062, 0.15, 0.6, 0.6, 0.4)
+			brush({ gx, gy }, { gx - 0.04, gy - 0.12 }, { gx - 0.18, gy - 0.2 }, 0.062, 0.05, 0.5, 0.6, 0.4)
+		end
+		brush(tip, { tip[1] - 0.15, tip[2] - 0.02 }, { tip[1] - 0.42, tip[2] + 0.02 }, 0.018, 0.1, 0.7)
+	end
+	brush({ -3.95, 0.5 }, { 0.3, 1.08 }, { 3.98, 0.6 }, 0.16, 0, 0, 0.35, 0.6)
+end
+
+-- Sedna's sea: one great whale under the blade, two seals beside it, bubbles off their backs.
+function DRAW.deep(brush)
+	brush({ -2.7, 0.05 }, { 0.6, 0.75 }, { 3.85, 0 }, 0.44, 0.9, 0.55, 0.4, 0.55) -- the back of the whale
+	brush({ -2, -0.05 }, { 1.2, -0.3 }, { 3.7, -0.16 }, 0.2, 0.15, 0.05, 0.3, 0.6) -- its pale throat
+	for i = 0, 5 do -- grooves in the throat
+		local y = -0.02 - i * 0.055
+		brush({ 0.6 + i * 0.12, y - 0.05 }, { 2.2, y - 0.12 }, { 3.55 - i * 0.08, y - 0.02 }, 0.016, 0.7, 0.5)
+	end
+	brush({ 2.75, 0.14 }, { 2.85, 0.19 }, { 2.98, 0.13 }, 0.05, 0, 0) -- eye
+	brush({ 1.5, -0.1 }, { 0.95, -0.6 }, { 0.1, -0.88 }, 0.17, 0.45, 0.25, 0.4, 0.3) -- flipper
+	for side = -1, 1, 2 do -- the tail
+		brush({ -2.5, 0.05 }, { -3.1, 0.12 + side * 0.18 }, { -3.75, 0.1 + side * 0.72 }, 0.2, 0.7, 0.2, 0.4, 0.2)
+	end
+	for _, d in { { 0.2, 0.78, 0.5 }, { -1.1, -0.62, 0.42 } } do -- seals
+		local x, y, s = d[1], d[2], d[3]
+		brush({ x - 1.9 * s, y - 0.1 }, { x, y + 0.24 * s }, { x + 1.6 * s, y + 0.05 }, 0.32 * s, 0.6, 0.2, 0.3, 0.7)
+		brush({ x + 0.4 * s, y }, { x + 0.1 * s, y - 0.4 * s }, { x - 0.4 * s, y - 0.55 * s }, 0.12 * s, 0.4, 0.2)
+		brush({ x + 1.25 * s, y + 0.08 }, { x + 1.3 * s, y + 0.1 }, { x + 1.4 * s, y + 0.08 }, 0.06 * s, 1, 1)
+	end
+	for i = 0, 10 do
+		arc(brush, -3.2 + i * 0.62, 0.62 * sin(i * 2.4), 0.05 + 0.03 * (i % 3), 0, 6.25, 0.022, 0)
+	end
+	brush({ -3.95, 0.6 }, { 0.3, 1.14 }, { 3.98, 0.42 }, 0.06, 0, 0, 0.35, 0.6)
+end
+
+-- The tablet writes what will happen: rows of reed-pressed signs, still wet with light, between two ruled lines.
+function DRAW.signs(brush)
+	for row = 0, 2 do
+		local y = 0.5 - row * 0.5
+		for i = 0, 11 do
+			local x = 3.55 - i * 0.62 - row * 0.12
+			local s = 0.2 + 0.05 * (i * 0.618 % 1)
+			local kind = (i * 5 + row * 3) % 4
+			-- one press of the reed: heavy at its head, gone at its end
+			local function press(fromX: number, fromY: number, toX: number, toY: number)
+				brush(
+					{ fromX, fromY },
+					{ fromX * 0.6 + toX * 0.4, fromY * 0.6 + toY * 0.4 },
+					{ toX, toY },
+					0.062,
+					0,
+					0.55,
+					0.95,
+					0.08
+				)
+			end
+			if kind == 0 then
+				press(x, y + s, x, y - s)
+				press(x - 0.2, y + s, x - 0.2, y - s)
+				press(x + 0.1, y, x - 0.42, y)
+			elseif kind == 1 then
+				press(x + 0.08, y + s * 0.6, x - 0.4, y + s * 0.6)
+				press(x + 0.08, y - s * 0.1, x - 0.4, y - s * 0.1)
+				press(x - 0.12, y + s, x - 0.12, y - s * 1.1)
+			elseif kind == 2 then
+				press(x + 0.05, y + s, x - 0.3, y)
+				press(x + 0.05, y - s, x - 0.3, y - s * 0.1)
+				press(x - 0.1, y + s, x - 0.42, y + s * 0.2)
+			else
+				for a = 0, 3 do -- the star that means god
+					local dx, dy = cos(a * 0.785) * 0.2, sin(a * 0.785) * 0.2
+					press(x - 0.15 - dx, y - dy, x - 0.15 + dx, y + dy)
+				end
+			end
+		end
+	end
+	for i = 0, 3 do -- ruled lines
+		local y = 0.76 - i * 0.5
+		brush({ -3.8 + i * 0.1, y }, { 0, y + 0.06 }, { 3.85 - i * 0.12, y }, 0.018, 0.45, 0.3, 0.3, 0.6)
+	end
+	brush({ -3.95, 0.7 }, { 0.3, 1.14 }, { 3.98, 0.74 }, 0.09, 0, 0, 0.35, 0.6)
+end
+
+-- A hundred hands: for every blow you strike the brothers strike with you.
+function DRAW.fists(brush)
+	local AT = {
+		{ -2.4, 0.5, 0.5 },
+		{ -1.9, -0.45, 0.52 },
+		{ -0.8, 0.08, 0.56 },
+		{ 0.2, 0.6, 0.58 },
+		{ 0.5, -0.56, 0.6 },
+		{ 1.75, 0.62, 0.6 },
+		{ 1.95, -0.6, 0.6 },
+		{ 3, 0, 0.98 },
+	}
+	for i, d in AT do
+		local x, y, s = d[1], d[2], d[3]
+		local dim = 0.42 - i * 0.035
+		local function at(a: number, b: number): { number }
+			return { x + a * s, y + b * s }
+		end
+		brush(at(-3, 0.05), at(-1.4, 0.08), at(-0.2, 0), 0.42 * s, 1, dim + 0.4, 0.2, 0.95) -- the arm
+		for j = 0, 2 do -- wind along it
+			brush(
+				at(-2.7 + j * 0.3, 0.2 - j * 0.2),
+				at(-1.4, 0.24 - j * 0.2),
+				at(-0.5, 0.16 - j * 0.16),
+				0.035 * s,
+				0.4,
+				0.05
+			)
+		end
+		brush(at(-0.6, 0), at(0.15, 0.02), at(0.84, 0), 0.98 * s, dim + 0.35, dim + 0.2, 0.95, 0.95) -- the hand
+		for j = 0, 3 do -- four fingers folded over
+			local fy = 0.32 - j * 0.21
+			brush(
+				at(0.05, fy),
+				at(0.45, fy + 0.02),
+				at(0.84 - math.abs(j - 1.2) * 0.05, fy),
+				0.24 * s,
+				dim,
+				0.02,
+				0.95,
+				0.95
+			)
+			if j > 0 then
+				brush(at(0.05, fy + 0.105), at(0.45, fy + 0.115), at(0.8, fy + 0.105), 0.022 * s, 1, 1, 0.5, 0.5)
+			end
+		end
+		brush(at(-0.12, -0.36), at(0.2, -0.16), at(0.5, -0.1), 0.2 * s, dim + 0.15, dim * 0.3, 0.9, 0.95) -- the thumb
+		brush(at(-0.12, -0.26), at(0.18, -0.05), at(0.52, -0.01), 0.022 * s, 1, 1)
+	end
+end
+
+-- Dojigiri: one clean cut, and the red leaves of Mount Oe that it carried off.
+function DRAW.maple(brush)
+	for i = 0, 8 do -- the long quiet wake
+		local y = 0.72 - i * 0.14
+		brush(
+			{ -3.8 + i * 0.5, y - 0.35 },
+			{ 0, y + 0.18 },
+			{ 3.7 - i * 0.22, y - 0.06 },
+			0.05 - i * 0.003,
+			0.2 + i * 0.07,
+			0.35 + i * 0.05,
+			0.3,
+			0.5
+		)
+	end
+	local LEAVES = {
+		{ 2.5, -0.12, 0.5, 20 },
+		{ 1.15, 0.22, 0.4, 75 },
+		{ 0.35, -0.5, 0.46, -15 },
+		{ -0.95, 0.02, 0.4, 130 },
+		{ -1.9, -0.5, 0.33, 50 },
+		{ -2.7, 0.12, 0.3, 200 },
+		{ 1.75, -0.7, 0.28, 160 },
+		{ -3.4, -0.35, 0.22, 95 },
+	}
+	for _, l in LEAVES do
+		local centre, s, turn = { l[1], l[2] }, l[3], rad(l[4])
+		for j = -2, 2 do -- five fingers, the middle one longest
+			local a = turn + j * 0.86
+			local long = s * (1 - math.abs(j) * 0.17)
+			local middle = polar(centre, a, long * 0.45, long * 0.45)
+			brush(centre, middle, polar(centre, a, long, long), 0.3 * s, 0.35, 0.6, 0.55, 0.12)
+			for side = -1, 1, 2 do -- its teeth
+				local tooth = polar(centre, a + side * 0.3, long * 0.68, long * 0.68)
+				brush(
+					middle,
+					{ (middle[1] + tooth[1]) / 2, (middle[2] + tooth[2]) / 2 },
+					tooth,
+					0.13 * s,
+					0.45,
+					0.6,
+					0.7,
+					0.1
+				)
+			end
+			brush(centre, middle, polar(centre, a, long * 0.85, long * 0.85), 0.03 * s, 0, 0.1)
+		end
+		brush(
+			centre,
+			polar(centre, turn + 3, s * 0.4, s * 0.4),
+			polar(centre, turn + 3.4, s * 0.75, s * 0.75),
+			0.035 * s,
+			0.1,
+			0.4
+		)
+	end
+	brush({ -3.98, 0.48 }, { 0.2, 1.16 }, { 3.98, 0.55 }, 0.11, 0, 0, 0.4, 0.6)
 end
 
 function Skins.paint(skin: string): Brush.Painting

@@ -369,6 +369,19 @@ return {
 				{ cut(3, 122, -100, { time = 2.1, body = 0.7 }) },
 				round({ spin = 360, lift = 1.5, step = 9, power = 1.5, slow = 1.3 })
 			),
+			-- the last blow of the best katana: back to the hip, a breath, and one cut that takes the head
+			beheading = move({
+				cut(-8, -134, 128, { time = 1.05, wait = 6.2, st = 34, body = 1.2 }),
+			}, { step = 11, power = 2, slow = 1.35, shape = "round" }),
+			-- no attack: a tier 10 katana taken up for the first time. Drawn slowly before the eyes, then one cut.
+			summon = move({
+				poses({
+					{ hand = { -0.45, -0.8, -0.4 }, blade = { -0.4, 0, 0.91 }, lean = 12, twist = 26 },
+					{ hand = { 0.4, 0.05, -0.9 }, blade = { -0.9, 0.4, -0.15 }, lean = -4, twist = 8 },
+					{ hand = { 0.4, 0.05, -0.9 }, blade = { -0.9, 0.4, -0.15 }, lean = -4, twist = 8 },
+					{ hand = { 0.85, -0.5, -0.3 }, blade = { 0.8, -0.12, -0.6 }, lean = 6, twist = -26 },
+				}, { wait = 4.2, time = 6.2, st = 24 }),
+			}),
 		},
 	},
 

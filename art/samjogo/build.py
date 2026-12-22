@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import designs
 import designs2  # adds the second tree to designs.D
+import designs3  # adds the third tree
 import solid
 from solid import OPT, PARTS, TF, METAL, Gl, T
 
@@ -34,8 +35,10 @@ FIT = {
     "volva": (0.2, 0.55), "anansi": (0.55, 0.92), "hfist": (0.55, 0.92),
     "labrys": (-1.3, 0.95), "arash": (0.0, 0.85), "kama": (-0.9, 0.95), "xingtian": (-1.4, 0.92), "baize": (0.2, 0.55),
     "scylla": (-0.65, 0.88), "dagda": (-1.4, 0.95), "gae": (-0.9, 1.0), "gram": (-1.35, 0.86), "pangu": (-1.5, 0.88),
+    "dyrnwyn": (-0.7, 0.98), "stymph": (0.0, 0.85), "serket": (-0.65, 0.88), "yuki": (-1.2, 0.85), "vasilisa": (-0.6, 0.95),
+    "noon": (-0.9, 0.95), "sedna": (-0.9, 1.0), "destinies": (0.2, 0.55), "hundred": (0.55, 0.92), "doji": (-1.3, 0.84),
 }
-DUAL = {"firebird", "keris", "scylla", "anansi", "hfist"}
+DUAL = {"firebird", "keris", "scylla", "anansi", "hfist", "serket", "hundred"}
 GAMMA = 0.72  # the drawings were lit on their own; lift them for daylight
 CHUNK = 170_000  # a script holds 200,000 characters
 KINDS = ("body", "metal", "glow")

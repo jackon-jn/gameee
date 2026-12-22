@@ -12,7 +12,7 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Voice = {}
 
-local CROW, GIANT = "samjogo", "pangu" -- the legendaries, each with a voice of its own
+local CROW, GIANT, ONI = "samjogo", "pangu", "doji" -- the legendaries, each with a voice of its own
 
 type Body = {
 	swing: string,
@@ -30,7 +30,9 @@ local BLADE = voice("sword_swish", "blade_heavy", "steel_hit", "steel_hit", 1, "
 local SUN = voice("whoosh_light", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.95)
 -- The giant who split the world: slow air and the weight of the ground.
 local EARTH = voice("whoosh_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.8)
-local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH }
+-- The cut nobody hears: thin air, then the demon's weight.
+local HUSH = voice("whoosh_light", "thin_swish", "blade_hit", "hit_heavy", 0.9)
+local LEGENDS: { [string]: Body } = { [CROW] = SUN, [GIANT] = EARTH, [ONI] = HUSH }
 local BODY: { [string]: Body } = {
 	Sword = BLADE,
 	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
@@ -81,6 +83,13 @@ local function quake(at: any, volume: number)
 	task.delay(0.14, Kit.play, "bass_boom", at, { volume = 0.55 * volume, pitch = 0.55 })
 end
 
+-- The demon's jaws: two rows of teeth and the weight behind them.
+local function jaws(at: any, volume: number)
+	Kit.play("whoosh_heavy", at, { volume = 0.8 * volume, pitch = 0.5 })
+	task.delay(0.16, Kit.play, "hit_heavy", at, { volume = volume, pitch = 0.55 })
+	task.delay(0.16, Kit.play, "bass_boom", at, { volume = 0.8 * volume, pitch = 0.6 })
+end
+
 -- One attack: every stroke of its clip is heard when that blade moves; the last stroke of a heavy one is the loud one.
 function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: boolean, volume: number)
 	local body, element, band = voiceOf(id)
@@ -108,6 +117,8 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 			end
 			if last and id == GIANT then
 				quake(root, 0.6 * volume)
+			elseif last and id == ONI then
+				jaws(root, 0.7 * volume)
 			elseif last and id == CROW then
 				Kit.play("fire_ignite", root, { volume = 0.5 * volume, pitch = 0.9 })
 				wings(root, 3, 0.7 * volume)
@@ -141,6 +152,14 @@ function Voice.power(id: string, kind: string, at: Vector3)
 			Kit.play("glow", at, { volume = 0.9, pitch = 0.7 })
 			task.delay(0.12, Kit.play, "whoosh_heavy", at, { volume = 0.8, pitch = 0.5 })
 		end)
+		return
+	end
+	if id == ONI then
+		-- quiet, one thin cut, quiet again, and the head comes down
+		Kit.play("melt_away", at, { volume = 0.6, pitch = 0.8 })
+		task.delay(0.4, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
+		task.delay(0.42, Kit.play, "whoosh_light", at, { volume = 0.7, pitch = 0.7 })
+		task.delay(CUTS_BREAK, jaws, at, 1.1)
 		return
 	end
 	if id == CROW then
@@ -177,6 +196,8 @@ function Voice.stow(id: string, root: BasePart, away: boolean)
 	if id == GIANT then
 		Kit.play("whoosh_heavy", root, { volume = 0.6, pitch = 0.8 })
 		Kit.play("glow", root, { volume = 0.6, pitch = 0.8 })
+	elseif id == ONI then
+		Kit.play("whoosh_light", root, { volume = 0.7, pitch = 0.8 })
 	elseif id == CROW then
 		Kit.play("fire_ignite", root, { volume = 0.6, pitch = 1.1 })
 	else
@@ -193,6 +214,13 @@ function Voice.reveal(id: string, at: Vector3)
 		task.delay(0.6, Kit.play, "glow", at, { volume = 0.9, pitch = 0.7 })
 		task.delay(0.6, Kit.play, "whoosh_heavy", at, { volume = 0.8, pitch = 0.5 })
 		task.delay(1.35, quake, at, 0.7)
+		return
+	end
+	if id == ONI then
+		Kit.play("melt_away", at, { volume = 0.7, pitch = 0.8 })
+		task.delay(0.6, Kit.play, "whoosh_light", at, { volume = 0.6, pitch = 0.6 })
+		task.delay(1.35, Kit.play, "thin_swish", at, { volume = 1, pitch = 0.8 })
+		task.delay(1.4, Kit.play, "bass_boom", at, { volume = 0.6, pitch = 0.8 })
 		return
 	end
 	if id == CROW then

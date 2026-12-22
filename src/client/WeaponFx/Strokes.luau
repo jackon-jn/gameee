@@ -66,6 +66,7 @@ local POOL: { { [Sheets.Kind]: number } } = {
 local EXTRA: { [string]: { [string]: number } } = {
 	samjogo = { body = 10, stab = 20 },
 	pangu = { body = 12, strands = 9 },
+	doji = { body = 10, stab = 9, skin = 8 },
 }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------

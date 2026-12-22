@@ -1,5 +1,5 @@
 --!strict
--- The weapon recipe trees (Samjogo, Pangu): each weapon's type, tier, combo and effect colours. `moves` are clip names of
+-- The weapon recipe trees (Samjogo, Pangu, Dojigiri): each weapon's type, tier, combo and effect colours. `moves` are clip names of
 -- its type in Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
@@ -345,6 +345,89 @@ WeaponStyles.DATA = {
 		rgb(0.75, 0.6, 1),
 		rgb(0.16, 0.08, 0.5),
 		"moon"
+	),
+	-- the third tree: Dojigiri
+	dyrnwyn = row("Dyrnwyn", "Sword", "level back over", 4.2, 1, rgb(0.4, 0.72, 1), rgb(0.1, 0.15, 0.7), "flame"),
+	stymph = row("Stymphalian Bow", "Bow", "shot quick twin", 3, 2, rgb(1, 0.72, 0.3), rgb(0.45, 0.2, 0.05), "shard"),
+	serket = row(
+		"Serket's Stings",
+		"Daggers",
+		"lowLeft right scissor pounce",
+		2.95,
+		3,
+		rgb(0.78, 0.35, 1),
+		rgb(0.2, 0.04, 0.4),
+		"shard"
+	),
+	yuki = row(
+		"Yuki-onna's Breath",
+		"Katana",
+		"draw swallow men",
+		4.9,
+		3,
+		rgb(0.55, 0.88, 1),
+		rgb(0.15, 0.35, 0.8),
+		"shard"
+	),
+	vasilisa = row(
+		"Vasilisa's Lantern",
+		"Staff",
+		"arc bolt volley arcBack bloom",
+		3.8,
+		4,
+		rgb(0.7, 1, 0.25),
+		rgb(0.1, 0.3, 0.08),
+		"flame"
+	),
+	noon = row(
+		"Lady Midday",
+		"Scythe",
+		"reapBack reap hook reapBack harvest",
+		4.3,
+		5,
+		rgb(1, 0.78, 0.2),
+		rgb(0.6, 0.25, 0.03),
+		"flame"
+	),
+	sedna = row(
+		"Sedna's Harpoon",
+		"Spear",
+		"peck jab whirl peck impale",
+		5.2,
+		6,
+		rgb(0.5, 0.95, 1),
+		rgb(0.04, 0.18, 0.42),
+		"wave"
+	),
+	destinies = row(
+		"Tablet of Destinies",
+		"Book",
+		"wave point point lift wave prophecy",
+		1.6,
+		7,
+		rgb(1, 0.76, 0.25),
+		rgb(0.08, 0.14, 0.5),
+		"moon"
+	),
+	hundred = row(
+		"The Hundred-Handed",
+		"Gauntlets",
+		"straight hookRight jab hookLeft barrage upper barrage quake",
+		1.6,
+		9,
+		rgb(1, 0.55, 0.3),
+		rgb(0.4, 0.08, 0.1),
+		"flame"
+	),
+	doji = row(
+		"Dojigiri, Oni-Cutter",
+		"Katana",
+		"draw swallow twin whirlwind beheading",
+		5.8,
+		10,
+		rgb(1, 0.16, 0.2),
+		rgb(0.4, 0, 0.06),
+		"wind"
 	),
 } :: { [string]: Style }
 

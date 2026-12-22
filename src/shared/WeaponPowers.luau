@@ -329,6 +329,92 @@ WeaponPowers.DATA = {
 			"Everything holds still, then the world splits into sky and ground"
 		),
 	},
+	dyrnwyn = {
+		passives = { dot("Worthy Hand", "Burn", 0.25, 2) },
+		burst = burst(
+			8,
+			"wave",
+			"Hilt to Point",
+			0.8,
+			24,
+			"Fire runs out along the ground from the point of the sword",
+			{ width = 6 }
+		),
+	},
+	stymph = {
+		passives = { mark("Bronze Feather", 5, 0.05) },
+		burst = burst(
+			7,
+			"rain",
+			"Birds of the Lake",
+			0.3,
+			20,
+			"The bronze birds rise and shoot their feathers",
+			{ count = 5 }
+		),
+	},
+	serket = {
+		passives = { dot("Tail Sting", "Venom", 0.3, 3) },
+		burst = burst(10, "ring", "Breath Withheld", 1, 9, "The scorpion turns once and its tail comes round"),
+	},
+	yuki = {
+		passives = { slow("Cold Breath", 0.3, 2) },
+		burst = burst(
+			7,
+			"wave",
+			"One Breath",
+			1,
+			24,
+			"The snow woman breathes, and frost runs over the ground",
+			{ width = 8 }
+		),
+	},
+	vasilisa = {
+		passives = { dot("Burning Eyes", "Burn", 0.35, 3) },
+		burst = burst(8, "chain", "Fence of Skulls", 0.65, 18, "Lantern skulls fly from foe to foe", { count = 4 }),
+	},
+	noon = {
+		passives = { crit("Highest Sun", 0.15, 0.7), slow("Heatstroke", 0.3, 2) },
+		burst = burst(8, "ring", "Wrong Answer", 1.3, 12, "The whole field is cut at noon"),
+	},
+	sedna = {
+		passives = { slow("Drowning Cold", 0.35, 2), ward("Seal Skin", 0.15) },
+		burst = burst(
+			8,
+			"pull",
+			"Keeper of the Deep",
+			1.4,
+			14,
+			"The sea takes everything back, then the whale strikes"
+		),
+	},
+	destinies = {
+		passives = { mark("Written Down", 8, 0.05), execute("Last Line", 0.2, 0.4) },
+		burst = burst(
+			8,
+			"rain",
+			"So It Is Written",
+			0.45,
+			22,
+			"The signs leave the clay and fall where they were written",
+			{ count = 9 }
+		),
+	},
+	hundred = {
+		passives = { echo("Another Hand", 0.25), mark("Three Brothers", 9, 0.05), ward("Fifty Heads", 0.2) },
+		burst = burst(12, "ring", "Three Hundred Rocks", 2.1, 16, "All the hands strike the ground at once"),
+	},
+	doji = {
+		passives = { execute("Beheader", 0.3, 0.6), leech("Demon Blood", 0.08), crit("Clean Cut", 0.25, 1) },
+		burst = burst(
+			10,
+			"cuts",
+			"The Head Bites Back",
+			3,
+			20,
+			"One cut nobody sees, then the demon king's head comes down"
+		),
+	},
 } :: { [string]: Powers }
 
 function WeaponPowers.passive(id: string, kind: string): Passive?

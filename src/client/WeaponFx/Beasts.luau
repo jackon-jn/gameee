@@ -5,7 +5,7 @@ local Brush = require(script.Parent.Brush)
 
 local Beasts = {}
 
-export type Beast = "bird" | "bat" | "moth" | "jaw" | "weasel"
+export type Beast = "bird" | "bat" | "moth" | "jaw" | "weasel" | "pincer" | "skull" | "fluke" | "oni"
 
 -- Which weapon has which creature, and how many can be in the air at once.
 Beasts.OF = {
@@ -24,6 +24,11 @@ Beasts.OF = {
 	kama = { beast = "weasel", count = 3 }, -- three weasels on one wind
 	scylla = { beast = "jaw", count = 6 }, -- six heads
 	gram = { beast = "jaw", count = 4 }, -- Fafnir
+	stymph = { beast = "bird", count = 6 }, -- the bronze birds of the lake
+	serket = { beast = "pincer", count = 4 }, -- the scorpion's claws
+	vasilisa = { beast = "skull", count = 5 }, -- the lanterns off the witch's fence
+	sedna = { beast = "fluke", count = 4 }, -- a whale's tail coming down
+	doji = { beast = "oni", count = 4 }, -- Shuten-doji's head, still biting
 } :: { [string]: { beast: Beast, count: number } }
 
 local SIZE = 384
@@ -173,6 +178,136 @@ function DRAW.weasel(brush)
 	brush({ 0.02, -0.35 }, { 0.09, -0.7 }, { 0.01, -0.98 }, 0.07, 0.4, 0.9, 0.7, 0.4) -- tail
 	brush({ 0.01, 0.98 }, { 0.13, 0.82 }, { 0.03, 0.6 }, 0.09, 0, 0.15, 0.5, 0.6) -- head
 	brush({ 0.08, 0.72 }, { 0.17, 0.74 }, { 0.2, 0.66 }, 0.05, 0.1, 0.4) -- ear
+end
+
+-- The scorpion's two claws, about to close.
+function DRAW.pincer(brush)
+	brush({ 0.3, -0.98 }, { 0.78, -0.85 }, { 0.72, -0.25 }, 0.13, 0.9, 0.6, 0.5, 0.8) -- arm
+	brush({ 0.72, -0.3 }, { 1.12, 0.35 }, { 0.12, 0.95 }, 0.2, 0.6, 0.15, 0.7, 0.15) -- the great finger
+	brush({ 0.8, -0.2 }, { 1.08, 0.38 }, { 0.2, 0.92 }, 0.05, 0, 0, 0.5, 0.3)
+	brush({ 0.62, -0.25 }, { 0.42, 0.2 }, { 0.08, 0.5 }, 0.13, 0.5, 0.1, 0.8, 0.15) -- the small one
+	for i = 0, 4 do -- its teeth
+		local t = i / 4
+		local x, y = 0.86 - t * 0.5, 0.2 + t * 0.55
+		brush({ x, y }, { x - 0.07, y - 0.03 }, { x - 0.14, y - 0.09 }, 0.045, 0.1, 0, 0.7, 0.15)
+	end
+	for i = 0, 2 do -- joints
+		brush(
+			{ 0.38 + i * 0.13, -0.8 + i * 0.12 },
+			{ 0.5 + i * 0.12, -0.86 + i * 0.13 },
+			{ 0.58 + i * 0.12, -0.96 + i * 0.16 },
+			0.03,
+			0,
+			0.2
+		)
+	end
+end
+
+-- A lantern skull from the front: fire for hair, fire in the eyes.
+function DRAW.skull(brush)
+	for i = 0, 6 do -- fire
+		local x = 0.04 + i * 0.09
+		brush(
+			{ x, 0.35 - i * 0.05 },
+			{ x + 0.22, 0.75 - i * 0.07 },
+			{ x * 1.35 + 0.02, 1 - i * 0.12 },
+			0.16,
+			0.35,
+			0.95,
+			0.9,
+			0.2
+		)
+	end
+	brush({ -0.2, 0.44 }, { 0.34, 0.46 }, { 0.46, 0.06 }, 0.36, 0.05, 0.15, 0.95, 0.95) -- dome
+	brush({ -0.2, 0.2 }, { 0.2, 0.22 }, { 0.42, 0.1 }, 0.44, 0.03, 0.08, 0.95, 0.95)
+	brush({ -0.2, -0.12 }, { 0.2, -0.14 }, { 0.38, -0.1 }, 0.36, 0.06, 0.12, 0.95, 0.95) -- cheek
+	brush({ -0.2, -0.34 }, { 0.12, -0.35 }, { 0.24, -0.32 }, 0.22, 0.08, 0.15, 0.95, 0.9) -- upper teeth
+	brush({ -0.2, -0.62 }, { 0.2, -0.62 }, { 0.32, -0.34 }, 0.17, 0.12, 0.22, 0.95, 0.8) -- jaw
+	brush({ -0.2, 0.04 }, { 0.1, 0.06 }, { 0.46, 0.02 }, 0.4, 0.05, 0.15, 0.95, 0.95)
+	brush({ 0.1, 0.02 }, { 0.22, 0.08 }, { 0.36, 0.04 }, 0.26, 1, 1, 0.95, 0.95) -- the eye, a hole
+	brush({ 0.2, -0.02 }, { 0.3, 0.08 }, { 0.22, 0.24 }, 0.1, 0, 0.25, 0.9, 0.2) -- and the fire in it
+	brush({ 0.02, -0.12 }, { 0.05, -0.18 }, { 0.06, -0.24 }, 0.07, 1, 1)
+	brush({ -0.2, -0.46 }, { 0.12, -0.47 }, { 0.25, -0.42 }, 0.04, 1, 1, 0.9, 0.6)
+	for i = 0, 2 do -- teeth
+		brush({ 0.05 + i * 0.085, -0.33 }, { 0.05 + i * 0.085, -0.45 }, { 0.05 + i * 0.08, -0.56 }, 0.018, 1, 1)
+	end
+end
+
+-- A whale's tail raised out of the sea.
+function DRAW.fluke(brush)
+	brush({ 0, -0.95 }, { 0.1, -0.35 }, { 0, 0.3 }, 0.17, 0.95, 0.6, 0.9, 0.6) -- stalk
+	brush({ 0, 0.18 }, { 0.5, 0.72 }, { 0.98, 0.5 }, 0.24, 0.65, 0.3, 0.7, 0.12) -- fluke
+	brush({ 0.02, 0.05 }, { 0.45, 0.4 }, { 0.92, 0.46 }, 0.1, 0.75, 0.45, 0.7, 0.2)
+	brush({ 0.02, 0.4 }, { 0.5, 0.95 }, { 0.98, 0.54 }, 0.045, 0, 0, 0.5, 0.3) -- wet light on its edge
+	for i = 0, 6 do -- water running off
+		local x = 0.12 + i * 0.13 + (i * 0.618 % 1) * 0.06
+		brush({ x, 0.2 + i * 0.03 }, { x + 0.02, -0.1 }, { x - 0.02, -0.15 - (i * 5 % 7) * 0.08 }, 0.03, 0.05, 0.7)
+	end
+	for i = 0, 2 do -- the sea it breaks
+		brush({ 0.05, -0.75 - i * 0.07 }, { 0.4, -0.6 - i * 0.08 }, { 0.7 + i * 0.12, -0.85 }, 0.05, 0.1, 0.6)
+	end
+end
+
+-- The head of the demon king: horns, hair, brows and tusks.
+function DRAW.oni(brush)
+	for i = 0, 8 do -- wild hair
+		local t = i / 8
+		brush(
+			{ 0.1 + t * 0.42, 0.42 - t * 0.35 },
+			{ 0.5 + t * 0.35, 0.75 - t * 0.7 },
+			{ 0.62 + t * 0.34, 0.62 - t * 1.4 },
+			0.1,
+			0.55,
+			1,
+			0.8,
+			0.12
+		)
+	end
+	brush({ 0, 0.3 }, { 0.5, 0.32 }, { 0.42, -0.35 }, 0.24, 0.6, 0.5, 0.9, 0.8) -- skull
+	brush({ 0, 0.05 }, { 0.2, 0.08 }, { 0.36, -0.1 }, 0.26, 0.55, 0.5, 0.9, 0.9)
+	brush({ 0.2, 0.42 }, { 0.62, 0.6 }, { 0.44, 1 }, 0.11, 0.25, 0, 0.9, 0.12) -- horn
+	for i = 0, 3 do
+		brush(
+			{ 0.3 + i * 0.06, 0.56 + i * 0.07 },
+			{ 0.38 + i * 0.05, 0.52 + i * 0.07 },
+			{ 0.46 + i * 0.035, 0.55 + i * 0.08 },
+			0.018,
+			0.8,
+			0.7
+		)
+	end
+	brush({ 0.05, 0.12 }, { 0.22, 0.2 }, { 0.46, 0.36 }, 0.085, 0.05, 0.3, 0.8, 0.2) -- brow
+	brush({ 0.12, 0.06 }, { 0.24, 0.02 }, { 0.36, 0.16 }, 0.06, 0, 0, 0.7, 0.3) -- eye
+	brush({ 0.22, 0.06 }, { 0.24, 0.07 }, { 0.26, 0.09 }, 0.03, 1, 1)
+	brush({ 0, -0.02 }, { 0.1, -0.1 }, { 0.1, -0.18 }, 0.07, 0.25, 0.4) -- nose
+	brush({ 0, -0.28 }, { 0.22, -0.24 }, { 0.42, -0.34 }, 0.07, 0.15, 0.4) -- lip
+	brush({ 0, -0.55 }, { 0.2, -0.5 }, { 0.34, -0.45 }, 0.16, 1, 1, 0.9, 0.8) -- open mouth
+	brush({ 0, -0.86 }, { 0.3, -0.85 }, { 0.44, -0.42 }, 0.11, 0.55, 0.5, 0.9, 0.7) -- jaw
+	for i = 0, 3 do
+		local long = if i == 2 then 0.34 else 0.14
+		local x = 0.05 + i * 0.1
+		brush({ x, -0.32 }, { x + 0.01, -0.32 - long * 0.5 }, { x - 0.01, -0.32 - long }, 0.06, 0, 0, 0.8, 0.12)
+		brush(
+			{ x, -0.76 },
+			{ x + 0.02, -0.7 },
+			{ x + 0.02, -0.62 - (if i == 3 then 0.2 else 0) },
+			0.055,
+			0,
+			0,
+			0.8,
+			0.12
+		)
+	end
+	for i = 0, 2 do -- beard
+		brush(
+			{ 0.02 + i * 0.13, -0.86 + i * 0.03 },
+			{ 0.05 + i * 0.13, -0.94 },
+			{ 0.02 + i * 0.1, -1 + i * 0.05 },
+			0.06,
+			0.6,
+			1
+		)
+	end
 end
 
 function Beasts.paint(beast: Beast): Brush.Painting

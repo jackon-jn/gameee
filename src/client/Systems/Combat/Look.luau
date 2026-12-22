@@ -145,8 +145,9 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 	end
 	ring.Parent = box
 	local light = box:FindFirstChildOfClass("PointLight")
+	local was = box.Position
 	local connection: RBXScriptConnection
-	connection = RunService.RenderStepped:Connect(function()
+	connection = RunService.RenderStepped:Connect(function(dt)
 		if not box:IsDescendantOf(workspace) then
 			if not box.Parent then
 				connection:Disconnect()
@@ -165,6 +166,12 @@ local function legend(root: BasePart, box: BasePart, long: number, scale: number
 		-- up and down the blade, round and round
 		local up = 0.8 + (long - 0.4) * (0.5 - 0.5 * math.cos(t * 2.4))
 		joint.C0 = CFrame.new(0, up, 0) * CFrame.Angles(0, t * 11, 0)
+		-- a swung blade would pull the ribbons into straight-edged zigzags: they only wind about a blade at rest
+		if (box.Position - was).Magnitude > 22 * dt then
+			ribbons[1]:Clear()
+			ribbons[2]:Clear()
+		end
+		was = box.Position
 	end)
 end
 
