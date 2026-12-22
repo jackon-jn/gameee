@@ -69,7 +69,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		scroll.BackgroundTransparency = 1
 		scroll.BorderSizePixel = 0
 		scroll.Position = UDim2.fromOffset(0, head.Size.Y.Offset + 4)
-		scroll.Size = UDim2.new(1, 0, 1, -(head.Size.Y.Offset + 4 + Page.ROW + 6))
+		scroll.Size = UDim2.new(1, 0, 1, -(head.Size.Y.Offset + 4 + Page.ROW + 20))
 		scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		scroll.CanvasSize = UDim2.new()
 		scroll.ScrollBarThickness = 5
@@ -84,9 +84,10 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		text.AutomaticSize = Enum.AutomaticSize.Y
 		text.Position = UDim2.fromOffset(14, 0)
 		text.Size = UDim2.new(1, -32, 0, 0) -- clear of the page edge and the scroll bar
-		local row = Page.box(right, "Row", UDim2.new(1, 0, 0, Page.ROW))
-		row.AnchorPoint = Vector2.new(0, 1)
-		row.Position = UDim2.fromScale(0, 1)
+		-- Narrower than the page and a little up, so the ivy in the corner does not cover a button.
+		local row = Page.box(right, "Row", UDim2.new(0.76, 0, 0, Page.ROW))
+		row.AnchorPoint = Vector2.new(0.5, 1)
+		row.Position = UDim2.new(0.5, 0, 1, -14)
 		return row
 	end
 

@@ -66,7 +66,7 @@ function TomeSet.new(): Set
 		part("Wall", wall[1], CFrame.new(wall[2]), Color3.fromRGB(20, 14, 10), Enum.Material.SmoothPlastic)
 	end
 	for i = -4, 4 do
-		local tone = Color3.fromRGB(120, 58, 34):Lerp(Color3.fromRGB(84, 38, 22), (i % 3) * 0.3)
+		local tone = Color3.fromRGB(112, 80, 62):Lerp(Color3.fromRGB(84, 58, 46), (i % 3) * 0.3)
 		part("Plank", Vector3.new(40, 1, 2.96), CFrame.new(0, -0.5, i * 3), tone, Enum.Material.Wood)
 	end
 	part("DeskUnder", Vector3.new(40, 0.8, 28), CFrame.new(0, -0.62, 0), Color3.fromRGB(24, 16, 10), Enum.Material.Wood)
@@ -191,8 +191,8 @@ function TomeSet.new(): Set
 		lamp.Parent = holder
 		return lamp
 	end
-	light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 230, 196), 0.8, 26)
-	light(Vector3.new(4.4, 5, -3), Color3.fromRGB(255, 190, 120), 0.9, 20)
+	local key = light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 240, 220), 0.9, 26)
+	local candle = light(Vector3.new(4.4, 5, -3), Color3.fromRGB(255, 208, 160), 1, 20)
 	local rim = light(Vector3.new(0, 2.6, 0), Theme.GOLD, 0, 9) -- rises under the pointer
 
 	local air = part("Air", Vector3.new(12, 0.2, 9), CFrame.new(0, 0.6, 0), GOLD, Enum.Material.SmoothPlastic)
@@ -271,6 +271,11 @@ function TomeSet.new(): Set
 		camera.CFrame = view() * drift
 		lift += (liftGoal - lift) * math.min(1, dt * 9)
 		rim.Brightness = lift / HOVER_TILT * 2.2
+		-- A faint candle flicker. It also has to change: a lamp built while the camera was still far away in the world is
+		-- not drawn until one of its properties changes.
+		local flicker = math.sin(now * 5.1) * 0.02 + math.sin(now * 8.3) * 0.015
+		key.Brightness = 0.9 + flicker
+		candle.Brightness = 1 + flicker
 		pose()
 	end)
 
