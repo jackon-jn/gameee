@@ -67,16 +67,6 @@ GoldenValeConfig.GROVE_R = 34
 
 -- Client air (Systems/Breeze). Rates are per second on the Ultra tier; lower tiers scale them by VisualDirection.TIERS.motes.
 GoldenValeConfig.LEAVES = { rate = 5, runRate = 14, runSpeed = 60, burst = 18 }
-GoldenValeConfig.HERO_CLOUDS = {
-	enabled = true, -- off: only the engine's Clouds layer
-	count = 7,
-	bands = 3, -- long thin streaks low on the horizon
-	distance = 2600, -- studs from the camera
-	drift = 0.12, -- degrees per second round the horizon
-	dayFrom = 6, -- ClockTimes between which they show: the night sky belongs to the stars
-	dayTo = 18.8,
-	hideCover = 0.8, -- storm and night skies (Clouds.Cover at or above this) take them away
-}
 
 local function smooth(a: number, b: number, v: number): number
 	local t = math.clamp((v - a) / (b - a), 0, 1)

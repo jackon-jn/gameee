@@ -18,6 +18,7 @@ local ORDER = {
 	"WorldCoast",
 	"WorldSpawnFrame",
 	"GoldenVale",
+	"SkyClouds",
 }
 
 return function(Kit: any): string

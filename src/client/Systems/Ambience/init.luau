@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
+local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
@@ -509,7 +511,7 @@ function Ambience.start()
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w
+			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y)
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
@@ -522,7 +524,7 @@ function Ambience.start()
 			sky.MoonAngularSize = baseMoon * (1 - blood)
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
-		showBlood(blood * moonUp * (0.4 + 0.6 * Moods.nightAt(clockTime)))
+		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		if night then
 			local keep = 1 - starlit * (1 - wet)
@@ -535,6 +537,9 @@ function Ambience.start()
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
+		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
+		look = CloudAtmosphereController.step(look, camPos)
+		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
 
 		Lighting.Ambient = floorColor(look.ambient)
 		Lighting.OutdoorAmbient = floorColor(look.outdoor)
@@ -559,11 +564,11 @@ function Ambience.start()
 		sunRays.Intensity = look.rays
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
-		local moteRate = look.motes * tier.motes
+		local moteRate = look.motes * tier.motes * ground
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
-		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
+		local rate = (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * ground
 		rain.Rate = rate
 		rain.Enabled = rate > 1
 
@@ -577,8 +582,8 @@ function Ambience.start()
 	end)
 
 	Net.onClient("World.Lightning", function(position: any)
-		if typeof(position) ~= "Vector3" then
-			return
+		if typeof(position) ~= "Vector3" or CloudAtmosphereConfig.groundShare(camera.CFrame.Position.Y) < 0.5 then
+			return -- the storm stays under the clouds
 		end
 		colorGrade.Brightness = 0.35
 		task.delay(0.4 + math.random() * 2.1, Sounds.play, "Thunder")

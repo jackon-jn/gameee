@@ -120,3 +120,7 @@ Engine terrain grass is the default: it waves with the wind, needs no parts, and
 1. Screenshots from the same fixed cameras before and after, at clock 16.5, noon and midnight.
 2. Draw calls, triangles and frame time at graphics levels 21, 8 and 4, before and after.
 3. Walk, ride and surf the road once: no blocked path, no floating or buried prop.
+
+## Sky by height
+
+Clouds are painted, not realistic volume: white tops, periwinkle (176, 188, 232) undersides, a flat base. From the ground they are flat images (`tools/make_sky_textures.py`, 1024x512, transparent); from above they are untextured meshes (`B("SkyClouds")` builds the four shapes). Heights, counts and sizes are in `CloudAtmosphereConfig`; the looks above the clouds are in `CloudAtmosphereController/Looks.luau`. See "Sky by height" in `docs/MVP-SPEC.md`.
