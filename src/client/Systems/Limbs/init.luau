@@ -1,7 +1,7 @@
 --!strict
 -- The player's own injuries (docs/MVP-SPEC.md "Limb injuries"): break feedback, the limb figure by the HP bar and the
--- splint key (J, DPadLeft, or a tap on the figure). Pose shows everyone's injuries on their bodies. The server decides
--- every state; this only reads character attributes and asks for a splint.
+-- first-aid key (J, DPadLeft, or a tap on the figure). Pose shows everyone's injuries on their bodies. The server decides
+-- every state; this only reads character attributes, asks for a splint or bandage, and hides help prompts of no use.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,54 +24,60 @@ local NAMES = {
 	LeftLeg = "Left leg",
 	RightLeg = "Right leg",
 } :: { [Limbs.Limb]: string }
-local TREAT_ORDER = { "LeftLeg", "RightLeg", "RightArm", "LeftArm" } :: { Limbs.Limb } -- what slows you down most first
 
 local player = Players.LocalPlayer
 
 local System = {}
 
-local function worst(): Limbs.Limb?
-	for _, limb: Limbs.Limb in TREAT_ORDER do
-		if Limbs.read(player.Character, limb) == "Broken" then
-			return limb
-		end
-	end
-	return nil
+local function supply(attribute: string): number
+	local n = player:GetAttribute(attribute)
+	return if type(n) == "number" then n else 0
 end
 
--- What the player can do about a broken limb, for the input device in use.
+local function status(limb: Limbs.Limb): Limbs.Status
+	return Limbs.read(player.Character, limb)
+end
+
+local function nextLimb(): Limbs.Limb?
+	return Limbs.nextTreatment(status, supply("Splints"), supply("Bandages"))
+end
+
+-- What the player can do about their injuries, for the input device in use; "" when nothing needs doing.
 local function advice(): string
-	local count = player:GetAttribute("Splints")
-	if type(count) ~= "number" or count <= 0 then
-		return "Rest in the hub to heal"
+	local limb: Limbs.Limb? = nextLimb()
+	if not limb then
+		local broken = Limbs.nextTreatment(status, 1, 0) ~= nil
+		return if broken then "Rest in the hub to heal" else ""
 	end
 	local input = UserInputService.PreferredInput
 	local key = if input == Enum.PreferredInput.Touch
 		then "Tap"
 		elseif input == Enum.PreferredInput.Gamepad then "DPadLeft"
 		else "J" -- not GetStringForKeyCode: it answers in Hangul while a Korean keyboard is active
-	return `{key}: splint ({count})`
+	return if status(limb) == "Broken"
+		then `{key}: splint ({supply("Splints")})`
+		else `{key}: bandage ({supply("Bandages")})`
 end
 
 local function refresh()
 	local character = player.Character
 	local treating = character ~= nil and character:GetAttribute("LimbTreating") ~= nil
-	Figure.show(character, if treating then "Hold still" elseif worst() then advice() else "", treating)
+	Figure.show(character, if treating then "Hold still" else advice(), treating)
 end
 
 local function treat()
-	local limb = worst()
+	local limb = nextLimb()
 	if limb then
 		Net.fireServer("Limbs.Treat", limb)
 	end
 end
 
-local function onSync(limb: any, status: any, source: any)
+local function onSync(limb: any, now: any, source: any)
 	local name = NAMES[limb]
 	if not name then
 		return
 	end
-	if status == "Broken" then
+	if now == "Broken" then
 		Sounds.play("BoneBreak")
 		if not GuiService.ReducedMotionEnabled then
 			Feel.shake(0.5)
@@ -80,9 +86,48 @@ local function onSync(limb: any, status: any, source: any)
 		Figure.pulse()
 		local cause = Limbs.SOURCES[source]
 		Banners.toast(`{name} broken`, if cause then `{cause.label}. {advice()}` else advice(), Theme.EMBER)
-	elseif status == "Splinted" then
+	elseif now == "Splinted" then
 		Sounds.play("PaperRustle")
 		Banners.toast(`{name} splinted`, `Healed in {Limbs.SPLINT_TIME} seconds`)
+	end
+end
+
+local function onHelped(limb: any, other: any, iHelped: any)
+	local name = NAMES[limb]
+	if name then
+		Sounds.play("PaperRustle")
+		local part = string.lower(name)
+		Banners.toast(
+			if iHelped then `You set {other}'s {part}` else `{other} set your {part}`,
+			"Fully healed",
+			Theme.GOLD
+		)
+	end
+end
+
+local function onShop(result: any)
+	if result == "bought" then
+		Sounds.play("PaperRustle")
+		Banners.toast("First-aid kit", "1 splint and 1 bandage", Theme.GOLD)
+	elseif result == "gold" then
+		Banners.toast("Not enough gold", `The kit costs {Limbs.KIT_PRICE} gold`)
+	elseif result == "full" then
+		Banners.toast("Your bag cannot hold more")
+	end
+end
+
+-- Help prompts show only on other players and only while this player has a splint to give.
+local function refreshPrompts()
+	local canHelp = supply("Splints") > 0
+	for _, other in Players:GetPlayers() do
+		if other == player then
+			continue -- bindCharacter hides that one the moment it appears
+		end
+		local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		local prompt = root and root:FindFirstChild(Limbs.HELP_PROMPT)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.Enabled = canHelp
+		end
 	end
 end
 
@@ -91,6 +136,11 @@ local function bindCharacter(character: Model)
 		character:GetAttributeChangedSignal(Limbs.attribute(limb)):Connect(refresh)
 	end
 	character:GetAttributeChangedSignal("LimbTreating"):Connect(refresh)
+	character.DescendantAdded:Connect(function(child)
+		if child.Name == Limbs.HELP_PROMPT and child:IsA("ProximityPrompt") then
+			child.Enabled = false -- nobody splints themselves with the help prompt
+		end
+	end)
 	refresh()
 end
 
@@ -120,12 +170,19 @@ function System.start()
 	Figure.build(treat)
 	makeInput()
 	Net.onClient("Limbs.Sync", onSync)
+	Net.onClient("Limbs.Helped", onHelped)
+	Net.onClient("Limbs.Shop", onShop)
 	player:GetAttributeChangedSignal("Splints"):Connect(refresh)
+	player:GetAttributeChangedSignal("Bandages"):Connect(refresh)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	if player.Character then
 		bindCharacter(player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
+	while true do
+		refreshPrompts()
+		task.wait(0.1)
+	end
 end
 
 return System

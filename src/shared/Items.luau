@@ -27,6 +27,9 @@ local Items: { [string]: Item } = {
 	HoneyBread = { name = "Honey Bread", kind = "Food", sell = 12 },
 	FisherBroth = { name = "Fisher's Broth", kind = "Food", sell = 16 },
 	AnglerFeast = { name = "Angler's Feast", kind = "Food", sell = 16 },
+	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
+	Splint = { name = "Splint", kind = "Remedy", sell = 0 },
+	Bandage = { name = "Bandage", kind = "Remedy", sell = 0 },
 	-- Forged at the anvil (docs/MVP-SPEC.md, Forge). The merchant never buys blades: players trade them at stalls.
 	BladeCommon = { name = "Common Blade", kind = "Blade", sell = 0 },
 	BladeUncommon = { name = "Uncommon Blade", kind = "Blade", sell = 0 },

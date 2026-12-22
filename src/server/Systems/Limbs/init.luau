@@ -1,14 +1,18 @@
 --!strict
 -- Limb injuries (docs/MVP-SPEC.md "Limb injuries"): holds each player's four limbs, breaks them when a boss system
--- reports a hit, and heals them (splint, hub, respawn). Rules and numbers: Shared.Limbs. A client can only ask to use a
--- splint. State goes out as character attributes; the character attribute LimbTreating names the limb being splinted.
+-- reports a hit, and heals them (splint, bandage, a teammate, hub, respawn). Rules and numbers: Shared.Limbs. A client
+-- can only ask to use a splint or a bandage; HelpPrompt lets others splint you, Apothecary sells the first-aid kit. State goes out as character attributes; the character attribute LimbTreating names the limb being splinted.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Apothecary = require(script.Apothecary)
+local HelpPrompt = require(script.HelpPrompt)
 local HubSafeZone = require(script.Parent.HubSafeZone)
+local Inventory = require(script.Parent.Inventory)
+local Journal = require(script.Parent.Journal)
 
 local STEP = 0.25 -- seconds between recovery steps
 
@@ -16,6 +20,7 @@ type LimbState = { health: number, status: Limbs.Status, lastHit: number, healAt
 type Body = { character: Model, limbs: { [Limbs.Limb]: LimbState }, treating: boolean, hubTime: number }
 
 local bodies: { [Player]: Body } = {}
+local starters: { [Player]: number } = {} -- free splints left this session, spent before the ones in the bag
 
 local System = {}
 
@@ -103,19 +108,70 @@ function System.healLimb(player: Player, limb: Limbs.Limb)
 	end
 end
 
-local function splints(player: Player): number
-	local n = player:GetAttribute("Splints")
-	return if type(n) == "number" then n else 0
+local function supply(player: Player, item: "Splint" | "Bandage"): number
+	local free = if item == "Splint" then starters[player] or 0 else 0
+	return free + Inventory.count(player, item)
+end
+
+-- Player attributes for the client: how many of each it can use.
+local function publish(player: Player)
+	player:SetAttribute("Splints", supply(player, "Splint"))
+	player:SetAttribute("Bandages", supply(player, "Bandage"))
+end
+
+local function spend(player: Player, item: "Splint" | "Bandage"): boolean
+	local free = starters[player] or 0
+	local ok = true
+	if item == "Splint" and free > 0 then
+		starters[player] = free - 1
+	else
+		ok = Inventory.remove(player, item, 1)
+	end
+	publish(player)
+	return ok
+end
+
+-- Called by a boss system for each player it pays: first aid, and the comeback card for a win on a broken leg.
+function System.bossFelled(player: Player, boss: "Golem" | "Warden")
+	for item, n in Limbs.DROPS[boss] do
+		Inventory.add(player, item, n)
+	end
+	local character = living(player)
+	if Limbs.onOneLeg(character) then
+		Net.fire("Limbs.Comeback", player)
+	end
+end
+
+-- `helper` held the prompt on `patient` for TREAT_TIME: their splint heals the worst broken limb at once.
+local function help(helper: Player, patient: Player)
+	local _, _, from = living(helper)
+	local character, _, to = living(patient)
+	if helper == patient or not from or not character or not to then
+		return
+	end
+	local limb: Limbs.Limb? = Limbs.nextTreatment(function(l: Limbs.Limb)
+		return Limbs.read(character, l)
+	end, supply(helper, "Splint"), 0)
+	-- twice the range: the helper may drift, and the server sees both a little late
+	if not limb or (from.Position - to.Position).Magnitude > Limbs.HELP_RANGE * 2 or not spend(helper, "Splint") then
+		return
+	end
+	System.healLimb(patient, limb)
+	Journal.count(helper, "mend", 1)
+	Net.fire("Limbs.Helped", helper, limb, patient.DisplayName, true)
+	Net.fire("Limbs.Helped", patient, limb, helper.DisplayName, false)
 end
 
 local function treat(player: Player, limb: Limbs.Limb)
 	local character, hum, root = living(player)
-	if not character or not hum or not root or splints(player) <= 0 then
+	if not character or not hum or not root then
 		return
 	end
 	local body = bodyOf(player, character)
 	local state = body.limbs[limb]
-	if body.treating or state.status ~= "Broken" then
+	local was = state.status
+	local item: "Splint" | "Bandage" = if was == "Broken" then "Splint" else "Bandage"
+	if body.treating or (was ~= "Broken" and was ~= "Sprained") or supply(player, item) <= 0 then
 		return
 	end
 	body.treating = true
@@ -128,7 +184,7 @@ local function treat(player: Player, limb: Limbs.Limb)
 			player.Character ~= character
 			or hum.Health <= 0
 			or hum.Health < health
-			or state.status ~= "Broken" -- the hub or a system healed it meanwhile
+			or state.status ~= was -- the hub, a friend or time healed it meanwhile, or it got worse
 			or (root.Position - start).Magnitude > Limbs.TREAT_MOVE
 		then
 			done = false
@@ -138,10 +194,14 @@ local function treat(player: Player, limb: Limbs.Limb)
 	end
 	body.treating = false
 	character:SetAttribute("LimbTreating", nil)
-	if done and player.Parent then
-		player:SetAttribute("Splints", splints(player) - 1)
+	if not done or not player.Parent or not spend(player, item) then
+		return
+	end
+	if item == "Splint" then
 		state.healAt = os.clock() + Limbs.SPLINT_TIME
 		set(player, body, limb, Limbs.HEALTH, "Splinted")
+	else
+		set(player, body, limb, Limbs.HEALTH, "Normal")
 	end
 end
 
@@ -152,6 +212,9 @@ local function step(player: Player, dt: number)
 	if not character or not root or not body or body.character ~= character then
 		return
 	end
+	HelpPrompt.show(player, root, Limbs.nextTreatment(function(limb: Limbs.Limb)
+		return body.limbs[limb].status
+	end, 1, 0) ~= nil)
 	local now = os.clock()
 	body.hubTime = if HubSafeZone.inHub(root.Position) then body.hubTime + dt else 0
 	for limb: Limbs.Limb, state in body.limbs do
@@ -170,7 +233,11 @@ local function step(player: Player, dt: number)
 end
 
 function System.start()
-	Net.declare("Limbs.Sync")
+	for _, name in { "Comeback", "Helped", "Shop", "Sync" } do
+		Net.declare(`Limbs.{name}`)
+	end
+	HelpPrompt.start(help)
+	Apothecary.start()
 	Net.on("Limbs.Treat", {
 		perSecond = 4,
 		check = function(_, limb)
@@ -179,7 +246,8 @@ function System.start()
 	}, treat)
 
 	local function join(player: Player)
-		player:SetAttribute("Splints", Limbs.STARTER_SPLINTS)
+		starters[player] = Limbs.STARTER_SPLINTS
+		publish(player)
 	end
 	Players.PlayerAdded:Connect(join)
 	for _, player in Players:GetPlayers() do
@@ -187,6 +255,7 @@ function System.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		bodies[player] = nil
+		starters[player] = nil
 	end)
 
 	-- Studio only: setting the workspace attribute DebugBreakLimb to a limb name breaks it for every player (playtests).
@@ -204,6 +273,7 @@ function System.start()
 	while true do
 		local dt = task.wait(STEP)
 		for _, player in Players:GetPlayers() do
+			publish(player) -- the bag changes elsewhere: drops, purchases, trades
 			step(player, dt)
 		end
 	end

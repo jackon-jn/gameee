@@ -63,6 +63,7 @@ local function pay(spec: Bosses.Mini, position: Vector3)
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
+			Limbs.bossFelled(player, "Warden")
 		end
 	end
 end
