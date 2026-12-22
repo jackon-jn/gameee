@@ -21,10 +21,10 @@ Skins.OF = {
 	simurgh = { skin = "wing", wide = 0.62, bright = true, last = "dive" },
 	butterfly = { skin = "moth", wide = 0.62, last = "swarm" },
 	maui = { skin = "rope", wide = 0.45, last = "ring" }, -- the rope that caught the sun
-	sickle = { skin = "gates", wide = 0.5, last = "ring" }, -- the seven gates of the world below
+	sickle = { skin = "veils", wide = 0.6, last = "ring" }, -- the seven veils given up at the seven gates below
 	pike = { skin = "pike", follow = true, wide = 0.42, last = "bite" },
 	xibalba = { skin = "bats", wide = 0.6, last = "swarm" },
-	leigong = { skin = "drums", wide = 0.5, last = "ring" }, -- the ring of thunder drums
+	leigong = { skin = "storm", wide = 0.6, last = "ring" }, -- thunderheads and the bolt in them
 	barque = { skin = "boat", wide = 0.55, last = "ring" }, -- the boat of the sun
 	ygg = { skin = "branch", wide = 0.6, last = "ring" },
 	keris = { skin = "serpent", follow = true, wide = 0.42, last = "bite" },
@@ -356,73 +356,79 @@ function DRAW.rope(brush)
 end
 
 -- Seven gates in a row, each larger than the last, light standing in their doors.
-function DRAW.gates(brush)
-	for i = 0, 6 do
-		local t = i / 6
-		local half, tall = 0.26 + t * 0.2, 0.55 + t * 0.4
-		local x = -3.6 + i * 0.95 + t * 1.3
-		local foot = -tall
-		for k = 0, 2 do -- light in the door
-			local at = x + (k - 1) * half * 0.55
-			brush({ at, foot }, { at, 0 }, { at, tall * 0.45 }, half * 0.3, 0.55, 0.95, 0.35, 0.3)
+function DRAW.veils(brush)
+	for i = 0, 6 do -- seven veils, each let go a little later than the last
+		local start, y = 3.9 - i * 0.28, 0.72 - i * 0.2
+		local wave = 0.2 + i * 0.03
+		local last = { start, y * 0.35 }
+		for k = 1, 4 do -- one long S of cloth, thinner toward its end
+			local t = k / 4
+			local x = start - t * (5.4 + (i % 3) * 0.7)
+			local at = { x, y * (0.45 + t * 0.55) + sin(t * 6.2 + i * 1.1) * wave * t }
+			local swell = { (last[1] + at[1]) / 2, (last[2] + at[2]) / 2 + cos(t * 5 + i) * wave * 0.5 }
+			local wide = 0.17 * (1.15 - t)
+			brush(last, swell, at, wide, 0.12 + t * 0.45, 0.2 + t * 0.5, 0.35, 0.4)
+			brush(
+				{ last[1], last[2] + wide * 0.8 },
+				{ swell[1], swell[2] + wide * 0.8 },
+				{ at[1], at[2] + wide * 0.6 },
+				0.025,
+				0,
+				0.15
+			) -- light on its hem
+			last = at
 		end
-		for side = -1, 1, 2 do -- pillars
-			local at = x + side * half
-			brush({ at, foot }, { at, 0 }, { at, tall * 0.5 }, 0.075, 0.1, 0.1, 0.15, 0.1)
-			brush({ at - 0.12, foot + 0.02 }, { at, foot + 0.04 }, { at + 0.12, foot + 0.02 }, 0.05, 0, 0.1)
-		end
-		arc(brush, x, tall * 0.4, half, 0, math.pi, 0.07, 0.05)
-		arc(brush, x, tall * 0.4, half * 1.35, 0.15, math.pi - 0.15, 0.035, 0.3)
-		brush({ x, tall * 0.4 + half * 0.8 }, { x, tall * 0.5 + half }, { x, tall * 0.55 + half * 1.5 }, 0.07, 0, 0)
+	end
+	for i = 0, 9 do -- stars caught in the cloth
+		local x, y = -2.8 + i * 0.62, sin(i * 2.4) * 0.6
+		brush({ x - 0.09, y }, { x, y }, { x + 0.09, y }, 0.035, 0, 0)
+		brush({ x, y - 0.13 }, { x, y }, { x, y + 0.13 }, 0.03, 0, 0)
 	end
 end
 
 -- The thunder drums, linked by lightning.
-function DRAW.drums(brush)
-	local function spark(x0: number, y0: number, x1: number, y1: number, seed: number)
+function DRAW.storm(brush)
+	for i = 0, 6 do -- thunderheads rolling back from the hammer
+		local t = i / 6
+		local x, r = -3.1 + t * 5.9, 0.26 + t * 0.2
+		local y = 0.36 + sin(i * 2.1) * 0.1
+		brush({ x + r * 1.6, y - 0.42 }, { x, y - 0.3 }, { x - r * 2.6, y - 0.14 }, r * 0.7, 0.55, 0.95, 0.4, 0.3)
+		for k = 0, 1 do -- the curl: a wave folding over itself
+			local a = 2.6 - k * 1.5
+			local from, to = r * (1 - k * 0.22), r * (0.78 - k * 0.28)
+			brush(
+				polar({ x, y }, a, from, from),
+				polar({ x, y }, a - 0.8, from * 1.2, from * 1.2),
+				polar({ x, y }, a - 1.6, to, to),
+				0.1 - k * 0.02,
+				0.3,
+				0.12
+			)
+		end
+	end
+	local function bolt(x0: number, y0: number, x1: number, y1: number, joints: number, wide: number, seed: number)
 		local last = { x0, y0 }
-		for k = 1, 4 do
-			local t = k / 4
-			local off = if k == 4 then 0 else sin(seed * 7 + k * 2.6) * 0.22
+		for k = 1, joints do
+			local t = k / joints
+			local off = if k == joints then 0 else (if k % 2 == 0 then 1 else -1) * (0.14 + 0.1 * sin(seed + k * 2.6))
 			local at = { x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + off }
-			brush(last, { (last[1] + at[1]) / 2, (last[2] + at[2]) / 2 }, at, 0.06, 0, 0.05, 0.25, 0.2)
+			brush(
+				last,
+				{ (last[1] + at[1]) / 2, (last[2] + at[2]) / 2 },
+				at,
+				wide * (1.1 - t * 0.8),
+				0,
+				0.08,
+				0.06,
+				0.5
+			)
 			last = at
 		end
 	end
-	for i = 0, 4 do
-		local t = i / 4
-		local x, r = -3.35 + t * 6.55, 0.42 + t * 0.28
-		if i < 4 then
-			spark(x + r, 0.12, x + 1.45, -0.05, i)
-			spark(x + r * 0.8, -0.3, x + 1.5, -0.3, i + 9)
-		end
-		for k = 0, 3 do -- the skin
-			brush(
-				{ x - r * 0.75, (k - 1.5) * r * 0.4 },
-				{ x, (k - 1.5) * r * 0.5 },
-				{ x + r * 0.75, (k - 1.5) * r * 0.4 },
-				r * 0.28,
-				0.75,
-				0.8,
-				0.2,
-				0.4
-			)
-		end
-		arc(brush, x, 0, r, 0, math.pi * 2, 0.09, 0.1)
-		arc(brush, x, 0, r * 1.22, 0.4, math.pi * 2 + 0.4, 0.03, 0.4)
-		for k = 0, 2 do -- three commas chase each other on it
-			local a = k / 3 * math.pi * 2 + i
-			brush(
-				polar({ x, 0 }, a, r * 0.42, r * 0.42),
-				polar({ x, 0 }, a + 0.9, r * 0.62, r * 0.62),
-				polar({ x, 0 }, a + 1.9, r * 0.42, r * 0.42),
-				r * 0.2,
-				0,
-				0.35,
-				1,
-				0.2
-			)
-		end
+	bolt(3.9, 0.02, -3.8, -0.2, 11, 0.085, 1) -- the stroke itself, and what forks from it
+	for i = 0, 5 do
+		local x = 3 - i * 1.05
+		bolt(x, -0.06, x - 1.2, if i % 2 == 0 then -0.85 else 0.75, 5, 0.045, i * 3)
 	end
 end
 

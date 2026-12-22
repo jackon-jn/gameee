@@ -267,7 +267,7 @@ function Look.fade(tool: Tool, look: Look?, shown: number, near: boolean)
 end
 
 -- Dresses `tool`, just taken in hand by `char`; the model follows when it is loaded.
-function Look.wear(char: Model, tool: Tool, id: string, scale: number): Look?
+function Look.wear(char: Model, tool: Tool, id: string, scale: number, summoned: () -> ()): Look?
 	local style = WeaponStyles.DATA[id]
 	local handle = tool:FindFirstChild("Handle")
 	local set = WeaponAnims.SETS[id]
@@ -305,8 +305,10 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number): Look?
 			end
 		end
 		if fresh then
-			WeaponFx.reveal(char, id, hands[1], scale)
-			Voice.reveal(id, char:GetPivot().Position)
+			WeaponFx.reveal(char, id, hands[1], scale, function()
+				summoned()
+				Voice.reveal(id, char:GetPivot().Position)
+			end)
 		else
 			WeaponFx.draw(id, hands[1], scale)
 		end

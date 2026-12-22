@@ -592,19 +592,19 @@ end
 
 -- A legendary drawn for the first time (1.5 s): the colour goes out of the world and light gathers into the hand, a line
 -- of dawn runs up the blade, the crow's wings open out of it, and as they fold back into the steel the light breaks out.
-local WINGS, SNAP = 0.45, 1.3 -- seconds
+local WINGS, SNAP = 0.6, 1.35 -- seconds
 local function summon(char: Model, root: BasePart, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local function middle(): CFrame
 		return handle.CFrame * CFrame.new(0, style.reach * 0.55, 0)
 	end
 	Cinema.hush(char, WINGS)
-	Cinema.lens(char, 5, WINGS, 6)
-	for i = 0, 2 do -- threads of light closing in on the blade
+	Cinema.lens(char, 6, WINGS, 9)
+	for i = 0, 3 do -- threads of light closing in on the blade
 		arc(id, "strands", middle, {
-			radius = 6,
-			sweep = rad(240),
-			width = 0.3,
+			radius = 8,
+			sweep = rad(260),
+			width = 0.45,
 			head = 0.2,
 			life = 0.5,
 			delay = i * 0.08,
@@ -614,22 +614,22 @@ local function summon(char: Model, root: BasePart, id: string, handle: BasePart,
 	end
 	Strokes.blade(id, function()
 		return handle.CFrame
-	end, style.reach, 2.2, 0.16, 1.1, WINGS - 0.08)
+	end, style.reach, 3.2, 0.2, SNAP - WINGS + 0.25, WINGS - 0.12)
 	Strokes.fly(id, function()
 		local at = middle()
 		return at.Position, at.UpVector
-	end, { span = 12, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.3, fold = 0.35 })
+	end, { span = 19, life = SNAP - WINGS + 0.2, delay = WINGS, beats = 0.9, unfold = 0.22, fold = 0.35 })
 	task.delay(WINGS, function()
-		Kit.flash(handle.Position, style.glow, 16)
-		Kit.burst(EMBER, middle(), style.glow, 1, amount(20, scale))
+		Kit.flash(handle.Position, style.glow, 26)
+		Kit.burst(EMBER, middle(), style.glow, 1.4, amount(34, scale))
 	end)
 	task.delay(SNAP, function()
 		if not handle.Parent then
 			return
 		end
 		Cinema.lines(char, style.glow, 0.35)
-		burst(id, middle().Position, nil, 4.5, 0.4, 0)
-		groundRing(id, root.Position, root.CFrame.LookVector, 9, scale, 0)
+		burst(id, middle().Position, nil, 6, 0.4, 0)
+		groundRing(id, root.Position, root.CFrame.LookVector, 12, scale, 0)
 		Kit.burst(EMBER, middle(), style.glow, 1, amount(26, scale))
 	end)
 end
@@ -637,7 +637,7 @@ end
 local REVEAL_WAIT = 3 -- seconds the painted strokes may take before the reveal goes on without them
 
 -- A weapon seen for the first time, held by `handle`: its light climbs the wielder and its myth runs once round them.
-function Powers.reveal(char: Model, id: string, handle: BasePart, scale: number)
+function Powers.reveal(char: Model, id: string, handle: BasePart, scale: number, began: () -> ())
 	task.spawn(function()
 		local style = WeaponStyles.DATA[id]
 		local waited = 0
@@ -648,6 +648,7 @@ function Powers.reveal(char: Model, id: string, handle: BasePart, scale: number)
 		if not (char.Parent and handle.Parent and root and root:IsA("BasePart")) then
 			return
 		end
+		began()
 		if id == LEGEND then
 			summon(char, root, id, handle, scale)
 			return

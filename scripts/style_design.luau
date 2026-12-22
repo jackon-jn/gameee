@@ -123,6 +123,15 @@ return {
 				cut(-70, 118, -128, { time = 0.9, st = 30 }),
 				cut(87, 158, -68, { time = 1.3, wait = 5.2, st = 48 }),
 			}, { lift = 6, flip = 360, step = 9, power = 2, slow = 1.35, slam = true, shape = "round" }),
+			-- no attack: a tier 10 sword taken up for the first time. Gathered low, raised to the sky, brought down.
+			summon = move({
+				poses({
+					{ hand = { 0.5, -0.8, -0.45 }, blade = { 0.55, -0.35, -0.75 }, lean = 12, twist = -26 },
+					{ hand = { 0.12, 0.98, -0.25 }, blade = { 0, 1, -0.06 }, lean = -9, twist = -6 },
+					{ hand = { 0.12, 0.98, -0.25 }, blade = { 0, 1, -0.06 }, lean = -9, twist = -6 },
+					{ hand = { 0.85, -0.45, -0.3 }, blade = { 0.8, -0.12, -0.6 }, lean = 6, twist = -26 },
+				}, { wait = 4.2, time = 6.2, st = 24 }),
+			}),
 		},
 	},
 

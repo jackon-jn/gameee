@@ -952,7 +952,12 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.look, s.leftTrails, s.last = nil, nil, nil
 		local style = key:GetAttribute("Style")
 		if key:IsA("Tool") and type(style) == "string" and WeaponAnims.SETS[name] then
-			local look = Look.wear(char, key, style, tierScale())
+			local look = Look.wear(char, key, style, tierScale(), function()
+				local summon = WeaponAnims.SETS[name].summon
+				if summon and s.key == key and s.clip == nil then
+					s.clip, s.step, s.from, s.t, s.used = summon, nil, nil, 0, os.clock()
+				end
+			end)
 			s.look = look
 			s.leftTrails = if look and look.left then makeTrails(look.folder, char, name) else nil
 		end

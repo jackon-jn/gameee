@@ -75,6 +75,7 @@ for id, style in WeaponStyles.DATA do
 	StyleMoves.SETS[id] = {
 		hold = kind.hold,
 		combo = combo,
+		summon = if band == 4 then kind.moves.summon else nil,
 		length = style.reach,
 		wrist = hands.wrist,
 		leftWrist = hands.leftWrist,
