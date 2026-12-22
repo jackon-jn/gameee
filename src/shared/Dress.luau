@@ -13,7 +13,7 @@ local function piece(parent: Instance, limb: BasePart, name: string, size: Vecto
 	part.Name = name
 	part.Size = size
 	part.Color = color
-	part.Material = Enum.Material.Fabric
+	part.Material = Enum.Material.Plastic -- as the body, or the same colour reads far darker
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
