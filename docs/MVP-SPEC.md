@@ -912,7 +912,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 |---|---|
 | one leg | walk speed x0.7, jump x0.6, no sprint, no double jump |
 | both legs | walk speed x0.5, same limits |
-| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 |
+| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 (direct hits; burns and burning ground keep full damage) |
 | left arm | potion and food cooldown x2, no glide |
 
 - **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
@@ -928,7 +928,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Client `Limbs`
 
-- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key H) uses a splint on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
+- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses a splint on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
 - `Movement` multiplies walk speed and jump, and refuses sprint, double jump and glide, from the attributes.
 
 ### Abuse
