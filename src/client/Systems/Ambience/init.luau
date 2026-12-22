@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
+local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
@@ -509,7 +511,7 @@ function Ambience.start()
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w
+			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y)
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
@@ -535,6 +537,9 @@ function Ambience.start()
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
+		-- above the clouds the height decides (unchanged below them); the ground's weather stays on the ground
+		look = CloudAtmosphereController.step(look, camPos)
+		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
 
 		Lighting.Ambient = floorColor(look.ambient)
 		Lighting.OutdoorAmbient = floorColor(look.outdoor)
@@ -559,11 +564,11 @@ function Ambience.start()
 		sunRays.Intensity = look.rays
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
-		local moteRate = look.motes * tier.motes
+		local moteRate = look.motes * tier.motes * ground
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
-		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
+		local rate = (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * ground
 		rain.Rate = rate
 		rain.Enabled = rate > 1
 
