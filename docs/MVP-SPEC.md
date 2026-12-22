@@ -117,7 +117,7 @@ Flow:
   Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
   finished art.
 - **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
-  over a grid of tiles, with Begin Journey and Back below; right a live `ViewportFrame` portrait in a torn frame showing
+  over a grid of tiles, with Begin Journey and Back below (on phones under the portrait); right a live `ViewportFrame` portrait in a torn frame showing
   look and bloodline.
 - **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
   leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
