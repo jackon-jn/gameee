@@ -846,6 +846,10 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 - Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
 - Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
 
+### Place
+
+`Workspace.Map.SpawnHub.FishingCorner` at the foot of the pond dock, about 450 studs from the spawn: a stall where Tobin the Fishmonger stands (the server builds him on the `FishMerchant` post, as it does the townsfolk) and a cooking fire with a pot. Builder: `tools/world/MapBuilder/HubFishing.luau`, run by itself in Edit.
+
 ### Screens (client `Fishing`)
 
 All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the touch buttons at phone size.

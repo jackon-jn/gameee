@@ -15,6 +15,7 @@ local Inventory = require(script.Parent.Inventory)
 local MemoryBook = require(script.Parent.MemoryBook)
 local PlayerData = require(script.Parent.PlayerData)
 local Rod = require(script.Rod)
+local Townsfolk = require(script.Parent.Townsfolk)
 local WorldClock = require(script.Parent.WorldClock)
 
 -- fish: {u = its own number, id = species, g = grams}; best: species id -> heaviest grams; landed: fish ever caught
@@ -35,6 +36,14 @@ type Session = {
 local STEP = 0.2
 local RAY_UP, RAY_DOWN, BED_DOWN = 15, 130, 600
 local KEEP_RANK = 5 -- "sell all" leaves Legendary and Mythic fish; they sell one at a time
+
+local FISHMONGER = {
+	name = "Tobin",
+	title = "the Fishmonger",
+	skin = Color3.fromRGB(196, 148, 112),
+	shirt = Color3.fromRGB(58, 92, 112),
+	trousers = Color3.fromRGB(70, 56, 44),
+}
 
 local rng = Random.new()
 local sessions: { [Player]: Session } = {}
@@ -371,7 +380,13 @@ function Fishing.start()
 			bind(thing)
 		end
 	end
-	each(FishingConfig.MERCHANT_TAG, "SellFish", "Sell fish", "Fishmonger")
+	each(FishingConfig.MERCHANT_TAG, "SellFish", "Sell fish", `{FISHMONGER.name} {FISHMONGER.title}`)
+	for _, post in CollectionService:GetTagged(FishingConfig.MERCHANT_TAG) do
+		local figure = if post:IsA("BasePart") then Townsfolk.figure(post, FISHMONGER) else nil
+		if figure then
+			figure.Parent = workspace
+		end
+	end
 	each(FishingConfig.COOK_TAG, "CookFish", "Cook", "Cooking fire")
 
 	Players.PlayerRemoving:Connect(function(player)

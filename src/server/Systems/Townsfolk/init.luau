@@ -19,6 +19,8 @@ end
 
 local System = {}
 
+type Look = { name: string, title: string, skin: Color3, shirt: Color3, trousers: Color3 }
+
 local roots: { [string]: BasePart } = {} -- person id -> their spawned root
 
 local function near(player: Player, id: string): boolean
@@ -49,12 +51,12 @@ local function talk(player: Player, id: string, override: string?)
 end
 
 -- A still copy of the StarterCharacter rig in the person's colours, feet on the anchor's bottom face (an NPC_Anchor
--- is a 6-stud marker post standing on the ground), facing the anchor's front.
-local function build(anchor: BasePart, person: Townsfolk.Person): Model?
+-- is a 6-stud marker post standing on the ground), facing the anchor's front. Fishing builds its fishmonger with it.
+function System.figure(anchor: BasePart, person: Look): (Model?, BasePart?)
 	local template = StarterPlayer:FindFirstChild("StarterCharacter")
 	if not template or not template:IsA("Model") then
 		warn("Townsfolk: no StarterCharacter rig to build from")
-		return nil
+		return nil, nil
 	end
 	local model = template:Clone()
 	model.Name = `{person.name} {person.title}`
@@ -76,7 +78,7 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if not hum or not root or not root:IsA("BasePart") then
 		model:Destroy()
-		return nil
+		return nil, nil
 	end
 	hum.DisplayName = `{person.name} {person.title}`
 	hum.NameDisplayDistance = 40
@@ -86,7 +88,14 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	local height = hum.HipHeight + root.Size.Y / 2 + (if hum.RigType == Enum.HumanoidRigType.R6 then 2 else 0)
 	local feet = anchor.CFrame * CFrame.new(0, -anchor.Size.Y / 2, 0)
 	model:PivotTo(feet * CFrame.new(0, height, 0))
+	return model, root
+end
 
+local function build(anchor: BasePart, person: Townsfolk.Person): Model?
+	local model, root = System.figure(anchor, person)
+	if not model or not root then
+		return nil
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = `{person.name} {person.title}`
