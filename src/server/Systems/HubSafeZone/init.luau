@@ -1,9 +1,11 @@
 --!strict
--- Hub safe zone: characters run at 24 studs/s while inside the hub square (bounds from HubLayout), 16 outside.
+-- Hub safe zone: characters run at 24 studs/s while inside the hub square (bounds from HubLayout), 16 outside,
+-- plus the speed share of their bloodline's passive.
 -- The server sets WalkSpeed and the Humanoid attribute BaseSpeed (the client Movement system multiplies it when sprinting); no remotes, nothing for the client to send.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local H = require(ReplicatedStorage.Shared.HubLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 
@@ -26,7 +28,8 @@ function HubSafeZone.start()
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if root and hum and root:IsA("BasePart") then
-				local speed = speedAt(root.Position)
+				local line = Bloodlines.get(player:GetAttribute("Bloodline")) -- the server's own attribute
+				local speed = speedAt(root.Position) * (1 + if line then line.speed else 0)
 				if hum:GetAttribute("BaseSpeed") ~= speed then
 					hum:SetAttribute("BaseSpeed", speed)
 				end

@@ -1,6 +1,10 @@
 --!strict
 -- Shared art for the world map and the minimap (made 2026-12-18): the painted world as 4x4 tiles and one icon
 -- sprite sheet. The tiles cover -HALF..HALF on both axes; 1 tile = 2048 studs, row along Z, column along X.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
+
 local MapArt = {}
 
 MapArt.SPRITE = "rbxassetid://110384716090093"
@@ -43,8 +47,6 @@ local CELLS: { [string]: Vector2 } = {
 	seal = Vector2.new(384, 256),
 	flag = Vector2.new(512, 256),
 }
-
-export type Pin = { x: number, z: number, c: number }
 
 function MapArt.image(parent: Instance?, name: string, size: number): ImageLabel
 	local image = Instance.new("ImageLabel")
@@ -119,19 +121,10 @@ function MapArt.poiGlyph(key: string): string
 	return named[key] or "flag"
 end
 
--- Decodes the player attribute MapPins ("x,z,c;x,z,c", written by the server's MapPins system).
-function MapArt.pins(text: any): { Pin }
-	local list: { Pin } = {}
-	if type(text) ~= "string" then
-		return list
-	end
-	for _, part in string.split(text, ";") do
-		local x, z, c = string.match(part, "^(%-?%d+),(%-?%d+),(%d)$")
-		if x and z and c then
-			table.insert(list, { x = tonumber(x) :: number, z = tonumber(z) :: number, c = tonumber(c) :: number })
-		end
-	end
-	return list
+-- What a custom pin looks like off the paper map, where the ink cross (icon 1) shows as a flag.
+function MapArt.pinGlyph(icon: number?): string
+	local glyph = MapPinData.ICONS[icon or 1]
+	return if glyph and glyph ~= "cross" then glyph else "flag"
 end
 
 return MapArt
