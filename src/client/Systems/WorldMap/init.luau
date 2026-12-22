@@ -76,6 +76,7 @@ type Item = {
 	frame: GuiObject,
 	wx: number,
 	wz: number,
+	dy: number?, -- pixels to move it down (AnchorPoint cannot go below 0)
 	w: number?, -- stud size of a box item; nil for a fixed-size marker
 	d: number?,
 	layer: string,
@@ -219,7 +220,7 @@ local function place(item: Item)
 		return
 	end
 	local at = toScreen(item.wx, item.wz)
-	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y))
+	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y) + (item.dy or 0))
 	if item.w and item.d then
 		item.frame.Size = UDim2.fromOffset(math.max(2, item.w * scale), math.max(2, item.d * scale))
 		if item.label and item.minPx then
@@ -686,13 +687,14 @@ local function buildWorld()
 			})
 		else -- a town or site: its name shows once found, when zoomed in
 			local label = plate(zoneName(zone), 19)
-			label.AnchorPoint = Vector2.new(0.5, -0.85) -- just under its icon
+			label.AnchorPoint = Vector2.new(0.5, 0)
 			label.ZIndex = 21
 			local at = LABEL_AT[zone.id] or Vector2.new(cx, cz)
 			addItem({
 				frame = label,
 				wx = at.X,
 				wz = at.Y,
+				dy = if zone.id == "Hub" then -60 else 20, -- under its icon; the hub's goes above "You"
 				layer = OVER,
 				zoomMin = REALM_ZOOM,
 				show = function()
@@ -1830,7 +1832,10 @@ function WorldMap.start()
 	end)
 	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
-	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(paint)
+	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(function()
+		paint()
+		layout() -- turns a "?" into its icon and brings up the name while the map is open
+	end)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(paint)
 	player:GetAttributeChangedSignal("MapPins"):Connect(rebuildPins)
 	player:GetAttributeChangedSignal("MapFog"):Connect(function()
