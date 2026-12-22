@@ -9,8 +9,8 @@ local Stars: { [string]: { [string]: (Fx) -> () } } = {}
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
-local WHITE = Color3.new(1, 1, 1)
 local NIGHT = Color3.fromHex("18215c")
+local PALE = Color3.fromHex("9db6ff") -- starlight that does not vanish by day
 local RED = Color3.fromHex("ff5a72")
 local TAU = math.pi * 2
 
@@ -60,7 +60,7 @@ local function star(fx: Fx, at: Vector3, size: number, time: number, color: Colo
 		face = true,
 		size = size,
 		time = time,
-		color = color or fx.c.core,
+		color = color or PALE,
 		glow = 2.6,
 		from = 2,
 		fadeIn = 0.08,
@@ -95,7 +95,7 @@ local function trace(
 			end
 		end
 		return points[#points]
-	end, { time = time, width = width, life = stay, color = color or fx.c.main, bright = 3 })
+	end, { time = time, width = width, life = stay, color = color or fx.c.main, bright = 2.6, core = false })
 	for i, point in points do
 		fx:after(reach[i] / total * time, function()
 			star(fx, point, size or 1.3, stay + 0.1, if i % 3 == 1 then fx.c.accent else nil)
@@ -136,7 +136,7 @@ local function living(
 	end
 	for i = 2, #list do
 		fx:beam(point(list[i - 1]), point(list[i]), {
-			width = 0.32,
+			width = 0.6,
 			time = time,
 			color = if i % 3 == 0 then fx.c.accent else fx.c.main,
 			grow = 0.1 + i * 0.05,
@@ -176,7 +176,8 @@ end
 -- A little of the night leaves the hand.
 local function spark(fx: Fx)
 	local hand = fx:hand()
-	star(fx, hand, 1.8, 0.25, fx.c.accent)
+	fx:gather({ at = hand, radius = 3.5, time = 0.18, color = fx.c.main, puff = "star" })
+	star(fx, hand, 3.2, 0.3, fx.c.accent)
 	fx:puff("star", { at = hand, amount = 5, scale = 0.6, color = fx.c.core })
 	fx:voice("cast")
 end
@@ -202,17 +203,18 @@ end
 Stars["Pin a Star"] = {
 	cast = spark,
 	pin = function(fx)
-		fx:flat("star", { on = fx.part, face = true, size = 2, spin = 300, color = fx.c.accent, glow = 2.6 })
-		follow(fx, { width = 0.6, color = fx.c.main })
+		fx:flat("star", { on = fx.part, face = true, size = 3.4, spin = 300, color = fx.c.accent, glow = 2.6 })
+		follow(fx, { width = 1.3, color = fx.c.main, core = false })
 	end,
 	pinEnd = function(fx)
-		star(fx, fx.at, 3, 0.25)
-		fx:puff("star", { amount = 6, scale = 0.7 })
+		star(fx, fx.at, 5.5, 0.35, fx.c.accent)
+		fx:ring({ dir = fx.dir, from = 0.6, to = 3.2, time = 0.3, color = fx.c.main, thick = 0.16 })
+		fx:puff("star", { amount = 10, color = fx.c.accent })
 		fx:sound("chime_soft", { volume = 0.45, pitch = 1.1 + math.random() * 0.2 })
 	end,
 	star = function(fx)
-		fx:flat("ringSoft", { on = fx.part, face = true, size = 3.2, color = fx.c.main, glow = 0.8, alpha = 0.6 })
-		fx:flat("star", { on = fx.part, face = true, size = 1.9, spin = 25, bob = 0.2, color = fx.c.core, glow = 2.6 })
+		fx:flat("ringSoft", { on = fx.part, face = true, size = 4.4, color = fx.c.main, glow = 1, alpha = 0.4 })
+		fx:flat("star", { on = fx.part, face = true, size = 3, spin = 25, bob = 0.2, color = fx.c.accent, glow = 2.6 })
 		fx:mark("stars", { at = fx.at, size = 3.6, color = fx.c.main, glow = 1.3, alpha = 0.35 })
 		fx:stream("star", { rate = 2.5, area = 1, scale = 0.5, speed = { 0.5, 1.5 }, color = fx.c.main })
 		fx:onEnd(function(how)
@@ -228,9 +230,9 @@ Stars["Pin a Star"] = {
 	sting = function(fx)
 		local from = fx.data.from
 		if typeof(from) == "Vector3" then
-			fx:beam(from, fx.at, { width = 0.4, time = 0.22, color = fx.c.main })
+			fx:beam(from, fx.at, { width = 1, time = 0.25, color = fx.c.main })
 		end
-		star(fx, fx.at, 1.8, 0.2)
+		star(fx, fx.at, 3.4, 0.25, fx.c.accent)
 		fx:voice("hit")
 	end,
 	fall = function(fx)
@@ -257,8 +259,9 @@ Stars["Join the Lines"] = {
 			radius = 7,
 			arc = 140,
 			tilt = 45,
-			width = 1.6,
-			color = fx.c.main,
+			width = 2,
+			color = fx.c.accent,
+			core = false,
 			puff = "star",
 		})
 		fx:voice("cast")
@@ -271,7 +274,7 @@ Stars["Join the Lines"] = {
 	end,
 	web = function(fx)
 		local points = fx.data.points
-		trace(fx, points, 0.22, 0.75, 1, fx.c.main, 2.6)
+		trace(fx, points, 0.22, 0.75, 1.3, fx.c.accent, 4)
 		for i = 2, #points do
 			fx:beam(points[i - 1], points[i], {
 				width = 1.3,
@@ -286,7 +289,7 @@ Stars["Join the Lines"] = {
 		fx:sound("chime_soft", { volume = 0.6, pitch = 0.9 })
 	end,
 	cut = function(fx)
-		star(fx, fx.at, 2, 0.18)
+		star(fx, fx.at, 4, 0.25, fx.c.accent)
 		fx:puff("streak", { amount = 5, color = fx.c.accent })
 		fx:voice("hit")
 	end,
@@ -318,8 +321,8 @@ Stars["Loaded Die"] = {
 		fx:solid({
 			on = part,
 			cf = CFrame.new(),
-			size = Vector3.one * 1.7,
-			color = NIGHT,
+			size = Vector3.one * 2.2,
+			color = fx.c.deep,
 			material = Enum.Material.Glass,
 			alpha = 0.15,
 			rise = 0.06,
@@ -327,7 +330,7 @@ Stars["Loaded Die"] = {
 		})
 		fx:flat(
 			"glow",
-			{ on = part, face = true, size = 4.4, time = fx.time, color = fx.c.main, glow = 1, alpha = 0.5 }
+			{ on = part, face = true, size = 6, time = fx.time, color = fx.c.main, glow = 1.3, alpha = 0.3 }
 		)
 		fx:each(0.7, function(k)
 			local hop = math.abs(math.cos(k * math.pi * 2.5)) * (1 - k) * 4
@@ -341,25 +344,24 @@ Stars["Loaded Die"] = {
 			end)
 		end
 		fx:after(0.7, function()
+			-- The face it shows, large on the air.
+			fx:flat(
+				"page",
+				{ at = top + UP * 0.8, face = true, size = 5.4, time = 0.85, color = fx.c.deep, glow = 1.2 }
+			)
 			for _, pip in PIPS[number] do
-				star(
-					fx,
-					top + right() * pip[1] * 0.95 + UP * pip[2] * 0.95,
-					1.7,
-					0.75,
-					if number == 6 then fx.c.accent else nil
-				)
+				star(fx, top + right() * pip[1] * 1.5 + UP * (pip[2] * 1.5 + 0.8), 3, 0.8, fx.c.accent)
 			end
 			fx:ring({ at = floor + UP * 0.3, from = 0.5, to = 2 + number * 0.6, time = 0.3, thick = 0.2 })
 			fx:sound("chime_soft", { volume = 0.6, pitch = 0.8 + number * 0.1 })
 		end)
 	end,
 	dot = function(fx)
-		fx:flat("star", { on = fx.part, face = true, size = 1.7, spin = 240, color = fx.c.accent, glow = 2.8 })
-		follow(fx, { width = 0.55, color = fx.c.main })
+		fx:flat("star", { on = fx.part, face = true, size = 2.6, spin = 240, color = fx.c.accent, glow = 2.8 })
+		follow(fx, { width = 1, color = fx.c.main, core = false })
 	end,
 	dotEnd = function(fx)
-		star(fx, fx.at, 2.6, 0.2)
+		star(fx, fx.at, 4, 0.3, fx.c.accent)
 		fx:puff("star", { amount = 5, scale = 0.7 })
 	end,
 }
@@ -376,27 +378,37 @@ Stars["Three Cards"] = {
 			local chosen = i == card
 			fx:flat("page", {
 				on = on,
-				offset = UP * 4.2 + right() * (i - 2) * 2,
+				offset = UP * 5.4 + right() * (i - 2) * 3.2,
 				face = true,
-				size = 1.5,
+				size = if chosen then 3 else 2.5,
 				tall = 1.5,
 				time = if chosen then 1.6 else 0.6,
 				turn = (2 - i) * 9,
-				color = if chosen then fx.c.main else fx.c.deep,
-				glow = if chosen then 1.6 else 1,
+				color = if chosen then fx.c.main:Lerp(fx.c.deep, 0.45) else fx.c.deep,
+				glow = if chosen then 1.1 else 1,
 			})
 		end
 		fx:after(0.45, function()
 			fx:flat(CARD[card], {
 				on = on,
-				offset = UP * 4.2 + right() * (card - 2) * 2,
+				offset = UP * 5.4 + right() * (card - 2) * 3.2,
 				face = true,
-				size = 1.1,
+				size = 2.2,
 				time = 1.1,
 				color = fx.c.accent,
 				glow = 3,
 			})
-			fx:spiral({ on = on, from = 2, to = 1.4, up = 4, turns = 1.5, time = 0.5, width = 0.4, color = fx.c.accent })
+			fx:spiral({
+				on = on,
+				from = 2,
+				to = 1.4,
+				up = 4,
+				turns = 1.5,
+				time = 0.5,
+				width = 0.9,
+				color = fx.c.accent,
+				core = false,
+			})
 			fx:sound("buff", { volume = 0.5 })
 		end)
 		fx:aura({ target = on, time = fx.time, color = fx.c.main, edge = fx.c.accent, fill = 0.95, line = 0.45 })
@@ -457,13 +469,20 @@ Stars["Red Thread"] = {
 	miss = miss,
 	thread = function(fx)
 		local a, b = fx.data.a, fx.data.b
-		fx:beam(a, b, { width = 0.42, color = RED, strip = "thread", sag = 1.2, wave = 0.4, taper = false, grow = 0.2 })
-		fx:beam(a, b, { width = 0.16, color = fx.c.core, sag = 1.2, wave = 0.4, grow = 0.3 })
+		fx:beam(a, b, { width = 0.9, color = RED, strip = "thread", sag = 1.2, wave = 0.4, taper = false, grow = 0.2 })
+		fx:beam(a, b, { width = 0.25, color = fx.c.accent, sag = 1.2, wave = 0.4, grow = 0.3 })
 		for _, place in { a, b } do
 			local at = Paint.where(place)
 			if at then
-				star(fx, at, 2.6, 0.4, RED)
+				star(fx, at, 4, 0.4, RED)
 			end
+		end
+		-- The knot is tied in the middle.
+		local one, two = Paint.where(a), Paint.where(b)
+		if one and two then
+			local mid = (one + two) / 2 + UP * 0.5
+			fx:flat("knot", { at = mid, face = true, size = 5, time = 0.9, from = 2, color = RED, glow = 2 })
+			fx:puff("star", { at = mid, amount = 8, color = fx.c.accent })
 		end
 		fx:onEnd(function(how)
 			local p, q = Paint.where(a), Paint.where(b)
@@ -478,7 +497,7 @@ Stars["Red Thread"] = {
 		fx:voice("hit")
 	end,
 	knot = function(fx)
-		fx:flat("knot", { on = fx.part, face = true, size = 2.2, bob = 0.2, color = RED, glow = 2 })
+		fx:flat("knot", { on = fx.part, face = true, size = 3.2, bob = 0.2, color = RED, glow = 2 })
 		fx:flat("glow", { on = fx.part, face = true, size = 3.6, color = RED, glow = 0.8, alpha = 0.6 })
 	end,
 }
@@ -500,12 +519,22 @@ Stars["Running Wolf"] = {
 		local on = fx.target or fx.caster
 		local root = on:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
+			-- It leaps out of the dark first, then only its stars run on.
+			fx:figure("wolf", {
+				at = root.Position + root.CFrame.LookVector * 7 + root.CFrame.RightVector * 3 + UP * 2.5,
+				size = 9,
+				time = 0.9,
+				from = 0.4,
+				color = fx.c.main,
+				glow = 1.6,
+				mirror = facesLeft(root.CFrame.LookVector),
+			})
 			living(
 				fx,
 				root,
 				WOLF,
-				2,
-				root.CFrame.RightVector * 4.2 - UP * 0.6,
+				3,
+				root.CFrame.RightVector * 5 + UP * 0.3,
 				facesLeft(root.CFrame.LookVector),
 				fx.time
 			)
@@ -565,7 +594,7 @@ Stars["Three Star Belt"] = {
 			end
 		end
 		for i = 2, #BOW do
-			fx:beam(place(BOW[i - 1]), place(BOW[i]), { width = 0.4, color = fx.c.main, grow = 0.15 * i })
+			fx:beam(place(BOW[i - 1]), place(BOW[i]), { width = 0.7, color = fx.c.main, grow = 0.15 * i })
 		end
 		fx:beam(place(BOW[1]), function()
 			return fx:hand()
@@ -596,10 +625,15 @@ Stars["Three Star Belt"] = {
 	arrow = function(fx)
 		local size = math.clamp(fx.data.size or 1, 0.6, 3)
 		local part, last = fx.part, fx.part.Position
-		follow(
-			fx,
-			{ width = 0.6 + size * 0.45, life = 0.35, color = fx.c.main, tail = NIGHT, puff = "star", rate = 24 }
-		)
+		follow(fx, {
+			width = 1.1 + size * 0.5,
+			life = 0.5,
+			core = false,
+			color = fx.c.main,
+			tail = NIGHT,
+			puff = "star",
+			rate = 24,
+		})
 		fx:flat("star", { on = part, face = true, size = 1.6 + size, color = fx.c.accent, glow = 3 })
 		for i = 1, 2 do
 			fx:flat("star", { on = part, offset = -fx.dir * i * 1.8, face = true, size = 1.1 + size * 0.4, glow = 2.6 })
@@ -610,8 +644,9 @@ Stars["Three Star Belt"] = {
 		end)
 	end,
 	arrowEnd = function(fx)
-		star(fx, fx.at, 4.4, 0.25, fx.c.accent)
-		fx:puff("star", { amount = 10 })
+		star(fx, fx.at, 7, 0.35, fx.c.accent)
+		fx:ring({ dir = fx.dir, from = 1, to = 5, time = 0.35, color = fx.c.main, thick = 0.18 })
+		fx:puff("star", { amount = 14, color = fx.c.accent })
 		fx:voice("hit")
 	end,
 	grown = function(fx)
@@ -632,19 +667,42 @@ Stars["Sky Shield"] = {
 			offset = look * 2.6,
 			dir = look,
 			double = true,
-			size = 5.4,
-			color = NIGHT,
+			size = 7.4,
+			color = fx.c.deep,
 			glow = 1.6,
-			alpha = 0.35,
+			alpha = 0.2,
 		})
-		fx:flat(
-			"ringDouble",
-			{ on = on, offset = look * 2.6, dir = look, double = true, size = 5.6, spin = 20, color = fx.c.main }
-		)
-		fx:flat(
-			"markStars",
-			{ on = on, offset = look * 2.7, dir = look, double = true, size = 4.6, spin = -12, color = fx.c.core }
-		)
+		fx:flat("ringDouble", {
+			on = on,
+			offset = look * 2.6,
+			dir = look,
+			double = true,
+			size = 7.6,
+			spin = 20,
+			color = fx.c.accent,
+			glow = 1.8,
+		})
+		fx:flat("markStars", {
+			on = on,
+			offset = look * 2.7,
+			dir = look,
+			double = true,
+			size = 6.4,
+			spin = -12,
+			color = PALE,
+			glow = 1.6,
+		})
+		-- The sun in the middle.
+		fx:flat("star", {
+			on = on,
+			offset = look * 2.8,
+			dir = look,
+			double = true,
+			size = 3,
+			spin = 40,
+			color = fx.c.accent,
+			glow = 2.4,
+		})
 		fx:sound("guard_up", { volume = 0.5 })
 		fx:onEnd(function(how)
 			fx:puff("star", { at = (Paint.where(on) or fx.at) + look * 2.6, amount = 10, area = 2 })
@@ -765,7 +823,7 @@ Stars["Hanging Star"] = {
 		fx:beam(high, function()
 			local at = Paint.where(on)
 			return at and at + UP * 2
-		end, { width = 0.14, time = fx.time, color = fx.c.core, strip = "thread", taper = false })
+		end, { width = 0.4, time = fx.time, color = fx.c.accent, strip = "thread", taper = false })
 		fx:flat("glow", {
 			on = on,
 			offset = UP * 11,
@@ -780,14 +838,23 @@ Stars["Hanging Star"] = {
 			on = on,
 			offset = UP * 11,
 			face = true,
-			size = 6,
+			size = 8,
 			time = fx.time,
 			bob = 0.35,
+			spin = 12,
 			color = fx.c.accent,
 			glow = 3,
 		})
 		fx:every(0.5, math.floor(fx.time / 0.5), function(i)
 			fx:sound("tick", { volume = 0.2 + i * 0.05, pitch = 0.8 + i * 0.05 })
+			-- Every creak draws a ring in toward the star.
+			local at = high()
+			if at then
+				fx:flat(
+					"ringThin",
+					{ at = at, face = true, size = 3, from = 4, time = 0.45, color = fx.c.main, glow = 1.6 }
+				)
+			end
 		end)
 		fx:voice("cast")
 	end,
@@ -1022,7 +1089,15 @@ Stars["Drawn Beast"] = {
 Stars["Robe of Night"] = {
 	robe = function(fx)
 		local on = fx.target or fx.caster
-		fx:aura({ target = on, color = NIGHT, edge = fx.c.main, fill = 0.35, line = 0.1 })
+		fx:aura({ target = on, color = NIGHT, edge = fx.c.main, fill = 0.35, line = 0.05 })
+		fx:figure("moon", {
+			at = (Paint.where(on) or fx.at) + UP * 3.5,
+			size = 8,
+			time = 0.8,
+			from = 0.4,
+			color = fx.c.main,
+			glow = 1.6,
+		})
 		local body = on
 		for _, s in { -1, 0, 1 } do
 			fx:beam(function()
@@ -1031,7 +1106,7 @@ Stars["Robe of Night"] = {
 				return (body:GetPivot() * CFrame.new(s * 1.6, -2.2 + math.sin(os.clock() * 3 + s) * 0.25, 2.3)).Position
 			end, { width = 1.5, color = NIGHT, strip = "stars", wave = 0.2, alpha = 0.05, taper = false })
 		end
-		fx:stream("star", { on = on, rate = 7, area = 1.4, height = 3, scale = 0.5, color = fx.c.core })
+		fx:stream("star", { on = on, rate = 7, area = 1.4, height = 3, scale = 0.8, color = fx.c.accent })
 		fx:voice("cast")
 	end,
 	tread = function(fx)
@@ -1063,9 +1138,16 @@ Stars["Cut Thread"] = {
 						+ (side * math.sin(open) * (if length < 0 then -1 else 1) + UP * math.cos(open)) * length
 				end
 			end
-			fx:beam(pivot, blade(6), { width = 1, time = fx.time + 0.12, color = fx.c.main })
-			fx:beam(pivot, blade(-3), { width = 0.5, time = fx.time + 0.12, color = fx.c.accent })
-			local tip = blade(6)()
+			fx:beam(pivot, blade(8), { width = 2, time = fx.time + 0.12, color = fx.c.main:Lerp(fx.c.deep, 0.5) })
+			fx:beam(pivot, blade(-3), { width = 0.9, time = fx.time + 0.12, color = fx.c.accent })
+			local grip = blade(-3)()
+			if grip then
+				fx:flat(
+					"ringThin",
+					{ at = grip, face = true, size = 2.6, time = fx.time, color = fx.c.accent, glow = 2 }
+				)
+			end
+			local tip = blade(8)()
 			if tip then
 				star(fx, tip, 2, 0.35, fx.c.accent)
 			end
@@ -1075,7 +1157,10 @@ Stars["Cut Thread"] = {
 	end,
 	snip = function(fx)
 		local at = fx.at + UP * 1.5
-		fx:flat("slashClean", { at = at, face = true, size = 11, tall = 0.3, time = 0.16, color = WHITE, glow = 3 })
+		fx:flat(
+			"slashClean",
+			{ at = at, face = true, size = 15, tall = 0.35, time = 0.22, color = fx.c.accent, glow = 2.4 }
+		)
 		answer(fx, fx.at, math.max(fx.radius, 4), 0.6)
 		fx:freeze(0.05)
 		fx:sound("snap", { volume = 0.6 })

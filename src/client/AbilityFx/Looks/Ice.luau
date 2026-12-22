@@ -199,16 +199,16 @@ local SHARED: { [string]: (Fx) -> () } = {
 		fx:flat("snow", {
 			at = at,
 			face = true,
-			size = 3.2,
+			size = 4.6,
 			time = 0.7,
 			from = 0.2,
 			spin = 12,
-			color = WHITE,
-			glow = 1.5,
+			color = fx.c.main,
+			glow = 1.8,
 			fadeOut = 0.45,
 		})
-		halo(fx, { at = at, dir = fx.dir, from = 0.5, to = 2.4, time = 0.5, color = PALE })
-		chips(fx, at, 4, 0.3, 7)
+		halo(fx, { at = at, dir = fx.dir, from = 0.5, to = 3, time = 0.5, color = fx.c.main })
+		chips(fx, at, 6, 0.45, 9)
 		glimmer(fx, at, 1.4, 2, 1.6)
 		fx:voice("hit", { volume = 0.55 })
 	end,
@@ -289,13 +289,13 @@ Ice["Ice"] = {
 -- A slim glass rod with a thread of light in it.
 local function needle(fx: Fx, frame: CFrame?, on: BasePart?, time: number?)
 	local lie = CFrame.Angles(math.pi / 2, 0, 0)
-	for i, wide in { 0.24, 0.1 } do
+	for i, wide in { 0.46, 0.2 } do
 		fx:solid({
 			cf = (frame or CFrame.new()) * lie,
 			on = on,
 			column = true,
-			size = Vector3.new(wide, 3.2 - i * 0.2, wide),
-			color = if i == 1 then PALE else WHITE,
+			size = Vector3.new(wide, 4.2 - i * 0.2, wide),
+			color = if i == 1 then fx.c.main else WHITE,
 			material = if i == 1 then M.Glass else M.Neon,
 			alpha = if i == 1 then 0.2 else 0,
 			rise = 0.05,
@@ -309,7 +309,7 @@ local function needleShot(fx: Fx)
 	needle(fx, nil, part)
 	fx:ribbon(function()
 		return part.Position
-	end, { time = math.max(fx.time, 0.2), width = 0.35, life = 0.16, strip = "ray", color = WHITE, tail = fx.c.main })
+	end, { time = math.max(fx.time, 0.2), width = 1.1, life = 0.26, strip = "ray", color = fx.c.main, core = false })
 end
 
 local function needleEnd(fx: Fx)
@@ -318,7 +318,7 @@ local function needleEnd(fx: Fx)
 	end
 	-- It stays where it struck.
 	needle(fx, CFrame.lookAlong(fx.at - fx.dir * 0.7, fx.dir), nil, 3)
-	fx:flat("glint", { face = true, size = 1.6, time = 0.6, color = WHITE })
+	fx:flat("snow", { face = true, size = 3, time = 0.8, from = 0.2, spin = 20, color = fx.c.main, glow = 1.6 })
 	fx:sound("glass_small", { volume = 0.25, pitch = 1.6 })
 end
 
@@ -328,9 +328,18 @@ Ice["Needle Fan"] = {
 		-- The fan is there for a blink before it flies.
 		for i = -2, 2 do
 			local way = CFrame.fromAxisAngle(UP, math.rad(i * 13)):VectorToWorldSpace(dir)
-			trace(fx, { hand, hand + way * 3.4 }, 0.08, 0.2, 0.3)
+			trace(fx, { hand, hand + way * 5 }, 0.08, 0.9, 0.3, fx.c.main)
 		end
-		fx:flat("glint", { at = hand, face = true, size = 2.4, time = 0.4, color = WHITE })
+		fx:flat("snow", {
+			at = hand + dir,
+			face = true,
+			size = 5,
+			time = 0.45,
+			from = 0.2,
+			spin = 40,
+			color = fx.c.main,
+			glow = 1.6,
+		})
 		fx:voice("cast", { volume = 0.6 })
 	end,
 	needle = needleShot,
@@ -470,6 +479,17 @@ Ice["Rime Catch"] = {
 				rise = 0.06,
 			})
 			fx:flat("glint", { on = limb, face = true, size = 3, color = WHITE, glow = 2.4, spin = 30 })
+			-- A frost flower opens before the raised arm: here is where the blade will stop.
+			fx:flat("snow", {
+				on = limb,
+				offset = flatOf(fx.dir) * 1.6,
+				face = true,
+				size = 5.5,
+				from = 0.2,
+				spin = 25,
+				color = fx.c.main,
+				glow = 1.6,
+			})
 		end
 		fx:sound("guard_up", { volume = 0.4, pitch = 1.3 })
 	end,
@@ -485,7 +505,7 @@ Ice["Rime Catch"] = {
 					from:Lerp(to, 0.35) + UP * (0.5 - i * 0.4),
 					from:Lerp(to, 0.7) - UP * 0.3,
 					to + UP * 0.4 * i,
-				}, 0.22, 0.4, 0.8)
+				}, 0.22, 1.1, 0.8, fx.c.main)
 			end)
 		end
 		for i = 1, 5 do
@@ -493,8 +513,8 @@ Ice["Rime Catch"] = {
 			fx:after(0.05 * i, function()
 				fx:solid({
 					cf = CFrame.lookAlong(from:Lerp(to, k * 0.85), to - from) * CFrame.Angles(0, 0, i * 0.8),
-					size = Vector3.one * (0.5 + 0.25 * k),
-					color = PALE,
+					size = Vector3.one * (0.9 + 0.7 * k),
+					color = if i % 2 == 0 then PALE else fx.c.main,
 					material = M.Glass,
 					alpha = 0.2,
 					rise = 0.12,
@@ -504,10 +524,16 @@ Ice["Rime Catch"] = {
 		end
 		fx:aura({ target = body, time = 1, color = fx.c.main, edge = WHITE, fill = 0.6 })
 		frost(fx, to, 3.5)
-		fx:flat(
-			"snow",
-			{ at = from:Lerp(to, 0.4), face = true, size = 5, time = 0.8, spin = 10, color = WHITE, glow = 2.4 }
-		)
+		fx:flat("snow", {
+			at = from:Lerp(to, 0.5) + UP,
+			face = true,
+			size = 9,
+			time = 0.9,
+			from = 0.2,
+			spin = 10,
+			color = fx.c.main,
+			glow = 1.8,
+		})
 		fx:sound("counter", { volume = 0.5 })
 		fx:voice("hit")
 		fx:freeze(0.07)
@@ -656,12 +682,12 @@ Ice["Hairline Crack"] = {
 		local a = Paint.ground(fx.at + fx.dir * 1.5) + UP * 0.2
 		local b = Paint.ground(fx.to) + UP * 0.2
 		local line = crooked(a, b, 9, 0.8)
-		trace(fx, line, 0.36, 0.28, 0.7)
+		trace(fx, line, 0.36, 1, 0.8, fx.c.main)
 		-- Short side cracks.
 		for i = 3, #line - 1, 2 do
 			fx:after(0.04 * i, function()
 				local out = flatOf(line[i] - line[i - 1]):Cross(UP) * (if i % 4 == 1 then 1.6 else -1.6)
-				trace(fx, { line[i], line[i] + out }, 0.1, 0.14, 0.5)
+				trace(fx, { line[i], line[i] + out * 1.4 }, 0.1, 0.5, 0.6, fx.c.main)
 			end)
 		end
 		local target = fx.target
@@ -674,15 +700,15 @@ Ice["Hairline Crack"] = {
 					at - UP + fx.dir * -1.3 + UP * 0.2,
 					at + UP * 0.4 - fx.dir * 1.2,
 					at + UP * 1.6 - fx.dir,
-				}, 0.14, 0.24, 0.5)
+				}, 0.14, 0.8, 0.5, WHITE)
 				fx:flat("markCrack", {
 					on = target,
 					offset = -fx.dir * 1.2,
 					face = true,
-					size = 3.6,
+					size = 6.5,
 					time = 0.4,
 					from = 0.2,
-					color = WHITE,
+					color = fx.c.main,
 					glow = 2.4,
 				})
 			end)
@@ -691,8 +717,24 @@ Ice["Hairline Crack"] = {
 	end,
 	shatter = function(fx)
 		local chill, at = fx.radius, fx.at
-		local big = 0.5 + chill * 0.28
-		chips(fx, at, 6 + 5 * math.floor(chill), 0.4 + 0.12 * chill, 8 + 3 * chill)
+		local big = 0.85 + chill * 0.23
+		chips(fx, at, 10 + 4 * math.floor(chill), 0.6 + 0.1 * chill, 12 + 3 * chill)
+		-- The two halves of the frozen body slide apart along the line.
+		for side = -1, 1, 2 do
+			fx:slash({
+				at = at,
+				dir = fx.dir,
+				radius = 3.4 * big,
+				arc = 130,
+				tilt = 65 * side,
+				strip = "ray",
+				width = 1.4 * big,
+				time = 0.12,
+				life = 0.45,
+				color = fx.c.main,
+				core = false,
+			})
+		end
 		snow(fx, at, 1.4, 8 + 4 * math.floor(chill), 6 * big)
 		for i = 1, 2 do
 			halo(fx, {
@@ -711,8 +753,8 @@ Ice["Hairline Crack"] = {
 			time = 0.8,
 			from = 0.25,
 			spin = 8,
-			color = WHITE,
-			glow = 2.6,
+			color = fx.c.main,
+			glow = 2,
 			fadeOut = 0.5,
 		})
 		frost(fx, at, 5 * big)
@@ -741,8 +783,21 @@ local worn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 Ice["Plate on Plate"] = {
 	still = function(fx)
 		local at = Paint.ground(fx.at)
-		halo(fx, { at = at + UP * 0.2, from = 5, to = 2, time = 0.9, color = PALE })
+		halo(fx, { at = at + UP * 0.2, from = 6, to = 2, time = 0.9, color = fx.c.main })
+		frost(fx, at, 4)
 		snow(fx, fx.at + UP * 2, 2.5, 8, 0.5)
+		-- The cold stands round the body as one frost flower, then waits.
+		fx:flat("snow", {
+			at = fx.at + fx.dir * 2.5 + UP * 1.5,
+			face = true,
+			size = 7,
+			time = 0.9,
+			from = 1.4,
+			fadeIn = 0.1,
+			spin = 40,
+			color = fx.c.main,
+			glow = 1.8,
+		})
 	end,
 	plate = function(fx)
 		local body = fx.caster
@@ -766,8 +821,23 @@ Ice["Plate on Plate"] = {
 			rise = 0.12,
 		})
 		local at = (on.CFrame * place).Position
-		fx:flat("glint", { at = at, face = true, size = 3, time = 0.6, color = WHITE, glow = 2.6 })
-		snow(fx, at, 0.8, 4)
+		-- Each knock stamps a frost flower on the air, bigger with every plate.
+		fx:flat("snow", {
+			at = at,
+			face = true,
+			size = 4 + n,
+			time = 0.7,
+			from = 1.6,
+			fadeIn = 0.08,
+			turn = n * 12,
+			color = fx.c.main,
+			glow = 1.8,
+		})
+		halo(
+			fx,
+			{ at = at, dir = on.CFrame.LookVector, from = 0.6, to = 2.4 + 0.3 * n, time = 0.35, color = fx.c.main }
+		)
+		snow(fx, at, 0.8, 6)
 		fx:sound("guard_up", { volume = 0.45, pitch = 0.9 + 0.08 * n })
 		fx:onEnd(function()
 			worn[body] = math.max(0, (worn[body] or 1) - 1)
@@ -779,10 +849,10 @@ Ice["Plate on Plate"] = {
 			local out = round(i / 8 * TAU, 1)
 			fx:ribbon(function(k)
 				return at + out * (1.4 + (r - 1.4) * k) + UP * (0.6 * math.sin(k * math.pi))
-			end, { time = 0.25, width = 0.7, life = 0.4, strip = "ray", color = WHITE, tail = fx.c.main })
+			end, { time = 0.25, width = 1.6, life = 0.4, strip = "ray", color = fx.c.main, core = false })
 		end
 		chips(fx, at, 16, 0.8, 18)
-		halo(fx, { at = at, from = 1.5, to = r, time = 0.45, color = PALE })
+		halo(fx, { at = at, from = 1.5, to = r, time = 0.45, color = fx.c.main })
 		fx:voice("hit")
 	end,
 }
@@ -1231,8 +1301,8 @@ Ice["Brittle Blade"] = {
 			width = 1.8 + 0.3 * grown,
 			time = 0.16,
 			life = 0.45,
-			color = WHITE,
-			tail = fx.c.main,
+			color = fx.c.main,
+			core = false,
 		})
 		fx:slash({
 			dir = fx.dir,
@@ -1240,10 +1310,10 @@ Ice["Brittle Blade"] = {
 			arc = 130,
 			tilt = 22,
 			strip = "ray",
-			width = 0.4,
+			width = 0.7,
 			time = 0.18,
 			life = 0.45,
-			color = PALE,
+			color = fx.c.accent,
 			core = false,
 		})
 		snow(fx, fx.at + fx.dir * 5, 2, 4, 3)
@@ -1251,10 +1321,10 @@ Ice["Brittle Blade"] = {
 	end,
 	snap = function(fx)
 		chips(fx, fx.at, 20, 0.8, 18)
-		fx:flat("glint", { face = true, size = 9, time = 0.7, color = WHITE, glow = 2.8, spin = 20 })
+		fx:flat("snow", { face = true, size = 10, time = 0.7, from = 0.2, color = fx.c.main, glow = 2, spin = 20 })
 		for i = 1, 7 do
 			local out = (round(i / 7 * TAU, 1) + UP * 0.35).Unit
-			trace(fx, { fx.at, fx.at + out * fx.radius * 0.8 }, 0.18, 0.4, 0.45)
+			trace(fx, { fx.at, fx.at + out * fx.radius * 0.8 }, 0.18, 1.2, 0.45, fx.c.main)
 		end
 		halo(fx, { from = 1, to = fx.radius, time = 0.5, color = WHITE })
 		frost(fx, fx.at, fx.radius * 0.7)
@@ -1286,12 +1356,12 @@ Ice["Calving"] = {
 				)
 			end
 			fx:after(0.12 * i, function()
-				trace(fx, points, 0.5, 0.3, 0.7)
+				trace(fx, points, 0.5, 0.8, 0.7, fx.c.main)
 			end)
 		end
 		fx:mark(
 			"crack",
-			{ at = floor, size = r * 2.4, time = 1.1, color = WHITE, glow = 1.8, from = 0.2, fadeIn = 0.7 }
+			{ at = floor, size = r * 2.4, time = 1.1, color = fx.c.main, glow = 1.8, from = 0.2, fadeIn = 0.7 }
 		)
 		snow(fx, floor + UP * tall, r * 0.6, 4)
 		fx:sound("rumble", { volume = 0.5, pitch = 0.9 })
@@ -1299,11 +1369,11 @@ Ice["Calving"] = {
 	calve = function(fx)
 		local at, r = fx.at + UP, fx.radius
 		-- Slabs lean out and slide off.
-		for i = 1, 3 do
-			local out = round(i / 3 * TAU + fx.at.X, 1)
+		for i = 1, 4 do
+			local out = round(i / 4 * TAU + fx.at.X, 1)
 			local slab = fx:solid({
 				cf = CFrame.new(at),
-				size = Vector3.new(2.6, 2.8, 0.7),
+				size = Vector3.new(3.4, 4.6, 1.3),
 				color = if i == 1 then WHITE else fx.c.main,
 				material = M.Glacier,
 				alpha = 0.1,
@@ -1314,20 +1384,29 @@ Ice["Calving"] = {
 			if slab then
 				local stone: BasePart = slab
 				fx:each(0.75, function(k)
-					stone.CFrame = CFrame.lookAlong(at + out * (0.8 + r * 0.6 * k) + UP * (1.2 - 2.6 * k * k), out)
+					stone.CFrame = CFrame.lookAlong(at + out * (0.8 + r * 0.6 * k) + UP * (2 - 3.4 * k * k), out)
 						* CFrame.Angles(-1.4 * k, 0, 0)
 					return nil
 				end)
 			end
 		end
 		chips(fx, at, 8, 0.8, 13)
-		halo(fx, { at = Paint.ground(at) + UP * 0.3, from = 1, to = r, time = 0.5, color = WHITE })
-		hush(fx, at, r * 0.5)
+		halo(fx, { at = Paint.ground(at) + UP * 0.3, from = 1, to = r, time = 0.5, color = fx.c.main })
+		fx:pillar({ at = Paint.ground(at), tall = 14, width = 2.4, time = 0.35, color = fx.c.main })
+		-- The slabs crash and throw up a white wake.
+		fx:after(0.5, function()
+			for i = 1, 4 do
+				local spot = Paint.ground(at + round(i / 4 * TAU + fx.at.X, 0.8 + r * 0.6))
+				fx:puff("mist", { at = spot + UP, amount = 4, scale = 1.2, area = 1, color = fx.c.main })
+				frost(fx, spot, 2.4, 1.2)
+			end
+		end)
 		fx:voice("big", { volume = 0.6 })
 		fx:shake(0.25, at)
 	end,
 	nothing = function(fx)
-		snow(fx, fx:hand(), 0.4, 3)
+		snow(fx, fx:hand(), 0.8, 8)
+		fx:flat("snow", { at = fx:hand(), face = true, size = 3.4, time = 0.4, color = fx.c.main, glow = 1.6 })
 		fx:sound("denied", { volume = 0.4 })
 	end,
 }

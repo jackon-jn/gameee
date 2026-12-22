@@ -129,6 +129,34 @@ local function growing(fx: Paint.Fx)
 	end)
 end
 
+-- Leaves or petals that open like a flower turned to the camera.
+local function rosette(
+	fx: Paint.Fx,
+	picture: string,
+	at: Vector3,
+	size: number,
+	color: Color3,
+	time: number,
+	glow: number?
+)
+	local camera = workspace.CurrentCamera
+	local side = if camera then camera.CFrame.RightVector else Vector3.xAxis
+	local high = if camera then camera.CFrame.UpVector else UP
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		fx:flat(picture, {
+			at = at + (side * math.sin(a) + high * math.cos(a)) * size * 0.32,
+			face = true,
+			size = size * 0.55,
+			from = 0.15,
+			time = time,
+			turn = math.deg(a),
+			color = color,
+			glow = glow or 1.4,
+		})
+	end
+end
+
 -- What follows a thrown thing.
 local function trail(fx: Paint.Fx, width: number, color: Color3, strip: string)
 	local part, last = fx.part, fx.part.Position
@@ -167,6 +195,7 @@ end
 Nature["Seed Sling"] = {
 	cast = function(fx)
 		fx:voice("cast")
+		fx:gather({ at = fx:hand(1), radius = 3.5, time = 0.2, color = LEAF, puff = "mote" })
 		fx:spiral({
 			on = fx.caster,
 			from = 2.4,
@@ -175,14 +204,14 @@ Nature["Seed Sling"] = {
 			turns = 1,
 			axis = fx.dir:Cross(UP),
 			time = 0.16,
-			width = 0.35,
+			width = 0.8,
 			life = 0.18,
 			strip = "vine",
 			color = LEAF,
 		})
 	end,
 	seed = function(fx)
-		trail(fx, 0.8, LEAF, "vine")
+		trail(fx, 1.3, LEAF, "vine")
 		fx:solid({
 			on = fx.part,
 			size = Vector3.one * 0.9,
@@ -196,7 +225,8 @@ Nature["Seed Sling"] = {
 		fx:flat("glow", { on = fx.part, face = true, size = 2.6, color = LEAF, glow = 1.4, alpha = 0.35 })
 	end,
 	seedEnd = function(fx)
-		fx:strike({ size = 2.4, puff = "mote", sound = "nature_hit" })
+		plain(fx, LEAF):strike({ size = 1.7, puff = "mote", sound = "nature_hit" })
+		rosette(fx, "leaf", fx.at + UP * 1.5, 7, LEAF, 0.6)
 		leaves(fx, fx.at, 8, 12)
 		petals(fx, fx.at, 3)
 	end,
@@ -241,18 +271,32 @@ Nature["Vine Swing"] = {
 			fx,
 			hand,
 			anchor,
-			{ width = 1, time = 0.55, color = MOSS, strip = "vine", taper = false, sag = 1, grow = 0.08 }
+			{ width = 1.5, time = 0.6, color = LEAF, strip = "vine", taper = false, sag = 1.6, wave = 0.5, grow = 0.08 }
 		)
 		vine(
 			fx,
 			hand,
 			anchor,
-			{ width = 0.3, time = 0.55, color = LEAF, strip = "thread", taper = false, sag = 1, grow = 0.08 }
+			{ width = 0.9, time = 0.6, color = MOSS, strip = "vine", taper = false, sag = -0.6, wave = 0.7, grow = 0.1 }
 		)
 		clump(fx, anchor, 1.8, LEAF, 0.7)
-		leaves(fx, anchor, 5, 7)
+		leaves(fx, anchor, 8, 9)
+		rosette(fx, "leaf", anchor, 5, LEAF, 0.45)
+		fx:spiral({
+			on = body,
+			from = 2.6,
+			to = 1,
+			up = 3.5,
+			turns = 1.5,
+			time = 0.3,
+			width = 0.8,
+			strip = "vine",
+			color = LEAF,
+			core = false,
+		})
 	end,
 	swing = function(fx)
+		fx:rush({ of = fx.caster, time = fx.time, color = LEAF, width = 1.2, ghosts = 0 })
 		fx:every(0.09, 5, function()
 			local root = fx.caster.PrimaryPart
 			if root then
@@ -263,6 +307,8 @@ Nature["Vine Swing"] = {
 			local root = fx.caster.PrimaryPart
 			if root then
 				fx:puff("dust", { at = Paint.ground(root.Position), amount = 5, color = LEAF, area = 1.5 })
+				leaves(fx, root.Position, 6, 12)
+				fx:ring({ at = Paint.ground(root.Position), from = 1, to = 5, time = 0.35, color = LEAF, thick = 0.15 })
 				fx:sound("land", { at = root.Position, volume = 0.3 })
 			end
 		end)
@@ -290,12 +336,26 @@ Nature["Sweet Bloom"] = {
 			fx:flat("leaf", {
 				at = at + UP * (1 + i * 0.9) + round(i, 4, 0.7),
 				face = true,
-				size = 1.6,
+				size = 2.6,
 				turn = if i % 2 == 0 then 55 else -55,
 				color = LEAF,
 				glow = 1.2,
 			})
 		end
+		rosette(fx, "petal", top - UP * 0.9, 6.5, ROSE, fx.time, 1.2)
+		petals(fx, top, 6, 6)
+		fx:spiral({
+			at = at,
+			from = 3.2,
+			to = 0.6,
+			up = 5,
+			turns = 1.5,
+			time = 0.5,
+			width = 0.8,
+			strip = "vine",
+			color = LEAF,
+			core = false,
+		})
 		local hung = rider(fx, function(age)
 			return top + Vector3.new(math.sin(age * 1.6) * 0.25, -0.9 + math.sin(age * 3) * 0.12, 0)
 		end)
@@ -309,7 +369,7 @@ Nature["Sweet Bloom"] = {
 		})
 		fx:flat(
 			"glow",
-			{ on = hung, face = true, size = 5.5, color = GOLD, glow = 1.6, from = 0.25, fadeIn = 6, alpha = 0.25 }
+			{ on = hung, face = true, size = 7.5, color = GOLD, glow = 1.6, from = 0.25, fadeIn = 6, alpha = 0.25 }
 		)
 		fx:stream("mote", { on = hung, rate = 5, color = GOLD })
 		fx:light({ on = hung, range = 11, color = GOLD, power = 1.2 })
@@ -460,8 +520,11 @@ Nature["Jaw Flower"] = {
 				width = radius * 0.7,
 				life = 0.75,
 				strip = "ribbon",
-				color = if i % 2 == 0 then PINK else ROSE,
+				color = if i % 2 == 0 then ROSE else Color3.fromHex("e8468a"),
 				flat = out.Unit,
+				tail = Color3.fromHex("a81f63"),
+				bright = 1.5,
+				core = false,
 			})
 		end
 		fx:after(0.12, function()
@@ -469,6 +532,7 @@ Nature["Jaw Flower"] = {
 			plain(fx, ROSE):strike({ at = top, size = 2.2, puff = "ember", sound = "nature_big" })
 			fx:puff("mist", { at = top, amount = 8, color = GOLD, scale = 1.4 })
 			petals(fx, top, 12, 14)
+			rosette(fx, "petal", top + UP * 2, 9, ROSE, 0.6)
 			fx:ring({ at = at, from = 2, to = radius * 1.8, time = 0.3, color = PINK, thick = 0.2 })
 			fx:shake(0.35, at)
 		end)
@@ -481,7 +545,12 @@ Nature["Sleep Pollen"] = {
 		fx:voice("cast", { volume = 0.5, pitch = 0.8 })
 		for i = 1, 4 do
 			fx:after(i * 0.06, function()
-				fx:puff("mist", { at = fx:hand(if i % 2 == 0 then 1 else -1), amount = 2, color = LILAC, scale = 0.7 })
+				fx:puff("mist", {
+					at = fx:hand(if i % 2 == 0 then 1 else -1),
+					amount = 3,
+					color = Color3.fromHex("9a5cff"),
+					scale = 1,
+				})
 			end)
 		end
 	end,
@@ -496,19 +565,31 @@ Nature["Sleep Pollen"] = {
 			at = at + UP * 1.5,
 			rate = 20,
 			area = radius * 0.85,
-			color = LILAC:Lerp(Color3.fromHex("8a4bff"), 0.5),
-			scale = 2.4,
+			color = Color3.fromHex("9a5cff"),
+			scale = 2.8,
 			speed = { 0.3, 1.2 },
 			life = { 1.4, 2.4 },
 		})
 		fx:stream("mote", { at = at + UP * 2, rate = 12, area = radius * 0.9, color = CREAM, speed = { 0.2, 1 } })
+		-- A drowsy moon hangs over it.
+		fx:flat("moon", {
+			at = at + UP * 8,
+			face = true,
+			size = 6,
+			from = 0.3,
+			fadeIn = 0.6,
+			turn = -20,
+			bob = 0.4,
+			color = Color3.fromHex("b07cff"),
+			glow = 1.5,
+		})
 		-- Poppies nod round the rim.
 		for i = 1, 7 do
 			local p = Paint.ground(at + round(i, 7, radius * 0.8))
-			trunk(fx, p, 1.8, 0.12, MOSS, 0.15)
+			trunk(fx, p, 2.6, 0.2, MOSS, 0.15)
 			fx:solid({
-				cf = CFrame.new(p + UP * 1.9),
-				size = Vector3.one * 0.8,
+				cf = CFrame.new(p + UP * 2.7),
+				size = Vector3.one * 1.4,
 				round = true,
 				color = LILAC:Lerp(ROSE, 0.4),
 				material = M.SmoothPlastic,
@@ -541,7 +622,32 @@ Nature["Sticky Bark"] = {
 	bark = function(fx)
 		fx:voice("cast", { pitch = 0.75 })
 		fx:sound("guard_up", { volume = 0.4 })
-		fx:aura({ target = fx.caster, color = BARK, fill = 0.35, line = 0.2 })
+		fx:aura({ target = fx.caster, color = BARK, edge = AMBER, fill = 0.75, line = 0.05 })
+		-- For a blink the body is an old tree, and sap runs round it.
+		fx:figure("tree", {
+			at = fx.at + fx.dir * 3 + UP * 2.5,
+			size = 12,
+			time = 0.6,
+			from = 0.6,
+			color = MOSS,
+			glow = 1.3,
+		})
+		for i = 1, 2 do
+			fx:spiral({
+				on = fx.caster,
+				from = 2.8,
+				to = 2.2,
+				up = 4,
+				phase = i / 2,
+				turns = 1.2,
+				time = 0.5,
+				width = 0.7,
+				life = 0.5,
+				strip = "ink",
+				color = AMBER,
+				core = false,
+			})
+		end
 		-- Five plates on the front and the sides: the back stays open, so its owner can be seen.
 		for i = 1, 5 do
 			fx:solid({
@@ -556,7 +662,7 @@ Nature["Sticky Bark"] = {
 				sink = 0.15,
 			})
 		end
-		fx:puff("mote", { at = fx.at, amount = 10, area = 2, color = AMBER })
+		fx:puff("mote", { at = fx.at, amount = 14, area = 2, color = AMBER })
 	end,
 	sap = function(fx)
 		local target, from = fx.target, fx.data.from :: Vector3
@@ -576,7 +682,7 @@ Nature["Sticky Bark"] = {
 		fx:aura({ target = target, time = 1, color = AMBER, fill = 0.45 })
 		fx:puff("drop", { at = fx.at, amount = 14, color = AMBER, speed = { 4, 14 } })
 		fx:shatter({ at = from, amount = 6, size = 0.7, speed = 18, color = BARK, material = M.Wood })
-		fx:strike({ size = 2.4, dir = fx.at - from, puff = "ember" })
+		plain(fx, AMBER):strike({ size = 2.8, dir = fx.at - from, puff = "ember" })
 	end,
 }
 

@@ -63,7 +63,7 @@ local function waveRing(fx: Fx, at: Vector3, radius: number, swing: number, wave
 		local a = k * TAU
 		local r = radius + swing * math.sin(a * waves)
 		return at + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
-	end, { time = time or 0.24, width = 0.55, life = 0.38, color = color, tail = color, strip = "ray", flat = UP })
+	end, { time = time or 0.24, width = 0.95, life = 0.42, color = color, tail = color, strip = "ray", flat = UP })
 end
 
 -- A sound wave from one place to another: still at both ends, wild in the middle.
@@ -73,7 +73,7 @@ local function wave(fx: Fx, a: Vector3, b: Vector3, swing: number, waves: number
 	local up = (side + UP).Unit
 	fx:ribbon(function(k)
 		return a:Lerp(b, k) + up * math.sin(k * waves * TAU) * swing * math.sin(k * math.pi)
-	end, { time = time or 0.16, width = 0.5, life = 0.26, color = color, tail = color, strip = "ray" })
+	end, { time = time or 0.16, width = 0.9, life = 0.32, color = color, tail = color, strip = "ray" })
 end
 
 local function notes(fx: Fx, at: Vector3, amount: number, color: Color3?, up: number?, speed: number?)
@@ -221,18 +221,30 @@ Sound["Clap Ring"] = {
 		fx:sound("clap", { at = fx.at })
 		fx:voice("cast", { volume = 0.6 })
 		pop(fx, fx.at, 1.2, GOLD)
+		-- Two hands meet, and the ring leaves them.
+		for i = -1, 1, 2 do
+			fx:figure("hand", {
+				at = fx.at + fx.dir:Cross(UP) * i * 1.5,
+				size = 4,
+				from = 1.5,
+				time = 0.35,
+				mirror = i < 0,
+				color = PINK,
+				glow = 2,
+			})
+		end
 		local part, from = fx.part, fx.at
 		local dir = fx.dir
 		-- The hoop is drawn again and again as it opens, so it leaves a tunnel of thin rings behind it.
-		fx:every(0.055, 18, function(i)
+		fx:every(0.08, 12, function(i)
 			local gone = (part.Position - from).Magnitude
 			local r = 1.8 + gone * 0.1
-			fx:flat("ringThin", {
+			fx:flat("ringDouble", {
 				at = part.Position,
 				dir = dir,
-				size = r * 2.3,
+				size = r * 2.9,
 				from = 0.85,
-				time = 0.3,
+				time = 0.42,
 				fadeIn = 0.02,
 				color = SCALE[i % 5 + 1],
 				glow = 2.6 - i * 0.08,
@@ -244,7 +256,7 @@ Sound["Clap Ring"] = {
 				local at = part.Position
 				local r = 1.8 + (at - from).Magnitude * 0.1
 				return at + dir:Cross(UP) * side * r
-			end, { time = math.min(fx.time, 1), width = 0.5, life = 0.22, color = PINK, strip = "ray" })
+			end, { time = math.min(fx.time, 1), width = 1.1, life = 0.3, color = PINK, strip = "ray" })
 		end
 		fx:hum(nil, 0.4)
 	end,
@@ -301,12 +313,17 @@ Sound["Drum Skip"] = {
 		fx:sound("bell_low", { at = floor, volume = 0.35, pitch = 1.5 })
 		rings(fx, floor, fx.radius * 1.2, 3)
 		waveRing(fx, floor + UP * 0.3, fx.radius, 0.6, 14, ORANGE)
+		fx:flat(
+			"pulse",
+			{ at = floor + UP * 0.1, size = fx.radius * 3, from = 0.2, time = 0.45, color = PINK, glow = 1.8 }
+		)
+		fx:figure("drum", { at = floor + UP * 2.4, size = 5, from = 0.5, time = 0.45, color = ORANGE, glow = 2 })
 		fx:puff("dust", { at = floor, amount = 6, area = 2, color = GOLD })
 		fx:shake(0.15, floor)
 	end,
 	skin = function(fx)
 		local floor, r = floorOf(fx.at), fx.radius
-		fx:flat("ringDouble", { at = floor + UP * 0.1, size = r * 2.3, color = ORANGE, glow = 2, alpha = 0.1 })
+		fx:flat("ringDouble", { at = floor + UP * 0.1, size = r * 2.6, color = ORANGE, glow = 2, alpha = 0.1 })
 		fx:flat("pulse", { at = floor, size = r * 1.9, color = PINK, glow = 1.2, alpha = 0.45, spin = 30 })
 		fx:every(0.5, nil, function()
 			fx:flat("ringThin", { at = floor + UP * 0.1, size = r * 2, from = 0.1, time = 0.5, color = GOLD })
@@ -319,7 +336,7 @@ Sound["Drum Skip"] = {
 		fx:sound("stomp", { at = floor, volume = 0.5, pitch = 1.3 })
 	end,
 	dash = function(fx)
-		fx:rush({ time = 0.42, ghosts = 1, color = PINK, width = 1.1 })
+		fx:rush({ time = 0.42, ghosts = 3, color = PINK, width = 1.8 })
 		notes(fx, fx.at, 5, nil, 3, 6)
 		fx:sound("leap", { volume = 0.6 })
 	end,
@@ -335,7 +352,7 @@ Sound["Tripwire String"] = {
 		fx:beam(
 			a,
 			b,
-			{ width = 0.22, color = GOLD, strip = "ray", taper = false, grow = 0.25, wave = 0.05, alpha = 0.15 }
+			{ width = 1.1, color = ORANGE, strip = "ray", taper = false, grow = 0.25, wave = 0.05, alpha = 0.15 }
 		)
 		for _, peg in { a, b } do
 			fx:solid({
@@ -345,15 +362,21 @@ Sound["Tripwire String"] = {
 				color = WOOD,
 				material = M.Wood,
 			})
-			fx:flat("note", { at = peg + UP * 1.1, face = true, size = 0.9, color = GOLD, bob = 0.15 })
+			fx:flat("note", { at = peg + UP * 1.1, face = true, size = 2, color = PINK, glow = 2.2, bob = 0.15 })
 		end
-		wave(fx, a, b, 0.8, 5, GOLD, 0.3)
+		wave(fx, a, b, 1.6, 5, PINK, 0.3)
+		-- It hums to itself, so a careful eye can find it.
+		fx:every(1, nil, function(i)
+			if fx.alive then
+				wave(fx, a, b, 1.2, 4, SCALE[i % 5 + 1], 0.3)
+			end
+		end)
 		fx:sound("chime_soft", { at = at, volume = 0.5 })
 		fx:onEnd(function(how)
 			if how == "twang" then
 				for i = 1, 3 do
 					fx:after((i - 1) * 0.09, function()
-						wave(fx, a, b, 2.4 / i, 4 + i, SCALE[i], 0.12)
+						wave(fx, a, b, 3.6 / i, 4 + i, SCALE[i], 0.12)
 					end)
 				end
 				pop(fx, at, 2, GOLD)
@@ -377,17 +400,17 @@ Sound["War Drum"] = {
 		fx:solid({
 			on = part,
 			cf = face,
-			size = Vector3.new(3, 1.7, 3),
+			size = Vector3.new(1.4, 0.9, 1.4),
 			column = true,
 			color = Color3.fromHex("a8263a"),
 			material = M.Wood,
 			rise = 0.3,
 		})
-		for _, high in { 0.88, -0.88 } do
+		for _, high in { 0.45, -0.45 } do
 			fx:solid({
 				on = part,
 				cf = face * CFrame.new(0, high, 0),
-				size = Vector3.new(3.2, 0.25, 3.2),
+				size = Vector3.new(1.5, 0.14, 1.5),
 				column = true,
 				color = GOLD,
 				material = M.Metal,
@@ -396,9 +419,9 @@ Sound["War Drum"] = {
 			fx:solid({
 				on = part,
 				cf = face * CFrame.new(0, high * 1.14, 0),
-				size = Vector3.new(2.8, 0.1, 2.8),
+				size = Vector3.new(1.3, 0.07, 1.3),
 				column = true,
-				color = Color3.fromHex("f6e6cc"),
+				color = Color3.fromHex("d98a4a"),
 				material = M.Fabric,
 				rise = 0.3,
 			})
@@ -431,22 +454,27 @@ Sound["War Drum"] = {
 Sound["Thrown Voice"] = {
 	wobble = function(fx)
 		fx:voice("cast", { volume = 0.6, pitch = 0.9 })
-		fx:flat("glow", { on = fx.part, face = true, size = 4, color = VIOLET, alpha = 0.3 })
-		fx:flat("note", { on = fx.part, face = true, size = 2.4, color = WHITE, spin = 260, glow = 2.4 })
+		fx:flat("glow", { on = fx.part, face = true, size = 5, color = PINK, alpha = 0.3 })
+		fx:flat("note", { on = fx.part, face = true, size = 4.2, color = ORANGE, glow = 2.4 })
 		local part, last = fx.part, fx.at
 		fx:ribbon(function(k)
 			last = if part.Parent then part.Position else last
 			return last + UP * math.sin(k * 34) * 1.1
-		end, { time = math.min(fx.time, 1.4), width = 0.6, life = 0.34, color = VIOLET, strip = "ray" })
+		end, { time = math.min(fx.time, 1.4), width = 1.3, life = 0.45, color = PINK, strip = "ray" })
 	end,
 	shout = function(fx)
-		boom(fx, fx.at + UP * 1.5, fx.radius, 0.4, VIOLET)
+		boom(fx, fx.at + UP * 1.5, fx.radius, 0.4, PINK)
+		-- A mask opens where the voice lands: someone seems to stand there.
+		fx:figure(
+			"mask",
+			{ at = fx.at + UP * 4.5, size = 7, from = 0.3, time = 0.8, color = PINK, glow = 2.2, bob = 0.3 }
+		)
 		fx:voice("hit", { at = fx.at })
 	end,
 	-- Friends and foes alike see the little spinning note: that is the tell.
 	voice = function(fx)
 		local floor = floorOf(fx.at)
-		fx:flat("note", { at = floor + UP * 1.2, face = true, size = 1.5, color = VIOLET, bob = 0.3, glow = 2.2 })
+		fx:flat("note", { at = floor + UP * 1.2, face = true, size = 2.4, color = PINK, bob = 0.3, glow = 2.2 })
 		fx:flat("ringThin", { at = floor, size = 3.4, spin = 200, color = GOLD, glow = 1.6 })
 		fx:every(1, nil, function(i)
 			for side = -1, 1, 2 do

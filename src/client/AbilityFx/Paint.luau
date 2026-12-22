@@ -875,7 +875,7 @@ function Fx.ribbon(fx: Fx, path: (k: number) -> Vector3, o: RibbonOptions?)
 	if options.core ~= false then
 		table.insert(
 			trails,
-			newTrail(part, width * 0.26, life * 0.7, ColorSequence.new(fx.c.core:Lerp(color, 0.2), color), T.ray, 4)
+			newTrail(part, width * 0.26, life * 0.7, ColorSequence.new(fx.c.core:Lerp(color, 0.35), color), T.ray, 3)
 		)
 	end
 	for _, trail in trails do
@@ -1625,7 +1625,7 @@ end
 function Fx.strike(fx: Fx, o: { at: Vector3?, size: number?, dir: Vector3?, puff: string?, sound: string? }?)
 	local options: any = o or {}
 	local at, size = options.at or fx.at, options.size or 1
-	fx:puff("glow", { at = at, amount = 1, scale = 0.7 + size * 0.7, color = fx.c.core })
+	fx:puff("glow", { at = at, amount = 1, scale = 0.7 + size * 0.7, color = fx.c.core:Lerp(fx.c.main, 0.5) })
 	fx:puff(
 		"streak",
 		{ at = at, amount = 5 + size * 4, scale = 0.7 + size * 0.25, dir = options.dir, color = fx.c.accent }
@@ -1638,7 +1638,7 @@ function Fx.strike(fx: Fx, o: { at: Vector3?, size: number?, dir: Vector3?, puff
 			to = 2.5 + size * 2,
 			time = 0.28,
 			dir = options.dir,
-			color = fx.c.core,
+			color = fx.c.core:Lerp(fx.c.main, 0.5),
 			thick = 0.2,
 		})
 		fx:shake(0.12 * size, at)

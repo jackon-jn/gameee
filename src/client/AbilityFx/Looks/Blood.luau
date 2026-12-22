@@ -13,8 +13,8 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local TAU = math.pi * 2
 local M = Enum.Material
-local PALE = Color3.fromHex("fff1ee")
-local ROSE = Color3.fromHex("ff8a94")
+local PALE = Color3.fromHex("ffb0a8")
+local ROSE = Color3.fromHex("ff6b7d")
 local WINE = Color3.fromHex("4a0a22")
 local GOLD = Color3.fromHex("ffce6a")
 local BRONZE = Color3.fromHex("b5763c")
@@ -36,6 +36,7 @@ local function track(fx: Fx, path: (age: number) -> Vector3, width: number, life
 	options.width, options.life = width, life
 	options.tail = options.tail or options.color or fx.c.main -- silk keeps its colour to the end
 	options.strip = options.strip or "ribbon"
+	options.core = false
 	fx:ribbon(function()
 		if fx.alive or not fx.lasting then
 			last = path(os.clock() - born)
@@ -51,6 +52,10 @@ local function unfurl(fx: Fx, at: Vector3, amount: number, reach: number, o: { [
 	for i = 1, amount do
 		local angle = turn + i / amount * TAU
 		local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		-- Never out towards the camera: a ribbon there covers the view.
+		if way:Dot(workspace.CurrentCamera.CFrame.LookVector) < -0.35 then
+			way = -way
+		end
 		local side = way:Cross(UP)
 		local high = reach * (0.3 + 0.4 * math.random())
 		fx:ribbon(function(k)
@@ -60,12 +65,12 @@ local function unfurl(fx: Fx, at: Vector3, amount: number, reach: number, o: { [
 				+ UP * high * math.sin(k * math.pi * 0.9)
 		end, {
 			time = options.time or 0.34,
-			width = options.width or 0.5 + reach * 0.09,
+			width = options.width or 0.7 + reach * 0.08,
 			life = options.life or 0.32,
 			color = options.color,
 			strip = "ribbon",
 			ease = true,
-			core = i % 2 == 0,
+			core = false,
 		})
 	end
 end
@@ -78,7 +83,15 @@ local function drunk(fx: Fx, from: Vector3, into: Paint.Place, width: number, ti
 		last = Paint.where(into) or last
 		local ease = k * k * (3 - 2 * k)
 		return from:Lerp(last, ease) + (side + UP * 3) * math.sin(k * math.pi) + side * 0.4 * math.sin(k * TAU)
-	end, { time = time, width = width, life = 0.35, strip = "ribbon", color = color, tail = color or fx.c.main })
+	end, {
+		time = time,
+		width = width,
+		life = 0.35,
+		strip = "ribbon",
+		color = color,
+		tail = color or fx.c.main,
+		core = false,
+	})
 end
 
 -- A heartbeat drawn: a soft double ring.
@@ -176,6 +189,7 @@ local shared: { [string]: Look } = {
 	nothing = function(fx)
 		local at = fx:hand()
 		fx:puff("mote", { at = at, amount = 5, scale = 0.5 })
+		fx:figure("heart", { at = at + UP, size = 2.6, time = 0.5, color = ROSE, glow = 1.2 }) -- it beats once, alone
 		fx:sound("denied", { volume = 0.6, at = at })
 	end,
 
@@ -275,12 +289,17 @@ Blood["Gift Ribbon"] = {
 			track(fx, function(age)
 				local a = age * 6.5 + i * math.pi
 				return part.Position + side * math.sin(a) * 1.6 + UP * math.cos(a * 0.5) * 0.8
-			end, 1.9 - i * 0.6, 0.8, { color = if i == 0 then ROSE else fx.c.main })
+			end, 2.6 - i * 0.8, 0.9, { color = if i == 0 then ROSE else fx.c.main })
 		end
 		fx:stream("mote", { on = part, rate = 10, scale = 0.6, color = GOLD })
 	end,
 	giftEnd = function(fx)
 		if fx.target then
+			-- The bow is tied: a heart opens on the friend.
+			fx:figure(
+				"heart",
+				{ on = fx.target, offset = UP * 1.2, size = 5, time = 0.7, from = 0.3, color = ROSE, glow = 1.6 }
+			)
 			for i = 0, 1 do
 				fx:spiral({
 					on = fx.target,
@@ -290,7 +309,8 @@ Blood["Gift Ribbon"] = {
 					phase = i / 2,
 					turns = 1.2,
 					time = 0.6,
-					width = 0.9,
+					width = 1.5,
+					core = false,
 					life = 0.4,
 					strip = "ribbon",
 					color = if i == 0 then ROSE else fx.c.main,
@@ -299,7 +319,7 @@ Blood["Gift Ribbon"] = {
 			fx:aura({ target = fx.target, time = 0.5, color = ROSE, fill = 0.75 })
 			fx:sound("heal")
 		else
-			unfurl(fx, fx.at, 2, 2, { color = ROSE })
+			unfurl(fx, fx.at, 5, 4, { color = ROSE })
 		end
 	end,
 }
@@ -309,8 +329,8 @@ Blood["Gift Ribbon"] = {
 Blood["Homeward Rush"] = {
 	line = function(fx)
 		local to = fx.data.to
-		fx:beam(fx.caster, to, { width = 0.35, time = 0.34, color = ROSE, grow = 0.12 })
-		fx:ring({ at = to, from = 3, to = 0.6, time = 0.3, thick = 0.15 })
+		fx:beam(fx.caster, to, { width = 1, time = 0.4, color = ROSE, grow = 0.12 })
+		fx:ring({ at = to, from = 5, to = 0.6, time = 0.34, thick = 0.2 })
 		fx:sound("heartbeat", { volume = 0.7 })
 	end,
 	rush = function(fx)
@@ -320,8 +340,13 @@ Blood["Homeward Rush"] = {
 			fx:ribbon(function(k)
 				local at = Paint.where(fx.caster) or fx.at
 				return at + side * i * (1.6 - k) + UP * math.sin(k * 9 + i) * 0.7
-			end, { time = math.max(fx.time, 0.2), width = 0.9, life = 0.4, strip = "ribbon" })
+			end, { time = math.max(fx.time, 0.2), width = 1.8, life = 0.5, strip = "ribbon", core = false })
 		end
+		fx:after(fx.time, function()
+			local at = Paint.where(fx.caster) or fx.at
+			unfurl(fx, at, 5, 5)
+			thump(fx, at, 5)
+		end)
 		fx:lines(0.25)
 		fx:sound("dash")
 	end,
@@ -331,13 +356,23 @@ Blood["Homeward Rush"] = {
 
 Blood["Listening Palm"] = {
 	cast = function(fx)
-		fx:gather({ at = fx:hand(), radius = 2.6, time = 0.25 })
+		fx:gather({ at = fx:hand(), radius = 4, time = 0.25 })
+		-- An open palm of light, laid on the air to listen.
+		fx:figure("hand", {
+			at = fx:hand() + fx.dir * 3 + UP * 1.5,
+			size = 5,
+			time = 0.8,
+			from = 0.5,
+			color = fx.c.main,
+			glow = 1.6,
+		})
 	end,
 	listen = function(fx)
 		-- Slow rings over the ground, one with every beat.
 		fx:every(BEAT, 4, function()
 			local at = Paint.where(fx.caster) or fx.at
 			local floor = Paint.ground(at) + UP * 0.25
+			fx:ring({ at = floor + UP * 0.3, from = 1, to = 12, time = 0.7, color = ROSE, thick = 0.12 })
 			for i = 0, 1 do
 				fx:after(i * 0.2, function()
 					fx:flat("ringSoft", {
@@ -362,7 +397,7 @@ Blood["Listening Palm"] = {
 		fx:figure("heart", {
 			on = fx.target,
 			offset = UP * 0.4,
-			size = 1.5 + hurt,
+			size = 2.6 + hurt * 1.4,
 			time = 0.7,
 			from = 1.5,
 			glow = 1.4 + hurt * 2,
@@ -443,6 +478,25 @@ Blood["Rose Armour"] = {
 				})
 			end
 		end
+		-- One great rose opens in front, then folds on to the body.
+		for i = 1, 6 do
+			fx:after(i * 0.03, function()
+				local a = i / 6 * TAU
+				fx:flat("petal", {
+					at = fx.at
+						+ fx.dir * 3
+						+ UP * (1.5 + math.cos(a) * 1.9)
+						+ workspace.CurrentCamera.CFrame.RightVector * math.sin(a) * 1.9,
+					face = true,
+					size = 3.6,
+					turn = -math.deg(a),
+					from = 0.3,
+					time = 0.6,
+					color = if i % 2 == 0 then fx.c.main else ROSE,
+					glow = 1.4,
+				})
+			end)
+		end
 		fx:each(nil, function(): boolean?
 			local root = fx.caster:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
@@ -454,8 +508,11 @@ Blood["Rose Armour"] = {
 			-- the leaf in the gap
 			local a = age * 4
 			return (part.CFrame * CFrame.new(math.sin(a) * 0.35, 0.6 + math.sin(a * 2) * 0.5, 1.5)).Position
-		end, 0.35, 0.3, { color = GOLD })
-		fx:flutter("petal", { amount = 12, area = 3.4, inward = true, speed = 4, up = 3, time = 0.5, size = 0.8 })
+		end, 0.35, 0.35, { color = GOLD, bright = 1.2 })
+		fx:flutter(
+			"petal",
+			{ amount = 14, area = 4.5, inward = true, speed = 5, up = 3, time = 0.6, size = 1.2, color = ROSE }
+		)
 		fx:sound("guard_up")
 		fx:onEnd(function()
 			fx:flutter("petal", { at = fx.at, amount = 12, size = 0.8, speed = 9, up = 4, fall = 5 })
@@ -483,7 +540,13 @@ Blood["Seed Vial"] = {
 				rise = 0.6,
 			})
 		end
-		fx:flat("glow", { at = floor + UP * 0.15, size = 2.6, color = fx.c.main, glow = 1, alpha = 0.7 })
+		fx:flat("glow", { at = floor + UP * 0.15, size = 3.4, color = fx.c.main, glow = 1.2, alpha = 0.5 })
+		-- A heartbeat goes down into it, then it lies still.
+		drunk(fx, fx:hand(), floor + UP * 0.6, 1.3, 0.4)
+		fx:after(0.4, function()
+			thump(fx, floor + UP * 0.4, 4)
+			unfurl(fx, floor + UP * 0.4, 4, 2.6)
+		end)
 		fx:sound("trap_set", { volume = 0.6 })
 	end,
 	bloom = function(fx)
@@ -522,12 +585,12 @@ Blood["Seed Vial"] = {
 
 Blood["Donor Spring"] = {
 	pour = function(fx)
-		drunk(fx, fx:hand(0), fx.data.to, 1, 0.45)
+		drunk(fx, fx:hand(0), fx.data.to, 1.8, 0.45)
 		thump(fx, Paint.where(fx.caster) or fx.at, 2.4)
 	end,
 	spring = function(fx)
 		local floor, r = Paint.ground(fx.at), fx.radius
-		fx:flat("markRipple", { at = floor + UP * 0.12, size = r * 2, glow = 1.2, alpha = 0.6, spin = 12 })
+		fx:flat("markRipple", { at = floor + UP * 0.12, size = r * 2, glow = 1.5, alpha = 0.25, spin = 12 })
 		fx:flat("ringThin", { at = floor + UP * 0.16, size = r * 2, glow = 1.6, alpha = 0.3 })
 		-- Three streams stand up in the middle and fall over outwards, swelling with the pulse.
 		for i = 0, 2 do
@@ -539,7 +602,7 @@ Blood["Donor Spring"] = {
 				return floor
 					+ way * r * 0.75 * k
 					+ UP * math.max(0.2, high * math.sin(math.min(1, k * 1.15) * math.pi) ^ 0.7)
-			end, 1.25, 0.5, { color = if i == 1 then ROSE else fx.c.main })
+			end, 2.2, 0.6, { color = if i == 1 then ROSE else fx.c.main })
 		end
 		fx:stream("mote", {
 			on = fx.part,
@@ -550,6 +613,7 @@ Blood["Donor Spring"] = {
 			color = GOLD,
 			scale = 0.6,
 		})
+		heartLine(fx, floor + UP * 9, 4)
 		fx:light({ on = fx.part, range = 16, power = 0.8 })
 		fx:hum(nil, 0.4)
 	end,
@@ -605,9 +669,10 @@ Blood["Second Beat"] = {
 		local root = fx.caster
 		fx:flat(
 			"ringDouble",
-			{ on = root, size = 7, from = 1, dir = fx.dir, double = true, spin = 90, alpha = 0.5, glow = 1.6 }
+			{ on = root, size = 7, from = 1, dir = fx.dir, double = true, spin = 90, alpha = 0.2, glow = 1.6 }
 		)
 		fx:flat("glow", { on = root, face = true, size = 5, alpha = 0.6 })
+		fx:figure("heart", { on = root, offset = UP * 5.2, size = 3.6, from = 0.4, color = fx.c.main, glow = 1.6 })
 		fx:gather({ at = Paint.where(root), radius = 5, time = 0.5 })
 		fx:sound("heartbeat", { volume = 1 })
 		fx:sound("guard_up", { volume = 0.5 })
@@ -644,6 +709,11 @@ Blood["Shared Heart"] = {
 				color = if i == 0 then fx.c.main else GOLD,
 				grow = 0.35,
 			})
+		end
+		for _, tip in { a, b } do
+			heartLine(fx, function()
+				return (Paint.where(tip) or fx.at) + UP * 4.6
+			end, 2.6, BEAT * 3)
 		end
 		fx:every(BEAT, nil, function()
 			for _, tip in { a, b } do
@@ -998,7 +1068,12 @@ Blood["Bronze Vein"] = {
 	end,
 	bronze = function(fx)
 		local part = fx.part
-		fx:aura({ target = fx.caster, color = BRONZE, edge = GOLD, fill = 0.35, line = 0.35 })
+		fx:aura({ target = fx.caster, color = GOLD, edge = fx.c.main, fill = 0.72, line = 0.15 })
+		-- The giant stands up in light before the body follows.
+		fx:figure(
+			"giant",
+			{ at = fx.at + fx.dir * 6 + UP * 5, size = 13, time = 0.9, from = 0.5, color = GOLD, glow = 1.3 }
+		)
 		fx:each(nil, function(): boolean?
 			local root = fx.caster:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
@@ -1010,7 +1085,7 @@ Blood["Bronze Vein"] = {
 		track(fx, function(age)
 			local k = (age * 1.3) % 1
 			return (part.CFrame * CFrame.new(-0.55 + math.sin(k * 7) * 0.16, 2 - k * 5.2, 0.95)).Position
-		end, 0.42, 0.62, { bright = 5 })
+		end, 0.7, 0.62, { bright = 5 })
 		fx:every(BEAT, nil, function()
 			fx:sound("heartbeat", { volume = 0.5, pitch = 0.8 })
 		end)
@@ -1117,7 +1192,7 @@ Blood["Great Tide"] = {
 		end)
 		fx:shake(0.6, fx.at)
 		fx:lens(-6, 0.2)
-		fx:tint(fx.c.main, 0.25)
+		fx:tint(fx.c.main, 0.12)
 		fx:voice("big")
 		fx:sound("rumble", { volume = 0.7 })
 	end,

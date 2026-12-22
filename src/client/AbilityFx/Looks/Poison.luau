@@ -6,7 +6,7 @@ local Poison: { [string]: { [string]: (Paint.Fx) -> () } } = {}
 
 local UP = Vector3.yAxis
 local M = Enum.Material
-local CORE = Color3.fromHex("f3ffd0")
+local CORE = Color3.fromHex("dcff7a")
 local ACID = Color3.fromHex("a6e03a")
 local OLIVE = Color3.fromHex("7c8f34")
 local SWAMP = Color3.fromHex("2f4a1f")
@@ -19,7 +19,6 @@ local YELLOW = Color3.fromHex("ffd91f")
 local BLUE = Color3.fromHex("2a5bff")
 local GOLD = Color3.fromHex("ffd97a")
 local HORN = Color3.fromHex("c79a5b")
-local STONE = Color3.fromHex("6d6a75")
 local CLAY = Color3.fromHex("a4552f")
 local BLACK = Color3.fromHex("120d16")
 local WHITE = Color3.fromHex("ffffff")
@@ -69,7 +68,7 @@ local function trail(fx: Paint.Fx, width: number, color: Color3, strip: string, 
 			last = part.Position
 		end
 		return last
-	end, { time = math.min(fx.time, 6), width = width, life = life, color = color, strip = strip })
+	end, { time = math.min(fx.time, 6), width = width, life = life, color = color, strip = strip, core = false })
 end
 
 -- An unseen part that follows a path, for pictures to ride on.
@@ -123,6 +122,13 @@ Poison["Reed Dart"] = {
 	-- Almost nothing: a breath through a reed.
 	cast = function(fx)
 		fx:sound("breath", { volume = 0.35, pitch = 1.8 })
+		fx:gather({ at = fx:hand(), radius = 2.4, time = 0.16, color = ORCHID, puff = "mote" })
+		-- The reed itself, for a blink.
+		fx:beam(
+			fx:hand(),
+			fx:hand() + fx.dir * 4.5,
+			{ width = 0.5, time = 0.3, color = HORN, taper = false, grow = 0.02 }
+		)
 		fx:puff("mist", {
 			at = fx.caster:GetPivot().Position + fx.dir * 3 + UP * 1.5,
 			amount = 2,
@@ -132,21 +138,24 @@ Poison["Reed Dart"] = {
 		})
 	end,
 	dart = function(fx)
-		trail(fx, 0.3, ACID, "thread", 0.45)
+		trail(fx, 1.1, VIOLET, "smoke", 0.5)
+		trail(fx, 0.55, ACID, "thread", 0.45)
 		fx:solid({
 			on = fx.part,
-			size = Vector3.one * 0.35,
+			size = Vector3.one * 0.6,
 			round = true,
 			color = ACID,
 			material = M.Glass,
 			rise = 0.02,
 		})
-		fx:flat("feather", { on = fx.part, face = true, size = 1.1, turn = 60, color = ORCHID, glow = 1.2 })
+		fx:flat("feather", { on = fx.part, face = true, size = 2.2, turn = 60, color = ORCHID, glow = 1.2 })
 		fx:stream("drop", { on = fx.part, rate = 18, color = ACID, scale = 0.6, speed = { 0, 1 } })
 	end,
 	dartEnd = function(fx)
-		fx:puff("glow", { amount = 1, scale = 0.7, color = ACID })
-		fx:ring({ from = 0.2, to = 2.2, time = 0.45, color = VIOLET, thick = 0.2 })
+		-- The bead opens under the skin: a violet flower with a green heart.
+		fx:flat("impactInk", { face = true, size = 6, from = 0.2, time = 0.45, color = VIOLET, glow = 1.4 })
+		fx:flat("glow", { face = true, size = 3, time = 0.35, color = ACID, glow = 1.6 })
+		fx:ring({ from = 0.2, to = 3.2, time = 0.45, color = ORCHID, thick = 0.2 })
 		seep(fx, fx.at, 6)
 		fx:sound("tick", { volume = 0.5, pitch = 0.7 })
 	end,
@@ -350,6 +359,16 @@ Poison["Spitting Hood"] = {
 		local across = fx.dir:Cross(UP)
 		fx:voice("cast", { pitch = 0.8 })
 		fx:sound("breath", { volume = 0.5, pitch = 0.8 })
+		-- A serpent of mist rears up ahead and strikes with the spit.
+		fx:figure("serpent", {
+			at = fx.at + fx.dir * 7 + UP * 2.2,
+			size = 9,
+			time = 0.7,
+			from = 0.5,
+			color = VIOLET,
+			glow = 1.4,
+			mirror = fx.dir:Dot(workspace.CurrentCamera.CFrame.RightVector) < 0,
+		})
 		for side = -1, 1, 2 do
 			for ring = 1, 2 do
 				fx:ribbon(function(k)
@@ -361,7 +380,8 @@ Poison["Spitting Hood"] = {
 						+ UP * (4.6 - 6 * (1 - math.cos(a)) / 2)
 				end, {
 					time = 0.22,
-					width = 1.5 - 0.4 * ring,
+					width = 2.6 - 0.5 * ring,
+					core = false,
 					life = 0.35,
 					color = if ring == 1 then ACID else VIOLET,
 					strip = "smoke",
@@ -371,20 +391,21 @@ Poison["Spitting Hood"] = {
 				on = body,
 				offset = across * side * 2.1 + UP * 2.6,
 				face = true,
-				size = 0.9,
+				size = 1.6,
 				time = 0.6,
-				color = CORE,
+				color = AMBER,
 				glow = 2,
 			})
 		end
 	end,
 	jet = function(fx)
-		trail(fx, 0.75, ACID, "water", 0.28)
-		trail(fx, 0.3, CORE, "thread", 0.2)
+		trail(fx, 1.5, ACID, "water", 0.32)
+		trail(fx, 0.8, VIOLET, "smoke", 0.4)
 		fx:stream("drop", { on = fx.part, rate = 30, color = ACID, speed = { 0, 3 } })
 	end,
 	jetEnd = function(fx)
-		fx:strike({ size = 1.8, dir = fx.dir, puff = "drop" })
+		fx:flat("impactInk", { face = true, size = 7, from = 0.2, time = 0.4, color = VIOLET, glow = 1.4 })
+		plain(fx, ACID):strike({ size = 2.2, dir = fx.dir, puff = "drop" })
 		fx:mark("poison", { at = Paint.ground(fx.at), size = 4, color = ACID, time = 1.5 })
 		bubbles(fx, fx.at, 3)
 	end,
@@ -524,6 +545,31 @@ Poison["Creeping Miasma"] = {
 			return start + drift * age + UP * 0.8
 		end)
 		fx:hum(nil, 0.35)
+		-- It comes out of the ground with a face, which sinks into the fog.
+		fx:figure("ghost", {
+			at = start + UP * 4,
+			size = 8,
+			time = 1,
+			from = 0.4,
+			color = VIOLET,
+			glow = 1.5,
+		})
+		for i = 0, 2 do
+			fx:spiral({
+				at = start + UP * 0.6,
+				from = 1.5,
+				to = radius,
+				up = 0.8,
+				turns = 0.9,
+				phase = i / 3,
+				time = 0.8,
+				width = 2.2,
+				life = 0.7,
+				color = if i == 0 then ACID else VIOLET,
+				strip = "smoke",
+				core = false,
+			})
+		end
 		fx:stream("mist", {
 			on = fog,
 			rate = 22,
@@ -539,11 +585,11 @@ Poison["Creeping Miasma"] = {
 		)
 		fx:flat(
 			"cloud",
-			{ on = fog, offset = UP * -0.6, size = radius * 2.3, spin = 9, color = FOG, glow = 1, alpha = 0.35 }
+			{ on = fog, offset = UP * -0.6, size = radius * 2.3, spin = 9, color = ACID, glow = 1, alpha = 0.35 }
 		)
 		fx:flat(
 			"cloud",
-			{ on = fog, offset = UP * -0.4, size = radius * 1.7, spin = -14, color = VIOLET, glow = 1, alpha = 0.5 }
+			{ on = fog, offset = UP * -0.4, size = radius * 1.7, spin = -14, color = VIOLET, glow = 1.4, alpha = 0.3 }
 		)
 		fx:every(0.9, nil, function(i)
 			bubbles(fx, fog.Position + round(i * 3 % 7, 7, radius * 0.6), 2, FOG)
@@ -563,13 +609,13 @@ Poison["Venom Bowl"] = {
 	-- Halahala is caught before it can touch the world.
 	bowl = function(fx)
 		local part = fx.part
-		local stone = STONE:Lerp(WHITE, 0.5)
+		local stone = Color3.fromHex("6a4a8c") -- violet basalt with a gilt rim
 		local high = CFrame.new(0, 5, 0)
 		fx:sound("guard_up", { volume = 0.6, pitch = 0.7 })
 		fx:solid({
 			on = part,
 			cf = high,
-			size = Vector3.new(6.4, 0.5, 6.4),
+			size = Vector3.new(5, 0.5, 5),
 			column = true,
 			color = stone,
 			material = M.Slate,
@@ -578,7 +624,7 @@ Poison["Venom Bowl"] = {
 		fx:solid({
 			on = part,
 			cf = high * CFrame.new(0, -0.5, 0),
-			size = Vector3.new(4.4, 0.6, 4.4),
+			size = Vector3.new(3.6, 0.6, 3.6),
 			column = true,
 			color = stone:Lerp(BLACK, 0.2),
 			material = M.Slate,
@@ -597,17 +643,26 @@ Poison["Venom Bowl"] = {
 			local a = i / 12 * math.pi * 2
 			fx:solid({
 				on = part,
-				cf = high * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.45, 3.15),
-				size = Vector3.new(1.75, 0.6, 0.45),
-				color = stone:Lerp(WHITE, 0.12),
-				material = M.Slate,
+				cf = high * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.45, 2.5),
+				size = Vector3.new(1.4, 0.5, 0.35),
+				color = GOLD:Lerp(HORN, 0.4),
+				material = M.Metal,
 				rise = 0.25,
 			})
 		end
 		fx:flat(
 			"markRipple",
-			{ on = part, offset = UP * 5.4, size = 5.8, spin = 20, color = ACID, glow = 1.6, double = true }
+			{ on = part, offset = UP * 5.65, size = 5, spin = 20, color = ACID, glow = 1.6, double = true }
 		)
+		-- Green runs over the lip on four sides and never lands.
+		for i = 1, 4 do
+			local out = round(i, 4, 2.7, 0.4)
+			fx:beam(function()
+				return part.Position + out + UP * 5.4
+			end, function()
+				return part.Position + out * 1.1 + UP * (3 + math.sin(os.clock() * 3 + i) * 0.5)
+			end, { width = 0.6, color = ACID, strip = "water", flow = 1.5, grow = 0.4, taper = false })
+		end
 		fx:stream("mote", { on = part, offset = high * CFrame.new(0, 0.8, 0), rate = 6, area = 2, color = ACID })
 	end,
 	drip = function(fx)

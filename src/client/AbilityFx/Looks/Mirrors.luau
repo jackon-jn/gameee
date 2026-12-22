@@ -10,14 +10,14 @@ local Mirrors: { [string]: { [string]: (Fx) -> () } } = {}
 
 local UP = Vector3.yAxis
 local M = Enum.Material
-local WHITE = Color3.fromHex("a4d8ff") -- tinted: pure white vanishes in daylight
-local PANE = Color3.fromHex("d6e9f4")
-local GLASS = Color3.fromHex("a9c4d4") -- lit from within, so a pane is pale from its shadow side too
-local BRONZE = Color3.fromHex("d8b571")
+local WHITE = Color3.fromHex("6fc0ff") -- tinted: pure white vanishes in daylight
+local PANE = Color3.fromHex("86c8f7")
+local GLASS = Color3.fromHex("55a9ec") -- lit from within; the golden sun turns anything paler to cream
+local BRONZE = Color3.fromHex("c08a2c")
 local WOOD = Color3.fromHex("3d2d28")
-local SUN = Color3.fromHex("ffe9b0")
+local SUN = Color3.fromHex("ffc94a")
 local NIGHT = Color3.fromHex("22304f")
-local JADE = Color3.fromHex("a9d8bf")
+local JADE = Color3.fromHex("4fd39a")
 
 -- Shared pieces -------------------------------------------------------------------------------------------------------------
 
@@ -79,20 +79,29 @@ local function pane(fx: Fx, on: BasePart, cf: CFrame, w: number, h: number, time
 	end
 end
 
--- A round mirror in a thin gold rim, clear from both sides. `cf` is a column's: its face looks along the Y axis.
+-- A round polished mirror in a bronze rim. `cf` is a column's: its face looks along the Y axis.
 local function disc(fx: Fx, on: BasePart, cf: CFrame, wide: number)
-	for i, part in { { wide * 1.2, 0.08, 0.3 }, { wide, 0.16, 0.72 } } do
+	for i, part in { { wide * 1.25, 0.16 }, { wide, 0.24 } } do
 		fx:solid({
 			on = on,
 			cf = cf,
 			column = true,
 			size = Vector3.new(part[1], part[2], part[1]),
 			color = if i == 1 then BRONZE else GLASS,
-			material = if i == 1 then M.SmoothPlastic else M.Neon,
-			alpha = part[3],
+			material = if i == 1 then M.Metal else M.Neon,
+			alpha = if i == 1 then 0 else 0.15,
 			rise = 0.08,
 		})
 	end
+	-- The slanted glare that makes it glass and not a coin.
+	fx:solid({
+		on = on,
+		cf = cf * CFrame.Angles(0, math.rad(35), 0),
+		size = Vector3.new(wide * 0.16, 0.3, wide * 0.74),
+		color = Color3.fromHex("d9f1ff"),
+		material = M.Neon,
+		rise = 0.08,
+	})
 end
 
 -- Two thin streaks that slide over the face of a pane, the way light does on glass.
@@ -193,8 +202,8 @@ Mirrors["Skipping Glint"] = common({
 	end,
 	-- A coin of light on its edge. Each bounce adds a ring to it.
 	glint = function(fx)
-		fx:flat("ringThin", { on = fx.part, face = true, size = 3.6, spin = 900, color = SUN, glow = 3, from = 1 })
-		fx:flat("glint", { on = fx.part, face = true, size = 5.6, spin = 200, color = WHITE, glow = 3, from = 1 })
+		fx:flat("ringThin", { on = fx.part, face = true, size = 6.5, spin = 900, color = SUN, glow = 3, from = 1 })
+		fx:flat("glint", { on = fx.part, face = true, size = 8, spin = 200, color = WHITE, glow = 3, from = 1 })
 		local part, last = fx.part, fx.part.Position
 		local side = fx.dir:Cross(UP)
 		for i = -1, 1, 2 do
@@ -206,11 +215,20 @@ Mirrors["Skipping Glint"] = common({
 				end
 				-- Skips: three low hops a second, like a stone on water.
 				return last + UP * math.abs(math.sin(age * 9)) * 0.5 + side * i * 0.35
-			end, { time = 6, width = 0.8, life = 0.32, color = SUN, tail = PANE, core = i == 1 })
+			end, { time = 6, width = 2, life = 0.55, color = SUN, tail = PANE, core = i == 1 })
 		end
-		fx:every(0.12, nil, function()
+		-- Hoops of light hang where it skipped, like rings on a pond stood on edge.
+		fx:every(0.12, nil, function(i)
 			if fx.alive then
-				fx:ring({ at = part.Position - UP * 0.6, from = 0.4, to = 3, time = 0.4, color = WHITE, thick = 0.1 })
+				fx:flat("ringThin", {
+					at = part.Position,
+					dir = fx.dir,
+					double = true,
+					size = 8,
+					time = 0.7,
+					color = if i % 2 == 0 then WHITE else SUN,
+					glow = 2,
+				})
 			end
 		end)
 	end,
@@ -220,8 +238,9 @@ Mirrors["Skipping Glint"] = common({
 		fx:sound("chime_soft", { pitch = 1.5, volume = 0.8 })
 	end,
 	hit = function(fx)
-		cut(fx, fx.at, 0.8)
-		fx:ring({ dir = fx.dir, from = 0.4, to = 3, time = 0.2, color = SUN, thick = 0.1 })
+		cut(fx, fx.at, 1.4)
+		glint(fx, fx.at, 9, SUN)
+		fx:ring({ dir = fx.dir, from = 0.6, to = 6, time = 0.3, color = SUN, thick = 0.1 })
 		fx:voice("hit", { volume = 0.7, pitch = 1.15 })
 	end,
 	glintEnd = function(fx)
@@ -360,6 +379,9 @@ Mirrors["Round the Corner"] = common({
 -- 5 Ground Flash ------------------------------------------------------------------------------------------------------------
 
 Mirrors["Ground Flash"] = common({
+	cast = function(fx)
+		wink(fx, 5)
+	end,
 	stripe = function(fx)
 		local a = from(fx)
 		local over = fx.data.over
@@ -369,13 +391,13 @@ Mirrors["Ground Flash"] = common({
 		glint(fx, a, 3.4)
 		fx:ribbon(function(k)
 			return start:Lerp(foot, k)
-		end, { time = 0.09, width = 1.8, life = 0.45, flat = UP, color = SUN, tail = PANE })
+		end, { time = 0.09, width = 3, life = 0.45, flat = UP, color = SUN, tail = PANE })
 		if typeof(over) == "Vector3" then
-			ray(fx, a, over, 0.8, 0.34, SUN)
-			ray(fx, over, fx.at, 0.8, 0.38, SUN)
+			ray(fx, a, over, 1.7, 0.34, SUN)
+			ray(fx, over, fx.at, 1.7, 0.38, SUN)
 		else
 			fx:after(0.07, function()
-				ray(fx, foot, fx.at, 0.8, 0.34, SUN)
+				ray(fx, foot, fx.at, 1.7, 0.4, SUN)
 			end)
 		end
 		fx:voice("cast", { volume = 0.7, pitch = 1.25 })
@@ -391,9 +413,18 @@ Mirrors["Ground Flash"] = common({
 				glint(fx, at, size, SUN)
 			end
 		end
-		star(9)
+		star(18)
+		fx:flat("eye", {
+			at = (head() or fx.at) + UP * 2.6,
+			face = true,
+			size = 7,
+			from = 1.4,
+			time = 0.6,
+			color = SUN,
+			glow = 2.4,
+		})
 		fx:every(0.22, 8, function(i)
-			star(5 - i * 0.3)
+			star(11 - i * 0.6)
 		end)
 		local at = head()
 		if at then
@@ -428,11 +459,11 @@ Mirrors["Heart Guard"] = common({
 		end)
 		for i = 1, 4 do
 			local cf = CFrame.Angles(0, math.rad(90 * i), 0)
-				* CFrame.new(0, 0, -4.4)
+				* CFrame.new(0, 0, -4.2)
 				* CFrame.Angles(math.rad(90), 0, 0)
-			disc(fx, hub, cf, 1.7)
+			disc(fx, hub, cf, 2.3)
 			fx:after(0.07 * i, function()
-				glint(fx, (hub.CFrame * cf).Position, 2.6)
+				glint(fx, (hub.CFrame * cf).Position, 4)
 			end)
 		end
 		fx:sound("guard_up", { volume = 0.7, pitch = 1.15 })
@@ -444,7 +475,7 @@ Mirrors["Heart Guard"] = common({
 		local at = Paint.where(fx.target) or fx.at
 		local way = (from(fx) - at) * Vector3.new(1, 0, 1)
 		local spot = at + (if way.Magnitude > 0.1 then way.Unit else fx.dir) * 4.4
-		glint(fx, spot, 6)
+		glint(fx, spot, 9)
 		shards(fx, spot, 8, way.Magnitude > 0.1 and way.Unit or nil, 0.5)
 		fx:sound("guard_hit", { volume = 0.7, pitch = 1.2 })
 	end,
@@ -508,7 +539,7 @@ Mirrors["Show It Itself"] = common({
 Mirrors["Cracked Luck"] = common({
 	cast = function(fx)
 		local hand = fx:hand(0)
-		pane(fx, fx.part, CFrame.new(0, 1, -3), 2.6, 2.6, 0.45)
+		pane(fx, fx.part, CFrame.new(0, 1, -3), 3.4, 3.4, 0.45)
 		fx:after(0.4, function()
 			shards(fx, hand, 10, UP * 0.4, 0.5)
 			fx:sound("glass_small", { volume = 0.9 })
@@ -516,7 +547,7 @@ Mirrors["Cracked Luck"] = common({
 	end,
 	crack = function(fx)
 		cut(fx, fx.at, 0.9)
-		fx:flat("markCrack", { at = fx.at, face = true, size = 10, from = 0.6, time = 0.6, color = WHITE, glow = 2 })
+		fx:flat("markCrack", { at = fx.at, face = true, size = 14, from = 0.6, time = 0.6, color = WHITE, glow = 2 })
 		fx:voice("hit", { volume = 0.8 })
 	end,
 	-- Seven shards go round the unlucky one; each misfortune costs some of them.
@@ -526,10 +557,10 @@ Mirrors["Cracked Luck"] = common({
 		for i = 1, 7 do
 			local part = fx:solid({
 				at = fx.at,
-				size = Vector3.new(0.14, 2 + (i % 3) * 0.45, 0.85),
+				size = Vector3.new(0.16, 2.8 + (i % 3) * 0.7, 1.2),
 				color = GLASS,
 				material = M.Neon,
-				alpha = 0.3,
+				alpha = 0.1,
 				time = fx.time,
 				rise = 0.2,
 			})
@@ -538,7 +569,7 @@ Mirrors["Cracked Luck"] = common({
 					local at = Paint.where(target)
 					if at and part.Parent then
 						local t = os.clock() - age0
-						local spot = at + round(i, 7, 3.3, t * 1.7) + UP * (0.5 + math.sin(t * 2 + i) * 0.8)
+						local spot = at + round(i, 7, 3.8, t * 1.7) + UP * (0.5 + math.sin(t * 2 + i) * 0.8)
 						part.CFrame = CFrame.lookAt(spot, at) * CFrame.Angles(0.3, 0, math.rad(20 + i * 9))
 					end
 					return nil
@@ -548,13 +579,13 @@ Mirrors["Cracked Luck"] = common({
 		fx:every(1, math.floor(fx.time), function(i)
 			local at = Paint.where(target)
 			if at then
-				glint(fx, at + round(i * 3, 7, 3.3) + UP, 2)
+				glint(fx, at + round(i * 3, 7, 3.8) + UP, 4)
 			end
 		end)
 	end,
 	unlucky = function(fx)
 		cut(fx, fx.at, 0.8)
-		fx:ring({ at = fx.at, from = 3.4, to = 0.5, time = 0.22, color = fx.c.accent, thick = 0.1 })
+		fx:ring({ at = fx.at, from = 5, to = 0.5, time = 0.25, color = fx.c.accent, thick = 0.3 })
 		fx:sound("glass_small", { volume = 0.8, pitch = 0.8 })
 	end,
 })
@@ -781,12 +812,12 @@ Mirrors["Honest Answer"] = common({
 			at = at + UP * 4.4 - fx.dir * 0.3,
 			dir = -fx.dir,
 			double = true,
-			size = 3,
+			size = 4.4,
 			time = 1.4,
 			fadeIn = 0.35,
 			color = JADE,
 			glow = 1.6,
-			alpha = 0.25,
+			alpha = 0.05,
 		})
 		fx:after(1.4, function()
 			shards(fx, at + UP * 4, 8, nil, 0.5)
@@ -795,17 +826,17 @@ Mirrors["Honest Answer"] = common({
 	end,
 	answered = function(fx)
 		local on = fx.target or fx.caster
-		fx:flat("eye", { on = on, offset = UP * 3.6, face = true, size = 1.7, time = 1.2, color = WHITE, glow = 2.4 })
+		fx:flat("eye", { on = on, offset = UP * 4.6, face = true, size = 3.6, time = 1.2, color = WHITE, glow = 2.4 })
 		fx:aura({ target = on, color = PANE, fill = 1, line = 0.35 })
 	end,
 	strongest = function(fx)
 		local on = fx.target
-		fx:aura({ target = on, time = fx.time, color = fx.c.accent, edge = SUN, fill = 0.75, line = 0, pulse = 1 })
+		fx:aura({ target = on, time = fx.time, color = fx.c.accent, edge = SUN, fill = 0.6, line = 0, pulse = 1 })
 		fx:flat("ringDouble", {
 			on = on,
-			offset = UP * 4.6,
+			offset = UP * 6,
 			face = true,
-			size = 3,
+			size = 5,
 			time = fx.time,
 			spin = 40,
 			color = SUN,
@@ -813,21 +844,21 @@ Mirrors["Honest Answer"] = common({
 		})
 		fx:flat(
 			"figureLionFace",
-			{ on = on, offset = UP * 4.6, face = true, size = 2, time = fx.time, color = SUN, glow = 2 }
+			{ on = on, offset = UP * 6, face = true, size = 4.4, time = fx.time, color = SUN, glow = 2 }
 		)
 		fx:puff("mist", { amount = 5, color = PANE })
 		fx:sound("ready", { volume = 0.6 })
 	end,
 	weakest = function(fx)
 		local on = fx.target
-		fx:aura({ target = on, time = fx.time, color = PANE, edge = WHITE, fill = 0.85, line = 0, pulse = 1 })
+		fx:aura({ target = on, time = fx.time, color = PANE, edge = WHITE, fill = 0.65, line = 0, pulse = 1 })
 		fx:flat(
 			"ringBroken",
-			{ on = on, offset = UP * 4.6, face = true, size = 3, time = fx.time, spin = -40, glow = 2.4 }
+			{ on = on, offset = UP * 6, face = true, size = 5, time = fx.time, spin = -40, glow = 2.4 }
 		)
 		fx:flat(
 			"figureHare",
-			{ on = on, offset = UP * 4.6, face = true, size = 1.9, time = fx.time, color = WHITE, glow = 2 }
+			{ on = on, offset = UP * 6, face = true, size = 4.2, time = fx.time, color = WHITE, glow = 2 }
 		)
 		fx:puff("mist", { amount = 5, color = PANE })
 	end,
@@ -853,6 +884,9 @@ Mirrors["Grasp the Moon"] = common({
 		fx:flat("ringThin", { at = floor + UP * 0.1, size = r * 2.1, color = PANE, glow = 1.8, spin = 8 })
 		fx:flat("glow", { at = floor + UP * 0.12, size = r * 1.7, color = SUN, glow = 1.2, alpha = 0.45 })
 		fx:flat("moon", { at = floor + UP * 0.16, size = r * 1.05, spin = 6, color = SUN, glow = 1.9, alpha = 0 })
+		-- Its light stands over the water, so the pool is found from afar.
+		fx:beam(floor, floor + UP * 6.5, { width = r * 1.2, color = SUN, strip = "ray", alpha = 0.5 })
+		fx:flat("moon", { at = floor + UP * 6.5, face = true, size = 7.5, color = SUN, glow = 1.9, bob = 0.4 })
 		fx:every(1.2, nil, function()
 			if fx.alive then
 				fx:ring({
@@ -861,7 +895,7 @@ Mirrors["Grasp the Moon"] = common({
 					to = r,
 					time = 1,
 					color = WHITE,
-					thick = 0.06,
+					thick = 0.14,
 					alpha = { 0.4, 0.6, 1 },
 				})
 			end
@@ -889,13 +923,13 @@ Mirrors["Grasp the Moon"] = common({
 				thick = 0.1,
 			})
 		end)
-		fx:flat("moon", { at = floor, size = 7, from = 1.4, time = fx.time, spin = 200, color = SUN, glow = 1.8 })
+		fx:flat("moon", { at = floor, size = 10, from = 1.4, time = fx.time, spin = 200, color = SUN, glow = 1.8 })
 	end,
 	-- The moon comes up out of the water with them.
 	moonrise = function(fx)
 		local floor = Paint.ground(fx.at)
-		fx:flat("moon", { on = fx.part, face = true, size = 8, from = 0.5, time = 0.75, color = SUN, glow = 2.2 })
-		fx:each(0.75, function(k)
+		fx:flat("moon", { on = fx.part, face = true, size = 13, from = 0.5, time = 0.9, color = SUN, glow = 2.2 })
+		fx:each(0.9, function(k)
 			fx.part.Position = floor + UP * (1 + 9 * (1 - (1 - k) ^ 2))
 			return nil
 		end)
@@ -1119,16 +1153,13 @@ Mirrors["Mirror Stance"] = common({
 		local root = on:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			for i = -1, 1, 2 do
-				local plate = fx:solid({
+				fx:solid({
 					on = root,
 					cf = CFrame.new(i * 2, 1.1, -0.3) * CFrame.Angles(0, math.rad(-i * 28), math.rad(i * 14)),
 					size = Vector3.new(0.12, 1.9, 1.3),
-					color = PANE,
-					material = M.SmoothPlastic,
+					color = GLASS,
+					material = M.Neon,
 				})
-				if plate then
-					plate.Reflectance = 0.5
-				end
 				fx:solid({
 					on = root,
 					cf = CFrame.new(i * 1.9, 1.1, -0.27) * CFrame.Angles(0, math.rad(-i * 28), math.rad(i * 14)),
@@ -1258,10 +1289,10 @@ Mirrors["Backward World"] = common({
 					at = fx:hand(i) + fx.dir * 0.6,
 					dir = fx.dir,
 					from = 0.2,
-					to = 1.8,
+					to = 3.2,
 					time = 0.35,
 					color = WHITE,
-					thick = 0.08,
+					thick = 0.2,
 				})
 			end)
 		end
@@ -1284,13 +1315,13 @@ Mirrors["Backward World"] = common({
 					size = Vector3.new(r * 0.74, 9, 0.1),
 					color = PANE,
 					material = M.Glass,
-					alpha = 0.45,
+					alpha = 0.3,
 					time = fx.time - 0.12 * i + 4,
 				})
 				if side then
 					side.Reflectance = 0.3
 				end
-				glint(fx, at, 3.4)
+				glint(fx, at, 6)
 				fx:sound("glass_small", { at = at, volume = 0.3, pitch = 0.8 + i * 0.07 })
 			end)
 		end

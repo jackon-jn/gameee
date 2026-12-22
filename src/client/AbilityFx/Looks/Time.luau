@@ -178,12 +178,30 @@ Time["Second Knock"] = {
 
 local function splinter(fx: Fx, still: boolean)
 	local on = fx.part
-	fx:flat("shard", { on = on, face = true, size = 1.7, tall = 1.7, color = PALE, glow = 2.6 })
-	fx:flat("glow", { on = on, face = true, size = 3, color = GOLD, glow = 1.3, alpha = 0.45 })
+	local dir = fx.dir
+	-- A long arrow: gold shaft, bright head, two feathers.
+	local function along(far: number): () -> Vector3?
+		return function()
+			return if on.Parent then on.Position + dir * far else nil
+		end
+	end
+	fx:beam(along(-3.4), along(1.6), { width = 0.5, color = GOLD, taper = false, grow = 0.02 })
+	fx:flat("glint", { on = on, offset = dir * 1.7, face = true, size = 3, color = PALE, glow = 2.6 })
+	for side = -1, 1, 2 do
+		fx:flat("feather", {
+			on = on,
+			offset = dir * -3 + UP * side * 0.55,
+			face = true,
+			size = 1.7,
+			turn = side * 35,
+			color = GOLD,
+			glow = 2,
+		})
+	end
 	if not still then
 		fx:ribbon(function()
 			return if on.Parent then on.Position else fx.at
-		end, { time = 3, width = 0.8, life = 0.24, color = GOLD })
+		end, { time = 3, width = 1.3, life = 0.3, color = GOLD })
 	end
 end
 
@@ -195,9 +213,12 @@ Time["Hung Arrow"] = {
 	shotEnd = function() end,
 	hung = function(fx)
 		splinter(fx, true)
-		toll(fx, fx.at, 3, fx.dir)
+		toll(fx, fx.at, 8, fx.dir)
 		local on = fx.part
-		fx:flat("circleTime", { on = on, face = true, size = 3.2, color = GOLD, glow = 1.6, alpha = 0.25, spin = -90 })
+		fx:flat(
+			"circleTime",
+			{ on = on, face = true, size = 7.5, from = 0.2, color = GOLD, glow = 1.8, alpha = 0.1, spin = -90 }
+		)
 		fx:sound("tick", { volume = 0.6 })
 		fx:hum("time_loop", 0.2)
 		fx:onEnd(function(how)
@@ -210,7 +231,7 @@ Time["Hung Arrow"] = {
 	clap = function(fx)
 		local at = fx:hand(0)
 		fx:puff("glow", { at = at, amount = 1, scale = 1.4, color = WHITE })
-		toll(fx, at, 5, fx.dir)
+		toll(fx, at, 8, fx.dir)
 		fx:sound("clap", { volume = 0.7 })
 	end,
 	loose = function(fx)
@@ -219,7 +240,7 @@ Time["Hung Arrow"] = {
 		fx:sound("time_cast", { volume = 0.5, pitch = 1.3 })
 	end,
 	looseEnd = function(fx)
-		release(fx, fx.at, 0.35)
+		release(fx, fx.at, 0.7)
 		fx:shatter({ amount = 6, size = 0.35, color = GOLD, material = M.Glass, speed = 14 })
 		fx:sound("time_hit", { volume = 0.6 })
 	end,
@@ -250,7 +271,7 @@ local function outlines(fx: Fx, body: Model, path: any, amount: number, time: nu
 		fx:after(time * i / amount, function()
 			-- not on top of the body itself, or it turns into one bright block
 			if (spot - here).Magnitude > 2.5 then
-				fx:ghost({ of = body, at = CFrame.new(spot) * turn, time = 0.8, color = GOLD, alpha = 0.8 })
+				fx:ghost({ of = body, at = CFrame.new(spot) * turn, time = 0.8, color = GOLD, alpha = 0.5 })
 			end
 		end)
 	end
@@ -261,7 +282,7 @@ Time["Thread Back"] = {
 		fx:sound("time_cast", { volume = 0.6 })
 	end,
 	thread = function(fx)
-		thread(fx, fx.data.path, 0.4, 0.8, 0.55)
+		thread(fx, fx.data.path, 0.4, 0.9, 1.2)
 		outlines(fx, fx.caster, fx.data.path, 5, 0.45)
 		dial(fx, Paint.ground(fx.to) + UP * 0.2, { size = 7, time = 0.7, turns = -2 })
 		fx:sound("time_loop", { volume = 0.5, pitch = 1.4 })
@@ -269,6 +290,19 @@ Time["Thread Back"] = {
 	back = function(fx)
 		local at = fx.at
 		fx:gather({ at = at, radius = 5, time = 0.12, color = GOLD })
+		-- A clock stands round the body and runs backwards, and the thread winds in with it.
+		dial(fx, at, { size = 10, time = 0.7, dir = fx.dir, turns = -3 })
+		fx:spiral({
+			on = fx.caster,
+			from = 5,
+			to = 1.2,
+			up = 5,
+			turns = -2,
+			time = 0.45,
+			width = 1.1,
+			color = GOLD,
+			strip = "thread",
+		} :: any)
 		toll(fx, Paint.ground(at) + UP * 0.4, 8)
 		sand(fx, Paint.ground(at) + UP, 14, 2)
 		fx:sound("chime_soft", { volume = 0.7 })
@@ -497,7 +531,7 @@ Time["Golden Seam"] = {
 					cf = CFrame.new(),
 					on = holder,
 					size = Vector3.new(gap * 0.95, tall * 0.48, 1.3 + (i % 2) * 0.25),
-					color = STONE:Lerp(BRONZE, (i * 7 % 5) * 0.05),
+					color = BRONZE:Lerp(GREY, 0.45 + (i * 7 % 5) * 0.08),
 					material = M.Limestone,
 					rise = 0.02,
 				})
@@ -512,7 +546,7 @@ Time["Golden Seam"] = {
 				for _, side in { -1, 1 } do
 					local out = fx.dir * side * 0.85
 					local bend = along * (math.random() - 0.5) * 1.1
-					fx:beam(line[1] + out, line[2] + out + bend, { width = 0.42, color = GOLD, taper = false })
+					fx:beam(line[1] + out, line[2] + out + bend, { width = 0.6, color = GOLD, taper = false })
 				end
 			end
 			for _, side in { -1, 1 } do
@@ -520,7 +554,7 @@ Time["Golden Seam"] = {
 				fx:beam(
 					floor - along * length * 0.48 + out,
 					floor + along * length * 0.48 + out,
-					{ width = 0.45, color = GOLD, taper = false, grow = 0.25 }
+					{ width = 0.6, color = GOLD, taper = false, grow = 0.25 }
 				)
 			end
 			fx:puff("mote", { at = floor + UP * 2, amount = 18, area = length * 0.4, dir = UP, color = GOLD })
@@ -983,9 +1017,9 @@ Time["Borrowed Morning"] = {
 			cf = CFrame.new(),
 			on = apple,
 			round = true,
-			size = Vector3.new(1.1, 1, 1.1),
+			size = Vector3.new(1.7, 1.6, 1.7),
 			color = Color3.fromRGB(255, 196, 70),
-			material = M.Glass,
+			material = M.Neon,
 			time = time,
 			rise = 0.02,
 			sink = 0.02,
@@ -1013,7 +1047,7 @@ Time["Borrowed Morning"] = {
 		fx:flat("glow", { on = apple, face = true, size = 3.4, time = time, color = GOLD, glow = 2, alpha = 0.3 })
 		fx:ribbon(function()
 			return if apple.Parent then apple.Position else fx.at
-		end, { time = time, width = 0.9, life = 0.4, color = GOLD, puff = "mote" })
+		end, { time = time, width = 1.5, life = 0.5, color = GOLD, puff = "mote" })
 		fx:sound("wing", { volume = 0.35 })
 	end,
 	morning = function(fx)
@@ -1034,13 +1068,21 @@ Time["Borrowed Morning"] = {
 			end)
 		end
 		dial(fx, floor + UP * 0.2, { size = 8, time = 0.9, turns = -2 })
-		-- first light, low from one side
+		-- The sun of that morning rises again behind the body.
+		local sun = carrier(fx, floor)
+		fx:each(1.1, function(k)
+			sun.Position = floor + cf.LookVector * 3 + UP * (1 + 6 * (1 - (1 - k) ^ 3))
+			return nil
+		end, function()
+			sun:Destroy()
+		end)
+		fx:figure("sun", { on = sun, size = 9, from = 0.5, time = 1.1, color = GOLD, glow = 2, spin = 25 })
 		for i = -2, 2 do
-			local a = i * 0.32
+			local a = i * 0.45
 			fx:beam(
 				fx.at + UP * 0.4,
-				fx.at + Vector3.new(math.sin(a) * 6, 5.5 * math.cos(a), 0),
-				{ width = 1.1, time = 0.55, color = GOLD, alpha = 0.35 }
+				fx.at + Vector3.new(math.sin(a) * 9, 9 * math.cos(a), 0),
+				{ width = 1.6, time = 0.7, color = GOLD, alpha = 0.2 }
 			)
 		end
 		fx:puff("mote", { amount = 18, area = 2, dir = UP, spread = 25, color = GOLD, life = { 0.8, 1.5 } })
@@ -1055,15 +1097,15 @@ Time["Lifeline"] = {
 	cast = windUp(3),
 	line = function(fx)
 		local on = fx.target or fx.caster
-		thread(fx, fx.data.path, 0.5, 0.9, 0.7)
+		thread(fx, fx.data.path, 0.5, 0.9, 1.3)
 		outlines(fx, on, fx.data.path, 6, 0.75)
 		-- The hand of the Fate holds the end.
 		fx:beam(
 			fx:hand(1),
 			on,
-			{ width = 0.4, time = math.max(fx.time, 0.3), color = GOLD, strip = "thread", sag = 1, taper = false }
+			{ width = 0.8, time = math.max(fx.time, 0.3), color = GOLD, strip = "thread", sag = 1, taper = false }
 		)
-		dial(fx, Paint.ground(fx.to) + UP * 0.2, { size = 7, time = math.max(fx.time, 0.3), turns = -2 })
+		dial(fx, Paint.ground(fx.to) + UP * 0.2, { size = 10, time = math.max(fx.time, 0.3), turns = -2 })
 		fx:sound("time_cast", { volume = 0.6 })
 	end,
 	refused = function(fx)
@@ -1073,7 +1115,10 @@ Time["Lifeline"] = {
 	safe = function(fx)
 		local on = fx.target or fx.caster
 		fx:gather({ at = fx.at, radius = 5, time = 0.1, color = GOLD })
-		toll(fx, Paint.ground(fx.at) + UP * 0.4, 8)
+		-- The hand of the Fate closes over the head and holds the thread up.
+		fx:figure("hand", { on = on, offset = UP * 7.5, size = 6.5, from = 1.5, time = 0.9, color = GOLD, glow = 2 })
+		fx:beam(on, fx.at + UP * 6.5, { width = 0.7, time = 0.9, color = GOLD, strip = "thread", taper = false })
+		toll(fx, Paint.ground(fx.at) + UP * 0.4, 10)
 		fx:spiral({
 			on = on,
 			from = 3,
@@ -1081,7 +1126,7 @@ Time["Lifeline"] = {
 			up = 5,
 			turns = 2.5,
 			time = 0.5,
-			width = 0.45,
+			width = 1.2,
 			color = GOLD,
 			strip = "thread",
 		} :: any)
@@ -1293,7 +1338,7 @@ Time["The Ripe Moment"] = {
 		local function close()
 			fx:flat(
 				"ringThin",
-				{ on = hand, face = true, size = 1.3, from = 5, time = 1.7, color = GOLD, glow = 2.2, alpha = 0.1 }
+				{ on = hand, face = true, size = 2.6, from = 4, time = 1.7, color = GOLD, glow = 2.2, alpha = 0.1 }
 			)
 		end
 		fx:after(0.3, close)
@@ -1301,15 +1346,27 @@ Time["The Ripe Moment"] = {
 			if os.clock() - age0 < 1 then
 				return
 			end
-			fx:flat("impactBurst", { on = hand, face = true, size = 3, time = 0.25, color = PALE, glow = 2, turn = 20 })
+			fx:flat("impactBurst", { on = hand, face = true, size = 6, time = 0.25, color = GOLD, glow = 2, turn = 20 })
 			fx:puff("streak", { at = hand.Position, amount = 6, scale = 0.6, color = PALE })
 			fx:aura({ target = on, time = 0.35, color = GOLD, edge = PALE, fill = 0.88 })
 			fx:sound("chime_soft", { volume = 0.7 })
 			fx:after(0.3, close)
 		end)
+		-- The hour opens as a great clock behind the body, then closes into the hand.
+		fx:flat("circleTime", {
+			at = fx.at + fx.dir * 3 + UP * 3,
+			face = true,
+			size = 11,
+			from = 1.2,
+			time = 0.7,
+			color = GOLD,
+			glow = 2,
+			spin = 90,
+		})
+		fx:spiral({ on = on, from = 4, to = 1, up = 5, turns = 1.5, time = 0.5, width = 1.1, color = GOLD })
 		fx:flat(
 			"circleTime",
-			{ on = hand, face = true, size = 2.2, color = GOLD, glow = 1.4, alpha = 0.35, spin = 180 }
+			{ on = hand, face = true, size = 3.2, color = GOLD, glow = 1.6, alpha = 0.15, spin = 180 }
 		)
 		fx:sound("buff", { volume = 0.5 })
 	end,
@@ -1318,8 +1375,8 @@ Time["The Ripe Moment"] = {
 		local side = fx.dir:Cross(UP)
 		side = if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis
 		local far = side * 7 + UP * 2.6
-		fx:beam(fx.at - far, fx.at + far, { width = 0.9, time = 0.32, color = WHITE, grow = 0.05 })
-		fx:flat("circleTime", { face = true, size = 8, from = 0.7, time = 0.4, color = GOLD, glow = 2, spin = 0 })
+		fx:beam(fx.at - far, fx.at + far, { width = 1.7, time = 0.4, color = PALE, grow = 0.05 })
+		fx:flat("circleTime", { face = true, size = 13, from = 0.5, time = 0.5, color = GOLD, glow = 2, spin = 0 })
 		fx:freeze(0.08)
 		fx:lens(-6, 0.05, 0.2)
 		fx:after(0.12, function()
@@ -1328,7 +1385,7 @@ Time["The Ripe Moment"] = {
 		fx:sound("time_big", { volume = 0.9 })
 	end,
 	twice = function(fx)
-		fx:slash({ dir = fx.dir, radius = 3, tilt = -40, time = 0.09, width = 1.1, color = PALE })
+		fx:slash({ dir = fx.dir, radius = 5.5, tilt = -40, time = 0.12, width = 1.9, color = GOLD })
 		fx:sound("time_hit", { volume = 0.6 })
 	end,
 	hit = tap,

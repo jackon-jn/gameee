@@ -118,17 +118,17 @@ local function bow(fx: Fx, time: number)
 	local root = limb(fx, "HumanoidRootPart")
 	local function tip(sign: number): () -> Vector3?
 		return function()
-			return fx:hand(-1) + UP * sign * 2.7 - root.CFrame.RightVector * -0.2 - root.CFrame.LookVector * 0.9
+			return fx:hand(-1) + UP * sign * 4.8 - root.CFrame.RightVector * -0.2 - root.CFrame.LookVector * 0.9
 		end
 	end
 	local function grip(): Vector3?
 		return fx:hand(-1) + root.CFrame.LookVector * 0.35
 	end
 	for _, sign in { -1, 1 } do
-		fx:beam(grip, tip(sign), { width = 0.65, time = time, color = GOLD, sag = -0.35 * sign, grow = 0.08 })
+		fx:beam(grip, tip(sign), { width = 2.4, time = time, color = AMBER, sag = -0.9 * sign, grow = 0.08 })
 		fx:beam(tip(sign), function()
 			return fx:hand(1)
-		end, { width = 0.16, time = time, color = WHITE, grow = 0.08, taper = false })
+		end, { width = 0.3, time = time, color = AMBER, grow = 0.08, taper = false })
 	end
 end
 
@@ -143,30 +143,40 @@ Light["Sunbow"] = {
 			return fx:hand(1)
 		end, function()
 			return fx:hand(-1) + limb(fx, "HumanoidRootPart").CFrame.LookVector * 1.6
-		end, { width = 0.35, time = 1.3, color = WHITE, strip = "ray", grow = 1.2 })
+		end, { width = 1, time = 1.3, color = GOLD, strip = "ray", grow = 1.2 })
+		fx:flat("ringDouble", {
+			at = fx:hand(-1) + fx.dir * 1.5,
+			dir = fx.dir,
+			double = true,
+			size = 7,
+			from = 1.5,
+			time = 1.3,
+			color = GOLD,
+			spin = 90,
+		})
 		fx:every(0.2, 6, function(i)
 			fx:puff("mote", { at = fx:hand(-1), amount = 3 + i, area = 1.6, inward = true, color = GOLD })
 			if i == 6 then
-				gleam(fx, fx:hand(-1), 1)
+				gleam(fx, fx:hand(-1), 2)
 				fx:sound("ready", { volume = 0.7 })
 			end
 		end)
 	end,
 	arrow = function(fx)
 		local size = fx.data.size or 1
-		trail(fx, 0.5 + size * 0.5, WHITE, "energy", 0.24 + size * 0.06)
-		trail(fx, 1 + size * 1.3, GOLD, "ray", 0.3 + size * 0.1)
-		fx:flat("glint", { on = fx.part, face = true, size = 1.4 + size, glow = 2.6, spin = 90 })
+		trail(fx, 0.7 + size * 0.6, WHITE, "energy", 0.24 + size * 0.06)
+		trail(fx, 1.8 + size * 1.6, GOLD, "ray", 0.3 + size * 0.1)
+		fx:flat("glint", { on = fx.part, face = true, size = 3 + size * 1.5, glow = 2.6, spin = 90 })
 		fx:stream("mote", { rate = 16, color = GOLD, area = 0.4 })
 		fx:light({ on = fx.part, range = 9, power = 0.8 })
 	end,
 	arrowEnd = function(fx)
-		gleam(fx, fx.at, 1.5)
+		gleam(fx, fx.at, 2.4)
 		fx:puff("streak", { amount = 8, color = GOLD, scale = 0.8 })
 	end,
 	hit = function(fx)
 		fx:strike({ dir = fx.dir, size = if (fx.data.damage or 0) > 20 then 2 else 1 })
-		fx:flat("stabStreak", { dir = fx.dir:Cross(UP), at = fx.at, size = 5, tall = 0.3, time = 0.2, double = true })
+		fx:flat("stabStreak", { dir = fx.dir:Cross(UP), at = fx.at, size = 9, tall = 0.8, time = 0.25, double = true })
 	end,
 }
 
@@ -174,13 +184,13 @@ Light["Sunbow"] = {
 
 Light["Lent Daylight"] = {
 	cast = function(fx)
-		fx:gather({ at = fx:hand(1), radius = 1.6, time = 0.16, color = GOLD })
+		fx:gather({ at = fx:hand(1), radius = 3, time = 0.16, color = GOLD })
 		fx:voice("cast", { volume = 0.6 })
 	end,
 	ribbon = function(fx)
 		local a, b = fx.data.a, fx.data.b
-		fx:beam(a, b, { width = 1.5, color = GOLD, strip = "ribbon", wave = 0.7, sag = -0.8, alpha = 0.3, flow = 1.5 })
-		fx:beam(a, b, { width = 0.4, color = WHITE, strip = "energy", wave = 0.7, sag = -0.8, flow = 2 })
+		fx:beam(a, b, { width = 2.6, color = GOLD, strip = "ribbon", wave = 0.7, sag = -0.8, alpha = 0.1, flow = 1.5 })
+		fx:beam(a, b, { width = 0.8, color = AMBER, strip = "energy", wave = 0.7, sag = -0.8, flow = 2 })
 		fx:every(0.12, nil, function(i)
 			local from, to = Paint.where(a), Paint.where(b)
 			if from and to then
@@ -195,7 +205,14 @@ Light["Lent Daylight"] = {
 	warm = function(fx)
 		local body = fx.target or fx.caster
 		local at = Paint.ground(Paint.where(body) or fx.at)
-		fx:flat("ringDouble", { at = at + UP * 0.1, size = 7, time = 0.9, color = GOLD, spin = 30 })
+		fx:flat("ringDouble", { at = at + UP * 0.1, size = 11, time = 0.9, color = AMBER, spin = 30 })
+		fx:pillar({ at = at, tall = 16, width = 2.4, time = 0.7, color = GOLD, strip = "ray" })
+		fx:spiral({ on = body, from = 3, to = 1.6, up = 6, turns = 1.5, time = 0.6, width = 1.2, color = GOLD })
+		-- A small sun stands over whoever is given the day.
+		fx:figure(
+			"sun",
+			{ on = body, offset = UP * 6.5, size = 6, from = 0.3, time = 0.95, color = GOLD, glow = 2, spin = 40 }
+		)
 		fx:puff("mote", { at = at + UP, amount = 10, area = 1.6, dir = UP, color = GOLD, accel = UP * 4 })
 		fx:sound("heal", { at = at, volume = 0.5 })
 	end,
@@ -213,24 +230,25 @@ Light["Polished Guard"] = {
 		local dir = limb(fx, "HumanoidRootPart").CFrame.LookVector
 		fx:flat(
 			"ringThin",
-			{ at = face() - dir * 0.06, dir = dir, size = 3.7, double = true, glow = 2.2, color = GOLD, spin = 90 }
+			{ at = face() - dir * 0.06, dir = dir, size = 6, double = true, glow = 2.2, color = GOLD, spin = 90 }
 		)
 		fx:flat(
 			"circleLight",
-			{ at = face() - dir * 0.06, dir = dir, size = 3.1, double = true, color = AMBER, alpha = 0.2 }
+			{ at = face() - dir * 0.06, dir = dir, size = 5, double = true, color = AMBER, alpha = 0.2 }
 		)
 		fx:solid({
 			cf = CFrame.lookAlong(face(), dir) * CFrame.Angles(math.pi / 2, 0, 0),
-			size = Vector3.new(2.9, 0.05, 2.9),
+			size = Vector3.new(4.4, 0.08, 4.4),
 			column = true,
 			material = M.SmoothPlastic,
-			color = fx.c.main,
-			alpha = 0.55,
+			color = GOLD,
+			alpha = 0.35,
 			rise = 0.05,
 			sink = 0.1,
 		})
 		-- One bright line runs over the polish.
-		fx:beam(face() + UP * 1.4, face() - UP * 1.4, { width = 0.3, time = 0.25, color = WHITE })
+		gleam(fx, face() + dir * 0.2 + UP * 1.2, 3)
+		fx:beam(face() + UP * 2.1, face() - UP * 2.1, { width = 0.6, time = 0.25, color = WHITE })
 		fx:sound("guard_up", { volume = 0.7, pitch = 1.2 })
 	end,
 }
@@ -341,7 +359,7 @@ Light["Bridge Step"] = {
 Light["Creeping Shade"] = {
 	cast = function(fx)
 		local foot = limb(fx, "Right Leg").Position - UP
-		fx:ring({ at = Paint.ground(foot) + UP * 0.15, to = 2.6, thick = 0.12, time = 0.3, color = GOLD })
+		fx:ring({ at = Paint.ground(foot) + UP * 0.15, to = 4, thick = 0.3, time = 0.3, color = GOLD })
 		fx:beam(
 			foot,
 			foot + limb(fx, "HumanoidRootPart").CFrame.LookVector * 6,
@@ -352,21 +370,21 @@ Light["Creeping Shade"] = {
 	-- A sundial: fine rings, twelve marks, a standing pin; its dark finger goes round once and then it fires.
 	dial = function(fx)
 		local r, floor = fx.radius, Paint.ground(fx.at) + UP * 0.1
-		fx:flat("glow", { at = floor, size = r * 2.3, color = AMBER, glow = 0.7, alpha = 0.6 })
-		fx:flat("ringThin", { at = floor + UP * 0.03, size = r * 2.05, color = WHITE, glow = 2 })
+		fx:flat("glow", { at = floor, size = r * 2.3, color = AMBER, glow = 1, alpha = 0.35 })
+		fx:flat("ringThin", { at = floor + UP * 0.03, size = r * 2.05, color = GOLD, glow = 2 })
 		fx:flat("ringDouble", { at = floor + UP * 0.02, size = r * 1.5, color = GOLD, glow = 1.8 })
 		for i = 1, 12 do
 			local out = polar(i * math.pi / 6, 1)
 			local long = if i % 3 == 0 then 1.5 else 0.8
 			fx:solid({
 				cf = CFrame.lookAlong(floor + out * (r - 0.7 - long / 2), out),
-				size = Vector3.new(0.22, 0.1, long),
+				size = Vector3.new(0.4, 0.4, long),
 				material = M.Neon,
 				color = GOLD,
 			})
 		end
-		fx:solid({ at = floor, size = Vector3.new(0.3, 3.2, 0.3), color = GOLD, material = M.Metal, rise = 0.2 })
-		moved(fx, { size = Vector3.new(0.7, 0.12, r * 0.86), color = INK, material = M.SmoothPlastic }, function(age)
+		fx:solid({ at = floor, size = Vector3.new(0.45, 6, 0.45), color = GOLD, material = M.Metal, rise = 0.2 })
+		moved(fx, { size = Vector3.new(1.2, 0.16, r * 0.86), color = INK, material = M.SmoothPlastic }, function(age)
 			local out = polar(age / fx.time * math.pi * 2 - math.pi / 2, 1)
 			return CFrame.lookAlong(floor + UP * 0.07 + out * r * 0.44, out)
 		end)

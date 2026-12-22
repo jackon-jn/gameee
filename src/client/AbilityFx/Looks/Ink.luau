@@ -3,6 +3,8 @@
 -- Ink here is a brush at work: broad black strokes that paint themselves in the air and on the floor, paper-white where
 -- the brush runs dry, one small vermilion seal, and then the drawing gets up and moves.
 -- Nothing of it shines, so strokes are flat pictures and black trails; Paint's own ribbons are light and cannot be black.
+local Lighting = game:GetService("Lighting")
+
 local Paint = require(script.Parent.Parent.Paint)
 
 type Fx = Paint.Fx
@@ -127,11 +129,14 @@ local function pull(fx: Fx, path: (k: number, age: number) -> Vector3, o: Tip)
 		trail.Attachment0, trail.Attachment1 = a, b
 		trail.Color = ColorSequence.new(if rim then PAPER else o.color or INK)
 		trail.LightEmission, trail.LightInfluence = 0, 0
+		-- Black vanishes at night, so the paper rim shines then.
+		local clock = Lighting.ClockTime
+		trail.Brightness = if rim and (clock < 6 or clock > 18.5) then 4 else 1
 		trail.Lifetime, trail.MinLength = life, 0.05
 		trail.FaceCamera = o.flat == nil
 		trail.WidthScale = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.3),
-			NumberSequenceKeypoint.new(0.15, 1),
+			NumberSequenceKeypoint.new(0, 0), -- closes to a point at both ends
+			NumberSequenceKeypoint.new(0.25, 1),
 			NumberSequenceKeypoint.new(0.6, 0.7),
 			NumberSequenceKeypoint.new(1, 0),
 		})
@@ -179,39 +184,19 @@ type Swing = {
 	radius: number,
 	tilt: number?,
 	back: boolean?,
-	broad: boolean?, -- a second, inner stroke: the full brush
+	broad: boolean?, -- the full brush: a wider stroke
 	time: number?,
 }
 
 -- A black crescent on a rim of paper, swept across the front.
 local function swing(fx: Fx, o: Swing)
 	local side, time = if o.back then -1 else 1, o.time or 0.42
-	local face = (CFrame.lookAlong(o.at, o.dir) * CFrame.Angles(0, 0, math.rad(o.tilt or 50) * side)).UpVector
-	if face:Dot(toEye(o.at)) < 0 then
-		face = -face
-	end
-	local ahead = CFrame.lookAlong(Vector3.zero, face, if math.abs(face.Y) > 0.95 then Vector3.zAxis else UP)
-		:VectorToObjectSpace(o.dir)
-	local turn = math.deg(math.atan2(-ahead.X, ahead.Y))
-	local sweep = 38 * side
-	for pass = 1, if o.broad then 3 else 2 do
-		local rim = pass == 2
-		fx:flat("slashClean", {
-			at = o.at - (if rim then face * 0.15 else Vector3.zero),
-			dir = face,
-			double = true,
-			size = o.radius * (if pass == 1 then 2.1 elseif rim then 2.22 else 1.84),
-			turn = turn + sweep * 0.5,
-			spin = -sweep / time,
-			from = 0.75,
-			time = time,
-			fadeIn = 0.04,
-			fadeOut = 0.2,
-			color = if rim then PAPER else INK,
-			glow = 1,
-			alpha = if rim then 0.25 else 0,
-		})
-	end
+	local cf = CFrame.lookAlong(o.at, o.dir, if math.abs(o.dir.Y) > 0.95 then Vector3.zAxis else UP)
+		* CFrame.Angles(0, 0, math.rad(o.tilt or 50) * side)
+	pull(fx, function(k)
+		local a = (k - 0.5) * 2.6 * side
+		return (cf * CFrame.new(math.sin(a) * o.radius, 0, -math.cos(a) * o.radius)).Position
+	end, { time = time * 0.4, width = o.radius * (if o.broad then 0.36 else 0.26), life = time * 0.8 })
 end
 
 -- Wet drops thrown off the brush.
@@ -424,7 +409,7 @@ Ink["Flicked Brush"] = common({
 		fx:solid({
 			on = part,
 			round = true,
-			size = Vector3.one * 1.15,
+			size = Vector3.one * 1.6,
 			color = INK,
 			material = M.Glass,
 			rise = 0.03,
@@ -440,10 +425,10 @@ Ink["Flicked Brush"] = common({
 				last = part.Position
 			end
 			return last
-		end, { width = 1.3, life = 0.24 })
+		end, { width = 1.6, life = 0.36 })
 	end,
 	dropEnd = function(fx)
-		splat(fx, fx.at, 0.9)
+		splat(fx, fx.at, 1.3)
 		fx:sound("splash_small", { volume = 0.8, pitch = 1.1 })
 	end,
 })
@@ -456,8 +441,8 @@ Ink["Broad Stroke"] = common({
 	end,
 	sweep = function(fx)
 		local at = fx.at + UP * 0.4
-		swing(fx, { at = at, dir = fx.dir, radius = 10, broad = true, tilt = 14 })
-		drops(fx, at + fx.dir * 9, 8, 0.8, fx.dir * 6)
+		swing(fx, { at = at, dir = fx.dir, radius = 10, broad = true, tilt = 38, time = 0.65 })
+		drops(fx, at + fx.dir * 9, 12, 1, fx.dir * 6)
 		fx:sound("breath", { volume = 0.5 })
 		fx:shake(0.15, fx.at)
 	end,
@@ -472,7 +457,7 @@ local function skate(fx: Fx, power: number)
 	for i = 0, 1 do
 		pull(fx, function(k)
 			return Paint.ground(a:Lerp(b, k)) + UP * 0.25 + side * math.sin(k * math.pi * 2 + i * math.pi) * 0.9
-		end, { time = fx.time, width = 1.2 * power, life = 0.4, flat = UP })
+		end, { time = fx.time, width = 1.8 * power, life = 0.6, flat = UP })
 	end
 	fx:every(0.05, math.ceil(5 * power), function(i)
 		drops(fx, Paint.ground(a:Lerp(b, i / (5 * power))) + UP * 0.4, 2, 0.4)
@@ -507,7 +492,7 @@ Ink["Faint Letters"] = common({
 					fx,
 					floor + Vector3.new(s[1], 0, -s[2]) * r * 0.8,
 					floor + Vector3.new(s[3], 0, -s[4]) * r * 0.8,
-					{ width = s[5] * r * 0.6, floor = true, alpha = 0.35 }
+					{ width = s[5] * r * 0.6, floor = true, alpha = 0 }
 				)
 			end)
 		end
@@ -515,7 +500,7 @@ Ink["Faint Letters"] = common({
 	end,
 	spell = function(fx)
 		local floor = Paint.ground(fx.at)
-		write(fx, EIGHT, floor + UP * 5, 4, 0.02, 0.75)
+		write(fx, EIGHT, floor + UP * 5.5, 5.5, 0.02, 0.85)
 		fx:flat("impactInk", { at = floor + UP * 0.15, size = fx.radius * 2.6, time = 0.6, color = INK, glow = 1 })
 		fx:ring({ at = floor + UP * 0.3, from = 1, to = fx.radius * 1.4, time = 0.28, color = SEAL, thick = 0.15 })
 		drops(fx, floor + UP * 2, 9)
@@ -580,7 +565,11 @@ Ink["Paper Seal"] = common({
 		local hand = fx:hand()
 		pull(fx, function(k)
 			return hand + fx.dir * k * 5
-		end, { time = 0.1, width = 1.7, life = 0.24, color = PAPER })
+		end, { time = 0.1, width = 2.4, life = 0.3, color = PAPER })
+		-- The slip itself flies out of the hand, square to the eye.
+		local slip = hand + fx.dir * 5
+		strip(fx, CFrame.lookAlong(slip, -fx.dir), 0.4)
+		fx:ring({ at = slip, dir = fx.dir, from = 0.6, to = 5, time = 0.28, color = SEAL, thick = 0.2 })
 		fx:sound("clap", { volume = 0.6 })
 	end,
 	sealed = function(fx)
@@ -602,7 +591,17 @@ Ink["Paper Seal"] = common({
 				})
 			end
 		end
-		fx:ring({ at = fx.at, dir = fx.dir, from = 0.5, to = 5, time = 0.24, color = SEAL, thick = 0.15 })
+		-- The red stamp comes down over the head.
+		fx:after(0.08, function()
+			local eye = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+			seal(
+				fx,
+				CFrame.lookAlong(fx.at + UP * 6, if eye.Magnitude > 0.1 then eye.Unit else Vector3.zAxis),
+				3.4,
+				0.9
+			)
+		end)
+		fx:ring({ at = fx.at, dir = fx.dir, from = 0.5, to = 7, time = 0.24, color = SEAL, thick = 0.15 })
 		fx:sound("denied", { volume = 0.8 })
 		fx:shake(0.15, fx.at)
 	end,

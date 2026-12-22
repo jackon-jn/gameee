@@ -195,7 +195,7 @@ local function stitch(fx: Fx, at: Vector3, size: number, time: number?)
 			fx,
 			at - arm,
 			at + arm,
-			{ time = time or 0.22, width = 0.32, grow = 0.05, color = if i > 0 then nil else SILK }
+			{ time = time or 0.22, width = 0.55, grow = 0.05, color = if i > 0 then nil else GOLD }
 		)
 	end
 end
@@ -227,7 +227,7 @@ local function wind(fx: Fx, body: any, turns: number, time: number, o: { [string
 		phase = options.phase or 0,
 		turns = turns,
 		time = time,
-		width = 0.24,
+		width = 0.7,
 		life = options.life or 0.4,
 		strip = "thread",
 		color = options.color,
@@ -354,7 +354,13 @@ Threads["Stitching Needle"] = {
 
 Threads["Wall Line"] = {
 	swing = function(fx)
-		fx:rush({ time = fx.time, color = PINK, ghosts = 2, width = 0.8 })
+		fx:rush({ time = fx.time, color = PINK, ghosts = 3, width = 1.4 })
+		-- The line it swings on, tied high ahead.
+		local peg = fx.at + fx.dir * 14 + UP * 16
+		line(fx, function()
+			return fx:hand()
+		end, peg, { time = math.max(fx.time, 0.3), width = 0.5, sag = 0.6 })
+		knotAt(fx, peg, 2.6, { time = 0.5 })
 		fx:sound("leap")
 	end,
 	kick = function(fx)
@@ -366,8 +372,8 @@ Threads["Wall Line"] = {
 				return at - UP * 1.6 + side * i * 0.6
 			end, {
 				time = math.max(fx.time, 0.2),
-				width = 0.3,
-				life = 0.35,
+				width = 0.9,
+				life = 0.45,
 				strip = "thread",
 				color = if i == 0 then GOLD else nil,
 			})
@@ -377,7 +383,8 @@ Threads["Wall Line"] = {
 	end,
 	hit = function(fx)
 		fx:strike({ size = 2, dir = fx.dir, puff = "star" })
-		stitch(fx, fx.at, 2.4, 0.28)
+		stitch(fx, fx.at, 5, 0.34)
+		knotAt(fx, fx.at, 4, { time = 0.4 })
 		fx:freeze(0.05)
 	end,
 }
@@ -1030,15 +1037,20 @@ Threads["Knot Record"] = {
 			return place(0)
 		end, function()
 			return place(1)
-		end, { width = 0.24 })
+		end, { width = 0.5 })
 		for i = 1, 6 do
 			local knot = joint(fx, function()
 				local shown = (cords[fx.caster] or 0) >= i
 				return CFrame.new(if shown then place((i - 0.3) / 6) else Vector3.new(0, -900, 0))
 			end)
-			fx:solid({ on = knot, round = true, size = Vector3.one * 0.52, color = GOLD, material = M.SmoothPlastic })
-			fx:flat("glow", { on = knot, face = true, size = 1.5, color = GOLD, alpha = 0.45 })
+			fx:solid({ on = knot, round = true, size = Vector3.one * 0.85, color = GOLD, material = M.SmoothPlastic })
+			fx:flat("glow", { on = knot, face = true, size = 2.4, color = GOLD, alpha = 0.35 })
 		end
+		-- The first tying: one great knot over the head, drawn tight.
+		knotAt(fx, function()
+			return frameOf(fx.caster).Position + UP * 6
+		end, 4, { time = 0.9, width = 0.42, color = Color3.fromHex("ff6f91") })
+		wind(fx, fx.caster, 2, 0.6, { from = 4, up = 5 })
 		fx:sound("buff", { volume = 0.7 })
 		fx:onEnd(function()
 			cords[fx.caster] = nil
@@ -1049,8 +1061,8 @@ Threads["Knot Record"] = {
 		cords[fx.caster] = n
 		fx:puff("star", {
 			at = (frameOf(fx.caster) * CFrame.new(2.7, 2.6 - n * 0.62, 0.4)).Position,
-			amount = 3,
-			scale = 0.5,
+			amount = 6,
+			scale = 0.9,
 			color = GOLD,
 		})
 		fx:sound("tick", { volume = 0.6, pitch = 0.8 + n * 0.08 })
@@ -1063,7 +1075,7 @@ Threads["Knot Record"] = {
 				local from = (frameOf(fx.caster) * CFrame.new(2.7, 2.6 - i * 0.62, 0.4)).Position
 				fx:ribbon(function(k)
 					return from:Lerp(fx:hand(), k) + UP * math.sin(k * math.pi) * 1.4
-				end, { time = 0.25, width = 0.45, life = 0.2, color = GOLD })
+				end, { time = 0.25, width = 1, life = 0.3, color = GOLD })
 				fx:sound("chime_soft", { volume = 0.35, pitch = 0.8 + i * 0.1 })
 			end)
 		end
@@ -1072,7 +1084,7 @@ Threads["Knot Record"] = {
 		track(fx, function(age)
 			local a = age * 11
 			return fx:hand() + Vector3.new(math.cos(a), math.sin(a * 0.6), math.sin(a)) * 0.9
-		end, 0.35, { color = GOLD, width = 0.35 })
+		end, 0.45, { color = GOLD, width = 0.8 })
 		fx:sound("ready", { volume = 0.7 })
 	end,
 }
@@ -1214,17 +1226,17 @@ local function bowAt(fx: Fx, on: Paint.Place, size: number, time: number?)
 			local right = if camera then camera.CFrame.RightVector else Vector3.xAxis
 			local loop = math.sin(a) ^ 2
 			return (Paint.where(on) or fx.at) + right * i * loop * size + UP * math.sin(a * 2) * size * 0.45
-		end, 0.62, { width = 0.55, strip = "ribbon", time = time, color = if i > 0 then nil else PINK })
+		end, 0.62, { width = size * 0.32, strip = "ribbon", time = time, color = if i > 0 then nil else PINK })
 	end
 end
 
 Threads["Soft Ribbon"] = {
 	silk = function(fx)
-		bowAt(fx, fx.part, 1.7)
+		bowAt(fx, fx.part, 2.6)
 		for i = -1, 1, 2 do
 			track(fx, function(age)
 				return fx.part.Position - fx.dir * 0.8 + UP * math.sin(age * 5 + i) * 0.8 + fx.dir:Cross(UP) * i * 0.5
-			end, 1.1, { width = 0.6, strip = "ribbon", color = if i > 0 then PINK else nil })
+			end, 1.1, { width = 1.1, strip = "ribbon", color = if i > 0 then PINK else nil })
 		end
 		fx:flat("glow", { on = fx.part, face = true, size = 3, alpha = 0.55, color = PINK })
 		fx:sound("breath", { volume = 0.5 })
@@ -1237,7 +1249,7 @@ Threads["Soft Ribbon"] = {
 			local at = Paint.where(fx.target)
 			return if at then at + UP * 0.4 - fx.dir * 1.3 else nil
 		end
-		bowAt(fx, on, 1.9, fx.time)
+		bowAt(fx, on, 3.4, fx.time)
 		wind(fx, fx.target, 2, 0.5, { up = 1, color = PINK })
 		fx:sound("paper", { volume = 0.6 })
 	end,
@@ -1325,8 +1337,13 @@ Threads["Puppet Hands"] = {
 				return (arm.CFrame * CFrame.new(0, -1.7, 0)).Position
 			end, function()
 				return trunk.Position + UP * 9 + trunk.CFrame.RightVector * i * 1.2
-			end, { grow = 0.2 })
+			end, { grow = 0.2, width = 0.4 })
 		end
+		-- For a breath the hand that plays it can be seen above.
+		fx:figure(
+			"hand",
+			{ at = fx.at + UP * 9, size = 7, from = 0.4, time = 1.1, color = fx.c.main, glow = 2, bob = 0.3 }
+		)
 		fx:puff("smoke", { amount = 5, scale = 0.8, color = PINK })
 		fx:sound("summon", { volume = 0.7 })
 		fx:sound("tick")
@@ -1343,7 +1360,7 @@ Threads["Puppet Hands"] = {
 			end, function()
 				local at = b()
 				return if at then at + UP * 1.6 else nil
-			end, { sag = 0.7, color = if i > 0 then nil else PINK })
+			end, { sag = 0.7, width = 0.45, color = if i > 0 then nil else PINK })
 		end
 	end,
 	mimic = function(fx)
@@ -1355,19 +1372,19 @@ Threads["Puppet Hands"] = {
 			fx:slash({
 				at = fx.data.at + UP * 0.8,
 				dir = dir,
-				radius = 4.4,
+				radius = 6.5,
 				arc = 150,
 				tilt = 35,
-				width = 0.9,
+				width = 1.7,
 				strip = "wind",
 			})
 			fx:slash({
 				at = fx.data.at + UP * 0.8,
 				dir = dir,
-				radius = 4.6,
+				radius = 6.8,
 				arc = 150,
 				tilt = 35,
-				width = 0.35,
+				width = 0.7,
 				color = GOLD,
 				core = false,
 			})

@@ -302,7 +302,7 @@ Sound["Tripwire String"] = function(c)
 	end
 end
 
--- A great drum floats behind you. Blows struck on its beat land harder.
+-- A great drum floats beside you. Blows struck on its beat land harder.
 Sound["War Drum"] = function(c)
 	local reach = 18 * swell(c)
 	local striking = false -- the extra blow must not feed itself
@@ -349,7 +349,7 @@ Sound["War Drum"] = function(c)
 		if not drum.alive or not root then
 			return false
 		end
-		local want = c.root.CFrame * CFrame.new(1.5, 3.4, 6.5)
+		local want = c.root.CFrame * CFrame.new(6, 2.5, -1)
 		root.CFrame = root.CFrame:Lerp(want, 0.12)
 		return nil
 	end)

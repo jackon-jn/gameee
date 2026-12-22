@@ -19,8 +19,10 @@ local DARK = Color3.fromHex("3b444f")
 local BRASS = Color3.fromHex("bd8c3c")
 local BRONZE = Color3.fromHex("76604e")
 local GILT = Color3.fromHex("a38f6c") -- edges of the bronze: brass turns orange over a whole body
+local MAGNET = Color3.fromHex("4f8dff") -- the pull itself, and what a fast edge leaves behind
 local WARM = Color3.fromHex("ffb45c")
-local PALE = Color3.fromHex("bfc9d6")
+local PALE = Color3.fromHex("a9c2ea")
+local GLINT = Color3.fromHex("ffd694")
 local WOOD = Color3.fromHex("8a5f3f")
 local TONES = { STEEL, BLUE, DARK, STEEL, BRASS }
 
@@ -97,8 +99,8 @@ local function glint(fx: Fx, at: Vector3, size: number, time: number?)
 		face = true,
 		size = size,
 		time = time or 0.22,
-		color = fx.c.core,
-		glow = 3,
+		color = GLINT,
+		glow = 2.4,
 		fadeIn = 0.04,
 		spin = 60,
 	})
@@ -112,7 +114,7 @@ local function arcs(fx: Fx, at: Vector3, size: number, dir: Vector3, amount: num
 		fx:ribbon(function(k)
 			local a = k * math.pi
 			return basis * (roll * Vector3.new(math.sin(a) * size, 0, math.cos(a) * size))
-		end, { time = time or 0.2, width = 0.28, life = 0.22, color = BLUE, tail = DARK, core = i % 2 == 0 })
+		end, { time = time or 0.2, width = 0.6, life = 0.26, color = MAGNET, tail = DARK, core = false })
 	end
 end
 
@@ -126,10 +128,11 @@ end
 -- A blow with metal: glint, a thin crossing pair of arcs, sparks, a few chips. Clean, no smoke.
 local function clash(fx: Fx, size: number, dir: Vector3?)
 	local at, way = fx.at, dir or fx.dir
+	fx:flat("impactBurst", { at = at, face = true, size = size * 3, from = 0.3, time = 0.2, color = WARM, glow = 1.5 })
 	glint(fx, at, size * 2.2, 0.16)
 	sparks(fx, at, math.floor(5 + size * 2), way)
 	fx:after(0.03, function()
-		fx:ring({ at = at, dir = way, from = size * 0.3, to = size * 1.5, time = 0.2, color = STEEL, thick = 0.12 })
+		fx:ring({ at = at, dir = way, from = size * 0.3, to = size * 1.8, time = 0.24, color = MAGNET, thick = 0.2 })
 		fx:shatter({
 			at = at,
 			amount = math.floor(2 + size),
@@ -145,14 +148,14 @@ end
 local function landing(fx: Fx, power: number)
 	local r, floor = fx.radius, Paint.ground(fx.at)
 	glint(fx, floor + UP, r * 1.2, 0.16)
-	fx:ring({ at = floor + UP * 0.3, from = r * 0.2, to = r * 1.1, time = 0.24, color = PALE, thick = 0.18 })
+	fx:ring({ at = floor + UP * 0.3, from = r * 0.2, to = r * 1.1, time = 0.24, color = WARM, thick = 0.18 })
 	fx:after(0.05, function()
 		fx:ring({
 			at = floor + UP * 0.5,
 			from = r * 0.3,
 			to = r * 1.4,
 			time = 0.34,
-			color = BLUE,
+			color = MAGNET,
 			thick = 0.4,
 			alpha = { 0.4, 0.65, 1 },
 		})
@@ -182,10 +185,13 @@ end
 -- A thin clean line behind something that flies.
 local function streakOf(fx: Fx, width: number, color: Color3?)
 	local part, last = fx.part, fx.part.Position
-	fx:ribbon(function()
-		last = if part.Parent then part.Position else last
-		return last
-	end, { time = math.min(fx.time, 6), width = width, life = 0.18, color = color or STEEL, tail = BLUE })
+	fx:ribbon(
+		function()
+			last = if part.Parent then part.Position else last
+			return last
+		end,
+		{ time = math.min(fx.time, 6), width = width, life = 0.26, color = color or MAGNET, tail = DARK, core = false }
+	)
 end
 
 -- Bits of everything locked into a ball.
@@ -314,14 +320,25 @@ Metal["Scrap Shot"] = {
 		fx:gather({ at = fx:hand(), radius = 5, time = 0.18, color = STEEL, puff = "streak" })
 	end,
 	ball = function(fx)
-		local size = math.max(1.1, (fx.data.size or 0.5) * 1.6)
+		local size = math.max(1.5, (fx.data.size or 0.5) * 1.9)
 		bundle(fx, fx.part, size)
 		streakOf(fx, size * 1.3)
 		fx:each(nil, function(_, _, age)
 			fx.part.CFrame = CFrame.new(fx.part.Position) * CFrame.Angles(age * 17, age * 6, 0)
 			return nil
 		end)
-		fx:stream("ember", { rate = 14, color = WARM, scale = 0.6 })
+		fx:stream("ember", { rate = 24, color = WARM, scale = 0.9 })
+		-- Two turning bands of force hold the bundle together.
+		for i = 0, 1 do
+			fx:flat("ringBroken", {
+				on = fx.part,
+				face = true,
+				size = size * (2.6 + i),
+				spin = if i == 0 then 500 else -380,
+				color = if i == 0 then MAGNET else WARM,
+				glow = 1.6,
+			})
+		end
 		fx:ring({ dir = fx.dir, from = 0.4, to = 1 + size, time = 0.18, color = PALE, thick = 0.1 })
 		fx:sound("dash", { volume = 0.35, pitch = 1.3 })
 	end,
@@ -329,7 +346,7 @@ Metal["Scrap Shot"] = {
 	-- The bundle bursts open; every piece of it falls.
 	scatter = function(fx)
 		local amount = fx.data.amount or 1
-		clash(fx, 1.4 + amount * 0.45, UP)
+		clash(fx, 2 + amount * 0.45, UP)
 		fx:shatter({ amount = 3 + amount * 2, size = 0.39, speed = 17, color = STEEL, material = M.Metal, time = 1 })
 		fx:shake(0.08 + amount * 0.04, fx.at)
 		fx:voice("hit", { volume = 0.7 })
@@ -378,7 +395,7 @@ Metal["Hilt Hop"] = {
 		end)
 	end,
 	grab = function(fx)
-		fx:slash({ at = fx.at, radius = 4.5, arc = 200, tilt = 40, width = 1.2, color = STEEL })
+		fx:slash({ at = fx.at, radius = 4.5, arc = 200, tilt = 40, width = 1.7, color = MAGNET, core = false })
 		clash(fx, 1.8)
 		fx:freeze(0.05)
 		fx:shake(0.16, fx.at)
@@ -477,7 +494,7 @@ Metal["Caltrop Scatter"] = {
 		local hand = fx:hand(-1)
 		fx:ribbon(function(k)
 			return hand - fx.dir * 7 * k + UP * math.sin(k * math.pi) * 2
-		end, { time = 0.16, width = 0.7, color = STEEL, puff = "streak", rate = 60 })
+		end, { time = 0.16, width = 1.3, color = MAGNET, core = false, puff = "streak", rate = 60 })
 		fx:voice("cast", { pitch = 1.25, volume = 0.65 })
 	end,
 	-- Each jack is two crossed bars that skip once and settle.
@@ -493,8 +510,8 @@ Metal["Caltrop Scatter"] = {
 				local bit: any = {
 					cf = CFrame.new(floor),
 					on = fx.part,
-					size = Vector3.new(0.22, 1.6, 0.22),
-					color = if bar == 0 then PALE else STEEL,
+					size = Vector3.new(0.28, 2, 0.28),
+					color = if bar == 0 then WARM else STEEL,
 					material = M.Metal,
 					rise = 0.02,
 				}
@@ -511,7 +528,12 @@ Metal["Caltrop Scatter"] = {
 				return nil
 			end)
 		end
-		fx:flat("ringThin", { at = floor + UP * 0.12, size = r * 2, color = BLUE, glow = 1, alpha = 0.6 })
+		fx:flat("ringThin", { at = floor + UP * 0.12, size = r * 2, color = MAGNET, glow = 1.6, alpha = 0.2 })
+		-- They land in one wave, and the wave shows.
+		fx:after(0.28, function()
+			fx:ring({ at = floor + UP * 0.4, from = 1, to = r, time = 0.3, color = WARM, thick = 0.2 })
+			sparks(fx, floor + UP * 0.6, 14, UP)
+		end)
 		fx:every(0.35, nil, function(i)
 			if fx.alive then
 				glint(
@@ -526,7 +548,7 @@ Metal["Caltrop Scatter"] = {
 	end,
 	prick = function(fx)
 		sparks(fx, Paint.ground(fx.at) + UP * 0.5, 6, UP)
-		glint(fx, Paint.ground(fx.at) + UP * 0.6, 2.4, 0.16)
+		glint(fx, Paint.ground(fx.at) + UP * 0.6, 4, 0.2)
 		fx:sound("snap", { volume = 0.4, pitch = 1.25 })
 	end,
 }
@@ -556,9 +578,19 @@ Metal["Iron Ox"] = {
 		draw(fx, 2.4, 0.8)
 	end,
 	ox = function(fx)
-		ox(fx, fx.part, 1.2)
+		ox(fx, fx.part, 1.4)
+		-- The charge it makes, for a moment, in light.
+		fx:figure("ox", {
+			on = fx.part,
+			size = 9,
+			time = 0.6,
+			from = 0.4,
+			color = WARM,
+			glow = 1.4,
+			mirror = fx.dir:Dot(workspace.CurrentCamera.CFrame.RightVector) < 0,
+		})
 		streakOf(fx, 2)
-		fx:beam(fx.caster, fx.part, { width = 0.6, color = STEEL, strip = "chain", taper = false, sag = 1.5, grow = 0 })
+		fx:beam(fx.caster, fx.part, { width = 1, color = WARM, strip = "chain", taper = false, sag = 1.5, grow = 0 })
 		fx:sound("dash", { volume = 0.4, pitch = 0.8 })
 	end,
 	oxEnd = function() end,
@@ -1046,7 +1078,7 @@ Metal["Sword Hunt"] = {
 	end,
 	bladeEnd = function(fx)
 		clash(fx, 1)
-		fx:slash({ radius = 1.8, arc = 120, tilt = math.random(-70, 70), width = 0.6, color = PALE })
+		fx:slash({ radius = 1.8, arc = 120, tilt = math.random(-70, 70), width = 1, color = MAGNET, core = false })
 	end,
 }
 
@@ -1066,10 +1098,10 @@ Metal["Ribbon Blade"] = {
 				local far = r * (0.62 + 0.33 * math.sin(a * 0.5 + phase * 7))
 				local lean = math.sin(a + tilt) * 1.3
 				return fx.part.Position + Vector3.new(math.cos(a) * far, high + lean, math.sin(a) * far)
-			end, { time = fx.time, width = 1.05, life = 0.36, color = color, tail = BLUE, flat = UP, bright = 3 })
+			end, { time = fx.time, width = 1.05, life = 0.36, color = color, tail = DARK, flat = UP, core = false })
 		end
-		loop(0, -0.9, 0, STEEL)
-		loop(0.5, 0, 1.6, PALE)
+		loop(0, -0.9, 0, MAGNET)
+		loop(0.5, 0, 1.6, WARM)
 		fx:every(0.42, math.floor(fx.time / 0.42), function(i)
 			fx:slash({
 				at = fx.part.Position - UP * 0.5,
@@ -1078,8 +1110,9 @@ Metal["Ribbon Blade"] = {
 				arc = 160,
 				tilt = if i % 2 == 0 then 12 else -12,
 				back = i % 2 == 0,
-				width = 1.3,
-				color = PALE,
+				width = 1.5,
+				color = MAGNET,
+				core = false,
 			})
 			fx:sound("dash", { volume = 0.3, pitch = 1.25 + i % 3 * 0.1 })
 		end)
@@ -1090,7 +1123,7 @@ Metal["Ribbon Blade"] = {
 	end,
 	hit = function(fx)
 		glint(fx, fx.at, 2.4, 0.14)
-		fx:slash({ radius = 2, arc = 130, tilt = math.random(-60, 60), width = 0.5, color = PALE })
+		fx:slash({ radius = 2, arc = 130, tilt = math.random(-60, 60), width = 0.9, color = MAGNET, core = false })
 		sparks(fx, fx.at, 5)
 		fx:voice("hit", { volume = 0.35, pitch = 1.2 })
 	end,
@@ -1559,7 +1592,7 @@ Metal["Field of Swords"] = {
 				return from:Lerp(fx.at, k) + UP * math.sin(k * math.pi) * 2
 			end, { time = 0.12, width = 0.9, color = PALE })
 		end
-		fx:slash({ radius = 3.4, arc = 170, tilt = 35, width = 1.1, color = STEEL })
+		fx:slash({ radius = 3.4, arc = 170, tilt = 35, width = 1.6, color = MAGNET, core = false })
 	end,
 	nick = function(fx)
 		glint(fx, fx.at - UP * 1.5, 1.8, 0.14)
@@ -1693,12 +1726,20 @@ local function twin(fx: Fx, i: number, color: Color3)
 	blade(fx, part, CFrame.new(), 8.5, color)
 	fx:flat(
 		"ringSoft",
-		{ on = part, face = true, size = 3.4, color = if i == 1 then PALE else BLUE, glow = 1.2, alpha = 0.55 }
+		{ on = part, face = true, size = 3.4, color = if i == 1 then WARM else MAGNET, glow = 1.6, alpha = 0.3 }
 	)
 	fx:ribbon(function()
 		return if part.Parent then part.Position else both[i]
-	end, { time = 8, width = 0.8, life = 0.3, color = color })
-	fx:flat("ringThin", { on = part, offset = UP * -2.8, size = 8, color = color, glow = 1.2, alpha = 0.4, spin = 40 })
+	end, { time = 8, width = 1, life = 0.35, color = if i == 1 then WARM else MAGNET, tail = DARK, core = false })
+	fx:flat("ringThin", {
+		on = part,
+		offset = UP * -2.8,
+		size = 8,
+		color = if i == 1 then WARM else MAGNET,
+		glow = 1.6,
+		alpha = 0.2,
+		spin = 40,
+	})
 	fx:each(nil, function(_, dt, age)
 		-- Glides to its place, and always turns its point to the other one.
 		local at = part.Position:Lerp(both[i], 1 - math.exp(-dt * 13))
@@ -1721,10 +1762,10 @@ Metal["Twin Swords"] = {
 		pairsOf[fx.caster] = both
 		both[fx.data.i] = fx.to
 		local from: Vector3 = fx.data.from
-		local color = if fx.data.i == 1 then PALE else DARK
+		local color = if fx.data.i == 1 then WARM else MAGNET
 		fx:ribbon(function(k)
 			return from:Lerp(fx.to, k) + UP * math.sin(k * math.pi) * 1.5
-		end, { time = fx.time * 0.8, width = 1.1, life = 0.25, color = color, tail = BLUE, ease = true })
+		end, { time = fx.time * 0.8, width = 1.8, life = 0.32, color = color, tail = DARK, ease = true, core = false })
 		fx:sound("dash", { at = from, volume = 0.35, pitch = if fx.data.i == 1 then 1.35 else 1.1 })
 	end,
 	pale = function(fx)
@@ -1755,11 +1796,18 @@ Metal["Twin Swords"] = {
 			fx:ribbon(function(k)
 				local t = if i > 0 then k else 1 - k
 				return from + way * t + (side + UP * 0.6) * i * math.sin(k * math.pi * 2) * 1.6
-			end, { time = 0.13, width = 2.2, life = 0.32, color = if i > 0 then PALE else BLUE, tail = DARK })
+			end, {
+				time = 0.13,
+				width = 2.2,
+				life = 0.32,
+				color = if i > 0 then WARM else MAGNET,
+				tail = DARK,
+				core = false,
+			})
 		end
 		local middle = from + way / 2
 		glint(fx, middle, 9, 0.2)
-		fx:ring({ at = middle, dir = way, from = 0.5, to = 6, time = 0.26, color = PALE, thick = 0.2 })
+		fx:ring({ at = middle, dir = way, from = 0.5, to = 6, time = 0.26, color = WARM, thick = 0.2 })
 		sparks(fx, middle, 18)
 		fx:freeze(0.05)
 		fx:impact()

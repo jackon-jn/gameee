@@ -11,14 +11,14 @@ local Wind: { [string]: { [string]: (Fx) -> () } } = {}
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local TAU = math.pi * 2
-local WHITE = Color3.fromHex("b4ffdc") -- tinted: pure white vanishes in daylight
-local PALE = Color3.fromHex("e9f7ee")
-local MINT = Color3.fromHex("b8f2d8")
-local JADE = Color3.fromHex("5fb8a0")
+local WHITE = Color3.fromHex("8dffc4") -- tinted: pure white vanishes in daylight
+local PALE = Color3.fromHex("7fe8b0") -- the drawn line: green enough to read on grass and stone
+local MINT = Color3.fromHex("4fdca0")
+local JADE = Color3.fromHex("2fa584")
 local PINE = Color3.fromHex("2f6b62")
 local LEAF = Color3.fromHex("8fc46a")
 local STRAW = Color3.fromHex("e8d9a0")
-local PETAL = Color3.fromHex("ffd3df")
+local PETAL = Color3.fromHex("ff9fc0")
 local DUST = Color3.fromHex("c9bfa6")
 local PAPER = Color3.fromHex("fff3d8")
 local rng = Random.new()
@@ -71,7 +71,7 @@ local function stroke(fx: Fx, from: Vector3, to: Vector3, o: Stroke?)
 		return to + ahead * math.sin(a) * r + (side * turn * 0.8 + lift * 0.6) * (curl - math.cos(a) * r)
 	end, {
 		time = options.time or 0.35,
-		width = options.width or 0.55,
+		width = options.width or 1,
 		life = options.life or 0.32,
 		color = options.color or PALE,
 		tail = JADE,
@@ -79,6 +79,7 @@ local function stroke(fx: Fx, from: Vector3, to: Vector3, o: Stroke?)
 		puff = options.puff,
 		rate = 14,
 		ease = true,
+		core = false,
 	})
 end
 
@@ -150,11 +151,12 @@ local function curlAt(fx: Fx, side: number?, pitch: number?)
 		up = 0.8,
 		turns = 1.4,
 		time = 0.22,
-		width = 0.28,
-		life = 0.2,
+		width = 0.6,
+		life = 0.24,
 		color = PALE,
 		tail = JADE,
 		strip = "wind",
+		core = false,
 	})
 	fx:voice("cast", { pitch = pitch or 1, volume = 0.6 })
 end
@@ -168,12 +170,13 @@ local function buffet(fx: Fx, at: Vector3, dir: Vector3, size: number)
 		radius = 3.2 * size,
 		arc = 200,
 		tilt = 50,
-		width = 0.7 * size,
+		width = 1.2 * size,
 		time = 0.16,
-		life = 0.24,
+		life = 0.3,
 		color = WHITE,
 		tail = JADE,
 		strip = "wind",
+		core = false,
 	})
 	fx:after(0.05, function()
 		fx:slash({
@@ -183,12 +186,13 @@ local function buffet(fx: Fx, at: Vector3, dir: Vector3, size: number)
 			arc = 190,
 			tilt = 42,
 			back = true,
-			width = 0.5 * size,
+			width = 0.9 * size,
 			time = 0.16,
-			life = 0.24,
+			life = 0.3,
 			color = MINT,
 			tail = PINE,
 			strip = "wind",
+			core = false,
 		})
 	end)
 	fx:flat(
@@ -292,6 +296,24 @@ Wind["Treading Air"] = {
 			double = true,
 			alpha = 0.25,
 		})
+		-- The drum gives the step back: three curls of wind climb round the leaper.
+		for i = 0, 2 do
+			fx:spiral({
+				at = fx.at,
+				from = 3.4,
+				to = 1.2,
+				up = 8,
+				turns = 1.1,
+				phase = i / 3,
+				time = 0.34,
+				width = 1.3,
+				life = 0.35,
+				color = if i == 0 then WHITE else MINT,
+				tail = JADE,
+				strip = "wind",
+				core = false,
+			})
+		end
 		fx:ring({ at = fx.at, from = 1, to = fx.radius, time = 0.22, color = WHITE, thick = 0.14 })
 		fx:puff(
 			"dust",
@@ -610,17 +632,28 @@ Wind["Knotted Bag"] = {
 				turns = 0.9,
 				phase = i * 0.3,
 				time = 0.18,
-				width = 0.3,
-				life = 0.18,
+				width = 0.6,
+				life = 0.22,
 				color = PALE,
 				tail = JADE,
 				strip = "wind",
+				core = false,
 			})
 		end)
 	end,
 	rush = function(fx)
 		local at, dir = fx.at, fx.dir
-		gust(fx, at, dir, fx.radius, fx.data.angle or 80, 9, { time = 0.34, width = 1, life = 0.4 })
+		gust(fx, at, dir, fx.radius, fx.data.angle or 80, 9, { time = 0.34, width = 1.7, life = 0.45 })
+		-- The wind has a face for a moment: a crane of air goes out first.
+		fx:figure("crane", {
+			at = at + dir * 12 + UP * 7,
+			size = 13,
+			time = 0.45,
+			from = 0.4,
+			color = MINT,
+			glow = 1.5,
+			mirror = dir:Dot(workspace.CurrentCamera.CFrame.RightVector) < 0,
+		})
 		-- Low lines press the grass flat, row after row.
 		for row = 1, 3 do
 			fx:after(row * 0.07, function()
@@ -631,10 +664,10 @@ Wind["Knotted Bag"] = {
 					radius = row * 9,
 					arc = 70,
 					tilt = 0,
-					width = 1.4,
+					width = 2,
 					time = 0.16,
 					life = 0.4,
-					color = PALE,
+					color = MINT,
 					tail = JADE,
 					strip = "wind",
 					core = false,
@@ -940,11 +973,12 @@ Wind["Held Nothing"] = {
 			to = 0.1,
 			turns = 1.8,
 			time = math.max(fx.time, 0.2),
-			width = 0.3,
-			life = 0.15,
+			width = 0.7,
+			life = 0.2,
 			color = PALE,
 			tail = PINE,
 			strip = "wind",
+			core = false,
 		})
 		fx:sound("dash", { volume = 0.35, pitch = 0.6 })
 	end,
@@ -965,7 +999,7 @@ Wind["Held Nothing"] = {
 				fadeIn = 0.3 + i * 0.05,
 			})
 		end
-		fx:flat("ringThin", { at = at, face = true, size = 6.4, from = 1.5, color = PALE, alpha = 0.72, spin = 6 })
+		fx:flat("ringThin", { at = at, face = true, size = 6.4, from = 1.5, color = MINT, alpha = 0.4, spin = 6 })
 		fx:flat("ringSoft", { at = fx.at + UP * 0.2, size = 9, from = 1.3, color = PINE, alpha = 0.55, glow = 0.7 })
 		fx:sound("trap_set", { at = at, volume = 0.3, pitch = 0.7 })
 	end,
@@ -976,7 +1010,15 @@ Wind["Held Nothing"] = {
 					local a = (i / 7 + k * 0.55) * TAU
 					local r = fx.radius * (1 - k)
 					return fx.at + Vector3.new(math.cos(a) * r, (1 - k) * (i % 3 - 1) * 2, math.sin(a) * r)
-				end, { time = 0.24, width = 0.65, life = 0.16, color = PALE, tail = JADE, strip = "wind" })
+				end, {
+					time = 0.24,
+					width = 1.3,
+					life = 0.24,
+					color = PALE,
+					tail = JADE,
+					strip = "wind",
+					core = false,
+				})
 			end)
 		end
 		fx:ball({ at = fx.at, from = 4, to = 0.4, time = 0.26, color = PINE, glass = true })
@@ -1007,7 +1049,7 @@ Wind["Held Nothing"] = {
 		})
 		for i = 1, 5 do
 			local out = round(i, 5, 1)
-			stroke(fx, at + out, at + out * 6 + UP * 4, { bend = 2, curl = 1.4, time = 0.3 })
+			stroke(fx, at + out, at + out * 6 + UP * 4, { bend = 2, curl = 1.6, time = 0.3, width = 1.5, life = 0.4 })
 		end
 		leaves(fx, at, 8, 14)
 		fx:puff(
@@ -1022,13 +1064,13 @@ Wind["Held Nothing"] = {
 
 -- The three brothers. Each is a running curl of wind with the animal in its head.
 local function weasel(fx: Fx, which: number)
-	local color = if which == 3 then Color3.fromHex("d8f7c0") elseif which == 2 then WHITE else MINT
+	local color = if which == 3 then Color3.fromHex("c4f06a") elseif which == 2 then WHITE else MINT
 	local part: BasePart = fx.part
 	local mirror = fx.dir:Dot(workspace.CurrentCamera.CFrame.RightVector) < 0
 	fx:figure("weasel", {
 		on = part,
 		face = true,
-		size = 3.6,
+		size = 6,
 		from = 0.9,
 		color = color,
 		glow = 1.6,
@@ -1039,7 +1081,7 @@ local function weasel(fx: Fx, which: number)
 	fx:ribbon(function()
 		local a = os.clock() * 16 + which * 2
 		return part.Position + UP * math.sin(a) * 1.2 + fx.dir * math.cos(a) * 1.2
-	end, { time = 1.1, width = 0.6, life = 0.32, color = color, tail = JADE, strip = "wind" })
+	end, { time = 1.1, width = 1.2, life = 0.36, color = color, tail = JADE, strip = "wind", core = false })
 end
 
 Wind["Sickle Weasels"] = {
@@ -1060,15 +1102,16 @@ Wind["Sickle Weasels"] = {
 		fx:slash({
 			at = at - way.Unit * 2,
 			dir = way,
-			radius = 3.6,
+			radius = 4.4,
 			arc = 190,
-			tilt = 60,
-			width = 0.9,
+			tilt = 55,
+			width = 1.6,
 			time = 0.09,
-			life = 0.26,
+			life = 0.32,
 			color = WHITE,
-			tail = MINT,
+			tail = JADE,
 			strip = "ray",
+			core = false,
 		})
 		fx:sound("snap", { at = at, volume = 0.4, pitch = 1.4 })
 	end,
@@ -1080,7 +1123,7 @@ Wind["Sickle Weasels"] = {
 			fx:figure("weasel", {
 				on = body,
 				face = true,
-				size = 3.4,
+				size = 5,
 				from = 0.9,
 				time = time,
 				color = Color3.fromHex("d8f7c0"),
@@ -1093,7 +1136,7 @@ Wind["Sickle Weasels"] = {
 					+ UP * math.abs(math.sin(k * 9)) * 1.2
 				body.CFrame = CFrame.new(at)
 				return at
-			end, { time = time, width = 0.6, life = 0.35, color = PALE, tail = JADE, strip = "wind" })
+			end, { time = time, width = 1.1, life = 0.38, color = PALE, tail = JADE, strip = "wind", core = false })
 		end
 	end,
 	salve = function(fx)
@@ -1150,12 +1193,23 @@ Wind["West Road"] = {
 					+ UP * (tall + math.sin(s * 7 + i * 2) * 0.6)
 			end, {
 				time = 0.62,
-				width = 0.55,
-				life = 0.5,
+				width = 1.3,
+				life = 0.55,
+				core = false,
 				color = if i % 3 == 0 then MINT else PALE,
 				tail = JADE,
 				strip = if i % 4 == 0 then "ribbon" else "wind",
 			})
+		end
+		-- One long gale opens the way, low over the ground.
+		fx:flat(
+			"ringDouble",
+			{ at = a + UP * 2.5, dir = way, size = 8, from = 0.2, time = 0.4, color = WHITE, double = true }
+		)
+		for i = -1, 1, 2 do
+			fx:ribbon(function(k)
+				return a:Lerp(b, k) + side * i * fx.radius * 0.9 + UP * (0.7 + math.sin(k * 8) * 0.4)
+			end, { time = 0.5, width = 1.4, life = 0.8, color = MINT, tail = JADE, strip = "wind", core = false })
 		end
 		for i = 1, 4 do
 			fx:after(i * 0.05, function()
@@ -1168,8 +1222,8 @@ Wind["West Road"] = {
 				if i % 2 == 0 then
 					fx:flutter("petal", {
 						at = a:Lerp(b, i * 0.29 % 0.8) + UP * 1.6,
-						amount = 2,
-						size = 0.55,
+						amount = 3,
+						size = 0.8,
 						area = 3,
 						speed = 2,
 						up = 3,
@@ -1322,14 +1376,30 @@ Wind["Second Wind"] = {
 				bend = i * 2.2 + 0.4,
 				curl = 1.8,
 				time = 0.4,
-				width = 0.6,
-				color = Color3.fromHex("d4f7cf"),
+				width = 1.4,
+				color = if i == 0 then WHITE else LEAF,
 				puff = if i == 0 then "mote" else nil,
 			})
 		end
 	end,
 	breeze = function(fx)
 		local body = fx.caster
+		-- Wings of breath open once behind the shoulders.
+		for side = -1, 1, 2 do
+			for i = 1, 3 do
+				fx:after(i * 0.05, function()
+					local from = body:GetPivot().Position + UP
+					local out = fx.dir:Cross(UP) * side
+					stroke(fx, from, from + out * (2 + i * 1.3) + UP * (6 - i * 1.6), {
+						bend = side * 1.6,
+						time = 0.25,
+						width = 0.9,
+						life = 0.5,
+						color = if i == 1 then WHITE else MINT,
+					})
+				end)
+			end
+		end
 		fx:every(0.42, nil, function(i)
 			if fx.alive then
 				fx:spiral({
@@ -1341,16 +1411,17 @@ Wind["Second Wind"] = {
 					turns = 1.1,
 					phase = i * 0.37,
 					time = 0.55,
-					width = 0.5,
-					life = 0.4,
-					color = Color3.fromHex("d4f7cf"),
+					width = 1,
+					life = 0.45,
+					color = PALE,
 					tail = LEAF,
 					strip = "wind",
+					core = false,
 				})
 				fx:flutter("petal", {
 					at = body:GetPivot().Position - UP * 2,
 					amount = 2,
-					size = 0.5,
+					size = 0.8,
 					area = 1.8,
 					speed = 1,
 					up = 8,
@@ -1591,6 +1662,15 @@ Wind["Willow Answer"] = {
 	end,
 	sway = function(fx)
 		-- Hanging branches round a body that has stopped resisting.
+		fx:figure("tree", {
+			at = fx.at + fx.dir * 5 + UP * 3.5,
+			size = 11,
+			time = 0.7,
+			from = 0.7,
+			color = LEAF,
+			glow = 1.2,
+			alpha = 0.25,
+		})
 		for i = 1, 6 do
 			local out = round(i, 6, 2.4)
 			fx:beam(function()
@@ -1601,7 +1681,7 @@ Wind["Willow Answer"] = {
 					+ out
 					+ Vector3.new(math.sin(t), 0, math.cos(t)) * 0.6
 					- UP * 1.4
-			end, { width = 0.4, color = LEAF, strip = "vine", sag = -0.9, grow = 0.12, alpha = 0.15 })
+			end, { width = 0.5, color = LEAF, strip = "vine", sag = -0.9, grow = 0.12, alpha = 0.15 })
 		end
 		fx:flutter("leaf", {
 			at = fx.at + UP * 3,
@@ -1617,12 +1697,17 @@ Wind["Willow Answer"] = {
 	end,
 	tossed = function(fx)
 		-- The blow only pushes the air that you ride away on.
-		stroke(fx, fx.at, fx.at + fx.dir * 15 + UP * 6, { bend = 2.5, curl = 2, time = 0.45, width = 0.9 })
-		stroke(fx, fx.at - UP, fx.at + fx.dir * 13 + UP * 3, { bend = -2, curl = 1.4, time = 0.4, width = 0.6 })
+		stroke(fx, fx.at, fx.at + fx.dir * 15 + UP * 6, { bend = 2.5, curl = 2, time = 0.45, width = 1.8, life = 0.5 })
+		stroke(
+			fx,
+			fx.at - UP,
+			fx.at + fx.dir * 13 + UP * 3,
+			{ bend = -2, curl = 1.4, time = 0.4, width = 1.3, life = 0.45, color = LEAF }
+		)
 		fx:flutter("petal", {
 			at = fx.at,
 			amount = 12,
-			size = 0.6,
+			size = 0.9,
 			speed = 8,
 			dir = fx.dir * 22,
 			up = 8,
@@ -1652,10 +1737,11 @@ Wind["Willow Answer"] = {
 					turns = 0.8,
 					phase = i * 0.4,
 					time = 0.3,
-					width = 0.35,
+					width = 0.8,
 					color = PALE,
 					tail = LEAF,
 					strip = "wind",
+					core = false,
 				})
 				fx:flutter(
 					"petal",

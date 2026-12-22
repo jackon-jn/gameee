@@ -288,10 +288,10 @@ Illusion["Split Step"] = {
 		local at = fx.at
 		-- The body tears down the middle: pink goes one way, cyan the other.
 		local side = fx.dir:Cross(UP)
-		fx:ghost({ time = 0.35, color = PINK, alpha = 0.45, drift = side * 6 })
-		fx:ghost({ time = 0.35, color = CYAN, alpha = 0.45, drift = side * -6 })
+		fx:ghost({ time = 0.35, color = PINK, alpha = 0.25, drift = side * 9 })
+		fx:ghost({ time = 0.35, color = CYAN, alpha = 0.25, drift = side * -9 })
 		fx:rush({ time = 0.24, ghosts = 1, color = VIOLET, width = 0.9 })
-		split(fx, "slashClean", { at = at, face = true, size = 5.5, turn = 90, time = 0.2, glow = 1.5 }, 0.5)
+		split(fx, "slashClean", { at = at, face = true, size = 9, turn = 90, time = 0.3, glow = 1.5 }, 0.5)
 		petals(fx, at, 12, VIOLET)
 		wingbeats(fx, at, 3)
 		fx:voice("cast", { volume = 0.7 })
@@ -312,16 +312,17 @@ local function orb(fx: Fx, real: boolean)
 	rider.Transparency = 1
 	rider.CFrame = CFrame.new(fx.at)
 	local last = fx.at
-	fx:flat("glow", { on = rider, face = true, size = 4.2, color = VIOLET, glow = 2, alpha = 0.15 })
-	fx:flat("glow", { on = rider, face = true, size = 2.4, color = LILAC, glow = 2.6 })
-	fx:flat("glow", { on = rider, face = true, size = 1.3, color = WHITE, glow = 3 })
+	fx:flat("glow", { on = rider, face = true, size = 4.6, color = VIOLET, glow = 1.6, alpha = 0.3 })
+	-- A clear ball with an edge: a glow alone melts into its neighbours.
+	fx:flat("bubble", { on = rider, face = true, size = 3.2, color = if real then PINK else VIOLET, glow = 2 })
+	fx:flat("glow", { on = rider, face = true, size = 1.6, color = if real then WHITE else PINK, glow = 2.4 })
 	fx:flat(
 		"ringThin",
-		{ on = rider, face = true, size = 3, color = if real then WHITE else LILAC, glow = 2, spin = 200 }
+		{ on = rider, face = true, size = 4, color = if real then CYAN else PINK, glow = 2, spin = 200 }
 	)
 	fx:each(nil, function(_, _, age)
 		last = if part.Parent then part.Position else last
-		local sway = math.min(1, age * 3) * (if real then 0.5 else 1.5)
+		local sway = math.min(1, age * 3) * (if real then 0.6 else 2.2)
 		rider.CFrame =
 			CFrame.new(last + side * math.sin(age * 9 + seed) * sway + UP * math.cos(age * 7 + seed) * sway * 0.7)
 		return nil
@@ -330,7 +331,7 @@ local function orb(fx: Fx, real: boolean)
 	end)
 	fx:ribbon(function()
 		return rider.Position
-	end, { time = math.min(fx.time, 2), width = 1.1, life = 0.35, color = LILAC, tail = VIOLET, strip = "stars" })
+	end, { time = math.min(fx.time, 2), width = 0.8, life = 0.25, color = PINK, tail = VIOLET, strip = "stars" })
 	if real then
 		local shade: BasePart = Kit.part("Shade")
 		shade.Transparency = 1
@@ -388,8 +389,8 @@ local function pillow(fx: Fx, at: Vector3, time: number, grow: number)
 			tall = 0.7,
 			from = grow,
 			time = time,
-			color = if i % 3 == 0 then LILAC else WHITE,
-			glow = 1.2,
+			color = if i % 3 == 0 then PINK elseif i % 3 == 1 then LILAC else VIOLET,
+			glow = 1.3,
 			alpha = 0.2,
 			bob = 0.15,
 		})
@@ -420,7 +421,7 @@ Illusion["Soft Landing"] = {
 		local at = fx.at + UP
 		fx:flutter(
 			"feather",
-			{ at = at, amount = 16, size = 1.1, speed = 15, up = 13, fall = 4, swirl = 0.3, time = 1.8, color = WHITE }
+			{ at = at, amount = 16, size = 1.5, speed = 15, up = 13, fall = 4, swirl = 0.3, time = 1.8, color = WHITE }
 		)
 		fx:puff("mist", { at = at, amount = 12, scale = 1.3, color = LILAC, area = 3 })
 		split(fx, "ringSoft", { at = floorOf(at), size = fx.radius * 2.2, from = 0.2, time = 0.45, color = WHITE }, 0.4)

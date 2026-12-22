@@ -13,7 +13,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.fromHex("a98aff") -- tinted: pure white vanishes in daylight
 local VIOLET = Color3.fromHex("8f6bff")
-local PALE = Color3.fromHex("d9ccff")
+local PALE = Color3.fromHex("b99cff")
 local DEEP = Color3.fromHex("4a34b8")
 local STEEL = Color3.fromHex("c9d2e6")
 local rng = Random.new()
@@ -274,14 +274,24 @@ Lightning["Sky Axe"] = {
 
 Lightning["Forked Finger"] = {
 	cast = function(fx)
-		star(fx, fx:hand(), 1.2, 0.08)
+		star(fx, fx:hand(), 2.4, 0.08)
 	end,
 	bolt = function(fx)
 		local from = Paint.where(fx.data.from) or fx:hand()
 		local tip = fx:hand() + fx.dir * 0.8
-		zap(fx, if (tip - from).Magnitude < 6 then tip else from, fx.at, 1.1, 2)
-		star(fx, tip, 2.2, 0.09)
-		burstAt(fx, fx.at, 0.8)
+		zap(fx, if (tip - from).Magnitude < 6 then tip else from, fx.at, 1.7, 2)
+		-- The fork: two short prongs that miss.
+		local start = if (tip - from).Magnitude < 6 then tip else from
+		local way = fx.at - start
+		local side = way:Cross(UP)
+		if side.Magnitude > 0.1 then
+			for i = -1, 1, 2 do
+				local root = start:Lerp(fx.at, 0.4 + i * 0.12)
+				zap(fx, root, root + way * 0.35 + side.Unit * i * way.Magnitude * 0.16 + UP * 0.5, 0.6)
+			end
+		end
+		star(fx, tip, 4, 0.09)
+		burstAt(fx, fx.at, 1.3)
 		fx:voice("cast", { pitch = 1.3, volume = 0.9 })
 	end,
 }
@@ -384,13 +394,12 @@ Lightning["Lightning Rod"] = {
 			return fx:hand() + UP * 0.6
 		end
 		-- Thin feelers reach up from the fist and find nothing yet.
-		fx:every(0.12, 5, function(i)
+		fx:beam(fist, function()
+			return fist() + UP * 11
+		end, { width = 1.3, color = VIOLET, strip = "lightning", flow = 3, alpha = 0.1, time = fx.time })
+		fx:every(0.12, 8, function(i)
 			if fx.alive then
-				fx:bolt(
-					fist,
-					fist() + round(i, 5, 2.6) + UP * 3.4,
-					{ width = 0.2, color = PALE, time = 0.14, forks = 0 }
-				)
+				fx:bolt(fist, fist() + round(i, 5, 4) + UP * 6, { width = 0.45, color = PALE, time = 0.16, forks = 0 })
 			end
 		end)
 		fx:flat("ringThin", {
@@ -408,8 +417,8 @@ Lightning["Lightning Rod"] = {
 		local from = Paint.where(fx.data.from) or fx.at
 		zap(fx, from, function()
 			return fx:hand() + UP * 0.6
-		end, 0.7, 1)
-		star(fx, fx:hand() + UP * 0.6, 4)
+		end, 1.3, 1)
+		star(fx, fx:hand() + UP * 0.6, 7)
 		fx:sound("guard_hit", { volume = 0.4 })
 	end,
 	stored = function(fx)
@@ -421,7 +430,7 @@ Lightning["Lightning Rod"] = {
 					fx:bolt(
 						fx:hand(),
 						fx.caster:GetPivot().Position + near(0.6),
-						{ width = 0.3, color = WHITE, time = 0.16, forks = 1 }
+						{ width = 0.6, color = WHITE, time = 0.2, forks = 1 }
 					)
 				end)
 			end
@@ -508,11 +517,11 @@ Lightning["Wandering Lamp"] = {
 		follow(fx)
 		local part: BasePart = fx.part
 		local heart =
-			fx:flat("glow", { on = part, face = true, size = 5.6, color = PALE, glow = 2.8, bob = 0.5, alpha = 0.05 })
+			fx:flat("glow", { on = part, face = true, size = 5.6, color = VIOLET, glow = 1.8, bob = 0.5, alpha = 0.05 })
 		if heart then
 			fx:flat(
 				"cloud",
-				{ on = heart, face = true, size = 4.8, color = VIOLET, spin = 160, glow = 1.8, alpha = 0.25 }
+				{ on = heart, face = true, size = 4.8, color = DEEP, spin = 160, glow = 1.8, alpha = 0.25 }
 			)
 			fx:flat(
 				"ringBroken",
@@ -555,7 +564,7 @@ Lightning["Late Hand"] = {
 			return
 		end
 		local at = Paint.where(target) or fx.at
-		zap(fx, fx:hand(), at + UP, 0.25)
+		zap(fx, fx:hand(), at + UP, 0.8)
 		-- A clock face that ticks forward and falls back.
 		local ticks = math.floor(fx.time / 0.18)
 		fx:every(0.18, ticks, function(i)
@@ -565,13 +574,13 @@ Lightning["Late Hand"] = {
 				local a = math.rad(turn)
 				local side = Vector3.new(math.cos(a), math.sin(a), 0)
 				local cf = CFrame.lookAt(now, now + (now - fx.caster:GetPivot().Position) * FLAT)
-				local tip = cf:PointToWorldSpace(side * 2.6)
+				local tip = cf:PointToWorldSpace(side * 3.6)
 				fx:bolt(
 					cf.Position,
 					tip,
-					{ width = 0.24, color = WHITE, time = 0.15, forks = 0, flicker = false, sway = 0.15 }
+					{ width = 0.6, color = WHITE, time = 0.17, forks = 0, flicker = false, sway = 0.15 }
 				)
-				star(fx, tip, 1.1, 0.12)
+				star(fx, tip, 2.4, 0.12)
 				fx:sound("tick", { at = now, volume = 0.35, pitch = if i % 3 == 0 then 0.8 else 1.2 })
 				if i % 3 == 0 then
 					fx:ghost({ of = target, time = 0.3, color = VIOLET, alpha = 0.45, drift = near(3) * FLAT })
@@ -580,8 +589,17 @@ Lightning["Late Hand"] = {
 		end)
 		fx:flat(
 			"ringThin",
-			{ on = target, face = true, size = 6, from = 1.3, time = fx.time, color = VIOLET, alpha = 0.3, glow = 1.8 }
+			{ on = target, face = true, size = 8.6, from = 1.3, time = fx.time, color = VIOLET, glow = 1.8 }
 		)
+		fx:figure("clock", {
+			on = target,
+			offset = UP * 6.4,
+			face = true,
+			size = 4.6,
+			time = fx.time,
+			color = VIOLET,
+			glow = 2,
+		})
 	end,
 }
 
@@ -592,9 +610,9 @@ Lightning["Lodestone Call"] = {
 		end, function()
 			return fx:hand(-1)
 		end
-		fx:bolt(a, b, { width = 0.3, color = WHITE, time = fx.time, forks = 0, sway = 0.7 })
+		fx:bolt(a, b, { width = 0.6, color = WHITE, time = fx.time, forks = 0, sway = 0.7 })
 		fx:after(fx.time, function()
-			star(fx, fx:hand(0), 4, 0.12)
+			star(fx, fx:hand(0), 7, 0.12)
 			fx:sound("clap", { volume = 0.5 })
 			fx:voice("cast", { pitch = 0.7 })
 		end)
@@ -606,10 +624,10 @@ Lightning["Lodestone Call"] = {
 		fx:beam(
 			from,
 			to,
-			{ width = 0.35, color = VIOLET, strip = "thread", time = 0.8, wave = 0.5, taper = false, grow = 0.12 }
+			{ width = 1.1, color = VIOLET, strip = "thread", time = 0.8, wave = 0.5, taper = false, grow = 0.12 }
 		)
 		fx:every(0.11, 4, function(i)
-			fx:bolt(from, to, { width = 0.14 * i, color = PALE, time = 0.1, forks = 0, sway = 1.6 - i * 0.35 })
+			fx:bolt(from, to, { width = 0.26 * i, color = PALE, time = 0.1, forks = 0, sway = 1.6 - i * 0.35 })
 		end)
 	end,
 	clash = function(fx)
@@ -641,7 +659,7 @@ local function clawed(fx: Fx, at: Vector3, normal: Vector3, size: number, time: 
 	for i = -1, 1 do
 		local top = at + across * i * 0.75 * size * 0.5 + down * size * 0.7 + normal * 0.15
 		local low = at + across * (i * 0.75 + 0.35) * size * 0.5 - down * size * 0.7 + normal * 0.15
-		fx:beam(top, low, { width = 0.4, color = PALE, strip = "ray", time = time, grow = 0.05 })
+		fx:beam(top, low, { width = 0.8, color = VIOLET, strip = "ray", time = time, grow = 0.05 })
 	end
 end
 
@@ -671,13 +689,13 @@ Lightning["Clawed Visitor"] = {
 			fx:figure("manyBeast", {
 				on = body,
 				face = true,
-				size = 8.5,
+				size = 9.5,
 				from = 0.8,
 				time = time + 0.05,
 				fadeIn = 0.02,
 				fadeOut = 0.08,
-				color = WHITE,
-				glow = 3,
+				color = VIOLET,
+				glow = 2.2,
 				mirror = not right,
 			})
 			fx:each(time, function(k)
@@ -686,7 +704,7 @@ Lightning["Clawed Visitor"] = {
 			end)
 			crawl(fx, body, 1.8, 0.05, 0.25)
 		end
-		fx:ribbon(path, { time = time, width = 1.7, life = 0.22, strip = "lightning", color = PALE, tail = VIOLET })
+		fx:ribbon(path, { time = time, width = 1.7, life = 0.22, strip = "lightning", color = VIOLET, tail = DEEP })
 		fx:after(time, function()
 			fx:figure("manyBeast", {
 				at = to,
@@ -775,15 +793,43 @@ Lightning["Quick Skin"] = {
 				for _ = 1, 3 do
 					local out = near(1).Unit
 					local a = root.Position + out * Vector3.new(1, 2, 0.8)
-					fx:beam(a, a + out * 1.7, { width = 0.34, color = WHITE, time = 0.16, strip = "ray", grow = 0.02 })
+					fx:beam(
+						a,
+						a + out * 2.8,
+						{ width = 0.9, color = VIOLET, time = 0.24, strip = "lightning", grow = 0.02 }
+					)
 				end
 			end
 		end)
-		fx:aura({ target = fx.caster, time = 0.4, color = VIOLET, edge = WHITE, fill = 0.75 })
+		fx:aura({ target = fx.caster, time = 0.4, color = VIOLET, edge = WHITE, fill = 0.5 })
+		-- Two cords of charge run up the body, so the skin reads as live from afar.
+		for i = 0, 1 do
+			fx:spiral({
+				on = fx.caster,
+				from = 2.6,
+				to = 1.8,
+				up = 6,
+				turns = 2,
+				phase = i / 2,
+				time = 0.5,
+				width = 1.1,
+				color = if i == 0 then VIOLET else PALE,
+				strip = "lightning",
+			})
+		end
 	end,
 	jerk = function(fx)
-		fx:ghost({ of = fx.caster, time = 0.4, color = VIOLET, alpha = 0.2, material = M.Neon })
-		zap(fx, fx.at, fx.at + fx.dir * 6, 0.5)
+		for i = 0, 2 do
+			fx:ghost({
+				of = fx.caster,
+				at = fx.caster:GetPivot() + fx.dir * i * 2,
+				time = 0.3 + i * 0.12,
+				color = VIOLET,
+				alpha = 0.55 - i * 0.18,
+				material = M.Neon,
+			})
+		end
+		zap(fx, fx.at, fx.at + fx.dir * 6, 1.1)
 		fx:sound("dash", { volume = 0.5, pitch = 1.4 })
 		fx:sound("counter", { volume = 0.3 })
 	end,
@@ -808,7 +854,7 @@ Lightning["Iron Birdcage"] = {
 						return Paint.ground(fx.part.Position) + out
 					end, {
 						width = 0.24,
-						color = PALE,
+						color = VIOLET,
 						strip = "energy",
 						sag = -3.4,
 						taper = false,
@@ -996,16 +1042,16 @@ Lightning["Heart Restart"] = {
 		local function thump(size: number)
 			fx:figure("heart", {
 				on = target,
-				offset = UP * 4.4,
+				offset = UP * 5.6,
 				face = true,
-				size = 4.6 * size,
+				size = 5.6 * size,
 				from = 1.5,
-				time = 0.32,
+				time = 0.6,
 				fadeIn = 0.02,
-				color = WHITE,
-				glow = 2.8,
+				color = VIOLET,
+				glow = 2.4,
 			})
-			fx:ring({ at = chest(), dir = fx.dir, from = 0.8, to = 4.4 * size, time = 0.24, color = PALE, thick = 0.14 })
+			fx:ring({ at = chest(), dir = fx.dir, from = 0.8, to = 7 * size, time = 0.24, color = PALE, thick = 0.4 })
 			fx:aura({ target = target, time = 0.22, color = PALE, edge = WHITE, fill = 0.35 })
 			fx:sound("heartbeat", { at = chest(), volume = 0.7 })
 		end
@@ -1015,14 +1061,14 @@ Lightning["Heart Restart"] = {
 			thump(0.8)
 			fx:sound("heal", { at = chest(), volume = 0.4 })
 			local across = workspace.CurrentCamera.CFrame.RightVector
-			local base = chest() + UP * 3.6
+			local base = chest() + UP * 5
 			local points = { 0, 0, 0.35, 0, -0.5, 1.7, -0.9, 0.2, 0, 0 }
 			fx:ribbon(function(k)
 				local spot = math.clamp(k * 9, 0, 8.999)
 				local i = math.floor(spot)
 				local y = points[i + 1] + (points[i + 2] - points[i + 1]) * (spot - i)
-				return base + across * (k - 0.5) * 5 + UP * y
-			end, { time = 0.35, width = 0.3, life = 0.4, color = WHITE, tail = VIOLET })
+				return base + across * (k - 0.5) * 9 + UP * y * 1.4
+			end, { time = 0.35, width = 0.8, life = 0.6, color = WHITE, tail = VIOLET })
 		end)
 		fx:puff("mote", { at = chest(), amount = 12, area = 1.6, color = PALE, dir = UP })
 	end,
@@ -1037,13 +1083,18 @@ Lightning["Jumper Cord"] = {
 		fx:beam(
 			a,
 			b,
-			{ width = 0.42, color = Color3.fromHex("2c2350"), strip = "rope", sag = 2.4, taper = false, grow = 0.2 }
+			{ width = 0.8, color = Color3.fromHex("2c2350"), strip = "rope", sag = 2.4, taper = false, grow = 0.2 }
 		)
-		fx:beam(
-			a,
-			b,
-			{ width = 0.3, color = PALE, strip = "energy", sag = 2.4, wave = 0.4, taper = false, grow = 0.2, flow = 2 }
-		)
+		fx:beam(a, b, {
+			width = 0.9,
+			color = VIOLET,
+			strip = "energy",
+			sag = 2.4,
+			wave = 0.4,
+			taper = false,
+			grow = 0.2,
+			flow = 2,
+		})
 		-- The harder both run, the wilder it crackles.
 		fx:every(0.2, nil, function(i)
 			local from, to = Paint.where(a), Paint.where(b)
@@ -1055,7 +1106,7 @@ Lightning["Jumper Cord"] = {
 			if i % 3 == 0 or speed > 8 then
 				local k = (i * 0.17) % 1
 				local at = from:Lerp(to, k) - UP * 2.4 * math.sin(k * math.pi)
-				fx:bolt(at, at + near(0.8 + speed * 0.07), { width = 0.2, color = WHITE, time = 0.1, forks = 0 })
+				fx:bolt(at, at + near(0.8 + speed * 0.07), { width = 0.45, color = WHITE, time = 0.14, forks = 0 })
 			end
 		end)
 		fx:voice("cast", { pitch = 0.8 })
@@ -1074,16 +1125,16 @@ Lightning["Jumper Cord"] = {
 			if fx.alive then
 				fx:spiral({
 					on = fx.caster,
-					from = 2.4,
-					to = 2.4,
+					from = 2.9,
+					to = 2.9,
 					up = 1.4,
 					turns = 0.8,
 					phase = i * 0.3,
 					time = 0.3,
-					width = 0.4,
+					width = 0.9,
 					strip = "energy",
-					color = PALE,
-					tail = VIOLET,
+					color = VIOLET,
+					tail = DEEP,
 				})
 			end
 		end)
@@ -1094,22 +1145,22 @@ Lightning["Jumper Cord"] = {
 Lightning["Prickling Air"] = {
 	cast = function(fx)
 		fx:after(fx.time * 0.8, function()
-			star(fx, fx:hand() + UP * 0.6, 2, 0.14)
+			star(fx, fx:hand() + UP * 0.6, 5, 0.14)
 			fx:sound("chime_soft", { volume = 0.3, pitch = 1.4 })
 		end)
 	end,
 	ripple = function(fx)
 		local at = Paint.ground(fx.at) + UP * 0.4
-		fx:ring({ at = at, from = 1, to = fx.radius, time = 0.42, color = PALE, thick = 0.16 })
+		fx:ring({ at = at, from = 1, to = fx.radius, time = 0.5, color = VIOLET, thick = 0.6 })
 		fx:after(0.06, function()
-			fx:ring({ at = at + UP * 2.4, from = 1, to = fx.radius * 0.95, time = 0.42, color = VIOLET, thick = 0.1 })
+			fx:ring({ at = at + UP * 2.4, from = 1, to = fx.radius * 0.95, time = 0.5, color = DEEP, thick = 0.35 })
 		end)
 		-- The grass stands up where it passes.
 		for i = 1, 10 do
 			local out = round(i, 10, 1)
 			fx:after(0.08 + (i % 3) * 0.08, function()
 				local spot = Paint.ground(at + out * (8 + (i % 3) * 8))
-				fx:bolt(spot, spot + UP * 1.6, { width = 0.2, color = WHITE, time = 0.16, forks = 0, sway = 0.3 })
+				fx:bolt(spot, spot + UP * 4.5, { width = 0.5, color = WHITE, time = 0.24, forks = 0, sway = 0.3 })
 			end)
 		end
 		fx:voice("cast", { pitch = 1.2 })
@@ -1123,7 +1174,7 @@ Lightning["Prickling Air"] = {
 		local line = Instance.new("Highlight")
 		line.Adornee = target
 		line.FillColor, line.OutlineColor = VIOLET, WHITE
-		line.FillTransparency = 0.8
+		line.FillTransparency = 0.6
 		line.DepthMode = if fx.mine then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 		line.Parent = target
 		fx:each(fx.time, function(k, _, age)
@@ -1132,7 +1183,7 @@ Lightning["Prickling Air"] = {
 		end, function()
 			line:Destroy()
 		end)
-		star(fx, (Paint.where(target) or fx.at) + UP * 3, 1.8, 0.14)
+		star(fx, (Paint.where(target) or fx.at) + UP * 3, 5, 0.16)
 		fx:sound("tick", { at = Paint.where(target), volume = 0.3, pitch = 1.5 })
 	end,
 }
@@ -1199,12 +1250,12 @@ Lightning["Thunderbird's Mantle"] = {
 			for i = 0, 2 do
 				fx:beam(shoulder, feather(side, i), {
 					width = 1.5 - i * 0.25,
-					color = if i == 1 then VIOLET else WHITE,
+					color = if i == 1 then WHITE else VIOLET,
 					strip = "lightning",
 					sag = -1.1,
 					flow = 3,
 					grow = 0.2,
-					alpha = 0.3,
+					alpha = 0.1,
 				})
 			end
 			fx:every(0.36, nil, function(i)
@@ -1268,11 +1319,11 @@ Lightning["Judge of Thunder"] = {
 		fx:beam(function()
 			local at = Paint.where(target)
 			return at and at + UP * 60
-		end, target, { width = 0.5, color = PALE, strip = "ray", time = fx.time, taper = false, grow = 0.05 })
+		end, target, { width = 1.8, color = VIOLET, strip = "ray", time = fx.time, taper = false, grow = 0.05 })
 		fx:flat("markRunes", {
 			on = target,
 			offset = UP * -2.7,
-			size = 8,
+			size = 11,
 			from = 1.4,
 			time = fx.time,
 			color = VIOLET,
@@ -1284,7 +1335,8 @@ Lightning["Judge of Thunder"] = {
 	sentence = function(fx)
 		local at = Paint.ground(Paint.where(fx.target) or fx.at)
 		sky(fx, at + UP, 1.9, 2)
-		burstAt(fx, at + UP * 2, 1.6)
+		burstAt(fx, at + UP * 2, 2)
+		fx:pillar({ at = at, tall = 40, width = 3.4, time = 0.6, color = VIOLET })
 		scar(fx, at, 13, 3.5)
 		fx:puff("streak", { at = at + UP, amount = 9, color = WHITE, speed = { 24, 44 }, dir = UP, spread = 70 })
 	end,

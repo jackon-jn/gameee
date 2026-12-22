@@ -359,7 +359,8 @@ Light["Bridge Step"] = function(c)
 		cast:dash({ dir = dir, distance = far, time = 0.18, ghost = true, radius = 3.5, damage = 8 })
 	end
 	zip(c)
-	for _, mirror in c:find("mirror", c.root.Position, 7) do
+	-- Wide, because a fast body slides a few studs past its mark.
+	for _, mirror in c:find("mirror", c.root.Position, 11) do
 		if friendly(c, mirror.owner) then
 			c:tell("flash", { at = middle(mirror) })
 			c:recast(2, zip)

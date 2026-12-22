@@ -806,7 +806,7 @@ Space["Falling Star Fist"] = {
 		end, function()
 			fist:Destroy()
 		end)
-		window(fx, { on = fist, face = true, size = 3, time = 0.4, from = 0.2, spin = 300 })
+		window(fx, { on = fist, face = true, size = 4.4, time = 0.4, from = 0.2, spin = 300 })
 		drawIn(fx, fist.Position, 5, 6, 0.35)
 		fx:sound("space_cast", { volume = 0.6 })
 	end,
@@ -1445,13 +1445,14 @@ Space["Lighten Load"] = {
 				fx:ghost({
 					of = on,
 					at = cf * lean,
-					time = if i == 7 then 0.9 else 0.14,
+					time = if i == 7 then 1.2 else 0.16,
 					color = STONE,
 					material = M.Slate,
 					alpha = 0.05,
 				})
 			end)
 		end
+		fx:shatter({ at = fx.at + UP, amount = 9, size = 0.8, speed = 9, color = STONE, material = M.Slate, time = 1 })
 		fx:puff("dust", { amount = 8, area = 1.4, color = STONE })
 		fx:sound("rumble", { volume = 0.4 })
 	end,
@@ -1461,13 +1462,14 @@ Space["Lighten Load"] = {
 	end,
 	light = function(fx)
 		local on = fx.target or fx.caster
-		fx:spiral({ on = on, from = 2.6, to = 1.2, up = 7, turns = 2, time = 0.45, width = 0.8, color = PALE })
-		fx:aura({ target = on, color = PALE, edge = WHITE, fill = 0.9, line = 0.25, pulse = 1 })
+		fx:spiral({ on = on, from = 2.6, to = 1.2, up = 7, turns = 2, time = 0.45, width = 1.7, color = VIOLET })
+		fx:pillar({ at = Paint.ground(Paint.where(on) or fx.at), tall = 13, width = 2.6, time = 0.5, color = VIOLET })
+		fx:aura({ target = on, color = PALE, edge = WHITE, fill = 0.65, line = 0.25, pulse = 1 })
 		fx:stream("mote", { on = on, rate = 8, area = 1.2, dir = UP, spread = 10, speed = { 2, 5 }, color = PALE })
 		fx:every(0.7, nil, function()
 			fx:flutter(
 				"feather",
-				{ at = Paint.where(on), amount = 1, size = 0.7, speed = 2, up = 3, fall = -1, color = PALE }
+				{ at = Paint.where(on), amount = 2, size = 1.4, speed = 2, up = 3, fall = -1, color = PALE }
 			)
 		end)
 		fx:sound("wing", { volume = 0.5, pitch = 1.2 })
@@ -1477,7 +1479,7 @@ Space["Lighten Load"] = {
 
 Space["Swap Places"] = {
 	cast = function(fx)
-		window(fx, { at = fx:hand(0) + fx.dir * 0.6, dir = fx.dir, size = 2.4, time = 0.35 })
+		window(fx, { at = fx:hand(0) + fx.dir * 0.6, dir = fx.dir, size = 4.4, time = 0.5 })
 		fx:sound("space_cast", { volume = 0.5 })
 	end,
 	cross = function(fx)
@@ -1490,12 +1492,13 @@ Space["Swap Places"] = {
 				local start, stop = if i == 0 then a else b, if i == 0 then b else a
 				local side = flatWay(b - a):Cross(UP)
 				local t = math.sin(k * math.pi)
-				return start:Lerp(stop, k) + (side * math.sin(k * 9) + UP * math.cos(k * 9)) * 1.3 * t
-			end, { time = time, width = 0.9, life = 0.3, color = if i == 0 then VIOLET else ROSE })
+				return start:Lerp(stop, k) + (side * math.sin(k * 9) + UP * math.cos(k * 9)) * 2.2 * t
+			end, { time = time, width = 1.9, life = 0.4, color = if i == 0 then VIOLET else ROSE })
 		end
 		fx:beam(from, on, { width = 0.3, time = time, color = WHITE, taper = false })
 		for _, body in { from, on } do
-			fx:sigil({ at = Paint.where(body), size = 6, time = time + 0.1, color = VIOLET, spin = 300 })
+			local floor = Paint.ground(Paint.where(body) or fx.at) + UP * 0.15
+			window(fx, { at = floor, dir = UP, size = 7.5, time = time + 0.5, from = 0.2, spin = 300, rim = ROSE })
 		end
 	end,
 	swapped = function(fx)
@@ -1504,9 +1507,9 @@ Space["Swap Places"] = {
 			local color = if i == 1 then ROSE else VIOLET
 			fx:flat(
 				"ringThin",
-				{ at = spot, face = true, size = 6, from = 0.2, time = 0.25, color = color, glow = 1.6 }
+				{ at = spot, face = true, size = 10, from = 0.2, time = 0.35, color = color, glow = 1.6 }
 			)
-			fx:pillar({ at = Paint.ground(spot), tall = 9, width = 1.4, time = 0.3, color = color })
+			fx:pillar({ at = Paint.ground(spot), tall = 14, width = 3.6, time = 0.5, color = color })
 			fx:puff("star", { at = spot, amount = 12, area = 1.6, color = PALE })
 		end
 		fx:sound("appear", { volume = 0.8 })
@@ -1515,11 +1518,24 @@ Space["Swap Places"] = {
 	shell = function(fx)
 		local on = fx.target or fx.caster
 		fx:aura({ target = on, color = VIOLET, edge = PALE, fill = 0.95, line = 0.1 })
+		local floor = Paint.ground(Paint.where(on) or fx.at) + UP * 0.15
+		window(fx, { at = floor, dir = UP, size = 7.5, time = 0.9, from = 0.2, spin = 300, rim = ROSE })
 		for i = 0, 1 do
+			fx:spiral({
+				on = on,
+				from = 3.4,
+				to = 1.6,
+				up = 6,
+				turns = 1.5,
+				phase = i / 2,
+				time = 0.55,
+				width = 1.4,
+				color = if i == 0 then ROSE else VIOLET,
+			})
 			fx:flat("ringThin", {
 				on = fx.part,
 				dir = (UP + Vector3.new(if i == 0 then 0.35 else -0.35, 0, 0.3)).Unit,
-				size = 4.8,
+				size = 6.4,
 				color = if i == 0 then ROSE else VIOLET,
 				glow = 1.2,
 				alpha = 0.2,
@@ -1538,8 +1554,19 @@ Space["Black Well"] = {
 		local floor = Paint.ground(fx.at)
 		window(fx, { at = floor + UP * 0.12, dir = UP, size = 5.6, spin = 20 })
 		fx:flat("ringSoft", { at = floor + UP * 0.3, dir = UP, size = 8, color = DUSK, glow = 1.6, alpha = 0.5 })
+		-- The dark hangs over it, light bent round its rim.
+		window(fx, { at = floor + UP * 3.6, face = true, size = 5, spin = 60, rim = ROSE })
+		fx:flat("ringDouble", {
+			at = floor + UP * 3.6,
+			dir = (UP + Vector3.new(0.3, 0, 0.2)).Unit,
+			size = 9,
+			color = ROSE,
+			glow = 1.6,
+			spin = 90,
+			double = true,
+		})
 		fx:every(0.9, nil, function()
-			fx:ring({ at = floor + UP * 0.25, from = 6.5, to = 2.5, time = 0.7, color = VIOLET, thick = 0.1 })
+			fx:ring({ at = floor + UP * 0.25, from = 6.5, to = 2.5, time = 0.7, color = VIOLET, thick = 0.25 })
 		end)
 		fx:sound("trap_set", { volume = 0.5 })
 	end,

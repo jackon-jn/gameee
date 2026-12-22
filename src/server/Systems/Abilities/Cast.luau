@@ -449,9 +449,20 @@ function Cast.push(_c: Cast, target: Model, velocity: Vector3, time: number?)
 	end)
 end
 
+local BODY_ROOM = 4 -- studs a pulled body stays away from the caster
+
 -- Draws a body toward a point; it stops about there.
 function Cast.pull(c: Cast, target: Model, to: Vector3, speed: number?, time: number?)
-	local move = to - c:at(target)
+	local at, mine = c:at(target), c:at(c.caster)
+	local flat = Vector3.new(1, 0, 1)
+	if target ~= c.caster and ((to - mine) * flat).Magnitude < BODY_ROOM then -- two bodies in one spot throw each other away
+		local out = (at - mine) * flat
+		if out.Magnitude <= BODY_ROOM then
+			return
+		end
+		to = Vector3.new(mine.X, to.Y, mine.Z) + out.Unit * BODY_ROOM
+	end
+	local move = to - at
 	local pace = math.min(speed or 45, move.Magnitude / (time or 0.25))
 	if move.Magnitude > 2 then
 		c:push(target, move.Unit * pace + Vector3.new(0, 4, 0), time or 0.25)
@@ -1315,6 +1326,11 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	end
 	force:Destroy()
 	attachment:Destroy()
+	-- The server sees a player's body late. What follows a full dash must happen where it ended, so wait for it to arrive.
+	local late = 0
+	while t >= time and late < 0.15 and c:alive() and (c.root.Position - start):Dot(dir) < distance - 2 do
+		late += task.wait()
+	end
 	if ghost then
 		ghost.stop()
 	end

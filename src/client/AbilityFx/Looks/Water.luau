@@ -481,9 +481,9 @@ Water["Sky Mirror"] = {
 			cf = CFrame.new(floor + UP * 0.05),
 			column = true,
 			size = Vector3.new(r * 2, 0.1, r * 2),
-			color = SKY,
+			color = fx.c.main,
 			material = M.Glass,
-			alpha = 0.02,
+			alpha = 0.1,
 			rise = 0.5,
 		})
 		-- Clouds that are not above it.
@@ -493,13 +493,26 @@ Water["Sky Mirror"] = {
 				size = r * 0.75,
 				turn = i * 70,
 				spin = 3,
-				color = FOAM,
-				glow = 1.3,
-				alpha = 0.2,
+				color = SKY,
+				glow = 1.4,
+				alpha = 0.1,
 				fadeIn = 0.8,
 			})
 		end
-		fx:flat("ringThin", { at = floor + UP * 0.15, size = r * 2.05, color = FOAM, glow = 1.8, alpha = 0.15 })
+		fx:flat("ringThin", { at = floor + UP * 0.15, size = r * 2.05, color = fx.c.accent, glow = 1.8, alpha = 0.05 })
+		-- The sky comes down to be caught: drops fall up out of the pool as it sets.
+		fx:spiral({ at = floor, from = r, to = r * 0.3, up = 5, turns = 1.2, time = 0.5, width = 1, core = false })
+		fx:spiral({
+			at = floor,
+			from = r,
+			to = r * 0.3,
+			up = 5,
+			turns = 1.2,
+			phase = 0.5,
+			time = 0.5,
+			width = 1,
+			core = false,
+		})
 		fx:sound("trap_set", { volume = 0.4 })
 	end,
 	hands = function(fx)
@@ -509,19 +522,22 @@ Water["Sky Mirror"] = {
 		for i = 1, 4 do
 			local out = round(i / 4 * TAU + 0.5, 1.7)
 			fx:figure("hand", {
-				at = feet + out * 1.3 + UP * 1.9,
-				size = 3.8,
+				at = feet + out * 1.6 + UP * 2.6,
+				size = 6,
 				time = 1.15,
-				color = FOAM,
-				glow = 1.8,
+				color = fx.c.main,
+				glow = 1.5,
 				bob = 0.25,
 				mirror = i % 2 == 0,
 			})
 			fx:ribbon(function(k)
 				return feet + out * (1.5 - 0.7 * k) + round(k * 4 + i, 0.4) + UP * 2.4 * k
-			end, { time = 0.5, width = 0.7, life = 0.55, strip = "water" })
+			end, { time = 0.5, width = 1.3, life = 0.55, strip = "water", core = false })
 		end
 		splash(fx, floor, fx.radius)
+		-- A tall jet, to be seen from far away.
+		fx:pillar({ at = floor, tall = 24, width = 3, time = 0.7, color = fx.c.main, strip = "water" })
+		crown(fx, floor, fx.radius * 0.8, 10, 5, 1.6, 0.6)
 		fx:sound("trap_go", { volume = 0.5 })
 		fx:voice("hit")
 	end,
@@ -548,15 +564,24 @@ Water["Tide Horse"] = {
 		-- Slim and low under the rider; what tells it is a horse, the neck and the head, stands up in front.
 		add(Vector3.new(2.8, 1.7, 1.7), roll, CFrame.new(0, -3.5, -1.4) * along)
 		add(Vector3.one * 2.1, ball, CFrame.new(0, -3.2, -2.8))
-		add(Vector3.new(5.4, 1.5, 1.5), roll, CFrame.new(0, -0.7, -3.8) * CFrame.Angles(-0.45, 0, 0) * upright)
-		add(Vector3.one * 1.8, ball, CFrame.new(0, 2.1, -5), FOAM)
-		add(Vector3.new(1.9, 0.85, 0.85), roll, CFrame.new(0, 1.7, -6) * CFrame.Angles(-0.45, 0, 0) * along)
+		-- The neck is a bent line of drops that get smaller toward the head.
+		for i = 0, 5 do
+			local k = i / 5
+			add(
+				Vector3.one * (1.9 - 0.8 * k),
+				ball,
+				CFrame.new(0, -2.6 + 3.9 * k, -3.1 - 1.7 * math.sin(k * 1.5)),
+				fx.c.deep:Lerp(fx.c.main, 0.3 + 0.7 * k)
+			)
+		end
+		add(Vector3.one * 1.25, ball, CFrame.new(0, 1.5, -5.1))
+		add(Vector3.new(1.7, 0.8, 0.8), roll, CFrame.new(0, 1.1, -5.9) * CFrame.Angles(-0.5, 0, 0) * along)
+		add(Vector3.one * 0.85, ball, CFrame.new(0, 0.7, -6.6), SKY)
 		for side = -1, 1, 2 do
 			add(
 				Vector3.new(0.7, 0.45, 0.45),
 				roll,
-				CFrame.new(side * 0.5, 2.95, -4.8) * CFrame.Angles(0, 0, side * -0.3) * upright,
-				FOAM
+				CFrame.new(side * 0.35, 2.25, -4.9) * CFrame.Angles(0, 0, side * -0.3) * upright
 			)
 		end
 		local legs: { { body: BasePart, hip: CFrame, phase: number } } = {}
@@ -590,11 +615,11 @@ Water["Tide Horse"] = {
 				return (seat.CFrame * CFrame.new(
 					place + Vector3.new(math.sin(age * 7 + phase) * sway, math.cos(age * 9 + phase) * sway * 0.6, 0)
 				)).Position
-			end, { width = width, life = 0.4, color = FOAM, tail = fx.c.main })
+			end, { width = width, life = 0.4, color = SKY, tail = fx.c.main, core = false })
 		end
-		mane(Vector3.new(0, 2.9, -4.4), 0.9, 0, 1.6)
-		mane(Vector3.new(0.5, 1.8, -3.8), 1.1, 2, 1.6)
-		mane(Vector3.new(-0.5, 0.5, -3.4), 1.2, 3.4, 1.4)
+		mane(Vector3.new(0, 2.3, -4.3), 0.7, 0, 1.4)
+		mane(Vector3.new(0.3, 1, -3.9), 0.8, 2, 1.4)
+		mane(Vector3.new(-0.3, -0.6, -3.2), 0.8, 3.4, 1.3)
 		mane(Vector3.new(0, -3.2, 0.6), 0.8, 4, 0.9)
 		fx:stream(
 			"mist",
@@ -602,7 +627,16 @@ Water["Tide Horse"] = {
 		)
 		fx:stream("drop", { on = seat, rate = 16, area = 1.6, scale = 0.8, offset = CFrame.new(0, -4.6, 0.5) })
 		fx:hum(nil, 0.6)
-		splash(fx, Paint.ground(seat.Position), 4)
+		-- For a moment the whole wave is a rearing horse.
+		fx:figure("horse", {
+			at = seat.Position + seat.CFrame.LookVector * 7 + UP * 3.5,
+			size = 13,
+			time = 0.8,
+			from = 0.4,
+			color = fx.c.main,
+			glow = 1.6,
+		})
+		splash(fx, Paint.ground(seat.Position), 6)
 		fx:sound("summon", { volume = 0.6 })
 		fx:onEnd(function()
 			splash(fx, Paint.ground(seat.Position), 5)
@@ -1130,32 +1164,45 @@ Water["Held Dam"] = {
 		fx:solid({
 			cf = frame * CFrame.new(0, size.Y * 0.45, 0),
 			size = Vector3.new(size.X, size.Y * 0.9, size.Z * 0.6),
-			color = SKY,
+			color = fx.c.main,
 			material = M.SmoothPlastic,
-			alpha = 0.55,
+			alpha = 0.45,
 			rise = 0.35,
 		})
 		fx:solid({
 			cf = frame * CFrame.new(0, size.Y * 0.12, 0),
 			size = Vector3.new(size.X + 0.2, size.Y * 0.24, size.Z),
-			color = fx.c.main,
+			color = fx.c.deep,
 			material = M.SmoothPlastic,
 			alpha = 0.55,
 			rise = 0.3,
 		})
+		-- Slow whirls turn in its face.
+		for i = -1, 1 do
+			fx:flat("markRipple", {
+				at = (frame * CFrame.new(i * size.X * 0.31, size.Y * (0.45 + 0.12 * (i % 2)), size.Z / 2 + 0.3)).Position,
+				dir = fx.dir,
+				double = true,
+				size = size.Y * 0.75,
+				spin = if i == 0 then -30 else 30,
+				color = fx.c.accent,
+				glow = 1.3,
+				alpha = 0.15,
+			})
+		end
 		-- Water goes on climbing in it.
 		for i = 1, 5 do
 			local x = (i - 3) * size.X / 5.2
 			flowing(fx, fx.time, function(age)
 				local k = (age * 0.55 + i * 0.37) % 1
 				return (frame * CFrame.new(x + math.sin(k * 5 + i) * 0.9, size.Y * 0.9 * k, size.Z / 2 + 0.15)).Position
-			end, { width = 1.7, life = 0.6, core = i % 2 == 1 })
+			end, { width = 1.7, life = 0.6, core = false, color = if i % 2 == 1 then SKY else fx.c.main })
 		end
 		for i = 0, 1 do
 			flowing(fx, fx.time, function(age)
 				local x = math.sin(age * 1.7 + i * math.pi) * size.X * 0.48
 				return (frame * CFrame.new(x, size.Y * 0.9 + math.sin(age * 6 + i) * 0.25, 0)).Position
-			end, { width = 2, life = 0.9, color = FOAM, tail = FOAM })
+			end, { width = 2, life = 0.9, color = SKY, tail = fx.c.main, core = false })
 		end
 		fx:stream(
 			"mist",
@@ -1213,7 +1260,8 @@ Water["Held Dam"] = {
 					width = 3.2,
 					life = 0.3,
 					strip = "water",
-					color = if layer == 0 then FOAM else fx.c.main,
+					color = if layer == 0 then SKY else fx.c.main,
+					core = layer == 0,
 				})
 			end
 		end
