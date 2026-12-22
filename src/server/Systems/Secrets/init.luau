@@ -4,14 +4,15 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 
 local TOTAL = 7
 local READ_DISTANCE = 10 -- studs the server accepts
 local PROMPT_DISTANCE = 8
-local GOLDEN_FROM = 17 -- ClockTime window for GoldenHour runes
-local GOLDEN_TO = 18
+local GOLDEN_FROM = LightingPresetConfig.GOLDEN_FROM -- GoldenHour runes wake with the golden light
+local GOLDEN_TO = 18 -- and stay awake until the sun is nearly down
 local DARK_HINT = "The rune is dark. It wakes in the evening light."
 local READ_HINT = "You have read this rune."
 

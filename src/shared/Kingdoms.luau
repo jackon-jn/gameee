@@ -70,8 +70,8 @@ Kingdoms.BY_ID = {
 			weight = 0.6,
 			-- the hub and the open meadow: close to the clock palette (Meadow Gold, Ambience/Palettes), which carries the
 			-- haze colours; lush, light haze
-			tint = c(255, 238, 204),
-			saturation = 0.24,
+			tint = c(255, 242, 220),
+			saturation = 0.28,
 			haze = 1.2,
 			density = 0.22,
 			brightnessMul = 1.1,
