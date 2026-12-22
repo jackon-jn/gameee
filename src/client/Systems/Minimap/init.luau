@@ -1,13 +1,16 @@
 --!strict
 -- Round minimap (top-left under the Roblox top bar, north up) over the painted world tiles (MapArt), plus a client-only
--- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away, and as a marker with the distance
--- over the world (BeaconMark). Custom map pins show as their icon. Clicking it opens the world map; its size is the MinimapSize setting (Settings panel).
+-- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away, and as a marker
+-- with the distance over the world (BeaconMark). Custom map pins show as their icon, mini-boss lairs carry a check once
+-- beaten, and the stone WayGuide suggests is ringed. Clicking it opens the world map; its size is the MinimapSize
+-- setting (Settings panel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
+local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -15,6 +18,8 @@ local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
+local MemoryBook = require(script.Parent.MemoryBook)
+local WayGuide = require(script.Parent.WayGuide)
 local BeaconMark = require(script.BeaconMark)
 
 local HALF = WorldLayout.HALF
@@ -22,6 +27,7 @@ local ZOOM = 2.5
 local ZOOM_MAX = 0.7 -- the held-Z zoom never grows past this share of the screen height
 local STUDS_PER_PX = 3.5 -- constant: zooming grows the frame, so it shows more area, not bigger things
 local TICK = 1 / 20
+local GUIDE_TICK = 0.5 -- seconds between asking WayGuide for the suggested stone
 local ISLAND_Y = 3000 -- the player's island floats above this; there B is the build toggle
 local BEAM_HEIGHT, RANGE, AHEAD = 600, 2000, 60
 local BEACON_GOLD = Color3.fromRGB(255, 236, 190)
@@ -64,7 +70,10 @@ local beaconDot: ImageLabel
 local pinMarks: { { mark: ImageLabel, x: number, z: number } } = {}
 local tapButton: TextButton
 local beaconButton: TextButton
-local stoneDots: { { dot: ImageLabel, x: number, z: number } } = {}
+local stoneDots: { { id: string, dot: ImageLabel, x: number, z: number } } = {}
+local lairMarks: { { id: string, mark: ImageLabel, check: Frame, x: number, z: number } } = {}
+local guideRing: ImageLabel
+local guideStone: { x: number, z: number }? = nil -- the stone WayGuide suggests, ringed
 
 -- Fires when Z is pressed and released within HOLD_TO_ZOOM (CombatHud turns it into the quick item).
 Minimap.quickTap = tapEvent.Event
@@ -157,8 +166,38 @@ local function build()
 		if stone.layer == "Overworld" then
 			local mark = MapArt.image(clip, "way", 20)
 			mark.ZIndex = 3
-			table.insert(stoneDots, { dot = mark, x = stone.at.X, z = stone.at.Y })
+			table.insert(stoneDots, { id = stone.id, dot = mark, x = stone.at.X, z = stone.at.Y })
 		end
+	end
+	guideRing = MapArt.image(clip, "ring", 30)
+	guideRing.ZIndex = 4
+	guideRing.Visible = false
+	for _, lair in WorldLayout.MINIBOSSES do
+		local mark = MapArt.image(clip, "boss", 16)
+		mark.ImageColor3 = Color3.fromRGB(255, 140, 120)
+		mark.ZIndex = 3
+		local check = Instance.new("Frame") -- tiny gold check on a dark disc
+		check.AnchorPoint = Vector2.new(0.5, 0.5)
+		check.Position = UDim2.fromScale(0.9, 0.1)
+		check.Size = UDim2.fromOffset(10, 10)
+		check.BackgroundColor3 = Theme.INK
+		check.BorderSizePixel = 0
+		check.ZIndex = 4
+		check.Visible = false
+		Theme.corner(check, 5)
+		Theme.stroke(check, Theme.GOLD, 1, 0.2)
+		local tick = Theme.label(
+			check,
+			"✓",
+			{ size = 8, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center }
+		)
+		tick.Size = UDim2.fromScale(1, 1)
+		tick.ZIndex = 5
+		check.Parent = mark
+		table.insert(
+			lairMarks,
+			{ id = "mini:" .. lair.id, mark = mark, check = check, x = lair.home.X, z = lair.home.Y }
+		)
 	end
 	beaconDot = MapArt.image(clip, "ring", 24)
 	beaconDot.ZIndex = 4
@@ -379,6 +418,14 @@ local function redraw()
 	for _, entry in pinMarks do
 		entry.mark.Position = UDim2.new(0.5, (entry.x - p.X) / STUDS_PER_PX, 0.5, (entry.z - p.Z) / STUDS_PER_PX)
 	end
+	for _, entry in lairMarks do
+		entry.mark.Position = UDim2.new(0.5, (entry.x - p.X) / STUDS_PER_PX, 0.5, (entry.z - p.Z) / STUDS_PER_PX)
+	end
+	local guide = guideStone
+	guideRing.Visible = guide ~= nil
+	if guide then
+		guideRing.Position = UDim2.new(0.5, (guide.x - p.X) / STUDS_PER_PX, 0.5, (guide.z - p.Z) / STUDS_PER_PX)
+	end
 	for part, mark in npcMarks do
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
@@ -451,9 +498,29 @@ end
 
 local function updateLandmarks()
 	unlockedStones = ZoneRules.decode(player:GetAttribute("WaystonesUnlocked"))
+	for _, entry in stoneDots do
+		entry.dot.ImageTransparency = if unlockedStones[entry.id] or entry.id == "Hub" then 0 else 0.55
+	end
 	for part, mark in landmarkMarks do
 		local id = part:GetAttribute("RevealBy")
 		mark.Visible = type(id) == "string" and unlockedStones[id] == true
+	end
+end
+
+local function updateLairs()
+	local entries = MemoryBook.entries()
+	for _, entry in lairMarks do
+		entry.check.Visible = Book.has(entries, entry.id)
+	end
+end
+
+local function updateGuide()
+	local id = WayGuide.target()
+	guideStone = nil
+	for _, entry in stoneDots do
+		if entry.id == id then
+			guideStone = entry
+		end
 	end
 end
 
@@ -495,6 +562,9 @@ function Minimap.start()
 	showRegion()
 	player:GetAttributeChangedSignal("Zone"):Connect(showRegion)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(updateLandmarks)
+	updateLandmarks()
+	MemoryBook.onChanged(updateLairs)
+	updateLairs()
 	player:GetAttributeChangedSignal("MapPins"):Connect(updatePins)
 	updatePins()
 	TaggedSet.watch("NPC_Anchor", addNpc, function(part)
@@ -514,7 +584,13 @@ function Minimap.start()
 	end)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
 	local elapsed = 0
+	local guideElapsed = 0
 	RunService.RenderStepped:Connect(function(dt)
+		guideElapsed += dt
+		if guideElapsed >= GUIDE_TICK then
+			guideElapsed = 0
+			updateGuide() -- twice a second, not per frame
+		end
 		elapsed += dt
 		if elapsed >= TICK then
 			elapsed = 0
