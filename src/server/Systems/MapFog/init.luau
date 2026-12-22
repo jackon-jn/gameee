@@ -22,18 +22,8 @@ local function seed(data: any): string
 	local found = if type(data.ZoneDiscovery) == "table" then data.ZoneDiscovery.found else nil
 	for _, zone in WorldLayout.ZONES do
 		local w, d = zone.max.X - zone.min.X, zone.max.Z - zone.min.Z
-		if
-			zone.layer == "Overworld"
-			and math.max(w, d) < SEED_MAX
-			and type(found) == "table"
-			and table.find(found, zone.id)
-		then
-			s = Fog.reveal(
-				s,
-				(zone.min.X + zone.max.X) / 2,
-				(zone.min.Z + zone.max.Z) / 2,
-				math.max(Fog.RADIUS, w / 2, d / 2)
-			)
+		if zone.layer == "Overworld" and math.max(w, d) < SEED_MAX and type(found) == "table" and table.find(found, zone.id) then
+			s = Fog.reveal(s, (zone.min.X + zone.max.X) / 2, (zone.min.Z + zone.max.Z) / 2, math.max(Fog.RADIUS, w / 2, d / 2))
 		end
 	end
 	return s

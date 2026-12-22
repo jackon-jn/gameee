@@ -26,6 +26,7 @@ MemoryBook.KINDS = {
 	error = { chapter = "The Unwritten", line = "You found a place the story forgot: {note}." },
 	seal = { chapter = "The Borders", line = "You reached the seal of {note}." },
 	lore = { chapter = "Lore", line = "You read {note}." },
+	delve = { chapter = "Great Deeds", line = "You opened the hidden hoard of {note}." },
 } :: { [string]: { chapter: string, line: string } }
 
 MemoryBook.CHAPTERS = {

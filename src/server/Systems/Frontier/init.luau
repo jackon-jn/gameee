@@ -172,7 +172,9 @@ function Frontier.start()
 	workspace:SetAttribute("CyberisationRate", WorldEraConfig.rateFor(Rules.CURRENT_WEEK))
 	Net.declare("Frontier.Blocked")
 	PhysicsService:RegisterCollisionGroup(SEAL_GROUP)
-	PhysicsService:RegisterCollisionGroup(DEV_GROUP)
+	if not PhysicsService:IsCollisionGroupRegistered(DEV_GROUP) then -- PlayerCollision may have been first
+		PhysicsService:RegisterCollisionGroup(DEV_GROUP)
+	end
 	PhysicsService:CollisionGroupSetCollidable(SEAL_GROUP, DEV_GROUP, false)
 
 	for _, seal in CollectionService:GetTagged("FrontierSeal") do

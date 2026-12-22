@@ -150,9 +150,8 @@ function WorldClock.start()
 	workspace:SetAttribute("Weather", "Clear")
 	workspace:SetAttribute("WeatherEndsAt", 0)
 	scheduleNext(t)
-	if RunService:IsStudio() then
-		setupDebug()
-	end
+	-- TEMPORARY: on in every server while every player is a dev (DevClock button); restore the IsStudio() gate before public
+	setupDebug()
 	while true do
 		task.wait(TICK)
 		tick()

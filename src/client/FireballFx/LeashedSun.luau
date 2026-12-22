@@ -608,12 +608,14 @@ local function plant(caster: Model, seconds: number, facing: Vector3)
 		return
 	end
 	planted = true
+	caster:SetAttribute("Planted", true) -- shift lock leaves the body alone until this is gone
 	local speed, autoRotate = humanoid.WalkSpeed, humanoid.AutoRotate
 	humanoid.WalkSpeed = 0
 	humanoid.AutoRotate = false
 	root.CFrame = CFrame.lookAlong(root.Position, facing)
 	task.delay(seconds, function()
 		planted = false
+		caster:SetAttribute("Planted", nil)
 		if humanoid.Parent then
 			humanoid.WalkSpeed = speed
 			humanoid.AutoRotate = autoRotate

@@ -276,9 +276,12 @@ local function showHint()
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	-- above the hotbar and the CombatHud vitals on it (Vitals.layout; the vitals are 42 px tall)
+	-- above the hotbar and the CombatHud vitals on it (Vitals.layout)
 	local bar = CombatUIConfig.HOTBAR
-	local above = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap + 42 + bar.gap
+	local above = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot)
+		+ bar.gap
+		+ CombatUIConfig.SIZES.vitalsHeight
+		+ bar.gap
 	panel.Position = UDim2.new(0.5, 0, 1, -above)
 	panel.Size = UDim2.fromOffset(420, 32)
 	local text = Theme.label(

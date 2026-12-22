@@ -20,7 +20,7 @@ CombatUIConfig.SLOTS = {
 -- `bottom` px above the screen's (clear of the key-hint line; on touch, of the touch row), the vitals above it.
 CombatUIConfig.HOTBAR = { slots = 9, slot = 52, touchSlot = 42, gap = 6, bottom = 24, touchBottom = 82 }
 CombatUIConfig.METRES_PER_STUD = 0.28
-CombatUIConfig.STAMINA_HIDE_DELAY = 2 -- seconds a full stamina bar stays before it fades
+CombatUIConfig.STAMINA_HIDE_DELAY = 3 -- seconds a full stamina bar stays before it fades
 
 -- Pixel sizes at scale 1; the touch layout multiplies every size and offset by SCALE.touch.
 CombatUIConfig.SIZES = {
@@ -30,6 +30,7 @@ CombatUIConfig.SIZES = {
 	small = 34, -- Dash and Quick item
 	menu = 40,
 	vitalsWidth = 340,
+	vitalsHeight = 60, -- text row 16, health bar 22, stamina bar 16, two gaps of 3
 } :: { [string]: number }
 
 CombatUIConfig.SCALE = { desktop = 1, touch = 0.72 }

@@ -10,6 +10,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
+
 local Feel = {}
 
 local TRAUMA_DECAY = 4 -- per second
@@ -52,7 +54,7 @@ function Feel.zoomKick(degrees: number, seconds: number)
 		return
 	end
 	if not kicking then
-		baseFov = camera.FieldOfView
+		baseFov = ViewAngle.base()
 	end
 	kicking = true
 	kickDegrees, kickFrom, kickSeconds = degrees, os.clock(), math.max(seconds, 0.05)
@@ -241,7 +243,7 @@ function Feel.shot(character: Model, keys: { ShotKey }, seconds: number)
 		return
 	end
 	shooting = true
-	local savedType, savedFov = camera.CameraType, camera.FieldOfView
+	local savedType, savedFov = camera.CameraType, ViewAngle.base()
 	local home = root.CFrame:ToObjectSpace(camera.CFrame)
 	local startedAt = os.clock()
 	local name = "FireballShot"

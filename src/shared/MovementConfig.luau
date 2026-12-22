@@ -1,27 +1,24 @@
 --!strict
--- Numbers for the client Movement system (dash, sprint, double jump, glide, stamina, Windstream, GuidancePage) and the
+-- Numbers for the client Movement system (dash, auto-sprint, double jump, stamina, Windstream, GuidancePage) and the
 -- small pure helpers it uses, so the spec can test them. Contract: docs/MVP-SPEC.md "Movement".
 local MovementConfig = {
-	HOLD_THRESHOLD = 0.2, -- a Shift/ButtonB press shorter than this is a dash, longer a sprint
+	SPRINT_AFTER = 1, -- seconds of moving before the character sprints by itself; stopping resets it
 	SPRINT_MULT = 1.45,
-	SPRINT_DRAIN = 12, -- stamina per second
-	SPRINT_MIN = 10, -- stamina needed to start a sprint
+	CROUCH_MULT = 0.5, -- walk speed share while the character attribute Crouching is true (set by CharacterAnims)
 	DASH_SPEED = 72,
 	DASH_TIME = 0.22,
 	DASH_BLEND = 0.15, -- seconds the dash speed blends back to walking
-	DASH_COST = 18,
+	DASH_COST = 20,
 	DASH_COOLDOWN = 0.45,
 	DOUBLE_JUMP_SPEED = 52,
 	DOUBLE_JUMP_COST = 15,
 	JUMP_DEBOUNCE = 0.15, -- JumpRequest can fire several times per press
-	GLIDE_FALL = 9,
-	GLIDE_SPEED = 30,
-	GLIDE_DRAIN = 9,
+	CRAWL_MULT = 0.25, -- while the character attribute Crawling is true
 	STAMINA_MAX = 100,
-	REGEN = 28,
-	REGEN_DELAY = 0.8,
-	WINDSTREAM_LIFT = 18,
-	WINDSTREAM_DEFAULT_STRENGTH = 40,
+	SPRINT_DRAIN = 1, -- stamina per second of sprinting
+	RECOVERED = 50, -- an empty bar must refill to this before sprinting again (sprint is automatic, so a low value stutters)
+	REGEN = 14,
+	REGEN_DELAY = 1.2,
 	PAGE_STAMINA = 25,
 	PAGE_RADIUS = 6,
 	PAGE_HIDE = 20,
@@ -29,9 +26,25 @@ local MovementConfig = {
 	CULL_TICK = 0.5,
 }
 
--- "dash" for a short press, "sprint" once held for HOLD_THRESHOLD.
-function MovementConfig.classifyPress(heldSeconds: number): "dash" | "sprint"
-	return if heldSeconds < MovementConfig.HOLD_THRESHOLD then "dash" else "sprint"
+-- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints, crawling slowest.
+function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean, crawling: boolean?): number
+	if crawling then
+		return base * MovementConfig.CRAWL_MULT
+	end
+	if crouching then
+		return base * MovementConfig.CROUCH_MULT
+	end
+	return base * (if sprinting then MovementConfig.SPRINT_MULT else 1)
+end
+
+-- Sprint once the character has kept moving for SPRINT_AFTER seconds; never while crouching.
+function MovementConfig.autoSprint(movingFor: number, crouching: boolean): boolean
+	return not crouching and movingFor >= MovementConfig.SPRINT_AFTER
+end
+
+-- Out of breath: starts when the bar is empty and lasts until it has refilled to RECOVERED.
+function MovementConfig.exhausted(was: boolean, stamina: number): boolean
+	return stamina <= 0 or (was and stamina < MovementConfig.RECOVERED)
 end
 
 -- One stamina step: drains while drainPerSecond > 0, otherwise regenerates on the ground after REGEN_DELAY.

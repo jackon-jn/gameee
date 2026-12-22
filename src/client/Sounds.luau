@@ -78,8 +78,8 @@ function Sounds.ambienceGain(): number
 end
 
 -- `range` (3D only): a linear rolloff to silence at that many studs, for far sounds the default inverse-square curve
--- would mute.
-function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?)
+-- would mute. `speed` is the playback speed (pitch), 1 by default.
+function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?, speed: number?)
 	local id = Sounds.IDS[name]
 	if id == nil or id == "" then
 		return
@@ -109,6 +109,9 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	player.Volume = (volume or if cue then cue.volume else 1) * bus * AudioMix.BUSES.Master
 	if cue and cue.jitter > 0 then
 		player.PlaybackSpeed = 1 + (math.random() * 2 - 1) * cue.jitter
+	end
+	if speed then
+		player.PlaybackSpeed *= speed
 	end
 	player.Parent = holder
 

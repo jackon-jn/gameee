@@ -1,15 +1,12 @@
 --!strict
 -- Round minimap (top-left under the Roblox top bar, north up) over the painted world tiles (MapArt), plus a client-only
--- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away, and as a marker
--- with the distance over the world (BeaconMark). Custom map pins show as their icon, mini-boss lairs carry a check once
--- beaten, and the stone WayGuide suggests is ringed. Clicking it opens the world map; its size is the MinimapSize
--- setting (Settings panel).
+-- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away. Custom map pins
+-- show as flags. Clicking it opens the world map; its size is the MinimapSize setting (Settings panel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -20,7 +17,6 @@ local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
 local MemoryBook = require(script.Parent.MemoryBook)
 local WayGuide = require(script.Parent.WayGuide)
-local BeaconMark = require(script.BeaconMark)
 
 local HALF = WorldLayout.HALF
 local ZOOM = 2.5
@@ -40,15 +36,12 @@ local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 	Inn = { letter = "I", color = Color3.fromRGB(220, 190, 130) },
 	BloodlineAltar = { letter = "A", color = Color3.fromRGB(190, 120, 220) },
 	Outpost = { letter = "O", color = Color3.fromRGB(150, 190, 230) },
-	Townsfolk = { letter = "!", color = Color3.fromRGB(232, 190, 92) }, -- a side-request giver (Townsfolk)
 }
 
 local player = Players.LocalPlayer
 local Minimap = {}
 
 local beaconAt: Vector3? = nil
-local SEEK_EVERY = 2 -- seconds between looks for a tracked spot's ground
-local seeking: thread? = nil
 local beaconPart: Part? = nil
 local ring: Part? = nil
 local zoomed = false
@@ -176,7 +169,7 @@ local function build()
 		local mark = MapArt.image(clip, "boss", 16)
 		mark.ImageColor3 = Color3.fromRGB(255, 140, 120)
 		mark.ZIndex = 3
-		local check = Instance.new("Frame") -- tiny gold check on a dark disc
+		local check = Instance.new("Frame") -- tiny gold check on a dark disc; glyph U+2713 needs a Studio look
 		check.AnchorPoint = Vector2.new(0.5, 0.5)
 		check.Position = UDim2.fromScale(0.9, 0.1)
 		check.Size = UDim2.fromOffset(10, 10)
@@ -275,9 +268,8 @@ local function build()
 	beaconButton.Size = UDim2.fromOffset(56, 56)
 end
 
-local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
+local function placeBeacon(pos: Vector3)
 	beaconAt = pos
-	BeaconMark.show(pos, look or { glyph = "flag", color = BEACON_GOLD, note = "" })
 	if not beaconPart then
 		local anchor = Instance.new("Part")
 		anchor.Name = "LocalBeacon"
@@ -320,28 +312,11 @@ local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
 	end
 end
 
-local function groundAt(x: number, z: number): Vector3?
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = if player.Character then { player.Character :: Instance } else {}
-	local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -2600, 0), params)
-	return hit and hit.Position
-end
-
-local function stopSeeking()
-	if seeking then
-		task.cancel(seeking)
-		seeking = nil
-	end
-end
-
--- Track a spot from the world map (nil clears it). The ground there may not be streamed in: the beam then starts at
--- the player's height (it is tall enough to see either way) and drops to the ground once that is there.
-function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
-	stopSeeking()
+-- Track a spot from the world map (nil clears it). The ground there may not be streamed in, so the beam starts
+-- at the player's height when the downward ray finds nothing; the beam is tall enough to see either way.
+function Minimap.setBeacon(x: number?, z: number?)
 	if not x or not z then
 		beaconAt = nil
-		BeaconMark.hide()
 		if beaconPart then
 			beaconPart:Destroy()
 			beaconPart, ring = nil, nil
@@ -349,19 +324,11 @@ function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
 		return
 	end
 	local root = rootPart()
-	local ground = groundAt(x, z)
-	placeBeacon(ground or Vector3.new(x, if root then root.Position.Y - 3 else 0, z), look)
-	if not ground then
-		seeking = task.spawn(function()
-			local found: Vector3?
-			repeat
-				task.wait(SEEK_EVERY)
-				found = groundAt(x, z)
-			until found
-			seeking = nil
-			placeBeacon(found :: Vector3, look)
-		end)
-	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = if player.Character then { player.Character :: Instance } else {}
+	local hit = workspace:Raycast(Vector3.new(x, 2000, z), Vector3.new(0, -2600, 0), params)
+	placeBeacon(if hit then hit.Position else Vector3.new(x, if root then root.Position.Y - 3 else 0, z))
 end
 
 local function dropBeacon()
@@ -386,7 +353,6 @@ local function dropBeacon()
 		local hit = workspace:Raycast(spot + Vector3.new(0, 200, 0), Vector3.new(0, -600, 0), params)
 		at = if hit then hit.Position else Vector3.new(spot.X, root.Position.Y - 3, spot.Z)
 	end
-	stopSeeking()
 	placeBeacon(at :: Vector3)
 end
 
@@ -395,8 +361,8 @@ local function updatePins()
 		entry.mark:Destroy()
 	end
 	table.clear(pinMarks)
-	for _, pin in MapPinData.decode(player:GetAttribute("MapPins")) do
-		local mark = MapArt.image(clip, MapArt.pinGlyph(pin.i), 18)
+	for _, pin in MapArt.pins(player:GetAttribute("MapPins")) do
+		local mark = MapArt.image(clip, "flag", 18)
 		mark.ImageColor3 = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
 		mark.ZIndex = 3
 		table.insert(pinMarks, { mark = mark, x = pin.x, z = pin.z })
@@ -464,9 +430,6 @@ local function makeInput()
 	end
 	local zoom = action("MinimapZoom", Enum.KeyCode.Z, Enum.KeyCode.DPadRight)
 	zoom.Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() then
-			return
-		end
 		zoomHeld += 1
 		local mine = zoomHeld
 		task.delay(HOLD_TO_ZOOM, function()
@@ -479,15 +442,11 @@ local function makeInput()
 		zoomHeld += 1 -- cancels a pending zoom
 		if zoomed then
 			setZoom(false)
-		elseif UserInputService:GetFocusedTextBox() == nil then
+		else
 			tapEvent:Fire()
 		end
 	end)
-	action("DropBeacon", Enum.KeyCode.B, Enum.KeyCode.DPadDown).Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() == nil then
-			dropBeacon()
-		end
-	end)
+	action("DropBeacon", Enum.KeyCode.B, Enum.KeyCode.DPadDown).Pressed:Connect(dropBeacon)
 	context.Parent = ReplicatedStorage
 end
 

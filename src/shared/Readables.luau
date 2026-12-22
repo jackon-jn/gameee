@@ -43,7 +43,7 @@ Readables.PAGES = {
 		lines = {
 			"The weather turns without warning. Mind the rain and the fog.",
 			"Falling stars are rare, so make a wish if you see one.",
-			"The bell tolls when night comes. More events are coming soon.",
+			"The bell tolls at nightfall. The reed-cutters say something hunts the southern marsh only after dark.",
 		},
 	},
 	BookClub = {
