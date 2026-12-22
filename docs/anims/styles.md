@@ -11,20 +11,34 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 
 ## Types
 
-| Type | Feel |
-|---|---|
-| Sword | One hand, full cuts from both sides |
-| Daggers | A blade in each hand, short and quick |
-| Gauntlets | Boxing guard, jabs, straights and hooks |
-| Axe | Slow wind-up, heavy chops |
-| Scythe | Two hands, wide low reaps |
-| Spear | Two hands, side-on, long thrusts |
-| Warhammer | The slowest, whole-body swings that hit the ground |
-| Staff | Two hands, strikes, sweeps and twirls |
-| Katana | Two hands, a fast cut and a long rest after it |
-| Bow | Side-on, draws and lets go; range 60 |
-| Book | Floats by the hand while the other casts; range 40 |
-| Greatsword | Two hands, slow and wide |
+| Type | How it fights | Put away |
+|---|---|---|
+| Sword | One hand, flowing cuts from both sides, ends with the blade flicked out | On the back, hilt over the right shoulder |
+| Daggers | A blade in each hand, low guard, short and quick | Crossed at the small of the back |
+| Gauntlets | Boxing guard, jabs, straights and hooks | Stay worn; only the guard drops |
+| Axe | Slow wind-up, heavy chops, rests on the shoulder | On the back, head up |
+| Scythe | Two hands, wide low reaps, spins | On the back, blade up |
+| Spear | Two hands, side-on, long thrusts and sweeps | On the back, point up |
+| Warhammer | The slowest, whole-body swings that hit the ground | On the back, head up |
+| Staff | A caster: aims with the staff, the open hand throws orbs; range 50 | On the back, head up |
+| Katana | Every combo starts as a draw from the left hip, then a flick to clean the blade | On the back, hilt over the right shoulder |
+| Bow | Side-on, draws and lets go; range 60 | Across the back |
+| Book | Floats by the hand and sends out bolts while the hand casts; range 40 | Floats behind the right hip |
+| Greatsword | Two hands, slow and wide, ends on the shoulder | On the back, hilt over the right shoulder |
+
+## Placement
+
+A weapon stays in the hand for 3.2 s after the last blow (1.1 s when moving). The arms then drop back into the stride, the weapon dissolves in sparkles, forms again on the back, and fades 5 s later. A click has it back in the hand at once. All of it is client looks in `Combat` (`stow`, `mountOf`, `hang`); the server knows nothing of it.
+
+Long shafts slide forward through the hands when their end would go through the body (`WeaponAnims.buttRoom`), and the left hand then holds the shaft further ahead.
+
+## Sound
+
+`Combat/Voice.luau` gives each type its own layers: an airy swish, a ring for metal, a shimmer for magic, a deeper layer on the finisher, and soft cues for drawing and putting away. Ids are in `FireballFx/Kit.luau`, all from the Pro Sound Effects catalogue on Roblox. No sound, animation or model is taken from another game.
+
+## Tier 10
+
+The model is plain on purpose. The show is light around the weapon only, never the player: a glowing skin, stars, dust and two ribbons that spiral the blade, with colours that shift between gold, rose, violet and blue (`legend` in `Combat/Look.luau`).
 
 ## Weapons
 
@@ -34,14 +48,14 @@ One style per weapon type. The moves are strokes in `scripts/style_design.luau` 
 | Firebird Knives (`firebird`) | Daggers | 1 | right, left, scissor | Bright Feather | Feather Fan (10, wave) |
 | Anansi Threads (`anansi`) | Gauntlets | 1 | jab, straight, hookLeft | Sticky Thread | Web Snare (10, pull) |
 | Simurgh Saber (`simurgh`) | Sword | 2 | down, riseBack, lunge | Healing Feather | Wingbeat (8, wave) |
-| Obsidian Butterfly (`butterfly`) | Axe | 2 | chop, hewBack, split | Obsidian Splinters | Night Swarm (6, rain) |
+| Obsidian Butterfly (`butterfly`) | Axe | 2 | chop, reel, split | Obsidian Splinters | Night Swarm (6, rain) |
 | Sunsnare Hook (`maui`) | Sword | 3 | back, level, over | Snared | Hauled Sun (9, pull) |
-| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, hook | Gate Toll | Seventh Gate (7, ring) |
-| Pike-Jaw Spear (`pike`) | Spear | 3 | jab, sweep, impale | Second Jaw | River Rush (8, wave) |
+| Seven Gates Sickle (`sickle`) | Scythe | 3 | reap, reapBack, harvest | Gate Toll | Seventh Gate (7, ring) |
+| Pike-Jaw Spear (`pike`) | Spear | 3 | peck, whirl, impale | Second Jaw | River Rush (8, wave) |
 | Xibalba Edge (`xibalba`) | Sword | 4 | down, back, stab, spin | House of Knives | House of Bats (8, rain) |
 | Thunder Duke's Drum (`leigong`) | Warhammer | 4 | swing, golf, whirl, thunder | Drum Spark | Duke's Drumbeat (5, ring) |
 | Night Barque Khopesh (`barque`) | Sword | 5 | level, riseBack, down, spinRise | Weighed Heart, Night Deck | Night Crossing (9, wave) |
-| World Tree Branch (`ygg`) | Staff | 5 | strike, sweep, prod, twirl, bloom | Bark Skin, Living Sap | World Bloom (9, ring) |
+| World Tree Branch (`ygg`) | Staff | 5 | bolt, arc, arcBack, volley, bloom | Bark Skin, Living Sap | World Bloom (9, ring) |
 | Naga Keris (`keris`) | Daggers | 5 | lowRight, left, fangs, cyclone, pounce | Naga Venom, Cold Coil | Naga Coil (12, pull) |
 | Lightning Bird Edge (`impundulu`) | Sword | 6 | stab, rise, cross, leap | Arc Feather, Storm Thirst | Storm Nest (9, rain) |
 | Tengu Gale (`tengu`) | Katana | 6 | draw, kesa, swallow, twin, whirlwind | Keen Wind, After-Cut | Gale Cutter (8, wave) |
@@ -58,4 +72,4 @@ Numbers are in `Shared.WeaponPowers`; every row above comes from the two data ta
 
 ## Checked
 
-Filmed in a local copy of the place from behind the player, all 23 weapons against a dummy. Not checked: phone, gamepad, how other players see it, and the sound mix by ear.
+Filmed in a local copy of the place, one or more weapons of all 12 types: combos against a dummy and the put-away pose from behind (8 types also idle from the front). No script errors. Not checked: phone, gamepad, how other players see it, and the sound mix by ear (volumes were set from measured loudness).

@@ -92,6 +92,11 @@ return function()
 	local g = WeaponAnims.grip(0)
 	assert((g.Position - Vector3.new(0, -1, 0)).Magnitude < 1e-6, "grip at the hand")
 	assert((g:VectorToWorldSpace(Vector3.new(0, 1, 0)) - b).Magnitude < 1e-6, "grip +Y is the blade")
+	-- A shaft that points back into the body has only the room up to it; one that passes beside it has all.
+	local room = WeaponAnims.buttRoom(Vector3.new(0, 0, -2), Vector3.new(0, 0, -1))
+	assert(math.abs(room - 1.35) < 1e-6, "room up to the body")
+	assert(WeaponAnims.buttRoom(Vector3.new(1.6, 0, -2), Vector3.new(0, 0, -1)) == math.huge, "beside the body")
+	assert(WeaponAnims.buttRoom(Vector3.new(0, 0, -2), Vector3.new(0, 0, 1)) == math.huge, "away from the body")
 	-- Left reach puts the hand on a reachable point, and slides the shoulder toward a far one.
 	local target = Vector3.new(0, -0.2, -1.2)
 	local reach = WeaponAnims.hand(-1, WeaponAnims.leftReach(target))

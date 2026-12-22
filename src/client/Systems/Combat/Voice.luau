@@ -12,33 +12,31 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Voice = {}
 
-type Body = { swing: string, heavy: string, hit: string, heavyHit: string, pitch: number }
-local BLADE: Body =
-	{ swing = "blade_swing", heavy = "blade_heavy", hit = "blade_hit", heavyHit = "heavy_hit", pitch = 1 }
+type Body = {
+	swing: string,
+	heavy: string,
+	hit: string,
+	heavyHit: string,
+	pitch: number,
+	extra: string?, -- a second layer under every swing: the ring of steel, a cast
+}
+local function voice(swing: string, heavy: string, hit: string, heavyHit: string, pitch: number, extra: string?): Body
+	return { swing = swing, heavy = heavy, hit = hit, heavyHit = heavyHit, pitch = pitch, extra = extra }
+end
+local BLADE = voice("sword_swish", "blade_heavy", "steel_hit", "steel_hit", 1, "steel_ring")
 local BODY: { [string]: Body } = {
-	Daggers = { swing = "blade_swing", heavy = "blade_swing", hit = "blade_hit", heavyHit = "blade_hit", pitch = 1.3 },
-	Gauntlets = { swing = "punch_swing", heavy = "whoosh_light", hit = "punch", heavyHit = "hit_heavy", pitch = 1 },
-	Axe = { swing = "blade_heavy", heavy = "whoosh_heavy", hit = "blade_hit", heavyHit = "heavy_hit", pitch = 0.88 },
-	Scythe = { swing = "blade_heavy", heavy = "blade_heavy", hit = "blade_hit", heavyHit = "heavy_hit", pitch = 1.08 },
-	Spear = { swing = "whoosh_light", heavy = "blade_heavy", hit = "blade_hit", heavyHit = "heavy_hit", pitch = 1.1 },
-	Warhammer = {
-		swing = "whoosh_heavy",
-		heavy = "whoosh_heavy",
-		hit = "heavy_hit",
-		heavyHit = "hit_heavy",
-		pitch = 0.85,
-	},
-	Staff = { swing = "whoosh_light", heavy = "whoosh_heavy", hit = "heavy_hit", heavyHit = "heavy_hit", pitch = 1.05 },
-	Katana = { swing = "blade_swing", heavy = "blade_heavy", hit = "blade_hit", heavyHit = "blade_hit", pitch = 1.15 },
-	Bow = { swing = "whoosh_light", heavy = "whoosh_light", hit = "arrow_hit", heavyHit = "arrow_hit", pitch = 1.3 },
-	Book = { swing = "page", heavy = "page", hit = "chime", heavyHit = "chime", pitch = 1 },
-	Greatsword = {
-		swing = "blade_heavy",
-		heavy = "whoosh_heavy",
-		hit = "heavy_hit",
-		heavyHit = "hit_heavy",
-		pitch = 0.82,
-	},
+	Sword = BLADE,
+	Daggers = voice("thin_swish", "thin_swish", "blade_hit", "steel_hit", 1.25, "steel_ring"),
+	Katana = voice("thin_swish", "sword_swish", "steel_hit", "steel_hit", 1.1, "steel_ring"),
+	Greatsword = voice("whoosh_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.85, "steel_ring"),
+	Axe = voice("blade_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.95),
+	Scythe = voice("sword_swish", "blade_heavy", "steel_hit", "heavy_hit", 0.85, "steel_ring"),
+	Spear = voice("whoosh_light", "sword_swish", "blade_hit", "steel_hit", 1.1, "thin_swish"),
+	Warhammer = voice("whoosh_heavy", "whoosh_heavy", "heavy_hit", "hit_heavy", 0.75),
+	Gauntlets = voice("punch_swing", "whoosh_light", "punch", "hit_heavy", 1),
+	Staff = voice("cast", "cast", "cast_hit", "cast_hit", 1, "glow"),
+	Book = voice("page", "page", "glow", "cast_hit", 1, "cast"),
+	Bow = voice("arrow_out", "arrow_out", "arrow_hit", "arrow_hit", 1.1, "thin_swish"),
 }
 
 -- By slash pattern: what is heard with a swing, a hit and the power.
@@ -48,10 +46,10 @@ local ELEMENT: { [string]: Element } = {
 	bolt = { swing = "zap", hit = "zap", burst = "zap" },
 	wave = { swing = "splash", hit = "splash", burst = "surf" },
 	wind = { swing = "whoosh_light", hit = "whoosh_light", burst = "whoosh_heavy" },
-	moon = { swing = "chime", hit = "chime", burst = "gong" },
+	moon = { swing = "glow", hit = "glow", burst = "gong" },
 	shard = { swing = "sparkle", hit = "sparkle", burst = "sparkle" },
-	thread = { swing = "sparkle", hit = "chime", burst = "chime" },
-	rainbow = { swing = "chime", hit = "sparkle", burst = "gong" },
+	thread = { swing = "sparkle", hit = "glow", burst = "shine_pass" },
+	rainbow = { swing = "glow", hit = "sparkle", burst = "gong" },
 }
 local LOUD = { 0.25, 0.4, 0.55, 0.75 } -- the element, by tier band
 local LEGEND = "samjogo"
@@ -86,6 +84,12 @@ function Voice.swing(id: string, root: BasePart, clip: WeaponAnims.Clip, heavy: 
 				local loud = LOUD[band] * volume * (if last then 1 else 0.6)
 				Kit.play(element.swing, root, { volume = loud, pitch = pitch })
 			end
+			if body.extra and (last or i == 1) then
+				Kit.play(body.extra, root, { volume = volume * (if last then 1 else 0.55), pitch = pitch })
+			end
+			if last and band >= 2 then
+				Kit.play("shine_pass", root, { volume = 0.25 * band * volume, pitch = pitch })
+			end
 			if last and band >= 3 then
 				Kit.play("bass_boom", root, { volume = 0.12 * band * volume, pitch = 1.1 })
 			end
@@ -101,6 +105,9 @@ function Voice.hit(id: string, at: Vector3, heavy: boolean)
 	local body, element, band = voiceOf(id)
 	Kit.play(if heavy then body.heavyHit else body.hit, at, { pitch = body.pitch })
 	Kit.play(element.hit, at, { volume = LOUD[band] * (if heavy then 1 else 0.6) })
+	if id == LEGEND then
+		Kit.play("steel_ring", at, { volume = if heavy then 1 else 0.6, pitch = 1.2 })
+	end
 	if heavy and band >= 3 then
 		Kit.play("bass_boom", at, { volume = 0.15 * band })
 	end
@@ -130,11 +137,24 @@ function Voice.power(id: string, kind: string, at: Vector3)
 	end
 end
 
+-- The weapon goes to the back (`away`) or returns to the hand.
+function Voice.stow(id: string, root: BasePart, away: boolean)
+	local style = WeaponStyles.DATA[id]
+	if away then
+		Kit.play("melt_away", root, { volume = 0.6 })
+		return
+	end
+	local caster = style.kind == "Staff" or style.kind == "Book"
+	Kit.play(if caster then "glow" else "draw", root, { volume = 0.7 })
+	Kit.play("glow", root, { volume = 0.5, pitch = 1.3 })
+end
+
 -- The weapon is drawn for the first time.
 function Voice.reveal(id: string, at: Vector3)
 	local _, element, band = voiceOf(id)
 	Kit.play("charge_up", at, { volume = 0.25 + band * 0.06, pitch = 1.3 - band * 0.08 })
-	Kit.play("chime", at)
+	Kit.play("glow", at)
+	Kit.play("draw", at)
 	if band >= 2 then
 		Kit.play(element.burst, at, { volume = 0.2 + band * 0.1 })
 	end

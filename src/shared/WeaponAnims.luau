@@ -22,6 +22,7 @@ export type Clip = {
 	slam: boolean?, -- ends on the ground
 	hit: number?,
 	gap: number?, -- seconds until the next click may cut the clip short
+	done: number?, -- seconds until the fighter has recovered; the settled pose follows
 	windup: number?, -- seconds the pose blends over from the last blow, so a combo flows
 	shape: string?, -- hit box: "cut" | "thrust" | "round" | "shot"
 	power: number?,
@@ -145,6 +146,24 @@ end
 -- Grip weld C0 in the right arm for a wrist angle (the arm has no wrist joint; the held tool turns instead).
 function WeaponAnims.grip(wrist: number): CFrame
 	return CFrame.new(0, -1, 0) * CFrame.Angles(rad(-wrist) - math.pi / 2, 0, 0)
+end
+
+-- Studs from the hand back along the shaft (away from the blade) to the body, math.huge when the line misses it.
+local BODY = Vector3.new(1.1, 1.1, 0.65) -- half the torso plus the shaft's thickness
+function WeaponAnims.buttRoom(hand: Vector3, blade: Vector3): number
+	local enter, leave = 0, math.huge
+	for _, axis in { "X", "Y", "Z" } do
+		local from, dir, half = (hand :: any)[axis], -(blade :: any)[axis], (BODY :: any)[axis]
+		if math.abs(dir) < 1e-6 then
+			if math.abs(from) > half then
+				return math.huge
+			end
+		else
+			local a, b = (-half - from) / dir, (half - from) / dir
+			enter, leave = math.max(enter, math.min(a, b)), math.min(leave, math.max(a, b))
+		end
+	end
+	return if enter < leave then enter else math.huge
 end
 
 -- Left arm pose that puts the left hand on a Torso-space point: shortest turn from hanging, and the shoulder slides

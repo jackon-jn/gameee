@@ -5,7 +5,11 @@
 local WeaponStyles = require(script.Parent.WeaponStyles)
 local StyleClips = require(script.Parent.StyleClips) :: any
 
-local RANGED = { Bow = { range = 60, cone = 25, speed = 120 }, Book = { range = 40, cone = 30, speed = 60 } }
+local RANGED = {
+	Staff = { range = 50, cone = 30, speed = 75 },
+	Bow = { range = 60, cone = 25, speed = 120 },
+	Book = { range = 40, cone = 30, speed = 60 },
+}
 
 -- Weapons worn or held in the left hand (WeaponAnims.Set)
 local HANDS: { [string]: any } = {
@@ -55,7 +59,7 @@ for id, style in WeaponStyles.DATA do
 	StyleMoves.DATA[id] = {
 		hits = count,
 		gaps = gaps,
-		endLag = final.keys[#final.keys][1],
+		endLag = final.done,
 		reset = math.max(table.unpack(gaps)) + 0.6,
 		hitAt = hitAt,
 		strokes = strokes,

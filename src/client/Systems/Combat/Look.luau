@@ -3,6 +3,7 @@
 -- a second one on the left hand for pairs, and light that drifts off it by tier. Local to each client. Where the mesh
 -- API is not allowed a plain blade in the weapon's colours stands in.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
@@ -15,7 +16,13 @@ local WeaponModels = require(Client.WeaponModels)
 
 local Look = {}
 
-export type Look = { left: BasePart?, folder: Folder }
+export type Look = {
+	left: BasePart?,
+	folder: Folder,
+	root: BasePart, -- the handle its sounds come from
+	sparks: { ParticleEmitter }, -- one burst of sparkles along each blade
+	lit: boolean, -- its lights and particles are on
+}
 
 local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- Tools already shown off once
 
@@ -77,6 +84,90 @@ local function standIn(style: WeaponStyles.Style, root: BasePart, folder: Instan
 	)
 end
 
+-- The aura of a tier 10 weapon, on the weapon alone: a skin of light, a dust of stars and two ribbons that wind about
+-- the blade, all sliding through the colours of a sunrise.
+local DAWN = {
+	Color3.fromRGB(255, 196, 70),
+	Color3.fromRGB(255, 92, 120),
+	Color3.fromRGB(178, 96, 255),
+	Color3.fromRGB(90, 200, 255),
+}
+local function dawn(t: number): Color3
+	local i = math.floor(t) % #DAWN
+	return DAWN[i + 1]:Lerp(DAWN[(i + 1) % #DAWN + 1], t % 1)
+end
+local function legend(root: BasePart, box: BasePart, long: number, scale: number)
+	local function emitter(texture: string, rate: number, life: number, size: number, alpha: number, stays: boolean)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = texture
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.Rate = rate * scale
+		e.Lifetime = NumberRange.new(life * 0.6, life)
+		e.Speed = if stays then NumberRange.new(0) else NumberRange.new(0.4, 1.8)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-60, 60)
+		e.LockedToPart = stays
+		e.LightEmission, e.LightInfluence, e.Brightness = 1, 0, if stays then 1.5 else 5
+		e.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * (if stays then 0.8 else 0)),
+			NumberSequenceKeypoint.new(0.3, size),
+			NumberSequenceKeypoint.new(1, if stays then size * 1.2 else 0),
+		})
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, alpha),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.Parent = box
+		return e
+	end
+	local skin = emitter(Kit.T.dot, 14, 0.7, 1.5, 0.82, true)
+	local stars = emitter(Kit.T.impactStar, 16, 0.9, 0.5, 0, false)
+	local dust = emitter(Kit.T.dot, 34, 1.1, 0.16, 0, false)
+	local ring = unseen("Ribbons", Vector3.new(0.1, 0.1, 0.1))
+	weld(root, ring, CFrame.new())
+	local joint = ring:FindFirstChildOfClass("Weld") :: Weld
+	local ribbons: { Trail } = {}
+	for i = 1, 2 do
+		local side = if i == 1 then 0.55 else -0.55
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(side, 0.09, 0), Vector3.new(side, -0.09, 0)
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.FaceCamera = true
+		trail.LightEmission, trail.LightInfluence, trail.Brightness = 1, 0, 3
+		trail.Lifetime = 0.4
+		trail.Transparency = NumberSequence.new(0.15, 1)
+		trail.WidthScale = NumberSequence.new(1, 0)
+		a0.Parent, a1.Parent, trail.Parent = ring, ring, ring
+		table.insert(ribbons, trail)
+	end
+	ring.Parent = box
+	local light = box:FindFirstChildOfClass("PointLight")
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		if not box:IsDescendantOf(workspace) then
+			if not box.Parent then
+				connection:Disconnect()
+			end
+			return
+		end
+		local t = os.clock()
+		local now, soon, late = dawn(t * 0.5), dawn(t * 0.5 + 1), dawn(t * 0.5 + 2)
+		skin.Color = ColorSequence.new(now, soon)
+		stars.Color = ColorSequence.new(Color3.new(1, 1, 1), soon)
+		dust.Color = ColorSequence.new(now, late)
+		ribbons[1].Color, ribbons[2].Color = ColorSequence.new(now, soon), ColorSequence.new(late, now)
+		if light then
+			light.Color = now
+		end
+		-- up and down the blade, round and round
+		local up = 0.8 + (long - 0.4) * (0.5 - 0.5 * math.cos(t * 2.4))
+		joint.C0 = CFrame.new(0, up, 0) * CFrame.Angles(0, t * 11, 0)
+	end)
+end
+
 -- Soft lights that rise off the blade; the higher the tier the more of them, then mist, then a glow on the holder.
 local function aura(style: WeaponStyles.Style, root: BasePart, folder: Instance, scale: number)
 	local band = WeaponStyles.band(style.tier)
@@ -121,6 +212,58 @@ local function aura(style: WeaponStyles.Style, root: BasePart, folder: Instance,
 		light.Parent = box
 	end
 	box.Parent = folder
+	if style.tier == 10 then
+		legend(root, box, long, scale)
+	end
+end
+
+-- Lights strewn along the whole weapon when it forms or fades; emits only when told.
+local function sparkLine(style: WeaponStyles.Style, root: BasePart, folder: Instance): ParticleEmitter
+	local pole = style.kind == "Spear" or style.kind == "Staff"
+	local long = if pole then style.reach * 1.7 else style.reach
+	local box = unseen("Sparks", Vector3.new(0.4, long, 0.4))
+	weld(root, box, CFrame.new(0, style.reach - long / 2, 0))
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = Kit.T.dot
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.Rate = 0
+	e.Lifetime = NumberRange.new(0.35, 0.9)
+	e.Speed = NumberRange.new(0.3, 1.6)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, 2, 0)
+	e.Drag = 2
+	e.LightEmission, e.LightInfluence, e.Brightness = 1, 0, 4
+	e.Color = ColorSequence.new(Color3.new(1, 1, 1), style.glow)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+	e.Parent = box
+	box.Parent = folder
+	return e
+end
+
+function Look.sparkle(look: Look?, amount: number)
+	if look then
+		for _, e in look.sparks do
+			e:Emit(amount)
+		end
+	end
+end
+
+-- How solid the weapon is (0..1), for this client only.
+function Look.fade(tool: Tool, look: Look?, shown: number)
+	for _, part in tool:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = 1 - shown
+		end
+	end
+	local lit = shown > 0.5
+	if look and look.lit ~= lit then
+		look.lit = lit
+		for _, item in look.folder:GetDescendants() do
+			if (item:IsA("ParticleEmitter") and item.Rate > 0) or item:IsA("Light") or item:IsA("Trail") then
+				(item :: any).Enabled = lit
+			end
+		end
+	end
 end
 
 -- Dresses `tool`, just taken in hand by `char`; the model follows when it is loaded.
@@ -142,7 +285,9 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number): Look?
 	if left then
 		table.insert(hands, left)
 	end
+	local sparks: { ParticleEmitter } = {}
 	for _, hand in hands do
+		table.insert(sparks, sparkLine(style, hand, folder))
 		aura(style, hand, folder, scale / #hands)
 	end
 	local fresh = not seen[tool]
@@ -164,7 +309,7 @@ function Look.wear(char: Model, tool: Tool, id: string, scale: number): Look?
 			Voice.reveal(id, char:GetPivot().Position)
 		end
 	end)
-	return { left = left, folder = folder }
+	return { left = left, folder = folder, root = hands[1], sparks = sparks, lit = true }
 end
 
 function Look.drop(look: Look?)

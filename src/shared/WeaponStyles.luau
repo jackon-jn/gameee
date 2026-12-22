@@ -76,7 +76,7 @@ WeaponStyles.DATA = {
 	butterfly = row(
 		"Obsidian Butterfly",
 		"Axe",
-		"chop hewBack split",
+		"chop reel split",
 		4.9,
 		2,
 		rgb(1, 0.35, 0.72),
@@ -87,14 +87,14 @@ WeaponStyles.DATA = {
 	sickle = row(
 		"Seven Gates Sickle",
 		"Scythe",
-		"reap reapBack hook",
+		"reap reapBack harvest",
 		4.6,
 		3,
 		rgb(0.4, 0.7, 1),
 		rgb(0.1, 0.12, 0.6),
 		"moon"
 	),
-	pike = row("Pike-Jaw Spear", "Spear", "jab sweep impale", 5.1, 3, rgb(0.3, 0.9, 1), rgb(0.02, 0.25, 0.5), "wave"),
+	pike = row("Pike-Jaw Spear", "Spear", "peck whirl impale", 5.1, 3, rgb(0.3, 0.9, 1), rgb(0.02, 0.25, 0.5), "wave"),
 	xibalba = row(
 		"Xibalba Edge",
 		"Sword",
@@ -128,7 +128,7 @@ WeaponStyles.DATA = {
 	ygg = row(
 		"World Tree Branch",
 		"Staff",
-		"strike sweep prod twirl bloom",
+		"bolt arc arcBack volley bloom",
 		4.0,
 		5,
 		rgb(0.5, 1, 0.45),

@@ -626,8 +626,9 @@ local function step(char: Model, dt: number)
 	blend(rig.RightHip, CFrame.new(0, s.feetR, 0) * (pose.RightHip :: CFrame), weight)
 	blend(rig.LeftShoulder, pose.LeftShoulder :: CFrame, weight)
 	-- A held tool keeps the Animate script's arm-out hold; bare hands have nothing to hold.
-	if FistStyle.on(char) then
-		blend(rig.RightShoulder, pose.RightShoulder :: CFrame, weight)
+	local free = if FistStyle.on(char) then 1 else Combat.free(char) -- or a weapon put away
+	if free > 0 then
+		blend(rig.RightShoulder, pose.RightShoulder :: CFrame, weight * free)
 	end
 	-- The flip spins the whole body about its middle; the head turns with it.
 	local upright = (1 - flipW) * (1 - s.crawl)

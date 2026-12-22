@@ -1,7 +1,7 @@
 -- The fighting styles: one per weapon type, turned into clips by scripts/style_solve.luau (docs/anims/styles.md).
 -- tempo = seconds of wind-up, blow and recovery. A cut swings the blade from `from` to `to` degrees (0 = straight
 -- ahead, + = to the right or, with a tilt, up) on a plane tilted `tilt` degrees. `spin`, `lift` and `flip` move the whole
--- body; `step` is how far the blow carries the fighter; `power` scales its damage; `slow` stretches its timing.
+-- body; `ending` is the pose a fighter settles into when the player stops clicking (a click cuts it short); `step` is how far the blow carries the fighter; `power` scales its damage; `slow` stretches its timing.
 
 local function cut(tilt, from, to, more)
 	local s = { kind = "slash", tilt = tilt, from = from, to = to }
@@ -64,7 +64,22 @@ end
 return {
 	Sword = {
 		tempo = { 0.1, 0.17, 0.26 },
-		idle = { hand = { 0.35, -0.8, -0.45 }, blade = { -0.25, 0.75, -0.65 }, left = { 8, 12, 0 }, st = 12, twist = -8 },
+		idle = {
+			hand = { 0.55, -0.85, -0.2 },
+			blade = { 0.3, -0.35, -0.88 },
+			left = { 6, 14, 0 },
+			st = 14,
+			twist = -14,
+		},
+		-- the blade flicked out to the side, the free arm back
+		ending = {
+			hand = { 0.85, -0.45, -0.1 },
+			blade = { 0.75, -0.45, -0.5 },
+			left = { -28, 24, 0 },
+			st = 26,
+			twist = -26,
+			lean = 4,
+		},
 		run = { hand = { 0.4, -0.9, 0.25 }, blade = { 0.25, -0.35, 0.9 }, left = { 0, 8, 0 } },
 		swing = 10,
 		moves = {
@@ -122,6 +137,14 @@ return {
 			lean = 10,
 			twist = -10,
 		},
+		-- low, both blades drawn back like fangs
+		ending = {
+			hand = { 0.85, -0.45, 0.25 },
+			blade = { 0.4, 0.2, -0.9 },
+			leftHand = { -0.85, -0.45, 0.25 },
+			st = 40,
+			lean = 20,
+		},
 		run = { hand = { 0.45, -0.85, 0.5 }, blade = { 0.3, -0.2, 0.93 }, left = { -35, 14, 0 }, lean = 8 },
 		swing = 12,
 		moves = {
@@ -159,6 +182,14 @@ return {
 			lean = 6,
 			twist = -22,
 		},
+		-- one fist out, one at the hip
+		ending = {
+			hand = { 0.55, -0.75, 0.45 },
+			blade = { 0, 0.3, -0.95 },
+			leftHand = { -0.05, 0, -1 },
+			st = 38,
+			twist = -40,
+		},
 		run = { hand = { 0.3, -0.6, -0.6 }, blade = { 0, 0.4, -0.9 }, leftHand = { -0.3, -0.6, -0.6 }, lean = 8 },
 		swing = 14,
 		moves = {
@@ -187,7 +218,15 @@ return {
 
 	Axe = {
 		tempo = { 0.16, 0.18, 0.3 },
-		idle = { hand = { 0.45, -0.75, -0.4 }, blade = { 0.2, 0.92, -0.3 }, left = { 12, 14, 0 }, st = 16, twist = -12 },
+		idle = { hand = { 0.55, -0.85, 0 }, blade = { 0.25, -0.3, -0.92 }, left = { 10, 16, 0 }, st = 20, twist = -16 },
+		-- laid over the shoulder
+		ending = {
+			hand = { 0.35, -0.3, -0.75 },
+			blade = { 0.3, 0.7, 0.65 },
+			left = { -10, 26, 0 },
+			st = 22,
+			twist = 12,
+		},
 		run = { hand = { 0.45, -0.75, -0.3 }, blade = { 0.3, 0.75, 0.55 }, left = { 0, 10, 0 } },
 		swing = 8,
 		moves = {
@@ -207,6 +246,8 @@ return {
 		tempo = { 0.17, 0.22, 0.28 },
 		twoHand = -1.3,
 		idle = { hand = { -0.1, -0.55, -0.85 }, blade = { 0.6, 0.75, -0.25 }, st = 14, twist = -14 },
+		-- held out level, the crescent hanging behind the reaper
+		ending = { hand = { 0.4, -0.45, -0.7 }, blade = { 0.85, 0.35, 0.4 }, st = 30, twist = -30, lean = 8 },
 		run = { hand = { 0.0, -0.7, -0.7 }, blade = { 0.75, 0.45, 0.45 }, lean = 6 },
 		swing = 0,
 		moves = {
@@ -220,13 +261,18 @@ return {
 	Spear = {
 		tempo = { 0.11, 0.13, 0.22 },
 		twoHand = -1.4,
-		idle = { hand = { 0.15, -0.8, -0.55 }, blade = { -0.2, 0.18, -0.96 }, st = 22, twist = -24, lean = 4 },
+		idle = { hand = { 0.15, -0.8, -0.55 }, blade = { -0.2, 0.18, -0.96 }, st = 26, twist = -28, lean = 4 },
+		-- planted upright
+		ending = { hand = { 0.35, -0.35, -0.85 }, blade = { 0.05, 1, 0 }, st = 12, twist = -16 },
 		run = { hand = { 0.3, -0.85, -0.3 }, blade = { -0.35, 0.3, -0.9 }, lean = 6 },
 		swing = 0,
 		moves = {
 			jab = move({ stab({ body = 0.9 }) }, { shape = "thrust", step = 3 }),
-			high = move({ stab({ height = 0.25 }) }, { shape = "thrust", step = 3 }),
-			sweep = move({ cut(-4, 112, -112, { time = 1.4 }) }, { step = 2 }),
+			peck = move(
+				{ stab({ time = 0.8 }), stab({ time = 0.8, height = 0.25 }) },
+				{ shape = "thrust", step = 4, power = 1.1 }
+			),
+			whirl = move({ cut(-8, 112, 30, { time = 2, body = 0.7 }) }, round({ spin = 360 })),
 			impale = move({ stab({ st = 46, body = 1.25, time = 1.2 }) }, {
 				shape = "thrust",
 				step = 9,
@@ -239,7 +285,9 @@ return {
 	Warhammer = {
 		tempo = { 0.24, 0.2, 0.36 },
 		twoHand = -1.2,
-		idle = { hand = { 0.05, -0.65, -0.75 }, blade = { 0.45, 0.8, -0.35 }, st = 18, twist = -10 },
+		idle = { hand = { 0.1, -0.85, -0.45 }, blade = { 0.5, -0.5, -0.7 }, st = 22, twist = -14, lean = 4 },
+		-- the head rests on the ground in front
+		ending = { hand = { 0, -0.65, -0.75 }, blade = { 0.1, -0.75, -0.65 }, st = 30, lean = 14 },
 		run = { hand = { 0.1, -0.6, -0.8 }, blade = { 0.6, 0.6, 0.5 }, lean = 8 },
 		swing = 0,
 		moves = {
@@ -253,20 +301,28 @@ return {
 		},
 	},
 
+	-- A caster: the staff in one hand aims, the open hand throws; nothing touches the enemy.
 	Staff = {
-		tempo = { 0.12, 0.17, 0.25 },
-		twoHand = -1.1,
-		idle = { hand = { 0.15, -0.6, -0.75 }, blade = { -0.35, 0.9, -0.2 }, st = 10, twist = -8 },
-		run = { hand = { 0.2, -0.7, -0.65 }, blade = { -0.4, 0.7, -0.55 }, lean = 5 },
-		swing = 0,
+		tempo = { 0.13, 0.16, 0.28 },
+		idle = { hand = { 0.6, -0.55, -0.5 }, blade = { 0.05, 1, -0.08 }, left = { 14, 14, 0 }, st = 10, twist = -10 },
+		ending = { hand = { 0.75, -0.2, -0.55 }, blade = { 0.1, 1, 0 }, left = { 62, 18, 0 }, st = 16, twist = -20 },
+		run = { hand = { 0.5, -0.8, -0.3 }, blade = { 0.1, 0.55, -0.8 }, left = { 0, 10, 0 }, lean = 6 },
+		swing = 8,
 		moves = {
-			strike = move({ cut(60, 135, -70) }, { step = 2.5 }),
-			sweep = move({ cut(-10, -118, 112) }, { step = 2.5 }),
-			prod = move({ stab({}) }, { shape = "thrust", step = 3 }),
-			twirl = move({ cut(6, 122, -90, { time = 1.9, body = 0.7 }) }, round({ spin = 360 })),
+			bolt = move({ stab({ height = 0.1 }) }, { shape = "shot", step = 0.8 }),
+			arc = move({ cut(24, 118, -70) }, { shape = "shot", step = 0.5 }),
+			arcBack = move({ cut(30, -105, 80) }, { shape = "shot", step = 0.5 }),
+			volley = move(
+				{ stab({ time = 0.8 }), stab({ time = 0.8, height = 0.2 }), stab({ time = 0.9, height = 0.1 }) },
+				{ shape = "shot", step = 0, power = 1.25 }
+			),
+			pirouette = move(
+				{ cut(6, 118, 20, { time = 2, body = 0.6 }) },
+				{ shape = "shot", spin = 360, step = -2, power = 1.2 }
+			),
 			bloom = move(
-				{ cut(88, 150, -78, { time = 1.4, st = 34 }) },
-				{ lift = 2, step = 3, power = 1.5, slow = 1.4, slam = true, shape = "round" }
+				{ cut(86, 150, 12, { time = 1.7, st = 20 }) },
+				{ shape = "shot", lift = 3, step = 0, power = 1.8, slow = 1.6 }
 			),
 		},
 	},
@@ -274,8 +330,11 @@ return {
 	Katana = {
 		tempo = { 0.11, 0.11, 0.28 },
 		twoHand = -0.45,
-		idle = { hand = { -0.2, -0.6, -0.8 }, blade = { 0.15, 0.6, -0.8 }, st = 20, lean = 4 },
-		run = { hand = { 0.1, -0.85, -0.4 }, blade = { 0.55, 0.05, 0.83 }, lean = 10 },
+		-- at the left hip as if in its scabbard: every combo starts as a draw
+		idle = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.35, -0.3, 0.88 }, st = -24, lean = 8, twist = 24 },
+		-- the flick that cleans the blade, before it goes back to the hip
+		ending = { hand = { 0.8, -0.5, -0.35 }, blade = { 0.65, -0.55, -0.5 }, st = 26, twist = -18 },
+		run = { hand = { -0.45, -0.8, -0.4 }, blade = { -0.35, -0.2, 0.9 }, lean = 12, twist = 10 },
 		swing = 0,
 		moves = {
 			draw = move({ cut(-14, -128, 112) }, { step = 5 }),
@@ -300,6 +359,14 @@ return {
 			st = 14,
 			twist = -14,
 		},
+		-- the bow stays up, the string hand open behind
+		ending = {
+			hand = { 0.9, -0.1, 0.5 },
+			blade = { 0, -0.2, -1 },
+			leftHand = { -0.14, 0.02, -1 },
+			st = 22,
+			twist = -52,
+		},
 		run = { hand = { 0.35, -0.9, 0.1 }, blade = { 0, -0.2, -1 }, leftHand = { -0.5, -0.85, 0.1 }, lean = 6 },
 		swing = 12,
 		moves = {
@@ -317,6 +384,8 @@ return {
 		tempo = { 0.13, 0.16, 0.26 },
 		float = true,
 		idle = { hand = { 0.4, -0.85, -0.35 }, blade = { 0, 0, -1 }, left = { 10, 12, 0 }, st = 10 },
+		-- palm out over the page
+		ending = { hand = { 0.35, -0.15, -0.9 }, blade = { 0, 0, -1 }, left = { -18, 24, 0 }, st = 14, twist = 10 },
 		run = { hand = { 0.4, -0.9, 0.15 }, blade = { 0, 0, -1 }, left = { 0, 8, 0 }, lean = 5 },
 		swing = 12,
 		moves = {
@@ -333,8 +402,10 @@ return {
 	Greatsword = {
 		tempo = { 0.24, 0.2, 0.36 },
 		twoHand = -0.6,
-		idle = { hand = { -0.15, -0.65, -0.75 }, blade = { 0.35, -0.55, -0.75 }, st = 20, lean = 6, twist = 6 },
-		run = { hand = { 0.1, -0.5, -0.85 }, blade = { 0.5, 0.55, 0.65 }, lean = 10 },
+		idle = { hand = { 0.3, -0.85, -0.3 }, blade = { 0.6, -0.4, 0.65 }, st = 26, lean = 8, twist = -20 }, -- dragged low behind
+		-- up on the shoulder
+		ending = { hand = { 0.2, -0.3, -0.85 }, blade = { 0.35, 0.65, 0.65 }, st = 24, twist = 10, lean = -4 },
+		run = { hand = { 0.3, -0.85, -0.2 }, blade = { 0.5, -0.25, 0.82 }, lean = 14, twist = -10 },
 		swing = 0,
 		moves = {
 			cleave = move({ cut(40, 135, -112, { body = 1.25, st = 34 }) }, { step = 4 }),

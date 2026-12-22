@@ -98,7 +98,9 @@ local function strokeAt(s, i, two)
 			lean = (8 - 0.13 * theta * up) * size,
 			twist = -0.32 * theta * flat * size,
 			roll = 0.06 * theta * flat * size,
-			counter = if s.to < s.from then { mix(48, -40, u), mix(12, 36, u), 0 } else { mix(-10, -42, u), mix(16, 44, u), 0 },
+			counter = if s.to < s.from
+				then { mix(48, -40, u), mix(12, 36, u), 0 }
+				else { mix(-10, -42, u), mix(16, 44, u), 0 },
 		}
 	elseif s.kind == "thrust" then
 		local hand = V(mix(0.45, -0.12, u), mix(-0.75, s.height or -0.05, u), mix(0.5, -1, u))
@@ -148,7 +150,7 @@ end
 
 local worst = 0
 
-local function build(style, move, idle, name)
+local function build(style, move, idle, ending, name)
 	local tempo = style.tempo
 	local slow = move.slow or 1
 	local rows = {}
@@ -206,11 +208,23 @@ local function build(style, move, idle, name)
 	end
 	last[1] = t + rest * 0.35
 	table.insert(rows, last)
-	local home = table.clone(idle)
-	for _, c in { 1, 3, 5, 7 } do
-		home[c] = near(idle[c], last[c + 1])
+	local before = last
+	local function settle(at, pose)
+		local r = table.clone(pose)
+		for _, c in { 1, 3, 5, 7 } do
+			r[c] = near(pose[c], before[c + 1])
+		end
+		add(at, r)
+		before = rows[#rows]
 	end
-	add(t + rest, home)
+	local done = t + rest
+	if ending then
+		settle(done + 0.12, ending)
+		settle(done + 0.55, ending)
+		settle(done + 1, idle)
+	else
+		settle(done, idle)
+	end
 
 	-- whole-body tracks: spin and flip ramp over the strokes, lift is a hop
 	local from, to = (wind or 0) * 0.55, t
@@ -273,6 +287,7 @@ local function build(style, move, idle, name)
 		windows = windows,
 		hits = hits,
 		gap = t + rest * 0.4,
+		done = done,
 		shape = move.shape or "cut",
 		power = move.power or 1,
 		step = move.step or 2.5,
@@ -310,6 +325,7 @@ for _, kind in sorted(DESIGN) do
 	local style = DESIGN[kind]
 	local idle = holdRow(style.idle, { 0, 0, 0, 0 })
 	local run = holdRow(style.run, { idle[1], idle[2], idle[3], idle[4] })
+	local ending = style.ending and holdRow(style.ending, { idle[1], idle[2], idle[3], idle[4] })
 	table.insert(out, `\t{kind} = \{`)
 	table.insert(out, "\t\thold = {")
 	table.insert(out, `\t\t\tidle = {fmt(idle)},`)
@@ -325,7 +341,7 @@ for _, kind in sorted(DESIGN) do
 	table.insert(out, "\t\t},")
 	table.insert(out, "\t\tmoves = {")
 	for _, name in sorted(style.moves) do
-		local c = build(style, style.moves[name], idle, `{kind}.{name}`)
+		local c = build(style, style.moves[name], idle, ending, `{kind}.{name}`)
 		count += 1
 		table.insert(out, `\t\t\t{name} = \{`)
 		table.insert(out, `\t\t\t\ttrail = {fmt({ c.windows[1][1], c.windows[1][2] })},`)
@@ -344,6 +360,7 @@ for _, kind in sorted(DESIGN) do
 		end
 		table.insert(out, `\t\t\t\thit = {round(c.hits[1])},`)
 		table.insert(out, `\t\t\t\tgap = {round(c.gap)},`)
+		table.insert(out, `\t\t\t\tdone = {round(c.done)},`)
 		table.insert(out, `\t\t\t\twindup = {round(c.windup)},`)
 		table.insert(out, `\t\t\t\tshape = "{c.shape}",`)
 		table.insert(out, `\t\t\t\tpower = {c.power},`)
