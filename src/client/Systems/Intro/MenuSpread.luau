@@ -2,13 +2,17 @@
 -- Spread 1 of the tome: the contents page (Continue, New Journey, Settings, Credits / Help) and the ink plate. The
 -- right page also holds the New Journey warning and the credits, so nothing ever opens over the book.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
+local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local Icons = require(script.Parent.Parent.Parent.Icons)
-local MapArt = require(script.Parent.Parent.Parent.MapArt)
 local Page = require(script.Parent.Page)
 local Plate = require(script.Parent.Plate)
+local Portrait = require(script.Parent.Portrait)
 local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local TomeArt = require(script.Parent.TomeArt)
 
 local HELP = table.concat({
 	"<b>Find your way</b>",
@@ -27,37 +31,40 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local compact = ctx.compact
 	local seen = player:GetAttribute("IntroSeen") == true
 
-	Page.list(left, if compact then 2 else 10, Enum.VerticalAlignment.Center)
-	local title = Page.text(
+	local center = Enum.TextXAlignment.Center
+	Page.list(left, if compact then 0 else 4, Enum.VerticalAlignment.Center)
+	Page.text(
 		left,
 		"AEVRATHOS",
-		if compact then 34 else 72,
-		{ size = 64, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center }
+		if compact then 14 else 20,
+		{ size = 15, title = true, color = Theme.MUTED, alignX = center }
 	)
-	title.LayoutOrder = 1
+	Page.text(
+		left,
+		"Main Menu",
+		if compact then 34 else 52,
+		{ size = if compact then 30 else 44, title = true, alignX = center }
+	)
+	local under = Page.text(
+		left,
+		"The Unwritten Era",
+		if compact then 18 else 26,
+		{ size = if compact then 15 else 19, title = true, color = Theme.MUTED, alignX = center }
+	)
+	under.FontFace = Page.ITALIC
+	Page.rule(left, 180)
 	if not compact then
-		Page.text(left, "The Unwritten Era", 28, { size = 22, title = true, alignX = Enum.TextXAlignment.Center }).LayoutOrder =
-			2
-		local rule = Page.box(left, "Rule", UDim2.new(1, 0, 0, 36))
-		rule.LayoutOrder = 3
-		MapArt.divider(rule, 220).Position = UDim2.fromScale(0.5, 0.5)
+		Page.box(left, "Space", UDim2.fromOffset(0, 14))
 	end
 
-	local plate: Frame? = nil
 	local function showPlate()
 		right:ClearAllChildren()
-		plate = Plate(right, if compact then 24 else 40)
+		Plate(right, compact)
 	end
 
 	local function showText(heading: string, body: string): Frame
 		right:ClearAllChildren()
-		plate = nil
-		local head = Page.text(
-			right,
-			heading,
-			if compact then 26 else 44,
-			{ size = 32, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center }
-		)
+		local head = Page.text(right, heading, if compact then 26 else 44, { size = 32, title = true, alignX = center })
 		local scroll = Instance.new("ScrollingFrame")
 		scroll.BackgroundTransparency = 1
 		scroll.BorderSizePixel = 0
@@ -85,22 +92,13 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 
 	-- Everything below needs to know whether there is a save to continue.
 	if not ctx.state.loaded then
-		Page.text(
-			left,
-			"Opening your page...",
-			40,
-			{ size = 20, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center }
-		).LayoutOrder =
-			4
+		Page.text(left, "Opening your page...", 40, { size = 20, color = Theme.MUTED, alignX = center })
 		showPlate()
 		return
 	end
 
-	local order = 4
 	local function entry(text: string, onPress: () -> ()): TextButton
-		local button = Page.entry(left, text, if compact then Page.ROW else 58, if compact then 22 else 32)
-		button.LayoutOrder = order
-		order += 1
+		local button = Page.entry(left, text, if compact then Page.ROW else 52, if compact then 22 else 28)
 		button.Activated:Connect(onPress)
 		return button
 	end
@@ -108,10 +106,22 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local first: TextButton
 	if seen then
 		first = entry("Continue", function()
-			if not plate then
-				showPlate()
+			-- The drawing comes alive: the hero stands behind it and the paper thins away.
+			local paper = Instance.new("CanvasGroup")
+			paper.BackgroundColor3 = TomeArt.PAPER
+			paper.BorderSizePixel = 0
+			paper.Size = UDim2.fromScale(1, 1)
+			paper.ZIndex = 5
+			for _, item in right:GetChildren() do
+				item.Parent = paper
 			end
-			ctx.enter(plate :: Frame)
+			local portrait = Portrait.new(right)
+			ctx.onClose(portrait.destroy)
+			local blood = Bloodlines.get(player:GetAttribute("Bloodline"))
+			portrait.show(ctx.state.look, if blood then blood.color else nil)
+			paper.Parent = right
+			TweenService:Create(paper, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play()
+			ctx.enter(portrait.frame, portrait.push, first)
 		end)
 	end
 	local fresh: TextButton
@@ -124,15 +134,16 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 			"Begin a new journey?",
 			"You will choose a new look and may roll your bloodline again.\n\nYour gold, items, story and island stay as they are. Your bloodline changes only if you roll it."
 		)
-		local keep = Theme.button(row, "Not now", 18)
-		keep.Size = UDim2.new(0.42, -4, 1, 0)
+		local keep = Page.button(row, "Not now", 18)
+		keep.Position = UDim2.fromOffset(3, 1)
+		keep.Size = UDim2.new(0.42, -9, 1, -3)
 		keep.Activated:Connect(function()
 			showPlate()
 			Page.focus(fresh)
 		end)
-		local go = Theme.button(row, "New journey", 18)
-		go.Position = UDim2.new(0.42, 4, 0, 0)
-		go.Size = UDim2.new(0.58, -4, 1, 0)
+		local go = Page.button(row, "New journey", 18)
+		go.Position = UDim2.new(0.42, 3, 0, 1)
+		go.Size = UDim2.new(0.58, -6, 1, -3)
 		Page.setPrimary(go, true)
 		go.Activated:Connect(function()
 			ctx.turn("Hero", false)
@@ -148,14 +159,23 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local help: TextButton
 	help = entry("Credits / Help", function()
 		local row = showText("Credits and help", HELP)
-		local close = Theme.button(row, "Close", 18)
-		close.Size = UDim2.fromScale(1, 1)
+		local close = Page.button(row, "Close", 18)
+		close.AnchorPoint = Vector2.new(0.5, 0)
+		close.Position = UDim2.new(0.5, 0, 0, 1)
+		close.Size = UDim2.new(0.5, 0, 1, -3)
 		close.Activated:Connect(function()
 			showPlate()
 			Page.focus(help)
 		end)
 		Page.focus(close)
 	end)
+	if not compact then
+		Page.rule(left, 140)
+		local chapter =
+			Page.text(left, "~ Chapter I ~", 34, { size = 15, title = true, color = Theme.MUTED, alignX = center })
+		chapter.FontFace = Page.ITALIC
+		chapter.TextYAlignment = Enum.TextYAlignment.Bottom
+	end
 	showPlate()
 	Page.focus(first)
 end

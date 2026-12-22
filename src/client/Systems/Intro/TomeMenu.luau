@@ -6,6 +6,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -17,15 +18,21 @@ local Page = require(script.Parent.Page)
 local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local TomeArt = require(script.Parent.TomeArt)
 local TomeSet = require(script.Parent.TomeSet)
 
 local ORDER = 60 -- above every game screen; Settings (70) opens over it, the way in (80) covers both
 local LOAD_LIMIT = 15 -- seconds to wait for the save before the menu goes on without it
-local TURN_SECONDS = 0.24 -- half a page turn
-local ZOOM_SECONDS = 1.1
-local FADE_SECONDS = 0.35
-local MAX_WIDTH, MAX_HEIGHT = 1180, 740 -- px of the open book, before the scale for big screens
-local COMPACT_HEIGHT = 480 -- px; a lower book uses the phone layout
+local TURN_SECONDS = 0.26 -- half a page turn
+local BREATH_SECONDS = 0.14 -- the book draws back before it pulls the player in
+local PULL_SECONDS = 0.95
+local HOLD_SECONDS = 0.35 -- inside the picture, before the flash
+local FADE_SECONDS = 0.3
+local SCRAPS = 34 -- bits of paper, leaves and light pulled in with the player
+local BOOK_HEIGHT = 720 -- px of screen the book is laid out for; other screens scale it
+local PHONE_HEIGHT = 520 -- px; a lower screen keeps its text at full size
+local COMPACT_HEIGHT = 600 -- px; a lower book uses the phone layout
+local FLASH = Color3.fromRGB(255, 246, 222)
 
 local SPREADS: { [string]: (Frame, Frame, Page.Context) -> () } = { Menu = MenuSpread, Hero = HeroSpread }
 
@@ -63,44 +70,115 @@ local function hideOthers(keep: { Instance }): () -> ()
 	end
 end
 
--- One paper page; returns the frame its content goes in.
-local function makePage(book: Frame, side: number): Frame
-	local page = Instance.new("Frame")
-	page.Name = if side == 0 then "LeftPage" else "RightPage"
-	page.BackgroundColor3 = Theme.PAPER
-	page.BorderSizePixel = 0
-	page.Position = UDim2.new(side / 2, if side == 0 then 8 else 0, 0, 8)
-	page.Size = UDim2.new(0.5, -8, 1, -16)
-	page:SetAttribute("Paper", true)
-	page.Parent = book
-	-- darker toward the spine
-	local shade = Instance.new("UIGradient")
-	shade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(0.85, Color3.fromRGB(246, 238, 224)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 178, 150)),
-	})
-	shade.Rotation = if side == 0 then 0 else 180
-	shade.Parent = page
-	local border = Page.box(page, "Border", UDim2.new(1, -12, 1, -12))
-	border.Position = UDim2.fromOffset(6, 6)
-	Theme.stroke(border, Theme.INK_GOLD, 1, 0.35)
-	for _, x in { 0, 1 } do
-		for _, y in { 0, 1 } do
-			local stud = Instance.new("Frame")
-			stud.AnchorPoint = Vector2.new(0.5, 0.5)
-			stud.BackgroundColor3 = Theme.GOLD
-			stud.BorderSizePixel = 0
-			stud.Position = UDim2.fromScale(x, y)
-			stud.Rotation = 45
-			stud.Size = UDim2.fromOffset(9, 9)
-			stud.Parent = border
-			Theme.stroke(stud, Theme.INK_GOLD, 1, 0)
+-- A sheet of the book (side 0 = left, 1 = right) with its two vines, which layout() sizes.
+local function makeSheet(book: Frame, side: number, vines: { ImageLabel }): ImageLabel
+	local sheet = TomeArt.picture(book, TomeArt.PAGE)
+	sheet.AnchorPoint = Vector2.new(1 - side, 0)
+	sheet.Position = UDim2.fromScale(if side == 0 then 0.494 else 0.506, 0.011)
+	sheet.Size = UDim2.fromScale(0.473, 0.955)
+	sheet.ZIndex = 2
+	sheet:SetAttribute("Paper", true)
+	if side == 1 then
+		sheet.ImageRectOffset = Vector2.new(TomeArt.PAGE_SIZE.X, 0)
+		sheet.ImageRectSize = Vector2.new(-TomeArt.PAGE_SIZE.X, TomeArt.PAGE_SIZE.Y)
+	end
+	for y = 0, 1 do
+		local vine = TomeArt.sprite(sheet, "vine", side == 1, y == 1)
+		vine.AnchorPoint = Vector2.new(side, y)
+		vine.Position = UDim2.fromScale(side, y)
+		vine.ZIndex = 3
+		table.insert(vines, vine)
+	end
+	return sheet
+end
+
+-- The cloth, the gold corners, the paper block under the pages and the rings on the spine.
+local function makeBinding(book: Frame, corners: { ImageLabel })
+	local function strip(name: string, color: Color3, position: UDim2, size: UDim2)
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.BackgroundColor3 = color
+		frame.BorderSizePixel = 0
+		frame.Position = position
+		frame.Size = size
+		frame.Parent = book
+	end
+	strip("Block", TomeArt.PAPER:Lerp(Theme.INK, 0.35), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.952, 0.955))
+	strip("Spine", TomeArt.CLOTH:Lerp(Theme.INK, 0.6), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.014, 1))
+	for _, y in { 0.05, 0.075, 0.925, 0.95 } do
+		strip("Ring", TomeArt.LINE, UDim2.fromScale(0.5, y), UDim2.new(0.014, 2, 0, 3))
+	end
+	for x = 0, 1 do
+		for y = 0, 1 do
+			local corner = TomeArt.sprite(book, "corner", x == 1, y == 1)
+			corner.AnchorPoint = Vector2.new(x, y)
+			corner.Position = UDim2.fromScale(x, y)
+			table.insert(corners, corner)
 		end
 	end
-	local content = Page.box(page, "Content", UDim2.new(1, -24, 1, -24))
-	content.Position = UDim2.fromOffset(12, 12)
-	return content
+end
+
+-- Paper, leaves and streaks of light spiral into the picture. Returns the function that clears them.
+local function pullIn(over: ScreenGui, portal: GuiObject, seconds: number): () -> ()
+	local folder = Instance.new("Folder")
+	folder.Name = "Pull"
+	folder.Parent = over
+	local rng = Random.new()
+	local reach = over.AbsoluteSize.Magnitude * 0.5
+	local bits: { { item: GuiObject, angle: number, reach: number, size: number, delay: number, streak: boolean } } = {}
+	for i = 1, SCRAPS do
+		local streak = i % 4 == 0
+		local item: GuiObject
+		if streak then
+			local line = Instance.new("Frame")
+			line.BackgroundColor3 = FLASH
+			line.BorderSizePixel = 0
+			line.Parent = folder
+			item = line
+		else
+			item = TomeArt.sprite(folder, ({ "scrap", "leaf", "curl" })[i % 4])
+		end
+		item.AnchorPoint = Vector2.new(0.5, 0.5)
+		item.Visible = false
+		table.insert(bits, {
+			item = item,
+			angle = rng:NextNumber(0, math.pi * 2),
+			reach = reach * rng:NextNumber(0.55, 1.05),
+			size = reach * rng:NextNumber(0.03, 0.075),
+			delay = rng:NextNumber(0, 0.4),
+			streak = streak,
+		})
+	end
+	local start = os.clock()
+	local loop = RunService.RenderStepped:Connect(function()
+		local middle = portal.AbsolutePosition + portal.AbsoluteSize / 2 - over.AbsolutePosition
+		local now = (os.clock() - start) / seconds
+		for _, bit in bits do
+			local t = math.clamp((now - bit.delay) / (1 - bit.delay), 0, 1)
+			local item = bit.item
+			item.Visible = t > 0 and t < 1
+			local distance = bit.reach * (1 - t * t)
+			local angle = bit.angle + t * t * 2.2
+			item.Position =
+				UDim2.fromOffset(middle.X + math.cos(angle) * distance, middle.Y + math.sin(angle) * distance)
+			local clear = math.max(1 - t * 5, 0)
+			if bit.streak then
+				item.Rotation = math.deg(angle)
+				item.Size = UDim2.fromOffset(bit.size * (1 + t * 3), 2)
+				item.BackgroundTransparency = math.max(clear, 0.35)
+			else
+				item.Rotation = math.deg(bit.angle) + t * 400
+				local size = bit.size * (1.1 - t * 0.8);
+				(item :: ImageLabel).ImageTransparency = clear
+				item.Size = UDim2.fromOffset(size, size)
+			end
+		end
+	end)
+	return function()
+		loop:Disconnect()
+		folder:Destroy()
+	end
 end
 
 -- Shows the menu and yields until the player is in the world. `handover` runs once, behind a dark screen: it gives the
@@ -129,6 +207,7 @@ function TomeMenu.show(handover: () -> ())
 	local ok, err = pcall(function()
 		local screen = Theme.screen("Tome", ORDER)
 		screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		screen.ClipToDeviceSafeArea = false -- the picture fills the whole screen on the way in
 		table.insert(undo, function()
 			screen:Destroy()
 		end)
@@ -136,7 +215,14 @@ function TomeMenu.show(handover: () -> ())
 		local set = TomeSet.new()
 		table.insert(undo, set.destroy)
 		task.spawn(function()
-			ContentProvider:PreloadAsync({ MapArt.SPRITE }) -- the only picture the menu cannot do without
+			ContentProvider:PreloadAsync({
+				TomeArt.COVER,
+				TomeArt.PAGE,
+				TomeArt.SHEET,
+				TomeArt.PLATE,
+				TomeArt.TORN,
+				MapArt.SPRITE,
+			})
 		end)
 		fadeVeil(1, 0.6)
 
@@ -153,16 +239,17 @@ function TomeMenu.show(handover: () -> ())
 				else "Click the book to open it",
 			{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
-		hint.AnchorPoint = Vector2.new(0.5, 1)
-		hint.Position = UDim2.new(0.5, 0, 1, -8)
+		hint.AnchorPoint = Vector2.new(0.5, 0)
+		hint.FontFace = Page.ITALIC
 		hint.Size = UDim2.new(1, -40, 0, 28)
 		local function placeCover()
 			local at, size = set.bookRect()
-			local origin = veilGui.AbsolutePosition - screen.AbsolutePosition
-			cover.Position = UDim2.fromOffset(at.X + origin.X, at.Y + origin.Y)
+			cover.Position = UDim2.fromOffset(at.X, at.Y)
 			cover.Size = UDim2.fromOffset(size.X, size.Y)
+			local under = math.min(at.Y + size.Y + 6, screen.AbsoluteSize.Y - 30)
+			hint.Position = UDim2.fromOffset(at.X + size.X / 2, under)
 		end
-		local following = game:GetService("RunService").RenderStepped:Connect(placeCover)
+		local following = RunService.RenderStepped:Connect(placeCover)
 		table.insert(undo, function()
 			following:Disconnect()
 		end)
@@ -187,7 +274,7 @@ function TomeMenu.show(handover: () -> ())
 		local shade = Instance.new("Frame")
 		shade.Name = "Shade"
 		shade.BackgroundColor3 = Theme.INK
-		shade.BackgroundTransparency = 0.45
+		shade.BackgroundTransparency = 0.75
 		shade.BorderSizePixel = 0
 		shade.Position = UDim2.fromScale(-0.5, -0.5)
 		shade.Size = UDim2.fromScale(2, 2)
@@ -195,7 +282,7 @@ function TomeMenu.show(handover: () -> ())
 		local book = Instance.new("Frame")
 		book.Name = "Book"
 		book.AnchorPoint = Vector2.new(0.5, 0.5)
-		book.BackgroundColor3 = Theme.LEATHER
+		book.BackgroundColor3 = TomeArt.CLOTH
 		book.BorderSizePixel = 0
 		book.Position = UDim2.fromScale(0.5, 0.5)
 		book.SelectionGroup = true
@@ -204,31 +291,51 @@ function TomeMenu.show(handover: () -> ())
 		book.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 		book.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 		Theme.corner(book, 8)
-		Theme.stroke(book, Theme.GOLD, 2, 0.1)
+		Theme.stroke(book, TomeArt.CLOTH:Lerp(Theme.INK, 0.5), 2, 0)
 		local scale = Instance.new("UIScale")
 		scale.Parent = book
 		book.Parent = screen
-		local left, right = makePage(book, 0), makePage(book, 1)
-		local leaf = Instance.new("Frame") -- the page in the air during a turn
-		leaf.Name = "Leaf"
-		leaf.BackgroundColor3 = Theme.PAPER_SHADE
-		leaf.BorderSizePixel = 0
-		leaf.Visible = false
-		leaf.ZIndex = 20
-		leaf.Active = true
-		leaf.Parent = book
+		local vines: { ImageLabel } = {}
+		local corners: { ImageLabel } = {}
+		makeBinding(book, corners)
+		local function page(side: number): Frame
+			local content = Page.box(makeSheet(book, side, vines), "Content", UDim2.fromScale(0.87, 0.89))
+			content.AnchorPoint = Vector2.new(0.5, 0.5)
+			content.Position = UDim2.fromScale(0.5, 0.5)
+			return content
+		end
+		local left, right = page(0), page(1)
+		-- The page in the air during a turn, one per side. The plate is always on the back of the right one.
+		local leaves = { [0] = makeSheet(book, 0, vines), [1] = makeSheet(book, 1, vines) }
+		for _, leaf in leaves do
+			leaf.Name = "Leaf"
+			leaf.Active = true
+			leaf.Visible = false
+			leaf.ZIndex = 20
+		end
+		local drawing = TomeArt.picture(leaves[1], TomeArt.PLATE)
+		drawing.AnchorPoint = Vector2.new(0.5, 0.5)
+		drawing.Position = UDim2.fromScale(0.5, 0.5)
+		drawing.Size = UDim2.fromScale(0.8, 0.76)
 
 		local fit = 1
 		local function layout(): boolean
 			local area = screen.AbsoluteSize
-			fit = math.max(1, area.Y / 1000)
-			local w, h = area.X / fit, area.Y / fit
-			local height = math.min(h * 0.97, MAX_HEIGHT)
-			local width = math.min(w * 0.97, MAX_WIDTH, height * 2.1)
+			fit = if area.Y < PHONE_HEIGHT then 1 else area.Y / BOOK_HEIGHT
+			local height = area.Y / fit * 0.95
+			local width = math.min(area.X / fit * 0.97, height * (if height < COMPACT_HEIGHT then 2.1 else 1.55))
 			height = math.min(height, width / 1.2)
+			local compact = height < COMPACT_HEIGHT
 			book.Size = UDim2.fromOffset(width, height)
 			scale.Scale = fit
-			return height < COMPACT_HEIGHT
+			local vine = if compact then 0.17 else 0.27
+			for _, item in vines do
+				item.Size = UDim2.fromScale(vine, vine * (width * 0.473) / (height * 0.955))
+			end
+			for _, item in corners do
+				item.Size = UDim2.fromOffset(height * 0.1, height * 0.1)
+			end
+			return compact
 		end
 
 		local closers: { () -> () } = {}
@@ -272,62 +379,101 @@ function TomeMenu.show(handover: () -> ())
 				turning = false
 				return
 			end
-			-- A sheet lifts off one side, shrinks to the spine, then lays itself down on the other.
-			local from, to = if back then 0 else 1, if back then 1 else 0
-			local function half(side: number, first: number, last: number, style: Enum.EasingDirection)
-				leaf.AnchorPoint = Vector2.new(1 - side, 0)
-				leaf.Position = UDim2.new(0.5, 0, 0, 8)
-				leaf.Size = UDim2.new(first, 0, 1, -16)
+			-- The ink goes, a sheet lifts off one side, shrinks to the spine, then lays itself down on the other.
+			closeSpread()
+			left:ClearAllChildren()
+			right:ClearAllChildren()
+			local function half(side: number, falling: boolean)
+				local leaf = leaves[side]
+				local flat = { Size = UDim2.fromScale(0.473, 0.955), Rotation = 0, ImageColor3 = Color3.new(1, 1, 1) }
+				local up = {
+					Size = UDim2.fromScale(0, 0.975),
+					Rotation = if side == 0 then 3.5 else -3.5,
+					ImageColor3 = Color3.fromRGB(170, 160, 145),
+				}
+				local first, last = if falling then up else flat, if falling then flat else up
+				for key, value in first :: any do
+					(leaf :: any)[key] = value
+				end
 				leaf.Visible = true
 				local tween = TweenService:Create(
 					leaf,
-					TweenInfo.new(TURN_SECONDS, Enum.EasingStyle.Sine, style),
-					{ Size = UDim2.new(last, 0, 1, -16) }
+					TweenInfo.new(
+						TURN_SECONDS,
+						Enum.EasingStyle.Sine,
+						if falling then Enum.EasingDirection.Out else Enum.EasingDirection.In
+					),
+					last
 				)
 				tween:Play()
 				tween.Completed:Wait()
 			end
-			half(from, 0.49, 0, Enum.EasingDirection.In)
-			half(to, 0, 0.49, Enum.EasingDirection.Out)
+			half(if back then 0 else 1, false)
+			leaves[if back then 0 else 1].Visible = false
+			half(if back then 1 else 0, true)
 			if not over then
 				build()
 			end
-			leaf.Visible = false
+			leaves[0].Visible = false
+			leaves[1].Visible = false
 			turning = false
 		end
 
-		-- Grows the portal (the portrait, or the plate for Continue) to the whole screen, then lets the dark in.
-		local function enter(portal: Frame, push: ((number) -> ())?)
+		-- Pulls the player into the book: a ring of light on the pressed button, then the whole book rushes up until the
+		-- picture is the screen, with loose paper spiralling in, and a flash hands over to the world.
+		local function enter(portal: Frame, push: ((number) -> ())?, from: GuiObject)
 			if over or turning then
 				return
 			end
 			over = true
 			SettingsPanel.close()
 			GuiService.SelectedObject = nil
-			Sounds.play("Whoosh", nil, 0.6)
-			local at = portal.AbsolutePosition - veilGui.AbsolutePosition
-			local size = portal.AbsoluteSize
-			portal.AnchorPoint = Vector2.zero
-			portal.Position = UDim2.fromOffset(at.X, at.Y)
-			portal.Size = UDim2.fromOffset(size.X, size.Y)
-			portal.Parent = veilGui
+			book.Interactable = false
 			if still then
 				fadeVeil(0, FADE_SECONDS)
 				task.wait(FADE_SECONDS)
-			else
-				if push then
-					push(ZOOM_SECONDS)
-				end
-				TweenService:Create(
-					portal,
-					TweenInfo.new(ZOOM_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-					{ Position = UDim2.new(), Size = UDim2.fromScale(1, 1) }
-				):Play()
-				task.wait(ZOOM_SECONDS - FADE_SECONDS * 0.5)
-				fadeVeil(0, FADE_SECONDS)
-				task.wait(FADE_SECONDS)
+				entered:Fire()
+				return
 			end
-			portal:Destroy()
+			local ring = TomeArt.sprite(veilGui, "ring")
+			ring.AnchorPoint = Vector2.new(0.5, 0.5)
+			local at = from.AbsolutePosition + from.AbsoluteSize / 2 - veilGui.AbsolutePosition
+			ring.Position = UDim2.fromOffset(at.X, at.Y)
+			ring.Size = UDim2.fromOffset(50 * fit, 50 * fit)
+			TweenService:Create(
+				ring,
+				TweenInfo.new(0.4, Enum.EasingStyle.Quad),
+				{ Size = UDim2.fromOffset(120 * fit, 120 * fit), ImageTransparency = 1 }
+			):Play()
+			Sounds.play("PaperRustle", nil, 0.6)
+			TweenService:Create(scale, TweenInfo.new(BREATH_SECONDS, Enum.EasingStyle.Quad), { Scale = fit * 0.97 })
+				:Play()
+			task.wait(BREATH_SECONDS)
+
+			left.Visible = false
+			Sounds.play("Whoosh", nil, 0.7)
+			if push then
+				push(PULL_SECONDS + HOLD_SECONDS)
+			end
+			local clear = pullIn(veilGui, portal, PULL_SECONDS)
+			local full = veilGui.AbsoluteSize
+			local size = portal.AbsoluteSize
+			local middle = book.AbsolutePosition + book.AbsoluteSize / 2
+			local offset = portal.AbsolutePosition + size / 2 - middle
+			local grow = math.max(full.X / size.X, full.Y / size.Y) * 1.08
+			local goal = veilGui.AbsolutePosition + full / 2 - offset * grow - screen.AbsolutePosition
+			local rush = TweenInfo.new(PULL_SECONDS, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+			TweenService:Create(scale, rush, { Scale = scale.Scale * grow }):Play()
+			TweenService:Create(book, rush, { Position = UDim2.fromOffset(goal.X, goal.Y) }):Play()
+			task.wait(PULL_SECONDS)
+			clear()
+			ring:Destroy()
+			task.wait(HOLD_SECONDS)
+			veil.BackgroundColor3 = FLASH
+			fadeVeil(0, 0.16)
+			task.wait(0.18)
+			TweenService:Create(veil, TweenInfo.new(FADE_SECONDS), { BackgroundColor3 = Theme.INK }):Play()
+			task.wait(FADE_SECONDS)
 			entered:Fire()
 		end
 
@@ -361,8 +507,11 @@ function TomeMenu.show(handover: () -> ())
 				refresh()
 			end),
 			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				if over then
+					return
+				end
 				local compact = layout()
-				if compact ~= ctx.compact and not over then
+				if compact ~= ctx.compact then
 					ctx.compact = compact
 					build()
 				end
@@ -394,6 +543,7 @@ function TomeMenu.show(handover: () -> ())
 	end
 
 	over = true
+	veil.BackgroundColor3 = Theme.INK
 	veil.BackgroundTransparency = 0
 	pcall(SettingsPanel.close)
 	for i = #undo, 1, -1 do
