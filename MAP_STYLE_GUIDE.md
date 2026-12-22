@@ -82,7 +82,7 @@ local B = require(game.ServerStorage.WorldTools.MapBuilder:Clone())
 B("GoldenVale")           -- rebuild every prop from nothing (this is also the reset)
 B("GoldenVale", "clear")  -- remove every model (dirt roads and the square stay until "hills" or "flat" rewrites the terrain)
 B("GoldenVale", "hills")  -- write the hills into the terrain, then run B("GoldenVale") as a second command
-B("GoldenVale", "flat")   -- back to the flat meadow, then run B("WorldReground", "apply")
+B("GoldenVale", "flat")   -- back to the flat meadow, then run B("GoldenVale") as a second command
 ```
 
 ## Turning a windmill or any other model

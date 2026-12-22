@@ -208,7 +208,7 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 
 ### Secrets (server and client): the runes and the sundial
 
-- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 16.2 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
 - At 7 of 7: Player attribute `RuneAura = true`.
 - Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 16.2 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
 - A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
@@ -485,7 +485,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -584,7 +584,7 @@ Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow
 - Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
 - Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
 - Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
-- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a peach horizon (232, 150, 108), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
+- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a pale peach horizon (240, 196, 160), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
 
 ### The visual pass (place, `tools/world/visual_pass.luau`, 2026-12-17)
 
@@ -743,10 +743,10 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 
 The land between the hub and the Noctis pass becomes the golden-hour meadow players run, ride and surf through. All numbers are in `src/shared/GoldenValeConfig.luau`; `GoldenValeConfig.spec` keeps roads, pads and the golem's path flat and every added slope under 25 degrees.
 
-- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (five hills, 19 to 36 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
-- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (the cobbles inside the hills box become Ground), and eight tree groves.
+- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (four hills, 20 to 32 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
+- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (cobbles become Ground between x -1792 and -560, z -512 and 1024), and eight tree groves.
 - Windmill sails carry `Hover` with `Spin` 20 and `HoverRange` 1400, so `HubFx` turns them for as far as they read. The sails are their own Persistent model: SLIM skips models that move.
-- Windows and windmill door tops carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
+- Windows carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
 - The near windmill carries a `VistaLandmark` ("The Old Windmill", revealed by the Meadowgate stone), and each windmill has a `PhotoSpot` before its door.
 - `Atmosphere.StartDistance` is `VisualDirection.HAZE_START` (180) in thin haze and shrinks to 0 as Density goes from 0.28 to 0.4, so night, storm and lair fog still starts at the camera.
 - `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground; seven hero clouds and three thin bands that circle the horizon, shown from ClockTime 6 to 18.8, hidden in Starfall and while `Clouds.Cover` is 0.8 or more. `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.

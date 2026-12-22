@@ -11,7 +11,6 @@ export type Site = { x: number, z: number, scale: number }
 -- every slope the hills add under 25 degrees.
 GoldenValeConfig.HILLS = {
 	{ x = -1050, z = 5, r = 180, h = 35 }, -- the windmill's hill
-	{ x = -1000, z = -240, r = 190, h = 30 },
 	{ x = -950, z = 470, r = 150, h = 22 },
 	{ x = -880, z = 740, r = 160, h = 26 }, -- the far windmill's hill
 	{ x = -1410, z = -190, r = 170, h = 30 },
@@ -49,8 +48,7 @@ GoldenValeConfig.PROPS = {
 	{ asset = "Crates_A", x = -1262, z = 268, yaw = -15 },
 	{ asset = "Barrels_A", x = -1272, z = 256, yaw = 0 },
 	{ asset = "MarketStall_A", x = -1286, z = 286, yaw = 180 },
-	{ asset = "BrokenStoneWall", x = -1190, z = 268, yaw = 65 },
-	{ asset = "BrokenStoneWall", x = -1192, z = 244, yaw = 95 },
+	{ asset = "BrokenStoneWall", x = -1222, z = 280, yaw = 65 },
 	{ asset = "Fence_A", x = -1256, z = 236, yaw = 90 },
 	{ asset = "Fence_A", x = -1320, z = 246, yaw = 90 },
 }

@@ -16,9 +16,9 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local STEP = 0.1 -- seconds between updates (10 Hz)
 local GROUND_EVERY = 5 -- updates between looks at the ground under the camera
 local BOX = Vector3.new(90, 26, 90) -- the leaves' spawn volume round the camera
-local GRASS = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
+local GRASS = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true }
 local FAR_CUT = 0.6 -- share of the hero clouds the lowest tier keeps
-local CLOUD_LOW, CLOUD_HIGH = 420, 820 -- height of the cloud bases over the camera
+local CLOUD_LOW, CLOUD_HIGH = 420, 820 -- world height of the cloud bases
 local SEED = 41
 
 local LEAVES = GoldenVale.LEAVES
