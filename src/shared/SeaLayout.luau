@@ -96,7 +96,7 @@ S.INKDEEP = {
 	},
 }
 
--- What stands in the open water, so no stretch of it is empty (WorldSea "deep" builds these; `y` is measured there).
+-- What stands in the open water, so no stretch of it is empty (tools/world/MapBuilder/WorldDeep builds these; `y` is measured there).
 export type Poi = { id: string, kind: "Buoy" | "Beacon" | "Reef" | "Wreck" | "Columns" | "Scriptorium", c: Vector2 }
 S.POIS = {
 	-- a line of bell buoys leads from the Southern Shore past the stacks to the Inkdeep
