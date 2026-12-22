@@ -1,5 +1,6 @@
 --!strict
--- Top-centre toasts (below the story tracker), plus a top-right chip with time of day, weather and the next-weather countdown.
+-- Top-centre toasts (below the story tracker), plus a slim parchment banner under the minimap
+-- (top-right on phones) with the time of day, the weather and the next-weather countdown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,9 +16,11 @@ local Banners = {}
 
 local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
+local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
-local SHORT_SCREEN = 320 -- screen height under the topbar below which the chip shrinks to one line
+local CHIP_TALL, CHIP_SLIM = 42, 26 -- px: two lines, or one on a phone
+Banners.CHIP_WIDTH = 190
 
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
@@ -32,7 +35,7 @@ local function ensureGui(): (ScreenGui, Frame)
 	list.Name = "Toasts"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, 98) -- below the tracker and the time chip (16 + 76 px), which narrow screens overlap
+	list.Position = TOAST_PLACE -- below the quest card, which narrow screens bring near the middle
 	list.Size = UDim2.fromScale(0.5, 0.5)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -81,14 +84,19 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	slot.Size = UDim2.new(1, 0, 0, height)
 	slot.LayoutOrder = toastCount
 	local card = Instance.new("CanvasGroup")
-	card.BackgroundColor3 = Theme.INK
-	card.BackgroundTransparency = Theme.INK_ALPHA
+	card.BackgroundColor3 = Theme.PAPER
+	card.BackgroundTransparency = Theme.PAPER_ALPHA
+	card:SetAttribute("Paper", true)
 	card.BorderSizePixel = 0
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, if big then Theme.GOLD else color or Theme.GOLD, if big then 2 else 1, if big then 0 else 0.5)
+	Theme.stroke(card, if big then Theme.GOLD else Theme.WOOD_DARK, 2, 0)
+	local tint = Theme.ink(color or Theme.TEXT)
+	if color and tint == color then
+		tint = color:Lerp(Theme.INK_TEXT, 0.5) -- an event's bright colour, dark enough to read on paper
+	end
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -96,7 +104,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	local head = Theme.label(card, title, {
 		size = if big then 28 else 20,
 		title = true,
-		color = color or Theme.TEXT,
+		color = tint,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)
@@ -179,6 +187,8 @@ function Banners.chapter(title: string, subtitle: string)
 	head.Text = title
 	body.Text = subtitle
 	group.Visible = true
+	local _, toasts = ensureGui()
+	toasts.Position = UDim2.fromScale(0.5, 0.37) -- below the ribbon while it shows
 	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
 	task.delay(3.6, function()
 		if ticket ~= chapterTicket then
@@ -188,6 +198,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
+				toasts.Position = TOAST_PLACE
 			end
 		end)
 		out:Play()
@@ -232,39 +243,48 @@ local function currentWeather(): string
 	return if type(id) == "string" and id ~= "" then id else "Clear"
 end
 
-local function buildChip(): (TextLabel, TextLabel, TextLabel)
+local chip: Frame? = nil
+local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the banner is built
+
+local function fitChip()
+	if chip then
+		local top = chipTop
+		-- centred under the map, but never past the right margin; without a map above it, in the corner on one line
+		local centre = if top then math.min(chipCentre, -12 - Banners.CHIP_WIDTH / 2) else -12 - Banners.CHIP_WIDTH / 2
+		chip.Position = UDim2.new(1, centre, 0, top or 12)
+		chip.Size = UDim2.fromOffset(Banners.CHIP_WIDTH, if top then CHIP_TALL else CHIP_SLIM)
+	end
+end
+
+-- Puts the time banner under the minimap: its centre from the right screen edge and its top, or nil for the corner.
+function Banners.placeTime(centre: number, top: number?)
+	chipCentre, chipTop = centre, top
+	fitChip()
+end
+
+local function buildChip(): (TextLabel, TextLabel)
 	local screen = Theme.screen("TimeChip", 1) -- its own low HUD screen, so it fades with the HUD while a map is held
-	local chip = Theme.panel(screen, "Chip")
-	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -8, 0, 16) -- clear of the StoryQuest tracker's bottom on narrow screens
-	chip.Size = UDim2.fromOffset(240, 76)
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Parent = chip
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
+	local box = Theme.panel(screen, "Chip")
+	box.AnchorPoint = Vector2.new(0.5, 0)
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Parent = box
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 8)
 	pad.PaddingRight = UDim.new(0, 8)
-	pad.Parent = chip
-	local function row(text: string, size: number, color: Color3, order: number): TextLabel
-		local label = Theme.label(chip, text, { size = size, color = color, alignX = Enum.TextXAlignment.Right })
-		label.Size = UDim2.new(1, 0, 0, size + 4)
+	pad.Parent = box
+	local function row(size: number, color: Color3?, order: number): TextLabel
+		local label =
+			Theme.label(box, "", { size = size, bold = order == 1, color = color, alignX = Enum.TextXAlignment.Center })
+		label.Size = UDim2.new(1, 0, 0, size + 5)
 		label.LayoutOrder = order
 		return label
 	end
-	local timeRow, weatherRow, nextRow =
-		row("", 16, Theme.PARCHMENT, 1), row("", 16, Theme.TEXT, 2), row("", 16, Theme.GOLD, 3)
-	-- shortcut: short phones get one line (time and weather, no forecast): the CombatHud touch cluster reaches 227 px up
-	-- from the bottom there; give the forecast a slot when the HUD gets a drawer
-	local function fit()
-		local short = screen.AbsoluteSize.Y < SHORT_SCREEN
-		chip.Size = UDim2.fromOffset(240, if short then 28 else 76)
-		weatherRow.Visible = not short
-		nextRow.Visible = not short
-	end
-	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
-	return timeRow, weatherRow, nextRow
+	chip = box
+	fitChip()
+	return row(13, nil, 1), row(12, Theme.MUTED, 2)
 end
 
 -- Toast for a weather that is active now or has just begun.
@@ -306,7 +326,7 @@ function Banners.start()
 		return os.clock() - startedAt < QUIET_SECONDS
 	end
 
-	local timeLabel, weatherLabel, nextLabel = buildChip()
+	local timeLabel, nextLabel = buildChip()
 	local wasNight: boolean? = nil
 	local lastWeather = currentWeather()
 
@@ -390,8 +410,13 @@ function Banners.start()
 			local clockTime, isNight = WorldClock.phaseAt(now - cycleStart)
 			local hours = math.floor(clockTime)
 			local minutes = math.floor((clockTime - hours) * 60)
-			timeLabel.Text = string.format("%s  %02d:%02d", phaseName(clockTime, isNight), hours, minutes)
-				.. if weatherLabel.Visible then "" else "  ·  " .. weatherName(currentWeather())
+			timeLabel.Text = string.format(
+				"%s %02d:%02d  ·  %s",
+				phaseName(clockTime, isNight),
+				hours,
+				minutes,
+				weatherName(currentWeather())
+			)
 			if wasNight ~= nil and wasNight ~= isNight and not quiet() then
 				if isNight then
 					announceNight()
@@ -401,7 +426,6 @@ function Banners.start()
 			end
 			wasNight = isNight
 		end
-		weatherLabel.Text = weatherName(currentWeather())
 		local nextId = workspace:GetAttribute("NextWeather")
 		local nextAt = workspace:GetAttribute("NextWeatherAt")
 		local info = if type(nextId) == "string" then WorldClock.WEATHER[nextId] else nil
@@ -410,7 +434,7 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= "" and weatherLabel.Visible -- the one-line chip hides both
+		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- the one-line banner has no room for it
 	end)
 end
 

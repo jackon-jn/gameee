@@ -358,9 +358,7 @@ end
 
 local function makeButton()
 	local screen = Theme.screen("MovementButton", 4)
-	button = Theme.button(screen, "Dash", 14)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Size = UDim2.fromOffset(56, 56)
+	button = Theme.touchButton(screen, "Dash", "Dash")
 	local function place()
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		button.Position = Theme.touchRowPosition(TOUCH_SLOT)

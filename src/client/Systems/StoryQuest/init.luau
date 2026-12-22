@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
@@ -65,30 +64,27 @@ end
 
 local function buildTracker()
 	local screen = Theme.screen("StoryTracker", 5)
-	screen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- under Roblox's own buttons, like the minimap
 	local box = Theme.panel(screen, "Tracker")
-	box.AnchorPoint = Vector2.new(0.5, 0)
-	box.Size = UDim2.fromOffset(250, 62)
-	local function place() -- top-centre (Banners' toast list starts below it), slid right of the minimap on narrow screens
-		local left = screen.AbsoluteSize.X / 2 - box.AbsoluteSize.X / 2
-		box.Position = UDim2.new(0.5, math.max(0, Minimap.rightEdge() + 8 - left), 0, 8)
+	local hint = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
+	local function place() -- top-left; right of the minimap on phones, which keep it on that side
+		local x, width = Minimap.cardSpan(screen.AbsoluteSize.X)
+		box.Position = UDim2.fromOffset(x, Minimap.MARGIN)
+		box.Size = UDim2.fromOffset(width, 34 + math.clamp(hint.TextBounds.Y, 14, 28)) -- one or two lines
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	Minimap.resized:Connect(place)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(250, 90)
-	limit.Parent = box
 	local title = Theme.label(box, "", { size = 17, title = true, color = Theme.GOLD })
 	title.Position = UDim2.fromOffset(10, 4)
-	title.Size = UDim2.new(1, -86, 0, 24)
+	title.TextScaled = true -- a small phone's card is narrow
+	title.Size = UDim2.new(1, -72, 0, 24)
 	local distance =
 		Theme.label(box, "", { size = 14, bold = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Right })
-	distance.Position = UDim2.new(1, -76, 0, 4)
-	distance.Size = UDim2.fromOffset(66, 24)
-	local hint = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
+	distance.Position = UDim2.new(1, -62, 0, 4)
+	distance.Size = UDim2.fromOffset(52, 24)
 	hint.Position = UDim2.fromOffset(10, 28)
 	hint.Size = UDim2.new(1, -20, 0, 30)
+	hint:GetPropertyChangedSignal("TextBounds"):Connect(place)
 	panel, titleLabel, hintLabel, distanceLabel = box, title, hint, distance
 	place()
 end

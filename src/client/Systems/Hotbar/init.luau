@@ -1,6 +1,6 @@
 --!strict
--- The parchment hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
--- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 9,
+-- The parchment hotbar at the bottom centre (the system menu continues its row, CombatHud/Menu), in place of Roblox's Backpack bar (turned off for good here): the
+-- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 6,
 -- click or tap a slot. A tool slot equips or puts away the tool; an item slot asks the server to use one
 -- (Consumables.Use) and, once it confirms (Consumables.Used), every item slot sweeps the shared cooldown.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag". Bag reads the counts and tools through Hotbar.counts,
@@ -14,7 +14,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Icons = require(script.Parent.Parent.Icons)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -28,9 +27,6 @@ local KEYS = {
 	Enum.KeyCode.Four,
 	Enum.KeyCode.Five,
 	Enum.KeyCode.Six,
-	Enum.KeyCode.Seven,
-	Enum.KeyCode.Eight,
-	Enum.KeyCode.Nine,
 }
 
 local player = Players.LocalPlayer
@@ -44,7 +40,6 @@ type View = {
 	button: TextButton,
 	stroke: UIStroke,
 	key: TextLabel,
-	name: TextLabel,
 	count: TextLabel,
 	icon: ImageLabel,
 	sweep: Frame,
@@ -57,6 +52,7 @@ local seen: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any -- ar
 local nextSeen = 0
 local readyAt = 0 -- os.clock() when the shared item cooldown ends
 local row: Frame
+local list: UIListLayout
 local queued = false
 local ORDER = 5
 local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
@@ -69,7 +65,7 @@ end
 
 -- The player's tools, held or stowed, in the order they arrived.
 function Hotbar.tools(): { Tool }
-	local list: { Tool } = {}
+	local tools: { Tool } = {}
 	for _, holder in { player:FindFirstChildOfClass("Backpack"), player.Character } do
 		if holder then
 			for _, child in holder:GetChildren() do
@@ -78,34 +74,21 @@ function Hotbar.tools(): { Tool }
 						nextSeen += 1
 						seen[child] = nextSeen
 					end
-					table.insert(list, child)
+					table.insert(tools, child)
 				end
 			end
 		end
 	end
-	table.sort(list, function(a, b)
+	table.sort(tools, function(a, b)
 		return seen[a] < seen[b]
 	end)
-	return list
+	return tools
 end
 
 local function makeView(i: number): View
-	local button = Instance.new("TextButton")
-	button.Name = `Slot{i}`
-	button.Text = ""
-	button.AutoButtonColor = false
-	button.BackgroundColor3 = Theme.PAPER
-	button.BackgroundTransparency = Theme.PAPER_ALPHA
-	button.BorderSizePixel = 0
+	local button = Theme.slot(row, `Slot{i}`)
 	button.LayoutOrder = i
-	button:SetAttribute("Paper", true)
-	button.Parent = row
-	Theme.corner(button)
 	local stroke = Theme.stroke(button, Theme.WOOD_DARK, 2, 0)
-	local shade = Instance.new("UIGradient")
-	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.PAPER_SHADE)
-	shade.Rotation = 90
-	shade.Parent = button
 
 	local icon = Instance.new("ImageLabel")
 	icon.BackgroundTransparency = 1
@@ -114,19 +97,14 @@ local function makeView(i: number): View
 	icon.Size = UDim2.fromScale(0.62, 0.62)
 	icon.Visible = false
 	icon.Parent = button
-	local name = Theme.label(button, "", { size = 11, alignX = Enum.TextXAlignment.Center })
-	name.TextScaled = true -- long names ("Starlight Phial") shrink instead of breaking mid-word on a phone slot
-	local fit = Instance.new("UITextSizeConstraint")
-	fit.MaxTextSize = 11
-	fit.Parent = name
-	local key = Theme.label(button, tostring(i), { size = 11, bold = true, color = Theme.GOLD })
-	key.Position = UDim2.fromOffset(4, 1)
+	local key = Theme.label(button, tostring(i), { size = 12, bold = true })
+	key.Position = UDim2.fromOffset(6, 3)
 	key.Size = UDim2.fromOffset(12, 13)
 	key.TextWrapped = false
-	local count = Theme.label(button, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Right })
+	local count = Theme.label(button, "", { size = 13, bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 1)
-	count.Position = UDim2.new(1, -4, 1, -1)
-	count.Size = UDim2.new(1, -8, 0, 14)
+	count.Position = UDim2.new(1, -6, 1, -3)
+	count.Size = UDim2.new(1, -10, 0, 14)
 	count.TextWrapped = false
 
 	local sweep = Instance.new("Frame") -- shrinks from full to nothing over the item cooldown
@@ -137,31 +115,39 @@ local function makeView(i: number): View
 	sweep.BackgroundTransparency = 0.45
 	sweep.BorderSizePixel = 0
 	sweep.ZIndex = 3
+	Theme.corner(sweep, 6)
 	sweep.Parent = button
 
 	button.Activated:Connect(function()
 		Hotbar.activate(i)
 	end)
-	return { button = button, stroke = stroke, key = key, name = name, count = count, icon = icon, sweep = sweep }
+	return { button = button, stroke = stroke, key = key, count = count, icon = icon, sweep = sweep }
 end
 
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local size = if touch then CombatUIConfig.touchSlot((row.Parent :: ScreenGui).AbsoluteSize.X) else BAR.slot
-	local position = UDim2.new(0.5, 0, 1, -(if touch then BAR.touchBottom else BAR.bottom))
+	local width = (row.Parent :: ScreenGui).AbsoluteSize.X
+	local size, position
 	if docked then
-		local shown = math.max(1, #entries)
-		size = math.clamp((docked.width - (shown - 1) * BAR.gap) // shown, 28, size)
+		size = math.clamp((docked.width - (BAR.slots - 1) * BAR.gap) // BAR.slots, 28, BAR.slot)
 		position = UDim2.new(0, docked.x, 1, -docked.bottom)
+	elseif touch then
+		size = CombatUIConfig.touchSlot(width)
+		position = UDim2.new(0.5, 0, 1, -BAR.touchBottom)
+	else
+		local place = CombatUIConfig.bottomRow(width)
+		size = BAR.slot * place.scale
+		position = UDim2.new(0.5, place.slots, 1, -BAR.bottom)
+		list.Padding = UDim.new(0, BAR.gap * place.scale)
+	end
+	if docked or touch then
+		list.Padding = UDim.new(0, BAR.gap)
 	end
 	row.Position = position
-	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * BAR.gap, size)
-	local top = if touch then 2 else 13 -- desktop: under the key caption in the top-left corner
+	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * list.Padding.Offset, size)
 	for _, view in views do
 		view.button.Size = UDim2.fromOffset(size, size)
 		view.key.Visible = not touch
-		view.name.Position = UDim2.new(0.06, 0, 0, top)
-		view.name.Size = UDim2.new(0.88, 0, 1, -(top + 15)) -- ends above the count line (14 px at the bottom)
 	end
 end
 
@@ -177,34 +163,25 @@ local function paint()
 		end
 	end
 	local char = player.Character
-	for i = 1, BAR.slots do
+	for i, view in views do
 		local entry = entries[i]
-		local view = views[i]
-		view.button.Visible = entry ~= nil
-		if entry then
-			local tool, item = entry.tool, entry.item
-			local texture = if tool then tool.TextureId else ""
-			local pictured = docked ~= nil and texture == "" -- a docked slot is too small for a name
-			if pictured then
-				Icons.setBag(view.icon, if tool then tool.Name else item :: string)
-				view.icon.ImageColor3 = Theme.WOOD_DARK
-			else
-				view.icon.Image = texture
-				view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
-				view.icon.ImageColor3 = Color3.new(1, 1, 1)
-			end
-			view.icon.Visible = pictured or texture ~= ""
-			view.name.Visible = not view.icon.Visible
-			view.name.Text = if tool then tool.Name elseif item then (Items :: any)[item].name else ""
-			view.count.Text = if item then `x{counts[item]}` else ""
-			local held = tool ~= nil and char ~= nil and tool.Parent == char
-			view.stroke.Color = if held then Theme.GOLD else Theme.WOOD_DARK
-			view.stroke.Thickness = if held then 3 else 2
-			view.sweep.Visible = item ~= nil
+		local tool, item = entry and entry.tool, entry and entry.item
+		view.button.BackgroundTransparency = if entry then 0 else 0.3
+		view.icon.Visible = entry ~= nil
+		view.sweep.Visible = item ~= nil
+		view.count.Text = if item then tostring(counts[item]) else ""
+		local held = tool ~= nil and char ~= nil and tool.Parent == char
+		view.stroke.Color = if held then Theme.GOLD else Theme.WOOD_DARK
+		view.stroke.Thickness = if held then 3 else 2
+		if tool and tool.TextureId ~= "" then
+			view.icon.Image = tool.TextureId
+			view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
+			view.icon.ImageColor3 = Color3.new(1, 1, 1)
+		elseif entry then
+			local name = if tool then tool.Name else item :: string
+			Icons.setBag(view.icon, name)
+			view.icon.ImageColor3 = Icons.TINT[name] or Theme.WOOD_DARK
 		end
-	end
-	if docked then
-		layout() -- the docked size follows the number of slots
 	end
 	changedEvent:Fire()
 end
@@ -245,15 +222,13 @@ function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 	local gui = row.Parent :: ScreenGui
 	gui.DisplayOrder = if place then 22 else ORDER
 	local from = row.AbsolutePosition - gui.AbsolutePosition
-	paint() -- item slots switch between name and icon
 	layout()
 	if GuiService.ReducedMotionEnabled then
 		return
 	end
 	local to = row.Position
 	row.Position = UDim2.fromOffset(from.X + row.Size.X.Offset / 2, from.Y + row.Size.Y.Offset)
-	TweenService:Create(row, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = to })
-		:Play()
+	TweenService:Create(row, Theme.MOTION.settle, { Position = to }):Play()
 end
 
 function Hotbar.counts(): { [string]: number }
@@ -332,7 +307,7 @@ function Hotbar.start()
 	row.AnchorPoint = Vector2.new(0.5, 1)
 	row.BackgroundTransparency = 1
 	row.Parent = screen
-	local list = Instance.new("UIListLayout")
+	list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.SortOrder = Enum.SortOrder.LayoutOrder

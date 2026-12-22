@@ -105,4 +105,32 @@ function Icons.setBag(icon: ImageLabel, name: string)
 	icon.ImageRectOffset = Vector2.new(cell % SHEET_COLUMNS, cell // SHEET_COLUMNS) * SHEET_CELL
 end
 
+-- What each usable item and tool is tinted on paper; one without an entry is drawn in dark wood.
+Icons.TINT = {
+	HealingDraught = Color3.fromRGB(172, 44, 40),
+	SwiftTonic = Color3.fromRGB(34, 110, 134),
+	EmberElixir = Color3.fromRGB(196, 86, 26),
+	StarlightPhial = Color3.fromRGB(94, 72, 156),
+	HerbStew = Color3.fromRGB(76, 112, 48),
+	RoastMeat = Color3.fromRGB(144, 74, 36),
+	GrilledFish = Color3.fromRGB(58, 98, 128),
+	HoneyBread = Color3.fromRGB(176, 116, 32),
+	Fireball = Color3.fromRGB(204, 78, 22),
+	Blink = Color3.fromRGB(96, 66, 160),
+} :: { [string]: Color3 }
+
+-- The HUD's line icons, drawn by tools/ui/make_hud_icons.py: 128 px cells, three to a row.
+local HUD_SHEET = "rbxassetid://99888082395075"
+local HUD_COLUMNS = 3
+local HUD =
+	{ Satchel = 0, Sword = 1, Map = 2, Scroll = 3, Dots = 4, Lantern = 5, Compass = 6, Pin = 7, Dash = 8, Wave = 9 }
+
+function Icons.hud(parent: Instance, name: string, color: Color3): ImageLabel
+	local cell = HUD[name]
+	local icon = Icons.image(parent, HUD_SHEET, color)
+	icon.ImageRectSize = Vector2.new(SHEET_CELL, SHEET_CELL)
+	icon.ImageRectOffset = Vector2.new(cell % HUD_COLUMNS, cell // HUD_COLUMNS) * SHEET_CELL
+	return icon
+end
+
 return Icons

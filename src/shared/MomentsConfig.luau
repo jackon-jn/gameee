@@ -14,9 +14,9 @@ MomentsConfig.BUTTON_HEIGHT = 44 -- px, the phone touch minimum
 MomentsConfig.CARD_WIDTH = 320 -- two buttons side by side
 -- px from the bottom safe edge: above the vitals bar and the forge hint, between the thumbstick and the ability buttons
 -- (the left column holds the minimap and quest line, the right one the touch buttons)
--- the vitals span 82-124 px up on desktop and 130-172 on touch (CombatUIConfig.HOTBAR), so clear them by 8 px
+-- the vitals span 80-122 px up on desktop and 134-176 on touch (CombatUIConfig.HOTBAR), so clear them by 8 px
 MomentsConfig.BOTTOM_OFFSET = 132
-MomentsConfig.TOUCH_BOTTOM_OFFSET = 180
+MomentsConfig.TOUCH_BOTTOM_OFFSET = 184
 MomentsConfig.SHARE_TEXT = "Share"
 MomentsConfig.INVITE_TEXT = "Invite friends"
 MomentsConfig.TITLE_BOSS = "A legend is written"

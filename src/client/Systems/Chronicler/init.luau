@@ -4,8 +4,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -44,8 +46,7 @@ local function build()
 		"",
 		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.64) -- above the bottom-centre hint boxes
+	label.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
 	label.Size = UDim2.fromScale(0.9, 0.16)
 	label.TextScaled = true
 	label.TextStrokeColor3 = Theme.INK
@@ -88,10 +89,24 @@ local function build()
 	strip, stripLabel, stripEdge = group, text, edge
 end
 
+-- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
+local function setHintHidden(hidden: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local hint = gui and gui:FindFirstChild("ForgeHint")
+	if hint and hint:IsA("ScreenGui") then
+		hint.Enabled = not hidden
+	end
+end
+
 local function showProse(text: string)
 	local label = prose :: TextLabel
-	-- centred, and as narrow on both sides as the skill cluster is on the right (the cap keeps it at most 640 wide)
-	label.Size = UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
+	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
+	label.Size = if touch
+		then UDim2.fromScale(0.4, 0.16)
+		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
+	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
@@ -106,6 +121,7 @@ local function showProse(text: string)
 	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	setHintHidden(false)
 end
 
 local function showFable(text: string)

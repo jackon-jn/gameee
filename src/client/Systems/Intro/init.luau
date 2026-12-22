@@ -10,6 +10,7 @@ local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
+local CombatHud = require(script.Parent.CombatHud)
 local TomeMenu = require(script.TomeMenu)
 
 local Intro = {}
@@ -79,12 +80,21 @@ local function showHint()
 	local screen = Theme.screen("ForgeHint", 10)
 	local panel = Theme.panel(screen, "Hint")
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	-- above the hotbar and the CombatHud vitals on it (Vitals.layout; the vitals are 42 px tall)
-	local bar = CombatUIConfig.HOTBAR
-	local above = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap + 42 + bar.gap
-	panel.Position = UDim2.new(0.5, 0, 1, -above)
-	panel.Size = UDim2.fromOffset(420, 32)
+	local function place()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local up = CombatUIConfig.stackTop(touch)
+		if not touch and screen.AbsoluteSize.X / 2 - 210 < CombatHud.reach() then
+			up += CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap -- a narrow window: over the lifted skills
+		end
+		panel.Position = UDim2.new(0.5, 0, 1, -up)
+		panel.Size = if touch then UDim2.fromOffset(264, 44) else UDim2.fromOffset(420, 32) -- two lines beside the minimap
+	end
+	place()
+	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
+	screen.Destroying:Once(function()
+		placing:Disconnect()
+	end)
 	local text = Theme.label(
 		panel,
 		"Find the Forge to the west, then take the north-east gate",
