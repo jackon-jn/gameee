@@ -127,11 +127,17 @@ local HUD_COLUMNS = 3
 local HUD =
 	{ Satchel = 0, Sword = 1, Map = 2, Scroll = 3, Dots = 4, Lantern = 5, Compass = 6, Pin = 7, Dash = 8, Wave = 9 }
 
-function Icons.hud(parent: Instance, name: string, color: Color3): ImageLabel
+-- Points an ImageLabel at one HUD icon.
+function Icons.setHud(icon: ImageLabel, name: string)
 	local cell = HUD[name]
-	local icon = Icons.image(parent, HUD_SHEET, color)
+	icon.Image = HUD_SHEET
 	icon.ImageRectSize = Vector2.new(SHEET_CELL, SHEET_CELL)
 	icon.ImageRectOffset = Vector2.new(cell % HUD_COLUMNS, cell // HUD_COLUMNS) * SHEET_CELL
+end
+
+function Icons.hud(parent: Instance, name: string, color: Color3): ImageLabel
+	local icon = Icons.image(parent, HUD_SHEET, color)
+	Icons.setHud(icon, name)
 	return icon
 end
 

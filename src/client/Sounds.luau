@@ -17,6 +17,7 @@ Sounds.IDS = {
 	StarFall = "rbxassetid://9125647212", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 2.94 s
 	StarImpact = "rbxassetid://73497918690760", -- subscuwu "BF_V3_Meteor_Ground_Impact_01", 1.06 s
 	ShardTake = "rbxassetid://97831431233822", -- CringeMustache "Crystal bell chime", 1.15 s
+	LanternLight = "rbxassetid://71757268954484", -- Alika0946 "match strike/ignite", 2 s
 	Shutter = "rbxassetid://17208312548", -- Roblox "Roblox GUI - Camera Shutter", 0.53 s
 	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
 	Boing = "rbxassetid://99337878090586", -- Iampopo1701 "W18_Bounce_Spring_01", 0.44 s

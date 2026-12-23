@@ -17,6 +17,7 @@ local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
+local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local Fishing = require(script.Parent.Fishing)
@@ -217,16 +218,23 @@ local function hint(entry: InventoryConfig.Entry): string
 	if not verb then
 		return ""
 	end
-	return (if isTouch() then "Tap again to " elseif isGamepad() then "Press A to " else "Click to ") .. verb
+	return if isTouch()
+		then `Tap again to {verb}, or tap a slot to keep it there`
+		elseif isGamepad() then `Press A to {verb}`
+		else `Click to {verb}, or 1-6 to keep it in that slot`
 end
 
 local function hideCard()
 	shownId = nil
+	Hotbar.pick(nil)
 	view.card.Visible = false
 end
 
 local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	shownId = entry.id
+	local tool = toolOf[entry.id]
+	local quick = if tool then QuickSlots.TOOL .. tool.Name else entry.id
+	Hotbar.pick(if QuickSlots.valid(1, quick) then quick else nil)
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[entry.id]
@@ -243,7 +251,6 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 			table.insert(lines, `Sells for {item.sell} gold`)
 		end
 	else
-		local tool = toolOf[entry.id]
 		local damage = tool and damageText(tool)
 		if damage then
 			table.insert(lines, `{damage} damage a hit`)
