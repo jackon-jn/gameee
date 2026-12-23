@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Fireball.Config)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 
 local ABILITY = "EmberBolt" -- cooldown and rate-limit key
 local TARGET_TAG = "FireballTarget" -- test dummies; every Humanoid that is not the caster can be hit anyway
@@ -213,7 +214,7 @@ type Cast = { burned: { [Humanoid]: boolean }, hit: { [Model]: boolean }, origin
 
 local function strike(cast: Cast, target: Target, scale: number, push: number, from: Vector3)
 	cast.hit[target.model] = true
-	target.humanoid:TakeDamage(Config.damage(scale))
+	target.humanoid:TakeDamage(Config.damage(scale) * Limbs.weaponMultiplier(cast.caster))
 	shove(target, from, push)
 	if not cast.burned[target.humanoid] then
 		cast.burned[target.humanoid] = true

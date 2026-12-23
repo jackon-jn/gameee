@@ -22,7 +22,7 @@ local HudFade = require(script.Parent.HudFade)
 local DISTANCE = 1.6 -- studs from the eye to the sheet
 local FILL_X, FILL_Y = 0.84, 0.74 -- most of the free screen (below Roblox's top bar) the sheet may cover
 local FILL_X_SMALL, FILL_Y_SMALL, SMALL = 0.88, 0.82, 500 -- on a free screen under SMALL px high (phones) it takes more
-local BOTTOM_GAP = 0.05 -- of the free height, left under the sheet; the rest of the room is above it
+local BOTTOM_GAP, BOTTOM_GAP_SMALL = 0.13, 0.09 -- of the free height, left under the sheet: it sits in the middle
 local LIFT_IN, LIFT_OUT = 0.35, 0.22 -- s to raise the sheet and to lower it
 local LIFT_OUT_ROLLED = 0.5 -- s to lower a sheet that rolls up on the way
 local UNROLL, ROLL = 0.5, 0.3 -- s to flatten the paper and to roll it up
@@ -147,10 +147,11 @@ local function measure(camera: Camera, aspect: number?, maxCanvas: Vector2?): (V
 	local free = Vector2.new(viewport.X, math.max(viewport.Y - top, 1))
 	local small = free.Y < SMALL
 	local most = free * Vector2.new(if small then FILL_X_SMALL else FILL_X, if small then FILL_Y_SMALL else FILL_Y)
+	local gap = if small then BOTTOM_GAP_SMALL else BOTTOM_GAP
 	local ratio = aspect or most.X / most.Y
 	local height = math.min(most.Y, most.X / ratio)
 	local studsPerPixel = 2 * DISTANCE * math.tan(math.rad(camera.FieldOfView) / 2) / viewport.Y
-	local centreY = (viewport.Y / 2 - (viewport.Y - BOTTOM_GAP * free.Y - height / 2)) * studsPerPixel
+	local centreY = (viewport.Y / 2 - (viewport.Y - gap * free.Y - height / 2)) * studsPerPixel
 	local fit = if maxCanvas then math.min(1, maxCanvas.X / (height * ratio), maxCanvas.Y / height) else 1
 	local canvas = Vector2.new(math.round(height * ratio * fit), math.round(height * fit))
 	return canvas, height * ratio * studsPerPixel, height * studsPerPixel, centreY
