@@ -20,6 +20,9 @@ local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
+local RIBBON_PLACE = UDim2.fromScale(0.5, 0.37) -- below the chapter ribbon while it shows
+local RIBBON_TOP = 62 -- px, on a phone: under the Bag and Settings buttons
+local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 local CHIP_TALL, CHIP_SLIM = 42, 26 -- px: two lines, or one on a phone
@@ -29,15 +32,28 @@ local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
 local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
+local chapterGroup: CanvasGroup? = nil
+local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the banner is built
 
 local function onPhone(): boolean
 	return chipTop == nil -- only a phone has no map above the time banner (Minimap)
 end
 
+local function toastPlace(): UDim2
+	if onPhone() then
+		return PHONE_PLACE
+	elseif chapterGroup and chapterGroup.Visible then
+		return RIBBON_PLACE
+	elseif stripFoot and gui then
+		return UDim2.new(0.5, 0, 0, math.max(TOAST_PLACE.Y.Offset, stripFoot - gui.AbsolutePosition.Y + STRIP_GAP))
+	end
+	return TOAST_PLACE
+end
+
 local function placeToasts()
 	if stack then
-		stack.Position = if onPhone() then PHONE_PLACE else TOAST_PLACE
+		TweenService:Create(stack, TweenInfo.new(FADE), { Position = toastPlace() }):Play()
 		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 		limit.MaxSize = Vector2.new(if onPhone() then PHONE_WIDTH else 460, math.huge)
 	end
@@ -62,8 +78,15 @@ local function ensureGui(): (ScreenGui, Frame)
 	limit.Parent = list
 	list.Parent = screen
 	gui, stack = screen, list
+	list.Position = toastPlace()
 	placeToasts()
 	return screen, list
+end
+
+-- The Chronicler's strip shares the top centre: toasts stand under its foot until this is called with nil.
+function Banners.makeRoom(foot: number?)
+	stripFoot = foot
+	placeToasts()
 end
 
 local function dismiss(slot: Frame)
@@ -162,10 +185,13 @@ end
 
 -- A chapter banner: a parchment ribbon across the upper third (same look as the zone banner), one at a time.
 local chapterGui: ScreenGui? = nil
-local chapterGroup: CanvasGroup? = nil
 local chapterHead: TextLabel? = nil
 local chapterBody: TextLabel? = nil
 local chapterTicket = 0
+
+function Banners.chapterShows(): boolean
+	return chapterGroup ~= nil and chapterGroup.Visible
+end
 
 function Banners.chapter(title: string, subtitle: string)
 	if not chapterGui or not chapterGroup or not chapterHead or not chapterBody then
@@ -213,13 +239,21 @@ function Banners.chapter(title: string, subtitle: string)
 	local group, head, body = chapterGroup :: CanvasGroup, chapterHead :: TextLabel, chapterBody :: TextLabel
 	chapterTicket += 1
 	local ticket = chapterTicket
+	while stripFoot do -- the Chronicler's strip stands in the same place: one after the other
+		task.wait(0.25)
+	end
+	if ticket ~= chapterTicket then
+		return
+	end
 	head.Text = title
 	body.Text = subtitle
-	group.Visible = true
-	local _, toasts = ensureGui()
-	if not onPhone() then
-		toasts.Position = UDim2.fromScale(0.5, 0.37) -- below the ribbon while it shows
+	if onPhone() then
+		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
+		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
+		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
 	end
+	group.Visible = true
+	placeToasts()
 	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
 	task.delay(3.6, function()
 		if ticket ~= chapterTicket then
@@ -229,6 +263,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
+				Players.LocalPlayer:SetAttribute("CardsAside", nil)
 				placeToasts()
 			end
 		end)
@@ -447,12 +482,8 @@ function Banners.start()
 				minutes,
 				weatherName(currentWeather())
 			)
-			if wasNight ~= nil and wasNight ~= isNight and not quiet() then
-				if isNight then
-					announceNight()
-				else
-					Banners.toast("Day breaks", nil, Theme.PARCHMENT)
-				end
+			if wasNight == false and isNight and not quiet() then -- TimeHints says the dawn line
+				announceNight()
 			end
 			wasNight = isNight
 		end
