@@ -12,6 +12,7 @@ local CloudAtmosphereController = require(script.Parent.CloudAtmosphereControlle
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -516,12 +517,16 @@ function Ambience.start()
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
+		local sunShift = LightingPresetConfig.sunShift(clockTime)
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
 			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * tier.weather
 			fxEmitter.Enabled = w > 0.05
+			if kingdom.mood.sunShift then
+				sunShift = sunShift:Lerp(kingdom.mood.sunShift, w)
+			end
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
 			end
@@ -560,6 +565,7 @@ function Ambience.start()
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
 		Lighting.Brightness = look.brightness
+		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet))
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
@@ -588,6 +594,7 @@ function Ambience.start()
 			Lighting.Ambient = STUDY_AMBIENT
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6
+			Lighting.ColorShift_Top = Color3.new()
 			Lighting.ExposureCompensation = 0
 			-- the outdoor grade turns the leather and wood flat red
 			colorGrade.TintColor = Color3.new(1, 1, 1)

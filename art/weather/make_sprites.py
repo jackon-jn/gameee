@@ -61,6 +61,17 @@ def mist() -> np.ndarray:
     return edge * edge * (3 - 2 * edge) * (0.35 + 0.65 * noise)
 
 
+def fogbank() -> np.ndarray:
+    """A fog band for beams: tiles left to right, soft at the top and bottom edge."""
+    fx = np.fft.fftfreq(SIZE)[None, :] * SIZE
+    fy = np.fft.fftfreq(SIZE)[:, None] * SIZE
+    power = 1 / np.maximum(1, np.hypot(fx, fy * 0.6)) ** 1.9
+    noise = np.fft.ifft2(np.fft.fft2(rng.standard_normal((SIZE, SIZE))) * power).real
+    noise = (noise - noise.min()) / (noise.max() - noise.min())
+    height = np.linspace(-1, 1, SIZE)[:, None]
+    return (np.cos(height * np.pi / 2) ** 1.5) * (0.25 + 0.75 * noise)
+
+
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
-for sprite in (rain, snow, splash, mist):
+for sprite in (rain, snow, splash, mist, fogbank):
     save(sprite(), out / f"weather_{sprite.__name__}.png")
