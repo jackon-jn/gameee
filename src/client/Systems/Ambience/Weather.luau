@@ -4,7 +4,6 @@
 -- Under a roof the box moves in front of the camera, so rain falls outside the window and not in the room.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
@@ -184,7 +183,7 @@ local function splash(camera: Camera)
 		+ camera.CFrame.LookVector * Vector3.new(18, 0, 18)
 		+ Vector3.new((math.random() - 0.5) * 2 * SPLASH_SPREAD, 20, (math.random() - 0.5) * 2 * SPLASH_SPREAD)
 	local hit = workspace:Raycast(from, Vector3.new(0, -90, 0), rayParams)
-	if not hit or hit.Normal.Y < 0.3 then
+	if not hit or hit.Normal.Y < 0.3 or not openSky(hit.Position + Vector3.yAxis) then
 		return
 	end
 	splashIndex = splashIndex % SPLASH_POOL + 1
@@ -201,8 +200,8 @@ local function setRate(emitter: ParticleEmitter, rate: number)
 end
 
 -- Ten times a second. rain, storm: eased weather weights already cut to 0 where no weather reaches; snow: 0 rain .. 1
--- snow; tierScale: VisualDirection.TIERS[].weather.
-function Weather.step(dt: number, camera: Camera, rain: number, storm: number, snow: number, tierScale: number)
+-- snow; particleScale: WeatherConfig.particleScale.
+function Weather.step(dt: number, camera: Camera, rain: number, storm: number, snow: number, particleScale: number)
 	local wet = rain + storm
 	heard.rain = WeatherConfig.rainSound(rain, storm, snow, shelter)
 	heard.wind, heard.pitch = WeatherConfig.windSound(rain, storm, snow, shelter)
@@ -220,9 +219,7 @@ function Weather.step(dt: number, camera: Camera, rain: number, storm: number, s
 	end
 	shelter += math.clamp((if sheltered then 1 else 0) - shelter, -dt * 3, dt * 3)
 
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local scale = if touch then math.min(tierScale, WeatherConfig.TOUCH_SCALE) else tierScale
-	local rates = WeatherConfig.rates(rain, storm, snow, scale * (1 - shelter))
+	local rates = WeatherConfig.rates(rain, storm, snow, particleScale * (1 - shelter))
 	lean = WeatherConfig.lean(rain, storm, snow)
 	setRate(drops, rates.drops)
 	setRate(flakes, rates.flakes)
@@ -235,7 +232,7 @@ function Weather.step(dt: number, camera: Camera, rain: number, storm: number, s
 		splashDebt = 0
 		return
 	end
-	splashDebt += rates.splashes * dt
+	splashDebt = math.min(splashDebt + rates.splashes * dt, SPLASH_POOL) -- a long frame never pays back in raycasts
 	while splashDebt >= 1 do
 		splashDebt -= 1
 		splash(camera)

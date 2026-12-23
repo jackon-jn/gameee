@@ -92,4 +92,9 @@ function WeatherConfig.windSound(rain: number, storm: number, snow: number, shel
 	return (1 + 1.5 * force) * (1 - 0.5 * shelter * force), 1 + 0.18 * force
 end
 
+-- The share of full particle rates this device runs, for the weather and the realms' own particles alike.
+function WeatherConfig.particleScale(tierScale: number, touch: boolean): number
+	return if touch then math.min(tierScale, WeatherConfig.TOUCH_SCALE) else tierScale
+end
+
 return WeatherConfig

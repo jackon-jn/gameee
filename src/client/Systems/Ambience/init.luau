@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
@@ -518,11 +519,13 @@ function Ambience.start()
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
 		local sunShift = LightingPresetConfig.sunShift(clockTime)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local particleScale = WeatherConfig.particleScale(tier.weather, touch)
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * tier.weather
+			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * particleScale
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.sunShift then
 				sunShift = sunShift:Lerp(kingdom.mood.sunShift, w)
@@ -565,7 +568,7 @@ function Ambience.start()
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
 		Lighting.Brightness = look.brightness
-		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet))
+		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground))
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
@@ -603,7 +606,7 @@ function Ambience.start()
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local reach = if indoors then 0 else open
-		Weather.step(dt, camera, weights.Rain * reach, weights.Storm * reach, snow, tier.weather)
+		Weather.step(dt, camera, weights.Rain * reach, weights.Storm * reach, snow, particleScale)
 		-- this client's wind only: terrain grass, clouds, leaves (Breeze) and WindSway all read GlobalWind
 		local gust = WeatherConfig.gust(weights.Rain * reach, weights.Storm * reach, os.clock())
 		if math.abs(gust - wind) > 0.03 then
