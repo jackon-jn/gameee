@@ -11,12 +11,14 @@ local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
 local Omen = require(script.Parent.Omen)
+local PartBreaks = require(script.Parent.PartBreaks)
 
 type Entry = { id: string, home: Vector2, roam: number }
 
@@ -69,14 +71,14 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(spec: Bosses.Mini, position: Vector3)
+local function pay(spec: Bosses.Mini, model: Model, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
-			Limbs.bossFelled(player, "Warden")
+			Limbs.bossFelled(player, "Warden", model)
 		end
 	end
 end
@@ -87,15 +89,16 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	BossModel.setTransparency(model, 0.35) -- flash of the windup
 	task.wait(spec.swipeWindup)
 	BossModel.setTransparency(model, 0)
-	if humanoid.Health <= 0 then
-		return
+	if humanoid.Health <= 0 or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
+		return -- dead, or a limb broke during the windup: the swipe is lost
 	end
+	local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 	for _, player in Players:GetPlayers() do
 		local theirs = rootOf(player)
 		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-			victim:TakeDamage(spec.swipeDamage)
-			Limbs.hit(player, spec.swipeDamage, "Swipe", origin)
+			victim:TakeDamage(damage)
+			Limbs.hit(player, damage, "Swipe", origin)
 		end
 	end
 end
@@ -152,6 +155,10 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 				task.wait(spec.emergeTime) -- rising; it neither moves nor strikes meanwhile
 			end
 		else
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0) * PartBreaks.posture(model)
+			if PartBreaks.sinceBreak(model) < BreakRules.STUN_TIME then
+				continue
+			end
 			local target, dist = nearest(pos, spec.giveUpRange)
 			if target and not Bosses.beyondLeash(home, target.Position, entry.roam) then
 				lastSeen = clock
@@ -178,13 +185,18 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
-				local nx, nz = pos.X + dir.X * spec.speed * dt, pos.Z + dir.Z * spec.speed * dt
-				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz) * CFrame.Angles(0, heading, 0)
+				local step = spec.speed * BreakRules.speedScale(BreakRules.count(model, "Leg")) * dt
+				local nx, nz = pos.X + dir.X * step, pos.Z + dir.Z * step
+				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz)
+					* CFrame.Angles(0, heading, 0)
+					* PartBreaks.posture(model)
 			elseif goal == home then
 				-- home again and nobody about: sink and sleep
 				awake = false
 				model:SetAttribute("Awake", false)
 				humanoid.Health = humanoid.MaxHealth
+				PartBreaks.reset(model)
+				root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0)
 				BossModel.setTransparency(model, LURK_SINK)
 			end
 			if target and goal ~= home and dist <= spec.swipeRange and clock - lastSwipe >= spec.swipeCooldown then
@@ -195,7 +207,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(spec, root.Position)
+	pay(spec, model, root.Position)
 	model:Destroy()
 	return true
 end
