@@ -1,12 +1,17 @@
 --!strict
--- Sea chests on the Southern Sea islands and the chests of the two realms (Realms.CHESTS): each SeaChest model's
--- prompt pays its gold once per player, saved under "SeaTreasure"; the Player attribute SeaChests lists the opened ids (docs/MVP-SPEC.md "Sea chests").
+-- Sea chests on the Southern Sea islands, the chests of the two realms (Realms.CHESTS) and the wild-site chests
+-- (WorldEventConfig.chestId): each SeaChest model's prompt pays once per player, saved under "SeaTreasure"; the Player
+-- attribute SeaChests lists the opened ids (docs/MVP-SPEC.md "Sea chests"). A sea or realm chest pays its gold; a
+-- wild-site chest leaves a personal drop (Loot) of its gold and one LOOT roll, kept until there is room for it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
+local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Inventory = require(script.Parent.Inventory)
+local Loot = require(script.Parent.Loot)
 local PlayerData = require(script.Parent.PlayerData)
 
 PlayerData.register("SeaTreasure", { opened = {} })
@@ -17,6 +22,14 @@ for _, chest in SeaLayout.CHESTS do
 end
 for _, chest in Realms.CHESTS do
 	GOLD[chest.id] = chest.gold
+end
+local WILD: { [string]: boolean } = {} -- chest ids that pay through Loot
+for _, site in WorldLayout.WILD_SITES do
+	if not site.beacon then
+		local id = WorldEventConfig.chestId(site.id)
+		GOLD[id] = WorldEventConfig.chestGold(site.tier)
+		WILD[id] = true
+	end
 end
 
 local function publish(player: Player, opened: { [string]: boolean })
@@ -29,8 +42,9 @@ local function publish(player: Player, opened: { [string]: boolean })
 end
 
 local function onTriggered(model: Model, player: Player)
-	local chestId = model:GetAttribute("ChestId")
-	local gold = if type(chestId) == "string" then GOLD[chestId] else nil
+	local raw = model:GetAttribute("ChestId")
+	local chestId = if type(raw) == "string" then raw else ""
+	local gold = GOLD[chestId]
 	local data = PlayerData.get(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -42,10 +56,20 @@ local function onTriggered(model: Model, player: Player)
 		return
 	end
 	local opened = data.SeaTreasure.opened
-	if opened[chestId] or not Inventory.addGold(player, gold) then
+	if opened[chestId] then
 		return
 	end
-	opened[chestId] = true
+	if WILD[chestId] then
+		opened[chestId] = true
+		Loot.drop(player, model:GetPivot().Position + Vector3.new(0, 1, 0), {
+			gold = gold,
+			items = { [WorldEventConfig.roll(math.random())] = 1 },
+		})
+	elseif Inventory.addGold(player, gold) then
+		opened[chestId] = true
+	else
+		return
+	end
 	publish(player, opened)
 end
 
