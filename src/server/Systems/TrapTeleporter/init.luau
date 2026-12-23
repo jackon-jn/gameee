@@ -9,10 +9,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local Net = require(ReplicatedStorage.Shared.Net)
 
 local RULES = Bosses.TRAP
 local LIFT = 3 -- studs the landing point is raised so the character settles onto the floor
 local FLASH_SIZE = 14
+
+-- The chest's Pocket attribute is an id, not a name: the notice needs the name (only two pockets exist).
+local POCKET_NAMES: { [string]: string } = { AmethystHollow = "the Amethyst Hollow", CrimsonMire = "the Crimson Mire" }
 
 local lastUse: { [Player]: number } = {}
 
@@ -33,7 +37,7 @@ local function flash(position: Vector3)
 	Debris:AddItem(ball, RULES.flash + 0.1)
 end
 
-local function teleport(player: Player, source: BasePart, dest: Vector3)
+local function teleport(player: Player, source: BasePart, dest: Vector3, fellInto: string?)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -65,7 +69,29 @@ local function teleport(player: Player, source: BasePart, dest: Vector3)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.Anchored = false
 		flash(dest)
+		if fellInto then
+			Net.fire("Chronicle.Line", player, "trapFell", fellInto)
+		end
 	end
+end
+
+-- A faint dark-red wisp rising from a trap chest: the danger cue.
+local function addWisp(target: BasePart)
+	local wisp = Instance.new("ParticleEmitter")
+	wisp.Name = "DangerWisp"
+	wisp.Color = ColorSequence.new(Color3.fromRGB(120, 12, 16))
+	wisp.Rate = 3
+	wisp.Lifetime = NumberRange.new(2, 3)
+	wisp.Size = NumberSequence.new(0.6, 1.4)
+	wisp.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.5),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	wisp.LightEmission = 0
+	wisp.Speed = NumberRange.new(0.8, 1.5)
+	wisp.EmissionDirection = Enum.NormalId.Top
+	wisp.Parent = target
 end
 
 local function wire(part: Instance, action: string)
@@ -82,8 +108,14 @@ local function wire(part: Instance, action: string)
 	prompt.MaxActivationDistance = RULES.useRange - 2
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = target
+	local fellInto: string? = nil
+	if action == "Open" then
+		addWisp(target)
+		local pocket = part:GetAttribute("Pocket")
+		fellInto = (type(pocket) == "string" and POCKET_NAMES[pocket]) or "a hidden hollow"
+	end
 	prompt.Triggered:Connect(function(player)
-		teleport(player, target, dest)
+		teleport(player, target, dest, fellInto)
 	end)
 end
 
