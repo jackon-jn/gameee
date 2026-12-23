@@ -65,7 +65,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
 - A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
-- Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
+- Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
 ## Forge (v2, 2026-12-18): strike or stop
 
@@ -589,7 +589,7 @@ Display shell only: it binds no ability keys.
 - Hook API for Combat (omivie): `CombatHud.setSlot(slotId, { name, icon?, locked? })`, `CombatHud.setCooldown(slotId, seconds)`, `CombatHud.setUltCharge(0..1)`, `CombatHud.quickItem` (a signal fired by a Z tap). `setSlot` and `setUltCharge` called before `CombatHud.start` are kept and applied when the HUD is built; `setCooldown` before it is dropped. A new `setCooldown` (or 0) cancels the running sweep. `CombatHud.reach()` gives how far the cluster reaches in from the right edge, in pixels.
 - Bottom-centre: a smooth health bar (Humanoid) whose lost part drains behind it after a short delay, a thin stamina bar directly under it (attributes above), and Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook), on top of the parchment hotbar (below).
 - System menu (`CombatHud/Menu`): five dark wood icon buttons with their key in the corner, on the hotbar's row after a thin gold divider: Bag (B; I works too), Character (P, for now the Bag's character view), World Map (M), Memory Book (T), Settings (Tab). On the player's own island B is the build key instead. Touch: Bag and Settings only, in a small row at the top (Map and Book are in the touch row). The island build bar hides the desktop row (`Menu.setCovered`).
-- Top-left, below Roblox's own buttons: the story tracker, a slim parchment card with the step, the distance to the target in metres (studs x 0.28) and one line of help; the Objective card under it. Banners toasts are parchment cards at the top centre.
+- Top-left, below Roblox's own buttons: the story tracker, a slim parchment card with the step, the distance to the target in metres (studs x 0.28) and one line of help; the Objective card under it. Banners toasts are parchment cards at the top centre; while the Chronicler's Fable strip shows, they stand under it (`Banners.makeRoom`), and the chapter ribbon and the strip wait for each other. Dawn has only the strip. On a phone both stand under the top buttons and the quest cards step aside (`CardsAside`); the strip is also clear of the minimap.
 - Top-right (touch: top-left): the round minimap, the region name (from `Zone`) under it, then the time and weather as a slim parchment banner. It takes its touch scale in a window under 700 px tall. Hold Z still zooms 2.5 x; zoom starts after 0.15 s so a tap is the quick item. The minimap shows `NPC_Anchor` roles and revealed `VistaLandmark`s.
 - Bottom-left: the chat window (TextChatService `ChatWindowConfiguration` bottom-left, background 0.6 transparent). There is no key-hint line: the keys are listed in Settings (`Controls.KEYBOARD`, `Controls.GAMEPAD`).
 
@@ -974,7 +974,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - A contributor is a player with `MIN_PRESENCE` seconds, or with credited damage of at least `MIN_DAMAGE_SHARE` of the boss's health. When the boss falls sooner than twice `MIN_PRESENCE` after standing, half the fight's length is enough (at least 5 s).
   - Its health follows the players in the arena now (seen there in the last 5 s): each one after the first adds `SCALE_PER` of the base health, up to `SCALE_CAP`, and it drops again when they leave, always keeping the share of health left.
 - **Reward.**
-  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet.
+  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet. On top, `Limbs.bossFelled(player, "Warden", model)` gives each contributor a warden's first aid (`Limbs.DROPS`), Iron gear from the limbs broken on the boss and the comeback card.
   - `share` is their credited damage against the top contributor's. While Combat credits no damage, every contributor gets the floor (`FLOOR` of `GOLD`), raised by the site's tier.
 - **Contract for Combat (owner omivie).** Combat calls `WorldEvent.credit(player, damage)` for damage it deals to a model whose `WorldEvent` attribute is true.
 - **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
@@ -1104,7 +1104,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### Rules
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1121,7 +1121,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### First aid
 
 - Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
-- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
 
 ### Helping
 
