@@ -129,21 +129,6 @@ local function punch(fx: Fx, power: number)
 	Feel.shakeAlong(-UP, felt)
 end
 
--- The caster's camera goes to `eye`, looks at `focus`, and comes back to where it was. Short, and only for the caster.
-local function shot(fx: Fx, eye: Vector3, focus: Vector3, fov: number, seconds: number)
-	local camera = workspace.CurrentCamera
-	if not fx.mine or camera == nil then
-		return
-	end
-	local from, ahead = camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 20
-	Feel.shot(fx.caster, {
-		{ t = 0, eye = from, focus = ahead, fov = camera.FieldOfView },
-		{ t = seconds * 0.35, eye = eye, focus = focus, fov = fov },
-		{ t = seconds * 0.75, eye = eye, focus = focus, fov = fov + 4 },
-		{ t = seconds, eye = from, focus = ahead, fov = camera.FieldOfView },
-	}, seconds)
-end
-
 -- A ring of flame petals that opens one after another, each with its black twin.
 local function petals(fx: Fx, centre: Vector3, radius: number, amount: number, tall: number)
 	local turn = math.random() * 6
@@ -1210,14 +1195,6 @@ Fire["White Heat"] = {
 	ignite = function(fx)
 		blast(fx, 0.8)
 		inferno(fx, Paint.ground(fx.at), 9, 32, 0.6)
-		local pivot = fx.caster:GetPivot()
-		shot(
-			fx,
-			pivot.Position + pivot.LookVector * 11 + pivot.RightVector * 4 - UP,
-			pivot.Position + UP * 1.5,
-			66,
-			0.7
-		)
 		dusk(fx, 1)
 		fx:tint(GOLD, 0.18)
 		fx:impact()

@@ -26,7 +26,6 @@ local DUST = Color3.fromRGB(150, 135, 115)
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local ARC = 0.5523 -- how far a quarter circle's control points lie, as a share of its radius
-local OWN_TAIL = 6 -- studs of fire a falling player sees behind their own body
 local OPEN, CLOSE = 0.4, 0.35 -- seconds the ring takes to open and to fall shut
 local SKY = Casting.SKY -- studs up to the ring
 local WIDE = 1.5 -- the ring in the sky against its circle on the ground
@@ -151,15 +150,6 @@ function Skyfire.flare(fx: Fx)
 	Kit.burst(Sun.SPARKS, Kit.facing(from, UP), YELLOW, 0.8, 12)
 	Forge.ring(CFrame.new(from), 1, 10, 0.25)
 	Kit.play("fireball_launch", from, { volume = 0.5, pitch = 1.15 })
-	local root, eye = fx.caster.PrimaryPart, workspace.CurrentCamera.CFrame
-	if fx.mine and root then -- a glance up after the flare: that is where the ring opens
-		local low = eye.Position - eye.LookVector * Vector3.new(2.5, 0, 2.5) -- never lower: that is inside a step
-		Feel.shot(fx.caster, {
-			{ t = 0, eye = eye.Position, focus = eye.Position + eye.LookVector * 30, fov = 70 },
-			{ t = 0.2, eye = low, focus = root.Position:Lerp(to, 0.5), fov = 84 },
-			{ t = 0.8, eye = low, focus = root.Position:Lerp(to, 0.8), fov = 82 },
-		}, 0.95)
-	end
 	local was = from
 	fx:each(0.5, function(k)
 		local at = from:Lerp(to, k) + UP * math.sin(k * math.pi) * 10
@@ -292,17 +282,6 @@ function Skyfire.fall(fx: Fx)
 	shadow(fx, ground, fx.radius, fx.time)
 	local comet: Comet? = nil
 	Kit.play("whoosh_heavy", from, { volume = 0.8, pitch = 0.55 })
-	if fx.mine then -- the caster looks up, sees the ball leave the sky and follows it down
-		local eye = workspace.CurrentCamera.CFrame
-		local low = eye.Position - eye.LookVector * Vector3.new(3, 0, 3)
-		Feel.shot(fx.caster, {
-			{ t = 0, eye = eye.Position, focus = eye.Position + eye.LookVector * 30, fov = 70 },
-			{ t = wait, eye = low, focus = ground:Lerp(from, 0.75), fov = 86 },
-			{ t = wait + (fx.time - wait) * 0.55, eye = low, focus = ground:Lerp(from, 0.5), fov = 86 },
-			{ t = fx.time, eye = low, focus = ground + UP * size * 0.6, fov = 80 },
-			{ t = fx.time + 0.35, eye = eye.Position, focus = eye.Position + eye.LookVector * 30, fov = 70 },
-		}, fx.time + 0.35)
-	end
 	fx:each(fx.time, function(k, _, age)
 		placeHoop(brand, ground + UP * 0.3, fx.radius, 0.8 + 0.8 * k, 0.15 + 0.15 * math.sin(age * 24), age)
 		if age < wait then
@@ -396,7 +375,38 @@ function Skyfire.stamp(fx: Fx)
 	Kit.play("fireball_launch", at, { volume = 0.7, pitch = 0.8 })
 end
 
--- A jet of fire behind the body all the way. Lit, a burning ball with the diver in it.
+-- What the diver sees: once lit, a ring of fire streams past the edges of the view, as wide as the view, never in the middle.
+local function ownDive(fx: Fx, me: { lit: boolean })
+	local rings: { Hoop } = {}
+	fx:each(Casting.RISE + Casting.HOVER + 2.5, function(_, _, age)
+		if divers[fx.caster] ~= me or fx.caster:GetAttribute("Diving") == nil and age > 1 then
+			return true
+		end
+		if me.lit then
+			if #rings == 0 then
+				rings = { newHoop(Kit.T.flameStrip, ORANGE, 0.6, 1, 5), newHoop(Kit.T.flameStrip, EMBER, 0.5, 1, 7) }
+				Kit.play("whoosh_heavy", fx.caster.PrimaryPart :: BasePart, { volume = 0.5, pitch = 0.8 })
+			end
+			local camera = workspace.CurrentCamera
+			local high = math.tan(math.rad(camera.FieldOfView / 2))
+			local size = camera.ViewportSize
+			for index, hoop in rings do
+				local away = 3 + index * 1.5
+				local radius = away * high * math.sqrt(1 + (size.X / size.Y) ^ 2) * 0.95
+				placeHoop(hoop, Vector3.zero, radius, radius * 0.45, 0.55, age * (if index == 1 then 5 else -4))
+				hoop.part.CFrame = camera.CFrame * CFrame.new(0, 0, -away) * CFrame.Angles(math.pi / 2, 0, 0)
+			end
+		end
+		return nil
+	end, function()
+		for _, hoop in rings do
+			hoop.part:Destroy()
+		end
+	end)
+end
+
+-- A jet of fire behind the body all the way. Lit, a burning ball with the diver in it. The diver looks out of their own
+-- eyes, where both would fill the screen.
 function Skyfire.dive(fx: Fx)
 	local root = fx.caster.PrimaryPart
 	if not root then
@@ -404,8 +414,10 @@ function Skyfire.dive(fx: Fx)
 	end
 	local me = { lit = false }
 	divers[fx.caster] = me
-	-- the camera falls right behind its own diver: fire left in the air there would fly through it and fill the screen
-	local mine = fx.caster == Players.LocalPlayer.Character
+	if fx.caster == Players.LocalPlayer.Character then
+		ownDive(fx, me)
+		return
+	end
 	local jet = newComet(root.Position - UP * 3, 4.5, 0.6, false)
 	local fire: Comet? = nil
 	local nextShed, nextDraw, nextHalo, rings, tipped, heat = 0, 0, 0, 0, false, 0.5
@@ -421,14 +433,7 @@ function Skyfire.dive(fx: Fx)
 		end
 		local at = root.Position
 		placeComet(jet, at - dir * 2.6, 0, dir)
-		if mine and tipped then
-			for _, part in jet.trails do
-				local trail = part:FindFirstChildOfClass("Trail")
-				if trail then
-					trail.Lifetime = math.clamp(OWN_TAIL / math.max(speed.Magnitude, 1), 0.03, 0.3)
-				end
-			end
-		elseif age > nextShed then
+		if age > nextShed then
 			nextShed = age + 0.016 / fx.scale
 			Kit.burst(Sun.FLAME, Kit.facing(at - dir * 3, -dir), ORANGE, 2, 1)
 			Kit.burst(Sun.SPARKS, Kit.facing(at - dir * 3, -dir), YELLOW, 0.8, 1)
@@ -456,7 +461,7 @@ function Skyfire.dive(fx: Fx)
 		if me.lit then -- the fire swallows the whole body
 			local ball = fire
 			if not ball then
-				ball = newComet(at, 2.8, if mine then 0.05 else 0.3, true)
+				ball = newComet(at, 2.8, 0.3, true)
 				fire = ball
 			end
 			heat += (6.4 - heat) * math.min(1, dt * 12)
@@ -480,8 +485,11 @@ function Skyfire.ignite(fx: Fx)
 	if fx.caster ~= Players.LocalPlayer.Character then
 		shadow(fx, fx.at, 12, fx.time) -- others see where it comes down
 	else
-		Feel.zoomKick(-16, fx.time + 0.35)
+		Feel.zoomKick(-16, fx.time + 0.2)
 		Feel.vignette(ORANGE, fx.time + 0.2, 0.35)
+		fx:lines(fx.time)
+		Kit.play("fire_ignite", root, { volume = 0.9, pitch = 0.8 })
+		return -- the rest would be right in the diver's eyes
 	end
 	Kit.burst(Sun.STAR, CFrame.new(root.Position), YELLOW, 3, 1)
 	Kit.burst(Sun.SPARKS, Kit.facing(root.Position, UP), YELLOW, 1.4, 20)

@@ -403,27 +403,38 @@ function Casting.clip(weapon: string?, phase: string): Clip?
 	return Casting.DIVE[phase] or (Casting.style(weapon) :: any)[phase]
 end
 
--- The dive: up, a still moment high above the ground to choose a place, then straight down onto it. The client that moves
--- the body and the server that follows it use the same numbers ---------------------------------------------------------
+-- The dive: up fast, a short look out of the caster's own eyes, then straight down onto the chosen place at one speed. The
+-- client that moves the body and the server that follows it use the same numbers ---------------------------------------
 
 Casting.FORCE = "DiveForce" -- the LinearVelocity on the root that carries a dive
-Casting.RISE = 0.6 -- seconds up
+Casting.RISE = 0.32 -- seconds up
 Casting.HEIGHT = 60 -- studs up
-Casting.HOVER = 3 -- seconds to choose; then it dives by itself
+Casting.LOW = 20 -- under a lower roof it does not stop to look round: a short leap of LEAP studs at most
+Casting.LEAP = 60
+Casting.HOVER = 2 -- seconds to choose; then it dives by itself
 Casting.STAND = 3 -- studs from the ground to the middle of a body that stands on it
-local DIVE_SPEED = 165
+local DIVE_SPEED = 260 -- further than this in LONGEST seconds: faster still
+local SHORTEST, LONGEST = 0.12, 0.9
+local DEEP = 400 -- studs under a place in which its ground is looked for
+local UP = Vector3.yAxis
+
+-- What a ray meets first: where, and which way that surface faces. Nil: nothing.
+export type Ray = (from: Vector3, move: Vector3) -> (Vector3?, Vector3?)
 
 -- Up: starts fast, slows to nothing at the top; its integral over RISE is `height`.
 function Casting.riseSpeed(age: number, height: number): Vector3
-	return Vector3.new(0, 2 * height / Casting.RISE * math.max(0, 1 - age / Casting.RISE), 0)
+	return UP * (2 * height / Casting.RISE * math.max(0, 1 - age / Casting.RISE))
 end
 
--- How long the way down from `from` to `to` takes, and its speed.
+-- How long the way down from `from` to `to` takes. The speed is the same all the way.
 function Casting.diveTime(from: Vector3, to: Vector3): number
-	return math.clamp((to - from).Magnitude / DIVE_SPEED, 0.15, 0.7)
+	return math.clamp((to - from).Magnitude / DIVE_SPEED, SHORTEST, LONGEST)
 end
-function Casting.diveSpeed(from: Vector3, to: Vector3): Vector3
-	return (to - from) / Casting.diveTime(from, to)
+
+-- The velocity `dt` seconds before the next look, for a body that has `left` to go: full speed until the last step.
+function Casting.diveStep(left: Vector3, speed: number, dt: number): Vector3
+	local far = left.Magnitude
+	return if far < 0.01 then Vector3.zero else left.Unit * math.min(speed, far / math.max(dt, 1 / 240))
 end
 
 -- The place above the wished one, at most `reach` studs from the start.
@@ -431,6 +442,59 @@ function Casting.diveOver(origin: Vector3, wish: Vector3, reach: number): Vector
 	local out = (wish - origin) * Vector3.new(1, 0, 1)
 	return origin + (if out.Magnitude > reach then out.Unit * reach else out)
 end
+
+-- The ground a diver at `body` lands on who points at `aim`: under the point (an enemy, a roof, a slope), at most `reach`
+-- studs from the start, and in front of anything that stands in the way.
+function Casting.divePlace(body: Vector3, origin: Vector3, aim: Vector3, reach: number, ray: Ray): Vector3
+	local over = Casting.diveOver(origin, aim, reach)
+	local near = (over - aim) * Vector3.new(1, 0, 1)
+	local from = if near.Magnitude < 1 then aim + UP * 3 else Vector3.new(over.X, math.max(body.Y, aim.Y), over.Z)
+	local place = ray(from, -UP * DEEP) or from - UP * Casting.STAND
+	local way = place + UP * Casting.STAND - body
+	local block, normal = ray(body, way)
+	if block and normal and (block - body).Magnitude < way.Magnitude - 1 then
+		local before = block + normal * 2
+		place = ray(before, -UP * DEEP) or before - UP * Casting.STAND
+	end
+	return place
+end
+
+-- What is thrown ------------------------------------------------------------------------------------------------------
+
+-- One flight, the same for the server that flies it and the client that shows it before it is thrown.
+export type Flight = {
+	velocity: Vector3, -- at the start
+	gravity: number,
+	range: number, -- studs of flight at the starting speed; then it ends in the air
+	radius: number, -- how near to a body it hits
+	burst: number?, -- radius of its blast; nil: it only hits
+}
+
+-- By ability: how it flies when thrown or lobbed, from the hand to `aim` (for a lob the ground it lands on), grown to
+-- `big` (0 to 1).
+Casting.FLIGHTS = {
+	["Ember Bolt"] = function(style: Style, lob: boolean, big: number, from: Vector3, aim: Vector3): Flight
+		if lob then
+			local time = 0.6 + (aim - from).Magnitude / 90
+			local velocity = Casting.lobSpeed(from, aim, time, 90)
+			return {
+				velocity = velocity,
+				gravity = 90,
+				range = velocity.Magnitude * (time + 0.6),
+				radius = 1.4,
+				burst = (5 + 6 * big) * style.size,
+			}
+		end
+		local way = aim - from
+		return {
+			velocity = (if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis) * (135 - 35 * big) * style.speed,
+			gravity = 0,
+			range = 130 * style.range,
+			radius = (1.1 + big) * style.size,
+			burst = if big > 0.35 then (4 + 7 * big) * style.size else nil,
+		}
+	end,
+} :: { [string]: (style: Style, lob: boolean, big: number, from: Vector3, aim: Vector3) -> Flight }
 
 -- The throw that lands on `to`: speed at the start, for a lob of `time` seconds under `gravity`.
 function Casting.lobSpeed(from: Vector3, to: Vector3, time: number, gravity: number): Vector3

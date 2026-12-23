@@ -1292,20 +1292,27 @@ end
 
 -- Moving yourself ---------------------------------------------------------------------------------------------------------
 
--- High up, a still moment to choose a place, then straight down onto it (Shared.Abilities.Casting has the numbers). A
+-- High up, a short look to choose a place, then straight down onto it (Shared.Abilities.Casting has the numbers). A
 -- player's own client moves the body: it finds the force by name. The server clamps the place to `reach` studs from the
 -- start, and decides when it is over. Yields. Returns the landing and the studs fallen; nil when a stun ended it.
 local GRACE = 0.5 -- seconds a player's body may arrive late
-type Dive = { cast: Cast, origin: Vector3, height: number, reach: number, goal: Vector3? }
+type Dive = { cast: Cast, origin: Vector3, reach: number, goal: Vector3? }
 local dives: { [Model]: Dive } = {}
+
+local function ray(from: Vector3, move: Vector3): (Vector3?, Vector3?)
+	local hit = World.ray(from, move)
+	if hit then
+		return hit.Position, hit.Normal
+	end
+	return nil, nil
+end
 
 -- The place is chosen: down.
 local function plunge(dive: Dive, aim: Vector3)
-	local over = Casting.diveOver(dive.origin, aim, dive.reach)
-	local ground = World.ray(over + UP * dive.height, UP * -(dive.height + 60))
-	local goal = if ground then ground.Position else over - UP * Casting.STAND
+	local at = dive.cast.root.Position
+	local goal = Casting.divePlace(at, dive.origin, aim, dive.reach, ray)
 	dive.goal = goal
-	dive.cast:tell("ignite", { at = goal, time = Casting.diveTime(dive.cast.root.Position, goal) })
+	dive.cast:tell("ignite", { at = goal, time = Casting.diveTime(at, goal) })
 end
 
 function Cast.dive(c: Cast, reach: number): (Vector3?, number)
@@ -1315,7 +1322,8 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number)
 	local origin = c.root.Position
 	local roof = World.ray(origin, UP * (Casting.HEIGHT + 4))
 	local height = if roof then math.max(3, roof.Distance - 4) else Casting.HEIGHT
-	local dive: Dive = { cast = c, origin = origin, height = height, reach = reach, goal = nil }
+	reach = if height < Casting.LOW then math.min(reach, Casting.LEAP) else reach
+	local dive: Dive = { cast = c, origin = origin, reach = reach, goal = nil }
 	dives[c.caster] = dive
 	c.caster:SetAttribute("Diving", true) -- no fall damage from it
 	c:tell("dive", { at = origin, height = height, time = Casting.RISE + Casting.HOVER + 1.5 })
@@ -1330,10 +1338,11 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number)
 	force:SetAttribute("Reach", reach)
 	force:SetAttribute("Origin", origin)
 	force.Parent = c.root
-	local age, top, ending = 0, origin.Y, math.huge
+	local age, top, ending, speed = 0, origin.Y, math.huge, 0
 	local landed: Vector3? = nil
 	while c:alive() and not c.caster:GetAttribute("Stunned") and force.Parent do
-		age += task.wait()
+		local dt = task.wait()
+		age += dt
 		local at = c.root.Position
 		top = math.max(top, math.min(at.Y, origin.Y + height))
 		if not dive.goal and age > Casting.RISE + (if c.player then Casting.HOVER + GRACE else 0.35) then
@@ -1343,16 +1352,18 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number)
 		if goal and age >= Casting.RISE then
 			local stand = goal + UP * Casting.STAND
 			if ending == math.huge then
-				ending = age + Casting.diveTime(at, stand) + (if c.player then GRACE else 0.1)
-				if not c.player then
-					force.VectorVelocity = Casting.diveSpeed(at, stand)
-				end
+				local time = Casting.diveTime(at, stand)
+				ending = age + time + (if c.player then GRACE else 0.1)
+				speed = (stand - at).Magnitude / time
 			end
-			if (at - stand).Magnitude < 8 then
+			if not c.player then
+				force.VectorVelocity = Casting.diveStep(stand - at, speed, dt)
+			end
+			if (at - stand).Magnitude < math.max(8, speed * 0.06) then -- a player's body is seen a moment late
 				landed = goal
 				break
 			elseif age > ending then -- something stood in the way
-				local ground = World.ray(at, UP * -(height + 60))
+				local ground = World.ray(at, UP * -400)
 				landed = if ground then ground.Position else at
 				break
 			end

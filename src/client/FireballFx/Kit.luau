@@ -292,6 +292,7 @@ export type Spec = {
 	shades: { number }?, -- colour over life: + lighter, - darker
 	alpha: { number }?, -- transparency over life
 	orient: Enum.ParticleOrientation?,
+	stretch: number?, -- thin and long along its way (a spark), 0 is round
 	flipbook: boolean?, -- false = a looping flipbook; default plays once over the life
 	zOffset: number?,
 }
@@ -341,6 +342,9 @@ local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEm
 	emitter.Brightness = spec.brightness or 1.5
 	emitter.ZOffset = (spec.zOffset or 0) * math.max(scale, 1)
 	emitter.Orientation = spec.orient or Enum.ParticleOrientation.FacingCamera
+	if spec.stretch then
+		emitter.Squash = NumberSequence.new(spec.stretch)
+	end
 	local grid = GRID[spec.texture]
 	if grid then
 		-- a flipbook sheet: once over each particle's life, or looping at 24 fps from a random frame
@@ -556,8 +560,8 @@ local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
 local filterAt = 0
 
--- A ray straight down from just above `position`; bodies and effects are ignored.
-local function castDown(position: Vector3, depth: number): RaycastResult?
+-- The first solid thing on the way; bodies and effects are ignored.
+function Kit.ray(from: Vector3, move: Vector3): RaycastResult?
 	local now = os.clock()
 	if now - filterAt > 0.5 then
 		filterAt = now
@@ -570,7 +574,12 @@ local function castDown(position: Vector3, depth: number): RaycastResult?
 		end
 		floorParams.FilterDescendantsInstances = ignore
 	end
-	return workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -depth, 0), floorParams)
+	return workspace:Raycast(from, move, floorParams)
+end
+
+-- A ray straight down from just above `position`.
+local function castDown(position: Vector3, depth: number): RaycastResult?
+	return Kit.ray(position + Vector3.new(0, 1, 0), Vector3.new(0, -depth, 0))
 end
 
 -- A CFrame at `position` whose up axis is `direction` (emitters send their particles along up).

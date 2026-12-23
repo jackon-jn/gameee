@@ -48,7 +48,8 @@ local SOOT_ROLL: Kit.Spec = {
 	zOffset = -3,
 }
 local RAIN: Kit.Spec = {
-	texture = T.emberStreak,
+	texture = T.dot, -- the streak picture is a wedge: large, it reads as a flying triangle
+	stretch = 1.6,
 	size = { 0.6, 0.45, 0 },
 	life = { 0.9, 1.5 },
 	speed = { 20, 45 },
@@ -88,8 +89,9 @@ local DRAG: Kit.Spec = {
 	zOffset = -1,
 }
 local STREAK: Kit.Spec = {
-	texture = T.emberStreak,
-	size = { 1.1, 0.7, 0 },
+	texture = T.dot, -- the streak picture is a wedge: large, it reads as a flying triangle
+	stretch = 1.6,
+	size = { 0.7, 0.45, 0 },
 	life = { 0.25, 0.55 },
 	speed = { 60, 150 },
 	spread = 80,

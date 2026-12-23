@@ -25,11 +25,11 @@ An ability with none of these plays its own move from `Shared.Abilities.Moves`.
 Bows and gauntlets cast by hand.
 
 ## The dive (one set for everybody, `Casting.DIVE`)
-- `rise`: legs together, arms swept back, 0.6 s up. Waits at the top, seen from above, while the mouse moves the landing circle. A click sends the body down.
-- `fall`: tips over and falls head first as a meteor, arms back, the camera behind. Waits until the ground.
+- `rise`: legs together, arms swept back, 0.32 s up. Waits at the top, seen through the own eyes, while the look moves the landing circle. A click sends the body down.
+- `fall`: tips over and falls head first as a meteor, arms back, still first person, fire at the edges of the view. Waits until the ground.
 - `land`: one knee and one fist down, then up again.
 
-Steering, height and speed come from `Casting.diveSpeed`, the same for the client that steers and the server that follows. The circle on the ground shows where it lands.
+Place and speed come from `Casting.divePlace` and `Casting.diveStep` (one speed until the ground, never slower), the same for the client that steers and the server that follows. The circle on the ground shows where it lands.
 
 ## Rules
 - Legs keep their stride: walking, jumping and dashing work while something is out. A swing, a dodge or a new cast takes over at once.

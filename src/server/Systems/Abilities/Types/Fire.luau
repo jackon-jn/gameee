@@ -34,45 +34,31 @@ Fire["Ember Bolt"] = function(c)
 	local big, style = c.charge, Casting.style(c.weapon)
 	local lob = c.how == "lob"
 	local from = c:hand()
+	local flight =
+		Casting.FLIGHTS["Ember Bolt"](style, lob, big, from, if lob then c:spot(Casting.LOB * style.range) else c.aim)
 	local function land(at: Vector3, shot: Cast.Shot) -- the shot's own cast: a reflected one belongs to someone else
-		if lob or big > 0.35 then
-			local radius = (if lob then 5 + 6 * big else 4 + 7 * big) * style.size
+		local radius = flight.burst
+		if radius then
 			shot.cast:burst({ at = at, radius = radius, damage = 10 + 16 * big, push = 26 * big, lift = 14 * big })
 			if lob then
 				burning(shot.cast, c:floor(at), radius * 0.7, 5, "crater")
 			end
 		end
 	end
-	if lob then
-		local spot = c:spot(Casting.LOB * style.range)
-		local time = 0.6 + (spot - from).Magnitude / 90
-		local throw = Casting.lobSpeed(from, spot, time, 90)
-		c:shot({
-			from = from,
-			dir = throw,
-			speed = throw.Magnitude,
-			gravity = 90,
-			range = throw.Magnitude * (time + 0.6),
-			radius = 1.4,
-			size = 1 + 1.6 * big,
-			damage = 8,
-			look = "bolt",
-			onEnd = land,
-		})
-	else
-		c:shot({
-			from = from,
-			speed = (135 - 35 * big) * style.speed,
-			range = 130 * style.range,
-			radius = (1.1 + big) * style.size,
-			size = (1 + 1.6 * big) * style.size,
-			damage = 11 + 5 * big,
-			push = 10,
-			through = if big > 0.35 then 0 else style.pierce, -- a big one bursts on the first body instead
-			look = "bolt",
-			onEnd = land,
-		})
-	end
+	c:shot({
+		from = from,
+		dir = flight.velocity,
+		speed = flight.velocity.Magnitude,
+		gravity = flight.gravity,
+		range = flight.range,
+		radius = flight.radius,
+		size = (1 + 1.6 * big) * (if lob then 1 else style.size),
+		damage = if lob then 8 else 11 + 5 * big,
+		push = if lob then nil else 10,
+		through = if lob or flight.burst then 0 else style.pierce, -- a big one bursts on the first body instead
+		look = "bolt",
+		onEnd = land,
+	})
 end
 
 -- Sticks to the first body or wall; grows brighter; bursts when told, or by itself.
@@ -158,14 +144,14 @@ Fire["Ploughed Flame"] = function(c)
 	})
 end
 
--- A blast under the feet, a look down from high above, a fall onto the chosen place that hits harder from higher up. On an enemy's head: once more.
+-- A blast under the feet, a look round from high above, a fall onto any place in view that hits harder from higher up. On an enemy's head: once more.
 Fire["Kettle Kick"] = function(c)
 	local left = 3
 	local function leap(again: Cast)
 		left -= 1
 		again:burst({ at = again.root.Position - UP * 2, radius = 7, damage = 8, push = 16, look = "stamp" })
 		again:count(nil)
-		local at, fallen = again:dive(60)
+		local at, fallen = again:dive(500)
 		if not at then
 			return
 		end

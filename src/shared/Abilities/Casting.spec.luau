@@ -47,9 +47,52 @@ return function()
 	assert(Casting.riseSpeed(Casting.RISE + 1, Casting.HEIGHT).Y == 0, "it hangs still at the top")
 	local top, to = Vector3.new(0, 60, 0), Vector3.new(50, 0, 0)
 	local time = Casting.diveTime(top, to)
-	assert(time > 0.3 and time <= 0.7, `took {time} s`)
-	assert((top + Casting.diveSpeed(top, to) * time - to).Magnitude < 0.01, "it lands on the place")
+	assert(time > 0.2 and time < 0.4, `took {time} s`)
+	local body, last = top, 0
+	local speed = (to - top).Magnitude / time
+	for _ = 1, math.ceil(time * 60) do
+		assert(last == 0 or math.abs(last - speed) < 0.01, `slowed down to {last}`)
+		local move = Casting.diveStep(to - body, speed, 1 / 60)
+		body, last = body + move / 60, move.Magnitude
+	end
+	assert((body - to).Magnitude < 0.01, "it lands on the place")
+	assert(Casting.diveTime(top, Vector3.new(500, 0, 0)) <= 0.9, "a far place is still a fast dive")
 	local over = Casting.diveOver(top, Vector3.new(500, -20, 0), 60)
 	assert((over - Vector3.new(60, 60, 0)).Magnitude < 0.01, "the place is clamped to the reach")
 	assert(Casting.diveOver(top, top - Vector3.new(0, 60, 0), 60) == top, "straight down is allowed")
+
+	-- the place on a flat floor at 0 with a wall at x = 30, 40 studs high
+	local function ray(from: Vector3, move: Vector3): (Vector3?, Vector3?)
+		local at, normal, best = nil :: Vector3?, nil :: Vector3?, 1
+		if move.Y < 0 and from.Y >= 0 and -from.Y / move.Y < best then
+			best = -from.Y / move.Y
+			at, normal = from + move * best, Vector3.yAxis
+		end
+		local k = if move.X > 0 then (30 - from.X) / move.X else -1
+		if k > 0 and k < best and from.Y + move.Y * k < 40 then
+			at, normal = from + move * k, -Vector3.xAxis
+		end
+		return at, normal
+	end
+	local start = Vector3.new(0, 3, 0)
+	local function place(aim: Vector3, reach: number): Vector3
+		return Casting.divePlace(top, start, aim, reach, ray)
+	end
+	assert((place(Vector3.new(-200, 5, 0), 500) - Vector3.new(-200, 0, 0)).Magnitude < 0.01, "under an enemy far away")
+	assert((place(Vector3.new(-900, 0, 0), 500) - Vector3.new(-500, 0, 0)).Magnitude < 0.01, "no further than it may")
+	assert(
+		(place(Vector3.new(60, 0, 0), 500) - Vector3.new(28, 0, 0)).Magnitude < 0.01,
+		"in front of a wall in the way"
+	)
+
+	-- a thrown ball goes to the aim, a lobbed one comes down on it
+	local bolt = Casting.FLIGHTS["Ember Bolt"]
+	local hand, aim = Vector3.new(1, 4, 0), Vector3.new(30, 0, 10)
+	local thrown = bolt(Casting.STYLES.Fists, false, 1, hand, aim)
+	assert(thrown.velocity.Unit:Dot((aim - hand).Unit) > 0.9999 and thrown.burst, "thrown at the aim")
+	local lobbed = bolt(Casting.STYLES.Fists, true, 1, hand, aim)
+	local t = (aim - hand).X / lobbed.velocity.X
+	local ends = hand + lobbed.velocity * t - Vector3.yAxis * (lobbed.gravity * t * t / 2)
+	assert((ends - aim).Magnitude < 0.01, "lobbed onto the aim")
+	assert(lobbed.range / lobbed.velocity.Magnitude > t, "it lives until it lands")
 end

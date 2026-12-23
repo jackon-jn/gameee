@@ -43,7 +43,7 @@ Abilities["Ploughed Flame"] = {
 
 -- One leg stamps, the blast carries the whole body over it.
 Abilities["Kettle Kick"] = {
-	hit = 0.12, dive = 60, keys = {
+	hit = 0.12, dive = 500, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
 		{ 0.08, 60, 26, 0, 0, 60, 26, 0, 20, 0, 0, 0.5, 0, -0.3, 0 },
 		{ 0.16, -46, 26, 0, 0, -46, 26, 0, -10, 12, 0, 1, 0, 0.3, 0 },

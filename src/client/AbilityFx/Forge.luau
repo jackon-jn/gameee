@@ -136,9 +136,10 @@ local function hold(caster: Model, from: string, size: number): (Vector3, Vector
 	return hand, hand + off.Unit * (size * 0.5 + 0.2), 0
 end
 
--- A white ring that races out from `from` to `to` studs, lying in `frame`, and its black twin two frames later.
+-- A ring of fire that races out from `from` to `to` studs, lying in `frame`, and a wider, darker one two frames later.
+-- Never white or black: fading, those two turn into a grey rail.
 function Forge.ring(frame: CFrame, from: number, to: number, life: number)
-	for layer, color in { WHITE_HOT, SOOT } do
+	for layer, color in { AMBER, ORANGE } do
 		task.delay((layer - 1) * Sun.TWIN_LATE, function()
 			local wide = if layer == 2 then 1.1 else 1
 			Kit.shape("ring", {
@@ -146,7 +147,6 @@ function Forge.ring(frame: CFrame, from: number, to: number, life: number)
 				from = Vector3.new(from * wide, 0.3, from * wide),
 				to = Vector3.new(to * wide, 0.1, to * wide),
 				color = color,
-				material = if layer == 2 then Enum.Material.SmoothPlastic else nil,
 				life = life,
 				alpha = { if layer == 2 then 0.3 else 0, 1 },
 			})
