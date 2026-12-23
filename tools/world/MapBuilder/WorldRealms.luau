@@ -19,6 +19,9 @@ local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, co
 	Kit.column(model, "Brazier", at, 5, 3.5, stone)
 	local flame = Kit.ball(model, "Flame", at + V3(0, 6, 0), 2.6, "Firelight", false)
 	Kit.light(flame, color, 60, bright)
+	if color == FIRE then
+		flame.Color = Color3.fromRGB(255, 122, 44) -- the shared Firelight turns yellow-green under the red grade
+	end
 end
 
 local function paint(part: BasePart, material: Enum.Material, variant: string, color: Color3)
@@ -82,8 +85,8 @@ local function chestOf(R: any, id: string): any
 	error(`WorldRealms: no chest {id}`)
 end
 
--- Sand and marble carry these colours: the place's grass and rock overrides turn a part near-black.
-local GRASS = Color3.fromRGB(170, 187, 106)
+-- Plain and marble carry these colours: the place's grass, sand and rock overrides turn a part dark or muddy.
+local GRASS = Color3.fromRGB(144, 180, 108)
 local CLIFF = Color3.fromRGB(214, 200, 176)
 local GOLD_LEAF = Color3.fromRGB(236, 190, 96)
 
@@ -99,7 +102,7 @@ local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: n
 		local down, thick = layer.down, layer.thick
 		local function finish(part: BasePart)
 			if i == 1 then
-				paint(part, Enum.Material.Sand, "", GRASS)
+				paint(part, Enum.Material.SmoothPlastic, "", GRASS)
 			else
 				paint(part, Enum.Material.Marble, "Aev_WeatheredMarble", CLIFF)
 			end
@@ -206,7 +209,7 @@ local function isles(Kit: any, R: any): string
 	Kit.column(tree, "Trunk", foot, 26, 5, "Bark")
 	for i, off in { V3(0, 32, 0), V3(10, 27, 5), V3(-9, 28, 7), V3(1, 27, -11) } do
 		local leaves = Kit.ball(tree, "Leaves", foot + off, if i == 1 then 26 else 19, "LeafGold", false)
-		paint(leaves, Enum.Material.Sand, "", GOLD_LEAF)
+		paint(leaves, Enum.Material.SmoothPlastic, "", GOLD_LEAF)
 	end
 	chest(Kit, area, chestOf(R, "PerchChest"))
 	local column = R.LIFTS[1]
@@ -280,6 +283,9 @@ local function gate(Kit: any, R: any): string
 			44,
 			"HObs"
 		)
+	end
+	for s = -1, 1, 2 do -- the foot of the stairs, black at night without them
+		brazier(Kit, model, V3(x + s * 28, ground(x + s * 28, edge + 30) - 0.5, edge + 30), "HObs", FIRE, 3)
 	end
 	clearFoliage(V3(x, y + 10, (z + edge + 30) / 2), V3(52, 60, edge + 30 - z)) -- the bridge and the stairs
 	tablet(Kit, model, V3(x + 14, y + 0.6, z + 16), V3(0, 0, 1), "HObs", "LoreEmbermaw")
