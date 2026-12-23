@@ -52,7 +52,7 @@ local function refresh()
 	end
 	local n = step()
 	local data = Quest.STEPS[n]
-	panel.Visible = data ~= nil
+	panel.Visible = data ~= nil and not player:GetAttribute("CardsAside") -- set while the Chronicler writes there
 	if data then
 		titleLabel.Text = `{n}/{#Quest.STEPS}  {data.title}`
 		local hits = player:GetAttribute("StoryHits")
@@ -192,6 +192,7 @@ function StoryQuest.start()
 	refresh()
 	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
 	player:GetAttributeChangedSignal("StoryHits"):Connect(refresh)
+	player:GetAttributeChangedSignal("CardsAside"):Connect(refresh)
 	RunService.RenderStepped:Connect(update)
 	Net.onClient("StoryQuest.Done", function(n: any, gold: any)
 		local data = if type(n) == "number" then Quest.STEPS[n] else nil
