@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
@@ -23,7 +24,8 @@ local function startingIndex(): number
 	end)
 	-- Automatic is 0; Roblox levels run 1..10
 	if not ok or level == 0 or level >= 8 then
-		return 1
+		-- a phone or tablet starts in the middle and climbs if its frame times allow
+		return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then 2 else 1
 	end
 	return if level >= 4 then 2 else 3
 end

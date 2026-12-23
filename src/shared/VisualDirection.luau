@@ -52,13 +52,21 @@ VisualDirection.FOLIAGE_TEXTURE = {
 } :: { [string]: FoliageLook }
 VisualDirection.LEAF_VARIANTS_MATTE = { "Aev_LeafCanopy", "Aev_GoldenLeaf" } -- their metalness map made pale glossy patches
 
-export type Tier = { godRays: string, mist: boolean, dof: boolean, motes: number }
+export type Tier = {
+	godRays: string,
+	mist: boolean,
+	dof: boolean,
+	motes: number,
+	weather: number,
+	sway: number,
+}
 
--- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate.
+-- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
+-- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step.
 VisualDirection.TIERS = {
-	Ultra = { godRays = "all", mist = true, dof = true, motes = 1 },
-	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5 },
-	Performance = { godRays = "none", mist = false, dof = false, motes = 0 },
+	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600 },
+	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350 },
+	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150 },
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
 
