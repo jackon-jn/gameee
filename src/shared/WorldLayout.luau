@@ -145,6 +145,11 @@ W.ZONES = {
 	zone("TempleRuins", "Overgrown Temple", "Overworld", P.templeRuins, 200, -100, 900, false),
 	zone("Catacombs", "Sealed Catacombs", "Overworld", P.catacombs, 150, -300, 900, false),
 	zone("CrystalMineGate", "Crystal Mine Gate", "Overworld", P.crystalMineGate, 150, -300, 900, false),
+	-- the coasts past the seals (#53): ahead of the realm zones, which they lie in
+	zone("MossmouthStrand", "Mossmouth Strand", "Overworld", V2(-3620, 1100), 320, -100, 600, false),
+	zone("LanternSands", "Lantern Sands", "Overworld", V2(700, 3700), 300, -100, 600, false),
+	zone("SylvanStrand", "Sylvan Strand", "Overworld", V2(3650, 2700), 320, -100, 600, false),
+	zone("StormwatchLight", "Stormwatch Light", "Overworld", V2(-1400, -3700), 160, 100, 900, false),
 	zone("RealmSolarian", "Solarian Dominion", "Overworld", V2(2650, -2650), 1050, -200, 2400, false),
 	zone("RealmSylvana", "Sylvana Wildwood", "Overworld", V2(2700, 2400), 1000, -200, 2400, false),
 	zone("RealmNoctis", "Noctis Reach", "Overworld", V2(-3000, 300), 700, -200, 2400, false),
@@ -481,6 +486,8 @@ W.WAYSTONES = {
 	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
 	-- on the sand under the south cliff, past the Astral forest: players glide down, this stone takes them back
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
+	-- on the west beach by the Mossmouth, where swimmers and surfers come ashore (#53)
+	{ id = "Mossmouth", label = "Mossmouth Strand", at = V2(-3620, 950), layer = "Overworld" },
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }

@@ -18,9 +18,9 @@ local SEA_Y = WorldLayout.SEA_Y
 local TILE = 2048
 local RINGS = 4
 -- Matched by capture to the sea-blended terrain water beside them, seen from 70 studs over the south beach at 16:40
--- (rendered 84,178,209 against the water's 86,191,219 before the last nudge, 2026-12-21).
-local TILE_NEAR = Color3.fromRGB(140, 220, 215)
-local TILE_FAR = Color3.fromRGB(160, 222, 228) -- paler toward the horizon, as in the reference
+-- (rendered 84,178,209 against the water's 86,191,219 before the last nudge, 2026-12-21). One colour for every ring:
+-- a paler step per ring drew thin lines across the horizon from the cliff tops (#53); the haze pales it with distance.
+local TILE_COLOUR = Color3.fromRGB(140, 220, 215)
 -- Terrain water near any coast blends to the sea look; inland water keeps the place's own.
 -- Full from the cliff line out, so the coast band matches the tiles wherever the coast can be seen through the haze.
 local SEA_WATER = Color3.fromRGB(0, 190, 220)
@@ -97,7 +97,7 @@ function Seascape.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Seascape"
 
-	-- Ocean: square rings of tiles past the terrain water (2,048 studs out on every side), paler with distance.
+	-- Ocean: square rings of tiles past the terrain water (2,048 studs out on every side).
 	local waves: { Texture } = {}
 	local cells = RINGS + 2 -- cells per side of the origin
 	for i = -cells, cells - 1 do
@@ -106,13 +106,12 @@ function Seascape.start()
 			local ring = math.max(math.floor(math.abs(cx) / TILE), math.floor(math.abs(cz) / TILE)) + 1 - HALF / TILE
 			-- the first ring is terrain water on every side: the Southern Sea, and the edge apron (WorldSea, #53)
 			if ring >= 2 then
-				local colour = TILE_NEAR:Lerp(TILE_FAR, (ring - 1) / (RINGS - 1))
 				local tile = newPart(
 					"B",
 					CFrame.new(cx, SEA_Y - 0.5 - 2, cz),
 					Vector3.new(TILE, 4, TILE),
 					Enum.Material.SmoothPlastic,
-					colour
+					TILE_COLOUR
 				)
 				tile.Reflectance = 0.15
 				tile.Name = "Ocean"
