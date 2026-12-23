@@ -25,6 +25,7 @@ export type Look = {
 	souls: { BasePart }, -- what fills the hollow, from the guard to the point
 	form: Piece?, -- the blade of light it forms from
 	great: { Piece }, -- the huge blade: outside, inside
+	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
 	fill: number, -- how many souls are seen in it, eased
 	feed: (number) -> (), -- the light of the blade for a fill of 0..1
 }
@@ -158,6 +159,10 @@ end
 -- `great` (0..1): the huge blade. `near` (first person) turns the lights and particles off.
 function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: number, near: boolean)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
+	for _, part in look.veiled do
+		part.Transparency = 0 -- from here on LocalTransparencyModifier hides it
+	end
+	table.clear(look.veiled)
 	for _, part in look.solid do
 		part.LocalTransparencyModifier = 1 - steel
 	end
@@ -219,6 +224,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 		solid = {},
 		souls = {},
 		great = {},
+		veiled = {},
 		fill = 0,
 		feed = feed,
 	}
@@ -242,9 +248,9 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 					continue
 				elseif name == "metal" or name == "glow" then
 					table.insert(look.solid, part)
-				else
-					part.LocalTransparencyModifier = 1
 				end
+				part.Transparency = 1
+				table.insert(look.veiled, part)
 			end
 			for _, name in { "soula", "soulb", "soulc", "sould" } do
 				table.insert(look.souls, model:FindFirstChild(name) :: BasePart)
@@ -259,6 +265,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 			-- the light it forms from is the same blade at the size of the sword
 			local light = inside:Clone()
 			light.Name = "form"
+			table.insert(look.veiled, light)
 			light.Parent = model
 			local form = piece(light)
 			form.size = Vector3.new(0.8, style.reach - FOOT, 0.16)

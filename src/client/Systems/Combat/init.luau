@@ -81,7 +81,8 @@ type CharState = {
 	guard: any, -- last `Guard` attribute seen
 	last: WeaponAnims.Row?, -- the pose shown last frame
 	from: WeaponAnims.Row?, -- the pose of the clip this one cut short
-	look: Look.Look?, -- the model in its hands (recipe-tree weapons)
+	look: Look.Look?, -- the model in its hands
+	seat: CFrame, -- where its handle was last, seen from the character
 	trails: Trails?,
 	trailOn: boolean,
 	used: number, -- os.clock() of the last fighting: a while later the weapon is put away
@@ -143,6 +144,7 @@ local function stateOf(char: Model): CharState
 			great = 0,
 			clipW = 0,
 			turn = CFrame.new(),
+			seat = CFrame.new(),
 			block = 0,
 			jolt = 0,
 		}
@@ -397,7 +399,7 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 			end
 			task.delay(if handsBusy then 0 else FORM.away[1], function()
 				if s.look == look and s.stowed then
-					WeaponFx.souls.home(char, id, look.root, tierScale())
+					WeaponFx.souls.home(char, id, s.seat, tierScale())
 					Voice.stow(look.root, true)
 				end
 			end)
@@ -445,7 +447,7 @@ local function putDown(char: Model, s: CharState)
 	local look, id, root = s.look, s.name, rootOf(char)
 	s.look = nil
 	if look and id and root and s.ready and not s.stowed then
-		WeaponFx.souls.home(char, id, look.root, tierScale())
+		WeaponFx.souls.home(char, id, s.seat, tierScale())
 		Voice.stow(root, true)
 	end
 	Look.drop(look)
@@ -709,6 +711,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	local near = char == player.Character and ViewAngle.first()
 	if s.look then
+		s.seat = char:GetPivot():ToObjectSpace(s.look.root.CFrame)
 		Look.show(s.look, tool, info.dt, s.shown, s.great, near)
 	end
 	local arm = char:FindFirstChild("Right Arm")

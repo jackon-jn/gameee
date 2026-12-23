@@ -211,11 +211,12 @@ end
 
 return {
 	Sword = {
-		-- the guard: hilt by the right hip, the point over the left shoulder, the free palm behind the blade
+		-- the guard: hilt before the right ribs, clear of a walking leg, the point over the left shoulder, the free palm
+		-- behind the blade
 		block = {
-			hand = { 0.12, -0.72, -0.68 },
-			blade = { -0.66, 0.74, -0.12 },
-			edge = { -0.2, 0, -1 },
+			hand = { 0.06, -0.52, -0.85 },
+			blade = { -0.74, 0.66, -0.14 },
+			edge = { -0.3, -0.4, -0.85 },
 			left = { 84, -12, 0 },
 			st = 24,
 			twist = -8,

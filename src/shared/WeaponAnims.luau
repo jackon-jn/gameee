@@ -219,9 +219,11 @@ function WeaponAnims.wrap(degrees: number): number
 	return (degrees + 180) % 360 - 180
 end
 
--- A clip's pose laid over the hold with weight `w`. Whole turns are the same pose, so a finished spin does not unwind.
+-- A clip's pose laid over the hold with weight `w`. Whole turns are the same pose, so a finished spin or a rolled
+-- wrist does not unwind.
 function WeaponAnims.over(hold: Row, row: Row, w: number): Row
 	if w < 1 then
+		row[3] = hold[3] + WeaponAnims.wrap(row[3] - hold[3])
 		row[12], row[14] = WeaponAnims.wrap(row[12]), WeaponAnims.wrap(row[14])
 	end
 	return WeaponAnims.lerpRow(hold, row, w)
@@ -230,7 +232,7 @@ end
 -- A clip's pose while it takes over from the pose `from` of the clip it cut short; k 0..1. Spins go the short way.
 function WeaponAnims.takeOver(from: Row, row: Row, k: number): Row
 	local start = table.clone(from)
-	for _, channel in { 12, 14 } do
+	for _, channel in { 3, 12, 14 } do
 		start[channel] = row[channel] + WeaponAnims.wrap(from[channel] - row[channel])
 	end
 	return WeaponAnims.lerpRow(start, row, k * k * (3 - 2 * k))

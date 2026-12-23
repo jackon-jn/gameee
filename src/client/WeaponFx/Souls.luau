@@ -101,8 +101,8 @@ local function around(size: number): Vector3
 end
 
 -- A place on the blade, `share` of the way from the guard to the point.
-local function on(handle: BasePart, reach: number, share: number): Vector3
-	return handle.CFrame * Vector3.new(0, 0.7 + (reach - 0.7) * share, 0)
+local function on(handle: CFrame, reach: number, share: number): Vector3
+	return handle * Vector3.new(0, 0.7 + (reach - 0.7) * share, 0)
 end
 
 -- A ring of light running out over the ground under `at`.
@@ -151,7 +151,7 @@ function Souls.reveal(char: Model, id: string, handle: BasePart, scale: number)
 				local circle = char:GetPivot().Position
 					+ Vector3.new(math.cos(turn) * out, -3 + (tall + 1) * math.min(k * 2, 1), math.sin(turn) * out)
 				local into = math.clamp((k - 0.72) / 0.28, 0, 1) ^ 2
-				return circle:Lerp(on(handle, style.reach, share), into)
+				return circle:Lerp(on(handle.CFrame, style.reach, share), into)
 			end, function(at)
 				Kit.burst(MOTE, CFrame.new(at), glow, 0.8, 2)
 			end)
@@ -160,7 +160,6 @@ function Souls.reveal(char: Model, id: string, handle: BasePart, scale: number)
 	task.delay(0.26, function() -- the hand closes on the heart
 		if alive() then
 			Kit.burst(MOTE, CFrame.new(chest(char)), glow, 1, amount(12, scale))
-			Kit.flash(chest(char), glow, 12)
 		end
 	end)
 	for i = 1, 4 do -- the soul comes out with it
@@ -181,8 +180,8 @@ function Souls.reveal(char: Model, id: string, handle: BasePart, scale: number)
 			local out = floor * CFrame.Angles(0, i / 6 * math.pi * 2, 0) * CFrame.new(0, 0, -2)
 			Kit.burst(MIST, out * CFrame.Angles(rad(-75), 0, 0), soft, 1, 2)
 		end
-		Kit.burst(MOTE, CFrame.new(on(handle, style.reach, 0.5)), glow, 1.2, amount(26, scale))
-		Kit.flash(on(handle, style.reach, 0.5), glow, 18)
+		Kit.burst(MOTE, CFrame.new(on(handle.CFrame, style.reach, 0.5)), glow, 1.2, amount(26, scale))
+		Kit.flash(on(handle.CFrame, style.reach, 0.5), glow, 9)
 		Cinema.lens(char, 2, 0.06, 4)
 		Feel.shake(0.3, at, 40)
 	end)
@@ -197,7 +196,7 @@ function Souls.draw(char: Model, id: string, handle: BasePart, scale: number)
 			0.45,
 			0.2 + 0.03 * i,
 			bend(chest(char), function()
-				return on(handle, style.reach, i / 4)
+				return on(handle.CFrame, style.reach, i / 4)
 			end, around(1.4))
 		)
 	end
@@ -205,16 +204,16 @@ function Souls.draw(char: Model, id: string, handle: BasePart, scale: number)
 end
 
 -- The sword breaks into light that goes back into the chest.
-function Souls.home(char: Model, id: string, handle: BasePart, scale: number)
+function Souls.home(char: Model, id: string, seat: CFrame, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local count = amount(7, scale)
 	for i = 1, count do
 		local share = 1 - (i - 1) / count -- the point goes first
 		task.delay(0.035 * i, function()
-			if not (char.Parent and handle.Parent) then
+			if not char.Parent then
 				return
 			end
-			local from = on(handle, style.reach, share)
+			local from = on(char:GetPivot() * seat, style.reach, share)
 			Kit.burst(MOTE, CFrame.new(from), style.glow, 0.6, 2)
 			fly(
 				style.glow,
@@ -226,7 +225,6 @@ function Souls.home(char: Model, id: string, handle: BasePart, scale: number)
 				if i == count
 					then function(at)
 						Kit.burst(MOTE, CFrame.new(at), style.glow, 0.7, amount(8, scale))
-						Kit.flash(at, style.glow, 8)
 					end
 					else nil
 			)
@@ -244,7 +242,7 @@ function Souls.take(id: string, from: Vector3, handle: BasePart, share: number)
 		0.75,
 		0.4,
 		bend(from, function()
-			return on(handle, style.reach, share)
+			return on(handle.CFrame, style.reach, share)
 		end, bow + Vector3.new(0, 2.2, 0)),
 		function(at)
 			Kit.burst(MOTE, CFrame.new(at), style.glow, 0.6, 4)
@@ -279,7 +277,7 @@ function Souls.whole(char: Model, root: BasePart, id: string, scale: number)
 			return from + Vector3.new(math.cos(angle) * 1.3 * k, tall * k ^ 0.7, math.sin(angle) * 1.3 * k)
 		end)
 	end
-	Kit.flash(mid, style.glow, 22)
+	Kit.flash(mid, style.glow, 16)
 	Feel.shake(0.55, mid, 60)
 	Cinema.lens(char, 0, 0, 7)
 	Cinema.lines(char, style.glow, 0.3)

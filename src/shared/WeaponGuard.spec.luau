@@ -38,6 +38,23 @@ return function()
 					check(row, WeaponGuard.planned(id, side, move, nil, 0, 0), if move == 1 then "run" else "idle")
 				end
 			end
+			-- No turn is baked for a block: a pommel that touched the leg ahead once threw the blade to the other side.
+			local guard = if side == 1 then set.block else nil
+			if guard then
+				local held, slide, blocks = WeaponGuard.scene(id, set, guard, side)
+				for split = -45, 45, 15 do
+					for _, leg in { -1, 1 } do
+						local swing = CFrame.new(leg, -1, 0) * CFrame.Angles(math.rad(-leg * split), 0, 0)
+						table.insert(blocks, WeaponGuard.leg(swing * CFrame.new(-0.5 * leg, -1, 0)))
+					end
+				end
+				assert(
+					WeaponGuard.clear(held * CFrame.new(0, slide, 0), points, blocks, nil, 0.1),
+					`{id} block: the weapon is in its owner`
+				)
+				local blade = held.UpVector
+				assert(blade.X < -0.5 and blade.Y > 0.4, `{id} block: the blade is not diagonal across the body`)
+			end
 			for step, clip in WeaponAnims.clips(set) do
 				local length = WeaponAnims.length(clip)
 				local last: CFrame? = nil

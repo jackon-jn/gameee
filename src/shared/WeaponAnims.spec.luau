@@ -75,6 +75,23 @@ return function()
 		end
 	end
 
+	-- The way back to the hold is the short one: the wrist does not unwind whole turns while the clip fades out.
+	for name, set in WeaponAnims.SETS do
+		local hold = WeaponAnims.holdRow(set.hold, 0, 0)
+		for i, clip in WeaponAnims.clips(set) do
+			local len = WeaponAnims.length(clip)
+			local travel, last = 0, nil :: Vector3?
+			for t = len - WeaponAnims.FADE_OUT, len, 1 / 60 do
+				local row = WeaponAnims.over(hold, WeaponAnims.sample(clip.keys, t), WeaponAnims.clipWeight(clip, t))
+				local blade = WeaponAnims.blade(WeaponAnims.arm(1, row[1], row[2], row[3]), row[4])
+				if last then
+					travel += math.deg(last:Angle(blade))
+				end
+				last = blade
+			end
+			assert(travel < 120, `{name} clip {i}: the blade turns {travel // 1} degrees on its way back to the hold`)
+		end
+	end
 	-- Arms: a hanging arm (no pose) has its hand at the R6 grip point; left mirrors right.
 	local hand = WeaponAnims.hand(1, CFrame.identity)
 	assert((hand - Vector3.new(1.5, -1, 0)).Magnitude < 1e-6, "right grip point")
