@@ -957,6 +957,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **When and where.** Once every `WorldClock.CYCLE` (1,200 s) of server time, `START` seconds into it, a beacon is lit at a beacon site. The cycle is counted from server time itself, not from the server's boot, so every server runs its event at the same moment and hopping servers finds no extra events. The site is `WorldEventConfig.siteFor` of the cycle number.
 - **What clients see.**
   - A toast with the time until the boss comes.
+  - A beacon line under the time banner (it keeps under it on every device): "Beacon at <site> · foe in m:ss" while the beacon burns, then "Beacon fight at <site> · m:ss left" while the boss stands. Hidden at other times, and with the HUD while a map or the Bag is open.
   - The site on the minimap, unless the player tracks a spot of their own.
   - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
 - **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
