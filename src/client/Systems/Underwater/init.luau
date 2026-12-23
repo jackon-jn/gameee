@@ -5,7 +5,6 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Config = require(ReplicatedStorage.Shared.DepthConfig)
@@ -13,8 +12,8 @@ local Minimap = require(script.Parent.Minimap)
 local Moods = require(script.Parent.Ambience.Moods)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Theme = require(script.Parent.Parent.Theme)
+local depthAt = require(script.Parent.Parent.WaterDepth)
 
-local CELL = 4
 local GAUGE_SECONDS = 0.2
 local CARD = Vector2.new(148, 46)
 
@@ -26,19 +25,6 @@ local share = 0 -- 0 dry to 1 in the water, eased
 local depth = 0 -- studs, kept while the look fades out
 local lastStep = 0
 local waterLeft = Color3.new(1, 1, 1)
-
--- Studs of water over a point, or nil when the point is dry.
-local function depthAt(at: Vector3): number?
-	local low = Vector3.new(at.X // CELL, at.Y // CELL, at.Z // CELL) * CELL
-	local region = Region3.new(low, low + Vector3.new(CELL, Config.READ_UP, CELL))
-	local cells = (Workspace.Terrain:ReadVoxelChannels(region, CELL, { "LiquidOccupancy" }) :: any).LiquidOccupancy
-	local column = {}
-	for i, row in cells[1] do
-		column[i] = row[1]
-	end
-	local surface = Config.surfaceOf(column, low.Y)
-	return if surface and surface > at.Y then surface - at.Y else nil
-end
 
 -- How much the water has taken over the view, 0 to 1: rain, lightning and falling stars fade with it.
 function Underwater.share(): number

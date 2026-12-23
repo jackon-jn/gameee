@@ -114,6 +114,8 @@ Contract.REMOTES = {
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
 	{ name = "Surf.Set", direction = "toServer", payload = { "boolean", "string?" } }, -- on/off, "Page" or "Sword" (cosmetic Surfing attribute)
 	{ name = "Surf.Crash", direction = "toServer", payload = { "number" } }, -- sword rider hit a wall at this speed: damage + ragdoll
+	{ name = "Swim.Dash", direction = "toServer", payload = {} }, -- spin dash in the water; only its look is passed on
+	{ name = "Swim.Dashed", direction = "toAll", payload = { "Instance" } }, -- player
 	{ name = "Townsfolk.HandIn", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Take", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Talk", direction = "toClient", payload = { "string", "string", "number" } }, -- person id, step, progress

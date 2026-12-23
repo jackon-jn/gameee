@@ -68,7 +68,7 @@ for _, run in RUNS do
 	end
 end
 
--- The skiff: a small sailing boat for one steersman and three passengers.
+-- The skiff: a small sailing boat with one seat, for whoever steers; others stand on the deck.
 SwimConfig.BOAT_TAG = "Skiff"
 SwimConfig.BOAT_SPEED = 46
 SwimConfig.BOAT_REVERSE = 14
