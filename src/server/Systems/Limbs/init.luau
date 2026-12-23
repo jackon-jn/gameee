@@ -1,6 +1,6 @@
 --!strict
 -- Limb injuries (docs/MVP-SPEC.md "Limb injuries"): holds each player's four limbs, breaks them when a boss system
--- reports a hit, and heals them (splint, bandage, a teammate, hub, respawn). Rules and numbers: Shared.Limbs. A client
+-- reports a hit or Falls a hard landing, and heals them (splint, bandage, a teammate, hub, respawn). Rules and numbers: Shared.Limbs. A client
 -- can only ask to use a splint or a bandage; HelpPrompt lets others splint you, Apothecary sells the first-aid kit. State goes out as character attributes; the character attribute LimbTreating names the limb being splinted.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Apothecary = require(script.Apothecary)
+local Falls = require(script.Falls)
 local HelpPrompt = require(script.HelpPrompt)
 local HubSafeZone = require(script.Parent.HubSafeZone)
 local Inventory = require(script.Parent.Inventory)
@@ -95,6 +96,16 @@ function System.hit(player: Player, damage: number, source: string, from: Vector
 	end
 	local health: number, status: Limbs.Status = Limbs.damage(state.health, state.status, amount)
 	set(player, body, limb, health, status, source)
+end
+
+local function landed(player: Player)
+	local character, _, root = living(player)
+	if character and root then
+		local limbs = bodyOf(player, character).limbs
+		local left: Limbs.Limb, right: Limbs.Limb = "LeftLeg", "RightLeg"
+		local leg = Limbs.landingLeg(limbs[left].health, limbs[right].health)
+		System.hit(player, 0, "Fall", root.Position, leg)
+	end
 end
 
 function System.breakLimb(player: Player, limb: Limbs.Limb, source: string?)
@@ -246,6 +257,7 @@ function System.start()
 	end
 	HelpPrompt.start(help)
 	Apothecary.start()
+	Falls.start(landed)
 	Net.on("Limbs.Treat", {
 		perSecond = 4,
 		check = function(_, limb)

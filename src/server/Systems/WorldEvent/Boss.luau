@@ -1,18 +1,20 @@
 --!strict
 -- The world-event boss (WorldEvent): a mini-boss body (RoamingMiniBoss's BossModel) called awake to a beacon arena. It
 -- chases the nearest living player in its reach of the arena (no higher above it than its swipe reaches, so a perch
--- never leaves it helpless: it heals instead), and before each swipe it stops and marks the ground it will
--- hit with a ring for the whole windup. It walks back to the beacon and slowly heals when no one is in reach, and
--- leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides along taller
--- site parts (walls) instead of passing through them, and never targets or hits a player who is anchored, travelling
--- or shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id (MemoryBook
--- and the Journal count the kill) and WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World event").
+-- never leaves it helpless: it heals instead), and before each swipe it stops and marks the ground it will hit with a
+-- ring for the whole windup; a hit can hurt an arm (Limbs). It walks back to the beacon and slowly heals when no one is
+-- in reach, and leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides
+-- along taller site parts (walls) instead of passing through them, and never targets or hits a player who is anchored,
+-- travelling or shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id
+-- (MemoryBook and the Journal count the kill) and WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World
+-- event").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
+local Limbs = require(script.Parent.Parent.Limbs)
 local PartBreaks = require(script.Parent.Parent.PartBreaks)
 local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
 
@@ -135,11 +137,13 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	end
 	-- a limb broken during the windup: the swipe is lost
 	if humanoid.Health > 0 and model.Parent and PartBreaks.sinceBreak(model) > spec.swipeWindup then
+		local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 		for _, player in Players:GetPlayers() do
 			local theirs = Boss.target(player)
 			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-				victim:TakeDamage(spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm")))
+				victim:TakeDamage(damage)
+				Limbs.hit(player, damage, "Swipe", origin)
 			end
 		end
 	end
