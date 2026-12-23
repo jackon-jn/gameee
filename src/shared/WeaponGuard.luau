@@ -251,6 +251,35 @@ function WeaponGuard.turn(
 	return if free then free * was else soft
 end
 
+-- The turn (about the hand) that lifts a weapon held at `cf` out of the floor, whatever else it does. It is the smallest
+-- one, so a blade that sweeps low slides along the ground.
+function WeaponGuard.lift(cf: CFrame, points: { number }, floor: Floor, slide: number): CFrame
+	local n = floor.normal
+	local need = floor.at - n:Dot(cf.Position)
+	local turn = CFrame.new()
+	for _ = 1, 3 do -- another point can be the lowest after the turn
+		local low, deep = nil, 1e-3
+		for i = 1, #points, 2 do
+			local p = turn * cf:VectorToWorldSpace(Vector3.new(points[i], points[i + 1] + slide, 0))
+			local under = need - n:Dot(p)
+			if under > deep then
+				low, deep = p, under
+			end
+		end
+		if not low then
+			break
+		end
+		local long = low.Magnitude
+		local axis = low:Cross(n)
+		if long < 0.2 or axis.Magnitude < 1e-3 or math.abs(need) >= long then
+			break
+		end
+		local by = math.asin(need / long) - math.asin(math.clamp(n:Dot(low) / long, -1, 1))
+		turn = CFrame.fromAxisAngle(axis.Unit, by) * turn
+	end
+	return turn
+end
+
 -- How far a two-handed weapon slides forward so the end behind the hand stays out of the body.
 local BUTT_LEFT = 0.25 -- at least this much stays behind the last hand
 function WeaponGuard.slide(id: string, set: WeaponAnims.Set, hand: Vector3, blade: Vector3): number
