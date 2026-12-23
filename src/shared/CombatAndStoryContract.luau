@@ -45,6 +45,7 @@ Contract.REMOTES = {
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the tome menu is over
 	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
 	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
+	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view

@@ -1,6 +1,6 @@
 --!strict
 -- The Bag's motion: equipment slots fade and pop in one after another, the panel and the stats sheet slide in from
--- the right, cells pop when a tab or page turns; closing plays it back together. A new move cancels the last one, and
+-- the right, the screen's edges darken, cells pop when a tab turns; closing plays it back together. A new move cancels the last one, and
 -- reduced motion jumps to the end. Times: InventoryConfig.TIME.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,7 +11,7 @@ local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local TIME = InventoryConfig.TIME
 
 export type Slider = { frame: GuiObject, shown: UDim2, hidden: UDim2 }
-export type Parts = { slots: CanvasGroup, slotScales: { UIScale }, sliders: { Slider } }
+export type Parts = { slots: CanvasGroup, slotScales: { UIScale }, sliders: { Slider }, shades: { Frame } }
 
 local InventoryAnimator = {}
 
@@ -42,6 +42,9 @@ local function settle(parts: Parts, open: boolean)
 	for _, slider in parts.sliders do
 		slider.frame.Position = if open then slider.shown else slider.hidden
 	end
+	for _, shade in parts.shades do
+		shade.BackgroundTransparency = if open then 0 else 1
+	end
 end
 
 function InventoryAnimator.open(parts: Parts)
@@ -49,6 +52,9 @@ function InventoryAnimator.open(parts: Parts)
 	if GuiService.ReducedMotionEnabled then
 		settle(parts, true)
 		return
+	end
+	for _, shade in parts.shades do
+		play(shade, TweenInfo.new(TIME.camera), { BackgroundTransparency = 0 })
 	end
 	play(
 		parts.slots,
@@ -86,6 +92,9 @@ function InventoryAnimator.close(parts: Parts, instant: boolean, done: () -> ())
 	for _, slider in parts.sliders do
 		play(slider.frame, info, { Position = slider.hidden })
 	end
+	for _, shade in parts.shades do
+		play(shade, info, { BackgroundTransparency = 1 })
+	end
 	task.delay(TIME.close, function()
 		if move == mine then
 			settle(parts, false)
@@ -100,7 +109,7 @@ function InventoryAnimator.settle(parts: Parts, open: boolean)
 	settle(parts, open)
 end
 
--- A tab or page turned: the filled cells pop in reading order.
+-- A tab turned: the filled cells pop in reading order.
 function InventoryAnimator.pop(scales: { UIScale })
 	if GuiService.ReducedMotionEnabled then
 		return

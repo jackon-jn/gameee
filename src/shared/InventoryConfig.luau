@@ -1,10 +1,13 @@
 --!strict
--- The Bag's numbers and its pure list rules (docs/MVP-SPEC.md "Hotbar and Bag"): tabs, sorting, pages, equipment
--- slots, camera framing and timing. Checked by InventoryConfig.spec.luau; the client Bag system reads it.
+-- The Bag's numbers and its pure list rules (docs/MVP-SPEC.md "Hotbar and Bag"): tabs, sorting, stat previews,
+-- equipment slots, camera framing and timing. Checked by InventoryConfig.spec.luau; the client Bag system reads it.
 local InventoryConfig = {}
 
--- One thing in the bag: `id` is an Items id, or "tool:<name>" for a held or stowed tool (kind "Weapon").
-export type Entry = { id: string, name: string, kind: string, rarity: string, count: number }
+-- One thing in the bag: `id` is an Items id, "tool:<name>" for a held or stowed tool (kind "Weapon") or "fish:<id>".
+-- `value` is what the whole stack sells for.
+export type Entry = { id: string, name: string, kind: string, rarity: string, count: number, value: number }
+-- A stat now and after using or equipping something: `text` for the stats sheet, `after` alone for a phone's strip.
+export type Change = { text: string, after: string, gain: boolean }
 export type Tab = { id: string, kinds: { [string]: boolean }?, weight: number }
 export type Slot = { id: string, label: string, side: number, row: number, open: boolean }
 
@@ -13,17 +16,18 @@ InventoryConfig.TABS = {
 	{ id = "All", kinds = nil, weight = 0.14 },
 	{ id = "Equipment", kinds = { Weapon = true, Blade = true }, weight = 0.28 },
 	{ id = "Consumables", kinds = { Potion = true, Food = true }, weight = 0.32 },
-	{ id = "Materials", kinds = { Material = true, Trophy = true }, weight = 0.26 },
+	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.26 },
 } :: { Tab }
 
-InventoryConfig.SORTS = { "Type", "Name", "Rarity" }
+InventoryConfig.SORTS = { "Type", "Rarity", "Quantity", "Value" }
 InventoryConfig.KIND_ORDER =
-	{ Weapon = 1, Potion = 2, Food = 3, Material = 4, Blade = 5, Trophy = 6 } :: { [string]: number }
+	{ Weapon = 1, Potion = 2, Food = 3, Material = 4, Fish = 5, Blade = 6, Trophy = 7 } :: { [string]: number }
 InventoryConfig.KIND_NAME = {
 	Weapon = "Weapon",
 	Potion = "Potion",
 	Food = "Food",
 	Material = "Material",
+	Fish = "Fish",
 	Blade = "Forged blade",
 	Trophy = "Trophy",
 } :: { [string]: string }
@@ -40,8 +44,7 @@ InventoryConfig.SLOTS = {
 
 InventoryConfig.GRID = {
 	columns = 6,
-	rows = 4,
-	shortRows = 3, -- on a screen shorter than SHORT_SCREEN
+	rows = 5, -- in view at most; the rest scrolls
 	gap = 5,
 	cellShare = 0.07, -- of the screen height
 	cellMin = 44, -- a finger
@@ -71,7 +74,8 @@ InventoryConfig.TIME = {
 	close = 0.35,
 }
 
--- The entries a tab shows, sorted. Rarity sorts the best first; ties fall back to type, then name.
+-- The entries a tab shows, sorted. Rarity, Quantity and Value sort the most first; ties fall back to
+-- type, then name.
 function InventoryConfig.list(entries: { Entry }, tab: Tab, sortBy: string, rarityRank: { [string]: number }): { Entry }
 	local shown: { Entry } = {}
 	for _, entry in entries do
@@ -80,12 +84,19 @@ function InventoryConfig.list(entries: { Entry }, tab: Tab, sortBy: string, rari
 		end
 	end
 	table.sort(shown, function(a, b)
-		local ra, rb = rarityRank[a.rarity] or 0, rarityRank[b.rarity] or 0
-		if sortBy == "Rarity" and ra ~= rb then
-			return ra > rb
+		local ma, mb = 0, 0
+		if sortBy == "Rarity" then
+			ma, mb = rarityRank[a.rarity] or 0, rarityRank[b.rarity] or 0
+		elseif sortBy == "Quantity" then
+			ma, mb = a.count, b.count
+		elseif sortBy == "Value" then
+			ma, mb = a.value, b.value
+		end
+		if ma ~= mb then
+			return ma > mb
 		end
 		local ka, kb = InventoryConfig.KIND_ORDER[a.kind] or 99, InventoryConfig.KIND_ORDER[b.kind] or 99
-		if sortBy ~= "Name" and ka ~= kb then
+		if ka ~= kb then
 			return ka < kb
 		end
 		return if a.name ~= b.name then a.name < b.name else a.id < b.id
@@ -93,8 +104,31 @@ function InventoryConfig.list(entries: { Entry }, tab: Tab, sortBy: string, rari
 	return shown
 end
 
-function InventoryConfig.pages(count: number, perPage: number): number
-	return math.max(1, math.ceil(count / perPage))
+-- "Speed 24 -> 30 (+25%)" and "Health 60 -> 100 (+40)", or nil when nothing would change.
+local function change(from: number, to: number, percent: boolean): Change?
+	from, to = math.round(from), math.round(to)
+	if from == to then
+		return nil
+	end
+	local by = if percent then math.round((to / math.max(1, from) - 1) * 100) else to - from
+	local sign = if by > 0 then "+" else ""
+	return { text = `{from} -> {to} ({sign}{by}{if percent then "%" else ""})`, after = tostring(to), gain = to > from }
+end
+
+-- What a Consumables effect would do to the stats. `speed` already has the running buff (`buff`, 1 for none) in it,
+-- and a new buff replaces that one.
+function InventoryConfig.preview(
+	effect: { heal: number?, speed: number? },
+	now: { health: number, maxHealth: number, speed: number, buff: number }
+): { [string]: Change }
+	local changes: { [string]: Change } = {}
+	if effect.heal then
+		changes.Health = change(now.health, math.min(now.maxHealth, now.health + effect.heal), false) :: any
+	end
+	if effect.speed then
+		changes.Speed = change(now.speed, now.speed / now.buff * effect.speed, true) :: any
+	end
+	return changes
 end
 
 -- How far the camera slides to its right so the character stands at `fraction` (0 left edge, 1 right) of the view.
