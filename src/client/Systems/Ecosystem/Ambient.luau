@@ -179,7 +179,7 @@ function Ambient.start()
 				m.part.Material = if day then Enum.Material.SmoothPlastic else Enum.Material.Neon
 				local light = m.part:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Enabled = not day
+					light.Enabled = false -- on again below, once the firefly has a home
 				end
 				m.part.Parent = if (day and butterfly) or not day then folder else nil
 			end
@@ -194,6 +194,10 @@ function Ambient.start()
 				end)
 				m.home = if home then home + Vector3.new(0, 3 + math.random() * 5, 0) else Vector3.zero
 				m.part.Transparency = if home then 0 else 1
+				local light = m.part:FindFirstChildOfClass("PointLight")
+				if light then
+					light.Enabled = home ~= nil and not day -- a hidden firefly must not light the spot it waits at
+				end
 				m.retry = if home then 0 else now + 1
 			end
 			if m.home ~= Vector3.zero then
