@@ -972,7 +972,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - A contributor is a player with `MIN_PRESENCE` seconds, or with credited damage of at least `MIN_DAMAGE_SHARE` of the boss's health. When the boss falls sooner than twice `MIN_PRESENCE` after standing, half the fight's length is enough (at least 5 s).
   - Its health follows the players in the arena now (seen there in the last 5 s): each one after the first adds `SCALE_PER` of the base health, up to `SCALE_CAP`, and it drops again when they leave, always keeping the share of health left.
 - **Reward.**
-  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet.
+  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet. On top, `Limbs.bossFelled(player, "Warden", model)` gives each contributor a warden's first aid (`Limbs.DROPS`), Iron gear from the limbs broken on the boss and the comeback card.
   - `share` is their credited damage against the top contributor's. While Combat credits no damage, every contributor gets the floor (`FLOOR` of `GOLD`), raised by the site's tier.
 - **Contract for Combat (owner omivie).** Combat calls `WorldEvent.credit(player, damage)` for damage it deals to a model whose `WorldEvent` attribute is true.
 - **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
@@ -1093,7 +1093,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### Rules
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo and the mini-boss swipes deal their HP damage to an arm. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo and the mini-boss swipes (the roaming wardens' and the world-event boss's) deal their HP damage to an arm. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1110,7 +1110,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### First aid
 
 - Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
-- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
 
 ### Helping
 
