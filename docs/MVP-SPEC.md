@@ -1103,7 +1103,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### Rules
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1147,9 +1147,11 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 - The server times the hold on the help prompt (`HELP_SLACK` 0.5 s of lag allowed) and refuses a trigger without it, out of range, on yourself, or without a splint.
 - Speed and jump are client-simulated like all movement (see Movement, Trust), so a cheater can ignore a limp; the cooldown and the weapon damage are server-side. Leaving and rejoining clears injuries, as dying does.
 
-### Later, not built
+### Hard landings
 
-Hard landings.
+- A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it recovers breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
+- Safe: the hub, water, surfing, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
+- Server `Limbs/Falls` watches the replicated position and speed; there is no remote. There is no landing roll in the game yet, so none is exempt.
 
 ## Part breaks
 
