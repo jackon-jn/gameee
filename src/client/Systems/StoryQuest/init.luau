@@ -85,7 +85,8 @@ local function buildTracker()
 	hint.Position = UDim2.fromOffset(10, 28)
 	hint.Size = UDim2.new(1, -20, 0, 30)
 	hint.TextScaled = true -- shrinks a little on a small phone, where the text would need a third line
-	hint:GetPropertyChangedSignal("TextBounds"):Connect(place)
+	-- Every frame, not on TextBounds changing: a font that loads under the menu changes it with no signal.
+	RunService.RenderStepped:Connect(place)
 	panel, titleLabel, hintLabel, distanceLabel = box, title, hint, distance
 	place()
 end
