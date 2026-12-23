@@ -83,18 +83,23 @@ local function pose(character: Model, eye: Vector3)
 	end
 end
 
+local function poseAll()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			pose(player.Character, camera.CFrame.Position)
+		end
+	end
+end
+
 function Pose.start()
-	-- PreSimulation runs after the Animator has written the joints for this frame.
+	-- PreSimulation runs after the Animator has written the joints for this frame. Other systems (CharacterAnims,
+	-- HeldPaper) write the same joints in it and connections have no set order, so the injury waits for them all.
 	RunService.PreSimulation:Connect(function()
-		local camera = Workspace.CurrentCamera
-		if not camera then
-			return
-		end
-		for _, player in Players:GetPlayers() do
-			if player.Character then
-				pose(player.Character, camera.CFrame.Position)
-			end
-		end
+		task.defer(poseAll)
 	end)
 end
 
