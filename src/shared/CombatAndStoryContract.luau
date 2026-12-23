@@ -17,6 +17,9 @@ Contract.REMOTES = {
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = { "string", "boolean" } }, -- bloodline id it replaces ("" = none), may charge gold
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
+	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
+	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- on/off
 	{ name = "Combat.Cast", direction = "toAll", payload = { "Model", "string", "Vector3", "Vector3" } }, -- caster, effect, from, direction or end
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Model", "Model", "string", "number" } }, -- attacker, target, weapon, combo step (0 = skill)
@@ -187,6 +190,7 @@ Contract.SAVE = {
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
+	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
 	{ key = "Settings", owner = "Settings", fields = { MinimapSize = "number" } }, -- one number per PlayerSettings.RANGES key
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
