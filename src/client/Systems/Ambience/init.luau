@@ -20,6 +20,7 @@ local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Realms = require(script.Parent.Realms)
 local Underwater = require(script.Parent.Underwater)
 
 local Ambience = {}
@@ -324,6 +325,8 @@ end
 
 function Ambience.start()
 	local atmosphere = ensure(Lighting, "Atmosphere", nil) :: Atmosphere
+	-- the underworld's fog: it draws only while the Atmosphere is out of Lighting (below)
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = Realms.FOG.color, Realms.FOG.from, Realms.FOG.to
 	-- the server's LightingSetup creates Grade; this system only drives its values
 	local grade = Lighting:WaitForChild("Grade", 10)
 	if not (grade and grade:IsA("ColorCorrectionEffect")) then
@@ -551,9 +554,12 @@ function Ambience.start()
 		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
 		look = CloudAtmosphereController.step(look, camPos)
 		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
-		-- then the water: the deep is meant to go darker than the ambient floor and the sky's fill light allow
-		local skyFill = 1
-		look, skyFill = Underwater.step(look, camPos)
+		-- then the underworld and the water: both go darker than the ambient floor and the sky's fill light allow
+		local caveFill, waterFill = 1, 1
+		look, caveFill = Realms.step(look, camPos)
+		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
+		look, waterFill = Underwater.step(look, camPos)
+		local skyFill = caveFill * waterFill
 		local open = openAir(camPos.Y)
 
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)

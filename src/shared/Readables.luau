@@ -35,6 +35,8 @@ Readables.PAGES = {
 			"Wanted: sharp eyes. Old runes are said to hide in plain sight.",
 			"A bridge of ghosts is seen in the fog, but only when the fog is thick.",
 			"On certain nights the stars fall. Bring a keen eye and a steady hand.",
+			"A pillar of light stands north-east of town. Those who step in come home talking of islands.",
+			"A gate is burning in the mountain north of Cinderhold. Follow the braziers, if you must.",
 		},
 	},
 	Bulletin = {
@@ -196,6 +198,44 @@ local function worldMapLines(): { string }
 	add("Still sealed: ", sealed)
 	return lines
 end
+Readables.PAGES.LoreHalcyon = {
+	action = "Read",
+	title = "The Halcyon Isles",
+	lore = true,
+	lines = {
+		"Before the first page was written, the makers of the world kept their drafts up here, out of the rain.",
+		"The wind that carried you is the breath they held while they worked.",
+		"Step off the edge when you are ready. It has never let anyone fall.",
+	},
+}
+Readables.PAGES.LoreEmbermaw = {
+	action = "Read",
+	title = "The Embermaw",
+	lore = true,
+	lines = {
+		"What the makers struck out had to go somewhere.",
+		"It sank, line by line, until it found the fire under the mountains, and there it learned to burn without ending.",
+		"Keep to the causeway. The ink down here is still wet.",
+	},
+}
+Readables.PAGES.LoreTemple = {
+	action = "Read",
+	title = "The Temple of Light",
+	lore = true,
+	lines = {
+		"Here the makers read each page aloud before they let it fall to the world.",
+		"One draft was never read. It is said to sleep under the gold tree, where the small wind goes.",
+	},
+}
+Readables.PAGES.LoreThrone = {
+	action = "Read",
+	title = "The Empty Throne",
+	lore = true,
+	lines = {
+		"A king was written for this chair, and struck out before he could sit in it.",
+		"The fire still keeps his place. What was his is yours, if your hand is steady.",
+	},
+}
 Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
 
 return Readables

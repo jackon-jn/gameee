@@ -107,6 +107,8 @@ W.VINE_SPOTS = {
 local P, U, VS = W.POI, W.UNDER, W.VINE_SPOTS
 W.ZONES = {
 	zone("Hub", "Aevrathos Spawn", "Overworld", V2(0, 0), 550, -60, 1400, true),
+	zone("HalcyonIsles", "The Halcyon Isles", "Overworld", V2(400, -700), 540, 5700, 6300, false), -- centred on the updraft
+	zone("Embermaw", "The Embermaw", "Underground", V2(-2100, -2600), 460, -640, -420, false),
 	zone("StarlightAbyss", "Starlight Abyss", "Underground", U.starlightAbyss.c, 800, -700, -380, false),
 	zone("AmethystMine", "Amethyst Hollow", "Underground", U.amethystMine.c, 250, -700, -460, false),
 	zone("CrimsonMire", "Crimson Mire", "Underground", U.crimsonMire.c, 250, -700, -460, false),

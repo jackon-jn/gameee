@@ -15,6 +15,7 @@ local ORDER = {
 	"WorldBarriers",
 	"WorldZones",
 	"WorldPortals",
+	"WorldRealms",
 	"WorldCoast",
 	"WorldSpawnFrame",
 	"GoldenVale",
