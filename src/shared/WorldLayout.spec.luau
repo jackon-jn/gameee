@@ -3,6 +3,8 @@
 -- not overlap, each kingdom landmark lies in its own (week 1 open) Frontier region and the early ring stays in the meadows.
 local W = require(script.Parent.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
+local WorldEventConfig = require(script.Parent.WorldEventConfig)
+local Bosses = require(script.Parent.Bosses)
 
 local function regionId(p: Vector2): string
 	return Frontier.regionAt(p.X, p.Y).id
@@ -131,4 +133,47 @@ return function()
 		end
 		assert(found, `a road crosses ravine {ravine.id}`)
 	end
+
+	-- wild sites: open land, apart from each other and from the meadow, each its own zone at its own tier; every
+	-- beacon site has a waystone in its zone but outside its arena, and its arena stays clear of locked land
+	local beacons = 0
+	for i, site in W.WILD_SITES do
+		assert(
+			Frontier.isOpen(Frontier.regionAt(site.at.X, site.at.Y), Frontier.CURRENT_WEEK),
+			`{site.id} in open land`
+		)
+		assert(site.at.Magnitude > W.DAWN_MEADOW_R + site.half, `{site.id} outside the Dawn Meadow`)
+		assert(
+			math.max(math.abs(site.at.X), math.abs(site.at.Y)) + site.half < W.PLAY_HALF,
+			`{site.id} in the play square`
+		)
+		for j = i + 1, #W.WILD_SITES do
+			local other = W.WILD_SITES[j]
+			assert((site.at - other.at).Magnitude > site.half + other.half + 200, `{site.id} apart from {other.id}`)
+		end
+		assert(W.tierAt(Vector3.new(site.at.X, 100, site.at.Y)) == site.tier, `{site.id} reads its own tier`)
+		assert(site.kind ~= "bridge" or site.across ~= nil, `{site.id} bridge has a span direction`)
+		if site.beacon then
+			beacons += 1
+			local found = false
+			for _, stone in W.WAYSTONES do
+				if stone.id == site.id then
+					local d = stone.at - site.at
+					found = math.abs(d.X) < site.half and math.abs(d.Y) < site.half
+					local boss = Bosses.MINI[WorldEventConfig.BOSS[site.id]]
+					local reach = WorldEventConfig.ARENA_RADIUS + WorldEventConfig.LEASH + boss.swipeRadius
+					assert(d.Magnitude > reach + 5, `{site.id} waystone out of the boss's reach and swipe`)
+				end
+			end
+			assert(found, `beacon site {site.id} has a waystone inside its zone`)
+			local edge = Frontier.lockedEdge(site.at.X, site.at.Y, Frontier.CURRENT_WEEK)
+			assert(edge > WorldEventConfig.ARENA_RADIUS + 60, `{site.id} arena clear of locked land`)
+		end
+	end
+	assert(beacons >= 3, "at least three beacon sites, so the world event moves round the map")
+	assert(W.tierAt(Vector3.new(0, 100, 0)) == 0, "the hub is tier 0")
+	assert(W.tierAt(Vector3.new(500, 100, 500)) == 0, "the Dawn Meadow is tier 0")
+	assert(W.tierAt(Vector3.new(-2650, 100, -2650)) == 3, "a kingdom is tier 3")
+	assert(W.tierAt(Vector3.new(W.POI.villageMillbrook.X, 100, W.POI.villageMillbrook.Y)) == 1, "a village is tier 1")
+	assert(W.tierAt(Vector3.new(0, -550, 0)) == 1, "outside every zone is tier 1")
 end

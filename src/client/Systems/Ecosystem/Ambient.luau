@@ -1,7 +1,8 @@
 --!strict
 -- Client-only ambient life round the camera: bird flocks, daytime butterflies over grass, night fireflies at lake
--- rims and river banks, the spin of parts tagged SpitRoast and sparks on parts tagged ForgeSparks. Time of day is
--- Lighting.ClockTime. Everything is local and cheap: a few dozen small parts, none of them replicated.
+-- rims and river banks, flyers (wyverns, eagles, ravens) circling every region's sky, the spin of parts tagged
+-- SpitRoast and sparks on parts tagged ForgeSparks. Time of day is Lighting.ClockTime. Everything is local and cheap:
+-- small parts, only the nearest flyers drawn, none of it replicated.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,8 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local A = Eco.AMBIENT
 local DAY_FROM, DAY_TO = 6.0, 18.5
 
+type Pose = (CFrame, number) -> ()
+type Flyer = { circle: Eco.Flyer, parts: { Part }, pose: Pose, phase: number, shown: boolean }
 type Mote = { part: Part, home: Vector3, seed: number, speed: number, retry: number }
 
 local terrainOnly = RaycastParams.new()
@@ -73,24 +76,46 @@ end
 
 local Ambient = {}
 
--- The wyvern before the World Tree: five dark parts re-posed every frame (body, head, tail, two flapping wings). Built
--- on the client so it shows from the spawn, past the streaming radius.
-local function wyvern(parent: Instance): (CFrame, number) -> ()
-	local s = A.wyvern.span / 90
-	local function piece(size: Vector3): Part
-		local p = dot(Color3.fromRGB(46, 34, 40), Enum.Material.SmoothPlastic, size * s)
-		p.Parent = parent
-		return p
-	end
-	local body, head, tail = piece(Vector3.new(9, 8, 34)), piece(Vector3.new(5, 5, 12)), piece(Vector3.new(3, 3, 30))
-	local wingL, wingR = piece(Vector3.new(42, 1.5, 22)), piece(Vector3.new(42, 1.5, 22))
-	return function(cf: CFrame, flap: number)
-		body.CFrame = cf
-		head.CFrame = cf * CFrame.new(0, 3 * s, -22 * s)
-		tail.CFrame = cf * CFrame.new(0, 0, 30 * s) * CFrame.Angles(0.15, 0, 0)
-		wingL.CFrame = cf * CFrame.new(-4 * s, 2 * s, 0) * CFrame.Angles(0, 0, -flap) * CFrame.new(-21 * s, 0, 0)
-		wingR.CFrame = cf * CFrame.new(4 * s, 2 * s, 0) * CFrame.Angles(0, 0, flap) * CFrame.new(21 * s, 0, 0)
-	end
+-- Flyer builders: parts are made once (unparented) and re-posed every frame while drawn. Built on the client so they
+-- show from the spawn, past the streaming radius. Each returns its parts and a pose function (cf, flap).
+local function piece(parts: { Part }, tint: Color3, size: Vector3, s: number): Part
+	local p = dot(tint, Enum.Material.SmoothPlastic, size * s)
+	table.insert(parts, p)
+	return p
+end
+
+-- body, head, tail, two flapping wings; the eagle is the lighter rig with a short tail and no head spike
+local function bigFlyer(tint: Color3, span: number, eagle: boolean): ({ Part }, Pose)
+	local s, parts = span / 90, {}
+	local body = piece(parts, tint, Vector3.new(9, 8, 34), s)
+	local head = piece(parts, tint, if eagle then Vector3.new(3, 3, 5) else Vector3.new(5, 5, 12), s)
+	local tail = piece(parts, tint, if eagle then Vector3.new(4, 1, 12) else Vector3.new(3, 3, 30), s)
+	local wingL = piece(parts, tint, Vector3.new(42, 1.5, if eagle then 14 else 22), s)
+	local wingR = piece(parts, tint, Vector3.new(42, 1.5, if eagle then 14 else 22), s)
+	local headAt = if eagle then CFrame.new(0, 2 * s, -19 * s) else CFrame.new(0, 3 * s, -22 * s)
+	local tailAt = if eagle then CFrame.new(0, 0, 22 * s) else CFrame.new(0, 0, 30 * s) * CFrame.Angles(0.15, 0, 0)
+	return parts,
+		function(cf: CFrame, flap: number)
+			body.CFrame = cf
+			head.CFrame = cf * headAt
+			tail.CFrame = cf * tailAt
+			wingL.CFrame = cf * CFrame.new(-4 * s, 2 * s, 0) * CFrame.Angles(0, 0, -flap) * CFrame.new(-21 * s, 0, 0)
+			wingR.CFrame = cf * CFrame.new(4 * s, 2 * s, 0) * CFrame.Angles(0, 0, flap) * CFrame.new(21 * s, 0, 0)
+		end
+end
+
+-- body and two wings
+local function raven(tint: Color3, span: number): ({ Part }, Pose)
+	local s, parts = span / 7, {}
+	local body = piece(parts, tint, Vector3.new(0.7, 0.7, 2.2), s)
+	local wingL = piece(parts, tint, Vector3.new(3, 0.15, 1.2), s)
+	local wingR = piece(parts, tint, Vector3.new(3, 0.15, 1.2), s)
+	return parts,
+		function(cf: CFrame, flap: number)
+			body.CFrame = cf
+			wingL.CFrame = cf * CFrame.Angles(0, 0, -flap) * CFrame.new(-1.6 * s, 0, 0)
+			wingR.CFrame = cf * CFrame.Angles(0, 0, flap) * CFrame.new(1.6 * s, 0, 0)
+		end
 end
 
 function Ambient.start()
@@ -117,7 +142,22 @@ function Ambient.start()
 		table.insert(flies, { part = p, home = Vector3.zero, seed = math.random() * 100, speed = 0, retry = 0 })
 	end
 
-	local poseWyvern = wyvern(folder)
+	-- every flyer of every circle, built once; only the nearest few (see the 0.5 s pick) are parented and posed
+	local flyers: { Flyer } = {}
+	for _, c in A.flyers do
+		for k = 1, c.count do
+			local parts, pose
+			if c.kind == "raven" then
+				parts, pose = raven(c.tint, c.span)
+			else
+				parts, pose = bigFlyer(c.tint, c.span, c.kind == "eagle")
+			end
+			table.insert(flyers, { circle = c, parts = parts, pose = pose, phase = (k - 1) / c.count, shown = false })
+		end
+	end
+	local candidates: { Flyer } = {}
+	local dist: { [Flyer]: number } = {}
+	local nextPick = 0
 	local wasDay: boolean? = nil
 	local flockCentre = Vector3.zero
 	local nextHome = 0
@@ -169,18 +209,59 @@ function Ambient.start()
 			flockCentre = camPos
 				+ Vector3.new(math.random(-1, 1) * A.birdRange * 0.5, 0, math.random(-1, 1) * A.birdRange * 0.5)
 		end
-		do
-			-- the wyvern glides in a circle, banked into the turn, beating its wings in bursts
-			local a = now * A.wyvern.omega
-			local centre = WorldLayout.POI.worldTree * A.wyvern.along
-			local at = Vector3.new(
-				centre.X + math.cos(a) * A.wyvern.radius,
-				A.wyvern.altitude + math.sin(now * 0.3) * 40,
-				centre.Y + math.sin(a) * A.wyvern.radius
-			)
-			local heading = Vector3.new(-math.sin(a), 0, math.cos(a))
-			local beat = 0.3 + 0.7 * math.max(0, math.sin(now * 0.25))
-			poseWyvern(CFrame.lookAt(at, at + heading) * CFrame.Angles(0, 0, -0.35), math.sin(now * 3) * 0.45 * beat)
+		-- every 0.5 s: draw the nearest in-range flyers whose time of day matches, at most A.skyMax
+		if now >= nextPick then
+			nextPick = now + 0.5
+			table.clear(candidates)
+			for _, f in flyers do
+				local c = f.circle
+				local d = (Vector2.new(camPos.X, camPos.Z) - c.centre).Magnitude
+				if d <= A.skyRange and (c.time == nil or (c.time == "day") == day) then
+					dist[f] = d
+					table.insert(candidates, f)
+				end
+			end
+			table.sort(candidates, function(a, b)
+				return dist[a] < dist[b]
+			end)
+			for _, f in flyers do
+				dist[f] = nil
+			end
+			for i = 1, math.min(#candidates, A.skyMax) do
+				dist[candidates[i]] = 0 -- reused as the "drawn" mark
+			end
+			for _, f in flyers do
+				local show = dist[f] == 0
+				if show ~= f.shown then -- only a flyer whose state changes is re-parented
+					f.shown = show
+					for _, p in f.parts do
+						p.Parent = if show then folder else nil
+					end
+				end
+			end
+		end
+		-- flyers glide in circles, banked into the turn, beating their wings in bursts (ravens flap fast and bob)
+		for _, f in flyers do
+			if f.shown then
+				local c = f.circle
+				local isRaven = c.kind == "raven"
+				local a = now * c.omega + f.phase * math.pi * 2
+				local sign = if c.omega < 0 then -1 else 1
+				local bob = if isRaven
+					then math.sin(now * 5 + f.phase * 20) * 4
+					else math.sin(now * 0.3 + f.phase * 6) * 40
+				local at = Vector3.new(
+					c.centre.X + math.cos(a) * c.radius,
+					c.altitude + bob * (c.span / 120 + 0.2),
+					c.centre.Y + math.sin(a) * c.radius
+				)
+				local heading = Vector3.new(-math.sin(a) * sign, 0, math.cos(a) * sign)
+				local beat = if isRaven then 1 else 0.3 + 0.7 * math.max(0, math.sin(now * 0.25 + f.phase * 6))
+				local flap = math.sin(now * (if isRaven then 14 else 3) + f.phase * 10)
+					* (if isRaven then 0.6 else 0.45)
+					* beat
+				f.pose(CFrame.lookAt(at, at + heading) * CFrame.Angles(0, 0, -0.35 * sign), flap)
+			end
 		end
 		for i, b in birds do
 			b.part.Parent = if day then folder else nil

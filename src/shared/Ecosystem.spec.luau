@@ -52,4 +52,19 @@ return function()
 	local drake = Eco.SPECIES.Drake
 	assert(drake.altitude and drake.omega and drake.omega[1] > 0 and drake.omega[1] <= drake.omega[2], "drake circle")
 	assert(Eco.TICK > 0 and Eco.LEG > 0 and Eco.RENDER_R > Eco.LEG, "tick numbers positive")
+	-- sky flyers
+	local A = Eco.AMBIENT
+	assert(A.skyRange > 0 and A.skyMax >= 1, "sky range and cap positive")
+	local parts = 0
+	for i, f in A.flyers do
+		assert(f.kind == "wyvern" or f.kind == "eagle" or f.kind == "raven", `flyer {i}: valid kind`)
+		assert(f.radius > 0 and f.span > 0, `flyer {i}: radius and span positive`)
+		assert(f.altitude >= 150 and f.altitude <= 2500, `flyer {i}: altitude 150-2500`)
+		assert(math.abs(f.omega) > 0 and math.abs(f.omega) <= 0.5, `flyer {i}: omega 0 < |w| <= 0.5`)
+		assert(f.count >= 1 and f.count <= 12, `flyer {i}: count 1-12`)
+		assert(math.abs(f.centre.X) <= 3700 and math.abs(f.centre.Y) <= 3700, `flyer {i}: centre inside the map`)
+		assert(f.time == nil or f.time == "day" or f.time == "night", `flyer {i}: time nil, day or night`)
+		parts += f.count * (if f.kind == "raven" then 3 else 5)
+	end
+	assert(parts <= 150, `flyer parts at most 150, got {parts}`)
 end

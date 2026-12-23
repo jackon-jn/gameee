@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Underwater = require(script.Parent.Underwater)
 local Wake = require(script.Wake)
 
 local Seascape = {}
@@ -17,9 +18,9 @@ local SEA_Y = WorldLayout.SEA_Y
 local TILE = 2048
 local RINGS = 4
 -- Matched by capture to the sea-blended terrain water beside them, seen from 70 studs over the south beach at 16:40
--- (rendered 84,178,209 against the water's 86,191,219 before the last nudge, 2026-12-21).
-local TILE_NEAR = Color3.fromRGB(140, 220, 215)
-local TILE_FAR = Color3.fromRGB(160, 222, 228) -- paler toward the horizon, as in the reference
+-- (rendered 84,178,209 against the water's 86,191,219 before the last nudge, 2026-12-21). One colour for every ring:
+-- a paler step per ring drew thin lines across the horizon from the cliff tops (#53); the haze pales it with distance.
+local TILE_COLOUR = Color3.fromRGB(140, 220, 215)
 -- Terrain water near any coast blends to the sea look; inland water keeps the place's own.
 -- Full from the cliff line out, so the coast band matches the tiles wherever the coast can be seen through the haze.
 local SEA_WATER = Color3.fromRGB(0, 190, 220)
@@ -96,7 +97,7 @@ function Seascape.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Seascape"
 
-	-- Ocean: square rings of tiles past the terrain water (2,048 studs out on every side), paler with distance.
+	-- Ocean: square rings of tiles past the terrain water (2,048 studs out on every side).
 	local waves: { Texture } = {}
 	local cells = RINGS + 2 -- cells per side of the origin
 	for i = -cells, cells - 1 do
@@ -105,13 +106,12 @@ function Seascape.start()
 			local ring = math.max(math.floor(math.abs(cx) / TILE), math.floor(math.abs(cz) / TILE)) + 1 - HALF / TILE
 			-- the first ring is terrain water on every side: the Southern Sea, and the edge apron (WorldSea, #53)
 			if ring >= 2 then
-				local colour = TILE_NEAR:Lerp(TILE_FAR, (ring - 1) / (RINGS - 1))
 				local tile = newPart(
 					"B",
 					CFrame.new(cx, SEA_Y - 0.5 - 2, cz),
 					Vector3.new(TILE, 4, TILE),
 					Enum.Material.SmoothPlastic,
-					colour
+					TILE_COLOUR
 				)
 				tile.Reflectance = 0.15
 				tile.Name = "Ocean"
@@ -185,6 +185,7 @@ function Seascape.start()
 	local terrain = workspace.Terrain
 	local inlandWater, inlandClarity = terrain.WaterColor, terrain.WaterTransparency
 	local seaBlend = -1 -- forces the first write
+	local lastWater: Color3? = nil
 	local camera = workspace.CurrentCamera
 
 	-- One slow update for waves, whirlpool, water blend, glints and wakes: 15 Hz is plenty for such slow motion.
@@ -208,8 +209,12 @@ function Seascape.start()
 			else seaBlend + math.clamp(coast - seaBlend, -step / WATER_BLEND_SECONDS, step / WATER_BLEND_SECONDS)
 		if math.abs(blend - seaBlend) > 0.002 then
 			seaBlend = blend
-			terrain.WaterColor = inlandWater:Lerp(SEA_WATER, blend)
 			terrain.WaterTransparency = inlandClarity + (SEA_WATER_CLARITY - inlandClarity) * blend
+		end
+		local water = Underwater.water(inlandWater:Lerp(SEA_WATER, seaBlend))
+		if water ~= lastWater then
+			lastWater = water
+			terrain.WaterColor = water
 		end
 		local sun = Lighting:GetSunDirection()
 		local day = math.clamp(sun.Y * 4, 0, 1) -- full once the sun is ~15 degrees up

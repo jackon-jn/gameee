@@ -51,4 +51,17 @@ function MapFog.reveal(s: string, x: number, z: number, radius: number?): (strin
 	return table.concat(chars), true
 end
 
+-- Whether the cell of world point (x, z), or one that touches it, is uncovered.
+function MapFog.near(s: string, x: number, z: number): boolean
+	local cx, cz = math.floor((x + HALF) / CELL), math.floor((z + HALF) / CELL)
+	for row = math.max(0, cz - 1), math.min(N - 1, cz + 1) do
+		for column = math.max(0, cx - 1), math.min(N - 1, cx + 1) do
+			if string.byte(s, row * N + column + 1) == 49 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 return MapFog
