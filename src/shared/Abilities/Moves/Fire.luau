@@ -148,7 +148,7 @@ Abilities["White Heat"] = {
 
 -- Both hands lift the whole sky, then pull it down.
 Abilities["Kiln of the Sky"] = {
-	hit = 0.36, root = 0.2, range = 90, channel = 4, place = 11, keys = {
+	hit = 0.36, range = 90, ready = 8, channel = 4, place = 11, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
 		{ 0.16, 60, 40, 0, 0, 60, 40, 0, 6, 0, 0, 0.4, 0, 0, 0 },
 		{ 0.36, 166, 22, 0, 0, 166, 22, 0, -16, 0, 0, 0.4, 0, 0.3, 0 },

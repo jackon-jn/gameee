@@ -1248,7 +1248,15 @@ Fire["White Heat"] = {
 -- 13 Kiln of the Sky -----------------------------------------------------------------------------------------------------------------------------------------
 
 Fire["Kiln of the Sky"] = {
-	cast = Skyfire.flare,
+	cast = function(fx)
+		Forge.take(fx, 0.6, (Abilities.BY_NAME[fx.name].move.ready or 8) + 1)
+	end,
+	raise = function(fx) -- the ball in hand is the flare that opens the sky
+		Skyfire.flare(fx, Forge.out(fx.caster))
+	end,
+	away = function(fx)
+		Forge.out(fx.caster)
+	end,
 	kiln = Skyfire.ring,
 	stone = Skyfire.stone,
 	stoneHit = Skyfire.stoneHit,

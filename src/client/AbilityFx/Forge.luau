@@ -188,13 +188,15 @@ local function drop(caster: Model)
 end
 
 -- It goes out: a breath of thin black smoke.
-function Forge.out(caster: Model)
+-- Returns where it was.
+function Forge.out(caster: Model): Vector3?
 	local sun = suns[caster]
 	if sun then
 		Kit.burst(Sun.SMOKE, CFrame.new(sun.at), SOOT, sun.diameter * 0.5, 4)
 		Kit.burst(Sun.SPARKS, CFrame.new(sun.at), YELLOW, 0.4, 5)
 		drop(caster)
 	end
+	return sun and sun.at
 end
 
 function Forge.take(fx: Fx, grow: number, life: number)

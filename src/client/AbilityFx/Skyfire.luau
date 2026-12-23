@@ -141,8 +141,8 @@ end
 -- The ring in the sky ------------------------------------------------------------------------------------------------------------
 
 -- Fire climbs from the caster to where the ring will open.
-function Skyfire.flare(fx: Fx)
-	local from = Kit.hand(fx.caster, false) or fx.at
+function Skyfire.flare(fx: Fx, start: Vector3?)
+	local from = start or Kit.hand(fx.caster, false) or fx.at
 	local flat = (fx.to - from) * FLAT
 	local to = from + flat * math.min(1, 60 / math.max(flat.Magnitude, 1)) + UP * SKY
 	local comet = newComet(from, 1.3, 0.35, true)

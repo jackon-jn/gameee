@@ -32,12 +32,13 @@ local LET_GO = 0.15 -- seconds the mouse still belongs to an ability after it le
 local HOLD_TOUCH = 0.25 -- a finger this long on the slot lobs; shorter puts away
 local LANDING = 13 -- radius of its landing circle
 local OUT_TEXT = "throw / lob / put away"
+local HOLD_TEXT = "hold attack / put away" -- an ability that works while the attack button is held
 
 type Slot = {
 	ready: number, -- os.clock() at which its cooldown is over
 	again: number, -- until when a second press does the ability's second part
 	down: boolean,
-	held: boolean, -- a charge or a channel runs while the key is down
+	held: boolean, -- a charge or a channel runs while the key (after `ready`: the attack button) is down
 }
 
 local Client = {}
@@ -135,9 +136,19 @@ local function aimFor(slot: number): Vector3?
 	return aimPoint(body.Position, (ability.move.range or Abilities.RANGE) * style.range)
 end
 
+-- The slot whose ability runs on the attack button instead of its key, so the fingers stay free to move.
+local function byButton(): number?
+	for slot, state in slots do
+		if state.held and Abilities.BY_NAME[loadout[slot]].move.ready then
+			return slot
+		end
+	end
+	return nil
+end
+
 -- Keeps the weapon still while the hands are full: neither this client nor the engine swings it.
 local function hands()
-	local full = out ~= nil or dive ~= nil or os.clock() < handsUntil
+	local full = out ~= nil or dive ~= nil or byButton() ~= nil or os.clock() < handsUntil
 	if full ~= (player:GetAttribute("HandsFull") ~= nil) then
 		player:SetAttribute("HandsFull", if full then true else nil)
 	end
@@ -205,24 +216,27 @@ local function putAway()
 	dropOut()
 end
 
--- Throws or lobs what is in hand.
+-- Throws or lobs what is in hand, or raises it and holds it on (`channel`).
 local function send(how: string)
 	local char, mine = player.Character, out
 	if not (char and mine) or not able() or poor(mine.slot, Abilities.BY_NAME[mine.name]) then
 		return
 	end
 	local aim = aimFor(mine.slot)
-	local clip = Casting.clip(select(2, Weapons.held(char)), how)
+	local move = Abilities.BY_NAME[mine.name].move
+	local way = if move.channel then "raise" else how
+	local clip = Casting.clip(select(2, Weapons.held(char)), way)
 	if not (aim and clip) then
 		return
 	end
 	last = os.clock()
 	face(aim)
 	CombatHud.pressSlot(hudId(mine.slot))
-	Body.phase(char, mine.name, how)
-	local grown = (last - mine.since) / (Abilities.BY_NAME[mine.name].move.charge or 1)
-	AbilityFx.predict(char, mine.name, { aim = aim, time = clip.hit, charge = math.clamp(grown, 0.15, 1) }, how)
+	Body.phase(char, mine.name, way, if move.channel then move.channel + 1 else nil)
+	local grown = (last - mine.since) / (move.charge or 1)
+	AbilityFx.predict(char, mine.name, { aim = aim, time = clip.hit, charge = math.clamp(grown, 0.15, 1) }, way)
 	Net.fireServer("Abilities.Cast", mine.slot, how, aim)
+	slots[mine.slot].held = move.channel ~= nil
 	dropOut()
 end
 
@@ -244,7 +258,9 @@ end
 -- The attack button ("throw") or the block button ("lob") while they belong to an ability.
 local function click(how: string)
 	if out then
-		send(how)
+		if how == "throw" or not Abilities.BY_NAME[out.name].move.channel then
+			send(how)
+		end
 	elseif dive and how == "throw" and not dive.press then
 		local body = root()
 		dive.press = true
@@ -282,7 +298,7 @@ local function try(slot: number): boolean
 		state.again = 0
 	elseif move.ready then
 		out = { slot = slot, name = name, since = now }
-		CombatHud.setCount(hudId(slot), OUT_TEXT)
+		CombatHud.setCount(hudId(slot), if move.channel then HOLD_TEXT else OUT_TEXT)
 		hands()
 		AbilityFx.predict(char, name, { aim = aim, time = move.hit })
 	else
@@ -298,17 +314,14 @@ local function try(slot: number): boolean
 	return true
 end
 
-function Client.lift(slot: number)
-	local state = slots[slot]
-	state.down = false
-	if fingerSince and out and out.slot == slot then
-		putAway()
-	end
-	fingerSince = nil
-	if not state.held then
+-- The key or button of a charge or channel came up: the ability finishes.
+local function letGo(slot: number?)
+	local state = slot and slots[slot]
+	if not (slot and state and state.held) then
 		return
 	end
 	state.held = false
+	handsUntil = os.clock() + LET_GO
 	local char = player.Character
 	if char then
 		Body.release(char, loadout[slot])
@@ -317,6 +330,18 @@ function Client.lift(slot: number)
 	if aim then
 		face(aim)
 		Net.fireServer("Abilities.Cast", slot, "up", aim)
+	end
+end
+
+function Client.lift(slot: number)
+	local state = slots[slot]
+	state.down = false
+	if fingerSince and out and out.slot == slot then
+		putAway()
+	end
+	fingerSince = nil
+	if byButton() ~= slot or onTouch() then
+		letGo(slot)
 	end
 end
 
@@ -332,9 +357,14 @@ local function press(slot: number)
 		end
 		return
 	end
+	local running = byButton()
+	letGo(running) -- any ability key ends what the attack button holds
+	if running == slot then
+		return
+	end
 	if out and out.slot == slot then
 		if onTouch() then
-			fingerSince = os.clock() -- a short touch puts away, a long one lobs
+			fingerSince = os.clock() -- a short touch puts away, a long one lobs or holds on
 		else
 			putAway()
 		end
@@ -360,6 +390,8 @@ local function stepOut()
 	if fingerSince and os.clock() - fingerSince > HOLD_TOUCH then
 		send("lob")
 		return
+	elseif move.place then
+		return -- stepPlace draws its circle
 	end
 	local aim = aimFor(mine.slot)
 	if aim then
@@ -381,21 +413,22 @@ local function stepOut()
 	end
 end
 
--- The circle of an ability that is placed while its key is held. It moves as fast as the server moves the real one.
+-- The circle of an ability that is placed: on the aim while in hand; once it runs, as fast as the server moves the real one.
 local placed: Vector3? = nil
 local function stepPlace(dt: number)
 	local body, char = root(), player.Character
 	for slot, state in slots do
 		local ability = Abilities.BY_NAME[loadout[slot]]
 		local radius = ability and ability.move.place
-		local aim = if state.held and radius then aimFor(slot) else nil
+		local inHand = out ~= nil and out.slot == slot
+		local aim = if (state.held or inHand) and radius then aimFor(slot) else nil
 		if radius and aim and body and char and able() then
 			local style = Casting.style(select(2, Weapons.held(char)))
 			local way = (aim - body.Position) * Vector3.new(1, 0, 1)
 			local most = Casting.PLACE_REACH * style.range
 			local goal = body.Position + (if way.Magnitude > most then way.Unit * most else way)
 			goal = Vector3.new(goal.X, math.max(aim.Y, body.Position.Y), goal.Z)
-			local at = placed or goal
+			local at = if inHand then goal else placed or goal
 			local move = goal - at
 			local far = Casting.PLACE_SPEED * dt
 			at += if move.Magnitude > far then move.Unit * far else move
@@ -491,7 +524,9 @@ local function step(dt: number)
 			local aim = if state.held then aimFor(slot) else nil
 			if aim then
 				sinceAim = 0
-				face(aim)
+				if not Abilities.BY_NAME[loadout[slot]].move.place then -- a circle needs no facing: walk on as you like
+					face(aim)
+				end
 				Net.fireServer("Abilities.Aim", aim)
 				break
 			end
@@ -534,6 +569,11 @@ local function makeInput()
 		action.Pressed:Connect(function()
 			click(how)
 		end)
+		if how == "throw" then
+			action.Released:Connect(function()
+				letGo(byButton())
+			end)
+		end
 		action.Parent = context
 	end
 	context.Parent = ReplicatedStorage
@@ -547,10 +587,16 @@ local function makeInput()
 			click("lob")
 		end
 	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			letGo(byButton())
+		end
+	end)
 	UserInputService.TouchTapInWorld:Connect(function(position, onInterface)
 		if not onInterface then
 			tapAt = position
 			click("throw")
+			letGo(byButton())
 			tapAt = nil
 		end
 	end)

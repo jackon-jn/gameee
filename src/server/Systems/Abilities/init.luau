@@ -171,7 +171,7 @@ function Abilities.cast(caster: Model, name: string, aim: Vector3, charge: numbe
 	local hit = hitOf(ability.move, weapon)
 	c:tell("cast", { aim = c.aim, time = hit })
 	if ability.move.ready then
-		local way = how or "throw"
+		local way = if ability.move.channel then "raise" else how or "throw"
 		c.how = way
 		local wait = hit + (ability.move.charge or 0) * c.charge
 		local swing = (Casting.style(weapon) :: any)[way].hit
@@ -257,7 +257,20 @@ local function pay(player: Player, state: Caster, cost: number)
 	player:SetAttribute("Mana", math.floor(state.mana))
 end
 
--- Throws or lobs what is in hand. Mana and cooldown start here.
+-- A channel runs until its button comes up (`release`) or its time is over.
+local function hold(player: Player, state: Caster, slot: number, c: any, time: number)
+	c.held = true
+	state.held[slot] = c
+	task.delay(time, function()
+		c.held = false
+		if state.held[slot] == c then
+			state.held[slot] = nil
+			tellSlot(player, slot, "stop", 0)
+		end
+	end)
+end
+
+-- Throws or lobs what is in hand, or raises it and holds it on (`channel`). Mana and cooldown start here.
 local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	local state = stateOf(player)
 	local caster = player.Character
@@ -287,11 +300,16 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	pay(player, state, cost)
 	cool(player, out.name, ability.cooldown)
 	local c = Cast.new(caster, out.name, reach(root, aim, rangeOf(ability.move, out.weapon)))
-	c.slot, c.how, c.weapon = slot, how, out.weapon
+	local way = if ability.move.channel then "raise" else how
+	c.slot, c.how, c.weapon = slot, way, out.weapon
 	c.charge = math.clamp((now - out.since) / (ability.move.charge or 1), 0.15, 1)
-	local hit = if how == "lob" then style.lob.hit else style.throw.hit
-	c:tell(how, { aim = c.aim, time = hit, charge = c.charge })
-	task.delay(math.max(0, drawn - now) + hit - EARLY, function()
+	local hit = (style :: any)[way].hit
+	c:tell(way, { aim = c.aim, time = hit, charge = c.charge })
+	hit += math.max(0, drawn - now)
+	if ability.move.channel then
+		hold(player, state, slot, c, hit + ability.move.channel)
+	end
+	task.delay(hit - EARLY, function()
 		if able(caster) then
 			go(c)
 		end
@@ -380,15 +398,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 	local hit = hitOf(move, weapon)
 	c:tell("cast", { aim = point, time = hit })
 	if move.channel then
-		c.held = true
-		state.held[slot] = c
-		task.delay(hit + move.channel, function()
-			c.held = false
-			if state.held[slot] == c then
-				state.held[slot] = nil
-				tellSlot(player, slot, "stop", 0)
-			end
-		end)
+		hold(player, state, slot, c, hit + move.channel)
 	end
 	task.delay(math.max(0, hit - EARLY), function()
 		if able(caster) then

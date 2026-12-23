@@ -8,7 +8,7 @@ How each kind of weapon calls an ability. Every ability shares these moves, so a
 | `draw` | an ability that stays in hand (`Move.ready`) | until it is thrown, lobbed or put away |
 | `throw` | left mouse button | no |
 | `lob` | right mouse button | no |
-| `raise` | an ability placed while held (`Move.place`); the rest of the clip pulls it down | until the key comes up |
+| `raise` | an ability placed while held (`Move.channel`, `Move.place`), after `draw` when it also has `ready`; the rest of the clip pulls it down | until the attack button (or the key, without `ready`) comes up |
 
 An ability with none of these plays its own move from `Shared.Abilities.Moves`.
 
@@ -34,6 +34,7 @@ Place and speed come from `Casting.divePlace` and `Casting.diveStep` (one speed 
 ## Rules
 - Legs keep their stride: walking, jumping and dashing work while something is out. A swing, a dodge or a new cast takes over at once.
 - A held pose breathes.
+- An ability that is held or placed is driven with the mouse: the key only takes it out and puts it away, so every finger stays free to move.
 - The mouse buttons belong to the ability until it is thrown or put away; the weapon works right after.
 - The aim follows the mouse.
 - A landing or aiming circle is drawn the whole time it can be used. `Kit.part` starts invisible: set `Transparency`.

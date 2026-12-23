@@ -353,15 +353,17 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 		if not mine then
 			Body.play(caster, name, true)
 		end
-	elseif look == "throw" or look == "lob" or look == "raise" then
+	elseif look == "throw" or look == "lob" then
 		Body.phase(caster, name, look)
+	elseif look == "raise" then
+		Body.phase(caster, name, look, (Abilities.BY_NAME[name].move.channel or 0) + 1)
 	elseif look == "dive" then
 		Body.phase(caster, name, "rise", Casting.RISE + Casting.HOVER + 1)
 	elseif look == "ignite" then
 		Body.phase(caster, name, "fall", data.time + 0.4)
 	elseif look == "diveEnd" then
 		Body.phase(caster, name, "land")
-	elseif look == "release" or look == "away" or look == "kilnEnd" then
+	elseif look == "release" or look == "away" or look == "kilnEnd" or look == "fall" then
 		Body.release(caster, name)
 	elseif look == "again" and not mine then
 		Body.play(caster, name)
