@@ -90,6 +90,19 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 |---|---|---|---|
 | Sword stance, six sword moves and the spear thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 
+## Soul sword sounds (CC0 1.0)
+
+Raw material for `art/soulsword/sounds.py`; the packs themselves are not in this repo. Rendered with Pedalboard (Spotify, GPLv3), a tool that is not part of the game.
+
+| What we use it for | Source | Author | URL |
+|---|---|---|---|
+| Sword swings | Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
+| Blows and the stab | 37 hits/punches | Independent.nu (submitted by qubodup) | https://opengameart.org/content/37-hitspunches |
+| Howls, screams and strain of the souls | 80 CC0 creature SFX | rubberduck | https://opengameart.org/content/80-cc0-creature-sfx |
+| Stone knock | 80 CC0 RPG SFX | rubberduck | https://opengameart.org/content/80-cc0-rpg-sfx |
+| Bone and wood cracks, slams | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
+| Breath of the souls | Ghost breath | qubodup | https://opengameart.org/content/ghost-breath |
+
 ## Free Roblox pack, no licence text stated
 
 | What we use | Source | Author | URL |
