@@ -62,6 +62,9 @@ Contract.REMOTES = {
 	{ name = "Limbs.Shop", direction = "toClient", payload = { "string" } }, -- "bought", "gold" or "full"
 	{ name = "Limbs.Sync", direction = "toClient", payload = { "string", "string", "string" } }, -- limb, status, source ("" = none)
 	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint or bandage
+	{ name = "Loot.Show", direction = "toClient", payload = { "string", "Vector3", "string", "string" } }, -- id, where, label, rarity (owner only)
+	{ name = "Loot.Take", direction = "toServer", payload = { "string" } }, -- id of one of the caller's own drops
+	{ name = "Loot.Taken", direction = "toClient", payload = { "string", "boolean" } }, -- id, paid (false: bag or wallet full)
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{
 		name = "MapPins.Edit",
@@ -73,6 +76,7 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
+	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
 	{ name = "PlayerIsland.Menu", direction = "toClient", payload = { "table" } },
 	{

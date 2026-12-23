@@ -101,8 +101,9 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	icon.Parent = frame
 
 	local name = Theme.label(frame, "", { size = 11, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
-	name.Position = UDim2.fromScale(0.08, 0.25)
-	name.Size = UDim2.fromScale(0.84, 0.55)
+	name.Position = UDim2.fromScale(0, 0.25)
+	name.Size = UDim2.fromScale(1, 0.55)
+	name.TextScaled = true -- a phone's circles are 32 px wide: a long name shrinks instead of losing letters
 
 	local key = Theme.label(frame, def.key, { size = 11, bold = true, color = Theme.TAN_LIGHT })
 	key.Position = UDim2.fromOffset(5, 2)
