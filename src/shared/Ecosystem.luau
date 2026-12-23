@@ -1,7 +1,7 @@
 --!strict
 -- Numbers and recipes of the living ecosystem (docs/MVP-SPEC.md, Ecosystem): species, counts, speeds, radii, where
--- they live, and the part-built look a client uses when the Blender kit model is missing. All creatures are
--- non-hostile: nothing here deals damage to a player. Times are seconds, distances studs, speeds studs per second.
+-- they live, and the part-built look a client uses when the Blender kit model is missing. No creature starts a fight:
+-- wolves and knights only fight back (`attack`). Times are seconds, distances studs, speeds studs per second.
 local Eco = {}
 
 Eco.TICK = 0.2 -- seconds between server decisions
@@ -10,7 +10,21 @@ Eco.RENDER_R = 650 -- clients animate only creatures this close to the camera
 Eco.SMOOTH = 8 -- client easing per second toward the server's position
 Eco.CAUGHT_FADE = 1.5 -- seconds a caught stag fades out before it reappears at its herd
 Eco.DEAD_RESPAWN = 20 -- seconds an Enemy creature whose Humanoid died stays gone
+Eco.LEASH = 70 -- an angry creature fights only players this close to where it was struck
+Eco.PACK = 60 -- wolves of the same pack this close to a struck one join it
+Eco.CALM = 6 -- seconds without a hit or a player it can reach before it calms down and heals
+Eco.FOLLOW = 0.4 -- seconds a creature holds still after its blow
 Eco.MAX_SLOPE_Y = 0.7 -- the ground normal's Y must be at least this (about 45 degrees)
+
+-- How a struck creature fights back. The blow lands `windup` after it stops, on players still in front of it.
+export type Attack = {
+	source: string, -- Limbs.SOURCES: which limb it hurts
+	damage: number,
+	range: number, -- flat studs the blow reaches; it stops to strike at START of this
+	windup: number,
+	cooldown: number, -- seconds from one blow to the next windup
+	run: number, -- charge speed; a player walks 16
+}
 
 export type Species = {
 	id: string,
@@ -37,6 +51,7 @@ export type Species = {
 	lateral: number?, -- knight: share of the road's half width it may stand off the centreline
 	altitude: { number }?, -- drake: studs above the ground at the circle's centre
 	omega: { number }?, -- drake: radians per second
+	attack: Attack?, -- wolf and knight: fights back when struck
 }
 
 Eco.SPECIES = {
@@ -72,6 +87,7 @@ Eco.SPECIES = {
 		chaseMax = 7, -- seconds of chase before the wolf tires
 		rest = { 8, 14 }, -- seconds resting after a catch or a tired chase
 		stalk = 200,
+		attack = { source = "Bite", damage = 8, range = 8, windup = 0.5, cooldown = 1.6, run = 20 } :: Attack,
 	},
 	Warhorse = {
 		id = "Warhorse",
@@ -102,6 +118,7 @@ Eco.SPECIES = {
 		height = 22,
 		step = 30, -- patrol waypoint spacing along the road
 		lateral = 0.3, -- share of the road's half width a knight may stand off the centreline
+		attack = { source = "Blade", damage = 18, range = 14, windup = 0.9, cooldown = 2.5, run = 12 } :: Attack,
 	},
 	Drake = {
 		id = "Drake",
@@ -355,5 +372,18 @@ Eco.LOOK = {
 } :: { [string]: { Box } }
 -- Drake looks hover: its model origin is the body centre, not the feet.
 Eco.LOOK_HOVER = { Drake = true } :: { [string]: boolean }
+
+Eco.START = 0.75 -- share of the range at which it stops to strike, so stepping back in time avoids the blow
+
+-- True if a blow from `from`, facing `yaw`, reaches a player at `at`: within `range`, no higher or lower than `tall`,
+-- and in front (about 70 degrees to each side) unless they stand on top of it.
+function Eco.strikes(from: Vector3, yaw: number, at: Vector3, range: number, tall: number): boolean
+	local x, z = at.X - from.X, at.Z - from.Z
+	local dist = math.sqrt(x * x + z * z)
+	if not (dist <= range) or math.abs(at.Y - from.Y) > tall then
+		return false
+	end
+	return dist < 2 or (-math.sin(yaw) * x - math.cos(yaw) * z) / dist > 0.34
+end
 
 return Eco

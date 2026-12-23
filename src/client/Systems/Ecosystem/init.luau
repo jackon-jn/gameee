@@ -1,7 +1,7 @@
 --!strict
 -- The ecosystem as this player sees it (docs/MVP-SPEC.md, Ecosystem). The server writes each creature's leg
 -- (EcoFrom, EcoTo, EcoT0, EcoSpeed), facing (EcoYaw) and state; here a local visual follows it on the server's clock:
--- it glides along the leg with a bob, grazes with its head down, lunges in a skirmish, flaps a drake's wings and fades
+-- it glides along the leg with a bob, grazes with its head down, rears back and lunges to strike, flaps a drake's wings and fades
 -- a caught stag. Nothing is sent to the server. Only creatures near the camera are drawn.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,14 +49,29 @@ local function target(m: Model, t: number, yaw: number): (Vector3, number)
 	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
 		return m:GetPivot().Position, yaw
 	end
+	local rawYaw = m:GetAttribute("EcoYaw")
+	local facing = if type(rawYaw) == "number" then rawYaw else yaw
 	local speed, t0 = m:GetAttribute("EcoSpeed"), m:GetAttribute("EcoT0")
 	local dist = (to - from).Magnitude
 	if type(speed) ~= "number" or type(t0) ~= "number" or speed <= 0 or dist < 0.01 then
-		return from, yaw
+		return from, facing
 	end
 	local a = math.clamp((t - t0) * speed / dist, 0, 1)
-	local facing = m:GetAttribute("EcoYaw")
-	return from:Lerp(to, a), if type(facing) == "number" then facing else yaw
+	return from:Lerp(to, a), facing
+end
+
+-- A blow at `since` seconds after the creature stopped: it leans back for the whole windup (the tell), then lunges.
+local function blow(species: string, since: number): (number, number)
+	local attack = (Eco.SPECIES :: any)[species].attack :: Eco.Attack?
+	if attack == nil then
+		return 0, 0
+	end
+	if since < attack.windup then
+		local back = math.clamp(since / attack.windup, 0, 1)
+		return 0.3 * back, -0.15 * attack.range * back
+	end
+	local out = math.max(0, 1 - (since - attack.windup) / Eco.FOLLOW)
+	return -0.25 * out, 0.4 * attack.range * out
 end
 
 local function setFade(v: Vis, hidden: boolean)
@@ -156,13 +171,15 @@ local function step(dt: number)
 					lunge = math.max(swing, 0) * 2.5
 				end
 				roll = swing * 0.12
+			elseif state == "Attack" then
+				pitch, lunge = blow(v.species, t - ((m:GetAttribute("EcoT0") :: number?) or t))
 			elseif drake then
 				roll = -(m:GetAttribute("EcoOmega") :: number) * 4
 			elseif moving then
-				local rate = if state == "Flee" or state == "Chase" then 11 else 6
-				lift = math.abs(math.sin(t * rate + v.seed))
-					* (if state == "Flee" or state == "Chase" then 0.5 else 0.25)
-				pitch = if state == "Flee" or state == "Chase" then -0.08 else 0
+				local running = state == "Flee" or state == "Chase" or state == "Charge"
+				local rate = if running then 11 else 6
+				lift = math.abs(math.sin(t * rate + v.seed)) * (if running then 0.5 else 0.25)
+				pitch = if running then -0.08 else 0
 			end
 			if (Eco.SPECIES :: any)[v.species].enemy then
 				local up, bow, lean = limp(m, v)

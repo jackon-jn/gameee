@@ -488,11 +488,12 @@ Owner: jackon-jn. Server `src/server/Systems/Lava`, client `src/client/Systems/L
 
 ## Ecosystem and kingdoms (2026-12-16)
 
-Owner: jackon-jn. The living world of the 8,192 stud overworld (`WorldLayout.HALF` 4096, play square `PLAY_HALF` 3700, Dawn Meadow radius 1000 round the hub). Every creature is non-hostile in Week 1: nothing here damages a player.
+Owner: jackon-jn. The living world of the 8,192 stud overworld (`WorldLayout.HALF` 4096, play square `PLAY_HALF` 3700, Dawn Meadow radius 1000 round the hub). No creature starts a fight. A struck wolf or knight fights back (below).
 
 - Data: `src/shared/Ecosystem.luau` (species, counts, speeds, radii, zones, part-built fallback looks), checked by `Ecosystem.spec.luau`. Species: `Stag` (6 herds of 5, in turn in the Sylvana realm and the Dawn Meadow, so Week 1 players meet them), `Wolf` (3 packs of 3: two in Noctis, one stalking a Sylvana herd within `stalk` studs, so flee and chase happen), each group in its species' `zones` in turn and drifting only inside its zone, `Warhorse` (4 groups of 3 near villages), `Knight` (8 road patrols plus the skirmish pairs in `Eco.SKIRMISH`), `Drake` (4 circling the Draconic realm).
 - Server `src/server/Systems/Ecosystem`: decides every `Eco.TICK` (0.2 s). A creature is a Model tagged `EcoCreature` with a hidden anchored `Root` and the attributes `EcoSpecies`, `EcoState`, `EcoFrom`, `EcoTo`, `EcoT0`, `EcoSpeed`, `EcoYaw` (a drake: `EcoCenter`, `EcoRadius`, `EcoOmega`, `EcoPhase`, `EcoAlt`; skirmish knights: `EcoFaction`). Each leg is at most `Eco.LEG` studs and every waypoint gets a ground raycast (normal Y at least `MAX_SLOPE_Y`). Stags flee a wolf within `fleeRadius` (herd mates within `herdRun` run too); wolves chase a stag within `sight` for at most `chaseMax` s; a caught stag fades (`CAUGHT_FADE`) and reappears at its herd. Knights walk the `WorldLayout.ROADS`. Workspace attributes: `EcoCount`, `EcoTickMs` (smoothed cost of one tick).
 - `Enemy`: wolves and knights also carry the `Enemy` tag and a Humanoid, for omivie's Combat later. A dead one stays gone `DEAD_RESPAWN` s.
+- Fighting back (`attack` in the species table): a wolf or knight that loses health turns on the nearest player within `LEASH` (70) of where it was struck; wolves of the same pack within `PACK` (60) join in. It charges, stops, leans back for the whole `windup`, then its blow lands on players still in front and in range (`Eco.strikes`), so stepping back avoids it. Wolf bite: 8 hp, a leg; knight's blade: 18 hp, an arm, x0.65 / x0.35 with one / both of its arms broken. Breaking a limb during the windup cancels the blow. The hub is safe. After `CALM` (6) s with nobody it can reach, or with nobody in the leash, it heals, its limbs mend, and a knight walks back to its post.
 - Client `src/client/Systems/Ecosystem`: moves and animates a local copy (from the Blender kit `EcoKit`, which the server copies from `ServerStorage` to `ReplicatedStorage` at start and `tools/world/MapBuilder/EcoKit.luau` builds; else from the fallback parts) from the attributes on the server's clock, only within `RENDER_R` (650) of the camera; sends nothing. `Ambient.luau` spins parts tagged `SpitRoast` and puts sparks on parts tagged `ForgeSparks`, near the camera only.
 - Kingdoms (`src/shared/Kingdoms.luau`, checked by `Kingdoms.spec.luau`): crest, motto, mood (blend targets for Ambience, never ClockTime), weather particles and sound bed of each realm zone. Realm zones in `WorldLayout.ZONES` (all `Overworld`, centre and radius): `RealmSolarian` (2650, -2650) r 1050, `RealmSylvana` (2700, 2400) r 1000, `RealmNoctis` (-3000, 300) r 700, `RealmDraconic` (-2650, -2650) r 1050. Ambience crossfades the mood at a border, ZoneDiscovery shows the crest banner on entry, Soundscape swaps the realm bed, and WorldMap labels the realms over the map image (`MAP_IMAGE`, rendered from `WorldHeight` by `tools/map/render_worldmap.py`).
 - Terrain (`WorldHeight`): Dawn Meadow is low rolling hills; past it ridges, crags and terraces shaped per realm, blended over about 150 studs at a border. Roads, the golem's road, pads and rivers keep only the gentle low layer, so every road grades under 18 degrees. New `WorldLayout` tables: `RAVINES` (SunderGorge, Mistfall, Hollowmere), `FALLS`, `LAVA_RIVERS` (Emberflow, Cinderrun).
@@ -1093,7 +1094,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### Rules
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo and the mini-boss swipes deal their HP damage to an arm. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1153,7 +1154,7 @@ Players can break the arms and legs of every enemy: the golem, the wardens, worl
 |---|---|---|---|
 | Golem | | falls off; weaker and shorter combo (right), longer tired after it (left) | on one knee for 6 s, open to Stagger damage; no stomp; slower; both legs: down for good |
 | Warden, event boss | 2.5 s stun, the swipe it was winding up is lost | falls off; swipe x0.65, both x0.35 | leans, speed x0.65, both x0.4 |
-| Wolf, knight | 2.5 s stagger, forgets its target | knight: falls off, no lunge without the right one | limps, speed x0.65, both x0.4 |
+| Wolf, knight | 2.5 s stagger, the blow it was winding up is lost | knight: falls off, blade x0.65, both x0.35 | limps, speed x0.65, both x0.4 |
 
 A fallen arm is hidden and nothing hits it. The client shows the falling arm, a dark broken leg, dust, a sound, and a body figure on a boss's nameplate.
 

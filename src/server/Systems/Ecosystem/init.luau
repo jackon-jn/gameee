@@ -1,5 +1,6 @@
 --!strict
--- The living world's animals (docs/MVP-SPEC.md, Ecosystem), all non-hostile: they never touch a player. Spirit stag
+-- The living world's animals (docs/MVP-SPEC.md, Ecosystem). None starts a fight; a struck wolf (with its pack) or
+-- knight fights back until it dies, or nobody it can reach is near, then heals and goes back to its day. Spirit stag
 -- herds graze and flee wolves, wolf packs prowl and chase stags (a caught stag fades and reappears at its herd),
 -- warhorses graze near villages, Sentinel Knights walk the WorldLayout roads, drakes circle over the Draconic realm,
 -- and knight pairs of two factions trade blows at fixed anchors. The server only decides: a creature is a Model with a
@@ -8,6 +9,7 @@
 -- half); the server computes the same position from the same numbers for its flee and catch checks, and moves the
 -- Root coarsely so streaming and the future Combat see where the animal is. Wolves and knights carry the `Enemy` tag
 -- and a Humanoid so Combat can target them. Workspace attribute EcoTickMs is the smoothed cost of one decision tick.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -16,6 +18,7 @@ local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local PartRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local LimbGear = require(script.Parent.LimbGear)
+local Limbs = require(script.Parent.Limbs)
 local PartBreaks = require(script.Parent.PartBreaks)
 
 local RAY_UP, RAY_DOWN = 1800, 2600
@@ -52,6 +55,13 @@ type Entity = {
 	chaseUntil: number,
 	target: Entity?,
 	revive: string,
+	-- fighting back (Enemy species)
+	health: number, -- at the last tick: less now means it was struck
+	angryUntil: number, -- 0 = calm
+	anchor: Vector3?, -- where it was struck first; a knight walks back here
+	anchorYaw: number,
+	strikeAt: number, -- when the blow being wound up lands, 0 = none
+	readyAt: number, -- the next windup starts no sooner
 	-- patrol
 	road: Road?,
 	s: number,
@@ -261,6 +271,12 @@ local function newEntity(species: Species, kind: string, name: string, p: Vector
 		chaseUntil = 0,
 		target = nil,
 		revive = "Graze",
+		health = if humanoid then humanoid.Health else 0,
+		angryUntil = 0,
+		anchor = nil,
+		anchorYaw = 0,
+		strikeAt = 0,
+		readyAt = 0,
 		road = nil,
 		s = 0,
 		dir = 1,
@@ -496,6 +512,150 @@ local function updatePatrol(e: Entity, now: number)
 	end
 end
 
+-- ---- fighting back ----
+
+local function anger(e: Entity, now: number)
+	if e.anchor == nil then
+		local yaw = e.model:GetAttribute("EcoYaw")
+		e.anchor, e.anchorYaw = posOf(e, now), if type(yaw) == "number" then yaw else 0
+	end
+	e.target = nil
+	e.angryUntil = now + Eco.CALM
+end
+
+-- A struck creature gets angry, a wolf with the pack around it.
+local function struck(e: Entity, now: number)
+	anger(e, now)
+	if e.kind ~= "wolf" then
+		return
+	end
+	local p = posOf(e, now)
+	for _, mate in wolves do
+		if
+			mate ~= e
+			and mate.group == e.group
+			and mate.state ~= "Dead"
+			and flatDist(posOf(mate, now), p) < Eco.PACK
+		then
+			anger(mate, now)
+		end
+	end
+end
+
+-- The player it fights: the nearest one alive within the leash and outside the hub.
+-- ponytail: a health drop does not say who struck, so a closer bystander is picked; pass the attacker if that annoys.
+local function opponent(e: Entity, p: Vector3): (Vector3?, number)
+	local best: Vector3?, bestD = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if h and h.Health > 0 and root and root:IsA("BasePart") then
+			local at = root.Position
+			local d = flatDist(at, p)
+			if d < bestD and flatDist(at, e.anchor :: Vector3) < Eco.LEASH and not inHub(at.X, at.Z) then
+				best, bestD = at, d
+			end
+		end
+	end
+	return best, bestD
+end
+
+local function strike(e: Entity, a: Eco.Attack, p: Vector3)
+	local yaw = e.model:GetAttribute("EcoYaw") :: number
+	-- a knight's broken arms weaken its blade; a wolf bites with its head
+	local arms = if e.kind == "wolf" then 0 else PartRules.count(e.model, "Arm")
+	local damage = a.damage * PartRules.swipeScale(arms)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if h and root and root:IsA("BasePart") then
+			if Eco.strikes(p, yaw, root.Position, a.range, e.species.height + 4) then
+				h:TakeDamage(damage)
+				Limbs.hit(player, damage, a.source, p)
+			end
+		end
+	end
+end
+
+local function calm(e: Entity, now: number)
+	local h = e.humanoid :: Humanoid
+	h.Health = h.MaxHealth
+	e.health = h.MaxHealth
+	PartBreaks.reset(e.model)
+	e.angryUntil, e.strikeAt = 0, 0
+	if e.kind == "wolf" then
+		e.anchor = nil
+		stand(e, e.revive, now, now)
+	else
+		stand(e, "Return", now, now)
+	end
+end
+
+local function updateAngry(e: Entity, a: Eco.Attack, now: number)
+	local p = posOf(e, now)
+	if e.strikeAt > 0 then
+		if now >= e.strikeAt then
+			e.strikeAt = 0
+			e.nextAt, e.readyAt = now + Eco.FOLLOW, now + a.cooldown
+			strike(e, a, p)
+		end
+		return
+	elseif e.state == "Attack" and now < e.nextAt then
+		return
+	end
+	local at, d = opponent(e, p)
+	if at == nil or now >= e.angryUntil then
+		calm(e, now)
+		return
+	end
+	local tall = e.species.height + 4
+	-- ground rises at most as far as it is away; a player higher than that is out of reach
+	local reach = math.abs(at.Y - p.Y) <= tall + d
+	if d <= a.range * Eco.START and reach then
+		e.angryUntil = now + Eco.CALM
+		if now >= e.readyAt and math.abs(at.Y - p.Y) <= tall then
+			e.model:SetAttribute("EcoYaw", yawTo(p, at))
+			stand(e, "Attack", now, now + a.windup)
+			e.strikeAt = now + a.windup
+		elseif e.state ~= "Alert" then
+			stand(e, "Alert", now, now)
+		end
+		return
+	end
+	if e.state == "Charge" and now < e.reaimAt then
+		return
+	end
+	local to = if reach then legToward(p, at) else nil
+	if to then
+		e.angryUntil = now + Eco.CALM
+		e.reaimAt = now + 0.3
+		go(e, to, a.run, "Charge", now)
+	elseif e.state ~= "Alert" then
+		stand(e, "Alert", now, now)
+	end
+end
+
+-- A knight that calmed down walks back to its post or its road.
+local function updateReturn(e: Entity, home: Vector3, now: number)
+	if e.speed > 0 and now < e.t0 + e.dur then
+		return
+	end
+	local p = posOf(e, now)
+	if flatDist(p, home) > 1.5 then
+		local to = legToward(p, home)
+		if to then
+			go(e, to, e.species.run, "Return", now)
+			return
+		end
+		place(e, home, now)
+	end
+	e.anchor = nil
+	e.model:SetAttribute("EcoYaw", e.anchorYaw)
+	stand(e, e.revive, now, now)
+end
+
 -- ---- spawning ----
 
 local function spawnGrazers(species: Species, now: number)
@@ -660,12 +820,17 @@ end
 local function revive(e: Entity, now: number)
 	if e.humanoid then
 		e.humanoid.Health = e.humanoid.MaxHealth
+		e.health = e.humanoid.MaxHealth
 		PartBreaks.reset(e.model)
 	end
 	local g = e.group
 	if g then
 		place(e, pickNear(g.home, e.species.radius) or g.home, now)
+	elseif e.anchor then -- a knight that fell in a fight away from its post
+		place(e, e.anchor, now)
+		e.model:SetAttribute("EcoYaw", e.anchorYaw)
 	end
+	e.angryUntil, e.anchor, e.strikeAt = 0, nil, 0
 	e.state = ""
 	stand(e, e.revive, now, now)
 end
@@ -681,16 +846,29 @@ local function update(e: Entity, now: number)
 		LimbGear.lootNear(e.model, "Leather")
 		stand(e, "Dead", now, now + Eco.DEAD_RESPAWN)
 		return
-	elseif h and PartBreaks.sinceBreak(e.model) < PartRules.STUN_TIME then
+	end
+	if h then
+		if h.Health < e.health then
+			struck(e, now)
+		end
+		e.health = h.Health
+	end
+	if h and PartBreaks.sinceBreak(e.model) < PartRules.STUN_TIME then
 		if e.state ~= "Hurt" then -- a limb just broke: it loses its prey and staggers
 			e.target = nil
+			e.strikeAt = 0 -- and the blow it was winding up
 			stand(e, "Hurt", now, math.huge)
 		end
 		return
 	elseif e.state == "Hurt" then
 		stand(e, e.revive, now, now)
 	end
-	if e.kind == "grazer" then
+	local attack, anchor = e.species.attack, e.anchor
+	if attack and e.angryUntil > 0 then
+		updateAngry(e, attack, now)
+	elseif anchor then
+		updateReturn(e, anchor, now)
+	elseif e.kind == "grazer" then
 		updateGrazer(e, now)
 	elseif e.kind == "wolf" then
 		updateWolf(e, now)
