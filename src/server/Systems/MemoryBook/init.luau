@@ -42,6 +42,8 @@ local function lineFor(id: string, note: string): (string?, string?)
 		return "golemFell", nil
 	elseif kind == "mini" then
 		return "wardenFell", note
+	elseif kind == "delve" then
+		return "delve", note
 	end
 	return nil, nil
 end
