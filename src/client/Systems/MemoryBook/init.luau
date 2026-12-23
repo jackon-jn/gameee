@@ -535,18 +535,14 @@ end
 
 local function makeButton()
 	local screen = Theme.screen("MemoryBookButton", 4)
-	local button = Theme.button(screen, "Book", 16)
-	button.AnchorPoint = Vector2.new(1, 1)
+	local button = Theme.touchButton(screen, "Book", "Scroll")
 	button.Activated:Connect(function()
 		MemoryBook.setOpen(not isOpen)
 	end)
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		-- left of the Map button on desktop and on touch
 		button.Visible = touch -- desktop opens it from the CombatHud system menu (T), clear of the skill cluster
-		button.Position = if touch then Theme.touchRowPosition(1) else UDim2.new(1, -112, 1, -16)
-		button.Text = if touch then "Book" else "Book (T)"
-		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
+		button.Position = Theme.touchRowPosition(1) -- left of the Map button
 	end
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)

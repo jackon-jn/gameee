@@ -1,5 +1,5 @@
 --!strict
--- Round minimap (top-left under the Roblox top bar, north up) over the painted world tiles (MapArt), plus a client-only
+-- Round minimap (top-right, or top-left on phones whose right edge is full of skill buttons; north up) over the painted world tiles (MapArt), plus a client-only
 -- sky beacon (B, or Track on the world map) that also shows on it, clamped to the rim when far away, and as a marker
 -- with the distance over the world (BeaconMark). Custom map pins show as their icon, mini-boss lairs carry a check once
 -- beaten, and the stone WayGuide suggests is ringed. Clicking it opens the world map; its size is the MinimapSize
@@ -18,6 +18,7 @@ local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
+local Banners = require(script.Parent.Banners)
 local MemoryBook = require(script.Parent.MemoryBook)
 local WayGuide = require(script.Parent.WayGuide)
 local BeaconMark = require(script.BeaconMark)
@@ -33,6 +34,7 @@ local BEAM_HEIGHT, RANGE, AHEAD = 600, 2000, 60
 local BEACON_GOLD = Color3.fromRGB(255, 236, 190)
 local HOLD_TO_ZOOM = 0.15 -- seconds Z must be held before zoom starts; a shorter press is the quick item
 local MARGIN = 12
+local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
 local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 	Blacksmith = { letter = "B", color = Color3.fromRGB(224, 106, 60) },
@@ -44,6 +46,8 @@ local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 }
 
 local player = Players.LocalPlayer
+local SHORT_WINDOW = 700 -- px: below this height the full-size map would reach down to the skills
+
 local Minimap = {}
 
 local beaconAt: Vector3? = nil
@@ -85,10 +89,11 @@ end
 -- Fires after the map changes size (setting, input type, zoom).
 Minimap.resized = resizedEvent.Event
 
--- Unzoomed diameter in px: the MinimapSize setting, smaller on touch screens.
+-- Unzoomed diameter in px: the MinimapSize setting, smaller on touch screens and in a short window.
 function Minimap.size(): number
 	local size = Settings.get("MinimapSize")
-	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local short = workspace.CurrentCamera.ViewportSize.Y < SHORT_WINDOW
+	return if short or UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		then math.round(size * PlayerSettings.TOUCH_SCALE)
 		else size
 end
@@ -97,9 +102,33 @@ end
 Minimap.MARGIN = MARGIN
 Minimap.openMap = nil :: (() -> ())? -- set by WorldMap; a tap on the minimap calls it
 
--- Right edge of the unzoomed map from the screen's left edge, for top-row panels that must clear it.
-function Minimap.rightEdge(): number
-	return MARGIN + Minimap.size()
+-- Top-right, except on a phone: its skill buttons climb the right edge, so the map keeps to the left there.
+local function onRight(): boolean
+	local view = workspace.CurrentCamera.ViewportSize
+	return UserInputService.PreferredInput ~= Enum.PreferredInput.Touch or math.min(view.X, view.Y) > 500
+end
+
+-- The touch menu row's distance from the right screen edge: left of the map, or of the time banner on a phone.
+function Minimap.menuInset(): number
+	return MARGIN + (if onRight() then Minimap.size() else Banners.CHIP_WIDTH) + 8
+end
+
+-- Where the quest card goes: its x from the left screen edge, and how wide it may be.
+function Minimap.cardSpan(screenWidth: number): (number, number)
+	if onRight() then
+		return MARGIN, CARD_WIDTH
+	end
+	local x = MARGIN + Minimap.size() + 10
+	return x, math.clamp(screenWidth - x - Minimap.menuInset() - 2 * 44 - 14, 150, CARD_WIDTH) -- clear of the menu row
+end
+
+-- Where a small card tied to the map goes (anchor, position): left of the map's foot, or on its foot on a phone.
+function Minimap.footSpot(): (Vector2, UDim2)
+	local size = Minimap.size()
+	if onRight() then
+		return Vector2.new(1, 1), UDim2.new(1, -MARGIN - size - 10, 0, MARGIN + size)
+	end
+	return Vector2.new(0.5, 1), UDim2.fromOffset(MARGIN + size / 2, MARGIN + size)
 end
 
 local function rootPart(): BasePart?
@@ -120,6 +149,19 @@ local function dot(size: number, color: Color3): Frame
 	return frame
 end
 
+-- The temporary day-clock button (DevClock, made in the place) sits on the left edge, over a phone's map: there it goes
+-- to the free top-right strip. Drop with the tool.
+local function moveDevButton()
+	local dev = player:WaitForChild("PlayerGui"):WaitForChild("DevClock", 30)
+	local button = dev and dev:WaitForChild("Next", 5)
+	if button and button:IsA("TextButton") and not onRight() then
+		button.AnchorPoint = Vector2.new(1, 0)
+		button.Position = UDim2.new(1, -MARGIN, 0, -44)
+		button.Size = UDim2.fromOffset(136, 40)
+		button.TextWrapped = true
+	end
+end
+
 local function resize()
 	touchMode = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local size = Minimap.size()
@@ -127,7 +169,15 @@ local function resize()
 		size = math.max(size, math.min(size * ZOOM, workspace.CurrentCamera.ViewportSize.Y * ZOOM_MAX))
 	end
 	holder.Size = UDim2.fromOffset(size, size)
-	regionLabel.Position = UDim2.fromOffset(MARGIN, MARGIN + size + 6) -- clear of the 4 px bezel
+	local right = onRight()
+	local side = if right then 1 else 0
+	local inset = if right then -MARGIN else MARGIN
+	holder.AnchorPoint = Vector2.new(side, 0)
+	holder.Position = UDim2.new(side, inset, 0, MARGIN)
+	-- the region's name under the map (clear of its 4 px bezel), centred on it, then the time banner on the right side
+	local centre = inset + (if right then -size / 2 else size / 2)
+	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + 6)
+	Banners.placeTime(centre, if right then MARGIN + size + 6 + NAME_HEIGHT + 4 else nil)
 	beaconButton.Visible = touchMode
 	beaconButton.Position = Theme.touchRowPosition(3)
 	resizedEvent:Fire()
@@ -143,7 +193,6 @@ local function build()
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- with the top-bar inset: starts under the Roblox buttons
 	holder = Instance.new("Frame")
 	holder.Name = "Minimap"
-	holder.Position = UDim2.fromOffset(MARGIN, MARGIN)
 	holder.BackgroundTransparency = 1
 	holder.Parent = screen
 
@@ -264,15 +313,18 @@ local function build()
 		end
 	end)
 
-	regionLabel = Theme.label(screen, "", { size = 15, title = true, color = Theme.PARCHMENT })
-	regionLabel.Size = UDim2.fromOffset(240, NAME_HEIGHT)
+	regionLabel = Theme.label(
+		screen,
+		"",
+		{ size = 15, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
+	regionLabel.AnchorPoint = Vector2.new(0.5, 0)
+	regionLabel.Size = UDim2.fromOffset(200, NAME_HEIGHT)
 	regionLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
 	regionLabel.TextStrokeTransparency = 0
 
 	local buttonScreen = Theme.screen("BeaconButton", 4)
-	beaconButton = Theme.button(buttonScreen, "Beacon", 14)
-	beaconButton.AnchorPoint = Vector2.new(1, 1)
-	beaconButton.Size = UDim2.fromOffset(56, 56)
+	beaconButton = Theme.touchButton(buttonScreen, "Beacon", "Pin")
 end
 
 local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
@@ -483,7 +535,7 @@ local function makeInput()
 			tapEvent:Fire()
 		end
 	end)
-	action("DropBeacon", Enum.KeyCode.B, Enum.KeyCode.DPadDown).Pressed:Connect(function()
+	action("DropBeacon", Enum.KeyCode.N, Enum.KeyCode.DPadDown).Pressed:Connect(function()
 		if UserInputService:GetFocusedTextBox() == nil then
 			dropBeacon()
 		end
@@ -575,6 +627,7 @@ function Minimap.start()
 	end)
 	makeInput()
 	resize()
+	task.spawn(moveDevButton)
 	beaconButton.Activated:Connect(dropBeacon)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(resize)
 	Settings.changed:Connect(function(key)

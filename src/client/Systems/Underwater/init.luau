@@ -79,13 +79,12 @@ function Underwater.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, num
 	return Palettes.lerp(look, wet, share), 1 + (water.sky - 1) * share
 end
 
--- A small paper card at the minimap's lower right: metres, the band's name and a bar down to the abyss.
+-- A small paper card at the minimap's foot: metres, the band's name and a bar down to the abyss.
 local function makeGauge(): (number?) -> ()
-	local screen = Theme.screen("DepthGauge", 5)
+	local screen = Theme.screen("DepthGauge", 6)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 	local card = Theme.panel(screen, "Card")
 	card.Size = UDim2.fromOffset(CARD.X, CARD.Y)
-	card.AnchorPoint = Vector2.new(0, 1)
 	card.Visible = false
 	Theme.stroke(card, Theme.GOLD, 2, 0)
 	local metres = Theme.label(card, "", { size = Theme.TEXT_BODY, bold = true })
@@ -106,7 +105,7 @@ local function makeGauge(): (number?) -> ()
 	fill.Parent = track
 
 	local function place()
-		card.Position = UDim2.fromOffset(Minimap.rightEdge() + 10, Minimap.MARGIN + Minimap.size())
+		card.AnchorPoint, card.Position = Minimap.footSpot()
 	end
 	place()
 	Minimap.resized:Connect(place)

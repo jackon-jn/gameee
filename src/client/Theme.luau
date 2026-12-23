@@ -4,6 +4,7 @@
 -- serif type. Theme.label inks itself on paper, so a screen built from these needs no colours of its own.
 local Players = game:GetService("Players")
 
+local Icons = require(script.Parent.Icons)
 local Sounds = require(script.Parent.Sounds)
 
 local Theme = {}
@@ -25,6 +26,11 @@ Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26) -- panel frames
 Theme.LEATHER = Color3.fromRGB(96, 58, 36)
 Theme.INK_TEXT = Color3.fromRGB(56, 38, 24) -- text on paper
 Theme.INK_MUTED = Color3.fromRGB(118, 92, 66)
+-- The HUD's dark buttons and dividers (menu icons, skills, bars): smoked wood with a tan edge and tan line icons.
+Theme.BROWN = Color3.fromRGB(58, 40, 27)
+Theme.BROWN_ALPHA = 0.2
+Theme.TAN = Color3.fromRGB(188, 154, 108)
+Theme.TAN_LIGHT = Color3.fromRGB(230, 210, 172)
 Theme.INK_GOLD = Color3.fromRGB(146, 102, 34) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
 
@@ -90,6 +96,69 @@ function Theme.panel(parent: Instance, name: string?): Frame
 	shade.Parent = frame
 	frame.Parent = parent
 	return frame
+end
+
+-- One motion language for the HUD, the map and the Bag.
+Theme.MOTION = {
+	quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- hover, a bar's fill
+	settle = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), -- a piece moving into place
+	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
+}
+
+-- An empty cream paper square in a dark wood frame with a fine inner line: a hotbar slot.
+function Theme.slot(parent: Instance, name: string): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.Text = ""
+	button.BackgroundColor3 = Theme.PAPER
+	button.BorderSizePixel = 0
+	button:SetAttribute("Paper", true)
+	Theme.corner(button, 6)
+	Theme.stroke(button, Theme.WOOD_DARK, 2, 0)
+	local shade = Instance.new("UIGradient")
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.PAPER_SHADE)
+	shade.Rotation = 90
+	shade.Parent = button
+	local inner = Instance.new("Frame")
+	inner.Name = "Inner"
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.new(1, -6, 1, -6)
+	inner.BackgroundTransparency = 1
+	Theme.corner(inner)
+	Theme.stroke(inner, Theme.WOOD, 1, 0.55)
+	inner.Parent = button
+	button.Parent = parent
+	return button
+end
+
+-- Gives a frame the HUD's smoked-wood face and tan edge.
+function Theme.brown(frame: GuiObject)
+	frame.BackgroundColor3 = Theme.BROWN
+	frame.BackgroundTransparency = Theme.BROWN_ALPHA
+	frame.BorderSizePixel = 0
+	Theme.stroke(frame, Theme.TAN, 1.5, 0.1)
+end
+
+-- Thin tan upright line with a small diamond at its middle, between two groups of a row. The caller sizes its height.
+function Theme.divider(parent: Instance): Frame
+	local line = Instance.new("Frame")
+	line.Name = "Divider"
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.BackgroundColor3 = Theme.TAN
+	line.BorderSizePixel = 0
+	line.Size = UDim2.fromOffset(2, 50)
+	local gem = Instance.new("Frame")
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.Position = UDim2.fromScale(0.5, 0.5)
+	gem.Size = UDim2.fromOffset(9, 9)
+	gem.Rotation = 45
+	gem.BackgroundColor3 = Theme.BROWN
+	gem.BorderSizePixel = 0
+	Theme.stroke(gem, Theme.TAN, 2, 0)
+	gem.Parent = line
+	line.Parent = parent
+	return line
 end
 
 -- True when `parent` sits on a Theme.panel with no opaque frame of another colour in between.
@@ -175,6 +244,18 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	button.Activated:Connect(function()
 		Sounds.play("UiClick")
 	end)
+	return button
+end
+
+-- A button of the touch row: a smoked-wood square with a line icon (Icons.hud). Place it with Theme.touchRowPosition.
+function Theme.touchButton(parent: Instance, name: string, icon: string): TextButton
+	local button = Theme.button(parent, "")
+	button.Name = name
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Size = UDim2.fromOffset(56, 56)
+	button.BackgroundColor3 = Theme.BROWN
+	button.BackgroundTransparency = Theme.BROWN_ALPHA
+	Icons.hud(button, icon, Theme.TAN_LIGHT).Size = UDim2.fromScale(0.62, 0.62)
 	return button
 end
 

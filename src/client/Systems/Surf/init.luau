@@ -563,9 +563,7 @@ end
 
 local function makeButton()
 	local screen = Theme.screen("SurfButton", 4)
-	local b = Theme.button(screen, "Surf", 14)
-	b.AnchorPoint = Vector2.new(1, 1)
-	b.Size = UDim2.fromOffset(56, 56)
+	local b = Theme.touchButton(screen, "Surf", "Wave")
 	b.Visible = false
 	b.Position = Theme.touchRowPosition(TOUCH_SLOT)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
