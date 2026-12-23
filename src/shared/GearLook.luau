@@ -11,7 +11,7 @@ local STYLE: { [string]: Style } = {
 	},
 	Iron = { material = Enum.Material.Metal, color = Color3.fromRGB(112, 118, 126), band = Color3.fromRGB(62, 66, 74) },
 	Stone = {
-		material = Enum.Material.Slate,
+		material = Enum.Material.Granite, -- the place turns Slate into its near-black terrain rock
 		color = Color3.fromRGB(128, 122, 108),
 		band = Color3.fromRGB(178, 142, 74),
 	},

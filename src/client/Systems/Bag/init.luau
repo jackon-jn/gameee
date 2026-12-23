@@ -586,17 +586,17 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off.
 local function watch(hum: Humanoid): RBXScriptConnection
-	local health, wasStill = hum.Health, false
+	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
-		elseif hum.Health < health or (moving and wasStill) then
+		elseif (hum.Health < health and hum.MaxHealth == maxHealth) or (moving and wasStill) then
 			setOpen(false)
 		end
-		health = hum.Health
+		health, maxHealth = hum.Health, hum.MaxHealth
 		wasStill = wasStill or not moving
 	end)
 end

@@ -26,8 +26,8 @@ function Look.dress(character: Model?, slot: Rules.Slot, id: string?)
 	local model = Instance.new("Model")
 	model.Name = name
 	if slot == "Head" then
-		GearLook.block(model, on, Vector3.new(HEAD, 0.42, HEAD), 0.5, class, false)
-		GearLook.block(model, on, Vector3.new(HEAD + 0.1, 0.14, HEAD + 0.1), 0.3, class, true)
+		GearLook.block(model, on, Vector3.new(HEAD, 0.46, HEAD), 0.67, class, false)
+		GearLook.block(model, on, Vector3.new(HEAD + 0.1, 0.14, HEAD + 0.1), 0.5, class, true) -- above the eyes
 	else
 		local size = on.Size
 		GearLook.block(model, on, Vector3.new(size.X * 1.02, size.Y * 0.62, size.Z * 1.16), size.Y * 0.17, class, false)
