@@ -5,7 +5,7 @@
 -- children, and the source is made with the part's own fidelities. The 30 kit meshes the light build left as they were
 -- are not listed. All sources load before the first part changes, so a failed load changes nothing.
 -- MODE = "Revert" puts the old meshes back. Run through Studio MCP execute_luau in Edit, with Studio signed in.
--- Map.OpenWorld.KitDress uses the same kit and is not in ROOTS.
+-- ServerStorage.VillageKitRaw keeps the full meshes: run this again after a rebuild from it.
 
 local MODE = "Apply" -- "Apply" or "Revert"
 
@@ -13,7 +13,8 @@ local AssetService = game:GetService("AssetService")
 local SS = game:GetService("ServerStorage")
 
 local HUB = (workspace :: any).Map.SpawnHub
-local ROOTS: { Instance } = { HUB.Houses, HUB.Terraces, SS:WaitForChild("HubHeroKit") }
+local WORLD = (workspace :: any).Map.OpenWorld
+local ROOTS: { Instance } = { HUB.Houses, HUB.Terraces, WORLD.KitDress, SS:WaitForChild("HubHeroKit") }
 
 -- full mesh id -> light mesh id
 local LIGHT: { [string]: string } = {
@@ -112,7 +113,9 @@ local LIGHT: { [string]: string } = {
 	["84226760037191"] = "91435600606729", -- WallStraight8_Stone
 }
 
-assert(HUB:GetAttribute("Owner") == "jackon-jn", "swap_village_light: the hub belongs to someone else")
+for _, area in { HUB, WORLD } do
+	assert(area:GetAttribute("Owner") == "jackon-jn", `swap_village_light: {area.Name} belongs to someone else`)
+end
 
 local map: { [string]: string } = {}
 for full, light in LIGHT do
