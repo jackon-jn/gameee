@@ -440,6 +440,17 @@ function Combat.free(char: Model): number
 	return if s and s.clip == nil then 1 - s.out else 0
 end
 
+-- The sword leaves the hand: if it was drawn, its light goes home first.
+local function putDown(char: Model, s: CharState)
+	local look, id, root = s.look, s.name, rootOf(char)
+	s.look = nil
+	if look and id and root and s.ready and not s.stowed then
+		WeaponFx.souls.home(char, id, look.root, tierScale())
+		Voice.stow(root, true)
+	end
+	Look.drop(look)
+end
+
 -- The state of a character fighting with `key` (Weapons.held), weapon `name`: a new one gets its trails, and a new `Attack` value starts its clip
 -- for other players (the local player starts its own at the click).
 local function track(char: Model, key: Instance, name: string): CharState
@@ -448,8 +459,8 @@ local function track(char: Model, key: Instance, name: string): CharState
 		for _, t in s.trails or NO_TRAILS do
 			t:Destroy()
 		end
-		Look.drop(s.look)
-		s.key, s.name, s.clip, s.step, s.last, s.look = key, name, nil, nil, nil, nil
+		putDown(char, s)
+		s.key, s.name, s.clip, s.step, s.last = key, name, nil, nil, nil
 		s.trails, s.trailOn = if key == char then makeTrails(char) else nil, false
 		s.used, s.out, s.stowed, s.ready, s.shown = os.clock(), 1, false, false, 0
 		s.whole, s.great, s.turn, s.ground = false, 0, CFrame.new(), nil
@@ -595,8 +606,8 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	if not (tool and set and type(name) == "string") then
 		if s then
 			setTrails(s, false)
-			Look.drop(s.look)
-			s.key, s.clip, s.step, s.look = nil, nil, nil, nil
+			putDown(char, s)
+			s.key, s.clip, s.step = nil, nil, nil
 		end
 		return
 	end

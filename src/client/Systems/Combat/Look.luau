@@ -14,7 +14,7 @@ local WeaponModels = require(Client.WeaponModels)
 
 local Look = {}
 
-type Piece = { part: BasePart, size: Vector3, weld: Weld }
+type Piece = { part: BasePart, size: Vector3, high: number, foot: number, weld: Weld } -- high, foot: as modelled
 export type Look = {
 	id: string,
 	folder: Folder,
@@ -151,7 +151,7 @@ end
 local function stretch(piece: Piece, share: number, wide: number)
 	local long = math.max(piece.size.Y * share, 0.05)
 	piece.part.Size = Vector3.new(piece.size.X * wide, long, piece.size.Z * wide)
-	piece.weld.C0 = CFrame.new(0, FOOT + long / 2, 0)
+	piece.weld.C0 = CFrame.new(0, FOOT - piece.foot * long / piece.high, 0)
 end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
@@ -227,7 +227,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 			table.insert(look.solid, part)
 		end
 	end
-	task.spawn(function()
+	task.defer(function() -- never at once: a cached model would call `ready` before the caller holds this look
 		local loaded = WeaponModels.load(id)
 		if not folder.Parent then
 			return -- put away meanwhile
@@ -250,7 +250,9 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 				table.insert(look.souls, model:FindFirstChild(name) :: BasePart)
 			end
 			local function piece(part: BasePart): Piece
-				return { part = part, size = part.Size, weld = part:FindFirstChildOfClass("Weld") :: Weld }
+				local joint = part:FindFirstChildOfClass("Weld") :: Weld
+				local foot = part:GetAttribute("Foot") :: number
+				return { part = part, size = part.Size, high = part.Size.Y, foot = foot, weld = joint }
 			end
 			local outside, inside = model:FindFirstChild("great") :: BasePart, model:FindFirstChild("core") :: BasePart
 			look.great = { piece(outside), piece(inside) }

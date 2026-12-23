@@ -39,10 +39,11 @@ local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, Edi
 	local vertices: { number } = table.create(points)
 	local normals: { number } = table.create(points)
 	local colors: { number } = table.create(points)
-	local at = 4
+	local at, foot = 4, math.huge
 	for index = 1, points do
 		local x, y, z = buffer.readu16(bytes, at), buffer.readu16(bytes, at + 2), buffer.readu16(bytes, at + 4)
 		vertices[index] = mesh:AddVertex(low + Vector3.new(x, y, z) / 65535 * size)
+		foot = math.min(foot, low.Y + y / 65535 * size.Y)
 		normals[index] = mesh:AddNormal(
 			Vector3.new(buffer.readi8(bytes, at + 6), buffer.readi8(bytes, at + 7), buffer.readi8(bytes, at + 8)).Unit
 		)
@@ -75,6 +76,7 @@ local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, Edi
 		Content.fromObject(fixed),
 		{ CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise } :: any
 	)
+	part:SetAttribute("Foot", foot) -- the mesh is drawn from the handle, not from its own middle
 	return part, fixed
 end
 
@@ -121,9 +123,10 @@ local function make(id: string): Template?
 	for kind, text in string.gmatch(data, "(%a+):([^;]+)") do
 		local part, mesh = shape(EncodingService:Base64Decode(buffer.fromstring(text :: string)), low, size)
 		part.Name = kind
-		part.Material = if kind == "metal" then Enum.Material.SmoothPlastic else Enum.Material.Neon
-		part.Reflectance = if kind == "metal" then 0.12 else 0
-		part.Color = Color3.new(1, 1, 1)
+		part.Material = if kind == "metal" then Enum.Material.Metal else Enum.Material.Neon
+		part.Reflectance = if kind == "metal" then 0.04 else 0
+		-- Metal turns the baked blue steel too blue in daylight: a warm tint brings it back to grey.
+		part.Color = if kind == "metal" then Color3.fromRGB(200, 180, 170) else Color3.new(1, 1, 1)
 		part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
 		part.CastShadow = kind == "metal"
 		table.insert(template.pieces, part)
