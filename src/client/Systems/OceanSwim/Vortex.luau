@@ -9,16 +9,16 @@ local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local DISC = "rbxasset://textures/whiteCircle.png"
-local TEAL = Color3.fromRGB(150, 188, 190)
+local FOAM = Color3.fromRGB(222, 236, 232) -- darker than this is lost against sunlit water
 local CORNERS = 4
 -- the Bezier handle that turns four beams into a circle of radius 1
 local HANDLE = 4 / 3 * (math.sqrt(2) - 1)
 -- The rim and a fainter, faster ring inside it, set back so the pair reads as a funnel.
 local HOOPS = {
-	{ radius = SwimConfig.RING_RADIUS, back = 0, width = 1.8, clear = 0.45, flow = 0.5 },
-	{ radius = SwimConfig.RING_RADIUS * 0.6, back = 2.5, width = 1.1, clear = 0.65, flow = 0.9 },
+	{ radius = SwimConfig.RING_RADIUS, back = 0, width = 2.4, clear = 0, flow = 0.5 },
+	{ radius = SwimConfig.RING_RADIUS * 0.6, back = 2.5, width = 1.4, clear = 0.3, flow = 0.9 },
 }
-local FLECKS = 5 -- a second, drifting the way the ring throws
+local FLECKS = 9 -- a second, drifting the way the ring throws
 
 local Vortex = {}
 
@@ -58,18 +58,18 @@ local function build(ring: SwimConfig.Ring): BasePart
 			beam.FaceCamera = true
 			beam.Texture = SMOKE
 			beam.TextureMode = Enum.TextureMode.Wrap
-			beam.TextureLength = 5
+			beam.TextureLength = 7
 			beam.TextureSpeed = hoop.flow
-			beam.Color = ColorSequence.new(TEAL)
+			beam.Color = ColorSequence.new(FOAM)
 			beam.Transparency = NumberSequence.new(hoop.clear)
-			beam.LightInfluence = 0.5
+			beam.LightInfluence = 0.3
 			beam.Parent = core
 		end
 	end
 	local flecks = Instance.new("ParticleEmitter")
 	flecks.Texture = DISC
-	flecks.Color = ColorSequence.new(TEAL)
-	flecks.Size = NumberSequence.new(0.15, 0.3)
+	flecks.Color = ColorSequence.new(FOAM)
+	flecks.Size = NumberSequence.new(0.25, 0.45)
 	flecks.Transparency = NumberSequence.new(0.5, 1)
 	flecks.Lifetime = NumberRange.new(1.5, 2.2)
 	flecks.Speed = NumberRange.new(7, 10)
