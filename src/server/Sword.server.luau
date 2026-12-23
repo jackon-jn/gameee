@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
 
 local TOOL_NAME = "Sword"
@@ -29,7 +30,7 @@ local function land(tool: Tool, character: Model, root: BasePart, step: number)
 		if model and victim and not hit[victim] and victim.Health > 0 then
 			if HIT_PLAYERS or Players:GetPlayerFromCharacter(model) == nil then
 				hit[victim] = true
-				victim:TakeDamage(SwordCombo.DAMAGE[step])
+				victim:TakeDamage(SwordCombo.DAMAGE[step] * Limbs.weaponMultiplier(character))
 				local victimRoot = model:FindFirstChild("HumanoidRootPart")
 				if step == SwordCombo.HITS and victimRoot and victimRoot:IsA("BasePart") then
 					victimRoot.AssemblyLinearVelocity = root.CFrame.LookVector * SwordCombo.FINISHER_PUSH

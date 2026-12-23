@@ -34,10 +34,12 @@ local HALF = WorldLayout.HALF
 local MAX_SCALE = 0.4 -- px per stud
 local REALM_ZOOM = 0.16 -- below this realm names show, from it on place names show
 local LABEL_MIN_PX = 90 -- underground zone label shows once its box is this wide on screen
-local OPEN_ZOOM = 2.2 -- the map comes out this many times closer than the whole world, so there is somewhere to drag it
-local FOG_PUFF = "rbxassetid://140176376084070" -- soft smoke puff (FireballFx smoke_05), one per fogged cell
-local FOG_COLOR = Theme.PAPER:Lerp(Theme.PAPER_SHADE, 0.35) -- blank paper
-local FOG_SHADE = Theme.PAPER_SHADE:Lerp(Theme.INK_MUTED, 0.15) -- its stains
+local OPEN_ZOOM = 4 -- the map comes out this many times closer than the whole world: a new player's painted land fills it
+local FOG_COLOR = Color3.fromRGB(200, 182, 148) -- land not found yet: bare tan parchment
+local GHOST = 0.6 -- how clear the paint is that shows through on it, so the whole sheet reads as a map
+local PUFF_CELLS = 1.95 -- cells one blot of it spans; under 1.85 its solid middle no longer reaches the cell's corners
+local SHEET = Color3.fromRGB(236, 220, 184) -- the margin round the map
+local SEA = Color3.fromRGB(74, 134, 152) -- the painted sea at the map's edge, carried on past it
 local SEPIA = Color3.fromRGB(120, 84, 48) -- wet ink, while new ground bleeds in
 local INK_AFTER, INK_SPREAD = 0.85, 3000 -- s to wait for the paper to unroll, then studs per second from the player
 local TAP_TIME, TAP_MOVE = 0.35, 10 -- a press shorter (s) and stiller (px) than this is a click, not a drag
@@ -45,20 +47,27 @@ local SLACK = 70 -- px the map can be pulled past its edge
 local RUSTLE_EVERY, RUSTLE_AFTER = 0.7, 160 -- s between rustles of the dragged paper, and px of drag for each
 local QUILL = "rbxassetid://123876688664286" -- own art (2026-12-22): a feather quill, its nib at the bottom left
 local SEAL = "rbxassetid://137195540844694" -- own art (2026-12-22): a blank blob of red wax
-local MARGIN, MARGIN_SMALL = 30, 24 -- px of cream paper around the painted map; the controls are printed in it
+local MARGIN, MARGIN_SMALL = 40, 28 -- px of paper around the painted map, for its frame
+local FOOT, FOOT_SMALL = 50, 38 -- the margin under it, with the controls printed in it
+local BEAD = 7 -- px of one bead of the line round the map
+local YOU = 64 -- px across the player's marker
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
-local BACK = Theme.PAPER_SHADE -- the sheet's paper around the painted map
+local BACK = Theme.PAPER_SHADE -- the sheet's paper, seen on the underground map
+local ITALIC = Font.new(Theme.TITLE_FONT.Family, Theme.TITLE_FONT.Weight, Enum.FontStyle.Italic)
 local LOCKED = Color3.fromRGB(140, 140, 140)
-local LABEL_AT: { [string]: Vector2 } = { Wilds = Vector2.new(-1500, -1000), DawnMeadow = Vector2.new(0, 650) } -- realm names placed off the box centre
+local LABEL_AT: { [string]: Vector2 } = { -- names placed off the box centre
+	Wilds = Vector2.new(-1500, -1000),
+	DawnMeadow = Vector2.new(0, 650),
+	Hub = Vector2.zero, -- under its waystone
+}
 local FILTERS = {
-	{ "way", "Waystones", "way" },
-	{ "site", "Landmarks", "ruin" },
-	{ "pin", "Waypoints", "flag" },
+	{ "you", "You", "you" },
+	{ "way", "Waystone", "way" },
+	{ "pin", "Your pin" },
+	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
-	{ "you", "You", "arrow" },
-} -- category, name in the legend, MapArt glyph
-local BOLD_ICONS = { boss = true, mine = true } -- drawn in full ink: their thin lines are lost in gold
+} -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
 local HEARTLANDS = "The open land between the realms."
 local UNDERWORLD = "The deep roads under the realms."
 local PULSE = TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1)
@@ -67,6 +76,7 @@ type Item = {
 	frame: GuiObject,
 	wx: number,
 	wz: number,
+	dy: number?, -- pixels to move it down (AnchorPoint cannot go below 0)
 	w: number?, -- stud size of a box item; nil for a fixed-size marker
 	d: number?,
 	layer: string,
@@ -109,12 +119,13 @@ local items: { Item } = {}
 local pinItems: { Item } = {}
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
 local stoneMarks: { { id: string, art: ImageLabel } } = {}
-local realmTexts: { { zone: any, text: TextLabel, halo: UIStroke, crest: Frame? } } = {}
-local puffs: { GuiObject } = {}
+local realmTexts: { { zone: any, text: TextLabel, crest: Frame? } } = {}
+local puffs: { ImageLabel } = {}
 local regions: { Region } = {}
 local overall: TextButton
 local totals: TextLabel
-local arrow: ImageLabel
+local you: Frame -- the player's marker
+local pointer: Frame -- the part of it that turns
 local golem: ImageLabel
 local scaleLine: Frame
 local scaleText: TextLabel
@@ -209,7 +220,7 @@ local function place(item: Item)
 		return
 	end
 	local at = toScreen(item.wx, item.wz)
-	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y))
+	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y) + (item.dy or 0))
 	if item.w and item.d then
 		item.frame.Size = UDim2.fromOffset(math.max(2, item.w * scale), math.max(2, item.d * scale))
 		if item.label and item.minPx then
@@ -237,14 +248,15 @@ local function layout()
 	world.Position = UDim2.fromOffset(origin.X, origin.Y)
 	world.Size = UDim2.fromOffset(HALF * 2 * scale, HALF * 2 * scale)
 	world.Visible = layer == OVER
-	local studs = 100
-	for _, step in { 100, 250, 500, 1000, 2000 } do
-		if step * scale <= 140 then
-			studs = step
+	view.BackgroundColor3 = if layer == OVER then SEA else BACK
+	local metres, pxPerMetre = 50, scale / CombatUIConfig.METRES_PER_STUD
+	for _, step in { 100, 200, 500, 1000 } do
+		if step * pxPerMetre <= 130 then
+			metres = step
 		end
 	end
-	scaleLine.Size = UDim2.fromOffset(studs * scale, 2)
-	scaleText.Text = `{commas(studs)} studs`
+	scaleLine.Size = UDim2.fromOffset(metres * pxPerMetre, 7)
+	scaleText.Text = `{commas(metres)} m`
 end
 
 local function tracking(at: Vector2): boolean
@@ -341,7 +353,7 @@ local function lookOf(glyph: string?, pin: MapPinData.Pin?, name: string): any
 	return { glyph = glyph or "flag", color = Theme.PARCHMENT, note = name }
 end
 
--- Lets ground found since the last look bleed in: the blank paper stains, then clears, outward from the player.
+-- Lets ground found since the last look bleed in: the bare paper stains, then clears, outward from the player.
 local function showFog(after: number)
 	local fog = player:GetAttribute("MapFog")
 	if type(fog) ~= "string" or fog == shownFog then
@@ -362,10 +374,8 @@ local function showFog(after: number)
 		local start = after + math.min(1.2, (cell - from).Magnitude / INK_SPREAD)
 		local stain = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, false, start)
 		local clear = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, false, start + 0.3)
-		TweenService:Create(puff, stain, { BackgroundColor3 = SEPIA }):Play()
-		TweenService:Create(puff:FindFirstChildOfClass("ImageLabel") :: ImageLabel, clear, { ImageTransparency = 1 })
-			:Play()
-		local gone = TweenService:Create(puff, clear, { BackgroundTransparency = 1 })
+		TweenService:Create(puff, stain, { ImageColor3 = SEPIA }):Play()
+		local gone = TweenService:Create(puff, clear, { ImageTransparency = 1 })
 		gone.Completed:Once(function()
 			puff.Visible = false
 		end)
@@ -387,11 +397,8 @@ local function paint()
 	for _, entry in realmTexts do
 		local found = seen[entry.zone.id] == true
 		entry.text.Text = if found then spaced(zoneName(entry.zone)) else "Unwritten"
-		entry.text.TextColor3 = if found then Theme.PARCHMENT else Theme.INK_MUTED
-		entry.halo.Color = if found then Theme.INK else Theme.PAPER -- ink round light names, paper round ink ones
-		entry.text.FontFace = if found
-			then Theme.TITLE_FONT
-			else Font.new(Theme.TITLE_FONT.Family, Theme.TITLE_FONT.Weight, Enum.FontStyle.Italic)
+		entry.text.TextColor3 = if found then Theme.INK_TEXT else Theme.INK_MUTED
+		entry.text.FontFace = if found then Theme.TITLE_FONT else ITALIC
 		if entry.crest then
 			entry.crest.Visible = found
 		end
@@ -399,8 +406,7 @@ local function paint()
 	for _, mark in stoneMarks do
 		local on = open[mark.id] == true
 		mark.art.ImageColor3 = if on then Color3.new(1, 1, 1) else LOCKED
-		local glyph = mark.art:FindFirstChild("Glyph") :: ImageLabel
-		glyph.ImageTransparency = if on then 0 else 0.5
+		mark.art.ImageTransparency = if on then 0 else 0.25
 	end
 	local got, all, stonesGot, stonesAll, placesGot, placesAll = 0, 0, 0, 0, 0, 0
 	for _, region in regions do
@@ -524,6 +530,20 @@ local function addItem(item: Item)
 	table.insert(items, item)
 end
 
+-- A clickable coloured icon in the middle of the spot it marks.
+local function iconButton(icon: string, size: number, z: number): (TextButton, ImageLabel)
+	local button = Instance.new("TextButton")
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Size = UDim2.fromOffset(size, size)
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	button.ZIndex = z
+	local art = MapArt.icon(button, icon, size)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	return button, art
+end
+
 -- A clickable pin: a 40 px touch target whose anchor is the pin's tip.
 local function pinButton(glyph: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
@@ -539,28 +559,28 @@ local function pinButton(glyph: string, size: number, z: number): (TextButton, I
 	return button, art
 end
 
+-- A place name written on the map: dark slanted ink with a light edge.
 local function plate(text: string, size: number): TextLabel
-	local label = Theme.label(nil :: any, text, { size = size, bold = true, color = Theme.PARCHMENT })
+	local label = Theme.label(nil :: any, text, { size = size, title = true, color = Theme.INK_TEXT })
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, size + 8)
-	label.BackgroundColor3 = Theme.INK
-	label.BackgroundTransparency = 0.2
+	label.Size = UDim2.fromOffset(0, size + 6)
+	label.FontFace = ITALIC
+	label.TextStrokeTransparency = 1
 	label.TextWrapped = false
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 7)
-	pad.PaddingRight = UDim.new(0, 7)
-	pad.Parent = label
-	Theme.corner(label, 3)
-	Theme.stroke(label, Theme.GOLD, 1, 0.45)
+	local halo = Instance.new("UIStroke")
+	halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	halo.Color = Theme.PAPER
+	halo.Thickness = 1.5
+	halo.Transparency = 0.3
+	halo.Parent = label
 	return label
 end
 
 local function buildWorld()
 	world = Instance.new("Frame")
 	world.AnchorPoint = Vector2.new(0.5, 0.5)
-	world.BackgroundColor3 = BACK
+	world.BackgroundColor3 = SEA
 	world.BorderSizePixel = 0
-	Theme.stroke(world, Theme.INK_MUTED, 2, 0.3)
 	world.Parent = view
 	MapArt.tiles(world)
 	local fog = Instance.new("Frame")
@@ -572,36 +592,19 @@ local function buildWorld()
 	fog.Parent = world
 	local random = Random.new(7)
 	for i = 1, Fog.N * Fog.N do
-		local cx, cz = (i - 1) % Fog.N, (i - 1) // Fog.N
-		-- a solid round blob (covers, gives a cloud-like scalloped edge) with a smoke puff over it for texture
-		local size = random:NextNumber(1.45, 1.75) / Fog.N
-		local jitter = 0.18 / Fog.N
-		local blob = Instance.new("Frame")
-		blob.AnchorPoint = Vector2.new(0.5, 0.5)
-		blob.BackgroundColor3 = FOG_COLOR
-		blob.BackgroundTransparency = 0 -- opaque, so overlapping blobs show no seams
-		blob.BorderSizePixel = 0
-		blob.Position = UDim2.fromScale(
-			(cx + 0.5) / Fog.N + random:NextNumber(-jitter, jitter),
-			(cz + 0.5) / Fog.N + random:NextNumber(-jitter, jitter)
-		)
-		blob.Size = UDim2.fromScale(size, size)
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = blob
 		local puff = Instance.new("ImageLabel")
 		puff.AnchorPoint = Vector2.new(0.5, 0.5)
 		puff.BackgroundTransparency = 1
-		puff.Image = FOG_PUFF
-		puff.ImageColor3 = FOG_SHADE
-		puff.ImageTransparency = 0.85
-		puff.Rotation = random:NextInteger(0, 359)
-		puff.Position = UDim2.fromScale(0.5, 0.5)
-		puff.Size = UDim2.fromScale(1.25, 1.25)
-		puff.Parent = blob
-		blob.Parent = fog
-		puffs[i] = blob
+		puff.Image = MapArt.PUFF
+		puff.ImageColor3 = FOG_COLOR
+		puff.Rotation = random:NextInteger(0, 3) * 90
+		puff.Position = UDim2.fromScale(((i - 1) % Fog.N + 0.5) / Fog.N, ((i - 1) // Fog.N + 0.5) / Fog.N)
+		puff.Size = UDim2.fromScale(PUFF_CELLS / Fog.N, PUFF_CELLS / Fog.N)
+		puff.Parent = fog
+		puffs[i] = puff
 	end
+	MapArt.tiles(world, GHOST).ZIndex = 3 -- the same picture again: only visible where fog hides the first one
+	MapArt.water(world).ZIndex = 4 -- coasts, lakes and rivers show on land not found yet, to give it a shape
 
 	for rank, zone in WorldLayout.ZONES do
 		local w, d = zone.max.X - zone.min.X, zone.max.Z - zone.min.Z
@@ -640,16 +643,18 @@ local function buildWorld()
 			local text = Theme.label(
 				holder,
 				"",
-				{ size = 22, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+				{ size = 24, title = true, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center }
 			)
 			text.Size = UDim2.new(1, 0, 0, 30)
 			text.TextStrokeTransparency = 1
 			local halo = Instance.new("UIStroke") -- round the letters (Theme.stroke draws round the box)
 			halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			halo.Color = Theme.PAPER
 			halo.Thickness = 2
 			halo.Transparency = 0.25
 			halo.Parent = text
 			local line = MapArt.divider(holder, 200)
+			line.ImageColor3 = Theme.INK_MUTED
 			line.Position = UDim2.new(0.5, 0, 0, 36)
 			local crest: Frame? = nil
 			local kingdom = Kingdoms.BY_ID[zone.id]
@@ -668,7 +673,7 @@ local function buildWorld()
 				disc.Parent = holder
 				crest = disc
 			end
-			table.insert(realmTexts, { zone = zone, text = text, halo = halo, crest = crest })
+			table.insert(realmTexts, { zone = zone, text = text, crest = crest })
 			local at = LABEL_AT[zone.id] or Vector2.new(cx, cz)
 			addItem({
 				frame = holder,
@@ -681,13 +686,15 @@ local function buildWorld()
 				end,
 			})
 		else -- a town or site: its name shows once found, when zoomed in
-			local label = plate(zoneName(zone), 13)
-			label.AnchorPoint = Vector2.new(0.5, -0.35) -- just under its pin
+			local label = plate(zoneName(zone), 19)
+			label.AnchorPoint = Vector2.new(0.5, 0)
 			label.ZIndex = 21
+			local at = LABEL_AT[zone.id] or Vector2.new(cx, cz)
 			addItem({
 				frame = label,
-				wx = cx,
-				wz = cz,
+				wx = at.X,
+				wz = at.Y,
+				dy = if zone.id == "Hub" then -60 else 20, -- under its icon; the hub's goes above "You"
 				layer = OVER,
 				zoomMin = REALM_ZOOM,
 				show = function()
@@ -697,7 +704,8 @@ local function buildWorld()
 		end
 	end
 
-	-- Landmark pins show only inside zones the player has found; one that shares a waystone's spot is left out.
+	-- A landmark shows its icon once its zone is found, and a "?" once the paper is inked up to a cell away from it: a
+	-- reason to walk there. One that shares a waystone's spot is left out.
 	local boxes: { any } = WorldLayout.ZONES
 	for key, at in WorldLayout.POI :: { [string]: Vector2 } do
 		local near = false
@@ -706,8 +714,21 @@ local function buildWorld()
 		end
 		if not near then
 			local zone = ZoneRules.zoneAt(boxes, Vector3.new(at.X, 0, at.Y))
-			local button = pinButton(MapArt.poiGlyph(key), 34, 30)
+			local button, art = iconButton(MapArt.poiGlyph(key), 44, 30)
+			local query = plate("?", 28)
+			query.AnchorPoint = Vector2.new(0.5, 0.5)
+			query.Position = UDim2.fromScale(0.5, 0.5)
+			query.Parent = button
 			button.Activated:Connect(function()
+				if query.Visible then
+					openCard({
+						title = "Unwritten place",
+						sub = regionOf(at.X, at.Y),
+						about = "Something stands here. Walk to it to write it down.",
+						at = at,
+					})
+					return
+				end
 				openCard({
 					title = pretty(key),
 					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
@@ -722,14 +743,16 @@ local function buildWorld()
 				layer = OVER,
 				cat = "site",
 				show = function()
-					return zone ~= nil and seen[zone.id] == true
+					local found = zone ~= nil and seen[zone.id] == true
+					art.Visible, query.Visible = found, not found
+					return found or Fog.near(shownFog, at.X, at.Y)
 				end,
 			})
 		end
 	end
 
 	for _, stone in WorldLayout.WAYSTONES do
-		local button, art = pinButton(if stone.id == "Hub" then "hub" else "way", 40, 31)
+		local button, art = iconButton(if stone.id == "Hub" then "hub" else "way", 46, 31)
 		button.Activated:Connect(function()
 			local on = open[stone.id] == true
 			openCard({
@@ -776,17 +799,33 @@ local function buildWorld()
 	}
 	addItem(beaconItem)
 
-	golem = MapArt.pin(view, "boss", 46)
-	golem.ImageColor3 = Color3.fromRGB(255, 160, 140)
+	golem = MapArt.icon(view, "boss", 52)
 	golem.ZIndex = 34
-	local shade = MapArt.image(golem, "glow", 62) -- dark behind it, so it stands out on any ground
-	shade.ImageColor3 = Theme.INK
-	shade.Position = UDim2.fromScale(0.5, 0.45)
-	shade.ZIndex = -1
 	golem.Visible = false
 
-	arrow = MapArt.image(view, "arrow", 54)
-	arrow.ZIndex = 40
+	you = Instance.new("Frame")
+	you.Name = "You"
+	you.AnchorPoint = Vector2.new(0.5, 0.5)
+	you.Size = UDim2.fromOffset(YOU, YOU)
+	you.BackgroundTransparency = 1
+	you.ZIndex = 40
+	pointer = Instance.new("Frame")
+	pointer.AnchorPoint = Vector2.new(0.5, 0.5)
+	pointer.Position = UDim2.fromScale(0.5, 0.5)
+	pointer.Size = UDim2.fromScale(1, 1)
+	pointer.BackgroundTransparency = 1
+	pointer.Parent = you
+	MapArt.icon(pointer, "you", YOU).Position = UDim2.fromScale(0.5, 0.5 - 4 / 128) -- its disc is drawn 4 px low
+	local face = Instance.new("ImageLabel") -- stays upright while the ring turns
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromScale(0.54, 0.54)
+	face.BackgroundTransparency = 1
+	face.Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=100&h=100`
+	face.ZIndex = 2
+	Theme.corner(face, YOU)
+	face.Parent = you
+	you.Parent = view
 end
 
 -- A pin as an ink cross of two pen strokes, the second after the first when it is newly drawn.
@@ -844,7 +883,7 @@ local function rebuildPins()
 			button = crossPin(colour, isOpen and i == #pins and #pins > before) -- the server adds a new pin last
 		end
 		if pin.n and pin.n ~= "" then
-			local note = plate(pin.n, 12)
+			local note = plate(pin.n, 16)
 			note.AnchorPoint = Vector2.new(0.5, 0)
 			note.Position = UDim2.new(0.5, 0, 1, 2)
 			note.Parent = button
@@ -1125,8 +1164,8 @@ end
 
 -- The legend, printed on the paper. Its rows switch their marks on and off; "Explored" turns it to the list of regions.
 local function buildLegend(small: boolean)
-	local rowHeight = if small then 36 else 32
-	local across = if small then 0.5 else 1 -- two columns on a phone, whose paper is short
+	local rowHeight = if small then 36 else 28
+	local across = 0.5 -- two columns: the paper is short
 	legend = Instance.new("Frame")
 	legend.Name = "Legend"
 	legend.Active = true
@@ -1150,7 +1189,7 @@ local function buildLegend(small: boolean)
 	local marks: { GuiObject } = {} -- the legend's own rows
 	local shares: { GuiObject } = {} -- the regions
 	local order = 0
-	-- A row of ink text that can be pressed; icon is a MapArt glyph.
+	-- A row of ink text that can be pressed; icon is a MapArt icon.
 	local function row(text: string, icon: string?, group: { GuiObject }?): TextButton
 		order += 1
 		local button = Instance.new("TextButton")
@@ -1161,19 +1200,17 @@ local function buildLegend(small: boolean)
 		button.Size = UDim2.new(if group then across else 1, 0, 0, rowHeight)
 		button.Text = text
 		button.TextColor3 = Theme.INK_TEXT
-		button.TextSize = 15
+		button.TextSize = 16
 		button.TextXAlignment = Enum.TextXAlignment.Left
 		if icon then
+			local art = MapArt.icon(button, icon, 28)
+			art.Name = "Icon"
+			art.Position = UDim2.new(0, -20, 0.5, 0)
+		end
+		if group then
 			local inset = Instance.new("UIPadding")
 			inset.PaddingLeft = UDim.new(0, 38)
 			inset.Parent = button
-			local art = MapArt.image(button, icon, 26)
-			art.Name = "Icon"
-			art.ImageColor3 = if icon == "arrow"
-				then Color3.new(1, 1, 1)
-				elseif BOLD_ICONS[icon] then Theme.INK_TEXT
-				else Theme.INK_GOLD
-			art.Position = UDim2.new(0, -22, 0.5, 0)
 		end
 		button.Parent = legend
 		if group then
@@ -1189,16 +1226,34 @@ local function buildLegend(small: boolean)
 	for _, entry in FILTERS do
 		local key = entry[1]
 		local button = row(entry[2], entry[3], marks)
+		local art: any = button:FindFirstChild("Icon")
+		if not art then
+			art = Instance.new("CanvasGroup") -- fades the whole cross at once
+			art.BackgroundTransparency = 1
+			art.AnchorPoint = Vector2.new(0.5, 0.5)
+			art.Position = UDim2.new(0, -20, 0.5, 0)
+			art.Size = UDim2.fromOffset(28, 28)
+			art.Parent = button
+			local cross = crossPin(MapArt.PIN_COLORS[1], false)
+			cross.Interactable = false
+			cross.Position = UDim2.fromScale(0.5, 0.5)
+			local shrink = Instance.new("UIScale")
+			shrink.Scale = 0.62
+			shrink.Parent = cross
+			cross.Parent = art
+		end
 		button.Activated:Connect(function()
 			filters[key] = not filters[key]
 			local faint = if filters[key] then 0 else 0.6
-			button.TextTransparency = faint;
-			(button:FindFirstChild("Icon") :: ImageLabel).ImageTransparency = faint
+			button.TextTransparency = faint
+			art[if art:IsA("CanvasGroup") then "GroupTransparency" else "ImageTransparency"] = faint
 			Sounds.play("UiClick")
 			layout()
 		end)
 	end
+	row("Unexplored", "blank", marks).Interactable = false
 	underButton = row("Underground", "mine", marks)
+	underButton.Size = UDim2.new(1, 0, 0, rowHeight)
 	underButton.BackgroundColor3 = Theme.PAPER_SHADE
 	underButton.Activated:Connect(function()
 		setLayer(if layer == UNDER then OVER else UNDER)
@@ -1261,10 +1316,10 @@ local function buildLegend(small: boolean)
 		end
 		explored.Visible = not folded
 		if not small then
-			legend.Position = UDim2.fromOffset(46, 46)
-			legend.Size = UDim2.fromOffset(230, 0)
+			legend.Position = UDim2.fromOffset(MARGIN + 12, MARGIN + 12)
+			legend.Size = UDim2.fromOffset(300, 0)
 		else
-			legend.Position = UDim2.fromOffset(if folded then 34 else 84, 30) -- opens beside the thumbstick
+			legend.Position = UDim2.fromOffset(if folded then 38 else 88, 36) -- opens beside the thumbstick
 			legend.Size = UDim2.fromOffset(if folded then 200 else 360, 0)
 			title.Size = UDim2.new(if folded then 1 else across, 0, 0, rowHeight)
 		end
@@ -1282,29 +1337,54 @@ local function buildLegend(small: boolean)
 end
 
 -- What else is printed on the sheet: border, folds, compass, scale bar, the line of controls and the seal that closes it.
-local function buildPrint(small: boolean, margin: number)
-	local border = Instance.new("Frame")
-	border.Position = UDim2.fromOffset(margin + 6, margin + 6)
-	border.Size = UDim2.new(1, -2 * margin - 12, 1, -2 * margin - 12)
+local function buildPrint(small: boolean, margin: number, foot: number)
+	local slice = if small then 0.6 else 0.9
+	local border = Instance.new("ImageLabel")
+	border.Name = "Border"
+	border.Size = UDim2.fromScale(1, 1)
 	border.BackgroundTransparency = 1
+	border.Image = MapArt.FRAME
+	border.ScaleType = Enum.ScaleType.Slice
+	border.SliceCenter = Rect.new(96, 96, 416, 416)
+	border.SliceScale = slice
 	border.ZIndex = 150
-	Theme.stroke(border, Theme.INK_TEXT, 1, 0.35)
 	border.Parent = gui
-	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+	for _, side in { Vector2.new(0.5, 0), Vector2.new(0.5, 1), Vector2.new(0, 0.5), Vector2.new(1, 0.5) } do
+		local inset = (Vector2.one - side * 2) * 20 * slice -- on the frame's two ink lines
 		local diamond = Instance.new("Frame")
 		diamond.AnchorPoint = Vector2.new(0.5, 0.5)
-		diamond.Position = UDim2.fromScale(corner.X, corner.Y)
-		diamond.Size = UDim2.fromOffset(12, 12)
+		diamond.Position = UDim2.new(side.X, inset.X, side.Y, inset.Y)
+		diamond.Size = UDim2.fromOffset(9, 9)
 		diamond.Rotation = 45
-		diamond.BackgroundColor3 = Theme.PAPER
+		diamond.BackgroundColor3 = Theme.INK_TEXT
 		diamond.BorderSizePixel = 0
-		Theme.stroke(diamond, Theme.INK_TEXT, 1.5, 0.1)
 		diamond.Parent = border
+		local level = side.X == 0.5
+		local beads = Instance.new("ImageLabel") -- a line of beads along this side of the map
+		beads.BackgroundTransparency = 1
+		beads.Image = MapArt.BEAD
+		beads.ScaleType = Enum.ScaleType.Tile
+		beads.TileSize = UDim2.fromOffset(BEAD, BEAD)
+		beads.Position = UDim2.new(
+			0,
+			if side.X == 1 then 0 else margin - BEAD,
+			0,
+			if side.Y == 1 then 0 else margin - BEAD
+		) + UDim2.new(
+			if side.X == 1 then 1 else 0,
+			if side.X == 1 then -margin else 0,
+			if side.Y == 1 then 1 else 0,
+			if side.Y == 1 then -foot else 0
+		)
+		beads.Size = if level
+			then UDim2.new(1, -2 * margin + 2 * BEAD, 0, BEAD)
+			else UDim2.new(0, BEAD, 1, -margin - foot + 2 * BEAD)
+		beads.Parent = border
 	end
-	for _, at in { 1 / 3, 2 / 3 } do -- where the sheet was folded
+	for _, at in { 1 / 3, 2 / 3, 0 } do -- where the sheet was folded: twice across and once along
 		local fold = Instance.new("Frame")
-		fold.Position = UDim2.fromScale(at, 0)
-		fold.Size = UDim2.new(0, 14, 1, 0)
+		fold.Position = if at > 0 then UDim2.fromScale(at, 0) else UDim2.fromScale(0, 0.5)
+		fold.Size = if at > 0 then UDim2.new(0, 14, 1, 0) else UDim2.new(1, 0, 0, 14)
 		fold.BackgroundColor3 = Theme.INK_TEXT
 		fold.BorderSizePixel = 0
 		fold.ZIndex = 140
@@ -1315,6 +1395,7 @@ local function buildPrint(small: boolean, margin: number)
 			NumberSequenceKeypoint.new(0.51, 1),
 			NumberSequenceKeypoint.new(1, 1),
 		})
+		shade.Rotation = if at > 0 then 0 else 90
 		shade.Parent = fold
 		fold.Parent = gui
 	end
@@ -1340,15 +1421,14 @@ local function buildPrint(small: boolean, margin: number)
 		setOpen(false)
 	end)
 
-	local compass = MapArt.image(gui, "compass", if small then 48 else 76)
-	compass.ImageColor3 = Theme.INK_GOLD
+	local compass = MapArt.icon(gui, "compass", if small then 52 else 84)
 	compass.Position = UDim2.new(1, if small then -56 else -86, 0, if small then 90 else 146)
 	compass.ZIndex = 200
 
 	local ruler = Instance.new("Frame")
 	ruler.AnchorPoint = Vector2.new(if small then 0.5 else 0, 1)
-	ruler.Position = UDim2.new(if small then 0.5 else 0, if small then 0 else margin + 16, 1, -margin - 16) -- clear of the thumbstick
-	ruler.Size = UDim2.fromOffset(160, 32)
+	ruler.Position = UDim2.new(if small then 0.5 else 0, if small then 0 else margin + 16, 1, -foot - 12) -- clear of the thumbstick
+	ruler.Size = UDim2.fromOffset(160, 38)
 	ruler.BackgroundColor3 = Theme.PAPER
 	ruler.BorderSizePixel = 0
 	ruler.ZIndex = 200
@@ -1356,23 +1436,32 @@ local function buildPrint(small: boolean, margin: number)
 	Theme.stroke(ruler, Theme.INK_TEXT, 1, 0.3)
 	ruler.Parent = gui
 	scaleLine = Instance.new("Frame")
-	scaleLine.Position = UDim2.fromOffset(10, 23)
-	scaleLine.BackgroundColor3 = Theme.INK_TEXT
+	scaleLine.Position = UDim2.fromOffset(12, 8)
+	scaleLine.BackgroundColor3 = Theme.PAPER
 	scaleLine.BorderSizePixel = 0
+	Theme.stroke(scaleLine, Theme.INK_TEXT, 1.5, 0)
 	scaleLine.Parent = ruler
-	for _, x in { 0, 1 } do
-		local tick = Instance.new("Frame")
-		tick.AnchorPoint = Vector2.new(0.5, 0.5)
-		tick.Position = UDim2.fromScale(x, 0.5)
-		tick.Size = UDim2.fromOffset(2, 8)
-		tick.BackgroundColor3 = Theme.INK_TEXT
-		tick.BorderSizePixel = 0
-		tick.Parent = scaleLine
+	for _, x in { 0, 0.5 } do -- dark, light, dark, light
+		local dark = Instance.new("Frame")
+		dark.Position = UDim2.fromScale(x, 0)
+		dark.Size = UDim2.fromScale(0.25, 1)
+		dark.BackgroundColor3 = Theme.INK_TEXT
+		dark.BorderSizePixel = 0
+		dark.Parent = scaleLine
 	end
-	scaleText = Theme.label(ruler, "", { size = 12, bold = true, color = Theme.INK_TEXT })
-	scaleText.Position = UDim2.fromOffset(10, 2)
-	scaleText.Size = UDim2.new(1, -20, 0, 16)
+	local zero = Theme.label(ruler, "0", { size = 13, title = true, color = Theme.INK_TEXT })
+	zero.Position = UDim2.fromOffset(10, 18)
+	zero.Size = UDim2.fromOffset(20, 16)
+	scaleText = Theme.label(
+		scaleLine,
+		"",
+		{ size = 13, title = true, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Right }
+	)
+	scaleText.AnchorPoint = Vector2.new(1, 0)
+	scaleText.Position = UDim2.new(1, 4, 0, 10)
+	scaleText.Size = UDim2.fromOffset(80, 16)
 	scaleText.TextStrokeTransparency = 1
+	zero.TextStrokeTransparency = 1
 
 	for i, entry in { { "-", 1 / ZOOM_STEP }, { "+", ZOOM_STEP } } :: { { any } } do
 		local button = Instance.new("TextButton")
@@ -1394,10 +1483,15 @@ local function buildPrint(small: boolean, margin: number)
 		button.Parent = ruler
 	end
 
-	hint = Theme.label(gui, "", { size = 13, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center })
+	hint = Theme.label(
+		gui,
+		"",
+		{ size = if small then 13 else 16, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center }
+	)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.Position = UDim2.new(0.45, 0, 1, -3) -- left of the thumb
-	hint.Size = UDim2.new(0.8, 0, 0, margin - 5)
+	hint.FontFace = ITALIC
+	hint.Position = UDim2.new(0.46, 0, 1, -24 * slice) -- left of the thumb, above the ink lines
+	hint.Size = UDim2.new(0.8, 0, 0, foot - BEAD - 24 * slice)
 	hint.TextStrokeTransparency = 1
 	hint.ZIndex = 200
 
@@ -1415,34 +1509,29 @@ end
 local function build()
 	paper = HeldPaper.new("WorldMap", function()
 		setOpen(false)
-	end, Theme.PAPER)
+	end, SHEET)
 	gui = paper.surface
 	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local margin = if small then MARGIN_SMALL else MARGIN
-	local sheet = Instance.new("Frame") -- the paper the map is painted on: a cream margin and an ink edge
+	local foot = if small then FOOT_SMALL else FOOT
+	local sheet = Instance.new("Frame") -- the paper the map is painted on: a cream margin round it
 	sheet.Name = "Sheet"
 	sheet.Size = UDim2.fromScale(1, 1)
-	sheet.BackgroundColor3 = Theme.PAPER
+	sheet.BackgroundColor3 = SHEET
 	sheet.BorderSizePixel = 0
-	Theme.stroke(sheet, Theme.WOOD_DARK, 3, 0)
 	sheet.Parent = gui
 	view = Instance.new("Frame")
 	view.Name = "View"
 	view.Position = UDim2.fromOffset(margin, margin)
-	view.Size = UDim2.new(1, -2 * margin, 1, -2 * margin)
-	view.BackgroundColor3 = Color3.new(1, 1, 1) -- the vignette below tints it
+	view.Size = UDim2.new(1, -2 * margin, 1, -margin - foot)
 	view.BorderSizePixel = 0
 	view.ClipsDescendants = true
 	view.Active = true
 	Theme.stroke(view, Theme.INK_TEXT, 2, 0.1)
 	view.Parent = sheet
-	local vignette = Instance.new("UIGradient") -- lighter paper at the top, shaded at the bottom
-	vignette.Color = ColorSequence.new(Theme.PAPER, BACK)
-	vignette.Rotation = 90
-	vignette.Parent = view
 	buildWorld()
 	buildRegions()
-	buildPrint(small, margin)
+	buildPrint(small, margin, foot)
 	buildLegend(small)
 	buildCard(small)
 end
@@ -1450,11 +1539,11 @@ end
 local function updateHint()
 	local mode = UserInputService.PreferredInput
 	hint.Text = if mode == Enum.PreferredInput.Touch
-		then "Drag the paper to move it, pinch to zoom, tap to pin, drag beside it to look around"
+		then "Drag: move the map      Pinch: zoom      Tap: pin      Drag beside it: look around"
 		elseif
 			mode == Enum.PreferredInput.Gamepad
-		then "Right stick to look around, RB and LB to zoom, B to put it away"
-		else "Drag to move, scroll to zoom, click to pin, right-drag to look around, M to put it away"
+		then "Right stick: look around      RB / LB: zoom      B: put it away"
+		else "Drag: move      Scroll: zoom      Click: pin      Right-drag: look around      M: put it away"
 end
 
 -- The quill follows the mouse over the paper, in place of the arrow.
@@ -1496,15 +1585,15 @@ local function live()
 	local root = rootPart()
 	if root then
 		local under = root.Position.Y < WorldLayout.UNDER_Y / 2
-		arrow.Visible = filters.you and (layer == UNDER) == under
-		if arrow.Visible then
+		you.Visible = filters.you and (layer == UNDER) == under
+		if you.Visible then
 			local at = toScreen(root.Position.X, root.Position.Z)
-			arrow.Position = UDim2.fromOffset(at.X, at.Y)
+			you.Position = UDim2.fromOffset(at.X, at.Y)
 			local look = root.CFrame.LookVector
-			arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+			pointer.Rotation = math.deg(math.atan2(look.X, -look.Z))
 		end
 	else
-		arrow.Visible = false
+		you.Visible = false
 	end
 	local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the golem model is never read (it can stream out)
 	local at: Vector2? = if typeof(pos) == "Vector3"
@@ -1739,13 +1828,17 @@ function WorldMap.start()
 	end)
 	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
-	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(paint)
+	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(function()
+		paint()
+		layout() -- turns a "?" into its icon and brings up the name while the map is open
+	end)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(paint)
 	player:GetAttributeChangedSignal("MapPins"):Connect(rebuildPins)
 	player:GetAttributeChangedSignal("MapFog"):Connect(function()
 		-- An empty shownFog means the save has only now loaded: this is what the player already knows.
 		if isOpen or shownFog == "" then
 			showFog(0)
+			layout() -- brings up any "?" the new ground reaches
 		end
 	end)
 	showFog(0)

@@ -11,8 +11,9 @@ Journal.MAX_ACTIVE_SIDE = 3
 Journal.BOARD_RANGE = 24 -- studs from a QuestBoard to take or hand in a side request
 Journal.MEET_RANGE = 30 -- studs from a creature that counts as meeting its species
 
--- Kinds the server counts. walk is in metres; meet counts different species.
-Journal.KINDS = { forge = true, travel = true, golem = true, walk = true, meet = true } :: { [string]: boolean }
+-- Kinds the server counts. walk is in metres; meet counts different species; mend is another player's limb splinted.
+Journal.KINDS =
+	{ forge = true, travel = true, golem = true, walk = true, meet = true, mend = true } :: { [string]: boolean }
 
 export type Quest = { id: string, title: string, kind: string, goal: number }
 export type Side = {
