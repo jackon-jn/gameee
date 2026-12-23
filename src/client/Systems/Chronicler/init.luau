@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Banners = require(script.Parent.Banners)
 local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -22,6 +23,8 @@ local MOVED = 2 -- studs the character walks before "firstSteps" may show
 local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
 local PROSE_HEIGHT = 0.16 -- of the screen
 local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
+local STRIP_TOP = 62 -- pixels: under a phone's Bag and Settings buttons
+local STRIP_SIDE = 193 -- pixels kept free on each side: a phone's minimap
 
 local player = Players.LocalPlayer
 
@@ -67,7 +70,7 @@ local function build()
 	group.Name = "FableStrip"
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.22)
-	group.Size = UDim2.fromScale(0.8, 0.1)
+	group.Size = UDim2.new(1, -2 * STRIP_SIDE, 0.1, 0)
 	group.BackgroundColor3 = Theme.PARCHMENT
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
@@ -101,13 +104,17 @@ local function setHintHidden(hidden: boolean)
 	end
 end
 
+local function clearCards(top: number)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+end
+
 local function showProse(text: string)
 	local label = prose :: TextLabel
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
 	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
-	local top = (label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch)
-	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+	clearCards((label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch))
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
 	label.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
@@ -133,7 +140,15 @@ end
 
 local function showFable(text: string)
 	local group = strip :: CanvasGroup
+	while Banners.chapterShows() do -- the chapter ribbon stands in the same place: one after the other
+		task.wait(0.25)
+	end
 	(stripLabel :: TextLabel).Text = text
+	local tall = group.AbsoluteSize.Y
+	local middle = math.max((group.Parent :: ScreenGui).AbsoluteSize.Y * 0.22, STRIP_TOP + tall / 2)
+	group.Position = UDim2.new(0.5, 0, 0, middle)
+	clearCards(middle - tall / 2)
+	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2)
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
@@ -143,6 +158,8 @@ local function showFable(text: string)
 	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	Banners.makeRoom(nil)
+	player:SetAttribute("CardsAside", nil)
 end
 
 -- Holds a line until the opening intro is over, and "firstSteps" until the character first walks.

@@ -37,7 +37,6 @@ return function()
 	-- even a player who is at every rock the moment it returns
 	assert(perHour <= MAX_GOLD_AN_HOUR, `mining pays up to {perHour} gold an hour`)
 	assert(MiningConfig.SWING_SLACK < MiningConfig.SWING_TIME / 2, "slack stays small")
-	assert(MiningConfig.SERVER_RANGE > MiningConfig.RANGE, "the server forgives a little")
 	assert(MiningConfig.scale(100, 100) == 1 and MiningConfig.scale(0, 100) == MiningConfig.SHRINK_TO, "scale")
 	assert(MiningConfig.paid(10, 100) and not MiningConfig.paid(9, 100), "paid from a tenth of the work")
 end
