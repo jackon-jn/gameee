@@ -10,6 +10,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ROOT = workspace
 local SMALL = 4 -- VisualDirection.SHADOW_MIN_SIZE
+local WALKABLE = 40 -- studs; a "grass" piece this wide is ground to walk on, not a plant
 local LEAVES = { "leaf", "leaves", "grass", "fern", "flower", "bush", "canopy", "foliage", "petal" }
 
 local counts, examples = {}, {}
@@ -34,7 +35,7 @@ for i, part in ROOT:GetDescendants() do
 		leafy = leafy or string.find(name, word, 1, true) ~= nil
 	end
 	local size = math.max(part.Size.X, part.Size.Y, part.Size.Z)
-	if leafy and part.CanCollide then
+	if leafy and part.CanCollide and size < WALKABLE and not string.find(name, "door", 1, true) then
 		flag("leaf that collides", part)
 	end
 	if leafy and not part.CanCollide and part.CanTouch then
@@ -44,8 +45,8 @@ for i, part in ROOT:GetDescendants() do
 		flag("small part with a shadow", part)
 	end
 	if part:IsA("MeshPart") then
-		if not part.CanCollide and part.CollisionFidelity ~= Enum.CollisionFidelity.Box then
-			flag("non-solid mesh without Box collision", part)
+		if not part.CanCollide and part.CanQuery and part.CollisionFidelity ~= Enum.CollisionFidelity.Box then
+			flag("non-solid mesh that rays still hit, without Box", part)
 		end
 		if part.CollisionFidelity == Enum.CollisionFidelity.PreciseConvexDecomposition and size < SMALL then
 			flag("small mesh with Precise collision", part)
