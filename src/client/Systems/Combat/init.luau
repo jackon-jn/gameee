@@ -27,6 +27,7 @@ local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local WeaponFx = require(script.Parent.Parent.WeaponFx)
 
+local Back = require(script.Back)
 local FirstPerson = require(script.FirstPerson)
 local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
@@ -93,7 +94,9 @@ type CharState = {
 	trailOn: boolean,
 	used: number, -- os.clock() of the last fighting: a while later the weapon is put away
 	out: number, -- 1 = arms hold the weapon, 0 = arms follow the stride
-	stowed: boolean, -- put away: gone from the hand
+	stowed: boolean, -- put away: on the back
+	backed: number, -- 0..1, how far it is from the hand to the back
+	dropped: CFrame?, -- Torso space: where it was when its Tool left the hand
 	ready: boolean, -- its model is loaded and was drawn
 	shown: number, -- 0..1, how far it has formed out of light
 	whole: boolean, -- this clip is the blow of the blade full of souls
@@ -131,7 +134,7 @@ local stunnedUntil, brokenUntil = 0, 0 -- os.clock() until which being struck st
 local lastFreeze = -math.huge
 local skillReady: { [string]: number } = {}
 local LUNGE = 10 -- studs the skill of bare hands carries the body
-local dashing: { dir: Vector3, speed: number, from: number, to: number }? = nil
+local dashing: { dir: Vector3, speed: number, from: number, to: number, yields: boolean? }? = nil
 
 local function comboOf(key: Instance): Weapons.State
 	local state = combos[key]
@@ -162,6 +165,7 @@ local function stateOf(char: Model): CharState
 			used = os.clock(),
 			out = 1,
 			stowed = false,
+			backed = 0,
 			ready = false,
 			shown = 0,
 			whole = false,
@@ -327,8 +331,16 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	local at = center - away * 0.9 + Vector3.new(0, 0.4, 0)
 	local s = states[attacker]
 	local moments = Weapons.strokes(data, step)
-	-- the stab of a full blade, before its cut
-	local stab = s ~= nil and s.whole and step == data.hits and s.t < (moments[1] + moments[#moments]) / 2
+	-- the full blade: its stab and the moment it is torn out again come before the cut
+	local moment = #moments
+	if s and s.whole and step == data.hits then
+		for i, when in moments do
+			if math.abs(s.t - when) < math.abs(s.t - moments[moment]) then
+				moment = i
+			end
+		end
+	end
+	local stab = moment < #moments
 	local heavy = isHeavy(data, step) and not stab
 	local scale = tierScale()
 	local id = styleOf(attacker)
@@ -337,11 +349,15 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 		WeaponFx.hit(attacker, id, at, heavy, scale)
 	end
 	if id then
-		Voice.hit(at, heavy)
-		if s and s.look and stab then
+		if moment == 1 or not stab then
+			Voice.hit(at, heavy)
+		end
+		if s and s.look and stab and moment > 1 then
+			Feel.shake(0.3, at, 40)
+		elseif s and s.look and stab then
 			local seconds = (moments[#moments] - moments[1]) / s.speed
 			WeaponFx.souls.drain(target, s.look.root, id, scale, seconds)
-			Voice.drain(s.look.root, seconds * WeaponFx.souls.RIP)
+			Voice.drain(s.look.root, seconds * WeaponFx.souls.HOME)
 		elseif s and s.look and s.key and not s.whole then
 			local souls, most = s.key:GetAttribute("Charge"), WeaponPowers.DATA[id].burst.every - 1
 			WeaponFx.souls.take(id, center, s.look.root, ((tonumber(souls) or 0) + 0.5) / most)
@@ -415,15 +431,13 @@ local function inTorso(joint: Motor6D): CFrame
 	return joint.C0 * joint.Transform * joint.C1:Inverse()
 end
 
--- Putting a weapon away: some seconds after the last blow it breaks into light that goes back into the chest, and the arms
--- drop into the stride. A click has it back in the hand at once. Only looks: the server knows nothing of it.
+-- Putting a weapon away: some seconds after the last blow it goes over the shoulder to the back and stays there, and the
+-- arms drop into the stride. A click has it back in the hand at once. Only looks: the server knows nothing of it.
 -- `handsBusy` (climbing, swimming, crawling) puts it away at once.
 local STAND_WAIT, WALK_WAIT = 6, 3.5 -- seconds armed after the last clip, standing or moving
-local FORM = { -- seconds into these clips at which the sword begins to form (or to go) and is done
-	summon = { 0.8, 1.3 },
-	draw = { 0.05, 0.36 },
-	away = { 0.3, 0.68 },
-}
+local FORM = { 0.62, 1.1 } -- seconds into the summon at which the sword begins to form in the hand and is done
+-- when the hand is over the shoulder (seconds into `away`), and how long the weapon takes to the back and off it
+local BACK = { wait = 0.34, go = 0.26, leave = 0.12 }
 local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boolean, handsBusy: boolean, dt: number)
 	local now = os.clock()
 	local leaving = s.clip ~= nil and s.clip == set.away
@@ -446,26 +460,22 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 			if not handsBusy then
 				playClip(s, set.away :: WeaponAnims.Clip, #set.combo + 3)
 			end
-			task.delay(if handsBusy then 0 else FORM.away[1], function()
-				if s.look == look and s.stowed then
-					WeaponFx.souls.home(char, id, s.seat, tierScale())
-					Voice.stow(look.root, true)
-				end
-			end)
 		end
 	end
-	s.out = math.clamp(s.out + (if s.stowed and s.clip == nil then -dt / 0.4 else dt / 0.07), 0, 1)
-	local function through(span: { number }): number
-		return math.clamp((s.t - span[1]) / (span[2] - span[1]), 0, 1)
+	local arrived = s.backed >= 1
+	if not s.stowed then
+		s.backed = math.max(s.backed - dt / BACK.leave, 0)
+	elseif s.clip == nil or s.t > BACK.wait then
+		s.backed = math.min(s.backed + dt / BACK.go, 1)
 	end
-	if s.clip == nil or s.step == nil or s.step <= #set.combo then
-		s.shown = math.clamp(s.shown + (if s.stowed or not s.ready then -dt / 0.25 else dt / 0.12), 0, 1)
-	elseif s.clip == set.summon then
-		s.shown = through(FORM.summon)
-	elseif s.clip == set.draw then
-		s.shown = math.max(s.shown, through(FORM.draw))
+	if s.backed >= 1 and not arrived and look then
+		Voice.stow(look.root, true)
+	end
+	s.out = math.clamp(s.out + (if s.stowed and s.clip == nil then -dt / 0.4 else dt / 0.07), 0, 1)
+	if s.clip == set.summon then
+		s.shown = math.clamp((s.t - FORM[1]) / (FORM[2] - FORM[1]), 0, 1)
 	else
-		s.shown = math.min(s.shown, 1 - through(FORM.away))
+		s.shown = math.clamp(s.shown + (if s.ready then dt / 0.12 else -dt / 0.25), 0, 1)
 	end
 	-- the huge blade grows while it is lifted and goes after the cut
 	local clip, up = s.clip, false
@@ -491,15 +501,11 @@ function Combat.free(char: Model): number
 	return if s and s.clip == nil then 1 - s.out else 0
 end
 
--- The sword leaves the hand: if it was drawn, its light goes home first.
-local function putDown(char: Model, s: CharState)
-	local look, id, root = s.look, s.name, rootOf(char)
+-- The sword leaves the hand; the one on the back (Back.step) starts where it was held.
+local function putDown(s: CharState)
+	s.dropped = if s.look and s.ready and s.backed < 1 then s.seat else nil -- already on the back: it stays there
+	Look.drop(s.look)
 	s.look = nil
-	if look and id and root and s.ready and not s.stowed then
-		WeaponFx.souls.home(char, id, s.seat, tierScale())
-		Voice.stow(root, true)
-	end
-	Look.drop(look)
 end
 
 -- The state of a character fighting with `key` (Weapons.held), weapon `name`: a new one gets its trails, and a new `Attack` value starts its clip
@@ -510,11 +516,11 @@ local function track(char: Model, key: Instance, name: string): CharState
 		for _, t in s.trails or NO_TRAILS do
 			t:Destroy()
 		end
-		putDown(char, s)
+		putDown(s)
 		s.key, s.name, s.clip, s.step, s.last = key, name, nil, nil, nil
 		s.trails, s.trailOn = if key == char then makeTrails(char) else nil, false
 		s.used, s.out, s.stowed, s.ready, s.shown = os.clock(), 1, false, false, 0
-		s.whole, s.great, s.turn, s.ground = false, 0, CFrame.new(), nil
+		s.whole, s.great, s.turn, s.ground, s.backed = false, 0, CFrame.new(), nil, 0
 		s.stance, s.bodyW, s.body, s.source, s.lead, s.leadT = 0, 0, nil, "hold", "hold", math.huge
 		table.clear(s.layers)
 		local set = WeaponAnims.SETS[name]
@@ -533,6 +539,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 					WeaponFx.souls.reveal(char, name, look.root, tierScale())
 					Voice.reveal(root)
 				else
+					s.backed, s.shown = 1, 1 -- it comes off the back
 					playClip(s, set.draw :: WeaponAnims.Clip, #set.combo + 2)
 					WeaponFx.souls.draw(char, name, look.root, tierScale())
 					Voice.stow(root, false)
@@ -707,6 +714,17 @@ local function follow(s: CharState, slip: Slip, want: CFrame, up: Vector3?, clea
 	return want
 end
 
+-- A whole-body blow is under way: until the next click may cut it short.
+local function striking(s: CharState): boolean
+	return s.clip ~= nil and s.clip.body ~= nil and s.t < (s.clip.gap or 0)
+end
+
+-- The player holds a move key.
+local function walking(char: Model): boolean
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+end
+
 -- A weapon with real sword animation: lays its stance and attacks over CharacterAnims' whole-body pose. `stand` (0..1) is
 -- how firmly the feet are on the ground, `move` (0..1) how much the body walks. The arms wait for Combat.pose. Any
 -- other weapon: `pose` as is.
@@ -725,13 +743,12 @@ function Combat.bodyPose(
 	end
 	s.still += dt
 	-- The blow's own step forward is not walking: the legs stay with the clip.
-	local top = s.layers[#s.layers]
-	local humanoid = char:FindFirstChildOfClass("Humanoid")
-	if
-		(top and s.clip and s.clip.body == top.name and top.t < (s.clip.gap or 0))
-		or (char == player.Character and humanoid and humanoid.MoveDirection.Magnitude < 0.1)
-	then
-		move = 0
+	if char == player.Character then
+		if not walking(char) then
+			move = 0
+		end
+	elseif striking(s) then
+		move = s.walk -- ponytail: whether another player's keys are down is not known; their legs keep what they did
 	end
 	s.walk += math.clamp(move - s.walk, -dt / WALK_FADE, dt / WALK_FADE)
 	move = s.walk
@@ -786,9 +803,13 @@ function Combat.bodyPose(
 	}, w)
 	s.leadT = if s.source ~= s.lead then 0 else s.leadT + dt * s.speed
 	s.lead = s.source
-	local root = out.Root :: CFrame
-	local facing = if s.lead ~= "hold" and s.body then s.body.Root :: CFrame else root
+	-- On the run the legs carry the body: its height is theirs, and they keep their own way however the torso turns.
+	local stride = pose.Root :: CFrame
+	local root = (out.Root :: CFrame):Lerp(stride, move)
+	local facing = if s.lead ~= "hold" and s.body then s.body.Root :: CFrame else out.Root :: CFrame
 	out.Root = follow(s, s.root, CFrame.new(root.Position) * facing.Rotation)
+	local level = CFrame.new():Lerp((out.Root :: CFrame).Rotation:Inverse() * stride.Rotation, move * w)
+	out.LeftHip, out.RightHip = level * (pose.LeftHip :: CFrame), level * (pose.RightHip :: CFrame)
 	return MoveAnims.mix(out, { LeftHip = body.LeftHip, RightHip = body.RightHip }, math.min(w, stand))
 end
 
@@ -804,7 +825,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	if not (tool and set and type(name) == "string") then
 		if s then
 			setTrails(s, false)
-			putDown(char, s)
+			putDown(s)
 			s.key, s.clip, s.step = nil, nil, nil
 			s.stance, s.bodyW, s.body, s.source, s.lead = 0, 0, nil, "hold", "hold"
 			s.leadT = math.huge
@@ -908,10 +929,39 @@ end
 
 local TURN_RATE = 9 -- radians a second
 
+-- The weapon that waits on the back while its Tool is in the Backpack (others' Backpacks only the server knows).
+local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
+	local mine, id = char == player.Character, nil :: any
+	local held = s and s.key
+	if s and held and held:IsA("Tool") and s.look then
+		id = nil -- in use
+	elseif mine then
+		local bag = player:FindFirstChildOfClass("Backpack")
+		for _, tool in if bag then bag:GetChildren() else {} do
+			id = id or tool:GetAttribute("Weapon")
+		end
+	else
+		id = char:GetAttribute("BackWeapon")
+	end
+	local from = s and s.dropped
+	if s then
+		s.dropped = nil
+	end
+	local worn = if type(id) == "string" and WeaponAnims.SETS[id] then id else nil
+	local put = Back.step(char, worn, function()
+		return blocksOf(rig)
+	end, dt, mine and ViewAngle.first(), from)
+	local root = rootOf(char)
+	if put and root then
+		task.delay(0.12, Voice.stow, root, true)
+	end
+end
+
 -- Puts the weapon in the hand after CharacterAnims has posed the arms for good. It turns as much as it must to stay out
 -- of its owner and the floor (Shared.WeaponGuard).
 function Combat.place(char: Model, rig: Rig, info: Info)
 	local s = states[char]
+	wearBack(char, rig, s, info.dt)
 	local tool = s and s.key
 	local name = s and s.name
 	local set = if name then WeaponAnims.SETS[name] else nil
@@ -922,8 +972,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	local near = char == player.Character and ViewAngle.first()
 	if s.look then
-		s.seat = char:GetPivot():ToObjectSpace(s.look.root.CFrame)
-		Look.show(s.look, tool, info.dt, s.shown, s.great, near)
+		-- on the back the hilt would stand beside the eyes
+		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, s.great, near, s.backed > 0.5)
 	end
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")
@@ -970,8 +1020,13 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		s.blade.shown = aim
 		at = CFrame.new(at.Position) * aim
 	end
-	grip.C0 = rightArm:Inverse() * at * slide
-	if near then
+	at *= slide
+	if s.backed > 0 then
+		at = Back.between(at, Back.at(char, name, blocksOf(rig), info.dt), s.backed)
+	end
+	s.seat = at
+	grip.C0 = rightArm:Inverse() * at
+	if near and s.backed == 0 then
 		local ground = s.ground
 		local floor = if ground then { normal = ground.normal, at = ground.normal:Dot(ground.at) } else nil
 		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, s.clipW, grip, points, floor)
@@ -1130,11 +1185,17 @@ local function attack(expected: Instance)
 	if carry > 0 then
 		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
 	end
-	if clip and carry ~= 0 then
+	if clip and carry ~= 0 and not (clip.body and walking(char)) then -- who runs carries the blow along
 		local from = if clip.body and clip.trail then clip.trail[1] / speed * 0.5 else (clip.windup or 0) * 0.6 / speed
 		local to = math.max(strokes[1], from + 0.12)
 		local now = os.clock()
-		dashing = { dir = flatLook(), speed = carry / (to - from), from = now + from, to = now + to }
+		dashing = {
+			dir = flatLook(),
+			speed = carry / (to - from),
+			from = now + from,
+			to = now + to,
+			yields = clip.body ~= nil,
+		}
 	end
 end
 
@@ -1217,6 +1278,10 @@ local function stepDash()
 	local now = os.clock()
 	local char = player.Character
 	local root = char and rootOf(char)
+	if dash.yields and char and walking(char) then
+		dashing = nil -- the move keys take over
+		return
+	end
 	if now > dash.to or not root then
 		if root then
 			local v = root.AssemblyLinearVelocity
@@ -1232,13 +1297,24 @@ local function stepDash()
 	end
 end
 
--- A whole-body blow plants the feet: until the next click may cut it short, the move keys wait.
-local function plant()
+-- Striking on the run: the body faces where the camera looks, as the blow does, and the legs run any way they like.
+local aiming = false -- we switched AutoRotate off
+local function aim()
 	local char = player.Character
 	local s = if char then states[char] else nil
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	if s and humanoid and s.clip and s.clip.body and s.t < (s.clip.gap or 0) then
-		humanoid:Move(Vector3.zero)
+	local humanoid, root = char and char:FindFirstChildOfClass("Humanoid"), char and rootOf(char)
+	if not (char and humanoid and root) then
+		aiming = false
+		return
+	end
+	local on = s ~= nil and striking(s) and walking(char) and not char:GetAttribute("Planted")
+	if on and (aiming or humanoid.AutoRotate) then -- else the shift lock turns it already
+		aiming = true
+		humanoid.AutoRotate = false
+		face(root, flatLook())
+	elseif aiming then
+		aiming = false
+		humanoid.AutoRotate = true
 	end
 end
 
@@ -1334,7 +1410,7 @@ function Combat.start()
 	end
 	local RunService = game:GetService("RunService")
 	RunService.PreSimulation:Connect(stepDash)
-	RunService:BindToRenderStep("CombatPlant", Enum.RenderPriority.Input.Value + 1, plant)
+	RunService.PreSimulation:Connect(aim)
 	RunService.PreSimulation:Connect(stepBlock)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then

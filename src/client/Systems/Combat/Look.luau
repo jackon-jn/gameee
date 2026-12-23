@@ -10,6 +10,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local WeaponFx = require(Client.WeaponFx)
 local WeaponModels = require(Client.WeaponModels)
 
 local Look = {}
@@ -28,6 +29,7 @@ export type Look = {
 	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
 	fill: number, -- how many souls are seen in it, eased
 	feed: (number) -> (), -- the light of the blade for a fill of 0..1
+	circle: ((dt: number, seen: number) -> ())?, -- moves the lost souls around the blade
 }
 
 local FILL_SPEED = 7 -- souls per second
@@ -156,8 +158,8 @@ local function stretch(piece: Piece, share: number, wide: number)
 end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
--- `great` (0..1): the huge blade. `near` (first person) turns the lights and particles off.
-function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: number, near: boolean)
+-- `great` (0..1): the huge blade. `near` (first person) turns the lights and particles off, `bare` (on the back) too.
+function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: number, near: boolean, bare: boolean)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
 	for _, part in look.veiled do
 		part.Transparency = 0 -- from here on LocalTransparencyModifier hides it
@@ -194,7 +196,10 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: nu
 		end
 	end
 
-	local lit = formed > 0.5 and not near
+	local lit = formed > 0.5 and not near and not bare
+	if look.circle then
+		look.circle(dt, if lit then steel * (1 - great) else 0)
+	end
 	if look.lit ~= lit then
 		look.lit = lit
 		for _, item in look.lights do
@@ -271,6 +276,12 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 			local form = piece(light)
 			form.size = Vector3.new(0.8, style.reach - FOOT, 0.16)
 			look.form = form
+		end
+		if WeaponModels.load("Soul") and folder.Parent then
+			look.circle = WeaponFx.souls.circle(handle, id, folder)
+		end
+		if not folder.Parent then
+			return
 		end
 		local first = not seen[tool]
 		seen[tool] = true

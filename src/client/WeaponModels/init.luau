@@ -203,4 +203,23 @@ function WeaponModels.attach(id: string, root: BasePart, offset: CFrame, parent:
 	return look
 end
 
+-- The same copy without joints, for a thing whose parts are moved one by one.
+function WeaponModels.loose(id: string, parent: Instance): Model?
+	local template = built[id]
+	if not template then
+		return nil
+	end
+	template.used = os.clock()
+	local look = Instance.new("Model")
+	look.Name = id
+	for _, piece in template.pieces do
+		local copy = piece:Clone()
+		copy.Anchored, copy.CastShadow, copy.Transparency = true, false, 1
+		copy.Parent = look
+	end
+	look.Parent = parent
+	table.insert(template.copies, look)
+	return look
+end
+
 return WeaponModels

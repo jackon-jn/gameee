@@ -1,7 +1,7 @@
 --!strict
--- The soul light of the soul sword: the soul drawn from the chest that becomes the sword, the souls it takes from those
--- it strikes, the soul torn out of them by a full blade, the huge blade that follows, and the way home when the sword is put away.
--- A soul is a point of light with a long soft tail; `fly` moves one, everything here is made of those.
+-- The souls of the soul sword: the lost ones that gather in the hand and become the sword, those that circle it, those it
+-- takes from whom it strikes, the soul a full blade throws out of a body and pulls back in, and the huge blade after it.
+-- `haunt` flies a lost soul (the model WeaponModels/Soul), `fly` a smaller one: a point of light with a long soft tail.
 -- The blade itself (forming, filling, growing) is moved by Systems/Combat/Look. Cosmetic and local.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +12,7 @@ local Client = script.Parent.Parent
 local Feel = require(Client.Feel)
 local ViewAngle = require(Client.ViewAngle)
 local Kit = require(Client.FireballFx.Kit)
+local WeaponModels = require(Client.WeaponModels)
 local Cinema = require(script.Parent.Cinema)
 local Strokes = require(script.Parent.Strokes)
 
@@ -90,20 +91,112 @@ local function bend(from: Vector3, to: () -> Vector3, bow: Vector3): (number) ->
 	end
 end
 
-local function chest(char: Model): Vector3
-	local torso = char:FindFirstChild("Torso")
-	return if torso and torso:IsA("BasePart")
-		then torso.Position + torso.CFrame.LookVector * 0.5 + Vector3.new(0, 0.3, 0)
-		else char:GetPivot().Position
-end
-
-local function around(size: number): Vector3
-	return Vector3.new(math.random() - 0.5, math.random() * 0.6, math.random() - 0.5) * 2 * size
-end
-
 -- A place on the blade, `share` of the way from the guard to the point.
 local function on(handle: CFrame, reach: number, share: number): Vector3
 	return handle * Vector3.new(0, 0.7 + (reach - 0.7) * share, 0)
+end
+
+-- A lost soul whose head goes where it is told; chest and rags are dragged along like links of a chain.
+type Wraith = {
+	model: Model,
+	links: { { part: BasePart, size: Vector3, gap: number, frame: CFrame? } },
+}
+local GAPS = { head = 0, chest = 0.75, tail = 1.25 } -- studs behind the link before it, for a soul of size 1
+
+local function wraith(parent: Instance): Wraith?
+	local model = WeaponModels.loose("Soul", parent)
+	if not model then
+		return nil
+	end
+	local links = {}
+	for _, name in { "head", "chest", "tail" } do
+		local part = model:FindFirstChild(name) :: BasePart
+		table.insert(links, { part = part, size = part.Size, gap = GAPS[name], frame = nil :: CFrame? })
+	end
+	return { model = model, links = links }
+end
+
+local function drift(soul: Wraith, at: Vector3, size: number, seen: number)
+	local ahead = at
+	for i, link in soul.links do
+		local last = link.frame or CFrame.new(at - UP * i) -- the first time it hangs down
+		local spot = if i == 1 then at else last.Position
+		if i > 1 then
+			local back = last.Position - ahead
+			spot = ahead + (if back.Magnitude > 1e-3 then back.Unit else -UP) * link.gap * size
+		end
+		-- the head looks where it goes, the others at the one before them; it stays upright where it can
+		local way = if i == 1 then at - last.Position else ahead - spot
+		local up = last.UpVector:Lerp(UP, 0.12)
+		if way.Magnitude < 0.02 or math.abs(way.Unit:Dot(up.Unit)) > 0.98 then
+			way = last.LookVector
+		elseif i == 1 then
+			way = last.LookVector:Lerp(way.Unit, 0.35)
+		end
+		local frame = CFrame.lookAlong(spot, way, up)
+		link.frame = frame
+		link.part.Size = link.size * size
+		link.part.CFrame = frame
+		link.part.Transparency = 1 - seen
+		ahead = spot
+	end
+end
+
+-- One lost soul along `path`, as `fly`; it shrinks into the place where it ends.
+local function haunt(color: Color3, size: number, seconds: number, path: (number) -> Vector3, done: ((Vector3) -> ())?)
+	local soul = wraith(Kit.folder())
+	if not soul then
+		fly(color, size, seconds, path, done)
+		return
+	end
+	local tail = Kit.trail(path(0), color, size * 0.7, 0.3)
+	local t = 0
+	local step: RBXScriptConnection
+	step = RunService.PreRender:Connect(function(dt)
+		t += dt
+		local k = math.min(t / seconds, 1)
+		local at = path(k)
+		tail.Position = at
+		drift(soul, at, size * (1 - 0.8 * math.clamp((k - 0.7) / 0.3, 0, 1)), 0.6 * math.min(t / 0.12, 1))
+		if k >= 1 then
+			step:Disconnect()
+			soul.model:Destroy()
+			Kit.dropTrail(tail)
+			if done then
+				done(at)
+			end
+		end
+	end)
+end
+
+-- The two small souls that never leave the blade: they wind round it and stream behind it when it is swung.
+function Souls.circle(handle: BasePart, id: string, parent: Instance): (number, number) -> ()
+	local reach = WeaponStyles.DATA[id].reach
+	local pair: { { soul: Wraith, at: Vector3?, phase: number } } = {}
+	for i = 0, 1 do
+		local soul = wraith(parent)
+		if soul then
+			table.insert(pair, { soul = soul, at = nil :: Vector3?, phase = i * math.pi })
+		end
+	end
+	local t = 0
+	return function(dt: number, seen: number)
+		t += dt
+		for i, one in pair do
+			local turn = t * 2.4 + one.phase
+			local goal = handle.CFrame
+				* Vector3.new(
+					math.cos(turn) * 0.85,
+					0.7 + (reach - 0.7) * (0.55 + 0.35 * math.sin(t * 0.9 + i * 2)),
+					math.sin(turn) * 0.85
+				)
+			local last = one.at or goal
+			-- a teleport is not a swing
+			local at = if (goal - last).Magnitude > 12 then goal else last:Lerp(goal, 1 - math.exp(-14 * dt))
+			one.at = at
+			drift(one.soul, at, 0.3, 0.5 * seen)
+		end
+	end
 end
 
 -- A ring of light running out over the ground under `at`.
@@ -125,48 +218,47 @@ local function ring(id: string, at: Vector3, radius: number, life: number)
 	end
 end
 
--- The first drawing: the soul is pulled out of the chest, others rise out of the ground and circle the wielder, all of
--- them rush into the sword, and it is swept down.
+-- The first drawing: lost souls rise out of the ground, circle the wielder and rush into the open hand, where the sword
+-- forms out of them; then it is swept down.
 function Souls.reveal(char: Model, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local glow, soft = style.glow, style.deep:Lerp(style.glow, 0.55)
 	local function alive(): boolean
 		return char.Parent ~= nil and handle.Parent ~= nil
 	end
-	local function hand(): Vector3
-		return handle.Position
-	end
 	ring(id, char:GetPivot().Position, 5, 0.8)
-	local count = amount(9, scale)
+	local count = amount(10, scale)
 	for i = 1, count do
-		task.delay(0.1 + 0.3 * i / count, function()
+		local late = i / count
+		task.delay(0.22 * late, function()
 			if not alive() then
 				return
 			end
-			local start, far, tall = i / count * math.pi * 2, 5.5 + math.random() * 2.5, 1 + math.random() * 4.5
-			local share = 0.15 + 0.8 * i / count
-			local seconds = SWEEP_DOWN - 0.35 - 0.3 * i / count + 0.18 * math.random()
-			fly(if i % 3 == 0 then soft else glow, 0.5 + 0.35 * math.random(), seconds, function(k)
-				local turn = start + k * math.pi * 2.6
-				local out = far * (1 - 0.25 * k)
+			local start, far, tall = i * 2.4, 5.5 + math.random() * 2.5, 1 + math.random() * 4
+			-- the first ones land in the palm, the last ones run along the blade that is there by then
+			local share = math.max(late * 1.5 - 0.6, -0.1)
+			local big = i % 2 == 0
+			local size = if big then 0.75 + 0.35 * math.random() else 0.5 + 0.35 * math.random()
+			local function path(k: number): Vector3
+				local turn = start + k * math.pi * 1.5
+				local out = far * (1 - 0.3 * k)
 				local circle = char:GetPivot().Position
-					+ Vector3.new(math.cos(turn) * out, -3 + (tall + 1) * math.min(k * 2, 1), math.sin(turn) * out)
-				local into = math.clamp((k - 0.72) / 0.28, 0, 1) ^ 2
+					+ Vector3.new(
+						math.cos(turn) * out,
+						-3.5 + (tall + 1.5) * math.min(k * 1.8, 1),
+						math.sin(turn) * out
+					)
+				local into = math.clamp((k - 0.45) / 0.55, 0, 1) ^ 2
 				return circle:Lerp(on(handle.CFrame, style.reach, share), into)
-			end, function(at)
-				Kit.burst(MOTE, CFrame.new(at), glow, 0.8, 2)
-			end)
-		end)
-	end
-	task.delay(0.26, function() -- the hand closes on the heart
-		if alive() then
-			Kit.burst(MOTE, CFrame.new(chest(char)), glow, 1, amount(12, scale))
-		end
-	end)
-	for i = 1, 4 do -- the soul comes out with it
-		task.delay(0.42 + i * 0.07, function()
-			if alive() then
-				fly(glow, 0.8, 0.42, bend(chest(char), hand, around(1.2)))
+			end
+			local function land(at: Vector3)
+				Kit.burst(MOTE, CFrame.new(at), glow, 0.8, 4)
+			end
+			local color, seconds = if i % 3 == 0 then soft else glow, 0.5 + 0.35 * late
+			if big then
+				haunt(color, size, seconds, path, land)
+			else
+				fly(color, size, seconds, path, land)
 			end
 		end)
 	end
@@ -188,47 +280,14 @@ function Souls.reveal(char: Model, id: string, handle: BasePart, scale: number)
 	end)
 end
 
--- Every later drawing: a few lights run from the chest into the blade.
-function Souls.draw(char: Model, id: string, handle: BasePart, scale: number)
+-- Every later drawing: the light along the blade wakes as it comes off the back.
+function Souls.draw(_char: Model, id: string, handle: BasePart, scale: number)
 	local style = WeaponStyles.DATA[id]
-	for i = 1, amount(4, scale) do
-		fly(
-			style.glow,
-			0.45,
-			0.2 + 0.03 * i,
-			bend(chest(char), function()
-				return on(handle.CFrame, style.reach, i / 4)
-			end, around(1.4))
-		)
-	end
-	Kit.burst(MOTE, CFrame.new(chest(char)), style.glow, 0.7, amount(6, scale))
-end
-
--- The sword breaks into light that goes back into the chest.
-function Souls.home(char: Model, id: string, seat: CFrame, scale: number)
-	local style = WeaponStyles.DATA[id]
-	local count = amount(7, scale)
-	for i = 1, count do
-		local share = 1 - (i - 1) / count -- the point goes first
-		task.delay(0.035 * i, function()
-			if not char.Parent then
-				return
+	for i = 1, 3 do
+		task.delay(0.08 * i, function()
+			if handle.Parent then
+				Kit.burst(MOTE, CFrame.new(on(handle.CFrame, style.reach, i / 3)), style.glow, 0.7, amount(4, scale))
 			end
-			local from = on(char:GetPivot() * seat, style.reach, share)
-			Kit.burst(MOTE, CFrame.new(from), style.glow, 0.6, 2)
-			fly(
-				style.glow,
-				0.5,
-				0.36,
-				bend(from, function()
-					return chest(char)
-				end, around(1.3)),
-				if i == count
-					then function(at)
-						Kit.burst(MOTE, CFrame.new(at), style.glow, 0.7, amount(8, scale))
-					end
-					else nil
-			)
 		end)
 	end
 end
@@ -238,10 +297,10 @@ function Souls.take(id: string, from: Vector3, handle: BasePart, share: number)
 	local style = WeaponStyles.DATA[id]
 	local side = (from - handle.Position):Cross(UP)
 	local bow = (if side.Magnitude > 1e-3 then side.Unit else Vector3.xAxis) * (math.random() - 0.5) * 6
-	fly(
+	haunt(
 		style.glow,
-		0.75,
-		0.4,
+		0.62,
+		0.44,
 		bend(from, function()
 			return on(handle.CFrame, style.reach, share)
 		end, bow + Vector3.new(0, 2.2, 0)),
@@ -259,7 +318,6 @@ type Shade = {
 	source: BasePart,
 	frame: CFrame,
 	order: number,
-	grow: Vector3,
 }
 
 -- What the player sees of a target: creatures are drawn by the client, apart from the model that takes the damage.
@@ -315,18 +373,30 @@ local function shadesOf(target: Model, middle: Vector3, color: Color3, into: Ins
 			source = source,
 			frame = source.CFrame,
 			order = math.min((source.Position - middle).Magnitude / 3.5, 1),
-			grow = if source.Size.Y > 1.5 then Vector3.new(1.2, 1.5, 1.2) else Vector3.one * 1.3, -- limbs stretch
 		})
 	end
 	return list
 end
 
-Souls.RIP = 0.57 -- share of the drain at which the blade is pulled back (Shared.StyleMoves, `drain`)
-local MOST = 3 -- souls torn out at once
+-- Shares of the time from the stab to the cut (Shared.StyleMoves, `drain`): the blade starts to come out, and the soul is
+-- back in its body, which is when the second blow lands.
+Souls.RIP, Souls.HOME = 0.5, 0.604
+local MOST = 3 -- souls thrown out at once
 local drained = 0
 
--- The full blade is in `target`: a glowing copy of it is dragged out of the body along the blade, trembles there, and
--- when the blade is pulled back it tears free and goes into the blade part by part. `seconds`: from the stab to the cut.
+-- How far out a soul is (0..1, a little more when it is thrown).
+local function thrown(k: number): number
+	if k <= 0 then
+		return 0
+	elseif k < Souls.RIP then
+		local a = math.min(k / 0.17, 1) - 1
+		return 1 + 2.7 * a ^ 3 + 1.7 * a ^ 2
+	end
+	return 1 - math.min((k - Souls.RIP) / (Souls.HOME - Souls.RIP), 1) ^ 2
+end
+
+-- The full blade goes into `target`: a glowing copy of it is thrown out of its back, hangs there on a thread of light,
+-- and when the blade is torn free it is dragged back into the body. `seconds`: from the stab to the cut.
 function Souls.drain(target: Model, handle: BasePart, id: string, scale: number, seconds: number)
 	local style = WeaponStyles.DATA[id]
 	local body = bodyOf(target)
@@ -335,20 +405,20 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 		return
 	end
 	drained += 1
-	local near = ViewAngle.first() -- the soul stands right before the eyes: slimmer, lower and clearer there
+	local near = ViewAngle.first()
+	local holder = handle:FindFirstAncestorOfClass("Model")
+	local flat = (middle - (if holder then holder:GetPivot().Position else handle.Position)) * Vector3.new(1, 0, 1)
+	local away = if flat.Magnitude > 1e-3 then flat.Unit else -Vector3.zAxis
 	local ghost = Instance.new("Model")
 	ghost.Name = "SoulGhost"
-	local rim = Instance.new("Highlight") -- one clean outline round the whole soul
+	local rim = Instance.new("Highlight") -- one clean outline round the whole soul, seen past the body before it
 	rim.FillColor, rim.OutlineColor = style.glow, style.glow:Lerp(Color3.new(1, 1, 1), 0.6)
 	rim.FillTransparency, rim.OutlineTransparency = 1, 1
-	rim.DepthMode = if near then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+	rim.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	rim.Parent = ghost
 	ghost.Parent = Kit.folder()
 	local shades = shadesOf(body, middle, style.glow, ghost)
-	local function blade(): Vector3
-		return on(handle.CFrame, style.reach, 0.6)
-	end
-	-- the stream from the body into the blade
+	-- the thread between the body and its soul
 	local anchor = Kit.part("SoulStream")
 	anchor.Transparency = 1
 	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
@@ -361,11 +431,17 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 	stream.Color = ColorSequence.new(style.glow, style.deep:Lerp(style.glow, 0.6))
 	stream.Parent = anchor
 	anchor.Parent = Kit.folder()
-	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.9, amount(24, scale))
+	-- the blow goes right through the body
+	local behind = CFrame.lookAlong(middle, away) * CFrame.Angles(rad(-90), 0, 0)
+	Strokes.stab(id, middle, away, 8, 1.5, 0.06, 0.3, 0)
+	Kit.burst(MIST, behind, style.glow, 1, amount(8, scale))
+	Kit.burst(MOTE, behind, style.glow, 1.2, amount(16, scale))
+	Kit.flash(middle + away, style.glow, 10)
+	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.8, amount(18, scale))
 
-	local wider = if near then Vector3.new(1, 1, 1) else Vector3.new(1.2, 1, 1.2)
-	local solid = if near then 0.4 else 0.55
-	local t, torn, way = 0, false, Vector3.zero
+	local far, tall = if near then 4.5 else 6, if near then 0.6 else 1.6
+	local back = UP:Cross(away) -- turning about it leans the soul away from the blade
+	local t, home = 0, false
 	local step: RBXScriptConnection
 	step = RunService.PreRender:Connect(function(dt)
 		t += dt
@@ -373,78 +449,62 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 		if k >= 1 or not handle.Parent then
 			step:Disconnect()
 			drained -= 1
-			if not torn then
+			if not home then
 				Kit.finish(mist)
 			end
 			anchor:Destroy()
 			ghost:Destroy()
 			return
 		end
-		local goal = blade()
-		if k < Souls.RIP then
-			if body.Parent then
-				middle = middleOf(body)
-			end
-			local flat = (handle.Position - middle) * Vector3.new(1, 0, 1)
-			way = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
-		elseif not torn then
-			torn = true
-			Kit.finish(mist)
-			Kit.burst(MOTE, CFrame.new(middle + way + UP * 2), style.glow, 1.2, amount(18, scale))
-			Kit.flash(middle + way + UP * 2, style.glow, 10)
-			for i = 1, amount(6, scale) do
-				task.delay(seconds * 0.05 * i, function()
-					if handle.Parent then
-						fly(
-							style.glow,
-							0.8,
-							seconds * 0.3,
-							bend(middle + way + UP * 2 + around(1.2), blade, around(2)),
-							function(at)
-								Kit.burst(MOTE, CFrame.new(at), style.glow, 0.7, 3)
-							end
-						)
-					end
-				end)
-			end
+		if body.Parent then
+			middle = middleOf(body)
 		end
-		local out = 1 - (1 - math.min(k / Souls.RIP, 1)) ^ 2
+		if k >= Souls.HOME and not home then -- it strikes its own body
+			home = true
+			Kit.finish(mist)
+			Kit.flash(middle, style.glow, 14)
+			Kit.burst(MOTE, CFrame.new(middle), style.glow, 1.4, amount(24, scale))
+			Strokes.burst(id, middle, CFrame.lookAlong(middle, away), if near then 3 else 4.5, 0.32, 0)
+			ring(id, middle, 5, 0.45)
+		end
+		local center, lean = middle, CFrame.identity
 		for i, shade in shades do
-			if k < Souls.RIP and shade.source:IsDescendantOf(workspace) then
+			if shade.source:IsDescendantOf(workspace) then
 				shade.frame = shade.source.CFrame
 			end
-			local shiver = math.sin(t * 60 + i * 2) * 0.07 * out
-			local spot = shade.frame.Position - middle
-			-- the higher a part, the further it is pulled up: the feet stay in the body, the head is far above it
-			local rise = math.clamp(1.6 + 0.55 * spot.Y, 0, 6) * (if near then 0.6 else 1)
-			local at = middle + spot * Vector3.new(1, 1, 1):Lerp(wider, out) + way * out
-			at += Vector3.new(shiver, rise * out, -shiver)
-			local gone = math.clamp((k - Souls.RIP - 0.14 * shade.order) / 0.28, 0, 1) ^ 1.6
-			local size = shade.size * Vector3.new(1, 1, 1):Lerp(if near then wider else shade.grow, out)
-			size *= 1 - 0.97 * math.min(2.4 * gone ^ 0.6, 1) -- a torn part is a spark long before it reaches the blade
-			if shade.mesh and shade.mesh.MeshType == Enum.MeshType.FileMesh then
-				shade.mesh.Scale = size
-			else
-				shade.part.Size = size
+			-- the limbs come after the chest, out and back
+			local out = thrown(k - 0.035 * shade.order)
+			local held = math.clamp(out, 0, 1)
+			local pull = 1 + 0.12 * math.clamp((k - 0.17) / (Souls.RIP - 0.17), 0, 1) -- it strains against the thread
+			local shiver = math.sin(t * 60 + i * 2) * 0.06 * held
+			local turn = CFrame.fromAxisAngle(back, rad(38) * out)
+			local spot = middle + away * far * out * pull + UP * tall * out + Vector3.new(shiver, 0, -shiver)
+			if shade.order < 0.35 then
+				center, lean = spot, turn
 			end
-			shade.part.CFrame = CFrame.new(at:Lerp(goal, gone))
-				* shade.frame.Rotation
-				* CFrame.Angles(gone * 3, gone * 2, 0)
-			-- it thins out towards the feet
-			local seen = if gone >= 1 then 0 else math.min(t / 0.12, 1) * math.clamp(0.75 + 0.22 * spot.Y, 0.3, 1)
-			shade.part.Transparency = 1 - solid * seen
+			local grow = 1 + (if near then 0 else 0.22) * held
+			if shade.mesh and shade.mesh.MeshType == Enum.MeshType.FileMesh then
+				shade.mesh.Scale = shade.size * grow
+			else
+				shade.part.Size = shade.size * grow
+			end
+			local place = shade.frame - middle
+			shade.part.CFrame = CFrame.new(spot) * turn * (place.Rotation + place.Position * grow)
+			local seen = math.min(t / 0.06, 1) * (1 - math.clamp((k - Souls.HOME) / 0.2, 0, 1))
+			shade.part.Transparency = 1 - 0.5 * seen
 			if shade.face then
 				shade.face.Transparency = 1 - 0.8 * seen
 			end
 		end
-		local seen = math.min(t / 0.12, 1) * math.clamp((1 - k) / 0.15, 0, 1)
-		rim.FillTransparency, rim.OutlineTransparency = 1 - (if near then 0.15 else 0.35) * seen, 1 - seen
-		if not torn then
-			mist.attachment.WorldPosition = middle + way * out + UP * 1.5 * out
+		local seen = math.min(t / 0.06, 1) * (1 - math.clamp((k - Souls.HOME) / 0.25, 0, 1))
+		rim.FillTransparency, rim.OutlineTransparency = 1 - 0.3 * seen, 1 - seen
+		local heart = center + lean.UpVector * 0.4
+		if not home then
+			mist.attachment.WorldPosition = heart
 		end
-		from.WorldPosition, to.WorldPosition = middle + way * out + UP * 2 * out, goal
-		local wide = 1.6 * out * math.clamp((0.9 - k) / 0.2, 0, 1)
-		stream.Width0, stream.Width1 = wide, wide * 0.4
+		from.WorldPosition, to.WorldPosition = middle, heart
+		local wide = if home then 0 else 1.5 * math.clamp((heart - middle).Magnitude / 3, 0, 1)
+		stream.Width0, stream.Width1 = wide * 0.5, wide
 	end)
 end
 

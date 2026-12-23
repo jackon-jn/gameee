@@ -18,6 +18,7 @@ export type Clip = {
 	trail: { number }?,
 	-- only the clips of Shared.StyleClips have the rest
 	more: { { number } }?, -- further strokes: from, to, hit, side (-1 = left hand)
+	rip: number?, -- a blow without a stroke of its own between the two: the stuck blade is torn free
 	left: boolean?, -- the first stroke is the left hand's
 	slam: boolean?, -- ends on the ground
 	hit: number?,

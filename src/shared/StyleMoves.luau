@@ -28,11 +28,13 @@ local BODY: { [string]: { stance: string, moves: { [string]: any } } } = {
 				shape = "round",
 				slam = true,
 			},
-			-- the stab that pulls the soul out, then the cut with the full blade
+			-- the stab that throws the soul out of the body, the blade torn free, which pulls it back in, then the cut
+			-- with the full blade
 			drain = {
 				body = "swordDrain",
 				trail = { 0.14, 0.28 },
 				hit = 0.26,
+				rip = 0.9,
 				more = { { 1.27, 1.38, 1.32 } },
 				gap = 1.6,
 				done = 1.7,
@@ -71,7 +73,7 @@ for id, style in WeaponStyles.DATA do
 		else
 			clip = assert(kind.moves[name], `{id}: {style.kind} has no clip {name}`)
 		end
-		local extra = {}
+		local extra = { clip.rip }
 		for _, more in clip.more or {} do
 			table.insert(extra, more[3])
 		end

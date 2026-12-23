@@ -672,7 +672,11 @@ local function update(e: Entity, now: number)
 		stand(e, "Dead", now, now + Eco.DEAD_RESPAWN)
 		return
 	end
-	if e.kind == "grazer" then
+	if e.kind ~= "circle" and e.model:GetAttribute("Stunned") then -- held by a weapon (Systems/Combat)
+		if e.speed > 0 or e.state ~= e.revive then
+			stand(e, e.revive, now, now + 0.1)
+		end
+	elseif e.kind == "grazer" then
 		updateGrazer(e, now)
 	elseif e.kind == "wolf" then
 		updateWolf(e, now)

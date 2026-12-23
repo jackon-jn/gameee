@@ -10,7 +10,8 @@ local function clip(more)
 	return more
 end
 
-local CHEST = { -0.72, -0.18, -0.66 } -- the right palm on the heart
+local OPEN = { 0.72, -0.05, -0.7 } -- the open hand held out to the souls
+local SHOULDER, OVER = { 0.5, 0.82, -0.05 }, { -0.35, 0.72, 0.6 } -- the hand at the hilt on the back, the blade as it leaves
 local LOW = { hand = { 0.5, -0.9, -0.05 }, blade = { 0.4, -0.34, -0.85 }, edge = { 0, -1, -0.3 } }
 
 local function pose(t, hand, blade, edge, left, lean, twist, more)
@@ -55,23 +56,24 @@ return {
 		run = { hand = { 0.55, -0.8, 0.3 }, blade = { 0.42, -0.02, 0.9 }, edge = { 0.2, -1, 0 }, left = { 0, 8, 0 } },
 		swing = 7,
 		moves = {
-			-- the first draw: bows over the heart, pulls the soul out, lifts it while it becomes a sword, sweeps it down
+			-- the first draw: holds out the open hand, leans against the rush of the souls that gather in it, lifts them
+			-- while they become a sword, sweeps it down
 			summon = clip({
 				over = 1.5,
 				rest = 0.5,
 				step = 0,
 				quiet = true,
 				keys = {
-					pose(0.26, CHEST, { -0.4, 0.9, -0.2 }, { 0, 0, -1 }, { 14, 16, 0 }, 14, 16, { st = 10 }),
-					pose(0.46, CHEST, { -0.4, 0.9, -0.2 }, { 0, 0, -1 }, { 6, 22, 0 }, 17, 20, { st = 14 }),
+					pose(0.24, OPEN, { 0.1, 0.99, -0.1 }, { 0, 0, -1 }, { -14, 22, 0 }, 6, 12, { st = 16 }),
+					pose(0.5, OPEN, { 0.1, 0.99, -0.1 }, { 0, 0, -1 }, { -22, 30, 0 }, 10, 16, { st = 24 }),
 					pose(
 						0.74,
-						{ 0.1, 0.02, -1 },
-						{ -0.25, 0.95, -0.2 },
+						{ 0.66, 0.05, -0.75 },
+						{ 0.08, 0.99, -0.1 },
 						{ 0, 0, -1 },
-						{ -32, 40, 0 },
-						-3,
-						-8,
+						{ -34, 42, 0 },
+						2,
+						2,
 						{ st = 24 }
 					),
 					pose(
@@ -116,15 +118,15 @@ return {
 					),
 				},
 			}),
-			-- every later one: heart, then straight out to the side
+			-- every later one: the hand goes over the shoulder and brings it down to the side
 			draw = clip({
 				over = 0.34,
 				rest = 0.3,
 				step = 0,
 				quiet = true,
 				keys = {
-					pose(0.07, CHEST, { -0.3, 0.9, -0.3 }, { 0, 0, -1 }, { 6, 18, 0 }, 7, 16),
-					pose(0.18, { 0.5, 0, -0.85 }, { 0.1, 0.95, -0.3 }, { 0, 0, -1 }, { -20, 34, 0 }, 0, -10),
+					pose(0.08, SHOULDER, OVER, { 0, 0, -1 }, { 10, 16, 0 }, 5, 12),
+					pose(0.2, { 0.66, 0.5, -0.6 }, { 0.3, 0.9, -0.3 }, { 0.2, 0, -1 }, { -16, 30, 0 }, 3, -8),
 					pose(
 						0.34,
 						{ 0.86, -0.45, -0.1 },
@@ -137,7 +139,7 @@ return {
 					),
 				},
 			}),
-			-- put away: the sword comes up before the chest and goes home
+			-- put away: the sword comes up beside the head, and the hand takes it over the shoulder
 			away = clip({
 				over = 0.62,
 				rest = 0.3,
@@ -145,26 +147,17 @@ return {
 				quiet = true,
 				keys = {
 					pose(
-						0.22,
-						{ 0.35, -0.15, -0.9 },
-						{ -0.3, 0.92, -0.2 },
+						0.18,
+						{ 0.75, 0.1, -0.65 },
+						{ 0.2, 0.95, -0.2 },
 						{ 0, 0, -1 },
 						{ -8, 18, 0 },
 						-2,
-						-6,
+						-10,
 						{ st = 14 }
 					),
-					pose(
-						0.44,
-						{ 0.2, -0.12, -0.95 },
-						{ -0.35, 0.9, -0.2 },
-						{ 0, 0, -1 },
-						{ -8, 20, 0 },
-						0,
-						0,
-						{ st = 14 }
-					),
-					pose(0.62, CHEST, { -0.4, 0.9, -0.2 }, { 0, 0, -1 }, { 0, 16, 0 }, 9, 14, { st = 12 }),
+					pose(0.36, SHOULDER, OVER, { 0, 0, -1 }, { -4, 20, 0 }, 4, 6, { st = 14 }),
+					pose(0.62, SHOULDER, OVER, { 0, 0, -1 }, { 0, 16, 0 }, 7, 8, { st = 12 }),
 				},
 			}),
 		},

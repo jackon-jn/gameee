@@ -76,7 +76,7 @@ local function heldBack(character: Model): boolean
 end
 
 -- Bare hands push along the floor for a moment instead of throwing the target up.
-local function shove(root: BasePart, velocity: Vector3)
+local function shove(root: BasePart, velocity: Vector3, seconds: number?)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "Shove"
 	local force = Instance.new("LinearVelocity")
@@ -87,7 +87,30 @@ local function shove(root: BasePart, velocity: Vector3)
 	force.Attachment0 = attachment
 	force.Parent = attachment
 	attachment.Parent = root
-	Debris:AddItem(attachment, SHOVE_TIME)
+	Debris:AddItem(attachment, seconds or SHOVE_TIME)
+end
+
+-- Holds a struck enemy where it stands: it neither walks nor strikes. Creatures that are moved by a script read the
+-- attribute `Stunned` themselves. Bosses are too strong for it.
+local stunned: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function stun(target: Model, seconds: number)
+	local root = rootOf(target)
+	if not root or target:HasTag("MiniBoss") or target:GetAttribute("BossId") then
+		return
+	end
+	local mark = os.clock() + seconds
+	stunned[target] = mark
+	target:SetAttribute("Stunned", true)
+	guardOf(target).stunned = math.max(guardOf(target).stunned, mark)
+	if not root.Anchored then
+		shove(root, Vector3.zero, seconds)
+	end
+	task.delay(seconds, function()
+		if stunned[target] == mark then -- not held again meanwhile
+			stunned[target] = nil
+			target:SetAttribute("Stunned", nil)
+		end
+	end)
 end
 
 -- Tells every client to play clip `step` (0 = skill) of `weapon` on this character.
@@ -131,7 +154,7 @@ local function hitBox(character: Model, frame: CFrame, size: Vector3): { Model }
 end
 
 -- One click's hit of the combo: it can strike more than once (Weapons.strokes).
-type Blow = { step: number, full: boolean, struck: boolean }
+type Blow = { step: number, full: boolean, struck: boolean, hold: number? }
 
 -- One stroke of it lands: the box in front of the root, or the larger one for the last stroke of a full weapon. A drawn
 -- weapon adds its passives.
@@ -157,9 +180,12 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 			damage *= Powers.scale(weapon, target)
 			strike(character, target, damage, weapon, step, away, push)
 			Powers.struck(character, target, weapon, damage, blow.full and not last)
+			if blow.hold then
+				stun(target, blow.hold)
+			end
 		end
 	end
-	blow.struck = blow.struck or #targets > 0
+	blow.struck, blow.hold = blow.struck or #targets > 0, nil
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
@@ -175,6 +201,9 @@ local function swing(character: Model, expected: Instance)
 		announce(character, name, step)
 		local strokes = Weapons.strokes(data, step, speed)
 		local blow: Blow = { step = step, full = full, struck = false }
+		if full then
+			blow.hold = strokes[2] - strokes[1] -- its soul is out of its body until the blade is torn free
+		end
 		for i, at in strokes do
 			task.delay(at, function()
 				land(key, character, data, name, blow, i == #strokes)
@@ -338,6 +367,34 @@ local function watchCharacter(character: Model)
 	end
 end
 
+-- The weapon in the Backpack is worn on the back: clients cannot see each other's Backpacks.
+local function watchBack(player: Player)
+	local function show()
+		local character, bag = player.Character, player:FindFirstChildOfClass("Backpack")
+		if not character then
+			return
+		end
+		local id = nil
+		local tools: { Instance } = if bag then bag:GetChildren() else {}
+		for _, tool in tools do
+			id = id or tool:GetAttribute("Weapon")
+		end
+		character:SetAttribute("BackWeapon", id)
+	end
+	local function watch(child: Instance)
+		if child:IsA("Backpack") then -- a new one after every death
+			child.ChildAdded:Connect(show)
+			child.ChildRemoved:Connect(show)
+			show()
+		end
+	end
+	player.ChildAdded:Connect(watch)
+	player.CharacterAdded:Connect(show)
+	for _, child in player:GetChildren() do
+		watch(child)
+	end
+end
+
 function Combat.start()
 	Net.declare("Combat.Hit")
 	Net.on("Combat.Skill", {
@@ -364,6 +421,7 @@ function Combat.start()
 		perSecond = 20,
 	}, setBlocking)
 	local function watch(player: Player)
+		watchBack(player)
 		player.CharacterAdded:Connect(watchCharacter)
 		if player.Character then
 			watchCharacter(player.Character)
