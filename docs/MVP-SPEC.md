@@ -656,11 +656,11 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - A weapon with the attribute `Style` (on the Tool, or on the character for bare hands) paints its slashes and hits as light sheets: an `EditableMesh` moved each frame, with drawn colour and glow maps. No look means the plain trails and sparks as before.
 - Every slash narrows to a point at its tail. Strength follows the tier: 1-3 clean, 4-6, 7-9, and 10 the most (more strands, wider reach, flash and swirls).
 - Memory: only the last few looks stay loaded (`KEPT`). If the client cannot make editable meshes, `WeaponFx.ready` is false and the plain trails show. A published game needs "Allow Mesh / Image APIs" in Experience Settings, Security.
-- Moves, passives and powers of the 23 weapons: [anims/styles.md](anims/styles.md). There are no skill buttons on them. The server (`Combat.Powers`) counts hits in the Tool attribute `Charge`, fires the power when it is full and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Powers`).
-- Blocks: every weapon type blocks in its own way (`src/shared/WeaponBlocks.luau`, [anims/block.md](anims/block.md)). Hold the right mouse button or L2; a block raised just before the blow is a parry. The server decides and tells clients through the character attributes `Blocking` and `Guard`.
-- Models: `src/client/WeaponModels/<id>.luau` holds packed triangles made by `art/samjogo/build.py` and is built into meshes on the client, so nothing is uploaded. Without the mesh API the Tool keeps its stand-in model.
+- The one weapon so far is the soul sword: [anims/soulsword.md](anims/soulsword.md). There are no skill buttons on it. The server (`Combat.Powers`) counts the hits that land in the Tool attribute `Charge`, makes the fifth one the full blow and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Souls`).
+- Block: hold the right mouse button or L2 ([anims/block.md](anims/block.md)); a block raised just before the blow is a parry. The server decides and tells clients through the character attributes `Blocking` and `Guard`.
+- Models: `src/client/WeaponModels/<id>.luau` holds packed triangles made by `art/soulsword/export.py` and is built into meshes on the client, so nothing is uploaded. Without the mesh API the weapon has no model.
 - Sounds (client `Combat/Voice`): the weapon's body plus its element, richer with the tier.
-- `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button opens a page of the 23 weapons of the first recipe tree, sorted by weapon type (or All); a tap on a weapon fires `WeaponLab.Pick` (style id, "" puts it away). The weapon is a copy of the StarterPack Tool whose moves it borrows. Remove both halves and the remote before release.
+- `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button opens a page of the drawn weapons; a tap on one fires `WeaponLab.Pick` (style id, "" puts it away) and the server hands over the Tool. Remove both halves and the remote before release.
 
 ## Overall fix (2026-12-17): respawn, omen, invites
 

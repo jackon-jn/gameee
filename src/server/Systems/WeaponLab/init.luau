@@ -1,5 +1,5 @@
 --!strict
--- TEMPORARY test tool (remove before release): puts a recipe-tree weapon in the player's hands, picked in the client half.
+-- TEMPORARY test tool (remove before release): puts a drawn weapon in the player's hands, picked in the client half.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)

@@ -95,9 +95,9 @@ From the movement pack also come: the sound id lists and loudness in `src/shared
 
 The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
 
-## Sounds from the Roblox Creator Store (recipe-tree weapons)
+## Sounds from the Roblox Creator Store (drawn weapons)
 
-Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "recipe-tree weapons".
+Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "drawn weapons".
 
 | Sounds | Asset ids |
 |---|---|

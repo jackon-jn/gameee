@@ -90,7 +90,7 @@ local SOUNDS: { [string]: { Variant } } = {
 	},
 	punch_swing = { { 132176641904643, 0.25, 0.94, 1.08, 0.528, 0 } },
 	block_hit = { { 9117969878, 0.45, 1.15, 1.3, 0.579, 0.01 } },
-	-- recipe-tree weapons (Systems/Combat/Voice)
+	-- drawn weapons (Systems/Combat/Voice)
 	sword_swish = {
 		{ 9119749145, 0.22, 0.95, 1.08, 0.96, 0.02 },
 		{ 9126014020, 0.3, 0.95, 1.08, 0.62, 0.05 },

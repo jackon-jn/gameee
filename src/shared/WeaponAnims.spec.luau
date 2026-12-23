@@ -40,7 +40,7 @@ return function()
 			local len = WeaponAnims.length(clip)
 			if i <= data.hits then
 				local limit = if i < data.hits then data.gaps[i] else data.endLag
-				-- A recipe-tree clip runs on after its gap; the next one takes over from wherever it is.
+				-- A drawn weapon's clip runs on after its gap; the next one takes over from wherever it is.
 				assert(clip.gap or len <= limit + 0.05, `{label}: clip ends about when the next click is allowed`)
 				local hitAt = data.hitAt[i]
 				local trail = assert(clip.trail, `{label}: has a trail window`)
