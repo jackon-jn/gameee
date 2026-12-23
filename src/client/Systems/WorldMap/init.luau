@@ -1,22 +1,32 @@
 --!strict
--- Full-screen painted world map (MapArt tiles, 2026-12-18): pin icons, fog of war over cells not yet walked (MapFog), realm and place
--- names that change with zoom, an exploration panel, waystone / landmark / pin cards (Teleport, Track, Remove), custom
--- pins (right click or long press), a filter bar, a zoom slider with scale bar and a compass. Opens with M (Input Action
--- System), the touch Map button or a MapKiosk prompt. The Underground tab keeps plain zone boxes.
+-- Painted world map (MapArt tiles, 2026-12-18) on a paper sheet held in one hand (HeldPaper, 2026-12-22). The paper
+-- slides under the finger and glides on (MapPan); a short click or tap on it draws a pin. Everything else is printed on
+-- the sheet: a legend whose rows switch their marks on and off, how much is explored, a compass, a scale bar, a line of
+-- controls, two zoom buttons and a wax seal that closes the map. Ground not yet walked (MapFog) is blank paper, and what was found since
+-- the map was last out bleeds in like ink. A waystone's card tells of its region and travels there once
+-- attuned; a pin's card sets its colour, icon and note; the tracked spot pulses (Minimap shows it in the world). Opens with
+-- M (Input Action System), the touch Map button or a MapKiosk prompt. Input on the sheet comes in canvas pixels;
+-- UserInputService positions go through HeldPaper's toCanvas.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local MapPan = require(ReplicatedStorage.Shared.MapPan)
+local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
+local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Minimap = require(script.Parent.Minimap)
 
@@ -24,21 +34,49 @@ local HALF = WorldLayout.HALF
 local MAX_SCALE = 0.4 -- px per stud
 local REALM_ZOOM = 0.16 -- below this realm names show, from it on place names show
 local LABEL_MIN_PX = 90 -- underground zone label shows once its box is this wide on screen
-local FOG_PUFF = "rbxassetid://140176376084070" -- soft smoke puff (FireballFx smoke_05), one per fogged cell
-local FOG_COLOR = Color3.fromRGB(150, 158, 178) -- dusk-grey, not paper white
-local FOG_SHADE = Color3.fromRGB(205, 210, 222) -- lighter wisps on top of the fog
-local LONG_PRESS = 0.6
+local OPEN_ZOOM = 4 -- the map comes out this many times closer than the whole world: a new player's painted land fills it
+local FOG_COLOR = Color3.fromRGB(200, 182, 148) -- land not found yet: bare tan parchment
+local GHOST = 0.6 -- how clear the paint is that shows through on it, so the whole sheet reads as a map
+local PUFF_CELLS = 1.95 -- cells one blot of it spans; under 1.85 its solid middle no longer reaches the cell's corners
+local SHEET = Color3.fromRGB(236, 220, 184) -- the margin round the map
+local SEA = Color3.fromRGB(74, 134, 152) -- the painted sea at the map's edge, carried on past it
+local SEPIA = Color3.fromRGB(120, 84, 48) -- wet ink, while new ground bleeds in
+local INK_AFTER, INK_SPREAD = 0.85, 3000 -- s to wait for the paper to unroll, then studs per second from the player
+local TAP_TIME, TAP_MOVE = 0.35, 10 -- a press shorter (s) and stiller (px) than this is a click, not a drag
+local SLACK = 70 -- px the map can be pulled past its edge
+local RUSTLE_EVERY, RUSTLE_AFTER = 0.7, 160 -- s between rustles of the dragged paper, and px of drag for each
+local QUILL = "rbxassetid://123876688664286" -- own art (2026-12-22): a feather quill, its nib at the bottom left
+local SEAL = "rbxassetid://137195540844694" -- own art (2026-12-22): a blank blob of red wax
+local MARGIN, MARGIN_SMALL = 40, 28 -- px of paper around the painted map, for its frame
+local FOOT, FOOT_SMALL = 50, 38 -- the margin under it, with the controls printed in it
+local BEAD = 7 -- px of one bead of the line round the map
+local YOU = 64 -- px across the player's marker
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
-local BACK = Color3.fromRGB(12, 14, 20)
+local BACK = Theme.PAPER_SHADE -- the sheet's paper, seen on the underground map
+local ITALIC = Font.new(Theme.TITLE_FONT.Family, Theme.TITLE_FONT.Weight, Enum.FontStyle.Italic)
 local LOCKED = Color3.fromRGB(140, 140, 140)
-local LABEL_AT: { [string]: Vector2 } = { Wilds = Vector2.new(-1500, -1000), DawnMeadow = Vector2.new(0, 650) } -- realm names placed off the box centre
-local FILTERS = { { "way", "Waystones" }, { "site", "Landmarks" }, { "pin", "Pins" }, { "boss", "Boss" } }
+local LABEL_AT: { [string]: Vector2 } = { -- names placed off the box centre
+	Wilds = Vector2.new(-1500, -1000),
+	DawnMeadow = Vector2.new(0, 650),
+	Hub = Vector2.zero, -- under its waystone
+}
+local FILTERS = {
+	{ "you", "You", "you" },
+	{ "way", "Waystone", "way" },
+	{ "pin", "Your pin" },
+	{ "site", "Landmark", "castle" },
+	{ "boss", "Boss", "boss" },
+} -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
+local HEARTLANDS = "The open land between the realms."
+local UNDERWORLD = "The deep roads under the realms."
+local PULSE = TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1)
 
 type Item = {
 	frame: GuiObject,
 	wx: number,
 	wz: number,
+	dy: number?, -- pixels to move it down (AnchorPoint cannot go below 0)
 	w: number?, -- stud size of a box item; nil for a fixed-size marker
 	d: number?,
 	layer: string,
@@ -56,21 +94,24 @@ type Card = {
 	at: Vector2,
 	chip: string?,
 	chipOn: boolean?,
-	go: string?,
+	about: string?,
+	glyph: string?, -- its marker in the world while tracked
 	onGo: (() -> ())?,
+	goLocked: boolean?,
 	onRemove: (() -> ())?,
-	onSwatch: ((number) -> ())?,
+	pin: MapPinData.Pin?,
+	onEdit: ((c: number?, icon: number?, note: string?) -> ())?, -- asks the server; the card shows its answer
 	noTrack: boolean?,
 }
 
-type Region = { name: string, zones: { string }, stones: { string }, fill: Frame?, pct: TextLabel? }
+type Region = { name: string, zones: { string }, stones: { string }, pct: TextLabel? }
 
 local player = Players.LocalPlayer
 
 local WorldMap = {}
 
-local gui: ScreenGui
-local shade: ScreenGui -- full-screen backdrop under the map, also behind Roblox's top bar
+local paper: HeldPaper.Paper
+local gui: SurfaceGui
 local view: Frame
 local world: Frame
 local hint: TextLabel
@@ -79,28 +120,33 @@ local pinItems: { Item } = {}
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
 local stoneMarks: { { id: string, art: ImageLabel } } = {}
 local realmTexts: { { zone: any, text: TextLabel, crest: Frame? } } = {}
-local puffs: { GuiObject } = {}
+local puffs: { ImageLabel } = {}
 local regions: { Region } = {}
-local overall: TextLabel
+local overall: TextButton
 local totals: TextLabel
-local arrow: ImageLabel
+local you: Frame -- the player's marker
+local pointer: Frame -- the part of it that turns
 local golem: ImageLabel
-local knob: Frame
 local scaleLine: Frame
 local scaleText: TextLabel
-local tabs: { [string]: TextButton } = {}
-local filterButtons: { [string]: TextButton } = {}
-local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true }
-local closeButton: TextButton
+local legend: Frame
+local underButton: TextButton
+local quill: ImageLabel
+local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true, you = true }
+local closeButton: ImageButton
 local card: Frame
 local cardTitle: TextLabel
 local cardSub: TextLabel
 local cardChip: TextLabel
-local cardInfo: TextLabel
+local cardAbout: TextLabel
 local goButton: TextButton
 local trackButton: TextButton
 local removeButton: TextButton
 local swatches: Frame
+local iconRow: Frame
+local choices: { { stroke: UIStroke, key: string, value: number } } = {} -- the card's colour and icon buttons
+local noteBox: TextBox
+local pulse: Tween
 local cardSpec: Card? = nil
 local seen: { [string]: boolean } = {}
 local open: { [string]: boolean } = {}
@@ -110,11 +156,16 @@ local scale = 0.05
 local minScale = 0.05
 local zoomTarget: number? = nil
 local isOpen = false
-local dragging = false
+local dragInput: InputObject? = nil -- the press that is dragging the paper
+local dragAt: Vector2? = nil -- where it last was on the screen
+local dragged = Vector2.zero -- studs since the last frame
+local glide = Vector2.zero -- studs per second
+local pressTime, pressMoved = 0, 0 -- when the press began, px it has moved since
+local rustleAt, rustleMoved = 0, 0
 local pinchStart = 1
-local press = 0 -- ticket of the current touch press, for long press
-local pressAt = Vector2.zero
-local pressMoved = false
+local NOTE_WAIT = 3 -- seconds for the text filter to answer
+local pinColour = 1 -- the last colour picked; new pins are drawn in it
+local shownFog = "" -- the MapFog the paper shows
 local closeContext: InputContext
 
 local function rootPart(): BasePart?
@@ -169,7 +220,7 @@ local function place(item: Item)
 		return
 	end
 	local at = toScreen(item.wx, item.wz)
-	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y))
+	item.frame.Position = UDim2.fromOffset(math.floor(at.X), math.floor(at.Y) + (item.dy or 0))
 	if item.w and item.d then
 		item.frame.Size = UDim2.fromOffset(math.max(2, item.w * scale), math.max(2, item.d * scale))
 		if item.label and item.minPx then
@@ -178,10 +229,15 @@ local function place(item: Item)
 	end
 end
 
+-- How far the centre may go on each axis: the map's edge comes a little inside the view.
+local function limits(): Vector2
+	local reach = view.AbsoluteSize * 0.4 / math.max(scale, 1e-4)
+	return Vector2.new(math.max(0, HALF - reach.X), math.max(0, HALF - reach.Y))
+end
+
 local function layout()
 	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * HALF) * 0.95
 	scale = math.clamp(scale, minScale, MAX_SCALE)
-	center = Vector2.new(math.clamp(center.X, -HALF, HALF), math.clamp(center.Y, -HALF, HALF))
 	for _, item in items do
 		place(item)
 	end
@@ -192,21 +248,20 @@ local function layout()
 	world.Position = UDim2.fromOffset(origin.X, origin.Y)
 	world.Size = UDim2.fromOffset(HALF * 2 * scale, HALF * 2 * scale)
 	world.Visible = layer == OVER
-	local t = if MAX_SCALE > minScale then math.log(scale / minScale) / math.log(MAX_SCALE / minScale) else 0
-	knob.Position = UDim2.fromScale(0.5, 1 - t)
-	local studs = 100
-	for _, step in { 100, 250, 500, 1000, 2000 } do
-		if step * scale <= 140 then
-			studs = step
+	view.BackgroundColor3 = if layer == OVER then SEA else BACK
+	local metres, pxPerMetre = 50, scale / CombatUIConfig.METRES_PER_STUD
+	for _, step in { 100, 200, 500, 1000 } do
+		if step * pxPerMetre <= 130 then
+			metres = step
 		end
 	end
-	scaleLine.Size = UDim2.fromOffset(studs * scale, 3)
-	scaleText.Text = `{commas(studs)} studs`
+	scaleLine.Size = UDim2.fromOffset(metres * pxPerMetre, 7)
+	scaleText.Text = `{commas(metres)} m`
 end
 
 local function tracking(at: Vector2): boolean
 	local beacon = Minimap.beacon()
-	return beacon ~= nil and math.abs(beacon.X - at.X) < 2 and math.abs(beacon.Z - at.Y) < 2
+	return beacon ~= nil and math.abs(beacon.X - at.X) < 0.5 and math.abs(beacon.Z - at.Y) < 0.5
 end
 
 local function refreshCard()
@@ -215,38 +270,118 @@ local function refreshCard()
 	if not spec then
 		return
 	end
-	cardTitle.Text = spec.title
+	local pin = spec.pin
+	cardTitle.Text = if pin and pin.n ~= "" then pin.n :: string else spec.title
+	local root = rootPart()
 	cardSub.Text = spec.sub
+	if root and not spec.noTrack then
+		local studs = (Vector2.new(root.Position.X, root.Position.Z) - spec.at).Magnitude
+		cardSub.Text ..= `  ·  {commas(studs * CombatUIConfig.METRES_PER_STUD)} m`
+	end
 	cardChip.Visible = spec.chip ~= nil
 	cardChip.Text = spec.chip or ""
 	cardChip.BackgroundColor3 = if spec.chipOn then Theme.GOLD else Theme.MUTED
-	local root = rootPart()
-	cardInfo.Text = if root
-		then `{commas((Vector2.new(root.Position.X, root.Position.Z) - spec.at).Magnitude)} studs away`
-		else ""
-	goButton.Visible = spec.go ~= nil
-	goButton.Text = spec.go or ""
+	cardAbout.Visible = spec.about ~= nil
+	cardAbout.Text = spec.about or ""
+	goButton.Visible = spec.onGo ~= nil
+	goButton.Active, goButton.AutoButtonColor, goButton.TextTransparency = true, true, 0
+	goButton.BackgroundColor3 = if spec.goLocked then Theme.MUTED else Theme.GOLD
+	if spec.goLocked then
+		Theme.disable(goButton)
+	end
 	trackButton.Visible = not spec.noTrack
 	trackButton.Text = if tracking(spec.at) then "Stop tracking" else "Track"
+	trackButton.Size = UDim2.new(if spec.onRemove then 0.5 else 1, if spec.onRemove then -4 else 0, 1, 0)
 	removeButton.Visible = spec.onRemove ~= nil
-	swatches.Visible = spec.onSwatch ~= nil
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = if goButton.Visible then goButton else trackButton
+	swatches.Visible, iconRow.Visible, noteBox.Visible = pin ~= nil, pin ~= nil, pin ~= nil
+	if pin then
+		for _, choice in choices do
+			local on = (pin :: any)[choice.key] == choice.value
+			choice.stroke.Thickness = if on then 3 else 1
+			choice.stroke.Color = if on then Theme.INK_TEXT else Theme.INK_MUTED
+		end
+		if not noteBox:IsFocused() then
+			noteBox.Text = pin.n or ""
+		end
 	end
 end
 
 local function openCard(spec: Card?)
 	cardSpec = spec
 	refreshCard()
+	if spec and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if goButton.Visible and not spec.goLocked then goButton else trackButton
+	end
+end
+
+local function realmAt(x: number, z: number): any
+	for _, zone in WorldLayout.ZONES do
+		if isRealm(zone) and inBox(zone, x, z) then
+			return zone
+		end
+	end
+	return nil
 end
 
 local function regionOf(x: number, z: number): string
-	for _, zone in WorldLayout.ZONES do
-		if isRealm(zone) and inBox(zone, x, z) then
-			return zoneName(zone)
+	local zone = realmAt(x, z)
+	return if zone then zoneName(zone) else "Heartlands"
+end
+
+-- A line on the land around a spot: its kingdom's motto and how much of it the player has found.
+local function aboutRegion(x: number, z: number): string
+	local zone = realmAt(x, z)
+	local kingdom = zone and Kingdoms.BY_ID[zone.id]
+	local name = regionOf(x, z)
+	for _, region in regions do
+		if region.name == name and region.pct then
+			return `{if kingdom then kingdom.motto else HEARTLANDS} {region.pct.Text} explored.`
 		end
 	end
-	return "Heartlands"
+	return HEARTLANDS
+end
+
+-- How a tracked spot is marked in the world.
+local function lookOf(glyph: string?, pin: MapPinData.Pin?, name: string): any
+	if pin then
+		return {
+			glyph = MapArt.pinGlyph(pin.i),
+			color = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT,
+			note = pin.n or "",
+		}
+	end
+	return { glyph = glyph or "flag", color = Theme.PARCHMENT, note = name }
+end
+
+-- Lets ground found since the last look bleed in: the bare paper stains, then clears, outward from the player.
+local function showFog(after: number)
+	local fog = player:GetAttribute("MapFog")
+	if type(fog) ~= "string" or fog == shownFog then
+		return
+	end
+	local instant = shownFog == "" or GuiService.ReducedMotionEnabled
+	local root = rootPart()
+	local from = if root then Vector2.new(root.Position.X, root.Position.Z) else center
+	for i, puff in puffs do
+		if string.byte(fog, i) ~= 49 or string.byte(shownFog, i) == 49 then
+			continue
+		end
+		if instant then
+			puff.Visible = false
+			continue
+		end
+		local cell = Vector2.new((i - 1) % Fog.N + 0.5, (i - 1) // Fog.N + 0.5) * Fog.CELL - Vector2.one * HALF
+		local start = after + math.min(1.2, (cell - from).Magnitude / INK_SPREAD)
+		local stain = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, false, start)
+		local clear = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, false, start + 0.3)
+		TweenService:Create(puff, stain, { ImageColor3 = SEPIA }):Play()
+		local gone = TweenService:Create(puff, clear, { ImageTransparency = 1 })
+		gone.Completed:Once(function()
+			puff.Visible = false
+		end)
+		gone:Play()
+	end
+	shownFog = fog
 end
 
 local function paint()
@@ -259,15 +394,11 @@ local function paint()
 		entry.frame.BackgroundTransparency = if found then 0.82 else 0.5
 		entry.label.Text = if found then zoneName(entry.zone) else ""
 	end
-	local fog = player:GetAttribute("MapFog")
-	local bits = if type(fog) == "string" then fog else ""
-	for i, puff in puffs do
-		puff.Visible = string.byte(bits, i) ~= 49
-	end
 	for _, entry in realmTexts do
 		local found = seen[entry.zone.id] == true
-		entry.text.Text = spaced(if found then zoneName(entry.zone) else "Uncharted")
-		entry.text.TextTransparency = if found then 0 else 0.35
+		entry.text.Text = if found then spaced(zoneName(entry.zone)) else "Unwritten"
+		entry.text.TextColor3 = if found then Theme.INK_TEXT else Theme.INK_MUTED
+		entry.text.FontFace = if found then Theme.TITLE_FONT else ITALIC
 		if entry.crest then
 			entry.crest.Visible = found
 		end
@@ -275,8 +406,7 @@ local function paint()
 	for _, mark in stoneMarks do
 		local on = open[mark.id] == true
 		mark.art.ImageColor3 = if on then Color3.new(1, 1, 1) else LOCKED
-		local glyph = mark.art:FindFirstChild("Glyph") :: ImageLabel
-		glyph.ImageTransparency = if on then 0 else 0.5
+		mark.art.ImageTransparency = if on then 0 else 0.25
 	end
 	local got, all, stonesGot, stonesAll, placesGot, placesAll = 0, 0, 0, 0, 0, 0
 	for _, region in regions do
@@ -297,16 +427,21 @@ local function paint()
 		got += have
 		all += total
 		local share = if total > 0 then have / total else 0
-		if region.fill and region.pct then
-			region.fill.Size = UDim2.fromScale(share, 1)
+		if region.pct then
 			region.pct.Text = `{math.floor(share * 100 + 0.5)}%`
 		end
 	end
-	overall.Text = `{math.floor((if all > 0 then got / all else 0) * 100 + 0.5)}%`
-	totals.Text = `Waystones {stonesGot}/{stonesAll}   Places {placesGot}/{placesAll}`
+	overall.Text = `Explored  {math.floor((if all > 0 then got / all else 0) * 100 + 0.5)}%`
+	totals.Text = `Waystones {stonesGot}/{stonesAll}, places {placesGot}/{placesAll}`
 	if cardSpec then
 		refreshCard()
 	end
+end
+
+local function setLayer(name: string)
+	layer = name
+	underButton.Text = if name == UNDER then "Back to the surface" else "Underground"
+	underButton.BackgroundTransparency = if name == UNDER then 0 else 1
 end
 
 local function setOpen(want: boolean)
@@ -319,10 +454,22 @@ local function setOpen(want: boolean)
 		end)
 	end
 	isOpen = want
-	gui.Enabled = want
-	shade.Enabled = want
+	dragInput, dragged, glide = nil, Vector2.zero, Vector2.zero
+	paper.setOpen(want)
+	Sounds.play(if want then "MapOpen" else "MapClose")
 	closeContext.Enabled = want
+	noteBox:ReleaseFocus()
 	openCard(nil)
+	pulse:Cancel()
+	local wave = pulse.Instance :: ImageLabel
+	wave.Size, wave.ImageTransparency = UDim2.fromScale(1, 1), 0 -- a cancelled tween leaves them where it stopped
+	if want and not GuiService.ReducedMotionEnabled then
+		pulse:Play()
+	end
+	if not want then
+		quill.Visible = false
+		UserInputService.MouseIconEnabled = true
+	end
 	if not want and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 		GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
 	end
@@ -331,14 +478,18 @@ local function setOpen(want: boolean)
 			GuiService.SelectedObject = closeButton
 		end
 		local root = rootPart()
-		layer = if root and root.Position.Y < WorldLayout.UNDER_Y / 2 then UNDER else OVER
+		setLayer(if root and root.Position.Y < WorldLayout.UNDER_Y / 2 then UNDER else OVER)
 		scale = 0
 		zoomTarget = nil
 		center = if root and layer == OVER then Vector2.new(root.Position.X, root.Position.Z) else Vector2.zero
 		paint()
+		showFog(INK_AFTER)
 		layout()
-		for name, tab in tabs do
-			tab.BackgroundTransparency = if name == layer then 0.1 else 0.6
+		if layer == OVER then
+			scale = minScale * OPEN_ZOOM
+			local limit = limits()
+			center = Vector2.new(math.clamp(center.X, -limit.X, limit.X), math.clamp(center.Y, -limit.Y, limit.Y))
+			layout()
 		end
 	end
 end
@@ -346,6 +497,7 @@ end
 -- Zoom eases toward zoomTarget each frame (stepZoom), keeping the map point under zoomAnchor still.
 local zoomAnchor = Vector2.zero
 local ZOOM_EASE = 14 -- higher = snappier
+local ZOOM_STEP = 1.5 -- one press of a zoom button or key
 
 local function zoomTo(target: number, anchor: Vector2)
 	zoomTarget = math.clamp(target, minScale, MAX_SCALE)
@@ -378,6 +530,20 @@ local function addItem(item: Item)
 	table.insert(items, item)
 end
 
+-- A clickable coloured icon in the middle of the spot it marks.
+local function iconButton(icon: string, size: number, z: number): (TextButton, ImageLabel)
+	local button = Instance.new("TextButton")
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Size = UDim2.fromOffset(size, size)
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	button.ZIndex = z
+	local art = MapArt.icon(button, icon, size)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	return button, art
+end
+
 -- A clickable pin: a 40 px touch target whose anchor is the pin's tip.
 local function pinButton(glyph: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
@@ -393,28 +559,28 @@ local function pinButton(glyph: string, size: number, z: number): (TextButton, I
 	return button, art
 end
 
+-- A place name written on the map: dark slanted ink with a light edge.
 local function plate(text: string, size: number): TextLabel
-	local label = Theme.label(nil :: any, text, { size = size, bold = true, color = Theme.PARCHMENT })
+	local label = Theme.label(nil :: any, text, { size = size, title = true, color = Theme.INK_TEXT })
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.Size = UDim2.fromOffset(0, size + 8)
-	label.BackgroundColor3 = Theme.INK
-	label.BackgroundTransparency = 0.2
+	label.Size = UDim2.fromOffset(0, size + 6)
+	label.FontFace = ITALIC
+	label.TextStrokeTransparency = 1
 	label.TextWrapped = false
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 7)
-	pad.PaddingRight = UDim.new(0, 7)
-	pad.Parent = label
-	Theme.corner(label, 3)
-	Theme.stroke(label, Theme.GOLD, 1, 0.45)
+	local halo = Instance.new("UIStroke")
+	halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	halo.Color = Theme.PAPER
+	halo.Thickness = 1.5
+	halo.Transparency = 0.3
+	halo.Parent = label
 	return label
 end
 
 local function buildWorld()
 	world = Instance.new("Frame")
 	world.AnchorPoint = Vector2.new(0.5, 0.5)
-	world.BackgroundColor3 = BACK
+	world.BackgroundColor3 = SEA
 	world.BorderSizePixel = 0
-	Theme.stroke(world, Theme.GOLD, 2, 0.2)
 	world.Parent = view
 	MapArt.tiles(world)
 	local fog = Instance.new("Frame")
@@ -426,40 +592,19 @@ local function buildWorld()
 	fog.Parent = world
 	local random = Random.new(7)
 	for i = 1, Fog.N * Fog.N do
-		local cx, cz = (i - 1) % Fog.N, (i - 1) // Fog.N
-		local edge = math.max(math.abs(cx + 0.5 - Fog.N / 2), math.abs(cz + 0.5 - Fog.N / 2)) * Fog.CELL
-		if edge > WorldLayout.PLAY_HALF then
-			continue -- the painted paper border stays clear
-		end
-		-- a solid round blob (covers, gives a cloud-like scalloped edge) with a smoke puff over it for texture
-		local size = random:NextNumber(1.45, 1.75) / Fog.N
-		local jitter = 0.18 / Fog.N
-		local blob = Instance.new("Frame")
-		blob.AnchorPoint = Vector2.new(0.5, 0.5)
-		blob.BackgroundColor3 = FOG_COLOR
-		blob.BackgroundTransparency = 0 -- opaque, so overlapping blobs show no seams
-		blob.BorderSizePixel = 0
-		blob.Position = UDim2.fromScale(
-			(cx + 0.5) / Fog.N + random:NextNumber(-jitter, jitter),
-			(cz + 0.5) / Fog.N + random:NextNumber(-jitter, jitter)
-		)
-		blob.Size = UDim2.fromScale(size, size)
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = blob
 		local puff = Instance.new("ImageLabel")
 		puff.AnchorPoint = Vector2.new(0.5, 0.5)
 		puff.BackgroundTransparency = 1
-		puff.Image = FOG_PUFF
-		puff.ImageColor3 = FOG_SHADE
-		puff.ImageTransparency = 0.35
-		puff.Rotation = random:NextInteger(0, 359)
-		puff.Position = UDim2.fromScale(0.5, 0.5)
-		puff.Size = UDim2.fromScale(1.25, 1.25)
-		puff.Parent = blob
-		blob.Parent = fog
-		puffs[i] = blob
+		puff.Image = MapArt.PUFF
+		puff.ImageColor3 = FOG_COLOR
+		puff.Rotation = random:NextInteger(0, 3) * 90
+		puff.Position = UDim2.fromScale(((i - 1) % Fog.N + 0.5) / Fog.N, ((i - 1) // Fog.N + 0.5) / Fog.N)
+		puff.Size = UDim2.fromScale(PUFF_CELLS / Fog.N, PUFF_CELLS / Fog.N)
+		puff.Parent = fog
+		puffs[i] = puff
 	end
+	MapArt.tiles(world, GHOST).ZIndex = 3 -- the same picture again: only visible where fog hides the first one
+	MapArt.water(world).ZIndex = 4 -- coasts, lakes and rivers show on land not found yet, to give it a shape
 
 	for rank, zone in WorldLayout.ZONES do
 		local w, d = zone.max.X - zone.min.X, zone.max.Z - zone.min.Z
@@ -498,12 +643,18 @@ local function buildWorld()
 			local text = Theme.label(
 				holder,
 				"",
-				{ size = 22, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+				{ size = 24, title = true, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center }
 			)
 			text.Size = UDim2.new(1, 0, 0, 30)
-			text.TextStrokeColor3 = Theme.INK
-			text.TextStrokeTransparency = 0.35
+			text.TextStrokeTransparency = 1
+			local halo = Instance.new("UIStroke") -- round the letters (Theme.stroke draws round the box)
+			halo.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			halo.Color = Theme.PAPER
+			halo.Thickness = 2
+			halo.Transparency = 0.25
+			halo.Parent = text
 			local line = MapArt.divider(holder, 200)
+			line.ImageColor3 = Theme.INK_MUTED
 			line.Position = UDim2.new(0.5, 0, 0, 36)
 			local crest: Frame? = nil
 			local kingdom = Kingdoms.BY_ID[zone.id]
@@ -535,13 +686,15 @@ local function buildWorld()
 				end,
 			})
 		else -- a town or site: its name shows once found, when zoomed in
-			local label = plate(zoneName(zone), 13)
-			label.AnchorPoint = Vector2.new(0.5, -0.35) -- just under its pin
+			local label = plate(zoneName(zone), 19)
+			label.AnchorPoint = Vector2.new(0.5, 0)
 			label.ZIndex = 21
+			local at = LABEL_AT[zone.id] or Vector2.new(cx, cz)
 			addItem({
 				frame = label,
-				wx = cx,
-				wz = cz,
+				wx = at.X,
+				wz = at.Y,
+				dy = if zone.id == "Hub" then -60 else 20, -- under its icon; the hub's goes above "You"
 				layer = OVER,
 				zoomMin = REALM_ZOOM,
 				show = function()
@@ -551,7 +704,8 @@ local function buildWorld()
 		end
 	end
 
-	-- Landmark pins show only inside zones the player has found; one that shares a waystone's spot is left out.
+	-- A landmark shows its icon once its zone is found, and a "?" once the paper is inked up to a cell away from it: a
+	-- reason to walk there. One that shares a waystone's spot is left out.
 	local boxes: { any } = WorldLayout.ZONES
 	for key, at in WorldLayout.POI :: { [string]: Vector2 } do
 		local near = false
@@ -560,9 +714,27 @@ local function buildWorld()
 		end
 		if not near then
 			local zone = ZoneRules.zoneAt(boxes, Vector3.new(at.X, 0, at.Y))
-			local button = pinButton(MapArt.poiGlyph(key), 34, 30)
+			local button, art = iconButton(MapArt.poiGlyph(key), 44, 30)
+			local query = plate("?", 28)
+			query.AnchorPoint = Vector2.new(0.5, 0.5)
+			query.Position = UDim2.fromScale(0.5, 0.5)
+			query.Parent = button
 			button.Activated:Connect(function()
-				openCard({ title = pretty(key), sub = `Landmark  ·  {regionOf(at.X, at.Y)}`, at = at })
+				if query.Visible then
+					openCard({
+						title = "Unwritten place",
+						sub = regionOf(at.X, at.Y),
+						about = "Something stands here. Walk to it to write it down.",
+						at = at,
+					})
+					return
+				end
+				openCard({
+					title = pretty(key),
+					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
+					at = at,
+					glyph = MapArt.poiGlyph(key),
+				})
 			end)
 			addItem({
 				frame = button,
@@ -571,14 +743,16 @@ local function buildWorld()
 				layer = OVER,
 				cat = "site",
 				show = function()
-					return zone ~= nil and seen[zone.id] == true
+					local found = zone ~= nil and seen[zone.id] == true
+					art.Visible, query.Visible = found, not found
+					return found or Fog.near(shownFog, at.X, at.Y)
 				end,
 			})
 		end
 	end
 
 	for _, stone in WorldLayout.WAYSTONES do
-		local button, art = pinButton(if stone.id == "Hub" then "hub" else "way", 40, 31)
+		local button, art = iconButton(if stone.id == "Hub" then "hub" else "way", 46, 31)
 		button.Activated:Connect(function()
 			local on = open[stone.id] == true
 			openCard({
@@ -587,8 +761,13 @@ local function buildWorld()
 				at = stone.at,
 				chip = if on then "Attuned" else "Not attuned: visit it to travel here",
 				chipOn = on,
-				go = if on then "Teleport" else nil,
+				about = if stone.layer == UNDER then UNDERWORLD else aboutRegion(stone.at.X, stone.at.Y),
+				glyph = if stone.id == "Hub" then "hub" else "way",
+				goLocked = not on,
 				onGo = function()
+					if not open[stone.id] then
+						return
+					end
 					setOpen(false)
 					Net.fireServer("Waystones.Travel", stone.id, true)
 				end,
@@ -600,6 +779,10 @@ local function buildWorld()
 
 	local beaconMark = MapArt.image(nil, "ring", 40) -- the tracked spot / sky beacon (Minimap)
 	beaconMark.ZIndex = 33
+	local wave = MapArt.image(beaconMark, "ring", 40) -- spreads from it and fades, over and over
+	wave.Position = UDim2.fromScale(0.5, 0.5)
+	wave.Size = UDim2.fromScale(1, 1)
+	pulse = TweenService:Create(wave, PULSE, { Size = UDim2.fromScale(2.4, 2.4), ImageTransparency = 1 })
 	local beaconItem: Item
 	beaconItem = {
 		frame = beaconMark,
@@ -616,38 +799,124 @@ local function buildWorld()
 	}
 	addItem(beaconItem)
 
-	golem = MapArt.pin(view, "boss", 42)
-	golem.ImageColor3 = Color3.fromRGB(255, 160, 140)
+	golem = MapArt.icon(view, "boss", 52)
 	golem.ZIndex = 34
 	golem.Visible = false
 
-	arrow = MapArt.image(view, "arrow", 54)
-	arrow.ZIndex = 40
+	you = Instance.new("Frame")
+	you.Name = "You"
+	you.AnchorPoint = Vector2.new(0.5, 0.5)
+	you.Size = UDim2.fromOffset(YOU, YOU)
+	you.BackgroundTransparency = 1
+	you.ZIndex = 40
+	pointer = Instance.new("Frame")
+	pointer.AnchorPoint = Vector2.new(0.5, 0.5)
+	pointer.Position = UDim2.fromScale(0.5, 0.5)
+	pointer.Size = UDim2.fromScale(1, 1)
+	pointer.BackgroundTransparency = 1
+	pointer.Parent = you
+	MapArt.icon(pointer, "you", YOU).Position = UDim2.fromScale(0.5, 0.5 - 4 / 128) -- its disc is drawn 4 px low
+	local face = Instance.new("ImageLabel") -- stays upright while the ring turns
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromScale(0.54, 0.54)
+	face.BackgroundTransparency = 1
+	face.Image = `rbxthumb://type=AvatarHeadShot&id={player.UserId}&w=100&h=100`
+	face.ZIndex = 2
+	Theme.corner(face, YOU)
+	face.Parent = you
+	you.Parent = view
+end
+
+-- A pin as an ink cross of two pen strokes, the second after the first when it is newly drawn.
+local function crossPin(colour: Color3, drawn: boolean): TextButton
+	local button = Instance.new("TextButton")
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Size = UDim2.fromOffset(40, 40)
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	button.ZIndex = 32
+	for i, angle in { 47, 131 } do
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = UDim2.fromScale(0.5, 0.5)
+		line.Size = UDim2.fromOffset(30, 6)
+		line.Rotation = angle
+		line.BackgroundTransparency = 1
+		line.Parent = button
+		local stroke = Instance.new("Frame")
+		stroke.Size = UDim2.fromScale(1, 1)
+		stroke.BackgroundColor3 = colour
+		stroke.BorderSizePixel = 0
+		Theme.corner(stroke, 3)
+		Theme.stroke(stroke, Theme.INK_TEXT, 1.5, 0)
+		stroke.Parent = line
+		if drawn and not GuiService.ReducedMotionEnabled then
+			stroke.Size = UDim2.fromScale(0, 1)
+			stroke.Visible = false
+			task.delay((i - 1) * 0.2, function()
+				stroke.Visible = true
+				TweenService:Create(stroke, TweenInfo.new(0.16), { Size = UDim2.fromScale(1, 1) }):Play()
+			end)
+		end
+	end
+	return button
 end
 
 local function rebuildPins()
+	local before = #pinItems
 	for _, item in pinItems do
 		item.frame:Destroy()
 	end
 	table.clear(pinItems)
-	for i, pin in MapArt.pins(player:GetAttribute("MapPins")) do
-		local button, art = pinButton("flag", 36, 32)
-		local glyph = art:FindFirstChild("Glyph") :: ImageLabel
-		glyph.ImageColor3 = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
+	local pins = MapPinData.decode(player:GetAttribute("MapPins"))
+	for i, pin in pins do
+		local colour = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
 		local at = Vector2.new(pin.x, pin.z)
+		local button: TextButton
+		if (pin.i or 1) > 1 then
+			local art: ImageLabel
+			button, art = pinButton(MapArt.pinGlyph(pin.i), 40, 32)
+			art.ImageColor3 = colour
+		else
+			button = crossPin(colour, isOpen and i == #pins and #pins > before) -- the server adds a new pin last
+		end
+		if pin.n and pin.n ~= "" then
+			local note = plate(pin.n, 16)
+			note.AnchorPoint = Vector2.new(0.5, 0)
+			note.Position = UDim2.new(0.5, 0, 1, 2)
+			note.Parent = button
+		end
+		if tracking(at) then
+			Minimap.setBeacon(at.X, at.Y, lookOf(nil, pin, ""))
+		end
+		local shown = cardSpec
+		if shown and shown.pin and shown.at == at then
+			shown.pin = pin
+			refreshCard()
+		end
 		button.Activated:Connect(function()
-			openCard({
+			local spec: Card
+			spec = {
 				title = "Your pin",
-				sub = `Marker  ·  {regionOf(at.X, at.Y)}`,
+				sub = `Waypoint  ·  {regionOf(at.X, at.Y)}`,
 				at = at,
+				pin = pin,
+				onEdit = function(c, icon, note)
+					pinColour = c or pinColour
+					Net.fireServer("MapPins.Edit", pin.x, pin.z, c, icon, note)
+					Sounds.play("PenScratch")
+				end,
 				onRemove = function()
 					if tracking(at) then
 						Minimap.setBeacon(nil, nil)
 					end
-					Net.fireServer("MapPins.Remove", i)
+					Net.fireServer("MapPins.Remove", pin.x, pin.z)
 					openCard(nil)
 				end,
-			})
+			}
+			openCard(spec)
 		end)
 		button.Parent = view
 		local item: Item = { frame = button, wx = pin.x, wz = pin.z, layer = OVER, cat = "pin" }
@@ -659,42 +928,40 @@ local function rebuildPins()
 end
 
 local function newPin(at: Vector2)
-	if layer ~= OVER or math.abs(at.X) > HALF or math.abs(at.Y) > HALF then
+	if layer ~= OVER or not filters.pin or math.abs(at.X) > HALF or math.abs(at.Y) > HALF then
 		return
 	end
-	local full = #pinItems >= MAX_PINS
-	openCard({
-		title = "New pin",
-		sub = if full then `Pin limit reached ({MAX_PINS}). Remove one first.` else "Pick a colour to place it",
-		at = at,
-		noTrack = true,
-		onSwatch = if full
-			then nil
-			else function(c: number)
-				Net.fireServer("MapPins.Add", at.X, at.Y, c)
-				openCard(nil)
-			end,
-	})
+	if #pinItems >= MAX_PINS then
+		openCard({
+			title = "No ink left",
+			sub = `You have {MAX_PINS} pins. Remove one first.`,
+			at = at,
+			noTrack = true,
+		})
+		return
+	end
+	Net.fireServer("MapPins.Add", at.X, at.Y, pinColour)
+	Sounds.play("PenScratch")
 end
 
-local function buildCard()
+local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
-	card.Position = UDim2.new(1, -76, 0.5, 0) -- left of the zoom slider
+	card.Position = UDim2.new(1, -44, 0.45, 0) -- clear of the hand below
 	card.Size = UDim2.fromOffset(290, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.BackgroundTransparency = 0.08
+	card.Active = true
 	card.ZIndex = 300
 	card.Visible = false
-	Theme.stroke(card, Theme.GOLD, 1.5, 0.2)
+	Theme.stroke(card, Theme.INK_TEXT, 1.5, 0.2)
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		local any: any = pad
-		any[side] = UDim.new(0, 14)
+		any[side] = UDim.new(0, if small then 9 else 14)
 	end
 	pad.Parent = card
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim.new(0, if small then 5 else 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
 
@@ -715,14 +982,16 @@ local function buildCard()
 	shut.BackgroundTransparency = 1
 	shut.Text = "X"
 	shut.FontFace = Theme.TITLE_FONT
-	shut.TextColor3 = Theme.MUTED
+	shut.TextColor3 = Theme.ink(Theme.MUTED)
 	shut.TextSize = 18
 	shut.Parent = head
 	shut.Activated:Connect(function()
 		openCard(nil)
 	end)
-	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.MUTED })
+	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.ink(Theme.MUTED) })
+	cardSub.TextStrokeTransparency = 1
 	cardSub.Size = UDim2.new(1, 0, 0, 18)
+	cardSub.TextScaled = true -- a long region name with its distance still fits the line
 	row(cardSub, 2)
 	cardChip =
 		Theme.label(nil :: any, "", { size = 13, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
@@ -736,51 +1005,109 @@ local function buildCard()
 	chipPad.PaddingRight = UDim.new(0, 9)
 	chipPad.Parent = cardChip
 	row(cardChip, 3)
-	cardInfo = Theme.label(nil :: any, "", { size = 14, color = Theme.TEXT })
-	cardInfo.Size = UDim2.new(1, 0, 0, 20)
-	row(cardInfo, 4)
+	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
+	cardAbout.TextStrokeTransparency = 1
+	cardAbout.Size = UDim2.new(1, 0, 0, 36)
+	row(cardAbout, 4)
 
-	swatches = Instance.new("Frame")
-	swatches.BackgroundTransparency = 1
-	swatches.Size = UDim2.new(1, 0, 0, 38)
-	local swatchRow = Instance.new("UIListLayout")
-	swatchRow.FillDirection = Enum.FillDirection.Horizontal
-	swatchRow.Padding = UDim.new(0, 8)
-	swatchRow.Parent = swatches
-	for c, color in MapArt.PIN_COLORS do
-		local swatch = Instance.new("TextButton")
-		swatch.Size = UDim2.fromOffset(34, 34)
-		swatch.Text = ""
-		swatch.BackgroundColor3 = color
-		swatch.LayoutOrder = c
-		Theme.corner(swatch, 17)
-		Theme.stroke(swatch, Theme.INK, 2, 0)
-		swatch.Activated:Connect(function()
-			local spec = cardSpec
-			if spec and spec.onSwatch then
-				spec.onSwatch(c)
+	-- A row of square buttons that each set one field of the pin to their number.
+	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.Size = UDim2.new(1, 0, 0, 36)
+		local flow = Instance.new("UIListLayout")
+		flow.FillDirection = Enum.FillDirection.Horizontal
+		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
+		flow.VerticalAlignment = Enum.VerticalAlignment.Center
+		flow.SortOrder = Enum.SortOrder.LayoutOrder
+		flow.Parent = frame
+		row(frame, order)
+		return frame,
+			function(value: number, face: Color3): TextButton
+				local button = Instance.new("TextButton")
+				button.Size = UDim2.fromOffset(36, 34)
+				button.Text = ""
+				button.BackgroundColor3 = face
+				button.LayoutOrder = value
+				Theme.corner(button)
+				table.insert(choices, { stroke = Theme.stroke(button), key = key, value = value })
+				button.Activated:Connect(function()
+					local spec = cardSpec
+					if spec and spec.pin and spec.onEdit then
+						spec.onEdit(if key == "c" then value else nil, if key == "i" then value else nil)
+					end
+				end)
+				button.Parent = frame
+				return button
 			end
-		end)
-		swatch.Parent = swatches
 	end
-	row(swatches, 5)
+	local addColour, addIcon
+	swatches, addColour = choiceRow("c", 5)
+	for c, colour in MapArt.PIN_COLORS do
+		addColour(c, colour)
+	end
+	iconRow, addIcon = choiceRow("i", 6)
+	for i, glyph in MapPinData.ICONS do
+		local button = addIcon(i, Theme.PAPER)
+		if glyph == "cross" then
+			button.Text = "X"
+			button.FontFace = Theme.TITLE_FONT
+			button.TextColor3 = Theme.INK_TEXT
+			button.TextSize = 22
+		else
+			local art = MapArt.image(button, glyph, 26)
+			art.ImageColor3 = Theme.INK_TEXT
+			art.Position = UDim2.fromScale(0.5, 0.5)
+		end
+	end
 
-	local function cardButton(text: string, order: number): TextButton
-		local button = Theme.button(nil :: any, text, 16)
-		button.Size = UDim2.new(1, 0, 0, 40)
-		row(button, order)
-		return button
-	end
-	goButton = cardButton("Teleport", 6)
-	goButton.BackgroundColor3 = Theme.GOLD
+	noteBox = Instance.new("TextBox")
+	noteBox.Name = "Note"
+	noteBox.Size = UDim2.new(1, 0, 0, 34)
+	noteBox.BackgroundColor3 = Theme.PAPER
+	noteBox.FontFace = Theme.BODY_FONT
+	noteBox.PlaceholderText = "Write a note"
+	noteBox.PlaceholderColor3 = Theme.INK_MUTED
+	noteBox.Text = ""
+	noteBox.TextColor3 = Theme.INK_TEXT
+	noteBox.TextSize = 15
+	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
+	noteBox.ClearTextOnFocus = false
+	Theme.corner(noteBox)
+	Theme.stroke(noteBox, Theme.INK_MUTED, 1, 0)
+	row(noteBox, 7)
+	local writing: Card? = nil -- the card may have closed by the time the box lets go
+	noteBox.Focused:Connect(function()
+		writing = cardSpec
+	end)
+	noteBox.FocusLost:Connect(function()
+		local spec = writing
+		writing = nil
+		if not spec or not spec.pin or not spec.onEdit then
+			return
+		end
+		local text = MapPinData.cleanNote(noteBox.Text)
+		if text ~= spec.pin.n then
+			spec.onEdit(nil, nil, text)
+			task.delay(NOTE_WAIT, refreshCard) -- a note the server did not take gives way to the saved one
+		end
+	end)
+
+	goButton = Theme.button(nil :: any, "Fast Travel", 16)
+	goButton.Size = UDim2.new(1, 0, 0, 40)
 	goButton.TextColor3 = Theme.INK
+	row(goButton, 8)
 	goButton.Activated:Connect(function()
 		local spec = cardSpec
-		if spec and spec.onGo then
+		if spec and spec.onGo and not spec.goLocked then
 			spec.onGo()
 		end
 	end)
-	trackButton = cardButton("Track", 7)
+	local foot = Instance.new("Frame")
+	foot.BackgroundTransparency = 1
+	foot.Size = UDim2.new(1, 0, 0, 40)
+	row(foot, 9)
+	trackButton = Theme.button(foot, "Track", 16)
 	trackButton.Activated:Connect(function()
 		local spec = cardSpec
 		if not spec then
@@ -789,13 +1116,15 @@ local function buildCard()
 		if tracking(spec.at) then
 			Minimap.setBeacon(nil, nil)
 		else
-			Minimap.setBeacon(spec.at.X, spec.at.Y)
+			Minimap.setBeacon(spec.at.X, spec.at.Y, lookOf(spec.glyph, spec.pin, spec.title))
 		end
 		refreshCard()
 		layout()
 	end)
-	removeButton = cardButton("Remove pin", 8)
-	removeButton.TextColor3 = Theme.EMBER
+	removeButton = Theme.button(foot, "Remove", 16)
+	removeButton.AnchorPoint = Vector2.new(1, 0)
+	removeButton.Position = UDim2.fromScale(1, 0)
+	removeButton.Size = UDim2.new(0.5, -4, 1, 0)
 	removeButton.Activated:Connect(function()
 		local spec = cardSpec
 		if spec and spec.onRemove then
@@ -804,7 +1133,8 @@ local function buildCard()
 	end)
 end
 
-local function buildExplore()
+-- Sorts the places and waystones into the regions whose share explored the legend shows.
+local function buildRegions()
 	for _, zone in WorldLayout.ZONES do
 		if isRealm(zone) then
 			table.insert(regions, { name = zoneName(zone), zones = {}, stones = {} })
@@ -830,354 +1160,440 @@ local function buildExplore()
 			table.insert(regionFor(stone.at.X, stone.at.Y).stones, stone.id)
 		end
 	end
-
-	local panel = Theme.panel(gui, "Exploration")
-	panel.AnchorPoint = Vector2.new(0, 0.5)
-	panel.Position = UDim2.new(0, 16, 0.5, 0)
-	panel.Size = UDim2.fromOffset(250, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.BackgroundTransparency = 0.12
-	panel.ZIndex = 250
-	Theme.stroke(panel, Theme.GOLD, 1.5, 0.3)
-	local pad = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		local any: any = pad
-		any[side] = UDim.new(0, 12)
-	end
-	pad.Parent = panel
-	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 6)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = panel
-
-	local head = Instance.new("Frame")
-	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, 30)
-	head.Parent = panel
-	local title = Theme.label(head, "Exploration", { size = 20, title = true, color = Theme.PARCHMENT })
-	title.Size = UDim2.fromScale(0.6, 1)
-	overall =
-		Theme.label(head, "0%", { size = 20, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Right })
-	overall.AnchorPoint = Vector2.new(1, 0)
-	overall.Position = UDim2.fromScale(0.82, 0)
-	overall.Size = UDim2.fromScale(0.3, 1)
-	local fold = Instance.new("TextButton")
-	fold.AnchorPoint = Vector2.new(1, 0.5)
-	fold.Position = UDim2.fromScale(1, 0.5)
-	fold.Size = UDim2.fromOffset(30, 30)
-	fold.BackgroundTransparency = 1
-	fold.Text = "–"
-	fold.TextColor3 = Theme.MUTED
-	fold.TextSize = 20
-	fold.Parent = head
-
-	local body: { GuiObject } = {}
-	for i, region in regions do
-		local line = Instance.new("Frame")
-		line.BackgroundTransparency = 1
-		line.Size = UDim2.new(1, 0, 0, 34)
-		line.LayoutOrder = i
-		line.Parent = panel
-		local name = Theme.label(line, region.name, { size = 13, color = Theme.TEXT })
-		name.Size = UDim2.new(0.8, 0, 0, 18)
-		name.TextTruncate = Enum.TextTruncate.AtEnd
-		region.pct =
-			Theme.label(line, "0%", { size = 13, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Right });
-		(region.pct :: TextLabel).AnchorPoint = Vector2.new(1, 0);
-		(region.pct :: TextLabel).Position = UDim2.fromScale(1, 0);
-		(region.pct :: TextLabel).Size = UDim2.new(0.25, 0, 0, 18)
-		local track = Instance.new("Frame")
-		track.Position = UDim2.fromOffset(0, 22)
-		track.Size = UDim2.new(1, 0, 0, 6)
-		track.BackgroundColor3 = Color3.fromRGB(40, 42, 50)
-		track.BorderSizePixel = 0
-		Theme.corner(track, 3)
-		track.Parent = line
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.fromScale(0, 1)
-		fill.BackgroundColor3 = Theme.GOLD
-		fill.BorderSizePixel = 0
-		Theme.corner(fill, 3)
-		fill.Parent = track
-		region.fill = fill
-		table.insert(body, line)
-	end
-	totals = Theme.label(panel, "", { size = 12, color = Theme.MUTED })
-	totals.Size = UDim2.new(1, 0, 0, 16)
-	totals.LayoutOrder = 100
-	table.insert(body, totals)
-	fold.Activated:Connect(function()
-		local show = not totals.Visible
-		for _, object in body do
-			object.Visible = show
-		end
-		fold.Text = if show then "–" else "+"
-	end)
-	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then -- small screens start folded
-		for _, object in body do
-			object.Visible = false
-		end
-		fold.Text = "+"
-	end
 end
 
-local function buildControls()
-	-- Top bar: compass, layer tabs and close.
-	local compass = MapArt.image(gui, "compass", 64)
-	compass.AnchorPoint = Vector2.new(0, 0)
-	compass.Position = UDim2.fromOffset(16, 10)
-	compass.ZIndex = 200
+-- The legend, printed on the paper. Its rows switch their marks on and off; "Explored" turns it to the list of regions.
+local function buildLegend(small: boolean)
+	local rowHeight = if small then 36 else 28
+	local across = 0.5 -- two columns: the paper is short
+	legend = Instance.new("Frame")
+	legend.Name = "Legend"
+	legend.Active = true
+	legend:SetAttribute("Paper", true)
+	legend.AutomaticSize = Enum.AutomaticSize.Y
+	legend.BackgroundColor3 = Theme.PAPER
+	legend.BorderSizePixel = 0
+	legend.ZIndex = 250
+	Theme.stroke(legend, Theme.INK_TEXT, 1.5, 0.15)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 8)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	pad.Parent = legend
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.Wraps = true
+	list.Parent = legend
+	legend.Parent = gui
 
-	local bar = Instance.new("Frame")
-	bar.BackgroundTransparency = 1
-	bar.Size = UDim2.fromScale(1, 0.12)
-	bar.ZIndex = 200
-	bar.Parent = gui
-	local barMin = Instance.new("UISizeConstraint")
-	barMin.MinSize = Vector2.new(0, 56)
-	barMin.Parent = bar
-	local tabRow = Instance.new("Frame")
-	tabRow.BackgroundTransparency = 1
-	tabRow.AnchorPoint = Vector2.new(0.5, 0.5)
-	tabRow.Position = UDim2.fromScale(0.5, 0.5)
-	tabRow.Size = UDim2.fromScale(0.36, 0.8)
-	tabRow.ZIndex = 200
-	tabRow.Parent = bar
-	local tabBounds = Instance.new("UISizeConstraint")
-	tabBounds.MinSize = Vector2.new(240, 44)
-	tabBounds.MaxSize = Vector2.new(340, 56)
-	tabBounds.Parent = tabRow
-	local row = Instance.new("UIListLayout")
-	row.FillDirection = Enum.FillDirection.Horizontal
-	row.Padding = UDim.new(0.04, 0)
-	row.Parent = tabRow
-	for _, name in { OVER, UNDER } do
-		local tab = Theme.button(tabRow, name, 16)
-		tab.Size = UDim2.fromScale(0.48, 1)
-		tab.ZIndex = 200
-		tab.Activated:Connect(function()
-			layer = name
-			openCard(nil)
-			for other, button in tabs do
-				button.BackgroundTransparency = if other == layer then 0.1 else 0.6
-			end
+	local marks: { GuiObject } = {} -- the legend's own rows
+	local shares: { GuiObject } = {} -- the regions
+	local order = 0
+	-- A row of ink text that can be pressed; icon is a MapArt icon.
+	local function row(text: string, icon: string?, group: { GuiObject }?): TextButton
+		order += 1
+		local button = Instance.new("TextButton")
+		button.BackgroundTransparency = 1
+		button.AutoButtonColor = false
+		button.FontFace = Theme.BODY_BOLD_FONT
+		button.LayoutOrder = order
+		button.Size = UDim2.new(if group then across else 1, 0, 0, rowHeight)
+		button.Text = text
+		button.TextColor3 = Theme.INK_TEXT
+		button.TextSize = 16
+		button.TextXAlignment = Enum.TextXAlignment.Left
+		if icon then
+			local art = MapArt.icon(button, icon, 28)
+			art.Name = "Icon"
+			art.Position = UDim2.new(0, -20, 0.5, 0)
+		end
+		if group then
+			local inset = Instance.new("UIPadding")
+			inset.PaddingLeft = UDim.new(0, 38)
+			inset.Parent = button
+		end
+		button.Parent = legend
+		if group then
+			table.insert(group, button)
+		end
+		return button
+	end
+
+	local title = row("Legend")
+	title.FontFace = Theme.TITLE_FONT
+	title.TextSize = 20
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	for _, entry in FILTERS do
+		local key = entry[1]
+		local button = row(entry[2], entry[3], marks)
+		local art: any = button:FindFirstChild("Icon")
+		if not art then
+			art = Instance.new("CanvasGroup") -- fades the whole cross at once
+			art.BackgroundTransparency = 1
+			art.AnchorPoint = Vector2.new(0.5, 0.5)
+			art.Position = UDim2.new(0, -20, 0.5, 0)
+			art.Size = UDim2.fromOffset(28, 28)
+			art.Parent = button
+			local cross = crossPin(MapArt.PIN_COLORS[1], false)
+			cross.Interactable = false
+			cross.Position = UDim2.fromScale(0.5, 0.5)
+			local shrink = Instance.new("UIScale")
+			shrink.Scale = 0.62
+			shrink.Parent = cross
+			cross.Parent = art
+		end
+		button.Activated:Connect(function()
+			filters[key] = not filters[key]
+			local faint = if filters[key] then 0 else 0.6
+			button.TextTransparency = faint
+			art[if art:IsA("CanvasGroup") then "GroupTransparency" else "ImageTransparency"] = faint
+			Sounds.play("UiClick")
 			layout()
 		end)
-		tabs[name] = tab
 	end
-	local close = Theme.button(bar, "Close", 16)
-	close.AnchorPoint = Vector2.new(1, 0.5)
-	close.Position = UDim2.fromScale(0.985, 0.5)
-	close.Size = UDim2.fromScale(0.13, 0.8)
-	close.ZIndex = 200
-	local closeBounds = Instance.new("UISizeConstraint")
-	closeBounds.MinSize = Vector2.new(84, 44)
-	closeBounds.MaxSize = Vector2.new(120, 56)
-	closeBounds.Parent = close
-	closeButton = close
-	close.Activated:Connect(function()
+	row("Unexplored", "blank", marks).Interactable = false
+	underButton = row("Underground", "mine", marks)
+	underButton.Size = UDim2.new(1, 0, 0, rowHeight)
+	underButton.BackgroundColor3 = Theme.PAPER_SHADE
+	underButton.Activated:Connect(function()
+		setLayer(if layer == UNDER then OVER else UNDER)
+		glide = Vector2.zero
+		Sounds.play("UiClick")
+		openCard(nil)
+		layout()
+	end)
+
+	for _, region in regions do
+		order += 1
+		local line = Instance.new("Frame")
+		line.BackgroundTransparency = 1
+		line.LayoutOrder = order
+		line.Size = UDim2.new(across, 0, 0, 22)
+		line.Visible = false
+		line.Parent = legend
+		table.insert(shares, line)
+		local name = Theme.label(line, region.name, { size = 13, color = Theme.INK_TEXT })
+		name.TextStrokeTransparency = 1
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		name.Size = UDim2.new(1, -44, 1, 0)
+		local pct = Theme.label(
+			line,
+			"0%",
+			{ size = 13, bold = true, color = Theme.INK_GOLD, alignX = Enum.TextXAlignment.Right }
+		)
+		pct.TextStrokeTransparency = 1
+		pct.AnchorPoint = Vector2.new(1, 0)
+		pct.Position = UDim2.new(1, if small then -10 else 0, 0, 0)
+		pct.Size = UDim2.new(0, 44, 1, 0)
+		region.pct = pct
+	end
+	local function note(size: number, height: number): TextLabel
+		order += 1
+		local label = Theme.label(legend, "", { size = size, color = Theme.MUTED })
+		label.LayoutOrder = order
+		label.Size = UDim2.new(1, 0, 0, height)
+		label.Visible = false
+		table.insert(shares, label)
+		return label
+	end
+	totals = note(12, 20)
+	note(9, 24).Text = Icons.CREDIT
+
+	local explored = row("")
+	explored.TextColor3 = Theme.INK_GOLD
+	if small then
+		title.LayoutOrder, explored.LayoutOrder = 0, 1 -- one row for both
+		explored.Size = UDim2.new(across, 0, 0, rowHeight)
+	end
+	overall = explored
+	local page = marks
+	local folded = small -- a phone's paper is too small to keep it open
+	local function show()
+		for _, group in { marks, shares } do
+			for _, object in group do
+				object.Visible = group == page and not folded
+			end
+		end
+		explored.Visible = not folded
+		if not small then
+			legend.Position = UDim2.fromOffset(MARGIN + 12, MARGIN + 12)
+			legend.Size = UDim2.fromOffset(300, 0)
+		else
+			legend.Position = UDim2.fromOffset(if folded then 38 else 88, 36) -- opens beside the thumbstick
+			legend.Size = UDim2.fromOffset(if folded then 200 else 360, 0)
+			title.Size = UDim2.new(if folded then 1 else across, 0, 0, rowHeight)
+		end
+	end
+	title.Activated:Connect(function()
+		folded = not folded
+		show()
+	end)
+	explored.Activated:Connect(function()
+		page = if page == marks then shares else marks
+		Sounds.play("UiClick")
+		show()
+	end)
+	show()
+end
+
+-- What else is printed on the sheet: border, folds, compass, scale bar, the line of controls and the seal that closes it.
+local function buildPrint(small: boolean, margin: number, foot: number)
+	local slice = if small then 0.6 else 0.9
+	local border = Instance.new("ImageLabel")
+	border.Name = "Border"
+	border.Size = UDim2.fromScale(1, 1)
+	border.BackgroundTransparency = 1
+	border.Image = MapArt.FRAME
+	border.ScaleType = Enum.ScaleType.Slice
+	border.SliceCenter = Rect.new(96, 96, 416, 416)
+	border.SliceScale = slice
+	border.ZIndex = 150
+	border.Parent = gui
+	for _, side in { Vector2.new(0.5, 0), Vector2.new(0.5, 1), Vector2.new(0, 0.5), Vector2.new(1, 0.5) } do
+		local inset = (Vector2.one - side * 2) * 20 * slice -- on the frame's two ink lines
+		local diamond = Instance.new("Frame")
+		diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+		diamond.Position = UDim2.new(side.X, inset.X, side.Y, inset.Y)
+		diamond.Size = UDim2.fromOffset(9, 9)
+		diamond.Rotation = 45
+		diamond.BackgroundColor3 = Theme.INK_TEXT
+		diamond.BorderSizePixel = 0
+		diamond.Parent = border
+		local level = side.X == 0.5
+		local beads = Instance.new("ImageLabel") -- a line of beads along this side of the map
+		beads.BackgroundTransparency = 1
+		beads.Image = MapArt.BEAD
+		beads.ScaleType = Enum.ScaleType.Tile
+		beads.TileSize = UDim2.fromOffset(BEAD, BEAD)
+		beads.Position = UDim2.new(
+			0,
+			if side.X == 1 then 0 else margin - BEAD,
+			0,
+			if side.Y == 1 then 0 else margin - BEAD
+		) + UDim2.new(
+			if side.X == 1 then 1 else 0,
+			if side.X == 1 then -margin else 0,
+			if side.Y == 1 then 1 else 0,
+			if side.Y == 1 then -foot else 0
+		)
+		beads.Size = if level
+			then UDim2.new(1, -2 * margin + 2 * BEAD, 0, BEAD)
+			else UDim2.new(0, BEAD, 1, -margin - foot + 2 * BEAD)
+		beads.Parent = border
+	end
+	for _, at in { 1 / 3, 2 / 3, 0 } do -- where the sheet was folded: twice across and once along
+		local fold = Instance.new("Frame")
+		fold.Position = if at > 0 then UDim2.fromScale(at, 0) else UDim2.fromScale(0, 0.5)
+		fold.Size = if at > 0 then UDim2.new(0, 14, 1, 0) else UDim2.new(1, 0, 0, 14)
+		fold.BackgroundColor3 = Theme.INK_TEXT
+		fold.BorderSizePixel = 0
+		fold.ZIndex = 140
+		local shade = Instance.new("UIGradient")
+		shade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.84),
+			NumberSequenceKeypoint.new(0.51, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		shade.Rotation = if at > 0 then 0 else 90
+		shade.Parent = fold
+		fold.Parent = gui
+	end
+
+	local sealSize = if small then 62 else 96
+	closeButton = Instance.new("ImageButton")
+	closeButton.Name = "Close"
+	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton.Position = UDim2.new(1, -4, 0, 2)
+	closeButton.Size = UDim2.fromOffset(sealSize, sealSize)
+	closeButton.BackgroundTransparency = 1
+	closeButton.Image = SEAL
+	closeButton.ZIndex = 260
+	closeButton.Parent = gui
+	local stamp = Theme.label(
+		closeButton,
+		"X",
+		{ size = sealSize // 3, title = true, color = Color3.fromRGB(88, 14, 12), alignX = Enum.TextXAlignment.Center }
+	)
+	stamp.Size = UDim2.fromScale(1, 1)
+	stamp.TextStrokeTransparency = 1
+	closeButton.Activated:Connect(function()
 		setOpen(false)
 	end)
 
-	-- Zoom slider on the right: + / - and a track you can tap.
-	local slider = Instance.new("Frame")
-	slider.AnchorPoint = Vector2.new(1, 0.5)
-	slider.Position = UDim2.new(1, -18, 0.5, 0)
-	slider.Size = UDim2.fromOffset(40, 230)
-	slider.BackgroundColor3 = Theme.INK
-	slider.BackgroundTransparency = 0.25
-	slider.ZIndex = 200
-	Theme.corner(slider, 20)
-	Theme.stroke(slider, Theme.GOLD, 1.5, 0.3)
-	slider.Parent = gui
-	local function step(text: string, y: number, factor: number)
-		local button = Instance.new("TextButton")
-		button.AnchorPoint = Vector2.new(0.5, y)
-		button.Position = UDim2.fromScale(0.5, y)
-		button.Size = UDim2.fromOffset(40, 40)
-		button.BackgroundTransparency = 1
-		button.Text = text
-		button.TextColor3 = Theme.GOLD
-		button.TextSize = 24
-		button.FontFace = Theme.TITLE_FONT
-		button.Parent = slider
-		button.Activated:Connect(function()
-			zoomAt(factor, view.AbsoluteSize / 2)
-		end)
-	end
-	step("+", 0, 1.5)
-	step("–", 1, 1 / 1.5)
-	local rail = Instance.new("TextButton")
-	rail.AnchorPoint = Vector2.new(0.5, 0.5)
-	rail.Position = UDim2.fromScale(0.5, 0.5)
-	rail.Size = UDim2.new(0, 24, 1, -92)
-	rail.BackgroundTransparency = 1
-	rail.Text = ""
-	rail.Parent = slider
-	local groove = Instance.new("Frame")
-	groove.AnchorPoint = Vector2.new(0.5, 0)
-	groove.Position = UDim2.fromScale(0.5, 0)
-	groove.Size = UDim2.new(0, 3, 1, 0)
-	groove.BackgroundColor3 = Theme.GOLD
-	groove.BackgroundTransparency = 0.5
-	groove.BorderSizePixel = 0
-	groove.Parent = rail
-	knob = Instance.new("Frame")
-	knob.AnchorPoint = Vector2.new(0.5, 0.5)
-	knob.Size = UDim2.fromOffset(14, 14)
-	knob.Rotation = 45
-	knob.BackgroundColor3 = Theme.PARCHMENT
-	knob.BorderSizePixel = 0
-	knob.ZIndex = 2
-	Theme.stroke(knob, Theme.GOLD, 1.5, 0)
-	knob.Parent = rail
-	local sliding = false
-	local function slideTo(y: number)
-		local t = 1 - math.clamp((y - rail.AbsolutePosition.Y) / rail.AbsoluteSize.Y, 0, 1)
-		zoomTo(minScale * (MAX_SCALE / minScale) ^ t, view.AbsoluteSize / 2)
-	end
-	local function isPress(input: InputObject): boolean
-		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-	end
-	rail.InputBegan:Connect(function(input: InputObject)
-		if isPress(input) then
-			sliding = true
-			slideTo(input.Position.Y)
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input: InputObject)
-		local kind = input.UserInputType
-		if sliding and (kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch) then
-			slideTo(input.Position.Y)
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input: InputObject)
-		if isPress(input) then
-			sliding = false
-		end
-	end)
-	rail.Activated:Connect(function(input: InputObject) -- gamepad select
-		slideTo(input.Position.Y)
-	end)
+	local compass = MapArt.icon(gui, "compass", if small then 52 else 84)
+	compass.Position = UDim2.new(1, if small then -56 else -86, 0, if small then 90 else 146)
+	compass.ZIndex = 200
 
-	-- Scale bar under the slider.
 	local ruler = Instance.new("Frame")
-	ruler.AnchorPoint = Vector2.new(1, 0)
-	ruler.Position = UDim2.new(1, -18, 0.5, 128)
-	ruler.Size = UDim2.fromOffset(150, 30)
-	ruler.BackgroundTransparency = 1
+	ruler.AnchorPoint = Vector2.new(if small then 0.5 else 0, 1)
+	ruler.Position = UDim2.new(if small then 0.5 else 0, if small then 0 else margin + 16, 1, -foot - 12) -- clear of the thumbstick
+	ruler.Size = UDim2.fromOffset(160, 38)
+	ruler.BackgroundColor3 = Theme.PAPER
+	ruler.BorderSizePixel = 0
+	ruler.ZIndex = 200
+	ruler:SetAttribute("Paper", true)
+	Theme.stroke(ruler, Theme.INK_TEXT, 1, 0.3)
 	ruler.Parent = gui
 	scaleLine = Instance.new("Frame")
-	scaleLine.AnchorPoint = Vector2.new(1, 0)
-	scaleLine.Position = UDim2.new(1, 0, 0, 22)
-	scaleLine.BackgroundColor3 = Theme.PARCHMENT
+	scaleLine.Position = UDim2.fromOffset(12, 8)
+	scaleLine.BackgroundColor3 = Theme.PAPER
 	scaleLine.BorderSizePixel = 0
-	Theme.stroke(scaleLine, Theme.INK, 1, 0.3)
+	Theme.stroke(scaleLine, Theme.INK_TEXT, 1.5, 0)
 	scaleLine.Parent = ruler
-	scaleText =
-		Theme.label(ruler, "", { size = 12, bold = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Right })
-	scaleText.Size = UDim2.new(1, 0, 0, 18)
-	scaleText.TextStrokeColor3 = Theme.INK
-	scaleText.TextStrokeTransparency = 0.3
+	for _, x in { 0, 0.5 } do -- dark, light, dark, light
+		local dark = Instance.new("Frame")
+		dark.Position = UDim2.fromScale(x, 0)
+		dark.Size = UDim2.fromScale(0.25, 1)
+		dark.BackgroundColor3 = Theme.INK_TEXT
+		dark.BorderSizePixel = 0
+		dark.Parent = scaleLine
+	end
+	local zero = Theme.label(ruler, "0", { size = 13, title = true, color = Theme.INK_TEXT })
+	zero.Position = UDim2.fromOffset(10, 18)
+	zero.Size = UDim2.fromOffset(20, 16)
+	scaleText = Theme.label(
+		scaleLine,
+		"",
+		{ size = 13, title = true, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Right }
+	)
+	scaleText.AnchorPoint = Vector2.new(1, 0)
+	scaleText.Position = UDim2.new(1, 4, 0, 10)
+	scaleText.Size = UDim2.fromOffset(80, 16)
+	scaleText.TextStrokeTransparency = 1
+	zero.TextStrokeTransparency = 1
 
-	-- Filter bar at the bottom.
-	local filterRow = Instance.new("Frame")
-	filterRow.AnchorPoint = Vector2.new(0.5, 1)
-	filterRow.Position = UDim2.new(0.5, 0, 1, -12)
-	filterRow.Size = UDim2.fromOffset(0, 40)
-	filterRow.AutomaticSize = Enum.AutomaticSize.X
-	filterRow.BackgroundTransparency = 1
-	filterRow.ZIndex = 200
-	filterRow.Parent = gui
-	local filterList = Instance.new("UIListLayout")
-	filterList.FillDirection = Enum.FillDirection.Horizontal
-	filterList.Padding = UDim.new(0, 8)
-	filterList.SortOrder = Enum.SortOrder.LayoutOrder
-	filterList.Parent = filterRow
-	for i, entry in FILTERS do
-		local key, text = entry[1], entry[2]
-		local button = Theme.button(filterRow, text, 14)
-		button.Size = UDim2.fromOffset(104, 40)
-		button.LayoutOrder = i
-		button.BackgroundTransparency = 0.1
+	for i, entry in { { "-", 1 / ZOOM_STEP }, { "+", ZOOM_STEP } } :: { { any } } do
+		local button = Instance.new("TextButton")
+		button.Name = if i == 1 then "ZoomOut" else "ZoomIn"
+		button.AnchorPoint = Vector2.new(0, 1)
+		button.Position = UDim2.new(1, 8 + (i - 1) * 50, 1, 0)
+		button.Size = UDim2.fromOffset(44, 44)
+		button.BackgroundColor3 = Theme.PAPER
+		button.BorderSizePixel = 0
+		button.FontFace = Theme.TITLE_FONT
+		button.Text = entry[1]
+		button.TextColor3 = Theme.INK_TEXT
+		button.TextSize = 28
+		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
 		button.Activated:Connect(function()
-			filters[key] = not filters[key]
-			button.BackgroundTransparency = if filters[key] then 0.1 else 0.65
-			button.TextTransparency = if filters[key] then 0 else 0.45
-			layout()
+			Sounds.play("UiClick")
+			zoomAt(entry[2], view.AbsoluteSize / 2)
 		end)
-		filterButtons[key] = button
+		button.Parent = ruler
 	end
 
-	hint = Theme.label(gui, "", { size = 13, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center })
+	hint = Theme.label(
+		gui,
+		"",
+		{ size = if small then 13 else 16, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center }
+	)
 	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.Position = UDim2.new(0.5, 0, 1, -58)
-	hint.Size = UDim2.new(0.9, 0, 0, 20)
-	hint.TextStrokeColor3 = Theme.INK
-	hint.TextStrokeTransparency = 0.3
+	hint.FontFace = ITALIC
+	hint.Position = UDim2.new(0.46, 0, 1, -24 * slice) -- left of the thumb, above the ink lines
+	hint.Size = UDim2.new(0.8, 0, 0, foot - BEAD - 24 * slice)
+	hint.TextStrokeTransparency = 1
 	hint.ZIndex = 200
 
-	local credit = Theme.label(gui, Icons.CREDIT, { size = 11, color = Theme.PARCHMENT })
-	credit.AnchorPoint = Vector2.new(0, 1)
-	credit.Position = UDim2.new(0, 12, 1, -4)
-	credit.Size = UDim2.new(0.3, 0, 0, 14)
-	credit.TextTransparency = 0.5
-	credit.ZIndex = 200
+	quill = Instance.new("ImageLabel")
+	quill.Name = "Quill"
+	quill.AnchorPoint = Vector2.new(0.04, 0.96) -- the nib
+	quill.Size = UDim2.fromOffset(84, 84)
+	quill.BackgroundTransparency = 1
+	quill.Image = QUILL
+	quill.Visible = false
+	quill.ZIndex = 400
+	quill.Parent = gui
 end
 
 local function build()
-	shade = Theme.screen("WorldMapShade", 29)
-	shade.IgnoreGuiInset = true
-	shade.ScreenInsets = Enum.ScreenInsets.None
-	shade.Enabled = false
-	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = BACK
-	back.BorderSizePixel = 0
-	back.Parent = shade
-	gui = Theme.screen("WorldMap", 30)
-	gui.IgnoreGuiInset = true
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- keep the buttons off notches and Roblox's own buttons
-	gui.Enabled = false
+	paper = HeldPaper.new("WorldMap", function()
+		setOpen(false)
+	end, SHEET)
+	gui = paper.surface
+	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local margin = if small then MARGIN_SMALL else MARGIN
+	local foot = if small then FOOT_SMALL else FOOT
+	local sheet = Instance.new("Frame") -- the paper the map is painted on: a cream margin round it
+	sheet.Name = "Sheet"
+	sheet.Size = UDim2.fromScale(1, 1)
+	sheet.BackgroundColor3 = SHEET
+	sheet.BorderSizePixel = 0
+	sheet.Parent = gui
 	view = Instance.new("Frame")
 	view.Name = "View"
-	view.Size = UDim2.fromScale(1, 1)
-	view.BackgroundColor3 = BACK
+	view.Position = UDim2.fromOffset(margin, margin)
+	view.Size = UDim2.new(1, -2 * margin, 1, -margin - foot)
 	view.BorderSizePixel = 0
 	view.ClipsDescendants = true
 	view.Active = true
-	view.Parent = gui
-	local vignette = Instance.new("UIGradient") -- darker edges, lighter middle
-	vignette.Color = ColorSequence.new(Color3.fromRGB(28, 32, 44), BACK)
-	vignette.Rotation = 90
-	vignette.Parent = view
+	Theme.stroke(view, Theme.INK_TEXT, 2, 0.1)
+	view.Parent = sheet
 	buildWorld()
-	buildControls()
-	buildExplore()
-	buildCard()
+	buildRegions()
+	buildPrint(small, margin, foot)
+	buildLegend(small)
+	buildCard(small)
 end
 
 local function updateHint()
 	local mode = UserInputService.PreferredInput
 	hint.Text = if mode == Enum.PreferredInput.Touch
-		then "Drag to move, pinch to zoom, hold to place a pin, tap an icon for details"
-		elseif mode == Enum.PreferredInput.Gamepad then "Press B to close"
-		else "Drag to move, scroll to zoom, right-click to place a pin, click an icon for details, M to close"
+		then "Drag: move the map      Pinch: zoom      Tap: pin      Drag beside it: look around"
+		elseif
+			mode == Enum.PreferredInput.Gamepad
+		then "Right stick: look around      RB / LB: zoom      B: put it away"
+		else "Drag: move      Scroll: zoom      Click: pin      Right-drag: look around      M: put it away"
+end
+
+-- The quill follows the mouse over the paper, in place of the arrow.
+local function moveQuill()
+	local at: Vector2? = nil
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		at = paper.toCanvas(UserInputService:GetMouseLocation() - GuiService:GetGuiInset())
+	end
+	local size = gui.CanvasSize
+	local over = at ~= nil and at.X >= 0 and at.Y >= 0 and at.X <= size.X and at.Y <= size.Y
+	if quill.Visible ~= over then
+		quill.Visible = over
+		UserInputService.MouseIconEnabled = not over
+	end
+	if at and over then
+		quill.Position = UDim2.fromOffset(at.X, at.Y)
+		quill.Rotation = if dragInput then 8 else 0
+	end
+end
+
+-- One frame of the paper's own movement: it follows the drag, then glides on and settles inside its edge.
+local function slide(dt: number)
+	local limit = limits()
+	if dragInput then
+		glide = glide:Lerp(dragged / math.max(dt, 1e-3), 0.35)
+		dragged = Vector2.zero
+		return
+	end
+	local x, speedX = MapPan.glide(center.X, glide.X, limit.X, dt)
+	local y, speedY = MapPan.glide(center.Y, glide.Y, limit.Y, dt)
+	glide = Vector2.new(speedX, speedY)
+	if x ~= center.X or y ~= center.Y then
+		center = Vector2.new(x, y)
+		layout()
+	end
 end
 
 local function live()
 	local root = rootPart()
 	if root then
 		local under = root.Position.Y < WorldLayout.UNDER_Y / 2
-		arrow.Visible = (layer == UNDER) == under
-		if arrow.Visible then
+		you.Visible = filters.you and (layer == UNDER) == under
+		if you.Visible then
 			local at = toScreen(root.Position.X, root.Position.Z)
-			arrow.Position = UDim2.fromOffset(at.X, at.Y)
+			you.Position = UDim2.fromOffset(at.X, at.Y)
 			local look = root.CFrame.LookVector
-			arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+			pointer.Rotation = math.deg(math.atan2(look.X, -look.Z))
 		end
 	else
-		arrow.Visible = false
+		you.Visible = false
 	end
 	local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the golem model is never read (it can stream out)
 	local at: Vector2? = if typeof(pos) == "Vector3"
@@ -1206,7 +1622,7 @@ local function makeInput()
 	end
 	context.Parent = ReplicatedStorage
 	toggle.Pressed:Connect(function()
-		if player:GetAttribute("IntroDone") then -- not over the title screen or the cinematic
+		if player:GetAttribute("IntroDone") and not noteBox:IsFocused() then -- not over the title screen or the cinematic
 			setOpen(not isOpen)
 		end
 	end)
@@ -1225,9 +1641,30 @@ local function makeInput()
 		binding.KeyCode = code
 		binding.Parent = shut
 	end
+	local function zoomAction(name: string, factor: number, codes: { Enum.KeyCode })
+		local action = Instance.new("InputAction")
+		action.Name = name
+		action.Type = Enum.InputActionType.Bool
+		action.Parent = closeContext
+		for _, code in codes do
+			local binding = Instance.new("InputBinding")
+			binding.KeyCode = code
+			binding.Parent = action
+		end
+		action.Pressed:Connect(function()
+			if noteBox:IsFocused() then
+				return
+			end
+			zoomAt(factor, view.AbsoluteSize / 2)
+		end)
+	end
+	zoomAction("ZoomIn", ZOOM_STEP, { Enum.KeyCode.ButtonR1, Enum.KeyCode.Equals })
+	zoomAction("ZoomOut", 1 / ZOOM_STEP, { Enum.KeyCode.ButtonL1, Enum.KeyCode.Minus })
 	closeContext.Parent = ReplicatedStorage
 	shut.Pressed:Connect(function()
-		if cardSpec then
+		if noteBox:IsFocused() then
+			noteBox:ReleaseFocus()
+		elseif cardSpec then
 			openCard(nil)
 		else
 			setOpen(false)
@@ -1285,6 +1722,57 @@ local function point(input: InputObject): Vector2
 	return Vector2.new(input.Position.X, input.Position.Y)
 end
 
+-- Whether a mark on the map is under this canvas point (its own button handles the press).
+local function onMark(at: Vector2): boolean
+	for _, list in { items, pinItems } do
+		for _, item in list do
+			local frame = item.frame
+			local from = at - frame.AbsolutePosition
+			if
+				frame:IsA("GuiButton")
+				and frame.Visible
+				and from.X >= 0
+				and from.Y >= 0
+				and from.X <= frame.AbsoluteSize.X
+				and from.Y <= frame.AbsoluteSize.Y
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function drag(input: InputObject)
+	local was = dragAt
+	dragAt = point(input)
+	if not was and input.UserInputType == Enum.UserInputType.Touch and HeldPaper.onControls(point(input)) then
+		dragInput = nil -- a thumb walking or jumping, not one on the paper
+		return
+	end
+	local from = if was then paper.toCanvas(was) else nil
+	local to = paper.toCanvas(point(input))
+	if not from or not to then
+		return
+	end
+	local moved = to - from
+	pressMoved += moved.Magnitude
+	rustleMoved += moved.Magnitude
+	if pressMoved < TAP_MOVE then
+		return
+	end
+	if rustleMoved > RUSTLE_AFTER and os.clock() - rustleAt > RUSTLE_EVERY then
+		rustleMoved, rustleAt = 0, os.clock()
+		Sounds.play("PaperRustle", nil, 0.5)
+	end
+	local limit, slack = limits(), SLACK / scale
+	local by = moved / -scale
+	local next = Vector2.new(MapPan.drag(center.X, by.X, limit.X, slack), MapPan.drag(center.Y, by.Y, limit.Y, slack))
+	dragged += next - center
+	center = next
+	layout()
+end
+
 function WorldMap.start()
 	Minimap.openMap = WorldMap.toggle
 	build()
@@ -1293,73 +1781,76 @@ function WorldMap.start()
 	updateHint()
 	rebuildPins()
 
+	local tapAt: Vector2? = nil -- canvas point a click would pin
 	view.InputBegan:Connect(function(input)
 		local kind = input.UserInputType
-		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
-			dragging = true
+		if dragInput or not (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) then
+			return
 		end
-		if kind == Enum.UserInputType.MouseButton2 then
-			newPin(toWorld(point(input)))
-		elseif kind == Enum.UserInputType.Touch then
-			press += 1
-			local mine = press
-			pressAt = point(input)
-			pressMoved = false
-			task.delay(LONG_PRESS, function()
-				if press == mine and not pressMoved and isOpen then
-					dragging = false
-					newPin(toWorld(pressAt))
-				end
-			end)
-		end
+		dragInput, dragAt = input, nil
+		glide, dragged, zoomTarget = Vector2.zero, Vector2.zero, nil
+		pressTime, pressMoved, rustleMoved = os.clock(), 0, 0
+		tapAt = if onMark(point(input)) then nil else point(input)
 	end)
 	view.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			zoomAt(if input.Position.Z > 0 then 1.25 else 0.8, point(input) - view.AbsolutePosition)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
-		local kind = input.UserInputType
-		if kind == Enum.UserInputType.Touch and (point(input) - pressAt).Magnitude > 12 then
-			pressMoved = true
-		end
-		if dragging and (kind == Enum.UserInputType.MouseMovement or kind == Enum.UserInputType.Touch) then
-			center -= Vector2.new(input.Delta.X, input.Delta.Y) / scale
-			layout()
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		local held = dragInput
+		if held and (input == held or input.UserInputType == Enum.UserInputType.MouseMovement) then
+			drag(input)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		local kind = input.UserInputType
-		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
-			dragging = false
-			press += 1
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		local held = dragInput
+		if not held or (input ~= held and input.UserInputType ~= Enum.UserInputType.MouseButton1) then
+			return
+		end
+		dragInput = nil
+		local onPaper = held.UserInputType ~= Enum.UserInputType.Touch or not HeldPaper.onControls(point(input))
+		if tapAt and onPaper and pressMoved < TAP_MOVE and os.clock() - pressTime < TAP_TIME then
+			if cardSpec then
+				openCard(nil)
+			else
+				newPin(toWorld(tapAt))
+			end
 		end
 	end)
 	UserInputService.TouchPinch:Connect(function(_, pinch, _, state)
 		if not isOpen then
 			return
 		end
-		press += 1
+		tapAt = nil
 		if state == Enum.UserInputState.Begin then
 			pinchStart = scale
 		else
-			dragging = false
+			dragInput = nil
 			zoomTo(pinchStart * pinch, view.AbsoluteSize / 2)
 		end
 	end)
 	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
-	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(paint)
+	player:GetAttributeChangedSignal("ZonesDiscovered"):Connect(function()
+		paint()
+		layout() -- turns a "?" into its icon and brings up the name while the map is open
+	end)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(paint)
 	player:GetAttributeChangedSignal("MapPins"):Connect(rebuildPins)
 	player:GetAttributeChangedSignal("MapFog"):Connect(function()
-		if isOpen then
-			paint()
+		-- An empty shownFog means the save has only now loaded: this is what the player already knows.
+		if isOpen or shownFog == "" then
+			showFog(0)
+			layout() -- brings up any "?" the new ground reaches
 		end
 	end)
+	showFog(0)
 	RunService.RenderStepped:Connect(function(dt: number)
 		if isOpen then
 			stepZoom(dt)
+			slide(dt)
+			moveQuill()
 			live()
 			if scale == 0 or scale ~= scale then
 				layout()

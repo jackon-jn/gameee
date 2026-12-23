@@ -1,5 +1,5 @@
 --!nocheck
--- Dumps a 512x512 grid of the overworld from WorldHeight (pure model) for tools/map/render_worldmap.py.
+-- Dumps a 1024x1024 grid of the overworld from WorldHeight (pure model) for tools/map/render_worldmap.py.
 -- Run from the repo root: lune run tools/map/dump_heights. Output: art/renders/world_grid.txt
 -- Row r is z = -HALF + (r + 0.5) * step (north up), column c is x likewise. Per cell: h liqKind surf liqLevel.
 local fs = require("@lune/fs")
@@ -39,12 +39,17 @@ env = {
 	Color3 = roblox.Color3,
 	CFrame = roblox.CFrame,
 	math = math,
+	workspace = {
+		FindFirstChild = function(): any
+			return nil
+		end,
+	},
 }
 local Kit = { shared = shared }
 local H = luau.load(fs.readFile("tools/world/MapBuilder/WorldHeight.luau"), { debugName = "WorldHeight", environment = env })()(Kit)
 local W = shared("WorldLayout")
 
-local N = 512
+local N = 1024
 local half = W.HALF
 local step = 2 * half / N
 local rows = { `{N} {half}` }

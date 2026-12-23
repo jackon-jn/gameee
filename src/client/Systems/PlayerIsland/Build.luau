@@ -60,6 +60,16 @@ local function setActive(on: boolean)
 	active = on
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
+	-- the build bar covers the bottom-centre stack: hide the hotbar and the vitals while it is open
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local hotbar = playerGui and playerGui:FindFirstChild("Hotbar")
+	if hotbar and hotbar:IsA("ScreenGui") then
+		hotbar.Enabled = not on
+	end
+	local vitals = playerGui and playerGui:FindFirstChild("CombatHud") and playerGui.CombatHud:FindFirstChild("Vitals")
+	if vitals and vitals:IsA("GuiObject") then
+		vitals.Visible = not on
+	end
 	if not on then
 		clearGhost()
 	end
@@ -208,7 +218,7 @@ end
 function Build.say(ok: boolean, text: string)
 	if status then
 		status.Text = text
-		status.TextColor3 = if ok then Theme.GOLD else Theme.EMBER
+		status.TextColor3 = if ok then Theme.ink(Theme.GOLD) else Theme.WAX
 	end
 end
 

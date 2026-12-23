@@ -175,7 +175,7 @@ function AltarPanel.start()
 		local open = current
 		if open and type(text) == "string" then
 			open.message.Text = text
-			open.message.TextColor3 = if ok == true then Theme.GOLD else Theme.EMBER
+			open.message.TextColor3 = if ok == true then Theme.ink(Theme.GOLD) else Theme.WAX
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)

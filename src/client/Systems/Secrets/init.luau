@@ -5,14 +5,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Banners = require(script.Parent.Banners)
 local Theme = require(script.Parent.Parent.Theme)
 
 local NEEDED = 7
-local GOLDEN_FROM = 17
-local GOLDEN_TO = 18
+local GOLDEN_FROM = LightingPresetConfig.GOLDEN_FROM -- GoldenHour runes wake with the golden light
+local GOLDEN_TO = 18 -- and stay awake until the sun is nearly down
 local GLOW_CHECK = 0.25 -- seconds between clock checks
 local DOOR_TRANSPARENCY = 0.85
 local DOOR_FADE = 1.5

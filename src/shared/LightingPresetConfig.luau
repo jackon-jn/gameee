@@ -1,35 +1,35 @@
 --!strict
--- The golden-afternoon lighting look (pure data) that Ambience blends in between 15.5 and 17.5.
+-- The golden-afternoon lighting look (pure data) that Ambience blends in for the golden afternoon.
 local LightingPresetConfig = {}
 
-LightingPresetConfig.HERO_CLOCK = 16.8 -- ClockTime of the full golden look (the spawn vista)
+LightingPresetConfig.HERO_CLOCK = 16.5 -- the middle of the golden hour: the sun stands about 22 degrees over the west road
+LightingPresetConfig.GOLDEN_FROM = 16.2 -- the full golden look holds between these two ClockTimes
+LightingPresetConfig.GOLDEN_TO = 17.2
 
--- Meadow Overcast (docs/art-direction-research.md, reference look): a warm low sun rim-lights everything against
--- teal-slate shade under a warm overcast; teal-grey mist near the ground fades to a deep teal horizon, so distant
--- ruins sink into it, while the 1,000-stud landmarks still read from spawn as dark silhouettes.
+-- Meadow Gold (owner's sword-surf reference, 2026-12-21, "Mix" rule): a warm low sun over honey-cream haze that
+-- fades to a peach horizon, beige shade with a breath of lilac, and big lit cream cumulus over a blue sky. The hub and the
+-- open land use it; lairs, far landmarks and the night keep their own dark moods (Ambience/Moods, Kingdoms).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		-- teal-grey aerial mist (2026-12-20): far ridges fade in layers and the landmarks stand as dark silhouettes
-		density = 0.28,
-		color = Color3.fromRGB(138, 146, 136),
-		decay = Color3.fromRGB(58, 92, 102), -- teal valley horizon
-		glare = 0.5,
-		haze = 2.25,
+		density = 0.22,
+		color = Color3.fromRGB(242, 206, 160), -- honey-cream haze near the ground
+		decay = Color3.fromRGB(240, 196, 160), -- pale peach horizon: far hills fade to cream, not terracotta
+		glare = 0.9,
+		haze = 1.2,
 	},
 	lighting = {
-		brightness = 2.6,
-		exposure = 0.05,
-		ambient = Color3.fromRGB(54, 64, 68), -- dark teal-slate shade
-		outdoor = Color3.fromRGB(88, 100, 104), -- teal-grey sky fill, so the sun alone carries the warmth
+		brightness = 2.8,
+		exposure = 0.1,
+		ambient = Color3.fromRGB(122, 106, 112), -- beige to lilac shade: soft and open, never black or muddy
+		outdoor = Color3.fromRGB(176, 152, 146),
 	},
 	grade = {
-		contrast = 0.16,
-		saturation = 0,
-		tint = Color3.fromRGB(250, 230, 186),
+		contrast = 0.1,
+		saturation = 0.28, -- on top of VisualDirection.GRADE_SATURATION (-0.12): 0.16 on screen, lush, not neon
+		tint = Color3.fromRGB(255, 240, 216),
 	},
-	sunRays = { intensity = 0.28 },
-	-- heavy warm-grey overcast, near-closed so the blue skybox stays hidden
-	sky = { cover = 0.85, cloudDensity = 0.75, cloudColor = Color3.fromRGB(200, 186, 150), motes = 22 },
+	sunRays = { intensity = 0.2 },
+	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
+	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
 }
-
 return LightingPresetConfig

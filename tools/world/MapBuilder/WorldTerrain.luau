@@ -13,20 +13,29 @@ local CH = 256 -- chunk edge, studs
 local NODE = 8 -- height is sampled every NODE studs and interpolated between (two voxel columns per node cell)
 local NN = CH // NODE + 1
 local COLS = CH // RES
-local DEPTH = 20 -- rock under the surface; empty below
+local DEPTH = 20 -- rock under the surface; empty below (deeper on a slope, so neighbouring columns overlap)
 local DEEP = 8 -- cells deeper than this under the surface turn to rock (cliff faces)
 local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in aev_terrain)
 local STALE = 800 -- a rewrite can lower the ground: this much above the chunk's new top is cleared to air
 local HUB_Y0, HUB_Y1 = -64, 320 -- the hub's terrain lies between these (measured -32..232 on 2026-12-16)
+-- Shorelines terrain keeps a cell's solid and its water apart: Water written through WriteVoxels over old ground left
+-- the ground in place (a sand strip across the west sea after a rebuild, seen in Studio), so the channels are written
+local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
 -- Realm palettes: flat ground, a second patch material, slopes, and cliffs.
+-- Roblox's animated grass grows only on Grass (docs: parts/terrain), so the meadows and Sylvana grow Grass on their
+-- flats and on slopes up to GRASS_SLOPE (45 degrees), keeping LeafyGrass only in noise patches and Ground in dirt
+-- patches and on steeper banks. WorldGrass repaints an existing terrain with the same rule.
 local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enum.Material, cliff: Enum.Material } } = {
 	meadows = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	solarian = { flat = M.Limestone, patch = M.Sandstone, slope = M.Sandstone, cliff = M.Limestone },
-	sylvana = { flat = M.LeafyGrass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
+	sylvana = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	noctis = { flat = M.Mud, patch = M.Slate, slope = M.Slate, cliff = M.Slate },
 	draconic = { flat = M.Basalt, patch = M.Asphalt, slope = M.Basalt, cliff = M.Basalt },
 }
+local GRASSY = { [REALM.meadows] = true, [REALM.sylvana] = true }
+local GRASS_SLOPE = 1 -- rise over run (45 degrees): grassy realms grow Grass on slopes up to this
+local LEAFY_PATCH = { [REALM.meadows] = -0.35, [REALM.sylvana] = -0.25 } -- patch noise below this stays LeafyGrass
 
 return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, colA: number?, colB: number?): string
 	local H = require(script.Parent.WorldHeight)(Kit)
@@ -187,28 +196,30 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 			end
 			local ny = (yMax - yMin) // RES
 			local region = Region3.new(Vector3.new(x0, yMin, z0), Vector3.new(x0 + CH, yMax, z0 + CH))
-			local oldM, oldO
+			local old
 			if touchesHub then
-				oldM, oldO = terrain:ReadVoxels(region, RES)
+				old = terrain:ReadVoxelChannels(region, RES, CHANNELS)
 			end
-			local mats, occs = {}, {}
+			local mats, occs, liqs = {}, {}, {}
 			for i = 1, COLS do
-				local mi, oi = {}, {}
+				local mi, oi, li = {}, {}, {}
 				for j = 1, ny do
-					mi[j], oi[j] = {}, {}
+					mi[j], oi[j], li[j] = {}, {}, {}
 				end
-				mats[i], occs[i] = mi, oi
+				mats[i], occs[i], liqs[i] = mi, oi, li
 			end
 			for ci = 0, COLS - 1 do
 				local na = ci // 2
 				local fx = (ci % 2) * 0.5 + 0.25
 				local nearA = na + (if fx >= 0.5 then 1 else 0)
-				local mi, oi = mats[ci + 1], occs[ci + 1]
+				local mi, oi, li = mats[ci + 1], occs[ci + 1], liqs[ci + 1]
 				for cj = 0, COLS - 1 do
 					local x, z = x0 + ci * RES + 2, z0 + cj * RES + 2
-					if touchesHub and math.abs(x) < HUB and math.abs(z) < HUB then
+					if old and math.abs(x) < HUB and math.abs(z) < HUB then
 						for j = 1, ny do
-							mi[j][cj + 1], oi[j][cj + 1] = oldM[ci + 1][j][cj + 1], oldO[ci + 1][j][cj + 1]
+							mi[j][cj + 1] = old.SolidMaterial[ci + 1][j][cj + 1]
+							oi[j][cj + 1] = old.SolidOccupancy[ci + 1][j][cj + 1]
+							li[j][cj + 1] = old.LiquidOccupancy[ci + 1][j][cj + 1]
 						end
 						continue
 					end
@@ -248,7 +259,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					elseif h > 420 and slope < 0.9 then
 						top = M.Snow
 					elseif slope > 0.7 then
-						top = pal.slope
+						top = if GRASSY[pal] and slope <= GRASS_SLOPE and h <= 420 then M.Grass else pal.slope
 					else
 						top = pal.flat
 						for _, p in plazas do
@@ -261,16 +272,18 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 								top = M.CrackedLava
 							elseif patch > 0.3 then
 								top = pal.patch
-							elseif pal == REALM.meadows and (surf == H.S_FOREST or patch < -0.35) then
+							elseif GRASSY[pal] and patch < LEAFY_PATCH[pal] then
 								top = M.LeafyGrass
 							end
 						end
 					end
+					-- reach below the next column's top: a fixed depth left open slits between steep cliff columns
+					local depth = math.max(DEPTH, slope * RES + 8)
 					for j = 1, ny do
 						local yb = yMin + (j - 1) * RES
 						local mat, occ = top, 1
 						local below = h - (yb + RES)
-						if below > DEPTH then
+						if below > depth then
 							mat, occ = M.Air, 0
 						else
 							occ = math.clamp((h - LIFT - yb) / RES, 0, 1)
@@ -284,11 +297,19 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 						elseif occ <= 0 then
 							mat = M.Air
 						end
-						mi[j][cj + 1], oi[j][cj + 1] = mat, occ
+						if mat == M.Water then
+							mi[j][cj + 1], oi[j][cj + 1], li[j][cj + 1] = M.Air, 0, occ
+						else
+							mi[j][cj + 1], oi[j][cj + 1], li[j][cj + 1] = mat, occ, 0
+						end
 					end
 				end
 			end
-			terrain:WriteVoxels(region, RES, mats, occs)
+			terrain:WriteVoxelChannels(
+				region,
+				RES,
+				{ SolidMaterial = mats, SolidOccupancy = occs, LiquidOccupancy = liqs }
+			)
 			for _, r in outsideHub(x0, z0, x0 + CH, z0 + CH) do
 				terrain:FillBlock(
 					CFrame.new((r[1] + r[3]) / 2, yMax + STALE / 2, (r[2] + r[4]) / 2),

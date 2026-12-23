@@ -1,6 +1,6 @@
 --!strict
 -- Bloodline reveal card (name in the bloodline's colour) after a shrine reroll, and the notice when gold is short.
--- The first roll is shown by the title screen (Intro/Title.luau), so the card waits for IntroDone.
+-- Rolls in the tome menu are shown there (Intro/HeroSpread.luau), so the card waits for IntroDone.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -51,14 +51,14 @@ local function reveal(id: string, isNew: boolean)
 	local name = Theme.label(
 		card,
 		line.name,
-		{ size = 48, title = true, color = line.color, alignX = Enum.TextXAlignment.Center }
+		{ size = 48, title = true, color = line.color:Lerp(Theme.INK_TEXT, 0.45), alignX = Enum.TextXAlignment.Center }
 	)
 	name.Position = UDim2.fromScale(0.05, 0.24)
 	name.Size = UDim2.fromScale(0.9, 0.36)
 	local lore = Theme.label(card, line.lore, { size = 15, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
 	lore.Position = UDim2.fromScale(0.08, 0.62)
 	lore.Size = UDim2.fromScale(0.84, 0.3)
-	TweenService:Create(card, TweenInfo.new(0.5), { BackgroundTransparency = Theme.INK_ALPHA }):Play()
+	TweenService:Create(card, TweenInfo.new(0.5), { BackgroundTransparency = Theme.PAPER_ALPHA }):Play()
 	Sounds.play("Reveal", nil, 0.6)
 	task.delay(SHOW_SECONDS, function()
 		if ticket == mine and screen.Parent then
@@ -74,10 +74,14 @@ function Bloodline.start()
 			reveal(id, isNew == true)
 		end
 	end)
-	Net.onClient("Bloodline.Refused", function(cost: any)
-		if type(cost) == "number" then
-			Banners.toast("Bloodline", `Not enough gold. A reroll costs {cost} gold.`, Theme.MUTED)
+	Net.onClient("Bloodline.Refused", function(why: any)
+		if not Players.LocalPlayer:GetAttribute("IntroDone") then
+			return -- the tome menu shows its own note
 		end
+		local text = if why == "locked"
+			then "Your bloodline is locked. Unlock it in the tome menu when you next join."
+			else `Not enough gold. A reroll costs {Bloodlines.REROLL_COST} gold.`
+		Banners.toast("Bloodline", text, Theme.MUTED)
 	end)
 end
 

@@ -1,10 +1,12 @@
 --!strict
--- The big bell: a server prompt with a server-wide and per-player cooldown, announced to everyone (docs/MVP-SPEC.md, Playground).
+-- The big bell (a server prompt with a server-wide and per-player cooldown, announced to everyone) and the cosmetic
+-- swing-vine attribute OnVine (docs/MVP-SPEC.md, Playground).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local VineConfig = require(ReplicatedStorage.Shared.VineConfig)
 
 local RING_COOLDOWN = 8 -- seconds, for the whole server and for each player
 local PROMPT_DISTANCE = 10
@@ -58,10 +60,47 @@ local function decorate(bell: Instance)
 	end)
 end
 
+-- "Playground.Vine": the Anchor just caught, or nil on letting go. Only mirrors the cosmetic character attribute OnVine.
+local function onVine(player: Player, vine: Instance?)
+	local character = player.Character
+	if not character then
+		return
+	end
+	if vine == nil then
+		character:SetAttribute("OnVine", nil)
+		return
+	end
+	local id = vine:GetAttribute("VineId")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if
+		not vine:IsA("BasePart")
+		or not vine:IsDescendantOf(workspace)
+		or not CollectionService:HasTag(vine, "SwingVine")
+		or type(id) ~= "string"
+		or not root
+		or not root:IsA("BasePart")
+		or not humanoid
+		or humanoid.Health <= 0
+	then
+		return
+	end
+	local reach = VineConfig.clampLength(vine:GetAttribute("Length")) + VineConfig.HANG + VineConfig.SERVER_SLACK
+	if (root.Position - vine.Position).Magnitude <= reach then
+		character:SetAttribute("OnVine", id)
+	end
+end
+
 local Playground = {}
 
 function Playground.start()
 	Net.declare("Playground.Bell")
+	Net.on("Playground.Vine", {
+		perSecond = 4,
+		check = function(_, vine)
+			return vine == nil or typeof(vine) == "Instance"
+		end,
+	}, onVine)
 	Players.PlayerRemoving:Connect(function(player)
 		lastRingBy[player] = nil
 	end)

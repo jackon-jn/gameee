@@ -1,0 +1,131 @@
+--!strict
+-- Use a potion or food from the hotbar (docs/MVP-SPEC.md "Consumables"). The client names an item; the server checks
+-- the character, the cooldown and ownership, spends one item, then applies the effect from Shared.Consumables.
+-- A speed buff is the Humanoid attribute `SpeedBuff` (read by the client Movement system).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Inventory = require(script.Parent.Inventory)
+
+local readyAt: { [Player]: number } = {} -- os.clock() when the next item may be used
+local healToken: { [Player]: number } = {}
+local speedToken: { [Player]: number } = {}
+local luckToken: { [Player]: number } = {}
+
+local function bump(tokens: { [Player]: number }, player: Player): number
+	local n = (tokens[player] or 0) + 1
+	tokens[player] = n
+	return n
+end
+
+local function healOverTime(player: Player, hum: Humanoid, total: number, seconds: number)
+	local token = bump(healToken, player)
+	local character = player.Character
+	local ticks = math.max(1, math.floor(seconds))
+	task.spawn(function()
+		for _ = 1, ticks do
+			task.wait(1)
+			if healToken[player] ~= token or player.Character ~= character or hum.Health <= 0 then
+				return
+			end
+			hum.Health = math.min(hum.MaxHealth, hum.Health + total / ticks)
+		end
+	end)
+end
+
+local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: number)
+	local token = bump(speedToken, player)
+	hum:SetAttribute("SpeedBuff", mult)
+	task.delay(seconds, function()
+		if speedToken[player] == token then
+			hum:SetAttribute("SpeedBuff", nil)
+		end
+	end)
+end
+
+-- On the Player, not the Humanoid: a long meal outlives a respawn. The server's Fishing system reads it.
+local function luckBuff(player: Player, luck: number, seconds: number)
+	local token = bump(luckToken, player)
+	player:SetAttribute("FishingLuck", luck)
+	task.delay(seconds, function()
+		if luckToken[player] == token then
+			player:SetAttribute("FishingLuck", nil)
+		end
+	end)
+end
+
+local System = {}
+
+function System.start()
+	Net.declare("Consumables.Used")
+	Net.on("Consumables.Use", {
+		perSecond = 4,
+		check = function(_, itemId)
+			return type(itemId) == "string" and Consumables.EFFECTS[itemId] ~= nil
+		end,
+	}, function(player: Player, itemId: string)
+		local effect = Consumables.EFFECTS[itemId]
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not effect or not hum or hum.Health <= 0 then
+			return
+		end
+		if os.clock() < (readyAt[player] or 0) then
+			return
+		end
+		if effect.seconds == nil and hum.Health >= hum.MaxHealth then
+			return -- heal-only item at full health: nothing spent
+		end
+		if not Inventory.remove(player, itemId, 1) then
+			return
+		end
+		local cooldown = Consumables.COOLDOWN
+			* (if Limbs.read(player.Character, "LeftArm") == "Broken" then Limbs.ARM_COOLDOWN else 1)
+		readyAt[player] = os.clock() + cooldown
+
+		local heal = effect.heal
+		if heal then
+			local over = effect.healOver
+			if over then
+				healOverTime(player, hum, heal, over)
+			else
+				hum.Health = math.min(hum.MaxHealth, hum.Health + heal)
+			end
+		end
+		if effect.speed and effect.seconds then
+			speedBuff(player, hum, effect.speed, effect.seconds)
+		end
+		if effect.luck and effect.seconds then
+			luckBuff(player, effect.luck, effect.seconds)
+		end
+		Net.fire("Consumables.Used", player, itemId, cooldown)
+	end)
+
+	-- Studio only: setting the workspace attribute DebugConsumables to true tops every player up to 3 of each (playtests).
+	if RunService:IsStudio() then
+		workspace:GetAttributeChangedSignal("DebugConsumables"):Connect(function()
+			if workspace:GetAttribute("DebugConsumables") == true then
+				for _, player in Players:GetPlayers() do
+					for _, id in Consumables.ORDER do
+						local short = 3 - Inventory.count(player, id)
+						if short > 0 then
+							Inventory.add(player, id, short)
+						end
+					end
+				end
+			end
+		end)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		readyAt[player] = nil
+		healToken[player] = nil
+		speedToken[player] = nil
+		luckToken[player] = nil
+	end)
+end
+
+return System

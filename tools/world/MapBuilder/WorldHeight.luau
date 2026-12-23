@@ -73,6 +73,9 @@ end
 return function(Kit: any): any
 	local W = Kit.shared("WorldLayout")
 	local HL = Kit.shared("HubLayout")
+	local Vale = Kit.shared("GoldenValeConfig")
+	local map = workspace:FindFirstChild("Map")
+	local valeFlat = map ~= nil and map:GetAttribute("ValeFlat") == true -- set by GoldenVale "flat"
 	local Frontier = Kit.shared("Frontier")
 	local H: any = { WATER = 1, LAVA = 2 }
 	-- surface kinds
@@ -183,29 +186,59 @@ return function(Kit: any): any
 		return k
 	end
 
-	-- How far the land past the seals has fallen into the sea (0..1) and the sea floor there. South (+Z) and east
-	-- (+X) are sea cliffs whose line wanders COAST_CLIFF_VAR studs, with a beach at their foot and shoals beyond; the
-	-- south-west corner and the north-east keep their mountains, and north and west fall only at the rim.
+	-- How much of a beach the shore past the seals is (0 = a sea cliff, 1 = a beach): the west shore from Noctis south
+	-- and the south shore's west end (Harbour) are beaches, where the seal mountains do not rise and the land eases
+	-- down to the sand; every other shore (Draconic, Solarian, the east, the south cliffs) is a sea cliff (#53).
+	-- A beach shore eases down from BEACH_IN inside PLAY_HALF, a gentle slope; within RIVER_CLEAR of a river only from
+	-- BEACH_IN_RIVER, so its levels (from baseRaw at its points) keep natural ground: eased, Mossrun ran uphill.
+	local BEACH_IN, BEACH_IN_RIVER, RIVER_CLEAR = 250, 100, 220
+	local beachRivers: { Poly } = {}
+	for _, river in W.RIVERS do
+		table.insert(beachRivers, prep(river.points, false))
+	end
+	local function beachIn(x: number, z: number): number
+		local d = math.huge
+		for _, poly in beachRivers do
+			d = math.min(d, (nearPoly(poly, x, z, RIVER_CLEAR)))
+		end
+		return lerp(BEACH_IN_RIVER, BEACH_IN, smooth(RIVER_CLEAR * 0.4, RIVER_CLEAR, d))
+	end
+	-- how far a beach's line lies out past its straight course (0..70): a straight line read as a ruler (seen in Studio)
+	local function beachWobble(x: number, z: number): number
+		return 70 * math.clamp(fbm(x / 450 + 0.7, z / 450 + 0.3, 91.7) * 0.5 + 0.5, 0, 1)
+	end
+	local function beachAt(x: number, z: number): number
+		local west = smooth(-200, 200, -x - math.abs(z)) * smooth(-1900, -1300, z)
+		local south = smooth(-200, 200, z - math.abs(x)) * (1 - smooth(-3400, -2600, x))
+		return math.min(1, west + south)
+	end
+
+	-- How far the land past the seals has fallen into the sea (0..1) and the sea floor there. Every side falls into the
+	-- sea just past PLAY_HALF: a sea cliff whose line wanders COAST_CLIFF_VAR studs, with a beach at its foot and shoals
+	-- beyond, or on a beach shore (beachAt) a strip of sand at the waterline.
 	local function coast(x: number, z: number): (number, number)
 		local best, floorY = 0, 0
+		local b = beachAt(x, z)
 		for side = 1, 4 do
 			local s = if side == 1 then z elseif side == 2 then x elseif side == 3 then -z else -x
 			if s > W.PLAY_HALF then
 				local along = if side == 1 or side == 3 then x else z
-				local w = if side == 1 then smooth(-3400, -2600, x) elseif side == 2 then smooth(-2400, -1600, z) else 0
 				local n = math.clamp(fbm(along / 500 + side * 0.37, 0.53, 71.3) * 0.5 + 0.5, 0, 1)
-				local start = lerp(W.HALF - 220, W.PLAY_HALF + W.COAST_CLIFF_MIN + W.COAST_CLIFF_VAR * n, w)
-				local foot = start + lerp(80, 40 + 100 * n, w)
+				local beachStart = W.PLAY_HALF + 40 + (if b > 0 then beachWobble(x, z) else 0)
+				local start = lerp(W.PLAY_HALF + W.COAST_CLIFF_MIN + W.COAST_CLIFF_VAR * n, beachStart, b)
+				local foot = start + lerp(40 + 100 * n, 100, b)
 				local d = smooth(start, foot, s)
 				if d > best then
 					best = d
-					-- the floor rises to a shallow reef at HALF, so the terrain water has no deep side wall where the
-					-- client ocean (Seascape) takes over
-					floorY = lerp(
-						W.SEA_Y + 3 - 50 * smooth(foot, foot + 260, s),
-						W.SEA_Y - 1.5,
-						smooth(W.HALF - 200, W.HALF - 40, s)
-					)
+					-- the floor sinks to a reef 24 studs down at HALF, where WorldSea "apron" carries the water on under
+					-- the client ocean (Seascape): a shallower reef read as a dark line across the far horizon (seen in
+					-- Studio); not on the south side, where the Southern Sea (SeaLayout, WorldSea) carries on past HALF
+					-- a cliff's foot is a strip of sand just above the water; a beach runs on under it, so the waterline
+					-- sits about 100 studs past PLAY_HALF (a higher floor left 230 studs of flat sand, seen in Studio)
+					floorY = W.SEA_Y + lerp(3, -2, b) - 50 * smooth(foot, foot + 260, s)
+					if side ~= 1 then
+						floorY = lerp(floorY, W.SEA_Y - 24, smooth(W.HALF - 200, W.HALF - 40, s))
+					end
 				end
 			end
 		end
@@ -241,11 +274,16 @@ return function(Kit: any): any
 				end
 			end
 		end
-		local seal = smooth(W.PLAY_HALF - 250, W.HALF - 100, sq) -- the mountains past the lore barrier
+		local beach = if sq > W.PLAY_HALF - 250 then beachAt(x, z) else 0
+		local seal = smooth(W.PLAY_HALF - 250, W.HALF - 100, sq) * (1 - beach) -- the mountains past the lore barrier
 		if seal > 0 then
 			h = h * (1 - 0.4 * seal) + seal * (260 + 200 * (fbm(x / 650 + 0.2, z / 650 + 0.9, 33.3) * 0.5 + 0.5))
 		end
-		if sq > W.PLAY_HALF then -- past the seals the land falls into the sea (play heights inside are unchanged)
+		if beach > 0 then -- a beach shore eases down to the sand, which meets the water about 100 studs past PLAY_HALF
+			local wob = beachWobble(x, z)
+			h = lerp(h, W.SEA_Y + 4, beach * smooth(W.PLAY_HALF - beachIn(x, z) + wob, W.PLAY_HALF + 60 + wob, sq))
+		end
+		if sq > W.PLAY_HALF then -- past the seals the land falls into the sea (play heights inside change only on beaches)
 			local drop, floorY = coast(x, z)
 			h = lerp(h, floorY, drop)
 		end
@@ -353,8 +391,10 @@ return function(Kit: any): any
 		local h = base + HL.groundY(x, z)
 		local liq, liqKind, surf = -1e9, 0, 0
 
-		-- Noctis marsh: shallow pools in the flat ground away from roads and pads
-		if noc > 0.5 and k > 0.6 and h - low < 6 then
+		-- Noctis marsh: shallow pools in the flat ground away from roads and pads, never on the beach band, where the
+		-- ground falls below the low layer and a pool at its level stood high over the sand (seen in Studio)
+		local inland = math.max(math.abs(x), math.abs(z)) < W.PLAY_HALF - 250
+		if inland and noc > 0.5 and k > 0.6 and h - low < 6 then
 			local p = noise(x / 120 + 0.31, z / 120 + 0.77, 61.7)
 			if p > 0.2 then
 				local level = low - 0.5
@@ -596,6 +636,9 @@ return function(Kit: any): any
 		end
 		if surf == 0 and H.forest(x, z) > 0.5 then
 			surf = H.S_FOREST
+		end
+		if not valeFlat then
+			h += Vale.lift(x, z, W)
 		end
 		return h, liq, liqKind, surf
 	end

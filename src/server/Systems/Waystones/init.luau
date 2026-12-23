@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Frontier = require(script.Parent.Frontier)
+local Journal = require(script.Parent.Journal)
 local PlayerData = require(script.Parent.PlayerData)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 
@@ -312,6 +313,7 @@ local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 		return
 	end
 	local fromPos = if fromMap == true and root then root.Position else stones[atId :: string].Position
+	Journal.count(player, "travel", 1)
 	startTrip(player, session, fromPos, target :: BasePart)
 end
 
@@ -506,6 +508,16 @@ local function track(player: Player)
 end
 
 local Waystones = {}
+
+-- Finds the stone `id` for `player` as if they had walked up to it: WorldEvent calls this for a player who reaches a
+-- beacon arena from any side, so the stone there is theirs even if they never pass it.
+function Waystones.unlockId(player: Player, id: string)
+	local session = sessions[player]
+	local stone = stones[id]
+	if session and stone then
+		unlock(player, session, stone)
+	end
+end
 
 function Waystones.start()
 	for _, name in { "Open", "Unlocked", "Refused", "Go", "Burst" } do

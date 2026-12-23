@@ -1,5 +1,5 @@
 --!strict
--- Settings window, opened by the Settings button in the top-right menu. One row per setting (Shared.PlayerSettings):
+-- Settings window, opened by the Settings button in the top-right menu or on the tome menu. One row per setting (Shared.PlayerSettings):
 -- a slider that applies live, its value, and Reset. For now only the minimap size.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -114,13 +114,12 @@ local function sliderRow(parent: Frame, row: { key: string, title: string, unit:
 end
 
 local function build(): ScreenGui
-	local gui = Theme.screen("Settings", 20)
+	local gui = Theme.screen("Settings", 70) -- above the tome menu (60)
 	gui.Enabled = false
 	local panel = Theme.panel(gui, "Window")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromOffset(WIDTH, 64 + #ROWS * ROW + 16)
-	panel.BackgroundTransparency = 0.08
 	local title = Theme.label(panel, "Settings", { size = 24, title = true, color = Theme.GOLD })
 	title.Position = UDim2.fromOffset(20, 12)
 	title.Size = UDim2.fromOffset(200, 30)
@@ -141,7 +140,19 @@ function SettingsPanel.toggle()
 		screen = build()
 	end
 	local gui = screen :: ScreenGui
+	if not gui.Enabled then
+		-- claim first: claiming runs the last closer, which may be this panel's own from its previous open
+		Theme.claimPanel(function()
+			gui.Enabled = false
+		end)
+	end
 	gui.Enabled = not gui.Enabled
+end
+
+function SettingsPanel.close()
+	if screen then
+		screen.Enabled = false
+	end
 end
 
 return SettingsPanel
