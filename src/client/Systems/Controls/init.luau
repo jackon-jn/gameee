@@ -1,14 +1,33 @@
 --!strict
--- Small faint key-hint line at the bottom-centre under the CombatHud vitals, worded for the current input device (hidden on touch).
-local UserInputService = game:GetService("UserInputService")
-
-local Theme = require(script.Parent.Parent.Theme)
-
+-- Key changes to Roblox's own controls, and the key list that Settings shows.
 local Controls = {}
 
-local function key(code: Enum.KeyCode): string
-	return UserInputService:GetStringForKeyCode(code)
-end
+-- What each key does, for the Settings window.
+Controls.KEYBOARD = {
+	{ "1 - 6", "Hotbar" },
+	{ "Q E R F C", "Skills" },
+	{ "L", "Lantern" },
+	{ "B / I", "Bag" },
+	{ "P", "Character" },
+	{ "M", "Map" },
+	{ "T", "Book" },
+	{ "Tab", "Settings" },
+	{ "G", "Guide to the goal" },
+	{ "N", "Drop a beacon" },
+	{ "Z", "Use item, hold to zoom the minimap" },
+	{ "Shift", "Dash, hold to sprint" },
+	{ "Space x3", "Glide" },
+	{ "Ctrl", "Shift lock" },
+}
+Controls.GAMEPAD = {
+	{ "Select", "Map" },
+	{ "Y", "Book" },
+	{ "DPad Up", "Guide to the goal" },
+	{ "DPad Down", "Drop a beacon" },
+	{ "DPad Right", "Use item, hold to zoom the minimap" },
+	{ "B", "Dash, hold to sprint" },
+	{ "A x3", "Glide" },
+}
 
 -- Shift lock moves from Shift to Ctrl, so Shift is only dash/sprint (Movement). The default PlayerModule reads
 -- these two InputBindings of its MouseLockSwitchAction; changing their KeyCode rebinds it.
@@ -33,26 +52,6 @@ end
 
 function Controls.start()
 	task.spawn(moveShiftLockToCtrl)
-	local screen = Theme.screen("Controls", 3)
-	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	local label = Theme.label(screen, "", { size = 12, color = Theme.MUTED })
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, -4)
-	label.Size = UDim2.fromOffset(640, 16)
-	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.TextWrapped = false
-	label.TextTransparency = 0.55
-	local function apply()
-		local mode = UserInputService.PreferredInput
-		label.Visible = mode ~= Enum.PreferredInput.Touch
-		label.Text = if mode == Enum.PreferredInput.Gamepad
-			then "Select Map  Y Book  DPadUp Guide  DPadDown Beacon  hold DPadRight Zoom  B dash / hold sprint  A x3 glide"
-			else `1-9 hotbar  {key(Enum.KeyCode.I)} Bag  {key(Enum.KeyCode.M)} Map  {key(Enum.KeyCode.T)} Book  {key(
-				Enum.KeyCode.G
-			)} Guide  {key(Enum.KeyCode.B)} Beacon  hold {key(Enum.KeyCode.Z)} Zoom  Shift dash / hold sprint  Space x3 glide  Ctrl shift lock`
-	end
-	apply()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(apply)
 end
 
 return Controls

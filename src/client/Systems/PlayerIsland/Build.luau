@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local Menu = require(script.Parent.Parent.CombatHud.Menu)
 
 local player = Players.LocalPlayer
 
@@ -60,7 +61,8 @@ local function setActive(on: boolean)
 	active = on
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
-	-- the build bar covers the bottom-centre stack: hide the hotbar and the vitals while it is open
+	-- the build bar covers the bottom-centre stack: hide the hotbar, the menu and the vitals while it is open
+	Menu.setCovered(on)
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	local hotbar = playerGui and playerGui:FindFirstChild("Hotbar")
 	if hotbar and hotbar:IsA("ScreenGui") then
@@ -332,7 +334,7 @@ function Build.start()
 		end
 	end)
 	toggle.Pressed:Connect(function()
-		if onOwnIsland() then
+		if onOwnIsland() and player:GetAttribute("BagOpen") ~= true then
 			setActive(not active)
 		end
 	end)
