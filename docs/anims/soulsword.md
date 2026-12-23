@@ -18,7 +18,7 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
 | 3 | `swordOver`: overhead cut | 0.46 to 0.62 s | 0.72 s |
 | 4 | `swordDash`: step in, 8 studs | 0.25 to 0.38 s | 0.58 s |
 | 5 | `swordSlam`: heavy blow from above | 0.60 to 0.74 s | 0.86 s |
-| 6 | `swordDrain`: stab (step in 4 studs), rip out, huge cut | 0.14 to 0.28 s, then 1.27 to 1.38 s | 1.60 s |
+| 6 | `swordDrain`: stab (step in 4 studs), rip out, heavy cut | 0.14 to 0.28 s, then 1.27 to 1.38 s | 1.60 s |
 
 `swordFlip` (flip and chop) is a spare that can replace click 5. The five older hand-made moves in `StyleClips` are no longer used. The user approved the new motion on 2026-12-23.
 
@@ -32,7 +32,7 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
   1. The full blade stabs the enemy and heals the player for half of that damage. If the stab misses, the blade stays full.
   2. A see-through glowing 3D copy of the enemy, with its face, rises out of the body and stretches along the sword. It must stand above the enemy's head, so the player behind the enemy sees it.
   3. The rip at 0.57 s tears it free, and it streams into the blade.
-  4. The blade grows into one huge blade of light and cuts: 1.6 times more damage in a box 14 by 14 studs. Then it is empty again.
+  4. A heavy cut at the normal size of the sword ends it, with 1.6 times more damage. Then the blade is empty again. The sword never grows or lights up as a whole (user, 2026-12-23: tacky).
 - At most three soul copies exist at once. Creatures drawn by the client are found through the `ClientBody` link that `Systems/Ecosystem` sets.
 - Passives: Soul Drinker (heals 8% of the damage), Torn Soul (25% more damage over 3 s), Last Breath (+50% on enemies under 30% health).
 

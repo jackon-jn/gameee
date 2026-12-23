@@ -14,7 +14,6 @@ local UserInputService = game:GetService("UserInputService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
-local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
@@ -100,7 +99,6 @@ type CharState = {
 	ready: boolean, -- its model is loaded and was drawn
 	shown: number, -- 0..1, how far it has formed out of light
 	whole: boolean, -- this clip is the blow of the blade full of souls
-	great: number, -- 0..1, how far the huge blade of that blow is up
 	step: number?, -- which clip plays, counted as in WeaponAnims.clips (nil: none)
 	clipW: number, -- 0..1, how much of the pose is that clip
 	turn: CFrame, -- how WeaponGuard turned the weapon in the hand last frame
@@ -169,7 +167,6 @@ local function stateOf(char: Model): CharState
 			ready = false,
 			shown = 0,
 			whole = false,
-			great = 0,
 			clipW = 0,
 			turn = CFrame.new(),
 			seat = CFrame.new(),
@@ -311,8 +308,8 @@ local function startClip(char: Model, name: string, step: number)
 		s.speed = Weapons.speed(char, data)
 		local id = styleOf(char)
 		if id and root then
-			WeaponFx.swing(char, id, heavy, clip, tierScale(), s.whole, s.speed)
-			Voice.swing(root, clip, heavy, volume, s.whole, s.speed)
+			WeaponFx.swing(char, id, heavy, clip, tierScale(), s.speed)
+			Voice.swing(root, clip, heavy, volume, s.speed)
 		end
 	end
 end
@@ -477,13 +474,6 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 	else
 		s.shown = math.clamp(s.shown + (if s.ready then dt / 0.12 else -dt / 0.25), 0, 1)
 	end
-	-- the huge blade grows while it is lifted and goes after the cut
-	local clip, up = s.clip, false
-	if s.whole and clip then
-		local strokes = SlashPath.strokes(clip)
-		up = s.t > strokes[#strokes].from - 0.24 and s.t < strokes[#strokes].to + 0.2
-	end
-	s.great = math.clamp(s.great + (if up then dt / 0.16 else -dt / 0.3), 0, 1)
 end
 
 -- What a weapon and its hands must stay out of, but for the arms (Torso space).
@@ -520,7 +510,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.key, s.name, s.clip, s.step, s.last = key, name, nil, nil, nil
 		s.trails, s.trailOn = if key == char then makeTrails(char) else nil, false
 		s.used, s.out, s.stowed, s.ready, s.shown = os.clock(), 1, false, false, 0
-		s.whole, s.great, s.turn, s.ground, s.backed = false, 0, CFrame.new(), nil, 0
+		s.whole, s.turn, s.ground, s.backed = false, CFrame.new(), nil, 0
 		s.stance, s.bodyW, s.body, s.source, s.lead, s.leadT = 0, 0, nil, "hold", "hold", math.huge
 		table.clear(s.layers)
 		local set = WeaponAnims.SETS[name]
@@ -973,7 +963,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local near = char == player.Character and ViewAngle.first()
 	if s.look then
 		-- on the back the hilt would stand beside the eyes
-		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, s.great, near, s.backed > 0.5)
+		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
 	end
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")
@@ -1106,18 +1096,13 @@ local function stepBlock()
 end
 
 -- Local-only hit check at the hit time: sparks and hit-stop at once. The server decides the damage on its own.
-local function predictHit(char: Model, name: string, step: number, last: boolean)
+local function predictHit(char: Model, name: string, step: number)
 	local data = Weapons.DATA[name]
 	local root = rootOf(char)
 	if not (data and root) then
 		return
 	end
 	local size, z = Weapons.box(data, step)
-	local s = stateOf(char)
-	if s.whole and step == data.hits and last then -- the same box as the server's (Systems/Combat/Powers)
-		local burst = WeaponPowers.DATA[name].burst
-		size, z = Vector3.new(burst.width, size.Y, burst.length), burst.length / 2 - 1
-	end
 	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, HIT_PLAYERS) do
 		hitFx(char, target, name, step)
 	end
@@ -1172,10 +1157,10 @@ local function attack(expected: Instance)
 	end
 	startClip(char, name, step)
 	local strokes = Weapons.strokes(data, step, speed)
-	for i, at in strokes do
+	for _, at in strokes do
 		task.delay(at, function()
 			if player.Character == char and heldWeapon() == key then
-				predictHit(char, name, step, i == #strokes)
+				predictHit(char, name, step)
 			end
 		end)
 	end

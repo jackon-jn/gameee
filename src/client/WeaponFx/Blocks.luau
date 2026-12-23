@@ -94,8 +94,7 @@ function Blocks.hit(id: string, root: BasePart, outcome: string, scale: number, 
 		burst(id, g.at, nil, 3, 0.35, 0)
 		sparks(g, -g.look, 20, 1.2)
 		dust(g, 0, -g.look, 6, 1)
-		Kit.play("heavy_hit", root)
-		Kit.play("bass_boom", root, { volume = 0.5 })
+		Kit.play("soul_hit_heavy", root)
 		if mine then
 			Feel.shake(0.45)
 		end
@@ -109,10 +108,9 @@ function Blocks.hit(id: string, root: BasePart, outcome: string, scale: number, 
 		burst(id, g.at, nil, 3.2, 0.3, 0)
 		Kit.flash(g.at, g.color, 12)
 	end
-	Kit.play("block_hit", root, { volume = 0.9, pitch = if parry then 1.2 else 0.95 }) -- no ringing steel
+	Kit.play("soul_block", root, { pitch = if parry then 1.12 else 1 }) -- no ringing steel
 	if parry then
-		Kit.play("thin_swish", root, { volume = 0.9, pitch = 1.1 })
-		Kit.play("bass_boom", root, { volume = 0.4, pitch = 1.3 })
+		Kit.play("soul_hit_heavy", root, { volume = 0.6, pitch = 1.1 })
 	end
 	if mine then
 		Feel.shake(if parry then 0.3 else 0.15)

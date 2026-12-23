@@ -22,7 +22,7 @@ return function()
 		names[b.name] = true
 		assert(b.every == #WeaponStyles.DATA[id].moves, `{id}: one full blow a combo`)
 		assert(b.drain > 0 and b.drain <= 1, `{id}: the stab heals a part of its damage`)
-		assert(b.length > 0 and b.width > 0 and WeaponPowers.burstDamage(id) > 0, `{id}: the full blow hurts`)
+		assert(WeaponPowers.burstDamage(id) > 0, `{id}: the full blow hurts`)
 		assert(WeaponPowers.full(id, b.every - 1) and not WeaponPowers.full(id, b.every - 2), `{id}: full in time`)
 	end
 	assert(not WeaponPowers.full("SoulSword", nil) and not WeaponPowers.full("Fists", 9), "nothing to fill")

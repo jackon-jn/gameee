@@ -511,37 +511,4 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 	end)
 end
 
--- The huge blade lands: the ground opens in a line of light ahead and the souls are let go.
-function Souls.whole(char: Model, root: BasePart, id: string, scale: number)
-	local style = WeaponStyles.DATA[id]
-	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
-	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
-	local start = Kit.ground(root.Position + look * 2) + Vector3.new(0, 0.5, 0)
-	local mid = start + look * 6
-	Strokes.stab(id, start, look, 15, 2.6, 0.09, 0.6, 0)
-	Strokes.burst(id, mid, CFrame.lookAt(mid, mid + UP), 6.5, 0.5, 0)
-	ring(id, mid, 7, 0.6)
-	local floor = Kit.floor(mid)
-	if floor then
-		Kit.crater(floor, 3.4, amount(9, scale), 1.6, true)
-	end
-	for i = 0, 4 do
-		local at = CFrame.new(start + look * (2 + i * 2.4))
-		Kit.burst(MIST, at, style.deep:Lerp(style.glow, 0.5), 1.1, 2)
-		Kit.burst(MOTE, at, style.glow, 1.3, amount(7, scale))
-	end
-	for i = 1, amount(6, scale) do -- they rise and are gone
-		local from = start + look * (1 + i * 1.9)
-		local turn, tall = math.random() * math.pi * 2, 7 + math.random() * 4
-		fly(style.glow, 0.7, 0.7 + math.random() * 0.3, function(k)
-			local angle = turn + k * 5
-			return from + Vector3.new(math.cos(angle) * 1.3 * k, tall * k ^ 0.7, math.sin(angle) * 1.3 * k)
-		end)
-	end
-	Kit.flash(mid, style.glow, 16)
-	Feel.shake(0.55, mid, 60)
-	Cinema.lens(char, 0, 0, 7)
-	Cinema.lines(char, style.glow, 0.3)
-end
-
 return Souls

@@ -61,6 +61,22 @@ local SOUNDS: { [string]: { Variant } } = {
 		{ 134671877618939, 0.3, 0.94, 1.06, 0.558, 0 },
 		{ 135315310485417, 0.3, 0.94, 1.06, 0.653, 0 },
 	},
+	-- the soul sword (WeaponFx, Combat/Voice): rendered by art/soulsword/sounds.py. These ids are deep library sounds that
+	-- stand in until the renders (soul_<role>.ogg) are uploaded.
+	soul_swing = {
+		{ 9120742716, 0.4, 0.68, 0.78, 0.538, 0.01 },
+		{ 9126013644, 0.6, 0.68, 0.78, 0.46, 0.03 },
+		{ 9126283272, 0.9, 0.68, 0.78, 0.577, 0.17 },
+	},
+	soul_swing_heavy = { { 9120728815, 0.8, 0.6, 0.68, 0.666, 0.01 }, { 9120729007, 0.9, 0.6, 0.68, 0.65, 0.01 } },
+	soul_hit = { { 9117969687, 0.7, 0.95, 1.05, 0.618, 0 }, { 9117969878, 0.65, 0.95, 1.05, 0.579, 0.01 } },
+	soul_hit_heavy = { { 9117971636, 1.3, 0.72, 0.8, 1.685, 0.18 } },
+	soul_blast = { { 9117971636, 1.3, 0.62, 0.68, 1.685, 0.18 } },
+	soul_rip = { { 9113552058, 1, 0.8, 0.9, 1.6, 0.42 } },
+	soul_summon = { { 9113552058, 0.9, 0.45, 0.5, 3.704, 0 } },
+	soul_draw = { { 9120728883, 0.5, 0.7, 0.78, 0.877, 0.03 } },
+	soul_stow = { { 9120729007, 0.35, 0.6, 0.68, 0.65, 0.01 } },
+	soul_block = { { 9117969878, 0.8, 0.8, 0.9, 0.579, 0.01 } },
 	blade_drag = { { 9116606052, 0.12, 0.8, 0.95, 0.45, 1 }, { 9116606052, 0.12, 0.8, 0.95, 0.45, 4 } },
 	blade_heavy = { { 6241709963, 0.35, 0.9, 1.0, 0.589, 0 } },
 	blade_hit = {
@@ -773,6 +789,7 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	lastVariant[role] = index
 	local variant = variants[index]
 	local sound = Instance.new("Sound")
+	sound.Name = role
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = ROLL_MIN
 	sound.RollOffMaxDistance = ROLL_MAX

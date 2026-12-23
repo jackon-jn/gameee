@@ -18,16 +18,13 @@ export type Passive = {
 }
 
 -- Each hit that strikes someone fills the weapon by one. Once it holds `every - 1`, the next click is the last hit of
--- the combo: first a stab that heals for `drain` of its damage, then a cut with `power` more damage, on everyone in a box
--- `length` ahead and `width` across. It stays full until that hit strikes someone.
+-- the combo: first a stab that heals for `drain` of its damage, then a cut with `power` more damage. It stays full until that hit strikes someone.
 export type Burst = {
 	name: string,
 	text: string,
 	every: number,
 	power: number,
 	drain: number,
-	length: number,
-	width: number,
 }
 
 export type Powers = { passives: { Passive }, burst: Burst }
@@ -70,12 +67,10 @@ WeaponPowers.DATA = {
 		},
 		burst = {
 			name = "The Blade Made Whole",
-			text = "Five hits fill the blade. The sixth tears out the soul, heals you, and cuts with one huge blade",
+			text = "Five hits fill the blade. The sixth tears out the soul, heals you, and ends in a heavy cut",
 			every = 6,
 			power = 1.6,
 			drain = 0.5,
-			length = 14,
-			width = 14,
 		},
 	},
 } :: { [string]: Powers }

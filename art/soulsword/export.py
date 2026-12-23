@@ -1,5 +1,5 @@
 """Packs the soul sword for src/client/WeaponModels: the sword with its pictures baked into the points, the four souls
-that fill the gap, and the great blade of the last hit.
+that fill the gap, and the blade of light the sword forms from.
 Blender -b -P art/soulsword/export.py   (after make.sh)"""
 import ast, base64, os, struct
 import bmesh, bpy
@@ -119,7 +119,6 @@ for name, lo, hi in zip(("soula", "soulb", "soulc", "sould"), cuts, cuts[1:]):
 zs, ws = width(space["BLADE"])
 ws = np.convolve(np.pad(ws, 12, "edge"), np.hanning(25)/np.hanning(25).sum(), "valid")
 ws[-1] = .0008
-meshes["great"] = lens(zs[::4]*2.0, ws[::4]*2.3, .035, teal, deep, 16)
 meshes["core"] = lens(zs[::4]*1.9, ws[::4]*1.25, .05, white, teal, 16)
 
 points = [p for v, _ in meshes.values() for p, _, _ in v]

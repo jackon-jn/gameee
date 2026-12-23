@@ -25,7 +25,6 @@ export type Look = {
 	solid: { BasePart }, -- the real sword
 	souls: { BasePart }, -- what fills the hollow, from the guard to the point
 	form: Piece?, -- the blade of light it forms from
-	great: { Piece }, -- the huge blade: outside, inside
 	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
 	fill: number, -- how many souls are seen in it, eased
 	feed: (number) -> (), -- the light of the blade for a fill of 0..1
@@ -33,7 +32,6 @@ export type Look = {
 }
 
 local FILL_SPEED = 7 -- souls per second
-local GREAT_ALPHA = { 0.42, 0.8 } -- how solid the outside and the inside of the huge blade are
 local FOOT = 0.45 -- studs above the grip where the blade begins
 
 local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- Tools already shown off once
@@ -158,8 +156,8 @@ local function stretch(piece: Piece, share: number, wide: number)
 end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
--- `great` (0..1): the huge blade. `near` (first person) turns the lights and particles off, `bare` (on the back) too.
-function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: number, near: boolean, bare: boolean)
+-- `near` (first person) turns the lights and particles off, `bare` (on the back) too.
+function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boolean, bare: boolean)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
 	for _, part in look.veiled do
 		part.Transparency = 0 -- from here on LocalTransparencyModifier hides it
@@ -192,16 +190,9 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: nu
 		part.LocalTransparencyModifier = 1 - 0.85 * steel * math.clamp(filled - i + 1, 0, 1)
 	end
 
-	for i, piece in look.great do
-		piece.part.LocalTransparencyModifier = 1 - GREAT_ALPHA[i] * great
-		if great > 0 then
-			stretch(piece, 0.45 + 0.55 * great, 0.6 + 0.4 * great)
-		end
-	end
-
 	local lit = formed > 0.5 and not near and not bare
 	if look.circle then
-		look.circle(dt, if lit then steel * (1 - great) else 0)
+		look.circle(dt, if lit then steel else 0)
 	end
 	if look.lit ~= lit then
 		look.lit = lit
@@ -232,7 +223,6 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 		lit = true,
 		solid = {},
 		souls = {},
-		great = {},
 		veiled = {},
 		fill = 0,
 		feed = feed,
@@ -269,14 +259,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 				local foot = part:GetAttribute("Foot") :: number
 				return { part = part, size = part.Size, high = part.Size.Y, foot = foot, weld = joint }
 			end
-			local outside, inside = model:FindFirstChild("great") :: BasePart, model:FindFirstChild("core") :: BasePart
-			look.great = { piece(outside), piece(inside) }
-			-- the light it forms from is the same blade at the size of the sword
-			local light = inside:Clone()
-			light.Name = "form"
-			table.insert(look.veiled, light)
-			light.Parent = model
-			local form = piece(light)
+			local form = piece(model:FindFirstChild("core") :: BasePart)
 			form.size = Vector3.new(0.8, style.reach - FOOT, 0.16)
 			look.form = form
 		end

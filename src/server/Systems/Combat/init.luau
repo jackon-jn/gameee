@@ -165,10 +165,6 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 	end
 	local step, burst = blow.step, blow.full and last
 	local size, z = Weapons.box(data, step)
-	if burst then
-		local b = WeaponPowers.DATA[weapon].burst
-		size, z = Vector3.new(b.width, size.Y, b.length), b.length / 2 - 1
-	end
 	local away = root.CFrame.LookVector
 	local push = if data.bare or (step == data.hits and last) then data.push else nil
 	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)

@@ -1,7 +1,7 @@
 --!strict
 -- The look of the weapons of Shared.WeaponStyles: slashes, stabs and hits made of painted light (Sheets) with a few
 -- sparks and wisps. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
--- The soul light of the sword (its drawing, its fill, its drain and huge last cut) is in Souls.
+-- The soul light of the sword (its drawing, its fill and its drain) is in Souls.
 -- Cosmetic and local: Systems/Combat calls prepare when a styled weapon is in hand, swing at each attack, hit at each hit.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -205,17 +205,8 @@ local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy:
 	Kit.flash(tip, style.glow, 6 + band * 3)
 end
 
--- One attack: draws each of its slashes or stabs when the blade starts to move. `whole`: the blade is full of souls, so
--- its last blow is the huge one.
-function WeaponFx.swing(
-	char: Model,
-	id: string,
-	heavy: boolean,
-	clip: WeaponAnims.Clip,
-	scale: number,
-	whole: boolean,
-	speed: number
-)
+-- One attack: draws each of its slashes or stabs when the blade starts to move.
+function WeaponFx.swing(char: Model, id: string, heavy: boolean, clip: WeaponAnims.Clip, scale: number, speed: number)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
@@ -239,9 +230,6 @@ function WeaponFx.swing(
 				drawStab(root, id, swing, last, scale)
 			else
 				drawArc(root, id, swing, last, scale)
-			end
-			if last and whole then
-				task.delay(swing.to - swing.from, Souls.whole, char, root, id, scale)
 			end
 		end)
 	end
