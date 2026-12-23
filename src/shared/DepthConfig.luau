@@ -1,6 +1,8 @@
 --!strict
 -- Numbers and pure rules of the sea by depth: the look at each depth, the named bands of the depth gauge and the
 -- lantern's help. Depth is in studs under the water's surface. Client looks only; nothing here decides gameplay.
+local SeaLayout = require(script.Parent.SeaLayout)
+
 local Config = {}
 
 export type Look = {
@@ -24,6 +26,7 @@ local rgb = Color3.fromRGB
 
 -- The deepest floor a builder may dig: below world Y -300 the rest of the game counts a player as underground.
 Config.MAX_DEPTH = 280
+Config.UNDERGROUND_Y = -300
 Config.READ_UP = 304 -- studs of water column read over the eye; a multiple of 4, over MAX_DEPTH
 Config.ENTER = 4 -- studs under the surface until the water's look is full
 Config.EASE = 0.35 -- seconds the look takes to come and go
@@ -166,6 +169,17 @@ function Config.at(depth: number, night: number, lantern: boolean?): Look
 		)
 	end
 	return look
+end
+
+-- How little of the day reaches a point, 0 to 1: it grows with the sea's depth, and is whole underground.
+function Config.gloomAt(at: Vector3): number
+	if at.Y < Config.UNDERGROUND_Y then
+		return 1
+	elseif not SeaLayout.inSea(at.X, at.Z) then
+		return 0
+	end
+	local L = Config.LANTERN
+	return math.clamp((SeaLayout.SEA_Y - at.Y - L.from) / (L.full - L.from), 0, 1)
 end
 
 function Config.bandAt(depth: number): string

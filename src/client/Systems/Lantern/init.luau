@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local DepthConfig = require(ReplicatedStorage.Shared.DepthConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
 
@@ -124,7 +125,8 @@ local function step(dt: number)
 		rig.level += (target - rig.level) * math.min(1, dt * FADE)
 		if rig.root:IsDescendantOf(workspace) and (target == 1 or rig.level > 0.02) then
 			local waver = if still then 0 else math.noise(now * 5, rig.seed) * 2 * FLICKER
-			local light = rig.level * (1 + waver) * sun
+			local gloom = DepthConfig.gloomAt(rig.root.Position) -- full in the deep and underground, whatever the hour
+			local light = rig.level * (1 + waver) * (sun + (1 - sun) * gloom)
 			rig.beam.Brightness = BEAM.brightness * light
 			rig.glow.Brightness = GLOW.brightness * light
 			rig.flame.Transparency = 1 - 0.95 * rig.level
