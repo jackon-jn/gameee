@@ -7,7 +7,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local SwordCombo = require(ReplicatedStorage.Shared.SwordCombo)
+local PartBreaks = require(script.Parent.Systems.PartBreaks)
 
 local TOOL_NAME = "Sword"
 local HIT_PLAYERS = false -- PvP off, same as Ember Bolt
@@ -22,14 +24,16 @@ local function land(tool: Tool, character: Model, root: BasePart, step: number)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
-	local hit: { [Humanoid]: boolean } = {}
+	local hit: { [Model]: { BasePart } } = {}
 	for _, part in workspace:GetPartBoundsInBox(root.CFrame * SwordCombo.REACH_OFFSET, SwordCombo.REACH, params) do
 		local model = part:FindFirstAncestorOfClass("Model")
 		local victim = if model then model:FindFirstChildOfClass("Humanoid") else nil
-		if model and victim and not hit[victim] and victim.Health > 0 then
+		if model and hit[model] then
+			table.insert(hit[model], part)
+		elseif model and victim and victim.Health > 0 then
 			if HIT_PLAYERS or Players:GetPlayerFromCharacter(model) == nil then
-				hit[victim] = true
-				victim:TakeDamage(SwordCombo.DAMAGE[step])
+				hit[model] = { part }
+				victim:TakeDamage(SwordCombo.DAMAGE[step] * Limbs.weaponMultiplier(character))
 				local victimRoot = model:FindFirstChild("HumanoidRootPart")
 				if step == SwordCombo.HITS and victimRoot and victimRoot:IsA("BasePart") then
 					victimRoot.AssemblyLinearVelocity = root.CFrame.LookVector * SwordCombo.FINISHER_PUSH
@@ -37,6 +41,9 @@ local function land(tool: Tool, character: Model, root: BasePart, step: number)
 				end
 			end
 		end
+	end
+	for model, parts in hit do
+		PartBreaks.hit(model, parts, SwordCombo.DAMAGE[step] * Limbs.weaponMultiplier(character), root.Position)
 	end
 end
 

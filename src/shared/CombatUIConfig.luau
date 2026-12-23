@@ -16,11 +16,12 @@ CombatUIConfig.SLOTS = {
 	{ id = "Ultimate", key = "Q", kind = "ultimate" },
 } :: { Slot }
 
--- The parchment hotbar at the bottom centre (client Hotbar): up to `slots` slots on keys 1 to 9, its bottom edge
--- `bottom` px above the screen's (clear of the key-hint line; on touch, of the touch row), the vitals above it.
-CombatUIConfig.HOTBAR = { slots = 9, slot = 52, touchSlot = 42, gap = 6, bottom = 24, touchBottom = 82 }
+-- The parchment hotbar at the bottom centre (client Hotbar): `slots` slots on keys 1 to 6, its bottom edge
+-- `bottom` px above the screen's (on touch, clear of the touch row), the vitals above it.
+-- With a mouse or gamepad the system menu continues the row after a divider that has `divider` px either side.
+CombatUIConfig.HOTBAR = { slots = 6, slot = 56, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82, divider = 16 }
+CombatUIConfig.MENU_BUTTONS = 5
 CombatUIConfig.METRES_PER_STUD = 0.28
-CombatUIConfig.STAMINA_HIDE_DELAY = 2 -- seconds a full stamina bar stays before it fades
 
 -- Pixel sizes at scale 1; the touch layout multiplies every size and offset by SCALE.touch.
 CombatUIConfig.SIZES = {
@@ -28,7 +29,8 @@ CombatUIConfig.SIZES = {
 	ability = 44,
 	ultimate = 64,
 	small = 34, -- Dash and Quick item
-	menu = 40,
+	menu = 46,
+	skill = 48, -- a square skill slot, with a mouse or gamepad
 	vitalsWidth = 340,
 } :: { [string]: number }
 
@@ -48,8 +50,8 @@ CombatUIConfig.OFFSETS = {
 } :: { [string]: { x: number, y: number } }
 
 -- Touch hotbar slot size for a screen `width` px wide: the centred bar must end left of the skill cluster, whose
--- lowest-left slot (Quick) hangs level with it on the right edge. Full size on most phones, smaller on narrow ones
--- (a 667 px iPhone 7 gets 36 px), never under 28.
+-- lowest-left slot (Quick) hangs level with it on the right edge. Full size on most phones, smaller on narrow
+-- ones, never under 28.
 function CombatUIConfig.touchSlot(width: number): number
 	local bar = CombatUIConfig.HOTBAR
 	local sizes, quick = CombatUIConfig.SIZES, CombatUIConfig.OFFSETS.Quick
@@ -57,6 +59,31 @@ function CombatUIConfig.touchSlot(width: number): number
 	local reserve = 8 + (sizes.attack / 2 - quick.x + sizes.small / 2) * CombatUIConfig.SCALE.touch
 	local room = width - 2 * (reserve + bar.gap) - (bar.slots - 1) * bar.gap
 	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
+end
+
+-- The desktop bottom row (slots, divider, menu) for a screen `width` px wide, centred as one: x offsets from the
+-- screen's middle, and the scale that fits it on a narrow window.
+function CombatUIConfig.bottomRow(
+	width: number
+): { scale: number, slots: number, divider: number, menu: number, half: number }
+	local bar, count = CombatUIConfig.HOTBAR, CombatUIConfig.MENU_BUTTONS
+	local slots = bar.slots * bar.slot + (bar.slots - 1) * bar.gap
+	local menu = count * CombatUIConfig.SIZES.menu + (count - 1) * bar.gap
+	local full = slots + 2 * bar.divider + menu
+	local scale = math.clamp((width - 16) / full, 0.5, 1)
+	return {
+		scale = scale,
+		slots = (slots - full) / 2 * scale, -- middle of the slots
+		divider = (slots + bar.divider - full / 2) * scale,
+		menu = (full - menu) / 2 * scale, -- middle of the menu
+		half = full / 2 * scale,
+	}
+end
+
+-- Pixels from the bottom edge to the free space above the hotbar and the vitals (42 px tall, CombatHud Vitals).
+function CombatUIConfig.stackTop(touch: boolean): number
+	local bar = CombatUIConfig.HOTBAR
+	return (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap + 42 + bar.gap
 end
 
 return CombatUIConfig

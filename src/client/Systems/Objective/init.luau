@@ -1,5 +1,5 @@
 --!strict
--- The Objective line under the minimap (current chapter and its count) and the G guide: a short trail of glowing pages
+-- The objective card, top-left (the tracked quest, or the current chapter and its count once the story steps are done) and the G guide: a short trail of glowing pages
 -- toward the nearest target of the chapter. The server owns every entry; this only reads them and draws.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -21,8 +21,7 @@ local PAGES = 8
 local REACH = 60 -- studs the trail covers
 local FADE = 4 -- seconds the pages take to fade out
 local COOLDOWN = 3
-local REGION_NAME = 22 -- height of the region-name line Minimap draws under the minimap
-local SHORT_VIEWPORT = 378 -- below this (320 px under the topbar) the ForgeHint, above the touch row, reaches this line
+local STORY_CARD = 62 + 6 -- the StoryQuest card's height and a gap: this card goes under it
 local PROPHECY_HINT = "The Cyber Zone stirs in the east."
 local SKIP_ZONES = { Hub = true, DawnMeadow = true, Wilds = true }
 
@@ -30,7 +29,9 @@ local player = Players.LocalPlayer
 
 local Objective = {}
 
+local card: Frame? = nil
 local label: TextLabel? = nil
+local title: TextLabel? = nil
 local lastGuide = -COOLDOWN
 
 local function current(): (number, { number })
@@ -39,28 +40,39 @@ local function current(): (number, { number })
 end
 
 local function refresh()
-	if not label then
+	if not card or not label or not title then
 		return
 	end
+	local aside = player:GetAttribute("CardsAside") == true -- the Chronicler is writing there (a short phone)
+	local inStory = Quest.STEPS[Quest.clamp(player:GetAttribute("StoryStep"))] ~= nil
+	local x, width = Minimap.cardSpan((card.Parent :: ScreenGui).AbsoluteSize.X)
+	card.Position = UDim2.fromOffset(x, Minimap.MARGIN + if inStory then STORY_CARD else 0)
+	-- Beside the map (a phone) there is no room for two full cards above the health bar: this one becomes a single line.
+	local slim = inStory and x > Minimap.MARGIN
+	if slim then
+		card.Position -= UDim2.fromOffset(0, 4)
+	end
+	local progress = player:GetAttribute("TrackedProgress")
+	local count = if type(progress) == "string" and #progress > 5 then 68 else 42 -- px, on the single line: "3/10" leaves the title more room
+	card.Size = UDim2.fromOffset(width, if slim then 24 else 56)
+	title.Position = UDim2.fromOffset(10, if slim then 1 else 4)
+	title.Size = UDim2.new(1, if slim then -count - 22 else -20, 0, 22)
+	label.Position = if slim then UDim2.new(1, -count - 10, 0, 1) else UDim2.fromOffset(10, 26)
+	label.Size = if slim then UDim2.fromOffset(count, 22) else UDim2.new(1, -20, 0, 26)
+	label.TextXAlignment = if slim then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+	label.TextYAlignment = if slim then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top
 	local tracked = player:GetAttribute("TrackedQuest")
 	if type(tracked) == "string" and tracked ~= "" then
-		local progress = player:GetAttribute("TrackedProgress")
-		label.Text = `{tracked}  {if type(progress) == "string" then progress else ""}`
+		title.Text = tracked
+		label.Text = if type(progress) == "string" then progress else ""
+		card.Visible = not aside
 		return
 	end
+	card.Visible = not inStory and not aside -- the story card already says what to do
 	local n, counts = current()
 	local chapter = Chapters.LIST[n]
-	label.Text = if chapter
-		then `Chapter {n} · {chapter.title}: {chapter.goal} ({counts[n]}/{chapter.need})`
-		else PROPHECY_HINT
-end
-
-local function place()
-	if label then
-		label.Position = UDim2.fromOffset(Minimap.MARGIN, Minimap.MARGIN + Minimap.size() + 10 + REGION_NAME) -- under the region name
-		-- shortcut: short phones drop the chapter line (the tracker shows the current step); a slot when the HUD gets a drawer
-		label.Visible = workspace.CurrentCamera.ViewportSize.Y >= SHORT_VIEWPORT
-	end
+	title.Text = if chapter then `Chapter {n}  {chapter.title}` else "The next chapter"
+	label.Text = if chapter then `{chapter.goal} ({counts[n]}/{chapter.need})` else PROPHECY_HINT
 end
 
 local function nearest(from: Vector2, points: { Vector2 }): Vector2?
@@ -192,19 +204,20 @@ local function makeInput()
 		binding.Parent = action
 	end
 	context.Parent = ReplicatedStorage
-	action.Pressed:Connect(guide)
+	action.Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() == nil then
+			guide()
+		end
+	end)
 end
 
 local function makeButton(screen: ScreenGui)
-	local button = Theme.button(screen, "Guide", 16)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Size = UDim2.fromOffset(56, 56)
+	local button = Theme.touchButton(screen, "Guide", "Compass")
 	button.Activated:Connect(guide)
 	local function show()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		button.Visible = touch
 		button.Position = Theme.touchRowPosition(2)
-		place()
 	end
 	show()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
@@ -214,16 +227,20 @@ end
 function Objective.start()
 	local screen = Theme.screen("Objective", 5)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
-	local line = Theme.label(screen, "", { size = 14, color = Theme.PARCHMENT, alignY = Enum.TextYAlignment.Top })
-	line.Size = UDim2.fromOffset(300, 36)
-	line.TextStrokeColor3 = Theme.INK -- readable over bright sky
-	line.TextStrokeTransparency = 0
-	label = line
-	Minimap.resized:Connect(place)
+	local box = Theme.panel(screen, "Objective")
+	local name = Theme.label(box, "", { size = 16, title = true, color = Theme.GOLD })
+	name.TextScaled = true -- shrinks to fit a small phone's narrow card, like the line under it
+	local line = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
+	line.TextScaled = true
+	card, title, label = box, name, line
+	Minimap.resized:Connect(refresh)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
 	makeButton(Theme.screen("GuideButton", 4)) -- the touch row is laid out on a full screen, like MapButton
 	makeInput()
 	MemoryBook.onChanged(refresh)
 	player:GetAttributeChangedSignal("TrackedQuest"):Connect(refresh)
+	player:GetAttributeChangedSignal("CardsAside"):Connect(refresh)
 	player:GetAttributeChangedSignal("TrackedProgress"):Connect(refresh)
 	refresh()
 end

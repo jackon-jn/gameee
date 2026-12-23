@@ -1,0 +1,210 @@
+--!strict
+-- The world event, client half (docs/MVP-SPEC.md "World event"): reads the server's workspace attributes EventState,
+-- EventSite and EventAt. It shows a toast when a beacon is lit (with the time until the boss comes), when the boss
+-- comes and when the fight ends. It marks the site on the minimap unless the player tracks a spot of their own. It
+-- draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
+-- shows a small plate with its health and the time left.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local C = require(ReplicatedStorage.Shared.WorldEventConfig)
+local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Theme = require(script.Parent.Parent.Theme)
+local Banners = require(script.Parent.Banners)
+local Minimap = require(script.Parent.Minimap)
+
+local LOOK = GlowConfig.EVENT_BEACON
+local TOAST = Color3.fromRGB(255, 178, 102)
+local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows
+
+local function siteById(id: unknown): WorldLayout.Site?
+	for _, site in WorldLayout.WILD_SITES do
+		if site.id == id then
+			return site
+		end
+	end
+	return nil
+end
+
+local function clockText(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- The plate over the event boss: its name, a health bar and the time left, on a dark strip.
+local function plate(model: Model, root: BasePart, name: string): (BillboardGui, Frame, TextLabel)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EventPlate"
+	gui.Size = UDim2.fromOffset(230, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y + 4, 0)
+	gui.MaxDistance = PLATE_RANGE
+	gui.LightInfluence = 0
+	gui.Adornee = root
+	local strip = Instance.new("Frame")
+	strip.Size = UDim2.fromScale(1, 1)
+	strip.BackgroundColor3 = Theme.INK
+	strip.BackgroundTransparency = Theme.INK_ALPHA
+	strip.Parent = gui
+	Theme.corner(strip)
+	Theme.stroke(strip, Theme.GOLD, 1, 0.4)
+	local title = Theme.label(strip, name, { title = true, size = Theme.TEXT_SMALL })
+	title.Size = UDim2.new(1, -60, 0, 20)
+	title.Position = UDim2.fromOffset(8, 2)
+	local left = Theme.label(strip, "", { size = Theme.TEXT_SMALL, alignX = Enum.TextXAlignment.Right })
+	left.Size = UDim2.fromOffset(52, 20)
+	left.Position = UDim2.new(1, -60, 0, 2)
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -16, 0, 8)
+	track.Position = UDim2.new(0, 8, 1, -13)
+	track.BackgroundColor3 = Theme.SHADOW
+	track.BackgroundTransparency = 0.4
+	track.BorderSizePixel = 0
+	track.Parent = strip
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Theme.EMBER
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	gui.Parent = model
+	return gui, fill, left
+end
+
+local WorldEvent = {}
+
+function WorldEvent.start()
+	local column: Part? = nil
+	local columnSite: WorldLayout.Site? = nil
+	local markedSite = false -- the minimap beacon is ours (the player tracked nothing of their own)
+
+	local function clear()
+		if column then
+			column:Destroy()
+		end
+		column, columnSite = nil, nil
+		if markedSite then
+			markedSite = false
+			Minimap.setBeacon(nil, nil)
+		end
+	end
+
+	local function raise(site: WorldLayout.Site)
+		if columnSite == site then
+			return
+		end
+		clear()
+		local p = Instance.new("Part")
+		p.Name = "EventBeacon"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = LOOK.color
+		p.Size = Vector3.new(LOOK.width, LOOK.height, LOOK.width)
+		p.CFrame = CFrame.new(site.at.X, LOOK.height / 2 - 100, site.at.Y)
+		p.Transparency = 1
+		p.Parent = workspace
+		column, columnSite = p, site
+		if Minimap.beacon() == nil then
+			markedSite = true
+			Minimap.setBeacon(site.at.X, site.at.Y)
+		end
+	end
+
+	local lastState: string? = nil
+	local function update(announce: boolean)
+		local state = workspace:GetAttribute("EventState")
+		local site = siteById(workspace:GetAttribute("EventSite"))
+		if state == lastState then
+			return
+		end
+		lastState = state :: string?
+		if (state == "Gathering" or state == "Active") and site then
+			raise(site)
+		else
+			clear()
+		end
+		if not announce or not site then
+			return
+		end
+		local boss = Bosses.MINI[C.BOSS[site.id] or ""]
+		local foe = if boss then boss.name else "A great foe"
+		if state == "Gathering" then
+			local at = workspace:GetAttribute("EventAt")
+			local wait = if type(at) == "number" then at - workspace:GetServerTimeNow() else C.GATHER
+			Banners.toast(
+				`A beacon burns at {site.name}`,
+				`{foe} comes in {clockText(wait)}. It is marked on your map: gather there with others.`,
+				TOAST,
+				true
+			)
+		elseif state == "Active" then
+			Banners.toast(`{foe} has come to {site.name}`, "Fight together: everyone who stays gets a share.", TOAST)
+		elseif state == "Won" then
+			Banners.toast(`{foe} has fallen`, "Each who stayed in the fight finds a share where it fell.", TOAST)
+		elseif state == "Lost" then
+			Banners.toast(`{foe} has gone from {site.name}`, "The beacon burns out.", TOAST)
+		end
+	end
+
+	workspace:GetAttributeChangedSignal("EventState"):Connect(function()
+		update(true)
+	end)
+	update(false) -- a player who joins mid-event sees the column, without a stale toast
+
+	-- the boss plate, on each event boss that streams in
+	local function watch(model: Instance)
+		if not model:IsA("Model") or not model:GetAttribute("WorldEvent") then
+			return
+		end
+		local humanoid = model:WaitForChild("Humanoid", 10)
+		local boss = Bosses.MINI[model:GetAttribute("BossId") :: string]
+		local root = model.PrimaryPart
+		if not (humanoid and humanoid:IsA("Humanoid") and root) then
+			return
+		end
+		local _, fill, left = plate(model, root, if boss then boss.name else "Beacon foe")
+		local function refresh()
+			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)
+		end
+		humanoid.HealthChanged:Connect(refresh)
+		humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refresh)
+		refresh()
+		task.spawn(function()
+			while model.Parent do
+				local stood = workspace:GetAttribute("EventAt")
+				left.Text = if type(stood) == "number"
+					then clockText(C.LIMIT - (workspace:GetServerTimeNow() - stood))
+					else ""
+				task.wait(1)
+			end
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal("MiniBoss"):Connect(watch)
+	for _, model in CollectionService:GetTagged("MiniBoss") do
+		task.spawn(watch, model)
+	end
+
+	-- the column fades out as the camera comes close, so it marks the place from afar but never fills the screen, and
+	-- widens with distance, so it keeps a few pixels' width on a phone from the far side of the map
+	RunService.Heartbeat:Connect(function()
+		local camera = workspace.CurrentCamera
+		if not column or not columnSite or not camera then
+			return
+		end
+		local here = camera.CFrame.Position
+		local flat = Vector2.new(here.X - columnSite.at.X, here.Z - columnSite.at.Y).Magnitude
+		local seen = math.clamp((flat - LOOK.fadeTo) / (LOOK.fadeFrom - LOOK.fadeTo), 0, 1)
+		column.Transparency = 1 - (1 - LOOK.farTransparency) * seen
+		local width = math.max(LOOK.width, flat * LOOK.widthPerStud)
+		if math.abs(width - column.Size.X) > 1 then
+			column.Size = Vector3.new(width, LOOK.height, width)
+		end
+	end)
+end
+
+return WorldEvent

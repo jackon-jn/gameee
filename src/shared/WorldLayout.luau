@@ -98,9 +98,17 @@ local function zone(
 		safe = safe,
 	}
 end
-local P, U = W.POI, W.UNDER
+-- Secret spots up a climb vine, each the top of its floor (tools/world/MapBuilder/WorldVines builds them; docs/MVP-SPEC.md,
+-- Playground, "Vines"): a ledge under an overhang in the Sylvana wall of the Mistfall Ravine, and a deck on the World Tree.
+W.VINE_SPOTS = {
+	MistfallHollow = V3(1683, 42, 1172),
+	SeedkeeperLedge = V3(2155, 215, 1989),
+}
+local P, U, VS = W.POI, W.UNDER, W.VINE_SPOTS
 W.ZONES = {
 	zone("Hub", "Aevrathos Spawn", "Overworld", V2(0, 0), 550, -60, 1400, true),
+	zone("HalcyonIsles", "The Halcyon Isles", "Overworld", V2(400, -700), 540, 5700, 6300, false), -- centred on the updraft
+	zone("Embermaw", "The Embermaw", "Underground", V2(-2100, -2600), 460, -640, -420, false),
 	zone("StarlightAbyss", "Starlight Abyss", "Underground", U.starlightAbyss.c, 800, -700, -380, false),
 	zone("AmethystMine", "Amethyst Hollow", "Underground", U.amethystMine.c, 250, -700, -460, false),
 	zone("CrimsonMire", "Crimson Mire", "Underground", U.crimsonMire.c, 250, -700, -460, false),
@@ -109,6 +117,27 @@ W.ZONES = {
 	zone("Cinderhold", "Cinderhold Manor", "Overworld", P.cinderhold, 420, -200, 1400, false),
 	zone("Solarian", "Solarian Sanctum", "Overworld", SANCTUM, 320, -100, 1400, false),
 	zone("Noctis", "Noctis Cathedrals", "Overworld", NOCTIS, 480, -100, 1400, false),
+	-- the vine spots, before the zones that hold them (zoneAt takes the first match)
+	zone(
+		"MistfallHollow",
+		"Mistfall Hollow",
+		"Overworld",
+		V2(VS.MistfallHollow.X, VS.MistfallHollow.Z),
+		14,
+		VS.MistfallHollow.Y - 4,
+		VS.MistfallHollow.Y + 20,
+		false
+	),
+	zone(
+		"SeedkeeperLedge",
+		"Seedkeeper's Ledge",
+		"Overworld",
+		V2(VS.SeedkeeperLedge.X, VS.SeedkeeperLedge.Z),
+		19,
+		VS.SeedkeeperLedge.Y - 3,
+		VS.SeedkeeperLedge.Y + 30,
+		false
+	),
 	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
 	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
 	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),
@@ -118,6 +147,11 @@ W.ZONES = {
 	zone("TempleRuins", "Overgrown Temple", "Overworld", P.templeRuins, 200, -100, 900, false),
 	zone("Catacombs", "Sealed Catacombs", "Overworld", P.catacombs, 150, -300, 900, false),
 	zone("CrystalMineGate", "Crystal Mine Gate", "Overworld", P.crystalMineGate, 150, -300, 900, false),
+	-- the coasts past the seals (#53): ahead of the realm zones, which they lie in
+	zone("MossmouthStrand", "Mossmouth Strand", "Overworld", V2(-3620, 1100), 320, -100, 600, false),
+	zone("LanternSands", "Lantern Sands", "Overworld", V2(700, 3700), 300, -100, 600, false),
+	zone("SylvanStrand", "Sylvan Strand", "Overworld", V2(3650, 2700), 320, -100, 600, false),
+	zone("StormwatchLight", "Stormwatch Light", "Overworld", V2(-1400, -3700), 160, 100, 900, false),
 	zone("RealmSolarian", "Solarian Dominion", "Overworld", V2(2650, -2650), 1050, -200, 2400, false),
 	zone("RealmSylvana", "Sylvana Wildwood", "Overworld", V2(2700, 2400), 1000, -200, 2400, false),
 	zone("RealmNoctis", "Noctis Reach", "Overworld", V2(-3000, 300), 700, -200, 2400, false),
@@ -128,9 +162,141 @@ W.ZONES = {
 	zone("Driftwood", "Driftwood Key", "Overworld", V2(-2400, 5050), 330, -100, 600, false),
 	zone("Inkwell", "Inkwell Atoll", "Overworld", V2(1900, 5150), 390, -100, 600, false),
 	zone("Farshore", "Farshore", "Overworld", V2(-150, 5600), 420, -100, 600, false),
+	zone("Inkdeep", "The Inkdeep", "Overworld", V2(3050, 5080), 526, -299, 600, false),
 	zone("DawnMeadow", "Dawn Meadow", "Overworld", V2(0, 0), W.DAWN_MEADOW_R, -100, 1400, true),
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }
+
+-- Wild sites (2026-12-22, #85): destinations in the ring between the villages and the kingdoms, where the map was
+-- empty, each on a flat, open spot clear of roads, rivers and zones (measured in Gameeee; bridges sit on their river's
+-- centreline and span `across`; any other site with `across` faces it instead of the hub). `tier` is the zone tier
+-- (W.tierAt). Beacon sites hold the world event's arena, levelled by WorldSites, and a waystone outside the arena.
+-- Each site is a zone, listed just before the realms: it wins over them and the Wilds, and the towns, landmarks and
+-- coasts listed earlier keep their own ground.
+export type Site = {
+	id: string,
+	name: string,
+	kind: string,
+	at: Vector2,
+	half: number,
+	tier: number,
+	beacon: boolean?,
+	across: Vector2?,
+}
+W.WILD_SITES = {
+	{
+		id = "SunkenNave",
+		name = "The Sunken Nave",
+		kind = "nave",
+		at = V2(-110, -3006),
+		half = 150,
+		tier = 2,
+		beacon = true,
+		across = V2(1, 0), -- the nave lies along its valley, its door and waystone on the low east side
+	},
+	{ id = "WyvernRoost", name = "Wyvern Roost", kind = "roost", at = V2(1104, -2669), half = 110, tier = 3 },
+	{ id = "Sunwatch", name = "Sunwatch Tower", kind = "tower", at = V2(1061, -1221), half = 80, tier = 1 },
+	{
+		id = "FrontierWatch",
+		name = "Frontier Watch",
+		kind = "fort",
+		at = V2(1800, -150), -- 300 studs short of the eastern seal, so its arena stays in open land
+		half = 150,
+		tier = 2,
+		beacon = true,
+	},
+	{
+		id = "SilverrunBridge",
+		name = "Silverrun Bridge",
+		kind = "bridge",
+		at = V2(2685, -2160),
+		half = 70,
+		tier = 3,
+		across = V2(0.812, -0.584),
+	},
+	{ id = "LanternCaps", name = "Lantern Caps", kind = "fungal", at = V2(131, 2762), half = 130, tier = 1 },
+	{
+		id = "BarrowCamp",
+		name = "Barrow Camp",
+		kind = "barrow",
+		at = V2(-2008, 2219),
+		half = 150,
+		tier = 2,
+		beacon = true,
+	},
+	{ id = "PilgrimsRest", name = "Pilgrim's Rest", kind = "shrine", at = V2(-2104, 107), half = 80, tier = 1 },
+	{
+		id = "MosswaterBridge",
+		name = "Mosswater Bridge",
+		kind = "bridge",
+		at = V2(-3325, 1485),
+		half = 70,
+		tier = 3,
+		across = V2(0.874, -0.486),
+	},
+	{ id = "AshenOssuary", name = "Ashen Ossuary", kind = "fossil", at = V2(-1570, -1350), half = 120, tier = 2 },
+	{
+		id = "CinderScar",
+		name = "Cinder Scar",
+		kind = "scar",
+		at = V2(-2541, -1705),
+		half = 150,
+		tier = 3,
+		beacon = true,
+	},
+	{ id = "HollowrootGate", name = "Hollowroot Undercroft", kind = "gate", at = V2(1319, 2827), half = 100, tier = 2 },
+} :: { Site }
+do
+	local realmAt = #W.ZONES
+	for i, z in W.ZONES do
+		if string.sub(z.id, 1, 5) == "Realm" then
+			realmAt = i
+			break
+		end
+	end
+	for i, site in W.WILD_SITES do
+		local z = zone(site.id, site.name, "Overworld", site.at, site.half, -100, 1400, false)
+		table.insert(W.ZONES, realmAt + i - 1, z)
+	end
+end
+
+-- Zone tiers: how dangerous and how rewarding a place is. 0 = safe (the hub and the Dawn Meadow), 1 = the meadows,
+-- villages and the Wilds, 2 = underground and the far wild sites, 3 = the kingdoms. A zone not named here takes its
+-- layer's default. Combat (owner omivie) reads W.tierAt for enemy strength and loot tier.
+W.TIER_OF = {
+	Hub = 0,
+	DawnMeadow = 0,
+	RealmSolarian = 3,
+	RealmSylvana = 3,
+	RealmNoctis = 3,
+	RealmDraconic = 3,
+	Castle = 3,
+	Cinderhold = 3,
+	Solarian = 3,
+	Noctis = 3,
+	WorldTree = 3,
+} :: { [string]: number }
+for _, site in W.WILD_SITES do
+	W.TIER_OF[site.id] = site.tier
+end
+local LAYER_TIER: { [string]: number } = { Overworld = 1, Underground = 2 }
+
+-- The tier of the first zone holding `p` (the order ZoneDiscovery uses), or 1 outside every zone.
+function W.tierAt(p: Vector3): number
+	for _, z in W.ZONES do
+		if
+			p.X >= z.min.X
+			and p.X <= z.max.X
+			and p.Y >= z.min.Y
+			and p.Y <= z.max.Y
+			and p.Z >= z.min.Z
+			and p.Z <= z.max.Z
+		then
+			return W.TIER_OF[z.id] or if z.safe then 0 else LAYER_TIER[z.layer] or 1
+		end
+	end
+	return 1
+end
 
 -- Flat build pads (terrain flattened to the local ground at the centre plus `raise`, then blended out over `blend`
 -- studs) so the architecture builders find level ground. The castle stands on a plateau whose cliff face carries the
@@ -323,8 +489,21 @@ W.WAYSTONES = {
 	{ id = "TempleRuins", label = "Overgrown Temple", at = P.templeRuins + V2(0, 160), layer = "Overworld" },
 	-- on the sand under the south cliff, past the Astral forest: players glide down, this stone takes them back
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
+	-- on the west beach by the Mossmouth, where swimmers and surfers come ashore (#53)
+	{ id = "Mossmouth", label = "Mossmouth Strand", at = V2(-3620, 950), layer = "Overworld" },
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
+-- a waystone on the entrance side of each beacon site (`across`, else toward the hub), at the edge of its zone and
+-- outside the event boss's reach and swipe (WorldLayout.spec), so arrivals and respawns are never in the fight
+for _, site in W.WILD_SITES do
+	if site.beacon then
+		local out = site.across or -site.at.Unit
+		table.insert(
+			W.WAYSTONES,
+			{ id = site.id, label = site.name, at = site.at + out * site.half * 0.98, layer = "Overworld" }
+		)
+	end
+end
 
 return W

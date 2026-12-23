@@ -15,8 +15,11 @@ local ORDER = {
 	"WorldBarriers",
 	"WorldZones",
 	"WorldPortals",
+	"WorldRealms",
 	"WorldCoast",
 	"WorldSpawnFrame",
+	"GoldenVale",
+	"SkyClouds",
 }
 
 return function(Kit: any): string

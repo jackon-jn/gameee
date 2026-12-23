@@ -4,8 +4,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -18,6 +20,8 @@ local GOLEM_RANGE = 160
 local GOLEM_EVERY = 0.5
 local MOVED = 2 -- studs the character walks before "firstSteps" may show
 local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
+local PROSE_HEIGHT = 0.16 -- of the screen
+local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
 
 local player = Players.LocalPlayer
 
@@ -44,8 +48,7 @@ local function build()
 		"",
 		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.64) -- above the bottom-centre hint boxes
+	label.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
 	label.Size = UDim2.fromScale(0.9, 0.16)
 	label.TextScaled = true
 	label.TextStrokeColor3 = Theme.INK
@@ -88,10 +91,28 @@ local function build()
 	strip, stripLabel, stripEdge = group, text, edge
 end
 
+-- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
+local function setHintHidden(hidden: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local hint = gui and gui:FindFirstChild("ForgeHint")
+	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
+	if panel then
+		panel.Visible = not hidden
+	end
+end
+
 local function showProse(text: string)
 	local label = prose :: TextLabel
-	-- centred, and as narrow on both sides as the skill cluster is on the right (the cap keeps it at most 640 wide)
-	label.Size = UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
+	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
+	local top = (label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch)
+	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
+	label.Size = if touch
+		then UDim2.fromScale(0.4, PROSE_HEIGHT)
+		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
+	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
@@ -106,6 +127,8 @@ local function showProse(text: string)
 	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	setHintHidden(false)
+	player:SetAttribute("CardsAside", nil)
 end
 
 local function showFable(text: string)
@@ -171,6 +194,8 @@ local function push(id: string, arg: string?)
 	table.insert(queue, { id = id, arg = arg })
 	task.spawn(drain)
 end
+-- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).
+Chronicler.say = push
 
 function Chronicler.start()
 	Net.onClient("Chronicle.Line", function(id: any, arg: any)

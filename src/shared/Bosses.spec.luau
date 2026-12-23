@@ -87,6 +87,15 @@ return function()
 	assert(Bosses.beyondLeash(c, Vector3.new(300, 0, 0), 260), "beyond the leash")
 	assert(not Bosses.beyondLeash(c, Vector3.new(200, 90, 0), 260), "inside the leash")
 
+	-- danger tiers (1..3 skulls) and exactly one night-only mini-boss (open-world pass, 2026-12-21)
+	assert(g.danger >= 1 and g.danger <= 3, "golem danger 1..3")
+	local night = 0
+	for id, m in Bosses.MINI do
+		assert(m.danger >= 1 and m.danger <= 3, `{id} danger 1..3`)
+		night += if m.nightOnly then 1 else 0
+	end
+	assert(night == 1, "exactly one mini-boss wakes only at night")
+
 	local e = Bosses.ELEVATOR
 	assert(e.speed > 0 and e.callRange > 0 and e.boardRange > 0 and e.settle >= 0, "elevator numbers positive")
 	assert(e.timeoutScale >= 2, "elevator timeout leaves room for a slow ride")

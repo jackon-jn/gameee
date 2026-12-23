@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Fireball.Config)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
+local PartBreaks = require(script.Parent.Systems.PartBreaks)
 
 local ABILITY = "EmberBolt" -- cooldown and rate-limit key
 local TARGET_TAG = "FireballTarget" -- test dummies; every Humanoid that is not the caster can be hit anyway
@@ -103,7 +105,7 @@ end
 
 local function targetOf(model: Model, caster: Model): Target?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local root = model:FindFirstChild("HumanoidRootPart")
+	local root = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart -- bosses have no HumanoidRootPart
 	if model == caster or humanoid == nil or root == nil or not root:IsA("BasePart") then
 		return nil
 	end
@@ -154,7 +156,7 @@ end
 -- Slides a body `displacement` studs over 0.2 s: an NPC by a mover, a player by their own client.
 local function shove(target: Target, from: Vector3, studs: number)
 	local away = (target.root.Position - from) * FLAT
-	if studs < 0.1 or away.Magnitude < 0.01 then
+	if studs < 0.1 or away.Magnitude < 0.01 or target.root.Anchored then
 		return
 	end
 	local displacement = away.Unit * studs
@@ -213,7 +215,7 @@ type Cast = { burned: { [Humanoid]: boolean }, hit: { [Model]: boolean }, origin
 
 local function strike(cast: Cast, target: Target, scale: number, push: number, from: Vector3)
 	cast.hit[target.model] = true
-	target.humanoid:TakeDamage(Config.damage(scale))
+	target.humanoid:TakeDamage(Config.damage(scale) * Limbs.weaponMultiplier(cast.caster))
 	shove(target, from, push)
 	if not cast.burned[target.humanoid] then
 		cast.burned[target.humanoid] = true
@@ -287,6 +289,12 @@ local function throwBolt(cast: Cast, root: BasePart, aim: Vector3, grown: number
 			local target = if model then targetOf(model, cast.caster) else nil
 			if target and not cast.hit[target.model] then
 				strike(cast, target, scale, push, origin)
+				PartBreaks.hit(
+					target.model,
+					{ result.Instance :: BasePart },
+					Config.damage(scale) * Limbs.weaponMultiplier(cast.caster),
+					result.Position
+				)
 				if pierceLeft <= 0 then
 					position += direction * result.Distance
 					finish(true)
