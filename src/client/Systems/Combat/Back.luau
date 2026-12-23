@@ -130,10 +130,13 @@ function Back.step(
 			return false
 		end
 		local new = dress(char, id, torso)
+		if not new then
+			return false
+		end
 		new.from = from
 		worn[char] = new
 	end
-	local now: any = worn[char] -- Worn, there by now
+	local now = worn[char]
 	now.t += dt
 	local at = Back.at(char, id, blocks(), dt)
 	local held = now.from
