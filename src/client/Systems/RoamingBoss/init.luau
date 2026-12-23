@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local FeelConfig = require(ReplicatedStorage.Shared.FeelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Feel = require(script.Parent.Parent.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -133,8 +134,29 @@ local function drawRing(model: Model, now: number)
 	outer.Parent, fill.Parent = workspace, workspace
 end
 
+-- Poses that broken limbs force this frame, and whether the left arm strikes in place of the lost right one.
+local forced: { [string]: CFrame } = {}
+local leftHanded = false
+local OTHER_ARM = { UpperArmL = "UpperArmR", UpperArmR = "UpperArmL", LowerArmL = "LowerArmR", LowerArmR = "LowerArmL" }
+local KNEEL = 1.05 -- radians a leg swings while the body is down PartBreaks.KNEEL_DROP studs
+
+local function readBreaks(model: Model)
+	table.clear(forced)
+	local left, right = PartBreaks.broken(model, "LeftLeg"), PartBreaks.broken(model, "RightLeg")
+	if model:GetAttribute("Kneeling") then
+		forced.LegL = CFrame.Angles(if left then -KNEEL else KNEEL, 0, 0)
+		forced.LegR = CFrame.Angles(if right then -KNEEL else KNEEL, 0, 0)
+	elseif left then
+		forced.LegL = CFrame.Angles(-0.25, 0, 0) -- dragged behind
+	elseif right then
+		forced.LegR = CFrame.Angles(-0.25, 0, 0)
+	end
+	leftHanded = PartBreaks.broken(model, "RightArm") and not PartBreaks.broken(model, "LeftArm")
+end
+
 local function set(name: string, goal: CFrame)
-	local motor = motors[name]
+	goal = forced[name] or goal
+	local motor = motors[if leftHanded then OTHER_ARM[name] or name else name]
 	if motor then
 		motor.Transform = motor.Transform:Lerp(goal, alpha)
 	end
@@ -170,6 +192,7 @@ local function pose(dt: number)
 		outer.Parent, fill.Parent = nil, nil
 	end
 
+	readBreaks(model)
 	if state == "Telegraph" and stomp then
 		set("Torso", CFrame.Angles(0.15, 0, 0))
 		set("Head", CFrame.Angles(0.2, 0, 0))
