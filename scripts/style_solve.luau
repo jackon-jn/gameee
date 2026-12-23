@@ -67,81 +67,8 @@ local function solve(side, body, hand, blade, edge, prev, wrist)
 	return { pitch, out, near(r, prev[3]), math.clamp(w, -100, 150) }
 end
 
-local function smooth(x)
-	x = math.clamp(x, 0, 1)
-	return x * x * (3 - 2 * x)
-end
-
 local function mix(a, b, u)
 	return a + (b - a) * u
-end
-
-local FORWARD = V(0, -0.1, -1).Unit
-local TIME = { 0, 0.28, 0.5, 0.72, 1 } -- a stroke's inner keys ...
-local GONE = { 0, 0.16, 0.52, 0.86, 1 } -- ... and how far the blade is by then: slow, whip, ease
-
--- What a stroke does at key i: { hand, blade, edge } for each arm it uses, and the body.
-local function strokeAt(s, i, two)
-	local u = GONE[i]
-	if s.kind == "slash" then
-		local across = V(math.cos(rad(s.tilt)), math.sin(rad(s.tilt)), 0)
-		local theta = mix(s.from, s.to, u)
-		local function dir(a)
-			return across * math.sin(rad(a)) + FORWARD * math.cos(rad(a))
-		end
-		local way = if s.to > s.from then 1 else -1
-		local edge = dir(theta + 90) * way
-		-- the hand leads early and the blade overtakes it at the end
-		local limit = if two then 62 else 96
-		local handAt = math.clamp(theta * (if two then 0.5 else 0.72), -limit, limit)
-		local hand = dir(handAt)
-		if two then
-			hand = (hand + V(-0.42, -0.12, 0)).Unit
-		end
-		local flat, up = math.cos(rad(s.tilt)), math.sin(rad(s.tilt))
-		local size = s.body or 1
-		return {
-			main = { hand = hand, blade = dir(theta), edge = edge },
-			lean = (8 - 0.13 * theta * up) * size,
-			twist = -0.32 * theta * flat * size,
-			roll = 0.06 * theta * flat * size,
-			counter = if s.to < s.from
-				then { mix(48, -40, u), mix(12, 36, u), 0 }
-				else { mix(-10, -42, u), mix(16, 44, u), 0 },
-		}
-	elseif s.kind == "thrust" then
-		local hand = V(mix(0.45, -0.12, u), mix(-0.75, s.height or -0.05, u), mix(0.5, -1, u))
-		return {
-			main = { hand = hand, blade = V(0, (s.height or 0) * 0.6, -1), edge = V(0, -1, 0) },
-			lean = mix(-2, 15, u) * (s.body or 1),
-			twist = mix(-34, 30, u) * (s.body or 1),
-			roll = 0,
-			counter = { mix(55, -45, u), mix(8, 30, u), 0 },
-		}
-	end
-	local at = 1 -- free poses: blend the two neighbours
-	local n = #s.poses
-	local x = 1 + (n - 1) * u
-	at = math.min(math.floor(x), n - 1)
-	local a, b, f = s.poses[at], s.poses[math.min(at + 1, n)], x - at
-	local function v3(k, default)
-		return vec(a[k] or default):Lerp(vec(b[k] or default), f)
-	end
-	return {
-		main = { hand = v3("hand"), blade = v3("blade", { 0, 0, -1 }), edge = V(0, -1, 0) },
-		off = if a.left then { hand = v3("left"), blade = V(0, 1, 0), edge = v3("leftEdge", { 0, 0, -1 }) } else nil,
-		lean = mix(a.lean or 0, b.lean or 0, f),
-		twist = mix(a.twist or 0, b.twist or 0, f),
-		roll = mix(a.roll or 0, b.roll or 0, f),
-		counter = { 0, 10, 0 },
-	}
-end
-
-local function mirror(part)
-	local function flip(v)
-		return V(-v.X, v.Y, v.Z)
-	end
-	return { hand = flip(part.hand), blade = flip(part.blade), edge = flip(part.edge) }
 end
 
 -- The 11 pose numbers of a hold (hand and blade directions, left arm angles or a direction).
@@ -165,105 +92,87 @@ end
 
 local worst = 0
 
-local function build(style, move, idle, ending, name)
-	local tempo = style.tempo
-	local slow = move.slow or 1
+-- The keys of a move, filled in every STEP seconds on smooth curves through its directions, then solved into arm angles.
+local STEP = 0.045
+local FIRST = { "hand", "blade", "edge", "left" } -- 12 numbers, then lean and twist
+local SECOND = { "roll", "st", "spin", "lift" }
+
+local function build(design, move, idle, ending, name)
 	local rows = {}
 	local function add(t, r)
 		table.insert(rows, table.move(r, 1, 14, 2, { t }))
 	end
 	add(0, idle)
-	local prevR = { idle[1], idle[2], idle[3], idle[4] }
-	local prevL = { idle[5], idle[6], idle[7], 60 }
-	local t = 0
-	local windows = {}
-	local wind
-	for n, s in move.strokes do
-		local side = s.side or 1
-		local windup = (if n == 1 then tempo[1] * slow else tempo[1] * 0.55) * (s.wait or 1)
-		local time = tempo[2] * (s.time or 1) * (if n == #move.strokes then math.sqrt(slow) else 1)
-		t += windup
-		wind = wind or t
-		for i = 1, 5 do
-			local p = strokeAt(s, i, style.twoHand ~= nil)
-			local main, off = p.main, p.off
-			local lean, twist, roll = p.lean, p.twist, p.roll
-			if side == -1 then
-				main, off = nil, mirror(p.main)
-				twist, roll = -twist, -roll
-			elseif s.both then
-				off = mirror(p.main)
-				twist, roll = 0, 0
-			end
-			local body = W.body(lean, twist, roll)
-			local r, l
-			if main then
-				r = solve(1, body, main.hand, main.blade, main.edge, prevR)
-			else
-				local g = p.counter -- the idle right hand counter-swings instead
-				r = { idle[1] * 0.4 + g[1] * 0.6, math.max(idle[2], g[2]), idle[3], idle[4] }
-			end
-			if off then
-				l = solve(-1, body, off.hand, off.blade, off.edge, prevL, 60)
-			else
-				l = table.clone(p.counter)
-				l[3] = 0
-			end
-			prevR, prevL = r, { l[1], l[2], l[3], 60 }
-			local st = (s.st or 26) * (0.45 + 0.55 * GONE[i]) * (if side == -1 then -1 else 1)
-			add(t + time * TIME[i], { r[1], r[2], r[3], r[4], l[1], l[2], l[3], lean, twist, roll, st, 0, 0, 0 })
+	local first, second = {}, {}
+	local function pack(key)
+		local a, b = { key.t }, { key.t }
+		for _, field in FIRST do
+			local v = key[field]
+			v = if field == "left" then V(v[1], v[2], v[3]) else vec(v).Unit
+			table.insert(a, v.X)
+			table.insert(a, v.Y)
+			table.insert(a, v.Z)
 		end
-		table.insert(windows, { t + time * 0.12, t + time * 0.97, side })
-		t += time
+		table.insert(a, key.lean or 0)
+		table.insert(a, key.twist or 0)
+		for _, field in SECOND do
+			table.insert(b, key[field] or 0)
+		end
+		table.insert(first, a)
+		table.insert(second, table.move(table.create(10, 0), 1, 10, 6, b))
 	end
-	local rest = tempo[3] * slow
-	local last = table.clone(rows[#rows]) -- drifts on a little, then home
-	for c = 2, 15 do
-		last[c] = mix(last[c], idle[c - 1], 0.12)
+	local start = table.clone(design.idle)
+	start.t = 0
+	pack(start)
+	for _, key in move.keys do
+		pack(key)
 	end
-	last[1] = t + rest * 0.35
-	table.insert(rows, last)
+	local prev = { idle[1], idle[2], idle[3], idle[4] }
+	local function solved(t)
+		local a, b = W.sample(first, t), W.sample(second, t)
+		local lean, twist, roll = a[13], a[14], b[1]
+		local r =
+			solve(1, W.body(lean, twist, roll), V(a[1], a[2], a[3]), V(a[4], a[5], a[6]), V(a[7], a[8], a[9]), prev)
+		prev = r
+		add(t, { r[1], r[2], r[3], r[4], a[10], a[11], a[12], lean, twist, roll, b[2], b[3], b[4], 0 })
+	end
+	for i = 2, #first do
+		local from, to = first[i - 1][1], first[i][1]
+		local pieces = math.max(1, math.floor((to - from) / STEP))
+		for k = 1, pieces do
+			solved(mix(from, to, k / pieces))
+		end
+	end
+	local last = rows[#rows]
+	local t = move.over
+	local done = math.max(t + move.rest, last[1] + 0.05)
+	local spun = math.floor((move.keys[#move.keys].spin or 0) / 360 + 0.5) * 360
 	local before = last
 	local function settle(at, pose)
 		local r = table.clone(pose)
 		for _, c in { 1, 3, 5, 7 } do
 			r[c] = near(pose[c], before[c + 1])
 		end
+		r[12] = spun
 		add(at, r)
 		before = rows[#rows]
 	end
-	local done = t + rest
-	if ending then
-		settle(done + 0.12, ending)
-		settle(done + 0.55, ending)
-		settle(done + 1, idle)
+	if ending and not move.quiet then
+		local drift = table.clone(last) -- the weight runs on a little before the fighter gathers
+		for c = 2, 13 do
+			drift[c] = mix(last[c], ending[c - 1], 0.1)
+		end
+		drift[2], drift[4] = last[2], last[4]
+		drift[1], drift[13] = last[1] + 0.07, spun
+		table.insert(rows, drift)
+		settle(done + 0.14, ending)
+		settle(done + 0.6, ending)
+		settle(done + 1.1, idle)
 	else
 		settle(done, idle)
 	end
-
-	-- whole-body tracks: spin and flip ramp over the strokes, lift is a hop
-	local from, to = (wind or 0) * 0.55, t
-	if move.spin or move.flip or move.lift then
-		local dense = { rows[1] }
-		for i = 2, #rows do
-			local a, b = rows[i - 1][1], rows[i][1]
-			local pieces = math.ceil((b - a) / 0.05)
-			for k = 1, pieces - 1 do
-				local at = a + (b - a) * k / pieces
-				table.insert(dense, table.move(W.sample(rows, at), 1, 14, 2, { at }))
-			end
-			table.insert(dense, rows[i])
-		end
-		rows = dense
-		local landAt = if move.lift then to - tempo[2] * 0.25 else to
-		for _, row in rows do
-			local u = math.clamp((row[1] - from) / (to - from), 0, 1)
-			local air = math.clamp((row[1] - from * 0.6) / (landAt - from * 0.6), 0, 1)
-			row[13] = (move.spin or 0) * (0.35 * u + 0.65 * smooth(u))
-			row[14] = (move.lift or 0) * 4 * air * (1 - air)
-			row[15] = (move.flip or 0) * smooth(math.clamp((row[1] - from) / ((landAt - from) * 0.9), 0, 1))
-		end
-	end
+	local windows = move.windows or { { t * 0.5, t } }
+	local wind = windows[1][1]
 
 	-- the hit of each window: where the tip is farthest in front
 	local hits = {}
@@ -272,9 +181,7 @@ local function build(style, move, idle, ending, name)
 		for k = 1, 19 do
 			local at = w[1] + (w[2] - w[1]) * k / 20
 			local row = W.sample(rows, at)
-			local tip = if w[3] == -1
-				then W.whole(row) * W.body(row[8], row[9], row[10]) * W.hand(-1, W.arm(-1, row[5], row[6], row[7]))
-				else W.tip(row, 3)
+			local tip = W.tip(row, 3)
 			if tip.Z < bestZ then
 				best, bestZ = at, tip.Z
 			end
@@ -301,7 +208,7 @@ local function build(style, move, idle, ending, name)
 		windup = (wind or 0) * 0.8,
 		windows = windows,
 		hits = hits,
-		gap = t + rest * 0.4,
+		gap = t + move.rest * 0.4,
 		done = done,
 		shape = move.shape or "cut",
 		power = move.power or 1,
@@ -346,16 +253,7 @@ for _, kind in sorted(DESIGN) do
 	table.insert(out, `\t\t\tidle = {fmt(idle)},`)
 	table.insert(out, `\t\t\trun = {fmt(run)},`)
 	table.insert(out, `\t\t\tswing = {style.swing or 8},`)
-	table.insert(out, `\t\t\tleftFree = {tostring(style.twoHand == nil and not style.guard)},`)
-	if style.twoHand then
-		table.insert(out, `\t\t\ttwoHand = {style.twoHand},`)
-	end
-	if style.drag then
-		table.insert(out, "\t\t\tdrag = true,")
-	end
-	if style.float then
-		table.insert(out, "\t\t\tfloat = true,")
-	end
+	table.insert(out, "\t\t\tleftFree = true,")
 	table.insert(out, "\t\t},")
 	table.insert(out, `\t\tblock = {fmt(holdRow(style.block, { idle[1], idle[2], idle[3], idle[4] }))},`)
 	table.insert(out, "\t\tmoves = {")
@@ -367,12 +265,9 @@ for _, kind in sorted(DESIGN) do
 		if #c.windows > 1 then
 			local more = {}
 			for i = 2, #c.windows do
-				table.insert(more, fmt({ c.windows[i][1], c.windows[i][2], c.hits[i], c.windows[i][3] }))
+				table.insert(more, fmt({ c.windows[i][1], c.windows[i][2], c.hits[i], 1 }))
 			end
 			table.insert(out, `\t\t\t\tmore = \{ {table.concat(more, ", ")} },`)
-		end
-		if c.windows[1][3] == -1 then
-			table.insert(out, "\t\t\t\tleft = true,")
 		end
 		if c.slam then
 			table.insert(out, "\t\t\t\tslam = true,")
