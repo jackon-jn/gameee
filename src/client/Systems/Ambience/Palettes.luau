@@ -66,9 +66,9 @@ local DAY: Look = {
 	tint = c(255, 246, 228),
 	saturation = 0.18,
 	contrast = 0.1,
-	cover = 0.5,
-	cloudDensity = 0.55,
-	cloudColor = c(255, 250, 240),
+	cover = 0.58,
+	cloudDensity = 0.7,
+	cloudColor = c(255, 252, 244),
 	rays = 0.12,
 	motes = 10,
 }
@@ -165,10 +165,10 @@ local KEYS: { { t: number, look: Look } } = {
 		},
 	},
 	{ t = 9.5, look = DAY },
-	{ t = 15.5, look = DAY },
-	-- the long golden afternoon: full from the hero clock, held to 17.5
-	{ t = LightingPresetConfig.HERO_CLOCK, look = GOLDEN },
-	{ t = 17.5, look = GOLDEN },
+	{ t = 15.2, look = DAY },
+	-- the long golden afternoon
+	{ t = LightingPresetConfig.GOLDEN_FROM, look = GOLDEN },
+	{ t = LightingPresetConfig.GOLDEN_TO, look = GOLDEN },
 	{
 		t = 18.5,
 		look = {

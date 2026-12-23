@@ -12,6 +12,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
+local Limbs = require(script.Parent.Limbs)
 local Omen = require(script.Parent.Omen)
 
 type Entry = { id: string, home: Vector2, roam: number }
@@ -62,6 +63,7 @@ local function pay(spec: Bosses.Mini, position: Vector3)
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
+			Limbs.bossFelled(player, "Warden")
 		end
 	end
 end
@@ -80,17 +82,18 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
 			victim:TakeDamage(spec.swipeDamage)
+			Limbs.hit(player, spec.swipeDamage, "Swipe", origin)
 		end
 	end
 end
 
 -- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
 local function live(entry: Entry, spec: Bosses.Mini): boolean
-	local home = Vector3.new(entry.home.X, 0, entry.home.Y)
+	local homeY = groundY(entry.home.X, entry.home.Y, 0)
+	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
 	local model = BossModel.build(entry.id)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
-	local homeY = groundY(home.X, home.Z, 0)
 	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
 	model:PivotTo(CFrame.new(home.X, homeY + 0.5, home.Z))
 	model:SetAttribute("BossId", entry.id)

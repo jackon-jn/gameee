@@ -22,7 +22,8 @@ local SEND_GAP = 0.5 -- seconds between two snapshots to one player
 local MIN_STEP, MAX_STEP = 1, 40 -- studs one second of walking may add; a bigger jump is a teleport or a lift
 local MEET_EVERY = 2 -- seconds between creature checks
 local SPECIES_ORDER = { "Stag", "Wolf", "Warhorse", "Knight", "Drake" }
-local STAT_OF = { forge = "forged", travel = "travels", golem = "golems", walk = "walked" } :: { [string]: string }
+local STAT_OF =
+	{ forge = "forged", travel = "travels", golem = "golems", walk = "walked", mend = "mended" } :: { [string]: string }
 
 PlayerData.register("Journal", {
 	day = -1,
@@ -83,7 +84,7 @@ local function journalOf(data: Data): Data
 			j.met[key] = {}
 		end
 	end
-	for _, key in { "walked", "forged", "travels", "golems", "playtime", "questGold" } do
+	for _, key in { "walked", "forged", "travels", "golems", "playtime", "questGold", "mended" } do
 		if type(j.stats[key]) ~= "number" then
 			j.stats[key] = 0
 		end

@@ -4,6 +4,8 @@
 -- The version is saved as PlayerData.version; a save without one is version 1.
 -- To change the saved shape or rename a saved id: append a step to STEPS (step N takes a save from version N to
 -- N + 1) and add its case to SaveMigrations.spec. A step must tolerate missing or malformed keys.
+local Bloodlines = require(script.Parent.Bloodlines)
+
 local SaveMigrations = {}
 
 type Data = { [string]: any }
@@ -73,6 +75,15 @@ local STEPS: { Step } = {
 	-- zone id is dropped on load as unknown and the old waystone key never matches a stone: the progress is lost.
 	function(data)
 		renameWorldId(data, "VolcanicManor", "Cinderhold", "Cinderhold Manor")
+	end,
+	-- 2 -> 3: bloodlines got a lock. One rolled before it that a new roll would lock is locked, so nobody rolls over it
+	-- by accident.
+	function(data)
+		local own = data.Bloodline
+		local line = if type(own) == "table" then Bloodlines.get(own.id) else nil
+		if line and Bloodlines.RARITIES[line.rarity].rank >= Bloodlines.GUARD_RANK then
+			own.locked = true
+		end
 	end,
 }
 

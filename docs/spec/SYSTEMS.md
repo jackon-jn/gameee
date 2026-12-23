@@ -31,15 +31,20 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
   stands in. Replace with a real heartbeat id when one is proven.
 
 ## Bloodline
-- Six bloodlines in `src/shared/Bloodlines.luau` (no combat stats).
-- The first roll is free, on the title screen (`Bloodline.Roll`, docs/MVP-SPEC.md "Title screen and first bloodline
-  roll"). Later rerolls cost `Bloodlines.REROLL_COST` (300) gold, only at the shrine; there is no cooldown.
-- Server prompt "Reroll bloodline" (hold 1.5 s) is added to every part tagged `BloodlineShrine`. Checks: data loaded,
-  live character, within 24 studs, 1 s use gap; free if the player has no bloodline yet, else the gold is spent first.
-  The roll is server-side (`Random`) and never repeats the current line.
-- Saved key `Bloodline` = `{ id = string, at = os.time() of the last roll }`. Player attribute `Bloodline` = id, or
-  `""` once the save is loaded without one.
-- Client -> server `Bloodline.Roll()`. Server -> client `Bloodline.Revealed(id, isNew)` and `Bloodline.Refused(cost)`.
+- Six bloodlines in `src/shared/Bloodlines.luau`, each with a rarity, a weight and a small passive (at most a few percent
+  run speed and a little max health). First-roll chances: Common 48%, Rare 28%, Epic 14%, Legendary 8%, Mythic 2%.
+- Every save has `START_SPINS` (1) free roll; after that a roll costs `Bloodlines.REROLL_COST` (300) gold. No cooldown, no
+  pity, no Robux. If gold or spins are ever sold for Robux, gate rolls with PolicyService first.
+- A roll never repeats the current line; the other weights are scaled up to 100% and the menu shows those numbers.
+- Epic or better (`GUARD_RANK`) locks itself. A locked line cannot be rolled; only the tome menu locks and unlocks.
+- Rolled in the tome menu (docs/MVP-SPEC.md "Tome menu") or at a part tagged `BloodlineShrine` (prompt "Reroll
+  bloodline", hold 1.5 s; save loaded, live character, within 24 studs, 1 s use gap).
+- Saved key `Bloodline` = `{ id, at = os.time() of the last roll, spins, locked }`. Player attributes `BloodlineSpins`,
+  `BloodlineLocked` and `Bloodline` (nil = loading, `""` = loaded without one).
+- Client -> server `Bloodline.Roll(seenId, payGold)` (2/s; dropped unless `seenId` is the current line) and
+  `Bloodline.Lock(locked)` (4/s). Server -> client `Bloodline.Revealed(id, isNew)` and
+  `Bloodline.Refused("gold" | "locked")`.
+- Max health is applied by `Bloodline`, run speed by `HubSafeZone`.
 
 ## StoryQuest
 - Saved key `StoryQuest` = `{ step = 1..5, unlocks = { WindSlash = true, Mount = true } }` (5 = finished).
