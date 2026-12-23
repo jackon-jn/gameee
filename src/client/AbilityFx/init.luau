@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Kit = require(script.Parent.FireballFx.Kit)
 
 local Body = require(script.Body)
+local Flames = require(script.Flames)
 local Forge = require(script.Forge)
 local SkyAim = require(script.SkyAim)
 local Fade = require(script.Fade)
@@ -375,7 +376,11 @@ function AbilityFx.start()
 	for role, variants in SoundBank do
 		Kit.SOUNDS[role] = variants :: any
 	end
-	task.spawn(Creatures.start) -- first: a mesh needs more of the memory budget at once than any picture
+	-- first: a mesh needs more of the memory budget at once than any picture
+	task.spawn(function()
+		Flames.start()
+		Creatures.start()
+	end)
 	Paint.start()
 	Body.start()
 	Forge.start()

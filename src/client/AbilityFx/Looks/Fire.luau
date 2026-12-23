@@ -433,27 +433,27 @@ end
 Fire["Ember Bolt"] = {
 	cast = function(fx)
 		local move = Abilities.BY_NAME[fx.name].move
-		Forge.take(fx, move.charge or 1, (move.ready or 6) + 1)
+		Forge.take(fx, move.charge or 1, (move.ready or 6) + 1, { least = 0.7, most = 5.4, low = false })
 	end,
 	throw = function(fx)
-		Forge.sling(fx, fx.time, false)
+		Forge.sling(fx, fx.time, "throw")
 	end,
 	lob = function(fx)
-		Forge.sling(fx, fx.time, true)
+		Forge.sling(fx, fx.time, "lob")
 	end,
 	away = function(fx)
-		Forge.out(fx.caster)
+		Forge.out(fx.caster, fx.name)
 	end,
 	bolt = function(fx)
-		Forge.comet(fx, (fx.data.size or 1) * 1.9)
+		Forge.comet(fx, fx.data.size or 1)
 		Blaze.launch(fx, (fx.data.size or 1) * 1.6)
-		fx:sound("fireball_launch", { volume = 0.7 })
+		fx:sound("ember_throw")
 	end,
 	boltEnd = function(fx)
 		Forge.explode(fx.at, 1, fx.dir)
 		Forge.ring(Kit.facing(fx.at, fx.dir), 1.5, 9, 0.25)
 		fx:shake(0.25)
-		fx:sound("fire_explosion_small", { volume = 0.6 })
+		fx:sound("ember_burst")
 	end,
 	burst = function(fx)
 		Blaze.blast(fx.at, fx.radius, 1)
@@ -649,7 +649,7 @@ Fire["Kettle Kick"] = {
 	ignite = Skyfire.ignite,
 	diveEnd = Skyfire.diveEnd,
 	meteor = function(fx)
-		Blaze.blast(fx.at + UP, fx.radius, 1.25)
+		Blaze.blast(fx.at + UP, fx.radius, 1.25, "kick_blast")
 		if fx.mine then
 			Feel.zoomKick(9, 0.4)
 		end
@@ -1249,13 +1249,17 @@ Fire["White Heat"] = {
 
 Fire["Kiln of the Sky"] = {
 	cast = function(fx)
-		Forge.take(fx, 0.6, (Abilities.BY_NAME[fx.name].move.ready or 8) + 1)
+		local life = (Abilities.BY_NAME[fx.name].move.ready or 8) + 1
+		Forge.take(fx, 0.6, life, { least = 0.6, most = 3.2, low = true })
 	end,
-	raise = function(fx) -- the ball in hand is the flare that opens the sky
-		Skyfire.flare(fx, Forge.out(fx.caster))
+	raise = function(fx) -- the ball by the hip is swung up and is the flare that opens the sky
+		Forge.sling(fx, 0.2, "raise")
+		task.delay(0.2, function()
+			Skyfire.flare(fx, Forge.out(fx.caster, fx.name))
+		end)
 	end,
 	away = function(fx)
-		Forge.out(fx.caster)
+		Forge.out(fx.caster, fx.name)
 	end,
 	kiln = Skyfire.ring,
 	stone = Skyfire.stone,

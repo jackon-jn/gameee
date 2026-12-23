@@ -12,24 +12,35 @@ local FireballFx = script.Parent.Parent.FireballFx
 local Feel = require(FireballFx.Feel)
 local Kit = require(FireballFx.Kit)
 local Sun = require(FireballFx.LeashedSun).Pieces
+local Flames = require(script.Parent.Flames)
 local Paint = require(script.Parent.Paint)
 
 type Fx = Paint.Fx
-type Mote = { part: Part, born: number, life: number, out: Vector3, axis: Vector3, size: number }
+local GROW_SOUND = 1.2 -- seconds "ember_grow" lasts
+type Mote = { part: Part, trail: Part?, born: number, life: number, from: Vector3, side: Vector3, size: number }
+export type Size = { least: number, most: number, low: boolean } -- studs across when new and when full; held by the hip?
 type Held = {
+	rising: Sound?, -- the sound of its growth: ends with it
+	size: Size,
+	grown: number, -- 0 to 1
+	licks: Flames.Copy,
+	nextSwirl: number,
 	ball: any,
 	motes: { Mote },
+	was: Vector3,
+	lean: Vector3, -- the way its flames stream
 	pulse: number, -- 1 when a mote has just gone in, falls to 0
 	at: Vector3,
 	diameter: number,
 	from: string,
 	born: number,
 	grow: number, -- seconds until it is full
+	name: string, -- its ability
 	life: number, -- seconds until it goes by itself, should the server's word get lost
 	stage: number,
 	angle: number,
 	nextDraw: number,
-	slung: { at: number, time: number, lob: boolean, from: Vector3, ribbon: Part, thread: Part }?,
+	slung: { at: number, time: number, way: string, from: Vector3, ribbon: Part, thread: Part }?,
 }
 
 local WHITE_HOT = Color3.fromRGB(255, 248, 215)
@@ -40,11 +51,13 @@ local EMBER = Color3.fromRGB(255, 84, 14) -- a paler one turns lime on lit groun
 local SOOT = Color3.fromRGB(24, 16, 14)
 local DUST = Color3.fromRGB(150, 135, 115)
 local UP = Vector3.yAxis
-local MOTES = 14 -- bits of energy on their way into one sun at a time
+local MOTES = 26 -- bits of energy on their way into one sun at a time
 local WAIT = 0.35 -- seconds a slung sun waits for the server's shot before it goes
+local COMET = 2.1 -- studs across a thrown sun, for each 1 of its size
+local LICK = 0.8 -- scale of the solid flames for each stud of a ball
 local JOIN = 0.12 -- seconds a comet takes from where the sun was to its real flight
 
-local Forge = { Sun = Sun, at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
+local Forge = { Sun = Sun, LICK = LICK, at = nil :: Vector3? } -- `at`: the middle of the landing circle while it shows
 local suns: { [Model]: Held } = {}
 local gone: { [Model]: { at: Vector3, when: number } } = setmetatable({}, { __mode = "k" }) :: any -- where a slung sun was last
 
@@ -95,6 +108,11 @@ function Forge.circle(at: Vector3?, radius: number?)
 	end
 end
 
+-- A frame at `at` whose +Z, the way a flame streams, points along `tail`.
+function Forge.flow(at: Vector3, tail: Vector3): CFrame
+	return CFrame.lookAt(at, at - tail, if math.abs(tail.Y) > 0.95 then Vector3.xAxis else UP)
+end
+
 -- Where each weapon holds it ---------------------------------------------------------------------------------------------------
 
 local function mark(caster: Model, name: string): Vector3?
@@ -108,7 +126,7 @@ local function mark(caster: Model, name: string): Vector3?
 end
 
 -- Where the energy comes from, the point a sun of `size` studs hangs at, and how wide it circles there.
-local function hold(caster: Model, from: string, size: number): (Vector3, Vector3, number)
+local function hold(caster: Model, from: string, size: number, low: boolean): (Vector3, Vector3, number)
 	local pivot = caster:GetPivot()
 	local hand = Kit.hand(caster, false) or pivot.Position
 	if from == "blade" then -- runs up the blade and sits on its point
@@ -124,10 +142,15 @@ local function hold(caster: Model, from: string, size: number): (Vector3, Vector
 	elseif from == "ground" then -- out of the ground beside the planted blade
 		local beside: Vector3 = pivot:PointToWorldSpace(Vector3.new(2.6, 0, -2.4))
 		local foot = Kit.ground(beside)
-		return foot, foot + UP * (2.6 + size * 0.5), 0.4
+		return foot, foot + UP * ((if low then 0.5 else 2.6) + size * 0.5), 0.4
 	elseif from == "beside" then -- floats on its own over the open book
 		local book = mark(caster, "Tip") or hand
-		return book, pivot:PointToWorldSpace(Vector3.new(-2.6, 2.4 + size * 0.3, -1)), 0.3
+		local high = if low then size * 0.5 - 2.2 else 2.4 + size * 0.3
+		return book, pivot:PointToWorldSpace(Vector3.new(-2.2 - size * 0.25, high, -1)), 0.3
+	end
+	if low then -- cupped beside the hip, just over the ground
+		local at = hand + pivot.RightVector * size * 0.42 + pivot.LookVector * size * 0.2
+		return hand, Vector3.new(at.X, math.max(at.Y, pivot.Position.Y - 2.6 + size * 0.5), at.Z), 0
 	end
 	-- just off the palm, never over the chest: on along the arm, up and a little ahead
 	local shoulder = pivot:PointToWorldSpace(Vector3.new(1.5, 1, 0))
@@ -176,9 +199,16 @@ local function drop(caster: Model)
 	local sun = suns[caster]
 	if sun then
 		suns[caster] = nil
+		if sun.rising then
+			sun.rising:Destroy()
+		end
 		Sun.freeBall(sun.ball)
+		Flames.free(sun.licks)
 		for _, mote in sun.motes do
 			mote.part:Destroy()
+			if mote.trail then
+				Kit.dropTrail(mote.trail)
+			end
 		end
 		if sun.slung then
 			Kit.dropTrail(sun.slung.ribbon)
@@ -187,10 +217,13 @@ local function drop(caster: Model)
 	end
 end
 
--- It goes out: a breath of thin black smoke.
--- Returns where it was.
-function Forge.out(caster: Model): Vector3?
+-- It goes out: a breath of thin black smoke. Returns where it was.
+-- Only the sun of ability `name`: word that the last one was put away can arrive when the next is already in hand.
+function Forge.out(caster: Model, name: string): Vector3?
 	local sun = suns[caster]
+	if sun and sun.name ~= name then
+		return nil
+	end
 	if sun then
 		Kit.burst(Sun.SMOKE, CFrame.new(sun.at), SOOT, sun.diameter * 0.5, 4)
 		Kit.burst(Sun.SPARKS, CFrame.new(sun.at), YELLOW, 0.4, 5)
@@ -199,14 +232,21 @@ function Forge.out(caster: Model): Vector3?
 	return sun and sun.at
 end
 
-function Forge.take(fx: Fx, grow: number, life: number)
+function Forge.take(fx: Fx, grow: number, life: number, size: Size)
 	local caster = fx.caster
 	drop(caster)
 	local from = Casting.style(select(2, Weapons.held(caster))).from
-	local foot, at = hold(caster, from, Sun.SMALL * Sun.HELD)
+	local foot, at = hold(caster, from, size.least, size.low)
 	suns[caster] = {
+		name = fx.name,
+		size = size,
+		grown = 0,
+		licks = Flames.take("flame"),
+		nextSwirl = 0,
 		ball = Forge.newBall(at),
 		motes = {},
+		was = at,
+		lean = UP,
 		pulse = 0,
 		at = at,
 		diameter = 0.2,
@@ -218,32 +258,39 @@ function Forge.take(fx: Fx, grow: number, life: number)
 		angle = 0,
 		nextDraw = 0,
 		slung = nil,
+		rising = nil,
 	}
-	Kit.play("fire_ignite", foot, { volume = 0.6 })
+	Kit.play("ember_catch", foot)
+	if grow > 0.3 then -- a slow one also hums louder and higher while it drinks the air round it
+		suns[caster].rising = Kit.play("ember_grow", caster.PrimaryPart :: BasePart, { pitch = GROW_SOUND / grow })
+	end
 	if from == "ground" then
 		Kit.burst(Sun.PUFF, CFrame.new(foot), DUST, 1, 6)
 		Kit.burst(Sun.SPARKS, CFrame.new(foot), YELLOW, 0.8, 12)
 	end
 end
 
--- The body starts to throw (or lob) it: `time` seconds until it leaves.
-function Forge.sling(fx: Fx, time: number, lob: boolean)
+-- The body starts to "throw", "lob" or "raise" it: `time` seconds until it leaves.
+function Forge.sling(fx: Fx, time: number, way: string)
 	local caster = fx.caster
 	local sun = suns[caster]
 	if not sun or sun.slung then
 		return
 	end
+	if sun.rising then
+		sun.rising:Destroy()
+	end
 	sun.slung = {
 		at = os.clock(),
 		time = math.max(time, 0.05),
-		lob = lob,
+		way = way,
 		from = sun.at,
 		ribbon = Kit.trail(sun.at, ORANGE, sun.diameter * 0.6, 0.22),
 		thread = Kit.trail(sun.at, WHITE_HOT, sun.diameter * 0.25, 0.16),
 	}
 	local root = fx.caster.PrimaryPart
 	if root then
-		Kit.play("fire_whoosh", root, { pitch = if lob then 0.95 else 1.2, volume = 0.7 })
+		Kit.play("ember_swing", root, { pitch = if way == "throw" then 1.1 else 0.9 })
 		if sun.from == "hand" or sun.from == "ground" then
 			Kit.burst(Sun.PUFF, CFrame.new(Kit.ground(root.Position)), DUST, 1.2, 7)
 		end
@@ -255,16 +302,30 @@ local function pop(caster: Model, sun: Held)
 	local at, step = sun.at, sun.stage
 	Kit.burst(Sun.STAR, CFrame.new(at), YELLOW, 0.4 + 0.3 * step, 1)
 	Kit.burst(Sun.SPARKS, CFrame.new(at), YELLOW, 0.6, 6 + 4 * step)
-	Kit.play("fire_ignite", at, { pitch = 0.9 + 0.15 * step, volume = 0.35 })
+	Kit.play(if step < 3 then "ember_step" else "ember_full", at, { pitch = 0.9 + 0.12 * step })
+	-- a crown of fire bursts out round it and is gone
+	local wide = sun.diameter
+	Flames.play("burst", function()
+		return CFrame.new(sun.at - UP * sun.diameter * 0.3)
+	end, Vector3.one * wide * 0.7, Vector3.one * wide * (1 + 0.2 * step), 0.26)
 	if step < 3 then
 		return
 	end
-	Kit.flash(at, ORANGE, 18)
+	Kit.flash(at, ORANGE, 24)
+	Kit.burst(Sun.SPARKS, CFrame.new(at), YELLOW, 1.2, 24)
 	if caster == Players.LocalPlayer.Character then
-		Feel.shake(0.15)
+		Feel.shake(0.25)
 	end
-	local wide = Sun.FULL * Sun.HELD
-	Forge.ring(CFrame.new(at) * CFrame.Angles(math.pi / 2, 0, 0), wide, wide * 3, 0.25)
+	Forge.ring(CFrame.new(at) * CFrame.Angles(math.pi / 2, 0, 0), wide, wide * 2.6, 0.25)
+end
+
+-- The solid flames round it stream up, and back when it moves.
+local function lick(sun: Held, at: Vector3, diameter: number)
+	local moved = at - sun.was
+	sun.was = at
+	sun.lean = sun.lean:Lerp(UP * 0.12 - (if moved.Magnitude > 6 then Vector3.zero else moved), 0.25)
+	local tail = if sun.lean.Magnitude > 0.01 then sun.lean.Unit else UP
+	Flames.place(sun.licks, Forge.flow(at, tail), Vector3.new(1, 1, 0.75) * diameter * LICK, 0.1)
 end
 
 local function sling(caster: Model, sun: Held, now: number)
@@ -275,17 +336,22 @@ local function sling(caster: Model, sun: Held, now: number)
 		return
 	end
 	local u = math.min(age / slung.time, 1)
-	local swell = sun.diameter * (1 + (1 / Sun.HELD - 1) * u)
-	local _, at = hold(caster, sun.from, swell)
+	-- it leaves as big as the comet it becomes
+	local goal = if slung.way == "raise" then sun.diameter * 0.8 else COMET * (1 + 1.6 * math.max(sun.grown, 0.15))
+	local swell = sun.diameter + (goal - sun.diameter) * u
+	local _, at = hold(caster, sun.from, swell, sun.size.low and u < 0.35)
 	local pivot = caster:GetPivot()
-	if sun.from == "hand" then
+	if slung.way == "raise" then -- scooped up from the hip and over the head, whoever or whatever holds it
+		local sky = pivot.Position + UP * (4.5 + swell * 0.5) + pivot.LookVector * 1.5
+		at = at:Lerp(sky, u ^ 3) + pivot.LookVector * 1.5 * math.sin(u * math.pi)
+	elseif sun.from == "hand" then
 		if not Kit.arm(caster, 1) then -- no arm to swing it: it draws back and whips forward by itself
 			local swing = if u < 0.45
 				then -2.2 * math.sin(u / 0.45 * math.pi / 2)
 				else -2.2 + 6 * ((u - 0.45) / 0.55) ^ 2
 			at += pivot.LookVector * swing + UP * (1.4 * math.sin(u * math.pi))
 		end
-	elseif slung.lob then
+	elseif slung.way == "lob" then
 		at = at:Lerp(pivot.Position + UP * (3 + swell * 0.5), 0.35 * math.sin(u * math.pi))
 	elseif sun.from == "beside" or sun.from == "ground" then
 		local back = math.sin(u * math.pi) * 1.6
@@ -295,38 +361,60 @@ local function sling(caster: Model, sun: Held, now: number)
 	sun.at = at
 	gone[caster] = { at = at, when = now }
 	Sun.placeBall(sun.ball, at, swell, nil)
+	lick(sun, at, swell)
 	slung.ribbon.Position = at
 	slung.thread.Position = at
 end
 
--- Energy streams in from all round and fills the sun: glowing motes that spiral into it and sparks off the palm under it.
+-- It drinks the energy of the place: glowing wisps rise out of the ground and come out of the air far around it, wind in and
+-- fill it, streams of light spiral in after them, and the ground sheds dust and embers.
 local function feed(sun: Held, source: Vector3, grown: number, now: number)
+	if now >= sun.nextSwirl and grown < 0.95 then
+		sun.nextSwirl = now + 0.26
+		local tilt = CFrame.Angles(math.random() - 0.5, math.random() * 6.28, math.random() - 0.5)
+		local from = 2.6 + sun.size.most * (0.9 + 0.5 * grown)
+		Flames.play("swirl", function()
+			return CFrame.new(sun.at) * tilt * CFrame.Angles(0, (os.clock() - now) * -7, 0)
+		end, Vector3.one * from, Vector3.one * sun.diameter * 0.45, 0.42, 0.15)
+	end
 	if now < sun.nextDraw then
 		return
 	end
 	local filling = grown < 1
-	sun.nextDraw = now + (if filling then 0.05 else 0.18)
+	sun.nextDraw = now + (if filling then 0.04 else 0.22)
 	Sun.drawIn(sun.at, sun.diameter)
 	if filling then
-		Sun.drawIn(sun.at, sun.diameter)
 		Kit.burst(Sun.SPARKS, Kit.facing(source, sun.at - source), YELLOW, 0.3, 1)
 	end
-	if #sun.motes < MOTES then
-		local mote = Kit.part("Energy")
-		mote.Shape = Enum.PartType.Ball
-		mote.Material = Enum.Material.Neon
-		mote.Color = if math.random() < 0.4 then AMBER else ORANGE
-		mote.Transparency = 0
-		local out = Random.new():NextUnitVector()
-		table.insert(sun.motes, {
-			part = mote,
-			born = now,
-			life = 0.38 + math.random() * 0.2,
-			out = out,
-			axis = out:Cross(Random.new():NextUnitVector()).Unit,
-			size = 0.16 + math.random() * 0.2,
-		})
+	if #sun.motes >= MOTES then
+		return
 	end
+	local angle, away = math.random() * math.pi * 2, 6 + math.random() * 10
+	local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local from = sun.at + out * away + UP * (1 + math.random() * 7)
+	if math.random() < 0.55 then
+		from = Kit.ground(sun.at + out * away + UP * 2) + UP * 0.2
+		Kit.burst(Sun.SPARKS, Kit.facing(from, UP), AMBER, 0.35, 2)
+	end
+	local mote = Kit.part("Energy")
+	mote.Material = Enum.Material.Neon
+	mote.Color = if math.random() < 0.4 then ORANGE else EMBER
+	mote.Transparency = 0
+	local round = Instance.new("SpecialMesh") -- a drop that stretches: a ball part cannot
+	round.MeshType = Enum.MeshType.Sphere
+	round.Parent = mote
+	local size = 0.12 + math.random() * 0.16
+	mote.Size = Vector3.one * 0.05
+	mote.Position = from
+	table.insert(sun.motes, {
+		part = mote,
+		trail = if #sun.motes % 2 == 0 then Kit.trail(from, ORANGE, size * 1.3, 0.2) else nil,
+		born = now,
+		life = 0.45 + away * 0.025,
+		from = from,
+		side = out:Cross(UP) * (2 + math.random() * 3) + UP * (math.random() * 3),
+		size = size,
+	})
 end
 
 local function placeMotes(sun: Held, now: number)
@@ -335,14 +423,20 @@ local function placeMotes(sun: Held, now: number)
 		local u = (now - mote.born) / mote.life
 		if u >= 1 then
 			mote.part:Destroy()
+			if mote.trail then
+				Kit.dropTrail(mote.trail)
+			end
 			table.remove(sun.motes, index)
 			sun.pulse = 1 -- the sun swells a little with each one it takes in
 		else
-			local far = sun.diameter * 0.3 + (2.6 + sun.diameter * 0.3) * (1 - u * u)
-			local turned = CFrame.fromAxisAngle(mote.axis, u * u * 3.5) * mote.out
-			local size = mote.size * math.min(u * 5, 1) * (1.2 - 0.5 * u)
-			mote.part.Size = Vector3.new(size, size, size)
-			mote.part.Position = sun.at + turned * far
+			local at = mote.from:Lerp(sun.at, u * u) + mote.side * math.sin(u * math.pi)
+			local path = at - mote.part.Position
+			local thick = mote.size * math.min(u * 5, 1)
+			mote.part.Size = Vector3.new(thick, thick + math.min(path.Magnitude * 4, 3.2), thick)
+			mote.part.CFrame = if path.Magnitude > 0.01 then Kit.facing(at, path) else CFrame.new(at)
+			if mote.trail then
+				mote.trail.Position = at
+			end
 		end
 	end
 end
@@ -352,7 +446,7 @@ local function step(dt: number)
 	for caster, sun in suns do
 		local humanoid = caster:FindFirstChildOfClass("Humanoid")
 		if not caster.Parent or not humanoid or humanoid.Health <= 0 or now - sun.born > sun.life then
-			Forge.out(caster)
+			Forge.out(caster, sun.name)
 			continue
 		end
 		placeMotes(sun, now)
@@ -364,15 +458,16 @@ local function step(dt: number)
 		local grown = math.clamp(age / sun.grow, 0, 1)
 		local stage = math.min(math.floor(grown * 3 + 0.001), 3)
 		local throb = if stage >= 3 then 1 + 0.05 * math.sin(now * 22) else 1
-		-- a thin shell is there almost at once; the light inside it is what fills up
-		local shell = Sun.SMALL + (Sun.FULL - Sun.SMALL) * (0.3 + 0.7 * grown)
+		sun.grown = grown
+		local shell = sun.size.least + (sun.size.most - sun.size.least) * grown
 		sun.pulse = math.max(sun.pulse - dt * 7, 0)
-		sun.diameter = shell * throb * Sun.HELD * (1 - (1 - math.min(age / 0.3, 1)) ^ 3)
+		sun.diameter = shell * throb * (1 + 0.06 * sun.pulse) * (1 - (1 - math.min(age / 0.3, 1)) ^ 3)
 		sun.angle += dt * (7 + 5 * grown)
-		local source, centre, wide = hold(caster, sun.from, sun.diameter)
+		local source, centre, wide = hold(caster, sun.from, sun.diameter, sun.size.low)
 		local orbit = Vector3.new(math.cos(sun.angle), math.sin(sun.angle + 1) * 0.3, math.sin(sun.angle)) * wide
 		sun.at = centre + orbit
 		Sun.placeBall(sun.ball, sun.at, math.max(sun.diameter, 0.1), nil)
+		lick(sun, sun.at, math.max(sun.diameter, 0.1))
 		local core = math.max(sun.diameter, 0.1) * (0.12 + 0.4 * grown + 0.08 * sun.pulse)
 		sun.ball.core.Size = Vector3.new(core, core, core)
 		if stage > sun.stage then
@@ -385,8 +480,9 @@ end
 
 -- In flight --------------------------------------------------------------------------------------------------------------------
 
--- A burning ball of `diameter` studs on fx.part, with a flame ribbon and a white thread behind it, until the look ends.
-function Forge.comet(fx: Fx, diameter: number)
+-- A burning ball on fx.part (`size` 1 is a small one), with a flame ribbon and a white thread behind it, until the look ends.
+function Forge.comet(fx: Fx, size: number)
+	local diameter = size * COMET
 	local caster = fx.caster
 	local was = gone[caster]
 	gone[caster] = nil
@@ -401,10 +497,12 @@ function Forge.comet(fx: Fx, diameter: number)
 	local thread = Kit.trail(start + off, WHITE_HOT, diameter * 0.45, 0.2)
 	Kit.burst(Sun.STAR, CFrame.new(start + off), YELLOW, 0.4 + diameter * 0.2, 1)
 	Kit.burst(Sun.SPARKS, Kit.facing(start + off, fx.dir), YELLOW, 0.8, 10)
+	local licks = Flames.take("flame")
 	local nextShed = 0
 	fx:each(nil, function(_, _, age)
 		local at = fx.part.Position + off * math.max(0, 1 - age / JOIN)
 		Sun.placeBall(ball, at, diameter * (1 + 0.05 * math.sin(age * 40)), fx.dir)
+		Flames.place(licks, Forge.flow(at, -fx.dir), Vector3.new(1, 1, 1.5) * diameter * LICK, 0.05)
 		ribbon.Position = at
 		thread.Position = at
 		if age >= nextShed then
@@ -415,6 +513,7 @@ function Forge.comet(fx: Fx, diameter: number)
 	end)
 	fx:onEnd(function()
 		Sun.freeBall(ball)
+		Flames.free(licks)
 		Kit.dropTrail(ribbon)
 		Kit.dropTrail(thread)
 	end)

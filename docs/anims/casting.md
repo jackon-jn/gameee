@@ -34,6 +34,9 @@ Place and speed come from `Casting.divePlace` and `Casting.diveStep` (one speed 
 ## Rules
 - Legs keep their stride: walking, jumping and dashing work while something is out. A swing, a dodge or a new cast takes over at once.
 - A held pose breathes.
+- High or low: a ball that is thrown sits high and grows large (Ember Bolt, to 5.4 studs across). A ball that is thrown up into the sky (Kiln of the Sky) is held low by the hip, for every weapon, and swung up underhand (`Casting` low poses, `low` in `Forge.take`).
+- A growing ball draws its energy from the place around it: glowing drops from the ground and the air, swirls of flame, dust. No string to the hand.
+- The ball belongs to one ability (`Forge.out(caster, name)`): the server's word about the last one may arrive when the next is already in hand.
 - An ability that is held or placed is driven with the mouse: the key only takes it out and puts it away, so every finger stays free to move.
 - The mouse buttons belong to the ability until it is thrown or put away; the weapon works right after.
 - The aim follows the mouse.

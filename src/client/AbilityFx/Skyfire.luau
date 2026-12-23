@@ -10,12 +10,13 @@ local FireballFx = script.Parent.Parent.FireballFx
 local Kit = require(FireballFx.Kit)
 local Feel = require(FireballFx.Feel)
 local Blaze = require(script.Parent.Blaze)
+local Flames = require(script.Parent.Flames)
 local Forge = require(script.Parent.Forge)
 local Paint = require(script.Parent.Paint)
 
 type Fx = Paint.Fx
 type Hoop = { part: Part, attachments: { Attachment }, beams: { Beam } }
-type Comet = { ball: any?, trails: { Part }, wake: Blaze.Wake? }
+type Comet = { ball: any?, licks: Flames.Copy?, trails: { Part }, wake: Blaze.Wake? }
 
 local WHITE_HOT = Color3.fromRGB(255, 248, 215)
 local YELLOW = Color3.fromRGB(255, 205, 70)
@@ -90,6 +91,7 @@ local function newComet(at: Vector3, width: number, life: number, ball: boolean)
 		trail.Transparency = NumberSequence.new(0.35, 1)
 	end
 	return {
+		licks = if ball then Flames.take("flame") else nil,
 		ball = if ball then Forge.newBall(at) else nil,
 		wake = if ball then Blaze.wake(at, width, math.clamp(width / 3, 0.5, 1.4)) else nil,
 		trails = { soot, Kit.trail(at, ORANGE, width, life), Kit.trail(at, WHITE_HOT, width * 0.4, life * 0.7) },
@@ -99,6 +101,9 @@ end
 local function placeComet(comet: Comet, at: Vector3, diameter: number, dir: Vector3)
 	if comet.ball then
 		Sun.placeBall(comet.ball, at, diameter, dir)
+	end
+	if comet.licks then
+		Flames.place(comet.licks, Forge.flow(at, -dir), Vector3.new(1, 1, 1.4) * diameter * Forge.LICK, 0.05)
 	end
 	if comet.wake then
 		Blaze.follow(comet.wake, at, dir)
@@ -111,6 +116,9 @@ end
 local function dropComet(comet: Comet)
 	if comet.ball then
 		Sun.freeBall(comet.ball)
+	end
+	if comet.licks then
+		Flames.free(comet.licks)
 	end
 	if comet.wake then
 		Blaze.endWake(comet.wake)
@@ -149,7 +157,7 @@ function Skyfire.flare(fx: Fx, start: Vector3?)
 	Kit.burst(Sun.STAR, CFrame.new(from), YELLOW, 1, 1)
 	Kit.burst(Sun.SPARKS, Kit.facing(from, UP), YELLOW, 0.8, 12)
 	Forge.ring(CFrame.new(from), 1, 10, 0.25)
-	Kit.play("fireball_launch", from, { volume = 0.5, pitch = 1.15 })
+	Kit.play("kiln_rocket", from)
 	local was = from
 	fx:each(0.5, function(k)
 		local at = from:Lerp(to, k) + UP * math.sin(k * math.pi) * 10
@@ -186,8 +194,6 @@ function Skyfire.ring(fx: Fx)
 		local glow = if fx.mine and fx.alive then 1 else 0.35 + 0.15 * math.sin(age * 9)
 		placeHoop(brand, Kit.ground(ground + UP * 3) + UP * 0.25, radius, 0.7, glow, -turn)
 	end
-	Kit.play("fire_ignite", ground + up, { volume = 0.8, pitch = 0.7 })
-	Kit.play("fire_whoosh", ground + up, { volume = 0.6, pitch = 0.75 })
 	Kit.burst(Sun.STAR, CFrame.new(ground + up), YELLOW, 5, 1)
 	Kit.flash(ground + up, ORANGE, 55)
 	Forge.ring(CFrame.new(ground + up), radius, radius * 4.5, 0.4)
@@ -199,7 +205,7 @@ function Skyfire.ring(fx: Fx)
 		life = 0.16,
 		alpha = { 0, 1 },
 	})
-	Kit.play("bass_boom", ground + up, { volume = 0.5, pitch = 0.7 })
+	Kit.play("kiln_open", ground + up)
 	if near then
 		Blaze.sky("warm", 0.35, 8)
 		Feel.shake(0.35)
@@ -254,7 +260,7 @@ function Skyfire.stone(fx: Fx)
 	local size = fx.radius * 0.36
 	local comet = newComet(from, size * 1.1, 0.22, true)
 	shadow(fx, fx.at, fx.radius, fx.time)
-	Kit.play("whoosh_light", from, { volume = 0.35, pitch = 0.7 })
+	Kit.play("kiln_stone", from)
 	fx:each(fx.time, function(k)
 		local at = from:Lerp(to, k * (0.45 + 0.55 * k))
 		placeComet(comet, at, size, if (at - was).Magnitude > 0.05 then (at - was).Unit else -UP)
@@ -269,7 +275,7 @@ function Skyfire.stoneHit(fx: Fx)
 	local at = Kit.ground(fx.at + UP)
 	Forge.explode(at + UP, fx.radius * 0.42, -UP)
 	Blaze.impact(at, fx.radius, 0.5)
-	Kit.play("fire_explosion_small", at, { volume = 0.45, pitch = 0.95 })
+	Kit.play("kiln_hit", at)
 end
 
 -- The ring's whole fire gathers into one ball and comes down. fx ends by itself when it lands.
@@ -281,7 +287,7 @@ function Skyfire.fall(fx: Fx)
 	local brand = newHoop(Kit.T.flameStrip, EMBER, 0.5, 2.5, 0.8)
 	shadow(fx, ground, fx.radius, fx.time)
 	local comet: Comet? = nil
-	Kit.play("whoosh_heavy", from, { volume = 0.8, pitch = 0.55 })
+	Kit.play("kiln_fall", from)
 	fx:each(fx.time, function(k, _, age)
 		placeHoop(brand, ground + UP * 0.3, fx.radius, 0.8 + 0.8 * k, 0.15 + 0.15 * math.sin(age * 24), age)
 		if age < wait then
@@ -322,7 +328,7 @@ function Skyfire.pour(fx: Fx)
 		life = 0.3,
 		alpha = { 0, 0.4, 1 },
 	})
-	Blaze.blast(at, r, 1.6)
+	Blaze.blast(at, r, 1.6, "kiln_land")
 	if Kit.nearMe(at, 140) then
 		Blaze.sky("blast", 0)
 		task.delay(0.07, Blaze.sky, "ashen", 0.45, 1.8)
@@ -333,8 +339,6 @@ function Skyfire.pour(fx: Fx)
 		Kit.burst(Sun.STAR, CFrame.new(at + UP * r * 0.9), YELLOW, r / 3, 1)
 		Forge.ring(CFrame.new(at + UP * r * 0.9), r, r * 4, 0.4)
 	end)
-	Kit.play("ground_crack", at, { volume = 0.6 })
-	task.delay(0.3, Kit.play, "rock_debris", at, { volume = 0.6 })
 end
 
 -- Burning ground nearby is drawn up into the ring.
@@ -359,6 +363,7 @@ local divers: { [Model]: { lit: boolean } } = {}
 function Skyfire.stamp(fx: Fx)
 	local at, r = Kit.ground(fx.at + UP), fx.radius
 	Forge.explode(at + UP, r * 0.35, UP)
+	Flames.play("burst", CFrame.new(at), Vector3.one * r * 0.5, Vector3.new(1, 1.4, 1) * r, 0.36)
 	Kit.burst(Sun.BURST, CFrame.new(at + UP), ORANGE, r / 3, 2)
 	Kit.burst(Sun.BLACK, CFrame.new(at + UP), SOOT, r / 7, 3)
 	Forge.ring(CFrame.new(at + UP * 0.3), r * 0.6, r * 2.6, 0.32)
@@ -371,8 +376,7 @@ function Skyfire.stamp(fx: Fx)
 		Kit.mark(floor, Kit.T.crack, r * 1.8, 3, ORANGE, 0.15)
 	end
 	fx:shake(0.4, at)
-	Kit.play("fire_explosion_small", at, { volume = 0.8, pitch = 0.85 })
-	Kit.play("fireball_launch", at, { volume = 0.7, pitch = 0.8 })
+	Kit.play("kick_blast", at)
 end
 
 -- What the diver sees: once lit, a ring of fire streams past the edges of the view, as wide as the view, never in the middle.
@@ -385,7 +389,6 @@ local function ownDive(fx: Fx, me: { lit: boolean })
 		if me.lit then
 			if #rings == 0 then
 				rings = { newHoop(Kit.T.flameStrip, ORANGE, 0.6, 1, 5), newHoop(Kit.T.flameStrip, EMBER, 0.5, 1, 7) }
-				Kit.play("whoosh_heavy", fx.caster.PrimaryPart :: BasePart, { volume = 0.5, pitch = 0.8 })
 			end
 			local camera = workspace.CurrentCamera
 			local high = math.tan(math.rad(camera.FieldOfView / 2))
@@ -445,7 +448,6 @@ function Skyfire.dive(fx: Fx)
 		if not tipped and me.lit then
 			tipped = true
 			fx:lines(0.5)
-			Kit.play("whoosh_heavy", root, { volume = 0.5, pitch = 0.8 })
 		end
 		if age > Casting.RISE and not me.lit then -- it hangs: fire is drawn in from all round and gathers under the feet
 			if age > nextDraw then
@@ -488,7 +490,7 @@ function Skyfire.ignite(fx: Fx)
 		Feel.zoomKick(-16, fx.time + 0.2)
 		Feel.vignette(ORANGE, fx.time + 0.2, 0.35)
 		fx:lines(fx.time)
-		Kit.play("fire_ignite", root, { volume = 0.9, pitch = 0.8 })
+		Kit.play("kick_dive", root)
 		return -- the rest would be right in the diver's eyes
 	end
 	Kit.burst(Sun.STAR, CFrame.new(root.Position), YELLOW, 3, 1)
@@ -496,7 +498,7 @@ function Skyfire.ignite(fx: Fx)
 	Kit.flash(root.Position, ORANGE, 30)
 	Forge.ring(CFrame.new(root.Position), 4, 26, 0.4)
 	fx:lines(fx.time)
-	Kit.play("fire_ignite", root, { volume = 0.9, pitch = 0.8 })
+	Kit.play("kick_dive", root)
 end
 
 function Skyfire.diveEnd(fx: Fx)

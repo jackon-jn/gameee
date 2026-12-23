@@ -634,7 +634,7 @@ local function takeBack(slot: number)
 	if char and ability then
 		Body.release(char, ability.name)
 		if ability.move.ready then
-			Forge.out(char)
+			Forge.out(char, ability.name)
 		end
 	end
 end

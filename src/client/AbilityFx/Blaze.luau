@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local FireballFx = script.Parent.Parent.FireballFx
 local Feel = require(FireballFx.Feel)
 local Kit = require(FireballFx.Kit)
+local Flames = require(script.Parent.Flames)
 local Forge = require(script.Parent.Forge)
 
 type Rider = { unit: Kit.Unit, angle: number, kind: string }
@@ -248,6 +249,14 @@ function Blaze.impact(spot: Vector3, radius: number, power: number)
 	Kit.flash(at + UP * 3, ORANGE, math.min(18 + radius * 2.4, 58))
 	Kit.burst(Sun.STAR, CFrame.new(at + UP * 2), WHITE_HOT, radius * 0.45, if big then 2 else 1)
 	Kit.burst(STREAK, Kit.facing(at + UP, UP), YELLOW, 0.6 + 0.35 * power, math.floor(26 * power))
+	-- solid tongues of fire thrown up and out, a second crown turned and later in a mighty one
+	for i = 0, if big then 1 else 0 do
+		task.delay(0.08 * i, function()
+			local frame = CFrame.new(at) * CFrame.Angles(0, math.random() * 6.28, 0)
+			local wide = Vector3.new(1.15 - 0.35 * i, 1 + 0.7 * i, 1.15 - 0.35 * i) * fire
+			Flames.play("burst", frame, wide * 0.55, wide, 0.42 + 0.06 * power)
+		end)
+	end
 	Kit.burst(EMBER_RISE, Kit.facing(at + UP, UP), ORANGE, 0.8 + 0.4 * power, math.floor(30 * power))
 	-- 0.05: rings race out, each later and wider
 	for i = 1, if big then 3 else 1 do
@@ -294,11 +303,10 @@ function Blaze.impact(spot: Vector3, radius: number, power: number)
 end
 
 -- The whole landing with its sound.
-function Blaze.blast(at: Vector3, radius: number, power: number)
+function Blaze.blast(at: Vector3, radius: number, power: number, role: string?)
 	Forge.explode(Kit.ground(at) + UP * 1.5, radius / 3, nil)
 	Blaze.impact(at, radius, power)
-	Kit.play("fire_explosion_big", at)
-	Kit.play("bass_boom", at)
+	Kit.play(role or "ember_blast", at)
 end
 
 -- A shot leaves: a flash, rings of pushed air behind it, a burning wake for as long as it flies.
@@ -307,6 +315,9 @@ function Blaze.launch(fx: any, size: number)
 	Kit.flash(from, ORANGE, 24)
 	Kit.burst(STREAK, Kit.facing(from, dir), YELLOW, 0.5, 14)
 	Kit.burst(TORN, Kit.facing(from, -dir), ORANGE, size, 8)
+	-- a crown of fire kicks out behind it; its open side (+Y) looks back
+	local back = Kit.facing(from, -dir) * CFrame.Angles(-math.pi / 2, 0, 0)
+	Flames.play("burst", back, Vector3.one * size * 0.5, Vector3.one * size, 0.26)
 	if fx.mine then
 		Feel.zoomKick(-7, 0.22)
 		Feel.shake(0.3)

@@ -71,7 +71,7 @@ function Body.play(char: Model, name: string, held: boolean?)
 	end
 	local move = ability.move
 	if move.ready then
-		Body.phase(char, name, "draw", move.ready)
+		Body.phase(char, name, if move.channel then "low" else "draw", move.ready)
 	else
 		local wait = if held then (move.charge or 0) + (move.channel or 0) + 1.6 else 0
 		if move.place then

@@ -815,7 +815,7 @@ local NO_HANDLE: Handle = { stop = function() end }
 
 local function startSound(role: string, at: Vector3 | BasePart, looped: boolean, options: SoundOptions?): Sound?
 	local variants = SOUNDS[role]
-	if variants == nil then
+	if variants == nil or variants[1][1] == 0 then -- 0: made, but not uploaded yet
 		return nil
 	end
 	-- never the same variant twice in a row
@@ -835,7 +835,11 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	sound.Volume = variant[2] * (if options and options.volume then options.volume else 1)
 	sound.PlaybackSpeed = pitch
 	sound.Looped = looped
-	sound.TimePosition = if looped then 0 else variant[6]
+	sound.TimePosition = variant[6]
+	if looped and variant[6] > 0 then -- one of many sounds in a file: only its own stretch goes round
+		sound.PlaybackRegionsEnabled = true
+		sound.LoopRegion = NumberRange.new(variant[6], variant[5])
+	end
 	local holder: Instance
 	if typeof(at) == "Instance" then
 		holder = at
@@ -858,8 +862,9 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 end
 
 -- A 3D one-shot at a point, or riding a part. Sound never breaks an effect: a failure is silence.
-function Kit.play(role: string, at: Vector3 | BasePart, options: SoundOptions?)
-	pcall(startSound, role, at, false, options)
+function Kit.play(role: string, at: Vector3 | BasePart, options: SoundOptions?): Sound?
+	local ok, sound = pcall(startSound, role, at, false, options)
+	return if ok then sound else nil
 end
 
 -- A 3D loop riding a part; handle:stop(fade) fades it out.

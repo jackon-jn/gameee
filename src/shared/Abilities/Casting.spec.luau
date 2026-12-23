@@ -21,10 +21,13 @@ return function()
 	for _, weapon in { "Fists", "Sword", "Greatsword", "Spear", "Staff", "Book" } do
 		local style = Casting.STYLES[weapon]
 		assert(style, `{weapon} has no way to cast`)
-		for _, phase in { "draw", "throw", "lob", "raise" } do
+		for _, phase in { "draw", "low", "throw", "lob", "raise" } do
 			local clip = Casting.clip(weapon, phase) :: Casting.Clip
 			check(`{weapon} {phase}`, clip)
-			assert((clip.hold ~= nil) == (phase == "draw" or phase == "raise"), `{weapon} {phase}: hold`)
+			assert(
+				(clip.hold ~= nil) == (phase == "draw" or phase == "low" or phase == "raise"),
+				`{weapon} {phase}: hold`
+			)
 		end
 		for _, number in { style.speed, style.size, style.range } do
 			assert(math.abs(number - 1) <= Casting.LIMIT + 1e-6, `{weapon} is too different: {number}`)
