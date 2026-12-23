@@ -33,6 +33,7 @@ local T = {
 	flameStrip = asset(97677801208131), -- flame_strip.png: a tiling band of flame, for rings and jets
 	smoke = asset(140176376084070), -- smoke_05.png: cloud puff
 	dot = asset(126019832229202), -- circle_05.png: soft dot
+	boom = asset(17040521870), -- realistic explosion by aehser, 8x8 flipbook (docs/CREDITS.md)
 }
 Kit.T = T
 
@@ -40,6 +41,7 @@ local GRID: { [string]: Enum.ParticleFlipbookLayout } = {
 	[T.flameLoop] = Enum.ParticleFlipbookLayout.Grid8x8,
 	[T.smokeToon] = Enum.ParticleFlipbookLayout.Grid8x8,
 	[T.fireBurst] = Enum.ParticleFlipbookLayout.Grid8x8,
+	[T.boom] = Enum.ParticleFlipbookLayout.Grid8x8,
 }
 
 -- VFX meshes (uploaded to the old game's creator) and each mesh's size in studs at Scale 1
@@ -603,18 +605,36 @@ function Kit.floor(position: Vector3): Floor?
 	return { position = hit.Position, normal = hit.Normal, color = color, material = material }
 end
 
--- The caster's right hand (or both hands' middle), or the root of a body without hands.
-function Kit.hand(caster: Model, twoHanded: boolean): Vector3?
-	local right = caster:FindFirstChild("RightHand")
-	local left = caster:FindFirstChild("LeftHand")
-	if right and right:IsA("BasePart") then
-		if twoHanded and left and left:IsA("BasePart") then
-			return (right.Position + left.Position) / 2
-		end
-		return right.Position
+-- The end of a body's arm (side 1 right, -1 left), R15 or R6. nil if the body has lost that arm or never had one.
+function Kit.arm(body: Model, side: number): Vector3?
+	local hand = body:FindFirstChild(if side == -1 then "LeftHand" else "RightHand")
+	if hand and hand:IsA("BasePart") and hand.Transparency < 1 then
+		return hand.Position
 	end
+	local arm = body:FindFirstChild(if side == -1 then "Left Arm" else "Right Arm")
+	if arm and arm:IsA("BasePart") and arm.Transparency < 1 then
+		return (arm.CFrame * CFrame.new(0, -arm.Size.Y / 2, 0)).Position
+	end
+	return nil
+end
+
+-- The caster's right hand (side -1: left; or both hands' middle). A person whose hand is gone still casts: the point is
+-- then in the air where the hand would be held. A body that never had arms gives its root.
+function Kit.hand(caster: Model, twoHanded: boolean, side: number?): Vector3?
 	local root = caster.PrimaryPart
-	return if root then root.Position else nil
+	local person = caster:FindFirstChild("Torso") or caster:FindFirstChild("UpperTorso")
+	local function at(which: number): Vector3?
+		local tip = Kit.arm(caster, which)
+		if tip == nil and root and person then
+			return root.CFrame:PointToWorldSpace(Vector3.new(1.5 * which, 0.4, -1.6))
+		end
+		return tip
+	end
+	local right, left = at(1), at(-1)
+	if twoHanded and right and left then
+		return (right + left) / 2
+	end
+	return (if side == -1 then left else right) or right or (if root then root.Position else nil)
 end
 
 -- True if the local player's character is within `range` studs of `position`.

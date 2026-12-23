@@ -15,6 +15,7 @@ local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local AbilityFx = require(script.Parent.Parent.AbilityFx)
 local Forge = require(script.Parent.Parent.AbilityFx.Forge)
+local SkyAim = require(script.Parent.Parent.AbilityFx.SkyAim)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Paint = require(script.Parent.Parent.AbilityFx.Paint)
 local CombatHud = require(script.Parent.CombatHud)
@@ -28,8 +29,9 @@ local GAP = 0.14 -- seconds between two casts; the server allows 0.12
 local AWAY = 0.45 -- seconds before an ability that was put away can be taken out again; the server allows 0.4
 local LET_GO = 0.15 -- seconds the mouse still belongs to an ability after it left the hand
 local HOLD_TOUCH = 0.25 -- a finger this long on the slot lobs; shorter puts away
-local DEEP = 160 -- studs under a diver in which the ground is looked for
-local LOOK_DOWN = math.rad(-46) -- a dive tips the view this far down
+local LOW = 20 -- studs: a dive under a lower roof does not stop to look round
+local TURN = 0.1 -- seconds a diver hangs before the way down
+local LANDING = 13 -- radius of its landing circle
 local OUT_TEXT = "throw / lob / put away"
 
 type Slot = {
@@ -52,11 +54,19 @@ local sinceAim = 0
 -- The ability in hand, and the dive under way. While either runs, the attack and block buttons belong to it: the player
 -- attribute `HandsFull` keeps Systems/Combat off them.
 local out: { slot: number, name: string, since: number }? = nil
-local dive: { slot: number, force: LinearVelocity, since: number, lit: boolean }? = nil
+type Dive = {
+	slot: number,
+	force: LinearVelocity,
+	since: number,
+	open: boolean, -- the view is up
+	aim: Vector3, -- the ground the player points at
+	press: boolean, -- the player chose; it may still be on the way up
+	down: { at: number, goal: Vector3 }?,
+}
+local dive: Dive? = nil
 local handsUntil = 0
 local fingerSince: number? = nil -- a finger went down on the slot of the ability in hand
 local tapAt: Vector2? = nil -- where the finger that throws touched the world
-local tilt, tiltGoal = 0, 0 -- radians the view was tipped during a dive, handed back afterwards
 
 local function hudId(slot: number): string
 	return `Ability{slot}`
@@ -209,13 +219,21 @@ local function send(how: string)
 	dropOut()
 end
 
+-- The ground under the place this player points at, no further out than the dive reaches.
+local function diveAim(mine: Dive): Vector3
+	local origin = mine.force:GetAttribute("Origin") :: Vector3
+	local height = mine.force:GetAttribute("Height") :: number
+	local over = Casting.diveOver(origin, SkyAim.point(origin, tapAt), mine.force:GetAttribute("Reach") :: number)
+	return Kit.ground(over + Vector3.yAxis * height, height + 60)
+end
+
 -- The attack button ("throw") or the block button ("lob") while they belong to an ability.
 local function click(how: string)
 	if out then
 		send(how)
-	elseif dive and how == "throw" and not dive.lit then
-		dive.lit = true
-		Net.fireServer("Abilities.Cast", dive.slot, "throw", dive.force:GetAttribute("Origin") :: Vector3)
+	elseif dive and how == "throw" and not dive.press then
+		dive.press = true
+		dive.aim = diveAim(dive) -- where the finger is now
 	end
 end
 
@@ -242,7 +260,8 @@ local function try(slot: number): boolean
 	CombatHud.pressSlot(hudId(slot))
 	face(aim)
 	local move = ability.move
-	state.held = not again and (move.charge ~= nil or move.channel ~= nil)
+	-- what stays in hand keeps its pose when the key comes up
+	state.held = not again and not move.ready and (move.charge ~= nil or move.channel ~= nil)
 	Body.play(char, name, state.held)
 	if again then
 		state.again = 0
@@ -292,6 +311,12 @@ local function press(slot: number)
 	end
 	slots[slot].down = true
 	waiting = nil
+	if dive then
+		if dive.slot == slot then
+			click("throw")
+		end
+		return
+	end
 	if out and out.slot == slot then
 		if onTouch() then
 			fingerSince = os.clock() -- a short touch puts away, a long one lobs
@@ -361,15 +386,29 @@ local function stepPlace(dt: number)
 	end
 end
 
--- The server starts and ends a dive; between them this client moves its own body. The keys steer, or else the aim.
+-- The place is chosen: the server hears it, and this client's body, look and view start down at once.
+local function plunge(mine: Dive, char: Model, body: BasePart)
+	local stand = mine.aim + Vector3.yAxis * Casting.STAND
+	local name = loadout[mine.slot]
+	mine.down = { at = os.clock() + TURN, goal = stand }
+	Net.fireServer("Abilities.Cast", mine.slot, "throw", mine.aim)
+	face(mine.aim)
+	local time = TURN + Casting.diveTime(body.Position, stand)
+	SkyAim.chase(stand, time)
+	Body.phase(char, name, "fall", time + 0.4)
+	AbilityFx.predict(char, name, { at = mine.aim, time = time }, "ignite")
+end
+
+-- The server starts and ends a dive; between them this client moves its own body: up, a look round, down.
 local function stepDive()
 	local body, char = root(), player.Character
 	local found = body and body:FindFirstChild(Casting.FORCE)
 	if not (body and char and found and found:IsA("LinearVelocity")) then
 		if dive then
-			dive, tiltGoal = nil, 0
+			dive = nil
 			handsUntil = os.clock() + LET_GO
 			Forge.circle(nil)
+			SkyAim.close()
 		end
 		return
 	end
@@ -380,50 +419,37 @@ local function stepDive()
 			local ability = Abilities.BY_NAME[name]
 			slot = if ability and ability.move.dive then i else slot
 		end
-		mine = { slot = slot, force = found, since = os.clock(), lit = false }
+		mine = { slot = slot, force = found, since = os.clock(), open = false, aim = body.Position, press = false }
 		dive = mine
 	end
-	local now = mine :: any
-	local age = os.clock() - now.since
-	local humanoid = char:FindFirstChildOfClass("Humanoid")
-	local wish = if humanoid then humanoid.MoveDirection else Vector3.zero
-	local aim = aimFor(now.slot)
-	local falling = age > Casting.RISE + Casting.HANG
-	if wish.Magnitude < 0.1 and aim and falling then
-		wish = (aim - body.Position) * Vector3.new(1, 0, 1) / 12
-	end
-	local origin, reach = found:GetAttribute("Origin") :: Vector3, found:GetAttribute("Reach") :: number
-	local flat = Casting.diveWish(origin, body.Position, wish, reach)
-	local speed = Casting.diveSpeed(age, found:GetAttribute("Height") :: number, now.lit, flat)
-	found.VectorVelocity = speed
-	if age > Casting.RISE * 0.6 then
-		if tiltGoal == 0 then
-			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
-			tiltGoal = math.min(LOOK_DOWN - pitch, -1e-3)
+	local now = mine :: Dive
+	local age, height = os.clock() - now.since, found:GetAttribute("Height") :: number
+	local down = now.down
+	if down then
+		local rest = down.goal - body.Position
+		if os.clock() < down.at then
+			found.VectorVelocity = Vector3.new(0, 8, 0)
+		elseif rest.Magnitude < 5 then
+			found.VectorVelocity = rest * 12 -- there: wait for the server to see it
+		else
+			found.VectorVelocity = rest.Unit * math.max(Casting.diveSpeed(body.Position, down.goal).Magnitude, 60)
 		end
-		local under = Kit.ground(body.Position, DEEP)
-		local time, drop = 0, body.Position.Y - under.Y
-		while falling and drop > 0 and time < Casting.DIVE_TIME do -- it falls faster and faster: count the rest of the way
-			time += 0.05
-			drop += Casting.diveSpeed(age + time, found:GetAttribute("Height") :: number, now.lit, flat).Y * 0.05
-		end
-		Forge.circle(Kit.ground(body.Position + speed * Vector3.new(time, 0, time), DEEP), if now.lit then 11 else 9)
-	end
-end
-
--- Tips the view down for the fall and back again after it. Added to the player's own turning, never instead of it.
-local function stepView(dt: number)
-	if math.abs(tilt - tiltGoal) < 1e-4 then
-		tilt = tiltGoal
 		return
 	end
-	local camera = workspace.CurrentCamera
-	if camera.CameraType ~= Enum.CameraType.Custom then
-		return -- someone else has the camera: the rest of the turn waits
+	found.VectorVelocity = Casting.riseSpeed(age, height)
+	if height >= LOW and not now.open and age > Casting.RISE * 0.45 then
+		now.open = true
+		SkyAim.open(body)
 	end
-	local was = tilt
-	tilt += (tiltGoal - tilt) * (1 - math.exp(-(if tiltGoal == 0 then 9 else 4) * dt))
-	camera.CFrame *= CFrame.Angles(tilt - was, 0, 0)
+	if not now.press then
+		now.aim = if height >= LOW then diveAim(now) else aimFor(now.slot) or body.Position
+	end
+	if now.open then
+		Forge.circle(now.aim, LANDING)
+	end
+	if age > Casting.RISE and (now.press or height < LOW or age > Casting.RISE + Casting.HOVER) then
+		plunge(now, char, body)
+	end
 end
 
 local function step(dt: number)
@@ -589,7 +615,6 @@ function Client.start()
 	Net.onClient("Abilities.Slot", onSlot)
 	makeInput()
 	RunService.Heartbeat:Connect(step)
-	RunService:BindToRenderStep("AbilityView", Enum.RenderPriority.Camera.Value - 1, stepView)
 end
 
 return Client

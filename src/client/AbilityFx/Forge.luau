@@ -1,5 +1,5 @@
 --!strict
--- Fire you hold: a small sun on a braided leash, gathered the way the held weapon calls it (Casting.STYLES `from`), then
+-- Fire you hold: a small sun that energy streams into and fills up, gathered the way the held weapon calls it (Casting.STYLES `from`), then
 -- slung and gone as a comet. Built from the pieces of the Leashed Sun (FireballFx). Local and cosmetic.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,9 +15,11 @@ local Sun = require(FireballFx.LeashedSun).Pieces
 local Paint = require(script.Parent.Paint)
 
 type Fx = Paint.Fx
+type Mote = { part: Part, born: number, life: number, out: Vector3, axis: Vector3, size: number }
 type Held = {
 	ball: any,
-	leash: any,
+	motes: { Mote },
+	pulse: number, -- 1 when a mote has just gone in, falls to 0
 	at: Vector3,
 	diameter: number,
 	from: string,
@@ -33,12 +35,12 @@ type Held = {
 local WHITE_HOT = Color3.fromRGB(255, 248, 215)
 local YELLOW = Color3.fromRGB(255, 205, 70)
 local ORANGE = Color3.fromRGB(255, 110, 30)
+local AMBER = Color3.fromRGB(255, 150, 45) -- small glowing bits: YELLOW turns lime on them
 local EMBER = Color3.fromRGB(255, 84, 14) -- a paler one turns lime on lit ground
 local SOOT = Color3.fromRGB(24, 16, 14)
 local DUST = Color3.fromRGB(150, 135, 115)
 local UP = Vector3.yAxis
-local FLAT = Vector3.new(1, 0, 1)
-local REACH = 5.5 -- studs the leash stretches to in the spin of bare hands
+local MOTES = 14 -- bits of energy on their way into one sun at a time
 local WAIT = 0.35 -- seconds a slung sun waits for the server's shot before it goes
 local JOIN = 0.12 -- seconds a comet takes from where the sun was to its real flight
 
@@ -105,7 +107,7 @@ local function mark(caster: Model, name: string): Vector3?
 	return if handle and handle:IsA("BasePart") then handle.Position else nil
 end
 
--- The foot of the leash, and the point the sun hangs at (before it circles) for a sun of `size` studs.
+-- Where the energy comes from, the point a sun of `size` studs hangs at, and how wide it circles there.
 local function hold(caster: Model, from: string, size: number): (Vector3, Vector3, number)
 	local pivot = caster:GetPivot()
 	local hand = Kit.hand(caster, false) or pivot.Position
@@ -127,7 +129,11 @@ local function hold(caster: Model, from: string, size: number): (Vector3, Vector
 		local book = mark(caster, "Tip") or hand
 		return book, pivot:PointToWorldSpace(Vector3.new(-2.6, 2.4 + size * 0.3, -1)), 0.3
 	end
-	return hand, hand + UP * (size * 0.5 + 1.5), 1.1
+	-- just off the palm, never over the chest: on along the arm, up and a little ahead
+	local shoulder = pivot:PointToWorldSpace(Vector3.new(1.5, 1, 0))
+	local along = hand - shoulder
+	local off = (if along.Magnitude > 0.1 then along.Unit else pivot.LookVector) + UP * 1.3 + pivot.LookVector * 0.3
+	return hand, hand + off.Unit * (size * 0.5 + 0.2), 0
 end
 
 -- A white ring that races out from `from` to `to` studs, lying in `frame`, and its black twin two frames later.
@@ -152,7 +158,10 @@ end
 function Forge.newBall(at: Vector3): any
 	local ball = Sun.newBall(at)
 	ball.core.Color = WHITE_HOT
-	ball.body.Transparency = 0.55
+	ball.body.Transparency = 0.35
+	for _, ember in ball.embers do
+		ember.Color = AMBER
+	end
 	ball.rim.Transparency = 0.93
 	local light = ball.body:FindFirstChildOfClass("PointLight")
 	if light then
@@ -168,7 +177,9 @@ local function drop(caster: Model)
 	if sun then
 		suns[caster] = nil
 		Sun.freeBall(sun.ball)
-		sun.leash.host:Destroy()
+		for _, mote in sun.motes do
+			mote.part:Destroy()
+		end
 		if sun.slung then
 			Kit.dropTrail(sun.slung.ribbon)
 			Kit.dropTrail(sun.slung.thread)
@@ -193,8 +204,9 @@ function Forge.take(fx: Fx, grow: number, life: number)
 	local foot, at = hold(caster, from, Sun.SMALL * Sun.HELD)
 	suns[caster] = {
 		ball = Forge.newBall(at),
-		leash = Sun.newLeash(),
-		at = foot,
+		motes = {},
+		pulse = 0,
+		at = at,
 		diameter = 0.2,
 		from = from,
 		born = os.clock(),
@@ -262,17 +274,17 @@ local function sling(caster: Model, sun: Held, now: number)
 	end
 	local u = math.min(age / slung.time, 1)
 	local swell = sun.diameter * (1 + (1 / Sun.HELD - 1) * u)
-	local foot, at = hold(caster, sun.from, swell)
+	local _, at = hold(caster, sun.from, swell)
 	local pivot = caster:GetPivot()
-	if slung.lob then
-		local head = pivot.Position + UP * (3 + swell * 0.5)
-		at = if sun.from == "hand" then head else at:Lerp(head, 0.35 * math.sin(u * math.pi))
-	elseif sun.from == "hand" then
-		-- it follows the arm's line on a stretched leash: high behind the caster, low in front
-		local arm = (foot - pivot.Position) * FLAT
-		local out = if arm.Magnitude > 0.3 then arm.Unit else pivot.LookVector
-		at = pivot.Position + out * (1.6 + (REACH - 1.6) * math.sin(math.min(u * 1.5, 1) * math.pi / 2) + swell * 0.5)
-		at += UP * (1.2 - out:Dot(pivot.LookVector))
+	if sun.from == "hand" then
+		if not Kit.arm(caster, 1) then -- no arm to swing it: it draws back and whips forward by itself
+			local swing = if u < 0.45
+				then -2.2 * math.sin(u / 0.45 * math.pi / 2)
+				else -2.2 + 6 * ((u - 0.45) / 0.55) ^ 2
+			at += pivot.LookVector * swing + UP * (1.4 * math.sin(u * math.pi))
+		end
+	elseif slung.lob then
+		at = at:Lerp(pivot.Position + UP * (3 + swell * 0.5), 0.35 * math.sin(u * math.pi))
 	elseif sun.from == "beside" or sun.from == "ground" then
 		local back = math.sin(u * math.pi) * 1.6
 		at += pivot.LookVector * (u * u * 4 - back)
@@ -281,9 +293,56 @@ local function sling(caster: Model, sun: Held, now: number)
 	sun.at = at
 	gone[caster] = { at = at, when = now }
 	Sun.placeBall(sun.ball, at, swell, nil)
-	Sun.placeLeash(sun.leash, foot, at, 1.1 + 0.5 * u)
 	slung.ribbon.Position = at
 	slung.thread.Position = at
+end
+
+-- Energy streams in from all round and fills the sun: glowing motes that spiral into it and sparks off the palm under it.
+local function feed(sun: Held, source: Vector3, grown: number, now: number)
+	if now < sun.nextDraw then
+		return
+	end
+	local filling = grown < 1
+	sun.nextDraw = now + (if filling then 0.05 else 0.18)
+	Sun.drawIn(sun.at, sun.diameter)
+	if filling then
+		Sun.drawIn(sun.at, sun.diameter)
+		Kit.burst(Sun.SPARKS, Kit.facing(source, sun.at - source), YELLOW, 0.3, 1)
+	end
+	if #sun.motes < MOTES then
+		local mote = Kit.part("Energy")
+		mote.Shape = Enum.PartType.Ball
+		mote.Material = Enum.Material.Neon
+		mote.Color = if math.random() < 0.4 then AMBER else ORANGE
+		mote.Transparency = 0
+		local out = Random.new():NextUnitVector()
+		table.insert(sun.motes, {
+			part = mote,
+			born = now,
+			life = 0.38 + math.random() * 0.2,
+			out = out,
+			axis = out:Cross(Random.new():NextUnitVector()).Unit,
+			size = 0.16 + math.random() * 0.2,
+		})
+	end
+end
+
+local function placeMotes(sun: Held, now: number)
+	for index = #sun.motes, 1, -1 do
+		local mote = sun.motes[index]
+		local u = (now - mote.born) / mote.life
+		if u >= 1 then
+			mote.part:Destroy()
+			table.remove(sun.motes, index)
+			sun.pulse = 1 -- the sun swells a little with each one it takes in
+		else
+			local far = sun.diameter * 0.3 + (2.6 + sun.diameter * 0.3) * (1 - u * u)
+			local turned = CFrame.fromAxisAngle(mote.axis, u * u * 3.5) * mote.out
+			local size = mote.size * math.min(u * 5, 1) * (1.2 - 0.5 * u)
+			mote.part.Size = Vector3.new(size, size, size)
+			mote.part.Position = sun.at + turned * far
+		end
+	end
 end
 
 local function step(dt: number)
@@ -292,32 +351,33 @@ local function step(dt: number)
 		local humanoid = caster:FindFirstChildOfClass("Humanoid")
 		if not caster.Parent or not humanoid or humanoid.Health <= 0 or now - sun.born > sun.life then
 			Forge.out(caster)
-		elseif sun.slung then
-			sling(caster, sun, now)
-		else
-			local age = now - sun.born
-			local grown = math.clamp(age / sun.grow, 0, 1)
-			local stage = math.min(math.floor(grown * 3 + 0.001), 3)
-			local throb = if stage >= 3 then 1 + 0.07 * math.sin(now * 22) else 1
-			local size = Sun.SMALL + (Sun.FULL - Sun.SMALL) * (stage / 3 + (grown * 3 - stage) / 3 * 0.35)
-			sun.diameter = size * throb * Sun.HELD * math.min(age / 0.15, 1)
-			sun.angle += dt * (7 + 5 * grown)
-			local foot, centre, wide = hold(caster, sun.from, sun.diameter)
-			wide *= 0.6 + 0.6 * grown
-			local angle = sun.angle
-			local orbit = Vector3.new(math.cos(angle), math.sin(angle + 1) * 0.3, math.sin(angle)) * wide
-			sun.at = sun.at:Lerp(centre + orbit, math.min(age / 0.2, 1))
-			Sun.placeBall(sun.ball, sun.at, math.max(sun.diameter, 0.1), nil)
-			Sun.placeLeash(sun.leash, foot, sun.at, 0.55 + 0.45 * grown)
-			if stage > sun.stage then
-				sun.stage = stage
-				pop(caster, sun)
-			end
-			if now >= sun.nextDraw then
-				sun.nextDraw = now + (if grown < 1 then 0.06 else 0.16)
-				Sun.drawIn(sun.at, sun.diameter)
-			end
+			continue
 		end
+		placeMotes(sun, now)
+		if sun.slung then
+			sling(caster, sun, now)
+			continue
+		end
+		local age = now - sun.born
+		local grown = math.clamp(age / sun.grow, 0, 1)
+		local stage = math.min(math.floor(grown * 3 + 0.001), 3)
+		local throb = if stage >= 3 then 1 + 0.05 * math.sin(now * 22) else 1
+		-- a thin shell is there almost at once; the light inside it is what fills up
+		local shell = Sun.SMALL + (Sun.FULL - Sun.SMALL) * (0.3 + 0.7 * grown)
+		sun.pulse = math.max(sun.pulse - dt * 7, 0)
+		sun.diameter = shell * throb * Sun.HELD * (1 - (1 - math.min(age / 0.3, 1)) ^ 3)
+		sun.angle += dt * (7 + 5 * grown)
+		local source, centre, wide = hold(caster, sun.from, sun.diameter)
+		local orbit = Vector3.new(math.cos(sun.angle), math.sin(sun.angle + 1) * 0.3, math.sin(sun.angle)) * wide
+		sun.at = centre + orbit
+		Sun.placeBall(sun.ball, sun.at, math.max(sun.diameter, 0.1), nil)
+		local core = math.max(sun.diameter, 0.1) * (0.12 + 0.4 * grown + 0.08 * sun.pulse)
+		sun.ball.core.Size = Vector3.new(core, core, core)
+		if stage > sun.stage then
+			sun.stage = stage
+			pop(caster, sun)
+		end
+		feed(sun, source, grown, now)
 	end
 end
 
@@ -359,40 +419,6 @@ function Forge.comet(fx: Fx, diameter: number)
 end
 
 Forge.explode = Sun.explode
-
--- A big landing: white-hot in the middle, solid fire thrown out round it, black smoke over that, rings and a crater.
--- No see-through domes: in daylight they read as flat orange discs.
-function Forge.blast(at: Vector3, radius: number)
-	local ground = Kit.ground(at)
-	Forge.explode(ground + UP * 1.5, radius / 3, nil)
-	Kit.burst(Sun.STAR, CFrame.new(ground + UP * 2), YELLOW, radius / 3, 1)
-	for index = 1, 5 do
-		local angle = index / 5 * math.pi * 2 + math.random() * 0.5
-		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius * 0.55
-		task.delay(0.02 * index, function()
-			Kit.burst(Sun.BURST, CFrame.new(ground + out + UP * radius * 0.18), EMBER, radius / 5, 1)
-		end)
-		task.delay(0.12 + 0.03 * index, function()
-			Kit.burst(Sun.BLACK, CFrame.new(ground + out * 0.7 + UP * radius * 0.3), SOOT, radius / 9, 1)
-		end)
-	end
-	Forge.ring(CFrame.new(ground + UP * 0.3), radius * 0.8, radius * 2.6, 0.35)
-	Kit.burst(Sun.SPARKS, Kit.facing(ground + UP, UP), YELLOW, 1.4, 24)
-	local floor = Kit.floor(at)
-	if floor and (floor.position - at).Magnitude < 6 then
-		Kit.crater(floor, radius * 0.5, 12, 4, false)
-		Kit.fling(floor, 9, 38, radius * 0.035)
-		Kit.mark(floor, Kit.T.scorch, radius * 2.4, 6, nil, 0.1)
-	end
-	if Kit.nearMe(at, 30) then
-		Feel.impactFrame()
-	end
-	if Kit.nearMe(at, 45) then
-		Feel.shake(0.9)
-	end
-	Kit.play("fire_explosion_big", at)
-	Kit.play("bass_boom", at)
-end
 
 Forge.burn = Sun.burnField
 

@@ -446,15 +446,7 @@ end
 
 -- A hand of a body (R6 arm end), for effects that start in the hands. side: 1 right (default), -1 left, 0 between.
 function Paint.hand(body: Model, side: number?): Vector3
-	local right, left = body:FindFirstChild("Right Arm"), body:FindFirstChild("Left Arm")
-	local function tip(arm: Instance?): Vector3?
-		return if arm and arm:IsA("BasePart") then (arm.CFrame * CFrame.new(0, -arm.Size.Y / 2, 0)).Position else nil
-	end
-	local r, l = tip(right), tip(left)
-	if side == 0 and r and l then
-		return (r + l) / 2
-	end
-	return (if side == -1 then l else r) or r or Kit.hand(body, side == 0) or Paint.where(body) or Vector3.zero
+	return Kit.hand(body, side == 0, side) or Paint.where(body) or Vector3.zero
 end
 
 function Fx.hand(fx: Fx, side: number?): Vector3

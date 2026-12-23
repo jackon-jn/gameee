@@ -37,17 +37,19 @@ return function()
 	assert(Casting.style("tengu") == Casting.STYLES.Sword, "a katana casts like a sword")
 	assert(Casting.style("Gauntlets of nobody") == Casting.STYLES.Fists, "an unknown weapon casts like bare hands")
 
-	-- up by HEIGHT, down again within the time a dive has, never steered faster than allowed
-	local y, top, x, age = 0, 0, 0, 0
-	while age < Casting.DIVE_TIME and (y >= 0 or age < 1) do
-		local v = Casting.diveSpeed(age, Casting.HEIGHT, false, Vector3.new(5, 0, 0))
-		assert(math.abs(v.X) <= 46.01, "steers too fast")
-		x += v.X / 240
-		y += v.Y / 240
-		top = math.max(top, y)
+	-- a dive rises by HEIGHT and stops there, then goes straight to the chosen place and no further than it may
+	local y, age = 0, 0
+	while age < Casting.RISE do
+		y += Casting.riseSpeed(age, Casting.HEIGHT).Y / 240
 		age += 1 / 240
 	end
-	assert(math.abs(top - Casting.HEIGHT) < 1, `rose {top}`)
-	assert(y < 0 and age > 1.8 and age < 3.5, `took {age} s`)
-	assert(x > 55, `steered only {x} studs`)
+	assert(math.abs(y - Casting.HEIGHT) < 1, `rose {y}`)
+	assert(Casting.riseSpeed(Casting.RISE + 1, Casting.HEIGHT).Y == 0, "it hangs still at the top")
+	local top, to = Vector3.new(0, 60, 0), Vector3.new(50, 0, 0)
+	local time = Casting.diveTime(top, to)
+	assert(time > 0.3 and time <= 0.7, `took {time} s`)
+	assert((top + Casting.diveSpeed(top, to) * time - to).Magnitude < 0.01, "it lands on the place")
+	local over = Casting.diveOver(top, Vector3.new(500, -20, 0), 60)
+	assert((over - Vector3.new(60, 60, 0)).Magnitude < 0.01, "the place is clamped to the reach")
+	assert(Casting.diveOver(top, top - Vector3.new(0, 60, 0), 60) == top, "straight down is allowed")
 end

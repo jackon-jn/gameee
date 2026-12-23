@@ -95,6 +95,12 @@ From the movement pack also come: the sound id lists and loudness in `src/shared
 
 The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
 
+## Free to use, credited
+
+| What | Author | Asset ID | Source |
+|---|---|---|---|
+| Realistic explosion flipbook 8x8 (fire abilities) | aehser | 17040521870 | https://devforum.roblox.com/t/3035597 |
+
 ## Sounds from the Roblox Creator Store (recipe-tree weapons)
 
 Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "recipe-tree weapons".

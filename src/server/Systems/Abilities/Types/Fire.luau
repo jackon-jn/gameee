@@ -68,7 +68,7 @@ Fire["Ember Bolt"] = function(c)
 			size = (1 + 1.6 * big) * style.size,
 			damage = 11 + 5 * big,
 			push = 10,
-			through = style.pierce,
+			through = if big > 0.35 then 0 else style.pierce, -- a big one bursts on the first body instead
 			look = "bolt",
 			onEnd = land,
 		})
@@ -158,32 +158,30 @@ Fire["Ploughed Flame"] = function(c)
 	})
 end
 
--- A blast under the feet, a steered fall, a landing that hits harder from higher up. On an enemy's head: once more.
+-- A blast under the feet, a look down from high above, a fall onto the chosen place that hits harder from higher up. On an enemy's head: once more.
 Fire["Kettle Kick"] = function(c)
 	local left = 3
 	local function leap(again: Cast)
 		left -= 1
 		again:burst({ at = again.root.Position - UP * 2, radius = 7, damage = 8, push = 16, look = "stamp" })
 		again:count(nil)
-		local at, fallen, lit = again:dive(60)
+		local at, fallen = again:dive(60)
 		if not at then
 			return
 		end
 		local far = math.clamp(fallen / 70, 0.15, 1)
-		local radius = 8 + 4 * far + (if lit then 2 else 0)
+		local radius = 10 + 4 * far
 		local under = again:enemies(at, 5)
 		again:burst({
 			at = at,
 			radius = radius,
-			damage = 10 + 16 * far + (if lit then 5 else 0),
+			damage = 15 + 16 * far,
 			lift = 14 + 14 * far,
 			push = 14,
 			layers = 2,
 			look = "meteor",
 		})
-		if lit then
-			burning(again, at, radius * 0.7, 4, "crater")
-		end
+		burning(again, at, radius * 0.7, 4, "crater")
 		if #under > 0 and left > 0 then
 			again:count(tostring(left))
 			c:recast(1.6, leap)
@@ -450,7 +448,7 @@ Fire["Kiln of the Sky"] = function(c)
 	local style = Casting.style(c.weapon)
 	local reach = Casting.PLACE_REACH * style.range
 	local at, ring = c:spot(reach), 11 * style.size
-	local sky = UP * 46
+	local sky = UP * Casting.SKY
 	local id = c.id
 	c:tell("kiln", { thing = id, at = at, radius = ring, sky = at + sky, time = 6 })
 	local since, fell = os.clock(), 0

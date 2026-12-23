@@ -24,6 +24,7 @@ local Casting = {}
 
 Casting.LIMIT = 0.15 -- no number of a weapon is further from bare hands than this share
 Casting.LOB = 40 -- studs a lob reaches
+Casting.SKY = 64 -- studs above the ground: a ring that opens in the sky
 Casting.PLACE_REACH = 60 -- studs away an ability that is placed while held can be steered
 Casting.PLACE_SPEED = 32 -- studs a second it follows the aim
 
@@ -32,7 +33,7 @@ local function rest(t: number, spin: number?): Row
 end
 
 Casting.STYLES = {
-	-- The open palm; a full turn swings the leash, then the arm whips over.
+	-- The open palm; a full turn, then the arm whips over.
 	Fists = {
 		from = "hand",
 		offset = Vector3.new(1.4, 1.4, -1.4),
@@ -402,43 +403,33 @@ function Casting.clip(weapon: string?, phase: string): Clip?
 	return Casting.DIVE[phase] or (Casting.style(weapon) :: any)[phase]
 end
 
--- The dive's own speed (studs a second), the same for the client that steers and the server that follows -----------------
+-- The dive: up, a still moment high above the ground to choose a place, then straight down onto it. The client that moves
+-- the body and the server that follows it use the same numbers ---------------------------------------------------------
 
 Casting.FORCE = "DiveForce" -- the LinearVelocity on the root that carries a dive
 Casting.RISE = 0.6 -- seconds up
-Casting.HANG = 0.22 -- seconds over the top
 Casting.HEIGHT = 60 -- studs up
-Casting.DIVE_TIME = 5 -- seconds a dive may last
-local STEER, FALL_FROM, FALL_TO, FALL_GROW, IGNITED = 46, 12, 62, 60, 135
+Casting.HOVER = 3 -- seconds to choose; then it dives by itself
+Casting.STAND = 3 -- studs from the ground to the middle of a body that stands on it
+local DIVE_SPEED = 165
 
--- `age` seconds since the start, `height` the room above. `wish`: flat, at most 1 long.
-function Casting.diveSpeed(age: number, height: number, ignited: boolean, wish: Vector3): Vector3
-	local flat = Vector3.new(wish.X, 0, wish.Z)
-	if flat.Magnitude > 1 then
-		flat = flat.Unit
-	end
-	if age < Casting.RISE then -- starts fast, slows to nothing at the top; its integral is `height`
-		return flat * STEER * 0.4 + Vector3.new(0, 2 * height / Casting.RISE * (1 - age / Casting.RISE), 0)
-	end
-	local falling = age - Casting.RISE - Casting.HANG
-	if falling < 0 then
-		return flat * STEER * 0.6
-	end
-	local down = if ignited then IGNITED else math.min(FALL_FROM + FALL_GROW * falling, FALL_TO)
-	return flat * STEER * (if ignited then 0.7 else 1) - Vector3.new(0, down, 0)
+-- Up: starts fast, slows to nothing at the top; its integral over RISE is `height`.
+function Casting.riseSpeed(age: number, height: number): Vector3
+	return Vector3.new(0, 2 * height / Casting.RISE * math.max(0, 1 - age / Casting.RISE), 0)
 end
 
--- The wish, without the part that would leave the circle of `reach` studs around the start.
-function Casting.diveWish(origin: Vector3, at: Vector3, wish: Vector3, reach: number): Vector3
-	local out = (at - origin) * Vector3.new(1, 0, 1)
-	local flat = wish * Vector3.new(1, 0, 1)
-	if flat.Magnitude > 1 then
-		flat = flat.Unit
-	end
-	if out.Magnitude >= reach then
-		flat -= out.Unit * math.max(0, flat:Dot(out.Unit))
-	end
-	return flat
+-- How long the way down from `from` to `to` takes, and its speed.
+function Casting.diveTime(from: Vector3, to: Vector3): number
+	return math.clamp((to - from).Magnitude / DIVE_SPEED, 0.15, 0.7)
+end
+function Casting.diveSpeed(from: Vector3, to: Vector3): Vector3
+	return (to - from) / Casting.diveTime(from, to)
+end
+
+-- The place above the wished one, at most `reach` studs from the start.
+function Casting.diveOver(origin: Vector3, wish: Vector3, reach: number): Vector3
+	local out = (wish - origin) * Vector3.new(1, 0, 1)
+	return origin + (if out.Magnitude > reach then out.Unit * reach else out)
 end
 
 -- The throw that lands on `to`: speed at the start, for a lob of `time` seconds under `gravity`.

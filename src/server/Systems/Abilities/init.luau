@@ -268,7 +268,7 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	local out = state.out
 	if not out or out.slot ~= slot then
 		local ability = List.BY_NAME[state.loadout[slot]]
-		if not (how == "throw" and ability and ability.move.dive and Cast.ignite(caster)) then
+		if not (how == "throw" and ability and ability.move.dive and Cast.ignite(caster, aim)) then
 			tellSlot(player, slot, "stop", 0)
 		end
 		return

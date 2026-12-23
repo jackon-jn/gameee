@@ -14,6 +14,7 @@ local Kit = require(script.Parent.FireballFx.Kit)
 
 local Body = require(script.Body)
 local Forge = require(script.Forge)
+local SkyAim = require(script.SkyAim)
 local Fade = require(script.Fade)
 local Creatures = require(script.Creatures)
 local Default = require(script.Default)
@@ -300,16 +301,6 @@ local function foreseen(name: string, look: string): boolean
 	return at ~= nil and os.clock() - at < 2
 end
 
--- A dive: up, then over and head first, until the server says where it landed.
-local function dive(caster: Model, name: string)
-	Body.phase(caster, name, "rise", Casting.RISE + 1)
-	task.delay(Casting.RISE, function()
-		if Body.phaseOf(caster) == "rise" then
-			Body.phase(caster, name, "fall", Casting.DIVE_TIME)
-		end
-	end)
-end
-
 local function onEvent(caster: Model?, name: string, look: string, id: number, data: Data)
 	-- What ends or moves something already shown must work after its caster is gone.
 	if look == "end" then
@@ -365,7 +356,9 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 	elseif look == "throw" or look == "lob" or look == "raise" then
 		Body.phase(caster, name, look)
 	elseif look == "dive" then
-		dive(caster, name)
+		Body.phase(caster, name, "rise", Casting.RISE + Casting.HOVER + 1)
+	elseif look == "ignite" then
+		Body.phase(caster, name, "fall", data.time + 0.4)
 	elseif look == "diveEnd" then
 		Body.phase(caster, name, "land")
 	elseif look == "release" or look == "away" or look == "kilnEnd" then
@@ -384,6 +377,7 @@ function AbilityFx.start()
 	Paint.start()
 	Body.start()
 	Forge.start()
+	SkyAim.start()
 	Fade.start()
 	for _, file in script.Looks:GetChildren() do
 		if file:IsA("ModuleScript") then

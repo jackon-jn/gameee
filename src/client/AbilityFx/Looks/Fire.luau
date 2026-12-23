@@ -8,6 +8,8 @@ local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local PropPoses = require(ReplicatedStorage.Shared.PropPoses)
 
 local Feel = require(script.Parent.Parent.Parent.FireballFx.Feel)
+local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
+local Blaze = require(script.Parent.Parent.Blaze)
 local Forge = require(script.Parent.Parent.Forge)
 local Paint = require(script.Parent.Parent.Paint)
 local Skyfire = require(script.Parent.Parent.Skyfire)
@@ -459,14 +461,17 @@ Fire["Ember Bolt"] = {
 	end,
 	bolt = function(fx)
 		Forge.comet(fx, (fx.data.size or 1) * 1.9)
+		Blaze.launch(fx, (fx.data.size or 1) * 1.6)
 		fx:sound("fireball_launch", { volume = 0.7 })
 	end,
 	boltEnd = function(fx)
 		Forge.explode(fx.at, 1, fx.dir)
+		Forge.ring(Kit.facing(fx.at, fx.dir), 1.5, 9, 0.25)
+		fx:shake(0.25)
 		fx:sound("fire_explosion_small", { volume = 0.6 })
 	end,
 	burst = function(fx)
-		Forge.blast(fx.at, fx.radius)
+		Blaze.blast(fx.at, fx.radius, 1)
 	end,
 	crater = Skyfire.crater,
 }
@@ -659,8 +664,10 @@ Fire["Kettle Kick"] = {
 	ignite = Skyfire.ignite,
 	diveEnd = Skyfire.diveEnd,
 	meteor = function(fx)
-		Forge.blast(fx.at + UP, fx.radius)
-		Forge.ring(CFrame.new(fx.at + UP * 0.4), fx.radius * 0.6, fx.radius * 2.8, 0.4)
+		Blaze.blast(fx.at + UP, fx.radius, 1.25)
+		if fx.mine then
+			Feel.zoomKick(9, 0.4)
+		end
 	end,
 	crater = Skyfire.crater,
 	count = function() end,

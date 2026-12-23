@@ -1292,65 +1292,79 @@ end
 
 -- Moving yourself ---------------------------------------------------------------------------------------------------------
 
--- Up, over the top, and a fall the caster steers (Shared.Abilities.Casting has the speeds). A player's own client moves
--- the body: it finds the force by name. The server decides when it is over and where it landed: at most `reach` studs from
--- the start. Yields. Returns the landing, the studs fallen and whether it was lit; nil when a stun or the time ended it.
-local dives: { [Model]: { lit: boolean, cast: Cast } } = {}
-function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
+-- High up, a still moment to choose a place, then straight down onto it (Shared.Abilities.Casting has the numbers). A
+-- player's own client moves the body: it finds the force by name. The server clamps the place to `reach` studs from the
+-- start, and decides when it is over. Yields. Returns the landing and the studs fallen; nil when a stun ended it.
+local GRACE = 0.5 -- seconds a player's body may arrive late
+type Dive = { cast: Cast, origin: Vector3, height: number, reach: number, goal: Vector3? }
+local dives: { [Model]: Dive } = {}
+
+-- The place is chosen: down.
+local function plunge(dive: Dive, aim: Vector3)
+	local over = Casting.diveOver(dive.origin, aim, dive.reach)
+	local ground = World.ray(over + UP * dive.height, UP * -(dive.height + 60))
+	local goal = if ground then ground.Position else over - UP * Casting.STAND
+	dive.goal = goal
+	dive.cast:tell("ignite", { at = goal, time = Casting.diveTime(dive.cast.root.Position, goal) })
+end
+
+function Cast.dive(c: Cast, reach: number): (Vector3?, number)
 	if dives[c.caster] then
-		return nil, 0, false
+		return nil, 0
 	end
-	local dive = { lit = false, cast = c }
-	dives[c.caster] = dive
 	local origin = c.root.Position
 	local roof = World.ray(origin, UP * (Casting.HEIGHT + 4))
 	local height = if roof then math.max(3, roof.Distance - 4) else Casting.HEIGHT
+	local dive: Dive = { cast = c, origin = origin, height = height, reach = reach, goal = nil }
+	dives[c.caster] = dive
 	c.caster:SetAttribute("Diving", true) -- no fall damage from it
-	c:tell("dive", { at = origin, height = height, time = Casting.DIVE_TIME })
+	c:tell("dive", { at = origin, height = height, time = Casting.RISE + Casting.HOVER + 1.5 })
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = c.root
 	local force = Instance.new("LinearVelocity")
 	force.Name = Casting.FORCE
 	force.Attachment0 = attachment
 	force.MaxForce = math.huge
-	force.VectorVelocity = Casting.diveSpeed(0, height, false, Vector3.zero)
+	force.VectorVelocity = Casting.riseSpeed(0, height)
 	force:SetAttribute("Height", height)
 	force:SetAttribute("Reach", reach)
 	force:SetAttribute("Origin", origin)
 	force.Parent = c.root
-	local age, top, still, low = 0, origin.Y, 0, math.huge
+	local age, top, ending = 0, origin.Y, math.huge
 	local landed: Vector3? = nil
-	while age < Casting.DIVE_TIME and c:alive() and not c.caster:GetAttribute("Stunned") and force.Parent do
-		local dt = task.wait()
-		age += dt
+	while c:alive() and not c.caster:GetAttribute("Stunned") and force.Parent do
+		age += task.wait()
 		local at = c.root.Position
 		top = math.max(top, math.min(at.Y, origin.Y + height))
-		if not c.player then
-			local wish = Casting.diveWish(origin, at, (c.aim - at) / 10, reach)
-			force.VectorVelocity = Casting.diveSpeed(age, height, dive.lit, wish)
+		if not dive.goal and age > Casting.RISE + (if c.player then Casting.HOVER + GRACE else 0.35) then
+			plunge(dive, c.aim)
 		end
-		if age > Casting.RISE + Casting.HANG + 0.1 then
-			local falling = -c.root.AssemblyLinearVelocity.Y
-			-- The body of a player still hangs at the top here for a moment after it fell on their own screen.
-			-- Its height tells whether it hangs on something: against a wall its speed is no guide, it bounces.
-			if at.Y < low - 0.2 or age < Casting.RISE + Casting.HANG + 0.6 then
-				low, still = at.Y, 0
-			else
-				still += dt
+		local goal = dive.goal
+		if goal and age >= Casting.RISE then
+			local stand = goal + UP * Casting.STAND
+			if ending == math.huge then
+				ending = age + Casting.diveTime(at, stand) + (if c.player then GRACE else 0.1)
+				if not c.player then
+					force.VectorVelocity = Casting.diveSpeed(at, stand)
+				end
 			end
-			-- A player's body arrives late, so the ground is looked for a little ahead of it.
-			local ground = World.ray(at, UP * -(4 + math.clamp(falling, 0, 150) * (if c.player then 0.1 else 0.03)))
-			if ground or still > 0.25 then
-				landed = if ground then ground.Position else World.floor(at)
+			if (at - stand).Magnitude < 8 then
+				landed = goal
+				break
+			elseif age > ending then -- something stood in the way
+				local ground = World.ray(at, UP * -(height + 60))
+				landed = if ground then ground.Position else at
 				break
 			end
+		elseif not c.player then
+			force.VectorVelocity = Casting.riseSpeed(age, height)
 		end
 	end
 	force:Destroy()
 	attachment:Destroy()
 	dives[c.caster] = nil
 	local caster = c.caster
-	task.delay(0.6, function()
+	task.delay(if landed then 0.6 else 3, function()
 		if not dives[caster] then
 			caster:SetAttribute("Diving", nil)
 		end
@@ -1358,24 +1372,23 @@ function Cast.dive(c: Cast, reach: number): (Vector3?, number, boolean)
 	if not c:alive() then
 		coroutine.yield()
 	end
-	if landed then
-		local move = (landed - origin) * Vector3.new(1, 0, 1)
-		if move.Magnitude > reach + 6 then
-			landed = World.floor(origin + move.Unit * reach + UP * (landed.Y - origin.Y))
-		end
+	if landed then -- a body far outside its circle does no damage out there
+		local over = Casting.diveOver(origin, landed, reach + 6)
+		landed = Vector3.new(over.X, landed.Y, over.Z)
 	end
 	c:tell("diveEnd", { at = landed or c.root.Position })
-	return landed, if landed then math.max(0, top - landed.Y) else 0, dive.lit
+	return landed, if landed then math.max(0, top - landed.Y) else 0
 end
 
--- A click during the dive: faster, and it burns.
-function Cast.ignite(caster: Model): boolean
+-- The diver chose a place. False when there is no dive to steer.
+function Cast.ignite(caster: Model, aim: Vector3): boolean
 	local dive = dives[caster]
-	if not dive or dive.lit then
+	if not dive then
 		return false
 	end
-	dive.lit = true
-	dive.cast:tell("ignite", { at = dive.cast.root.Position })
+	if not dive.goal then
+		plunge(dive, aim)
+	end
 	return true
 end
 
