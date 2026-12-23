@@ -3,9 +3,11 @@
 -- EventSite and EventAt. It shows a toast when a beacon is lit (with the time until the boss comes), when the boss
 -- comes and when the fight ends. It marks the site on the minimap unless the player tracks a spot of their own. It
 -- draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
--- shows a small plate with its health and the time left.
+-- shows a small plate with its health and the time left. Under the time banner (Banners' TimeChip) a beacon line counts
+-- down to the boss while the beacon burns, then the time left in the fight.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
@@ -19,6 +21,7 @@ local Minimap = require(script.Parent.Minimap)
 local LOOK = GlowConfig.EVENT_BEACON
 local TOAST = Color3.fromRGB(255, 178, 102)
 local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows
+local LINE_GAP, LINE_TALL = 6, 24 -- px: the beacon line's gap under the time banner, and its height
 
 local function siteById(id: unknown): WorldLayout.Site?
 	for _, site in WorldLayout.WILD_SITES do
@@ -72,6 +75,31 @@ local function plate(model: Model, root: BasePart, name: string): (BillboardGui,
 	return gui, fill, left
 end
 
+-- The beacon line: a slim parchment strip that keeps under the time banner, wherever the minimap puts it (both screens
+-- use the same safe insets). Hidden until a beacon burns.
+local function beaconLine(): (Frame, TextLabel)
+	local screen = Theme.screen("BeaconLine", 1) -- a low HUD screen, so it hides with the HUD like the time banner
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	local box = Theme.panel(screen, "Line")
+	box.Visible = false
+	local text = Theme.label(box, "", { size = Theme.TEXT_SMALL - 1, bold = true, alignX = Enum.TextXAlignment.Center })
+	text.Size = UDim2.fromScale(1, 1)
+	text.TextTruncate = Enum.TextTruncate.AtEnd
+	task.spawn(function()
+		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+		local banner = playerGui:WaitForChild("TimeChip"):WaitForChild("Chip") :: Frame
+		local function follow()
+			box.AnchorPoint = banner.AnchorPoint
+			box.Position = banner.Position + UDim2.fromOffset(0, banner.AbsoluteSize.Y + LINE_GAP)
+			box.Size = UDim2.fromOffset(banner.AbsoluteSize.X, LINE_TALL)
+		end
+		banner:GetPropertyChangedSignal("Position"):Connect(follow)
+		banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
+		follow()
+	end)
+	return box, text
+end
+
 local WorldEvent = {}
 
 function WorldEvent.start()
@@ -115,6 +143,30 @@ function WorldEvent.start()
 		end
 	end
 
+	local line, lineText = beaconLine()
+	local counting = 0 -- bumped on each state change, so only the newest countdown runs
+	local function countdown(state: unknown, site: WorldLayout.Site?)
+		counting += 1
+		local mine = counting
+		line.Visible = (state == "Gathering" or state == "Active") and site ~= nil
+		if not line.Visible or not site then
+			return
+		end
+		task.spawn(function()
+			while counting == mine do
+				local at = workspace:GetAttribute("EventAt")
+				local now = workspace:GetServerTimeNow()
+				if type(at) == "number" then
+					-- the time first: a long site name is cut at the end, never the countdown
+					lineText.Text = if state == "Gathering"
+						then `Foe in {clockText(at - now)} · beacon at {site.name}`
+						else `{clockText(C.LIMIT - (now - at))} left · beacon fight at {site.name}`
+				end
+				task.wait(1)
+			end
+		end)
+	end
+
 	local lastState: string? = nil
 	local function update(announce: boolean)
 		local state = workspace:GetAttribute("EventState")
@@ -123,6 +175,7 @@ function WorldEvent.start()
 			return
 		end
 		lastState = state :: string?
+		countdown(state, site)
 		if (state == "Gathering" or state == "Active") and site then
 			raise(site)
 		else
