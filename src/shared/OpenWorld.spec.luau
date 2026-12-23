@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for the open-world pass tunables and rules (`lune run test`).
 local OpenWorld = require(script.Parent.OpenWorld)
+local Chronicle = require(script.Parent.Chronicle)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
@@ -24,6 +25,9 @@ return function()
 		assert(math.abs(hall.x) < 4096 and math.abs(hall.z) < 4096, `{id} is inside the world`)
 	end
 
+	for _, line in { OpenWorld.NOTICES.night, OpenWorld.NOTICES.dawn } do
+		assert(Chronicle.LINES[line] ~= nil, `notice line {line} exists`)
+	end
 	assert(OpenWorld.NOTICES.stirRange > 0, "stir range positive")
 	assert(OpenWorld.CYBER_TEASE.x > 1500 and #OpenWorld.CYBER_TEASE.note > 0, "the tease sits east")
 

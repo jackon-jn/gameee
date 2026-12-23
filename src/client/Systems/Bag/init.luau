@@ -94,13 +94,16 @@ local function isGamepad(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 
+-- Drawn above the HUD, but they would cover the Bag (the last two are the test buttons).
+local OVER = { Banners = true, DevClock = true, WeaponLab = true } :: { [string]: true }
+
 local function hideHud()
 	for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
 		if
 			gui:IsA("ScreenGui")
 			and gui.Enabled
 			and not KEEP[gui.Name]
-			and (gui.DisplayOrder < HUD_ORDER or gui.Name == "Banners")
+			and (gui.DisplayOrder < HUD_ORDER or OVER[gui.Name])
 		then
 			gui.Enabled = false
 			table.insert(hidden, gui)
@@ -819,8 +822,10 @@ local function wire()
 	view.close.Activated:Connect(function()
 		setOpen(false)
 	end)
-	view.outside.Activated:Connect(function()
-		setOpen(false)
+	view.outside.Activated:Connect(function(input)
+		if not InventoryUIBuilder.onPaper(view, input.Position.X, input.Position.Y) then
+			setOpen(false)
+		end
 	end)
 	view.cardUse.Activated:Connect(function()
 		if shown then

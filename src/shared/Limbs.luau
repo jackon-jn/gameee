@@ -53,6 +53,8 @@ Limbs.SOURCES = {
 	Stomp = { group = "Leg", damage = Limbs.HEALTH, label = "The golem's stomp" },
 	Combo = { group = "Arm", label = "The golem's hammer" },
 	Swipe = { group = "Arm", label = "A claw swipe" },
+	Bite = { group = "Leg", label = "A wolf's bite" },
+	Blade = { group = "Arm", label = "A knight's blade" },
 } :: { [string]: { group: "Arm" | "Leg", damage: number?, label: string } }
 
 -- What a broken right arm does to the damage of the weapon in it.

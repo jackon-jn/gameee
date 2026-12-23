@@ -2,13 +2,16 @@
 -- Roaming ambush mini-bosses (docs/spec/WORLD.md): each WorldLayout.MINIBOSSES entry lurks invisible at its home. A
 -- player within emergeRange wakes it; it rises over emergeTime, chases inside its roam radius and swipes after a
 -- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
--- sinks away again. On death it pays gold and a WardenSigil to the players near it and returns after `respawn` seconds.
+-- sinks away again. A `nightOnly` boss wakes only at night and walks home at dawn; while it lurks or walks home by day
+-- its wounds close at once, so it cannot be worn down in daylight. On death it pays gold and a WardenSigil to the
+-- players near it and returns after `respawn` seconds.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
+local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
@@ -31,6 +34,16 @@ local function groundY(x: number, z: number, fallback: number): number
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, RAY_UP, z), Vector3.new(0, -RAY_DOWN, 0), params)
 	return if hit then hit.Position.Y else fallback
+end
+
+-- Same read as the WorldClock system; a missing CycleStart counts as day.
+local function isNight(): boolean
+	local start = workspace:GetAttribute("CycleStart")
+	if type(start) ~= "number" then
+		return false
+	end
+	local _, night = WorldClock.phaseAt(workspace:GetServerTimeNow() - start)
+	return night
 end
 
 local function rootOf(player: Player): BasePart?
@@ -101,6 +114,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	model:PivotTo(CFrame.new(home.X, homeY + 0.5, home.Z))
 	model:SetAttribute("BossId", entry.id)
 	model:SetAttribute("Alive", true)
+	model:SetAttribute("Awake", false) -- BossPresentation shows the nameplate only while it is true
 	BossModel.setTransparency(model, LURK_SINK)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	pcall(function()
@@ -125,9 +139,13 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 		clock += dt
 		local pos = root.Position
 		if not awake then
+			if humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = humanoid.MaxHealth
+			end
 			-- lurking: wake only for a player near the home point
-			if nearest(home, spec.emergeRange) then
+			if (not spec.nightOnly or isNight()) and nearest(home, spec.emergeRange) then
 				awake = true
+				model:SetAttribute("Awake", true)
 				lastSeen = clock
 				BossModel.setTransparency(model, 0)
 				task.wait(spec.emergeTime) -- rising; it neither moves nor strikes meanwhile
@@ -142,7 +160,16 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 				lastSeen = clock
 			end
 			local goal: Vector3
-			if target and clock - lastSeen < spec.giveUpTime and not Bosses.beyondLeash(home, pos, entry.roam) then
+			local dawn = spec.nightOnly and not isNight()
+			if dawn and humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = humanoid.MaxHealth
+			end
+			if
+				target
+				and not dawn
+				and clock - lastSeen < spec.giveUpTime
+				and not Bosses.beyondLeash(home, pos, entry.roam)
+			then
 				goal = target.Position
 			else
 				goal = home
@@ -162,6 +189,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 			elseif goal == home then
 				-- home again and nobody about: sink and sleep
 				awake = false
+				model:SetAttribute("Awake", false)
 				humanoid.Health = humanoid.MaxHealth
 				PartBreaks.reset(model)
 				root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0)

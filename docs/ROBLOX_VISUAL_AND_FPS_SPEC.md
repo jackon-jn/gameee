@@ -57,6 +57,16 @@ Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow co
 
 Graphics level 4 is still about 1,000 draw calls and 1.4M triangles, over the phone budget (about 500 and 500k). Hiding all `FoliageClusters` saves only 13 draw calls and 0.35M triangles there, so the next saving is in the opaque buildings and district meshes (`Houses`, `WestDistrict`), not foliage.
 
+**2026-12-24, light village kit (#71, place v751).** Same camera at spawn (60, 48, 0), looking east / west / north / south, triangles without shadows, full kit -> light kit:
+
+| Graphics level | East | West | North | South | Draw calls (light) |
+|---|---|---|---|---|---|
+| 21 | 4.45M -> 4.15M | 3.85M -> 3.66M | 3.02M -> 2.75M | 4.33M -> 4.21M | 2,560 to 5,433 |
+| 8 | 2.50M -> 2.22M | 2.82M -> 2.67M | 2.07M -> 1.81M | 2.62M -> 2.50M | 917 to 1,283 |
+| 4 | 2.46M -> 2.18M | 2.78M -> 2.60M | 2.02M -> 1.75M | 2.57M -> 2.46M | 825 to 1,209 |
+
+The kit saves 0.11M to 0.30M triangles a view and no draw calls. The scene has grown since 2026-12-17, so it is further over the phone budget than the table above, and foliage is now the largest triangle cost at level 4. What each folder costs: #148.
+
 ## Culling
 
 God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing.

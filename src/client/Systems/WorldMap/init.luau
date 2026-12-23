@@ -20,7 +20,9 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
+local MemoryBookRules = require(ReplicatedStorage.Shared.MemoryBook)
 local Net = require(ReplicatedStorage.Shared.Net)
+local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
@@ -28,6 +30,7 @@ local MapArt = require(script.Parent.Parent.MapArt)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local MemoryBook = require(script.Parent.MemoryBook)
 local Minimap = require(script.Parent.Minimap)
 
 local HALF = WorldLayout.HALF
@@ -749,6 +752,35 @@ local function buildWorld()
 				end,
 			})
 		end
+	end
+
+	-- A hidden hall is on the map only once its chest is opened (server Delves), so the map never gives one away. It is
+	-- drawn above the landmark the hall lies under.
+	for id, hall in OpenWorld.DELVES do
+		local button = iconButton("mine", 34, 31)
+		local at = Vector2.new(hall.x, hall.z)
+		button.Name = "Hall" .. id
+		button.Activated:Connect(function()
+			openCard({
+				title = hall.title,
+				sub = `Hidden hall  ·  {regionOf(at.X, at.Y)}`,
+				at = at,
+				chip = "Cleared",
+				chipOn = true,
+				glyph = "mine",
+			})
+		end)
+		addItem({
+			frame = button,
+			wx = at.X,
+			wz = at.Y,
+			dy = -38,
+			layer = OVER,
+			cat = "site",
+			show = function()
+				return MemoryBookRules.has(MemoryBook.entries(), "delve:" .. id)
+			end,
+		})
 	end
 
 	for _, stone in WorldLayout.WAYSTONES do
