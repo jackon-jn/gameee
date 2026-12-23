@@ -625,12 +625,12 @@ end
 local BODY_IN, BODY_OUT, BODY_RELEASE = 0.12, 0.3, 0.2
 
 -- A weapon with real sword animation: lays its stance and attacks over CharacterAnims' whole-body pose. `stand` (0..1) is
--- how firmly the feet are on the ground. The arms wait for Combat.pose. Any other weapon: `pose` as is.
+-- how firmly the feet are on the ground, `move` (0..1) how much the body walks. The arms wait for Combat.pose. Any other weapon: `pose` as is.
 function Combat.bodyPose(
 	char: Model,
 	pose: MoveAnims.Pose,
 	stand: number,
-	moving: boolean,
+	move: number,
 	weight: number,
 	dt: number
 ): MoveAnims.Pose
@@ -640,10 +640,17 @@ function Combat.bodyPose(
 		return pose
 	end
 	s.still += dt
-	if char == player.Character then -- the blow's own step forward is not walking off
-		local humanoid = char:FindFirstChildOfClass("Humanoid")
-		moving = moving and humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	-- The blow's own step forward is not walking: the legs stay with the clip.
+	local top = s.layers[#s.layers]
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	if
+		(top and s.clip and s.clip.body == top.name and top.t < (s.clip.gap or 0))
+		or (char == player.Character and humanoid and humanoid.MoveDirection.Magnitude < 0.1)
+	then
+		move = 0
 	end
+	stand *= 1 - move
+	local moving = move > 0.3
 	local calm = s.clip == nil or s.clip.body ~= nil -- drawing and putting away pose the arms on their own
 	s.stance = math.clamp(s.stance + (if calm then dt else -dt) / 0.25, 0, 1)
 	local body, total = MoveAnims.sample(set.stance, s.still), ease(s.stance) * stand

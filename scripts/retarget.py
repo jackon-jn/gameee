@@ -282,7 +282,22 @@ def retarget(g, tracks, times, travel=False):
         base = path[-1] * 1.0
         out["Root"] = [(T, p - q - base) for (T, p), q in zip(out["Root"], smooth)]
         print("  path ahead (studs, each 0.1 s):", " ".join(f"{-z:.1f}" for z in (smooth[:, 2] - smooth[0, 2])[::FPS // 10]))
-    return out, np.array(tips)
+    # A stiff R6 leg tips on its corner when it leans: carry the body so that no corner goes under the floor.
+    corners = np.array([[x, -1.0, z] for x in (-0.5, 0.5) for z in (-0.5, 0.5)])
+    under = []
+    for i, (T, C) in enumerate(out["Root"]):
+        low = 0.0
+        for side, name in ((-1, "LeftHip"), (1, "RightHip")):
+            R, v = out[name][i]
+            leg = np.array([side, -1.0, 0]) + v + (np.array([-0.5 * side, -1.0, 0]) + corners) @ R.T
+            low = min(low, (C + leg @ T.T)[:, 1].min() + 3)
+        under.append(-low)
+    under = np.pad(under, 12, "edge")
+    peak = np.array([under[max(i - 4, 0) : i + 5].max() for i in range(len(under))])
+    w = np.exp(-0.5 * (np.arange(-8, 9) / 3) ** 2)
+    raised = np.convolve(peak, w / w.sum(), "same")[12:-12]
+    out["Root"] = [(T, C + [0, up, 0]) for (T, C), up in zip(out["Root"], raised)]
+    return out, np.array(tips) + np.stack([raised * 0, raised, raised * 0], 1)
 
 
 # The held sword's outline in the handle's space, as Shared.WeaponGuard's OUTLINE has it: X edge, Y length.
