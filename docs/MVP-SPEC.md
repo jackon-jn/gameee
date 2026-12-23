@@ -52,6 +52,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
+| `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`; server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
