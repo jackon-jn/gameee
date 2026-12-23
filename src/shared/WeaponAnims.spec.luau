@@ -1,11 +1,9 @@
 --!strict
--- Checks the weapon key poses (Shared.WeaponClips via Shared.WeaponAnims) against the weapon data: keys in time
+-- Checks the weapon key poses (Shared.StyleClips via Shared.WeaponAnims) against the weapon data: keys in time
 -- order, every clip starts and ends on the hold, each melee hit lands inside its trail window with the tip in front,
 -- the trail sweeps a real arc, the sampler stays between its keys, and the body turn helpers keep the legs in place.
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local Weapons = require(script.Parent.Weapons)
-
-local BLADE = { Sword = 3.6, Staff = 3, Book = 0, Spear = 4.5, Greatsword = 4.5 }
 
 local function same(a: { number }, b: { number }, from: number): boolean
 	for i = 1, WeaponAnims.CHANNELS do
@@ -18,20 +16,17 @@ local function same(a: { number }, b: { number }, from: number): boolean
 end
 
 return function()
-	for _, name in Weapons.ORDER do
-		assert(WeaponAnims.SETS[name] or Weapons.DATA[name].bare, `{name}: has poses`)
+	for name, data in Weapons.DATA do
+		assert(WeaponAnims.SETS[name] or data.bare, `{name}: has poses`)
 	end
 	for name, set in WeaponAnims.SETS do
 		local data = Weapons.DATA[name]
 		assert(data, `{name}: has weapon data`)
 		assert(#set.combo == data.hits, `{name}: one clip per combo hit`)
 		assert(#set.hold.idle == WeaponAnims.CHANNELS and #set.hold.run == WeaponAnims.CHANNELS, `{name}: hold rows`)
-		local clips = table.clone(set.combo)
-		if set.skill then
-			table.insert(clips, set.skill)
-		end
+		local clips = WeaponAnims.clips(set)
 		for i, clip in clips do
-			local label = if i > data.hits then `{name} skill` else `{name} hit {i}`
+			local label = if i > data.hits then `{name} drawn or put away {i - data.hits}` else `{name} hit {i}`
 			local keys = clip.keys
 			for k = 2, #keys do
 				assert(keys[k][1] > keys[k - 1][1], `{label}: keys in time order`)
@@ -53,7 +48,7 @@ return function()
 					trail[1] < hitAt and hitAt <= trail[2] and trail[2] < len,
 					`{label}: hit inside the trail window`
 				)
-				local blade = BLADE[name] or set.length or 0
+				local blade = set.length or 0
 				if clip.shape == "shot" or clip.left then
 					blade = 0 -- the right hand's tip is not what strikes
 				end

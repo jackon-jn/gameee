@@ -1,22 +1,9 @@
 --!strict
--- Turns the recipe-tree weapons (Shared.WeaponStyles) and their clips (Shared.StyleClips) into the same data the base
--- weapons have: DATA goes into Weapons.DATA, SETS into WeaponAnims.SETS. All numbers come from the tier and the reach,
+-- Turns the drawn weapons (Shared.WeaponStyles) and their clips (Shared.StyleClips) into the same data bare
+-- hands have: DATA goes into Weapons.DATA, SETS into WeaponAnims.SETS. All numbers come from the tier and the reach,
 -- so a new weapon is one row in WeaponStyles.
 local WeaponStyles = require(script.Parent.WeaponStyles)
 local StyleClips = require(script.Parent.StyleClips) :: any
-
-local RANGED = {
-	Staff = { range = 50, cone = 30, speed = 75 },
-	Bow = { range = 60, cone = 25, speed = 120 },
-	Book = { range = 40, cone = 30, speed = 60 },
-}
-
--- Weapons worn or held in the left hand (WeaponAnims.Set)
-local HANDS: { [string]: any } = {
-	Daggers = { leftWrist = 60 },
-	Gauntlets = { wrist = 90, leftWrist = 90 },
-	Bow = { leftWrist = 0, leftOnly = true },
-}
 
 local StyleMoves = { DATA = {} :: { [string]: any }, SETS = {} :: { [string]: any } }
 
@@ -69,18 +56,15 @@ for id, style in WeaponStyles.DATA do
 		push = 40 + 3 * style.tier,
 		hitstop = hitstop,
 		shake = shake,
-		ranged = RANGED[style.kind],
 	}
-	local hands = HANDS[style.kind] or {}
 	StyleMoves.SETS[id] = {
 		hold = kind.hold,
 		block = kind.block,
 		combo = combo,
 		summon = if band == 4 then kind.moves.summon else nil,
+		draw = kind.moves.draw,
+		away = kind.moves.away,
 		length = style.reach,
-		wrist = hands.wrist,
-		leftWrist = hands.leftWrist,
-		leftOnly = hands.leftOnly,
 	}
 end
 

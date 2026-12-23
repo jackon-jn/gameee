@@ -223,7 +223,7 @@ local function bake(id)
 		local idle, run = holdTurn(id, set, 0, side), holdTurn(id, set, 1, side)
 		table.insert(out, `\t\t[{side}] = \{ hold = {text({ idle, run })}, combo = \{`)
 		local worst, jump, where = 0, 0, ""
-		for step, clip in set.combo do
+		for step, clip in W.clips(set) do
 			local frames = {}
 			local n = math.ceil(W.length(clip) / STEP)
 			for i = 0, n do

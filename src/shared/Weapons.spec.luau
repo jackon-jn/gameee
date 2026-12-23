@@ -4,8 +4,7 @@ local WeaponStyles = require(script.Parent.WeaponStyles)
 local Weapons = require(script.Parent.Weapons)
 
 return function()
-	local names = table.clone(Weapons.ORDER)
-	table.move(WeaponStyles.ORDER, 1, #WeaponStyles.ORDER, #names + 1, names)
+	local names = { Weapons.DEFAULT, table.unpack(WeaponStyles.ORDER) }
 	for _, name in names do
 		local w = Weapons.DATA[name]
 		assert(w, `{name} has data`)
@@ -47,7 +46,7 @@ return function()
 		best[tier] = math.max(best[tier] or 0, total / time)
 	end
 
-	local sword = Weapons.DATA.Sword
+	local sword = Weapons.DATA.SoulSword
 	-- Clicking exactly on each gap walks 1..hits, then the end lag, then starts again at 1.
 	local state = Weapons.newState()
 	local now = 0
@@ -69,6 +68,12 @@ return function()
 	local slack = Weapons.newState()
 	Weapons.next(slack, sword, 0, 0)
 	assert(Weapons.next(slack, sword, sword.gaps[1] - 0.05, 0.1) == 2, "slack accepts an early click")
+
+	-- A weapon full of souls strikes its last blow next, and the combo starts again after it.
+	local filled = Weapons.newState()
+	assert(Weapons.next(filled, sword, 0, 0, true) == sword.hits, "full: the last hit at once")
+	assert(Weapons.next(filled, sword, sword.gaps[1], 0) == nil, "which takes its whole time")
+	assert(Weapons.next(filled, sword, sword.endLag, 0) == 1, "then hit 1")
 
 	-- Bare hands: the two blows alternate even after a long pause, and the skill holds the clicks until it is over.
 	local fists = Weapons.DATA[Weapons.DEFAULT]
@@ -96,11 +101,11 @@ return function()
 			end,
 		}
 	end
-	local empty, blade, other = holding(nil), tool("Sword"), tool(nil)
+	local empty, blade, other = holding(nil), tool("SoulSword"), tool(nil)
 	local key, style = Weapons.held(empty)
 	assert(key == empty and style == Weapons.DEFAULT, "empty hands: the character and the default style")
 	key, style = Weapons.held(holding(blade))
-	assert(key == blade and style == "Sword", "a weapon Tool: itself and its weapon")
+	assert(key == blade and style == "SoulSword", "a weapon Tool: itself and its weapon")
 	key, style = Weapons.held(holding(other))
 	assert(key == nil and style == nil, "another Tool: nothing")
 

@@ -6,17 +6,12 @@
 
 export type Skill = {
 	name: string,
-	kind: string, -- "dash" | "orb" | "pages" | "slam" | "lunge"
+	kind: string, -- "lunge"
 	cooldown: number,
 	windup: number,
 	active: number,
 	recovery: number,
 	damage: number,
-	distance: number?, -- dash and lunge length; orb and page range
-	width: number?, -- dash hit width
-	radius: number?, -- orb burst and slam ring
-	speed: number?, -- orb and page studs/s
-	count: number?, -- pages
 	push: number?, -- lunge knockback speed
 	hitstop: number,
 	shake: number,
@@ -35,9 +30,8 @@ export type Weapon = {
 	push: number, -- finisher knockback speed
 	hitstop: { number },
 	shake: { number },
-	ranged: { range: number, cone: number, speed: number }?, -- Book: auto-aimed pages, no box
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
-	skill: Skill, -- nil on the recipe-tree weapons (Shared.WeaponPowers instead): check before use
+	skill: Skill, -- nil on the drawn weapons (Shared.WeaponPowers instead): check before use
 }
 
 local StyleMoves = require(script.Parent.StyleMoves)
@@ -46,7 +40,6 @@ local WeaponBlocks = require(script.Parent.WeaponBlocks)
 local Weapons = {}
 
 Weapons.DEFAULT = "Fists" -- how a character with no Tool in its hands fights
-Weapons.ORDER = { "Sword", "Staff", "Book", "Spear", "Greatsword", "Fists" }
 
 -- What a character fights with: the weapon Tool it holds, or with empty hands the character itself and Weapons.DEFAULT.
 -- Nothing while it holds any other Tool. The instance is the key its combo is kept under.
@@ -63,135 +56,6 @@ function Weapons.held(character: Instance): (Instance?, string?)
 end
 
 Weapons.DATA = {
-	Sword = {
-		hits = 5,
-		gaps = { 0.55, 0.58, 0.4, 0.48 },
-		endLag = 0.6,
-		reset = 1.0,
-		hitAt = { 0.11, 0.12, 0.09, 0.16, 0.27 },
-		damage = { 12, 12, 12, 15, 27 },
-		box = { 7, 6, 7, 4 },
-		push = 45,
-		hitstop = { 0.04, 0.04, 0.04, 0.05, 0.1 },
-		shake = { 0, 0, 0, 0, 0.25 },
-		skill = {
-			name = "Dash Slash",
-			kind = "dash",
-			cooldown = 6,
-			windup = 0.2,
-			active = 0.15,
-			recovery = 0.35,
-			damage = 30,
-			distance = 11,
-			width = 5,
-			hitstop = 0.06,
-			shake = 0.35,
-		},
-	},
-	Staff = {
-		hits = 4,
-		gaps = { 0.5, 0.5, 0.5 },
-		endLag = 0.7,
-		reset = 1.1,
-		hitAt = { 0.13, 0.14, 0.13, 0.22 },
-		damage = { 11, 11, 13, 24 },
-		box = { 8, 6, 8, 4.5 },
-		boxes = { [4] = { 12, 6, 12, 1 } }, -- the light pulse reaches all round
-		push = 30,
-		hitstop = { 0.04, 0.04, 0.05, 0.09 },
-		shake = { 0, 0, 0, 0.2 },
-		skill = {
-			name = "Light Orb",
-			kind = "orb",
-			cooldown = 7,
-			windup = 0.3,
-			active = 0.1,
-			recovery = 0.3,
-			damage = 32,
-			distance = 60,
-			radius = 6,
-			speed = 40,
-			hitstop = 0.06,
-			shake = 0.3,
-		},
-	},
-	Book = {
-		hits = 4,
-		gaps = { 0.48, 0.48, 0.48 },
-		endLag = 0.7,
-		reset = 1.2,
-		hitAt = { 0.14, 0.14, 0.14, 0.2 }, -- the page leaves the tome; damage lands when it arrives
-		damage = { 9, 9, 9, 20 },
-		box = { 4, 4, 4, 0 },
-		push = 25,
-		hitstop = { 0.03, 0.03, 0.03, 0.06 },
-		shake = { 0, 0, 0, 0.15 },
-		ranged = { range = 30, cone = 40, speed = 70 },
-		skill = {
-			name = "Page Storm",
-			kind = "pages",
-			cooldown = 8,
-			windup = 0.25,
-			active = 0.6,
-			recovery = 0.3,
-			damage = 7,
-			distance = 40,
-			speed = 60,
-			count = 6,
-			hitstop = 0.03,
-			shake = 0.3,
-		},
-	},
-	Spear = {
-		hits = 4,
-		gaps = { 0.5, 0.5, 0.55 },
-		endLag = 0.65,
-		reset = 1.0,
-		hitAt = { 0.12, 0.12, 0.16, 0.2 },
-		damage = { 12, 12, 14, 26 },
-		box = { 4, 5, 10, 5.5 },
-		boxes = { [3] = { 10, 5, 8, 4 } }, -- the sweep is wide, not long
-		push = 50,
-		hitstop = { 0.04, 0.04, 0.05, 0.09 },
-		shake = { 0, 0, 0, 0.25 },
-		skill = {
-			name = "Lunge",
-			kind = "dash",
-			cooldown = 6,
-			windup = 0.3,
-			active = 0.18,
-			recovery = 0.4,
-			damage = 34,
-			distance = 14,
-			width = 4,
-			hitstop = 0.07,
-			shake = 0.35,
-		},
-	},
-	Greatsword = {
-		hits = 4,
-		gaps = { 0.8, 0.85, 0.9 },
-		endLag = 1.0,
-		reset = 1.4,
-		hitAt = { 0.32, 0.32, 0.3, 0.48 },
-		damage = { 22, 22, 24, 45 },
-		box = { 9, 7, 8, 4.5 },
-		push = 60,
-		hitstop = { 0.08, 0.08, 0.09, 0.14 },
-		shake = { 0.1, 0.1, 0.12, 0.4 },
-		skill = {
-			name = "Ground Slam",
-			kind = "slam",
-			cooldown = 9,
-			windup = 0.5,
-			active = 0.1,
-			recovery = 0.6,
-			damage = 50,
-			radius = 10,
-			hitstop = 0.12,
-			shake = 0.5,
-		},
-	},
 	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows that alternate for as long as you click.
 	Fists = {
 		bare = true,
@@ -253,13 +117,16 @@ function Weapons.lock(state: State, weapon: Weapon, now: number)
 end
 
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
--- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1.
-function Weapons.next(state: State, weapon: Weapon, now: number, slack: number): number?
+-- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1. A `full` weapon
+-- (Shared.WeaponPowers) goes straight to its last hit.
+function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, full: boolean?): number?
 	local since = now - state.at
 	if Weapons.busy(state, weapon, now) > slack then
 		return nil
 	end
-	if since > weapon.reset or state.step >= weapon.hits then
+	if full then
+		state.step = weapon.hits
+	elseif since > weapon.reset or state.step >= weapon.hits then
 		state.step = 1
 	else
 		state.step += 1
@@ -374,33 +241,6 @@ function Weapons.inRadius(attacker: Model, center: Vector3, radius: number, play
 		end
 	end
 	return found
-end
-
--- The closest target within `range` and `cone` degrees of `direction` (flat), for auto-aimed bolts and pages.
-function Weapons.aimed(
-	attacker: Model,
-	origin: Vector3,
-	direction: Vector3,
-	range: number,
-	cone: number,
-	players: boolean
-): Model?
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 1e-3 then
-		return nil
-	end
-	flat = flat.Unit
-	local best, bestDistance = nil, math.huge
-	for _, model in Weapons.inRadius(attacker, origin, range, players) do
-		local pivot = model:GetPivot().Position
-		local offset = Vector3.new(pivot.X - origin.X, 0, pivot.Z - origin.Z)
-		local distance = offset.Magnitude
-		local angle = if distance < 1e-3 then 0 else math.deg(math.acos(math.clamp(offset.Unit:Dot(flat), -1, 1)))
-		if angle <= cone and distance < bestDistance then
-			best, bestDistance = model, distance
-		end
-	end
-	return best
 end
 
 return Weapons

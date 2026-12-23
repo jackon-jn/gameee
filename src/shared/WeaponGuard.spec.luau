@@ -13,9 +13,7 @@ local function degrees(turn: CFrame): number
 end
 
 return function()
-	-- the aura follows the blade: the Oni-Cutter bends away near its point
-	local hilt, point = WeaponGuard.middle("doji", 2.6), WeaponGuard.middle("doji", 5.27)
-	assert(math.abs(hilt) < 0.1 and point < -0.35, "the middle of a curved blade follows its curve")
+	assert(math.abs((WeaponGuard.middle("SoulSword", 2.6))) < 0.1, "the aura follows the middle of the blade")
 	assert(WeaponGuard.middle("no such weapon", 1) == 0, "an unknown weapon is straight")
 	for id, set in WeaponAnims.SETS do
 		local points = WeaponGuard.points(id)
@@ -40,7 +38,7 @@ return function()
 					check(row, WeaponGuard.planned(id, side, move, nil, 0, 0), if move == 1 then "run" else "idle")
 				end
 			end
-			for step, clip in set.combo do
+			for step, clip in WeaponAnims.clips(set) do
 				local length = WeaponAnims.length(clip)
 				local last: CFrame? = nil
 				for i = 0, math.ceil(length / STEP) do
@@ -53,22 +51,6 @@ return function()
 					)
 					last = turn
 				end
-			end
-		end
-		-- a dragged blade touches the floor, stays out of its running owner and never snaps
-		if set.hold.drag then
-			local lastTrail: CFrame? = nil
-			for k = 0, 60 do
-				local row = WeaponAnims.holdRow(set.hold, 1, k / 60)
-				local held, _, blocks, floor = WeaponGuard.scene(id, set, row, 1)
-				floor.at += 0.25 * math.sin(k / 60 * math.pi * 4) -- the stride's bob
-				table.remove(blocks) -- its own sleeve
-				local way = Vector3.new(0.2, 0, 1)
-				local laid, low = WeaponGuard.trail(held.Position, way, points, floor, math.rad(20))
-				assert(math.abs(floor.normal:Dot(low) - floor.at) < 0.1, `{id}: a dragged blade leaves the floor`)
-				assert(WeaponGuard.clear(laid, points, blocks, nil), `{id}: a dragged blade is in its owner`)
-				assert(not lastTrail or degrees(lastTrail:Inverse() * laid) < 6, `{id}: a dragged blade snaps`)
-				lastTrail = laid
 			end
 		end
 	end

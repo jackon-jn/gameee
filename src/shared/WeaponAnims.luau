@@ -1,5 +1,5 @@
 --!strict
--- R6 weapon poses as pure data and math (specs: docs/anims/<weapon>.md). Client.Systems.Combat samples these each
+-- R6 weapon poses as pure data and math (specs: docs/anims/). Client.Systems.Combat samples these each
 -- frame and writes them into the joints after CharacterAnims' movement pose. A key row is, in degrees:
 --   t (seconds), right arm pitch / out / roll / wrist, left arm pitch / out / roll, body lean / twist / roll, stance,
 -- then the whole body: spin (+ turns left), lift (studs up), flip (+ forward); a clip ends on full turns.
@@ -42,7 +42,9 @@ export type Set = {
 	combo: { Clip },
 	skill: Clip?,
 	block: Row?, -- the guard (Shared.WeaponBlocks), same columns as a key, without t
-	summon: Clip?, -- the pose of a tier 10 weapon taken up for the first time
+	summon: Clip?, -- a tier 10 weapon drawn for the first time
+	draw: Clip?, -- drawn again later
+	away: Clip?, -- put away
 	length: number?,
 	wrist: number?, -- the right wrist stays at this angle (gauntlets are worn, not held)
 	leftWrist: number?, -- the left hand holds one too, at this wrist angle
@@ -246,17 +248,18 @@ function WeaponAnims.tip(row: Row, bladeLength: number, side: number?, wrist: nu
 	return body:PointToWorldSpace(hand + WeaponAnims.blade(pose, wrist or row[4]) * bladeLength)
 end
 
-WeaponAnims.SETS = (require(script.Parent.WeaponClips) :: any) :: { [string]: Set }
--- The recipe-tree weapons (nothing under the clip solvers, which stub `require`).
-for id, set in (require(script.Parent.StyleMoves) :: any).SETS or {} do
-	WeaponAnims.SETS[id] = set
-end
--- The base weapons guard like the others of their type.
-for kind, style in require(script.Parent.StyleClips) :: any do
-	local set = WeaponAnims.SETS[kind]
-	if type(style) == "table" and set then
-		set.block = style.block
+-- The drawn weapons (nothing under the clip solvers, which stub `require`); bare hands have clips of their own.
+WeaponAnims.SETS = ((require(script.Parent.StyleMoves) :: any).SETS or {}) :: { [string]: Set }
+
+-- Every clip that moves the weapon, in the order Shared.GuardTurns has them: the combo, then summon, draw and away.
+function WeaponAnims.clips(set: Set): { Clip }
+	local clips = table.clone(set.combo)
+	for _, clip in { set.summon or false, set.draw or false, set.away or false } do
+		if clip then
+			table.insert(clips, clip :: any)
+		end
 	end
+	return clips
 end
 
 return WeaponAnims
