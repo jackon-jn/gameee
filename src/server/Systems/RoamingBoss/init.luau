@@ -79,7 +79,7 @@ local function headingTo(from: Vector3, to: Vector3): number
 	return math.atan2(-(to.X - from.X), -(to.Z - from.Z))
 end
 
-local function pay(position: Vector3)
+local function pay(model: Model, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		-- a character standing in a sealed region gets nothing (Frontier.allows)
@@ -90,7 +90,7 @@ local function pay(position: Vector3)
 		then
 			Inventory.addGold(player, RULES.gold)
 			Inventory.add(player, RULES.item, RULES.itemCount)
-			Limbs.bossFelled(player, "Golem")
+			Limbs.bossFelled(player, "Golem", model)
 			Journal.count(player, "golem", 1)
 		end
 	end
@@ -526,7 +526,7 @@ local function live(points: { Vector3 })
 
 	workspace:SetAttribute("GolemAlive", false)
 	if humanoid.Health <= 0 then
-		pay(root.Position)
+		pay(model, root.Position)
 	end
 	model:Destroy()
 end

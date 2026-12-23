@@ -148,6 +148,49 @@ local Items: { [string]: Item } = {
 		rarity = "Uncommon",
 		desc = "A whole platter. Rare fish seem to like whoever eats it.",
 	},
+	-- Limb gear (Shared.LimbGear): broken off enemies, worn in the Bag.
+	LeatherBracer = {
+		name = "Leather Bracer",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Common",
+		desc = "Boiled hide, laced tight around the forearm.",
+	},
+	LeatherGreave = {
+		name = "Leather Greave",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Common",
+		desc = "Boiled hide, strapped over the shin.",
+	},
+	IronBracer = {
+		name = "Iron Bracer",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Rare",
+		desc = "Cut from a warden's claw arm. It still smells of rain.",
+	},
+	IronGreave = {
+		name = "Iron Greave",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Rare",
+		desc = "Cut from a warden's leg. Heavy, and worth it.",
+	},
+	StoneBracer = {
+		name = "Stone Bracer",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Epic",
+		desc = "A ring of golem rock, lighter than it should be.",
+	},
+	StoneGreave = {
+		name = "Stone Greave",
+		kind = "Armour",
+		sell = 0,
+		rarity = "Epic",
+		desc = "Golem rock that remembers how to stand.",
+	},
 	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
 	Splint = {
 		name = "Splint",

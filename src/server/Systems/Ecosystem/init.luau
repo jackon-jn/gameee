@@ -15,6 +15,7 @@ local Eco = require(ReplicatedStorage.Shared.Ecosystem)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local PartRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local LimbGear = require(script.Parent.LimbGear)
 local PartBreaks = require(script.Parent.PartBreaks)
 
 local RAY_UP, RAY_DOWN = 1800, 2600
@@ -677,6 +678,7 @@ local function update(e: Entity, now: number)
 		end
 		return
 	elseif h and h.Health <= 0 then
+		LimbGear.lootNear(e.model, "Leather")
 		stand(e, "Dead", now, now + Eco.DEAD_RESPAWN)
 		return
 	elseif h and PartBreaks.sinceBreak(e.model) < PartRules.STUN_TIME then

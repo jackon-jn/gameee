@@ -58,14 +58,14 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(spec: Bosses.Mini, position: Vector3)
+local function pay(spec: Bosses.Mini, model: Model, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
-			Limbs.bossFelled(player, "Warden")
+			Limbs.bossFelled(player, "Warden", model)
 		end
 	end
 end
@@ -175,7 +175,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(spec, root.Position)
+	pay(spec, model, root.Position)
 	model:Destroy()
 	return true
 end

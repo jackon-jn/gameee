@@ -654,8 +654,8 @@ The owner's sword-surf reference pass, stage 3: a warm parchment look for every 
   - **Item card**: name, rarity and kind, description (`Items.rarity`, `Items.desc`), effect, sell price, and for a weapon the average damage a hit compared with the one in hand (`+5 Attack`, green or red). It stands under the stats sheet, or left of the panel on a short screen, never over the grid. Pointing at a cell or selecting it shows the card; a click, tap or A pins it with its buttons: Equip, Put away, Drink or Eat; Quick slot (keeps it in the slot that already shows it, else in the first slot that fills itself) or Unpin (the slot fills itself again, so the item can still show there); Drop. Another click on the cell, or B, lets it go. A double-click or double-tap acts at once.
   - **Quick slots from the Bag**: with an item on the card, 1-6 or a press on a slot keeps it there; or drag it from the grid onto a slot (`InventoryDrag`: a mouse lifts it after 8 px, a finger after 0.3 s, a quicker swipe scrolls).
   - **Drop**: `Inventory.Drop` below. The first press asks "Sure?"; after the second, more pieces of the same thing go without asking until the card changes. Tools and fish cannot be dropped.
-  - **Equipment slots**: Head, Chest, Legs, Main hand, Off hand, Accessory around the character. Only Main hand works (shows the held tool; a click puts it away); the rest show a lock until armour gets its own contract.
-  - **Stats**: Health, Attack (the Sword's damage range while held, else "-"), Defense (0 until armour exists), Stamina, Speed: a paper sheet right of the panel, or a strip under the character on a short screen. While a card shows, what using or equipping that thing would change stands in green or red (`24 -> 30 (+25%)`; the strip shows only the new value) (`InventoryConfig.preview`).
+  - **Equipment slots**: Head, Chest, Right arm, Right leg on one side of the character; Main hand, Off hand, Left arm, Left leg, Accessory on the other. Main hand shows the held tool (a click puts it away). The four limb slots hold limb gear (see Limb gear) with a durability bar, red when worn out: a click shows the piece's card with Take off and Repair, or on an empty slot where such a piece comes from. A bracer or greave goes on with Put on (the less protected side) or by dragging it onto a slot; the slots it fits light up. Head, Chest, Off hand and Accessory show a lock until armour gets its own contract; a short screen leaves the locked ones out.
+  - **Stats**: Health, Attack (the Sword's damage range while held, else "-"), Defense (the share of limb damage worn limb gear takes, averaged over the four limbs; it does not lower health damage), Stamina, Speed: a paper sheet right of the panel, or a strip under the character on a short screen. While a card shows, what using or equipping that thing would change stands in green or red (`24 -> 30 (+25%)`; the strip shows only the new value) (`InventoryConfig.preview`).
   - Dark edges (the gui `BagShade`) fade in with the panel. No BlurEffect: it would blur the character too.
   - The hotbar moves under the panel and keeps working; with an item's card open, a slot (its key, or a tap on touch) keeps that item (`Hotbar.pick`), and pressing the slot it is already in lets that slot fill itself again. The other HUD screens (DisplayOrder under 20, and the clock chip), proximity prompts and touch controls are hidden meanwhile. The player attribute `BagOpen` (client only) says when it is open. Reduced motion skips every move.
 - Gamepad: no button binds the slots or the Bag yet; the system menu's Bag button opens it, the first cell is selected, selection stays inside the panel, and B closes it.
@@ -1115,7 +1115,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Later, not built
 
-Limb gear with durability; hard landings.
+Hard landings.
 
 ## Part breaks
 
@@ -1134,3 +1134,20 @@ Players can break the arms and legs of every enemy: the golem, the wardens, worl
 A fallen arm is hidden and nothing hits it. The client shows the falling arm, a dark broken leg, dust, a sound, and a body figure on a boss's nameplate.
 
 Abuse: clients send no part or damage for this; the server's own hit box decides both.
+
+## Limb gear
+
+A bracer for an arm or a greave for a leg takes a share of the damage done to that limb, never of the health damage, until its durability runs out. Numbers and rules: `src/shared/LimbGear.luau`; names: `Items`; server, toast and character look: `Systems/LimbGear`; slots: `Bag/LimbSlots`.
+
+| Class | Takes | Durability | Repair, empty to full | Dropped by |
+|---|---|---|---|---|
+| Leather | 25% | 60 | 20 gold | wolves, skirmish knights |
+| Iron | 40% | 120 | 60 gold | wardens, world-event bosses |
+| Stone | 55% | 200 | 120 gold | the golem |
+
+- **Getting it**: an enemy that falls with a broken arm leaves a bracer, with a broken leg a greave: to each player the boss pays, or to everyone alive within 60 studs of a wolf or knight. None while 2 of that piece are in the bag. It is an ordinary inventory item; fitted pieces are not in the inventory.
+- **Wear**: durability falls by the damage the piece took. At 0 it protects nothing and shows without its bands, but is never lost. A limb that is already Broken does not wear it. Death keeps it on. Taking a piece off keeps its wear; putting one on picks the best of its kind in the bag.
+- **Repair**: only while it is on, only in the hub, for gold in proportion to the wear (rounded up).
+- **Server**: `absorb(player, limb, amount)` is called by `Limbs.hit`; `loot(player, enemy, class)` and `lootNear(enemy, class)` by the enemy systems when one falls. Save key `LimbGear`: `Worn` (limb to `{ id, left }`), `Used` (item id to the durabilities of pieces in the bag that are not full). Player attributes `Gear<Limb>`, `GearLeft<Limb>` and `GearUsed<id>` tell the client.
+- **Remotes**: `LimbGear.Wear` (toServer, limb, item id or "" to take it off; 6 a second) and `LimbGear.Repair` (toServer, limb; 4 a second) are checked for a real limb and a known piece, then the server checks that it fits, is in the bag, the place and the gold. `LimbGear.Result` (toClient: "worn", "off", "repaired", "gold", "hub", "full") and `LimbGear.Found` (toClient, item id).
+- **Abuse**: a client never sends a durability, a price or a drop. Known and accepted: dropping a used piece on the ground, looting a new one and then picking the old one up makes the old one count as full, which saves at most one repair.
