@@ -1020,7 +1020,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 ### Numbers and where they live
 
-- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 270 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
+- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 286 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
 - `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
 - `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
 
@@ -1264,7 +1264,7 @@ Breath, a spin dash, current rings and small boats, in one system. The light of 
 
 ### Numbers and where they live
 
-`Shared.SwimConfig`: 60 s of air, back at 8 times that rate, 4% of full health every half second without air; the dash; the ring runs; the skiffs' speed and moorings; one wave formula.
+`Shared.SwimConfig`: 60 s of air, back from empty to full in 8 s, 4% of full health a second without air; the dash; the ring runs; the skiffs' speed and moorings; one wave formula.
 
 ### Remotes
 
