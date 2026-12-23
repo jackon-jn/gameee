@@ -8,11 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Realms)
 
 local EVERY = 0.25
-local REST_SPEED = -20 -- falling faster than this is still falling
-local REST_SECONDS = 1 -- after the landing, so the fall damage has been and gone
-local LONGEST = 60 -- since the character was last at the isles or in a lift, whatever it claims to be doing
+local REST_SECONDS = 2 -- after the landing, so the fall damage has been and gone, and a short lag does not end it
 
-type Ward = { shield: ForceField, last: number, rest: number }
+type Ward = { shield: ForceField, last: number, rest: number, low: number }
 
 local Realms = {}
 local wards: { [Model]: Ward } = {}
@@ -29,18 +27,19 @@ local function step(character: Model, now: number)
 			shield.Name = "SkyfallWard"
 			shield.Visible = false
 			shield.Parent = character
-			wards[character] = { shield = shield, last = now, rest = 0 }
+			wards[character] = { shield = shield, last = now, rest = 0, low = root.Position.Y }
 		else
-			ward.last, ward.rest = now, 0
+			ward.last, ward.rest, ward.low = now, 0, root.Position.Y
 		end
 		return
 	end
 	if not ward then
 		return
 	end
-	local resting = root.Position.Y < Config.WARD_ENDS and root.AssemblyLinearVelocity.Y > REST_SPEED
-	ward.rest = if resting then ward.rest + EVERY else 0
-	if ward.rest >= REST_SECONDS or now - ward.last > LONGEST then
+	local y = root.Position.Y
+	ward.rest = if Config.stillFalling(y, ward.low, EVERY) then 0 else ward.rest + EVERY
+	ward.low = math.min(ward.low, y)
+	if ward.rest >= REST_SECONDS or now - ward.last > Config.WARD_LONGEST then
 		ward.shield:Destroy()
 		wards[character] = nil
 	end

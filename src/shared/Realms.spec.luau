@@ -90,6 +90,20 @@ return function()
 	assert(Realms.wards(Vector3.new(400, 30, -700)), "the foot of the column is warded")
 	assert(not Realms.wards(Vector3.new(0, 40, 0)), "the hub is not warded")
 	assert(Realms.WARD_ENDS < Realms.ISLES[1].y - 400, "the ward cannot end where it starts")
+	-- the whole fall home keeps its ward, even where the ground streams in late; bobbing at the bottom does not
+	local y, low, seconds, speed = Realms.ISLES[1].y - 400, Realms.ISLES[1].y - 400, 0, 0
+	while y > 40 do
+		for _ = 1, 15 do
+			local gap = y - 30
+			speed = math.min(speed + GRAVITY / 60, Realms.fallCap(y, if gap <= 60 then gap else nil))
+			y -= speed / 60
+		end
+		seconds += 0.25
+		assert(y <= 40 or Realms.stillFalling(y, low, 0.25), `the ward ends in mid-fall at y {y}`)
+		low = math.min(low, y)
+	end
+	assert(seconds < Realms.WARD_LONGEST - 5, `the fall takes {seconds} s`)
+	assert(not Realms.stillFalling(low + 1, low, 0.25), "a character that bobs up and down has landed")
 	assert(Realms.halcyonShare(Vector3.new(400, 40, -700)) == 0, "no warm light on the ground")
 	assert(Realms.halcyonShare(Vector3.new(-3000, 5900, 0)) == 0, "no warm light far off in the sky")
 

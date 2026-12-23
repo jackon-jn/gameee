@@ -109,6 +109,14 @@ function Realms.wards(at: Vector3): boolean
 	return at.Y > Realms.ISLES[1].y - WARD_UNDER or Realms.liftAt(at) ~= nil
 end
 
+-- Whether a warded character is still on its way down after `dt` seconds: it is lower than it has been since it left (`low`)
+-- by more than a walk downhill gives. Positions only: the speed a client reports is its own claim.
+local WARD_FALLING = 20 -- studs/s
+Realms.WARD_LONGEST = 40 -- seconds the ward lasts at most after the isles or a lift; the spec holds a whole fall under it
+function Realms.stillFalling(y: number, low: number, dt: number): boolean
+	return y >= Realms.WARD_ENDS or low - y > WARD_FALLING * dt
+end
+
 local HALO_AT, HALO_NEAR, HALO_FAR = V2(570, -830), 450, 750
 -- 1 around the isles, 0 away from them and down at the clouds: how much of their own warm light shows.
 function Realms.halcyonShare(at: Vector3): number
