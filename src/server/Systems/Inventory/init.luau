@@ -10,9 +10,10 @@ local PlayerData = require(script.Parent.PlayerData)
 local Drops = require(script.Drops)
 
 local MAX_GOLD = 1e9
-local MAX_STACK = 9999
 
 local Inventory = {}
+
+Inventory.MAX_STACK = 9999
 
 PlayerData.register("Inventory", { Gold = 0, Items = {} })
 Net.declare("Inventory.Sync")
@@ -73,7 +74,7 @@ function Inventory.add(player: Player, itemId: string, n: number): boolean
 		return false
 	end
 	local have = state.Items[itemId] or 0
-	if have + n > MAX_STACK then
+	if have + n > Inventory.MAX_STACK then
 		return false
 	end
 	state.Items[itemId] = have + n

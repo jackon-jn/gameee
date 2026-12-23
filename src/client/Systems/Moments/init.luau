@@ -1,6 +1,6 @@
 --!strict
 -- Share/invite card after the local player's boss kill or high-rank forge: Share (screenshot) and Invite friends.
--- Triggers are existing remotes (MemoryBook.Added, Forge.Result); numbers live in MomentsConfig.
+-- Triggers are existing remotes (MemoryBook.Added, Limbs.Comeback, Forge.Result); numbers live in MomentsConfig.
 local CaptureService = game:GetService("CaptureService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local Forge = require(ReplicatedStorage.Shared.Forge)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Config = require(ReplicatedStorage.Shared.MomentsConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Theme = require(script.Parent.Parent.Theme)
@@ -113,8 +114,12 @@ end
 function Moments.start()
 	Net.onClient("MemoryBook.Added", function(id: any)
 		if type(id) == "string" and Config.isBossId(id) then
-			show(Config.TITLE_BOSS)
+			-- the first kill of a boss: Limbs.Comeback follows, but the cooldown would drop its card
+			show(if Limbs.onOneLeg(player.Character) then Config.TITLE_COMEBACK else Config.TITLE_BOSS)
 		end
+	end)
+	Net.onClient("Limbs.Comeback", function()
+		show(Config.TITLE_COMEBACK)
 	end)
 	Net.onClient("Forge.Result", function(_anvil: any, result: any)
 		if type(result) ~= "table" or result.userId ~= player.UserId then
