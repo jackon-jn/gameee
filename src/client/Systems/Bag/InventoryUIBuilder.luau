@@ -496,6 +496,7 @@ function InventoryUIBuilder.layout(view: View)
 		local made = view.slots[slot.id]
 		made.frame.Size = UDim2.fromOffset(slotSize, slotSize)
 		made.frame.Visible = slot.open or not short
+		made.label.Visible = not short -- four rows leave no room for names: the glyph says which slot, a tap shows the card
 		local row = if short then slot.shortRow or slot.row else slot.row
 		made.frame.Position = UDim2.fromOffset(centre + slot.side * slotX, top + (row - 1) * step)
 		made.line.Size = UDim2.fromOffset(math.max(0, slotX * 0.3), 1)
