@@ -15,6 +15,7 @@ local Quality = {}
 
 local manual = false -- true after the player picks a tier by hand: the frame-time stepping stops
 local cycleHook: (() -> string)? = nil
+local chosen = "Auto"
 
 local function startingIndex(): number
 	local ok, level = pcall(function()
@@ -30,6 +31,11 @@ end
 -- Steps the tier for the settings button; returns the new setting's name ("Auto" or a tier).
 function Quality.cycle(): string
 	return if cycleHook then cycleHook() else "Auto"
+end
+
+-- The tier the player chose, or "Auto".
+function Quality.tier(): string
+	return chosen
 end
 
 function Quality.start()
@@ -59,7 +65,8 @@ function Quality.start()
 			manual = false
 		end
 		apply()
-		return if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		chosen = if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		return chosen
 	end
 
 	local elapsed, sum, count = 0, 0, 0

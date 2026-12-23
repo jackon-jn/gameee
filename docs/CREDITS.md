@@ -74,6 +74,8 @@ Icons from https://game-icons.net (https://github.com/game-icons/icons), licence
 
 Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-icons.net"
 
+The HUD line icons (`Icons.luau`, sheet from `tools/ui/make_hud_icons.py`) are our own drawings and need no credit.
+
 | Icon | Author | Source |
 |---|---|---|
 | waystone_obelisk | Delapouite | https://game-icons.net/1x1/delapouite/obelisk.html |

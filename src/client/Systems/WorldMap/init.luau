@@ -1674,18 +1674,14 @@ end
 
 local function makeButton()
 	local screen = Theme.screen("MapButton", 4)
-	local button = Theme.button(screen, "Map", 16)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Size = UDim2.fromOffset(56, 56)
+	local button = Theme.touchButton(screen, "Map", "Map")
 	button.Activated:Connect(function()
 		setOpen(not isOpen)
 	end)
 	local function placeButton()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		button.Visible = touch -- desktop opens it from the CombatHud system menu (M), clear of the skill cluster
-		button.Position = if touch then Theme.touchRowPosition(0) else UDim2.new(1, -16, 1, -16)
-		button.Text = if touch then "Map" else "Map (M)"
-		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(86, 44)
+		button.Position = Theme.touchRowPosition(0)
 	end
 	placeButton()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
