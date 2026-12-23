@@ -2,24 +2,32 @@
 
 The first weapon of the new set. A dark blue steel blade, open down the middle, with old silver and pale teal soul light. The owner's own soul becomes the sword, and the souls of the enemies fill it.
 
-Poses: `scripts/style_design.luau`, solved by `lune run scripts/style_solve` into `Shared.StyleClips`; run `lune run scripts/guard_bake` after a change. Numbers: `WeaponStyles`, `WeaponPowers`, `WeaponBlocks`. Look: `Combat/Look.luau`, `WeaponFx/Souls.luau`. Sound: `Combat/Voice.luau`. Model: `art/soulsword/make.sh`, then `art/soulsword/export.py`.
+Fight motion: real sword animations from a CC0 library (credits in `docs/CREDITS.md`), chosen in `scripts/sword_clips.json` and converted to R6 by `scripts/retarget.py` into `Shared.SwordClips`. The script also keeps feet and blade above the floor and the blade out of the body. Draw, put away and block are still our own poses: `scripts/style_design.luau`, solved by `lune run scripts/style_solve` into `Shared.StyleClips`; run `lune run scripts/guard_bake` after a change. Numbers: `WeaponStyles`, `WeaponPowers`, `WeaponBlocks`. Look: `Combat/Look.luau`, `WeaponFx/Souls.luau`. Sound: `Combat/Voice.luau`. Model: `art/soulsword/make.sh`, then `art/soulsword/export.py`.
 
 ## Fighter
 A skilled duelist: quick flowing cuts with footwork, the free hand for balance, then one big heavy blow. The hips and chest lead, the hand follows, the blade comes last.
 
 ## The combo
 
-| Click | Move | Damage window | Body |
+Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the source motion. Seconds are at attack speed 1 (`BODY` in `StyleMoves`).
+
+| Click | Move | Blade cuts | Next blow from |
 |---|---|---|---|
-| 1 | Fall: right shoulder to left hip | 0.13 to 0.31 s | right foot steps through |
-| 2 | Rise: from low left up through the middle | 0.12 to 0.28 s | left foot passes |
-| 3 | Turn: level cut in a full spin | 0.16 to 0.42 s | up on the toes in the middle |
-| 4 | Pierce: thrust | 0.17 to 0.30 s | coils behind the hip, then goes long |
-| 5 | Reap: heavy blow from above | 0.44 to 0.62 s | rises, hangs for a moment, falls with all its weight |
+| 1 | `swordCutA`: cut across | 0.20 to 0.32 s | 0.44 s |
+| 2 | `swordCutB`: cut back | 0.20 to 0.34 s | 0.48 s |
+| 3 | `swordOver`: overhead cut | 0.46 to 0.62 s | 0.72 s |
+| 4 | `swordDash`: step in, 8 studs | 0.25 to 0.38 s | 0.58 s |
+| 5 | `swordSlam`: heavy blow from above | 0.60 to 0.74 s | 0.86 s |
+
+`swordFlip` (flip and chop) is a spare that can replace click 5. The five older hand-made moves stay in `StyleClips` until the new ones are approved.
+
+- Attack speed is a player stat: character attribute `AttackSpeed`, set by the server, 0.5 to 2.5, normally 1. It scales motion, damage windows and gaps on both sides. Fists do not use it yet.
+- Going from one motion to the next, the torso, the arms and the blade each follow one motion only. What is left of the old pose fades out in 0.16 to 0.25 s, and the blade goes round the body, never down through the floor (`follow` in `Systems/Combat`, floor rule `WeaponGuard.lift`).
+- Walking legs return only after the gap of the blow.
 
 ## Souls
 - Each blow that hits an enemy pulls a soul out of them into the gap of the blade (Tool attribute `Charge`, 0 to 4). A miss fills nothing.
-- With four souls the next click is always Reap, made as one huge blade of light: 1.6 times more damage in a box 14 by 14 studs. Then the blade is empty again.
+- With four souls the next click is always the heavy blow, made as one huge blade of light: 1.6 times more damage in a box 14 by 14 studs. Then the blade is empty again.
 - Passives: Soul Drinker (heals 8% of the damage), Torn Soul (25% more damage over 3 s), Last Breath (+50% on enemies under 30% health).
 
 ## Draw and put away
