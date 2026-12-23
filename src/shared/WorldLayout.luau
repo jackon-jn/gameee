@@ -162,6 +162,7 @@ W.ZONES = {
 	zone("Driftwood", "Driftwood Key", "Overworld", V2(-2400, 5050), 330, -100, 600, false),
 	zone("Inkwell", "Inkwell Atoll", "Overworld", V2(1900, 5150), 390, -100, 600, false),
 	zone("Farshore", "Farshore", "Overworld", V2(-150, 5600), 420, -100, 600, false),
+	zone("Inkdeep", "The Inkdeep", "Overworld", V2(3050, 5080), 526, -299, 600, false),
 	zone("DawnMeadow", "Dawn Meadow", "Overworld", V2(0, 0), W.DAWN_MEADOW_R, -100, 1400, true),
 	zone("Wilds", "The Wildlands", "Overworld", V2(0, 0), W.PLAY_HALF, -100, 2400, false),
 }

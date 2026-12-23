@@ -1,7 +1,10 @@
 --!strict
 -- Builds an ambush mini-boss from parts in the colours of its Bosses.MINI entry: a hunched trunk, a head with
 -- glowing eyes, two long claws and back spikes. Root (the PrimaryPart) sits at the feet; every part is welded to it.
-local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
 
 local BossModel = {}
 
@@ -51,9 +54,13 @@ function BossModel.build(id: string): Model
 	end
 
 	for _, sx in { -1, 1 } do
-		add("Leg", Vector3.new(4, 8, 4), Vector3.new(sx * 3, 4, 0), spec.body, Enum.Material.Slate)
-		add("Claw", Vector3.new(3, 12, 3.4), Vector3.new(sx * 7.5, 9, -2), spec.body, Enum.Material.Rock)
-		add("ClawTip", Vector3.new(1.6, 3, 1.6), Vector3.new(sx * 7.5, 2.4, -3), spec.accent, Enum.Material.Neon)
+		local leg = add("Leg", Vector3.new(4, 8, 4), Vector3.new(sx * 3, 4, 0), spec.body, Enum.Material.Slate)
+		local claw = add("Claw", Vector3.new(3, 12, 3.4), Vector3.new(sx * 7.5, 9, -2), spec.body, Enum.Material.Rock)
+		local tip = Vector3.new(sx * 7.5, 2.4, -3)
+		local clawTip = add("ClawTip", Vector3.new(1.6, 3, 1.6), tip, spec.accent, Enum.Material.Neon)
+		PartBreaks.tag(leg, "Leg", sx > 0)
+		PartBreaks.tag(claw, "Arm", sx > 0)
+		PartBreaks.tag(clawTip, "Arm", sx > 0)
 		add("Eye", Vector3.new(1.2, 1, 0.6), Vector3.new(sx * 1.6, 15, -3.7), spec.accent, Enum.Material.Neon)
 	end
 	add("Trunk", Vector3.new(10, 9, 7), Vector3.new(0, 11, 0), spec.body, Enum.Material.Slate)
@@ -72,11 +79,12 @@ function BossModel.build(id: string): Model
 	return model
 end
 
--- Sets every visible part's transparency in one go (the lurk fade; Root stays invisible).
+-- Sets every visible part's transparency in one go (the lurk fade; Root stays invisible). An unseen body cannot be hit.
 function BossModel.setTransparency(model: Model, value: number)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Name ~= "Root" then
 			part.Transparency = value
+			part.CanQuery = value < 1 and not PartBreaks.gone(model, part)
 		end
 	end
 end

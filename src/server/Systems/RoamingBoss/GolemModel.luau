@@ -5,6 +5,9 @@
 -- named after the group joins it to its parent group at the kit's pivot, so each client can pose the arms, head
 -- and hammer (RoamingBoss client). Moving Root moves the whole giant.
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
 
 local GolemModel = {}
 
@@ -72,6 +75,14 @@ function GolemModel.build(height: number, health: number): Model
 		table.insert(list, p)
 		p.Anchored = false
 		p.CanCollide = false
+		if group == "Hammer" then
+			PartBreaks.tag(p, "Arm", true) -- it falls with the arm that holds it
+		else
+			local limb, side = group:match("^%a-(%u%l+)([LR])$")
+			if limb == "Arm" or limb == "Leg" then
+				PartBreaks.tag(p, limb, side == "R")
+			end
+		end
 		p.Parent = model
 	end
 

@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
+local PartBreaks = require(script.Parent.Parent.PartBreaks)
 local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
 
 local TURN_RATE = 6 -- radians per second
@@ -131,12 +133,13 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	if model.Parent then
 		BossModel.setTransparency(model, 0)
 	end
-	if humanoid.Health > 0 and model.Parent then
+	-- a limb broken during the windup: the swipe is lost
+	if humanoid.Health > 0 and model.Parent and PartBreaks.sinceBreak(model) > spec.swipeWindup then
 		for _, player in Players:GetPlayers() do
 			local theirs = Boss.target(player)
 			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 			if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-				victim:TakeDamage(spec.swipeDamage)
+				victim:TakeDamage(spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm")))
 			end
 		end
 	end
@@ -196,6 +199,13 @@ function Boss.fight(
 			end
 			if not target then
 				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * HEAL_SHARE * dt)
+				if humanoid.Health >= humanoid.MaxHealth then
+					PartBreaks.reset(model)
+				end
+			end
+			root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0) * PartBreaks.posture(model)
+			if PartBreaks.sinceBreak(model) < BreakRules.STUN_TIME then
+				continue
 			end
 			if winding then
 				continue -- stands still for the whole windup, so the ring is where the hit lands
@@ -207,11 +217,12 @@ function Boss.fight(
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local feet = pos - Vector3.new(0, 0.5, 0)
-				local step = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * spec.speed * dt
+				local speed = spec.speed * BreakRules.speedScale(BreakRules.count(model, "Leg"))
+				local step = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * speed * dt
 				step, side = unblocked(params, feet, step, side)
 				local nx, nz = pos.X + step.X, pos.Z + step.Z
 				local ny = surface(params, nx, nz, feet.Y + STEP_UP, RAY_DOWN, feet.Y)
-				root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0)
+				root.CFrame = CFrame.new(nx, ny + 0.5, nz) * CFrame.Angles(0, heading, 0) * PartBreaks.posture(model)
 			end
 			local near = if target
 				then Vector2.new(target.Position.X - pos.X, target.Position.Z - pos.Z).Magnitude

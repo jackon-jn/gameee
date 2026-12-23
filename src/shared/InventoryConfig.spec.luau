@@ -1,13 +1,14 @@
 --!strict
--- Headless spec for InventoryConfig (`lune run test`): every item kind has a tab, sorting and pages hold, and the
--- camera shift puts the character where asked.
+-- Headless spec for InventoryConfig (`lune run test`): every item kind has a tab, sorting and stat previews hold, and
+-- the camera shift puts the character where asked.
 local InventoryConfig = require(script.Parent.InventoryConfig)
 local Items = require(script.Parent.Items)
+local Limbs = require(script.Parent.Limbs)
 
 local RANK = { Common = 1, Rare = 3 }
 
-local function entry(id: string, kind: string, rarity: string): InventoryConfig.Entry
-	return { id = id, name = id, kind = kind, rarity = rarity, count = 1 }
+local function entry(id: string, kind: string, rarity: string, count: number, value: number): InventoryConfig.Entry
+	return { id = id, name = id, kind = kind, rarity = rarity, count = count, value = value }
 end
 
 local function ids(list: { InventoryConfig.Entry }): string
@@ -35,23 +36,37 @@ return function()
 		assert(InventoryConfig.KIND_NAME[item.kind] and InventoryConfig.KIND_ORDER[item.kind], `{id}'s kind is named`)
 	end
 
-	local bag = { entry("b", "Material", "Rare"), entry("c", "Potion", "Common"), entry("a", "Material", "Common") }
+	local bag = {
+		entry("b", "Material", "Rare", 2, 40),
+		entry("c", "Potion", "Common", 1, 60),
+		entry("a", "Material", "Common", 9, 40),
+	}
 	local all, consumables = InventoryConfig.TABS[1], InventoryConfig.TABS[3]
 	assert(ids(InventoryConfig.list(bag, all, "Type", RANK)) == "c a b", "by type, then name")
-	assert(ids(InventoryConfig.list(bag, all, "Name", RANK)) == "a b c", "by name")
 	assert(ids(InventoryConfig.list(bag, all, "Rarity", RANK)) == "b c a", "best rarity first")
+	assert(ids(InventoryConfig.list(bag, all, "Quantity", RANK)) == "a b c", "biggest stack first")
+	assert(ids(InventoryConfig.list(bag, all, "Value", RANK)) == "c a b", "worth most first, ties by name")
 	assert(ids(InventoryConfig.list(bag, consumables, "Type", RANK)) == "c", "a tab filters")
 
-	assert(InventoryConfig.pages(0, 24) == 1, "an empty bag has one page")
-	assert(InventoryConfig.pages(24, 24) == 1 and InventoryConfig.pages(25, 24) == 2, "pages fill first")
+	local now = { health = 60, maxHealth = 100, speed = 24, buff = 1 }
+	local both = InventoryConfig.preview({ heal = 50, speed = 1.25 }, now)
+	assert(both.Health.text == "60 -> 100 (+40)" and both.Health.gain, "healing stops at full health")
+	assert(both.Speed.text == "24 -> 30 (+25%)" and both.Speed.after == "30", "speed in percent")
+	now = { health = 100, maxHealth = 100, speed = 30, buff = 1.25 }
+	local weaker = InventoryConfig.preview({ heal = 50, speed = 1.15 }, now)
+	assert(weaker.Health == nil, "nothing to heal")
+	assert(weaker.Speed.text == "30 -> 28 (-7%)" and not weaker.Speed.gain, "a weaker buff replaces the running one")
 
 	assert(InventoryConfig.sideShift(0.5, 10, 50, 2) == 0, "centred needs no shift")
 	-- At fov 90 the half height at distance 10 is 10, so the left edge at aspect 2 is 20 studs away.
 	assert(math.abs(InventoryConfig.sideShift(0, 10, 90, 2) - 20) < 1e-6, "left edge")
 
-	local open = 0
+	local open: { [string]: boolean } = {}
 	for _, slot in InventoryConfig.SLOTS do
-		open += if slot.open then 1 else 0
+		open[slot.id] = slot.open or nil :: any
 	end
-	assert(#InventoryConfig.SLOTS == 6 and open == 1, "six slots, only the main hand works")
+	assert(open.MainHand and not open.Head, "the main hand works, the head waits for armour")
+	for _, limb in Limbs.ORDER do
+		assert(open[limb], `{limb} has a slot`)
+	end
 end

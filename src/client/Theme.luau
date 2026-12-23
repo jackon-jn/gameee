@@ -33,6 +33,7 @@ Theme.TAN = Color3.fromRGB(188, 154, 108)
 Theme.TAN_LIGHT = Color3.fromRGB(230, 210, 172)
 Theme.INK_GOLD = Color3.fromRGB(146, 102, 34) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
+Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
 
 local titleFamily = Font.fromEnum(Enum.Font.Garamond).Family
 local bodyFamily = Font.fromEnum(Enum.Font.Merriweather).Family

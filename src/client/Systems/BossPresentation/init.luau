@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Data = require(ReplicatedStorage.Shared.BossPhases)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -161,6 +162,50 @@ local function onRise(model: Model, bossId: string, phase: number)
 	end
 end
 
+-- A small figure of the boss's body on its plate. Each limb darkens from pale to red as it is worn down and goes black
+-- when it breaks, and flashes when it is hit, so players can see which part they are working on.
+local LIMB_WHOLE, LIMB_WORN = Color3.fromRGB(226, 214, 186), Color3.fromRGB(196, 52, 36)
+local LIMB_BROKEN = Color3.fromRGB(28, 24, 22)
+local FIGURE = { -- position and size in pixels; the boss faces you, so its right side is on your left
+	{ limb = nil, x = 12, y = 0, w = 8, h = 7 },
+	{ limb = nil, x = 9, y = 8, w = 14, h = 13 },
+	{ limb = "RightArm", x = 2, y = 8, w = 6, h = 15 },
+	{ limb = "LeftArm", x = 24, y = 8, w = 6, h = 15 },
+	{ limb = "RightLeg", x = 9, y = 22, w = 6, h = 12 },
+	{ limb = "LeftLeg", x = 17, y = 22, w = 6, h = 12 },
+} :: { { limb: any, x: number, y: number, w: number, h: number } }
+
+local function limbFigure(parent: Instance, model: Model)
+	local figure = Instance.new("Frame")
+	figure.Name = "Limbs"
+	figure.LayoutOrder = 1
+	figure.BackgroundTransparency = 1
+	figure.Size = UDim2.fromOffset(32, 36)
+	figure.Parent = parent
+	for _, spec in FIGURE do
+		local bar = Instance.new("Frame")
+		bar.BorderSizePixel = 0
+		bar.Position = UDim2.fromOffset(spec.x, spec.y)
+		bar.Size = UDim2.fromOffset(spec.w, spec.h)
+		bar.BackgroundColor3 = LIMB_WHOLE
+		bar.Parent = figure
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = LIMB_BROKEN
+		stroke.Parent = bar
+		if spec.limb then
+			local function color(): Color3
+				local share = PartBreaks.read(model, spec.limb)
+				return if share <= 0 then LIMB_BROKEN else LIMB_WORN:Lerp(LIMB_WHOLE, share)
+			end
+			bar.BackgroundColor3 = color()
+			model:GetAttributeChangedSignal(PartBreaks.attribute(spec.limb)):Connect(function()
+				bar.BackgroundColor3 = Color3.new(1, 1, 1)
+				TweenService:Create(bar, TweenInfo.new(0.35), { BackgroundColor3 = color() }):Play()
+			end)
+		end
+	end
+end
+
 local function plate(model: Model, bossId: string)
 	local name, height, danger = info(bossId)
 	local gui = Instance.new("BillboardGui")
@@ -168,7 +213,7 @@ local function plate(model: Model, bossId: string)
 	gui.Adornee = model
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = PLATE_DISTANCE
-	gui.Size = UDim2.fromOffset(180, 56)
+	gui.Size = UDim2.fromOffset(180, 100)
 	gui.StudsOffset = Vector3.new(0, height / 2 + 4, 0)
 	local function showAwake() -- a lurking mini-boss is sunk out of sight: no plate over empty ground
 		gui.Enabled = model:GetAttribute("Awake") ~= false
@@ -205,6 +250,7 @@ local function plate(model: Model, bossId: string)
 			Theme.label(gui, "Optional", { size = 13, color = Theme.MUTED, alignX = Enum.TextXAlignment.Center })
 		optional.Size = UDim2.new(1, 0, 0, 16)
 	end
+	limbFigure(gui, model)
 end
 
 local function watch(instance: Instance)

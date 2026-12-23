@@ -20,6 +20,8 @@ local GOLEM_RANGE = 160
 local GOLEM_EVERY = 0.5
 local MOVED = 2 -- studs the character walks before "firstSteps" may show
 local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
+local PROSE_HEIGHT = 0.16 -- of the screen
+local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
 
 local player = Players.LocalPlayer
 
@@ -93,8 +95,9 @@ end
 local function setHintHidden(hidden: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	local hint = gui and gui:FindFirstChild("ForgeHint")
-	if hint and hint:IsA("ScreenGui") then
-		hint.Enabled = not hidden
+	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
+	if panel then
+		panel.Visible = not hidden
 	end
 end
 
@@ -102,10 +105,13 @@ local function showProse(text: string)
 	local label = prose :: TextLabel
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
+	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
+	local top = (label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch)
+	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
 	label.Size = if touch
-		then UDim2.fromScale(0.4, 0.16)
-		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
+		then UDim2.fromScale(0.4, PROSE_HEIGHT)
+		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
 	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
@@ -122,6 +128,7 @@ local function showProse(text: string)
 	fade:Play()
 	fade.Completed:Wait()
 	setHintHidden(false)
+	player:SetAttribute("CardsAside", nil)
 end
 
 local function showFable(text: string)

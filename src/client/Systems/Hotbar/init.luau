@@ -282,11 +282,44 @@ function Hotbar.pick(value: string?)
 	picked = value
 end
 
+-- Keeps `value` (a QuickSlots value; "" lets the slot fill itself) in slot `i`.
+function Hotbar.place(i: number, value: string)
+	if QuickSlots.valid(i, value) then
+		Net.fireServer("Hotbar.Set", i, value)
+		Sounds.play("PaperRustle")
+	end
+end
+
+-- The slot that keeps `value`; for "", the first one that fills itself.
+function Hotbar.slotOf(value: string): number?
+	return table.find(savedSlots(), value)
+end
+
+-- The slot that shows `value`, whether it is kept there or filled in by itself.
+function Hotbar.slotShowing(value: string): number?
+	for i, entry in entries do
+		if entry.value == value then
+			return i
+		end
+	end
+	return nil
+end
+
+-- The slot at a screen point (an InputObject's Position).
+function Hotbar.slotAt(x: number, y: number): number?
+	for i, view in views do
+		local from, size = view.button.AbsolutePosition, view.button.AbsoluteSize
+		if x >= from.X and y >= from.Y and x <= from.X + size.X and y <= from.Y + size.Y then
+			return i
+		end
+	end
+	return nil
+end
+
 function Hotbar.activate(i: number)
 	local value = picked
 	if docked and value and QuickSlots.valid(i, value) then
-		Net.fireServer("Hotbar.Set", i, if savedSlots()[i] == value then "" else value)
-		Sounds.play("PaperRustle")
+		Hotbar.place(i, if savedSlots()[i] == value then "" else value)
 		return
 	end
 	local entry = entries[i]

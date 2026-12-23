@@ -1,12 +1,13 @@
 --!strict
 -- Gold and items, saved under the `Inventory` key (docs/MVP-SPEC.md "Inventory"). Other systems change them only
 -- through these functions with server-made amounts; the client never names an amount. The owner sees gold as the
--- player attribute `Gold` and the item counts through `Inventory.Sync`.
+-- player attribute `Gold` and the item counts through `Inventory.Sync`. Dropping an item on the ground is Drops.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerData)
+local Drops = require(script.Drops)
 
 local MAX_GOLD = 1e9
 
@@ -100,6 +101,7 @@ function Inventory.start()
 	PlayerData.onLoaded(function(player, data)
 		sync(player, data.Inventory)
 	end)
+	Drops.start(Inventory.add, Inventory.remove)
 end
 
 return Inventory

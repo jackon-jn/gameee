@@ -13,6 +13,7 @@ local HelpPrompt = require(script.HelpPrompt)
 local HubSafeZone = require(script.Parent.HubSafeZone)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
+local LimbGear = require(script.Parent.LimbGear)
 
 local STEP = 0.25 -- seconds between recovery steps
 
@@ -88,7 +89,11 @@ function System.hit(player: Player, damage: number, source: string, from: Vector
 	local limb: Limbs.Limb = Limbs.pick(spec.group, root.CFrame, from, partName)
 	local state = body.limbs[limb]
 	state.lastHit = os.clock()
-	local health: number, status: Limbs.Status = Limbs.damage(state.health, state.status, spec.damage or damage)
+	local amount = spec.damage or damage
+	if state.status ~= "Broken" then -- gear does not wear out on a limb that is past saving
+		amount = LimbGear.absorb(player, limb, amount)
+	end
+	local health: number, status: Limbs.Status = Limbs.damage(state.health, state.status, amount)
 	set(player, body, limb, health, status, source)
 end
 
@@ -131,11 +136,13 @@ local function spend(player: Player, item: "Splint" | "Bandage"): boolean
 	return ok
 end
 
--- Called by a boss system for each player it pays: first aid, and the comeback card for a win on a broken leg.
-function System.bossFelled(player: Player, boss: "Golem" | "Warden")
+-- Called by a boss system for each player it pays: first aid, gear from the limbs that were broken on its `model`, and
+-- the comeback card for a win on a broken leg.
+function System.bossFelled(player: Player, boss: "Golem" | "Warden", model: Model)
 	for item, n in Limbs.DROPS[boss] do
 		Inventory.add(player, item, n)
 	end
+	LimbGear.loot(player, model, if boss == "Golem" then "Stone" else "Iron")
 	local character = living(player)
 	if Limbs.onOneLeg(character) then
 		Net.fire("Limbs.Comeback", player)

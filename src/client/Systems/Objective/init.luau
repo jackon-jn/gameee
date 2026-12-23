@@ -43,6 +43,7 @@ local function refresh()
 	if not card or not label or not title then
 		return
 	end
+	local aside = player:GetAttribute("CardsAside") == true -- the Chronicler is writing there (a short phone)
 	local inStory = Quest.STEPS[Quest.clamp(player:GetAttribute("StoryStep"))] ~= nil
 	local x, width = Minimap.cardSpan((card.Parent :: ScreenGui).AbsoluteSize.X)
 	card.Position = UDim2.fromOffset(x, Minimap.MARGIN + if inStory then STORY_CARD else 0)
@@ -64,10 +65,10 @@ local function refresh()
 	if type(tracked) == "string" and tracked ~= "" then
 		title.Text = tracked
 		label.Text = if type(progress) == "string" then progress else ""
-		card.Visible = true
+		card.Visible = not aside
 		return
 	end
-	card.Visible = not inStory -- the story card already says what to do
+	card.Visible = not inStory and not aside -- the story card already says what to do
 	local n, counts = current()
 	local chapter = Chapters.LIST[n]
 	title.Text = if chapter then `Chapter {n}  {chapter.title}` else "The next chapter"
@@ -239,6 +240,7 @@ function Objective.start()
 	makeInput()
 	MemoryBook.onChanged(refresh)
 	player:GetAttributeChangedSignal("TrackedQuest"):Connect(refresh)
+	player:GetAttributeChangedSignal("CardsAside"):Connect(refresh)
 	player:GetAttributeChangedSignal("TrackedProgress"):Connect(refresh)
 	refresh()
 end
