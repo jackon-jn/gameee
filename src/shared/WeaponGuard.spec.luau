@@ -1,6 +1,7 @@
 --!strict
 -- No weapon in its owner or under the floor, in any stance or clip of any weapon, with the turns baked by
 -- scripts/guard_bake.luau. A failure after changing a clip, a hold or a weapon's outline means: bake again.
+local MoveAnims = require(script.Parent.MoveAnims)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local WeaponGuard = require(script.Parent.WeaponGuard)
 
@@ -10,6 +11,37 @@ local JUMP = 85 -- degrees a weapon may turn in the hand from one frame to the n
 local function degrees(turn: CFrame): number
 	local cos = (turn.RightVector.X + turn.UpVector.Y - turn.LookVector.Z - 1) / 2
 	return math.deg(math.acos(math.clamp(cos, -1, 1)))
+end
+
+-- Whole-body clips come with the sword already turned out of the body and off the floor (scripts/retarget.py).
+local function checkBody(id: string, name: string, points: { number })
+	for i = 0, math.floor(MoveAnims.length(name) * 60) do
+		local pose = MoveAnims.sample(name, i / 60)
+		local torso = pose.Root or CFrame.new()
+		local blocks = WeaponGuard.body()
+		blocks[2].cf = torso:Inverse()
+			* CFrame.new(torso * Vector3.new(0, 1, 0))
+			* (pose.Head or CFrame.new()).Rotation
+			* CFrame.new(0, 0.5, 0)
+		table.insert(
+			blocks,
+			WeaponGuard.leg(CFrame.new(-1, -1, 0) * (pose.LeftHip or CFrame.new()) * CFrame.new(0.5, -1, 0))
+		)
+		table.insert(
+			blocks,
+			WeaponGuard.leg(CFrame.new(1, -1, 0) * (pose.RightHip or CFrame.new()) * CFrame.new(-0.5, -1, 0))
+		)
+		local up = torso:VectorToObjectSpace(Vector3.yAxis)
+		assert(
+			WeaponGuard.clear(
+				torso:Inverse() * MoveAnims.grip(pose),
+				points,
+				blocks,
+				{ normal = up, at = -3 - torso.Position.Y }
+			),
+			string.format("%s %s at %.2f s: the weapon is in its owner or the floor", id, name, i / 60)
+		)
+	end
 end
 
 return function()
@@ -57,7 +89,8 @@ return function()
 			end
 			for step, clip in WeaponAnims.clips(set) do
 				if clip.body then
-					continue -- real animation: the guard turns it live, by what it finds
+					checkBody(id, clip.body, points)
+					continue
 				end
 				local length = WeaponAnims.length(clip)
 				local last: CFrame? = nil

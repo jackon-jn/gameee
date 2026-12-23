@@ -5,5 +5,5 @@
 {"name": "swordOver", "file": "m2m/sword-attack.glb"},
 {"name": "swordDash", "file": "m2m/sword-dash-rm.glb", "travel": true},
 {"name": "swordSlam", "file": "m2m/sword-regular-c.glb"},
-{"name": "swordFlip", "file": "m2m/sword-attack-air-vertical.glb", "to": 2.0}
+{"name": "swordFlip", "file": "m2m/sword-attack-air-vertical.glb", "to": 2.0, "hilt": false}
 ]

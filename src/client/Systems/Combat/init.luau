@@ -640,6 +640,10 @@ function Combat.bodyPose(
 		return pose
 	end
 	s.still += dt
+	if char == player.Character then -- the blow's own step forward is not walking off
+		local humanoid = char:FindFirstChildOfClass("Humanoid")
+		moving = moving and humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	end
 	local calm = s.clip == nil or s.clip.body ~= nil -- drawing and putting away pose the arms on their own
 	s.stance = math.clamp(s.stance + (if calm then dt else -dt) / 0.25, 0, 1)
 	local body, total = MoveAnims.sample(set.stance, s.still), ease(s.stance) * stand
@@ -825,15 +829,17 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	if points then
 		local blocks = blocksOf(rig)
-		table.insert(blocks, WeaponGuard.sleeve(rightArm))
-		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
+		if s.bodyW < 0.5 then -- whole-body clips are cleared ahead (scripts/retarget.py); brushing a sleeve is fine there
+			table.insert(blocks, WeaponGuard.sleeve(rightArm))
+			table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
+		end
 		local plan =
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
 		local rest = CFrame.new():Lerp(plan, w * (1 - s.block) * (1 - s.bodyW)) * at.Rotation
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
 		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
 		local turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, s.turn, info.dt, slide.Y)
-		if s.clip == nil then -- between blows a weapon never snaps from one place to another
+		if s.clip == nil or s.clip.body then -- between blows, and in clips cleared ahead, a weapon never snaps
 			local _, by = (s.turn:Inverse() * turn):ToAxisAngle()
 			turn = s.turn:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 		end

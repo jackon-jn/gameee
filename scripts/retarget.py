@@ -10,6 +10,8 @@ where the source bends them, and the blade follows the source fist. Output forma
 Grip track (the weapon's handle in the Right Arm's space, rotation only; Y along the blade, X along the edge).
 """
 import json, struct, sys, os, base64
+from multiprocessing import Pool
+
 import numpy as np
 
 FPS = 60
@@ -283,6 +285,92 @@ def retarget(g, tracks, times, travel=False):
     return out, np.array(tips)
 
 
+# The held sword's outline in the handle's space, as Shared.WeaponGuard's OUTLINE has it: X edge, Y length.
+BLADE = np.array([[0, -1.38, 0], [0, 4.91, 0]] + [[x, -1.38 + 6.29 * (k + part) / 6, 0]
+                  for k, w in enumerate((0.5, 0.77, 0.6, 0.4, 0.4, 0.3)) for part in (0.2, 0.7) for x in (-w, 0, w)], float)
+HILT = BLADE[:, 1] < 0.5  # these points may brush the left arm, and need less room
+ROOM = 0.14  # studs the blade keeps from the body and the floor
+
+
+def clear(out, hilt=True):
+    """Turns the wrist, smoothly over time, so the sword stays out of the body and the floor. The live guard in
+    Shared.WeaponGuard looks at one frame at a time, so in a fast swing it would snap."""
+    n = len(out["Root"])
+    stack = lambda k: (np.array([r for r, _ in out[k]]), np.array([p for _, p in out[k]]))
+    T, C = stack("Root")
+    at = lambda A, a, v: a + np.einsum("nij,j->ni", A, np.array(v, float))
+
+    def limb(joint, pivot, middle):
+        R, p = stack(joint)
+        W = T @ R
+        return W, at(W, at(T, C, pivot) + np.einsum("nij,nj->ni", T, p), middle)
+
+    arm, arm_at = limb("RightShoulder", (1, 0.5, 0), (0.5, -0.5, 0))
+    hand = at(arm, arm_at, (0, -1, 0))
+    held = arm @ stack("Grip")[0]
+    N, _ = stack("Neck")
+    head = T @ N
+    boxes = [(T, C, (1, 1, 0.5)), (head, at(head, at(T, C, (0, 1, 0)), (0, 0.5, 0)), (0.6, 0.6, 0.6)),
+             (*limb("LeftHip", (-1, -1, 0), (0.5, -1, 0)), (0.5, 1, 0.5)), (*limb("RightHip", (1, -1, 0), (-0.5, -1, 0)), (0.5, 1, 0.5)),
+             (*limb("LeftShoulder", (-1, 0.5, 0), (-0.5, -0.5, 0)), (0.5, 1, 0.5))]
+    w = np.exp(-0.5 * (np.arange(-9, 10) / 3) ** 2)
+    w /= w.sum()
+
+    def push(turn):
+        """One step out for each frame, and how deep its worst point was."""
+        B = np.array([rotation(v) for v in turn]) @ held
+        reach = np.einsum("nij,kj->nki", B, BLADE)
+        pts = hand[:, None] + reach
+        depth, way = -3 + ROOM - pts[..., 1], np.zeros_like(pts)
+        way[..., 1] = 1
+        for A, a, half in boxes:
+            q = np.einsum("nji,nkj->nki", A, pts - a[:, None])
+            gap = np.array(half) + ROOM - np.abs(q)
+            axis = gap.argmin(-1)
+            d = gap.min(-1) - np.where(HILT, 9 if A is boxes[-1][0] or not hilt else ROOM - 0.06, 0)
+            side = np.zeros_like(q)
+            np.put_along_axis(side, axis[..., None], np.sign(np.take_along_axis(q, axis[..., None], -1)), -1)
+            side = np.einsum("nij,nkj->nki", A, side)
+            worse = d > depth
+            depth, way = np.where(worse, d, depth), np.where(worse[..., None], side, way)
+        k = depth.argmax(1)
+        f = np.arange(n)
+        d, r, u = depth[f, k], reach[f, k], way[f, k]
+        c = np.cross(r, u)
+        step = c / np.maximum((c * c).sum(1), 0.3)[:, None] * np.maximum(d, 0)[:, None]
+        return np.array([axis_angle(rotation(s) @ rotation(v)) for s, v in zip(step, turn)]), d
+
+    before = push(np.zeros((n, 3)))[1]
+    if before.max() <= 0:
+        return out
+    smooth = lambda v: np.stack([np.convolve(np.pad(v[:, a], 9, "edge"), w, "valid") for a in range(3)], 1)
+    rough = lambda v: np.degrees(np.linalg.norm(np.diff(v, 2, axis=0), axis=1).max())
+    # The nearest way out can be a dead end (between the shoulder and the head), so it starts from several leans.
+    ways = [np.zeros(3)] + [np.radians(a) * np.array([np.cos(b), 0, np.sin(b)]) for a in (35, 60) for b in np.arange(8) * np.pi / 4]
+    ways += [np.array([0, np.radians(a), 0]) for a in (-50, 50)]
+    where = smooth((before > 0)[:, None] * np.ones(3))
+    where /= where.max()
+    best = None
+    for lean in ways:
+        turn = where * np.einsum("nij,j->ni", T, lean)
+        for i in range(240):
+            turn, _ = push(turn)
+            turn += (smooth(turn) - turn) * 0.35 * (1 - i / 240)
+        for _ in range(4):
+            turn, deep = push(turn)
+        score = max(deep.max() - 0.05, 0) * 1000 + rough(turn)
+        if best is None or score < best[0]:
+            best = (score, turn, deep.max())
+        if score < 13:
+            break
+    _, turn, deep = best
+    print(f"  blade cleared: {before.max() - ROOM:.2f} studs deep before, {deep - ROOM:.2f} after; turned up to"
+          f" {np.degrees(np.linalg.norm(turn, axis=1).max()):.0f} deg, roughness {rough(turn):.0f}")
+    G = np.transpose(arm, (0, 2, 1)) @ np.array([rotation(v) for v in turn]) @ held
+    out["Grip"] = [(g, np.zeros(3)) for g in G]
+    return out
+
+
 def key(t, pose):
     r, p = pose
     return [round(float(t), 4)] + [round(float(x), 3) + 0.0 for x in (*p, *axis_angle(r))]
@@ -323,7 +411,7 @@ return {"""
 
 
 def main(spec, packs, target):
-    lines, loaded = [HEAD], {}
+    lines, loaded, made = [HEAD], {}, []
     for c in json.load(open(spec)):
         path = os.path.join(packs, c["file"])
         g = loaded.setdefault(path, None) or Gltf(path)
@@ -340,6 +428,10 @@ def main(spec, packs, target):
             out2, tips2 = retarget(g2, tracks2, more)
             out = {k: out[k] + out2[k] for k in out}
             times, tips = np.concatenate([times, times[-1] + more]), np.concatenate([tips, tips2])
+        made.append((c, times, tips, out))
+    with Pool() as pool:  # each clip on its own processor
+        cleared = pool.starmap(clear, [(out, c.get("hilt", True)) for c, _, _, out in made])
+    for (c, times, tips, _), out in zip(made, cleared):
         pace = np.linalg.norm(np.diff(tips, axis=0), axis=1) * FPS
         print(f'{c["name"]:16} {times[-1]:.2f}s  tip studs/s:', " ".join(str(int(pace[i:i + 3].max())) for i in range(0, len(pace), 3)))
         lines += [f'\t{c["name"]} = {{', f"\t\tlength = {times[-1]:.4f},", f'\t\tloop = {str(c.get("loop", False)).lower()},',
