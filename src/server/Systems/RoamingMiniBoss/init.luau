@@ -2,20 +2,21 @@
 -- Roaming ambush mini-bosses (docs/spec/WORLD.md): each WorldLayout.MINIBOSSES entry lurks invisible at its home. A
 -- player within emergeRange wakes it; it rises over emergeTime, chases inside its roam radius and swipes after a
 -- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
--- sinks away again. On death it pays gold and a WardenSigil to the players near it and returns after `respawn` seconds.
+-- sinks away again. While it lurks, hits on its hidden body heal at once (every mini-boss, so none can be chipped down
+-- from beyond emergeRange). On death it pays gold and a WardenSigil to the players near it and returns after `respawn`
+-- seconds.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
-local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
+local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossModel = require(script.BossModel)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
 local Omen = require(script.Parent.Omen)
-local PartBreaks = require(script.Parent.PartBreaks)
 
 type Entry = { id: string, home: Vector2, roam: number }
 
@@ -31,6 +32,16 @@ local function groundY(x: number, z: number, fallback: number): number
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, RAY_UP, z), Vector3.new(0, -RAY_DOWN, 0), params)
 	return if hit then hit.Position.Y else fallback
+end
+
+-- Same read as the WorldClock system; a missing CycleStart counts as day.
+local function isNight(): boolean
+	local start = workspace:GetAttribute("CycleStart")
+	if type(start) ~= "number" then
+		return false
+	end
+	local _, night = WorldClock.phaseAt(workspace:GetServerTimeNow() - start)
+	return night
 end
 
 local function rootOf(player: Player): BasePart?
@@ -58,14 +69,14 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(spec: Bosses.Mini, model: Model, position: Vector3)
+local function pay(spec: Bosses.Mini, position: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
 			local scale = Omen.bossScale(spec.name)
 			Inventory.addGold(player, spec.gold * scale.gold)
 			Inventory.add(player, spec.item, spec.itemCount * scale.item)
-			Limbs.bossFelled(player, "Warden", model)
+			Limbs.bossFelled(player, "Warden")
 		end
 	end
 end
@@ -76,31 +87,34 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	BossModel.setTransparency(model, 0.35) -- flash of the windup
 	task.wait(spec.swipeWindup)
 	BossModel.setTransparency(model, 0)
-	if humanoid.Health <= 0 or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
-		return -- dead, or a limb broke during the windup: the swipe is lost
+	if humanoid.Health <= 0 then
+		return
 	end
-	local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 	for _, player in Players:GetPlayers() do
 		local theirs = rootOf(player)
 		local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-			victim:TakeDamage(damage)
-			Limbs.hit(player, damage, "Swipe", origin)
+			victim:TakeDamage(spec.swipeDamage)
+			Limbs.hit(player, spec.swipeDamage, "Swipe", origin)
 		end
 	end
 end
 
 -- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
 local function live(entry: Entry, spec: Bosses.Mini): boolean
-	local homeY = groundY(entry.home.X, entry.home.Y, 0)
-	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
+	-- home sits on the ground: the wake check measures in 3D, and a home at y 0 put high lairs out of range
+	local home = Vector3.new(entry.home.X, groundY(entry.home.X, entry.home.Y, 0), entry.home.Y)
 	local model = BossModel.build(entry.id)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
 	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
-	model:PivotTo(CFrame.new(home.X, homeY + 0.5, home.Z))
+	model:PivotTo(CFrame.new(home.X, home.Y + 0.5, home.Z))
 	model:SetAttribute("BossId", entry.id)
 	model:SetAttribute("Alive", true)
+	model:SetAttribute("Awake", false)
+	if spec.nightOnly then
+		model:SetAttribute("NightOnly", true)
+	end
 	BossModel.setTransparency(model, LURK_SINK)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	pcall(function()
@@ -125,24 +139,34 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 		clock += dt
 		local pos = root.Position
 		if not awake then
-			-- lurking: wake only for a player near the home point
-			if nearest(home, spec.emergeRange) then
+			-- lurking: hits on the hidden body never stick, so a night-only boss cannot be farmed by day
+			if humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = humanoid.MaxHealth
+			end
+			-- wake only for a player near the home point
+			if (not spec.nightOnly or isNight()) and nearest(home, spec.emergeRange) then
 				awake = true
+				model:SetAttribute("Awake", true) -- clients show the nameplate only while it is up
 				lastSeen = clock
 				BossModel.setTransparency(model, 0)
 				task.wait(spec.emergeTime) -- rising; it neither moves nor strikes meanwhile
 			end
 		else
-			root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0) * PartBreaks.posture(model)
-			if PartBreaks.sinceBreak(model) < BreakRules.STUN_TIME then
-				continue
-			end
 			local target, dist = nearest(pos, spec.giveUpRange)
 			if target and not Bosses.beyondLeash(home, target.Position, entry.roam) then
 				lastSeen = clock
 			end
 			local goal: Vector3
-			if target and clock - lastSeen < spec.giveUpTime and not Bosses.beyondLeash(home, pos, entry.roam) then
+			local dawn = spec.nightOnly and not isNight() -- day came: give up and go home
+			if dawn and humanoid.Health < humanoid.MaxHealth then
+				humanoid.Health = humanoid.MaxHealth -- no free daylight kill on the walk home
+			end
+			if
+				target
+				and not dawn
+				and clock - lastSeen < spec.giveUpTime
+				and not Bosses.beyondLeash(home, pos, entry.roam)
+			then
 				goal = target.Position
 			else
 				goal = home
@@ -154,17 +178,13 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local dir = Vector3.new(-math.sin(heading), 0, -math.cos(heading))
-				local step = spec.speed * BreakRules.speedScale(BreakRules.count(model, "Leg")) * dt
-				local nx, nz = pos.X + dir.X * step, pos.Z + dir.Z * step
-				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz)
-					* CFrame.Angles(0, heading, 0)
-					* PartBreaks.posture(model)
+				local nx, nz = pos.X + dir.X * spec.speed * dt, pos.Z + dir.Z * spec.speed * dt
+				root.CFrame = CFrame.new(nx, groundY(nx, nz, pos.Y - 0.5) + 0.5, nz) * CFrame.Angles(0, heading, 0)
 			elseif goal == home then
 				-- home again and nobody about: sink and sleep
 				awake = false
+				model:SetAttribute("Awake", false)
 				humanoid.Health = humanoid.MaxHealth
-				PartBreaks.reset(model)
-				root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0)
 				BossModel.setTransparency(model, LURK_SINK)
 			end
 			if target and goal ~= home and dist <= spec.swipeRange and clock - lastSwipe >= spec.swipeCooldown then
@@ -175,7 +195,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(spec, model, root.Position)
+	pay(spec, root.Position)
 	model:Destroy()
 	return true
 end
