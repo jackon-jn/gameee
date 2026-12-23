@@ -1,13 +1,16 @@
 --!strict
 -- Looping ambience at AmbientLoop parts (docs/MVP-SPEC.md, Soundscape): water, fire, the market murmur, birds by day.
--- Plus one non-spatial bed per kingdom (shared/Kingdoms.luau) that crossfades with the camera's realm over BED_BLEND seconds.
+-- The sky isles and the underworld (shared/Realms) have a bed of their own; the ground's crickets and ravens stay below the
+-- clouds. Plus one non-spatial bed per kingdom (shared/Kingdoms.luau) that crossfades with the camera's realm over BED_BLEND seconds.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local Realms = require(ReplicatedStorage.Shared.Realms)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -24,6 +27,13 @@ local LOOPS: { [string]: { range: number, dayOnly: boolean? } } = {
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
 local TICK_SECONDS = 0.25
 local BED_BLEND = 6
+-- Bed name -> its asset (measured in Studio like Sounds.IDS) and how much of it is heard at a point, 0 to 1.
+local REALM_BEDS: { [string]: { asset: string, shareAt: (Vector3) -> number } } = {
+	-- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
+	HalcyonLoop = { asset = "rbxassetid://9125603749", shareAt = Realms.halcyonShare },
+	-- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
+	EmberLoop = { asset = "rbxassetid://9112823199", shareAt = Realms.underworldShare },
+}
 
 local Soundscape = {}
 
@@ -31,7 +41,7 @@ local Soundscape = {}
 local loopPlayers: { [string]: AudioPlayer } = {}
 local folder: Folder? = nil
 local beds: { [string]: AudioPlayer } = {} -- kingdom id -> its bed, made when the realm is first entered
-local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop; no entry while the sound has no asset id
+local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop / REALM_BEDS; no entry while the sound has no asset id
 local globalBedTried: { [string]: boolean } = {}
 local bedWeights: { [string]: number } = {}
 
@@ -76,11 +86,12 @@ local function bedPlayer(id: string): AudioPlayer?
 	return beds[id]
 end
 
--- A bed shared by the whole world (WindLoop, NightLoop). Nil while the sound has no asset id; asked once.
+-- A bed shared by the whole world (WindLoop, NightLoop) or a realm's own (REALM_BEDS). Nil while the sound has no asset id; asked once.
 local function globalBed(name: string): AudioPlayer?
 	if not globalBedTried[name] then
 		globalBedTried[name] = true
-		globalBeds[name] = makeBed(name, Sounds.IDS[name])
+		local realmBed = REALM_BEDS[name]
+		globalBeds[name] = makeBed(name, if realmBed then realmBed.asset else Sounds.IDS[name])
 	end
 	return globalBeds[name]
 end
@@ -147,7 +158,8 @@ local function oneShots()
 		task.wait(o.minGap + math.random() * (o.maxGap - o.minGap))
 		local camera = workspace.CurrentCamera
 		local zone = if camera then ZoneDiscovery.zoneAt(WorldLayout.ZONES, camera.CFrame.Position) else nil
-		if camera and not (zone and zone.layer ~= "Overworld") then -- no ravens or wind gusts in the caves
+		local low = camera and CloudAtmosphereConfig.groundShare(camera.CFrame.Position.Y) > 0.5
+		if camera and low and not (zone and zone.layer ~= "Overworld") then -- none in the caves or over the clouds
 			local pool = if daylight(Lighting.ClockTime) >= 0.5 then o.day else o.night
 			local angle = math.random() * math.pi * 2
 			local dist = o.minDist + math.random() * (o.maxDist - o.minDist)
@@ -182,6 +194,17 @@ function Soundscape.start()
 		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
 		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
 		local outdoors = if zone and zone.layer ~= "Overworld" then 0 else 1 -- no wind or crickets in the caves
+		local ground = if position then CloudAtmosphereConfig.groundShare(position.Y) else 1
+		for name, realmBed in REALM_BEDS do
+			local target = if position then realmBed.shareAt(position) else 0
+			local w = bedWeights[name] or 0
+			w += math.clamp(target - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
+			bedWeights[name] = w
+			local bed = if w > 0.001 then globalBed(name) else globalBeds[name]
+			if bed then
+				bed.Volume = AudioMix.CUES[name].volume * w * bedGain
+			end
+		end
 		local wind = globalBed("WindLoop")
 		if wind then
 			local town = zone ~= nil and AudioMix.WIND.townZones[zone.id] == true
@@ -192,7 +215,7 @@ function Soundscape.start()
 		end
 		local night = globalBed("NightLoop")
 		if night then
-			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * outdoors * (1 - light)
+			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light)
 		end
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = bedWeights[id] or 0
