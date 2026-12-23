@@ -179,6 +179,9 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: nu
 
 	local charge = tool:GetAttribute("Charge")
 	local goal = if type(charge) == "number" then charge else 0
+	if bare then
+		goal *= 0.25 -- it sleeps on the back
+	end
 	if math.abs(goal - look.fill) > 1e-3 then
 		local step = FILL_SPEED * dt
 		look.fill += math.clamp(goal - look.fill, -step * 2, step)

@@ -436,10 +436,13 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 	Strokes.stab(id, middle, away, 8, 1.5, 0.06, 0.3, 0)
 	Kit.burst(MIST, behind, style.glow, 1, amount(8, scale))
 	Kit.burst(MOTE, behind, style.glow, 1.2, amount(16, scale))
-	Kit.flash(middle + away, style.glow, 10)
+	Strokes.burst(id, middle + away * 1.5, CFrame.lookAlong(middle, away), if near then 2.5 else 4, 0.28, 0)
+	Kit.flash(middle + away, style.glow, 14)
+	Feel.shake(0.25, middle, 40)
 	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.8, amount(18, scale))
 
-	local far, tall = if near then 4.5 else 6, if near then 0.6 else 1.6
+	-- up and over the shoulder: straight behind, the body would hide it from the one who fights
+	local far, tall = if near then 4.5 else 7, if near then 1.2 else 3.4
 	local back = UP:Cross(away) -- turning about it leans the soul away from the blade
 	local t, home = 0, false
 	local step: RBXScriptConnection
@@ -482,7 +485,7 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 			if shade.order < 0.35 then
 				center, lean = spot, turn
 			end
-			local grow = 1 + (if near then 0 else 0.22) * held
+			local grow = 1 + (if near then 0 else 0.45) * held
 			if shade.mesh and shade.mesh.MeshType == Enum.MeshType.FileMesh then
 				shade.mesh.Scale = shade.size * grow
 			else
@@ -491,7 +494,7 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 			local place = shade.frame - middle
 			shade.part.CFrame = CFrame.new(spot) * turn * (place.Rotation + place.Position * grow)
 			local seen = math.min(t / 0.06, 1) * (1 - math.clamp((k - Souls.HOME) / 0.2, 0, 1))
-			shade.part.Transparency = 1 - 0.5 * seen
+			shade.part.Transparency = 1 - 0.65 * seen
 			if shade.face then
 				shade.face.Transparency = 1 - 0.8 * seen
 			end
