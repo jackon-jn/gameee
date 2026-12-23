@@ -311,7 +311,7 @@ return function(Kit: any, only: string?): string
 			piece("Spire", CFrame.new(-40, 200, -56), V3(10, 40, 10), "NightStone")
 			anchor("SunShaft", CFrame.new(0, 40, 10) * CFrame.Angles(0.35, 0, 0), V3(14, 80, 14), "GodRay")
 			brazier("Beacon", 0, 50, 8, 6)
-			-- dressing: capstones on the standing bays, a pale runner down the aisle, mist on the sunken floor
+			-- dressing: capstones on the standing bays, a worn stone runner down the aisle, mist on the sunken floor
 			for side = -1, 1, 2 do
 				for i = 0, 7 do
 					if i % 3 ~= 1 then
@@ -320,7 +320,8 @@ return function(Kit: any, only: string?): string
 					end
 				end
 			end
-			piece("Aisle", CFrame.new(0, 2.1, -4), V3(8, 0.2, 104), "Marble")
+			-- matte carved stone: a Marble runner read as a glowing lavender strip from above
+			piece("Aisle", CFrame.new(0, 2.1, -4), V3(8, 0.2, 104), "HStone")
 			anchor("NaveHaze", CFrame.new(0, 44, 0), V3(44, 8, 110), "ValleyMist") -- at the wall tops, clear of the fight
 		elseif kind == "roost" then
 			-- a crag of rock spires with bones round its foot; the tallest carries the nest ledge
