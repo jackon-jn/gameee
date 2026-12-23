@@ -15,14 +15,18 @@ local function fresh(Kit: any, name: string): Folder
 	return area
 end
 
+-- A cel flame (MapBuilder/Hearth) on a hidden ball: a bare Neon ball reads as a light bulb.
+local function burn(flame: BasePart, size: number)
+	(require :: any)(script.Parent.Hearth).flame(flame, size)
+	flame.Transparency = 1
+end
+
 local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, color: Color3, bright: number)
 	Kit.column(model, "Brazier", at, 5, 3.5, stone)
 	local flame = Kit.ball(model, "Flame", at + V3(0, 6, 0), 2.6, "Firelight", false)
 	Kit.light(flame, color, 60, bright)
 	Kit.tag(flame, "AmbientLoop", { Loop = "FireLoop", Range = 50 })
-	if color == FIRE then
-		flame.Color = Color3.fromRGB(255, 122, 44) -- the shared Firelight turns yellow-green under the red grade
-	end
+	burn(flame, 8)
 end
 
 local function paint(part: BasePart, material: Enum.Material, variant: string, color: Color3)
@@ -86,8 +90,9 @@ local function chestOf(R: any, id: string): any
 	error(`WorldRealms: no chest {id}`)
 end
 
--- Plain and marble carry these colours: the place's grass, sand and rock overrides turn a part dark or muddy.
-local GRASS = Color3.fromRGB(144, 180, 108)
+-- The place's grass, sand and rock overrides darken a part: grass gets a colour bright enough to carry it (plain
+-- plastic shone in the firelight), the cliffs use marble.
+local GRASS = Color3.fromRGB(205, 255, 150)
 local CLIFF = Color3.fromRGB(214, 200, 176)
 local GOLD_LEAF = Color3.fromRGB(236, 190, 96)
 
@@ -103,7 +108,7 @@ local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: n
 		local down, thick = layer.down, layer.thick
 		local function finish(part: BasePart)
 			if i == 1 then
-				paint(part, Enum.Material.SmoothPlastic, "", GRASS)
+				paint(part, Enum.Material.Grass, "", GRASS)
 			else
 				paint(part, Enum.Material.Marble, "Aev_WeatheredMarble", CLIFF)
 			end
@@ -365,7 +370,7 @@ local function under(Kit: any, R: any): string
 			local at = V3(cx + s * 12, DECK, cz - 40 + i * 50)
 			Kit.column(field, "Post", at, 7, 2.4, "HObs")
 			if i % 2 == 0 then
-				Kit.ball(field, "Flame", at + V3(0, 8, 0), 2, "Firelight", false)
+				burn(Kit.ball(field, "Flame", at + V3(0, 8, 0), 2, "Firelight", false), 5)
 			end
 		end
 		-- the lava's own light, so the cavern glows from below
