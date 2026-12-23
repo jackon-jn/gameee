@@ -1,7 +1,8 @@
 --!strict
 -- Dropping an item from the Bag (docs/MVP-SPEC.md "Inventory"): one piece a press leaves the inventory first, then
 -- lies in a small sack beside the player. Only the one who dropped it can pick it up, so a drop is never a trade.
--- A sack lasts a minute; pieces of the same item dropped close together share one.
+-- A sack lasts a minute; pieces of the same item dropped close together share one. It is picked up at its prompt or by
+-- walking over it: on a small phone the hotbar covers the ground at the player's feet, and the prompt with it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,10 +14,11 @@ local DROP_DOWN = 14 -- studs below the root part to look for ground
 local SHARE_WITHIN = 8 -- studs
 local LASTS = 60 -- seconds
 local MAX_SACKS = 10 -- a player
+local SETTLE = 1.5 -- seconds after a drop before walking over the sack picks it up
 local TAG = "DroppedItem" -- with the attribute Owner (UserId): the client hides the prompt from everyone else
 
 type Change = (player: Player, itemId: string, n: number) -> boolean
-type Sack = { part: Part, prompt: ProximityPrompt, itemId: string, count: number, expiry: thread? }
+type Sack = { part: Part, prompt: ProximityPrompt, itemId: string, count: number, filledAt: number, expiry: thread? }
 
 local Drops = {}
 
@@ -66,7 +68,6 @@ local function makeSack(player: Player, itemId: string, at: Vector3): Sack
 	part.Color = Color3.fromRGB(150, 116, 76)
 	part.Anchored = true
 	part.CanCollide = false
-	part.CanTouch = false
 	part.Position = at + Vector3.yAxis * 0.5
 	part:SetAttribute("Owner", player.UserId)
 	local prompt = Instance.new("ProximityPrompt")
@@ -76,7 +77,7 @@ local function makeSack(player: Player, itemId: string, at: Vector3): Sack
 	prompt.Parent = part
 	part:AddTag(TAG)
 	part.Parent = folder
-	return { part = part, prompt = prompt, itemId = itemId, count = 0 }
+	return { part = part, prompt = prompt, itemId = itemId, count = 0, filledAt = 0 }
 end
 
 -- `add` and `remove` are Inventory's own: this module never touches saved data.
@@ -112,7 +113,7 @@ function Drops.start(add: Change, remove: Change)
 		if not sack then
 			local made = makeSack(player, itemId, at)
 			table.insert(owned, made)
-			made.prompt.Triggered:Connect(function(by: Player)
+			local function pickUp(by: Player?)
 				-- `add` refuses a full stack: the sack then keeps what is in it.
 				if by == player and made.count > 0 and add(player, itemId, made.count) then
 					made.count = 0
@@ -121,11 +122,18 @@ function Drops.start(add: Change, remove: Change)
 					end
 					discard(owned, made)
 				end
+			end
+			made.prompt.Triggered:Connect(pickUp)
+			made.part.Touched:Connect(function(hit: BasePart)
+				if hit.Parent and os.clock() - made.filledAt > SETTLE then
+					pickUp(Players:GetPlayerFromCharacter(hit.Parent))
+				end
 			end)
 			sack = made
 		end
 		local filled = sack :: Sack
 		filled.count += 1
+		filled.filledAt = os.clock()
 		refresh(owned, filled)
 	end)
 
