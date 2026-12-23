@@ -39,6 +39,7 @@ AudioMix.CUES = {
 	QuestChime = { bus = "Ui", volume = 2.5, jitter = 0 },
 	Thunder = { bus = "Sfx", volume = 0.7, jitter = 0.05 },
 	Whoosh = { bus = "Sfx", volume = 0.6, jitter = 0.08 },
+	BoneBreak = { bus = "Sfx", volume = 0.6, jitter = 0.06 },
 	Hit = { bus = "Sfx", volume = 0.35, jitter = 0.07 },
 	-- loops: AmbientLoop emitters (Ambience bus) and the global beds (Beds bus)
 	FountainLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },

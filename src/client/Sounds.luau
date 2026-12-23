@@ -26,6 +26,7 @@ Sounds.IDS = {
 	PageTurn = "rbxassetid://70390414161353", -- scripts/sfx_engine.py ui_page_turn_myth_1, 0.57 s
 	MapOpen = "rbxassetid://9125723595", -- ProSoundEffects "Paper Packet Handling Unfolding Crumpled She (SFX)", 1.84 s
 	MapClose = "rbxassetid://9125723912", -- ProSoundEffects, same series, 0.76 s
+	BoneBreak = "rbxassetid://9113542363", -- ProSoundEffects "Bone Cracks 10 (SFX)", 0.59 s
 	PaperRustle = "rbxassetid://9125723588", -- ProSoundEffects, same series, 0.47 s
 	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
 	-- looping ambience (Soundscape)
