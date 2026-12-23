@@ -403,7 +403,7 @@ Big landmarks get an entry hook: a door part, an arrival point inside, and one s
 | `LandmarkPortal` | BasePart, the doorway | `LandmarkId` string; `Title` string (the prompt's object text); `EntryMode` "Seamless" or "InstancePlace"; `ReturnSpawnCFrame` CFrame (where leaving puts you); `LockedByFlag` string ("" = open, else the name of a player attribute the server sets that must be `true`) | LandmarkPortals |
 | `InteriorAnchor` | BasePart with the same `LandmarkId` | `LandmarkId` | LandmarkPortals (arrival at `anchor.CFrame * CFrame.new(0, 3, 0)`) |
 | `AltarAnchor` | BasePart, the altar top in a landmark's pocket hall | `LandmarkId` | nothing yet (a hook for a landmark reward) |
-| `ChestAnchor` | invisible BasePart beside the altar | `LandmarkId` | nothing yet (a hook for a landmark chest) |
+| `ChestAnchor` | invisible BasePart beside the altar | `LandmarkId` | Delves (the hall's one-time chest) |
 
 The map (jackon-jn) places them with `tools/world/MapBuilder/WorldPortals` (five sites: RootHollow, NoctisCrypt, SunVault, DragonForge as Seamless pocket halls at Y -900; AbyssalDeep as a sealed InstancePlace gate); the code never finds them by path. Each door has a `Readable` tablet `Lore<LandmarkId>` and each hall a second one `Lore<LandmarkId>Inner`; both are `lore` pages, so reading them records a Memory Book line.
 - Server: every portal gets a ProximityPrompt "Enter" (`ObjectText` = `Title`, hold 0.25 s, range 10, no line of sight); every anchor gets "Leave", which sends the player to the portal's `ReturnSpawnCFrame`. Parts added or removed later are wired or cleaned up.
@@ -779,7 +779,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 - The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
 - `SIDE` requests (one-time, `MAX_ACTIVE_SIDE` = 3 at once): `id`, `title`, `giver` (the townsperson who also gives it in the hub, see Townsfolk), `text`, `kind`, `goal`, `gold`. Progress counts only after the request is taken. Five to start: the smith (forge 3), the courier (travel 3), the pilgrim (walk 3,000 m), the shepherd (meet 3 species), the golem hunt (golem 1, 300 gold).
 - `apply(entry, goal, amount)` caps progress at the goal; `canClaim` needs the goal reached, not yet claimed and a current period key.
-- Warden kills, first finds (places, waystones, lore) and Delves are left out until the open-world pass's `RoamingMiniBoss` and `MemoryBook` changes are merged; they become new kinds then.
+- Warden kills, first finds (places, waystones, lore) and Delves are not counted yet; each can become a new kind.
 
 ### Server (`src/server/Systems/Journal`)
 
@@ -1081,10 +1081,19 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 
 ## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
 
-- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`; the mini-boss system on main does not act on `nightOnly` yet.
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`: `RoamingMiniBoss` wakes such a boss only at night, sends it home at dawn, and heals it at once while it lurks or walks home by day. The attribute `Awake` on a mini-boss is false while it lurks, which hides its nameplate.
 - **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
 - **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
-- **Chronicle lines** `nightFalls`, `dawnBreaks`, `trapFell` and `delve` are defined for the open-world pass; the systems that send them (`TimeHints`, `TrapTeleporter`, `Delves`) are not on main yet.
+- **Chronicle lines** of the open-world pass: `nightFalls` and `dawnBreaks` (client `TimeHints`), `trapFell` (`TrapTeleporter`) and `delve` (`MemoryBook`, when `Delves` records a chest).
+
+## Open-world pass: time hints, hall chests, Return (written 2026-12-21, on main 2026-12-23)
+
+Numbers: `src/shared/OpenWorld.luau`. No new remote, tag or saved key.
+
+- **Client `TimeHints`** says one Chronicler line when the clock crosses into night or into day, never on the first read after joining. At nightfall a howl plays within `NOTICES.stirRange` of a night-only boss's lair.
+- **Server `Delves`** builds a chest and an "Open" prompt on the `ChestAnchor` of each hall in `OpenWorld.DELVES`. On `Triggered` the server checks: alive, within `DELVE.useRange` of the anchor, the 2 s cooldown, a loaded save, `Frontier.allows`, and no `delve:<LandmarkId>` entry in the player's Memory Book. Then it pays `DELVE.gold` and records that entry, so each hall pays once per player, for good. A repeat sends `Secrets.Hint`. The world map marks a hall as "Cleared" once its entry exists, and never before.
+- **`TrapTeleporter`** marks a trap chest with a faint dark-red wisp (the danger cue) and sends `trapFell` with the pocket's name after the fall.
+- **Client `WayHome`** shows a Return button (H key) in caves, halls and trap pits, or far from every attuned stone (`OpenWorld.showReturn`). It sends `Waystones.Travel(nearest attuned surface stone, true)`; the server's own travel rules decide.
 
 ## Limb injuries (#101, contract 2026-12-23)
 
