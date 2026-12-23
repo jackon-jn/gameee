@@ -455,8 +455,14 @@ local function act(entry: InventoryConfig.Entry)
 	end
 end
 
--- Marks what was never carried before as new, for its badge.
+-- Marks what was never carried or worn before as new, for its badge.
 local function notice(all: { InventoryConfig.Entry })
+	for _, slot in LimbSlots.ORDER do
+		local id = LimbSlots.worn(slot)
+		if id then
+			seen[id] = true
+		end
+	end
 	for _, entry in all do
 		if not seen[entry.id] then
 			seen[entry.id] = true

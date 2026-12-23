@@ -183,21 +183,22 @@ local function treat(player: Player, limb: Limbs.Limb)
 	end
 	body.treating = true
 	character:SetAttribute("LimbTreating", limb)
-	local start, health, waited = root.Position, hum.Health, 0
+	local start, waited = root.Position, 0
+	local share = hum.Health / math.max(hum.MaxHealth, 1) -- not the number: that also falls when a helm comes off
 	local done = true
 	while waited < Limbs.TREAT_TIME do
 		waited += task.wait()
 		if
 			player.Character ~= character
 			or hum.Health <= 0
-			or hum.Health < health
+			or hum.Health / math.max(hum.MaxHealth, 1) < share - 1e-4
 			or state.status ~= was -- the hub, a friend or time healed it meanwhile, or it got worse
 			or (root.Position - start).Magnitude > Limbs.TREAT_MOVE
 		then
 			done = false
 			break
 		end
-		health = hum.Health
+		share = hum.Health / math.max(hum.MaxHealth, 1)
 	end
 	body.treating = false
 	character:SetAttribute("LimbTreating", nil)

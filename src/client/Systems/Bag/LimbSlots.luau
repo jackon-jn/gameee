@@ -21,8 +21,8 @@ local ICON = { Arm = "OffHand", Leg = "Legs" }
 local HOW = { -- how an empty slot gets filled
 	Arm = "Break an enemy's arm, then finish it: it drops a bracer.",
 	Leg = "Break an enemy's leg, then finish it: it drops a greave.",
-	Head = "Knights, wardens and the golem sometimes leave a helm.",
-	Chest = "Knights, wardens and the golem sometimes leave armour.",
+	Head = "Wolves, knights, wardens and the golem sometimes leave a helm.",
+	Chest = "Wolves, knights, wardens and the golem sometimes leave armour.",
 	Accessory = "Wolves, knights and wardens sometimes leave a charm.",
 }
 

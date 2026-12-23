@@ -119,7 +119,7 @@ local function render(ownerId: number, rows: { any })
 	local any = false
 	for id, count in owned do
 		local def = Items[id]
-		if def and count > 0 then
+		if def and def.kind ~= "Gear" and count > 0 then -- the server refuses body gear
 			any = true
 			local pick = Theme.button(bag, `{def.name}  x{count}`, 14)
 			pick.Size = UDim2.new(1, -6, 0, 30)
