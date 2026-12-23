@@ -20,8 +20,9 @@ return function()
 		return r.drops + r.flakes + r.splashes + r.mist + realmMost * scale + GoldenValeConfig.LEAVES.runRate
 	end
 	for _, look in { { 1, 0, 0 }, { 0, 1, 0 }, { 1, 0, 1 }, { 0, 1, 1 }, { 0, 1, 0.5 } } do
-		local pc = total(look[1], look[2], look[3], VisualDirection.TIERS.Ultra.weather)
-		local phone = total(look[1], look[2], look[3], WeatherConfig.TOUCH_SCALE)
+		local ultra = VisualDirection.TIERS.Ultra.weather
+		local pc = total(look[1], look[2], look[3], WeatherConfig.particleScale(ultra, false))
+		local phone = total(look[1], look[2], look[3], WeatherConfig.particleScale(ultra, true))
 		assert(pc < WeatherConfig.MAX_PC, `PC particles {pc}`)
 		assert(phone < WeatherConfig.MAX_PHONE, `phone particles {phone}`)
 	end

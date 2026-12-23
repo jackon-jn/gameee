@@ -80,4 +80,9 @@ function WeatherConfig.sway(strength: number): (number, number)
 	return math.min(2.2, 1 + extra * 0.6), math.min(1.8, 1 + extra * 0.3)
 end
 
+-- The share of full particle rates this device runs, for the weather and the realms' own particles alike.
+function WeatherConfig.particleScale(tierScale: number, touch: boolean): number
+	return if touch then math.min(tierScale, WeatherConfig.TOUCH_SCALE) else tierScale
+end
+
 return WeatherConfig
