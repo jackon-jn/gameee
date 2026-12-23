@@ -55,4 +55,56 @@ function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel
 	return icon
 end
 
+-- The Bag's icons: one 768 px sheet of 128 px cells, six to a row, counted from 0 (docs/CREDITS.md lists each cell).
+local SHEET = "rbxassetid://120065521661641"
+local SHEET_CELL, SHEET_COLUMNS = 128, 6
+Icons.BAG = {
+	Moonpetal = 0,
+	Emberroot = 1,
+	Glowcap = 2,
+	IronOre = 3,
+	Amethyst = 4,
+	Starglass = 5,
+	WildHerb = 6,
+	RawMeat = 7,
+	Fish = 8,
+	Wheat = 9,
+	HealingDraught = 10,
+	SwiftTonic = 11,
+	EmberElixir = 12,
+	StarlightPhial = 13,
+	HerbStew = 14,
+	RoastMeat = 15,
+	GrilledFish = 16,
+	HoneyBread = 17,
+	Blade = 18, -- every forged blade and any tool without its own icon
+	GolemCore = 19,
+	WardenSigil = 20,
+	Head = 21,
+	Chest = 22,
+	Legs = 23,
+	OffHand = 24,
+	Accessory = 25,
+	Lock = 26,
+	Attack = 27,
+	Health = 28,
+	Stamina = 29,
+	Defense = 30,
+	Gold = 31,
+	Splint = 28, -- first aid shares the heart until it has its own cells
+	Bandage = 28,
+	Sword = 18, -- the tools, by name
+	Fireball = 32,
+	Blink = 33,
+	Speed = 35,
+} :: { [string]: number }
+
+-- Points an ImageLabel at one Bag icon.
+function Icons.setBag(icon: ImageLabel, name: string)
+	local cell = Icons.BAG[name] or Icons.BAG.Blade
+	icon.Image = SHEET
+	icon.ImageRectSize = Vector2.new(SHEET_CELL, SHEET_CELL)
+	icon.ImageRectOffset = Vector2.new(cell % SHEET_COLUMNS, cell // SHEET_COLUMNS) * SHEET_CELL
+end
+
 return Icons

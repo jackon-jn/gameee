@@ -332,7 +332,7 @@ function Build.start()
 		end
 	end)
 	toggle.Pressed:Connect(function()
-		if onOwnIsland() then
+		if onOwnIsland() and player:GetAttribute("BagOpen") ~= true then
 			setActive(not active)
 		end
 	end)
