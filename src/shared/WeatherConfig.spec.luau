@@ -41,4 +41,12 @@ return function()
 		local lean, speed = WeatherConfig.sway(storm)
 		assert(lean > 1 and lean <= 2.2 and speed > 1 and speed <= 1.8, "sway stays capped")
 	end
+	assert(WeatherConfig.rainSound(0, 0, 0, 0) == 0, "no rain sound in clear weather")
+	assert(WeatherConfig.rainSound(1, 0, 1, 0) == 0, "snow is silent")
+	assert(WeatherConfig.rainSound(0, 1, 0, 0) > WeatherConfig.rainSound(1, 0, 0, 0), "a storm is louder than rain")
+	assert(WeatherConfig.rainSound(0, 1, 0, 1) < WeatherConfig.rainSound(0, 1, 0, 0), "a roof muffles rain")
+	local calm, pitch = WeatherConfig.windSound(0, 0, 0, 0)
+	assert(calm == 1 and pitch == 1, "clear weather leaves the wind bed as it was")
+	local howl, high = WeatherConfig.windSound(0, 1, 1, 0)
+	assert(howl > 2 and howl <= 2.5 and high <= 1.2, "a blizzard howls, within reason")
 end

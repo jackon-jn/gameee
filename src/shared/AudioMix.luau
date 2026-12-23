@@ -47,6 +47,7 @@ AudioMix.CUES = {
 	CrowdLoop = { bus = "Ambience", volume = 0.35, jitter = 0 },
 	BirdsLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
 	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
+	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
 	-- the sky isles and the underworld (assets in Soundscape, REALM_BEDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
