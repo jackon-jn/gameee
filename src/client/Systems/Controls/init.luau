@@ -13,6 +13,7 @@ Controls.KEYBOARD = {
 	{ "Tab", "Settings" },
 	{ "G", "Guide to the goal" },
 	{ "N", "Drop a beacon" },
+	{ "H", "Return, when its button shows" },
 	{ "Z", "Use item, hold to zoom the minimap" },
 	{ "Shift", "Dash" },
 	{ "C", "Crouch" },
