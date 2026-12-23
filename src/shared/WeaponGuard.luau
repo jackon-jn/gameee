@@ -251,46 +251,6 @@ function WeaponGuard.turn(
 	return if free then free * was else soft
 end
 
--- A blade dragged by one hand at `grip`: it trails toward `way` (level) with its edge down until its lowest point rests on
--- the floor. Gives the hold and that point. Everything in Torso space.
-local STEEP, RISE = math.rad(32), math.rad(-25)
-function WeaponGuard.trail(
-	grip: Vector3,
-	way: Vector3,
-	points: { number },
-	floor: Floor,
-	roll: number
-): (CFrame, Vector3)
-	local n = floor.normal
-	local ahead = (way - n * way:Dot(n)).Unit
-	local function at(angle: number): (CFrame, number, Vector3)
-		local up = ahead * math.cos(angle) - n * math.sin(angle)
-		local right = ahead * math.sin(angle) + n * math.cos(angle)
-		local cf = CFrame.fromMatrix(grip, right, up) * CFrame.Angles(0, roll, 0)
-		local low, where = math.huge, grip
-		for i = 1, #points, 2 do
-			local p = cf * Vector3.new(points[i], points[i + 1], 0)
-			local h = n:Dot(p) - floor.at
-			if h < low then
-				low, where = h, p
-			end
-		end
-		return cf, low, where
-	end
-	local high, low = RISE, STEEP
-	for _ = 1, 10 do
-		local mid = (high + low) / 2
-		local _, h = at(mid)
-		if h > 0.03 then
-			high = mid
-		else
-			low = mid
-		end
-	end
-	local cf, _, where = at(high)
-	return cf, where
-end
-
 -- How far a two-handed weapon slides forward so the end behind the hand stays out of the body.
 local BUTT_LEFT = 0.25 -- at least this much stays behind the last hand
 function WeaponGuard.slide(id: string, set: WeaponAnims.Set, hand: Vector3, blade: Vector3): number

@@ -227,20 +227,4 @@ function Weapons.inBox(attacker: Model, frame: CFrame, size: Vector3, players: b
 	return found
 end
 
--- Every target with a part within `radius` of `center`.
-function Weapons.inRadius(attacker: Model, center: Vector3, radius: number, players: boolean): { Model }
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { attacker }
-	local found, seen = {}, {}
-	for _, part in workspace:GetPartBoundsInRadius(center, radius, params) do
-		local model = targetOf(part, players)
-		if model and not seen[model] then
-			seen[model] = true
-			table.insert(found, model)
-		end
-	end
-	return found
-end
-
 return Weapons

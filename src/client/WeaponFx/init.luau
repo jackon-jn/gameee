@@ -1,8 +1,7 @@
 --!strict
--- The look of the recipe-tree weapons (Shared.WeaponStyles): slashes, stabs and hits made of painted light (Sheets) with
--- a few sparks, wisps and flames. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
--- Every slash wears its weapon's myth (Skins): a wing streams off the blade, a serpent chases it. It grows with each blow
--- of the combo, and the last blow lets it loose (Powers.finisher).
+-- The look of the weapons of Shared.WeaponStyles: slashes, stabs and hits made of painted light (Sheets) with a few
+-- sparks and wisps. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
+-- The soul light of the sword (its drawing, its fill, its huge fifth blow) is in Souls.
 -- Cosmetic and local: Systems/Combat calls prepare when a styled weapon is in hand, swing at each attack, hit at each hit.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,21 +11,15 @@ local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
-local Beasts = require(script.Beasts)
 local Blocks = require(script.Blocks)
-local Powers = require(script.Powers)
-local Skins = require(script.Skins)
-local Spirits = require(script.Spirits)
+local Souls = require(script.Souls)
 local Strokes = require(script.Strokes)
 
 local WeaponFx = {}
 
 local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strokes.amount
 local EMBER, WISP, CORE = Strokes.EMBER, Strokes.WISP, Strokes.CORE
-function WeaponFx.prepare(id: string)
-	Strokes.prepare(id)
-	Spirits.prepare(id)
-end
+WeaponFx.prepare = Strokes.prepare
 WeaponFx.block = Blocks
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
@@ -59,8 +52,7 @@ local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
 	return list
 end
 
--- `share` (0..1) is how far the combo has come: the myth grows with it.
-local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number, share: number)
+local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
 	local radius = path.radius * REACH[band] * (if heavy then 1.12 else 1)
@@ -101,16 +93,6 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 		return out
 	end
 	arc(id, "body", frame, base)
-	Strokes.skin(id, frame, {
-		radius = radius * (1 + 0.14 * share),
-		sweep = sweep,
-		head = head * 1.15,
-		life = life * 1.3,
-		wide = 0.7 + 0.3 * share,
-		strength = 0.55 + 0.45 * share,
-		fly = fly,
-		grow = 0.12,
-	})
 	if band >= 2 then -- thin threads of light outside it
 		arc(
 			id,
@@ -170,15 +152,7 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 	Kit.flash(middle, style.glow, 7 + band)
 end
 
-local function drawStab(
-	root: BasePart,
-	id: string,
-	path: SlashPath.Path,
-	heavy: boolean,
-	scale: number,
-	share: number,
-	many: boolean
-)
+local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
 	local style = WeaponStyles.DATA[id]
 	local band = WeaponStyles.band(style.tier)
 	local frame = root.CFrame * path.frame
@@ -187,15 +161,6 @@ local function drawStab(
 	local length = path.radius * (1.35 + band * 0.25) * (if heavy then 1.25 else 1)
 	local life = LIFE[band] * 0.85
 	stab(id, frame.Position, dir, length, 1.7 + band * 0.5, head, life, 0)
-	local beast = Beasts.OF[id]
-	if beast and beast.beast == "bird" then
-		if heavy or not many then -- the thrust is the bird itself; a flurry stays its talons
-			Powers.dart(id, frame.Position + dir, dir, length, 4 + band * 1.6 * share, life * 1.3)
-		end
-	elseif Skins.OF[id] then
-		local thick = (2 + band * 0.7) * (0.7 + 0.3 * share) * (if heavy then 1.3 else 1)
-		Strokes.lance(id, frame.Position, dir, length * 1.1, thick, head * 1.4, life * 1.3, 0.55 + 0.45 * share)
-	end
 	for i = 1, band do -- thin strokes beside it
 		local around = CFrame.Angles(0, 0, i * 2.4 + math.random())
 			* CFrame.new(0.35 + band * 0.18, 0, -length * 0.12 * i)
@@ -240,83 +205,14 @@ local function drawStab(
 	Kit.flash(tip, style.glow, 6 + band * 3)
 end
 
--- The bow lets go: light breaks open round the arrow and streaks along it.
-local function drawShot(root: BasePart, id: string, heavy: boolean, scale: number)
-	local style = WeaponStyles.DATA[id]
-	local band = WeaponStyles.band(style.tier)
-	local dir = root.CFrame.LookVector
-	local at = root.Position + dir * 2.4 + Vector3.new(0, 0.9, 0)
-	local size = if heavy then 1.5 else 1
-	stab(id, at - dir, dir, 7 * size, (0.8 + band * 0.25) * size, 0.08, 0.3, 0)
-	burst(id, at + dir, CFrame.lookAt(at + dir, at + dir * 2), (1.2 + band * 0.4) * size, 0.34, 0)
-	local muzzle = CFrame.fromMatrix(at + dir * 1.2, root.CFrame.RightVector, Vector3.yAxis)
-	Strokes.skin(id, function() -- the shot goes through its own myth: a sun, a wheel of runes, a crown of leaves
-		return muzzle
-	end, {
-		radius = (1.7 + band * 0.4) * size,
-		sweep = rad(345),
-		head = 0.1,
-		life = 0.5,
-		grow = 0.35,
-		run = 0.12,
-		lean = 0.2,
-	})
-	if heavy and Beasts.OF[id] then -- a sun crow flies in the great arrow
-		Powers.dart(id, at, dir, 34, 9, 0.7)
-	end
-	for i = 1, if heavy then band else 1 do
-		local ring = CFrame.lookAt(at + dir * i * 1.8, at + dir * 40)
-		arc(id, "strands", function()
-			return ring
-		end, {
-			radius = (1 + i * 0.35) * size,
-			sweep = rad(330),
-			width = 0.4,
-			head = 0.12,
-			life = 0.36,
-			delay = 0.03 * i,
-			grow = 0.5,
-			tilt = CFrame.Angles(0, 0, i * 2),
-		})
-	end
-	Kit.shoot(
-		EMBER,
-		CFrame.lookAt(at, at + dir) * CFrame.Angles(rad(-90), 0, 0),
-		style.glow,
-		amount(3 * band, scale),
-		14,
-		34
-	)
-	Kit.flash(at, style.glow, 6 + band * 2)
-end
-
--- One attack: draws each of its slashes, stabs or shots when that hand's blade starts to move. `clip` is nil for bare
--- hands (`step` picks the fist, 0 = the lunge).
-function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, clip: WeaponAnims.Clip?, scale: number)
+-- One attack: draws each of its slashes or stabs when the blade starts to move. `whole`: the blade is full of souls, so
+-- its last blow is the huge one.
+function WeaponFx.swing(char: Model, id: string, heavy: boolean, clip: WeaponAnims.Clip, scale: number, whole: boolean)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
 	end
-	if clip and clip.shape == "shot" then
-		for _, stroke in SlashPath.strokes(clip) do
-			task.delay(stroke.from, function()
-				if char.Parent then
-					cut[char] = { dir = root.CFrame.LookVector, normal = root.CFrame.RightVector }
-					drawShot(root, id, heavy, scale)
-				end
-			end)
-		end
-		return
-	end
-	local share = if heavy then 1 else math.clamp(step / #WeaponStyles.DATA[id].moves, 0, 0.8)
-	local list: { SlashPath.Path } = {}
-	if clip then
-		list = pathsOf(id, clip)
-	else
-		local side = if step == 1 then -0.7 else 0.7
-		local start = if step == 0 then 0.36 else 0.08
-		list[1] = SlashPath.thrust(Vector3.new(side, 0.6, -1), Vector3.new(side * 0.2, 0.6, -4.2), start, start + 0.1)
-	end
+	local list = pathsOf(id, clip)
 	for i, swing in list do
 		task.delay(math.max(swing.from - 0.02, 0), function()
 			if not char.Parent then
@@ -329,12 +225,12 @@ function WeaponFx.swing(char: Model, id: string, step: number, heavy: boolean, c
 			}
 			local last = heavy and i == #list
 			if swing.thrust then
-				drawStab(root, id, swing, last, scale, share, #list > 2)
+				drawStab(root, id, swing, last, scale)
 			else
-				drawArc(root, id, swing, last, scale, share)
+				drawArc(root, id, swing, last, scale)
 			end
-			if last then
-				Powers.finisher(char, root, id, swing, scale)
+			if last and whole then
+				task.delay(swing.to - swing.from, Souls.whole, char, root, id, scale)
 			end
 		end)
 	end
@@ -402,8 +298,6 @@ function WeaponFx.hit(attacker: Model, id: string, at: Vector3, heavy: boolean, 
 	Kit.flash(at, style.glow, 7 + loud)
 end
 
-WeaponFx.power = Powers.power
-WeaponFx.reveal = Powers.reveal
-WeaponFx.draw = Powers.draw
+WeaponFx.souls = Souls
 
 return WeaponFx

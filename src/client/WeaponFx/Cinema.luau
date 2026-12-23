@@ -1,10 +1,8 @@
 --!strict
 -- The camera work of an anime finishing blow, for the one who strikes only: speed lines at the edges and a kick of the
--- lens. `hush` (the world loses its colour) and `impact` (a black and white frame) are not for weapons: the picture
--- stays clear in a weapon fight. They wait for the abilities.
+-- lens. No filter over the picture: it stays clear in a weapon fight.
 -- Nothing here plays with reduced motion on.
 local GuiService = game:GetService("GuiService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -18,75 +16,6 @@ local LINES = 34
 
 local function mine(char: Model): boolean
 	return char == player.Character and not GuiService.ReducedMotionEnabled
-end
-
-local function grade(name: string): ColorCorrectionEffect
-	local effect = Instance.new("ColorCorrectionEffect")
-	effect.Name = name
-	effect.Parent = Lighting
-	return effect
-end
-
--- The whole screen glows for a blink, softer than a white-out.
-function Cinema.flash(char: Model, color: Color3, strength: number)
-	if not mine(char) then
-		return
-	end
-	local effect = grade("WeaponFlash")
-	effect.Brightness = 0.22 * strength
-	effect.Contrast = 0.3 * strength
-	effect.TintColor = Color3.new(1, 1, 1):Lerp(color, 0.35)
-	local fade = TweenService:Create(
-		effect,
-		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Brightness = 0, Contrast = 0, TintColor = Color3.new(1, 1, 1) }
-	)
-	fade.Completed:Once(function()
-		effect:Destroy()
-	end)
-	fade:Play()
-end
-
--- The world goes quiet and grey for `seconds`, so only the light of the cuts is left.
-function Cinema.hush(char: Model, seconds: number)
-	if not mine(char) then
-		return
-	end
-	local effect = grade("WeaponHush")
-	TweenService:Create(
-		effect,
-		TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Saturation = -0.75, Brightness = -0.14, Contrast = 0.22, TintColor = Color3.fromRGB(214, 220, 255) }
-	):Play()
-	task.delay(seconds, effect.Destroy, effect)
-end
-
--- One frame of ink: hard black and white, then the colour comes back.
-function Cinema.impact(char: Model)
-	if not mine(char) then
-		return
-	end
-	for _, name in { "WeaponHush", "WeaponImpact" } do
-		local old = Lighting:FindFirstChild(name) -- two grey filters add up past grey and turn the colours inside out
-		if old then
-			old:Destroy()
-		end
-	end
-	local effect = grade("WeaponImpact")
-	effect.Saturation = -1
-	effect.Contrast = 1
-	effect.Brightness = -0.05
-	task.delay(0.07, function()
-		local fade = TweenService:Create(
-			effect,
-			TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Saturation = 0, Contrast = 0, Brightness = 0 }
-		)
-		fade.Completed:Once(function()
-			effect:Destroy()
-		end)
-		fade:Play()
-	end)
 end
 
 -- Thin strokes rushing in from the edges of the screen; the middle stays clear.

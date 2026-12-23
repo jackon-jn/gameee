@@ -1,5 +1,5 @@
 --!strict
--- The drawn weapon models. Each `<id>` module here holds packed triangles (made by art/samjogo/build.py); this turns
+-- The drawn weapon models. Each `<id>` module here holds packed triangles (made by art/soulsword/export.py); this turns
 -- them into MeshParts on this client, so nothing is uploaded. Where the experience does not allow the mesh API,
 -- `load` returns nil and the caller keeps whatever model the Tool came with.
 -- Model space: grip at the origin, blade along +Y, front +Z, studs.
@@ -18,8 +18,6 @@ local built: { [string]: Template } = {}
 local building: { [string]: boolean } = {}
 local blocked = false
 local unfinished: { EditableMesh } = {} -- made for a weapon that is not complete yet; freed if it fails
--- Set by Spirits: lets go of a spirit nobody uses now, true if there was one.
-WeaponModels.spare = nil :: (() -> boolean)?
 
 local function read(id: string): (Vector3?, Vector3?, string?)
 	local module = script:FindFirstChild(id)
@@ -32,12 +30,6 @@ local function read(id: string): (Vector3?, Vector3?, string?)
 		table.insert(data, (require :: any)(script:WaitForChild(`{id}_{index}`)).data)
 	end
 	return head.low, head.size, table.concat(data)
-end
-
--- Studs from the middle of the model to its front face, crossguard and gems included.
-function WeaponModels.half(id: string): number?
-	local module = script:FindFirstChild(id)
-	return if module and module:IsA("ModuleScript") then (require :: any)(module).size.Z / 2 else nil
 end
 
 local function shape(bytes: buffer, low: Vector3, size: Vector3): (MeshPart, EditableMesh)
@@ -129,11 +121,11 @@ local function make(id: string): Template?
 	for kind, text in string.gmatch(data, "(%a+):([^;]+)") do
 		local part, mesh = shape(EncodingService:Base64Decode(buffer.fromstring(text :: string)), low, size)
 		part.Name = kind
-		part.Material = if kind == "glow" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Material = if kind == "metal" then Enum.Material.SmoothPlastic else Enum.Material.Neon
 		part.Reflectance = if kind == "metal" then 0.12 else 0
 		part.Color = Color3.new(1, 1, 1)
 		part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
-		part.CastShadow = kind == "body"
+		part.CastShadow = kind == "metal"
 		table.insert(template.pieces, part)
 		table.insert(template.meshes, mesh)
 	end
@@ -169,7 +161,7 @@ function WeaponModels.load(id: string): boolean
 	building[id] = true
 	trim(id, MAX_KEPT - 1)
 	local ok, result = attempt(id)
-	while not ok and (trim(id, 0) or (WeaponModels.spare and WeaponModels.spare())) do
+	while not ok and trim(id, 0) do
 		task.wait() -- out of mesh memory: made room, try again
 		ok, result = attempt(id)
 	end
