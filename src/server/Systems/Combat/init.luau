@@ -13,13 +13,16 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local PartBreaks = require(script.Parent.PartBreaks)
 
 local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
 local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
+local BOLT = Vector3.one * 8 -- studs round a target's middle where a page can hurt a limb
 local ORB_STEP_MAX = 0.1 -- seconds; a long frame moves the orb in pieces
 
 local Combat = {}
@@ -94,13 +97,23 @@ local function announce(character: Model, weapon: string, step: number)
 	character:SetAttribute("Attack", `{weapon}|{step}|{seq}`)
 end
 
--- Damages one target and tells everyone; `push` (studs/s, along `away`) throws it back.
+-- The target's parts inside the box a blow filled: the nearest of its limbs there wears down (PartBreaks).
+local function reached(target: Model, frame: CFrame, size: Vector3): { BasePart }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { target }
+	return workspace:GetPartBoundsInBox(frame, size, params)
+end
+
+-- Damages one target and tells everyone; `parts` are the ones the blow reached, `push` (studs/s, along `away`) throws
+-- it back.
 local function strike(
 	character: Model,
 	target: Model,
 	damage: number,
 	weapon: string,
 	step: number,
+	parts: { BasePart },
 	away: Vector3?,
 	push: number?
 )
@@ -108,7 +121,12 @@ local function strike(
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	damage *= Limbs.weaponMultiplier(character) -- a broken right arm hits softer
 	humanoid:TakeDamage(damage)
+	local mine = rootOf(character)
+	if mine then
+		PartBreaks.hit(target, parts, damage, mine.Position)
+	end
 	local root = rootOf(target)
 	if root and away and push and push > 0 and not root.Anchored then
 		local flat = Vector3.new(away.X, 0, away.Z)
@@ -148,6 +166,7 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 						data.damage[step],
 						weapon,
 						step,
+						reached(target, CFrame.new(target:GetPivot().Position), BOLT),
 						root.CFrame.LookVector,
 						if finisher then data.push else nil
 					)
@@ -157,13 +176,15 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 		return
 	end
 	local size, z = Weapons.box(data, step)
-	for _, target in hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size) do
+	local frame = root.CFrame * CFrame.new(0, 0, -z)
+	for _, target in hitBox(character, frame, size) do
 		strike(
 			character,
 			target,
 			data.damage[step],
 			weapon,
 			step,
+			reached(target, frame, size),
 			root.CFrame.LookVector,
 			if finisher then data.push else nil
 		)
@@ -211,8 +232,9 @@ function SKILLS.dash(key, character, data, weapon, aim)
 		later(skill.active, key, character, function()
 			local length = (skill.distance or 10) + 3
 			local frame = CFrame.lookAt(start, start + dir) * CFrame.new(0, 0, -length / 2 + 1.5)
-			for _, target in hitBox(character, frame, Vector3.new(skill.width or 5, 6, length)) do
-				strike(character, target, skill.damage, weapon, 0, dir, 25)
+			local size = Vector3.new(skill.width or 5, 6, length)
+			for _, target in hitBox(character, frame, size) do
+				strike(character, target, skill.damage, weapon, 0, reached(target, frame, size), dir, 25)
 			end
 		end)
 	end)
@@ -244,7 +266,8 @@ function SKILLS.orb(key, character, data, weapon, aim)
 			end
 			Net.fireAll("Combat.Cast", character, "OrbEnd", at, Vector3.zero)
 			for _, target in Weapons.inRadius(character, at, radius, HIT_PLAYERS) do
-				strike(character, target, skill.damage, weapon, 0, target:GetPivot().Position - at, 30)
+				local parts = reached(target, CFrame.new(at), Vector3.one * radius * 2)
+				strike(character, target, skill.damage, weapon, 0, parts, target:GetPivot().Position - at, 30)
 			end
 		end)
 	end)
@@ -264,7 +287,8 @@ function SKILLS.pages(key, character, data, weapon, aim)
 			if target then
 				task.delay((to - from).Magnitude / speed, function()
 					if target.Parent then
-						strike(character, target, skill.damage, weapon, 0, flat(aim), nil)
+						local parts = reached(target, CFrame.new(target:GetPivot().Position), BOLT)
+						strike(character, target, skill.damage, weapon, 0, parts, flat(aim), nil)
 					end
 				end)
 			end
@@ -279,8 +303,10 @@ function SKILLS.slam(key, character, data, weapon, aim)
 	later(skill.windup, key, character, function()
 		local center = root.Position + flat(aim) * 4 + Vector3.new(0, -2.5, 0)
 		Net.fireAll("Combat.Cast", character, "Slam", center, Vector3.zero)
-		for _, target in Weapons.inRadius(character, center, skill.radius or 10, HIT_PLAYERS) do
-			strike(character, target, skill.damage, weapon, 0, target:GetPivot().Position - center, 40)
+		local radius = skill.radius or 10
+		for _, target in Weapons.inRadius(character, center, radius, HIT_PLAYERS) do
+			local parts = reached(target, CFrame.new(center), Vector3.one * radius * 2)
+			strike(character, target, skill.damage, weapon, 0, parts, target:GetPivot().Position - center, 40)
 		end
 	end)
 end
@@ -291,8 +317,10 @@ function SKILLS.lunge(key, character, data, weapon, _aim)
 	local root = rootOf(character) :: BasePart
 	local size, z = Weapons.box(data, 1)
 	later(skill.windup, key, character, function()
-		for _, target in hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size) do
-			strike(character, target, skill.damage, weapon, 0, root.CFrame.LookVector, skill.push)
+		local frame = root.CFrame * CFrame.new(0, 0, -z)
+		for _, target in hitBox(character, frame, size) do
+			local parts = reached(target, frame, size)
+			strike(character, target, skill.damage, weapon, 0, parts, root.CFrame.LookVector, skill.push)
 		end
 	end)
 end
