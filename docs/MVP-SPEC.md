@@ -8,7 +8,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 
 | Tag | On | Attributes | Read by |
 |---|---|---|---|
-| `IntroCamera` | invisible anchored Part, its CFrame is a camera pose | `Step` (1, 2, 3) | Intro (client) |
+| `IntroCamera` | invisible anchored Part, its CFrame is a camera pose | `Step` (1, 2, 3) | nothing since the tome menu (2026-12-22); the parts stay in the map |
 | `ForgeAnvil` | BasePart, top of the anvil | `Forger` string (server writes) | Forge |
 | `ForgeAltar` | BasePart near the anvil | none | Forge |
 | `MarketStall` | BasePart at the stall counter | `StallId` string, a key of `Market.STALLS` | Market (client) |
@@ -32,11 +32,12 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Bouncy` | BasePart, an awning or mushroom | `Power` number (studs/s up, default 90) | Playground (client) |
 | `Zipline` | BasePart, the start | `EndAt` Vector3 (world position of the end) | Playground (client) |
 | `Updraft` | BasePart volume (not collidable), a wind column | `Power` number (studs/s up, default 60) | Playground (client) |
-| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 17 to 18) | Secrets (server, client) |
+| `SwingVine` | invisible anchored Part `Anchor` (no collide, query or touch) at the top of a swing vine, inside a Model `Vine_<VineId>` (`ModelStreamingMode = Atomic`) that also holds the visual Model `Rope` (PrimaryPart `RopePivot` at the anchor); the anchor's LookVector is level and is the swing direction | `VineId` string (unique), `Length` number (studs from the anchor to the hands, 8 to 60, default 24); the server writes the character attribute `OnVine` (a `VineId`) | Playground (server, client) |
+| `HiddenRune` | BasePart, a rune stone | `Index` 1 to 7; `GoldenHour` bool (readable only from ClockTime 16.2 to 18) | Secrets (server, client) |
 | `SeaChest` | Model, a sea chest on a Southern Sea island, with a ProximityPrompt "Open" | `ChestId` (a `SeaLayout.CHESTS` id) | SeaTreasure (server pays once, client shows it open) |
 | `RuneDoor` | BasePart blocking the secret overlook | none | Secrets (client) |
 | `Waystone` | BasePart, the stone (its Model is `ModelStreamingMode = Persistent` so the beacon shows from afar) | `WaystoneId` string (unique), `Label` string, `Hub` bool (always unlocked), `Landing` Vector3 (optional; default 8 studs in front of the stone) | Waystones (server, client) |
-| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis); also the attribute `Hover = true` for world QA | HubFx (client) |
+| `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis), `HoverRange` (studs from the camera inside which it moves, 220 unless set); also the attribute `Hover = true` for world QA | HubFx (client) |
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
@@ -45,7 +46,10 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `EcoCreature` | Model the Ecosystem server makes, with a hidden anchored `Root` | `EcoSpecies`, `EcoState`, `EcoFrom`, `EcoTo`, `EcoT0`, `EcoSpeed`, `EcoYaw` (drakes: `EcoCenter`, `EcoRadius`, `EcoOmega`, `EcoPhase`, `EcoAlt`; skirmish knights: `EcoFaction`), server writes all | Ecosystem (client) |
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
+| `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
+| `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
+| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -53,12 +57,12 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 
 Numbers live in `src/shared/WorldClock.luau`.
 
-- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, linear), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
+- **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, slowest from 16.2 to 16.8), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
 - **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
-- A new server starts at morning: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (7.5) at start.
+- A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time. Clients cannot set server attributes.
 - Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, day breaks, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
@@ -102,38 +106,59 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 - Element props (`ElementSource`): brazier Pyro, water trough Hydro, lightning rod Electro. Their effect on fighters is Combat's job after the port; until then they are visual, and rods are struck during Storm.
 - Gate: until omivie's Combat is ported, players have no attack, so only the counter dummy and the visuals work in normal play.
 
-## Title screen and first bloodline roll (2026-12-17)
+## Tome menu (2026-12-22)
 
-The owner's answers (2026-12-17): a new title screen comes before the opening; the first roll there is free and happens
-once; later rerolls cost a fixed 300 gold and happen only at the Bloodline Shrine; the old 10-minute cooldown is gone.
+The owner's brief (2026-12-22, issue #88): the way into the game is a leather-bound tome with the bloodline roll inside
+it. It replaces the title screen and the falling-camera cinematic of 2026-12-17. Client `Intro`; plays on every join.
+Look (owner, 2026-12-23): layout and motion follow the owner's reference clip, with our own title, emblem and art. The
+art is painted by `tools/book/paint_tome.py`; its asset ids, sprite rects and colours are in `TomeArt`.
 
-- Client `Intro/Title.luau`, shown on every join before the cinematic. The camera sits at `IntroCamera` Step 3 (the
-  view over the town) and sways 6 degrees back and forth. Every other ScreenGui of the game and the tool hotbar
-  (it covers Begin on phones) are hidden until Begin and then restored. The character is held still; dash, the
-  Memory Book (T) and the map (M) wait for `IntroDone`, as they do during the cinematic. Left column: the logo "AEVRATHOS" and "The Unwritten Era", a bloodline card (name in the
-  bloodline's colour, its lore), a note line, then the buttons "Roll your bloodline" and "Begin" (48 px tall).
-- It waits for the player attribute `Bloodline`: the server sets `""` once the save is loaded and the player has
-  none, or the id. With none, only Roll is live and Begin stays disabled until the roll lands. With one, the card
-  shows it, the note says "Reroll at the Bloodline Shrine for 300 gold", and Begin is live.
-- Roll sends `Bloodline.Roll` (no arguments). The card flicks through the six names for at least 1.2 s until the
-  attribute changes, then lands on the result with the `Reveal` sound. No answer in 6 s: Roll and Begin both come back.
-- If the attribute has not arrived after 15 s, Begin is enabled anyway with a note that the Bloodline Shrine is in
-  town (it still gives a free first roll), so the screen never traps a player.
-- The reveal card of the client `Bloodline` system shows only after `IntroDone`, so the title result is not shown
-  twice. StoryQuest step 1 completes on the title roll as before (its first-roll hook); its
-  chapter banner waits for `IntroDone` so it is not played under the title.
-- Server `Bloodline.Roll`: `check` refuses any argument, 2 calls a second. It rolls only when the save is loaded and
-  the player has no bloodline yet, so it can only ever be the free first roll; it needs no character.
-- Shrine prompt "Reroll bloodline" / "300 gold", hold 1.5 s (holding is the confirm). Checks: save loaded, live
-  character, within 24 studs, 1 s use gap. A player with no bloodline rolls free there. Otherwise
-  `Inventory.spendGold(player, Bloodlines.REROLL_COST)` runs first; if the player is short, `Bloodline.Refused(cost)`
-  and nothing changes. A reroll never lands on the current bloodline.
-- Abuse: firing `Bloodline.Roll` again does nothing (they have one); rejoining keeps the saved one; gold is taken
-  and the bloodline rolled in one server step with no yield between, so one payment buys exactly one roll.
+Flow:
+- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a plank desk, with dust, in a set built on the
+  client, with its own camera. Hover
+  tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
+- **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
+  Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
+  finished art.
+- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
+  over a grid of tiles, with Begin Journey and Back below (on phones under the portrait); right a live `ViewportFrame` portrait in a torn frame showing
+  look and bloodline.
+- **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
+  leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
+  fade. Continue does the same: its ink plate first fades to the live portrait. Then the
+  camera and controls return on the spawn pad:
+  within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
+  hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
+  walk 500 studs.
 
-## Intro (client)
+Rules:
+- The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
+  screen under 520 px high uses the compact layout, a taller one scales the full layout.
+- While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
+  the study. Everything the menu made is destroyed on the way in, even if the menu errors.
+- The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
+  brings Continue and the saved look back into the open menu; if the player is already in the world, only the parts of
+  the look they picked are saved over it, and `Funnel.IntroDone` waits until they have a bloodline.
+- `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette or zoom; fades only.
+- New Journey on an existing save warns, then opens the Hero spread. It changes looks and bloodline only: gold, items and
+  story stay. A full reset is not built.
+- Begin Journey needs a bloodline once the save is loaded; without one it leads to the roll.
 
-On every join, after the title screen (it plays every time; there is no "seen it" flag): about 8 s (fall 2.2 s, town line 2.4 s, anvil line 2.2 s, each line held 0.5 s). The Skip button is 112 by 44, a thumb-sized target. The camera falls from `IntroCamera` Step 1 into the Narrator's Book on the central altar at Step 2, a white page flash, then Step 3 looks over the town from above the Spawn Terrace; one Narrator line types out; the last shot looks at the anvil in the west Forge quarter. Afterwards a hint "Find the Forge to the west, then take the north-east gate" stays until the first forge starts or the player walks 500 studs from the first spawn. A Skip button ends it at once. Control returns to the player on a spawn pad: within 120 studs of the `Hub` Waystone the camera looks at a point 6 studs above it (the arches and the Book above the dais in frame), with the zoom pinned to 10 for 0.2 s (a longer zoom at that pitch would put the Custom camera under the plaza); elsewhere it keeps the character's facing.
+Appearance (server `Appearance`, saved key `Appearance` = `{ skin, face, hair, outfit }`): the choices are ids in
+`src/shared/Looks.luau`; `src/shared/Dress.luau` puts them on the real character and the portrait alike. The menu sends
+`Appearance.Set(skin, face, hair, outfit)` once, at Begin Journey (2 a second); the server refuses any id not in `Looks`.
+Player attributes `Look_skin`, `Look_face`, `Look_hair`, `Look_outfit`.
+Every player is the same character (owner, 2026-12-22): the game's own R6 rig `StarterPlayer.StarterCharacter`, starting
+from `Looks.DEFAULT`, in the portrait and in the world. A player's Roblox avatar is never shown
+(`StarterPlayer.LoadCharacterAppearance` is false).
+
+Bloodline tab: name, rarity, passive, stats, free rolls left, price, and the real odds of the next roll. A reroll asks
+first, and "Yes" ignores taps for 0.7 s because it sits where Roll was. The names spin, then the server's result lands
+with a border in the rarity's colour, sound and sparks; a tap skips the spin. Server rules: `docs/spec/SYSTEMS.md`
+"Bloodline".
+
+Abuse: the client sends no price, chance or result. A roll names the bloodline the player was looking at, so a repeated or
+late request is dropped. The charge, roll and save change happen in one server step with no yield.
 
 ## Shared moments (2026-12-13)
 
@@ -204,13 +229,22 @@ The four map ideas the owner chose. All session-only. A player's blessing for th
 - `Bouncy`: when the local character touches one, the client sets its vertical velocity to `Power` (0.4 s cooldown, a small squash of the part locally, `Sounds` "Boing").
 - `Zipline`: client ProximityPrompt "Ride" (distance 8); the local character travels from the part to `EndAt` along a slight sag at 60 studs/s and is released at the end with its forward speed; Jump drops off early. The character is client-owned, so no server step.
 - `Updraft`: while the local character's root is inside the part's box, the client keeps its vertical speed at least `Power`, so it rides to the top and pops out; wind streaks rise through the box. Used for the gorge (fallers ride back to the rim), the wind column to the watchtower top and the sea-wind columns up the coast cliffs.
+- Vines (2026-12-22, #77, the owner's answers from a swinging-vine tutorial reference: both a swing vine and a climb vine, no stamina, in the Sylvana forest, across gorges and rivers and up to cliff secrets, and letting go gives a fresh double jump and glide). Numbers and the pendulum maths live in `src/shared/VineConfig.luau` (pure, checked by `VineConfig.spec`); the sites are built from the terrain by `tools/world/MapBuilder/WorldVines.luau` into `Workspace.Map.OpenWorld.Vines` (run after `WorldTerrain`; not yet in `WorldAll`), and the two secret spots are `WorldLayout.VINE_SPOTS`. Props are Kenney CC0 meshes from `ServerStorage.KenneyKit` (`docs/CREDITS.md`) where uploaded, part-built stand-ins until then.
+  - Swing vine, catch (client): no prompt and no key. While the local character is in the air (Freefall or Jumping, so a glide counts) and its root comes within `CATCH_RADIUS` 3.5 studs of the lower `CATCH_SPAN` 60% of a resting vine (down to the root's hanging height), it grabs that vine. Only vines within 60 studs are tested, and only while airborne; the near list is refreshed every 0.25 s. No catch while `PlatformStand` (zipline, surf board), with the Player attribute `Surfing` set, with the character attribute `Ragdolled`, or within `REGRAB_COOLDOWN` 0.6 s of letting go of that vine (0.1 s for any vine, so a release can reach the next vine). The catch keeps momentum: the swing angle and its speed start from the root's offset from the anchor and the part of its velocity along the swing, and the root eases onto the swing over `CATCH_BLEND` 0.15 s. `Sounds` "Whoosh" plays.
+  - Swing (client, kinematic like the zipline): `PlatformStand`; the root hangs `Length + HANG` (3) studs from the anchor in the vertical plane of the anchor's LookVector, at angle θ from straight down: θ'' = -(g / L) sin θ - `DAMPING` (0.15) θ' + `PUMP` (2.4) |m| sign θ', where g is `workspace.Gravity`, L = `Length + HANG` and m = `Humanoid.MoveDirection` · LookVector: any input along the swing pumps the way the swing already moves, so a held W (or S, for a player crossing back facing the other way) swings higher on both sides, on keyboard, the stick and the touch thumbstick alike; from rest (|θ'| ≤ 0.05) it pushes the way the input points. A steady push `PUMP` m was tried first: holding W only tilted the swing forward (playtest: 4 to 27 studs past the anchor, never back under it). The pump stops once the swing has the energy to reach `MAX_ANGLE` 75 degrees (θ'²/2 + (g / L)(1 - cos θ) at or above (g / L)(1 - cos 75°)), so a pumped swing slows to a turn at the top; a swing past it (a fast catch) stops at 75 degrees and falls back. Without that cap a held pump met the stop at up to 87 studs/s and turned back in one frame (playtest 2026-12-22; the spec fails on it). The swing places the root itself, so nothing solid would stop it: each step a sphere of `BODY_RADIUS` 2 studs is cast from the last position to the new one against everything collidable but the swinger's character; on a hit the step is undone and the swing turns back at `BOUNCE` 0.3 of its speed, so a swinger pushes off a wall, a trunk or the rim instead of passing through (in the playtest Mistfall1's back swing went through the hub tower). The root faces the way it was moving along the swing when it caught. Integrated each Heartbeat in steps of at most 1/120 s, so the arc is the same at any frame rate. No stamina.
+  - Let go: a fresh Jump press (Space, ButtonA, the touch jump; a jump held from before the catch does not count). Velocity = the swing velocity x `RELEASE_MULT` 1.1 plus `RELEASE_UP` 22 studs/s up; `Sounds` "Whoosh". The Humanoid's air control would cut a jumper to walking speed at once (seen in the playtest: 26 to 16 studs/s in 0.1 s), so the flat part of that velocity is held each Heartbeat until the character lands, swims or climbs, presses Jump afresh (Movement's double jump keeps it, a glide takes over), something pushes it faster (a dash), it catches another vine, or `CARRY_TIME` 1.5 s runs out. Movement resets its double jump, air dash and glide whenever the humanoid is not in Freefall or Jumping, so they are fresh after a vine, and the press that lets go is not a double jump (the humanoid is still PlatformStanding when Movement sees it). The swing also ends, keeping the current velocity, on death, respawn, the vine leaving the DataModel (streamed out), the Player attribute `Surfing` being set, or the root moving more than 20 studs from where the swing put it in one step (a waystone trip or a teleport).
+  - Look: the `Rope` model turns about its anchor (`RopePivot` = anchor CFrame x `CFrame.Angles(θ, 0, 0)`) to the hands of anyone swinging on it within `DRAW_RANGE` 300 studs; for the local swinger from its own θ, for another player from their root's offset (the character attribute `OnVine`, and only while that root is within `Length + HANG + 6` of the anchor). A resting vine within `SWAY_RANGE` 150 studs of the camera sways `SWAY_ANGLE` 3 degrees at 0.35 Hz, phased by its `VineId`. While anyone swings (R6), their shoulders' `Motor6D.Transform` raise both arms up the rope, set each `PreSimulation` after the Animator.
+  - Hint: the first time this session the local character is within 40 studs of a swing vine, a Banners toast: "Jump into a vine to swing / Jump again to let go".
+  - `Playground.Vine` (client to server): `(vine: Instance?)`, the `Anchor` just caught, or nil on letting go (Net rate limit 4 per second). The server accepts a vine only when it is a BasePart tagged `SwingVine` with a string `VineId`, the character is alive and its root is within `Length + HANG + 15` of the anchor. It sets or clears the character attribute `OnVine`; a new character starts without it. Cosmetic only: a cheater can only make a vine near them point at themselves on other screens. Movement stays client-side as for the zipline. No saved data.
+  - Climb vine: an invisible, collidable `TrussPart` (2 studs wide, 1 stud off a cliff face or trunk) with ivy on the face (no collide, query or touch), in a Model `ClimbVine_<id>`. Characters climb it with Roblox's own Humanoid climbing (keyboard, gamepad and touch alike), and step off at the top onto a ledge. No stamina, no code, no tag.
+  - Sites (`WorldVines`): Mistfall Ravine east of the World Tree road viaduct (1650, 1155), three swing vines 34 studs apart on the old rope line between the beams of two ruined bridge towers, which stand on the rims 12 studs to one side of the swing line so no swing or throw toward a rim meets a tower (the far one stood in Mistfall3's arc at 26 degrees when they were on the line), an `Updraft` (Power 60, 24 studs wide) from the lowest floor under it at the foot of the hub-side wall, 16 studs upstream, up to y 80, so a faller rides out onto the hub rim on foot (playtest: on the rim 2 s after leaving the floor; the first 16-stud column 25 studs from the rim needed a glide), and a climb vine from the water up the Sylvana wall to Mistfall Hollow, a ledge with a campfire under a rock overhang 30 studs downstream; the World Tree's west face between two buttress roots, a climb vine from the meadow (y 131) to the Seedkeeper's Ledge, a timber deck on the trunk at y 215, and two swing vines from a bough 45 studs above it that carry a player out over the meadow (no fall damage; glide down); the Mossrun channel near (-3365, -525), where the river runs 20 studs below its banks, two swing vines from a leaning dead tree. Mistfall Hollow and Seedkeeper's Ledge are zones in `WorldLayout.ZONES`, listed before the zones that hold them (the first match wins), so the first visit is a Memory Book entry with its Memory Shards and Chronicler line.
 - Splash: when the local character enters water falling faster than 60 studs/s, a splash burst and `Sounds` "Splash" at the point (visible to that player; good for clips).
 
 ### Secrets (server and client): the runes and the sundial
 
-- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 17 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
+- Each `HiddenRune` gets a server ProximityPrompt "Read the rune" (hold 0.5 s, distance 8). The server checks the character is alive and within 10 studs and, for a `GoldenHour` rune, that the clock (WorldClock.phaseAt) is between 16.2 and 18. It records the index per player (session) and sets Player attribute `RunesFound` (count). `Secrets.Rune` (server to that player): `(index: number, found: number, total: number)`; a refused GoldenHour read sends `Secrets.Hint`: `(text: string)` ("The rune is dark. It wakes in the evening light.").
 - At 7 of 7: Player attribute `RuneAura = true`.
-- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 17 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
+- Client: toasts ("Rune 3 of 7"), a GoldenHour rune glows only from 16.2 to 18, the `RuneDoor` parts stop colliding and fade for the local player once `RunesFound` reaches 7 (character collision is simulated on its own client), and every character whose player has `RuneAura` shows a faint gold rune particle aura to everyone.
 - A cheater who can teleport could read every rune: the reward is cosmetic and a view, so that is accepted.
 
 ## Waystones (2026-12-13): GTA-style fast travel
@@ -429,7 +463,7 @@ Gate (2026-12-20): every circuit point lies in `meadows` under the current seeds
 Owner: jackon-jn. Server `src/server/Systems/PlayerData` on ProfileStore (`src/server/Packages`, vendored).
 - Store `PlayerData_<PlaceId>`; Studio uses `PlayerData_Studio_<PlaceId>` (Rojo serves into the live place, so a playtest has its PlaceId). A test copy of the place has its own PlaceId, so it never touches live saves.
 - One top-level key per system, named after it (`Waystones`, `ZoneDiscovery`, `MemoryBook`, ...), registered with `PlayerData.register(key, default)` at require time and written only by that system. The exception is a migration step (below).
-- The key `PlayerData` holds `version`, the schema version (now 2). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
+- The key `PlayerData` holds `version`, the schema version (now 3; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
 - A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates.
 - Release: publish a schema change with "restart servers for updates", so no older server writes an old id back into a new save.
 
@@ -468,7 +502,8 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 - Client `Chronicler`: shows a prose line as ink bleeding in letter by letter at the lower third, and a Fable banner as a gold-edged parchment strip, with pen, page and bell sounds (`Sounds.IDS` `PenScratch`, `PageTurn`, `Bell`). Local triggers: `firstSteps` after the intro, `golemSeen` the first time the golem is within 160 studs.
 - Client `MemoryBook`: opens on **T** (and ButtonY); adds the chapter pages with progress, the shard count and the prophecy page.
 - Client `Objective`: one line under the minimap with the current chapter and its count; **G** (DPadUp, touch button) lays a short golden trail toward the nearest target of the current chapter.
-- Client `Minimap`: top-left brass frame, redrawn at 20 Hz, north up; hold **Z** (DPadRight; tap the map on touch) to grow it 2.5x. **B** (DPadDown, touch button) drops a local sky-beam beacon at the cursor or ahead of the player, also shown on the minimap and the world map. On the player's own island B stays the build toggle.
+- Client `Minimap`: top-left brass frame, redrawn at 20 Hz, north up; hold **Z** (DPadRight; tap the map on touch) to grow it 2.5x. **B** (DPadDown, touch button) drops a local sky-beam beacon at the cursor or ahead of the player, also shown on the minimap and the world map. On the player's own island B stays the build toggle. Waystones not yet attuned are dimmed, mini-boss lairs carry a check once beaten (Memory Book `mini:<id>`), and the stone `WayGuide` suggests is ringed.
+- Client `WayGuide`: within `OpenWorld.GUIDE.range` of an attuned stone, a few warm motes run along the ground toward the nearest waystone not yet attuned in an open region. Local only: no remotes, nothing saved. (`Shared.OpenWorld` also holds the tunables of the rest of the open-world pass, whose systems are not in this repo yet.)
 - Client `Controls`: a small key-hint line by `UserInputService.PreferredInput` (hidden on touch). The touch buttons live with the action they fire: Guide in `Objective` (`Theme.touchRowPosition(2)`), Beacon in `Minimap` (`Theme.touchRowPosition(3)`), each on its own full-screen ScreenGui like `MapButton`.
 - Cheats: there is nothing to send. A client can only change what it draws.
 
@@ -485,7 +520,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -498,7 +533,7 @@ On start, server `Frontier` sets `workspace` attributes `EraWeek` (= `Frontier.C
 
 ### Long golden afternoon (shared WorldClock)
 
-The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise: clock 6 to 15.5 in the first 240 s, 15.5 to 17.5 over the next 420 s, 17.5 to 18.5 in the last 120 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` becomes 16.0, so a new server opens in the golden afternoon. The night flag is unchanged.
+The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise (2026-12-22): clock 6 to 15.2 in the first 180 s, 15.2 to 16.2 over 60 s, 16.2 to 16.8 (golden hour) over 360 s, 16.8 to 18.5 in the last 180 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` is 16.2, so a new server opens in the golden afternoon. The night flag is unchanged.
 
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
@@ -528,10 +563,12 @@ Potions and food are used from the hotbar (keys 1 to 9).
 | `EmberElixir` | heal 60 over 15 s |
 | `StarlightPhial` | heal 100 instant, speed x1.15 for 30 s |
 | `HerbStew`, `RoastMeat`, `GrilledFish`, `HoneyBread` | heal 25 over 10 s |
+| `FisherBroth` | heal 40 over 10 s, speed x1.15 for 60 s |
+| `AnglerFeast` | heal 60 over 10 s, fishing luck x1.5 for 600 s (not saved: lost on leaving) |
 
 - Abuse: the client only names an item. Ownership, cooldown, full-health refusal and every amount are server-side, so spamming the remote, naming an item it does not own or an id outside the table does nothing (rate limit and check drop it). Speed is client-simulated like all movement (see Movement, Trust), so the buff cap of 2 only bounds honest use.
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
-- No source yet: potions and food have no brewing or cooking (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one.
+- Sources: `GrilledFish`, `FisherBroth` and `AnglerFeast` are cooked from caught fish (see Fishing). The potions and the other food have no brewing or cooking yet (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one of those.
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
@@ -552,12 +589,14 @@ Display shell only: it binds no ability keys.
 | `EnemySpawn_Patrol` | invisible anchored marker Part on ground of 18 degrees or less | `FactionId` string, `AggroRadius`, `LeashRadius` (> AggroRadius), `CyberisationStage` 0 to 0.5, `PatrolRadius` | the enemy spawner (planned); `tools/world/qa_scan.luau` checks the attributes |
 | `EnemySpawn_Camp` | same | same, plus `CampSize` | same |
 | `RoamingBoss_Arena` | invisible anchored Part, centre of a boss's field | same, plus `BossId`, `Radius` | same |
-| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost", "Townsfolk"), `Label`, `Giver` (Townsfolk only: a `Shared.Townsfolk` id) | Minimap (client), Townsfolk (server) |
+| `NPC_Anchor` | invisible anchored Part where an NPC stands | `Role` ("Blacksmith", "Potions", "Inn", "BloodlineAltar", "Outpost", "Townsfolk"), `Label`, `Giver` (Townsfolk only: a `Shared.Townsfolk` id) | Minimap (client), Townsfolk (server), Limbs (server, `Potions`) |
 | `Townsfolk` | an NPC model the server builds (never placed by hand) | `Person` (a `Shared.Townsfolk` id) | Townsfolk (client: the Dialogue anchor) |
 | `StoryTriggerZone` | invisible, non-colliding volume Part | `LineId` (a `Chronicle.LINES` key), `Once` bool (default true) | StoryTriggers (server): fires `Chronicle.Line` to a player inside it, once per player per session |
 | `VistaLandmark` | anchored Part at a landmark | `RevealBy` (a WaystoneId), `Label`, `Hint` | VistaReveal (client): when the server fires `Waystones.Unlocked` for a freshly found stone (never for saved stones loading at join) whose id is `RevealBy`, raises a gold light pillar and label over each landmark for 10 s; Minimap keeps a marker |
 | `Windstream` | invisible, non-colliding volume Part, LookVector = wind direction | `Strength` number | Movement (client) |
 | `GuidancePage` | small anchored Part, no collision | none | Movement (client) |
+| `FishMerchant` | anchored Part or Model at a fish stall | none | Fishing (server): adds the "Sell fish" prompt and accepts sales within 16 studs |
+| `CookingFire` | anchored Part or Model at a fire or cooking pot | none | Fishing (server): adds the "Cook" prompt and accepts cooking within 16 studs |
 
 `Chronicle.LINES.firstSteps` reads "The final page of this world remains blank. Your first step shall be the opening sentence of this era."
 
@@ -584,7 +623,7 @@ Sections Frame, Silhouettes, Ruins, Braziers, Trees, Clutter, Flicker, CrownGlow
 - Trees: 16 round the plaza rim and 36 in the village, amber, oak and dead; Clutter: grass, ferns, mossy rocks and logs round them and a lawn ring just past the rim.
 - Braziers: 9 (5 by the ruins, 4 on the plaza rim), each a PointLight tagged `TorchFlicker`, flame and ember emitters and a `FireLoop` sound. Existing hub fire lights are tagged `TorchFlicker` too.
 - Collision: leaves, grass, ferns, rubble and small rocks have CanCollide, CanQuery and CanTouch off; trunks, ruins and large rocks collide; CanTouch is off on every grove part.
-- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (110, 92, 80), OutdoorAmbient (170, 140, 112)), Atmosphere Density 0.26 and Haze 1.6 with honey-cream haze (242, 206, 160) near and a peach horizon (232, 150, 108), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
+- Mood (2026-12-21): shade is warm and readable (golden hour Ambient (122, 106, 112), OutdoorAmbient (176, 152, 146)), Atmosphere Density 0.22 and Haze 1.2 with honey-cream haze (242, 206, 160) near and a pale peach horizon (240, 196, 160), so the low sun lights the grass gold and far landmarks fade warm; the World Tree's crown still shows through the haze (its low-quality copy at `SkylineBrightness` 4).
 
 ### The visual pass (place, `tools/world/visual_pass.luau`, 2026-12-17)
 
@@ -697,7 +736,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 ### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
 
 - Period keys from server UTC time `t` (`os.time()`): day `math.floor(t / 86400)`, week `math.floor((math.floor(t / 86400) + 3) / 7)` (weeks start Monday 00:00 UTC; 1970-01-01 was a Thursday). `nextDay(t)` and `nextWeek(t)` give the unix time of the next reset, for the timers.
-- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
+- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `mend` (another player's limb splinted, see Limb injuries), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
 - `DAILY` pool (pick `DAILY_COUNT` = 3 distinct, `DAILY_GOLD` = 80 each): strike 2 blades, travel twice by waystone, walk 1,500 m, greet 2 kinds of creatures.
 - `WEEKLY` pool (pick `WEEKLY_COUNT` = 2 distinct, `WEEKLY_GOLD` = 400 each): strike 10 blades, travel 8 times by waystone, walk 10,000 m, fell the golem, greet 4 kinds of creatures.
 - The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
@@ -707,7 +746,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 
 ### Server (`src/server/Systems/Journal`)
 
-- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold } }`. `state` is `"active"` or `"claimed"`.
+- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold, mended } }`. `state` is `"active"` or `"claimed"`.
 - On load and whenever a period key differs from the saved one, that period's quests are picked again; unclaimed rewards of the old period are lost.
 - `Journal.count(player, kind, amount)` is the one entry point the other systems call: it updates stats and every active quest of that kind, and fires `Journal.Done` once when a goal is reached. It ignores a player whose data is not loaded.
 - Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once its checks pass and the trip starts; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
@@ -736,5 +775,317 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Quests tab: filter chips All, Main, Side, Daily, Weekly, Done; one row per quest with title, giver or kind, a progress bar `n / goal`, the reward, a Follow toggle and, once done, Claim (daily, weekly) or "Hand it in to whoever asked" (side: at the giver on the plaza, or a `QuestBoard`). Main rows come from the story step and the current chapter. Each filter has its own written empty state. The footer holds the followed quest's ribbon, "N open · N done" and the reset timers.
 - Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
-- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
-- Opening and closing: the book is raised into view from below the screen (0.3 s, a small overshoot) while the backdrop darkens, and lowered away in 0.2 s on close; the screen turns off once it is down, and opening again mid-way turns it back. Roblox's Reduced Motion setting skips the movement.
+- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, friends splinted, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
+- Opening and closing: the book is held in one hand (see [Held paper](#held-paper-the-map-and-the-book-in-hand-2026-12-22)).
+
+## Held paper: the map and the book in hand (2026-12-22)
+
+The owner's held-map reference clip (another creator's game): the same way of holding a sheet, in our own parchment art and wording. Issue #46. Client `src/client/HeldPaper.luau` (used by `MemoryBook` and `WorldMap`) plus a small server and client system `HeldPaper` that lets others see it. Nothing is saved.
+
+Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, with the world visible above and beside a large sheet that stays put; dragging the paper moves the map and dragging beside it (or the right mouse button) turns the view; all four animations (paper bend, hand weight, smooth drag, paper sounds) and all four extras (legend and controls printed on the map, quill and ink pins, ink reveal of new land, others see you holding it). From #46: walk at half speed while a sheet is out, no sprint, dash, double jump or glide.
+
+- **Holding.** The camera eases into the head, the character is hidden locally, and one blocky right hand in the character's arm colour lifts the sheet from below by its bottom-right corner. The sheet covers up to 84% of the width and 74% of the height below Roblox's top bar (88% and 82% on a screen under 500 px high). If a wall is closer than the sheet, the whole rig shrinks toward the eye. No blur.
+- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
+- **Unroll (map only).** The paper comes up rolled, flattens, then the ink fades in; closing fades the ink and rolls it up. A SurfaceGui cannot bend, so blank strips stand in for the bent paper.
+- **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 (development buttons too) fade out and fade back on close, or return at once on death (`src/client/HudFade.luau`); touch controls, banners and toasts stay.
+- **Never stuck.** If another system takes the camera or the character is removed, the sheets close at once. Reduced Motion skips the unroll, the trailing and the sway.
+- **Map: moving it.** A drag slides the paper, it glides on after release and stops softly at the edge (`src/shared/MapPan.luau`, checked by `MapPan.spec`). Wheel, pinch, R1/L1 or `=`/`-` zoom. A gamepad cannot slide the map yet.
+- **Map: pins.** A short click or tap on empty paper draws an ink cross there in the current colour; clicking a pin opens its card (colour, icon, note, Track, Remove). The icons are cross, flag, boss, mine and town (`src/shared/MapPinData.luau`). `MapPins.Edit` (`number` x, `number` z, then only what changes: `number?` colour, `number?` icon, `string?` note; 5 per second) and `MapPins.Remove` (`number` x, `number` z) name a pin by its spot, never by its place in the list. The server checks that the pin exists, the ranges and the length, cuts the note to 24 characters and filters it with TextService. If the filter fails, the old note stays; of two quick notes, the last one wins. The card shows what the server saved. Old saved pins read as a cross without a note, so there is no `SaveMigrations` step. The pointer is a quill.
+- **Map: tracking.** One spot at a time. It pulses on the map, shows on the minimap, and has a marker in the world with its icon, note and distance in metres along the ground, or an arrow at the screen edge when it is out of view. Client only, not saved.
+- **Map: waystone card.** Name, region, distance, the region's motto and share explored, and Fast Travel, which is locked until this player has attuned the stone. The server checks that again (`Waystones.Travel`).
+- **Map: colour (2026-12-23, #99).** Found land is painted: green grass with tufts and trees, brown roads, grey rock, blue water with an ink outline (`tools/map/render_worldmap.py`; the frame and icons come from `tools/map/render_map_ui.py`). The sheet opens 4 times closer than the whole world, centred on the player, and sits in the middle of the view.
+- **Map: printed on the paper.** Patterned frame with a bead line, folds, compass, scale bar in metres, a line with the controls, two zoom buttons, and a legend whose rows switch marks on and off (Underground switches the layer); its last row turns to the explored list and the art credit. It starts folded on a phone. The wax seal in the corner closes the map.
+- **Map: new land.** Unexplored land is tan paper with hatching, the painted land faint beneath it, and its water in full colour. A landmark not found yet shows as "?" once the painted land comes within one cell of it (`MapFog.near`, checked by `MapFog.spec`); its card gives no name, only the distance and Track. Land found since the map was last open bleeds in as ink a moment after it opens.
+- **Others see it.** The client sends `HeldPaper.Show` with `"WorldMap"`, `"MemoryBook"` or `""`; the server accepts only those three (5 per second) and sets the character attribute `Holding`. Other clients raise that character's right arm and put a parchment sheet with a seal, or the book, in front of it (within 150 studs). It changes no rule of play.
+- **Sounds.** `MapOpen`, `MapClose`, `PaperRustle` while dragging, `PenScratch` for a pin.
+- **Book.** Held the same way, without the unroll; its tabs, pages and phone layout are as before.
+
+## Golden Vale: the meadow west of the hub (2026-12-22)
+
+The land between the hub and the Noctis pass becomes the golden-hour meadow players run, ride and surf through. All numbers are in `src/shared/GoldenValeConfig.luau`; `GoldenValeConfig.spec` keeps roads, pads and the golem's path flat and every added slope under 25 degrees.
+
+- Terrain: `WorldHeight` adds `GoldenValeConfig.lift` (four hills, 20 to 32 studs) on top of the old ground. `GoldenVale "hills"` writes it, `GoldenVale "flat"` puts the old meadow back and sets `ValeFlat` on `Workspace.Map`, so later terrain builds keep it.
+- Builder: `tools/world/MapBuilder/GoldenVale.luau`, one command, rebuilds `Workspace.Map.GoldenVale` (Owner `jackon-jn`) from nothing: two rock pillars and a rock arch over the Pilgrim Road that frame the pass and the low sun, two windmills, three closed half-timbered houses, a dirt square with carts, fences and a stall, dirt roads (cobbles become Ground between x -1792 and -560, z -512 and 1024), and eight tree groves.
+- Windmill sails carry `Hover` with `Spin` 20 and `HoverRange` 1400, so `HubFx` turns them for as far as they read. The sails are their own Persistent model: SLIM skips models that move.
+- Windows carry `NightGlow`; nothing in the area is Neon. Those models stay out of SLIM.
+- The near windmill carries a `VistaLandmark` ("The Old Windmill", revealed by the Meadowgate stone), and each windmill has a `PhotoSpot` before its door.
+- `Atmosphere.StartDistance` is `VisualDirection.HAZE_START` (180) in thin haze and shrinks to 0 as Density goes from 0.28 to 0.4, so night, storm and lair fog still starts at the camera.
+- `Breeze` (client): leaves round the camera over grass, more of them at speed, none on the Performance tier or underground. `Breeze.burst(position, amount)` is the hook for landing and dash effects; nothing calls it yet.
+- No remotes, no saved data, nothing for a client to send.
+- How to add or swap models here: `MAP_STYLE_GUIDE.md`.
+
+## Sky by height (#83, 2026-12-22, client only)
+
+One script changes the sky with altitude; there is no remote, save or server half. It only changes what a player sees.
+
+| Height (world Y) | Constant | What the player sees |
+|---|---|---|
+| below 4,550 | | the ground's own look, plus the painted cumulus sky round the horizon by day, with the engine's own cloud cover thinned to 72% while they show |
+| 3,150 to 3,700 | `FLOOR` | a painted cloud floor at y 3,000 fades in below the player: it hides ground that has not streamed in and the sea's edge, and the islands float over it |
+| 4,700 | `CLOUD_BASE_Y` | the whiteout begins (soft over `EDGE` 150 either side) |
+| 5,100 | middle | full whiteout (two unlit sheets in front of the camera, `Whiteout.luau`; the engine's fog would take the star sky's dark colour); the `Sky` object is swapped here, unseen |
+| 5,500 | `CLOUD_TOP_Y` | the cloud sea: sun, deep blue, the globe curving away |
+| 7,200 to 9,500 | `SPACE_START_Y`, `SPACE_FULL_Y` | the blue thins out to black sky, stars, sun halo, glowing rim, aurora |
+
+- Numbers and pure rules: `src/shared/CloudAtmosphereConfig.luau`. Its spec fails when the layer would touch the islands (y 4,000), when the heights are out of order or when the blend jumps.
+- `Ambience` stays the only writer of Lighting. It hands its finished look to `CloudAtmosphereController.step(look, eye)`, which below the clouds changes only the cloud cover, so the day and night cycle never stops. The controller itself writes only the `Sky` object it swaps in and `SunRaysEffect.Spread`, and puts both back. It also turns the Book Tower's `CloudCrown` from Neon to SmoothPlastic on this client while the eye is above the clouds, because Neon burns out to flat white in the clear air.
+- Rain, lightning, motes, realm effects and the Blood Moon fade out with `groundShare(y)` on the way up.
+- Breach: crossing `CLOUD_BASE_Y` or `CLOUD_TOP_Y` at 60 studs/s or more, up or down, parts a ring of pooled cumulus with mist, trails, wind, a small shake and up to 11 degrees of extra view. Above 3,000 studs/s counts as a teleport and stays quiet. Reduced Motion turns the shake and the view change off. Other client systems call `CloudAtmosphereController.breach(position, velocity, amount?)`.
+- The ground's painted sky is one seamless picture, 0 to about 58 degrees high, on eight upright panels in a ViewportFrame, on a view-filling BillboardGui 5,600 studs from the camera, drifting slowly round (a BillboardGui is the only far picture drawn at every quality level). A low sun turns the clouds cream, and a soft disc of light melts the clouds round the sun. It fades with dusk, storm and Starfall; the zenith stays with the engine's Clouds. `tools/make_sky_dome.py` paints it. The cloud sea uses meshes from `ReplicatedStorage.SkyKit`, sculpted in Edit by `B("SkyClouds")`; without the kit it has no standing clouds. The other images are drawn by `tools/make_sky_textures.py`.
+- From about y 5,600 up (y 6,200 near the Book Tower, higher with the camera zoomed far out), everything in the sky but the globe is a copy at a tenth of the size, a tenth of the distance from the camera, moved with it every frame (`Planet.luau`). It looks the same, and without it graphics levels 14 and below leave the clouds, rim and aurora out because they are thousands of studs away.
+- The Performance tier shows half the clouds of the cloud sea and no aurora.
+- No normal route reaches the clouds yet: the highest place players stand is the islands.
+
+## Living world (2026-12-22, #85)
+
+The owner's answers to the "living world" brief. The reference was a co-op action-RPG trailer with dragons over a Gothic city, torch-lit vaults, fossil deserts, lava arenas and glowing drops; it sets the mood only, and every design is ours.
+- The kingdoms stay where they are, and the empty ring between the villages and the kingdoms gets destinations.
+- There is a world event every 20 minutes, at a different site each time.
+- Rewards are gold and existing items only, so no save key changes.
+
+Measured on Gameeee before the change: almost every destination (waystones, chests, runes, readables, portals) sat inside the central 1,850-stud square, and the ring from r 2,100 to 2,900 was empty.
+
+### Wild sites (data `WorldLayout.WILD_SITES`, built by `tools/world/MapBuilder/WorldSites.luau`)
+
+- Twelve sites, each centred on an open spot in open land, away from roads, rivers, ravines and other zones (measured in Gameeee):
+  - the Sunken Nave: a roofless Gothic nave with torches, banners and a sun shaft, lying east-west along the floor of a valley, its belfry beside the door (north)
+  - Wyvern Roost: a crag the wyverns circle (north-east)
+  - Sunwatch Tower: a ruined watchtower beside the royal causeway, above the Sunder Gorge
+  - Frontier Watch: a walled fort 300 studs short of the eastern seal, its back and side walls breached, with a 270-stud signal keep hung with crimson pennants that shows over the hills round its basin (from the west its top 50 to 80 studs clear the ridge 600 studs out, small against the sealed east skyline: Phase 2 gives it a day-visible fire and a wider crown)
+  - Silverrun Bridge and Mosswater Bridge: stone bridges with a gate arch at each end, over the two rivers
+  - Lantern Caps: giant golden fungi (south)
+  - Barrow Camp: standing stones round a hunters' fire, and a barrow mound (south-west)
+  - Pilgrim's Rest: a shrine 280 studs north of the Pilgrim Road, its 64-stud spire seen from it
+  - Ashen Ossuary: a half-buried ribcage beside the Cinderhold road
+  - Cinder Scar: a basalt arena cracked by glowing fissures that burn (a `Lava` zone over each), east of Cinderhold
+  - the Hollowroot Undercroft: a Gothic doorway set into the slope (south-east)
+- Each site is a zone, listed just before the realm zones. It wins over the realms and the Wilds, and the towns, landmarks and coasts keep their own ground. Its first visit is a Memory Book entry through ZoneDiscovery.
+- Four are beacon sites (Sunken Nave, Frontier Watch, Barrow Camp, Cinder Scar). Each holds a world-event arena, and a waystone on its entrance side (`across` where set, else toward the hub) inside the zone but outside the arena.
+- **Arena ground.** Before building a beacon site, `WorldSites` levels its arena once: the terrain inside `ARENA_RADIUS` is cut and filled to one height (the median ground 60 studs out), then blended back to the old ground over 50 studs, refilling the 20-stud rock shell under any cut and leaving water alone. The height is kept on the `WildSites` folder (attribute `<id>PadY`), so a rebuild never grades twice. Measured after grading: every arena is level within 2.5 studs out to `ARENA_RADIUS`. The Sunken Nave's cut leaves steep valley walls to the north and south and open ends east and west.
+- **Rewards (greybox).** Each non-beacon site holds one `RewardMarker` part (attribute `RewardKind`: `chest`, or `node` on the tallest Lantern Cap) where its reward will stand: on the roost's nest, the watchtower's deck, a bridge's bank, the shrine's plinth, inside the ribcage and at the undercroft's door. No system reads it yet, so it carries no tag. The two set high (the roost's nest at 274, the tallest Lantern Cap at 98) each have an invisible `Updraft` column beside them (the hub Playground's rising air) that lifts a player above the reward to drift onto it.
+- **Part budget.** At most 400 parts and 8 light sources (all shadowless, so at most 16 PointLights) per site once dressed. A flame's core light and its `FillLight` count as one source. Measured after dressing (place v727): 49 to 129 parts and 0 to 7 light sources per site, 1,013 parts and 23 sources for all twelve; every site Model is Atomic and SLIM.
+- **Dressing (Phase 2).** `WorldSites` dresses each site as it builds it, from a fixed seed, so a rebuild places the same props:
+  - Ground: inside the site's footprint, soil tiles are repainted in its kind's material. That is cobblestone at the nave and the shrine, slate at the roost and the gate, moss under the Lantern Caps, basalt at the Cinder Scar and ground elsewhere; a bridge keeps its banks and the ossuary its dark Ashfall ash, so the ivory bones stand out. Only plain ground (grass, ground, mud, sand, rock, slate, sandstone, cobblestone) is repainted; water and every other material stay.
+  - Structure: the roost crag is a stepped tower of three turned sandstone tiers per spire, in the hills' own stone (the `Rock` look renders near-black on a face that tall); the barrow's standing stones are weathered grey, with a gap in the ring before the mound's door, and the mound is tinted a light moss green (the place's LeafyGrass override turns the look's own green near-black); the fossil's ribs lean in over its spine. Wall caps, merlons, door frames, round stems, spots on the caps and gills under them whose rims glow dimly at night (`NightGlow` on a ring of 8 thin segments per gill, so no gill reads as a lit slab), ivory bones and spines on the fossil and posts on the bridges. The Frontier keep gets a wider crown with four parapets, four corner turrets and a 16-stud fire, so it reads from the west by day.
+  - Fire: every brazier is a cel flame (`Hearth.flame`) with a `GlowConfig.FLAME` core and a two-layer light (`Hearth.fill`). The larger braziers also carry an `AmbientLoop` FireLoop.
+  - Air and sound: a `ValleyMist` haze along the nave's wall tops (no mist over a fight floor, where it would hide the swipe rings), `GodRay` shafts at the nave and the Lantern Caps, and `AmbientLoop` anchors for birds, a bridge's river and fire.
+  - Updrafts: the foot of each one gets a gold rune circle (`HubQueueCircleGold`) on a low marble dais that stands 1.5 studs over the highest ground under its rim (8 rays) and reaches below the lowest, so a slope never shows a gap. The column is 18 studs wide, 2 past the dais all round, so touching the dais lifts you, and it reaches down to the lowest ground there. Ridden in Play (v727): from the ground beside the roost dais a player rose to 365 and landed on the nest 2.5 studs from the reward; at Lantern Caps, from below the slope and from above it, to 345 and 342, landing on the cap 2 studs from the reward.
+  - Scatter: the biome's trees, rocks and ferns go in a ring from about half the site's size to just past its edge. None go inside an arena's reach (`ARENA_RADIUS` + `LEASH`, and 8 studs more), within 30 studs of a waystone, on a road or a pad (`WorldHeight.blocked`), within 22 studs either side of the site's approach axis (so the way in and the view stay open), on water, on ground uneven over 5 studs, or where a site part already stands. Kit rock parts take a light tint (196, 188, 176), so the place's `Rock` texture reads as the terrain's own rock instead of near-black. Kit rocks collide, ferns cast no shadow, and a tree collides only through an invisible trunk.
+- `WorldSites` builds one Model per site in `Workspace.Map.OpenWorld.WildSites`:
+  - on the measured ground (a beacon site on its levelled arena), facing the hub (a bridge, and the nave, face along `across`)
+  - with a silhouette cue tall enough to clear the ground round it: measured in Gameeee, each top is seen from at least four of eight directions 400 to 800 studs out, and eleven sites from five or more (the Sunken Nave's belfry, 220 studs above its valley floor, from four; the Wyvern Roost's 270-stud spire from six)
+  - Atomic and SLIM, per MAP_STYLE_GUIDE
+  - lights are PointLights tagged `TorchFlicker`; the nave's sun shaft is a `GodRay` anchor
+  - foliage and micro props in a footprint move to `ServerStorage.WildSitesCleared` (with `ClearedFrom`), and only from areas whose `Owner` is `jackon-jn`
+- Spec (`WorldLayout.spec`) checks every site:
+  - in open land, outside the Dawn Meadow, inside the play square
+  - apart from every other site
+  - reading its own tier
+  - every bridge has a span direction
+  - every beacon site has its waystone inside the zone (at 0.98 of its half-size, 147 studs out) and more than 5 studs beyond the reach of the site's boss (`ARENA_RADIUS` + `LEASH` + its `swipeRadius`, 136 at most), so an arrival or a respawn there is never chased or hit (its landing is 14 studs further out, away from the arena, and the stone stands on the graded terrain); and its centre more than `ARENA_RADIUS` + 60 from locked land
+  - at least three beacons
+
+### Zone tiers (`WorldLayout.TIER_OF`, `WorldLayout.tierAt`)
+
+- 0: the hub and the Dawn Meadow (safe).
+- 1: the meadows, villages, the Wilds and anything outside every zone.
+- 2: underground and the far wild sites.
+- 3: the kingdoms and their landmarks.
+- A zone not named takes its layer's default (Overworld 1, Underground 2; a safe zone 0). `tierAt(position)` returns the tier of the first zone holding the position, in the order ZoneDiscovery uses.
+- Contract for Combat (owner omivie): Combat may scale enemy health, damage and drops by `tierAt` of the enemy's position. Nothing in this PR changes enemy numbers.
+
+### Sky life (client `Ecosystem/Ambient`, data `Ecosystem.AMBIENT.flyers`)
+
+- Ten circles of flyers over the kingdoms and the wild sites, some by day or by night only: wyverns, eagles and raven flocks, 28 flyers and 112 parts in all. Two wyverns circle the Sunken Nave's belfry; the Noctis night wyvern is a moonlit violet, so it shows against the night sky.
+- Built once on the client. Every 0.5 s only the circles within `skyRange` of the camera that match the time of day are drawn, nearest first, at most `skyMax` flyers; only a flyer whose drawn state changes is re-parented. The rest are unparented and cost nothing.
+- Nothing is replicated; the server knows nothing of them.
+
+### World event (server `WorldEvent` and `WorldEvent/Boss`, client `WorldEvent`, numbers in `WorldEventConfig`)
+
+- **When and where.** Once every `WorldClock.CYCLE` (1,200 s) of server time, `START` seconds into it, a beacon is lit at a beacon site. The cycle is counted from server time itself, not from the server's boot, so every server runs its event at the same moment and hopping servers finds no extra events. The site is `WorldEventConfig.siteFor` of the cycle number.
+- **What clients see.**
+  - A toast with the time until the boss comes.
+  - The site on the minimap, unless the player tracks a spot of their own.
+  - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
+- **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
+  - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
+  - Once felled it stays down, wherever its killer stands (a long-range hit from outside its reach included).
+  - Its **reach** is `ARENA_RADIUS` + `LEASH` (120 studs, flat) from the site centre, and no higher above the boss than its swipe reaches (its `height` in `Bosses.MINI`). A player perched higher is out of reach: it does not chase them, they earn no presence, and it heals. A player in reach is swiped once they are within `swipeRange` flat, whatever their height within the swipe. It chases the nearest living player in reach (so stepping just over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is. At the Cinder Scar it waits on the altar.
+  - **Telegraph.** Before each swipe it stops for the whole windup and a red neon disc of the swipe's radius (red, apart from the orange of lava and torches) lies on the ground under it; the hit lands on whoever still stands in the disc when the windup ends. Measured: standing still, a 100 hp player died to four swipes of 28; stepping out of each disc, eight swipes in a row did no damage.
+  - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
+  - It is tagged `MiniBoss` and `Enemy`, with `BossId` set to its mini-boss id (MemoryBook and the Journal count the kill) and the attribute `WorldEvent` = true.
+  - A plate over it shows its health and the time left. It leaves undefeated after `LIMIT` seconds.
+- **Taking part.**
+  - Once a second from the beacon on, a living player in open land is **in the arena** when they are in the boss's reach (flat) and within `ARENA_HEIGHT` of the site's ground or of the boss. The waystone is outside it, so waiting at the stone does not count.
+  - Being in the arena once finds the site's waystone (`Waystones.unlockId`), from whichever side the player came. Each second there while the boss stands is a second of presence; waiting before it stands does not count.
+  - A contributor is a player with `MIN_PRESENCE` seconds, or with credited damage of at least `MIN_DAMAGE_SHARE` of the boss's health. When the boss falls sooner than twice `MIN_PRESENCE` after standing, half the fight's length is enough (at least 5 s).
+  - Its health follows the players in the arena now (seen there in the last 5 s): each one after the first adds `SCALE_PER` of the base health, up to `SCALE_CAP`, and it drops again when they leave, always keeping the share of health left.
+- **Reward.**
+  - Each contributor gets `reward(share, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet.
+  - `share` is their credited damage against the top contributor's. While Combat credits no damage, every contributor gets the floor (`FLOOR` of `GOLD`), raised by the site's tier.
+- **Contract for Combat (owner omivie).** Combat calls `WorldEvent.credit(player, damage)` for damage it deals to a model whose `WorldEvent` attribute is true.
+- **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
+- **Failure.** The boss's body is removed however its fight ends, an error included; an error in the pay-out is logged and the event still ends.
+- **Abuse.**
+  - A player standing in the arena without fighting gets the floor once they reach `MIN_PRESENCE`, the same as everyone until damage is credited. That is accepted: the boss still has to be beaten, and the floor is a fixed sum.
+  - Hovering high above the boss does not count (`ARENA_HEIGHT`).
+  - Only players in the server when the boss falls are paid.
+
+### Personal loot (server `Loot`, client `Loot`)
+
+- `Loot.drop(player, position, { gold?, items? })` pays the grant at once, so a crash or a leave loses nothing. It then fires `Loot.Show` (id, position, label, rarity) to that player alone. Their client draws a thin pillar and a turning gem (`GlowConfig.LOOT`) that no one else sees.
+- Collecting. After `SHOW_BEFORE_TAKE` seconds, once the owner's character is within `TAKE_RANGE`, their client sends `Loot.Take(id)` (6 per second at most). The server checks that the id names a drop of that player, that the character is alive, and that the root is within `TAKE_RANGE` + 4 of the drop. It then fires `Loot.Taken(id, true)`, and the client plays a chime and shows one toast with all the drop held.
+- A full wallet or stack. The grant is not paid. Taking it tries again: on success the client gets `Loot.Taken(id, true)`; otherwise it gets `Loot.Taken(id, false)` and says the bag is full, and the drop stays.
+- After `TTL` seconds a paid drop closes by itself (the toast still shows), and an unpaid one is tried again and kept.
+- Past `MAX_OPEN` shown drops, a paid grant shows no pillar. A player's drops go when they leave: paid ones were already paid, and an unpaid one (a full wallet or stack) is lost.
+- Abuse: ids are made by the server, and the check rejects any id that is not the caller's own drop. A client cannot see or take another player's loot. It cannot be paid twice: a grant is paid once, and a drop is closed when taken. Distance is checked against the server's copy of the drop's position.
+
+### Placing and dressing the sites by hand (Studio)
+
+- **Moving a site.** Positions live in data, not in the place.
+  1. Change its `at` (and `half`) in `WorldLayout.WILD_SITES`.
+  2. Run `lune run test`; it checks open land, spacing, the beacon waystones and the arena edge.
+  3. In Edit mode, run `MapBuilder("WorldSites", "<id>")`, and for a beacon site also `MapBuilder("WorldWaystones", "<id>")`. A beacon site that moved needs its arena levelled again: first clear the `<id>PadY` attribute on `WildSites` (the old pad stays in the terrain).
+
+  The event arena, the zone, the tier and the waystone all follow the data.
+- **Dressing.**
+  - Replace or add parts inside `Workspace.Map.OpenWorld.WildSites.<id>`, in an area with `Owner` = `jackon-jn`.
+  - Keep everything anchored, and give no part a script.
+  - Torches are PointLights tagged `TorchFlicker`, and light shafts are invisible anchor parts tagged `GodRay`. Molten cracks are Neon parts; a crack that burns gets an invisible, non-colliding, non-query box tagged `Lava` over it (as at the Cinder Scar).
+  - Keep each `RewardMarker` where it is, or move it to where the reward should stand: the chest or node built later goes there.
+  - Re-running `WorldSites` for a site rebuilds it with its code dressing and throws hand-placed parts away. Put lasting dressing in `WorldSites`.
+  - After a rebuild, run `tools/world/visual_pass.luau` so the new kit foliage takes its photo texture (without it, leaves render near-black). The pass covers every area we own and changes only what is still in the old look.
+- **Arena space.** The event boss stands on the terrain and on any collidable site part it can step up onto (8.5 studs), and walks round taller ones such as walls. Keep a beacon site's arena (`ARENA_RADIUS`, 110 studs) mostly open, with gaps of at least 12 studs between tall parts and wall stubs of 8 studs or less along the fight lanes, so the boss is never boxed in and the camera has room. A collidable top inside the reach that the boss cannot step onto must either be narrow enough for its swipe to land from the side (half its width plus 4.5 studs, the body's standoff, within `swipeRadius`) or stand higher than the boss's `height` plus a stride (8.5), where a player is out of the fight even when the boss stands on a step (the barrow mound is 30 studs for that). `WorldSites` drops a scattered rock that would break this, and refuses to finish a site with any other such top: it would be a free perch, where the boss neither heals nor lands a hit. Each part is judged alone, so do not join parts into one wide top. A refused site stays in the place to inspect. `WorldEvent.credit` counts damage only from a player seen in the reach in the last 5 seconds: one who never stood in reach earns nothing, and one who steps out keeps earning for at most 5 seconds.
+- **Cleared foliage.** Foliage cleared from a footprint waits in `ServerStorage.WildSitesCleared`, where each model's `ClearedFrom` names its old folder. Put a model back by parenting it there again.
+- **StreamingEnabled.** The site Models stream whole (Atomic). The event column and the sky flyers are built on each client, so they show from anywhere without streaming.
+
+## Fishing, the fish merchant and cooking (#90, 2026-12-22)
+
+Cast at any water, hook the bite, win a short hold-and-release game, keep the fish, then sell or cook it. Every fish is saved with its own weight. All species and names are our own.
+
+### Numbers and where they live
+
+- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 270 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
+- `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
+- `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
+| `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
+| `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
+| `Fishing.Sell` | toServer | a fish's `u`, or 0 | whole number; a `FishMerchant` within 16 studs; the player holds the fish. 0 sells everything below Legendary |
+| `Fishing.Cook` | toServer | recipe id | known recipe; a `CookingFire` within 16 studs; the creel holds the fish. Uses the cheapest fish that fit, never Legendary or Mythic |
+| `Fishing.State` | toClient | phase, detail | `Floating` {water, bobber}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
+| `Fishing.Landed` | toClient | {u, id, g}, new species, new best weight | |
+| `Fishing.Creel` | toClient | {fish, best} | the whole creel: on load, after a sale and after cooking. A catch sends only `Landed` |
+| `Fishing.Sold`, `Fishing.Cooked` | toClient | count and gold; item id | |
+
+### Rules
+
+- The rod is a normal hotbar tool, given to everyone through StarterPack. Leaving it, dying or walking 85 studs from the bobber ends the line.
+- A bite comes after 4 to 11 s. Until a player has landed their first fish it comes after 2 s and is Common. A missed bite leaves the bobber out for another.
+- Save key `Fishing`: `fish` (each `{u, id, g}`), `nextId`, `landed`, `best`. At most 1,000 fish; a full creel refuses the cast and says so.
+- A sale pays first (`Inventory.addGold`, which refuses past its cap) and then takes the fish; cooking adds the food first. Neither yields in between, so a fish cannot be spent twice.
+- Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
+- Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
+
+### Place
+
+`Workspace.Map.SpawnHub.FishingCorner` at the foot of the pond dock, about 450 studs from the spawn: a stall where Tobin the Fishmonger stands (the server builds him on the `FishMerchant` post, as it does the townsfolk) and a cooking fire with a pot. Builder: `tools/world/MapBuilder/HubFishing.luau`, run by itself in Edit.
+
+### Screens (client `Fishing`)
+
+All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the touch buttons at phone size.
+
+- Casting: hold (mouse, touch on the world, or gamepad R2 through the Tool's Activated and Deactivated) fills a small meter over `CHARGE_TIME`; release casts between `MIN_CAST` and `MAX_CAST` studs along the way the camera faces. A press while floating reels in; a press at the bite hooks.
+- Bite: the bobber dips and splashes, a large "!" and a sound. The reel: a vertical track with the player's bar, the fish and a progress strip in the rarity's colour; hold to rise, release to fall.
+- Landed card: name, rarity, weight, price, and "New" or "Best".
+- Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
+- The Bag lists the creel's count and total worth.
+
+## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
+
+`Ambience` is the one writer of `Lighting`, `Atmosphere` and the colour grade. A new layer never writes them itself: it is a function that takes the finished look and returns the changed look, called from the same 10 Hz loop. Later in the list wins:
+
+| Order | Layer | Chosen by | Where |
+|---|---|---|---|
+| 1 | hour, weather, zone and kingdom moods | server clock and weather, camera position | `Ambience` |
+| 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
+| 3 | underworld (planned, same issue) | camera inside the underworld's bounds | its own `step` |
+| 4 | water | terrain water at the camera | `Underwater.step` |
+| 5 | the tome menu's study | `InTome` on the player | `Ambience` |
+
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+
+- Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
+- Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
+- The deepest floor allowed is 280 studs under the surface (world y -288): below y -300 the map, the safe zone and the fog count a player as underground.
+- Depth gauge: a paper card with a gold rim beside the minimap, shown while the player's root is over 3 studs deep.
+- Lantern (#86 builds it): the boolean attribute `IsLightOn` on the **Player**, set only by the server and false again on respawn. When true, `Underwater` thins the fog and lifts the dark from 30 studs down. Without the attribute nothing changes.
+- No remotes, no saved data.
+
+## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
+
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`; the mini-boss system on main does not act on `nightOnly` yet.
+- **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
+- **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
+- **Chronicle lines** `nightFalls`, `dawnBreaks`, `trapFell` and `delve` are defined for the open-world pass; the systems that send them (`TimeHints`, `TrapTeleporter`, `Delves`) are not on main yet.
+
+## Limb injuries (#101, contract 2026-12-23)
+
+Boss hits can hurt one of the four R6 limbs. The server owns every injury; a client can only ask to use a splint or a bandage. Numbers and pure rules: `src/shared/Limbs.luau`; its spec fails when a boss ring could not be dodged with two broken legs.
+
+### Rules
+
+- Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo and the mini-boss swipes deal their HP damage to an arm. Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+
+| Broken | Effect until splinted |
+|---|---|
+| one leg | walk speed x0.7, jump x0.6, no sprint, no double jump |
+| both legs | walk speed x0.5, same limits |
+| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 (direct hits; burns and burning ground keep full damage) |
+| left arm | potion and food cooldown x2, no glide |
+
+- **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
+- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s.
+- Bandage: the same 2 s and the same rules on a **Sprained** limb; it is Normal with full health at once.
+- Everybody gets `STARTER_SPLINTS` 2 per session, spent before the ones in the bag. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
+
+### First aid
+
+- Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+
+### Helping
+
+- A player with a broken limb carries a server-made ProximityPrompt "Splint" (hold `TREAT_TIME` 2 s, `HELP_RANGE` 8 studs). Each client hides it on its own character and while it has no splint.
+- It spends the **helper's** splint and heals the worst broken limb to Normal at once (a splint you put on yourself takes 60 s more). The helper gets the journal stat `mended` ("Friends splinted") and no gold, so it cannot be farmed for anything.
+- Comeback: a boss that falls while one of your legs is Broken (not Splinted) shows the share card with the title "Won on one leg", within the card limits every moment shares (`MomentsConfig.COOLDOWN`, `MAX_PER_SESSION`). Cosmetic only, so staying hurt never pays.
+
+### Server `Limbs`
+
+- `hit(player, damage, source, from, part?)`: called by the system that just dealt HP damage. `breakLimb(player, limb, source?)`, `healLimb(player, limb)`. `bossFelled(player, "Golem" | "Warden")`: called by a boss system for each player it pays; gives the drops and the comeback card.
+- Character attributes `LimbLeftArm`, `LimbRightArm`, `LimbLeftLeg`, `LimbRightLeg` (a `Limbs.Status`, unset = Normal) tell every client. Player attributes `Splints` (starters plus the bag) and `Bandages` are the numbers left.
+- Remotes: `Limbs.Treat` (toServer, `string` limb), checked for a real limb name, 4 per second; the server then checks alive, limb Broken with a splint left or Sprained with a bandage left, not already treating. `Limbs.Sync` (toClient, `string` limb, `string` status, `string` source or "") fires to the owner on each change, so the client can say what hit them.
+- `Limbs.Helped` (toClient, `string` limb, `string` other player's display name, `boolean` true for the helper), `Limbs.Shop` (toClient, `string` "bought", "gold" or "full"), `Limbs.Comeback` (toClient, nothing).
+- Studio only: setting the workspace attribute `DebugBreakLimb` to a limb name breaks it for every player.
+
+### Client `Limbs`
+
+- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses first aid on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
+- `Movement` multiplies walk speed and jump, and refuses sprint, double jump and glide, from the attributes.
+
+### Abuse
+
+- No remote reports a hit, a fall or a heal. `Limbs.Treat` names a limb only; spamming it, naming a healthy limb or having no first aid does nothing.
+- The server times the hold on the help prompt (`HELP_SLACK` 0.5 s of lag allowed) and refuses a trigger without it, out of range, on yourself, or without a splint.
+- Speed and jump are client-simulated like all movement (see Movement, Trust), so a cheater can ignore a limp; the cooldown and the weapon damage are server-side. Leaving and rejoining clears injuries, as dying does.
+
+### Later, not built
+
+Limb gear with durability; boss limb breaks; hard landings.

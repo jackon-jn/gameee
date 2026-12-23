@@ -55,6 +55,17 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Pbr_InlayGold | ambientCG | Metal008 | https://ambientcg.com/a/Metal008 |
 | Terrain_Sand | Poly Haven | sand_01 | https://polyhaven.com/a/sand_01 |
 
+Models (Kenney, www.kenney.nl), https://creativecommons.org/publicdomain/zero/1.0/. Modified: merged, re-scaled, split by material, re-UV'd. Uploaded to the game's group as models; inserted into `ServerStorage.KenneyKit` for `tools/world/MapBuilder/WorldVines`.
+
+| Our model | Kit | Roblox asset ID | Source |
+|---|---|---|---|
+| RuinedTower | Castle Kit 2.0 | 95831419218272 | https://opengameart.org/content/castle-kit |
+| BrokenWall | Castle Kit 2.0 | 101182902582133 | https://opengameart.org/content/castle-kit |
+| Campfire | Survival Kit 2.0 | 76919247670836 | https://opengameart.org/content/survival-kit |
+| Barrel | Survival Kit 2.0 | 70922063131746 | https://opengameart.org/content/survival-kit |
+| LogPile | Survival Kit 2.0 | 133210656464595 | https://opengameart.org/content/survival-kit |
+| Signpost | Survival Kit 2.0 | 93529038139198 | https://opengameart.org/content/survival-kit |
+
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
 
 ## CC BY 3.0 (attribution required)
@@ -83,3 +94,12 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | ch_anomalies_page | Lorc | https://game-icons.net/1x1/lorc/papers.html |
 | ch_travel_footprint | Lorc | https://game-icons.net/1x1/lorc/footprint.html |
 | ch_bloodline_crystal | Lorc | https://game-icons.net/1x1/lorc/crystal-shine.html |
+
+## Roblox catalog assets (made by Roblox, used by id inside Roblox)
+
+Tome menu looks (`src/shared/Looks.luau`):
+
+| Look | Asset IDs |
+|---|---|
+| Hair | 26658141, 62743701, 63690008, 376548738, 62724852, 376526888, 62234425 |
+| Faces | `rbxasset://textures/face.png`, 144080495, 12145059, 31117192, 23931977, 25165947, 15431991, 8329438 |

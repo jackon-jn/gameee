@@ -521,6 +521,10 @@ local function toggle()
 	if os.clock() < readyAt then
 		return
 	end
+	-- Not from under the Bag or while its camera eases back: the ride would keep that zoom as the player's own.
+	if player:GetAttribute("BagOpen") == true or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+		return
+	end
 	if canStartNow() then
 		return startRide("Page")
 	end
@@ -549,7 +553,11 @@ local function makeInput()
 		binding.KeyCode = code
 		binding.Parent = act
 	end
-	act.Pressed:Connect(toggle)
+	act.Pressed:Connect(function()
+		if UserInputService:GetFocusedTextBox() == nil then
+			toggle()
+		end
+	end)
 	context.Parent = ReplicatedStorage
 end
 

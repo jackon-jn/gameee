@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Vine = require(script.Vine)
 
 local SWING_SECONDS = 2
 local SWING_ANGLE = math.rad(14)
@@ -349,6 +350,7 @@ end
 local Playground = {}
 
 function Playground.start()
+	Vine.start()
 	Net.onClient("Playground.Bell", onBell)
 	watchTag("Bouncy", watchBouncy)
 	watchTag("Zipline", decorateZipline)

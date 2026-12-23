@@ -12,7 +12,7 @@ return function()
 	for id, e in Consumables.EFFECTS do
 		local item = (Items :: any)[id]
 		assert(item ~= nil and (item.kind == "Potion" or item.kind == "Food"), `{id} is a Potion or Food item`)
-		assert(e.heal ~= nil or e.speed ~= nil, `{id} does something`)
+		assert(e.heal ~= nil or e.speed ~= nil or e.luck ~= nil, `{id} does something`)
 		if e.heal ~= nil then
 			assert(positive(e.heal), `{id} heal positive`)
 		end
@@ -22,7 +22,10 @@ return function()
 		if e.speed ~= nil then
 			assert(positive(e.speed) and e.speed > 1 and e.speed <= 2, `{id} speed in (1, 2]`)
 		end
-		assert((e.speed ~= nil) == (e.seconds ~= nil), `{id} seconds set exactly when speed is set`)
+		if e.luck ~= nil then
+			assert(positive(e.luck) and e.luck > 1 and e.luck <= 2, `{id} luck in (1, 2]`)
+		end
+		assert((e.speed ~= nil or e.luck ~= nil) == (e.seconds ~= nil), `{id} seconds set exactly when a buff is`)
 		if e.seconds ~= nil then
 			assert(positive(e.seconds), `{id} seconds positive`)
 		end

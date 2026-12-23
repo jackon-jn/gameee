@@ -42,6 +42,15 @@ Chronicle.LINES = {
 	},
 	inkLost = { style = "prose", text = "The old stain dried before you came back for it. Those lines are gone." },
 	chapter = { style = "fable", text = "[Chapter written: {arg}.]" },
+	-- open-world pass (2026-12-21): short system notices in the Fable style
+	trapFell = {
+		style = "fable",
+		text = "[Scenario: escape {arg}. The way out glows ahead, or touch Return to go home.]",
+	},
+	nightFalls = { style = "fable", text = "[Night falls. Something wakes in the southern reeds.]" },
+	dawnBreaks = { style = "fable", text = "[Dawn breaks. What hunted in the dark sinks back into the mire.]" },
+	bossPhase = { style = "fable", text = "[{arg} turns the page. Its next act begins.]" },
+	delve = { style = "fable", text = "[Hidden scenario cleared: {arg}.]" },
 } :: { [string]: Line }
 
 -- The text of a line with its argument filled in, or nil for an unknown id.

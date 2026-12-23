@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
+local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
@@ -18,6 +20,7 @@ local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Underwater = require(script.Parent.Underwater)
 
 local Ambience = {}
 
@@ -31,7 +34,16 @@ local function floorColor(c: Color3): Color3
 	return Color3.new(math.max(c.R * k, FLOOR.R), math.max(c.G * k, FLOOR.G), math.max(c.B * k, FLOOR.B))
 end
 
+-- How much of the open sky's weather reaches a camera: none over the clouds, under water or in the underground layer.
+local function openAir(y: number): number
+	if y < WorldLayout.UNDER_Y / 2 then
+		return 0
+	end
+	return CloudAtmosphereConfig.groundShare(y) * (1 - Underwater.share())
+end
+
 local BLEND_SECONDS = 6
+local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 local RAIN_RATE = 220
 local STORM_RATE = 520
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -509,7 +521,7 @@ function Ambience.start()
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w
+			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y)
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
@@ -522,7 +534,7 @@ function Ambience.start()
 			sky.MoonAngularSize = baseMoon * (1 - blood)
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
-		showBlood(blood * moonUp * (0.4 + 0.6 * Moods.nightAt(clockTime)))
+		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		if night then
 			local keep = 1 - starlit * (1 - wet)
@@ -535,13 +547,23 @@ function Ambience.start()
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
+		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
+		look = CloudAtmosphereController.step(look, camPos)
+		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
+		-- then the water: the deep is meant to go darker than the ambient floor and the sky's fill light allow
+		local skyFill = 1
+		look, skyFill = Underwater.step(look, camPos)
+		local open = openAir(camPos.Y)
 
-		Lighting.Ambient = floorColor(look.ambient)
-		Lighting.OutdoorAmbient = floorColor(look.outdoor)
+		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
+		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
 		Lighting.Brightness = look.brightness
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
+		-- the clear foreground belongs to thin daytime haze; thick fog (night, storm, lairs) starts at the camera
+		local air = atmosphere :: any -- luau-lsp's API dump has no StartDistance yet
+		air.StartDistance = VisualDirection.HAZE_START * math.clamp((0.4 - look.density) / 0.12, 0, 1)
 		atmosphere.Color = look.atmoColor
 		Skyline.update(camera.CFrame.Position, look.outdoor)
 		atmosphere.Decay = look.decay
@@ -556,15 +578,28 @@ function Ambience.start()
 		sunRays.Intensity = look.rays
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
-		local moteRate = look.motes * tier.motes
+		local moteRate = look.motes * tier.motes * ground
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
-		local rate = RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm
+		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
+		if indoors then -- lit by its own lamps, whatever the hour and weather outside
+			motes.Enabled = false
+			Lighting.Ambient = STUDY_AMBIENT
+			Lighting.OutdoorAmbient = STUDY_AMBIENT
+			Lighting.Brightness = 0.6
+			Lighting.ExposureCompensation = 0
+			-- the outdoor grade turns the leather and wood flat red
+			colorGrade.TintColor = Color3.new(1, 1, 1)
+			colorGrade.Saturation = -0.1
+			colorGrade.Contrast = 0
+		end
+		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
+		local rate = if indoors then 0 else (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * open
 		rain.Rate = rate
 		rain.Enabled = rate > 1
 
-		if weights.Starfall > 0.5 then
+		if weights.Starfall > 0.5 and open > 0.5 then
 			nextStar -= dt
 			if nextStar <= 0 then
 				nextStar = 0.5 + math.random()
@@ -574,8 +609,8 @@ function Ambience.start()
 	end)
 
 	Net.onClient("World.Lightning", function(position: any)
-		if typeof(position) ~= "Vector3" then
-			return
+		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position.Y) < 0.5 then
+			return -- the storm stays under the clouds and out of the water and the caves
 		end
 		colorGrade.Brightness = 0.35
 		task.delay(0.4 + math.random() * 2.1, Sounds.play, "Thunder")

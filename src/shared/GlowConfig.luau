@@ -19,6 +19,7 @@ GlowConfig.FLAME = c(255, 150, 64) -- brazier, campfire and hearth flames (alway
 -- the flame's Neon core sits half-transparent and small inside its bowl, so the Fire and embers carry the flame
 GlowConfig.FLAME_CORE = { transparency = 0.45, maxSize = 2 }
 GlowConfig.SPIRIT_FLORA = c(78, 160, 138) -- spirit-lantern flora: a dim teal glow, not mint neon
+GlowConfig.LANTERN_GILL = c(190, 140, 80) -- the gills under the Lantern Caps' giant mushrooms, by night: dim amber
 GlowConfig.FAIRY_PETAL = c(92, 150, 176) -- fairy-ring petals
 GlowConfig.RIFT_CRYSTAL = c(104, 90, 150) -- the eastern rift silhouette, a teaser in the mist
 
@@ -36,6 +37,28 @@ GlowConfig.WAYSTONE_BEAM = {
 	color = c(255, 224, 170),
 	width = 2.5,
 	farTransparency = 0.88, -- 0.78 drew six bright streaks across the golden-hour sky
+}
+
+-- Personal loot pillars (client Loot): thin and half-clear, toned by what the drop is.
+GlowConfig.LOOT = {
+	gold = c(236, 190, 96),
+	uncommon = c(112, 196, 146),
+	rare = c(156, 124, 226),
+	width = 1.6,
+	height = 26,
+	transparency = 0.55,
+}
+
+-- The world-event beacon (client WorldEvent): a flame-toned column over its site, seen across the map, fading out
+-- as the camera comes close so it never fills the screen.
+GlowConfig.EVENT_BEACON = {
+	color = c(255, 150, 64),
+	width = 8, -- studs, up close
+	widthPerStud = 0.01, -- and this much per stud of distance past that (30 wide at 3,000: ~6 pixels on a phone)
+	height = 1400,
+	farTransparency = 0.55,
+	fadeFrom = 900, -- studs: fully at farTransparency beyond this
+	fadeTo = 250, -- studs: invisible within this
 }
 
 return GlowConfig

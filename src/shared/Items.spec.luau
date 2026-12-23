@@ -2,7 +2,7 @@
 -- Headless spec for Items (`lune run test`): every entry has a name, a known kind and a whole sell price.
 local Items = require(script.Parent.Items)
 
-local KINDS = { Material = true, Potion = true, Food = true, Trophy = true, Blade = true }
+local KINDS = { Material = true, Potion = true, Food = true, Trophy = true, Blade = true, Remedy = true }
 
 return function()
 	for id, item in Items do
