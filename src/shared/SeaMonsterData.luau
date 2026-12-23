@@ -140,12 +140,6 @@ function Data.swims(p: Vector3): boolean
 	return SeaLayout.inSea(p.X, p.Z) and p.Y < SeaLayout.SEA_Y + Data.SWIM_TOP
 end
 
--- Whether this kind can bite a swimmer at `p` from the shallowest it goes. Only such a swimmer is hunted and paid, so
--- nobody earns from the safe water above it.
-function Data.reaches(kind: Kind, p: Vector3): boolean
-	return Data.swims(p) and p.Y <= SeaLayout.SEA_Y - kind.minDepth + kind.strikeRange
-end
-
 -- `p` moved up or down into the water this kind keeps to; nil where the water is too shallow for it.
 function Data.keep(kind: Kind, p: Vector3): Vector3?
 	local low = (SeaLayout.groundAt(p.X, p.Z)) + kind.clear
@@ -170,6 +164,17 @@ end
 function Data.inLeash(kind: Kind, home: Vector3, p: Vector3): boolean
 	local dx, dz = p.X - home.X, p.Z - home.Z
 	return dx * dx + dz * dz <= kind.leash * kind.leash
+end
+
+-- Whether a monster of this home can bite a swimmer at `p`: inside its leash, with water it keeps to straight above or
+-- below `p` and near enough. Only such a swimmer is hunted and paid, so nobody earns from the safe water over it, from a
+-- shelf it cannot enter or from outside its leash.
+function Data.reaches(kind: Kind, home: Vector3, p: Vector3): boolean
+	if not (Data.swims(p) and Data.inLeash(kind, home, p)) then
+		return false
+	end
+	local kept = Data.keep(kind, p)
+	return kept ~= nil and math.abs(kept.Y - p.Y) <= kind.strikeRange
 end
 
 return Data

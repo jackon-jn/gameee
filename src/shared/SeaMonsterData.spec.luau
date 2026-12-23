@@ -36,8 +36,17 @@ return function()
 	assert(not Data.swims(Vector3.new(0, sea - 20, 0)), "nobody inland is hunted")
 	for id, kind in Data.KINDS do
 		local top = math.min(sea, sea - kind.minDepth + kind.strikeRange)
-		assert(Data.reaches(kind, Vector3.new(3050, top - 1, 5080)), `{id}: hunts and pays a swimmer it can bite`)
-		assert(not Data.reaches(kind, Vector3.new(3050, top + 2, 5080)), `{id}: nobody is paid from out of its reach`)
+		local home = Vector3.new(3050, sea - 200, 5080)
+		assert(Data.reaches(kind, home, Vector3.new(3050, top - 1, 5080)), `{id}: hunts and pays a swimmer it can bite`)
+		assert(
+			not Data.reaches(kind, home, Vector3.new(3050, top + 2, 5080)),
+			`{id}: nobody is paid from over its reach`
+		)
+		local out = Vector3.new(3050 + kind.leash + 1, top - 1, 5080)
+		assert(not Data.reaches(kind, home, out), `{id}: nobody is paid from outside its leash`)
 	end
+	-- a shelf inside the leash that the wyrm cannot enter: no bite there, so no pay
+	local wyrm = Vector3.new(3050, -220, 5080)
+	assert(not Data.reaches(Data.KINDS.Blotwyrm, wyrm, Vector3.new(3196, -70, 4708)), "no safe spot on the shelf")
 	assert(Data.keep(Data.KINDS.Blotwyrm, Vector3.new(0, -40, 4900)) == nil, "the wyrm stays in the deep")
 end

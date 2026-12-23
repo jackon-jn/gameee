@@ -41,7 +41,7 @@ local function nearestSwimmer(kind: Data.Kind, home: Vector3, p: Vector3, range:
 	local best: BasePart?, bestDistance = nil, range
 	for _, player in Players:GetPlayers() do
 		local root = living(player)
-		if root and Data.reaches(kind, root.Position) and Data.inLeash(kind, home, root.Position) then
+		if root and Data.reaches(kind, home, root.Position) then
 			local d = (root.Position - p).Magnitude
 			if d <= bestDistance then
 				best, bestDistance = root, d
@@ -51,13 +51,13 @@ local function nearestSwimmer(kind: Data.Kind, home: Vector3, p: Vector3, range:
 	return best
 end
 
--- Each player near the body and deep enough to be bitten (a rider on the surface did not fight it) gets a full share of their own; nothing lies in the water to be taken by another.
-local function pay(kind: Data.Kind, p: Vector3)
+-- Each player near the body and where it could bite them (a rider on the surface did not fight it) gets a full share of their own; nothing lies in the water to be taken by another.
+local function pay(kind: Data.Kind, home: Vector3, p: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = living(player)
 		if
 			root
-			and Data.reaches(kind, root.Position)
+			and Data.reaches(kind, home, root.Position)
 			and (root.Position - p).Magnitude <= kind.lootRadius
 			and Frontier.allows(player, root.Position)
 		then
@@ -157,7 +157,7 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(kind, root.Position)
+	pay(kind, home, root.Position)
 	task.wait(0.5) -- the clients' death burst
 	model:Destroy()
 end
