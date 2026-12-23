@@ -19,6 +19,7 @@ local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, co
 	Kit.column(model, "Brazier", at, 5, 3.5, stone)
 	local flame = Kit.ball(model, "Flame", at + V3(0, 6, 0), 2.6, "Firelight", false)
 	Kit.light(flame, color, 60, bright)
+	Kit.tag(flame, "AmbientLoop", { Loop = "FireLoop", Range = 50 })
 	if color == FIRE then
 		flame.Color = Color3.fromRGB(255, 122, 44) -- the shared Firelight turns yellow-green under the red grade
 	end
