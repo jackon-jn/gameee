@@ -31,6 +31,9 @@ type Session = {
 	startedAt: number, -- of the reel game
 	seed: number,
 	fish: FishData.Fish?,
+	rating: string?, -- of the cast, as the client says; it only changes the wait
+	shakes: number, -- in this wait
+	shakeAt: number, -- os.clock() of the last one
 }
 
 local STEP = 0.2
@@ -116,10 +119,14 @@ local function landing(root: BasePart, flat: Vector3): (Vector3?, number)
 end
 
 local function startWait(player: Player, session: Session, save: Save)
-	local wait = FishingConfig.BITE_WAIT
 	session.phase = "Floating"
+	session.shakes = 0
 	session.untilAt = os.clock()
-		+ (if save.landed == 0 then FishingConfig.FIRST_BITE_WAIT else openRng:NextNumber(wait.min, wait.max))
+		+ (
+			if save.landed == 0
+				then FishingConfig.FIRST_BITE_WAIT
+				else FishingConfig.biteWait(openRng:NextNumber(), session.rating)
+		)
 	Net.fire("Fishing.State", player, "Floating", { water = session.water, bobber = session.bobber })
 end
 
@@ -150,7 +157,7 @@ local function watch(player: Player, session: Session)
 	end
 end
 
-local function cast(player: Player, target: Vector3)
+local function cast(player: Player, target: Vector3, rating: string?)
 	local root, tool, save = aliveRoot(player), heldRod(player), saved(player)
 	if sessions[player] or not root or not tool or not save then
 		return
@@ -177,10 +184,30 @@ local function cast(player: Player, target: Vector3)
 		startedAt = 0,
 		seed = 0,
 		fish = nil,
+		rating = rating,
+		shakes = 0,
+		shakeAt = 0,
 	}
 	sessions[player] = session
 	startWait(player, session, save)
 	task.spawn(watch, player, session)
+end
+
+-- Brings the bite sooner; never later, and never leaves less than the floor.
+local function shake(player: Player)
+	local session, now = sessions[player], os.clock()
+	if
+		not session
+		or session.phase ~= "Floating"
+		or session.shakes >= FishingConfig.SHAKE_MAX
+		or now - session.shakeAt < FishingConfig.SHAKE_EVERY
+	then
+		return
+	end
+	session.shakes += 1
+	session.shakeAt = now
+	local least = math.min(session.untilAt, now + FishingConfig.SHAKE_FLOOR)
+	session.untilAt = math.max(least, session.untilAt - FishingConfig.SHAKE_CUT)
 end
 
 local function hook(player: Player)
@@ -351,10 +378,20 @@ function Fishing.start()
 
 	Net.on("Fishing.Cast", {
 		perSecond = 3,
-		check = function(_, target)
-			return finite(target)
+		check = function(_, target, rating)
+			local known = rating == nil
+			for _, each in FishingConfig.CASTS do
+				known = known or each.id == rating
+			end
+			return known and finite(target)
 		end,
 	}, cast)
+	Net.on("Fishing.Shake", {
+		perSecond = 3,
+		check = function()
+			return true
+		end,
+	}, shake)
 	Net.on("Fishing.Hook", {
 		perSecond = 5,
 		check = function()

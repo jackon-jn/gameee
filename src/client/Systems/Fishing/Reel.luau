@@ -1,16 +1,18 @@
 --!strict
--- What a line shows: the cast meter, the "!" and splash at the bite, and the reel track. It only draws; the rules
+-- What a line shows: the cast meter and rating, the "!" and splash at the bite, and the reel track. It only draws; the rules
 -- are in Shared.FishingSim. safeArea keeps fishing screens clear of the hotbar and the touch skill buttons.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local FishData = require(ReplicatedStorage.Shared.FishData)
+local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local VITALS = 48 -- px the CombatHud bars take above the hotbar
+local RATING_COLORS = { Perfect = Theme.GOLD, Great = Theme.PARCHMENT, Bad = Theme.MUTED } :: { [string]: Color3 }
 
 local Reel = {}
 
@@ -72,8 +74,38 @@ function Reel.meter(alpha: number?)
 		back.Size = UDim2.fromOffset(160, 10)
 		Theme.stroke(back)
 		meterGui, meterFill = gui, box(back, Theme.GOLD, 0)
+		local upTo = 1
+		for _, cast in FishingConfig.CASTS do -- best first: the zones at the top of the meter
+			if cast.from > 0 then
+				local zone = box(back, Theme.PARCHMENT, if upTo == 1 then 0.45 else 0.75)
+				zone.Position = UDim2.fromScale(cast.from, 0)
+				zone.Size = UDim2.fromScale(upTo - cast.from, 1)
+				zone.ZIndex = 2 -- stays marked once the fill passes under it
+				upTo = cast.from
+			end
+		end
 	end
 	(meterFill :: Frame).Size = UDim2.fromScale(alpha, 1)
+end
+
+-- The cast's rating word by the bobber for a second; skipped when it has not streamed in.
+function Reel.rating(bobber: BasePart?, id: string)
+	if not bobber or not bobber.Parent then
+		return
+	end
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(120, 32)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
+	board.AlwaysOnTop = true
+	local word = Theme.label(
+		board,
+		id,
+		{ size = 24, title = true, color = RATING_COLORS[id], alignX = Enum.TextXAlignment.Center }
+	)
+	word.Size = UDim2.fromScale(1, 1)
+	word.TextStrokeTransparency = 0.2
+	board.Parent = bobber
+	task.delay(1, board.Destroy, board)
 end
 
 function Reel.clearBite()

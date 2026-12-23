@@ -14,8 +14,10 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Banners = require(script.Parent.Banners)
 local Panels = require(script.Panels)
 local Reel = require(script.Reel)
+local Shake = require(script.Shake)
 
 local MAX_STEPS = 5 -- reel ticks one frame may catch up
+local DIP_TIME = 0.35 -- seconds the bobber ducks on a shake
 local TOASTS = {
 	Dry = "No water there",
 	Full = "Your creel is full. Sell some fish first.",
@@ -32,6 +34,8 @@ local phase = "Idle" -- or the server's "Floating", "Bite", "Reel"
 local down = false -- the rod's button, as it physically is
 local chargeAt: number? = nil -- os.clock() when the cast began to charge
 local hooked = false
+local rating: string? = nil -- of the last cast, until its word has shown
+local dipAt = -math.huge -- os.clock() of the last shake
 local bobber: BasePart? = nil
 local rest = Vector3.zero -- where the server put the bobber
 
@@ -65,6 +69,7 @@ local function reset()
 	sim = nil
 	bobber = nil
 	Reel.hide()
+	Shake.stop()
 end
 
 local function castAlong(charge: number)
@@ -79,7 +84,8 @@ local function castAlong(charge: number)
 		look = root.CFrame.LookVector * flat
 	end
 	local distance = FishingConfig.MIN_CAST + (FishingConfig.MAX_CAST - FishingConfig.MIN_CAST) * charge
-	Net.fireServer("Fishing.Cast", root.Position + look.Unit * distance)
+	rating = FishingConfig.rate(charge).id
+	Net.fireServer("Fishing.Cast", root.Position + look.Unit * distance, rating)
 	Sounds.play("Whoosh")
 end
 
@@ -88,6 +94,10 @@ local function press()
 	if phase == "Idle" then
 		chargeAt = os.clock()
 	elseif phase == "Floating" then
+		if Shake.justGone() then
+			return
+		end
+		Shake.stop()
 		Net.fireServer("Fishing.Cancel")
 	elseif phase == "Bite" and not hooked then
 		hooked = true
@@ -101,7 +111,7 @@ local function release()
 	chargeAt = nil
 	Reel.meter(nil)
 	if since and phase == "Idle" then
-		castAlong(math.min(1, (os.clock() - since) / FishingConfig.CHARGE_TIME))
+		castAlong(FishingConfig.charge(os.clock() - since))
 	end
 end
 
@@ -150,8 +160,17 @@ local function onState(state: string, detail: any)
 		if typeof(part) == "Instance" and part:IsA("BasePart") and part ~= bobber then
 			bobber, rest = part, part.Position
 		end
+		if rating then -- a missed bite floats again without a new word
+			Reel.rating(bobber, rating)
+			rating = nil
+		end
+		Shake.start(function()
+			dipAt = os.clock()
+			Net.fireServer("Fishing.Shake")
+		end)
 	elseif state == "Bite" then
 		phase, hooked = "Bite", false
+		Shake.stop()
 		Reel.bite(bobber)
 	elseif state == "Reel" then
 		local params = FishingSim.PARAMS[detail.rarity]
@@ -191,7 +210,7 @@ end
 
 local function frame()
 	if chargeAt then
-		Reel.meter(math.min(1, (os.clock() - chargeAt) / FishingConfig.CHARGE_TIME))
+		Reel.meter(FishingConfig.charge(os.clock() - chargeAt))
 	end
 	if sim then
 		stepReel(sim)
@@ -199,6 +218,10 @@ local function frame()
 	if bobber and bobber.Parent then
 		-- client only: a gentle bob, a deep dip while something bites
 		local y = if phase == "Bite" then -0.7 else math.sin(os.clock() * 2.2) * 0.12
+		local dip = (os.clock() - dipAt) / DIP_TIME
+		if phase == "Floating" and dip < 1 then
+			y -= math.sin(dip * math.pi) * 0.45
+		end
 		bobber.Position = rest + Vector3.new(0, y, 0)
 	end
 end
