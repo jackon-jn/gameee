@@ -3,8 +3,8 @@
     PY=/Applications/Blender.app/Contents/Resources/*/python/bin/python3.*   (any Python with numpy)
     $PY -I scripts/retarget.py <clips.json> <folder of the packs> <out.luau>
 
-clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?}
-(travel: the clip runs through the world; its path is taken out of the Root and printed). R6 has no elbows or knees, so an arm points
+clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "then"?}
+(then: a file that goes on where this clip ends; travel: the clip runs through the world; its path is taken out of the Root and printed). R6 has no elbows or knees, so an arm points
 from the shoulder to the source hand, a leg from the hip to the source ankle, both slide a little along themselves
 where the source bends them, and the blade follows the source fist. Output format: src/shared/MoveClips.luau, plus a
 Grip track (the weapon's handle in the Right Arm's space, rotation only; Y along the blade, X along the edge).
@@ -333,6 +333,13 @@ def main(spec, packs, target):
         n = max(int(round((b - a) / speed * FPS)), 1)
         times = np.linspace(0, (b - a) / speed, n + 1)
         out, tips = retarget(g, tracks, a + times * speed, c.get("travel", False))
+        if "then" in c:
+            g2 = Gltf(os.path.join(packs, c["then"]))
+            tracks2, whole2 = g2.clip(None)
+            more = np.arange(1, int(whole2 * FPS) + 1) / FPS
+            out2, tips2 = retarget(g2, tracks2, more)
+            out = {k: out[k] + out2[k] for k in out}
+            times, tips = np.concatenate([times, times[-1] + more]), np.concatenate([tips, tips2])
         pace = np.linalg.norm(np.diff(tips, axis=0), axis=1) * FPS
         print(f'{c["name"]:16} {times[-1]:.2f}s  tip studs/s:', " ".join(str(int(pace[i:i + 3].max())) for i in range(0, len(pace), 3)))
         lines += [f'\t{c["name"]} = {{', f"\t\tlength = {times[-1]:.4f},", f'\t\tloop = {str(c.get("loop", False)).lower()},',

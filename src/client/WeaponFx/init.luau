@@ -207,13 +207,24 @@ end
 
 -- One attack: draws each of its slashes or stabs when the blade starts to move. `whole`: the blade is full of souls, so
 -- its last blow is the huge one.
-function WeaponFx.swing(char: Model, id: string, heavy: boolean, clip: WeaponAnims.Clip, scale: number, whole: boolean)
+function WeaponFx.swing(
+	char: Model,
+	id: string,
+	heavy: boolean,
+	clip: WeaponAnims.Clip,
+	scale: number,
+	whole: boolean,
+	speed: number
+)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
 	end
 	local list = pathsOf(id, clip)
-	for i, swing in list do
+	for i, path in list do
+		local swing = table.clone(path)
+		swing.from /= speed
+		swing.to /= speed
 		task.delay(math.max(swing.from - 0.02, 0), function()
 			if not char.Parent then
 				return

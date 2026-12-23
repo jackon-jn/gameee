@@ -5,6 +5,7 @@
 -- CFrame in its joint's Part0 space about the joint's pivot (X right, Y up, -Z forward), as in Shared.AnimSets.
 local FistClips = require(script.Parent.FistClips)
 local MoveClips = require(script.Parent.MoveClips)
+local SwordClips = require(script.Parent.SwordClips)
 
 local MoveAnims = {}
 
@@ -13,6 +14,7 @@ local MoveAnims = {}
 export type Pose = {
 	Root: CFrame?,
 	Head: CFrame?,
+	Grip: CFrame?, -- sword clips only: how the handle turns in the right hand
 	LeftHip: CFrame?,
 	RightHip: CFrame?,
 	LeftShoulder: CFrame?,
@@ -41,7 +43,7 @@ local function load(name: string, raw: any)
 	end
 	clips[name] = clip
 end
-for _, file in { MoveClips :: any, FistClips :: any } do
+for _, file in { MoveClips :: any, FistClips :: any, SwordClips :: any } do
 	for name, raw in file :: { [string]: any } do
 		load(name, raw)
 	end
@@ -87,11 +89,19 @@ function MoveAnims.sample(name: string, t: number): Pose
 		Head = if neck
 			then CFrame.new(neck.Position) * (if root then root.Rotation else CFrame.new()) * neck.Rotation
 			else nil,
+		Grip = parts.Grip,
 		LeftHip = parts.LeftHip,
 		RightHip = parts.RightHip,
 		LeftShoulder = parts.LeftShoulder,
 		RightShoulder = parts.RightShoulder,
 	}
+end
+
+-- Where a weapon's handle is in a sword clip's pose, in the HumanoidRootPart's space: Y runs along the blade.
+function MoveAnims.grip(pose: Pose): CFrame
+	local arm = CFrame.new(1, 0.5, 0) * (pose.RightShoulder or CFrame.new()) * CFrame.new(0.5, -0.5, 0)
+	local turn = if pose.Grip then pose.Grip.Rotation else CFrame.new()
+	return (pose.Root or CFrame.new()) * arm * CFrame.new(0, -1, 0) * turn
 end
 
 -- Pose of a stride clip at a stride phase (0..1): every stride has its left leg in front at 0.25 and its right leg at
@@ -109,7 +119,7 @@ function MoveAnims.stride(name: string, phase: number): Pose
 	return pose
 end
 
-local PARTS = { "Root", "Head", "LeftHip", "RightHip", "LeftShoulder", "RightShoulder" }
+local PARTS = { "Root", "Head", "Grip", "LeftHip", "RightHip", "LeftShoulder", "RightShoulder" }
 
 -- over on top of under at weight w (0..1); a part only one of them has comes from that one.
 function MoveAnims.mix(under: Pose, over: Pose, w: number): Pose

@@ -70,6 +70,9 @@ local STAR: Kit.Spec = {
 }
 
 type Trails = { Trail }
+-- A whole-body attack (WeaponAnims.Clip.body) that is playing: the newest lies on top of the one it cut short, and both
+-- keep moving while they cross over.
+type Layer = { name: string, t: number, release: number }
 local NO_TRAILS: Trails = {}
 type CharState = {
 	key: Instance?, -- what it fights with (Weapons.held)
@@ -98,6 +101,12 @@ type CharState = {
 	ground: { at: Vector3, normal: Vector3 }?, -- the floor under the blade's end, eased
 	block: number, -- 0..1, how far the guard is up
 	jolt: number, -- 1 when a blow just landed on it, falling to 0
+	speed: number, -- how fast this attack plays (Weapons.speed)
+	layers: { Layer },
+	stance: number, -- 0..1, how far the body stands ready to fight
+	still: number, -- seconds into the stance's loop
+	body: MoveAnims.Pose?, -- the whole-body pose shown this frame
+	bodyW: number, -- 0..1, how much of the pose is that one
 }
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -147,6 +156,11 @@ local function stateOf(char: Model): CharState
 			seat = CFrame.new(),
 			block = 0,
 			jolt = 0,
+			speed = 1,
+			layers = {},
+			stance = 0,
+			still = 0,
+			bodyW = 0,
 		}
 		states[char] = s
 	end
@@ -234,7 +248,10 @@ local function isFull(key: Instance, name: string): boolean
 end
 
 local function playClip(s: CharState, clip: WeaponAnims.Clip, step: number, from: WeaponAnims.Row?)
-	s.clip, s.step, s.from, s.t, s.freeze, s.whole = clip, step, from, 0, 0, false
+	s.clip, s.step, s.from, s.t, s.freeze, s.whole, s.speed = clip, step, from, 0, 0, false, 1
+	if clip.body then
+		table.insert(s.layers, { name = clip.body, t = 0, release = 0 })
+	end
 end
 
 local function startClip(char: Model, name: string, step: number)
@@ -263,10 +280,11 @@ local function startClip(char: Model, name: string, step: number)
 		playClip(s, clip, step, if s.clip then s.last else nil) -- cut short: the new clip starts from there
 		s.used = os.clock()
 		s.whole = heavy and s.key ~= nil and isFull(s.key, name)
+		s.speed = Weapons.speed(char, data)
 		local id = styleOf(char)
 		if id and root then
-			WeaponFx.swing(char, id, heavy, clip, tierScale(), s.whole)
-			Voice.swing(root, clip, heavy, volume, s.whole)
+			WeaponFx.swing(char, id, heavy, clip, tierScale(), s.whole, s.speed)
+			Voice.swing(root, clip, heavy, volume, s.whole, s.speed)
 		end
 	end
 end
@@ -466,6 +484,8 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.trails, s.trailOn = if key == char then makeTrails(char) else nil, false
 		s.used, s.out, s.stowed, s.ready, s.shown = os.clock(), 1, false, false, 0
 		s.whole, s.great, s.turn, s.ground = false, 0, CFrame.new(), nil
+		s.stance, s.bodyW, s.body = 0, 0, nil
+		table.clear(s.layers)
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
 			s.look = Look.wear(key, name, tierScale(), function(first)
@@ -596,6 +616,74 @@ function Combat.fistPose(char: Model, pose: MoveAnims.Pose, weight: number, dt: 
 	return out
 end
 
+local function ease(x: number): number
+	local k = math.clamp(x, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
+-- Seconds of a whole-body attack: it takes over from the one before, and settles into the stance.
+local BODY_IN, BODY_OUT, BODY_RELEASE = 0.12, 0.3, 0.2
+
+-- A weapon with real sword animation: lays its stance and attacks over CharacterAnims' whole-body pose. `stand` (0..1) is
+-- how firmly the feet are on the ground. The arms wait for Combat.pose. Any other weapon: `pose` as is.
+function Combat.bodyPose(
+	char: Model,
+	pose: MoveAnims.Pose,
+	stand: number,
+	moving: boolean,
+	weight: number,
+	dt: number
+): MoveAnims.Pose
+	local s = states[char]
+	local set = if s and s.name then WeaponAnims.SETS[s.name] else nil
+	if not (s and set and set.stance and s.key and s.key.Parent == char) then
+		return pose
+	end
+	s.still += dt
+	local calm = s.clip == nil or s.clip.body ~= nil -- drawing and putting away pose the arms on their own
+	s.stance = math.clamp(s.stance + (if calm then dt else -dt) / 0.25, 0, 1)
+	local body, total = MoveAnims.sample(set.stance, s.still), ease(s.stance) * stand
+	local step = if os.clock() < s.freeze then 0 else dt * s.speed
+	local covered = 0 -- the newest layer that hides everything under it
+	for i, layer in s.layers do
+		local newest = i == #s.layers
+		local length = MoveAnims.length(layer.name)
+		layer.t += step
+		-- walking off after the blow, or putting the weapon away, ends it early
+		local clip = s.clip
+		local free = newest and moving and not (clip and clip.body == layer.name and layer.t < (clip.gap or 0))
+		if free or not calm or layer.release > 0 then
+			layer.release += dt / BODY_RELEASE
+		end
+		if layer.t >= length or layer.release >= 1 then
+			layer.release = math.max(layer.release, 1)
+			if newest and clip and clip.body == layer.name then
+				s.clip, s.step, s.whole = nil, nil, false
+			end
+			covered = i
+			continue
+		end
+		local w = ease(layer.t / BODY_IN) * ease((length - layer.t) / BODY_OUT) * (1 - ease(layer.release))
+		if layer.t >= BODY_IN then
+			covered = math.max(covered, i - 1)
+		end
+		local both = 1 - (1 - total) * (1 - w)
+		if both > 0 then
+			body, total = MoveAnims.mix(body, MoveAnims.sample(layer.name, layer.t), w / both), both
+		end
+	end
+	for _ = 1, covered do
+		table.remove(s.layers, 1)
+	end
+	local w = total * s.out * weight * (1 - s.block)
+	s.body, s.bodyW = body, w
+	local out = MoveAnims.mix(pose, {
+		Root = body.Root,
+		Head = if pose.Head then body.Head else CFrame.new():Lerp(body.Head :: CFrame, w),
+	}, w)
+	return MoveAnims.mix(out, { LeftHip = body.LeftHip, RightHip = body.RightHip }, math.min(w, stand))
+end
+
 -- Called by CharacterAnims for every character, after its movement pose, before the climb or swim pose.
 function Combat.pose(char: Model, rig: Rig, info: Info)
 	if FistStyle.on(char) then
@@ -610,6 +698,8 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 			setTrails(s, false)
 			putDown(char, s)
 			s.key, s.clip, s.step = nil, nil, nil
+			s.stance, s.bodyW, s.body = 0, 0, nil
+			table.clear(s.layers)
 		end
 		return
 	end
@@ -619,7 +709,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	local row = WeaponAnims.holdRow(set.hold, info.move, info.phase)
 	if clip then
 		if os.clock() >= s.freeze then
-			s.t += info.dt
+			s.t += info.dt * s.speed
 		end
 		local len = WeaponAnims.length(clip)
 		if s.t >= len then
@@ -639,10 +729,11 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 	clipW = math.max(clipW, s.block) -- a guard is a full pose, like a clip
 	s.last, s.clipW = row, clipW
 	stow(s, set, char, info.move > 0.3, info.special > 0.5, info.dt)
-	local w = (1 - info.special) * (1 - info.flip) * s.out
-	if w <= 0 then
+	local armW = (1 - info.special) * (1 - info.flip) * s.out
+	if armW <= 0 then
 		return
 	end
+	local w = armW * (1 - s.bodyW) -- a whole-body clip has already turned the body and moved the legs
 	-- Body turn about the hips; the legs and most of the head stay where they were.
 	local still = 1 - info.move
 	local stance = row[11] * still * w
@@ -667,10 +758,14 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		local pose = WeaponAnims.arm(side, pitch, out, roll)
 		return WeaponGuard.arm(Vector3.new(side, 0.5, 0), WeaponAnims.hand(side, pose), blocks) * pose
 	end
-	blend(rig.RightShoulder, arm(1, row[1], row[2], row[3]), w)
+	blend(rig.RightShoulder, arm(1, row[1], row[2], row[3]), armW)
 	local leftW = if set.hold.leftFree then clipW else 1
 	if leftW > 0 then
-		blend(rig.LeftShoulder, arm(-1, row[5], row[6], row[7]), w * leftW)
+		blend(rig.LeftShoulder, arm(-1, row[5], row[6], row[7]), armW * leftW)
+	end
+	if s.body and s.bodyW > 0 then
+		blend(rig.RightShoulder, s.body.RightShoulder :: CFrame, s.bodyW)
+		blend(rig.LeftShoulder, s.body.LeftShoulder :: CFrame, s.bodyW)
 	end
 end
 
@@ -724,13 +819,17 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local points = WeaponGuard.points(name)
 	local rightArm = inTorso(rig.RightShoulder)
 	local at = rightArm * WeaponAnims.grip(set.wrist or row[4])
+	if s.body and s.body.Grip then
+		at = at:Lerp(rightArm * CFrame.new(0, -1, 0) * s.body.Grip.Rotation, s.bodyW)
+	end
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	if points then
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
 		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
-		local plan = WeaponGuard.planned(name, 1, info.move, if s.clip then s.step else nil, s.t, s.clipW)
-		local rest = CFrame.new():Lerp(plan, w * (1 - s.block)) * at.Rotation
+		local plan =
+			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
+		local rest = CFrame.new():Lerp(plan, w * (1 - s.block) * (1 - s.bodyW)) * at.Rotation
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
 		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
 		local turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, s.turn, info.dt, slide.Y)
@@ -809,7 +908,7 @@ local function stepBlock()
 			and humanoid ~= nil
 			and handsFree(humanoid)
 			and now >= brokenUntil
-			and Weapons.busy(comboOf(key), data, now) <= 0
+			and Weapons.busy(comboOf(key), data, now, Weapons.speed(char :: Model, data)) <= 0
 			and (not blocking or key == blockKey)
 		blockKey = key
 	end
@@ -851,6 +950,9 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	return if hit then math.max(hit.Distance - gap, 0) else far
 end
 
+local EARLY = 0.25 -- seconds
+local queued = false
+
 -- One click with `expected`: the clicked Tool, or the character itself for bare hands.
 local function attack(expected: Instance)
 	local char = player.Character
@@ -863,8 +965,18 @@ local function attack(expected: Instance)
 	if heldBack() then
 		return
 	end
-	local step = Weapons.next(comboOf(key), data, os.clock(), 0, isFull(key, name))
+	local speed = Weapons.speed(char, data)
+	local step = Weapons.next(comboOf(key), data, os.clock(), 0, isFull(key, name), speed)
 	if not step then
+		-- a click just too early strikes as soon as it may
+		local left = Weapons.busy(comboOf(key), data, os.clock(), speed)
+		if key ~= char and left < EARLY and not queued then
+			queued = true
+			task.delay(left + 0.01, function()
+				queued = false
+				attack(expected)
+			end)
+		end
 		return
 	end
 	face(root, flatLook())
@@ -872,7 +984,7 @@ local function attack(expected: Instance)
 		Net.fireServer("Combat.Punch") -- a Tool's click reaches the server by itself
 	end
 	startClip(char, name, step)
-	for _, at in Weapons.strokes(data, step) do
+	for _, at in Weapons.strokes(data, step, speed) do
 		task.delay(at, function()
 			if player.Character == char and heldWeapon() == key then
 				predictHit(char, name, step)
@@ -886,8 +998,8 @@ local function attack(expected: Instance)
 		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
 	end
 	if clip and carry ~= 0 then
-		local strokes = Weapons.strokes(data, step)
-		local from = (clip.windup or 0) * 0.6
+		local strokes = Weapons.strokes(data, step, speed)
+		local from = if clip.body and clip.trail then clip.trail[1] / speed * 0.5 else (clip.windup or 0) * 0.6 / speed
 		local to = math.max(strokes[#strokes], from + 0.12)
 		local now = os.clock()
 		dashing = { dir = flatLook(), speed = carry / (to - from), from = now + from, to = now + to }
@@ -988,6 +1100,16 @@ local function stepDash()
 	end
 end
 
+-- A whole-body blow plants the feet: until the next click may cut it short, the move keys wait.
+local function plant()
+	local char = player.Character
+	local s = if char then states[char] else nil
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if s and humanoid and s.clip and s.clip.body and s.t < (s.clip.gap or 0) then
+		humanoid:Move(Vector3.zero)
+	end
+end
+
 local function makeInput()
 	local context = Instance.new("InputContext")
 	context.Name = "Combat"
@@ -1080,6 +1202,7 @@ function Combat.start()
 	end
 	local RunService = game:GetService("RunService")
 	RunService.PreSimulation:Connect(stepDash)
+	RunService:BindToRenderStep("CombatPlant", Enum.RenderPriority.Input.Value + 1, plant)
 	RunService.PreSimulation:Connect(stepBlock)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then

@@ -167,10 +167,11 @@ local function swing(character: Model, expected: Instance)
 		return
 	end
 	local full = Powers.full(key, name)
-	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full)
+	local speed = Weapons.speed(character, data)
+	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full, speed)
 	if step then
 		announce(character, name, step)
-		for _, at in Weapons.strokes(data, step) do
+		for _, at in Weapons.strokes(data, step, speed) do
 			task.delay(at, land, key, character, data, name, step, full)
 		end
 	end

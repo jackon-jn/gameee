@@ -615,8 +615,10 @@ local function step(char: Model, dt: number)
 	-- Bare hands: punches, block and hurt clips over the whole body.
 	pose = Combat.fistPose(char, pose, (1 - s.special) * (1 - flipW) * (1 - s.crawl), dt)
 
-	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
 	local feetW = g * (1 - move) * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0))
+	pose = Combat.bodyPose(char, pose, feetW, move > 0.3, (1 - s.special) * (1 - flipW) * (1 - s.crawl), dt)
+
+	-- Standing still: each leg slides to meet the ground under its foot (steps, slopes).
 	local k = 1 - math.exp(-AnimSets.FEET.omega * dt)
 	s.feetL += ((if feetW > 0 then groundRise(rig, -1) * feetW else 0) - s.feetL) * k
 	s.feetR += ((if feetW > 0 then groundRise(rig, 1) * feetW else 0) - s.feetR) * k

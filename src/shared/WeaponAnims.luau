@@ -27,6 +27,7 @@ export type Clip = {
 	shape: string?, -- hit box: "cut" | "thrust" | "round" | "shot"
 	power: number?,
 	step: number?, -- studs the attack carries the fighter forward
+	body: string?, -- a Shared.MoveAnims clip moves the whole body; the keys only hold the weapon
 }
 export type Hold = {
 	idle: Row, -- same columns as a key, without t
@@ -49,6 +50,7 @@ export type Set = {
 	wrist: number?, -- the right wrist stays at this angle (gauntlets are worn, not held)
 	leftWrist: number?, -- the left hand holds one too, at this wrist angle
 	leftOnly: boolean?, -- and the right hand holds nothing (a bow)
+	stance: string?, -- a looping Shared.MoveAnims clip: how the fighter stands with the weapon out
 }
 
 WeaponAnims.CHANNELS = 14

@@ -41,6 +41,17 @@ local Weapons = {}
 
 Weapons.DEFAULT = "Fists" -- how a character with no Tool in its hands fights
 
+-- Attack speed is a stat of the fighter: the server sets the character's `AttackSpeed` (1 = the pace of the clips) and both
+-- sides divide every time of a blow by it. Bare hands keep their own pace.
+Weapons.SPEED = { min = 0.5, max = 2.5 }
+function Weapons.speed(character: Instance, weapon: Weapon): number
+	local speed = character:GetAttribute("AttackSpeed")
+	if weapon.bare or type(speed) ~= "number" or speed ~= speed then
+		return 1
+	end
+	return math.clamp(speed, Weapons.SPEED.min, Weapons.SPEED.max)
+end
+
 -- What a character fights with: the weapon Tool it holds, or with empty hands the character itself and Weapons.DEFAULT.
 -- Nothing while it holds any other Tool. The instance is the key its combo is kept under.
 function Weapons.held(character: Instance): (Instance?, string?)
@@ -95,17 +106,20 @@ function Weapons.newState(): State
 end
 
 -- Seconds until the next click is allowed.
-function Weapons.busy(state: State, weapon: Weapon, now: number): number
+function Weapons.busy(state: State, weapon: Weapon, now: number, speed: number?): number
 	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
-	return math.max(state.at + wait - now, 0)
+	return math.max(state.at + wait / (speed or 1) - now, 0)
 end
 
 -- Every hit time of one step, first to last.
-function Weapons.strokes(weapon: Weapon, step: number): { number }
+function Weapons.strokes(weapon: Weapon, step: number, speed: number?): { number }
 	local times = { weapon.hitAt[step] }
 	local extra = weapon.strokes and weapon.strokes[step]
 	if extra then
 		table.move(extra, 1, #extra, 2, times)
+	end
+	for i, at in times do
+		times[i] = at / (speed or 1)
 	end
 	return times
 end
@@ -119,14 +133,14 @@ end
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
 -- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1. A `full` weapon
 -- (Shared.WeaponPowers) goes straight to its last hit.
-function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, full: boolean?): number?
+function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, full: boolean?, speed: number?): number?
 	local since = now - state.at
-	if Weapons.busy(state, weapon, now) > slack then
+	if Weapons.busy(state, weapon, now, speed) > slack then
 		return nil
 	end
 	if full then
 		state.step = weapon.hits
-	elseif since > weapon.reset or state.step >= weapon.hits then
+	elseif since > weapon.reset / (speed or 1) or state.step >= weapon.hits then
 		state.step = 1
 	else
 		state.step += 1

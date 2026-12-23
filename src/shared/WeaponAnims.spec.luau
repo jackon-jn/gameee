@@ -2,6 +2,7 @@
 -- Checks the weapon key poses (Shared.StyleClips via Shared.WeaponAnims) against the weapon data: keys in time
 -- order, every clip starts and ends on the hold, each melee hit lands inside its trail window with the tip in front,
 -- the trail sweeps a real arc, the sampler stays between its keys, and the body turn helpers keep the legs in place.
+local MoveAnims = require(script.Parent.MoveAnims)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local Weapons = require(script.Parent.Weapons)
 
@@ -52,7 +53,14 @@ return function()
 				if clip.shape == "shot" or clip.left then
 					blade = 0 -- the right hand's tip is not what strikes
 				end
-				if blade > 0 then
+				if blade > 0 and clip.body then
+					local function tipOf(t: number): Vector3
+						return (MoveAnims.grip(MoveAnims.sample(clip.body, t)) * CFrame.new(0, blade, 0)).Position
+					end
+					local tipAt = tipOf(hitAt)
+					assert(tipAt.Z < -1.5, `{label}: tip in front at the hit ({tipAt})`)
+					assert((tipOf(trail[2]) - tipOf(trail[1])).Magnitude > 1.5, `{label}: the trail sweeps an arc`)
+				elseif blade > 0 then
 					local tipAt = WeaponAnims.tip(WeaponAnims.sample(keys, hitAt), blade)
 					assert(tipAt.Z < -1.5, `{label}: tip in front at the hit ({tipAt.Z})`)
 					local from = WeaponAnims.tip(WeaponAnims.sample(keys, trail[1]), blade)

@@ -56,6 +56,9 @@ return function()
 				assert(blade.X < -0.5 and blade.Y > 0.4, `{id} block: the blade is not diagonal across the body`)
 			end
 			for step, clip in WeaponAnims.clips(set) do
+				if clip.body then
+					continue -- real animation: the guard turns it live, by what it finds
+				end
 				local length = WeaponAnims.length(clip)
 				local last: CFrame? = nil
 				for i = 0, math.ceil(length / STEP) do

@@ -1,6 +1,7 @@
 --!strict
 -- Reads the shape of an attack out of its animation clip: the arc the blade tip draws (a flat circle piece) or, when the
 -- blade hardly turns, the line it stabs along. Pure math in Torso space (-Z is forward), for Client.WeaponFx.
+local MoveAnims = require(script.Parent.MoveAnims)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 
 local SlashPath = {}
@@ -54,7 +55,14 @@ function SlashPath.read(clip: WeaponAnims.Clip, length: number, stroke: Stroke?,
 	end
 	local hands, blades = table.create(STEPS + 1) :: { Vector3 }, table.create(STEPS + 1) :: { Vector3 }
 	for i = 0, STEPS do
-		local row = WeaponAnims.sample(clip.keys, window[1] + (window[2] - window[1]) * i / STEPS)
+		local time = window[1] + (window[2] - window[1]) * i / STEPS
+		if clip.body then
+			local grip = MoveAnims.grip(MoveAnims.sample(clip.body, time))
+			hands[i + 1] = grip.Position
+			blades[i + 1] = (grip * CFrame.new(0, length, 0)).Position
+			continue
+		end
+		local row = WeaponAnims.sample(clip.keys, time)
 		hands[i + 1] = WeaponAnims.tip(row, 0, side, wrist)
 		blades[i + 1] = WeaponAnims.tip(row, length, side, wrist)
 	end

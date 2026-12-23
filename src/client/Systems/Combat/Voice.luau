@@ -19,11 +19,18 @@ end
 
 -- One attack: every stroke of its clip is heard when the blade moves, each a little higher than the one before. `whole`
 -- is the blow of the blade full of souls.
-function Voice.swing(root: BasePart, clip: WeaponAnims.Clip, heavy: boolean, volume: number, whole: boolean)
+function Voice.swing(
+	root: BasePart,
+	clip: WeaponAnims.Clip,
+	heavy: boolean,
+	volume: number,
+	whole: boolean,
+	speed: number
+)
 	local strokes = SlashPath.strokes(clip)
 	for i, stroke in strokes do
 		local last = heavy and i == #strokes
-		local at = stroke.from - 0.04
+		local at = stroke.from / speed - 0.04
 		local pitch = 1 + (i - 1) * 0.06
 		after(at, root, if last then "whoosh_heavy" else "whoosh_light", volume, if whole then 0.7 else pitch)
 		if last or i == 1 then

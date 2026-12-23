@@ -4,8 +4,34 @@
 -- so a new weapon is one row in WeaponStyles.
 local WeaponStyles = require(script.Parent.WeaponStyles)
 local StyleClips = require(script.Parent.StyleClips) :: any
+local MoveAnims = require(script.Parent.MoveAnims)
 
 local StyleMoves = { DATA = {} :: { [string]: any }, SETS = {} :: { [string]: any } }
+
+-- Attacks that move the whole body, from real sword animation (Shared.SwordClips). Seconds are read off the clips: the
+-- trail is where the blade is fast, the hit is where it passes in front.
+local BODY: { [string]: { stance: string, moves: { [string]: any } } } = {
+	Sword = {
+		stance = "swordIdle",
+		moves = {
+			cutA = { body = "swordCutA", trail = { 0.2, 0.32 }, hit = 0.24, gap = 0.44, step = 3, power = 1 },
+			cutB = { body = "swordCutB", trail = { 0.2, 0.34 }, hit = 0.25, gap = 0.48, step = 3, power = 1 },
+			over = { body = "swordOver", trail = { 0.46, 0.62 }, hit = 0.53, gap = 0.72, step = 3, power = 1.1 },
+			dash = { body = "swordDash", trail = { 0.25, 0.38 }, hit = 0.32, gap = 0.58, step = 8, power = 1.1 },
+			slam = {
+				body = "swordSlam",
+				trail = { 0.6, 0.74 },
+				hit = 0.68,
+				gap = 0.86,
+				done = 1.1,
+				step = 5,
+				power = 1.93,
+				shape = "round",
+				slam = true,
+			},
+		},
+	},
+}
 
 -- Hit box of one clip: a thrust is long and narrow, a round one circles the body, a cut covers the front.
 local function box(shape: string, reach: number): { number }
@@ -19,13 +45,21 @@ end
 
 for id, style in WeaponStyles.DATA do
 	local kind = StyleClips[style.kind]
+	local body = BODY[style.kind]
 	local dps = WeaponStyles.dps(style.tier)
 	local band = WeaponStyles.band(style.tier)
 	local combo, boxes, strokes = {}, {}, {}
 	local gaps, hitAt, damage, hitstop, shake = {}, {}, {}, {}, {}
 	local count = #style.moves
 	for step, name in style.moves do
-		local clip = assert(kind.moves[name], `{id}: {style.kind} has no clip {name}`)
+		local clip = if body then body.moves[name] else nil
+		if clip then
+			local length = MoveAnims.length(clip.body)
+			clip.shape = clip.shape or "cut"
+			clip.keys = { { 0, table.unpack(kind.hold.idle) }, { length, table.unpack(kind.hold.idle) } }
+		else
+			clip = assert(kind.moves[name], `{id}: {style.kind} has no clip {name}`)
+		end
 		local extra = {}
 		for _, more in clip.more or {} do
 			table.insert(extra, more[3])
@@ -65,6 +99,7 @@ for id, style in WeaponStyles.DATA do
 		draw = kind.moves.draw,
 		away = kind.moves.away,
 		length = style.reach,
+		stance = if body then body.stance else nil,
 	}
 end
 
