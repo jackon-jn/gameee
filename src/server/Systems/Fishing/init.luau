@@ -127,7 +127,7 @@ local function startWait(player: Player, session: Session, save: Save)
 				then FishingConfig.FIRST_BITE_WAIT
 				else FishingConfig.biteWait(openRng:NextNumber(), session.rating)
 		)
-	Net.fire("Fishing.State", player, "Floating", { water = session.water, bobber = session.bobber })
+	Net.fire("Fishing.State", player, "Floating", { water = session.water })
 end
 
 -- Moves one session along until it ends or another takes its place.

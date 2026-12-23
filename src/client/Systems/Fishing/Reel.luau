@@ -88,11 +88,8 @@ function Reel.meter(alpha: number?)
 	(meterFill :: Frame).Size = UDim2.fromScale(alpha, 1)
 end
 
--- The cast's rating word by the bobber for a second; skipped when it has not streamed in.
-function Reel.rating(bobber: BasePart?, id: string)
-	if not bobber or not bobber.Parent then
-		return
-	end
+-- The cast's rating word by the bobber for a second.
+function Reel.rating(bobber: BasePart, id: string)
 	local board = Instance.new("BillboardGui")
 	board.Size = UDim2.fromOffset(120, 32)
 	board.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)

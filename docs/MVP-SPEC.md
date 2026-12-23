@@ -1035,7 +1035,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 | `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
 | `Fishing.Sell` | toServer | a fish's `u`, or 0 | whole number; a `FishMerchant` within 16 studs; the player holds the fish. 0 sells everything below Legendary |
 | `Fishing.Cook` | toServer | recipe id | known recipe; a `CookingFire` within 16 studs; the creel holds the fish. Uses the cheapest fish that fit, never Legendary or Mythic |
-| `Fishing.State` | toClient | phase, detail | `Floating` {water, bobber}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
+| `Fishing.State` | toClient | phase, detail | `Floating` {water}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
 | `Fishing.Landed` | toClient | {u, id, g}, new species, new best weight | |
 | `Fishing.Creel` | toClient | {fish, best} | the whole creel: on load, after a sale and after cooking. A catch sends only `Landed` |
 | `Fishing.Sold`, `Fishing.Cooked` | toClient | count and gold; item id | |

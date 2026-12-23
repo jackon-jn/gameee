@@ -152,18 +152,22 @@ local function onCharacter(character: Model)
 	end
 end
 
+-- Your bobber arrives a moment after the "Floating" that announces it, so it is taken as it lands.
+local function onBobber(part: Instance)
+	if part.Name ~= "Bobber" or not part:IsA("BasePart") or part:GetAttribute("UserId") ~= player.UserId then
+		return
+	end
+	bobber, rest = part, part.Position
+	if rating then
+		Reel.rating(part, rating)
+		rating = nil
+	end
+end
+
 local function onState(state: string, detail: any)
 	if state == "Floating" then
 		phase, hooked, chargeAt = "Floating", false, nil
 		Reel.hide()
-		local part: unknown = detail.bobber -- nil when it has not streamed in
-		if typeof(part) == "Instance" and part:IsA("BasePart") and part ~= bobber then
-			bobber, rest = part, part.Position
-		end
-		if rating then -- a missed bite floats again without a new word
-			Reel.rating(bobber, rating)
-			rating = nil
-		end
 		Shake.start(function()
 			dipAt = os.clock()
 			Net.fireServer("Fishing.Shake")
@@ -237,6 +241,7 @@ function Fishing.start()
 		Panels.card(caught, isNew, isBest)
 	end)
 	Net.onClient("Fishing.State", onState)
+	workspace.ChildAdded:Connect(onBobber)
 	Panels.start(Fishing.creel, Fishing.changed)
 
 	player.ChildAdded:Connect(function(child)
