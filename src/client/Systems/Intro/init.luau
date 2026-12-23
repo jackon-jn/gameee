@@ -97,12 +97,16 @@ local function showHint()
 		end
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
 		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
+		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
+		screen.Enabled = not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == ""
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	local tracking = Players.LocalPlayer:GetAttributeChangedSignal("TrackedQuest"):Connect(place)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
 	screen.Destroying:Once(function()
 		placing:Disconnect()
+		tracking:Disconnect()
 	end)
 	local conn: RBXScriptConnection
 	conn = Net.onClient("Forge.Begin", function()
