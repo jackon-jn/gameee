@@ -1,6 +1,7 @@
 --!strict
 -- The Week 1 chapters (docs/MVP-SPEC.md, "Chronicle: chapters, Memory Shards and ink-stains"). Each chapter is done when
 -- the player's Memory Book holds enough entries of one kind; they are worked out from the saved entries, never saved.
+local Bosses = require(script.Parent.Bosses)
 local StoryQuest = require(script.Parent.StoryQuest)
 
 export type Chapter = { title: string, goal: string, prefix: string, need: number, only: { string }? }
@@ -11,12 +12,18 @@ local Chapters = {}
 -- cyber east is sealed, so the last chapter walks the player to the unwritten edge before the prophecy.
 Chapters.SEALS = { "seal:cyber" }
 
+-- The wardens that count for chapter 5: the sea's Blotwyrm is a mini-boss too, but no warden.
+Chapters.WARDENS = {} :: { string }
+for id in Bosses.MINI do
+	table.insert(Chapters.WARDENS, "mini:" .. id)
+end
+
 Chapters.LIST = {
 	{ title = "The Beginning", goal = "Finish the tale of the Sanctuary", prefix = "story:", need = #StoryQuest.STEPS },
 	{ title = "Waking Stones", goal = "Wake 4 waystones", prefix = "way:", need = 4 },
 	{ title = "Living Meadow", goal = "Discover 6 places", prefix = "zone:", need = 6 },
 	{ title = "Shard of Oryndal", goal = "Fell the Dawn Giant", prefix = "boss:", need = 1 },
-	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3 },
+	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3, only = Chapters.WARDENS },
 	{
 		title = "The Unwritten Edge",
 		goal = "Find where the story stops, in the east",
