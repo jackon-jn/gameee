@@ -662,7 +662,7 @@ The owner's sword-surf reference pass, stage 3: a warm parchment look for every 
 
 ### Dropping items (server `Inventory.Drops`)
 
-- `Inventory.Drop` (client to server): `(itemId: string)`, 4 a second. Checked: a known `Items` id, a living player standing over ground, and at least one in the inventory. One piece leaves the inventory first, then lies in a small sack about 3 studs to the player's right (the Bag turns the character, so a sack in front would end up behind them).
+- `Inventory.Drop` (client to server): `(itemId: string)`, 4 a second. Checked: a known `Items` id, a living player standing over ground, and at least one in the inventory. One piece leaves the inventory first, then lies in a small sack about 3 studs to the player's right, or under them at a wall or a ledge (the Bag turns the character, so a sack in front would end up behind them).
 - Only the player who dropped it can pick it up (the server checks; other clients hide the prompt), so dropping is not a way to trade. They use its prompt or walk over it (from 1.5 s after the last piece): on a small phone the hotbar covers the prompt at the player's feet. Pieces of the same item within 8 studs share a sack. A sack lasts 60 s after the last piece, a player has at most 10, and they go when the player leaves: what is in them is then lost. A sack stays when the inventory refuses it (full stack).
 
 ### Quick slots (server and client `Hotbar`, rules in `Shared.QuickSlots`)

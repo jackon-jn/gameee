@@ -38,6 +38,7 @@ local HUD_ORDER = 20 -- screens below this are the HUD, hidden while the Bag is 
 local KEEP = { Hotbar = true, TouchGui = true, FireballHint = true, BagShade = true }
 local STATS_EVERY = 0.25 -- seconds
 local DOUBLE = 0.35 -- seconds between the two clicks of a double-click
+local SAVE_SETTLES = 1 -- seconds for the items of a late save to arrive after it
 local EMPTY_BAG = "Your bag is empty. Herbs, ore and fish wait out in the wilds."
 local EMPTY_TAB = "Nothing of this kind yet."
 
@@ -564,6 +565,7 @@ function setOpen(open: boolean, instant: boolean?)
 	if not open then
 		InventoryDrag.cancel()
 		hideCard()
+		entries = {} -- a click while the panel slides out finds nothing to pin or drag
 		local selected = GuiService.SelectedObject
 		if selected and selected:IsDescendantOf(view.gui) then
 			GuiService.SelectedObject = nil
@@ -664,7 +666,9 @@ function wireCell(i: number)
 		end
 		pinned = not again
 		showCard(entry, cell.button)
-		if pinned and isGamepad() then
+		if not view.cardActions.Visible and not isTouch() then
+			pinned = false -- nothing to press on it, so it keeps following the pointer or the selection
+		elseif pinned and isGamepad() then
 			for _, button in { view.cardUse, view.cardSlot, view.cardDrop } do
 				if button.Visible then
 					GuiService.SelectedObject = button
@@ -773,11 +777,17 @@ local function warmUp()
 	while player:GetAttribute("IntroDone") ~= true do -- the title turns every screen it hid back on, this one included
 		player:GetAttributeChangedSignal("IntroDone"):Wait()
 	end
+	task.spawn(function()
+		if player:GetAttribute("SaveVersion") == nil then -- the menu goes on without a save that is slow to come
+			player:GetAttributeChangedSignal("SaveVersion"):Wait()
+			task.wait(SAVE_SETTLES)
+		end
+		notice(carried()) -- what the save held is not new
+		noticing = true
+	end)
 	if isOpen then
 		return
 	end
-	notice(carried()) -- what the save held is not new
-	noticing = true
 	InventoryUIBuilder.layout(view)
 	InventoryAnimator.settle(view.parts, false)
 	local icon = Icons.image(view.gui, "", Color3.new(1, 1, 1))

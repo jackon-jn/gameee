@@ -514,7 +514,8 @@ function InventoryUIBuilder.placeCard(view: View, beside: GuiObject?)
 	if view.short then
 		local y = if beside then beside.AbsolutePosition.Y - view.gui.AbsolutePosition.Y else 0
 		local lowest = size.Y - 50 - height -- over the stats strip
-		view.card.Position = UDim2.fromOffset(panel.X.Offset - 6 - CARD_WIDTH, math.max(2, math.min(y, lowest)))
+		local x = math.max(2, panel.X.Offset - 6 - CARD_WIDTH)
+		view.card.Position = UDim2.fromOffset(x, math.max(2, math.min(y, lowest)))
 	else
 		local y = sheet.shown.Y.Offset + sheet.frame.Size.Y.Offset + 10
 		view.card.Position = UDim2.fromOffset(sheet.shown.X.Offset, math.max(2, math.min(y, size.Y - 8 - height)))

@@ -10,7 +10,8 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local ASIDE = 3 -- studs to the player's right: the Bag turns them round, so a sack in front ends up behind them
-local DROP_DOWN = 14 -- studs below the root part to look for ground
+local ASIDE_DOWN = 6 -- studs below the root part, about 3 below the feet: ground lower than that is a ledge
+local DROP_DOWN = 14 -- studs below the root part to look for ground under the player
 local SHARE_WITHIN = 8 -- studs
 local LASTS = 60 -- seconds
 local MAX_SACKS = 10 -- a player
@@ -34,12 +35,11 @@ local function groundFor(character: Model): Vector3?
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
-	local down = Vector3.yAxis * -DROP_DOWN
 	local aside = root.CFrame.RightVector * ASIDE
 	local hit = if workspace:Raycast(root.Position, aside, params)
 		then nil
-		else workspace:Raycast(root.Position + aside, down, params)
-	hit = hit or workspace:Raycast(root.Position, down, params)
+		else workspace:Raycast(root.Position + aside, Vector3.yAxis * -ASIDE_DOWN, params)
+	hit = hit or workspace:Raycast(root.Position, Vector3.yAxis * -DROP_DOWN, params)
 	return hit and hit.Position
 end
 
