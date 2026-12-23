@@ -157,9 +157,10 @@ function WorldEvent.start()
 				local at = workspace:GetAttribute("EventAt")
 				local now = workspace:GetServerTimeNow()
 				if type(at) == "number" then
+					-- the time first: a long site name is cut at the end, never the countdown
 					lineText.Text = if state == "Gathering"
-						then `Beacon at {site.name} · foe in {clockText(at - now)}`
-						else `Beacon fight at {site.name} · {clockText(C.LIMIT - (now - at))} left`
+						then `Foe in {clockText(at - now)} · beacon at {site.name}`
+						else `{clockText(C.LIMIT - (now - at))} left · beacon fight at {site.name}`
 				end
 				task.wait(1)
 			end
