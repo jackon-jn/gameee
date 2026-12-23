@@ -337,7 +337,7 @@ function InventoryUIBuilder.build(): View
 	card.ZIndex = 5
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Size = UDim2.fromOffset(CARD_WIDTH, 0)
-	card.Active = true -- a click on it is not a click beside the panel
+	card.Active = true
 	card.SelectionGroup = true
 	card.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
 	card.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
@@ -558,6 +558,19 @@ function InventoryUIBuilder.placeCard(view: View, beside: GuiObject?)
 		local y = sheet.shown.Y.Offset + sheet.frame.Size.Y.Offset + 10
 		view.card.Position = UDim2.fromOffset(sheet.shown.X.Offset, math.max(2, math.min(y, size.Y - 8 - height)))
 	end
+end
+
+-- True when a point is on the panel, the stats sheet or the open card. The button behind them (`outside`) is told of
+-- those clicks too: a Frame does not keep a click from a button under it, Active or not.
+function InventoryUIBuilder.onPaper(view: View, x: number, y: number): boolean
+	local papers: { GuiObject } = { view.panel, view.parts.sliders[2].frame, view.card }
+	for _, paper in papers do
+		local from, size = paper.AbsolutePosition, paper.AbsoluteSize
+		if paper.Visible and x >= from.X and y >= from.Y and x <= from.X + size.X and y <= from.Y + size.Y then
+			return true
+		end
+	end
+	return false
 end
 
 return InventoryUIBuilder
