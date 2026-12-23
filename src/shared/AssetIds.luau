@@ -12,7 +12,6 @@ AssetIds.ANIMATIONS = {
 	SwimStroke = "", -- looped, lying forward
 	SpinDash = "", -- one spin, SwimConfig.SPIN_TIME long
 	BoatSit = "", -- looped, hands on the tiller
-	LanternAim = "", -- looped, right arm forward
 	CarryHold = "", -- looped, both arms forward
 	Carried = "", -- looped, lying in someone's arms
 	CivilianIdle = "", -- looped
