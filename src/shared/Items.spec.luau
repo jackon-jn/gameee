@@ -4,7 +4,7 @@
 local Forge = require(script.Parent.Forge)
 local Items = require(script.Parent.Items)
 
-local KINDS = { Material = true, Potion = true, Food = true, Trophy = true, Blade = true, Remedy = true }
+local KINDS = { Material = true, Potion = true, Food = true, Trophy = true, Blade = true, Remedy = true, Armour = true }
 
 return function()
 	local rarities: { [string]: boolean } = {}

@@ -16,6 +16,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
+local LimbGear = require(script.Parent.LimbGear)
 local Loot = require(script.Parent.Loot)
 local Waystones = require(script.Parent.Waystones)
 local Boss = require(script.Boss)
@@ -161,6 +162,9 @@ local function payOut(f: Fight, site: WorldLayout.Site, spec: Bosses.Mini, at: V
 				gold = C.reward(share, site.tier),
 				items = items,
 			})
+			if f.model then
+				LimbGear.loot(player, f.model, "Iron")
+			end
 		end
 	end
 end

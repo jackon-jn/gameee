@@ -14,7 +14,7 @@ export type Slot = { id: string, label: string, side: number, row: number, open:
 -- `weight`: share of the tab row, by label length.
 InventoryConfig.TABS = {
 	{ id = "All", kinds = nil, weight = 0.14 },
-	{ id = "Equipment", kinds = { Weapon = true, Blade = true }, weight = 0.28 },
+	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Blade = true }, weight = 0.28 },
 	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.32 },
 	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.26 },
 } :: { Tab }
@@ -22,16 +22,18 @@ InventoryConfig.TABS = {
 InventoryConfig.SORTS = { "Type", "Rarity", "Quantity", "Value" }
 InventoryConfig.KIND_ORDER = {
 	Weapon = 1,
-	Potion = 2,
-	Food = 3,
-	Remedy = 4,
-	Material = 5,
-	Fish = 6,
-	Blade = 7,
-	Trophy = 8,
+	Armour = 2,
+	Potion = 3,
+	Food = 4,
+	Remedy = 5,
+	Material = 6,
+	Fish = 7,
+	Blade = 8,
+	Trophy = 9,
 } :: { [string]: number }
 InventoryConfig.KIND_NAME = {
 	Weapon = "Weapon",
+	Armour = "Limb gear",
 	Potion = "Potion",
 	Food = "Food",
 	Remedy = "First aid",
@@ -41,14 +43,18 @@ InventoryConfig.KIND_NAME = {
 	Trophy = "Trophy",
 } :: { [string]: string }
 
--- Around the character: side -1 is left of them, 1 right. Only an `open` slot works; the rest show a lock.
+-- Around the character: side -1 is left of them, 1 right. The character faces the player, so their right arm and leg
+-- are on the left. Only an `open` slot works; the rest show a lock, and a short screen leaves them out.
 InventoryConfig.SLOTS = {
 	{ id = "Head", label = "Head", side = -1, row = 1, open = false },
 	{ id = "Chest", label = "Chest", side = -1, row = 2, open = false },
-	{ id = "Legs", label = "Legs", side = -1, row = 3, open = false },
+	{ id = "RightArm", label = "Right arm", side = -1, row = 3, open = true },
+	{ id = "RightLeg", label = "Right leg", side = -1, row = 4, open = true },
 	{ id = "MainHand", label = "Main hand", side = 1, row = 1, open = true },
 	{ id = "OffHand", label = "Off hand", side = 1, row = 2, open = false },
-	{ id = "Accessory", label = "Accessory", side = 1, row = 3, open = false },
+	{ id = "LeftArm", label = "Left arm", side = 1, row = 3, open = true },
+	{ id = "LeftLeg", label = "Left leg", side = 1, row = 4, open = true },
+	{ id = "Accessory", label = "Accessory", side = 1, row = 5, open = false },
 } :: { Slot }
 
 InventoryConfig.GRID = {

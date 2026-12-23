@@ -57,6 +57,10 @@ Contract.REMOTES = {
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lantern.Set", direction = "toServer", payload = { "boolean" } }, -- on
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "LimbGear.Found", direction = "toClient", payload = { "string" } }, -- Items id a broken enemy limb left
+	{ name = "LimbGear.Repair", direction = "toServer", payload = { "string" } }, -- limb whose piece to repair for gold
+	{ name = "LimbGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off", "repaired", "gold", "hub" or "full"
+	{ name = "LimbGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- limb, Items id ("" = take it off)
 	{ name = "Limbs.Comeback", direction = "toClient", payload = {} }, -- a boss fell while your leg was broken
 	{ name = "Limbs.Helped", direction = "toClient", payload = { "string", "string", "boolean" } }, -- limb, the other player's display name, true = you helped them
 	{ name = "Limbs.Shop", direction = "toClient", payload = { "string" } }, -- "bought", "gold" or "full"
@@ -147,6 +151,14 @@ Contract.SAVE = {
 	{ key = "Hotbar", owner = "Hotbar", fields = { slots = "{ string }" } }, -- six QuickSlots values
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	{
+		key = "LimbGear",
+		owner = "LimbGear",
+		fields = {
+			Worn = "{ [limb]: {id: string, left: number} }",
+			Used = "{ [item id]: { number } }", -- durability of each piece in the bag that is not full
+		},
+	},
 	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
 	{
 		key = "Journal",

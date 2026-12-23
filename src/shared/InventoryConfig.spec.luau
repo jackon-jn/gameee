@@ -3,6 +3,7 @@
 -- the camera shift puts the character where asked.
 local InventoryConfig = require(script.Parent.InventoryConfig)
 local Items = require(script.Parent.Items)
+local Limbs = require(script.Parent.Limbs)
 
 local RANK = { Common = 1, Rare = 3 }
 
@@ -60,9 +61,12 @@ return function()
 	-- At fov 90 the half height at distance 10 is 10, so the left edge at aspect 2 is 20 studs away.
 	assert(math.abs(InventoryConfig.sideShift(0, 10, 90, 2) - 20) < 1e-6, "left edge")
 
-	local open = 0
+	local open: { [string]: boolean } = {}
 	for _, slot in InventoryConfig.SLOTS do
-		open += if slot.open then 1 else 0
+		open[slot.id] = slot.open or nil :: any
 	end
-	assert(#InventoryConfig.SLOTS == 6 and open == 1, "six slots, only the main hand works")
+	assert(open.MainHand and not open.Head, "the main hand works, the head waits for armour")
+	for _, limb in Limbs.ORDER do
+		assert(open[limb], `{limb} has a slot`)
+	end
 end

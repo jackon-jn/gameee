@@ -3,7 +3,7 @@
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
--- (Theme.claimPanel). The only server request made here is Inventory.Drop: tools equip as from the hotbar, potions,
+-- (Theme.claimPanel). The only server requests made here are Inventory.Drop, LimbGear.Wear and LimbGear.Repair: tools equip as from the hotbar, potions,
 -- food and slots go through Hotbar. Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -20,6 +20,8 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local LimbGear = require(ReplicatedStorage.Shared.LimbGear)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
@@ -30,6 +32,7 @@ local InventoryAnimator = require(script.InventoryAnimator)
 local InventoryCameraController = require(script.InventoryCameraController)
 local InventoryDrag = require(script.InventoryDrag)
 local InventoryUIBuilder = require(script.InventoryUIBuilder)
+local LimbSlots = require(script.LimbSlots)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -177,10 +180,15 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 		image.ImageRectSize, image.ImageRectOffset = Vector2.zero, Vector2.zero
 		image.ImageColor3 = Color3.new(1, 1, 1)
 	else
-		Icons.setBag(
-			image,
-			if tool then tool.Name elseif entry.kind == "Fish" then "GrilledFish" else DISH_ICONS[entry.id] or entry.id
-		)
+		if not LimbSlots.setIcon(image, entry.id) then
+			Icons.setBag(
+				image,
+				if tool
+					then tool.Name
+					elseif entry.kind == "Fish" then "GrilledFish"
+					else DISH_ICONS[entry.id] or entry.id
+			)
+		end
 		image.ImageColor3 = Theme.WOOD_DARK
 	end
 end
@@ -244,6 +252,11 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 		local now = damageText(held()) or "0"
 		return { Attack = { text = `{now} -> {after}`, after = after, gain = gain >= 0 } }
 	end
+	local before, after = LimbSlots.defense(shown)
+	if math.round(before) ~= math.round(after) then
+		local text = `{math.round(after)}%`
+		return { Defense = { text = `{math.round(before)}% -> {text}`, after = text, gain = after > before } }
+	end
 	local effect = Consumables.EFFECTS[shown.id]
 	return if effect
 		then InventoryConfig.preview(effect, {
@@ -259,7 +272,7 @@ local function paintStats()
 	local hum = humanoid()
 	view.stats.Health.Text = if hum then `{math.ceil(hum.Health)}/{math.round(hum.MaxHealth)}` else "0"
 	view.stats.Attack.Text = damageText(held()) or "-"
-	view.stats.Defense.Text = "0" -- nothing lowers damage until armour exists
+	view.stats.Defense.Text = `{math.round((LimbSlots.defense()))}%` -- of the harm to limbs, over all four
 	view.stats.Stamina.Text = tostring(math.round((player:GetAttribute("Stamina") :: number?) or 0))
 	view.stats.Speed.Text = tostring(if hum then math.round(hum.WalkSpeed) else 0)
 	local preview = changes(hum)
@@ -299,6 +312,12 @@ local function verb(entry: InventoryConfig.Entry): string?
 	if tool then
 		return if tool.Parent == player.Character then "Put away" else "Equip"
 	end
+	local limb: Limbs.Limb? = LimbSlots.limbOf(entry.id)
+	if limb then
+		return if LimbSlots.read(limb) then "Take off" else nil
+	elseif entry.kind == "Armour" then
+		return "Put on"
+	end
 	return if entry.kind == "Potion" then "Drink" elseif entry.kind == "Food" then "Eat" else nil
 end
 
@@ -311,7 +330,15 @@ end
 
 local function hint(entry: InventoryConfig.Entry): string
 	local droppable = (Items :: any)[entry.id] ~= nil
-	if pinned then
+	if LimbSlots.limbOf(entry.id) then
+		if pinned or not verb(entry) then
+			return if LimbSlots.price(entry) then "Repairs are done in the hub" else ""
+		end
+		return if isGamepad() then "Press A for options" else "Click for options"
+	elseif pinned then
+		if entry.kind == "Armour" and not isGamepad() then
+			return if isTouch() then "Hold and drag it to choose the side" else "Drag it to choose the side"
+		end
 		if not quickOf(entry) or isGamepad() then
 			return ""
 		end
@@ -351,7 +378,8 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	Hotbar.pick(quick)
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
-	local item = (Items :: any)[entry.id]
+	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
+	local worn, price = LimbSlots.limbOf(entry.id) ~= nil, LimbSlots.price(entry)
 	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` else kind
 	-- Rarity colours are made for dark ground; darkened, they read on paper.
 	view.cardKind.TextColor3 = if item
@@ -373,6 +401,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	if entry.kind == "Fish" then
 		table.insert(lines, `The fish merchant pays {entry.value} gold`)
 	end
+	table.move(LimbSlots.lines(entry), 1, 2, #lines + 1, lines)
 	view.cardText.Text = table.concat(lines, "\n")
 	view.cardText.Visible = #lines > 0
 	local gain = attackGain(tool)
@@ -383,10 +412,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	end
 	view.cardHint.Text = hint(entry)
 	view.cardHint.Visible = view.cardHint.Text ~= ""
-	view.cardUse.Visible, view.cardSlot.Visible, view.cardDrop.Visible = does ~= nil, quick ~= nil, item ~= nil
+	view.cardUse.Visible, view.cardSlot.Visible, view.cardDrop.Visible =
+		does ~= nil, quick ~= nil or price ~= nil, item ~= nil and not worn
 	view.cardActions.Visible = pinned and (does ~= nil or quick ~= nil or item ~= nil)
 	view.cardUse.Text = does or ""
-	view.cardSlot.Text = if quick and Hotbar.slotOf(quick) then "Unpin" else "Quick slot"
+	view.cardSlot.Text = if price
+		then `Repair {price}g`
+		elseif quick and Hotbar.slotOf(quick) then "Unpin"
+		else "Quick slot"
 	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
@@ -396,7 +429,14 @@ end
 local function act(entry: InventoryConfig.Entry)
 	local hum = humanoid()
 	local tool = toolOf[entry.id]
-	if tool and hum then
+	local limb: Limbs.Limb? = LimbSlots.limbOf(entry.id)
+	if limb then
+		if LimbSlots.read(limb) then
+			Net.fireServer("LimbGear.Wear", limb, "")
+		end
+	elseif entry.kind == "Armour" then
+		Net.fireServer("LimbGear.Wear", LimbGear.limbFor(entry.id, LimbSlots.read), entry.id)
+	elseif tool and hum then
 		if tool.Parent == player.Character then
 			hum:UnequipTools()
 		else
@@ -463,9 +503,18 @@ local function fill()
 			cell.stroke.Color, cell.stroke.Thickness = Theme.WOOD_DARK, 1
 		end
 	end
+	local limb: Limbs.Limb? = if shown then LimbSlots.limbOf(shown.id) else nil
+	if limb then
+		local entry = LimbSlots.entry(limb)
+		stillShown = verb(entry) ~= nil or not pinned
+		if stillShown then
+			showCard(entry, view.slots[limb].frame)
+		end
+	end
 	if not stillShown then
 		hideCard()
 	end
+	LimbSlots.paint(view)
 	for i, button in view.tabs do
 		button.BackgroundColor3 = if i == tab then Theme.PAPER else Theme.WOOD
 		button.TextColor3 = if i == tab then Theme.INK_TEXT else Theme.PARCHMENT
@@ -506,6 +555,15 @@ end
 function focusFirst()
 	if isOpen and isGamepad() then
 		GuiService.SelectedObject = if entries[1] then view.cells[1].button else view.close
+	end
+end
+
+local function focusCard()
+	for _, button in { view.cardUse, view.cardSlot, view.cardDrop } do
+		if button.Visible then
+			GuiService.SelectedObject = button
+			break
+		end
 	end
 end
 
@@ -630,7 +688,19 @@ function wireCell(i: number)
 	cell.button.InputBegan:Connect(function(input)
 		local entry = entries[i]
 		local quick = entry and quickOf(entry)
-		if not quick then
+		if entry and entry.kind == "Armour" then
+			InventoryDrag.press(input, view.grid, cell.icon, function()
+				hideCard()
+				LimbSlots.paint(view, entry.id) -- the limbs it fits light up
+			end, function(x, y)
+				LimbSlots.paint(view)
+				local limb = LimbSlots.at(view, entry.id, x, y)
+				if limb then
+					Net.fireServer("LimbGear.Wear", limb, entry.id)
+				end
+			end)
+			return
+		elseif not quick then
 			return
 		end
 		InventoryDrag.press(input, view.grid, cell.icon, function()
@@ -669,14 +739,71 @@ function wireCell(i: number)
 		if not view.cardActions.Visible and not isTouch() then
 			pinned = false -- nothing to press on it, so it keeps following the pointer or the selection
 		elseif pinned and isGamepad() then
-			for _, button in { view.cardUse, view.cardSlot, view.cardDrop } do
-				if button.Visible then
-					GuiService.SelectedObject = button
-					break
-				end
-			end
+			focusCard()
 		end
 	end)
+end
+
+local function wireLimb(limb: Limbs.Limb)
+	local frame = view.slots[limb].frame
+	local function peek()
+		if isOpen and not pinned and not isTouch() and not InventoryDrag.active() then
+			showCard(LimbSlots.entry(limb), frame)
+		end
+	end
+	frame.MouseEnter:Connect(function()
+		if not view.short then -- there the card opens over the slot and would flicker under the pointer
+			peek()
+		end
+	end)
+	frame.SelectionGained:Connect(peek)
+	frame.MouseLeave:Connect(function()
+		if shownBeside == frame and not pinned and not isTouch() then
+			hideCard()
+		end
+	end)
+	frame.Activated:Connect(function()
+		if not isOpen or InventoryDrag.active() then
+			return
+		end
+		local entry = LimbSlots.entry(limb)
+		local again = pinned and shown ~= nil and shown.id == entry.id
+		hideCard()
+		if again then
+			return
+		elseif not verb(entry) then
+			for i, each in InventoryConfig.TABS do -- nothing on it: show what could go there
+				if each.id == "Equipment" and i ~= tab then
+					turnTo(i)
+				end
+			end
+			showCard(entry, frame)
+			return
+		end
+		pinned = true
+		showCard(entry, frame)
+		if isGamepad() then
+			focusCard()
+		end
+	end)
+	for _, attribute in { LimbGear.attribute(limb), LimbGear.leftAttribute(limb) } do
+		player:GetAttributeChangedSignal(attribute):Connect(fill)
+	end
+end
+
+-- The server's answer to LimbGear.Wear and LimbGear.Repair.
+local function onGear(result: any)
+	if not isOpen then
+		return
+	elseif result == "worn" or result == "off" or result == "repaired" then
+		Sounds.play("UiClick")
+		return
+	end
+	view.cardHint.Text = if result == "gold"
+		then "Not enough gold"
+		elseif result == "hub" then "Go back to the hub to repair it"
+		else "Your bag cannot hold more"
+	view.cardHint.Visible = true
 end
 
 local function wire()
@@ -701,6 +828,11 @@ local function wire()
 		end
 	end)
 	view.cardSlot.Activated:Connect(function()
+		local limb: Limbs.Limb? = if shown then LimbSlots.limbOf(shown.id) else nil
+		if limb then
+			Net.fireServer("LimbGear.Repair", limb)
+			return
+		end
 		local quick = shown and quickOf(shown)
 		if not quick then
 			return
@@ -740,6 +872,10 @@ local function wire()
 			Sounds.play("UiClick")
 		end
 	end)
+	for _, limb: Limbs.Limb in Limbs.ORDER do
+		wireLimb(limb)
+	end
+	Net.onClient("LimbGear.Result", onGear)
 	InventoryCameraController.interrupted:Connect(function()
 		setOpen(false, true)
 	end)

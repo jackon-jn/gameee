@@ -1,5 +1,5 @@
 --!strict
--- Builds the Bag's screen once and lays it out for any size: six equipment slots around the character, a leather
+-- Builds the Bag's screen once and lays it out for any size: the equipment slots around the character, a leather
 -- panel (tabs, a scrolling 6-column grid of paper cells) on the right, a paper stats sheet beside it (under the
 -- character on a short screen), the item card under the sheet (left of the panel on a short screen) and dark edges. Bag/init.luau fills it; numbers are in InventoryConfig.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,7 +13,6 @@ local GRID = InventoryConfig.GRID
 local CARD_WIDTH = 220
 local EDGE = 3 -- px kept free around the cells inside the scrolling frame, for their borders
 local BAR = 4 -- px, the scroll bar
-local EMPTY_SLOT = 0.45 -- icon transparency of an equipment slot with nothing in it
 local STATS = { "Health", "Attack", "Defense", "Stamina", "Speed" }
 
 export type Cell = {
@@ -25,7 +24,16 @@ export type Cell = {
 	glow: UIGradient,
 	scale: UIScale,
 }
-export type SlotView = { frame: TextButton, icon: ImageLabel, lock: ImageLabel, label: TextLabel, line: Frame }
+export type SlotView = {
+	frame: TextButton,
+	icon: ImageLabel,
+	lock: ImageLabel,
+	label: TextLabel,
+	line: Frame,
+	stroke: UIStroke,
+	wear: Frame, -- the durability bar, only on a worn piece
+	wearFill: Frame,
+}
 export type View = {
 	gui: ScreenGui,
 	outside: TextButton,
@@ -58,7 +66,7 @@ export type View = {
 	dock: { x: number, bottom: number, width: number }, -- the hotbar's place while open
 }
 
-local InventoryUIBuilder = { EMPTY_SLOT = EMPTY_SLOT }
+local InventoryUIBuilder = { EMPTY_SLOT = 0.45 } -- icon transparency of a slot with nothing in it
 
 local function icon(parent: Instance, name: string, color: Color3): ImageLabel
 	local image = Icons.image(parent, "", color)
@@ -125,21 +133,35 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	frame.Text = ""
 	frame.AutoButtonColor = false
 	frame.Active = true
-	frame.Selectable = false -- on a gamepad the grid does the same job
+	frame.Selectable = slot.open and slot.id ~= "MainHand" -- for that one the grid does the same job on a gamepad
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.BackgroundColor3 = Theme.LEATHER
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.TAN, 2, 0)
+	local stroke = Theme.stroke(frame, Theme.TAN, 2, 0)
 	local image = icon(frame, if slot.open then "Blade" else slot.id, Theme.PARCHMENT)
-	image.ImageTransparency = EMPTY_SLOT
+	image.ImageTransparency = InventoryUIBuilder.EMPTY_SLOT
 	local lock = icon(frame, "Lock", Theme.GOLD)
 	lock.Name = "Lock"
 	lock.AnchorPoint = Vector2.new(1, 1)
 	lock.Position = UDim2.new(1, -3, 1, -3)
 	lock.Size = UDim2.fromScale(0.3, 0.3)
 	lock.Visible = not slot.open
+	local wear = Instance.new("Frame")
+	wear.Name = "Wear"
+	wear.AnchorPoint = Vector2.new(0.5, 1)
+	wear.Position = UDim2.new(0.5, 0, 1, -4)
+	wear.Size = UDim2.new(1, -10, 0, 5)
+	wear.BackgroundColor3 = Theme.INK
+	wear.BorderSizePixel = 0
+	wear.Visible = false
+	wear.Parent = frame
+	local wearFill = Instance.new("Frame")
+	wearFill.Name = "Fill"
+	wearFill.BackgroundColor3 = Theme.GOLD
+	wearFill.BorderSizePixel = 0
+	wearFill.Parent = wear
 	local label = Theme.label(frame, slot.label, { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.new(0.5, 0, 1, 3)
@@ -154,7 +176,17 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	line.Parent = frame
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
-	return { frame = frame, icon = image, lock = lock, label = label, line = line }, scale
+	return {
+		frame = frame,
+		icon = image,
+		lock = lock,
+		label = label,
+		line = line,
+		stroke = stroke,
+		wear = wear,
+		wearFill = wearFill,
+	},
+		scale
 end
 
 -- Two dark sheets over the world, each clear in the middle: together they darken the screen's edges. In a gui of
@@ -207,6 +239,10 @@ function InventoryUIBuilder.build(): View
 	slotGroup.Name = "Equipment"
 	slotGroup.BackgroundTransparency = 1
 	slotGroup.GroupTransparency = 1
+	slotGroup.SelectionGroup = true -- a gamepad comes here from the panel's left edge and goes back to the right
+	slotGroup.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	slotGroup.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	slotGroup.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 	slotGroup.Parent = gui
 	local slots: { [string]: SlotView } = {}
 	local slotScales: { UIScale } = {}
@@ -225,7 +261,6 @@ function InventoryUIBuilder.build(): View
 	panel.SelectionGroup = true
 	panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
 	panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
-	panel.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 	panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 	panel.Parent = gui
 	Theme.corner(panel, 6)
@@ -455,11 +490,13 @@ function InventoryUIBuilder.layout(view: View)
 	local group = view.parts.slots
 	place(group, 0, 0, panelX, size.Y)
 	group.Visible = slotX > slotSize -- a very narrow window has no room beside the panel
-	local top, step = size.Y * (if short then 0.16 else 0.24), size.Y * (if short then 0.24 else 0.2)
+	local top, step = size.Y * (if short then 0.16 else 0.2), size.Y * (if short then 0.24 else 0.15)
 	for _, slot in InventoryConfig.SLOTS do
 		local made = view.slots[slot.id]
 		made.frame.Size = UDim2.fromOffset(slotSize, slotSize)
-		made.frame.Position = UDim2.fromOffset(centre + slot.side * slotX, top + (slot.row - 1) * step)
+		made.frame.Visible = slot.open or not short
+		local row = if short then math.max(1, slot.row - 1) else slot.row -- without the locked ones there are three
+		made.frame.Position = UDim2.fromOffset(centre + slot.side * slotX, top + (row - 1) * step)
 		made.line.Size = UDim2.fromOffset(math.max(0, slotX * 0.3), 1)
 	end
 
