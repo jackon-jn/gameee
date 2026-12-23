@@ -20,6 +20,11 @@ Contract.REMOTES = {
 	{ name = "BodyGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off" or "full"
 	{ name = "BodyGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- slot, Items id ("" = take it off)
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- on/off
+	{ name = "Combat.Cast", direction = "toAll", payload = { "Model", "string", "Vector3", "Vector3" } }, -- caster, effect, from, direction or end
+	{ name = "Combat.Hit", direction = "toAll", payload = { "Model", "Model", "string", "number" } }, -- attacker, target, weapon, combo step (0 = skill)
+	{ name = "Combat.Punch", direction = "toServer", payload = {} },
+	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
