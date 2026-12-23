@@ -13,7 +13,9 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Eco = require(ReplicatedStorage.Shared.Ecosystem)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local PartRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local PartBreaks = require(script.Parent.PartBreaks)
 
 local RAY_UP, RAY_DOWN = 1800, 2600
 local HUB_MARGIN = 40
@@ -180,7 +182,12 @@ local function writeLeg(e: Entity)
 end
 
 -- Starts a straight leg from where the creature is now.
-local function go(e: Entity, to: Vector3, speed: number, state: string, now: number)
+local function go(e: Entity, to: Vector3, pace: number, state: string, now: number)
+	local lame = PartRules.count(e.model, "Leg")
+	if e.kind == "wolf" then -- its front legs are its arms
+		lame += PartRules.count(e.model, "Arm")
+	end
+	local speed = pace * PartRules.speedScale(lame)
 	local from = posOf(e, now)
 	e.from, e.to, e.t0, e.speed = from, to, now, speed
 	e.dur = (to - from).Magnitude / speed
@@ -652,6 +659,7 @@ end
 local function revive(e: Entity, now: number)
 	if e.humanoid then
 		e.humanoid.Health = e.humanoid.MaxHealth
+		PartBreaks.reset(e.model)
 	end
 	local g = e.group
 	if g then
@@ -671,6 +679,14 @@ local function update(e: Entity, now: number)
 	elseif h and h.Health <= 0 then
 		stand(e, "Dead", now, now + Eco.DEAD_RESPAWN)
 		return
+	elseif h and PartBreaks.sinceBreak(e.model) < PartRules.STUN_TIME then
+		if e.state ~= "Hurt" then -- a limb just broke: it loses its prey and staggers
+			e.target = nil
+			stand(e, "Hurt", now, math.huge)
+		end
+		return
+	elseif e.state == "Hurt" then
+		stand(e, e.revive, now, now)
 	end
 	if e.kind == "grazer" then
 		updateGrazer(e, now)

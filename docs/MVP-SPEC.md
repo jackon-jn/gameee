@@ -1106,4 +1106,22 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Later, not built
 
-Limb gear with durability; boss limb breaks; hard landings.
+Limb gear with durability; hard landings.
+
+## Part breaks
+
+Players can break the arms and legs of every enemy: the golem, the wardens, world-event bosses, wolves and skirmish knights. Numbers and rules: `src/shared/PartBreaks.luau`; server and client halves: `Systems/PartBreaks`.
+
+- A weapon script calls `PartBreaks.hit(model, parts, amount, from)` right after `TakeDamage`. The blow also wears the nearest unbroken limb it touched; the enemy's health is unchanged by the limb. A limb has a share of max health: golem arm 5%, leg 7%; everything else arm 15%, leg 20%.
+- State is on the model only, with no remote and nothing saved: `Part<Limb>` (1 whole, 0 broken, unset = 1) and `PartBrokeAt`. A body part names its limb in the `Limb` attribute. Dying and coming back, or a boss that went home and healed, makes it whole.
+- Wolves and knights are one box to a weapon, so the limb comes from where the blow lands. A wolf's front legs count as its arms. A standing knight is hit in the legs unless the blow is high; with a leg down, its arms come first.
+
+| Enemy | Any break | Arm | Leg |
+|---|---|---|---|
+| Golem | | falls off; weaker and shorter combo (right), longer tired after it (left) | on one knee for 6 s, open to Stagger damage; no stomp; slower; both legs: down for good |
+| Warden, event boss | 2.5 s stun, the swipe it was winding up is lost | falls off; swipe x0.65, both x0.35 | leans, speed x0.65, both x0.4 |
+| Wolf, knight | 2.5 s stagger, forgets its target | knight: falls off, no lunge without the right one | limps, speed x0.65, both x0.4 |
+
+A fallen arm is hidden and nothing hits it. The client shows the falling arm, a dark broken leg, dust, a sound, and a body figure on a boss's nameplate.
+
+Abuse: clients send no part or damage for this; the server's own hit box decides both.
