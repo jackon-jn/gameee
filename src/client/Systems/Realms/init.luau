@@ -28,35 +28,45 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
--- Dark smoke against strong fire: the braziers and the lava do the lighting.
+-- Dark smoke against strong fire. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's blue
+-- into its haze even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
 local EMBER = {
-	ambient = rgb(62, 38, 36),
-	outdoor = rgb(50, 30, 30),
+	ambient = rgb(150, 112, 98),
+	outdoor = rgb(150, 112, 98),
 	brightness = 0.4,
-	exposure = 0.05,
-	density = 0.42,
-	haze = 1.8,
-	atmoColor = rgb(104, 44, 32),
-	decay = rgb(56, 18, 14),
-	glare = 0,
+	exposure = 0.3,
 	tint = rgb(255, 230, 218),
-	saturation = 0.05,
-	contrast = 0.12,
+	saturation = -0.1,
+	contrast = 0,
 	rays = 0,
 	motes = 0,
 }
+Realms.FOG = { color = rgb(96, 40, 26), from = 40, to = 950 }
+
+-- The isles' warm bounce light: marble and gold in any hour's light, night included.
+local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
+
+local function blend(look: Palettes.Look, change: { [string]: any }, share: number): Palettes.Look
+	local to: any = table.clone(look)
+	for key, value in change do
+		to[key] = value
+	end
+	return Palettes.lerp(look, to, share)
+end
 
 -- Called by Ambience with its finished look. Returns the look and the share of the sky's fill light left, 0 to 1.
 function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
+	local warm = Config.halcyonShare(eye)
+	if warm > 0 then
+		local lit = blend(look, { ambient = HALCYON.ambient, outdoor = HALCYON.outdoor }, HALCYON.blend * warm)
+		lit.exposure += HALCYON.exposure * warm
+		return lit, 1
+	end
 	local share = Config.underworldShare(eye)
 	if share == 0 then
 		return look, 1
 	end
-	local under: any = table.clone(look)
-	for key, value in EMBER :: any do
-		under[key] = value
-	end
-	return Palettes.lerp(look, under, share), 1 + (Config.UNDERWORLD.skyFill - 1) * share
+	return blend(look, EMBER, share), 1 + (Config.UNDERWORLD.skyFill - 1) * share
 end
 
 local function scenery(name: string, parent: Instance): Part

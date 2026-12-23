@@ -325,6 +325,8 @@ end
 
 function Ambience.start()
 	local atmosphere = ensure(Lighting, "Atmosphere", nil) :: Atmosphere
+	-- the underworld's fog: it draws only while the Atmosphere is out of Lighting (below)
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = Realms.FOG.color, Realms.FOG.from, Realms.FOG.to
 	-- the server's LightingSetup creates Grade; this system only drives its values
 	local grade = Lighting:WaitForChild("Grade", 10)
 	if not (grade and grade:IsA("ColorCorrectionEffect")) then
@@ -555,6 +557,7 @@ function Ambience.start()
 		-- then the underworld and the water: both go darker than the ambient floor and the sky's fill light allow
 		local caveFill, waterFill = 1, 1
 		look, caveFill = Realms.step(look, camPos)
+		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
 		look, waterFill = Underwater.step(look, camPos)
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos.Y)

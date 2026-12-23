@@ -80,6 +80,19 @@ return function()
 	assert(Realms.fallCap(3000, nil) == 300 and Realms.fallCap(100, nil) == 60, "fall with no ground found")
 	assert(Realms.fallCap(100, 1) == 40 and Realms.fallCap(100, 399) == 300, "fall near the ground")
 
+	for _, isle in Realms.ISLES do
+		local top = Vector3.new(isle.at.X, isle.y, isle.at.Y)
+		assert(Realms.wards(top), `{isle.id} is warded`)
+		for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			assert(Realms.halcyonShare(top + side * isle.radius) == 1, `{isle.id} is in the warm light`)
+		end
+	end
+	assert(Realms.wards(Vector3.new(400, 30, -700)), "the foot of the column is warded")
+	assert(not Realms.wards(Vector3.new(0, 40, 0)), "the hub is not warded")
+	assert(Realms.WARD_ENDS < Realms.ISLES[1].y - 400, "the ward cannot end where it starts")
+	assert(Realms.halcyonShare(Vector3.new(400, 40, -700)) == 0, "no warm light on the ground")
+	assert(Realms.halcyonShare(Vector3.new(-3000, 5900, 0)) == 0, "no warm light far off in the sky")
+
 	local box = Realms.UNDERWORLD
 	assert(Realms.underworldShare(box.centre) == 1, "inside")
 	assert(Realms.underworldShare(box.centre + Vector3.new(0, box.size.Y, 0)) == 0, "outside")

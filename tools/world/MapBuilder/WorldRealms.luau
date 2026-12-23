@@ -3,7 +3,7 @@
 -- above and below), as a walkable greybox. Places and sizes come from shared/Realms; the updrafts are the client's.
 -- Run: require(...MapBuilder:Clone())("WorldRealms") or with one of "isles", "gate", "under". Safe to re-run: it
 -- rebuilds only its own areas Map.HalcyonIsles, Map.EmbermawGate and Map.Embermaw. Changes no terrain.
-local V3 = Vector3.new
+local V2, V3 = Vector2.new, Vector3.new
 local FIRE = Color3.fromRGB(255, 140, 70)
 local SUN = Color3.fromRGB(255, 226, 170)
 local GATE = Vector2.new(-2100, -3168) -- the mountain rises north of here; the way in faces south (+Z)
@@ -15,11 +15,34 @@ local function fresh(Kit: any, name: string): Folder
 	return area
 end
 
-local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, color: Color3, lit: boolean)
+local function brazier(Kit: any, model: Instance, at: Vector3, stone: string, color: Color3, bright: number)
 	Kit.column(model, "Brazier", at, 5, 3.5, stone)
 	local flame = Kit.ball(model, "Flame", at + V3(0, 6, 0), 2.6, "Firelight", false)
-	if lit then
-		Kit.light(flame, color, 60, 2)
+	Kit.light(flame, color, 60, bright)
+end
+
+local function paint(part: BasePart, material: Enum.Material, variant: string, color: Color3)
+	part.Material, part.MaterialVariant, part.Color = material, variant, color
+end
+
+-- Takes WorldFoliage's plants out of a box (a rerun of WorldFoliage puts them back: run this builder after it).
+local function clearFoliage(at: Vector3, size: Vector3)
+	local open = workspace:FindFirstChild("Map") and (workspace :: any).Map:FindFirstChild("OpenWorld")
+	local clusters = open and open:FindFirstChild("FoliageClusters")
+	if not clusters then
+		return
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { clusters }
+	for _, part in workspace:GetPartBoundsInBox(CFrame.new(at), size, params) do
+		local plant: Instance? = part
+		while plant and plant.Parent and plant.Parent.Parent ~= clusters do
+			plant = plant.Parent
+		end
+		if plant and plant.Parent then
+			plant:Destroy()
+		end
 	end
 end
 
@@ -59,31 +82,43 @@ local function chestOf(R: any, id: string): any
 	error(`WorldRealms: no chest {id}`)
 end
 
+-- Sand and marble carry these colours: the place's grass and rock overrides turn a part near-black.
+local GRASS = Color3.fromRGB(170, 187, 106)
+local CLIFF = Color3.fromRGB(214, 200, 176)
+local GOLD_LEAF = Color3.fromRGB(236, 190, 96)
+
 -- A round isle: a grass top over tapering rock. With a hole it is a ring of blocks.
 local function isle(Kit: any, model: Instance, at: Vector2, y: number, radius: number, hole: number?)
 	local layers = {
-		{ share = 1, down = 0, thick = 6, look = "Moss" },
-		{ share = 0.86, down = 6, thick = 14, look = "HRock" },
-		{ share = 0.62, down = 20, thick = 20, look = "HRock" },
-		{ share = 0.36, down = 40, thick = 24, look = "HRock" },
+		{ share = 1, down = 0, thick = 6 },
+		{ share = 0.86, down = 6, thick = 14 },
+		{ share = 0.62, down = 20, thick = 20 },
+		{ share = 0.36, down = 40, thick = 24 },
 	}
-	for _, layer in layers do
-		local down, thick, look = layer.down, layer.thick, layer.look
+	for i, layer in layers do
+		local down, thick = layer.down, layer.thick
+		local function finish(part: BasePart)
+			if i == 1 then
+				paint(part, Enum.Material.Sand, "", GRASS)
+			else
+				paint(part, Enum.Material.Marble, "Aev_WeatheredMarble", CLIFF)
+			end
+		end
 		local r = radius * layer.share
 		if not hole then
-			Kit.disc(model, "Isle", at, y - down, r * 2, thick, look)
+			finish(Kit.disc(model, "Isle", at, y - down, r * 2, thick, "Marble"))
 			continue
 		end
 		if r < hole + 6 then
 			break
 		end
-		for i = 1, 12 do
-			local turn = CFrame.Angles(0, i * math.pi / 6, 0)
+		for k = 1, 12 do
+			local turn = CFrame.Angles(0, k * math.pi / 6, 0)
 			-- neighbours sit a hair apart in height, so the overlapping tops never flicker
-			local top = y - down - (i % 4) * 0.05
+			local top = y - down - (k % 4) * 0.05
 			local size = V3(2 * r * math.tan(math.pi / 12), thick, r - hole)
 			local place = CFrame.new(at.X, top - thick / 2, at.Y) * turn * CFrame.new(0, 0, (r + hole) / 2)
-			Kit.part(model, "Isle", size, place, look)
+			finish(Kit.part(model, "Isle", size, place, "Marble"))
 		end
 	end
 end
@@ -116,7 +151,7 @@ local function isles(Kit: any, R: any): string
 	end
 	for s = -1, 1, 2 do
 		Kit.column(start, "Pillar", from + dir * 72 + side * (s * 13), 30, 5, "HMarble")
-		brazier(Kit, start, from + dir * 60 + side * (s * 24), "HMarble", SUN, true)
+		brazier(Kit, start, from + dir * 60 + side * (s * 24), "HMarble", SUN, 2)
 	end
 	local lintel = CFrame.lookAt(from + dir * 72 + V3(0, 32, 0), from + dir * 172 + V3(0, 32, 0))
 	Kit.part(start, "Lintel", V3(36, 4, 6), lintel, "HMarble")
@@ -170,9 +205,12 @@ local function isles(Kit: any, R: any): string
 	local foot = V3(perch.at.X - 18, perch.y, perch.at.Y - 10)
 	Kit.column(tree, "Trunk", foot, 26, 5, "Bark")
 	for i, off in { V3(0, 32, 0), V3(10, 27, 5), V3(-9, 28, 7), V3(1, 27, -11) } do
-		Kit.ball(tree, "Leaves", foot + off, if i == 1 then 26 else 19, "LeafGold", false)
+		local leaves = Kit.ball(tree, "Leaves", foot + off, if i == 1 then 26 else 19, "LeafGold", false)
+		paint(leaves, Enum.Material.Sand, "", GOLD_LEAF)
 	end
 	chest(Kit, area, chestOf(R, "PerchChest"))
+	local column = R.LIFTS[1]
+	clearFoliage(V3(column.at.X, column.base + 60, column.at.Y), V3(column.radius * 2 + 8, 140, column.radius * 2 + 8))
 	return "isles"
 end
 
@@ -197,7 +235,7 @@ local function gate(Kit: any, R: any): string
 	-- the maw: stepped stone round a dark opening 40 wide and 46 high, its back buried in the mountain
 	Kit.box(model, "Veil", V3(x - 20, y, z - 3), V3(x + 20, y + 46, z - 1), "HObs")
 	local dark = model:FindFirstChild("Veil") :: Part
-	dark.Color, dark.Material, dark.MaterialVariant = Color3.fromRGB(8, 4, 4), Enum.Material.SmoothPlastic, ""
+	paint(dark, Enum.Material.SmoothPlastic, "", Color3.fromRGB(8, 4, 4))
 	for s = -1, 1, 2 do
 		for i, tall in { 50, 40, 28 } do
 			local near = x + s * (20 + (i - 1) * 11)
@@ -212,7 +250,7 @@ local function gate(Kit: any, R: any): string
 			Kit.wedge(model, "Fang", V3(3, tall, 6), at * CFrame.Angles(math.pi, 0, 0), "HObs")
 		end
 		Kit.part(model, "Ember", V3(0.8, 34, 0.4), CFrame.new(x + s * 24, y + 20, z + 5.1), "Lava", false)
-		brazier(Kit, model, V3(x + s * 27, y, z + 14), "HObs", FIRE, true)
+		brazier(Kit, model, V3(x + s * 27, y, z + 14), "HObs", FIRE, 2)
 	end
 	Kit.box(model, "Brow", V3(x - 26, y + 46, z - 46), V3(x + 26, y + 60, z + 4), "HObs")
 	Kit.box(model, "Sill", V3(x - 34, y - 24, z - 3), V3(x + 34, y + 0.6, z + 24), "HObs")
@@ -243,6 +281,7 @@ local function gate(Kit: any, R: any): string
 			"HObs"
 		)
 	end
+	clearFoliage(V3(x, y + 10, (z + edge + 30) / 2), V3(52, 60, edge + 30 - z)) -- the bridge and the stairs
 	tablet(Kit, model, V3(x + 14, y + 0.6, z + 16), V3(0, 0, 1), "HObs", "LoreEmbermaw")
 	local door = Kit.part(model, "Door", V3(14, 9, 2), CFrame.new(x, y + 5.1, z), "HObs", false)
 	door.Transparency = 1
@@ -258,7 +297,7 @@ local function gate(Kit: any, R: any): string
 	local from, to = Vector2.new(-1780, -1820), Vector2.new(x, edge + 30)
 	for i = 1, 5 do
 		local spot = from:Lerp(to, i / 6)
-		brazier(Kit, model, V3(spot.X, ground(spot.X, spot.Y) - 0.5, spot.Y), "HObs", FIRE, true)
+		brazier(Kit, model, V3(spot.X, ground(spot.X, spot.Y) - 0.5, spot.Y), "HObs", FIRE, 2)
 	end
 	return `gate at y {math.round(y)}`
 end
@@ -269,6 +308,16 @@ local function lava(Kit: any, model: Instance, min: Vector3, max: Vector3)
 	zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 	Kit.tag(zone, "Lava")
 end
+
+local DECK_STONE, WALL_STONE = Color3.fromRGB(150, 128, 118), Color3.fromRGB(100, 84, 80)
+local LIFTED: { [string]: Color3 } = {
+	Terrace = DECK_STONE,
+	Causeway = DECK_STONE,
+	Court = DECK_STONE,
+	Front = WALL_STONE,
+	Stairs = WALL_STONE,
+	Spire = WALL_STONE,
+}
 
 local function under(Kit: any, R: any): string
 	local area = fresh(Kit, "Embermaw")
@@ -294,8 +343,8 @@ local function under(Kit: any, R: any): string
 	Kit.tag(anchor, "InteriorAnchor", { LandmarkId = box.portal })
 	Kit.box(terrace, "Maw", V3(cx - 16, DECK, hi.Z - 6), V3(cx + 16, DECK + 34, hi.Z), "HObs")
 	for s = -1, 1, 2 do
-		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 420), "HObs", FIRE, true)
-		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 262), "HObs", FIRE, true)
+		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 420), "HObs", FIRE, 3)
+		brazier(Kit, terrace, V3(cx + s * 22, DECK, cz + 262), "HObs", FIRE, 3)
 		-- ways down to the cavern floor and, from the lava's shore, back up
 		Kit.stairs(terrace, "Stairs", V3(cx + s * 106, y, cz + 350), V3(-s, 0, 0), 10, 24, "HObs")
 	end
@@ -323,7 +372,7 @@ local function under(Kit: any, R: any): string
 				false
 			)
 			glow.Transparency = 1
-			Kit.light(glow, FIRE, 60, 3)
+			Kit.light(glow, FIRE, 60, 5)
 		end
 	end
 	Kit.flush(40)
@@ -348,8 +397,8 @@ local function under(Kit: any, R: any): string
 			Kit.column(keep, "SpireTip", at + V3(0, tall, 0), 16, wide * 0.5, "HObs")
 			Kit.part(keep, "SpireSlit", V3(1.6, 26, 0.6), CFrame.new(at + V3(0, tall * 0.6, wide / 2)), "Lava", false)
 		end
-		brazier(Kit, keep, V3(cx + s * 30, DECK, front + 24), "HObs", FIRE, true)
-		brazier(Kit, keep, V3(cx + s * 40, DECK, back + 40), "HObs", FIRE, true)
+		brazier(Kit, keep, V3(cx + s * 30, DECK, front + 24), "HObs", FIRE, 3)
+		brazier(Kit, keep, V3(cx + s * 40, DECK, back + 40), "HObs", FIRE, 3)
 		for i = 1, 3 do
 			Kit.column(keep, "HallColumn", V3(cx + s * 48, DECK, back + 20 + i * 40), 80, 9, "DarkAshlar")
 		end
@@ -358,6 +407,30 @@ local function under(Kit: any, R: any): string
 	Kit.box(keep, "Lintel", V3(cx - 18, DECK + 54, front - 10), V3(cx + 18, top, front), "HObs")
 	Kit.box(keep, "Roof", V3(cx - 92, top, back - 2), V3(cx + 92, top + 6, front + 2), "HObs")
 	Kit.box(keep, "Throne", V3(cx - 12, DECK, back + 12), V3(cx + 12, DECK + 26, back + 22), "DarkAshlar")
+
+	for s = -1, 1, 2 do
+		brazier(Kit, keep, V3(cx + s * 30, DECK, front + 100), "HObs", FIRE, 3)
+	end
+	-- the fires' glow on the front wall, in reach of the wall and out of sight
+	for _, spot in { V2(-62, 14), V2(62, 14), V2(-62, 58), V2(0, 58), V2(62, 58) } do
+		local glow = Kit.part(
+			keep,
+			"WallGlow",
+			V3(1, 1, 1),
+			CFrame.new(cx + spot.X, DECK + spot.Y, front + 20),
+			"Firelight",
+			false
+		)
+		glow.Transparency = 1
+		Kit.light(glow, FIRE, 60, 5)
+	end
+	-- the stone's own darkness is lost in the smoke: lift it, the decks most
+	for _, item in area:GetDescendants() do
+		local color = LIFTED[item.Name]
+		if color and item:IsA("BasePart") then
+			item.Color = color
+		end
+	end
 
 	tablet(Kit, keep, V3(cx + 20, DECK, back + 26), V3(0, 0, 1), "HObs", "LoreThrone")
 	chest(Kit, area, chestOf(R, "ThroneChest"))

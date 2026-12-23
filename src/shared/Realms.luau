@@ -44,7 +44,7 @@ Realms.UNDERWORLD = {
 	portal = "Embermaw", -- LandmarkId of its door and arrival (LandmarkPortals)
 	centre = V3(-2100, -525, -2600),
 	size = V3(900, 190, 900), -- inside the shell: floor y -620, ceiling y -430
-	skyFill = 0.2, -- share of the sky's fill light left
+	skyFill = 0, -- share of the sky's fill light left
 }
 
 -- One chest at the end of each realm. They work as the sea chests do (server SeaTreasure): once per player, paid by the
@@ -100,6 +100,21 @@ function Realms.fallCap(y: number, gap: number?): number
 		return math.clamp(gap, FALL_SOFT, FALL_FAST)
 	end
 	return if y < 600 then FALL_BLIND else FALL_FAST
+end
+
+-- Whether the server keeps fall damage off a character here: in a lift, or up at the isles.
+local WARD_UNDER = 400 -- studs under the landing isle where the ward still starts
+Realms.WARD_ENDS = 5000 -- below this a character that has stopped falling loses it
+function Realms.wards(at: Vector3): boolean
+	return at.Y > Realms.ISLES[1].y - WARD_UNDER or Realms.liftAt(at) ~= nil
+end
+
+local HALO_AT, HALO_NEAR, HALO_FAR = V2(570, -830), 450, 750
+-- 1 around the isles, 0 away from them and down at the clouds: how much of their own warm light shows.
+function Realms.halcyonShare(at: Vector3): number
+	local out = (V2(at.X, at.Z) - HALO_AT).Magnitude
+	local wide = math.clamp((HALO_FAR - out) / (HALO_FAR - HALO_NEAR), 0, 1)
+	return wide * math.clamp((at.Y - 5500) / 300, 0, 1)
 end
 
 local EDGE = 12
