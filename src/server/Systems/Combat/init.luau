@@ -22,7 +22,6 @@ local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
 local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
-local BOLT = Vector3.one * 8 -- studs round a target's middle where a page can hurt a limb
 local ORB_STEP_MAX = 0.1 -- seconds; a long frame moves the orb in pieces
 
 local Combat = {}
@@ -98,6 +97,7 @@ local function announce(character: Model, weapon: string, step: number)
 end
 
 -- The target's parts inside the box a blow filled: the nearest of its limbs there wears down (PartBreaks).
+-- A page has no box of its own: it reaches the whole body.
 local function reached(target: Model, frame: CFrame, size: Vector3): { BasePart }
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -166,7 +166,7 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 						data.damage[step],
 						weapon,
 						step,
-						reached(target, CFrame.new(target:GetPivot().Position), BOLT),
+						reached(target, target:GetBoundingBox()),
 						root.CFrame.LookVector,
 						if finisher then data.push else nil
 					)
@@ -287,7 +287,7 @@ function SKILLS.pages(key, character, data, weapon, aim)
 			if target then
 				task.delay((to - from).Magnitude / speed, function()
 					if target.Parent then
-						local parts = reached(target, CFrame.new(target:GetPivot().Position), BOLT)
+						local parts = reached(target, target:GetBoundingBox())
 						strike(character, target, skill.damage, weapon, 0, parts, flat(aim), nil)
 					end
 				end)
