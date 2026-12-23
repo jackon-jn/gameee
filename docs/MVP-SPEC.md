@@ -136,7 +136,9 @@ Rules:
   screen under 520 px high uses the compact layout, a taller one scales the full layout.
 - While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
   the study. Everything the menu made is destroyed on the way in, even if the menu errors.
-- The menu waits 15 s for the save, then goes on without it, so it never traps a player. A save that lands later
+- The menu waits up to 100 s for the save on "Opening your page...", longer than the server's own 90 s limit, which kicks
+  with "please rejoin": a returning player never sees the new-player menu because a save is slow. Past 100 s (a server
+  that neither loads nor kicks) it goes on without the save, so it never traps a player. A save that lands later
   brings Continue and the saved look back into the open menu; if the player is already in the world, only the parts of
   the look they picked are saved over it, and `Funnel.IntroDone` waits until they have a bloodline.
 - `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette or zoom; fades only.
