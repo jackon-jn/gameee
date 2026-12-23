@@ -3,6 +3,8 @@
 local Bosses = require(script.Parent.Bosses)
 local C = require(script.Parent.WorldEventConfig)
 local Items = require(script.Parent.Items)
+local Realms = require(script.Parent.Realms)
+local SeaLayout = require(script.Parent.SeaLayout)
 local WorldClock = require(script.Parent.WorldClock)
 local WorldLayout = require(script.Parent.WorldLayout)
 
@@ -27,6 +29,24 @@ return function()
 	end
 	assert(C.siteFor(0, beacons) ~= C.siteFor(1, beacons), "the next cycle moves to another site")
 	assert(C.siteFor(#beacons, beacons) == C.siteFor(0, beacons), "the sites take turns")
+
+	-- each site without a beacon has a chest worth a sea chest or so, with an id no other chest uses
+	local ids: { [string]: boolean } = {}
+	for _, chest in SeaLayout.CHESTS do
+		ids[chest.id] = true
+	end
+	for _, chest in Realms.CHESTS do
+		ids[chest.id] = true
+	end
+	for _, site in WorldLayout.WILD_SITES do
+		if not site.beacon then
+			local id = C.chestId(site.id)
+			assert(not ids[id], `chest id {id} is unique`)
+			ids[id] = true
+			local gold = C.chestGold(site.tier)
+			assert(gold >= 60 and gold <= 150, `{id} pays {gold} gold, like the sea and realm chests`)
+		end
+	end
 
 	-- the reward: everyone who takes part gets at least FLOOR of it, the top contributor all of it, more at higher tiers
 	assert(C.reward(0, 1) == math.round(C.GOLD * C.FLOOR), "a light contributor gets the floor")
