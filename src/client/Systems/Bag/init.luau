@@ -94,13 +94,16 @@ local function isGamepad(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 
+-- Drawn above the HUD, but they would cover the Bag (the last two are the test buttons).
+local OVER = { Banners = true, DevClock = true, WeaponLab = true } :: { [string]: true }
+
 local function hideHud()
 	for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
 		if
 			gui:IsA("ScreenGui")
 			and gui.Enabled
 			and not KEEP[gui.Name]
-			and (gui.DisplayOrder < HUD_ORDER or gui.Name == "Banners")
+			and (gui.DisplayOrder < HUD_ORDER or OVER[gui.Name])
 		then
 			gui.Enabled = false
 			table.insert(hidden, gui)
