@@ -15,7 +15,7 @@ local Sounds = require(script.Parent.Parent.Sounds)
 
 local WARM = Color3.fromRGB(255, 190, 110)
 local BEAM = { brightness = 2.6, range = 48, angle = 75 }
-local GLOW = { brightness = 1.1, range = 16 }
+local GLOW = { brightness = 0.7, range = 16 } -- more than this burns out the face in the Bag at night
 local FADE = 5 -- how fast the light follows its switch, per second
 local FLICKER = 0.12 -- share of the light that wavers
 local SWAY = math.rad(7)

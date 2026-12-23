@@ -94,8 +94,9 @@ local function makeCell(parent: Instance, index: number): Cell
 	image.Size = UDim2.fromScale(0.66, 0.66)
 	local count = Theme.label(button, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 1)
-	count.Position = UDim2.new(1, -4, 1, -1)
-	count.Size = UDim2.new(1, -6, 0, 14)
+	count.Position = UDim2.new(1, -2, 1, -1)
+	count.Size = UDim2.new(1, -2, 0, 12) -- one line: at 20 px "Fishing Rod" wraps over the icon
+	count.TextYAlignment = Enum.TextYAlignment.Bottom
 	count.TextScaled = true -- a tool's name shrinks to fit
 	local badge = Theme.label(button, "New", {
 		size = 11,
