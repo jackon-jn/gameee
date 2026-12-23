@@ -3,6 +3,7 @@
 -- reduced motion), and the camera looks back while asked to. begin() starts it, setSpeed() feeds it, finish() eases the
 -- view back and tears it all down.
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -11,6 +12,11 @@ local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local FOV_EASE = 6 -- per second
 local STREAKS = 40 -- a second at a full gallop
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
+local WALL_GAP = 0.6 -- studs the turned view stays off a wall
+
+local viewParams = RaycastParams.new()
+viewParams.RespectCanCollide = true
+viewParams.IgnoreWater = true
 
 local Fx = {}
 
@@ -109,7 +115,7 @@ end
 
 -- The camera script reads its own last CFrame back each frame, so the turn is undone before it runs and made again
 -- after it. The controls run in between: the move keys keep meaning what they mean looking ahead.
--- ponytail: the turned camera does not duck in front of walls; add a ray from the focus if it shows in play.
+-- The turned view comes closer when a wall stands between it and the rider.
 function Fx.lookBack(on: boolean)
 	if on == lookingBack then
 		return
@@ -127,6 +133,8 @@ function Fx.lookBack(on: boolean)
 		undo()
 		return
 	end
+	local char = Players.LocalPlayer.Character
+	viewParams.FilterDescendantsInstances = if char then { char } else {}
 	RunService:BindToRenderStep(BACK_UNDO, Enum.RenderPriority.First.Value, undo)
 	RunService:BindToRenderStep(BACK_TURN, Enum.RenderPriority.Camera.Value + 1, function()
 		local camera = workspace.CurrentCamera
@@ -135,7 +143,13 @@ function Fx.lookBack(on: boolean)
 		end
 		ownView = camera.CFrame
 		local centre = CFrame.new(camera.Focus.Position)
-		camera.CFrame = centre * CFrame.Angles(0, math.pi, 0) * centre:Inverse() * camera.CFrame
+		local turned = centre * CFrame.Angles(0, math.pi, 0) * centre:Inverse() * camera.CFrame
+		local out = turned.Position - centre.Position
+		local wall = workspace:Raycast(centre.Position, out, viewParams)
+		if wall then
+			turned = turned.Rotation + centre.Position + out.Unit * math.max(0, wall.Distance - WALL_GAP)
+		end
+		camera.CFrame = turned
 	end)
 end
 

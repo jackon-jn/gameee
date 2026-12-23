@@ -29,7 +29,7 @@ local MAX_VERTICAL = 90 -- studs a second the spring may ask for
 local FORCE_G = 6 -- the stag's push in body weights, as the surfboard's
 local LEAN, MAX_LEAN = 0.05, 0.15 -- radians of roll per radian a second of turning, and the most
 local EXIT_SPEED = 20 -- forward speed kept when the ride ends
-local HOP_ASIDE, HOP_UP = 12, 20 -- studs a second, getting off to the stag's left
+local HOP_ASIDE, HOP_UP, HOP_TIME = 13, 20, 0.3 -- studs a second and seconds, getting off beside the stag
 local WADE = 3.5 -- studs of water over the hooves that end the ride
 local NOSE = 3.5 -- studs from the rider to the stag's nose
 local STEP = 2.2 -- studs over the hooves: a wall is felt for from here, lower things are stepped on
@@ -129,11 +129,32 @@ local function endRide(exit: Vector3?)
 	end
 end
 
+-- Gets off to the stag's left, or to its right when only that side is free.
 local function getOff()
 	local r = ride
-	if r then
-		endRide(r.heading:Cross(Vector3.yAxis) * -HOP_ASIDE + Vector3.new(0, HOP_UP, 0))
+	if not r then
+		return
 	end
+	local root = r.root
+	local aside = r.heading:Cross(Vector3.yAxis) * -HOP_ASIDE
+	local reach = HOP_TIME + 2 / HOP_ASIDE -- the hop and half a rider
+	if
+		workspace:Raycast(root.Position, aside * reach, solid)
+		and not workspace:Raycast(root.Position, -aside * reach, solid)
+	then
+		aside = -aside
+	end
+	endRide(aside + Vector3.new(0, HOP_UP, 0))
+	-- A humanoid with no key held stops itself in the air at once, which would leave the rider inside the stag.
+	local over = os.clock() + HOP_TIME
+	local push: RBXScriptConnection
+	push = RunService.PreSimulation:Connect(function()
+		if os.clock() >= over or ride or root.Anchored or not root:IsDescendantOf(workspace) then
+			push:Disconnect()
+			return
+		end
+		root.AssemblyLinearVelocity = Vector3.new(aside.X, root.AssemblyLinearVelocity.Y, aside.Z)
+	end)
 end
 
 -- The wall ahead, or nil. Each height looks twice, a stud apart: a stair's upper look goes deeper, a wall's does not.
@@ -218,11 +239,14 @@ local function step(dt: number)
 		end
 	end
 
+	local climb: number
 	if r.onGround then
 		local rise = -(normal.X * r.heading.X + normal.Z * r.heading.Z) / math.max(normal.Y, MountConfig.STEEP)
 		r.vy = math.clamp((target - pos.Y) * SPRING + rise * r.speed, -MAX_VERTICAL, MAX_VERTICAL)
+		climb = r.vy
 	else
 		r.vy -= workspace.Gravity * dt
+		climb = r.vy + workspace.Gravity * dt / 2 -- the step's mean, so a slow phone jumps as high
 	end
 
 	local turn = math.atan2(was.X * r.heading.Z - was.Z * r.heading.X, was:Dot(r.heading)) / dt
@@ -230,7 +254,7 @@ local function step(dt: number)
 	local along = r.heading - up * r.heading:Dot(up)
 	r.ao.CFrame = CFrame.lookAlong(Vector3.zero, if along.Magnitude > 0.01 then along.Unit else r.heading, up)
 		* CFrame.Angles(0, 0, -math.clamp(turn * LEAN, -MAX_LEAN, MAX_LEAN))
-	r.lv.VectorVelocity = r.heading * r.speed + Vector3.new(0, r.vy, 0)
+	r.lv.VectorVelocity = r.heading * r.speed + Vector3.new(0, climb, 0)
 	Fx.setSpeed(r.speed)
 end
 
