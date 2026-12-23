@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
@@ -128,6 +129,8 @@ local function live(points: { Vector3 })
 	local strikeCenter, strikeRadius = Vector3.zero, 0
 	local detour, detourUntil = 0, 0
 	local groundAt = root.Position.Y
+	local sink = 0 -- studs the body is lowered: on a knee after a leg breaks, for good once both are broken
+	local legsBroken, kneelUntil = 0, 0
 	local nextSense, nextProbe, nextGround, nextPos = 0, 0, 0, 0
 	local hits: { { at: number, amount: number } } = {}
 	local route: { Vector3 }? = nil
@@ -210,7 +213,7 @@ local function live(points: { Vector3 })
 	end
 
 	local function blocked(pos: Vector3, angle: number): boolean
-		local origin = pos + Vector3.new(0, RULES.height * RULES.probeShare, 0)
+		local origin = pos + Vector3.new(0, RULES.height * RULES.probeShare + sink, 0)
 		local way = Vector3.new(-math.sin(angle), 0, -math.cos(angle)) * RULES.probeDistance
 		return workspace:Spherecast(origin, RULES.probeRadius, way, params) ~= nil
 	end
@@ -248,14 +251,17 @@ local function live(points: { Vector3 })
 		face(want + detour, dt)
 		-- heavy step rhythm, phased on server time so the client legs land with the dips
 		local phase = workspace:GetServerTimeNow() * 2 * math.pi / RULES.stepPeriod
-		local step = speed * (1 - RULES.stepDip * (0.5 - 0.5 * math.cos(phase))) * dt
+		local step = speed
+			* BreakRules.speedScale(legsBroken)
+			* (1 - RULES.stepDip * (0.5 - 0.5 * math.cos(phase)))
+			* dt
 		local moved = pos + Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * step
 		moved = Bosses.outsideRadius(moved, KEEP_OUT)
 		if now >= nextGround then
 			nextGround = now + RULES.groundCheck
 			groundAt = groundY(moved.X, moved.Z, groundAt - 0.5) + 0.5
 		end
-		local y = pos.Y + (groundAt - pos.Y) * math.min(1, dt * 8)
+		local y = pos.Y + (groundAt - sink - pos.Y) * math.min(1, dt * 8)
 		root.CFrame = CFrame.new(moved.X, y, moved.Z) * CFrame.Angles(0, heading, 0)
 	end
 
@@ -327,13 +333,13 @@ local function live(points: { Vector3 })
 		local pos = root.Position
 		local windup
 		if attack == "Stomp" then
-			strikeCenter, strikeRadius = pos - Vector3.new(0, 0.5, 0), RULES.stompRadius
+			strikeCenter, strikeRadius = pos + Vector3.new(0, sink - 0.5, 0), RULES.stompRadius
 			windup = RULES.stompWindup
 		else
 			local c = Bosses.comboCenter(pos, at, RULES.comboReach)
 			-- the hammer lands on whatever the target stands on (a bridge, a roof), not on the terrain under it
 			local hit = workspace:Raycast(Vector3.new(c.X, at.Y + 3, c.Z), Vector3.new(0, -RAY_DOWN, 0), params)
-			strikeCenter = Vector3.new(c.X, if hit then hit.Position.Y else groundY(c.X, c.Z, pos.Y - 0.5), c.Z)
+			strikeCenter = Vector3.new(c.X, if hit then hit.Position.Y else groundY(c.X, c.Z, pos.Y + sink - 0.5), c.Z)
 			strikeRadius = RULES.comboRadius
 			windup = if comboHit == 1 then RULES.comboWindup else RULES.comboNextWindup
 		end
@@ -345,8 +351,13 @@ local function live(points: { Vector3 })
 		enter("Telegraph", windup)
 	end
 
+	local function armBroken(side: "Left" | "Right"): boolean
+		return BreakRules.broken(model, if side == "Left" then "LeftArm" else "RightArm")
+	end
+
 	local function impact()
-		local damage = if attack == "Stomp" then RULES.stompDamage else RULES.comboDamage
+		local comboScale = BreakRules.combo(armBroken("Left"), armBroken("Right"), RULES.comboHits)
+		local damage = if attack == "Stomp" then RULES.stompDamage else RULES.comboDamage * comboScale
 		for _, player in Players:GetPlayers() do
 			local theirs = rootOf(player)
 			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -436,6 +447,23 @@ local function live(points: { Vector3 })
 			end
 		end
 
+		-- a leg just broke: whatever it was doing stops and it drops to a knee, open to Stagger damage
+		local legs = BreakRules.count(model, "Leg")
+		if legs > legsBroken then
+			table.clear(hits)
+			staggerReadyAt = now + RULES.staggerCooldown
+			kneelUntil = now + BreakRules.KNEEL_TIME
+			enter("Stagger", BreakRules.KNEEL_TIME)
+		end
+		legsBroken = legs
+		local wantSink = if legs >= 2 or now < kneelUntil then BreakRules.KNEEL_DROP else 0
+		local change = math.clamp(wantSink - sink, -BreakRules.KNEEL_RATE * dt, BreakRules.KNEEL_RATE * dt)
+		model:SetAttribute("Kneeling", wantSink > 0)
+		if change ~= 0 then
+			sink += change
+			root.CFrame -= Vector3.new(0, change, 0)
+		end
+
 		if state == "Patrol" then
 			local goal = points[waypoint]
 			if flatDistance(root.Position, goal) < RULES.waypointRadius then
@@ -452,7 +480,11 @@ local function live(points: { Vector3 })
 				else
 					turnToward(theirs.Position, dt)
 					if now >= nextAttackAt and lostSince == nil then
-						attack = if distance <= RULES.stompRadius and lastAttack ~= "Stomp" then "Stomp" else "Combo"
+						attack = if distance <= RULES.stompRadius
+								and lastAttack ~= "Stomp"
+								and BreakRules.canStomp(legsBroken)
+							then "Stomp"
+							else "Combo"
 						comboHit = if attack == "Combo" then 1 else 0
 						telegraph(theirs.Position)
 					end
@@ -470,11 +502,12 @@ local function live(points: { Vector3 })
 			if now >= stateUntil then
 				lastAttack = attack
 				local theirs = targetRoot()
-				if attack == "Combo" and comboHit < RULES.comboHits and theirs then
+				local _, blows, tired = BreakRules.combo(armBroken("Left"), armBroken("Right"), RULES.comboHits)
+				if attack == "Combo" and comboHit < blows and theirs then
 					comboHit += 1
 					telegraph(theirs.Position)
-				elseif attack == "Combo" and comboHit >= RULES.comboHits then -- a full combo tires it out
-					enter("Stagger", RULES.recoverTime)
+				elseif attack == "Combo" and comboHit >= blows then -- a full combo tires it out
+					enter("Stagger", RULES.recoverTime * tired)
 				else
 					resume()
 				end

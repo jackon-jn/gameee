@@ -10,7 +10,11 @@ local TweenService = game:GetService("TweenService")
 
 local Ambient = require(script.Ambient)
 local Eco = require(ReplicatedStorage.Shared.Ecosystem)
+local PartRules = require(ReplicatedStorage.Shared.PartBreaks)
+local PartBreaks = require(script.Parent.PartBreaks)
 local Visuals = require(script.Visuals)
+
+local KNEEL = 3 -- studs a knight sinks with a broken leg
 
 type Vis = {
 	model: Model, -- the server's anchor Model
@@ -82,6 +86,9 @@ local function add(m: Model)
 		seed = math.random() * 100,
 		shown = false,
 	}
+	if (Eco.SPECIES :: any)[species].enemy then
+		PartBreaks.creature(m, look.model, look.parts)
+	end
 end
 
 local function remove(m: Model)
@@ -90,6 +97,21 @@ local function remove(m: Model)
 		v.look.model:Destroy()
 		active[m] = nil
 	end
+end
+
+-- How broken limbs hold a creature: studs up, pitch and roll. It bows while staggered, leans to the broken side, and a
+-- wolf dips at the end with the broken leg.
+local function limp(m: Model, v: Vis): (number, number, number)
+	local pitch = if v.state == "Hurt" then -PartRules.BOW else 0
+	local function lame(limb: PartRules.Limb): number
+		return if PartRules.broken(m, limb) then PartRules.LEAN else 0
+	end
+	local left, right = lame("LeftLeg"), lame("RightLeg")
+	if v.species == "Wolf" then
+		local frontLeft, frontRight = lame("LeftArm"), lame("RightArm")
+		return 0, pitch + left + right - frontLeft - frontRight, left + frontLeft - right - frontRight
+	end
+	return if left + right > 0 then -KNEEL else 0, pitch, left - right
 end
 
 local function step(dt: number)
@@ -130,7 +152,10 @@ local function step(dt: number)
 			elseif state == "Fight" then
 				local phase = (m:GetAttribute("EcoPhase") :: number?) or 0
 				local swing = math.sin(t * 3 + phase)
-				lunge, roll = math.max(swing, 0) * 2.5, swing * 0.12
+				if not PartRules.broken(m, "RightArm") then -- no sword arm, no lunge
+					lunge = math.max(swing, 0) * 2.5
+				end
+				roll = swing * 0.12
 			elseif drake then
 				roll = -(m:GetAttribute("EcoOmega") :: number) * 4
 			elseif moving then
@@ -138,6 +163,10 @@ local function step(dt: number)
 				lift = math.abs(math.sin(t * rate + v.seed))
 					* (if state == "Flee" or state == "Chase" then 0.5 else 0.25)
 				pitch = if state == "Flee" or state == "Chase" then -0.08 else 0
+			end
+			if (Eco.SPECIES :: any)[v.species].enemy then
+				local up, bow, lean = limp(m, v)
+				lift, pitch, roll = lift + up, pitch + bow, roll + lean
 			end
 			local base = CFrame.new(v.pos + Vector3.new(0, lift, 0))
 				* CFrame.Angles(0, v.yaw, 0)
