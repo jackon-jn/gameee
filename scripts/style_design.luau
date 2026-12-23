@@ -156,10 +156,10 @@ local pierce = clip({
 local reap = clip({
 	windows = { { 0.44, 0.62 } },
 	over = 0.66,
-	rest = 0.62,
+	rest = 0.36,
 	step = 7,
 	shape = "round",
-	power = 1.7,
+	power = 1.93,
 	slam = true,
 	keys = {
 		{
