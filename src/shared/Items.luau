@@ -191,6 +191,63 @@ local Items: { [string]: Item } = {
 		rarity = "Epic",
 		desc = "Golem rock that remembers how to stand.",
 	},
+	-- Body gear (Shared.BodyGear): left by the same enemies, worn in the Bag.
+	LeatherCap = {
+		name = "Leather Cap",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Common",
+		desc = "Boiled hide, still shaped like the wolf that wore it first.",
+	},
+	LeatherVest = {
+		name = "Leather Vest",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Common",
+		desc = "Layered hide, stitched where the claws came through.",
+	},
+	IronHelm = {
+		name = "Iron Helm",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Rare",
+		desc = "A narrow view and a great many dents.",
+	},
+	IronCuirass = {
+		name = "Iron Cuirass",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Rare",
+		desc = "Warden plate, let out for someone who breathes.",
+	},
+	StoneHelm = {
+		name = "Stone Helm",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Epic",
+		desc = "Hollowed golem rock. Thoughts sound louder inside.",
+	},
+	StoneCuirass = {
+		name = "Stone Cuirass",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Epic",
+		desc = "A slab of the golem that has decided to be on your side.",
+	},
+	AnglerCharm = {
+		name = "Angler's Charm",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Common",
+		desc = "A bone hook on a cord. Fish seem to like it.",
+	},
+	CoinCharm = {
+		name = "Coin Charm",
+		kind = "Gear",
+		sell = 0,
+		rarity = "Rare",
+		desc = "Someone else's lucky coin. It pulls towards other coins.",
+	},
 	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
 	Splint = {
 		name = "Splint",

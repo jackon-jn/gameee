@@ -16,6 +16,9 @@ Contract.REMOTES = {
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "string" } }, -- why: "gold" or "locked"
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = { "string", "boolean" } }, -- bloodline id it replaces ("" = none), may charge gold
+	{ name = "BodyGear.Found", direction = "toClient", payload = { "string" } }, -- Items id a fallen enemy left
+	{ name = "BodyGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off" or "full"
+	{ name = "BodyGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- slot, Items id ("" = take it off)
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
@@ -148,6 +151,7 @@ Contract.SAVE = {
 			best = "{ [string]: number }", -- species id -> grams
 		},
 	},
+	{ key = "BodyGear", owner = "BodyGear", fields = { Worn = "{ [slot]: string }" } }, -- slot to Items id
 	{ key = "Hotbar", owner = "Hotbar", fields = { slots = "{ string }" } }, -- six QuickSlots values
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },

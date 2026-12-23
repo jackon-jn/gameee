@@ -491,12 +491,12 @@ function InventoryUIBuilder.layout(view: View)
 	local group = view.parts.slots
 	place(group, 0, 0, panelX, size.Y)
 	group.Visible = slotX > slotSize -- a very narrow window has no room beside the panel
-	local top, step = size.Y * (if short then 0.16 else 0.2), size.Y * (if short then 0.24 else 0.15)
+	local top, step = size.Y * (if short then 0.13 else 0.2), size.Y * (if short then 0.195 else 0.15)
 	for _, slot in InventoryConfig.SLOTS do
 		local made = view.slots[slot.id]
 		made.frame.Size = UDim2.fromOffset(slotSize, slotSize)
 		made.frame.Visible = slot.open or not short
-		local row = if short then math.max(1, slot.row - 1) else slot.row -- without the locked ones there are three
+		local row = if short then slot.shortRow or slot.row else slot.row
 		made.frame.Position = UDim2.fromOffset(centre + slot.side * slotX, top + (row - 1) * step)
 		made.line.Size = UDim2.fromOffset(math.max(0, slotX * 0.3), 1)
 	end
