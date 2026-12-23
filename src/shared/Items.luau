@@ -148,6 +148,21 @@ local Items: { [string]: Item } = {
 		rarity = "Uncommon",
 		desc = "A whole platter. Rare fish seem to like whoever eats it.",
 	},
+	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
+	Splint = {
+		name = "Splint",
+		kind = "Remedy",
+		sell = 0,
+		rarity = "Uncommon",
+		desc = "Two straight boards and a strap. Holds a broken limb.",
+	},
+	Bandage = {
+		name = "Bandage",
+		kind = "Remedy",
+		sell = 0,
+		rarity = "Common",
+		desc = "Clean linen for a sprained limb.",
+	},
 	-- Forged at the anvil (docs/MVP-SPEC.md, Forge). The merchant never buys blades: players trade them at stalls.
 	BladeCommon = {
 		name = "Common Blade",

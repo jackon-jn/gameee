@@ -1,6 +1,7 @@
 --!strict
--- Spread 2 of the tome: the hero. Left: a row of picture tabs (four of looks, one for the bloodline) over Begin Journey / Back. Right: the live
--- portrait, which becomes the way into the world. A changed look is sent once, when the journey begins.
+-- Spread 2 of the tome: the hero. Left: a row of picture tabs (four of looks, one for the bloodline). Right: the live
+-- portrait, which becomes the way into the world. Begin Journey / Back sit under the tabs' content, on phones under the
+-- portrait. A changed look is sent once, when the journey begins.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
@@ -155,7 +156,9 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local gap = if compact then 4 else 12
 	local footer = if compact then Page.ROW else 86
 
-	local portrait = Portrait.new(right)
+	-- A phone's left page is too low for the bloodline tab and the footer together.
+	local under = if compact then footer + gap else 0
+	local portrait = Portrait.new(Page.box(right, "Picture", UDim2.new(1, 0, 1, -under)))
 	ctx.onClose(portrait.destroy)
 	local function redraw(entry: Bloodlines.Bloodline?)
 		portrait.show(state.look, if entry then entry.color else nil)
@@ -168,7 +171,8 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		rule.AnchorPoint = Vector2.new(0.5, 0)
 		rule.Position = UDim2.new(0.5, 0, 0, 45)
 	end
-	local body = Page.box(left, "Body", UDim2.new(1, 0, 1, -(top + tabSize + gap * 2 + footer)))
+	local body =
+		Page.box(left, "Body", UDim2.new(1, 0, 1, -(top + tabSize + gap + (if compact then 0 else gap + footer))))
 	body.Position = UDim2.fromOffset(0, top + tabSize + gap)
 	local appearance = Page.box(body, "Appearance", UDim2.fromScale(1, 1))
 	local blood = Page.box(body, "Bloodline", UDim2.fromScale(1, 1))
@@ -213,7 +217,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local first = if state.tab == "Bloodline" then "blood" else state.kind
 	open(first)
 
-	local row = Page.box(left, "Row", UDim2.new(1, 0, 0, footer))
+	local row = Page.box(if compact then right else left, "Row", UDim2.new(1, 0, 0, footer))
 	row.AnchorPoint = Vector2.new(0, 1)
 	row.Position = UDim2.fromScale(0, 1)
 	local begin = Page.entry(

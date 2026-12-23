@@ -451,6 +451,7 @@ function TomeMenu.show(handover: () -> ())
 			task.wait(BREATH_SECONDS)
 
 			left.Visible = false
+			(from.Parent :: GuiObject).Visible = false -- on phones the buttons sit under the portal
 			Sounds.play("Whoosh", nil, 0.7)
 			if push then
 				push(PULL_SECONDS + HOLD_SECONDS)

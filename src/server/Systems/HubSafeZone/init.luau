@@ -15,10 +15,14 @@ local CHECK_GAP = 0.25 -- seconds between checks
 
 local HubSafeZone = {}
 
-local function speedAt(pos: Vector3): number
+-- True inside the hub square, above ground.
+function HubSafeZone.inHub(pos: Vector3): boolean
 	-- The Starlight Abyss lies under part of the hub square: below half of UNDER_Y counts as underground.
-	local inHub = math.abs(pos.X) <= H.HALF and math.abs(pos.Z) <= H.HALF and pos.Y > WorldLayout.UNDER_Y / 2
-	return if inHub then HUB_SPEED else OUTSIDE_SPEED
+	return math.abs(pos.X) <= H.HALF and math.abs(pos.Z) <= H.HALF and pos.Y > WorldLayout.UNDER_Y / 2
+end
+
+local function speedAt(pos: Vector3): number
+	return if HubSafeZone.inHub(pos) then HUB_SPEED else OUTSIDE_SPEED
 end
 
 function HubSafeZone.start()
