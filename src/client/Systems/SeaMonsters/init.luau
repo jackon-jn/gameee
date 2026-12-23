@@ -81,11 +81,25 @@ local function showMark(beast: Beast, now: number)
 		ball.Material = Enum.Material.Neon
 		ball.Color = MARK
 		ball.Size = Vector3.one * radius * 2
+		-- A ball is invisible from inside, and the one it warns is inside: a disc across the middle shows them the edge.
+		local disc = Instance.new("Part")
+		disc.Name = "Disc"
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Anchored = true
+		disc.CanCollide, disc.CanQuery, disc.CanTouch = false, false, false
+		disc.CastShadow = false
+		disc.Material = Enum.Material.Neon
+		disc.Color = MARK
+		disc.Size = Vector3.new(0.3, radius * 2, radius * 2)
+		disc.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2)
+		disc.Parent = ball
 		ball.Parent = workspace
 		beast.mark = ball
 	end
 	ball.Position = center
 	ball.Transparency = 0.6 + 0.3 * math.clamp(left / 2, 0, 1)
+	local disc = ball:FindFirstChild("Disc") :: Part
+	disc.Transparency = ball.Transparency
 end
 
 local function step(dt: number)
