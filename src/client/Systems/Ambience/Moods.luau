@@ -153,6 +153,7 @@ Moods.BY_ZONE = {
 		},
 	},
 } :: { [string]: Mood }
+Moods.BY_ZONE.SeedkeeperLedge = Moods.BY_ZONE.WorldTree -- the vine ledge on the trunk keeps the tree's look
 
 -- Each kingdom's mood (shared/Kingdoms.luau). The multiplier and exposure offset ride on the day cycle's own brightness
 -- (a realm's `clock` is held by Ambience before the palette is read), so a realm is a tint on the hour it shows.

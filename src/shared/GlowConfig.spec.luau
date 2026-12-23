@@ -15,7 +15,8 @@ return function()
 	local G = GlowConfig
 	assert(G.DAY_GLASS.material ~= "Neon", "day glass never glows")
 	assert(lum(G.DAY_GLASS.color) < 0.25, "day glass is dark")
-	local warm: { [string]: Color3 } = { window = G.NIGHT_WINDOW, lamp = G.NIGHT_LAMP, flame = G.FLAME }
+	local warm: { [string]: Color3 } =
+		{ window = G.NIGHT_WINDOW, lamp = G.NIGHT_LAMP, flame = G.FLAME, gill = G.LANTERN_GILL }
 	for name, col in warm do
 		assert(col.R > col.G and col.G > col.B, `{name} glow is warm`)
 		assert(lum(col) < lum(Color3.fromRGB(255, 196, 110)), `{name} is dimmer than the old pale yellow`)

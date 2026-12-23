@@ -425,6 +425,7 @@ function Ambience.start()
 		for _, fxPart in realmParts do
 			fxPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 8, 0))
 		end
+		Skyline.cull(camera)
 
 		pending += frameDt
 		if pending < UPDATE_SECONDS then
@@ -592,6 +593,10 @@ function Ambience.start()
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6
 			Lighting.ExposureCompensation = 0
+			-- the outdoor grade turns the leather and wood flat red
+			colorGrade.TintColor = Color3.new(1, 1, 1)
+			colorGrade.Saturation = -0.1
+			colorGrade.Contrast = 0
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local rate = if indoors then 0 else (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * open

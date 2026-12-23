@@ -80,6 +80,7 @@ function StatsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		add("Blades struck", Ui.thousands(s.forged or 0))
 		add("Waystone trips", Ui.thousands(s.travels or 0))
 		add("Golems felled", Ui.thousands(s.golems or 0))
+		add("Friends splinted", Ui.thousands(s.mended or 0))
 		add("Quest gold earned", `{Ui.thousands(s.questGold or 0)} gold`)
 		for _, c in d.collections do
 			add(c.name, `{c.have} / {c.total}`)

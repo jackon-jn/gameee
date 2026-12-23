@@ -64,14 +64,16 @@ local function handOver(controls: any)
 		end
 		camera.CameraType = Enum.CameraType.Custom
 		if controls then
-			controls:Enable()
+			controls.Enabled = true
 		end
 	end)
 end
 
+-- The public switch of the current PlayerModule: ControlModule.Enabled. The engine runs that module from StarterPlayer;
+-- there is no copy in PlayerScripts and no GetControls any more (read in Studio, 2026-12-23).
 local function getControls(): any
-	local module = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
-	return if module and module:IsA("ModuleScript") then (require(module) :: any):GetControls() else nil
+	local module = game:GetService("StarterPlayer"):WaitForChild("PlayerModule", 10)
+	return if module and module:IsA("ModuleScript") then (require(module) :: any).ControlModule else nil
 end
 
 -- Small persistent hint until the local player's first forge starts (Forge.Begin goes only to the forger).
@@ -124,14 +126,18 @@ end
 
 function Intro.start()
 	local player = Players.LocalPlayer
-	local ok, controls = pcall(getControls)
-	if not ok then
-		controls = nil
-	end
-	if controls then
-		controls:Disable()
-	end
+	-- In its own thread: the menu covers the screen at once, not after the player module has loaded.
+	local controls: any = nil
+	local entered = false
+	task.spawn(function()
+		local ok, found = pcall(getControls)
+		if ok and found and not entered then
+			controls = found
+			controls.Enabled = false
+		end
+	end)
 	TomeMenu.show(function()
+		entered = true
 		handOver(controls)
 	end)
 	if player:GetAttribute("IntroSeen") ~= true then

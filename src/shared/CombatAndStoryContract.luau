@@ -20,6 +20,17 @@ Contract.REMOTES = {
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
+	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
+	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3" } }, -- where; the server uses x and z only
+	{ name = "Fishing.Cook", direction = "toServer", payload = { "string" } }, -- FishingConfig recipe id
+	{ name = "Fishing.Cooked", direction = "toClient", payload = { "string" } }, -- item id
+	{ name = "Fishing.Creel", direction = "toClient", payload = { "table" } }, -- {fish={{u,id,g}}, best={id=grams}}
+	{ name = "Fishing.Done", direction = "toServer", payload = { "table" } }, -- ticks at which the reel button changed
+	{ name = "Fishing.Hook", direction = "toServer", payload = {} },
+	{ name = "Fishing.Landed", direction = "toClient", payload = { "table", "boolean", "boolean" } }, -- {u,id,g}, new species, new best
+	{ name = "Fishing.Sell", direction = "toServer", payload = { "number" } }, -- a fish's u; 0 = all below Legendary
+	{ name = "Fishing.Sold", direction = "toClient", payload = { "number", "number" } }, -- fish, gold
+	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
@@ -43,6 +54,14 @@ Contract.REMOTES = {
 	{ name = "Journal.Open", direction = "toServer", payload = {} },
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "Limbs.Comeback", direction = "toClient", payload = {} }, -- a boss fell while your leg was broken
+	{ name = "Limbs.Helped", direction = "toClient", payload = { "string", "string", "boolean" } }, -- limb, the other player's display name, true = you helped them
+	{ name = "Limbs.Shop", direction = "toClient", payload = { "string" } }, -- "bought", "gold" or "full"
+	{ name = "Limbs.Sync", direction = "toClient", payload = { "string", "string", "string" } }, -- limb, status, source ("" = none)
+	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint or bandage
+	{ name = "Loot.Show", direction = "toClient", payload = { "string", "Vector3", "string", "string" } }, -- id, where, label, rarity (owner only)
+	{ name = "Loot.Take", direction = "toServer", payload = { "string" } }, -- id of one of the caller's own drops
+	{ name = "Loot.Taken", direction = "toClient", payload = { "string", "boolean" } }, -- id, paid (false: bag or wallet full)
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
 	{
 		name = "MapPins.Edit",
@@ -54,6 +73,7 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
+	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
 	{ name = "PlayerIsland.Menu", direction = "toClient", payload = { "table" } },
 	{
@@ -111,6 +131,16 @@ Contract.SAVE = {
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{
+		key = "Fishing",
+		owner = "Fishing",
+		fields = {
+			fish = "{ {u: number, id: string, g: number} }", -- own number, species, grams
+			nextId = "number",
+			landed = "number",
+			best = "{ [string]: number }", -- species id -> grams
+		},
+	},
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
 	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
@@ -125,7 +155,7 @@ Contract.SAVE = {
 			side = "{ [id]: {n: number, state: string} }",
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
-			stats = "{ walked, forged, travels, golems, playtime, questGold }",
+			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
 		},
 	},
 	{
