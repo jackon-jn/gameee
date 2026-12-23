@@ -149,6 +149,19 @@ local function dot(size: number, color: Color3): Frame
 	return frame
 end
 
+-- The temporary day-clock button (DevClock, made in the place) sits on the left edge, over a phone's map: there it goes
+-- to the free top-right strip. Drop with the tool.
+local function moveDevButton()
+	local dev = player:WaitForChild("PlayerGui"):WaitForChild("DevClock", 30)
+	local button = dev and dev:WaitForChild("Next", 5)
+	if button and button:IsA("TextButton") and not onRight() then
+		button.AnchorPoint = Vector2.new(1, 0)
+		button.Position = UDim2.new(1, -MARGIN, 0, -44)
+		button.Size = UDim2.fromOffset(136, 40)
+		button.TextWrapped = true
+	end
+end
+
 local function resize()
 	touchMode = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local size = Minimap.size()
@@ -614,6 +627,7 @@ function Minimap.start()
 	end)
 	makeInput()
 	resize()
+	task.spawn(moveDevButton)
 	beaconButton.Activated:Connect(dropBeacon)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(resize)
 	Settings.changed:Connect(function(key)

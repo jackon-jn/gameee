@@ -1,5 +1,5 @@
 --!strict
--- Top-centre toasts (below the story tracker), plus a slim parchment banner under the minimap
+-- Top-centre toasts (below the story tracker; on a phone one at a time in the top-bar strip, the only free spot), plus a slim parchment banner under the minimap
 -- (top-right on phones) with the time of day, the weather and the next-weather countdown.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -17,6 +17,9 @@ local Banners = {}
 local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
 local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
+-- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
+local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
+local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 local CHIP_TALL, CHIP_SLIM = 42, 26 -- px: two lines, or one on a phone
@@ -25,6 +28,20 @@ Banners.CHIP_WIDTH = 190
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
+local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
+local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the banner is built
+
+local function onPhone(): boolean
+	return chipTop == nil -- only a phone has no map above the time banner (Minimap)
+end
+
+local function placeToasts()
+	if stack then
+		stack.Position = if onPhone() then PHONE_PLACE else TOAST_PLACE
+		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
+		limit.MaxSize = Vector2.new(if onPhone() then PHONE_WIDTH else 460, math.huge)
+	end
+end
 
 local function ensureGui(): (ScreenGui, Frame)
 	if gui and stack and gui.Parent then
@@ -35,7 +52,6 @@ local function ensureGui(): (ScreenGui, Frame)
 	list.Name = "Toasts"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = TOAST_PLACE -- below the quest card, which narrow screens bring near the middle
 	list.Size = UDim2.fromScale(0.5, 0.5)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -43,10 +59,10 @@ local function ensureGui(): (ScreenGui, Frame)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = list
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(460, math.huge)
 	limit.Parent = list
 	list.Parent = screen
 	gui, stack = screen, list
+	placeToasts()
 	return screen, list
 end
 
@@ -54,6 +70,10 @@ local function dismiss(slot: Frame)
 	local index = table.find(active, slot)
 	if index then
 		table.remove(active, index)
+		local nextToast = table.remove(queue, 1)
+		if nextToast then
+			task.delay(FADE, nextToast)
+		end
 	end
 	local card = slot:FindFirstChildOfClass("CanvasGroup")
 	if not card then
@@ -73,11 +93,18 @@ local toastCount = 0
 -- `big` makes a taller, gold-edged toast for rare events.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
 	local _, list = ensureGui()
+	local phone = onPhone()
+	if phone and #active > 0 then
+		table.insert(queue, function()
+			Banners.toast(title, body, color, big)
+		end)
+		return
+	end
 	while #active >= MAX_TOASTS do
 		dismiss(active[1])
 	end
 	toastCount += 1
-	local height = if big then 78 else if body then 54 else 36
+	local height = if phone then PHONE_TALL elseif big then 78 else if body then 54 else 36
 	local slot = Instance.new("Frame")
 	slot.Name = "Toast"
 	slot.BackgroundTransparency = 1
@@ -108,6 +135,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)
+	head.TextScaled = true -- shrinks to fit, never over its size
 	if body then
 		local line = Theme.label(
 			card,
@@ -116,6 +144,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 		)
 		line.Position = UDim2.fromScale(0, 0.55)
 		line.Size = UDim2.fromScale(1, 0.45)
+		line.TextScaled = true
 	end
 	card.Parent = slot
 	slot.Parent = list
@@ -188,7 +217,9 @@ function Banners.chapter(title: string, subtitle: string)
 	body.Text = subtitle
 	group.Visible = true
 	local _, toasts = ensureGui()
-	toasts.Position = UDim2.fromScale(0.5, 0.37) -- below the ribbon while it shows
+	if not onPhone() then
+		toasts.Position = UDim2.fromScale(0.5, 0.37) -- below the ribbon while it shows
+	end
 	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
 	task.delay(3.6, function()
 		if ticket ~= chapterTicket then
@@ -198,7 +229,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
-				toasts.Position = TOAST_PLACE
+				placeToasts()
 			end
 		end)
 		out:Play()
@@ -244,8 +275,6 @@ local function currentWeather(): string
 end
 
 local chip: Frame? = nil
-local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the banner is built
-
 local function fitChip()
 	if chip then
 		local top = chipTop
@@ -259,6 +288,7 @@ end
 -- Puts the time banner under the minimap: its centre from the right screen edge and its top, or nil for the corner.
 function Banners.placeTime(centre: number, top: number?)
 	chipCentre, chipTop = centre, top
+	placeToasts()
 	fitChip()
 end
 

@@ -84,6 +84,7 @@ local function buildTracker()
 	distance.Size = UDim2.fromOffset(52, 24)
 	hint.Position = UDim2.fromOffset(10, 28)
 	hint.Size = UDim2.new(1, -20, 0, 30)
+	hint.TextScaled = true -- shrinks a little on a small phone, where the text would need a third line
 	hint:GetPropertyChangedSignal("TextBounds"):Connect(place)
 	panel, titleLabel, hintLabel, distanceLabel = box, title, hint, distance
 	place()
