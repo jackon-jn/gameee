@@ -1,0 +1,185 @@
+--!strict
+-- The people of the hub: who they are, the paths they walk, the guards' posts, where lost travellers wait, and what
+-- everyone says (docs/MVP-SPEC.md "Civilians and guards"). Pure: the server decides where they go, each client draws
+-- them. Path points were measured clear of buildings in Gameeee on 2026-12-24.
+local CivilianConfig = {}
+
+local V3 = Vector3.new
+
+CivilianConfig.TAG = "Civilian" -- the Model the server makes for each person
+CivilianConfig.COUNT = 10 -- townspeople walking the hub
+CivilianConfig.TICK = 0.25 -- seconds between server decisions
+CivilianConfig.WALK = 7 -- studs a second
+CivilianConfig.FLEE = 18
+CivilianConfig.CHASE = 27 -- a little over a player's hub walk (24): sprint, ride or leave town to get away
+CivilianConfig.FOLLOW = 25
+CivilianConfig.PAUSE = { min = 3, max = 10 } -- seconds a townsperson stands at a corner
+CivilianConfig.FLEE_TIME = 8 -- seconds a struck townsperson keeps running
+CivilianConfig.TALK_RANGE = 10 -- studs: the Talk prompt's reach
+CivilianConfig.SERVER_RANGE = 16 -- what the server accepts (prompt reach + slack)
+
+CivilianConfig.SIGHT = 80 -- studs at which a guard sees a wanted player
+CivilianConfig.GIVE_UP = 130 -- studs from the guard's post at which it turns back
+CivilianConfig.ARREST_RANGE = 6
+CivilianConfig.REPATH = 1 -- the least seconds between two path searches by one guard
+CivilianConfig.CALM_AFTER_ARREST = 5 -- seconds in which the player cannot be arrested again
+
+CivilianConfig.FOLLOW_GAP = 6 -- studs behind the player
+CivilianConfig.LOSE_RANGE = 70 -- studs at which a follower loses the player and stops
+CivilianConfig.LOST_RETURN = 90 -- seconds a left traveller waits before going back to where they were found
+CivilianConfig.LOST_RESPAWN = 300 -- seconds after a rescue before another traveller waits there
+
+CivilianConfig.DRAW = 180 -- studs from the camera within which a figure is drawn
+CivilianConfig.ANIMATE = 90 -- and within which it moves its arms and legs
+CivilianConfig.CHATTER = { every = 14, range = 45, shown = 4 } -- seconds, studs, seconds (client only)
+
+-- Corners of the walk and the straight, clear stretches between them. y is the paving.
+CivilianConfig.NODES = {
+	P0 = V3(103, 40.5, 43),
+	P1 = V3(43, 40.5, 103),
+	P2 = V3(-43, 40.5, 103),
+	P3 = V3(-103, 40.5, 43),
+	P4 = V3(-103, 40.5, -43),
+	P5 = V3(-43, 40.5, -103),
+	P6 = V3(43, 40.5, -103),
+	P7 = V3(103, 40.5, -43),
+	W1 = V3(-170, 40.5, -14),
+	W2 = V3(-280, 40.4, -14),
+	W3 = V3(-410, 40.1, -14),
+	E1 = V3(170, 40.5, -14),
+	E2 = V3(225, 39.8, -14),
+	E3 = V3(280, 35.3, -14),
+	E4 = V3(340, 33.8, -14),
+	S1 = V3(14, 38.9, 170),
+	S2 = V3(14, 33.3, 225),
+	S3 = V3(14, 27.8, 280),
+	S4 = V3(14, 21.8, 340),
+	S5 = V3(14, 14.6, 410),
+	S6 = V3(14, 7.9, 480),
+} :: { [string]: Vector3 }
+CivilianConfig.LINKS = {
+	{ "P0", "P1" },
+	{ "P1", "P2" },
+	{ "P2", "P3" },
+	{ "P3", "P4" },
+	{ "P4", "P5" },
+	{ "P5", "P6" },
+	{ "P6", "P7" },
+	{ "P3", "W1" },
+	{ "P4", "W1" },
+	{ "W1", "W2" },
+	{ "W2", "W3" },
+	{ "P0", "E1" },
+	{ "P7", "E1" },
+	{ "E1", "E2" },
+	{ "E2", "E3" },
+	{ "E3", "E4" },
+	{ "P2", "S1" },
+	{ "S1", "S2" },
+	{ "S2", "S3" },
+	{ "S3", "S4" },
+	{ "S4", "S5" },
+	{ "S5", "S6" },
+} :: { { string } }
+
+-- Where guards stand, and the way they face (a flat direction).
+export type Post = { at: Vector3, face: Vector3 }
+CivilianConfig.POSTS = {
+	{ at = V3(-30, 8, 470), face = V3(0, 0, 1) },
+	{ at = V3(30, 8, 470), face = V3(0, 0, 1) },
+	{ at = V3(-120, 40, 70), face = V3(1, 0, 0) },
+	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
+} :: { Post }
+CivilianConfig.ARREST_AT = V3(0, 9, 470) -- the road at the south gate, between its two guards
+
+-- Where a lost traveller waits, off the roads outside town. Bring them inside the hub.
+CivilianConfig.LOST = {
+	V3(-900, 34.2, 180),
+	V3(820, 16.3, 50),
+	V3(-60, 20.3, 820),
+} :: { Vector3 }
+
+export type Look = { name: string, skin: Color3, shirt: Color3, trousers: Color3 }
+local function look(name: string, skin: Color3, shirt: Color3, trousers: Color3): Look
+	return { name = name, skin = skin, shirt = shirt, trousers = trousers }
+end
+local rgb = Color3.fromRGB
+CivilianConfig.PEOPLE = {
+	look("Aldous", rgb(222, 178, 142), rgb(94, 78, 58), rgb(58, 48, 40)),
+	look("Maren", rgb(196, 148, 112), rgb(112, 52, 46), rgb(72, 60, 50)),
+	look("Pell", rgb(236, 200, 168), rgb(70, 84, 70), rgb(60, 52, 44)),
+	look("Isolde", rgb(148, 104, 74), rgb(78, 70, 104), rgb(54, 46, 50)),
+	look("Garrick", rgb(208, 164, 126), rgb(86, 88, 92), rgb(50, 46, 44)),
+	look("Wyn", rgb(118, 82, 58), rgb(140, 110, 66), rgb(70, 58, 46)),
+	look("Odette", rgb(230, 190, 156), rgb(124, 100, 82), rgb(82, 66, 56)),
+	look("Bram", rgb(180, 132, 98), rgb(58, 74, 92), rgb(52, 44, 40)),
+	look("Sela", rgb(134, 94, 66), rgb(118, 86, 92), rgb(62, 52, 52)),
+	look("Corvin", rgb(214, 172, 138), rgb(60, 58, 56), rgb(44, 40, 38)),
+} :: { Look }
+CivilianConfig.GUARD_LOOK = look("Town Guard", rgb(206, 164, 128), rgb(70, 72, 78), rgb(46, 46, 50))
+CivilianConfig.LOST_LOOK = look("Lost Traveller", rgb(200, 156, 120), rgb(92, 82, 70), rgb(66, 56, 48))
+
+CivilianConfig.LINES = {
+	Chatter = {
+		"The bells were late again this morning.",
+		"They say the ink runs thicker past the gate.",
+		"Fresh bread at the tavern, if you hurry.",
+		"I heard the golem again last night.",
+		"My cousin went west. He writes less every month.",
+		"Mind the mist after dark.",
+		"Somebody ought to finish that tower.",
+		"The smith pays fair for iron, so I hear.",
+	},
+	Greet = {
+		"Good day to you. The roads are long, so rest while you can.",
+		"New here? The altar at the plaza is where everyone starts.",
+		"There is iron along the Pilgrim Road, for anyone with a pick.",
+		"If you see a traveller in trouble out there, bring them home.",
+	},
+	Hero = {
+		"It is you! Half the town owes you a drink.",
+		"Hero, the children play at being you. The loud one always wins.",
+	},
+	Shady = { "I have nothing for you. Please keep walking.", "The guards know your face, you know." },
+	Hurt = { "Guards! Guards!", "What did I do to you?", "Help! Somebody!" },
+	GuardIdle = { "Keep your blade low in town.", "All quiet. I would like it to stay that way." },
+	GuardHero = { "An honour. Pass freely.", "The Watch salutes you." },
+	GuardWarn = { "That was your one warning. Strike again and you come with me." },
+	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you to the gate." },
+	GuardChase = { "Stop, in the name of the Watch!", "You there! Stand still!" },
+	LostAsk = { "Please, I lost the road and I dare not walk it alone. Can you see me back to town?" },
+	LostFollow = { "Slow down a little, would you?", "Are those the town walls?", "I owe you for this." },
+	LostSafe = { "The town! I will not forget this." },
+} :: { [string]: { string } }
+
+-- The corners one straight stretch away from this one.
+function CivilianConfig.neighbours(id: string): { string }
+	local found = {}
+	for _, link in CivilianConfig.LINKS do
+		if link[1] == id then
+			table.insert(found, link[2])
+		elseif link[2] == id then
+			table.insert(found, link[1])
+		end
+	end
+	return found
+end
+
+-- Where someone is at `now`, having left `from` for `to` at `t0`, and whether they are still walking. The server
+-- decides with it and every client draws with it, so all agree without a message a step.
+function CivilianConfig.positionAt(
+	from: Vector3,
+	to: Vector3,
+	t0: number,
+	speed: number,
+	now: number
+): (Vector3, boolean)
+	local distance = (to - from).Magnitude
+	if speed <= 0 or distance < 0.01 then
+		return to, false
+	end
+	local share = math.clamp((now - t0) * speed / distance, 0, 1)
+	return from:Lerp(to, share), share < 1
+end
+
+return CivilianConfig

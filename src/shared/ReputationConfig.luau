@@ -1,0 +1,58 @@
+--!strict
+-- What a player's name is worth in town: the score for good deeds and the bounty for bad ones (docs/MVP-SPEC.md
+-- "Reputation"). Pure: only the server changes either number; the client shows them.
+local ReputationConfig = {}
+
+ReputationConfig.MIN = -100
+ReputationConfig.MAX = 500
+ReputationConfig.HERO_AT = 100 -- score from which guards salute and townsfolk greet by title
+ReputationConfig.SHADY_AT = -20 -- score at or below which townsfolk keep their distance
+
+ReputationConfig.HIT_BOUNTY = 25 -- gold on the player's head for one blow against a townsperson or a guard
+ReputationConfig.HIT_SCORE = -5
+ReputationConfig.HIT_EVERY = 1 -- seconds: blows closer together count as one
+ReputationConfig.WANTED_AT = 50 -- bounty from which guards give chase; below it they only warn
+ReputationConfig.MAX_BOUNTY = 500
+ReputationConfig.FORGET_AFTER = 180 -- seconds without a blow after which a bounty below WANTED_AT is dropped
+
+ReputationConfig.RESCUE_SCORE = 10
+ReputationConfig.RESCUE_GOLD = 40
+ReputationConfig.RESCUE_COOLDOWN = 180 -- seconds between two paid rescues by one player
+
+export type Standing = "Wanted" | "Shady" | "Neutral" | "Hero"
+
+function ReputationConfig.standing(score: number, bounty: number): Standing
+	if bounty >= ReputationConfig.WANTED_AT then
+		return "Wanted"
+	elseif score >= ReputationConfig.HERO_AT then
+		return "Hero"
+	elseif score <= ReputationConfig.SHADY_AT then
+		return "Shady"
+	end
+	return "Neutral"
+end
+
+-- Score and bounty after one blow against a townsperson.
+function ReputationConfig.afterHit(score: number, bounty: number): (number, number)
+	return math.max(ReputationConfig.MIN, score + ReputationConfig.HIT_SCORE),
+		math.min(ReputationConfig.MAX_BOUNTY, bounty + ReputationConfig.HIT_BOUNTY)
+end
+
+function ReputationConfig.afterRescue(score: number): number
+	return math.min(ReputationConfig.MAX, score + ReputationConfig.RESCUE_SCORE)
+end
+
+-- What an arrest takes: the bounty, or all the gold there is. Items are never taken.
+function ReputationConfig.fine(bounty: number, gold: number): number
+	return math.max(0, math.min(bounty, math.floor(gold)))
+end
+
+-- A saved number made safe to use: a whole number inside its limits, 0 when it is not a number.
+function ReputationConfig.clean(value: any, min: number, max: number): number
+	if type(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value), min, max)
+end
+
+return ReputationConfig

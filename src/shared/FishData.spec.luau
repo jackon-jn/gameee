@@ -2,7 +2,7 @@
 -- Headless spec for the fish table (`lune run test`).
 local FishData = require(script.Parent.FishData)
 
-local CATCHES_AN_HOUR = 270 -- a careful player without a break (docs/MVP-SPEC.md "Fishing")
+local CATCHES_AN_HOUR = 286 -- every cast Perfect, every shake pressed, no break (docs/MVP-SPEC.md "Fishing")
 
 local function meanPrice(fish: FishData.Fish): number
 	local sum = 0

@@ -50,6 +50,9 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
+| `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
+| `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
+| `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`; server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
@@ -1025,7 +1028,8 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Cast` | toServer | Vector3, rating? | finite; the rating is `Perfect`, `Great`, `Bad` or left out; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Shake` | toServer | none | the player's line is floating; at most 3 in one wait, 0.9 s apart; never leaves under 0.8 s to wait. Extra ones are ignored |
 | `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
 | `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
 | `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
@@ -1039,10 +1043,11 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 ### Rules
 
 - The rod is a normal hotbar tool, given to everyone through StarterPack. Leaving it, dying or walking 85 studs from the bobber ends the line.
-- A bite comes after 4 to 11 s. Until a player has landed their first fish it comes after 2 s and is Common. A missed bite leaves the bobber out for another.
+- A bite comes after 5.5 to 14 s, times 0.85 for a Perfect cast or 0.92 for a Great one, and each shake takes 0.5 s off (#138). A Great cast with its shakes waits about as long as every cast did before. Until a player has landed their first fish it comes after 2 s and is Common. A missed bite leaves the bobber out for another.
 - Save key `Fishing`: `fish` (each `{u, id, g}`), `nextId`, `landed`, `best`. At most 1,000 fish; a full creel refuses the cast and says so.
 - A sale pays first (`Inventory.addGold`, which refuses past its cap) and then takes the fish; cooking adds the food first. Neither yields in between, so a fish cannot be spent twice.
 - Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
+- The rating and the shakes change only the wait, never the rarity, so a script that always claims Perfect earns what a careful player earns.
 - Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
 
 ### Place
@@ -1053,7 +1058,8 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the touch buttons at phone size.
 
-- Casting: hold (mouse, touch on the world, or gamepad R2 through the Tool's Activated and Deactivated) fills a small meter over `CHARGE_TIME`; release casts between `MIN_CAST` and `MAX_CAST` studs along the way the camera faces. A press while floating reels in; a press at the bite hooks.
+- Casting: hold (mouse, touch on the world, or gamepad R2 through the Tool's Activated and Deactivated) fills a small meter over `CHARGE_TIME`; held longer, it falls back and rises again. The top of the meter is marked: a release there is Perfect, near it Great, and the word shows by the bobber. Release casts between `MIN_CAST` and `MAX_CAST` studs along the way the camera faces. A press while floating reels in; a press at the bite hooks.
+- Shake: while the bobber floats a round leather "SHAKE" button comes up now and then at a changing place clear of the other controls, for 1.3 s. Click or tap it, or press gamepad A.
 - Bite: the bobber dips and splashes, a large "!" and a sound. The reel: a vertical track with the player's bar, the fish and a progress strip in the rarity's colour; hold to rise, release to fall.
 - Landed card: name, rarity, weight, price, and "New" or "Best".
 - Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
@@ -1185,3 +1191,137 @@ A bracer for an arm or a greave for a leg takes a share of the damage done to th
 - **Server**: `absorb(player, limb, amount)` is called by `Limbs.hit`; `loot(player, enemy, class)` and `lootNear(enemy, class)` by the enemy systems when one falls. Save key `LimbGear`: `Worn` (limb to `{ id, left }`), `Used` (item id to the durabilities of pieces in the bag that are not full). Player attributes `Gear<Limb>`, `GearLeft<Limb>` and `GearUsed<id>` tell the client.
 - **Remotes**: `LimbGear.Wear` (toServer, limb, item id or "" to take it off; 6 a second) and `LimbGear.Repair` (toServer, limb; 4 a second) are checked for a real limb and a known piece, then the server checks that it fits, is in the bag, the place and the gold. `LimbGear.Result` (toClient: "worn", "off", "repaired", "gold", "hub", "full") and `LimbGear.Found` (toClient, item id).
 - **Abuse**: a client never sends a durability, a price or a drop. Known and accepted: dropping a used piece on the ground, looting a new one and then picking the old one up makes the old one count as full, which saves at most one repair.
+
+## Field systems (#138, 2026-12-24)
+
+Six systems for life outside the fight: mining, better casting (in "Fishing" above), a mount, breath and boats at sea, an aimed lantern, and people in town who remember what you do. They share these rules:
+
+- **The server owns every number.** A client says what it wants; the server checks distance, state and rate, and decides damage, drops, oxygen, gold and bounty.
+- **Effects are drawn by each client.** Chips, bubbles, streaks, rings and figures are never made on the server and never sent as instances. Effect parts have `CanCollide`, `CanTouch` and `CanQuery` off and come from a pool.
+- **Animations are placeholders.** `Shared.AssetIds` holds one empty id for each motion. While an id is empty, the code moves the R6 joints itself (`Motor6D.Transform`, on every client, for every nearby character). Fill an id in and that animation plays instead.
+- **Nothing here writes `WalkSpeed`,** which `HubSafeZone` and `Movement` own. The mount, the spin dash and the boat move with a `LinearVelocity` of their own.
+
+## Mining (#138)
+
+Swing a pickaxe at an ore rock, chip it away, and get its ore.
+
+### Numbers and where they live
+
+- `Shared.MiningConfig`: swing time, damage, the critical chance (15%, double damage), ranges, the three kinds of rock and where they stand. Iron: 100 health, 1 to 2 Iron Ore, back after 5 minutes. Amethyst: 160, 1, 10 minutes. Starglass: 240, 1, 20 minutes.
+- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Mining.Swing` | toServer | none | alive, pickaxe in hand, 0.5 s since the last swing. The server picks the rock itself: the nearest standing one within 14 studs of its surface that the player faces |
+| `Mining.Struck` | toAll | rock, point, critical | |
+| `Mining.Got` | toClient | item id, amount | |
+
+### Rules
+
+- The pickaxe is a normal hotbar tool, given to everyone through StarterPack like the rod.
+- Everyone who dealt at least a tenth of a rock's health gets their own roll of its ore when it breaks, so nobody can steal a rock with the last blow. Damage is forgotten when the player leaves or the rock comes back.
+- A rock shrinks to 55% as it is chipped, then vanishes and comes back whole after its time.
+- Not saved: ore goes into the Bag through `Inventory.add`; rocks are whole in a new server.
+- Abuse: the client never names a rock, damage or item. A script that swings without pause does so at the same speed as a held button.
+
+### Screens (client `Mining`)
+
+- Hold to keep swinging (mouse, touch on the world, gamepad R2). Within 40 studs a rock shows its name and a thin ember health bar.
+- A blow throws chips in the ore's colour with a dull ring; a critical blow adds "Critical", a brighter ring and a small shake. A toast names the ore won.
+
+## Mount (#138)
+
+The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story), carries its rider across the land.
+
+### Numbers and where they live
+
+`Shared.MountConfig`: trot 30, gallop 52, turning, the jump, the slope it climbs, ranges.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag, or sends a waiting one away |
+| `Mount.Ride` | toServer | boolean | true: the player's own stag is called and within 16 studs, and the checks above. false: always |
+
+### Rules
+
+- `K` calls the stag to the player's side; a prompt only its owner sees ("Ride", E) mounts; R gets off. It waits 60 s, or until its owner is 120 studs away.
+- While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
+- Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. Getting on ends surfing's claim: one ride at a time.
+- Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon. Not saved.
+- Abuse: position is the client's, as it is on foot and when surfing; riding adds no damage, drop or reward.
+
+### Screens (client `Mount`)
+
+- A key bar at the bottom centre while riding; on touch, round buttons for gallop, jump, look back and get off. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+
+## Ocean swim (#138)
+
+Breath, a spin dash, current rings and small boats, in one system. The light of the deep stays in `Underwater`.
+
+### Numbers and where they live
+
+`Shared.SwimConfig`: 60 s of air, back at 8 times that rate, 4% of full health every half second without air; the dash; the ring runs; the skiffs' speed and moorings; one wave formula.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Swim.Dash` | toServer | none | alive, in water; at most one a second. Only passes the look of it on |
+| `Swim.Dashed` | toAll | player | |
+
+### Rules
+
+- The server measures breath twice a second for players in the sea, from the head against the surface at `SeaLayout.SEA_Y`, and writes Player attribute `Oxygen` (seconds; nil when full). At zero it damages the player. Lakes, rivers and the pond are shallow and have no breath.
+- Leaving the water or dying fills the air again.
+- Space twice while swimming: a spin dash along the camera's look, 1.2 s apart. A dash or a ring that ends near the surface pointing up leaps out of the water.
+- Rings push only the swimmer who touches one, on their own client.
+- Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea.
+- Abuse: `Oxygen` is written only by the server from its own copy of the player's position. The dash and rings change only movement the client already owns.
+
+### Screens (client `OceanSwim`)
+
+- A thin upright bar beside the figure, from pale blue to amber to ember, only below 59.5 s. Under 15 s the screen's edge darkens to wax red and the heart beats. Trails at hands and feet on a dash, bubbles from the head, a splash on entering and leaping.
+
+## Lantern aim (#138)
+
+The hip lantern's beam follows the look: along the camera in first person, toward the cursor or the middle of the screen in third, eased and swaying a little (still with reduced motion). Other players' beams point the way they face and go dark past a set distance. The server part, the `L` key and `Lantern.Set` are unchanged.
+
+## Reputation (#138)
+
+- `Shared.ReputationConfig`: a score from -100 to 500 and a bounty of 0 to 500 gold.
+- A blow against a townsperson or guard: bounty +25, score -5, counted at most once a second. From 50 gold guards give chase. Below that, three quiet minutes clear it.
+- A rescue: score +10 and 40 gold, paid at most once every 3 minutes. From 100 guards salute and people greet a hero.
+- Save key `Reputation`: `score`, `bounty`. A bounty is saved, so leaving the game does not clear it.
+- Published as Player attributes `Reputation` (score) and `Bounty`, written only by the server.
+
+## Civilians and guards (#138)
+
+### Numbers and where they live
+
+`Shared.CivilianConfig`: ten townspeople, the corners and paths they walk, four guards and their posts, three lost travellers outside the walls, every line they say.
+
+### Remotes
+
+| Remote | Way | Payload | Server checks |
+|---|---|---|---|
+| `Civilians.Ask` | toServer | id, action | known id; action is `Follow`, `Carry` or `Stay`; a lost traveller within 16 studs who is free or already this player's; one at a time; alive |
+| `Civilians.PayFine` | toServer | none | a bounty; a guard within 16 studs; gold for all of it |
+| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued` |
+
+### Rules
+
+- **Townspeople** walk from corner to corner and stop to talk. Struck, they run for eight seconds. They cannot be hurt.
+- **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another: PvP is on hold.
+- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Not while riding a cutscene, and not again for 5 seconds.
+- **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
+- Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.
+- A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. `PartBreaks.hit` tells the Civilians server who struck.
+- Abuse: the client names only a person and an action. Rescue pay is limited per player and by the travellers' own return. A blow counts only from the server's own hit check.
+
+### Screens (client `Civilians`)
+
+- `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, the objective line says where to bring them. A small wax-red seal with the bounty shows while there is one.
