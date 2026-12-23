@@ -58,7 +58,7 @@ type Entity = {
 	-- fighting back (Enemy species)
 	health: number, -- at the last tick: less now means it was struck
 	angryUntil: number, -- 0 = calm
-	anchor: Vector3?, -- where it was struck first; a knight walks back here
+	anchor: Vector3?, -- where it was struck first; it walks back here
 	anchorYaw: number,
 	strikeAt: number, -- when the blow being wound up lands, 0 = none
 	readyAt: number, -- the next windup starts no sooner
@@ -520,7 +520,9 @@ local function anger(e: Entity, now: number)
 		e.anchor, e.anchorYaw = posOf(e, now), if type(yaw) == "number" then yaw else 0
 	end
 	e.target = nil
-	e.angryUntil = now + Eco.CALM
+	if e.angryUntil == 0 then -- more hits do not hold off calm(): only a player it can reach does (updateAngry)
+		e.angryUntil = now + Eco.CALM
+	end
 end
 
 -- A struck creature gets angry, a wolf with the pack around it.
@@ -542,15 +544,28 @@ local function struck(e: Entity, now: number)
 	end
 end
 
+-- A living player it may chase and hit: not held still or travelling by waystone, not inside a spawn shield (as
+-- WorldEvent's Boss.target).
+local function fightable(player: Player): (BasePart?, Humanoid?)
+	local character = player.Character
+	local h = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (character and h and h.Health > 0 and root and root:IsA("BasePart")) then
+		return nil, nil
+	end
+	if root.Anchored or player:GetAttribute("Travelling") or character:FindFirstChildOfClass("ForceField") then
+		return nil, nil
+	end
+	return root, h
+end
+
 -- The player it fights: the nearest one alive within the leash and outside the hub.
 -- ponytail: a health drop does not say who struck, so a closer bystander is picked; pass the attacker if that annoys.
 local function opponent(e: Entity, p: Vector3): (Vector3?, number)
 	local best: Vector3?, bestD = nil, math.huge
 	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local h = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if h and h.Health > 0 and root and root:IsA("BasePart") then
+		local root = fightable(player)
+		if root then
 			local at = root.Position
 			local d = flatDist(at, p)
 			if d < bestD and flatDist(at, e.anchor :: Vector3) < Eco.LEASH and not inHub(at.X, at.Z) then
@@ -567,14 +582,10 @@ local function strike(e: Entity, a: Eco.Attack, p: Vector3)
 	local arms = if e.kind == "wolf" then 0 else PartRules.count(e.model, "Arm")
 	local damage = a.damage * PartRules.swipeScale(arms)
 	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local h = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if h and root and root:IsA("BasePart") then
-			if Eco.strikes(p, yaw, root.Position, a.range, e.species.height + 4) then
-				h:TakeDamage(damage)
-				Limbs.hit(player, damage, a.source, p)
-			end
+		local root, h = fightable(player)
+		if root and h and Eco.strikes(p, yaw, root.Position, a.range, e.species.height + 4) then
+			h:TakeDamage(damage)
+			Limbs.hit(player, damage, a.source, p)
 		end
 	end
 end
@@ -585,12 +596,7 @@ local function calm(e: Entity, now: number)
 	e.health = h.MaxHealth
 	PartBreaks.reset(e.model)
 	e.angryUntil, e.strikeAt = 0, 0
-	if e.kind == "wolf" then
-		e.anchor = nil
-		stand(e, e.revive, now, now)
-	else
-		stand(e, "Return", now, now)
-	end
+	stand(e, "Return", now, now)
 end
 
 local function updateAngry(e: Entity, a: Eco.Attack, now: number)
@@ -614,8 +620,11 @@ local function updateAngry(e: Entity, a: Eco.Attack, now: number)
 	-- ground rises at most as far as it is away; a player higher than that is out of reach
 	local reach = math.abs(at.Y - p.Y) <= tall + d
 	if d <= a.range * Eco.START and reach then
-		e.angryUntil = now + Eco.CALM
-		if now >= e.readyAt and math.abs(at.Y - p.Y) <= tall then
+		local hittable = math.abs(at.Y - p.Y) <= tall
+		if hittable then
+			e.angryUntil = now + Eco.CALM
+		end
+		if hittable and now >= e.readyAt then
 			e.model:SetAttribute("EcoYaw", yawTo(p, at))
 			stand(e, "Attack", now, now + a.windup)
 			e.strikeAt = now + a.windup
@@ -637,7 +646,7 @@ local function updateAngry(e: Entity, a: Eco.Attack, now: number)
 	end
 end
 
--- A knight that calmed down walks back to its post or its road.
+-- A creature that calmed down goes back to where it was struck first.
 local function updateReturn(e: Entity, home: Vector3, now: number)
 	if e.speed > 0 and now < e.t0 + e.dur then
 		return

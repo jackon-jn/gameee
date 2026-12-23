@@ -12,7 +12,7 @@ Eco.CAUGHT_FADE = 1.5 -- seconds a caught stag fades out before it reappears at 
 Eco.DEAD_RESPAWN = 20 -- seconds an Enemy creature whose Humanoid died stays gone
 Eco.LEASH = 70 -- an angry creature fights only players this close to where it was struck
 Eco.PACK = 60 -- wolves of the same pack this close to a struck one join it
-Eco.CALM = 6 -- seconds without a hit or a player it can reach before it calms down and heals
+Eco.CALM = 6 -- seconds without a player it can reach before it calms down and heals; hits alone do not count
 Eco.FOLLOW = 0.4 -- seconds a creature holds still after its blow
 Eco.MAX_SLOPE_Y = 0.7 -- the ground normal's Y must be at least this (about 45 degrees)
 
