@@ -5,8 +5,8 @@
 -- levels its event arena: terrain inside WorldEventConfig.ARENA_RADIUS is cut and filled to one height (the median
 -- ground 60 studs out), blended back to the old ground over PAD_BLEND; the height is kept on the WildSites folder
 -- (attribute <id>PadY), so a rebuild reuses it and never grades twice (run again after a WorldTerrain rebuild of those
--- chunks: clear the attribute first). Each other site holds one greybox RewardMarker (attribute RewardKind: chest or
--- node) where its reward will go. Foliage and micro props standing in a site's footprint are moved to
+-- chunks: clear the attribute first). Each other site holds its one-time chest (a SeaChest model, ChestId =
+-- WorldEventConfig.chestId). Foliage and micro props standing in a site's footprint are moved to
 -- ServerStorage.WildSitesCleared (kept, so they can be put back).
 -- Dressing (Phase 2, after Fable Gate 1): each site wears its own ground (terrain painted within DRESS.r of its
 -- centre), relief on its structures, cel flames with two-layer light on every brazier (a focal fire also carries the
@@ -263,10 +263,26 @@ return function(Kit: any, only: string?): string
 				Color3.fromRGB(210, 206, 198)
 			HK.place("HubQueueCircleGold", m, CFrame.new(foot.X, dais + 0.05, foot.Z), Vector3.one * 0.9, "UpdraftFoot")
 		end
-		-- where the site's reward (a chest, or a resource node) will stand; no system reads it yet
-		local function reward(kindOf: string, o: CFrame)
-			local mark = piece("RewardMarker", o, V3(4, 3, 3), "Iron")
-			mark:SetAttribute("RewardKind", kindOf)
+		-- the site's one-time chest (server SeaTreasure), the same chest as WorldSea's and WorldRealms': a body, and a
+		-- lid that swings on its Hinge; `o` is its centre, 1.5 above the floor it stands on, facing the site's front
+		local function reward(o: CFrame)
+			local model = Kit.model(m, C.chestId(site.id))
+			local at = f * o * CFrame.new(0, -1.5, 0)
+			local body = Kit.part(model, "Body", V3(4, 2.4, 2.6), at * CFrame.new(0, 1.2, 0), "HTimber", true)
+			local lid = Kit.part(model, "Lid", V3(4, 0.9, 2.6), at * CFrame.new(0, 2.85, 0), "HTimber", true)
+			for _, dx in { -1.3, 1.3 } do
+				Kit.part(model, "Band", V3(0.4, 3.4, 2.7), at * CFrame.new(dx, 1.7, 0), "HGold", false)
+			end
+			lid:SetAttribute("Hinge", V3(0, 0.45, 1.3))
+			model.PrimaryPart = body
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Open"
+			prompt.ObjectText = "Chest"
+			prompt.HoldDuration = 0.4
+			prompt.MaxActivationDistance = 8
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = body
+			Kit.tag(model, "SeaChest", { ChestId = C.chestId(site.id) })
 		end
 
 		local kind = site.kind
@@ -336,7 +352,7 @@ return function(Kit: any, only: string?): string
 					false
 				)
 			end
-			reward("chest", CFrame.new(6, 274.5, 4))
+			reward(CFrame.new(6, 274.5, 4))
 			updraft(CFrame.new(-26, 145, -10), 290) -- the way up: ride it and drift onto the nest
 			for i = 1, 6 do
 				local a = i * 1.05
@@ -363,7 +379,7 @@ return function(Kit: any, only: string?): string
 				piece(`Merlon{i}`, CFrame.new(s[1], 52.25, s[2]), V3(2, 2.5, 2), "DarkStone")
 			end
 			anchor("Birds", CFrame.new(0, 30, 0), V3(1, 1, 1), "AmbientLoop", { Loop = "BirdsLoop", Range = 90 })
-			reward("chest", CFrame.new(-4, 52.5, 4))
+			reward(CFrame.new(-4, 52.5, 4))
 		elseif kind == "fort" then
 			-- a walled watch fort: corner towers, one of them a tall signal keep that shows over the hills round its
 			-- basin, a gate toward the hub and a breach in the back and both side walls: the courtyard is the arena
@@ -484,10 +500,7 @@ return function(Kit: any, only: string?): string
 				{ Loop = "FountainLoop", Range = 60 }
 			)
 			brazier("BridgeLamp2", -5, span / 2 - 8, deckY + 4)
-			reward(
-				"chest",
-				CFrame.new(10, ground((f * CFrame.new(10, 0, -span / 2 + 6)).Position) - cy + 1.5, -span / 2 + 6)
-			)
+			reward(CFrame.new(10, ground((f * CFrame.new(10, 0, -span / 2 + 6)).Position) - cy + 1.5, -span / 2 + 6))
 		elseif kind == "fungal" then
 			-- a grove of giant caps; the tallest shows over the forest from the south road
 			for i, s in
@@ -538,7 +551,7 @@ return function(Kit: any, only: string?): string
 			end
 			anchor("CapShaft", CFrame.new(22, 34, 8) * CFrame.Angles(0.3, 0, 0.2), V3(12, 60, 12), "GodRay")
 			anchor("Birds", CFrame.new(0, 20, 0), V3(1, 1, 1), "AmbientLoop", { Loop = "BirdsLoop", Range = 90 })
-			reward("node", CFrame.new(0, 98.5, 0))
+			reward(CFrame.new(0, 98.5, 0))
 			updraft(CFrame.new(0, 58, 42), 120) -- the way up to the tallest cap, clear of every cap above it
 		elseif kind == "barrow" then
 			-- a ring of standing stones round a hunters' fire, a barrow mound with its door, and tents
@@ -599,7 +612,7 @@ return function(Kit: any, only: string?): string
 			anchor("Birds", CFrame.new(0, 12, 0), V3(1, 1, 1), "AmbientLoop", { Loop = "BirdsLoop", Range = 90 })
 			brazier("Fire2", 6, -10, 4)
 			block("Spire", 0, 18, V3(5, 64, 5), 64, "WhiteStone")
-			reward("chest", CFrame.new(0, 3.5, 9))
+			reward(CFrame.new(0, 3.5, 9))
 		elseif kind == "fossil" then
 			-- the half-buried ribcage of something vast; its spine leads the eye down the road toward Cinderhold
 			for i = 0, 9 do
@@ -623,7 +636,7 @@ return function(Kit: any, only: string?): string
 			for k = -2, 2 do -- the jaw's teeth
 				piece(`Tooth{k}`, CFrame.new(k * 3, 4, -77.5) * CFrame.Angles(0.25, 0, 0), V3(1.2, 5, 1.2), "Marble")
 			end
-			reward("chest", CFrame.new(0, 1.5, -6))
+			reward(CFrame.new(0, 1.5, -6))
 		elseif kind == "scar" then
 			-- a basalt arena cracked by glowing fissures that burn (a Lava zone over each), ringed by obsidian spikes, a
 			-- broken altar at its heart: the fight is fought round the cracks
@@ -671,7 +684,7 @@ return function(Kit: any, only: string?): string
 			block("Threshold", 0, -10, V3(22, 2, 10), 1, "Paving")
 			block("Stair", 0, -17, V3(18, 1, 5), 0.5, "Paving")
 			piece("Band", CFrame.new(0, 39, -4.6), V3(52, 2, 1), "Stone")
-			reward("chest", CFrame.new(8, 2.5, -10))
+			reward(CFrame.new(8, 2.5, -10))
 		end
 		-- dressing: the site's ground, then the kingdom's trees, rocks and ferns round its edge
 		local dress = DRESS[kind]
