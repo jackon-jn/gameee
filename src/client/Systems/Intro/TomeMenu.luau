@@ -22,7 +22,9 @@ local TomeArt = require(script.Parent.TomeArt)
 local TomeSet = require(script.Parent.TomeSet)
 
 local ORDER = 60 -- above every game screen; Settings (70) opens over it, the way in (80) covers both
-local LOAD_LIMIT = 15 -- seconds to wait for the save before the menu goes on without it
+-- Seconds to wait for the save before the menu goes on without it. Above the server's own 90 s limit (PlayerData's
+-- LOAD_TIMEOUT), which kicks: a returning player never gets the new-player menu, and a broken server traps nobody.
+local LOAD_LIMIT = 100
 local TURN_SECONDS = 0.26 -- half a page turn
 local BREATH_SECONDS = 0.14 -- the book draws back before it pulls the player in
 local PULL_SECONDS = 0.95
