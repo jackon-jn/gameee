@@ -822,8 +822,10 @@ local function wire()
 	view.close.Activated:Connect(function()
 		setOpen(false)
 	end)
-	view.outside.Activated:Connect(function()
-		setOpen(false)
+	view.outside.Activated:Connect(function(input)
+		if not InventoryUIBuilder.onPaper(view, input.Position.X, input.Position.Y) then
+			setOpen(false)
+		end
 	end)
 	view.cardUse.Activated:Connect(function()
 		if shown then

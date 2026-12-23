@@ -5,7 +5,7 @@ export type Entry = { id: string, at: number, note: string }
 
 local MemoryBook = {}
 
--- shortcut: past CAP the oldest entry drops and its id could be granted again (shards); about 92 ids exist today,
+-- shortcut: past CAP the oldest entry drops and its id could be granted again (shards); about 96 ids exist today,
 -- so keep a separate granted-id set before the id count nears 200.
 MemoryBook.CAP = 200
 MemoryBook.NOTE_MAX = 60
@@ -26,6 +26,7 @@ MemoryBook.KINDS = {
 	mini = { chapter = "Great Deeds", line = "A warden fell: {note}." },
 	error = { chapter = "The Unwritten", line = "You found a place the story forgot: {note}." },
 	seal = { chapter = "The Borders", line = "You reached the seal of {note}." },
+	delve = { chapter = "Great Deeds", line = "You opened the hidden hoard of {note}." },
 	lore = { chapter = "Lore", line = "You read {note}." },
 } :: { [string]: { chapter: string, line: string } }
 

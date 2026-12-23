@@ -48,6 +48,9 @@ AudioMix.CUES = {
 	BirdsLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
 	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
+	-- the sky isles and the underworld (assets in Soundscape, REALM_BEDS), level with Noctis' bed at RMS 0.013
+	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
+	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },
 	-- distant one-shots (ONESHOTS)
 	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
 	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },

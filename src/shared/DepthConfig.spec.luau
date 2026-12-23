@@ -38,6 +38,12 @@ return function()
 	assert(light(lit.ambient) > light(Config.at(200, 0).ambient), "the lantern lifts the dark")
 	assert(Config.at(10, 0, true).density == Config.at(10, 0).density, "no lantern help in the shallows")
 
+	assert(Config.gloomAt(Vector3.new(0, 20, 0)) == 0, "daylight on land")
+	assert(Config.gloomAt(Vector3.new(0, -20, 0)) == 0, "a low valley is not the sea")
+	assert(Config.gloomAt(Vector3.new(0, -20, 5000)) == 0, "daylight in the shallows")
+	assert(Config.gloomAt(Vector3.new(3050, -220, 5080)) == 1, "none over the abyss's floor")
+	assert(Config.gloomAt(Vector3.new(-2100, -525, -2600)) == 1, "none in the underworld")
+
 	assert(Config.bandAt(0) == "Sunlit Shallows" and Config.bandAt(39.9) == "Sunlit Shallows", "first band")
 	assert(Config.bandAt(40) == "Blue Water" and Config.bandAt(999) == "The Abyss", "band edges")
 
