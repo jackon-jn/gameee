@@ -42,6 +42,14 @@ function Voice.swing(
 	end
 end
 
+-- The full blade is in someone: the soul is dragged out, then tears free after `rip` seconds.
+function Voice.drain(root: BasePart, rip: number)
+	after(0, root, "melt_away", 0.8, 0.65)
+	after(rip, root, "glow", 0.9, 0.8)
+	after(rip, root, "whoosh_heavy", 0.7, 1.2)
+	after(rip, root, "bass_boom", 0.4, 1.1)
+end
+
 function Voice.hit(at: Vector3, heavy: boolean)
 	Kit.play(if heavy then "hit_heavy" else "blade_hit", at, { pitch = if heavy then 0.9 else 1 })
 	Kit.play("glow", at, { volume = if heavy then 0.7 else 0.4, pitch = 1.3 })

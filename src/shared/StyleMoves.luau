@@ -22,12 +22,23 @@ local BODY: { [string]: { stance: string, moves: { [string]: any } } } = {
 				body = "swordSlam",
 				trail = { 0.6, 0.74 },
 				hit = 0.68,
-				gap = 0.86,
-				done = 1.1,
+				gap = 0.94,
 				step = 5,
-				power = 1.93,
+				power = 1.77,
 				shape = "round",
 				slam = true,
+			},
+			-- the stab that pulls the soul out, then the cut with the full blade
+			drain = {
+				body = "swordDrain",
+				trail = { 0.14, 0.28 },
+				hit = 0.26,
+				more = { { 1.27, 1.38, 1.32 } },
+				gap = 1.6,
+				done = 1.7,
+				step = 4,
+				power = 1.2,
+				shape = "thrust",
 			},
 		},
 	},
@@ -73,7 +84,9 @@ for id, style in WeaponStyles.DATA do
 			gaps[step] = clip.gap
 		end
 		damage[step] = math.max(math.round(dps * clip.gap * clip.power / blows), 1)
-		hitstop[step] = math.min((if last then 0.08 + 0.015 * band else 0.03 + 0.01 * band) / blows, 0.15)
+		-- the last hit stops the time once, on its last blow
+		local stop = if last or clip.slam then 0.08 + 0.015 * band else (0.03 + 0.01 * band) / blows
+		hitstop[step] = math.min(stop, 0.15)
 		shake[step] = if last then 0.2 + 0.05 * style.tier elseif clip.slam then 0.2 else 0
 	end
 	local final = combo[count]
@@ -90,6 +103,7 @@ for id, style in WeaponStyles.DATA do
 		push = 40 + 3 * style.tier,
 		hitstop = hitstop,
 		shake = shake,
+		finale = true,
 	}
 	StyleMoves.SETS[id] = {
 		hold = kind.hold,

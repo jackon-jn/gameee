@@ -47,17 +47,17 @@ return function()
 	end
 
 	local sword = Weapons.DATA.SoulSword
-	-- Clicking exactly on each gap walks 1..hits, then the end lag, then starts again at 1.
+	-- Clicking exactly on each gap walks up to the hit before the last, then starts again at 1: the last hit waits for souls.
 	local state = Weapons.newState()
 	local now = 0
 	assert(Weapons.next(state, sword, now, 0) == 1, "first click is hit 1")
-	for hit = 2, sword.hits do
+	for hit = 2, sword.hits - 1 do
 		assert(Weapons.next(state, sword, now + sword.gaps[hit - 1] - 0.01, 0) == nil, `hit {hit} too early`)
 		now += sword.gaps[hit - 1] + 1e-9 -- float sums drift
 		assert(Weapons.next(state, sword, now, 0) == hit, `hit {hit} on time`)
 	end
-	assert(Weapons.next(state, sword, now + sword.endLag - 0.01, 0) == nil, "end lag blocks")
-	assert(Weapons.next(state, sword, now + sword.endLag, 0) == 1, "after the end lag the combo restarts")
+	now += sword.gaps[sword.hits - 1] + 1e-9
+	assert(Weapons.next(state, sword, now, 0) == 1, "without the souls the combo restarts")
 
 	-- A pause longer than reset mid-combo goes back to hit 1.
 	local paused = Weapons.newState()
@@ -72,7 +72,7 @@ return function()
 	-- A weapon full of souls strikes its last blow next, and the combo starts again after it.
 	local filled = Weapons.newState()
 	assert(Weapons.next(filled, sword, 0, 0, true) == sword.hits, "full: the last hit at once")
-	assert(Weapons.next(filled, sword, sword.gaps[1], 0) == nil, "which takes its whole time")
+	assert(Weapons.next(filled, sword, sword.endLag - 0.01, 0) == nil, "which takes its whole time")
 	assert(Weapons.next(filled, sword, sword.endLag, 0) == 1, "then hit 1")
 
 	-- Bare hands: the two blows alternate even after a long pause, and the skill holds the clicks until it is over.

@@ -88,7 +88,7 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 
 | What we use | Source | Author | URL |
 |---|---|---|---|
-| Sword stance and six sword moves in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
+| Sword stance, six sword moves and the spear thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 
 ## Free Roblox pack, no licence text stated
 

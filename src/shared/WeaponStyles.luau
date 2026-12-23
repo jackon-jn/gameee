@@ -46,7 +46,7 @@ WeaponStyles.DATA = {
 	SoulSword = row(
 		"Soul Sword",
 		"Sword",
-		"cutA cutB over dash slam",
+		"cutA cutB over dash slam drain",
 		4.9,
 		10,
 		rgb(0.42, 0.95, 0.85),

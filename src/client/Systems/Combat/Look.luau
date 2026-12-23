@@ -1,7 +1,7 @@
 --!strict
 -- What a styled weapon (Shared.WeaponStyles) wears in the hand: its drawn model (WeaponModels), the soul light that runs
 -- along the blade, and the parts that come and go: the light it forms from, the souls that fill its hollow (the Tool's
--- `Charge`), and the huge blade of the fifth blow. Cosmetic, on this client only; Systems/Combat owns it.
+-- `Charge`), and the huge blade of the sixth blow. Cosmetic, on this client only; Systems/Combat owns it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
@@ -182,8 +182,9 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, great: nu
 		look.fill += math.clamp(goal - look.fill, -step * 2, step)
 		look.feed(math.clamp(look.fill / (WeaponPowers.DATA[look.id].burst.every - 1), 0, 1))
 	end
+	local filled = look.fill * #look.souls / (WeaponPowers.DATA[look.id].burst.every - 1)
 	for i, part in look.souls do
-		part.LocalTransparencyModifier = 1 - 0.85 * steel * math.clamp(look.fill - i + 1, 0, 1)
+		part.LocalTransparencyModifier = 1 - 0.85 * steel * math.clamp(filled - i + 1, 0, 1)
 	end
 
 	for i, piece in look.great do

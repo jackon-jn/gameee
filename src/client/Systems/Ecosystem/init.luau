@@ -71,6 +71,9 @@ local function add(m: Model)
 	end
 	local species = m:GetAttribute("EcoSpecies") :: string
 	local look = Visuals.build(species)
+	local body = Instance.new("ObjectValue") -- effects find the visible body here (the server's model is one hidden part)
+	body.Name, body.Value = "ClientBody", look.model
+	body.Parent = m
 	active[m] = {
 		model = m,
 		look = look,
@@ -88,6 +91,10 @@ local function remove(m: Model)
 	local v = active[m]
 	if v then
 		v.look.model:Destroy()
+		local body = m:FindFirstChild("ClientBody")
+		if body then
+			body:Destroy()
+		end
 		active[m] = nil
 	end
 end

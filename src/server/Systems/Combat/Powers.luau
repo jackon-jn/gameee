@@ -1,6 +1,6 @@
 --!strict
 -- Runs the drawn weapons' passives and their full blow (numbers: Shared.WeaponPowers). Server.Systems.Combat calls
--- `scale` before a blow's damage and `struck` after it, and `count` once per blow that struck anyone. How full a weapon
+-- `scale` before a blow's damage and `struck` after it, and `count` once per hit of the combo that struck anyone. How full a weapon
 -- is stands in the Tool attribute `Charge`; the statuses on a target are its attribute `Statuses` ("Soul Rend").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -80,8 +80,11 @@ function Powers.scale(weapon: string, target: Model): number
 	return if humanoid then WeaponPowers.scale(weapon, humanoid.Health / math.max(humanoid.MaxHealth, 1)) else 1
 end
 
--- The passives that follow a blow which did `damage` to `target`.
-function Powers.struck(character: Model, target: Model, weapon: string, damage: number)
+-- The passives that follow a blow which did `damage` to `target`; `drain` = the stab of a full weapon, which also heals.
+function Powers.struck(character: Model, target: Model, weapon: string, damage: number, drain: boolean)
+	if drain then
+		heal(character, damage * WeaponPowers.DATA[weapon].burst.drain)
+	end
 	for _, p in WeaponPowers.DATA[weapon].passives do
 		if p.kind == "dot" then
 			-- a new hit replaces the damage left if it is stronger; they do not add up
@@ -98,7 +101,7 @@ function Powers.full(key: Instance, weapon: string): boolean
 	return WeaponPowers.full(weapon, key:GetAttribute("Charge"))
 end
 
--- One blow struck something: it fills the weapon by one, or empties it if it was the full blow.
+-- One hit of the combo struck something: it fills the weapon by one, or empties it if it was the full one.
 function Powers.count(key: Instance, full: boolean)
 	local before = key:GetAttribute("Charge")
 	key:SetAttribute("Charge", if full then 0 else (if type(before) == "number" then before else 0) + 1)

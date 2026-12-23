@@ -144,7 +144,7 @@ end
 
 -- The last hit of a combo and the E skill are heavy; bare hands have no finisher.
 local function isHeavy(data: Weapons.Weapon, step: number): boolean
-	return step == 0 or (step == data.hits and not data.bare)
+	return step == 0 or data.shake[step] > 0 -- the falling blow and the last hit
 end
 
 local function tierScale(): number
@@ -303,7 +303,7 @@ local function startClip(char: Model, name: string, step: number)
 		local clip = set.combo[step]
 		playClip(s, clip, step, if s.clip then s.last else nil) -- cut short: the new clip starts from there
 		s.used = os.clock()
-		s.whole = heavy and s.key ~= nil and isFull(s.key, name)
+		s.whole = step == data.hits and s.key ~= nil and isFull(s.key, name)
 		s.speed = Weapons.speed(char, data)
 		local id = styleOf(char)
 		if id and root then
@@ -325,7 +325,11 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	toward = Vector3.new(toward.X, 0, toward.Z)
 	local away = if toward.Magnitude > 1e-3 then -toward.Unit else aRoot.CFrame.LookVector
 	local at = center - away * 0.9 + Vector3.new(0, 0.4, 0)
-	local heavy = isHeavy(data, step)
+	local s = states[attacker]
+	local moments = Weapons.strokes(data, step)
+	-- the stab of a full blade, before its cut
+	local stab = s ~= nil and s.whole and step == data.hits and s.t < (moments[1] + moments[#moments]) / 2
+	local heavy = isHeavy(data, step) and not stab
 	local scale = tierScale()
 	local id = styleOf(attacker)
 	local painted = id ~= nil and WeaponFx.ready(id)
@@ -334,9 +338,12 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if id then
 		Voice.hit(at, heavy)
-		local s = states[attacker]
-		if s and s.look and s.key and not s.whole then
-			local souls, most = s.key:GetAttribute("Charge"), WeaponPowers.DATA[id].burst.every
+		if s and s.look and stab then
+			local seconds = (moments[#moments] - moments[1]) / s.speed
+			WeaponFx.souls.drain(target, s.look.root, id, scale, seconds)
+			Voice.drain(s.look.root, seconds * WeaponFx.souls.RIP)
+		elseif s and s.look and s.key and not s.whole then
+			local souls, most = s.key:GetAttribute("Charge"), WeaponPowers.DATA[id].burst.every - 1
 			WeaponFx.souls.take(id, center, s.look.root, ((tonumber(souls) or 0) + 0.5) / most)
 		end
 	end
@@ -367,7 +374,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 			alpha = { 0.35, 1 },
 		})
 	end
-	if attacker == player.Character then
+	if attacker == player.Character and not stab then -- a stopped blade would fall behind its cut
 		local stop = if step == 0 and data.skill then data.skill.hitstop else data.hitstop[step] or 0
 		local now = os.clock()
 		if stop > 0 and now - lastFreeze >= HITSTOP_GAP then
@@ -464,7 +471,7 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 	local clip, up = s.clip, false
 	if s.whole and clip then
 		local strokes = SlashPath.strokes(clip)
-		up = s.t > strokes[1].from - 0.24 and s.t < strokes[#strokes].to + 0.2
+		up = s.t > strokes[#strokes].from - 0.24 and s.t < strokes[#strokes].to + 0.2
 	end
 	s.great = math.clamp(s.great + (if up then dt / 0.16 else -dt / 0.3), 0, 1)
 end
@@ -965,7 +972,9 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	grip.C0 = rightArm:Inverse() * at * slide
 	if near then
-		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, s.clipW, grip)
+		local ground = s.ground
+		local floor = if ground then { normal = ground.normal, at = ground.normal:Dot(ground.at) } else nil
+		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, s.clipW, grip, points, floor)
 	end
 end
 
@@ -1042,7 +1051,7 @@ local function stepBlock()
 end
 
 -- Local-only hit check at the hit time: sparks and hit-stop at once. The server decides the damage on its own.
-local function predictHit(char: Model, name: string, step: number)
+local function predictHit(char: Model, name: string, step: number, last: boolean)
 	local data = Weapons.DATA[name]
 	local root = rootOf(char)
 	if not (data and root) then
@@ -1050,7 +1059,7 @@ local function predictHit(char: Model, name: string, step: number)
 	end
 	local size, z = Weapons.box(data, step)
 	local s = stateOf(char)
-	if s.whole and step == data.hits then -- the same box as the server's (Systems/Combat/Powers)
+	if s.whole and step == data.hits and last then -- the same box as the server's (Systems/Combat/Powers)
 		local burst = WeaponPowers.DATA[name].burst
 		size, z = Vector3.new(burst.width, size.Y, burst.length), burst.length / 2 - 1
 	end
@@ -1107,10 +1116,11 @@ local function attack(expected: Instance)
 		Net.fireServer("Combat.Punch") -- a Tool's click reaches the server by itself
 	end
 	startClip(char, name, step)
-	for _, at in Weapons.strokes(data, step, speed) do
+	local strokes = Weapons.strokes(data, step, speed)
+	for i, at in strokes do
 		task.delay(at, function()
 			if player.Character == char and heldWeapon() == key then
-				predictHit(char, name, step)
+				predictHit(char, name, step, i == #strokes)
 			end
 		end)
 	end
@@ -1121,9 +1131,8 @@ local function attack(expected: Instance)
 		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
 	end
 	if clip and carry ~= 0 then
-		local strokes = Weapons.strokes(data, step, speed)
 		local from = if clip.body and clip.trail then clip.trail[1] / speed * 0.5 else (clip.windup or 0) * 0.6 / speed
-		local to = math.max(strokes[#strokes], from + 0.12)
+		local to = math.max(strokes[1], from + 0.12)
 		local now = os.clock()
 		dashing = { dir = flatLook(), speed = carry / (to - from), from = now + from, to = now + to }
 	end
@@ -1144,7 +1153,7 @@ local function refreshSlot()
 	if name and power then -- no skill to press: the slot counts the hits to the weapon's power
 		local tool = heldWeapon()
 		local charge = tool and tool:GetAttribute("Charge")
-		CombatHud.setSlot("Ability1", { name = `{charge or 0}/{power.burst.every}`, locked = true })
+		CombatHud.setSlot("Ability1", { name = `{charge or 0}/{power.burst.every - 1}`, locked = true })
 		CombatHud.setCooldown("Ability1", 0)
 	elseif name then
 		CombatHud.setSlot("Ability1", { name = Weapons.DATA[name].skill.name })

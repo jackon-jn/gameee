@@ -3,8 +3,10 @@
     PY=/Applications/Blender.app/Contents/Resources/*/python/bin/python3.*   (any Python with numpy)
     $PY -I scripts/retarget.py <clips.json> <folder of the packs> <out.luau>
 
-clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "then"?}
-(then: a file that goes on where this clip ends; travel: the clip runs through the world; its path is taken out of the Root and printed). R6 has no elbows or knees, so an arm points
+clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "aim"?, "hilt"?,
+"then"?}. then: more parts that go on where this one ends, each with its own file, from, to, speed and aim; "blend" is
+the seconds it lies over the end of the part before. travel: the clip runs through the world; its path is taken out of
+the Root and printed. aim: how far (0 to 1) the blade is turned to point straight ahead, for a stab. R6 has no elbows or knees, so an arm points
 from the shoulder to the source hand, a leg from the hip to the source ankle, both slide a little along themselves
 where the source bends them, and the blade follows the source fist. Output format: src/shared/MoveClips.luau, plus a
 Grip track (the weapon's handle in the Right Arm's space, rotation only; Y along the blade, X along the edge).
@@ -208,7 +210,7 @@ def swing(a, b):
     return rotation(unit(v) * np.arctan2(np.linalg.norm(v), a @ b)) if np.linalg.norm(v) > 1e-9 else np.eye(3)
 
 
-def retarget(g, tracks, times, travel=False):
+def retarget(g, tracks, times, travel=False, aim=0):
     names = UE if "thigh_l" in g.index else KAYKIT
     ids = {k: g.index[v] for k, v in names.items()}
     bind_r, bind_p = g.world({}, 0)
@@ -264,6 +266,9 @@ def retarget(g, tracks, times, travel=False):
             edge = unit(edge - blade * (edge @ blade))
             a = np.radians(BLADE_TILT)
             blade, edge = blade * np.cos(a) + edge * np.sin(a), edge * np.cos(a) - blade * np.sin(a)
+        if aim:
+            blade = unit(blade * (1 - aim) + np.array([0, 0, -aim]))
+            edge = unit(edge - blade * (edge @ blade))
         B = np.stack([edge, blade, np.cross(edge, blade)], 1)  # X Y Z of the handle, world
         for side, k, joint_name in ((-1, "L", "LeftShoulder"), (1, "R", "RightShoulder")):
             d, slide = arms[k]
@@ -425,25 +430,42 @@ HEAD = """--!strict
 return {"""
 
 
+def join(a, b, tips_a, tips_b, k):
+    """Clip `b` after clip `a`: the first `k` frames of `b` lie over the last ones of `a` and fade in."""
+    w = np.arange(k) / k
+    w = w * w * (3 - 2 * w)
+    out = {}
+    for joint in a:
+        mixed = []
+        for f, (ra, pa), (rb, pb) in zip(w, a[joint][-k:], b[joint][:k]):
+            mixed.append((ra @ rotation(axis_angle(ra.T @ rb) * f), pa + (pb - pa) * f))
+        out[joint] = a[joint][:-k] + mixed + b[joint][k:]
+    f = w[:, None]
+    return out, np.concatenate([tips_a[:-k], tips_a[-k:] * (1 - f) + tips_b[:k] * f, tips_b[k:]])
+
+
+def build(c, packs):
+    """One row of clips.json with all its parts: seconds, tip of the blade, poses."""
+    out = None
+    for part in [c, *c.get("then", [])]:
+        g = Gltf(os.path.join(packs, part["file"]))
+        tracks, whole = g.clip(part.get("clip"))
+        a, b, speed = part.get("from", 0), part.get("to", whole), part.get("speed", 1)
+        long = (b - a) / speed
+        more = np.linspace(0, long, max(round(long * FPS), 1) + 1) if out is None else np.arange(int(long * FPS) + 1) / FPS
+        poses, ends = retarget(g, tracks, a + more * speed, part.get("travel", False), part.get("aim", 0))
+        if out is None:
+            out, tips, times = poses, ends, more
+        else:
+            out, tips = join(out, poses, tips, ends, max(int(round(part.get("blend", 0) * FPS)), 1))
+            times = np.arange(len(tips)) / FPS
+    return times, tips, out
+
+
 def main(spec, packs, target):
-    lines, loaded, made = [HEAD], {}, []
+    lines, made = [HEAD], []
     for c in json.load(open(spec)):
-        path = os.path.join(packs, c["file"])
-        g = loaded.setdefault(path, None) or Gltf(path)
-        loaded[path] = g
-        tracks, whole = g.clip(c.get("clip"))
-        a, b, speed = c.get("from", 0), c.get("to", whole), c.get("speed", 1)
-        n = max(int(round((b - a) / speed * FPS)), 1)
-        times = np.linspace(0, (b - a) / speed, n + 1)
-        out, tips = retarget(g, tracks, a + times * speed, c.get("travel", False))
-        if "then" in c:
-            g2 = Gltf(os.path.join(packs, c["then"]))
-            tracks2, whole2 = g2.clip(None)
-            more = np.arange(1, int(whole2 * FPS) + 1) / FPS
-            out2, tips2 = retarget(g2, tracks2, more)
-            out = {k: out[k] + out2[k] for k in out}
-            times, tips = np.concatenate([times, times[-1] + more]), np.concatenate([tips, tips2])
-        made.append((c, times, tips, out))
+        made.append((c, *build(c, packs)))
     with Pool() as pool:  # each clip on its own processor
         cleared = pool.starmap(clear, [(out, c.get("hilt", True)) for c, _, _, out in made])
     for (c, times, tips, _), out in zip(made, cleared):

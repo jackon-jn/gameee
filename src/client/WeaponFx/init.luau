@@ -1,7 +1,7 @@
 --!strict
 -- The look of the weapons of Shared.WeaponStyles: slashes, stabs and hits made of painted light (Sheets) with a few
 -- sparks and wisps. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
--- The soul light of the sword (its drawing, its fill, its huge fifth blow) is in Souls.
+-- The soul light of the sword (its drawing, its fill, its drain and huge last cut) is in Souls.
 -- Cosmetic and local: Systems/Combat calls prepare when a styled weapon is in hand, swing at each attack, hit at each hit.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

@@ -1,6 +1,6 @@
 --!strict
 -- The soul light of the soul sword: the soul drawn from the chest that becomes the sword, the souls it takes from those
--- it strikes, the huge blade of its fifth blow, and the way home when the sword is put away.
+-- it strikes, the soul torn out of them by a full blade, the huge blade that follows, and the way home when the sword is put away.
 -- A soul is a point of light with a long soft tail; `fly` moves one, everything here is made of those.
 -- The blade itself (forming, filling, growing) is moved by Systems/Combat/Look. Cosmetic and local.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +10,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Client = script.Parent.Parent
 local Feel = require(Client.Feel)
+local ViewAngle = require(Client.ViewAngle)
 local Kit = require(Client.FireballFx.Kit)
 local Cinema = require(script.Parent.Cinema)
 local Strokes = require(script.Parent.Strokes)
@@ -248,6 +249,203 @@ function Souls.take(id: string, from: Vector3, handle: BasePart, share: number)
 			Kit.burst(MOTE, CFrame.new(at), style.glow, 0.6, 4)
 		end
 	)
+end
+
+type Shade = {
+	part: BasePart,
+	mesh: SpecialMesh?,
+	face: Decal?,
+	size: Vector3,
+	source: BasePart,
+	frame: CFrame,
+	order: number,
+	grow: Vector3,
+}
+
+-- What the player sees of a target: creatures are drawn by the client, apart from the model that takes the damage.
+local function bodyOf(target: Model): Model
+	local link = target:FindFirstChild("ClientBody")
+	local body = if link and link:IsA("ObjectValue") then link.Value else nil
+	return if body and body:IsA("Model") and body.Parent then body else target
+end
+
+local function middleOf(body: Model): Vector3
+	return if body:FindFirstChildOfClass("Humanoid") then body:GetPivot().Position else body:GetBoundingBox().Position
+end
+
+-- A see-through copy of a body, each part with how far it is from the chest (`order`, 0..1).
+local function shadesOf(target: Model, middle: Vector3, color: Color3, into: Instance): { Shade }
+	local list: { Shade } = {}
+	for _, source in target:GetDescendants() do
+		if #list >= 30 then
+			break
+		end
+		if not source:IsA("BasePart") or source.Transparency > 0.9 or source:FindFirstAncestorOfClass("Tool") then
+			continue
+		end
+		local part = source:Clone()
+		if not part then
+			continue -- not Archivable
+		end
+		local mesh: SpecialMesh? = nil
+		local face: Decal? = nil
+		for _, child in part:GetChildren() do
+			if child:IsA("SpecialMesh") then
+				child.TextureId = ""
+				mesh = child
+			elseif child:IsA("Decal") and child.Name == "face" then
+				face = child
+				child.Color3, child.Transparency = Color3.new(1, 1, 1), 1
+			else
+				child:Destroy()
+			end
+		end
+		if part:IsA("MeshPart") then
+			part.TextureID = ""
+		end
+		part.Name = "Soul"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Material, part.Color, part.Transparency = Enum.Material.SmoothPlastic, color, 1
+		part.Parent = into
+		table.insert(list, {
+			part = part,
+			mesh = mesh,
+			face = face,
+			size = if mesh and mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale else part.Size,
+			source = source,
+			frame = source.CFrame,
+			order = math.min((source.Position - middle).Magnitude / 3.5, 1),
+			grow = if source.Size.Y > 1.5 then Vector3.new(1.2, 1.5, 1.2) else Vector3.one * 1.3, -- limbs stretch
+		})
+	end
+	return list
+end
+
+Souls.RIP = 0.57 -- share of the drain at which the blade is pulled back (Shared.StyleMoves, `drain`)
+local MOST = 3 -- souls torn out at once
+local drained = 0
+
+-- The full blade is in `target`: a glowing copy of it is dragged out of the body along the blade, trembles there, and
+-- when the blade is pulled back it tears free and goes into the blade part by part. `seconds`: from the stab to the cut.
+function Souls.drain(target: Model, handle: BasePart, id: string, scale: number, seconds: number)
+	local style = WeaponStyles.DATA[id]
+	local body = bodyOf(target)
+	local middle = middleOf(body)
+	if drained >= MOST then
+		return
+	end
+	drained += 1
+	local near = ViewAngle.first() -- the soul stands right before the eyes: slimmer, lower and clearer there
+	local ghost = Instance.new("Model")
+	ghost.Name = "SoulGhost"
+	local rim = Instance.new("Highlight") -- one clean outline round the whole soul
+	rim.FillColor, rim.OutlineColor = style.glow, style.glow:Lerp(Color3.new(1, 1, 1), 0.6)
+	rim.FillTransparency, rim.OutlineTransparency = 1, 1
+	rim.DepthMode = if near then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+	rim.Parent = ghost
+	ghost.Parent = Kit.folder()
+	local shades = shadesOf(body, middle, style.glow, ghost)
+	local function blade(): Vector3
+		return on(handle.CFrame, style.reach, 0.6)
+	end
+	-- the stream from the body into the blade
+	local anchor = Kit.part("SoulStream")
+	anchor.Transparency = 1
+	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+	from.Parent, to.Parent = anchor, anchor
+	local stream = Instance.new("Beam")
+	stream.Attachment0, stream.Attachment1, stream.FaceCamera = from, to, true
+	stream.Texture, stream.TextureMode = Kit.T.ray, Enum.TextureMode.Static
+	stream.TextureLength, stream.TextureSpeed = 3, 3
+	stream.LightEmission, stream.LightInfluence, stream.Brightness = 0.6, 0, 2
+	stream.Color = ColorSequence.new(style.glow, style.deep:Lerp(style.glow, 0.6))
+	stream.Parent = anchor
+	anchor.Parent = Kit.folder()
+	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.9, amount(24, scale))
+
+	local wider = if near then Vector3.new(1, 1, 1) else Vector3.new(1.2, 1, 1.2)
+	local solid = if near then 0.4 else 0.55
+	local t, torn, way = 0, false, Vector3.zero
+	local step: RBXScriptConnection
+	step = RunService.PreRender:Connect(function(dt)
+		t += dt
+		local k = t / seconds
+		if k >= 1 or not handle.Parent then
+			step:Disconnect()
+			drained -= 1
+			if not torn then
+				Kit.finish(mist)
+			end
+			anchor:Destroy()
+			ghost:Destroy()
+			return
+		end
+		local goal = blade()
+		if k < Souls.RIP then
+			if body.Parent then
+				middle = middleOf(body)
+			end
+			local flat = (handle.Position - middle) * Vector3.new(1, 0, 1)
+			way = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
+		elseif not torn then
+			torn = true
+			Kit.finish(mist)
+			Kit.burst(MOTE, CFrame.new(middle + way + UP * 2), style.glow, 1.2, amount(18, scale))
+			Kit.flash(middle + way + UP * 2, style.glow, 10)
+			for i = 1, amount(6, scale) do
+				task.delay(seconds * 0.05 * i, function()
+					if handle.Parent then
+						fly(
+							style.glow,
+							0.8,
+							seconds * 0.3,
+							bend(middle + way + UP * 2 + around(1.2), blade, around(2)),
+							function(at)
+								Kit.burst(MOTE, CFrame.new(at), style.glow, 0.7, 3)
+							end
+						)
+					end
+				end)
+			end
+		end
+		local out = 1 - (1 - math.min(k / Souls.RIP, 1)) ^ 2
+		for i, shade in shades do
+			if k < Souls.RIP and shade.source:IsDescendantOf(workspace) then
+				shade.frame = shade.source.CFrame
+			end
+			local shiver = math.sin(t * 60 + i * 2) * 0.07 * out
+			local spot = shade.frame.Position - middle
+			-- the higher a part, the further it is pulled up: the feet stay in the body, the head is far above it
+			local rise = math.clamp(1.6 + 0.55 * spot.Y, 0, 6) * (if near then 0.6 else 1)
+			local at = middle + spot * Vector3.new(1, 1, 1):Lerp(wider, out) + way * out
+			at += Vector3.new(shiver, rise * out, -shiver)
+			local gone = math.clamp((k - Souls.RIP - 0.14 * shade.order) / 0.28, 0, 1) ^ 1.6
+			local size = shade.size * Vector3.new(1, 1, 1):Lerp(if near then wider else shade.grow, out)
+			size *= 1 - 0.97 * math.min(2.4 * gone ^ 0.6, 1) -- a torn part is a spark long before it reaches the blade
+			if shade.mesh and shade.mesh.MeshType == Enum.MeshType.FileMesh then
+				shade.mesh.Scale = size
+			else
+				shade.part.Size = size
+			end
+			shade.part.CFrame = CFrame.new(at:Lerp(goal, gone))
+				* shade.frame.Rotation
+				* CFrame.Angles(gone * 3, gone * 2, 0)
+			-- it thins out towards the feet
+			local seen = if gone >= 1 then 0 else math.min(t / 0.12, 1) * math.clamp(0.75 + 0.22 * spot.Y, 0.3, 1)
+			shade.part.Transparency = 1 - solid * seen
+			if shade.face then
+				shade.face.Transparency = 1 - 0.8 * seen
+			end
+		end
+		local seen = math.min(t / 0.12, 1) * math.clamp((1 - k) / 0.15, 0, 1)
+		rim.FillTransparency, rim.OutlineTransparency = 1 - (if near then 0.15 else 0.35) * seen, 1 - seen
+		if not torn then
+			mist.attachment.WorldPosition = middle + way * out + UP * 1.5 * out
+		end
+		from.WorldPosition, to.WorldPosition = middle + way * out + UP * 2 * out, goal
+		local wide = 1.6 * out * math.clamp((0.9 - k) / 0.2, 0, 1)
+		stream.Width0, stream.Width1 = wide, wide * 0.4
+	end)
 end
 
 -- The huge blade lands: the ground opens in a line of light ahead and the souls are let go.

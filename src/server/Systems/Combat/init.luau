@@ -130,34 +130,36 @@ local function hitBox(character: Model, frame: CFrame, size: Vector3): { Model }
 	return Weapons.inBox(character, frame, size, HIT_PLAYERS)
 end
 
--- One combo hit lands: the box in front of the root, or the larger one of a weapon's full blow. A drawn weapon adds its
--- passives.
-local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, step: number, full: boolean)
+-- One click's hit of the combo: it can strike more than once (Weapons.strokes).
+type Blow = { step: number, full: boolean, struck: boolean }
+
+-- One stroke of it lands: the box in front of the root, or the larger one for the last stroke of a full weapon. A drawn
+-- weapon adds its passives.
+local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
 	local root = rootOf(character)
 	if held(character) ~= key or not root or not alive(character) then
 		return -- changed weapon or died mid-swing
 	end
+	local step, burst = blow.step, blow.full and last
 	local size, z = Weapons.box(data, step)
-	if full then
-		local burst = WeaponPowers.DATA[weapon].burst
-		size, z = Vector3.new(burst.width, size.Y, burst.length), burst.length / 2 - 1
+	if burst then
+		local b = WeaponPowers.DATA[weapon].burst
+		size, z = Vector3.new(b.width, size.Y, b.length), b.length / 2 - 1
 	end
 	local away = root.CFrame.LookVector
-	local push = if data.bare or step == data.hits then data.push else nil
+	local push = if data.bare or (step == data.hits and last) then data.push else nil
 	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)
 	for _, target in targets do
-		local damage = data.damage[step] + (if full then WeaponPowers.burstDamage(weapon) else 0)
+		local damage = data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0)
 		if data.skill then
 			strike(character, target, damage, weapon, step, away, push)
 		else
 			damage *= Powers.scale(weapon, target)
 			strike(character, target, damage, weapon, step, away, push)
-			Powers.struck(character, target, weapon, damage)
+			Powers.struck(character, target, weapon, damage, blow.full and not last)
 		end
 	end
-	if #targets > 0 and not data.skill then
-		Powers.count(key, full)
-	end
+	blow.struck = blow.struck or #targets > 0
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
@@ -171,8 +173,16 @@ local function swing(character: Model, expected: Instance)
 	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full, speed)
 	if step then
 		announce(character, name, step)
-		for _, at in Weapons.strokes(data, step, speed) do
-			task.delay(at, land, key, character, data, name, step, full)
+		local strokes = Weapons.strokes(data, step, speed)
+		local blow: Blow = { step = step, full = full, struck = false }
+		for i, at in strokes do
+			task.delay(at, function()
+				land(key, character, data, name, blow, i == #strokes)
+				-- also when the weapon was put away in between: a stab that healed always takes the souls
+				if i == #strokes and blow.struck and not data.skill then
+					Powers.count(key, full)
+				end
+			end)
 		end
 	end
 end

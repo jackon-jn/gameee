@@ -2,7 +2,10 @@
 -- The weapon as its own holder sees it in first person: low in the corner, pointing away, small enough to see past. A
 -- swing crosses the lower part of the view and never comes up to the eye. Only this client sees it so.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 
 local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
@@ -17,12 +20,28 @@ local TOP, NEAR = -1.35, -3.4 -- the hand never comes higher or closer
 local LOOK_DOWN = math.rad(-18) -- looking further down leaves the weapon behind, so it stays off the floor
 local EASE = 26
 
-type Held = { weld: Weld, arm: BasePart, at: CFrame, place: CFrame?, w: number }
+type Held = {
+	weld: Weld,
+	arm: BasePart,
+	at: CFrame,
+	place: CFrame?,
+	w: number,
+	points: { number }?,
+	floor: WeaponGuard.Floor?,
+}
 local shown: Held? = nil
 local stamp = 0
 
--- Called after the weapon is placed for everybody else; `torso` is in root space.
-function FirstPerson.keep(torso: CFrame, rig: any, w: number, weld: Weld)
+-- Called after the weapon is placed for everybody else; `torso` is in root space, `points` the weapon's outline and
+-- `floor` the ground under it in the world.
+function FirstPerson.keep(
+	torso: CFrame,
+	rig: any,
+	w: number,
+	weld: Weld,
+	points: { number }?,
+	floor: WeaponGuard.Floor?
+)
 	stamp = os.clock()
 	local joint: Motor6D = rig.RightShoulder
 	local arm = joint.Part1
@@ -36,6 +55,8 @@ function FirstPerson.keep(torso: CFrame, rig: any, w: number, weld: Weld)
 		at = torso * joint.C0 * joint.Transform * joint.C1:Inverse() * weld.C0,
 		place = if shown and shown.weld == weld then shown.place else nil,
 		w = w,
+		points = points,
+		floor = floor,
 	}
 end
 
@@ -61,7 +82,12 @@ local function step(dt: number)
 	local goal = CFrame.fromMatrix(hand, broad, up)
 	local place = if held.place then held.place:Lerp(goal, 1 - math.exp(-EASE * dt)) else goal
 	held.place = place
-	held.weld.C0 = held.arm.CFrame:Inverse() * view * place
+	local world = view * place
+	if held.points and held.floor then -- a low swing slides along the ground
+		local turn = WeaponGuard.lift(world, held.points, held.floor, 0)
+		world = CFrame.new(world.Position) * turn * world.Rotation
+	end
+	held.weld.C0 = held.arm.CFrame:Inverse() * world
 end
 
 function FirstPerson.start()

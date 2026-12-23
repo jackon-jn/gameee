@@ -28,6 +28,7 @@ export type Weapon = {
 	box: { number },
 	boxes: { [number]: { number } }?,
 	push: number, -- finisher knockback speed
+	finale: boolean?, -- the last hit waits until the weapon is full (Shared.WeaponPowers)
 	hitstop: { number },
 	shake: { number },
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
@@ -132,7 +133,7 @@ end
 
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
 -- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1. A `full` weapon
--- (Shared.WeaponPowers) goes straight to its last hit.
+-- (Shared.WeaponPowers) goes straight to its last hit; one with a `finale` never makes that hit before it is full.
 function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, full: boolean?, speed: number?): number?
 	local since = now - state.at
 	if Weapons.busy(state, weapon, now, speed) > slack then
@@ -140,7 +141,7 @@ function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, 
 	end
 	if full then
 		state.step = weapon.hits
-	elseif since > weapon.reset / (speed or 1) or state.step >= weapon.hits then
+	elseif since > weapon.reset / (speed or 1) or state.step >= weapon.hits - (if weapon.finale then 1 else 0) then
 		state.step = 1
 	else
 		state.step += 1
