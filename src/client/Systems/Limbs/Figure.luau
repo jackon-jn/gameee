@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Theme = require(script.Parent.Parent.Parent.Theme)
@@ -32,6 +33,8 @@ local caption: TextLabel
 local progress: Frame
 local parts: { [Limbs.Limb]: { frame: Frame, stroke: UIStroke } } = {}
 local vitals: GuiObject? = nil
+local scale: UIScale
+local rest = 1 -- the scale the figure keeps when it is not swelling
 local hurt = false
 
 local function block(x: number, y: number, w: number, h: number): Frame
@@ -52,6 +55,17 @@ local function place()
 	if bar then
 		button.Position = bar.Position + UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
 		button.Visible = hurt and bar.Visible
+		-- Touch: a full-size button with the caption above it, because the skill ring starts right of it on narrow phones.
+		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar.
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		rest = if touch then 1 else bar.Size.Y.Offset / SIZE.Y
+		scale.Scale = rest
+		caption.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0, 0.5)
+		caption.Position = if touch then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)
+		caption.TextXAlignment = if touch then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+		caption.TextYAlignment = if touch then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+		caption.Size = UDim2.fromOffset(150 / rest, 34 / rest)
+		caption.TextSize = 13 / rest -- the caption's text keeps its size while the figure shrinks
 	end
 end
 
@@ -84,10 +98,9 @@ end
 
 -- A short swell when a limb breaks.
 function Figure.pulse()
-	local scale = button:FindFirstChildOfClass("UIScale")
-	if scale and not GuiService.ReducedMotionEnabled then
-		scale.Scale = 1.35
-		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	if not GuiService.ReducedMotionEnabled then
+		scale.Scale = 1.35 * rest
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = rest }):Play()
 	end
 end
 
@@ -105,7 +118,8 @@ function Figure.build(onTap: () -> ())
 	button.Visible = false
 	Theme.corner(button)
 	Theme.stroke(button, Theme.GOLD, 1, 0.5)
-	Instance.new("UIScale").Parent = button
+	scale = Instance.new("UIScale")
+	scale.Parent = button
 	block(26, 11, 10, 10)
 	block(26, 27, 16, 18)
 	for limb: Limbs.Limb, spec in BODY do
@@ -123,12 +137,7 @@ function Figure.build(onTap: () -> ())
 	progress.BorderSizePixel = 0
 	progress.Visible = false
 	progress.Parent = button
-	caption =
-		Theme.label(button, "", { size = 13, bold = true, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
-	caption.AnchorPoint = Vector2.new(1, 1) -- grows left: the skill ring starts right of it on narrow phones
-	caption.Position = UDim2.new(1, 0, 0, -4)
-	caption.Size = UDim2.fromOffset(150, 34)
-	caption.TextYAlignment = Enum.TextYAlignment.Bottom
+	caption = Theme.label(button, "", { size = 13, bold = true, color = Theme.TEXT })
 	caption.TextStrokeTransparency = 0.4
 	button.Activated:Connect(onTap)
 	button.Parent = hud
