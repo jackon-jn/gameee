@@ -36,6 +36,21 @@ return function()
 		assert(left > 0, "and leaves some health")
 	end
 
+	-- hard landings: the first sprains a leg, the second breaks the same leg, the third goes to the other one
+	assert(Limbs.hardLanding(26, 101), "a long fast fall is hard")
+	assert(not Limbs.hardLanding(200, 60), "a slow descent is not")
+	assert(not Limbs.hardLanding(2, 300), "nor is a knock")
+	assert(not Limbs.hardLanding(0 / 0, 101) and not Limbs.hardLanding(26, 0 / 0), "nor NaN")
+	local fall = assert(Limbs.SOURCES.Fall.damage, "fall damage")
+	local legs: { [string]: { any } } =
+		{ ["Left Leg"] = { Limbs.HEALTH, "Normal" }, ["Right Leg"] = { Limbs.HEALTH, "Normal" } }
+	for i, want in { "Sprained", "Broken", "Sprained", "Broken" } do
+		local leg = legs[Limbs.landingLeg(legs["Left Leg"][1], legs["Right Leg"][1])]
+		leg[1], leg[2] = Limbs.damage(leg[1], leg[2], fall)
+		assert(leg[2] == want, `landing {i}: got {leg[2]}`)
+	end
+	assert(Limbs.landingLeg(60, 30) == "Right Leg", "the sprained leg first")
+
 	-- limb choice
 	local root = CFrame.new(10, 5, 10) -- faces -Z, so +X is its right
 	assert(Limbs.pick("Leg", root, Vector3.new(20, 0, 10)) == "RightLeg", "the nearer side: right")
