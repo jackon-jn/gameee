@@ -48,6 +48,7 @@ return function(page: ScrollingFrame, ctx: Page.Context, stage: Picker.Stage, go
 			picks[kind] = options[math.random(#options)].id
 		end
 		picker.apply(picks)
+		picker.sync()
 	end
 	dice.Activated:Connect(function()
 		randomName({ "first", "last" })
@@ -64,6 +65,7 @@ return function(page: ScrollingFrame, ctx: Page.Context, stage: Picker.Stage, go
 			local at = table.find(options, Looks.find(kind, (state.look :: any)[kind]))
 				or (if direction > 0 then 0 else 1)
 			picker.apply({ [kind] = options[(at + direction - 1) % #options + 1].id })
+			picker.sync()
 		end
 		for i, arrow in { "‹", "›" } do
 			local button = Page.button(row, arrow, 28)
@@ -126,6 +128,11 @@ return function(page: ScrollingFrame, ctx: Page.Context, stage: Picker.Stage, go
 					Page.setPrimary(button, key == id)
 				end
 				drawPreview()
+			end,
+			centre = function()
+				local at = table.find(options, Looks.find(kind, (state.look :: any)[kind])) or 1
+				local y = (26 + (at - 1) // 3 * 50) * ctx.scale - list.AbsoluteSize.Y / 2 -- 44 high, 6 apart, 4 down
+				list.CanvasPosition = Vector2.new(0, math.max(y, 0))
 			end,
 		})
 	end

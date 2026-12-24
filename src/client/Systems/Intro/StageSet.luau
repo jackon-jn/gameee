@@ -31,7 +31,7 @@ export type Handles = {
 	gather: ParticleEmitter,
 	sparks: ParticleEmitter,
 	streaks: ParticleEmitter,
-	pillar: Part,
+	pillar: Beam, -- dark until HeroStage raises its Brightness
 	waves: { Wave },
 	tint: (color: Color3) -> (), -- recolours rings, floor light, aura and sparks
 	aura: (on: boolean) -> (),
@@ -368,14 +368,19 @@ return function(home: CFrame): (Model, Handles)
 	streaks.Acceleration = Vector3.new(0, -90, 0)
 	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
 	streaks.Rate = 0
-	local pillar = part(
-		Enum.PartType.Cylinder,
-		Vector3.new(70, 3, 3),
-		CFrame.new(0, 35, 0) * upright,
-		Color3.new(1, 1, 1),
-		Enum.Material.Neon
-	)
-	pillar.Transparency = 1
+	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
+	low.Position, high.Position = Vector3.new(0, -23, 0), Vector3.new(0, 33, 0)
+	low.Parent, high.Parent = floorHolder, floorHolder
+	local pillar = Instance.new("Beam") -- a shaft of light: the soft dot stretched along its height
+	pillar.Attachment0, pillar.Attachment1 = low, high
+	pillar.Texture = GLOW
+	pillar.TextureSpeed = 0
+	pillar.FaceCamera = true
+	pillar.LightEmission = 1
+	pillar.LightInfluence = 0
+	pillar.Brightness = 0
+	pillar.Transparency = NumberSequence.new(0)
+	pillar.Parent = floorHolder
 	local waves: { Wave } = {}
 	for _ = 1, 2 do -- a ring is a Frame's stroke on the face of a flat part
 		local flat, face = floorGui(2, 0.24)
@@ -416,6 +421,7 @@ return function(home: CFrame): (Model, Handles)
 			wisps.Color = ColorSequence.new(color)
 			sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.3))
 			gather.Color = ColorSequence.new(color)
+			pillar.Color = ColorSequence.new(color)
 			for _, wave in waves do
 				wave.stroke.Color = color:Lerp(Color3.new(1, 1, 1), 0.2)
 			end

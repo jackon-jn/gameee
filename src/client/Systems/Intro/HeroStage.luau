@@ -601,10 +601,9 @@ function HeroStage.new(surface: GuiObject): Stage
 		burst(24 + rank * 6)
 		pulse(set.waves[1], 24, 1.1)
 		if rank >= 3 and not still then
-			set.pillar.Transparency = 0.5
-			set.pillar.Size = Vector3.new(70, 4, 4)
-			TweenService:Create(set.pillar, TweenInfo.new(1.4), { Transparency = 1, Size = Vector3.new(70, 1, 1) })
-				:Play()
+			set.pillar.Brightness = 10
+			set.pillar.Width0, set.pillar.Width1 = 12, 12
+			TweenService:Create(set.pillar, TweenInfo.new(1.6), { Brightness = 0, Width0 = 5, Width1 = 5 }):Play()
 		end
 		if rank >= MAX_REVEAL_RANK and not still then
 			task.delay(0.35, function()

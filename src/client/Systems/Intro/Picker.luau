@@ -321,6 +321,7 @@ function Picker.new(ctx: Page.Context, stage: Stage)
 				picks[kind] = options[math.random(#options)].id
 			end
 			self.apply(picks)
+			self.sync()
 		end)
 		return button
 	end
