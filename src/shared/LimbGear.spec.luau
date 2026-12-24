@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for LimbGear (`lune run test`): every piece is an item, protection and wear hold, taking a piece off
 -- or carrying it never repairs it.
+local Bosses = require(script.Parent.Bosses)
 local Items = require(script.Parent.Items)
 local LimbGear = require(script.Parent.LimbGear)
 local Limbs = require(script.Parent.Limbs)
@@ -24,11 +25,18 @@ return function()
 	)
 	assert(not LimbGear.fits("Splint", "LeftArm"), "only gear is worn")
 
-	-- a stomp breaks a bare leg, and only sprains one in the weakest gear
 	local through, left = LimbGear.absorb({ id = "LeatherGreave", left = 60 }, Limbs.HEALTH)
 	assert(through == 45 and left == 45, "leather takes a quarter")
-	local _, status = Limbs.damage(Limbs.HEALTH, "Normal", through)
-	assert(status == "Sprained", "the leg holds")
+	-- gear decides what the weakest swipe does to a sprained limb
+	local swipe = math.huge
+	for _, mini in Bosses.MINI do
+		swipe = math.min(swipe, mini.swipeDamage)
+	end
+	local _, status = Limbs.damage(Limbs.SPRAIN_HEALTH, "Sprained", swipe)
+	assert(status == "Broken", "bare, it breaks")
+	local behind = LimbGear.absorb({ id = "IronBracer", left = 120 }, swipe)
+	local _, saved = Limbs.damage(Limbs.SPRAIN_HEALTH, "Sprained", behind)
+	assert(saved == "Sprained", "a fresh iron bracer saves it")
 	through, left = LimbGear.absorb({ id = "LeatherGreave", left = 5 }, 60)
 	assert(through == 55 and left == 0, "it takes no more than it has left")
 	through, left = LimbGear.absorb({ id = "StoneGreave", left = 0 }, 60)

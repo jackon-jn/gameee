@@ -9,7 +9,10 @@ return function()
 	-- stages: a limb with `health` and `status`, the damage, then the health and status it must end with
 	local cases: { { any } } = {
 		{ 60, "Normal", 20, 40, "Normal", "a light hit" },
-		{ 40, "Normal", 10, 30, "Sprained", "half health is a sprain" },
+		{ 40, "Normal", 10, Limbs.SPRAIN_HEALTH, "Sprained", "half health is a sprain" },
+		{ 60, "Normal", 999, Limbs.SPRAIN_HEALTH, "Sprained", "one hit never breaks a whole limb" },
+		{ 20, "Sprained", 8, 12, "Sprained", "a sprain holds under a light hit" },
+		{ 20, "Sprained", 20, 0, "Broken", "a sprained limb breaks" },
 		{ 30, "Sprained", 999, 0, "Broken", "no health is a break, never below 0" },
 		{ 0, "Broken", 10, 0, "Broken", "a broken limb takes no more" },
 		{ 60, "Splinted", 40, 20, "Splinted", "a splint holds under a light hit" },
@@ -23,18 +26,32 @@ return function()
 		assert(health == case[4] and status == case[5], `{case[6]}: got {health} {status}`)
 	end
 
-	-- the attacks: a stomp breaks at once, any other single hit at most sprains, two of them break
-	local stomp = assert(Limbs.SOURCES.Stomp.damage, "stomp damage")
-	assert(select(2, Limbs.damage(Limbs.HEALTH, "Normal", stomp)) == "Broken", "a stomp breaks a leg")
-	local hits = { Bosses.GOLEM.comboDamage }
+	-- the attacks: one hit never breaks a whole limb and any one breaks a sprained one; a hit of half a limb or more
+	-- sprains a whole limb, so the same hit again breaks it
+	local hits = {
+		assert(Limbs.SOURCES.Stomp.damage, "stomp damage"),
+		assert(Limbs.SOURCES.Fall.damage, "fall damage"),
+		Bosses.GOLEM.comboDamage,
+	}
 	for _, mini in Bosses.MINI do
 		table.insert(hits, mini.swipeDamage)
 	end
 	for _, amount in hits do
 		local left, stage = Limbs.damage(Limbs.HEALTH, "Normal", amount)
-		assert(stage ~= "Broken", `one hit of {amount} does not break an arm`)
-		assert(left > 0, "and leaves some health")
+		assert(stage ~= "Broken", `one hit of {amount} does not break a whole limb`)
+		if amount >= Limbs.HEALTH / 2 then
+			assert(stage == "Sprained", `{amount} sprains`)
+			assert(select(2, Limbs.damage(left, stage, amount)) == "Broken", `{amount} twice breaks`)
+		end
+		local _, after = Limbs.damage(Limbs.SPRAIN_HEALTH, "Sprained", amount)
+		assert(after == "Broken", `{amount} breaks a sprained limb`)
 	end
+
+	-- what heals which state; a sprain and a break never heal by themselves
+	assert(Limbs.remedy("Broken") == "Splint" and Limbs.remedy("Sprained") == "Bandage", "the item fits the limb")
+	assert(Limbs.remedy("Normal") == nil and Limbs.remedy("Splinted") == nil, "nothing to treat")
+	assert(Limbs.recovers("Normal") and Limbs.recovers("Splinted"), "a scratch heals by itself")
+	assert(not Limbs.recovers("Sprained") and not Limbs.recovers("Broken"), "an injury waits for a treatment")
 
 	-- hard landings: the first sprains a leg, the second breaks the same leg, the third goes to the other one
 	assert(Limbs.hardLanding(26, 101), "a long fast fall is hard")
@@ -61,6 +78,24 @@ return function()
 	for _, limb in Limbs.PARTS do
 		assert(table.find(Limbs.ORDER, limb), `{limb} is in ORDER`)
 	end
+
+	-- the heart
+	local function beat(state: { [string]: string }, night: boolean): number
+		local character = {
+			GetAttribute = function(_, name: string): string?
+				return state[name]
+			end,
+		} :: any
+		return Limbs.heartbeat(character, night)
+	end
+	assert(beat({}, false) == 0 and beat({}, true) == 0, "nothing broken, no heart")
+	local leg = { LimbLeftLeg = "Broken" }
+	assert(beat(leg, false) == 0 and beat(leg, true) == Limbs.HEART_NIGHT, "one broken leg beats at night")
+	assert(beat({ LimbLeftArm = "Broken" }, true) == 0, "one broken arm does not")
+	local two = { LimbLeftArm = "Broken", LimbRightLeg = "Broken" }
+	assert(beat(two, false) == Limbs.HEART_BROKEN and beat(two, true) == Limbs.HEART_BROKEN, "two broken limbs")
+	local healing = { LimbLeftArm = "Sprained", LimbRightArm = "Splinted", LimbLeftLeg = "Splinted" }
+	assert(beat(healing, false) == 0 and beat(healing, true) == 0, "sprains and splints never count")
 
 	-- treatment order
 	local function treat(state: { [string]: string }, splints: number, bandages: number): string?
