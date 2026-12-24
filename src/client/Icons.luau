@@ -98,6 +98,7 @@ Icons.BAG = {
 	Fireball = 32,
 	Blink = 33,
 	Speed = 35,
+	Mana = 13, -- the starlight phial
 	Pickaxe = 3,
 } :: { [string]: number }
 

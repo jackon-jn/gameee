@@ -1,9 +1,9 @@
 --!strict
 -- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a glass
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
--- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
--- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
--- (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
+-- stats, a click pins the card with its buttons, a double-click equips it (potions and food take a hold on the card's
+-- button instead) and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a click beside
+-- the panel closes it; so does walking off or being hurt. One full-screen panel at a time (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
 -- in LimbSlots) and LimbGear.Repair: tools equip as from the hotbar, potions, food and slots go through Hotbar.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
@@ -14,11 +14,13 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Dialogue = require(script.Parent.Dialogue)
@@ -246,19 +248,22 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 	local tool = toolOf[shown.id]
 	local gain = attackGain(tool)
 	if gain then
-		local after = damageText(tool) :: string
-		local now = damageText(held()) or "0"
-		return { Attack = { text = `{now} -> {after}`, after = after, gain = gain >= 0 } }
+		if gain == 0 then
+			return {}
+		end
+		local delta = `{if gain > 0 then "+" else ""}{gain}`
+		return { Attack = { delta = delta, after = damageText(tool) :: string, gain = gain > 0 } }
 	end
 	local health = LimbSlots.health(shown)
 	if health ~= 0 then
-		local after = tostring(math.round(hum.MaxHealth + health))
-		return { Health = { text = `{math.round(hum.MaxHealth)} -> {after} max`, after = after, gain = health > 0 } }
+		local delta = `{if health > 0 then "+" else ""}{math.round(health)}`
+		return { Health = { delta = delta, after = tostring(math.round(hum.MaxHealth + health)), gain = health > 0 } }
 	end
 	local before, after = LimbSlots.defense(shown)
-	if math.round(before) ~= math.round(after) then
-		local text = `{math.round(after)}%`
-		return { Defense = { text = `{math.round(before)}% -> {text}`, after = text, gain = after > before } }
+	local by = math.round(after) - math.round(before)
+	if by ~= 0 then
+		local delta = `{if by > 0 then "+" else ""}{by}%`
+		return { Defense = { delta = delta, after = `{math.round(after)}%`, gain = by > 0 } }
 	end
 	local effect = Consumables.EFFECTS[shown.id]
 	return if effect
@@ -271,20 +276,23 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 		else {}
 end
 
+local function coloured(change: InventoryConfig.Change, text: string): string
+	return `<font color="#{(if change.gain then Theme.GAIN else Theme.LOSS):ToHex()}">{text}</font>`
+end
+
 local function paintStats()
 	local hum = humanoid()
 	view.stats.Health.Text = if hum then `{math.ceil(hum.Health)}/{math.round(hum.MaxHealth)}` else "0"
 	view.stats.Attack.Text = damageText(held()) or "-"
 	view.stats.Defense.Text = `{math.round((LimbSlots.defense()))}%` -- of the harm to limbs, over all four
+	view.stats.Mana.Text = tostring(math.floor(Mana.of(player)))
 	view.stats.Stamina.Text = tostring(math.round((player:GetAttribute("Stamina") :: number?) or 0))
 	view.stats.Speed.Text = tostring(if hum then math.round(hum.WalkSpeed) else 0)
-	local preview = changes(hum)
-	for stat, label in view.stats do
-		local change = preview[stat]
-		label.TextColor3 = if not change then Theme.TEXT elseif change.gain then Theme.GAIN else Theme.LOSS
-		if change then
-			label.Text = if view.short then `{if change.gain then "▲" else "▼"} {change.after}` else change.text
-		end
+	for stat, change in changes(hum) do
+		local label = view.stats[stat]
+		label.Text = if view.short -- no room for both there
+			then coloured(change, `{if change.gain then "▲" else "▼"} {change.after}`)
+			else `{label.Text} {coloured(change, change.delta)}`
 	end
 end
 
@@ -309,7 +317,7 @@ local function effectText(id: string): string?
 	return table.concat(parts, "\n")
 end
 
--- What the first button and a double-click do; nil for a thing that is only carried.
+-- What the card's first button does; nil for a thing that is only carried.
 local function verb(entry: InventoryConfig.Entry): string?
 	local tool = toolOf[entry.id]
 	if tool then
@@ -322,6 +330,10 @@ local function verb(entry: InventoryConfig.Entry): string?
 		return "Put on"
 	end
 	return if entry.kind == "Potion" then "Drink" elseif entry.kind == "Food" then "Eat" else nil
+end
+
+local function swallows(entry: InventoryConfig.Entry): boolean
+	return entry.kind == "Potion" or entry.kind == "Food"
 end
 
 -- The value a hotbar slot keeps for this entry, or nil when it cannot go there.
@@ -342,22 +354,40 @@ local function hint(entry: InventoryConfig.Entry): string
 		if entry.kind == "Armour" and not isGamepad() then
 			return if isTouch() then "Hold and drag it to choose the side" else "Drag it to choose the side"
 		end
-		if not quickOf(entry) or isGamepad() then
-			return ""
+		local keep = if not quickOf(entry) or isGamepad()
+			then ""
+			elseif isTouch() then "Tap a slot, or hold and drag"
+			else "1-6 or drag: keep it in that slot"
+		if not swallows(entry) or isGamepad() then
+			return keep
 		end
-		return if isTouch() then "Tap a slot, or hold and drag" else "1-6 or drag: keep it in that slot"
+		local hold = `Hold the button to {string.lower(verb(entry) :: string)}`
+		return if keep == "" then hold else `{hold}\n{keep}`
 	elseif not verb(entry) and not droppable then
 		return ""
 	elseif isGamepad() then
 		return "Press A for options"
 	end
 	local does = verb(entry)
-	return "Click for options" .. if does then `, twice to {string.lower(does)}` else ""
+	return "Click for options" .. if does and not swallows(entry) then `, twice to {string.lower(does)}` else ""
 end
 
 local focusFirst: () -> ()
 
+-- Drinking and eating take a short hold on the card's button, so a stray click never wastes one.
+local HOLD = TweenInfo.new(0.6, Enum.EasingStyle.Linear)
+local holding: Tween? = nil
+
+local function stopHold()
+	if holding then
+		holding:Cancel()
+		holding = nil
+	end
+	view.cardUseFill.Size = UDim2.fromScale(0, 1)
+end
+
 local function hideCard()
+	stopHold()
 	shown, shownBeside, pinned = nil, nil, false
 	dropAsked, dropSure = false, false
 	Hotbar.pick(nil)
@@ -404,12 +434,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	table.move(LimbSlots.lines(entry), 1, 2, #lines + 1, lines)
 	view.cardText.Text = table.concat(lines, "\n")
 	view.cardText.Visible = #lines > 0
-	local gain = attackGain(tool)
-	view.cardCompare.Visible = gain ~= nil and gain ~= 0
-	if gain then
-		view.cardCompare.Text = `{if gain > 0 then "+" else ""}{gain} Attack`
-		view.cardCompare.TextColor3 = if gain > 0 then Theme.GAIN else Theme.LOSS
+	local compared = {}
+	if not swallows(entry) then -- potions and food say it in their own lines
+		for stat, change in changes(humanoid()) do
+			table.insert(compared, coloured(change, `{if change.gain then "▲" else "▼"} {change.delta} {stat}`))
+		end
 	end
+	view.cardCompare.Visible = #compared > 0
+	view.cardCompare.Text = table.concat(compared, "\n")
 	view.cardHint.Text = hint(entry)
 	view.cardHint.Visible = view.cardHint.Text ~= ""
 	view.cardUse.Visible, view.cardSlot.Visible, view.cardDrop.Visible =
@@ -446,6 +478,31 @@ local function act(entry: InventoryConfig.Entry)
 	elseif not tool and Consumables.EFFECTS[entry.id] and not Hotbar.use(entry.id) then
 		view.cardHint.Text, view.cardHint.Visible = "Not right now", true
 	end
+end
+
+-- The gold fill of the hold; it only counts while a mouse or a finger keeps the button pressed. A gamepad needs no hold:
+-- there the card's button is already a second press.
+local function wireHold()
+	local use = view.cardUse
+	use:GetPropertyChangedSignal("GuiState"):Connect(function()
+		stopHold()
+		local entry = shown
+		if use.GuiState ~= Enum.GuiState.Press or not entry or not swallows(entry) or isGamepad() then
+			return
+		end
+		local tween = TweenService:Create(view.cardUseFill, HOLD, { Size = UDim2.fromScale(1, 1) })
+		holding = tween
+		tween.Completed:Connect(function(state)
+			if state ~= Enum.PlaybackState.Completed or holding ~= tween then
+				return
+			end
+			stopHold()
+			if shown and shown.id == entry.id then
+				act(entry)
+			end
+		end)
+		tween:Play()
+	end)
 end
 
 -- Marks what was never carried or worn before as new, for its badge.
@@ -524,8 +581,7 @@ local function fill()
 	end
 	LimbSlots.paint(view)
 	for i, button in view.tabs do
-		button.BackgroundColor3 = if i == tab then Theme.GLASS_LIFT else Theme.GLASS
-		button.TextColor3 = if i == tab then Theme.GOLD else Theme.PARCHMENT
+		Theme.openTab(button, i == tab)
 	end
 	view.empty.Visible = #list == 0
 	view.empty.Text = if #all == 0 then EMPTY_BAG else EMPTY_TAB
@@ -732,7 +788,7 @@ function wireCell(i: number)
 		local now = os.clock()
 		local double = now - lastClick <= DOUBLE and lastId == entry.id
 		lastClick, lastId = if double then 0 else now, entry.id
-		if double then
+		if double and not swallows(entry) then
 			act(entry)
 			return
 		end
@@ -832,10 +888,11 @@ local function wire()
 		end
 	end)
 	view.cardUse.Activated:Connect(function()
-		if shown then
+		if shown and (isGamepad() or not swallows(shown)) then
 			act(shown)
 		end
 	end)
+	wireHold()
 	view.cardSlot.Activated:Connect(function()
 		local slot = if shown then LimbSlots.slotOf(shown.id) else nil
 		if slot then

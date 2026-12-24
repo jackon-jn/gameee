@@ -373,6 +373,56 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	return button
 end
 
+-- A tab of an underline row: plain text, with a gold line under the open one (`Theme.openTab`) and a faint one under
+-- the pointer.
+function Theme.tab(parent: Instance, text: string, size: number?): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = `Tab{text}`
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.FontFace = Theme.TITLE_FONT
+	button.Text = text
+	button.TextColor3 = Theme.PARCHMENT
+	button.TextSize = size or Theme.TEXT_BODY
+	button.Parent = parent
+	local line = Instance.new("Frame")
+	line.Name = "Underline"
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 1)
+	line.Size = UDim2.new(1, -8, 0, 2)
+	line.BackgroundColor3 = Theme.GOLD
+	line.BackgroundTransparency = 1
+	line.BorderSizePixel = 0
+	line.Parent = button
+	local function hover(on: boolean)
+		if line.BackgroundTransparency ~= 0 then -- the open tab stays as it is
+			line.BackgroundTransparency = if on then 0.6 else 1
+		end
+	end
+	button.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	button.SelectionGained:Connect(function()
+		hover(true)
+	end)
+	button.MouseLeave:Connect(function()
+		hover(false)
+	end)
+	button.SelectionLost:Connect(function()
+		hover(false)
+	end)
+	button.Activated:Connect(function()
+		Sounds.play("UiClick")
+	end)
+	return button
+end
+
+function Theme.openTab(button: TextButton, open: boolean)
+	local line = button:FindFirstChild("Underline") :: Frame
+	button.TextColor3 = if open then Theme.GOLD else Theme.PARCHMENT
+	line.BackgroundTransparency = if open then 0 else 1
+end
+
 -- The red wax seal with an X that closes a window: in its top-right corner, 44 px (a thumb's width) unless told otherwise.
 function Theme.sealButton(parent: Instance, size: number?): ImageButton
 	local side = size or 44
