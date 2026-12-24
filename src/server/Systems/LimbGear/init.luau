@@ -9,6 +9,7 @@ local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
 local Rules = require(ReplicatedStorage.Shared.LimbGear)
+local BodyGear = require(script.Parent.BodyGear)
 local HubSafeZone = require(script.Parent.HubSafeZone)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -131,7 +132,7 @@ function System.absorb(player: Player, limb: Limbs.Limb, amount: number): number
 	return through
 end
 
--- An enemy fell: `player` gets a bracer if an arm of it was broken and a greave if a leg was.
+-- An enemy fell: `player` gets a bracer if an arm of it was broken, a greave if a leg was, and maybe body gear.
 function System.loot(player: Player, enemy: Instance, class: Rules.Class)
 	local save = saveOf(player)
 	if not save then
@@ -152,6 +153,7 @@ function System.loot(player: Player, enemy: Instance, class: Rules.Class)
 			Net.fire("LimbGear.Found", player, id)
 		end
 	end
+	BodyGear.loot(player, class)
 end
 
 -- The same for everyone near a fallen wolf or knight.

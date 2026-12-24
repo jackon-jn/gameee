@@ -2,11 +2,12 @@
 -- The world event (docs/MVP-SPEC.md "World event"): once every WorldClock.CYCLE seconds of server time (the same moment
 -- on every server, so hopping finds no extra events) a beacon is lit at one beacon site (WorldLayout.WILD_SITES, in
 -- turn) and GATHER seconds later its mini-boss stands up there (Boss). Reaching the arena finds the site's waystone.
--- Everyone who stays in the arena while the boss stands takes part, and its health follows the number of players in
--- the arena now. When it falls, each contributor gets gold, the boss's own item and one item roll as personal loot
--- (Loot). The state is on workspace attributes, which every client reads: EventSite (a site id), EventAt (server
--- time the boss comes) and EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order. In
--- Studio, setting the workspace attribute EventForce to a beacon site id starts one there at once.
+-- Everyone who stays in the arena while the boss stands takes part, and its health follows the number of players in the
+-- arena now. When it falls, each contributor gets gold, the boss's own item and one item roll as personal loot (Loot),
+-- plus a warden's first aid and gear from the limbs broken on it (Limbs). The state is on workspace attributes, which
+-- every client reads: EventSite (a site id), EventAt (server time the boss comes) and EventState ("Idle" | "Gathering"
+-- | "Active" | "Won" | "Lost"), written in that order. In Studio, setting the workspace attribute EventForce to a
+-- beacon site id starts one there at once.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,7 +17,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
-local LimbGear = require(script.Parent.LimbGear)
+local Limbs = require(script.Parent.Limbs)
 local Loot = require(script.Parent.Loot)
 local Waystones = require(script.Parent.Waystones)
 local Boss = require(script.Boss)
@@ -163,7 +164,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, spec: Bosses.Mini, at: V
 				items = items,
 			})
 			if f.model then
-				LimbGear.loot(player, f.model, "Iron")
+				Limbs.bossFelled(player, "Warden", f.model)
 			end
 		end
 	end

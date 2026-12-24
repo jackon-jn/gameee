@@ -491,6 +491,9 @@ W.WAYSTONES = {
 	{ id = "SouthShore", label = "Southern Shore", at = V2(-300, 3832), layer = "Overworld" },
 	-- on the west beach by the Mossmouth, where swimmers and surfers come ashore (#53)
 	{ id = "Mossmouth", label = "Mossmouth Strand", at = V2(-3620, 950), layer = "Overworld" },
+	-- where the Pilgrim Road meets the Noctis cathedrals' ramp, south of the road: the west road had no stone for
+	-- 1,200 studs past Millbrook (owner's answer, 2026-12-23)
+	{ id = "PilgrimsRamp", label = "Pilgrim's Ramp", at = NOCTIS + V2(366, 154), layer = "Overworld" },
 	-- on the far island of the Southern Sea, by the Sunken Tome: surfers ride out and warp home (SeaLayout.WAYSTONE)
 	{ id = "Farshore", label = "Farshore", at = V2(0, 5480), layer = "Overworld" },
 } :: { WaystoneSite }
