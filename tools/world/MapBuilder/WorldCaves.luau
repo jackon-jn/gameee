@@ -185,7 +185,11 @@ return function(Kit: any): string
 						end
 					end
 				end
-				terrain:WriteVoxelChannels(region, RES, voxels)
+				terrain:WriteVoxelChannels(
+					region,
+					RES,
+					{ SolidMaterial = mats, SolidOccupancy = occs, LiquidOccupancy = liquids }
+				)
 				task.wait()
 			end
 		end
