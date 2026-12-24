@@ -20,10 +20,13 @@ local SHEETS = 5 -- loose pages that follow the cover over
 local GOLD = Theme.GOLD
 local CLOTH = TomeArt.CLOTH
 local PAPER = Color3.fromRGB(150, 134, 100) -- darker than the page art: the lamps lift it to the same tan
+local KEY = 0.6 -- the room's fill light; the pool on the book comes from the spot
+local POOL = 1.6
 
 export type Set = {
 	hover: (on: boolean) -> (),
 	open: () -> (), -- yields until the book lies open
+	pause: (on: boolean) -> (), -- the stage takes the camera: lights and dust off, the camera loop leaves it alone
 	bookRect: () -> (Vector2, Vector2), -- position and size of the closed cover, in ScreenGui space
 	destroy: () -> (),
 }
@@ -63,13 +66,38 @@ function TomeSet.new(): Set
 			{ Vector3.new(60, 40, 1), Vector3.new(0, 6, 30) },
 		}
 	do
-		part("Wall", wall[1], CFrame.new(wall[2]), Color3.fromRGB(20, 14, 10), Enum.Material.SmoothPlastic)
+		part("Wall", wall[1], CFrame.new(wall[2]), Color3.fromRGB(11, 8, 6), Enum.Material.SmoothPlastic)
 	end
 	for i = -4, 4 do
-		local tone = Color3.fromRGB(112, 80, 62):Lerp(Color3.fromRGB(84, 58, 46), (i % 3) * 0.3)
+		local tone = Color3.fromRGB(96, 68, 52):Lerp(Color3.fromRGB(70, 48, 38), (i % 3) * 0.3)
 		part("Plank", Vector3.new(40, 1, 2.96), CFrame.new(0, -0.5, i * 3), tone, Enum.Material.Wood)
 	end
 	part("DeskUnder", Vector3.new(40, 0.8, 28), CFrame.new(0, -0.62, 0), Color3.fromRGB(24, 16, 10), Enum.Material.Wood)
+	-- The desk darkens toward its edges: four dark-to-clear strips on a pane just above the planks (no light, no shadow).
+	local pane =
+		part("DeskShade", Vector3.new(40, 0.05, 27), CFrame.new(0, 0.03, 0), Color3.new(), Enum.Material.SmoothPlastic)
+	pane.Transparency = 1
+	local shade = Instance.new("SurfaceGui")
+	shade.Face = Enum.NormalId.Top
+	shade.LightInfluence = 0
+	shade.Parent = pane
+	for _, edge in { { 0, 0, 0 }, { 1, 0, 180 }, { 0, 0, 90 }, { 0, 1, 270 } } do -- x, y anchor and gradient angle
+		local strip = Instance.new("Frame")
+		strip.AnchorPoint = Vector2.new(edge[1], edge[2])
+		strip.BackgroundColor3 = Color3.new()
+		strip.BorderSizePixel = 0
+		strip.Position = UDim2.fromScale(edge[1], edge[2])
+		strip.Size = if edge[3] % 180 == 0 then UDim2.fromScale(0.42, 1) else UDim2.fromScale(1, 0.46)
+		strip.Parent = shade
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = edge[3]
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.7, 0.4), -- about where a wide window ends
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = strip
+	end
 
 	-- The book: back board, spine and page block stay; the front cover swings on the spine edge (x = -W / 2).
 	local half = Vector3.new(W, COVER, L)
@@ -79,7 +107,7 @@ function TomeSet.new(): Set
 		Vector3.new(L, T, T),
 		CFrame.new(-W / 2, T / 2, 0) * CFrame.Angles(0, math.rad(90), 0),
 		CLOTH,
-		Enum.Material.SmoothPlastic
+		Enum.Material.Leather -- smooth plastic shows a grey shine along the round spine
 	)
 	spine.Shape = Enum.PartType.Cylinder
 	part(
@@ -126,30 +154,47 @@ function TomeSet.new(): Set
 	)
 	onCover(endpaper)
 	for _, sz in { -1, 1 } do
-		-- A triangular gold corner on the open edge: a wedge laid flat, its right angle in the book's corner.
-		local wedge = Instance.new("WedgePart")
-		wedge.Name = "Corner"
-		wedge.Size = Vector3.new(0.12, 1.3, 1.3)
+		-- A gold corner on the open edge, in layers that catch the lamp: a flat triangle plate, a smaller raised plate in
+		-- darker gold, a bright trim along the raised plate's long edge and two rivets. The right angle is in the book's corner.
 		local up, back = Vector3.new(-1, 0, 0), Vector3.new(0, 0, sz)
-		local at = Vector3.new(W / 2 - 0.63, T + 0.03, sz * (L / 2 - 0.63))
-		wedge.CFrame = HOME * CFrame.fromMatrix(at, up:Cross(back), up, back)
-		wedge.Color = GOLD
-		wedge.Material = Enum.Material.Metal
-		wedge.Anchored = true
-		wedge.CanCollide = false
-		wedge.CanQuery = false
-		wedge.CanTouch = false
-		wedge.Parent = folder
-		onCover(wedge)
-		local rivet = part(
-			"Rivet",
-			Vector3.one * 0.2,
-			CFrame.new(W / 2 - 0.32, T + 0.08, sz * (L / 2 - 0.32)),
-			GOLD:Lerp(Theme.WOOD_DARK, 0.4),
-			Enum.Material.Metal
+		local function plate(name: string, side: number, inset: number, lift: number, thick: number, color: Color3)
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = name
+			wedge.Size = Vector3.new(thick, side, side)
+			local at = Vector3.new(W / 2 - inset - side / 2, T + lift, sz * (L / 2 - inset - side / 2))
+			wedge.CFrame = HOME * CFrame.fromMatrix(at, up:Cross(back), up, back)
+			wedge.Color = color
+			wedge.Material = Enum.Material.Metal
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.CanTouch = false
+			wedge.Parent = folder
+			onCover(wedge)
+		end
+		plate("Corner", 1.3, 0.02, 0.03, 0.12, GOLD)
+		plate("CornerInner", 0.9, 0.12, 0.1, 0.1, GOLD:Lerp(Theme.WOOD_DARK, 0.35))
+		-- No Reflectance on any of it: the room's grey sky would turn the gold to silver.
+		onCover(
+			part(
+				"CornerTrim",
+				Vector3.new(1.18, 0.04, 0.05),
+				CFrame.new(W / 2 - 0.57, T + 0.16, sz * (L / 2 - 0.57)) * CFrame.Angles(0, sz * math.rad(45), 0),
+				GOLD:Lerp(Color3.new(1, 1, 1), 0.25),
+				Enum.Material.Metal
+			)
 		)
-		rivet.Shape = Enum.PartType.Ball
-		onCover(rivet)
+		for _, rivet in { { 0.4, 0.68 }, { 0.68, 0.4 } } do
+			local ball = part(
+				"Rivet",
+				Vector3.one * 0.14,
+				CFrame.new(W / 2 - rivet[1], T + 0.17, sz * (L / 2 - rivet[2])),
+				GOLD:Lerp(Color3.new(1, 1, 1), 0.2),
+				Enum.Material.Metal
+			)
+			ball.Shape = Enum.PartType.Ball
+			onCover(ball)
+		end
 	end
 
 	-- The printed face of the cover.
@@ -191,24 +236,33 @@ function TomeSet.new(): Set
 		lamp.Parent = holder
 		return lamp
 	end
-	local key = light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 240, 220), 0.9, 26)
+	local key = light(Vector3.new(-3, 8, 4), Color3.fromRGB(255, 240, 220), KEY, 26)
 	local candle = light(Vector3.new(4.4, 5, -3), Color3.fromRGB(255, 208, 160), 1, 20)
 	local rim = light(Vector3.new(0, 2.6, 0), Theme.GOLD, 0, 9) -- rises under the pointer
+	local poolHolder = part("Lamp", Vector3.one * 0.2, CFrame.new(0, 9, 0), Color3.new(), Enum.Material.SmoothPlastic)
+	poolHolder.Transparency = 1
+	local pool = Instance.new("SpotLight") -- the pool of light on the book
+	pool.Color = Color3.fromRGB(255, 226, 184)
+	pool.Brightness = POOL
+	pool.Angle = 50
+	pool.Range = 18
+	pool.Face = Enum.NormalId.Bottom
+	pool.Parent = poolHolder
 
 	local air = part("Air", Vector3.new(12, 0.2, 9), CFrame.new(0, 0.6, 0), GOLD, Enum.Material.SmoothPlastic)
 	air.Transparency = 1
 	local dust = Instance.new("ParticleEmitter")
 	dust.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	dust.Color = ColorSequence.new(Color3.fromRGB(255, 214, 130))
+	dust.Color = ColorSequence.new(Color3.fromRGB(255, 226, 150))
 	dust.LightEmission = 1
 	dust.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.3, 0.07),
+		NumberSequenceKeypoint.new(0.3, 0.1),
 		NumberSequenceKeypoint.new(1, 0),
 	})
-	dust.Transparency = NumberSequence.new(0.25)
+	dust.Transparency = NumberSequence.new(0.08)
 	dust.Lifetime = NumberRange.new(4, 7)
-	dust.Rate = if still then 0 else 9
+	dust.Rate = if still then 0 else 12
 	dust.Speed = NumberRange.new(0.15, 0.5)
 	dust.SpreadAngle = Vector2.new(40, 40)
 	dust.Rotation = NumberRange.new(0, 360)
@@ -249,18 +303,22 @@ function TomeSet.new(): Set
 	local camera = workspace.CurrentCamera :: Camera
 	local player = Players.LocalPlayer
 	local oldFov = camera.FieldOfView
-	-- Far enough back to fit the open book on narrow windows too.
+	-- Far enough back to fit the open book on narrow windows too. The closed book sits a little high: the hint goes under it.
 	local function view(): CFrame
 		local size = camera.ViewportSize
 		local aspect = size.X / math.max(size.Y, 1)
 		local t = opened.Value
-		local distance = math.max(9.6, 9.6 * 1.45 / math.max(aspect, 0.4)) * (1 + 0.35 * t)
-		local focus = Vector3.new(-W / 2 * t, 0.4, 0)
+		local distance = math.max(10.8, 9.6 * 1.45 / math.max(aspect, 0.4)) * (1 + 0.2 * t)
+		local focus = Vector3.new(-W / 2 * t, 0.4, 0.3 * (1 - t))
 		return HOME * CFrame.lookAt(focus + Vector3.new(0, 0.94, 0.34) * distance, focus)
 	end
 	folder.Parent = workspace
 	player:SetAttribute("InTome", true) -- Ambience keeps its rain and motes out of the study
+	local paused = false
 	local loop = RunService.RenderStepped:Connect(function(dt: number)
+		if paused then
+			return
+		end
 		-- set every frame: a respawn hands the camera back to Roblox's own scripts
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = FOV
@@ -274,14 +332,24 @@ function TomeSet.new(): Set
 		-- A faint candle flicker. It also has to change: a lamp built while the camera was still far away in the world is
 		-- not drawn until one of its properties changes.
 		local flicker = math.sin(now * 5.1) * 0.02 + math.sin(now * 8.3) * 0.015
-		key.Brightness = 0.9 + flicker
+		key.Brightness = KEY + flicker
 		candle.Brightness = 1 + flicker
+		pool.Brightness = POOL + flicker
 		pose()
 	end)
 
+	local lamps: { Light } = { key, candle, rim, pool }
 	local set = {}
 	function set.hover(on: boolean)
 		liftGoal = if on then HOVER_TILT else 0
+	end
+	-- While the hero stage uses the camera: no lights, no dust, and the camera is left alone.
+	function set.pause(on: boolean)
+		paused = on
+		for _, lamp in lamps do
+			lamp.Enabled = not on
+		end
+		dust.Enabled = not on
 	end
 	function set.open()
 		Sounds.play("PageTurn", nil, 0.7)
