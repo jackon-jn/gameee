@@ -6,8 +6,11 @@
 local CollectionService = game:GetService("CollectionService")
 local DebrisService = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 
 local Kit = {}
 
@@ -682,7 +685,8 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	local pitch = (variant[3] + math.random() * (variant[4] - variant[3]))
 		* (if options and options.pitch then options.pitch else 1)
 	sound.SoundId = asset(variant[1])
-	sound.Volume = variant[2] * (if options and options.volume then options.volume else 1)
+	local gain = AudioMix.BUSES.Sfx * AudioMix.BUSES.Master
+	sound.Volume = variant[2] * (if options and options.volume then options.volume else 1) * gain
 	sound.PlaybackSpeed = pitch
 	sound.Looped = looped
 	sound.TimePosition = if looped then 0 else variant[6]
