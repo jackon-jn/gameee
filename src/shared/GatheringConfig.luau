@@ -26,9 +26,15 @@ GatheringConfig.TIERS = {
 
 -- Collections, "Ores and wood": shown once a player has found the item.
 GatheringConfig.FINDS = {
-	{ item = "IronOre", tip = "Red veins beside the Pilgrim Road and near the mouth of a cave. Any pickaxe will do." },
-	{ item = "Amethyst", tip = "Glows violet down in caves, old mines and Amethyst Hollow. Needs an Iron Pickaxe." },
-	{ item = "Starglass", tip = "Pale blue light on the lowest floor of a cave or a mine. Needs an Amethyst Pickaxe." },
+	{ item = "IronOre", tip = "Red veins by the roads and near the mouth of a cave. Any pickaxe will do." },
+	{
+		item = "Amethyst",
+		tip = "Violet, down in caves, mines and the Hollow; rare in the far hills. Needs an Iron Pickaxe.",
+	},
+	{
+		item = "Starglass",
+		tip = "Pale blue, on a cave's lowest floor; rare at the land's edge. Needs an Amethyst Pickaxe.",
+	},
 	{ item = "Timber", tip = "Pines, young oaks and autumn trees. Any axe will do." },
 	{ item = "Heartwood", tip = "Inside gnarled oaks and golden maples. Needs an Iron Axe." },
 	{ item = "Blackwood", tip = "Dead and charred trees still stand hard. Needs an Amethyst Axe." },

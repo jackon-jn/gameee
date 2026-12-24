@@ -36,9 +36,11 @@ function Rocks.mutate(model: Model, kind: MiningConfig.Kind, id: string?)
 	local mutation = if id then Mutations.get(id) else nil
 	model:SetAttribute("Mutation", if mutation then mutation.id else nil)
 	for _, thing in model:GetChildren() do
-		if thing:IsA("BasePart") and thing.Name == "Ore" then
+		if thing:IsA("BasePart") and (thing.Name == "Ore" or thing.Name == "Vein") then
 			thing.Color = if mutation then mutation.color else kind.color
-			thing.Material = if mutation or kind.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			if thing.Name == "Vein" then
+				thing.Material = if mutation or kind.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			end
 		end
 	end
 	local body = model.PrimaryPart :: BasePart
@@ -122,15 +124,18 @@ function Rocks.build(kind: MiningConfig.Kind, ground: Vector3, seed: number): Mo
 		piece(model, "Lump", Vector3.new(lump, lump * 0.8, lump), tilted(offset, 0.4), STONE:Lerp(Color3.new(), 0.15))
 	end
 	-- Ore lies on the boulder, taken as an egg shape of the same size, and sticks out by about half its thickness.
+	-- Only the two narrow veins glow: Neon has no shading, so a whole glowing slab looks like flat paper.
 	local half = body.Size / 2
 	for i = 1, 7 do
+		local vein = i > 5
 		local angle, up = i * 0.9 + rng:NextNumber(0, 0.5), rng:NextNumber(0.1, 1.2)
 		local out = Vector3.new(math.cos(angle) * math.cos(up), math.sin(up), math.sin(angle) * math.cos(up))
 		local long, thick = size * rng:NextNumber(0.25, 0.42), size * rng:NextNumber(0.12, 0.18)
 		local at = CFrame.lookAlong(out * half, (out / half).Unit) * CFrame.Angles(0, 0, rng:NextNumber(0, math.pi))
-		local ore = piece(model, "Ore", Vector3.new(thick, long, thick), body.CFrame * at, kind.color)
-		-- A dark colour in Neon shows in the dark without blooming.
-		ore.Material = if kind.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		local wide = if vein then thick * 0.35 else thick
+		local ore =
+			piece(model, if vein then "Vein" else "Ore", Vector3.new(wide, long, thick), body.CFrame * at, kind.color)
+		ore.Material = if vein and kind.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	end
 	if kind.glow then
 		addLight(body, ownLight(kind), kind.glow)
