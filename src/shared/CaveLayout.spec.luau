@@ -1,6 +1,8 @@
 --!strict
--- The cave table: every level is reached on foot, no two spaces cut into each other, and the light goes on the way in.
+-- The cave table: every level is reached on foot, no two spaces cut into each other, the light goes on the way in, and
+-- every level's landmark keeps off its ore and its ways in.
 local CaveLayout = require(script.Parent.CaveLayout)
+local MiningConfig = require(script.Parent.MiningConfig)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 local STEEP = 0.6 -- rise over run a player still walks up with ease
@@ -109,6 +111,53 @@ return function()
 		end
 		for i, room in cave.rooms do
 			assert(open[room], `{cave.id} room {i} has no way in`)
+		end
+
+		assert(#cave.landmarks == 3, `{cave.id} has a landmark per level`)
+		for n, mark in cave.landmarks do
+			assert(mark.level == n, `{cave.id} landmark {n} is for level {n}`)
+			assert(
+				CaveLayout.onLandmark(mark.at + Vector3.new(0, 5, 0))
+					and not CaveLayout.onLandmark(mark.at + Vector3.new(mark.radius + 1, 0, 0)),
+				`{cave.id} landmark {n} keeps herbs off itself only`
+			)
+			local home: any = nil
+			for _, room in cave.rooms do
+				if
+					room.level == n
+					and math.abs(mark.at.Y - room.at.Y) < EPS
+					and flat(mark.at - room.at).Magnitude + mark.radius <= room.radius
+				then
+					home = room
+				end
+			end
+			assert(home, `{cave.id} landmark {n} stands inside its room`)
+			for _, spot in MiningConfig.SPOTS do
+				-- a spot's level is that of the room that holds it
+				for _, room in cave.rooms do
+					if
+						room.level == n
+						and (spot.at - flat(room.at)).Magnitude < room.radius
+						and spot.from > room.at.Y
+						and spot.from < room.at.Y + room.tall
+					then
+						assert(
+							(spot.at - flat(mark.at)).Magnitude - mark.radius >= 12,
+							`{cave.id} landmark {n} crowds the ore at {spot.at}`
+						)
+					end
+				end
+			end
+			for t, tunnel in cave.tunnels do
+				for _, at in { tunnel.points[1], tunnel.points[#tunnel.points] } do
+					if math.abs(at.Y - home.at.Y) < EPS and flat(at - home.at).Magnitude < home.radius then
+						assert(
+							flat(at - mark.at).Magnitude > mark.radius + tunnel.half,
+							`{cave.id} landmark {n} blocks tunnel {t}`
+						)
+					end
+				end
+			end
 		end
 	end
 

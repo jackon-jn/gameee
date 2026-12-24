@@ -77,6 +77,7 @@ local function spot(patch: HerbData.Patch, standing: Standing): Vector3?
 			or not (hit.Instance :: BasePart).Anchored
 			or (patch.from > 0 and not hit.Instance:IsA("Terrain")) -- the realms below stand on parts
 			or MiningConfig.onSpot(hit.Position)
+			or CaveLayout.onLandmark(hit.Position)
 		then
 			continue
 		end
