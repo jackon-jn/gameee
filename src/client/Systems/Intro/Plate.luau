@@ -38,7 +38,8 @@ local function tintAt(hour: number): Color3
 	return COOL
 end
 
-return function(parent: Frame, compact: boolean): Frame
+-- `inked`: the picture is already there (a page turned back to it), so it does not draw itself in again.
+return function(parent: Frame, compact: boolean, inked: boolean?): Frame
 	local top = if compact then 0 else 44
 	local bottom = if compact then 24 else 34
 	if not compact then
@@ -91,6 +92,9 @@ return function(parent: Frame, compact: boolean): Frame
 			TweenService:Create(art, TweenInfo.new(1), { ImageColor3 = tintAt(Lighting.ClockTime) }):Play()
 		end
 	end)
+	if inked then
+		return frame
+	end
 	local ink = Instance.new("UIGradient")
 	ink.Rotation = 75
 	ink.Transparency = NumberSequence.new({

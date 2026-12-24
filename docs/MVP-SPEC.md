@@ -138,7 +138,8 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   2. **Attire & Movement**: shirt, trousers and their colours, one accessory, the trim colour; Idle, Walk and Run play
      the R6 clips on the stage and save nothing. Framing: full body.
   3. **Bloodline & Aura**: the roll (below). Framing: full body from a little lower.
-  4. **Finalize**: first and last name from lists, with a dice button; bloodline, passive and bonuses; Begin Journey.
+  4. **Finalize**: first and last name from lists, with a dice button (a new player starts with
+     a random one); bloodline, passive and bonuses; Begin Journey, which ignores presses for 0.7 s after the step opens.
   Back on step 1 returns to the book.
 - **Way in**: Continue pulls the player into the book: a ring spreads from the button, the left page goes blank, scraps
   stream to the plate and the book rushes up until the plate fills the screen, then a flash and a dark fade. Begin
@@ -160,6 +161,7 @@ Rules:
   brings Continue and the saved look back into the open menu; if the player is already in the world, only the parts of
   the look they picked are saved over it, and `Funnel.IntroDone` waits until they have a bloodline.
 - `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette, camera flight or shake; fades and cuts only.
+- The right page turns over for the New Journey warning and the credits, and back to the picture when they close.
 - New Journey on an existing save warns, then opens the stage. It changes looks, name and bloodline only: gold, items and
   story stay. A full reset is not built.
 - Begin Journey needs a bloodline once the save is loaded; without one it leads to the roll.
@@ -200,7 +202,9 @@ Roblox one is off). A row is as tall as its text, so rows never overlap. The wax
 Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
 `AmbienceVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
-volumes: Effects = `Sfx`, Interface = `Ui`, Ambience = `Ambience` and `Beds`.
+volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
+gamepad, left and right on the d-pad move the selected slider by 5% of its range, and closing the window gives the focus
+back to what was selected before.
 
 ## Shared moments (2026-12-13)
 

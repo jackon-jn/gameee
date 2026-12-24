@@ -74,7 +74,6 @@ end
 function Picker.new(ctx: Page.Context, stage: Stage)
 	local player = Players.LocalPlayer
 	local state = ctx.state
-	local compact = ctx.compact
 	local groups: { Group } = {}
 	local self = {}
 
@@ -155,7 +154,7 @@ function Picker.new(ctx: Page.Context, stage: Stage)
 	-- A wrapping grid of square swatches; the picked one has a gold edge and a small diamond.
 	function self.colors(parent: Instance, kind: string, caption: string, order: number): TextButton
 		local body, value = self.section(parent, caption, order)
-		local side = if compact then 44 else 40
+		local side = 44
 		gridOf(body, UDim2.fromOffset(side, side), 6)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingBottom = UDim.new(0, 3)
@@ -272,7 +271,7 @@ function Picker.new(ctx: Page.Context, stage: Stage)
 			end,
 			centre = function()
 				local at = table.find(options, Looks.find(kind, current(kind))) or 1
-				local x = 4 + (at - 1) * (size + gap) - (row.AbsoluteSize.X - size) / 2
+				local x = (4 + (at - 1) * (size + gap) + size / 2) * ctx.scale - row.AbsoluteSize.X / 2
 				row.CanvasPosition = Vector2.new(math.max(x, 0), 0)
 			end,
 		})
@@ -311,10 +310,10 @@ function Picker.new(ctx: Page.Context, stage: Stage)
 	function self.surprise(parent: Instance, kinds: { string }, order: number): TextButton
 		local holder = Page.box(parent, "Surprise", UDim2.new(1, 0, 0, 44))
 		holder.LayoutOrder = order
-		local button = Picker.quiet(holder, "Surprise me", Theme.INK_MUTED, 40)
+		local button = Picker.quiet(holder, "Surprise me", Theme.INK_MUTED, 44)
 		button.AnchorPoint = Vector2.new(0.5, 0.5)
 		button.Position = UDim2.fromScale(0.5, 0.5)
-		button.Size = UDim2.new(0.6, 0, 0, 40)
+		button.Size = UDim2.new(0.6, 0, 0, 44)
 		button.Activated:Connect(function()
 			local picks = {}
 			for _, kind in kinds do

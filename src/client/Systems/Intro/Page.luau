@@ -20,7 +20,8 @@ export type State = {
 export type Context = {
 	state: State,
 	compact: boolean, -- phone-sized
-	turn: (spread: string, back: boolean) -> (), -- book pages ("Menu")
+	scale: number, -- how much a tall screen enlarges the hero panel; Absolute* sizes on it include this
+	flip: (back: boolean, draw: () -> ()) -> (), -- turns the right page; draw fills it
 	-- Continue: pulls the player into the picture and starts the game; `from` is the pressed button
 	enter: (portal: Frame, from: GuiObject) -> (),
 	hero: () -> (), -- book to stage

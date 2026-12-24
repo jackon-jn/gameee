@@ -207,7 +207,7 @@ function HeroStage.new(surface: GuiObject): Stage
 	local shift, shiftGoal = 0, 0 -- the panel's share of the screen
 	local flight: Flight? = nil
 	local kick = 0
-	local calm = 1 -- 1 when drift and parallax may show
+	local calm = if still then 0 else 1 -- 1 when drift and parallax may show
 	local pendingYaw, coast = 0, 0
 	local dragging: InputObject? = nil
 	local dragAt = Vector3.zero -- a free mouse reports no Delta, so drags are measured from positions
@@ -435,7 +435,7 @@ function HeroStage.new(surface: GuiObject): Stage
 			cur.dist += (goal.dist - cur.dist) * blend
 			cur.focus += (goal.focus - cur.focus) * blend
 		end
-		shift += (shiftGoal - shift) * (1 - math.exp(-dt * SETTLE_RATE))
+		shift += (shiftGoal - shift) * (if still then 1 else 1 - math.exp(-dt * SETTLE_RATE))
 		kick *= math.exp(-dt * 4)
 		calm += ((if dragging or flight or still then 0 else 1) - calm) * math.min(1, dt * 3)
 

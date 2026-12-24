@@ -32,6 +32,7 @@ local SLIDE = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Ou
 local SHIFT = 24 -- px a page moves while it changes
 local TARGET = 44 -- px; the smallest thumb target
 local HINT_SECONDS = 8 -- the control hint fades by itself after this
+local CONFIRM_DELAY = 0.7 -- s before Begin Journey answers: a double click on Next must not start the game
 
 return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local player = Players.LocalPlayer
@@ -44,6 +45,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local head = TARGET + titleHeight + 4
 
 	local root = Page.box(holder, "HeroPanel", UDim2.new(0.3, 0, 1, -2 * margin))
+	root.Active = true -- a drag on the panel must not turn the character behind it
 	root.BackgroundColor3 = TomeArt.CLOTH
 	root.BackgroundTransparency = 0
 	root.Position = UDim2.fromOffset(margin, margin)
@@ -184,12 +186,14 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 			mark.number.TextColor3 = if done then TomeArt.CLOTH elseif open then Theme.INK_TEXT else Theme.GOLD
 		end
 	end
+	local wentAt = 0
 	go = function(step: number)
 		if tab.busy() or step == shown then
 			return
 		end
 		local old = shown
 		shown = step
+		wentAt = os.clock()
 		state.step = step
 		tab.closeOdds()
 		local dir = if step > old then 1 else -1
@@ -258,6 +262,8 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		elseif shown < #STEPS then
 			go(shown + 1)
 			return
+		elseif os.clock() - wentAt < CONFIRM_DELAY then
+			return
 		end
 		-- "" = loaded without a bloodline. nil = the save never came; do not trap the player (the shrine rolls free too).
 		if player:GetAttribute("Bloodline") == "" then
@@ -284,7 +290,8 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local function inset()
 		local width = holder.AbsoluteSize.X
 		if width > 0 then
-			stage.inset(math.min((root.AbsoluteSize.X + margin) / width, 0.6))
+			local reach = root.AbsolutePosition.X - holder.AbsolutePosition.X + root.AbsoluteSize.X
+			stage.inset(math.min(reach / width, 0.6))
 		end
 	end
 	local sized = root:GetPropertyChangedSignal("AbsoluteSize"):Connect(inset)

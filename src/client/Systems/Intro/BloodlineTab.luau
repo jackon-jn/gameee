@@ -59,7 +59,7 @@ return function(
 	strip.Text = ""
 	strip.AutoButtonColor = false
 	strip.Active = true
-	strip.Selectable = false
+	strip.Selectable = false -- render() lets a gamepad reach it while it rolls
 	strip.BackgroundColor3 = TomeArt.TILE
 	strip.BorderSizePixel = 0
 	strip.ClipsDescendants = true
@@ -136,7 +136,7 @@ return function(
 	local note = Page.text(pane, "", height(30, 40), { size = 17, bold = true, alignX = center })
 	note.LayoutOrder = 7
 	Picker.fit(note, 17)
-	local row = Page.box(pane, "Row", UDim2.new(1, 0, 0, height(Page.ROW, 46)))
+	local row = Page.box(pane, "Row", UDim2.new(1, 0, 0, 47))
 	row.LayoutOrder = 8
 	local roll = Page.button(row, "Roll Bloodline", height(18, 20))
 	roll.Name = "Roll"
@@ -209,11 +209,13 @@ return function(
 		if not on then
 			return
 		end
-		local at = oddsButton.AbsolutePosition - root.AbsolutePosition
-		local width = math.min(card.AbsoluteSize.X, root.AbsoluteSize.X - 16)
-		local x = math.clamp(at.X + oddsButton.AbsoluteSize.X - width, 8, math.max(root.AbsoluteSize.X - width - 8, 8))
-		local above = at.Y - card.AbsoluteSize.Y - 6
-		card.Position = UDim2.fromOffset(x, if above >= 8 then above else at.Y + oddsButton.AbsoluteSize.Y + 6)
+		local at = (oddsButton.AbsolutePosition - root.AbsolutePosition) / ctx.scale
+		local button, size = oddsButton.AbsoluteSize / ctx.scale, card.AbsoluteSize / ctx.scale
+		local room = root.AbsoluteSize.X / ctx.scale
+		local width = math.min(size.X, room - 16)
+		local x = math.clamp(at.X + button.X - width, 8, math.max(room - width - 8, 8))
+		local above = at.Y - size.Y - 6
+		card.Position = UDim2.fromOffset(x, if above >= 8 then above else at.Y + button.Y + 6)
 	end
 	local function closeOdds()
 		hovered, selected, pinned = false, false, false
@@ -348,6 +350,7 @@ return function(
 		local canPay = free or gold() >= Bloodlines.REROLL_COST
 		Page.setLive(roll, loaded and not rolling and not locked and canPay)
 		Page.setLive(lock, entry ~= nil and not rolling)
+		strip.Selectable = rolling
 		Page.setPrimary(roll, entry == nil)
 		Page.setPrimary(lock, false)
 	end
@@ -368,7 +371,7 @@ return function(
 		bloom.ImageColor3 = entry.color
 		bloom.ImageTransparency = 0
 		bloom.Size = UDim2.fromOffset(20, 20)
-		local wide = strip.AbsoluteSize.X * 1.6
+		local wide = strip.AbsoluteSize.X / ctx.scale * 1.6
 		animate(bloom, 1.3, { Size = UDim2.fromOffset(wide, wide), ImageTransparency = 0.6 })
 		edge.Thickness = 6
 		animate(edge, 0.9, { Thickness = 1 + rarity.rank * 0.5 })

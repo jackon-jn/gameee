@@ -180,9 +180,10 @@ return function(page: ScrollingFrame, ctx: Page.Context, stage: Picker.Stage, go
 
 	return {
 		open = function()
+			-- A new player gets a name to start from. One who left theirs blank before keeps it blank.
 			local missing = {}
 			for _, kind in { "first", "last" } do
-				if (state.look :: any)[kind] == "" then
+				if player:GetAttribute("IntroSeen") == false and (state.look :: any)[kind] == "" then
 					table.insert(missing, kind)
 				end
 			end

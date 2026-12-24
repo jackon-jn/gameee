@@ -34,6 +34,9 @@ Theme.TAN_LIGHT = Color3.fromRGB(230, 210, 172)
 Theme.INK_GOLD = Color3.fromRGB(146, 102, 34) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
 Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
+Theme.CLOTH = Color3.fromRGB(40, 60, 50) -- deep green cloth: the tome's panels and its main buttons
+Theme.TILE = Color3.fromRGB(242, 226, 190) -- a parchment tile on parchment
+Theme.LINE = Color3.fromRGB(190, 142, 62) -- the thin gold line around a tile
 
 local titleFamily = Font.fromEnum(Enum.Font.Garamond).Family
 local bodyFamily = Font.fromEnum(Enum.Font.Merriweather).Family

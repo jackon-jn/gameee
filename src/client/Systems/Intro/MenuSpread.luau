@@ -54,9 +54,16 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 6 else 14))
 
 	local plate: Frame
-	local function showPlate()
+	local function showPlate(inked: boolean?)
 		right:ClearAllChildren()
-		plate = Plate(right, compact)
+		plate = Plate(right, compact, inked)
+	end
+	-- Turns back from the warning or the credits to the picture; `from` is the button that opened them.
+	local function turnBack(from: TextButton)
+		ctx.flip(true, function()
+			showPlate(true)
+			Page.focus(from)
+		end)
 	end
 
 	local function showText(heading: string, body: string): Frame
@@ -145,25 +152,26 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 			ctx.hero()
 			return
 		end
-		local row = showText(
-			"Begin a new journey?",
-			"You will choose a new look and may roll your bloodline again.\n\nYour gold, items, story and island stay as they are. Your bloodline changes only if you roll it."
-		)
-		local keep = Page.button(row, "Not now", 18)
-		keep.Position = UDim2.fromOffset(3, 1)
-		keep.Size = UDim2.new(0.42, -9, 1, -3)
-		keep.Activated:Connect(function()
-			showPlate()
-			Page.focus(fresh)
+		ctx.flip(false, function()
+			local row = showText(
+				"Begin a new journey?",
+				"You will choose a new look and may roll your bloodline again.\n\nYour gold, items, story and island stay as they are. Your bloodline changes only if you roll it."
+			)
+			local keep = Page.button(row, "Not now", 18)
+			keep.Position = UDim2.fromOffset(3, 1)
+			keep.Size = UDim2.new(0.42, -9, 1, -3)
+			keep.Activated:Connect(function()
+				turnBack(fresh)
+			end)
+			local go = Page.button(row, "New journey", 18)
+			go.Position = UDim2.new(0.42, 3, 0, 1)
+			go.Size = UDim2.new(0.58, -6, 1, -3)
+			Page.setPrimary(go, true)
+			go.Activated:Connect(function()
+				ctx.hero()
+			end)
+			Page.focus(keep)
 		end)
-		local go = Page.button(row, "New journey", 18)
-		go.Position = UDim2.new(0.42, 3, 0, 1)
-		go.Size = UDim2.new(0.58, -6, 1, -3)
-		Page.setPrimary(go, true)
-		go.Activated:Connect(function()
-			ctx.hero()
-		end)
-		Page.focus(keep)
 	end)
 	if not seen then
 		first = fresh
@@ -173,16 +181,17 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	end)
 	local help: TextButton
 	help = entry("Credits / Help", function()
-		local row = showText("Credits and help", HELP)
-		local close = Page.button(row, "Close", 18)
-		close.AnchorPoint = Vector2.new(0.5, 0)
-		close.Position = UDim2.new(0.5, 0, 0, 1)
-		close.Size = UDim2.new(0.5, 0, 1, -3)
-		close.Activated:Connect(function()
-			showPlate()
-			Page.focus(help)
+		ctx.flip(false, function()
+			local row = showText("Credits and help", HELP)
+			local close = Page.button(row, "Close", 18)
+			close.AnchorPoint = Vector2.new(0.5, 0)
+			close.Position = UDim2.new(0.5, 0, 0, 1)
+			close.Size = UDim2.new(0.5, 0, 1, -3)
+			close.Activated:Connect(function()
+				turnBack(help)
+			end)
+			Page.focus(close)
 		end)
-		Page.focus(close)
 	end)
 	if not compact then
 		Page.rule(left, 140)

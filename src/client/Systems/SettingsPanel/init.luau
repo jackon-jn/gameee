@@ -16,18 +16,18 @@ local Settings = require(script.Parent.Parent.Settings)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Controls = require(script.Parent.Controls)
-local TomeArt = require(script.Parent.Intro.TomeArt)
 local Quality = require(script.Parent.Quality)
 
 local WIDTH, HEIGHT = 560, 520
 local STATS_TICK = 0.5
 local TABS = { "Audio", "Graphics", "Controls", "Players" }
-local VOLUMES = {
-	{ key = "MasterVolume", title = "Master", buses = { "Master" } },
-	{ key = "SfxVolume", title = "Effects", buses = { "Sfx" } },
-	{ key = "UiVolume", title = "Interface", buses = { "Ui" } },
+local VOLUMES: { { key: string, title: string, buses: { string }, sample: string? } } = {
+	{ key = "MasterVolume", title = "Master", buses = { "Master" }, sample = "UiClick" },
+	{ key = "SfxVolume", title = "Effects", buses = { "Sfx" }, sample = "Hit" },
+	{ key = "UiVolume", title = "Interface", buses = { "Ui" }, sample = "UiClick" },
 	{ key = "AmbienceVolume", title = "Ambience", buses = { "Ambience", "Beds" } },
 }
+local SLIDER_STEP = 0.05 -- share of a slider's range that one press of the d-pad moves
 -- Controls are grouped by words in the action text, so a new action still lands somewhere (Interface at worst).
 local GROUPS: { { title: string, words: { string } } } = {
 	{
@@ -92,7 +92,8 @@ local function sliderRow(
 	key: string,
 	title: string,
 	format: (number) -> string,
-	keep: (RBXScriptConnection) -> ()
+	keep: (RBXScriptConnection) -> (),
+	sample: string? -- played after a change, so the new level can be heard
 )
 	local range = PlayerSettings.RANGES[key]
 	local row = Instance.new("Frame")
@@ -130,7 +131,7 @@ local function sliderRow(
 	knob.Parent = track
 
 	local reset = Theme.button(row, "Reset", 14)
-	reset.BackgroundColor3 = TomeArt.CLOTH
+	reset.BackgroundColor3 = Theme.CLOTH
 	reset.Position = UDim2.new(1, -78, 0, 26)
 	reset.Size = UDim2.fromOffset(74, 30)
 	reset.Activated:Connect(function()
@@ -159,6 +160,12 @@ local function sliderRow(
 	hit.Text = ""
 	hit.ZIndex = 3
 	hit.Parent = track
+	hit.NextSelectionLeft, hit.NextSelectionRight = hit, hit -- left and right move the slider on a gamepad
+	local function playSample()
+		if sample then
+			Sounds.play(sample)
+		end
+	end
 	local dragging = false
 	local function drag(x: number)
 		local t = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
@@ -187,19 +194,28 @@ local function sliderRow(
 	keep(UserInputService.InputEnded:Connect(function(input)
 		if dragging and isPointer(input) then
 			dragging = false
-			if string.sub(key, -6) == "Volume" then
-				Sounds.play("UiClick") -- so the new level can be heard
-			end
+			playSample()
+		end
+	end))
+	keep(UserInputService.InputBegan:Connect(function(input)
+		local dir = if input.KeyCode == Enum.KeyCode.DPadLeft
+			then -1
+			elseif input.KeyCode == Enum.KeyCode.DPadRight then 1
+			else 0
+		if dir ~= 0 and GuiService.SelectedObject == hit then
+			local step = (range.high - range.low) * SLIDER_STEP
+			Settings.set(key, math.clamp(Settings.get(key) + dir * step, range.low, range.high))
+			playSample()
 		end
 	end))
 end
 
 -- Dark green when open, parchment otherwise, like the tome's buttons.
 local function styleTab(button: TextButton, open: boolean)
-	button.BackgroundColor3 = if open then TomeArt.CLOTH else TomeArt.TILE
+	button.BackgroundColor3 = if open then Theme.CLOTH else Theme.TILE
 	button.TextColor3 = if open then Theme.GOLD else Theme.INK_TEXT
 	button.TextStrokeTransparency = 1
-	Theme.stroke(button, if open then Theme.GOLD else TomeArt.LINE, if open then 2 else 1, 0)
+	Theme.stroke(button, if open then Theme.GOLD else Theme.LINE, if open then 2 else 1, 0)
 end
 
 -- The wax seal that closes the window: a disc, a darker inner ring, a gold ring and a cross of two thin bars.
@@ -314,7 +330,7 @@ local function build(): ScreenGui
 	body.BorderSizePixel = 0
 	body.ClipsDescendants = true
 	body.ScrollBarThickness = 5
-	body.ScrollBarImageColor3 = TomeArt.LINE
+	body.ScrollBarImageColor3 = Theme.LINE
 	body.ScrollBarImageTransparency = 0
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.CanvasSize = UDim2.new()
@@ -343,7 +359,7 @@ local function build(): ScreenGui
 
 	local function showAudio()
 		for i, volume in VOLUMES do
-			sliderRow(body, i, volume.key, volume.title, percent, keep)
+			sliderRow(body, i, volume.key, volume.title, percent, keep, volume.sample)
 		end
 	end
 
@@ -351,7 +367,7 @@ local function build(): ScreenGui
 		local row = flowRow(body, 1)
 		textLabel(row, "Graphics quality", { size = 16, color = Theme.TEXT }, UDim2.new(1, -156, 0, 0))
 		local tier = Theme.button(row, Quality.tier(), 14)
-		tier.BackgroundColor3 = TomeArt.CLOTH
+		tier.BackgroundColor3 = Theme.CLOTH
 		tier.Size = UDim2.fromOffset(146, 44)
 		tier.Activated:Connect(function()
 			tier.Text = Quality.cycle()
@@ -402,13 +418,13 @@ local function build(): ScreenGui
 					order += 1
 					local row = flowRow(body, order)
 					local plate = Instance.new("Frame")
-					plate.BackgroundColor3 = TomeArt.TILE
+					plate.BackgroundColor3 = Theme.TILE
 					plate.BorderSizePixel = 0
 					plate.AutomaticSize = Enum.AutomaticSize.Y
 					plate.Size = UDim2.fromScale(0.36, 0)
 					plate:SetAttribute("Paper", true)
 					Theme.corner(plate, 3)
-					Theme.stroke(plate, TomeArt.LINE, 1.5, 0)
+					Theme.stroke(plate, Theme.LINE, 1.5, 0)
 					pad(plate, 6, 6, 6, 6)
 					plate.Parent = row
 					textLabel(
@@ -504,10 +520,17 @@ local function build(): ScreenGui
 		end
 	end)
 
+	local before: GuiObject? = nil -- what a gamepad had selected when the window opened
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		local selected = GuiService.SelectedObject
 		if not gui.Enabled then
+			if before and before:IsDescendantOf(game) and (not selected or selected:IsDescendantOf(gui)) then
+				GuiService.SelectedObject = before
+			end
+			before = nil
 			return
 		end
+		before = selected
 		render(current) -- ranks, tier and keys change while the window is shut
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = tabButtons[current]
