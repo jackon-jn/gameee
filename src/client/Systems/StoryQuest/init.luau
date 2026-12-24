@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -167,7 +168,7 @@ local function update()
 	local offset = Vector3.new(ground.X - root.Position.X, 0, ground.Z - root.Position.Z)
 	local dist = offset.Magnitude
 	showDistance(dist)
-	if dist < ARRIVED then
+	if dist < ARRIVED or CaveLayout.caveAt(root.Position) then -- in a cave the straight way there is a wall
 		for _, part in motes do
 			part.Transparency = 1
 		end
