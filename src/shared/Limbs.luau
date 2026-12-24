@@ -106,7 +106,8 @@ function Limbs.hardLanding(drop: number, speed: number): boolean
 	return speed >= Limbs.HARD_LANDING_SPEED and drop >= Limbs.HARD_LANDING_DROP
 end
 
--- The body part a hard landing hurts: the unbroken leg that is already worse off, so a second landing breaks the sprain.
+-- The body part a hard landing or a falling rock hurts: the unbroken leg that is already worse off, so a second one
+-- breaks the sprain.
 function Limbs.landingLeg(left: number, right: number): string
 	return if left > 0 and (left <= right or right <= 0) then "Left Leg" else "Right Leg"
 end

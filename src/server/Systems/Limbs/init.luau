@@ -98,13 +98,15 @@ function System.hit(player: Player, damage: number, source: string, from: Vector
 	set(player, body, limb, health, status, source)
 end
 
-local function landed(player: Player)
+-- Something from right above or below (a hard landing, a falling rock): neither side is nearer, so the leg that is
+-- already worse off takes it.
+function System.hurtLeg(player: Player, source: "Fall" | "Rockfall")
 	local character, _, root = living(player)
 	if character and root then
 		local limbs = bodyOf(player, character).limbs
 		local left: Limbs.Limb, right: Limbs.Limb = "LeftLeg", "RightLeg"
 		local leg = Limbs.landingLeg(limbs[left].health, limbs[right].health)
-		System.hit(player, 0, "Fall", root.Position, leg)
+		System.hit(player, 0, source, root.Position, leg)
 	end
 end
 
@@ -274,7 +276,9 @@ function System.start()
 	end
 	HelpPrompt.start(help)
 	Apothecary.start()
-	Falls.start(landed)
+	Falls.start(function(player)
+		System.hurtLeg(player, "Fall")
+	end)
 	Net.on("Limbs.Treat", {
 		perSecond = 4,
 		check = function(_, limb)

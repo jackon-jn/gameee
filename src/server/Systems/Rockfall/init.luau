@@ -29,7 +29,7 @@ local function land(spot: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root = aliveRoot(player)
 		if root and Rockfall.hits(spot, root.Position) then
-			Limbs.hit(player, 0, "Rockfall", spot)
+			Limbs.hurtLeg(player, "Rockfall")
 		end
 	end
 end

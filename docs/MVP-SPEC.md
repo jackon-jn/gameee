@@ -1268,7 +1268,7 @@ Mining the deepest ore shakes the roof. Numbers and rules: `src/shared/Rockfall.
 
 - The blow that brings a **starglass** vein (`OreRock`, `Kind` "Starglass") down to half its health loosens one rock over the player nearest to the vein, within 24 studs. One rock for each time the vein is mined; a blow too weak to hurt the vein loosens none.
 - **Warning, 2 s**: a rumble at the spot, dust from the roof and the golem's orange ring on the ground, full when the rock lands. The last blows on the vein take about as long, so staying to finish it is a gamble. A player with two broken legs can still get out (`Limbs.spec`).
-- Whoever is within 5 studs of the spot when it lands hurts a leg: the first rock sprains a whole leg, the next breaks a sprained one, gear takes its share. It never takes HP and never breaks a whole leg in one hit.
+- Whoever is within 5 studs of the spot when it lands hurts the leg that is already worse off, as a hard landing does: the first rock sprains a whole leg, the next breaks that sprained one, gear takes its share. It never takes HP and never breaks a whole leg in one hit.
 - No roof within 120 studs overhead, or no ground under the player: no rock. A vein in the open is safe.
 - The rock is looks only: it does not collide and is gone on landing. Reduced Motion drops the camera shake.
 - Not built: unstable ledges.
