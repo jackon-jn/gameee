@@ -517,16 +517,37 @@ local function build(): ScreenGui
 			render(current)
 		end
 	end)
-	-- B closes the window when the selection is inside it
-	UserInputService.InputBegan:Connect(function(input)
-		local selected = GuiService.SelectedObject
-		if gui.Enabled and input.KeyCode == Enum.KeyCode.ButtonB and selected and selected:IsDescendantOf(gui) then
-			close()
+	-- While the window is open B closes it, and the D-pad only moves in it: in the world its keys also splint a limb,
+	-- drop a beacon and use an item.
+	local keys = Instance.new("InputContext")
+	keys.Name = "SettingsKeys"
+	keys.Priority = 2000
+	keys.Sink = true
+	keys.Enabled = false
+	local function action(name: string, codes: { Enum.KeyCode }): InputAction
+		local made = Instance.new("InputAction")
+		made.Name = name
+		made.Type = Enum.InputActionType.Bool
+		for _, code in codes do
+			local binding = Instance.new("InputBinding")
+			binding.KeyCode = code
+			binding.Parent = made
 		end
-	end)
+		made.Parent = keys
+		return made
+	end
+	action("CloseSettings", { Enum.KeyCode.ButtonB }).Pressed:Connect(close)
+	action("MoveInSettings", {
+		Enum.KeyCode.DPadLeft,
+		Enum.KeyCode.DPadRight,
+		Enum.KeyCode.DPadUp,
+		Enum.KeyCode.DPadDown,
+	})
+	keys.Parent = ReplicatedStorage
 
 	local before: GuiObject? = nil -- what a gamepad had selected when the window opened
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		keys.Enabled = gui.Enabled
 		local selected = GuiService.SelectedObject
 		if not gui.Enabled then
 			if before and before:IsDescendantOf(game) and (not selected or selected:IsDescendantOf(gui)) then

@@ -203,8 +203,8 @@ Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolum
 `AmbienceVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
 volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
-gamepad, left and right on the d-pad move the selected slider by 5% of its range, and closing the window gives the focus
-back to what was selected before.
+gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
+keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
 
 ## Shared moments (2026-12-13)
 
