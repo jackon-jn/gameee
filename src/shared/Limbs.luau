@@ -70,6 +70,7 @@ Limbs.SOURCES = {
 	Bite = { group = "Leg", label = "A wolf's bite" },
 	Blade = { group = "Arm", label = "A knight's blade" },
 	Fall = { group = "Leg", damage = Limbs.HEALTH / 2, label = "A hard landing" }, -- the first sprains, the second breaks
+	Rockfall = { group = "Leg", damage = Limbs.HEALTH / 2, label = "A falling rock" },
 } :: { [string]: { group: "Arm" | "Leg", damage: number?, label: string } }
 
 -- What a broken right arm does to the damage of the weapon in it.
