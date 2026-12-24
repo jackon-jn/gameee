@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for InventoryConfig (`lune run test`): every item kind has a tab, sorting and stat previews hold, and
 -- the camera shift puts the character where asked.
+local BodyGear = require(script.Parent.BodyGear)
 local InventoryConfig = require(script.Parent.InventoryConfig)
 local Items = require(script.Parent.Items)
 local Limbs = require(script.Parent.Limbs)
@@ -65,7 +66,10 @@ return function()
 	for _, slot in InventoryConfig.SLOTS do
 		open[slot.id] = slot.open or nil :: any
 	end
-	assert(open.MainHand and not open.Head, "the main hand works, the head waits for armour")
+	assert(open.MainHand and not open.OffHand, "the main hand works, the off hand waits for shields")
+	for _, slot in BodyGear.SLOTS do
+		assert(open[slot], `{slot} works`)
+	end
 	for _, limb in Limbs.ORDER do
 		assert(open[limb], `{limb} has a slot`)
 	end

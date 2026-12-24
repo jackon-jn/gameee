@@ -418,12 +418,14 @@ local function watchCharacter(player: Player, character: Model)
 	if not humanoid or not humanoid:IsA("Humanoid") or sessions[player] ~= session or player.Character ~= character then
 		return
 	end
-	local last = humanoid.Health
-	session.damageConn = humanoid.HealthChanged:Connect(function(health)
-		if health < last then
+	-- The share, not the number: taking off a helm lowers health and its maximum together, and is no damage.
+	local last = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+	session.damageConn = humanoid.HealthChanged:Connect(function()
+		local share = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+		if share < last - 1e-4 then
 			session.lastDamageAt = workspace:GetServerTimeNow()
 		end
-		last = health
+		last = share
 	end)
 	humanoid.Died:Once(function()
 		local root = character:FindFirstChild("HumanoidRootPart")
