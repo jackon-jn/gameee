@@ -67,6 +67,19 @@ function C.siteFor(cycle: number, sites: { string }): string
 	return sites[cycle % #sites + 1]
 end
 
+-- The one-time chest at each wild site without a beacon (server SeaTreasure): CHEST_GOLD by the site's tier, plus
+-- one LOOT roll, once per player.
+C.CHEST_GOLD = 80
+
+function C.chestGold(tier: number): number
+	return math.round(C.CHEST_GOLD * (C.TIER_GOLD[tier] or 1))
+end
+
+-- The ChestId of a wild site's chest.
+function C.chestId(siteId: string): string
+	return siteId .. "Chest"
+end
+
 -- The gold for a contributor whose contribution is `share` (0 to 1) of the top contributor's, at a site of `tier`.
 function C.reward(share: number, tier: number): number
 	local s = math.clamp(share, 0, 1)
