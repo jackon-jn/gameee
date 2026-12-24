@@ -658,9 +658,9 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Memory: only the last few looks stay loaded (`KEPT`). If the client cannot make editable meshes, `WeaponFx.ready` is false and the plain trails show. A published game needs "Allow Mesh / Image APIs" in Experience Settings, Security.
 - The one weapon so far is the soul sword: [anims/soulsword.md](anims/soulsword.md). There are no skill buttons on it. The server (`Combat.Powers`) counts the hits that land in the Tool attribute `Charge`, makes the blow after five souls the drain and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Souls`).
 - Block: hold the right mouse button or L2 ([anims/block.md](anims/block.md)); a block raised just before the blow is a parry. The server decides and tells clients through the character attributes `Blocking` and `Guard`.
-- Models: `src/client/WeaponModels/<id>.luau` holds packed triangles made by `art/soulsword/export.py` and is built into meshes on the client, so nothing is uploaded. Without the mesh API the weapon has no model.
+- Models: `src/client/WeaponModels/init.luau` lists the uploaded mesh pieces of each weapon, and `<id>.model.json` beside it stores their skins. Source: `art/soulsword/make.sh`.
 - Sounds (client `Combat/Voice`): the `soul_*` roles in `FireballFx/Kit`.
-- Character attributes set by the server: `BackWeapon` (id of the weapon worn on the back while its Tool is in the Backpack, drawn by `Combat/Back`). `Stunned` on an enemy stops it for about 0.5 s during the drain; `Ecosystem` obeys it.
+- Character attributes set by the server: `BackWeapon` (id of the weapon worn on the back while its Tool is in the Backpack, drawn by `Combat/Back`). `Stunned` on an enemy stops it from the stab of the drain until just after the last cut, about 2 s at attack speed 1; `Ecosystem` obeys it.
 - `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button opens a page of the drawn weapons; a tap on one fires `WeaponLab.Pick` (style id, "" puts it away) and the server hands over the Tool. Remove both halves and the remote before release.
 
 ## Overall fix (2026-12-17): respawn, omen, invites

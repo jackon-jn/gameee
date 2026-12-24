@@ -1,8 +1,10 @@
 # Soul Sword (R6, one-handed, tier 10)
 
-The first weapon of the new set, remade on 2026-12-25. A curved dark blue steel blade with five openings rimmed in pale teal, a silver guard with teal gems, a wrapped grip and a ringed pommel. Lost souls gather and become the sword, and each enemy it cuts fills one opening.
+The first weapon of the new set, remade on 2026-12-25 after a picture the user chose. A long spectral blade in teal green, big thorned wings at the guard, small ones at the pommel, and black tendrils wound round the blade. Who holds it wears a broken crown in the same paint and a shroud of soul smoke.
 
-Motion: real sword animations from two CC0 libraries (`docs/CREDITS.md`), chosen in `scripts/sword_clips.json` and converted to R6 by `scripts/retarget.py` into `Shared.SwordClips`. The script also keeps feet and blade above the floor and the blade out of the body. Draw and put away are our own poses: `scripts/style_design.luau`, solved by `lune run scripts/style_solve` into `Shared.StyleClips`; run `lune run scripts/guard_bake` after a change. Timings: `StyleMoves`. Numbers: `WeaponStyles`, `WeaponPowers`, `WeaponBlocks`. Look: `Combat/Look.luau`, `WeaponFx/Souls.luau`. Sound: `Combat/Voice.luau`. Model: `art/soulsword/make.sh`, then `art/soulsword/export.py`.
+**Before a public release:** the sword and the crown follow a design that belongs to Riot Games (Viego, League of Legends). The user allowed the copy for now and will change the design later. Several sounds have no stated licence either (`docs/CREDITS.md`).
+
+Motion: real sword animations from two CC0 libraries (`docs/CREDITS.md`), chosen in `scripts/sword_clips.json` and converted to R6 by `scripts/retarget.py` into `Shared.SwordClips`. The script also keeps feet and blade above the floor and the blade out of the body. Draw and put away are our own poses: `scripts/style_design.luau`, solved by `lune run scripts/style_solve` into `Shared.StyleClips`; run `lune run scripts/guard_bake` after a change. Timings: `StyleMoves`. Numbers: `WeaponStyles`, `WeaponPowers`, `WeaponBlocks`. Look: `Combat/Look.luau`, `WeaponFx/Souls.luau`, `WeaponFx/SoulKit.luau`. Sound: `Combat/Voice.luau`. Model: `art/soulsword/make.sh` builds and paints the sword and the crown in Blender; the pieces are uploaded and listed in `WeaponModels/init.luau`, and their skins are stored in the `.model.json` files beside it. Roblox turns an imported `.glb` half round, so read the middle of each piece from the uploaded model, not from Blender.
 
 ## Fighter
 A skilled duelist: quick flowing cuts with footwork, the free hand for balance, then one big heavy blow, and the drain that ends it. The hips and chest lead, the hand follows, the blade comes last.
@@ -13,39 +15,47 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
 
 | Click | Move | Source | Blade cuts | Next blow from |
 |---|---|---|---|---|
-| 1 | `swordRise`: rising cut, step 4 studs | Quaternius `Sword_Heavy_Combo` | 0.26 to 0.39 s | 0.50 s |
-| 2 | `swordTurn`: turning cut, step 4 studs | Quaternius `Sword_Heavy_Combo` | 0.29 to 0.42 s | 0.58 s |
+| 1 | `swordRise`: rising cut, step 4 studs | Quaternius `Sword_Heavy_Combo` | 0.26 to 0.35 s | 0.50 s |
+| 2 | `swordTurn`: turning cut, step 4 studs | Quaternius `Sword_Heavy_Combo` | 0.32 to 0.42 s | 0.58 s |
 | 3 | `swordLeap`: leaping cut from above, step 4 studs | Mesh2Motion `jump-attack` | 0.42 to 0.55 s | 0.66 s |
-| 4 | `swordSlide`: slide in 9 studs, then cut | Quaternius `Slide_Start`, `Sword_Heavy_Combo` | 0.47 to 0.61 s | 0.78 s |
+| 4 | `swordSlide`: slide in 9 studs, then cut | Quaternius `Slide_Start`, `Sword_Heavy_Combo` | 0.45 to 0.55 s | 0.78 s |
 | 5 | `swordFlip`: flip and heavy chop, no ground slam effect (user, 2026-12-25) | Mesh2Motion `sword-attack-air-vertical` | 0.58 to 0.69 s | 0.94 s |
-| 6 | `swordDrain`: stab, rip out, heavy cut | Mesh2Motion `spear-thrust`, Quaternius `Sword_Heavy_Combo` | 0.12 to 0.29 s, then 1.35 to 1.47 s | 1.60 s |
+| 6 | `swordDrain`: stab, hold while the soul is drunk, rip out, heavy cut | Mesh2Motion `spear-thrust`, Quaternius `Sword_Heavy_Combo` | 0.12 to 0.29 s, then 2.22 to 2.34 s | 2.47 s |
 
+- Each cut has a slow wind-up, then runs at nearly twice the source speed, then slows down: that contrast gives the weight.
 - Attack speed is a player stat: character attribute `AttackSpeed`, set by the server, 0.5 to 2.5, normally 1. It scales motion, damage windows and gaps on both sides. Fists do not use it yet.
 - Going from one motion to the next, the torso, the arms and the blade each follow one motion only. What is left of the old pose fades out in 0.16 to 0.25 s, and the blade goes round the body, never down through the floor (`follow` in `Systems/Combat`, floor rule `WeaponGuard.lift`).
 - The player can walk and run at full speed while attacking. Walking legs return only after the gap of the blow.
 
 ## Souls
-- Each blow that hits an enemy pulls a soul out of them into the gap of the blade (Tool attribute `Charge`, 0 to 5). A miss fills nothing.
+- Each blow that hits an enemy pulls a soul out of them into the blade (Tool attribute `Charge`, 0 to 5). A miss fills nothing.
+- A soul is smoke: a pale shroud round a dark heart with three thin tails (`SoulKit.wisp`). Never a solid model (user, 2026-12-25: too solid and realistic).
 - With five souls the next click is always the drain (`WeaponStyles`, `WeaponFx/Souls`):
   1. The full blade stabs the enemy and heals the player for half of that damage. If the stab misses, the blade stays full.
-  2. The stab blasts a see-through glowing 3D copy of the enemy, with its face, out behind it. It hangs there above the enemy's head, so the player in front sees it. The enemy is stunned for about 0.5 s (attribute `Stunned`, server).
-  3. The sword rips out at 0.9 s and pulls the soul back: it slams into the enemy's body and does damage again.
-  4. A heavy cut at the normal size of the sword ends it, with 1.6 times more damage. Then the blade is empty again. The sword never grows or lights up as a whole (user, 2026-12-23: tacky).
+  2. The stab throws the soul out behind the enemy, where it hangs above its head so that the player in front sees it. Tendrils out of the ground hold the body, smoke is torn out of its face, it darkens, and the strands to the blade beat faster and faster.
+  3. The enemy can do nothing from the stab until just after the last cut, about 2 s (attribute `Stunned`; the server works the time out from the stroke times plus `HOLD_MARGIN`).
+  4. The sword rips out at 1.77 s and pulls the soul back: it slams into the enemy's body and does damage again.
+  5. A heavy cut ends it, with 1.6 times more damage. Then the blade is empty again. The sword never grows or lights up as a whole (user, 2026-12-23: tacky).
+- The size of the drain follows the height of the body, or it is hidden at the feet of a giant.
 - At most three soul copies exist at once. Creatures drawn by the client are found through the `ClientBody` link that `Systems/Ecosystem` sets. They have only a hidden `Root` part without collision and no `HumanoidRootPart`: test every weapon on one of them, not only on a dummy.
 - Passives: Soul Drinker (heals 8% of the damage), Torn Soul (25% more damage over 3 s), Last Breath (+50% on enemies under 30% health).
 
 ## Draw and put away
-- First draw, 1.5 s (`summon`): the open hand is held out, souls (Blender model, `art/soulsword/soul.py`) rush around the player and into the hand, and the sword forms from handle to tip. Then it sweeps down to the side. Nothing comes out of the player's own body.
+- First draw, 1.5 s (`summon`): the open hand is held out, souls of smoke rush around the player and into the hand, and the sword forms from handle to tip. Then it sweeps down to the side. Nothing comes out of the player's own body.
 - Later draws, 0.34 s (`draw`): the sword comes off the back. An attack cuts it short.
 - Put away, 0.62 s (`away`): the sword turns flat and lies diagonal on the back, and it stays visible there. The aura and the souls go out, and the blade stays dim (`Combat/Back`, character attribute `BackWeapon` set by the server).
 
-## Sound
-Hard and dark: dry blows, torn breath, a low thump under heavy blows. No bells, no shimmer, no ringing steel (user, 2026-12-23: the old ones sounded like a fairy). Real recordings from Roblox's licensed library (Pro Sound Effects), played by id, so nothing had to be uploaded. Ids, pitch and cut points: the `soul_*` roles in `FireballFx/Kit.luau`.
+## Worn while it is held
+- Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, with the smoke, glints and sparks of the blade. No tendrils on the player (user, 2026-12-25).
+- Shroud: soul smoke round the body. Crown, shroud and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
 
-- A light blow is two layers: the blade going in, and the body. A heavy blow adds weight. The last cut is the loudest and has a breath of souls behind it.
+## Sound
+Anime sword, not a real one (user, 2026-12-25: realistic recordings were "terrible"; 2026-12-23: bright ones sounded like a fairy). Deep, short swings with a burst of energy, no steel. Public sounds on Roblox, played by id. Ids, pitch and cut points: the `soul_*` roles in `FireballFx/Kit.luau`.
+
+- Measured from anime swings: 70 to 90 % of the energy below 200 Hz, and 12 dB down after 0.16 to 0.23 s. The sounds were chosen for that.
+- A light swing is a short dark slash. A heavy one swells for 0.28 s and is let go, with the souls behind it. A hit is a burst of energy and a low punch; a heavy blow adds weight.
 - A swing is loudest in the middle of its stroke (`PEAK` in `Voice`).
-- Measured in the mix of a whole combo: true peak -1.1 dBFS. Measure again after any change: layers that are fine alone clipped together.
-- `art/soulsword/sounds.py` renders 15 other sounds from CC0 recordings. The game does not use them.
+- Measured in the game: peak 0.71 of full scale, combo -18 to -24 dB, drain -15 to -21 dB, rip and slam -14 to -16 dB. Measure again after any change: layers that are fine alone clipped together.
 
 ## Holding and block
 - Standing and running: low at the right side, trailing the body in a run.
@@ -57,6 +67,6 @@ Hard and dark: dry blows, torn breath, a low thump under heavy blows. No bells, 
 - The blade does not cover the view in first person, and there too it stays above the floor (`FirstPerson`).
 
 ## Open
-- The colours are baked into the points of the mesh. A sharper version with textures would need an upload.
-- Not tested: phone, gamepad, other players' view, ten enemies at once, sound by ear.
+- Swap the design and the unlicensed sounds before a public release.
+- Not tested: phone, gamepad, other players' view, ten enemies at once, the uploaded pieces in the live place, sound by ear.
 - From behind the player the guard is mostly hidden by the body. In first person the first cut is a thin line at head height.

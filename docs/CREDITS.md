@@ -91,19 +91,6 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
 
-## Soul sword sounds (CC0 1.0)
-
-Raw material for `art/soulsword/sounds.py`. The game does not play these at the moment; it uses the library sounds listed under "soul sword" at the end. The packs themselves are not in this repo. Rendered with Pedalboard (Spotify, GPLv3), a tool that is not part of the game.
-
-| What we use it for | Source | Author | URL |
-|---|---|---|---|
-| Sword swings | Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack |
-| Blows and the stab | 37 hits/punches | Independent.nu (submitted by qubodup) | https://opengameart.org/content/37-hitspunches |
-| Howls, screams and strain of the souls | 80 CC0 creature SFX | rubberduck | https://opengameart.org/content/80-cc0-creature-sfx |
-| Stone knock | 80 CC0 RPG SFX | rubberduck | https://opengameart.org/content/80-cc0-rpg-sfx |
-| Bone and wood cracks, slams | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx |
-| Breath of the souls | Ghost breath | qubodup | https://opengameart.org/content/ghost-breath |
-
 ## Free Roblox pack, no licence text stated
 
 | What we use | Source | Author | URL |
@@ -131,17 +118,21 @@ Used by asset id, not copied into this repo. The ids are in `src/client/Fireball
 
 ## Sounds from the Roblox Creator Store (soul sword)
 
-Recordings by Pro Sound Effects in Roblox's licensed library, used by asset id, not copied into this repo.
+Sounds that other users uploaded to Roblox and made public, used by asset id, not copied into this repo. **Their pages state no licence, and some are named after anime or other games, so they may be ripped. Settle or replace them before a public release.**
 
 | Sounds | Asset ids |
 |---|---|
-| Blade edge (`soul_swing`) | 9126013382, 9126013811, 9126013644, 9119750131 |
-| Air of a heavy cut (`soul_swing_heavy`) | 9126229280, 9120716440, 9120716870 |
-| Blade goes in (`soul_hit`) | 9119746598, 9119746592, 9119746759 |
-| Body hit (`soul_body`) | 9113568338, 9113568795, 9113568908 |
-| Weight under a heavy blow (`soul_thump`) | 9113225985, 9113225979, 9113225986 |
-| Soul blasted out (`soul_boom`) | 9125401226, 9125403433 |
-| Breath of a soul (`soul_breath`) | 9125990895, 9125989848, 9125989548 |
-| Soul pulled back in (`soul_rip`) | 9120735678 |
-| First draw (`soul_summon`) | 9125991243, 9125989848 |
-| Block and parry (`soul_block`) | 9119072660, 9113225188 |
+| Light swing (`soul_swing`) | 133436290358534, 138014509774522, 138556725992332 |
+| Heavy swing (`soul_swing_heavy`) | 78598828697350, 121823203989463, 81594066943119 |
+| Souls behind a cut (`soul_wail`) | 85693109073392, 131328133975275, 136511326176842 |
+| Blade goes in (`soul_hit`), block (`soul_block`) | 645750958, 645747150, 92188315735827 |
+| Body hit (`soul_body`) | 122807854096852, 130317448284348 |
+| Weight (`soul_thump`, `soul_boom`) | 304448425, 506251159 |
+| Soul slammed back (`soul_slam`) | 135248511195539 |
+| Soul torn out (`soul_breath`) | 114989963690677, 106851677311535 |
+| Drain and rip (`soul_rip`) | 75004553935201 |
+| First draw (`soul_summon`) | 84776922377730 |
+
+## Design
+
+The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
