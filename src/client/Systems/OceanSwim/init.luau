@@ -29,6 +29,8 @@ local SPLASH_FROM = 25 -- studs a second into or out of the water
 local HARD_FALL = 60 -- from here Playground makes the local player's splash
 local FORCE_G = 20 -- the strongest push, in multiples of the swimmer's weight: the swimming humanoid pulls against it
 local LEAP_SECONDS = 0.3 -- the longest a leap is carried up through the last of the water
+-- CharacterAnims, where the place has it, already moves every swimmer; the two would fight over the same joints.
+local HAS_SWIM_POSE = script.Parent:FindFirstChild("CharacterAnims") ~= nil
 
 local player = Players.LocalPlayer
 
@@ -149,7 +151,7 @@ local function dash()
 	local look = camera.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 0.1 then
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
+		root.CFrame = CFrame.lookAt(root.Position, root.Position - Vector3.yAxis, flat) -- lying, head first
 	end
 	push(humanoid, root, look, SwimConfig.SPIN_SPEED, SwimConfig.SPIN_SPEED, SwimConfig.SPIN_TIME)
 	spin(player)
@@ -285,7 +287,7 @@ local function refresh(who: Player)
 			here,
 			if helmOf(humanoid.SeatPart)
 				then "BoatSit"
-				elseif not swims then nil
+				elseif not swims or HAS_SWIM_POSE then nil
 				elseif velocity.Magnitude > MOVING then "SwimStroke"
 				else "SwimIdle"
 		)

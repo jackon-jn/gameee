@@ -16,7 +16,8 @@ local Reputation = require(script.Parent.Reputation)
 
 local FEET = Vector3.new(0, 3, 0) -- from an R6 root down to the feet
 local LANE = 2 -- studs beside the corner each person keeps to, so two on one path do not overlap
-local TALK_TIME = 8 -- seconds a townsperson stands and faces whoever spoke to them
+local TALK_TIME = 8 -- seconds a townsperson at least stands and faces whoever spoke to them
+local TALK_MAX = 60 -- seconds they stay at most while that player is still close
 local ACTIONS = { Follow = true, Carry = true, Stay = true }
 
 type Townsperson = {
@@ -26,6 +27,8 @@ type Townsperson = {
 	came: string?, -- the corner before that
 	heading: string?, -- the corner they are walking to
 	nextAt: number, -- when they arrive, or walk on
+	talker: Player?, -- who spoke to them last, until they walk on
+	talkEnds: number,
 	fleeUntil: number,
 	threat: Player?,
 	threatAt: Vector3,
@@ -88,10 +91,18 @@ local function taken(node: string): boolean
 	return false
 end
 
+-- Whoever spoke to them is still beside them. Walking off would close the dialogue box in the middle of a line, and
+-- the click meant for its button would land in the world as a blow.
+local function inTalk(t: Townsperson, now: number): boolean
+	local w: Body.Walker? = if t.talker then walkers[t.talker] else nil
+	return w ~= nil and now < t.talkEnds and (Body.at(t.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
+end
+
 local function stroll(t: Townsperson, now: number)
-	if now < t.nextAt then
+	if now < t.nextAt or inTalk(t, now) then
 		return
 	end
+	t.talker = nil
 	if t.heading and t.body.speed > 0 then
 		arrive(t)
 		Body.stand(t.body, "Idle", now)
@@ -215,6 +226,8 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 		came = nil,
 		heading = nil,
 		nextAt = now + rng:NextNumber(0, Config.PAUSE.max),
+		talker = nil,
+		talkEnds = 0,
 		fleeUntil = 0,
 		threat = nil,
 		threatAt = at,
@@ -226,6 +239,7 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 			local hitAt = workspace:GetServerTimeNow()
 			t.threat, t.threatAt = player, from - FEET
 			t.fleeUntil = hitAt + Config.FLEE_TIME
+			t.talker = nil
 			t.body.prompt.Enabled = false
 			flee(t, hitAt)
 		end
@@ -237,6 +251,7 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 		if w and talkAt >= t.fleeUntil and (here - w.feet).Magnitude <= Config.SERVER_RANGE then
 			Body.stand(t.body, "Talk", talkAt, Body.yawTo(here, w.feet))
 			t.nextAt = talkAt + TALK_TIME
+			t.talker, t.talkEnds = player, talkAt + TALK_MAX
 		end
 	end)
 	t.body.model.Parent = folder

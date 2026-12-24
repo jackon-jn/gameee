@@ -31,7 +31,7 @@ local HIP = CFrame.new(0.6, -1.15, 0.78) -- back of the belt, clear of the hands
 
 type Rig = {
 	parts: { Instance },
-	weld: Weld,
+	hip: Motor6D,
 	flame: BasePart,
 	lamp: Attachment,
 	beam: SpotLight,
@@ -65,13 +65,15 @@ local function piece(name: string, size: Vector3, color: Color3, material: Enum.
 	return part
 end
 
-local function join(a: BasePart, b: BasePart, offset: CFrame): Weld
-	local weld = Instance.new("Weld")
-	weld.Part0 = a
-	weld.Part1 = b
-	weld.C0 = offset
-	weld.Parent = b
-	return weld
+-- A Motor6D, not a Weld: a new C0 on a Weld rebuilds the whole character, and one every frame (the sway) takes a
+-- swimmer's lift away, so the head stays under water and the breath runs out.
+local function join(a: BasePart, b: BasePart, offset: CFrame): Motor6D
+	local joint = Instance.new("Motor6D")
+	joint.Part0 = a
+	joint.Part1 = b
+	joint.C0 = offset
+	joint.Parent = b
+	return joint
 end
 
 local function build(owner: Player, root: BasePart): Rig
@@ -79,7 +81,7 @@ local function build(owner: Player, root: BasePart): Rig
 	local lamp = piece("LanternBase", Vector3.new(0.46, 0.1, 0.46), iron, Enum.Material.Metal)
 	local flame = piece("LanternFlame", Vector3.new(0.3, 0.42, 0.3), WARM, Enum.Material.Neon)
 	local cap = piece("LanternCap", Vector3.new(0.4, 0.12, 0.4), iron, Enum.Material.Metal)
-	local weld = join(root, lamp, HIP)
+	local hip = join(root, lamp, HIP)
 	join(lamp, flame, CFrame.new(0, 0.26, 0))
 	join(lamp, cap, CFrame.new(0, 0.53, 0))
 
@@ -110,7 +112,7 @@ local function build(owner: Player, root: BasePart): Rig
 	end
 	return {
 		parts = parts,
-		weld = weld,
+		hip = hip,
 		flame = flame,
 		lamp = front,
 		beam = beam,
@@ -198,7 +200,7 @@ local function step(dt: number)
 			end
 			if not still then
 				local pace = math.min(1, rig.root.AssemblyLinearVelocity.Magnitude / 16)
-				rig.weld.C0 = HIP * CFrame.Angles(math.sin(now * 7) * SWAY * pace, 0, math.sin(now * 3.5) * SWAY * pace)
+				rig.hip.C0 = HIP * CFrame.Angles(math.sin(now * 7) * SWAY * pace, 0, math.sin(now * 3.5) * SWAY * pace)
 			end
 		else
 			drop(owner)
