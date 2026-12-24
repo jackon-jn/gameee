@@ -1,6 +1,7 @@
 --!strict
 -- What a line shows: the cast meter and rating, the "!" and splash at the bite, and the reel track. It only draws; the rules
 -- are in Shared.FishingSim. safeArea keeps fishing screens clear of the hotbar and the touch skill buttons.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
