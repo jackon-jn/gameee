@@ -47,6 +47,7 @@ local rigs: { [Player]: Rig } = {}
 local ticking: RBXScriptConnection? = nil
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Exclude
+aimParams.IgnoreWater = true
 
 local Lantern = {}
 
