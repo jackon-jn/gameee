@@ -14,30 +14,29 @@ local BODY: { [string]: { stance: string, moves: { [string]: any } } } = {
 	Sword = {
 		stance = "swordIdle",
 		moves = {
-			cutA = { body = "swordCutA", trail = { 0.2, 0.32 }, hit = 0.24, gap = 0.44, step = 3, power = 1 },
-			cutB = { body = "swordCutB", trail = { 0.2, 0.34 }, hit = 0.25, gap = 0.48, step = 3, power = 1 },
-			over = { body = "swordOver", trail = { 0.46, 0.62 }, hit = 0.53, gap = 0.72, step = 3, power = 1.1 },
-			dash = { body = "swordDash", trail = { 0.25, 0.38 }, hit = 0.32, gap = 0.58, step = 8, power = 1.1 },
-			slam = {
-				body = "swordSlam",
-				trail = { 0.6, 0.74 },
-				hit = 0.68,
+			rise = { body = "swordRise", trail = { 0.26, 0.39 }, hit = 0.34, gap = 0.5, step = 4, power = 1 },
+			turn = { body = "swordTurn", trail = { 0.29, 0.42 }, hit = 0.345, gap = 0.58, step = 4, power = 1 },
+			leap = { body = "swordLeap", trail = { 0.42, 0.55 }, hit = 0.49, gap = 0.66, step = 4, power = 1.1 },
+			slide = { body = "swordSlide", trail = { 0.47, 0.61 }, hit = 0.52, gap = 0.78, step = 9, power = 1.1 },
+			flip = {
+				body = "swordFlip",
+				trail = { 0.58, 0.69 },
+				hit = 0.64,
 				gap = 0.94,
 				step = 5,
 				power = 1.77,
-				shape = "round",
 				slam = true,
 			},
 			-- the stab that throws the soul out of the body, the blade torn free, which pulls it back in, then the cut
 			-- with the full blade
 			drain = {
 				body = "swordDrain",
-				trail = { 0.14, 0.28 },
+				trail = { 0.12, 0.29 },
 				hit = 0.26,
 				rip = 0.9,
-				more = { { 1.27, 1.38, 1.32 } },
+				more = { { 1.35, 1.47, 1.42 } },
 				gap = 1.6,
-				done = 1.7,
+				done = 1.75,
 				step = 4,
 				power = 1.2,
 				shape = "thrust",

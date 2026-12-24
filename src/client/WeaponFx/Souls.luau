@@ -380,7 +380,7 @@ end
 
 -- Shares of the time from the stab to the cut (Shared.StyleMoves, `drain`): the blade starts to come out, and the soul is
 -- back in its body, which is when the second blow lands.
-Souls.RIP, Souls.HOME = 0.5, 0.604
+Souls.RIP, Souls.HOME = 0.43, 0.552
 local MOST = 3 -- souls thrown out at once
 local drained = 0
 

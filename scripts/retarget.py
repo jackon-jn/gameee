@@ -3,9 +3,10 @@
     PY=/Applications/Blender.app/Contents/Resources/*/python/bin/python3.*   (any Python with numpy)
     $PY -I scripts/retarget.py <clips.json> <folder of the packs> <out.luau>
 
-clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "aim"?, "hilt"?,
+clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "aim"?, "hop"?, "hilt"?,
 "then"?}. then: more parts that go on where this one ends, each with its own file, from, to, speed and aim; "blend" is
-the seconds it lies over the end of the part before. travel: the clip runs through the world; its path is taken out of
+the seconds it lies over the end of the part before. hop: [from, to, studs], seconds of the part as it plays: carries
+the body up and down again in a leap, for a flip that would turn over on the floor. travel: the clip runs through the world; its path is taken out of
 the Root and printed. aim: how far (0 to 1) the blade is turned to point straight ahead, for a stab. R6 has no elbows or knees, so an arm points
 from the shoulder to the source hand, a leg from the hip to the source ankle, both slide a little along themselves
 where the source bends them, and the blade follows the source fist. Output format: src/shared/MoveClips.luau, plus a
@@ -454,6 +455,12 @@ def build(c, packs):
         long = (b - a) / speed
         more = np.linspace(0, long, max(round(long * FPS), 1) + 1) if out is None else np.arange(int(long * FPS) + 1) / FPS
         poses, ends = retarget(g, tracks, a + more * speed, part.get("travel", False), part.get("aim", 0))
+        if "hop" in part:
+            start, end, high = part["hop"]
+            f = np.clip((more - start) / (end - start), 0, 1)
+            up = np.stack([f * 0, 4 * high * f * (1 - f), f * 0], 1)
+            poses["Root"] = [(r, p + u) for (r, p), u in zip(poses["Root"], up)]
+            ends = ends + up
         if out is None:
             out, tips, times = poses, ends, more
         else:

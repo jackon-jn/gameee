@@ -1,14 +1,15 @@
 [
 {"name": "swordIdle", "file": "m2m/idle-sword.glb", "loop": true},
-{"name": "swordCutA", "file": "m2m/sword-regular-a.glb", "to": 0.4, "then": [{"file": "m2m/sword-regular-a-rec.glb"}]},
-{"name": "swordCutB", "file": "m2m/sword-regular-b.glb", "to": 0.5, "then": [{"file": "m2m/sword-regular-b-rec.glb"}]},
-{"name": "swordOver", "file": "m2m/sword-attack.glb"},
-{"name": "swordDash", "file": "m2m/sword-dash-rm.glb", "travel": true},
-{"name": "swordSlam", "file": "m2m/sword-regular-c.glb"},
-{"name": "swordDrain", "file": "m2m-drain/spear-thrust.glb", "from": 0.08, "to": 0.43, "speed": 1.25, "aim": 0.85, "then": [
-	{"file": "m2m-drain/spear-thrust.glb", "from": 0.43, "to": 0.6, "speed": 0.22, "aim": 1},
-	{"file": "m2m/sword-regular-a.glb", "from": 0.08, "to": 0.2, "speed": 0.3, "blend": 0.2},
-	{"file": "m2m/sword-regular-a.glb", "from": 0.2, "to": 0.4},
-	{"file": "m2m/sword-regular-a-rec.glb"}]},
-{"name": "swordFlip", "file": "m2m/sword-attack-air-vertical.glb", "to": 2.0, "hilt": false}
+{"name": "swordRise", "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.1, "to": 0.8, "speed": 1.1},
+{"name": "swordTurn", "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.72, "to": 1.55, "speed": 1.15},
+{"name": "swordLeap", "file": "m2m/jump-attack.glb", "from": 0.55, "to": 0.92, "then": [
+	{"file": "m2m/jump-attack.glb", "from": 0.92, "to": 1.3, "speed": 1.9},
+	{"file": "m2m/jump-attack.glb", "from": 1.3, "to": 1.7, "speed": 1.3}]},
+{"name": "swordSlide", "file": "ual2.glb", "clip": "Slide_Start", "from": 0.08, "to": 0.62, "speed": 1.5, "then": [
+	{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 1.52, "to": 2.2, "blend": 0.14}]},
+{"name": "swordFlip", "file": "m2m/sword-attack-air-vertical.glb", "to": 1.75, "speed": 1.5, "hop": [0.08, 0.62, 2.2]},
+{"name": "swordDrain", "file": "m2m/spear-thrust.glb", "from": 0.1, "to": 0.45, "speed": 1.25, "aim": 0.9, "then": [
+	{"file": "m2m/spear-thrust.glb", "from": 0.45, "to": 0.6, "speed": 0.24, "aim": 1},
+	{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 1.9, "to": 2.3, "speed": 0.95, "blend": 0.18},
+	{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 2.3, "to": 3.1, "speed": 1.15}]}
 ]
