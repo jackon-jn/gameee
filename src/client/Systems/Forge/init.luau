@@ -16,6 +16,7 @@ local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Hotbar = require(script.Parent.Hotbar)
 local Feel = require(script.Parent.Parent.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -43,7 +44,6 @@ local displayTemplate: Instance? = nil
 local displays: { [BasePart]: Model } = {}
 local hotUntil: { [BasePart]: number } = {}
 local cooling: { [BasePart]: boolean } = {}
-local held: { [string]: number }? = nil -- the last Inventory.Sync; nil until one arrives
 local toolJob: string? = nil -- the open strike panel's title when it raises a tool
 
 local function localPlayerUserId(): number
@@ -161,7 +161,7 @@ local function upgrade(): (string?, boolean)
 	end
 	for _, id in ids do
 		local need = tier.cost[id]
-		add(`{need} {Items[id].name}`, if held then held[id] or 0 else nil, need)
+		add(`{need} {Items[id].name}`, Hotbar.counts()[id] or 0, need)
 	end
 	local gold = player:GetAttribute("Gold")
 	add(`{tier.gold} gold`, if type(gold) == "number" then gold else nil, tier.gold)
@@ -633,12 +633,7 @@ function Forge.start()
 	for _, attribute in { "PickaxeTier", "AxeTier", "Gold" } do
 		player:GetAttributeChangedSignal(attribute):Connect(paintPrompts)
 	end
-	Net.onClient("Inventory.Sync", function(items: any)
-		if type(items) == "table" then
-			held = items
-			paintPrompts()
-		end
-	end)
+	Hotbar.changed:Connect(paintPrompts)
 	-- the server stays silent when a tool job cannot start, so say why here
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local anvil = prompt.Parent

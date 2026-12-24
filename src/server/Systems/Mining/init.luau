@@ -217,7 +217,7 @@ local function land(player: Player, node: Node, tool: string)
 	end
 	local tier = Gathering.tier(player, tool)
 	if tier < node.kind.tier then
-		Net.fireAll("Mining.Struck", node.model, point, "hard")
+		Net.fireAll("Mining.Struck", node.model, point, "hard", player.UserId)
 		return
 	end
 	local state: State = node.state or { health = node.kind.hp, sweet = nil, plain = 0, dealt = {}, crits = {} }
@@ -235,7 +235,7 @@ local function land(player: Player, node: Node, tool: string)
 		state.crits[player] = (state.crits[player] or 0) + 1
 	end
 	node.model:SetAttribute("Health", state.health)
-	Net.fireAll("Mining.Struck", node.model, point, if critical then "critical" else "hit")
+	Net.fireAll("Mining.Struck", node.model, point, if critical then "critical" else "hit", player.UserId)
 	if state.health <= 0 then
 		broke(node, state)
 		return

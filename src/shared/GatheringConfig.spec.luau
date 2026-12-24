@@ -48,4 +48,10 @@ return function()
 	local left, wait = GatheringConfig.left(log, 100)
 	assert(left == GatheringConfig.MAX_GOLD_AN_HOUR - 250 and wait == 3500, "spent, and when some comes back")
 	assert(GatheringConfig.left(log, 3601) == GatheringConfig.MAX_GOLD_AN_HOUR - 50, "the oldest falls out")
+
+	local over: { GatheringConfig.Paid } = {}
+	GatheringConfig.pay(over, 0, 10)
+	GatheringConfig.pay(over, 100, GatheringConfig.MAX_GOLD_AN_HOUR)
+	left, wait = GatheringConfig.left(over, 200)
+	assert(left == -10 and wait == 3500, "past the cap: the wait is until there is room again")
 end

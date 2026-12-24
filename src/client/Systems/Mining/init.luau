@@ -24,7 +24,6 @@ local Trees = require(script.Trees)
 local BAR_STEP = 0.2
 local KEEP_HIT = 2 -- seconds the bar stays on the node last hit
 local BLOW_RANGE = 80
-local SWINGING = MiningConfig.SWING_TIME + 0.5 -- seconds after our swing in which a blow in reach can be ours
 local FACING = 0.9 -- already turned enough
 local HALT = 0.06
 
@@ -34,7 +33,6 @@ local rocks: { [Model]: RBXScriptConnection } = {}
 local holding = false
 local looping = false
 local nextAt = 0
-local swungAt = 0
 local hitNode: Model? = nil
 local hitAt = 0
 
@@ -159,7 +157,7 @@ local function removeRock(rock: Instance)
 	end
 end
 
-local function struck(node: unknown, point: unknown, result: unknown)
+local function struck(node: unknown, point: unknown, result: unknown, striker: unknown)
 	if typeof(node) ~= "Instance" or not node:IsA("Model") or typeof(point) ~= "Vector3" then
 		return -- not streamed in here
 	end
@@ -194,16 +192,13 @@ local function struck(node: unknown, point: unknown, result: unknown)
 			Fx.critical(point)
 		end
 	end
-	-- Struck does not name the striker: a blow within reach while we swing that kind of tool counts as ours
-	if
-		toolName() ~= kind.tool
-		or os.clock() - swungAt > SWINGING
-		or (point - root.Position).Magnitude > MiningConfig.SERVER_RANGE
-	then
+	if striker ~= player.UserId then
 		return
 	end
 	hitNode, hitAt = node, os.clock()
-	Mark.watch(node)
+	if not hard then
+		Mark.watch(node)
+	end
 	Bar.show(node, root.Position)
 	if critical and not GuiService.ReducedMotionEnabled then
 		Feel.shake(0.3, nil, nil, 0.3)
@@ -218,8 +213,7 @@ local function swing(tool: Tool)
 		holding = false
 		return
 	end
-	swungAt = os.clock()
-	nextAt = swungAt + MiningConfig.SWING_TIME
+	nextAt = os.clock() + MiningConfig.SWING_TIME
 	face(tool.Name, humanoid)
 	R6Pose.play(character, "MineSwing")
 	Net.fireServer("Mining.Swing")

@@ -50,18 +50,20 @@ end
 -- Where the mark stands: the first surface met coming in from the sweet side. A tree's is its trunk.
 local function place(target: Model, sweet: number): CFrame
 	local out = Vector3.new(math.cos(math.rad(sweet)), 0, math.sin(math.rad(sweet)))
-	local middle = target:GetPivot().Position + Vector3.yAxis * CHEST
+	local foot = target:GetPivot().Position
 	local kind = MiningConfig.KINDS[target:GetAttribute("Kind") :: string]
 	local radius = target:GetAttribute("Radius")
 	local at
 	if type(radius) == "number" then
-		at = middle + out * radius
+		at = foot + Vector3.yAxis * CHEST + out * radius
 	else
+		local scale = target:GetScale() -- a rock shrinks as it is worked
+		local middle = foot + Vector3.yAxis * CHEST * scale
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
 		params.FilterDescendantsInstances = { target }
 		local hit = workspace:Raycast(middle + out * 20, -out * 20, params)
-		at = if hit then hit.Position else middle + out * (if kind and kind.size then kind.size / 2 else 3)
+		at = if hit then hit.Position else middle + out * (if kind and kind.size then kind.size / 2 else 3) * scale
 	end
 	at += out * 0.15
 	return CFrame.lookAt(at, at + out) * CFrame.Angles(0, 0, math.pi / 4)
@@ -101,13 +103,14 @@ local function step()
 end
 
 function Mark.watch(target: Model?)
+	if gem and target ~= node then
+		gem.Parent = nil -- until the new node's own side is known
+		through.Enabled = false
+	end
 	node = target
 	placedFor = ""
 	if target then
 		gem = gem or make()
-	elseif gem then
-		gem.Parent = nil
-		through.Enabled = false
 	end
 end
 

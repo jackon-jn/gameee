@@ -53,17 +53,26 @@ end
 
 export type Paid = { at: number, gold: number }
 
--- Gold worth a player may still gather, and the seconds until some of the oldest pay falls out of the hour.
+-- Gold worth a player may still gather, and the seconds until enough old pay has left the hour to gather again (under
+-- the cap: until the oldest leaves).
 -- Drops entries that are more than an hour old from `log`.
 function GatheringConfig.left(log: { Paid }, now: number): (number, number)
 	while log[1] and now - log[1].at >= HOUR do
 		table.remove(log, 1)
 	end
-	local spent = 0
+	local left = GatheringConfig.MAX_GOLD_AN_HOUR
 	for _, paid in log do
-		spent += paid.gold
+		left -= paid.gold
 	end
-	return GatheringConfig.MAX_GOLD_AN_HOUR - spent, if log[1] then HOUR - (now - log[1].at) else 0
+	local back, wait = left, 0
+	for _, paid in log do
+		back += paid.gold
+		wait = HOUR - (now - paid.at)
+		if back > 0 then
+			break
+		end
+	end
+	return left, wait
 end
 
 function GatheringConfig.pay(log: { Paid }, now: number, gold: number)

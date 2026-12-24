@@ -95,7 +95,7 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
-	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string" } }, -- node, point, "hit" | "critical" | "hard"
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string", "number" } }, -- node, point, "hit" | "critical" | "hard", striker's UserId
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
 	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)

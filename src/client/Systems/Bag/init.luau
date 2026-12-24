@@ -353,6 +353,9 @@ local function hint(entry: InventoryConfig.Entry): string
 		if not quickOf(entry) or isGamepad() then
 			return ""
 		end
+		if HerbData.speciesOf(entry.id) then
+			return if isTouch() then "Hold and drag it to a slot" else "Drag it to a slot"
+		end
 		return if isTouch() then "Tap a slot, or hold and drag" else "1-6 or drag: keep it in that slot"
 	elseif not verb(entry) and not droppable then
 		return ""
@@ -386,7 +389,8 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	end
 	local tool = toolOf[entry.id]
 	local quick, does = quickOf(entry), verb(entry)
-	Hotbar.pick(quick)
+	local raw = HerbData.speciesOf(entry.id) ~= nil
+	Hotbar.pick(if raw then nil else quick) -- a tap on a slot must light the lantern, not take the herb
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
@@ -429,7 +433,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardUse.Text = does or ""
 	view.cardSlot.Text = if price
 		then `Repair {price}g`
-		elseif HerbData.speciesOf(entry.id) then "Examine" -- dragging still puts a raw herb in a slot
+		elseif raw then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
 	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
@@ -600,14 +604,16 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off, nor health
+-- lost while poisoned: the cure is in here.
 local function watch(hum: Humanoid): RBXScriptConnection
 	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
+		local hurt = hum.Health < health and hum.MaxHealth == maxHealth and not player:GetAttribute("PoisonedUntil")
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
-		elseif (hum.Health < health and hum.MaxHealth == maxHealth) or (moving and wasStill) then
+		elseif hurt or (moving and wasStill) then
 			setOpen(false)
 		end
 		health, maxHealth = hum.Health, hum.MaxHealth

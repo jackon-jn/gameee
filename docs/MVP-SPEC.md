@@ -1243,8 +1243,8 @@ Break ore and trees with a tool, pick herbs that may be poison, and forge better
 | Emberroot | Cinderthorn | Draconic ash | round bare root / root with thorns |
 | Glowcap | Rotcap | caves | domed cap, spores rise / sunken cap, spores fall |
 
-- Poison: 35% of maximum health over 15 seconds and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it.
-- Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, and the toast says when it gives again. Kept by UserId in server memory, like the forge's: another server starts at zero.
+- Poison: 35% of maximum health over 15 seconds and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
+- Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, a herb stays standing, and the toast says when there is room again. The last find before the cap may go past it. Kept by UserId in server memory, like the forge's: another server starts at zero.
 
 ### Tags and attributes
 
@@ -1254,14 +1254,14 @@ Break ore and trees with a tool, pick herbs that may be poison, and forge better
 | `ChopTree` | a tree Model of the open world, pivot at the foot of the trunk | `Kind`, `Radius` (trunk, studs) from the world builder; `Health` (none = whole, 0 = felled) and `Sweet`, server writes | Mining (both) |
 | `HerbPlant` | Model the Herbs server makes | `Species` (a `HerbData.SPECIES` id), `Mutation`; server writes | Herbs (client) |
 
-Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUntil` (server time, none when well).
+Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUntil` (server time, none when well). Character attribute, server writes: `MineSwingAt` (server time of the last swing; other clients pose the swing from it).
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
 | `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself: the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
-| `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard") | |
+| `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
 | `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
 | `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) |
 | `Herbs.Known` | toClient | species id, how ("lantern" or "taste") | |
@@ -1278,7 +1278,7 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 
 ### Rules: ore and trees
 
-- **Sweet spot.** After the first blow a glowing mark stands on one side of the node (`Sweet`, an angle around it that the server picks). Strike while standing within 29 degrees of it: double damage, `CRITICAL!`, and the mark jumps 50 to 80 degrees to one side. Two critical blows on one node by one player add 1 to that player's yield. There is no random critical any more. The server measures the angle from where it sees the character, so there is no aim to fake. A side with a wall in front of it is not picked, and after three plain blows the mark moves close to whoever is striking.
+- **Sweet spot.** After the first blow a glowing mark stands on one side of the node (`Sweet`, an angle around it that the server picks). Strike while standing within 29 degrees of it: double damage, `CRITICAL!`, and the mark jumps 50 to 80 degrees to one side. Two critical blows on one node by one player add 1 to that player's yield. There is no random critical any more. The server measures the angle from where it sees the character, so there is no aim to fake. A side with a wall in front of it is not picked: the server also tries twice the jump, and with no open side the mark goes to where the striker stands. After three plain blows the mark moves close to whoever is striking.
 - **Tier.** A tool below the node's tier does no damage: a dull ring, and the bar names the tool it needs.
 - Everyone who dealt at least a tenth of a node's health gets their own roll when it breaks. Damage is forgotten when the player leaves or the node comes back.
 - **Trees are the ones already on the map.** The server only changes attributes on them. Each client hides a felled tree, turns off its collision, tips a copy over and leaves a stump, so the foliage clusters stay SLIM.
@@ -1305,8 +1305,8 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 
 ### Screens (clients `Gathering`, `Mining`, `Herbs`)
 
-- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs a node shows its name and a thin ember health bar.
-- A blow flashes the node white and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
+- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar.
+- A blow flashes the node white (not the one that breaks it) and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
 - Poison: a dark violet edge that pulses, and the seconds left.
 
 ### Abuse
