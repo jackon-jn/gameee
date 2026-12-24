@@ -80,7 +80,7 @@ SwimConfig.BOAT_EDGE = 90 -- studs from the sea's edge at which it turns no furt
 export type Mooring = { at: Vector2, yaw: number }
 SwimConfig.MOORINGS = {
 	{ at = V2(-380, 3930), yaw = math.pi }, -- Southern Shore; yaw pi = the bow points south, out to sea
-	{ at = V2(-220, 3930), yaw = math.pi },
+	{ at = V2(-209, 3906), yaw = math.pi }, -- beside the old pier: its fallen deck lies in the water off the end
 	{ at = V2(60, 5345), yaw = 0 }, -- Farshore's north shore, bow toward the mainland
 } :: { Mooring }
 
