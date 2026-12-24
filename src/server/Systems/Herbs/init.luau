@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
@@ -16,7 +17,6 @@ local PlayerData = require(script.Parent.PlayerData)
 local WorldClock = require(script.Parent.WorldClock)
 local Plants = require(script.Plants)
 
-local RAY = 1000 -- studs down from a patch's `from`
 local TRIES = 12
 local RETRY = 30 -- seconds until a patch with no good spot tries again
 local SPACING = 3 -- studs between two plants of a patch
@@ -69,7 +69,7 @@ local function spot(patch: HerbData.Patch, standing: Standing): Vector3?
 	for _ = 1, TRIES do
 		local angle, out = rng:NextNumber(0, 2 * math.pi), patch.radius * math.sqrt(rng:NextNumber())
 		local from = Vector3.new(patch.at.X + math.cos(angle) * out, patch.from, patch.at.Y + math.sin(angle) * out)
-		local hit = workspace:Raycast(from, Vector3.new(0, -RAY, 0), params)
+		local hit = workspace:Raycast(from, Vector3.new(0, -CaveLayout.reach(from), 0), params)
 		if
 			not hit
 			or hit.Material == Enum.Material.Water

@@ -1,7 +1,9 @@
 --!strict
 -- The two places to mine (docs/MVP-SPEC.md, Gathering, "Caves"): carves every room and tunnel of CaveLayout into the
 -- terrain, with its own rock shell (the live ground is only about 20 studs thick), and builds the greybox props into
--- Workspace.Map.OpenWorld.Caves. Safe to run again, also after CaveLayout changed. Run in Edit:
+-- Workspace.Map.OpenWorld.Caves. Safe to run again, also after a room or tunnel changed; an old mouth stays cut until
+-- WorldTerrain has written its rows again. "holes" in the answer counts the 4-stud columns where the live ground is
+-- lower than a roof, so the cave is open to the sky there: 0, or move the cave. Run in Edit:
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldCaves")
 local M = Enum.Material
 local RES = 4
@@ -72,8 +74,9 @@ return function(Kit: any): string
 		return if hit then hit.Position.Y else -math.huge
 	end
 
-	local function carve(cave: any)
+	local function carve(cave: any): number
 		local mine = cave.kind == "mine"
+		local holes = 0
 		-- one voxel more than WALL: the unevenness can leave the layer at the face half full
 		local RING = L.WALL + RES
 		local mouth = L.mouth(cave)
@@ -147,13 +150,16 @@ return function(Kit: any): string
 							and (Vector2.new(x, z) - flat(mouth)).Magnitude < MOUTH
 							and surface < near[1][2] + first.half * 2 + COVER
 						if open then
-							-- measure depth from the cut, not from the hill it removes: a second run sees only the cut
-							surface = math.min(surface, near[1][2])
+							-- measure depth from the cut, not from the hill it removes: a second run sees only the cut.
+							-- Where the hill is lower, the way in is built up to the same floor
+							surface = near[1][2]
 						end
+						local hole = false
 						for j = 1, (hi.Y - lo.Y) / RES do
 							local y = lo.Y + (j - 0.5) * RES
 							local d, floor, base = rock(Vector3.new(x, y, z), near)
 							local depth = surface - y
+							hole = hole or (not open and base <= 0 and depth <= 0)
 							local mat, occ = mats[i][j][k], occs[i][j][k]
 							-- `base` ignores the unevenness, so that the noise never leaves a wall paper thin
 							if d <= 0 or (open and y > near[1][2]) or (base >= RING and depth > SKIN) then
@@ -174,12 +180,16 @@ return function(Kit: any): string
 							end
 							mats[i][j][k], occs[i][j][k] = mat, occ
 						end
+						if hole then
+							holes += 1
+						end
 					end
 				end
 				terrain:WriteVoxelChannels(region, RES, voxels)
 				task.wait()
 			end
 		end
+		return holes
 	end
 
 	local function furnish(cave: any): (number, number)
@@ -295,9 +305,9 @@ return function(Kit: any): string
 	end
 
 	for _, cave in L.CAVES do
-		carve(cave)
+		local holes = carve(cave)
 		local parts, lights = furnish(cave)
-		table.insert(out, `{cave.id}: carved, {parts} parts, {lights} lights`)
+		table.insert(out, `{cave.id}: carved, {holes} holes, {parts} parts, {lights} lights`)
 	end
 	return table.concat(out, "; ")
 end

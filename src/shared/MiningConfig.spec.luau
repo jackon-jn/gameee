@@ -16,14 +16,15 @@ return function()
 		seen[spot.kind] = true
 		local from = Vector3.new(spot.at.X, spot.from, spot.at.Y)
 		local cave, room = CaveLayout.caveAt(from), CaveLayout.roomAt(from)
+		if cave or spot.from > 0 then
+			local region = Frontier.regionAt(spot.at.X, spot.at.Y)
+			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `spot {i} stands in a locked region`)
+		end
 		if cave then
 			assert(room, `spot {i} is in the rock of {cave.name}`)
 			assert(kind.tier == room.level or kind.tier == 2, `spot {i}: {spot.kind} on level {room.level}`)
 			assert(kind.glow or room.level == 1, `spot {i} is black in the dark of {cave.name}`)
-		elseif spot.from > 0 then
-			local region = Frontier.regionAt(spot.at.X, spot.at.Y)
-			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `spot {i} stands in a locked region`)
-		else
+		elseif spot.from < 0 then
 			local mine = WorldLayout.UNDER.amethystMine
 			local away = spot.at - mine.c
 			assert(math.max(math.abs(away.X), math.abs(away.Y)) < 230, `spot {i} is outside the Hollow`)

@@ -1119,7 +1119,7 @@ All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the tou
 | 4 | water | terrain water at the camera | `Underwater.step` |
 | 5 | the tome menu's study, and its moonlit stage | `InTome`, `InStage` on the player | `Ambience` |
 
-Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300), and falling to 0 on the way into a cave of `CaveLayout`.
 
 - Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
 - Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
@@ -1338,10 +1338,10 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 ### Caves
 
 - Two places to mine, three levels each, from the table `Shared.CaveLayout`: **Whisperdeep Cave**, a natural cave whose mouth is in the cliff west of the hub mountain (-292, -790), and the abandoned **Sablevein Mine** in the ridge above Riverbend (128, 1604). `tools/world/MapBuilder/WorldCaves.luau` carves both from that table; running it again gives the same place.
-- Deeper is rarer: iron on level 1, amethyst on level 2, starglass on level 3. Glowcaps and rotcaps grow on the lower floors, so a poison look-alike is met where the lantern is needed.
+- Deeper is rarer: iron only on level 1, amethyst from level 2 down, starglass only on level 3. Glowcaps and rotcaps grow on the cave's two lower levels and at the bottom of the mine, so a poison look-alike is met where the lantern is needed.
 - The daylight goes over the first 60 studs from the mouth (`CaveLayout.gloomAt`). Inside it is dim but never black, and a lit lantern shines at full strength there at any hour. No cloud light or god rays reach inside.
-- Both are map zones of the underground layer and landmarks of the overworld map. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
-- Every way down is a ramp a player can walk back up. No drop is high enough to injure a leg.
+- Both are map zones of the underground layer and landmarks of the overworld map. A landmark is written down when its own zone is found, not the land round it. Inside, the world map opens on the underground layer and no fog is uncovered on the land above. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
+- Every way down is a ramp a player can walk back up, and no drop inside is high enough to injure a leg. The rock over a mouth is a cliff like any other.
 
 ### Rules: forging a tool
 

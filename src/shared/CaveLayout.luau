@@ -108,6 +108,12 @@ function CaveLayout.caveAt(at: Vector3): Cave?
 	return nil
 end
 
+-- How far under a point to look for the ground something stands on. In a cave only down to its floor: where the cave is
+-- not carved yet that finds nothing, and not the floor of the abyss far below.
+function CaveLayout.reach(from: Vector3): number
+	return if CaveLayout.caveAt(from) then 30 else 1000
+end
+
 -- How little of the day reaches a point, 0 to 1: it goes on the way in from a cave's mouth.
 function CaveLayout.gloomAt(at: Vector3): number
 	local cave = CaveLayout.caveAt(at)
