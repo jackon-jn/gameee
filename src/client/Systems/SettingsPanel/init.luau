@@ -69,6 +69,19 @@ local TOUCH = {
 	{ "Folded map", "Map" },
 }
 
+-- What Roblox's own RbxCharacterSounds puts on every player's root: plain Sounds, outside the buses.
+local BODY_SOUNDS = {
+	Climbing = true,
+	Died = true,
+	FreeFalling = true,
+	GettingUp = true,
+	Jumping = true,
+	Landing = true,
+	Running = true,
+	Splash = true,
+	Swimming = true,
+}
+
 local SettingsPanel = {}
 
 local screen: ScreenGui? = nil
@@ -611,16 +624,12 @@ end
 -- scale AudioMix.BUSES from the values the table had before any change.
 function SettingsPanel.start()
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
-	-- Roblox's own footsteps, jumps and falls are plain Sounds on each player's root, outside the buses.
 	local body = Instance.new("SoundGroup")
 	body.Name = "CharacterSounds"
 	body.Parent = SoundService
 	local function join(item: Instance)
-		local root = item.Parent
-		if item:IsA("Sound") and root and root.Name == "HumanoidRootPart" and item.SoundGroup == nil then
-			if Players:GetPlayerFromCharacter(root.Parent) then
-				item.SoundGroup = body
-			end
+		if item:IsA("Sound") and BODY_SOUNDS[item.Name] and (item.Parent :: Instance).Name == "HumanoidRootPart" then
+			item.SoundGroup = body
 		end
 	end
 	workspace.DescendantAdded:Connect(join)
