@@ -372,7 +372,111 @@ function SoulKit.blade(box: BasePart, scale: number): Worn
 end
 
 -- The crown (WeaponModels.SoulCrown) floats above the head, its three long shards over the brow. Model front is -Z.
-local CROWN_AT = CFrame.new(0, 1.15, 0) * CFrame.Angles(math.rad(-6), 0, 0)
+local CROWN_AT = CFrame.new(0, 1.1, 0) * CFrame.Angles(math.rad(-6), 0, 0)
+
+type Halo = { step: (dt: number, level: number) -> () }
+
+local function still(name: string, size: Vector3, to: BasePart, at: CFrame): (Part, Weld)
+	local part, weld = Instance.new("Part"), Instance.new("Weld")
+	part.Name, part.Size, part.Transparency = name, size, 1
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.Massless = false, false, false, false, true
+	part.CFrame = to.CFrame * at
+	weld.Part0, weld.Part1, weld.C0, weld.Parent = to, part, at, part
+	return part, weld
+end
+
+-- A ring of `count` crescents of light that chase each other round `air`, each with a small soul flame at its head.
+-- `turn` is turns a second (its sign is the way round); `at` places and tilts the ring.
+local function halo(
+	list: { Rated },
+	air: BasePart,
+	at: CFrame,
+	radius: number,
+	count: number,
+	turn: number,
+	width: number,
+	picture: number,
+	souls: number
+): Halo
+	local hub, weld = still("SoulHalo", Vector3.new(0.1, 0.1, 0.1), air, at)
+	hub.Parent = air
+	local arc = 0.86 * 2 * math.pi / count
+	local way = math.sign(turn)
+	local lines: { Line } = {}
+	for i = 1, count do
+		-- the head first: `fade` is brightest at the start of a line
+		local head = (i - 1) * 2 * math.pi / count
+		local tail = head - way * arc
+		for _, dark in { true, false } do
+			local color = if dark then ColorSequence.new(INK) else ColorSequence.new(GLOW, DEEP)
+			local l = line(hub, hub, color, dark, if dark then 0.45 else 0.05, if dark then 0.6 else 0.35)
+			for a, angle in { head, tail } do
+				local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+				local along = Vector3.new(math.sin(angle), 0, -math.cos(angle)) * way
+				local point = if a == 1 then l.from else l.to
+				point.CFrame = CFrame.fromMatrix(out * radius, along, Vector3.yAxis)
+			end
+			local bend = 4 / 3 * math.tan(arc / 4) * radius
+			l.beam.CurveSize0, l.beam.CurveSize1 = bend, bend
+			l.beam.Width0, l.beam.Width1 = if dark then width * 0.7 else width, 0
+			if not dark then
+				l.beam.Texture = asset(picture)
+				l.beam.TextureMode, l.beam.TextureLength = Enum.TextureMode.Stretch, 1
+				l.beam.TextureSpeed, l.beam.Brightness = 0.6, 4.5
+			end
+			l.beam.ZOffset = if dark then -0.05 else 0
+			table.insert(lines, l)
+			if not dark and souls > 0 then
+				wear(list, l.from, FLAME, GLOW, 0.34, souls)
+				wear(list, l.from, SPECK, FLECK, 0.5, souls * 0.4)
+			end
+		end
+	end
+	local angle = 0
+	return {
+		step = function(dt, level)
+			angle += turn * 2 * math.pi * dt
+			weld.C0 = at * CFrame.Angles(0, -angle, 0)
+			for _, l in lines do
+				show(l, level)
+			end
+		end,
+	}
+end
+
+-- Ribbons of soul light that climb from the foot of the crown and curl round it as they rise.
+local function curls(air: BasePart, radius: number, height: number, count: number): Halo
+	local hub, weld = still("SoulCurls", Vector3.new(0.1, 0.1, 0.1), air, CFrame.new())
+	hub.Parent = air
+	local lines: { Line } = {}
+	for i = 1, count do
+		local foot = (i - 1) * 2 * math.pi / count
+		local top = foot + math.rad(105)
+		local l = line(hub, hub, ColorSequence.new(TEAL, GLOW), false, 1, 0.3)
+		local function out(angle: number): Vector3
+			return Vector3.new(math.cos(angle), 0, math.sin(angle))
+		end
+		local along = Vector3.new(-math.sin(foot), 0.35, math.cos(foot)).Unit
+		l.from.CFrame = CFrame.fromMatrix(out(foot) * radius, along, out(foot))
+		l.to.CFrame = CFrame.fromMatrix(out(top) * radius * 0.7 + Vector3.new(0, height, 0), Vector3.yAxis, out(top))
+		l.beam.CurveSize0, l.beam.CurveSize1 = radius * 1.1, height * 0.6
+		l.beam.Width0, l.beam.Width1, l.beam.Brightness = 0.95, 0.5, 4.5
+		l.beam.Texture = asset(if i % 2 == 0 then 133860736415104 else 113083314207224)
+		l.beam.TextureMode, l.beam.TextureLength, l.beam.TextureSpeed = Enum.TextureMode.Stretch, 1, 0.9
+		table.insert(lines, l)
+	end
+	local t = 0
+	return {
+		step = function(dt, level)
+			t += dt
+			weld.C0 = CFrame.Angles(0, t * 0.9, 0)
+			for i, l in lines do
+				-- each ribbon comes and goes on its own, so the crown never looks like a cage
+				show(l, level * (0.55 + 0.45 * math.sin(t * 1.7 + i * 2.2)))
+			end
+		end,
+	}
+end
 
 local function shine(crown: Model?, level: number)
 	if not crown then
@@ -411,22 +515,48 @@ function SoulKit.person(char: Model, scale: number): Worn?
 		table.insert(made, item.emitter)
 	end
 	-- the air of the crown: the blade's own smoke, light and sparks, smaller
-	local air = Instance.new("Part")
-	air.Name, air.Size, air.Transparency = "SoulCrownAir", Vector3.new(2.6, 0.5, 2.2), 1
-	air.CanCollide, air.CanTouch, air.CanQuery, air.CastShadow, air.Massless = false, false, false, false, true
-	local weld = Instance.new("Weld")
-	weld.Part0, weld.Part1, weld.C0, weld.Parent = head, air, CROWN_AT, air
-	air.CFrame = head.CFrame * CROWN_AT
+	local air, weld = still("SoulCrownAir", Vector3.new(1.95, 0.4, 1.65), head, CROWN_AT)
 	air.Parent = char
 	table.insert(made, air)
-	wear(list, air, SMOKE, TEAL, 0.5, 14 * scale)
-	wear(list, air, INKSMOKE, INK, 0.45, 5 * scale)
-	wear(list, air, FLAME, GLOW, 0.6, 12 * scale)
-	wear(list, air, HAZE, TEAL, 0.8, 8 * scale)
-	wear(list, air, SPECK, FLECK, 0.7, 9 * scale)
-	local tip = Instance.new("Attachment") -- the point of the longest shard
-	tip.Position, tip.Parent = Vector3.new(0, 1.6, -1.1), air
-	wear(list, tip, GLINT, GLOW, 0.8, 0.7)
+	wear(list, air, SMOKE, TEAL, 0.72, 18 * scale)
+	wear(list, air, INKSMOKE, INK, 0.8, 11 * scale)
+	wear(list, air, FLAME, GLOW, 1.15, 20 * scale)
+	for i = #list - 2, #list do
+		list[i].emitter.LockedToPart = true -- the fire of the crown stays on it when its wearer runs
+	end
+	wear(list, air, HAZE, TEAL, 0.65, 8 * scale)
+	wear(list, air, SPECK, FLECK, 0.6, 12 * scale)
+	wear(list, air, STREAK, GLOW, 0.6, 5 * scale)
+	for i, at in { Vector3.new(0, 1.2, -0.83), Vector3.new(-0.6, 0.85, -0.6), Vector3.new(0.6, 0.85, -0.6) } do
+		local tip = Instance.new("Attachment") -- the points of the three long shards
+		tip.Position, tip.Parent = at, air
+		wear(list, tip, GLINT, GLOW, if i == 1 then 0.7 else 0.45, 0.7)
+	end
+	local rings = {
+		halo(
+			list,
+			air,
+			CFrame.new(0, 0.05, 0) * CFrame.Angles(math.rad(7), 0, math.rad(5)),
+			1.2,
+			3,
+			0.42,
+			0.45,
+			133860736415104,
+			14 * scale
+		),
+		halo(
+			list,
+			air,
+			CFrame.new(0, 0.62, 0) * CFrame.Angles(math.rad(-9), 0, math.rad(-8)),
+			0.95,
+			2,
+			-0.6,
+			0.35,
+			113083314207224,
+			0
+		),
+		curls(air, 1.05, 1.35, 5),
+	}
 	local crown: Model? = nil
 	task.spawn(function()
 		if WeaponModels.load("SoulCrown") and air.Parent then
@@ -443,6 +573,9 @@ function SoulKit.person(char: Model, scale: number): Worn?
 			rates(list, last)
 		end
 		shine(crown, level)
+		for _, ring in rings do
+			ring.step(dt, level * (0.8 + 0.2 * power))
+		end
 		-- it sinks to its place as the shroud comes, then floats and sways a little
 		weld.C0 = CROWN_AT
 			* CFrame.new(0, 0.05 * math.sin(t * 1.8) + 0.5 * (1 - level), 0)

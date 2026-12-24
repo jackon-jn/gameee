@@ -11,8 +11,8 @@ local WeaponModels = {}
 -- One mesh: `middle` is where its centre sits in model space (read it from the uploaded model: Roblox turns a .glb half
 -- a turn, so the front of what Blender shows is -Z here), `veil` how see-through it is. Its skin is the
 -- SurfaceAppearance of the same name in `<weapon>.model.json`: a running game may only make skins from EditableImages,
--- which the live place blocks, so skins are stored and copied.
-type Piece = { name: string, mesh: number, middle: Vector3, veil: number }
+-- which the live place blocks, so skins are stored and copied. `scale` sizes a piece without a new upload.
+type Piece = { name: string, mesh: number, middle: Vector3, veil: number, scale: number? }
 
 local MODELS: { [string]: { Piece } } = {
 	SoulSword = {
@@ -41,6 +41,7 @@ local MODELS: { [string]: { Piece } } = {
 			mesh = 119053916202496,
 			middle = Vector3.new(0.0139, 0.4748, -0.0313),
 			veil = 0,
+			scale = 0.75,
 		},
 	},
 }
@@ -57,9 +58,11 @@ local function make(id: string, piece: Piece): MeshPart
 	local skin = skins:FindFirstChild(piece.name) :: Instance
 	skin:Clone().Parent = part
 	part.Name = piece.name
+	local scale = piece.scale or 1
+	part.Size *= scale
 	part.Transparency = piece.veil
 	part:SetAttribute("Veil", piece.veil)
-	part:SetAttribute("Middle", piece.middle)
+	part:SetAttribute("Middle", piece.middle * scale)
 	part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
 	part.CastShadow = piece.name ~= "Tendrils"
 	return part

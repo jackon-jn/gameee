@@ -41,8 +41,8 @@ return {
 			twist = -22,
 			lean = 3,
 		},
-		-- trails behind its runner, clear of the legs and the ground
-		run = { hand = { 0.55, -0.8, 0.3 }, blade = { 0.42, -0.02, 0.9 }, edge = { 0.2, -1, 0 }, left = { 0, 8, 0 } },
+		-- points ahead of its runner, low at the side: clear of the legs, the ground and the view
+		run = { hand = { 0.55, -0.8, -0.25 }, blade = { 0.3, 0.08, -0.95 }, edge = { 0, -1, -0.1 }, left = { 0, 8, 0 } },
 		swing = 7,
 		moves = {
 			-- the first draw: holds out the open hand, leans against the rush of the souls that gather in it, lifts them
