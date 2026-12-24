@@ -12,12 +12,14 @@ local Pickaxe = require(script.Pickaxe)
 local Rocks = require(script.Rocks)
 
 local RAY = 1000 -- studs down from a spot's `from`
+local BODY_ROOM = 2 -- studs a player's middle must be from a rock that comes back
+local RETRY = 3 -- seconds until the next try when somebody stands in its place
 
 type Rock = { model: Model, body: BasePart, kind: MiningConfig.Kind, health: number, dealt: { [Player]: number } }
 
 local rng = Random.new()
 local rocks: { Rock } = {}
-local lastSwing: { [Player]: number } = {}
+local nextSwing: { [Player]: number } = {} -- os.clock at which a player's next swing is due
 
 local function aliveRoot(player: Player): BasePart?
 	local character = player.Character
@@ -68,6 +70,13 @@ local function show(rock: Rock, shown: boolean)
 end
 
 local function restore(rock: Rock)
+	for _, player in Players:GetPlayers() do
+		local root = aliveRoot(player)
+		if root and select(2, surface(rock.body, root.Position)) < BODY_ROOM then
+			task.delay(RETRY, restore, rock) -- it would close around them
+			return
+		end
+	end
 	table.clear(rock.dealt)
 	rock.health = rock.kind.hp
 	rock.model:SetAttribute("Health", rock.health)
@@ -88,7 +97,7 @@ local function broke(rock: Rock)
 end
 
 local function land(player: Player, rock: Rock, point: Vector3)
-	if rock.health <= 0 or not player.Parent then
+	if rock.health <= 0 or not aliveRoot(player) or not holding(player) then
 		return
 	end
 	local critical = rng:NextNumber() < MiningConfig.CRIT_CHANCE
@@ -109,10 +118,11 @@ local function swing(player: Player)
 	if not root or not holding(player) then
 		return
 	end
-	if now - (lastSwing[player] or 0) < MiningConfig.SWING_TIME - MiningConfig.SWING_SLACK then
+	local due = nextSwing[player] or 0
+	if now < due - MiningConfig.SWING_SLACK then
 		return
 	end
-	lastSwing[player] = now
+	nextSwing[player] = math.max(now, due) + MiningConfig.SWING_TIME -- a swing let in early does not speed up the next
 	local character = player.Character :: Model
 	character:SetAttribute("MineSwingAt", workspace:GetServerTimeNow()) -- other clients pose this swing from it
 	local rock, point = target(root)
@@ -162,7 +172,7 @@ function Mining.start()
 	build()
 
 	Players.PlayerRemoving:Connect(function(player)
-		lastSwing[player] = nil
+		nextSwing[player] = nil
 		for _, rock in rocks do
 			rock.dealt[player] = nil
 		end
