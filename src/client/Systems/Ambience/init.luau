@@ -530,7 +530,7 @@ function Ambience.start()
 		-- a storm, fog and starfall look the same in town as outside
 		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Starfall)
 		if townWeight > 0.001 then -- the capital is a lantern town too
-			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, weights.Rain)
+			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, weights.Rain * (1 - snow))
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
@@ -566,7 +566,8 @@ function Ambience.start()
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
 		-- a cloud sheet hides the hazy sky but not the far towers, which then stand out as cut-outs: fog thins the clouds
-		look.cover += (weatherCover - look.cover) * weights.Fog
+		-- (and Starfall keeps its clear sky under a realm's clouds)
+		look.cover += (weatherCover - look.cover) * math.min(1, weights.Fog + weights.Starfall)
 		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION

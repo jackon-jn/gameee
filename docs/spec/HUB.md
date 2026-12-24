@@ -72,7 +72,7 @@ Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFlo
 
 ## Matte stone pass (2026-12-17)
 
-- No glowing or cyan rune texture on floors, kerbs, pads or trims. Walkway, plaza, pad and trim looks come from `src/shared/PBRMaterialRegistry.luau` (pure data, checked by its `.spec`): five `Pbr_` MaterialVariants on CC0 photo maps (see `docs/CREDITS.md`) and the looks built on them.
+- No glowing or cyan rune texture on floors, kerbs, pads or trims. Walkway, plaza, pad and trim looks come from `src/shared/PBRMaterialRegistry.luau` (pure data, checked by its `.spec`): five `Pbr_` MaterialVariants on CC0 photo maps (see `docs/CREDITS.md`), eight hand-painted `Cap_` ones for the royal capital's buildings (`tools/pbr/paint_materials.py`), and the looks built on them.
   - `Flagstone` (Slate, old_stone_wall, 32 studs per tile): plaza, forecourt, yards, wall walks, gazebo deck, shop paving.
   - `Cobble` (mossy setts, 12 studs per tile): avenues, ramps, roads. `Kerb` (the same setts at 6 studs per tile, darker): the two curved bands round the plaza and the six spawn pads.
   - `DarkAshlar` (Granite, volcanic_rock_tiles): pad rings, obelisks, pedestals, the 36-stud disc inside the gazebo colonnade.
