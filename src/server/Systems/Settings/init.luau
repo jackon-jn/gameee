@@ -6,7 +6,13 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local PlayerData = require(script.Parent.PlayerData)
 
-PlayerData.register("Settings", { MinimapSize = PlayerSettings.RANGES.MinimapSize.default })
+PlayerData.register("Settings", {
+	MinimapSize = PlayerSettings.RANGES.MinimapSize.default,
+	MasterVolume = PlayerSettings.RANGES.MasterVolume.default,
+	SfxVolume = PlayerSettings.RANGES.SfxVolume.default,
+	UiVolume = PlayerSettings.RANGES.UiVolume.default,
+	AmbienceVolume = PlayerSettings.RANGES.AmbienceVolume.default,
+})
 
 local function saved(player: Player): { [string]: any }?
 	local data = PlayerData.get(player)
