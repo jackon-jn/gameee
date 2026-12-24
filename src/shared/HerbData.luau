@@ -12,7 +12,8 @@ HerbData.REACH = 10 -- studs: the prompt's distance; the server allows SLACK mor
 HerbData.SLACK = 4
 HerbData.HOLD = 0.4 -- seconds the prompt is held
 HerbData.READ_RANGE = 16 -- studs from a lit lantern at which veins, spores and sound show
-HerbData.POISON = { share = 0.35, seconds = 15, slow = 0.8 } -- of maximum health; WalkSpeed multiplier; never below 1 health
+-- `share` is of maximum health. Roblox's own healing gives 1% a second back, so the player ends about 35% down.
+HerbData.POISON = { share = 0.5, seconds = 15, slow = 0.8 } -- `slow` multiplies WalkSpeed; never below 1 health
 HerbData.RAW_HEAL = 10 -- what a harmless unidentified herb heals when eaten
 
 export type Species = {

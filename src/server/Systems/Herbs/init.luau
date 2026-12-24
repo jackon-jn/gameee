@@ -75,6 +75,7 @@ local function spot(patch: HerbData.Patch, standing: Standing): Vector3?
 			or hit.Material == Enum.Material.Water
 			or hit.Normal.Y < FLAT
 			or not (hit.Instance :: BasePart).Anchored
+			or (patch.from > 0 and not hit.Instance:IsA("Terrain")) -- the realms below stand on parts
 			or MiningConfig.onSpot(hit.Position)
 		then
 			continue
