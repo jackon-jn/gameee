@@ -274,6 +274,16 @@ end
 local function build(): ScreenGui
 	local gui = Theme.screen("Settings", 70) -- above the tome menu (60)
 	gui.Enabled = false
+	-- Dims what is behind: the tome menu's text would read through the glass. Larger than the screen, so it also covers
+	-- the top bar and a notch.
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.BackgroundColor3 = Theme.INK
+	shade.BackgroundTransparency = 0.4
+	shade.BorderSizePixel = 0
+	shade.Position = UDim2.fromScale(-0.5, -0.5)
+	shade.Size = UDim2.fromScale(2, 2)
+	shade.Parent = gui
 	local panel = Theme.panel(gui, "Window")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
