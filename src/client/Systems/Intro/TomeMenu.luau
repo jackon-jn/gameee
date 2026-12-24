@@ -526,11 +526,12 @@ function TomeMenu.show(handover: () -> ())
 
 		-- Pulls the player into the book: a ring of light on the pressed button, then the whole book rushes up until the
 		-- picture is the screen, with loose paper spiralling in, and a flash hands over to the world.
-		local function enter(portal: Frame, from: GuiObject)
+		local function enter(portalOf: () -> Frame, from: GuiObject)
 			if not lock() then
 				return
 			end
 			over = true
+			local portal = portalOf()
 			SettingsPanel.close()
 			GuiService.SelectedObject = nil
 			book.Interactable = false

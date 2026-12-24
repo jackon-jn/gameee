@@ -297,6 +297,11 @@ local function build(): ScreenGui
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.new(1, -24, 1, -24)
+	panel.SelectionGroup = true -- a gamepad stays inside the window
+	panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	panel.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+	panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(WIDTH, HEIGHT)
 	limit.Parent = panel

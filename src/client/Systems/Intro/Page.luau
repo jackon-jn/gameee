@@ -23,7 +23,7 @@ export type Context = {
 	scale: number, -- how much a tall screen enlarges the hero panel; Absolute* sizes on it include this
 	flip: (back: boolean, draw: () -> ()) -> (), -- turns the right page; draw fills it
 	-- Continue: pulls the player into the picture and starts the game; `from` is the pressed button
-	enter: (portal: Frame, from: GuiObject) -> (),
+	enter: (portal: () -> Frame, from: GuiObject) -> (),
 	hero: () -> (), -- book to stage
 	leaveHero: () -> (), -- stage back to the book's Menu spread
 	begin: () -> (), -- stage to the world

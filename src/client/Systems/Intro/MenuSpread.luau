@@ -118,10 +118,12 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	local first: TextButton
 	if seen then
 		first = primary("Continue", function()
-			if plate.Parent ~= right then
-				showPlate() -- the credits or the warning is open: the picture comes back first
-			end
-			ctx.enter(plate, first)
+			ctx.enter(function()
+				if plate.Parent ~= right then
+					showPlate() -- the credits or the warning is open: the picture comes back first
+				end
+				return plate
+			end, first)
 		end)
 		-- A quiet line under it: who is waiting.
 		local parts: { string } = {}
