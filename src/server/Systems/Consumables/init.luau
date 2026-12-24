@@ -52,7 +52,8 @@ local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: n
 	end)
 end
 
--- Takes health by setting it, never below 1, so poison is no damage event and no kill. Eaten again it starts over.
+-- Takes health by setting it, never below 1, so poison never kills. Waystones sees the drop as damage and refuses
+-- travel until it ends. Eaten again it starts over.
 local function poison(player: Player, hum: Humanoid)
 	local token = bump(poisonToken, player)
 	local character = player.Character

@@ -644,6 +644,8 @@ end
 
 local posed = false -- the camera and the character are in the Bag's pose
 local openedAt = 0 -- os.clock() of the last opening
+-- Share of maximum health: one bite of poison and a half, so a bite never counts as a hit and a real hit does.
+local POISON_BITE = 1.5 * HerbData.POISON.share / HerbData.POISON.seconds
 
 local setOpen: (open: boolean, instant: boolean?) -> ()
 
@@ -654,13 +656,14 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off, nor health
--- lost while poisoned: the cure is in here.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off, nor the
+-- bites of a poison: the cure is in here.
 local function watch(hum: Humanoid): RBXScriptConnection
 	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
-		local hurt = hum.Health < health and hum.MaxHealth == maxHealth and not player:GetAttribute("PoisonedUntil")
+		local bite = if player:GetAttribute("PoisonedUntil") then hum.MaxHealth * POISON_BITE else 0
+		local hurt = hum.Health < health - bite and hum.MaxHealth == maxHealth
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
 		elseif hurt or (moving and wasStill) then
