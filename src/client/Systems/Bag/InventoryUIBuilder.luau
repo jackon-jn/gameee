@@ -1,7 +1,7 @@
 --!strict
--- Builds the Bag's screen once and lays it out for any size: the equipment slots around the character, a glass
--- panel (tabs, a scrolling 6-column grid of cells) on the right, a stats sheet beside it (under the
--- character on a short screen), the item card under the sheet (left of the panel on a short screen) and dark edges. Bag/init.luau fills it; numbers are in InventoryConfig.
+-- Builds the Bag's screen once and lays it out for any size: diamond equipment slots around the character, a glass
+-- panel (tabs, a scrolling 6-column grid of cells) on the right, a slim stats bar at the bottom, the item card left
+-- of the panel and dark edges. Bag/init.luau fills it; numbers are in InventoryConfig.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
@@ -13,7 +13,7 @@ local GRID = InventoryConfig.GRID
 local CARD_WIDTH = 220
 local EDGE = 3 -- px kept free around the cells inside the scrolling frame, for their borders
 local BAR = 4 -- px, the scroll bar
-local STATS = { "Health", "Attack", "Defense", "Stamina", "Speed" }
+local STATS = { "Health", "Attack", "Defense", "Mana", "Stamina", "Speed" }
 
 export type Cell = {
 	button: TextButton,
@@ -31,6 +31,7 @@ export type SlotView = {
 	label: TextLabel,
 	line: Frame,
 	stroke: UIStroke,
+	glow: UIStroke, -- the rarity of a worn piece
 	wear: Frame, -- the durability bar, only on a worn piece
 	wearFill: Frame,
 }
@@ -56,6 +57,7 @@ export type View = {
 	cardHint: TextLabel,
 	cardActions: Frame,
 	cardUse: TextButton,
+	cardUseFill: Frame, -- how far a hold on Use has come
 	cardSlot: TextButton,
 	cardDrop: TextButton,
 	parts: InventoryAnimator.Parts,
@@ -134,24 +136,41 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	frame.Active = true
 	frame.Selectable = slot.open and slot.id ~= "MainHand" -- for that one the grid does the same job on a gamepad
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.BackgroundColor3 = Theme.GLASS
-	frame.BorderSizePixel = 0
+	frame.BackgroundTransparency = 1 -- only what a finger hits; the diamond is drawn by `face`
 	frame.Parent = parent
-	Theme.corner(frame)
-	local stroke = Theme.stroke(frame, Theme.TAN, 2, 0)
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Rotation = 45
+	face.Size = UDim2.fromScale(0.707, 0.707) -- its corners touch the button's edges
+	face.BackgroundColor3 = Theme.GLASS
+	face.BackgroundTransparency = Theme.GLASS_ALPHA
+	face.BorderSizePixel = 0
+	face.Parent = frame
+	local stroke = Theme.stroke(face, Theme.TAN, 2, 0)
+	local glow = Instance.new("UIStroke")
+	glow.Name = "Glow"
+	glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	glow.Thickness = 6
+	glow.Transparency = 0.65
+	glow.ZIndex = 0 -- under the trim
+	glow.Enabled = false
+	glow.Parent = face
 	local image = icon(frame, if slot.open then "Blade" else slot.id, Theme.PARCHMENT)
+	image.Size = UDim2.fromScale(0.54, 0.54)
 	image.ImageTransparency = InventoryUIBuilder.EMPTY_SLOT
 	local lock = icon(frame, "Lock", Theme.GOLD)
 	lock.Name = "Lock"
-	lock.AnchorPoint = Vector2.new(1, 1)
-	lock.Position = UDim2.new(1, -3, 1, -3)
-	lock.Size = UDim2.fromScale(0.3, 0.3)
+	lock.AnchorPoint = Vector2.new(0.5, 0.5)
+	lock.Position = UDim2.fromScale(0.5, 0.84)
+	lock.Size = UDim2.fromScale(0.26, 0.26)
 	lock.Visible = not slot.open
 	local wear = Instance.new("Frame")
 	wear.Name = "Wear"
-	wear.AnchorPoint = Vector2.new(0.5, 1)
-	wear.Position = UDim2.new(0.5, 0, 1, -4)
-	wear.Size = UDim2.new(1, -10, 0, 5)
+	wear.AnchorPoint = Vector2.new(0.5, 0.5)
+	wear.Position = UDim2.fromScale(0.5, 0.81)
+	wear.Size = UDim2.new(0.5, 0, 0, 5)
 	wear.BackgroundColor3 = Theme.INK
 	wear.BorderSizePixel = 0
 	wear.Visible = false
@@ -182,13 +201,14 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 		label = label,
 		line = line,
 		stroke = stroke,
+		glow = glow,
 		wear = wear,
 		wearFill = wearFill,
 	},
 		scale
 end
 
--- Two dark sheets over the world, each clear in the middle: together they darken the screen's edges. In a gui of
+-- Two dark sheets over the world, each almost clear in the middle: together they dim it and darken its edges. In a gui of
 -- their own under the HUD, so the Bag's screen insets do not cut them.
 local function makeShades(): (ScreenGui, { Frame })
 	local gui = Theme.screen("BagShade", 1)
@@ -206,8 +226,8 @@ local function makeShades(): (ScreenGui, { Frame })
 		clear.Rotation = rotation
 		clear.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.3),
-			NumberSequenceKeypoint.new(0.35, 1),
-			NumberSequenceKeypoint.new(0.65, 1),
+			NumberSequenceKeypoint.new(0.35, 0.9),
+			NumberSequenceKeypoint.new(0.65, 0.9),
 			NumberSequenceKeypoint.new(1, 0.3),
 		})
 		clear.Parent = shade
@@ -274,8 +294,7 @@ function InventoryUIBuilder.build(): View
 
 	local tabs: { TextButton } = {}
 	for i, tab in InventoryConfig.TABS do
-		local button = Theme.button(panel, tab.id, 14)
-		button.Name = `Tab{tab.id}`
+		local button = Theme.tab(panel, tab.id, 14)
 		button.LayoutOrder = i
 		tabs[i] = button
 	end
@@ -307,12 +326,13 @@ function InventoryUIBuilder.build(): View
 		cell.Parent = sheet
 		local image = icon(cell, stat, Theme.TAN_LIGHT)
 		image.AnchorPoint = Vector2.zero
-		local name = Theme.label(cell, stat, { size = 13, color = Theme.MUTED })
+		local name = Theme.label(cell, stat, { size = 11, color = Theme.MUTED })
 		name.Name = "Label"
 		name.TextWrapped = false
 		local value = Theme.label(cell, "", { size = 15, bold = true })
 		value.Name = "Value"
 		value.TextWrapped = false
+		value.RichText = true -- the change is coloured; only our own numbers go in
 		stats[stat] = value
 	end
 
@@ -361,6 +381,16 @@ function InventoryUIBuilder.build(): View
 		button.Size = UDim2.new(0, if name == "Slot" then 30 else 10, 1, 0) -- "Quick slot" is the longest
 		return button
 	end
+	local use = action("Use", 1)
+	local hold = Instance.new("Frame")
+	hold.Name = "Hold"
+	hold.BackgroundColor3 = Theme.GOLD
+	hold.BackgroundTransparency = 0.6
+	hold.BorderSizePixel = 0
+	hold.Size = UDim2.fromScale(0, 1)
+	hold.Parent = use
+	local compare = line(4, { size = 13, bold = true })
+	compare.RichText = true -- as the stats' values
 
 	return {
 		gui = gui,
@@ -380,10 +410,11 @@ function InventoryUIBuilder.build(): View
 		cardName = line(1, { size = 18, title = true }),
 		cardKind = line(2, { size = 12, bold = true }),
 		cardText = line(3, { size = 13 }),
-		cardCompare = line(4, { size = 13, bold = true }),
+		cardCompare = compare,
 		cardHint = line(5, { size = 12, bold = true, color = Theme.GOLD }),
 		cardActions = actions,
-		cardUse = action("Use", 1),
+		cardUse = use,
+		cardUseFill = hold,
 		cardSlot = action("Slot", 2),
 		cardDrop = action("Drop", 3),
 		parts = {
@@ -423,22 +454,23 @@ end
 function InventoryUIBuilder.layout(view: View)
 	local size = view.gui.AbsoluteSize
 	local short = size.Y < InventoryConfig.SHORT_SCREEN or size.X < InventoryConfig.NARROW_SCREEN
-	local cell = math.clamp(math.floor(size.Y * GRID.cellShare), GRID.cellMin, GRID.cellMax)
+	local cell = if short
+		then GRID.cellMin
+		else math.clamp(math.floor(size.Y * GRID.cellShare), GRID.cellWide, GRID.cellMax)
 	local gap, pad = GRID.gap, if short then 10 else 18
-	local head = if short then 36 else 44
-	local tabHeight = if short then 34 else 36
+	local head = 44
+	local tabHeight, seam = if short then 44 else 36, if short then 4 else 8
 	local inner = GRID.columns * cell + (GRID.columns - 1) * gap
 	local width = inner + pad * 2
-	local frame = pad + head + 4 + tabHeight + 8 + pad / 2 -- the panel without its grid
+	local frame = pad + head + 4 + tabHeight + seam + pad / 2 -- the panel without its grid
 	local barSpace = if short then 48 else 92
 	-- As many rows as fit above the docked hotbar: a very low phone (Galaxy A06) loses one.
 	local fits = (size.Y - barSpace - frame + gap) // (cell + gap)
 	local rows = math.clamp(fits, 2, GRID.rows)
 	local gridHeight = rows * cell + (rows - 1) * gap
 	local height = frame + gridHeight
-	local sheetWidth = if short then 0 else CARD_WIDTH
 	local margin = if short then 6 else 24
-	local panelX = size.X - margin - width - (if short then 0 else sheetWidth + 10)
+	local panelX = size.X - margin - width
 	local panelY = math.max(2, math.floor((size.Y - barSpace - height) / 2))
 
 	view.short, view.rows, view.cell = short, rows, cell
@@ -449,10 +481,9 @@ function InventoryUIBuilder.layout(view: View)
 	purse.AnchorPoint = Vector2.new(0, 0.5)
 	purse.Position = UDim2.fromOffset(pad + 58, pad / 2 + head / 2)
 	purse.Size = UDim2.fromOffset(18, 18)
-	local buttons = head - 2
-	place(view.close, width - pad - buttons / 2 - 22, pad / 2 + 1 + buttons / 2 - 22, 44, 44) -- 44 px for a finger
-	place(view.sort, width - pad - buttons - 6 - 96, pad / 2 + 1, 96, buttons)
-	place(view.gold, pad + 80, pad / 2, width - pad * 2 - buttons - 102 - 84, head)
+	place(view.close, width - pad - head, pad / 2, head, head)
+	place(view.sort, width - pad - head - 6 - 96, pad / 2, 96, head)
+	place(view.gold, pad + 80, pad / 2, width - pad * 2 - head - 102 - 84, head)
 
 	local x, y = pad, pad / 2 + head + 6
 	for i, tab in InventoryConfig.TABS do
@@ -460,22 +491,22 @@ function InventoryUIBuilder.layout(view: View)
 		place(view.tabs[i], math.floor(x), y, math.floor(tabWidth), tabHeight)
 		x += tabWidth + 4
 	end
-	y += tabHeight + 8
+	y += tabHeight + seam
 	place(view.grid, pad - EDGE, y - EDGE, inner + EDGE * 2 + BAR, gridHeight + EDGE * 2)
 	place(view.empty, pad + 20, y, inner - 40, gridHeight)
 	view.cardActions.Size = UDim2.new(1, 0, 0, if short then 44 else 32)
 
-	-- The character stands in the middle of what is left of the panel.
-	local centre = panelX / 2
+	-- The character stands in the middle of what is left of the panel and, on a wide screen, of the item card.
+	local centre = (panelX - (if short then 0 else CARD_WIDTH + 10)) / 2
 	view.fraction = (view.gui.AbsolutePosition.X + centre) / math.max(1, workspace.CurrentCamera.ViewportSize.X)
 	view.dock = { x = panelX + width / 2, bottom = if short then 4 else 24, width = width }
 
-	local slotSize = if short then 44 else 58
+	local top, step = size.Y * (if short then 0.13 else 0.18), size.Y * (if short then 0.195 else 0.15)
+	local slotSize = if short then math.min(60, math.floor(step - 6)) else math.clamp(math.floor(step - 18), 56, 84) -- 18: its name
 	local slotX = math.min(centre - slotSize / 2 - 22, size.Y * 0.27 + slotSize / 2)
 	local group = view.parts.slots
 	place(group, 0, 0, panelX, size.Y)
 	group.Visible = slotX > slotSize -- a very narrow window has no room beside the panel
-	local top, step = size.Y * (if short then 0.13 else 0.2), size.Y * (if short then 0.195 else 0.15)
 	for _, slot in InventoryConfig.SLOTS do
 		local made = view.slots[slot.id]
 		made.frame.Size = UDim2.fromOffset(slotSize, slotSize)
@@ -487,33 +518,36 @@ function InventoryUIBuilder.layout(view: View)
 	end
 
 	local sheet = view.parts.sliders[2].frame
-	local rowHeight = 42
-	if short then
-		local sheetW = math.min(panelX - 12, 300)
-		sheet.Visible = sheetW > 120
-		place(sheet, centre - sheetW / 2, size.Y - 46, sheetW, 42)
-	else
-		sheet.Visible = true
-		place(sheet, panelX + width + 10, panelY, sheetWidth, #STATS * rowHeight + 16)
-	end
-	for i, stat in STATS do
+	local edge = if short then 6 else 12
+	local barWidth = math.min(panelX - edge * 2, if short then 330 else 660)
+	sheet.Visible = barWidth > 120
+	place(
+		sheet,
+		math.clamp(centre - barWidth / 2, edge, math.max(edge, panelX - edge - barWidth)),
+		size.Y - (if short then 46 else 60),
+		barWidth,
+		if short then 42 else 44
+	)
+	local left = 0
+	for _, stat in STATS do
 		local box = sheet:FindFirstChild(stat) :: Frame
 		local image, label = box:FindFirstChild("Icon") :: ImageLabel, box:FindFirstChild("Label") :: TextLabel
 		local value = view.stats[stat]
 		label.Visible = not short
+		local share = (if stat == "Health" then 1.5 else 1) / (#STATS + 0.5) -- "100 / 100" is the longest
+		box.Position, box.Size = UDim2.fromScale(left, 0), UDim2.fromScale(share, 1)
+		left += share
 		if short then
-			box.Position, box.Size = UDim2.fromScale((i - 1) / #STATS, 0), UDim2.fromScale(1 / #STATS, 1)
 			image.AnchorPoint = Vector2.new(0.5, 0)
 			image.Position, image.Size = UDim2.new(0.5, 0, 0, 3), UDim2.fromOffset(18, 18)
 			value.Position, value.Size = UDim2.fromOffset(0, 22), UDim2.new(1, 0, 0, 17)
 			value.TextXAlignment = Enum.TextXAlignment.Center
 			value.TextSize = 12
 		else
-			box.Position, box.Size = UDim2.fromOffset(12, 8 + (i - 1) * rowHeight), UDim2.new(1, -24, 0, rowHeight)
 			image.AnchorPoint = Vector2.new(0, 0.5)
-			image.Position, image.Size = UDim2.fromScale(0, 0.5), UDim2.fromOffset(28, 28)
-			label.Position, label.Size = UDim2.fromOffset(40, 3), UDim2.new(1, -40, 0, 17)
-			value.Position, value.Size = UDim2.fromOffset(40, 20), UDim2.new(1, -40, 0, 19)
+			image.Position, image.Size = UDim2.new(0, 10, 0.5, 0), UDim2.fromOffset(22, 22)
+			label.Position, label.Size = UDim2.fromOffset(38, 5), UDim2.new(1, -38, 0, 14)
+			value.Position, value.Size = UDim2.fromOffset(38, 19), UDim2.new(1, -38, 0, 19)
 			value.TextXAlignment = Enum.TextXAlignment.Left
 			value.TextSize = 15
 		end
@@ -524,28 +558,20 @@ function InventoryUIBuilder.layout(view: View)
 	sliders[2].shown = sheet.Position
 	-- By scale: on the first frame after the gui is turned on, `size` can still be the old, smaller one.
 	sliders[1].hidden = UDim2.new(1, 40, 0, panelY)
-	sliders[2].hidden = if short
-		then UDim2.new(0, sheet.Position.X.Offset, 1, 60)
-		else UDim2.new(1, 60 + width, 0, panelY)
+	sliders[2].hidden = UDim2.new(0, sheet.Position.X.Offset, 1, 60)
 end
 
--- Docks the item card out of the grid: under the stats sheet, or on a short screen left of the panel, level with
--- `beside`. Kept on the screen whatever its height, so call it again when the card's size changes.
+-- Docks the item card out of the grid: left of the panel, level with `beside` and above the stats bar. Kept on the
+-- screen whatever its height, so call it again when the card's size changes.
 function InventoryUIBuilder.placeCard(view: View, beside: GuiObject?)
-	local size, height = view.gui.AbsoluteSize, view.card.AbsoluteSize.Y
-	local panel, sheet = view.parts.sliders[1].shown, view.parts.sliders[2]
-	if view.short then
-		local y = if beside then beside.AbsolutePosition.Y - view.gui.AbsolutePosition.Y else 0
-		local lowest = size.Y - 50 - height -- over the stats strip
-		local x = math.max(2, panel.X.Offset - 6 - CARD_WIDTH)
-		view.card.Position = UDim2.fromOffset(x, math.max(2, math.min(y, lowest)))
-	else
-		local y = sheet.shown.Y.Offset + sheet.frame.Size.Y.Offset + 10
-		view.card.Position = UDim2.fromOffset(sheet.shown.X.Offset, math.max(2, math.min(y, size.Y - 8 - height)))
-	end
+	local panel, bar = view.parts.sliders[1].shown, view.parts.sliders[2].shown
+	local y = if beside then beside.AbsolutePosition.Y - view.gui.AbsolutePosition.Y else 0
+	local lowest = bar.Y.Offset - 4 - view.card.AbsoluteSize.Y
+	view.card.Position =
+		UDim2.fromOffset(math.max(2, panel.X.Offset - 6 - CARD_WIDTH), math.max(2, math.min(y, lowest)))
 end
 
--- True when a point is on the panel, the stats sheet or the open card. The button behind them (`outside`) is told of
+-- True when a point is on the panel, the stats bar or the open card. The button behind them (`outside`) is told of
 -- those clicks too: a Frame does not keep a click from a button under it, Active or not.
 function InventoryUIBuilder.onPaper(view: View, x: number, y: number): boolean
 	local papers: { GuiObject } = { view.panel, view.parts.sliders[2].frame, view.card }
