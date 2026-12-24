@@ -49,7 +49,7 @@ local function offer(mine: number, left: number, onPress: () -> ())
 	local button = Instance.new("TextButton")
 	button.Active = true -- sinks the click, so it never reaches the rod and reels in
 	button.Selectable = false -- gamepad A comes through the context below
-	button.BackgroundColor3 = Theme.LEATHER
+	button.BackgroundColor3 = Theme.GLASS_LIFT
 	button.BorderSizePixel = 0
 	button.FontFace = Theme.TITLE_FONT
 	button.Text = "SHAKE"
@@ -61,7 +61,7 @@ local function offer(mine: number, left: number, onPress: () -> ())
 	button.AnchorPoint = at
 	button.Position = UDim2.fromScale(at.X, at.Y)
 	Theme.corner(button).CornerRadius = UDim.new(0.5, 0)
-	Theme.stroke(button, Theme.WOOD_DARK, 3, 0)
+	Theme.stroke(button, Theme.GOLD, 3, 0)
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 	button.Parent = Reel.safeArea(screen, true)

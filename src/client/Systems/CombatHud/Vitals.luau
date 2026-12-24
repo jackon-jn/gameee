@@ -1,18 +1,23 @@
 --!strict
--- CombatHud bottom-centre vitals: Reader rank, HP bar (Humanoid) and stamina bar (LocalPlayer attributes Stamina and
--- StaminaMax). Lost health leaves a pale strip that drains away a moment later.
+-- CombatHud bottom-centre vitals: Reader rank and health number, then three thin lines with a gold diamond on each end:
+-- health (Humanoid), stamina (LocalPlayer attributes Stamina and StaminaMax) and mana (Shared.Mana). Lost health leaves
+-- a pale strip that drains away a moment later.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
-local Palette = require(ReplicatedStorage.Shared.ColorPaletteConfig)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
-local HP_RED = Color3.fromRGB(196, 62, 58)
-local TRAIL = Color3.fromRGB(246, 226, 176)
-local DRAIN_HOLD = 0.35 -- seconds the pale strip waits before it drains
-local STAMINA = Palette.ACCENT.ArcaneCyan.color
+local SIZE = CombatUIConfig.VITALS
+local TRAIL = Color3.fromRGB(255, 240, 205)
+local DRAIN_HOLD = 0.5 -- seconds the pale strip waits before it drains
+local NOW = TweenInfo.new(0)
+local LOW = 0.25 -- the share of health under which the line pulses
+local LOW_PULSE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local LOW_GLOW = Color3.fromRGB(255, 150, 150)
 local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- while the player attribute Exhausted is true
 
 local player = Players.LocalPlayer
@@ -20,54 +25,80 @@ local player = Players.LocalPlayer
 local Vitals = {}
 
 local root: Frame
-local hpFill: Frame
-local hpTrail: Frame
+local healthFill: Frame
+local healthTrail: Frame
+local healthText: TextLabel
+local lowPulse: Tween
+local low = false
 local drainTicket = 0
-local hpText: TextLabel
 local rankText: TextLabel
 local staminaFill: Frame
+local manaFill: Frame
 local humanoidLinks: { RBXScriptConnection } = {}
 
--- A smooth bar in the HUD's wood-and-tan frame: its frame, its fill, and the pale strip behind the fill.
-local function bar(parent: Instance, height: number, color: Color3): (Frame, Frame, Frame)
+-- A thin line with a diamond on each end: its fill and its frame.
+local function line(name: string, height: number, color: Color3, order: number): (Frame, Frame)
 	local back = Instance.new("Frame")
+	back.Name = name
 	Theme.brown(back)
+	back.BackgroundTransparency = 0.05 -- darker than other glass, so the colours hold in front of a bright sky
 	back.Size = UDim2.new(1, 0, 0, height)
-	Theme.corner(back, 3)
-	back.Parent = parent
-	local function strip(name: string, tint: Color3): Frame
-		local frame = Instance.new("Frame")
-		frame.Name = name
-		frame.BackgroundColor3 = tint
-		frame.BorderSizePixel = 0
-		frame.Size = UDim2.fromScale(1, 1)
-		Theme.corner(frame, 3)
-		frame.Parent = back
-		return frame
+	back.LayoutOrder = order
+	Theme.corner(back, 2)
+	back.Parent = root
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.ZIndex = 2
+	Theme.corner(fill, 2)
+	fill.Parent = back
+	Theme.gem(back, 0, 0.5, height)
+	Theme.gem(back, 1, 0.5, height)
+	return fill, back
+end
+
+-- Always through a tween: a newer one on the same line replaces the one that still runs.
+local function slide(fill: Frame, share: number, info: TweenInfo)
+	TweenService:Create(fill, info, { Size = UDim2.fromScale(math.clamp(share, 0, 1), 1) }):Play()
+end
+
+local function showLow(on: boolean)
+	if on == low then
+		return
 	end
-	local trail = strip("Trail", TRAIL)
-	return back, strip("Fill", color), trail
+	low = on
+	healthText.TextColor3 = if on then Theme.LOSS else Theme.TEXT
+	if on and not GuiService.ReducedMotionEnabled then
+		lowPulse:Play()
+	else
+		lowPulse:Cancel()
+		healthFill.BackgroundColor3 = Theme.HEALTH
+	end
 end
 
 local function showHealth(humanoid: Humanoid, instant: boolean?)
 	local max = math.max(humanoid.MaxHealth, 1)
 	local health = math.clamp(humanoid.Health, 0, max)
-	local size = UDim2.fromScale(health / max, 1)
-	hpText.Text = `{math.ceil(health)} / {math.ceil(max)}`
+	local share = health / max
+	healthText.Text = `{math.ceil(health)} / {math.ceil(max)}`
+	showLow(share < LOW)
 	drainTicket += 1
 	if instant then
-		hpFill.Size, hpTrail.Size = size, size
+		slide(healthFill, share, NOW)
+		slide(healthTrail, share, NOW)
 		return
 	end
-	TweenService:Create(hpFill, Theme.MOTION.quick, { Size = size }):Play()
-	if hpTrail.Size.X.Scale <= size.X.Scale then
-		TweenService:Create(hpTrail, Theme.MOTION.quick, { Size = size }):Play()
+	slide(healthFill, share, Theme.MOTION.quick)
+	if healthTrail.Size.X.Scale <= share then
+		slide(healthTrail, share, Theme.MOTION.quick)
 		return
 	end
 	local mine = drainTicket
 	task.delay(DRAIN_HOLD, function()
 		if drainTicket == mine then -- a newer change drains the whole strip itself
-			TweenService:Create(hpTrail, Theme.MOTION.drain, { Size = size }):Play()
+			slide(healthTrail, share, Theme.MOTION.drain)
 		end
 	end)
 end
@@ -91,7 +122,7 @@ local function bindCharacter(character: Model)
 	table.insert(
 		humanoidLinks,
 		humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(function()
-			showHealth(humanoid)
+			showHealth(humanoid, true) -- a gear change is no hit: no pale strip
 		end)
 	)
 end
@@ -102,7 +133,18 @@ local function showStamina()
 	local current = if type(value) == "number" then value else 100
 	local limit = if type(max) == "number" and max > 0 then max else 100
 	staminaFill.Size = UDim2.fromScale(math.clamp(current / limit, 0, 1), 1)
-	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else STAMINA
+	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else Theme.STAMINA
+end
+
+-- One tween carries the line to full at the regeneration speed, so nothing runs while the mana is full.
+local function showMana()
+	local mana = Mana.of(player)
+	if mana >= Mana.MAX then
+		slide(manaFill, 1, NOW)
+		return
+	end
+	manaFill.Size = UDim2.fromScale(mana / Mana.MAX, 1)
+	slide(manaFill, 1, TweenInfo.new((Mana.MAX - mana) / Mana.REGEN, Enum.EasingStyle.Linear))
 end
 
 local function showRank()
@@ -118,32 +160,36 @@ function Vitals.build(screen: ScreenGui)
 	root.Parent = screen
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 3)
+	list.Padding = UDim.new(0, SIZE.gap)
 	list.Parent = root
 
 	local top = Instance.new("Frame")
 	top.Name = "Top"
 	top.BackgroundTransparency = 1
-	top.Size = UDim2.new(1, 0, 0, 16)
+	top.Size = UDim2.new(1, 0, 0, SIZE.text)
 	top.LayoutOrder = 1
 	top.Parent = root
 	rankText = Theme.label(top, "Reader", { size = 14, title = true, color = Theme.GOLD })
 	rankText.Size = UDim2.fromScale(0.5, 1)
-	hpText = Theme.label(top, "", { size = 12, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
-	hpText.AnchorPoint = Vector2.new(1, 0)
-	hpText.Position = UDim2.fromScale(1, 0)
-	hpText.Size = UDim2.fromScale(0.5, 1)
-	for _, label in { rankText, hpText } do -- readable over bright ground
+	healthText = Theme.label(top, "", { size = 12, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
+	healthText.AnchorPoint = Vector2.new(1, 0)
+	healthText.Position = UDim2.fromScale(1, 0)
+	healthText.Size = UDim2.fromScale(0.5, 1)
+	for _, label in { rankText, healthText } do -- readable over bright ground
 		label.TextStrokeColor3 = Theme.INK
 		label.TextStrokeTransparency = 0
 	end
 
-	local hp
-	hp, hpFill, hpTrail = bar(root, 14, HP_RED)
-	hp.LayoutOrder = 2
-	local stamina
-	stamina, staminaFill = bar(root, 6, STAMINA)
-	stamina.LayoutOrder = 3
+	local health
+	healthFill, health = line("Health", SIZE.health, Theme.HEALTH, 2)
+	healthTrail = healthFill:Clone()
+	healthTrail.Name = "Trail"
+	healthTrail.BackgroundColor3 = TRAIL
+	healthTrail.ZIndex = 1 -- behind the fill
+	healthTrail.Parent = health
+	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = LOW_GLOW })
+	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
+	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)
@@ -151,19 +197,18 @@ function Vitals.build(screen: ScreenGui)
 	player:GetAttributeChangedSignal("Stamina"):Connect(showStamina)
 	player:GetAttributeChangedSignal("StaminaMax"):Connect(showStamina)
 	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
+	showMana()
+	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(showMana)
 	if player.Character then
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
 end
 
--- Bottom-centre, on top of the hotbar's row.
-function Vitals.layout(touch: boolean, scale: number)
-	local width = CombatUIConfig.SIZES.vitalsWidth * (if touch then math.max(scale, 0.8) else scale)
-	root.Size = UDim2.fromOffset(width, 16 + 3 + 14 + 3 + 6)
-	local hotbar = CombatUIConfig.HOTBAR -- the vitals sit on top of the hotbar
-	local above = if touch then hotbar.touchBottom + hotbar.touchSlot else hotbar.bottom + hotbar.slot
-	root.Position = UDim2.new(0.5, 0, 1, -(above + hotbar.gap))
+-- Bottom-centre, on top of the hotbar.
+function Vitals.layout(touch: boolean)
+	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
+	root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(touch))
 end
 
 return Vitals

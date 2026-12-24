@@ -51,12 +51,15 @@ return function()
 
 	local now = { health = 60, maxHealth = 100, speed = 24, buff = 1 }
 	local both = InventoryConfig.preview({ heal = 50, speed = 1.25 }, now)
-	assert(both.Health.text == "60 -> 100 (+40)" and both.Health.gain, "healing stops at full health")
-	assert(both.Speed.text == "24 -> 30 (+25%)" and both.Speed.after == "30", "speed in percent")
+	assert(
+		both.Health.delta == "+40" and both.Health.after == "100" and both.Health.gain,
+		"healing stops at full health"
+	)
+	assert(both.Speed.delta == "+25%" and both.Speed.after == "30", "speed in percent")
 	now = { health = 100, maxHealth = 100, speed = 30, buff = 1.25 }
 	local weaker = InventoryConfig.preview({ heal = 50, speed = 1.15 }, now)
 	assert(weaker.Health == nil, "nothing to heal")
-	assert(weaker.Speed.text == "30 -> 28 (-7%)" and not weaker.Speed.gain, "a weaker buff replaces the running one")
+	assert(weaker.Speed.delta == "-7%" and not weaker.Speed.gain, "a weaker buff replaces the running one")
 
 	assert(InventoryConfig.sideShift(0.5, 10, 50, 2) == 0, "centred needs no shift")
 	-- At fov 90 the half height at distance 10 is 10, so the left edge at aspect 2 is 20 studs away.

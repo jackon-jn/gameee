@@ -135,7 +135,7 @@ end
 
 -- What the anvil would do with the tool in the local player's hand: nil without one, else the prompt's line and
 -- whether it can start.
-local function upgrade(): (string?, boolean)
+function Forge.upgrade(): (string?, boolean)
 	local player = Players.LocalPlayer
 	local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if not tool or not table.find(GatheringConfig.TOOLS, tool.Name) then
@@ -177,7 +177,7 @@ local function paintPrompt(anvil: Instance)
 	if not prompt then
 		return
 	end
-	local text = upgrade()
+	local text = Forge.upgrade()
 	prompt.ActionText = if cooling[anvil :: BasePart] then "Cooling..." elseif text then "Upgrade" else "Forge"
 	prompt.ObjectText = text or "Anvil"
 end
@@ -638,7 +638,7 @@ function Forge.start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local anvil = prompt.Parent
 		if who == player and anvil and CollectionService:HasTag(anvil, "ForgeAnvil") then
-			local text, ready = upgrade()
+			local text, ready = Forge.upgrade()
 			if text and not ready then
 				Banners.toast(text, nil, Theme.MUTED)
 			end

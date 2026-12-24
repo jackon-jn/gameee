@@ -1,6 +1,6 @@
 --!strict
--- Top-centre toasts (below the story tracker; on a phone one at a time in the top-bar strip, the only free spot), plus a slim parchment banner under the minimap
--- (top-right on phones) with the time of day, the weather and the next-weather countdown.
+-- Top-centre toasts (below the story tracker; on a phone one at a time in the top-bar strip, the only free spot), plus a slim badge on the minimap's lower rim
+-- (top-right on phones) with the time of day and the weather, and the next weather's countdown under it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -25,8 +25,9 @@ local RIBBON_TOP = 62 -- px, on a phone: under the Bag and Settings buttons
 local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
-local CHIP_TALL, CHIP_SLIM = 42, 26 -- px: two lines, or one on a phone
-Banners.CHIP_WIDTH = 190
+Banners.CHIP_TALL = 26
+Banners.CHIP_WIDTH = 190 -- on a phone; on the map's rim the badge is as wide as its text
+Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line take under the map's rim
 
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
@@ -34,10 +35,10 @@ local active: { Frame } = {}
 local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
 local chapterGroup: CanvasGroup? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
-local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the banner is built
+local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
 
 local function onPhone(): boolean
-	return chipTop == nil -- only a phone has no map above the time banner (Minimap)
+	return chipTop == nil -- only a phone has no map under the time badge (Minimap)
 end
 
 local function toastPlace(): UDim2
@@ -134,19 +135,14 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	slot.Size = UDim2.new(1, 0, 0, height)
 	slot.LayoutOrder = toastCount
 	local card = Instance.new("CanvasGroup")
-	card.BackgroundColor3 = Theme.PAPER
-	card.BackgroundTransparency = Theme.PAPER_ALPHA
-	card:SetAttribute("Paper", true)
+	card.BackgroundColor3 = Theme.GLASS
+	card.BackgroundTransparency = Theme.GLASS_ALPHA
 	card.BorderSizePixel = 0
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, if big then Theme.GOLD else Theme.WOOD_DARK, 2, 0)
-	local tint = Theme.ink(color or Theme.TEXT)
-	if color and tint == color then
-		tint = color:Lerp(Theme.INK_TEXT, 0.5) -- an event's bright colour, dark enough to read on paper
-	end
+	Theme.stroke(card, Theme.GOLD, if big then 2 else 1, if big then 0 else 0.25)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -154,7 +150,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	local head = Theme.label(card, title, {
 		size = if big then 28 else 20,
 		title = true,
-		color = tint,
+		color = color or Theme.TEXT,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)
@@ -183,7 +179,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	end)
 end
 
--- A chapter banner: a parchment ribbon across the upper third (same look as the zone banner), one at a time.
+-- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
 local chapterGui: ScreenGui? = nil
 local chapterHead: TextLabel? = nil
 local chapterBody: TextLabel? = nil
@@ -198,7 +194,7 @@ function Banners.chapter(title: string, subtitle: string)
 		local screen = Theme.screen("ChapterBanner", 16)
 		screen.IgnoreGuiInset = true
 		local group = Instance.new("CanvasGroup")
-		group.BackgroundColor3 = Color3.fromRGB(226, 211, 176)
+		group.BackgroundColor3 = Theme.GLASS
 		group.BorderSizePixel = 0
 		group.AnchorPoint = Vector2.new(0, 0.5)
 		group.Position = UDim2.fromScale(0, 0.3)
@@ -208,26 +204,22 @@ function Banners.chapter(title: string, subtitle: string)
 		local fade = Instance.new("UIGradient")
 		fade.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, 0.08),
-			NumberSequenceKeypoint.new(0.75, 0.08),
+			NumberSequenceKeypoint.new(0.25, Theme.GLASS_ALPHA),
+			NumberSequenceKeypoint.new(0.75, Theme.GLASS_ALPHA),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		fade.Parent = group
 		local head = Theme.label(
 			group,
 			"",
-			{ size = 40, title = true, color = Color3.fromRGB(58, 42, 28), alignX = Enum.TextXAlignment.Center }
+			{ size = 40, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
 		head.AnchorPoint = Vector2.new(0.5, 0)
 		head.Position = UDim2.fromScale(0.5, 0.08)
 		head.Size = UDim2.fromScale(0.9, 0.55)
 		head.TextScaled = true
 		head.TextStrokeTransparency = 1
-		local body = Theme.label(
-			group,
-			"",
-			{ size = 20, color = Color3.fromRGB(120, 84, 40), alignX = Enum.TextXAlignment.Center }
-		)
+		local body = Theme.label(group, "", { size = 20, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
 		body.AnchorPoint = Vector2.new(0.5, 0)
 		body.Position = UDim2.fromScale(0.5, 0.64)
 		body.Size = UDim2.fromScale(0.9, 0.28)
@@ -310,46 +302,51 @@ local function currentWeather(): string
 end
 
 local chip: Frame? = nil
+local timeLabel: TextLabel
+local nextLabel: TextLabel
 local function fitChip()
 	if chip then
 		local top = chipTop
-		-- centred under the map, but never past the right margin; without a map above it, in the corner on one line
-		local centre = if top then math.min(chipCentre, -12 - Banners.CHIP_WIDTH / 2) else -12 - Banners.CHIP_WIDTH / 2
-		chip.Position = UDim2.new(1, centre, 0, top or 12)
-		chip.Size = UDim2.fromOffset(Banners.CHIP_WIDTH, if top then CHIP_TALL else CHIP_SLIM)
+		-- centred on the map's rim, but never past the right margin; without a map there, in the corner
+		local width = if top then math.ceil(timeLabel.TextBounds.X) + 28 else Banners.CHIP_WIDTH
+		local centre = if top then math.min(chipCentre, -12 - width / 2) else -12 - width / 2
+		chip.Position = UDim2.new(1, centre, 0, top or 12 + Banners.CHIP_TALL / 2)
+		chip.Size = UDim2.fromOffset(width, Banners.CHIP_TALL)
+		nextLabel.Position = UDim2.new(1, centre, 0, (top or 0) + Banners.CHIP_TALL / 2 + 2)
 	end
 end
 
--- Puts the time banner under the minimap: its centre from the right screen edge and its top, or nil for the corner.
+-- Puts the time badge on the minimap: its centre from the right screen edge and the map's lower rim, or nil for the corner.
 function Banners.placeTime(centre: number, top: number?)
 	chipCentre, chipTop = centre, top
 	placeToasts()
 	fitChip()
 end
 
-local function buildChip(): (TextLabel, TextLabel)
-	local screen = Theme.screen("TimeChip", 1) -- its own low HUD screen, so it fades with the HUD while a map is held
+local function buildChip()
+	-- its own low HUD screen just over the minimap's, so it fades with the HUD while a map is held
+	local screen = Theme.screen("TimeChip", 6)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 	local box = Theme.panel(screen, "Chip")
-	box.AnchorPoint = Vector2.new(0.5, 0)
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Parent = box
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.Parent = box
-	local function row(size: number, color: Color3?, order: number): TextLabel
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	Theme.gem(box, 0, 0.5, 8)
+	Theme.gem(box, 1, 0.5, 8)
+	local function line(parent: Instance, size: number, color: Color3?): TextLabel
 		local label =
-			Theme.label(box, "", { size = size, bold = order == 1, color = color, alignX = Enum.TextXAlignment.Center })
-		label.Size = UDim2.new(1, 0, 0, size + 5)
-		label.LayoutOrder = order
+			Theme.label(parent, "", { size = size, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Size = UDim2.fromOffset(300, size + 5)
+		label.TextWrapped = false
 		return label
 	end
+	timeLabel, nextLabel = line(box, 13), line(screen, 12, Theme.PARCHMENT)
+	timeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	timeLabel.Position = UDim2.fromScale(0.5, 0.5)
+	nextLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
+	nextLabel.TextStrokeTransparency = 0
+	timeLabel:GetPropertyChangedSignal("TextBounds"):Connect(fitChip)
 	chip = box
 	fitChip()
-	return row(13, nil, 1), row(12, Theme.MUTED, 2)
 end
 
 -- Toast for a weather that is active now or has just begun.
@@ -391,7 +388,7 @@ function Banners.start()
 		return os.clock() - startedAt < QUIET_SECONDS
 	end
 
-	local timeLabel, nextLabel = buildChip()
+	buildChip()
 	local wasNight: boolean? = nil
 	local lastWeather = currentWeather()
 
@@ -495,7 +492,7 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- the one-line banner has no room for it
+		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
 	end)
 end
 

@@ -63,7 +63,7 @@ MiningConfig.KINDS = {
 		hp = 160,
 		min = 1,
 		max = 1,
-		respawn = 240,
+		respawn = 180,
 		size = 7,
 		color = Color3.fromRGB(104, 74, 138),
 		glow = 1.6,
@@ -77,7 +77,7 @@ MiningConfig.KINDS = {
 		hp = 240,
 		min = 1,
 		max = 1,
-		respawn = 480,
+		respawn = 240,
 		size = 8,
 		color = Color3.fromRGB(96, 118, 148),
 		glow = 1.6,
@@ -143,6 +143,9 @@ MiningConfig.TREES = {
 export type Spot = { kind: string, at: Vector2, from: number }
 local LAND, CAVE = 400, -520
 MiningConfig.SPOTS = {
+	-- one outside each cave mouth, by daylight
+	{ kind = "Iron", at = V2(-319, -762), from = LAND },
+	{ kind = "Iron", at = V2(120, 1566), from = LAND },
 	{ kind = "Iron", at = V2(-1524, 385), from = LAND },
 	{ kind = "Iron", at = V2(-1599, 322), from = LAND },
 	{ kind = "Iron", at = V2(-1808, 337), from = LAND },

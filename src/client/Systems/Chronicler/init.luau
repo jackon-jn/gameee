@@ -1,6 +1,6 @@
 --!strict
 -- The Chronicler: shows the server's Chronicle lines one at a time, as ink bleeding in at the lower third (prose) or a
--- gold-edged parchment strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
+-- gold-edged glass strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -71,7 +71,8 @@ local function build()
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.22)
 	group.Size = UDim2.new(1, -2 * STRIP_SIDE, 0.1, 0)
-	group.BackgroundColor3 = Theme.PARCHMENT
+	group.BackgroundColor3 = Theme.GLASS
+	group.BackgroundTransparency = Theme.GLASS_ALPHA
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
 	Theme.corner(group)
@@ -81,12 +82,14 @@ local function build()
 	stripCap.MaxSize = Vector2.new(480, 72) -- clears the top-left minimap on a 1280 px desktop
 	stripCap.Parent = group
 	group.Parent = screen
-	local text =
-		Theme.label(group, "", { size = 20, title = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+	local text = Theme.label(
+		group,
+		"",
+		{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
 	text.Size = UDim2.new(1, -20, 1, 0)
 	text.Position = UDim2.fromOffset(10, 0)
 	text.TextScaled = true
-	text.TextStrokeTransparency = 1
 	local textLimit = text:FindFirstChildOfClass("UITextSizeConstraint")
 	if textLimit then
 		textLimit.MinTextSize = 12

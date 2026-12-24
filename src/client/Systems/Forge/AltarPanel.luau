@@ -78,14 +78,15 @@ local function offer(boostId: string)
 end
 
 function AltarPanel.open(altar: BasePart)
-	AltarPanel.close()
-	local gui = Theme.screen("ForgeAltar", 11)
+	Theme.claimPanel(AltarPanel.close) -- closes whichever panel was open, this one included
+	local gui = Theme.screen("ForgeAltar", 21) -- as the Bag
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
 	local frame = Theme.panel(gui, "Panel")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromScale(0.7, 0.8)
+	frame.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 200)
 	limit.MaxSize = Vector2.new(460, 420)
@@ -94,11 +95,8 @@ function AltarPanel.open(altar: BasePart)
 	local title = Theme.label(frame, "Altar of Offerings", { size = 22, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(Theme.PADDING, 0)
 	title.Size = UDim2.new(1, -(Theme.PADDING + 56), 0, 44)
-	local close = Theme.button(frame, "X", 20)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -4, 0, 0)
-	close.Size = UDim2.fromOffset(48, 44)
-	close.Activated:Connect(AltarPanel.close)
+	Theme.sealButton(frame).Activated:Connect(AltarPanel.close)
+	Theme.ornaments(frame)
 
 	local message =
 		Theme.label(frame, "Offer blades for charges this server.", { size = Theme.TEXT_SMALL, color = Theme.MUTED })
@@ -119,6 +117,7 @@ function AltarPanel.open(altar: BasePart)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 6)
 	list.Parent = scroll
+	Theme.rowInset(scroll)
 
 	local rows: { [string]: Row } = {}
 	for index, boost in ForgeRules.BOOSTS do
@@ -175,7 +174,7 @@ function AltarPanel.start()
 		local open = current
 		if open and type(text) == "string" then
 			open.message.Text = text
-			open.message.TextColor3 = if ok == true then Theme.ink(Theme.GOLD) else Theme.WAX
+			open.message.TextColor3 = if ok == true then Theme.GOLD else Theme.LOSS
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)

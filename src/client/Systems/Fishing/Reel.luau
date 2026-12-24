@@ -12,10 +12,11 @@ local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
-local VITALS = 48 -- px the CombatHud bars take above the hotbar
 local RATING_COLORS = { Perfect = Theme.GOLD, Great = Theme.PARCHMENT, Bad = Theme.MUTED } :: { [string]: Color3 }
 
 local Reel = {}
+
+Reel.VITALS = CombatUIConfig.VITALS.tall + CombatUIConfig.HOTBAR.gap -- px the vitals take at the safe area's bottom
 
 function Reel.isTouch(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -71,7 +72,7 @@ function Reel.meter(alpha: number?)
 		local gui = Theme.screen("FishingMeter", 6)
 		local back = box(Reel.safeArea(gui, false), Theme.INK, Theme.INK_ALPHA)
 		back.AnchorPoint = Vector2.new(0.5, 1)
-		back.Position = UDim2.new(0.5, 0, 1, -VITALS)
+		back.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS)
 		back.Size = UDim2.fromOffset(160, 10)
 		Theme.stroke(back)
 		meterGui, meterFill = gui, box(back, Theme.GOLD, 0)
@@ -183,7 +184,7 @@ function Reel.show(rarity: string)
 	track.AnchorPoint = Vector2.new(0.5, 0)
 	track.Position = UDim2.fromScale(0.5, 0)
 	track.Size = UDim2.new(0, width, 1, -36)
-	Theme.stroke(track, Theme.WOOD_DARK, 2, 0)
+	Theme.stroke(track, Theme.GOLD, 1, 0.25)
 	playerBar = box(track, Theme.GOLD, 0.1)
 	playerBar.AnchorPoint = Vector2.new(0, 1)
 	marker = box(track, Theme.PARCHMENT, 0)

@@ -120,7 +120,11 @@ function MapArt.pin(parent: Instance?, glyph: string, size: number): ImageLabel
 	return pin
 end
 
-local function sheet(parent: Instance, name: string, tiles: { { string } }, clear: number?): Frame
+-- The land was painted in fresh greens; every map shows it aged to olive and sage, so the icons on it stand out.
+local AGED = Color3.fromRGB(255, 225, 190)
+local WASH, WASH_CLEAR = Color3.fromRGB(168, 158, 112), 0.55
+
+local function sheet(parent: Instance, name: string, tiles: { { string } }, clear: number?, tint: Color3?): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
 	frame.BackgroundTransparency = 1
@@ -133,6 +137,7 @@ local function sheet(parent: Instance, name: string, tiles: { { string } }, clea
 			tile.Image = "rbxassetid://" .. id
 			tile.Position = UDim2.fromScale((c - 1) / 4, (r - 1) / 4)
 			tile.ImageTransparency = clear or 0
+			tile.ImageColor3 = tint or Color3.new(1, 1, 1)
 			local lap = if clear then 0 else 1 -- 1 px overlap hides seams; see-through tiles would show it as a line
 			tile.Size = UDim2.new(0.25, lap, 0.25, lap)
 			tile.Parent = frame
@@ -144,12 +149,21 @@ end
 
 -- The 16 map tiles in a frame that fills its parent; size the parent to 2 * HALF studs on screen.
 function MapArt.tiles(parent: Instance, clear: number?): Frame
-	return sheet(parent, "Tiles", TILES, clear)
+	local frame = sheet(parent, "Tiles", TILES, clear, AGED)
+	local wash = Instance.new("Frame")
+	wash.Name = "Wash"
+	wash.BackgroundColor3 = WASH
+	wash.BackgroundTransparency = 1 - (1 - WASH_CLEAR) * (1 - (clear or 0))
+	wash.BorderSizePixel = 0
+	wash.Size = UDim2.fromScale(1, 1)
+	wash.ZIndex = 2
+	wash.Parent = frame
+	return frame
 end
 
 -- The water alone, clear over land.
 function MapArt.water(parent: Instance): Frame
-	return sheet(parent, "Water", WATER)
+	return sheet(parent, "Water", WATER, nil, AGED)
 end
 
 function MapArt.poiGlyph(key: string): string

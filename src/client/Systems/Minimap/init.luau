@@ -131,6 +131,17 @@ function Minimap.footSpot(): (Vector2, UDim2)
 	return Vector2.new(0.5, 1), UDim2.fromOffset(MARGIN + size / 2, MARGIN + size)
 end
 
+-- The free space under the map's texts, or under the time badge on a phone: its centre's px from the right screen edge,
+-- and its top.
+function Minimap.underSpot(): (number, number)
+	if onRight() then
+		-- as drawn now, so a zoomed map pushes it down; another system may ask before the map is built
+		local size = if holder then holder.Size.X.Offset else Minimap.size()
+		return -MARGIN - size / 2, MARGIN + size + Banners.CHIP_UNDER + NAME_HEIGHT + 6
+	end
+	return -MARGIN - Banners.CHIP_WIDTH / 2, MARGIN + Banners.CHIP_TALL + 6
+end
+
 local function rootPart(): BasePart?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
@@ -149,19 +160,6 @@ local function dot(size: number, color: Color3): Frame
 	return frame
 end
 
--- The temporary day-clock button (DevClock, made in the place) sits on the left edge, over a phone's map: there it goes
--- to the free top-right strip. Drop with the tool.
-local function moveDevButton()
-	local dev = player:WaitForChild("PlayerGui"):WaitForChild("DevClock", 30)
-	local button = dev and dev:WaitForChild("Next", 5)
-	if button and button:IsA("TextButton") and not onRight() then
-		button.AnchorPoint = Vector2.new(1, 0)
-		button.Position = UDim2.new(1, -MARGIN, 0, -44)
-		button.Size = UDim2.fromOffset(136, 40)
-		button.TextWrapped = true
-	end
-end
-
 local function resize()
 	touchMode = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local size = Minimap.size()
@@ -174,10 +172,10 @@ local function resize()
 	local inset = if right then -MARGIN else MARGIN
 	holder.AnchorPoint = Vector2.new(side, 0)
 	holder.Position = UDim2.new(side, inset, 0, MARGIN)
-	-- the region's name under the map (clear of its 4 px bezel), centred on it, then the time banner on the right side
+	-- on the right side the time badge sits on the map's lower rim, with the region's name under it
 	local centre = inset + (if right then -size / 2 else size / 2)
-	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + 6)
-	Banners.placeTime(centre, if right then MARGIN + size + 6 + NAME_HEIGHT + 4 else nil)
+	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + (if right then Banners.CHIP_UNDER else 6))
+	Banners.placeTime(centre, if right then MARGIN + size else nil)
 	beaconButton.Visible = touchMode
 	beaconButton.Position = Theme.touchRowPosition(3)
 	resizedEvent:Fire()
@@ -585,6 +583,7 @@ local function addNpc(part: BasePart)
 		if info then info.letter else "?",
 		{ size = 10, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center }
 	)
+	letter.TextStrokeTransparency = 1
 	letter.Size = UDim2.fromScale(1, 1)
 	letter.ZIndex = 4
 	npcMarks[part] = mark
@@ -627,7 +626,6 @@ function Minimap.start()
 	end)
 	makeInput()
 	resize()
-	task.spawn(moveDevButton)
 	beaconButton.Activated:Connect(dropBeacon)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(resize)
 	Settings.changed:Connect(function(key)

@@ -1,6 +1,6 @@
 --!strict
--- The journal's Collections tab: a chip per category and a grid of its entries. Found ones show their name, missing ones
--- a faded silhouette tile with "?". A found entry with a tip is a button that shows it under the grid
+-- The journal's Collections tab: an underlined tab per category and a grid of its entries. Found ones show their name,
+-- missing ones a faded silhouette tile with "?". A found entry with a tip is a button that shows it under the grid
 -- (docs/MVP-SPEC.md "Gathering"). The server sends the lists; this only draws them.
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local Ui = require(script.Parent.Ui)
@@ -18,33 +18,14 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local data: Ui.Data? = nil
 	local picked = 1
 	local opened: string? = nil -- name of the entry whose tip shows
-	local chipRow = Instance.new("ScrollingFrame") -- scrolls sideways: the chips are wider than a phone's page
-	chipRow.BackgroundTransparency = 1
-	chipRow.BorderSizePixel = 0
-	chipRow.Position = UDim2.fromOffset(8, 4)
-	chipRow.Size = UDim2.new(1, -16, 0, 48)
-	chipRow.CanvasSize = UDim2.new()
-	chipRow.AutomaticCanvasSize = Enum.AutomaticSize.X
-	chipRow.ScrollingDirection = Enum.ScrollingDirection.X
-	chipRow.ScrollBarThickness = 4
-	chipRow.ScrollBarImageColor3 = Ui.INK
-	chipRow.Selectable = false
-	chipRow.Parent = root
-	local row = Instance.new("UIListLayout")
-	row.FillDirection = Enum.FillDirection.Horizontal
-	row.Padding = UDim.new(0, 6)
-	row.SortOrder = Enum.SortOrder.LayoutOrder
-	row.Parent = chipRow
-	local inset = Instance.new("UIPadding") -- room for the chips' outline
-	inset.PaddingTop, inset.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2)
-	inset.Parent = chipRow
+	local tabRow = Ui.tabRow(root)
 	local count = Ui.text(root, "", 16, { bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 0)
-	count.Position = UDim2.new(1, -10, 0, 52)
+	count.Position = UDim2.new(1, -14, 0, 46)
 	count.Size = UDim2.fromOffset(160, 24)
 	local grid = Ui.list(root)
-	grid.Position = UDim2.fromOffset(8, 80)
-	grid.Size = UDim2.new(1, -16, 1, -88)
+	grid.Position = UDim2.fromOffset(2, 70)
+	grid.Size = UDim2.new(1, -6, 1, -74)
 	local layout = grid:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout:Destroy() -- the grid has its own layout
@@ -68,18 +49,18 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local function showTip(text: string?)
 		tip.Text = text or ""
 		tip.Visible = text ~= nil
-		grid.Size = UDim2.new(1, -16, 1, if text then -128 else -88)
+		grid.Size = UDim2.new(1, -6, 1, if text then -114 else -74)
 	end
 
 	local refresh: () -> () = function() end
 	refresh = function()
-		for _, child in chipRow:GetChildren() do
+		for _, child in tabRow:GetChildren() do
 			if child:IsA("TextButton") then
 				child:Destroy()
 			end
 		end
 		for _, child in grid:GetChildren() do
-			if not child:IsA("UIGridLayout") then
+			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
 		end
@@ -92,9 +73,9 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			return
 		end
 		for i, c in d.collections do
-			local chip = Ui.chip(chipRow, c.name, 96, 40, i == picked)
-			chip.LayoutOrder = i
-			chip.Activated:Connect(function()
+			local tab = Ui.tab(tabRow, c.name, 112, i)
+			Theme.openTab(tab, i == picked)
+			tab.Activated:Connect(function()
 				picked, opened = i, nil
 				refresh()
 			end)

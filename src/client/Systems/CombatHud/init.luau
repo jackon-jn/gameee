@@ -1,7 +1,8 @@
 --!strict
--- Combat HUD shell (display only, binds no ability keys): the skills bottom-right (with a mouse or gamepad a row of
--- square slots, Q E R F C; on touch a round cluster with Attack and Quick item), the ultimate's charge ring, chat window
--- placement, and the vitals and the system menu from the helper modules (the parchment hotbar is the Hotbar system). Hook API for Combat: setSlot, setCooldown, setUltCharge, quickItem (see MVP-SPEC).
+-- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
+-- gamepad a row, Q E R F C; on touch a cluster with Attack and Quick item), the ultimate's charge ring, chat window
+-- placement, and the vitals and the system menu from the helper modules (the hotbar is the Hotbar system). Hook API for
+-- Combat: setSlot, setCooldown, setUltCharge, quickItem (see MVP-SPEC).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Palette = require(ReplicatedStorage.Shared.ColorPaletteConfig)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
@@ -18,7 +20,7 @@ local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
 
 local GOLD = Palette.ACCENT.AetherGold.color
-local EDGE = 16 -- the square skill row's distance from the right and bottom screen edges
+local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
 local ROW = { "Ultimate", "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F C
 local NAME_ICONS = { Attack = "Attack", ["Wind Slash"] = "Blade" } -- bag-sheet icons for skills that bring none
 
@@ -28,24 +30,26 @@ local quickEvent = Instance.new("BindableEvent")
 local CombatHud = {}
 CombatHud.quickItem = quickEvent.Event -- fires when Z is tapped (Minimap decides tap versus hold-to-zoom)
 
-export type SlotInfo = { name: string, icon: string?, locked: boolean? }
+-- `cost` is the skill's mana: shown on the slot, which greys while the player has less.
+export type SlotInfo = { name: string, icon: string?, locked: boolean?, cost: number? }
 
 type SlotView = {
 	def: CombatUIConfig.Slot,
 	frame: CanvasGroup,
 	name: TextLabel,
 	key: TextLabel,
+	cost: TextLabel,
 	icon: ImageLabel,
 	overlay: Frame,
 	countdown: TextLabel,
-	corner: UICorner,
 	diameter: number,
+	locked: boolean,
+	mana: number?,
 	sweep: Tween?,
 }
 
 local views: { [string]: SlotView } = {}
 local ring: Frame
-local ringCorner: UICorner
 local ringGradient: UIGradient
 local ringLink: RBXScriptConnection? = nil
 local screen: ScreenGui
@@ -71,43 +75,51 @@ local function anchorX(scale: number): number
 	return 8 + CombatUIConfig.SIZES.attack * scale / 2
 end
 
--- Width of the square skill row.
+-- Width of the skill row.
 local function rowWidth(): number
 	return #ROW * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
 end
 
-local function circle(frame: GuiObject): UICorner
+local function circle(frame: GuiObject)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = frame
-	return corner
 end
 
 local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to its rounded shape
 	frame.Name = def.id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	local corner = circle(frame)
+	circle(frame)
 	Theme.brown(frame)
 	frame.Parent = screen
 
 	local icon = Instance.new("ImageLabel")
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.52)
-	icon.Size = UDim2.fromScale(0.62, 0.62)
+	icon.Position = UDim2.fromScale(0.5, 0.46)
 	icon.ImageColor3 = Theme.TAN_LIGHT
 	icon.Visible = false
 	icon.Parent = frame
 
 	local name = Theme.label(frame, "", { size = 11, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
-	name.Position = UDim2.fromScale(0, 0.25)
-	name.Size = UDim2.fromScale(1, 0.55)
+	name.Position = UDim2.fromScale(0.1, 0.22)
+	name.Size = UDim2.fromScale(0.8, 0.46)
 	name.TextScaled = true -- a phone's circles are 32 px wide: a long name shrinks instead of losing letters
 
-	local key = Theme.label(frame, def.key, { size = 11, bold = true, color = Theme.TAN_LIGHT })
-	key.Position = UDim2.fromOffset(5, 2)
-	key.Size = UDim2.new(1, -6, 0, 13)
+	-- Small text on the circle's top or bottom edge.
+	local function edgeLabel(text: string, color: Color3, y: UDim): TextLabel
+		local label =
+			Theme.label(frame, text, { size = 11, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
+		label.Position = UDim2.new(UDim.new(), y)
+		label.Size = UDim2.new(1, 0, 0, 13)
+		label.TextStrokeColor3 = Theme.INK
+		label.TextStrokeTransparency = 0
+		label.ZIndex = 6
+		return label
+	end
+	local key = edgeLabel(def.key, Theme.TAN_LIGHT, UDim.new(1, -15))
+	local cost = edgeLabel("", Theme.MANA, UDim.new(0, 2))
 
 	local overlay = Instance.new("Frame") -- shrinks from full to nothing over the cooldown
 	overlay.AnchorPoint = Vector2.new(0, 1)
@@ -130,11 +142,12 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 		frame = frame,
 		name = name,
 		key = key,
+		cost = cost,
 		icon = icon,
-		corner = corner,
 		overlay = overlay,
 		countdown = countdown,
 		diameter = diameterOf(def.kind),
+		locked = false,
 	}
 end
 
@@ -187,26 +200,25 @@ local function layout()
 		ay = if small then 90 + 4 + half else 210 + 4 + below
 	end
 	local width = screen.AbsoluteSize.X
-	local bar, square = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
-	-- a window too narrow for the hotbar's row and the skills side by side lifts the skills above the row
+	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
+	-- a window too narrow for the hotbar and the skills side by side lifts the skills above the row
 	-- and one too narrow for the vitals beside them lifts them above the vitals too
 	local free = width / 2 - rowWidth() - EDGE - bar.gap
 	local rowUp = EDGE
-	if free < CombatUIConfig.SIZES.vitalsWidth / 2 then
+	if free < CombatUIConfig.VITALS.width / 2 then
 		rowUp = CombatUIConfig.stackTop(false)
 	elseif free < CombatUIConfig.bottomRow(width).half then
 		rowUp = bar.bottom + bar.slot + bar.gap
 	end
 	for id, view in views do
 		view.key.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-		view.corner.CornerRadius = if touch then UDim.new(0.5, 0) else UDim.new(0, 6)
 		if not touch then
 			local at = table.find(ROW, id)
 			view.frame.Visible = at ~= nil -- Attack, Dash and Quick keep their keys but need no button
 			if at then
-				local x = -EDGE - rowWidth() + (at - 1) * (square + bar.gap) + square / 2
-				view.frame.Size = UDim2.fromOffset(square, square)
-				view.frame.Position = UDim2.new(1, x, 1, -rowUp - square / 2)
+				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
+				view.frame.Size = UDim2.fromOffset(across, across)
+				view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
 			end
 			continue
 		end
@@ -217,11 +229,9 @@ local function layout()
 		view.frame.Visible = id ~= "Dash" -- touch dashes with the Movement button in the thumb row
 	end
 	local ultimate = views.Ultimate.frame
-	local rim = if touch then 10 else 4
-	ring.Size = ultimate.Size + UDim2.fromOffset(rim, rim)
+	ring.Size = ultimate.Size + UDim2.fromOffset(10, 10)
 	ring.Position = ultimate.Position
-	ringCorner.CornerRadius = if touch then UDim.new(0.5, 0) else UDim.new(0, 8)
-	Vitals.layout(touch, scale)
+	Vitals.layout(touch)
 	Menu.layout(touch)
 end
 
@@ -239,6 +249,32 @@ function CombatHud.reach(): number
 		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale + rim)
 	end
 	return anchorX(scale) + far
+end
+
+-- Greys the skills the player's mana does not cover, and looks again when the first of them is affordable. Only a look:
+-- the server's Mana.trySpend decides.
+local manaCheck = 0
+local function checkMana()
+	manaCheck += 1
+	local mine = manaCheck
+	local mana, short = Mana.of(player), math.huge
+	for _, view in views do
+		local missing = (view.mana or 0) - mana
+		local low = missing > 0
+		if low then
+			short = math.min(short, missing)
+		end
+		view.icon.ImageColor3 = if low then Theme.MUTED else Theme.TAN_LIGHT
+		view.icon.ImageTransparency = if low then 0.6 elseif view.locked then 0.35 else 0
+		view.name.TextTransparency = if low then 0.5 else 0
+	end
+	if short < math.huge then
+		task.delay(short / Mana.REGEN + 0.05, function()
+			if manaCheck == mine then
+				checkMana()
+			end
+		end)
+	end
 end
 
 function CombatHud.setSlot(slotId: string, info: SlotInfo)
@@ -259,11 +295,13 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 		view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
 	end
 	view.icon.Visible = view.icon.Image ~= ""
-	view.icon.Size = if locked then UDim2.fromScale(0.42, 0.42) else UDim2.fromScale(0.66, 0.66) -- a small padlock
-	view.icon.ImageTransparency = if locked then 0.35 else 0
+	view.icon.Size = if locked then UDim2.fromScale(0.38, 0.38) else UDim2.fromScale(0.6, 0.6) -- a small padlock
 	view.name.Text = info.name
 	view.name.Visible = not view.icon.Visible
-	view.frame.BackgroundTransparency = if locked then 0.45 else Theme.BROWN_ALPHA
+	view.frame.BackgroundTransparency = if locked then 0.3 else Theme.GLASS_ALPHA
+	view.locked, view.mana = locked, info.cost
+	view.cost.Text = if info.cost then tostring(info.cost) else ""
+	checkMana()
 end
 
 local function finishCooldown(view: SlotView)
@@ -363,7 +401,7 @@ function CombatHud.start()
 	ring.Name = "UltRing"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
 	ring.BackgroundTransparency = 1
-	ringCorner = circle(ring)
+	circle(ring)
 	ring.Parent = screen
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 3
@@ -385,6 +423,7 @@ function CombatHud.start()
 	CombatHud.setSlot("Ultimate", { name = "", locked = true })
 	refreshWindSlash()
 	player:GetAttributeChangedSignal("WindSlash"):Connect(refreshWindSlash)
+	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
 	for id, info in pendingSlots do -- Combat's early calls win over the defaults above
 		CombatHud.setSlot(id, info)
@@ -401,7 +440,7 @@ function CombatHud.start()
 	Minimap.quickTap:Connect(function()
 		quickEvent:Fire()
 	end)
-	Minimap.resized:Connect(layout) -- the touch menu row stands beside the time banner and the map
+	Minimap.resized:Connect(layout) -- the menu row stands under the map, or beside it on touch
 	placeChat()
 end
 

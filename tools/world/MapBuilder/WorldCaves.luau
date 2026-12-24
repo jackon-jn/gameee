@@ -5,6 +5,8 @@
 -- WorldTerrain has written its rows again. "holes" in the answer counts the 4-stud columns where the live ground is
 -- lower than a roof, so the cave is open to the sky there: 0, or move the cave. Run in Edit:
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldCaves")
+local HubParts = require(script.Parent.HubParts)
+
 local M = Enum.Material
 local RES = 4
 local CHUNK = 64
@@ -224,9 +226,15 @@ return function(Kit: any): string
 		for _, side in { -1, 1 } do
 			local at = mouth - ahead * 2 + across * (side * (half + 2))
 			local foot = Vector3.new(at.X, ground(at.X, at.Z) - 0.5, at.Z)
-			made(Kit.column(model, "BrazierPost", foot, 6, 0.8, "Iron", true)).CastShadow = false
-			light(glow("BrazierFire", foot + Vector3.new(0, 6.5, 0), 1.6, WARM), WARM, 24, 1)
+			made(Kit.column(model, "BrazierPost", foot, 14, 0.8, "Iron", true)).CastShadow = false
+			light(glow("BrazierFire", foot + Vector3.new(0, 14.5, 0), 3, WARM), WARM, 36, 1)
 		end
+		-- the name, on the right of the way in and turned to whoever arrives
+		local at = mouth - ahead * 10 + across * (half + 6)
+		local stand = CFrame.lookAt(at, at - ahead) - Vector3.yAxis * (at.Y - ground(at.X, at.Z))
+		box("SignPost", Vector3.new(0.6, 7, 0.6), stand * CFrame.new(0, 3, 0), "Timber", true)
+		local board = box("Sign", Vector3.new(9, 2.6, 0.4), stand * CFrame.new(0, 5, -0.5), "Timber", false)
+		HubParts.signText(board, cave.name)
 
 		if cave.kind == "mine" then
 			-- A timber set across the path: `at` is on the floor, `ahead` flat.
