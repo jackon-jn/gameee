@@ -1,7 +1,7 @@
 --!strict
--- The "Splint" prompt on a player with a broken limb (docs/MVP-SPEC.md "Limb injuries", Helping). It is made on the
--- server, so the server sees when a hold began and refuses a trigger that came without the full hold. Each client hides
--- the prompt on its own character and while it has no splint.
+-- The prompt on a player with a broken or sprained limb (docs/MVP-SPEC.md "Limb injuries", Helping). It is made on the
+-- server, so the server sees when a hold began and refuses a trigger that came without the full hold. Each client words
+-- it, and hides it on its own character and while it has nothing that helps.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,7 +15,7 @@ local HelpPrompt = {}
 local function build(patient: Player): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = Limbs.HELP_PROMPT
-	prompt.ActionText = "Splint"
+	prompt.ActionText = "Treat"
 	prompt.ObjectText = patient.DisplayName
 	prompt.HoldDuration = Limbs.TREAT_TIME
 	prompt.MaxActivationDistance = Limbs.HELP_RANGE
