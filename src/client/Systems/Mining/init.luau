@@ -12,6 +12,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Feel = require(script.Parent.Parent.Feel)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local Sounds = require(script.Parent.Parent.Sounds)
+local ToolPress = require(script.Parent.Parent.ToolPress)
 local Banners = require(script.Parent.Banners)
 local Bar = require(script.Bar)
 local Chips = require(script.Chips)
@@ -150,10 +151,7 @@ local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function bind(child: Instance)
 	if child:IsA("Tool") and child.Name == MiningConfig.TOOL_NAME and not bound[child] then
 		bound[child] = true
-		child.Activated:Connect(function()
-			press(child)
-		end)
-		child.Deactivated:Connect(release)
+		ToolPress.bind(child, press, release)
 		child.Unequipped:Connect(release)
 	end
 end
