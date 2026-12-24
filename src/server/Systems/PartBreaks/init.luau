@@ -29,11 +29,25 @@ local function refreshQuery(model: Model)
 	end
 end
 
+local watchers: { [Model]: (from: Vector3) -> () } = {}
+
+-- Calls `fn` with where the blow came from each time one lands on this living model. Returns a function that stops it.
+function PartBreaks.watch(model: Model, fn: (from: Vector3) -> ()): () -> ()
+	watchers[model] = fn
+	return function()
+		watchers[model] = nil
+	end
+end
+
 -- Puts `amount` on the unbroken limb nearest to `from` among `parts`. Parts that belong to no limb are ignored.
 function PartBreaks.hit(model: Model, parts: { BasePart }, amount: number, from: Vector3)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 then
 		return
+	end
+	local watcher = watchers[model]
+	if watcher then
+		task.spawn(watcher, from)
 	end
 	local limb: Rules.Limb? = creatureLimb(model, from)
 	local best = math.huge
