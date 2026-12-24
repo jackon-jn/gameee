@@ -1,5 +1,6 @@
 --!strict
 -- Headless spec for the save migrations (`lune run test`).
+local Looks = require(script.Parent.Looks)
 local SaveMigrations = require(script.Parent.SaveMigrations)
 local WorldLayout = require(script.Parent.WorldLayout)
 
@@ -12,7 +13,7 @@ local function ids(list: { any }): { [string]: boolean }
 end
 
 return function()
-	assert(SaveMigrations.VERSION == 3, "two steps so far: saves are written as version 3")
+	assert(SaveMigrations.VERSION == 4, "three steps so far: saves are written as version 4")
 
 	-- The rename this step follows is the one WorldLayout has now.
 	local zones, stones = ids(WorldLayout.ZONES), ids(WorldLayout.WAYSTONES)
@@ -75,7 +76,7 @@ return function()
 	assert(not lockOf("Stormborn", 3), "a lock the player took off later stays off")
 
 	-- Missing and malformed keys do not stop a load.
-	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 3, "an empty save migrates")
+	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 4, "an empty save migrates")
 	local odd = SaveMigrations.migrate({
 		ZoneDiscovery = "junk",
 		Waystones = { Unlocked = 5 },
@@ -83,7 +84,57 @@ return function()
 		PlayerData = "junk",
 		Bloodline = { id = 7 },
 	})
-	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 3, "malformed keys are left for their system")
+	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 4, "malformed keys are left for their system")
+
+	-- Step 3 -> 4: face and outfit become eyes/mouth/mark and the six outfit picks; skin and hair stay.
+	local faces = {
+		Calm = "Calm Level None",
+		Smile = "Bright Smile None",
+		Freckles = "Bright Smile Freckles",
+		Skeptic = "Keen Smirk None",
+		Uneasy = "Weary Frown None",
+		Wry = "Sly Smirk None",
+		Sly = "Sly Smile None",
+		Stitched = "Weary Level Stitches",
+	}
+	for face, want in faces do
+		local save = {
+			PlayerData = { version = 3 },
+			Appearance = { skin = "Ebony", face = face, hair = "Bun", outfit = "Smith" },
+		}
+		local look = SaveMigrations.migrate(save).Appearance
+		assert(`{look.eyes} {look.mouth} {look.mark}` == want, `face {face}`)
+		assert(Looks.valid(look), `face {face} becomes real picks`)
+		assert(look.face == nil and look.outfit == nil and look.skin == "Ebony" and look.hair == "Bun", "old fields go")
+		assert(save.Appearance.face == face, "the loaded save is untouched")
+	end
+	local outfits = {
+		Scribe = "Tunic Royal Plain Charcoal None Gold",
+		Wayfarer = "Tunic Tan Plain Umber Sash Leather",
+		Warden = "Tunic Forest Plain Charcoal Sash Bronze",
+		Smith = "Tunic Brick Plain Charcoal None Copper",
+	}
+	for outfit, want in outfits do
+		local look = SaveMigrations.migrate({ Appearance = { face = "Calm", outfit = outfit } }).Appearance
+		local got = { look.shirt, look.shirtColor, look.trousers, look.trousersColor, look.accessory, look.accent }
+		assert(table.concat(got, " ") == want, `outfit {outfit}`)
+		assert(Looks.valid(look), `outfit {outfit} becomes real picks`)
+		assert(look.hairColor == "Natural" and look.first == "" and look.last == "", "new picks take the default")
+	end
+	local lost = SaveMigrations.migrate({ Inventory = { Gold = 7 }, Appearance = { face = "Gone", outfit = "Gone" } })
+	assert(Looks.valid(lost.Appearance) and lost.Inventory.Gold == 7, "unknown ids take the default; other keys stay")
+	assert(lost.Appearance.skin == Looks.DEFAULT.skin and lost.Appearance.eyes == "Calm", "defaults fill the rest")
+	assert(SaveMigrations.migrate({}).Appearance == nil, "no Appearance key stays missing")
+	assert(SaveMigrations.migrate({ Appearance = "junk" }).Appearance == "junk", "a malformed key is left alone")
+	local current =
+		{ skin = "Ash", eyes = "Fierce", mouth = "Grin", mark = "WarPaint", first = "Wren", last = "Runewell" }
+	local mixed = table.clone(current) :: { [string]: string }
+	mixed.face = "Smile"
+	local kept = SaveMigrations.migrate({ PlayerData = { version = 3 }, Appearance = mixed }).Appearance
+	for key, value in current do
+		assert(kept[key] == value, "an already new shape keeps its picks")
+	end
+	assert(kept.shirt == "Tunic", "and gets defaults for what it lacks")
 
 	-- A new profile (the template carries the current version) is not migrated.
 	local fresh = { PlayerData = { version = SaveMigrations.VERSION }, ZoneDiscovery = { found = { "VolcanicManor" } } }
@@ -91,7 +142,7 @@ return function()
 	assert(fresh.ZoneDiscovery.found[1] == "VolcanicManor", "and no step ran on it")
 
 	-- A save this server cannot read is refused, not guessed at.
-	for _, version in { 4, 0, 1.5, 0 / 0 } do
+	for _, version in { 5, 0, 1.5, 0 / 0 } do
 		assert(not pcall(SaveMigrations.migrate, { PlayerData = { version = version } }), `version {version} refused`)
 	end
 
