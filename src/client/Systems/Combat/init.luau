@@ -346,7 +346,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if id then
 		if moment == 1 or not stab then
-			Voice.hit(at, heavy)
+			Voice.hit(at, heavy, step == data.hits)
 		end
 		if s and s.look and stab and moment > 1 then
 			Feel.shake(0.3, at, 40)
@@ -512,6 +512,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.whole, s.turn, s.ground, s.backed = false, CFrame.new(), nil, 0
 		s.stance, s.bodyW, s.body, s.source, s.lead, s.leadT = 0, 0, nil, "hold", "hold", math.huge
 		table.clear(s.layers)
+		s.raised = nil
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
 			s.look = Look.wear(key, name, tierScale(), function(first)
@@ -810,6 +811,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 			s.leadT = math.huge
 			s.root.shown, s.right.shown, s.left.shown, s.blade.shown = nil, nil, nil, nil
 			table.clear(s.layers)
+			s.raised = nil
 		end
 		return
 	end

@@ -1,6 +1,6 @@
 --!strict
--- The sounds of the soul sword: dull, dry blows and torn breath (art/soulsword/sounds.py). No bells, no shimmer, no
--- ringing steel. Local only.
+-- The sounds of the soul sword: dark air, hard dry blows and torn breath. No bells, no shimmer, no ringing steel. A
+-- light blow is two layers, the big ones are weight, contact and breath together. Local only.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
@@ -10,7 +10,8 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Voice = {}
 
-local RIP_LANDS = 0.3 -- seconds into its recording at which the soul slams home
+local RIP_LANDS = 0.5 -- seconds into its sound at which the soul slams home
+local PEAK = 0.1 -- seconds into a swing at which it is loudest: the blade is fastest in the middle of its stroke
 
 local function after(wait: number, root: BasePart, sound: string, volume: number, pitch: number)
 	task.delay(math.max(wait, 0), function()
@@ -24,30 +25,54 @@ end
 function Voice.swing(root: BasePart, clip: WeaponAnims.Clip, heavy: boolean, volume: number, speed: number)
 	local strokes = SlashPath.strokes(clip)
 	for i, stroke in strokes do
-		local last = heavy and i == #strokes
-		local pitch = 1 + (i - 1) * 0.06
-		after(stroke.from / speed - 0.04, root, if last then "soul_swing_heavy" else "soul_swing", volume, pitch)
+		local start = (stroke.from + stroke.to) / 2 / speed - PEAK
+		after(start, root, "soul_swing", volume, 1 + (i - 1) * 0.06)
+		if heavy and i == #strokes then
+			after(start, root, "soul_swing_heavy", volume, 1)
+		end
 	end
 end
 
 -- The full blade is in someone: the soul is blasted out behind them, and slams back in after `rip` seconds.
 function Voice.drain(root: BasePart, rip: number)
-	after(0, root, "soul_blast", 1, 1)
-	after(rip - RIP_LANDS, root, "soul_rip", 1, 1)
+	after(0, root, "soul_boom", 0.55, 1)
+	after(0, root, "soul_thump", 0.8, 0.9)
+	after(0.04, root, "soul_breath", 0.5, 0.95)
+	after(rip - RIP_LANDS, root, "soul_rip", 1, math.max(RIP_LANDS / rip, 1)) -- a fast fighter rips faster
+	after(rip, root, "soul_thump", 1, 1)
 end
 
-function Voice.hit(at: Vector3, heavy: boolean)
-	Kit.play(if heavy then "soul_hit_heavy" else "soul_hit", at)
+-- `last`: the cut that ends the combo. It has to be the loudest thing in it, with a breath of souls behind it.
+function Voice.hit(at: Vector3, heavy: boolean, last: boolean)
+	if heavy then
+		local volume = if last then 1 else 0.65
+		Kit.play("soul_hit", at, { volume = 1.6 * volume, pitch = 0.88 })
+		Kit.play("soul_thump", at, { volume = 1.1 * volume })
+		if last then
+			Kit.play("soul_breath", at, { volume = 0.5 })
+		end
+	else
+		Kit.play("soul_hit", at, { volume = 1.15 })
+		Kit.play("soul_body", at)
+	end
 end
 
 -- The sword comes off the back, or knocks against it again.
 function Voice.stow(root: BasePart, away: boolean)
-	after(0, root, if away then "soul_stow" else "soul_draw", 0.8, 1)
+	if away then
+		after(0, root, "soul_body", 0.6, 0.8)
+	else
+		after(0, root, "soul_swing", 0.8, 0.9)
+		after(0, root, "soul_breath", 0.4, 1.15)
+	end
 end
 
 -- The first draw (the summon clip): souls gather, thicker and thicker, and the blade locks into the hand.
 function Voice.reveal(root: BasePart)
 	after(0, root, "soul_summon", 1, 1)
+	after(0.95, root, "soul_boom", 0.4, 1.1) -- the last soul is in
+	after(1.3, root, "soul_swing", 1, 0.95) -- swept down
+	after(1.3, root, "soul_swing_heavy", 0.8, 1)
 end
 
 return Voice
