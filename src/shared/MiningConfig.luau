@@ -170,10 +170,10 @@ MiningConfig.SPOTS = {
 	{ kind = "Starglass", at = V2(-160, -814), from = -86 },
 	-- Sablevein Mine
 	{ kind = "Iron", at = V2(223, 1702), from = 116 },
-	{ kind = "Iron", at = V2(236, 1671), from = 116 },
+	{ kind = "Iron", at = V2(235, 1673), from = 116 },
 	{ kind = "Iron", at = V2(309, 1644), from = 116 },
-	{ kind = "Amethyst", at = V2(360, 1819), from = 60 },
-	{ kind = "Amethyst", at = V2(361, 1850), from = 60 },
+	{ kind = "Amethyst", at = V2(357, 1823), from = 60 },
+	{ kind = "Amethyst", at = V2(333, 1848), from = 60 },
 	{ kind = "Amethyst", at = V2(260, 1864), from = 60 },
 	{ kind = "Amethyst", at = V2(209, 1832), from = 8 },
 	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
