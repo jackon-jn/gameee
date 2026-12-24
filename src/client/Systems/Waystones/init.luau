@@ -22,7 +22,7 @@ local NEAR_LANDING = 25 -- studs; the character must be this close before the la
 local LANDING_WAIT = 3 -- seconds the descent may wait for the character
 local FAR_BURST = 300 -- studs; farther bursts are skipped
 local BEAM_SECONDS = 1.2
-local ROW_HEIGHT = 40
+local ROW_HEIGHT = 44
 local UP_X = CFrame.Angles(0, 0, math.rad(90)) -- turns a Cylinder (axis X) to stand upright
 
 local gui: ScreenGui? = nil
@@ -48,7 +48,7 @@ local function line(list: Instance, text: string, order: number, color: Color3?)
 end
 
 local function openPanel(fromId: string, stones: { any }, events: { string }, friends: { any })
-	closePanel()
+	Theme.claimPanel(closePanel) -- closes whichever panel was open, this one included
 	local screen = Theme.screen("Waystones", 16)
 	gui = screen
 	-- The server refuses travel past USE_RANGE, so the panel closes when the player walks away from the stone.
@@ -71,30 +71,23 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.86, 0.86)
+	panel.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(260, 220)
 	limit.MaxSize = Vector2.new(460, 520)
 	limit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, Theme.PADDING)
-	pad.PaddingBottom = UDim.new(0, Theme.PADDING)
-	pad.PaddingLeft = UDim.new(0, Theme.PADDING + 4)
-	pad.PaddingRight = UDim.new(0, Theme.PADDING + 4)
-	pad.Parent = panel
 
 	local title = Theme.label(panel, "Waystones", { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
-	title.Size = UDim2.new(0.6, 0, 0, 36)
-	local close = Theme.button(panel, "Close", 15)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.new(0.3, 0, 0, 36)
-	close.Activated:Connect(closePanel)
+	title.Position = UDim2.fromOffset(14, 10)
+	title.Size = UDim2.new(1, -72, 0, 36)
+	Theme.sealButton(panel).Activated:Connect(closePanel)
+	Theme.ornaments(panel)
 
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(0, 44)
-	list.Size = UDim2.new(1, 0, 1, -44)
+	list.Position = UDim2.fromOffset(14, 54)
+	list.Size = UDim2.new(1, -28, 1, -64)
 	list.ScrollBarThickness = 3
 	list.ScrollBarImageColor3 = Theme.GOLD
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -103,11 +96,11 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = list
+	Theme.rowInset(list)
 	list.Parent = panel
 
 	local order = 0
 	local labels: { [string]: string } = {}
-	section(list, "Waystones", order)
 	for _, stone in stones do
 		order += 1
 		labels[stone.id] = stone.label

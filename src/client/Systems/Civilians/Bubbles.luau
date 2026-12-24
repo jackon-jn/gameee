@@ -32,7 +32,7 @@ local function make(): Bubble
 	box.Position = UDim2.fromScale(0.5, 1)
 	box.Size = UDim2.fromOffset(WIDTH - 8, 0)
 	box.AutomaticSize = Enum.AutomaticSize.Y
-	box.BackgroundColor3 = Theme.LEATHER:Lerp(Theme.INK, 0.6)
+	box.BackgroundColor3 = Theme.GLASS
 	box.BackgroundTransparency = 0.1
 	box.BorderSizePixel = 0
 	Theme.corner(box)

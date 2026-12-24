@@ -42,17 +42,17 @@ local FOG_COLOR = Color3.fromRGB(200, 182, 148) -- land not found yet: bare tan 
 local GHOST = 0.6 -- how clear the paint is that shows through on it, so the whole sheet reads as a map
 local PUFF_CELLS = 1.95 -- cells one blot of it spans; under 1.85 its solid middle no longer reaches the cell's corners
 local SHEET = Color3.fromRGB(236, 220, 184) -- the margin round the map
-local SEA = Color3.fromRGB(74, 134, 152) -- the painted sea at the map's edge, carried on past it
+local SEA = Color3.fromRGB(74, 118, 113) -- the painted sea at the map's edge as `MapArt` ages it, carried on past it
 local SEPIA = Color3.fromRGB(120, 84, 48) -- wet ink, while new ground bleeds in
 local INK_AFTER, INK_SPREAD = 0.85, 3000 -- s to wait for the paper to unroll, then studs per second from the player
 local TAP_TIME, TAP_MOVE = 0.35, 10 -- a press shorter (s) and stiller (px) than this is a click, not a drag
 local SLACK = 70 -- px the map can be pulled past its edge
 local RUSTLE_EVERY, RUSTLE_AFTER = 0.7, 160 -- s between rustles of the dragged paper, and px of drag for each
 local QUILL = "rbxassetid://123876688664286" -- own art (2026-12-22): a feather quill, its nib at the bottom left
-local SEAL = "rbxassetid://137195540844694" -- own art (2026-12-22): a blank blob of red wax
 local MARGIN, MARGIN_SMALL = 40, 28 -- px of paper around the painted map, for its frame
-local FOOT, FOOT_SMALL = 50, 38 -- the margin under it, with the controls printed in it
+local FOOT, FOOT_SMALL = 56, 42 -- the margin under it, with the controls printed in it
 local BEAD = 7 -- px of one bead of the line round the map
+local WAVE_WIDE, WAVE_EVERY = 260, 740 -- studs: a wave mark's width, and the way along the shore between two
 local YOU = 64 -- px across the player's marker
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
@@ -117,7 +117,7 @@ local paper: HeldPaper.Paper
 local gui: SurfaceGui
 local view: Frame
 local world: Frame
-local hint: TextLabel
+local hints: Frame -- the row of control badges in the foot of the sheet
 local items: { Item } = {}
 local pinItems: { Item } = {}
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
@@ -301,7 +301,7 @@ local function refreshCard()
 		for _, choice in choices do
 			local on = (pin :: any)[choice.key] == choice.value
 			choice.stroke.Thickness = if on then 3 else 1
-			choice.stroke.Color = if on then Theme.INK_TEXT else Theme.INK_MUTED
+			choice.stroke.Color = if on then Theme.GOLD else Theme.TAN
 		end
 		if not noteBox:IsFocused() then
 			noteBox.Text = pin.n or ""
@@ -608,6 +608,36 @@ local function buildWorld()
 	end
 	MapArt.tiles(world, GHOST).ZIndex = 3 -- the same picture again: only visible where fog hides the first one
 	MapArt.water(world).ZIndex = 4 -- coasts, lakes and rivers show on land not found yet, to give it a shape
+	local function waves(at: Vector2, size: Vector2, text: string) -- in studs; inked like an old chart
+		local wave = Instance.new("TextLabel")
+		wave.Name = "Waves"
+		wave.AnchorPoint = Vector2.new(0.5, 0.5)
+		wave.BackgroundTransparency = 1
+		wave.FontFace = ITALIC
+		wave.LineHeight = 1.8
+		wave.Position = UDim2.fromScale(0.5 + at.X / (2 * HALF), 0.5 + at.Y / (2 * HALF))
+		wave.Size = UDim2.fromScale(size.X / (2 * HALF), size.Y / (2 * HALF))
+		wave.Text = text
+		wave.TextColor3 = Theme.INK_TEXT
+		wave.TextScaled = true
+		wave.TextTransparency = 0.55
+		wave.ZIndex = 4
+		wave.Parent = world
+	end
+	local swell = string.rep("~ ~ ~                ~ ~ ~                ~ ~ ~\n~ ~ ~                ~ ~ ~\n", 3)
+	for _, side in { -1, 1 } do -- the sea beyond the sheet's square, seen when the whole world is on it
+		waves(Vector2.new(side * 2.1 * HALF, 0), Vector2.new(1.9 * HALF, 1.8 * HALF), swell)
+	end
+	local out = (WorldLayout.PLAY_HALF + HALF) / 2 + 40 -- the strip of open sea round the continent
+	for along = -out, out - WAVE_EVERY / 2, WAVE_EVERY do
+		for turn = 0, 3 do -- one mark on each shore
+			local at = Vector2.new(along + random:NextInteger(-90, 90), -out + random:NextInteger(-40, 40))
+			for _ = 1, turn do
+				at = Vector2.new(-at.Y, at.X)
+			end
+			waves(at, Vector2.new(WAVE_WIDE, WAVE_WIDE), "~ ~ ~\n~ ~")
+		end
+	end
 
 	for rank, zone in WorldLayout.ZONES do
 		local w, d = zone.max.X - zone.min.X, zone.max.Z - zone.min.Z
@@ -979,13 +1009,12 @@ end
 local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
-	card.Position = UDim2.new(1, -44, 0.45, 0) -- clear of the hand below
+	card.Position = UDim2.new(1, if small then -72 else -136, if small then 0.5 else 0.45, 0) -- clear of the hand below and the map's own seal
 	card.Size = UDim2.fromOffset(290, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
 	card.ZIndex = 300
 	card.Visible = false
-	Theme.stroke(card, Theme.INK_TEXT, 1.5, 0.2)
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		local any: any = pad
@@ -1006,27 +1035,21 @@ local function buildCard(small: boolean)
 	head.Size = UDim2.new(1, 0, 0, 30)
 	row(head, 1)
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
-	cardTitle.Size = UDim2.new(1, -36, 1, 0)
-	local shut = Instance.new("TextButton")
+	cardTitle.Size = UDim2.new(1, -44, 1, 0)
+	local shut = Theme.sealButton(head)
 	shut.AnchorPoint = Vector2.new(1, 0.5)
 	shut.Position = UDim2.fromScale(1, 0.5)
-	shut.Size = UDim2.fromOffset(32, 32)
-	shut.BackgroundTransparency = 1
-	shut.Text = "X"
-	shut.FontFace = Theme.TITLE_FONT
-	shut.TextColor3 = Theme.ink(Theme.MUTED)
-	shut.TextSize = 18
-	shut.Parent = head
 	shut.Activated:Connect(function()
 		openCard(nil)
 	end)
-	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.ink(Theme.MUTED) })
+	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.MUTED })
 	cardSub.TextStrokeTransparency = 1
 	cardSub.Size = UDim2.new(1, 0, 0, 18)
 	cardSub.TextScaled = true -- a long region name with its distance still fits the line
 	row(cardSub, 2)
 	cardChip =
 		Theme.label(nil :: any, "", { size = 13, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+	cardChip.TextStrokeTransparency = 1
 	cardChip.AutomaticSize = Enum.AutomaticSize.X
 	cardChip.Size = UDim2.fromOffset(0, 22)
 	cardChip.BackgroundTransparency = 0
@@ -1037,7 +1060,7 @@ local function buildCard(small: boolean)
 	chipPad.PaddingRight = UDim.new(0, 9)
 	chipPad.Parent = cardChip
 	row(cardChip, 3)
-	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
+	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.TEXT })
 	cardAbout.TextStrokeTransparency = 1
 	cardAbout.Size = UDim2.new(1, 0, 0, 36)
 	row(cardAbout, 4)
@@ -1128,6 +1151,7 @@ local function buildCard(small: boolean)
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)
 	goButton.Size = UDim2.new(1, 0, 0, 40)
 	goButton.TextColor3 = Theme.INK
+	goButton.TextStrokeTransparency = 1 -- a dark outline smears dark text on gold
 	row(goButton, 8)
 	goButton.Activated:Connect(function()
 		local spec = cardSpec
@@ -1341,6 +1365,7 @@ local function buildLegend(small: boolean)
 	local page = marks
 	local folded = small -- a phone's paper is too small to keep it open
 	local function show()
+		title.Text = if folded then "Legend  +" else "Legend  –"
 		for _, group in { marks, shares } do
 			for _, object in group do
 				object.Visible = group == page and not folded
@@ -1433,22 +1458,9 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 	end
 
 	local sealSize = if small then 62 else 96
-	closeButton = Instance.new("ImageButton")
-	closeButton.Name = "Close"
-	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton = Theme.sealButton(gui, sealSize)
 	closeButton.Position = UDim2.new(1, -4, 0, 2)
-	closeButton.Size = UDim2.fromOffset(sealSize, sealSize)
-	closeButton.BackgroundTransparency = 1
-	closeButton.Image = SEAL
 	closeButton.ZIndex = 260
-	closeButton.Parent = gui
-	local stamp = Theme.label(
-		closeButton,
-		"X",
-		{ size = sealSize // 3, title = true, color = Color3.fromRGB(88, 14, 12), alignX = Enum.TextXAlignment.Center }
-	)
-	stamp.Size = UDim2.fromScale(1, 1)
-	stamp.TextStrokeTransparency = 1
 	closeButton.Activated:Connect(function()
 		setOpen(false)
 	end)
@@ -1515,17 +1527,20 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		button.Parent = ruler
 	end
 
-	hint = Theme.label(
-		gui,
-		"",
-		{ size = if small then 13 else 16, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center }
-	)
-	hint.AnchorPoint = Vector2.new(0.5, 1)
-	hint.FontFace = ITALIC
-	hint.Position = UDim2.new(0.46, 0, 1, -24 * slice) -- left of the thumb, above the ink lines
-	hint.Size = UDim2.new(0.8, 0, 0, foot - BEAD - 24 * slice)
-	hint.TextStrokeTransparency = 1
-	hint.ZIndex = 200
+	hints = Instance.new("Frame")
+	hints.Name = "Hints"
+	hints.AnchorPoint = Vector2.new(0.5, 1)
+	hints.BackgroundTransparency = 1
+	hints.Position = UDim2.new(0.46, 0, 1, -24 * slice) -- left of the thumb, above the ink lines
+	hints.Size = UDim2.new(0.8, 0, 0, foot - BEAD - 24 * slice)
+	hints.ZIndex = 200
+	hints.Parent = gui
+	local line = Instance.new("UIListLayout")
+	line.FillDirection = Enum.FillDirection.Horizontal
+	line.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	line.Padding = UDim.new(0, if small then 6 else 10)
+	line.SortOrder = Enum.SortOrder.LayoutOrder
+	line.Parent = hints
 
 	quill = Instance.new("ImageLabel")
 	quill.Name = "Quill"
@@ -1570,12 +1585,29 @@ end
 
 local function updateHint()
 	local mode = UserInputService.PreferredInput
-	hint.Text = if mode == Enum.PreferredInput.Touch
-		then "Drag: move the map      Pinch: zoom      Tap: pin      Drag beside it: look around"
-		elseif
-			mode == Enum.PreferredInput.Gamepad
-		then "Right stick: look around      RB / LB: zoom      B: put it away"
-		else "Drag: move      Scroll: zoom      Click: pin      Right-drag: look around      M: put it away"
+	local texts: { string } = if mode == Enum.PreferredInput.Touch
+		then { "Drag: move", "Pinch: zoom", "Tap: pin", "Drag beside: look" }
+		elseif mode == Enum.PreferredInput.Gamepad then { "Right stick: look", "RB / LB: zoom", "B: put away" }
+		else { "Drag: move", "Scroll: zoom", "Click: pin", "Right-drag: look", "M: put away" }
+	for _, old in hints:GetChildren() do
+		if old:IsA("TextLabel") then
+			old:Destroy()
+		end
+	end
+	for order, text in texts do
+		local badge = Theme.label(hints, text, { size = 15, color = Theme.PARCHMENT })
+		badge.AutomaticSize = Enum.AutomaticSize.X
+		badge.BackgroundColor3 = Theme.GLASS
+		badge.BackgroundTransparency = Theme.GLASS_ALPHA
+		badge.LayoutOrder = order
+		badge.Size = UDim2.fromScale(0, 1)
+		badge.TextWrapped = false
+		Theme.corner(badge, 99)
+		Theme.stroke(badge, Theme.GOLD, 1, 0.4)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		pad.Parent = badge
+	end
 end
 
 -- The quill follows the mouse over the paper, in place of the arrow.
@@ -1718,7 +1750,7 @@ local function makeButton()
 	placeButton()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		placeButton()
-		if hint then
+		if hints then
 			updateHint()
 		end
 	end)

@@ -227,7 +227,7 @@ end
 function Objective.start()
 	local screen = Theme.screen("Objective", 5)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
-	local box = Theme.panel(screen, "Objective")
+	local box = Theme.strip(screen, "Objective")
 	local name = Theme.label(box, "", { size = 16, title = true, color = Theme.GOLD })
 	name.TextScaled = true -- shrinks to fit a small phone's narrow card, like the line under it
 	local line = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })

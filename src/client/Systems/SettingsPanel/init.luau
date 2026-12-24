@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
@@ -175,7 +174,6 @@ local function sliderRow(
 	knob.Parent = track
 
 	local reset = Theme.button(row, "Reset", 14)
-	reset.BackgroundColor3 = Theme.CLOTH
 	reset.Position = UDim2.new(1, -78, 0, 24)
 	reset.Size = UDim2.fromOffset(74, 44)
 	reset.Activated:Connect(function()
@@ -254,72 +252,11 @@ local function sliderRow(
 	end))
 end
 
--- Dark green when open, parchment otherwise, like the tome's buttons.
+-- Lifted glass with gold words when open, plain glass otherwise.
 local function styleTab(button: TextButton, open: boolean)
-	button.BackgroundColor3 = if open then Theme.CLOTH else Theme.TILE
-	button.TextColor3 = if open then Theme.GOLD else Theme.INK_TEXT
-	button.TextStrokeTransparency = 1
-	Theme.stroke(button, if open then Theme.GOLD else Theme.LINE, if open then 2 else 1, 0)
-end
-
--- The wax seal that closes the window: a disc, a darker inner ring, a gold ring and a cross of two thin bars.
-local function waxSeal(parent: Instance, close: () -> ()): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = "Close"
-	button.Text = ""
-	button.AutoButtonColor = false
-	button.BackgroundTransparency = 1
-	button.Size = UDim2.fromOffset(44, 44)
-	local scale = Instance.new("UIScale")
-	scale.Parent = button
-	local disc = Instance.new("Frame")
-	disc.BackgroundColor3 = Theme.WAX
-	disc.BorderSizePixel = 0
-	disc.Size = UDim2.fromScale(1, 1)
-	Theme.corner(disc, 22)
-	Theme.stroke(disc, Theme.GOLD, 1.5, 0)
-	disc.Parent = button
-	local ring = Instance.new("Frame")
-	ring.BackgroundTransparency = 1
-	ring.Position = UDim2.fromOffset(5, 5)
-	ring.Size = UDim2.new(1, -10, 1, -10)
-	Theme.corner(ring, 17)
-	Theme.stroke(ring, Theme.WAX:Lerp(Color3.new(0, 0, 0), 0.4), 2, 0)
-	ring.Parent = disc
-	for _, angle in { 45, -45 } do
-		local bar = Instance.new("Frame")
-		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.Position = UDim2.fromScale(0.5, 0.5)
-		bar.Size = UDim2.fromOffset(3, 18)
-		bar.Rotation = angle
-		bar.BackgroundColor3 = Theme.PARCHMENT
-		bar.BorderSizePixel = 0
-		bar.Parent = disc
-	end
-	local function lit(on: boolean)
-		local info = TweenInfo.new(0.12)
-		local lighter = Theme.WAX:Lerp(Color3.new(1, 1, 1), 0.2)
-		TweenService:Create(scale, info, { Scale = if on then 1.1 else 1 }):Play()
-		TweenService:Create(disc, info, { BackgroundColor3 = if on then lighter else Theme.WAX }):Play()
-	end
-	button.MouseEnter:Connect(function()
-		lit(true)
-	end)
-	button.MouseLeave:Connect(function()
-		lit(false)
-	end)
-	button.SelectionGained:Connect(function()
-		lit(true)
-	end)
-	button.SelectionLost:Connect(function()
-		lit(false)
-	end)
-	button.Activated:Connect(function()
-		Sounds.play("UiClick")
-		close()
-	end)
-	button.Parent = parent
-	return button
+	button.BackgroundColor3 = if open then Theme.GLASS_LIFT else Theme.GLASS
+	button.TextColor3 = if open then Theme.GOLD else Theme.PARCHMENT
+	Theme.stroke(button, Theme.GOLD, if open then 2 else 1, if open then 0 else 0.6)
 end
 
 local function groupOf(action: string): number
@@ -337,10 +274,21 @@ end
 local function build(): ScreenGui
 	local gui = Theme.screen("Settings", 70) -- above the tome menu (60)
 	gui.Enabled = false
+	-- Dims what is behind: the tome menu's text would read through the glass. Larger than the screen, so it also covers
+	-- the top bar and a notch.
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.BackgroundColor3 = Theme.INK
+	shade.BackgroundTransparency = 0.4
+	shade.BorderSizePixel = 0
+	shade.Position = UDim2.fromScale(-0.5, -0.5)
+	shade.Size = UDim2.fromScale(2, 2)
+	shade.Parent = gui
 	local panel = Theme.panel(gui, "Window")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.new(1, -24, 1, -24)
+	panel.Active = true -- a click stays in the window
 	panel.SelectionGroup = true -- a gamepad stays inside the window
 	panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
 	panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
@@ -355,9 +303,7 @@ local function build(): ScreenGui
 	local function close()
 		gui.Enabled = false
 	end
-	local seal = waxSeal(panel, close)
-	seal.AnchorPoint = Vector2.new(1, 0)
-	seal.Position = UDim2.new(1, -10, 0, 6)
+	Theme.sealButton(panel).Activated:Connect(close)
 
 	local bar = Instance.new("Frame")
 	bar.Name = "Tabs"
@@ -379,7 +325,7 @@ local function build(): ScreenGui
 	body.BorderSizePixel = 0
 	body.ClipsDescendants = true
 	body.ScrollBarThickness = 5
-	body.ScrollBarImageColor3 = Theme.LINE
+	body.ScrollBarImageColor3 = Theme.GOLD
 	body.ScrollBarImageTransparency = 0
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.CanvasSize = UDim2.new()
@@ -416,7 +362,6 @@ local function build(): ScreenGui
 		local row = flowRow(body, 1)
 		textLabel(row, "Graphics quality", { size = 16, color = Theme.TEXT }, UDim2.new(1, -156, 0, 0))
 		local tier = Theme.button(row, Quality.tier(), 14)
-		tier.BackgroundColor3 = Theme.CLOTH
 		tier.Size = UDim2.fromOffset(146, 44)
 		tier.Activated:Connect(function()
 			tier.Text = Quality.cycle()
@@ -458,13 +403,12 @@ local function build(): ScreenGui
 					order += 1
 					local row = flowRow(body, order)
 					local plate = Instance.new("Frame")
-					plate.BackgroundColor3 = Theme.TILE
+					plate.BackgroundColor3 = Theme.GLASS_LIFT
 					plate.BorderSizePixel = 0
 					plate.AutomaticSize = Enum.AutomaticSize.Y
 					plate.Size = UDim2.fromScale(0.36, 0)
-					plate:SetAttribute("Paper", true)
 					Theme.corner(plate, 3)
-					Theme.stroke(plate, Theme.LINE, 1.5, 0)
+					Theme.stroke(plate, Theme.GOLD, 1, 0.35)
 					pad(plate, 6, 6, 6, 6)
 					plate.Parent = row
 					textLabel(

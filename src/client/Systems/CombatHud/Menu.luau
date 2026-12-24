@@ -1,10 +1,9 @@
 --!strict
--- CombatHud system menu: dark wood icon buttons for the Bag (B), the character view (P), the World Map (M), the Memory
--- Book (T) and Settings (Tab). With a mouse or gamepad they continue the hotbar's row after a gold divider; on touch
--- the Bag and Settings sit in a small row along the top (Book and Map live in the thumb row there).
+-- CombatHud system menu: small glass buttons for the Bag (B), the character view (P), the World Map (M), the Memory
+-- Book (T) and Settings (Tab). With a mouse or gamepad they stand in a row under the minimap; on touch the Bag and
+-- Settings sit in a small row along the top (Book and Map live in the thumb row there).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
@@ -16,8 +15,7 @@ local Minimap = require(script.Parent.Parent.Minimap)
 local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local WorldMap = require(script.Parent.Parent.WorldMap)
 
-local TOUCH_SIZE, TOUCH_GAP = 44, 6
-local covered, onTouch = false, false
+local MENU = CombatUIConfig.MENU
 local ISLAND_Y = 3000 -- the personal islands float above this; B is the build key there (PlayerIsland/Build)
 
 local player = Players.LocalPlayer
@@ -55,8 +53,6 @@ local ENTRIES: { Entry } = {
 local Menu = {}
 
 local bar: Frame
-local list: UIListLayout
-local divider: Frame
 local buttons: { { entry: Entry, button: TextButton, key: TextLabel } } = {}
 
 local function addButton(entry: Entry, order: number)
@@ -69,22 +65,12 @@ local function addButton(entry: Entry, order: number)
 	Theme.brown(button)
 	button.Parent = bar
 	local icon = Icons.hud(button, entry.icon, Theme.TAN_LIGHT)
-	icon.Position = UDim2.fromScale(0.5, 0.55)
-	icon.Size = UDim2.fromScale(0.66, 0.66)
+	icon.Position = UDim2.fromScale(0.5, 0.6)
+	icon.Size = UDim2.fromScale(0.6, 0.6)
 	local key = Theme.label(button, entry.key, { size = 11, bold = true, color = Theme.TAN_LIGHT })
-	key.Position = UDim2.fromOffset(5, 2)
-	key.Size = UDim2.new(1, -6, 0, 13)
-	local function hover(on: boolean)
-		TweenService:Create(button, Theme.MOTION.quick, {
-			BackgroundTransparency = if on then 0 else Theme.BROWN_ALPHA,
-		}):Play()
-	end
-	button.MouseEnter:Connect(function()
-		hover(true)
-	end)
-	button.MouseLeave:Connect(function()
-		hover(false)
-	end)
+	key.Position = UDim2.fromOffset(4, 1)
+	key.Size = UDim2.new(1, -4, 0, 12)
+	Theme.hover(button)
 	button.Activated:Connect(entry.press)
 	table.insert(buttons, { entry = entry, button = button, key = key })
 end
@@ -121,33 +107,19 @@ function Menu.build(screen: ScreenGui)
 	bar.Name = "SystemMenu"
 	bar.BackgroundTransparency = 1
 	bar.Parent = screen
-	list = Instance.new("UIListLayout")
+	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, MENU.gap)
 	list.Parent = bar
 	for order, entry in ENTRIES do
 		addButton(entry, order)
 	end
-	divider = Theme.divider(screen)
-	divider.Name = "MenuDivider"
 	makeInput()
 end
 
--- Hides the bottom row's half while something covers it (the island build bar); the touch row at the top stays.
-function Menu.setCovered(on: boolean)
-	covered = on
-	bar.Visible = onTouch or not on
-	divider.Visible = not onTouch and not on
-end
-
 function Menu.layout(touch: boolean)
-	local width = (bar.Parent :: ScreenGui).AbsoluteSize.X
-	local shown, size, gap = 0, TOUCH_SIZE, TOUCH_GAP
-	local row = CombatUIConfig.HOTBAR
-	local place = CombatUIConfig.bottomRow(width)
-	if not touch then
-		size, gap = CombatUIConfig.SIZES.menu * place.scale, row.gap * place.scale
-	end
+	local size, shown = if touch then MENU.touchSize else MENU.size, 0
 	for _, item in buttons do
 		local visible = not touch or item.entry.touch == true
 		item.button.Visible = visible
@@ -155,22 +127,16 @@ function Menu.layout(touch: boolean)
 		item.key.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		shown += if visible then 1 else 0
 	end
-	list.Padding = UDim.new(0, gap)
-	bar.Size = UDim2.fromOffset(shown * size + (shown - 1) * gap, size)
-	onTouch = touch
-	bar.Visible = touch or not covered
-	divider.Visible = not touch and not covered
+	local width = shown * size + (shown - 1) * MENU.gap
+	bar.Size = UDim2.fromOffset(width, size)
 	if touch then
 		bar.AnchorPoint = Vector2.new(1, 0)
 		bar.Position = UDim2.new(1, -Minimap.menuInset(), 0, Minimap.MARGIN)
-		return
+	else
+		local centre, top = Minimap.underSpot()
+		bar.AnchorPoint = Vector2.new(0.5, 0)
+		bar.Position = UDim2.new(1, math.min(centre, -Minimap.MARGIN - width / 2), 0, top)
 	end
-	local slot = row.slot * place.scale
-	local middle = -(row.bottom + slot / 2)
-	bar.AnchorPoint = Vector2.new(0.5, 0.5)
-	bar.Position = UDim2.new(0.5, place.menu, 1, middle)
-	divider.Position = UDim2.new(0.5, place.divider, 1, middle)
-	divider.Size = UDim2.fromOffset(2, slot)
 end
 
 return Menu

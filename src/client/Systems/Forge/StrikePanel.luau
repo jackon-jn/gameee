@@ -28,7 +28,6 @@ local WARD_SECONDS = 0.8 -- how long "Ward!" replaces the shatter chance
 local STRIKE_GAP = ForgeRules.MIN_GAP + 0.02 -- a hair over the server's gap so network jitter never wastes a strike
 local STALE_SECONDS = ForgeRules.IDLE_SECONDS + 5 -- the server banks or cancels by then; close if its message was lost
 local HOT_COLOR = Color3.fromRGB(255, 244, 225)
-local HOT_INK = Color3.fromRGB(170, 70, 22) -- the White-hot countdown, readable on the paper panel
 
 type Panel = {
 	anvil: BasePart,
@@ -98,7 +97,7 @@ local function strike()
 	lastStrike = now
 	Net.fireServer("Forge.Strike")
 	current.strikeButton.BackgroundColor3 = Theme.EMBER
-	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.WOOD }):Play()
+	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
 end
 
 local function stop()
@@ -180,12 +179,12 @@ end
 local function setRisk(current: Panel, risk: number)
 	local percent = math.floor(risk * 100 + 0.5)
 	current.riskLabel.Text = `Shatter chance {percent}%`
-	current.riskLabel.TextColor3 = if percent > 0 then Theme.WAX else Theme.INK_MUTED
+	current.riskLabel.TextColor3 = if percent > 0 then Theme.LOSS else Theme.MUTED
 end
 
 local function setRarity(current: Panel, rarity: ForgeRules.Rarity, value: number)
 	current.rarityLabel.Text = `{rarity.id}  {value}`
-	current.rarityLabel.TextColor3 = rarity.color:Lerp(Theme.INK_TEXT, 0.6) -- the rarity hue, dark enough for paper
+	current.rarityLabel.TextColor3 = rarity.color
 	current.fill.BackgroundColor3 = rarity.color
 	local size = UDim2.fromScale(math.clamp(value / ForgeRules.MAX_VALUE, 0, 1), 1)
 	TweenService:Create(current.fill, TweenInfo.new(0.12), { Size = size }):Play()
@@ -197,9 +196,11 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	lastStrike = 0
 
 	local frame = Theme.panel(ensureGui(), "Panel")
+	frame.BackgroundTransparency = 0.04 -- it covers the vitals: a health bar showing through reads as a second heat bar
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -16)
 	frame.Size = UDim2.fromScale(0.46, 0)
+	frame.Active = true
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 0)
@@ -289,7 +290,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		pip.Parent = pipBox
 		pips[i] = pip
 	end
-	local hotLabel = Theme.label(heatRow, "", { size = 18, title = true, color = HOT_INK })
+	local hotLabel = Theme.label(heatRow, "", { size = 18, title = true, color = HOT_COLOR })
 	hotLabel.AnchorPoint = Vector2.new(1, 0)
 	hotLabel.Position = UDim2.fromScale(1, 0)
 	hotLabel.Size = UDim2.fromScale(0.5, 1)
@@ -308,7 +309,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		chip.TextWrapped = false
 		chip.BackgroundTransparency = 0.15
 		chip.BackgroundColor3 = Theme.INK
-		chip.TextColor3 = Theme.GOLD -- light gold on the dark chip (Theme.label inked it for the paper)
+		chip.TextColor3 = Theme.GOLD
 		Theme.corner(chip, 2)
 		Theme.stroke(chip, Theme.GOLD, 1, 0.5)
 		local chipPad = Instance.new("UIPadding")
@@ -422,7 +423,7 @@ function StrikePanel.update(hit: Hit)
 	paintChips(current)
 	if hit.warded then
 		current.riskLabel.Text = "Ward!"
-		current.riskLabel.TextColor3 = Theme.INK_GOLD
+		current.riskLabel.TextColor3 = Theme.GOLD
 		task.delay(WARD_SECONDS, function()
 			-- a newer hit has repainted the label; leave it alone
 			if panel == current and current.hitCount == hitCount then

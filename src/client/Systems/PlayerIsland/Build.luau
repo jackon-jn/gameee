@@ -10,7 +10,6 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Theme = require(script.Parent.Parent.Parent.Theme)
-local Menu = require(script.Parent.Parent.CombatHud.Menu)
 
 local player = Players.LocalPlayer
 
@@ -58,11 +57,17 @@ local function clearGhost()
 end
 
 local function setActive(on: boolean)
+	if on then
+		Theme.claimPanel(function() -- one panel at a time: the shop, the bag or any other window ends building
+			if active then
+				setActive(false)
+			end
+		end)
+	end
 	active = on
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
-	-- the build bar covers the bottom-centre stack: hide the hotbar, the menu and the vitals while it is open
-	Menu.setCovered(on)
+	-- the build bar covers the bottom-centre stack: hide the hotbar and the vitals while it is open
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	local hotbar = playerGui and playerGui:FindFirstChild("Hotbar")
 	if hotbar and hotbar:IsA("ScreenGui") then
@@ -220,7 +225,7 @@ end
 function Build.say(ok: boolean, text: string)
 	if status then
 		status.Text = text
-		status.TextColor3 = if ok then Theme.ink(Theme.GOLD) else Theme.WAX
+		status.TextColor3 = if ok then Theme.GOLD else Theme.LOSS
 	end
 end
 
