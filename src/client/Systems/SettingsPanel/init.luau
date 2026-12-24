@@ -628,7 +628,8 @@ function SettingsPanel.start()
 	body.Name = "CharacterSounds"
 	body.Parent = SoundService
 	local function join(item: Instance)
-		if item:IsA("Sound") and BODY_SOUNDS[item.Name] and (item.Parent :: Instance).Name == "HumanoidRootPart" then
+		local parent = item.Parent -- nil when the character is gone again before this runs
+		if parent and parent.Name == "HumanoidRootPart" and item:IsA("Sound") and BODY_SOUNDS[item.Name] then
 			item.SoundGroup = body
 		end
 	end
