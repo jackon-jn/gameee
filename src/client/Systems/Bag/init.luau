@@ -3,8 +3,9 @@
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
--- (Theme.claimPanel). The only server requests made here are Inventory.Drop, LimbGear.Wear and LimbGear.Repair: tools equip as from the hotbar, potions,
--- food and slots go through Hotbar. Contract: docs/MVP-SPEC.md "Hotbar and Bag".
+-- (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
+-- in LimbSlots) and LimbGear.Repair: tools equip as from the hotbar, potions, food and slots go through Hotbar.
+-- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
@@ -20,8 +21,6 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
-local LimbGear = require(ReplicatedStorage.Shared.LimbGear)
-local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
@@ -255,6 +254,11 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 		local now = damageText(held()) or "0"
 		return { Attack = { text = `{now} -> {after}`, after = after, gain = gain >= 0 } }
 	end
+	local health = LimbSlots.health(shown)
+	if health ~= 0 then
+		local after = tostring(math.round(hum.MaxHealth + health))
+		return { Health = { text = `{math.round(hum.MaxHealth)} -> {after} max`, after = after, gain = health > 0 } }
+	end
 	local before, after = LimbSlots.defense(shown)
 	if math.round(before) ~= math.round(after) then
 		local text = `{math.round(after)}%`
@@ -315,10 +319,10 @@ local function verb(entry: InventoryConfig.Entry): string?
 	if tool then
 		return if tool.Parent == player.Character then "Put away" else "Equip"
 	end
-	local limb: Limbs.Limb? = LimbSlots.limbOf(entry.id)
-	if limb then
-		return if LimbSlots.read(limb) then "Take off" else nil
-	elseif entry.kind == "Armour" then
+	local slot = LimbSlots.slotOf(entry.id)
+	if slot then
+		return if LimbSlots.worn(slot) then "Take off" else nil
+	elseif entry.kind == "Armour" or entry.kind == "Gear" then
 		return "Put on"
 	end
 	return if entry.kind == "Potion" then "Drink" elseif entry.kind == "Food" then "Eat" else nil
@@ -333,7 +337,7 @@ end
 
 local function hint(entry: InventoryConfig.Entry): string
 	local droppable = (Items :: any)[entry.id] ~= nil
-	if LimbSlots.limbOf(entry.id) then
+	if LimbSlots.slotOf(entry.id) then
 		if pinned or not verb(entry) then
 			return if LimbSlots.price(entry) then "Repairs are done in the hub" else ""
 		end
@@ -382,7 +386,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
-	local worn, price = LimbSlots.limbOf(entry.id) ~= nil, LimbSlots.price(entry)
+	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
 	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` else kind
 	-- Rarity colours are made for dark ground; darkened, they read on paper.
 	view.cardKind.TextColor3 = if item
@@ -432,13 +436,13 @@ end
 local function act(entry: InventoryConfig.Entry)
 	local hum = humanoid()
 	local tool = toolOf[entry.id]
-	local limb: Limbs.Limb? = LimbSlots.limbOf(entry.id)
-	if limb then
-		if LimbSlots.read(limb) then
-			Net.fireServer("LimbGear.Wear", limb, "")
+	local slot = LimbSlots.slotOf(entry.id)
+	if slot then
+		if LimbSlots.worn(slot) then
+			LimbSlots.wear("", slot)
 		end
-	elseif entry.kind == "Armour" then
-		Net.fireServer("LimbGear.Wear", LimbGear.limbFor(entry.id, LimbSlots.read), entry.id)
+	elseif entry.kind == "Armour" or entry.kind == "Gear" then
+		LimbSlots.wear(entry.id)
 	elseif tool and hum then
 		if tool.Parent == player.Character then
 			hum:UnequipTools()
@@ -451,8 +455,14 @@ local function act(entry: InventoryConfig.Entry)
 	end
 end
 
--- Marks what was never carried before as new, for its badge.
+-- Marks what was never carried or worn before as new, for its badge.
 local function notice(all: { InventoryConfig.Entry })
+	for _, slot in LimbSlots.ORDER do
+		local id = LimbSlots.worn(slot)
+		if id then
+			seen[id] = true
+		end
+	end
 	for _, entry in all do
 		if not seen[entry.id] then
 			seen[entry.id] = true
@@ -506,12 +516,12 @@ local function fill()
 			cell.stroke.Color, cell.stroke.Thickness = Theme.WOOD_DARK, 1
 		end
 	end
-	local limb: Limbs.Limb? = if shown then LimbSlots.limbOf(shown.id) else nil
-	if limb then
-		local entry = LimbSlots.entry(limb)
+	local slot = if shown then LimbSlots.slotOf(shown.id) else nil
+	if slot then
+		local entry = LimbSlots.entry(slot)
 		stillShown = verb(entry) ~= nil or not pinned
 		if stillShown then
-			showCard(entry, view.slots[limb].frame)
+			showCard(entry, view.slots[slot].frame)
 		end
 	end
 	if not stillShown then
@@ -582,17 +592,17 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off.
 local function watch(hum: Humanoid): RBXScriptConnection
-	local health, wasStill = hum.Health, false
+	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
-		elseif hum.Health < health or (moving and wasStill) then
+		elseif (hum.Health < health and hum.MaxHealth == maxHealth) or (moving and wasStill) then
 			setOpen(false)
 		end
-		health = hum.Health
+		health, maxHealth = hum.Health, hum.MaxHealth
 		wasStill = wasStill or not moving
 	end)
 end
@@ -691,15 +701,15 @@ function wireCell(i: number)
 	cell.button.InputBegan:Connect(function(input)
 		local entry = entries[i]
 		local quick = entry and quickOf(entry)
-		if entry and entry.kind == "Armour" then
+		if entry and (entry.kind == "Armour" or entry.kind == "Gear") then
 			InventoryDrag.press(input, view.grid, cell.icon, function()
 				hideCard()
-				LimbSlots.paint(view, entry.id) -- the limbs it fits light up
+				LimbSlots.paint(view, entry.id) -- the slots it fits light up
 			end, function(x, y)
 				LimbSlots.paint(view)
-				local limb = LimbSlots.at(view, entry.id, x, y)
-				if limb then
-					Net.fireServer("LimbGear.Wear", limb, entry.id)
+				local slot = LimbSlots.at(view, entry.id, x, y)
+				if slot then
+					LimbSlots.wear(entry.id, slot)
 				end
 			end)
 			return
@@ -747,11 +757,11 @@ function wireCell(i: number)
 	end)
 end
 
-local function wireLimb(limb: Limbs.Limb)
-	local frame = view.slots[limb].frame
+local function wireSlot(slot: string)
+	local frame = view.slots[slot].frame
 	local function peek()
 		if isOpen and not pinned and not isTouch() and not InventoryDrag.active() then
-			showCard(LimbSlots.entry(limb), frame)
+			showCard(LimbSlots.entry(slot), frame)
 		end
 	end
 	frame.MouseEnter:Connect(function()
@@ -769,7 +779,7 @@ local function wireLimb(limb: Limbs.Limb)
 		if not isOpen or InventoryDrag.active() then
 			return
 		end
-		local entry = LimbSlots.entry(limb)
+		local entry = LimbSlots.entry(slot)
 		local again = pinned and shown ~= nil and shown.id == entry.id
 		hideCard()
 		if again then
@@ -789,12 +799,12 @@ local function wireLimb(limb: Limbs.Limb)
 			focusCard()
 		end
 	end)
-	for _, attribute in { LimbGear.attribute(limb), LimbGear.leftAttribute(limb) } do
+	for _, attribute in LimbSlots.attributes(slot) do
 		player:GetAttributeChangedSignal(attribute):Connect(fill)
 	end
 end
 
--- The server's answer to LimbGear.Wear and LimbGear.Repair.
+-- The server's answer to a Wear or LimbGear.Repair.
 local function onGear(result: any)
 	if not isOpen then
 		return
@@ -833,9 +843,9 @@ local function wire()
 		end
 	end)
 	view.cardSlot.Activated:Connect(function()
-		local limb: Limbs.Limb? = if shown then LimbSlots.limbOf(shown.id) else nil
-		if limb then
-			Net.fireServer("LimbGear.Repair", limb)
+		local slot = if shown then LimbSlots.slotOf(shown.id) else nil
+		if slot then
+			Net.fireServer("LimbGear.Repair", slot)
 			return
 		end
 		local quick = shown and quickOf(shown)
@@ -877,10 +887,11 @@ local function wire()
 			Sounds.play("UiClick")
 		end
 	end)
-	for _, limb: Limbs.Limb in Limbs.ORDER do
-		wireLimb(limb)
+	for _, slot in LimbSlots.ORDER do
+		wireSlot(slot)
 	end
 	Net.onClient("LimbGear.Result", onGear)
+	Net.onClient("BodyGear.Result", onGear)
 	InventoryCameraController.interrupted:Connect(function()
 		setOpen(false, true)
 	end)

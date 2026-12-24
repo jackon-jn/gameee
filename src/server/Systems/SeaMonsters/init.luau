@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Data = require(ReplicatedStorage.Shared.SeaMonsterData)
 local Body = require(script.Body)
+local BodyGear = require(script.Parent.BodyGear)
 local Frontier = require(script.Parent.Frontier)
 local Inventory = require(script.Parent.Inventory)
 
@@ -61,7 +62,7 @@ local function pay(kind: Data.Kind, home: Vector3, p: Vector3)
 			and (root.Position - p).Magnitude <= kind.lootRadius
 			and Frontier.allows(player, root.Position)
 		then
-			Inventory.addGold(player, kind.gold)
+			BodyGear.winGold(player, kind.gold)
 			if kind.item then
 				Inventory.add(player, kind.item, 1)
 			end
