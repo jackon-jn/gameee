@@ -257,10 +257,10 @@ function Panels.card(caught: FishingConfig.Caught, isNew: boolean, isBest: boole
 	local gui = Theme.screen("FishingCard", 6)
 	card = gui
 	local panel = Theme.panel(gui, "Card")
-	-- where the reel was, below the toasts; on a phone clear of the skill buttons and the hotbar
+	-- where the reel was, below the toasts; on a phone between the quest card and the health bar, right of the minimap
 	local touch = Reel.isTouch()
-	panel.Position = if touch then UDim2.new(0.5, -198, 0.2, 0) else UDim2.new(0.5, 40, 0.42, 0)
-	panel.Size = UDim2.fromOffset(if touch then 190 else 250, 100)
+	panel.Position = if touch then UDim2.new(0.5, -176, 0, 76) else UDim2.new(0.5, 40, 0.42, 0)
+	panel.Size = if touch then UDim2.fromOffset(190, 96) else UDim2.fromOffset(250, 100)
 	local function text(body: string, y: number, size: number, color: Color3?)
 		local label = Theme.label(panel, body, { size = size, color = color, alignX = Enum.TextXAlignment.Center })
 		label.Position = UDim2.fromOffset(8, y)
