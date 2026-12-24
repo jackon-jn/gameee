@@ -1,13 +1,16 @@
 --!strict
 -- Mini-boss proximity warning: within 300 studs of a living MiniBoss a heartbeat starts (a pitched-down looping rumble
 -- pulsed lub-dub) and the screen edges flash red with each beat; faster and stronger up to 50 studs. No heartbeat
--- sample exists in Sounds, so the Rumble asset stands in. Nothing plays when none are near or the player is dead.
+-- sample exists in Sounds, so the Rumble asset stands in. The player's own broken limbs beat the same heart, without the
+-- red edges. Nothing plays when neither calls for it or the player is dead.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
+local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -24,6 +27,7 @@ local MiniBossHeartbeat = {}
 local edges: { Frame } = {}
 local sound: AudioPlayer? = nil
 local closeness = 0 -- 0 when no boss is near, up to 1 at NEAR
+local strain = 0 -- what the player's own injuries ask for, 0 to 1
 local phase = 0
 local sincePoll = 0
 
@@ -88,13 +92,20 @@ local function nearestBoss(from: Vector3): number?
 end
 
 local function poll()
-	closeness = 0
+	closeness, strain = 0, 0
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	local start = workspace:GetAttribute("CycleStart")
+	local night = false
+	if type(start) == "number" then
+		local _, dark = WorldClock.phaseAt(workspace:GetServerTimeNow() - start)
+		night = dark
+	end
+	strain = Limbs.heartbeat(character, night)
 	local d = nearestBoss(root.Position)
 	if d and d <= FAR then
 		closeness = 1 - (math.clamp(d, NEAR, FAR) - NEAR) / (FAR - NEAR)
@@ -107,9 +118,10 @@ local function step(dt: number)
 		sincePoll = 0
 		poll()
 	end
+	local level = math.max(closeness, strain)
 	local pulse = 0
-	if closeness > 0 then
-		phase = (phase + dt * (MIN_BPM + (MAX_BPM - MIN_BPM) * closeness) / 60) % 1
+	if level > 0 then
+		phase = (phase + dt * (MIN_BPM + (MAX_BPM - MIN_BPM) * level) / 60) % 1
 		local lub = math.exp(-phase * 16)
 		local dub = if phase >= 0.3 then 0.7 * math.exp(-(phase - 0.3) * 18) else 0
 		pulse = math.max(lub, dub)
@@ -118,10 +130,10 @@ local function step(dt: number)
 		edge.BackgroundTransparency = 1 - pulse * closeness * 0.65
 	end
 	if sound then
-		sound.Volume = pulse * closeness * MAX_VOLUME * AudioMix.BUSES.Sfx * AudioMix.BUSES.Master
-		if closeness > 0 and not sound.IsPlaying then
+		sound.Volume = pulse * level * MAX_VOLUME * AudioMix.BUSES.Sfx * AudioMix.BUSES.Master
+		if level > 0 and not sound.IsPlaying then
 			sound:Play()
-		elseif closeness == 0 and sound.IsPlaying then
+		elseif level == 0 and sound.IsPlaying then
 			sound:Stop()
 		end
 	end

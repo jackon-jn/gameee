@@ -1,7 +1,7 @@
 --!strict
 -- Limb injuries (docs/MVP-SPEC.md "Limb injuries"): holds each player's four limbs, breaks them when a boss system
 -- reports a hit or Falls a hard landing, and heals them (splint, bandage, a teammate, hub, respawn). Rules and numbers: Shared.Limbs. A client
--- can only ask to use a splint or a bandage; HelpPrompt lets others splint you, Apothecary sells the first-aid kit. State goes out as character attributes; the character attribute LimbTreating names the limb being splinted.
+-- can only ask to use a splint or a bandage; HelpPrompt lets others treat you, Apothecary sells the first-aid kit. State goes out as character attributes; the character attribute LimbTreating names the limb being splinted.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -160,7 +160,8 @@ function System.bossFelled(player: Player, boss: "Golem" | "Warden", model: Mode
 	end
 end
 
--- `helper` held the prompt on `patient` for TREAT_TIME: their splint heals the worst broken limb at once.
+-- `helper` held the prompt on `patient` for TREAT_TIME: their splint heals the worst broken limb at once, else their
+-- bandage the worst sprain.
 local function help(helper: Player, patient: Player)
 	local _, _, from = living(helper)
 	local character, _, to = living(patient)
@@ -169,9 +170,13 @@ local function help(helper: Player, patient: Player)
 	end
 	local limb: Limbs.Limb? = Limbs.nextTreatment(function(l: Limbs.Limb)
 		return Limbs.read(character, l)
-	end, supply(helper, "Splint"), 0)
+	end, supply(helper, "Splint"), supply(helper, "Bandage"))
+	local item: Limbs.Remedy? = if limb then Limbs.remedy(Limbs.read(character, limb)) else nil
+	if not limb or not item then
+		return
+	end
 	-- twice the range: the helper may drift, and the server sees both a little late
-	if not limb or (from.Position - to.Position).Magnitude > Limbs.HELP_RANGE * 2 or not spend(helper, "Splint") then
+	if (from.Position - to.Position).Magnitude > Limbs.HELP_RANGE * 2 or not spend(helper, item) then
 		return
 	end
 	System.healLimb(patient, limb)
@@ -187,9 +192,9 @@ local function treat(player: Player, limb: Limbs.Limb)
 	end
 	local body = bodyOf(player, character)
 	local state = body.limbs[limb]
-	local was = state.status
-	local item: "Splint" | "Bandage" = if was == "Broken" then "Splint" else "Bandage"
-	if body.treating or (was ~= "Broken" and was ~= "Sprained") or supply(player, item) <= 0 then
+	local was: Limbs.Status = state.status
+	local item: Limbs.Remedy? = Limbs.remedy(was)
+	if body.treating or not item or supply(player, item) <= 0 then
 		return
 	end
 	body.treating = true
@@ -203,7 +208,7 @@ local function treat(player: Player, limb: Limbs.Limb)
 			player.Character ~= character
 			or hum.Health <= 0
 			or hum.Health / math.max(hum.MaxHealth, 1) < share - 1e-4
-			or state.status ~= was -- the hub, a friend or time healed it meanwhile, or it got worse
+			or state.status ~= was -- the hub or a friend healed it meanwhile, or it got worse
 			or (root.Position - start).Magnitude > Limbs.TREAT_MOVE
 		then
 			done = false
@@ -224,7 +229,8 @@ local function treat(player: Player, limb: Limbs.Limb)
 	end
 end
 
--- Recovery of one player: the hub heals everything after HUB_HEAL_TIME, a splint after SPLINT_TIME, a bruise by itself.
+-- Recovery of one player: the hub heals everything after HUB_HEAL_TIME, a splint after SPLINT_TIME. A limb that is
+-- only scratched recovers by itself; a sprain or a break does not.
 local function step(player: Player, dt: number)
 	local character, _, root = living(player)
 	local body = bodies[player]
@@ -233,7 +239,7 @@ local function step(player: Player, dt: number)
 	end
 	HelpPrompt.show(player, root, Limbs.nextTreatment(function(limb: Limbs.Limb)
 		return body.limbs[limb].status
-	end, 1, 0) ~= nil)
+	end, 1, 1) ~= nil)
 	local now = os.clock()
 	body.hubTime = if HubSafeZone.inHub(root.Position) then body.hubTime + dt else 0
 	for limb: Limbs.Limb, state in body.limbs do
@@ -241,9 +247,9 @@ local function step(player: Player, dt: number)
 			continue
 		elseif body.hubTime >= Limbs.HUB_HEAL_TIME or (state.status == "Splinted" and now >= state.healAt) then
 			set(player, body, limb, Limbs.HEALTH, "Normal")
-		elseif state.status ~= "Broken" and now - state.lastHit >= Limbs.RECOVER_DELAY then
+		elseif Limbs.recovers(state.status) and now - state.lastHit >= Limbs.RECOVER_DELAY then
 			local health = math.min(Limbs.HEALTH, state.health + Limbs.RECOVER_RATE * dt)
-			set(player, body, limb, health, if state.status == "Splinted" then "Splinted" else Limbs.stage(health))
+			set(player, body, limb, health, state.status)
 		end
 	end
 	if body.hubTime >= Limbs.HUB_HEAL_TIME then

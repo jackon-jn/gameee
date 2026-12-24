@@ -11,7 +11,7 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
 	{ name = "BossPhases.Telegraph", direction = "toAll", payload = { "Vector3", "number", "number" } }, -- position, radius, delay
-	{ name = "Appearance.Set", direction = "toServer", payload = { "string", "string", "string", "string" } }, -- skin, face, hair, outfit
+	{ name = "Appearance.Set", direction = "toServer", payload = { "table" } }, -- the whole look: Looks.KINDS to ids, replaced by Looks.clean on the server
 	{ name = "Bloodline.Lock", direction = "toServer", payload = { "boolean" } }, -- locked: no roll can replace it
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "string" } }, -- why: "gold" or "locked"
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
@@ -152,7 +152,22 @@ Contract.SAVE = {
 	{
 		key = "Appearance",
 		owner = "Appearance",
-		fields = { skin = "string", face = "string", hair = "string", outfit = "string" },
+		fields = {
+			skin = "string",
+			eyes = "string",
+			mouth = "string",
+			mark = "string",
+			hair = "string",
+			hairColor = "string",
+			shirt = "string",
+			shirtColor = "string",
+			trousers = "string",
+			trousersColor = "string",
+			accessory = "string",
+			accent = "string",
+			first = "string",
+			last = "string",
+		},
 	},
 	{
 		key = "Bloodline",
@@ -213,7 +228,18 @@ Contract.SAVE = {
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
 	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
-	{ key = "Settings", owner = "Settings", fields = { MinimapSize = "number" } }, -- one number per PlayerSettings.RANGES key
+	{
+		key = "Settings",
+		owner = "Settings",
+		-- one number per PlayerSettings.RANGES key
+		fields = {
+			MinimapSize = "number",
+			MasterVolume = "number",
+			SfxVolume = "number",
+			UiVolume = "number",
+			AmbienceVolume = "number",
+		},
+	},
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
 	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
 	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },

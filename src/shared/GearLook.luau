@@ -1,5 +1,5 @@
 --!strict
--- The material and colours of worn gear per class, and the block both limb gear and body gear build their pieces from:
+-- The material and colours of worn gear per class and of limb dressings, and the block their pieces are built from:
 -- welded to a character part, massless and untouchable, so it never changes how the character moves or what hits it.
 type Style = { material: Enum.Material, color: Color3, band: Color3 }
 
@@ -14,6 +14,12 @@ local STYLE: { [string]: Style } = {
 		material = Enum.Material.Granite, -- the place turns Slate into its near-black terrain rock
 		color = Color3.fromRGB(128, 122, 108),
 		band = Color3.fromRGB(178, 142, 74),
+	},
+	Wood = { material = Enum.Material.Wood, color = Color3.fromRGB(128, 96, 62), band = Color3.fromRGB(96, 70, 44) },
+	Linen = {
+		material = Enum.Material.Fabric,
+		color = Color3.fromRGB(206, 196, 172),
+		band = Color3.fromRGB(172, 160, 136),
 	},
 }
 

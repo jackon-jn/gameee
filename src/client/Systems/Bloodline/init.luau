@@ -1,6 +1,6 @@
 --!strict
 -- Bloodline reveal card (name in the bloodline's colour) after a shrine reroll, and the notice when gold is short.
--- Rolls in the tome menu are shown there (Intro/HeroSpread.luau), so the card waits for IntroDone.
+-- Rolls in the tome menu are shown there (Intro/BloodlineTab.luau), so the card waits for IntroDone.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")

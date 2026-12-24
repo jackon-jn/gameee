@@ -204,12 +204,8 @@ def arch(c, cx, top, half, bottom, col, width):
 
 
 def tree(c, x, y, k):
-    blobs = []
-    for i in range(10):
-        a = math.pi * (0.92 + i * 1.16 / 9)
-        r = (62 if i % 2 else 50) * k
-        blobs.append((x + math.cos(a) * r * 1.15, y - 92 * k + math.sin(a) * r * 0.95))
-    blobs = [(x - 52 * k, y - 78 * k), *blobs, (x + 54 * k, y - 78 * k), (x + 20 * k, y - 66 * k), (x - 14 * k, y - 70 * k), (x - 52 * k, y - 78 * k)]
+    blobs = crown(x, y, k)
+    blobs.append(blobs[0])
     c.sketch(blobs, gaps=0.05)
     c.sketch([(x - 26 * k, y - 112 * k), (x - 6 * k, y - 122 * k), (x + 12 * k, y - 110 * k)], width=1.8)
     c.sketch([(x + 4 * k, y - 92 * k), (x + 22 * k, y - 98 * k), (x + 36 * k, y - 86 * k)], width=1.8)
@@ -223,72 +219,234 @@ def tuft(c, x, y, k=1.0):
         c.sketch([(x, y), (x + dx * 0.4 * k, y + dy * 0.6 * k), (x + dx * k, y + dy * k)], width=1.8)
 
 
+PAPER = np.array([216, 184, 137], np.float64)
+PLATE_W, PLATE_H = 720, 860
+
+
+def dens(col):
+    """Pigment density that turns the paper into this colour when laid on it once."""
+    return -np.log(np.clip(np.array(col, float) / PAPER, 0.04, 1.0))
+
+
+def box(a, b):
+    p = np.pad(a, ((0, 0), (b + 1, b)), "edge")
+    cs = np.cumsum(p, axis=1, dtype=np.float64)
+    return (cs[:, 2 * b + 1 :] - cs[:, : -(2 * b + 1)]) / (2 * b + 1)
+
+
+def blur(a, r):
+    """Soft blur of a 2D float array (three box passes, both ways)."""
+    b = max(1, int(r * 0.8))
+    for _ in range(3):
+        a = box(box(a, b).T, b).T
+    return a
+
+
+def shape(draw, soft=0.7):
+    im = Image.new("L", (PLATE_W, PLATE_H), 0)
+    draw(ImageDraw.Draw(im))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(soft)), np.float64) / 255
+
+
+def ridge(base, amp):
+    xs = np.arange(PLATE_W)
+    p = rng.random(3) * 6.3
+    return base + amp * (0.6 * np.sin(xs / 95 + p[0]) + 0.3 * np.sin(xs / 41 + p[1]) + 0.12 * np.sin(xs / 17 + p[2]))
+
+
+def wash(D, M, target, pool=0.35):
+    """Lays a wash over the mask, replacing what was under it; the pigment pools darker along its rim."""
+    rim = np.clip(M - blur(M, 3.5), 0, 1) * 3
+    t = target * (1 + pool * rim)[..., None]
+    return D * (1 - M)[..., None] + M[..., None] * t
+
+
+def crown(x, y, k):
+    blobs = []
+    for i in range(10):
+        a = math.pi * (0.92 + i * 1.16 / 9)
+        r = (62 if i % 2 else 50) * k
+        blobs.append((x + math.cos(a) * r * 1.15, y - 92 * k + math.sin(a) * r * 0.95))
+    return [(x - 52 * k, y - 78 * k), *blobs, (x + 54 * k, y - 78 * k), (x + 20 * k, y - 66 * k), (x - 14 * k, y - 70 * k)]
+
+
 def plate():
-    """Plate I: the great tower over the meadows, a waterfall, the road and a Waystone."""
-    w, h = 720, 860
-    c = Canvas(w, h)
-    arch(c, 360, 14, 340, 838, (*INK, 215), 2.4)
-    arch(c, 360, 24, 330, 829, (*INK, 150), 1.4)
-    for x, y in ((360, 18), (20, 834), (700, 834)):
-        c.diamond(x, y, 7, (*INK, 255))
-    # the tower
-    for x in (-1, 1):
-        c.sketch([(360 + x * 44, 178), (360 + x * 47, 260), (360 + x * 54, 350), (360 + x * 68, 432)])
-        c.sketch([(360 + x * 60, 158), (360 + x * 56, 172), (360 + x * 44, 180)])
-        c.sketch([(360 + x * 60, 158), (360 + x * 60, 138)])
-    c.sketch([(300, 158), (360, 166), (420, 158)])
-    c.sketch([(300, 138), (360, 146), (420, 138)])
-    for x in (316, 338, 360, 382, 404):
-        c.sketch([(x, 142), (x, 160)], width=1.7)
-    c.sketch([(308, 134), (334, 98), (360, 46)])
-    c.sketch([(412, 134), (386, 98), (360, 46)])
-    c.sketch([(360, 46), (360, 28)], width=1.8)
-    for y, half in ((236, 46), (312, 51), (384, 60)):
-        c.sketch([(360 - half, y), (360, y + 9), (360 + half, y)], width=1.9, gaps=0.12)
-    for x, y in ((360, 214), (350, 286), (372, 360)):
-        c.sketch([(x - 7, y), (x - 7, y - 16), (x, y - 25), (x + 7, y - 16), (x + 7, y)], width=2)
-    for i in range(17):  # shade on the right side
-        y = 188 + i * 14
-        c.sketch([(388 + i * 0.4, y + 9), (402 + i * 1.1, y)], width=1.3)
-    for x, y in ((330, 262), (336, 336), (324, 404), (344, 420)):
-        c.sketch([(x, y), (x + 14, y + 1), (x + 14, y + 8)], width=1.4)
-    # far ridges and birds
-    c.sketch([(44, 414), (92, 372), (128, 392), (176, 338), (222, 384), (262, 372), (298, 404)], gaps=0.08)
-    c.sketch([(430, 404), (470, 366), (506, 388), (566, 322), (612, 372), (642, 360), (676, 400)], gaps=0.08)
-    for a, b in (((176, 338), (190, 392)), ((566, 322), (584, 384)), ((92, 372), (102, 402))):
-        c.sketch([a, ((a[0] + b[0]) / 2 - 6, (a[1] + b[1]) / 2), b], width=1.5)
+    """Plate I as a watercolour on parchment; its own random stream, so the other pictures stay as they were."""
+    global rng
+    outer, rng = rng, np.random.default_rng(31)
+    try:
+        return watercolour()
+    finally:
+        rng = outer
+        outer.bit_generator.advance(131 * 4)  # the old ink plate drew 131 strokes of 4 numbers; keeps cover and sheet byte-identical
+
+
+def watercolour():
+    w, h = PLATE_W, PLATE_H
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    grain = fbm(w, h, 5, 3).astype(np.float64)
+    patchy = fbm(w, h, 120, 4).astype(np.float64)
+    D = np.zeros((h, w, 3))
+    ink = Canvas(w, h)
+    gouache = Canvas(w, h)
+
+    # sky: warm cream at the horizon to muted teal at the top, lifted into clouds
+    t = np.clip((500 - yy) / 460, 0, 1) ** 1.15
+    sky = dens((98, 148, 150))[None, None] * (0.95 * t)[..., None] + dens((236, 192, 118))[None, None] * (0.32 * (1 - t))[..., None]
+    sky *= (0.8 + 0.4 * patchy)[..., None]
+    clouds = shape(lambda d: [d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=255) for cx, cy, rx, ry in (
+        (150, 150, 70, 26), (205, 132, 56, 30), (250, 158, 60, 22), (120, 168, 52, 16),
+        (470, 112, 64, 24), (520, 98, 48, 26), (560, 124, 56, 20),
+        (300, 290, 80, 20), (360, 276, 50, 22), (590, 300, 70, 18), (80, 330, 60, 16))], 2)
+    lift = np.clip(blur(clouds, 4) + (fbm(w, h, 28, 3) - 0.5) * 0.5 * (blur(clouds, 14) > 0.05), 0, 1)
+    pool = np.clip(blur(lift, 2) - blur(lift, 9), 0, 1)  # the pigment gathers just outside each bloom
+    sky = sky * (1 - 0.72 * lift)[..., None] * (1 + 1.6 * pool)[..., None]
+    D += sky
+
+    far, mid, near = ridge(478, 26), ridge(528, 22), ridge(584, 20)
+    meadow = ridge(640, 14)
+
+    def hill(line, col, conc, fade=140):
+        M = np.clip(yy - line[None] + 0.5, 0, 1)
+        k = conc * (0.7 + 0.4 * np.clip((yy - line[None]) / fade, 0, 1)) * (0.88 + 0.24 * patchy)
+        return M, dens(col)[None, None] * k[..., None]
+
+    M, T = hill(far, (128, 164, 166), 0.62)
+    D = wash(D, M, T)
+
+    # the distant tower and its spire, pale in the haze
+    def tower(d):
+        d.polygon([(322, 540), (333, 250), (387, 250), (398, 540)], fill=255)
+        d.polygon([(326, 250), (394, 250), (390, 226), (330, 226)], fill=255)
+        d.polygon([(334, 226), (386, 226), (360, 110)], fill=255)
+        d.polygon([(268, 520), (276, 340), (320, 340), (326, 520)], fill=255)
+        d.polygon([(270, 340), (298, 282), (326, 340)], fill=255)
+        d.polygon([(396, 520), (402, 366), (444, 366), (452, 520)], fill=255)
+        d.polygon([(398, 366), (423, 318), (448, 366)], fill=255)
+
+    M = shape(tower)
+    D = wash(D, M, dens((120, 140, 158))[None, None] * (0.8 * (0.85 + 0.3 * np.clip((yy - 200) / 280, 0, 1)))[..., None])
+    D = D * (1 - 0.42 * np.exp(-(((yy - 470) / 34) ** 2)))[..., None]  # haze over the ridge
+
+    M, T = hill(mid, (104, 150, 126), 0.78)
+    D = wash(D, M, T)
+    M, T = hill(near, (88, 132, 76), 0.92)
+    D = wash(D, M, T)
+    # the meadow, gold patches in the green
+    M, _ = hill(meadow, (0, 0, 0), 1)
+    gold = np.clip((fbm(w, h, 70, 3).astype(np.float64) - 0.45) * 3, 0, 1)[..., None]
+    meadow_col = dens((98, 134, 66))[None, None] * (1 - gold) + dens((178, 156, 76))[None, None] * gold
+    fall = 0.8 + 0.5 * np.clip((yy - 640) / 200, 0, 1)
+    D = wash(D, M, meadow_col * (fall * (0.85 + 0.3 * patchy))[..., None])
+
+    # the road winds from the foot of the tower to the front edge
+    cy = np.array([505, 545, 590, 650, 720, 790, 860.0])
+    cx = np.array([362, 342, 392, 330, 404, 350, 376.0])
+    ys = np.arange(505, 861)
+    px, hw = np.interp(ys, cy, cx), 4 + (ys - 505) * 0.16
+    px = np.convolve(np.pad(px, 8, "edge"), np.ones(17) / 17, "valid")
+    left, right = list(zip(px - hw, ys)), list(zip(px + hw, ys))
+    road = shape(lambda d: d.polygon(left + right[::-1], fill=255), 1.0)
+    road_col = dens((214, 184, 120))[None, None] * (0.72 * (0.8 + 0.4 * grain))[..., None]
+    D = wash(D, road * np.clip((yy - 500) / 20, 0, 1), road_col, 0.5)
+    for i in range(3):  # ruts
+        ink.sketch([(px[j] - hw[j] * (0.4 - i * 0.4), ys[j]) for j in range(40 + i * 17, len(ys) - 20, 6)], col=(120, 92, 56, 110), width=1.2, gaps=0.2)
+
+    # the ruined arch, a pillar and a broken ring
+    def ruin(d):
+        d.pieslice([153, 532, 277, 656], 180, 262, fill=255)
+        d.pieslice([177, 556, 253, 632], 180, 262, fill=0)
+        d.rectangle([153, 594, 177, 668], fill=255)
+        d.rectangle([253, 626, 277, 668], fill=255)
+        d.polygon([(140, 668), (292, 668), (284, 678), (148, 678)], fill=255)
+        d.polygon([(300, 656), (326, 652), (330, 670), (304, 672)], fill=255)
+    M = shape(ruin)
+    shade = np.clip((xx - 200) / 70, 0, 1) * 0.35
+    D = wash(D, M, dens((158, 146, 126))[None, None] * ((0.95 + shade) * (0.85 + 0.3 * grain))[..., None])
+
+    # trees: a painted crown a little off its ink outline, as washes do
+    def treeline(x, y, k):
+        trunk = shape(lambda d: d.polygon([(x - 9 * k, y), (x - 6 * k, y - 80 * k), (x + 8 * k, y - 80 * k), (x + 14 * k, y)], fill=255))
+        D_ = wash(D, trunk, dens((92, 64, 44))[None, None] * 0.95)
+        pts = [(px_ + 3 * k, py_ + 2 * k) for px_, py_ in crown(x, y, k)]
+        M_ = shape(lambda d: d.polygon(pts, fill=255))
+        v = np.clip((yy - (y - 150 * k)) / (90 * k), 0, 1)[..., None]
+        col = dens((112, 156, 80))[None, None] * (1 - v) + dens((54, 100, 66))[None, None] * v
+        D_ = wash(D_, M_, col * (0.95 + 0.25 * (grain - 0.5))[..., None], 0.55)
+        rng_ = np.random.default_rng(int(x * 7 + y))
+        dabs = shape(lambda d: [d.ellipse([a - r, b - r, a + r, b + r], fill=255) for a, b, r in zip(
+            x + (rng_.random(26) - 0.5) * 110 * k, y - 92 * k + (rng_.random(26) - 0.3) * 70 * k, (3 + rng_.random(26) * 5) * k)], 0.6)
+        D_ = D_ + (dabs * M_)[..., None] * dens((40, 78, 52))[None, None] * 0.45
+        hi = shape(lambda d: d.ellipse([x - 36 * k, y - 140 * k, x + 4 * k, y - 112 * k], fill=255), 5) * M_
+        return D_ * (1 - 0.35 * hi)[..., None]
+
+    for x, y, k in ((276, 566, 0.26), (452, 552, 0.28), (506, 556, 0.22), (548, 604, 0.62), (660, 596, 0.5), (70, 664, 1.0), (606, 668, 1.2)):
+        D = treeline(x, y, k)
+        tree(ink, x, y, k) if k > 0.4 else ink.sketch(crown(x, y, k) + [crown(x, y, k)[0]], width=1.1, gaps=0.05)
+
+    # grass: darker blades across the front, pooled in the hollows
+    blades = Canvas(w, h)
+    for _ in range(420):
+        x, y = rng.uniform(10, w - 10), rng.uniform(660, h - 10)
+        k = 0.6 + (y - 660) / 190
+        blades.line([(x, y), (x + rng.uniform(-3, 3) * k, y - 9 * k)], (60, 98, 52, int(rng.uniform(70, 140))), 1.1)
+    # flowers
+    keep = road < 0.2
+    for _ in range(190):
+        x, y = rng.uniform(16, w - 16), rng.uniform(690, h - 18)
+        if not keep[int(y), int(x)] or (x - 360) ** 2 / 340 ** 2 + max(0, y - 700) ** 2 / 150 ** 2 > 1.4:
+            continue
+        k = 0.7 + (y - 690) / 150
+        petal = [(242, 230, 196), (222, 176, 76), (182, 88, 54), (232, 214, 150), (124, 168, 176)][int(rng.integers(5))]
+        gouache.line([(x, y + 12 * k), (x + rng.uniform(-3, 3), y)], (68, 104, 56, 255), 1.4)
+        for a in range(5):
+            ang = a * 1.2566 + rng.uniform(0, 1)
+            gouache.disc(x + math.cos(ang) * 3.2 * k, y + math.sin(ang) * 3.2 * k, 2.6 * k, (*petal, 255))
+            gouache.disc(x + math.cos(ang) * 3.2 * k, y + math.sin(ang) * 3.2 * k, 1.9 * k, (*(int(v * 0.92) for v in petal), 255))
+        gouache.disc(x, y, 1.7 * k, (196, 142, 48, 255))
     for x, y in ((196, 232), (232, 206), (520, 220)):
-        c.sketch([(x - 13, y - 5), (x - 5, y - 8), (x, y), (x + 5, y - 8), (x + 13, y - 5)], width=1.8)
-    # the cliff under the tower and its waterfall
-    c.sketch([(210, 470), (250, 442), (300, 432), (420, 432), (470, 446), (516, 474)])
-    c.sketch([(210, 470), (216, 510), (206, 548), (214, 580)])
-    c.sketch([(516, 474), (508, 512), (518, 548), (508, 584)])
-    for x in (326, 342, 360, 378, 394):
-        c.sketch([(x, 438), (x - 3, 490), (x + 2, 536), (x - 1, 578)], width=1.9, gaps=0.14)
-    for x, y in ((252, 484), (272, 520), (444, 492), (470, 532), (246, 552)):
-        c.sketch([(x, y), (x + 18, y + 3), (x + 20, y + 15)], width=1.6)
-    c.sketch([(296, 588), (318, 574), (336, 586), (358, 574), (380, 587), (402, 575), (426, 590)], width=2)
-    tree(c, 128, 600, 1.12)
-    tree(c, 604, 592, 1.25)
-    tree(c, 500, 566, 0.6)
-    # the river and the road
-    c.sketch([(330, 596), (300, 624), (338, 654), (296, 690), (214, 720), (150, 762), (128, 822)], gaps=0.06)
-    c.sketch([(404, 596), (392, 628), (420, 656), (384, 700), (316, 736), (262, 776), (248, 822)], gaps=0.06)
-    for x, y in ((344, 628), (366, 676), (300, 722), (222, 764), (188, 800)):
-        c.sketch([(x - 14, y), (x, y - 3), (x + 14, y)], width=1.5)
-    # the Waystone
-    c.sketch([(486, 786), (490, 700), (500, 634), (524, 612), (552, 628), (562, 700), (568, 786)], width=2.8)
-    c.sketch([(552, 628), (570, 640), (582, 706), (588, 778), (568, 786)], width=2.2)
-    c.sketch([(462, 790), (520, 799), (610, 788)])
-    c.ring(526, 672, 15, (*INK, 255), 2)
-    c.diamond(526, 672, 6, (*INK, 255))
-    c.sketch([(526, 692), (526, 744)], width=2)
-    c.sketch([(514, 714), (526, 726), (538, 714)], width=2)
-    for i in range(8):
-        c.sketch([(568, 660 + i * 14), (580, 652 + i * 14)], width=1.3)
-    for x, y, k in ((92, 690, 1), (446, 740, 1.1), (636, 700, 1), (340, 800, 1.1), (76, 806, 1), (640, 808, 1.1), (444, 640, 0.8)):
-        tuft(c, x, y, k)
-    return c.done()
+        ink.sketch([(x - 13, y - 5), (x - 5, y - 8), (x, y), (x + 5, y - 8), (x + 13, y - 5)], width=1.8)
+
+    # ink: ridges, the tower, the arch, the road's edges, tufts
+    for line in (far, mid, near, meadow):
+        ink.sketch([(x, float(line[x])) for x in range(0, w, 45)] + [(w - 1, float(line[-1]))], width=1.7, gaps=0.1)
+    for pts in ([(322, 520), (333, 250), (326, 250), (330, 226), (360, 110), (390, 226), (394, 250), (387, 250), (398, 490)], [(268, 486), (276, 340), (270, 340), (298, 282), (326, 340), (320, 340), (326, 486)], [(396, 486), (402, 366), (398, 366), (423, 318), (448, 366), (444, 366), (452, 486)]):
+        ink.sketch(pts, width=1.6)
+    for y in (260, 338, 418):
+        ink.sketch([(338, y), (360, y + 6), (382, y)], width=1.2, gaps=0.1)
+    for x, y in ((360, 306), (348, 380), (372, 384), (298, 420), (424, 430)):
+        ink.sketch([(x - 5, y), (x - 5, y - 12), (x, y - 18), (x + 5, y - 12), (x + 5, y)], width=1.2)
+    ink.sketch([(360, 110), (360, 90)], width=1.4)
+    ink.sketch([(352, 226), (360, 190), (368, 226)], width=1.1)
+    ink.sketch([(153, 668), (153, 594)] + [(215 - math.cos(a) * 62, 594 - math.sin(a) * 62) for a in np.linspace(0.1, 1.42, 7)], width=2.1)
+    ink.sketch([(177, 668), (177, 594)] + [(215 - math.cos(a) * 38, 594 - math.sin(a) * 38) for a in np.linspace(0.0, 1.42, 6)], width=1.8)
+    ink.sketch([(215 - math.cos(1.42) * 62, 594 - math.sin(1.42) * 62), (215 - math.cos(1.42) * 38, 594 - math.sin(1.42) * 38)], width=1.6)
+    ink.sketch([(253, 668), (253, 626), (258, 622), (270, 628), (277, 624), (277, 668)], width=2)
+    ink.sketch([(140, 669), (292, 669)], width=2.2)
+    ink.sketch([(300, 656), (326, 652), (330, 670)], width=1.6)
+    for x, y in ((161, 612), (160, 640), (262, 646), (176, 560), (196, 541), (166, 580)):
+        ink.sketch([(x, y), (x + 9, y + 1), (x + 9, y + 6)], width=1.1)
+    ink.sketch(list(zip(px - hw + 0, ys))[::5], width=1.5, gaps=0.12)
+    ink.sketch(list(zip(px + hw + 0, ys))[::5], width=1.5, gaps=0.12)
+    for x, y, k in ((72, 760, 1), (250, 790, 1.1), (470, 760, 1.1), (640, 790, 1), (560, 740, 0.8), (180, 730, 0.8)):
+        tuft(ink, x, y, k)
+
+    # the page: absorbance to colour and alpha over parchment, with paper grain and a ragged unpainted rim
+    D *= (0.82 + 0.36 * grain)[..., None]
+    T = np.exp(-D)
+    a = 1 - T.min(axis=2)
+    C = PAPER * np.clip((T - (1 - a)[..., None]) / np.maximum(a, 1e-3)[..., None], 0, 1)
+    arch_shape = shape(lambda d: (d.pieslice([20, 14, 700, 694], 180, 360, fill=255), d.rectangle([20, 354, 700, 838], fill=255)), 0)
+    edge = np.clip((blur(arch_shape, 22) - 0.5) * 7 + (fbm(w, h, 30, 4) - 0.5) * 3.4 + (fbm(w, h, 6, 2) - 0.5) * 1.6, 0, 1)
+    wet = np.clip(edge * 1.0, 0, 1)
+    A = np.clip(a * wet, 0, 1)
+    base = Image.fromarray(np.dstack([np.clip(C, 0, 255), A * 255]).astype(np.uint8), "RGBA")
+    top = Image.alpha_composite(Image.alpha_composite(base, blades.done()), gouache.done())
+    ink_im = ink.done()
+    ink_im.putalpha(ink_im.getchannel("A").point(lambda v: int(v * 0.84)))
+    out = Image.alpha_composite(top, ink_im)
+    out.putalpha(ImageChops.multiply(out.getchannel("A"), Image.fromarray((np.clip(edge * 1.6, 0, 1) * 255).astype(np.uint8))))
+    return out
 
 
 def cover():
