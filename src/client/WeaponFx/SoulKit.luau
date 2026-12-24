@@ -372,7 +372,7 @@ function SoulKit.blade(box: BasePart, scale: number): Worn
 end
 
 -- The crown (WeaponModels.SoulCrown) floats above the head, its three long shards over the brow. Model front is -Z.
-local CROWN_AT = CFrame.new(0, 1.5, 0) * CFrame.Angles(math.rad(6), 0, 0)
+local CROWN_AT = CFrame.new(0, 1.15, 0) * CFrame.Angles(math.rad(-6), 0, 0)
 
 local function shine(crown: Model?, level: number)
 	if not crown then
