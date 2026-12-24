@@ -107,19 +107,6 @@ function Paint.star(u: number, v: number, torn: number): (number, number)
 	return alpha, smooth(0.5, 0.6, k) + smooth(0.86, 0.95, k) * 1.2
 end
 
--- A wound in the air, the shape of the windows in the blade: dark inside, a bright lip, a dark hem. v 0 is its middle.
-function Paint.rift(u: number, v: number, torn: number): (number, number)
-	local f = fibre(u, v, 6, 9.4)
-	local lip = 0.52 + 0.14 * (f - 0.5)
-	local alpha = 1 - smooth(0.9, 0.98, v + 0.12 * (0.5 - f))
-	if torn > 0 then
-		alpha *= smooth(torn - 0.06, torn + 0.02, 0.25 + v * 0.65 + 0.35 * noise(u * 8, v * 3, 5.2))
-	end
-	local off = math.abs(v - lip)
-	local step = if off < 0.1 then smooth(0.05, 0.08, off) else (if v < lip then 3 else 1 + smooth(0.16, 0.3, off) * 2)
-	return alpha, step
-end
-
 export type Colour = { number } -- red, green, blue, 0..1
 
 -- The colour (0..1) and glow (0..1) of a step.

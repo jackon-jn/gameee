@@ -149,19 +149,16 @@ local function haunt(color: Color3, size: number, seconds: number, path: (number
 		fly(color, size, seconds, path, done)
 		return
 	end
-	local tail = Kit.trail(path(0), color, size * 0.7, 0.3)
 	local t = 0
 	local step: RBXScriptConnection
 	step = RunService.PreRender:Connect(function(dt)
 		t += dt
 		local k = math.min(t / seconds, 1)
 		local at = path(k)
-		tail.Position = at
 		drift(soul, at, size * (1 - 0.8 * math.clamp((k - 0.7) / 0.3, 0, 1)), 0.6 * math.min(t / 0.12, 1))
 		if k >= 1 then
 			step:Disconnect()
 			soul.model:Destroy()
-			Kit.dropTrail(tail)
 			if done then
 				done(at)
 			end
@@ -299,7 +296,6 @@ end
 type Shade = {
 	part: BasePart,
 	mesh: SpecialMesh?,
-	face: Decal?,
 	size: Vector3,
 	source: BasePart,
 	frame: CFrame,
@@ -332,14 +328,10 @@ local function shadesOf(target: Model, middle: Vector3, color: Color3, into: Ins
 			continue -- not Archivable
 		end
 		local mesh: SpecialMesh? = nil
-		local face: Decal? = nil
 		for _, child in part:GetChildren() do
 			if child:IsA("SpecialMesh") then
 				child.TextureId = ""
 				mesh = child
-			elseif child:IsA("Decal") and child.Name == "face" then
-				face = child
-				child.Color3, child.Transparency = Color3.new(1, 1, 1), 1
 			else
 				child:Destroy()
 			end
@@ -349,12 +341,11 @@ local function shadesOf(target: Model, middle: Vector3, color: Color3, into: Ins
 		end
 		part.Name = "Soul"
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-		part.Material, part.Color, part.Transparency = Enum.Material.SmoothPlastic, color, 1
+		part.Material, part.Color, part.Transparency = Enum.Material.Neon, color, 1 -- ForceField shows only the edges of a box
 		part.Parent = into
 		table.insert(list, {
 			part = part,
 			mesh = mesh,
-			face = face,
 			size = if mesh and mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale else part.Size,
 			source = source,
 			frame = source.CFrame,
@@ -422,15 +413,6 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 	Strokes.stab(id, middle, away, 8, 1.5, 0.06, 0.3, 0)
 	Kit.burst(MIST, behind, style.glow, 1, amount(8, scale))
 	Kit.burst(MOTE, behind, style.glow, 1.2, amount(16, scale))
-	-- a wound in the air behind it, open until the soul is dragged back; it leans, so it is not hidden by the body
-	Strokes.rift(
-		id,
-		CFrame.lookAlong(middle + away * 1.6 + UP * 0.6, away) * CFrame.Angles(0, 0, rad(24)),
-		if near then 6 else 9.5,
-		if near then 1.8 else 3,
-		seconds * Souls.HOME + 0.1
-	)
-	Kit.flash(middle + away, style.glow, 14)
 	Feel.shake(0.25, middle, 40)
 	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.8, amount(18, scale))
 
@@ -458,7 +440,7 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 		if k >= Souls.HOME and not home then -- it strikes its own body
 			home = true
 			Kit.finish(mist)
-			Kit.flash(middle, style.glow, 14)
+			Kit.flash(middle, style.glow, 8)
 			Kit.burst(MOTE, CFrame.new(middle), style.glow, 1.4, amount(24, scale))
 			Strokes.burst(id, middle, CFrame.lookAlong(middle, away), if near then 3 else 4.5, 0.32, 0)
 			ring(id, middle, 5, 0.45)
@@ -478,7 +460,7 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 			if shade.order < 0.35 then
 				center, lean = spot, turn
 			end
-			local grow = 1 + (if near then 0 else 0.45) * held
+			local grow = 1 + (if near then 0 else 0.2) * held
 			if shade.mesh and shade.mesh.MeshType == Enum.MeshType.FileMesh then
 				shade.mesh.Scale = shade.size * grow
 			else
@@ -487,13 +469,10 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 			local place = shade.frame - middle
 			shade.part.CFrame = CFrame.new(spot) * turn * (place.Rotation + place.Position * grow)
 			local seen = math.min(t / 0.06, 1) * (1 - math.clamp((k - Souls.HOME) / 0.2, 0, 1))
-			shade.part.Transparency = 1 - 0.65 * seen
-			if shade.face then
-				shade.face.Transparency = 1 - 0.8 * seen
-			end
+			shade.part.Transparency = 1 - seen * (0.5 - 0.42 * math.clamp(-place.Position.Y / 2.5, 0, 1)) -- the legs trail off
 		end
 		local seen = math.min(t / 0.06, 1) * (1 - math.clamp((k - Souls.HOME) / 0.25, 0, 1))
-		rim.FillTransparency, rim.OutlineTransparency = 1 - 0.3 * seen, 1 - seen
+		rim.FillTransparency, rim.OutlineTransparency = 1 - 0.1 * seen, 1 - seen
 		local heart = center + lean.UpVector * 0.4
 		if not home then
 			mist.attachment.WorldPosition = heart

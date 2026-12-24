@@ -69,26 +69,36 @@ local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
 	return list
 end
 
+-- `frame` (a crescent's plane, its middle along X) turned as little as needed to be seen by the one who fights: its middle
+-- lies at most AHEAD off the way they face, and the plane is not edge-on to the camera behind (`open`: 0 edge-on, 1 full).
+local AHEAD = rad(8)
+local VIEW = Vector3.new(0, -0.3, -0.95).Unit
+local function shown(frame: CFrame, open: number): CFrame
+	local ahead = frame:VectorToObjectSpace(Vector3.new(0, 0.15, -1))
+	local off = math.atan2(ahead.Y, ahead.X)
+	frame *= CFrame.Angles(0, 0, off - math.clamp(off, -AHEAD, AHEAD))
+	local seen = frame.ZVector:Dot(VIEW)
+	local axis = frame.ZVector:Cross(VIEW)
+	if math.abs(seen) >= open or axis.Magnitude < 1e-3 then
+		return frame
+	end
+	local turn = math.asin(open) - math.asin(math.abs(seen))
+	return CFrame.fromAxisAngle(axis.Unit, if seen < 0 then -turn else turn) * frame
+end
+
 local function drawArc(root: BasePart, id: string, path: SlashPath.Path, look: Look, scale: number)
 	local style = WeaponStyles.DATA[id]
 	-- A slash that comes round behind the wielder passes the camera and fills the screen: none reaches that far, and
 	-- an upright one (a somersault's middle is behind the back) opens ahead instead.
-	local radius = math.min(path.radius * look.reach, 10)
-	local sweep = math.min(math.max(path.sweep + rad(35), rad(look.sweep)), rad(300))
-	local aim = path.frame
-	if math.abs(aim.ZVector.Y) < 0.75 then
-		radius, sweep = math.min(radius, 8), math.min(sweep, rad(175))
-		if aim.XVector.Z > -0.2 then
-			local ahead = aim:VectorToObjectSpace(Vector3.new(0, 0, -1))
-			aim *= CFrame.Angles(0, 0, math.atan2(ahead.Y, ahead.X))
-		end
-		if math.abs(aim.ZVector.X) > 0.85 then -- straight up and down is only a line to the camera behind: lean it
-			aim = CFrame.Angles(0, 0, rad(28)) * aim
-		end
-	end
-	if sweep > rad(240) then -- it comes all the way round, so it passes under the camera: closer in
-		radius = math.min(radius, 7)
-	end
+	local flat = math.abs(path.frame.ZVector.Y) > 0.75
+	local radius = math.min(path.radius * look.reach, if flat then 9 else 8)
+	local sweep = math.min(math.max(path.sweep + rad(35), rad(look.sweep)), rad(if flat then 230 else 180))
+	-- its thickest part, two thirds along, is what meets the enemy: that part is aimed, not the middle
+	local lead = CFrame.Angles(0, 0, sweep / 6)
+	local aim = shown(path.frame * lead, if look.heavy then 0.72 else 0.5)
+	-- an upright one that leans bulges out beside the enemy: moved sideways, so it crosses the way ahead
+	aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
+	aim *= lead:Inverse()
 	local head = math.clamp(path.to - path.from, 0.08, 0.14)
 	local fly = if look.fly then root.CFrame.LookVector * look.fly else nil
 	local function frame(): CFrame
@@ -203,11 +213,11 @@ local function flash(target: Model, color: Color3, life: number)
 	end
 	local light = Instance.new("Highlight")
 	light.Name = "CutFlash"
-	light.FillColor, light.FillTransparency, light.OutlineTransparency = color, 0.1, 1
+	light.FillColor, light.FillTransparency, light.OutlineTransparency = color, 0.35, 1
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Adornee = body
 	light.Parent = body
-	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		FillTransparency = 1,
 	}):Play()
 	Debris:AddItem(light, life)
@@ -215,7 +225,7 @@ end
 
 -- Hit `step` met `target` at `at`: its body flashes, the cut stays on it in the direction of the swing with a star where
 -- it went in, and sparks fly along it. A heavy one adds a ring and a wave over the ground. `drain`: the stab of the full
--- blade, whose own show is Souls.drain, so only the flash and the sparks.
+-- blade, whose own show is Souls.drain, so only the flash, the sparks, a star and a ring.
 function WeaponFx.hit(
 	attacker: Model,
 	id: string,
@@ -237,7 +247,7 @@ function WeaponFx.hit(
 	if math.abs(dir:Dot(camera.LookVector)) > 0.75 then
 		dir = (camera.RightVector + camera.UpVector * 0.5).Unit
 	end
-	flash(target, style.glow, if heavy then 0.26 else 0.16)
+	flash(target, style.glow, if heavy then 0.24 else 0.14)
 	Kit.burst(
 		EMBER,
 		CFrame.lookAlong(at, dir) * CFrame.Angles(rad(-90), 0, 0),
@@ -245,10 +255,13 @@ function WeaponFx.hit(
 		1,
 		amount(if heavy then 22 else 10, scale)
 	)
-	if drain then
+	local front = at + (camera.Position - at).Unit * 1.4
+	if drain then -- the thrust itself points away from the one who fights, so the hole it makes has to tell
+		-- both lean, so that they do not look like the cross and circle of a gunsight
+		burst(id, front, nil, 5.5, 0.3, 0, camera.RightVector + camera.UpVector * 0.6)
+		Strokes.ring(id, CFrame.lookAlong(front, camera.LookVector) * CFrame.Angles(rad(38), rad(30), 0), 4, 0.3, 0.03)
 		return
 	end
-	local front = at + (camera.Position - at).Unit * 1.4
 	local length = look.mark
 	stab(id, front - dir * length / 2, dir, length, if heavy then 1.5 else 0.9, 0.05, if heavy then 0.42 else 0.28, 0)
 	burst(id, at, nil, if heavy then 4 else 2.4, if heavy then 0.26 else 0.18, 0, dir)
@@ -260,7 +273,7 @@ function WeaponFx.hit(
 			local low = floor.position + Vector3.new(0, 0.3, 0)
 			Strokes.ring(id, CFrame.lookAlong(low, Vector3.yAxis, Vector3.zAxis), 9, 0.45, 0.02)
 		end
-		Kit.flash(at, style.glow, 12)
+		Kit.flash(at, style.glow, 8)
 	end
 end
 

@@ -27,13 +27,13 @@ Strokes.EMBER = {
 	alpha = { 0, 0, 0.4 },
 } :: Kit.Spec
 -- Enough for two fast fighters with the same weapon: a stroke without a free sheet is not drawn.
-local POOL: { [Sheets.Kind]: number } = { slash = 9, line = 9, star = 5, wires = 5, rift = 2 }
+local POOL: { [Sheets.Kind]: number } = { slash = 9, line = 9, star = 5, wires = 5 }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
 
 -- A step may return how far the sheet has faded (0..1).
 type Step = (sheet: Sheets.Sheet, k: number, t: number) -> number?
-type Playing = { sheet: Sheets.Sheet, born: number, life: number, step: Step }
+type Playing = { sheet: Sheets.Sheet, born: number, life: number, step: Step, kind: Sheets.Kind }
 type Pool = { folder: Folder, sheets: { [string]: { Sheets.Sheet } }, used: number, state: string } -- making, ready, failed
 
 local KEPT = 3 -- weapons whose sheets stay in memory
@@ -117,14 +117,14 @@ local function play(id: string, kind: Sheets.Kind, delay: number, life: number, 
 	for _, sheet in list do
 		if not sheet.busy then
 			sheet.busy = true
-			table.insert(playing, { sheet = sheet, born = os.clock() + delay, life = life, step = step })
+			table.insert(playing, { sheet = sheet, born = os.clock() + delay, life = life, step = step, kind = kind })
 			return
 		end
 	end
 end
 
 local EYES_REACH = 20 -- in first person, strokes this near the eyes are drawn thin, the nearest almost clear
-local EYES_LEAST = 0.08
+local EYES_LEAST = { slash = 0.6, wires = 0.35, star = 0.3, line = 0.15 } -- a cut is a thin line round the eyes, a stab runs away from them
 
 RunService.PreRender:Connect(function()
 	local now = os.clock()
@@ -143,7 +143,7 @@ RunService.PreRender:Connect(function()
 			local reach = math.max(EYES_REACH, part.Size.Magnitude * 1.4) -- a huge stroke blocks the view from further away
 			local near = if eyes then (part.Position - eyes).Magnitude / reach else 1
 			if near < 1 then
-				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.3, EYES_LEAST)
+				faded = 1 - (1 - faded) * math.max(near ^ 2 * 0.3, EYES_LEAST[p.kind])
 			end
 			p.sheet.part.Transparency = faded
 		end
@@ -209,19 +209,6 @@ function Strokes.stab(
 		side = if side.Magnitude > 1e-3 then side.Unit else dir:Cross(Vector3.yAxis).Unit
 		sheet.part.Size = Vector3.new(length, width, 0.1)
 		sheet.part.CFrame = CFrame.fromMatrix(middle, dir, side)
-		return nil
-	end)
-end
-
--- A wound in the air that opens at `frame` (its length along Y, seen along Z), stays open and tears shut.
-function Strokes.rift(id: string, frame: CFrame, length: number, width: number, life: number)
-	play(id, "rift", 0, life, function(sheet, _, t)
-		local open = 1 - (1 - math.min(t / 0.12, 1)) ^ 3
-		local torn = tearing(t, life - 0.25, life)
-		Sheets.stab(sheet, 0.5 - open / 2, 0.5 + open / 2, 0.97 * open * (1 - torn * 0.75), true)
-		Sheets.tear(sheet, torn)
-		sheet.part.Size = Vector3.new(length, width * (1 + 0.05 * math.sin(t * 34)), 0.1)
-		sheet.part.CFrame = frame * CFrame.Angles(0, 0, math.pi / 2)
 		return nil
 	end)
 end

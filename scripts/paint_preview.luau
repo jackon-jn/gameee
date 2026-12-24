@@ -1,4 +1,4 @@
--- Shows the painted weapon pictures without Studio, on grass green, as they lie on a crescent, a star and a rift, one
+-- Shows the painted weapon pictures without Studio, on grass green, as they lie on a crescent, a star and a line, one
 -- column per tearing step: lune run scripts/paint_preview <out.ppm>; then ffmpeg -i out.ppm out.png
 local fs, process = require("@lune/fs"), require("@lune/process")
 local Paint = require("../src/client/WeaponFx/Paint")
@@ -41,7 +41,7 @@ local shapes = {
 		if math.abs(y) > half then
 			return 0, 0
 		end
-		return Paint.rift(u, math.abs(y) / half, torn)
+		return Paint.line(u, math.abs(y) / half, torn)
 	end,
 }
 for _, shape in shapes do

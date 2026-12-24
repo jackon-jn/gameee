@@ -12,7 +12,7 @@ local Paint = require(script.Parent.Paint)
 
 local Sheets = {}
 
-export type Kind = "slash" | "wires" | "star" | "line" | "rift"
+export type Kind = "slash" | "wires" | "star" | "line"
 export type Sheet = { mesh: EditableMesh, part: MeshPart, grid: Grid, stage: number, busy: boolean }
 type Images = { color: EditableImage, mask: EditableImage }
 type Grid = { mesh: EditableMesh, ids: { number }, uvs: { number }, at: { Vector2 } }
@@ -24,7 +24,7 @@ local DEPTH = 0.3 -- vertices stay within -1..1 in X and Y and within this in Z,
 local GLOW = 2.2 -- EmissiveStrength: less looks flat, more burns out to white
 local SLICE = 0.004 -- seconds of painting per frame: equipping never hitches
 local WHITE = Color3.new(1, 1, 1)
-local MIDDLE: { [string]: boolean } = { line = true, rift = true } -- painted from the middle line out to both sides
+local MIDDLE: { [string]: boolean } = { line = true } -- painted from the middle line out to both sides
 
 -- Paint --------------------------------------------------------------------------------------------------------------
 
@@ -166,7 +166,7 @@ function Sheets.free(id: string, sheets: { Sheet })
 	for _, sheet in sheets do
 		sheet.mesh:Destroy()
 	end
-	for _, kind in { "slash", "wires", "star", "line", "rift" } do
+	for _, kind in { "slash", "wires", "star", "line" } do
 		local images = painted[`{id}|{kind}`]
 		if images then
 			painted[`{id}|{kind}`] = nil
@@ -228,13 +228,13 @@ function Sheets.ring(sheet: Sheet, from: number, to: number)
 	end
 end
 
--- A straight stroke along X, pointed at both ends, from `tail` to `head` (0..1); `even` = widest in its middle.
-function Sheets.stab(sheet: Sheet, tail: number, head: number, width: number, even: boolean?)
+-- A straight stroke along X, pointed at both ends, from `tail` to `head` (0..1).
+function Sheets.stab(sheet: Sheet, tail: number, head: number, width: number)
 	local mesh, ids, k = sheet.mesh, sheet.grid.ids, 0
 	for i = 0, COLS do
 		local u = i / COLS
 		local x = (tail + (head - tail) * u) * 2 - 1
-		local thick = if even then math.sin(math.pi * u) ^ 0.8 else taper(u)
+		local thick = taper(u)
 		local half = math.min(thick * width, 1)
 		for j = 0, ROWS do
 			k += 1
