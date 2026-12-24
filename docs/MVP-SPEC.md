@@ -1270,8 +1270,8 @@ Break ore and trees with a tool, pick herbs that may be poison, and forge better
 | Kind | Tool | Tier | Health | Gives | Back after |
 |---|---|---|---|---|---|
 | Iron | Pickaxe | 1 | 100 | 1 to 2 Iron Ore | 2 min |
-| Amethyst | Pickaxe | 2 | 160 | 1 Amethyst | 4 min |
-| Starglass | Pickaxe | 3 | 240 | 1 Starglass | 8 min |
+| Amethyst | Pickaxe | 2 | 160 | 1 Amethyst | 3 min |
+| Starglass | Pickaxe | 3 | 240 | 1 Starglass | 4 min |
 | Greenwood (pines, young oaks, autumn trees) | Axe | 1 | 100 | 2 to 3 Timber | 4 min |
 | Elderwood (gnarled oaks, golden maples) | Axe | 2 | 160 | 2 Heartwood | 8 min |
 | Blackwood (dead and charred trees) | Axe | 3 | 240 | 1 to 2 Blackwood | 15 min |
@@ -1338,9 +1338,11 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 ### Caves
 
 - Two places to mine, three levels each, from the table `Shared.CaveLayout`: **Whisperdeep Cave**, a natural cave whose mouth is in the cliff west of the hub mountain (-292, -790), and the abandoned **Sablevein Mine** in the ridge above Riverbend (128, 1604). `tools/world/MapBuilder/WorldCaves.luau` carves both from that table; running it again gives the same place.
-- Deeper is rarer: iron only on level 1, amethyst from level 2 down, starglass only on level 3. In the open land iron stands along the Pilgrim Road and in the hills round the hub, 11 amethyst rocks stand in the far hills and 6 starglass rocks near the land's edge (`MiningConfig.SPOTS`). Glowcaps and rotcaps grow on the cave's two lower levels and at the bottom of the mine, so a poison look-alike is met where the lantern is needed.
+- Deeper is rarer: iron only on level 1, amethyst from level 2 down, starglass only on level 3. In the open land iron stands along the Pilgrim Road and in the hills round the hub, 11 amethyst rocks stand in the far hills and 6 starglass rocks near the land's edge (`MiningConfig.SPOTS`). One iron rock stands outside each mouth. Glowcaps and rotcaps grow on the two lower levels of both, so a poison look-alike is met where the lantern is needed.
 - The daylight goes over the first 60 studs from the mouth (`CaveLayout.gloomAt`). Inside it is dim but never black, and a lit lantern shines at full strength there at any hour. No cloud light or god rays reach inside.
 - Both are map zones of the underground layer and landmarks of the overworld map. A landmark is written down when its own zone is found, not the land round it. Inside, the world map opens on the underground layer and no fog is uncovered on the land above. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
+- Two tall braziers and a sign with the place's name stand at each mouth. A player whose lantern is unlit is told about it in the first dark place of a session, and the Return button shows everywhere inside.
+- The first time in a session that a rock or tree is too hard, a toast names what the next tool upgrade costs.
 - Every way down is a ramp a player can walk back up, and no drop inside is high enough to injure a leg. The rock over a mouth is a cliff like any other.
 
 ### Rules: forging a tool

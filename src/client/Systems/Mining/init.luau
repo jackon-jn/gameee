@@ -15,6 +15,8 @@ local R6Pose = require(script.Parent.Parent.R6Pose)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local ToolPress = require(script.Parent.Parent.ToolPress)
+local Banners = require(script.Parent.Banners)
+local Forge = require(script.Parent.Forge)
 local Bar = require(script.Bar)
 local Chips = require(script.Chips)
 local Fx = require(script.Fx)
@@ -35,6 +37,7 @@ local looping = false
 local nextAt = 0
 local hitNode: Model? = nil
 local hitAt = 0
+local toldUpgrade = false
 
 local function rootPart(): BasePart?
 	local character = player.Character
@@ -198,6 +201,9 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 	hitNode, hitAt = node, os.clock()
 	if not hard then
 		Mark.watch(node)
+	elseif not toldUpgrade then
+		toldUpgrade = true
+		Banners.toast(`Forge a better {string.lower(kind.tool)} at an anvil`, (Forge.upgrade()))
 	end
 	Bar.show(node, root.Position)
 	if critical and not GuiService.ReducedMotionEnabled then

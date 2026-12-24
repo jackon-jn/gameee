@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local DepthConfig = require(ReplicatedStorage.Shared.DepthConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Banners = require(script.Parent.Banners)
 
 local WARM = Color3.fromRGB(255, 190, 110)
 local BEAM = { brightness = 2.6, range = 48, angle = 75 }
@@ -27,6 +28,7 @@ local AIM_CONE = math.rad(75) -- off the body's front at most, so the beam never
 local FIRST_PERSON = 1.5 -- camera this close to the head counts as first person, in studs
 local FAR = 160 -- other players' lights are off past this distance from the camera, in studs
 local DAYLIGHT = 0.3 -- share of the light left at noon, so skin does not burn out in the sun
+local DARK = 0.5 -- gloom from which an unlit player is told about the lantern
 local HIP = CFrame.new(0.6, -1.15, 0.78) -- back of the belt, clear of the hands and in the player's own view
 
 type Rig = {
@@ -242,6 +244,24 @@ local function watch(owner: Player)
 	update(owner)
 end
 
+-- Once a session: the lantern is unlit at every spawn, and the first dark room does not say what helps.
+local function hint()
+	while true do
+		task.wait(1)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if
+			root
+			and root:IsA("BasePart")
+			and player:GetAttribute("IsLightOn") ~= true
+			and DepthConfig.gloomAt(root.Position) > DARK
+		then
+			local keys = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+			Banners.toast("Too dark?", if keys then "Light your lantern (L)" else "Light the lantern in your hotbar")
+			return
+		end
+	end
+end
+
 function Lantern.toggle()
 	if player:GetAttribute("IntroDone") == true then
 		Net.fireServer("Lantern.Set", player:GetAttribute("IsLightOn") ~= true)
@@ -265,6 +285,7 @@ function Lantern.start()
 	end)
 	context.Parent = ReplicatedStorage
 
+	task.spawn(hint)
 	Players.PlayerAdded:Connect(watch)
 	Players.PlayerRemoving:Connect(drop)
 	for _, owner in Players:GetPlayers() do
