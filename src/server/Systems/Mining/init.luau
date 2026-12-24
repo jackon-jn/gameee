@@ -84,20 +84,16 @@ local function standing(node: Node): boolean
 	return (node.body ~= nil or trees[node.model] == node) and (node.state == nil or node.state.health > 0)
 end
 
--- The nearest standing node for `tool` in reach that the player faces.
+-- The nearest standing node for `tool` in reach. Facing is not checked: the client turns its player to the node with
+-- the swing, and the server sees that turn only some tenths of a second later.
 local function target(root: BasePart, tool: string): Node?
 	local best: Node?, bestDistance = nil, MiningConfig.SERVER_RANGE
-	local look = root.CFrame.LookVector * FLAT
 	local function consider(node: Node)
 		if node.kind.tool ~= tool or not standing(node) then
 			return
 		end
 		local _, distance = surface(node, root.Position)
-		if distance > bestDistance then
-			return
-		end
-		local toward = (node.position - root.Position) * FLAT
-		if toward.Magnitude < 0.1 or (look.Magnitude > 0.1 and look.Unit:Dot(toward.Unit) >= MiningConfig.FACING) then
+		if distance <= bestDistance then
 			best, bestDistance = node, distance
 		end
 	end
@@ -207,15 +203,16 @@ local function broke(node: Node, state: State)
 	task.delay(kind.respawn, restore, node)
 end
 
-local function land(player: Player, node: Node, tool: string)
+local function land(player: Player, tool: string)
 	local root = aliveRoot(player)
-	if player.Parent ~= Players or not root or held(player) ~= tool or not standing(node) then
+	if player.Parent ~= Players or not root or held(player) ~= tool then
 		return
 	end
-	local point, distance = surface(node, root.Position)
-	if distance > MiningConfig.SERVER_RANGE then
+	local node = target(root, tool)
+	if not node then
 		return
 	end
+	local point = surface(node, root.Position)
 	local tier = Gathering.tier(player, tool)
 	if tier < node.kind.tier then
 		Net.fireAll("Mining.Struck", node.model, point, "hard", player.UserId)
@@ -273,10 +270,7 @@ local function swing(player: Player)
 	nextSwing[player] = math.max(now, due) + MiningConfig.SWING_TIME -- a swing let in early does not speed up the next
 	local character = player.Character :: Model
 	character:SetAttribute("MineSwingAt", workspace:GetServerTimeNow()) -- other clients pose this swing from it
-	local node = target(root, tool)
-	if node then
-		task.delay(MiningConfig.HIT_AT, land, player, node, tool) -- the blow lands with the tool
-	end
+	task.delay(MiningConfig.HIT_AT, land, player, tool) -- the blow lands with the tool
 end
 
 local function addTree(model: Instance)

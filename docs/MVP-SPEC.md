@@ -1341,7 +1341,7 @@ Break ore and trees with a tool, pick herbs that may be poison, and forge better
 | Emberroot | Cinderthorn | Draconic ash | round bare root / root with thorns |
 | Glowcap | Rotcap | caves | domed cap, spores rise / sunken cap, spores fall |
 
-- Poison: 35% of maximum health over 15 seconds and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
+- Poison: about 35% of maximum health over 15 seconds (it takes 50%, and Roblox's own healing gives 15% back) and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
 - Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, a herb stays standing, and the toast says when there is room again. The last find before the cap may go past it. Kept by UserId in server memory, like the forge's: another server starts at zero.
 
 ### Tags and attributes
@@ -1358,7 +1358,7 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself: the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
+| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself when the blow lands (`HIT_AT`, 0.25 s in): the nearest standing one of that tool within 14 studs of its surface. It does not check facing: the client turns the player to the node with the swing, and the server sees that turn 0.24 to 0.4 s later (measured 2026-12-25) |
 | `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
 | `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
 | `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) or beside a campfire (`ByFire`) |

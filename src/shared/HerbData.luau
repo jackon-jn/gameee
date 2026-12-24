@@ -12,7 +12,8 @@ HerbData.REACH = 10 -- studs: the prompt's distance; the server allows SLACK mor
 HerbData.SLACK = 4
 HerbData.HOLD = 0.4 -- seconds the prompt is held
 HerbData.READ_RANGE = 16 -- studs from a lit lantern at which veins, spores and sound show
-HerbData.POISON = { share = 0.35, seconds = 15, slow = 0.8 } -- of maximum health; WalkSpeed multiplier; never below 1 health
+-- `share` is of maximum health. Roblox's own healing gives 1% a second back, so the player ends about 35% down.
+HerbData.POISON = { share = 0.5, seconds = 15, slow = 0.8 } -- `slow` multiplies WalkSpeed; never below 1 health
 HerbData.RAW_HEAL = 10 -- what a harmless unidentified herb heals when eaten
 
 export type Species = {
@@ -32,7 +33,7 @@ HerbData.SPECIES = {
 		id = "Widowleaf",
 		twin = "WildHerb",
 		poison = true,
-		tip = "Notched leaves and a spotted stem. By lantern light its spores sink.",
+		tip = "Poison: notched leaves and a spotted stem. By lantern light its spores sink.",
 	},
 	Moonpetal = {
 		id = "Moonpetal",
@@ -44,7 +45,7 @@ HerbData.SPECIES = {
 		id = "Palebane",
 		twin = "Moonpetal",
 		poison = true,
-		tip = "Four petals that hang down like a bell. By lantern light its spores sink.",
+		tip = "Poison: four petals that hang down like a bell. By lantern light its spores sink.",
 	},
 	Emberroot = {
 		id = "Emberroot",
@@ -56,7 +57,7 @@ HerbData.SPECIES = {
 		id = "Cinderthorn",
 		twin = "Emberroot",
 		poison = true,
-		tip = "A root with small thorns. By lantern light its spores sink.",
+		tip = "Poison: a root with small thorns. By lantern light its spores sink.",
 	},
 	Glowcap = {
 		id = "Glowcap",
@@ -68,7 +69,7 @@ HerbData.SPECIES = {
 		id = "Rotcap",
 		twin = "Glowcap",
 		poison = true,
-		tip = "A cap that sinks in the middle. By lantern light its spores sink.",
+		tip = "Poison: a cap that sinks in the middle. By lantern light its spores sink.",
 	},
 } :: { [string]: Species }
 
