@@ -1,6 +1,6 @@
 --!strict
--- The drawn bodies of the hub's people: a copy of the rig the server shares, in the person's colours, and dark iron
--- armour for a guard. Only the root is anchored and moved; the limbs hang on it and nothing here touches physics.
+-- The drawn bodies of the hub's people: a copy of the rig the server shares, in the person's colours, with hair or a
+-- hood, sleeves and a belt, and dark iron armour for a guard. Only the root is anchored and moved; the limbs hang on it and nothing here touches physics.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
@@ -82,6 +82,39 @@ local function arm(model: Model): Weld?
 	return hold
 end
 
+-- Hair or a hood, bare hands under the sleeves, a belt and the hem of a tunic.
+local function dress(model: Model, look: Config.Look)
+	local torso, head = model:FindFirstChild("Torso"), model:FindFirstChild("Head")
+	if not torso or not torso:IsA("BasePart") or not head or not head:IsA("BasePart") then
+		return
+	end
+	local cloth = Enum.Material.Fabric
+	local v3, at = Vector3.new, CFrame.new
+	piece(model, torso, v3(2.06, 0.3, 1.08), at(0, -0.72, 0), Theme.LEATHER, Enum.Material.Leather)
+	piece(model, torso, v3(2.04, 0.45, 1.06), at(0, -1.08, 0), look.shirt, cloth)
+	for _, name in { "Left Arm", "Right Arm" } do
+		local limb = model:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then
+			piece(model, limb, v3(1.04, 0.42, 1.04), at(0, -0.81, 0), look.skin, Enum.Material.SmoothPlastic)
+		end
+	end
+	local hair = look.hair
+	local color, material = hair or look.shirt, if hair then Enum.Material.SmoothPlastic else cloth
+	local crown =
+		piece(model, head, v3(0.42, 1.36, 1.36), at(0, 0.5, 0.05) * CFrame.Angles(0, 0, math.pi / 2), color, material)
+	if crown:IsA("Part") then
+		crown.Shape = Enum.PartType.Cylinder -- as round as the head it sits on
+	end
+	local fall = if look.long or hair == nil then 1.3 else 0.75
+	piece(model, head, v3(1.16, fall, 0.36), at(0, 0.55 - fall / 2, 0.5), color, material)
+	for side = -1, 1, 2 do
+		piece(model, head, v3(0.18, fall * 0.8, 0.75), at(side * 0.6, 0.55 - fall * 0.4, 0.2), color, material)
+	end
+	if hair == nil then
+		piece(model, torso, v3(2.12, 0.4, 1.14), at(0, 0.84, 0), color, material) -- the hood's collar
+	end
+end
+
 -- A new figure, not yet in the world; nil until the rig has arrived (or for good when the place has none).
 function Figures.build(role: string, look: Config.Look): Figure?
 	local model = if rig then rig:Clone() else nil
@@ -95,10 +128,13 @@ function Figures.build(role: string, look: Config.Look): Figure?
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	local colors = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
-	colors.HeadColor3, colors.LeftArmColor3, colors.RightArmColor3 = look.skin, look.skin, look.skin
-	colors.TorsoColor3 = look.shirt
+	colors.HeadColor3 = look.skin
+	colors.TorsoColor3, colors.LeftArmColor3, colors.RightArmColor3 = look.shirt, look.shirt, look.shirt
 	colors.LeftLegColor3, colors.RightLegColor3 = look.trousers, look.trousers
 	colors.Parent = model
+	if role ~= "Guard" then
+		dress(model, look)
+	end
 	return {
 		model = model,
 		root = root,

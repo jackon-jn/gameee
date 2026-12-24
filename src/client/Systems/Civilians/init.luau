@@ -27,7 +27,7 @@ local STRIDE = 4.5 -- studs in one cycle of CivilianWalk
 local THINK = 0.5 -- seconds between two looks at who speaks or salutes
 local SALUTE = { range = 20, every = 30 } -- studs to a hero, seconds between two salutes by one guard
 -- In the arms of whoever carries them: in front of the chest, lying across (R6Pose "Carried" lies along Z).
-local IN_ARMS = CFrame.new(0, 0.9, -1.5) * CFrame.Angles(0, math.pi / 2, 0)
+local IN_ARMS = CFrame.new(0, 0.4, -1.5) * CFrame.Angles(0, math.pi / 2, 0)
 
 type Vis = {
 	model: Model, -- the server's hidden body
