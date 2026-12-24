@@ -543,13 +543,14 @@ function Ambience.start()
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
-		if night then
-			local keep = 1 - starlit * (1 - wet)
-			look.density += math.max(0, fogDensity - look.density) * keep
-			look.haze += math.max(0, fogHaze - look.haze) * keep
-		end
+		local keep = if night then 1 - starlit * (1 - wet) else weights.Fog
+		look.density += math.max(0, fogDensity - look.density) * keep
+		look.haze += math.max(0, fogHaze - look.haze) * keep
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
+		-- a cloud sheet hides the hazy sky but not the far towers, which then stand out as cut-outs: fog thins the clouds
+		look.cover += (weatherCover - look.cover) * weights.Fog
+		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST

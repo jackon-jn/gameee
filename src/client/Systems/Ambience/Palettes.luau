@@ -244,10 +244,10 @@ Palettes.OVERLAYS = {
 		cloudDark = 1.5,
 	},
 	Fog = {
-		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
-		cloudDensity = 0.8,
-		density = 0.6,
-		haze = 3,
+		cover = 0.5, -- thin, so the sky takes the haze's colour and far landmarks melt into it
+		cloudDensity = 0.3,
+		density = 0.55,
+		haze = 6,
 		brightness = 0.7,
 		exposure = 0,
 		saturation = -0.2,

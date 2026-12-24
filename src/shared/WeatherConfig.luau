@@ -18,16 +18,16 @@ export type Rates = { drops: number, flakes: number, splashes: number, mist: num
 -- Particles per second at full weather on the Ultra tier; VisualDirection.TIERS[].weather scales them.
 WeatherConfig.RATES = {
 	Rain = { drops = 90, flakes = 0, splashes = 40, mist = 0 },
-	Storm = { drops = 170, flakes = 0, splashes = 70, mist = 10 },
+	Storm = { drops = 170, flakes = 0, splashes = 70, mist = 5 },
 	Snow = { drops = 0, flakes = 60, splashes = 0, mist = 2 }, -- Rain on cold ground
-	Blizzard = { drops = 0, flakes = 150, splashes = 0, mist = 12 }, -- Storm on cold ground
+	Blizzard = { drops = 0, flakes = 110, splashes = 0, mist = 6 }, -- Storm on cold ground
 } :: { [string]: Rates }
 
 WeatherConfig.TOUCH_SCALE = 0.28 -- a phone never emits more than this share, whatever its tier
 WeatherConfig.MAX_PC, WeatherConfig.MAX_PHONE = 400, 100 -- the brief's caps, checked by the spec
 
 -- Snow lies on the north ridge and the east edge from about 330 studs up; the sky isles (over SNOW_CEILING) keep rain.
-WeatherConfig.SNOW_FROM, WeatherConfig.SNOW_FULL, WeatherConfig.SNOW_CEILING = 290, 350, 1500
+WeatherConfig.SNOW_FROM, WeatherConfig.SNOW_FULL, WeatherConfig.SNOW_CEILING = 290, 330, 1500
 
 -- Lean from straight down, radians, at full weather.
 WeatherConfig.LEAN = { Rain = math.rad(6), Storm = math.rad(18), Snow = math.rad(15), Blizzard = math.rad(62) }

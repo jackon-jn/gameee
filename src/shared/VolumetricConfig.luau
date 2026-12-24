@@ -5,7 +5,7 @@
 local VolumetricConfig = {}
 
 VolumetricConfig.ENABLED = true -- false: no player gets it. One player: LocalPlayer attribute VolumetricFog = false
-VolumetricConfig.TEXTURE = "rbxassetid://106271127890255" -- art/weather/make_sprites.py, fogbank
+VolumetricConfig.TEXTURE = "rbxassetid://88336059587473" -- art/weather/make_sprites.py, fogbank
 VolumetricConfig.SIDES = 6 -- beams per ring; about a third of them are in view
 VolumetricConfig.TINT = Color3.fromRGB(255, 255, 255) -- multiplies the Atmosphere colour the fog takes
 VolumetricConfig.LIGHT_INFLUENCE = 1 -- lamps and the sun light the fog; 0 would glow at night

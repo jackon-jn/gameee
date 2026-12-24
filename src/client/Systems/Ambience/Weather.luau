@@ -95,6 +95,7 @@ function Weather.start(camera: Camera)
 	fallPart = hiddenPart("WeatherFall", Vector3.new(BOX, 1, BOX))
 	drops = emitterIn(fallPart, WeatherConfig.TEXTURES.RAIN)
 	drops.Orientation = Enum.ParticleOrientation.VelocityParallel
+	drops.Rotation = NumberRange.new(90) -- the engine lays a sprite's width along the fall; our streaks run up it
 	drops.Speed = NumberRange.new(90, 110)
 	drops.Lifetime = NumberRange.new(0.5, 0.65)
 	drops.Size = NumberSequence.new(14)
@@ -117,7 +118,7 @@ function Weather.start(camera: Camera)
 	mist.Speed = NumberRange.new(14, 24)
 	mist.Lifetime = NumberRange.new(3, 4)
 	mist.Size = NumberSequence.new(22, 34)
-	mist.Transparency = fade(0.86)
+	mist.Transparency = fade(0.78) -- few, thick puffs: each one covers much of the screen
 	mist.Rotation = NumberRange.new(0, 360)
 	mist.LightInfluence = 1
 
