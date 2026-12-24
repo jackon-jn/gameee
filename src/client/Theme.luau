@@ -374,15 +374,16 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 end
 
 -- A tab of an underline row: plain text, with a gold line under the open one (`Theme.openTab`) and a faint one under
--- the pointer.
+-- the pointer. On paper: ink text and an ink-gold line.
 function Theme.tab(parent: Instance, text: string, size: number?): TextButton
+	local paper = onPaper(parent)
 	local button = Instance.new("TextButton")
 	button.Name = `Tab{text}`
 	button.AutoButtonColor = false
 	button.BackgroundTransparency = 1
 	button.FontFace = Theme.TITLE_FONT
 	button.Text = text
-	button.TextColor3 = Theme.PARCHMENT
+	button.TextColor3 = if paper then Theme.INK_TEXT else Theme.PARCHMENT
 	button.TextSize = size or Theme.TEXT_BODY
 	button.Parent = parent
 	local line = Instance.new("Frame")
@@ -390,7 +391,7 @@ function Theme.tab(parent: Instance, text: string, size: number?): TextButton
 	line.AnchorPoint = Vector2.new(0.5, 1)
 	line.Position = UDim2.fromScale(0.5, 1)
 	line.Size = UDim2.new(1, -8, 0, 2)
-	line.BackgroundColor3 = Theme.GOLD
+	line.BackgroundColor3 = if paper then Theme.INK_GOLD else Theme.GOLD
 	line.BackgroundTransparency = 1
 	line.BorderSizePixel = 0
 	line.Parent = button
@@ -419,7 +420,8 @@ end
 
 function Theme.openTab(button: TextButton, open: boolean)
 	local line = button:FindFirstChild("Underline") :: Frame
-	button.TextColor3 = if open then Theme.GOLD else Theme.PARCHMENT
+	-- gold letters are too pale to read on paper: there the line alone shows the open tab
+	button.TextColor3 = if onPaper(button) then Theme.INK_TEXT elseif open then Theme.GOLD else Theme.PARCHMENT
 	line.BackgroundTransparency = if open then 0 else 1
 end
 
