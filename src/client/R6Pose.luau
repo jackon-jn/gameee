@@ -92,7 +92,7 @@ local MOTIONS = {
 				["Left Shoulder"] = left(1.6 - 1.4 * cos(pull), 0.25),
 				["Right Hip"] = right(kick * 0.35, 0.05),
 				["Left Hip"] = left(-kick * 0.35, 0.05),
-				RootJoint = CFrame.Angles(1.3, 0, 0) * CFrame.Angles(0, 0, 0.18 * sin(pull)),
+				RootJoint = CFrame.Angles(0, 0, 0.18 * sin(pull)), -- the engine lays a moving swimmer flat by itself
 				Neck = CFrame.Angles(-0.8, 0, 0),
 			}
 		end,
@@ -105,7 +105,7 @@ local MOTIONS = {
 				["Left Shoulder"] = left(3, 0),
 				["Right Hip"] = right(0, 0),
 				["Left Hip"] = left(0, 0),
-				RootJoint = CFrame.Angles(1.45, 0, 0) * CFrame.Angles(0, 0, 2 * TAU * t / SwimConfig.SPIN_TIME),
+				RootJoint = CFrame.Angles(0, 0, 2 * TAU * t / SwimConfig.SPIN_TIME),
 			}
 		end,
 	},
@@ -268,9 +268,12 @@ function R6Pose.play(model: Model, name: string, rate: number?)
 		return
 	end
 	if not stepping then
-		-- PreSimulation runs after the Animator has written the joints for this frame. It also forgets models that have
-		-- left, so it runs for published tracks too.
-		stepping = RunService.PreSimulation:Connect(step)
+		-- PreSimulation runs after the Animator has written the joints for this frame. Deferred, so it also comes after
+		-- the other systems that pose players in the same event (CharacterAnims) and still before physics. It forgets
+		-- models that have left, so it runs for published tracks too.
+		stepping = RunService.PreSimulation:Connect(function(dt)
+			task.defer(step, dt)
+		end)
 	end
 	if playTrack(model, rig, name, rate or 1) then
 		return

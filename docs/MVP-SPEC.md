@@ -1285,7 +1285,7 @@ Breath, a spin dash, current rings and small boats, in one system. The light of 
 
 - The server measures breath twice a second for players in the sea, from the head against the surface at `SeaLayout.SEA_Y`, and writes Player attribute `Oxygen` (seconds; nil when full). At zero it damages the player. Lakes, rivers and the pond are shallow and have no breath.
 - Leaving the water or dying fills the air again.
-- Space twice while swimming: a spin dash along the camera's look, 1.2 s apart. A dash or a ring that ends near the surface pointing up leaps out of the water.
+- Space twice under water: a spin dash along the camera's look, head first, 1.2 s apart. With the head above water the first Space already leaps out, so there is no dash from there. A dash or a ring that ends near the surface pointing up leaps out of the water.
 - Rings push only the swimmer who touches one, on their own client.
 - Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea; a hull that is lost altogether is replaced after the same time. At the helm the surfboard's and the dash's keys and touch buttons do nothing.
 - Abuse: `Oxygen` is written only by the server from its own copy of the player's position. The dash and rings change only movement the client already owns.
@@ -1322,7 +1322,7 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 
 ### Rules
 
-- **Townspeople** walk from corner to corner and stop to talk. Struck, they run for eight seconds. They cannot be hurt.
+- **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another: PvP is on hold.
 - **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
