@@ -8,7 +8,8 @@ local ContentProvider = game:GetService("ContentProvider")
 
 local WeaponModels = {}
 
--- One mesh: `middle` is where its centre sits in model space, `veil` how see-through it is. Its skin is the
+-- One mesh: `middle` is where its centre sits in model space (read it from the uploaded model: Roblox turns a .glb half
+-- a turn, so the front of what Blender shows is -Z here), `veil` how see-through it is. Its skin is the
 -- SurfaceAppearance of the same name in `<weapon>.model.json`: a running game may only make skins from EditableImages,
 -- which the live place blocks, so skins are stored and copied.
 type Piece = { name: string, mesh: number, middle: Vector3, veil: number }
@@ -18,19 +19,27 @@ local MODELS: { [string]: { Piece } } = {
 		{
 			name = "Blade",
 			mesh = 91145763554461,
-			middle = Vector3.new(-0.0325, 3.2495, 0),
+			middle = Vector3.new(0.0323, 3.2496, 0),
 			veil = 0.14,
 		},
 		{
 			name = "Hilt",
 			mesh = 103903564433859,
-			middle = Vector3.new(-0.0797, 0.3026, 0),
+			middle = Vector3.new(0.0797, 0.3026, 0),
 			veil = 0,
 		},
 		{
 			name = "Tendrils",
 			mesh = 84217189233109,
-			middle = Vector3.new(-0.0895, 3.4035, 0.0295),
+			middle = Vector3.new(0.0897, 3.4033, -0.0293),
+			veil = 0,
+		},
+	},
+	SoulCrown = {
+		{
+			name = "Crown",
+			mesh = 119053916202496,
+			middle = Vector3.new(0.0139, 0.4748, -0.0313),
 			veil = 0,
 		},
 	},

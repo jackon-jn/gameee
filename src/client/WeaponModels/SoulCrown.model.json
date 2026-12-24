@@ -1,0 +1,19 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{
+			"Name": "Crown",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://92061356184032",
+				"EmissiveMaskContent": "rbxassetid://92061356184032",
+				"EmissiveStrength": 0.4,
+				"EmissiveTint": [
+					0.353,
+					1,
+					0.843
+				]
+			}
+		}
+	]
+}

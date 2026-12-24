@@ -68,7 +68,7 @@ class Mesh:
         pts += [Vector(p) for p in G[depth(G, line) > bevel*1.5]]
         if ridge:
             n = len(pts)
-            pts += [Vector((0, z)) for z in np.linspace(*ridge, 24)]
+            pts += [Vector((ridge[2] if len(ridge) > 2 else 0, z)) for z in np.linspace(*ridge[:2], 24)]
             edges += [(i, i + 1) for i in range(n, len(pts) - 1)]
         V, _, F, *_ = delaunay_2d_cdt(pts, edges, [list(range(len(A)))], 1, 1e-5)
         P = np.array([tuple(v) for v in V])
@@ -195,6 +195,8 @@ tendrils()
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "soulsword.glb"), export_format="GLB", export_yup=True)
 print("GLB", os.path.getsize(os.path.join(OUT, "soulsword.glb")))
 
+VIEWS = (("front", (0, -9, 2), (0, 0, 2), 7.9, 460, 1040), ("three", (6, -7, 5), (0, 0, 2), 7.9, 460, 1040),
+         ("side", (9, -.8, 2), (0, 0, 2), 7.9, 300, 1040), ("hilt", (2.2, -6, 1.6), (0, 0, -.1), 3.9, 1040, 1040))
 if "look" in sys.argv:
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"; scene.cycles.device = "CPU"; scene.cycles.samples = 12
@@ -211,8 +213,7 @@ if "look" in sys.argv:
     for o in (sun, cam):
         bpy.context.collection.objects.link(o)
     scene.camera = cam; cam.data.type = "ORTHO"
-    for name, eye, look, size, w, h in (("front", (0, -9, 2), (0, 0, 2), 7.9, 460, 1040), ("three", (6, -7, 5), (0, 0, 2), 7.9, 460, 1040),
-                                        ("side", (9, -.8, 2), (0, 0, 2), 7.9, 300, 1040), ("hilt", (2.2, -6, 1.6), (0, 0, -.1), 3.9, 1040, 1040)):
+    for name, eye, look, size, w, h in VIEWS:
         cam.location = eye
         cam.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         cam.data.ortho_scale = size; scene.render.resolution_x, scene.render.resolution_y = w, h

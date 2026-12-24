@@ -1,11 +1,12 @@
 --!strict
 -- What the soul sword's magic is made of: the light and smoke on the blade, the shroud on the one who holds it (smoke,
--- black tendrils, a broken king's crown over the brow), the wisp (a spirit of smoke) and the bursts of a hit and of the drain.
+-- a broken king's crown over the head), the wisp (a spirit of smoke) and the bursts of a hit and of the drain.
 -- Everything worn has one level, 0..1, so it comes and goes softly. Cosmetic and local.
 local DebrisService = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
+local WeaponModels = require(script.Parent.Parent.WeaponModels)
 
 local SoulKit = {}
 
@@ -21,7 +22,6 @@ SoulKit.TEAL = Color3.fromRGB(28, 176, 146)
 SoulKit.DEEP = Color3.fromRGB(8, 74, 66)
 SoulKit.INK = Color3.fromRGB(6, 16, 16)
 SoulKit.FLECK = Color3.fromRGB(150, 255, 120)
-local LIME = Color3.fromRGB(70, 235, 130) -- the crown: neon lightens it by itself
 local GLOW, TEAL, DEEP, INK, FLECK = SoulKit.GLOW, SoulKit.TEAL, SoulKit.DEEP, SoulKit.INK, SoulKit.FLECK
 
 -- Particles ----------------------------------------------------------------------------------------------------------
@@ -371,35 +371,17 @@ function SoulKit.blade(box: BasePart, scale: number): Worn
 	}
 end
 
--- Tendrils out of the back, each a long S: { foot x, tip x, tip up, tip back, bend }
-local TENDRILS = {
-	{ 0.8, 2.8, 2.9, 1, 0.95 },
-	{ -0.8, -3, 2.5, 1, -0.9 },
-	{ 0.95, 3.8, 1.1, 1.2, 0.8 },
-	{ -0.95, -3.9, 1.4, 1.1, -0.85 },
-	{ 0.4, 1.3, 3.6, 1.5, -0.8 },
-	{ -0.45, -1.4, 3.4, 1.4, 0.8 },
-}
--- The crown floats over the brow: a thin ring with three long shards in front. Mesh by jmn007 (docs/CREDITS.md).
-local CROWN = "rbxassetid://13115761647"
-local CROWN_SCALE = 1.5 / 50 -- the ring is 1.5 studs wide, the mesh 50
-local CROWN_AT = CFrame.new(0, 0.98, 0) * CFrame.Angles(math.rad(-6), math.pi, 0) -- its shards are on its +Z side
+-- The crown (WeaponModels.SoulCrown) floats above the head, its three long shards over the brow. Model front is -Z.
+local CROWN_AT = CFrame.new(0, 1.5, 0) * CFrame.Angles(math.rad(6), 0, 0)
 
-local function crownOn(head: BasePart): (Part, Weld)
-	local crown = Instance.new("Part")
-	crown.Name, crown.Size = "SoulCrown", Vector3.one * 0.2
-	crown.CanCollide, crown.CanTouch, crown.CanQuery, crown.CastShadow = false, false, false, false
-	crown.Massless, crown.Transparency = true, 1
-	crown.Material, crown.Color = Enum.Material.Neon, LIME
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType, mesh.MeshId, mesh.Scale = Enum.MeshType.FileMesh, CROWN, Vector3.one * CROWN_SCALE
-	mesh.Parent = crown
-	local weld = Instance.new("Weld")
-	weld.Part0, weld.Part1, weld.C0 = head, crown, CROWN_AT
-	weld.Parent = crown
-	crown.CFrame = head.CFrame * CROWN_AT
-	crown.Parent = head.Parent
-	return crown, weld
+local function shine(crown: Model?, level: number)
+	if not crown then
+		return
+	end
+	for _, part in crown:GetChildren() do
+		local mesh = part :: BasePart
+		mesh.Transparency = 1 - level
+	end
 end
 
 -- The shroud on the one who holds the sword. Nil when the body is not there yet.
@@ -428,29 +410,30 @@ function SoulKit.person(char: Model, scale: number): Worn?
 	for _, item in list do
 		table.insert(made, item.emitter)
 	end
-	local tendrils: { Line } = {}
-	for _, row in TENDRILS do
-		-- two beams that share their middle: one beam can bend only once
-		local root = line(torso, torso, ColorSequence.new(INK), true, 0.05, 0.05)
-		local tip = line(torso, torso, ColorSequence.new(INK, TEAL), true, 0.05, 0.05)
-		root.beam.Width0, root.beam.Width1 = 0.17, 0.12
-		tip.beam.Width0, tip.beam.Width1 = 0.12, 0
-		tip.from:Destroy()
-		tip.from = root.to
-		tip.beam.Attachment0 = root.to
-		root.from.Position = Vector3.new(row[1], 0.7, 0.45)
-		table.insert(tendrils, root)
-		table.insert(tendrils, tip)
-	end
-	local crown, weld = crownOn(head)
-	table.insert(made, crown)
-	wear(list, crown, SMOKE, LIME, 0.45, 9 * scale)
-	wear(list, crown, SPECK, FLECK, 0.5, 4 * scale)
-	for _, l in tendrils do
-		table.insert(made, l.beam)
-		table.insert(made, l.from)
-		table.insert(made, l.to)
-	end
+	-- the air of the crown: the blade's own smoke, light and sparks, smaller
+	local air = Instance.new("Part")
+	air.Name, air.Size, air.Transparency = "SoulCrownAir", Vector3.new(2.6, 0.5, 2.2), 1
+	air.CanCollide, air.CanTouch, air.CanQuery, air.CastShadow, air.Massless = false, false, false, false, true
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1, weld.C0, weld.Parent = head, air, CROWN_AT, air
+	air.CFrame = head.CFrame * CROWN_AT
+	air.Parent = char
+	table.insert(made, air)
+	wear(list, air, SMOKE, TEAL, 0.5, 14 * scale)
+	wear(list, air, INKSMOKE, INK, 0.45, 5 * scale)
+	wear(list, air, FLAME, GLOW, 0.6, 12 * scale)
+	wear(list, air, HAZE, TEAL, 0.8, 8 * scale)
+	wear(list, air, SPECK, FLECK, 0.7, 9 * scale)
+	local tip = Instance.new("Attachment") -- the point of the longest shard
+	tip.Position, tip.Parent = Vector3.new(0, 1.6, -1.1), air
+	wear(list, tip, GLINT, GLOW, 0.8, 0.7)
+	local crown: Model? = nil
+	task.spawn(function()
+		if WeaponModels.load("SoulCrown") and air.Parent then
+			crown = WeaponModels.attach("SoulCrown", air, CFrame.new(), air)
+			shine(crown, 0)
+		end
+	end)
 	local level, t, last = 0, math.random() * 9, -1
 	local function step(dt: number, goal: number, power: number)
 		t += dt
@@ -459,32 +442,8 @@ function SoulKit.person(char: Model, scale: number): Worn?
 			last = level * (0.7 + 0.3 * power)
 			rates(list, last)
 		end
-		for i, row in TENDRILS do
-			local low, high = tendrils[i * 2 - 1], tendrils[i * 2]
-			show(low, level)
-			show(high, level)
-			local grown = 0.2 + 0.8 * level -- they grow out of the back
-			local a, b = math.sin(t * 1.5 + i * 1.9), math.sin(t * 2.3 + i * 3.1)
-			local foot = low.from.Position
-			local way = Vector3.new(row[2] - row[1] + 0.35 * a, row[3] + 0.3 * b, row[4] + 0.3 * a * b) * grown
-			local across = way:Cross(Vector3.zAxis).Unit
-			local flat = way.Unit:Cross(across) -- both bends lie in one plane
-			local side = across * -row[5] * way.Magnitude
-			local middle = foot + way * 0.5 + side * (0.16 + 0.1 * b)
-			-- a beam leaves and arrives along the X axis of its ends: one axis in the middle makes the join smooth
-			low.from.CFrame = CFrame.fromMatrix(foot, (way + side * 1.6).Unit, flat)
-			low.to.CFrame = CFrame.fromMatrix(middle, (way - side * 1.1).Unit, flat)
-			high.to.CFrame = CFrame.fromMatrix(
-				foot + way,
-				(way * (0.2 + 0.3 * a) + side * 2.8).Unit, -- the tip curls back
-				flat
-			)
-			local reach = way.Magnitude * 0.24
-			low.beam.CurveSize0, low.beam.CurveSize1 = reach, reach
-			high.beam.CurveSize0, high.beam.CurveSize1 = reach, reach * (1.2 + 0.4 * b)
-		end
-		crown.Transparency = 1 - level
-		-- it sinks onto the brow as the shroud comes, then floats and sways a little
+		shine(crown, level)
+		-- it sinks to its place as the shroud comes, then floats and sways a little
 		weld.C0 = CROWN_AT
 			* CFrame.new(0, 0.05 * math.sin(t * 1.8) + 0.5 * (1 - level), 0)
 			* CFrame.Angles(0.03 * math.sin(t * 1.3), 0, 0.03 * math.sin(t * 1.1))
