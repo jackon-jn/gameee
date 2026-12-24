@@ -168,11 +168,15 @@ function MoveAnims.launch(strides: number, mirror: boolean): (Pose, number)
 	return if mirror then MoveAnims.mirror(pose) else pose, w * w * (3 - 2 * w)
 end
 
--- The slide's pose `t` seconds in: going down, then the loop.
-function MoveAnims.slide(t: number): Pose
+-- The slide's pose `t` seconds in: going down, then the loop. `slope` is the angle of the ground ahead, uphill positive;
+-- the body lies along it, turned about the feet.
+function MoveAnims.slide(t: number, slope: number): Pose
 	local down = clips.slideStart.length
 	local low = MoveAnims.sample("slideLoop", math.max(t - down, 0))
-	return MoveAnims.mix(MoveAnims.sample("slideStart", t), low, (t - down) / 0.12 + 1)
+	local pose = MoveAnims.mix(MoveAnims.sample("slideStart", t), low, (t - down) / 0.12 + 1)
+	-- 0.35 up: the clip lies a little under the floor.
+	pose.Root = CFrame.new(0, -3, 0) * CFrame.Angles(slope, 0, 0) * CFrame.new(0, 3.35, 0) * (pose.Root :: CFrame)
+	return pose
 end
 
 -- Turning a stride toward the move direction, and leaning into it. Radians and studs, from the pack: the torso turns

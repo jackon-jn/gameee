@@ -100,6 +100,7 @@ local function ensure()
 	-- Textures and shapes from Arczi's pack (docs/CREDITS.md).
 	cloud = emitter("MoveFxCloud", {
 		Texture = "rbxassetid://9660494013",
+		LightEmission = 1, -- its picture has a black background, which only disappears when added to the scene
 		Color = ColorSequence.new(DUST_COLOR),
 		Size = NumberSequence.new(0, 7.5),
 		Transparency = NumberSequence.new(0.4, 1),

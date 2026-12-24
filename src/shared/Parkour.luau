@@ -45,7 +45,9 @@ Parkour.SLIDE = {
 	burst = 0.08, -- extra speed at the very start, gone after burstTime
 	burstTime = 0.16,
 	turn = 3.2, -- how fast the slide turns toward the move keys, per second
-	slope = 0.6, -- how much a slope slows or speeds it
+	slope = 0.8, -- how much a slope slows or speeds it
+	longer = 2.2, -- how much a way down stretches its time
+	minClock = 0.3, -- its time never runs slower than this share
 	minSlope = 0.7,
 	maxSlope = 1.4,
 	air = 0.15, -- seconds off the ground that end it
@@ -111,6 +113,11 @@ function Parkour.slideSpeed(t: number, rise: number): number
 	local left = 1 - math.clamp(t / s.duration, 0, 1)
 	local burst = 1 + s.burst * (1 - math.clamp(t / s.burstTime, 0, 1))
 	return (s.to + (s.from - s.to) * left ^ 1.15) * burst * math.clamp(1 - rise * s.slope, s.minSlope, s.maxSlope)
+end
+
+-- How fast a slide's time runs on that slope: slower downhill, so a slide down a hill lasts longer.
+function Parkour.slideClock(rise: number): number
+	return math.clamp(1 + rise * Parkour.SLIDE.longer, Parkour.SLIDE.minClock, 1)
 end
 
 return Parkour

@@ -23,6 +23,8 @@ return function()
 	local s = Parkour.SLIDE
 	assert(Parkour.slideSpeed(0, 0) > s.from and s.from > 1 and s.to < 1, "a slide bursts ahead, then slows down")
 	assert(math.abs(Parkour.slideSpeed(s.duration, 0) - s.to) < 1e-9, "slide: end speed")
+	assert(Parkour.slideClock(0) == 1 and Parkour.slideClock(0.4) == 1, "slide: its own time on flat ground and uphill")
+	assert(Parkour.slideClock(-0.2) < 1 and Parkour.slideClock(-1) == s.minClock, "slide: longer downhill, but it ends")
 	for i = 1, 60 do
 		local t = s.duration * i / 60
 		assert(Parkour.slideSpeed(t, 0) < Parkour.slideSpeed(t - s.duration / 60, 0), `slide: slows all the way at {i}`)

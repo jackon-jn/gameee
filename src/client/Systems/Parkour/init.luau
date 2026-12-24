@@ -232,6 +232,7 @@ local function slide(m: Move, root: BasePart, hum: Humanoid, jump: boolean, dt: 
 	if floor then
 		local n = if floor.Normal.Y > 0.6 then floor.Normal else UP
 		local along = (m.dir - n * m.dir:Dot(n)).Unit
+		m.t -= dt * (1 - Rules.slideClock(along.Y))
 		local v = along * m.speed * Rules.slideSpeed(m.t, along.Y)
 		m.moved = flat(v).Magnitude
 		root.AssemblyLinearVelocity = v

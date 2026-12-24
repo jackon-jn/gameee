@@ -42,6 +42,7 @@ local STOP_FROM, STOP_UNDER = 0.35, 0.3 -- a sprint share this high with the spe
 local STOP_IN, STOP_OUT = 0.08, 0.2 -- seconds for the sprint stop clip to fade in and out
 local SLIDE_DUST = 0.06 -- seconds between puffs under a slide
 local SLIDE_UP = 0.15 -- seconds for the way up from a slide to fade into the stride
+local SLOPE_RATE = 14 -- how fast a sliding body lies down along a slope
 local PUNCH = { angle = 0.6, omega = 6 } -- the body throws itself forward as a sprint starts (radians, spring rate)
 local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
@@ -87,6 +88,7 @@ type State = {
 	stopW: number,
 	stopFlip: boolean,
 	exit: number, -- seconds since a slide ended on the ground
+	slope: number, -- how steep the way of a slide is, radians, uphill positive
 	dust: number, -- seconds since the slide's last dust
 	yaw: number,
 	yawV: number,
@@ -196,6 +198,7 @@ local function stateOf(char: Model): State
 			stopW = 0,
 			stopFlip = false,
 			exit = math.huge,
+			slope = 0,
 			dust = 0,
 			yaw = 0,
 			yawV = 0,
@@ -533,8 +536,10 @@ local function step(char: Model, dt: number)
 		s.pkKind, s.pkTime = pkNow, 0
 		MoveFx.event(char, root, if pkNow == "ledge" or pkNow == "slide" then pkNow else "wall")
 	end
+	local slope = if onGround and speed > MOVE_FULL then math.clamp(math.atan2(velocity.Y, speed), -0.7, 0.7) else 0
+	s.slope += (slope - s.slope) * (1 - math.exp(-SLOPE_RATE * dt))
 	if pkNow == "slide" then
-		s.exit = 0
+		s.exit = if s.pk >= 1 then 0 else math.huge -- only a slide that was seen in full has a way up
 		s.dust += dt
 		if s.dust > SLIDE_DUST then
 			s.dust = 0
@@ -547,7 +552,10 @@ local function step(char: Model, dt: number)
 	s.pk = fade(s.pk, pkNow ~= nil, 0.08, 0.15, dt)
 	if s.pk > 0 then
 		s.fallSpeed = 0 -- landing from a ledge is no hard fall
-		s.peakY, s.leaveY = root.Position.Y, root.Position.Y
+		s.peakY = root.Position.Y
+		if pkNow then -- not while it fades out: a slide jump is already rising then, and its landing is no fall
+			s.leaveY = root.Position.Y
+		end
 		if pkNow == "wallL" or pkNow == "wallR" then
 			local was = s.phase
 			s.phase = (s.phase + speed * dt / AnimSets.cycleLength(1, baseSpeed)) % 1
@@ -666,7 +674,7 @@ local function step(char: Model, dt: number)
 			local limbs, w, pkLean = AnimSets.ledge(up, inward)
 			over(limbs, AnimSets.root(pkLean, 0, 0), smooth(s.pk * w))
 		elseif s.pkKind == "slide" then
-			pose = MoveAnims.mix(pose, MoveAnims.slide(s.pkTime), smooth(s.pk))
+			pose = MoveAnims.mix(pose, MoveAnims.slide(s.pkTime, s.slope), smooth(s.pk))
 		else
 			local limbs, pkLean, pkRoll = AnimSets.wallRun(s.phase, if s.pkKind == "wallR" then 1 else -1)
 			over(limbs, AnimSets.root(pkLean, pkRoll, 0), smooth(s.pk))
