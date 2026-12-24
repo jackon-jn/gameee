@@ -22,16 +22,17 @@ local function closeMenu()
 end
 
 local function openMenu(list: any)
-	closeMenu()
 	if type(list) ~= "table" then
 		return
 	end
-	local screen = Theme.screen("IslandMenu", 12)
+	Theme.claimPanel(closeMenu) -- closes whichever panel was open, this one included
+	local screen = Theme.screen("IslandMenu", 21) -- as the Bag
 	menu = screen
 	local panel = Theme.panel(screen, "Window")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.9, 0.7)
+	panel.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(380, 440)
 	limit.Parent = panel
@@ -53,6 +54,7 @@ local function openMenu(list: any)
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
+	Theme.rowInset(scroll)
 	scroll.Parent = panel
 	local sky = Theme.button(scroll, "Sky Archipelago", 18)
 	sky.LayoutOrder = -1

@@ -196,9 +196,11 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	lastStrike = 0
 
 	local frame = Theme.panel(ensureGui(), "Panel")
+	frame.BackgroundTransparency = 0.04 -- it covers the vitals: a health bar showing through reads as a second heat bar
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -16)
 	frame.Size = UDim2.fromScale(0.46, 0)
+	frame.Active = true
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 0)

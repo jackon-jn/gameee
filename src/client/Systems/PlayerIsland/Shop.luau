@@ -11,6 +11,8 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
 
+local FORM_HEIGHT = 44
+
 local Shop = {}
 
 local gui: ScreenGui? = nil
@@ -25,11 +27,12 @@ local function clear(parent: Instance)
 	end
 end
 
-local function scroller(parent: Instance, height: UDim): ScrollingFrame
+-- A list as tall as its parent, less `below` px at the bottom.
+local function scroller(parent: Instance, below: number): ScrollingFrame
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Size = UDim2.new(1, 0, height.Scale, height.Offset)
+	list.Size = UDim2.new(1, 0, 1, -below)
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollBarThickness = 4
@@ -38,14 +41,15 @@ local function scroller(parent: Instance, height: UDim): ScrollingFrame
 	layout.Padding = UDim.new(0, 4)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
+	Theme.rowInset(list)
 	list.Parent = parent
 	return list
 end
 
-local function numberBox(parent: Instance, placeholder: string, order: number): TextBox
+local function numberBox(parent: Instance, placeholder: string, order: number, width: number): TextBox
 	local box = Instance.new("TextBox")
 	box.LayoutOrder = order
-	box.Size = UDim2.new(0.5, -4, 0, 36)
+	box.Size = UDim2.new(width, -8, 1, 0)
 	box.BackgroundColor3 = Theme.INK
 	box.BackgroundTransparency = 0.1
 	box.BorderSizePixel = 0
@@ -54,7 +58,7 @@ local function numberBox(parent: Instance, placeholder: string, order: number): 
 	box.PlaceholderColor3 = Theme.MUTED
 	box.PlaceholderText = placeholder
 	box.Text = ""
-	box.TextSize = 16
+	box.TextSize = 14
 	box.ClearTextOnFocus = false
 	Theme.corner(box)
 	Theme.stroke(box, Theme.GOLD, 1, 0.4)
@@ -76,13 +80,8 @@ local function render(ownerId: number, rows: { any })
 	end
 	clear(body)
 	local mine = ownerId == player.UserId
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = body
-
-	local list = scroller(body, UDim.new(0, if mine then 130 else 250))
-	list.LayoutOrder = 1
+	-- The listings and the bag share one list, with the form fixed under it: on a phone three stacked lists ran off the screen.
+	local list = scroller(body, if mine then FORM_HEIGHT + 8 else 0)
 	if #rows == 0 then
 		local empty = Theme.label(list, "Nothing for sale yet.", { color = Theme.MUTED })
 		empty.Size = UDim2.new(1, 0, 0, 28)
@@ -90,15 +89,15 @@ local function render(ownerId: number, rows: { any })
 	for index, row in rows do
 		local def = Items[row[1]]
 		local line = Theme.panel(list, "Row")
-		line.Size = UDim2.new(1, -6, 0, 44)
+		line.Size = UDim2.new(1, -6, 0, 52)
 		line.LayoutOrder = index
 		local text = Theme.label(line, `{def and def.name or row[1]}  x{row[3]}  -  {row[2]} gold each`, { size = 14 })
 		text.Position = UDim2.fromOffset(8, 0)
-		text.Size = UDim2.new(1, -96, 1, 0)
+		text.Size = UDim2.new(1, -100, 1, 0)
 		local act = Theme.button(line, if mine then "Take back" else "Buy 1", 14)
 		act.AnchorPoint = Vector2.new(1, 0.5)
 		act.Position = UDim2.new(1, -6, 0.5, 0)
-		act.Size = UDim2.fromOffset(84, 34)
+		act.Size = UDim2.fromOffset(84, 44)
 		act.Activated:Connect(function()
 			if mine then
 				Net.fireServer("PlayerIsland.ShopUnlist", index)
@@ -111,44 +110,53 @@ local function render(ownerId: number, rows: { any })
 	if not mine then
 		return
 	end
-	local head = Theme.label(body, "List an item from your bag", { size = 16, title = true, color = Theme.GOLD })
-	head.LayoutOrder = 2
-	head.Size = UDim2.new(1, 0, 0, 22)
-	local bag = scroller(body, UDim.new(0, 90))
-	bag.LayoutOrder = 3
-	local any = false
+	local head = Theme.label(list, "List an item from your bag", { size = 16, title = true, color = Theme.GOLD })
+	head.LayoutOrder = C.SHOP.maxListings + 1
+	head.Size = UDim2.new(1, 0, 0, 28)
+	local picks: { [string]: TextButton } = {}
+	local function showPicked()
+		for id, pick in picks do
+			local on = id == picked
+			pick.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
+			Theme.stroke(pick, Theme.GOLD, if on then 2 else 1, if on then 0 else 0.35)
+		end
+	end
 	for id, count in owned do
 		local def = Items[id]
 		if def and def.kind ~= "Gear" and count > 0 then -- the server refuses body gear
-			any = true
-			local pick = Theme.button(bag, `{def.name}  x{count}`, 14)
-			pick.Size = UDim2.new(1, -6, 0, 30)
-			pick.BackgroundTransparency = if picked == id then 0 else 0.5
+			local pick = Theme.button(list, `{def.name}  x{count}`, 14)
+			pick.LayoutOrder = C.SHOP.maxListings + 2
+			pick.Size = UDim2.new(1, -6, 0, 44)
 			pick.Activated:Connect(function()
 				picked = id
-				render(ownerId, rows)
+				showPicked()
 			end)
+			picks[id] = pick
 		end
 	end
-	if not any then
-		local none = Theme.label(bag, "Your bag is empty.", { color = Theme.MUTED })
+	showPicked()
+	if next(picks) == nil then
+		local none = Theme.label(list, "Your bag is empty.", { color = Theme.MUTED })
+		none.LayoutOrder = C.SHOP.maxListings + 2
 		none.Size = UDim2.new(1, 0, 0, 28)
 	end
 	local form = Instance.new("Frame")
-	form.LayoutOrder = 4
+	form.AnchorPoint = Vector2.new(0, 1)
 	form.BackgroundTransparency = 1
-	form.Size = UDim2.new(1, 0, 0, 36)
+	form.Position = UDim2.fromScale(0, 1)
+	form.Size = UDim2.new(1, 0, 0, FORM_HEIGHT)
 	form.Parent = body
 	local formLayout = Instance.new("UIListLayout")
 	formLayout.FillDirection = Enum.FillDirection.Horizontal
 	formLayout.Padding = UDim.new(0, 8)
+	formLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	formLayout.Parent = form
-	local amount = numberBox(form, `Amount (1-{C.SHOP.maxAmount})`, 1)
-	local price = numberBox(form, `Price each (1-{C.SHOP.maxPrice})`, 2)
-	local list2 = Theme.button(body, "List for sale", 18)
-	list2.LayoutOrder = 5
-	list2.Size = UDim2.new(1, 0, 0, 40)
-	list2.Activated:Connect(function()
+	local amount = numberBox(form, `Amount (1-{C.SHOP.maxAmount})`, 1, 0.28)
+	local price = numberBox(form, `Price each (1-{C.SHOP.maxPrice})`, 2, 0.4)
+	local sell = Theme.button(form, "List for sale", 16)
+	sell.LayoutOrder = 3
+	sell.Size = UDim2.fromScale(0.32, 1)
+	sell.Activated:Connect(function()
 		local n, p = whole(amount.Text, C.SHOP.maxAmount), whole(price.Text, C.SHOP.maxPrice)
 		if picked and n and p then
 			Net.fireServer("PlayerIsland.ShopList", picked, p, n)
@@ -169,11 +177,13 @@ function Shop.open(ownerId: number, rows: { any })
 	end
 	shownOwner = ownerId
 	if not gui then
-		local screen = Theme.screen("IslandShop", 12)
+		Theme.claimPanel(Shop.close)
+		local screen = Theme.screen("IslandShop", 21) -- as the Bag
 		local panel = Theme.panel(screen, "Window")
 		panel.AnchorPoint = Vector2.new(0.5, 0.5)
 		panel.Position = UDim2.fromScale(0.5, 0.5)
 		panel.Size = UDim2.fromScale(0.92, 0.8)
+		panel.Active = true
 		local limit = Instance.new("UISizeConstraint")
 		limit.MaxSize = Vector2.new(440, 470)
 		limit.Parent = panel

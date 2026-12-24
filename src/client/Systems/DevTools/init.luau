@@ -80,9 +80,7 @@ local function build(gui: ScreenGui)
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
-	local edge = Instance.new("UIPadding") -- the scroll frame would cut the rows' borders
-	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
-	edge.Parent = list
+	Theme.rowInset(list)
 
 	local function row(order: number, text: string): TextButton
 		local button = Theme.button(list, text, 14)

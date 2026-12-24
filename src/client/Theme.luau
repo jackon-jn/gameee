@@ -471,7 +471,14 @@ function Theme.touchRowPosition(slot: number): UDim2
 	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
 end
 
--- Panels (map, book, bag, settings) open one at a time: claiming one runs the close function of the one claimed before.
+-- Room for the rows' borders in a scrolling list: a ScrollingFrame cuts what sits on its edge.
+function Theme.rowInset(list: ScrollingFrame)
+	local edge = Instance.new("UIPadding")
+	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
+	edge.Parent = list
+end
+
+-- Panels (map, book, bag, settings, every window) open one at a time: claiming one runs the close function of the one claimed before.
 local closeOpenPanel: (() -> ())? = nil
 function Theme.claimPanel(close: () -> ())
 	local previous = closeOpenPanel
