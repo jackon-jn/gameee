@@ -302,6 +302,7 @@ function Shop.start(context: any)
 		check = function(_, item: any, price: any, amount: any)
 			return type(item) == "string"
 				and Items[item] ~= nil
+				and Items[item].kind ~= "Gear" -- body gear is found, never sold
 				and whole(price, 1, SHOP.maxPrice)
 				and whole(amount, 1, SHOP.maxAmount)
 		end,

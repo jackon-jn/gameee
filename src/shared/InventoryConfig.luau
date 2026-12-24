@@ -9,12 +9,12 @@ export type Entry = { id: string, name: string, kind: string, rarity: string, co
 -- A stat now and after using or equipping something: `text` for the stats sheet, `after` alone for a phone's strip.
 export type Change = { text: string, after: string, gain: boolean }
 export type Tab = { id: string, kinds: { [string]: boolean }?, weight: number }
-export type Slot = { id: string, label: string, side: number, row: number, open: boolean }
+export type Slot = { id: string, label: string, side: number, row: number, shortRow: number?, open: boolean }
 
 -- `weight`: share of the tab row, by label length.
 InventoryConfig.TABS = {
 	{ id = "All", kinds = nil, weight = 0.14 },
-	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Blade = true }, weight = 0.28 },
+	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Gear = true, Blade = true }, weight = 0.28 },
 	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.32 },
 	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.26 },
 } :: { Tab }
@@ -22,17 +22,19 @@ InventoryConfig.TABS = {
 InventoryConfig.SORTS = { "Type", "Rarity", "Quantity", "Value" }
 InventoryConfig.KIND_ORDER = {
 	Weapon = 1,
-	Armour = 2,
-	Potion = 3,
-	Food = 4,
-	Remedy = 5,
-	Material = 6,
-	Fish = 7,
-	Blade = 8,
-	Trophy = 9,
+	Gear = 2,
+	Armour = 3,
+	Potion = 4,
+	Food = 5,
+	Remedy = 6,
+	Material = 7,
+	Fish = 8,
+	Blade = 9,
+	Trophy = 10,
 } :: { [string]: number }
 InventoryConfig.KIND_NAME = {
 	Weapon = "Weapon",
+	Gear = "Equipment",
 	Armour = "Limb gear",
 	Potion = "Potion",
 	Food = "Food",
@@ -44,17 +46,18 @@ InventoryConfig.KIND_NAME = {
 } :: { [string]: string }
 
 -- Around the character: side -1 is left of them, 1 right. The character faces the player, so their right arm and leg
--- are on the left. Only an `open` slot works; the rest show a lock, and a short screen leaves them out.
+-- are on the left. Only an `open` slot works; the rest show a lock, and a short screen leaves them out and puts
+-- `shortRow` in the gap.
 InventoryConfig.SLOTS = {
-	{ id = "Head", label = "Head", side = -1, row = 1, open = false },
-	{ id = "Chest", label = "Chest", side = -1, row = 2, open = false },
+	{ id = "Head", label = "Head", side = -1, row = 1, open = true },
+	{ id = "Chest", label = "Chest", side = -1, row = 2, open = true },
 	{ id = "RightArm", label = "Right arm", side = -1, row = 3, open = true },
 	{ id = "RightLeg", label = "Right leg", side = -1, row = 4, open = true },
 	{ id = "MainHand", label = "Main hand", side = 1, row = 1, open = true },
 	{ id = "OffHand", label = "Off hand", side = 1, row = 2, open = false },
 	{ id = "LeftArm", label = "Left arm", side = 1, row = 3, open = true },
 	{ id = "LeftLeg", label = "Left leg", side = 1, row = 4, open = true },
-	{ id = "Accessory", label = "Accessory", side = 1, row = 5, open = false },
+	{ id = "Accessory", label = "Accessory", side = 1, row = 5, shortRow = 2, open = true },
 } :: { Slot }
 
 InventoryConfig.GRID = {
