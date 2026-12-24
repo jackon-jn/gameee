@@ -11,6 +11,7 @@ local Reputation = require(script.Parent.Parent.Reputation)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 
 local AIM_EVERY = 0.5 -- seconds between two looks at where the player went
+local SET_DOWN = 3 -- studs before the carrier's feet
 local THANKS = 6 -- seconds a rescued traveller stands there before they are gone
 
 -- "Wait" at home, "Follow", "Carried", "Stay" (left on the way), "Safe" (just rescued), "Gone" (until the next one)
@@ -35,9 +36,19 @@ local function setMode(t: Traveller, mode: Mode, leader: Player?)
 	t.body.model:SetAttribute("Carrier", if leader and mode == "Carried" then leader.UserId else nil)
 end
 
--- Out of the player's arms and onto the ground beside them.
+-- Out of the player's arms and onto the ground before them, or where they stand when a wall or a drop is in the way.
 local function setDown(t: Traveller, state: string, now: number)
 	local here = Body.at(t.body, now)
+	local character = if t.mode == "Carried" and t.leader then t.leader.Character else nil
+	if character then
+		local ahead = character:GetPivot().LookVector * Vector3.new(SET_DOWN, 0, SET_DOWN)
+		local spot = here + ahead
+		local ground = Body.ground(spot.X, spot.Y, spot.Z)
+		local blocked = workspace:Raycast(here + Vector3.new(0, 2, 0), ahead, Body.mapRays())
+		if ground and not blocked and math.abs(ground.Y - here.Y) < SET_DOWN then
+			here = ground
+		end
+	end
 	Body.place(t.body, Body.ground(here.X, here.Y, here.Z) or here, state, now)
 end
 
