@@ -37,6 +37,11 @@ local CROUCH_FADE = 0.2 -- seconds
 local CRAWL_IN, CRAWL_OUT = 0.15, 0.2 -- seconds for the crawl clips to replace the crouch and back
 local CRAWL_STRIDE = 4.75 -- studs per crawl cycle (the clip's length at the pack's 3 studs/s)
 local BACKWARD = 0.2 -- share of the speed going back past which the stride plays backwards
+local SPRINT_ON, SPRINT_OFF = 0.15, 0.05 -- sprint share at which a sprint counts as started and as over
+local STOP_FROM, STOP_UNDER = 0.35, 0.3 -- a sprint share this high with the speed under this share of walking: a sudden stop
+local STOP_IN, STOP_OUT = 0.08, 0.2 -- seconds for the sprint stop clip to fade in and out
+local SLIDE_DUST = 0.06 -- seconds between puffs under a slide
+local SLIDE_UP = 0.15 -- seconds for the way up from a slide to fade into the stride
 local PUNCH = { angle = 0.6, omega = 6 } -- the body throws itself forward as a sprint starts (radians, spring rate)
 local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
@@ -76,6 +81,13 @@ type State = {
 	punch: number, -- sprint start: extra lean forward (radians)
 	punchV: number,
 	sprinting: boolean,
+	launch: number, -- strides into the sprint start clip; below 0 it waits for its foot, huge when it is over
+	launchFlip: boolean, -- mirrored: it starts on the other foot
+	stop: number, -- seconds into the sprint stop clip
+	stopW: number,
+	stopFlip: boolean,
+	exit: number, -- seconds since a slide ended on the ground
+	dust: number, -- seconds since the slide's last dust
 	yaw: number,
 	yawV: number,
 	pitch: number,
@@ -178,6 +190,13 @@ local function stateOf(char: Model): State
 			punch = 0,
 			punchV = 0,
 			sprinting = false,
+			launch = math.huge,
+			launchFlip = false,
+			stop = math.huge,
+			stopW = 0,
+			stopFlip = false,
+			exit = math.huge,
+			dust = 0,
 			yaw = 0,
 			yawV = 0,
 			pitch = 0,
@@ -248,6 +267,11 @@ end
 
 local function fade(w: number, on: boolean, inTime: number, outTime: number, dt: number): number
 	return math.clamp(w + (if on then dt / inTime else -dt / outTime), 0, 1)
+end
+
+-- -1 while the body moves backwards (the stride plays backwards), else 1.
+local function strideWay(back: number): number
+	return if back > BACKWARD then -1 else 1
 end
 
 local function smooth(x: number): number
@@ -358,7 +382,7 @@ local function stepMoves(
 		MoveFx.event(char, root, "flip")
 	end
 	local d = AnimSets.DASH
-	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver
+	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver and not (s.pk > 0 and s.pkKind == "slide")
 	if dashing and s.dash <= 0 then
 		MoveFx.event(char, root, "dash")
 	end
@@ -469,11 +493,18 @@ local function step(char: Model, dt: number)
 	s.vz, s.vzV = AnimSets.spring(s.vz, s.vzV, localVel.Z, OMEGA.vel, dt)
 	local move = math.clamp(s.move, 0, 1)
 	local sprint = math.clamp(s.sprint, 0, 1)
-	if sprintTarget > 0.6 and onGround and not s.sprinting then
+	if s.sprint > STOP_FROM and speed < baseSpeed * STOP_UNDER and onGround and s.pk <= 0 and s.stop == math.huge then
+		s.stop, s.stopFlip = 0, s.phase > 0.25 and s.phase < 0.75
+		MoveFx.event(char, root, "skid")
+	end
+	if sprintTarget > SPRINT_ON and onGround and not s.sprinting and s.pk <= 0 then
 		s.sprinting = true
+		local wait = (MoveAnims.LAUNCH.from - s.phase) % 1
+		s.launchFlip = wait > 0.5
+		s.launch = -(wait % 0.5)
 		MoveFx.event(char, root, "sprint")
 		s.punchV += PUNCH.angle * PUNCH.omega * math.exp(1)
-	elseif sprintTarget < 0.2 then
+	elseif sprintTarget < SPRINT_OFF then
 		s.sprinting = false
 	end
 	s.punch, s.punchV = AnimSets.spring(s.punch, s.punchV, 0, PUNCH.omega, dt)
@@ -500,7 +531,17 @@ local function step(char: Model, dt: number)
 	end
 	if pkNow and (pkNow ~= s.pkKind or s.pk <= 0) then
 		s.pkKind, s.pkTime = pkNow, 0
-		MoveFx.event(char, root, if pkNow == "ledge" then "ledge" else "wall")
+		MoveFx.event(char, root, if pkNow == "ledge" or pkNow == "slide" then pkNow else "wall")
+	end
+	if pkNow == "slide" then
+		s.exit = 0
+		s.dust += dt
+		if s.dust > SLIDE_DUST then
+			s.dust = 0
+			MoveFx.event(char, root, "slidedust")
+		end
+	else
+		s.exit = if onGround then s.exit + dt else math.huge
 	end
 	s.pkTime += dt
 	s.pk = fade(s.pk, pkNow ~= nil, 0.08, 0.15, dt)
@@ -533,12 +574,14 @@ local function step(char: Model, dt: number)
 		local cycle = AnimSets.cycleLength(sprint, baseSpeed)
 		cycle += (AnimSets.STRIDE.crouch * baseSpeed / 16 - cycle) * s.crouch
 		cycle += (CRAWL_STRIDE - cycle) * s.crawl
-		local way = if share.Z > BACKWARD then -1 else 1
+		local way = strideWay(share.Z)
 		s.phase = (s.phase + way * speed * dt / cycle) % 1
+		s.launch += speed * dt / cycle
 		-- A foot strikes as each leg reaches its front (a quarter and three quarters of the stride).
 		if
 			speed > MOVE_FULL
 			and s.ground > 0.5
+			and pkNow ~= "slide"
 			and math.floor(was * 2 + 0.5) % 2 ~= math.floor(s.phase * 2 + 0.5) % 2
 		then
 			MoveFx.step(char, root, sprint)
@@ -555,7 +598,25 @@ local function step(char: Model, dt: number)
 		local stride = MoveAnims.mix(MoveAnims.stride("walk", s.phase), MoveAnims.stride("run", s.phase), sprint)
 		stride = MoveAnims.steer(stride, share.X, share.Z, (lean.walk + (lean.run - lean.walk) * sprint) * full)
 		stride.Root = CFrame.Angles(-s.punch, 0, 0) * (stride.Root :: CFrame)
+		if s.launch > 0 and s.launch < math.huge and strideWay(share.Z) > 0 then
+			local start, w = MoveAnims.launch(s.launch, s.launchFlip)
+			stride = MoveAnims.mix(stride, start, w)
+		end
 		pose = MoveAnims.mix(pose, stride, move)
+	end
+	-- The sprint stop: until it ends, or anything else moves the body.
+	s.stop += dt
+	local stopping = s.stop < MoveAnims.length("sprintStop") - STOP_OUT
+		and onGround
+		and (s.stop < 0.15 or speed < baseSpeed * STOP_UNDER)
+		and s.pk <= 0
+		and s.crouch <= 0
+	s.stopW = fade(s.stopW, stopping, STOP_IN, STOP_OUT, dt)
+	if s.stopW > 0 then
+		local halt = MoveAnims.sample("sprintStop", s.stop)
+		pose = MoveAnims.mix(pose, if s.stopFlip then MoveAnims.mirror(halt) else halt, smooth(s.stopW))
+	elseif not stopping then
+		s.stop = math.huge
 	end
 	if s.crouch > 0 then
 		local low = MoveAnims.mix(MoveAnims.sample("crouch", 0), MoveAnims.stride("crouchWalk", s.phase), move)
@@ -595,11 +656,17 @@ local function step(char: Model, dt: number)
 		local limbs, dashLean = AnimSets.dash(s.lead)
 		over(limbs, AnimSets.root(dashLean, 0, 0), smooth(s.dash))
 	end
+	local exitW = smooth((MoveAnims.length("slideExit") - s.exit) / SLIDE_UP) * g
+	if exitW > 0 then
+		pose = MoveAnims.mix(pose, MoveAnims.sample("slideExit", s.exit), exitW)
+	end
 	if s.pk > 0 and s.pkKind then
 		if s.pkKind == "ledge" then
 			local up, inward = ParkourRules.ledgePath(s.pkTime)
 			local limbs, w, pkLean = AnimSets.ledge(up, inward)
 			over(limbs, AnimSets.root(pkLean, 0, 0), smooth(s.pk * w))
+		elseif s.pkKind == "slide" then
+			pose = MoveAnims.mix(pose, MoveAnims.slide(s.pkTime), smooth(s.pk))
 		else
 			local limbs, pkLean, pkRoll = AnimSets.wallRun(s.phase, if s.pkKind == "wallR" then 1 else -1)
 			over(limbs, AnimSets.root(pkLean, pkRoll, 0), smooth(s.pk))

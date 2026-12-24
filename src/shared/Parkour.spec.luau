@@ -1,5 +1,5 @@
 --!strict
--- Checks the parkour rules: the ledge climb height band, the wall-run start gate, and the ledge path.
+-- Checks the parkour rules: the ledge climb height band, the wall-run start gate and height, the ledge path and the slide speed.
 local Parkour = require(script.Parent.Parkour)
 
 return function()
@@ -13,9 +13,22 @@ return function()
 	assert(Parkour.canWallRun(20, 0.2, 0.3), "jumped along the wall: wall run")
 	assert(not Parkour.canWallRun(20, 0.9, 0.3), "jumped into the wall: no wall run")
 	assert(not Parkour.canWallRun(8, 0, 0.3), "too slow")
-	assert(w.lift < 1 and w.minVy < 0, "a wall run still sinks")
-	local rise = w.maxStartVy ^ 2 / (2 * 196.2 * (1 - w.lift))
-	assert(w.startVy <= w.maxStartVy and rise < 2, `a jump onto the wall climbs only {rise} studs`)
+	local y = -1.5 -- caught while falling: the run climbs to its height and holds it
+	for _ = 1, 60 do
+		y += Parkour.wallLift(w.rise - y) / 60
+		assert(y <= w.rise + 1e-6, "never above the held height")
+	end
+	assert(math.abs(y - w.rise) < 0.05, `the wall run holds its height, off by {w.rise - y}`)
+
+	local s = Parkour.SLIDE
+	assert(Parkour.slideSpeed(0, 0) > s.from and s.from > 1 and s.to < 1, "a slide bursts ahead, then slows down")
+	assert(math.abs(Parkour.slideSpeed(s.duration, 0) - s.to) < 1e-9, "slide: end speed")
+	for i = 1, 60 do
+		local t = s.duration * i / 60
+		assert(Parkour.slideSpeed(t, 0) < Parkour.slideSpeed(t - s.duration / 60, 0), `slide: slows all the way at {i}`)
+		assert(Parkour.slideSpeed(t, -0.4) > Parkour.slideSpeed(t, 0), "slide: faster downhill")
+		assert(Parkour.slideSpeed(t, 0.4) < Parkour.slideSpeed(t, 0), "slide: slower uphill")
+	end
 
 	local up0, in0 = Parkour.ledgePath(0)
 	assert(up0 == 0 and in0 == 0, "ledge: hang first")

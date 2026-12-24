@@ -1,6 +1,6 @@
 --!strict
 -- Rules and paths for the parkour moves (spec: docs/anims/parkour.md), pure so a spec can check them: which obstacle
--- height is a ledge climb, when a wall run may start, and the ledge pull-up path. Heights are studs above
+-- height is a ledge climb, when a wall run may start, the ledge pull-up path and the slide's speed. Heights are studs above
 -- the feet, speeds studs/s, times seconds. Client.Systems.Parkour does the raycasts and moves the character.
 local Parkour = {}
 
@@ -19,14 +19,17 @@ Parkour.WALL = {
 	minSpeed = 14,
 	minAir = 0.1, -- seconds off the ground: a wall run starts only from a jump
 	maxAlong = 0.5, -- |cos| between the move direction and the wall normal; more is running into the wall
-	reach = 2.4, -- side ray length from the root
+	reach = 3, -- side ray length from the root
+	spread = 1.25, -- studs ahead of and behind the root where two more side rays start, so gaps do not end the run
 	keep = 1.8, -- distance from the wall the root holds
-	duration = 1.2,
+	duration = 2.5,
 	holdSpeed = 22, -- speed along the wall, at least
-	lift = 0.7, -- share of gravity cancelled while running
-	minVy = -6,
-	startVy = 6, -- a small hop up the wall when the run starts
-	maxStartVy = 12, -- a full jump's rise is cut to this, so the run follows the wall instead of climbing it
+	maxSpeed = 32, -- and at most, however fast the jump onto it was
+	rise = 0.8, -- studs above the start that the run climbs to, then holds
+	pull = 8, -- how fast the height error closes, per second
+	maxVy = 14,
+	snap = 14, -- the same for the distance to the wall
+	maxSnap = 30,
 	jumpOut = 30, -- wall jump: away from the wall
 	jumpUp = 45,
 	jumpAlong = 0.8, -- share of the run speed kept along the wall
@@ -34,8 +37,29 @@ Parkour.WALL = {
 	cooldown = 0.35,
 }
 
-export type Kind = "ledge" | "wallL" | "wallR"
-Parkour.KINDS = { "ledge", "wallL", "wallR" }
+-- Speeds are shares of the running speed at the start.
+Parkour.SLIDE = {
+	from = 1.55,
+	to = 0.9,
+	duration = 1,
+	burst = 0.08, -- extra speed at the very start, gone after burstTime
+	burstTime = 0.16,
+	turn = 3.2, -- how fast the slide turns toward the move keys, per second
+	slope = 0.6, -- how much a slope slows or speeds it
+	minSlope = 0.7,
+	maxSlope = 1.4,
+	air = 0.15, -- seconds off the ground that end it
+	blocked = 0.35, -- ends when the body moves at less than this share of the slide speed
+	cooldown = 0.65,
+	jumpAlong = 1.7, -- slide jump: speed ahead, held for jumpHold seconds
+	jumpHold = 0.3,
+	jumpUp = 56,
+	jumpSteer = 0.4, -- share of the move keys' direction in the jump
+	jumpCooldown = 1.5,
+}
+
+export type Kind = "ledge" | "wallL" | "wallR" | "slide"
+Parkour.KINDS = { "ledge", "wallL", "wallR", "slide" }
 
 function Parkour.isKind(x: any): boolean
 	return table.find(Parkour.KINDS, x) ~= nil
@@ -72,6 +96,21 @@ end
 
 function Parkour.ledgeDone(t: number): boolean
 	return t >= Parkour.LEDGE.hang + Parkour.LEDGE.pull
+end
+
+-- Upward speed of a wall run `below` studs under the height it holds.
+function Parkour.wallLift(below: number): number
+	local w = Parkour.WALL
+	return math.clamp(below * w.pull, -w.maxVy, w.maxVy)
+end
+
+-- Slide speed t seconds in, as a share of the running speed. `rise` is the Y of the unit direction along the ground:
+-- negative downhill.
+function Parkour.slideSpeed(t: number, rise: number): number
+	local s = Parkour.SLIDE
+	local left = 1 - math.clamp(t / s.duration, 0, 1)
+	local burst = 1 + s.burst * (1 - math.clamp(t / s.burstTime, 0, 1))
+	return (s.to + (s.from - s.to) * left ^ 1.15) * burst * math.clamp(1 - rise * s.slope, s.minSlope, s.maxSlope)
 end
 
 return Parkour

@@ -4,6 +4,8 @@
 local MovementConfig = {
 	SPRINT_AFTER = 1, -- seconds of moving before the character sprints by itself; stopping resets it
 	SPRINT_MULT = 1.45,
+	SPRINT_UP = 0.65, -- seconds from walking to full sprint speed
+	SPRINT_DOWN = 1, -- seconds back to walking speed
 	CROUCH_MULT = 0.5, -- walk speed share while the character attribute Crouching is true (set by CharacterAnims)
 	DASH_SPEED = 72,
 	DASH_TIME = 0.22,
@@ -26,15 +28,27 @@ local MovementConfig = {
 	CULL_TICK = 0.5,
 }
 
--- The WalkSpeed for a base speed: sprint wins over walking, crouching walks slower and never sprints, crawling slowest.
-function MovementConfig.walkSpeed(base: number, sprinting: boolean, crouching: boolean, crawling: boolean?): number
+-- One step of the sprint ramp, 0 (walking) to 1 (full sprint).
+function MovementConfig.stepRamp(ramp: number, sprinting: boolean, dt: number): number
+	local change = if sprinting then dt / MovementConfig.SPRINT_UP else -dt / MovementConfig.SPRINT_DOWN
+	return math.clamp(ramp + change, 0, 1)
+end
+
+-- Walk speed multiplier at a ramp: most of the speed comes early, as in a push-off.
+function MovementConfig.sprintMult(ramp: number): number
+	return 1 + (MovementConfig.SPRINT_MULT - 1) * (1 - (1 - ramp) ^ 2)
+end
+
+-- The WalkSpeed for a base speed: the sprint ramp raises walking, crouching walks slower and never sprints, crawling
+-- slowest.
+function MovementConfig.walkSpeed(base: number, ramp: number, crouching: boolean, crawling: boolean?): number
 	if crawling then
 		return base * MovementConfig.CRAWL_MULT
 	end
 	if crouching then
 		return base * MovementConfig.CROUCH_MULT
 	end
-	return base * (if sprinting then MovementConfig.SPRINT_MULT else 1)
+	return base * MovementConfig.sprintMult(ramp)
 end
 
 -- Sprint once the character has kept moving for SPRINT_AFTER seconds; never while crouching.

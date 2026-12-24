@@ -1,0 +1,7 @@
+[
+{"name": "slideStart", "file": "ual2.glb", "clip": "Slide_Start", "from": 0.06, "to": 0.5, "speed": 1.4, "hilt": false},
+{"name": "slideLoop", "file": "ual2.glb", "clip": "Slide_Loop", "loop": true, "hilt": false},
+{"name": "slideExit", "file": "ual2.glb", "clip": "Slide_Exit", "speed": 1.3, "hilt": false},
+{"name": "sprintStart", "file": "kimodo_runs.glb", "clip": "runstart11_01", "from": 0.1, "to": 0.9, "travel": true, "hilt": false},
+{"name": "sprintStop", "file": "kimodo_runs.glb", "clip": "runstop11_00", "from": 0.85, "to": 2.05, "travel": true, "hilt": false}
+]

@@ -1,6 +1,6 @@
 --!strict
 -- Movement, all client-side: Shift/ButtonB (or the touch button) = dash; after SPRINT_AFTER seconds of moving the
--- character sprints by itself, and stopping ends it; in the air one jump press is a double jump. Stamina goes to
+-- character sprints by itself (the speed ramps up and down), and stopping ends it; in the air one jump press is a double jump. Stamina goes to
 -- LocalPlayer attributes Stamina/StaminaMax for the HUD. Windstream parts show wind wisps; GuidancePage parts refill stamina.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.MovementConfig)
+local Parkour = require(script.Parent.Parkour)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -26,6 +27,7 @@ local stamina = Config.STAMINA_MAX
 local shownStamina = -1
 local lastSpend = 0
 local movingSince, sprinting = -1, false
+local ramp = 0 -- 0 walking, 1 full sprint speed
 local dashStart, lastDash, dashDir = -1, -1, Vector3.zAxis
 local airDashUsed, doubleJumped = false, false
 local lastJumpRequest = -1
@@ -65,6 +67,7 @@ local function tryDash(hum: Humanoid, now: number)
 		return
 	end
 	spend(Config.DASH_COST)
+	Parkour.cancel() -- a dash takes over from a slide or a wall run
 	lastDash, dashStart, dashDir = now, now, heading(hum)
 	if air then
 		airDashUsed = true
@@ -85,7 +88,7 @@ local function jumpPressed()
 	-- JumpRequest repeats while the key is held: only a request after a quiet gap is a new press
 	local gap = now - lastJumpRequest
 	lastJumpRequest = now
-	if not hum or not rp or gap < Config.JUMP_DEBOUNCE then
+	if not hum or not rp or gap < Config.JUMP_DEBOUNCE or Parkour.takesJump() then
 		return
 	end
 	local state = hum:GetState()
@@ -161,7 +164,8 @@ local function onHeartbeat(dt: number)
 	end
 	local buff = hum:GetAttribute("SpeedBuff")
 	local buffMult = if type(buff) == "number" and buff > 0 and buff <= 2 then buff else 1
-	local walk = Config.walkSpeed(base :: number, sprinting, crouching, crawling) * buffMult
+	ramp = Config.stepRamp(ramp, sprinting and not held, dt)
+	local walk = Config.walkSpeed(base :: number, ramp, crouching, crawling) * buffMult
 	if held then
 		walk = 0
 	end
@@ -279,6 +283,7 @@ local function bindCharacter(char: Model)
 	humanoid, root = hum, rp
 	stamina, shownStamina, lastSpend = Config.STAMINA_MAX, -1, os.clock()
 	movingSince, sprinting, doubleJumped, airDashUsed, dashStart = -1, false, false, false, -1
+	ramp = 0
 	fallbackBase, appliedWalk, exhausted = hum.WalkSpeed, -1, false
 	table.insert(
 		charConns,
@@ -286,7 +291,7 @@ local function bindCharacter(char: Model)
 			local base = hum:GetAttribute("BaseSpeed")
 			local crouched = char:GetAttribute("Crouching") or char:GetAttribute("Crawling")
 			if type(base) == "number" and not crouched and hum.WalkSpeed > 0 then
-				hum.WalkSpeed = base * (if sprinting then Config.SPRINT_MULT else 1)
+				hum.WalkSpeed = base * Config.sprintMult(ramp)
 			end
 		end)
 	)

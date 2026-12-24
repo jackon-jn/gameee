@@ -206,7 +206,7 @@ function MoveFx.step(char: Model, root: BasePart, sprint: number)
 end
 
 -- A one-off body event: "jump", "sprint" (a sprint starts), "land" (k = fall speed), "dash", "flip", "ledge", "wall" (a wall
--- run starts), "wallstep", "climb" or "swim" (entering water).
+-- run starts), "slide" (a slide starts), "slidedust", "skid" (a sprint stops), "wallstep", "climb" or "swim" (entering water).
 function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	if not near(root) then
 		return
@@ -223,6 +223,17 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	elseif kind == "sprint" then
 		for _, kick in burst do
 			puff(kick.emitter, at, kick.count)
+		end
+	elseif kind == "slide" or kind == "skid" then
+		local hard = kind == "slide"
+		if hit then
+			floorSound(char, StepSounds.jump, hit.Material, at, if hard then 1.2 else 0.9, 0.9)
+			puff(dust, at, if hard then 5 else 3)
+		end
+		play(char, "MoveCloth2", root.Position, if hard then 0.3 else 0.12)
+	elseif kind == "slidedust" then
+		if hit then
+			puff(dust, at + root.AssemblyLinearVelocity * 0.03, 1)
 		end
 	elseif kind == "land" then
 		local fall = k or 0

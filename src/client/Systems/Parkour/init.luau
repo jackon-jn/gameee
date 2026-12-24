@@ -1,7 +1,7 @@
 --!strict
 -- Parkour for the local character (spec: docs/anims/parkour.md): climb onto ledges up to about head height and a half
--- when jumping at them, and wall run after jumping onto a wall at speed,
--- with Space to wall jump. Rules come from Shared.Parkour; the body is moved only by setting the root's velocity each
+-- when jumping at them, wall run after jumping onto a wall at speed (Space, or Space held until the wall ends, jumps off it),
+-- and slide with C while sprinting (Space in a slide leaps far ahead). Rules come from Shared.Parkour; the body is moved only by setting the root's velocity each
 -- Heartbeat, as Movement does for the dash. CharacterAnims poses it from Parkour.state() and tells the server,
 -- which shows it to other players as the character attribute Parkour.
 local Players = game:GetService("Players")
@@ -30,7 +30,10 @@ type Move = {
 	topY: number, -- ledge: height of the top
 	from: Vector3, -- ledge: hang point
 	to: Vector3, -- ledge: end point on the top
-	speed: number,
+	speed: number, -- slide: the running speed it started from
+	holdY: number, -- wall run: height it keeps
+	off: number, -- slide: seconds without ground
+	moved: number, -- slide: speed set last frame
 }
 
 local move: Move? = nil
@@ -38,10 +41,16 @@ local airTime = 0
 local cooldownUntil = 0
 local wallLocked = false -- a wall run ended without a jump: none again until the ground
 local jumpQueued = false
-local kick: { untilT: number, vel: Vector3 }? = nil -- wall jump push, held for WALL.kickTime
+local kick: { untilT: number, vel: Vector3 }? = nil -- wall jump push, held for WALL.kickTime (slide jump: SLIDE.jumpHold)
+local slideReadyAt = 0
 
 function Parkour.state(): Rules.Kind?
 	return if move then move.kind else nil
+end
+
+-- True while a jump press belongs to the move (wall jump, slide jump) and not to the double jump.
+function Parkour.takesJump(): boolean
+	return move ~= nil and move.kind ~= "ledge"
 end
 
 local function flat(v: Vector3): Vector3
@@ -54,6 +63,18 @@ local function wallHit(origin: Vector3, dir: Vector3, length: number): RaycastRe
 		return hit
 	end
 	return nil
+end
+
+-- The nearest wall to one side, looking level with the body and a little ahead of and behind it.
+local function sideWall(pos: Vector3, along: Vector3, side: Vector3, length: number): RaycastResult?
+	local best: RaycastResult? = nil
+	for _, offset in { 0, 1, -1 } do
+		local hit = wallHit(pos + along * offset * Rules.WALL.spread, side, length)
+		if hit and (best == nil or hit.Distance < best.Distance) then
+			best = hit
+		end
+	end
+	return best
 end
 
 -- Top of the obstacle behind a wall hit: its height, if the top is flat and there is room above it.
@@ -77,16 +98,55 @@ local function begin(kind: Rules.Kind, fields: { [string]: any })
 		from = Vector3.zero,
 		to = Vector3.zero,
 		speed = 0,
+		holdY = 0,
+		off = 0,
+		moved = 0,
 	}
 	for k, v in fields do
 		(m :: any)[k] = v
 	end
 	move = m :: Move
+	kick = nil
+end
+
+-- Ends the move at once.
+local function drop()
+	if move and move.kind == "slide" then
+		slideReadyAt = os.clock() + Rules.SLIDE.cooldown
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.AutoRotate = true
+		end
+	end
+	move = nil
 end
 
 local function finish()
-	move = nil
+	drop()
 	cooldownUntil = os.clock() + Rules.WALL.cooldown
+end
+
+-- Another move (the dash) takes over the body: a slide or a wall run ends.
+function Parkour.cancel()
+	if Parkour.takesJump() then
+		finish()
+	end
+	kick = nil
+end
+
+-- C while sprinting on the ground: starts a slide the way the body moves.
+function Parkour.slide()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if move or os.clock() < slideReadyAt or not hum or not root or not root:IsA("BasePart") then
+		return
+	end
+	local v = flat(root.AssemblyLinearVelocity)
+	if v.Magnitude < 1 then
+		return
+	end
+	begin("slide", { dir = v.Unit, speed = math.min(v.Magnitude, hum.WalkSpeed) })
 end
 
 -- Looks for a move to start, toward where the player pushes (MoveDirection).
@@ -125,7 +185,7 @@ local function detect(root: BasePart, hum: Humanoid, onGround: boolean)
 	end
 	local right = hv.Unit:Cross(UP)
 	for _, side in { 1, -1 } do
-		local hit = wallHit(pos, right * side, Rules.WALL.reach)
+		local hit = sideWall(pos, hv.Unit, right * side, Rules.WALL.reach)
 		if hit then
 			local n = flat(hit.Normal).Unit
 			if Rules.canWallRun(speed, hv.Unit:Dot(n), airTime) then
@@ -133,13 +193,50 @@ local function detect(root: BasePart, hum: Humanoid, onGround: boolean)
 				begin(if side == 1 then "wallR" else "wallL", {
 					dir = along,
 					normal = n,
-					speed = math.max(speed, Rules.WALL.holdSpeed),
+					speed = math.clamp(speed, Rules.WALL.holdSpeed, Rules.WALL.maxSpeed),
+					holdY = pos.Y + Rules.WALL.rise,
 				})
-				local vy = math.clamp(vel.Y, Rules.WALL.startVy, Rules.WALL.maxStartVy)
-				root.AssemblyLinearVelocity = along * (move :: Move).speed + UP * vy
 				return
 			end
 		end
+	end
+end
+
+-- One frame of a slide: along the ground, slowing down, steered by the move keys.
+local function slide(m: Move, root: BasePart, hum: Humanoid, jump: boolean, dt: number)
+	local s = Rules.SLIDE
+	local vel = root.AssemblyLinearVelocity
+	local wish = flat(hum.MoveDirection)
+	if jump then
+		local ahead = (m.dir * (1 - s.jumpSteer) + wish * s.jumpSteer).Unit
+		drop()
+		local push = ahead * m.speed * s.jumpAlong
+		root.AssemblyLinearVelocity = push + UP * s.jumpUp
+		kick = { untilT = os.clock() + s.jumpHold, vel = push }
+		slideReadyAt = os.clock() + s.jumpCooldown
+		airTime = Rules.WALL.minAir -- the leap may go straight into a wall run
+		return
+	end
+	local floor = workspace:Raycast(root.Position, -UP * (FEET + 1.5), params)
+	m.off = if floor then 0 else m.off + dt
+	local blocked = m.t > 0.1 and flat(vel).Magnitude < m.moved * s.blocked
+	if m.t >= s.duration or m.off > s.air or blocked then
+		finish()
+		return
+	end
+	if wish.Magnitude > 0.1 and wish.Unit:Dot(m.dir) > -0.5 then
+		m.dir = m.dir:Lerp(wish.Unit, 1 - math.exp(-s.turn * dt)).Unit
+	end
+	hum.AutoRotate = false -- every frame: the shift lock switches it on once as it lets go
+	root.CFrame = CFrame.lookAlong(root.Position, m.dir)
+	if floor then
+		local n = if floor.Normal.Y > 0.6 then floor.Normal else UP
+		local along = (m.dir - n * m.dir:Dot(n)).Unit
+		local v = along * m.speed * Rules.slideSpeed(m.t, along.Y)
+		m.moved = flat(v).Magnitude
+		root.AssemblyLinearVelocity = v
+	else
+		root.AssemblyLinearVelocity = m.dir * m.moved + UP * vel.Y
 	end
 end
 
@@ -148,12 +245,12 @@ local function step(dt: number)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not char or not hum or not root or not root:IsA("BasePart") or hum.Health <= 0 or hum.Sit then
-		move = nil
+		drop()
 		return
 	end
 	local state = hum:GetState()
 	if state == Enum.HumanoidStateType.Swimming or state == Enum.HumanoidStateType.Climbing then
-		move = nil
+		drop()
 		return
 	end
 	params.FilterDescendantsInstances = { char }
@@ -184,7 +281,6 @@ local function step(dt: number)
 	end
 	m.t += dt
 	local pos = root.Position
-	local vel = root.AssemblyLinearVelocity
 
 	if m.kind == "ledge" then
 		local l = Rules.LEDGE
@@ -202,12 +298,15 @@ local function step(dt: number)
 			root.AssemblyLinearVelocity = -m.normal * 6
 			finish()
 		end
+	elseif m.kind == "slide" then
+		slide(m, root, hum, jump, dt)
 	else
 		local w = Rules.WALL
 		local side = if m.kind == "wallR" then 1 else -1
 		local right = m.dir:Cross(UP)
-		local hit = wallHit(pos, right * side, w.reach + 0.6)
-		if jump then
+		local hit = sideWall(pos, m.dir, right * side, w.reach + 0.6)
+		local over = not hit or m.t >= w.duration
+		if jump or (over and hum.Jump and not onGround) then
 			local push = m.normal * w.jumpOut + m.dir * m.speed * w.jumpAlong
 			root.AssemblyLinearVelocity = push + UP * w.jumpUp
 			kick = { untilT = os.clock() + w.kickTime, vel = push }
@@ -216,7 +315,7 @@ local function step(dt: number)
 			airTime = w.minAir -- a jump to the next wall may run it
 			return
 		end
-		if not hit or onGround or m.t >= w.duration or hum.MoveDirection.Magnitude < 0.1 then
+		if not hit or over or onGround or hum.MoveDirection.Magnitude < 0.1 then
 			wallLocked = true
 			finish()
 			return
@@ -225,15 +324,16 @@ local function step(dt: number)
 		m.normal = n
 		m.dir = (m.dir - n * m.dir:Dot(n)).Unit
 		local gap = (pos - hit.Position):Dot(n) - w.keep -- positive: too far from the wall
-		local vy = math.max(vel.Y + workspace.Gravity * w.lift * dt, w.minVy)
-		root.AssemblyLinearVelocity = m.dir * m.speed - n * gap * 8 + UP * vy
+		-- Set after physics: add back half a frame of gravity so the run does not sag.
+		local vy = Rules.wallLift(m.holdY - pos.Y) + workspace.Gravity * dt / 2
+		root.AssemblyLinearVelocity = m.dir * m.speed - n * math.clamp(gap * w.snap, -w.maxSnap, w.maxSnap) + UP * vy
 	end
 end
 
 function Parkour.start()
-	-- JumpRequest repeats while Space is held; only the first one in a wall run counts.
+	-- JumpRequest repeats while Space is held; only the first one in a move counts.
 	UserInputService.JumpRequest:Connect(function()
-		if move and (move.kind == "wallL" or move.kind == "wallR") then
+		if Parkour.takesJump() then
 			jumpQueued = true
 		end
 	end)

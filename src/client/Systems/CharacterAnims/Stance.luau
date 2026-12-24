@@ -1,5 +1,6 @@
 --!strict
--- Crouch and crawl for the local character. C (or the right stick press) toggles crouch; X goes from crouch down to a
+-- Crouch and crawl for the local character. C (or the right stick press) toggles crouch, and slides while
+-- sprinting; X goes from crouch down to a
 -- crawl and back. Sets the character attributes Crouching and Crawling at once and sends them, so others see it too.
 -- Low stances cannot jump, need head room to stand up, and end in the air, in a seat or in water.
 -- ponytail: no touch button yet; add one to the touch row when phones need crouch.
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Parkour = require(script.Parent.Parent.Parkour)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
 local STAND_ROOM = 2.5 -- studs above the root that must be free to stand up from a crouch
@@ -94,7 +96,11 @@ local function crouchPressed()
 			set(char, "Crouching", false)
 			Sounds.play("GetUp", root)
 		end
-	elseif hum.FloorMaterial ~= Enum.Material.Air then
+	elseif hum.FloorMaterial == Enum.Material.Air then
+		return
+	elseif player:GetAttribute("Sprinting") and hum.MoveDirection.Magnitude > 0.1 then
+		Parkour.slide()
+	else
 		set(char, "Crouching", true)
 		Sounds.play("Crouch", root)
 	end
