@@ -27,7 +27,7 @@ export type Collection = {
 	name: string,
 	have: number,
 	total: number,
-	items: { { name: string, got: boolean } },
+	items: { { name: string, got: boolean, tip: string? } },
 }
 export type Data = {
 	now: number,
@@ -96,10 +96,11 @@ function Ui.parse(raw: any): Data?
 	if type(raw.collections) == "table" then
 		for _, c in raw.collections do
 			if type(c) == "table" then
-				local items: { { name: string, got: boolean } } = {}
+				local items: { { name: string, got: boolean, tip: string? } } = {}
 				for _, it in if type(c.items) == "table" then c.items else {} do
 					if type(it) == "table" then
-						table.insert(items, { name = str(it.name, "?"), got = it.got == true })
+						local tip: string? = if type(it.tip) == "string" then it.tip else nil
+						table.insert(items, { name = str(it.name, "?"), got = it.got == true, tip = tip })
 					end
 				end
 				table.insert(collections, {

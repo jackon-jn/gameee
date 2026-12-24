@@ -1,12 +1,15 @@
 --!strict
--- Runs the anvil forging minigame (strike or stop): prompts, server-timed strikes, banking, shatters, the altar offerings.
+-- Runs the anvil forging minigame (strike or stop): prompts, server-timed strikes, banking, shatters, the altar offerings,
+-- and tool upgrades (docs/MVP-SPEC.md "Gathering", "Rules: forging a tool").
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Forge = require(ReplicatedStorage.Shared.Forge)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Gathering = require(script.Parent.Gathering)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
 local PlayerData = require(script.Parent.PlayerData)
@@ -24,6 +27,9 @@ type Session = {
 	keeps: boolean, -- false: over the hourly cap, the blade is shown but not kept
 	blade: Forge.Blade,
 	lastActive: number, -- clock time of Begin, then of each landed strike
+	tool: string?, -- set on a tool job: no blade comes of it
+	held: Instance?, -- the Tool being raised; it must stay in the hand
+	tier: GatheringConfig.Tier?, -- what the job makes
 }
 
 type FinestEntry = Forge.Entry & { base: string, forger: string }
@@ -142,7 +148,7 @@ local function bank(player: Player, session: Session)
 	if sessions[player] ~= session then
 		return
 	end
-	if session.blade.landed == 0 then
+	if session.blade.landed == 0 or session.tool then -- a tool job stopped early takes nothing
 		endSession(player, session)
 		if player.Parent == Players then
 			Net.fire("Forge.Cancel", player, session.anvil)
@@ -203,7 +209,9 @@ local function shatter(player: Player, session: Session)
 	if sessions[player] ~= session then
 		return
 	end
-	if session.keeps then
+	if session.tool then
+		Gathering.shatter(player, session.tool)
+	elseif session.keeps then
 		pity[player] = (pity[player] or 0) + 1
 	end
 	local rarity = Forge.rarityFor(session.blade.value)
@@ -224,6 +232,54 @@ local function valid(player: Player, session: Session): boolean
 		and session.anvil:IsDescendantOf(workspace)
 		and nearPart(player, session.anvil)
 		and os.clock() - session.lastActive <= Forge.IDLE_SECONDS
+		-- materials are asked for on every check, so putting them down cannot make a shatter free
+		and (
+			session.tool == nil
+			or (
+				session.held ~= nil
+				and session.held.Parent == session.character
+				and Gathering.canRaise(player, session.tool)
+			)
+		)
+end
+
+local function open(player: Player, session: Session, tempered: boolean, resetIn: number)
+	sessions[player] = session
+	busy[session.anvil] = player
+	session.anvil:SetAttribute("Forger", player.DisplayName)
+	prompts[session.anvil].Enabled = false
+	Net.fire("Forge.Begin", player, session.anvil, {
+		base = session.base,
+		tempered = tempered,
+		keeps = session.keeps,
+		resetIn = resetIn,
+		tool = session.tool,
+	})
+end
+
+-- The pickaxe or axe in the player's hand, if any.
+local function heldTool(player: Player): Tool?
+	local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+	return if tool and table.find(GatheringConfig.TOOLS, tool.Name) then tool else nil
+end
+
+-- A tool job: a plain blade whose value raises the tool's tier. No keep, pity, charge or mutation touches it.
+local function beginTool(player: Player, anvil: BasePart, held: Tool)
+	local tier = Gathering.nextTier(player, held.Name)
+	if not tier or not Gathering.canRaise(player, held.Name) then
+		return
+	end
+	open(player, {
+		anvil = anvil,
+		character = player.Character,
+		base = `{tier.name} {held.Name}`,
+		keeps = true,
+		blade = Forge.newBlade(false, false, false),
+		lastActive = os.clock(),
+		tool = held.Name,
+		held = held,
+		tier = tier,
+	}, false, 0)
 end
 
 local function begin(player: Player, anvil: BasePart)
@@ -231,6 +287,11 @@ local function begin(player: Player, anvil: BasePart)
 		return
 	end
 	if not PlayerData.get(player) then -- the save is not loaded: a banked blade would be lost
+		return
+	end
+	local held = heldTool(player)
+	if held then
+		beginTool(player, anvil, held)
 		return
 	end
 	-- shortcut: the cap is per server (in memory), a server hop resets it; save the keep times if macros hop servers.
@@ -246,7 +307,7 @@ local function begin(player: Player, anvil: BasePart)
 	if tempered then
 		pity[player] = 0
 	end
-	local session: Session = {
+	open(player, {
 		anvil = anvil,
 		character = player.Character,
 		base = base,
@@ -257,12 +318,7 @@ local function begin(player: Player, anvil: BasePart)
 			keeps and chargesOf(player, "LongHeat") > 0
 		),
 		lastActive = os.clock(),
-	}
-	sessions[player] = session
-	busy[anvil] = player
-	anvil:SetAttribute("Forger", player.DisplayName)
-	prompts[anvil].Enabled = false
-	Net.fire("Forge.Begin", player, anvil, { base = base, tempered = tempered, keeps = keeps, resetIn = resetIn })
+	}, tempered, resetIn)
 end
 
 local function setupAnvil(instance: Instance)
@@ -340,7 +396,8 @@ local function onStrike(player: Player)
 	end
 	local blade = session.blade
 	local at = os.clock()
-	local outcome = Forge.strike(blade, at, roll, session.keeps and chargesOf(player, "Ward") > 0)
+	local ward = session.tool == nil and session.keeps and chargesOf(player, "Ward") > 0
+	local outcome = Forge.strike(blade, at, roll, ward)
 	if outcome == "Ignored" then
 		return
 	end
@@ -361,7 +418,23 @@ local function onStrike(player: Player)
 		riskAfter = Forge.risk(blade, blade.hotUntil), -- the chance once White-hot ends
 		warded = outcome == "Warded",
 	})
-	if blade.value >= Forge.MAX_VALUE then
+	local tool, tier = session.tool, session.tier
+	if tool and tier then
+		if blade.value >= tier.value then
+			local level = Gathering.raise(player, tool)
+			if not level then
+				bank(player, session) -- cancels: the materials are gone
+				return
+			end
+			endSession(player, session)
+			Net.fireAll("Forge.Tooled", session.anvil, {
+				name = player.DisplayName,
+				userId = player.UserId,
+				tool = tool,
+				tier = level,
+			})
+		end
+	elseif blade.value >= Forge.MAX_VALUE then
 		bank(player, session)
 	end
 end
@@ -404,7 +477,9 @@ end
 local ForgeSystem = {}
 
 function ForgeSystem.start()
-	for _, name in { "Forge.Begin", "Forge.Hit", "Forge.Shatter", "Forge.Result", "Forge.Cancel", "Forge.Offered" } do
+	for _, name in
+		{ "Forge.Begin", "Forge.Hit", "Forge.Shatter", "Forge.Result", "Forge.Cancel", "Forge.Offered", "Forge.Tooled" }
+	do
 		Net.declare(name)
 	end
 	local noArgs = function(_player: Player, ...: any)

@@ -18,7 +18,8 @@ local sin, cos = math.sin, math.cos
 
 type Turns = { [string]: CFrame } -- joint name to its turn
 type Motion = { at: (t: number) -> Turns, length: number? } -- a motion with a length plays once
-type Active = { name: string, motion: Motion, t: number, rate: number, weight: number, ending: boolean }
+type Active =
+	{ name: string, motion: Motion, t: number, rate: number, weight: number, ending: boolean, halted: number? }
 type Rig = { joints: { [string]: Motor6D }, root: BasePart, active: { Active }, tracks: { [string]: AnimationTrack } }
 
 -- A limb swung `forward` and spread `out` from hanging straight down, in radians.
@@ -207,7 +208,11 @@ local function step(dt: number)
 		for i = #rig.active, 1, -1 do
 			local active = rig.active[i]
 			local length = active.motion.length
-			active.t += dt * active.rate
+			local halted = active.halted or 0
+			active.halted = halted - dt
+			if halted <= 0 then
+				active.t += dt * active.rate
+			end
 			if length and active.t >= length then
 				active.ending = true
 			end
@@ -289,6 +294,25 @@ function R6Pose.play(model: Model, name: string, rate: number?)
 		end
 	end
 	table.insert(rig.active, { name = name, motion = motion, t = 0, rate = rate or 1, weight = 0, ending = false })
+end
+
+-- Holds a running motion where it is for a moment: the jar of a blow that bit.
+function R6Pose.halt(model: Model, name: string, seconds: number)
+	local rig = rigs[model]
+	if not rig then
+		return
+	end
+	local track = rig.tracks[name]
+	if track and track.IsPlaying and track.Speed > 0 then
+		local speed = track.Speed
+		track:AdjustSpeed(0)
+		task.delay(seconds, track.AdjustSpeed, track, speed)
+	end
+	for _, active in rig.active do
+		if active.name == name then
+			active.halted = seconds
+		end
+	end
 end
 
 -- Eases a motion out. Safe to call when it is not running.

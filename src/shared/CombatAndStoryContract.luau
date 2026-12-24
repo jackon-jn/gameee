@@ -44,7 +44,7 @@ Contract.REMOTES = {
 	{ name = "Fishing.Shake", direction = "toServer", payload = {} }, -- brings the floating line's bite sooner
 	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
-	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
+	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn,tool?}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
 	{ name = "Forge.Hit", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {value,rarity,heat,hotFor,risk,riskAfter,warded}
 	{ name = "Forge.Offer", direction = "toServer", payload = { "string" } }, -- boost id
@@ -53,9 +53,13 @@ Contract.REMOTES = {
 	{ name = "Forge.Shatter", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,rarity,base}
 	{ name = "Forge.Stop", direction = "toServer", payload = {} },
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
+	{ name = "Forge.Tooled", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,userId,tool,tier}
+	{ name = "Gathering.Got", direction = "toClient", payload = { "string", "number", "string" } }, -- item id, amount, "" | "new" | "full" | "rest" (then the amount is the minutes to wait)
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the tome menu is over
 	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
+	{ name = "Herbs.Examine", direction = "toServer", payload = { "string" } }, -- item id of an unidentified herb
+	{ name = "Herbs.Known", direction = "toClient", payload = { "string", "string" } }, -- species id, "lantern" | "taste"
 	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
 	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
@@ -91,8 +95,7 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
-	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
-	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string" } }, -- node, point, "hit" | "critical" | "hard"
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
 	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
@@ -157,6 +160,12 @@ Contract.SAVE = {
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{
+		key = "Gathering",
+		owner = "Gathering",
+		fields = { Pickaxe = "number", Axe = "number", Found = "{ [itemId]: true }" },
+	},
+	{ key = "Herbs", owner = "Herbs", fields = { Known = "{ [speciesId]: true }" } },
 	{
 		key = "Fishing",
 		owner = "Fishing",

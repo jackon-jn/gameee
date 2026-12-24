@@ -1,13 +1,18 @@
 --!strict
 -- Forge client: the strike panel and altar panel, spark and shatter effects for everyone, and the floating result.
+-- Also the anvil's side of tool upgrades (docs/MVP-SPEC.md "Gathering", "Rules: forging a tool").
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ForgeRules = require(ReplicatedStorage.Shared.Forge)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
+local Items = require(ReplicatedStorage.Shared.Items)
+local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
@@ -37,6 +42,9 @@ local RING_POINTS = 6 -- mutation ring emitters around the floating display
 local displayTemplate: Instance? = nil
 local displays: { [BasePart]: Model } = {}
 local hotUntil: { [BasePart]: number } = {}
+local cooling: { [BasePart]: boolean } = {}
+local held: { [string]: number }? = nil -- the last Inventory.Sync; nil until one arrives
+local toolJob: string? = nil -- the open strike panel's title when it raises a tool
 
 local function localPlayerUserId(): number
 	return Players.LocalPlayer.UserId
@@ -125,22 +133,84 @@ local function wardFlash(anvil: BasePart)
 	Debris:AddItem(tag, 1)
 end
 
+-- What the anvil would do with the tool in the local player's hand: nil without one, else the prompt's line and
+-- whether it can start.
+local function upgrade(): (string?, boolean)
+	local player = Players.LocalPlayer
+	local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+	if not tool or not table.find(GatheringConfig.TOOLS, tool.Name) then
+		return nil, false
+	end
+	local level = GatheringConfig.tierOf(player:GetAttribute(tool.Name .. "Tier"))
+	local tier = GatheringConfig.TIERS[level + 1]
+	if not tier then
+		return `{GatheringConfig.TIERS[level].name} {tool.Name}: the best there is`, false
+	end
+	local ids: { string } = {}
+	for id in tier.cost do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	local all: { string } = {}
+	local missing: { string } = {}
+	local function add(text: string, have: number?, need: number)
+		table.insert(all, text)
+		if have and have < need then
+			table.insert(missing, `{text} ({have})`)
+		end
+	end
+	for _, id in ids do
+		local need = tier.cost[id]
+		add(`{need} {Items[id].name}`, if held then held[id] or 0 else nil, need)
+	end
+	local gold = player:GetAttribute("Gold")
+	add(`{tier.gold} gold`, if type(gold) == "number" then gold else nil, tier.gold)
+	local name = `{tier.name} {tool.Name}`
+	if #missing > 0 then
+		return `{name} needs {table.concat(missing, ", ")}`, false
+	end
+	return `{name}: {table.concat(all, ", ")}`, true
+end
+
+local function paintPrompt(anvil: Instance)
+	local prompt = anvil:FindFirstChildOfClass("ProximityPrompt")
+	if not prompt then
+		return
+	end
+	local text = upgrade()
+	prompt.ActionText = if cooling[anvil :: BasePart] then "Cooling..." elseif text then "Upgrade" else "Forge"
+	prompt.ObjectText = text or "Anvil"
+end
+
+local function paintPrompts()
+	for _, anvil in CollectionService:GetTagged("ForgeAnvil") do
+		paintPrompt(anvil)
+	end
+end
+
 -- Local only: the anvil's prompt reads "Cooling..." until the server cooldown is over.
 local function coolPrompt(anvil: BasePart)
 	local prompt = anvil:FindFirstChildOfClass("ProximityPrompt")
 	if not prompt then
 		return
 	end
-	local actionText = if prompt.ActionText == "Cooling..." then "Forge" else prompt.ActionText
-	prompt.ActionText = "Cooling..."
+	cooling[anvil] = true
+	paintPrompt(anvil)
 	prompt.Enabled = false
 	task.delay(ForgeRules.COOLDOWN, function()
+		cooling[anvil] = nil
 		if prompt.Parent then
-			prompt.ActionText = actionText
+			paintPrompt(anvil)
 			local forger = anvil:GetAttribute("Forger")
 			prompt.Enabled = not (type(forger) == "string" and forger ~= "")
 		end
 	end)
+end
+
+local function watchCharacter(character: Model)
+	character.ChildAdded:Connect(paintPrompts)
+	character.ChildRemoved:Connect(paintPrompts)
+	paintPrompts()
 end
 
 -- Every strike, for everyone in range: sparks, a clink, the White-hot glow and the Ward flash.
@@ -171,11 +241,12 @@ function Forge.Shatter(anvil: BasePart, shatter: { name: string, rarity: string,
 		StrikePanel.close()
 		coolPrompt(anvil)
 		local rarity = ForgeRules.rarity(shatter.rarity)
-		Banners.toast(
-			`Shattered — {shatter.rarity} {shatter.base} lost`,
-			nil,
-			if rarity then rarity.color else Theme.EMBER
-		)
+		local color = if rarity then rarity.color else Theme.EMBER
+		if toolJob then -- the tool survives; part of the materials do not
+			Banners.toast(`{toolJob} shattered`, "Some of the materials are lost.", color)
+		else
+			Banners.toast(`Shattered — {shatter.rarity} {shatter.base} lost`, nil, color)
+		end
 	end
 	if inRange(anvil) then
 		local rarity = ForgeRules.rarity(shatter.rarity)
@@ -461,6 +532,29 @@ function Forge.Result(anvil: BasePart, result: Result)
 	end
 end
 
+-- A tool was raised a tier: sparks and the reveal sound for everyone near, the news for its owner.
+function Forge.Tooled(anvil: BasePart, userId: number, tool: string, level: number)
+	clearGlow(anvil)
+	if inRange(anvil) then
+		burst(anvil, Theme.GOLD, 70, NumberRange.new(18, 38))
+		Sounds.play("Reveal", anvil)
+	end
+	if userId ~= localPlayerUserId() then
+		return
+	end
+	if StrikePanel.anvil() == anvil then
+		StrikePanel.close()
+	end
+	coolPrompt(anvil)
+	local opened: string? = nil
+	for _, kind in MiningConfig.KINDS do
+		if kind.tool == tool and kind.tier == level then
+			opened = if tool == "Pickaxe" then `{kind.name}s can be mined now` else `{kind.name} can be chopped now`
+		end
+	end
+	Banners.toast(`{GatheringConfig.TIERS[level].name} {tool} forged`, opened, Theme.GOLD, true)
+end
+
 -- The session ended without a result: close the panel and tell the player.
 function Forge.Cancel(anvil: BasePart)
 	clearGlow(anvil)
@@ -480,6 +574,12 @@ local function watchAnvil(anvil: Instance)
 	tag.Adornee = anvil
 	local label = Theme.label(tag, "", { size = 18, title = true, alignX = Enum.TextXAlignment.Center })
 	label.Size = UDim2.fromScale(1, 1)
+	anvil.ChildAdded:Connect(function(child) -- the server's prompt streams in on its own
+		if child:IsA("ProximityPrompt") then
+			paintPrompt(anvil)
+		end
+	end)
+	paintPrompt(anvil)
 	local function refresh()
 		local forger = anvil:GetAttribute("Forger")
 		local name = if type(forger) == "string" then forger else ""
@@ -521,9 +621,33 @@ function Forge.start()
 	end)
 
 	AltarPanel.start()
-	Players.LocalPlayer.CharacterAdded:Connect(function() -- respawn: nothing stays open
+	local player = Players.LocalPlayer
+	player.CharacterAdded:Connect(function(character) -- respawn: nothing stays open
 		StrikePanel.close()
 		AltarPanel.close()
+		watchCharacter(character)
+	end)
+	if player.Character then
+		watchCharacter(player.Character)
+	end
+	for _, attribute in { "PickaxeTier", "AxeTier", "Gold" } do
+		player:GetAttributeChangedSignal(attribute):Connect(paintPrompts)
+	end
+	Net.onClient("Inventory.Sync", function(items: any)
+		if type(items) == "table" then
+			held = items
+			paintPrompts()
+		end
+	end)
+	-- the server stays silent when a tool job cannot start, so say why here
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+		local anvil = prompt.Parent
+		if who == player and anvil and CollectionService:HasTag(anvil, "ForgeAnvil") then
+			local text, ready = upgrade()
+			if text and not ready then
+				Banners.toast(text, nil, Theme.MUTED)
+			end
+		end
 	end)
 
 	Net.onClient("Forge.Begin", function(anvil: any, info: any)
@@ -535,11 +659,18 @@ function Forge.start()
 			and type(info.tempered) == "boolean"
 			and type(info.keeps) == "boolean"
 			and type(info.resetIn) == "number"
+			and (info.tool == nil or type(info.tool) == "string")
 		then
-			StrikePanel.open(
-				anvil,
-				{ base = info.base, tempered = info.tempered, keeps = info.keeps, resetIn = info.resetIn }
-			)
+			toolJob = if info.tool then info.base else nil
+			local level = GatheringConfig.tierOf(player:GetAttribute(`{info.tool}Tier`))
+			local tier = if info.tool then GatheringConfig.TIERS[level + 1] else nil
+			StrikePanel.open(anvil, {
+				base = info.base,
+				tempered = info.tempered,
+				keeps = info.keeps,
+				resetIn = info.resetIn,
+				goal = if tier then tier.value else nil,
+			})
 		end
 	end)
 	Net.onClient("Forge.Hit", function(anvil: any, hit: any)
@@ -562,6 +693,19 @@ function Forge.start()
 	Net.onClient("Forge.Cancel", function(anvil: any)
 		if typeof(anvil) == "Instance" and anvil:IsA("BasePart") then
 			Forge.Cancel(anvil)
+		end
+	end)
+	Net.onClient("Forge.Tooled", function(anvil: any, info: any)
+		if
+			typeof(anvil) == "Instance"
+			and anvil:IsA("BasePart")
+			and type(info) == "table"
+			and type(info.userId) == "number"
+			and table.find(GatheringConfig.TOOLS, info.tool)
+			and type(info.tier) == "number"
+			and GatheringConfig.TIERS[info.tier]
+		then
+			Forge.Tooled(anvil, info.userId, info.tool, info.tier)
 		end
 	end)
 	Net.onClient("Forge.Result", function(anvil: any, result: any)

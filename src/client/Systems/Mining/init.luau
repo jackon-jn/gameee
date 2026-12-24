@@ -1,25 +1,32 @@
 --!strict
--- Mining, the client half (docs/MVP-SPEC.md "Mining"): holding the pickaxe keeps swinging, everyone's swings are posed,
--- blows throw chips and ring, damaged rocks shrink here only, and the nearest rock shows its health.
+-- Breaking nodes with a tool, the client half (docs/MVP-SPEC.md "Gathering"): holding the pickaxe or the axe keeps
+-- swinging at the node the character turns to, everyone's swings are posed, blows show and ring, damaged rocks shrink
+-- here only, and the nearest node shows its health.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Items = require(ReplicatedStorage.Shared.Items)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Feel = require(script.Parent.Parent.Feel)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
 local ToolPress = require(script.Parent.Parent.ToolPress)
-local Banners = require(script.Parent.Banners)
 local Bar = require(script.Bar)
 local Chips = require(script.Chips)
+local Fx = require(script.Fx)
+local Mark = require(script.Mark)
+local Trees = require(script.Trees)
 
 local BAR_STEP = 0.2
-local KEEP_HIT = 2 -- seconds the bar stays on the rock last hit
-local SOUND_RANGE = 80
+local KEEP_HIT = 2 -- seconds the bar stays on the node last hit
+local BLOW_RANGE = 80
+local SWINGING = MiningConfig.SWING_TIME + 0.5 -- seconds after our swing in which a blow in reach can be ours
+local FACING = 0.9 -- already turned enough
+local HALT = 0.06
 
 local player = Players.LocalPlayer
 
@@ -27,42 +34,105 @@ local rocks: { [Model]: RBXScriptConnection } = {}
 local holding = false
 local looping = false
 local nextAt = 0
-local hitRock: Model? = nil
+local swungAt = 0
+local hitNode: Model? = nil
 local hitAt = 0
 
-local function rootPosition(): Vector3?
+local function rootPart(): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root.Position else nil
+	return if root and root:IsA("BasePart") then root else nil
 end
 
-local function standing(rock: Model): boolean
-	local health = rock:GetAttribute("Health")
+local function toolName(): string?
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	return if tool and table.find(GatheringConfig.TOOLS, tool.Name) then tool.Name else nil
+end
+
+local function standing(node: Model): boolean
+	if Trees.all[node] then
+		return Trees.standing(node)
+	end
+	if not rocks[node] then
+		return false
+	end
+	local health = node:GetAttribute("Health")
 	return type(health) == "number" and health > 0
 end
 
-local function near(rock: Model, from: Vector3): number
-	return (rock:GetPivot().Position - from).Magnitude
-end
-
-local function refreshBar()
-	local from = rootPosition()
-	local best: Model? = nil
-	if from then
-		local recent = hitRock
-		if recent and rocks[recent] and os.clock() - hitAt < KEEP_HIT and standing(recent) then
-			best = recent
-		else
-			local distance = MiningConfig.BAR_RANGE
-			for rock in rocks do
-				local d = near(rock, from)
-				if d <= distance and standing(rock) then
-					best, distance = rock, d
-				end
+-- The nearest standing node of `tool` within `range`, measured to its surface when `surface` is set.
+local function nearest(tool: string, from: Vector3, range: number, surface: boolean): Model?
+	local best: Model?, distance = nil, range
+	if tool == "Axe" then
+		for tree, foot in Trees.all do
+			local offset = foot - from
+			-- cheap way past the thousands that are far off
+			if math.abs(offset.X) > range + 10 or math.abs(offset.Z) > range + 10 or math.abs(offset.Y) > range then
+				continue
+			end
+			local d = if surface
+				then (offset * Vector3.new(1, 0, 1)).Magnitude - Trees.radius(tree)
+				else offset.Magnitude
+			if d <= distance and Trees.standing(tree) then
+				best, distance = tree, d
+			end
+		end
+	else
+		for rock in rocks do
+			local body = rock.PrimaryPart
+			local d = (rock:GetPivot().Position - from).Magnitude
+			if surface and body then
+				local half = body.Size / 2
+				local point = body.CFrame:PointToObjectSpace(from):Max(-half):Min(half)
+				d = (body.CFrame:PointToWorldSpace(point) - from).Magnitude
+			end
+			if d <= distance and standing(rock) then
+				best, distance = rock, d
 			end
 		end
 	end
-	Bar.show(best)
+	return best
+end
+
+local function refreshBar()
+	local root = rootPart()
+	if not root then
+		Bar.show(nil)
+		return
+	end
+	local from = root.Position
+	local recent = hitNode
+	if recent and os.clock() - hitAt < KEEP_HIT and standing(recent) then
+		Bar.show(recent, from)
+	else
+		Bar.show(nearest(toolName() or "Pickaxe", from, MiningConfig.BAR_RANGE, false), from)
+	end
+end
+
+-- Turns our own character to the node about to be struck, by yaw only.
+local function face(tool: string, humanoid: Humanoid)
+	local root = rootPart()
+	local character = humanoid.Parent
+	if
+		not root
+		or not character
+		or humanoid.SeatPart
+		or humanoid:GetState() == Enum.HumanoidStateType.Swimming
+		or character:GetAttribute("Ragdolled") ~= nil
+		or player:GetAttribute("Riding") == true
+		or player:GetAttribute("Surfing") ~= nil
+	then
+		return
+	end
+	local node = nearest(tool, root.Position, MiningConfig.SERVER_RANGE, true)
+	if not node then
+		return
+	end
+	local toward = (node:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
+	if toward.Magnitude > 0.1 and root.CFrame.LookVector:Dot(toward.Unit) < FACING then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + toward)
+	end
 end
 
 -- This client's copy only: the server never resizes a rock. The pivot is on the ground, so the base stays put.
@@ -89,27 +159,55 @@ local function removeRock(rock: Instance)
 	end
 end
 
-local function struck(rock: unknown, point: Vector3, critical: boolean)
-	local from = rootPosition()
-	if typeof(rock) ~= "Instance" or not rock:IsA("Model") or not from then
+local function struck(node: unknown, point: unknown, result: unknown)
+	if typeof(node) ~= "Instance" or not node:IsA("Model") or typeof(point) ~= "Vector3" then
 		return -- not streamed in here
 	end
-	local kind = MiningConfig.KINDS[rock:GetAttribute("Kind") :: string]
-	if not kind or (point - from).Magnitude > SOUND_RANGE then
+	local kind = MiningConfig.KINDS[node:GetAttribute("Kind") :: string]
+	if not kind then
 		return
 	end
-	Chips.burst(point, kind.color, if critical then 12 else 6)
-	Sounds.play(if critical then "Anvil" else "AnvilMiss", point, nil, SOUND_RANGE)
-	-- Struck does not name the miner: a blow within reach counts as ours for the bar and the shake
-	if (point - from).Magnitude <= MiningConfig.SERVER_RANGE then
-		hitRock, hitAt = rock, os.clock()
-		if critical then
-			Bar.critical()
-			if not GuiService.ReducedMotionEnabled then
-				Feel.shake(0.3, nil, nil, 0.3)
-			end
+	local wooden = kind.tool == "Axe"
+	if wooden then
+		Trees.struck(node, point)
+	end
+	local root = rootPart()
+	if not root or (point - root.Position).Magnitude > BLOW_RANGE then
+		return
+	end
+	local hard, critical = result == "hard", result == "critical"
+	local material = if wooden then Enum.Material.Wood else Enum.Material.Slate
+	Chips.burst(point, kind.color, material, if hard then 2 elseif critical then 12 else 6)
+	if hard then
+		Sounds.play("AnvilMiss", point, if wooden then 0.4 else nil, BLOW_RANGE)
+	else
+		if wooden then
+			Sounds.play("BoneBreak", point, if critical then 1 else 0.6, BLOW_RANGE)
+		else
+			Sounds.play(if critical then "Anvil" else "AnvilMiss", point, nil, BLOW_RANGE)
 		end
-		refreshBar()
+		Fx.dust(point, kind.color, if critical then 12 else 6)
+		if standing(node) then
+			Fx.flash(node, if critical then Theme.EMBER else Color3.new(1, 1, 1))
+		end
+		if critical then
+			Fx.critical(point)
+		end
+	end
+	-- Struck does not name the striker: a blow within reach while we swing that kind of tool counts as ours
+	if
+		toolName() ~= kind.tool
+		or os.clock() - swungAt > SWINGING
+		or (point - root.Position).Magnitude > MiningConfig.SERVER_RANGE
+	then
+		return
+	end
+	hitNode, hitAt = node, os.clock()
+	Mark.watch(node)
+	Bar.show(node, root.Position)
+	if critical and not GuiService.ReducedMotionEnabled then
+		Feel.shake(0.3, nil, nil, 0.3)
+		R6Pose.halt(player.Character :: Model, "MineSwing", HALT)
 	end
 end
 
@@ -120,7 +218,9 @@ local function swing(tool: Tool)
 		holding = false
 		return
 	end
-	nextAt = os.clock() + MiningConfig.SWING_TIME
+	swungAt = os.clock()
+	nextAt = swungAt + MiningConfig.SWING_TIME
+	face(tool.Name, humanoid)
 	R6Pose.play(character, "MineSwing")
 	Net.fireServer("Mining.Swing")
 end
@@ -136,7 +236,9 @@ local function press(tool: Tool)
 		if rest > 0 then
 			task.wait(rest)
 		else
-			swing(tool)
+			-- the tool may have changed under a held button
+			local held = player.Character and player.Character:FindFirstChildOfClass("Tool")
+			swing(held or tool)
 		end
 	end
 	looping = false
@@ -149,7 +251,7 @@ end
 local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function bind(child: Instance)
-	if child:IsA("Tool") and child.Name == MiningConfig.TOOL_NAME and not bound[child] then
+	if child:IsA("Tool") and table.find(GatheringConfig.TOOLS, child.Name) and not bound[child] then
 		bound[child] = true
 		ToolPress.bind(child, press, release)
 		child.Unequipped:Connect(release)
@@ -196,6 +298,8 @@ function Mining.start()
 	for _, rock in CollectionService:GetTagged(MiningConfig.TAG) do
 		addRock(rock)
 	end
+	Trees.start()
+	Mark.start()
 
 	Players.PlayerAdded:Connect(onOther)
 	for _, other in Players:GetPlayers() do
@@ -217,17 +321,6 @@ function Mining.start()
 	end
 
 	Net.onClient("Mining.Struck", struck)
-	Net.onClient("Mining.Got", function(itemId: string, n: number)
-		local item = Items[itemId]
-		if not item then
-			return
-		end
-		if n > 0 then
-			Banners.toast(`+{n} {item.name}`)
-		else
-			Banners.toast("Your bag is full", `No room for {item.name}`)
-		end
-	end)
 
 	task.spawn(function()
 		while true do

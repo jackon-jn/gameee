@@ -4,7 +4,7 @@
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
 -- (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
--- in LimbSlots) and LimbGear.Repair: tools equip as from the hotbar, potions, food and slots go through Hotbar.
+-- in LimbSlots), LimbGear.Repair and Herbs.Examine: tools equip as from the hotbar, potions, food and slots go through Hotbar.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
 local Forge = require(ReplicatedStorage.Shared.Forge)
+local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -297,6 +298,9 @@ local function effectText(id: string): string?
 	if not effect then
 		return nil
 	end
+	if effect.taste then
+		return "Nobody knows until someone tries"
+	end
 	local parts = {}
 	if effect.heal then
 		table.insert(
@@ -425,9 +429,13 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardUse.Text = does or ""
 	view.cardSlot.Text = if price
 		then `Repair {price}g`
+		elseif HerbData.speciesOf(entry.id) then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
 	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
+	if isTouch() then
+		view.cardActions.Size = UDim2.new(1, 0, 0, 44)
+	end
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
 	paintStats()
@@ -846,6 +854,15 @@ local function wire()
 		local slot = if shown then LimbSlots.slotOf(shown.id) else nil
 		if slot then
 			Net.fireServer("LimbGear.Repair", slot)
+			return
+		end
+		if shown and HerbData.speciesOf(shown.id) then
+			if player:GetAttribute("IsLightOn") == true then
+				Net.fireServer("Herbs.Examine", shown.id)
+			else
+				view.cardHint.Text = "Light your lantern to examine it"
+				view.cardHint.Visible = true
+			end
 			return
 		end
 		local quick = shown and quickOf(shown)

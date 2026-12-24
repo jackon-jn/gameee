@@ -1262,7 +1262,7 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 |---|---|---|---|
 | `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself: the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
 | `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard") | |
-| `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest") | |
+| `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
 | `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) |
 | `Herbs.Known` | toClient | species id, how ("lantern" or "taste") | |
 | `Forge.Tooled` | toAll | anvil, `{ name, userId, tool, tier }` | |
