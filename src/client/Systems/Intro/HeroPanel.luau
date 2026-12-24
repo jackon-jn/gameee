@@ -32,6 +32,7 @@ local SLIDE = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Ou
 local SHIFT = 24 -- px a page moves while it changes
 local TARGET = 44 -- px; the smallest thumb target
 local HINT_SECONDS = 8 -- the control hint fades by itself after this
+local STEP_DELAY = 0.35 -- s before Back and Next answer again: a double tap moves one step
 local CONFIRM_DELAY = 0.7 -- s before Begin Journey answers: a double click on Next must not start the game
 
 return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
@@ -245,7 +246,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		end)
 	end
 	back.Activated:Connect(function()
-		if tab.busy() then
+		if tab.busy() or os.clock() - wentAt < STEP_DELAY then
 			return
 		end
 		if shown == 1 then
@@ -257,7 +258,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 
 	local began = false
 	nextButton.Activated:Connect(function()
-		if tab.busy() then
+		if tab.busy() or os.clock() - wentAt < STEP_DELAY then
 			return
 		elseif shown < #STEPS then
 			go(shown + 1)

@@ -127,7 +127,7 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   book and always stays inside the screen. A click opens the cover (`PageTurn`).
 - **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true; the green
   and gold primary button, else New Journey is), New Journey, Settings, Credits / Help; right the Central Meadows plate,
-  which draws itself in. A pointed-at entry grows a little and gets a diamond on each side. `Plate.IMAGE` is the one
+  which draws itself in. A pointed-at entry grows a little and gets a diamond on each side. `TomeArt.PLATE` is the one
   place to swap the art.
 - **Character stage** (`HeroStage`, `HeroPanel` and its steps): New Journey rushes the camera through the plate to a
   moonlit ruin over the mist, where the player's R6 character stands on a rune circle. Full screen, no viewport box. A
@@ -140,7 +140,8 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   3. **Bloodline & Aura**: the roll (below). Framing: full body from a little lower.
   4. **Finalize**: first and last name from lists, with a dice button (a new player starts with
      a random one); bloodline, passive and bonuses; Begin Journey, which ignores presses for 0.7 s after the step opens.
-  Back on step 1 returns to the book.
+  Back on step 1 returns to the book. Back and Next ignore presses for 0.35 s after a step opens, so a double tap moves
+  one step.
 - **Way in**: Continue pulls the player into the book: a ring spreads from the button, the left page goes blank, scraps
   stream to the plate and the book rushes up until the plate fills the screen, then a flash and a dark fade. Begin
   Journey does it on the stage: the panel slides away, the aura flares, the camera pushes in, a flash. Then the camera

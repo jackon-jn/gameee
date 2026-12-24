@@ -63,7 +63,7 @@ return function(
 	strip.BackgroundColor3 = TomeArt.TILE
 	strip.BorderSizePixel = 0
 	strip.ClipsDescendants = true
-	strip.Size = UDim2.new(1, 0, 0, height(36, 72))
+	strip.Size = UDim2.new(1, 0, 0, height(44, 72))
 	strip.LayoutOrder = 1
 	strip:SetAttribute("Paper", true)
 	Theme.corner(strip)
@@ -338,16 +338,17 @@ return function(
 			Page.setPrimary(lock, true)
 			return
 		end
+		local canPay = free or gold() >= Bloodlines.REROLL_COST
 		note.TextColor3 = if message then Theme.WAX else Theme.INK_TEXT
 		note.Text = message
 			or (
 				if locked
 					then "Locked. Unlock it to roll again."
+					elseif not canPay then `No reroll now: it costs {Bloodlines.REROLL_COST} gold, you have {gold()}.`
 					else `Rerolls left: {spins()} · then {Bloodlines.REROLL_COST} gold each (you have {gold()})`
 			)
 		roll.Text = if free or not entry then "Roll Bloodline" else `Roll · {Bloodlines.REROLL_COST} gold`
 		lock.Text = if locked then "Unlock" else "Lock"
-		local canPay = free or gold() >= Bloodlines.REROLL_COST
 		Page.setLive(roll, loaded and not rolling and not locked and canPay)
 		Page.setLive(lock, entry ~= nil and not rolling)
 		strip.Selectable = rolling
