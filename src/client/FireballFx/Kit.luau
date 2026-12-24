@@ -61,47 +61,49 @@ local SOUNDS: { [string]: { Variant } } = {
 		{ 134671877618939, 0.3, 0.94, 1.06, 0.558, 0 },
 		{ 135315310485417, 0.3, 0.94, 1.06, 0.653, 0 },
 	},
-	-- the soul sword (WeaponFx, Combat/Voice): real recordings by Pro Sound Effects from the licensed library, in layers.
-	-- Volume = wanted loudness / measured peak of that recording, so all versions of a role are equally loud.
-	soul_swing = { -- the edge of the blade
-		{ 9126013382, 0.55, 0.8, 0.88, 0.48, 0.03 },
-		{ 9126013811, 0.8, 0.86, 0.94, 0.66, 0.1 },
-		{ 9126013644, 0.6, 0.78, 0.86, 0.46, 0.05 },
-		{ 9119750131, 1.25, 0.8, 0.88, 0.49, 0.01 },
+	-- the soul sword (WeaponFx, Combat/Voice): anime swings and energy, not steel. Public Roblox sounds, chosen by
+	-- measurement (docs/anims/soulsword.md); volume evens out how loud each recording is.
+	soul_swing = { -- a short dark slash, loudest 0.1 s in
+		{ 133436290358534, 0.27, 0.94, 1, 0.8, 0.08 },
+		{ 138014509774522, 0.27, 0.94, 1, 0.8, 0.05 },
+		{ 138556725992332, 0.27, 0.94, 1, 0.8, 0.03 },
 	},
-	soul_swing_heavy = { -- the air a heavy cut moves
-		{ 9126229280, 0.45, 0.78, 0.84, 1.45, 0.13 },
-		{ 9120716440, 0.65, 0.74, 0.8, 1.89, 0.21 },
-		{ 9120716870, 0.7, 0.8, 0.86, 1.19, 0.33 },
+	soul_swing_heavy = { -- power that swells for 0.28 s and is let go
+		{ 78598828697350, 0.2, 0.95, 1, 0.55, 0.15 },
+		{ 121823203989463, 0.25, 0.95, 1, 0.55, 0.15 },
+		{ 81594066943119, 0.25, 0.95, 1, 0.52, 0.2 },
 	},
-	soul_hit = { -- the blade goes in: hard and short
-		{ 9119746598, 0.42, 0.76, 0.84, 1.1, 0.07 },
-		{ 9119746592, 0.36, 0.8, 0.88, 1.19, 0.08 },
-		{ 9119746759, 0.42, 0.72, 0.8, 1.21, 0 },
+	soul_wail = { -- the souls in the blade, a whisper behind a cut
+		{ 85693109073392, 0.5, 0.94, 1, 1.2, 0.5 },
+		{ 131328133975275, 0.55, 0.94, 1, 1.2, 0.45 },
+		{ 136511326176842, 0.57, 0.94, 1, 1.2, 0.4 },
 	},
-	soul_body = { -- what it goes into
-		{ 9113568338, 0.4, 0.85, 0.95, 0.69, 0 },
-		{ 9113568795, 0.48, 0.85, 0.95, 0.6, 0 },
-		{ 9113568908, 0.48, 0.72, 0.8, 0.54, 0 },
+	soul_hit = { -- the blade goes in: a burst of old energy
+		{ 645750958, 0.32, 0.94, 1.02, 0.6, 0.08 },
+		{ 645747150, 0.29, 0.94, 1.02, 0.56, 0.12 },
+		{ 92188315735827, 0.42, 0.9, 0.97, 0.75, 0.03 },
+	},
+	soul_body = { -- the low punch of every hit
+		{ 122807854096852, 0.21, 0.94, 1.02, 0.55, 0.05 },
+		{ 130317448284348, 0.23, 0.94, 1.02, 0.8, 0.36 },
 	},
 	soul_thump = { -- the weight under a heavy blow
-		{ 9113225985, 0.72, 0.8, 0.88, 1.21, 0.08 },
-		{ 9113225979, 0.76, 0.8, 0.88, 1.04, 0.05 },
-		{ 9113225986, 0.73, 0.8, 0.88, 0.86, 0.09 },
+		{ 304448425, 0.18, 0.86, 0.92, 1.1, 0.14 },
+		{ 506251159, 0.19, 0.86, 0.92, 0.4, 0.3 },
 	},
-	soul_boom = { { 9125401226, 1, 0.95, 1.05, 2.95, 0 }, { 9125403433, 1, 0.95, 1.05, 2.96, 0 } },
+	soul_boom = { { 304448425, 0.21, 0.7, 0.76, 1.4, 0.12 } },
+	soul_slam = { { 135248511195539, 0.36, 0.94, 1, 1.25, 0.12 } }, -- a soul driven back into its body
 	soul_breath = { -- a soul torn out
-		{ 9125990895, 0.7, 0.82, 0.92, 2.05, 0.52 },
-		{ 9125989848, 0.65, 0.82, 0.92, 2.37, 0.66 },
-		{ 9125989548, 0.85, 0.72, 0.82, 2.13, 0.66 },
+		{ 114989963690677, 0.19, 0.92, 1, 1.3, 0.25 },
+		{ 106851677311535, 0.38, 0.92, 1, 1.25, 0.12 },
 	},
-	soul_rip = { -- pulled back in: loudest 1.6 s into the recording
-		{ 9120735678, 0.36, 1, 1, 2.42, 1.1 },
+	soul_rip = { -- the pull that grows until the slam, 1.2 s in
+		{ 75004553935201, 0.3, 1, 1, 2.3, 0.3 },
 	},
-	soul_summon = { { 9125991243, 0.5, 0.72, 0.78, 1.93, 0.2 }, { 9125989848, 0.65, 0.76, 0.82, 2.37, 0.2 } },
-	soul_block = { -- steel on steel, without a ring
-		{ 9119072660, 0.4, 0.62, 0.7, 0.74, 0 },
-		{ 9113225188, 0.36, 0.6, 0.66, 0.6, 0.07 },
+	soul_summon = { { 84776922377730, 0.45, 0.96, 1, 1.6, 0.05 } },
+	soul_block = {
+		{ 92188315735827, 0.5, 0.8, 0.86, 0.75, 0.03 },
+		{ 645750958, 0.35, 0.78, 0.84, 0.6, 0.08 },
 	},
 	blade_drag = { { 9116606052, 0.12, 0.8, 0.95, 0.45, 1 }, { 9116606052, 0.12, 0.8, 0.95, 0.45, 4 } },
 	blade_heavy = { { 6241709963, 0.35, 0.9, 1.0, 0.589, 0 } },
@@ -328,6 +330,8 @@ export type Spec = {
 	orient: Enum.ParticleOrientation?,
 	flipbook: boolean?, -- false = a looping flipbook; default plays once over the life
 	zOffset: number?,
+	grid: Enum.ParticleFlipbookLayout?, -- for a flipbook that is not in GRID
+	locked: boolean?, -- the particles move with what they come from
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -352,7 +356,8 @@ local function colors(spec: Spec, color: Color3): ColorSequence
 	return if #points == 1 then ColorSequence.new(points[1].Value) else ColorSequence.new(points)
 end
 
-local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEmitter
+-- An emitter that is off and has no parent: for one that is worn (the caller sets `Rate`, `Enabled` and `Parent`).
+function Kit.emitter(spec: Spec, color: Color3, scale: number): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Enabled = false
 	emitter.Texture = spec.texture
@@ -375,7 +380,8 @@ local function makeEmitter(spec: Spec, color: Color3, scale: number): ParticleEm
 	emitter.Brightness = spec.brightness or 1.5
 	emitter.ZOffset = spec.zOffset or 0
 	emitter.Orientation = spec.orient or Enum.ParticleOrientation.FacingCamera
-	local grid = GRID[spec.texture]
+	emitter.LockedToPart = spec.locked == true
+	local grid = spec.grid or GRID[spec.texture]
 	if grid then
 		-- a flipbook sheet: once over each particle's life, or looping at 24 fps from a random frame
 		emitter.FlipbookLayout = grid
@@ -397,7 +403,7 @@ local streams: { Unit } = {}
 
 local function newUnit(spec: Spec, frame: CFrame, color: Color3, scale: number): Unit
 	local attachment = Instance.new("Attachment")
-	local emitter = makeEmitter(spec, color, scale)
+	local emitter = Kit.emitter(spec, color, scale)
 	emitter.Parent = attachment
 	attachment.Parent = getHost()
 	attachment.WorldCFrame = frame

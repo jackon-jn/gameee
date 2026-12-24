@@ -43,7 +43,7 @@ WeaponStyles.DATA = {
 		"Soul Sword",
 		"Sword",
 		"rise turn leap slide flip drain",
-		4.9,
+		5.75,
 		10,
 		rgb(0.42, 0.95, 0.85),
 		rgb(0.03, 0.26, 0.36)

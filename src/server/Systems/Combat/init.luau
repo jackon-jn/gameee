@@ -24,6 +24,7 @@ local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
 local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
+local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 
 local Combat = {}
 
@@ -198,7 +199,7 @@ local function swing(character: Model, expected: Instance)
 		local strokes = Weapons.strokes(data, step, speed)
 		local blow: Blow = { step = step, full = full, struck = false }
 		if full then
-			blow.hold = strokes[2] - strokes[1] -- its soul is out of its body until the blade is torn free
+			blow.hold = strokes[#strokes] - strokes[1] + HOLD_MARGIN -- it hangs on the blade until the last cut lands
 		end
 		for i, at in strokes do
 			task.delay(at, function()

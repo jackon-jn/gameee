@@ -24,6 +24,7 @@ local CombatHud = require(script.Parent.CombatHud)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
+local SoulKit = require(script.Parent.Parent.WeaponFx.SoulKit)
 local WeaponFx = require(script.Parent.Parent.WeaponFx)
 
 local Back = require(script.Back)
@@ -88,6 +89,7 @@ type CharState = {
 	last: WeaponAnims.Row?, -- the pose shown last frame
 	from: WeaponAnims.Row?, -- the pose of the clip this one cut short
 	look: Look.Look?, -- the model in its hands
+	shroud: SoulKit.Worn?, -- the soul fire on whoever holds it
 	seat: CFrame, -- where its handle was last, seen from the character
 	trails: Trails?,
 	trailOn: boolean,
@@ -498,6 +500,10 @@ local function putDown(s: CharState)
 	s.dropped = if s.look and s.ready and s.backed < 1 then s.seat else nil -- already on the back: it stays there
 	Look.drop(s.look)
 	s.look = nil
+	if s.shroud then
+		s.shroud.drop()
+		s.shroud = nil
+	end
 end
 
 -- The state of a character fighting with `key` (Weapons.held), weapon `name`: a new one gets its trails, and a new `Attack` value starts its clip
@@ -518,6 +524,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.raised = nil
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
+			s.shroud = SoulKit.person(char, tierScale())
 			s.look = Look.wear(key, name, tierScale(), function(first)
 				local look, root = s.look, rootOf(char)
 				if s.key ~= key or not (look and root) then
@@ -960,6 +967,10 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	if s.look then
 		-- on the back the hilt would stand beside the eyes
 		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
+		if s.shroud then
+			local held = s.ready and not s.stowed and s.shown > 0.5 and not near
+			s.shroud.step(info.dt, if held then 1 else 0, Look.power(s.look))
+		end
 	end
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")

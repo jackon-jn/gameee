@@ -20,10 +20,12 @@ local SOFT = 25 -- how fast a turn that is no longer needed goes away (per secon
 local BODY_BLOCKS = 4 -- the chest, the head and the legs come first in every list of blocks; arms follow
 local HAND_ROOM = 0.42 -- studs between the grip and the body
 
--- Outline of each drawn weapon (art/soulsword/export.py): lowest and highest point, then the left and right edge of six even slices.
+-- Outline of each drawn weapon (art/soulsword/outlines.py): lowest and highest point, then the left and right edge of six
+-- even slices. The soul sword's crescent pommel is 1.6 wide to each side in truth: its horns may brush the arm and the hip,
+-- or every pose would have to bend around them.
 -- stylua: ignore
 local OUTLINE: { [string]: { number } } = {
-	SoulSword = { -0.88, 4.91, -0.74, 0.14, -0.64, 0.78, -0.35, 0.45, -0.32, 0.18, -0.15, 0.41, 0.13, 0.47 },
+	SoulSword = { -1.24, 5.74, -0.75, 0.75, -1.2, 1.1, -0.7, 0.65, -0.25, 0.25, -0.14, 0.14, -0.1, 0.1 },
 }
 
 -- Where the weapon's middle is at height `y` (a curved blade leans off to one side), and how wide it is there.

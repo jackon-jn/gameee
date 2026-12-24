@@ -94,11 +94,7 @@ local function dress(char: Model, id: string, torso: BasePart): Worn?
 	local pieces: { Instance } = if model then model:GetChildren() else {}
 	for _, part in pieces do
 		if part:IsA("BasePart") then
-			if part.Name == "metal" or part.Name == "glow" then
-				table.insert(parts, part)
-			else
-				part.Transparency = 1 -- the souls and the huge blade are only for the hand
-			end
+			table.insert(parts, part)
 		end
 	end
 	folder.Parent = char

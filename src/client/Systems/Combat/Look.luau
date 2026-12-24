@@ -1,7 +1,7 @@
 --!strict
--- What a styled weapon (Shared.WeaponStyles) wears in the hand: its drawn model (WeaponModels), the soul light that runs
--- along the blade, and the parts that come and go: the light it forms from, the souls that fill its hollow (the Tool's
--- `Charge`), and the huge blade of the sixth blow. Cosmetic, on this client only; Systems/Combat owns it.
+-- What a styled weapon (Shared.WeaponStyles) wears in the hand: its model (WeaponModels), the soul fire along the blade
+-- (WeaponFx.SoulKit), stronger with each soul it has taken (the Tool's `Charge`), and the blade of light it forms from.
+-- Cosmetic, on this client only; Systems/Combat owns it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
@@ -9,26 +9,21 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Client = script.Parent.Parent.Parent
-local Kit = require(Client.FireballFx.Kit)
-local WeaponFx = require(Client.WeaponFx)
+local SoulKit = require(Client.WeaponFx.SoulKit)
 local WeaponModels = require(Client.WeaponModels)
 
 local Look = {}
 
-type Piece = { part: BasePart, size: Vector3, high: number, foot: number, weld: Weld } -- high, foot: as modelled
+type Piece = { part: BasePart, size: Vector3, weld: Weld } -- size: as modelled
 export type Look = {
 	id: string,
 	folder: Folder,
 	root: BasePart, -- the handle: +Y is the blade
-	lights: { Instance }, -- lights, particles and beams that go with the blade
-	lit: boolean, -- they are on
 	solid: { BasePart }, -- the real sword
-	souls: { BasePart }, -- what fills the hollow, from the guard to the point
 	form: Piece?, -- the blade of light it forms from
 	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
 	fill: number, -- how many souls are seen in it, eased
-	feed: (number) -> (), -- the light of the blade for a fill of 0..1
-	circle: ((dt: number, seen: number) -> ())?, -- moves the lost souls around the blade
+	aura: SoulKit.Worn, -- the soul fire along the blade
 }
 
 local FILL_SPEED = 7 -- souls per second
@@ -71,96 +66,26 @@ local function standIn(style: WeaponStyles.Style, root: BasePart, folder: Instan
 	return parts
 end
 
-local function fades(peak: number): NumberSequence
-	return NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.15, peak),
-		NumberSequenceKeypoint.new(0.7, peak + 0.1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-end
-
--- The light along the blade: two soft strips, mist and motes, faint while the sword is empty and stronger with each soul.
-local function aura(root: BasePart, id: string, scale: number, folder: Instance): ({ Instance }, (number) -> ())
-	local style = WeaponStyles.DATA[id]
-	local top = WeaponGuard.top(id) or style.reach
+-- The soul fire along the blade.
+local function aura(root: BasePart, id: string, scale: number, folder: Instance): SoulKit.Worn
+	local top = WeaponGuard.top(id) or WeaponStyles.DATA[id].reach
 	local box = unseen("Aura", Vector3.new(0.9, top - FOOT, 0.35))
 	weld(root, box, CFrame.new(0, (top + FOOT) / 2, 0))
-	local low, high = Instance.new("Attachment"), Instance.new("Attachment")
-	low.CFrame = CFrame.fromMatrix(Vector3.new(0, -box.Size.Y / 2, 0), Vector3.yAxis, Vector3.zAxis)
-	high.CFrame = CFrame.fromMatrix(Vector3.new(0, box.Size.Y / 2 + 0.4, 0), Vector3.yAxis, Vector3.zAxis)
-	low.Parent, high.Parent = box, box
-	local strips: { Beam } = {}
-	for i = 1, 2 do
-		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = low, high
-		beam.FaceCamera = true
-		beam.Texture = Kit.T.ray
-		beam.TextureMode = Enum.TextureMode.Static
-		beam.TextureLength, beam.TextureSpeed = 3 + i, 0.8 + i * 0.6
-		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.55, 0, 1.6
-		beam.Color = if i == 1
-			then ColorSequence.new(style.deep:Lerp(style.glow, 0.35), style.deep)
-			else ColorSequence.new(style.glow, style.deep:Lerp(style.glow, 0.6))
-		beam.Parent = box
-		table.insert(strips, beam)
-	end
-	local function emitter(texture: string): ParticleEmitter
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = texture
-		e.Shape = Enum.ParticleEmitterShape.Box
-		e.EmissionDirection = Enum.NormalId.Top
-		e.LightInfluence = 0
-		e.Parent = box
-		return e
-	end
-	local mist = emitter(Kit.T.smoke)
-	mist.Lifetime = NumberRange.new(0.4, 0.8)
-	mist.Speed = NumberRange.new(0.4, 1.6)
-	mist.VelocityInheritance = 0.25
-	mist.Rotation, mist.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-70, 70)
-	mist.LightEmission, mist.Brightness = 0.7, 1.4
-	mist.Color = ColorSequence.new(style.glow, style.deep)
-	mist.Size = NumberSequence.new(0.4, 1)
-	mist.Transparency = fades(0.72)
-	local motes = emitter(Kit.T.dot)
-	motes.Lifetime = NumberRange.new(0.5, 1.1)
-	motes.Speed = NumberRange.new(0.6, 2.4)
-	motes.SpreadAngle = Vector2.new(50, 50)
-	motes.Acceleration = Vector3.new(0, 3, 0)
-	motes.LightEmission, motes.Brightness = 0.9, 2.5
-	motes.Color = ColorSequence.new(style.glow:Lerp(Color3.new(1, 1, 1), 0.3), style.glow)
-	motes.Size = NumberSequence.new(0.14, 0)
-	local light = Instance.new("PointLight")
-	light.Color, light.Shadows, light.Range = style.glow, false, 9
-	light.Parent = box
 	box.Parent = folder
-	return { strips[1], strips[2], mist, motes, light } :: { Instance },
-		function(k: number)
-			for i, beam in strips do
-				local wide = (if i == 1 then 1.5 else 0.7) * (0.7 + 0.7 * k)
-				beam.Width0, beam.Width1 = wide, wide * 0.45 -- it closes to a point
-				beam.Transparency = fades((if i == 1 then 0.72 else 0.6) - 0.35 * k)
-			end
-			mist.Rate = (8 + 26 * k) * scale
-			motes.Rate = (7 + 30 * k) * scale
-			light.Brightness = 0.35 + 1.1 * k
-		end
+	return SoulKit.blade(box, scale)
 end
 
--- `piece` stretched to `share` of its length from the guard, and `wide` times as broad.
-local function stretch(piece: Piece, share: number, wide: number)
-	local long = math.max(piece.size.Y * share, 0.05)
-	piece.part.Size = Vector3.new(piece.size.X * wide, long, piece.size.Z * wide)
-	piece.weld.C0 = CFrame.new(0, FOOT - piece.foot * long / piece.high, 0)
+-- How full of souls the sword looks, 0 to 1.
+function Look.power(look: Look): number
+	return math.clamp(look.fill / (WeaponPowers.DATA[look.id].burst.every - 1), 0, 1)
 end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
--- `near` (first person) turns the lights and particles off, `bare` (on the back) too.
+-- `near` (first person) and `bare` (on the back) put the soul fire out.
 function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boolean, bare: boolean)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
 	for _, part in look.veiled do
-		part.Transparency = 0 -- from here on LocalTransparencyModifier hides it
+		part.Transparency = (part:GetAttribute("Veil") :: number?) or 0 -- from here on LocalTransparencyModifier hides it
 	end
 	table.clear(look.veiled)
 	for _, part in look.solid do
@@ -171,7 +96,9 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boo
 		local on = formed > 0 and formed < 1
 		form.part.LocalTransparencyModifier = if on then 0.25 + 0.75 * steel else 1
 		if on then
-			stretch(form, math.min(formed / 0.55, 1), 1)
+			local long = math.max(form.size.Y * math.min(formed / 0.55, 1), 0.05)
+			form.part.Size = Vector3.new(form.size.X, long, form.size.Z)
+			form.weld.C0 = CFrame.new(0, FOOT + long / 2, 0)
 		end
 	end
 
@@ -180,26 +107,9 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boo
 	if bare then
 		goal *= 0.25 -- it sleeps on the back
 	end
-	if math.abs(goal - look.fill) > 1e-3 then
-		local step = FILL_SPEED * dt
-		look.fill += math.clamp(goal - look.fill, -step * 2, step)
-		look.feed(math.clamp(look.fill / (WeaponPowers.DATA[look.id].burst.every - 1), 0, 1))
-	end
-	local filled = look.fill * #look.souls / (WeaponPowers.DATA[look.id].burst.every - 1)
-	for i, part in look.souls do
-		part.LocalTransparencyModifier = 1 - 0.85 * steel * math.clamp(filled - i + 1, 0, 1)
-	end
-
-	local lit = formed > 0.5 and not near and not bare
-	if look.circle then
-		look.circle(dt, if lit then steel else 0)
-	end
-	if look.lit ~= lit then
-		look.lit = lit
-		for _, item in look.lights do
-			(item :: any).Enabled = lit
-		end
-	end
+	local step = FILL_SPEED * dt
+	look.fill += math.clamp(goal - look.fill, -step * 2, step)
+	look.aura.step(dt, if formed > 0.5 and not near and not bare then 1 else 0, Look.power(look))
 end
 
 -- Dresses `tool`, just taken in hand; the model follows when it is loaded, then `ready(first)` runs, where `first` says
@@ -213,19 +123,14 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 	local folder = Instance.new("Folder")
 	folder.Name = "Worn"
 	folder.Parent = tool
-	local lights, feed = aura(handle, id, scale, folder)
-	feed(0)
 	local look: Look = {
 		id = id,
 		folder = folder,
 		root = handle,
-		lights = lights,
-		lit = true,
 		solid = {},
-		souls = {},
 		veiled = {},
 		fill = 0,
-		feed = feed,
+		aura = aura(handle, id, scale, folder),
 	}
 	for _, part in tool:GetChildren() do
 		if part:IsA("BasePart") and part ~= handle then
@@ -242,32 +147,20 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 			look.solid = standIn(style, handle, folder)
 		else
 			for _, part in model:GetChildren() do
-				local name = part.Name
-				if not part:IsA("BasePart") then
-					continue
-				elseif name == "metal" or name == "glow" then
+				if part:IsA("BasePart") then
+					part.Transparency = 1
 					table.insert(look.solid, part)
+					table.insert(look.veiled, part)
 				end
-				part.Transparency = 1
-				table.insert(look.veiled, part)
 			end
-			for _, name in { "soula", "soulb", "soulc", "sould", "soule" } do
-				table.insert(look.souls, model:FindFirstChild(name) :: BasePart)
-			end
-			local function piece(part: BasePart): Piece
-				local joint = part:FindFirstChildOfClass("Weld") :: Weld
-				local foot = part:GetAttribute("Foot") :: number
-				return { part = part, size = part.Size, high = part.Size.Y, foot = foot, weld = joint }
-			end
-			local form = piece(model:FindFirstChild("core") :: BasePart)
-			form.size = Vector3.new(form.size.X, style.reach - FOOT, form.size.Z)
-			look.form = form
-		end
-		if WeaponModels.load("Soul") and folder.Parent then
-			look.circle = WeaponFx.souls.circle(handle, id, folder)
-		end
-		if not folder.Parent then
-			return
+			local blade = model:FindFirstChild("Blade") :: BasePart
+			local light = blade:Clone()
+			light:ClearAllChildren()
+			light.Name = "Form"
+			light.Material, light.Color, light.CastShadow = Enum.Material.Neon, SoulKit.TEAL, false
+			look.form = { part = light, size = light.Size, weld = weld(handle, light, CFrame.new()) }
+			light.Parent = model
+			table.insert(look.veiled, light)
 		end
 		local first = not seen[tool]
 		seen[tool] = true

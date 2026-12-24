@@ -17,6 +17,7 @@ local AIM = Vector3.new(-0.16, 0.36, -0.92)
 local BROAD = Vector3.new(0.8, 0, 0.6) -- where the broad side of a resting blade looks
 local HAND_REST = Vector3.new(1.4, -0.7, -0.6) -- the usual hand, root space: how far it strays moves the weapon
 local TOP, NEAR = -1.35, -3.4 -- the hand never comes higher or closer
+local WIDE = Vector3.new(0.3, -0.45, -1.7) -- a weapon with a wide guard is held further out, or the guard fills the view
 local LOOK_DOWN = math.rad(-18) -- looking further down leaves the weapon behind, so it stays off the floor
 local EASE = 26
 
@@ -74,6 +75,9 @@ local function step(dt: number)
 	end
 	local hand = REST + (held.at.Position - HAND_REST) * 0.55 * held.w
 	hand = Vector3.new(math.clamp(hand.X, -0.6, 3.2), math.min(hand.Y, TOP), math.min(hand.Z, NEAR))
+	if held.points then
+		hand += WIDE
+	end
 	local up = AIM:Lerp(held.at.UpVector, held.w * 0.8)
 	up = Vector3.new(up.X, math.min(up.Y, 0.4), math.min(up.Z, -0.45)).Unit
 	local broad = BROAD:Lerp(held.at.RightVector, held.w)

@@ -15,6 +15,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
 local Blocks = require(script.Blocks)
+local SoulKit = require(script.SoulKit)
 local Souls = require(script.Souls)
 local Strokes = require(script.Strokes)
 
@@ -162,6 +163,12 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, look: L
 			local angle = (SlashPath.ends(t, head, look.life) - 0.5) * sweep
 			local place = frame() * CFrame.Angles(0, 0, angle) * CFrame.new(radius * 0.92, 0, 0)
 			Kit.shoot(EMBER, place * CFrame.Angles(0, 0, rad(-25)), style.glow, count, 8, 40)
+			-- the cut leaves black smoke with a little soul light in it
+			local inside = place * CFrame.new(-radius * 0.12, 0, 0)
+			Kit.burst(SoulKit.WAKE, inside, SoulKit.INK, if look.heavy then 1.5 else 1, 1)
+			if math.random() < (if look.heavy then 0.6 else 0.35) then
+				Kit.burst(SoulKit.WAKE, inside, SoulKit.TEAL, if look.heavy then 1.1 else 0.75, 1)
+			end
 		end
 	end)
 end
@@ -248,6 +255,20 @@ function WeaponFx.hit(
 		dir = (camera.RightVector + camera.UpVector * 0.5).Unit
 	end
 	flash(target, style.glow, if heavy then 0.24 else 0.14)
+	local along = CFrame.lookAlong(at, dir) * CFrame.Angles(rad(-90), 0, 0)
+	Kit.burst(SoulKit.LINES, along, SoulKit.GLOW, if heavy then 1.1 else 0.75, amount(if heavy then 14 else 7, scale))
+	Kit.burst(
+		SoulKit.ENERGY,
+		CFrame.new(at),
+		SoulKit.TEAL,
+		if heavy then 1 else 0.65,
+		amount(if heavy then 3 else 2, scale)
+	)
+	Kit.burst(SoulKit.INKBURST, along, SoulKit.INK, if heavy then 0.9 else 0.5, amount(if heavy then 9 else 4, scale))
+	if heavy then
+		Kit.burst(SoulKit.PUFF, CFrame.new(at), SoulKit.DEEP, 0.6, amount(3, scale))
+		Kit.burst(SoulKit.STAR, CFrame.new(at), SoulKit.GLOW, 0.8, 1)
+	end
 	Kit.burst(
 		EMBER,
 		CFrame.lookAlong(at, dir) * CFrame.Angles(rad(-90), 0, 0),
