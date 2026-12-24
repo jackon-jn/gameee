@@ -190,8 +190,7 @@ return function(Kit: any): string
 								occ = math.min(occ, d / RES)
 							elseif base < RING then
 								mat = if floor
-									-- greyer underfoot on the mine's two lower levels
-									then if mine and y < cave.rooms[2].at.Y + 4 then M.Pavement else M.Ground
+									then M.Mud -- stays brown under the warm lamps; Ground burns orange
 									elseif y < deep then M.Basalt
 									elseif mine then M.Slate
 									else M.Rock
@@ -421,8 +420,9 @@ return function(Kit: any): string
 						end
 					end
 					box("LampStem", Vector3.new(0.2, 1, 0.2), cf * CFrame.new(0, 3.4, -1.85), "Iron", false)
-					local lamp = (cf * CFrame.new(0, 4.2, -1.85)).Position
-					light(glow("CartLamp", lamp, 0.7, WARM), WARM, 28, 1)
+					local lamp = hidden("CartLamp", (cf * CFrame.new(0, 4.2, -1.85)).Position)
+					Hearth.flame(lamp, 1.2)
+					light(lamp, WARM, 28, 1)
 					local rust = Color3.fromRGB(150, 88, 64)
 					for i = -1, 1 do
 						local load = cf * CFrame.new(i * 0.4, 2.7, i * 1.1) * CFrame.Angles(i, i * 2, 0)
@@ -467,10 +467,14 @@ return function(Kit: any): string
 			local foot = Vector3.new(at.X, ground(at.X, at.Z) - 0.5, at.Z)
 			column("BrazierPost", foot, 14, 0.8, "Iron").CastShadow = false
 			column("BrazierBowl", foot + Vector3.new(0, 14, 0), 0.9, 2.6, "Iron")
-			local fire = hidden("BrazierFire", foot + Vector3.new(0, 15.4, 0))
+			local flameAt = foot + Vector3.new(0, 15.4, 0)
+			local fire = hidden("BrazierFire", flameAt)
 			Hearth.flame(fire, 5)
 			Kit.tag(light(fire, WARM, 36, 1), "TorchFlicker")
 			Kit.tag(fire, "AmbientLoop", { Loop = "FireLoop" })
+			-- the flame is too high to light the ground at night: a pale light low down, on the side people arrive from
+			local low = hidden("GroundLight", flameAt - Vector3.new(0, 7, 0) - ahead * 5)
+			light(low, Color3.fromRGB(255, 205, 150), 40, 0.5)
 		end
 		-- the name, on the right of the way in and turned to whoever arrives
 		local at = mouth - ahead * 10 + across * (half + 6)
