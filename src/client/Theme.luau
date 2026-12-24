@@ -210,6 +210,10 @@ function Theme.hover(button: GuiButton)
 			task.wait(0.2)
 			if lit and not hovered(button) then
 				show(false)
+				if button.Interactable then -- the engine keeps the darker Hover face too, until it is reset
+					button.Interactable = false
+					button.Interactable = true
+				end
 			end
 		end
 	end
