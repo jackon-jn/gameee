@@ -4,7 +4,7 @@ local TomeArt = {}
 
 TomeArt.PAGE = "rbxassetid://98202625274204" -- a left page, 820 x 1024; the right page is its mirror
 TomeArt.TORN = "rbxassetid://100626644516760" -- a torn paper rim, clear in the middle
-TomeArt.PLATE = "rbxassetid://136910341702517" -- the ink scene in its arch, 720 x 860, clear behind
+TomeArt.PLATE = "rbxassetid://106446059892699" -- the watercolour of the Meadows, 720 x 860, clear behind
 TomeArt.COVER = "rbxassetid://119438087785517" -- the closed front, without its title
 TomeArt.SHEET = "rbxassetid://78029762925958" -- everything in RECTS
 

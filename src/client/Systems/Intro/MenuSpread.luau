@@ -3,16 +3,14 @@
 -- right page also holds the New Journey warning and the credits, so nothing ever opens over the book.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local Icons = require(script.Parent.Parent.Parent.Icons)
+local Looks = require(ReplicatedStorage.Shared.Looks)
 local Page = require(script.Parent.Page)
 local Plate = require(script.Parent.Plate)
-local Portrait = require(script.Parent.Portrait)
 local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
-local TomeArt = require(script.Parent.TomeArt)
 
 local HELP = table.concat({
 	"<b>Find your way</b>",
@@ -53,13 +51,12 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	)
 	under.FontFace = Page.ITALIC
 	Page.rule(left, 180)
-	if not compact then
-		Page.box(left, "Space", UDim2.fromOffset(0, 14))
-	end
+	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 6 else 14))
 
+	local plate: Frame
 	local function showPlate()
 		right:ClearAllChildren()
-		Plate(right, compact)
+		plate = Plate(right, compact)
 	end
 
 	local function showText(heading: string, body: string): Frame
@@ -103,32 +100,49 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		button.Activated:Connect(onPress)
 		return button
 	end
+	-- The way on: larger than the rest.
+	local function primary(text: string, onPress: () -> ()): TextButton
+		local button = Page.primary(left, text, if compact then 24 else 32)
+		button.Size = UDim2.new(0.8, 0, 0, if compact then 52 else 68)
+		button.Activated:Connect(onPress)
+		return button
+	end
 
 	local first: TextButton
 	if seen then
-		first = entry("Continue", function()
-			-- The drawing comes alive: the hero stands behind it and the paper thins away.
-			local paper = Instance.new("CanvasGroup")
-			paper.BackgroundColor3 = TomeArt.PAPER
-			paper.BorderSizePixel = 0
-			paper.Size = UDim2.fromScale(1, 1)
-			paper.ZIndex = 5
-			for _, item in right:GetChildren() do
-				item.Parent = paper
+		first = primary("Continue", function()
+			if plate.Parent ~= right then
+				showPlate() -- the credits or the warning is open: the picture comes back first
 			end
-			local portrait = Portrait.new(right)
-			ctx.onClose(portrait.destroy)
-			local blood = Bloodlines.get(player:GetAttribute("Bloodline"))
-			portrait.show(ctx.state.look, if blood then blood.color else nil)
-			paper.Parent = right
-			TweenService:Create(paper, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play()
-			ctx.enter(portrait.frame, portrait.push, first)
+			ctx.enter(plate, first)
 		end)
+		-- A quiet line under it: who is waiting.
+		local parts: { string } = {}
+		local name = Looks.fullName(Page.look({}))
+		if name ~= "" then
+			table.insert(parts, name)
+		end
+		local blood = Bloodlines.get(player:GetAttribute("Bloodline"))
+		if blood then
+			table.insert(parts, blood.name)
+		end
+		if #parts > 0 then
+			local line = Page.text(
+				left,
+				table.concat(parts, ", "),
+				if compact then 18 else 24,
+				{ size = 17, color = Theme.MUTED, alignX = center }
+			)
+			line.FontFace = Page.ITALIC
+		end
 	end
 	local fresh: TextButton
-	fresh = entry("New Journey", function()
+	local function journey(text: string, press: () -> ()): TextButton
+		return if seen then entry(text, press) else primary(text, press)
+	end
+	fresh = journey("New Journey", function()
 		if not seen then
-			ctx.turn("Hero", false)
+			ctx.hero()
 			return
 		end
 		local row = showText(
@@ -147,7 +161,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		go.Size = UDim2.new(0.58, -6, 1, -3)
 		Page.setPrimary(go, true)
 		go.Activated:Connect(function()
-			ctx.turn("Hero", false)
+			ctx.hero()
 		end)
 		Page.focus(keep)
 	end)

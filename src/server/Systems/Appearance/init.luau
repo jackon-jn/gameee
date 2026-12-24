@@ -14,21 +14,36 @@ local PlayerData = require(script.Parent.PlayerData)
 local Appearance = {}
 
 local DEFAULT = Looks.DEFAULT
-PlayerData.register(
-	"Appearance",
-	{ skin = DEFAULT.skin, face = DEFAULT.face, hair = DEFAULT.hair, outfit = DEFAULT.outfit }
-)
+PlayerData.register("Appearance", {
+	skin = DEFAULT.skin,
+	eyes = DEFAULT.eyes,
+	mouth = DEFAULT.mouth,
+	mark = DEFAULT.mark,
+	hair = DEFAULT.hair,
+	hairColor = DEFAULT.hairColor,
+	shirt = DEFAULT.shirt,
+	shirtColor = DEFAULT.shirtColor,
+	trousers = DEFAULT.trousers,
+	trousersColor = DEFAULT.trousersColor,
+	accessory = DEFAULT.accessory,
+	accent = DEFAULT.accent,
+	first = DEFAULT.first,
+	last = DEFAULT.last,
+})
 
 local function dress(player: Player)
 	local data = PlayerData.get(player)
 	local character = player.Character
-	if not data or not character or not character:FindFirstChildOfClass("Humanoid") then
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not data or not character or not humanoid then
 		return
 	end
 	-- A save can name something later removed from the lists.
-	local look = if Looks.valid(data.Appearance) then data.Appearance else DEFAULT
+	local look = Looks.clean(data.Appearance)
 	local line = Bloodlines.get(Bloodline.get(player))
 	Dress(character, look, if line then line.color else nil)
+	local name = Looks.fullName(look)
+	humanoid.DisplayName = if name ~= "" then name else player.DisplayName
 end
 
 -- Tells the menu what is saved, one attribute per part of the look.
@@ -53,23 +68,20 @@ function Appearance.start()
 		onPlayer(player)
 	end
 	PlayerData.onLoaded(function(player, data)
-		publish(player, if Looks.valid(data.Appearance) then data.Appearance else DEFAULT)
+		publish(player, Looks.clean(data.Appearance))
 		dress(player)
 	end)
 	Bloodline.onRolled(dress)
 	Net.on("Appearance.Set", {
 		check = function(_player, ...)
-			local skin, face, hair, outfit = ...
-			return select("#", ...) == 4 and Looks.valid({ skin = skin, face = face, hair = hair, outfit = outfit })
+			return select("#", ...) == 1 and Looks.valid((...))
 		end,
 		perSecond = 2,
-	}, function(player, skin, face, hair, outfit)
+	}, function(player, sent)
 		local data = PlayerData.get(player)
 		if data then
-			local look = { skin = skin, face = face, hair = hair, outfit = outfit }
-			for kind, id in look do
-				data.Appearance[kind] = id
-			end
+			local look = Looks.clean(sent) -- never the client's own table
+			data.Appearance = look
 			publish(player, look)
 			dress(player)
 		end

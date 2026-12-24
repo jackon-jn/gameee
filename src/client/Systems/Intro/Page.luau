@@ -2,6 +2,7 @@
 -- What the tome's spreads share: the context they are built with and a few inked controls made from Theme.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Looks = require(game:GetService("ReplicatedStorage").Shared.Looks)
@@ -9,21 +10,23 @@ local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local TomeArt = require(script.Parent.TomeArt)
 
--- What survives when a spread is built again (a page turn, a resized window).
+-- What survives when a spread or the stage panel is built again (a page turn, a resized window, a late save).
 export type State = {
-	look: Looks.Look, -- the saved look with the picks over it; made again with every spread
+	look: Looks.Look, -- the saved look with the picks over it; made again with every build
 	picks: { [string]: string }, -- what the player chose here, by kind
-	kind: string, -- the open appearance list, one of Looks.KINDS
-	tab: string, -- "Appearance" or "Bloodline"
+	step: number, -- the open step of the hero panel, 1..4
 	loaded: boolean, -- the save arrived, or the wait for it is over
 }
 export type Context = {
 	state: State,
-	compact: boolean, -- phone-sized pages
-	turn: (spread: string, back: boolean) -> (),
-	-- pulls the player into the picture and starts the game; `from` is the pressed button
-	enter: (portal: Frame, push: ((seconds: number) -> ())?, from: GuiObject) -> (),
-	onClose: (fn: () -> ()) -> (), -- runs when the spread goes away
+	compact: boolean, -- phone-sized
+	turn: (spread: string, back: boolean) -> (), -- book pages ("Menu")
+	-- Continue: pulls the player into the picture and starts the game; `from` is the pressed button
+	enter: (portal: Frame, from: GuiObject) -> (),
+	hero: () -> (), -- book to stage
+	leaveHero: () -> (), -- stage back to the book's Menu spread
+	begin: () -> (), -- stage to the world
+	onClose: (fn: () -> ()) -> (), -- runs when the open spread or panel goes away
 }
 
 local Page = {}
@@ -99,7 +102,11 @@ function Page.rule(parent: Instance, width: number): Frame
 	return rule
 end
 
-local function onPointed(button: GuiButton, lit: (boolean) -> ())
+local GROW = 1.03
+local GROW_SECONDS = 0.12
+local SLIDE = 6 -- px a diamond travels as it fades in
+
+local function hovering(button: GuiButton, lit: (boolean) -> ())
 	button.MouseEnter:Connect(function()
 		lit(true)
 	end)
@@ -112,12 +119,30 @@ local function onPointed(button: GuiButton, lit: (boolean) -> ())
 	button.SelectionLost:Connect(function()
 		lit(false)
 	end)
+end
+
+local function onPointed(button: GuiButton, lit: (boolean) -> ())
+	hovering(button, lit)
 	button.Activated:Connect(function()
 		Sounds.play("UiClick")
 	end)
 end
 
--- A line of plain ink that can be pressed; it turns teal between two gold diamonds while it is pointed at.
+-- Returns the function that grows `button` a little while it is pointed at (reduced motion: no growing).
+local function grower(button: GuiObject): (boolean) -> ()
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	return function(on: boolean)
+		if not GuiService.ReducedMotionEnabled then
+			TweenService
+				:Create(scale, TweenInfo.new(GROW_SECONDS, Enum.EasingStyle.Quad), { Scale = if on then GROW else 1 })
+				:Play()
+		end
+	end
+end
+
+-- A line of plain ink that can be pressed; while it is pointed at it turns teal, grows a little, and two gold
+-- diamonds and a glow line fade in beside it.
 function Page.entry(parent: Instance, text: string, height: number, size: number, color: Color3?): TextButton
 	local ink = color or Theme.INK_TEXT
 	local button = Instance.new("TextButton")
@@ -130,24 +155,82 @@ function Page.entry(parent: Instance, text: string, height: number, size: number
 	button.TextColor3 = ink
 	button.TextSize = size
 	button.Parent = parent
-	local marks = { Page.diamond(button, 0.04, 0.5, 6), Page.diamond(button, 0.96, 0.5, 6) }
-	local line = Instance.new("Frame")
-	line.AnchorPoint = Vector2.new(0.5, 1)
-	line.BackgroundColor3 = TomeArt.LINE
-	line.BackgroundTransparency = 0.4
-	line.BorderSizePixel = 0
-	line.Position = UDim2.new(0.5, 0, 1, -4)
-	line.Size = UDim2.new(0.45, 0, 0, 1)
-	line.Parent = button
-	table.insert(marks, line)
+	local marks: { { frame: Frame, shown: number, away: UDim2, home: UDim2 } } = {}
+	local function add(frame: Frame, shown: number, offset: number)
+		local home = frame.Position
+		table.insert(marks, {
+			frame = frame,
+			shown = shown,
+			home = home,
+			away = UDim2.new(home.X.Scale, home.X.Offset + offset, home.Y.Scale, home.Y.Offset),
+		})
+	end
+	add(Page.diamond(button, 0.04, 0.5, 6), 0, SLIDE)
+	add(Page.diamond(button, 0.96, 0.5, 6), 0, -SLIDE)
+	for _, bar in { { 0.45, 1, 0.4, -4 }, { 0.6, 4, 0.82, -2.5 } } do -- the line, and a soft glow around it
+		local item = Instance.new("Frame")
+		item.AnchorPoint = Vector2.new(0.5, 1)
+		item.BackgroundColor3 = TomeArt.LINE
+		item.BorderSizePixel = 0
+		item.Position = UDim2.new(0.5, 0, 1, bar[4])
+		item.Size = UDim2.new(bar[1], 0, 0, bar[2])
+		item.Parent = button
+		add(item, bar[3], 0)
+	end
+	for _, mark in marks do
+		mark.frame.BackgroundTransparency = 1
+		mark.frame.Position = mark.away
+	end
+	local grow = grower(button)
 	local function lit(on: boolean)
 		button.TextColor3 = if on then TomeArt.TEAL else ink
+		grow(on)
 		for _, mark in marks do
-			mark.Visible = on
+			local goal = {
+				BackgroundTransparency = if on then mark.shown else 1,
+				Position = if on then mark.home else mark.away,
+			}
+			if GuiService.ReducedMotionEnabled then
+				mark.frame.BackgroundTransparency = goal.BackgroundTransparency
+				mark.frame.Position = goal.Position
+			else
+				TweenService:Create(mark.frame, TweenInfo.new(0.16, Enum.EasingStyle.Quad), goal):Play()
+			end
 		end
 	end
-	lit(false)
 	onPointed(button, lit)
+	return button
+end
+
+-- The way on: deep green cloth with a gold double edge. Brightens and grows while it is pointed at.
+function Page.primary(parent: Instance, text: string, size: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = text
+	button.AutoButtonColor = false
+	button.BackgroundColor3 = TomeArt.CLOTH
+	button.BorderSizePixel = 0
+	button.FontFace = Theme.TITLE_FONT
+	button.Text = text
+	button.TextColor3 = Theme.GOLD
+	button.TextSize = size
+	Theme.stroke(button, TomeArt.LINE, 2, 0)
+	button.Parent = parent
+	local inner = Instance.new("Frame")
+	inner.Name = "Edge"
+	inner.AnchorPoint = Vector2.new(0.5, 0.5)
+	inner.BackgroundTransparency = 1
+	inner.Position = UDim2.fromScale(0.5, 0.5)
+	inner.Size = UDim2.new(1, -8, 1, -8)
+	Theme.stroke(inner, TomeArt.LINE, 1, 0.3)
+	inner.Parent = button
+	Page.diamond(button, 0.04, 0.5, 7, Theme.GOLD)
+	Page.diamond(button, 0.96, 0.5, 7, Theme.GOLD)
+	local grow = grower(button)
+	onPointed(button, function(on)
+		button.BackgroundColor3 = if on then TomeArt.CLOTH:Lerp(Color3.new(1, 1, 1), 0.16) else TomeArt.CLOTH
+		button.TextColor3 = if on then Theme.GOLD:Lerp(Color3.new(1, 1, 1), 0.35) else Theme.GOLD
+		grow(on)
+	end)
 	return button
 end
 
@@ -155,7 +238,7 @@ end
 function Page.tile(parent: Instance, name: string): TextButton
 	local tile = Instance.new("TextButton")
 	tile.Name = name
-	tile.AutoButtonColor = true
+	tile.AutoButtonColor = false -- its grey hover would hide ours
 	tile.BackgroundColor3 = TomeArt.TILE
 	tile.BorderSizePixel = 0
 	tile.FontFace = Theme.TITLE_FONT
@@ -189,13 +272,13 @@ function Page.button(parent: Instance, text: string, size: number): TextButton
 	local button = Page.tile(parent, text)
 	button.Text = text
 	button.TextSize = size
+	hovering(button, grower(button))
 	return button
 end
 
 function Page.setLive(button: TextButton, on: boolean)
 	button.Active = on
 	button.Selectable = on
-	button.AutoButtonColor = on
 	button.TextTransparency = if on then 0 else 0.45
 end
 

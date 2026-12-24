@@ -1,49 +1,120 @@
 --!strict
--- Settings window, opened by the Settings button of the system menu (Tab) or on the tome menu, scrolling on short screens:
--- a slider per setting (Shared.PlayerSettings) that applies live, the graphics tier, who is on this server (it replaces
--- Roblox's player list, whose key was Tab), the key list for the current input device, and the frame rate and ping.
+-- Settings window, opened by the Settings button of the system menu (Tab) or on the tome menu: four tabs (Audio, Graphics,
+-- Controls, Players) on one scrolling page, closed by a wax seal. Sliders apply live (Shared.PlayerSettings), the volumes
+-- scale AudioMix.BUSES, and the Players tab replaces Roblox's player list, whose key was Tab.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Settings = require(script.Parent.Parent.Settings)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Controls = require(script.Parent.Controls)
+local TomeArt = require(script.Parent.Intro.TomeArt)
 local Quality = require(script.Parent.Quality)
 
-local WIDTH, HEIGHT, ROW = 440, 520, 64
-local LINE = 22 -- one line of a list
+local WIDTH, HEIGHT = 560, 520
 local STATS_TICK = 0.5
-local ROWS = {
-	{ key = "MinimapSize", title = "Minimap size", unit = " px" },
+local TABS = { "Audio", "Graphics", "Controls", "Players" }
+local VOLUMES = {
+	{ key = "MasterVolume", title = "Master", buses = { "Master" } },
+	{ key = "SfxVolume", title = "Effects", buses = { "Sfx" } },
+	{ key = "UiVolume", title = "Interface", buses = { "Ui" } },
+	{ key = "AmbienceVolume", title = "Ambience", buses = { "Ambience", "Beds" } },
+}
+-- Controls are grouped by words in the action text, so a new action still lands somewhere (Interface at worst).
+local GROUPS: { { title: string, words: { string } } } = {
+	{
+		title = "Movement",
+		words = { "dash", "sprint", "glide", "crouch", "crawl", "stag", "shift lock", "swim", "surf", "climb", "jump" },
+	},
+	{ title = "Combat and skills", words = { "skill", "hotbar", "use item" } },
+	{ title = "Interface", words = {} },
 }
 
 local SettingsPanel = {}
 
 local screen: ScreenGui? = nil
-local statsRun = 0
+local baseGain: { [string]: number } = {}
 
-local function sliderRow(parent: GuiObject, row: { key: string, title: string, unit: string }, y: number)
-	local range = PlayerSettings.RANGES[row.key]
-	local name = Theme.label(parent, row.title, { size = 16, color = Theme.TEXT })
-	name.Position = UDim2.fromOffset(20, y)
-	name.Size = UDim2.fromOffset(200, 22)
+local function percent(v: number): string
+	return `{v}%`
+end
+
+local function pixels(v: number): string
+	return `{v} px`
+end
+
+local function pad(parent: Instance, left: number, top: number, right: number, bottom: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, left)
+	p.PaddingTop = UDim.new(0, top)
+	p.PaddingRight = UDim.new(0, right)
+	p.PaddingBottom = UDim.new(0, bottom)
+	p.Parent = parent
+end
+
+-- A label as tall as its text.
+local function textLabel(parent: Instance, text: string, options: Theme.LabelOptions, size: UDim2): TextLabel
+	local label = Theme.label(parent, text, options)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Size = size
+	return label
+end
+
+-- A row as tall as its tallest child, children side by side.
+local function flowRow(parent: Instance, order: number): Frame
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.AutomaticSize = Enum.AutomaticSize.Y
+	row.Size = UDim2.fromScale(1, 0)
+	row.LayoutOrder = order
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Parent = row
+	row.Parent = parent
+	return row
+end
+
+-- Reads and writes one setting; `keep` collects the connections the tab drops when it is rebuilt.
+local function sliderRow(
+	parent: Instance,
+	order: number,
+	key: string,
+	title: string,
+	format: (number) -> string,
+	keep: (RBXScriptConnection) -> ()
+)
+	local range = PlayerSettings.RANGES[key]
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, 58)
+	row.LayoutOrder = order
+	row.Parent = parent
+	local name = Theme.label(row, title, { size = 16, color = Theme.TEXT })
+	name.Size = UDim2.new(0.6, 0, 0, 22)
 	local value =
-		Theme.label(parent, "", { size = 15, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Right })
-	value.Position = UDim2.new(1, -200, 0, y)
-	value.Size = UDim2.fromOffset(100, 22)
+		Theme.label(row, "", { size = 15, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Right })
+	value.Position = UDim2.new(1, -90, 0, 0)
+	value.Size = UDim2.fromOffset(90, 22)
 
 	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(28, y + 36)
-	track.Size = UDim2.new(1, -148, 0, 6)
+	track.Position = UDim2.fromOffset(8, 36)
+	track.Size = UDim2.new(1, -108, 0, 6)
 	track.BackgroundColor3 = Theme.MUTED
 	track.BackgroundTransparency = 0.5
 	track.BorderSizePixel = 0
 	Theme.corner(track, 3)
-	track.Parent = parent
+	track.Parent = row
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = Theme.GOLD
 	fill.BorderSizePixel = 0
@@ -58,26 +129,27 @@ local function sliderRow(parent: GuiObject, row: { key: string, title: string, u
 	Theme.stroke(knob, Theme.GOLD, 2, 0)
 	knob.Parent = track
 
-	local reset = Theme.button(parent, "Reset", 14)
-	reset.Position = UDim2.new(1, -96, 0, y + 24)
-	reset.Size = UDim2.fromOffset(76, 30)
+	local reset = Theme.button(row, "Reset", 14)
+	reset.BackgroundColor3 = TomeArt.CLOTH
+	reset.Position = UDim2.new(1, -78, 0, 26)
+	reset.Size = UDim2.fromOffset(74, 30)
 	reset.Activated:Connect(function()
-		Settings.set(row.key, range.default)
+		Settings.set(key, range.default)
 	end)
 
 	local function show()
-		local v = Settings.get(row.key)
+		local v = Settings.get(key)
 		local t = (v - range.low) / (range.high - range.low)
 		fill.Size = UDim2.fromScale(t, 1)
 		knob.Position = UDim2.fromScale(t, 0.5)
-		value.Text = `{v}{row.unit}`
+		value.Text = format(v)
 	end
 	show()
-	Settings.changed:Connect(function(key)
-		if key == row.key then
+	keep(Settings.changed:Connect(function(changed)
+		if changed == key then
 			show()
 		end
-	end)
+	end))
 
 	local hit = Instance.new("TextButton") -- taller than the track, so it is easy to grab
 	hit.AnchorPoint = Vector2.new(0, 0.5)
@@ -90,18 +162,18 @@ local function sliderRow(parent: GuiObject, row: { key: string, title: string, u
 	local dragging = false
 	local function drag(x: number)
 		local t = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-		Settings.set(row.key, range.low + t * (range.high - range.low))
+		Settings.set(key, range.low + t * (range.high - range.low))
 	end
-	hit.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
+	local function isPointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	keep(hit.InputBegan:Connect(function(input)
+		if isPointer(input) then
 			dragging = true
 			drag(input.Position.X)
 		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
+	end))
+	keep(UserInputService.InputChanged:Connect(function(input)
 		if
 			dragging
 			and (
@@ -111,51 +183,95 @@ local function sliderRow(parent: GuiObject, row: { key: string, title: string, u
 		then
 			drag(input.Position.X)
 		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
+	end))
+	keep(UserInputService.InputEnded:Connect(function(input)
+		if dragging and isPointer(input) then
 			dragging = false
+			if string.sub(key, -6) == "Volume" then
+				Sounds.play("UiClick") -- so the new level can be heard
+			end
 		end
+	end))
+end
+
+-- Dark green when open, parchment otherwise, like the tome's buttons.
+local function styleTab(button: TextButton, open: boolean)
+	button.BackgroundColor3 = if open then TomeArt.CLOTH else TomeArt.TILE
+	button.TextColor3 = if open then Theme.GOLD else Theme.INK_TEXT
+	button.TextStrokeTransparency = 1
+	Theme.stroke(button, if open then Theme.GOLD else TomeArt.LINE, if open then 2 else 1, 0)
+end
+
+-- The wax seal that closes the window: a disc, a darker inner ring, a gold ring and a cross of two thin bars.
+local function waxSeal(parent: Instance, close: () -> ()): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = "Close"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromOffset(44, 44)
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	local disc = Instance.new("Frame")
+	disc.BackgroundColor3 = Theme.WAX
+	disc.BorderSizePixel = 0
+	disc.Size = UDim2.fromScale(1, 1)
+	Theme.corner(disc, 22)
+	Theme.stroke(disc, Theme.GOLD, 1.5, 0)
+	disc.Parent = button
+	local ring = Instance.new("Frame")
+	ring.BackgroundTransparency = 1
+	ring.Position = UDim2.fromOffset(5, 5)
+	ring.Size = UDim2.new(1, -10, 1, -10)
+	Theme.corner(ring, 17)
+	Theme.stroke(ring, Theme.WAX:Lerp(Color3.new(0, 0, 0), 0.4), 2, 0)
+	ring.Parent = disc
+	for _, angle in { 45, -45 } do
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(0.5, 0.5)
+		bar.Size = UDim2.fromOffset(3, 18)
+		bar.Rotation = angle
+		bar.BackgroundColor3 = Theme.PARCHMENT
+		bar.BorderSizePixel = 0
+		bar.Parent = disc
+	end
+	local function lit(on: boolean)
+		local info = TweenInfo.new(0.12)
+		local lighter = Theme.WAX:Lerp(Color3.new(1, 1, 1), 0.2)
+		TweenService:Create(scale, info, { Scale = if on then 1.1 else 1 }):Play()
+		TweenService:Create(disc, info, { BackgroundColor3 = if on then lighter else Theme.WAX }):Play()
+	end
+	button.MouseEnter:Connect(function()
+		lit(true)
 	end)
+	button.MouseLeave:Connect(function()
+		lit(false)
+	end)
+	button.SelectionGained:Connect(function()
+		lit(true)
+	end)
+	button.SelectionLost:Connect(function()
+		lit(false)
+	end)
+	button.Activated:Connect(function()
+		Sounds.play("UiClick")
+		close()
+	end)
+	button.Parent = parent
+	return button
 end
 
--- A headed block in the scrolling body; `height` is that of its content below the heading.
-local function section(parent: Instance, order: number, text: string, height: number): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = text
-	frame.BackgroundTransparency = 1
-	frame:SetAttribute("Paper", true)
-	frame.LayoutOrder = order
-	frame.Size = UDim2.new(1, 0, 0, 30 + height)
-	frame.Parent = parent
-	local head = Theme.label(frame, text, { size = 18, title = true, color = Theme.GOLD })
-	head.Position = UDim2.fromOffset(20, 2)
-	head.Size = UDim2.new(1, -40, 0, 24)
-	return frame
-end
-
--- Refills a section with rows of two columns, and sizes it to them.
-local function fillLines(frame: Frame, lines: { { string } })
-	for _, child in frame:GetChildren() do
-		if child.Name == "Line" then
-			child:Destroy()
+local function groupOf(action: string): number
+	local lower = string.lower(action)
+	for i, group in GROUPS do
+		for _, word in group.words do
+			if string.find(lower, word, 1, true) then
+				return i
+			end
 		end
 	end
-	for i, line in lines do
-		local y = 30 + (i - 1) * LINE
-		local left = Theme.label(frame, line[1], { size = 14, bold = true, color = Theme.TEXT })
-		left.Name = "Line"
-		left.Position = UDim2.fromOffset(28, y)
-		left.Size = UDim2.new(0.4, -28, 0, LINE)
-		local right = Theme.label(frame, line[2], { size = 14, color = Theme.TEXT })
-		right.Name = "Line"
-		right.Position = UDim2.new(0.4, 6, 0, y)
-		right.Size = UDim2.new(0.6, -26, 0, LINE)
-	end
-	frame.Size = UDim2.new(1, 0, 0, 30 + #lines * LINE + 10)
+	return #GROUPS
 end
 
 local function build(): ScreenGui
@@ -170,86 +286,231 @@ local function build(): ScreenGui
 	limit.Parent = panel
 	local title = Theme.label(panel, "Settings", { size = 24, title = true, color = Theme.GOLD })
 	title.Position = UDim2.fromOffset(20, 12)
-	title.Size = UDim2.fromOffset(160, 30)
-	local stats = Theme.label(panel, "", { size = 12, color = Theme.MUTED, alignX = Enum.TextXAlignment.Right })
-	stats.Name = "Stats"
-	stats.Position = UDim2.new(1, -220, 0, 18)
-	stats.Size = UDim2.fromOffset(150, 18)
-	local close = Theme.button(panel, "X", 16)
-	close.Position = UDim2.new(1, -56, 0, 6)
-	close.Size = UDim2.fromOffset(44, 44)
-	close.Activated:Connect(function()
+	title.Size = UDim2.fromOffset(200, 32)
+	local function close()
 		gui.Enabled = false
-	end)
+	end
+	local seal = waxSeal(panel, close)
+	seal.AnchorPoint = Vector2.new(1, 0)
+	seal.Position = UDim2.new(1, -10, 0, 6)
+
+	local bar = Instance.new("Frame")
+	bar.Name = "Tabs"
+	bar.BackgroundTransparency = 1
+	bar.Position = UDim2.fromOffset(12, 56)
+	bar.Size = UDim2.new(1, -24, 0, 44)
+	bar.Parent = panel
+	local barLayout = Instance.new("UIListLayout")
+	barLayout.FillDirection = Enum.FillDirection.Horizontal
+	barLayout.Padding = UDim.new(0, 4)
+	barLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	barLayout.Parent = bar
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Body"
-	body.Position = UDim2.fromOffset(4, 56)
-	body.Size = UDim2.new(1, -8, 1, -64)
+	body.Position = UDim2.fromOffset(8, 108)
+	body.Size = UDim2.new(1, -16, 1, -116)
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
-	body.ScrollBarThickness = 6
-	body.ScrollBarImageColor3 = Theme.WOOD
+	body.ClipsDescendants = true
+	body.ScrollBarThickness = 5
+	body.ScrollBarImageColor3 = TomeArt.LINE
+	body.ScrollBarImageTransparency = 0
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.Parent = panel
+	pad(body, 8, 4, 14, 8)
 	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = body
 
-	local display = section(body, 1, "Display", #ROWS * ROW + 52)
-	for i, row in ROWS do
-		sliderRow(display, row, 30 + (i - 1) * ROW)
-	end
-	local tierName = Theme.label(display, "Graphics", { size = 16, color = Theme.TEXT })
-	tierName.Position = UDim2.fromOffset(20, 30 + #ROWS * ROW + 10)
-	tierName.Size = UDim2.fromOffset(200, 22)
-	local tier = Theme.button(display, Quality.tier(), 14)
-	tier.Position = UDim2.new(1, -156, 0, 30 + #ROWS * ROW)
-	tier.Size = UDim2.fromOffset(136, 44)
-	tier.Activated:Connect(function()
-		tier.Text = Quality.cycle()
-	end)
+	local current = "Audio"
+	local leaving: Player? = nil
+	local conns: { RBXScriptConnection } = {}
+	local statsRun = 0
+	local tabButtons: { [string]: TextButton } = {}
 
-	local who = section(body, 2, "Players", 0)
-	local function showPlayers(leaving: Player?)
-		local lines = {}
-		for _, other in Players:GetPlayers() do
-			if other ~= leaving then
-				local rank = other:GetAttribute("ReaderRank")
-				table.insert(lines, { other.DisplayName, `@{other.Name}{if rank then `  Reader {rank}` else ""}` })
+	local function keep(conn: RBXScriptConnection)
+		table.insert(conns, conn)
+	end
+
+	local function heading(order: number, text: string)
+		textLabel(body, text, { size = 18, title = true, color = Theme.GOLD }, UDim2.fromScale(1, 0)).LayoutOrder =
+			order
+	end
+
+	local function showAudio()
+		for i, volume in VOLUMES do
+			sliderRow(body, i, volume.key, volume.title, percent, keep)
+		end
+	end
+
+	local function showGraphics()
+		local row = flowRow(body, 1)
+		textLabel(row, "Graphics quality", { size = 16, color = Theme.TEXT }, UDim2.new(1, -156, 0, 0))
+		local tier = Theme.button(row, Quality.tier(), 14)
+		tier.BackgroundColor3 = TomeArt.CLOTH
+		tier.Size = UDim2.fromOffset(146, 44)
+		tier.Activated:Connect(function()
+			tier.Text = Quality.cycle()
+		end)
+		sliderRow(body, 2, "MinimapSize", "Minimap size", pixels, keep)
+		local stats = textLabel(body, "", { size = 14, color = Theme.MUTED }, UDim2.fromScale(1, 0))
+		stats.LayoutOrder = 3
+		statsRun += 1 -- a quick tab change leaves one loop, not two
+		local run = statsRun
+		task.spawn(function()
+			while stats.Parent and gui.Enabled and statsRun == run do
+				local dt = RunService.RenderStepped:Wait() -- one frame sampled every STATS_TICK
+				local ping = math.floor(Players.LocalPlayer:GetNetworkPing() * 1000 + 0.5)
+				stats.Text = `{math.floor(1 / math.max(dt, 1e-3) + 0.5)} FPS   {ping} ms`
+				task.wait(STATS_TICK)
+			end
+		end)
+	end
+
+	local function showControls()
+		local input = UserInputService.PreferredInput
+		if input == Enum.PreferredInput.Touch then -- the touch buttons say what they do
+			textLabel(
+				body,
+				"On a touch screen every action has its own button.",
+				{ size = 16, color = Theme.TEXT },
+				UDim2.fromScale(1, 0)
+			).LayoutOrder =
+				1
+			return
+		end
+		local grouped: { { { string } } } = {}
+		for i = 1, #GROUPS do
+			grouped[i] = {}
+		end
+		local lines: { { string } } = if input == Enum.PreferredInput.Gamepad
+			then Controls.GAMEPAD
+			else Controls.KEYBOARD
+		for _, line in lines do
+			table.insert(grouped[groupOf(line[2])], line)
+		end
+		local order = 0
+		for i, group in GROUPS do
+			if #grouped[i] > 0 then
+				order += 1
+				heading(order, group.title)
+				for _, line in grouped[i] do
+					order += 1
+					local row = flowRow(body, order)
+					local plate = Instance.new("Frame")
+					plate.BackgroundColor3 = TomeArt.TILE
+					plate.BorderSizePixel = 0
+					plate.AutomaticSize = Enum.AutomaticSize.Y
+					plate.Size = UDim2.fromScale(0.36, 0)
+					plate:SetAttribute("Paper", true)
+					Theme.corner(plate, 3)
+					Theme.stroke(plate, TomeArt.LINE, 1.5, 0)
+					pad(plate, 6, 6, 6, 6)
+					plate.Parent = row
+					textLabel(
+						plate,
+						line[1],
+						{ size = 14, bold = true, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center },
+						UDim2.fromScale(1, 0)
+					)
+					textLabel(row, line[2], { size = 14, color = Theme.TEXT }, UDim2.new(0.64, -10, 0, 0))
+				end
 			end
 		end
-		fillLines(who, lines)
 	end
-	local keys = section(body, 3, "Controls", 0)
-	local function showKeys()
-		local input = UserInputService.PreferredInput
-		keys.Visible = input ~= Enum.PreferredInput.Touch -- the touch buttons say what they do
-		fillLines(keys, if input == Enum.PreferredInput.Gamepad then Controls.GAMEPAD else Controls.KEYBOARD)
+
+	local function showPlayers()
+		local order = 0
+		for _, other in Players:GetPlayers() do
+			if other ~= leaving then
+				order += 1
+				local rank = other:GetAttribute("ReaderRank")
+				local row = flowRow(body, order)
+				textLabel(
+					row,
+					other.DisplayName,
+					{ size = 14, bold = true, color = Theme.TEXT },
+					UDim2.fromScale(0.4, 0)
+				)
+				textLabel(
+					row,
+					`@{other.Name}{if rank then `  Reader {rank}` else ""}`,
+					{ size = 14, color = Theme.TEXT },
+					UDim2.new(0.6, -10, 0, 0)
+				)
+			end
+		end
 	end
+
+	local pages: { [string]: () -> () } =
+		{ Audio = showAudio, Graphics = showGraphics, Controls = showControls, Players = showPlayers }
+
+	local function render(tab: string)
+		for _, conn in conns do
+			conn:Disconnect()
+		end
+		table.clear(conns)
+		for _, child in body:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		statsRun += 1
+		for name, button in tabButtons do
+			styleTab(button, name == tab)
+		end
+		pages[tab]()
+		body.CanvasPosition = Vector2.zero
+	end
+
+	for i, name in TABS do
+		local button = Theme.button(bar, name, 17)
+		button.LayoutOrder = i
+		button.Size = UDim2.new(0.25, -3, 1, 0)
+		button.AutoButtonColor = false
+		tabButtons[name] = button
+		button.Activated:Connect(function()
+			current = name
+			render(name)
+		end)
+	end
+
 	Players.PlayerAdded:Connect(function()
-		showPlayers()
+		if gui.Enabled and current == "Players" then
+			render(current)
+		end
 	end)
-	Players.PlayerRemoving:Connect(showPlayers)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(showKeys)
-	showPlayers()
-	showKeys()
+	Players.PlayerRemoving:Connect(function(player)
+		if gui.Enabled and current == "Players" then
+			leaving = player
+			render(current)
+			leaving = nil
+		end
+	end)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if gui.Enabled and current == "Controls" then
+			render(current)
+		end
+	end)
+	-- B closes the window when the selection is inside it
+	UserInputService.InputBegan:Connect(function(input)
+		local selected = GuiService.SelectedObject
+		if gui.Enabled and input.KeyCode == Enum.KeyCode.ButtonB and selected and selected:IsDescendantOf(gui) then
+			close()
+		end
+	end)
 
 	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
 		if not gui.Enabled then
 			return
 		end
-		tier.Text = Quality.tier()
-		showPlayers() -- ranks change while the window is shut
-		statsRun += 1 -- a quick close and reopen leaves one loop, not two
-		local run = statsRun
-		while gui.Enabled and statsRun == run do
-			local dt = RunService.RenderStepped:Wait() -- one frame sampled every STATS_TICK
-			local ping = math.floor(Players.LocalPlayer:GetNetworkPing() * 1000 + 0.5)
-			stats.Text = `{math.floor(1 / math.max(dt, 1e-3) + 0.5)} FPS   {ping} ms`
-			task.wait(STATS_TICK)
+		render(current) -- ranks, tier and keys change while the window is shut
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = tabButtons[current]
 		end
 	end)
 	return gui
@@ -275,9 +536,28 @@ function SettingsPanel.close()
 	end
 end
 
--- Tab is this window's key now, so Roblox's own player list goes: the window lists the players instead.
+-- Tab is this window's key now, so Roblox's own player list goes: the window lists the players instead. The volumes
+-- scale AudioMix.BUSES from the values the table had before any change.
 function SettingsPanel.start()
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
+	for _, volume in VOLUMES do
+		for _, bus in volume.buses do
+			baseGain[bus] = AudioMix.BUSES[bus]
+		end
+	end
+	local function apply(key: string)
+		for _, volume in VOLUMES do
+			if volume.key == key then
+				for _, bus in volume.buses do
+					AudioMix.BUSES[bus] = baseGain[bus] * Settings.get(key) / 100
+				end
+			end
+		end
+	end
+	for _, volume in VOLUMES do
+		apply(volume.key)
+	end
+	Settings.changed:Connect(apply)
 end
 
 return SettingsPanel

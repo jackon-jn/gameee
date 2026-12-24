@@ -121,54 +121,86 @@ it. It replaces the title screen and the falling-camera cinematic of 2026-12-17.
 Look (owner, 2026-12-23): layout and motion follow the owner's reference clip, with our own title, emblem and art. The
 art is painted by `tools/book/paint_tome.py`; its asset ids, sprite rects and colours are in `TomeArt`.
 
-Flow:
-- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a plank desk, with dust, in a set built on the
-  client, with its own camera. Hover
-  tilts the book and brightens its glow. A click opens the cover (`PageTurn`).
-- **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true), New
-  Journey, Settings, Credits / Help; right an ink plate that draws itself in. `Plate.IMAGE` is the one place to swap in
-  finished art.
-- **Hero spread** (`HeroSpread`, `BloodlineTab`, `Portrait`): left five icon tabs (skin, face, hair, outfit, bloodline)
-  over a grid of tiles, with Begin Journey and Back below (on phones under the portrait); right a live `ViewportFrame` portrait in a torn frame showing
-  look and bloodline.
-- **Way in**: the player is pulled into the book. A ring spreads from the button, the left page goes blank, scraps and
-  leaves stream to the portal and the book rushes up until the portal fills the screen; the hero waves, a flash, a dark
-  fade. Continue does the same: its ink plate first fades to the live portrait. Then the
-  camera and controls return on the spawn pad:
+Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156):
+- **Closed book** (`TomeSet`): a 3D book in green cloth and gold on a dark plank desk, with dust, in a set built on the
+  client, with its own camera. Hover tilts the book and brightens its glow. "Click the book to open it" pulses under the
+  book and always stays inside the screen. A click opens the cover (`PageTurn`).
+- **Menu spread** (`MenuSpread`, `Plate`): left Continue (only when the player attribute `IntroSeen` is true; the green
+  and gold primary button, else New Journey is), New Journey, Settings, Credits / Help; right the Central Meadows plate,
+  which draws itself in. A pointed-at entry grows a little and gets a diamond on each side. `Plate.IMAGE` is the one
+  place to swap the art.
+- **Character stage** (`HeroStage`, `HeroPanel` and its steps): New Journey rushes the camera through the plate to a
+  moonlit ruin over the mist, where the player's R6 character stands on a rune circle. Full screen, no viewport box. A
+  parchment panel in a green and gold frame holds the left side; the character is centred in what is left. Dragging the
+  scene turns the camera all the way round, the wheel, a pinch or the right stick's up and down zooms. Each step has its
+  own framing, and picking anything answers on the stage at once.
+  1. **Face & Hair**: skin, eyes, mouth, marks, hair, hair colour. Framing: head and shoulders.
+  2. **Attire & Movement**: shirt, trousers and their colours, one accessory, the trim colour; Idle, Walk and Run play
+     the R6 clips on the stage and save nothing. Framing: full body.
+  3. **Bloodline & Aura**: the roll (below). Framing: full body from a little lower.
+  4. **Finalize**: first and last name from lists, with a dice button; bloodline, passive and bonuses; Begin Journey.
+  Back on step 1 returns to the book.
+- **Way in**: Continue pulls the player into the book: a ring spreads from the button, the left page goes blank, scraps
+  stream to the plate and the book rushes up until the plate fills the screen, then a flash and a dark fade. Begin
+  Journey does it on the stage: the panel slides away, the aura flares, the camera pushes in, a flash. Then the camera
+  and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
   hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
-- The open book is a flat ScreenGui, not a SurfaceGui, so text stays sharp and taps work. Buttons are 44 px or taller; a
-  screen under 520 px high uses the compact layout, a taller one scales the full layout.
-- While it is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience lights
-  the study. Everything the menu made is destroyed on the way in, even if the menu errors.
+- The open book and the panel are flat ScreenGuis, not SurfaceGuis, so text stays sharp and taps work. Buttons are 44 px
+  or taller; a screen under 520 px high uses the compact layout, a taller one scales the full layout.
+- While the menu is up the player attribute `InTome` is true (client only), every other ScreenGui is hidden and Ambience
+  lights the study; on the stage `InStage` is true as well and Ambience holds a clear moonlit night. Everything the menu
+  made is destroyed on the way in, even if the menu errors.
 - The menu waits up to 100 s for the save on "Opening your page...", longer than the server's own 90 s limit, which kicks
   with "please rejoin": a returning player never sees the new-player menu because a save is slow. Past 100 s (a server
   that neither loads nor kicks) it goes on without the save, so it never traps a player. A save that lands later
   brings Continue and the saved look back into the open menu; if the player is already in the world, only the parts of
   the look they picked are saved over it, and `Funnel.IntroDone` waits until they have a bloodline.
-- `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette or zoom; fades only.
-- New Journey on an existing save warns, then opens the Hero spread. It changes looks and bloodline only: gold, items and
+- `GuiService.ReducedMotionEnabled`: no tilt, page turn, roulette, camera flight or shake; fades and cuts only.
+- New Journey on an existing save warns, then opens the stage. It changes looks, name and bloodline only: gold, items and
   story stay. A full reset is not built.
 - Begin Journey needs a bloodline once the save is loaded; without one it leads to the roll.
+- R6 only: no rig choice, body scale or gender swap, so animations, hitboxes, auras and limb gear fit every player. No
+  path or element choice either: identity is the bloodline.
 
-Appearance (server `Appearance`, saved key `Appearance` = `{ skin, face, hair, outfit }`): the choices are ids in
-`src/shared/Looks.luau`; `src/shared/Dress.luau` puts them on the real character and the portrait alike. The menu sends
-`Appearance.Set(skin, face, hair, outfit)` once, at Begin Journey (2 a second); the server refuses any id not in `Looks`.
-Player attributes `Look_skin`, `Look_face`, `Look_hair`, `Look_outfit`.
+Appearance (server `Appearance`, saved key `Appearance`, one id per kind): the kinds are `Looks.KINDS` = skin, eyes,
+mouth, mark, hair, hairColor, shirt, shirtColor, trousers, trousersColor, accessory, accent, first, last, and the choices
+are ids in `src/shared/Looks.luau`. `src/shared/Dress.luau` puts them on the real character and the stage's alike. The
+menu sends `Appearance.Set(look)` once, at Begin Journey (2 a second); the server refuses a look with a missing kind or
+an id not in `Looks`, and copies only the known kinds. A saved kind that is missing or unknown falls back to its default
+alone. Player attributes `Look_<kind>`. Migration 3 to 4 turns the old `face` into eyes, mouth and mark, and the old
+`outfit` into shirt, trousers, their colours, the accessory and the trim.
+The name is picked from lists, never typed, so there is nothing to filter: with both parts chosen the server sets the
+character's `Humanoid.DisplayName`. Old saves have none and keep the account's display name.
 Every player is the same character (owner, 2026-12-22): the game's own R6 rig `StarterPlayer.StarterCharacter`, starting
-from `Looks.DEFAULT`, in the portrait and in the world. A player's Roblox avatar is never shown
-(`StarterPlayer.LoadCharacterAppearance` is false).
+from `Looks.DEFAULT`, on the stage and in the world. A player's Roblox avatar is never shown
+(`StarterPlayer.LoadCharacterAppearance` is false). Faces are decals stacked on the head, clothes are see-through detail
+templates over the body colours; both are painted by `tools/book/paint_looks.py`.
 
-Bloodline tab: name, rarity, passive, stats, free rolls left, price, and the real odds of the next roll. A reroll asks
-first, and "Yes" ignores taps for 0.7 s because it sits where Roll was. The names spin, then the server's result lands
-with a border in the rarity's colour, sound and sparks; a tap skips the spin. Server rules: `docs/spec/SYSTEMS.md`
-"Bloodline".
+Bloodline step: name, rarity, passive, bars for health and speed, free rolls left and the price. The real odds of the next
+roll are in a tooltip on "Odds" (hover, tap or gamepad focus). A reroll asks
+first, and "Yes" ignores taps for 0.7 s because it sits where Roll was. The names spin while the character gathers light,
+then the server's result lands with a border in the rarity's colour, a burst, a pose, sound and sparks; a tap skips the
+spin. Server rules: `docs/spec/SYSTEMS.md` "Bloodline".
 
 Abuse: the client sends no price, chance or result. A roll names the bloodline the player was looking at, so a repeated or
-late request is dropped. The charge, roll and save change happen in one server step with no yield.
+late request is dropped. The charge, roll and save change happen in one server step with no yield. Looks and names change
+nothing in a fight.
+
+## Settings (2026-12-24)
+
+Client `SettingsPanel`, opened with Tab, from the HUD menu and from the tome. Four tabs, one page each: **Audio** (Master,
+Effects, Interface, Ambience, 0 to 100), **Graphics** (quality tier, minimap size, frame rate and ping), **Controls** (the
+keys of the input in use, under Movement, Combat and skills, Interface) and **Players** (the server's player list; the
+Roblox one is off). A row is as tall as its text, so rows never overlap. The wax seal closes the window.
+
+Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
+`AmbienceVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
+and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
+volumes: Effects = `Sfx`, Interface = `Ui`, Ambience = `Ambience` and `Beds`.
 
 ## Shared moments (2026-12-13)
 
@@ -1080,7 +1112,7 @@ All paper, leather and gold from `Theme`; nothing overlaps the hotbar or the tou
 | 2 | sky by height | camera y over 4,550 | `CloudAtmosphereController.step` |
 | 3 | the isles' warm light, or the underworld | camera around the isles, or inside the underworld's bounds | `Realms.step` |
 | 4 | water | terrain water at the camera | `Underwater.step` |
-| 5 | the tome menu's study | `InTome` on the player | `Ambience` |
+| 5 | the tome menu's study, and its moonlit stage | `InTome`, `InStage` on the player | `Ambience` |
 
 Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
 

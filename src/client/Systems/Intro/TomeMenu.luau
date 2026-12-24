@@ -3,6 +3,7 @@
 -- book as flat pages, so text stays sharp and buttons work on touch. Owns the page turns, the way into the world and
 -- the clean-up of everything the menu made.
 local ContentProvider = game:GetService("ContentProvider")
+local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,8 +11,10 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local Looks = require(ReplicatedStorage.Shared.Looks)
-local HeroSpread = require(script.Parent.HeroSpread)
+local HeroPanel = require(script.Parent.HeroPanel)
+local HeroStage = require(script.Parent.HeroStage)
 local MapArt = require(script.Parent.Parent.Parent.MapArt)
 local MenuSpread = require(script.Parent.MenuSpread)
 local Page = require(script.Parent.Page)
@@ -30,13 +33,18 @@ local BREATH_SECONDS = 0.14 -- the book draws back before it pulls the player in
 local PULL_SECONDS = 0.95
 local HOLD_SECONDS = 0.35 -- inside the picture, before the flash
 local FADE_SECONDS = 0.3
+local HINT_SIZE = 24
+local HINT_MARGIN = 18 -- px between the hint and the screen's bottom edge
+local HINT_CYCLE = 1.6 -- seconds of one fade-pulse
+local HERO_RUSH = 0.55 -- the plate rushes up on the way to the stage
+local PANEL_SECONDS = 0.35 -- the hero panel slides in
 local SCRAPS = 34 -- bits of paper, leaves and light pulled in with the player
 local BOOK_HEIGHT = 720 -- px of screen the book is laid out for; other screens scale it
 local PHONE_HEIGHT = 520 -- px; a lower screen keeps its text at full size
 local COMPACT_HEIGHT = 600 -- px; a lower book uses the phone layout
 local FLASH = Color3.fromRGB(255, 246, 222)
 
-local SPREADS: { [string]: (Frame, Frame, Page.Context) -> () } = { Menu = MenuSpread, Hero = HeroSpread }
+local SPREADS: { [string]: (Frame, Frame, Page.Context) -> () } = { Menu = MenuSpread }
 
 local TomeMenu = {}
 
@@ -239,17 +247,38 @@ function TomeMenu.show(handover: () -> ())
 			if UserInputService.PreferredInput == Enum.PreferredInput.Touch
 				then "Tap the book to open it"
 				else "Click the book to open it",
-			{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+			{ size = HINT_SIZE, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
-		hint.AnchorPoint = Vector2.new(0.5, 0)
+		hint.AnchorPoint = Vector2.new(0.5, 1)
 		hint.FontFace = Page.ITALIC
-		hint.Size = UDim2.new(1, -40, 0, 28)
+		hint.Size = UDim2.new(1, -40, 0, HINT_SIZE + 8)
+		hint.TextStrokeColor3 = Theme.INK
+		hint.TextStrokeTransparency = 0.25
+		hint.ZIndex = 2
+		-- With no room under the book the hint sits on the desk, over a soft dark band.
+		local band = Instance.new("Frame")
+		band.AnchorPoint = Vector2.new(0.5, 1)
+		band.BackgroundColor3 = Theme.INK
+		band.BorderSizePixel = 0
+		band.Position = UDim2.fromScale(0.5, 1)
+		band.Size = UDim2.new(1, 0, 0, 110)
+		band.Visible = false
+		band.Parent = screen
+		local soft = Instance.new("UIGradient")
+		soft.Rotation = 90
+		soft.Transparency = NumberSequence.new(1, 0.25)
+		soft.Parent = band
 		local function placeCover()
 			local at, size = set.bookRect()
 			cover.Position = UDim2.fromOffset(at.X, at.Y)
 			cover.Size = UDim2.fromOffset(size.X, size.Y)
-			local under = math.min(at.Y + size.Y + 6, screen.AbsoluteSize.Y - 30)
-			hint.Position = UDim2.fromOffset(at.X + size.X / 2, under)
+			local lowest = screen.AbsoluteSize.Y - HINT_MARGIN - select(2, GuiService:GetGuiInset()).Y
+			local under = at.Y + size.Y + 6 + HINT_SIZE + 8
+			band.Visible = under > lowest
+			hint.Position = UDim2.fromOffset(at.X + size.X / 2, math.min(under, lowest))
+			hint.TextTransparency = if still
+				then 0.1
+				else 0.275 + 0.225 * math.sin(os.clock() * math.pi * 2 / HINT_CYCLE)
 		end
 		local following = RunService.RenderStepped:Connect(placeCover)
 		table.insert(undo, function()
@@ -268,7 +297,10 @@ function TomeMenu.show(handover: () -> ())
 		cover.Activated:Wait()
 		following:Disconnect()
 		cover:Destroy()
-		hint:Destroy()
+		TweenService:Create(hint, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(band, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+		Debris:AddItem(hint, 0.3)
+		Debris:AddItem(band, 0.3)
 		set.hover(false)
 		set.open()
 
@@ -352,33 +384,62 @@ function TomeMenu.show(handover: () -> ())
 		local state: Page.State = {
 			look = Page.look({}),
 			picks = {},
-			kind = "skin",
-			tab = "Appearance",
+			step = 1,
 			loaded = player:GetAttribute("IntroSeen") ~= nil,
 		}
 		local shown = "Menu"
-		local turning = false
+		local busy = false -- a turn, hero, leaveHero, enter or begin is running: taps do nothing until it ends
 		local ctx: Page.Context
+		-- The stage: made by hero(), gone after leaveHero(). The panel is built into `holder`, the book is hidden.
+		local stage: HeroStage.Stage? = nil
+		local holder: Frame? = nil
+		local panelUp = false
+		table.insert(undo, function()
+			if stage then
+				stage.destroy()
+			end
+		end)
 
+		local function blood(): Bloodlines.Bloodline?
+			return Bloodlines.get(player:GetAttribute("Bloodline"))
+		end
+
+		-- Builds what is open again: the hero panel when the stage is up, else the book's spread.
 		local function build()
 			closeSpread()
 			state.look = Page.look(state.picks)
+			if stage then
+				if panelUp and holder then
+					holder:ClearAllChildren()
+					stage.show(state.look, blood())
+					HeroPanel(holder, ctx, stage)
+				end
+				return
+			end
 			left:ClearAllChildren()
 			right:ClearAllChildren()
 			SPREADS[shown](left, right, ctx)
 		end
 
+		-- Takes the one place in line for a transition; false while another runs or the menu is over.
+		local function lock(): boolean
+			if busy or over then
+				return false
+			end
+			busy = true
+			return true
+		end
+
 		local function turn(spread: string, back: boolean)
-			if turning or over then
+			if not lock() then
 				return
 			end
-			turning = true
 			SettingsPanel.close()
 			shown = spread
 			Sounds.play("PageTurn", nil, 0.6)
 			if still then
 				build()
-				turning = false
+				busy = false
 				return
 			end
 			-- The ink goes, a sheet lifts off one side, shrinks to the spine, then lays itself down on the other.
@@ -418,13 +479,36 @@ function TomeMenu.show(handover: () -> ())
 			end
 			leaves[0].Visible = false
 			leaves[1].Visible = false
-			turning = false
+			busy = false
+		end
+
+		-- The whole book rushes up until `portal` fills the screen.
+		local function rush(portal: GuiObject, seconds: number)
+			local full = veilGui.AbsoluteSize
+			local size = portal.AbsoluteSize
+			local middle = book.AbsolutePosition + book.AbsoluteSize / 2
+			local offset = portal.AbsolutePosition + size / 2 - middle
+			local grow = math.max(full.X / size.X, full.Y / size.Y) * 1.08
+			local goal = veilGui.AbsolutePosition + full / 2 - offset * grow - screen.AbsolutePosition
+			local info = TweenInfo.new(seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+			TweenService:Create(scale, info, { Scale = scale.Scale * grow }):Play()
+			TweenService:Create(book, info, { Position = UDim2.fromOffset(goal.X, goal.Y) }):Play()
+		end
+
+		-- The flash, the dark behind it, and the way into the world.
+		local function flashIn()
+			veil.BackgroundColor3 = FLASH
+			fadeVeil(0, 0.16)
+			task.wait(0.18)
+			TweenService:Create(veil, TweenInfo.new(FADE_SECONDS), { BackgroundColor3 = Theme.INK }):Play()
+			task.wait(FADE_SECONDS)
+			entered:Fire()
 		end
 
 		-- Pulls the player into the book: a ring of light on the pressed button, then the whole book rushes up until the
 		-- picture is the screen, with loose paper spiralling in, and a flash hands over to the world.
-		local function enter(portal: Frame, push: ((number) -> ())?, from: GuiObject)
-			if over or turning then
+		local function enter(portal: Frame, from: GuiObject)
+			if not lock() then
 				return
 			end
 			over = true
@@ -455,40 +539,168 @@ function TomeMenu.show(handover: () -> ())
 			left.Visible = false
 			(from.Parent :: GuiObject).Visible = false -- on phones the buttons sit under the portal
 			Sounds.play("Whoosh", nil, 0.7)
-			if push then
-				push(PULL_SECONDS + HOLD_SECONDS)
-			end
 			local clear = pullIn(veilGui, portal, PULL_SECONDS)
-			local full = veilGui.AbsoluteSize
-			local size = portal.AbsoluteSize
-			local middle = book.AbsolutePosition + book.AbsoluteSize / 2
-			local offset = portal.AbsolutePosition + size / 2 - middle
-			local grow = math.max(full.X / size.X, full.Y / size.Y) * 1.08
-			local goal = veilGui.AbsolutePosition + full / 2 - offset * grow - screen.AbsolutePosition
-			local rush = TweenInfo.new(PULL_SECONDS, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-			TweenService:Create(scale, rush, { Scale = scale.Scale * grow }):Play()
-			TweenService:Create(book, rush, { Position = UDim2.fromOffset(goal.X, goal.Y) }):Play()
+			rush(portal, PULL_SECONDS)
 			task.wait(PULL_SECONDS)
 			clear()
 			ring:Destroy()
 			task.wait(HOLD_SECONDS)
-			veil.BackgroundColor3 = FLASH
-			fadeVeil(0, 0.16)
-			task.wait(0.18)
-			TweenService:Create(veil, TweenInfo.new(FADE_SECONDS), { BackgroundColor3 = Theme.INK }):Play()
-			task.wait(FADE_SECONDS)
-			entered:Fire()
+			flashIn()
+		end
+
+		-- Book to stage: the plate rushes up and fades to parchment, the book goes, the stage flies in, then the panel.
+		local function hero()
+			if not lock() then
+				return
+			end
+			SettingsPanel.close()
+			GuiService.SelectedObject = nil
+			closeSpread()
+			book.Interactable = false
+			Sounds.play("PageTurn", nil, 0.6)
+			veil.BackgroundColor3 = TomeArt.PAPER
+			if still then
+				fadeVeil(0, FADE_SECONDS)
+				task.wait(FADE_SECONDS)
+			else
+				local fade = TweenInfo.new(
+					HERO_RUSH * 0.5,
+					Enum.EasingStyle.Quad,
+					Enum.EasingDirection.In,
+					0,
+					false,
+					HERO_RUSH * 0.5
+				)
+				TweenService:Create(veil, fade, { BackgroundTransparency = 0 }):Play()
+				rush((right:FindFirstChild("Plate") or right) :: GuiObject, HERO_RUSH)
+				task.wait(HERO_RUSH)
+			end
+			shade.Visible = false
+			book.Visible = false
+			set.pause(true)
+			local surface = Instance.new("Frame")
+			surface.Name = "StageSurface"
+			surface.Active = true
+			surface.BackgroundTransparency = 1
+			surface.Size = UDim2.fromScale(1, 1)
+			surface.Parent = screen
+			local panel = Instance.new("Frame")
+			panel.Name = "StagePanel"
+			panel.BackgroundTransparency = 1
+			panel.Position = UDim2.fromScale(-0.6, 0)
+			panel.Size = UDim2.fromScale(1, 1)
+			panel.ZIndex = 2
+			panel.Parent = screen
+			holder = panel
+			local made = HeroStage.new(surface)
+			stage = made
+			made.show(Page.look(state.picks), blood())
+			fadeVeil(1, 0.6)
+			made.arrive()
+			panelUp = true
+			build() -- reads the look again: the save may have arrived during the flight
+			if still then
+				panel.Position = UDim2.fromScale(0, 0)
+			else
+				TweenService
+					:Create(panel, TweenInfo.new(PANEL_SECONDS, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+						Position = UDim2.fromScale(0, 0),
+					})
+					:Play()
+				task.wait(PANEL_SECONDS)
+			end
+			busy = false
+		end
+
+		-- Slides the panel out to the left.
+		local function slideOut(panel: Frame)
+			TweenService:Create(panel, TweenInfo.new(PANEL_SECONDS, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+				Position = UDim2.fromScale(-0.6, 0),
+			}):Play()
+		end
+
+		-- Stage back to the book's Menu spread.
+		local function leaveHero()
+			local panel, made = holder, stage
+			if not panel or not made or not lock() then
+				return
+			end
+			SettingsPanel.close()
+			GuiService.SelectedObject = nil
+			panelUp = false
+			closeSpread()
+			veil.BackgroundColor3 = Theme.INK
+			fadeVeil(0, PANEL_SECONDS)
+			if not still then
+				slideOut(panel)
+			end
+			task.wait(PANEL_SECONDS)
+			stage = nil
+			made.destroy()
+			panel:Destroy()
+			holder = nil
+			local surface = screen:FindFirstChild("StageSurface")
+			if surface then
+				surface:Destroy()
+			end
+			set.pause(false)
+			scale.Scale = fit
+			book.Position = UDim2.fromScale(0.5, 0.5)
+			book.Visible = true
+			book.Interactable = true
+			shade.Visible = true
+			shown = "Menu"
+			build()
+			fadeVeil(1, 0.5)
+			busy = false
+		end
+
+		-- Stage to the world.
+		local function begin()
+			local panel, made = holder, stage
+			if not panel or not made or not lock() then
+				return
+			end
+			over = true
+			SettingsPanel.close()
+			GuiService.SelectedObject = nil
+			panelUp = false
+			if still then
+				fadeVeil(0, FADE_SECONDS)
+				task.wait(FADE_SECONDS)
+				entered:Fire()
+				return
+			end
+			slideOut(panel)
+			made.leave()
+			flashIn()
+		end
+
+		-- Every transition runs protected: one that breaks ends the menu, so the player still gets into the world.
+		local function guarded(fn: (...any) -> ()): (...any) -> ()
+			return function(...)
+				local done, why = pcall(fn :: any, ...)
+				if not done then
+					warn(`[TomeMenu] {why}`)
+					over = true
+					entered:Fire()
+				end
+			end
 		end
 
 		ctx = {
 			state = state,
 			compact = layout(),
-			turn = turn,
-			enter = enter,
+			turn = guarded(turn),
+			enter = guarded(enter),
+			hero = guarded(hero),
+			leaveHero = guarded(leaveHero),
+			begin = guarded(begin),
 			onClose = function(fn)
 				table.insert(closers, fn)
 			end,
 		}
+
 		-- The save arrived, on time or after the wait was over (or the wait ended): shows the open spread again with it.
 		-- Its attributes come one by one, so one rebuild follows them all. A page turn builds the spread itself.
 		local queued = false
@@ -499,7 +711,7 @@ function TomeMenu.show(handover: () -> ())
 			queued = true
 			task.defer(function()
 				queued = false
-				if not over and not turning then
+				if not over and not busy then
 					build()
 				end
 			end)
