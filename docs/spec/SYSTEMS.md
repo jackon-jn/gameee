@@ -26,7 +26,9 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 
 ## MiniBossHeartbeat (client only)
 - Reads models tagged `MiniBoss` with attribute `Alive == true` and a `PrimaryPart`. Starts at 300 studs, strongest at
-  50. BPM 50..140. Edge vignette pulses on each beat. Stops when none are near or the player is dead.
+  50. BPM 50..140. Edge vignette pulses on each beat. The boss beat stops when none are near or the player is dead.
+- Also beats, faintly and without the vignette, for the player's own injuries (`Limbs.heartbeat`, `docs/MVP-SPEC.md`
+  "Limb injuries"); the stronger of the two sets the pace and volume.
 - No heartbeat sample exists in `Sounds.IDS`, so the looping "Rumble" asset (pitched down, volume pulsed lub-dub)
   stands in. Replace with a real heartbeat id when one is proven.
 

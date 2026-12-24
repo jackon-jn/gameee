@@ -827,7 +827,7 @@ The Memory Book becomes the player's journal, with four bookmark tabs on its rig
 ### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
 
 - Period keys from server UTC time `t` (`os.time()`): day `math.floor(t / 86400)`, week `math.floor((math.floor(t / 86400) + 3) / 7)` (weeks start Monday 00:00 UTC; 1970-01-01 was a Thursday). `nextDay(t)` and `nextWeek(t)` give the unix time of the next reset, for the timers.
-- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `mend` (another player's limb splinted, see Limb injuries), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
+- Counted kinds, all confirmed on the server: `forge` (a blade banked at the Forge), `travel` (a waystone trip that starts, after the stone's own checks), `golem` (credited at the roaming golem's payout), `mend` (another player's limb splinted or bandaged, see Limb injuries), `walk` (metres, `CombatUIConfig.METRES_PER_STUD`), `meet` (a creature species met: a different `EcoSpecies` within 30 studs, each species counted once per period).
 - `DAILY` pool (pick `DAILY_COUNT` = 3 distinct, `DAILY_GOLD` = 80 each): strike 2 blades, travel twice by waystone, walk 1,500 m, greet 2 kinds of creatures.
 - `WEEKLY` pool (pick `WEEKLY_COUNT` = 2 distinct, `WEEKLY_GOLD` = 400 each): strike 10 blades, travel 8 times by waystone, walk 10,000 m, fell the golem, greet 4 kinds of creatures.
 - The pick is seeded by `(userId, period key)`, so it is the same in every server and on rejoin.
@@ -866,7 +866,7 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Quests tab: filter chips All, Main, Side, Daily, Weekly, Done; one row per quest with title, giver or kind, a progress bar `n / goal`, the reward, a Follow toggle and, once done, Claim (daily, weekly) or "Hand it in to whoever asked" (side: at the giver on the plaza, or a `QuestBoard`). Main rows come from the story step and the current chapter. Each filter has its own written empty state. The footer holds the followed quest's ribbon, "N open · N done" and the reset timers.
 - Board view: the requests not yet taken, with Take, and active ones near the board with Hand in.
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
-- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, friends splinted, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
+- Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, friends treated, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
 - Opening and closing: the book is held in one hand (see [Held paper](#held-paper-the-map-and-the-book-in-hand-2026-12-22)).
 
 ## Held paper: the map and the book in hand (2026-12-22)
@@ -1159,8 +1159,10 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Rules
 
-- Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. An unbroken limb recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit. There are no dice.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp breaks a leg in one hit; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. There are no dice.
+- **One hit on a whole limb never breaks it**, whatever its damage: a limb that becomes Sprained is left with exactly `SPRAIN_HEALTH` 20. Any single full boss blow or hard landing on a bare Sprained limb then breaks it. Weaker hits add up instead: a wolf's bite, a knight's blade, a blow that gear took a share of, or most blows of a boss with a broken arm (`PartBreaks` scales them). A Splinted limb is not whole: a stomp breaks it again.
+- A sprain does not heal by itself: a bandage, a teammate or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1181,8 +1183,8 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Helping
 
-- A player with a broken limb carries a server-made ProximityPrompt "Splint" (hold `TREAT_TIME` 2 s, `HELP_RANGE` 8 studs). Each client hides it on its own character and while it has no splint.
-- It spends the **helper's** splint and heals the worst broken limb to Normal at once (a splint you put on yourself takes 60 s more). The helper gets the journal stat `mended` ("Friends splinted") and no gold, so it cannot be farmed for anything.
+- A player with a Broken or Sprained limb carries a server-made ProximityPrompt (hold `TREAT_TIME` 2 s, `HELP_RANGE` 8 studs). Each client words it "Splint" or "Bandage" by what it would do with the first aid it has, and hides it on its own character and while it has nothing that helps.
+- It spends the **helper's** splint or bandage on the limb `Limbs.nextTreatment` picks and heals it to Normal at once (a splint you put on yourself takes 60 s more). The helper gets the journal stat `mended` ("Friends treated") and no gold, so it cannot be farmed for anything.
 - Comeback: a boss that falls while one of your legs is Broken (not Splinted) shows the share card with the title "Won on one leg", within the card limits every moment shares (`MomentsConfig.COOLDOWN`, `MAX_PER_SESSION`). Cosmetic only, so staying hurt never pays.
 
 ### Server `Limbs`
@@ -1195,18 +1197,21 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 ### Client `Limbs`
 
-- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses first aid on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off.
+- Sound, short vignette and small shake on a break; a limp or a hanging arm on every hurt character within 150 studs (`Motor6D.Transform` in PreSimulation, never C0/C1, paused while `Ragdolled`); a four-limb figure beside the HP bar, shown only while hurt, where a tap (or key J, gamepad DPadLeft) uses first aid on the worst limb. No lasting screen effect. Reduced Motion turns the shake and the vignette off. A sprain is a toast that names the limb and what first aid would do next (a broken limb comes first).
+- Dressings, on every character, built by each client from the limb attributes: a Splinted limb wears two slats and two linen ties; a limb that went from Sprained or Broken to Normal wears a linen wrap for `WRAP_TIME` 60 s (only for clients that saw it happen). Massless, untouchable, no shadow.
+- Heartbeat (`MiniBossHeartbeat` plays it, so there is never a second one): two or more Broken limbs, or a Broken leg at night (`Limbs.heartbeat`). Sound only; the red screen edges stay the boss warning.
+- Blood marks: a character with a Broken limb leaves a small flat dark-red disc on the ground every `BLOOD_EVERY` studs it walks, for `BLOOD_TIME` seconds. Each client makes its own from a fixed pool (smaller on the Performance tier), within 100 studs of the camera, never on water, in the air or on anything that moves. Looks only: no enemy reads them. Wider detection waits for Horror Night (x1.25, decided 2026-12-24).
 - `Movement` multiplies walk speed and jump, and refuses sprint, double jump and glide, from the attributes.
 
 ### Abuse
 
 - No remote reports a hit, a fall or a heal. `Limbs.Treat` names a limb only; spamming it, naming a healthy limb or having no first aid does nothing.
-- The server times the hold on the help prompt (`HELP_SLACK` 0.5 s of lag allowed) and refuses a trigger without it, out of range, on yourself, or without a splint.
+- The server times the hold on the help prompt (`HELP_SLACK` 0.5 s of lag allowed) and refuses a trigger without it, out of range, on yourself, or without the splint or bandage the limb needs.
 - Speed and jump are client-simulated like all movement (see Movement, Trust), so a cheater can ignore a limp; the cooldown and the weapon damage are server-side. Leaving and rejoining clears injuries, as dying does.
 
 ### Hard landings
 
-- A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it recovers breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
+- A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it is treated breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
 - Safe: the hub, water, surfing, riding the stag, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
 - Server `Limbs/Falls` watches the replicated position and speed; there is no remote. There is no landing roll in the game yet, so none is exempt.
 

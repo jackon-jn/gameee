@@ -1,5 +1,5 @@
 --!strict
--- The four-limb figure right of the HP bar (the minimap is on the left on phones). Shown only while a limb is hurt; tapping it asks for a splint. A broken limb
+-- The four-limb figure right of the HP bar (the minimap is on the left on phones). Shown only while a limb is hurt; tapping it asks for first aid. A broken limb
 -- is bent as well as red, a splinted one is outlined, so the states read without colour.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -7,10 +7,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatHud = require(script.Parent.Parent.CombatHud)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local SIZE = Vector2.new(52, 60)
+local CAPTION = 150 -- px, the caption's width
 local BROKEN = Color3.fromRGB(214, 66, 54)
 local COLORS: { [Limbs.Status]: Color3 } = {
 	Normal = Theme.MUTED,
@@ -56,20 +58,25 @@ local function place()
 		button.Position = bar.Position + UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
 		button.Visible = hurt and bar.Visible
 		-- Touch: a full-size button with the caption above it, because the skill ring starts right of it on narrow phones.
-		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar.
+		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar. Above it
+		-- too when the skill slots start where the caption would stand; in the narrowest windows CombatHud lifts them out of
+		-- the way (they then start left of the figure).
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		rest = if touch then 1 else bar.Size.Y.Offset / SIZE.Y
 		scale.Scale = rest
-		caption.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0, 0.5)
-		caption.Position = if touch then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)
-		caption.TextXAlignment = if touch then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
-		caption.TextYAlignment = if touch then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
-		caption.Size = UDim2.fromOffset(150 / rest, 34 / rest)
+		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
+		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
+		local above = touch or (skills > left and skills < left + SIZE.X * rest + CAPTION + 8)
+		caption.AnchorPoint = if above then Vector2.new(1, 1) else Vector2.new(0, 0.5)
+		caption.Position = if above then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)
+		caption.TextXAlignment = if above then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+		caption.TextYAlignment = if above then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+		caption.Size = UDim2.fromOffset(CAPTION / rest, 34 / rest)
 		caption.TextSize = 13 / rest -- the caption's text keeps its size while the figure shrinks
 	end
 end
 
--- `text` is the caption above the figure; `treating` runs the splint bar.
+-- `text` is the caption; `treating` runs the splint bar.
 function Figure.show(character: Model?, text: string, treating: boolean)
 	hurt = false
 	for _, limb: Limbs.Limb in Limbs.ORDER do
@@ -96,7 +103,7 @@ function Figure.show(character: Model?, text: string, treating: boolean)
 	place()
 end
 
--- A short swell when a limb breaks.
+-- A short swell when a limb is sprained or broken.
 function Figure.pulse()
 	if not GuiService.ReducedMotionEnabled then
 		scale.Scale = 1.35 * rest
@@ -145,7 +152,7 @@ function Figure.build(onTap: () -> ())
 	local bar = hud:WaitForChild("Vitals")
 	if bar:IsA("GuiObject") then
 		vitals = bar
-		for _, property in { "Position", "Size", "Visible" } do
+		for _, property in { "AbsolutePosition", "AbsoluteSize", "Visible" } do
 			bar:GetPropertyChangedSignal(property):Connect(place)
 		end
 		place()
