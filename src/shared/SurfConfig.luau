@@ -1,6 +1,7 @@
 --!strict
 -- Numbers for the client Surf system (the page board on the sea, the sword on grass slopes) and the small pure helpers
 -- it uses, so the spec can test them. Contract: docs/MVP-SPEC.md "Surfing" and "Sword surfing".
+local CaveLayout = require(script.Parent.CaveLayout)
 local HubLayout = require(script.Parent.HubLayout)
 local WorldLayout = require(script.Parent.WorldLayout)
 
@@ -66,6 +67,14 @@ end
 -- True inside the hub square (the same box as server HubSafeZone): no sword riding there.
 function SurfConfig.inHub(pos: Vector3): boolean
 	return math.abs(pos.X) <= HubLayout.HALF and math.abs(pos.Z) <= HubLayout.HALF and pos.Y > WorldLayout.UNDER_Y / 2
+end
+
+-- Why no sword can be ridden at `pos`, for the player to read; nil where it can.
+function SurfConfig.noSword(pos: Vector3): string?
+	if SurfConfig.inHub(pos) then
+		return "The hub is no place for sword riding"
+	end
+	return if CaveLayout.caveAt(pos) then "It is too narrow in here to ride a sword" else nil
 end
 
 local EPSILON = 0.01

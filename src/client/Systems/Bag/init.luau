@@ -4,7 +4,7 @@
 -- stats, a click pins the card with its buttons, a double-click equips it (potions and food take a hold on the card's
 -- button instead) and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a click beside
 -- the panel closes it; so does walking off or being hurt. One full-screen panel at a time (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
--- in LimbSlots) and LimbGear.Repair: tools equip as from the hotbar, potions, food and slots go through Hotbar.
+-- in LimbSlots), LimbGear.Repair and Herbs.Examine: tools equip as from the hotbar, potions, food and slots go through Hotbar.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -18,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Mana = require(ReplicatedStorage.Shared.Mana)
@@ -301,6 +302,9 @@ local function effectText(id: string): string?
 	if not effect then
 		return nil
 	end
+	if effect.taste then
+		return "Nobody knows until someone tries"
+	end
 	local parts = {}
 	if effect.heal then
 		table.insert(
@@ -356,6 +360,9 @@ local function hint(entry: InventoryConfig.Entry): string
 		end
 		local keep = if not quickOf(entry) or isGamepad()
 			then ""
+			elseif HerbData.speciesOf(entry.id) then if isTouch()
+				then "Hold and drag it to a slot"
+				else "Drag it to a slot"
 			elseif isTouch() then "Tap a slot, or hold and drag"
 			else "1-6 or drag: keep it in that slot"
 		if not swallows(entry) or isGamepad() then
@@ -408,7 +415,8 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	end
 	local tool = toolOf[entry.id]
 	local quick, does = quickOf(entry), verb(entry)
-	Hotbar.pick(quick)
+	local raw = HerbData.speciesOf(entry.id) ~= nil
+	Hotbar.pick(if raw then nil else quick) -- a tap on a slot must light the lantern, not take the herb
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
@@ -450,9 +458,13 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardUse.Text = does or ""
 	view.cardSlot.Text = if price
 		then `Repair {price}g`
+		elseif raw then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
 	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
+	if isTouch() then
+		view.cardActions.Size = UDim2.new(1, 0, 0, 44)
+	end
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
 	paintStats()
@@ -642,14 +654,16 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off, nor health
+-- lost while poisoned: the cure is in here.
 local function watch(hum: Humanoid): RBXScriptConnection
 	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
+		local hurt = hum.Health < health and hum.MaxHealth == maxHealth and not player:GetAttribute("PoisonedUntil")
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
-		elseif (hum.Health < health and hum.MaxHealth == maxHealth) or (moving and wasStill) then
+		elseif hurt or (moving and wasStill) then
 			setOpen(false)
 		end
 		health, maxHealth = hum.Health, hum.MaxHealth
@@ -897,6 +911,15 @@ local function wire()
 		local slot = if shown then LimbSlots.slotOf(shown.id) else nil
 		if slot then
 			Net.fireServer("LimbGear.Repair", slot)
+			return
+		end
+		if shown and HerbData.speciesOf(shown.id) then
+			if player:GetAttribute("IsLightOn") == true then
+				Net.fireServer("Herbs.Examine", shown.id)
+			else
+				view.cardHint.Text = "Light your lantern to examine it"
+				view.cardHint.Visible = true
+			end
 			return
 		end
 		local quick = shown and quickOf(shown)

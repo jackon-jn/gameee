@@ -50,7 +50,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
-| `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
+| `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
@@ -369,7 +369,7 @@ The open world is split into regions; regular players can only be in regions ope
   - `Surf.Set` (client to server): `(on: boolean, mode: "Page" | "Sword" | nil)`; a missing mode is `"Page"`. The server checks the types (Net rate limit 4 per second), and accepts `true` only while the character is alive and, for `"Page"`, its root is between `SEA_Y - 8` and `SEA_Y + 12`; for `"Sword"`, outside the hub square (`SurfConfig.inHub`, the HubSafeZone box) and not `Ragdolled`. It sets the Player attribute `Surfing` (`"Page"` or `"Sword"`, or nil when off), and clears it on death, respawn and leave. The attribute is cosmetic: every client draws the page board, round bow spray (scaled by the `QualityTier`, as the swim wake; the wake drops its own spray under a surfer), foam trails that fan out and, above half speed, sparkling droplets bright enough to bloom, under any surfing character within `LOOK_RANGE`. For the rider only, the field of view widens with speed (up to `FOV_ADD` at full speed) and the camera rolls a few degrees into carved turns. A cheater can only show a board on themselves; speed stays client-side as in Movement. No saved data.
   - Local only: field of view widens by `FOV_ADD` above half speed, wind specks stream past, and the ride sound follows speed (`WindLoop` plus the sea `FountainLoop` until a surf loop is chosen); start plays `Whoosh` and `Splash`.
 - Sword surfing (2026-12-21, owner's sword-surf reference and answers: one V key, anywhere outside the hub, no stamina, speed only from slopes, a fast crash ragdolls and costs a little health worked out on the server). The same Surf systems; numbers in `SurfConfig.SWORD` with the pure `slopeAccel`, `nextSwordSpeed`, `crashDamage` and `inHub` (spec `SurfConfig.spec`).
-  - Start: V, ButtonX or the touch "Surf" button. Where the page board can start (deep sea) it rides the page; otherwise it rides the sword when the character is alive, past the intro, standing on dry ground within `GROUND_REACH` under its feet, not swimming, outside the hub, and past the crash cooldown. In the hub the note says "The hub is no place for sword riding". The first time the player stands on a slope of about 12 degrees or more outside the hub, a toast says "Ride your sword: press V on a grassy slope and let it carry you down". The ride starts with the run's own speed, so a sprint carries into it.
+  - Start: V, ButtonX or the touch "Surf" button. Where the page board can start (deep sea) it rides the page; otherwise it rides the sword when the character is alive, past the intro, standing on dry ground within `GROUND_REACH` under its feet, not swimming, outside the hub and the caves (`SurfConfig.noSword`), and past the crash cooldown. In the hub the note says "The hub is no place for sword riding". The first time the player stands on a slope of about 12 degrees or more outside the hub, a toast says "Ride your sword: press V on a grassy slope and let it carry you down". The ride starts with the run's own speed, so a sprint carries into it.
   - Ride: PlatformStanding, the same LinearVelocity and AlignOrientation as the page. The board follows the ground (a spring onto it plus its rise along the heading), tilts with the slope and leans into turns, and leaves the ground over a crest and falls under gravity until it lands. Speed comes only from the slope: `slopeAccel` (`PULL` 0.35 of gravity along the slope, about 18 studs/s² on 15 degrees) minus `FRICTION` 6 and `DRAG` speed² x 0.0012, up to `MAX_SPEED` 96; flat ground slows it, uphill stops it. The move keys steer at `TURN_RATE` 1.8 rad/s; without input the heading drifts downhill at `FALL_LINE_TURN` 0.5. Jump hops. It ends on V again, below `STOP_SPEED` 4 for `STOP_SECONDS` 1, on water under the board ("Swords sink: press V out at sea for a page"), on entering the hub, on death, respawn or a teleport.
   - Walls: a ray ahead at chest height and just above the board. A steep hit (normal Y under 0.5) at `speed x into` (the head-on part) of `CRASH_SPEED` 40 or more crashes; slower head-on it stops (above 12 studs/s with a light shake and the `Hit` sound); glancing (into under 0.7) it slides along the wall at 70% speed.
   - Crash, client: fires `Surf.Crash(impact)`, ends the ride, puts the humanoid in the Physics state with a bounce off the wall and a tumble, `Feel.hit("large")` (shake, hitstop, `Hit`), `StarImpact`, and a local burst of dust, grass bits and sparks at the hit. After `RAGDOLL_SECONDS` 1.8 it gets up; no ride starts for another `CRASH_COOLDOWN` 1.5 s.
@@ -1134,7 +1134,7 @@ All colours from `Theme`; nothing overlaps the hotbar or the touch buttons at ph
 | 4 | water | terrain water at the camera | `Underwater.step` |
 | 5 | the tome menu's study, and its moonlit stage | `InTome`, `InStage` on the player | `Ambience` |
 
-Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300), and falling to 0 on the way into a cave of `CaveLayout`.
 
 - Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
 - Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
@@ -1265,35 +1265,120 @@ Six systems for life outside the fight: mining, better casting (in "Fishing" abo
 - **Animations are placeholders.** `Shared.AssetIds` holds one empty id for each motion. While an id is empty, the code moves the R6 joints itself (`Motor6D.Transform`, on every client, for every nearby character). Fill an id in and that animation plays instead.
 - **Nothing here writes `WalkSpeed`,** which `HubSafeZone` and `Movement` own. The mount, the spin dash and the boat move with a `LinearVelocity` of their own.
 
-## Mining (#138)
+## Gathering (#158, 2026-12-24)
 
-Swing a pickaxe at an ore rock, chip it away, and get its ore.
+Break ore and trees with a tool, pick herbs that may be poison, and forge better tools from what you find. It replaces the first mining contract (#138). Three systems, all jackon-jn's: `Gathering` (tool tiers, what a player has found, the hourly cap), `Mining` (every node broken with a tool: ore rocks and trees) and `Herbs`. Players dig no terrain: nodes stand still, break and come back.
 
 ### Numbers and where they live
 
-- `Shared.MiningConfig`: swing time, damage, the critical chance (15%, double damage), ranges, the three kinds of rock and where they stand. Iron: 100 health, 1 to 2 Iron Ore, back after 5 minutes. Amethyst: 160, 1, 10 minutes. Starglass: 240, 1, 20 minutes.
-- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow, whose ore gives off a faint light of its own (`glow`) until the rock breaks. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
+- `Shared.GatheringConfig`: the tool tiers and the hourly cap.
+
+| Tier | Name | Damage | Cost | Gold | Forge value to reach |
+|---|---|---|---|---|---|
+| 1 | Worn | 20 | free, everyone starts here | | |
+| 2 | Iron | 28 | 12 Iron Ore, 10 Timber | 150 | 20 (Uncommon) |
+| 3 | Amethyst | 40 | 8 Amethyst, 12 Heartwood | 600 | 50 (Rare) |
+
+  The pickaxe and the axe are raised one by one. No durability.
+- `Shared.MiningConfig`: swing time, ranges, the sweet spot, the six kinds of node, where the ore rocks stand and which tree models are which kind (`TREES`). `tier` is the lowest tool tier that can hurt the node.
+
+| Kind | Tool | Tier | Health | Gives | Back after |
+|---|---|---|---|---|---|
+| Iron | Pickaxe | 1 | 100 | 1 to 2 Iron Ore | 2 min |
+| Amethyst | Pickaxe | 2 | 160 | 1 Amethyst | 4 min |
+| Starglass | Pickaxe | 3 | 240 | 1 Starglass | 8 min |
+| Greenwood (pines, young oaks, autumn trees) | Axe | 1 | 100 | 2 to 3 Timber | 4 min |
+| Elderwood (gnarled oaks, golden maples) | Axe | 2 | 160 | 2 Heartwood | 8 min |
+| Blackwood (dead and charred trees) | Axe | 3 | 240 | 1 to 2 Blackwood | 15 min |
+
+- `Shared.HerbData`: eight plants in four look-alike pairs, the patches they grow in, the poison share (35%), the regrow time (4 min) and the Collections tips.
+
+| Herb | Poison twin | Where | How to tell them apart (never colour alone) |
+|---|---|---|---|
+| Wild Herb | Widowleaf | meadows | smooth paired leaves, plain stem / notched leaves, spotted stem |
+| Moonpetal | Palebane | Noctis, night side | five open petals held up / four petals that hang down |
+| Emberroot | Cinderthorn | Draconic ash | round bare root / root with thorns |
+| Glowcap | Rotcap | caves | domed cap, spores rise / sunken cap, spores fall |
+
+- Poison: about 35% of maximum health over 15 seconds (it takes 50%, and Roblox's own healing gives 15% back) and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
+- Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, a herb stays standing, and the toast says when there is room again. The last find before the cap may go past it. Kept by UserId in server memory, like the forge's: another server starts at zero.
+
+### Tags and attributes
+
+| Tag | On | Attributes | Read by |
+|---|---|---|---|
+| `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind`, `Health`, `MaxHealth`, `Sweet`, `Mutation`; server writes all | Mining (client) |
+| `ChopTree` | a tree Model of the open world, pivot at the foot of the trunk | `Kind`, `Radius` (trunk, studs) from the world builder; `Health` (none = whole, 0 = felled) and `Sweet`, server writes | Mining (both) |
+| `HerbPlant` | Model the Herbs server makes | `Species` (a `HerbData.SPECIES` id), `Mutation`; server writes | Herbs (client) |
+
+Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUntil` (server time, none when well). Character attribute, server writes: `MineSwingAt` (server time of the last swing; other clients pose the swing from it).
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mining.Swing` | toServer | none | alive, pickaxe in hand, 0.5 s since the last swing. The server picks the rock itself: the nearest standing one within 14 studs of its surface that the player faces |
-| `Mining.Struck` | toAll | rock, point, critical | |
-| `Mining.Got` | toClient | item id, amount | |
+| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself when the blow lands (`HIT_AT`, 0.25 s in): the nearest standing one of that tool within 14 studs of its surface. It does not check facing: the client turns the player to the node with the swing, and the server sees that turn 0.24 to 0.4 s later (measured 2026-12-25) |
+| `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
+| `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
+| `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) |
+| `Herbs.Known` | toClient | species id, how ("lantern" or "taste") | |
+| `Forge.Tooled` | toAll | anvil, `{ name, userId, tool, tier }` | |
 
-### Rules
+`Forge.Begin` gains `tool: string?` in its info. Herbs are picked with a ProximityPrompt (0.4 s hold), which works with mouse, touch and gamepad; the server checks distance and that the plant still stands.
 
-- The pickaxe is a normal hotbar tool, given to everyone through StarterPack like the rod.
-- Everyone who dealt at least a tenth of a rock's health gets their own roll of its ore when it breaks, so nobody can steal a rock with the last blow. Damage is forgotten when the player leaves or the rock comes back.
-- A rock shrinks to 55% as it is chipped, then vanishes and comes back whole after its time.
-- Not saved: ore goes into the Bag through `Inventory.add`; rocks are whole in a new server.
-- Abuse: the client never names a rock, damage or item. A script that swings without pause does so at the same speed as a held button.
+### Save
 
-### Screens (client `Mining`)
+| Key | Fields | Owner |
+|---|---|---|
+| `Gathering` | `Pickaxe`, `Axe` (tier numbers), `Found` (item id to true) | `Gathering` server |
+| `Herbs` | `Known` (species id to true) | `Herbs` server |
 
-- Hold to keep swinging (mouse, touch on the world, gamepad R2). Within 40 studs a rock shows its name and a thin ember health bar.
-- A blow throws chips in the ore's colour with a dull ring; a critical blow adds "Critical", a brighter ring and a small shake. A toast names the ore won.
+### Rules: ore and trees
+
+- **Sweet spot.** After the first blow a glowing mark stands on one side of the node (`Sweet`, an angle around it that the server picks). Strike while standing within 29 degrees of it: double damage, `CRITICAL!`, and the mark jumps 50 to 80 degrees to one side. Two critical blows on one node, whoever strikes them, add 1 to the yield of everyone it pays: people working together share the one mark. There is no random critical any more. The server measures the angle from where it sees the character, so there is no aim to fake. A side with a wall in front of it is not picked: the server also tries twice the jump, and with no open side the mark goes to where the striker stands. After three plain blows the mark moves close to whoever is striking.
+- **Tier.** A tool below the node's tier does no damage: a dull ring, and the bar names the tool it needs.
+- Everyone who dealt at least a tenth of a node's health gets their own roll when it breaks. Damage is forgotten when the player leaves or the node comes back. A broken rock leaves its small lumps, a felled tree its stump. A rock that comes back where somebody stands lifts them onto its top, so nobody can hold a spot empty; a tree waits until they step away.
+- **Trees are the ones already on the map.** The server only changes attributes on them. Each client hides a felled tree, turns off its collision, tips a copy over and leaves a stump, so the foliage clusters stay SLIM.
+- **Rare variants.** When an ore rock or a herb comes back at night or in rain, storm, fog or starfall, `Mutations.roll` may make it Moonlit, Storm-touched and so on: it glows in that colour and gives three times as much. Horror Night joins later as one more condition of `WorldClock.conditions()` and one row in `Mutations.LIST`.
+
+### Rules: herbs
+
+- A plant is rolled each time it grows, at a new place in its patch, so its spot tells nothing.
+- **Reading a plant.** Leaves, petals, root and stem always show. The veins, the spores and a faint sound show within 16 studs of a player with a lit lantern.
+- **Unidentified.** Until a player knows the species, it goes into the Bag as "Unidentified Herb" (one item id per species, `Raw<id>`, whose text gives the clue seen on the plant). It sells for 1.
+- **Identify** in the Bag: "Examine" with the lantern lit is safe; "Eat" always works, and heals a little or poisons. Both name the species, turn every one of them in the Bag into the real item and add its tip to Collections. From then on it is picked by name. Named herbs are ingredients and cannot be eaten.
+- Unidentified herbs never fill a quick slot by themselves.
+- Poison herbs carry `poison = true` in `HerbData` for later weapon coatings.
+
+### Caves
+
+- Two places to mine, three levels each, from the table `Shared.CaveLayout`: **Whisperdeep Cave**, a natural cave whose mouth is in the cliff west of the hub mountain (-292, -790), and the abandoned **Sablevein Mine** in the ridge above Riverbend (128, 1604). `tools/world/MapBuilder/WorldCaves.luau` carves both from that table; running it again gives the same place.
+- Deeper is rarer: iron only on level 1, amethyst from level 2 down, starglass only on level 3. In the open land iron stands along the Pilgrim Road and in the hills round the hub, 11 amethyst rocks stand in the far hills and 6 starglass rocks near the land's edge (`MiningConfig.SPOTS`). Glowcaps and rotcaps grow on the cave's two lower levels and at the bottom of the mine, so a poison look-alike is met where the lantern is needed.
+- The daylight goes over the first 60 studs from the mouth (`CaveLayout.gloomAt`). Inside it is dim but never black, and a lit lantern shines at full strength there at any hour. No cloud light or god rays reach inside.
+- Both are map zones of the underground layer and landmarks of the overworld map. A landmark is written down when its own zone is found, not the land round it. Inside, the world map opens on the underground layer and no fog is uncovered on the land above. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
+- Every way down is a ramp a player can walk back up, and no drop inside is high enough to injure a leg. The rock over a mouth is a cliff like any other.
+
+### Rules: forging a tool
+
+- Hold the pickaxe or the axe and use the anvil: the Forge prompt becomes "Upgrade" with the tier and its cost. The strikes are the forge's own (gain, heat, shatter).
+- Materials and gold are checked at the start and taken only at the end, all or nothing, in one step with the new tier. Reaching the tier's forge value finishes it at once. Stopping early costs nothing and changes nothing. A shatter costs a quarter of each material, rounded up, and no gold.
+- A tool forge leaves the blade side alone: no blade, hourly keep, pity, altar charge, mutation or Finest entry.
+
+### Collections
+
+The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save keys. A found entry shows its name, and pressing it shows its tip. An unfound one shows "?".
+
+### Screens (clients `Gathering`, `Mining`, `Herbs`)
+
+- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar.
+- A blow flashes the node white (not the one that breaks it) and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
+- Poison: a dark violet edge that pulses, and the seconds left.
+
+### Abuse
+
+- No remote names a node, damage, amount, tier or position. A script that swings without pause does so at the speed of a held button, and the hourly cap holds for it too.
+- A modified client can read a plant's species. It gains nothing but not being poisoned.
+- The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern, and a tool forge whose materials are gone at the end.
 
 ## Mount (#138)
 

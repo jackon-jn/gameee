@@ -1,18 +1,20 @@
 --!strict
--- The one name and health bar, moved to whichever ore rock is being looked after, with its "Critical" mark.
+-- The one name and health bar, moved to whichever node is being looked after, with the tool it needs when the one
+-- owned is too weak (docs/MVP-SPEC.md "Gathering").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local Bar = {}
 
-local CRIT_TIME = 0.6
+local TREE_HEIGHT = 7 -- studs above a tree's foot
 
 local gui: BillboardGui? = nil
-local title: TextLabel, fill: Frame, mark: TextLabel
-local critUntil = 0
+local anchor: Attachment
+local title: TextLabel, fill: Frame, need: TextLabel
 
 local function row(parent: Instance, y: number, color: Color3): TextLabel
 	local label = Theme.label(parent, "", { size = Theme.TEXT_SMALL, title = true, color = color })
@@ -25,17 +27,20 @@ local function row(parent: Instance, y: number, color: Color3): TextLabel
 end
 
 local function make(): BillboardGui
+	anchor = Instance.new("Attachment")
+	anchor.Parent = workspace.Terrain
 	local board = Instance.new("BillboardGui")
-	board.Name = "OreBar"
-	board.Size = UDim2.fromOffset(130, 42)
+	board.Name = "NodeBar"
+	board.Size = UDim2.fromOffset(170, 42)
 	board.AlwaysOnTop = true
 	board.ResetOnSpawn = false
 	board.MaxDistance = MiningConfig.BAR_RANGE * 2 -- measured from the camera; the range check is from the player
-	mark = row(board, 0, Theme.GOLD)
-	title = row(board, 16, Theme.TEXT)
+	board.Adornee = anchor
+	title = row(board, 0, Theme.TEXT)
+	need = row(board, 16, Theme.EMBER)
 	local back = Instance.new("Frame")
-	back.Position = UDim2.new(0.1, 0, 0, 35)
-	back.Size = UDim2.new(0.8, 0, 0, 5)
+	back.Position = UDim2.new(0.2, 0, 0, 35)
+	back.Size = UDim2.new(0.6, 0, 0, 5)
 	back.BackgroundColor3 = Theme.INK
 	back.BorderSizePixel = 0
 	back.Parent = board
@@ -47,10 +52,10 @@ local function make(): BillboardGui
 	return board
 end
 
--- Shows `rock`'s bar, or nothing.
-function Bar.show(rock: Model?)
-	local body = rock and rock.PrimaryPart
-	if not rock or not body then
+-- Shows `node`'s bar to a player standing at `from`, or nothing.
+function Bar.show(node: Model?, from: Vector3?)
+	local kind = node and MiningConfig.KINDS[node:GetAttribute("Kind") :: string]
+	if not node or not from or not kind then
 		if gui then
 			gui.Enabled = false
 		end
@@ -58,18 +63,27 @@ function Bar.show(rock: Model?)
 	end
 	local board = gui or make()
 	gui = board
-	local kind = MiningConfig.KINDS[rock:GetAttribute("Kind") :: string]
-	board.Adornee = body
-	board.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y + 1, 0)
+	local body = node.PrimaryPart
+	if kind.tool == "Axe" then
+		local foot = node:GetPivot().Position
+		local toward = (from - foot) * Vector3.new(1, 0, 1)
+		local radius = node:GetAttribute("Radius")
+		local out = (if type(radius) == "number" then radius else 1) + 1
+		anchor.WorldPosition = foot
+			+ Vector3.new(0, TREE_HEIGHT, 0)
+			+ (if toward.Magnitude > 0.1 then toward.Unit * out else Vector3.zero)
+	elseif body then
+		anchor.WorldPosition = body.Position + Vector3.new(0, body.Size.Y + 1, 0)
+	end
 	board.Enabled = true
-	title.Text = if kind then kind.name else rock.Name
-	local health, max = rock:GetAttribute("Health") :: number?, rock:GetAttribute("MaxHealth") :: number?
-	fill.Size = UDim2.fromScale(math.clamp((health or 0) / (max or 1), 0, 1), 1)
-	mark.Text = if os.clock() < critUntil then "Critical" else ""
-end
-
-function Bar.critical()
-	critUntil = os.clock() + CRIT_TIME
+	title.Text = kind.name
+	local tier = GatheringConfig.tierOf(Players.LocalPlayer:GetAttribute(kind.tool .. "Tier"))
+	-- every tier above the first starts with a vowel
+	need.Text = if tier < kind.tier then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}` else ""
+	local health = node:GetAttribute("Health")
+	local max = node:GetAttribute("MaxHealth")
+	local whole = if type(max) == "number" then max else kind.hp -- trees carry no MaxHealth
+	fill.Size = UDim2.fromScale(if type(health) == "number" then math.clamp(health / whole, 0, 1) else 1, 1)
 end
 
 return Bar
