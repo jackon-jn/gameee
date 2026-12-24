@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local BodyGear = require(script.Parent.BodyGear)
 local Inventory = require(script.Parent.Inventory)
 
 export type Grant = { gold: number?, items: { [string]: number }? }
@@ -56,7 +57,7 @@ local function pay(player: Player, grant: Grant): boolean
 		end
 		added[id] = count
 	end
-	if grant.gold and grant.gold > 0 and not Inventory.addGold(player, grant.gold) then
+	if grant.gold and grant.gold > 0 and not BodyGear.winGold(player, grant.gold) then
 		undo()
 		return false
 	end
