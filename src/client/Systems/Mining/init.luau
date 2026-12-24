@@ -202,8 +202,11 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 	if not hard then
 		Mark.watch(node)
 	elseif not toldUpgrade then
-		toldUpgrade = true
-		Banners.toast(`Forge a better {string.lower(kind.tool)} at an anvil`, (Forge.upgrade()))
+		local cost = Forge.upgrade() -- nil once the tool is put away
+		if cost then
+			toldUpgrade = true
+			Banners.toast(`Forge a better {string.lower(kind.tool)} at an anvil`, cost)
+		end
 	end
 	Bar.show(node, root.Position)
 	if critical and not GuiService.ReducedMotionEnabled then

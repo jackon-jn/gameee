@@ -73,6 +73,9 @@ return function(Kit: any): string
 	local spots = Kit.shared("MiningConfig").SPOTS
 	local terrain = workspace.Terrain
 	local area = Kit.area("OpenWorld", "jackon-jn")
+	-- before the old caves go: a mesh that does not load must not leave the place without them
+	local shape = game:GetService("AssetService")
+		:CreateMeshPartAsync(Content.fromUri(BOULDER), { CollisionFidelity = Enum.CollisionFidelity.Hull })
 	local old = area:FindFirstChild("Caves")
 	if old then
 		old:Destroy()
@@ -83,8 +86,6 @@ return function(Kit: any): string
 	params.FilterDescendantsInstances = { terrain }
 	params.IgnoreWater = true
 	local out = {}
-	local shape = game:GetService("AssetService")
-		:CreateMeshPartAsync(Content.fromUri(BOULDER), { CollisionFidelity = Enum.CollisionFidelity.Hull })
 
 	local function ground(x: number, z: number): number
 		local hit = workspace:Raycast(Vector3.new(x, 1500, z), Vector3.new(0, -2500, 0), params)

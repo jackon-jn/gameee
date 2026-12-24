@@ -74,7 +74,7 @@ function SurfConfig.noSword(pos: Vector3): string?
 	if SurfConfig.inHub(pos) then
 		return "The hub is no place for sword riding"
 	end
-	return if CaveLayout.caveAt(pos) then "It is too narrow in here to ride a sword" else nil
+	return if CaveLayout.gloomAt(pos) > 0 then "It is too narrow in here to ride a sword" else nil
 end
 
 local EPSILON = 0.01
