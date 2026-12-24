@@ -83,20 +83,16 @@ local function standing(node: Node): boolean
 	return (node.body ~= nil or trees[node.model] == node) and (node.state == nil or node.state.health > 0)
 end
 
--- The nearest standing node for `tool` in reach that the player faces.
+-- The nearest standing node for `tool` in reach. Facing is not checked: the client turns its player to the node with
+-- the swing, and the server sees that turn only some tenths of a second later.
 local function target(root: BasePart, tool: string): Node?
 	local best: Node?, bestDistance = nil, MiningConfig.SERVER_RANGE
-	local look = root.CFrame.LookVector * FLAT
 	local function consider(node: Node)
 		if node.kind.tool ~= tool or not standing(node) then
 			return
 		end
 		local _, distance = surface(node, root.Position)
-		if distance > bestDistance then
-			return
-		end
-		local toward = (node.position - root.Position) * FLAT
-		if toward.Magnitude < 0.1 or (look.Magnitude > 0.1 and look.Unit:Dot(toward.Unit) >= MiningConfig.FACING) then
+		if distance <= bestDistance then
 			best, bestDistance = node, distance
 		end
 	end
@@ -206,8 +202,6 @@ local function broke(node: Node, state: State)
 	task.delay(kind.respawn, restore, node)
 end
 
--- The node is picked now and not when the swing began: a client that turned to its node for the swing has only just
--- told the server so.
 local function land(player: Player, tool: string)
 	local root = aliveRoot(player)
 	if player.Parent ~= Players or not root or held(player) ~= tool then
