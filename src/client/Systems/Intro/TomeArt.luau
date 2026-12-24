@@ -1,18 +1,20 @@
 --!strict
 -- The tome's own art and colours: painted by tools/book/paint_tome.py, uploaded once, used only by the menu.
+local Theme = require(script.Parent.Parent.Parent.Theme)
+
 local TomeArt = {}
 
 TomeArt.PAGE = "rbxassetid://98202625274204" -- a left page, 820 x 1024; the right page is its mirror
 TomeArt.TORN = "rbxassetid://100626644516760" -- a torn paper rim, clear in the middle
-TomeArt.PLATE = "rbxassetid://136910341702517" -- the ink scene in its arch, 720 x 860, clear behind
+TomeArt.PLATE = "rbxassetid://106446059892699" -- the watercolour of the Meadows, 720 x 860, clear behind
 TomeArt.COVER = "rbxassetid://119438087785517" -- the closed front, without its title
 TomeArt.SHEET = "rbxassetid://78029762925958" -- everything in RECTS
 
 TomeArt.PAGE_SIZE = Vector2.new(820, 1024)
-TomeArt.CLOTH = Color3.fromRGB(40, 60, 50)
+TomeArt.CLOTH = Theme.CLOTH
 TomeArt.PAPER = Color3.fromRGB(216, 184, 137)
-TomeArt.TILE = Color3.fromRGB(242, 226, 190)
-TomeArt.LINE = Color3.fromRGB(190, 142, 62)
+TomeArt.TILE = Theme.TILE
+TomeArt.LINE = Theme.LINE
 TomeArt.TEAL = Color3.fromRGB(16, 86, 80) -- picked, pointed at, or the way on
 TomeArt.MUTED = Color3.fromRGB(96, 70, 46)
 TomeArt.BACK = Color3.fromRGB(134, 56, 34)
