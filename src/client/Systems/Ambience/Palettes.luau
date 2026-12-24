@@ -51,11 +51,11 @@ local GOLDEN: Look = {
 	motes = G.sky.motes,
 }
 
--- A clear warm day (2026-12-21): cream haze near, a soft blue horizon, white cumulus with blue sky between, warm
--- shade. The golden afternoon above grows out of it.
+-- A clear warm day (2026-12-21): cream haze near, a soft blue horizon, white cumulus with blue sky between, cool
+-- shade under a warm sun (LightingPresetConfig.SUN). The golden afternoon above grows out of it.
 local DAY: Look = {
-	ambient = c(104, 98, 92),
-	outdoor = c(150, 142, 128),
+	ambient = c(98, 99, 104),
+	outdoor = c(140, 142, 146),
 	brightness = 2.6,
 	exposure = 0.05,
 	density = 0.22,
@@ -244,10 +244,10 @@ Palettes.OVERLAYS = {
 		cloudDark = 1.5,
 	},
 	Fog = {
-		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
-		cloudDensity = 0.8,
-		density = 0.6,
-		haze = 3,
+		cover = 0.5, -- thin, so the sky takes the haze's colour and far landmarks melt into it
+		cloudDensity = 0.3,
+		density = 0.55,
+		haze = 6,
 		brightness = 0.7,
 		exposure = 0,
 		saturation = -0.2,

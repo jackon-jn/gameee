@@ -59,14 +59,16 @@ export type Tier = {
 	motes: number,
 	weather: number,
 	sway: number,
+	fogRings: number,
 }
 
 -- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
--- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step.
+-- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step;
+-- fogRings is how many of VolumetricConfig.RINGS are drawn.
 VisualDirection.TIERS = {
-	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600 },
-	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350 },
-	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150 },
+	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600, fogRings = 3 },
+	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350, fogRings = 2 },
+	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150, fogRings = 0 },
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
 

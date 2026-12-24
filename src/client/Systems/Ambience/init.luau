@@ -13,6 +13,7 @@ local CloudAtmosphereController = require(script.Parent.CloudAtmosphereControlle
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -517,6 +518,7 @@ function Ambience.start()
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
+		local sunShift = LightingPresetConfig.sunShift(clockTime)
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local particleScale = WeatherConfig.particleScale(tier.weather, touch)
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
@@ -525,6 +527,9 @@ function Ambience.start()
 			local fxEmitter = realmFx[id]
 			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * particleScale
 			fxEmitter.Enabled = w > 0.05
+			if kingdom.mood.sunShift then
+				sunShift = sunShift:Lerp(kingdom.mood.sunShift, w)
+			end
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
 			end
@@ -538,13 +543,14 @@ function Ambience.start()
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
-		if night then
-			local keep = 1 - starlit * (1 - wet)
-			look.density += math.max(0, fogDensity - look.density) * keep
-			look.haze += math.max(0, fogHaze - look.haze) * keep
-		end
+		local keep = if night then 1 - starlit * (1 - wet) else weights.Fog
+		look.density += math.max(0, fogDensity - look.density) * keep
+		look.haze += math.max(0, fogHaze - look.haze) * keep
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
+		-- a cloud sheet hides the hazy sky but not the far towers, which then stand out as cut-outs: fog thins the clouds
+		look.cover += (weatherCover - look.cover) * weights.Fog
+		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
@@ -563,6 +569,7 @@ function Ambience.start()
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
 		Lighting.Brightness = look.brightness
+		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground))
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
@@ -591,6 +598,7 @@ function Ambience.start()
 			Lighting.Ambient = STUDY_AMBIENT
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6
+			Lighting.ColorShift_Top = Color3.new()
 			Lighting.ExposureCompensation = 0
 			-- the outdoor grade turns the leather and wood flat red
 			colorGrade.TintColor = Color3.new(1, 1, 1)

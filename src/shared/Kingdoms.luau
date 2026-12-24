@@ -17,6 +17,7 @@ export type Mood = {
 	brightnessMul: number, -- multiplies the day cycle's brightness (Dawn: 2.6 at 16.8h x 1.35 = the brief's 3.5)
 	exposureAdd: number,
 	clock: number?, -- Solarian: the sky holds this hour inside the realm (client look only)
+	sunShift: Color3?, -- Lighting.ColorShift_Top target, in place of the clock's own (LightingPresetConfig.SUN)
 	rays: number?, -- SunRays intensity target
 	moonScale: number?, -- Noctis: a crimson Blood Moon stands in for the moon, this many times its size
 	night: NightMood?, -- blended in from dusk to full night and out again by dawn (Ambience Moods.nightAt)
@@ -136,6 +137,7 @@ Kingdoms.BY_ID = {
 			brightnessMul = 0.85,
 			exposureAdd = 0.05,
 			moonScale = 2.2,
+			sunShift = c(4, 6, 26), -- cold light on dark stone at every hour
 			night = {
 				weight = 0.9,
 				tint = c(196, 204, 255),
