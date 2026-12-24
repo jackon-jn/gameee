@@ -3,6 +3,7 @@
 -- grimoire of dark glass: deep green see-through panels, a thin double gold border, light serif text, gold diamonds and
 -- one red wax seal to close a window. Paper is left for the things that are paper in the world (the held map and book,
 -- the intro's tome): they mark their pages with the "Paper" attribute, and Theme.label inks itself on those.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -155,11 +156,28 @@ Theme.MOTION = {
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 
+-- Whether the pointer or the selection is still on a button that can be seen. A window closed by a key sends its buttons
+-- no MouseLeave, so a lit button asks this itself.
+local function hovered(button: GuiButton): boolean
+	if button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button then
+		return false
+	end
+	local node: Instance? = button
+	while node and node ~= game do
+		if (node:IsA("GuiObject") and not node.Visible) or (node:IsA("LayerCollector") and not node.Enabled) then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == game
+end
+
 -- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button. The glow is a
 -- shadow of its own, so a screen can still restyle the button's stroke. A finger does not hover.
 local lastRustle = 0
 function Theme.hover(button: GuiButton)
 	local glow: UIShadow? = nil
+	local lit = false
 	local function makeGlow(): UIShadow
 		local shadow = Instance.new("UIShadow")
 		shadow.Name = "Glow"
@@ -178,6 +196,7 @@ function Theme.hover(button: GuiButton)
 		if not on and not glow then
 			return
 		end
+		lit = on
 		local shadow = glow or makeGlow()
 		TweenService:Create(shadow, Theme.MOTION.quick, { Transparency = if on then 0.45 else 1 }):Play()
 		if on and os.clock() - lastRustle > 0.08 then
@@ -187,6 +206,12 @@ function Theme.hover(button: GuiButton)
 	end
 	local function enter()
 		show(true)
+		while lit do
+			task.wait(0.2)
+			if lit and not hovered(button) then
+				show(false)
+			end
+		end
 	end
 	local function leave()
 		show(false)
