@@ -11,6 +11,7 @@ local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
+local ToolPress = require(script.Parent.Parent.ToolPress)
 local Banners = require(script.Parent.Banners)
 local Panels = require(script.Panels)
 local Reel = require(script.Reel)
@@ -129,8 +130,9 @@ local bound: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function bind(child: Instance)
 	if child:IsA("Tool") and child.Name == FishingConfig.TOOL_NAME and not bound[child] then
 		bound[child] = true
-		child.Activated:Connect(press)
-		child.Deactivated:Connect(release)
+		ToolPress.bind(child, press, release, function()
+			return phase == "Bite" or phase == "Reel"
+		end)
 		child.Unequipped:Connect(drop)
 	end
 end

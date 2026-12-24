@@ -152,6 +152,7 @@ function Reel.hide()
 	if reelGui then
 		reelGui:Destroy()
 		reelGui = nil
+		Players.LocalPlayer:SetAttribute("CardsAside", nil)
 	end
 end
 
@@ -164,6 +165,7 @@ function Reel.show(rarity: string)
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	if Reel.isTouch() then -- the free strip between the minimap and the Bag button, above the health bar
+		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
 		holder.Position = UDim2.new(0.5, -145, 0.02, 0)
 		holder.Size = UDim2.new(0, 200, 0.76, 0)
 	else
