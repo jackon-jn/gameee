@@ -201,21 +201,7 @@ end
 
 -- A ring of light running out over the ground under `at`.
 local function ring(id: string, at: Vector3, radius: number, life: number)
-	local frame = CFrame.lookAt(Kit.ground(at) + Vector3.new(0, 0.4, 0), at + UP * 100, Vector3.zAxis)
-	for i = 0, 1 do
-		Strokes.arc(id, if i == 0 then "body" else "strands", function()
-			return frame
-		end, {
-			radius = radius * (0.8 + 0.15 * i),
-			sweep = rad(340),
-			width = 0.26,
-			head = 0.16,
-			life = life,
-			delay = i * 0.04,
-			tilt = CFrame.Angles(0, 0, math.pi * i),
-			grow = 0.35,
-		})
-	end
+	Strokes.ring(id, CFrame.lookAlong(Kit.ground(at) + Vector3.new(0, 0.4, 0), UP, Vector3.zAxis), radius, life, 0)
 end
 
 -- The first drawing: lost souls rise out of the ground, circle the wielder and rush into the open hand, where the sword
@@ -321,7 +307,7 @@ type Shade = {
 }
 
 -- What the player sees of a target: creatures are drawn by the client, apart from the model that takes the damage.
-local function bodyOf(target: Model): Model
+function Souls.bodyOf(target: Model): Model
 	local link = target:FindFirstChild("ClientBody")
 	local body = if link and link:IsA("ObjectValue") then link.Value else nil
 	return if body and body:IsA("Model") and body.Parent then body else target
@@ -399,7 +385,7 @@ end
 -- and when the blade is torn free it is dragged back into the body. `seconds`: from the stab to the cut.
 function Souls.drain(target: Model, handle: BasePart, id: string, scale: number, seconds: number)
 	local style = WeaponStyles.DATA[id]
-	local body = bodyOf(target)
+	local body = Souls.bodyOf(target)
 	local middle = middleOf(body)
 	if drained >= MOST then
 		return
@@ -436,7 +422,14 @@ function Souls.drain(target: Model, handle: BasePart, id: string, scale: number,
 	Strokes.stab(id, middle, away, 8, 1.5, 0.06, 0.3, 0)
 	Kit.burst(MIST, behind, style.glow, 1, amount(8, scale))
 	Kit.burst(MOTE, behind, style.glow, 1.2, amount(16, scale))
-	Strokes.burst(id, middle + away * 1.5, CFrame.lookAlong(middle, away), if near then 2.5 else 4, 0.28, 0)
+	-- a wound in the air behind it, open until the soul is dragged back; it leans, so it is not hidden by the body
+	Strokes.rift(
+		id,
+		CFrame.lookAlong(middle + away * 1.6 + UP * 0.6, away) * CFrame.Angles(0, 0, rad(24)),
+		if near then 6 else 9.5,
+		if near then 1.8 else 3,
+		seconds * Souls.HOME + 0.1
+	)
 	Kit.flash(middle + away, style.glow, 14)
 	Feel.shake(0.25, middle, 40)
 	local mist = Kit.stream(MIST, CFrame.new(middle), style.glow, if near then 0.5 else 0.8, amount(18, scale))

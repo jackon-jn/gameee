@@ -102,7 +102,7 @@ function Blocks.hit(id: string, root: BasePart, outcome: string, scale: number, 
 	end
 	local parry = outcome == "parry"
 	local p = if parry then 1.45 else 1 -- knocked aside, up and to the right
-	hang(g, "body", facing(g, g.at, 40), 3 * p, 105, 0.3)
+	hang(g, "slash", facing(g, g.at, 40), 3 * p, 105, 0.3)
 	sparks(g, (g.right + Vector3.yAxis - g.look * 0.3).Unit, 12 * p, p)
 	if parry then
 		burst(id, g.at, nil, 3.2, 0.3, 0)

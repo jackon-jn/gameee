@@ -308,7 +308,7 @@ local function startClip(char: Model, name: string, step: number)
 		s.speed = Weapons.speed(char, data)
 		local id = styleOf(char)
 		if id and root then
-			WeaponFx.swing(char, id, heavy, clip, tierScale(), s.speed)
+			WeaponFx.swing(char, id, step, clip, tierScale(), s.speed)
 			Voice.swing(root, clip, heavy, volume, s.speed)
 		end
 	end
@@ -343,7 +343,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	local id = styleOf(attacker)
 	local painted = id ~= nil and WeaponFx.ready(id)
 	if id and painted then
-		WeaponFx.hit(attacker, id, at, heavy, scale)
+		WeaponFx.hit(attacker, id, target, at, step, stab, scale)
 	end
 	if id then
 		if moment == 1 or not stab then

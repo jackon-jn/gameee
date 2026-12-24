@@ -5,7 +5,6 @@
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
 local WeaponStyles = {}
 
-export type Pattern = "flame" | "bolt" | "wave" | "wind" | "moon" | "shard" | "thread" | "rainbow" | "steel"
 export type Style = {
 	name: string,
 	kind: string, -- weapon type, a key of Shared.StyleClips
@@ -14,7 +13,6 @@ export type Style = {
 	tier: number, -- 1..10
 	glow: Color3, -- body of the slash
 	deep: Color3, -- its dark end
-	pattern: Pattern,
 }
 
 local function row(
@@ -24,8 +22,7 @@ local function row(
 	reach: number,
 	tier: number,
 	glow: Color3,
-	deep: Color3,
-	pattern: Pattern
+	deep: Color3
 ): Style
 	return {
 		name = name,
@@ -35,7 +32,6 @@ local function row(
 		tier = tier,
 		glow = glow,
 		deep = deep,
-		pattern = pattern,
 	}
 end
 
@@ -50,8 +46,7 @@ WeaponStyles.DATA = {
 		4.9,
 		10,
 		rgb(0.42, 0.95, 0.85),
-		rgb(0.03, 0.26, 0.36),
-		"steel"
+		rgb(0.03, 0.26, 0.36)
 	),
 } :: { [string]: Style }
 

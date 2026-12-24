@@ -1,10 +1,13 @@
 --!strict
--- The look of the weapons of Shared.WeaponStyles: slashes, stabs and hits made of painted light (Sheets) with a few
--- sparks and wisps. Low tiers are one clean crescent; each tier band adds layers up to the legendary.
--- The soul light of the sword (its drawing, its fill and its drain) is in Souls.
+-- The look of the weapons of Shared.WeaponStyles: slashes and hits made of painted light (Sheets) with a few sparks.
+-- Every blow of the combo has its own look (LOOKS): one main slash on the blade's real path and at most two more shapes;
+-- only the heavy ones get the crossed cut, the ring and the wave. A slash is there at once, whole and bright for a
+-- moment, and then tears into threads. The soul light of the sword (its drawing, its fill and its drain) is in Souls.
 -- Cosmetic and local: Systems/Combat calls prepare when a styled weapon is in hand, swing at each attack, hit at each hit.
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
@@ -18,20 +21,34 @@ local Strokes = require(script.Strokes)
 local WeaponFx = {}
 
 local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strokes.amount
-local EMBER, WISP, CORE = Strokes.EMBER, Strokes.WISP, Strokes.CORE
+local EMBER = Strokes.EMBER
 WeaponFx.prepare = Strokes.prepare
 WeaponFx.block = Blocks
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad
 
--- By band (1 clean .. 4 legendary)
-local LIFE = { 0.42, 0.5, 0.6, 0.72 } -- seconds a slash lives
-local REACH = { 1.2, 1.3, 1.45, 1.7 } -- slash radius over the blade tip's own
-local WIDTH = { 0.34, 0.44, 0.52, 0.6 } -- crescent thickness over its radius
-local SWEEP = { 150, 180, 215, 250 } -- degrees, at least
+type Look = {
+	reach: number, -- slash radius over the blade tip's own
+	width: number, -- its thickness over its radius
+	sweep: number, -- degrees, at least
+	life: number, -- seconds until its last thread is gone
+	second: "wires" | "thin" | "cross" | nil, -- light threads outside it; a thin second line; a second cut across it
+	fly: number?, -- studs per second it runs on ahead
+	heavy: boolean?,
+	mark: number, -- studs of the cut left on the enemy
+}
+-- By hit of the combo (docs/anims/soulsword.md)
+local LOOKS: { Look } = {
+	{ reach = 1.25, width = 0.3, sweep = 150, life = 0.42, mark = 6 }, -- rise: one clean crescent
+	{ reach = 1.35, width = 0.24, sweep = 200, life = 0.46, second = "wires", mark = 7 }, -- turn: wide and thin
+	{ reach = 1.3, width = 0.4, sweep = 165, life = 0.46, second = "thin", mark = 7 }, -- leap: a full moon from above
+	{ reach = 1.4, width = 0.26, sweep = 175, life = 0.5, second = "wires", fly = 9, mark = 8 }, -- slide: runs on ahead
+	{ reach = 1.45, width = 0.5, sweep = 175, life = 0.62, second = "cross", heavy = true, mark = 10 }, -- flip
+	{ reach = 1.6, width = 0.46, sweep = 210, life = 0.68, second = "cross", fly = 14, heavy = true, mark = 11 }, -- drain
+}
 
-local cut: { [Model]: { dir: Vector3, normal: Vector3 } } = setmetatable({}, { __mode = "k" }) :: any -- the last swing, for hits
+local cut: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- the way of the last swing, for hits
 local paths: { [WeaponAnims.Clip]: { SlashPath.Path } } = {} -- a clip has one weapon
 
 local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
@@ -52,18 +69,12 @@ local function pathsOf(id: string, clip: WeaponAnims.Clip): { SlashPath.Path }
 	return list
 end
 
-local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
+local function drawArc(root: BasePart, id: string, path: SlashPath.Path, look: Look, scale: number)
 	local style = WeaponStyles.DATA[id]
-	local band = WeaponStyles.band(style.tier)
-	local radius = path.radius * REACH[band] * (if heavy then 1.12 else 1)
-	local sweep = math.max(path.sweep + rad(35), rad(SWEEP[band]))
-	if heavy and band >= 3 then
-		sweep = rad(330)
-	end
-	sweep = math.min(sweep, rad(345))
 	-- A slash that comes round behind the wielder passes the camera and fills the screen: none reaches that far, and
 	-- an upright one (a somersault's middle is behind the back) opens ahead instead.
-	radius = math.min(radius, 10)
+	local radius = math.min(path.radius * look.reach, 10)
+	local sweep = math.min(math.max(path.sweep + rad(35), rad(look.sweep)), rad(300))
 	local aim = path.frame
 	if math.abs(aim.ZVector.Y) < 0.75 then
 		radius, sweep = math.min(radius, 8), math.min(sweep, rad(175))
@@ -78,141 +89,93 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, heavy: 
 	if sweep > rad(240) then -- it comes all the way round, so it passes under the camera: closer in
 		radius = math.min(radius, 7)
 	end
-	local head = math.clamp(path.to - path.from, 0.12, 0.2)
-	local life, width = LIFE[band] * (if heavy then 1.2 else 1), WIDTH[band]
+	local head = math.clamp(path.to - path.from, 0.08, 0.14)
+	local fly = if look.fly then root.CFrame.LookVector * look.fly else nil
 	local function frame(): CFrame
 		return root.CFrame * aim
 	end
-	local fly = if heavy and band >= 3 then root.CFrame.LookVector * (6 + band * 3) else nil
-	local base: Strokes.Arc = { radius = radius, sweep = sweep, width = width, head = head, life = life, fly = fly }
-	local function with(changes: any): Strokes.Arc
-		local out: any = table.clone(base)
-		for key, value in changes do
-			out[key] = value
-		end
-		return out
-	end
-	arc(id, "body", frame, base)
-	if band >= 2 then -- thin threads of light outside it
-		arc(
-			id,
-			"strands",
-			frame,
-			with({
-				radius = radius * 1.2,
-				sweep = math.min(sweep + rad(40), rad(350)),
-				width = 0.3,
-				delay = 0.02,
-				grow = 0.14,
-				tilt = CFrame.Angles(rad(-5), rad(4), 0),
-			})
-		)
-	end
-	if heavy and band >= 3 then -- the finisher crosses itself
-		arc(id, "body", frame, with({ delay = 0.07, width = width * 0.8, tilt = CFrame.Angles(rad(55), 0, 0) }))
-	end
-	if band >= 4 then
-		arc(
-			id,
-			"body",
-			frame,
-			with({
-				radius = radius * 1.2,
-				width = width * 0.3,
-				delay = 0.09,
-				tilt = CFrame.Angles(rad(-14), rad(-6), rad(14)),
-				grow = 0.2,
-			})
-		)
+	arc(id, "slash", frame, {
+		radius = radius,
+		sweep = sweep,
+		width = look.width,
+		head = head,
+		life = look.life,
+		fly = fly,
+	})
+	if look.second == "wires" then
+		arc(id, "wires", frame, {
+			radius = radius * 1.12,
+			sweep = sweep + rad(20),
+			width = look.width * 1.1,
+			head = head,
+			life = look.life * 1.25,
+			delay = 0.03,
+			grow = 0.1,
+			tilt = CFrame.Angles(rad(-5), rad(4), 0),
+		})
+	elseif look.second == "thin" then
+		arc(id, "slash", frame, {
+			radius = radius * 1.15,
+			sweep = sweep * 0.8,
+			width = 0.1,
+			head = head,
+			life = look.life,
+			delay = 0.05,
+			tilt = CFrame.Angles(rad(-9), rad(-5), rad(12)),
+		})
+	elseif look.second == "cross" then
+		arc(id, "slash", frame, {
+			radius = radius * 0.95,
+			sweep = sweep * 0.9,
+			width = look.width * 0.55,
+			head = head,
+			life = look.life,
+			delay = 0.06,
+			fly = fly,
+			tilt = CFrame.Angles(rad(55), 0, 0),
+		})
 	end
 
-	-- sparks thrown off the head while it moves, flames and wisps left along the arc
-	local born, seed = os.clock(), 0
+	-- sparks thrown off the head while it moves
+	local t, owed = 0, 0
 	local connection: RBXScriptConnection
 	connection = RunService.PreRender:Connect(function(dt: number)
-		local t = os.clock() - born
+		t += dt
 		if t > head * 1.3 or not root.Parent then
 			connection:Disconnect()
 			return
 		end
-		local at = SlashPath.ends(t, head, life)
-		local angle = (at - 0.5) * sweep
-		local place = frame() * CFrame.Angles(0, 0, angle) * CFrame.new(radius * 0.92, 0, 0)
-		seed += dt * 60 * band * scale
-		local count = math.floor(seed)
-		seed -= count
+		owed += dt * (if look.heavy then 160 else 80) * scale
+		local count = math.floor(owed)
+		owed -= count
 		if count > 0 then
-			Kit.shoot(EMBER, place * CFrame.Angles(0, 0, rad(-25)), style.glow, count, 8, 18 + band * 8)
-			if band >= 3 then
-				Kit.burst(WISP, place, style.deep:Lerp(style.glow, 0.4), 0.5 + band * 0.15, 1)
-			end
+			local angle = (SlashPath.ends(t, head, look.life) - 0.5) * sweep
+			local place = frame() * CFrame.Angles(0, 0, angle) * CFrame.new(radius * 0.92, 0, 0)
+			Kit.shoot(EMBER, place * CFrame.Angles(0, 0, rad(-25)), style.glow, count, 8, 40)
 		end
 	end)
-	local middle = (frame() * CFrame.new(radius * 0.7, 0, 0)).Position
-	Kit.flash(middle, style.glow, 7 + band)
 end
 
-local function drawStab(root: BasePart, id: string, path: SlashPath.Path, heavy: boolean, scale: number)
+local function drawStab(root: BasePart, id: string, path: SlashPath.Path, look: Look, scale: number)
 	local style = WeaponStyles.DATA[id]
-	local band = WeaponStyles.band(style.tier)
 	local frame = root.CFrame * path.frame
 	local dir = frame.LookVector
-	local head = math.clamp(path.to - path.from, 0.08, 0.14)
-	local length = path.radius * (1.35 + band * 0.25) * (if heavy then 1.25 else 1)
-	local life = LIFE[band] * 0.85
-	stab(id, frame.Position, dir, length, 1.7 + band * 0.5, head, life, 0)
-	for i = 1, band do -- thin strokes beside it
-		local around = CFrame.Angles(0, 0, i * 2.4 + math.random())
-			* CFrame.new(0.35 + band * 0.18, 0, -length * 0.12 * i)
-		stab(
-			id,
-			(frame * around).Position,
-			dir,
-			length * (0.75 - i * 0.07),
-			0.35 + band * 0.06,
-			head,
-			life * 0.8,
-			0.02 * i
-		)
-	end
-	local tip = frame.Position + dir * length * 0.62
-	if band >= 2 then -- the air breaks open round the point
-		burst(id, tip, CFrame.lookAt(tip, tip + dir), 1.2 + band * 0.7, life * 0.7, head * 0.6)
-	end
-	for i = 1, math.max(band - 1, 1) do
-		local ring = CFrame.lookAt(frame.Position + dir * length * (0.25 + i * 0.2), frame.Position + dir * length)
-		arc(id, "strands", function()
-			return ring
-		end, {
-			radius = 1.3 + i * 0.6,
-			sweep = rad(320),
-			width = 0.5,
-			head = 0.14,
-			life = life * 0.8,
-			delay = 0.03 * i,
-			grow = 0.6,
-			tilt = CFrame.Angles(0, 0, i * 2),
-		})
-	end
-	Kit.shoot(
-		EMBER,
-		CFrame.lookAt(tip, tip + dir) * CFrame.Angles(rad(-90), 0, 0),
-		style.glow,
-		amount(4 * band, scale),
-		14,
-		26 + band * 8
-	)
-	Kit.flash(tip, style.glow, 6 + band * 3)
+	local head = math.clamp(path.to - path.from, 0.06, 0.1)
+	local length = path.radius * 2.2
+	stab(id, frame.Position, dir, length, 1.6, head, look.life * 0.6, 0)
+	local tip = frame.Position + dir * length * 0.7
+	Strokes.ring(id, CFrame.lookAlong(tip, dir), 2.6, 0.3, head * 0.6) -- the air breaks open round the point
+	Kit.shoot(EMBER, CFrame.lookAlong(tip, dir) * CFrame.Angles(rad(-90), 0, 0), style.glow, amount(12, scale), 14, 50)
 end
 
--- One attack: draws each of its slashes or stabs when the blade starts to move.
-function WeaponFx.swing(char: Model, id: string, heavy: boolean, clip: WeaponAnims.Clip, scale: number, speed: number)
+-- Hit `step` of the combo: draws each of its slashes or stabs when the blade starts to move.
+function WeaponFx.swing(char: Model, id: string, step: number, clip: WeaponAnims.Clip, scale: number, speed: number)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
 	end
-	local list = pathsOf(id, clip)
-	for i, path in list do
+	local look = LOOKS[step] or LOOKS[1]
+	for _, path in pathsOf(id, clip) do
 		local swing = table.clone(path)
 		swing.from /= speed
 		swing.to /= speed
@@ -221,80 +184,84 @@ function WeaponFx.swing(char: Model, id: string, heavy: boolean, clip: WeaponAni
 				return
 			end
 			local frame = root.CFrame * swing.frame
-			cut[char] = {
-				dir = if swing.thrust then frame.LookVector else frame.UpVector,
-				normal = if swing.thrust then frame.RightVector else -frame.LookVector,
-			}
-			local last = heavy and i == #list
+			cut[char] = if swing.thrust then frame.LookVector else frame.UpVector
 			if swing.thrust then
-				drawStab(root, id, swing, last, scale)
+				drawStab(root, id, swing, look, scale)
 			else
-				drawArc(root, id, swing, last, scale)
+				drawArc(root, id, swing, look, scale)
 			end
 		end)
 	end
 end
 
--- One hit at `at`: a cut in the swing's direction and an opening burst; higher bands add rings of light round the target,
--- a second cut, dark strokes, fire.
-function WeaponFx.hit(attacker: Model, id: string, at: Vector3, heavy: boolean, scale: number)
+-- The struck body goes one flat colour for a moment.
+local function flash(target: Model, color: Color3, life: number)
+	local body = Souls.bodyOf(target)
+	local old = body:FindFirstChild("CutFlash")
+	if old then
+		old:Destroy()
+	end
+	local light = Instance.new("Highlight")
+	light.Name = "CutFlash"
+	light.FillColor, light.FillTransparency, light.OutlineTransparency = color, 0.1, 1
+	light.DepthMode = Enum.HighlightDepthMode.Occluded
+	light.Adornee = body
+	light.Parent = body
+	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		FillTransparency = 1,
+	}):Play()
+	Debris:AddItem(light, life)
+end
+
+-- Hit `step` met `target` at `at`: its body flashes, the cut stays on it in the direction of the swing with a star where
+-- it went in, and sparks fly along it. A heavy one adds a ring and a wave over the ground. `drain`: the stab of the full
+-- blade, whose own show is Souls.drain, so only the flash and the sparks.
+function WeaponFx.hit(
+	attacker: Model,
+	id: string,
+	target: Model,
+	at: Vector3,
+	step: number,
+	drain: boolean,
+	scale: number
+)
 	local style = WeaponStyles.DATA[id]
 	if not (style and WeaponFx.ready(id)) then
 		return
 	end
-	local band = WeaponStyles.band(style.tier)
-	local loud = band + (if heavy then 1 else 0)
-	local look = workspace.CurrentCamera.CFrame
-	local swing = cut[attacker] or { dir = look.RightVector, normal = look.UpVector }
-	-- a stab points into the screen: show its cut across the view instead
-	local dir = swing.dir
-	if math.abs(dir:Dot(look.LookVector)) > 0.75 then
-		dir = (look.RightVector + look.UpVector * 0.5).Unit
+	local look = LOOKS[step] or LOOKS[1]
+	local heavy = look.heavy and not drain
+	local camera = workspace.CurrentCamera.CFrame
+	-- what points into the screen is shown across the view instead
+	local dir = cut[attacker] or camera.RightVector
+	if math.abs(dir:Dot(camera.LookVector)) > 0.75 then
+		dir = (camera.RightVector + camera.UpVector * 0.5).Unit
 	end
-	local length = 4.5 + loud * 1.6
-	local front = at + (look.Position - at).Unit * 1.4
-	stab(id, front - dir * length / 2, dir, length, 0.7 + loud * 0.22, 0.07, 0.24 + band * 0.04, 0)
-	burst(id, at, nil, 1.6 + loud * 0.75, 0.26 + band * 0.05, 0)
-	if band >= 2 then
-		local other = CFrame.fromAxisAngle(look.LookVector, rad(65)):VectorToWorldSpace(dir)
-		stab(id, front - other * length * 0.36, other, length * 0.72, 0.6 + band * 0.12, 0.07, 0.3, 0.04)
-	end
-	for i = 1, band - 1 do -- light swirling round the struck body
-		local turn = CFrame.Angles(rad(math.random(50, 130)), rad(math.random(-35, 35)), i * 2.1 + math.random())
-		arc(id, if i % 2 == 1 then "strands" else "body", function()
-			return CFrame.new(at) * turn
-		end, {
-			radius = 2 + loud * 0.45 + i * 0.35,
-			sweep = rad(300),
-			width = if i % 2 == 1 then 0.5 else 0.26,
-			head = 0.16,
-			life = 0.4 + band * 0.06,
-			delay = 0.03 * i,
-			grow = 0.35,
-		})
-	end
-	if heavy and band >= 3 then
-		burst(id, at, CFrame.new(at) * CFrame.Angles(rad(90), 0, 0), 5 + band * 1.2, 0.5, 0.05) -- a wave along the ground plane
-	end
-	Kit.burst(CORE, CFrame.new(at), style.glow, 0.7 + loud * 0.28, 1)
+	flash(target, style.glow, if heavy then 0.26 else 0.16)
 	Kit.burst(
 		EMBER,
-		CFrame.lookAt(at, at + dir) * CFrame.Angles(rad(-90), 0, 0),
+		CFrame.lookAlong(at, dir) * CFrame.Angles(rad(-90), 0, 0),
 		style.glow,
 		1,
-		amount(5 + loud * 4, scale)
+		amount(if heavy then 22 else 10, scale)
 	)
-	Kit.burst(
-		EMBER,
-		CFrame.new(at) * CFrame.Angles(math.random() * 6, 0, math.random() * 6),
-		style.glow,
-		1,
-		amount(2 + loud * 2, scale)
-	)
-	if band >= 2 then
-		Kit.burst(WISP, CFrame.new(at), style.deep:Lerp(style.glow, 0.5), 0.8 + band * 0.2, amount(1 + band, scale))
+	if drain then
+		return
 	end
-	Kit.flash(at, style.glow, 7 + loud)
+	local front = at + (camera.Position - at).Unit * 1.4
+	local length = look.mark
+	stab(id, front - dir * length / 2, dir, length, if heavy then 1.5 else 0.9, 0.05, if heavy then 0.42 else 0.28, 0)
+	burst(id, at, nil, if heavy then 4 else 2.4, if heavy then 0.26 else 0.18, 0, dir)
+	if heavy then
+		local other = CFrame.fromAxisAngle(camera.LookVector, rad(65)):VectorToWorldSpace(dir)
+		stab(id, front - other * length * 0.36, other, length * 0.72, 1, 0.05, 0.36, 0.04)
+		local floor = Kit.floor(at)
+		if floor then
+			local low = floor.position + Vector3.new(0, 0.3, 0)
+			Strokes.ring(id, CFrame.lookAlong(low, Vector3.yAxis, Vector3.zAxis), 9, 0.45, 0.02)
+		end
+		Kit.flash(at, style.glow, 12)
+	end
 end
 
 WeaponFx.souls = Souls

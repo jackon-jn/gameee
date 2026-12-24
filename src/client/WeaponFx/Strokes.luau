@@ -26,39 +26,8 @@ Strokes.EMBER = {
 	shades = { 0.75, 0.2, 0 },
 	alpha = { 0, 0, 0.4 },
 } :: Kit.Spec
-Strokes.WISP = {
-	texture = Kit.T.smoke,
-	size = { 0.9, 2.4 },
-	life = { 0.35, 0.65 },
-	speed = { 2, 6 },
-	spread = 40,
-	drag = 3,
-	rot = { 0, 360 },
-	rotSpeed = { -90, 90 },
-	emission = 0.6,
-	brightness = 1.2,
-	shades = { 0.1, -0.3 },
-	alpha = { 0.6, 0.8, 1 },
-} :: Kit.Spec
-Strokes.CORE = {
-	texture = Kit.T.dot,
-	size = { 0.8, 2.2, 0.3 },
-	life = { 0.12, 0.16 },
-	speed = { 0, 0 },
-	emission = 1,
-	brightness = 4,
-	shades = { 0.9, 0.4 },
-	alpha = { 0.35, 0.55, 1 },
-	zOffset = 1.5,
-} :: Kit.Spec
-
--- Enough for a power on top of the swing that set it off: a stroke without a free sheet is not drawn.
-local POOL: { { [Sheets.Kind]: number } } = {
-	{ body = 5, stab = 3, rays = 2, strands = 1 },
-	{ body = 6, stab = 4, rays = 3, strands = 2 },
-	{ body = 7, stab = 5, rays = 3, strands = 3 },
-	{ body = 10, stab = 9, rays = 5, strands = 6 },
-}
+-- Enough for two fast fighters with the same weapon: a stroke without a free sheet is not drawn.
+local POOL: { [Sheets.Kind]: number } = { slash = 9, line = 9, star = 5, wires = 5, rift = 2 }
 
 -- Sheets: a pool per weapon, made when it is first held -----------------------------------------------------------------
 
@@ -100,8 +69,7 @@ end
 
 -- Makes the sheets of weapon `id`; call it when the weapon comes into someone's hands.
 function Strokes.prepare(id: string)
-	local style = WeaponStyles.DATA[id]
-	if not style then
+	if not WeaponStyles.DATA[id] then
 		return
 	elseif pools[id] then
 		pools[id].used = os.clock()
@@ -114,11 +82,10 @@ function Strokes.prepare(id: string)
 	local pool: Pool = { folder = folder, sheets = {}, used = os.clock(), state = "making" }
 	pools[id] = pool
 	task.spawn(function()
-		local wanted: { [string]: number? } = table.clone(POOL[WeaponStyles.band(style.tier)]) :: any
-		for kind: any, count: any in wanted :: any do
+		for kind, count in POOL do
 			pool.sheets[kind] = {}
 			for _ = 1, count do
-				local sheet = Sheets.new(id, kind, folder)
+				local sheet = Sheets.new(id, kind :: any, folder)
 				if pools[id] ~= pool then -- put away for good while it was being made
 					if sheet and pools[id] then
 						sheet.mesh:Destroy()
@@ -183,7 +150,12 @@ RunService.PreRender:Connect(function()
 	end
 end)
 
--- Slashes ---------------------------------------------------------------------------------------------------------------
+-- Shapes ----------------------------------------------------------------------------------------------------------------
+
+-- The picture stays whole until `hold` seconds, then tears until it is gone at `life`.
+local function tearing(t: number, hold: number, life: number): number
+	return math.clamp((t - hold) / (life - hold), 0, 1)
+end
 
 export type Arc = {
 	radius: number,
@@ -207,7 +179,8 @@ function Strokes.arc(id: string, kind: Sheets.Kind, frame: () -> CFrame, a: Arc)
 			last = frame() * tilt
 		end
 		local head, tail = SlashPath.ends(t, a.head, a.life)
-		Sheets.arc(sheet, tail, head, a.sweep, a.width * (1 - k ^ 3 * 0.6))
+		Sheets.arc(sheet, tail * 0.7, head, a.sweep, a.width * (1 - k ^ 2 * 0.4))
+		Sheets.tear(sheet, tearing(t, a.head * 1.1, a.life))
 		local r = a.radius * (1 + (a.grow or 0.06) * k)
 		sheet.part.Size = Vector3.new(r * 2, r * 2, r * 0.6)
 		sheet.part.CFrame = if a.fly then last + a.fly * math.max(t - a.head, 0) else last
@@ -226,9 +199,10 @@ function Strokes.stab(
 	life: number,
 	delay: number
 )
-	play(id, "stab", delay, life, function(sheet, k, t)
+	play(id, "line", delay, life, function(sheet, k, t)
 		local h, tail = SlashPath.ends(t, head, life)
-		Sheets.stab(sheet, tail, h, 0.9 * (1 - k ^ 3 * 0.6))
+		Sheets.stab(sheet, tail * 0.6, h, 0.95 * (1 - k ^ 2 * 0.7))
+		Sheets.tear(sheet, tearing(t, head * 1.2, life))
 		local middle = from + dir * length / 2
 		local eye = workspace.CurrentCamera.CFrame.Position - middle
 		local side = dir:Cross(eye)
@@ -239,40 +213,56 @@ function Strokes.stab(
 	end)
 end
 
--- Light that runs up a held blade from hilt to tip and stays on it: `blade()` is the handle, its tip `reach` along +Y.
-function Strokes.blade(
-	id: string,
-	blade: () -> CFrame,
-	reach: number,
-	width: number,
-	head: number,
-	life: number,
-	delay: number
-)
-	play(id, "stab", delay, life, function(sheet, k, t)
-		local h, tail = SlashPath.ends(t, head, life)
-		Sheets.stab(sheet, tail, h, 0.9 * (1 - k ^ 3 * 0.6))
-		local at = blade()
-		local dir, middle = at.UpVector, at.Position + at.UpVector * reach * 0.55
-		local side = dir:Cross(workspace.CurrentCamera.CFrame.Position - middle)
-		side = if side.Magnitude > 1e-3 then side.Unit else at.RightVector
-		sheet.part.Size = Vector3.new(reach * 1.4, width, 0.1)
-		sheet.part.CFrame = CFrame.fromMatrix(middle, dir, side)
+-- A wound in the air that opens at `frame` (its length along Y, seen along Z), stays open and tears shut.
+function Strokes.rift(id: string, frame: CFrame, length: number, width: number, life: number)
+	play(id, "rift", 0, life, function(sheet, _, t)
+		local open = 1 - (1 - math.min(t / 0.12, 1)) ^ 3
+		local torn = tearing(t, life - 0.25, life)
+		Sheets.stab(sheet, 0.5 - open / 2, 0.5 + open / 2, 0.97 * open * (1 - torn * 0.75), true)
+		Sheets.tear(sheet, torn)
+		sheet.part.Size = Vector3.new(length, width * (1 + 0.05 * math.sin(t * 34)), 0.1)
+		sheet.part.CFrame = frame * CFrame.Angles(0, 0, math.pi / 2)
 		return nil
 	end)
 end
 
--- A burst of light spikes opening in the plane of `frame` (its Z), or facing the camera without `turn`.
-function Strokes.burst(id: string, at: Vector3, turn: CFrame?, radius: number, life: number, delay: number)
+-- The star of the moment of contact, in the plane of `frame` (its Z) or facing the camera without `turn`: there at once,
+-- a little bigger, gone from the middle out. `dir`: where its long points lie.
+function Strokes.burst(
+	id: string,
+	at: Vector3,
+	turn: CFrame?,
+	radius: number,
+	life: number,
+	delay: number,
+	dir: Vector3?
+)
 	local spin = math.random() * math.pi * 2
-	play(id, "rays", delay, life, function(sheet, k)
-		local out = 1 - (1 - k) ^ 3
-		Sheets.ring(sheet, 0.02 + 0.75 * out * k, 0.2 + 0.8 * out) -- the streaks fly out and thin away
+	play(id, "star", delay, life, function(sheet, k, t)
+		Sheets.ring(sheet, 0, 0.55 + 0.45 * (1 - (1 - k) ^ 4))
+		Sheets.tear(sheet, tearing(t, math.min(0.06, life / 3), life))
 		local camera = workspace.CurrentCamera.CFrame
 		local frame = turn or (camera.Rotation + (at + (camera.Position - at).Unit * 1.2))
+		if dir then
+			local flat = frame:VectorToObjectSpace(dir)
+			spin = math.atan2(flat.Y, flat.X)
+		end
 		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
 		sheet.part.CFrame = frame * CFrame.Angles(0, 0, spin)
-		return math.clamp((k - 0.5) / 0.22, 0, 1) -- quick: half-faded streaks look grey
+		return nil
+	end)
+end
+
+-- A ring that runs out in the plane of `frame` (its Z): a thin slash bent round, torn as it goes.
+function Strokes.ring(id: string, frame: CFrame, radius: number, life: number, delay: number)
+	local spin = CFrame.Angles(0, 0, math.random() * math.pi * 2)
+	play(id, "slash", delay, life, function(sheet, k)
+		local out = 0.25 + 0.75 * (1 - (1 - k) ^ 3)
+		Sheets.ring(sheet, out, out * (0.62 + 0.3 * k))
+		Sheets.tear(sheet, math.clamp(k * 1.15 - 0.15, 0, 1))
+		sheet.part.Size = Vector3.new(radius * 2, radius * 2, 0.1)
+		sheet.part.CFrame = frame * spin
+		return nil
 	end)
 end
 
