@@ -29,7 +29,6 @@ local function openMenu(list: any)
 	local screen = Theme.screen("IslandMenu", 12)
 	menu = screen
 	local panel = Theme.panel(screen, "Window")
-	panel.BackgroundTransparency = 0.05
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.9, 0.7)
@@ -39,11 +38,8 @@ local function openMenu(list: any)
 	local title = Theme.label(panel, "Sky Islands", { size = 26, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(12, 8)
 	title.Size = UDim2.new(1, -110, 0, 34)
-	local close = Theme.button(panel, "Close", 16)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -8, 0, 6)
-	close.Size = UDim2.fromOffset(84, 36)
-	close.Activated:Connect(closeMenu)
+	Theme.sealButton(panel).Activated:Connect(closeMenu)
+	Theme.ornaments(panel)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
