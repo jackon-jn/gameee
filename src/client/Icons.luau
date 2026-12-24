@@ -39,6 +39,8 @@ Icons.POI = {
 	sealCircleSouth = RIFT,
 	catacombs = "rbxassetid://132909828919485",
 	crystalMineGate = "rbxassetid://113777888742845",
+	whisperdeepCave = "rbxassetid://113777888742845",
+	sableveinMine = "rbxassetid://113777888742845",
 } :: { [string]: string }
 
 function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel

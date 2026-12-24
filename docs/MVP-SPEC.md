@@ -1210,7 +1210,7 @@ Six systems for life outside the fight: mining, better casting (in "Fishing" abo
 
 ## Gathering (#158, 2026-12-24)
 
-Break ore and trees with a tool, pick herbs that may be poison, and forge better tools from what you find. It replaces the first mining contract (#138). Three systems, all jackon-jn's: `Gathering` (tool tiers, what a player has found, the hourly cap), `Mining` (every node broken with a tool: ore rocks and trees) and `Herbs`. No terrain is dug: nodes stand still, break and come back.
+Break ore and trees with a tool, pick herbs that may be poison, and forge better tools from what you find. It replaces the first mining contract (#138). Three systems, all jackon-jn's: `Gathering` (tool tiers, what a player has found, the hourly cap), `Mining` (every node broken with a tool: ore rocks and trees) and `Herbs`. Players dig no terrain: nodes stand still, break and come back.
 
 ### Numbers and where they live
 
@@ -1292,6 +1292,14 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 - **Identify** in the Bag: "Examine" with the lantern lit is safe; "Eat" always works, and heals a little or poisons. Both name the species, turn every one of them in the Bag into the real item and add its tip to Collections. From then on it is picked by name. Named herbs are ingredients and cannot be eaten.
 - Unidentified herbs never fill a quick slot by themselves.
 - Poison herbs carry `poison = true` in `HerbData` for later weapon coatings.
+
+### Caves
+
+- Two places to mine, three levels each, from the table `Shared.CaveLayout`: **Whisperdeep Cave**, a natural cave whose mouth is in the cliff west of the hub mountain (-292, -790), and the abandoned **Sablevein Mine** in the ridge above Riverbend (128, 1604). `tools/world/MapBuilder/WorldCaves.luau` carves both from that table; running it again gives the same place.
+- Deeper is rarer: iron on level 1, amethyst on level 2, starglass on level 3. Glowcaps and rotcaps grow on the lower floors, so a poison look-alike is met where the lantern is needed.
+- The daylight goes over the first 60 studs from the mouth (`CaveLayout.gloomAt`). Inside it is dim but never black, and a lit lantern shines at full strength there at any hour. No cloud light or god rays reach inside.
+- Both are map zones of the underground layer and landmarks of the overworld map. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
+- Every way down is a ramp a player can walk back up. No drop is high enough to injure a leg.
 
 ### Rules: forging a tool
 

@@ -139,7 +139,7 @@ MiningConfig.TREES = {
 } :: { [string]: string }
 
 -- `at` is (x, z); the server finds the ground below `from`. Iron stands beside the Pilgrim Road, the rest on the floor
--- of Amethyst Hollow. Checked empty in Gameeee on 2026-12-24.
+-- of Amethyst Hollow (both checked empty in Gameeee on 2026-12-24) and down the levels of the two caves of CaveLayout.
 export type Spot = { kind: string, at: Vector2, from: number }
 local ROAD, CAVE = 400, -520
 MiningConfig.SPOTS = {
@@ -159,7 +159,37 @@ MiningConfig.SPOTS = {
 	{ kind = "Amethyst", at = V2(1337, 1125), from = CAVE },
 	{ kind = "Starglass", at = V2(1542, 1070), from = CAVE },
 	{ kind = "Starglass", at = V2(1640, 1100), from = CAVE },
+	-- Whisperdeep Cave, level by level
+	{ kind = "Iron", at = V2(-176, -783), from = 18 },
+	{ kind = "Iron", at = V2(-170, -817), from = 18 },
+	{ kind = "Amethyst", at = V2(-100, -900), from = -32 },
+	{ kind = "Amethyst", at = V2(-130, -912), from = -32 },
+	{ kind = "Amethyst", at = V2(-132, -880), from = -32 },
+	{ kind = "Amethyst", at = V2(-141, -784), from = -86 },
+	{ kind = "Starglass", at = V2(-172, -767), from = -86 },
+	{ kind = "Starglass", at = V2(-160, -814), from = -86 },
+	-- Sablevein Mine
+	{ kind = "Iron", at = V2(223, 1702), from = 116 },
+	{ kind = "Iron", at = V2(236, 1671), from = 116 },
+	{ kind = "Iron", at = V2(309, 1644), from = 116 },
+	{ kind = "Amethyst", at = V2(360, 1819), from = 60 },
+	{ kind = "Amethyst", at = V2(361, 1850), from = 60 },
+	{ kind = "Amethyst", at = V2(260, 1864), from = 60 },
+	{ kind = "Amethyst", at = V2(209, 1832), from = 8 },
+	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
+	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
+
+-- Whether a rock stands, or will stand again, where something else is about to grow.
+function MiningConfig.onSpot(at: Vector3): boolean
+	for _, spot in MiningConfig.SPOTS do
+		local size = MiningConfig.KINDS[spot.kind].size or 0
+		if (spot.at - Vector2.new(at.X, at.Z)).Magnitude < size and math.abs(spot.from - at.Y) < 100 then
+			return true
+		end
+	end
+	return false
+end
 
 -- A rock's size as a share of a whole one: it shrinks as it is mined.
 function MiningConfig.scale(health: number, max: number): number

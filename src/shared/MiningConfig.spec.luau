@@ -1,5 +1,6 @@
 --!strict
 -- Headless spec for the ore rocks, the trees and the sweet spot (`lune run test`).
+local CaveLayout = require(script.Parent.CaveLayout)
 local Frontier = require(script.Parent.Frontier)
 local GatheringConfig = require(script.Parent.GatheringConfig)
 local Items = require(script.Parent.Items)
@@ -13,7 +14,13 @@ return function()
 		assert(kind, `spot {i}: unknown rock {spot.kind}`)
 		assert(kind.tool == "Pickaxe" and kind.size, `spot {i}: {spot.kind} is not a rock`)
 		seen[spot.kind] = true
-		if spot.from > 0 then
+		local from = Vector3.new(spot.at.X, spot.from, spot.at.Y)
+		local cave, room = CaveLayout.caveAt(from), CaveLayout.roomAt(from)
+		if cave then
+			assert(room, `spot {i} is in the rock of {cave.name}`)
+			assert(kind.tier == room.level or kind.tier == 2, `spot {i}: {spot.kind} on level {room.level}`)
+			assert(kind.glow or room.level == 1, `spot {i} is black in the dark of {cave.name}`)
+		elseif spot.from > 0 then
 			local region = Frontier.regionAt(spot.at.X, spot.at.Y)
 			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `spot {i} stands in a locked region`)
 		else
@@ -24,7 +31,9 @@ return function()
 			assert(kind.glow, `spot {i} is black in the dark of the Hollow`)
 		end
 		for j = 1, i - 1 do
-			assert((MiningConfig.SPOTS[j].at - spot.at).Magnitude > 30, `spots {i} and {j} are too close`)
+			local other = MiningConfig.SPOTS[j]
+			local apart = Vector3.new(other.at.X, other.from, other.at.Y) - from
+			assert(apart.Magnitude > 30, `spots {i} and {j} are too close`)
 		end
 	end
 	for model, id in MiningConfig.TREES do

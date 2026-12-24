@@ -1,5 +1,6 @@
 --!strict
 -- Headless spec for the herbs, their poison twins and the patches (`lune run test`).
+local CaveLayout = require(script.Parent.CaveLayout)
 local Consumables = require(script.Parent.Consumables)
 local Frontier = require(script.Parent.Frontier)
 local HerbData = require(script.Parent.HerbData)
@@ -35,7 +36,12 @@ return function()
 		local species = HerbData.SPECIES[patch.herb]
 		assert(species and not species.poison, `patch {i}: names the harmless one`)
 		grown[patch.herb] = true
-		if patch.from > 0 then
+		local from = Vector3.new(patch.at.X, patch.from, patch.at.Y)
+		local room = CaveLayout.roomAt(from)
+		if room then
+			assert((from - room.at).Magnitude < 20, `patch {i} is off the middle of its room`)
+			assert(patch.radius < room.radius, `patch {i} reaches into the rock`)
+		elseif patch.from > 0 then
 			local region = Frontier.regionAt(patch.at.X, patch.at.Y)
 			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `patch {i} is in a locked region`)
 		else

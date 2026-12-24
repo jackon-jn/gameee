@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
+local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Gathering = require(script.Parent.Gathering)
@@ -74,6 +75,7 @@ local function spot(patch: HerbData.Patch, standing: Standing): Vector3?
 			or hit.Material == Enum.Material.Water
 			or hit.Normal.Y < FLAT
 			or not (hit.Instance :: BasePart).Anchored
+			or MiningConfig.onSpot(hit.Position)
 		then
 			continue
 		end
