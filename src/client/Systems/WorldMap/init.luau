@@ -978,7 +978,7 @@ end
 local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
-	card.Position = UDim2.new(1, -44, 0.45, 0) -- clear of the hand below
+	card.Position = UDim2.new(1, if small then -72 else -136, 0.45, 0) -- clear of the hand below and the map's own seal
 	card.Size = UDim2.fromOffset(290, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
@@ -1004,8 +1004,8 @@ local function buildCard(small: boolean)
 	head.Size = UDim2.new(1, 0, 0, 30)
 	row(head, 1)
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
-	cardTitle.Size = UDim2.new(1, -36, 1, 0)
-	local shut = Theme.sealButton(head, 36)
+	cardTitle.Size = UDim2.new(1, -44, 1, 0)
+	local shut = Theme.sealButton(head)
 	shut.AnchorPoint = Vector2.new(1, 0.5)
 	shut.Position = UDim2.fromScale(1, 0.5)
 	shut.Activated:Connect(function()
@@ -1018,6 +1018,7 @@ local function buildCard(small: boolean)
 	row(cardSub, 2)
 	cardChip =
 		Theme.label(nil :: any, "", { size = 13, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+	cardChip.TextStrokeTransparency = 1
 	cardChip.AutomaticSize = Enum.AutomaticSize.X
 	cardChip.Size = UDim2.fromOffset(0, 22)
 	cardChip.BackgroundTransparency = 0
@@ -1119,6 +1120,7 @@ local function buildCard(small: boolean)
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)
 	goButton.Size = UDim2.new(1, 0, 0, 40)
 	goButton.TextColor3 = Theme.INK
+	goButton.TextStrokeTransparency = 1 -- a dark outline smears dark text on gold
 	row(goButton, 8)
 	goButton.Activated:Connect(function()
 		local spec = cardSpec
