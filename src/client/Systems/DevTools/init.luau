@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 
+local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 
 local DevTools = {}
@@ -25,9 +26,18 @@ local STOPS = {
 local function build(gui: ScreenGui)
 	local open = Theme.button(gui, "DEV", 14)
 	open.Name = "Open"
-	open.AnchorPoint = Vector2.new(0, 0.5)
-	open.Position = UDim2.new(0, 12, 0.5, 0)
 	open.Size = UDim2.fromOffset(44, 44)
+	local function place()
+		if Minimap.cardSpan(gui.AbsoluteSize.X) == Minimap.MARGIN then
+			open.AnchorPoint = Vector2.new(0, 0.5)
+			open.Position = UDim2.new(0, 12, 0.5, 0)
+		else -- a phone has its map on the left edge: under the touch menu row
+			open.AnchorPoint = Vector2.new(1, 0)
+			open.Position = UDim2.new(1, -Minimap.menuInset(), 0, Minimap.MARGIN + 44 + 6)
+		end
+	end
+	Minimap.resized:Connect(place)
+	place()
 
 	local panel = Theme.panel(gui, "Panel")
 	panel.Active = true
@@ -119,6 +129,7 @@ function DevTools.start()
 		local on = player:GetAttribute("Developer") == true and player:GetAttribute("IntroDone") == true
 		if on and not gui then
 			local screen = Theme.screen("DevTools", 14) -- over the HUD; the Bag and a held sheet hide it
+			screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 			gui = screen
 			build(screen)
 		elseif gui then

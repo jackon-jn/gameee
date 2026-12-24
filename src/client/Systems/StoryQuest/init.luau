@@ -18,6 +18,7 @@ local MOTES = 8
 local REACH = 44 -- studs ahead of the player the motes drift over
 local ARRIVED = 14 -- studs from the target at which the light fades out
 local PILLAR_HEIGHT = 120
+local NARROW = 200 -- px; a card under this (a small phone) has no room for the step count beside the distance
 
 local player = Players.LocalPlayer
 
@@ -28,6 +29,7 @@ local titleLabel: TextLabel? = nil
 local hintLabel: TextLabel? = nil
 local distanceLabel: TextLabel? = nil
 local shownMetres = -1
+local narrow = false
 local folder: Folder? = nil
 local motes: { Part } = {}
 local pillar: Part? = nil
@@ -54,7 +56,7 @@ local function refresh()
 	local data = Quest.STEPS[n]
 	panel.Visible = data ~= nil and not player:GetAttribute("CardsAside") -- set while the Chronicler writes there
 	if data then
-		titleLabel.Text = `{n}/{#Quest.STEPS}  {data.title}`
+		titleLabel.Text = if narrow then data.title else `{n}/{#Quest.STEPS}  {data.title}`
 		local hits = player:GetAttribute("StoryHits")
 		hintLabel.Text = if data.id == "Dummies" and type(hits) == "number"
 			then `{data.hint} ({math.min(hits, Quest.DUMMY_HITS)}/{Quest.DUMMY_HITS})`
@@ -71,6 +73,10 @@ local function buildTracker()
 		local x, width = Minimap.cardSpan(screen.AbsoluteSize.X)
 		box.Position = UDim2.fromOffset(x, Minimap.MARGIN)
 		box.Size = UDim2.fromOffset(width, 34 + math.clamp(hint.TextBounds.Y, 14, 28)) -- one or two lines
+		if narrow ~= (width < NARROW) then
+			narrow = not narrow
+			refresh()
+		end
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	Minimap.resized:Connect(place)
