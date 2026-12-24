@@ -28,7 +28,6 @@ local SoulKit = require(script.Parent.Parent.WeaponFx.SoulKit)
 local WeaponFx = require(script.Parent.Parent.WeaponFx)
 
 local Back = require(script.Back)
-local FirstPerson = require(script.FirstPerson)
 local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
 local Voice = require(script.Voice)
@@ -98,6 +97,7 @@ type CharState = {
 	out: number, -- 1 = arms hold the weapon, 0 = arms follow the stride
 	stowed: boolean, -- put away: on the back
 	backed: number, -- 0..1, how far it is from the hand to the back
+	backAxis: Vector3?, -- what it turns about on that way
 	dropped: CFrame?, -- Torso space: where it was when its Tool left the hand
 	ready: boolean, -- its model is loaded and was drawn
 	shown: number, -- 0..1, how far it has formed out of light
@@ -1007,7 +1007,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		if not lead then
 			local from = if changed then CFrame.new() else s.turn
 			turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, from, info.dt, slide.Y)
-			if not changed and (s.clip == nil or s.clip.body) then -- between blows a weapon never snaps
+			if not changed and (s.clip == nil or s.clip.body or s.clip == set.away) then -- between blows a weapon never snaps
 				local _, by = (s.turn:Inverse() * turn):ToAxisAngle()
 				turn = s.turn:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 			end
@@ -1024,15 +1024,12 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	at *= slide
 	if s.backed > 0 then
-		at = Back.between(at, Back.at(char, name, blocksOf(rig), info.dt), s.backed)
+		at, s.backAxis = Back.between(at, Back.at(char, name, blocksOf(rig), info.dt), s.backed, s.backAxis)
+	else
+		s.backAxis = nil
 	end
 	s.seat = at
 	grip.C0 = rightArm:Inverse() * at
-	if near and s.backed == 0 then
-		local ground = s.ground
-		local floor = if ground then { normal = ground.normal, at = ground.normal:Dot(ground.at) } else nil
-		FirstPerson.keep(root.CFrame:Inverse() * torso, rig, s.clipW, grip, points, floor)
-	end
 end
 
 -- Local player: clicks, the E skill, the HUD ---------------------------------------------------------------------------
@@ -1407,7 +1404,6 @@ local function watchCharacter(char: Model)
 end
 
 function Combat.start()
-	FirstPerson.start()
 	makeInput()
 	-- CombatHud rewrites the E button when this changes (the save loads after spawn), so name our skill again after it.
 	player:GetAttributeChangedSignal("WindSlash"):Connect(function()

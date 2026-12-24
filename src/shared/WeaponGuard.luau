@@ -356,4 +356,17 @@ function WeaponGuard.planned(id: string, side: number, move: number, step: numbe
 	return turn
 end
 
+-- The turn `s` (0..1) of the way from one hold to another while both still move. Half a turn apart, the shortest way
+-- flips from one side to the other between two frames, so it keeps to the side of `axis`, which the last frame returned.
+function WeaponGuard.sweep(from: CFrame, to: CFrame, s: number, axis: Vector3?): (CFrame, Vector3)
+	local about, angle = (from.Rotation:Inverse() * to.Rotation):ToAxisAngle()
+	if angle < 1e-3 then
+		return to.Rotation, axis or Vector3.yAxis
+	end
+	if axis and about:Dot(axis) < 0 then
+		about, angle = -about, 2 * math.pi - angle
+	end
+	return from.Rotation * CFrame.fromAxisAngle(about, angle * s), about
+end
+
 return WeaponGuard

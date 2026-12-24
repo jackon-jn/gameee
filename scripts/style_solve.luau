@@ -2,8 +2,8 @@
 -- Builds the fighting-style clips and writes src/shared/StyleClips.luau: `lune run scripts/style_solve`.
 -- scripts/style_design.luau lists each weapon type's hold and moves as strokes (a cut on a tilted plane, a thrust, or
 -- free poses). This turns every stroke into arm, body and leg angles for the R6 body: an R6 arm is one stiff piece, so
--- pitch and out follow from where the hand goes, roll and wrist from where the blade points, exactly. The roll is
--- chosen so the cutting edge leads the swing. Directions are in hip space: x right, y up, -z forward.
+-- pitch and out follow from where the hand goes, roll and wrist from where the blade points, exactly. The
+-- sword has two edges, so it never rolls half a turn for one of them: that spun the arm. Directions are in hip space: x right, y up, -z forward.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
@@ -58,11 +58,8 @@ local function solve(side, body, hand, blade, edge, prev, wrist)
 	local b = arm:VectorToObjectSpace(into(blade))
 	local w = deg(math.asin(math.clamp(-b.Y, -1, 1)))
 	local r = deg(math.atan2(-b.X, -b.Z))
-	if math.abs(near(r, edgeRoll) - edgeRoll) > 90 then -- the same blade direction with the edge the other way round
-		r, w = r + 180, 180 - w
-	end
 	if math.abs(w - 90) < 12 then
-		r = edgeRoll -- blade in line with the arm: only the edge decides the roll
+		r = prev[3] -- blade in line with the arm: any roll will do, so it keeps the one it has
 	end
 	return { pitch, out, near(r, prev[3]), math.clamp(w, -100, 150) }
 end

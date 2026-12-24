@@ -122,4 +122,13 @@ return function()
 			end
 		end
 	end
+
+	-- on the way to the back it never flips to the other side when the two holds pass half a turn
+	local axis, last = nil :: Vector3?, nil :: CFrame?
+	for i = 0, 20 do
+		local turn
+		turn, axis = WeaponGuard.sweep(CFrame.new(), CFrame.Angles(math.rad(170 + i), 0, 0), 0.5, axis)
+		assert(not last or degrees(last:Inverse() * turn) < 5, "the weapon flips on its way to the back")
+		last = turn
+	end
 end

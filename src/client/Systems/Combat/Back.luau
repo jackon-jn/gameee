@@ -16,6 +16,7 @@ type Worn = {
 	weld: Weld,
 	parts: { BasePart },
 	from: CFrame?, -- Torso space: where it comes from
+	axis: Vector3?, -- what it turns about on the way
 	t: number, -- seconds since it came
 }
 
@@ -69,9 +70,12 @@ function Back.at(char: Model, id: string, blocks: { WeaponGuard.Block }, dt: num
 end
 
 -- Between the hand and the back (`k` 0..1) it goes around the right shoulder, not through it.
-function Back.between(hand: CFrame, back: CFrame, k: number): CFrame
+-- `axis` is what the last frame of the same way returned.
+function Back.between(hand: CFrame, back: CFrame, k: number, axis: Vector3?): (CFrame, Vector3)
 	local s = k * k * (3 - 2 * k)
-	return hand:Lerp(back, s) + Vector3.new(0.9, 0.5, 0.5) * math.sin(math.pi * s)
+	local turn, about = WeaponGuard.sweep(hand, back, s, axis)
+	local at = hand.Position:Lerp(back.Position, s) + Vector3.new(0.9, 0.5, 0.5) * math.sin(math.pi * s)
+	return CFrame.new(at) * turn, about
 end
 
 local function dress(char: Model, id: string, torso: BasePart): Worn?
@@ -98,7 +102,7 @@ local function dress(char: Model, id: string, torso: BasePart): Worn?
 		end
 	end
 	folder.Parent = char
-	return { id = id, folder = folder, weld = weld, parts = parts, from = nil :: CFrame?, t = 0 }
+	return { id = id, folder = folder, weld = weld, parts = parts, from = nil :: CFrame?, axis = nil :: Vector3?, t = 0 }
 end
 
 -- One frame of the copy: `id` is the weapon to wear (nil: none), `from` where it was held, as it leaves the hand. True
@@ -136,7 +140,10 @@ function Back.step(
 	now.t += dt
 	local at = Back.at(char, id, blocks(), dt)
 	local held = now.from
-	now.weld.C0 = if held and now.t < TRAVEL then Back.between(held, at, now.t / TRAVEL) else at
+	if held and now.t < TRAVEL then
+		at, now.axis = Back.between(held, at, now.t / TRAVEL, now.axis)
+	end
+	now.weld.C0 = at
 	for _, part in now.parts do
 		part.LocalTransparencyModifier = if near then 1 else 0
 	end
