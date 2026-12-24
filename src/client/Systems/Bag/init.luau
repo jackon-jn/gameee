@@ -17,7 +17,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
-local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -48,7 +47,7 @@ local rarityRank: { [string]: number } = {}
 local rarityColor: { [string]: Color3 } = {}
 local rarityGlow: { [string]: ColorSequence } = {} -- a cell's face, from its upper edge down
 local WHITE = Color3.new(1, 1, 1)
-for _, rarity in Forge.RARITIES do
+for _, rarity in FishData.RARITIES do -- the forge's five and the fish's Mythic
 	rarityRank[rarity.id] = rarity.rank
 	rarityColor[rarity.id] = rarity.color
 	rarityGlow[rarity.id] = ColorSequence.new({

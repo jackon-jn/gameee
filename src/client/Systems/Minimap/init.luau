@@ -585,6 +585,7 @@ local function addNpc(part: BasePart)
 		if info then info.letter else "?",
 		{ size = 10, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center }
 	)
+	letter.TextStrokeTransparency = 1
 	letter.Size = UDim2.fromScale(1, 1)
 	letter.ZIndex = 4
 	npcMarks[part] = mark
