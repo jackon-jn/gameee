@@ -1,5 +1,5 @@
 --!strict
--- The journal's Quests tab: filter chips, one row per quest (main, side, daily, weekly), the notice-board section and a
+-- The journal's Quests tab: underlined filters, one card per quest (main, side, daily, weekly), the notice-board section and a
 -- footer with the followed quest, counts and reset timers. The server owns every number; this only asks and shows.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
 local StoryQuest = require(ReplicatedStorage.Shared.StoryQuest)
+local Icons = require(script.Parent.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -15,6 +16,20 @@ local QuestsTab = {}
 
 local FILTERS = { "All", "Main", "Side", "Daily", "Weekly", "Done" }
 local MAX_ACTIVE_SIDE = 3 -- the server's cap (docs/MVP-SPEC.md, Quest journal); it enforces it, this only greys Take out
+local ROW_MIN = 70 -- px: the lowest a quest card gets
+local TOP = 46 -- px of the page the filters take
+local FOOTER = 24
+local TEXT_X = 60 -- px: a card's text starts right of its icon
+local SIDE = 208 -- px at a card's right for the reward and two buttons
+local SIDE_ONE = 124 -- the same with one button
+-- What each kind of quest shows on its card: a whole picture, or a cell of the Bag's sheet.
+local PICTURE: { [string]: string } = {
+	main = Icons.BOOK,
+	travel = Icons.WAYSTONE,
+	golem = Icons.GOLEM,
+	meet = Icons.POI.worldTree,
+}
+local CELL: { [string]: string } = { forge = "Blade", walk = "Speed", mend = "Bandage" }
 local EMPTY: { [string]: string } = {
 	All = "Nothing is written here yet. Walk the world a while and this page will fill itself.",
 	Main = "Every page of the main tale is turned. The next one is still being written.",
@@ -140,88 +155,135 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local receivedAt = os.clock()
 	local filter = "All"
 	local forcedBoard = false
-	local chips: { [string]: TextButton } = {}
+	local tabs: { [string]: TextButton } = {}
 	local refresh: () -> () = function() end
 
-	local chipRow = Ui.chipRow(root)
+	local tabRow = Ui.tabRow(root)
 	for i, name in FILTERS do
-		local chip = Ui.chip(chipRow, name, 62, 40, name == filter)
-		chip.LayoutOrder = i
-		chips[name] = chip
-		chip.Activated:Connect(function()
+		local tab = Ui.tab(tabRow, name, 62, i)
+		tabs[name] = tab
+		tab.Activated:Connect(function()
 			filter = name
 			refresh()
 		end)
 	end
+	local counts = Ui.text(root, "", 14, { alignX = Enum.TextXAlignment.Right })
+	counts.AnchorPoint = Vector2.new(1, 0)
+	counts.Position = UDim2.new(1, -14, 0, 2)
+	counts.Size = UDim2.fromOffset(120, 44)
 
 	local list = Ui.list(root)
-	list.Position = UDim2.fromOffset(8, 52)
-	list.Size = UDim2.new(1, -16, 1, -52 - 50)
+	list.Position = UDim2.fromOffset(2, TOP)
+	list.Size = UDim2.new(1, -6, 1, -TOP - FOOTER)
+
+	-- Whole cards fill the page: as many as fit at ROW_MIN or more, stretched to share what is left.
+	local function rowHeight(): number
+		local room = list.AbsoluteSize.Y - Ui.LIST_TOP - Ui.LIST_BOTTOM + Ui.LIST_GAP
+		local rows = math.floor(room / (ROW_MIN + Ui.LIST_GAP))
+		return if rows < 2 then ROW_MIN else math.floor(room / rows) - Ui.LIST_GAP
+	end
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for _, row in list:GetChildren() do
+			if row:IsA("Frame") then
+				row.Size = UDim2.new(1, 0, 0, rowHeight())
+			end
+		end
+	end)
 
 	local empty = Ui.text(root, "", 17, { alignX = Enum.TextXAlignment.Center })
 	empty.AnchorPoint = Vector2.new(0.5, 0.5)
 	empty.Position = UDim2.new(0.5, 0, 0.5, -10)
 	empty.Size = UDim2.new(0.7, 0, 0, 80)
 
+	-- One line; its text ends well before the right corner, where the hand's thumb holds the book.
 	local footer = Instance.new("Frame")
 	footer.BackgroundTransparency = 1
 	footer.AnchorPoint = Vector2.new(0, 1)
-	footer.Position = UDim2.new(0, 8, 1, -4)
-	footer.Size = UDim2.new(1, -16, 0, 44)
+	footer.Position = UDim2.new(0, 8, 1, -2)
+	footer.Size = UDim2.new(1, -16, 0, FOOTER - 2)
 	footer.Parent = root
 	local ribbon = Ui.text(footer, "", 14, { bold = true })
-	ribbon.Size = UDim2.new(0.62, 0, 0, 22)
-	local counts = Ui.text(footer, "", 14, { alignX = Enum.TextXAlignment.Right })
-	counts.AnchorPoint = Vector2.new(1, 0)
-	counts.Position = UDim2.fromScale(1, 0)
-	counts.Size = UDim2.new(0.36, 0, 0, 22)
+	ribbon.Size = UDim2.new(0.42, -8, 1, 0)
+	ribbon.TextTruncate = Enum.TextTruncate.AtEnd
 	local timers = Ui.text(footer, "", 13)
-	timers.Position = UDim2.fromOffset(0, 22)
-	timers.Size = UDim2.new(1, 0, 0, 20)
+	timers.Position = UDim2.fromScale(0.42, 0)
+	timers.Size = UDim2.new(0.58, -60, 1, 0)
 
 	local function follow(item: Item, followed: boolean)
 		Net.fireServer("Journal.Track", if followed or item.section == "main" then "main" else item.key)
 	end
 
-	-- One row: title, sub line, bar, reward, then the buttons that fit the quest's state.
+	-- The dark plate at a card's left with the picture of its kind.
+	local function addIcon(row: Frame, item: Item)
+		local plate = Instance.new("Frame")
+		plate.Name = "Kind"
+		plate.AnchorPoint = Vector2.new(0, 0.5)
+		plate.BackgroundColor3 = Ui.INK
+		plate.BackgroundTransparency = if item.done then 0.5 else 0.1
+		plate.BorderSizePixel = 0
+		plate.Position = UDim2.new(0, 8, 0.5, 0)
+		plate.Size = UDim2.fromOffset(44, 44)
+		Theme.corner(plate, 4)
+		Theme.stroke(plate, Theme.GOLD, 1, 0.5)
+		plate.Parent = row
+		local kind = if item.quest then item.quest.kind else "main"
+		local cell = CELL[kind]
+		local icon = Icons.image(plate, PICTURE[kind] or Icons.BOOK, Theme.GOLD)
+		icon.Size = UDim2.fromScale(0.66, 0.66)
+		if cell then
+			Icons.setBag(icon, cell)
+		end
+	end
+
+	-- One card: icon, title, sub line, bar, reward, then the buttons that fit the quest's state. The followed one glows.
 	local function addRow(
 		item: Item,
 		order: number,
 		tracked: string,
 		action: { text: string, run: () -> () }?
 	): TextButton?
-		local followed = item.key == tracked and not item.done
+		local followed = item.key == tracked and item.followable
 		local row = Instance.new("Frame")
-		row.BackgroundColor3 = Ui.PAPER_DARK
-		row.BackgroundTransparency = if item.done then 0.6 else 0.3
+		row.BackgroundColor3 = if followed then Theme.PAPER else Ui.PAPER_DARK
+		row.BackgroundTransparency = if followed then 0.1 elseif item.done then 0.6 else 0.3
 		row.BorderSizePixel = 0
-		row.Size = UDim2.new(1, -8, 0, 84)
+		row.Size = UDim2.new(1, 0, 0, rowHeight())
 		row.LayoutOrder = order
 		Theme.corner(row, 3)
 		if followed then
-			Theme.stroke(row, Theme.EMBER, 2, 0)
+			Theme.stroke(row, Theme.INK_GOLD, 1, 0)
+			local glow = Instance.new("UIShadow")
+			glow.Name = "Glow"
+			glow.BlurRadius = UDim.new(0, 12)
+			glow.Color = Theme.GOLD
+			glow.ShowBehindParent = false
+			glow.Transparency = 0.15
+			glow.Parent = row
 		end
 		row.Parent = list
+		addIcon(row, item)
+		-- Only a finished quest has something beside its Follow button; the others give their words that room.
+		local textWidth = UDim.new(1, -(TEXT_X + if item.ready then SIDE else SIDE_ONE))
 		local title = Ui.text(row, item.title, 17, { bold = true })
-		title.Position = UDim2.fromOffset(10, 4)
-		title.Size = UDim2.new(0.58, -10, 0, 24)
+		title.Position = UDim2.fromOffset(TEXT_X, 4)
+		title.Size = UDim2.new(textWidth, UDim.new(0, 22))
 		title.TextTruncate = Enum.TextTruncate.AtEnd
 		local sub = Ui.text(row, item.sub, 13, { color = Color3.fromRGB(96, 76, 54) })
-		sub.Position = UDim2.fromOffset(10, 28)
-		sub.Size = UDim2.new(0.58, -10, 0, 18)
+		sub.Position = UDim2.fromOffset(TEXT_X, 26)
+		sub.Size = UDim2.new(textWidth, UDim.new(0, 16))
 		sub.TextTruncate = Enum.TextTruncate.AtEnd
-		Ui.bar(row, item.n, item.goal, UDim2.fromOffset(10, 62), 0.58)
+		Ui.bar(row, item.n, item.goal, UDim2.new(0, TEXT_X, 1, -20), UDim.new(1, -(TEXT_X + SIDE)))
 		if item.gold > 0 then
 			local reward = Ui.text(row, `{item.gold} gold`, 15, { bold = true, alignX = Enum.TextXAlignment.Right })
 			reward.AnchorPoint = Vector2.new(1, 0)
 			reward.Position = UDim2.new(1, -10, 0, 4)
-			reward.Size = UDim2.fromOffset(110, 22)
+			reward.Size = UDim2.fromOffset(110, 18)
 		end
 		local x = -10
 		if item.followable and not action then
 			local button = Ui.chip(row, if followed then "Following" else "Follow", 92, 44, followed)
 			button.AnchorPoint = Vector2.new(1, 1)
-			button.Position = UDim2.new(1, x, 1, -6)
+			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(function()
 				follow(item, followed)
 			end)
@@ -235,38 +297,37 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		if act then
 			local button = Ui.chip(row, act.text, 92, 44, true)
 			button.AnchorPoint = Vector2.new(1, 1)
-			button.Position = UDim2.new(1, x, 1, -6)
+			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(act.run)
 			return button
 		elseif item.ready and item.section == "side" then
 			local note = Ui.text(row, "Hand it in to whoever asked", 12, { alignX = Enum.TextXAlignment.Right })
 			note.AnchorPoint = Vector2.new(1, 1)
-			note.Position = UDim2.new(1, x, 1, -6)
-			note.Size = UDim2.fromOffset(130, 30)
+			note.Position = UDim2.new(1, x, 1, -10)
+			note.Size = UDim2.fromOffset(96, 30)
 		end
 		return nil
 	end
 
 	local function header(text: string, order: number)
 		local label = Ui.text(list, text, 18, { title = true })
-		label.Size = UDim2.new(1, -8, 0, 26)
+		label.Size = UDim2.new(1, 0, 0, 26)
 		label.LayoutOrder = order
 	end
 
 	local function timerText(d: Ui.Data): string
 		local passed = os.clock() - receivedAt
-		return `New dailies in {Ui.span(d.nextDay - d.now - passed)}  ·  New weeklies in {Ui.span(
-			d.nextWeek - d.now - passed
-		)}`
+		local day, week = d.nextDay - d.now - passed, d.nextWeek - d.now - passed
+		return `Reset: daily {Ui.span(day)} · weekly {Ui.span(week)}`
 	end
 
 	refresh = function()
-		for name, chip in chips do
-			Ui.mark(chip, name == filter)
+		for name, tab in tabs do
+			Theme.openTab(tab, name == filter)
 		end
 		local hadFocus = GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(list)
 		for _, child in list:GetChildren() do
-			if not child:IsA("UIListLayout") then
+			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
 		end
@@ -330,7 +391,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			end
 			if listed == 0 then
 				local none = Ui.text(list, "The board is bare for now. Someone will pin a request up soon.", 14)
-				none.Size = UDim2.new(1, -8, 0, 36)
+				none.Size = UDim2.new(1, 0, 0, 36)
 				none.LayoutOrder = 1
 			end
 			order += 1
@@ -359,7 +420,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		empty.Visible = shown == 0 and not board
 		if shown == 0 and board then
 			local none = Ui.text(list, EMPTY[filter] or "", 14)
-			none.Size = UDim2.new(1, -8, 0, 40)
+			none.Size = UDim2.new(1, 0, 0, 40)
 			none.LayoutOrder = order + 1
 		end
 

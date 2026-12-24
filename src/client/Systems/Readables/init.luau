@@ -1,11 +1,12 @@
 --!strict
--- Readables client: shows the page of a triggered Readable prompt on a glass panel with a Close button.
+-- Readables client: shows the page of a triggered Readable prompt on a glass panel with a wax seal to close it.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
 local Theme = require(script.Parent.Parent.Theme)
@@ -31,7 +32,7 @@ local function close()
 end
 
 local function openPage(part: BasePart, page: Data.Page)
-	close()
+	Theme.claimPanel(close) -- closes whichever panel was open, this one included
 	if not (gui and gui.Parent) then
 		gui = Theme.screen("Readables", 15)
 	end
@@ -40,39 +41,44 @@ local function openPage(part: BasePart, page: Data.Page)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	panel.Size = UDim2.fromScale(0.7, 0)
+	panel.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 0)
 	limit.MaxSize = Vector2.new(460, 420)
 	limit.Parent = panel
+	local text = Instance.new("Frame") -- the page itself; the seal and the gems sit outside its list layout
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.Size = UDim2.fromScale(1, 0)
+	text.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, Theme.PADDING + 4)
 	pad.PaddingBottom = UDim.new(0, Theme.PADDING + 4)
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING + 4)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING + 4)
-	pad.Parent = panel
+	pad.Parent = text
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 8)
-	layout.Parent = panel
+	layout.Parent = text
 
-	local title = Theme.label(panel, page.title, { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
+	local title = Theme.label(text, page.title, { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
 	title.AutomaticSize = Enum.AutomaticSize.Y
-	title.Size = UDim2.fromScale(1, 0)
+	title.Size = UDim2.new(1, -44, 0, 0) -- clear of the seal
 	title.TextWrapped = true
 	title.LayoutOrder = 1
-	for i, text in page.lines do
+	for i, words in page.lines do
 		local line =
-			Theme.label(panel, text, { size = Theme.TEXT_BODY, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
+			Theme.label(text, words, { size = Theme.TEXT_BODY, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
 		line.AutomaticSize = Enum.AutomaticSize.Y
 		line.Size = UDim2.fromScale(1, 0)
 		line.TextWrapped = true
 		line.LayoutOrder = 1 + i
 	end
-	local closeButton = Theme.button(panel, "Close", 16)
-	closeButton.Size = UDim2.new(1, 0, 0, 44)
-	closeButton.LayoutOrder = 100
-	closeButton.Selectable = true
+	local closeButton = Theme.sealButton(panel)
 	closeButton.Activated:Connect(close)
+	Theme.ornaments(panel)
 
 	local conn = RunService.Heartbeat:Connect(function()
 		local character = Players.LocalPlayer.Character
@@ -82,7 +88,9 @@ local function openPage(part: BasePart, page: Data.Page)
 		end
 	end)
 	open = { frame = panel, conn = conn }
-	GuiService.SelectedObject = closeButton
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = closeButton
+	end
 end
 
 function Readables.start()

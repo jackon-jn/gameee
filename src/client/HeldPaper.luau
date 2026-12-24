@@ -30,8 +30,13 @@ local INK_IN, INK_OUT = 0.3, 0.08 -- s for the drawing to fade in on the flat pa
 local STRIPS, BEND = 14, math.rad(420) -- strips the bent paper is made of, and how far its loose end turns
 local EYE_HEIGHT = 1.5 -- studs above the root: where the head is
 local EYE_PITCH = math.rad(-4) -- the head looks a little down at the sheet
-local TILT = CFrame.Angles(math.rad(-7), math.rad(-4), math.rad(1.5)) -- top away, right side nearer, a slight roll
-local TILT_SHIFT = -0.035 -- sheet widths to the left, so the nearer (larger) right side still centres the sheet
+-- How a sheet leans in the hand (rad): top away, right side nearer, a slight roll. Under 5 degrees in all for the map and
+-- under 3 for the book, whose small print must stay straight; pointed at, a sheet flattens.
+local TILT_MAP = Vector3.new(math.rad(-4.5), math.rad(-2), math.rad(0.6))
+local TILT_BOOK = Vector3.new(math.rad(-2.7), math.rad(-1), math.rad(0.4))
+local TILT_SHIFT = 0.5 -- sheet widths to the left per rad of yaw, so the nearer (larger) right side still centres it
+local FLATTEN = 7 -- 1/s: how fast a sheet flattens under the pointer and leans back after
+local FLAT_SLACK = 40 -- px the pointer may leave a flat sheet by, or the moving edge would flutter under it
 local DROP, DROP_BACK, DROP_PITCH = 1.15, 0.3, math.rad(-55) -- lowered: sheet heights down and back, tipped away
 local DROP_SIDE, DROP_ROLL = -0.25, math.rad(18) -- lowered: a little to the left, right side up (it swings in)
 local TURN_MOUSE = Vector2.new(1, 0.77) * math.rad(0.5) -- view turn per px, the same as Roblox's own camera
@@ -89,6 +94,7 @@ local looking: InputObject? = nil -- the press that is turning the view
 local lookWatch: { RBXScriptConnection } = {}
 local mouseWas = Enum.MouseBehavior.Default
 local toldServer = ""
+local pointed, flatness = false, 0 -- the pointer or a finger is on a sheet, and how far that has flattened it (0..1)
 local shrink = 1 -- < 1 when a wall is closer than the sheet: the rig moves toward the eye
 local phase = 0
 local hiddenBody: { [BasePart]: number } = {} -- each body part's LocalTransparencyModifier before the sheet came out
@@ -233,11 +239,11 @@ local function turn(by: Vector2)
 	end
 end
 
-local function overSheet(screen: Vector2): boolean
+local function overSheet(screen: Vector2, slack: number): boolean
 	for _, sheet in sheets do
 		local at = if sheet.open then sheet.paper.toCanvas(screen) else nil
 		local canvas = sheet.paper.surface.CanvasSize
-		if at and at.X >= 0 and at.Y >= 0 and at.X <= canvas.X and at.Y <= canvas.Y then
+		if at and at.X >= -slack and at.Y >= -slack and at.X <= canvas.X + slack and at.Y <= canvas.Y + slack then
 			return true
 		end
 	end
@@ -303,11 +309,14 @@ local function watchLook()
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 			local kind = input.UserInputType
 			local mouse = kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2
+			if kind == Enum.UserInputType.Touch then -- stays flat until a finger lands beside the sheet
+				pointed = overSheet(Vector2.new(input.Position.X, input.Position.Y), 0)
+			end
 			if looking or not (mouse or kind == Enum.UserInputType.Touch) then
 				return
 			end
 			local at = Vector2.new(input.Position.X, input.Position.Y)
-			local beside = not processed and not overSheet(at) and not HeldPaper.onControls(at)
+			local beside = not processed and not overSheet(at, 0) and not HeldPaper.onControls(at)
 			if kind ~= Enum.UserInputType.MouseButton2 and not beside then
 				return
 			end
@@ -430,6 +439,7 @@ local function finish(restoreCamera: boolean, atOnce: boolean)
 		watch:Disconnect()
 	end
 	table.clear(lookWatch)
+	pointed, flatness = false, 0
 	local camera = workspace.CurrentCamera
 	if restoreCamera then
 		camera.CameraType = Enum.CameraType.Custom
@@ -510,6 +520,11 @@ local function step(dt: number)
 	phase += dt * speed * 0.9
 	local stride = if calm then 0 else math.clamp(speed / 8, 0, 1)
 	local breath = if calm then 0 else math.sin(now * 1.7)
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+		pointed = overSheet(mouse, if pointed then FLAT_SLACK else 0)
+	end
+	flatness = if calm then 1 else flatness + ((if pointed then 1 else 0) - flatness) * math.min(1, dt * FLATTEN)
 	local spring = math.min(dt, 1 / 30) -- a long frame must not fling the sheet
 	lagSpeed += (lag * -LAG_SPRING - lagSpeed * LAG_DAMP) * spring
 	lag += lagSpeed * spring
@@ -539,9 +554,11 @@ local function step(dt: number)
 				(math.abs(math.sin(phase)) * 0.025 * stride + breath * 0.004) * height,
 				0
 			) * CFrame.Angles(0, 0, math.sin(phase) * math.rad(0.8) * stride + lag.Y * 0.5)
-			local held = CFrame.new(TILT_SHIFT * width, centreY, -DISTANCE) * sway * TILT
+			local lean = (if rolls then TILT_MAP else TILT_BOOK) * (1 - flatness)
+			local tipped = CFrame.Angles(lean.X, lean.Y, lean.Z)
+			local held = CFrame.new(TILT_SHIFT * lean.Y * width, centreY, -DISTANCE) * sway * tipped
 			local lowered = CFrame.new(DROP_SIDE * height, centreY - DROP * height, -DISTANCE + DROP_BACK * height)
-				* TILT
+				* tipped
 				* CFrame.Angles(DROP_PITCH, 0, DROP_ROLL)
 			local pose = lowered:Lerp(held, sheet.alpha)
 			local k = shrink

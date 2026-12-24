@@ -18,6 +18,9 @@ Theme.INK_ALPHA = 0.25 -- BackgroundTransparency of a dark strip
 Theme.PARCHMENT = Color3.fromRGB(232, 222, 196)
 Theme.GOLD = Color3.fromRGB(212, 175, 55)
 Theme.EMBER = Color3.fromRGB(224, 106, 60)
+Theme.HEALTH = Color3.fromRGB(220, 52, 66) -- the three gauges, all 3:1 or better on glass
+Theme.STAMINA = Color3.fromRGB(232, 168, 56)
+Theme.MANA = Color3.fromRGB(91, 155, 255)
 Theme.TEXT = Color3.fromRGB(240, 235, 222)
 Theme.MUTED = Color3.fromRGB(188, 184, 172) -- still 4.5:1 on glass with a white sky behind it
 Theme.SHADOW = Color3.fromRGB(0, 0, 0)
@@ -135,20 +138,24 @@ function Theme.innerBorder(frame: GuiObject): UIStroke
 	return inner
 end
 
--- A small gold diamond on each corner of a big window. They are children of the window, so not for one with a UIPadding
--- or a list layout.
+-- A small gold diamond centred on a point of the parent's edge (scale). Not for a parent with a UIPadding or a list layout.
+function Theme.gem(parent: GuiObject, x: number, y: number, size: number)
+	local gem = Instance.new("Frame")
+	gem.Name = "Gem"
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.Position = UDim2.fromScale(x, y)
+	gem.Size = UDim2.fromOffset(size, size)
+	gem.Rotation = 45
+	gem.BackgroundColor3 = Theme.GOLD
+	gem.BorderSizePixel = 0
+	gem.ZIndex = 5
+	gem.Parent = parent
+end
+
+-- The diamonds on the corners of a big window.
 function Theme.ornaments(window: GuiObject)
 	for _, at in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
-		local gem = Instance.new("Frame")
-		gem.Name = "Gem"
-		gem.AnchorPoint = Vector2.new(0.5, 0.5)
-		gem.Position = UDim2.fromScale(at.X, at.Y)
-		gem.Size = UDim2.fromOffset(8, 8)
-		gem.Rotation = 45
-		gem.BackgroundColor3 = Theme.GOLD
-		gem.BorderSizePixel = 0
-		gem.ZIndex = 5
-		gem.Parent = window
+		Theme.gem(window, at.X, at.Y, 8)
 	end
 end
 
@@ -262,25 +269,21 @@ function Theme.brown(frame: GuiObject)
 	Theme.stroke(frame, Theme.GOLD, 1, 0.25)
 end
 
--- Thin gold upright line with a small diamond at its middle, between two groups of a row. The caller sizes its height.
-function Theme.divider(parent: Instance): Frame
-	local line = Instance.new("Frame")
-	line.Name = "Divider"
-	line.AnchorPoint = Vector2.new(0.5, 0.5)
-	line.BackgroundColor3 = Theme.TAN
-	line.BorderSizePixel = 0
-	line.Size = UDim2.fromOffset(2, 50)
-	local gem = Instance.new("Frame")
-	gem.AnchorPoint = Vector2.new(0.5, 0.5)
-	gem.Position = UDim2.fromScale(0.5, 0.5)
-	gem.Size = UDim2.fromOffset(9, 9)
-	gem.Rotation = 45
-	gem.BackgroundColor3 = Theme.BROWN
-	gem.BorderSizePixel = 0
-	Theme.stroke(gem, Theme.TAN, 2, 0)
-	gem.Parent = line
-	line.Parent = parent
-	return line
+-- A glass strip with a gold bar down its left edge and no border, for the quest cards on the HUD.
+function Theme.strip(parent: Instance, name: string): Frame
+	local strip = Instance.new("Frame")
+	strip.Name = name
+	strip.BackgroundColor3 = Theme.GLASS
+	strip.BackgroundTransparency = Theme.GLASS_ALPHA
+	strip.BorderSizePixel = 0
+	local bar = Instance.new("Frame")
+	bar.Name = "Bar"
+	bar.BackgroundColor3 = Theme.GOLD
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.new(0, 3, 1, 0)
+	bar.Parent = strip
+	strip.Parent = parent
+	return strip
 end
 
 -- True when `parent` sits on a page marked "Paper" with no opaque frame of another colour in between.
@@ -370,6 +373,58 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	return button
 end
 
+-- A tab of an underline row: plain text, with a gold line under the open one (`Theme.openTab`) and a faint one under
+-- the pointer. On paper: ink text and an ink-gold line.
+function Theme.tab(parent: Instance, text: string, size: number?): TextButton
+	local paper = onPaper(parent)
+	local button = Instance.new("TextButton")
+	button.Name = `Tab{text}`
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.FontFace = Theme.TITLE_FONT
+	button.Text = text
+	button.TextColor3 = if paper then Theme.INK_TEXT else Theme.PARCHMENT
+	button.TextSize = size or Theme.TEXT_BODY
+	button.Parent = parent
+	local line = Instance.new("Frame")
+	line.Name = "Underline"
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 1)
+	line.Size = UDim2.new(1, -8, 0, 2)
+	line.BackgroundColor3 = if paper then Theme.INK_GOLD else Theme.GOLD
+	line.BackgroundTransparency = 1
+	line.BorderSizePixel = 0
+	line.Parent = button
+	local function hover(on: boolean)
+		if line.BackgroundTransparency ~= 0 then -- the open tab stays as it is
+			line.BackgroundTransparency = if on then 0.6 else 1
+		end
+	end
+	button.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	button.SelectionGained:Connect(function()
+		hover(true)
+	end)
+	button.MouseLeave:Connect(function()
+		hover(false)
+	end)
+	button.SelectionLost:Connect(function()
+		hover(false)
+	end)
+	button.Activated:Connect(function()
+		Sounds.play("UiClick")
+	end)
+	return button
+end
+
+function Theme.openTab(button: TextButton, open: boolean)
+	local line = button:FindFirstChild("Underline") :: Frame
+	-- gold letters are too pale to read on paper: there the line alone shows the open tab
+	button.TextColor3 = if onPaper(button) then Theme.INK_TEXT elseif open then Theme.GOLD else Theme.PARCHMENT
+	line.BackgroundTransparency = if open then 0 else 1
+end
+
 -- The red wax seal with an X that closes a window: in its top-right corner, 44 px (a thumb's width) unless told otherwise.
 function Theme.sealButton(parent: Instance, size: number?): ImageButton
 	local side = size or 44
@@ -416,7 +471,14 @@ function Theme.touchRowPosition(slot: number): UDim2
 	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
 end
 
--- Panels (map, book, bag, settings) open one at a time: claiming one runs the close function of the one claimed before.
+-- Room for the rows' borders in a scrolling list: a ScrollingFrame cuts what sits on its edge.
+function Theme.rowInset(list: ScrollingFrame)
+	local edge = Instance.new("UIPadding")
+	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
+	edge.Parent = list
+end
+
+-- Panels (map, book, bag, settings, every window) open one at a time: claiming one runs the close function of the one claimed before.
 local closeOpenPanel: (() -> ())? = nil
 function Theme.claimPanel(close: () -> ())
 	local previous = closeOpenPanel
