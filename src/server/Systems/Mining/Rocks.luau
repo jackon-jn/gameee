@@ -57,7 +57,20 @@ function Rocks.build(kind: MiningConfig.Kind, ground: Vector3, seed: number): Mo
 		local long, thick = size * rng:NextNumber(0.28, 0.45), size * rng:NextNumber(0.1, 0.16)
 		local reach = size * rng:NextNumber(0.25, 0.45)
 		local offset = Vector3.new(math.cos(angle) * reach, size * rng:NextNumber(0.4, 0.65), math.sin(angle) * reach)
-		piece(model, "Ore", Vector3.new(thick, long, thick), tilted(offset, 0.6), kind.color)
+		local ore = piece(model, "Ore", Vector3.new(thick, long, thick), tilted(offset, 0.6), kind.color)
+		if kind.glow then
+			ore.Material = Enum.Material.Neon -- a dark colour: it shows in the dark without blooming
+		end
+	end
+	if kind.glow then
+		local above = Instance.new("Attachment")
+		above.Position = Vector3.new(0, size * 0.65, 0)
+		above.Parent = body
+		local light = Instance.new("PointLight")
+		light.Color = kind.color:Lerp(Color3.new(1, 1, 1), 0.35)
+		light.Brightness = kind.glow
+		light.Range = 16
+		light.Parent = above
 	end
 
 	model:SetAttribute("Kind", kind.id)

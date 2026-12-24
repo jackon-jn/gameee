@@ -61,9 +61,11 @@ local function target(root: BasePart): (Rock?, Vector3)
 end
 
 local function show(rock: Rock, shown: boolean)
-	for _, part in rock.model:GetChildren() do
-		if part:IsA("BasePart") then
-			part.Transparency = if shown then 0 else 1
+	for _, thing in rock.model:GetDescendants() do
+		if thing:IsA("BasePart") then
+			thing.Transparency = if shown then 0 else 1
+		elseif thing:IsA("Light") then
+			thing.Enabled = shown
 		end
 	end
 	rock.body.CanCollide, rock.body.CanQuery = shown, shown
