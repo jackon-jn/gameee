@@ -625,6 +625,15 @@ Potions and food are used from the hotbar (keys 1 to 6).
 - Studio only: setting the workspace attribute `DebugConsumables` to true tops every player up to 3 of each consumable (Studio saves use their own `Studio_` scope). Live servers ignore it.
 - Sources: `GrilledFish`, `FisherBroth` and `AnglerFeast` are cooked from caught fish (see Fishing). The potions and the other food have no brewing or cooking yet (Items.luau names the Alchemy Cauldron and the tavern hearth) and only move between players through island shops, so outside Studio a player rarely has one of those.
 
+### Mana (server `Mana`, rules in `Shared.Mana` with `Mana.spec`, #157)
+
+The third resource beside health and stamina: 100 at most, 5 back every second from the moment it is spent, full on joining, not saved. Dying does not refill it.
+
+- State: one player attribute, `ManaFullAt`, the server time at which the bar is full again (nil = never spent). Nothing ticks. `Shared.Mana.of(player)` gives the amount right now on the server and on every client.
+- **Hook for skills (Combat, omivie):** on the server, after the skill's own checks and before its effect, `if not Mana.trySpend(player, cost) then return end` with `local Mana = require(ServerScriptService.Server.Systems.Mana)` (or `script.Parent.Mana`). It takes the whole cost and returns true, or takes nothing and returns false. On the client, `Shared.Mana.of(LocalPlayer) >= cost` only decides how the button looks.
+- Costs belong to the skills' own data. No skill has one yet, so the bar stays full until Combat sets them.
+- Abuse: there is no remote. An attribute a client changes stays on that client, so a cheat can only repaint its own bar. A negative, NaN or infinite cost is refused, and skills used in the same frame are paid one after another.
+
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
 Display shell only: it binds no ability keys.
