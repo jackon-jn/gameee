@@ -78,14 +78,15 @@ local function offer(boostId: string)
 end
 
 function AltarPanel.open(altar: BasePart)
-	AltarPanel.close()
-	local gui = Theme.screen("ForgeAltar", 11)
+	Theme.claimPanel(AltarPanel.close) -- closes whichever panel was open, this one included
+	local gui = Theme.screen("ForgeAltar", 21) -- as the Bag
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
 	local frame = Theme.panel(gui, "Panel")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromScale(0.7, 0.8)
+	frame.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 200)
 	limit.MaxSize = Vector2.new(460, 420)
@@ -116,6 +117,7 @@ function AltarPanel.open(altar: BasePart)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 6)
 	list.Parent = scroll
+	Theme.rowInset(scroll)
 
 	local rows: { [string]: Row } = {}
 	for index, boost in ForgeRules.BOOSTS do

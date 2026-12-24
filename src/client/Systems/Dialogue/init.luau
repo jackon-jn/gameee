@@ -14,7 +14,8 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 70
-local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 150, 128
+local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 160, 138
+local CHOICE_HEIGHT = 44 -- a finger
 
 local player = Players.LocalPlayer
 
@@ -107,7 +108,7 @@ function Dialogue.show(spec: Spec)
 		local button = Theme.button(choiceRow, choice.label, 15)
 		button.LayoutOrder = i
 		button.AutomaticSize = Enum.AutomaticSize.X
-		button.Size = UDim2.fromOffset(96, 34)
+		button.Size = UDim2.fromOffset(96, CHOICE_HEIGHT)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
 		pad.Parent = button
@@ -174,6 +175,7 @@ function Dialogue.start()
 
 	box = Theme.panel(screen, "Box")
 	box.AnchorPoint = Vector2.new(0.5, 1)
+	box.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(WIDTH, math.huge)
 	limit.Parent = box
@@ -215,14 +217,14 @@ function Dialogue.start()
 	line = Theme.label(box, "", { size = 17, alignY = Enum.TextYAlignment.Top })
 	line.TextScaled = true -- a long offer shrinks (Theme's size constraint keeps 8 to 17 px) instead of running under the choices
 	line.Position = UDim2.fromOffset(20, 26)
-	line.Size = UDim2.new(1, -40, 1, -76)
+	line.Size = UDim2.new(1, -40, 1, -(CHOICE_HEIGHT + 42))
 
 	choiceRow = Instance.new("Frame")
 	choiceRow.Name = "Choices"
 	choiceRow.BackgroundTransparency = 1
 	choiceRow.AnchorPoint = Vector2.new(1, 1)
 	choiceRow.Position = UDim2.new(1, -14, 1, -10)
-	choiceRow.Size = UDim2.new(1, -28, 0, 34)
+	choiceRow.Size = UDim2.new(1, -28, 0, CHOICE_HEIGHT)
 	choiceRow.Parent = box
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal

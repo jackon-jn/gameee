@@ -46,10 +46,14 @@ local function build(gui: ScreenGui)
 	panel.Size = UDim2.new(0, 300, 0.7, 0)
 	panel.Visible = false
 
+	local player = Players.LocalPlayer
 	local function show(on: boolean)
 		panel.Visible = on
-		open.Visible = not on
+		open.Visible = not on and not player:GetAttribute("CardsAside") -- set while a line is written there on a phone
 	end
+	player:GetAttributeChangedSignal("CardsAside"):Connect(function()
+		show(panel.Visible)
+	end)
 	local function close()
 		show(false)
 	end
@@ -80,9 +84,7 @@ local function build(gui: ScreenGui)
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
-	local edge = Instance.new("UIPadding") -- the scroll frame would cut the rows' borders
-	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
-	edge.Parent = list
+	Theme.rowInset(list)
 
 	local function row(order: number, text: string): TextButton
 		local button = Theme.button(list, text, 14)

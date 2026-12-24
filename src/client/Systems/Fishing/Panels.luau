@@ -71,7 +71,7 @@ local function rowButton(parent: Instance, text: string): TextButton
 	local button = Theme.button(parent, text, 14)
 	button.AnchorPoint = Vector2.new(1, 0.5)
 	button.Position = UDim2.new(1, -6, 0.5, 0)
-	button.Size = UDim2.fromOffset(64, 30)
+	button.Size = UDim2.fromOffset(64, 44)
 	return button
 end
 
@@ -100,8 +100,8 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	head.Position = UDim2.fromOffset(14, 6)
 	head.Size = UDim2.new(1, -60, 0, 30)
 	local under = Theme.label(panel, about, { size = 12, color = Theme.MUTED })
-	under.Position = UDim2.fromOffset(14, 40)
-	under.Size = UDim2.new(1, -66, 0, 16)
+	under.Position = UDim2.fromOffset(14, 50) -- below "Sell all" and the seal
+	under.Size = UDim2.new(1, -28, 0, 16)
 	status = under
 	Theme.sealButton(panel).Activated:Connect(close)
 	Theme.ornaments(panel)
@@ -109,8 +109,8 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(14, 60)
-	list.Size = UDim2.new(1, -24, 1, -68)
+	list.Position = UDim2.fromOffset(14, 70)
+	list.Size = UDim2.new(1, -24, 1, -78)
 	list.CanvasSize = UDim2.new()
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -121,6 +121,7 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = list
+	Theme.rowInset(list)
 	return panel, list
 end
 
@@ -128,8 +129,8 @@ local function merchant()
 	local panel, list = frame("Fishmonger", "Fishmonger", "Keeps Legendary and Mythic fish")
 	local all = Theme.button(panel, "Sell all", 14)
 	all.AnchorPoint = Vector2.new(1, 0)
-	all.Position = UDim2.new(1, -54, 0, 8)
-	all.Size = UDim2.fromOffset(180, 30)
+	all.Position = UDim2.new(1, -54, 0, 4)
+	all.Size = UDim2.fromOffset(180, 44)
 	local total = 0
 	all.Activated:Connect(function()
 		if total > 0 then
@@ -158,9 +159,9 @@ local function merchant()
 		all.TextTransparency = if total > 0 then 0 else 0.55
 		for i = 1, math.min(#sorted, MAX_ROWS) do
 			local entry = sorted[i]
-			local item = row(list, i, 44)
-			line(item, entry.fish.name, 4, 76, 14, rarityColor(entry.fish.rarity))
-			line(item, `{FishData.weightText(entry.g)}, {entry.price} gold`, 23, 76, 12)
+			local item = row(list, i, 52)
+			line(item, entry.fish.name, 8, 76, 14, rarityColor(entry.fish.rarity))
+			line(item, `{FishData.weightText(entry.g)}, {entry.price} gold`, 27, 76, 12)
 			rowButton(item, "Sell").Activated:Connect(function()
 				Net.fireServer("Fishing.Sell", entry.u)
 			end)
