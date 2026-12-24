@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local TAG = "Mount"
@@ -15,6 +16,7 @@ local GROUND_UP = 4 -- studs above the root where the look for ground starts: a 
 local CALL_DOWN = 9 -- studs below the root: lower ground is out of the prompt's reach
 local LEAVE_DOWN = 24 -- the same for a rider getting off, who may be in the middle of a jump
 local TICK = 1 -- seconds between looks at the leash and the wait
+local FOLLOW = 0.25 -- seconds between looks at where a rider is
 
 type Stag = { part: Part, leavesAt: number }
 
@@ -22,6 +24,7 @@ local Mount = {}
 
 local stags: { [Player]: Stag } = {} -- waiting ones only
 local nextCall: { [Player]: number } = {} -- os.clock before which a call is ignored
+local lastAt: { [Player]: Vector3 } = {} -- where a rider was last seen riding
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 local folder: Folder
 
@@ -91,6 +94,11 @@ local function dismiss(player: Player)
 	end
 end
 
+-- True once something else than the stag took the rider off the way.
+local function moved(player: Player, root: BasePart): boolean
+	return (root.Position - (lastAt[player] or root.Position)).Magnitude > SurfConfig.TELEPORT_JUMP
+end
+
 local ride: (player: Player) -> ()
 
 -- Sets a waiting stag down on `ground`. It leaves by itself after WAIT_TIME or once its owner is past the leash.
@@ -142,18 +150,33 @@ function ride(player: Player)
 	if stag and root and (root.Position - stag.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
 		dismiss(player)
 		player:SetAttribute("Riding", true)
+		lastAt[player] = stag.part.Position
+		task.spawn(function()
+			while
+				player:GetAttribute("Riding") == true
+				and root:IsDescendantOf(workspace)
+				and not moved(player, root)
+			do
+				lastAt[player] = root.Position
+				task.wait(FOLLOW)
+			end
+		end)
 	end
 end
 
--- Ends the ride. The stag waits where the rider got off, if it can stand there.
+-- Ends the ride. The stag waits where the rider got off, if it can stand there. It stays behind when the rider was
+-- moved away (a waystone, a portal, the Watch): it would stand inside them.
 local function getOff(player: Player)
 	if player:GetAttribute("Riding") ~= true then
 		return
 	end
 	player:SetAttribute("Riding", nil)
 	local root = rootOf(player)
-	local ground = root and groundUnder(root.Position, LEAVE_DOWN, solidParams())
-	if root and ground then
+	if not root or moved(player, root) then
+		return
+	end
+	local ground = groundUnder(root.Position, LEAVE_DOWN, solidParams())
+	if ground then
 		place(player, ground, flatLook(root))
 	end
 end
@@ -266,6 +289,7 @@ function Mount.start()
 		disconnect(player)
 		dismiss(player)
 		nextCall[player] = nil
+		lastAt[player] = nil
 	end)
 end
 
