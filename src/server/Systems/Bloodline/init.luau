@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
+local BodyGear = require(ReplicatedStorage.Shared.BodyGear)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -47,7 +48,7 @@ local function announce(player: Player, data: any, id: string)
 	end
 end
 
--- Max health = the rig's own plus the passive's; a hurt player keeps the same share of it.
+-- Max health = the rig's own plus the passive's and the worn body gear's; a hurt player keeps the same share of it.
 local function applyHealth(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -61,7 +62,10 @@ local function applyHealth(player: Player)
 	end
 	local line = Bloodlines.get(Bloodline.get(player))
 	local share = humanoid.Health / math.max(humanoid.MaxHealth, 1)
-	humanoid.MaxHealth = (base :: number) + (if line then line.health else 0)
+	local gear = player:GetAttribute(BodyGear.HEALTH_ATTRIBUTE)
+	humanoid.MaxHealth = (base :: number)
+		+ (if line then line.health else 0)
+		+ (if type(gear) == "number" then gear else 0)
 	if share > 0 then
 		humanoid.Health = share * humanoid.MaxHealth
 	end
@@ -178,6 +182,9 @@ function Bloodline.start()
 	end)
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function()
+			applyHealth(player)
+		end)
+		player:GetAttributeChangedSignal(BodyGear.HEALTH_ATTRIBUTE):Connect(function()
 			applyHealth(player)
 		end)
 		applyHealth(player)

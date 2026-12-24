@@ -40,6 +40,10 @@ Limbs.KIT_HOLD = 0.5 -- seconds the Buy prompt is held, so a stray tap never spe
 Limbs.SHOP_RANGE = 12 -- studs
 Limbs.HUB_HEAL_TIME = 20 -- seconds in the hub until every limb is healed
 
+-- A landing at least this fast after at least this drop hurts a leg. 100 studs/s is a fall of about 25 studs.
+Limbs.HARD_LANDING_SPEED = 100 -- studs/s
+Limbs.HARD_LANDING_DROP = 20 -- studs; a knock that only spikes the speed is not a fall
+
 Limbs.ONE_LEG_SPEED = 0.7
 Limbs.TWO_LEG_SPEED = 0.5
 Limbs.SPLINT_SPEED = 0.9
@@ -55,6 +59,7 @@ Limbs.SOURCES = {
 	Swipe = { group = "Arm", label = "A claw swipe" },
 	Bite = { group = "Leg", label = "A wolf's bite" },
 	Blade = { group = "Arm", label = "A knight's blade" },
+	Fall = { group = "Leg", damage = Limbs.HEALTH / 2, label = "A hard landing" }, -- one sprains, two break
 } :: { [string]: { group: "Arm" | "Leg", damage: number?, label: string } }
 
 -- What a broken right arm does to the damage of the weapon in it.
@@ -84,6 +89,15 @@ function Limbs.pick(group: "Arm" | "Leg", root: CFrame, from: Vector3, partName:
 		return if right then "RightLeg" else "LeftLeg"
 	end
 	return if right then "RightArm" else "LeftArm"
+end
+
+function Limbs.hardLanding(drop: number, speed: number): boolean
+	return speed >= Limbs.HARD_LANDING_SPEED and drop >= Limbs.HARD_LANDING_DROP
+end
+
+-- The body part a hard landing hurts: the unbroken leg that is already worse off, so a second landing breaks the sprain.
+function Limbs.landingLeg(left: number, right: number): string
+	return if left > 0 and (left <= right or right <= 0) then "Left Leg" else "Right Leg"
 end
 
 -- A limb after `amount` damage. A broken limb takes no more; a splint holds until the limb breaks again.
