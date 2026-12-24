@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -57,22 +58,23 @@ function WayHome.start()
 	local screen = Theme.screen("ReturnButton", 4)
 	local button = Theme.button(screen, "Return", 16)
 	button.Visible = false
+	button.AnchorPoint = Vector2.new(0, 1)
 	button.Activated:Connect(goHome)
 
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		-- touch: above the Book button (slot 1) and the lifted Vitals bar (top 124 px up), right of the thumbstick's half
-		-- and left of the combat arc; desktop: bottom left, above the island Build button, clear of the centred Vitals
-		button.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0, 1)
+		-- touch: beside the vitals, on the hotbar's right end and left of the combat arc; desktop: bottom left, above the
+		-- island Build button, clear of the centred vitals
+		local bar, vitals = CombatUIConfig.HOTBAR, CombatUIConfig.VITALS
 		button.Position = if touch
-			then UDim2.new(1, Theme.touchRowPosition(1).X.Offset, 1, -132)
+			then UDim2.new(0.5, vitals.touchWidth / 2 + bar.gap, 1, -(bar.touchBottom + bar.touchSlot + bar.gap))
 			else UDim2.new(0, 16, 1, -68)
 		button.Text = if touch then "Return" else `Return ({OpenWorld.RETURN.key})`
-		button.Size = if touch then UDim2.fromOffset(56, 56) else UDim2.fromOffset(110, 44)
+		button.TextSize = if touch then 14 else 16
+		button.Size = if touch then UDim2.fromOffset(48, 48) else UDim2.fromOffset(110, 44)
 	end
 	place()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and button.Visible and input.KeyCode.Name == OpenWorld.RETURN.key then

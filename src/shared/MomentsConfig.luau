@@ -1,5 +1,6 @@
 --!strict
 -- Numbers and strings for the share/invite card shown after a boss kill or a high-rank forge (client Moments).
+local CombatUIConfig = require(script.Parent.CombatUIConfig)
 local Forge = require(script.Parent.Forge)
 
 local MomentsConfig = {}
@@ -12,11 +13,10 @@ MomentsConfig.FORGE_MIN_RANK = Forge.ANNOUNCE_RANK
 MomentsConfig.BOSS_PREFIXES = { "boss:", "mini:" } -- MemoryBook.Added ids that mean a boss or warden kill
 MomentsConfig.BUTTON_HEIGHT = 44 -- px, the phone touch minimum
 MomentsConfig.CARD_WIDTH = 320 -- two buttons side by side
--- px from the bottom safe edge: above the vitals bar and the forge hint, between the thumbstick and the ability buttons
+-- px from the bottom safe edge: above the vitals and the forge hint, between the thumbstick and the ability buttons
 -- (the left column holds the minimap and quest line, the right one the touch buttons)
--- the vitals span 80-122 px up on desktop and 134-176 on touch (CombatUIConfig.HOTBAR), so clear them by 8 px
-MomentsConfig.BOTTOM_OFFSET = 132
-MomentsConfig.TOUCH_BOTTOM_OFFSET = 184
+MomentsConfig.BOTTOM_OFFSET = CombatUIConfig.stackTop(false)
+MomentsConfig.TOUCH_BOTTOM_OFFSET = CombatUIConfig.stackTop(true)
 MomentsConfig.SHARE_TEXT = "Share"
 MomentsConfig.INVITE_TEXT = "Invite friends"
 MomentsConfig.TITLE_BOSS = "A legend is written"

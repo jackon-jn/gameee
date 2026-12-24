@@ -1,8 +1,12 @@
 --!strict
--- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-21) is
--- parchment: cream paper panels in a dark wood frame, dark ink text on paper, wood buttons with a thin gold edge,
--- serif type. Theme.label inks itself on paper, so a screen built from these needs no colours of its own.
+-- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-24) is a
+-- grimoire of dark glass: deep green see-through panels, a thin double gold border, light serif text, gold diamonds and
+-- one red wax seal to close a window. Paper is left for the things that are paper in the world (the held map and book,
+-- the intro's tome): they mark their pages with the "Paper" attribute, and Theme.label inks itself on those.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Icons = require(script.Parent.Icons)
 local Sounds = require(script.Parent.Sounds)
@@ -12,25 +16,37 @@ local Theme = {}
 Theme.INK = Color3.fromRGB(28, 21, 16) -- dark walnut: HUD discs and dark strips over the world
 Theme.INK_ALPHA = 0.25 -- BackgroundTransparency of a dark strip
 Theme.PARCHMENT = Color3.fromRGB(232, 222, 196)
-Theme.GOLD = Color3.fromRGB(201, 164, 92)
+Theme.GOLD = Color3.fromRGB(212, 175, 55)
 Theme.EMBER = Color3.fromRGB(224, 106, 60)
+Theme.HEALTH = Color3.fromRGB(220, 52, 66) -- the three gauges, all 3:1 or better on glass
+Theme.STAMINA = Color3.fromRGB(232, 168, 56)
+Theme.MANA = Color3.fromRGB(91, 155, 255)
 Theme.TEXT = Color3.fromRGB(240, 235, 222)
-Theme.MUTED = Color3.fromRGB(160, 156, 146)
+Theme.MUTED = Color3.fromRGB(188, 184, 172) -- still 4.5:1 on glass with a white sky behind it
 Theme.SHADOW = Color3.fromRGB(0, 0, 0)
 
-Theme.PAPER = Color3.fromRGB(240, 228, 198) -- panel paper
+Theme.GLASS = Color3.fromRGB(20, 32, 27) -- panels
+Theme.GLASS_ALPHA = 0.18
+Theme.GLASS_LIFT = Color3.fromRGB(36, 52, 45) -- what stands out on a panel: buttons, rows, cells, tabs
+Theme.GAIN = Color3.fromRGB(126, 206, 110) -- a stat going up, on glass
+Theme.LOSS = Color3.fromRGB(250, 158, 144) -- a stat going down, or a price out of reach, on glass
+Theme.SEAL = "rbxassetid://137195540844694" -- the red wax seal
+
+-- Paper, wood and ink: for the pages that stay paper and for props, never for a panel.
+Theme.PAPER = Color3.fromRGB(240, 228, 198)
 Theme.PAPER_ALPHA = 0 -- opaque: the world must not show through paper
 Theme.PAPER_SHADE = Color3.fromRGB(222, 204, 166) -- the paper's lower edge, as a gradient
-Theme.WOOD = Color3.fromRGB(116, 78, 46) -- buttons
-Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26) -- panel frames
+Theme.WOOD = Color3.fromRGB(116, 78, 46)
+Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26)
 Theme.LEATHER = Color3.fromRGB(96, 58, 36)
 Theme.INK_TEXT = Color3.fromRGB(56, 38, 24) -- text on paper
 Theme.INK_MUTED = Color3.fromRGB(118, 92, 66)
--- The HUD's dark buttons and dividers (menu icons, skills, bars): smoked wood with a tan edge and tan line icons.
-Theme.BROWN = Color3.fromRGB(58, 40, 27)
-Theme.BROWN_ALPHA = 0.2
-Theme.TAN = Color3.fromRGB(188, 154, 108)
-Theme.TAN_LIGHT = Color3.fromRGB(230, 210, 172)
+-- The HUD's small buttons, bars and dividers: the same glass, with its line icons in pale gold. Older names, kept
+-- because many screens use them.
+Theme.BROWN = Theme.GLASS
+Theme.BROWN_ALPHA = Theme.GLASS_ALPHA
+Theme.TAN = Color3.fromRGB(190, 158, 72)
+Theme.TAN_LIGHT = Color3.fromRGB(236, 220, 176)
 Theme.INK_GOLD = Color3.fromRGB(146, 102, 34) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
 Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
@@ -66,7 +82,7 @@ function Theme.screen(name: string, displayOrder: number?): ScreenGui
 end
 
 -- Thin outline; used for the gold accents.
--- A frame has one border stroke: a second call (a screen restyling its Theme.panel rim) changes the first.
+-- A second call on the same frame (a screen restyling its Theme.panel rim) changes the first stroke, the outer one.
 function Theme.stroke(parent: Instance, color: Color3?, thickness: number?, transparency: number?): UIStroke
 	local stroke = parent:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
 	stroke.Color = color or Theme.GOLD
@@ -84,22 +100,63 @@ function Theme.corner(parent: Instance, radius: number?): UICorner
 	return corner
 end
 
--- Cream paper panel in a dark wood frame, lighter at the top. Labels made inside it are inked (see Theme.label).
+-- Darkens a glass face towards its lower edge.
+local function shadeDown(face: GuiObject)
+	local shade = Instance.new("UIGradient")
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.7, 0.7, 0.7))
+	shade.Rotation = 90
+	shade.Parent = face
+end
+
+-- Dark glass panel with a thin double gold border.
 function Theme.panel(parent: Instance, name: string?): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name or "Panel"
-	frame.BackgroundColor3 = Theme.PAPER
-	frame.BackgroundTransparency = Theme.PAPER_ALPHA
+	frame.BackgroundColor3 = Theme.GLASS
+	frame.BackgroundTransparency = Theme.GLASS_ALPHA
 	frame.BorderSizePixel = 0
-	frame:SetAttribute("Paper", true)
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.WOOD_DARK, 2, 0)
-	local shade = Instance.new("UIGradient")
-	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.PAPER_SHADE:Lerp(Color3.new(1, 1, 1), 0.3))
-	shade.Rotation = 90
-	shade.Parent = frame
+	Theme.stroke(frame, Theme.GOLD, 1, 0.15)
+	Theme.innerBorder(frame)
+	shadeDown(frame)
 	frame.Parent = parent
 	return frame
+end
+
+-- The fine second line of the double border, 4 px inside the frame's edge. It is a stroke and not a frame, so it is safe
+-- on a panel that lays its children out. Call it after Theme.stroke, which restyles a frame's first stroke.
+function Theme.innerBorder(frame: GuiObject): UIStroke
+	local inner = Instance.new("UIStroke")
+	inner.Name = "InnerBorder"
+	inner.Color = Theme.GOLD
+	inner.Thickness = 1
+	inner.Transparency = 0.7
+	inner.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	inner.BorderOffset = UDim.new(0, -4)
+	inner.ZIndex = 2
+	inner.Parent = frame
+	return inner
+end
+
+-- A small gold diamond centred on a point of the parent's edge (scale). Not for a parent with a UIPadding or a list layout.
+function Theme.gem(parent: GuiObject, x: number, y: number, size: number)
+	local gem = Instance.new("Frame")
+	gem.Name = "Gem"
+	gem.AnchorPoint = Vector2.new(0.5, 0.5)
+	gem.Position = UDim2.fromScale(x, y)
+	gem.Size = UDim2.fromOffset(size, size)
+	gem.Rotation = 45
+	gem.BackgroundColor3 = Theme.GOLD
+	gem.BorderSizePixel = 0
+	gem.ZIndex = 5
+	gem.Parent = parent
+end
+
+-- The diamonds on the corners of a big window.
+function Theme.ornaments(window: GuiObject)
+	for _, at in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		Theme.gem(window, at.X, at.Y, 8)
+	end
 end
 
 -- One motion language for the HUD, the map and the Bag.
@@ -109,20 +166,87 @@ Theme.MOTION = {
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 
--- An empty cream paper square in a dark wood frame with a fine inner line: a hotbar slot.
+-- Whether the pointer or the selection is still on a button that works and can be seen. A window closed by a key sends its buttons
+-- no MouseLeave, so a lit button asks this itself.
+local function hovered(button: GuiButton): boolean
+	if not button.Active or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button) then
+		return false
+	end
+	local node: Instance? = button
+	while node and node ~= game do
+		if (node:IsA("GuiObject") and not node.Visible) or (node:IsA("LayerCollector") and not node.Enabled) then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == game
+end
+
+-- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button. The glow is a
+-- shadow of its own, so a screen can still restyle the button's stroke. A finger does not hover.
+local lastRustle = 0
+function Theme.hover(button: GuiButton)
+	local glow: UIShadow? = nil
+	local lit = false
+	local function makeGlow(): UIShadow
+		local shadow = Instance.new("UIShadow")
+		shadow.Name = "Glow"
+		shadow.Color = Theme.GOLD
+		shadow.BlurRadius = UDim.new(0, 10)
+		shadow.ShowBehindParent = false
+		shadow.Transparency = 1
+		shadow.Parent = button
+		glow = shadow
+		return shadow
+	end
+	local function show(on: boolean)
+		if on and (not button.Active or UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
+			return
+		end
+		if not on and not glow then
+			return
+		end
+		lit = on
+		local shadow = glow or makeGlow()
+		TweenService:Create(shadow, Theme.MOTION.quick, { Transparency = if on then 0.45 else 1 }):Play()
+		if on and os.clock() - lastRustle > 0.08 then
+			lastRustle = os.clock()
+			Sounds.play("PaperRustle", nil, 0.12)
+		end
+	end
+	local function enter()
+		show(true)
+		while lit do
+			task.wait(0.2)
+			if lit and not hovered(button) then
+				show(false)
+				if button.Interactable then -- the engine keeps the darker Hover face too, until it is reset
+					button.Interactable = false
+					button.Interactable = true
+				end
+			end
+		end
+	end
+	local function leave()
+		show(false)
+	end
+	button.MouseEnter:Connect(enter)
+	button.SelectionGained:Connect(enter)
+	button.MouseLeave:Connect(leave)
+	button.SelectionLost:Connect(leave)
+end
+
+-- An empty square of dark glass with a fine inner line: a hotbar slot.
 function Theme.slot(parent: Instance, name: string): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.Text = ""
-	button.BackgroundColor3 = Theme.PAPER
+	button.BackgroundColor3 = Theme.GLASS
+	button.BackgroundTransparency = Theme.GLASS_ALPHA
 	button.BorderSizePixel = 0
-	button:SetAttribute("Paper", true)
 	Theme.corner(button, 6)
-	Theme.stroke(button, Theme.WOOD_DARK, 2, 0)
-	local shade = Instance.new("UIGradient")
-	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.PAPER_SHADE)
-	shade.Rotation = 90
-	shade.Parent = button
+	Theme.stroke(button, Theme.GOLD, 1, 0.35)
+	shadeDown(button)
 	local inner = Instance.new("Frame")
 	inner.Name = "Inner"
 	inner.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -130,42 +254,39 @@ function Theme.slot(parent: Instance, name: string): TextButton
 	inner.Size = UDim2.new(1, -6, 1, -6)
 	inner.BackgroundTransparency = 1
 	Theme.corner(inner)
-	Theme.stroke(inner, Theme.WOOD, 1, 0.55)
+	Theme.stroke(inner, Theme.GOLD, 1, 0.8)
 	inner.Parent = button
+	Theme.hover(button)
 	button.Parent = parent
 	return button
 end
 
--- Gives a frame the HUD's smoked-wood face and tan edge.
+-- Gives a frame the HUD's glass face and thin gold edge.
 function Theme.brown(frame: GuiObject)
 	frame.BackgroundColor3 = Theme.BROWN
 	frame.BackgroundTransparency = Theme.BROWN_ALPHA
 	frame.BorderSizePixel = 0
-	Theme.stroke(frame, Theme.TAN, 1.5, 0.1)
+	Theme.stroke(frame, Theme.GOLD, 1, 0.25)
 end
 
--- Thin tan upright line with a small diamond at its middle, between two groups of a row. The caller sizes its height.
-function Theme.divider(parent: Instance): Frame
-	local line = Instance.new("Frame")
-	line.Name = "Divider"
-	line.AnchorPoint = Vector2.new(0.5, 0.5)
-	line.BackgroundColor3 = Theme.TAN
-	line.BorderSizePixel = 0
-	line.Size = UDim2.fromOffset(2, 50)
-	local gem = Instance.new("Frame")
-	gem.AnchorPoint = Vector2.new(0.5, 0.5)
-	gem.Position = UDim2.fromScale(0.5, 0.5)
-	gem.Size = UDim2.fromOffset(9, 9)
-	gem.Rotation = 45
-	gem.BackgroundColor3 = Theme.BROWN
-	gem.BorderSizePixel = 0
-	Theme.stroke(gem, Theme.TAN, 2, 0)
-	gem.Parent = line
-	line.Parent = parent
-	return line
+-- A glass strip with a gold bar down its left edge and no border, for the quest cards on the HUD.
+function Theme.strip(parent: Instance, name: string): Frame
+	local strip = Instance.new("Frame")
+	strip.Name = name
+	strip.BackgroundColor3 = Theme.GLASS
+	strip.BackgroundTransparency = Theme.GLASS_ALPHA
+	strip.BorderSizePixel = 0
+	local bar = Instance.new("Frame")
+	bar.Name = "Bar"
+	bar.BackgroundColor3 = Theme.GOLD
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.new(0, 3, 1, 0)
+	bar.Parent = strip
+	strip.Parent = parent
+	return strip
 end
 
--- True when `parent` sits on a Theme.panel with no opaque frame of another colour in between.
+-- True when `parent` sits on a page marked "Paper" with no opaque frame of another colour in between.
 local function onPaper(parent: Instance): boolean
 	local node: Instance? = parent
 	while node and not node:IsA("LayerCollector") do
@@ -179,7 +300,7 @@ local function onPaper(parent: Instance): boolean
 	return false
 end
 
--- The ink colour for a light theme colour (text, muted, gold); any other colour is kept.
+-- On paper: the ink colour for a light theme colour (text, muted, gold); any other colour is kept.
 function Theme.ink(color: Color3): Color3
 	if color == Theme.TEXT or color == Theme.PARCHMENT then
 		return Theme.INK_TEXT
@@ -200,8 +321,8 @@ export type LabelOptions = {
 	alignY: Enum.TextYAlignment?,
 }
 
--- Light text with a soft dark shadow (a faint text stroke) over the world; on a paper panel, dark ink with no shadow
--- (light theme colours turn into their ink, Theme.ink). Text scales down on small screens.
+-- Light text with a soft dark shadow (a faint text stroke); on a page marked "Paper", dark ink with no shadow (light
+-- theme colours turn into their ink, Theme.ink). Text scales down on small screens.
 function Theme.label(parent: Instance, text: string, options: LabelOptions?): TextLabel
 	local opts: LabelOptions = options or {}
 	local paper = onPaper(parent)
@@ -225,11 +346,11 @@ function Theme.label(parent: Instance, text: string, options: LabelOptions?): Te
 	return label
 end
 
--- Square-ish wood button with cream serif text and a thin gold edge. Use Activated (touch, mouse and gamepad).
+-- Square-ish dark button with cream serif text and a thin gold edge. Use Activated (touch, mouse and gamepad).
 function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	local button = Instance.new("TextButton")
 	button.AutoButtonColor = true
-	button.BackgroundColor3 = Theme.WOOD
+	button.BackgroundColor3 = Theme.GLASS_LIFT
 	button.BackgroundTransparency = 0
 	button.BorderSizePixel = 0
 	button.FontFace = Theme.TITLE_FONT
@@ -244,6 +365,7 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	limit.MaxTextSize = size or Theme.TEXT_BODY
 	limit.MinTextSize = 8
 	limit.Parent = button
+	Theme.hover(button)
 	button.Parent = parent
 	button.Activated:Connect(function()
 		Sounds.play("UiClick")
@@ -251,7 +373,85 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	return button
 end
 
--- A button of the touch row: a smoked-wood square with a line icon (Icons.hud). Place it with Theme.touchRowPosition.
+-- A tab of an underline row: plain text, with a gold line under the open one (`Theme.openTab`) and a faint one under
+-- the pointer. On paper: ink text and an ink-gold line.
+function Theme.tab(parent: Instance, text: string, size: number?): TextButton
+	local paper = onPaper(parent)
+	local button = Instance.new("TextButton")
+	button.Name = `Tab{text}`
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.FontFace = Theme.TITLE_FONT
+	button.Text = text
+	button.TextColor3 = if paper then Theme.INK_TEXT else Theme.PARCHMENT
+	button.TextSize = size or Theme.TEXT_BODY
+	button.Parent = parent
+	local line = Instance.new("Frame")
+	line.Name = "Underline"
+	line.AnchorPoint = Vector2.new(0.5, 1)
+	line.Position = UDim2.fromScale(0.5, 1)
+	line.Size = UDim2.new(1, -8, 0, 2)
+	line.BackgroundColor3 = if paper then Theme.INK_GOLD else Theme.GOLD
+	line.BackgroundTransparency = 1
+	line.BorderSizePixel = 0
+	line.Parent = button
+	local function hover(on: boolean)
+		if line.BackgroundTransparency ~= 0 then -- the open tab stays as it is
+			line.BackgroundTransparency = if on then 0.6 else 1
+		end
+	end
+	button.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	button.SelectionGained:Connect(function()
+		hover(true)
+	end)
+	button.MouseLeave:Connect(function()
+		hover(false)
+	end)
+	button.SelectionLost:Connect(function()
+		hover(false)
+	end)
+	button.Activated:Connect(function()
+		Sounds.play("UiClick")
+	end)
+	return button
+end
+
+function Theme.openTab(button: TextButton, open: boolean)
+	local line = button:FindFirstChild("Underline") :: Frame
+	-- gold letters are too pale to read on paper: there the line alone shows the open tab
+	button.TextColor3 = if onPaper(button) then Theme.INK_TEXT elseif open then Theme.GOLD else Theme.PARCHMENT
+	line.BackgroundTransparency = if open then 0 else 1
+end
+
+-- The red wax seal with an X that closes a window: in its top-right corner, 44 px (a thumb's width) unless told otherwise.
+function Theme.sealButton(parent: Instance, size: number?): ImageButton
+	local side = size or 44
+	local seal = Instance.new("ImageButton")
+	seal.Name = "Close"
+	seal.AnchorPoint = Vector2.new(1, 0)
+	seal.Position = UDim2.new(1, -4, 0, 4)
+	seal.Size = UDim2.fromOffset(side, side)
+	seal.BackgroundTransparency = 1
+	seal.Image = Theme.SEAL
+	seal.ZIndex = 5
+	Theme.corner(seal, side // 2) -- so the hover glow is round
+	local mark = Theme.label(
+		seal,
+		"X",
+		{ title = true, size = side // 2.4, color = Color3.fromRGB(250, 222, 196), alignX = Enum.TextXAlignment.Center }
+	)
+	mark.Size = UDim2.fromScale(1, 1)
+	Theme.hover(seal)
+	seal.Parent = parent
+	seal.Activated:Connect(function()
+		Sounds.play("UiClick")
+	end)
+	return seal
+end
+
+-- A button of the touch row: a glass square with a line icon (Icons.hud). Place it with Theme.touchRowPosition.
 function Theme.touchButton(parent: Instance, name: string, icon: string): TextButton
 	local button = Theme.button(parent, "")
 	button.Name = name
@@ -271,7 +471,14 @@ function Theme.touchRowPosition(slot: number): UDim2
 	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
 end
 
--- Panels (map, book, bag, settings) open one at a time: claiming one runs the close function of the one claimed before.
+-- Room for the rows' borders in a scrolling list: a ScrollingFrame cuts what sits on its edge.
+function Theme.rowInset(list: ScrollingFrame)
+	local edge = Instance.new("UIPadding")
+	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
+	edge.Parent = list
+end
+
+-- Panels (map, book, bag, settings, every window) open one at a time: claiming one runs the close function of the one claimed before.
 local closeOpenPanel: (() -> ())? = nil
 function Theme.claimPanel(close: () -> ())
 	local previous = closeOpenPanel

@@ -7,7 +7,6 @@ local UserInputService = game:GetService("UserInputService")
 local Reel = require(script.Parent.Parent.Fishing.Reel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
-local VITALS = 56 -- px the health and guard bars take above the hotbar
 local GALLOP_SLOT, LOOK_SLOT, OFF_SLOT = 4, 5, 6 -- in the touch row
 
 export type Actions = {
@@ -38,7 +37,7 @@ local function keyBar(screen: ScreenGui)
 	local bar = Instance.new("Frame")
 	bar.Name = "Keys"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -VITALS)
+	bar.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS)
 	bar.AutomaticSize = Enum.AutomaticSize.X
 	bar.Size = UDim2.fromOffset(0, 30)
 	Theme.brown(bar)
