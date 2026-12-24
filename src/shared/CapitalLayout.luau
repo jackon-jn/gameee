@@ -49,7 +49,7 @@ C.BLOCKS = {
 	{ id = "GateTowerW", kind = "Pier", c = V2(-27, 156), size = V2(20, 44), height = 46 },
 	{ id = "GateTowerE", kind = "Pier", c = V2(27, 156), size = V2(20, 44), height = 46 },
 	-- which way to what, straight ahead of the first step
-	{ id = "Signpost", kind = "Signpost", c = V2(-11.5, 98), size = V2(3, 3), height = 10 },
+	{ id = "Signpost", kind = "Signpost", c = V2(-11.5, 98), size = V2(3, 3), height = 10.9 },
 
 	-- plaza: the way to the tower (x 0) and both avenues stay open, everything else is broken up
 	{ id = "Founder", kind = "Statue", c = V2(-104, 0), size = V2(18, 18), height = 38 },
@@ -148,8 +148,8 @@ C.BLOCKS = {
 	{ id = "OldWell", kind = "Well", c = V2(-196, 8), size = V2(14, 14), height = 15 },
 	{ id = "PotionCart", kind = "Cart", c = V2(-232, -15), size = V2(16, 9), height = 12 },
 	{ id = "LanternOak", kind = "Planter", c = V2(-262, 12), size = V2(18, 18), height = 30 },
-	{ id = "BridgePierN", kind = "Pier", c = V2(-297, -24.5), size = V2(14, 7), height = 18 },
-	{ id = "BridgePierS", kind = "Pier", c = V2(-297, 14), size = V2(14, 32), height = 18 },
+	{ id = "BridgePierN", kind = "Pier", c = V2(-297, -24.5), size = V2(14, 7), height = 22 },
+	{ id = "BridgePierS", kind = "Pier", c = V2(-297, 14), size = V2(14, 32), height = 22 },
 	{ id = "FishStall", kind = "Stall", c = V2(-346, 7), size = V2(18, 10), height = 13 },
 	{ id = "MerchantCart", kind = "Cart", c = V2(-384, -14.5), size = V2(20, 12), height = 13 },
 	{ id = "WestOak", kind = "Planter", c = V2(-396, 15), size = V2(16, 16), height = 26 },
@@ -159,6 +159,8 @@ C.BLOCKS = {
 
 C.SPANS = {
 	{ id = "GatehouseHall", c = V2(0, 156), size = V2(34, 44), bottom = 29, top = 46, roof = true },
+	-- the lintel of the first frame: low enough to be in view from every pad; the tower rises as you step out
+	{ id = "GatehouseArch", c = V2(0, 136), size = V2(34, 4), bottom = 20, top = 29, roof = false },
 	{
 		id = "MarketArch",
 		c = V2(-147, -4),
@@ -168,7 +170,7 @@ C.SPANS = {
 		roof = true,
 		sign = "Forge & Market",
 	},
-	{ id = "BridgeHouse", c = V2(-297, 1), size = V2(14, 58), bottom = 18, top = 36, roof = true },
+	{ id = "BridgeHouse", c = V2(-297, 1), size = V2(14, 58), bottom = 22, top = 40, roof = true },
 } :: { Span }
 
 -- Walking lanes, centre lines. Townsfolk, guards and caravans follow the same lines.
@@ -254,6 +256,28 @@ function C.sees(a: Vector2, b: Vector2): boolean
 		end
 	end
 	return true
+end
+
+-- The point `by` studs further along `lane` than the spot of the lane nearest to `from`: what a guide points at.
+function C.ahead(lane: { Vector2 }, from: Vector2, by: number): Vector2
+	local best, at, nextIndex = math.huge, lane[1], 2
+	for i = 2, #lane do
+		local a, leg = lane[i - 1], lane[i] - lane[i - 1]
+		local p = a + leg * math.clamp((from - a):Dot(leg) / leg:Dot(leg), 0, 1)
+		local d = (from - p).Magnitude
+		if d < best then
+			best, at, nextIndex = d, p, i
+		end
+	end
+	for i = nextIndex, #lane do
+		local leg = lane[i] - at
+		if leg.Magnitude >= by then
+			return at + leg.Unit * by
+		end
+		by -= leg.Magnitude
+		at = lane[i]
+	end
+	return at
 end
 
 return table.freeze(C)

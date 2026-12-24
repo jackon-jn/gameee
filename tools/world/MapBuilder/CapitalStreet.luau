@@ -324,12 +324,16 @@ function BUILD.Signpost(Kit, parent, b, y)
 	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
 	put("Pole", V3(0, b.height / 2, 0), V3(0.8, b.height, 0.8), "DarkTimber")
 	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
-		local at = V3(arm[1] * 2.5, b.height + 0.4 - i * 1.9, 0.6)
-		local board = put("Sign", at, V3(8, 1.6, 0.4), "WoodPlanks", false)
+		local at = V3(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
+		local board = put("Sign", at, V3(10, 2.4, 0.4), "WoodPlanks", false)
 		P.signText(board, arm[2], Color3.fromRGB(250, 236, 200))
 		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
 		gui.Face = Enum.NormalId.Back
 	end
+end
+
+local function isGate(s: any): boolean
+	return string.sub(s.id, 1, 9) == "Gatehouse"
 end
 
 -- A house or gate arch over the way.
@@ -337,7 +341,7 @@ local function span(Kit: any, parent: Instance, HL: any, s: any)
 	local y = HL.groundY(s.c.X, s.c.Y)
 	local put = placer(Kit, parent, P.cf(s.c.X, y, s.c.Y))
 	local w, d = s.size.X, s.size.Y
-	local stone = s.id == "GatehouseHall"
+	local stone = isGate(s)
 	put(
 		"Hall",
 		V3(0, (s.bottom + s.top) / 2, 0),
@@ -350,7 +354,7 @@ local function span(Kit: any, parent: Instance, HL: any, s: any)
 		P.signText(board, s.sign, Color3.fromRGB(250, 236, 200))
 		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
 		gui.Face = Enum.NormalId.Right
-	else
+	elseif not stone then -- the gatehouse's sides stand against its towers
 		for _, side in { -1, 1 } do
 			put("Window", V3(side * w / 2, (s.bottom + s.top) / 2, 0), V3(0.4, 5, 4), "HPaper", false)
 		end
@@ -468,7 +472,7 @@ return function(Kit: any, mode: string?): string
 		BUILD[b.kind](Kit, Kit.model(if string.find(b.id, "^GateTower") then gate else own, b.id), b, y, low)
 	end
 	for _, s in CL.SPANS do
-		span(Kit, Kit.model(if s.id == "GatehouseHall" then gate else own, s.id), HL, s)
+		span(Kit, Kit.model(if isGate(s) then gate else own, s.id), HL, s)
 	end
 	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
 	for _, d in own:GetDescendants() do

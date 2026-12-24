@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CapitalLayout = require(ReplicatedStorage.Shared.CapitalLayout)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -36,6 +37,14 @@ local pillar: Part? = nil
 local targetStep = 0
 local YARD = HubLayout.FORGE_YARD
 local FORGE = Vector2.new((YARD.x0 + YARD.x1) / 2, (YARD.z0 + YARD.z1) / 2)
+local FORGE_WAY = table.clone(CapitalLayout.LANES.toStreet) -- from the gatehouse, through the market gate, to the forge
+for i = 2, #CapitalLayout.LANES.street do -- its first point is the last one of toStreet
+	local p = CapitalLayout.LANES.street[i]
+	if p.X > FORGE.X then
+		table.insert(FORGE_WAY, p)
+	end
+end
+table.insert(FORGE_WAY, FORGE)
 local targetGround: Vector3? = nil
 
 local function step(): number
@@ -181,6 +190,10 @@ local function update()
 		return
 	end
 	local dir = offset.Unit
+	if n == 0 then -- along the way, not straight through the gatehouse wall
+		local ahead = CapitalLayout.ahead(FORGE_WAY, Vector2.new(root.Position.X, root.Position.Z), REACH)
+		dir = Vector3.new(ahead.X - root.Position.X, 0, ahead.Y - root.Position.Z).Unit
+	end
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local t = os.clock()
 	for i, mote in motes do

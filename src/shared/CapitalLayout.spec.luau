@@ -11,6 +11,7 @@ type Rect = { id: string, x0: number, z0: number, x1: number, z1: number }
 local V2 = Vector2.new
 local STREET_SEEN = 0.5 -- the most of the street one look from a lane may show
 local PLAZA_SEEN = 0.7
+local VIEW = math.rad(113) -- how wide the camera sees on a phone held sideways (19.5:9, 70 degrees high)
 local SLOT = 6 -- a gap narrower than this catches a running character: close it or widen it
 
 local function rect(id: string, c: Vector2, size: Vector2): Rect
@@ -38,19 +39,27 @@ local function samples(points: { Vector2 }, step: number): { Vector2 }
 	return out
 end
 
--- The share of `area` seen from `eye`, looking east or west, whichever shows more.
+-- The most of `area` one look from `eye` shows, whichever way the camera turns.
 local function share(eye: Vector2, area: { Vector2 }): number
-	local east, west = 0, 0
+	local angles: { number } = {}
 	for _, p in area do
 		if CapitalLayout.sees(eye, p) then
-			if p.X > eye.X then
-				east += 1
-			else
-				west += 1
-			end
+			table.insert(angles, math.atan2(p.Y - eye.Y, p.X - eye.X))
 		end
 	end
-	return math.max(east, west) / #area
+	table.sort(angles)
+	local seen = #angles
+	for i = 1, seen do
+		angles[seen + i] = angles[i] + 2 * math.pi
+	end
+	local most, last = 0, 0
+	for first = 1, seen do
+		while last < 2 * seen and angles[last + 1] - angles[first] <= VIEW do
+			last += 1
+		end
+		most = math.max(most, last - first + 1)
+	end
+	return most / #area
 end
 
 return function()
@@ -175,6 +184,23 @@ return function()
 			assert(not CapitalLayout.crosses(p, V2(p.X, -170), b), `{b.id} stands between pad {i} and the tower`)
 		end
 	end
+
+	-- the guiding light leads out through the gate arch and never through a building
+	local toStreet = CapitalLayout.LANES.toStreet
+	for i, p in spawn.pads do
+		local to = CapitalLayout.ahead(toStreet, p, 44)
+		local x = p.X + (to.X - p.X) * (p.Y - spawn.passage.z0) / (p.Y - to.Y)
+		assert(x > spawn.passage.x0 and x < spawn.passage.x1, `the light from pad {i} runs into the gatehouse`)
+	end
+	for _, lane in { toStreet, CapitalLayout.LANES.street } do
+		for _, p in samples(lane, 10) do
+			local to = CapitalLayout.ahead(lane, p, 44)
+			for _, b in blocks do
+				assert(not CapitalLayout.crosses(p, to, b), `the light from {p} runs into {b.id}`)
+			end
+		end
+	end
+	assert(CapitalLayout.ahead(toStreet, V2(-147, -4), 44) == V2(-147, -4), "a lane's end is as far as it leads")
 
 	-- sightlines
 	local function free(p: Vector2): boolean
