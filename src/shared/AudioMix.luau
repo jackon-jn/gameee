@@ -49,9 +49,11 @@ AudioMix.CUES = {
 	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
-	-- the sky isles and the underworld (assets in Soundscape, REALM_BEDS), level with Noctis' bed at RMS 0.013
+	-- the sky isles, the underworld, the cave and the mine (assets in Soundscape, REALM_BEDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
 	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },
+	CaveLoop = { bus = "Beds", volume = 0.18, jitter = 0 },
+	MineLoop = { bus = "Beds", volume = 0.75, jitter = 0 },
 	-- distant one-shots (ONESHOTS)
 	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
 	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
