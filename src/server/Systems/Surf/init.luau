@@ -53,7 +53,7 @@ local function allowed(player: Player, mode: string): boolean
 		return false
 	end
 	if mode == "Sword" then
-		return not SurfConfig.inHub(root.Position) and char:GetAttribute("Ragdolled") == nil
+		return not SurfConfig.noSword(root.Position) and char:GetAttribute("Ragdolled") == nil
 	end
 	local y = root.Position.Y
 	return y >= WorldLayout.SEA_Y - 8 and y <= WorldLayout.SEA_Y + 12

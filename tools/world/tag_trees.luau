@@ -29,9 +29,9 @@ local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Include
 ground.FilterDescendantsInstances = { workspace.Terrain }
 
--- Puts the pivot at the ground under the tree's own bark; true when it was off.
+-- Puts the pivot at the ground under the tree's own trunk; true when it was off.
 local function seat(tree: Model): boolean
-	local bark = tree:FindFirstChild("Bark") :: BasePart?
+	local bark = (tree:FindFirstChild("Bark") or tree:FindFirstChild("Charred")) :: BasePart?
 	if not bark then
 		return false
 	end

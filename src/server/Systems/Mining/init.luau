@@ -18,8 +18,8 @@ local WorldClock = require(script.Parent.WorldClock)
 local Rocks = require(script.Rocks)
 local Tools = require(script.Tools)
 
-local BODY_ROOM = 2 -- studs a player's middle must be from a node that comes back
-local RETRY = 3 -- seconds until the next try when somebody stands in its place
+local BODY_ROOM = 1 -- studs of a node that comes back within which a player's middle is in its place
+local RETRY = 3 -- seconds until a tree tries again to come back where somebody stands
 local TRUNK_HEIGHT = 8 -- studs above a tree's foot that a swing can reach
 local TREE_NEAR = 60 -- studs from a tree's foot outside which no swing reaches: thousands of trees are ruled out by it
 local CHEST = 3 -- studs above a node's foot where someone striking it has their chest
@@ -34,7 +34,7 @@ type State = {
 	sweet: number?, -- degrees around the node, MiningConfig.around
 	plain: number, -- blows in a row that missed the sweet spot
 	dealt: { [Player]: number },
-	crits: { [Player]: number },
+	crits: number, -- of everyone together: they share the one sweet spot
 }
 type Node = {
 	model: Model,
@@ -144,9 +144,10 @@ local function place(node: Node, from: number, fallback: number): number
 	return fallback % 360
 end
 
+-- A broken rock leaves its lumps behind, so that a mined-out place does not look bare.
 local function show(node: Node, shown: boolean)
 	for _, thing in node.model:GetDescendants() do
-		if thing:IsA("BasePart") then
+		if thing:IsA("BasePart") and thing.Name ~= "Lump" then
 			thing.Transparency = if shown then 0 else 1
 		elseif thing:IsA("Light") then
 			thing.Enabled = shown
@@ -160,17 +161,23 @@ local function restore(node: Node)
 	if not node.body and trees[node.model] ~= node then
 		return
 	end
+	local body = node.body
 	for _, player in Players:GetPlayers() do
 		local root = aliveRoot(player)
 		if root and select(2, surface(node, root.Position)) < BODY_ROOM then
-			task.delay(RETRY, restore, node) -- it would close around them
-			return
+			if not body then
+				task.delay(RETRY, restore, node) -- it would close around them
+				return
+			end
+			-- A rock lifts them onto its top: waiting would let anyone keep it from coming back.
+			local top = body.Position.Y + body.Size.Y / 2 + CHEST
+			root.CFrame += Vector3.new(0, math.max(top - root.Position.Y, 0), 0)
 		end
 	end
 	node.state = nil
 	worked[node] = nil
 	node.model:SetAttribute("Sweet", nil)
-	if not node.body then
+	if not body then
 		node.model:SetAttribute("Health", nil)
 		return
 	end
@@ -189,17 +196,13 @@ local function broke(node: Node, state: State)
 	node.model:SetAttribute("Sweet", nil)
 	local kind = node.kind
 	local times = if node.model:GetAttribute("Mutation") then GatheringConfig.MUTATION_YIELD else 1
+	local bonus = if state.crits >= MiningConfig.SWEET.bonusAt then MiningConfig.SWEET.bonus else 0
 	for player, dealt in state.dealt do
 		if player.Parent and MiningConfig.paid(dealt, kind.hp) then
-			local n = rng:NextInteger(kind.min, kind.max)
-			if (state.crits[player] or 0) >= MiningConfig.SWEET.bonusAt then
-				n += MiningConfig.SWEET.bonus
-			end
-			Gathering.give(player, kind.item, n * times)
+			Gathering.give(player, kind.item, (rng:NextInteger(kind.min, kind.max) + bonus) * times)
 		end
 	end
 	table.clear(state.dealt)
-	table.clear(state.crits)
 	task.delay(kind.respawn, restore, node)
 end
 
@@ -218,7 +221,7 @@ local function land(player: Player, tool: string)
 		Net.fireAll("Mining.Struck", node.model, point, "hard", player.UserId)
 		return
 	end
-	local state: State = node.state or { health = node.kind.hp, sweet = nil, plain = 0, dealt = {}, crits = {} }
+	local state: State = node.state or { health = node.kind.hp, sweet = nil, plain = 0, dealt = {}, crits = 0 }
 	node.state = state
 	worked[node] = true
 
@@ -231,7 +234,7 @@ local function land(player: Player, tool: string)
 	state.health -= damage
 	state.dealt[player] = (state.dealt[player] or 0) + damage
 	if critical then
-		state.crits[player] = (state.crits[player] or 0) + 1
+		state.crits += 1
 	end
 	node.model:SetAttribute("Health", state.health)
 	Net.fireAll("Mining.Struck", node.model, point, if critical then "critical" else "hit", player.UserId)
@@ -339,7 +342,6 @@ function Mining.start()
 			return true
 		end,
 	}, swing)
-	build()
 	CollectionService:GetInstanceAddedSignal(MiningConfig.TREE_TAG):Connect(addTree)
 	CollectionService:GetInstanceRemovedSignal(MiningConfig.TREE_TAG):Connect(removeTree)
 	for _, model in CollectionService:GetTagged(MiningConfig.TREE_TAG) do
@@ -351,7 +353,6 @@ function Mining.start()
 		for node in worked do
 			local state = node.state :: State
 			state.dealt[player] = nil
-			state.crits[player] = nil
 		end
 	end)
 
@@ -366,6 +367,8 @@ function Mining.start()
 			end
 		end
 	end
+
+	build() -- last: it waits for a mesh
 end
 
 return Mining

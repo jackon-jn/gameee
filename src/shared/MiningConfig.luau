@@ -50,7 +50,7 @@ MiningConfig.KINDS = {
 		hp = 100,
 		min = 1,
 		max = 2,
-		respawn = 300,
+		respawn = 120,
 		size = 6,
 		color = Color3.fromRGB(122, 78, 56),
 	},
@@ -63,7 +63,7 @@ MiningConfig.KINDS = {
 		hp = 160,
 		min = 1,
 		max = 1,
-		respawn = 600,
+		respawn = 240,
 		size = 7,
 		color = Color3.fromRGB(104, 74, 138),
 		glow = 1.6,
@@ -77,7 +77,7 @@ MiningConfig.KINDS = {
 		hp = 240,
 		min = 1,
 		max = 1,
-		respawn = 1200,
+		respawn = 480,
 		size = 8,
 		color = Color3.fromRGB(96, 118, 148),
 		glow = 1.6,
@@ -208,7 +208,7 @@ MiningConfig.SPOTS = {
 	{ kind = "Amethyst", at = V2(357, 1823), from = 60 },
 	{ kind = "Amethyst", at = V2(333, 1848), from = 60 },
 	{ kind = "Amethyst", at = V2(260, 1864), from = 60 },
-	{ kind = "Amethyst", at = V2(209, 1832), from = 8 },
+	{ kind = "Amethyst", at = V2(208, 1835), from = 8 },
 	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
 	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
@@ -217,7 +217,8 @@ MiningConfig.SPOTS = {
 function MiningConfig.onSpot(at: Vector3): boolean
 	for _, spot in MiningConfig.SPOTS do
 		local size = MiningConfig.KINDS[spot.kind].size or 0
-		if (spot.at - Vector2.new(at.X, at.Z)).Magnitude < size and math.abs(spot.from - at.Y) < 100 then
+		local sameFloor = spot.from == LAND or math.abs(spot.from - at.Y) < 100
+		if sameFloor and (spot.at - Vector2.new(at.X, at.Z)).Magnitude < size then
 			return true
 		end
 	end
