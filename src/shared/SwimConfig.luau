@@ -27,7 +27,7 @@ SwimConfig.LEAP_AIM = 0.3 -- how far up the push must point (its Y)
 -- Vortex rings: swim through one and it throws you on along its line. Same for everyone, nothing is saved.
 SwimConfig.RING_RADIUS = 9
 SwimConfig.RING_SPEED = 95 -- studs a second at the start of the push
-SwimConfig.RING_TIME = 0.9
+SwimConfig.RING_TIME = 1.8 -- fades evenly to swimming speed: long enough to reach the next ring
 SwimConfig.RING_COOLDOWN = 1.5 -- before the same ring pushes again
 SwimConfig.RING_DRAW = 320 -- studs from the camera
 export type Ring = { at: Vector3, dir: Vector3 }
@@ -68,7 +68,7 @@ for _, run in RUNS do
 	end
 end
 
--- The skiff: a small sailing boat for one steersman and three passengers.
+-- The skiff: a small sailing boat with one seat, for whoever steers; others stand on the deck.
 SwimConfig.BOAT_TAG = "Skiff"
 SwimConfig.BOAT_SPEED = 46
 SwimConfig.BOAT_REVERSE = 14
@@ -80,7 +80,7 @@ SwimConfig.BOAT_EDGE = 90 -- studs from the sea's edge at which it turns no furt
 export type Mooring = { at: Vector2, yaw: number }
 SwimConfig.MOORINGS = {
 	{ at = V2(-380, 3930), yaw = math.pi }, -- Southern Shore; yaw pi = the bow points south, out to sea
-	{ at = V2(-220, 3930), yaw = math.pi },
+	{ at = V2(-209, 3906), yaw = math.pi }, -- beside the old pier: its fallen deck lies in the water off the end
 	{ at = V2(60, 5345), yaw = 0 }, -- Farshore's north shore, bow toward the mainland
 } :: { Mooring }
 

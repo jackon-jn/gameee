@@ -29,10 +29,10 @@ return function()
 		assert(ring.at.Y - floor > SwimConfig.RING_RADIUS + 2, `ring {i} touches the bed ({floor})`)
 		assert(ring.at.Y < SeaLayout.SEA_Y - 5, `ring {i} stands out of the water`)
 		assert(math.abs(ring.dir.Magnitude - 1) < 1e-4, `ring {i}: direction`)
-		local reach = SwimConfig.RING_SPEED * SwimConfig.RING_TIME
+		local reach = SwimConfig.RING_SPEED / 2 * SwimConfig.RING_TIME -- the push fades evenly
 		local after = SwimConfig.RINGS[i + 1]
 		if after and after.dir:Dot(ring.dir) > 0 and (after.at - ring.at).Magnitude < 150 then
-			assert((after.at - ring.at).Magnitude <= reach * 1.2, `ring {i} does not reach the next`)
+			assert((after.at - ring.at).Magnitude <= reach * 1.15, `ring {i} does not reach the next`)
 		end
 	end
 
