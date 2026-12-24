@@ -5,14 +5,16 @@
 --   MapBuilder("CapitalStreet", "dry")     only lists what stands in the lots
 --   MapBuilder("CapitalStreet")            moves that to ServerStorage.MapArchive.CapitalStreet, builds, moves the spawn
 --   MapBuilder("CapitalStreet", "revert")  removes the greybox and puts everything back
--- A thing that carries a gameplay tag or is larger than LARGEST is never moved, only listed as "left".
+-- A thing that carries a gameplay tag, is in KEEP or is larger than LARGEST is never moved, only listed as "left".
 local P = require(script.Parent.HubParts)
 local V3 = Vector3.new
 
 local LARGEST = 60 -- studs: anything wider is ground, a building or a whole group
 local LOW = 2 -- paving, kerbs and grass tufts under this height may stay in a lot
 local COSMETIC = { NightGlow = true, WindSway = true, Hover = true, Slim = true } -- tags that only change the look
-local GATE_STEP = 0.04 -- the passage floor lies this much over the plaza paving, so the two never flicker
+local GATE_STEP = 0.1 -- the passage floor lies this much over the plaza paving and its gold ring, so none flicker
+-- never moved, nor anything inside them: a lot only brushes their bounding boxes
+local KEEP = { "PotionShop", "Blacksmith", "ImpossibleLedger", "BulletinRoof" }
 
 -- greybox colour of each material the finished district uses, and of the plain looks beside them
 local GREY: { [string]: Color3 } = {
@@ -62,7 +64,7 @@ local function lots(HL: any, CL: any): { Box }
 		"Passage",
 		Vector2.new((pass.x0 + pass.x1) / 2, (pass.z0 + CL.SPAWN.rampEnd) / 2),
 		Vector2.new(pass.x1 - pass.x0, CL.SPAWN.rampEnd - pass.z0),
-		LOW,
+		LOW + 2, -- the avenue's paving slopes through here and stays, under the passage floor
 		CL.SPAWN.ceiling
 	)
 	return out
@@ -98,6 +100,11 @@ end
 
 -- Why a unit may not be moved, or nil if it may.
 local function reasonToStay(unit: PVInstance): string?
+	for _, name in KEEP do
+		if unit.Name == name or unit:FindFirstAncestor(name) then
+			return "kept"
+		end
+	end
 	local size = if unit:IsA("Model") then unit:GetExtentsSize() else (unit :: BasePart).Size
 	if math.max(size.X, size.Z) > LARGEST then
 		return "large"
@@ -252,7 +259,8 @@ function BUILD.Well(Kit, parent, b, y)
 	ring.Shape = Enum.PartType.Cylinder
 	ring.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
 	for _, side in { -1, 1 } do
-		put("Post", V3(side * (w / 2 - 1), (b.height - 4) / 2, 0), V3(1, b.height - 4, 1), "DarkTimber")
+		-- boarded ends: open to the lane, closed along the street
+		put("End", V3(side * (w / 2 - 0.5), (b.height - 4) / 2, 0), V3(1, b.height - 4, w), "DarkTimber")
 	end
 	local half = w / 2
 	local rect = { x0 = b.c.X - half, z0 = b.c.Y - half, x1 = b.c.X + half, z1 = b.c.Y + half }

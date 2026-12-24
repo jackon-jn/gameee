@@ -173,7 +173,15 @@ C.LANES = {
 		V2(-400, 0),
 		V2(-440, 0),
 	},
-	tower = { V2(0, 140), V2(56, 40), V2(64, 0), V2(40, -90), V2(0, -138) },
+	tower = {
+		V2(0, 140),
+		V2(30, 90),
+		V2(60, 55),
+		V2(78, 38),
+		V2(76, 0),
+		V2(40, -90),
+		V2(0, -138),
+	},
 } :: { [string]: { Vector2 } }
 
 -- The stretch of the west avenue that must never be seen whole.

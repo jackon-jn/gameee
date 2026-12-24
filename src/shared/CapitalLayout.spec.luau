@@ -84,10 +84,14 @@ return function()
 		end
 	end
 
-	-- lanes: LANE_CLEAR free all along
+	-- lanes: LANE_CLEAR free all along, past the map kiosk too
+	local onLanes = table.clone(blocks)
+	local kiosk: CapitalLayout.Block =
+		{ id = "WorldMapKiosk", kind = "Pier", c = HubLayout.KIOSK.at, size = V2(12, 12), height = 12 }
+	table.insert(onLanes, kiosk)
 	for name, lane in CapitalLayout.LANES do
 		for i = 1, #lane - 1 do
-			for _, b in blocks do
+			for _, b in onLanes do
 				assert(
 					not CapitalLayout.crosses(lane[i], lane[i + 1], b, CapitalLayout.LANE_CLEAR / 2),
 					`lane {name} is too narrow at {b.id}`
