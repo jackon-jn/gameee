@@ -2,7 +2,7 @@
 
 Hold the right mouse button (gamepad L2) to block with the weapon in hand. Bare hands: [fists.md](fists.md).
 
-Numbers: `src/shared/WeaponBlocks.luau`. Poses: `block` in `scripts/style_design.luau`, solved into `Shared.StyleClips`. Effects: `src/client/WeaponFx/Blocks.luau`. Rules: `Weapons.takeHit`, called by the server's `Combat.enemyHit`.
+Numbers: `src/shared/WeaponBlocks.luau`. Pose: `swordBlock` in `Shared.SwordClips`, from a real guard motion ([soulsword.md](soulsword.md)). Effects: `src/client/WeaponFx/Blocks.luau`. Rules: `Weapons.takeHit`, called by the server's `Combat.enemyHit`.
 
 ## Rules
 - The camera still turns while the button is held. F is an ability key (Q E R F) and never blocks.

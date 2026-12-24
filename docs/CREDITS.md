@@ -88,11 +88,12 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 
 | What we use | Source | Author | URL |
 |---|---|---|---|
-| Sword stance, six sword moves and the spear thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
+| Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
+| Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
 
 ## Soul sword sounds (CC0 1.0)
 
-Raw material for `art/soulsword/sounds.py`; the packs themselves are not in this repo. Rendered with Pedalboard (Spotify, GPLv3), a tool that is not part of the game.
+Raw material for `art/soulsword/sounds.py`. The game does not play these at the moment; it uses the library sounds listed under "soul sword" at the end. The packs themselves are not in this repo. Rendered with Pedalboard (Spotify, GPLv3), a tool that is not part of the game.
 
 | What we use it for | Source | Author | URL |
 |---|---|---|---|
@@ -127,3 +128,20 @@ Used by asset id, not copied into this repo. The ids are in `src/client/Fireball
 | Arrow hits | 9113161719, 9113161406, 9113161553 |
 | Crow caw | 5829815715 |
 | Sunrise music | 9042181389 |
+
+## Sounds from the Roblox Creator Store (soul sword)
+
+Recordings by Pro Sound Effects in Roblox's licensed library, used by asset id, not copied into this repo.
+
+| Sounds | Asset ids |
+|---|---|
+| Blade edge (`soul_swing`) | 9126013382, 9126013811, 9126013644, 9119750131 |
+| Air of a heavy cut (`soul_swing_heavy`) | 9126229280, 9120716440, 9120716870 |
+| Blade goes in (`soul_hit`) | 9119746598, 9119746592, 9119746759 |
+| Body hit (`soul_body`) | 9113568338, 9113568795, 9113568908 |
+| Weight under a heavy blow (`soul_thump`) | 9113225985, 9113225979, 9113225986 |
+| Soul blasted out (`soul_boom`) | 9125401226, 9125403433 |
+| Breath of a soul (`soul_breath`) | 9125990895, 9125989848, 9125989548 |
+| Soul pulled back in (`soul_rip`) | 9120735678 |
+| First draw (`soul_summon`) | 9125991243, 9125989848 |
+| Block and parry (`soul_block`) | 9119072660, 9113225188 |
