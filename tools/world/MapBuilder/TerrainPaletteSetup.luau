@@ -39,7 +39,8 @@ return function(_: any): string
 	workspace.StreamingMinRadius = 256
 	-- 2026-12-17: 2500 cost 18 ms of render CPU at the hub (Studio, 40k vs 13k parts streamed); haze hides the difference.
 	-- 2026-12-20: 1200 for the Aevrathos overhaul (15.8k parts, 28-30 ms vs 27 ms at 1024, see MVP-SPEC).
-	workspace.StreamingTargetRadius = 1200
+	-- 2026-12-24: 600 for the phone budget (#148); SLIM copies and Persistent landmarks draw the rest.
+	workspace.StreamingTargetRadius = 600
 	workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic
 	local g, r = terrain:GetMaterialColor(Enum.Material.Grass), terrain:GetMaterialColor(Enum.Material.Rock)
 	return `grass {g}, rock {r}, water {terrain.WaterColor} T{terrain.WaterTransparency} R{terrain.WaterReflectance}, streaming {workspace.StreamingMinRadius}/{workspace.StreamingTargetRadius} {workspace.StreamOutBehavior.Name} enabled {workspace.StreamingEnabled}`

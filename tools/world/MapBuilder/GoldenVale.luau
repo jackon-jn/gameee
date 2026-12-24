@@ -10,9 +10,10 @@
 -- Workspace.Map remembers "flat" (attribute ValeFlat), so a later terrain build keeps it until "hills" runs again.
 -- Run B("GoldenVale") again after WorldGrass (it repaints the square) or a terrain rewrite (cobbles and grass come back).
 -- The second command is needed because a raycast in the call that wrote terrain still sees the old ground.
--- Streaming: keep StreamingEnabled on with Opportunistic out, min 256, target 1200. Everything here streams Atomic,
+-- Streaming: keep StreamingEnabled on with Opportunistic out, min 256, target 600. Everything here streams Atomic,
 -- except the windmills, pillars and arch, which are Persistent: they are the skyline that guides players. Models that
--- neither move nor hold a night window get a SLIM far mesh (a NightGlow part would keep its model out of SLIM).
+-- neither move nor hold a night window get a SLIM far mesh (a NightGlow part would keep its model out of SLIM;
+-- tools/world/slim_buildings.luau splits those afterwards).
 local V3 = Vector3.new
 local M = Enum.Material
 local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, whose photo is orange: reads as grey rock with a breath of violet
