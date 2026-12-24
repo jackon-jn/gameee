@@ -826,7 +826,9 @@ Plugging in a later phase:
 
 ## Quest journal (2026-12-21)
 
-The Memory Book becomes the player's journal, with four bookmark tabs on its right edge: **Quests**, **Story** (the Chronicle pages as before), **Collections** and **Stats**. Owner's answers (2026-12-21): build Main + Side + Daily + Weekly quests, Collections and Stats; 3 dailies at 80 gold each, 2 weeklies at 400 gold each, reset at 00:00 UTC (weeklies on Monday 00:00 UTC). Side requests (150 gold, the golem request 300) are this spec's default. Our own wording and look; nothing is copied from the reference videos.
+The Memory Book becomes the player's journal, with four bookmark ribbons along its top edge: **Quests**, **Story** (the Chronicle pages as before), **Collections** and **Stats**. Owner's answers (2026-12-21): build Main + Side + Daily + Weekly quests, Collections and Stats; 3 dailies at 80 gold each, 2 weeklies at 400 gold each, reset at 00:00 UTC (weeklies on Monday 00:00 UTC). Side requests (150 gold, the golem request 300) are this spec's default. Our own wording and look; nothing is copied from the reference videos.
+
+Look (2026-12-25): the filters are plain words with a gold underline, with the open and done counts at their right. Each quest card has a picture of its kind, and the cards share the page's height so that every card at rest is whole. The followed quest glows gold and its button reads Following. The red wax seal closes the book, and the footer is one line that stays clear of the hand's thumb.
 
 ### Rules (`src/shared/Journal.luau`, pure, with `Journal.spec`)
 
