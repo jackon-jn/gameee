@@ -1319,15 +1319,15 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 
 - **Townspeople** walk from corner to corner and stop to talk. Struck, they run for eight seconds. They cannot be hurt.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another: PvP is on hold.
-- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Not while riding a cutscene, and not again for 5 seconds.
+- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
 - Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.
-- A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. `PartBreaks.hit` tells the Civilians server who struck.
+- A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. Ember Bolt flies through anyone with a ForceField, so spells never count as a blow here. `PartBreaks.hit` tells the Civilians server who struck.
 - Abuse: the client names only a person and an action. Rescue pay is limited per player and by the travellers' own return. A blow counts only from the server's own hit check.
 
 ### Screens (client `Civilians`)
 
-- `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, the objective line says where to bring them. A small wax-red seal with the bounty shows while there is one.
+- `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, a row of its own (`CivilianRow`) says where to bring them. A small wax-red seal with the bounty shows while there is one.
 
 ## Body gear
 

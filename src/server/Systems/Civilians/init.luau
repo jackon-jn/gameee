@@ -179,15 +179,17 @@ local function watched(at: Vector3): boolean
 	return false
 end
 
--- The player whose blow came from `from`: Combat passes the attacker's own root position.
+-- The player whose blow came from `from`: Combat passes the attacker's own root position, so the nearest one.
 local function strikerAt(from: Vector3): Player?
+	local striker: Player?, nearest = nil, 1
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player.Character)
-		if root and (root.Position - from).Magnitude <= 1 then
-			return player
+		local distance = if root then (root.Position - from).Magnitude else math.huge
+		if distance <= nearest then
+			striker, nearest = player, distance
 		end
 	end
-	return nil
+	return striker
 end
 
 local function struck(from: Vector3): Player?
@@ -231,8 +233,8 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 	t.body.prompt.Triggered:Connect(function(player)
 		local w = walkers[player]
 		local talkAt = workspace:GetServerTimeNow()
-		if w and talkAt >= t.fleeUntil then
-			local here = Body.at(t.body, talkAt)
+		local here = Body.at(t.body, talkAt)
+		if w and talkAt >= t.fleeUntil and (here - w.feet).Magnitude <= Config.SERVER_RANGE then
 			Body.stand(t.body, "Talk", talkAt, Body.yawTo(here, w.feet))
 			t.nextAt = talkAt + TALK_TIME
 		end

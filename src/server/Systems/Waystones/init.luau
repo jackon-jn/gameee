@@ -304,7 +304,7 @@ local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 		now = workspace:GetServerTimeNow(),
 		lastTripAt = session.lastTripAt,
 		lastDamageAt = session.lastDamageAt,
-		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil,
+		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and not root.Anchored, -- a trap or the Watch
 		travelling = session.trip ~= 0,
 		fromMap = fromMap == true,
 	})
