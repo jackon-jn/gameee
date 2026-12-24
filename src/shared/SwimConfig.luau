@@ -27,7 +27,7 @@ SwimConfig.LEAP_AIM = 0.3 -- how far up the push must point (its Y)
 -- Vortex rings: swim through one and it throws you on along its line. Same for everyone, nothing is saved.
 SwimConfig.RING_RADIUS = 9
 SwimConfig.RING_SPEED = 95 -- studs a second at the start of the push
-SwimConfig.RING_TIME = 0.9
+SwimConfig.RING_TIME = 1.8 -- fades evenly to swimming speed: long enough to reach the next ring
 SwimConfig.RING_COOLDOWN = 1.5 -- before the same ring pushes again
 SwimConfig.RING_DRAW = 320 -- studs from the camera
 export type Ring = { at: Vector3, dir: Vector3 }
