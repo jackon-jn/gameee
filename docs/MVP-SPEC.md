@@ -1302,7 +1302,7 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself: the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
+| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself when the blow lands (`HIT_AT`, 0.25 s in, so that the turn the client made for the swing has arrived): the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
 | `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
 | `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
 | `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) |

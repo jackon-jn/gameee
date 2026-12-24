@@ -206,15 +206,18 @@ local function broke(node: Node, state: State)
 	task.delay(kind.respawn, restore, node)
 end
 
-local function land(player: Player, node: Node, tool: string)
+-- The node is picked now and not when the swing began: a client that turned to its node for the swing has only just
+-- told the server so.
+local function land(player: Player, tool: string)
 	local root = aliveRoot(player)
-	if player.Parent ~= Players or not root or held(player) ~= tool or not standing(node) then
+	if player.Parent ~= Players or not root or held(player) ~= tool then
 		return
 	end
-	local point, distance = surface(node, root.Position)
-	if distance > MiningConfig.SERVER_RANGE then
+	local node = target(root, tool)
+	if not node then
 		return
 	end
+	local point = surface(node, root.Position)
 	local tier = Gathering.tier(player, tool)
 	if tier < node.kind.tier then
 		Net.fireAll("Mining.Struck", node.model, point, "hard", player.UserId)
@@ -271,10 +274,7 @@ local function swing(player: Player)
 	nextSwing[player] = math.max(now, due) + MiningConfig.SWING_TIME -- a swing let in early does not speed up the next
 	local character = player.Character :: Model
 	character:SetAttribute("MineSwingAt", workspace:GetServerTimeNow()) -- other clients pose this swing from it
-	local node = target(root, tool)
-	if node then
-		task.delay(MiningConfig.HIT_AT, land, player, node, tool) -- the blow lands with the tool
-	end
+	task.delay(MiningConfig.HIT_AT, land, player, tool) -- the blow lands with the tool
 end
 
 local function addTree(model: Instance)
