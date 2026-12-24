@@ -255,7 +255,6 @@ for _, kind in sorted(DESIGN) do
 	table.insert(out, `\t\t\tswing = {style.swing or 8},`)
 	table.insert(out, "\t\t\tleftFree = true,")
 	table.insert(out, "\t\t},")
-	table.insert(out, `\t\tblock = {fmt(holdRow(style.block, { idle[1], idle[2], idle[3], idle[4] }))},`)
 	table.insert(out, "\t\tmoves = {")
 	for _, name in sorted(style.moves) do
 		local c = build(style, style.moves[name], idle, ending, `{kind}.{name}`)

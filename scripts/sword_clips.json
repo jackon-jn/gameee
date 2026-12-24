@@ -1,5 +1,7 @@
 [
 {"name": "swordIdle", "file": "m2m/idle-sword.glb", "loop": true},
+{"name": "swordBlock", "file": "ual2.glb", "clip": "Sword_Block", "to": 0.48, "speed": 1.35, "then": [
+	{"file": "ual2.glb", "clip": "Sword_Block", "from": 0.48, "to": 1.15, "speed": 1.5}]},
 {"name": "swordRise", "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.1, "to": 0.8, "speed": 1.1},
 {"name": "swordTurn", "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.72, "to": 1.55, "speed": 1.15},
 {"name": "swordLeap", "file": "m2m/jump-attack.glb", "from": 0.55, "to": 0.92, "then": [

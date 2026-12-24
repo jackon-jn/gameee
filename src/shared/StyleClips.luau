@@ -9,7 +9,6 @@ return {
 			swing = 7,
 			leftFree = true,
 		},
-		block = { 63.55, -21.82, 54.49, -0.68, 84, -12, 0, 5, -8, 0, 24, 0, 0, 0 },
 		moves = {
 			away = {
 				trail = { 0.31, 0.62 },

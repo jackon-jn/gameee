@@ -24,17 +24,6 @@ end
 
 return {
 	Sword = {
-		-- the guard: hilt before the right ribs, clear of a walking leg, the point over the left shoulder, the free palm
-		-- behind the blade
-		block = {
-			hand = { 0.06, -0.52, -0.85 },
-			blade = { -0.74, 0.66, -0.14 },
-			edge = { -0.3, -0.4, -0.85 },
-			left = { 84, -12, 0 },
-			st = 24,
-			twist = -8,
-			lean = 5,
-		},
 		-- low and outside, a duelist who has time
 		idle = {
 			hand = LOW.hand,

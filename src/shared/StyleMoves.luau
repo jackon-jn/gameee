@@ -10,9 +10,10 @@ local StyleMoves = { DATA = {} :: { [string]: any }, SETS = {} :: { [string]: an
 
 -- Attacks that move the whole body, from real sword animation (Shared.SwordClips). Seconds are read off the clips: the
 -- trail is where the blade is fast, the hit is where it passes in front.
-local BODY: { [string]: { stance: string, moves: { [string]: any } } } = {
+local BODY: { [string]: { stance: string, block: string, moves: { [string]: any } } } = {
 	Sword = {
 		stance = "swordIdle",
+		block = "swordBlock",
 		moves = {
 			rise = { body = "swordRise", trail = { 0.26, 0.39 }, hit = 0.34, gap = 0.5, step = 4, power = 1 },
 			turn = { body = "swordTurn", trail = { 0.29, 0.42 }, hit = 0.345, gap = 0.58, step = 4, power = 1 },
@@ -108,7 +109,7 @@ for id, style in WeaponStyles.DATA do
 	}
 	StyleMoves.SETS[id] = {
 		hold = kind.hold,
-		block = kind.block,
+		block = if body then body.block else nil,
 		combo = combo,
 		summon = if band == 4 then kind.moves.summon else nil,
 		draw = kind.moves.draw,

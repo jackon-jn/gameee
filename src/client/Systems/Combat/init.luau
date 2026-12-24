@@ -103,7 +103,7 @@ type CharState = {
 	clipW: number, -- 0..1, how much of the pose is that clip
 	turn: CFrame, -- how WeaponGuard turned the weapon in the hand last frame
 	ground: { at: Vector3, normal: Vector3 }?, -- the floor under the blade's end, eased
-	block: number, -- 0..1, how far the guard is up
+	raised: Layer?, -- the block clip, while the guard is up
 	jolt: number, -- 1 when a blow just landed on it, falling to 0
 	speed: number, -- how fast this attack plays (Weapons.speed)
 	layers: { Layer },
@@ -170,7 +170,6 @@ local function stateOf(char: Model): CharState
 			clipW = 0,
 			turn = CFrame.new(),
 			seat = CFrame.new(),
-			block = 0,
 			jolt = 0,
 			speed = 1,
 			layers = {},
@@ -540,7 +539,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		if handle and handle:IsA("BasePart") then
 			handle.Massless = true -- the grip turns locally each frame; keep it out of the body's balance
 		end
-		s.guard, s.block, s.jolt = char:GetAttribute("Guard"), 0, 0
+		s.guard, s.raised, s.jolt = char:GetAttribute("Guard"), nil, 0
 		if FistStyle.on(char) then
 			FistStyle.clear(char)
 		end
@@ -596,42 +595,6 @@ local function onGuard(char: Model, s: CharState)
 	end
 end
 
-local JOLT: WeaponAnims.Row = { -9, 5, 0, 0, -9, 5, 0, -9, 0, 0, 8, 0, 0, 0 } -- a blow drives the guard back
-
--- Raises or lowers the guard and lays its pose over `row`.
-local function guardPose(
-	s: CharState,
-	char: Model,
-	set: WeaponAnims.Set,
-	row: WeaponAnims.Row,
-	dt: number
-): WeaponAnims.Row
-	onGuard(char, s)
-	local pose, up = set.block, guarding(char)
-	if not pose then
-		return row
-	end
-	local was = s.block
-	s.block = math.clamp(was + (if up then dt / 0.1 else -dt / 0.16), 0, 1)
-	s.jolt = math.max(s.jolt - dt / 0.22, 0)
-	if up then
-		s.used = os.clock()
-	end
-	if s.block <= 0 then
-		return row
-	end
-	local root = rootOf(char)
-	if up and was <= 0 and root and s.name then
-		WeaponFx.block.raise(root)
-	end
-	local k = s.block * s.block * (3 - 2 * s.block)
-	row = WeaponAnims.over(row, table.clone(pose), k)
-	for i, by in JOLT do
-		row[i] += by * s.jolt * k
-	end
-	return row
-end
-
 -- Bare hands: lays the punches, block and hurt clips over CharacterAnims' whole-body pose. Any other weapon: `pose` as is.
 function Combat.fistPose(char: Model, pose: MoveAnims.Pose, weight: number, dt: number): MoveAnims.Pose
 	if not FistStyle.on(char) then
@@ -651,6 +614,9 @@ end
 
 -- Seconds of a whole-body attack: it takes over from the one before, and settles into the stance.
 local BODY_IN, BODY_OUT, BODY_RELEASE = 0.12, 0.3, 0.2
+-- The block clip goes up, waits here (seconds into it) with a slow breath while the guard is held, then comes down.
+local GUARD_HOLD, GUARD_BREATH = 0.34, 0.03
+local JOLT = 9 -- degrees a blow on the guard tips the fighter back over the feet, for 0.22 s
 local WALK_FADE = 0.15 -- seconds between walking legs and the clip's own
 
 -- Torso, arms and blade follow one thing at a time (CharState.source), never a mix: half a turn apart, a mix flips sides
@@ -748,15 +714,33 @@ function Combat.bodyPose(
 	s.stance = math.clamp(s.stance + (if calm then dt else -dt) / 0.25, 0, 1)
 	local body, total = MoveAnims.sample(set.stance, s.still), ease(s.stance) * stand
 	local step = if os.clock() < s.freeze then 0 else dt * s.speed
+	local up = calm and set.block ~= nil and guarding(char)
+	if not up then
+		s.raised = nil
+	elseif not s.raised then
+		local guard: Layer = { name = set.block :: string, t = 0, release = 0 }
+		s.raised = guard
+		table.insert(s.layers, guard)
+		local root = rootOf(char)
+		if root then
+			WeaponFx.block.raise(root)
+		end
+	end
 	local source: Layer | string = "stance"
 	local covered = 0 -- the newest layer that hides everything under it
 	for i, layer in s.layers do
 		local newest = i == #s.layers
 		local length = MoveAnims.length(layer.name)
 		layer.t += step
+		if layer == s.raised then
+			layer.t = math.min(layer.t, GUARD_HOLD + GUARD_BREATH * math.sin(2.4 * s.still))
+		end
 		-- walking off after the blow, or putting the weapon away, ends it early
 		local clip = s.clip
-		local free = newest and moving and not (clip and clip.body == layer.name and layer.t < (clip.gap or 0))
+		local free = newest
+			and moving
+			and layer ~= s.raised
+			and not (clip and clip.body == layer.name and layer.t < (clip.gap or 0))
 		if free or not calm or layer.release > 0 then
 			layer.release += dt / BODY_RELEASE
 		end
@@ -781,7 +765,7 @@ function Combat.bodyPose(
 	for _ = 1, covered do
 		table.remove(s.layers, 1)
 	end
-	local shown = s.out * weight * (1 - s.block)
+	local shown = s.out * weight
 	local w = total * shown
 	s.bodyW, s.source = w, if shown > 0.5 and (source ~= "stance" or total > 0.5) then source else "hold"
 	s.body = if type(source) == "string"
@@ -798,6 +782,11 @@ function Combat.bodyPose(
 	local root = (out.Root :: CFrame):Lerp(stride, move)
 	local facing = if s.lead ~= "hold" and s.body then s.body.Root :: CFrame else out.Root :: CFrame
 	out.Root = follow(s, s.root, CFrame.new(root.Position) * facing.Rotation)
+	s.jolt = math.max(s.jolt - dt / 0.22, 0)
+	if s.jolt > 0 then
+		local tip = CFrame.Angles(math.rad(JOLT * ease(s.jolt)), 0, 0)
+		out.Root = CFrame.new(0, -3, 0) * tip * CFrame.new(0, 3, 0) * (out.Root :: CFrame)
+	end
 	local level = CFrame.new():Lerp((out.Root :: CFrame).Rotation:Inverse() * stride.Rotation, move * w)
 	out.LeftHip, out.RightHip = level * (pose.LeftHip :: CFrame), level * (pose.RightHip :: CFrame)
 	return MoveAnims.mix(out, { LeftHip = body.LeftHip, RightHip = body.RightHip }, math.min(w, stand))
@@ -848,8 +837,10 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 			end
 		end
 	end
-	row = guardPose(s, char, set, row, info.dt)
-	clipW = math.max(clipW, s.block) -- a guard is a full pose, like a clip
+	onGuard(char, s)
+	if s.raised then
+		s.used = os.clock()
+	end
 	s.last, s.clipW = row, clipW
 	stow(s, set, char, info.move > 0.3, info.special > 0.5, info.dt)
 	local armW = (1 - info.special) * (1 - info.flip) * s.out
@@ -882,7 +873,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		return WeaponGuard.arm(Vector3.new(side, 0.5, 0), WeaponAnims.hand(side, pose), blocks) * pose
 	end
 	blend(rig.RightShoulder, arm(1, row[1], row[2], row[3]), armW)
-	local leftW = if not set.hold.leftFree then 1 elseif clip and clip.body then s.block else clipW
+	local leftW = if not set.hold.leftFree then 1 elseif clip and clip.body then 0 else clipW
 	if leftW > 0 then
 		blend(rig.LeftShoulder, arm(-1, row[5], row[6], row[7]), armW * leftW)
 	end
@@ -988,7 +979,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		end
 		local plan =
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
-		local rest = CFrame.new():Lerp(plan, if lead then 0 else w * (1 - s.block)) * s.reach * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
+		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * s.reach * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
 		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
 		local turn = CFrame.new() -- whole-body clips are cleared ahead (scripts/retarget.py)
