@@ -1,6 +1,6 @@
 --!strict
--- Intro story client: a compact tracker (top-centre, inside the safe area, with the distance to the target in metres) and a GuidingLight of drifting motes and a
--- faint pillar pointing at the current step's place. The server owns the step; this only reads attributes.
+-- Intro story client: a compact tracker (top-left, inside the safe area, with the distance to the target in metres) and
+-- a GuidingLight of drifting motes and a faint pillar pointing at the current step's place. The server owns the step; this only reads attributes.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -65,7 +65,7 @@ end
 local function buildTracker()
 	local screen = Theme.screen("StoryTracker", 5)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- under Roblox's own buttons, like the minimap
-	local box = Theme.panel(screen, "Tracker")
+	local box = Theme.strip(screen, "Tracker")
 	local hint = Theme.label(box, "", { size = 13, color = Theme.TEXT, alignY = Enum.TextYAlignment.Top })
 	local function place() -- top-left; right of the minimap on phones, which keep it on that side
 		local x, width = Minimap.cardSpan(screen.AbsoluteSize.X)

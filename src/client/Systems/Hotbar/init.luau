@@ -1,5 +1,5 @@
 --!strict
--- The parchment hotbar at the bottom centre (the system menu continues its row, CombatHud/Menu), in place of Roblox's Backpack bar (turned off for good here): the
+-- The hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
 -- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
 -- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
 -- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
@@ -142,7 +142,7 @@ local function layout()
 	else
 		local place = CombatUIConfig.bottomRow(width)
 		size = BAR.slot * place.scale
-		position = UDim2.new(0.5, place.slots, 1, -BAR.bottom)
+		position = UDim2.new(0.5, 0, 1, -BAR.bottom)
 		list.Padding = UDim.new(0, BAR.gap * place.scale)
 	end
 	if docked or touch then
@@ -187,7 +187,7 @@ local function paint()
 		local tool, item = entry.tool, entry.item
 		local filled = entry.value ~= ""
 		local carried = tool ~= nil or entry.lantern or (item ~= nil and (counts[item] or 0) > 0)
-		view.button.BackgroundTransparency = if carried then Theme.GLASS_ALPHA else 0.45
+		view.button.BackgroundTransparency = if carried then Theme.GLASS_ALPHA else 0.3
 		view.icon.Visible = filled
 		view.icon.ImageTransparency = if carried then 0 else 0.6
 		view.sweep.Visible = item ~= nil

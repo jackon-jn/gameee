@@ -8,8 +8,6 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local FADE = 0.18 -- s
--- Temporary test buttons drawn above everything: they go too, or they would cover the sheet. Drop with the tools.
-local DEV_SCREENS = { DevClock = true, WeaponLab = true }
 
 type Part = { at: Instance, prop: string, was: number, last: number }
 type Fade = { parts: { Part }, level: number } -- level: 0 as the game drew it, 1 gone (and switched off)
@@ -127,8 +125,7 @@ local function run(instant: boolean)
 end
 
 local function take(gui: ScreenGui)
-	local over = gui.DisplayOrder >= limit and not DEV_SCREENS[gui.Name]
-	if not hiding or not gui.Enabled or over or gui.Name == "TouchGui" then
+	if not hiding or not gui.Enabled or gui.DisplayOrder >= limit or gui.Name == "TouchGui" then
 		return
 	end
 	local fade = fades[gui]
