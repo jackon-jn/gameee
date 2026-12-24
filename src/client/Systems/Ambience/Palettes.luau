@@ -234,6 +234,15 @@ Palettes.OVERLAYS = {
 		tintAmount = 0.45,
 		cloudDark = 0.35,
 	},
+	Snow = { -- on top of Rain or Storm where they fall as snow (WeatherConfig.snowShare)
+		haze = 3.4,
+		brightness = 1.5,
+		exposure = 0.12,
+		saturation = -0.08,
+		tint = c(214, 226, 240),
+		tintAmount = 0.4,
+		cloudDark = 1.5,
+	},
 	Fog = {
 		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
 		cloudDensity = 0.8,

@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
@@ -16,9 +17,11 @@ local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
+local Weather = require(script.Weather)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Realms = require(script.Parent.Realms)
 local Underwater = require(script.Parent.Underwater)
@@ -45,8 +48,6 @@ end
 
 local BLEND_SECONDS = 6
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
-local RAIN_RATE = 220
-local STORM_RATE = 520
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
 local DUSK, DAWN = 18.5, 6
@@ -196,20 +197,6 @@ local function emitterPart(name: string, size: Vector3): (Part, ParticleEmitter)
 	return part, emitter
 end
 
-local function buildRain(): (Part, ParticleEmitter)
-	local part, emitter = emitterPart("RainEmitter", Vector3.new(70, 1, 70))
-	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
-	emitter.EmissionDirection = Enum.NormalId.Bottom
-	emitter.Lifetime = NumberRange.new(0.9, 1.1)
-	emitter.Speed = NumberRange.new(90, 110)
-	emitter.Size = NumberSequence.new(2.5)
-	emitter.Squash = NumberSequence.new(-0.85)
-	emitter.Transparency = NumberSequence.new(0.55)
-	emitter.LightEmission = 0.3
-	emitter.Color = ColorSequence.new(Color3.fromRGB(190, 205, 225))
-	return part, emitter
-end
-
 -- Warm dust drifting in the air around the camera (day and golden hour).
 local function buildMotes(): (Part, ParticleEmitter)
 	local part, emitter = emitterPart("MoteEmitter", Vector3.new(40, 16, 40))
@@ -341,8 +328,8 @@ function Ambience.start()
 
 	local camera = workspace.CurrentCamera :: Camera
 	Skyline.start()
-	local rainPart, rain = buildRain()
-	rainPart.Parent = camera
+	Weather.start(camera)
+	local wind = 1 -- last strength written to GlobalWind
 	local motePart, motes = buildMotes()
 	motePart.Parent = camera
 	local nextStar = 0
@@ -414,7 +401,7 @@ function Ambience.start()
 		local cam = workspace.CurrentCamera
 		if cam and cam ~= camera then -- camera object replaced (respawn quirks): follow it
 			camera = cam
-			rainPart.Parent = camera
+			Weather.reparent(camera)
 			motePart.Parent = camera
 			for _, fxPart in realmParts do
 				fxPart.Parent = camera
@@ -422,7 +409,7 @@ function Ambience.start()
 			bloodPart.Parent = camera
 		end
 		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
-		rainPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 45, 0))
+		Weather.follow(camera, frameDt)
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
 		for _, fxPart in realmParts do
 			fxPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 8, 0))
@@ -478,6 +465,13 @@ function Ambience.start()
 			end
 		end
 
+		-- on high cold ground rain is snow and a storm is a blizzard: a whiter, brighter sky than rain's
+		local snow = WeatherConfig.snowShare(camera.CFrame.Position.Y, moodWeights.RealmDraconic or 0)
+		local snowing = snow * math.min(1, weights.Rain + weights.Storm)
+		if snowing > 0.001 then
+			look = Palettes.lerp(look, Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow), snowing)
+		end
+
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
 		-- out while the new one eases in, so a border is one smooth blend, not a dip through neutral.
 		local camPos = camera.CFrame.Position
@@ -521,11 +515,15 @@ function Ambience.start()
 			look = Moods.apply(look, "Lair", lairWeight)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
+		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
+			or VisualDirection.TIERS.Ultra
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local particleScale = WeatherConfig.particleScale(tier.weather, touch)
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y)
+			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * particleScale
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.moonScale then
 				blood = math.max(blood, w)
@@ -583,9 +581,7 @@ function Ambience.start()
 		clouds.Density = look.cloudDensity
 		clouds.Color = look.cloudColor
 		sunRays.Intensity = look.rays
-		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
-			or VisualDirection.TIERS.Ultra
-		local moteRate = look.motes * tier.motes * ground
+		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, weights.Rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
@@ -602,9 +598,14 @@ function Ambience.start()
 			colorGrade.Contrast = 0
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
-		local rate = if indoors then 0 else (RAIN_RATE * weights.Rain + STORM_RATE * weights.Storm) * open
-		rain.Rate = rate
-		rain.Enabled = rate > 1
+		local reach = if indoors then 0 else open
+		Weather.step(dt, camera, weights.Rain * reach, weights.Storm * reach, snow, particleScale)
+		-- this client's wind only: terrain grass, clouds, leaves (Breeze) and WindSway all read GlobalWind
+		local gust = WeatherConfig.gust(weights.Rain * reach, weights.Storm * reach, os.clock())
+		if math.abs(gust - wind) > 0.03 then
+			wind = gust
+			workspace.GlobalWind = VisualDirection.WIND * gust
+		end
 
 		if weights.Starfall > 0.5 and open > 0.5 then
 			nextStar -= dt

@@ -46,6 +46,8 @@ return function()
 		assert(tier.godRays == "all" or tier.godRays == "half" or tier.godRays == "none", `{name}.godRays`)
 		assert(type(tier.mist) == "boolean" and type(tier.dof) == "boolean", `{name} flags`)
 		assert(tier.motes >= 0 and tier.motes <= 1, `{name}.motes`)
+		assert(tier.weather > 0 and tier.weather <= 1, `{name}.weather`)
+		assert(tier.sway > 0 and tier.sway <= 600, `{name}.sway`)
 	end
 	assert(V.TIERS.Ultra.dof and not V.TIERS.Balanced.dof and not V.TIERS.Performance.dof, "DoF only on Ultra")
 
