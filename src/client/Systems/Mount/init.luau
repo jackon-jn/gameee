@@ -224,7 +224,9 @@ local function step(dt: number)
 	local move = hum.MoveDirection
 	local wish = if stopped or move.Magnitude < 0.1 then Vector3.zero elseif lookingBack then was else flat(move)
 	if r.onGround then
-		local wanted = if wish == Vector3.zero then 0 else MountConfig.topSpeed(galloping)
+		-- a Shift already held while getting on sends no press
+		local fast = galloping or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		local wanted = if wish == Vector3.zero then 0 else MountConfig.topSpeed(fast)
 		r.speed = MountConfig.nextSpeed(r.speed, wanted, dt)
 	end
 	r.heading = SurfConfig.steer(was, wish, MountConfig.maxTurn(r.speed, dt))
