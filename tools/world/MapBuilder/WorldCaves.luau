@@ -16,6 +16,7 @@ local SKIN = 24 -- the ground's own shell is left alone this far under the surfa
 local HOLE = 16 -- and its holes are filled this far down: a cut surface must not make the next run fill more
 local COVER = 6 -- the first tunnel is open to the sky where less ground than this lies over its roof
 local MOUTH = 45 -- studs from the mouth within which the surface may be cut
+local LANDING = 60 -- and this far around the mine's mouth, along x and z, bare ground is mud
 local SWEEP = 16 -- the box looked at is this much wider than the caves, to clear what an older layout left there
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 local BOULDER = "rbxassetid://77540803402899" -- the mesh of Boulder_C, already all over the map
@@ -212,6 +213,11 @@ return function(Kit: any): string
 				)
 				task.wait()
 			end
+		end
+		if mine then -- the bare landing in front of it burns orange too; the natural cave opens onto grass
+			local reach = Vector3.new(LANDING, 24, LANDING)
+			local landing = Region3.new(mouth - reach, mouth + reach):ExpandToGrid(RES)
+			terrain:ReplaceMaterial(landing, RES, M.Ground, M.Mud)
 		end
 		return holes
 	end
