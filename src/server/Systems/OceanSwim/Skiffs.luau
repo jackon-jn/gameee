@@ -9,6 +9,7 @@ local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
 
 local PROMPT_RANGE = 12
+local BOARD_RANGE = PROMPT_RANGE + 6 -- the server's own check, with room for lag
 local CHECK_SECONDS = 1
 local MAX_OFF = 8 -- studs above or below the sea at which a skiff is lost
 local MIN_UPRIGHT = 0.4 -- the hull's up vector may lean this far
@@ -140,9 +141,13 @@ end
 local function sit(player: Player, seat: VehicleSeat)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if
 		character
 		and humanoid
+		and root
+		and root:IsA("BasePart")
+		and (root.Position - seat.Position).Magnitude <= BOARD_RANGE
 		and humanoid.Health > 0
 		and humanoid.SeatPart == nil
 		and seat.Occupant == nil
@@ -165,6 +170,7 @@ local function launch(index: number, mooring: SwimConfig.Mooring, folder: Folder
 	prompt.ActionText = "Sail"
 	prompt.ObjectText = "Skiff"
 	prompt.HoldDuration = 0
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonR1 -- X is the surfboard's
 	prompt.MaxActivationDistance = PROMPT_RANGE
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = seat
@@ -210,6 +216,17 @@ local function launch(index: number, mooring: SwimConfig.Mooring, folder: Folder
 		task.wait(SwimConfig.BOAT_RETURN)
 		if turn == mine then
 			rest(home)
+		end
+	end)
+
+	-- A driver can sink the hull below the world, which deletes it: another skiff is launched later.
+	local lost: RBXScriptConnection
+	lost = hull.AncestryChanged:Connect(function()
+		if not hull:IsDescendantOf(workspace) then
+			lost:Disconnect()
+			turn += 1
+			model:Destroy()
+			task.delay(SwimConfig.BOAT_RETURN, launch, index, mooring, folder)
 		end
 	end)
 end

@@ -1282,7 +1282,7 @@ Breath, a spin dash, current rings and small boats, in one system. The light of 
 - Leaving the water or dying fills the air again.
 - Space twice while swimming: a spin dash along the camera's look, 1.2 s apart. A dash or a ring that ends near the surface pointing up leaps out of the water.
 - Rings push only the swimmer who touches one, on their own client.
-- Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea.
+- Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea; a hull that is lost altogether is replaced after the same time. At the helm the surfboard's and the dash's keys and touch buttons do nothing.
 - Abuse: `Oxygen` is written only by the server from its own copy of the player's position. The dash and rings change only movement the client already owns.
 
 ### Screens (client `OceanSwim`)

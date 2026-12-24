@@ -1,6 +1,7 @@
 --!strict
 -- Steers a skiff for the local driver: speed and turning from the seat, height and tilt from the shared swell. The
 -- server has given this client the hull, so the forces here are the only ones that move it.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -12,16 +13,40 @@ local BRAKE = 60 -- studs a second, each second, when the way is not clear
 local PROBE_UP = 4 -- the depth probe starts this far above the sea
 local LIFT, MAX_LIFT = 8, 30 -- how fast the hull is drawn back onto the wave
 local FORCE_G = 6 -- the strongest push, in multiples of the boat's weight
+local SWALLOWED = { Enum.KeyCode.V, Enum.KeyCode.ButtonX, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB }
 
 local Boat = {}
 
 type Helm = { attachment: Attachment, push: LinearVelocity, align: AlignOrientation, steering: RBXScriptConnection }
 local helm: Helm? = nil
+local hiddenGuis: { ScreenGui } = {} -- the Dash and Surf touch buttons, put away at the helm
+
+-- A dash or a surfboard would fight the seat, so at the helm their keys go nowhere.
+local noKeys = Instance.new("InputContext")
+noKeys.Name = "Helm"
+noKeys.Priority = 1500 -- over Movement and Surf, under the open Bag (2000)
+noKeys.Sink = true
+noKeys.Enabled = false
+local swallow = Instance.new("InputAction")
+swallow.Name = "NoSurfOrDash"
+swallow.Type = Enum.InputActionType.Bool
+swallow.Parent = noKeys
+for _, code in SWALLOWED do
+	local binding = Instance.new("InputBinding")
+	binding.KeyCode = code
+	binding.Parent = swallow
+end
+noKeys.Parent = ReplicatedStorage
 
 local function letGo()
 	local h = helm
 	if h then
 		helm = nil
+		noKeys.Enabled = false
+		for _, gui in hiddenGuis do
+			gui.Enabled = true
+		end
+		table.clear(hiddenGuis)
 		h.steering:Disconnect()
 		h.push:Destroy()
 		h.align:Destroy()
@@ -98,6 +123,14 @@ function Boat.take(humanoid: Humanoid, seat: VehicleSeat)
 		align.CFrame = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)
 	end)
 	helm = { attachment = attachment, push = push, align = align, steering = steering }
+	noKeys.Enabled = true
+	for _, name in { "MovementButton", "SurfButton" } do
+		local gui = (Players.LocalPlayer :: any).PlayerGui:FindFirstChild(name)
+		if gui and gui:IsA("ScreenGui") and gui.Enabled then
+			gui.Enabled = false
+			table.insert(hiddenGuis, gui)
+		end
+	end
 end
 
 return Boat
