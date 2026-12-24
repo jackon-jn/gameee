@@ -1,40 +1,52 @@
 --!strict
--- Mining numbers, the three kinds of ore rock and where each one stands (docs/MVP-SPEC.md "Mining"). Pure: the server
--- decides with it and the client draws with it.
+-- Everything broken with a tool: the numbers of a swing, the sweet spot, the kinds of ore rock and tree, where each rock
+-- stands and which tree models are which kind (docs/MVP-SPEC.md "Gathering"). Pure: the server decides with it and the
+-- client draws with it.
 local MiningConfig = {}
 
 local V2 = Vector2.new
 
-MiningConfig.TOOL_NAME = "Pickaxe"
 MiningConfig.TAG = "OreRock" -- the Model the server makes for each spot
+MiningConfig.TREE_TAG = "ChopTree" -- a tree of the open world, tagged by the world builder
 MiningConfig.SWING_TIME = 0.6 -- seconds between swings
 MiningConfig.SWING_SLACK = 0.1 -- what the server forgives in that gap (ping jitter)
-MiningConfig.HIT_AT = 0.25 -- seconds into a swing when the pick lands (client pose and chips)
-MiningConfig.DAMAGE = 20
-MiningConfig.CRIT_CHANCE = 0.15 -- the server rolls it
-MiningConfig.CRIT_MULTIPLIER = 2
-MiningConfig.SERVER_RANGE = 14 -- studs from the rock's surface a swing reaches; only the server decides
-MiningConfig.FACING = 0.2 -- the rock must lie this far in front of the player (dot product)
-MiningConfig.MIN_SHARE = 0.1 -- of a rock's health a player must have dealt to be paid
+MiningConfig.HIT_AT = 0.25 -- seconds into a swing when the tool lands (client pose and chips)
+MiningConfig.SERVER_RANGE = 14 -- studs from the node's surface a swing reaches; only the server decides
+MiningConfig.FACING = 0 -- the node must not lie behind the player (dot product of look and direction)
+MiningConfig.MIN_SHARE = 0.1 -- of a node's health a player must have dealt to be paid
 MiningConfig.SHRINK_TO = 0.55 -- a nearly broken rock's size, as a share of a whole one (client only)
 MiningConfig.BAR_RANGE = 40 -- studs: name and health bar show (client only)
+-- The sweet spot is a direction around the node, in degrees (`around`).
+MiningConfig.SWEET = {
+	width = 29, -- to either side of it still counts
+	multiplier = 2,
+	jumpMin = 50, -- how far it moves after a critical blow
+	jumpMax = 80,
+	bonusAt = 2, -- critical blows by one player on one node that add `bonus` to that player's yield
+	bonus = 1,
+	patience = 3, -- plain blows in a row before it comes to whoever is striking
+}
 
 export type Kind = {
 	id: string,
 	name: string,
+	tool: string, -- a GatheringConfig.TOOLS name
+	tier: number, -- lowest tool tier that can hurt it
 	item: string, -- an Items id
 	hp: number,
-	min: number, -- ore for each player who is paid
+	min: number, -- goods for each player who is paid
 	max: number,
 	respawn: number, -- seconds after it breaks
-	size: number, -- studs across
-	color: Color3, -- the ore showing in the stone
+	color: Color3, -- the chips; on a rock also the ore showing in the stone
+	size: number?, -- studs across, rocks only
 	glow: number?, -- brightness of the ore's own faint light, for rocks in the dark
 }
 MiningConfig.KINDS = {
 	Iron = {
 		id = "Iron",
 		name = "Iron Vein",
+		tool = "Pickaxe",
+		tier = 1,
 		item = "IronOre",
 		hp = 100,
 		min = 1,
@@ -46,6 +58,8 @@ MiningConfig.KINDS = {
 	Amethyst = {
 		id = "Amethyst",
 		name = "Amethyst Cluster",
+		tool = "Pickaxe",
+		tier = 2,
 		item = "Amethyst",
 		hp = 160,
 		min = 1,
@@ -58,6 +72,8 @@ MiningConfig.KINDS = {
 	Starglass = {
 		id = "Starglass",
 		name = "Starglass Seam",
+		tool = "Pickaxe",
+		tier = 3,
 		item = "Starglass",
 		hp = 240,
 		min = 1,
@@ -67,10 +83,63 @@ MiningConfig.KINDS = {
 		color = Color3.fromRGB(96, 118, 148),
 		glow = 1.6,
 	},
+	Greenwood = {
+		id = "Greenwood",
+		name = "Greenwood",
+		tool = "Axe",
+		tier = 1,
+		item = "Timber",
+		hp = 100,
+		min = 2,
+		max = 3,
+		respawn = 240,
+		color = Color3.fromRGB(134, 96, 62),
+	},
+	Elderwood = {
+		id = "Elderwood",
+		name = "Elderwood",
+		tool = "Axe",
+		tier = 2,
+		item = "Heartwood",
+		hp = 160,
+		min = 2,
+		max = 2,
+		respawn = 480,
+		color = Color3.fromRGB(150, 84, 44),
+	},
+	Blackwood = {
+		id = "Blackwood",
+		name = "Blackwood",
+		tool = "Axe",
+		tier = 3,
+		item = "Blackwood",
+		hp = 240,
+		min = 1,
+		max = 2,
+		respawn = 900,
+		color = Color3.fromRGB(58, 50, 48),
+	},
 } :: { [string]: Kind }
 
+-- Tree model (tools/world/MapBuilder/WorldFoliage.luau) to kind; the world builder tags by it.
+MiningConfig.TREES = {
+	Pine_A = "Greenwood",
+	Pine_B = "Greenwood",
+	WindsweptPine = "Greenwood",
+	Oak_B = "Greenwood",
+	Oak_C = "Greenwood",
+	Autumn_A = "Greenwood",
+	GnarledOak_A = "Elderwood",
+	GnarledOak_B = "Elderwood",
+	GoldenMaple_L = "Elderwood",
+	GoldenMaple_M = "Elderwood",
+	Deadwood = "Blackwood",
+	DeadTree_A = "Blackwood",
+	CharredTrunk = "Blackwood",
+} :: { [string]: string }
+
 -- `at` is (x, z); the server finds the ground below `from`. Iron stands beside the Pilgrim Road, the rest on the floor
--- of Amethyst Hollow. Checked empty in Gameeee on 2026-12-24.
+-- of Amethyst Hollow (both checked empty in Gameeee on 2026-12-24) and down the levels of the two caves of CaveLayout.
 export type Spot = { kind: string, at: Vector2, from: number }
 local ROAD, CAVE = 400, -520
 MiningConfig.SPOTS = {
@@ -90,16 +159,56 @@ MiningConfig.SPOTS = {
 	{ kind = "Amethyst", at = V2(1337, 1125), from = CAVE },
 	{ kind = "Starglass", at = V2(1542, 1070), from = CAVE },
 	{ kind = "Starglass", at = V2(1640, 1100), from = CAVE },
+	-- Whisperdeep Cave, level by level
+	{ kind = "Iron", at = V2(-176, -783), from = 18 },
+	{ kind = "Iron", at = V2(-170, -817), from = 18 },
+	{ kind = "Amethyst", at = V2(-100, -900), from = -32 },
+	{ kind = "Amethyst", at = V2(-130, -912), from = -32 },
+	{ kind = "Amethyst", at = V2(-132, -880), from = -32 },
+	{ kind = "Amethyst", at = V2(-141, -784), from = -86 },
+	{ kind = "Starglass", at = V2(-172, -767), from = -86 },
+	{ kind = "Starglass", at = V2(-160, -814), from = -86 },
+	-- Sablevein Mine
+	{ kind = "Iron", at = V2(223, 1702), from = 116 },
+	{ kind = "Iron", at = V2(236, 1671), from = 116 },
+	{ kind = "Iron", at = V2(309, 1644), from = 116 },
+	{ kind = "Amethyst", at = V2(360, 1819), from = 60 },
+	{ kind = "Amethyst", at = V2(361, 1850), from = 60 },
+	{ kind = "Amethyst", at = V2(260, 1864), from = 60 },
+	{ kind = "Amethyst", at = V2(209, 1832), from = 8 },
+	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
+	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
+
+-- Whether a rock stands, or will stand again, where something else is about to grow.
+function MiningConfig.onSpot(at: Vector3): boolean
+	for _, spot in MiningConfig.SPOTS do
+		local size = MiningConfig.KINDS[spot.kind].size or 0
+		if (spot.at - Vector2.new(at.X, at.Z)).Magnitude < size and math.abs(spot.from - at.Y) < 100 then
+			return true
+		end
+	end
+	return false
+end
 
 -- A rock's size as a share of a whole one: it shrinks as it is mined.
 function MiningConfig.scale(health: number, max: number): number
 	return MiningConfig.SHRINK_TO + (1 - MiningConfig.SHRINK_TO) * math.clamp(health / max, 0, 1)
 end
 
--- True when the player dealt enough of a broken rock to be paid.
+-- True when the player dealt enough of a broken node to be paid.
 function MiningConfig.paid(dealt: number, max: number): boolean
 	return dealt >= max * MiningConfig.MIN_SHARE
+end
+
+-- The direction from a node to a point, in degrees around the vertical: 0 is +X and 90 is +Z.
+function MiningConfig.around(node: Vector3, point: Vector3): number
+	return math.deg(math.atan2(point.Z - node.Z, point.X - node.X))
+end
+
+-- True when someone standing at `angle` around a node stands in front of its sweet spot.
+function MiningConfig.isSweet(sweet: number, angle: number): boolean
+	return math.abs((sweet - angle + 180) % 360 - 180) <= MiningConfig.SWEET.width
 end
 
 return MiningConfig

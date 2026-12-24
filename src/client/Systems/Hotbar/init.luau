@@ -269,7 +269,9 @@ function Hotbar.use(itemId: string): boolean
 	if not hum or not effect or (counts[itemId] or 0) <= 0 or os.clock() < readyAt then
 		return false
 	end
-	if effect.seconds == nil and hum.Health >= hum.MaxHealth then
+	local poisoned = ((player:GetAttribute("PoisonedUntil") :: number?) or 0) > workspace:GetServerTimeNow()
+	local needed = effect.taste or (effect.cure and poisoned) -- worth using at full health
+	if effect.seconds == nil and not needed and hum.Health >= hum.MaxHealth then
 		return false -- the server refuses it too: nothing would be spent
 	end
 	Net.fireServer("Consumables.Use", itemId)

@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Config = require(ReplicatedStorage.Shared.Realms)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -46,6 +47,29 @@ Realms.FOG = { color = rgb(96, 40, 26), from = 40, to = 950 }
 -- The isles' warm bounce light: marble and gold in any hour's light, night included.
 local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
 
+-- Under the ground in a cave or a mine (shared/CaveLayout): dim enough to want a lantern, never black.
+local CAVES = {
+	cave = {
+		ambient = rgb(72, 88, 100),
+		outdoor = rgb(72, 88, 100),
+		tint = rgb(218, 236, 244),
+		atmoColor = rgb(38, 54, 62),
+		decay = rgb(18, 26, 32),
+	},
+	mine = {
+		ambient = rgb(98, 84, 70),
+		outdoor = rgb(98, 84, 70),
+		tint = rgb(250, 236, 216),
+		atmoColor = rgb(60, 48, 38),
+		decay = rgb(32, 24, 18),
+	},
+}
+for _, dark in CAVES :: { [string]: { [string]: any } } do
+	dark.brightness, dark.exposure, dark.saturation, dark.contrast = 0.4, 0, -0.05, 0.05
+	dark.density, dark.haze, dark.glare, dark.rays, dark.motes = 0.3, 1, 0, 0, 0
+end
+local CAVE_FILL = 0.5 -- of the sky's fill light; any less and Ambience swaps the Atmosphere for the underworld's fog
+
 local function blend(look: Palettes.Look, change: { [string]: any }, share: number): Palettes.Look
 	local to: any = table.clone(look)
 	for key, value in change do
@@ -61,6 +85,11 @@ function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
 		local lit = blend(look, { ambient = HALCYON.ambient, outdoor = HALCYON.outdoor }, HALCYON.blend * warm)
 		lit.exposure += HALCYON.exposure * warm
 		return lit, 1
+	end
+	local cave = CaveLayout.caveAt(eye)
+	if cave then
+		local gloom = CaveLayout.gloomAt(eye)
+		return blend(look, CAVES[cave.kind], gloom), 1 + (CAVE_FILL - 1) * gloom
 	end
 	local share = Config.underworldShare(eye)
 	if share == 0 then

@@ -1,13 +1,60 @@
 --!strict
 -- Builds one ore rock from parts on the ground at its spot. The Model's pivot sits on the ground, so a client can
--- shrink it with ScaleTo and it stays standing.
+-- shrink it with ScaleTo and it stays standing. Also gives a rock the look of a rare variant (docs/MVP-SPEC.md
+-- "Gathering").
 local CollectionService = game:GetService("CollectionService")
 
-local MiningConfig = require(game:GetService("ReplicatedStorage").Shared.MiningConfig)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
+local Mutations = require(ReplicatedStorage.Shared.Mutations)
 
 local Rocks = {}
 
 local STONE = Color3.fromRGB(96, 92, 88)
+local VARIANT_GLOW = 1.6 -- light of a variant on a rock that has none of its own
+
+local function addLight(body: BasePart, color: Color3, brightness: number)
+	local above = Instance.new("Attachment")
+	above.Name = "Glow"
+	above.Position = Vector3.new(0, body.Size.X * 0.65, 0)
+	above.Parent = body
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Brightness = brightness
+	light.Range = 16
+	light.Parent = above
+end
+
+local function ownLight(kind: MiningConfig.Kind): Color3
+	return kind.color:Lerp(Color3.new(1, 1, 1), 0.35)
+end
+
+-- Makes the rock a Mutations.LIST variant, or puts its normal look back when `id` is nil.
+function Rocks.mutate(model: Model, kind: MiningConfig.Kind, id: string?)
+	local mutation = if id then Mutations.get(id) else nil
+	model:SetAttribute("Mutation", if mutation then mutation.id else nil)
+	for _, thing in model:GetChildren() do
+		if thing:IsA("BasePart") and thing.Name == "Ore" then
+			thing.Color = if mutation then mutation.color else kind.color
+			thing.Material = if mutation or kind.glow then Enum.Material.Neon else Enum.Material.Slate
+		end
+	end
+	local body = model.PrimaryPart :: BasePart
+	local above = body:FindFirstChild("Glow")
+	if not mutation and not kind.glow then
+		if above then
+			above:Destroy()
+		end
+		return
+	end
+	local color = if mutation then mutation.color else ownLight(kind)
+	local light = above and above:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Color = color
+	else
+		addLight(body, color, VARIANT_GLOW)
+	end
+end
 
 local function piece(model: Model, name: string, size: Vector3, at: CFrame, color: Color3): Part
 	local part = Instance.new("Part")
@@ -24,7 +71,7 @@ end
 
 function Rocks.build(kind: MiningConfig.Kind, ground: Vector3, seed: number): Model
 	local rng = Random.new(seed)
-	local size = kind.size
+	local size = assert(kind.size, "a rock kind needs a size")
 	local model = Instance.new("Model")
 	model.Name = kind.name
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -63,14 +110,7 @@ function Rocks.build(kind: MiningConfig.Kind, ground: Vector3, seed: number): Mo
 		end
 	end
 	if kind.glow then
-		local above = Instance.new("Attachment")
-		above.Position = Vector3.new(0, size * 0.65, 0)
-		above.Parent = body
-		local light = Instance.new("PointLight")
-		light.Color = kind.color:Lerp(Color3.new(1, 1, 1), 0.35)
-		light.Brightness = kind.glow
-		light.Range = 16
-		light.Parent = above
+		addLight(body, ownLight(kind), kind.glow)
 	end
 
 	model:SetAttribute("Kind", kind.id)
