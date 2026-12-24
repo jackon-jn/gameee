@@ -235,7 +235,7 @@ end
 local function tell(head: string, body: string, color: Color3?)
 	if status then
 		status.Text = `{head}: {body}`
-		status.TextColor3 = Theme.GOLD:Lerp(Color3.new(), 0.45)
+		status.TextColor3 = Theme.GOLD
 	else
 		Banners.toast(head, body, color)
 	end

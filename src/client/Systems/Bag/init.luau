@@ -1,5 +1,5 @@
 --!strict
--- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a leather
+-- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a glass
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
@@ -287,7 +287,7 @@ local function paintStats()
 		local change = preview[stat]
 		label.TextColor3 = if not change then Theme.TEXT elseif change.gain then Theme.GAIN else Theme.LOSS
 		if change then
-			label.Text = if view.short then change.after else change.text
+			label.Text = if view.short then `{if change.gain then "▲" else "▼"} {change.after}` else change.text
 		end
 	end
 end

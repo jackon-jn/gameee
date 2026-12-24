@@ -1005,16 +1005,9 @@ local function buildCard(small: boolean)
 	row(head, 1)
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
 	cardTitle.Size = UDim2.new(1, -36, 1, 0)
-	local shut = Instance.new("TextButton")
+	local shut = Theme.sealButton(head, 36)
 	shut.AnchorPoint = Vector2.new(1, 0.5)
 	shut.Position = UDim2.fromScale(1, 0.5)
-	shut.Size = UDim2.fromOffset(32, 32)
-	shut.BackgroundTransparency = 1
-	shut.Text = "X"
-	shut.FontFace = Theme.TITLE_FONT
-	shut.TextColor3 = Theme.MUTED
-	shut.TextSize = 18
-	shut.Parent = head
 	shut.Activated:Connect(function()
 		openCard(nil)
 	end)

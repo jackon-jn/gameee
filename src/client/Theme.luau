@@ -156,10 +156,10 @@ Theme.MOTION = {
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 
--- Whether the pointer or the selection is still on a button that can be seen. A window closed by a key sends its buttons
+-- Whether the pointer or the selection is still on a button that works and can be seen. A window closed by a key sends its buttons
 -- no MouseLeave, so a lit button asks this itself.
 local function hovered(button: GuiButton): boolean
-	if button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button then
+	if not button.Active or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button) then
 		return false
 	end
 	local node: Instance? = button
