@@ -341,9 +341,18 @@ local function startRide()
 			table.insert(hiddenGuis, gui)
 		end
 	end
-	Hud.show({ gallop = gallop, lookBack = lookBack, jump = jump, getOff = getOff })
+	Hud.show({ gallop = gallop, lookBack = lookBack, getOff = getOff })
 	Fx.begin()
 	Sounds.play("Whoosh", root)
+end
+
+local function stagNear(): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil
+		and root:IsA("BasePart")
+		and ownStag ~= nil
+		and ownStag.Parent ~= nil
+		and (root.Position - ownStag.Position).Magnitude <= MountConfig.SERVER_RANGE
 end
 
 local function call()
@@ -352,10 +361,10 @@ local function call()
 	end
 	nextCall = os.clock() + MountConfig.CALL_COOLDOWN + 0.2 -- a little over the server's, so no call is lost to lag
 	if player:GetAttribute("MountUnlocked") == true then
-		local calling = not (ownStag and ownStag.Parent)
+		local calling, before = not stagNear(), ownStag
 		Net.fireServer("Mount.Call")
 		task.delay(ANSWER_IN, function()
-			if calling and not ride and not (ownStag and ownStag.Parent) then
+			if calling and not ride and ownStag == before then
 				Banners.toast("The stag finds no footing here", nil, Theme.MUTED)
 			end
 		end)
@@ -417,15 +426,23 @@ local function makeInput()
 	rideKeys.Parent = ReplicatedStorage
 end
 
--- Touch has no K: a "Stag" button in the touch row, once the stag is earned and while on foot.
-local function makeCallButton()
+-- Touch has no K: a "Stag" button in the touch row, once the stag is earned and while on foot. While the stag waits it
+-- reads "Ride" and gets on, as the minimap can cover the prompt on a phone. Returns what brings the button up to date.
+local function makeCallButton(): () -> ()
 	local screen = Theme.screen("MountButton", 4)
 	local button = Theme.button(screen, "Stag", Theme.TEXT_SMALL)
 	button.AnchorPoint = Vector2.new(1, 1)
 	button.Size = UDim2.fromOffset(56, 56)
 	Theme.brown(button)
-	button.Activated:Connect(call)
+	button.Activated:Connect(function()
+		if not stagNear() then
+			call()
+		elseif not ride and not busy() then
+			Net.fireServer("Mount.Ride", true)
+		end
+	end)
 	local function place()
+		button.Text = if ownStag and ownStag.Parent then "Ride" else "Stag"
 		button.Position = Theme.touchRowPosition(CALL_SLOT)
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 			and player:GetAttribute("MountUnlocked") == true
@@ -436,6 +453,7 @@ local function makeCallButton()
 	player:GetAttributeChangedSignal("Riding"):Connect(place)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	return place
 end
 
 local function waiting(part: BasePart)
@@ -453,11 +471,15 @@ end
 
 function Mount.start()
 	makeInput()
-	makeCallButton()
+	local updateButton = makeCallButton()
 	Stag.start()
 	TaggedSet.watch(TAG, function(part)
 		task.spawn(waiting, part)
-	end, Stag.remove)
+		updateButton()
+	end, function(part)
+		Stag.remove(part)
+		task.defer(updateButton) -- once it has left the world
+	end)
 
 	local function sync()
 		if player:GetAttribute("Riding") == true then

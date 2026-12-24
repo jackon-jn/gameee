@@ -1,18 +1,18 @@
 --!strict
--- What the rider reads and touches: a key bar at the bottom centre, or on touch four round buttons above the hotbar at
--- its right. Built when a ride starts, rebuilt when the input device changes, gone when the ride ends.
+-- What the rider reads and touches: a key bar at the bottom centre, or on touch three buttons in the touch row, where
+-- Dash, Surf and Stag stand on foot (Roblox's own jump button makes the stag jump). Built when a ride starts, rebuilt
+-- when the input device changes, gone when the ride ends.
 local UserInputService = game:GetService("UserInputService")
 
 local Reel = require(script.Parent.Parent.Fishing.Reel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local VITALS = 56 -- px the health and guard bars take above the hotbar
-local BUTTON, GAP = 56, 8
+local GALLOP_SLOT, LOOK_SLOT, OFF_SLOT = 4, 5, 6 -- in the touch row
 
 export type Actions = {
 	gallop: (on: boolean) -> (),
 	lookBack: (on: boolean) -> (),
-	jump: () -> (),
 	getOff: () -> (),
 }
 
@@ -79,31 +79,26 @@ local function whileHeld(button: TextButton, held: (on: boolean) -> ())
 end
 
 local function touchButtons(screen: ScreenGui, actions: Actions)
-	local grid = Instance.new("Frame")
-	grid.Name = "Buttons"
-	grid.BackgroundTransparency = 1
-	grid.AnchorPoint = Vector2.new(1, 1)
-	grid.Position = UDim2.new(1, 0, 1, -VITALS)
-	grid.Size = UDim2.fromOffset(2 * BUTTON + GAP, 2 * BUTTON + GAP)
-	grid.Parent = Reel.safeArea(screen, true)
-
-	local function make(text: string, column: number, row: number): TextButton
-		local button = Theme.button(grid, text, Theme.TEXT_SMALL)
+	local function make(text: string, slot: number): TextButton
+		local button = Theme.button(screen, text, Theme.TEXT_SMALL)
 		button.Name = text
-		button.Position = UDim2.fromOffset(column * (BUTTON + GAP), row * (BUTTON + GAP))
-		button.Size = UDim2.fromOffset(BUTTON, BUTTON)
+		button.AnchorPoint = Vector2.new(1, 1)
+		button.Position = Theme.touchRowPosition(slot)
+		button.Size = UDim2.fromOffset(56, 56)
 		button.TextWrapped = true
 		Theme.brown(button)
-		local corner = button:FindFirstChildOfClass("UICorner")
-		if corner then
-			corner.CornerRadius = UDim.new(0.5, 0)
-		end
 		return button
 	end
-	make("Get off", 0, 0).Activated:Connect(actions.getOff)
-	whileHeld(make("Look back", 1, 0), actions.lookBack)
-	make("Jump", 0, 1).Activated:Connect(actions.jump)
-	whileHeld(make("Gallop", 1, 1), actions.gallop)
+	make("Get off", OFF_SLOT).Activated:Connect(actions.getOff)
+	whileHeld(make("Look back", LOOK_SLOT), actions.lookBack)
+
+	-- A tap turns the gallop on and off, so the thumb is free for the camera.
+	local gallop, on = make("Gallop", GALLOP_SLOT), false
+	gallop.Activated:Connect(function()
+		on = not on
+		gallop.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
+		actions.gallop(on)
+	end)
 end
 
 function Hud.show(actions: Actions)

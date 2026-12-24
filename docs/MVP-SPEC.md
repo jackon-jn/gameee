@@ -1260,7 +1260,8 @@ The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 
 
 ### Screens (client `Mount`)
 
-- A key bar at the bottom centre while riding; on touch, round buttons for gallop, jump, look back and get off. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+- On touch, a "Stag" button in the touch row calls the stag and reads "Ride" while it waits; it then gets on.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and Stag stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 
