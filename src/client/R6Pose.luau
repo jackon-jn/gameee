@@ -264,7 +264,15 @@ end
 function R6Pose.play(model: Model, name: string, rate: number?)
 	local rig, motion = rigOf(model), MOTIONS[name]
 	assert(motion, name)
-	if not rig or playTrack(model, rig, name, rate or 1) then
+	if not rig then
+		return
+	end
+	if not stepping then
+		-- PreSimulation runs after the Animator has written the joints for this frame. It also forgets models that have
+		-- left, so it runs for published tracks too.
+		stepping = RunService.PreSimulation:Connect(step)
+	end
+	if playTrack(model, rig, name, rate or 1) then
 		return
 	end
 	for _, active in rig.active do
@@ -278,10 +286,6 @@ function R6Pose.play(model: Model, name: string, rate: number?)
 		end
 	end
 	table.insert(rig.active, { name = name, motion = motion, t = 0, rate = rate or 1, weight = 0, ending = false })
-	if not stepping then
-		-- PreSimulation runs after the Animator has written the joints for this frame.
-		stepping = RunService.PreSimulation:Connect(step)
-	end
 end
 
 -- Eases a motion out. Safe to call when it is not running.
