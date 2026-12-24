@@ -1211,7 +1211,7 @@ Swing a pickaxe at an ore rock, chip it away, and get its ore.
 ### Numbers and where they live
 
 - `Shared.MiningConfig`: swing time, damage, the critical chance (15%, double damage), ranges, the three kinds of rock and where they stand. Iron: 100 health, 1 to 2 Iron Ore, back after 5 minutes. Amethyst: 160, 1, 10 minutes. Starglass: 240, 1, 20 minutes.
-- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
+- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow, whose ore gives off a faint light of its own (`glow`) until the rock breaks. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
 
 ### Remotes
 

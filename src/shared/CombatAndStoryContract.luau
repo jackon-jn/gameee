@@ -87,6 +87,9 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
+	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
+	{ name = "Mining.Swing", direction = "toServer", payload = {} },
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
 	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
