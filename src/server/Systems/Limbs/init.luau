@@ -229,8 +229,9 @@ local function treat(player: Player, limb: Limbs.Limb)
 	end
 end
 
--- Recovery of one player: the hub heals everything after HUB_HEAL_TIME, a splint after SPLINT_TIME. A limb that is
--- only scratched recovers by itself; a sprain or a break does not.
+-- Recovery of one player: the hub heals everything after HUB_HEAL_TIME, a splint after SPLINT_TIME. A campfire speeds
+-- a splint up and heals a sprain that was not hit for RECOVER_DELAY. A limb that is only scratched recovers by itself; a
+-- sprain or a break does not.
 local function step(player: Player, dt: number)
 	local character, _, root = living(player)
 	local body = bodies[player]
@@ -242,12 +243,22 @@ local function step(player: Player, dt: number)
 	end, 1, 1) ~= nil)
 	local now = os.clock()
 	body.hubTime = if HubSafeZone.inHub(root.Position) then body.hubTime + dt else 0
+	local byFire = player:GetAttribute("ByFire") == true
 	for limb: Limbs.Limb, state in body.limbs do
 		if state.health == Limbs.HEALTH and state.status == "Normal" then
 			continue
-		elseif body.hubTime >= Limbs.HUB_HEAL_TIME or (state.status == "Splinted" and now >= state.healAt) then
+		end
+		if byFire and state.status == "Splinted" then
+			state.healAt -= dt * (Limbs.SPLINT_TIME / Limbs.FIRE_SPLINT_TIME - 1)
+		end
+		local rested = now - state.lastHit >= Limbs.RECOVER_DELAY
+		if
+			body.hubTime >= Limbs.HUB_HEAL_TIME
+			or (state.status == "Splinted" and now >= state.healAt)
+			or (state.status == "Sprained" and byFire and rested)
+		then
 			set(player, body, limb, Limbs.HEALTH, "Normal")
-		elseif Limbs.recovers(state.status) and now - state.lastHit >= Limbs.RECOVER_DELAY then
+		elseif Limbs.recovers(state.status) and rested then
 			local health = math.min(Limbs.HEALTH, state.health + Limbs.RECOVER_RATE * dt)
 			set(player, body, limb, health, state.status)
 		end

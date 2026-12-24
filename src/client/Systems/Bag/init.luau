@@ -4,7 +4,8 @@
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
 -- (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
--- in LimbSlots), LimbGear.Repair and Herbs.Examine: tools equip as from the hotbar, potions, food and slots go through Hotbar.
+-- in LimbSlots), LimbGear.Repair, Herbs.Examine and Crafting.Make: tools equip as from the hotbar, potions, food and
+-- slots go through Hotbar.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -17,6 +18,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local Crafting = require(ReplicatedStorage.Shared.Crafting)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
@@ -329,6 +331,10 @@ local function verb(entry: InventoryConfig.Entry): string?
 	elseif entry.kind == "Armour" or entry.kind == "Gear" then
 		return "Put on"
 	end
+	local recipe = Crafting.startingFrom(entry.id)
+	if recipe then
+		return Crafting.RECIPES[recipe].verb
+	end
 	return if entry.kind == "Potion" then "Drink" elseif entry.kind == "Food" then "Eat" else nil
 end
 
@@ -362,7 +368,7 @@ local function hint(entry: InventoryConfig.Entry): string
 	elseif isGamepad() then
 		return "Press A for options"
 	end
-	local does = verb(entry)
+	local does = if Crafting.startingFrom(entry.id) then nil else verb(entry)
 	return "Click for options" .. if does then `, twice to {string.lower(does)}` else ""
 end
 
@@ -404,6 +410,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	if item then
 		table.insert(lines, item.desc)
 		table.insert(lines, effectText(entry.id))
+		table.move(Crafting.lines(entry.id), 1, #Crafting.ORDER, #lines + 1, lines)
 		if item.sell > 0 then
 			table.insert(lines, `Sells for {item.sell} gold`)
 		end
@@ -445,16 +452,35 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	paintStats()
 end
 
+local askedUntil = 0 -- a Crafting.Make is unanswered until then; an impatient second tap must not pay twice
+
+local function craft(recipe: string)
+	if os.clock() < askedUntil then
+		return
+	end
+	local short = Crafting.missing(recipe, function(item)
+		return Hotbar.counts()[item] or 0
+	end)
+	if #short > 0 then
+		view.cardHint.Text, view.cardHint.Visible = `Needs {Crafting.costText(short)} more`, true
+	else
+		askedUntil = os.clock() + 2 -- seconds; Net drops a refused call without an answer
+		Net.fireServer("Crafting.Make", recipe)
+	end
+end
+
 local function act(entry: InventoryConfig.Entry)
 	local hum = humanoid()
 	local tool = toolOf[entry.id]
-	local slot = LimbSlots.slotOf(entry.id)
+	local slot, recipe = LimbSlots.slotOf(entry.id), Crafting.startingFrom(entry.id)
 	if slot then
 		if LimbSlots.worn(slot) then
 			LimbSlots.wear("", slot)
 		end
 	elseif entry.kind == "Armour" or entry.kind == "Gear" then
 		LimbSlots.wear(entry.id)
+	elseif recipe then
+		craft(recipe)
 	elseif tool and hum then
 		if tool.Parent == player.Character then
 			hum:UnequipTools()
@@ -753,7 +779,9 @@ function wireCell(i: number)
 		local double = now - lastClick <= DOUBLE and lastId == entry.id
 		lastClick, lastId = if double then 0 else now, entry.id
 		if double then
-			act(entry)
+			if not Crafting.startingFrom(entry.id) then -- nothing is spent by a double-click
+				act(entry)
+			end
 			return
 		end
 		local again = pinned and shown ~= nil and shown.id == entry.id
@@ -833,6 +861,26 @@ local function onGear(result: any)
 	view.cardHint.Visible = true
 end
 
+-- The server's answer to a Crafting.Make. A made item shows in the grid, which the inventory's own sync repaints.
+local function onMade(recipe: any, result: any)
+	askedUntil = 0
+	if result == "made" then
+		if recipe == "Campfire" then
+			Sounds.play("LanternLight")
+			setOpen(false) -- the Bag's camera stands where the fire is
+		else
+			Sounds.play("PaperRustle")
+		end
+	elseif isOpen then
+		view.cardHint.Text = if result == "hub"
+			then "No campfires in the hub"
+			elseif result == "ground" then "Needs flat, dry ground in front of you"
+			elseif result == "full" then "Your bag cannot hold more"
+			else "Not enough materials"
+		view.cardHint.Visible = true
+	end
+end
+
 local function wire()
 	for i, button in view.tabs do
 		button.Activated:Connect(function()
@@ -863,10 +911,10 @@ local function wire()
 			return
 		end
 		if shown and HerbData.speciesOf(shown.id) then
-			if player:GetAttribute("IsLightOn") == true then
+			if player:GetAttribute("IsLightOn") == true or player:GetAttribute("ByFire") == true then
 				Net.fireServer("Herbs.Examine", shown.id)
 			else
-				view.cardHint.Text = "Light your lantern to examine it"
+				view.cardHint.Text = "Light your lantern or sit by a campfire to examine it"
 				view.cardHint.Visible = true
 			end
 			return
@@ -915,6 +963,7 @@ local function wire()
 	end
 	Net.onClient("LimbGear.Result", onGear)
 	Net.onClient("BodyGear.Result", onGear)
+	Net.onClient("Crafting.Made", onMade)
 	InventoryCameraController.interrupted:Connect(function()
 		setOpen(false, true)
 	end)

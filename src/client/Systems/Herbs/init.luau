@@ -1,5 +1,5 @@
 --!strict
--- Herbs on this screen (docs/MVP-SPEC.md "Gathering"): the clues a lit lantern shows on a plant (veins, spores that
+-- Herbs on this screen (docs/MVP-SPEC.md "Gathering"): the clues a lit lantern or a campfire shows on a plant (veins, spores that
 -- rise or sink, a faint sound), the toast for a species just learnt, and the edge and countdown while poisoned.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Crafting = require(ReplicatedStorage.Shared.Crafting)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -90,6 +91,11 @@ local function scan()
 		local root = rootOf(other)
 		if root and other:GetAttribute("IsLightOn") == true then
 			table.insert(lamps, root.Position)
+		end
+	end
+	for _, fire in CollectionService:GetTagged(Crafting.FIRE_TAG) do
+		if fire:IsA("Model") and fire:IsDescendantOf(workspace) then
+			table.insert(lamps, fire:GetPivot().Position)
 		end
 	end
 	local mine = rootOf(player)

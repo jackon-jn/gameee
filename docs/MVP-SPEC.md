@@ -50,6 +50,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
+| `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
 | `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
@@ -1115,25 +1116,25 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. There are no dice.
 - **One hit on a whole limb never breaks it**, whatever its damage: a limb that becomes Sprained is left with exactly `SPRAIN_HEALTH` 20. Any single full boss blow or hard landing on a bare Sprained limb then breaks it. Weaker hits add up instead: a wolf's bite, a knight's blade, a blow that gear took a share of, or most blows of a boss with a broken arm (`PartBreaks` scales them). A Splinted limb is not whole: a stomp breaks it again.
-- A sprain does not heal by itself: a bandage, a teammate or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
+- A sprain does not heal by itself: a bandage, a teammate, a campfire (see [Crafting and campfire](#crafting-and-campfire-159-contract-2026-12-24)) or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
 - Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
 | one leg | walk speed x0.7, jump x0.6, no sprint, no double jump |
 | both legs | walk speed x0.5, same limits |
-| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 (direct hits; burns and burning ground keep full damage) |
+| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon, pickaxe and axe damage x0.7 (direct hits; burns and burning ground keep full damage) |
 | left arm | potion and food cooldown x2, no glide |
 
 - **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
-- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s.
+- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s, or 20 s by a campfire.
 - Bandage: the same 2 s and the same rules on a **Sprained** limb; it is Normal with full health at once.
 - Everybody gets `STARTER_SPLINTS` 2 per session, spent before the ones in the bag. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
 
 ### First aid
 
 - Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
-- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold. Both can also be made from gathered herbs and wood (see [Crafting and campfire](#crafting-and-campfire-159-contract-2026-12-24)).
 
 ### Helping
 
@@ -1168,6 +1169,61 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 - A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it is treated breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
 - Safe: the hub, water, surfing, riding the stag, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
 - Server `Limbs/Falls` watches the replicated position and speed; there is no remote. There is no landing roll in the game yet, so none is exempt.
+
+## Crafting and campfire (#159, contract 2026-12-24)
+
+Turns gathered herbs and wood into first aid and a small fire, anywhere outside the hub. Costs and rules: `src/shared/Crafting.luau`; what a fire does to a limb: `src/shared/Limbs.luau`. There is no crafting screen: each recipe is the first button on the Bag card of the item it starts from; a double-click never crafts. The costs are starting values, to be tuned by playtest.
+
+### Recipes
+
+| Recipe | Cost | Button on the card of |
+|---|---|---|
+| `Bandage` | 2 Wild Herb | Wild Herb |
+| `Splint` | 2 Timber, 1 Bandage | Bandage |
+| `Campfire` | 5 Timber | Timber |
+
+- Only the named Wild Herb counts (an unidentified one may be its poison twin), and only plain Timber.
+- A card lists every recipe its item is part of, with the cost. A recipe takes everything or nothing.
+
+### Campfire
+
+- Stands about 5 studs in front of whoever builds it, on flat (`normal.Y` 0.8 or more), dry, anchored ground, at most 4 studs below their feet and lower than their chest, with nothing at chest height in between. Not in the hub, which heals already.
+- Burns 180 s. One per player: a new one replaces the old one, and it goes when its owner leaves. Everybody can use it.
+- Nothing about it collides, touches or answers a raycast, so it can never block a door, a path or a swing. Its one light has no shadow.
+- Within `FIRE_RANGE` 12 studs of any campfire a player built (player attribute `ByFire`; the map's own fires are decoration):
+  - a **Sprained** limb heals at once, if it was not hit in the last `RECOVER_DELAY` 10 s, so a fire beside a boss does not undo every sprain of the fight;
+  - a **Splinted** limb heals in `FIRE_SPLINT_TIME` 20 s instead of 60; time already served counts;
+  - a **Broken** limb without a splint does not heal;
+  - "Examine" works as with a lit lantern. The clues of a wild herb show within 16 studs of a fire too.
+
+### Broken right arm and tools
+
+A broken right arm takes the same x0.7 off a pickaxe's or an axe's blow (`Limbs.weaponMultiplier`, rounded) as off a weapon's. Swing speed, sweet spots and yield do not change.
+
+### Remotes
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `Crafting.Make` | to server | `string` recipe id | a known id, 2 per second; alive, every material in the bag, then room for the item or ground for the fire; then takes and gives without yielding |
+| `Crafting.Made` | to client | `string` recipe id, `string` result | "made", "materials", "full" (the stack), "hub" or "ground" |
+
+### Abuse
+
+- The client names a recipe only. Costs, counts, place and time are the server's; a refused recipe takes nothing.
+- One fire per player and nothing solid: fires cannot be spammed to block, trap or lag others.
+- `ByFire` is written by the server from its own positions; a client that sets it for itself changes nothing on the server.
+
+### Proving checks
+
+1. Each recipe takes exactly its cost and gives one; one material short takes nothing and says what is missing; a full stack takes nothing.
+2. Dead, unknown id, wrong type: nothing happens.
+3. A fire is refused in the hub, on water, on a slope, over a drop and through a wall, and takes no Timber.
+4. One fire per player; gone after 180 s and when the owner leaves.
+5. By the fire: a sprain heals only after 10 s without a limb hit; a splint takes about 20 s; an unsplinted break stays; a second player at the same fire heals too.
+6. By the fire with the lantern off: Examine works and a wild herb shows its clue.
+7. A broken right arm: a tier 1 blow does 14 instead of 20.
+8. The Bag card fits and works at phone size.
+9. No errors in the server and client consoles.
 
 ## Part breaks
 
@@ -1268,7 +1324,7 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 | `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself: the nearest standing one of that tool within 14 studs of its surface that is not behind the player |
 | `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
 | `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
-| `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) |
+| `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) or beside a campfire (`ByFire`) |
 | `Herbs.Known` | toClient | species id, how ("lantern" or "taste") | |
 | `Forge.Tooled` | toAll | anvil, `{ name, userId, tool, tier }` | |
 
@@ -1292,9 +1348,9 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 ### Rules: herbs
 
 - A plant is rolled each time it grows, at a new place in its patch, so its spot tells nothing.
-- **Reading a plant.** Leaves, petals, root and stem always show. The veins, the spores and a faint sound show within 16 studs of a player with a lit lantern.
+- **Reading a plant.** Leaves, petals, root and stem always show. The veins, the spores and a faint sound show within 16 studs of a player with a lit lantern or of a campfire.
 - **Unidentified.** Until a player knows the species, it goes into the Bag as "Unidentified Herb" (one item id per species, `Raw<id>`, whose text gives the clue seen on the plant). It sells for 1.
-- **Identify** in the Bag: "Examine" with the lantern lit is safe; "Eat" always works, and heals a little or poisons. Both name the species, turn every one of them in the Bag into the real item and add its tip to Collections. From then on it is picked by name. Named herbs are ingredients and cannot be eaten.
+- **Identify** in the Bag: "Examine" with the lantern lit or beside a campfire is safe; "Eat" always works, and heals a little or poisons. Both name the species, turn every one of them in the Bag into the real item and add its tip to Collections. From then on it is picked by name. Named herbs are ingredients and cannot be eaten.
 - Unidentified herbs never fill a quick slot by themselves.
 - Poison herbs carry `poison = true` in `HerbData` for later weapon coatings.
 
@@ -1326,7 +1382,7 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 
 - No remote names a node, damage, amount, tier or position. A script that swings without pause does so at the speed of a held button, and the hourly cap holds for it too.
 - A modified client can read a plant's species. It gains nothing but not being poisoned.
-- The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern, and a tool forge whose materials are gone at the end.
+- The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern or a campfire, and a tool forge whose materials are gone at the end.
 
 ## Mount (#138)
 

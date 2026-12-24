@@ -30,6 +30,8 @@ Contract.REMOTES = {
 	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
+	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
+	{ name = "Crafting.Make", direction = "toServer", payload = { "string" } }, -- Shared.Crafting recipe id
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
 	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3", "string?" } }, -- where (server uses x and z), cast rating
