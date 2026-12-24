@@ -14,6 +14,7 @@ local Realms = require(ReplicatedStorage.Shared.Realms)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Weather = require(script.Parent.Ambience.Weather)
 
 local TAG = "AmbientLoop"
 -- Loop name (a key of Sounds.IDS) -> the distance in studs where it falls silent (a part's `Range` overrides). Volumes
@@ -25,8 +26,9 @@ local LOOPS: { [string]: { range: number, dayOnly: boolean? } } = {
 	BirdsLoop = { range = 90, dayOnly = true },
 }
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
-local TICK_SECONDS = 0.25
+local TICK_SECONDS = 0.1 -- quick enough that stepping under a roof has no audible steps
 local BED_BLEND = 6
+local RAIN_BED = "rbxassetid://9112853286" -- ProSoundEffects "Rain Heavy 2 (SFX)", 48.8 s
 -- Bed name -> its asset (measured in Studio like Sounds.IDS) and how much of it is heard at a point, 0 to 1.
 local REALM_BEDS: { [string]: { asset: string, shareAt: (Vector3) -> number } } = {
 	-- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
@@ -91,7 +93,8 @@ local function globalBed(name: string): AudioPlayer?
 	if not globalBedTried[name] then
 		globalBedTried[name] = true
 		local realmBed = REALM_BEDS[name]
-		globalBeds[name] = makeBed(name, if realmBed then realmBed.asset else Sounds.IDS[name])
+		globalBeds[name] =
+			makeBed(name, if name == "RainLoop" then RAIN_BED elseif realmBed then realmBed.asset else Sounds.IDS[name])
 	end
 	return globalBeds[name]
 end
@@ -205,12 +208,19 @@ function Soundscape.start()
 				bed.Volume = AudioMix.CUES[name].volume * w * bedGain
 			end
 		end
+		local rainHeard, windHeard, windPitch = Weather.sound() -- already 0 under water, under ground and over the clouds
+		local rain = if rainHeard > 0.001 then globalBed("RainLoop") else globalBeds.RainLoop
+		if rain then
+			rain.Volume = AudioMix.CUES.RainLoop.volume * bedGain * rainHeard
+		end
 		local wind = globalBed("WindLoop")
 		if wind then
+			wind.PlaybackSpeed = windPitch
 			local town = zone ~= nil and AudioMix.WIND.townZones[zone.id] == true
 			wind.Volume = AudioMix.CUES.WindLoop.volume
 				* bedGain
 				* outdoors
+				* windHeard
 				* (if town then AudioMix.WIND.townScale else 1)
 		end
 		local night = globalBed("NightLoop")

@@ -80,6 +80,18 @@ function WeatherConfig.sway(strength: number): (number, number)
 	return math.min(2.2, 1 + extra * 0.6), math.min(1.8, 1 + extra * 0.3)
 end
 
+-- Loudness 0..1 of the rain bed: a storm is louder than rain, snow is silent, a roof muffles it. It comes back quickly
+-- to a player who steps out.
+function WeatherConfig.rainSound(rain: number, storm: number, snow: number, shelter: number): number
+	return math.clamp(0.45 * rain + storm, 0, 1) * (1 - snow) * (1 - 0.6 * shelter)
+end
+
+-- How much louder and higher the wind bed plays: volume multiplier, PlaybackSpeed. A blizzard howls most.
+function WeatherConfig.windSound(rain: number, storm: number, snow: number, shelter: number): (number, number)
+	local force = math.clamp(0.25 * rain + 0.8 * storm + 0.2 * storm * snow, 0, 1)
+	return (1 + 1.5 * force) * (1 - 0.5 * shelter * force), 1 + 0.18 * force
+end
+
 -- The share of full particle rates this device runs, for the weather and the realms' own particles alike.
 function WeatherConfig.particleScale(tierScale: number, touch: boolean): number
 	return if touch then math.min(tierScale, WeatherConfig.TOUCH_SCALE) else tierScale

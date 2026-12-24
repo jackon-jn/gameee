@@ -33,6 +33,7 @@ local offset = Vector3.zero -- eased move of the box, forward under a roof
 local offsetGoal = Vector3.zero
 local shelter, covered = 0, false -- shelter eases to 1 when neither here nor ahead is open sky
 local sheltered = false
+local heard = { rain = 0, wind = 1, pitch = 1 } -- for Soundscape
 local roofWait = 0
 local splashDebt, splashIndex = 0, 0
 local lastPosition: Vector3? = nil
@@ -203,6 +204,8 @@ end
 -- snow; particleScale: WeatherConfig.particleScale.
 function Weather.step(dt: number, camera: Camera, rain: number, storm: number, snow: number, particleScale: number)
 	local wet = rain + storm
+	heard.rain = WeatherConfig.rainSound(rain, storm, snow, shelter)
+	heard.wind, heard.pitch = WeatherConfig.windSound(rain, storm, snow, shelter)
 	if wet <= 0.01 then
 		setRate(drops, 0)
 		setRate(flakes, 0)
@@ -235,6 +238,11 @@ function Weather.step(dt: number, camera: Camera, rain: number, storm: number, s
 		splashDebt -= 1
 		splash(camera)
 	end
+end
+
+-- What the weather sounds like at this camera: rain bed 0..1, wind bed multiplier and PlaybackSpeed.
+function Weather.sound(): (number, number, number)
+	return heard.rain, heard.wind, heard.pitch
 end
 
 return Weather
