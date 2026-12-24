@@ -8,6 +8,10 @@ export type Range = { low: number, high: number, default: number }
 
 PlayerSettings.RANGES = {
 	MinimapSize = { low = 140, high = 400, default = 250 }, -- px on desktop; touch draws it at TOUCH_SCALE
+	MasterVolume = { low = 0, high = 100, default = 100 }, -- percent of the AudioMix bus
+	SfxVolume = { low = 0, high = 100, default = 100 },
+	UiVolume = { low = 0, high = 100, default = 100 },
+	AmbienceVolume = { low = 0, high = 100, default = 100 },
 } :: { [string]: Range }
 
 PlayerSettings.TOUCH_SCALE = 0.7

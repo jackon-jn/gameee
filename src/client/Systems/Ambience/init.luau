@@ -49,6 +49,8 @@ end
 
 local BLEND_SECONDS = 6
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
+-- the tome menu's character stage: always the same clear moonlit night, whatever the world's hour and weather
+local STAGE = { clock = 18.8, ambient = Color3.fromRGB(46, 54, 74), density = 0.42, haze = 2 }
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
 local DUSK, DAWN = 18.5, 6
@@ -438,6 +440,10 @@ function Ambience.start()
 				clockTime = (clockTime + ((hold - clockTime + 12) % 24 - 12) * w) % 24
 			end
 		end
+		local onStage = localPlayer:GetAttribute("InStage") == true
+		if onStage then
+			clockTime = STAGE.clock
+		end
 		local night = clockTime >= DUSK or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
@@ -461,7 +467,7 @@ function Ambience.start()
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)
 			local overlay = Palettes.OVERLAYS[id]
-			if overlay and weights[id] > 0.001 then
+			if overlay and weights[id] > 0.001 and not onStage then
 				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay), weights[id])
 			end
 		end
@@ -604,6 +610,13 @@ function Ambience.start()
 			colorGrade.TintColor = Color3.new(1, 1, 1)
 			colorGrade.Saturation = -0.1
 			colorGrade.Contrast = 0
+		end
+		if onStage then -- open air: the sky and the moon stay, the stage's own lamps light the character
+			Lighting.Ambient = STAGE.ambient
+			Lighting.OutdoorAmbient = STAGE.ambient
+			Lighting.Brightness = look.brightness
+			atmosphere.Density = STAGE.density
+			atmosphere.Haze = STAGE.haze
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local reach = if indoors then 0 else open
