@@ -61,8 +61,12 @@ local function touchBegan(input: InputObject, processed: boolean)
 	finger, fingerTool, start = input, tool, input.Position
 	local atOnce = presses[tool].atOnce
 	task.delay(if atOnce and atOnce() then 0 else STILL, function()
-		if finger == input then
-			pressDown(input)
+		if finger ~= input then
+			return
+		end
+		pressDown(input)
+		if not held then
+			finger, fingerTool = nil, nil -- it moved off: letting go near the start is no tap either
 		end
 	end)
 end
