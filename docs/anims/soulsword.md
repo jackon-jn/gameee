@@ -46,8 +46,9 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
 - Put away, 0.62 s (`away`): the sword turns flat and lies diagonal on the back, and it stays visible there. The aura and the souls go out, and the blade stays dim (`Combat/Back`, character attribute `BackWeapon` set by the server).
 
 ## Worn while it is held
-- Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, with the smoke, glints and sparks of the blade. No tendrils on the player (user, 2026-12-25).
-- Shroud: soul smoke round the body. Crown, shroud and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
+- Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, 25 % smaller than the first version, with the smoke, glints and sparks of the blade, rising wisps and rings that circle it. No tendrils on the player (user, 2026-12-25).
+- Aura: weak flames of teal light round the body, from a ring of points on the torso, with a dark layer behind them so that they read on bright grass. It flares up on the draw.
+- Shroud: soul smoke round the body. Crown, aura, shroud and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
 
 ## Sound
 Anime sword, not a real one (user, 2026-12-25: realistic recordings were "terrible"; 2026-12-23: bright ones sounded like a fairy). Deep, short swings with a burst of energy, no steel. Public sounds on Roblox, played by id. Ids, pitch and cut points: the `soul_*` roles in `FireballFx/Kit.luau`.
@@ -58,13 +59,15 @@ Anime sword, not a real one (user, 2026-12-25: realistic recordings were "terrib
 - Measured in the game: peak 0.71 of full scale, combo -18 to -24 dB, drain -15 to -21 dB, rip and slam -14 to -16 dB. Measure again after any change: layers that are fine alone clipped together.
 
 ## Holding and block
-- Standing and running: low at the right side, trailing the body in a run.
+- Standing: low at the right side. Running: low at the right side, blade pointing ahead (user, 2026-12-25).
+- The sword has two edges, so the solver never rolls it half a turn to bring one of them round: that spun the arm (`scripts/style_solve.luau`).
 - Block: a real guard motion, Quaternius `Sword_Block`, held at 0.34 s with a slow breath (`GUARD_HOLD` and `GUARD_BREATH` in `Systems/Combat`). Rules: [block.md](block.md).
 
 ## Rules it keeps
 - The sword is never inside the body (`WeaponGuard`), and it never turns more than 120 degrees while an attack fades out (`WeaponAnims.spec`).
 - No dark screen, no pictures or patterns, light only round the sword and the souls.
-- The blade does not cover the view in first person, and there too it stays above the floor (`FirstPerson`).
+- In first person the sword is where the body holds it, with no placement of its own (user, 2026-12-25). Standing still, it is mostly below the view.
+- Put away, it sweeps to the back at a limited turn rate, also on the run.
 
 ## Open
 - Swap the design and the unlicensed sounds before a public release.

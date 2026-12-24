@@ -136,3 +136,12 @@ Sounds that other users uploaded to Roblox and made public, used by asset id, no
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
+
+## Soul sword: crown and player aura (effects)
+Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
+
+| Part | Source |
+|---|---|
+| Wisps of the crown, idea and textures | `Aura_FlameCrown` in "vfx place", FWJ Studios Discord |
+| Rings round the crown, idea only | Illusionary Crown VFX by virtuall, https://www.youtube.com/watch?v=xpqNEdZu5b8 |
+| Flame aura of the player, idea and textures | `SSJ` and `SSJCharge` in "A Ton Of VFX", FWJ Studios Discord |
