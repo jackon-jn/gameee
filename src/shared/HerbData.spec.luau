@@ -38,13 +38,14 @@ return function()
 		grown[patch.herb] = true
 		local from = Vector3.new(patch.at.X, patch.from, patch.at.Y)
 		local room = CaveLayout.roomAt(from)
+		if room or patch.from > 0 then
+			local region = Frontier.regionAt(patch.at.X, patch.at.Y)
+			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `patch {i} is in a locked region`)
+		end
 		if room then
 			assert((from - room.at).Magnitude < 20, `patch {i} is off the middle of its room`)
 			assert(patch.radius < room.radius, `patch {i} reaches into the rock`)
-		elseif patch.from > 0 then
-			local region = Frontier.regionAt(patch.at.X, patch.at.Y)
-			assert(Frontier.isOpen(region, Frontier.CURRENT_WEEK), `patch {i} is in a locked region`)
-		else
+		elseif patch.from < 0 then
 			local inside = false
 			local pockets: { [string]: { c: Vector2, size: Vector2, floorY: number, ceilY: number } } =
 				WorldLayout.UNDER :: any

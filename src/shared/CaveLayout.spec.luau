@@ -25,6 +25,10 @@ return function()
 		assert(zone.name == cave.name and zone.layer == "Underground", `{cave.id}'s zone`)
 		local mouth = CaveLayout.mouth(cave)
 		assert(CaveLayout.gloomAt(mouth) == 0, `daylight at the mouth of {cave.id}`)
+		assert(CaveLayout.reach(mouth + Vector3.yAxis) < 100, `{cave.id} without its rock finds no ground below`)
+		-- the world map writes a landmark down with the zone of the same name
+		local landmark = (WorldLayout.POI :: any)[cave.id:sub(1, 1):lower() .. cave.id:sub(2)]
+		assert(landmark == Vector2.new(mouth.X, mouth.Z), `{cave.id}'s landmark`)
 
 		local function near(at: Vector3)
 			assert((at - cave.rooms[2].at).Magnitude + 60 < 400, `{cave.id} is wider than caveAt looks`)

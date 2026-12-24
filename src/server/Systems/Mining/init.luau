@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPack = game:GetService("StarterPack")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
@@ -17,7 +18,6 @@ local WorldClock = require(script.Parent.WorldClock)
 local Rocks = require(script.Rocks)
 local Tools = require(script.Tools)
 
-local RAY = 1000 -- studs down from a spot's `from`
 local BODY_ROOM = 2 -- studs a player's middle must be from a node that comes back
 local RETRY = 3 -- seconds until the next try when somebody stands in its place
 local TRUNK_HEIGHT = 8 -- studs above a tree's foot that a swing can reach
@@ -318,7 +318,8 @@ local function build()
 	end
 	params.FilterDescendantsInstances = characters
 	for i, spot in MiningConfig.SPOTS do
-		local hit = workspace:Raycast(Vector3.new(spot.at.X, spot.from, spot.at.Y), Vector3.new(0, -RAY, 0), params)
+		local from = Vector3.new(spot.at.X, spot.from, spot.at.Y)
+		local hit = workspace:Raycast(from, Vector3.new(0, -CaveLayout.reach(from), 0), params)
 		if not hit then
 			warn(`[Mining] no ground under spot {i} ({spot.kind})`)
 			continue
