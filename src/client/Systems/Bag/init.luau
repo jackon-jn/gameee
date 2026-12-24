@@ -358,7 +358,7 @@ local function hint(entry: InventoryConfig.Entry): string
 			then ""
 			elseif isTouch() then "Tap a slot, or hold and drag"
 			else "1-6 or drag: keep it in that slot"
-		if not swallows(entry) then
+		if not swallows(entry) or isGamepad() then
 			return keep
 		end
 		local hold = `Hold the button to {string.lower(verb(entry) :: string)}`
@@ -480,13 +480,14 @@ local function act(entry: InventoryConfig.Entry)
 	end
 end
 
--- The gold fill of the hold; it only counts while the button stays pressed, with a mouse, a finger or A.
+-- The gold fill of the hold; it only counts while a mouse or a finger keeps the button pressed. A gamepad needs no hold:
+-- there the card's button is already a second press.
 local function wireHold()
 	local use = view.cardUse
 	use:GetPropertyChangedSignal("GuiState"):Connect(function()
 		stopHold()
 		local entry = shown
-		if use.GuiState ~= Enum.GuiState.Press or not entry or not swallows(entry) then
+		if use.GuiState ~= Enum.GuiState.Press or not entry or not swallows(entry) or isGamepad() then
 			return
 		end
 		local tween = TweenService:Create(view.cardUseFill, HOLD, { Size = UDim2.fromScale(1, 1) })
@@ -887,7 +888,7 @@ local function wire()
 		end
 	end)
 	view.cardUse.Activated:Connect(function()
-		if shown and not swallows(shown) then
+		if shown and (isGamepad() or not swallows(shown)) then
 			act(shown)
 		end
 	end)

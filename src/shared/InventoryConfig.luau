@@ -11,12 +11,12 @@ export type Change = { delta: string, after: string, gain: boolean }
 export type Tab = { id: string, kinds: { [string]: boolean }?, weight: number }
 export type Slot = { id: string, label: string, side: number, row: number, shortRow: number?, open: boolean }
 
--- `weight`: share of the tab row, by label length.
+-- `weight`: share of the tab row, by label length; the narrowest is still a thumb (44 px) wide on a small phone.
 InventoryConfig.TABS = {
-	{ id = "All", kinds = nil, weight = 0.14 },
-	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Gear = true, Blade = true }, weight = 0.28 },
-	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.32 },
-	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.26 },
+	{ id = "All", kinds = nil, weight = 0.17 },
+	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Gear = true, Blade = true }, weight = 0.27 },
+	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.31 },
+	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.25 },
 } :: { Tab }
 
 InventoryConfig.SORTS = { "Type", "Rarity", "Quantity", "Value" }
