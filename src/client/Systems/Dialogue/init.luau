@@ -187,7 +187,7 @@ function Dialogue.start()
 	tab.Position = UDim2.fromOffset(18, 0)
 	tab.Size = UDim2.fromOffset(0, 32)
 	tab.AutomaticSize = Enum.AutomaticSize.X
-	tab.BackgroundColor3 = Theme.WOOD
+	tab.BackgroundColor3 = Theme.GLASS_LIFT
 	tab.BorderSizePixel = 0
 	tab.ZIndex = 2
 	tab.Parent = box
@@ -202,13 +202,13 @@ function Dialogue.start()
 	tabList.Padding = UDim.new(0, 8)
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
 	tabList.Parent = tab
-	nameLabel = Theme.label(tab, "", { size = 18, title = true, color = Theme.PAPER })
+	nameLabel = Theme.label(tab, "", { size = 18, title = true, color = Theme.PARCHMENT })
 	nameLabel.AutomaticSize = Enum.AutomaticSize.X
 	nameLabel.Size = UDim2.fromOffset(0, 24)
 	nameLabel.TextWrapped = false
 	nameLabel.LayoutOrder = 1
 	nameLabel.ZIndex = 2
-	titleLabel = Theme.label(tab, "", { size = 13, color = Theme.PAPER_SHADE })
+	titleLabel = Theme.label(tab, "", { size = 13, color = Theme.MUTED })
 	titleLabel.AutomaticSize = Enum.AutomaticSize.X
 	titleLabel.Size = UDim2.fromOffset(0, 20)
 	titleLabel.TextWrapped = false

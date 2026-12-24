@@ -220,7 +220,7 @@ end
 function Build.say(ok: boolean, text: string)
 	if status then
 		status.Text = text
-		status.TextColor3 = if ok then Theme.ink(Theme.GOLD) else Theme.WAX
+		status.TextColor3 = if ok then Theme.GOLD else Theme.LOSS
 	end
 end
 

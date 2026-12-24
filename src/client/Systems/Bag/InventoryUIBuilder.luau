@@ -1,6 +1,6 @@
 --!strict
 -- Builds the Bag's screen once and lays it out for any size: the equipment slots around the character, a leather
--- panel (tabs, a scrolling 6-column grid of paper cells) on the right, a paper stats sheet beside it (under the
+-- panel (tabs, a scrolling 6-column grid of cells) on the right, a stats sheet beside it (under the
 -- character on a short screen), the item card under the sheet (left of the panel on a short screen) and dark edges. Bag/init.luau fills it; numbers are in InventoryConfig.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -40,7 +40,7 @@ export type View = {
 	panel: Frame,
 	gold: TextLabel,
 	sort: TextButton,
-	close: TextButton,
+	close: ImageButton,
 	tabs: { TextButton },
 	shade: ScreenGui, -- holds parts.shades
 	grid: ScrollingFrame,
@@ -85,12 +85,11 @@ local function makeCell(parent: Instance, index: number): Cell
 	button.Text = ""
 	button.AutoButtonColor = false
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.BackgroundColor3 = Theme.PAPER_SHADE
+	button.BackgroundColor3 = Theme.GLASS_LIFT
 	button.BorderSizePixel = 0
-	button:SetAttribute("Paper", true)
 	button.Parent = parent
 	Theme.corner(button)
-	local image = icon(button, "Blade", Theme.WOOD_DARK)
+	local image = icon(button, "Blade", Theme.TAN_LIGHT)
 	image.Size = UDim2.fromScale(0.66, 0.66)
 	local count = Theme.label(button, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 1)
@@ -107,7 +106,6 @@ local function makeCell(parent: Instance, index: number): Cell
 	badge.Name = "New"
 	badge.BackgroundColor3 = Theme.WAX
 	badge.BackgroundTransparency = 0
-	badge.TextColor3 = Theme.PARCHMENT -- on the wax, not on the cell's paper
 	badge.Position = UDim2.fromOffset(-1, -1)
 	badge.Size = UDim2.fromOffset(28, 14)
 	badge.Visible = false
@@ -123,7 +121,7 @@ local function makeCell(parent: Instance, index: number): Cell
 		count = count,
 		badge = badge,
 		glow = glow,
-		stroke = Theme.stroke(button, Theme.WOOD_DARK, 2, 0),
+		stroke = Theme.stroke(button, Theme.TAN, 2, 0),
 		scale = scale,
 	}
 end
@@ -136,7 +134,7 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	frame.Active = true
 	frame.Selectable = slot.open and slot.id ~= "MainHand" -- for that one the grid does the same job on a gamepad
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.BackgroundColor3 = Theme.LEATHER
+	frame.BackgroundColor3 = Theme.GLASS
 	frame.BorderSizePixel = 0
 	frame.Parent = parent
 	Theme.corner(frame)
@@ -253,27 +251,13 @@ function InventoryUIBuilder.build(): View
 		table.insert(slotScales, scale)
 	end
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
+	local panel = Theme.panel(gui, "Panel")
 	panel.Active = true
-	panel.BackgroundColor3 = Theme.LEATHER
-	panel.BackgroundTransparency = 0.06
-	panel.BorderSizePixel = 0
 	panel.SelectionGroup = true
 	panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
 	panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
 	panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
-	panel.Parent = gui
-	Theme.corner(panel, 6)
-	Theme.stroke(panel, Theme.WOOD_DARK, 3, 0)
-	local seam = Instance.new("Frame") -- a thin inner line, like a stitched edge
-	seam.Name = "Seam"
-	seam.BackgroundTransparency = 1
-	seam.Position = UDim2.fromOffset(5, 5)
-	seam.Size = UDim2.new(1, -10, 1, -10)
-	seam.Parent = panel
-	Theme.corner(seam)
-	Theme.stroke(seam, Theme.GOLD, 1, 0.7)
+	Theme.ornaments(panel)
 
 	local title = Theme.label(panel, "Bag", { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
 	title.Name = "Title"
@@ -285,8 +269,8 @@ function InventoryUIBuilder.build(): View
 	gold.TextWrapped = false
 	local sort = Theme.button(panel, "", 14)
 	sort.Name = "Sort"
-	local close = Theme.button(panel, "X", 16)
-	close.Name = "Close"
+	local close = Theme.sealButton(panel)
+	close.AnchorPoint = Vector2.zero -- fit places it by its top-left corner, as the rest of the head row
 
 	local tabs: { TextButton } = {}
 	for i, tab in InventoryConfig.TABS do
@@ -321,7 +305,7 @@ function InventoryUIBuilder.build(): View
 		cell.Name = stat
 		cell.BackgroundTransparency = 1
 		cell.Parent = sheet
-		local image = icon(cell, stat, Theme.WOOD)
+		local image = icon(cell, stat, Theme.TAN_LIGHT)
 		image.AnchorPoint = Vector2.zero
 		local name = Theme.label(cell, stat, { size = 13, color = Theme.MUTED })
 		name.Name = "Label"

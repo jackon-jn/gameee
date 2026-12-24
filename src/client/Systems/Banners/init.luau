@@ -134,19 +134,14 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	slot.Size = UDim2.new(1, 0, 0, height)
 	slot.LayoutOrder = toastCount
 	local card = Instance.new("CanvasGroup")
-	card.BackgroundColor3 = Theme.PAPER
-	card.BackgroundTransparency = Theme.PAPER_ALPHA
-	card:SetAttribute("Paper", true)
+	card.BackgroundColor3 = Theme.GLASS
+	card.BackgroundTransparency = Theme.GLASS_ALPHA
 	card.BorderSizePixel = 0
 	card.Size = UDim2.fromScale(1, 1)
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, if big then Theme.GOLD else Theme.WOOD_DARK, 2, 0)
-	local tint = Theme.ink(color or Theme.TEXT)
-	if color and tint == color then
-		tint = color:Lerp(Theme.INK_TEXT, 0.5) -- an event's bright colour, dark enough to read on paper
-	end
+	Theme.stroke(card, Theme.GOLD, if big then 2 else 1, if big then 0 else 0.25)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -154,7 +149,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	local head = Theme.label(card, title, {
 		size = if big then 28 else 20,
 		title = true,
-		color = tint,
+		color = color or Theme.TEXT,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)

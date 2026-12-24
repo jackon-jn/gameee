@@ -127,7 +127,6 @@ local function section(parent: Instance, order: number, text: string, height: nu
 	local frame = Instance.new("Frame")
 	frame.Name = text
 	frame.BackgroundTransparency = 1
-	frame:SetAttribute("Paper", true)
 	frame.LayoutOrder = order
 	frame.Size = UDim2.new(1, 0, 0, 30 + height)
 	frame.Parent = parent
@@ -189,7 +188,7 @@ local function build(): ScreenGui
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
 	body.ScrollBarThickness = 6
-	body.ScrollBarImageColor3 = Theme.WOOD
+	body.ScrollBarImageColor3 = Theme.GOLD
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y

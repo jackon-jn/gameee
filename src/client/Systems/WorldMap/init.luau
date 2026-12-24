@@ -49,7 +49,6 @@ local TAP_TIME, TAP_MOVE = 0.35, 10 -- a press shorter (s) and stiller (px) than
 local SLACK = 70 -- px the map can be pulled past its edge
 local RUSTLE_EVERY, RUSTLE_AFTER = 0.7, 160 -- s between rustles of the dragged paper, and px of drag for each
 local QUILL = "rbxassetid://123876688664286" -- own art (2026-12-22): a feather quill, its nib at the bottom left
-local SEAL = "rbxassetid://137195540844694" -- own art (2026-12-22): a blank blob of red wax
 local MARGIN, MARGIN_SMALL = 40, 28 -- px of paper around the painted map, for its frame
 local FOOT, FOOT_SMALL = 50, 38 -- the margin under it, with the controls printed in it
 local BEAD = 7 -- px of one bead of the line round the map
@@ -301,7 +300,7 @@ local function refreshCard()
 		for _, choice in choices do
 			local on = (pin :: any)[choice.key] == choice.value
 			choice.stroke.Thickness = if on then 3 else 1
-			choice.stroke.Color = if on then Theme.INK_TEXT else Theme.INK_MUTED
+			choice.stroke.Color = if on then Theme.GOLD else Theme.TAN
 		end
 		if not noteBox:IsFocused() then
 			noteBox.Text = pin.n or ""
@@ -985,7 +984,6 @@ local function buildCard(small: boolean)
 	card.Active = true
 	card.ZIndex = 300
 	card.Visible = false
-	Theme.stroke(card, Theme.INK_TEXT, 1.5, 0.2)
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		local any: any = pad
@@ -1014,13 +1012,13 @@ local function buildCard(small: boolean)
 	shut.BackgroundTransparency = 1
 	shut.Text = "X"
 	shut.FontFace = Theme.TITLE_FONT
-	shut.TextColor3 = Theme.ink(Theme.MUTED)
+	shut.TextColor3 = Theme.MUTED
 	shut.TextSize = 18
 	shut.Parent = head
 	shut.Activated:Connect(function()
 		openCard(nil)
 	end)
-	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.ink(Theme.MUTED) })
+	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.MUTED })
 	cardSub.TextStrokeTransparency = 1
 	cardSub.Size = UDim2.new(1, 0, 0, 18)
 	cardSub.TextScaled = true -- a long region name with its distance still fits the line
@@ -1037,7 +1035,7 @@ local function buildCard(small: boolean)
 	chipPad.PaddingRight = UDim.new(0, 9)
 	chipPad.Parent = cardChip
 	row(cardChip, 3)
-	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.ink(Theme.TEXT) })
+	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.TEXT })
 	cardAbout.TextStrokeTransparency = 1
 	cardAbout.Size = UDim2.new(1, 0, 0, 36)
 	row(cardAbout, 4)
@@ -1433,22 +1431,9 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 	end
 
 	local sealSize = if small then 62 else 96
-	closeButton = Instance.new("ImageButton")
-	closeButton.Name = "Close"
-	closeButton.AnchorPoint = Vector2.new(1, 0)
+	closeButton = Theme.sealButton(gui, sealSize)
 	closeButton.Position = UDim2.new(1, -4, 0, 2)
-	closeButton.Size = UDim2.fromOffset(sealSize, sealSize)
-	closeButton.BackgroundTransparency = 1
-	closeButton.Image = SEAL
 	closeButton.ZIndex = 260
-	closeButton.Parent = gui
-	local stamp = Theme.label(
-		closeButton,
-		"X",
-		{ size = sealSize // 3, title = true, color = Color3.fromRGB(88, 14, 12), alignX = Enum.TextXAlignment.Center }
-	)
-	stamp.Size = UDim2.fromScale(1, 1)
-	stamp.TextStrokeTransparency = 1
 	closeButton.Activated:Connect(function()
 		setOpen(false)
 	end)
