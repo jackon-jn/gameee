@@ -33,7 +33,7 @@ HerbData.SPECIES = {
 		id = "Widowleaf",
 		twin = "WildHerb",
 		poison = true,
-		tip = "Notched leaves and a spotted stem. By lantern light its spores sink.",
+		tip = "Poison: notched leaves and a spotted stem. By lantern light its spores sink.",
 	},
 	Moonpetal = {
 		id = "Moonpetal",
@@ -45,7 +45,7 @@ HerbData.SPECIES = {
 		id = "Palebane",
 		twin = "Moonpetal",
 		poison = true,
-		tip = "Four petals that hang down like a bell. By lantern light its spores sink.",
+		tip = "Poison: four petals that hang down like a bell. By lantern light its spores sink.",
 	},
 	Emberroot = {
 		id = "Emberroot",
@@ -57,7 +57,7 @@ HerbData.SPECIES = {
 		id = "Cinderthorn",
 		twin = "Emberroot",
 		poison = true,
-		tip = "A root with small thorns. By lantern light its spores sink.",
+		tip = "Poison: a root with small thorns. By lantern light its spores sink.",
 	},
 	Glowcap = {
 		id = "Glowcap",
@@ -69,7 +69,7 @@ HerbData.SPECIES = {
 		id = "Rotcap",
 		twin = "Glowcap",
 		poison = true,
-		tip = "A cap that sinks in the middle. By lantern light its spores sink.",
+		tip = "Poison: a cap that sinks in the middle. By lantern light its spores sink.",
 	},
 } :: { [string]: Species }
 
