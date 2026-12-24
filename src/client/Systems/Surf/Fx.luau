@@ -21,6 +21,7 @@ local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local FADE = 4 -- per second, for the volume and speed smoothing
 local FOV_EASE = 6
+local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a gallop
 local FOV_FROM = 0.3 -- fraction of full speed where the field of view starts to widen
 local BANK = 0.05 -- radians of camera roll per radian per second of turning (the body leans 0.15)
 local MAX_BANK = math.rad(6)
@@ -164,7 +165,7 @@ end
 function Fx.begin(modeName: string)
 	if conn == nil then
 		mode = MODES[modeName] or MODES.Page
-		startFov = workspace.CurrentCamera.FieldOfView
+		startFov = HOME_FOV
 		build()
 		shownSpeed, shownBank = 0, 0
 		conn = RunService.Heartbeat:Connect(step)

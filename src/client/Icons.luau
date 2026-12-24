@@ -93,10 +93,12 @@ Icons.BAG = {
 	Gold = 31,
 	Splint = 28, -- first aid shares the heart until it has its own cells
 	Bandage = 28,
+	["Fishing Rod"] = 8,
 	Sword = 18, -- the tools, by name
 	Fireball = 32,
 	Blink = 33,
 	Speed = 35,
+	Pickaxe = 3,
 } :: { [string]: number }
 
 -- Points an ImageLabel at one Bag icon.
@@ -109,12 +111,14 @@ end
 
 -- What each usable item and tool is tinted on paper; one without an entry is drawn in dark wood.
 Icons.TINT = {
+	Pickaxe = Color3.fromRGB(74, 84, 96),
 	HealingDraught = Color3.fromRGB(172, 44, 40),
 	SwiftTonic = Color3.fromRGB(34, 110, 134),
 	EmberElixir = Color3.fromRGB(196, 86, 26),
 	StarlightPhial = Color3.fromRGB(94, 72, 156),
 	HerbStew = Color3.fromRGB(76, 112, 48),
 	RoastMeat = Color3.fromRGB(144, 74, 36),
+	["Fishing Rod"] = Color3.fromRGB(58, 98, 128),
 	GrilledFish = Color3.fromRGB(58, 98, 128),
 	HoneyBread = Color3.fromRGB(176, 116, 32),
 	Fireball = Color3.fromRGB(204, 78, 22),

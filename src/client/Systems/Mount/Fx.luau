@@ -1,0 +1,168 @@
+--!strict
+-- What only the rider sees: the view widens from a trot to a full gallop, wind streaks pass near full speed (none with
+-- reduced motion), and the camera looks back while asked to. begin() starts it, setSpeed() feeds it, finish() eases the
+-- view back and tears it all down.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
+
+local FOV_EASE = 6 -- per second
+local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a surf
+local STREAKS = 40 -- a second at a full gallop
+local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
+local WALL_GAP = 0.6 -- studs the turned view stays off a wall
+local HEAD_ROOM = 9 -- studs ahead of the rider that the stag's antlers fill
+local OVER_HEAD = Vector3.new(0, 1.5, 0) -- where the view turns when it would land in the antlers
+
+local viewParams = RaycastParams.new()
+viewParams.RespectCanCollide = true
+viewParams.IgnoreWater = true
+
+local Fx = {}
+
+local conn: RBXScriptConnection? = nil
+local active = false
+local speed = 0
+local ownFov: number? = nil -- the view before it widened; nil while it is not widened
+local wind: Part? = nil
+local streaks: ParticleEmitter? = nil
+local lookingBack = false
+local ownView: CFrame? = nil -- the camera script's own view, while the shown one is turned round
+
+local function buildWind()
+	local part = Instance.new("Part")
+	part.Name = "MountWind"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.new(30, 14, 30)
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Orientation = Enum.ParticleOrientation.VelocityParallel
+	e.Lifetime = NumberRange.new(0.3, 0.5)
+	e.Speed = NumberRange.new(70, 90)
+	e.EmissionDirection = Enum.NormalId.Front
+	e.SpreadAngle = Vector2.new(4, 4)
+	e.Size = NumberSequence.new(1.2)
+	e.Squash = NumberSequence.new(-0.9)
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.6),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.LightEmission = 0.4
+	e.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
+	e.Parent = part
+	part.Parent = workspace.CurrentCamera
+	wind, streaks = part, e
+end
+
+local function teardown()
+	if conn then
+		conn:Disconnect()
+		conn = nil
+	end
+	if wind then
+		wind:Destroy()
+		wind, streaks = nil, nil
+	end
+end
+
+local function step(dt: number)
+	local camera = workspace.CurrentCamera
+	local share = math.clamp((speed - MountConfig.TROT) / (MountConfig.GALLOP - MountConfig.TROT), 0, 1)
+	if camera.CameraType ~= Enum.CameraType.Scriptable then -- the Bag and the scenes own the view of theirs
+		if share > 0 and ownFov == nil then
+			ownFov = HOME_FOV
+		end
+		local own = ownFov
+		if own then
+			local goal = own + MountConfig.FOV_ADD * share
+			camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-FOV_EASE * dt))
+			if share == 0 and math.abs(camera.FieldOfView - own) < 0.05 then
+				camera.FieldOfView = own
+				ownFov = nil
+			end
+		end
+	end
+	if wind and streaks then
+		local fast = speed >= MountConfig.STREAK_FROM * MountConfig.GALLOP and not GuiService.ReducedMotionEnabled
+		streaks.Enabled = fast
+		if fast then
+			streaks.Rate = STREAKS * speed / MountConfig.GALLOP
+			-- ahead of the camera, streaming toward it
+			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0)
+		end
+	end
+	if not active and ownFov == nil then
+		teardown()
+	end
+end
+
+function Fx.begin()
+	active = true
+	speed = 0
+	if conn == nil then
+		buildWind()
+		conn = RunService.Heartbeat:Connect(step)
+	end
+end
+
+function Fx.setSpeed(now: number)
+	speed = now
+end
+
+-- The camera script reads its own last CFrame back each frame, so the turn is undone before it runs and made again
+-- after it. The controls run in between: the move keys keep meaning what they mean looking ahead.
+-- The turned view comes closer when a wall stands between it and the rider.
+function Fx.lookBack(on: boolean)
+	if on == lookingBack then
+		return
+	end
+	lookingBack = on
+	local function undo()
+		if ownView then
+			workspace.CurrentCamera.CFrame = ownView
+			ownView = nil
+		end
+	end
+	if not on then
+		RunService:UnbindFromRenderStep(BACK_UNDO)
+		RunService:UnbindFromRenderStep(BACK_TURN)
+		undo()
+		return
+	end
+	local char = Players.LocalPlayer.Character
+	viewParams.FilterDescendantsInstances = if char then { char } else {}
+	RunService:BindToRenderStep(BACK_UNDO, Enum.RenderPriority.First.Value, undo)
+	RunService:BindToRenderStep(BACK_TURN, Enum.RenderPriority.Camera.Value + 1, function()
+		local camera = workspace.CurrentCamera
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			return
+		end
+		ownView = camera.CFrame
+		local centre = CFrame.new(camera.Focus.Position)
+		local turned = centre * CFrame.Angles(0, math.pi, 0) * centre:Inverse() * camera.CFrame
+		local out = turned.Position - centre.Position
+		local wall = workspace:Raycast(centre.Position, out, viewParams)
+		local room = if wall then wall.Distance - WALL_GAP else out.Magnitude
+		if room < HEAD_ROOM then
+			turned = turned.Rotation + centre.Position + OVER_HEAD
+		elseif wall then
+			turned = turned.Rotation + centre.Position + out.Unit * room
+		end
+		camera.CFrame = turned
+	end)
+end
+
+function Fx.finish()
+	active = false
+	speed = 0
+	Fx.lookBack(false)
+end
+
+return Fx
