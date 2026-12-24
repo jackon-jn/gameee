@@ -188,8 +188,9 @@ local function call(player: Player)
 		return
 	end
 	nextCall[player] = now + MountConfig.CALL_COOLDOWN
-	if stags[player] then
-		dismiss(player)
+	local waiting = stags[player]
+	if waiting and (root.Position - waiting.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
+		dismiss(player) -- one further off comes to the player's side instead
 		return
 	end
 	local look, params = flatLook(root), solidParams()

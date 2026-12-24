@@ -1247,7 +1247,7 @@ The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag, or sends a waiting one away |
+| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag to the player's side, or sends away one that waits within 16 studs |
 | `Mount.Ride` | toServer | boolean | true: the player's own stag is called and within 16 studs, and the checks above. false: always |
 
 ### Rules
