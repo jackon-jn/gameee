@@ -17,6 +17,7 @@ local Shop = {}
 
 local gui: ScreenGui? = nil
 local body: Frame? = nil
+local status: TextLabel? = nil -- what the server last answered
 local owned: { [string]: number } = {}
 local picked: string? = nil
 local shownOwner = 0
@@ -167,8 +168,22 @@ end
 function Shop.close()
 	if gui then
 		gui:Destroy()
-		gui, body = nil, nil
+		gui, body, status = nil, nil, nil
 	end
+end
+
+-- Writes the server's answer on the open window, which covers the toasts. False when no shop is open.
+function Shop.say(ok: boolean, text: string): boolean
+	if not status then
+		return false
+	end
+	status.Text = text
+	status.TextColor3 = if ok then Theme.GOLD else Theme.LOSS
+	return true
+end
+
+function Shop.shows(ownerId: number): boolean
+	return gui ~= nil and shownOwner == ownerId
 end
 
 function Shop.open(ownerId: number, rows: { any })
@@ -195,14 +210,18 @@ function Shop.open(ownerId: number, rows: { any })
 		)
 		title.Position = UDim2.fromOffset(12, 8)
 		title.Size = UDim2.new(1, -110, 0, 32)
+		local answer = Theme.label(panel, "", { size = 14 })
+		answer.Position = UDim2.fromOffset(12, 40)
+		answer.Size = UDim2.new(1, -80, 0, 18)
+		answer.TextScaled = true -- a long name shrinks to fit
 		Theme.sealButton(panel).Activated:Connect(Shop.close)
 		Theme.ornaments(panel)
 		local content = Instance.new("Frame")
 		content.BackgroundTransparency = 1
-		content.Position = UDim2.fromOffset(12, 48)
-		content.Size = UDim2.new(1, -24, 1, -58)
+		content.Position = UDim2.fromOffset(12, 62)
+		content.Size = UDim2.new(1, -24, 1, -72)
 		content.Parent = panel
-		gui, body = screen, content
+		gui, body, status = screen, content, answer
 	end
 	render(ownerId, rows)
 end

@@ -231,7 +231,7 @@ local function layout()
 	local ultimate = views.Ultimate.frame
 	ring.Size = ultimate.Size + UDim2.fromOffset(10, 10)
 	ring.Position = ultimate.Position
-	Vitals.layout(touch, scale)
+	Vitals.layout(touch)
 	Menu.layout(touch)
 end
 

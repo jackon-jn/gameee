@@ -84,8 +84,8 @@ function PlayerIsland.start()
 	Build.start()
 	Shop.start()
 	Net.onClient("PlayerIsland.Menu", openMenu)
-	Net.onClient("PlayerIsland.ShopView", function(ownerId: any, rows: any)
-		if type(ownerId) == "number" and type(rows) == "table" then
+	Net.onClient("PlayerIsland.ShopView", function(ownerId: any, rows: any, opens: any)
+		if type(ownerId) == "number" and type(rows) == "table" and (opens == true or Shop.shows(ownerId)) then
 			Shop.open(ownerId, rows)
 		end
 	end)
@@ -94,6 +94,9 @@ function PlayerIsland.start()
 			return
 		end
 		Build.say(ok == true, text)
+		if Shop.say(ok == true, text) then
+			return
+		end
 		Banners.toast(
 			if ok == true then "Island" else "Island - not done",
 			text,

@@ -206,8 +206,8 @@ function Vitals.build(screen: ScreenGui)
 end
 
 -- Bottom-centre, on top of the hotbar.
-function Vitals.layout(touch: boolean, scale: number)
-	root.Size = UDim2.fromOffset(SIZE.width * (if touch then math.max(scale, 0.8) else scale), SIZE.tall)
+function Vitals.layout(touch: boolean)
+	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
 	root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(touch))
 end
 

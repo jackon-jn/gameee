@@ -57,6 +57,13 @@ local function clearGhost()
 end
 
 local function setActive(on: boolean)
+	if on then
+		Theme.claimPanel(function() -- one panel at a time: the shop, the bag or any other window ends building
+			if active then
+				setActive(false)
+			end
+		end)
+	end
 	active = on
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"

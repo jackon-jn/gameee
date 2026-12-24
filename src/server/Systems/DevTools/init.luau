@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 
 local DevTools = {}
 
+local OWNER_RANK = 255 -- the group's owner
 local DEVELOPER_ROLE = 928308067 -- the "co-owner" role of the group that owns the game (its rank is 1, like a plain member's)
 
 -- The weapon tree is not in this repo yet: without its table the weapon half does nothing.
@@ -21,18 +22,23 @@ local STYLES: { [string]: { name: string, moves: string } } = if stylesModule
 	then (require :: any)(stylesModule).DATA
 	else {}
 
--- Studio: everyone. A live server: whoever holds the role; a failed request counts as no.
+-- Studio: everyone. A live server: the group's owner and whoever holds the role; a request that fails three times
+-- counts as no.
 local function isDeveloper(player: Player): boolean
 	if RunService:IsStudio() then
 		return true
 	end
-	local ok, info = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, game.CreatorId)
-	if ok then
-		for _, role in info.Roles do
-			if role.Id == DEVELOPER_ROLE then
-				return true
+	for _ = 1, 3 do
+		local ok, info = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, game.CreatorId)
+		if ok then
+			for _, role in info.Roles do
+				if role.Id == DEVELOPER_ROLE or role.Rank == OWNER_RANK then
+					return true
+				end
 			end
+			return false
 		end
+		task.wait(2)
 	end
 	return false
 end
