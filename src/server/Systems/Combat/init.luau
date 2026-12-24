@@ -94,15 +94,15 @@ end
 -- attribute `Stunned` themselves. Bosses are too strong for it.
 local stunned: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local function stun(target: Model, seconds: number)
-	local root = rootOf(target)
-	if not root or target:HasTag("MiniBoss") or target:GetAttribute("BossId") then
+	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") then
 		return
 	end
 	local mark = os.clock() + seconds
 	stunned[target] = mark
 	target:SetAttribute("Stunned", true)
 	guardOf(target).stunned = math.max(guardOf(target).stunned, mark)
-	if not root.Anchored then
+	local root = rootOf(target)
+	if root and not root.Anchored then -- creatures have none, a script moves them
 		shove(root, Vector3.zero, seconds)
 	end
 	task.delay(seconds, function()

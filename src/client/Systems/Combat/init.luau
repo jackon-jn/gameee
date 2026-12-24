@@ -316,15 +316,18 @@ end
 -- Sparks, sound and (for the local attacker) hit-stop and shake where `target` was struck.
 local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	local data = Weapons.DATA[name]
-	local aRoot, tRoot = rootOf(attacker), rootOf(target)
+	local aRoot, tRoot = rootOf(attacker), rootOf(target) or target.PrimaryPart -- creatures have only a Root
 	if not (data and aRoot) then
 		return
 	end
 	local center = if tRoot then tRoot.Position else target:GetPivot().Position
 	local toward = aRoot.Position - center
+	if tRoot then
+		center = tRoot:GetClosestPointOnSurface(aRoot.Position) -- on a giant, where the blade is and not at its waist
+	end
 	toward = Vector3.new(toward.X, 0, toward.Z)
 	local away = if toward.Magnitude > 1e-3 then -toward.Unit else aRoot.CFrame.LookVector
-	local at = center - away * 0.9 + Vector3.new(0, 0.4, 0)
+	local at = center - away * 0.4 + Vector3.new(0, 0.4, 0)
 	local s = states[attacker]
 	local moments = Weapons.strokes(data, step)
 	-- the full blade: its stab and the moment it is torn out again come before the cut
@@ -1111,8 +1114,20 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { char }
 	params.RespectCanCollide = true -- not the glow of a slash or a trigger
-	local hit = workspace:Spherecast(root.Position, 1, flatLook() * (far + gap), params)
-	return if hit then math.max(hit.Distance - gap, 0) else far
+	local way = flatLook()
+	local hit = workspace:Spherecast(root.Position, 1, way * (far + gap), params)
+	local free = if hit then math.max(hit.Distance - gap, 0) else far
+	-- the creatures' hidden bodies do not collide, so the cast goes through them
+	local deep = free + gap
+	local frame = CFrame.lookAlong(root.Position + way * (deep / 2), way)
+	for _, foe in Weapons.inBox(char, frame, Vector3.new(2, 2, deep), HIT_PLAYERS) do
+		local body = foe.PrimaryPart or foe:FindFirstChildWhichIsA("BasePart")
+		if body then
+			local at = body:GetClosestPointOnSurface(root.Position)
+			free = math.min(free, math.max((at - root.Position):Dot(way) - gap, 0))
+		end
+	end
+	return free
 end
 
 local EARLY = 0.25 -- seconds
