@@ -251,7 +251,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 				part.Transparency = 1
 				table.insert(look.veiled, part)
 			end
-			for _, name in { "soula", "soulb", "soulc", "sould" } do
+			for _, name in { "soula", "soulb", "soulc", "sould", "soule" } do
 				table.insert(look.souls, model:FindFirstChild(name) :: BasePart)
 			end
 			local function piece(part: BasePart): Piece
@@ -260,7 +260,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 				return { part = part, size = part.Size, high = part.Size.Y, foot = foot, weld = joint }
 			end
 			local form = piece(model:FindFirstChild("core") :: BasePart)
-			form.size = Vector3.new(0.8, style.reach - FOOT, 0.16)
+			form.size = Vector3.new(form.size.X, style.reach - FOOT, form.size.Z)
 			look.form = form
 		end
 		if WeaponModels.load("Soul") and folder.Parent then

@@ -46,6 +46,7 @@ end
 
 return function()
 	assert(math.abs((WeaponGuard.middle("SoulSword", 2.6))) < 0.1, "the aura follows the middle of the blade")
+	assert(WeaponGuard.middle("SoulSword", 4.7) > 0.25, "and bends with it towards the point")
 	assert(WeaponGuard.middle("no such weapon", 1) == 0, "an unknown weapon is straight")
 	local sword, ground = WeaponGuard.points("SoulSword") :: { number }, { normal = Vector3.yAxis, at = -3 }
 	for tilt = 0, 350, 10 do -- a blade pointing into the ground comes out of it by the turn about the hand

@@ -23,32 +23,8 @@ local HAND_ROOM = 0.42 -- studs between the grip and the body
 -- Outline of each drawn weapon (art/soulsword/export.py): lowest and highest point, then the left and right edge of six even slices.
 -- stylua: ignore
 local OUTLINE: { [string]: { number } } = {
-	SoulSword = { -1.38, 4.91, -0.5, 0.5, -0.77, 0.77, -0.6, 0.6, -0.4, 0.4, -0.4, 0.4, -0.3, 0.3 },
+	SoulSword = { -0.88, 4.91, -0.74, 0.14, -0.64, 0.78, -0.35, 0.45, -0.32, 0.18, -0.15, 0.41, 0.13, 0.47 },
 }
-
--- The points of a weapon's outline in its own space (grip at the origin, blade +Y, broad side +-X): x1, y1, x2, y2 ...
-local made: { [string]: { number } } = {}
-function WeaponGuard.points(id: string): { number }?
-	local o = OUTLINE[id]
-	if made[id] or not o then
-		return made[id]
-	end
-	local low, high = o[1], o[2]
-	local out = { 0, low, 0, high }
-	for slice = 0, 5 do
-		local left, right = o[3 + slice * 2], o[4 + slice * 2]
-		local across = math.max(math.ceil((right - left) / 0.7), 1)
-		for _, part in { 0.2, 0.7 } do
-			local y = low + (high - low) * (slice + part) / 6
-			for k = 0, across do
-				table.insert(out, left + (right - left) * k / across)
-				table.insert(out, y)
-			end
-		end
-	end
-	made[id] = out
-	return out
-end
 
 -- Where the weapon's middle is at height `y` (a curved blade leans off to one side), and how wide it is there.
 function WeaponGuard.middle(id: string, y: number): (number, number)
@@ -62,6 +38,30 @@ function WeaponGuard.middle(id: string, y: number): (number, number)
 	local l0, r0, l1, r1 = o[3 + slice * 2], o[4 + slice * 2], o[5 + slice * 2], o[6 + slice * 2]
 	local x0, x1 = (l0 + r0) / 2, (l1 + r1) / 2
 	return x0 + (x1 - x0) * k, (r0 - l0) + ((r1 - l1) - (r0 - l0)) * math.min(k, 1)
+end
+
+-- The points of a weapon's outline in its own space (grip at the origin, blade +Y, broad side +-X): x1, y1, x2, y2 ...
+local made: { [string]: { number } } = {}
+function WeaponGuard.points(id: string): { number }?
+	local o = OUTLINE[id]
+	if made[id] or not o then
+		return made[id]
+	end
+	local low, high = o[1], o[2]
+	local out = { 0, low, (WeaponGuard.middle(id, high)), high }
+	for slice = 0, 5 do
+		local left, right = o[3 + slice * 2], o[4 + slice * 2]
+		local across = math.max(math.ceil((right - left) / 0.7), 1)
+		for _, part in { 0.2, 0.7 } do
+			local y = low + (high - low) * (slice + part) / 6
+			for k = 0, across do
+				table.insert(out, left + (right - left) * k / across)
+				table.insert(out, y)
+			end
+		end
+	end
+	made[id] = out
+	return out
 end
 
 -- How far the weapon reaches from the hand.

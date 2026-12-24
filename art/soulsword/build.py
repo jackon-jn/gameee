@@ -1,12 +1,16 @@
-"""Soul sword: the finished model. Blade of shape 3, guard, grip and cross of shape 2.
-Each flat piece is a height field made from the distance to its outline. A dense version carries the detail,
-a light version goes into the game, and Cycles bakes the first onto the second.
+"""Soul sword "Psyche": the finished model. The shapes come from outlines.py.
+Each flat piece is a height field made from the distance to its outlines (the first is the edge, the others are holes).
+A dense version carries the detail, a light version goes into the game, and Cycles bakes the first onto the second.
 Run: Blender -b -P art/soulsword/build.py -- <out folder> [texture size]
 Writes soulsword.glb, color/normal/roughness/metalness/emissive.png and soulsword.blend (for look.py)."""
 import bpy, sys, math, os, time
 import numpy as np
 from mathutils import Vector, noise
 from mathutils.geometry import delaunay_2d_cdt
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+from outlines import BEDS, BLADE, CELLS, END, EYES, GUARD, LENGTH, PUPA, SPANS, SPOTS, TOP, VEINS, left, right
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT, SIZE = ARGS[0], int(ARGS[1]) if len(ARGS) > 1 else 2048
@@ -21,17 +25,6 @@ LEATHER, SOUL, DEEP = (np.array(c) for c in ((.021, .03, .044), (.13, .8, .69), 
 
 # ---------------------------------------------------------------- outlines
 
-def cub(a, b, c, d, n=12):
-    """Points along a curve, without the first one."""
-    ts = [i/(n-1) for i in range(1, n)]
-    return [tuple(a[k]*(1-t)**3 + b[k]*3*t*(1-t)**2 + c[k]*3*t*t*(1-t) + d[k]*t**3 for k in (0, 1)) for t in ts]
-
-
-def both(right):
-    """Whole outline, counter-clockwise, from its right half (bottom to top)."""
-    return right + [(-x, z) for x, z in reversed(right) if x > 1e-6]
-
-
 def walk(pts, step):
     """The closed outline with points at most one step apart."""
     out = []
@@ -42,19 +35,20 @@ def walk(pts, step):
     return out
 
 
-def distance(P, pts, closed=True):
-    """Distance from each point to the line, and whether the point is inside it."""
-    A = np.array(pts, float)
-    D = np.roll(A, -1, 0) - A
-    if not closed:
-        A, D = A[:-1], D[:-1]
+def distance(P, loops, closed=True):
+    """Distance from each point to the nearest line, and whether the point is inside (holes are not)."""
     best, inside = np.full(len(P), 9.0), np.zeros(len(P), bool)
-    for a, d in zip(A, D):
-        r = P - a
-        t = np.clip(r @ d / max(d @ d, 1e-12), 0, 1)
-        best = np.minimum(best, np.hypot(*(r - t[:, None]*d).T))
-        if d[1]:
-            inside ^= ((a[1] > P[:, 1]) != (a[1] + d[1] > P[:, 1])) & (r[:, 0] < r[:, 1]*d[0]/d[1])
+    for pts in loops:
+        A = np.array(pts, float)
+        D = np.roll(A, -1, 0) - A
+        if not closed:
+            A, D = A[:-1], D[:-1]
+        for a, d in zip(A, D):
+            r = P - a
+            t = np.clip(r @ d / max(d @ d, 1e-12), 0, 1)
+            best = np.minimum(best, np.hypot(*(r - t[:, None]*d).T))
+            if d[1]:
+                inside ^= ((a[1] > P[:, 1]) != (a[1] + d[1] > P[:, 1])) & (r[:, 0] < r[:, 1]*d[0]/d[1])
     return best, inside
 
 
@@ -62,31 +56,8 @@ def noisy(P, sx, sz, seed, octaves=3):
     return np.array([sum(noise.noise(Vector((x*sx*2**o, z*sz*2**o, seed + 7*o)))/2**o for o in range(octaves)) for x, z in P])
 
 
-BLADE = [(.036, -.02), (.04, .04), *cub((.04, .04), (.045, .165), (.085, .185), (.152, .108)), *cub((.152, .108), (.146, .19), (.118, .27), (.106, .365)),
-         (.112, .4), (.093, .428), *cub((.093, .428), (.089, .5), (.088, .58), (.09, .66)), (.098, .7), (.075, .732),
-         *cub((.075, .732), (.07, .86), (.038, .97), (0, 1.07), 14)]
-GAP = [(.015, -.02), (.018, .06), *cub((.018, .06), (.028, .15), (.047, .2), (.046, .32)), *cub((.046, .32), (.046, .46), (.044, .5), (.04, .58)), *cub((.04, .58), (.032, .7), (.012, .75), (0, .82))]
-G = 1.2
-GUARD = [(x*G, z*G) for x, z in [(0, -.05), (.03, -.035), (.075, -.022), *cub((.075, -.022), (.1, -.022), (.105, -.04), (.1, -.065)),
-         *cub((.1, -.065), (.135, -.04), (.145, .01), (.118, .068)), *cub((.118, .068), (.115, .03), (.1, .012), (.075, .012)), (.035, .02), (0, .05)]]
-TOP, LENGTH = -.052, .21
-CZ = TOP - LENGTH - .05
-
-
-def cross_outline(z, reach, drop, r):
-    a, e = r*.42, r*1.9
-    side = [(reach - r, z - a), *cub((reach - r, z - a), (reach - r*.5, z - a), (reach - r*.3, z - e*.6), (reach - r*.55, z - e)),
-            *cub((reach - r*.55, z - e), (reach + r*.25, z - e*.6), (reach + r*.45, z - e*.25), (reach + r*.5, z)),
-            *cub((reach + r*.5, z), (reach + r*.45, z + e*.25), (reach + r*.25, z + e*.6), (reach - r*.55, z + e)),
-            *cub((reach - r*.55, z + e), (reach - r*.3, z + e*.6), (reach - r*.5, z + a), (reach - r, z + a))]
-    b = z - drop
-    low = [(0, b - r*.5), *cub((0, b - r*.5), (e*.35, b - r*.45), (e*.7, b - r*.1), (e, b + r*.65)),
-           *cub((e, b + r*.65), (e*.6, b + r*.35), (a, b + r*.5), (a, b + r))]
-    return low + [(a, z - r), (r, z - a)] + side + [(r, z + a), (r*.55, z + r*.9), (0, z + r*1.05)]
-
-
-def diamond(z, w, h):
-    return [(0, z - h), (w*.55, z - h*.42), (w, z), (w*.55, z + h*.42), (0, z + h)]
+def ring(x, z, r, n=40):
+    return [(x + r*math.cos(math.tau*i/n), z + r*math.sin(math.tau*i/n)) for i in range(n)]
 
 
 # ---------------------------------------------------------------- meshes
@@ -108,24 +79,38 @@ def uv_mesh(name, vs, fs, uvs, paint=None):
     return o
 
 
-def cdt(edge, P):
-    co, _, fs, *_ = delaunay_2d_cdt([Vector(p) for p in edge] + [Vector(p) for p in P], [(i, (i+1) % len(edge)) for i in range(len(edge))], [], 1, 1e-7)
-    return np.array([tuple(c) for c in co]), fs
+def cdt(loops, P, lines=()):
+    """Triangles between the outlines, with the points P inside; `lines` are pairs of P that stay joined."""
+    pts, edges = [], []
+    for loop in loops:
+        n = len(pts)
+        pts += [Vector(p) for p in loop]
+        edges += [(n + i, n + (i+1) % len(loop)) for i in range(len(loop))]
+    edges += [(len(pts) + a, len(pts) + b) for a, b in lines]
+    co, _, fs, *_ = delaunay_2d_cdt(pts + [Vector(p) for p in P], edges, [], 0, 1e-7)
+    co = np.array([tuple(c) for c in co])
+    fs = np.array([tuple(f) for f in fs])
+    _, inside = distance(co[fs].mean(1), loops)
+    return co, fs[inside]
 
 
-def rings(pts, depths, gap):
-    """Points on the lines of equal depth, thinned out: the edge loops of the light version."""
-    fine = np.array(walk(pts, .003))
-    t = np.roll(fine, -1, 0) - np.roll(fine, 1, 0)
-    nrm = np.column_stack([-t[:, 1], t[:, 0]]) / np.maximum(np.hypot(*t.T), 1e-9)[:, None]
-    out = []
-    for k, dep in enumerate(depths):
-        Q = fine + nrm*dep
-        d, inside = distance(Q, pts)
-        for q in Q[inside & (d > dep*.985)]:
-            if all(math.dist(q, o) > gap*(1 if j == k else .6) for o, j in out):
-                out.append((tuple(q), k))
-    return [o for o, _ in out]
+def rings(loops, depths, gap):
+    """Points on the lines of equal depth, thinned out, and the pairs that follow each other: clean edge loops."""
+    out, lines = [], []
+    for pts in loops:
+        fine = np.array(walk(pts, .003))
+        t = np.roll(fine, -1, 0) - np.roll(fine, 1, 0)
+        nrm = np.column_stack([-t[:, 1], t[:, 0]]) / np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+        for k, dep in enumerate(depths):
+            Q = fine + nrm*dep
+            d, inside = distance(Q, loops)
+            mine = []
+            for q in Q[inside & (d > dep*.985)]:
+                if all(math.dist(q, o) > gap*(1 if j == k else .5) for o, j in out):
+                    mine.append(len(out))
+                    out.append((tuple(q), k))
+            lines += [(a, b) for a, b in zip(mine, mine[1:] + mine[:1]) if a != b and math.dist(out[a][0], out[b][0]) < gap*1.7]
+    return [o for o, _ in out], lines
 
 
 STRIPS = ((.772, .782), (.796, .806))  # steel, soul light
@@ -133,21 +118,26 @@ JOBS = []  # (dense, light front) pairs to bake
 LIGHT = []
 
 
-def piece(name, right, t, rim, uv, hole=None, taper=0.0, detail=None, step=.0016, gap=.016, wall=0.0, tops=(.75, 1, 1.75), chips=0.0):
+def piece(name, outline, t, rim, uv, holes=(), lit=False, taper=0.0, detail=None, step=.0016, gap=.016, wall=0.0, tops=(.75, 1, 1.75), chips=0.0):
     """uv = (u of x = 0, v of z = 0, scale)."""
-    pts = both(right)
-    if hole:
-        pts = right + [(-x, z) for x, z in reversed(right[:-1])] + [(-x, z) for x, z in hole[:-1]] + [hole[-1]] + list(reversed(hole[:-1]))
+    pts = [outline] + [h[::-1] for h in holes]  # the solid is always on the left of the line
     thin = lambda z: 1 - taper*np.maximum(z, 0)
     profile = (0, .5, .85, 1, 1.4, 5), (wall, .75, .8, .52, 1, tops[2])
     # dense
-    edge = walk(pts, step)
-    A = np.array(pts)
+    edge = [walk(p, step) for p in pts]
+    A = np.array(outline)
     lo, hi = A.min(0), A.max(0)
     X, Z = np.meshgrid(np.arange(lo[0], hi[0], step), np.arange(lo[1], hi[1], step))
     P = np.column_stack([X.ravel(), Z.ravel()])
     d, inside = distance(P, pts)
-    C, fs = cdt(edge, P[inside & (d > step*.6)])
+    rows = []  # near the edge the points follow it, row by row, so its bevels have no stairs
+    for dep in np.arange(step, rim*1.8, step):
+        for fine in map(np.array, edge):
+            t_ = np.roll(fine, -1, 0) - np.roll(fine, 1, 0)
+            Q = fine + np.column_stack([-t_[:, 1], t_[:, 0]])/np.maximum(np.hypot(*t_.T), 1e-9)[:, None]*dep
+            dq, q_in = distance(Q, pts)
+            rows.append(Q[q_in & (dq > dep*.985)])
+    C, fs = cdt(edge, np.vstack([P[inside & (d > rim*1.8)], *rows]))
     d, _ = distance(C, pts)
     d[d < 1e-5] = 0
     n1, n2 = noisy(C, 26, 26, 3), noisy(C, 60, 7, 11)
@@ -173,7 +163,7 @@ def piece(name, right, t, rim, uv, hole=None, taper=0.0, detail=None, step=.0016
     dense = uv_mesh(name + "_dense", np.column_stack([C[:, 0], -y, C[:, 1]]), fs, place(C),
                     (look["col"], np.column_stack([look["rough"], look["metal"], look["glow"]])))
     # light
-    inner = rings(pts, [rim*.5, rim*1.4], gap)
+    inner, lines = rings(pts, [rim*.5, rim*1.4], gap)
     grid = P[inside][::3]
     dg, _ = distance(grid, pts)
     top = []
@@ -182,28 +172,27 @@ def piece(name, right, t, rim, uv, hole=None, taper=0.0, detail=None, step=.0016
             break
         if all(math.dist(grid[i], o) > gap*2.2 for o in top) and all(math.dist(grid[i], o) > gap*.7 for o in inner):
             top.append(tuple(grid[i]))
-    L, lf = cdt(pts, inner + top)
+    L, lf = cdt(pts, inner + top, lines)
     dl, _ = distance(L, pts)
     dl[dl < 1e-5] = 0
     yl = np.interp(dl/rim, (0, .5, 1.4, 5), (wall, *tops))*t*thin(L[:, 1])
     front = np.column_stack([L[:, 0], -yl, L[:, 1]])
     a = uv_mesh(name, front, lf, place(L))
-    b = uv_mesh(name + "_back", front*(-1, -1, 1), lf, place(L))  # half a turn, so nothing is mirrored
+    b = uv_mesh(name + "_back", front*(1, -1, 1), np.asarray(lf)[:, ::-1], place(L))  # the mirror image
     LIGHT.extend((a, b))
     JOBS.append((dense, a))
-    if wall:  # side wall
-        n = len(pts)
-        w = np.array([(x, s_*wall*t*thin(z), z) for s_ in (-1, 1) for x, z in pts])
-        run = np.cumsum([0] + [math.dist(a, b) for a, b in zip(pts, pts[1:] + pts[:1])])
+    for n, loop in enumerate(pts if wall else ()):  # side walls
+        w = np.array([(x, s_*wall*t*thin(z), z) for s_ in (-1, 1) for x, z in loop])
+        run = np.cumsum([0] + [math.dist(a, b) for a, b in zip(loop, loop[1:] + loop[:1])])
         run /= run[-1]
-        q, uvw, wf = [], [], []
-        for i in range(n):
-            j, lit = (i+1) % n, hole and i >= 2*len(right) - 1
-            v0_, v1_ = STRIPS[bool(lit)]
+        q, uvw, wf, many = [], [], [], len(loop)
+        v0_, v1_ = STRIPS[bool(lit and n)]
+        for i in range(many):
+            j = (i+1) % many
             wf.append([len(q) + c for c in range(4)])
-            q += [w[i], w[n+i], w[n+j], w[j]]
+            q += [w[i], w[many+i], w[many+j], w[j]]
             uvw += [(.53 + .15*run[i], v0_), (.53 + .15*run[i], v1_), (.53 + .15*run[i+1], v1_), (.53 + .15*run[i+1], v0_)]
-        LIGHT.append(uv_mesh(name + "_wall", q, wf, uvw))
+        LIGHT.append(uv_mesh(f"{name}_wall{n}", q, wf, uvw))
 
 
 def tube(name, z0, z1, nu, nv, radius, uv, flat, paint=None):
@@ -226,7 +215,7 @@ def glow_line(k, line, width, strength=1.0, depth=.12):
     line = [tuple(p) for p in line]
     end = np.array(line[-1])
     whole = sum(math.dist(a, b) for a, b in zip(line, line[1:]))
-    d, _ = distance(k["P"], line, closed=False)
+    d, _ = distance(k["P"], [line], closed=False)
     w = width*np.clip(np.hypot(*(k["P"] - end).T)/whole*1.4 + .12, 0, 1)
     core, halo = np.exp(-(d/w)**2), np.exp(-(d/(w*3.2))**2)
     k["y"] = k["y"] - depth*core
@@ -241,46 +230,82 @@ def engrave(k, depth, width, amount=.14):
     k["col"] = k["col"] + (DARK - k["col"])*(.75*g)[:, None]
 
 
+def inlay(k, d, width, high=.22):
+    """An old silver band `width` wide along a line `d` away."""
+    band = np.clip(1.5 - np.abs(d - width/2)/(width*.38), 0, 1)
+    k["y"] = k["y"]*(1 - band) + (np.maximum(k["y"], .8) + high*np.sqrt(band))*band
+    k["col"] = k["col"] + (SILVER*(1.15 + .35*k["n1"])[:, None] - k["col"])*band[:, None]
+    k["metal"], k["rough"] = k["metal"] + (.95 - k["metal"])*band, k["rough"] + (.3 - k["rough"])*band
+    seam = np.exp(-((d - width*1.25)/(width*.22))**2)
+    k["col"] = k["col"] + (DEEP - k["col"])*(.8*seam)[:, None]
+
+
+def vein(k, line, width, depth=.16):
+    """An engraved vein that gets thinner towards its end."""
+    end = np.array(line[-1])
+    whole = sum(math.dist(a, b) for a, b in zip(line, line[1:]))
+    d, _ = distance(k["P"], [line], closed=False)
+    w = width*np.clip(np.hypot(*(k["P"] - end).T)/whole*1.2 + .15, 0, 1)
+    cut = np.exp(-(d/w)**2)
+    k["y"] = k["y"] - depth*cut
+    k["col"] = k["col"] + (DEEP - k["col"])*(.85*cut)[:, None]
+
+
+def bend(a, b, sag, n=12):
+    """From a to b, bowed sideways by a share of the length."""
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    return [(a[0] + dx*t - dz*sag*4*t*(1-t), a[1] + dz*t + dx*sag*4*t*(1-t)) for t in (i/n for i in range(n + 1))]
+
+
 def blade_detail(k):
     P = k["P"]
-    gap, _ = distance(P, GAP + [(-x, z) for x, z in reversed(GAP[:-1])], closed=False)
     z = P[:, 1]
-    lit = np.exp(-(gap/.0042)**2)*np.interp(z, (-.02, .05, .7, .86), (.4, 1, .85, 0))  # light leaks from the edge of the gap
-    k["glow"] = np.maximum(k["glow"], lit*.9)
-    near = np.exp(-gap/.03)*.3
-    k["col"] = k["col"] + (SOUL - k["col"])*np.clip(lit + near, 0, 1)[:, None]
-    k["col"] = k["col"]*np.interp(z, (0, .12, .5, 1.05), (.62, .9, 1, 1.12))[:, None]
-    engrave(k, 2.15, .11)
-    # souls broke out of the gap low on the blade: few cracks, calm steel above
-    for s, lines in ((1, (((.047, .25), (.062, .26), (.072, .246), (.092, .252), (.103, .236)), ((.072, .246), (.08, .225), (.094, .21)),
-                          ((.046, .34), (.06, .352), (.068, .343), (.083, .358)), ((.041, .56), (.054, .57), (.066, .562)))),
-                     (-1, (((.046, .22), (.058, .223), (.07, .208), (.088, .212)), ((.058, .223), (.066, .242), (.083, .25), (.09, .266)),
-                           ((.0465, .41), (.058, .4), (.071, .412), (.08, .406)), ((.033, .665), (.045, .67), (.055, .66))))):
-        for line in lines:
-            glow_line(k, [(s*x, z) for x, z in line], .0021)
+    k["col"] = k["col"]*np.array((.42, .58, .78))  # dark blue steel
+    # folded steel: calm bands that follow the edge
+    fold = np.sin(math.tau*(k["e"]*.8 + 1.1*k["n1"] + z*5))
+    k["col"] = k["col"]*(1 + .16*fold*np.clip(k["e"] - 1.2, 0, 1))[:, None]
+    k["rough"] = k["rough"] + .07*fold
+    k["col"] = k["col"]*np.interp(z, (0, .12, .5, 1.05), (.6, .85, 1, 1.15))[:, None]
+    # the veins of a wing: from every bridge between two cells to both edges
+    for (_, a), (b, _) in zip([(0, .085)] + SPANS, SPANS + [(.958, 1)]):
+        m = (a + b)/2
+        mid = (right(m) + left(m))/2
+        vein(k, bend((mid, m), (right(m + .05) - .012, m + .05), -.12), .0021)
+        vein(k, bend((mid, m), (left(m + .035) + .013, m + .035), .12), .0021)
+    d, _ = distance(P, CELLS)
+    inlay(k, d, .0075)
+    lit = np.exp(-(d/.0022)**2)
+    k["glow"] = np.maximum(k["glow"], .9*lit)
+    k["col"] = k["col"] + (SOUL - k["col"])*np.clip(lit + .16*np.exp(-d/.02), 0, 1)[:, None]
 
 
 def guard_detail(k):
-    engrave(k, 2.1, .12)
+    engrave(k, 1.75, .1, .2)
+    # the body of the moth between the wings
+    x, z = k["P"].T
+    body = np.clip(1.4 - np.hypot(x/.03, (z + .005)/.07)**2*1.4, 0, 1)
+    k["y"] = k["y"] + .5*np.sqrt(body)
+    seg = np.exp(-((((z + .1)*60) % 1 - .5)/.12)**2)*body
+    k["y"], k["col"] = k["y"] - .13*seg, k["col"] + (DEEP - k["col"])*(.7*seg)[:, None]
 
 
-def cross_detail(k):
-    engrave(k, 2.1, .12)
-    z = k["P"][:, 1]
-    k["col"] = k["col"]*np.interp(z, (CZ - .24, CZ), (1.05, .95))[:, None]
+def silver(k):
+    """Old silver instead of steel."""
+    tone = k["col"].mean(1, keepdims=True)/FACE.mean()
+    k["col"] = SILVER*np.clip(tone*1.15, .3, 1.5)*(1 + .25*k["n1"])[:, None]
+    k["metal"], k["rough"] = np.maximum(k["metal"], .75), np.maximum(k["rough"], .4)
 
 
-def gem_detail(k):
-    """Soul eye: bright round the rim, dark slit in the middle, facets from the depth."""
-    P = k["P"]
-    z0 = (P[:, 1].max() + P[:, 1].min())/2
-    h = P[:, 1].max() - z0
-    slit = np.exp(-((P[:, 0]/(h*.13*np.clip(1 - np.abs(P[:, 1] - z0)/(h*.72), .02, 1)))**2))
-    k["y"] = np.interp(k["e"], (0, .5, 1.4, 5), (.8, .92, 1, 1.25)) - .08*slit
-    k["col"] = SOUL*(.8 - .3*np.clip(k["e"]/3, 0, 1))[:, None]
-    k["col"] = k["col"] + (DEEP - k["col"])*slit[:, None]
-    k["glow"] = (.62 - .3*np.clip(k["e"]/3, 0, 1))*(1 - slit)
-    k["rough"], k["metal"] = np.full(len(P), .12), np.zeros(len(P))
+def eye_detail(k):
+    """The eyespot of a wing: a deep stone with light along its lower edge, no pupil."""
+    P, e = k["P"], np.clip(k["e"]/2.2, 0, 1)
+    x0, z0, x1, z1, _ = SPOTS[int(P[:, 0].mean() < 0)]
+    moon = np.exp(-((k["d"] - .0025)/.0016)**2)*(P[:, 1] < z0 + (z1 - z0)*(P[:, 0] - x0)/(x1 - x0))
+    k["y"] = .85 + .42*np.sqrt(e*(2 - e))
+    k["col"] = np.array((.012, .15, .15)) + (SOUL - (.012, .15, .15))*(.55*(1 - e)**2)[:, None]
+    k["col"] = k["col"] + (np.array((.55, 1, .9)) - k["col"])*moon[:, None]
+    k["glow"] = np.clip(.12 + .8*moon, 0, 1)
+    k["rough"], k["metal"] = np.full(len(P), .1), np.zeros(len(P))
 
 
 TURNS = 9
@@ -310,15 +335,41 @@ def collar_paint(U, V):
     return SILVER*(1.1 + .3*n - .85*dent)[:, None], np.column_stack([.3 + .15*n + .2*dent, .95 - .4*dent, 0*U])
 
 
+def pupa(U, V, fine=True):
+    """The pommel: a chrysalis, smooth above, ringed below."""
+    r = np.interp(V, *zip(*PUPA))
+    if not fine:
+        return r
+    low = np.clip((V - .42)/.12, 0, 1)
+    ringed = np.abs(np.sin(math.pi*(V - .42)*13))**.5
+    wing = np.exp(-((np.abs(U*2 % 1 - .5) - .5*np.clip((V - .2)*2.6, 0, .9))/.035)**2)*(V > .2)*(1 - low)
+    return r*(1 - .12*low*(1 - ringed) - .07*wing)
+
+
+def pupa_paint(U, V):
+    low = np.clip((V - .42)/.12, 0, 1)
+    seam = low*np.exp(-(np.abs(np.sin(math.pi*(V - .42)*13))/.22)**2)
+    wing = np.exp(-((np.abs(U*2 % 1 - .5) - .5*np.clip((V - .2)*2.6, 0, .9))/.04)**2)*(V > .2)*(1 - low)
+    n = np.array([noise.noise(Vector((math.cos(u*math.tau)*4, math.sin(u*math.tau)*4, v*9))) for u, v in zip(U, V)])
+    col = SILVER*(1.05 + .4*n)[:, None]
+    col = col + (DEEP - col)*(.85*wing)[:, None]
+    col = col + (SOUL - col)*seam[:, None]
+    return col, np.column_stack([.32 + .15*n, .9 - .8*seam, .7*seam])
+
+
 # ---------------------------------------------------------------- build
 
-piece("blade", BLADE, .0165, .0125, (.145, .03, .88), hole=GAP, taper=.36, chips=1.4, detail=blade_detail, wall=.16, step=.0013)
-piece("guard", GUARD, .021, .0085, (.7, .54, 1.5), detail=guard_detail, step=.0009, gap=.012, wall=.25)
-piece("cross", cross_outline(CZ, .172, .17, .041), .019, .0085, (.7, .29 - CZ*1.4, 1.4), detail=cross_detail, step=.001, gap=.013, wall=.25)
-piece("setting", diamond(0, .04, .066), .042, .0085, (.79, .885, 1.4), step=.0007, gap=.011, wall=.3, tops=(.75, 1, 1.1))
-piece("setting2", diamond(CZ, .032, .042), .036, .0075, (.895, .885 - CZ*1.4, 1.4), step=.0007, gap=.01, wall=.3, tops=(.75, 1, 1.1))
-piece("gem", diamond(0, .023, .042), .05, .006, (.965, .93, 1.0), detail=gem_detail, step=.0005, gap=.008, wall=.8, tops=(.92, 1, 1.25))
-piece("gem2", diamond(CZ, .016, .022), .044, .005, (.965, .85 - CZ, 1.0), detail=gem_detail, step=.0004, gap=.006, wall=.8, tops=(.92, 1, 1.25))
+def guard_paint(k):
+    guard_detail(k)
+    silver(k)
+
+
+piece("blade", BLADE, .0165, .0125, (.112, .05, .85), holes=CELLS, lit=True, taper=.36, chips=.25, detail=blade_detail, wall=.16, step=.001, gap=.009)
+piece("guard", GUARD, .021, .0085, (.52, .571, 1.15), holes=VEINS, detail=guard_paint, step=.0009, gap=.009, wall=.25)
+for i, (x0, z0, x1, z1, _) in enumerate(SPOTS):
+    x, z, u = (x0 + x1)/2, (z0 + z1)/2, (.8, .92)[i]
+    piece(f"setting{i}", BEDS[i], .036, .005, (u - x*1.1, .9 - z*1.1, 1.1), detail=silver, step=.0006, gap=.009, wall=.3, tops=(.75, 1, 1.1))
+    piece(f"eye{i}", EYES[i], .036, .005, (u - x*1.1, .81 - z*1.1, 1.1), detail=eye_detail, step=.0004, gap=.007, wall=.8, tops=(1, 1.2, 1.3))
 box = (.335, .815, .715, .985)
 grip = tube("grip", TOP - LENGTH, TOP, 14, 14, lambda U, V: .0178*1.05*(1 + .15*np.sin(math.pi*V)), box, 1.2)
 JOBS.append((tube("grip_dense", TOP - LENGTH, TOP, 260, 620, grip_shape, box, 1.2, grip_paint), grip))
@@ -329,6 +380,11 @@ for i, z in enumerate((TOP - .002, TOP - LENGTH + .002)):
     LIGHT.append(c)
     if not i:
         JOBS.append((tube("collar_dense", z - .013, z + .013, 160, 60, collar_shape, box, 1.15, collar_paint), c))
+box = (.76, .03, .985, .28)
+turned = lambda f: lambda U, V: f(U, 1 - V)  # a tube is made from the bottom up
+drop = tube("pupa", END, TOP - LENGTH, 16, 26, turned(lambda U, V: pupa(U, V, False)), box, 1.0)
+JOBS.append((tube("pupa_dense", END, TOP - LENGTH, 300, 500, turned(pupa), box, 1.0, turned(pupa_paint)), drop))
+LIGHT.append(drop)
 print("built %.0fs" % time.process_time(), "triangles", sum(len(p.vertices) - 2 for o in LIGHT for p in o.data.polygons), flush=True)
 
 # ---------------------------------------------------------------- bake
@@ -369,7 +425,7 @@ for o in list(S.objects):
     o.hide_render = True
 for dense, low in JOBS:
     # flat pieces: rays straight from the front, or slanted normals smear the detail sideways
-    B.use_cage = not low.name.startswith(("grip", "collar"))
+    B.use_cage = not low.name.startswith(("grip", "collar", "pupa"))
     B.cage_object = None
     if B.use_cage:
         cage = bpy.data.objects.new("cage", low.data.copy())

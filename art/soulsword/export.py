@@ -1,7 +1,7 @@
-"""Packs the soul sword for src/client/WeaponModels: the sword with its pictures baked into the points, the four souls
-that fill the gap, and the blade of light the sword forms from.
+"""Packs the soul sword for src/client/WeaponModels: the sword with its pictures baked into the points, the five souls
+that fill its windows, and the blade of light the sword forms from.
 Blender -b -P art/soulsword/export.py   (after make.sh)"""
-import ast, base64, os, struct
+import base64, os, struct, sys
 import bmesh, bpy
 import numpy as np
 from mathutils import Vector
@@ -9,44 +9,42 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 MADE = os.path.join(HERE, "../renders/soulsword")
 DATA = os.path.join(HERE, "../../src/client/WeaponModels")
-STUDS, GRIP, CHUNK = 4.0, -.157, 190_000
+STUDS, GRIP, CHUNK = 3.9, -.16, 190_000  # the tip is at the reach of WeaponStyles, 4.9 studs
 MOST = 19_000  # triangles of the sword; Roblox takes 20,000 a mesh
 
-# the two outlines come from build.py, which cannot be imported (it builds the model)
-source = open(os.path.join(HERE, "build.py")).read()
-space = {"np": np}
-for node in ast.parse(source).body:
-    name = getattr(node, "name", None) or getattr(getattr(node, "targets", [None])[0], "id", None)
-    if name in ("cub", "BLADE", "GAP"):
-        exec(compile(ast.Module([node], []), "build.py", "exec"), space)
+sys.path.insert(0, HERE)
+from outlines import BLADE, CELLS
 
 
-def width(outline):
+def width(outline, rows):
+    """Heights, and at each the middle and half the width of a closed outline."""
     P = np.array(outline, float)
-    zs = np.linspace(P[:, 1].min(), P[:, 1].max(), 400)
-    ws = np.zeros(400)
-    for (x0, z0), (x1, z1) in zip(P[:-1], P[1:]):
-        lo, hi = min(z0, z1), max(z0, z1)
-        at = (zs >= lo) & (zs <= hi)
-        if hi - lo > 1e-9:
-            ws[at] = np.maximum(ws[at], x0 + (x1 - x0)*(zs[at] - z0)/(z1 - z0))
-    return zs, ws
+    zs = np.linspace(P[:, 1].min(), P[:, 1].max(), rows)
+    zs[[0, -1]] += (1e-4, -1e-4)
+    lo, hi = np.full(rows, np.inf), np.full(rows, -np.inf)
+    for (x0, z0), (x1, z1) in zip(P, np.roll(P, -1, 0)):
+        if abs(z1 - z0) < 1e-9:
+            continue
+        at = (zs >= min(z0, z1)) & (zs <= max(z0, z1))
+        x = x0 + (x1 - x0)*(zs[at] - z0)/(z1 - z0)
+        lo[at], hi[at] = np.minimum(lo[at], x), np.maximum(hi[at], x)
+    return zs, (lo + hi)/2, (hi - lo)/2
 
 
 def game(p):
     return Vector((p[0]*STUDS, (p[2] - GRIP)*STUDS, -p[1]*STUDS))
 
 
-def lens(zs, ws, thick, inner, outer, around=12):
+def lens(zs, xs, ws, thick, inner, outer, around=12):
     """a flat drop of light: bright along the middle, deep at the edges"""
     verts, faces = [], []
-    for z, w in zip(zs, ws):
+    for z, x, w in zip(zs, xs, ws):
         for k in range(around):
             a = 2*np.pi*k/around
             c, s = np.cos(a), np.sin(a)
             n = Vector((c*thick, s*max(w, 1e-3), 0)).normalized()
             mix = abs(c)**1.5
-            verts.append((game((c*w, s*thick*min(1, w/.03), z)), game((n.x, n.y, GRIP)).normalized(), inner*(1 - mix) + outer*mix))
+            verts.append((game((x + c*w, s*thick*min(1, w/.03), z)), game((n.x, n.y, GRIP)).normalized(), inner*(1 - mix) + outer*mix))
     for i in range(len(zs) - 1):
         for k in range(around):
             a, b = i*around + k, i*around + (k + 1) % around
@@ -111,15 +109,12 @@ def sword():
 
 meshes = sword()
 white, teal, deep = np.array((.86, 1, .97)), np.array((.25, .93, .82)), np.array((.03, .42, .5))
-zs, ws = width(space["GAP"])
-cuts = [-.02, .2, .41, .62, .83]
-for name, lo, hi in zip(("soula", "soulb", "soulc", "sould"), cuts, cuts[1:]):
-    at = (zs >= lo - .001) & (zs <= hi + .001)
-    meshes[name] = lens(zs[at][::3], np.maximum(ws[at][::3]*.94, .0008), .011, white, teal)
-zs, ws = width(space["BLADE"])
-ws = np.convolve(np.pad(ws, 12, "edge"), np.hanning(25)/np.hanning(25).sum(), "valid")
+for name, cell in zip(("soula", "soulb", "soulc", "sould", "soule"), CELLS):
+    zs, xs, ws = width(cell, 26)
+    meshes[name] = lens(zs, xs, np.maximum(ws*.94, .0008), .011, white, teal)
+zs, xs, ws = width(BLADE, 60)
 ws[-1] = .0008
-meshes["core"] = lens(zs[::4]*1.9, ws[::4]*1.25, .05, white, teal, 16)
+meshes["core"] = lens(zs, xs, ws*1.2, .022, white, teal, 16)
 
 points = [p for v, _ in meshes.values() for p, _, _ in v]
 lo = Vector(min(p[i] for p in points) for i in range(3))

@@ -307,8 +307,10 @@ def retarget(g, tracks, times, travel=False, aim=0):
 
 
 # The held sword's outline in the handle's space, as Shared.WeaponGuard's OUTLINE has it: X edge, Y length.
-BLADE = np.array([[0, -1.38, 0], [0, 4.91, 0]] + [[x, -1.38 + 6.29 * (k + part) / 6, 0]
-                  for k, w in enumerate((0.5, 0.77, 0.6, 0.4, 0.4, 0.3)) for part in (0.2, 0.7) for x in (-w, 0, w)], float)
+LOW, HIGH = -0.88, 4.91
+SLICES = ((-.74, .14), (-.64, .78), (-.35, .45), (-.32, .18), (-.15, .41), (.13, .47))  # left and right edge, bottom to top
+BLADE = np.array([[0, LOW, 0], [.385, HIGH, 0]] + [[x, LOW + (HIGH - LOW) * (k + part) / 6, 0]
+                  for k, (a, b) in enumerate(SLICES) for part in (0.2, 0.7) for x in (a, (a + b) / 2, b)], float)
 HILT = BLADE[:, 1] < 0.5  # these points may brush the left arm, and need less room
 ROOM = 0.14  # studs the blade keeps from the body and the floor
 
