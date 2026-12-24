@@ -1595,8 +1595,7 @@ local function updateHint()
 		end
 	end
 	for order, text in texts do
-		local small = hints.Size.Y.Offset < 24
-		local badge = Theme.label(hints, text, { size = if small then 13 else 15, color = Theme.PARCHMENT })
+		local badge = Theme.label(hints, text, { size = 15, color = Theme.PARCHMENT })
 		badge.AutomaticSize = Enum.AutomaticSize.X
 		badge.BackgroundColor3 = Theme.GLASS
 		badge.BackgroundTransparency = Theme.GLASS_ALPHA
