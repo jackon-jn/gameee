@@ -342,10 +342,10 @@ local function span(Kit: any, parent: Instance, HL: any, s: any)
 	local put = placer(Kit, parent, P.cf(s.c.X, y, s.c.Y))
 	local w, d = s.size.X, s.size.Y
 	local stone = isGate(s)
-	put(
+	put( -- stands on its beam: overlapping, the two flicker
 		"Hall",
-		V3(0, (s.bottom + s.top) / 2, 0),
-		V3(w, s.top - s.bottom, d),
+		V3(0, (s.bottom + 1 + s.top) / 2, 0),
+		V3(w, s.top - s.bottom - 1, d),
 		if stone then "CastleAshlar" else "CreamPlaster"
 	)
 	put("Beam", V3(0, s.bottom + 0.5, 0), V3(w + 0.8, 1, d), "DarkTimber")
