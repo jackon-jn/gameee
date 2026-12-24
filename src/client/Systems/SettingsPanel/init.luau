@@ -6,6 +6,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -32,10 +33,40 @@ local SLIDER_STEP = 0.05 -- share of a slider's range that one press of the d-pa
 local GROUPS: { { title: string, words: { string } } } = {
 	{
 		title = "Movement",
-		words = { "dash", "sprint", "glide", "crouch", "crawl", "stag", "shift lock", "swim", "surf", "climb", "jump" },
+		words = {
+			"move",
+			"camera",
+			"dash",
+			"sprint",
+			"glide",
+			"crouch",
+			"crawl",
+			"stag",
+			"shift lock",
+			"swim",
+			"surf",
+			"climb",
+			"jump",
+		},
 	},
-	{ title = "Combat and skills", words = { "skill", "hotbar", "use item" } },
+	{ title = "Combat and skills", words = { "attack", "skill", "hotbar", "use item" } },
 	{ title = "Interface", words = {} },
+}
+
+-- The touch screen's list: the left column says what the button's icon shows.
+local TOUCH = {
+	{ "Drag on the left", "Move" },
+	{ "Drag on the right", "Turn the camera" },
+	{ "Arrow up", "Jump; again in the air: double jump, then glide" },
+	{ "Two chevrons", "Dash, hold to sprint" },
+	{ "Crossed swords", "Attack" },
+	{ "Round buttons", "Skills" },
+	{ "Square buttons", "Hotbar" },
+	{ "Satchel", "Bag" },
+	{ "Pin", "Drop a beacon" },
+	{ "Compass", "Guide to the goal" },
+	{ "Scroll", "Book" },
+	{ "Folded map", "Map" },
 }
 
 local SettingsPanel = {}
@@ -98,7 +129,7 @@ local function sliderRow(
 	local range = PlayerSettings.RANGES[key]
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 58)
+	row.Size = UDim2.new(1, 0, 0, 70)
 	row.LayoutOrder = order
 	row.Parent = parent
 	local name = Theme.label(row, title, { size = 16, color = Theme.TEXT })
@@ -109,7 +140,7 @@ local function sliderRow(
 	value.Size = UDim2.fromOffset(90, 22)
 
 	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(8, 36)
+	track.Position = UDim2.fromOffset(8, 43)
 	track.Size = UDim2.new(1, -108, 0, 6)
 	track.BackgroundColor3 = Theme.MUTED
 	track.BackgroundTransparency = 0.5
@@ -132,8 +163,8 @@ local function sliderRow(
 
 	local reset = Theme.button(row, "Reset", 14)
 	reset.BackgroundColor3 = Theme.CLOTH
-	reset.Position = UDim2.new(1, -78, 0, 26)
-	reset.Size = UDim2.fromOffset(74, 30)
+	reset.Position = UDim2.new(1, -78, 0, 24)
+	reset.Size = UDim2.fromOffset(74, 44)
 	reset.Activated:Connect(function()
 		Settings.set(key, range.default)
 	end)
@@ -155,7 +186,7 @@ local function sliderRow(
 	local hit = Instance.new("TextButton") -- taller than the track, so it is easy to grab
 	hit.AnchorPoint = Vector2.new(0, 0.5)
 	hit.Position = UDim2.new(0, -10, 0.5, 0)
-	hit.Size = UDim2.new(1, 20, 0, 32)
+	hit.Size = UDim2.new(1, 20, 0, 44)
 	hit.BackgroundTransparency = 1
 	hit.Text = ""
 	hit.ZIndex = 3
@@ -394,22 +425,13 @@ local function build(): ScreenGui
 
 	local function showControls()
 		local input = UserInputService.PreferredInput
-		if input == Enum.PreferredInput.Touch then -- the touch buttons say what they do
-			textLabel(
-				body,
-				"On a touch screen every action has its own button.",
-				{ size = 16, color = Theme.TEXT },
-				UDim2.fromScale(1, 0)
-			).LayoutOrder =
-				1
-			return
-		end
 		local grouped: { { { string } } } = {}
 		for i = 1, #GROUPS do
 			grouped[i] = {}
 		end
-		local lines: { { string } } = if input == Enum.PreferredInput.Gamepad
-			then Controls.GAMEPAD
+		local lines: { { string } } = if input == Enum.PreferredInput.Touch
+			then TOUCH
+			elseif input == Enum.PreferredInput.Gamepad then Controls.GAMEPAD
 			else Controls.KEYBOARD
 		for _, line in lines do
 			table.insert(grouped[groupOf(line[2])], line)
@@ -589,6 +611,25 @@ end
 -- scale AudioMix.BUSES from the values the table had before any change.
 function SettingsPanel.start()
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
+	-- Roblox's own footsteps, jumps and falls are plain Sounds on each player's root, outside the buses.
+	local body = Instance.new("SoundGroup")
+	body.Name = "CharacterSounds"
+	body.Parent = SoundService
+	local function join(item: Instance)
+		local root = item.Parent
+		if item:IsA("Sound") and root and root.Name == "HumanoidRootPart" and item.SoundGroup == nil then
+			if Players:GetPlayerFromCharacter(root.Parent) then
+				item.SoundGroup = body
+			end
+		end
+	end
+	workspace.DescendantAdded:Connect(join)
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		for _, item in if root then root:GetChildren() else {} do
+			join(item)
+		end
+	end
 	for _, volume in VOLUMES do
 		for _, bus in volume.buses do
 			baseGain[bus] = AudioMix.BUSES[bus]
@@ -602,6 +643,7 @@ function SettingsPanel.start()
 				end
 			end
 		end
+		body.Volume = AudioMix.BUSES.Master * AudioMix.BUSES.Sfx
 	end
 	for _, volume in VOLUMES do
 		apply(volume.key)

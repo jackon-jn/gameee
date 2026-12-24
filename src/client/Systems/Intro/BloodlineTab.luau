@@ -91,7 +91,7 @@ return function(
 	local kind = Page.text(pane, "", height(20, 26), { size = 20, bold = true, alignX = center })
 	kind.LayoutOrder = 2
 	local effect = Page.text(pane, "", height(18, 24), { size = 18, alignX = center })
-	effect.LayoutOrder = 3
+	effect.LayoutOrder = if compact then 5 else 3 -- on a phone the roll row comes first: no scrolling to find it
 	local lore = Page.text(pane, "", 44, { size = 17, color = Theme.MUTED, alignX = center })
 	lore.LayoutOrder = 4
 	lore.Visible = not compact
@@ -130,14 +130,14 @@ return function(
 			end
 		end
 	end
-	local setHealth = bar("Health", 5)
-	local setSpeed = bar("Speed", 6)
+	local setHealth = bar("Health", 6)
+	local setSpeed = bar("Speed", 7)
 
 	local note = Page.text(pane, "", height(30, 40), { size = 17, bold = true, alignX = center })
-	note.LayoutOrder = 7
+	note.LayoutOrder = if compact then 3 else 8
 	Picker.fit(note, 17)
 	local row = Page.box(pane, "Row", UDim2.new(1, 0, 0, 47))
-	row.LayoutOrder = 8
+	row.LayoutOrder = if compact then 4 else 9
 	local roll = Page.button(row, "Roll Bloodline", height(18, 20))
 	roll.Name = "Roll"
 	roll.Position = UDim2.fromOffset(3, 1)

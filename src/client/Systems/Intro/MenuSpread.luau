@@ -31,12 +31,9 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 
 	local center = Enum.TextXAlignment.Center
 	Page.list(left, if compact then 0 else 4, Enum.VerticalAlignment.Center)
-	Page.text(
-		left,
-		"AEVRATHOS",
-		if compact then 14 else 20,
-		{ size = 15, title = true, color = Theme.MUTED, alignX = center }
-	)
+	if not compact then -- on a phone it would lie on the page's printed frame
+		Page.text(left, "AEVRATHOS", 20, { size = 15, title = true, color = Theme.MUTED, alignX = center })
+	end
 	Page.text(
 		left,
 		"Main Menu",
@@ -89,7 +86,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 		text.Position = UDim2.fromOffset(14, 0)
 		text.Size = UDim2.new(1, -32, 0, 0) -- clear of the page edge and the scroll bar
 		-- Narrower than the page and a little up, so the ivy in the corner does not cover a button.
-		local row = Page.box(right, "Row", UDim2.new(0.76, 0, 0, Page.ROW))
+		local row = Page.box(right, "Row", UDim2.new(0.76, 0, 0, Page.ROW + 3)) -- its buttons are 3 px less
 		row.AnchorPoint = Vector2.new(0.5, 1)
 		row.Position = UDim2.new(0.5, 0, 1, -14)
 		return row

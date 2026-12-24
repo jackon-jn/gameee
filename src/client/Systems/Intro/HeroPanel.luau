@@ -136,7 +136,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		scroll.Size = UDim2.fromScale(1, 1)
 		scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 		scroll.Parent = group
-		Page.list(scroll, if compact then 10 else 16)
+		Page.list(scroll, if compact then 6 else 16)
 		local inset = Instance.new("UIPadding")
 		inset.PaddingBottom = UDim.new(0, 10)
 		inset.PaddingLeft = UDim.new(0, 8)
