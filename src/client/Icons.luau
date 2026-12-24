@@ -97,6 +97,7 @@ Icons.BAG = {
 	Fireball = 32,
 	Blink = 33,
 	Speed = 35,
+	["Fishing Rod"] = 8,
 } :: { [string]: number }
 
 -- Points an ImageLabel at one Bag icon.
@@ -109,6 +110,7 @@ end
 
 -- What each usable item and tool is tinted on paper; one without an entry is drawn in dark wood.
 Icons.TINT = {
+	["Fishing Rod"] = Color3.fromRGB(58, 98, 128),
 	HealingDraught = Color3.fromRGB(172, 44, 40),
 	SwiftTonic = Color3.fromRGB(34, 110, 134),
 	EmberElixir = Color3.fromRGB(196, 86, 26),
