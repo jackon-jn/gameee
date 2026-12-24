@@ -34,6 +34,8 @@ local folder: Folder? = nil
 local motes: { Part } = {}
 local pillar: Part? = nil
 local targetStep = 0
+local YARD = HubLayout.FORGE_YARD
+local FORGE = Vector2.new((YARD.x0 + YARD.x1) / 2, (YARD.z0 + YARD.z1) / 2)
 local targetGround: Vector3? = nil
 
 local function step(): number
@@ -54,7 +56,9 @@ local function refresh()
 	end
 	local n = step()
 	local data = Quest.STEPS[n]
-	panel.Visible = data ~= nil and not player:GetAttribute("CardsAside") -- set while the Chronicler writes there
+	panel.Visible = data ~= nil
+		and not player:GetAttribute("CardsAside") -- set while the Chronicler writes there
+		and not player:GetAttribute("ForgeHint") -- the first errand comes alone
 	if data then
 		titleLabel.Text = if narrow then data.title else `{n}/{#Quest.STEPS}  {data.title}`
 		local hits = player:GetAttribute("StoryHits")
@@ -147,8 +151,8 @@ end
 
 local function update()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local n = step()
-	local point = HubLayout.STORY[n]
+	local n = if player:GetAttribute("ForgeHint") then 0 else step() -- 0: a new player's first errand, the forge
+	local point = if n == 0 then FORGE else HubLayout.STORY[n]
 	if not folder or not root or not root:IsA("BasePart") or not point then
 		for _, part in motes do
 			part.Transparency = 1
@@ -200,6 +204,7 @@ function StoryQuest.start()
 	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
 	player:GetAttributeChangedSignal("StoryHits"):Connect(refresh)
 	player:GetAttributeChangedSignal("CardsAside"):Connect(refresh)
+	player:GetAttributeChangedSignal("ForgeHint"):Connect(refresh)
 	RunService.RenderStepped:Connect(update)
 	Net.onClient("StoryQuest.Done", function(n: any, gold: any)
 		local data = if type(n) == "number" then Quest.STEPS[n] else nil

@@ -2,6 +2,7 @@
 -- Headless spec for the capital's pilot district (`lune run test`): lanes stay wide enough, doors stay reachable,
 -- nothing stands in an existing hub building, and no spot shows the whole street or the whole plaza.
 local CapitalLayout = require(script.Parent.CapitalLayout)
+local CivilianConfig = require(script.Parent.CivilianConfig)
 local HubLayout = require(script.Parent.HubLayout)
 
 type Block = CapitalLayout.Block
@@ -10,6 +11,7 @@ type Rect = { id: string, x0: number, z0: number, x1: number, z1: number }
 local V2 = Vector2.new
 local STREET_SEEN = 0.5 -- the most of the street one look from a lane may show
 local PLAZA_SEEN = 0.7
+local SLOT = 6 -- a gap narrower than this catches a running character: close it or widen it
 
 local function rect(id: string, c: Vector2, size: Vector2): Rect
 	return { id = id, x0 = c.X - size.X / 2, z0 = c.Y - size.Y / 2, x1 = c.X + size.X / 2, z1 = c.Y + size.Y / 2 }
@@ -17,6 +19,12 @@ end
 
 local function overlap(a: Rect, b: Rect): boolean
 	return a.x0 < b.x1 and b.x0 < a.x1 and a.z0 < b.z1 and b.z0 < a.z1
+end
+
+-- How far apart two footprints stand; 0 when they touch.
+local function gap(a: Rect, b: Rect): number
+	local dx = math.max(a.x0 - b.x1, b.x0 - a.x1, 0)
+	return V2(dx, math.max(a.z0 - b.z1, b.z0 - a.z1, 0)).Magnitude
 end
 
 local function samples(points: { Vector2 }, step: number): { Vector2 }
@@ -69,18 +77,35 @@ return function()
 	table.insert(old, rect("Bulletin", HubLayout.BULLETIN.at, V2(12, 8)))
 	table.insert(old, rect("HitchingPost", HubLayout.HITCHING_POST, V2(14, 8)))
 	table.insert(old, rect("Kiosk", HubLayout.KIOSK.at, V2(12, 12)))
+	local function clear(a: Rect, b: Rect)
+		assert(not overlap(a, b), `{a.id} stands in {b.id}`)
+		local d = gap(a, b)
+		-- the forge yard is a floor with a low fence, not a wall
+		assert(d == 0 or d >= SLOT or b.id == "ForgeYard", `{d} studs between {a.id} and {b.id}`)
+	end
 	for i, a in rects do
 		for j = i + 1, #rects do
-			assert(not overlap(a, rects[j]), `{a.id} stands in {rects[j].id}`)
+			clear(a, rects[j])
 		end
 		for _, o in old do
-			assert(not overlap(a, o), `{a.id} stands in {o.id}`)
+			clear(a, o)
 		end
 		local ground = HubLayout.groundY(blocks[i].c.X, blocks[i].c.Y)
 		for _, corner in { V2(a.x0, a.z0), V2(a.x1, a.z0), V2(a.x0, a.z1), V2(a.x1, a.z1) } do
 			-- a pier stands on its own foundation, a house needs level ground
-			local slack = if blocks[i].kind == "Pier" then 3 else 1
+			local slack = if blocks[i].kind == "Pier" or blocks[i].kind == "Mill" then 3 else 1
 			assert(math.abs(HubLayout.groundY(corner.X, corner.Y) - ground) < slack, `{a.id} hangs over a slope`)
+		end
+	end
+
+	-- spans: nothing tall reaches into what hangs overhead
+	for _, span in CapitalLayout.SPANS do
+		local over = rect(span.id, span.c, span.size)
+		for i, a in rects do
+			assert(blocks[i].height <= span.bottom or not overlap(over, a), `{span.id} hangs in {a.id}`)
+		end
+		for _, o in old do
+			assert(not overlap(over, o), `{span.id} hangs in {o.id}`)
 		end
 	end
 
@@ -100,6 +125,17 @@ return function()
 		end
 	end
 
+	-- townsfolk walk straight from node to node, up to 2 studs beside the line (server Civilians LANE), 1 more for the body
+	for _, link in CivilianConfig.LINKS do
+		local a, b = CivilianConfig.NODES[link[1]], CivilianConfig.NODES[link[2]]
+		for _, block in onLanes do
+			assert(
+				not CapitalLayout.crosses(V2(a.X, a.Z), V2(b.X, b.Z), block, 3),
+				`townsfolk walk through {block.id} between {link[1]} and {link[2]}`
+			)
+		end
+	end
+
 	-- doors: a DOOR_WIDTH path of 8 studs in front of each one, clear of every other block
 	local front: { Block } = table.clone(blocks)
 	for name, b in HubLayout.BUILDINGS :: { [string]: any } do
@@ -108,7 +144,9 @@ return function()
 	for _, b in front do
 		if b.door then
 			local out = if b.door == "S" then 1 else -1
-			local sill = V2(b.c.X, b.c.Y + out * b.size.Y / 2)
+			-- the old shops have their door in the middle, the new houses beside the shop window
+			local x = if HubLayout.BUILDINGS[b.id] then b.c.X else CapitalLayout.doorX(b)
+			local sill = V2(x, b.c.Y + out * b.size.Y / 2)
 			for _, other in blocks do
 				if other.id ~= b.id then
 					assert(

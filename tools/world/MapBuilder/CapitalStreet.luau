@@ -176,6 +176,19 @@ local function sign(put: Put, text: string, at: Vector3)
 	back.Parent = board
 end
 
+-- Thin pieces on a wall that already casts a shadow.
+local NO_SHADOW = {
+	Awning = true,
+	Band = true,
+	Beam = true,
+	Door = true,
+	Post = true,
+	ShopWindow = true,
+	Sign = true,
+	SignArm = true,
+	Window = true,
+}
+
 local BUILD: { [string]: (Kit: any, parent: Instance, b: any, y: number, low: number) -> () } = {}
 
 -- Stone shop floor, plaster storeys that jut out over it, timber bands, a pitched roof. Solid: nobody goes in yet.
@@ -194,12 +207,13 @@ function BUILD.House(Kit, parent, b, y, low)
 	end
 	-- the door sits to one side, the shop window and its awning fill the rest of the front
 	local front = -d / 2 + 1.5
-	put("Door", V3(-w / 4, 5.5, front), V3(8, 10, 0.6), "WoodPlanks", false)
-	put("ShopWindow", V3(w / 4, 6, front), V3(w / 2 - 4, 6, 0.4), "HPaper", false)
-	put("Awning", V3(w / 4, 10.5, front - 1.8), V3(w / 2 - 2, 0.4, 3.6), "BanBlue", false)
+	local shopSide = if b.flip then -1 else 1
+	put("Door", V3(-shopSide * w / 4, 5.5, front), V3(8, 10, 0.6), "WoodPlanks", false)
+	put("ShopWindow", V3(shopSide * w / 4, 6, front), V3(w / 2 - 4, 6, 0.4), "HPaper", false)
+	put("Awning", V3(shopSide * w / 4, 10.5, front - 1.8), V3(w / 2 - 2, 0.4, 3.6), "BanBlue", false)
 	put("Chimney", V3(w / 2 - 4, h + 6, d / 4), V3(3, 14, 3), "CastleAshlar")
 	if b.sign then
-		sign(put, b.sign, V3(0, 11, -d / 2 - 2.4))
+		sign(put, b.sign, V3(0, 13.2, -d / 2 - 2.4)) -- above the awnings, so a row of them never hides it
 	end
 	local rect = { x0 = b.c.X - w / 2, z0 = b.c.Y - d / 2, x1 = b.c.X + w / 2, z1 = b.c.Y + d / 2 }
 	local look = if b.roof == "Slate" then "SlateRoof" else "TerracottaRoof"
@@ -285,6 +299,39 @@ function BUILD.Planter(Kit, parent, b, y)
 	put("Crown", V3(0, h - 6, 0), V3(w - 1, 12, d - 1), "MossyCliff", false)
 end
 
+-- The landmark at the street's west end; its sails face the people walking towards it.
+function BUILD.Mill(Kit, parent, b, y, low)
+	local base = P.cf(b.c.X, y, b.c.Y)
+	local put = placer(Kit, parent, base)
+	local w, h = b.size.X, b.height
+	put("Base", V3(0, (14 + low - y - 2) / 2, 0), V3(w, 16 + y - low, w), "CastleAshlar")
+	put("Tower", V3(0, 22, 0), V3(w - 4, 16, w - 4), "CreamPlaster")
+	put("Tower", V3(0, (30 + h - 8) / 2, 0), V3(w - 8, h - 38, w - 8), "CreamPlaster")
+	put("Door", V3(0, 5.5, -w / 2), V3(8, 10, 0.6), "WoodPlanks", false)
+	local half = w / 2 - 4
+	local rect = { x0 = b.c.X - half, z0 = b.c.Y - half, x1 = b.c.X + half, z1 = b.c.Y + half }
+	Kit.gable(parent, "Roof", rect, y + h - 8, 8, 1.5, "SlateRoof")
+	local hub = V3(half + 2, h - 13, 0)
+	put("Axle", V3(half + 1, hub.Y, 0), V3(4, 2, 2), "DarkTimber", false)
+	for i = 0, 3 do
+		local sail = put("Sail", hub, V3(0.6, 17, 4.5), "HCloth", false)
+		sail.CFrame = base * CFrame.new(hub) * CFrame.Angles(math.pi / 4 + i * math.pi / 2, 0, 0) * CFrame.new(0, 10, 0)
+	end
+end
+
+-- Two arms for people coming out of the gatehouse: the forge street to the left, the shrine and the inn to the right.
+function BUILD.Signpost(Kit, parent, b, y)
+	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
+	put("Pole", V3(0, b.height / 2, 0), V3(0.8, b.height, 0.8), "DarkTimber")
+	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
+		local at = V3(arm[1] * 2.5, b.height + 0.4 - i * 1.9, 0.6)
+		local board = put("Sign", at, V3(8, 1.6, 0.4), "WoodPlanks", false)
+		P.signText(board, arm[2], Color3.fromRGB(250, 236, 200))
+		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
+		gui.Face = Enum.NormalId.Back
+	end
+end
+
 -- A house or gate arch over the way.
 local function span(Kit: any, parent: Instance, HL: any, s: any)
 	local y = HL.groundY(s.c.X, s.c.Y)
@@ -298,8 +345,15 @@ local function span(Kit: any, parent: Instance, HL: any, s: any)
 		if stone then "CastleAshlar" else "CreamPlaster"
 	)
 	put("Beam", V3(0, s.bottom + 0.5, 0), V3(w + 0.8, 1, d), "DarkTimber")
-	for _, side in { -1, 1 } do
-		put("Window", V3(side * w / 2, (s.bottom + s.top) / 2, 0), V3(0.4, 5, 4), "HPaper", false)
+	if s.sign then -- read from the plaza, east of the arch
+		local board = put("Sign", V3(w / 2 + 0.6, (s.bottom + s.top) / 2, 0), V3(0.4, 6, d - 8), "WoodPlanks", false)
+		P.signText(board, s.sign, Color3.fromRGB(250, 236, 200))
+		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
+		gui.Face = Enum.NormalId.Right
+	else
+		for _, side in { -1, 1 } do
+			put("Window", V3(side * w / 2, (s.bottom + s.top) / 2, 0), V3(0.4, 5, 4), "HPaper", false)
+		end
 	end
 	if s.roof then
 		local rect = { x0 = s.c.X - w / 2, z0 = s.c.Y - d / 2, x1 = s.c.X + w / 2, z1 = s.c.Y + d / 2 }
@@ -406,16 +460,21 @@ return function(Kit: any, mode: string?): string
 	end
 
 	P.section(Kit, "CapitalStreet")
+	-- what a new player stands on and in arrives in one piece
+	local gate = Kit.model(own, "Gatehouse")
+	gate.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	for _, b in CL.BLOCKS do
 		local y, low = ground(HL, b.c, b.size)
-		BUILD[b.kind](Kit, Kit.model(own, b.id), b, y, low)
+		BUILD[b.kind](Kit, Kit.model(if string.find(b.id, "^GateTower") then gate else own, b.id), b, y, low)
 	end
 	for _, s in CL.SPANS do
-		span(Kit, Kit.model(own, s.id), HL, s)
+		span(Kit, Kit.model(if s.id == "GatehouseHall" then gate else own, s.id), HL, s)
 	end
-	arrival(Kit, Kit.model(own, "Arrival"), HL, CL)
+	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
 	for _, d in own:GetDescendants() do
 		if d:IsA("BasePart") then
+			d.CanTouch = d:IsA("SpawnLocation")
+			d.CastShadow = d.CastShadow and not NO_SHADOW[d.Name]
 			d.Color = GREY[d.MaterialVariant] or d.Color
 			d.Material, d.MaterialVariant = Enum.Material.SmoothPlastic, ""
 		end
