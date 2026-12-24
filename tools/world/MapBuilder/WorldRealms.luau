@@ -314,8 +314,22 @@ local function gate(Kit: any, R: any): string
 	return `gate at y {math.round(y)}`
 end
 
+local MELT, CRUST = Color3.fromRGB(150, 66, 14), Color3.fromRGB(74, 48, 42)
 local function lava(Kit: any, model: Instance, min: Vector3, max: Vector3)
-	Kit.box(model, "Lava", min, max, "Lava")
+	-- a bare Neon sheet this size reads as a flat yellow floor: a darker melt under plates of cooled crust instead.
+	-- The plates don't collide, so the lava still burns whoever steps on one.
+	Kit.box(model, "Lava", min, max, "Lava").Color = MELT
+	local rng = Random.new(7)
+	for x = min.X + 16, max.X - 16, 30 do
+		for z = min.Z + 16, max.Z - 16, 30 do
+			local size = V3(rng:NextNumber(20, 31), 0.4, rng:NextNumber(20, 31))
+			local at = V3(x + rng:NextNumber(-3, 3), max.Y + rng:NextNumber(0.1, 0.2), z + rng:NextNumber(-3, 3))
+			local spin = CFrame.Angles(0, rng:NextNumber(-0.5, 0.5), 0)
+			local plate = Kit.part(model, "LavaCrust", size, CFrame.new(at) * spin, "DarkAshlar", false)
+			plate.Material, plate.MaterialVariant, plate.Color = Enum.Material.Basalt, "", CRUST
+			plate.CastShadow = false
+		end
+	end
 	local zone = Kit.box(model, "LavaZone", min, max + V3(0, 0.9, 0), "Lava", false)
 	zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 	Kit.tag(zone, "Lava")
