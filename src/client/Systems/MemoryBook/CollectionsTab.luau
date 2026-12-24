@@ -73,7 +73,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			return
 		end
 		for i, c in d.collections do
-			local tab = Ui.tab(tabRow, c.name, 96, i)
+			local tab = Ui.tab(tabRow, c.name, 112, i)
 			Theme.openTab(tab, i == picked)
 			tab.Activated:Connect(function()
 				picked, opened = i, nil
