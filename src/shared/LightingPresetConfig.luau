@@ -1,5 +1,5 @@
 --!strict
--- The golden-afternoon lighting look (pure data) that Ambience blends in for the golden afternoon.
+-- Lighting looks as pure data: the golden afternoon, and the royal capital's noon, night and rain. Ambience blends them in.
 local LightingPresetConfig = {}
 
 LightingPresetConfig.HERO_CLOCK = 16.5 -- the middle of the golden hour: the sun stands about 22 degrees over the west road
@@ -32,6 +32,62 @@ LightingPresetConfig.GOLDEN = {
 	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
 	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
 }
+
+-- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
+-- golden hour and dusk stay the world's. Noon: blue sky, round white clouds, far towers fading to pale violet. Night: blue
+-- shade the orange lanterns stand out against, clear enough to see the next street. Rain: soft grey-blue, still readable.
+LightingPresetConfig.CAPITAL = {
+	day = {
+		brightness = 2.8,
+		exposure = 0.05,
+		density = 0.2,
+		haze = 1,
+		saturation = 0.24,
+		cover = 0.5,
+		cloudDensity = 0.8,
+		cloudColor = Color3.fromRGB(255, 255, 255),
+		atmoColor = Color3.fromRGB(214, 212, 232),
+		decay = Color3.fromRGB(178, 182, 222),
+		tint = Color3.fromRGB(255, 250, 240),
+	},
+	night = {
+		brightness = 0.9,
+		exposure = 0.3,
+		density = 0.34,
+		haze = 2,
+		saturation = -0.05,
+		cover = 0.6,
+		cloudColor = Color3.fromRGB(58, 68, 98),
+		atmoColor = Color3.fromRGB(58, 70, 104),
+		decay = Color3.fromRGB(42, 52, 84),
+		tint = Color3.fromRGB(216, 224, 246),
+		ambient = Color3.fromRGB(70, 82, 112),
+		outdoor = Color3.fromRGB(78, 92, 128),
+	},
+	rain = {
+		brightness = 1.2,
+		exposure = 0.15,
+		density = 0.38,
+		haze = 2.4,
+		saturation = -0.05,
+		cover = 0.9,
+		cloudColor = Color3.fromRGB(140, 148, 166),
+		atmoColor = Color3.fromRGB(150, 162, 186),
+		decay = Color3.fromRGB(120, 132, 160),
+		tint = Color3.fromRGB(228, 235, 248),
+		ambient = Color3.fromRGB(104, 114, 134),
+		outdoor = Color3.fromRGB(124, 136, 158),
+	},
+}
+
+-- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
+LightingPresetConfig.LANTERN_TOWNS =
+	{ Hub = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }
+
+-- 1 at noon (9.5 to 15.2), 0 from the golden hour through the night to sunrise: how much of a noon-only look shows.
+function LightingPresetConfig.noonShare(clock: number): number
+	return math.clamp(math.min((clock - 7.5) / 2, LightingPresetConfig.GOLDEN_FROM - clock), 0, 1)
+end
 
 -- Lighting.ColorShift_Top by ClockTime: colour added to what the sun or moon lights, so the key light is warm while the
 -- shade keeps the sky's cool fill. Ambience fades it out in rain, indoors and under ground.

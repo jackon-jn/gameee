@@ -19,6 +19,9 @@ export type Mood = {
 	clock: number?, -- Solarian: the sky holds this hour inside the realm (client look only)
 	sunShift: Color3?, -- Lighting.ColorShift_Top target, in place of the clock's own (LightingPresetConfig.SUN)
 	rays: number?, -- SunRays intensity target
+	cover: number?, -- cloud cover
+	ambient: Color3?, -- shade colours
+	outdoor: Color3?,
 	moonScale: number?, -- Noctis: a crimson Blood Moon stands in for the moon, this many times its size
 	night: NightMood?, -- blended in from dusk to full night and out again by dawn (Ambience Moods.nightAt)
 }
@@ -112,11 +115,12 @@ Kingdoms.BY_ID = {
 			tint = c(200, 255, 205),
 			atmoColor = c(130, 205, 150),
 			decay = c(80, 170, 110),
-			saturation = 0.1,
-			haze = 2,
-			density = 0.36,
-			brightnessMul = 0.95,
+			saturation = 0.13,
+			haze = 2.1,
+			density = 0.37,
+			brightnessMul = 0.77,
 			exposureAdd = 0,
+			cover = 0.46,
 		},
 		fx = { texture = SPARK, color = c(190, 245, 140), rate = 20, speed = 0.8, size = 0.35, drift = 0.6 },
 		bed = { sound = "BirdsLoop", volume = 0.35, dayOnly = true },
@@ -127,15 +131,18 @@ Kingdoms.BY_ID = {
 		motto = "The dark keeps what the day forgets.",
 		crest = { image = "rbxassetid://81001197979051", color = c(150, 90, 200), trim = c(235, 150, 170) },
 		mood = {
-			weight = 0.75,
+			weight = 0.9, -- dark at every hour, like cold moonlight
 			tint = c(236, 214, 246),
 			atmoColor = c(128, 108, 160),
 			decay = c(76, 71, 116),
-			saturation = -0.06,
-			haze = 2.2,
-			density = 0.38,
-			brightnessMul = 0.85,
-			exposureAdd = 0.05,
+			ambient = c(74, 80, 120),
+			outdoor = c(96, 102, 146),
+			saturation = -0.19,
+			haze = 2.5,
+			density = 0.42,
+			brightnessMul = 0.3,
+			exposureAdd = 0.17,
+			cover = 0.82,
 			moonScale = 2.2,
 			sunShift = c(4, 6, 26), -- cold light on dark stone at every hour
 			night = {
@@ -167,11 +174,12 @@ Kingdoms.BY_ID = {
 			tint = c(255, 196, 150),
 			atmoColor = c(131, 56, 31),
 			decay = c(66, 28, 18),
-			saturation = -0.04,
-			haze = 2.6,
-			density = 0.46,
-			brightnessMul = 0.85,
+			saturation = -0.01,
+			haze = 3.2,
+			density = 0.5,
+			brightnessMul = 0.45,
 			exposureAdd = 0,
+			cover = 0.95,
 		},
 		fx = { texture = SMOKE, color = c(120, 100, 90), rate = 40, speed = 4, size = 0.6, drift = -3 },
 		bed = { sound = "FireLoop", volume = 0.3, dayOnly = false },

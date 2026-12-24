@@ -1,6 +1,7 @@
 --!strict
 -- Headless spec for LightingPresetConfig (`lune run test`).
 local LightingPresetConfig = require(script.Parent.LightingPresetConfig)
+local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
 	local g = LightingPresetConfig.GOLDEN
@@ -21,6 +22,24 @@ return function()
 		g.sky.cover >= 0 and g.sky.cover <= 1 and g.sky.cloudDensity >= 0 and g.sky.cloudDensity <= 1,
 		"sky in range"
 	)
+	for name, look in LightingPresetConfig.CAPITAL :: { [string]: any } do
+		assert(look.brightness > 0 and look.brightness <= 3, name .. ": above 3 the sun washes the walls out")
+		assert(look.density >= 0.18 and look.density < 0.4, name .. ": the next street stays readable")
+		assert(look.haze >= 0 and look.haze <= 3 and math.abs(look.exposure) <= 1, name .. " haze and exposure")
+		assert(math.abs(look.saturation) <= 1 and look.cover >= 0 and look.cover <= 1, name .. " grade and clouds")
+	end
+	local night = LightingPresetConfig.CAPITAL.night
+	assert(night.ambient.B > night.ambient.R and night.outdoor.B > night.outdoor.R, "the capital's night shade is blue")
+	local noon = LightingPresetConfig.noonShare
+	assert(noon(9.5) == 1 and noon(12) == 1 and noon(15.2) > 0.999, "the capital's noon look is full at noon")
+	assert(noon(0) == 0 and noon(7) == 0 and noon(LightingPresetConfig.HERO_CLOCK) == 0 and noon(22) == 0, "noon only")
+	local zones = {}
+	for _, zone in WorldLayout.ZONES do
+		zones[zone.id] = true
+	end
+	for id in LightingPresetConfig.LANTERN_TOWNS :: { [string]: boolean } do
+		assert(zones[id], id .. " is not a zone")
+	end
 	local shift = LightingPresetConfig.sunShift
 	assert(shift(16.5).R > shift(16.5).B and shift(12).R > shift(12).B, "the sun is warm")
 	assert(shift(0).B > shift(0).R and shift(24) == shift(0), "the moon is cold, with no jump at midnight")
