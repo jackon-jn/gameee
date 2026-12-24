@@ -10,7 +10,6 @@ local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
 
 local PROMPT_RANGE = 12
 local CHECK_SECONDS = 1
-local SEAT_SETTLE = 0.25 -- seconds the hull stays anchored under a new driver
 local MAX_OFF = 8 -- studs above or below the sea at which a skiff is lost
 local MIN_UPRIGHT = 0.4 -- the hull's up vector may lean this far
 
@@ -187,11 +186,6 @@ local function launch(index: number, mooring: SwimConfig.Mooring, folder: Folder
 		local driver = seat.Occupant
 		prompt.Enabled = driver == nil
 		if driver then
-			-- Loose at once, the hull would be pulled to where the driver stood (into the pier) instead of the driver to it.
-			task.wait(SEAT_SETTLE)
-			if turn ~= mine then
-				return
-			end
 			local player = driver.Parent and Players:GetPlayerFromCharacter(driver.Parent)
 			hull.Anchored = false
 			if player then
