@@ -276,6 +276,10 @@ local function houses(Kit: any): string
 		x1 = yard.c.X + yard.size.X / 2,
 		z1 = yard.c.Y + yard.size.Y / 2,
 	})
+	for _, b in Kit.shared("CapitalLayout").BLOCKS do
+		local half = b.size / 2
+		table.insert(rects, { x0 = b.c.X - half.X, z0 = b.c.Y - half.Y, x1 = b.c.X + half.X, z1 = b.c.Y + half.Y })
+	end
 	local function kept(p: Vector2, pad: number): boolean
 		for _, k in keep do
 			if (p - k.c).Magnitude < k.r + pad then

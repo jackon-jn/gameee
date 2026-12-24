@@ -568,7 +568,7 @@ Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROB
 
 ## Vista hook, movement, combat HUD and world era (2026-12-17)
 
-Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, look south-south-east over the Central Meadows to the first waystone, the stone viaduct and the World Tree on the horizon; sprint, dash, double jump and glide down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
+Owner: jackon-jn. The first 30 seconds from a cold join: arrive in the dark passage of the capital's south gatehouse and look north through it over the bright plaza to the Book Tower (`src/shared/CapitalLayout.luau`, greybox since 2026-12-25; it replaces the south-south-east view from the gazebo pads); walk out into the plaza with the shop street on the left; sprint, dash, double jump and glide down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
 
 ### Shared configs (pure, each checked by its `.spec`)
 

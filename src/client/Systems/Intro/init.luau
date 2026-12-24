@@ -1,6 +1,6 @@
 --!strict
 -- The way into the game on every join: the tome menu (TomeMenu.luau), then the camera and controls go back to the player
--- on the hub pad, facing the vista. First-timers also get the forge hint.
+-- on the arrival pad, facing the way the pad faces. First-timers also get the forge hint.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,23 +8,18 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
-local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 local CombatHud = require(script.Parent.CombatHud)
 local TomeMenu = require(script.TomeMenu)
 
 local Intro = {}
 
-local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 100 away)
+local HINT_RANGE = 500 -- studs from the first spawn; past this the forge hint goes away (the anvil is about 330 away)
 local ANVIL_REACHED = 12 -- studs from a ForgeAnvil; there the anvil's own prompt takes over from the hint
--- Handover on a hub pad: face the south-east vista (Meadowgate Waystone, cathedral and world tree beyond), nearly level
--- over the town rim. Custom puts the camera at focus - look * zoom.
+-- Handover on an arrival pad: out of the gatehouse, over the plaza to the Book Tower. Custom puts the camera at focus - look * zoom.
 local HANDOVER_ZOOM = 10
-local VISTA_STONE = "Meadowgate" -- WorldLayout.WAYSTONES id the first view faces
-local VISTA_PITCH = math.rad(3) -- just below level: the town rim, world tree and eastern rifts fill the frame
-local HUB_AIM_RANGE = 120 -- studs from the hub Waystone; closer than this the handover faces the vista
 
--- Gives the camera and controls back, with the player looking out from the hub.
+-- Gives the camera and controls back, with the player looking the way the pad faces.
 local function handOver(controls: any)
 	local player = Players.LocalPlayer
 	local camera = workspace.CurrentCamera :: Camera
@@ -36,23 +31,9 @@ local function handOver(controls: any)
 		end
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
-			-- Custom keeps the current look direction: on a hub pad, face the vista (and turn the body to it), not whatever it last saw.
+			-- Custom keeps the current look direction, so look where the pad turned the body, not wherever the menu last looked.
 			local focus = root.Position + Vector3.new(0, 1.5, 0)
 			local look = root.CFrame.LookVector
-			local vista: Vector2? = nil
-			for _, entry in WorldLayout.WAYSTONES do
-				if entry.id == VISTA_STONE then
-					vista = entry.at
-				end
-			end
-			for _, stone in CollectionService:GetTagged("Waystone") do
-				local flat = if stone:IsA("BasePart") then (stone.Position - focus) * Vector3.new(1, 0, 1) else nil
-				if vista and flat and stone:GetAttribute("Hub") == true and flat.Magnitude < HUB_AIM_RANGE then
-					local toVista = Vector3.new(vista.X - focus.X, 0, vista.Y - focus.Z).Unit
-					look = toVista * math.cos(VISTA_PITCH) - Vector3.yAxis * math.sin(VISTA_PITCH)
-					root.CFrame = CFrame.lookAt(root.Position, root.Position + toVista)
-				end
-			end
 			camera.CFrame = CFrame.lookAt(focus - look * HANDOVER_ZOOM, focus)
 			-- Custom starts at the pinned zoom, then the player's own zoom range comes back (min first: max >= min).
 			local minZoom, maxZoom = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
