@@ -13,6 +13,8 @@ local FOV_EASE = 6 -- per second
 local STREAKS = 40 -- a second at a full gallop
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
 local WALL_GAP = 0.6 -- studs the turned view stays off a wall
+local HEAD_ROOM = 9 -- studs ahead of the rider that the stag's antlers fill
+local OVER_HEAD = Vector3.new(0, 1.5, 0) -- where the view turns when it would land in the antlers
 
 local viewParams = RaycastParams.new()
 viewParams.RespectCanCollide = true
@@ -146,8 +148,11 @@ function Fx.lookBack(on: boolean)
 		local turned = centre * CFrame.Angles(0, math.pi, 0) * centre:Inverse() * camera.CFrame
 		local out = turned.Position - centre.Position
 		local wall = workspace:Raycast(centre.Position, out, viewParams)
-		if wall then
-			turned = turned.Rotation + centre.Position + out.Unit * math.max(0, wall.Distance - WALL_GAP)
+		local room = if wall then wall.Distance - WALL_GAP else out.Magnitude
+		if room < HEAD_ROOM then
+			turned = turned.Rotation + centre.Position + OVER_HEAD
+		elseif wall then
+			turned = turned.Rotation + centre.Position + out.Unit * room
 		end
 		camera.CFrame = turned
 	end)
