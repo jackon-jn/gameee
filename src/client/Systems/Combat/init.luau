@@ -90,6 +90,7 @@ type CharState = {
 	from: WeaponAnims.Row?, -- the pose of the clip this one cut short
 	look: Look.Look?, -- the model in its hands
 	shroud: SoulKit.Worn?, -- the soul fire on whoever holds it
+	flared: boolean?, -- the aura has shot up for this draw
 	seat: CFrame, -- where its handle was last, seen from the character
 	trails: Trails?,
 	trailOn: boolean,
@@ -968,8 +969,12 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		-- on the back the hilt would stand beside the eyes
 		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
 		if s.shroud then
-			local held = s.ready and not s.stowed and s.shown > 0.5 and not near
-			s.shroud.step(info.dt, if held then 1 else 0, Look.power(s.look))
+			local drawn = s.ready and not s.stowed and s.shown > 0.5
+			if drawn and not s.flared and not near then
+				SoulKit.flare(char, tierScale())
+			end
+			s.flared = drawn
+			s.shroud.step(info.dt, if drawn and not near then 1 else 0, Look.power(s.look))
 		end
 	end
 	local arm = char:FindFirstChild("Right Arm")

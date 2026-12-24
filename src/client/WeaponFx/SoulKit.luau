@@ -94,6 +94,49 @@ local STREAK: Kit.Spec = { -- thin lines of light that rise
 	shades = { 0.2, 0 },
 	alpha = { 1, 0.25, 1 },
 }
+local SPIRE: Kit.Spec = { -- pointed flames that shoot up round a body: the aura of a fighter who powers up
+	texture = asset(6954174382), -- on black, so it must glow: with emission 0 it is a dark square
+	size = { 1, 3.8, 2.4, 0.3 },
+	life = { 0.3, 0.5 },
+	speed = { 6, 11 },
+	spread = 10,
+	accel = Vector3.new(0, 12, 0),
+	rot = { -90, -90 },
+	orient = ALONG,
+	locked = true,
+	emission = 1,
+	brightness = 1.6,
+	shades = { 0.2, 0, -0.3 },
+	alpha = { 1, 0.2, 0.4, 1 },
+	zOffset = -1.2, -- behind the body, so it shows as a rim round it
+}
+local SHADE: Kit.Spec = { -- the dark smoke under those flames, so they can be read on bright grass
+	texture = asset(16924869176),
+	grid = G4,
+	size = { 1.6, 3.4, 1.6 },
+	life = { 0.4, 0.6 },
+	speed = { 5, 8 },
+	spread = 8,
+	rot = { -12, 12 },
+	locked = true,
+	emission = 0,
+	shades = { 0, 0, -0.3 },
+	alpha = { 1, 0.45, 0.6, 1 },
+	zOffset = -1.6,
+}
+local WAVE: Kit.Spec = { -- a ring of wind that runs out over the floor
+	texture = asset(6805553497),
+	size = { 0.5, 5, 7.5 },
+	life = { 0.4, 0.55 },
+	speed = { 0.2, 0.2 },
+	spread = 0,
+	rot = { 0, 360 },
+	orient = Enum.ParticleOrientation.VelocityPerpendicular,
+	emission = 1,
+	brightness = 1.6,
+	shades = { 0.2, 0, -0.3 },
+	alpha = { 0.6, 0.15, 1 },
+}
 local GLINT: Kit.Spec = { -- a four-pointed star
 	texture = asset(13711999895),
 	size = { 0, 1, 0 },
@@ -488,6 +531,22 @@ local function shine(crown: Model?, level: number)
 	end
 end
 
+-- The moment the sword is out: the aura shoots up once, a ring runs over the floor, and only the weak aura stays.
+function SoulKit.flare(char: Model, scale: number)
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local feet = root.Position - Vector3.new(0, 2.8, 0)
+	for i = 1, 10 do
+		local side = CFrame.new(feet) * CFrame.Angles(0, i * math.pi / 5, 0) * CFrame.new(0, 0, 2)
+		Kit.burst(SPIRE, side * CFrame.Angles(0.22, 0, 0), TEAL, 1.9, 1)
+	end
+	Kit.burst(WAVE, CFrame.new(feet + Vector3.new(0, 0.4, 0)), GLOW, 1.5, 2)
+	Kit.burst(STREAK, CFrame.new(feet + Vector3.new(0, 1, 0)), GLOW, 2.4, math.ceil(10 * scale))
+	Kit.flash(root.Position, TEAL, 14)
+end
+
 -- The shroud on the one who holds the sword. Nil when the body is not there yet.
 function SoulKit.person(char: Model, scale: number): Worn?
 	local torso, head = char:FindFirstChild("Torso"), char:FindFirstChild("Head")
@@ -513,6 +572,24 @@ function SoulKit.person(char: Model, scale: number): Worn?
 	end
 	for _, item in list do
 		table.insert(made, item.emitter)
+	end
+	-- A weak aura of flames from the feet to over the head. They start on a ring round the body and lean out a little:
+	-- a box throws them up through the body, where nobody sees them, and a cylinder throws them sideways.
+	local shell = still("SoulAura", Vector3.one, torso, CFrame.new(0, -1.4, 0))
+	shell.Parent = char
+	table.insert(made, shell)
+	for i = 1, 8 do
+		local spot = Instance.new("Attachment")
+		spot.CFrame = CFrame.Angles(0, i * math.pi / 4, 0)
+			* CFrame.new(0, if i % 2 == 0 then -0.9 else 0.5, 1.5)
+			* CFrame.Angles(0.14, 0, 0)
+		spot.Parent = shell
+		wear(list, spot, SPIRE, TEAL, 1, 8 * scale)
+		if i % 2 == 0 then
+			wear(list, spot, SHADE, DEEP, 1, 6 * scale)
+		else
+			wear(list, spot, SPIRE, GLOW, 0.6, 4 * scale)
+		end
 	end
 	-- the air of the crown: the blade's own smoke, light and sparks, smaller
 	local air, weld = still("SoulCrownAir", Vector3.new(1.95, 0.4, 1.65), head, CROWN_AT)
