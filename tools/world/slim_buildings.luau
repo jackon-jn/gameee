@@ -19,6 +19,7 @@ local FOLDERS = {
 	"SpawnHub.Terraces",
 	"SpawnHub.SpawnGrove.Ruins",
 	"SpawnHub.SpawnFrame",
+	"SpawnHub.CapitalStreet", -- the capital pilot (#173); skipped while it is not built
 	"OpenWorld.Coast",
 	"OpenWorld.POIs",
 	"OpenWorld.Portals",
