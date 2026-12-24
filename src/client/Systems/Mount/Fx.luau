@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 
 local FOV_EASE = 6 -- per second
+local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a surf
 local STREAKS = 40 -- a second at a full gallop
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
 local WALL_GAP = 0.6 -- studs the turned view stays off a wall
@@ -76,7 +77,7 @@ local function step(dt: number)
 	local share = math.clamp((speed - MountConfig.TROT) / (MountConfig.GALLOP - MountConfig.TROT), 0, 1)
 	if camera.CameraType ~= Enum.CameraType.Scriptable then -- the Bag and the scenes own the view of theirs
 		if share > 0 and ownFov == nil then
-			ownFov = camera.FieldOfView
+			ownFov = HOME_FOV
 		end
 		local own = ownFov
 		if own then

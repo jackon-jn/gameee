@@ -103,6 +103,7 @@ end
 
 function Hud.show(actions: Actions)
 	local function build()
+		actions.gallop(false) -- the new button starts turned off
 		if gui then
 			gui:Destroy()
 		end

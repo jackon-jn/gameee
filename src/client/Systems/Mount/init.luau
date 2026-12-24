@@ -36,6 +36,7 @@ local STEP = 2.2 -- studs over the hooves: a wall is felt for from here, lower t
 local BRAKE = 0.1 -- seconds ahead a wall is felt for
 local STAIR = MountConfig.STEEP / math.sqrt(1 - MountConfig.STEEP ^ 2) -- studs the steepest climbable stair goes back per stud up
 local ANSWER_IN = 1.5 -- seconds a called stag has to appear before the player hears that it found no room
+local SETTLE = 0.5 -- seconds after getting on before the touch button gets off: it stands where "Ride" was
 local CHARACTERS_EVERY = 0.5 -- seconds between looks at which characters the rays must miss
 
 local player = Players.LocalPlayer
@@ -65,6 +66,7 @@ local nextCall = 0 -- os.clock before which a call is not sent
 local rideKeys: InputContext
 local padOff: InputAction -- B also closes books and talks, so it only gets off when none is open
 local hiddenGuis: { ScreenGui } = {} -- the Dash and Surf touch buttons, put away while riding
+local mountedAt = 0 -- os.clock
 
 local solid = RaycastParams.new()
 solid.RespectCanCollide = true
@@ -93,6 +95,14 @@ local function busy(): boolean
 	return player:GetAttribute("BagOpen") == true
 		or Dialogue.isOpen()
 		or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable
+end
+
+-- Tells the server that nobody rides here, and again while it still says so: a message can be refused for its rate.
+local function tellOff()
+	while not ride and player:GetAttribute("Riding") == true do
+		Net.fireServer("Mount.Ride", false)
+		task.wait(1)
+	end
 end
 
 -- Ends the ride on this client and tells the server unless it said so first. `exit`: the velocity to leave with.
@@ -124,9 +134,7 @@ local function endRide(exit: Vector3?)
 			or r.heading * math.min(r.speed, EXIT_SPEED) + Vector3.new(0, math.min(r.vy, 0), 0)
 		r.root.AssemblyAngularVelocity = Vector3.zero
 	end
-	if player:GetAttribute("Riding") == true then
-		Net.fireServer("Mount.Ride", false)
-	end
+	task.spawn(tellOff)
 end
 
 -- Gets off to the stag's left, or to its right when only that side is free.
@@ -286,7 +294,7 @@ local function startRide()
 		return
 	end
 	if not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") or busy() then
-		Net.fireServer("Mount.Ride", false)
+		task.spawn(tellOff)
 		return
 	end
 	local seat = waitingAt or root.CFrame
@@ -341,7 +349,16 @@ local function startRide()
 			table.insert(hiddenGuis, gui)
 		end
 	end
-	Hud.show({ gallop = gallop, lookBack = lookBack, getOff = getOff })
+	mountedAt = os.clock()
+	Hud.show({
+		gallop = gallop,
+		lookBack = lookBack,
+		getOff = function()
+			if os.clock() - mountedAt >= SETTLE then
+				getOff()
+			end
+		end,
+	})
 	Fx.begin()
 	Sounds.play("Whoosh", root)
 end

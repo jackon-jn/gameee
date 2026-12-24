@@ -25,6 +25,7 @@ local Mount = {}
 local stags: { [Player]: Stag } = {} -- waiting ones only
 local nextCall: { [Player]: number } = {} -- os.clock before which a call is ignored
 local lastAt: { [Player]: Vector3 } = {} -- where a rider was last seen riding
+local ridden: { [Player]: Stag } = {} -- the stag each rider got on, which tells one ride from the next
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 local folder: Folder
 
@@ -151,9 +152,11 @@ function ride(player: Player)
 		dismiss(player)
 		player:SetAttribute("Riding", true)
 		lastAt[player] = stag.part.Position
+		ridden[player] = stag
 		task.spawn(function()
 			while
-				player:GetAttribute("Riding") == true
+				ridden[player] == stag -- not an earlier ride's loop
+				and player:GetAttribute("Riding") == true
 				and root:IsDescendantOf(workspace)
 				and not moved(player, root)
 			do
@@ -288,6 +291,7 @@ function Mount.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		disconnect(player)
+		ridden[player] = nil
 		dismiss(player)
 		nextCall[player] = nil
 		lastAt[player] = nil
