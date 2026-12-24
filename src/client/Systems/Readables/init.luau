@@ -1,5 +1,5 @@
 --!strict
--- Readables client: shows the page of a triggered Readable prompt as a parchment panel with a Close button.
+-- Readables client: shows the page of a triggered Readable prompt on a glass panel with a Close button.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")

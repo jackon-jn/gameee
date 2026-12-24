@@ -1,5 +1,5 @@
 --!strict
--- Builds the Bag's screen once and lays it out for any size: the equipment slots around the character, a leather
+-- Builds the Bag's screen once and lays it out for any size: the equipment slots around the character, a glass
 -- panel (tabs, a scrolling 6-column grid of cells) on the right, a stats sheet beside it (under the
 -- character on a short screen), the item card under the sheet (left of the panel on a short screen) and dark edges. Bag/init.luau fills it; numbers are in InventoryConfig.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -450,7 +450,7 @@ function InventoryUIBuilder.layout(view: View)
 	purse.Position = UDim2.fromOffset(pad + 58, pad / 2 + head / 2)
 	purse.Size = UDim2.fromOffset(18, 18)
 	local buttons = head - 2
-	place(view.close, width - pad - buttons, pad / 2 + 1, buttons, buttons)
+	place(view.close, width - pad - buttons / 2 - 22, pad / 2 + 1 + buttons / 2 - 22, 44, 44) -- 44 px for a finger
 	place(view.sort, width - pad - buttons - 6 - 96, pad / 2 + 1, 96, buttons)
 	place(view.gold, pad + 80, pad / 2, width - pad * 2 - buttons - 102 - 84, head)
 

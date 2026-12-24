@@ -178,7 +178,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	end)
 end
 
--- A chapter banner: a parchment ribbon across the upper third (same look as the zone banner), one at a time.
+-- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
 local chapterGui: ScreenGui? = nil
 local chapterHead: TextLabel? = nil
 local chapterBody: TextLabel? = nil
@@ -193,7 +193,7 @@ function Banners.chapter(title: string, subtitle: string)
 		local screen = Theme.screen("ChapterBanner", 16)
 		screen.IgnoreGuiInset = true
 		local group = Instance.new("CanvasGroup")
-		group.BackgroundColor3 = Color3.fromRGB(226, 211, 176)
+		group.BackgroundColor3 = Theme.GLASS
 		group.BorderSizePixel = 0
 		group.AnchorPoint = Vector2.new(0, 0.5)
 		group.Position = UDim2.fromScale(0, 0.3)
@@ -203,26 +203,22 @@ function Banners.chapter(title: string, subtitle: string)
 		local fade = Instance.new("UIGradient")
 		fade.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, 0.08),
-			NumberSequenceKeypoint.new(0.75, 0.08),
+			NumberSequenceKeypoint.new(0.25, Theme.GLASS_ALPHA),
+			NumberSequenceKeypoint.new(0.75, Theme.GLASS_ALPHA),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		fade.Parent = group
 		local head = Theme.label(
 			group,
 			"",
-			{ size = 40, title = true, color = Color3.fromRGB(58, 42, 28), alignX = Enum.TextXAlignment.Center }
+			{ size = 40, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
 		head.AnchorPoint = Vector2.new(0.5, 0)
 		head.Position = UDim2.fromScale(0.5, 0.08)
 		head.Size = UDim2.fromScale(0.9, 0.55)
 		head.TextScaled = true
 		head.TextStrokeTransparency = 1
-		local body = Theme.label(
-			group,
-			"",
-			{ size = 20, color = Color3.fromRGB(120, 84, 40), alignX = Enum.TextXAlignment.Center }
-		)
+		local body = Theme.label(group, "", { size = 20, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
 		body.AnchorPoint = Vector2.new(0.5, 0)
 		body.Position = UDim2.fromScale(0.5, 0.64)
 		body.Size = UDim2.fromScale(0.9, 0.28)
