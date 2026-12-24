@@ -462,6 +462,17 @@ function Mount.start()
 	local function sync()
 		if player:GetAttribute("Riding") == true then
 			startRide()
+			return
+		end
+		-- The server ended it. After a blow or a knock-down the stag waits right here, so the rider still hops clear.
+		local r = ride
+		if
+			r
+			and r.hum.Health > 0
+			and player:GetAttribute("Surfing") == nil
+			and (r.root.Position - r.lastPos).Magnitude <= SurfConfig.TELEPORT_JUMP
+		then
+			getOff()
 		else
 			endRide()
 		end
