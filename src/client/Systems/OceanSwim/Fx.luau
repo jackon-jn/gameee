@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
@@ -23,6 +24,7 @@ local TRAILED = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
 local BAR = Vector2.new(8, 72) -- pixels
 local BAR_AT = Vector3.new(2.5, 0.3, 0) -- studs to the right of the figure, as the camera sees it
+local BAR_LIFT = Vector2.new(0, 0.8) -- of the bar's own height, on touch: clear of the health bar over the hotbar
 local FOLLOW = 5 -- per second: smooths the server's half-second steps
 local EDGE = 0.2 -- screen share of each red edge
 local EDGE_STEADY, EDGE_BEAT = 0.5, 0.25
@@ -186,7 +188,7 @@ local function build(): Breath
 
 	-- edges and heartbeat as in MiniBossHeartbeat: no heartbeat sample exists, so the slowed Rumble stands in
 	local screen = Theme.screen("Breath", 3)
-	screen.IgnoreGuiInset = true
+	screen.ScreenInsets = Enum.ScreenInsets.None -- the red reaches the edges beside a notch too
 	local edges = {}
 	for _, spec in
 		{
@@ -245,6 +247,7 @@ local function step(dt: number)
 	local showing = shown < SwimConfig.SHOW_BELOW
 	ui.bar.Adornee = if root and root:IsA("BasePart") then root else nil
 	ui.bar.Enabled = showing and root ~= nil
+	ui.bar.SizeOffset = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then BAR_LIFT else Vector2.zero
 	ui.fill.Size = UDim2.fromScale(1, shown / SwimConfig.OXYGEN)
 	ui.fill.BackgroundColor3 = colorAt(shown)
 
