@@ -101,6 +101,13 @@ local function show(v: Vis, figure: Figures.Figure, on: boolean)
 		Bubbles.hush(figure.root)
 	end
 	figure.model.Parent = if on then folder else nil
+	if on then
+		for _, part in figure.model:GetChildren() do
+			if part:IsA("BasePart") then
+				part.CanCollide = false -- the engine turns the torso solid with every entry; it would shove the carrier along
+			end
+		end
+	end
 end
 
 local function step(dt: number)
