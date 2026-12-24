@@ -11,6 +11,7 @@ local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
 local Net = require(ReplicatedStorage.Shared.Net)
+local BodyGear = require(script.Parent.BodyGear)
 local Inventory = require(script.Parent.Inventory)
 local MemoryBook = require(script.Parent.MemoryBook)
 local PlayerData = require(script.Parent.PlayerData)
@@ -193,7 +194,7 @@ local function hook(player: Player)
 	local fish = FishData.pick(
 		session.water,
 		WorldClock.conditions(),
-		if type(luck) == "number" then luck else 1,
+		(if type(luck) == "number" then luck else 1) * BodyGear.luck(player),
 		if first then 0 else rng:NextNumber()
 	)
 	if not fish then
