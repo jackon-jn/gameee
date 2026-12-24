@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
 local Feel = require(script.Parent.Parent.Feel)
@@ -152,9 +153,8 @@ local function buildChip()
 	local screen = Theme.screen("StarShardChip", 15)
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(0.5, 1)
-	-- 8 px above the vitals (top at 124 px up on desktop, 172 on touch)
-	chip.Position =
-		UDim2.new(0.5, 0, 1, if UserInputService.PreferredInput == Enum.PreferredInput.Touch then -180 else -132)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	chip.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch)) -- just above the vitals
 	chip.Size = UDim2.fromScale(0.5, 0.06)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(0, 30)

@@ -112,9 +112,10 @@ HerbData.PATCHES = {
 	{ herb = "Glowcap", at = V2(1467, 1200), radius = 170, count = 4, from = -520 },
 	{ herb = "Glowcap", at = V2(-1733, -1200), radius = 170, count = 4, from = -520 },
 	{ herb = "Glowcap", at = V2(-450, 1900), radius = 300, count = 6, from = -440 },
-	-- the two deeper levels of Whisperdeep Cave and the bottom of the Sablevein Mine
+	-- the two deeper levels of Whisperdeep Cave and of the Sablevein Mine
 	{ herb = "Glowcap", at = V2(-120, -895), radius = 22, count = 2, from = -32 },
 	{ herb = "Glowcap", at = V2(-165, -790), radius = 26, count = 3, from = -86 },
+	{ herb = "Glowcap", at = V2(345, 1835), radius = 18, count = 2, from = 60 },
 	{ herb = "Glowcap", at = V2(190, 1850), radius = 24, count = 2, from = 8 },
 } :: { Patch }
 

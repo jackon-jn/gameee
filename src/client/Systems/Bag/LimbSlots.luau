@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BodyGear = require(ReplicatedStorage.Shared.BodyGear)
+local FishData = require(ReplicatedStorage.Shared.FishData)
 local Icons = require(script.Parent.Parent.Parent.Icons)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local InventoryUIBuilder = require(script.Parent.InventoryUIBuilder)
@@ -221,7 +222,13 @@ function LimbSlots.at(view: InventoryUIBuilder.View, id: string, x: number, y: n
 	return nil
 end
 
--- Paints the slots; with `lit`, the ones that item fits glow as targets for a drag.
+local rarityOf = {}
+for _, rarity in FishData.RARITIES do
+	rarityOf[rarity.id] = rarity
+end
+
+-- Paints the slots: a worn piece's edge takes its rarity's colour, and glows above Common. With `lit`, the ones that
+-- item fits turn gold as targets for a drag.
 function LimbSlots.paint(view: InventoryUIBuilder.View, lit: string?)
 	for _, id in LimbSlots.ORDER do
 		local slot, worn = view.slots[id], LimbSlots.worn(id)
@@ -230,8 +237,13 @@ function LimbSlots.paint(view: InventoryUIBuilder.View, lit: string?)
 		Icons.setBag(slot.icon, if limb then ICON[LimbGear.group(limb)] else id)
 		slot.icon.ImageTransparency = if worn then 0 else InventoryUIBuilder.EMPTY_SLOT
 		slot.label.Text = if worn then (Items :: any)[worn].name else labels[id]
-		slot.stroke.Color = if target then Theme.GOLD else Theme.TAN
+		local rarity = if worn then rarityOf[(Items :: any)[worn].rarity] else nil
+		slot.stroke.Color = if target then Theme.GOLD elseif rarity then rarity.color else Theme.TAN
 		slot.stroke.Thickness = if target then 4 else 2
+		slot.glow.Enabled = rarity ~= nil and rarity.rank > 1
+		if rarity then
+			slot.glow.Color = rarity.color
+		end
 		local piece = limb and wornLimb(limb) -- only limb gear wears out
 		slot.wear.Visible = piece ~= nil
 		if piece then
