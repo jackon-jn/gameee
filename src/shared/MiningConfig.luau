@@ -29,6 +29,7 @@ export type Kind = {
 	respawn: number, -- seconds after it breaks
 	size: number, -- studs across
 	color: Color3, -- the ore showing in the stone
+	glow: number?, -- brightness of the ore's own faint light, for rocks in the dark
 }
 MiningConfig.KINDS = {
 	Iron = {
@@ -52,6 +53,7 @@ MiningConfig.KINDS = {
 		respawn = 600,
 		size = 7,
 		color = Color3.fromRGB(104, 74, 138),
+		glow = 1.6,
 	},
 	Starglass = {
 		id = "Starglass",
@@ -63,6 +65,7 @@ MiningConfig.KINDS = {
 		respawn = 1200,
 		size = 8,
 		color = Color3.fromRGB(96, 118, 148),
+		glow = 1.6,
 	},
 } :: { [string]: Kind }
 

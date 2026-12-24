@@ -53,7 +53,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
-| `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`; server writes all | Civilians (client), `Weapons.targetOf` |
+| `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
@@ -1037,7 +1037,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 | `Fishing.Cancel` | toServer | none | none needed: it only ends the player's own line |
 | `Fishing.Sell` | toServer | a fish's `u`, or 0 | whole number; a `FishMerchant` within 16 studs; the player holds the fish. 0 sells everything below Legendary |
 | `Fishing.Cook` | toServer | recipe id | known recipe; a `CookingFire` within 16 studs; the creel holds the fish. Uses the cheapest fish that fit, never Legendary or Mythic |
-| `Fishing.State` | toClient | phase, detail | `Floating` {water, bobber}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
+| `Fishing.State` | toClient | phase, detail | `Floating` {water}, `Bite`, `Reel` {rarity, seed}, `Over` {reason: Landed, Escaped, Snapped, Away, Cancelled, Dry, Full} |
 | `Fishing.Landed` | toClient | {u, id, g}, new species, new best weight | |
 | `Fishing.Creel` | toClient | {fish, best} | the whole creel: on load, after a sale and after cooking. A catch sends only `Landed` |
 | `Fishing.Sold`, `Fishing.Cooked` | toClient | count and gold; item id | |
@@ -1212,7 +1212,7 @@ Swing a pickaxe at an ore rock, chip it away, and get its ore.
 ### Numbers and where they live
 
 - `Shared.MiningConfig`: swing time, damage, the critical chance (15%, double damage), ranges, the three kinds of rock and where they stand. Iron: 100 health, 1 to 2 Iron Ore, back after 5 minutes. Amethyst: 160, 1, 10 minutes. Starglass: 240, 1, 20 minutes.
-- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
+- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow, whose ore gives off a faint light of its own (`glow`) until the rock breaks. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
 
 ### Remotes
 
@@ -1284,7 +1284,7 @@ Breath, a spin dash, current rings and small boats, in one system. The light of 
 - Leaving the water or dying fills the air again.
 - Space twice while swimming: a spin dash along the camera's look, 1.2 s apart. A dash or a ring that ends near the surface pointing up leaps out of the water.
 - Rings push only the swimmer who touches one, on their own client.
-- Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea.
+- Skiffs are server parts on the south sea. The driver's client owns the hull and moves it; each empties back to its mooring after 45 s. They never leave the sea; a hull that is lost altogether is replaced after the same time. At the helm the surfboard's and the dash's keys and touch buttons do nothing.
 - Abuse: `Oxygen` is written only by the server from its own copy of the player's position. The dash and rings change only movement the client already owns.
 
 ### Screens (client `OceanSwim`)
@@ -1321,15 +1321,15 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 
 - **Townspeople** walk from corner to corner and stop to talk. Struck, they run for eight seconds. They cannot be hurt.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another: PvP is on hold.
-- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Not while riding a cutscene, and not again for 5 seconds.
+- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
 - Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.
-- A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. `PartBreaks.hit` tells the Civilians server who struck.
+- A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. Ember Bolt flies through anyone with a ForceField, so spells never count as a blow here. `PartBreaks.hit` tells the Civilians server who struck.
 - Abuse: the client names only a person and an action. Rescue pay is limited per player and by the travellers' own return. A blow counts only from the server's own hit check.
 
 ### Screens (client `Civilians`)
 
-- `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, the objective line says where to bring them. A small wax-red seal with the bounty shows while there is one.
+- `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, a row of its own (`CivilianRow`) says where to bring them. A small wax-red seal with the bounty shows while there is one.
 
 ## Body gear
 

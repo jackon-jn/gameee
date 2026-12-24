@@ -291,7 +291,8 @@ function Weapons.takeHit(guard: Guard, blocking: boolean, now: number): (string,
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------
--- A target is a Model with a living Humanoid and the `Enemy` tag; players only when `players` is true (PvP is off).
+-- A target is a Model with a living Humanoid and the `Enemy` tag, or a townsperson (CivilianConfig.TAG: they feel the
+-- blow but take no damage); players only when `players` is true (PvP is off).
 
 local function targetOf(part: BasePart, players: boolean): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
@@ -306,7 +307,8 @@ local function targetOf(part: BasePart, players: boolean): Model?
 	if isPlayer then
 		return if players then model else nil
 	end
-	return if game:GetService("CollectionService"):HasTag(model, "Enemy") then model else nil
+	local civilian = require(script.Parent.CivilianConfig).TAG
+	return if model:HasTag("Enemy") or model:HasTag(civilian) then model else nil
 end
 
 -- Every target with a part inside the box, once each, never `attacker` itself.

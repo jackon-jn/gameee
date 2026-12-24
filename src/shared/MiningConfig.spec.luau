@@ -25,6 +25,7 @@ return function()
 			local away = spot.at - mine.c
 			assert(math.max(math.abs(away.X), math.abs(away.Y)) < 230, `spot {i} is outside the Hollow`)
 			assert(spot.from > mine.floorY and spot.from < mine.ceilY, `spot {i} looks for ground above the roof`)
+			assert(kind.glow, `spot {i} is black in the dark of the Hollow`)
 		end
 		for j = 1, i - 1 do
 			assert((MiningConfig.SPOTS[j].at - spot.at).Magnitude > 30, `spots {i} and {j} are too close`)

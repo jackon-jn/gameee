@@ -99,21 +99,28 @@ CivilianConfig.LOST = {
 	V3(-60, 20.3, 820),
 } :: { Vector3 }
 
-export type Look = { name: string, skin: Color3, shirt: Color3, trousers: Color3 }
-local function look(name: string, skin: Color3, shirt: Color3, trousers: Color3): Look
-	return { name = name, skin = skin, shirt = shirt, trousers = trousers }
+export type Look = {
+	name: string,
+	skin: Color3,
+	shirt: Color3,
+	trousers: Color3,
+	hair: Color3?, -- none: a hood in the shirt's colour
+	long: boolean?, -- hair down to the shoulders
+}
+local function look(name: string, skin: Color3, shirt: Color3, trousers: Color3, hair: Color3?, long: boolean?): Look
+	return { name = name, skin = skin, shirt = shirt, trousers = trousers, hair = hair, long = long }
 end
 local rgb = Color3.fromRGB
 CivilianConfig.PEOPLE = {
-	look("Aldous", rgb(222, 178, 142), rgb(94, 78, 58), rgb(58, 48, 40)),
-	look("Maren", rgb(196, 148, 112), rgb(112, 52, 46), rgb(72, 60, 50)),
-	look("Pell", rgb(236, 200, 168), rgb(70, 84, 70), rgb(60, 52, 44)),
-	look("Isolde", rgb(148, 104, 74), rgb(78, 70, 104), rgb(54, 46, 50)),
-	look("Garrick", rgb(208, 164, 126), rgb(86, 88, 92), rgb(50, 46, 44)),
+	look("Aldous", rgb(222, 178, 142), rgb(94, 78, 58), rgb(58, 48, 40), rgb(120, 112, 104)),
+	look("Maren", rgb(196, 148, 112), rgb(112, 52, 46), rgb(72, 60, 50), rgb(92, 48, 28), true),
+	look("Pell", rgb(236, 200, 168), rgb(70, 84, 70), rgb(60, 52, 44), rgb(150, 112, 64)),
+	look("Isolde", rgb(148, 104, 74), rgb(78, 70, 104), rgb(54, 46, 50), rgb(34, 28, 28), true),
+	look("Garrick", rgb(208, 164, 126), rgb(86, 88, 92), rgb(50, 46, 44), rgb(70, 48, 32)),
 	look("Wyn", rgb(118, 82, 58), rgb(140, 110, 66), rgb(70, 58, 46)),
-	look("Odette", rgb(230, 190, 156), rgb(124, 100, 82), rgb(82, 66, 56)),
-	look("Bram", rgb(180, 132, 98), rgb(58, 74, 92), rgb(52, 44, 40)),
-	look("Sela", rgb(134, 94, 66), rgb(118, 86, 92), rgb(62, 52, 52)),
+	look("Odette", rgb(230, 190, 156), rgb(124, 100, 82), rgb(82, 66, 56), rgb(128, 88, 50), true),
+	look("Bram", rgb(180, 132, 98), rgb(58, 74, 92), rgb(52, 44, 40), rgb(44, 34, 28)),
+	look("Sela", rgb(134, 94, 66), rgb(118, 86, 92), rgb(62, 52, 52), rgb(30, 24, 24), true),
 	look("Corvin", rgb(214, 172, 138), rgb(60, 58, 56), rgb(44, 40, 38)),
 } :: { Look }
 CivilianConfig.GUARD_LOOK = look("Town Guard", rgb(206, 164, 128), rgb(70, 72, 78), rgb(46, 46, 50))

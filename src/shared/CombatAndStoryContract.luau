@@ -20,6 +20,9 @@ Contract.REMOTES = {
 	{ name = "BodyGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off" or "full"
 	{ name = "BodyGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- slot, Items id ("" = take it off)
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
+	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
+	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- on/off
 	{ name = "Combat.Cast", direction = "toAll", payload = { "Model", "string", "Vector3", "Vector3" } }, -- caster, effect, from, direction or end
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Model", "Model", "string", "number" } }, -- attacker, target, weapon, combo step (0 = skill)
@@ -29,7 +32,7 @@ Contract.REMOTES = {
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
-	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3" } }, -- where; the server uses x and z only
+	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3", "string?" } }, -- where (server uses x and z), cast rating
 	{ name = "Fishing.Cook", direction = "toServer", payload = { "string" } }, -- FishingConfig recipe id
 	{ name = "Fishing.Cooked", direction = "toClient", payload = { "string" } }, -- item id
 	{ name = "Fishing.Creel", direction = "toClient", payload = { "table" } }, -- {fish={{u,id,g}}, best={id=grams}}
@@ -38,6 +41,7 @@ Contract.REMOTES = {
 	{ name = "Fishing.Landed", direction = "toClient", payload = { "table", "boolean", "boolean" } }, -- {u,id,g}, new species, new best
 	{ name = "Fishing.Sell", direction = "toServer", payload = { "number" } }, -- a fish's u; 0 = all below Legendary
 	{ name = "Fishing.Sold", direction = "toClient", payload = { "number", "number" } }, -- fish, gold
+	{ name = "Fishing.Shake", direction = "toServer", payload = {} }, -- brings the floating line's bite sooner
 	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
@@ -87,6 +91,9 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
+	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
+	{ name = "Mining.Swing", direction = "toServer", payload = {} },
 	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
@@ -119,6 +126,8 @@ Contract.REMOTES = {
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
 	{ name = "Surf.Set", direction = "toServer", payload = { "boolean", "string?" } }, -- on/off, "Page" or "Sword" (cosmetic Surfing attribute)
 	{ name = "Surf.Crash", direction = "toServer", payload = { "number" } }, -- sword rider hit a wall at this speed: damage + ragdoll
+	{ name = "Swim.Dash", direction = "toServer", payload = {} }, -- spin dash in the water; only its look is passed on
+	{ name = "Swim.Dashed", direction = "toAll", payload = { "Instance" } }, -- player
 	{ name = "Townsfolk.HandIn", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Take", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Talk", direction = "toClient", payload = { "string", "string", "number" } }, -- person id, step, progress
@@ -193,6 +202,7 @@ Contract.SAVE = {
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
+	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
 	{ key = "Settings", owner = "Settings", fields = { MinimapSize = "number" } }, -- one number per PlayerSettings.RANGES key
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
