@@ -94,11 +94,8 @@ function AltarPanel.open(altar: BasePart)
 	local title = Theme.label(frame, "Altar of Offerings", { size = 22, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(Theme.PADDING, 0)
 	title.Size = UDim2.new(1, -(Theme.PADDING + 56), 0, 44)
-	local close = Theme.button(frame, "X", 20)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -4, 0, 0)
-	close.Size = UDim2.fromOffset(48, 44)
-	close.Activated:Connect(AltarPanel.close)
+	Theme.sealButton(frame).Activated:Connect(AltarPanel.close)
+	Theme.ornaments(frame)
 
 	local message =
 		Theme.label(frame, "Offer blades for charges this server.", { size = Theme.TEXT_SMALL, color = Theme.MUTED })
@@ -175,7 +172,7 @@ function AltarPanel.start()
 		local open = current
 		if open and type(text) == "string" then
 			open.message.Text = text
-			open.message.TextColor3 = if ok == true then Theme.ink(Theme.GOLD) else Theme.WAX
+			open.message.TextColor3 = if ok == true then Theme.GOLD else Theme.LOSS
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)

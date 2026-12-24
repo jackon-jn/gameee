@@ -1,5 +1,5 @@
 --!strict
--- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a leather
+-- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a glass
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
 -- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
 -- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
@@ -17,7 +17,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
-local Forge = require(ReplicatedStorage.Shared.Forge)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -46,15 +45,15 @@ local EMPTY_TAB = "Nothing of this kind yet."
 
 local rarityRank: { [string]: number } = {}
 local rarityColor: { [string]: Color3 } = {}
-local rarityGlow: { [string]: ColorSequence } = {} -- over a cell's paper, from its upper edge down
+local rarityGlow: { [string]: ColorSequence } = {} -- a cell's face, from its upper edge down
 local WHITE = Color3.new(1, 1, 1)
-for _, rarity in Forge.RARITIES do
+for _, rarity in FishData.RARITIES do -- the forge's five and the fish's Mythic
 	rarityRank[rarity.id] = rarity.rank
 	rarityColor[rarity.id] = rarity.color
 	rarityGlow[rarity.id] = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE),
-		ColorSequenceKeypoint.new(0.35, WHITE),
-		ColorSequenceKeypoint.new(1, rarity.color:Lerp(WHITE, 0.25)),
+		ColorSequenceKeypoint.new(0, Theme.GLASS_LIFT),
+		ColorSequenceKeypoint.new(0.35, Theme.GLASS_LIFT),
+		ColorSequenceKeypoint.new(1, Theme.GLASS_LIFT:Lerp(rarity.color, 0.45)),
 	})
 end
 
@@ -191,7 +190,7 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 					else DISH_ICONS[entry.id] or entry.id
 			)
 		end
-		image.ImageColor3 = Theme.WOOD_DARK
+		image.ImageColor3 = Theme.TAN_LIGHT
 	end
 end
 
@@ -285,9 +284,9 @@ local function paintStats()
 	local preview = changes(hum)
 	for stat, label in view.stats do
 		local change = preview[stat]
-		label.TextColor3 = if not change then Theme.INK_TEXT elseif change.gain then Theme.INK_GAIN else Theme.WAX
+		label.TextColor3 = if not change then Theme.TEXT elseif change.gain then Theme.GAIN else Theme.LOSS
 		if change then
-			label.Text = if view.short then change.after else change.text
+			label.Text = if view.short then `{if change.gain then "▲" else "▼"} {change.after}` else change.text
 		end
 	end
 end
@@ -388,10 +387,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
 	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
 	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` else kind
-	-- Rarity colours are made for dark ground; darkened, they read on paper.
-	view.cardKind.TextColor3 = if item
-		then rarityColor[entry.rarity]:Lerp(Color3.new(), 0.5)
-		else Theme.ink(Theme.MUTED)
+	view.cardKind.TextColor3 = if item then rarityColor[entry.rarity] else Theme.MUTED
 	local lines = {}
 	if item then
 		table.insert(lines, item.desc)
@@ -415,7 +411,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardCompare.Visible = gain ~= nil and gain ~= 0
 	if gain then
 		view.cardCompare.Text = `{if gain > 0 then "+" else ""}{gain} Attack`
-		view.cardCompare.TextColor3 = if gain > 0 then Theme.INK_GAIN else Theme.WAX
+		view.cardCompare.TextColor3 = if gain > 0 then Theme.GAIN else Theme.LOSS
 	end
 	view.cardHint.Text = hint(entry)
 	view.cardHint.Visible = view.cardHint.Text ~= ""
@@ -497,7 +493,9 @@ local function fill()
 		cell.icon.Visible = entry ~= nil
 		cell.count.Visible = false
 		cell.badge.Visible = entry ~= nil and newIds[entry.id] == true
-		cell.glow.Enabled = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
+		local glows = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
+		cell.glow.Enabled = glows
+		cell.button.BackgroundColor3 = if glows then WHITE else Theme.GLASS_LIFT -- a gradient multiplies its ground
 		if entry then
 			setIcon(cell.icon, entry)
 			local tool = toolOf[entry.id]
@@ -513,7 +511,7 @@ local function fill()
 				showCard(entry, cell.button)
 			end
 		else
-			cell.stroke.Color, cell.stroke.Thickness = Theme.WOOD_DARK, 1
+			cell.stroke.Color, cell.stroke.Thickness = Theme.TAN:Lerp(Theme.GLASS, 0.5), 1
 		end
 	end
 	local slot = if shown then LimbSlots.slotOf(shown.id) else nil
@@ -529,9 +527,8 @@ local function fill()
 	end
 	LimbSlots.paint(view)
 	for i, button in view.tabs do
-		button.BackgroundColor3 = if i == tab then Theme.PAPER else Theme.WOOD
-		button.TextColor3 = if i == tab then Theme.INK_TEXT else Theme.PARCHMENT
-		button.TextStrokeTransparency = if i == tab then 1 else 0.7
+		button.BackgroundColor3 = if i == tab then Theme.GLASS_LIFT else Theme.GLASS
+		button.TextColor3 = if i == tab then Theme.GOLD else Theme.PARCHMENT
 	end
 	view.empty.Visible = #list == 0
 	view.empty.Text = if #all == 0 then EMPTY_BAG else EMPTY_TAB

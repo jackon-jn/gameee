@@ -41,8 +41,8 @@ local function close()
 	end
 end
 
-local function rarityInk(rarity: string): Color3
-	return FishData.RARITY[rarity].color:Lerp(Color3.new(), 0.55) -- dark enough to read on paper
+local function rarityColor(rarity: string): Color3
+	return FishData.RARITY[rarity].color
 end
 
 local function line(parent: Instance, text: string, y: number, right: number, size: number, color: Color3?): TextLabel
@@ -58,12 +58,11 @@ local function row(list: Instance, order: number, height: number): Frame
 	local frame = Instance.new("Frame")
 	frame.LayoutOrder = order
 	frame.Size = UDim2.new(1, -10, 0, height)
-	frame.BackgroundColor3 = Theme.PAPER_SHADE
+	frame.BackgroundColor3 = Theme.GLASS_LIFT
 	frame.BackgroundTransparency = 0.35
 	frame.BorderSizePixel = 0
-	frame:SetAttribute("Paper", true)
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.WOOD, 1, 0.4)
+	Theme.stroke(frame, Theme.GOLD, 1, 0.7)
 	frame.Parent = list
 	return frame
 end
@@ -84,7 +83,7 @@ local function clear(list: Instance)
 	end
 end
 
--- A paper panel with a title, a line of text under it, a close button and a scrolling list.
+-- A panel with a title, a line of text under it, a close button and a scrolling list.
 local function frame(name: string, title: string, about: string): (Frame, ScrollingFrame)
 	local gui = Theme.screen(name, 21) -- as the Bag
 	screen = gui
@@ -102,13 +101,10 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	head.Size = UDim2.new(1, -60, 0, 30)
 	local under = Theme.label(panel, about, { size = 12, color = Theme.MUTED })
 	under.Position = UDim2.fromOffset(14, 40)
-	under.Size = UDim2.new(1, -28, 0, 16)
+	under.Size = UDim2.new(1, -66, 0, 16)
 	status = under
-	local x = Theme.button(panel, "X", 16)
-	x.AnchorPoint = Vector2.new(1, 0)
-	x.Position = UDim2.new(1, -8, 0, 6)
-	x.Size = UDim2.fromOffset(30, 30)
-	x.Activated:Connect(close)
+	Theme.sealButton(panel).Activated:Connect(close)
+	Theme.ornaments(panel)
 
 	local list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
@@ -119,7 +115,7 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
 	list.ScrollBarThickness = 6
-	list.ScrollBarImageColor3 = Theme.WOOD
+	list.ScrollBarImageColor3 = Theme.GOLD
 	list.Parent = panel
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -132,7 +128,7 @@ local function merchant()
 	local panel, list = frame("Fishmonger", "Fishmonger", "Keeps Legendary and Mythic fish")
 	local all = Theme.button(panel, "Sell all", 14)
 	all.AnchorPoint = Vector2.new(1, 0)
-	all.Position = UDim2.new(1, -46, 0, 6)
+	all.Position = UDim2.new(1, -54, 0, 8)
 	all.Size = UDim2.fromOffset(180, 30)
 	local total = 0
 	all.Activated:Connect(function()
@@ -163,7 +159,7 @@ local function merchant()
 		for i = 1, math.min(#sorted, MAX_ROWS) do
 			local entry = sorted[i]
 			local item = row(list, i, 44)
-			line(item, entry.fish.name, 4, 76, 14, rarityInk(entry.fish.rarity))
+			line(item, entry.fish.name, 4, 76, 14, rarityColor(entry.fish.rarity))
 			line(item, `{FishData.weightText(entry.g)}, {entry.price} gold`, 23, 76, 12)
 			rowButton(item, "Sell").Activated:Connect(function()
 				Net.fireServer("Fishing.Sell", entry.u)
@@ -239,7 +235,7 @@ end
 local function tell(head: string, body: string, color: Color3?)
 	if status then
 		status.Text = `{head}: {body}`
-		status.TextColor3 = Theme.GOLD:Lerp(Color3.new(), 0.45)
+		status.TextColor3 = Theme.GOLD
 	else
 		Banners.toast(head, body, color)
 	end
@@ -267,7 +263,7 @@ function Panels.card(caught: FishingConfig.Caught, isNew: boolean, isBest: boole
 		label.Size = UDim2.new(1, -16, 0, size + 4)
 	end
 	text(fish.name, 6, 18)
-	text(fish.rarity, 32, 14, rarityInk(fish.rarity))
+	text(fish.rarity, 32, 14, rarityColor(fish.rarity))
 	text(`{FishData.weightText(caught.g)}, {FishData.price(fish, caught.g)} gold`, 52, 14)
 	if isNew or isBest then
 		text(if isNew then "New" else "Best yet", 74, 14, Theme.GOLD)

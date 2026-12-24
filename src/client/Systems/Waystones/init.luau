@@ -84,10 +84,8 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 
 	local title = Theme.label(panel, "Waystones", { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
 	title.Size = UDim2.new(0.6, 0, 0, 36)
-	local close = Theme.button(panel, "Close", 15)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.new(0.3, 0, 0, 36)
+	local close = Theme.sealButton(panel)
+	close.Position = UDim2.new(1, 6, 0, -8) -- in the corner itself, past the panel's padding
 	close.Activated:Connect(closePanel)
 
 	local list = Instance.new("ScrollingFrame")
