@@ -166,7 +166,7 @@ local function onHeartbeat(dt: number)
 		doubleJumped, airDashUsed, gliding = false, false, false
 	end
 	local reading = player:GetAttribute("Reading") == true
-	if reading then
+	if reading or player:GetAttribute("Riding") == true then
 		shiftDown, sprinting, gliding = false, false, false
 	end
 	local hurtLeg = legBroken()

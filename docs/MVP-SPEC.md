@@ -52,6 +52,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
+| `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
@@ -1157,7 +1158,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 ### Hard landings
 
 - A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it recovers breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
-- Safe: the hub, water, surfing, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
+- Safe: the hub, water, surfing, riding the stag, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
 - Server `Limbs/Falls` watches the replicated position and speed; there is no remote. There is no landing roll in the game yet, so none is exempt.
 
 ## Part breaks
@@ -1246,20 +1247,21 @@ The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag, or sends a waiting one away |
+| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag to the player's side, or sends away one that waits within 16 studs |
 | `Mount.Ride` | toServer | boolean | true: the player's own stag is called and within 16 studs, and the checks above. false: always |
 
 ### Rules
 
 - `K` calls the stag to the player's side; a prompt only its owner sees ("Ride", E) mounts; R gets off. It waits 60 s, or until its owner is 120 studs away.
 - While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
-- Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. Getting on ends surfing's claim: one ride at a time.
+- Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon. Not saved.
 - Abuse: position is the client's, as it is on foot and when surfing; riding adds no damage, drop or reward.
 
 ### Screens (client `Mount`)
 
-- A key bar at the bottom centre while riding; on touch, round buttons for gallop, jump, look back and get off. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+- On touch, a "Stag" button in the touch row calls the stag and reads "Ride" while it waits; it then gets on.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and Stag stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 

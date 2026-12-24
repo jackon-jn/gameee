@@ -53,6 +53,7 @@ local function step(player: Player, dt: number): boolean
 		or hum.Sit
 		or hum.PlatformStand
 		or player:GetAttribute("Surfing")
+		or player:GetAttribute("Riding")
 		or character:GetAttribute("Ragdolled")
 	then
 		tracks[player] = nil

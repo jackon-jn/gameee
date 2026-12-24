@@ -94,6 +94,8 @@ Contract.REMOTES = {
 	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
 	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
+	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
+	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
 	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
