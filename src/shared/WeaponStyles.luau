@@ -17,6 +17,7 @@ export type Style = {
 	glow: Color3, -- body of the slash
 	deep: Color3, -- its dark end
 	ranged: boolean?, -- its blows throw shots (Shared.Shots)
+	pull: number?, -- studs/s: every blow before the last drags what it hits toward the wielder
 }
 
 local function row(

@@ -29,6 +29,8 @@ local shove = require(script.Shove)
 
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
+local PULL_TIME = 0.2 -- seconds a pull lasts
+local PULL_ROOM = 4 -- studs a pull leaves between the wielder and what it drags
 local AIM_KEEPS = 0.6 -- seconds an aim counts; after that a shot goes where the body faces
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 local STORM_TALL = 18 -- studs from the bottom of a storm to its top
@@ -151,6 +153,19 @@ local function hurtable(character: Model, found: { Model }, weapon: string, step
 	return Harm.only(character, found)
 end
 
+-- Drags a struck target along the floor toward the wielder, never into it.
+local function drag(character: Model, target: Model, speed: number)
+	local mine, root = rootOf(character), rootOf(target)
+	if not mine or not root or root.Anchored then
+		return
+	end
+	local way = (mine.Position - root.Position) * Vector3.new(1, 0, 1)
+	local room = way.Magnitude - PULL_ROOM
+	if room > 0 then
+		shove(root, way.Unit * math.min(speed, room / PULL_TIME), PULL_TIME)
+	end
+end
+
 -- One stroke of it strikes `targets` in the box `frame`, `size`, pushing them along `away`. A drawn weapon adds its
 -- passives.
 local function wound(
@@ -172,6 +187,9 @@ local function wound(
 		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
 			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
+			if data.pull and step < data.hits then
+				drag(character, target, data.pull)
+			end
 			if blow.hold then
 				stun(target, blow.hold)
 			end
@@ -427,6 +445,7 @@ local function throw(
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
+local queued: { [Instance]: true } = setmetatable({}, { __mode = "k" }) :: any
 local function swing(character: Model, expected: Instance)
 	local key, data, name = held(character)
 	if not (key and data) or key ~= expected or not alive(character) or heldBack(character) then
@@ -435,6 +454,17 @@ local function swing(character: Model, expected: Instance)
 	local full = Powers.full(key, name)
 	local speed = Weapons.speed(character, data)
 	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full, speed)
+	if not step and key ~= character and not queued[key] then
+		-- the client holds a Tool's early click until it may strike, and so must the server
+		local left = Weapons.busy(comboOf(key), data, os.clock(), speed)
+		if left < Weapons.EARLY then
+			queued[key] = true
+			task.delay(left, function()
+				queued[key] = nil
+				swing(character, expected)
+			end)
+		end
+	end
 	if step then
 		announce(character, name, step)
 		local strokes = Weapons.strokes(data, step, speed)

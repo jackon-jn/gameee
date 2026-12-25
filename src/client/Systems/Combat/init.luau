@@ -1416,7 +1416,6 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	return free
 end
 
-local EARLY = 0.25 -- seconds
 local AIM_LEAD = 0.06
 local queued = false
 local LUNGE_TIME = 0.2 -- seconds before its hit that the bare-hand lunge moves the body
@@ -1438,7 +1437,7 @@ local function attack(expected: Instance)
 	if not step then
 		-- a click just too early strikes as soon as it may
 		local left = Weapons.busy(comboOf(key), data, os.clock(), speed)
-		if key ~= char and left < EARLY and not queued then
+		if key ~= char and left < Weapons.EARLY and not queued then
 			queued = true
 			task.delay(left + 0.01, function()
 				queued = false
