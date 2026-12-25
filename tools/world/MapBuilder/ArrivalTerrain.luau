@@ -1,7 +1,7 @@
 --!strict
 -- The ground of the first walk (Edit mode, shared terrain): the brow cut so the arrival camera sees the lake, the lake
--- as real water in a level shelf, the path as paving, short lime grass round the pad and down the view, the bump beside
--- the path taken out. Run it before ArrivalGrey, which stands things on this ground. A second run changes nothing.
+-- as real water in a level shelf, the path as paving, lime grass round the pad and down the view, the bump beside the
+-- path taken out. Run it before ArrivalGrey, which stands things on this ground. A second run changes nothing.
 --   MapBuilder("ArrivalTerrain")
 return function(Kit: any): string
 	local H = Kit.shared("HubLayout")
@@ -135,5 +135,47 @@ return function(Kit: any): string
 		end
 	end
 	terrain:WriteVoxels(Region3.new(LO, HI), 4, materials, occupancy)
-	return `{changed} columns reshaped or repainted, eye at x {eye.X} y {math.round(eye.Y)}, bump ring {math.round(ring)}`
+
+	-- Past the brow the blades stop and the ground read dull olive: the Grass the arrival view sees, from there to the
+	-- gate, goes into a lime slot of its own, so no other grass in the world changes. Noise breaks the outline up.
+	local look = Kit.shared("VisualDirection")
+	local SLOT: number = look.ARRIVAL_GRASS_SLOT
+	terrain:SetMaterialSlot(SLOT, Enum.Material.Grass, "", look.ARRIVAL_GRASS)
+	local lo, hi = Vector3.new(-1024, -16, -288), Vector3.new(-496, 144, 288)
+	local region = Region3.new(lo, hi)
+	local channels = terrain:ReadVoxelChannels(region, 4, { "SolidMaterial", "SolidMaterialIndex", "SolidOccupancy" })
+	local mats, ids = channels.SolidMaterial, channels.SolidMaterialIndex
+	local painted = 0
+	for i = 1, #mats do
+		local x = lo.X + i * 4 - 2
+		for k = 1, #mats[1][1] do
+			local z = lo.Z + k * 4 - 2
+			local wander = math.noise(x / 37, z / 37, 3.3)
+			local half = math.min(40 + 0.6 * (x - hill.X), 230) + wander * 60
+			if x < hill.X + 30 + wander * 40 or x > -522 + wander * 30 or math.abs(z - hill.Y) > half then
+				continue
+			end
+			for j = 1, #mats[1] do
+				if mats[i][j][k] == Enum.Material.Grass then
+					ids[i][j][k] = SLOT
+					painted += 1
+				end
+			end
+		end
+	end
+	terrain:WriteVoxelChannels(region, 4, { SolidMaterialIndex = ids, SolidOccupancy = channels.SolidOccupancy })
+
+	-- a ray still has to read Grass there (surfing, footsteps)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { terrain }
+	local reads = {}
+	for _, at in { Vector2.new(-880, 30), Vector2.new(-760, -40), Vector2.new(-600, 60) } do
+		local hit = workspace:Raycast(Vector3.new(at.X, 600, at.Y), Vector3.new(0, -900, 0), params)
+		table.insert(reads, if hit then hit.Material.Name else "nothing")
+	end
+	return `{changed} columns reshaped or repainted, eye at x {eye.X} y {math.round(eye.Y)}, bump ring {math.round(ring)}, {painted} lime voxels, rays read {table.concat(
+		reads,
+		" "
+	)}`
 end

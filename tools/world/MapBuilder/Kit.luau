@@ -118,9 +118,16 @@ function Kit.furnish(
 		return Vector3.new(p.X, ground(p.X, p.Y), p.Y)
 	end
 	local centre: Vector2, meeting: Vector2 = village.centre, village.meeting
-	local square = box(Vector3.new(0.3, 40, 40), CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2), 150, false)
+	local square = box(Vector3.new(0.3, 28, 28), CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2), 150, false)
 	square.Shape = Enum.PartType.Cylinder
 	square.CastShadow = false
+	-- loose flags round the paving, so its edge is no drawn circle
+	for i = 0, 21 do
+		local a = math.rad(i * 360 / 22 + (i * 7) % 9)
+		local p = centre + Vector2.new(math.cos(a), math.sin(a)) * (14 + (i * 7) % 6)
+		local size = Vector3.new(4 + (i * 5) % 4, 0.3, 3 + (i * 3) % 4)
+		box(size, CFrame.new(at(p)) * CFrame.Angles(0, -a + (i % 3 - 1) * 0.5, 0), 150, false).CastShadow = false
+	end
 	for _, spot in village.stalls :: { Vector2 } do
 		local foot = at(spot + (meeting - spot).Unit * 4)
 		local look = Vector3.new(meeting.X, foot.Y, meeting.Y)

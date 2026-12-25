@@ -8,6 +8,10 @@ VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.4 -- Lighting.ShadowSoftness: soft low-sun shadows on the meadow
 VisualDirection.GRASS = Color3.fromRGB(128, 158, 70) -- terrain grass; the place's own paint glows neon
+-- the lime grass of the arrival view, a custom terrain slot on base Grass (tools/world/MapBuilder/ArrivalTerrain). A
+-- client that repaints Grass has to repaint this slot too.
+VisualDirection.ARRIVAL_GRASS = Color3.fromRGB(135, 184, 56)
+VisualDirection.ARRIVAL_GRASS_SLOT = 25
 VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)

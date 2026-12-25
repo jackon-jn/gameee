@@ -1,6 +1,6 @@
 --!strict
 -- Grey model of Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): stilt houses under overturned-boat
--- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents and one tall mast, so the outline alone reads at
+-- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents, one tall mast and a boat lookout, so the outline alone reads at
 -- 300 studs. For the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs a
 -- shallow terrain pond south of the village, under the plank walk, jetties and boats; it touches nothing else.
 -- Run it again after a terrain rebuild, which removes the pond.
@@ -36,6 +36,15 @@ return function(Kit: any): string
 	fill(centre + POND, RADIUS, -DEPTH, DEPTH + 4, Enum.Material.Air)
 	fill(centre + POND, RADIUS, -DEPTH - 4, 4, Enum.Material.Sand)
 	fill(centre + POND, RADIUS, -DEPTH, DEPTH, Enum.Material.Water)
+	-- bays round the south half, so the shore is no drawn circle (the north half runs under the houses)
+	for k = 0, 8 do
+		local a = math.rad(k * 22.5 + (k * 37) % 13)
+		local mid = centre + POND + Vector2.new(math.cos(a), math.sin(a)) * (RADIUS - 6 + (k * 29) % 11)
+		local size = 10 + (k * 7) % 12
+		fill(mid, size, -DEPTH, DEPTH + 4, Enum.Material.Air)
+		fill(mid, size, -DEPTH - 4, 4, Enum.Material.Sand)
+		fill(mid, size, -DEPTH, DEPTH, Enum.Material.Water)
+	end
 
 	local into: Instance = folder -- the slot model being built
 	local count = 0
@@ -257,6 +266,26 @@ return function(Kit: any): string
 	end
 	hull(CFrame.new(high(0, 96)) * CFrame.Angles(0, math.rad(90), math.pi), 22, 6, 3, false)
 	into = folder
+
+	-- The second tall shape: two hulls stood on end back to back on stilts, a teal pennant above. A lookout.
+	local post = ground(32, -94)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			beam(post + Vector3.new(x * 9, -2, z * 9), post + Vector3.new(x * 3.5, 36, z * 3.5), 1.4, DARK)
+		end
+	end
+	box(Vector3.new(11, 1, 11), CFrame.new(post + Vector3.new(0, 36, 0)), WOOD)
+	for _, turn in { 0, math.pi } do
+		hull(
+			CFrame.new(post + Vector3.new(0, 53, 0)) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.pi / 2, 0, 0),
+			34,
+			13,
+			5,
+			false
+		)
+	end
+	column(post + Vector3.new(0, 68, 0), 16, 0.8, DARK, false)
+	box(Vector3.new(12, 6, 0.4), CFrame.new(post + Vector3.new(6.4, 81, 0)), TEAL, false)
 
 	-- Two banner poles where the road from the southern seal circle comes in from the west; the road itself stays open.
 	for _, z in { -36, -2 } do
