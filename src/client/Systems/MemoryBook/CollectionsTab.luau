@@ -72,8 +72,10 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			showTip(nil)
 			return
 		end
+		local phone = ctx.phone()
 		for i, c in d.collections do
-			local tab = Ui.tab(tabRow, c.name, 112, i)
+			local tab = Ui.tab(tabRow, c.name, if phone then 74 else 112, i) -- 74: all seven fit a phone page
+			tab.TextWrapped = true
 			Theme.openTab(tab, i == picked)
 			tab.Activated:Connect(function()
 				picked, opened = i, nil
@@ -81,8 +83,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			end)
 		end
 		count.Text = `{collection.have} / {collection.total}`
-		local phone = ctx.phone()
-		cells.CellSize = if phone then UDim2.fromOffset(104, 52) else UDim2.fromOffset(136, 64)
+		cells.CellSize = if phone then UDim2.fromOffset(104, 44) else UDim2.fromOffset(136, 64)
 		local openTip: string? = nil
 		for i, item in collection.items do
 			local note = if item.got then item.tip else nil

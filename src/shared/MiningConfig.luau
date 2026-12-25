@@ -21,7 +21,7 @@ MiningConfig.SWEET = {
 	multiplier = 2,
 	jumpMin = 50, -- how far it moves after a critical blow
 	jumpMax = 80,
-	bonusAt = 2, -- critical blows by one player on one node that add `bonus` to that player's yield
+	bonusAt = 2, -- critical blows on one node, whoever strikes them, that add `bonus` to the yield of everyone paid
 	bonus = 1,
 	patience = 3, -- plain blows in a row before it comes to whoever is striking
 }
