@@ -8,7 +8,6 @@ local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local ViewAngle = require(Client.ViewAngle)
 
-local Cut = require(script.Parent.Cut)
 local Doors = require(script.Parent.Doors)
 local Dust = require(script.Parent.Dust)
 local Stage = require(script.Parent.Stage)
@@ -19,10 +18,11 @@ local Storm = {}
 local ALL, SHUTS = 0.95, 1.1 -- seconds: the blade comes out of every door; everything shuts (`delay` of the storm)
 local LAST = 0.5 -- seconds after that: the door under the enemy
 local BEATS = { 0.36, 0.54, 0.72 } -- `beats` of the storm in Shared.WeaponPacks.VoidGate
-local OUT = { { 1, 5 }, { 3, 6 }, { 2, 4, 7 } } -- the doors the blade comes out of at each beat
+local OUT = { { 1, 7 }, { 2, 6 }, { 3, 4, 5 } } -- the doors the blade comes out of at each beat: from the ground up
 local LEAD = 0.1 -- from the door to the middle
 local DOORS = 7
-local AWAY, EYES = 112, 95 -- degrees: the ring is open toward the wielder, so that the enemy is seen; first person
+local SPAN = 98 -- degrees from the top door to the lowest ones: the doors stand in an arch behind the enemy
+local HOOK = math.atan2(-Doors.TIP.Y, -Doors.TIP.Z) -- how far the tip of a blade lies below the way out of its door
 local OTHERS = 3 -- further enemies in the storm that get a door of their own
 local rad = math.rad
 
@@ -62,14 +62,13 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	end
 	local wide = math.max(size.X, size.Z)
 	local k = math.clamp(math.max(size.Y / 5, wide / 5), 1, 2.2)
-	local ring = math.max(wide / 2 + 2.8 * k, 5.4 * k) -- from the middle to a door
+	local ring = math.max(wide / 2 + 2.8 * k, 5.8 * k) -- from the middle to a door
 	local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
 	local root = char.PrimaryPart
 	local way = if root then heart - root.Position else Vector3.zAxis
 	way = Vector3.new(way.X, 0, way.Z)
 	local ahead = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
 	local side = ahead:Cross(Vector3.yAxis)
-	local away = if eyes then EYES else AWAY
 	local floor = Kit.ground(heart, size.Y + 6) + Vector3.new(0, 0.25, 0)
 	Voice.storm(heart, BEATS, ALL, SHUTS)
 
@@ -81,23 +80,22 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	Dust.haze(floor + Vector3.new(0, 0.6, 0), 1.3 * k, math.ceil(6 * scale))
 	Dust.star(heart, 1.1 * k, nil, 0)
 
-	-- round it: high and low by turns, each leaning its own way. Every blade ends in the middle of the enemy.
-	local blade = math.min(ring / -Doors.TIP.Z, 2.5 * k)
+	-- the arch: evenly spaced, so that the wielder sees every door, and the enemy free in the middle. Every blade hooks
+	-- upward out of its door and down into the enemy.
+	local blade = ring / Doors.TIP.Magnitude
 	local doors: { CFrame } = {}
 	for i = 1, DOORS do
-		local a = rad(-away + 2 * away * (i - 1) / (DOORS - 1))
-		local high = i % 2 == 0
-		local out = (ahead * math.cos(a) + side * math.sin(a) + Vector3.new(0, if high then 0.7 else 0.12, 0)).Unit
-		local door = CFrame.lookAlong(heart + out * ring, -out)
-			* CFrame.Angles(0, 0, rad(if high then -22 else 58))
-			* CFrame.new(0, -Doors.TIP.Y * blade, 0)
+		local a = rad(SPAN * (2 * (i - 1) / (DOORS - 1) - 1))
+		local out = (side * math.sin(a) + Vector3.yAxis * math.cos(a) + ahead * 0.7).Unit
+		local climbs = (Vector3.yAxis * math.sin(math.abs(a)) - side * math.cos(a) * (if a < 0 then -1 else 1))
+		local door = CFrame.lookAlong(heart + out * ring, -out, climbs - ahead * 0.55) * CFrame.Angles(HOOK, 0, 0)
 		doors[i] = door
 		local starts = 0.04 + 0.035 * i
 		task.delay(starts, function()
 			local seen = Doors.toEye(door)
 			Doors.open(function()
 				return seen
-			end, 2.7 * k, SHUTS + 0.1 - starts, 4) -- the last blades are drawn in first
+			end, 2.5 * k, SHUTS - starts, 4)
 		end)
 	end
 
@@ -124,16 +122,6 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		end)
 	end
 
-	-- every blade cuts at once: the great cut, several times as large as those before
-	task.delay(ALL - LEAD / 2, function()
-		local flat = CFrame.fromMatrix(heart, ahead, side) * CFrame.Angles(rad(24), 0, 0)
-		Cut.slash(function()
-			return flat
-		end, ring * 1.15, 1, true, 0.06)
-		for _, tilt in { -0.75, 0.75 } do
-			Doors.through(heart, side + Vector3.new(0, tilt, 0), (if eyes then 6 else 11) * k, 1, 0.08)
-		end
-	end)
 	task.delay(ALL, function()
 		if main then
 			Dust.flash(main, true)
@@ -150,6 +138,12 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 
 	-- shut
 	task.delay(SHUTS, function()
+		for _, tilt in { -0.75, 0.75 } do -- all those cuts at once: the great cut, alone in the air
+			Doors.through(heart, side + Vector3.new(0, tilt, 0), (if eyes then 4.6 else 8.5) * k, 1, 0.12)
+		end
+		if main then
+			Dust.flash(main, true)
+		end
 		Dust.star(heart, (if eyes then 2 else 3.2) * k, nil, 0)
 		Dust.burst(heart, 32 * k, math.ceil(80 * scale), 1.5 * k)
 		for i, door in doors do

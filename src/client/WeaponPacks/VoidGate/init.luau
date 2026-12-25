@@ -314,7 +314,7 @@ local pack = {
 			else
 				Doors.slit(function()
 					return root.CFrame * place
-				end, 5.4, rate, true)
+				end, if mine(held.char) then 3.8 else 5.4, rate, true)
 			end
 		end)
 		if near.far > 0 then

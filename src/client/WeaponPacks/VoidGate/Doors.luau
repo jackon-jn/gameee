@@ -150,14 +150,14 @@ end
 
 -- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
 -- is drawn back in; `stay` keeps it there for that many seconds.
-local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" }
+local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" } -- the last two are not seen in a thrust
 local CLEAR = 6 -- a piece nearer than this to a camera behind the wielder is left out: it would fill the view
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
-local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame)
+local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame, bare: boolean?)
 	local pieces: { Stage.Piece } = {}
-	for _, name in BLADE do
-		local piece = Stage.take(name)
+	for i, name in BLADE do
+		local piece = if bare and i > 6 then nil else Stage.take(name)
 		if piece then
 			piece.part.Transparency = 1
 			table.insert(pieces, piece)
@@ -203,7 +203,7 @@ function Doors.thrust(frame: () -> CFrame, scale: number, lasts: number, drives:
 		local back = Stage.ease(t, lasts - 0.16, lasts)
 		local far = 3.6 - 3.4 * out - 0.25 * deep + 3.5 * back - 0.06 * math.min(t, 0.6)
 		return CFrame.new(0, 0, far * scale) * CFrame.Angles(rad(7 * (1 - deep)), 0, 0)
-	end)
+	end, true)
 end
 
 -- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person. `alone`: nobody is there, so the cut
