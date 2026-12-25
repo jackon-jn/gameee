@@ -39,6 +39,7 @@ local function publish(player: Player, opened: { [string]: boolean })
 	end
 	table.sort(ids)
 	player:SetAttribute("SeaChests", table.concat(ids, ","))
+	player:SetAttribute("SharkUnlocked", opened[SeaLayout.SHARK_CHEST])
 end
 
 local function onTriggered(model: Model, player: Player)

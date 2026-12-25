@@ -73,6 +73,14 @@ function WorldClock.elapsedFor(clockTime: number): number
 	return WorldClock.DAY + intoNight / (24 - dusk + dawn) * (WorldClock.CYCLE - WorldClock.DAY)
 end
 
+-- The CycleStart that makes the clock read `hour` at server time `now`; nil unless `hour` is a number from 0 to 24.
+function WorldClock.cycleStartFor(now: number, hour: unknown): number?
+	if type(hour) ~= "number" or not (hour >= 0 and hour <= 24) then -- also refuses NaN
+		return nil
+	end
+	return now - WorldClock.elapsedFor(hour)
+end
+
 -- The next non-Clear weather. `roll` returns a uniform number in [0, 1); `sinceRare` is the seconds
 -- since the last rare weather (or server start) at the time the new weather would begin. `gapScale` (default 1)
 -- shortens both rare gaps, as the Stars omen does. `last` is the weather that just ended: it never comes twice in a row.

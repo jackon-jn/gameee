@@ -56,7 +56,8 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
   2. Wind Shrine prompt "Learn Wind Slash" (tag `WindShrine`, within 20 studs): sets flag `WindSlash`.
   3. Hit a training dummy 3 times.
   4. Mount Stable prompt "Claim the rune stag" (tag `MountStable`, within 20 studs of the part and 50 studs
-     (flat) of `HubLayout.STORY[4]`): sets flag `Mount`.
+     (flat) of `HubLayout.STORY[4]`): sets flag `Mount`. Every other player sees the `Mount` system's "Stable"
+     prompt on the same part instead.
   5. Own the timber, 6. own the iron ore that the first tool upgrade costs (`GatheringConfig.TIERS[2].cost`).
   7. Raise the pickaxe or the axe above Worn at the forge. This also finishes 5 and 6 if they are open.
      Steps 5 to 7 are checked on load and on `Inventory.onChanged`; `StoryHits` holds the count shown.

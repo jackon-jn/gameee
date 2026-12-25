@@ -44,6 +44,8 @@ Contract.REMOTES = {
 	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
 	{ name = "Crafting.Make", direction = "toServer", payload = { "string" } }, -- Shared.Crafting recipe id
 	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only
+	{ name = "DevTools.Reply", direction = "toClient", payload = { "string", "boolean", "string" } }, -- admin command, done, message
+	{ name = "DevTools.Run", direction = "toServer", payload = { "string", "table" } }, -- admin command, arguments (docs/spec/PHASE1.md); admins only
 	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
@@ -112,8 +114,12 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
 	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string", "number" } }, -- node, point, "hit" | "critical" | "hard", striker's UserId
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
+	{ name = "Mount.Buy", direction = "toServer", payload = { "string" } }, -- mount id, for gold at the stable
 	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the mount, or sends away one that waits close by
+	{ name = "Mount.Choose", direction = "toServer", payload = { "string", "string" } }, -- mount id and skin, at the stable
+	{ name = "Mount.Rear", direction = "toServer", payload = {} }, -- up on its hind legs (MountRear attribute)
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
+	{ name = "Mount.Stable", direction = "toClient", payload = { "table", "string", "boolean" } }, -- the save's Mounts, an answer, whether to open
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
 	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
@@ -262,6 +268,7 @@ Contract.SAVE = {
 			SfxVolume = "number",
 			UiVolume = "number",
 			AmbienceVolume = "number",
+			MusicVolume = "number",
 		},
 	},
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },

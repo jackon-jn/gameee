@@ -1,6 +1,6 @@
 --!strict
--- What only the rider sees: the view widens from a trot to a full gallop, wind streaks pass near full speed (none with
--- reduced motion), and the camera looks back while asked to. begin() starts it, setSpeed() feeds it, finish() eases the
+-- What only the rider sees: the view widens from a trot to a full gallop, near full speed a ring of air bursts open
+-- once and wind streaks pass (neither with reduced motion), and the camera looks back while asked to. begin() starts it, setSpeed() feeds it, finish() eases the
 -- view back and tears it all down.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,7 +12,8 @@ local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 local FOV_EASE = 6 -- per second
 local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a surf
-local STREAKS = 40 -- a second at a full gallop
+local STREAKS = 60 -- a second at a full gallop
+local RING = "rbxassetid://116604875426361" -- a thin broken ring, as in FireballFx.Kit
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
 local WALL_GAP = 0.6 -- studs the turned view stays off a wall
 local HEAD_ROOM = 9 -- studs ahead of the rider that a stag's antlers fill
@@ -31,6 +32,8 @@ local speed = 0
 local ownFov: number? = nil -- the view before it widened; nil while it is not widened
 local wind: Part? = nil
 local streaks: ParticleEmitter? = nil
+local ring: Attachment? = nil
+local fast = false
 local lookingBack = false
 local ownView: CFrame? = nil -- the camera script's own view, while the shown one is turned round
 
@@ -39,7 +42,7 @@ local function buildWind()
 	part.Name = "MountWind"
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	part.Transparency = 1
-	part.Size = Vector3.new(30, 14, 30)
+	part.Size = Vector3.new(34, 18, 30)
 	local e = Instance.new("ParticleEmitter")
 	e.Enabled = false
 	e.Shape = Enum.ParticleEmitterShape.Box
@@ -49,18 +52,40 @@ local function buildWind()
 	e.Speed = NumberRange.new(70, 90)
 	e.EmissionDirection = Enum.NormalId.Front
 	e.SpreadAngle = Vector2.new(4, 4)
-	e.Size = NumberSequence.new(1.2)
-	e.Squash = NumberSequence.new(-0.9)
+	e.Texture = "rbxasset://textures/whiteCircle.png"
+	e.Size = NumberSequence.new(0.4)
+	e.Squash = NumberSequence.new(-3) -- a dot drawn out along its motion
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.6),
-		NumberSequenceKeypoint.new(1, 1),
+		NumberSequenceKeypoint.new(0.2, 0.5),
+		NumberSequenceKeypoint.new(1, 0.7),
 	})
 	e.LightEmission = 0.4
 	e.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
 	e.Parent = part
 	part.Parent = workspace.CurrentCamera
 	wind, streaks = part, e
+end
+
+-- The ring stands across the way ridden, where the mount broke into the gallop.
+local function buildRing(root: BasePart)
+	local at = Instance.new("Attachment")
+	at.Name = "MountRing"
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Texture = RING
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Speed = NumberRange.new(1)
+	e.Lifetime = NumberRange.new(0.45)
+	e.Rotation = NumberRange.new(0, 360)
+	e.Size = NumberSequence.new(3, 17)
+	e.Transparency = NumberSequence.new(0.35, 1)
+	e.LightEmission = 0.4
+	e.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
+	e.Parent = at
+	at.Parent = root
+	ring = at
 end
 
 local function teardown()
@@ -94,12 +119,16 @@ local function step(dt: number)
 		end
 	end
 	if wind and streaks then
-		local fast = speed >= MountConfig.STREAK_FROM * row.gallop and not GuiService.ReducedMotionEnabled
+		local was = fast
+		fast = speed >= MountConfig.STREAK_FROM * row.gallop and not GuiService.ReducedMotionEnabled
+		if fast and not was and ring then
+			(ring:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter):Emit(1)
+		end
 		streaks.Enabled = fast
 		if fast then
 			streaks.Rate = STREAKS * speed / row.gallop
 			-- ahead of the camera, streaming toward it
-			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0)
+			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -40) * CFrame.Angles(0, math.pi, 0)
 		end
 	end
 	if not active and ownFov == nil then
@@ -107,10 +136,12 @@ local function step(dt: number)
 	end
 end
 
-function Fx.begin(ridden: MountConfig.Mount)
+function Fx.begin(ridden: MountConfig.Mount, root: BasePart)
 	active = true
 	row = ridden
 	speed = 0
+	fast = false
+	buildRing(root)
 	if conn == nil then
 		buildWind()
 		conn = RunService.Heartbeat:Connect(step)
@@ -167,6 +198,10 @@ end
 function Fx.finish()
 	active = false
 	speed = 0
+	if ring then
+		ring:Destroy()
+		ring = nil
+	end
 	Fx.lookBack(false)
 end
 

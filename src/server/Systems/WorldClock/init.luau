@@ -102,30 +102,52 @@ local function tick()
 	end
 end
 
+local WorldClock = {}
+
+-- The three force functions change the world for everyone on this server, a live one too: the caller checks who asks
+-- (docs/spec/PHASE1.md, Admin commands).
+
+-- Moves the day/night cycle so that the clock reads `hour` (0 to 24) now; it runs on from there.
+function WorldClock.forceHour(hour: number)
+	local start = Clock.cycleStartFor(now(), hour)
+	if start then
+		workspace:SetAttribute("CycleStart", start)
+	end
+end
+
+-- Starts a weather now ("Clear" ends the current one); false for an id that is not in Clock.WEATHER.
+function WorldClock.forceWeather(id: string): boolean
+	if not Clock.WEATHER[id] then
+		return false
+	end
+	local t = now()
+	if id ~= "Clear" then
+		startWeather(id, t)
+	elseif workspace:GetAttribute("Weather") ~= "Clear" then
+		endWeather(t)
+	end
+	return true
+end
+
+-- The eclipse stays until it is turned off; clients ease towards the workspace attribute `Eclipse`.
+function WorldClock.forceEclipse(on: boolean)
+	workspace:SetAttribute("Eclipse", if on then 1 else 0)
+end
+
 local function setupDebug()
 	workspace:GetAttributeChangedSignal("DebugWeather"):Connect(function()
 		local id = workspace:GetAttribute("DebugWeather")
-		if type(id) ~= "string" or not Clock.WEATHER[id] then
-			return
-		end
-		local t = now()
-		if id == "Clear" then
-			if workspace:GetAttribute("Weather") ~= "Clear" then
-				endWeather(t)
-			end
-		else
-			startWeather(id, t)
+		if type(id) == "string" then
+			WorldClock.forceWeather(id)
 		end
 	end)
 	workspace:GetAttributeChangedSignal("DebugClock"):Connect(function()
-		local value = workspace:GetAttribute("DebugClock")
-		if type(value) == "number" and value >= 0 and value <= 24 then
-			workspace:SetAttribute("CycleStart", now() - Clock.elapsedFor(value))
-		end
+		WorldClock.forceHour(workspace:GetAttribute("DebugClock") :: any)
+	end)
+	workspace:GetAttributeChangedSignal("DebugEclipse"):Connect(function()
+		WorldClock.forceEclipse(workspace:GetAttribute("DebugEclipse") == true)
 	end)
 end
-
-local WorldClock = {}
 
 -- Active conditions for Mutations.roll: "Night" and the current weather when not Clear.
 function WorldClock.conditions(): { string }
@@ -151,6 +173,7 @@ function WorldClock.start()
 	workspace:SetAttribute("CycleStart", t - Clock.elapsedFor(Clock.START_CLOCK))
 	workspace:SetAttribute("Weather", "Clear")
 	workspace:SetAttribute("WeatherEndsAt", 0)
+	workspace:SetAttribute("Eclipse", 0)
 	scheduleNext(t)
 	if RunService:IsStudio() then
 		setupDebug()

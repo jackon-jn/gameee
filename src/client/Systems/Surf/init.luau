@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Banners = require(script.Parent.Banners)
@@ -605,11 +606,12 @@ function Surf.start()
 				b.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 					and (ride ~= nil or can or sword)
 			end
-			-- a swimmer at the world-edge wall gets the same word as a surfer (#53), once until they are well away again
+			-- a swimmer or a sea mount at the world-edge wall gets the same word as a surfer (#53), once until well away again
 			-- (bobbing at the line, or the swim state flickering, would repeat it)
 			local hum, root = liveCharacter()
 			if hum and root then
-				if not atEdge and ride == nil and hum:GetState() == Enum.HumanoidStateType.Swimming then
+				local swims = hum:GetState() == Enum.HumanoidStateType.Swimming or MountConfig.ridden(player) == "Water"
+				if not atEdge and ride == nil and swims then
 					if nearEdge(root.Position, 0) then
 						atEdge = true
 						Banners.toast("Unwritten waters", "Turn back: nothing is written past here", Theme.MUTED)
