@@ -22,12 +22,13 @@ local LAST = 6 -- the blow of the whole blade
 local LIGHT, DAWN = Shards.LIGHT, Shards.DAWN
 local NEAR = { 0.3, 0.45, 0.6, 0.75, 0.88, 1 } -- how whole the blade is in each blow
 -- The crescent of each blow, seen from the body. `at` is where its thickest place passes, `run` the way of the cut on the
--- screen of the player (degrees, 0 to the right, 90 up); it bulges to the right of that way and `lean` ahead.
+-- screen of the player (degrees, 0 to the right, 90 up); it bulges to the right of that way and `lean` ahead. An `arch`
+-- bulges to the left: the way round the body, seen from behind and above, where the middle of a low cut is not hidden.
 local CUTS = {
 	{ at = Vector3.new(0.2, 1.3, -6.4), run = 203, lean = 0.78, size = 9 },
-	{ at = Vector3.new(1.6, -0.4, -5.8), run = 336, lean = 0.75, size = 7 },
+	{ at = Vector3.new(2.2, 0.1, -5.6), run = 322, lean = 0.52, size = 7.5 },
 	{ at = Vector3.new(3.2, 3.4, -4.4), run = 153, lean = 0.78, size = 7 },
-	{ at = Vector3.new(1.2, -0.9, -5.5), run = 348, lean = 0.78, size = 9 },
+	{ at = Vector3.new(0.6, 0.6, -5.6), run = 350, lean = 0.75, size = 8.5, arch = true },
 	{ at = Vector3.new(-0.8, 2.6, -5.1), run = 266, lean = 0.6, size = 7.5, twin = true },
 	{ at = Vector3.new(1.8, 1.1, -6), run = 196, lean = 0.75, size = 10.5 },
 }
@@ -46,7 +47,8 @@ local function seatOf(step: number, side: number): (CFrame, number)
 	local size = cut.size * (if eyes then 0.75 else 1)
 	local run = math.rad(cut.run)
 	local along = Vector3.new(math.cos(run), math.sin(run), 0)
-	local out = Vector3.new(along.Y, -along.X, 0) * side * math.sqrt(1 - cut.lean ^ 2) - Vector3.zAxis * cut.lean
+	local bulge = if cut.arch then -side else side
+	local out = Vector3.new(along.Y, -along.X, 0) * bulge * math.sqrt(1 - cut.lean ^ 2) - Vector3.zAxis * cut.lean
 	local at = cut.at * Vector3.new(side, 1, 1) - Vector3.zAxis * (if eyes then 1.5 else 0)
 	return CFrame.fromMatrix(at - out * size * 0.8, along, out), size
 end
@@ -209,7 +211,7 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 	local front = at - away * size
 	-- through the eyes a full star would cover the head of whoever is hit
 	local first = ViewAngle.first()
-	local eyes = if first then 0.4 else 1
+	local eyes = if first then 0.22 else 1
 	local lift = if first then 0 else 0.9 * size
 	star(front + Vector3.new(0, lift, 0), color, (if heavy then 1.6 else 1.15) * math.min(size, 1.4) * eyes)
 	local throw = Kit.facing(front, (away + Vector3.new(0, 0.55, 0)).Unit)
@@ -220,7 +222,7 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 		if heavy then 10 else 6,
 		if heavy then 30 else 24,
 		1.1,
-		1.5 * size * (if first then 0.7 else 1)
+		1.5 * size * (if first then 0.5 else 1)
 	)
 end
 
@@ -247,7 +249,7 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 		local lean = math.rad((i - 4) * 25 + (if i % 2 == 0 then 6 else -4))
 		local grow = 1 - (1 - math.min(t / 0.1, 1)) ^ 2
 		local thin = 1 - math.clamp((t - 0.12) / 0.3, 0, 1)
-		local long = size * (if i % 2 == 0 then 1.9 else 1.4) * grow
+		local long = size * (if i % 2 == 0 then 1.5 else 1.1) * grow
 		return ground * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.5 + long * 0.35, 0),
 			Vector3.new(size * 0.34 * thin, long * 1.6, 2 * thin)
 	end)
@@ -266,10 +268,14 @@ local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: 
 	local flat = (at - root.Position) * Vector3.new(1, 0, 1)
 	local away = if flat.Magnitude > 1 then flat.Unit else root.CFrame.LookVector
 	-- on a giant the cut opens on the side of whoever struck it, no higher than they can see
-	at -= away * math.clamp(6 * (size - 1), 0, math.max(flat.Magnitude - 7, 0))
-	size = math.min(size, 1.5)
+	at -= away * math.clamp(6 * (size - 1), 0, math.max(flat.Magnitude - 4.5, 0))
+	-- through the eyes it is smaller and further out, so that whoever it holds can still be seen
+	local first = ViewAngle.first()
+	local small = if first then 0.65 else 1
+	at += away * (if first then 2.5 else 0)
+	size = math.min(size, 1.5) * small
 	local dawns = DAWNS - late
-	local eyes = if ViewAngle.first() then 0.5 else 1
+	local eyes = if first then 0.35 else 1
 	-- seen from the player: X to the right, Y up, the cut stands across the way
 	local ground = CFrame.lookAt(at, at + away)
 	local heart = at + Vector3.new(0, 3 * size, 0)
@@ -318,7 +324,7 @@ local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: 
 	for n = 1, math.min(#caught, 4) do
 		local prey = rootOf(caught[n])
 		if prey then
-			local tall = math.min(sizeOf(caught[n]), 1.8)
+			local tall = math.min(sizeOf(caught[n]), 1.8) * small
 			Panes.play("Dawn", { 3, 5, 7, 9, 5, 7 }, dawns, function(i: number, t: number)
 				local k = t / dawns
 				local round = i * 1.05 + t * (2 + 5 * k)
