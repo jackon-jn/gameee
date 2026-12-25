@@ -40,6 +40,23 @@ return function()
 	end
 	assert(owed == 0 and ReputationConfig.worked(10, 50) == 0, "three pieces of work clear 100")
 
+	local price = ReputationConfig.price
+	local want: { [string]: { [string]: number | boolean } } = {
+		Hero = { humans = 90, ["elves and fairies"] = 90, dwarves = 90, beastfolk = 90 },
+		Neutral = { humans = 100, ["elves and fairies"] = 100, dwarves = 100, beastfolk = 100 },
+		Shady = { humans = 115, ["elves and fairies"] = 115, dwarves = false, beastfolk = 130 },
+		Wanted = { humans = false, ["elves and fairies"] = false, dwarves = false, beastfolk = false },
+	}
+	for standing, races in want do
+		for race, gold in races do
+			local got = price(100, standing :: any, 0, race)
+			assert(got == (if gold then gold else nil), `{standing} at the {race}: {got}`)
+		end
+	end
+	assert(price(100, "Wanted", 0, nil, true) == 100 and price(100, "Shady", 0, "dwarves", true) == 115, "healer")
+	assert(price(100, "Neutral", 1) == 125 and price(60, "Hero", 100) == 68, "debt adds a quarter, whole gold")
+	assert(price(1, "Hero", 0) == 1, "never under one")
+
 	assert(ReputationConfig.clean("x", 0, 10) == 0 and ReputationConfig.clean(0 / 0, 0, 10) == 0, "bad saves")
 	assert(ReputationConfig.clean(99.5, 0, 10) == 10, "clamped")
 end
