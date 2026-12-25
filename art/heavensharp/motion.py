@@ -47,6 +47,29 @@ def arm(pose, torso, side, want, weight):
     return turn @ m, top - turn @ m @ top + turn @ slide
 
 
+def hand(pose):
+    """The middle of the right hand in the space of the torso."""
+    m, slid = pose
+    return np.array([1, 0.5, 0]) + slid + m @ np.array([0.5, -1.5, 0])
+
+
+def inside(at):
+    return abs(at[0]) < 1.3 and -1.3 < at[1] < 2.4 and abs(at[2]) < 0.95
+
+
+def round_the_body(rows, reach=2):
+    """Swings the right arm forward round chest and head wherever its hand would pass through them."""
+    ahead, one = np.array([0.55, 0, -1]), np.eye(3)
+    need = np.zeros(len(rows))
+    for i, pose in enumerate(rows):
+        while need[i] < 1 and inside(hand(arm(pose, one, 1, ahead, need[i]))):
+            need[i] += 0.05
+    wide = [need[max(i - reach, 0) : i + reach + 1].max() for i in range(len(need))]
+    soft = np.convolve(np.pad(wide, reach, "edge"), np.ones(2 * reach + 1) / (2 * reach + 1), "valid")
+    for i, pose in enumerate(rows):
+        rows[i] = arm(pose, one, 1, ahead, min(max(soft[i], need[i]), 1))
+
+
 def build(c, packs, plain=R.build):
     times, tips, out = plain(c, packs)
     for i, t in enumerate(times):
@@ -67,6 +90,8 @@ def build(c, packs, plain=R.build):
         if "gaze" in c:
             look = part(look, 1 - keys(c["gaze"], t)[0])  # toward no turn at all: straight ahead
             out["Neck"][i] = (torso.T @ look, out["Neck"][i][1])
+    if "pull" in c:
+        round_the_body(out["RightShoulder"])
     return times, tips, out
 
 

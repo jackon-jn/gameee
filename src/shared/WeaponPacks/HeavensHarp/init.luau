@@ -34,19 +34,31 @@ return {
 		block = "HeavensHarpBlock",
 		-- `hit` is the moment the string is let go, as planned in art/heavensharp/clips.json
 		moves = {
-			HeavensHarp1 = { body = "HeavensHarp1", trail = { 0.18, 0.3 }, hit = 0.28, gap = 0.46, step = 0, power = 1 },
+			HeavensHarp1 = {
+				body = "HeavensHarp1",
+				trail = { 0.18, 0.3 },
+				shape = "shot",
+				shot = { speed = 180 },
+				hit = 0.28,
+				gap = 0.46,
+				step = 0,
+				power = 1,
+			},
 			HeavensHarp2 = {
 				body = "HeavensHarp2",
 				trail = { 0.2, 0.34 },
+				shape = "shot",
+				shot = { speed = 210 },
 				hit = 0.3,
 				gap = 0.52,
 				step = 6,
 				power = 1.1,
-				shape = "thrust",
 			},
 			HeavensHarp3 = {
 				body = "HeavensHarp3",
 				trail = { 0.4, 0.5 },
+				shape = "shot",
+				shot = { speed = 180 },
 				hit = 0.48,
 				more = { { 0.6, 0.7, 0.68 } },
 				gap = 0.78,
@@ -56,15 +68,17 @@ return {
 			HeavensHarp4 = {
 				body = "HeavensHarp4",
 				trail = { 0.4, 0.54 },
+				shape = "shot",
+				shot = { speed = 210 },
 				hit = 0.5,
 				gap = 0.84,
 				step = -4,
 				power = 1.2,
-				shape = "thrust",
 			},
 			HeavensHarp5 = {
 				body = "HeavensHarp5",
 				trail = { 0.66, 0.82 },
+				shape = "shot",
 				hit = 0.78,
 				gap = 1.08,
 				step = 3,
@@ -74,6 +88,7 @@ return {
 			HeavensHarp6 = {
 				body = "HeavensHarp6",
 				trail = { 1.05, 1.26 },
+				shape = "shot",
 				hit = 1.22,
 				gap = 1.8,
 				done = 1.95,
@@ -85,7 +100,7 @@ return {
 	block = { name = "Muted Strings", through = 0.15, cost = 22, perfect = 0.26, push = 7 },
 	-- lowest y, highest y, then the left and right edge of six even slices of what the right hand wears: the same
 	-- numbers as art/heavensharp/clips.json
-	guard = { outline = { -0.3, 0.45, -0.3, 0.3, -0.3, 0.3, -0.3, 0.3, -0.3, 0.3, -0.3, 0.3, -0.3, 0.3 } },
+	guard = { outline = { -0.2, 0.3, -0.2, 0.2, -0.2, 0.2, -0.2, 0.2, -0.2, 0.2, -0.2, 0.2, -0.2, 0.2 } },
 	clips = require(script.Clips),
 	motion = require(script.Motion),
 	turns = require(script.Turns),
