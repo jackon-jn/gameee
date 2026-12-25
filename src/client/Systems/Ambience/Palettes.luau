@@ -288,7 +288,12 @@ Palettes.OVERLAYS = {
 		cover = 0.15,
 		cloudDensity = 0.3,
 		saturation = 0.1,
-		tint = c(190, 150, 255),
+		tint = c(232, 220, 255), -- the violet is in the light and the air; a strong tint filters the whole screen
+		ambient = c(140, 128, 190),
+		outdoor = c(138, 124, 190),
+		atmoColor = c(160, 140, 215),
+		decay = c(125, 105, 185),
+		cloudColor = c(160, 140, 210),
 	},
 } :: { [string]: Overlay }
 
