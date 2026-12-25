@@ -303,6 +303,15 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 Motion (`src/shared/WeaponPacks/MothQueen/Motion.luau`, all CC0 1.0, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/mothqueen.md`): Mesh2Motion animation library (https://github.com/Mesh2Motion/mesh2motion-app) and Quaternius, Universal Animation Library 1 and 2, free Standard version (https://quaternius.itch.io).
 
 Three small pictures used by asset id in the dust and stars (13013256540, 13711999895, 15287960804) come from a ready-made effects pack that states no licence.
+## Constellation spear
+
+**To be changed before a public release:** the crescent spearhead with a star in its opening (`art/constellation/`, our own Blender model) follows a splash picture of Riot Games' Nidalee from League of Legends.
+
+The star bull is our own model and rig. Its gallop is taken from the animated bull by Quaternius, CC0 1.0 (https://poly.pizza/m/a8PIIYwF7r).
+
+Motion (`src/shared/WeaponPacks/Constellation/{Motion,Clips}.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/constellation.md`): Mesh2Motion animation library, CC0 1.0 (https://github.com/Mesh2Motion/mesh2motion-app), and clips made for this weapon with NVIDIA's motion model Kimodo.
+
+The pictures of the stars (94112121059776, 136459597392937, 135436649979793), stab (135772955620597), night sky (86489654037479), veil (124434170415137), links (93621909864693, 132349496995883), cracked ground (83795433963574) and star rays (82196523825494) are our own, painted by `art/constellation/paint.py`. One small spark picture (15287960804) comes from a ready-made effects pack that states no licence.
 
 Sounds that other users uploaded to Roblox and made public, used by asset id. **Their pages state no licence, and some are named after games, so they may be ripped. Settle or replace them before a public release.**
 
@@ -335,3 +344,20 @@ Copied for now, **to be settled before a public release**.
 | Flying stones (mesh 77540803402899) | Boulder_C, the rock already used by the map and by `Systems/Mining/Rocks` |
 | Pictures of the effects | those of `FireballFx/Kit` and `WeaponFx/SoulKit`, plus 15287960804, 13013256540 and 13711999895, by asset id; several state no licence |
 | Sounds | public Roblox sounds by asset id, not copied into this repo. Their pages state no licence, and some are named after other games or anime (Risk of Rain 2, Blade & Sorcery, Dynamo, Jujutsu Kaisen), so they may belong to someone else: star_swing: heavy whoosh monster slash 134066185188186, whoosh2 139582422113357, Dark Slash 125214423747997; star_swing_low: Risk of Rain 2 Mithrix Hammer 89567193593793; star_hit: Cursed Energy Flame impact 99972181998608, Cursed Energy flame impact 112891149928058, cursed energy explosion 116960797667774; star_thud: void thud 131676557250221; star_gulp: Gravity Push 126040226110628; star_breath: gravity pull 113937961690986; star_slam: Bass Impact 80574840621104; star_open: Dynamo Black hole start 72594294649022; star_beat: Gravity Push Start 121735188504074; star_implode: Magic Circle Warp Sound 96643104586269; star_burst: Black Hole explosion 102168970097249; star_sub: sub-bass-drop 140444772783725; star_glitter: Cursed Energy Burst 90789171931196; star_rise: Time Warp Searing Build Up 9126102694; star_block: Energy Shield Hit 111429617292131 |
+| Cut | 86304581334927, 97524098940980, 88115836453036 |
+| Heavy cut | 96429298192150, 105037532433768 |
+| Whirl | 138269694368715, 79436225943098 |
+| Air under a cut | 136386137421999 |
+| Star opens | 91199812244920 |
+| Hit | 137400326597987, 7441129018, 139392561218428 |
+| Crack of a hit | 116570627402031, 135278368445325, 117573866453743 |
+| Burst of the summon | 85623324789742 |
+| Ground struck | 73497918690760, 107670829150182 |
+| Hooves | 108771044697744, 125142568724771 |
+| Roar of the bull | 117845357175894 |
+| Spear forms | 113500097084847 |
+| Hum while forming | 75444519039075 |
+| Perfect block | 98169310686434 |
+| Guard broken | 102253615412982 |
+
+From the Pro Sound Effects library in the Creator Store: 9114036511 (deep hit), 9125404320 (rumble), 9113636194 (snort).
