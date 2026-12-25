@@ -1,12 +1,14 @@
 --!strict
 -- The Void Gate on this client (idea and beats: docs/anims/voidgate.md). In every blow the blade goes into a door beside
 -- its wielder and comes out of another one at the enemy; the sixth blow opens doors all round it.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 
 local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Cut = require(script.Cut)
@@ -212,6 +214,7 @@ end
 
 local pack = {
 	form = Stage.GLOW,
+	rest = CFrame.new(4.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) * CFrame.Angles(0, rad(120), 0),
 
 	wear = function(held: Held, model: Model, _second: Model?)
 		return Worn.wear(held.char, held.root, held.scale, model)
@@ -250,8 +253,10 @@ local pack = {
 				return
 			end
 			if near.round then
-				local flat = CFrame.Angles(rad(24), 0, rad(-10)) -- leant toward the camera, or it is a wire
-					* CFrame.fromMatrix(Vector3.new(0, -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
+				-- Leant toward the camera, or it is a wire: up for the one behind the wielder, down for his own eyes.
+				local eyes = held.char == Players.LocalPlayer.Character and ViewAngle.first()
+				local flat = CFrame.Angles(rad(if eyes then -10 else 24), 0, rad(-10))
+					* CFrame.fromMatrix(Vector3.new(0, if eyes then -0.6 else -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
 				Cut.slash(function()
 					return root.CFrame * flat
 				end, 7.3, rate)

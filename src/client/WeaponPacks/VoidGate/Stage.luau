@@ -40,6 +40,7 @@ for i = 1, 8 do
 	table.insert(NAMES, `Ring{i}`)
 end
 local KEEP = 160 -- spare copies of one piece
+local DOORS = 12 -- copies of a door made ready early: seven stand round one enemy, more for the others
 
 export type Piece = { name: string, part: MeshPart, middle: Vector3, full: Vector3, size: number, veil: number }
 
@@ -173,15 +174,17 @@ function Stage.warm()
 	end
 	local shown: { Piece } = {}
 	for _, name in NAMES do
-		local piece = Stage.take(name)
-		if piece then
-			piece.part.Transparency = 0.98
-			table.insert(shown, piece)
+		for _ = 1, if name == "Sky" or string.find(name, "^Door") then DOORS else 1 do
+			local piece = Stage.take(name)
+			if piece then
+				piece.part.Transparency = 0.98
+				table.insert(shown, piece)
+			end
 		end
 	end
 	Stage.run(12, function()
 		for i, piece in shown do
-			local place = CFrame.new(i % 8 * 0.7 - 2.5, i // 8 * 0.6 - 1.5, -7)
+			local place = CFrame.new(i % 12 * 0.5 - 2.7, i // 12 * 0.4 - 1.5, -7)
 			piece.part.CFrame = Stage.at(piece, workspace.CurrentCamera.CFrame * place, 0.15)
 		end
 	end, function()

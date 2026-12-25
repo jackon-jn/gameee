@@ -578,6 +578,7 @@
    "ClassName": "SurfaceAppearance",
    "Properties": {
     "ColorMapContent": "rbxassetid://126648032004703",
+    "RoughnessMapContent": "rbxassetid://139740912254413",
     "EmissiveMaskContent": "rbxassetid://75583141563308",
     "EmissiveStrength": 1.4,
     "EmissiveTint": [
@@ -592,6 +593,7 @@
    "ClassName": "SurfaceAppearance",
    "Properties": {
     "ColorMapContent": "rbxassetid://126648032004703",
+    "RoughnessMapContent": "rbxassetid://139740912254413",
     "EmissiveMaskContent": "rbxassetid://75583141563308",
     "EmissiveStrength": 1.4,
     "EmissiveTint": [
