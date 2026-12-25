@@ -8,7 +8,7 @@ Motion: `art/magmaheart/clips.json` (which part of which source clip) through `a
 
 ## Fighter
 
-Someone who carries a mountain. At rest the axe lies on the right shoulder, held in one hand, with the whole head above and behind it, so the lava is seen from behind too. The stance is the sword idle of Universal Animation Library 1 (CC0). Blows start in the hips and end late: the axe pulls the body after it. Both hands hold the haft in every blow.
+Someone who carries a mountain. At rest the axe stands upright at the right side, held in one hand, with the whole head beside and above the shoulder, so the lava is seen from behind too. The stance is the sword idle of Universal Animation Library 1 (CC0). Blows start in the hips and end late: the axe pulls the body after it. Both hands hold the haft in every blow.
 
 ## The combo
 
