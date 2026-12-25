@@ -100,6 +100,8 @@ local function pay(model: Model, position: Vector3)
 end
 
 -- Runs one life of the giant; returns when it dies or is removed.
+local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
+
 local function live(points: { Vector3 })
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -428,7 +430,7 @@ local function live(points: { Vector3 })
 	end
 
 	enter("Patrol", 0)
-	while humanoid.Health > 0 and model.Parent do
+	while humanoid.Health > 0 and model.Parent and not forced do
 		local dt = RunService.Heartbeat:Wait()
 		now = os.clock()
 
@@ -555,8 +557,22 @@ function RoamingBoss.start()
 				end
 			end
 		end
-		task.wait(RULES.respawn)
+		local due = os.clock() + RULES.respawn
+		while os.clock() < due and not forced do
+			task.wait(0.5)
+		end
+		forced = false
 	end
+end
+
+-- For the admin command `boss`. "spawn" brings the golem back now, "reset" swaps the standing one for a fresh one and
+-- pays nobody. False when there is nothing to do it to.
+function RoamingBoss.force(action: string): boolean
+	if (action == "reset") ~= (workspace:GetAttribute("GolemAlive") == true) then
+		return false
+	end
+	forced = true
+	return true
 end
 
 return RoamingBoss

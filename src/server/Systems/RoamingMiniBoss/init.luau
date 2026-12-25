@@ -109,6 +109,10 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 end
 
 -- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
+-- By boss id. `forced` (RoamingMiniBoss.force) ends a life without a reward, or the wait for the next one.
+local standing: { [string]: boolean } = {}
+local forced: { [string]: boolean } = {}
+
 local function live(entry: Entry, spec: Bosses.Mini): boolean
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
@@ -139,7 +143,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	local lastSwipe = -math.huge
 	local heading = 0
 	local clock = 0
-	while not died and humanoid.Health > 0 do -- anchored bodies never fire Died, so poll Health too
+	while not died and humanoid.Health > 0 and not forced[entry.id] do -- anchored bodies never fire Died, so poll Health too
 		local dt = RunService.Heartbeat:Wait()
 		clock += dt
 		local pos = root.Position
@@ -209,7 +213,9 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(spec, model, root.Position)
+	if died or humanoid.Health <= 0 then
+		pay(spec, model, root.Position)
+	end
 	model:Destroy()
 	return true
 end
@@ -222,11 +228,27 @@ function RoamingMiniBoss.start()
 		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
 		task.spawn(function()
 			while true do
+				standing[entry.id] = true
 				live(entry, spec)
-				task.wait(spec.respawn)
+				standing[entry.id] = nil
+				local due = os.clock() + spec.respawn
+				while os.clock() < due and not forced[entry.id] do
+					task.wait(0.5)
+				end
+				forced[entry.id] = nil
 			end
 		end)
 	end
+end
+
+-- For the admin command `boss`. "spawn" brings the boss back now, "reset" swaps the standing one for a fresh one and
+-- pays nobody. False when there is nothing to do it to.
+function RoamingMiniBoss.force(id: string, action: string): boolean
+	if Bosses.MINI[id] == nil or (action == "reset") ~= (standing[id] == true) then
+		return false
+	end
+	forced[id] = true
+	return true
 end
 
 return RoamingMiniBoss

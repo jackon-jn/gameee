@@ -35,7 +35,7 @@ function WeaponLab.build(id: string): Tool
 end
 
 -- "" puts the test weapon away.
-local function pick(player: Player, id: string)
+function WeaponLab.pick(player: Player, id: string)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChildOfClass("Backpack")
@@ -66,7 +66,7 @@ function WeaponLab.start()
 				and (id == "" or WeaponStyles.DATA[id] ~= nil)
 		end,
 		perSecond = 4,
-	}, pick)
+	}, WeaponLab.pick)
 end
 
 return WeaponLab
