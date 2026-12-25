@@ -7,10 +7,10 @@ local Lava = require(script.Parent.Lava)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local ViewAngle = require(Client.ViewAngle)
 
-local HEART = Vector3.new(-0.68, 3.35, 0) -- middle of the heart, in the space of the haft
-local EDGE = { Vector3.new(-1.95, 1.7, 0), Vector3.new(-2.1, 2.9, 0), Vector3.new(-1.75, 4.6, 0) }
-local TIP = Vector3.new(-1.35, 4.95, 0) -- the outer end of the edge
-local BEARD = Vector3.new(-1.15, 1.35, 0) -- the inner end
+local HEART = Vector3.new(0.68, 3.35, 0) -- middle of the heart, in the space of the haft
+local EDGE = { Vector3.new(1.95, 1.7, 0), Vector3.new(2.1, 2.9, 0), Vector3.new(1.75, 4.6, 0) }
+local TIP = Vector3.new(1.35, 4.95, 0) -- the outer end of the edge
+local BEARD = Vector3.new(1.15, 1.35, 0) -- the inner end
 local TRAIL = "rbxassetid://128381087574803" -- art/magmaheart/trail.py
 local BEAT = 1.5 -- beats a second when it is full
 
@@ -146,10 +146,10 @@ local function trail(from: Attachment, to: Attachment, clear: { number }, on: Ba
 end
 
 local function veil(root: BasePart, id: number, width: number, bulge: number, speed: number): Beam
-	local from, to = attachment(root, Vector3.new(-1.45, 1.2, 0)), attachment(root, Vector3.new(-1.05, 5.15, 0))
+	local from, to = attachment(root, Vector3.new(1.45, 1.2, 0)), attachment(root, Vector3.new(1.05, 5.15, 0))
 	-- a beam leaves along the X axis of its ends: out over the edge and back
-	from.CFrame = CFrame.fromMatrix(from.Position, Vector3.new(-0.7, 0.7, 0).Unit, Vector3.new(0.7, 0.7, 0).Unit)
-	to.CFrame = CFrame.fromMatrix(to.Position, Vector3.new(0.5, 0.86, 0).Unit, Vector3.new(-0.86, 0.5, 0).Unit)
+	from.CFrame = CFrame.fromMatrix(from.Position, Vector3.new(0.7, 0.7, 0).Unit, Vector3.new(-0.7, 0.7, 0).Unit)
+	to.CFrame = CFrame.fromMatrix(to.Position, Vector3.new(-0.5, 0.86, 0).Unit, Vector3.new(0.86, 0.5, 0).Unit)
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = from, to
 	beam.CurveSize0, beam.CurveSize1 = bulge, bulge

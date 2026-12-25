@@ -14,7 +14,7 @@ require(script.Sounds)
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
-local HEAD = Vector3.new(-1.25, 3.9, 0) -- the middle of the edge, in the space of the haft
+local HEAD = Vector3.new(1.25, 3.9, 0) -- the middle of the edge, in the space of the haft
 local GLOW, EMBER = Body.GLOW, Body.EMBER
 local LICKS = { "Lick1", "Lick2", "Lick3" }
 local LICK_EVERY = 2.1 -- studs of the way of the head
