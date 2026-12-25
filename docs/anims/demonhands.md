@@ -36,16 +36,16 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, slow, quick, 
 | Beat | Time | Shape |
 |---|---|---|
 | Wind-up | with the body | the demon arm of that side draws back and closes its fingers |
-| Blow | 0.1 s after the wielder's own fist | the arm shoots over the shoulder and past the enemy's near side; torn strands of pressure hug the knuckles and run out behind |
-| Hit | 0.25 s | a torn crown of pressure stands across the blow, a star beside it, obsidian splinters fly on |
+| Blow | 0.1 s after the wielder's own fist | the arm shoots over the shoulder and past the enemy's near side; a few short dark streaks of torn air stay along its path for 0.1 s |
+| Hit | 0.25 s | three claw marks across the blow, obsidian splinters fly on; the star is kept for the heaviest blows |
 | Leftover | 0.6 s | the arm opens its hand and swims back; splinters fall |
 
-Blow 3 sweeps across, blow 4 comes up out of the ground, blow 5 brings both arms down together: the ground breaks open in glowing cracks and a ring of obsidian teeth.
+Blow 3 sweeps past the enemy and swings home round the outside, never across the player's back. Blow 4 comes up out of the ground beside the enemy. Blow 5 brings both fists down left and right of the enemy, wider than the player's back, so they show from behind: cracks and three obsidian teeth fan out from each fist, the star stands at the enemy.
 
 ## Opening
 - First time, about 1.5 s: two claws break out of the ground left and right of the player, dig their fingers in and pull themselves up. They rise behind the back, reach over the shoulders and close round the player's fists. When they open again, the gauntlets are on. The player throws the arms wide, the demon hands do the same.
 - Later, 0.4 s: the arms unfold from behind the back.
-- Put away: the gauntlets hang crossed on the back; the demon arms are gone.
+- Put away: the gauntlets lie flat side by side on the back; the demon arms are gone.
 
 ## Worn while held
 - The two demon arms, slightly see-through, breathe behind the shoulders; the fingers move one after another. On the run they stream back.
@@ -54,7 +54,7 @@ Blow 3 sweeps across, blow 4 comes up out of the ground, blow 5 brings both arms
 ## Block
 The demon hands come round and stand crossed in front of the player like a gate; the player crosses the forearms behind them.
 - Hit: the hands are pushed back a little, splinters fly off the plates.
-- Perfect block: both palms snap open and throw a crown of pressure at the attacker.
+- Perfect block: both palms snap open and throw torn air at the attacker.
 - Guard broken: the hands are thrown aside, fingers wide.
 
 ## Summon: a hundred fists (blow 6)
@@ -63,7 +63,7 @@ The demon hands come round and stand crossed in front of the player like a gate;
 | 0.0 | the wielder drops into the stance; under the target the ground cracks |
 | 0.25 | a demon hand breaks out of the ground and closes its fingers round the target: this is what holds it |
 | 0.45 to 1.05 | the wielder's fists blur; behind, a wide wall of demon fists appears, eight to ten at once at different depths, and all of them strike the same body; stars only where they land |
-| 1.3 | everything stops for a breath, then one last fist, three times as big, goes through; a long flat line of pressure runs out along the ground, obsidian splinters rain |
+| 1.3 | everything stops for a breath, then one last fist, three times as big, rises out of a cracked hole behind the target, turns over towards the player and falls on it; obsidian splinters rain |
 | to 2.0 | cracks cool down, the arms float back |
 
 ## Damage
