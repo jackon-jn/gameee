@@ -83,7 +83,7 @@ local function place()
 			caption.Position = UDim2.new(0, -8, 0.5, 0)
 		end
 		caption.Size = UDim2.fromOffset(CAPTION / rest, 34 / rest)
-		caption.TextSize = 13 / rest -- the caption's text keeps its size while the figure shrinks
+		caption.TextSize = Theme.TEXT_SMALL / rest -- the caption's text keeps its size while the figure shrinks
 	end
 end
 

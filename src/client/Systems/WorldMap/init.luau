@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
@@ -73,8 +74,8 @@ local FILTERS = {
 	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
 } -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
--- Where to take what was gathered. On the map from the start, by name; switched with the landmarks.
-local SHOPS = {
+-- The places one goes to for something. On the map from the start, by name; switched with the landmarks.
+local SHOPS: { { name: string, icon: string?, hud: string?, at: Vector2, about: string } } = {
 	{
 		name = "Forge",
 		icon = "Blade",
@@ -86,6 +87,18 @@ local SHOPS = {
 		icon = "Fish",
 		at = HubLayout.FISH_STALL,
 		about = "Tobin the Fishmonger buys your catch.",
+	},
+	{
+		name = "Healer",
+		icon = "HealingDraught",
+		at = HubLayout.BUILDINGS.PotionShop.c,
+		about = "The apothecary sells a first-aid kit.",
+	},
+	{
+		name = "Request board",
+		hud = "Scroll",
+		at = HubLayout.BUILDINGS.GuildHall.c,
+		about = "In the Guild Hall: take a side request here, or hand one in.",
 	},
 }
 local HEARTLANDS = "The open land between the realms."
@@ -795,6 +808,7 @@ local function buildWorld()
 					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
 					at = at,
 					glyph = MapArt.poiGlyph(key),
+					about = if Villages[key] then "A keeper at the first stall sells first-aid kits." else nil,
 				})
 			end)
 			addItem({
@@ -844,7 +858,11 @@ local function buildWorld()
 	for _, shop in SHOPS do
 		local button, art = iconButton("blank", 34, 30)
 		button.Name = shop.name
-		Icons.setBag(art, shop.icon)
+		if shop.icon then
+			Icons.setBag(art, shop.icon)
+		elseif shop.hud then
+			Icons.setHud(art, shop.hud)
+		end
 		art.ImageColor3 = Theme.INK_TEXT
 		local name = plate(shop.name, 14)
 		name.AnchorPoint = Vector2.new(0.5, 0)
