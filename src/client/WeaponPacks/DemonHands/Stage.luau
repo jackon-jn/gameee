@@ -65,6 +65,22 @@ function Stage.dusk(): number
 	return if Players.LocalPlayer:GetAttribute("QualityTier") == "Ultra" then night else night * 0.3
 end
 
+-- The cracks and eyes of the skins burn brighter at night (`EmissiveStrength` in Skins.model.json is for the day). Only
+-- they do: the rest of a skin has no light of its own.
+local BURN = { 2.1, 7 }
+local burning: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Stage.burn(part: BasePart)
+	local night = math.clamp((math.abs(Lighting.ClockTime - 12) - 5.4) / 0.8, 0, 1)
+	local want = BURN[1] + (BURN[2] - BURN[1]) * night
+	if math.abs((burning[part] or BURN[1]) - want) < 0.1 then
+		return
+	end
+	local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+	if skin then
+		burning[part], skin.EmissiveStrength = want, want
+	end
+end
+
 -- A soft red light, so that the dark skins can be read at night.
 function Stage.light(host: BasePart | Terrain, offset: Vector3, range: number): PointLight
 	local spot = Instance.new("Attachment")
@@ -90,6 +106,7 @@ function Stage.take(name: string): Piece?
 	end
 	local got = piece :: Piece
 	got.part.Transparency = 0
+	Stage.burn(got.part)
 	got.part.CFrame = AWAY -- until its user places it: a spare piece still stands where it was used last
 	got.part.Parent = Kit.folder()
 	return got

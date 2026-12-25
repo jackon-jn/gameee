@@ -23,7 +23,7 @@ local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
 local HIGH = 3.3 -- how high a raised fist hangs before the wielder's own eyes (they are at 1.5)
 local WIDE = 2.9 -- how far beside the target each fist of the smash lands
-local SHINE = 3.4 -- brightness of the lights they carry
+local SHINE = 4.2 -- brightness of the lights they carry
 
 local v = Vector3.new
 
@@ -257,8 +257,17 @@ local function step(rig: Rig, dt: number)
 	rig.pushed *= math.exp(-8 * dt)
 	local aim = aimOf(rig, body)
 	local out = Stage.ease(rig.shown, 0, 1)
-	for _, light in rig.lights do
+	for i, light in rig.lights do
 		light.Brightness = SHINE * Stage.dusk() * out
+		-- the first two go where the arms go, so that a striking arm is not a black one
+		local one = rig.sides[i]
+		if one and one.arm then
+			local lamp = light.Parent :: Attachment
+			lamp.WorldPosition = one.arm.frame * v(-1.3 * one.side, 0, 0) + UP * 1.6
+			for _, part in one.arm.parts do
+				Stage.burn(part)
+			end
+		end
 	end
 	for _, one in rig.sides do
 		if not one.arm then
@@ -345,11 +354,11 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		struck = 1,
 		broken = 0,
 		kept = 0,
-		-- high and short, one outside each arm and one ahead: they light the arms and hardly reach the grass
+		-- high and short: one goes with each arm, one stands over the wielder; they hardly reach the grass
 		lights = {
-			Stage.light(root, v(5, 5.4, 3), 6.4),
-			Stage.light(root, v(-5, 5.4, 3), 6.4),
-			Stage.light(root, v(0, 5.3, -4.5), 6.4),
+			Stage.light(root, v(3, 4, 0), 5.5),
+			Stage.light(root, v(-3, 4, 0), 5.5),
+			Stage.light(root, v(0, 5, 0.6), 6.4),
 		},
 		lag = Vector3.zero,
 		last = root.Position,
@@ -539,6 +548,13 @@ function Worn.wear(char: Model, root: BasePart, scale: number, models: { Model }
 	return {
 		step = function(dt, goal, _power)
 			local rig = Worn.of(char, root, scale)
+			for _, model in models do
+				for _, part in model:GetChildren() do
+					if part:IsA("BasePart") then
+						Stage.burn(part)
+					end
+				end
+			end
 			local now = os.clock()
 			rig.seen, rig.goal = now, if now < rig.kept then 1 else goal
 			if bed and torso and torso:IsA("BasePart") then -- behind the body: it is being put away
@@ -611,7 +627,7 @@ local function landing(rig: Rig, size: number, turn: number): (Arms.Arm, CFrame)
 		local at = frame * v(0, Arms.KNUCKLES * arm.size, 0)
 		local out = frame.UpVector
 		if met and met.Parent then
-			local beside = bodyFrame(rig).RightVector * arm.side + UP * 1.1
+			local beside = bodyFrame(rig).RightVector * arm.side * 1.5 + UP * 1.1
 			Force.contact(at, out, size, rig.scale, turn, beside * (if own(rig) and ViewAngle.first() then 0.3 else 1))
 			Force.flash(met, 0.16)
 			if own(rig) then
@@ -799,8 +815,10 @@ function Worn.punch(char: Model, blow: number, hits: { number }, speed: number)
 		end
 	else -- the wielder's own part of the storm: right, left, right, left, right, then the overhand
 		local right, left = {}, {}
+		local low = own(rig) and ViewAngle.first() -- from below, so that the head of the target stays free
 		for i, hit in hits do
-			for _, key in straight(rig, hit + 0.06, 0.09, 0.8, 0.2 + 0.5 * (i % 3), 30 - 60 * (i % 2)) do
+			local high = if low then -1.6 else 0.2 + 0.5 * (i % 3)
+			for _, key in straight(rig, hit + 0.06, 0.09, 0.8, high, 30 - 60 * (i % 2)) do
 				table.insert(if i % 2 == 1 then right else left, key)
 			end
 		end

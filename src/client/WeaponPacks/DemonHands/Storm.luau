@@ -44,7 +44,6 @@ local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 	local wide = math.max(box.X, box.Z) * 0.5
 	Force.crack(ground + ahead * wide, 5 * size, till + 0.8)
 	Force.shards(ground + ahead * wide, Vector3.yAxis, 8 * scale, 30, 0.8 * size)
-	Kit.flash(ground + v(0, 7 * size, 0), Stage.GLOW, 7 * size)
 	local arm = Arms.make(if rng:NextNumber() < 0.5 then 1 else -1, 0.4 * scale)
 	if not arm then -- the model is still loading: the ground alone holds them
 		return Force.fangs(ground + ahead * wide, math.atan2(ahead.X, ahead.Z), 0.8 * size, till)
@@ -85,6 +84,7 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number,
 	local many = math.ceil(MANY * math.clamp(scale, 0.45, 1))
 	local sent, landed = 0, 0
 	local side = ahead:Cross(Vector3.yAxis)
+	local eyes = own and ViewAngle.first() -- then the head of the target stays free
 	-- High enough to light the arms and not the ground, where it would draw a red disc.
 	local lamp = v(0, 9, 0) - ahead * 4
 	local light = Stage.light(workspace.Terrain, (place()) + lamp, 8.5)
@@ -103,10 +103,13 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number,
 			if piece and root then
 				-- an arch above and beside the wielder, open in the middle so the view stays free
 				local a = math.rad(rng:NextNumber(14, 166))
+				if eyes then -- from both sides only
+					a = math.rad(if rng:NextNumber() < 0.5 then rng:NextNumber(-8, 38) else rng:NextNumber(142, 188))
+				end
 				local wide = rng:NextNumber(4.4, 8.5)
 				local from = root.Position
 					-- before the wielder's own eyes they come from further out, or they would fill the view
-					+ ahead * (if own and ViewAngle.first() then rng:NextNumber(3, 5) else rng:NextNumber(-2.5, 1))
+					+ ahead * (if eyes then rng:NextNumber(3, 5) else rng:NextNumber(-2.5, 1))
 					+ side * math.cos(a) * wide
 					+ v(0, math.sin(a) * wide * 0.8 + 0.4, 0)
 				table.insert(fists, {
@@ -115,7 +118,7 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number,
 					from = from,
 					bend = (side * math.cos(a) + v(0, math.sin(a), 0)) * rng:NextNumber(0.5, 2),
 					off = side * rng:NextNumber(-0.42, 0.42) * math.max(box.X, box.Z)
-						+ v(0, rng:NextNumber(-0.36, 0.4) * box.Y, 0),
+						+ v(0, rng:NextNumber(-0.36, if eyes then 0.08 else 0.4) * box.Y, 0),
 					size = rng:NextNumber(0.55, 0.95) * math.clamp(box.Y / 5, 1, 2),
 					hit = false,
 				})
@@ -172,11 +175,13 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 	local size = math.clamp(box.Y / 1.9, 2.9, 7)
 	local side = ahead:Cross(Vector3.yAxis)
 	local fall = 0.2
+	-- before the wielder's own eyes it comes down close behind the target: its face stays in view
+	local eyes = own and ViewAngle.first()
 	local begin = 0.7
 	local floor = Kit.ground((place()))
 	local function goal(): Vector3
 		local middle = place()
-		return v(middle.X, floor.Y, middle.Z)
+		return v(middle.X, floor.Y, middle.Z) + (if eyes then ahead * 1.05 * size else Vector3.zero)
 	end
 	task.delay(begin, function()
 		local made = Arms.make(1, 1)
@@ -217,9 +222,8 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		local k = size / 2.9
 		Force.ground(at, 2.1 * k, scale, 3.2)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
-		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
+		Force.star(at + v(0, (if eyes then 0.8 else 2.4) * k, 0) - ahead * 2, (if eyes then 1.8 else 3) * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)
-		Kit.flash(at + v(0, 7, 0), Stage.GLOW, 8)
 		for i = 0, 6 do
 			local a = (i - 3) * 0.72 -- round the far side, away from the wielder's legs
 			local out = ahead * math.cos(a) + side * math.sin(a)
