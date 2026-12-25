@@ -18,10 +18,10 @@ Six blows, each on its own plane. Seconds are at attack speed 1.
 |---|---|---|---|---|
 | 1 | Hew: from the shoulder down to the left | Mesh2Motion, two-handed horizontal swing | 0.30-0.55 | 0.68 |
 | 2 | Reap: low, back to the right | Universal Animation Library 2, sword combo | 0.24-0.56 | 0.60 |
-| 3 | Rise: scoops out of the ground and over the shoulder | Kimodo | 0.15-0.38 | 0.56 |
+| 3 | Rise: scoops out of the ground and over the shoulder | lead-in from the sword combo of library 2, then Kimodo | 0.30-0.60 | 0.77 |
 | 4 | Split: straight down over the head into the ground | Kimodo | 0.50-0.68 | 0.80 |
 | 5 | Wheel: one full low turn | Universal Animation Library 2, sword combo | 0.20-0.52 | 0.84 |
-| 6 | Erupt: a jump, and the axe goes into the ground | Kimodo | 0.50-0.68 | 1.25 |
+| 6 | Erupt: a jump, and the axe goes into the ground | Kimodo, ends in the start of the Mesh2Motion swing | 0.50-0.68 | 1.30 |
 
 - The head throws a wave of lava. Solid tongues are left along its real way, fly on outward, cool from yellow over red to black stone and drop as flakes. The colder the axe, the darker the lava.
 - Split and Erupt leave a glowing gash that closes as cold stone.
@@ -31,7 +31,7 @@ Six blows, each on its own plane. Seconds are at attack speed 1.
 
 1. 0.00 s: the axe lands. Cracks run out to 13 studs and a ring of basalt columns breaks out along the edge: the ring is the danger.
 2. 0.35 s and 0.80 s: lava knocks from below under everyone who is held in the cracks.
-3. 1.25 s: the lava shoots up, about 23 studs high, with six smaller spouts round it, and pushes the columns up.
+3. 1.25 s: the lava shoots up, about 23 studs high, with six smaller spouts round it, and pushes the columns up. On a giant it is up to twice as high, and a little wider.
 4. 1.5-4 s: stones rain and cool, the cracks turn from yellow to red to black and close, the columns sink back.
 
 ## Block
