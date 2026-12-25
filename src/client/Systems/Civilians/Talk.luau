@@ -15,6 +15,7 @@ local TITLES = { Townsperson = "Townsfolk", Guard = "The Watch", Lost = "Far fro
 local player = Players.LocalPlayer
 
 local Talk = {}
+local fine: Dialogue.Spec? = nil -- the guard box that names a fine
 
 local function number(name: string): number
 	local value = player:GetAttribute(name)
@@ -82,7 +83,7 @@ function Talk.open(person: Person)
 		local kind = if standing == "Hero" then "Hero" elseif standing == "Neutral" then "Greet" else "Shady"
 		text = Bubbles.line(kind)
 	end
-	Dialogue.show({
+	local spec: Dialogue.Spec = {
 		speaker = person.name,
 		title = TITLES[person.role],
 		text = text,
@@ -90,7 +91,18 @@ function Talk.open(person: Person)
 		hold = hold,
 		anchor = person.root,
 		range = Config.SERVER_RANGE,
-	})
+	}
+	Dialogue.show(spec)
+	fine = if person.role == "Guard" and number("Bounty") > 0 then spec else nil
+end
+
+-- The server takes the bounty of the moment it is paid: a box that names an older amount closes.
+for _, name in { "Bounty", "Gold" } do
+	player:GetAttributeChangedSignal(name):Connect(function()
+		if fine and Dialogue.shows(fine) then
+			Dialogue.close()
+		end
+	end)
 end
 
 return Talk

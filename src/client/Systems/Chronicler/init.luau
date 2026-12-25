@@ -1,7 +1,9 @@
 --!strict
--- The Chronicler: shows the server's Chronicle lines one at a time, as ink bleeding in at the lower third (prose) or a
--- gold-edged glass strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
+-- The Chronicler: shows the server's Chronicle lines one at a time, written on paper at the lower third (prose) or in
+-- a paper strip near the top (Fable). A line waits while a dialogue or a window covers it. Also fires the local
+-- "golemSeen" line. Nothing is sent to the server.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -11,6 +13,7 @@ local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
 local CombatHud = require(script.Parent.CombatHud)
+local Dialogue = require(script.Parent.Dialogue)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -50,28 +53,45 @@ local function rootPart(): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- A line written behind a window is lost. The Bag, the held map and book, and photo mode switch world prompts off;
+-- the settings and powers windows are screens of their own.
+local function covered(): boolean
+	if Dialogue.isOpen() or not ProximityPromptService.Enabled then
+		return true
+	end
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	for _, name in { "Settings", "AbilityMap" } do
+		local window = gui and gui:FindFirstChild(name)
+		if window and window:IsA("ScreenGui") and window.Enabled then
+			return true
+		end
+	end
+	return false
+end
+
 local function build()
 	local screen = Theme.screen("Chronicler", 7)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
+	local page = Theme.paper(screen, "Prose")
+	page.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
+	page.Size = UDim2.fromScale(0.9, PROSE_HEIGHT)
+	page.Visible = false
 	local label = Theme.label(
-		screen,
+		page,
 		"",
-		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		{ size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	label.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
-	label.Size = UDim2.fromScale(0.9, 0.16)
+	label.Size = UDim2.new(1, -16, 1, -4)
+	label.Position = UDim2.fromOffset(8, 2)
 	label.TextScaled = true
-	label.TextStrokeColor3 = Theme.INK
-	label.TextStrokeTransparency = 0
-	label.TextTransparency = 1
 	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
 	if limit then
 		limit.MinTextSize = 13
 	end
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(640, 96)
-	cap.Parent = label
+	cap.Parent = page
 	prose = label
 
 	local group = Instance.new("CanvasGroup")
@@ -131,33 +151,40 @@ local function footOf(screen: ScreenGui, touch: boolean): number
 	return free
 end
 
-local function showProse(text: string)
+local function showProse(text: string, urgent: boolean)
 	local label = prose :: TextLabel
-	local screen = label.Parent :: ScreenGui
+	local page = label.Parent :: Frame
+	local screen = page.Parent :: ScreenGui
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local free = footOf(screen, touch)
-	label.Position = UDim2.new(0.5, 0, 1, -free)
+	page.Position = UDim2.new(0.5, 0, 1, -free)
 	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
 	clearCards(screen.AbsoluteSize.Y * (1 - PROSE_HEIGHT) - free)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
-	label.Size = if touch
+	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
 		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
 	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
-	label.TextStrokeTransparency = 0
+	page.BackgroundTransparency = Theme.PAPER_ALPHA
+	page.Visible = true
 	Sounds.play("PenScratch")
 	for i = 1, utf8.len(text) or #text do
+		while not urgent and covered() do
+			task.wait(0.25)
+		end
 		label.MaxVisibleGraphemes = i
 		task.wait(1 / LETTERS_PER_SECOND)
 	end
 	task.wait(HOLD)
 	Sounds.play("PageTurn")
-	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
+	TweenService:Create(page, TweenInfo.new(FADE), { BackgroundTransparency = 1 }):Play()
+	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	page.Visible = false
 	setHintHidden(false)
 	player:SetAttribute("CardsAside", nil)
 end
@@ -221,7 +248,7 @@ local function drain()
 		end
 		local head = queue[at]
 		-- everything else that somebody earned waits out the fight; looked at again so an urgent line can pass it
-		if not (URGENT[head.id] or AMBIENT[head.id]) and os.clock() - hurtAt < CALM then
+		if not (URGENT[head.id] or AMBIENT[head.id]) and (os.clock() - hurtAt < CALM or covered()) then
 			task.wait(0.5)
 			continue
 		end
@@ -230,14 +257,18 @@ local function drain()
 		if text and style then
 			waitFor(item.id)
 			local ambient = AMBIENT[item.id] == true
-			if not (ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET)) then
+			if not (ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET or covered())) then
+				local urgent = URGENT[item.id] == true
+				if urgent then
+					Dialogue.close() -- a boss line does not wait behind small talk
+				end
 				if not prose then
 					build()
 				end
 				if style == "fable" then
 					showFable(text)
 				else
-					showProse(text)
+					showProse(text, urgent)
 				end
 				spokeAt = os.clock()
 			end

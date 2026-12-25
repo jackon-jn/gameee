@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Feel = require(script.Parent.Parent.FireballFx.Feel)
 local Keys = require(script.Keys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -178,12 +179,23 @@ local function up()
 	end
 end
 
+local function rootPosition(): Vector3?
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+-- True while `spec` is still the box on screen.
+function Dialogue.shows(spec: Spec): boolean
+	return shown == spec
+end
+
 function Dialogue.show(spec: Spec)
 	if not shown then
 		promptsShown = ProximityPromptService.MaxPromptsVisible
 	end
 	shown = spec
-	state.since = nil
+	state.since, state.ended = nil, nil
 	openedAt = os.clock()
 	nameLabel.Text = spec.speaker
 	titleLabel.Text = spec.title or ""
@@ -204,6 +216,7 @@ function Dialogue.show(spec: Spec)
 	screen.Enabled = true
 	keys.Enabled = true
 	if appearing and not GuiService.ReducedMotionEnabled then
+		Feel.zoomKick(3, 0.4) -- the small camera push as someone speaks
 		scale.Scale = 0.9
 		TweenService:Create(scale, TweenInfo.new(IN, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	else
@@ -218,6 +231,7 @@ function Dialogue.show(spec: Spec)
 	typing = RunService.RenderStepped:Connect(function()
 		local count = math.floor((os.clock() - started) * LETTERS_PER_SECOND)
 		if count >= total then
+			state.ended = os.clock()
 			finish()
 		else
 			line.MaxVisibleGraphemes = count
@@ -229,6 +243,8 @@ function Dialogue.show(spec: Spec)
 		watching = nil
 	end
 	local anchor, range = spec.anchor, spec.range
+	-- a speaker that is not streamed in: measure from where the player stood when the box opened
+	local from = if anchor then nil else rootPosition()
 	local next = 0
 	watching = RunService.Heartbeat:Connect(function()
 		local now = os.clock()
@@ -236,18 +252,13 @@ function Dialogue.show(spec: Spec)
 			act("hold")
 			return
 		end
-		if not anchor or not range or now < next then
+		if not range or now < next then
 			return
 		end
 		next = now + 0.25
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if
-			not anchor.Parent
-			or not root
-			or not root:IsA("BasePart")
-			or (root.Position - anchor.Position).Magnitude > range
-		then
+		local here = rootPosition()
+		local at = if anchor then anchor.Position else from
+		if (anchor and not anchor.Parent) or not here or (at and (here - at).Magnitude > range) then
 			Dialogue.close()
 		end
 	end)
@@ -323,8 +334,10 @@ function Dialogue.start()
 	-- a finger on the banner is T; a mouse click on it only shows the whole line
 	box.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch then
-			finger, fingerFrom = input, input.Position
-			down()
+			if input.UserInputState == Enum.UserInputState.Begin then -- not a camera drag sliding onto the banner
+				finger, fingerFrom = input, input.Position
+				down()
+			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and shown then
 			finish()
 		end
@@ -344,11 +357,15 @@ function Dialogue.start()
 
 	keys = Instance.new("InputContext")
 	keys.Name = "Dialogue"
-	keys.Priority = 100
+	keys.Priority = 1600 -- over a rider's keys (Mount, 1500), under the open Bag (2000)
 	keys.Sink = true
 	keys.Enabled = false
 	local answer = action("Answer", { Enum.KeyCode.T, Enum.KeyCode.ButtonX })
-	answer.Pressed:Connect(down)
+	answer.Pressed:Connect(function()
+		if not UserInputService:GetFocusedTextBox() then -- a "t" typed in chat
+			down()
+		end
+	end)
 	answer.Released:Connect(up)
 	-- Escape is Roblox's own menu; it cannot be taken
 	action("CloseDialogue", { Enum.KeyCode.ButtonB }).Pressed:Connect(Dialogue.close)

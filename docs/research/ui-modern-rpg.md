@@ -26,7 +26,7 @@ W/H = share of screen width/height. Text sizes are **cap height**, not font size
 | Genshin phone | menu avatar, left / top [GI-loot] | 33 / 20 | 1.7% W / 1.9% H | MEASURED |
 | Genshin phone | top-right icons, right / top [GI-loot] | 60 / 30 | 3.1% W / 2.8% H | MEASURED |
 | Genshin phone | outer action buttons, right / bottom [GI-loot] | 82 / 82 | 4.3% W / 7.6% H | MEASURED |
-| Deepwoken, Arcane Odyssey | side margin | 0.4% W (Deepwoken) | | MEASURED, section 7 |
+| Deepwoken | side margin | 0.4% W (Deepwoken) | | MEASURED, section 7 |
 
 Roblox `ScreenGui` defaults to `CoreUISafeInsets` (READ, no size given): https://create.roblox.com/docs/reference/engine/enums/ScreenInsets
 
@@ -51,7 +51,7 @@ Roblox `ScreenGui` defaults to `CoreUISafeInsets` (READ, no size given): https:/
 |---|---|---|---|
 | Dark glass panel | Elden Ring readable message [ER-read] | 43% W x 17% H | MEASURED |
 | Dark glass popup | Elden Ring new item [ER-item] | 34% W x 24% H | MEASURED |
-| No box, soft text shadow | Elden Ring speech [ER-talk], Genshin speech [GI-loot] | | |
+| No box, soft text shadow | Elden Ring speech [ER-talk], Genshin speech [GI-loot] | | MEASURED (seen, no size) |
 | Dark gradient over the world | Genshin time panel [GI-time] | from about 36% W to the right edge | MEASURED |
 | Cream paper, looks opaque | Genshin item detail card [GI-bag] | 32% W x 72% H | MEASURED |
 | Grey see-through toast | Genshin new ingredient [GI-pick] | 30% W x 14% H | MEASURED |
@@ -115,7 +115,7 @@ All MEASURED on 1280x720 public video frames (about ±2 px). This adds what the 
 
 ## Rules for our game
 
-Numbers are our choices, informed by the sections above. The first column of sizes is what `src/client/Theme.luau` holds.
+Numbers are our choices, informed by the sections above. `src/client/Theme.luau` holds the text sizes of rule 3.
 
 1. Screen-edge margin: **3%**, inside the Roblox safe area.
 2. Smallest phone text: **12 px**, the Phase 1 floor. It is below the Xbox mobile guideline in section 2: check it on a real phone.

@@ -5,16 +5,18 @@
 local Keys = {}
 
 Keys.HOLD = 0.5
+Keys.GRACE = 0.35 -- seconds after a line ends by itself in which a press was still meant to skip it
 
-export type State = { since: number? } -- when the press that may still act began
+export type State = { since: number?, ended: number? } -- ended: when the line finished by itself -- when the press that may still act began
 
 function Keys.new(): State
 	return { since = nil }
 end
 
 function Keys.down(state: State, now: number, typing: boolean): "finish"?
-	state.since = if typing then nil else now
-	return if typing then "finish" else nil
+	local skip = typing or (state.ended ~= nil and now - state.ended < Keys.GRACE)
+	state.since = if skip then nil else now
+	return if skip then "finish" else nil
 end
 
 function Keys.up(state: State): "press"?

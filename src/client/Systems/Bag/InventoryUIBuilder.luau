@@ -98,8 +98,8 @@ local function makeCell(parent: Instance, index: number): Cell
 	count.Position = UDim2.new(1, -2, 1, -1)
 	count.Size = UDim2.new(1, -2, 0, 12) -- one line: at 20 px "Fishing Rod" wraps over the icon
 	count.TextYAlignment = Enum.TextYAlignment.Bottom
-	count.TextScaled = true -- a tool's name shrinks to fit
-	(count:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 7 -- "Fishing Rod" on a phone
+	count.TextWrapped = false
+	count.TextTruncate = Enum.TextTruncate.AtEnd -- a long tool name is cut, never set under 12 px
 	local badge = Theme.label(button, "New", {
 		size = 11,
 		bold = true,

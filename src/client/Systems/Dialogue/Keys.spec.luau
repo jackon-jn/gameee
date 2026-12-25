@@ -23,4 +23,11 @@ return function()
 	assert(Keys.up(state) == "press", "still a press")
 	-- a release whose press was never seen (the key that opened the box) does nothing
 	assert(Keys.up(Keys.new()) == nil, "no press was seen")
+	-- the line ran out just before the press: that press was meant to skip it
+	local late = Keys.new()
+	late.ended = 50
+	assert(Keys.down(late, 50.2, false) == "finish", "a press right after the last letter only finishes")
+	assert(Keys.up(late) == nil, "and its release does not answer")
+	Keys.down(late, 50 + Keys.GRACE, false)
+	assert(Keys.up(late) == "press", "after the grace time a press answers")
 end
