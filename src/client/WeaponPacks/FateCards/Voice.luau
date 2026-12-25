@@ -30,7 +30,6 @@ Kit.SOUNDS.fatecards_snap = { -- the card cracks
 }
 Kit.SOUNDS.fatecards_body = { { 123695335665027, 0.4, 0.97, 1.04, 0.6, 0 } }
 Kit.SOUNDS.fatecards_weight = { { 8646897783, 0.27, 0.86, 0.92, 0.5, 0 } }
-Kit.SOUNDS.fatecards_guard = { { 103741690237154, 0.2, 1, 1.08, 0.7, 0 } }
 Kit.SOUNDS.fatecards_nail = { { 9118613699, 0.15, 1.15, 1.3, 0.35, 0.08 } }
 Kit.SOUNDS.fatecards_rise = { { 114016311047001, 0.32, 0.98, 1, 2, 0.1 } } -- the last card is drawn, loudest 0.7 s in
 Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.28, 0.96, 1, 2.6, 0 } }
@@ -99,7 +98,7 @@ end
 function Voice.storm(at: Vector3)
 	after(0, at, "fatecards_deck", 0.8)
 	after(0, at, "fatecards_rise", 1, 1, 0.98)
-	after(0.84, at, "fatecards_deep", 1.3, 0.86, 1.1)
+	after(0.68, at, "fatecards_deep", 1.3, 0.8, 1.1)
 end
 
 function Voice.slam(at: Vector3)
@@ -119,8 +118,10 @@ function Voice.struck(at: Vector3, kind: string)
 	end
 	Kit.play("fatecards_snap", at, { volume = 1.1 })
 	if kind == "parry" then
-		Kit.play("fatecards_guard", at, {})
-		Kit.play("fatecards_ring", at, { volume = 0.6, pitch = 1.1 })
+		-- the whole hand snaps shut on the blow, with a deep pulse under it
+		Kit.play("fatecards_weight", at, { volume = 1.2, pitch = 0.75 })
+		after(0.04, at, "fatecards_snap", 1.2, 0.8)
+		Kit.play("fatecards_ring", at, { volume = 0.8, pitch = 1.05 })
 	else
 		Kit.play("fatecards_body", at, { volume = 0.8, pitch = 1.1 })
 	end

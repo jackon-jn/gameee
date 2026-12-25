@@ -208,14 +208,15 @@ end
 
 local rng = Random.new()
 
--- Torn gold leaf: `amount` pieces thrown along `way` (its length: studs a second) that turn, slow down and sink.
-function Stage.leaf(at: Vector3, way: Vector3, amount: number, spread: number, scale: number)
+-- Torn gold leaf: `amount` pieces thrown along `way` (its length: studs a second) that turn, slow down and sink; gone
+-- after `lasts` seconds at most.
+function Stage.leaf(at: Vector3, way: Vector3, amount: number, spread: number, scale: number, lasts: number?)
 	local speed = way.Magnitude
 	for _ = 1, amount do
 		local out = (way / math.max(speed, 0.01) + rng:NextUnitVector() * spread).Unit
 		local push = out * speed * rng:NextNumber(0.35, 1)
 		local axis, spin = rng:NextUnitVector(), rng:NextNumber(5, 13)
-		local size, life = scale * rng:NextNumber(0.6, 1.25), rng:NextNumber(0.55, 1.1)
+		local size, life = scale * rng:NextNumber(0.6, 1.25), (lasts or 1.1) * rng:NextNumber(0.5, 1)
 		local start = CFrame.fromAxisAngle(rng:NextUnitVector(), rng:NextNumber(0, 6))
 		Stage.fly(`Chip{rng:NextInteger(1, 4)}`, life, function(t)
 			local gone = (1 - math.exp(-3.2 * t)) / 3.2
@@ -239,6 +240,8 @@ local GLITTER: Kit.Spec = {
 	shades = { 0.35, 0, -0.25 },
 	alpha = { 0, 0, 1 },
 }
+local SPARKS = table.clone(SoulKit.LINES) -- gold to the tip: its own are white by day
+SPARKS.shades, SPARKS.brightness, SPARKS.emission = { 0.15, 0, -0.15 }, 2, 0.6
 local GLOW: Kit.Spec = {
 	texture = Kit.T.dot,
 	size = { 2.4, 3.4, 0.6 },
@@ -260,7 +263,7 @@ function Stage.star(at: Vector3, scale: number, way: Vector3?, amount: number)
 	Kit.burst(GLOW, CFrame.new(at), Stage.EMBER, scale, 1)
 	Kit.burst(SoulKit.STAR, CFrame.new(at), Stage.EMBER, scale * 0.75, 1)
 	if way and way.Magnitude > 0.1 and amount > 0 then
-		Kit.burst(SoulKit.LINES, Kit.facing(at, way.Unit), Stage.GOLD, 1, amount)
+		Kit.burst(SPARKS, Kit.facing(at, way.Unit), Stage.GOLD, 1, amount)
 	end
 end
 

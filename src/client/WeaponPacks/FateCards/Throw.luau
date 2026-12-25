@@ -1,12 +1,13 @@
 --!strict
--- One thrown card: it spins in the plane of its throw, two gold ribbons wind off its corners, and it sticks in what it
--- meets for a blink before it cracks into leaf.
+-- One thrown card: it spins in the plane of its throw with one gold ribbon behind it, swings out past the wielder so that
+-- it can be seen, and sticks in what it meets for a blink before it cracks into leaf.
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
-local Kit = require(Client.FireballFx.Kit)
-
 local ViewAngle = require(Client.ViewAngle)
+
+local Light = require(script.Parent.Light)
 local Stage = require(script.Parent.Stage)
 
 local Throw = {}
@@ -14,20 +15,46 @@ local Throw = {}
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
 
 local JOIN = 0.12 -- seconds until a card from the hand is on the real line of the shot
-local STICK = 0.2
-local FAR = 1.65 -- how much bigger a card is for the eye behind the wielder, which sees it from 11 studs further back
-local SWING, SWUNG = 4, 0.2 -- studs a card swings out past the wielder's shoulder, and the seconds until it is back
+local STICK = 0.12
+local SWING = 4 -- studs a card swings out past the wielder's shoulder,
+local OUT = 24 -- and after how many studs it is back on its line at the latest
+local TAIL = 0.17 -- seconds of its way that glow
+local BODY = 5.5 -- height of a body that cards are made for: on taller ones they grow
 
 -- For every blow the edge of the card's disc in the space of the flight (its normal) and its spin (radians a second).
 local PLANES: { { normal: Vector3, spin: number, size: number } } = {
-	{ normal = Vector3.new(0.12, 1, 0), spin = 26, size = 1.85 },
-	{ normal = Vector3.new(-0.3, 1, 0), spin = -26, size = 1.85 },
-	{ normal = Vector3.new(1, 0.15, 0), spin = -34, size = 2.5 }, -- an upright saw
-	{ normal = Vector3.new(-1, 0.9, 0), spin = 28, size = 1.95 },
-	{ normal = Vector3.new(1, -0.35, 0), spin = -36, size = 2.8 },
+	{ normal = Vector3.new(0.12, 1, 0), spin = 26, size = 1.5 },
+	{ normal = Vector3.new(-0.3, 1, 0), spin = -26, size = 1.5 },
+	{ normal = Vector3.new(1, 0.15, 0), spin = -34, size = 2.15 }, -- an upright saw
+	{ normal = Vector3.new(-1, 0.9, 0), spin = 28, size = 1.6 },
+	{ normal = Vector3.new(1, -0.35, 0), spin = -36, size = 2.4 },
 	{ normal = Vector3.new(0, 1, 0), spin = 40, size = 1.6 },
 }
 local TILT = 0.8 -- how far the disc leans to the eye behind it: edge-on a card is a line
+
+-- What the throw will meet: how far away it is, how tall, and how much higher than the line its chest is.
+local function ahead(from: Vector3, way: Vector3): (number, number, number)
+	local best, tall, lift = 200, BODY, 0
+	for _, tag in { "Enemy", "TrainingDummy" } do
+		for _, target in CollectionService:GetTagged(tag) do
+			if target:IsA("Model") and target:IsDescendantOf(workspace) then
+				if (target:GetPivot().Position - from):Cross(way).Magnitude > 30 then
+					continue
+				end
+				local middle, size = Stage.box(target)
+				local gap = middle - from
+				local far = gap:Dot(way)
+				local beside = gap - way * far
+				local reach = math.max(size.X, size.Z) / 2 + 2.5
+				if far > 1 and far < best and Vector3.new(beside.X, 0, beside.Z).Magnitude < reach then
+					best, tall = far, size.Y
+					lift = if tall > BODY * 1.5 then beside.Y + tall * 0.18 else 0
+				end
+			end
+		end
+	end
+	return best, tall, lift
+end
 
 function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, step: number, rich: number): Bolt
 	local plane = PLANES[step] or PLANES[1]
@@ -35,73 +62,81 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local normal = (flight:VectorToWorldSpace(plane.normal.Unit) - way * TILT).Unit
 	local disc = CFrame.lookAlong(Vector3.zero, normal, way)
 	local first = ViewAngle.first()
-	local size = plane.size * (if name == "Great" then 1.1 else 1) * (if first then 1 else FAR)
+	local far, tall, lift = ahead(from, way)
+	local big = math.clamp(tall / BODY, 1, 2.6)
+	local size = plane.size * (if name == "Great" then 1.1 else 1)
 	local piece = Stage.take(name)
-
-	local ribbons = {
-		Kit.trail(start, Stage.EMBER, 0.62 * size, if first then 0.3 else 0.46),
-		Kit.trail(start, Stage.GOLD, 0.5 * size, if first then 0.24 else 0.36),
-	}
-	for _, ribbon in ribbons do -- full and deep at the card, a point at the end
-		local band = ribbon:FindFirstChildOfClass("Trail")
-		if band then
-			band.LightEmission, band.Brightness = 0.35, 2.2
-			band.Transparency, band.WidthScale = NumberSequence.new(0, 0.5), NumberSequence.new(1, 0)
-		end
-	end
-	local tail = Kit.trail(start, Stage.DEEP, 1.25 * size, if first then 0.2 else 0.34)
-	local dark = tail:FindFirstChildOfClass("Trail")
-	if dark then
-		dark.LightEmission, dark.Brightness = 0, 1
-	end
-	Stage.star(start, 0.24, way, math.ceil(4 * rich))
-
-	local born, off, goal = os.clock(), start - from, from
-	local shown, frame = start, disc
+	local back = math.min(far, OUT)
 	-- straight ahead it would fly hidden behind its own wielder: left and right in turn it goes round
 	local swing = flight:VectorToWorldSpace(Vector3.new(if step % 2 == 0 then -1 else 1, 0.45, 0))
-		* (if first then 0.5 else SWING)
+		* (if first then 0.5 else SWING * math.clamp(far / 16, 0.45, 1))
+	Stage.star(start, 0.24, way, math.ceil(4 * rich))
+
+	local born, off = os.clock(), start - from
+	local clocks, goals = { 0 }, { from }
+	local function where(t: number): Vector3
+		local goal = goals[#goals]
+		for i = #clocks, 2, -1 do
+			if t >= clocks[i] then
+				break
+			end
+			goal = goals[i - 1]:Lerp(goals[i], math.clamp((t - clocks[i - 1]) / (clocks[i] - clocks[i - 1]), 0, 1))
+		end
+		local gone = (goal - from).Magnitude
+		return goal
+			+ off * (1 - math.clamp(t / JOIN, 0, 1)) ^ 2 * (1 - math.min(gone / back, 1))
+			+ swing * math.sin(math.pi * math.min(gone / back, 1))
+			+ Vector3.new(0, lift * Stage.ease(gone / far, 0, 1), 0)
+	end
+	local grown = 0
+	local comet = Light.comet((if first then 0.5 else 0.8) * size, TAIL, where)
 	local shed = 0
-	local function draw()
-		local age = os.clock() - born
-		shown = goal + off * (1 - math.min(age / JOIN, 1)) ^ 2 + swing * math.sin(math.pi * math.min(age / SWUNG, 1))
-		frame = CFrame.new(shown) * disc * CFrame.Angles(0, 0, plane.spin * age)
-		local grown = size * math.clamp(0.55 + age / 0.1, 0.55, 1)
+	local function draw(age: number)
+		local shown = where(age)
+		-- larger the further it is from the eye, and as large as what it is thrown at asks for
+		local eye = (shown - workspace.CurrentCamera.CFrame.Position).Magnitude
+		grown = size
+			* math.clamp(eye / 17, if first then 0.6 else 0.75, 1.4)
+			* (1 + (big - 1) * math.clamp((goals[#goals] - from).Magnitude / far, 0, 1))
+			* math.clamp(0.55 + age / 0.1, 0.55, 1)
 		if piece then
-			piece.part.CFrame = Stage.at(piece, frame, grown)
+			piece.part.CFrame = Stage.at(piece, CFrame.new(shown) * disc * CFrame.Angles(0, 0, plane.spin * age), grown)
 		end
-		for i, ribbon in ribbons do
-			ribbon.Position = frame * Vector3.new(0, (if i == 1 then 0.8 else -0.8) * grown, 0)
-		end
-		tail.Position = shown - way * 0.3 * size
-		if age > 0.1 + shed * 0.09 then
+		comet.step(age)
+		if age > 0.1 + shed * 0.12 then
 			shed += 1
-			Stage.leaf(shown, way * 14, math.ceil(rich), 0.7, 0.7)
+			Stage.leaf(shown, way * 14, math.ceil(rich), 0.7, 0.4, 0.5)
 		end
 	end
-	draw()
-	local drawing = RunService.PreRender:Connect(draw)
+	draw(0)
+	local drawing = RunService.PreRender:Connect(function()
+		draw(os.clock() - born)
+	end)
 	return {
 		move = function(at)
-			goal = at
+			local age = os.clock() - born
+			if age > clocks[#clocks] + 0.001 then
+				table.insert(clocks, age)
+				table.insert(goals, at)
+			else
+				goals[#goals] = at
+			end
 		end,
 		stop = function(at, met)
 			drawing:Disconnect()
-			goal, off, swing = at, Vector3.zero, Vector3.zero
-			draw()
-			for _, ribbon in ribbons do
-				Kit.dropTrail(ribbon)
+			local age = os.clock() - born
+			table.insert(clocks, math.max(age, clocks[#clocks] + 0.001))
+			table.insert(goals, at)
+			local gone = (at - from).Magnitude + 0.01
+			back = math.min(back, gone)
+			if met then
+				far = gone
 			end
-			Kit.dropTrail(tail)
-			local function crack()
-				Stage.leaf(
-					at - way * 0.6,
-					way * -17,
-					math.ceil((if met then 8 else 4) * rich * size),
-					0.85,
-					size * 0.85
-				)
-				Stage.glitter(at - way * 0.4, math.ceil(10 * rich), size * 0.8)
+			draw(clocks[#clocks])
+			comet.stop(clocks[#clocks])
+			local place = where(clocks[#clocks])
+			local function crack() -- the scraps fly on the way the card flew, and are gone before the next one comes
+				Stage.leaf(place, way * 34, math.ceil((if met then 6 else 4) * rich), 0.45, 0.32 * grown, 0.38)
 			end
 			if not (met and piece) then
 				if piece then
@@ -111,11 +146,11 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 				return
 			end
 			-- it sticks out of the body, edge first, trembles and cracks
-			local stuck = CFrame.lookAlong(at - way * 0.75 * size, normal, way)
+			local stuck = CFrame.lookAlong(place - way * 0.75 * grown, normal, way)
 			local lean = math.random() * 0.6 - 0.3
 			Stage.run(STICK, function(t)
 				local shake = 0.12 * math.sin(t * 150) * (1 - t / STICK)
-				piece.part.CFrame = Stage.at(piece, stuck * CFrame.Angles(shake, 0, lean), size)
+				piece.part.CFrame = Stage.at(piece, stuck * CFrame.Angles(shake, 0, lean), grown)
 			end, function()
 				Stage.give(piece)
 				crack()

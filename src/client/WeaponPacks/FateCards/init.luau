@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
+local Light = require(script.Light)
 local Opening = require(script.Opening)
 local Stage = require(script.Stage)
 local Storm = require(script.Storm)
@@ -14,6 +15,18 @@ local Voice = require(script.Voice)
 local Worn = require(script.Worn)
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
+
+-- The cut every card leaves, as the wielder sees it (x right, y up): its length and slant, its bend, its width.
+local CUTS: { { { way: Vector3, bow: Vector3, wide: number } } } = {
+	{ { way = Vector3.new(-7.5, 1.6, 0), bow = Vector3.new(0.3, 1.5, 0), wide = 0.8 } },
+	{ { way = Vector3.new(7.5, 2.4, 0), bow = Vector3.new(0.4, -1.5, 0), wide = 0.8 } },
+	{ { way = Vector3.new(1.2, -13, 0), bow = Vector3.new(2.6, 0.3, 0), wide = 1.5 } }, -- the saw: straight down
+	{ { way = Vector3.new(-6, 6.5, 0), bow = Vector3.new(-1.2, -1.1, 0), wide = 0.9 } },
+	{ -- the heaviest: two cuts that cross
+		{ way = Vector3.new(11, -8, 0), bow = Vector3.new(1.3, 1.8, 0), wide = 1.5 },
+		{ way = Vector3.new(-11, -8, 0), bow = Vector3.new(-1.3, 1.8, 0), wide = 1.5 },
+	},
+}
 
 local pack = {
 	left = CFrame.new(0, 0.4, 0),
@@ -69,14 +82,31 @@ local pack = {
 		if step == 6 then -- the rest belongs to the storm
 			return
 		end
-		local side = if body then body.CFrame.RightVector else Vector3.xAxis
-		local cut = if step == 1
-			then -side
-			elseif step == 2 then side
-			elseif step == 4 then Vector3.yAxis - side
-			else -Vector3.yAxis
-		local place = at - way * 0.6 + Vector3.new(0, 0.6, 0)
-		Stage.star(place, if heavy then 1.7 else 1, cut, math.ceil((if heavy then 16 else 9) * held.scale))
+		local cuts = CUTS[step] or CUTS[1]
+		local face = CFrame.lookAlong(Vector3.zero, way)
+		local middle, size = Stage.box(target)
+		local tall = size.Y > 8
+		local place = if tall then middle + Vector3.new(0, size.Y * 0.18, 0) else at + Vector3.new(0, 0.5, 0)
+		local eye = (place - workspace.CurrentCamera.CFrame.Position).Magnitude
+		local big = math.clamp(size.Y / 5.5, 1, 2.6) * math.clamp(eye / 22, 0.6, 1.5)
+		local lift = math.max(size.X, size.Z) / 2 + 1
+		for _, cut in cuts do
+			Light.cut(
+				place,
+				face:VectorToWorldSpace(cut.way) * big,
+				face:VectorToWorldSpace(cut.bow) * big,
+				cut.wide * big,
+				if heavy then 0.27 else 0.19,
+				lift
+			)
+		end
+		local along = face:VectorToWorldSpace(cuts[1].way)
+		Stage.star(
+			place - way * 0.6,
+			if heavy then 1.5 else 0.8,
+			along,
+			math.ceil((if heavy then 14 else 7) * held.scale)
+		)
 	end,
 
 	storm = function(held: Held, at: Vector3, caught: { Model })

@@ -1,6 +1,7 @@
 --!strict
 -- What the wielder of the Fate Cards wears: the book that floats open beside the left hand, five cards that circle and
 -- turn to their faces hit by hit, the card in the right hand, the eye at the brow, and the fan of cards that blocks.
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -182,12 +183,13 @@ local function step(rig: Rig, dt: number)
 	rig.open += math.clamp((if wants then 1 else 0) - rig.open, -5 * dt, 9 * dt)
 	rig.stow += ((if rig.goal > 0 or now < rig.opens then 0 else 1) - rig.stow) * near(10)
 	local left = rig.left
-	local book = heading * CFrame.new(-1.9, 0.2, -1.4)
+	local book = heading * CFrame.new(-2.55, 0.55, -1.15)
 	if left then
 		local held = heading:PointToObjectSpace(left.Position)
-		local place = Vector3.new(-1.95, 0.25, -1.45):Lerp(held, 0.3)
+		-- far enough out to be seen past the arm from behind
+		local place = Vector3.new(-2.7, 0.6, -1.15):Lerp(held, 0.3)
 		-- it never comes into the body, wherever the arm is
-		place = Vector3.new(math.min(place.X, -1.5), math.clamp(place.Y, -0.9, 1.1), math.min(place.Z, -0.9))
+		place = Vector3.new(math.min(place.X, -2.2), math.clamp(place.Y, -0.5, 1.2), math.min(place.Z, -0.9))
 		place += Vector3.new(0, 0.07 * math.sin(now * 2.1), 0)
 		local tilt = CFrame.Angles(math.rad(34 + 2 * math.sin(now * 1.3)), 0, math.rad(4))
 		local goal = CFrame.new(place) * tilt
@@ -222,7 +224,8 @@ local function step(rig: Rig, dt: number)
 	if rig.light and rig.rising then
 		rig.light.CFrame = book * CFrame.new(0, 0.35, 0)
 		if rig.lamp then
-			rig.lamp.Brightness = 1.4 * rig.open * rig.shown
+			local day = Lighting.ClockTime > 6 and Lighting.ClockTime < 18.5
+			rig.lamp.Brightness = (if day then 0.5 else 1.4) * rig.open * rig.shown
 		end
 		rig.rising.Rate = rig.open * rig.shown * (7 + 12 * rig.power) * math.max(rig.scale, 0.4)
 	end
@@ -279,7 +282,7 @@ local function step(rig: Rig, dt: number)
 		if rig.fan > 0.01 then -- a hand of cards, held out to the attacker with the backs to them
 			local lean = math.rad((3 - i) * (if first then 15 else 20))
 			local pivot = if first
-				then camera * CFrame.new(0.1, -2.75, -3.6 + 0.5 * rig.bend)
+				then camera * CFrame.new(0.6, -2.75, -3.6 + 0.5 * rig.bend)
 				else heading * CFrame.new(0.15, -2.1, -2.7 + 0.55 * rig.bend)
 			local fan = pivot
 				* CFrame.Angles(math.rad(-6 + 14 * rig.bend), 0, lean)
@@ -293,11 +296,12 @@ local function step(rig: Rig, dt: number)
 		end
 		if out < 1 then
 			local k = Stage.ease(out, 0, 1)
-			local rise = Vector3.new(0, 1.1 * math.sin(math.pi * k), 0)
+			-- high over the shoulder, so that it is seen from behind too
+			local rise = Vector3.new(0, (if first then 0.8 else 2.6) * math.sin(math.pi * k), 0)
 			at = CFrame.new(book.Position:Lerp(at.Position, k) + rise)
 				* book.Rotation:Lerp(at.Rotation, k)
 				* CFrame.Angles(0, (1 - k) * math.pi * 2, 0)
-			size *= 0.35 + 0.65 * k
+			size *= (0.35 + 0.65 * k) * (1 + (if first then 0 else 0.7) * math.sin(math.pi * k))
 		end
 		slot.at = at
 		put(slot.piece, at, size * rig.shown, if first and rig.fan > 0.3 then 0.35 else 0)
@@ -323,11 +327,11 @@ local function step(rig: Rig, dt: number)
 		if first or rig.shown < 0.02 then
 			put(rig.brow, head.CFrame, 0)
 		else -- the lid opens as the reading fills
-			local lid = 0.22 + 0.78 * rig.power
+			local lid = 0.4 + 0.6 * rig.power
 			rig.brow.part.CFrame = Stage.stretch(
 				rig.brow,
-				head.CFrame * CFrame.new(0, 0.3, -0.66 - 0.05 * rig.power),
-				Vector3.new(0.62, 0.55 * lid, 1.2) * rig.shown
+				head.CFrame * CFrame.new(0, 0.36, -0.86 - 0.05 * rig.power),
+				Vector3.new(0.85, 0.75 * lid, 1.2) * rig.shown
 			)
 		end
 	end
@@ -352,7 +356,7 @@ local function rigOf(char: Model, root: BasePart, left: BasePart?, scale: number
 		goal = 0,
 		shown = 0,
 		power = 0,
-		book = CFrame.new(-1.95, 0.25, -1.45),
+		book = CFrame.new(-2.55, 0.55, -1.15),
 		opens = now,
 		open = 0,
 		slap = 9,

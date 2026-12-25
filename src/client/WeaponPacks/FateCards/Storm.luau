@@ -3,8 +3,8 @@
 -- its eye and slams down.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
-local SoulKit = require(Client.WeaponFx.SoulKit)
 
+local Light = require(script.Parent.Light)
 local Stage = require(script.Parent.Stage)
 local Voice = require(script.Parent.Voice)
 local Worn = require(script.Parent.Worn)
@@ -13,9 +13,8 @@ local Storm = {}
 
 local FALL = 1.1 -- `delay` of the storm in Shared.WeaponPacks.FateCards: the slam is the damage
 local TALL = 1.7 -- height of a card of size 1
-local LIE = 0.13 -- seconds the cracked card lies there with light in its cracks
+local LIE = 0.1 -- seconds the cracked card lies there with light in its cracks
 local ROUND = { -52, 52, -118, 118, 180 } -- degrees from the wielder's side; that side stays free
-local DUST = Color3.fromRGB(176, 158, 128)
 
 local ease = Stage.ease
 
@@ -61,16 +60,17 @@ local function nail(
 	end)
 end
 
--- The slam: the card is down, cracked over the target, and goes up in pieces.
-local function slam(frame: CFrame, s: number, at: Vector3, rich: number)
+-- The slam: the card lies cracked over the target with light in its cracks, then bursts outward along the ground.
+-- `inside` is how far from the middle the target's body reaches: the pieces start outside it.
+local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich: number)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local middle = frame.Position
-	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.EMBER, s * 1.6)
-	Voice.slam(at)
 	local up = frame.LookVector
 	if up.Y < 0 then
 		up = -up
 	end
+	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.EMBER, s * 1.6)
+	Voice.slam(at)
 	for i = 1, 9 do
 		local name = `Shard{i}`
 		local model = Stage.take(name)
@@ -81,51 +81,50 @@ local function slam(frame: CFrame, s: number, at: Vector3, rich: number)
 		Stage.give(model)
 		local center = frame * own
 		local away = center - middle
-		local push = away * 1.5 + up * (24 + 10 * math.noise(i * 1.7, 3)) + Vector3.new(0, 3, 0)
-		local axis = (away:Cross(up) + Vector3.new(0.01, 0, 0)).Unit
-		local spin = -(3 + (i % 3) * 1.6)
-		local gap = 1 + 0.012 * s
-		Stage.fly(name, LIE + 1.1, function(t)
-			if t < LIE then -- the pieces lie a crack apart
-				return frame.Rotation + (middle + (frame * own - middle) * gap - frame:VectorToWorldSpace(own)), s
+		local shake = 1 + 0.035 * s / 10
+		Stage.fly(name, LIE, function() -- a crack apart
+			return frame.Rotation + (middle + away * shake - frame:VectorToWorldSpace(own)), s
+		end)
+		local flat = Vector3.new(away.X, 0, away.Z)
+		local out = if flat.Magnitude > 0.3 then flat.Unit else frame.RightVector
+		if i % 2 == 0 then -- light shoots out between them
+			Light.ray(middle + away * 0.7, (up + out * 0.5).Unit * s * 0.9, 0.12 * s, 0.3)
+		end
+		task.delay(LIE, function()
+			for j = 1, if rich < 0.6 then 2 else 3 do
+				local turn = (j - 2) * 0.5 + 0.3 * math.noise(i * 3.1, j * 1.7)
+				local way = CFrame.Angles(0, turn, 0) * out
+				local speed = 30 + 16 * math.noise(i * 1.3, j * 2.9)
+				local start = Vector3.new(middle.X, center.Y, middle.Z) + way * math.max(flat.Magnitude, inside)
+				local axis = way:Cross(Vector3.yAxis)
+				local spin, size = -(6 + 3 * j), s * (0.2 + 0.05 * ((i + j) % 3))
+				local rise = 5 + 3 * ((i + j) % 3)
+				local life = 0.5 + 0.06 * ((i * j) % 3)
+				Stage.fly(name, life, function(t)
+					local gone = (1 - math.exp(-2.4 * t)) / 2.4
+					local place = start + way * speed * gone + Vector3.new(0, rise * t - 26 * t * t, 0)
+					place = Vector3.new(place.X, math.max(place.Y, at.Y + 0.3), place.Z)
+					local eye = (place - workspace.CurrentCamera.CFrame.Position).Magnitude
+					local big = size * (1 - Stage.ease(t, life * 0.45, life)) * math.clamp(eye / 16, 0.2, 1)
+					local turned = CFrame.fromAxisAngle(axis, spin * t) * frame.Rotation
+					return turned + place - turned:VectorToWorldSpace(model.middle * big), big
+				end)
 			end
-			local u = t - LIE
-			local place = center + push * u - Vector3.new(0, 24 * u * u, 0)
-			return CFrame.new(place) * CFrame.fromAxisAngle(axis, spin * u) * frame.Rotation * CFrame.new(
-				-model.middle * s * (1 - ease(u, 0.5, 1.1))
-			),
-				s * (1 - ease(u, 0.5, 1.1))
 		end)
 	end
-	Stage.leaf(at + Vector3.new(0, 1.5, 0), Vector3.new(0, 34, 0), math.ceil(38 * rich), 0.95, 1.9)
-	Stage.star(at + Vector3.new(0, 2.5, 0), 2.6, Vector3.yAxis, math.ceil(26 * rich))
+	Stage.star(middle + up * 1.5, 2.6, Vector3.yAxis, math.ceil(22 * rich))
 	if not floor then
 		return
 	end
 	Kit.mark(floor, Kit.T.crack, s * 2.3, 2.2, Stage.DEEP, 0.1)
 	Kit.crater(floor, s * 0.85, math.ceil(11 * rich), 1.1, true)
 	Kit.fling(floor, math.ceil(14 * rich), 38, 0.6)
-	for i = 1, 14 do -- the wind of the slam rolls out along the ground
-		local turn = CFrame.Angles(0, i / 14 * math.pi * 2, 0)
-		local out = CFrame.new(floor.position) * turn * CFrame.new(0, 0.8, -s * 0.5)
-		Kit.shoot(
-			SoulKit.PUFF,
-			Kit.facing(out.Position, out.LookVector + Vector3.new(0, 0.3, 0)),
-			DUST,
-			math.ceil(2 * rich),
-			15,
-			30
-		)
-		if i % 2 == 0 then
-			Kit.shoot(
-				SoulKit.LINES,
-				Kit.facing(out.Position, out.LookVector + Vector3.new(0, 1, 0)),
-				Stage.GOLD,
-				math.ceil(3 * rich),
-				30,
-				62
-			)
-		end
+	local rays = if rich < 0.6 then 7 else 11
+	for i = 1, rays do -- the light in the cracks runs out along the ground, torn gold behind it
+		local way = CFrame.Angles(0, (i + 0.35 * math.noise(i * 2.3)) / rays * math.pi * 2, 0).LookVector
+		local from = floor.position + way * math.max(s * 0.3, inside) + Vector3.new(0, 0.5, 0)
+		Light.ray(from, way * s * (1.5 + 0.5 * math.noise(i * 1.9, 4)), 0.16 * s, 0.42)
+		Stage.leaf(from, way * 44 + Vector3.new(0, 6, 0), math.ceil(3 * rich), 0.25, 0.9, 0.6)
 	end
 end
 
@@ -148,6 +147,8 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 	local close = math.clamp(far - 2, 2, s * TALL / 2) -- how far this side of the target it reaches
 	local hinge = ground + ahead * (s * TALL - close) + Vector3.new(0, 0.12, 0)
 	local stand = CFrame.lookAlong(hinge, -ahead)
+	-- it lies flat on a small target; on the head and shoulders of a tall one it stops and breaks
+	local lands = if tall > 8 then math.atan2(math.max(s * TALL - close - half * 0.6, 1), tall * 0.95) else math.pi / 2
 
 	local ring = math.clamp(half + 1.6, 3.4, 9)
 	local dealt = Worn.deal(char, FALL + 0.35)
@@ -181,21 +182,21 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 	local shed, looked = 0, false
 	local frame = stand
 	Stage.run(FALL, function(t)
-		local rise = ease(t, 0.06, 0.4)
-		local turn = math.pi * (1 - ease(t, 0.34, 0.66))
-		local fall = math.clamp((t - 0.88) / (FALL - 0.88), 0, 1)
+		local rise = ease(t, 0.03, 0.31)
+		local turn = math.pi * (1 - ease(t, 0.25, 0.53))
+		local fall = math.clamp((t - 0.7) / (FALL - 0.7), 0, 1)
 		-- it leans back for a moment, then comes down ever faster
-		local angle = -0.12 * ease(t, 0.7, 0.88) * (1 - fall) + math.pi / 2 * fall ^ 2.6
+		local angle = -0.16 * ease(t, 0.54, 0.7) * (1 - fall) + lands * fall ^ 2.3
 		local low0 = -(1 - rise) * s * TALL * 0.98
 		frame = stand * CFrame.Angles(-angle, 0, 0) * CFrame.new(0, 0.85 * s + low0, 0) * CFrame.Angles(0, turn, 0)
-		slit.Transparency = math.max(1 - ease(t, 0, 0.06), ease(t, 0.42, 0.62))
+		slit.Transparency = math.max(1 - ease(t, 0, 0.06), ease(t, 0.34, 0.54))
 		slit.Size = Vector3.new(s * 1.12 * ease(t, 0, 0.1), 0.12, 0.35)
 		slit.CFrame = stand
 		glow.Brightness = 2.5 * rise
 		if great then
 			great.part.CFrame = Stage.at(great, frame, s)
 		end
-		local open = ease(t, 0.62, 0.78)
+		local open = ease(t, 0.49, 0.64)
 		local pivot = frame * CFrame.new(0, 0.1 * s, 0)
 		local back = CFrame.new(0, -0.1 * s, 0)
 		if eye then
@@ -211,8 +212,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 			shed += 1
 			local side = if shed % 2 == 0 then 0.5 else -0.5
 			local edge = stand * Vector3.new(side * s, 0.6, 0)
-			Stage.leaf(edge, Vector3.new(0, 20, 0) - ahead * 4, math.ceil(3 * rich), 0.5, 1.5)
-			Kit.burst(SoulKit.PUFF, CFrame.new(edge), DUST, 1, math.ceil(2 * rich))
+			Stage.leaf(edge, Vector3.new(0, 20, 0) - ahead * 4, math.ceil(4 * rich), 0.5, 1.2)
 		end
 		if open > 0.4 and not looked then -- the eye opens on its victim
 			looked = true
@@ -225,8 +225,8 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 				Stage.give(piece :: Stage.Piece)
 			end
 		end
-		local down = stand * CFrame.Angles(-math.pi / 2, 0, 0) * CFrame.new(0, 0.85 * s, 0.1 * s)
-		slam(down, s, ground, rich)
+		local down = stand * CFrame.Angles(-lands, 0, 0) * CFrame.new(0, 0.85 * s, 0.1 * s)
+		slam(down, s, ground, if tall > 8 then half else 0, rich)
 	end)
 end
 
