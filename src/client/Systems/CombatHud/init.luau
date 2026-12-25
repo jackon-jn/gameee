@@ -74,6 +74,19 @@ local function anchorX(scale: number): number
 	return 8 + CombatUIConfig.SIZES.attack * scale / 2
 end
 
+-- The Attack centre's distance from the bottom screen edge on touch: just above Roblox's jump button (its top is 90 px up
+-- on screens whose short side is 500 or less, 210 otherwise), so the arc fills the space under the time chip and clears
+-- the touch row (Theme.touchRowPosition).
+local function anchorY(scale: number): number
+	local half = CombatUIConfig.SIZES.attack * scale / 2
+	-- Roblox's jump button sizes itself from this same below-topbar area (the camera's size can lag behind it)
+	if math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y) <= 500 then
+		return 90 + 4 + half
+	end
+	-- the Quick slot hangs lowest; it clears the small 70 px jump sideways but sits over the large 120 px one
+	return 210 + 4 + math.max(half, (CombatUIConfig.OFFSETS.Quick.y + CombatUIConfig.SIZES.small / 2) * scale)
+end
+
 -- Width of the skill row.
 local function rowWidth(): number
 	return #ROW * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
@@ -211,18 +224,8 @@ local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local scale = if touch then CombatUIConfig.SCALE.touch else CombatUIConfig.SCALE.desktop
-	-- Roblox's jump button sizes itself from this same below-topbar area (the camera's size can lag behind it)
-	local small = math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y) <= 500
-	-- Attack centre measured from the bottom-right corner. Touch: on the right edge, just above Roblox's jump button
-	-- (its top is 90 px up on screens whose short side is 500 or less, 210 otherwise), so the arc fills the space
-	-- under the time chip and clears the touch row (Theme.touchRowPosition).
-	local ax, ay = anchorX(scale), 0
-	if touch then
-		local half = CombatUIConfig.SIZES.attack * scale / 2
-		-- the Quick slot hangs lowest; it clears the small 70 px jump sideways but sits over the large 120 px one
-		local below = math.max(half, (CombatUIConfig.OFFSETS.Quick.y + CombatUIConfig.SIZES.small / 2) * scale)
-		ay = if small then 90 + 4 + half else 210 + 4 + below
-	end
+	local ax, ay = anchorX(scale), anchorY(scale) -- the Attack centre from the bottom-right corner, on touch
+	local riding = player:GetAttribute("Riding") == true -- a rider has no abilities, and the mount has their keys
 	local width = screen.AbsoluteSize.X
 	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
 	-- a window too narrow for the hotbar and the skills side by side lifts the skills above the row
@@ -235,6 +238,7 @@ local function layout()
 		rowUp = bar.bottom + bar.slot + bar.gap
 	end
 	for id, view in views do
+		view.count.Visible = view.count.Text ~= "" and not riding
 		view.key.Text = if gamepad then view.def.pad else view.def.key
 		view.key.Visible = not touch
 		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
@@ -243,7 +247,7 @@ local function layout()
 		end
 		if not touch then
 			local at = table.find(ROW, id)
-			view.frame.Visible = at ~= nil -- Attack, Dash and Quick keep their keys but need no button
+			view.frame.Visible = at ~= nil and not riding -- Attack, Dash and Quick keep their keys but need no button
 			if at then
 				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
 				view.frame.Size = UDim2.fromOffset(across, across)
@@ -259,10 +263,17 @@ local function layout()
 		view.frame.Size = UDim2.fromOffset(size, size)
 		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
 		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
-		view.frame.Visible = id ~= "Dash" -- touch dashes with the Movement button in the thumb row
+		view.frame.Visible = id ~= "Dash" and not (riding and view.def.kind == "ability") -- touch dashes with the Movement button in the thumb row
 	end
 	Vitals.layout(touch)
 	Menu.layout(touch)
+end
+
+-- The bottom-right corner of a rider's extra touch button: left of Attack, where the hidden abilities were, above Quick.
+function CombatHud.riderSpot(): UDim2
+	local scale = CombatUIConfig.SCALE.touch
+	local left = anchorX(scale) + CombatUIConfig.SIZES.attack * scale / 2 + 8
+	return UDim2.new(1, -left, 1, -(anchorY(scale) - 10))
 end
 
 -- How far the skill cluster reaches in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear.
@@ -426,8 +437,9 @@ function CombatHud.setCount(slotId: string, text: string?)
 	local view = views[slotId]
 	if view then
 		view.count.Text = text or ""
-		view.count.Visible = text ~= nil and text ~= ""
-		view.cost.Visible = not view.count.Visible -- they share the top rim
+		local empty = view.count.Text == ""
+		view.count.Visible = not empty and player:GetAttribute("Riding") ~= true -- a rider's slots are put away
+		view.cost.Visible = empty -- they share the top rim
 	end
 end
 
@@ -474,6 +486,7 @@ function CombatHud.start()
 	Menu.build(screen)
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	player:GetAttributeChangedSignal("Riding"):Connect(layout)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- follows the viewport and the safe insets
 
 	Minimap.quickTap:Connect(function()

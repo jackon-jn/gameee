@@ -6,7 +6,7 @@ The shared Claude tooling (project skills, the `playtester` and `reviewer` agent
 
 Architecture rules: the server owns every number; the client sends intent only. Content lives in code-free data tables in `src/shared/` checked by a `.spec`.
 
-Controls (both devs' work must keep to these): left click attacks, **right click blocks**, **Q E R F are the four abilities**, Shift dash, Ctrl shift lock, Z quick item, 1-6 hotbar, T read/talk and every prompt in the world, J Memory Book, K Powers map, B or I Bag, U first aid, Y stag, Tab settings. Never put another action on Q E R F.
+Controls (both devs' work must keep to these): left click attacks, **right click blocks**, **Q E R F are the four abilities**, Shift dash, Ctrl shift lock, Z quick item, 1-6 hotbar, T read/talk and every prompt in the world, J Memory Book, K Powers map, B or I Bag, U first aid, Y stag, Tab settings. Never put another action on Q E R F. One exception: while riding a mount the abilities are off, and Q gets off, E rears, R looks back.
 
 ## Code layout
 
