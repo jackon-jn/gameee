@@ -35,6 +35,15 @@ return function()
 		assert(near(back, t), `elapsedFor(phaseAt({t})) round-trips, got {back}`)
 	end
 
+	for _, hour in { 0, 12.5, 24 } do
+		local start = WorldClock.cycleStartFor(5000, hour) :: number
+		local off = (WorldClock.phaseAt(5000 - start) - hour + 12) % 24 - 12 -- 23.999 and 0 are neighbours
+		assert(near(off, 0), `a forced hour {hour} reads back`)
+	end
+	for _, bad in { -0.1, 24.1, 0 / 0, math.huge, -math.huge, "12", {}, true } :: { unknown } do
+		assert(WorldClock.cycleStartFor(5000, bad) == nil, `{tostring(bad)} is not an hour`)
+	end
+
 	local zero = function()
 		return 0
 	end
