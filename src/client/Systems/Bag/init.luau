@@ -28,8 +28,11 @@ local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
+local Forge = require(ReplicatedStorage.Shared.Forge)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Fishing = require(script.Parent.Fishing)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
@@ -125,6 +128,13 @@ local function showHud()
 	GuiService.TouchControlsEnabled = touchWasOn
 end
 
+-- A drawn weapon's rarity from its style's tier (1..10, two tiers a rarity); nil for any other tool.
+local function styleRarity(tool: Tool?): string?
+	local id = tool and (tool:GetAttribute("Weapon") or tool:GetAttribute("Style"))
+	local style = if type(id) == "string" then WeaponStyles.DATA[id] else nil
+	return if style then Forge.RARITIES[math.ceil(style.tier / 2)].id else nil
+end
+
 -- Everything carried: tools first (one entry per name), then the server's item counts.
 local function carried(): { InventoryConfig.Entry }
 	local all: { InventoryConfig.Entry } = {}
@@ -136,7 +146,14 @@ local function carried(): { InventoryConfig.Entry }
 		if known then
 			known.count += 1
 		else
-			local entry = { id = id, name = tool.Name, kind = "Weapon", rarity = "Common", count = 1, value = 0 }
+			local entry = {
+				id = id,
+				name = tool.Name,
+				kind = "Weapon",
+				rarity = styleRarity(tool) or "Common",
+				count = 1,
+				value = 0,
+			}
 			byId[id], toolOf[id] = entry, tool
 			table.insert(all, entry)
 		end
@@ -427,8 +444,9 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
 	local use = tool and GatheringConfig.USE[tool.Name]
 	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
-	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` elseif use then "Tool" else kind
-	view.cardKind.TextColor3 = if item then rarityColor[entry.rarity] else Theme.MUTED
+	local rated = item ~= nil or styleRarity(tool) ~= nil
+	view.cardKind.Text = if rated then `{entry.rarity} {string.lower(kind)}` elseif use then "Tool" else kind
+	view.cardKind.TextColor3 = if rated then rarityColor[entry.rarity] else Theme.MUTED
 	local lines = {}
 	if item then
 		table.insert(lines, item.desc)
@@ -935,6 +953,15 @@ local function onMade(recipe: any, result: any)
 end
 
 local function wire()
+	local function watchLimbs(character: Model) -- a limb that breaks while the Bag is open marks its slot
+		for _, limb in Limbs.ORDER do
+			character:GetAttributeChangedSignal(Limbs.attribute(limb :: any)):Connect(fill)
+		end
+	end
+	if player.Character then
+		watchLimbs(player.Character)
+	end
+	player.CharacterAdded:Connect(watchLimbs)
 	for i, button in view.tabs do
 		button.Activated:Connect(function()
 			turnTo(i)

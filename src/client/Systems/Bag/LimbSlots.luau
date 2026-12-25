@@ -240,6 +240,16 @@ function LimbSlots.paint(view: InventoryUIBuilder.View, lit: string?)
 		local rarity = if worn then rarityOf[(Items :: any)[worn].rarity] else nil
 		slot.stroke.Color = if target then Theme.GOLD elseif rarity then rarity.color else Theme.TAN
 		slot.stroke.Thickness = if target then 4 else 2
+		-- a hurt limb says so on its slot, in words as well as colour
+		local status = if limb then Limbs.read(Players.LocalPlayer.Character, limb) else "Normal"
+		local broken = status == "Broken"
+		slot.label.TextColor3 = if broken then Theme.HEALTH else Theme.TEXT
+		if status ~= "Normal" then
+			slot.label.Text = `{status} {if limb then string.lower(LimbGear.group(limb)) else ""}`
+			if broken and not target then
+				slot.stroke.Color, slot.stroke.Thickness = Theme.HEALTH, 3
+			end
+		end
 		slot.glow.Enabled = rarity ~= nil and rarity.rank > 1
 		if rarity then
 			slot.glow.Color = rarity.color
