@@ -4,7 +4,8 @@
 -- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
 -- sinks away again. A `nightOnly` boss wakes only at night and walks home at dawn; while it lurks or walks home by day
 -- its wounds close at once, so it cannot be worn down in daylight. On death it pays gold and a WardenSigil to everyone
--- who fought it (WorldEvent/Credit) and returns around `respawn` seconds later.
+-- who fought it (WorldEvent/Credit) and returns around `respawn` seconds later. The server-wide eclipse (WorldEvent/
+-- Eclipse) brings the fallen ones back at once, lets a `nightOnly` one out by day and raises the gold.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,11 +14,13 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BossModel = require(script.BossModel)
 local BodyGear = require(script.Parent.BodyGear)
 local Credit = require(script.Parent.WorldEvent.Credit)
+local Eclipse = require(script.Parent.WorldEvent.Eclipse)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
@@ -50,6 +53,11 @@ local function isNight(): boolean
 	return night
 end
 
+-- True at the hours a boss is about: a night-only one also comes out in the server-wide eclipse.
+local function abroad(spec: Bosses.Mini): boolean
+	return not spec.nightOnly or isNight() or Eclipse.wide()
+end
+
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -78,8 +86,9 @@ end
 local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3)
 	local spec = Bosses.MINI[id]
 	local scale = Omen.bossScale(spec.name)
+	local gold = spec.gold * scale.gold * (if Eclipse.wide() then WorldEventConfig.ECLIPSE.gold else 1)
 	for player, part in Credit.earned(ledger, position) do
-		BodyGear.winGold(player, math.round(spec.gold * scale.gold * part))
+		BodyGear.winGold(player, math.round(gold * part))
 		Inventory.add(player, spec.item, spec.itemCount * scale.item)
 		Limbs.bossFelled(player, "Warden", model)
 		MemoryBook.record(player, "mini:" .. id, spec.name)
@@ -152,7 +161,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				humanoid.Health = humanoid.MaxHealth
 			end
 			-- lurking: wake only for a player near the home point
-			if (not spec.nightOnly or isNight()) and nearest(home, spec.emergeRange) then
+			if abroad(spec) and nearest(home, spec.emergeRange) then
 				awake = true
 				model:SetAttribute("Awake", true)
 				lastSeen = clock
@@ -169,7 +178,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				lastSeen = clock
 			end
 			local goal: Vector3
-			local dawn = spec.nightOnly and not isNight()
+			local dawn = not abroad(spec)
 			if dawn and humanoid.Health < humanoid.MaxHealth then
 				humanoid.Health = humanoid.MaxHealth
 			end
@@ -234,8 +243,10 @@ function RoamingMiniBoss.start()
 				end
 				model:Destroy()
 				standing[entry.id] = nil
-				local due = os.clock() + Bosses.away(spec.respawn, math.random())
-				while os.clock() < due and not forced[entry.id] do
+				-- the server-wide eclipse brings back whoever fell before it began, once
+				local fell = os.clock()
+				local due = fell + Bosses.away(spec.respawn, math.random())
+				while os.clock() < due and not forced[entry.id] and Eclipse.began() <= fell do
 					task.wait(0.5)
 				end
 				forced[entry.id] = nil

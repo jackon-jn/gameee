@@ -8,8 +8,8 @@
 -- warden's first aid and gear from the limbs broken on it (Limbs); who only stood there gets nothing. The state is on
 -- workspace attributes, which every client reads: EventSite (a site id), EventBoss (a Bosses.MINI id), EventAt (server
 -- time the boss comes) and EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order; and
--- EventFire (where the site's fire is, only while it is out). In Studio, setting the workspace attribute EventForce to
--- a beacon site id starts one there at once.
+-- EventFire (where the site's fire is, only while it is out). Every hour or two a server-wide eclipse takes the place of
+-- one event (Eclipse). In Studio, setting the workspace attribute EventForce to a beacon site id starts one there at once.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,6 +25,7 @@ local MemoryBook = require(script.Parent.MemoryBook)
 local Waystones = require(script.Parent.Waystones)
 local Boss = require(script.Boss)
 local Credit = require(script.Credit)
+local Eclipse = require(script.Eclipse)
 local Fire = require(script.Fire)
 local Newcomers = require(script.Newcomers)
 
@@ -108,6 +109,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		return
 	end
 	local spec = Bosses.MINI[bossId]
+	local dark = if Eclipse.wide() then C.ECLIPSE.gold else 1
 	local i = 0
 	for player, part in Credit.earned(f.ledger, at) do
 		i += 1
@@ -116,7 +118,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		items[rolled] = (items[rolled] or 0) + 1
 		local a = i * 2.4
 		Loot.drop(player, Boss.floor(at + Vector3.new(math.cos(a), 0, math.sin(a)) * 7), {
-			gold = C.reward(part, site.tier),
+			gold = math.round(C.reward(part, site.tier) * dark),
 			items = items,
 		})
 		Limbs.bossFelled(player, "Warden", f.model)
@@ -230,6 +232,10 @@ function WorldEvent.start()
 		if RunService:IsStudio() and type(forced) == "string" and not running then
 			workspace:SetAttribute("EventForce", nil)
 			light(forced)
+		end
+		local dark = Eclipse.step()
+		if dark and not running then
+			due = math.max(due, os.clock() + dark + between(C.GAP)) -- it takes one rally's place
 		end
 		if not running and os.clock() >= due then
 			rally()

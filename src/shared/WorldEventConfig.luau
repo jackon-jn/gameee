@@ -33,6 +33,11 @@ C.FIRES = {
 	CinderScar = "Altar fire",
 } :: { [string]: string }
 
+-- The eclipse (WorldEvent/Eclipse). Server-wide: one in every `every` seconds of the world's clock, up to `spread` after
+-- they begin, for `length`; wardens pay `gold` times as much gold while it lasts. The last phase of a big fight darkens
+-- the sky too, for `fight` at most.
+C.ECLIPSE = { every = 5400, spread = 1800, length = 300, fight = 180, gold = 1.5 }
+
 -- Rewards: everyone who earned one (BossCredit) gets their part of GOLD, the boss's own item and one LOOT roll.
 C.GOLD = 400
 C.TIER_GOLD = { [0] = 1, [1] = 1, [2] = 1.25, [3] = 1.6 } :: { [number]: number }
@@ -66,6 +71,23 @@ C.MAX_OPEN = 12 -- shown drops a player may have; past it a paid drop shows no p
 C.SHOW_BEFORE_TAKE = 1 -- seconds a drop stands before its owner's client takes it, so the pillar is seen
 
 export type Pick = { site: string, boss: string, weight: number }
+
+-- When the server-wide eclipse that runs at `t` (unix seconds), or else the next one, begins and ends. Every server gets
+-- the same answer.
+function C.eclipse(t: number): (number, number)
+	local slot = t // C.ECLIPSE.every
+	while true do
+		-- a hash of the slot, 0 to 1: neighbouring slots begin nothing alike
+		local x = slot * 2654435761 % 2 ^ 32
+		x = bit32.bxor(x, bit32.rshift(x, 15)) * 48271 % 2 ^ 32
+		x = bit32.bxor(x, bit32.rshift(x, 13)) / 2 ^ 32
+		local from = slot * C.ECLIPSE.every + math.floor(x * C.ECLIPSE.spread)
+		if t < from + C.ECLIPSE.length then
+			return from, from + C.ECLIPSE.length
+		end
+		slot += 1
+	end
+end
 
 -- True where a boss may stand up by itself: neither in a safe zone nor in a village.
 function C.openAt(at: Vector3): boolean

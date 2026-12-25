@@ -6,7 +6,8 @@
 -- It draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
 -- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
 -- counts down to the boss while the beacon burns, then the time left in the fight. While the boss has put the site's
--- fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it.
+-- fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it. During the server-wide eclipse
+-- (EclipseEndsAt) that line counts down to its end, unless an event needs it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -195,8 +196,10 @@ function WorldEvent.start()
 	local function countdown(state: unknown, site: WorldLayout.Site?)
 		counting += 1
 		local mine = counting
-		line.Visible = (state == "Gathering" or state == "Active") and site ~= nil
-		if not line.Visible or not site then
+		local event = if state == "Gathering" or state == "Active" then site else nil
+		local dark = workspace:GetAttribute("EclipseEndsAt")
+		line.Visible = event ~= nil or type(dark) == "number"
+		if not line.Visible then
 			return
 		end
 		task.spawn(function()
@@ -204,15 +207,17 @@ function WorldEvent.start()
 				local at = workspace:GetAttribute("EventAt")
 				local fire = workspace:GetAttribute("EventFire")
 				local now = workspace:GetServerTimeNow()
-				if type(at) == "number" then
+				if event == nil then
+					lineText.Text = `{clockText((dark :: number) - now)} · Eclipse: wardens walk`
+				elseif type(at) == "number" then
 					-- the time first: a long site name is cut at the end, never the countdown
 					local left = clockText(C.LIMIT - (now - at))
 					if state == "Gathering" then
-						lineText.Text = `Foe in {clockText(at - now)} · {site.name}`
+						lineText.Text = `Foe in {clockText(at - now)} · {event.name}`
 					elseif typeof(fire) == "Vector3" and byCamera(fire) then
-						lineText.Text = `{left} · Relight the {fireName(site)}`
+						lineText.Text = `{left} · Relight the {fireName(event)}`
 					else
-						lineText.Text = `{left} left · {site.name}`
+						lineText.Text = `{left} left · {event.name}`
 					end
 				end
 				task.wait(1)
@@ -284,6 +289,19 @@ function WorldEvent.start()
 
 	workspace:GetAttributeChangedSignal("EventState"):Connect(function()
 		update(true)
+	end)
+	workspace:GetAttributeChangedSignal("EclipseEndsAt"):Connect(function()
+		countdown(workspace:GetAttribute("EventState"), siteById(workspace:GetAttribute("EventSite")))
+		local dark = workspace:GetAttribute("EclipseEndsAt")
+		if type(dark) == "number" then
+			local more = math.round((C.ECLIPSE.gold - 1) * 100)
+			Banners.toast(
+				"The sun goes dark",
+				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays {more}% more gold.`,
+				TOAST,
+				true
+			)
+		end
 	end)
 	workspace:GetAttributeChangedSignal("EventFire"):Connect(function()
 		fireChanged(true)
