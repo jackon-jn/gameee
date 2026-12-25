@@ -149,12 +149,13 @@ function Doors.through(at: Vector3, way: Vector3, radius: number, rate: number, 
 	end, radius, rate, false, stay)
 end
 
--- The blade that comes out of a door at `frame`: only what is through is there, and its root never leaves the door.
+-- The blade that comes out of a door at `frame`: only what is through is there. With a second number from `pose` (0 to
+-- 1) it is that big and there as a whole, for a blade that grows out of the door and back into it.
 local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1" }
 local CLEAR = 6 -- a piece nearer than this to a camera behind the wielder is left out: it would fill the view
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
-local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame)
+local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> (CFrame, number?))
 	local pieces: { Stage.Piece } = {}
 	for _, name in BLADE do
 		local piece = Stage.take(name)
@@ -167,13 +168,16 @@ local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (r
 		local door = frame()
 		local eye = workspace.CurrentCamera
 		local least = if (eye.Focus.Position - eye.CFrame.Position).Magnitude < 2 then 3 else CLEAR
-		local hand = pose(real) * CFrame.new(REST.Position * scale) * REST.Rotation
+		local at, grown = pose(real)
+		local size = scale * (grown or 1)
+		local hand = at * CFrame.new(REST.Position * size) * REST.Rotation
 		for _, piece in pieces do
-			local place = Stage.at(piece, hand, scale)
-			local at = door * place
-			local near = (at.Position - eye.CFrame.Position).Magnitude < least
-			piece.part.Transparency = if place.Z < -BEHIND * scale and not near then piece.veil else 1
-			piece.part.CFrame = at
+			local place = Stage.at(piece, hand, size)
+			local real = door * place
+			local near = (real.Position - eye.CFrame.Position).Magnitude < least
+			local through = if grown then grown > 0.03 else place.Z < -BEHIND * scale
+			piece.part.Transparency = if through and not near then piece.veil else 1
+			piece.part.CFrame = real
 		end
 	end, function()
 		for _, piece in pieces do
@@ -182,20 +186,17 @@ local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (r
 	end)
 end
 
--- The blade darts out tip first and swings round its root like a claw, stands for a blink and is drawn back in.
+-- The blade shoots up out of the door and swings round its root like a claw, stands for a blink and is drawn back in.
+-- It grows and shrinks from its root, so that the root is in the door in every frame and from every side.
 local ROOT = Vector3.new(0, 1.26, 0.58) -- the middle of `Blade1` in the pose of `REST`
-local HIDDEN, OUT = 4.9, -0.4 -- how far behind the door the root starts, and where it stays
+local OUT = -0.1 -- where the root stays, seen from the door's plane
 function Doors.blade(frame: () -> CFrame, scale: number, rate: number)
 	comes(frame, scale, 0.42 / rate, function(real)
 		local t = real * rate
-		local out = 1 - (1 - math.min(t / 0.08, 1)) ^ 2
+		local grown = (1 - (1 - math.min(t / 0.08, 1)) ^ 2) * (1 - Stage.ease(t, 0.3, 0.42))
 		local swing = 1 - (1 - math.clamp((t - 0.04) / 0.13, 0, 1)) ^ 2.4
-		local lifts = Stage.ease(t, 0.25, 0.36)
-		local back = Stage.ease(t, 0.29, 0.42)
-		local a = -46 + 72 * swing + 4 * Stage.ease(t, 0.15, 0.25) - 70 * lifts
-		return CFrame.new(0, 0, (HIDDEN + (OUT - HIDDEN) * (out - back)) * scale)
-			* CFrame.Angles(rad(-a), 0, 0)
-			* CFrame.new(-ROOT * scale)
+		local a = -46 + 72 * swing + 4 * Stage.ease(t, 0.15, 0.25) - 70 * Stage.ease(t, 0.25, 0.38)
+		return CFrame.new(0, 0, OUT * scale) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(-ROOT * scale * grown), grown
 	end)
 end
 
