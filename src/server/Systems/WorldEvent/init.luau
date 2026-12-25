@@ -1,11 +1,12 @@
 --!strict
 -- The world event (docs/MVP-SPEC.md "World event"): at no fixed minute a beacon is lit at one beacon site
 -- (WorldLayout.WILD_SITES) and GATHER seconds later a mini-boss stands up there (Boss). Which site and which of its
--- bosses is drawn by how far the players here are in the story (WorldEventConfig.picks), never close to a new player
--- (Newcomers). Reaching the arena finds the site's waystone. While the boss stands, the site's own fire goes out
--- now and then; lighting it again staggers the boss (Fire). When the boss falls, everyone who fought it, mended a
--- fighter or lit the fire (Credit) gets gold, the boss's own item and one item roll as personal loot (Loot), plus a
--- warden's first aid and gear from the limbs broken on it (Limbs); who only stood there gets nothing. The state is on
+-- bosses is drawn by how far the players here are in the story and by what the server's book points at
+-- (WorldEventConfig.picks, Chronicle.omens), never close to a new player (Newcomers). Reaching the arena finds the
+-- site's waystone. While the boss stands, the site's own fire goes out now and then; lighting it again staggers the
+-- boss (Fire). When the boss falls, everyone who fought it, mended a fighter or lit the fire (Credit) gets gold, the
+-- boss's own item and one item roll as personal loot (Loot), plus a warden's first aid and gear from the limbs broken
+-- on it (Limbs); who only stood there gets nothing. The book hears of every step (Chronicle, Told). The state is on
 -- workspace attributes, which every client reads: EventSite (a site id), EventBoss (a Bosses.MINI id), EventAt (server
 -- time the boss comes) and EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order; and
 -- EventFire (where the site's fire is, only while it is out). Every hour or two a server-wide eclipse takes the place of
@@ -18,6 +19,7 @@ local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Chronicle = require(script.Parent.Chronicle)
 local Frontier = require(script.Parent.Frontier)
 local Limbs = require(script.Parent.Limbs)
 local Loot = require(script.Parent.Loot)
@@ -28,6 +30,7 @@ local Credit = require(script.Credit)
 local Eclipse = require(script.Eclipse)
 local Fire = require(script.Fire)
 local Newcomers = require(script.Newcomers)
+local Told = require(script.Told)
 
 type Fight = {
 	home: Vector3,
@@ -124,6 +127,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		Limbs.bossFelled(player, "Warden", f.model)
 		MemoryBook.record(player, "mini:" .. bossId, spec.name)
 	end
+	Told.fell(spec.name, at, f.ledger, site.id)
 end
 
 -- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT.
@@ -133,6 +137,8 @@ local function run(site: WorldLayout.Site, bossId: string, gather: number)
 	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
 	fight = f
 	setState("Gathering", site, bossId, workspace:GetServerTimeNow() + gather)
+	local told: Chronicle.Data = { boss = Bosses.MINI[bossId].name, place = site.id, x = f.home.X, z = f.home.Z }
+	Chronicle.note("rally", told)
 	task.spawn(track, f, site.id)
 	local bossAt = os.clock() + gather
 	while os.clock() < bossAt and not f.stopped do
@@ -166,6 +172,8 @@ local function run(site: WorldLayout.Site, bossId: string, gather: number)
 		if not paid then
 			warn(`[WorldEvent] {site.id} pay-out: {err}`)
 		end
+	elseif not f.stopped then
+		Chronicle.note("rallyFailed", told)
 	end
 	fight = nil
 	setState(if ok and defeated then "Won" else "Lost", site, bossId)
@@ -190,7 +198,7 @@ local function rally()
 	for _, site in WorldLayout.WILD_SITES do
 		shut[site.id] = Newcomers.near(Vector3.new(site.at.X, 0, site.at.Y), C.ARENA_RADIUS + C.NEW_CLEAR)
 	end
-	local picks = C.picks(ranks[math.ceil(#ranks / 2)] or 1, lastSite, shut)
+	local picks = C.picks(ranks[math.ceil(#ranks / 2)] or 1, lastSite, shut, Chronicle.omens())
 	if #picks == 0 then
 		due = os.clock() + C.RETRY
 		return

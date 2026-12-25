@@ -15,16 +15,18 @@ local WHOLE = 1e-6 -- share of health under which a boss counts as unhurt
 -- Players by UserId. `dealt` is the damage of each that still stands, as a share of the boss's whole health, so more or
 -- less MaxHealth moves nothing. `mended` lists the players each helper mended, `tended` who did what the site asked for.
 -- `left` is the boss's share of health after the last hit, and `last` who dealt that hit (nil: nobody who counts).
+-- `since` is os.clock() of the first hit on it while it was whole: when this fight began.
 export type Ledger = {
 	dealt: { [number]: number },
 	mended: { [number]: { [number]: boolean } },
 	tended: { [number]: boolean },
 	left: number,
 	last: number?,
+	since: number,
 }
 
 function BossCredit.new(): Ledger
-	return { dealt = {}, mended = {}, tended = {}, left = 1 }
+	return { dealt = {}, mended = {}, tended = {}, left = 1, since = os.clock() }
 end
 
 -- What a boss's base health is multiplied by while `fighters` players fight it. Less than one more for each, so a group
@@ -50,6 +52,9 @@ function BossCredit.hit(ledger: Ledger, who: number?, damage: number, health: nu
 		sum += share
 	end
 	local standing = 1 - before
+	if standing < WHOLE then
+		ledger.since = os.clock()
+	end
 	if wasHurt and standing < WHOLE then
 		ledger.mended = {}
 		ledger.tended = {}
@@ -104,6 +109,20 @@ function BossCredit.parts(ledger: Ledger): { [number]: number }
 		parts[helper] = parts[helper] or BossCredit.FLOOR
 	end
 	return parts
+end
+
+-- For the server's book: which part of all the damage done to it each player did who is paid, 0 to 1. A helper who
+-- never hurt it is in it with 0.
+function BossCredit.shares(ledger: Ledger): { [number]: number }
+	local sum = 0
+	for _, share in ledger.dealt do
+		sum += share
+	end
+	local shares: { [number]: number } = {}
+	for id in BossCredit.parts(ledger) do
+		shares[id] = if sum > 0 then (ledger.dealt[id] or 0) / sum else 0
+	end
+	return shares
 end
 
 return BossCredit

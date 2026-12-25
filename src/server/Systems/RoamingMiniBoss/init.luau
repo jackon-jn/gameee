@@ -21,6 +21,7 @@ local BossModel = require(script.BossModel)
 local BodyGear = require(script.Parent.BodyGear)
 local Credit = require(script.Parent.WorldEvent.Credit)
 local Eclipse = require(script.Parent.WorldEvent.Eclipse)
+local Told = require(script.Parent.WorldEvent.Told)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
@@ -93,6 +94,7 @@ local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position
 		Limbs.bossFelled(player, "Warden", model)
 		MemoryBook.record(player, "mini:" .. id, spec.name)
 	end
+	Told.fell(spec.name, position, ledger)
 end
 
 local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
@@ -148,6 +150,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	end)
 
 	local awake = false
+	local sighted = false -- in this life
 	local lastSeen = 0
 	local lastSwipe = -math.huge
 	local heading = 0
@@ -161,7 +164,13 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				humanoid.Health = humanoid.MaxHealth
 			end
 			-- lurking: wake only for a player near the home point
-			if abroad(spec) and nearest(home, spec.emergeRange) then
+			local near = if abroad(spec) then nearest(home, spec.emergeRange) else nil
+			if near then
+				local player = Players:GetPlayerFromCharacter(near.Parent)
+				if player and not sighted then
+					sighted = true
+					Told.sighted(spec.name, pos, player)
+				end
 				awake = true
 				model:SetAttribute("Awake", true)
 				lastSeen = clock
