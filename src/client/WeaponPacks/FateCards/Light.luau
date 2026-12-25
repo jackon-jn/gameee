@@ -1,6 +1,8 @@
 --!strict
 -- The gold light of the Fate Cards: strokes that run out to points. They are bent beams, one smooth curve however few
 -- frames there are: the comet behind a thrown card, the cut a card leaves in what it hits, and rays along the ground.
+local ContentProvider = game:GetService("ContentProvider")
+
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
@@ -26,9 +28,12 @@ local CUT: { Layer } = {
 }
 
 local GROWN = 1.2 -- how long a cut is at its end, compared with its start
+local LENS = "rbxassetid://85364907941882" -- white, a point at each end (art/fatecards/make.sh)
 local ABOVE = 0.5 -- studs: the lowest point of a cut stays this far over the ground, clear of the soil
 
-local function make(layers: { Layer }, lift: number): Beams
+local ready = false -- a beam whose picture is still loading is a plain slab: no cuts until it is there
+
+local function make(layers: { Layer }, lift: number, picture: string?): Beams
 	local part = Kit.part("Stroke")
 	part.CFrame = CFrame.new()
 	local list = {}
@@ -39,6 +44,10 @@ local function make(layers: { Layer }, lift: number): Beams
 		beam.LightEmission, beam.Brightness = layer.emission, layer.brightness
 		beam.Transparency, beam.ZOffset = NumberSequence.new(0), lift + layer.offset
 		beam.Width0, beam.Width1 = 0, 0
+		if picture then -- one picture over the whole length
+			beam.Texture, beam.TextureMode = picture, Enum.TextureMode.Stretch
+			beam.TextureLength, beam.TextureSpeed = 1, 0
+		end
 		a.Parent, b.Parent, beam.Parent = part, part, part
 		table.insert(list, { beam = beam, a = a, b = b, wide = layer.wide })
 	end
@@ -112,39 +121,64 @@ local function room(at: Vector3, half: Vector3, bow: Vector3): number
 end
 
 -- One cut: a bow with a point at each end through `at`. `way` runs along it, `bow` is how far its middle stands out.
--- Both must lie across the line of sight: a beam turns to the eye by itself, so halves that run at the eye come apart.
+-- Both must lie across the line of sight, because a beam turns to the eye by itself. Each layer is one beam from point to
+-- point (a parabola), its lens shape comes from a picture: two halves with a width of their own would show their joint.
 -- It is there at once, grows a little and thins out. A half that would run into the ground is a shorter piece of the
 -- same bow, so it still ends in a point above the soil.
 function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: number, lift: number)
-	local half, long = way.Unit, way.Magnitude / 2
-	local right, left = make(CUT, lift), make(CUT, lift)
-	local short = { room(at, half * long, bow), room(at, -half * long, bow) }
+	if not ready then
+		return
+	end
+	local side, long = way.Unit, way.Magnitude / 2
+	local beams = make(CUT, lift, LENS)
+	local from, to = -room(at, -side * long, bow), room(at, side * long, bow)
 	Stage.run(life, function(t)
 		local grown = 0.55 + 0.45 * Stage.ease(t, -0.02, 0.05) + 0.2 * t / life
 		local thin = wide * (1 - Stage.ease(t, life * 0.3, life))
-		local h, b = long * grown, bow * grown
-		local middle = at + b * 0.5
+		local run, bend = side * long * grown, bow * grown
+		local middle = at + bend * 0.5
 		-- the dark rim lies only round the two points, never across the middle, and it is gone before the gold
 		local rim = Stage.ease(t, life * 0.2, life * 0.6)
-		local dark = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.15, 1),
-			NumberSequenceKeypoint.new(0.45, rim),
+		beams.list[1].beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, rim),
+			NumberSequenceKeypoint.new(0.28, rim),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(0.72, rim),
 			NumberSequenceKeypoint.new(1, rim),
 		})
-		for i, beams in { right, left } do
-			beams.list[1].beam.Transparency = dark
-			local side = if i == 1 then half else -half
-			local k = short[i]
-			local run, bend = h * k, b * k * k
-			local reach = middle + side * run - bend
-			-- a parabola's half as a beam: both bends point at the spot half way out on the level of the middle
-			-- it begins a hair on the other side: the halves overlap, so no seam is seen from close by
-			lay(beams, middle - side * run * 0.01, side * run * 0.36, reach, (side * run / 2 - bend) * (2 / 3), thin, 0)
-		end
+		local third = (to - from) / 3
+		lay(
+			beams,
+			middle + run * from - bend * from * from,
+			(run - bend * 2 * from) * third,
+			middle + run * to - bend * to * to,
+			(run - bend * 2 * to) * third,
+			thin,
+			thin
+		)
 	end, function()
-		right.part:Destroy()
-		left.part:Destroy()
+		beams.part:Destroy()
+	end)
+end
+
+-- Draws the picture of a cut before the eye, as good as invisible, so that the first cut has it.
+function Light.warm()
+	local there = false
+	ContentProvider:PreloadAsync({ LENS }, function(_, status)
+		there = status == Enum.AssetFetchStatus.Success
+	end)
+	local beams = make(CUT, 0, LENS)
+	for _, one in beams.list do
+		one.beam.Transparency = NumberSequence.new(0.98)
+	end
+	Stage.run(6, function()
+		local eye = workspace.CurrentCamera.CFrame
+		local way = eye.RightVector
+		lay(beams, eye * Vector3.new(-1, 0, -7), way, eye * Vector3.new(1, 0, -7), way, 0.5, 0.5)
+	end, function()
+		ready = there
+		beams.part:Destroy()
 	end)
 end
 

@@ -151,5 +151,6 @@ local pack = {
 }
 
 task.delay(1, Stage.warm)
+task.delay(1, Light.warm)
 
 return pack
