@@ -18,9 +18,9 @@ VolumetricConfig.RINGS = {
 	{ radius = 240, height = 105, drift = 0.009, repeats = 1 },
 }
 
--- Share of the view behind every ring that the fog hides, 0..1.
-VolumetricConfig.THICKNESS =
-	{ Clear = 0, Rain = 0.22, Storm = 0.4, Fog = 0.55, Starfall = 0, Night = 0.16, Dawn = 0.34 }
+-- Share of the view behind every ring that the fog hides, 0..1. None in rain or storm: there the beams read as bright
+-- slanted streaks, and the Atmosphere thickens the air already.
+VolumetricConfig.THICKNESS = { Clear = 0, Rain = 0, Storm = 0, Fog = 0.55, Starfall = 0, Night = 0.16, Dawn = 0.34 }
 VolumetricConfig.LEAST = 0.03 -- thinner than this is not drawn at all
 
 local function ramp(a: number, b: number, v: number): number
