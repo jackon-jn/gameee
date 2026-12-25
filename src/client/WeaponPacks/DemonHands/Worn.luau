@@ -264,6 +264,8 @@ local function step(rig: Rig, dt: number)
 		if one and one.arm then
 			local lamp = light.Parent :: Attachment
 			lamp.WorldPosition = one.arm.frame * v(-1.3 * one.side, 0, 0) + UP * 1.6
+			-- low over the ground it would only paint the grass orange
+			light.Brightness *= math.clamp((lamp.WorldPosition.Y - rig.root.Position.Y - FLOOR - 2.6) / 2, 0, 1)
 			for _, part in one.arm.parts do
 				Stage.burn(part)
 			end
