@@ -141,8 +141,13 @@ local function knock(joints: { [string]: Motor6D }, reel: Reel, now: number, duc
 	local hold = if reel.broken then 0.5 else 0.08
 	local hit = Gravity.ease(t / rise) * (1 - Gravity.ease((t - hold) / (seconds - hold)))
 	hit *= 1 - math.clamp((now - reel.stop) / 0.12, 0, 1)
-	if ducked then
-		duck(joints, if reel.broken then math.max(1.35 * hit - ducked, 0) else 0.35 * hit)
+	if ducked and reel.broken then
+		-- The guard is gone at once, so the blow takes over its height; the way back to the hand leads below the view.
+		local down = if t < hold then 1 + 0.35 * hit else 1.35 * hit
+		duck(joints, math.max(down - ducked, 0))
+		add(joints.RootJoint, CFrame.new(0, -2 * math.sin(math.pi * math.clamp((t - 0.35) / 0.6, 0, 1)), 0))
+	elseif ducked then
+		duck(joints, 0.35 * hit)
 	elseif reel.broken then
 		lend(joints, "guardBreak", t / seconds * MoveAnims.length("guardBreak"), hit)
 		add(joints.RootJoint, CFrame.Angles(0, -0.75 * hit, 0))
@@ -326,7 +331,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local dust = Kit.emitter(RIVER, GOLD, 1)
 	dust.Rate, dust.Enabled, dust.Parent = 0, true, mouth
 
-	local level, open, angle, clock, shield = 0, 0, 0, 0, 0
+	local level, open, angle, clock, shield, low = 0, 0, 0, 0, 0, 0
 	local worn = {}
 
 	function worn.step(dt: number, goal: number, power: number, pose: SoulKit.Pose?)
@@ -343,7 +348,12 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 
 		local steel = if pose then pose.at else handle.CFrame
 		local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
-		local low = if eyes and shield > 0.01 then shield else 0
+		-- Down faster than the arms rise, up slower than they fall: the hammer never crosses the view.
+		local guard = if eyes and holding and goal > 0 then 1 else 0
+		low += (guard - low) * (1 - math.exp(-dt * (if guard > low then 45 else 7)))
+		if not eyes or low < 0.01 then
+			low = 0
+		end
 		if pose and root and (s.reel or low > 0) then
 			local was = armOf(joints)
 			if low > 0 then
