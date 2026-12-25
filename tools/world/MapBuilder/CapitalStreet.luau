@@ -118,7 +118,8 @@ local function lots(HL: any, CL: any): { Box }
 		})
 	end
 	for _, b in CL.BLOCKS do
-		add(b.id, b.c, b.size, LOW, b.height)
+		-- a lamp takes the place of the old post beside it
+		add(b.id, b.c, if b.kind == "Lamp" then b.size + Vector2.new(7, 7) else b.size, LOW, b.height)
 	end
 	for _, s in CL.SPANS do
 		add(s.id, s.c, s.size, s.bottom, s.top)
@@ -231,6 +232,11 @@ local function longFrame(b: any, y: number): CFrame
 	return P.cf(b.c.X, y, b.c.Y, if b.c.X > 0 then 270 else 90)
 end
 
+local BUNTING_LENGTH = 34 -- of the model, in studs
+
+-- Models whose lanterns light the ground; on the others they only glow.
+local LIT = { StreetLamp = true, Gatehouse = true, MarketGate = true, BridgeHouse = true }
+
 -- Small or thin pieces beside a wall that already casts a shadow.
 local NO_SHADOW =
 	{ Glass = true, Glow = true, Iron = true, Leaf = true, Petal = true, Paper = true, Gold = true, Sign = true }
@@ -276,8 +282,13 @@ end
 local BUILD: { [string]: (Kit: any, parent: Instance, b: any, y: number, low: number) -> () } = {}
 
 function BUILD.House(Kit, parent, b, y, low)
-	asset(b.id, parent, P.cf(b.c.X, y, b.c.Y, if b.door == "S" then 180 else 0))
+	local bearing = if b.door == "S" then 180 else 0
+	asset(b.id, parent, P.cf(b.c.X, y, b.c.Y, bearing))
 	foundation(Kit, parent, b, y, low, 2)
+	-- a lantern between the door and the corner
+	local x = Kit.shared("CapitalLayout").doorX(b)
+	local wall = b.c.Y + (if b.door == "S" then 0.5 else -0.5) * b.size.Y
+	asset("WallLantern", parent, P.cf(x + math.sign(x - b.c.X) * 5, y + 8.5, wall, bearing))
 end
 
 -- The gate's own mesh (GATES) is the pier.
@@ -290,6 +301,14 @@ function BUILD.Stall(_Kit, parent, b, y)
 end
 
 BUILD.Cart = BUILD.Stall
+
+function BUILD.Stock(_Kit, parent, b, y)
+	asset(b.asset, parent, longFrame(b, y))
+end
+
+function BUILD.Lamp(_Kit, parent, b, y)
+	asset("StreetLamp", parent, P.cf(b.c.X, y, b.c.Y, if b.c.Y < 0 then 90 else 270))
+end
 
 function BUILD.Well(_Kit, parent, b, y)
 	asset(b.id, parent, P.cf(b.c.X, y, b.c.Y))
@@ -452,6 +471,15 @@ return function(Kit: any, mode: string?): string
 			board(Kit, own, cf, V3(0.1, 4, 14), s.sign, Enum.NormalId.Right)
 		end
 	end
+	local strings = Kit.model(own, "Bunting")
+	for _, ends in CL.BUNTING do
+		local a, z = ends[1], ends[2]
+		a += Vector3.yAxis * HL.groundY(a.X, a.Z)
+		z += Vector3.yAxis * HL.groundY(z.X, z.Z)
+		local along = (z - a).Unit
+		local cf = CFrame.fromMatrix((a + z) / 2, along, Vector3.yAxis)
+		asset("Bunting", strings, cf, V3((z - a).Magnitude / BUNTING_LENGTH, 1, 1))
+	end
 	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
 	for _, d in own:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -459,6 +487,11 @@ return function(Kit: any, mode: string?): string
 			d.CastShadow = d.CastShadow and not NO_SHADOW[d.Name]
 			if d.Name == "Glass" then
 				P.night(d, Glow.NIGHT_WINDOW)
+			elseif d.Name == "Glow" then
+				P.night(d)
+				if d.Parent and LIT[d.Parent.Name] then
+					Kit.light(d, P.WARM, 30, 1.1)
+				end
 			end
 		end
 	end

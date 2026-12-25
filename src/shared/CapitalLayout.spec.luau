@@ -70,6 +70,7 @@ return function()
 		assert(not ids[b.id], `{b.id} is listed twice`)
 		ids[b.id] = true
 		assert((b.kind == "House") == (b.door ~= nil), `{b.id}: houses and only houses have a door`)
+		assert((b.kind == "Stock") == (b.asset ~= nil), `{b.id}: stock and only stock names its model`)
 		table.insert(rects, rect(b.id, b.c, b.size))
 	end
 
