@@ -11,21 +11,6 @@ path = sys.argv[1]
 text = open(path).read()
 
 
-def fixed(match):
-    length = re.search(r"length = ([\d.]+)", match.group(1)).group(1)
-    row = "\t\t\t\t{}, 0, 0, 0, -3.1416, 0, 0,\n"
-    return match.group(1) + "\t\t\tGrip = {\n" + row.format(0) + row.format(length) + "\t\t\t},"
-
-
-text = re.sub(r"(^\t\w+ = \{\n\t\tlength = (?:(?!^\t\},).)*?)^\t\t\tGrip = \{\n.*?^\t\t\t\},", fixed, text, flags=re.S | re.M)
-open(path, "w").write(text)
-if len(sys.argv) > 2:  # the fifth number of a pose row is the wrist: 90 degrees lays the piece along the arm
-    clips = open(sys.argv[2]).read()
-    clips = re.sub(r"(idle|run) = \{ ([^,]+), ([^,]+), ([^,]+), [^,]+,", r"\1 = { \2, \3, \4, 90,", clips)
-    clips = re.sub(r"^(\t+)\{ ([^,]+), ([^,]+), ([^,]+), ([^,]+), [^,]+,(?=(?: [^,]+,?){10} \},$)", r"\1{ \2, \3, \4, \5, 90,", clips, flags=re.M)
-    open(sys.argv[2], "w").write(clips)
-
-
 def matrix(row):
     m = np.eye(4)
     a = np.linalg.norm(row[4:7])
@@ -35,6 +20,44 @@ def matrix(row):
         m[:3, :3] += np.sin(a) * k + (1 - np.cos(a)) * k @ k
     m[:3, 3] = row[1:4]
     return m
+
+
+def fixed(match):
+    length = re.search(r"length = ([\d.]+)", match.group(1)).group(1)
+    row = "\t\t\t\t{}, 0, 0, 0, -3.1416, 0, 0,\n"
+    return match.group(1) + "\t\t\tGrip = {\n" + row.format(0) + row.format(length) + "\t\t\t},"
+
+
+text = re.sub(r"(^\t\w+ = \{\n\t\tlength = (?:(?!^\t\},).)*?)^\t\t\tGrip = \{\n.*?^\t\t\t\},", fixed, text, flags=re.S | re.M)
+
+
+def lowered(rows, side):
+    """The guard of the source clip holds bare fists to the cheeks; big gauntlets need room before the face."""
+    down, out = (np.radians(-6), np.radians(-38)) if side > 0 else (np.radians(-15), np.radians(9))
+    turn = matrix(np.array([0, 0, 0, 0, 0, out, 0])) @ matrix(np.array([0, 0, 0, 0, down, 0, 0]))
+    lines = []
+    for line in rows.strip().splitlines():
+        row = np.array([float(x) for x in line.strip(" \t,").split(",")])
+        m = (turn @ matrix(np.r_[0, 0, 0, 0, row[4:7]]))[:3, :3]
+        angle = np.arccos(np.clip((np.trace(m) - 1) / 2, -1, 1))
+        axis = np.array([m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]]) / (2 * np.sin(angle))
+        lines.append("\t\t\t\t" + ", ".join(f"{x:.4g}" for x in [*row[:4], *(axis * angle)]) + ",\n")
+    return "".join(lines)
+
+
+block = re.search(r"^\tDemonHandsBlock = \{\n.*?^\t\},", text, re.S | re.M)
+if "-- gauntlets lowered" not in block.group(0):
+    body = block.group(0).replace("loop = false,", "loop = false, -- gauntlets lowered (fix.py)", 1)
+    for joint, side in (("RightShoulder", 1), ("LeftShoulder", -1)):
+        body = re.sub(r"(^\t\t\t" + joint + r" = \{\n)(.*?)(^\t\t\t\},)",
+                      lambda m, side=side: m[1] + lowered(m[2], side) + m[3], body, flags=re.S | re.M)
+    text = text.replace(block.group(0), body)
+open(path, "w").write(text)
+if len(sys.argv) > 2:  # the fifth number of a pose row is the wrist: 90 degrees lays the piece along the arm
+    clips = open(sys.argv[2]).read()
+    clips = re.sub(r"(idle|run) = \{ ([^,]+), ([^,]+), ([^,]+), [^,]+,", r"\1 = { \2, \3, \4, 90,", clips)
+    clips = re.sub(r"^(\t+)\{ ([^,]+), ([^,]+), ([^,]+), ([^,]+), [^,]+,(?=(?: [^,]+,?){10} \},$)", r"\1{ \2, \3, \4, \5, 90,", clips, flags=re.M)
+    open(sys.argv[2], "w").write(clips)
 
 
 def at(track, t):

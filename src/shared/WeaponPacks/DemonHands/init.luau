@@ -42,6 +42,7 @@ return {
 		moves = {
 			DemonHands1 = {
 				body = "DemonHands1",
+				left = true,
 				trail = { 0.09, 0.2 },
 				hit = 0.16,
 				gap = 0.3,
@@ -69,6 +70,7 @@ return {
 			},
 			DemonHands4 = {
 				body = "DemonHands4",
+				left = true,
 				trail = { 0.12, 0.3 },
 				hit = 0.23,
 				gap = 0.42,
@@ -99,7 +101,7 @@ return {
 	block = { name = "Demon Gate", through = 0.12, cost = 24, perfect = 0.26, push = 9 },
 	guard = {
 		-- only the fist itself: a worn thing cannot be turned away from its own arm
-		outline = { -0.3, 0.6, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08 },
+		outline = { 0.3, 0.6, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08, -0.08, 0.08 },
 	},
 	clips = require(script.Clips),
 	motion = require(script.Motion),
