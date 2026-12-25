@@ -581,18 +581,18 @@ function Gravity.star(at: Vector3, color: Color3, size: number)
 	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.32 else size, 1)
 end
 
--- The same star on the head of the hammer `handle`: it goes where the head goes.
-function Gravity.spark(handle: BasePart, color: Color3, size: number)
+-- The same star on the hammer `handle`, on its head or at `spot`: it goes where the hammer goes.
+function Gravity.spark(handle: BasePart, color: Color3, size: number, spot: Vector3?)
 	local at = Instance.new("Attachment")
-	at.Position, at.Parent = Gravity.HEAD, handle
+	at.Position, at.Parent = spot or Gravity.HEAD, handle
 	local star = Kit.emitter(SoulKit.STAR, color, if ViewAngle.first() then size * 0.32 else size)
 	star.LockedToPart, star.Rate, star.Parent = true, 0, at
 	star:Emit(1)
 	task.delay(0.5, at.Destroy, at)
 end
 
--- Broken stone, not bricks: whole blocks are the exception.
-local SHAPES = { Enum.PartType.CornerWedge, Enum.PartType.Wedge, Enum.PartType.CornerWedge, Enum.PartType.Block }
+-- Broken stone, not bricks: only split corners and wedges.
+local SHAPES = { Enum.PartType.CornerWedge, Enum.PartType.Wedge, Enum.PartType.CornerWedge }
 function Gravity.stone(floor: Kit.Floor?): Part
 	local part = Kit.part("Stone")
 	part.Shape = SHAPES[math.random(#SHAPES)]
@@ -617,6 +617,27 @@ function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: nu
 			local fall = math.clamp((k - 0.55) / 0.45, 0, 1) ^ 2
 			part.CFrame = CFrame.new(up:Lerp(head(), fall)) * CFrame.Angles(4 * k + i, 3 * k, i)
 			part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2) * (1 - 0.75 * fall)
+		end, function()
+			part:Destroy()
+		end)
+	end
+end
+
+-- Broken stones thrown up out of the ground, which tumble, fall back and shrink away.
+function Gravity.fling(floor: Kit.Floor, amount: number, speed: number, size: number)
+	for i = 1, amount do
+		local part = Gravity.stone(floor)
+		local wide = size * (0.35 + 0.65 * math.random() ^ 2)
+		local whole = Vector3.new(wide, wide * (0.35 + 0.4 * math.random()), wide * (1 + 0.8 * math.random()))
+		part.Size, part.Transparency, part.Parent = whole, 0, Kit.folder()
+		local turn = (i + math.random()) / amount * 2 * math.pi
+		local out = Vector3.new(math.cos(turn), 0, math.sin(turn)) * (0.35 + 0.5 * math.random())
+		local go = (out + Vector3.new(0, 0.6 + 0.4 * math.random(), 0)) * speed
+		local spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 20
+		Gravity.run(0.8 + 0.4 * math.random(), function(_, k, t)
+			local at = floor.position + go * t - Vector3.new(0, 48 * t * t, 0)
+			part.CFrame = CFrame.new(at) * CFrame.Angles(spin.X * t + i, spin.Y * t, spin.Z * t)
+			part.Size = whole * math.max(1 - k ^ 4, 0.02)
 		end, function()
 			part:Destroy()
 		end)

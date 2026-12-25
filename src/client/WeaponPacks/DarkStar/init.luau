@@ -61,7 +61,7 @@ local function slam(held: Worn.Held, whole: boolean)
 	Kit.mark(floor, Kit.T.crack, 15 * size, 2.2, VIOLET, 0) -- light from below: a wide violet crack, a hot one in it
 	Kit.mark(floor, Kit.T.crack, 9 * size, 1.6, GOLD, 0.1)
 	Kit.flash(at + Vector3.new(0, 1.5, 0), VIOLET, 14)
-	Kit.fling(floor, 12, 32, 0.4)
+	Gravity.fling(floor, 14, 32, 0.6)
 	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
 		return held.root.CFrame * Gravity.HEAD
 	end)
@@ -136,7 +136,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 	Worn.kick(held.char, if heavy then 0.8 else 0.45)
 	Feel.hitstop(if heavy then 0.09 else 0.055, { held.char, target })
 	task.delay(GULP, function()
-		might *= if ViewAngle.first() then 0.6 else 1
+		might *= if ViewAngle.first() then (if heavy then 0.4 else 0.55) else 1
 		Gravity.star(front, GOLD, 1.35 * might)
 		Gravity.star(front, MAGENTA, 0.8 * might)
 		Kit.flash(front + Vector3.new(0, 1.5, 0), GOLD:Lerp(VIOLET, 0.5), 9)

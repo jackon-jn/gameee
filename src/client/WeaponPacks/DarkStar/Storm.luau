@@ -25,19 +25,27 @@ DRIFT.drag, DRIFT.emission, DRIFT.alpha = 0, 0.35, { 0.9, 0.35, 0.9 }
 
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
+	local thin = if ViewAngle.first() then 0.45 else 1 -- the wearer stands in the middle of this cloud
 	Gravity.star(heart, GOLD, 4 * size)
 	Gravity.rays(heart, 20, 24 * size, 3.2, 0.55)
 	-- a torn shell of crystal and gas, wider than the hole ever was
 	for i = 1, 6 do
 		local way = CFrame.Angles(0, i * math.pi / 3, 0) * Vector3.new(0, 0.35 + 0.5 * (i % 2), -1).Unit
 		Gravity.splinters(heart + way * 2.5 * size, way, 0.35, 4, 40, 1.25 * size)
-		Kit.shoot(CLOUD, Kit.facing(heart + way * 3 * size, way), if i % 2 == 0 then VIOLET else MAGENTA, 3, 18, 34)
+		Kit.shoot(
+			CLOUD,
+			Kit.facing(heart + way * 3 * size, way),
+			if i % 2 == 0 then VIOLET else MAGENTA,
+			math.ceil(3 * thin),
+			18,
+			34
+		)
 	end
 	Gravity.star(heart, MAGENTA, 5 * size)
 	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 18 * size, 3.6, 0.6, GOLD, MAGENTA)
 	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
-	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, 14)
-	Kit.burst(Gravity.NEBULA, up, MAGENTA, 1.7 * size, 9)
+	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, math.ceil(14 * thin))
+	Kit.burst(Gravity.NEBULA, up, MAGENTA, 1.7 * size, math.ceil(9 * thin))
 	Kit.burst(Gravity.TWINKLE, up, GOLD, 1.5 * size, math.ceil(22 * scale))
 	task.delay(0.35, Kit.burst, Gravity.TWINKLE, up, PALE, 1.7 * size, math.ceil(16 * scale))
 	Kit.flash(heart, VIOLET, 18)
@@ -47,7 +55,7 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	if floor then
 		Kit.crater(floor, 8 * size, 14, 2, true)
 		Kit.mark(floor, Kit.T.crack, 22 * size, 1.1, MAGENTA, 0.1)
-		Kit.fling(floor, 14, 38, 0.45)
+		Gravity.fling(floor, 18, 38, 0.8)
 	end
 	Sounds.play("star_burst", heart, 1)
 	Sounds.play("star_sub", heart, 0.9)
@@ -96,7 +104,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 			Sounds.play("star_beat", high, 0.7 + 0.1 * beat, 1 - 0.08 * beat)
 			Feel.shake(0.25 + 0.1 * beat, high, 50)
 			if floor then
-				Kit.fling(floor, 4, 18, 0.6)
+				Gravity.fling(floor, 5, 18, 0.6)
 			end
 		end
 		local gone = math.clamp((t - SHRINK) / (QUIET - SHRINK), 0, 1)
