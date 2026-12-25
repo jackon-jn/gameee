@@ -79,7 +79,8 @@ function Chips.shatter(from: Vector3, foot: number, color: Color3, material: Enu
 		local mine = turn[slot]
 		local size = rng:NextNumber(0.8, 1.6)
 		part.Size = Vector3.new(size, size * rng:NextNumber(0.6, 0.9), size * rng:NextNumber(0.7, 1.1))
-		part.Color, part.Material, part.Transparency = color, material, 0
+		part.Color, part.Material = color, material
+		move(part, 0, Enum.EasingDirection.Out, { Transparency = 0 }) -- also ends the slot's last fade
 		part.CFrame = CFrame.new(from)
 		local angle = (i + rng:NextNumber(-0.3, 0.3)) / count * math.pi * 2
 		local away = Vector3.new(math.cos(angle), 0, math.sin(angle))

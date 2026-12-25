@@ -41,6 +41,7 @@ return function()
 				{ "Rain" },
 				{ "Night", "Storm" },
 				{ "Fog" },
+				{ "Night", "Fog" },
 				{ "Night", "Starfall" },
 				{ "Eclipse" },
 				{ "Night", "Rain", "Eclipse" },
@@ -94,7 +95,7 @@ return function()
 		end
 		return totals.Rare / totals.Common
 	end
-	for weather, bonus in { Rain = 1.1, Storm = 1.1, Fog = 1.15, Starfall = 1.15 } do
+	for weather, bonus in { Rain = 1.1, Storm = 1.1, Fog = 1.15, Starfall = 1.15 } :: { [string]: number } do
 		local gain = rareToCommon({ weather }) / rareToCommon({})
 		assert(math.abs(gain - bonus) < 1e-9, `{weather} favours rare fish by its bonus`)
 	end

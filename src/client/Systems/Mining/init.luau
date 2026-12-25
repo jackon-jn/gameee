@@ -198,7 +198,9 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 		if standing(node) then
 			Fx.flash(node, if critical then Theme.EMBER else Color3.new(1, 1, 1))
 		elseif not wooden then
-			Chips.shatter(point, node:GetPivot().Position.Y, kind.color, material)
+			local ore = node:FindFirstChild("Ore") -- a rare variant wears its own colour
+			local color = if ore and ore:IsA("BasePart") then ore.Color else kind.color
+			Chips.shatter(point, node:GetPivot().Position.Y, color, material)
 		end
 		if critical then
 			Fx.critical(point)

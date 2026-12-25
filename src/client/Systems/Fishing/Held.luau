@@ -92,13 +92,18 @@ function Held.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	-- after the Animator, which writes Transform every frame
-	RunService.PreSimulation:Connect(function()
-		for _, entry in held do
-			if entry.shoulder then
+	local function raise()
+		for character, entry in held do
+			if not character:IsDescendantOf(workspace) then
+				drop(character)
+			elseif entry.shoulder then
 				entry.shoulder.Transform = RAISE
 			end
 		end
+	end
+	-- deferred, as in R6Pose: after the Animator and the other systems that pose players in this event
+	RunService.PreSimulation:Connect(function()
+		task.defer(raise)
 	end)
 end
 
