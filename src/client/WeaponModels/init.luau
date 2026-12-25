@@ -160,10 +160,22 @@ function WeaponModels.load(id: string): boolean
 	end
 	building[id] = true
 	local ok, result = pcall(function(): { MeshPart }
-		local parts = {}
-		for _, piece in model do
-			table.insert(parts, make(piece, skins))
+		local parts: { MeshPart }, left, fault = {}, #model, nil :: any
+		for i, piece in model do -- all at once: one after the other took seconds after a cold start
+			task.spawn(function()
+				local made, part = pcall(make, piece, skins)
+				if made then
+					parts[i] = part
+				else
+					fault = part
+				end
+				left -= 1
+			end)
 		end
+		while left > 0 do
+			task.wait()
+		end
+		assert(not fault, fault)
 		ContentProvider:PreloadAsync(parts) -- a mesh is grey until its picture is there
 		return parts
 	end)
