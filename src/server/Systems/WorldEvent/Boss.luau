@@ -6,8 +6,7 @@
 -- in reach, and leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides
 -- along taller site parts (walls) instead of passing through them, and never targets or hits a player who is anchored,
 -- travelling or shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id
--- (MemoryBook and the Journal count the kill) and WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World
--- event").
+-- (MemoryBook and the Journal count the kill) and WorldEvent = true (docs/MVP-SPEC.md "World event").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

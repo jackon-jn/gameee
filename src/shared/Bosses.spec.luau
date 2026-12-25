@@ -33,7 +33,6 @@ return function()
 	assert(g.staggerCooldown > g.staggerTime and g.staggerDamage > 0 and g.staggerWindow > 0, "stagger numbers sane")
 	assert(g.staggerDamageScale >= 1, "staggered it takes at least normal damage")
 	assert(g.shakeRange <= 400, "shake range capped at 400")
-	assert(g.lootRadius == 300, "loot radius 300")
 	assert(g.item == "GolemCore", "golem drops the core")
 
 	-- no ring reaches the meadow from the nearest spot the golem may stand

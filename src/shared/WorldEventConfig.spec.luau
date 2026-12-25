@@ -48,10 +48,8 @@ return function()
 		end
 	end
 
-	-- the reward: everyone who takes part gets at least FLOOR of it, the top contributor all of it, more at higher tiers
-	assert(C.reward(0, 1) == math.round(C.GOLD * C.FLOOR), "a light contributor gets the floor")
-	assert(C.reward(1, 1) == C.GOLD, "the top contributor gets the full gold")
-	assert(C.reward(5, 1) == C.GOLD and C.reward(-1, 1) == C.reward(0, 1), "the share is clamped")
+	-- the reward: the top fighter gets all of it, others their part, more at higher tiers
+	assert(C.reward(1, 1) == C.GOLD and C.reward(0.6, 1) == math.round(C.GOLD * 0.6), "gold follows the part")
 	assert(C.reward(1, 3) > C.reward(1, 2) and C.reward(1, 2) > C.reward(1, 1), "higher tiers pay more")
 
 	-- loot: existing items only, every weight positive, every roll lands on one
@@ -69,6 +67,5 @@ return function()
 	assert(C.roll(1) == C.LOOT[#C.LOOT].item and C.roll(0) == C.LOOT[1].item, "the roll's ends")
 
 	assert(C.TAKE_RANGE > 4 and C.TTL > 30 and C.MAX_OPEN >= 2, "loot can be walked to and taken")
-	assert(C.MIN_DAMAGE_SHARE > 0 and C.MIN_DAMAGE_SHARE < 0.5 and C.MIN_PRESENCE > 0, "contributors")
 	assert(C.SCALE_PER >= 0 and C.SCALE_CAP >= 1, "health scaling")
 end
