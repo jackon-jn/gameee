@@ -85,7 +85,7 @@ function Lance.crown(
 			frame.Position + way * 0.5,
 			way,
 			long,
-			0.95,
+			0.8 + length * 0.1,
 			scale * 0.4,
 			pace
 		)

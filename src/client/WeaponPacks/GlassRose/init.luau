@@ -59,11 +59,11 @@ local function stab(held: Held, step: number, stroke: SlashPath.Stroke, rate: nu
 	Lance.stab(from, (look + right * side * 0.07 + Vector3.new(0, lift, 0)).Unit, long, 1.3, held.scale, rate)
 	local deep = CFrame.lookAt(from + look * DEEP, from + look * (DEEP + 1))
 	if step == 6 then -- the lunge: the whole crown, large
-		Lance.crown(deep, 0, 4, 7, 5.4, held.scale, rate)
+		Lance.crown(deep, 0, 4, 7, 7.5, held.scale, rate)
 	else
 		-- to the side of the hand that stabs; the third stab of the row of three goes up
 		local up = step == 4 and stroke.from > 0.55
-		Lance.crown(deep, if up then 0 else side * 1.15, 1.3, 3, 3.9, held.scale, rate)
+		Lance.crown(deep, if up then 0 else side * 1.15, 1.4, 3, 5.2, held.scale, rate)
 	end
 end
 

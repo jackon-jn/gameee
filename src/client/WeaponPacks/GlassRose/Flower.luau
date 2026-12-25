@@ -13,13 +13,12 @@ local rng = Random.new()
 
 -- From the inside: petals, lean outward, studs from the middle, length, when it opens (0..1 of the time until it breaks).
 local RINGS = {
-	{ count = 3, lean = 0.2, far = 0.14, long = 1.35, open = 0.2 },
-	{ count = 5, lean = 0.42, far = 0.3, long = 1.8, open = 0.3 },
-	{ count = 6, lean = 0.7, far = 0.42, long = 2.2, open = 0.4 },
-	{ count = 7, lean = 1.05, far = 0.46, long = 2.45, open = 0.5 },
+	{ count = 3, lean = 0.25, far = 0.1, long = 1, open = 0.2 },
+	{ count = 5, lean = 0.6, far = 0.2, long = 1.6, open = 0.3 },
+	{ count = 6, lean = 0.95, far = 0.28, long = 2.2, open = 0.4 },
+	{ count = 7, lean = 1.3, far = 0.34, long = 2.7, open = 0.5 },
 }
 local CHUNKS = { "PetalA", "PetalB", "PetalC" }
-local FRONT = 0.4 -- petals on the side the rose is turned to are this much shorter: the wielder stands there
 
 export type Open = {
 	size: number,
@@ -29,7 +28,7 @@ export type Open = {
 }
 type Chunk = { piece: Stage.Piece, ring: number, yaw: number, apart: Vector3 }
 
--- Opens at `base`, along its Y axis and turned toward its -Z side. The result breaks it.
+-- Opens at `base`, along its Y axis. The result breaks it.
 function Flower.open(base: CFrame, open: Open): () -> ()
 	local size, stop = open.size, open.stop
 	local chunks: { Chunk } = {}
@@ -73,7 +72,7 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 				* CFrame.Angles(0, yaw, 0)
 				* CFrame.new(0, -0.1 * size, -far * grown)
 				* CFrame.Angles(-(ring.lean * grown * over), 0, 0)
-			local long = ring.long * size * (0.25 + 0.75 * grown) * (1 - FRONT * math.max(math.cos(yaw), 0))
+			local long = ring.long * size * (0.25 + 0.75 * grown)
 			local part = chunk.piece.part
 			part.CFrame = Stage.at(chunk.piece, frame * CFrame.new(chunk.apart * crack * size), long)
 			part.Transparency = Glass.veil(part.Position)
@@ -83,7 +82,7 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 	return function()
 		live = false
 		local middle = base.Position
-		local floor = Kit.ground(middle + Vector3.new(0, 2, 0), 10).Y + 0.06
+		local floor = Kit.ground(middle + Vector3.new(0, 2, 0), 40).Y + 0.06
 		for i, chunk in chunks do
 			local at = chunk.piece.part.Position
 			local out = (at - middle) * Vector3.new(1, 0.35, 1)

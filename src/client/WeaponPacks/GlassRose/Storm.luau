@@ -17,13 +17,13 @@ local rng = Random.new()
 
 local STAB, BOUND, BLOW = 0.05, 0.24, 1.25
 
-local LEAN = 0.62 -- how far the rose bows to the wielder, so that he looks into it over his own shoulders
+local LEAN = 1.25 -- how far the rose bows to the wielder: he looks into it, past his own shoulders
 
--- The giant rose round a body that stands on `foot`: its root is behind the body, seen from `eye`.
+-- The giant rose behind a body that stands on `foot`, seen from `eye`: the body hangs in its heart.
 local function flower(foot: Vector3, eye: Vector3, size: number, room: number, inner: number): () -> ()
 	local way = (eye - foot) * Vector3.new(1, 0, 1)
 	way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
-	local root = foot - way * (0.35 * size + room * 0.5)
+	local root = foot + Vector3.new(0, 1.45 * size, 0) - way * (0.25 * size + room)
 	return Flower.open(
 		CFrame.lookAt(root, root + way) * CFrame.Angles(-LEAN, 0, 0),
 		{ size = size, room = room, inner = inner, stop = BLOW }
@@ -122,14 +122,14 @@ function Storm.call(
 		table.insert(holds, {
 			target = target,
 			vines = bind(stab, target, size, room, high, i == 1),
-			crash = flower(base, body.Position, size * (if high < 12 then 2.7 else 1.9), room, if i > 1 then 2 else 1),
+			crash = flower(base, body.Position, size * (if high < 12 then 2.9 else 2), room, if i > 1 then 2 else 1),
 			size = size,
 			high = high,
 		})
 	end
 	if #holds == 0 then -- nobody caught: it still opens where the daggers point
 		local base = Kit.ground(at, 9)
-		local crash = flower(base, body.Position, 2.7, 0.7, 1)
+		local crash = flower(base, body.Position, 2.9, 0.9, 1)
 		task.delay(BLOW, function()
 			crash()
 			local heart = base + Vector3.new(0, 3, 0)
