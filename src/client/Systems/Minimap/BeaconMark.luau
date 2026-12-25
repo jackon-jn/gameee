@@ -66,8 +66,6 @@ function BeaconMark.show(at: Vector3, look: Look)
 		label.AnchorPoint = Vector2.new(0.5, 0)
 		label.Position = UDim2.new(0.5, 0, 1, y)
 		label.Size = UDim2.fromOffset(220, size + 4)
-		label.TextStrokeColor3 = Theme.INK
-		label.TextStrokeTransparency = 0.3
 		return label
 	end
 	local distance = line("Distance", 0, 16, Theme.PARCHMENT)

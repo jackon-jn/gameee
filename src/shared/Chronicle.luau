@@ -85,7 +85,7 @@ export type Kind = {
 	omen: number?, -- how strongly the page points at its place
 }
 
-Chronicle.PAGES = 30 -- the notes the book keeps in mind
+Chronicle.PAGES = 30 -- the notes the book keeps in mind for its omens
 Chronicle.TOLD_MAX = 140 -- characters of a told line, names filled in
 Chronicle.SOFT_GAP = 200 -- seconds
 Chronicle.QUIET_AFTER = 240 -- seconds without a page before the book remarks on it
@@ -104,10 +104,10 @@ local kinds: { [string]: Kind } = {
 		soft = "others",
 		omen = 2,
 	},
-	rally = { needs = BOSS_AT, same = { "boss", "place" }, again = 30, omen = 1 },
+	rally = { needs = BOSS_AT, may = { who = "number" } :: Keys, same = { "boss", "place" }, again = 30, omen = 1 },
 	bossFell = {
 		needs = { boss = "string", place = "string", x = "number", z = "number", seconds = "number" },
-		may = { last = "number", most = "number" } :: Keys,
+		may = { last = "number", most = "number", forced = "string" } :: Keys, -- forced = "yes": an admin brought it
 		same = { "boss", "place" },
 		again = 30,
 	},
@@ -130,6 +130,17 @@ local kinds: { [string]: Kind } = {
 		range = 300,
 		soft = "others",
 	},
+	-- The hunt (Journal/Hunt), for the hunter alone: a sign found, with the way on from it; an empty lair when they passed
+	-- every sign; and an empty lair they have to wait at.
+	huntSign = {
+		needs = { who = "number", hint = "string" },
+		may = { tracks = "string", cart = "string" } :: Keys,
+		same = { "who", "hint" },
+		again = 10,
+		range = 0,
+	},
+	huntLost = { needs = { who = "number", place = "string" }, same = { "who", "place" }, again = 120, range = 0 },
+	huntEarly = { needs = { who = "number", place = "string" }, same = { "who", "place" }, again = 120, range = 0 },
 	debtPaid = { needs = { who = "number", gold = "number" }, same = { "who" }, again = 10, range = 0 },
 	standing = { needs = { who = "number", to = "string" }, same = { "who", "to" }, again = 10, range = 0 },
 	chapterDone = { needs = { who = "number", title = "string" }, same = { "who", "title" }, again = 10, soft = "all" },
@@ -236,10 +247,9 @@ function Chronicle.key(kind: string, data: Data): string
 	return table.concat(parts, "|")
 end
 
--- Whether a note is about this player: named in it, or with a share in the fight.
+-- Whether a note is about this player: named in it, or paid for the fight (a share of 0 is somebody who only helped).
 function Chronicle.isAbout(data: Data, userId: number): boolean
-	local share = data["credit:" .. userId]
-	return data.who == userId or data.last == userId or data.most == userId or (type(share) == "number" and share > 0)
+	return data.who == userId or data.last == userId or data.most == userId or data["credit:" .. userId] ~= nil
 end
 
 -- `distance` is nil for a reader without a character; `silence` is the seconds since the reader's last line.

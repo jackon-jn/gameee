@@ -19,6 +19,7 @@ local gui: ScreenGui? = nil
 local body: Frame? = nil
 local status: TextLabel? = nil -- what the server last answered
 local owned: { [string]: number } = {}
+local locked: { [string]: boolean } = {}
 local picked: string? = nil
 local shownOwner = 0
 
@@ -128,15 +129,20 @@ local function render(ownerId: number, rows: { any })
 			local pick = Theme.button(list, `{def.name}  x{count}`, 14)
 			pick.LayoutOrder = C.SHOP.maxListings + 2
 			pick.Size = UDim2.new(1, -6, 0, 44)
-			pick.Activated:Connect(function()
-				picked = id
-				showPicked()
-			end)
-			picks[id] = pick
+			if locked[id] then -- locked in the bag: the server refuses it
+				pick.Text = `{def.name}  x{count}  -  Locked`
+				pick.TextColor3 = Theme.MUTED
+			else
+				pick.Activated:Connect(function()
+					picked = id
+					showPicked()
+				end)
+				picks[id] = pick
+			end
 		end
 	end
 	showPicked()
-	if next(picks) == nil then
+	if next(picks) == nil and next(owned) == nil then
 		local none = Theme.label(list, "Your bag is empty.", { color = Theme.MUTED })
 		none.LayoutOrder = C.SHOP.maxListings + 2
 		none.Size = UDim2.new(1, 0, 0, 28)
@@ -227,9 +233,10 @@ function Shop.open(ownerId: number, rows: { any })
 end
 
 function Shop.start()
-	Net.onClient("Inventory.Sync", function(items: any)
+	Net.onClient("Inventory.Sync", function(items: any, locks: any)
 		if type(items) == "table" then
 			owned = items
+			locked = if type(locks) == "table" then locks else {}
 		end
 	end)
 end

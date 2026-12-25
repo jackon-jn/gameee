@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Chronicle)
 local Words = require(ReplicatedStorage.Shared.ChronicleWords)
+local Exploration = require(script.Parent.Exploration)
 
 local NO_FIRST_VISIT = { Hub = true, DawnMeadow = true, Wilds = true } -- where everybody starts, and the open country
 
@@ -103,8 +104,13 @@ function Chronicle.note(kind: string, data: Rules.Data)
 		return
 	end
 	untilAgain[key] = now + Rules.KINDS[kind].again
-	lastPageAt = now
-	if kind ~= "quiet" then
+	Exploration.wrote(kind, data) -- after the check for a repeat, so one deed is paid once
+	if Rules.KINDS[kind].range ~= 0 then -- a line for the doer alone does not end the server's silence
+		lastPageAt = now
+	end
+	-- Only what points at a place, or ends such a page, is kept: arrests and other small news can't push an omen out.
+	local keep = Rules.KINDS[kind].omen ~= nil or kind == "bossFell"
+	if keep then
 		table.insert(pages, { kind = kind, data = table.clone(data), at = now })
 		if #pages > Rules.PAGES then
 			table.remove(pages, 1)

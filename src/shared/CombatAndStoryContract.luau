@@ -78,7 +78,8 @@ Contract.REMOTES = {
 	{ name = "Herbs.Known", direction = "toClient", payload = { "string", "string" } }, -- species id, "lantern" | "taste"
 	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
 	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
-	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
+	{ name = "Inventory.Lock", direction = "toServer", payload = { "string", "boolean" } }, -- item id the player owns, on/off
+	{ name = "Inventory.Sync", direction = "toClient", payload = { "table", "table" } }, -- items, locked ids
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view
 	{ name = "Journal.Claim", direction = "toServer", payload = { "string", "number" } }, -- "daily" | "weekly", index
@@ -198,7 +199,7 @@ Contract.SAVE = {
 		owner = "Bloodline",
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
-	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Exploration", owner = "Exploration", fields = { shards = "number", story = "number" } },
 	{
 		key = "Gathering",
 		owner = "Gathering",
@@ -218,7 +219,11 @@ Contract.SAVE = {
 	{ key = "BodyGear", owner = "BodyGear", fields = { Worn = "{ [slot]: string }" } }, -- slot to Items id
 	{ key = "Hotbar", owner = "Hotbar", fields = { slots = "{ string }" } }, -- six QuickSlots values
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
-	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	{
+		key = "Inventory",
+		owner = "Inventory",
+		fields = { Gold = "number", Items = "table", Locked = "{ [itemId]: true }" },
+	},
 	{
 		key = "LimbGear",
 		owner = "LimbGear",
@@ -240,6 +245,7 @@ Contract.SAVE = {
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
 			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
+			hunt = "{ site: string?, boss: string?, n: number, part: number, called: boolean, day: number, paid: number, last: number }",
 		},
 	},
 	{

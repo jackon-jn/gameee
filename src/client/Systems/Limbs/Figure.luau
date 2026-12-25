@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatUIConfig = require(game:GetService("ReplicatedStorage").Shared.CombatUIConfig)
 local CombatHud = require(script.Parent.Parent.CombatHud)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Theme = require(script.Parent.Parent.Parent.Theme)
@@ -55,24 +56,34 @@ end
 local function place()
 	local bar = vitals
 	if bar then
-		button.Position = bar.Position + UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
+		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
+		-- on a narrow phone the skill arc starts where the figure would stand: it goes above the vitals
+		local over = touch and left + SIZE.X > skills
+		local toolRow = CombatUIConfig.lineTop(touch) - CombatUIConfig.stackTop(touch)
+		button.Position = bar.Position
+			+ if over
+				then UDim2.fromOffset(bar.Size.X.Offset / 2 - SIZE.X, -(bar.Size.Y.Offset + 4 + toolRow))
+				else UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
 		button.Visible = hurt and bar.Visible
-		-- Touch: a full-size button with the caption above it, because the skill ring starts right of it on narrow phones.
+		-- Touch: a full-size button with the caption above it.
 		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar. Above it
 		-- too when the skill slots start where the caption would stand; in the narrowest windows CombatHud lifts them out of
 		-- the way (they then start left of the figure).
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		rest = if touch then 1 else bar.Size.Y.Offset / SIZE.Y
+		rest = if touch then 1 else math.min(1, bar.Size.Y.Offset / SIZE.Y)
 		scale.Scale = rest
-		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
-		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
 		local above = touch or (skills > left and skills < left + SIZE.X * rest + CAPTION + 8)
 		caption.AnchorPoint = if above then Vector2.new(1, 1) else Vector2.new(0, 0.5)
 		caption.Position = if above then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)
 		caption.TextXAlignment = if above then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
 		caption.TextYAlignment = if above then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+		if over then -- up there the caption stands beside the figure: above it would be off a short phone
+			caption.AnchorPoint = Vector2.new(1, 0.5)
+			caption.Position = UDim2.new(0, -8, 0.5, 0)
+		end
 		caption.Size = UDim2.fromOffset(CAPTION / rest, 34 / rest)
-		caption.TextSize = 13 / rest -- the caption's text keeps its size while the figure shrinks
+		caption.TextSize = Theme.TEXT_SMALL / rest -- the caption's text keeps its size while the figure shrinks
 	end
 end
 
@@ -145,7 +156,6 @@ function Figure.build(onTap: () -> ())
 	progress.Visible = false
 	progress.Parent = button
 	caption = Theme.label(button, "", { size = 13, bold = true, color = Theme.TEXT })
-	caption.TextStrokeTransparency = 0.4
 	button.Activated:Connect(onTap)
 	button.Parent = hud
 
