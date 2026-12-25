@@ -1,0 +1,384 @@
+--!strict
+-- The Magma Heart while it is held: its lava veins heat with every hit, the stone plates move apart and beat like a
+-- heart when it is full, and the same stone grows over the arm that carries it. `forge` is the show of the first draw.
+local Client = script.Parent.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
+local Lava = require(script.Parent.Lava)
+local SoulKit = require(Client.WeaponFx.SoulKit)
+local ViewAngle = require(Client.ViewAngle)
+
+local HEART = Vector3.new(-0.68, 3.35, 0) -- middle of the heart, in the space of the haft
+local EDGE = { Vector3.new(-1.95, 1.7, 0), Vector3.new(-2.1, 2.9, 0), Vector3.new(-1.75, 4.6, 0) }
+local TIP = Vector3.new(-1.35, 4.95, 0) -- the outer end of the edge
+local BEARD = Vector3.new(-1.15, 1.35, 0) -- the inner end
+local TRAIL = "rbxassetid://128381087574803" -- art/magmaheart/trail.py
+local BEAT = 1.5 -- beats a second when it is full
+
+type Plate = { weld: Weld, rest: CFrame, out: Vector3 }
+type Tile = { stone: MeshPart, hot: MeshPart, size: number }
+type Rated = { emitter: ParticleEmitter, rate: number, cold: number } -- `cold`: share of the rate at no charge
+export type State = {
+	model: Model,
+	power: number,
+	kick: number, -- a jolt of the plates, dies away
+	flush: number, -- a rush of heat, dies away
+	trails: { Trail },
+	token: number, -- of the last swing
+}
+
+local states: { [Instance]: State } = setmetatable({}, { __mode = "k" }) :: any
+
+local Body = {}
+
+function Body.of(root: BasePart): State?
+	return states[root]
+end
+
+local EMBER: Kit.Spec = {
+	texture = Kit.T.dot,
+	size = { 0, 0.13, 0.08, 0 },
+	life = { 0.5, 1.2 },
+	speed = { 0.6, 2.4 },
+	spread = 80,
+	accel = Vector3.new(0, 3.5, 0),
+	drag = 0.8,
+	emission = 0.9,
+	brightness = 3,
+	shades = { 0.45, 0, -0.6 },
+	alpha = { 0, 0, 0.2, 1 },
+}
+local DRIP: Kit.Spec = {
+	texture = Kit.T.dot,
+	size = { 0.16, 0.2, 0.1 },
+	life = { 0.45, 0.7 },
+	speed = { 0, 0.4 },
+	spread = 20,
+	accel = Vector3.new(0, -22, 0),
+	stretch = 1.1,
+	orient = Enum.ParticleOrientation.VelocityParallel,
+	emission = 0.7,
+	brightness = 2.4,
+	shades = { 0.4, 0, -0.5 },
+	alpha = { 0, 0, 0.3 },
+}
+
+local GLOW = Color3.new(1, 0.4, 0.08)
+
+-- Tiles of basalt on the arm: { normal x, normal z, to the side, height }
+local ARM = {
+	{ 1, 0, 0.15, -0.66 },
+	{ 0, -1, -0.1, -0.5 },
+	{ 0, 1, 0.12, -0.6 },
+	{ 1, 0, -0.16, -0.3 },
+	{ 0, -1, 0.15, -0.12 },
+	{ 1, 0, 0.12, 0.06 },
+	{ 0, 1, -0.1, -0.2 },
+}
+
+local function tile(name: string, arm: BasePart, at: CFrame, model: Model): MeshPart?
+	local part = Lava.piece("Tile")
+	if not part then
+		return nil
+	end
+	part.Name = name
+	part.Anchored = false
+	part.Size = Vector3.one * 0.05
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1, weld.C0 = arm, part, at
+	weld.Parent = part
+	part.Parent = model
+	return part
+end
+
+local function armTiles(char: Model, model: Model): { Tile }
+	local arm = char:FindFirstChild("Right Arm")
+	local list: { Tile } = {}
+	if not arm or not arm:IsA("BasePart") then
+		return list
+	end
+	for _, row in ARM do
+		local normal = Vector3.new(row[1], 0, row[2])
+		local side = Vector3.new(normal.Z, 0, -normal.X)
+		local at = CFrame.fromMatrix(
+			normal * (0.5 * (if row[1] ~= 0 then arm.Size.X else arm.Size.Z)) + side * row[3] + Vector3.yAxis * row[4],
+			Vector3.yAxis,
+			normal
+		)
+		local stone = tile("Scale", arm, at * CFrame.new(0, 0.03, 0), model)
+		local hot = tile("ScaleHot", arm, at * CFrame.new(0, -0.03, 0), model)
+		if stone and hot then
+			table.insert(list, { stone = stone, hot = hot, size = 0 })
+		end
+	end
+	return list
+end
+
+local function attachment(on: BasePart, at: Vector3): Attachment
+	local one = Instance.new("Attachment")
+	one.Position = at
+	one.Parent = on
+	return one
+end
+
+local function trail(from: Attachment, to: Attachment, clear: { number }, on: BasePart): Trail
+	local one = Instance.new("Trail")
+	one.Attachment0, one.Attachment1 = from, to
+	one.Texture = TRAIL
+	one.TextureMode = Enum.TextureMode.Stretch
+	one.Lifetime = 0.26
+	one.MinLength = 0.05
+	one.FaceCamera = false
+	one.LightEmission, one.LightInfluence, one.Brightness = 0.55, 0, 2.2
+	one.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.45, 0.72),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	one.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, clear[1]),
+		NumberSequenceKeypoint.new(0.6, clear[2]),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	one.Color = ColorSequence.new(Color3.new(1, 0.8, 0.45), Color3.new(0.75, 0.1, 0.03))
+	one.Enabled = false
+	one.Parent = on
+	return one
+end
+
+local function veil(root: BasePart, id: number, width: number, bulge: number, speed: number): Beam
+	local from, to = attachment(root, Vector3.new(-1.45, 1.2, 0)), attachment(root, Vector3.new(-1.05, 5.15, 0))
+	-- a beam leaves along the X axis of its ends: out over the edge and back
+	from.CFrame = CFrame.fromMatrix(from.Position, Vector3.new(-0.7, 0.7, 0).Unit, Vector3.new(0.7, 0.7, 0).Unit)
+	to.CFrame = CFrame.fromMatrix(to.Position, Vector3.new(0.5, 0.86, 0).Unit, Vector3.new(-0.86, 0.5, 0).Unit)
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = from, to
+	beam.CurveSize0, beam.CurveSize1 = bulge, bulge
+	beam.Texture = `rbxassetid://{id}`
+	beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Enum.TextureMode.Stretch, 1, speed
+	beam.Width0, beam.Width1 = width, width * 0.4
+	beam.Segments = 14
+	beam.FaceCamera = true
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.8, 0, 1.6
+	beam.Color = ColorSequence.new(GLOW, Color3.new(0.8, 0.12, 0.03))
+	beam.Transparency = NumberSequence.new(1)
+	beam.Parent = root
+	return beam
+end
+
+function Body.wear(char: Model, root: BasePart, scale: number, model: Model): SoulKit.Worn?
+	local state: State = { model = model, power = 0, kick = 0, flush = 0, trails = {}, token = 0 }
+	states[root] = state
+
+	local plates: { Plate } = {}
+	local skins: { [string]: SurfaceAppearance } = {}
+	for _, piece in model:GetChildren() do
+		local weld, skin = piece:FindFirstChildOfClass("Weld"), piece:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skins[piece.Name] = skin
+		end
+		if weld and string.sub(piece.Name, 1, 5) == "Plate" then
+			local out = (weld.C0.Position - HEART) * Vector3.new(1, 1, 0.4)
+			table.insert(plates, { weld = weld, rest = weld.C0, out = out.Unit })
+		end
+	end
+
+	local heart = attachment(root, HEART)
+	local list: { Rated } = {}
+	local function emit(on: Attachment, spec: Kit.Spec, rate: number, cold: number)
+		local emitter = Kit.emitter(spec, GLOW, 1)
+		emitter.Rate, emitter.Enabled = 0, true
+		emitter.Parent = on
+		table.insert(list, { emitter = emitter, rate = rate * scale, cold = cold })
+	end
+	emit(heart, EMBER, 9, 0.4)
+	for i, at in EDGE do
+		local one = attachment(root, at)
+		emit(one, EMBER, 10, 0.12)
+		if i < 3 then
+			emit(one, DRIP, 7, 0)
+		end
+	end
+	local veils = {
+		veil(root, 133860736415104, 1.1, 1.5, 0.7),
+		veil(root, 108170985018134, 1.7, 1.9, 0.45),
+	}
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = GLOW, 9, 0, false
+	light.Parent = heart
+	local outer, inner = attachment(root, TIP), attachment(root, BEARD)
+	state.trails = {
+		trail(outer, inner, { 0.05, 0.25 }, root),
+		-- the same edge seen from the side, for flat swings
+		trail(
+			attachment(root, TIP + Vector3.new(0, 0.05, 0.42)),
+			attachment(root, TIP + Vector3.new(0, 0.05, -0.42)),
+			{ 0.15, 0.4 },
+			root
+		),
+	}
+
+	local tiles: { Tile } = {}
+	local level, heat, t = 0, 0, 0
+	return {
+		step = function(dt, goal, power)
+			t += dt
+			level = if goal > level then math.min(level + dt / 0.35, goal) else math.max(level - dt / 0.5, goal)
+			if power > state.power + 0.05 then
+				state.kick, state.flush = 1, 1
+			end
+			state.power = power
+			heat += math.clamp(power - heat, -dt * 1.4, dt * 4)
+			state.kick = math.max(state.kick - dt * 3.2, 0)
+			state.flush = math.max(state.flush - dt * 1.8, 0)
+			local full = math.clamp((heat - 0.85) / 0.15, 0, 1)
+			local phase = (t * BEAT) % 1
+			local beat = full * (math.exp(-((phase - 0.1) / 0.06) ^ 2) + 0.6 * math.exp(-((phase - 0.34) / 0.07) ^ 2))
+			local eyes = if ViewAngle.first() then 0.35 else 1
+
+			local rush = state.flush * 0.35 + beat * 0.3
+			for i = 1, 3 do
+				local vein = skins["Vein" .. i]
+				if vein then
+					local hot = math.clamp(heat * 3.2 - (i - 1) * 0.9, 0, 1) * 0.85 + rush
+					vein.EmissiveStrength = level * (0.15 + 3 * hot)
+					vein.EmissiveTint = Lava.color(0.35 + 0.6 * hot)
+				end
+			end
+			if skins.Heart then
+				skins.Heart.EmissiveStrength = 0.6 + level * (1.2 + 1.6 * heat + 2.2 * rush)
+			end
+			for _, plate in plates do
+				if skins[plate.weld.Name] then
+					skins[plate.weld.Name].EmissiveStrength = level * (0.2 + 1.4 * heat + rush)
+				end
+				local kick = math.sin(state.kick * math.pi) * state.kick
+				plate.weld.C0 = plate.rest + plate.out * level * (0.02 + 0.09 * heat + 0.13 * kick + 0.05 * beat)
+			end
+
+			for _, one in list do
+				one.emitter.Rate = one.rate * level * eyes * (one.cold + (1 - one.cold) * heat) * (1 + 2 * state.flush)
+			end
+			for i, beam in veils do
+				local clear = 1 - level * eyes * (0.15 + 0.5 * heat + 0.3 * rush) / i
+				beam.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.3, math.clamp(clear, 0, 1)),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+			end
+			light.Brightness = level * (0.5 + 1.1 * heat + 1.2 * rush)
+
+			-- the arm: two scales at first, all seven when it is full
+			if #tiles == 0 and level > 0.5 then
+				tiles = armTiles(char, model)
+			end
+			for i, one in tiles do
+				local want = if i <= 2 + 5 * power + 0.01 then level * 0.42 else 0
+				one.size += (want - one.size) * math.min(dt * 9, 1)
+				local size = Vector3.new(0.97, 0.48, 0.81) * math.max(one.size, 0.01)
+				one.stone.Size, one.hot.Size = size, size * Vector3.new(1.16, 0.8, 1.16)
+				one.stone.Transparency = if one.size < 0.03 then 1 else 0
+				one.hot.Transparency = one.stone.Transparency
+				local hidden = (one.stone:FindFirstChildOfClass("Weld") :: Weld).Part0 :: BasePart
+				one.stone.LocalTransparencyModifier = hidden.LocalTransparencyModifier
+				one.hot.LocalTransparencyModifier = hidden.LocalTransparencyModifier
+				Lava.heat(one.stone, 0.05)
+				Lava.heat(one.hot, 0.35 + 0.4 * heat + 0.4 * rush)
+			end
+		end,
+		drop = function()
+			states[root] = nil
+		end,
+	}
+end
+
+-- The first draw: the ground cracks, the axe is torn out of it in glowing lumps that fly together in the raised hands,
+-- and the lava cools to stone.
+local SEATS = { Haft = 0.42, Heart = 0.56, Back = 0.62, Vein1 = 0.68, Vein2 = 0.7, Vein3 = 0.72 } -- when they arrive
+
+function Body.forge(char: Model, root: BasePart)
+	local state = states[root]
+	local pivot = char:GetPivot()
+	local floor = Kit.floor(pivot * Vector3.new(0, 0, -2.4))
+	if not state or not floor then
+		return
+	end
+	local frame = Lava.frame(floor, 0.6)
+	Lava.crack(frame, 0.3, 0.22, 2.6, 0.95, 0.3)
+	Lava.gush(frame, 0.12, 0.28, 0.26, 0.75)
+	Lava.throw({
+		at = floor.position,
+		way = Vector3.new(0, 26, 0),
+		loose = 9,
+		amount = 9,
+		size = 0.7,
+		heat = 0.7,
+		wait = 0.14,
+		life = 1.5,
+		floor = floor.position.Y,
+	})
+	local late = 0
+	for _, piece in state.model:GetChildren() do
+		if not piece:IsA("MeshPart") or string.sub(piece.Name, 1, 5) == "Scale" then
+			continue
+		end
+		local glow = piece:Clone()
+		glow:ClearAllChildren()
+		glow.Anchored, glow.CastShadow, glow.LocalTransparencyModifier, glow.Transparency = true, false, 0, 0
+		glow.Material = Enum.Material.Neon
+		local size = piece.Size * 1.03
+		local seat = (SEATS :: { [string]: number })[piece.Name]
+		if not seat then -- the plates close over the heart one after another
+			late += 1
+			seat = 0.76 + late * 0.05
+		end
+		local fly = 0.36
+		local spin = Lava.turned()
+		local from = floor.position + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+		local landed = false
+		Lava.run(glow, seat - fly, 1.55 - (seat - fly), function(part, age)
+			local k = math.clamp(age / fly, 0, 1)
+			local on = piece.CFrame
+			if k < 1 then
+				local ease = k * k * (3 - 2 * k)
+				local pos = from:Lerp(on.Position, ease) + Vector3.yAxis * 2.2 * math.sin(k * math.pi)
+				part.CFrame = CFrame.new(pos) * (on.Rotation * spin):Lerp(on.Rotation, ease)
+				part.Size = size * (0.35 + 0.65 * k)
+			else
+				part.CFrame, part.Size = on, size
+				if not landed then
+					landed = true
+					state.kick = 0.6
+					Kit.shoot(EMBER, on, GLOW, 7, 5, 13)
+				end
+			end
+			local now = age + seat - fly
+			local cool = math.clamp((now - 1.12) / 0.4, 0, 1)
+			part.Color = Lava.color(1 - 0.65 * cool)
+			part.Transparency = cool ^ 1.6
+		end)
+	end
+	task.delay(1.1, function() -- closed: one hard flash and a last crown of sparks
+		if root.Parent then
+			local at = root.CFrame * CFrame.new(HEART)
+			state.flush, state.kick = 1.6, 1
+			Kit.flash(at.Position, GLOW, 18)
+			Lava.throw({
+				at = at.Position,
+				way = Vector3.new(0, 7, 0),
+				loose = 15,
+				amount = 12,
+				size = 0.5,
+				heat = 0.95,
+				life = 0.7,
+				names = Lava.FLAKES,
+			})
+		end
+	end)
+end
+
+Body.EMBER = EMBER
+Body.GLOW = GLOW
+Body.HEART = HEART
+
+return Body
