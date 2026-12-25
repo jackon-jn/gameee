@@ -116,6 +116,12 @@ local toastCount = 0
 
 -- `big` makes a taller, gold-edged toast for rare events.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
+	if Players.LocalPlayer:GetAttribute("Cinematic") then -- shown when the camera shot is over, not lost under it
+		Players.LocalPlayer:GetAttributeChangedSignal("Cinematic"):Once(function()
+			Banners.toast(title, body, color, big)
+		end)
+		return
+	end
 	local _, list = ensureGui()
 	local phone = onPhone()
 	if phone and #active > 0 then
