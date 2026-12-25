@@ -18,7 +18,7 @@ local STONES = 16
 
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
-	Gravity.star(heart, GOLD, 4 * size)
+	Gravity.star(heart, GOLD, 2.8 * size)
 	Gravity.rays(heart, 16, 17 * size, 2.6, 0.5)
 	Kit.shape("ball", {
 		cframe = up,
@@ -82,7 +82,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		Kit.crater(floor, 5 * size, 8, 3, false)
 		Kit.mark(floor, Kit.T.crack, 13 * size, 3, VIOLET, 0.2)
 	end
-	Gravity.star(from, GOLD, 1.3)
+	Gravity.star(from, GOLD, 0.8)
 	Cinema.lens(char, 7, BURST, 9)
 
 	Gravity.run(BURST, function(dt, _, t)
@@ -110,8 +110,8 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 			CFrame.new(at + Vector3.new(0, 0.5 + 0.6 * gone, 0)),
 			9.5 * size * grown * math.max(pull, 0.02),
 			angle * 0.35,
-			0.85 * grown * (1 - gone ^ 3),
-			2.1 * size * math.max(pull, 0.1),
+			0.6 * grown * (1 - gone ^ 3),
+			1.3 * size * math.max(pull, 0.1),
 			0.45
 		)
 		fall.part.CFrame = CFrame.new(there)

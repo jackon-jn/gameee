@@ -19,7 +19,7 @@ Gravity.MAGENTA = Color3.fromRGB(240, 52, 190)
 Gravity.DEEP = Color3.fromRGB(58, 14, 120)
 local GOLD, PALE, VIOLET, MAGENTA, DEEP = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA, Gravity.DEEP
 
-local AXIS = Vector3.new(0.242, 0.395, 0.886).Unit -- the ring of fire in the head turns about it
+local AXIS = Vector3.new(-0.242, 0.395, -0.886).Unit -- the ring of fire in the head turns about it
 local STRIP = Kit.T.flameStrip
 local G4 = Enum.ParticleFlipbookLayout.Grid4x4
 local ALONG = Enum.ParticleOrientation.VelocityParallel
@@ -278,7 +278,7 @@ function Gravity.hole(): Hole
 					* plane
 					* Gravity.turned(if p.disc > 1 then angle * 0.6 + 1 else angle)
 					* p.home
-				p.part.Transparency = 1 - level * (if p.disc > 1 then 0.6 else 1)
+				p.part.Transparency = 1 - level * (if p.disc > 1 then 0.5 else 1)
 			end
 			rim.place(Gravity.toEye(at), 0.47 * size, angle * 0.8, level, 0.09 * size)
 		end,
@@ -359,8 +359,11 @@ function Gravity.rays(at: Vector3, count: number, length: number, width: number,
 		local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
 		from.Parent, to.Parent = hub, hub
 		beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = from, to, true, 1
-		beam.Color = ColorSequence.new(PALE, if i % 3 == 0 then GOLD elseif i % 3 == 1 then VIOLET else MAGENTA)
-		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.9, 0, 2.5
+		beam.Color = ColorSequence.new(
+			if i % 2 == 0 then GOLD else MAGENTA,
+			if i % 3 == 0 then GOLD elseif i % 3 == 1 then VIOLET else MAGENTA
+		)
+		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.8, 0, 1.6
 		beam.Texture, beam.TextureMode, beam.TextureSpeed = Kit.T.ray, Enum.TextureMode.Stretch, 0
 		beam.Transparency = NumberSequence.new(0.05, 0.35)
 		beam.Width1 = 0
