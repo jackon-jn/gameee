@@ -170,7 +170,8 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	sheet.part.CFrame = Stage.stretch(sheet, at, by * Vector3.new(1, 0.98, 1))
 	chords.part.Transparency = 1 - up * (if first then 0.6 elseif mine then 0.85 else 1)
 	shade.part.Transparency = 1 - 0.55 * up
-	sheet.part.Transparency = 1 - up * ((if mine then 0.1 else 0.2) + (if first then 0.08 else 0.35) * rig.flare)
+	-- so near the eye the sheet would show its straight upper edge: there the strings do it alone
+	sheet.part.Transparency = if first then 1 else 1 - up * ((if mine then 0.1 else 0.2) + 0.35 * rig.flare)
 	chords.part.Color = Stage.PALE:Lerp(Color3.new(1, 1, 1), rig.flare)
 end
 
