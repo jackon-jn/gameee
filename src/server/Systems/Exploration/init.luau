@@ -15,7 +15,7 @@ local Admins = require(script.Parent.Parent.Admins)
 local PlayerData = require(script.Parent.PlayerData)
 local Story = require(script.Story)
 
-local BOARD_FACE = Enum.NormalId.Front
+local BOARD_FACE = Enum.NormalId.Back -- the tablet stands with its frame and rune on +Z
 local GROUND_TICK = 1 -- seconds between samples of each player's last grounded spot
 local STAIN_FOLDER = "InkStains"
 local TEXT = Color3.fromRGB(232, 222, 196)
