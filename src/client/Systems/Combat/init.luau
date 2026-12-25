@@ -422,7 +422,8 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number,
 			1,
 			math.max(1, math.round((if heavy then 20 else 8) * scale))
 		)
-		Kit.burst(STAR, CFrame.new(at), IVORY, if heavy then 1.3 else 0.8, 1)
+		local inEyes = target == player.Character and ViewAngle.first() -- struck in first person: it would fill the view
+		Kit.burst(STAR, CFrame.new(at), IVORY, (if heavy then 1.3 else 0.8) * (if inEyes then 0.3 else 1), 1)
 	end
 	if not id then
 		Kit.play(if heavy then "heavy_hit" else "punch", at)
