@@ -1,0 +1,164 @@
+--!strict
+-- The golden sandstone plateau east of Ashford (#238): one table of its terraces, dry river bed, oasis and landmarks,
+-- and the height they make. Pure: WorldHeight writes the terrain from it, the Plateau builder places parts by it.
+local P = {}
+
+local V2 = Vector2.new
+
+P.FLOOR = 72 -- the low desert at the west foot; each scarp adds STEP
+P.STEP = 32
+P.ROAD_FROM = V2(1800, 600) -- Ashford square
+
+-- A scarp is a north-south line x(z) that the ground rises STEP across, going east: a cliff (CLIFF studs either side)
+-- except at its one pass, where the same rise is spread over PASS studs either side.
+P.CLIFF, P.PASS, P.PASS_WIDTH = 6, 90, 120
+P.SCARPS = {
+	{ passZ = -350, line = { V2(2380, -1300), V2(2310, -700), V2(2390, -200), V2(2300, 300), V2(2370, 1100) } },
+	{ passZ = 420, line = { V2(2640, -1300), V2(2700, -600), V2(2600, -100), V2(2680, 500), V2(2610, 1100) } },
+}
+
+-- The dry river bed, the easy way up: x, z and the height of its floor.
+P.WADI_HALF = 16
+P.WADI = {
+	Vector3.new(2100, 68, 430),
+	Vector3.new(2250, 76, 390),
+	Vector3.new(2420, 86, 280),
+	Vector3.new(2540, 92, 180),
+	Vector3.new(2680, 100, 190),
+	Vector3.new(2760, 104, 90),
+	Vector3.new(2830, 104, 20),
+}
+
+-- The oasis: a basin sunk one step into the top terrace, with a pool.
+P.OASIS = V2(2900, 0)
+P.BASIN_R, P.BASIN_Y = 150, 104
+P.POOL_R, P.POOL_DEPTH = 52, 7
+P.POOL_Y = P.BASIN_Y - 1
+
+-- A flat-topped rock north of the oasis that carries the needle, seen from Ashford.
+P.MESA = V2(2720, -320)
+P.MESA_R, P.MESA_Y = 80, 196
+
+-- Flat-topped rocks standing on the plateau: the needle's mesa first, then buttes of unlike size, never in a row.
+-- shortcut: each is a noisy circle in the terrain; production adds boulder and arch meshes over them.
+P.ROCKS = {
+	{ at = P.MESA, r = P.MESA_R, y = P.MESA_Y },
+	{ at = V2(3170, -900), r = 130, y = 182 },
+	{ at = V2(2980, -760), r = 38, y = 204 },
+	{ at = V2(2470, -940), r = 62, y = 150 },
+	{ at = V2(2190, -250), r = 46, y = 122 },
+	{ at = V2(2480, 20), r = 28, y = 144 },
+	{ at = V2(3140, -260), r = 54, y = 170 },
+	{ at = V2(3060, 390), r = 95, y = 166 },
+	{ at = V2(3230, 560), r = 34, y = 188 },
+	{ at = V2(2430, 560), r = 70, y = 138 },
+	{ at = V2(2560, 760), r = 26, y = 158 },
+	{ at = V2(3300, 900), r = 110, y = 172 },
+}
+
+-- Landmarks in walking order, each with its use. No two neighbours are more than 60 s of walking apart.
+export type Landmark = { id: string, at: Vector2, use: string }
+P.LANDMARKS = {
+	{ id = "GateStones", at = V2(2120, 405), use = "waymarker at the mouth of the river bed, shade, a readable" },
+	{ id = "LeaningArch", at = V2(2420, 280), use = "rock arch over the river bed, a chest in its shade" },
+	{ id = "Oasis", at = P.OASIS, use = "pool, palms, cloth shades, the seal stone, herbs" },
+	{ id = "Needle", at = P.MESA, use = "the mark you steer by, seen from Ashford; ore at its foot" },
+	{ id = "SaltPan", at = V2(2500, -640), use = "herbs on a white pan, by the north pass" },
+	{ id = "CopperShelf", at = V2(3080, -560), use = "ore" },
+	{ id = "EastLookout", at = V2(3280, 160), use = "the sea and nothing beyond it, a chest" },
+	{ id = "BrokenCistern", at = V2(2870, 620), use = "a small puzzle by the south pass" },
+} :: { Landmark }
+
+local function smooth(a: number, b: number, x: number): number
+	local t = math.clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- How much of the plateau is at (x, z): 1 inside, 0 where the old ground stays. The north and south edges follow the
+-- borders of the eastern Frontier region (nearest seed), the west starts just before it, the east falls to the shore.
+function P.weight(x: number, z: number): number
+	if x <= 1950 or x >= 3500 then
+		return 0
+	end
+	local north = (3060000 - 3000 * x) / 5400
+	local south = 0.5 * x - 475
+	-- the edges wander, so the plateau is not the region's polygon seen from above
+	x += 70 * math.noise(z / 210, x / 900, 2.3)
+	z += 90 * math.noise(x / 190, z / 900, 8.9)
+	return smooth(1950, 2100, x)
+		* (1 - smooth(3300, 3500, x))
+		* smooth(north - 60, north + 200, z)
+		* (1 - smooth(south - 200, south + 60, z))
+end
+
+local function scarpX(line: { Vector2 }, z: number): number
+	for i = 2, #line do
+		local a, b = line[i - 1], line[i]
+		if z <= b.Y then
+			return lerp(a.X, b.X, math.clamp((z - a.Y) / (b.Y - a.Y), 0, 1))
+		end
+	end
+	return line[#line].X
+end
+
+-- Distance to the river bed and the height of its floor there.
+local function wadi(x: number, z: number): (number, number)
+	local best, floorY = math.huge, P.FLOOR
+	for i = 2, #P.WADI do
+		local a, b = P.WADI[i - 1], P.WADI[i]
+		local dx, dz = b.X - a.X, b.Z - a.Z
+		local u = math.clamp(((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1)
+		local d = math.sqrt((x - a.X - dx * u) ^ 2 + (z - a.Z - dz * u) ^ 2)
+		if d < best then
+			best, floorY = d, lerp(a.Y, b.Y, u)
+		end
+	end
+	return best, floorY
+end
+
+-- The ground at (x, z) given the old ground `base`: the new height, the pool's water level (nil when dry) and whether
+-- the plateau's own materials apply.
+function P.apply(x: number, z: number, base: number): (number, number?, boolean)
+	local w = P.weight(x, z)
+	if w <= 0 then
+		return base, nil, false
+	end
+	local h = P.FLOOR + 3 * math.noise(x / 90, z / 90, 4.7) + 11 * math.noise(x / 310, z / 240, 6.1)
+	for i, scarp in P.SCARPS do
+		local half = lerp(P.PASS, P.CLIFF, smooth(P.PASS_WIDTH / 2, P.PASS_WIDTH, math.abs(z - scarp.passZ)))
+		local line = scarpX(scarp.line, z) + 60 * math.noise(z / 160, i * 3.7, 0.4)
+		h += P.STEP * math.clamp((x - line + half) / (2 * half), 0, 1)
+	end
+
+	for _, rock in P.ROCKS do
+		local far = math.sqrt((x - rock.at.X) ^ 2 + (z - rock.at.Y) ^ 2)
+		if far < rock.r * 1.5 + 12 then
+			local r = rock.r * (1 + 0.45 * math.noise((x - rock.at.X) / 45, (z - rock.at.Y) / 45, rock.r / 17))
+			h = lerp(h, math.max(h, rock.y), 1 - smooth(r - 2, r + 12, far))
+		end
+	end
+
+	local water: number? = nil
+	local d = math.sqrt((x - P.OASIS.X) ^ 2 + (z - P.OASIS.Y) ^ 2)
+	if d < P.BASIN_R + 40 then
+		h = lerp(h, P.BASIN_Y, 1 - smooth(P.BASIN_R, P.BASIN_R + 40, d))
+		if d < P.POOL_R then
+			h = P.BASIN_Y - P.POOL_DEPTH * (1 - (d / P.POOL_R) ^ 2)
+			water = P.POOL_Y
+		end
+	end
+
+	local far, floorY = wadi(x, z)
+	local bank = math.max(8, math.abs(h - floorY) * 0.6)
+	if far < P.WADI_HALF + bank and d > P.POOL_R then
+		h = lerp(floorY, h, smooth(P.WADI_HALF, P.WADI_HALF + bank, far))
+	end
+
+	return lerp(base, h, w), water, w > 0.5
+end
+
+return P

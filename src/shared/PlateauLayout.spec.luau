@@ -1,0 +1,58 @@
+--!strict
+-- Headless spec for the plateau table and height function (`lune run test`).
+local Plateau = require(script.Parent.PlateauLayout)
+
+local function height(x: number, z: number): number
+	return (Plateau.apply(x, z, Plateau.FLOOR))
+end
+
+-- The steepest rise over run along a straight line, sampled every 4 studs.
+local function steepest(ax: number, az: number, bx: number, bz: number): number
+	local n = math.ceil(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / 4)
+	local worst, previous = 0, height(ax, az)
+	for i = 1, n do
+		local h = height(ax + (bx - ax) * i / n, az + (bz - az) * i / n)
+		worst = math.max(worst, math.abs(h - previous) / (math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / n))
+		previous = h
+	end
+	return worst
+end
+
+return function()
+	for i = 2, #Plateau.WADI do
+		local a, b = Plateau.WADI[i - 1], Plateau.WADI[i]
+		assert(steepest(a.X, a.Z, b.X, b.Z) <= 0.35, `the river bed is walkable on leg {i - 1}`)
+	end
+	for i, scarp in Plateau.SCARPS do
+		local x = scarp.line[1].X
+		for j = 2, #scarp.line do -- the line's x at the pass
+			local a, b = scarp.line[j - 1], scarp.line[j]
+			if scarp.passZ > a.Y and scarp.passZ <= b.Y then
+				x = a.X + (b.X - a.X) * (scarp.passZ - a.Y) / (b.Y - a.Y)
+			end
+		end
+		assert(steepest(x - 120, scarp.passZ, x + 120, scarp.passZ) <= 0.35, `pass {i} is walkable`)
+	end
+	assert(steepest(2230, -500, 2460, -500) > 2, "away from its pass a scarp is a cliff")
+
+	local height0, water = Plateau.apply(Plateau.OASIS.X, Plateau.OASIS.Y, 300)
+	assert(water and water > height0, "the oasis holds water")
+
+	-- outside its box the old ground comes back untouched
+	for x = -4000, 4000, 250 do
+		for z = -4000, 4000, 250 do
+			if x <= 1950 or x >= 3500 or math.abs(z) > 1700 then
+				local h, pool, mine = Plateau.apply(x, z, 41.5)
+				assert(h == 41.5 and pool == nil and not mine, `untouched at {x}, {z}`)
+			end
+		end
+	end
+
+	for i = 2, #Plateau.LANDMARKS do
+		local a, b = Plateau.LANDMARKS[i - 1], Plateau.LANDMARKS[i]
+		assert((a.at - b.at).Magnitude <= 23 * 60, `{a.id} to {b.id} is at most a minute`)
+	end
+	for _, landmark in Plateau.LANDMARKS do
+		assert(Plateau.weight(landmark.at.X, landmark.at.Y) > 0.9, `{landmark.id} is on the plateau`)
+	end
+end

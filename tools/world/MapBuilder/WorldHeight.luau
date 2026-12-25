@@ -78,10 +78,12 @@ return function(Kit: any): any
 	local map = workspace:FindFirstChild("Map")
 	local valeFlat = map ~= nil and map:GetAttribute("ValeFlat") == true -- set by GoldenVale "flat"
 	local Frontier = Kit.shared("Frontier")
+	local Plateau = Kit.shared("PlateauLayout")
 	local H: any = { WATER = 1, LAVA = 2 }
 	-- surface kinds
 	H.S_PLAIN, H.S_ROAD, H.S_FOREST, H.S_BASALT, H.S_CRACKED, H.S_SAND, H.S_MUD, H.S_SNOW, H.S_RAVINE =
 		0, 1, 2, 3, 4, 5, 6, 7, 8
+	H.S_PLATEAU = 9
 	local HALF_FLAT = HL.HALF + 10
 
 	-- Kingdom realms for materials and terrain character: the nearest Frontier seed of the five land realms, borders
@@ -498,6 +500,15 @@ return function(Kit: any): any
 			end
 		end
 
+		local shaped, pool, onPlateau = Plateau.apply(x, z, h)
+		h = shaped
+		if onPlateau then
+			surf = H.S_PLATEAU
+		end
+		if pool then
+			liq, liqKind, surf = pool, H.WATER, H.S_SAND
+		end
+
 		if math.max(math.abs(x), math.abs(z)) > W.PLAY_HALF and h < W.SEA_Y + 4 then -- beach and sea floor
 			surf = H.S_SAND
 			if h < W.SEA_Y then
@@ -710,7 +721,10 @@ return function(Kit: any): any
 				return false
 			end
 		end
-		local h, liq = H.sample(x, z)
+		local h, liq, _, surf = H.sample(x, z)
+		if surf == H.S_PLATEAU then -- the plateau grows its own few plants (Plateau builder)
+			return false
+		end
 		if liq > h - 0.5 or h > 450 or H.circuitDistance(x, z) < 30 then
 			return false
 		end
