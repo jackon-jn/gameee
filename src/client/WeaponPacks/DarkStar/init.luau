@@ -150,11 +150,14 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 end
 
 function Pack.storm(held: Worn.Held, at: Vector3, caught: { Model })
-	local size = 1
+	local size, tall = 1, 0
 	for _, body in caught do
-		size = math.max(size, sizeOf(body))
+		size = math.min(math.max(size, sizeOf(body)), 2)
+		tall = math.max(tall, body:GetExtentsSize().Y)
 	end
-	storm(held.char, held.root.CFrame * Gravity.HEAD, at, math.min(size, 2), held.scale, caught)
+	-- the hole stays at most twice as large, but it hangs above the head of a giant
+	local lift = math.max(tall - 6 * size, 0)
+	storm(held.char, held.root.CFrame * Gravity.HEAD, at, size, lift, held.scale, caught)
 end
 
 function Pack.raise(held: Worn.Held)

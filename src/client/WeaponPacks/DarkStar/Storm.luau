@@ -65,14 +65,15 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	Sounds.play("star_glitter", heart, 0.6)
 end
 
--- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are.
-return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number, caught: { Model })
+-- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are,
+-- `lift` how much higher the hole hangs so that it clears a giant.
+return function(char: Model, from: Vector3, at: Vector3, size: number, lift: number, scale: number, caught: { Model })
 	-- a wearer who looks out of their own head stands under the rings: there the hole hangs behind the target, in view
 	local near = ViewAngle.first()
 	local camera = workspace.CurrentCamera
 	local beyond = if near and camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
 	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 13 * size else Vector3.zero
-	local high = at + beyond + Vector3.new(0, (if near then 8 else 10) * size, 0)
+	local high = at + beyond + Vector3.new(0, if near then 8 * size else 10 * size + lift, 0)
 	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
