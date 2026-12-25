@@ -34,7 +34,8 @@ local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enu
 	noctis = { flat = M.Mud, patch = M.Slate, slope = M.Slate, cliff = M.Slate },
 	draconic = { flat = M.Basalt, patch = M.Asphalt, slope = M.Basalt, cliff = M.Basalt },
 }
-local PLATEAU = { flat = M.Sandstone, patch = M.Sand, slope = M.Sandstone, cliff = M.Limestone }
+-- Sand reads as floor, Sandstone and Limestone as wall: the Plateau builder repaints both gold by that split.
+local PLATEAU = { flat = M.Sand, patch = M.Sand, slope = M.Sandstone, cliff = M.Limestone }
 local GRASSY = { [REALM.meadows] = true, [REALM.sylvana] = true }
 local GRASS_SLOPE = 1 -- rise over run (45 degrees): grassy realms grow Grass on slopes up to this
 local LEAFY_PATCH = { [REALM.meadows] = -0.35, [REALM.sylvana] = -0.25 } -- patch noise below this stays LeafyGrass
