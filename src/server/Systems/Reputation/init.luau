@@ -35,13 +35,13 @@ local function stopForgetting(player: Player)
 end
 
 -- The one place a standing or a debt changes, so the server's book hears of both here. Nothing on the first publish.
-local function publish(player: Player, rep: Saved)
+local function publish(player: Player, rep: Saved, quiet: boolean?)
 	local score, bounty, owed =
 		player:GetAttribute("Reputation"), player:GetAttribute("Bounty"), player:GetAttribute("Debt")
 	player:SetAttribute("Reputation", rep.score)
 	player:SetAttribute("Bounty", rep.bounty)
 	player:SetAttribute("Debt", Config.debt(rep.debt))
-	if type(score) ~= "number" or type(bounty) ~= "number" or type(owed) ~= "number" then
+	if quiet or type(score) ~= "number" or type(bounty) ~= "number" or type(owed) ~= "number" then
 		return
 	end
 	local standing = Config.standing(rep.score, rep.bounty)
@@ -76,7 +76,7 @@ function Reputation.setScore(player: Player, score: number): boolean
 		return false
 	end
 	rep.score = Config.clean(score, Config.MIN, Config.MAX)
-	publish(player, rep)
+	publish(player, rep, true) -- an admin command leaves no story behind
 	return true
 end
 
