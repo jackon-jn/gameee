@@ -158,8 +158,8 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	local tall, wide = 5.6 * up, 2.9
 	if first then
 		local eye = workspace.CurrentCamera.CFrame
-		base = eye.Position + eye.LookVector * (4.6 - rig.bend * 0.7) - eye.UpVector * 3.4
-		look, tall, wide = eye.LookVector, 2.6 * up, 2.7
+		base = eye.Position + eye.LookVector * (3.2 - rig.bend * 0.4) - eye.UpVector * 2.3
+		look, tall, wide = eye.LookVector, 2.9 * up, 3.6
 	end
 	-- struck, the strings swing: wide and flat, wide and flat
 	local shiver = math.sin(os.clock() * 70) * rig.bend
@@ -168,9 +168,9 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	chords.part.CFrame = Stage.stretch(chords, at * CFrame.new(0.1 * shiver, 0, 0), by)
 	shade.part.CFrame = Stage.stretch(shade, at * CFrame.new(0.1 - 0.12 * shiver, 0, 0.16), by)
 	sheet.part.CFrame = Stage.stretch(sheet, at, by * Vector3.new(1, 0.98, 1))
-	chords.part.Transparency = 1 - up * (if mine then 0.85 else 1)
+	chords.part.Transparency = 1 - up * (if first then 0.6 elseif mine then 0.85 else 1)
 	shade.part.Transparency = 1 - 0.55 * up
-	sheet.part.Transparency = 1 - up * ((if mine then 0.2 else 0.34) + 0.35 * rig.flare)
+	sheet.part.Transparency = 1 - up * ((if mine then 0.1 else 0.2) + (if first then 0.08 else 0.35) * rig.flare)
 	chords.part.Color = Stage.PALE:Lerp(Color3.new(1, 1, 1), rig.flare)
 end
 
@@ -383,6 +383,7 @@ function Worn.struck(char: Model, kind: string)
 	local at = torso.Position + look * 2.7 + Vector3.yAxis * 0.3
 	local near = rig.char == Players.LocalPlayer.Character and ViewAngle.first()
 	local size = if near then 0.5 else 1
+	local bits = if near then 0.3 else 1 -- close to the eye they would be slabs
 	if near then
 		local eye = workspace.CurrentCamera.CFrame
 		at = eye.Position + eye.LookVector * 5 - eye.UpVector * 1.2
@@ -392,12 +393,12 @@ function Worn.struck(char: Model, kind: string)
 		rig.guard = 0
 		for _, across in { -2, -1, 0, 1, 2 } do -- every string snaps by itself
 			local from = at + right * across * 0.9
-			Rings.dashes(from + Vector3.yAxis, Vector3.yAxis - look * 0.4, 5, size)
-			Rings.dashes(from - Vector3.yAxis, -Vector3.yAxis - look * 0.4, 4, size)
+			Rings.dashes(from + Vector3.yAxis, Vector3.yAxis - look * 0.4, 5, bits)
+			Rings.dashes(from - Vector3.yAxis, -Vector3.yAxis - look * 0.4, 4, bits)
 		end
-		Rings.open(Kit.facing(at, -look), 1, 0.6 * size, 4.2 * size, 0.35, -1.5, Stage.IVORY)
+		Rings.open(Kit.facing(at, -look), 4, 0.6 * size, 4.2 * size, 0.35, -1.5)
 		local floor = Kit.floor(torso.Position)
-		if floor then
+		if floor and not near then
 			Kit.fling(floor, 5, 24, 0.5)
 		end
 	elseif kind == "parry" then
@@ -405,12 +406,12 @@ function Worn.struck(char: Model, kind: string)
 		Rings.figure(at + look * 0.5, 2, 3.4 * size, 0.3)
 		Rings.open(Kit.facing(at, look), 4, 0.8 * size, 4.6 * size, 0.42, 7)
 		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 4, Stage.PALE)
-		Rings.dashes(at, look, 18, 1.2 * size)
+		Rings.dashes(at, look, 18, 1.2 * bits)
 		Kit.flash(at, Stage.GLOW, 16)
 	else
 		rig.bend, rig.flare = 1, 0.6
 		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 1.2)
-		Rings.dashes(at, look, 12, size)
+		Rings.dashes(at, look, 12, bits)
 		Kit.flash(at, Stage.GLOW, 9)
 	end
 end

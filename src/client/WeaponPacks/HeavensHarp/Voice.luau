@@ -32,7 +32,7 @@ Kit.SOUNDS.heavensharp_ring = { { 9117324437, 0.69, 1.055, 1.07, 2, 0.34 } }
 Kit.SOUNDS.heavensharp_sweep = { { 1840525342, 1.01, 0.98, 0.98, 2.2, 0.28 } }
 Kit.SOUNDS.heavensharp_roll = { { 9120704346, 0.5, 0.9, 0.95, 2, 0.16 } }
 Kit.SOUNDS.heavensharp_boom = { { 9119382258, 0.38, 0.92, 0.96, 4, 0.12 } }
-Kit.SOUNDS.heavensharp_snap = { { 76971233996141, 0.57, 0.95, 1.05, 1, 0.03 } }
+Kit.SOUNDS.heavensharp_snap = { { 76971233996141, 0.45, 0.95, 1.05, 1, 0.03 } }
 
 -- The scale: D, A, D, E, A, D (an open fifth, so that every pair of notes is a chord)
 local NOTE = { 0.5, 0.75, 1, 1.125, 0.75, 0.5 }
@@ -124,8 +124,8 @@ function Voice.struck(at: Vector3, kind: string)
 		pluck(0, at, 1.5, 0.8)
 		after(0, at, "heavensharp_hit", 1, 1.1)
 	elseif kind == "guardBreak" then
-		after(0, at, "heavensharp_snap", 1.3, 0.8)
-		after(0.05, at, "heavensharp_snap", 1, 1.1)
+		after(0, at, "heavensharp_snap", 1, 0.8)
+		after(0.07, at, "heavensharp_snap", 0.7, 1.1)
 		after(0, at, "heavensharp_string", 1, 0.6)
 	else
 		after(0, at, "heavensharp_string", 0.7, 0.8, 0.35)
