@@ -295,12 +295,15 @@ local function getOff(player: Player)
 end
 
 local function call(player: Player)
+	local now = os.clock()
+	if now < (nextCall[player] or 0) then
+		return
+	end
 	local at, params = rootOf(player), solidParams()
 	local sea = at ~= nil and swimsAt(at.Position, params) ~= nil
 	local root = ready(player, sea)
 	local id, skin = mountOf(player, sea)
-	local now = os.clock()
-	if not root or not id or not skin or now < (nextCall[player] or 0) then
+	if not root or not id or not skin then
 		return
 	end
 	nextCall[player] = now + MountConfig.CALL_COOLDOWN

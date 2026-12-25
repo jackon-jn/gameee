@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SharkBones = require(ReplicatedStorage.Shared.SharkBones)
 local Skinned = require(script.Parent.Skinned)
 
-local MESH = "rbxassetid://0" -- PLACEHOLDER: the mesh once it is uploaded
+local MESH = "rbxassetid://123344492522675"
 local BEAT, BEAT_BY_SPEED = 2.2, 0.13 -- radians a second of the tail's beat when still, and more for each stud a second
 local SWAY, SWAY_FAST = 0.5, 1 -- how much of WAVE it swings by, still and at full speed
 -- The wave that runs down the body: radians to each side, and radians behind the head.

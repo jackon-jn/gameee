@@ -66,6 +66,7 @@ type Drawn = {
 	heavy: boolean, -- whether the last hoof had the bass under it
 	level: string?, -- where a sea mount was a frame ago: "air", "surface" or "under"
 	splashedAt: number, -- os.clock
+	seaY: number?, -- the height of the water it was last in
 	posed: Model?, -- the rider figure now seated, and in which motion
 	pose: string,
 }
@@ -190,9 +191,13 @@ local function swim(d: Drawn, shark: Shark.Body, line: Vector3, turn: number, sh
 	local low = line - Vector3.new(0, AIRBORNE, 0)
 	local over = depthAt(low, LOOK_UP)
 	local level = if not over then "air" elseif over > AIRBORNE + SUNK then "under" else "surface"
+	if over then
+		d.seaY = low.Y + over
+	end
 	if d.level and level ~= d.level and os.clock() - d.splashedAt > SPLASH_EVERY then
 		d.splashedAt = os.clock()
-		SwimFx.splash(low + Vector3.new(0, over or 0, 0), SPLASH, loud * AudioMix.CUES.Splash.volume)
+		local at = Vector3.new(low.X, d.seaY or low.Y, low.Z) -- on the water, also when it has just left it
+		SwimFx.splash(at, SPLASH, loud * AudioMix.CUES.Splash.volume)
 	end
 	d.level = level
 	d.leap += ((if level == "air" then 1 else 0) - d.leap) * (1 - math.exp(-AIR * dt))

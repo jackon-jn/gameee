@@ -77,7 +77,7 @@ MountConfig.MOUNTS = {
 		dive = 34,
 		seat = 2.8, -- over 1.5: sea monsters bite what is lower (SeaMonsterData.swims)
 		sounds = { call = "Splash", jump = "Splash" },
-		skins = { Ink = { coat = "rbxassetid://0" } },
+		skins = { Ink = { coat = "rbxassetid://134449412474258" } },
 		skin = "Ink",
 	},
 } :: { [string]: Mount }
