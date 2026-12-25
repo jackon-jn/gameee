@@ -89,8 +89,8 @@ local PLANES: { { Plane } } = {
 		{ way = 1, roll = 14, pitch = 24, radius = 5.7, side = 0, high = -1.2 }, -- and flat, wider
 	},
 	{ -- both daggers cross
-		{ way = -1, roll = 52, pitch = 34, radius = 4.9, side = 1.9, high = -0.9 },
-		{ way = 1, roll = -52, pitch = 34, radius = 4.9, side = -1.9, high = -0.9 },
+		{ way = -1, roll = 52, pitch = 34, radius = 6, side = 2.4, high = -0.6 },
+		{ way = 1, roll = -52, pitch = 34, radius = 6, side = -2.4, high = -0.6 },
 	},
 }
 

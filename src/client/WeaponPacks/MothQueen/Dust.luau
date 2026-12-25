@@ -33,8 +33,8 @@ local SCALE: Kit.Spec = { -- one scale of a wing: it turns, glitters and sinks
 	rot = { 0, 360 },
 	rotSpeed = { -260, 260 },
 	emission = 0.45,
-	brightness = 1.9,
-	shades = { 0.55, 0.1, -0.2 },
+	brightness = 1.45,
+	shades = { 0.35, 0, -0.25 },
 	alpha = { 0, 0, 0.1, 1 },
 }
 local FALL: Kit.Spec = { -- the same, let go by a wing or a blade
@@ -66,8 +66,8 @@ local COAT: Kit.Spec = { -- coming loose from a coated body
 	rot = { 0, 360 },
 	rotSpeed = { -90, 90 },
 	emission = 0.45,
-	brightness = 1.9,
-	shades = { 0.5, 0.1, 0 },
+	brightness = 1.5,
+	shades = { 0.35, 0.05, 0 },
 	alpha = { 0, 0, 0.1, 1 },
 	zOffset = 0.3,
 }
@@ -193,13 +193,13 @@ function Dust.flash(target: Model, strong: boolean)
 	local light = Instance.new("Highlight")
 	light.Name = "CutFlash"
 	light.FillColor = FLASH
-	light.FillTransparency = if strong then 0.1 else 0.3
+	light.FillTransparency = if strong then 0.35 else 0.5
 	light.OutlineTransparency = 1
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Adornee = Souls.bodyOf(target)
 	light.Parent = Kit.folder()
 	local life = if strong then 0.16 else 0.12
-	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		FillTransparency = 1,
 	}):Play()
 	DebrisService:AddItem(light, life + 0.05)

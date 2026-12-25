@@ -167,6 +167,9 @@ local pack = {
 			return
 		end
 		local rate = math.clamp(speed, 0.75, 2)
+		if step == 5 then -- the wings are open before the lunge flies
+			Worn.spread(held.char, 0.6 / speed, 1.1)
+		end
 		for i, path in pathsOf(clip) do
 			if step == 6 and i > 1 then
 				break -- the dive belongs to the storm
@@ -176,9 +179,6 @@ local pack = {
 					return
 				end
 				if step >= 5 or path.thrust then
-					if step == 5 then
-						Worn.spread(held.char, 0.5 / speed, 1.1)
-					end
 					Cut.stab(body, (held.char.PrimaryPart or body).CFrame.LookVector, if step == 5 then 9 else 5, rate)
 				else
 					local root, moths = held.char.PrimaryPart or body, if step >= 3 then 2 else 1
@@ -195,7 +195,9 @@ local pack = {
 		local root = held.char.PrimaryPart
 		local way = if root then root.CFrame.LookVector else Vector3.yAxis
 		local side = if root then root.CFrame.RightVector else Vector3.xAxis
-		Dust.flash(target, heavy or step == 6)
+		if step ~= 6 then -- the storm's beats would keep the body lit inside its cocoon
+			Dust.flash(target, heavy)
+		end
 		if step == 6 then -- the swarm bites: scales are torn off all over the body (the rest is the storm's)
 			local middle, size = Dust.box(target)
 			for _ = 1, 3 do
