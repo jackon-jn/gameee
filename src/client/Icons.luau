@@ -102,7 +102,6 @@ Icons.BAG = {
 	Speed = 35,
 	Mana = 13, -- the starlight phial
 	Pickaxe = 3,
-	Axe = 18,
 	-- #158's goods share the nearest cell until they have their own
 	Timber = 1,
 	Heartwood = 1,

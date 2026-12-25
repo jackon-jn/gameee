@@ -1,8 +1,10 @@
 --!strict
 -- The one name and health bar, moved to whichever node is being looked after, with the tool it needs when the one
--- owned is too weak (docs/MVP-SPEC.md "Gathering").
+-- owned is too weak (docs/MVP-SPEC.md "Gathering"). A phone's HUD covers the middle of the screen, so there the bar
+-- stands in the free right end of the top strip and says CRITICAL! too.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
@@ -11,10 +13,15 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 local Bar = {}
 
 local TREE_HEIGHT = 7 -- studs above a tree's foot
+local SIZE = UDim2.fromOffset(170, 42)
+local PHONE_SHORT_SIDE = 500 -- px, as in MemoryBook
+local WORD = 0.8 -- seconds CRITICAL! stays, as in Fx
 
-local gui: BillboardGui? = nil
+local content: Frame? = nil
+local board: BillboardGui, strip: ScreenGui
 local anchor: Attachment
 local title: TextLabel, fill: Frame, need: TextLabel
+local criticalUntil = 0
 
 local function row(parent: Instance, y: number, color: Color3): TextLabel
 	local label = Theme.label(parent, "", { size = Theme.TEXT_SMALL, title = true, color = color })
@@ -26,43 +33,63 @@ local function row(parent: Instance, y: number, color: Color3): TextLabel
 	return label
 end
 
-local function make(): BillboardGui
+local function onPhone(): boolean
+	local viewport = workspace.CurrentCamera.ViewportSize
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		and math.min(viewport.X, viewport.Y) <= PHONE_SHORT_SIDE
+end
+
+local function make(): Frame
 	anchor = Instance.new("Attachment")
 	anchor.Parent = workspace.Terrain
-	local board = Instance.new("BillboardGui")
+	board = Instance.new("BillboardGui")
 	board.Name = "NodeBar"
-	board.Size = UDim2.fromOffset(170, 42)
+	board.Size = SIZE
 	board.AlwaysOnTop = true
 	board.ResetOnSpawn = false
 	board.MaxDistance = MiningConfig.BAR_RANGE * 2 -- measured from the camera; the range check is from the player
 	board.Adornee = anchor
-	title = row(board, 0, Theme.TEXT)
-	need = row(board, 16, Theme.EMBER)
+	board.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	strip = Theme.screen("NodeStrip")
+	strip.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	local rows = Instance.new("Frame")
+	rows.AnchorPoint = Vector2.new(1, 0.5)
+	rows.Size = SIZE
+	rows.BackgroundTransparency = 1
+	title = row(rows, 0, Theme.TEXT)
+	need = row(rows, 16, Theme.EMBER)
 	local back = Instance.new("Frame")
 	back.Position = UDim2.new(0.2, 0, 0, 35)
 	back.Size = UDim2.new(0.6, 0, 0, 5)
 	back.BackgroundColor3 = Theme.INK
 	back.BorderSizePixel = 0
-	back.Parent = board
+	back.Parent = rows
 	fill = Instance.new("Frame")
 	fill.BackgroundColor3 = Theme.EMBER
 	fill.BorderSizePixel = 0
 	fill.Parent = back
-	board.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	return board
+	return rows
+end
+
+function Bar.critical()
+	criticalUntil = os.clock() + WORD
 end
 
 -- Shows `node`'s bar to a player standing at `from`, or nothing.
 function Bar.show(node: Model?, from: Vector3?)
 	local kind = node and MiningConfig.KINDS[node:GetAttribute("Kind") :: string]
 	if not node or not from or not kind then
-		if gui then
-			gui.Enabled = false
+		if content then
+			content.Visible = false
 		end
 		return
 	end
-	local board = gui or make()
-	gui = board
+	local rows = content or make()
+	content = rows
+	local phone = onPhone()
+	rows.Parent = if phone then strip else board
+	rows.Position = if phone then UDim2.new(1, -12, 0.5, 0) else UDim2.fromScale(1, 0.5)
+	rows.Visible = true
 	local body = node.PrimaryPart
 	if kind.tool == "Axe" then
 		local foot = node:GetPivot().Position
@@ -75,11 +102,13 @@ function Bar.show(node: Model?, from: Vector3?)
 	elseif body then
 		anchor.WorldPosition = body.Position + Vector3.new(0, body.Size.Y + 1, 0)
 	end
-	board.Enabled = true
 	title.Text = kind.name
 	local tier = GatheringConfig.tierOf(Players.LocalPlayer:GetAttribute(kind.tool .. "Tier"))
 	-- every tier above the first starts with a vowel
-	need.Text = if tier < kind.tier then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}` else ""
+	need.Text = if tier < kind.tier
+		then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}`
+		elseif phone and os.clock() < criticalUntil then "CRITICAL!"
+		else ""
 	local health = node:GetAttribute("Health")
 	local max = node:GetAttribute("MaxHealth")
 	local whole = if type(max) == "number" then max else kind.hp -- trees carry no MaxHealth

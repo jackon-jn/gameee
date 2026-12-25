@@ -81,4 +81,5 @@ return function()
 	assert(C.noSword(Vector3.new(0, 40, 0)), "no sword in the hub")
 	assert(C.noSword(Vector3.new(-172, 11, -800)), "nor in a cave")
 	assert(not C.noSword(Vector3.new(-172, 60, -800)), "but on the hill above it")
+	assert(not C.noSword(Vector3.new(-305, 17, -790)), "and past its mouth")
 end
