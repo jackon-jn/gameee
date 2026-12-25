@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Realms = require(ReplicatedStorage.Shared.Realms)
@@ -29,12 +30,24 @@ local FULL_SHARE = 0.3 -- full volume within this share of the range, then a str
 local TICK_SECONDS = 0.1 -- quick enough that stepping under a roof has no audible steps
 local BED_BLEND = 6
 local RAIN_BED = "rbxassetid://9112853286" -- ProSoundEffects "Rain Heavy 2 (SFX)", 48.8 s
+-- How deep in the gloom of a cave of this kind a point is, 0 to 1.
+local function shareIn(kind: string): (Vector3) -> number
+	return function(at)
+		local cave = CaveLayout.caveAt(at)
+		return if cave and cave.kind == kind then CaveLayout.gloomAt(at) else 0
+	end
+end
+
 -- Bed name -> its asset (measured in Studio like Sounds.IDS) and how much of it is heard at a point, 0 to 1.
 local REALM_BEDS: { [string]: { asset: string, shareAt: (Vector3) -> number } } = {
 	-- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
 	HalcyonLoop = { asset = "rbxassetid://9125603749", shareAt = Realms.halcyonShare },
 	-- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
 	EmberLoop = { asset = "rbxassetid://9112823199", shareAt = Realms.underworldShare },
+	-- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
+	CaveLoop = { asset = "rbxassetid://9112795463", shareAt = shareIn("cave") },
+	-- ProSoundEffects "Wood Creaks 4", 52.5 s, RMS 0.017
+	MineLoop = { asset = "rbxassetid://9120832471", shareAt = shareIn("mine") },
 }
 
 local Soundscape = {}
@@ -227,6 +240,7 @@ function Soundscape.start()
 		if night then
 			night.Volume = AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light)
 		end
+		local open = if position then 1 - CaveLayout.gloomAt(position) else 1 -- the land above is not heard in a cave
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = bedWeights[id] or 0
 			w += math.clamp((if id == realm then 1 else 0) - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
@@ -234,7 +248,7 @@ function Soundscape.start()
 			local bed = kingdom.bed
 			local player = if w > 0.001 then bedPlayer(id) else beds[id]
 			if player then
-				player.Volume = bed.volume * w * bedGain * (if bed.dayOnly then light else 1)
+				player.Volume = bed.volume * w * bedGain * open * (if bed.dayOnly then light else 1)
 			end
 		end
 		task.wait(TICK_SECONDS)

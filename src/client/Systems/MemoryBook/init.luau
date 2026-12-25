@@ -2,8 +2,8 @@
 -- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
 -- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
--- It is also the quest journal: four tabs (Quests, Story, Collections, Stats); the three new ones live in their own modules
--- and are fed by the server's Journal.Data snapshot.
+-- It is also the quest journal: four bookmark ribbons along the top edge (Quests, Story, Collections, Stats); the three
+-- new pages live in their own modules and are fed by the server's Journal.Data snapshot.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local CollectionsTab = require(script.CollectionsTab)
 local QuestsTab = require(script.QuestsTab)
@@ -37,9 +38,12 @@ local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
 local TABS = { "Quests", "Story", "Collections", "Stats" }
-local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less gets the tab row along the top
-local SIDE_RIBBONS_HEIGHT = 560 -- px of screen the four side ribbons need; a shorter screen gets the top row too
-local TAB_ROW = 56 -- px of the cover the phone's tab row takes
+local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less counts as small
+local LOW_SCREEN = 560 -- px: so does any lower screen; on a small one the book opens as wide as it can
+local TAB_ROW = 56 -- px of the cover the ribbon tabs hang in
+local PAGE_BUTTONS = 60 -- px of the cover under the Story pages, for Back and Next
+local COVER = Color3.fromRGB(46, 30, 22) -- the leather
+local RIBBON_CLOSED = Color3.fromRGB(88, 38, 34)
 local COVER_MAX = Vector2.new(1000, 590) -- canvas px: on a big screen the book's layout stops growing (it shows larger)
 
 local MemoryBook = {}
@@ -53,6 +57,7 @@ local gotData = false
 local pages: { { chapter: string, rows: { Row }, art: number?, faded: boolean? } } = {}
 local pageIndex = 1
 local isOpen = false
+local touchWasOn = true -- Roblox's touch controls before the book opened
 local flipping = false
 
 local paper: HeldPaper.Paper? = nil
@@ -66,7 +71,7 @@ local rowLabels: { TextLabel } = {}
 local prevButton: TextButton? = nil
 local nextButton: TextButton? = nil
 local closeContext: InputContext? = nil
-local closeButton: TextButton? = nil
+local closeButton: GuiButton? = nil
 local leftPage: CanvasGroup? = nil
 local content: Frame? = nil
 local tabButtons: { [string]: TextButton } = {}
@@ -82,16 +87,9 @@ local function minText(label: GuiObject, size: number)
 	end
 end
 
--- Buttons sized by Scale never drop under a 44 px touch target.
-local function touchSize(button: GuiObject, minWidth: number)
-	local bounds = Instance.new("UISizeConstraint")
-	bounds.MinSize = Vector2.new(minWidth, 44)
-	bounds.Parent = button
-end
-
 local function isPhone(): boolean
 	local viewport = workspace.CurrentCamera.ViewportSize
-	return viewport.Y < SIDE_RIBBONS_HEIGHT
+	return viewport.Y < LOW_SCREEN
 		or UserInputService.PreferredInput == Enum.PreferredInput.Touch
 			and math.min(viewport.X, viewport.Y) <= PHONE_SHORT_SIDE
 end
@@ -211,13 +209,55 @@ local function flipTo(target: number)
 	flipping = false
 end
 
-local function pageFrame(parent: Instance, name: string, position: UDim2): CanvasGroup
+-- A bookmark ribbon hanging from the cover's top edge: gold threads along its sides and a swallow-tail end.
+local function ribbonTab(parent: Frame, name: string, order: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = `Tab{name}`
+	button.AutoButtonColor = true
+	button.BorderSizePixel = 0
+	button.LayoutOrder = order
+	button.Selectable = true
+	button.Text = ""
+	local bounds = Instance.new("UISizeConstraint")
+	bounds.MaxSize = Vector2.new(140, math.huge)
+	bounds.Parent = button
+	for side = 0, 1 do
+		local thread = Instance.new("Frame")
+		thread.AnchorPoint = Vector2.new(side, 0)
+		thread.BackgroundColor3 = Theme.GOLD
+		thread.BackgroundTransparency = 0.4
+		thread.BorderSizePixel = 0
+		thread.Position = UDim2.new(side, if side == 0 then 4 else -4, 0, 0)
+		thread.Size = UDim2.new(0, 1, 1, 0)
+		thread.Parent = button
+	end
+	local notch = Instance.new("Frame")
+	notch.AnchorPoint = Vector2.new(0.5, 0.5)
+	notch.BackgroundColor3 = COVER
+	notch.BorderSizePixel = 0
+	notch.Position = UDim2.fromScale(0.5, 1)
+	notch.Rotation = 45
+	notch.Size = UDim2.fromOffset(16, 16)
+	notch.Parent = button
+	local label = Theme.label(
+		button,
+		name,
+		{ size = 16, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
+	label.Size = UDim2.new(1, 0, 0, 34)
+	label.TextWrapped = false
+	Theme.hover(button)
+	button.Parent = parent
+	return button
+end
+
+local function pageFrame(parent: Instance, name: string, x: number): CanvasGroup
 	local page = Instance.new("CanvasGroup")
 	page.Name = name
-	page.BackgroundColor3 = PAPER
+	page.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient carries the paper's colour
 	page.BorderSizePixel = 0
-	page.Position = position
-	page.Size = UDim2.fromScale(0.46, 0.76)
+	page.Position = UDim2.new(x, 0, 0, TAB_ROW)
+	page.Size = UDim2.new(0.46, 0, 1, -TAB_ROW - PAGE_BUTTONS)
 	Theme.corner(page, 3)
 	local shade = Instance.new("UIGradient") -- paper darkens toward the spine
 	shade.Color = ColorSequence.new(PAPER_DARK, PAPER)
@@ -227,52 +267,16 @@ local function pageFrame(parent: Instance, name: string, position: UDim2): Canva
 	return page
 end
 
--- Pages, tab ribbons (right edge, or a row along the top on phones) and the journal frame follow the screen.
+-- The sheet's shape, the ribbons and the Story buttons follow the screen and the open tab.
 local function layout()
-	local phone = isPhone()
-	local top = if phone then TAB_ROW else 0
-	local y = UDim2.new(0, 0, if phone then 0 else 0.04, top)
-	local size = UDim2.new(0.46, 0, if phone then 0.83 else 0.76, -top)
-	for _, page in { leftPage, rightPage } do
-		if page then
-			page.Position = UDim2.new(if page == leftPage then 0.03 else 0.51, 0, y.Y.Scale, y.Y.Offset)
-			page.Size = size
-		end
-	end
 	if paper then
-		-- a phone screen is wide and short: use its width
-		paper.setShape(if phone then 2.4 else 1.7, if phone then nil else COVER_MAX)
+		local small = isPhone()
+		paper.setShape(if small then nil else 1.7, if small then nil else COVER_MAX)
 	end
-	if content then
-		content.Position = UDim2.new(0.03, 0, y.Y.Scale, y.Y.Offset)
-		-- On a phone Close sits in the tab row, so the quest, collection and stat lists run to the bottom edge.
-		content.Size = if phone
-			then UDim2.new(0.94, 0, 1, -top - 10)
-			else UDim2.new(0.94, 0, size.Y.Scale, size.Y.Offset)
-	end
-	if closeButton then
-		closeButton.AnchorPoint = if phone then Vector2.new(1, 0) else Vector2.new(0.5, 1)
-		closeButton.Position = if phone then UDim2.new(0.97, 0, 0, 6) else UDim2.fromScale(0.5, 0.97)
-		closeButton.Size = if phone then UDim2.new(0.11, 0, 0, 44) else UDim2.fromScale(0.18, 0.13)
-	end
-	for i, name in TABS do
-		local button = tabButtons[name]
-		local label = button:FindFirstChildOfClass("TextLabel")
+	for _, name in TABS do
 		local on = name == currentTab
-		button.BackgroundColor3 = if on then Ui.RIBBON else Color3.fromRGB(88, 38, 34)
-		if phone then
-			button.AnchorPoint = Vector2.new(0, 0)
-			button.Position = UDim2.new(0.03 + (i - 1) * 0.205, 0, 0, 6)
-			button.Size = UDim2.new(0.195, 0, 0, 44)
-		else
-			button.AnchorPoint = Vector2.new(0, 0)
-			button.Position = UDim2.new(1, if on then -2 else -8, 0, 24 + (i - 1) * 108)
-			button.Size = UDim2.fromOffset(if on then 52 else 46, 100)
-		end
-		if label then
-			label.Rotation = if phone then 0 else 90
-			label.Size = if phone then UDim2.fromScale(1, 1) else UDim2.fromOffset(100, 46)
-		end
+		tabButtons[name].BackgroundColor3 = if on then Ui.RIBBON else RIBBON_CLOSED
+		tabButtons[name].Size = UDim2.new(0.25, -6, 0, if on then 52 else 44) -- the open one hangs lower
 	end
 	if prevButton and nextButton then
 		prevButton.Visible = currentTab == "Story" and pageIndex > 1
@@ -308,13 +312,13 @@ local function build()
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
 	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the gold edge inside the sheet
-	cover.BackgroundColor3 = Color3.fromRGB(46, 30, 22)
+	cover.BackgroundColor3 = COVER
 	cover.BorderSizePixel = 0
 	Theme.corner(cover, 6)
 	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
 	cover.Parent = screen
 
-	local left = pageFrame(cover, "Left", UDim2.fromScale(0.03, 0.04))
+	local left = pageFrame(cover, "Left", 0.03)
 	leftPage = left
 	local icon = Icons.image(left, Icons.BOOK, INK)
 	icon.Position = UDim2.fromScale(0.5, 0.17)
@@ -354,7 +358,7 @@ local function build()
 	count.TextStrokeTransparency = 1
 	minText(count, 12)
 
-	local right = pageFrame(cover, "Right", UDim2.fromScale(0.51, 0.04))
+	local right = pageFrame(cover, "Right", 0.51)
 	for i = 1, PER_PAGE do
 		local row = Theme.label(right, "", { size = 19, color = INK })
 		row.Position = UDim2.fromScale(0.07, 0.03 + (i - 1) * 0.19)
@@ -370,15 +374,19 @@ local function build()
 	-- the other three tabs share one paper frame over both pages
 	local body = Instance.new("Frame")
 	body.Name = "Journal"
-	body.BackgroundColor3 = PAPER
+	body.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient carries the paper's colour
 	body.BorderSizePixel = 0
+	body.Position = UDim2.new(0.03, 0, 0, TAB_ROW)
+	body.Size = UDim2.new(0.94, 0, 1, -TAB_ROW - 10)
+	body:SetAttribute("Paper", true)
 	body.Visible = false
 	Theme.corner(body, 3)
 	local shade = Instance.new("UIGradient")
+	local edge = PAPER:Lerp(PAPER_DARK, 0.4)
 	shade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, PAPER_DARK),
+		ColorSequenceKeypoint.new(0, edge),
 		ColorSequenceKeypoint.new(0.5, PAPER),
-		ColorSequenceKeypoint.new(1, PAPER_DARK),
+		ColorSequenceKeypoint.new(1, edge),
 	})
 	shade.Parent = body
 	body.Parent = cover
@@ -393,54 +401,44 @@ local function build()
 	tabModules.Quests = QuestsTab.build(body, ctx)
 	tabModules.Collections = CollectionsTab.build(body, ctx)
 	tabModules.Stats = StatsTab.build(body, ctx)
-	for _, name in TABS do
-		local button = Instance.new("TextButton")
-		button.Name = `Tab{name}`
-		button.Text = ""
-		button.AutoButtonColor = true
-		button.BorderSizePixel = 0
-		button.Selectable = true
-		Theme.corner(button, 3)
-		Theme.stroke(button, Theme.GOLD, 1, 0.4)
-		local label = Theme.label(
-			button,
-			name,
-			{ size = 16, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
-		)
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.5)
-		label.TextWrapped = false
-		button.Parent = cover
-		button.Activated:Connect(function()
+	local tabRow = Instance.new("Frame")
+	tabRow.Name = "Ribbons"
+	tabRow.BackgroundTransparency = 1
+	tabRow.Position = UDim2.fromScale(0.03, 0)
+	tabRow.Size = UDim2.new(0.97, -56, 0, 52) -- the seal has the corner
+	tabRow.ZIndex = 0 -- under the pages, so an open ribbon's notch never covers them
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Parent = tabRow
+	tabRow.Parent = cover
+	for i, name in TABS do
+		tabButtons[name] = ribbonTab(tabRow, name, i)
+		tabButtons[name].Activated:Connect(function()
+			Sounds.play("PageTurn", nil, 0.5)
 			showTab(name)
 			if name == "Story" then
 				render()
 			end
 		end)
-		tabButtons[name] = button
 	end
 
 	local prev = Theme.button(cover, "< Back", 18)
 	prev.AnchorPoint = Vector2.new(0, 1)
-	prev.Position = UDim2.fromScale(0.05, 0.97)
-	prev.Size = UDim2.fromScale(0.18, 0.13)
-	touchSize(prev, 72)
+	prev.Position = UDim2.new(0.05, 0, 1, -8)
+	prev.Size = UDim2.new(0.18, 0, 0, 44)
 	prev.Activated:Connect(function()
 		flipTo(pageIndex - 1)
 	end)
 	local nxt = Theme.button(cover, "Next >", 18)
 	nxt.AnchorPoint = Vector2.new(1, 1)
-	nxt.Position = UDim2.fromScale(0.95, 0.97)
-	nxt.Size = UDim2.fromScale(0.18, 0.13)
-	touchSize(nxt, 72)
+	nxt.Position = UDim2.new(0.95, 0, 1, -8)
+	nxt.Size = UDim2.new(0.18, 0, 0, 44)
 	nxt.Activated:Connect(function()
 		flipTo(pageIndex + 1)
 	end)
-	local close = Theme.button(cover, "Close", 18)
-	close.AnchorPoint = Vector2.new(0.5, 1)
-	close.Position = UDim2.fromScale(0.5, 0.97)
-	close.Size = UDim2.fromScale(0.18, 0.13)
-	touchSize(close, 72)
+	local close = Theme.sealButton(cover)
 	closeButton = close
 	close.Activated:Connect(function()
 		MemoryBook.setOpen(false)
@@ -469,6 +467,8 @@ function MemoryBook.setOpen(open: boolean)
 			build()
 		end
 		(paper :: HeldPaper.Paper).setOpen(true)
+		touchWasOn = GuiService.TouchControlsEnabled
+		GuiService.TouchControlsEnabled = false -- the thumbstick and jump button draw over the pages' bottom corners
 		Net.fireServer("MemoryBook.Open")
 		task.spawn(Net.fireServer, "Journal.Open")
 		rebuildPages()
@@ -478,6 +478,7 @@ function MemoryBook.setOpen(open: boolean)
 			GuiService.SelectedObject = closeButton
 		end
 	elseif gui then
+		GuiService.TouchControlsEnabled = touchWasOn
 		QuestsTab.closed()
 		if paper then
 			paper.setOpen(false)

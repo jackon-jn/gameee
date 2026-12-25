@@ -1,10 +1,10 @@
 --!strict
--- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a leather
+-- The Bag: the camera comes round to the front of the character, equipment slots appear beside them and a glass
 -- panel slides in with everything they carry, in tabs. Pointing at a thing shows its card and what it would do to the
--- stats, a click pins the card with its buttons, a double-click uses it and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a
--- click beside the panel closes it; so does walking off or being hurt. One full-screen panel at a time
--- (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
--- in LimbSlots) and LimbGear.Repair: tools equip as from the hotbar, potions, food and slots go through Hotbar.
+-- stats, a click pins the card with its buttons, a double-click equips it (potions and food take a hold on the card's
+-- button instead) and a drag puts it in a hotbar slot. I, the menu's Bag button, X, B on a gamepad or a click beside
+-- the panel closes it; so does walking off or being hurt. One full-screen panel at a time (Theme.claimPanel). The only server requests made here are Inventory.Drop, the Wear of LimbGear and BodyGear (both
+-- in LimbSlots), LimbGear.Repair and Herbs.Examine: tools equip as from the hotbar, potions, food and slots go through Hotbar.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag".
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -14,12 +14,14 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
-local Forge = require(ReplicatedStorage.Shared.Forge)
+local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Dialogue = require(script.Parent.Dialogue)
@@ -46,15 +48,15 @@ local EMPTY_TAB = "Nothing of this kind yet."
 
 local rarityRank: { [string]: number } = {}
 local rarityColor: { [string]: Color3 } = {}
-local rarityGlow: { [string]: ColorSequence } = {} -- over a cell's paper, from its upper edge down
+local rarityGlow: { [string]: ColorSequence } = {} -- a cell's face, from its upper edge down
 local WHITE = Color3.new(1, 1, 1)
-for _, rarity in Forge.RARITIES do
+for _, rarity in FishData.RARITIES do -- the forge's five and the fish's Mythic
 	rarityRank[rarity.id] = rarity.rank
 	rarityColor[rarity.id] = rarity.color
 	rarityGlow[rarity.id] = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, WHITE),
-		ColorSequenceKeypoint.new(0.35, WHITE),
-		ColorSequenceKeypoint.new(1, rarity.color:Lerp(WHITE, 0.25)),
+		ColorSequenceKeypoint.new(0, Theme.GLASS_LIFT),
+		ColorSequenceKeypoint.new(0.35, Theme.GLASS_LIFT),
+		ColorSequenceKeypoint.new(1, Theme.GLASS_LIFT:Lerp(rarity.color, 0.45)),
 	})
 end
 
@@ -93,16 +95,13 @@ local function isGamepad(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 
--- Drawn above the HUD, but they would cover the Bag (the last two are the test buttons).
-local OVER = { Banners = true, DevClock = true, WeaponLab = true } :: { [string]: true }
-
 local function hideHud()
 	for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
 		if
 			gui:IsA("ScreenGui")
 			and gui.Enabled
 			and not KEEP[gui.Name]
-			and (gui.DisplayOrder < HUD_ORDER or OVER[gui.Name])
+			and (gui.DisplayOrder < HUD_ORDER or gui.Name == "Banners") -- those are drawn above the HUD, but would cover the Bag
 		then
 			gui.Enabled = false
 			table.insert(hidden, gui)
@@ -191,7 +190,9 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 					else DISH_ICONS[entry.id] or entry.id
 			)
 		end
-		image.ImageColor3 = Theme.WOOD_DARK
+		local herb = HerbData.SPECIES[entry.id]
+		-- a known poison herb shares its twin's picture, so its colour tells the two apart
+		image.ImageColor3 = if herb and herb.poison then Icons.TINT[entry.id] else Theme.TAN_LIGHT
 	end
 end
 
@@ -250,19 +251,22 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 	local tool = toolOf[shown.id]
 	local gain = attackGain(tool)
 	if gain then
-		local after = damageText(tool) :: string
-		local now = damageText(held()) or "0"
-		return { Attack = { text = `{now} -> {after}`, after = after, gain = gain >= 0 } }
+		if gain == 0 then
+			return {}
+		end
+		local delta = `{if gain > 0 then "+" else ""}{gain}`
+		return { Attack = { delta = delta, after = damageText(tool) :: string, gain = gain > 0 } }
 	end
 	local health = LimbSlots.health(shown)
 	if health ~= 0 then
-		local after = tostring(math.round(hum.MaxHealth + health))
-		return { Health = { text = `{math.round(hum.MaxHealth)} -> {after} max`, after = after, gain = health > 0 } }
+		local delta = `{if health > 0 then "+" else ""}{math.round(health)}`
+		return { Health = { delta = delta, after = tostring(math.round(hum.MaxHealth + health)), gain = health > 0 } }
 	end
 	local before, after = LimbSlots.defense(shown)
-	if math.round(before) ~= math.round(after) then
-		local text = `{math.round(after)}%`
-		return { Defense = { text = `{math.round(before)}% -> {text}`, after = text, gain = after > before } }
+	local by = math.round(after) - math.round(before)
+	if by ~= 0 then
+		local delta = `{if by > 0 then "+" else ""}{by}%`
+		return { Defense = { delta = delta, after = `{math.round(after)}%`, gain = by > 0 } }
 	end
 	local effect = Consumables.EFFECTS[shown.id]
 	return if effect
@@ -275,20 +279,23 @@ local function changes(hum: Humanoid?): { [string]: InventoryConfig.Change }
 		else {}
 end
 
+local function coloured(change: InventoryConfig.Change, text: string): string
+	return `<font color="#{(if change.gain then Theme.GAIN else Theme.LOSS):ToHex()}">{text}</font>`
+end
+
 local function paintStats()
 	local hum = humanoid()
 	view.stats.Health.Text = if hum then `{math.ceil(hum.Health)}/{math.round(hum.MaxHealth)}` else "0"
 	view.stats.Attack.Text = damageText(held()) or "-"
 	view.stats.Defense.Text = `{math.round((LimbSlots.defense()))}%` -- of the harm to limbs, over all four
+	view.stats.Mana.Text = tostring(math.floor(Mana.of(player)))
 	view.stats.Stamina.Text = tostring(math.round((player:GetAttribute("Stamina") :: number?) or 0))
 	view.stats.Speed.Text = tostring(if hum then math.round(hum.WalkSpeed) else 0)
-	local preview = changes(hum)
-	for stat, label in view.stats do
-		local change = preview[stat]
-		label.TextColor3 = if not change then Theme.INK_TEXT elseif change.gain then Theme.INK_GAIN else Theme.WAX
-		if change then
-			label.Text = if view.short then change.after else change.text
-		end
+	for stat, change in changes(hum) do
+		local label = view.stats[stat]
+		label.Text = if view.short -- no room for both there
+			then coloured(change, `{if change.gain then "▲" else "▼"} {change.after}`)
+			else `{label.Text} {coloured(change, change.delta)}`
 	end
 end
 
@@ -296,6 +303,9 @@ local function effectText(id: string): string?
 	local effect = Consumables.EFFECTS[id]
 	if not effect then
 		return nil
+	end
+	if effect.taste then
+		return "Nobody knows until someone tries"
 	end
 	local parts = {}
 	if effect.heal then
@@ -313,7 +323,7 @@ local function effectText(id: string): string?
 	return table.concat(parts, "\n")
 end
 
--- What the first button and a double-click do; nil for a thing that is only carried.
+-- What the card's first button does; nil for a thing that is only carried.
 local function verb(entry: InventoryConfig.Entry): string?
 	local tool = toolOf[entry.id]
 	if tool then
@@ -326,6 +336,10 @@ local function verb(entry: InventoryConfig.Entry): string?
 		return "Put on"
 	end
 	return if entry.kind == "Potion" then "Drink" elseif entry.kind == "Food" then "Eat" else nil
+end
+
+local function swallows(entry: InventoryConfig.Entry): boolean
+	return entry.kind == "Potion" or entry.kind == "Food"
 end
 
 -- The value a hotbar slot keeps for this entry, or nil when it cannot go there.
@@ -346,22 +360,43 @@ local function hint(entry: InventoryConfig.Entry): string
 		if entry.kind == "Armour" and not isGamepad() then
 			return if isTouch() then "Hold and drag it to choose the side" else "Drag it to choose the side"
 		end
-		if not quickOf(entry) or isGamepad() then
-			return ""
+		local keep = if not quickOf(entry) or isGamepad()
+			then ""
+			elseif HerbData.speciesOf(entry.id) then if isTouch()
+				then "Hold and drag it to a slot"
+				else "Drag it to a slot"
+			elseif isTouch() then "Tap a slot, or hold and drag"
+			else "1-6 or drag: keep it in that slot"
+		if not swallows(entry) or isGamepad() then
+			return keep
 		end
-		return if isTouch() then "Tap a slot, or hold and drag" else "1-6 or drag: keep it in that slot"
+		local hold = `Hold the button to {string.lower(verb(entry) :: string)}`
+		return if keep == "" then hold else `{hold}\n{keep}`
 	elseif not verb(entry) and not droppable then
 		return ""
 	elseif isGamepad() then
 		return "Press A for options"
 	end
 	local does = verb(entry)
-	return "Click for options" .. if does then `, twice to {string.lower(does)}` else ""
+	return "Click for options" .. if does and not swallows(entry) then `, twice to {string.lower(does)}` else ""
 end
 
 local focusFirst: () -> ()
 
+-- Drinking and eating take a short hold on the card's button, so a stray click never wastes one.
+local HOLD = TweenInfo.new(0.6, Enum.EasingStyle.Linear)
+local holding: Tween? = nil
+
+local function stopHold()
+	if holding then
+		holding:Cancel()
+		holding = nil
+	end
+	view.cardUseFill.Size = UDim2.fromScale(0, 1)
+end
+
 local function hideCard()
+	stopHold()
 	shown, shownBeside, pinned = nil, nil, false
 	dropAsked, dropSure = false, false
 	Hotbar.pick(nil)
@@ -382,16 +417,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	end
 	local tool = toolOf[entry.id]
 	local quick, does = quickOf(entry), verb(entry)
-	Hotbar.pick(quick)
+	local raw = HerbData.speciesOf(entry.id) ~= nil
+	Hotbar.pick(if raw then nil else quick) -- a tap on a slot must light the lantern, not take the herb
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
 	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
 	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` else kind
-	-- Rarity colours are made for dark ground; darkened, they read on paper.
-	view.cardKind.TextColor3 = if item
-		then rarityColor[entry.rarity]:Lerp(Color3.new(), 0.5)
-		else Theme.ink(Theme.MUTED)
+	view.cardKind.TextColor3 = if item then rarityColor[entry.rarity] else Theme.MUTED
 	local lines = {}
 	if item then
 		table.insert(lines, item.desc)
@@ -411,12 +444,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	table.move(LimbSlots.lines(entry), 1, 2, #lines + 1, lines)
 	view.cardText.Text = table.concat(lines, "\n")
 	view.cardText.Visible = #lines > 0
-	local gain = attackGain(tool)
-	view.cardCompare.Visible = gain ~= nil and gain ~= 0
-	if gain then
-		view.cardCompare.Text = `{if gain > 0 then "+" else ""}{gain} Attack`
-		view.cardCompare.TextColor3 = if gain > 0 then Theme.INK_GAIN else Theme.WAX
+	local compared = {}
+	if not swallows(entry) then -- potions and food say it in their own lines
+		for stat, change in changes(humanoid()) do
+			table.insert(compared, coloured(change, `{if change.gain then "▲" else "▼"} {change.delta} {stat}`))
+		end
 	end
+	view.cardCompare.Visible = #compared > 0
+	view.cardCompare.Text = table.concat(compared, "\n")
 	view.cardHint.Text = hint(entry)
 	view.cardHint.Visible = view.cardHint.Text ~= ""
 	view.cardUse.Visible, view.cardSlot.Visible, view.cardDrop.Visible =
@@ -425,9 +460,13 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardUse.Text = does or ""
 	view.cardSlot.Text = if price
 		then `Repair {price}g`
+		elseif raw then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
 	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
+	if isTouch() then
+		view.cardActions.Size = UDim2.new(1, 0, 0, 44)
+	end
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
 	paintStats()
@@ -453,6 +492,31 @@ local function act(entry: InventoryConfig.Entry)
 	elseif not tool and Consumables.EFFECTS[entry.id] and not Hotbar.use(entry.id) then
 		view.cardHint.Text, view.cardHint.Visible = "Not right now", true
 	end
+end
+
+-- The gold fill of the hold; it only counts while a mouse or a finger keeps the button pressed. A gamepad needs no hold:
+-- there the card's button is already a second press.
+local function wireHold()
+	local use = view.cardUse
+	use:GetPropertyChangedSignal("GuiState"):Connect(function()
+		stopHold()
+		local entry = shown
+		if use.GuiState ~= Enum.GuiState.Press or not entry or not swallows(entry) or isGamepad() then
+			return
+		end
+		local tween = TweenService:Create(view.cardUseFill, HOLD, { Size = UDim2.fromScale(1, 1) })
+		holding = tween
+		tween.Completed:Connect(function(state)
+			if state ~= Enum.PlaybackState.Completed or holding ~= tween then
+				return
+			end
+			stopHold()
+			if shown and shown.id == entry.id then
+				act(entry)
+			end
+		end)
+		tween:Play()
+	end)
 end
 
 -- Marks what was never carried or worn before as new, for its badge.
@@ -497,7 +561,9 @@ local function fill()
 		cell.icon.Visible = entry ~= nil
 		cell.count.Visible = false
 		cell.badge.Visible = entry ~= nil and newIds[entry.id] == true
-		cell.glow.Enabled = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
+		local glows = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
+		cell.glow.Enabled = glows
+		cell.button.BackgroundColor3 = if glows then WHITE else Theme.GLASS_LIFT -- a gradient multiplies its ground
 		if entry then
 			setIcon(cell.icon, entry)
 			local tool = toolOf[entry.id]
@@ -513,7 +579,7 @@ local function fill()
 				showCard(entry, cell.button)
 			end
 		else
-			cell.stroke.Color, cell.stroke.Thickness = Theme.WOOD_DARK, 1
+			cell.stroke.Color, cell.stroke.Thickness = Theme.TAN:Lerp(Theme.GLASS, 0.5), 1
 		end
 	end
 	local slot = if shown then LimbSlots.slotOf(shown.id) else nil
@@ -529,9 +595,7 @@ local function fill()
 	end
 	LimbSlots.paint(view)
 	for i, button in view.tabs do
-		button.BackgroundColor3 = if i == tab then Theme.PAPER else Theme.WOOD
-		button.TextColor3 = if i == tab then Theme.INK_TEXT else Theme.PARCHMENT
-		button.TextStrokeTransparency = if i == tab then 1 else 0.7
+		Theme.openTab(button, i == tab)
 	end
 	view.empty.Visible = #list == 0
 	view.empty.Text = if #all == 0 then EMPTY_BAG else EMPTY_TAB
@@ -582,6 +646,8 @@ end
 
 local posed = false -- the camera and the character are in the Bag's pose
 local openedAt = 0 -- os.clock() of the last opening
+-- Share of maximum health: one bite of poison and a half, so a bite never counts as a hit and a real hit does.
+local POISON_BITE = 1.5 * HerbData.POISON.share / HerbData.POISON.seconds
 
 local setOpen: (open: boolean, instant: boolean?) -> ()
 
@@ -592,14 +658,17 @@ local function draw(on: boolean)
 end
 
 -- While open: walking off or losing health closes the Bag, dying cuts it. Keys still held from before opening do not
--- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off.
+-- count until they are let go, nor does health that falls with its maximum when a piece of gear comes off, nor the
+-- bites of a poison: the cure is in here.
 local function watch(hum: Humanoid): RBXScriptConnection
 	local health, maxHealth, wasStill = hum.Health, hum.MaxHealth, false
 	return RunService.Heartbeat:Connect(function()
 		local moving = hum.MoveDirection.Magnitude > 0.05
+		local bite = if player:GetAttribute("PoisonedUntil") then hum.MaxHealth * POISON_BITE else 0
+		local hurt = hum.Health < health - bite and hum.MaxHealth == maxHealth
 		if hum.Health <= 0 or not hum:IsDescendantOf(workspace) then
 			setOpen(false, true)
-		elseif (hum.Health < health and hum.MaxHealth == maxHealth) or (moving and wasStill) then
+		elseif hurt or (moving and wasStill) then
 			setOpen(false)
 		end
 		health, maxHealth = hum.Health, hum.MaxHealth
@@ -738,7 +807,7 @@ function wireCell(i: number)
 		local now = os.clock()
 		local double = now - lastClick <= DOUBLE and lastId == entry.id
 		lastClick, lastId = if double then 0 else now, entry.id
-		if double then
+		if double and not swallows(entry) then
 			act(entry)
 			return
 		end
@@ -838,14 +907,24 @@ local function wire()
 		end
 	end)
 	view.cardUse.Activated:Connect(function()
-		if shown then
+		if shown and (isGamepad() or not swallows(shown)) then
 			act(shown)
 		end
 	end)
+	wireHold()
 	view.cardSlot.Activated:Connect(function()
 		local slot = if shown then LimbSlots.slotOf(shown.id) else nil
 		if slot then
 			Net.fireServer("LimbGear.Repair", slot)
+			return
+		end
+		if shown and HerbData.speciesOf(shown.id) then
+			if player:GetAttribute("IsLightOn") == true then
+				Net.fireServer("Herbs.Examine", shown.id)
+			else
+				view.cardHint.Text = "Light your lantern to examine it"
+				view.cardHint.Visible = true
+			end
 			return
 		end
 		local quick = shown and quickOf(shown)

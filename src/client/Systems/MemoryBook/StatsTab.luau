@@ -19,8 +19,8 @@ function StatsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	root.Visible = false
 	root.Parent = parent
 	local list = Ui.list(root)
-	list.Position = UDim2.fromOffset(12, 10)
-	list.Size = UDim2.new(1, -24, 1, -20)
+	list.Position = UDim2.fromOffset(6, 8)
+	list.Size = UDim2.new(1, -12, 1, -14)
 	local oneColumn = list:FindFirstChildOfClass("UIListLayout")
 	if oneColumn then
 		oneColumn:Destroy()
@@ -31,7 +31,7 @@ function StatsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	grid.Parent = list
 	local function fit()
 		local columns = if list.AbsoluteSize.X >= TWO_COLUMNS then 2 else 1
-		grid.CellSize = UDim2.new(1 / columns, -(8 + 6 * (columns - 1)) / columns, 0, 36)
+		grid.CellSize = UDim2.new(1 / columns, -6 * (columns - 1) / columns, 0, 36)
 		grid:SetAttribute("Columns", columns)
 	end
 	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)

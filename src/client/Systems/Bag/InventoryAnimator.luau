@@ -1,5 +1,5 @@
 --!strict
--- The Bag's motion: equipment slots fade and pop in one after another, the panel and the stats sheet slide in from
+-- The Bag's motion: equipment slots fade and pop in one after another, the panel and the stats bar slide in from
 -- the right, the screen's edges darken, cells pop when a tab turns; closing plays it back together. A new move cancels the last one, and
 -- reduced motion jumps to the end. Times: InventoryConfig.TIME.
 local GuiService = game:GetService("GuiService")

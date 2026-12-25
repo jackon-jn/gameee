@@ -21,14 +21,14 @@ export type Hit = {
 	riskAfter: number, -- the shatter chance once White-hot ends
 	warded: boolean,
 }
-export type Info = { base: string, tempered: boolean, keeps: boolean, resetIn: number }
+-- goal: the value that finishes a tool job; nil for a blade
+export type Info = { base: string, tempered: boolean, keeps: boolean, resetIn: number, goal: number? }
 
 local WARD_SECONDS = 0.8 -- how long "Ward!" replaces the shatter chance
 
 local STRIKE_GAP = ForgeRules.MIN_GAP + 0.02 -- a hair over the server's gap so network jitter never wastes a strike
 local STALE_SECONDS = ForgeRules.IDLE_SECONDS + 5 -- the server banks or cancels by then; close if its message was lost
 local HOT_COLOR = Color3.fromRGB(255, 244, 225)
-local HOT_INK = Color3.fromRGB(170, 70, 22) -- the White-hot countdown, readable on the paper panel
 
 type Panel = {
 	anvil: BasePart,
@@ -45,6 +45,7 @@ type Panel = {
 	heat: number,
 	hotUntil: number,
 	riskAfter: number,
+	goal: number?,
 	hitCount: number, -- bumped by every Forge.Hit; a delayed label restore checks it
 	lastAt: number,
 	ended: boolean,
@@ -98,7 +99,7 @@ local function strike()
 	lastStrike = now
 	Net.fireServer("Forge.Strike")
 	current.strikeButton.BackgroundColor3 = Theme.EMBER
-	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.WOOD }):Play()
+	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
 end
 
 local function stop()
@@ -171,7 +172,7 @@ local function paintChips(current: Panel)
 		local chip = current.chips[boost.id]
 		local count = charges(boost.attribute)
 		if chip then
-			chip.Visible = count > 0
+			chip.Visible = count > 0 and not current.goal
 			chip.Text = `{boost.name} x{count}`
 		end
 	end
@@ -180,14 +181,14 @@ end
 local function setRisk(current: Panel, risk: number)
 	local percent = math.floor(risk * 100 + 0.5)
 	current.riskLabel.Text = `Shatter chance {percent}%`
-	current.riskLabel.TextColor3 = if percent > 0 then Theme.WAX else Theme.INK_MUTED
+	current.riskLabel.TextColor3 = if percent > 0 then Theme.LOSS else Theme.MUTED
 end
 
 local function setRarity(current: Panel, rarity: ForgeRules.Rarity, value: number)
-	current.rarityLabel.Text = `{rarity.id}  {value}`
-	current.rarityLabel.TextColor3 = rarity.color:Lerp(Theme.INK_TEXT, 0.6) -- the rarity hue, dark enough for paper
+	current.rarityLabel.Text = if current.goal then `{value} / {current.goal}` else `{rarity.id}  {value}`
+	current.rarityLabel.TextColor3 = rarity.color
 	current.fill.BackgroundColor3 = rarity.color
-	local size = UDim2.fromScale(math.clamp(value / ForgeRules.MAX_VALUE, 0, 1), 1)
+	local size = UDim2.fromScale(math.clamp(value / (current.goal or ForgeRules.MAX_VALUE), 0, 1), 1)
 	TweenService:Create(current.fill, TweenInfo.new(0.12), { Size = size }):Play()
 end
 
@@ -197,9 +198,11 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	lastStrike = 0
 
 	local frame = Theme.panel(ensureGui(), "Panel")
+	frame.BackgroundTransparency = 0.04 -- it covers the vitals: a health bar showing through reads as a second heat bar
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -16)
 	frame.Size = UDim2.fromScale(0.46, 0)
+	frame.Active = true
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(280, 0)
@@ -258,7 +261,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = bar
 	for _, rarity in ForgeRules.RARITIES do
-		if rarity.value > 0 then
+		if rarity.value > 0 and not info.goal then
 			local tick = Instance.new("Frame")
 			tick.Name = `Tick{rarity.id}`
 			tick.AnchorPoint = Vector2.new(0.5, 0)
@@ -289,7 +292,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		pip.Parent = pipBox
 		pips[i] = pip
 	end
-	local hotLabel = Theme.label(heatRow, "", { size = 18, title = true, color = HOT_INK })
+	local hotLabel = Theme.label(heatRow, "", { size = 18, title = true, color = HOT_COLOR })
 	hotLabel.AnchorPoint = Vector2.new(1, 0)
 	hotLabel.Position = UDim2.fromScale(1, 0)
 	hotLabel.Size = UDim2.fromScale(0.5, 1)
@@ -308,7 +311,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		chip.TextWrapped = false
 		chip.BackgroundTransparency = 0.15
 		chip.BackgroundColor3 = Theme.INK
-		chip.TextColor3 = Theme.GOLD -- light gold on the dark chip (Theme.label inked it for the paper)
+		chip.TextColor3 = Theme.GOLD
 		Theme.corner(chip, 2)
 		Theme.stroke(chip, Theme.GOLD, 1, 0.5)
 		local chipPad = Instance.new("UIPadding")
@@ -324,7 +327,8 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	local strikeButton = Theme.button(buttons, "STRIKE  [F]", 24)
 	strikeButton.Name = "Strike"
 	strikeButton.Size = UDim2.new(0.6, -4, 1, 0)
-	local stopButton = Theme.button(buttons, if info.keeps then "Stop & keep  [X]" else "Stop  [X]", 16)
+	local stopButton =
+		Theme.button(buttons, if info.keeps and not info.goal then "Stop & keep  [X]" else "Stop  [X]", 16)
 	stopButton.Name = "Stop"
 	stopButton.Size = UDim2.new(0.4, -4, 1, 0)
 	strikeButton.Activated:Connect(strike)
@@ -346,16 +350,18 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		hotUntil = 0,
 		riskAfter = 0,
 		hitCount = 0,
+		goal = info.goal,
 		lastAt = os.clock(),
 		ended = false,
 	}
 	panel = current
 
+	local boosted = info.keeps and not info.goal
 	-- the first strike's chance, worked out like the server does (Tempered and Steady Hand)
 	local blade = ForgeRules.newBlade(
 		info.tempered,
-		info.keeps and charges("ForgeSteady") > 0,
-		info.keeps and charges("ForgeLongHeat") > 0
+		boosted and charges("ForgeSteady") > 0,
+		boosted and charges("ForgeLongHeat") > 0
 	)
 	setRisk(current, ForgeRules.risk(blade, 0))
 	setRarity(current, ForgeRules.RARITIES[1], 0)
@@ -422,7 +428,7 @@ function StrikePanel.update(hit: Hit)
 	paintChips(current)
 	if hit.warded then
 		current.riskLabel.Text = "Ward!"
-		current.riskLabel.TextColor3 = Theme.INK_GOLD
+		current.riskLabel.TextColor3 = Theme.GOLD
 		task.delay(WARD_SECONDS, function()
 			-- a newer hit has repainted the label; leave it alone
 			if panel == current and current.hitCount == hitCount then

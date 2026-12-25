@@ -27,7 +27,7 @@ export type Collection = {
 	name: string,
 	have: number,
 	total: number,
-	items: { { name: string, got: boolean } },
+	items: { { name: string, got: boolean, tip: string? } },
 }
 export type Data = {
 	now: number,
@@ -96,10 +96,11 @@ function Ui.parse(raw: any): Data?
 	if type(raw.collections) == "table" then
 		for _, c in raw.collections do
 			if type(c) == "table" then
-				local items: { { name: string, got: boolean } } = {}
+				local items: { { name: string, got: boolean, tip: string? } } = {}
 				for _, it in if type(c.items) == "table" then c.items else {} do
 					if type(it) == "table" then
-						table.insert(items, { name = str(it.name, "?"), got = it.got == true })
+						local tip: string? = if type(it.tip) == "string" then it.tip else nil
+						table.insert(items, { name = str(it.name, "?"), got = it.got == true, tip = tip })
 					end
 				end
 				table.insert(collections, {
@@ -176,7 +177,13 @@ function Ui.mark(button: TextButton, on: boolean)
 	button.BackgroundColor3 = if on then Theme.GOLD else Theme.INK
 	button.BackgroundTransparency = if on then 0 else 0.1
 	button.TextColor3 = if on then Ui.INK else Theme.PARCHMENT
+	button.TextStrokeTransparency = if on then 1 else 0.7 -- a dark edge smears dark text
 end
+
+-- px around and between a list's rows, so borders, a glow and the last row's button stay whole.
+Ui.LIST_GAP = 8
+Ui.LIST_TOP = 6
+Ui.LIST_BOTTOM = 8
 
 -- A vertical scroll list that sizes its canvas to its rows.
 function Ui.list(parent: Instance): ScrollingFrame
@@ -189,19 +196,32 @@ function Ui.list(parent: Instance): ScrollingFrame
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Ui.LIST_GAP)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
+	local inset = Instance.new("UIPadding")
+	inset.PaddingTop = UDim.new(0, Ui.LIST_TOP)
+	inset.PaddingLeft = UDim.new(0, 6)
+	inset.PaddingRight = UDim.new(0, 12) -- the scroll bar
+	inset.PaddingBottom = UDim.new(0, Ui.LIST_BOTTOM)
+	inset.Parent = scroll
 	scroll.Parent = parent
 	return scroll
 end
 
--- A horizontal row of chips (wraps on narrow screens).
-function Ui.chipRow(parent: Instance): Frame
-	local row = Instance.new("Frame")
+-- A row for underlined tabs (Ui.tab) along the top of a page; it scrolls sideways when a phone's page is narrower.
+function Ui.tabRow(parent: Instance): ScrollingFrame
+	local row = Instance.new("ScrollingFrame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, -16, 0, 40)
-	row.Position = UDim2.fromOffset(8, 6)
+	row.BorderSizePixel = 0
+	row.CanvasSize = UDim2.new()
+	row.AutomaticCanvasSize = Enum.AutomaticSize.X
+	row.ScrollingDirection = Enum.ScrollingDirection.X
+	row.ScrollBarThickness = 3
+	row.ScrollBarImageColor3 = Ui.INK
+	row.Selectable = false
+	row.Size = UDim2.new(1, -16, 0, 47) -- 44 for the tabs, 3 for the bar
+	row.Position = UDim2.fromOffset(8, 2)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.Padding = UDim.new(0, 6)
@@ -211,13 +231,23 @@ function Ui.chipRow(parent: Instance): Frame
 	return row
 end
 
--- A thin progress bar with n / goal beside it.
-function Ui.bar(parent: Instance, n: number, goal: number, position: UDim2, width: number): Frame
+-- One tab of a tabRow: Theme.openTab(tab, true) underlines it.
+function Ui.tab(row: ScrollingFrame, name: string, width: number, order: number): TextButton
+	local tab = Theme.tab(row, name, 16)
+	tab.Size = UDim2.fromOffset(width, 44)
+	tab.LayoutOrder = order
+	return tab
+end
+
+local COUNT = 84 -- px for the "1,500 / 1,500" beside a bar
+
+-- A thin progress bar with n / goal beside it, `width` wide together.
+function Ui.bar(parent: Instance, n: number, goal: number, position: UDim2, width: UDim): Frame
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Ui.PAPER_DARK
 	track.BorderSizePixel = 0
 	track.Position = position
-	track.Size = UDim2.new(width, -60, 0, 10)
+	track.Size = UDim2.new(width.Scale, width.Offset - COUNT - 6, 0, 10)
 	Theme.corner(track, 2)
 	Theme.stroke(track, Ui.INK, 1, 0.6)
 	local fill = Instance.new("Frame")
@@ -228,8 +258,8 @@ function Ui.bar(parent: Instance, n: number, goal: number, position: UDim2, widt
 	fill.Parent = track
 	track.Parent = parent
 	local count = Ui.text(parent, `{Ui.thousands(math.min(n, goal))} / {Ui.thousands(goal)}`, 13)
-	count.Position = position + UDim2.new(width, -54, 0, -5)
-	count.Size = UDim2.fromOffset(54, 20)
+	count.Position = position + UDim2.new(width.Scale, width.Offset - COUNT, 0, -5)
+	count.Size = UDim2.fromOffset(COUNT, 20)
 	return track
 end
 

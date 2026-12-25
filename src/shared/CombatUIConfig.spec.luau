@@ -31,11 +31,13 @@ return function()
 	local right = 667 / 2 + (bar.slots * size + (bar.slots - 1) * bar.gap) / 2
 	assert(right <= 530 - bar.gap, `667 px phone: the bar ends at {right}, under the Quick slot`)
 	local full = CombatUIConfig.bottomRow(1280)
-	local menuWidth = CombatUIConfig.MENU_BUTTONS * (CombatUIConfig.SIZES.menu + bar.gap) - bar.gap
-	local slotsWidth = bar.slots * (bar.slot + bar.gap) - bar.gap
-	assert(full.scale == 1, "the bottom row is full size at 1280 px")
-	assert(full.menu + menuWidth / 2 == full.half and full.slots - slotsWidth / 2 == -full.half, "the row is centred")
-	assert(full.divider - (full.slots + slotsWidth / 2) == bar.divider, "the divider's left gap")
-	assert((full.menu - menuWidth / 2) - full.divider == bar.divider, "the divider's right gap")
-	assert(CombatUIConfig.bottomRow(500).half * 2 <= 500, "a narrow window fits the whole row")
+	assert(full.scale == 1, "the hotbar is full size at 1280 px")
+	assert(full.half * 2 == bar.slots * (bar.slot + bar.gap) - bar.gap, "half the hotbar's width")
+	assert(CombatUIConfig.bottomRow(300).half * 2 <= 300, "a narrow window fits the whole hotbar")
+	local vitals = CombatUIConfig.VITALS
+	assert(
+		vitals.tall == vitals.text + vitals.health + 2 * vitals.line + 3 * vitals.gap,
+		"the vitals are as tall as their rows and gaps"
+	)
+	assert(CombatUIConfig.MENU.touchSize >= 44, "a menu button is a full touch target")
 end

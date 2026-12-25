@@ -1,5 +1,5 @@
 --!strict
--- The parchment hotbar at the bottom centre (the system menu continues its row, CombatHud/Menu), in place of Roblox's Backpack bar (turned off for good here): the
+-- The hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
 -- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
 -- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
 -- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
@@ -93,7 +93,7 @@ end
 local function makeView(i: number): View
 	local button = Theme.slot(row, `Slot{i}`)
 	button.LayoutOrder = i
-	local stroke = Theme.stroke(button, Theme.WOOD_DARK, 2, 0)
+	local stroke = Theme.stroke(button, Theme.TAN, 1, 0.2)
 
 	local icon = Instance.new("ImageLabel")
 	icon.BackgroundTransparency = 1
@@ -116,7 +116,7 @@ local function makeView(i: number): View
 	sweep.AnchorPoint = Vector2.new(0, 1)
 	sweep.Position = UDim2.fromScale(0, 1)
 	sweep.Size = UDim2.fromScale(1, 0)
-	sweep.BackgroundColor3 = Theme.WOOD_DARK
+	sweep.BackgroundColor3 = Theme.INK
 	sweep.BackgroundTransparency = 0.45
 	sweep.BorderSizePixel = 0
 	sweep.ZIndex = 3
@@ -142,7 +142,7 @@ local function layout()
 	else
 		local place = CombatUIConfig.bottomRow(width)
 		size = BAR.slot * place.scale
-		position = UDim2.new(0.5, place.slots, 1, -BAR.bottom)
+		position = UDim2.new(0.5, 0, 1, -BAR.bottom)
 		list.Padding = UDim.new(0, BAR.gap * place.scale)
 	end
 	if docked or touch then
@@ -187,7 +187,7 @@ local function paint()
 		local tool, item = entry.tool, entry.item
 		local filled = entry.value ~= ""
 		local carried = tool ~= nil or entry.lantern or (item ~= nil and (counts[item] or 0) > 0)
-		view.button.BackgroundTransparency = if carried then 0 else 0.3
+		view.button.BackgroundTransparency = if carried then Theme.GLASS_ALPHA else 0.3
 		view.icon.Visible = filled
 		view.icon.ImageTransparency = if carried then 0 else 0.6
 		view.sweep.Visible = item ~= nil
@@ -195,19 +195,19 @@ local function paint()
 		view.count.Text = if item then tostring(counts[item] or 0) elseif lampKey then "L" else ""
 		local held = (tool ~= nil and char ~= nil and tool.Parent == char)
 			or (entry.lantern and player:GetAttribute("IsLightOn") == true)
-		view.stroke.Color = if held then Theme.GOLD else Theme.WOOD_DARK
-		view.stroke.Thickness = if held then 3 else 2
+		view.stroke.Color = if held then Theme.GOLD else Theme.TAN
+		view.stroke.Thickness = if held then 3 else 1
 		if tool and tool.TextureId ~= "" then
 			view.icon.Image = tool.TextureId
 			view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
 			view.icon.ImageColor3 = Color3.new(1, 1, 1)
 		elseif entry.lantern then
 			Icons.setHud(view.icon, "Lantern")
-			view.icon.ImageColor3 = Theme.WOOD_DARK
+			view.icon.ImageColor3 = Theme.TAN_LIGHT
 		elseif filled then
 			local name = string.gsub(entry.value, "^tool:", "")
 			Icons.setBag(view.icon, name)
-			view.icon.ImageColor3 = Icons.TINT[name] or Theme.WOOD_DARK
+			view.icon.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
 		end
 	end
 	changedEvent:Fire()
@@ -269,7 +269,9 @@ function Hotbar.use(itemId: string): boolean
 	if not hum or not effect or (counts[itemId] or 0) <= 0 or os.clock() < readyAt then
 		return false
 	end
-	if effect.seconds == nil and hum.Health >= hum.MaxHealth then
+	local poisoned = ((player:GetAttribute("PoisonedUntil") :: number?) or 0) > workspace:GetServerTimeNow()
+	local needed = effect.taste or (effect.cure and poisoned) -- worth using at full health
+	if effect.seconds == nil and not needed and hum.Health >= hum.MaxHealth then
 		return false -- the server refuses it too: nothing would be spent
 	end
 	Net.fireServer("Consumables.Use", itemId)

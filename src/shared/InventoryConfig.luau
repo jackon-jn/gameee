@@ -6,17 +6,17 @@ local InventoryConfig = {}
 -- One thing in the bag: `id` is an Items id, "tool:<name>" for a held or stowed tool (kind "Weapon") or "fish:<id>".
 -- `value` is what the whole stack sells for.
 export type Entry = { id: string, name: string, kind: string, rarity: string, count: number, value: number }
--- A stat now and after using or equipping something: `text` for the stats sheet, `after` alone for a phone's strip.
-export type Change = { text: string, after: string, gain: boolean }
+-- What using or equipping something does to a stat: `delta` ("+40", "-7%") for the stats bar, `after` alone for a phone's.
+export type Change = { delta: string, after: string, gain: boolean }
 export type Tab = { id: string, kinds: { [string]: boolean }?, weight: number }
 export type Slot = { id: string, label: string, side: number, row: number, shortRow: number?, open: boolean }
 
--- `weight`: share of the tab row, by label length.
+-- `weight`: share of the tab row, by label length; the narrowest is still a thumb (44 px) wide on a small phone.
 InventoryConfig.TABS = {
-	{ id = "All", kinds = nil, weight = 0.14 },
-	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Gear = true, Blade = true }, weight = 0.28 },
-	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.32 },
-	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.26 },
+	{ id = "All", kinds = nil, weight = 0.17 },
+	{ id = "Equipment", kinds = { Weapon = true, Armour = true, Gear = true, Blade = true }, weight = 0.27 },
+	{ id = "Consumables", kinds = { Potion = true, Food = true, Remedy = true }, weight = 0.31 },
+	{ id = "Materials", kinds = { Material = true, Fish = true, Trophy = true }, weight = 0.25 },
 } :: { Tab }
 
 InventoryConfig.SORTS = { "Type", "Rarity", "Quantity", "Value" }
@@ -64,9 +64,10 @@ InventoryConfig.GRID = {
 	columns = 6,
 	rows = 5, -- in view at most; the rest scrolls
 	gap = 5,
-	cellShare = 0.07, -- of the screen height
-	cellMin = 44, -- a finger
-	cellMax = 72,
+	cellShare = 0.076, -- of the screen height
+	cellMin = 44, -- a finger: every cell of the short layout
+	cellWide = 50, -- the smallest on a bigger screen
+	cellMax = 80,
 }
 InventoryConfig.SHORT_SCREEN = 520 -- px of height: phones get the short layout below this
 InventoryConfig.NARROW_SCREEN = 700 -- px of width: and below this
@@ -122,7 +123,7 @@ function InventoryConfig.list(entries: { Entry }, tab: Tab, sortBy: string, rari
 	return shown
 end
 
--- "Speed 24 -> 30 (+25%)" and "Health 60 -> 100 (+40)", or nil when nothing would change.
+-- "+25%" for speed and "+40" for health, or nil when nothing would change.
 local function change(from: number, to: number, percent: boolean): Change?
 	from, to = math.round(from), math.round(to)
 	if from == to then
@@ -130,7 +131,7 @@ local function change(from: number, to: number, percent: boolean): Change?
 	end
 	local by = if percent then math.round((to / math.max(1, from) - 1) * 100) else to - from
 	local sign = if by > 0 then "+" else ""
-	return { text = `{from} -> {to} ({sign}{by}{if percent then "%" else ""})`, after = tostring(to), gain = to > from }
+	return { delta = `{sign}{by}{if percent then "%" else ""}`, after = tostring(to), gain = to > from }
 end
 
 -- What a Consumables effect would do to the stats. `speed` already has the running buff (`buff`, 1 for none) in it,

@@ -39,6 +39,8 @@ Icons.POI = {
 	sealCircleSouth = RIFT,
 	catacombs = "rbxassetid://132909828919485",
 	crystalMineGate = "rbxassetid://113777888742845",
+	whisperdeepCave = "rbxassetid://113777888742845",
+	sableveinMine = "rbxassetid://113777888742845",
 } :: { [string]: string }
 
 function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel
@@ -98,7 +100,24 @@ Icons.BAG = {
 	Fireball = 32,
 	Blink = 33,
 	Speed = 35,
+	Mana = 13, -- the starlight phial
 	Pickaxe = 3,
+	-- #158's goods share the nearest cell until they have their own
+	Timber = 1,
+	Heartwood = 1,
+	Blackwood = 1,
+	Widowleaf = 6,
+	Palebane = 0,
+	Cinderthorn = 1,
+	Rotcap = 2,
+	RawWildHerb = 6,
+	RawWidowleaf = 6,
+	RawMoonpetal = 0,
+	RawPalebane = 0,
+	RawEmberroot = 1,
+	RawCinderthorn = 1,
+	RawGlowcap = 2,
+	RawRotcap = 2,
 } :: { [string]: number }
 
 -- Points an ImageLabel at one Bag icon.
@@ -109,20 +128,25 @@ function Icons.setBag(icon: ImageLabel, name: string)
 	icon.ImageRectOffset = Vector2.new(cell % SHEET_COLUMNS, cell // SHEET_COLUMNS) * SHEET_CELL
 end
 
--- What each usable item and tool is tinted on paper; one without an entry is drawn in dark wood.
+-- What each usable item and tool is tinted on dark glass (4.5:1 or more); one without an entry is drawn in pale gold.
 Icons.TINT = {
-	Pickaxe = Color3.fromRGB(74, 84, 96),
-	HealingDraught = Color3.fromRGB(172, 44, 40),
-	SwiftTonic = Color3.fromRGB(34, 110, 134),
-	EmberElixir = Color3.fromRGB(196, 86, 26),
-	StarlightPhial = Color3.fromRGB(94, 72, 156),
-	HerbStew = Color3.fromRGB(76, 112, 48),
-	RoastMeat = Color3.fromRGB(144, 74, 36),
-	["Fishing Rod"] = Color3.fromRGB(58, 98, 128),
-	GrilledFish = Color3.fromRGB(58, 98, 128),
-	HoneyBread = Color3.fromRGB(176, 116, 32),
-	Fireball = Color3.fromRGB(204, 78, 22),
-	Blink = Color3.fromRGB(96, 66, 160),
+	Pickaxe = Color3.fromRGB(176, 186, 198),
+	Axe = Color3.fromRGB(206, 160, 112),
+	Widowleaf = Color3.fromRGB(198, 150, 226),
+	Palebane = Color3.fromRGB(198, 150, 226),
+	Cinderthorn = Color3.fromRGB(198, 150, 226),
+	Rotcap = Color3.fromRGB(198, 150, 226),
+	HealingDraught = Color3.fromRGB(236, 104, 92),
+	SwiftTonic = Color3.fromRGB(92, 190, 220),
+	EmberElixir = Color3.fromRGB(240, 140, 70),
+	StarlightPhial = Color3.fromRGB(170, 146, 240),
+	HerbStew = Color3.fromRGB(146, 190, 96),
+	RoastMeat = Color3.fromRGB(214, 140, 92),
+	["Fishing Rod"] = Color3.fromRGB(126, 176, 214),
+	GrilledFish = Color3.fromRGB(126, 176, 214),
+	HoneyBread = Color3.fromRGB(236, 182, 84),
+	Fireball = Color3.fromRGB(246, 128, 64),
+	Blink = Color3.fromRGB(176, 140, 244),
 } :: { [string]: Color3 }
 
 -- The HUD's line icons, drawn by tools/ui/make_hud_icons.py: 128 px cells, three to a row.

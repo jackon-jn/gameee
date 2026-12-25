@@ -22,28 +22,25 @@ local function closeMenu()
 end
 
 local function openMenu(list: any)
-	closeMenu()
 	if type(list) ~= "table" then
 		return
 	end
-	local screen = Theme.screen("IslandMenu", 12)
+	Theme.claimPanel(closeMenu) -- closes whichever panel was open, this one included
+	local screen = Theme.screen("IslandMenu", 21) -- as the Bag
 	menu = screen
 	local panel = Theme.panel(screen, "Window")
-	panel.BackgroundTransparency = 0.05
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.9, 0.7)
+	panel.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(380, 440)
 	limit.Parent = panel
 	local title = Theme.label(panel, "Sky Islands", { size = 26, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(12, 8)
 	title.Size = UDim2.new(1, -110, 0, 34)
-	local close = Theme.button(panel, "Close", 16)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -8, 0, 6)
-	close.Size = UDim2.fromOffset(84, 36)
-	close.Activated:Connect(closeMenu)
+	Theme.sealButton(panel).Activated:Connect(closeMenu)
+	Theme.ornaments(panel)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
@@ -57,6 +54,7 @@ local function openMenu(list: any)
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
+	Theme.rowInset(scroll)
 	scroll.Parent = panel
 	local sky = Theme.button(scroll, "Sky Archipelago", 18)
 	sky.LayoutOrder = -1
@@ -86,8 +84,8 @@ function PlayerIsland.start()
 	Build.start()
 	Shop.start()
 	Net.onClient("PlayerIsland.Menu", openMenu)
-	Net.onClient("PlayerIsland.ShopView", function(ownerId: any, rows: any)
-		if type(ownerId) == "number" and type(rows) == "table" then
+	Net.onClient("PlayerIsland.ShopView", function(ownerId: any, rows: any, opens: any)
+		if type(ownerId) == "number" and type(rows) == "table" and (opens == true or Shop.shows(ownerId)) then
 			Shop.open(ownerId, rows)
 		end
 	end)
@@ -96,6 +94,9 @@ function PlayerIsland.start()
 			return
 		end
 		Build.say(ok == true, text)
+		if Shop.say(ok == true, text) then
+			return
+		end
 		Banners.toast(
 			if ok == true then "Island" else "Island - not done",
 			text,
