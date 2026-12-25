@@ -195,7 +195,7 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 		return
 	end
 	local whole = delay + StormLift.DOWN
-	stun(target, whole, true)
+	stun(target, whole + StormLift.UP, true)
 	local root = rootOf(target)
 	if not root then
 		target:SetAttribute("Thrown", spot) -- read by Systems/Ecosystem
@@ -204,7 +204,7 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 		return -- a practice dummy: each client shows it by itself
 	end
 	lifted[target] = true
-	Ragdoll.knock(target, whole)
+	Ragdoll.knock(target, whole + StormLift.UP) -- limp until it is upright: stiff legs would push it off the floor
 	local humanoid = target:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.PlatformStand = true -- it neither walks nor stands up by itself
@@ -233,15 +233,18 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 			tumble.Enabled = true
 		end)
 	end
+	local _, yaw = root.CFrame:ToOrientation()
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = grip
+	turn.MaxTorque, turn.Responsiveness = math.huge, 60
+	turn.CFrame = CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.pi / 2, 0, 0)
+	turn.Enabled = false
+	turn.Parent = grip
 	-- laid on its back first, still up there: falling flat its limbs trail above it and do not end up under it
 	task.delay(math.max(delay - StormLift.SLAM - StormLift.TURN, 0), function()
 		tumble:Destroy()
-		local flat = Instance.new("AlignOrientation")
-		flat.Mode = Enum.OrientationAlignmentMode.OneAttachment
-		flat.Attachment0 = grip
-		flat.MaxTorque, flat.Responsiveness = math.huge, 60
-		flat.CFrame = CFrame.Angles(math.pi / 2, 0, 0)
-		flat.Parent = grip
+		turn.Enabled = true
 	end)
 	task.delay(delay - StormLift.SLAM, function()
 		move.Position = spot + Vector3.new(0, 1.1, 0)
@@ -250,7 +253,14 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	task.delay(delay + 0.05, function()
 		move.MaxForce = root.AssemblyMass * workspace.Gravity * 4 -- held down, but not pressed into the floor
 	end)
+	-- stood up by hand: a body let go while it lies in the floor is shot into the air
 	task.delay(whole, function()
+		move.Position = spot + Vector3.new(0, 3, 0)
+		move.MaxVelocity = 3 / StormLift.UP
+		turn.CFrame = CFrame.Angles(0, yaw, 0)
+		turn.Responsiveness = 30
+	end)
+	task.delay(whole + StormLift.UP, function()
 		grip:Destroy()
 		lifted[target] = nil
 		if humanoid and humanoid.Health > 0 then

@@ -10,7 +10,7 @@ StormLift.HIGH = 16.5 -- studs above the floor, just out of the top of the torna
 StormLift.TURN = 0.2 -- seconds before the slam in which the body is laid on its back
 StormLift.SLAM = 0.1 -- seconds from up there into the ground; it ends as the damage falls
 StormLift.DOWN = 0.55 -- seconds they stay pinned
-StormLift.UP = 0.3 -- seconds to stand up again, for a body without physics
+StormLift.UP = 0.3 -- seconds to stand up again
 StormLift.RING = 2 -- studs from the middle, for all but the first
 
 -- Is this one too strong to be caught, or moved by nobody? Such a target only takes the damage.

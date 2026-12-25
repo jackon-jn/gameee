@@ -336,6 +336,14 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 	local rest = if creature then half else 3 -- from the floor to the middle of the body
 	local lying = if creature then math.max(root.Size.Z / 2, 1.1) else 1.1 -- and when it is on its back
 	local whole = delay + StormLift.DOWN + StormLift.UP
+	-- it flies through the same middle as the players: solid, it would knock them out of the storm
+	local solid: { BasePart } = {}
+	for _, part in target:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			part.CanCollide = false
+			table.insert(solid, part)
+		end
+	end
 	run(whole, function(k)
 		if not root.Parent then
 			return
@@ -361,6 +369,9 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 		target:SetAttribute("Lifted", nil)
 		if root.Parent and not creature then
 			root.CFrame = from
+		end
+		for _, part in solid do
+			part.CanCollide = true
 		end
 	end)
 end
