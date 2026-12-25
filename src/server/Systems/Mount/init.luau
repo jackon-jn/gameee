@@ -3,7 +3,8 @@
 -- "Mount.Ride" (or the owner's prompt on it) gets on and off. A waiting mount is an invisible anchored part tagged
 -- "Mount" (attributes Owner, MountId, MountSkin); a rider has the Player attribute "Riding", and "MountId" and
 -- "MountSkin" say on what, or what a call would bring. "Mount.Rear" stamps the attribute "MountRear" for the other
--- clients. Buying and choosing: Stable.
+-- clients. In deep water a call brings the sea mount ("SeaMount" names it), elsewhere the chosen land mount. Buying and
+-- choosing: Stable.
 -- Clients draw both and the rider's own client moves the character, as in surfing, while MountGuard judges where that
 -- goes. Contract: docs/MVP-SPEC.md "Mount".
 local CollectionService = game:GetService("CollectionService")
@@ -18,6 +19,7 @@ local Realms = require(ReplicatedStorage.Shared.Realms)
 local Stable = require(script.Stable)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
 
 local TAG = "Mount"
 local GROUND_UP = 4 -- studs above the root where the look for ground starts: a slope, not a roof or the floor above
@@ -25,6 +27,8 @@ local CALL_DOWN = 9 -- studs below the root: lower ground is out of the prompt's
 local LEAVE_DOWN = 24 -- the same for a rider getting off, who may be in the middle of a jump
 local TICK = 1 -- seconds between looks at the leash and the wait
 local SETTLE = 1 -- seconds until the next look at a rider who was put back: their client hears of it a moment later
+local SWELL = 2 -- studs a sea mount's water line may be over the water and still count as in it
+local ASTERN = { 0, -8, -16 } -- studs along its way where a sea mount looks for deep water once its rider is off
 local HOP = 4 -- studs a mount's hooves may be off the steepest ground and still count as on it
 
 type Waiting = { part: Part, leavesAt: number }
@@ -37,6 +41,9 @@ local nextRear: { [Player]: number } = {} -- the same for rearing
 local rides: { [Player]: MountGuard.Track } = {} -- each rider's latest ride, which also tells one ride from the next
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 local folder: Folder
+local water = RaycastParams.new()
+water.FilterType = Enum.RaycastFilterType.Include
+water.FilterDescendantsInstances = { workspace.Terrain }
 
 PlayerData.register("Mounts", { owned = {}, selected = MountConfig.DEFAULT, skins = {} })
 
@@ -45,26 +52,27 @@ local function rootOf(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- The mount and skin a call brings, or nil: none unlocked, or the save is not loaded yet.
-local function mountOf(player: Player): (string?, string?)
+-- The mount and skin a call brings, at sea or elsewhere, or nil: none unlocked, or the save is not loaded yet.
+local function mountOf(player: Player, sea: boolean): (string?, string?)
 	local data = PlayerData.get(player)
 	if not data then
 		return nil, nil
 	end
-	return MountConfig.chosen(data.Mounts, Stable.granted(player))
+	return MountConfig.chosen(data.Mounts, Stable.granted(player), sea)
 end
 
 -- Tells the clients what a call brings now. A rider keeps what they ride.
 local function publish(player: Player)
 	if player:GetAttribute("Riding") ~= true then
-		local id, skin = mountOf(player)
+		local id, skin = mountOf(player, false)
+		player:SetAttribute("SeaMount", (mountOf(player, true)))
 		player:SetAttribute("MountId", id)
 		player:SetAttribute("MountSkin", skin)
 	end
 end
 
--- The player's root when they may call a mount or get on one: they own one and are free to ride.
-local function ready(player: Player): BasePart?
+-- The player's root when they are free to call a mount, or a sea mount, or to get on it.
+local function ready(player: Player, sea: boolean): BasePart?
 	local char, root = player.Character, rootOf(player)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if
@@ -72,9 +80,8 @@ local function ready(player: Player): BasePart?
 		or not hum
 		or hum.Health <= 0
 		or hum.Sit
-		or hum:GetState() == Enum.HumanoidStateType.Swimming
+		or (not sea and hum:GetState() == Enum.HumanoidStateType.Swimming)
 		or char:GetAttribute("Ragdolled") ~= nil
-		or not mountOf(player)
 		or player:GetAttribute("Surfing") ~= nil
 		or player:GetAttribute("Riding") == true
 	then
@@ -109,11 +116,20 @@ local function groundUnder(at: Vector3, down: number, params: RaycastParams): Ve
 	if not hit or hit.Normal.Y < MountConfig.STEEP then
 		return nil
 	end
-	local water = RaycastParams.new()
-	water.FilterType = Enum.RaycastFilterType.Include
-	water.FilterDescendantsInstances = { workspace.Terrain }
 	local wet = workspace:Raycast(from, hit.Position - from, water)
 	return if wet and wet.Material == Enum.Material.Water then nil else hit.Position
+end
+
+-- Where the water line of a sea mount goes at `at`: there if that is under water, or on the surface close below. Nil
+-- without WATER_DEPTH of water under it.
+local function swimsAt(at: Vector3, params: RaycastParams): Vector3?
+	local down = Vector3.new(0, -MountConfig.WATER_DEPTH, 0)
+	local over = depthAt(at + down)
+	if not over then
+		return nil
+	end
+	local line = at + down + Vector3.new(0, math.min(over, MountConfig.WATER_DEPTH), 0)
+	return if workspace:Raycast(line, down, params) or workspace:Raycast(at, line - at, params) then nil else line
 end
 
 local function inUpdraft(at: Vector3): boolean
@@ -128,8 +144,12 @@ local function inUpdraft(at: Vector3): boolean
 	return false
 end
 
--- True where something carries a land mount: ground under its hooves, a realm's lift or a wind column.
+-- True where something carries the mount: water, or for a land mount ground under its hooves, a realm's lift or a wind
+-- column.
 local function footed(at: Vector3, row: MountConfig.Mount, params: RaycastParams): boolean
+	if row.kind == "Water" then -- over a sea floor the lower point is in the ground
+		return depthAt(at) ~= nil or depthAt(at - Vector3.new(0, row.seat + SWELL, 0)) ~= nil
+	end
 	return workspace:Raycast(at, Vector3.new(0, -(row.seat / MountConfig.STEEP + HOP), 0), params) ~= nil
 		or Realms.liftAt(at) ~= nil
 		or inUpdraft(at)
@@ -151,7 +171,7 @@ end
 
 local ride: (player: Player) -> ()
 
--- Sets a waiting mount down on `ground`. It leaves by itself after WAIT_TIME or once its owner is past the leash.
+-- Sets a waiting mount down on `ground`, or at that water line. It leaves by itself after WAIT_TIME or once its owner is past the leash.
 local function place(player: Player, id: string, skin: string, ground: Vector3, look: Vector3)
 	dismiss(player)
 	local row = MountConfig.MOUNTS[id]
@@ -225,10 +245,14 @@ local function watch(player: Player, root: BasePart, row: MountConfig.Mount, tra
 end
 
 function ride(player: Player)
-	local mount, root = waiting[player], ready(player)
-	if mount and root and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
-		local id = mount.part:GetAttribute("MountId") :: string
-		local row = MountConfig.MOUNTS[id]
+	local mount = waiting[player]
+	if not mount then
+		return
+	end
+	local id = mount.part:GetAttribute("MountId") :: string
+	local row = MountConfig.MOUNTS[id]
+	local root = ready(player, row.kind == "Water")
+	if root and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
 		local track = MountGuard.begin(row, mount.part.Position, rides[player])
 		rides[player] = track
 		player:SetAttribute("MountId", id)
@@ -245,21 +269,36 @@ local function getOff(player: Player)
 	if player:GetAttribute("Riding") ~= true then
 		return
 	end
+	local id, skin = player:GetAttribute("MountId") :: string, player:GetAttribute("MountSkin") :: string
 	player:SetAttribute("Riding", nil)
 	local root = rootOf(player)
 	if not root or moved(player, root) then
 		return
 	end
-	local ground = groundUnder(root.Position, LEAVE_DOWN, solidParams())
+	local row, look, params = MountConfig.MOUNTS[id], flatLook(root), solidParams()
+	local ground: Vector3?
+	if row.kind == "Water" then
+		local line = root.Position - Vector3.new(0, row.seat, 0)
+		local below = workspace:Raycast(line, Vector3.new(0, -LEAVE_DOWN, 0), water)
+		if below and below.Material == Enum.Material.Water then -- in the middle of a leap
+			line = below.Position
+		end
+		for _, along in ASTERN do
+			ground = ground or swimsAt(line + look * along, params)
+		end
+	else
+		ground = groundUnder(root.Position, LEAVE_DOWN, params)
+	end
 	if ground then
-		local id, skin = player:GetAttribute("MountId"), player:GetAttribute("MountSkin")
-		place(player, id :: string, skin :: string, ground, flatLook(root))
+		place(player, id, skin, ground, look)
 	end
 end
 
 local function call(player: Player)
-	local root = ready(player)
-	local id, skin = mountOf(player)
+	local at, params = rootOf(player), solidParams()
+	local sea = at ~= nil and swimsAt(at.Position, params) ~= nil
+	local root = ready(player, sea)
+	local id, skin = mountOf(player, sea)
 	local now = os.clock()
 	if not root or not id or not skin or now < (nextCall[player] or 0) then
 		return
@@ -270,12 +309,13 @@ local function call(player: Player)
 		dismiss(player) -- one further off comes to the player's side instead
 		return
 	end
-	local look, params = flatLook(root), solidParams()
+	local look = flatLook(root)
 	for _, side in { 1, -1 } do -- the right side first
 		local aside = Vector3.new(-look.Z, 0, look.X) * side * MountConfig.CALL_AHEAD
 		local wall = workspace:Raycast(root.Position, aside, params)
 		if not wall or wall.Normal.Y >= MountConfig.STEEP then
-			local ground = groundUnder(root.Position + aside, CALL_DOWN, params)
+			local beside = root.Position + aside
+			local ground = if sea then swimsAt(beside, params) else groundUnder(beside, CALL_DOWN, params)
 			if ground then
 				place(player, id, skin, ground, look)
 				return
@@ -287,7 +327,7 @@ end
 -- The rider's own client rears at once; the others see it by the attribute, which only marks the moment.
 local function rear(player: Player)
 	local now = os.clock()
-	if player:GetAttribute("Riding") == true and now >= (nextRear[player] or 0) then
+	if MountConfig.ridden(player) == "Land" and now >= (nextRear[player] or 0) then
 		nextRear[player] = now + MountConfig.REAR_COOLDOWN * 0.9 -- two calls may arrive closer than they were sent
 		player:SetAttribute("MountRear", workspace:GetServerTimeNow())
 	end
@@ -338,6 +378,9 @@ local function track(player: Player)
 			end)
 		end
 	end
+	player:GetAttributeChangedSignal("Riding"):Connect(function() -- MountId was the ridden one's
+		publish(player)
+	end)
 	player:GetAttributeChangedSignal("Surfing"):Connect(function() -- one ride at a time
 		if player:GetAttribute("Surfing") ~= nil then
 			getOff(player)

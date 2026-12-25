@@ -2,6 +2,8 @@
 -- Headless spec for the mounts' rows and shared numbers (`lune run test`).
 local Ecosystem = require(script.Parent.Ecosystem)
 local MountConfig = require(script.Parent.MountConfig)
+local SeaLayout = require(script.Parent.SeaLayout)
+local SeaMonsterData = require(script.Parent.SeaMonsterData)
 local SurfConfig = require(script.Parent.SurfConfig)
 
 return function()
@@ -14,7 +16,17 @@ return function()
 
 	for id, row in MountConfig.MOUNTS do
 		assert(row.trot < row.gallop, `{id}: a gallop is faster than a trot`)
-		assert(row.gallop < SurfConfig.SPEED, `{id}: sword surfing stays the fastest way over open land`)
+		if row.kind == "Water" then
+			local rider = SeaLayout.SEA_Y + row.seat
+			assert(
+				not SeaMonsterData.swims(Vector3.new(0, rider, SeaLayout.HALF + 500)),
+				`{id}: monsters leave it alone`
+			)
+			assert(row.dive and row.dive < row.gallop, `{id}: dives, slower than it swims`)
+		else
+			assert(row.gallop < SurfConfig.SPEED, `{id}: sword surfing stays the fastest way over open land`)
+			assert(row.sounds.rear, `{id}: rears with a sound`)
+		end
 		assert(row.skins[row.skin], `{id}: its default skin exists`)
 		assert((row.unlock == nil) ~= (row.price == nil), `{id}: is either earned or bought`)
 		assert(not row.price or (row.price > 0 and row.price % 1 == 0), `{id}: has a real price`)
@@ -41,13 +53,24 @@ return function()
 		return attribute == "MountUnlocked"
 	end
 	local fresh = { owned = {}, selected = MountConfig.DEFAULT, skins = {} } :: MountConfig.Saved
-	assert(MountConfig.chosen(fresh, none) == nil, "nothing before the stable")
-	local id, skin = MountConfig.chosen(fresh, story)
+	assert(MountConfig.chosen(fresh, none, false) == nil, "nothing before the stable")
+	local id, skin = MountConfig.chosen(fresh, story, false)
 	assert(id == "Stag" and skin == "Rune", "the story's stag in its own coat")
 	local gone = { owned = { Moa = true }, selected = "Moa", skins = { Stag = "Gold" } } :: MountConfig.Saved
-	id, skin = MountConfig.chosen(gone, story)
+	id, skin = MountConfig.chosen(gone, story, false)
 	assert(id == "Stag" and skin == "Rune", "an id or skin that no longer exists falls back")
-	assert(MountConfig.chosen(gone, none) == nil, "an id that no longer exists grants nothing")
+	assert(MountConfig.chosen(gone, none, false) == nil, "an id that no longer exists grants nothing")
+
+	-- At sea.
+	local function both(attribute: string): boolean
+		return attribute == "MountUnlocked" or attribute == "SharkUnlocked"
+	end
+	assert(MountConfig.chosen(fresh, story, true) == nil, "a stag does not come to deep water")
+	assert(MountConfig.chosen(fresh, both, true) == "Shark", "the shark does, whatever is selected")
+	assert(MountConfig.chosen(fresh, both, false) == "Stag", "and never on land")
+	local tamer = { owned = {}, selected = "Shark", skins = {} } :: MountConfig.Saved
+	assert(MountConfig.chosen(tamer, both, false) == "Stag", "not even when it is selected")
+	assert(MountConfig.refuse(fresh, "Shark", none, 1e6), "the shark is earned, not bought")
 
 	-- Buying.
 	assert(MountConfig.refuse(fresh, "Horse", none, 499), "too little gold")
@@ -56,15 +79,15 @@ return function()
 	assert(MountConfig.refuse(fresh, "Moa", none, 1e6), "nothing to buy under an unknown id")
 	local rider = { owned = { Horse = true }, selected = "Horse", skins = { Horse = "Zebra" } } :: MountConfig.Saved
 	assert(MountConfig.refuse(rider, "Horse", none, 1e6), "not twice")
-	local bought, coat = MountConfig.chosen(rider, story)
+	local bought, coat = MountConfig.chosen(rider, story, false)
 	assert(bought == "Horse" and coat == "Zebra", "the bought horse in the coat picked for it")
 
 	-- One more row is one more mount.
 	MountConfig.MOUNTS.Wolf = table.clone(MountConfig.MOUNTS.Stag)
 	MountConfig.MOUNTS.Wolf.unlock = nil
 	local pack = { owned = { Wolf = true }, selected = "Wolf", skins = {} } :: MountConfig.Saved
-	assert(MountConfig.chosen(pack, story) == "Wolf", "the selected mount wins")
+	assert(MountConfig.chosen(pack, story, false) == "Wolf", "the selected mount wins")
 	pack.owned = {}
-	assert(MountConfig.chosen(pack, story) == "Stag", "selecting is not owning")
+	assert(MountConfig.chosen(pack, story, false) == "Stag", "selecting is not owning")
 	MountConfig.MOUNTS.Wolf = nil :: any
 end
