@@ -88,7 +88,7 @@ local function farOf(root: BasePart, step: number, rate: number)
 		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit
 		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
 		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 * k else math.max(size.X, size.Z) / 2 + 1.7 * k
-		local at = CFrame.lookAlong(middle - way * reach + out.Unit * 0.9 * k, way, out)
+		local at = CFrame.lookAlong(middle - way * reach + out.Unit * 1.3 * k, way, out)
 		at = Doors.toEye(at)
 		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
 			return if body and body.Parent then at + (body:GetPivot().Position - from) else at

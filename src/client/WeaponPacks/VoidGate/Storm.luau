@@ -30,7 +30,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		heart = at + Vector3.new(0, math.clamp(box.Y, 4, 20) / 2, 0)
 	end
 	local k = math.clamp(size.Y / 5, 1, 2.8)
-	local ring = math.max(math.max(size.X, size.Z) / 2 + 2.2 * k, 4.4 * k)
+	local ring = math.max(math.max(size.X, size.Z) / 2 + 3.2 * k, 5.6 * k)
 	local root = char.PrimaryPart
 	local way = if root then heart - root.Position else Vector3.zAxis
 	way = Vector3.new(way.X, 0, way.Z)
@@ -43,7 +43,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local below = CFrame.lookAlong(floor, Vector3.yAxis, side)
 	Doors.open(function()
 		return below
-	end, 2.9 * k, SHUTS + 0.12, 8)
+	end, 3.4 * k, SHUTS + 0.6, 8) -- the last one to shut
 	Dust.haze(floor + Vector3.new(0, 0.6, 0), 1.3 * k, math.ceil(6 * scale))
 	Dust.star(heart, 1.1 * k, nil, 0)
 
@@ -52,7 +52,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	for i = 1, DOORS do
 		local a = rad(-AWAY + 2 * AWAY * (i - 1) / (DOORS - 1))
 		local out = ahead * math.cos(a) + side * math.sin(a)
-		local lift = (if i % 2 == 0 then 1.9 else 0.1) * k
+		local lift = (if i % 2 == 0 then 2.9 else 0.5) * k
 		local from = heart + out * ring + Vector3.new(0, lift, 0)
 		local look = (heart - from).Unit
 		local lean = rad(if i % 2 == 0 then -34 else 28)
@@ -63,7 +63,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			local seen = Doors.toEye(door)
 			Doors.open(function()
 				return seen
-			end, 1.95 * k, SHUTS - starts - 0.02, 4)
+			end, 2.4 * k, SHUTS - starts - 0.02, 4)
 		end)
 	end
 
@@ -71,12 +71,12 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local door = doors[i]
 		Doors.blade(function()
 			return door
-		end, 1.1 * k, 1.15, 84)
+		end, 1.45 * k, 1.15, 84)
 		-- the slit it leaves runs through the middle of the enemy
 		local lies = CFrame.lookAlong(heart, door.LookVector, door.YVector)
 		Doors.slit(function()
-			return lies * CFrame.new(0, 1.2 * k, 2.2 * k)
-		end, 4.6 * k, 1.2, false, stay)
+			return lies * CFrame.new(0, 1.2 * k, 2.6 * k)
+		end, 5.8 * k, 1.2, false, stay)
 	end
 	for n, beat in BEATS do
 		task.delay(beat - LEAD, function()
@@ -97,7 +97,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		for _, door in doors do
 			Doors.blade(function()
 				return door
-			end, 1.25 * k, 1, 90)
+			end, 1.6 * k, 1, 90)
 		end
 		local flat = CFrame.fromMatrix(heart, ahead, side) * CFrame.Angles(rad(12), 0, 0)
 		Cut.slash(function()

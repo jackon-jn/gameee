@@ -1,6 +1,7 @@
 --!strict
 -- What the show of the Void Gate stands on: copies of the uploaded pieces (doors, sky, cuts, and the scythe itself for
 -- what comes out of a far door), kept for reuse, and a clock for things that last a while.
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -126,6 +127,9 @@ function Stage.warm()
 	if not WeaponModels.load(ID) then
 		return
 	end
+	pcall(function()
+		ContentProvider:PreloadAsync((script.Parent :: Instance):FindFirstChild("Skins"):GetChildren())
+	end)
 	local shown: { Piece } = {}
 	for _, name in { "Blade3", "Door1", "Sky", "Gate", "LidLeft", "Cut3", "Ring3" } do
 		local piece = Stage.take(name)
@@ -134,7 +138,7 @@ function Stage.warm()
 			table.insert(shown, piece)
 		end
 	end
-	Stage.run(8, function()
+	Stage.run(12, function()
 		for i, piece in shown do
 			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 4, 0, -6)
 		end
