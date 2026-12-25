@@ -288,6 +288,7 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 	end
 	local grown = math.clamp(tall / 5, 1, 2.3)
 	local scale = SCALE * grown
+	local shine = math.sqrt(grown) -- light adds up: at full size the last blow on a giant is one white blot
 	local flat = Vector3.new(way.X, 0, way.Z)
 	flat = if flat.Magnitude > 0.05 then flat.Unit else -Vector3.zAxis
 	local from = sideOf(at, Vector3.new(0, 1, 0):Cross(flat), WAY * scale)
@@ -399,8 +400,8 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 		end
 		if not struck and t >= HIT then
 			struck = true
-			Sky.flash(middle + Vector3.yAxis * 1.5 * grown, 12 * grown * small, 0.42)
-			Sky.sparks(middle, -from + Vector3.yAxis * 1.4, 26, 1.5 * grown * small)
+			Sky.flash(middle + Vector3.yAxis * 1.5 * grown, 12 * shine * small, 0.42)
+			Sky.sparks(middle, -from + Vector3.yAxis * 1.4, math.round(26 / shine), 1.5 * shine * small)
 			Kit.flash(middle, Sky.NIGHT, 22)
 			Kit.burst(Bull.DUST, CFrame.new(at + Vector3.yAxis * 0.4), Color3.fromRGB(236, 238, 250), 1.5 * grown, 9)
 			local ground = Kit.floor(at + Vector3.yAxis * 3)

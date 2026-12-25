@@ -67,4 +67,6 @@ Fast anime swings with a short airy tail, a soft deep pulse for each star, no be
 - Not to be confused with DarkStar (violet black hole), Dawnbreaker (blue shards) or MothQueen (moth wings).
 
 ## Open
-Nothing has been built or tested yet.
+Tested in a local test place with one player: the first draw by day, by night and in first person; the combo standing, running and with a dash, at attack speeds 0.5, 1 and 2.5; the summon on one dummy, three moving dummies, a dummy 3.2 times as large and a creature 22 studs tall; the block against the Sparring Bot (blocked hit, perfect block, broken guard) in both views; the Sparring Bot as wielder; the lowest graphics tier; ten rounds of drawing and putting away without leftovers.
+
+Not tested: gamepad, phone, a second real player, the live place.
