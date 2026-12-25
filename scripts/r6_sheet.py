@@ -3,6 +3,7 @@
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 \
         -P scripts/r6_sheet.py -- <clips.luau> <out folder> <front|back|side> <frames> [clip or clip:from:to ...]
 
+STAFF=1 in the environment draws a staff in place of the sword.
 Reads the output of scripts/retarget.py. Each face of the body has its own colour, so a twist shows. The pale sheet is
 where the blade was in the last 0.12 s.
 """
@@ -76,6 +77,18 @@ parts = {"torso": box((2, 2, 1), (0.3, 0.5, 1)), "head": box((1.2, 1.2, 1.2), (1
          "LeftShoulder": box((1, 2, 1), (0.8, 0.5, 0.9)), "RightShoulder": box((1, 2, 1), (1, 0.4, 0.3))}
 blade = box((0.5, 4.4, 0.12), (0.9, 1, 1))
 blade.data.transform(Matrix.Translation((0, 2.6, 0)))
+if os.environ.get("STAFF"):
+    for size, at in (((0.3, 6.4, 0.3), -1.2), ((2, 0.3, 0.3), 2.5)):  # shaft and crossbar
+        bar = box(size, (1, 0.7, 0.2))
+        bar.data.transform(Matrix.Translation((0, at + (1.42 if at < 0 else 0), 0)))
+        bar.select_set(True)
+        blade.select_set(True)
+        bpy.context.view_layer.objects.active = blade
+        bpy.ops.object.join()
+        blade = bpy.context.object
+    SWEEP = (3.2, 5.4)
+else:
+    SWEEP = (2.4, 4.8)
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -3))
 bpy.context.object.data.materials.append(colour((0.16, 0.2, 0.16)))
 glow = colour((0.35, 1, 0.9))
@@ -104,7 +117,7 @@ for want in wanted or list(clips):
             (blade if part == "sword" else parts[part]).matrix_world = TURN @ m
         past = [frames(tracks, max(t - 0.12 * i / 12, 0))["sword"] for i in range(13)]
         mesh = bpy.data.meshes.new("sweep")
-        mesh.from_pydata([TURN @ m @ Vector((0, y, 0)) for m in past for y in (2.4, 4.8)], [],
+        mesh.from_pydata([TURN @ m @ Vector((0, y, 0)) for m in past for y in SWEEP], [],
                          [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(12)])
         mesh.materials.append(glow)
         sweep = bpy.data.objects.new("sweep", mesh)
