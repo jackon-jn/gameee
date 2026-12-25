@@ -138,9 +138,10 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 
 	-- shut
 	task.delay(SHUTS, function()
-		for _, tilt in { -0.75, 0.75 } do -- all those cuts at once: the great cut, alone in the air
-			Doors.through(heart, side + Vector3.new(0, tilt, 0), (if eyes then 4.6 else 8.5) * k, 1, 0.12)
-		end
+		-- all those cuts at once: the great cut, alone in the air and on this side of the body, which would else hide it
+		local near = heart + Vector3.new(0, 0.5 * k, 0)
+		near += (workspace.CurrentCamera.CFrame.Position - near).Unit * 1.8 * k
+		Doors.through(near, side + Vector3.new(0, 0.6, 0), (if eyes then 5 else 11) * k, 1, 0.16, true)
 		if main then
 			Dust.flash(main, true)
 		end

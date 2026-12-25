@@ -133,13 +133,14 @@ function Doors.slit(frame: () -> CFrame, radius: number, rate: number, into: boo
 	end, radius, rate, false, stay)
 end
 
--- The cut through a body at `at`, along `way`: it lies in the view, so that every eye sees its whole width.
-function Doors.through(at: Vector3, way: Vector3, radius: number, rate: number, stay: number?)
+-- The cut through a body at `at`, along `way`: it lies in the view, so that every eye sees its whole width. It arches
+-- upward, or hangs down when `deep`: a very wide one would else end under the ground.
+function Doors.through(at: Vector3, way: Vector3, radius: number, rate: number, stay: number?, deep: boolean?)
 	local view = (workspace.CurrentCamera.CFrame.Position - at).Unit
 	local on = way - view * way:Dot(view)
 	on = if on.Magnitude > 0.2 then on.Unit else view:Cross(Vector3.yAxis).Unit
 	local out = on:Cross(view)
-	if out.Y < 0 then -- it arches upward
+	if (out.Y < 0) ~= (deep == true) then
 		view, out = -view, -out
 	end
 	local frame = CFrame.fromMatrix(at - out * radius * 0.9, out, on, view)
