@@ -2,7 +2,6 @@
 -- The Week 1 chapters (docs/MVP-SPEC.md, "Chronicle: chapters, Memory Shards and ink-stains"). Each chapter is done when
 -- the player's Memory Book holds enough entries of one kind; they are worked out from the saved entries, never saved.
 local Bosses = require(script.Parent.Bosses)
-local StoryQuest = require(script.Parent.StoryQuest)
 
 export type Chapter = { title: string, goal: string, prefix: string, need: number, only: { string }? }
 
@@ -19,7 +18,8 @@ for id in Bosses.MINI do
 end
 
 Chapters.LIST = {
-	{ title = "The Beginning", goal = "Finish the tale of the Sanctuary", prefix = "story:", need = #StoryQuest.STEPS },
+	-- the first four story steps: the gathering ones came later, and must not reopen a chapter a reader has finished
+	{ title = "The Beginning", goal = "Finish the tale of the Sanctuary", prefix = "story:", need = 4 },
 	{ title = "Waking Stones", goal = "Wake 4 waystones", prefix = "way:", need = 4 },
 	{ title = "Living Meadow", goal = "Discover 6 places", prefix = "zone:", need = 6 },
 	{ title = "Shard of Oryndal", goal = "Fell the Dawn Giant", prefix = "boss:", need = 1 },

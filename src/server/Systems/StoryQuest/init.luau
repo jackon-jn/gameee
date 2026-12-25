@@ -1,7 +1,8 @@
 --!strict
--- The four-step intro story, owned by the server (saved key "StoryQuest" {step, unlocks}; docs/spec/SYSTEMS.md).
+-- The intro story, owned by the server (saved key "StoryQuest" {step, unlocks}; docs/spec/SYSTEMS.md).
 -- Steps: 1 get a bloodline, 2 learn Wind Slash at the Wind Shrine, 3 hit the training dummies, 4 claim the rune
--- stag at the West Mount Stable. Gold rewards come from the shared data and go through Inventory.
+-- stag at the West Mount Stable, 5 own timber, 6 own iron ore, 7 forge an Iron tool. Gold rewards come from the
+-- shared data and go through Inventory.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,7 @@ local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.StoryQuest)
 local Bloodline = require(script.Parent.Bloodline)
+local Gathering = require(script.Parent.Gathering)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 local Funnel = require(script.Parent.Funnel)
@@ -54,6 +56,26 @@ local function complete(player: Player, n: number): boolean
 		Funnel.log(player, Rules.STEPS[n].id)
 	end
 	return true
+end
+
+-- The gathering steps ask for what the player owns, wherever it came from. An Iron tool stands for all of them: its
+-- owner has gathered already. Runs after every inventory change; a tool is paid for through the inventory too.
+local function checkGathering(player: Player)
+	local story = state(player)
+	local n = if story then Rules.clamp(story.step) else Rules.DONE
+	local step = Rules.STEPS[n]
+	if not step or not (step.item or step.id == "Tool") then
+		return
+	end
+	local done = Gathering.tier(player, "Pickaxe") > 1 or Gathering.tier(player, "Axe") > 1
+	if step.item and step.goal and not done then
+		local have = Inventory.count(player, step.item)
+		player:SetAttribute("StoryHits", math.min(have, step.goal))
+		done = have >= step.goal
+	end
+	if done and complete(player, n) then
+		task.defer(checkGathering, player) -- the next one may be done as well
+	end
 end
 
 local function rootOf(player: Player): BasePart?
@@ -180,7 +202,9 @@ function StoryQuest.start()
 		if story.step == 1 and Bloodline.get(player) then
 			complete(player, 1)
 		end
+		checkGathering(player)
 	end)
+	Inventory.onChanged(checkGathering)
 	Bloodline.onRolled(function(player)
 		complete(player, 1)
 	end)
