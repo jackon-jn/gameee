@@ -24,12 +24,12 @@ local NEAR = { 0.3, 0.45, 0.6, 0.75, 0.88, 1 } -- how whole the blade is in each
 -- The crescent of each blow, seen from the body. `at` is where its thickest place passes, `run` the way of the cut on the
 -- screen of the player (degrees, 0 to the right, 90 up); it bulges to the right of that way and `lean` ahead.
 local CUTS = {
-	{ at = Vector3.new(-0.6, 0.9, -4.2), run = 222, lean = 0.55, size = 7 },
-	{ at = Vector3.new(0.6, -0.5, -4.2), run = 36, lean = 0.55, size = 7.2 },
-	{ at = Vector3.new(0, 0.7, -5), run = 184, lean = 0.68, size = 8 },
-	{ at = Vector3.new(0, -2, -4.4), run = 4, lean = 0.45, size = 9 },
-	{ at = Vector3.new(-1.1, 1, -4.6), run = 266, lean = 0.3, size = 8, twin = true },
-	{ at = Vector3.new(-0.8, 1.4, -5), run = 225, lean = 0.45, size = 11.5 },
+	{ at = Vector3.new(0.2, 1.3, -6.4), run = 203, lean = 0.78, size = 9 },
+	{ at = Vector3.new(1.6, -0.4, -5.8), run = 336, lean = 0.75, size = 7 },
+	{ at = Vector3.new(3.2, 3.4, -4.4), run = 153, lean = 0.78, size = 7 },
+	{ at = Vector3.new(1.2, -0.9, -5.5), run = 348, lean = 0.78, size = 9 },
+	{ at = Vector3.new(-0.8, 2.6, -5.1), run = 266, lean = 0.6, size = 7.5, twin = true },
+	{ at = Vector3.new(1.8, 1.1, -6), run = 196, lean = 0.75, size = 10.5 },
 }
 local PIVOT = Vector3.new(0, 0.9, 0) -- the shoulders, about which the blade goes round
 local BEATS, DAWNS = { 0.5, 0.8 }, 1.15 -- of the summon: WeaponPacks.Dawnbreaker, burst.storm
@@ -73,7 +73,7 @@ local function follow(held: Shards.Held, root: BasePart, seat: CFrame, size: num
 			while turned > 0 and count < Panes.COUNT and now >= places[count + 1] do
 				count += 1
 			end
-		elseif now > 2 then -- drawn back past the spine: it still has the whole way to go
+		elseif now > places[Panes.COUNT] then -- drawn back past the spine: it still has the whole way to go
 			now -= 2 * math.pi
 		end
 		before = now
@@ -161,7 +161,7 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 	end
 	for _, stroke in strokes do
 		for side = 1, if cut.twin then -1 else 1, -2 do
-			local start = math.max(stroke.from / speed - 0.06, 0)
+			local start = stroke.from / speed
 			task.delay(start, function()
 				if root.Parent == nil then
 					return

@@ -50,7 +50,7 @@ return {
 			},
 			DawnbreakerRise = {
 				body = "DawnbreakerRise",
-				trail = { 0.2, 0.42 },
+				trail = { 0.25, 0.42 },
 				hit = 0.36,
 				gap = 0.56,
 				step = 4,

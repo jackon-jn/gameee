@@ -228,6 +228,7 @@ The same rule as above for the uploads of other users.
 |---|---|
 | Swings (`dawn_swing`), heavy swing (`dawn_swing_heavy`) | 125914564702009, 101266427032050, 84894992438545; 122112361752859 |
 | Hits (`dawn_hit`), the low punch under them (`dawn_body`) | 71128138474918, 135684905149041; 9126009571 |
+| The cut in the middle of a swing (`dawn_cut`), the deep part of a heavy hit (`dawn_deep`) | 98749772820616; 106081762734494 |
 | The light cracks (`dawn_crack`), breaks (`dawn_break`) | 76785701534748, 119574371160367; 102991829571794 |
 | The sun rises (`dawn_rise`), the blast (`dawn_boom`) | 104978317706432; 18161765002 |
 | A blocked blow (`dawn_block`) | 80946006696161 |
