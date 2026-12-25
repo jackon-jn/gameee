@@ -109,9 +109,9 @@ local pack = {
 		Rings.open(
 			Kit.facing(at + way * wide * 0.6 + Vector3.yAxis * 0.9, way),
 			step + 1,
-			small * 0.3,
-			small * 1.6,
-			0.44,
+			small * 0.6,
+			small * 2.1,
+			0.52,
 			3.6,
 			Stage.GOLD
 		)

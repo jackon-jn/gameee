@@ -18,10 +18,19 @@ Rings.FIGURES = { -- drawn by art/heavensharp/waves.py
 	"rbxassetid://133757252962945",
 }
 
+-- The same dashes with less light, so that gold stays gold: the others burn out to white.
+local GILT: Kit.Spec = table.clone(SoulKit.LINES)
+GILT.size, GILT.life = { 1.25, 0.8, 0 }, { 0.3, 0.6 }
+GILT.emission, GILT.brightness, GILT.shades = 0.3, 1.5, { 0.12, 0 }
+
 -- Short dashes of light flying from `at` along `way` (all round without it).
 function Rings.dashes(at: Vector3, way: Vector3?, amount: number, scale: number?, color: Color3?)
 	local frame = if way then Kit.facing(at, way) else CFrame.new(at)
-	Kit.burst(SoulKit.LINES, frame, color or Stage.GLOW, scale or 1, amount)
+	local size = scale or 1
+	if (workspace.CurrentCamera.CFrame.Position - at).Magnitude < 5 then
+		size = math.min(size, 0.3) -- one of them would be a slab before the eye
+	end
+	Kit.burst(if color == Stage.GOLD then GILT else SoulKit.LINES, frame, color or Stage.GLOW, size, amount)
 end
 
 local ARCS = { 2, 3, 3, 4 } -- pieces of the ring of each note

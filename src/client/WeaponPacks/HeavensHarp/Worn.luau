@@ -35,7 +35,7 @@ local BROKEN = 1
 local REST = CFrame.new(-1.75, -0.95, -3.1) * CFrame.Angles(0, 0, math.rad(-16)) * CFrame.Angles(0, math.rad(-58), 0)
 local AIM = CFrame.new(-1.4, -0.8, -3.4)
 local GRIP = CFrame.Angles(0, math.rad(-72), 0)
-local SINK = 0.2 -- seconds in which it leaves the view downwards when it is put away, and comes back up
+local SINK = 0.28 -- seconds in which it leaves the view downwards when it is put away, and comes back up
 local BELOW = Vector3.new(-0.8, -5.5, 0)
 local ROLLS = { 16, 34, 8, 26, 44, 12 } -- the upper end leans away from the target
 
@@ -259,8 +259,8 @@ local function snap(rig: Rig, near: boolean, bits: number)
 				from,
 				from + (on * math.cos(turn) + out * math.sin(turn)) * long,
 				on * math.sin(turn) - out * math.cos(turn),
-				0.45,
-				0.3 + 0.75 * long * loosed,
+				0.3,
+				0.25 + 0.34 * long * loosed,
 				left
 			)
 		end
@@ -600,14 +600,14 @@ function Worn.struck(char: Model, kind: string)
 					-- the middle one leads
 					local from = at + right * i * 0.8 * big + out * (9 - 0.9 * math.abs(i)) * (1 - (1 - x) ^ 2)
 					local tall = Vector3.yAxis * (3 + x - 0.35 * math.abs(i)) * big
-					local wide = (0.4 + 0.2 * math.cos(t * 40)) * left * big
+					local wide = (0.3 + 0.12 * math.cos(t * 40)) * left * big
 					Stage.lay(
 						strand,
 						from - tall,
 						from + tall,
 						out,
 						wide,
-						(0.6 + 1.5 * math.min(x * 4, 1)) * left * big,
+						(0.3 + 0.55 * math.min(x * 4, 1)) * left * big,
 						1
 					)
 				end, function()

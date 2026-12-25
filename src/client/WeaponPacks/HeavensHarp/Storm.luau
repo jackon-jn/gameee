@@ -46,6 +46,13 @@ local MOTES: Kit.Spec = {
 	alpha = { 0, 0, 1 },
 }
 
+-- Stones thrown up from the floor, but none where one could fly past the eye and cover the view.
+local function stones(floor: Kit.Floor, amount: number, speed: number, size: number)
+	if (workspace.CurrentCamera.CFrame.Position - floor.position).Magnitude > 19 then
+		Kit.fling(floor, amount, speed, size)
+	end
+end
+
 local function line(): Part
 	local part = Kit.part("Chord")
 	part.Material, part.Color, part.CastShadow = Enum.Material.Neon, Stage.GLOW:Lerp(Stage.PALE, 0.4), false
@@ -87,7 +94,7 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 		task.delay(0.02 + ((i * 3) % PEGS) * 0.028, function()
 			Rings.dashes(foot + Vector3.yAxis * 0.4, Vector3.yAxis, math.ceil(5 * scale), 0.8)
 			if floor and i % 2 == 0 then
-				Kit.fling(floor, math.ceil(2 * scale), 18, 0.45)
+				stones(floor, math.ceil(2 * scale), 18, 0.45)
 			end
 		end)
 	end
@@ -242,9 +249,8 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 			for _, hand in { -1, 1 } do
 				local at = ground + side * hand * wide * rng:NextNumber(0.12, 0.46)
 				local floor = Kit.floor(at + Vector3.new(0, 2, 0))
-				-- a stone thrown up next to the eye would cover the view
-				if floor and (workspace.CurrentCamera.CFrame.Position - at).Magnitude > 15 then
-					Kit.fling(floor, math.ceil(2 * scale), 26, 0.6)
+				if floor then
+					stones(floor, math.ceil(2 * scale), 26, 0.6)
 				end
 				Kit.burst(SoulKit.PUFF, CFrame.new(at + Vector3.yAxis), Stage.DEEP, 0.9, 1)
 				Kit.burst(
@@ -292,12 +298,13 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 				0.34,
 				2.2
 			)
+			-- the gold one leans, each to another side: flat ones are only a line to an eye at the same height
 			Rings.open(
-				CFrame.new(foot + Vector3.yAxis * 1.5),
+				CFrame.new(foot + Vector3.yAxis * 1.5) * CFrame.Angles(0, i * 2.1, 0) * CFrame.Angles(0.65, 0, 0),
 				i,
-				radius * 0.2,
-				radius * (0.45 + 0.1 * i),
-				0.42,
+				radius * 0.35,
+				radius * (0.6 + 0.12 * i),
+				0.5,
 				high * 0.4,
 				Stage.GOLD
 			)
@@ -324,7 +331,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	task.delay(ARRIVE, function()
 		local chest = foot + Vector3.yAxis * math.min(high * 0.35, 5)
 		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 1.5, 0.5, 1)
-		Rings.open(CFrame.new(chest), 2, radius * 0.4, radius * 1.15, 0.5, 2, Stage.GOLD)
+		Rings.open(CFrame.new(chest) * CFrame.Angles(0.5, 0, 0.3), 2, radius * 0.4, radius * 1.15, 0.5, 2, Stage.GOLD)
 		Rings.dashes(chest, nil, math.ceil(18 * scale), 1.5)
 		Rings.dashes(chest, nil, math.ceil(18 * scale), 1.5, Stage.GOLD)
 		-- by day a wide light only paints the grass
@@ -333,14 +340,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local floor = Kit.floor(foot + Vector3.yAxis)
 		if floor then
 			Kit.crater(floor, radius * 0.95, 9, 2.6, true)
-			-- fewer stones when the eye is near: one of them would cover the view
-			local close = (workspace.CurrentCamera.CFrame.Position - floor.position).Magnitude < 19
-			Kit.fling(
-				floor,
-				if close then 3 else math.ceil(12 * scale),
-				if close then 24 else 44,
-				if close then 0.5 else 1
-			)
+			stones(floor, math.ceil(12 * scale), 44, 1)
 			Kit.mark(floor, Kit.T.crack, radius * 2.4, 2.6, Stage.DEEP, 0.25)
 		end
 		for _, target in caught do
