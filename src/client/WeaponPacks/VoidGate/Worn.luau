@@ -18,6 +18,7 @@ local GATE = 2.3 -- size of the block's door: 5.7 studs high
 local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
 local PASSES = 0.8 -- seconds of the way from the back to the hand
+local FRESH = 0.15 -- and the first of them, in which it has to be hidden for real
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
 type Gate = { frame: Stage.Piece, left: Stage.Piece, right: Stage.Piece, sky: Stage.Piece }
@@ -68,12 +69,19 @@ local function dropGate(rig: Rig)
 end
 
 -- On its way from the back to the hand the scythe swings past the eyes: what comes too close to them is not drawn.
-local function clearEyes(solid: { BasePart })
+local function clearEyes(solid: { BasePart }, handle: BasePart, at: CFrame?, fresh: boolean)
 	local eye = workspace.CurrentCamera.CFrame.Position
+	-- the parts still stand where they were a frame ago, and the draw begins with a jump from the back
+	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
 	for _, part in solid do
-		local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
-		local far = (at - at:Max(-half):Min(half)).Magnitude
-		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, math.clamp((5 - far) / 1.5, 0, 1))
+		local rel, half = (moved * part.CFrame):PointToObjectSpace(eye), part.Size / 2
+		local far = (rel - rel:Max(-half):Min(half)).Magnitude
+		local hidden = math.clamp((5 - far) / 1.5, 0, 1)
+		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, hidden)
+		if fresh then -- the camera script clears the modifier of new parts once
+			local veil = (part:GetAttribute("Veil") :: number?) or 0
+			part.Transparency = veil + (1 - veil) * hidden
+		end
 	end
 end
 
@@ -254,15 +262,24 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			link:Disconnect()
 		end
 	end)
+	local fresh = false -- parts are hidden for real
 	return {
-		step = function(dt, goal, power)
+		step = function(dt, goal, power, pose)
 			rig.seen, rig.goal = os.clock(), goal
 			rig.power += (power - rig.power) * (1 - math.exp(-6 * dt))
 			for _, one in emitters do
 				one.emitter.Rate = goal * (one.rate + one.more * power) * math.max(scale, 0.5)
 			end
-			if os.clock() - rig.drawn < PASSES and own(rig) and ViewAngle.first() then
-				clearEyes(solid)
+			local age = os.clock() - rig.drawn
+			if age < PASSES and own(rig) and ViewAngle.first() then
+				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH)
+				fresh = fresh or age < FRESH
+			end
+			if fresh and age >= FRESH then
+				fresh = false
+				for _, part in solid do
+					part.Transparency = (part:GetAttribute("Veil") :: number?) or 0
+				end
 			end
 		end,
 		drop = function()
