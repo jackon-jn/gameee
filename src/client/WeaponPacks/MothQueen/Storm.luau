@@ -95,7 +95,8 @@ local function cover(target: Model, from: { Vector3 }, amount: number, big: numb
 end
 
 -- The queen: behind the enemy, facing the wielder over it.
-local function queen(middle: () -> Vector3, ahead: Vector3, height: number, scale: number)
+local function queen(middle: () -> Vector3, ahead: Vector3, size: Vector3, scale: number)
+	local height = math.clamp(size.Y, 4, 70)
 	local body, set = Stage.take("RoyalQueen"), Wings.make("Royal")
 	if not (body and set) then
 		if body then
@@ -107,7 +108,8 @@ local function queen(middle: () -> Vector3, ahead: Vector3, height: number, scal
 		return
 	end
 	body.part.Transparency = 1
-	local big = math.clamp(height / 5, 0.9, 3) * 2.15
+	local big = (if height < 15 then math.max(height / 5, 0.9) else 3 + (height - 15) / 12) * 2.15 -- a giant gets a bigger queen, not a huge one
+	local clear = math.max(size.X, size.Z) / 2 -- she stands behind the body, never in it
 	local born = UNFOLDS
 	local poured = 0
 	Stage.run(ENDS - born, function(age, dt)
@@ -117,18 +119,18 @@ local function queen(middle: () -> Vector3, ahead: Vector3, height: number, scal
 		local torn = ease(t, BLOW, BLOW + 0.12)
 		local leave = ease(t, BLOW + 0.25, ENDS)
 		local beat = math.sin((t - BLOW) * 5) * torn
-		local size = big * (0.25 + 0.75 * unfold)
+		local span = big * (0.25 + 0.75 * unfold)
 		local lean = 0.5 * close * (1 - torn) -- she bows over it
 		local at = middle()
 			+ Vector3.new(0, height * 0.72 + 1 + leave * height * 0.7, 0)
-			+ ahead * (big * (1.1 + 1.2 * torn))
+			+ ahead * (math.max(big * 1.1, clear + big * 0.35) + big * 1.2 * torn)
 		local frame = CFrame.lookAlong(at, ahead) * CFrame.Angles(lean, 0, 0)
 		local veil = math.max(1 - unfold * 1.4, 0.12 + 0.88 * leave ^ 1.5)
 		local part = body.part
-		part.CFrame = Stage.at(body, frame, size * 0.95)
+		part.CFrame = Stage.at(body, frame, span * 0.95)
 		part.Transparency = veil
-		Wings.pose(set, frame * CFrame.new(0, 0.35 * size, -0.1 * size), {
-			size = size,
+		Wings.pose(set, frame * CFrame.new(0, 0.35 * span, -0.1 * span), {
+			size = span,
 			fold = 62 * (1 - unfold) + 4 * unfold - 74 * close * (1 - torn) + (18 + 24 * beat) * torn,
 			droop = 40 * (1 - unfold) - 6 * unfold + 16 * close * (1 - torn),
 			spread = 4,
@@ -217,7 +219,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		end
 	end)
 
-	task.delay(UNFOLDS, queen, middle, ahead, height, scale)
+	task.delay(UNFOLDS, queen, middle, ahead, size, scale)
 
 	task.delay(BLOW, function()
 		local heart = middle()

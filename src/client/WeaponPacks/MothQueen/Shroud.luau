@@ -14,6 +14,7 @@ local ease = Stage.ease
 -- a shell climbs that many studs from below while it draws together.
 function Shroud.close(middle: () -> Vector3, half: Vector3, starts: { number }, opens: number, rises: number)
 	local fit = half / HALF
+	local bursts = math.min(1, 5 / half.Y) -- round a big body it opens less wide, or it would fill the view
 	for i, start in starts do
 		task.delay(start, function()
 			local piece = Stage.take(`Shroud{i}`)
@@ -28,7 +29,7 @@ function Shroud.close(middle: () -> Vector3, half: Vector3, starts: { number }, 
 				local out = math.max(t - lasts, 0) / BURSTS
 				local far = 1 - (1 - math.min(out, 1)) ^ 2
 				local breath = 1 + 0.04 * math.sin(t * 17 + i * 2.1)
-				local size = (1.5 - 0.5 * near) * breath * (1 + (1.1 + 0.25 * i) * far)
+				local size = (1.5 - 0.5 * near) * breath * (1 + (1.1 + 0.25 * i) * bursts * far)
 				local turn = side * (1.2 * t + 0.9 * far) + i * 2.1
 				local at = middle() + Vector3.new(0, 0.8 * far - rises * (1 - near), 0)
 				piece.part.CFrame = Stage.stretch(piece, CFrame.new(at) * CFrame.Angles(0, turn, 0), fit * size)
