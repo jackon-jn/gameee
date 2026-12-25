@@ -2,6 +2,7 @@
 -- What the show of the Demon Hands stands on: copies of the uploaded pieces that belong to no hand (arms, fists, stone),
 -- kept for reuse, and a clock for things that last a while.
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -58,8 +59,10 @@ local function build(): boolean
 end
 
 -- How strong the weapon's lights are at this hour: full at night, low by day, where they would only paint the grass.
+-- At low graphics quality the engine smears a light over far more ground than its range, so there it is a third as strong.
 function Stage.dusk(): number
-	return math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0.25, 1)
+	local night = math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0.25, 1)
+	return if Players.LocalPlayer:GetAttribute("QualityTier") == "Ultra" then night else night * 0.3
 end
 
 -- A soft red light, so that the dark skins can be read at night.

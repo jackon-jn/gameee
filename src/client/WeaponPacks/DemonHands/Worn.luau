@@ -21,7 +21,7 @@ local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
 local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
-local HIGH = 3.9 -- how high a raised fist hangs before the wielder's own eyes (they are at 1.5)
+local HIGH = 3.3 -- how high a raised fist hangs before the wielder's own eyes (they are at 1.5)
 local WIDE = 2.9 -- how far beside the target each fist of the smash lands
 local SHINE = 3.4 -- brightness of the lights they carry
 
@@ -347,9 +347,9 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		kept = 0,
 		-- high and short, one outside each arm and one ahead: they light the arms and hardly reach the grass
 		lights = {
-			Stage.light(root, v(5, 5.4, 3), 8.6),
-			Stage.light(root, v(-5, 5.4, 3), 8.6),
-			Stage.light(root, v(0, 5.3, -4.5), 8.6),
+			Stage.light(root, v(5, 5.4, 3), 6.4),
+			Stage.light(root, v(-5, 5.4, 3), 6.4),
+			Stage.light(root, v(0, 5.3, -4.5), 6.4),
 		},
 		lag = Vector3.zero,
 		last = root.Position,
@@ -404,6 +404,7 @@ type Cuff = {
 	sleeve: { Sleeve },
 	seat: CFrame, -- where the weld has it without `keep`
 	there: number, -- 1 solid, 0 gone
+	moved: Vector3, -- by `keep`, as the eye sees it
 }
 type Sleeve = { piece: Stage.Piece, size: number, wrist: Vector3, weld: Weld, seat: CFrame }
 
@@ -424,6 +425,7 @@ local function cuffs(models: { Model }): { Cuff }
 				sleeve = {},
 				seat = held.C0,
 				there = 1,
+				moved = Vector3.zero,
 			}
 			local seats: { { name: string, size: number, seat: Vector3 } } = {
 				{ name = "Tail", size = 1, seat = Vector3.zero },
@@ -458,14 +460,17 @@ local function fit(cuff: Cuff, size: number)
 end
 
 -- How far a gauntlet at `at` moves to stay in the wielder's own view: never beside or behind the eye, where only shreds
--- of it would show; arms thrown up over the head stay in the upper part of the view.
+-- of it would show; arms thrown up over the head stay in the upper corners, beside the demon's fists.
 local NEAREST = 2.5
-local function keep(at: Vector3): Vector3
+local function keep(at: Vector3, side: number): Vector3
 	local eye = workspace.CurrentCamera.CFrame
 	local seen = eye:PointToObjectSpace(at)
 	local z = math.min(seen.Z, -NEAREST)
-	local held = v(math.clamp(seen.X, 0.8 * z, -0.8 * z), math.clamp(seen.Y, 0.75 * z, -0.4 * z), z)
-	return eye:VectorToWorldSpace(held - seen)
+	local raised = math.clamp(seen.Y / z / -0.4, 0, 1)
+	local x = math.clamp(seen.X, 0.8 * z, -0.8 * z)
+	x += (-1.05 * z * side - x) * raised
+	local held = v(x, math.clamp(seen.Y, 0.75 * z, -0.4 * z), z)
+	return held - seen
 end
 
 -- On the back the two lie side by side, flat, knuckles down (the common place for a blade would let them float beside
@@ -557,8 +562,11 @@ function Worn.wear(char: Model, root: BasePart, scale: number, models: { Model }
 					if not host or host == torso then -- `lying` has it on the back
 						continue
 					end
-					local by = keep((host.CFrame * cuff.seat).Position)
-					local shift = CFrame.new(host.CFrame:VectorToObjectSpace(by))
+					local by = keep((host.CFrame * cuff.seat).Position, if cuff == list[1] then 1 else -1)
+					cuff.moved = cuff.moved:Lerp(by, 1 - math.exp(-22 * dt))
+					local shift = CFrame.new(
+						host.CFrame:VectorToObjectSpace(workspace.CurrentCamera.CFrame:VectorToWorldSpace(cuff.moved))
+					)
 					cuff.weld.C0 = shift * cuff.seat
 					cuff.there = math.clamp(cuff.there + (if rig.gate > 0.3 then -dt else dt) / 0.05, 0, 1)
 					local veil = 1 - cuff.there

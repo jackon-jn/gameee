@@ -44,7 +44,7 @@ local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 	local wide = math.max(box.X, box.Z) * 0.5
 	Force.crack(ground + ahead * wide, 5 * size, till + 0.8)
 	Force.shards(ground + ahead * wide, Vector3.yAxis, 8 * scale, 30, 0.8 * size)
-	Kit.flash(ground + v(0, 1, 0), Stage.GLOW, 8 * size)
+	Kit.flash(ground + v(0, 7 * size, 0), Stage.GLOW, 7 * size)
 	local arm = Arms.make(if rng:NextNumber() < 0.5 then 1 else -1, 0.4 * scale)
 	if not arm then -- the model is still loading: the ground alone holds them
 		return Force.fangs(ground + ahead * wide, math.atan2(ahead.X, ahead.Z), 0.8 * size, till)
@@ -85,13 +85,15 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number,
 	local many = math.ceil(MANY * math.clamp(scale, 0.45, 1))
 	local sent, landed = 0, 0
 	local side = ahead:Cross(Vector3.yAxis)
-	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 8, 0), 11)
+	-- High enough to light the arms and not the ground, where it would draw a red disc.
+	local lamp = v(0, 9, 0) - ahead * 4
+	local light = Stage.light(workspace.Terrain, (place()) + lamp, 8.5)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function()
 		local t = os.clock() - start
 		local middle, box = place()
 		local host = light.Parent :: Attachment
-		host.WorldPosition = middle - ahead * 4 + v(0, 7, 0)
+		host.WorldPosition = middle + lamp
 		light.Brightness = 1.7 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
 		local root = char.PrimaryPart
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
@@ -217,7 +219,7 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
 		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)
-		Kit.flash(at + v(0, 3, 0), Stage.GLOW, 13)
+		Kit.flash(at + v(0, 7, 0), Stage.GLOW, 8)
 		for i = 0, 6 do
 			local a = (i - 3) * 0.72 -- round the far side, away from the wielder's legs
 			local out = ahead * math.cos(a) + side * math.sin(a)
