@@ -51,7 +51,7 @@ local BAD: { { any } } = {
 	{ "stat", { stat = "Alignment", value = 3.7 } },
 	{ "stat", { stat = "Level", value = 1 } },
 	{ "hour", { hour = 24.1 } },
-	{ "weather", { id = "Snow" } },
+	{ "weather", { id = "Hail" } },
 	{ "boss", { id = "StoneGolem", action = "kill" } },
 	{ "event", { site = "WyvernRoost", action = "start" } }, -- not a beacon site
 	{ "nothing", {} },
