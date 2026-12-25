@@ -14,16 +14,16 @@ The one idea is **the reading**: hidden cards become open cards, and the last on
 A dealer: calm, upright, the book held out on the left palm. The right hand deals. Four throws in changing planes, one from a leap, then the slow one: the hand goes up, draws the last card from the air and slaps it on the table.
 
 ## The combo
-Whole-body clips. "Kimodo" is motion made from a sentence (`docs/CREDITS.md`). Seconds are filled in from the converted clips.
+Whole-body clips. "Kimodo" is motion made from a sentence (`docs/CREDITS.md`).
 
-| Click | Move | Source | Plane of the card |
-|---|---|---|---|
-| 1 | flick across, short step | Kimodo, "throws a flat stone sideways" | flat, right to left |
-| 2 | backhand out of the crouch | Quaternius `Sword_Regular_B` | flat, left to right |
-| 3 | overhand, deep follow-through | Quaternius `OverhandThrow` | upright, like a saw |
-| 4 | low hook upward | Quaternius `Melee_Hook` | tilted, rising |
-| 5 | leap and throw down | Kimodo, "jumps up and throws a ball down" | upright, from above, the heaviest throw |
-| 6 | the last card: hand up, then slap down | Kimodo, "raises the right hand and slams it down" | the great card |
+| Click | Move | Seconds (hit) | Source | Plane of the card |
+|---|---|---|---|---|
+| 1 | flick across, short step | 0.85 (0.42) | Kimodo, "throws a flat stone sideways" | flat, right to left |
+| 2 | backhand out of the crouch | 0.67 (0.30) | Quaternius `Sword_Regular_B` | flat, left to right |
+| 3 | overhand, deep follow-through | 0.88 (0.40) | Quaternius `OverhandThrow` | upright, like a saw |
+| 4 | low hook upward | 0.60 (0.33) | Quaternius `Melee_Hook` | tilted, rising |
+| 5 | leap and throw down | 1.07 (0.50) | Kimodo, "jumps up and throws a ball down" | upright, from above, the heaviest throw |
+| 6 | the last card: hand up, then slap down | 1.98 (slam 1.42) | Kimodo, "raises the right hand and slams it down" | the great card |
 
 Rhythm: quick, quick, heavy, quick, heavy, great.
 

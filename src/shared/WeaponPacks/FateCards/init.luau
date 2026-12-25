@@ -24,7 +24,7 @@ return {
 			name = "The Last Card",
 			text = "Five hits turn five cards face up. The sixth deals the last one: everyone it is laid for is rooted, and a card as high as a house falls on them",
 			every = 6,
-			power = 1.6,
+			power = 1.95,
 			drain = 0,
 			storm = { radius = 10, delay = 1.1, blast = 8, held = "still" },
 		},

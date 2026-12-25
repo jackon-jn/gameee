@@ -14,6 +14,7 @@ local WeaponModels = require(Client.WeaponModels)
 local Stage = {}
 
 Stage.GOLD = Color3.fromRGB(255, 172, 58)
+Stage.EMBER = Color3.fromRGB(255, 134, 30) -- the same light where it is hottest: stars and ribbons stay gold in daylight
 Stage.DEEP = Color3.fromRGB(30, 24, 78)
 Stage.CARDS = { "Sun", "Moon", "Star", "Tower", "Wheel" }
 
@@ -250,8 +251,8 @@ end
 
 -- The bright moment of a blow: a star, and sparks along `way`.
 function Stage.star(at: Vector3, scale: number, way: Vector3?, amount: number)
-	Kit.burst(GLOW, CFrame.new(at), Stage.GOLD, scale, 1)
-	Kit.burst(SoulKit.STAR, CFrame.new(at), Stage.GOLD, scale * 0.9, 1)
+	Kit.burst(GLOW, CFrame.new(at), Stage.EMBER, scale, 1)
+	Kit.burst(SoulKit.STAR, CFrame.new(at), Stage.EMBER, scale * 0.75, 1)
 	if way and way.Magnitude > 0.1 and amount > 0 then
 		Kit.burst(SoulKit.LINES, Kit.facing(at, way.Unit), Stage.GOLD, 1, amount)
 	end

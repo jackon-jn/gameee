@@ -1,10 +1,7 @@
 --!strict
 -- One thrown card: it spins in the plane of its throw, two gold ribbons wind off its corners, and it sticks in what it
 -- meets for a blink before it cracks into leaf.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-
-local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
@@ -20,12 +17,12 @@ local STICK = 0.13
 
 -- For every blow the edge of the card's disc in the space of the flight (its normal) and its spin (radians a second).
 local PLANES: { { normal: Vector3, spin: number, size: number } } = {
-	{ normal = Vector3.new(0.12, 1, 0), spin = 26, size = 1.3 },
-	{ normal = Vector3.new(-0.3, 1, 0), spin = -26, size = 1.3 },
-	{ normal = Vector3.new(1, 0.15, 0), spin = -34, size = 1.85 }, -- an upright saw
-	{ normal = Vector3.new(-1, 0.9, 0), spin = 28, size = 1.4 },
-	{ normal = Vector3.new(1, -0.35, 0), spin = -36, size = 2.1 },
-	{ normal = Vector3.new(0, 1, 0), spin = 40, size = 1.2 },
+	{ normal = Vector3.new(0.12, 1, 0), spin = 26, size = 1.85 },
+	{ normal = Vector3.new(-0.3, 1, 0), spin = -26, size = 1.85 },
+	{ normal = Vector3.new(1, 0.15, 0), spin = -34, size = 2.5 }, -- an upright saw
+	{ normal = Vector3.new(-1, 0.9, 0), spin = 28, size = 1.95 },
+	{ normal = Vector3.new(1, -0.35, 0), spin = -36, size = 2.8 },
+	{ normal = Vector3.new(0, 1, 0), spin = 40, size = 1.6 },
 }
 local TILT = 0.8 -- how far the disc leans to the eye behind it: edge-on a card is a line
 
@@ -38,15 +35,22 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local piece = Stage.take(name)
 
 	local ribbons = {
-		Kit.trail(start, Stage.GOLD, 0.34 * size, 0.26),
-		Kit.trail(start, Stage.GOLD, 0.34 * size, 0.26),
+		Kit.trail(start, Stage.EMBER, 0.42 * size, 0.3),
+		Kit.trail(start, Stage.GOLD, 0.42 * size, 0.24),
 	}
+	for _, ribbon in ribbons do -- full and deep at the card, a point at the end
+		local band = ribbon:FindFirstChildOfClass("Trail")
+		if band then
+			band.LightEmission, band.Brightness = 0.35, 1.6
+			band.Transparency, band.WidthScale = NumberSequence.new(0, 0.6), NumberSequence.new(1, 0)
+		end
+	end
 	local tail = Kit.trail(start, Stage.DEEP, 0.95 * size, 0.2)
 	local dark = tail:FindFirstChildOfClass("Trail")
 	if dark then
 		dark.LightEmission, dark.Brightness = 0, 1
 	end
-	Stage.star(start, 0.4, way, math.ceil(5 * rich))
+	Stage.star(start, 0.24, way, math.ceil(4 * rich))
 
 	local born, off, goal = os.clock(), start - from, from
 	local shown, frame = start, disc
@@ -112,8 +116,5 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 		end,
 	}
 end
-
--- The card's speed belongs to the shot; the type is only named here.
-export type Shot = Weapons.Shot
 
 return Throw

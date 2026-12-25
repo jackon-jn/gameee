@@ -154,6 +154,8 @@ Tome menu looks (`src/shared/Looks.luau`):
 | What we use | Source | Author | URL |
 |---|---|---|---|
 | Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
+| Blows 1, 5 and 6 and the idle of the Fate Cards (`src/shared/WeaponPacks/FateCards/Clips.luau`) | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+| Blows 2, 3 and 4 of the Fate Cards in the same file | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
 | Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
 
 ## Free Roblox pack, no licence text stated
@@ -218,11 +220,26 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Stones come down (`sand_rumble`) | PSE 9125893431 |
 | The giant spear lands (`sand_strike`) | 101966110139059 |
 
+## Sounds from the Roblox Creator Store (Fate Cards)
+Used by id in `src/client/WeaponPacks/FateCards/Voice.luau`. "PSE" is Pro Sound Effects.
+
+| Role | Asset ids |
+|---|---|
+| Card leaves the hand (`fatecards_flick`) | 137201903965319 (Card Throw), 4839809962 (cardPlace2), 86421556030596 (UnoSfx_Play) |
+| Air of a throw (`fatecards_air`, `fatecards_deep`) | 121196317531915, 81539192980480, 92333163118441, 134066185188186 |
+| Card hits (`fatecards_snap`, `fatecards_body`, `fatecards_weight`) | PSE 9114348888, 133749572213659, 123695335665027, 8646897783 |
+| Card nails into the ground, stones of the slam (`fatecards_nail`, `fatecards_stone`) | PSE 9118613699 |
+| Last card is drawn (`fatecards_rise`), falls (`fatecards_slam`) and rains down (`fatecards_ring`) | 114016311047001, 93530870983093, 110965964467275 |
+| Block (`fatecards_guard`) | 103741690237154 |
+| Deck and book (`fatecards_deck`, `fatecards_page`) | 128706455708345, 97759787345448, 128266063262896 |
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
 
 The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
+
+The book of the Fate Cards (`art/fatecards/`, our own Blender model and drawings) follows Riot Games' splash art of Ryze in League of Legends: the leather book with gold corners and the eye emblem. **To be changed before a public release.**
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.

@@ -64,21 +64,21 @@ end
 -- The slam: the card is down, cracked over the target, and goes up in pieces.
 local function slam(frame: CFrame, s: number, at: Vector3, rich: number)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
-	local middle = frame * Vector3.new(0, 0.85 * s * 0, 0)
-	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.GOLD, s * 3.4)
+	local middle = frame.Position
+	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.EMBER, s * 1.6)
 	Voice.slam(at)
 	-- light under the cracked card: seen only in the gaps between its pieces
 	local plate = Kit.part("Cracks")
-	plate.Material, plate.Color, plate.Transparency = Enum.Material.Neon, Stage.GOLD, 0
-	plate.Size = Vector3.new(0.94 * s, 1.64 * s, 0.04 * s)
+	plate.Material, plate.Color, plate.Transparency = Enum.Material.Neon, Stage.EMBER, 0
+	plate.Size = Vector3.new(0.66 * s, 1.3 * s, 0.03 * s)
 	plate.CFrame = frame
 	plate.Parent = Kit.folder()
-	Stage.run(LIE + 0.1, function(t)
-		plate.Transparency = ease(t, LIE, LIE + 0.1)
+	Stage.run(LIE, function(t)
+		plate.Transparency = ease(t, LIE * 0.3, LIE)
 	end, function()
 		plate:Destroy()
 	end)
-	local up = -frame.LookVector * -1
+	local up = frame.LookVector
 	if up.Y < 0 then
 		up = -up
 	end
