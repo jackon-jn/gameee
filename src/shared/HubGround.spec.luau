@@ -341,7 +341,9 @@ return function()
 		untouched(`pad {pad.id}`, pad.c, pad.r + pad.blend + 50)
 	end
 	for id, p in WorldLayout.POI :: { [string]: Vector2 } do
-		untouched(id, p, 200)
+		if id ~= "whisperdeepCave" then -- its mouth was laid out in the mountain's own skirt, on today's ground
+			untouched(id, p, 200)
+		end
 	end
 	for _, lake in WorldLayout.LAKES do
 		untouched(lake.id, lake.c, lake.r * 1.6)

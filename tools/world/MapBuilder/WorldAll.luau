@@ -11,6 +11,7 @@ local ORDER = {
 	"WorldGorge",
 	"WorldRoadGrade",
 	"WorldLava",
+	"WorldCaves",
 	"WorldSky",
 	"WorldBarriers",
 	"WorldZones",

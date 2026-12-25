@@ -1,6 +1,7 @@
 --!strict
 -- Numbers and pure rules of the sea by depth: the look at each depth, the named bands of the depth gauge and the
 -- lantern's help. Depth is in studs under the water's surface. Client looks only; nothing here decides gameplay.
+local CaveLayout = require(script.Parent.CaveLayout)
 local SeaLayout = require(script.Parent.SeaLayout)
 
 local Config = {}
@@ -171,12 +172,13 @@ function Config.at(depth: number, night: number, lantern: boolean?): Look
 	return look
 end
 
--- How little of the day reaches a point, 0 to 1: it grows with the sea's depth, and is whole underground.
+-- How little of the day reaches a point, 0 to 1: it grows with the sea's depth and on the way into a cave, and is
+-- whole underground.
 function Config.gloomAt(at: Vector3): number
 	if at.Y < Config.UNDERGROUND_Y then
 		return 1
 	elseif not SeaLayout.inSea(at.X, at.Z) then
-		return 0
+		return CaveLayout.gloomAt(at)
 	end
 	local L = Config.LANTERN
 	return math.clamp((SeaLayout.SEA_Y - at.Y - L.from) / (L.full - L.from), 0, 1)

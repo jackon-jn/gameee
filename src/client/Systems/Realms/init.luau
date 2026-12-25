@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Config = require(ReplicatedStorage.Shared.Realms)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -46,6 +47,35 @@ Realms.FOG = { color = rgb(96, 40, 26), from = 40, to = 950 }
 -- The isles' warm bounce light: marble and gold in any hour's light, night included.
 local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
 
+-- Under the ground in a cave or a mine (shared/CaveLayout): dim enough to want a lantern, never black.
+-- One look for each level, top first, so a player can tell by the colour how deep they are.
+local CAVES: { [string]: { { [string]: any } } } = {
+	cave = {
+		{ ambient = rgb(84, 104, 92), tint = rgb(226, 242, 230), atmoColor = rgb(42, 60, 52), decay = rgb(20, 30, 26) },
+		{
+			ambient = rgb(70, 100, 108),
+			tint = rgb(214, 238, 242),
+			atmoColor = rgb(32, 56, 62),
+			decay = rgb(14, 28, 32),
+		},
+		{ ambient = rgb(84, 84, 122), tint = rgb(226, 226, 250), atmoColor = rgb(42, 42, 70), decay = rgb(20, 20, 36) },
+	},
+	mine = {
+		{ ambient = rgb(100, 90, 78), tint = rgb(248, 240, 226), atmoColor = rgb(58, 50, 42), decay = rgb(30, 25, 20) },
+		{ ambient = rgb(90, 90, 92), tint = rgb(238, 238, 240), atmoColor = rgb(48, 48, 50), decay = rgb(24, 24, 26) },
+		{ ambient = rgb(78, 92, 116), tint = rgb(220, 232, 250), atmoColor = rgb(36, 46, 64), decay = rgb(16, 22, 34) },
+	},
+}
+for _, levels in CAVES do
+	for _, dark in levels do
+		dark.outdoor = dark.ambient
+		dark.brightness, dark.exposure, dark.saturation, dark.contrast = 0.4, 0, -0.05, 0.05
+		dark.density, dark.haze, dark.glare, dark.rays, dark.motes = 0.3, 1, 0, 0, 10
+	end
+end
+local EYE = 10 -- studs over a floor within which the camera still counts as standing on it
+local CAVE_FILL = 0.5 -- of the sky's fill light; any less and Ambience swaps the Atmosphere for the underworld's fog
+
 local function blend(look: Palettes.Look, change: { [string]: any }, share: number): Palettes.Look
 	local to: any = table.clone(look)
 	for key, value in change do
@@ -61,6 +91,17 @@ function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
 		local lit = blend(look, { ambient = HALCYON.ambient, outdoor = HALCYON.outdoor }, HALCYON.blend * warm)
 		lit.exposure += HALCYON.exposure * warm
 		return lit, 1
+	end
+	local cave = CaveLayout.caveAt(eye)
+	if cave then
+		local gloom = CaveLayout.gloomAt(eye)
+		local looks = CAVES[cave.kind]
+		local lit = blend(look, looks[1], gloom)
+		for level = 2, #looks do -- the ramp down fades into the next level's look
+			local above, floor = cave.rooms[level - 1].at.Y, cave.rooms[level].at.Y
+			lit = blend(lit, looks[level], gloom * math.clamp((above + EYE - eye.Y) / (above - floor), 0, 1))
+		end
+		return lit, 1 + (CAVE_FILL - 1) * gloom
 	end
 	local share = Config.underworldShare(eye)
 	if share == 0 then

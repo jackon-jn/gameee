@@ -7,6 +7,7 @@
 --   WorldTerrain "rows" a b "cols" c d   -- only chunk columns c..d of those rows (columns run west to east)
 --   WorldTerrain "dress"        -- the waterfall sheets of WorldLayout.FALLS
 --   WorldTerrain "check"        -- the village's ground by raycast, against WorldHeight
+-- Rows written over the two caves of CaveLayout fill their mouths in: run WorldCaves again after them.
 local M = Enum.Material
 local RES = 4
 local CH = 256 -- chunk edge, studs
