@@ -227,7 +227,7 @@ function Dragon.swim(swim: Swim)
 		for i, bone in bones do
 			-- a bone's Y runs toward the neck, its Z toward the back
 			local frame = frames[i]
-			local want = CFrame.fromMatrix(frame.Position, frame.RightVector * -1, frame.LookVector, frame.UpVector)
+			local want = CFrame.fromMatrix(frame.Position, frame.RightVector, frame.LookVector, frame.UpVector)
 			bone.Transform = (body.CFrame * bone.CFrame):Inverse() * want * TURN
 		end
 		if swim.step then

@@ -154,7 +154,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 1.9, 2, 2.6, 2.2, 1.7, 3.4 } -- by blow
+local WIDTH = { 1.9, 2, 2.1, 2.2, 1.7, 3.2 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
@@ -177,7 +177,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local eyes = ViewAngle.first()
 		and root:IsDescendantOf(workspace)
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
-	local width = (WIDTH[step] or 1.8) * (if eyes then 0.5 else 1)
+	local width = (WIDTH[step] or 1.8) * (if eyes then 0.32 else 1)
 	local wet = (WET[step] or 0.26) * (if eyes then 0.5 else 1)
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if path.thrust or step == 5 then
@@ -200,7 +200,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	end
 	local whole = step == 4
 	local flat = whole or math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = math.min(path.radius * 1.12, if flat then 9 else 8)
+	local radius = math.min(path.radius * 1.12, if flat then 9 elseif step == 3 then 6.5 else 8)
 	local sweep = if whole
 		then rad(335)
 		else math.min(math.max(path.sweep + rad(35), rad(150)), rad(if flat then 215 else 175))
@@ -209,8 +209,8 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	if whole then
 		aim = path.frame
 	else
-		aim = shown(path.frame * lead, if step == 6 or step == 3 then 0.72 else 0.5)
-		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
+		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
+		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, if step == 3 then -2 else 0)
 		aim *= lead:Inverse()
 	end
 	Ink.stroke({
@@ -224,7 +224,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		draw = draw,
 		wet = wet,
 		dry = if step == 6 then 0.55 else 0.4,
-		texture = if step == 6 or step == 3 then Ink.WET else Ink.DRY,
+		texture = if step == 6 then Ink.WET else Ink.DRY,
 		frame = function()
 			return root.CFrame * aim
 		end,
@@ -309,9 +309,11 @@ local function lower(char: Model)
 	end
 end
 
--- One stroke from the hip across to the other shoulder; it stays wet as long as the block is held.
+-- One stroke swept half round the body, from behind the left hip over the front to the right shoulder: both ends show
+-- from behind. It stays wet as long as the block is held.
 local function guardPath(s: number): Vector3
-	return Vector3.new(-2.3 + 4.6 * s, -2.1 + 4.5 * s + math.sin(s * math.pi) * 0.5, -2.1 - math.sin(s * math.pi) * 0.7)
+	local a = (s - 0.5) * rad(205)
+	return Vector3.new(math.sin(a) * 3.7, -2 + 4.6 * s, -math.cos(a) * 3.2)
 end
 
 local function raise(held: Held)
@@ -326,9 +328,9 @@ local function raise(held: Held)
 	local thin = ViewAngle.first()
 	local stroke = Ink.stroke({
 		path = guardPath,
-		count = 3,
-		width = if thin then 0.8 else 1.9,
-		draw = 0.13,
+		count = 5,
+		width = if thin then 0.6 else 1.8,
+		draw = 0.14,
 		dry = 0.32,
 		frame = frame,
 		hold = true,

@@ -68,8 +68,8 @@ local Voice = {
 	end,
 	reveal = function(held: Held)
 		Kit.play("ink_rise", held.root)
-		task.delay(0.6, Kit.play, "ink_brush", held.root, { pitch = 0.75, volume = 1.4 }) -- the stroke along the hand
-		task.delay(0.8, Kit.play, "ink_dragon", held.root, { pitch = 1.35, volume = 0.45 }) -- the small dragon
+		task.delay(0.12, Kit.play, "ink_dragon", held.root, { pitch = 1.3, volume = 0.5 }) -- the small dragon
+		task.delay(0.88, Kit.play, "ink_brush", held.root, { pitch = 0.75, volume = 1.4 }) -- the blade is drawn
 	end,
 	stow = function(root: BasePart, away: boolean)
 		Kit.play("ink_brush", root, { pitch = if away then 0.85 else 1.1, volume = 0.8 })

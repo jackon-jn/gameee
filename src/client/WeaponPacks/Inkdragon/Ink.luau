@@ -50,7 +50,7 @@ function Ink.strip(parent: BasePart, count: number, texture: string, color: Colo
 		beam.Color = ColorSequence.new(color)
 		beam.LightEmission = light
 		beam.LightInfluence = if light > 0 then 0 else 1
-		beam.Brightness = if light > 0 then 2 else 1
+		beam.Brightness = if light > 0 then 1.4 else 1
 		beam.Transparency = NumberSequence.new(1)
 		beam.Parent = parent
 		beams[i] = beam
@@ -240,7 +240,7 @@ function Ink.stroke(spec: Spec): Stroke
 			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
 			local taper = math.clamp(math.min(s, 1 - s) * 5, 0, 1) -- the stroke is pointed at both ends
 			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * width * 0.24 * taper
-		end, width * 0.3, eye)
+		end, math.min(width * 0.3, 0.36), eye)
 	end
 
 	local wet, dry = spec.wet or 0.2, spec.dry or 0.4

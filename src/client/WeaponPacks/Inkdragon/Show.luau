@@ -9,6 +9,7 @@ local Dragon = require(script.Parent.Dragon)
 local Feel = require(Client.Feel)
 local Ink = require(script.Parent.Ink)
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 local WeaponPowers = require(Shared.WeaponPowers)
 
 local Show = {}
@@ -16,7 +17,7 @@ local Show = {}
 local rad = math.rad
 local UP = Vector3.yAxis
 
-local RISE = 0.3 -- the strokes have run together: the dragon comes out
+local RISE = 0.25 -- the strokes have run together: the dragon comes out
 local BLOW = (WeaponPowers.DATA.Inkdragon.burst :: any).storm.delay :: number
 
 -- How tall the visible body of `target` is, next to a fighter (1).
@@ -129,6 +130,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	end)
 
 	task.delay(BLOW, function()
+		local thin = if ViewAngle.first() then 0.45 else 1 -- it bursts right before the eye: the enemy stays in sight
 		-- it bursts back into what it is made of
 		Kit.play("ink_burst", at)
 		Kit.play("ink_boom", at)
@@ -138,7 +140,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 				return curve.at(curve.length - long * (1 - s))
 			end,
 			count = 9,
-			width = 4.4 * scale,
+			width = 4.4 * scale * thin,
 			draw = 0.02,
 			wet = 0.02,
 			dry = 0.6,
@@ -158,7 +160,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 					mid + out * (5.5 + i % 2 * 2.5) * big + UP * high * 0.75
 				),
 				count = 2,
-				width = 2.4 + i % 3 * 0.6,
+				width = (2.4 + i % 3 * 0.6) * thin,
 				draw = 0.1,
 				wet = 0.04,
 				dry = 0.5,
@@ -182,26 +184,27 @@ function Show.reveal(root: BasePart, hand: BasePart)
 	local function grip(): CFrame
 		return hand.CFrame
 	end
-	Ink.blot(root.Position, 10, 2.2)
-	for i = 1, 5 do
-		local first = rad(i * 72 * 2)
-		task.delay((i - 1) * 0.11, Ink.stroke, {
+	Ink.blot(root.Position, 10, 2.4)
+	-- three long strokes wind up from the ground to over the head
+	for i = 1, 3 do
+		local first = rad(i * 120)
+		task.delay((i - 1) * 0.1, Ink.stroke, {
 			path = function(s: number)
-				local a = first + s * rad(260)
-				local r = 3.4 - 1.3 * s
-				return Vector3.new(math.cos(a) * r, 0.3 + s * (4.4 + i % 2 * 1.4), math.sin(a) * r)
+				local a = first + s * rad(500)
+				local r = 4.6 - 2.4 * s
+				return Vector3.new(math.cos(a) * r, 0.4 + s * (6.4 + i * 0.7), math.sin(a) * r)
 			end,
-			count = 4,
-			width = 1.25,
-			draw = 0.34,
-			wet = 0.12,
-			dry = 0.45,
+			count = 9,
+			width = 1.3,
+			draw = 0.75,
+			wet = 0.25,
+			dry = 0.6,
 			frame = body,
-			inner = Vector3.new(0, 3, 0),
-			drops = 5,
+			inner = Vector3.new(0, 4, 0),
+			drops = 9,
 		})
 	end
-	task.delay(0.62, function()
+	task.delay(0.9, function()
 		Ink.stroke({
 			path = function(s)
 				return Vector3.new(-0.55 * s * s, -1.6 + s * 8.2, 0)
@@ -217,20 +220,26 @@ function Show.reveal(root: BasePart, hand: BasePart)
 		})
 		Ink.splash(hand.CFrame * Vector3.new(0, 3, 0), hand.CFrame.UpVector, 0.8, 10)
 	end)
-	-- the dragon goes round the blade once, and into it
-	task.delay(0.8, function()
+	-- the dragon climbs round the fighter and dives into the hand, where it becomes the blade (seen from 0.9 s on)
+	task.delay(0.12, function()
 		local points = {}
-		for i = 0, 9 do
-			local s = i / 9
-			local a = s * rad(560)
-			local r = 1.9 - 1.6 * s
-			table.insert(points, Vector3.new(math.cos(a) * r - 0.4 * (1 - s), 7.4 - 6.4 * s, math.sin(a) * r))
+		for i = 0, 8 do
+			local s = i / 8
+			local a = rad(-90 + 450 * s)
+			table.insert(
+				points,
+				Vector3.new(
+					math.cos(a) * (4.2 - 0.8 * s),
+					0.6 + 7.4 * math.sin(s * rad(140)),
+					math.sin(a) * 4.2 * (1 - s ^ 6)
+				)
+			)
 		end
 		Dragon.swim({
 			curve = Dragon.curve(points),
-			frame = grip,
-			scale = 0.17,
-			seconds = 0.62,
+			frame = body,
+			scale = 0.36,
+			seconds = 1.15,
 			sink = true,
 			gape = function(k)
 				return rad(30) * (1 - k)
