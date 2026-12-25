@@ -46,6 +46,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `Hover` | BasePart or Model that floats (its Model is Atomic) | `HoverAmp`, `HoverPeriod` (bob, studs and seconds), `Spin` (degrees per second about its own up axis), `HoverRange` (studs from the camera inside which it moves, 220 unless set); also the attribute `Hover = true` for world QA | HubFx (client) |
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
+| `HuntSign` | BasePart or Model a hunter follows to a beacon site ("The hunt") | `Site` (a beacon site id), `Order` (1 nearest the hub, up to 3), `Look` optional ("Tracks" or "Cart", picks the line the book says) | Journal (server) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
 | `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client); WorldEvent (server: finds the beacon's bowl by `FireLoop`) |
 | `SkyGate` | invisible anchored Part in front of the sky archipelago's portal arch, LookVector toward where arrivals land | none | PlayerIsland (server) |
@@ -597,7 +598,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 
 | Kind | Data (`?` may be missing) | Who hears it | Sent by |
 |---|---|---|---|
-| `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems |
+| `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems; `WorldEvent` for a hunter at the lair |
 | `rally` | boss, place, x, z | everybody | boss systems |
 | `bossFell` | boss, place, x, z, seconds, last?, most?, credit | everybody; fighters read their own line | boss systems |
 | `rallyFailed` | boss, place, x, z | within 2,500 studs | boss systems |
@@ -605,6 +606,8 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 | `stormBreaks` | none | everybody, softly | this system, from `workspace.Weather` |
 | `travellerHome` | who, name, place | the helper at once; within 300 studs, softly | town systems |
 | `guardDowned` | who, place | the player at once; within 300 studs, softly | town systems |
+| `huntSign` | who, hint, tracks?, cart? | only that player | `Journal`, at each sign of "The hunt" |
+| `huntLost`, `huntEarly` | who, place | only that player | `Journal`, at a lair without having found a sign; at a lair where no rally may start yet |
 | `debtPaid` / `standing` | who, gold / who, to | only that player | town systems |
 | `chapterDone` | who, title | others, softly (the reader gets `chapter` from `MemoryBook`) | `MemoryBook` |
 | `rareFish` | who, fish, place? | the angler at once; within 300 studs, softly | `MemoryBook`, first catch of a Legendary or Mythic fish |
@@ -614,9 +617,10 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 - Softly: only a reader who has had no line for 200 s (`SOFT_GAP`). A line that `MemoryBook` sends itself counts too (`Chronicle.heard`).
 - The same event is written once: `same` and `again` in `Chronicle.KINDS` say which notes are alike and for how long.
 - The line goes out as `Chronicle.Line("told", text)`: a whole sentence of at most 140 characters with its footnote, plain text. Names are the ones Roblox shows; a player who has left is "a traveller". Nothing a player typed gets in.
-- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (184 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
+- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (205 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
 - A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
 - `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. When a boss falls, the earlier pages about it and about that place stop counting.
+- A line only one player hears is no page: it does not count for the omens, for `quiet` or toward the 30.
 - Not saved: the book ends with its server.
 - Cheats: no remote leads in. A client cannot write a page, choose a tone or read another player's line.
 
@@ -980,8 +984,8 @@ Remotes (all in `CombatAndStoryContract`):
 | `Journal.Open` | to server | none | rate limit |
 | `Journal.Claim` | to server | `string` kind (`daily` or `weekly`), `number` index | whole index in range, goal reached, not claimed, current period; then `Inventory.addGold` and `claimed` in the same save |
 | `Journal.Track` | to server | `string` key | at most 32 characters, names an existing quest |
-| `Journal.Accept` | to server | `string` side id | a known id, never taken, under the active cap, the player's root within 24 studs of a `Readable` with `Page = "QuestBoard"` |
-| `Journal.HandIn` | to server | `string` side id | active, goal reached, near the board as above; then gold and `claimed` |
+| `Journal.Accept` | to server | `string` side id | a known id, never taken, under the active cap, the player's root within 24 studs of a `Readable` with `Page = "QuestBoard"`; for `hunt` see "The hunt" |
+| `Journal.HandIn` | to server | `string` side id | active, goal reached, near the board as above; then gold and `claimed`; for `hunt` see "The hunt" |
 | `Journal.Board` | to client | none | opens the journal on the board view |
 | `Journal.Done` | to client | `string` title | toast |
 
@@ -995,6 +999,20 @@ Cheats: the client only asks. Every count comes from a server event or the serve
 - Collections tab: category chips (Lore, Places, Waystones, Foes, Creatures); a grid where found entries show their name and missing ones a faded silhouette with "?"; `have / total` per category.
 - Stats tab: time played, distance walked, blades struck, waystone trips, golems felled, friends treated, quest gold earned, plus places, waystones, lore and chapters from the collections. Two columns when the page is at least 520 px wide (one on a narrower page), every other row shaded.
 - Opening and closing: the book is held in one hand (see [Held paper](#held-paper-the-map-and-the-book-in-hand-2026-12-22)).
+
+### The hunt (2026-12-26)
+
+A loop of 5 to 10 minutes from the guild's board to a line in the book. Captain Ressa pins up a notice that names a beast and the way it went. The hunter follows three signs, finds the lair, and that sighting calls the rally there. The boss falls, the book writes about it, and the board pays. Numbers, places and texts in `src/shared/ChronicleHunt.luau` (pure, with its `.spec`); server `Journal/Hunt` and `Journal/HuntSigns`; `WorldEvent` runs the fight.
+
+- **The notice.** One for the whole server, so everybody hunts the same beast. The server draws it when somebody opens the board: `WorldEventConfig.picks` with that reader's `ReaderRank` and the book's omens. It hangs for `NOTICE_LIFE` (15 minutes) or until an event at its site ends. It says where to go in words and puts nothing on the map.
+- **Taking it.** At the board, one at a time. It is the row `hunt` in the journal's side list, and it does not count toward `MAX_ACTIVE_SIDE`.
+- **The signs.** Three for each beacon site, 45 studs (`SIGN_RANGE`) to notice one. Each tells the hunter the way on from there: the book says it, and the quest's text becomes that hint. Signs may be skipped, but at least one has to be found. They always stand there. The map can place its own with the tag `HuntSign`; for every `Order` it leaves out, the server puts plain tracks or a broken cart.
+- **The sighting.** Within `SIGHT` (130 studs) of the site's centre `WorldEvent` lights the beacon there with the usual 60 s of gathering. It says no while an event runs, in the `REST` (180 s) after one, while another new reader is near the arena, or when this player's hunts called a rally less than `WAIT` (10 minutes) ago. The hunter is told to wait and stays on the hunt. A rally that is already there counts as theirs.
+- **The way is kept free.** For `HOLD` (300 s) after the first hunter took a notice, the world lights no rally of its own. Without this, a rally elsewhere could shut the lair for seven minutes just as the hunter gets there. Only the first taker of each notice starts it.
+- **The kill.** `Journal.felled(player, site, part)` comes from the event's own pay-out, so only players with credit finish their hunt ("Boss credit"). An event that an admin started counts too. If the boss wins or leaves, or the hunter earned nothing, the hunt is over and they go back to the board.
+- **The pay.** At the board: 150 gold (`GOLD`) times the hunter's reward part (0.6 to 1), on top of the event's own chest. At most 6 a day (`CAP`, UTC day). With a full purse the hunt stays finished until there is room.
+- **Save.** `hunt = { site, boss, n, part, called, day, paid, last }` inside the key `Journal`. A save without it, or with a broken one, loads as no hunt.
+- **Cheats.** The hunt has no remote of its own. `Journal.Accept` and `Journal.HandIn` take the id `hunt` and check the distance to the board. The server reads signs and sightings from its own copy of the player's position. A hunt that was handed in is cleared before the reply, so a second call pays nothing. The wait and the daily count are saved, so rejoining does not reset them. Somebody who teleports to the lair still needs a sign and still has to win the fight.
 
 ## Held paper: the map and the book in hand (2026-12-22)
 
@@ -1136,10 +1154,12 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 ### World event (server `WorldEvent`, `WorldEvent/Boss`, `WorldEvent/Fire` and `WorldEvent/Eclipse`, client `WorldEvent`, numbers in `WorldEventConfig`)
 
 - **When.** At no fixed minute (2026-12-26; before, every 20 minutes at the same moment on every server). A server lights its first beacon `FIRST` (3 to 8 minutes) after it starts, and each next one `GAP` (10 to 20 minutes) after the last event ended, one that an admin started included. One event runs at a time.
+  - A hunter who reaches the beast's lair lights the beacon there at once ("The hunt"), but never within `REST` (180 s) of the last event's end. That rally takes the place of the next one: the `GAP` counts again from its end.
+  - While a hunter is on the way to the beast of the board's notice, the world lights no beacon of its own, for 300 s at most.
 - **Where and which boss.** `WorldEventConfig.BOSSES` lists the bosses each beacon site may call, at least two for each. `picks` weighs every pair of site and boss by the story: how hard a pair is (the site's tier plus the boss's `danger`) against what the players here are ready for, which is the `ReaderRank` in the middle of them. A server of new readers mostly gets the easier pairs, one of old readers the harder ones, and every pair stays possible.
   - What the server's book points at draws it ("One book per server", `Chronicle.omens`): each place there counts for the open site closest to it, and a site is 1 + its omens times as likely, 4 times at most (`OMENS`). A rally that nobody came to, a boss somebody met or a traveller brought home nearby makes the next beacon likelier there.
   - Never the site of the event before.
-  - Never a site with a player new to the story (`ReaderRank` 1, no chapter finished) within `NEW_CLEAR` (200 studs) of its arena when the beacon is lit; who walks there during the minute of the rally chose to. When only the site of the event before is left, it may come again; when none is left, the server looks again after `RETRY` seconds. An event that an admin starts skips this check.
+  - Never a site with a player new to the story (`ReaderRank` 1, no chapter finished) within `NEW_CLEAR` (200 studs) of its arena when the beacon is lit; who walks there during the minute of the rally chose to. When only the site of the event before is left, it may come again; when none is left, the server looks again after `RETRY` seconds. An event that an admin starts skips this check. A hunter does not block their own lair; anybody else who is new does.
   - The spec keeps the beacon sites at least `ARENA_RADIUS` + `NEW_CLEAR` from every safe zone and village.
 - **What clients see.**
   - A toast with the time until the boss comes.
@@ -1185,6 +1205,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - Hovering high above the boss does not count (`ARENA_HEIGHT`).
   - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting or helping pays.
   - Only players in the server when the boss falls are paid.
+  - A group of hunters can call rallies faster than the world does, about one every 7 minutes by taking turns. Each needs the board's notice, a sign and the walk, and no player is paid for more than 6 hunts a day.
   - The minutes of the eclipse can be worked out from the public code. It is announced to everybody anyway, and only fighting pays.
 
 ### Boss credit (shared `BossCredit`, server `WorldEvent/Credit`)
