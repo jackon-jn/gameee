@@ -55,4 +55,25 @@ function ReputationConfig.clean(value: any, min: number, max: number): number
 	return math.clamp(math.floor(value), min, max)
 end
 
+-- What a fine that cannot be paid leaves behind (docs/MVP-SPEC.md "Reputation").
+ReputationConfig.MAX_DEBT = 500
+ReputationConfig.WORK_RESCUE = 50 -- off the debt for a traveller led home
+ReputationConfig.WORK_BOARD = 25 -- off the debt for a request handed in
+
+-- The one way a debt is read: a whole number from 0 to MAX_DEBT; anything broken or missing is 0.
+function ReputationConfig.debt(value: any): number
+	return math.floor(ReputationConfig.clean(value, 0, ReputationConfig.MAX_DEBT))
+end
+
+-- An arrest: the gold paid now, and the debt after it (what could not be paid comes on top).
+function ReputationConfig.settle(bounty: number, gold: number, debt: number): (number, number)
+	local paid = ReputationConfig.fine(bounty, gold)
+	return paid, ReputationConfig.debt(ReputationConfig.debt(debt) + math.max(0, bounty - paid))
+end
+
+-- The debt after `amount` of work.
+function ReputationConfig.worked(debt: number, amount: number): number
+	return ReputationConfig.debt(ReputationConfig.debt(debt) - amount)
+end
+
 return ReputationConfig

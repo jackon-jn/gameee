@@ -12,6 +12,7 @@ local Banners = require(script.Parent.Banners)
 local Bubbles = require(script.Bubbles)
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
 local Figures = require(script.Figures)
+local Kneel = require(script.Kneel)
 local Net = require(ReplicatedStorage.Shared.Net)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
@@ -26,6 +27,7 @@ local TURN = 8
 local STRIDE = 4.5 -- studs in one cycle of CivilianWalk
 local THINK = 0.5 -- seconds between two looks at who speaks or salutes
 local SALUTE = { range = 20, every = 30 } -- studs to a hero, seconds between two salutes by one guard
+local PAY_WITHIN = 6 -- seconds for the second press that pays a debt
 -- In the arms of whoever carries them: in front of the chest, lying across (R6Pose "Carried" lies along Z).
 local IN_ARMS = CFrame.new(0, 0.4, -1.5) * CFrame.Angles(0, math.pi / 2, 0)
 
@@ -58,6 +60,7 @@ local player = Players.LocalPlayer
 local active: { [Model]: Vis } = {}
 local folder: Folder
 local stepping: RBXScriptConnection? = nil
+local payUntil = 0
 
 local function angleLerp(a: number, b: number, t: number): number
 	return a + ((b - a + math.pi) % (2 * math.pi) - math.pi) * t
@@ -186,9 +189,15 @@ local function heroNear(at: Vector3): boolean
 	return false
 end
 
+local function debt(): number
+	return tonumber(player:GetAttribute("Debt")) or 0
+end
+
 -- What someone says to nobody in particular; nil when they have nothing to say now.
 local function smallTalk(v: Vis): string?
-	if v.role == "Townsperson" and (v.state == "Idle" or v.state == "Walk") then
+	if v.role ~= "Lost" and debt() > 0 then
+		return nil -- nobody chats with a debtor
+	elseif v.role == "Townsperson" and (v.state == "Idle" or v.state == "Walk") then
 		return "Chatter"
 	elseif v.role == "Guard" and v.state == "Idle" then
 		return "GuardIdle"
@@ -250,7 +259,7 @@ local function leadsSomeone(): boolean
 	return false
 end
 
-local SHOUTS = { Flee = "Hurt", Chase = "GuardChase", Safe = "LostSafe" } :: { [string]: string } -- on a new state
+local SHOUTS = { Shout = "Witness", Flee = "Hurt", Chase = "GuardChase", Safe = "LostSafe" } :: { [string]: string } -- on a new state
 
 -- Takes over what the server wrote about them.
 local function read(v: Vis)
@@ -362,6 +371,31 @@ local function onPrompt(prompt: ProximityPrompt)
 		Net.fireServer("Civilians.Ask", v.id, "Stay")
 		return
 	end
+	local figure = v.figure
+	if v.role == "Guard" and debt() > 0 and (tonumber(player:GetAttribute("Bounty")) or 0) <= 0 then
+		-- shortcut: two presses pay a debt; the dialogue box takes this over with the one T prompt
+		if (tonumber(player:GetAttribute("Gold")) or 0) < 1 then
+			if figure then
+				Bubbles.say(figure.root, "Owes", true) -- the server takes nothing from an empty purse, so say so
+			end
+		elseif os.clock() < payUntil then
+			payUntil = 0
+			Net.fireServer("Civilians.PayFine")
+		elseif figure then
+			payUntil = os.clock() + PAY_WITHIN
+			Bubbles.say(figure.root, "GuardDebt", true, debt())
+		end
+		return
+	end
+	if v.role == "Townsperson" then
+		local wary = (tonumber(v.model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
+		if wary or debt() > 0 then
+			if figure then
+				Bubbles.say(figure.root, if wary then "Wary" else "Owes", true)
+			end
+			return
+		end
+	end
 	Talk.open({
 		id = v.id,
 		role = v.role,
@@ -384,13 +418,17 @@ local function onNews(kind: any, gold: any)
 	elseif kind == "Arrested" then
 		Banners.toast(
 			"Arrested",
-			if gold > 0
-				then `The Watch took {gold} gold. You are free to go.`
-				else "No gold on you. You are free to go.",
+			if debt() > 0
+				then `The Watch took {gold} gold. You still owe {debt()}.`
+				else `The Watch took {gold} gold. You are free to go.`,
 			Theme.EMBER
 		)
 	elseif kind == "Paid" then
-		Banners.toast("Fine paid", `{gold} gold. The Watch lets it rest.`, Theme.GOLD)
+		Banners.toast(
+			"Fine paid",
+			if debt() > 0 then `{gold} gold. You still owe {debt()}.` else `{gold} gold. The Watch lets it rest.`,
+			Theme.GOLD
+		)
 	elseif kind == "Rescued" then
 		Sounds.play("QuestChime")
 		Banners.toast(
@@ -408,6 +446,7 @@ function Civilians.start()
 	folder.Name = "CivilianVisuals"
 	folder.Parent = workspace
 	Seal.start()
+	Kneel.start()
 	Net.onClient("Civilians.News", onNews)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	CollectionService:GetInstanceAddedSignal(Config.TAG):Connect(add)

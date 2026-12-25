@@ -12,9 +12,13 @@ local Guards = require(script.Guards)
 local Lost = require(script.Lost)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PartBreaks = require(script.Parent.PartBreaks)
+local Races = require(ReplicatedStorage.Shared.Races)
 local Reputation = require(script.Parent.Reputation)
 
 local FEET = Vector3.new(0, 3, 0) -- from an R6 root down to the feet
+local CHEST = Vector3.new(0, 3, 0)
+local STEP_BACK = 8 -- studs a wary witness backs off
+local STARE = 4 -- seconds a witness stands before going on
 local LANE = 2 -- studs beside the corner each person keeps to, so two on one path do not overlap
 local TALK_TIME = 8 -- seconds a townsperson at least stands and faces whoever spoke to them
 local TALK_MAX = 60 -- seconds they stay at most while that player is still close
@@ -103,7 +107,7 @@ local function stroll(t: Townsperson, now: number)
 		return
 	end
 	t.talker = nil
-	if t.heading and t.body.speed > 0 then
+	if t.heading and t.body.speed > 0 and t.body.state ~= "Back" then
 		arrive(t)
 		Body.stand(t.body, "Idle", now)
 		t.nextAt = now + rng:NextNumber(Config.PAUSE.min, Config.PAUSE.max)
@@ -203,13 +207,67 @@ local function strikerAt(from: Vector3): Player?
 	return striker
 end
 
-local function struck(from: Vector3): Player?
+-- What one witness does; `player` struck someone at `at`.
+local function answer(t: Townsperson, reaction: Races.Reaction, player: Player, at: Vector3)
+	local now = workspace:GetServerTimeNow()
+	if now < t.fleeUntil then
+		return
+	end
+	t.talker = nil
+	local here = Body.at(t.body, now)
+	if reaction == "Home" then
+		t.threat, t.threatAt, t.fleeUntil = player, at, now + Config.FLEE_TIME
+		t.body.prompt.Enabled = false
+		flee(t, now)
+		return
+	end
+	t.nextAt = now + STARE
+	local away = Vector3.new(here.X - at.X, 0, here.Z - at.Z)
+	if reaction == "Back" and away.Magnitude > 0.1 then
+		local hit = workspace:Raycast(here + CHEST, away.Unit * STEP_BACK, Body.mapRays())
+		local far = if hit then math.max(0, hit.Distance - 2) else STEP_BACK
+		local goal = here + away.Unit * far
+		local ground = Body.ground(goal.X, goal.Y, goal.Z)
+		if far > 1 and ground then
+			Body.go(t.body, ground, Config.WALK, "Back", now)
+			-- from where they end up they walk on to their corner, never off to the next one across country
+			t.heading, t.nextAt = t.heading or t.node, now + far / Config.WALK + STARE
+			return
+		end
+	end
+	Body.stand(t.body, if reaction == "Shout" then "Shout" else "Freeze", now, Body.yawTo(here, at))
+end
+
+-- Everyone near enough with a clear line saw it: each answers in their own way and remembers who it was.
+local function witness(player: Player, at: Vector3, victim: Body.Person?)
+	local now = workspace:GetServerTimeNow()
+	for i, t in people do
+		local here = Body.at(t.body, now)
+		local way = at - here
+		local isVictim = t.body == victim
+		if
+			isVictim
+			or (way.Magnitude <= Config.WITNESS and workspace:Raycast(here + CHEST, way, Body.mapRays()) == nil)
+		then
+			t.body.model:SetAttribute(`Wary{player.UserId}`, now + Config.WARY)
+			if not isVictim then
+				local reaction: Races.Reaction, delay = Races.react("humans", i)
+				task.delay(delay, function()
+					answer(t, reaction, player, at)
+				end)
+			end
+		end
+	end
+end
+
+local function struck(from: Vector3, victim: Body.Person?): Player?
 	local player = strikerAt(from)
 	if player then
 		local news = Reputation.struck(player)
 		if news then
 			Net.fire("Civilians.News", player, news, Reputation.bounty(player))
 		end
+		witness(player, from - FEET, victim)
 	end
 	return player
 end
@@ -234,7 +292,7 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 	}
 	table.insert(people, t)
 	PartBreaks.watch(t.body.model, function(from)
-		local player = struck(from)
+		local player = struck(from, t.body)
 		if player then
 			local hitAt = workspace:GetServerTimeNow()
 			t.threat, t.threatAt = player, from - FEET
@@ -338,7 +396,7 @@ function Civilians.start()
 		end,
 	}, function(player)
 		local w = walkerOf(player)
-		if w and Guards.near(w.feet, workspace:GetServerTimeNow()) then
+		if w and not Guards.holds(player) and Guards.near(w.feet, workspace:GetServerTimeNow()) then
 			local gold = Reputation.payFine(player)
 			if gold then
 				Net.fire("Civilians.News", player, "Paid", gold)

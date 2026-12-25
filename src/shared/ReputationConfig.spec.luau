@@ -25,6 +25,21 @@ return function()
 
 	assert(ReputationConfig.fine(75, 1000) == 75 and ReputationConfig.fine(75, 20.9) == 20, "fine")
 	assert(ReputationConfig.fine(75, 0) == 0 and ReputationConfig.fine(75, -5) == 0, "never below nothing")
+	local debt = ReputationConfig.debt
+	assert(debt(nil) == 0 and debt("9") == 0 and debt(0 / 0) == 0 and debt(-5) == 0, "a broken save owes nothing")
+	assert(debt(99.9) == 99 and debt(1e9) == ReputationConfig.MAX_DEBT and debt(math.huge) == 500, "whole, capped")
+	local paid, owed = ReputationConfig.settle(100, 0, 0)
+	assert(paid == 0 and owed == 100, "no gold: all of it is owed")
+	paid, owed = ReputationConfig.settle(100, 30, 450)
+	assert(paid == 30 and owed == 500, "the debt stops at its cap")
+	paid, owed = ReputationConfig.settle(75, 1000, 40)
+	assert(paid == 75 and owed == 40, "a paid fine adds nothing")
+	owed = 100
+	for _, work in { ReputationConfig.WORK_RESCUE, ReputationConfig.WORK_BOARD, ReputationConfig.WORK_BOARD } do
+		owed = ReputationConfig.worked(owed, work)
+	end
+	assert(owed == 0 and ReputationConfig.worked(10, 50) == 0, "three pieces of work clear 100")
+
 	assert(ReputationConfig.clean("x", 0, 10) == 0 and ReputationConfig.clean(0 / 0, 0, 10) == 0, "bad saves")
 	assert(ReputationConfig.clean(99.5, 0, 10) == 10, "clamped")
 end
