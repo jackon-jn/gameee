@@ -118,6 +118,9 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 	else
 		r.vy -= workspace.Gravity * dt
 		climb = r.vy + workspace.Gravity * dt / 2 -- the step's mean, so a slow phone jumps as high
+		if hit and r.vy < 0 then
+			climb = math.max(climb, -gap / dt) -- the last step of a fall ends on the ground, not in it
+		end
 	end
 
 	local turn = math.atan2(was.X * r.heading.Z - was.Z * r.heading.X, was:Dot(r.heading)) / dt
