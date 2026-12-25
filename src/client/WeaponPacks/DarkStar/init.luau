@@ -12,6 +12,7 @@ local Client = script.Parent.Parent
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Gravity = require(script.Gravity)
 local Sounds = require(script.Sounds)
@@ -135,6 +136,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 	Worn.kick(held.char, if heavy then 0.8 else 0.45)
 	Feel.hitstop(if heavy then 0.09 else 0.055, { held.char, target })
 	task.delay(GULP, function()
+		might *= if ViewAngle.first() then 0.6 else 1
 		Gravity.star(front, GOLD, 1.35 * might)
 		Gravity.star(front, MAGENTA, 0.8 * might)
 		Kit.flash(front + Vector3.new(0, 1.5, 0), GOLD:Lerp(VIOLET, 0.5), 9)

@@ -305,7 +305,6 @@ function Worn.reveal(held: Held)
 	hub.Size, hub.CFrame, hub.Parent = Vector3.one * 0.1, handle.CFrame, Kit.folder()
 	local copy = WeaponModels.attach(Gravity.ID, hub, CFrame.identity, Kit.folder())
 	local plates: { [string]: Plate } = {}
-	local staff: BasePart?
 	if copy then
 		for _, plate in platesOf(copy) do
 			local part = plate.weld.Part1 :: BasePart
@@ -313,8 +312,7 @@ function Worn.reveal(held: Held)
 		end
 		for _, part in copy:GetChildren() do
 			if part:IsA("BasePart") then
-				part.Transparency = 1
-				staff = if part.Name == "Staff" then part else staff
+				part.Transparency = if part.Name == "Staff" then 0 else 1
 			end
 		end
 	end
@@ -329,9 +327,6 @@ function Worn.reveal(held: Held)
 			form.Transparency = if k < 1 then 1 else 0 -- the shared light would give the whole outline away
 		end
 		local heart = handle.CFrame * HEAD
-		if staff then
-			staff.Transparency = math.clamp(1 - t / 0.1, 0, 1)
-		end
 		if t > LIT and not lit then
 			lit = true
 			Gravity.spark(handle, PALE, 0.8)

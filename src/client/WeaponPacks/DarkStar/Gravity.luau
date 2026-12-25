@@ -300,7 +300,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 	end
 
 	if ViewAngle.first() then
-		width *= 0.55
+		width *= 0.36 -- right before the eye it would be a wall of light
 	end
 	local hub = Kit.part("Cut")
 	hub.Size = Vector3.one * 0.1
@@ -440,7 +440,7 @@ function Gravity.hole(): Hole
 	end
 	-- a thin edge of light with gaps in it, and a wider, cooler one that turns against it
 	local rim, haze = Gravity.ring(2, PALE, GOLD, 0.7), Gravity.ring(3, MAGENTA, VIOLET, 0.8)
-	return {
+	local hole: Hole = {
 		place = function(at, size, angle, level)
 			-- one steady plane, leaning toward the eye, in which both rings turn
 			local view = workspace.CurrentCamera.CFrame
@@ -468,6 +468,8 @@ function Gravity.hole(): Hole
 			haze.drop()
 		end,
 	}
+	hole.place(Vector3.zero, 1, 0, 0) -- unseen until somebody places it
+	return hole
 end
 
 -- Pieces of the hammer's own crystal ---------------------------------------------------------------------------------
