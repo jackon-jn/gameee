@@ -22,6 +22,9 @@ local FOOTER = 24
 local TEXT_X = 60 -- px: a card's text starts right of its icon
 local SIDE = 208 -- px at a card's right for the reward and two buttons
 local SIDE_ONE = 124 -- the same with one button
+local HUNT = "side:hunt" -- the Captain's Hunt (server Journal/Hunt): its words are the clue, so its card shows them
+local HUNT_MORE = 32 -- px its card gets on a page narrower than HUNT_WIDE, where they take up to three lines
+local HUNT_WIDE = 800
 -- What each kind of quest shows on its card: a whole picture, or a cell of the Bag's sheet.
 local PICTURE: { [string]: string } = {
 	main = Icons.BOOK,
@@ -69,6 +72,9 @@ end
 
 local function questItem(q: Ui.Quest, section: string, index: number): Item
 	local sub = if section == "side" then (if q.giver ~= "" then q.giver else "A request") else kindWord(q.kind)
+	if q.key == HUNT then
+		sub = q.text
+	end
 	if section == "daily" then
 		sub = `Daily · {sub}`
 	elseif section == "weekly" then
@@ -184,10 +190,14 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		local rows = math.floor(room / (ROW_MIN + Ui.LIST_GAP))
 		return if rows < 2 then ROW_MIN else math.floor(room / rows) - Ui.LIST_GAP
 	end
+	local function fitRow(row: Frame)
+		local more = if row.Name == HUNT and list.AbsoluteSize.X < HUNT_WIDE then HUNT_MORE else 0
+		row.Size = UDim2.new(1, 0, 0, rowHeight() + more)
+	end
 	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		for _, row in list:GetChildren() do
 			if row:IsA("Frame") then
-				row.Size = UDim2.new(1, 0, 0, rowHeight())
+				fitRow(row)
 			end
 		end
 	end)
@@ -246,10 +256,11 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	): TextButton?
 		local followed = item.key == tracked and item.followable
 		local row = Instance.new("Frame")
+		row.Name = item.key
 		row.BackgroundColor3 = if followed then Theme.PAPER else Ui.PAPER_DARK
 		row.BackgroundTransparency = if followed then 0.1 elseif item.done then 0.6 else 0.3
 		row.BorderSizePixel = 0
-		row.Size = UDim2.new(1, 0, 0, rowHeight())
+		fitRow(row)
 		row.LayoutOrder = order
 		Theme.corner(row, 3)
 		if followed then
@@ -274,6 +285,10 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		sub.Position = UDim2.fromOffset(TEXT_X, 26)
 		sub.Size = UDim2.new(textWidth, UDim.new(0, 16))
 		sub.TextTruncate = Enum.TextTruncate.AtEnd
+		if item.key == HUNT then
+			sub.Size = UDim2.new(textWidth, UDim.new(1, -48)) -- down to the bar
+			sub.TextYAlignment = Enum.TextYAlignment.Top
+		end
 		Ui.bar(row, item.n, item.goal, UDim2.new(0, TEXT_X, 1, -20), UDim.new(1, -(TEXT_X + SIDE)))
 		if item.gold > 0 then
 			local reward = Ui.text(row, `{item.gold} gold`, 15, { bold = true, alignX = Enum.TextXAlignment.Right })
@@ -302,7 +317,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(act.run)
 			return button
-		elseif item.ready and item.section == "side" then
+		elseif item.ready and item.section == "side" and item.key ~= HUNT then
 			local note = Ui.text(row, "Hand it in to whoever asked", 12, { alignX = Enum.TextXAlignment.Right })
 			note.AnchorPoint = Vector2.new(1, 1)
 			note.Position = UDim2.new(1, x, 1, -10)
@@ -358,7 +373,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		if board then
 			local active = 0
 			for _, q in d.side do
-				if q.state == "active" then
+				if q.state == "active" and q.id ~= "hunt" then
 					active += 1
 				end
 			end
@@ -386,7 +401,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 					listed += 1
 					order += 1
 					local button = addRow(item, order, d.tracked, action)
-					if button and q.state == "open" and active >= MAX_ACTIVE_SIDE then
+					if button and q.state == "open" and q.id ~= "hunt" and active >= MAX_ACTIVE_SIDE then
 						Theme.disable(button)
 					end
 				end

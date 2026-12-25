@@ -12,6 +12,7 @@ local WorldLayout = require(script.Parent.WorldLayout)
 return function()
 	assert(C.GATHER == 60, "the rally is called a minute ahead")
 	assert(C.FIRST.min < C.FIRST.max and C.GAP.min < C.GAP.max, "no fixed minute")
+	assert(C.REST >= 120 and C.REST < C.GAP.min, "a hunt may come sooner than the next rally, never right after one")
 
 	-- every beacon site may call more than one real mini-boss, and none lies at a safe zone, a village or the hub
 	local pairsOf = 0

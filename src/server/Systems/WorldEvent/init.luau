@@ -21,6 +21,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Chronicle = require(script.Parent.Chronicle)
 local Frontier = require(script.Parent.Frontier)
+local Journal = require(script.Parent.Journal)
 local Limbs = require(script.Parent.Limbs)
 local Loot = require(script.Parent.Loot)
 local MemoryBook = require(script.Parent.MemoryBook)
@@ -48,6 +49,7 @@ local PRESENT_FOR = 5 -- seconds since a player was last in the arena that their
 local fight: Fight? = nil
 local running = false
 local due = math.huge -- os.clock() of the next rally
+local endedAt = -math.huge -- os.clock() when the last event ended
 local lastSite: string? = nil
 
 local WorldEvent = {}
@@ -126,19 +128,25 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		})
 		Limbs.bossFelled(player, "Warden", f.model)
 		MemoryBook.record(player, "mini:" .. bossId, spec.name)
+		Journal.felled(player, site.id, part)
 	end
 	Told.fell(spec.name, at, f.ledger, site.id)
 end
 
--- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT.
-local function run(site: WorldLayout.Site, bossId: string, gather: number)
+-- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT. `caller` is the
+-- UserId of the hunter who called it, and the server's book names them.
+local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?)
 	running = true
 	lastSite = site.id
 	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
 	fight = f
 	setState("Gathering", site, bossId, workspace:GetServerTimeNow() + gather)
 	local told: Chronicle.Data = { boss = Bosses.MINI[bossId].name, place = site.id, x = f.home.X, z = f.home.Z }
-	Chronicle.note("rally", told)
+	local called = table.clone(told)
+	if caller then
+		called.who = caller
+	end
+	Chronicle.note("rally", called)
 	task.spawn(track, f, site.id)
 	local bossAt = os.clock() + gather
 	while os.clock() < bossAt and not f.stopped do
@@ -182,7 +190,8 @@ local function run(site: WorldLayout.Site, bossId: string, gather: number)
 	end
 	task.wait(10)
 	setState("Idle")
-	due = os.clock() + between(C.GAP)
+	endedAt = os.clock()
+	due = endedAt + between(C.GAP)
 	running = false
 end
 
@@ -218,6 +227,24 @@ local function light(siteId: string): boolean
 	return true
 end
 
+-- A hunter stands at the lair of the beast they hunt (Journal, "The hunt"): its rally starts now, unless one runs or ended
+-- less than REST ago, or a new player who doesn't hunt here is close.
+local function sighted(player: Player, siteId: string, bossId: string): boolean
+	local site = siteById(siteId)
+	if site == nil or running or os.clock() - endedAt < C.REST or not table.find(C.BOSSES[siteId], bossId) then
+		return false
+	end
+	local x, z = site.at.X, site.at.Y
+	local function hunting(other: Player): boolean
+		return Journal.hunting(other, siteId)
+	end
+	if Newcomers.near(Vector3.new(x, 0, z), C.ARENA_RADIUS + C.NEW_CLEAR, hunting) then
+		return false
+	end
+	task.spawn(run, site, bossId, C.GATHER, player.UserId)
+	return true
+end
+
 -- For the admin command `event`. "start" lights the beacon at a beacon site now, "stop" ends the event there: lost, and
 -- nobody is paid. False when an event still runs (start) or none runs at that site (stop).
 function WorldEvent.force(siteId: string, action: string): boolean
@@ -234,6 +261,7 @@ end
 function WorldEvent.start()
 	setState("Idle")
 	due = os.clock() + between(C.FIRST)
+	Journal.onSighting(sighted)
 	while true do
 		task.wait(1)
 		local forced = workspace:GetAttribute("EventForce")
@@ -245,7 +273,7 @@ function WorldEvent.start()
 		if dark and not running then
 			due = math.max(due, os.clock() + dark + between(C.GAP)) -- it takes one rally's place
 		end
-		if not running and os.clock() >= due then
+		if not running and os.clock() >= due and not Journal.onTrail() then
 			rally()
 		end
 	end
