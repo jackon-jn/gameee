@@ -31,13 +31,18 @@ local DETOURS = { 0.7, 1.4, 2.1 } -- radians tried in turn, to one side then the
 
 local Boss = {}
 
+-- The map folder that holds every wild site.
+function Boss.sites(): Instance?
+	local map = workspace:FindFirstChild("Map")
+	local open = map and map:FindFirstChild("OpenWorld")
+	return open and open:FindFirstChild("WildSites")
+end
+
 -- Terrain and the solid parts of the wild sites: what the boss and the drops stand on.
 local function standable(): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	local map = workspace:FindFirstChild("Map")
-	local open = map and map:FindFirstChild("OpenWorld")
-	local sites = open and open:FindFirstChild("WildSites")
+	local sites = Boss.sites()
 	params.FilterDescendantsInstances = if sites then { workspace.Terrain, sites } else { workspace.Terrain }
 	params.IgnoreWater = true
 	params.RespectCanCollide = true
@@ -73,6 +78,11 @@ function Boss.target(player: Player): BasePart?
 		return nil
 	end
 	return root
+end
+
+-- Staggers the boss as a broken limb does: it bows, stands still for STUN_TIME and loses the swipe it was winding up.
+function Boss.stagger(model: Model)
+	model:SetAttribute(BreakRules.BROKE_AT, os.clock())
 end
 
 -- The flat move `step` from `feet`, turned to slide along a site wall its body would walk into, or further round (up
@@ -136,7 +146,7 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	if model.Parent then
 		BossModel.setTransparency(model, 0)
 	end
-	-- a limb broken during the windup: the swipe is lost
+	-- staggered during the windup: the swipe is lost
 	if humanoid.Health > 0 and model.Parent and PartBreaks.sinceBreak(model) > spec.swipeWindup then
 		local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 		for _, player in Players:GetPlayers() do
