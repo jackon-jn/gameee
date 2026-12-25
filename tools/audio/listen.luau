@@ -247,6 +247,150 @@ local LIST: { { any } } = {
 			{ 9117277300, "Pencil Scribbling 2 (SFX)", false },
 		},
 	},
+	{
+		"Footstep grass (candidate)",
+		1,
+		{
+			{ 9120062862, "Tip Toe Of Object Onto Grass 7 (SFX)", false },
+			{ 9120062559, "Tip Toe Of Object Onto Grass 1 (SFX)", false },
+			{ 9120063929, "Tip Toe Of Object Onto Grass 22 (SFX)", false },
+		},
+	},
+	{
+		"Footstep dirt (candidate)",
+		1,
+		{
+			{ 9118686853, "Rocks Dirt Impacts In Ground 30 (SFX)", false },
+			{ 9118686201, "Rocks Dirt Impacts In Ground 23 (SFX)", false },
+			{ 9118687051, "Rocks Dirt Impacts In Ground 34 (SFX)", false },
+		},
+	},
+	{
+		"Footstep cobble (candidate)",
+		1,
+		{
+			{ 9114523161, "Foot Stomp 1 (SFX)", false },
+			{ 9114523351, "Foot Stomp 2 (SFX)", false },
+			{ 9114523345, "Foot Stomp 3 (SFX)", false },
+		},
+	},
+	{
+		"Footstep wood (candidate)",
+		1,
+		{
+			{ 9120879234, "Wood Grab Muted Thuds 1 (SFX)", false },
+			{ 9120880067, "Wood Grab Muted Thuds 15 (SFX)", false },
+			{ 9120880314, "Wood Grab Muted Thuds 17 (SFX)", false },
+		},
+	},
+	{
+		"Footstep sand (candidate)",
+		1,
+		{
+			{ 9118768193, "Sand Impacts 5 (SFX)", false },
+			{ 9118768256, "Sand Impacts 4 (SFX)", false },
+			{ 9118767941, "Sand Impacts 3 (SFX)", false },
+		},
+	},
+	{
+		"Footstep snow (candidate)",
+		1,
+		{
+			{ 9125965076, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965499, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965296, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+		},
+	},
+	{
+		"Footstep water (candidate)",
+		1,
+		{
+			{ 9117942768, "Puddle Impact Small Footsteps 1 (SFX)", false },
+			{ 9117943083, "Puddle Impact Small Footsteps 3 (SFX)", false },
+			{ 9117943121, "Puddle Impact Small Footsteps 2 (SFX)", false },
+		},
+	},
+	{
+		"Footstep ruin stone (candidate)",
+		1,
+		{
+			{ 9119039998, "Shale Break 4 (SFX)", false },
+			{ 9118691819, "Rocks Movement 1 (SFX)", false },
+			{ 9119037874, "Shale Break 15 (SFX)", false },
+		},
+	},
+	{
+		"Sword swing (candidate)",
+		1,
+		{
+			{ 9119749044, "Sword Swish 201 (SFX)", false },
+			{ 9119749145, "Sword Swish 102 (SFX)", false },
+			{ 9119749139, "Sword Swish 301 (SFX)", false },
+		},
+	},
+	{
+		"Hit flesh (candidate)",
+		1,
+		{
+			{ 9119748927, "Sword Stab 1 (SFX)", false },
+			{ 9119749037, "Sword Stab 2 (SFX)", false },
+			{ 9113486315, "Body Hit 15 (SFX)", false },
+		},
+	},
+	{
+		"Hit metal (candidate)",
+		1,
+		{
+			{ 9119747138, "Sword Impact 202 (SFX)", false },
+			{ 9119747120, "Sword Impact 102 (SFX)", false },
+			{ 9119747163, "Sword Impact 302 (SFX)", false },
+		},
+	},
+	{
+		"Block (candidate)",
+		1,
+		{
+			{ 9119074309, "Shield Impacts 2 (SFX)", false },
+			{ 9119075967, "Shield Impacts 19 (SFX)", false },
+			{ 9116690449, "Metal Impacts 6 (SFX)", false },
+		},
+	},
+	{
+		"Parry (candidate)",
+		1,
+		{
+			{ 9119072660, "Shield Clang As Hit Metal Sword Hubcap 1 (SFX)", false },
+			{ 9119072674, "Shield Clang As Hit Metal Sword Hubcap 2 (SFX)", false },
+			{ 9119747163, "Sword Impact 302 (SFX)", false },
+		},
+	},
+	{
+		"Windmill loop (candidate)",
+		0.6,
+		{
+			{ 9120930651, "Wood Movement Slow 1 (SFX)", false },
+			{ 9120930641, "Wood Movement Slow 2 (SFX)", false },
+			{ 9120930821, "Wood Movement Slow 5 (SFX)", false },
+		},
+	},
+	{
+		"Light rain (candidate)",
+		0.6,
+		{
+			{ 9112852671, "Rain Continuous Drizzle 2 (SFX)", false },
+			{ 9112852668, "Rain Continuous Drizzle 1 (SFX)", false },
+			{ 9112852739, "Rain Continuous Drizzle 3 (SFX)", false },
+		},
+	},
+	{
+		"Blizzard (candidate)",
+		0.6,
+		{
+			{ 9113286969, "Barstow Wind Light Blustery Low Howl 2 (SFX)", false },
+			{ 9113287001, "Barstow Wind Light Blustery Low Howl 3 (SFX)", false },
+			{ 9114057104, "Desert Wind Whistley Light Gusts 1 (SFX)", false },
+		},
+	},
 }
 
 local old = CoreGui:FindFirstChild(NAME)
