@@ -154,6 +154,13 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	light.Color, light.Range, light.Brightness, light.Shadows = RED, 6, 0, false
 	light.Parent = heart
 
+	-- the white shape every blade forms from: this one comes up on its chain instead, so the shape stays unseen
+	model.ChildAdded:Connect(function(child)
+		if child.Name == "Form" then
+			child:SetAttribute("Veil", 1)
+		end
+	end)
+
 	local arm = char:FindFirstChild("Right Arm")
 	local coils = coil(char, model, scale)
 	local hung: { MeshPart } = {}
