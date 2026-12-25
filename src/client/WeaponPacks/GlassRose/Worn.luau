@@ -175,7 +175,7 @@ end
 -- Thorns of glass climb both edges of a blade: each one comes out of the glass, leans away from it and is gone at the
 -- point. They follow the blade, so a cut draws them along.
 local function thorns(rig: Rig, now: number)
-	local shown = if own(rig) and ViewAngle.first() then rig.shown * (1 - rig.guard) else rig.shown -- they fade with the blades
+	local shown = if own(rig) and ViewAngle.first() then (if rig.guard > 0 then 0 else rig.shown) else rig.shown -- they go with the blades
 	local hands: { BasePart } = if rig.left then { rig.root, rig.left } else { rig.root }
 	while #rig.thorns < THORNS * #hands do
 		local piece = Stage.take(if #rig.thorns % 2 == 0 then "Splinter" else "SplinterClear")
@@ -392,8 +392,8 @@ function Worn.wear(
 			local rig = rigOf(char, root, left, scale)
 			rig.seen, rig.goal = os.clock(), goal
 			if rig.guard > 0 and own(rig) and ViewAngle.first() then
-				for _, part in blades do -- raised right before the eye: the window is the block, not they
-					part.LocalTransparencyModifier = rig.guard
+				for _, part in blades do -- raised right before the eye: the window is the block. Half see-through they are grainy
+					part.LocalTransparencyModifier = 1
 				end
 			end
 			for _, emitter in emitters do

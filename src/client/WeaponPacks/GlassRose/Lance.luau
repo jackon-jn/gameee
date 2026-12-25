@@ -17,6 +17,9 @@ local HEDGE = 5 -- thorns to each side of the one cut
 local PARTS = 6 -- pieces of a thorn, from its root to its point
 local ROOT = 2 -- how many of them are dark glass
 local LONG = 5 -- studs from root to point at size 1
+-- In first person the root would be a dark lump beside whom he strikes. A second point, turned round, closes the thorn
+-- there: where the root ends, where the point piece begins, and how much wider the thorn is at the first of the two.
+local CUT, TIP, WIDER = 1.7, 4.2, Vector3.new(3.3, 1.5, 3.3)
 local OUT = 0.05 -- seconds until it is whole
 local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each next piece does
 
@@ -24,8 +27,10 @@ local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each n
 function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, scale: number, pace: number, lit: number?)
 	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(-3, 3), 0)
 	local pieces: { [number]: Stage.Piece } = {}
-	for i = if lit and ViewAngle.first() then ROOT + 1 else 1, PARTS do
-		local piece = Stage.take(`Lance{i}`)
+	local near = ViewAngle.first()
+	local light = lit or if near then 0.8 else 0
+	for i = if near then ROOT else 1, PARTS do
+		local piece = Stage.take(`Lance{if near and i == ROOT then PARTS else i}`)
 		if piece then
 			pieces[i] = piece
 			Stage.shine(piece, 3)
@@ -44,10 +49,17 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 			if t < CRACK + NEXT * i then
 				local wide = thick * (0.35 + 0.65 * grown)
 				local part = piece.part
-				part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, long * (0.3 + 0.7 * grown), wide))
+				local by = Vector3.new(wide, long * (0.3 + 0.7 * grown), wide)
+				if near and i == ROOT then
+					local cut = frame * CFrame.new(0, CUT * by.Y, 0) * CFrame.Angles(math.pi, 0, 0)
+					by *= WIDER
+					part.CFrame = Stage.stretch(piece, cut * CFrame.new(0, -TIP * by.Y, 0), by)
+				else
+					part.CFrame = Stage.stretch(piece, frame, by)
+				end
 				part.Transparency = Glass.veil(part.Position)
 				-- brighter to the point, so that the eye follows it
-				Stage.shine(piece, (lit or 0) + 0.6 + 0.28 * i + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
+				Stage.shine(piece, light + 0.6 + 0.28 * i + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
 				continue
 			end
 			pieces[i] = nil

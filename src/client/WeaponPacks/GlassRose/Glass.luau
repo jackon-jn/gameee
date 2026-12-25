@@ -113,6 +113,9 @@ local POINT: Kit.Spec = { -- and its hot middle
 	zOffset = 2.2,
 }
 
+local STAR_HERE, POINT_HERE = table.clone(STAR), table.clone(POINT) -- for the wielder's own eyes
+STAR_HERE.zOffset, POINT_HERE.zOffset = 0, 0
+
 -- Kit turns the pages of a sheet over a particle's life; a splinter keeps the page it began with. Glass is matter: it
 -- takes some of the light of the place.
 local function settle(emitter: ParticleEmitter)
@@ -172,7 +175,18 @@ function Glass.glints(at: Vector3, speed: number, amount: number)
 	Kit.shoot(GLINT, CFrame.new(at), GLOW, math.max(math.ceil(amount), 1), speed * 0.2, speed)
 end
 
+-- From his own eyes a star stands where it is, only a little nearer: Kit draws it nearer by ZOffset times its size,
+-- which would be behind the eye. There it also never takes more than about half the height of the view.
 function Glass.star(at: Vector3, scale: number)
+	if ViewAngle.first() then
+		local way = workspace.CurrentCamera.CFrame.Position - at
+		local away = way.Magnitude
+		at += way * 0.12
+		scale = math.min(scale * math.clamp(away / 8, 0.2, 1), away * 0.24)
+		Kit.burst(STAR_HERE, CFrame.new(at), GLOW, scale, 1)
+		Kit.burst(POINT_HERE, CFrame.new(at), GLOW, scale, 1)
+		return
+	end
 	Kit.burst(STAR, CFrame.new(at), GLOW, scale, 1)
 	Kit.burst(POINT, CFrame.new(at), GLOW, scale, 1)
 end
