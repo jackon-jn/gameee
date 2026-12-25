@@ -26,8 +26,8 @@ local function play(
 	stay: number,
 	place: (piece: Stage.Piece, moment: number, t: number) -> ()
 )
-	local piece: Stage.Piece? = nil
-	local moment = 0
+	local reel = Stage.reel(name, #MOMENTS)
+	local at = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.yAxis * 40) -- where the unused ones wait
 	Stage.run(life / rate + stay, function(real)
 		local t = real * rate
 		if t > OPEN then
@@ -41,18 +41,13 @@ local function play(
 				break
 			end
 		end
-		if now ~= moment then
-			moment = now
-			if piece then
-				Stage.give(piece)
-			end
-			piece = Stage.take(`{name}{now}`)
-		end
+		local piece = Stage.show(reel, now, at)
 		if piece then
-			place(piece, moment, t)
+			place(piece, now, t)
+			at = piece.part.CFrame
 		end
 	end, function()
-		if piece then
+		for _, piece in reel do
 			Stage.give(piece)
 		end
 	end)

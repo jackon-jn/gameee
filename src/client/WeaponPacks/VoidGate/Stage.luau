@@ -125,6 +125,29 @@ function Stage.stretch(piece: Piece, frame: CFrame, by: Vector3): CFrame
 	return frame * CFrame.new(piece.middle * by)
 end
 
+-- The pictures of one moving thing, all taken at once: a piece that is put back into the world is not drawn in its first
+-- frame, so swapping them by take and give flickers.
+function Stage.reel(name: string, amount: number): { Piece }
+	local reel: { Piece } = {}
+	for i = 1, amount do
+		local piece = Stage.take(`{name}{i}`)
+		if piece then
+			table.insert(reel, piece)
+		end
+	end
+	return reel
+end
+
+-- Picture `now` of a reel; the others wait at `at` as specks nobody can see.
+function Stage.show(reel: { Piece }, now: number, at: CFrame): Piece?
+	for i, piece in reel do
+		if i ~= now then
+			piece.part.CFrame = Stage.at(piece, at, 0)
+		end
+	end
+	return reel[now]
+end
+
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()

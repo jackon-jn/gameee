@@ -26,8 +26,7 @@ local BEHIND = 0.35 -- a piece this far past a door's plane is through (studs, f
 function Doors.open(frame: () -> CFrame, size: number, hold: number, points: number?)
 	local sky = Stage.take("Sky")
 	local deep = Stage.take("Door3")
-	local rim: Stage.Piece? = nil
-	local shown = 0
+	local rims = Stage.reel("Door", 4)
 	local ends = math.max(hold, LINE + OPEN) + SHUT
 	local at = frame()
 	local burst = false
@@ -56,14 +55,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 				end
 			end
 		end
-		local picture = 1 + math.floor(t * RUNS) % 4
-		if picture ~= shown then
-			shown = picture
-			if rim then
-				Stage.give(rim)
-			end
-			rim = Stage.take(`Door{picture}`)
-		end
+		local rim = Stage.show(rims, 1 + math.floor(t * RUNS) % 4, at)
 		if rim then
 			rim.part.CFrame = Stage.stretch(rim, at, Vector3.new(wide, high, math.max(wide, 0.4)) * now)
 			rim.part.Transparency = veil
@@ -86,7 +78,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 			deep.part.Transparency = math.max(veil, 0.45, 1.5 - 1.1 * wide)
 		end
 	end, function()
-		if rim then
+		for _, rim in rims do
 			Stage.give(rim)
 		end
 		if sky then
