@@ -244,3 +244,30 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Footsteps, landings, jumps (2026-12-26)
+
+| Asset id | Title | Creator | Licence | Checked | Used in |
+|---|---|---|---|---|---|
+| 9120062862 | Tip Toe Of Object Onto Grass (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9120062559 | Tip Toe Of Object Onto Grass (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9120063929 | Tip Toe Of Object Onto Grass (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118686853 | Rocks Dirt Impacts In Ground (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118686201 | Rocks Dirt Impacts In Ground (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118687051 | Rocks Dirt Impacts In Ground (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9114523161 | Foot Stomp (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9114523351 | Foot Stomp (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9114523345 | Foot Stomp (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9120879234 | Wood Grab Muted Thuds (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9120880067 | Wood Grab Muted Thuds (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9120880314 | Wood Grab Muted Thuds (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118768193 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118768256 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9118767941 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9125965076 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9125965499 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9125965296 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9117942768 | Puddle Impact Small Footsteps (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9117943083 | Puddle Impact Small Footsteps (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9117943121 | Puddle Impact Small Footsteps (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
+| 9114555699 | Gasp Trouble Breathing 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | CharacterAnims/MoveFx |

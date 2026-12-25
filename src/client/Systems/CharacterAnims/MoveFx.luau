@@ -17,9 +17,9 @@ local MoveFx = {}
 -- Free Creator Store audio, each checked in Studio (IsReady, TimeLength). Added to Sounds.IDS only when the name is
 -- free, so the owner of Sounds can take them over.
 local IDS: { [string]: string } = {
-	Crouch = "rbxassetid://3746956704", -- the pack's crouch sound
+	Crouch = "rbxassetid://9113819689", -- ProSoundEffects "Cloth Flap 12 (SFX)", 0.59 s
 	GetUp = "rbxassetid://9113468907", -- ProSoundEffects "Body Bag Movement 4 (SFX)", 1.20 s
-	HeartBeat = "rbxassetid://72495845036245", -- ghostfox_storm "heartbeat-sound", 5.04 s; out of stamina
+	HeartBeat = "rbxassetid://9114555699", -- ProSoundEffects "Gasp Trouble Breathing 3 (SFX)"; out of stamina
 	MoveBodyFall = "rbxassetid://9113469292", -- ProSoundEffects "Body Fall 1 (SFX)", 1.74 s
 	MoveCloth1 = "rbxassetid://9113819689", -- ProSoundEffects "Cloth Flap 12 (SFX)", 0.59 s
 	MoveCloth2 = "rbxassetid://9113820124", -- ProSoundEffects "Cloth Flap 20 (SFX)", 0.61 s
