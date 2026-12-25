@@ -1,0 +1,241 @@
+{
+ "outline": [
+  -2.66,
+  5.02,
+  -0.3,
+  0.3,
+  -0.2,
+  0.2,
+  -0.2,
+  0.2,
+  -1.6,
+  2.1,
+  -2.7,
+  2.0,
+  -1.0,
+  2.4
+ ],
+ "deep": [
+  0.3,
+  0.2,
+  0.2,
+  0.7,
+  0.82,
+  0.8
+ ],
+ "clips": [
+  {
+   "name": "ClockworkTitanSide",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c29_00",
+   "from": 0.15,
+   "to": 0.5,
+   "speed": 1,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_00",
+     "from": 0.46,
+     "to": 1.3,
+     "speed": 2.2,
+     "blend": 0.05
+    },
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_00",
+     "from": 1.26,
+     "to": 1.65,
+     "speed": 1,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanRam",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c11_01",
+   "from": 0.5,
+   "to": 1.0,
+   "speed": 1.4,
+   "aim": 0.7,
+   "toward": [
+    0.15,
+    0.25,
+    -0.95
+   ],
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c11_01",
+     "from": 0.95,
+     "to": 1.4,
+     "speed": 2,
+     "blend": 0.06,
+     "aim": 0.9,
+     "toward": [
+      0,
+      0.05,
+      -1
+     ]
+    },
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c11_01",
+     "from": 1.36,
+     "to": 1.75,
+     "speed": 1.1,
+     "blend": 0.06,
+     "aim": 0.5,
+     "toward": [
+      0,
+      0.1,
+      -1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanWheel",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c47_02",
+   "from": 0.4,
+   "to": 0.7,
+   "speed": 1,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c47_02",
+     "from": 0.66,
+     "to": 1.6,
+     "speed": 1.7,
+     "blend": 0.05
+    },
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c47_02",
+     "from": 1.56,
+     "to": 1.9,
+     "speed": 1,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanLift",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c29_03",
+   "from": 0.3,
+   "to": 0.62,
+   "speed": 1,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_03",
+     "from": 0.58,
+     "to": 0.95,
+     "speed": 1.7,
+     "blend": 0.05
+    },
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_03",
+     "from": 0.91,
+     "to": 1.35,
+     "speed": 1.1,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanFall",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c29_08",
+   "from": 0.3,
+   "to": 1.05,
+   "speed": 1,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_08",
+     "from": 1.0,
+     "to": 1.5,
+     "speed": 2.4,
+     "blend": 0.05
+    },
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c29_08",
+     "from": 1.46,
+     "to": 1.9,
+     "speed": 1,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanIdle",
+   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+   "clip": "c11_09",
+   "from": 0.35,
+   "to": 0.41,
+   "speed": 0.05,
+   "aim": 1,
+   "toward": [
+    0.42,
+    0.72,
+    0.55
+   ],
+   "loop": true,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
+     "clip": "c11_09",
+     "from": 0.41,
+     "to": 0.35,
+     "speed": -0.05,
+     "blend": 0.05,
+     "aim": 1,
+     "toward": [
+      0.42,
+      0.72,
+      0.55
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ClockworkTitanBlock",
+   "file": "kimodo_axe.glb",
+   "clip": "s11_04",
+   "from": 0,
+   "to": 0.4,
+   "speed": 1.35,
+   "aim": 1,
+   "toward": [
+    -0.35,
+    0.3,
+    -0.9
+   ],
+   "palm": [
+    0.6,
+    1.5
+   ],
+   "then": [
+    {
+     "file": "kimodo_axe.glb",
+     "clip": "s11_04",
+     "from": 0.4,
+     "to": 0.8,
+     "speed": 0.7,
+     "blend": 0.05,
+     "aim": 1,
+     "toward": [
+      -0.35,
+      0.3,
+      -0.9
+     ]
+    }
+   ]
+  }
+ ]
+}
