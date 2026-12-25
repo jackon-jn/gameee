@@ -113,6 +113,9 @@ local function tiltOnArrival(player: Player)
 	end
 	task.wait(0.1) -- after Intro has handed the camera back
 	local character = player.Character or player.CharacterAdded:Wait()
+	while not character:GetAttribute("OnHill") do
+		character.AttributeChanged:Wait() -- the server is still moving them from the pads
+	end
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	local camera = workspace.CurrentCamera
 	if not root or not root:IsA("BasePart") or not camera then
