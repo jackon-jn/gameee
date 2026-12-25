@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local Phases = require(ReplicatedStorage.Shared.BossPhases)
 local BossPhases = require(script.Parent.Parent.BossPhases)
+local Chronicle = require(script.Parent.Parent.Chronicle)
 local WorldClock = require(script.Parent.Parent.WorldClock)
 
 local holds: { [Model | string]: boolean? } = {} -- what keeps the sky dark: a boss, "wide" (server-wide) or "admin"
@@ -26,6 +27,9 @@ local function hold(who: Model | string, on: boolean)
 end
 
 local function endWide()
+	if endsAt then
+		Chronicle.note("eclipseEnds", {})
+	end
 	endsAt = nil
 	workspace:SetAttribute("EclipseEndsAt", nil)
 	hold("wide", false)
@@ -44,6 +48,7 @@ function Eclipse.step(): number?
 	endsAt, lastEnd, began = to, to, os.clock()
 	workspace:SetAttribute("EclipseEndsAt", to)
 	hold("wide", true)
+	Chronicle.note("eclipseBegins", {})
 	return to - now
 end
 

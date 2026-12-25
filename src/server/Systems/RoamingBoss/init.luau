@@ -21,6 +21,7 @@ local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BodyGear = require(script.Parent.BodyGear)
 local Credit = require(script.Parent.WorldEvent.Credit)
 local Newcomers = require(script.Parent.WorldEvent.Newcomers)
+local Told = require(script.Parent.WorldEvent.Told)
 local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
@@ -95,6 +96,7 @@ local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3)
 		Journal.count(player, "golem", 1)
 		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
 	end
+	Told.fell(RULES.name, position, ledger)
 end
 
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
@@ -135,6 +137,7 @@ local function live(points: { Vector3 }, waypoint: number)
 
 	local now = os.clock()
 	local state = ""
+	local sighted = false -- in this life
 	local stateUntil = 0
 	local heading = 0
 	local target: Player? = nil
@@ -408,6 +411,10 @@ local function live(points: { Vector3 }, waypoint: number)
 			if now >= calmUntil then
 				target = findTarget(eye)
 				if target then
+					if not sighted then
+						sighted = true
+						Told.sighted(RULES.name, root.Position, target)
+					end
 					lostSince = nil
 					enter("Aggro", 0)
 				end

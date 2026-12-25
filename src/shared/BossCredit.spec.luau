@@ -95,6 +95,29 @@ return function()
 		"help is forgotten with the fight it was given in"
 	)
 
+	-- for the book: parts of all damage done, of those who are paid; a helper is in it with nothing
+	l = BossCredit.new()
+	BossCredit.hit(l, 1, 600, 400, 1000)
+	BossCredit.hit(l, nil, 200, 200, 1000)
+	BossCredit.mended(l, 5, 1, 40)
+	BossCredit.hit(l, 3, 10, 190, 1000)
+	BossCredit.hit(l, 2, 190, 0, 1000)
+	local shares = BossCredit.shares(l)
+	assert(near(shares[1], 0.75) and near(shares[2], 0.2375), "shares follow the damage players did")
+	assert(shares[5] == 0 and shares[3] == nil, "a helper has no share, a scratch is not named")
+	assert(next(BossCredit.shares(BossCredit.new())) == nil, "nobody fought, nobody is named")
+
+	-- the fight begins with the first hit on a whole boss, and again after it healed up
+	l = BossCredit.new()
+	l.since = -5
+	BossCredit.hit(l, 1, 100, 900, 1000)
+	assert(l.since >= 0, "the first hit begins it")
+	l.since = -5
+	BossCredit.hit(l, 1, 100, 800, 1000)
+	assert(l.since == -5, "the next one does not")
+	BossCredit.hit(l, 1, 100, 900, 1000)
+	assert(l.since >= 0, "healed up, it begins anew")
+
 	-- health lost between two hits (a stagger's bonus) goes to the first of them, or to nobody
 	l = BossCredit.new()
 	BossCredit.hit(l, 1, 100, 900, 1000)
