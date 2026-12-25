@@ -218,6 +218,22 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Stones come down (`sand_rumble`) | PSE 9125893431 |
 | The giant spear lands (`sand_strike`) | 101966110139059 |
 
+### Golden Repair
+
+The same rule as above for the uploads of other users; PSE is Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Swing (`goldenrepair_swing`, `_swing_heavy`) | 84002783731517, 121196317531915, 92069966831247 |
+| Slam (`goldenrepair_slam`) | 87209512433641, 124281267202132 |
+| Gold behind a cut, gold in the seams (`goldenrepair_gleam`, `_seam`) | PSE 9126220986, 9126221312, 9126219292 |
+| Hit and block (`goldenrepair_hit`, `_block`) | PSE 9119605242, 9119603829, 9119604238, 9119604749, 9118614998 |
+| Porcelain (`goldenrepair_break`, `_break_heavy`, `_burst`) | PSE 9117859890, 9117859288, 9117859711, 9117859012, 9117859676, 9117860112, 9117652909, 9117652897 |
+| Shards called home and set (`goldenrepair_pull`, `_build`, `_set`) | PSE 9119707271, 9119707097, 9119707184, 9125626856, 9113560114, 9113560118, 9113560108 |
+| Deep blow (`goldenrepair_boom`) | PSE 9113551995, 9113552058 |
+
+The Golden Repair (`art/goldenrepair/`, our own Blender model) follows the outline and the porcelain and gold look of an axe in a splash picture of Riot Games' Darius from League of Legends. **To be changed before a public release.** Its motion: `TreeChopping_Loop`, `Sword_Idle` and `Push_Loop` (Quaternius, Universal Animation Library 1 and 2, CC0), `sword-regular-b` and `sword-regular-c` (Mesh2Motion, CC0); the overhead blow of Break and Mend was made with Kimodo from a text description (not CC0).
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**

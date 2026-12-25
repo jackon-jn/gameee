@@ -20,25 +20,28 @@ again.
 Five blows, slow and heavy, both hands on the haft. Each blow has a cut and a pull: the body follows the axe through,
 then leans back against it, and the shards come home on that pull.
 
-| Click | Move | Blade cuts | Shards on a hit | Next blow from |
-|---|---|---|---|---|
-| 1 | Chip | high right to low left | three shards leave in a flat fan | low left |
-| 2 | Flake | low left to high right | five shards go up and drop back | high right |
-| 3 | Crackle | round, waist high | all eleven leave as a turning crescent on gold | right hip |
-| 4 | Break | overhead into the ground | the head breaks on the ground and runs forward | ground, leaning back |
-| 5 | Mend | planted, then torn back | the summon | shoulder |
+| Click | Move | Blade cuts | Shards on a hit | Next blow from | Source clips |
+|---|---|---|---|---|---|
+| 1 | Chip | high right to low left | three shards leave in a flat fan | low left | ual2 `TreeChopping_Loop`, cut on the full swing; tail of m2m `sword-regular-c` |
+| 2 | Flake | low left to high right | five shards go up and drop back | high right | m2m `sword-regular-c`, `sword-regular-b`, ual2 `TreeChopping_Loop` |
+| 3 | Crackle | round, waist high | all eleven leave as a turning crescent on gold | right hip | m2m `sword-regular-c`, at four speeds |
+| 4 | Break | overhead into the ground | the head breaks on the ground and runs forward | ground, leaning back | Kimodo `s11_02` (made with Kimodo), ual2 `TreeChopping_Loop` |
+| 5 | Mend | planted, then torn back | the summon | shoulder | Kimodo `s11_02`, a held pose, ual2 `TreeChopping_Loop` |
+
+The one-handed sword clips are held with both hands here: the left hand is put on the haft by `motion.py` (`"hands": 2`).
+Dawnbreaker and Heaven's Harp use parts of the same files at other speeds.
 
 Full charge (blow 5), "Golden Repair":
 
-| Second | What happens |
+| Seconds after the hit | What happens |
 |---|---|
 | 0.00 | The axe goes into the ground, the head is gone but for its gold. |
-| 0.10 to 0.50 | Curved plates of a great vase rise round the target, foot first, then belly, then neck, and leave gaps. The target is held. |
-| 0.50 to 0.85 | Gold runs up through the gaps from the foot to the neck and draws the plates shut. |
-| 1.00 | The wielder leans back and tears the axe out: the vase cracks along all its seams. |
-| 1.15 | It bursts. The plates fly a short way out and stop in the air. |
-| 1.25 to 1.70 | Gold pulls every plate through the target, small and smaller, into the lattice of the axe. |
-| 1.70 | The head is whole. One line of light runs along its seams. |
+| 0.05 to 0.45 | Curved plates of a great vase leave the axe and rise round the target, foot first, then belly, then neck, and leave gaps. The target is held still. |
+| 0.45 to 0.80 | Gold runs up through the gaps from the foot to the neck. |
+| 0.80 to 1.10 | The gold draws the plates shut round the target while the wielder leans back and tears the axe out. |
+| 1.10 | The vase bursts along all its seams: the damage falls. The plates fly a short way out and stop in the air. |
+| 1.30 to 1.72 | Gold pulls every plate through the target, small and smaller, into the lattice of the axe. |
+| 1.72 | The head is whole. |
 
 ## Block: Whole Vessel
 Right mouse sets the front half of the same vase before the wielder: foot, belly and neck, painted, with open gold
@@ -56,3 +59,16 @@ all plates out at the attacker and calls them back. A broken guard leaves the pl
 A slow light runs through the seams from the ring to the edge, as if the gold were still liquid. Three crumbs of
 porcelain float beside the edge and never quite find their place. On the wielder's right forearm lies a mended crack
 of gold.
+
+## How it is made
+- **Model:** `art/goldenrepair/build.py` (axe: haft, seam, eleven shards) and `effects.py` (crumbs, vase plates and seams,
+  the glaze and gold strips of a swing), both run by Blender without a window; baked to one set of pictures each.
+- **Motion:** `clips.json` lists the source rows, `motion.py` turns them into `Motion.luau`; then
+  `lune run scripts/style_solve GoldenRepair` and `lune run scripts/guard_bake GoldenRepair`. Draw, put away and stance
+  are in `design.luau`.
+- **Effects:** `Shards.luau` moves pieces, `Body.luau` holds the shards of the axe itself, `Wave.luau` bends the swing
+  strips along the real way of the blade, `Vase.luau` is the summon.
+
+## Sound
+Deep game swings, real pottery and plates for the shards, and a reversed whoosh with a click for the gold that calls
+them home. Ids in `Sounds.luau`, origins in `docs/CREDITS.md`.

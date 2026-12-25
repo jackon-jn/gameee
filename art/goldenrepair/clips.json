@@ -37,16 +37,16 @@
 					"file": "ual2.glb",
 					"clip": "TreeChopping_Loop",
 					"from": 0,
-					"to": 0.2,
+					"to": 0.16,
 					"speed": 0.8,
 					"blend": 0
 				},
 				{
 					"file": "m2m/sword-regular-c.glb",
 					"from": 0.76,
-					"to": 0.85,
-					"speed": 0.3,
-					"blend": 0.2
+					"to": 0.83,
+					"speed": 0.25,
+					"blend": 0.16
 				}
 			]
 		},
@@ -54,9 +54,9 @@
 			"name": "GoldenRepairFlake",
 			"hands": 2,
 			"file": "m2m/sword-regular-c.glb",
-			"from": 0.84,
+			"from": 0.8,
 			"to": 0.86,
-			"speed": 0.09,
+			"speed": 0.24,
 			"then": [
 				{
 					"file": "m2m/sword-regular-b.glb",
@@ -100,8 +100,8 @@
 				{
 					"file": "m2m/sword-regular-c.glb",
 					"from": 0.78,
-					"to": 0.88,
-					"speed": 0.5,
+					"to": 0.835,
+					"speed": 0.4,
 					"blend": 0
 				}
 			]
@@ -127,9 +127,17 @@
 					"file": "kimodo_axe.glb",
 					"clip": "s11_02",
 					"from": 2.12,
-					"to": 2.42,
+					"to": 2.32,
 					"speed": 0.9,
 					"blend": 0
+				},
+				{
+					"file": "ual2.glb",
+					"clip": "TreeChopping_Loop",
+					"from": 0.2,
+					"to": 0.44,
+					"speed": 0.75,
+					"blend": 0.2
 				}
 			]
 		},
@@ -138,16 +146,32 @@
 			"hands": 2,
 			"file": "kimodo_axe.glb",
 			"clip": "s11_02",
-			"from": 2.2,
-			"to": 2.42,
-			"speed": 0.5,
+			"from": 1.6,
+			"to": 1.72,
+			"speed": 1.0,
 			"then": [
+				{
+					"file": "kimodo_axe.glb",
+					"clip": "s11_02",
+					"from": 1.72,
+					"to": 2.12,
+					"speed": 1.7,
+					"blend": 0
+				},
+				{
+					"file": "kimodo_axe.glb",
+					"clip": "s11_02",
+					"from": 2.12,
+					"to": 2.42,
+					"speed": 0.9,
+					"blend": 0
+				},
 				{
 					"file": "kimodo_axe.glb",
 					"clip": "s11_02",
 					"from": 2.4,
 					"to": 2.42,
-					"speed": 0.022,
+					"speed": 0.027,
 					"blend": 0
 				},
 				{
