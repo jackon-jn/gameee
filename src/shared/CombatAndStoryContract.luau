@@ -199,7 +199,7 @@ Contract.SAVE = {
 		owner = "Bloodline",
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
-	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Exploration", owner = "Exploration", fields = { shards = "number", story = "number" } },
 	{
 		key = "Gathering",
 		owner = "Gathering",
@@ -245,6 +245,7 @@ Contract.SAVE = {
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
 			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
+			hunt = "{ site: string?, boss: string?, n: number, part: number, called: boolean, day: number, paid: number, last: number }",
 		},
 	},
 	{
@@ -300,6 +301,7 @@ Contract.HOOKS = {
 		"meadowgate",
 		"nightFalls",
 		"seal",
+		"told",
 		"trapFell",
 		"wardenFell",
 		"way",

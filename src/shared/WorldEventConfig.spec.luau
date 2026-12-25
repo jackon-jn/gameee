@@ -12,6 +12,7 @@ local WorldLayout = require(script.Parent.WorldLayout)
 return function()
 	assert(C.GATHER == 60, "the rally is called a minute ahead")
 	assert(C.FIRST.min < C.FIRST.max and C.GAP.min < C.GAP.max, "no fixed minute")
+	assert(C.REST >= 120 and C.REST < C.GAP.min, "a hunt may come sooner than the next rally, never right after one")
 
 	-- every beacon site may call more than one real mini-boss, and none lies at a safe zone, a village or the hub
 	local pairsOf = 0
@@ -79,6 +80,29 @@ return function()
 	shut.BarrowCamp = nil :: any
 	local again = C.picks(3, "BarrowCamp", shut)
 	assert(#again > 0 and again[1].site == "BarrowCamp", "the last site comes again when it is the only open one")
+
+	-- the server's book draws the event to the places it points at: up to 1 + OMENS times as likely, and no site is lost
+	local function weights(last: string?, omens: { [string]: number }?): { [string]: number }
+		local bySite: { [string]: number } = {}
+		for _, p in C.picks(3, last, {}, omens) do
+			bySite[p.site] = (bySite[p.site] or 0) + p.weight
+		end
+		return bySite
+	end
+	local plain = weights(nil, nil)
+	local led = weights(nil, { CinderScar = 2 })
+	assert(math.abs(led.CinderScar - 3 * plain.CinderScar) < 1e-9, "an omen of 2 makes a site three times as likely")
+	assert(led.BarrowCamp == plain.BarrowCamp and led.SunkenNave == plain.SunkenNave, "and moves no other site")
+	led = weights(nil, { CinderScar = 50 })
+	assert(math.abs(led.CinderScar - (1 + C.OMENS) * plain.CinderScar) < 1e-9, "many omens stop at OMENS")
+	led = weights(nil, { AshenOssuary = 1 })
+	assert(led.CinderScar > plain.CinderScar, "a place without a beacon draws the site next to it")
+	led = weights("CinderScar", { CinderScar = 1 })
+	assert(led.CinderScar == nil and led.SunkenNave > plain.SunkenNave, "a closed one the next open site")
+	led = weights(nil, { nowhere = 3 })
+	for site, weight in plain do
+		assert(led[site] == weight, "an id that is no place draws nothing")
+	end
 
 	assert(not C.openAt(Vector3.zero), "nothing stands up in the hub")
 	assert(not C.openAt(Vector3.new(933, 0, 933)), "nor in Riverbend, which the golem walks through")

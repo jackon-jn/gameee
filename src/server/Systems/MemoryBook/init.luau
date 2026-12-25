@@ -9,10 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
+local FishData = require(ReplicatedStorage.Shared.FishData)
 local Net = require(ReplicatedStorage.Shared.Net)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Chronicle = require(script.Parent.Chronicle)
 local Exploration = require(script.Parent.Exploration)
 local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
@@ -59,6 +61,24 @@ local function setRank(player: Player, entries: { { id: string } })
 	player:SetAttribute("ReaderRank", 1 + done)
 end
 
+local function say(player: Player, lineId: string, arg: string?)
+	Net.fire("Chronicle.Line", player, lineId, arg)
+	Chronicle.heard(player)
+end
+
+-- Fishing records only first catches of the rarest fish, so each of them is news for the server's book.
+local function noteFish(player: Player, entryId: string)
+	local fish = FishData.BY_ID[string.match(entryId, "^fish:(.+)$") or ""]
+	if fish then
+		local zone = player:GetAttribute("Zone")
+		local note: Chronicle.Data = { who = player.UserId, fish = fish.name }
+		if type(zone) == "string" and zone ~= "" then
+			note.place = zone
+		end
+		Chronicle.note("rareFish", note)
+	end
+end
+
 local function record(player: Player, id: string, note: string)
 	local data = PlayerData.get(player)
 	if not data or player.Parent ~= Players then
@@ -72,13 +92,15 @@ local function record(player: Player, id: string, note: string)
 		Exploration.grant(player, entry.id)
 		local lineId, arg = lineFor(entry.id, entry.note)
 		if lineId then
-			Net.fire("Chronicle.Line", player, lineId, arg)
+			say(player, lineId, arg)
 		end
+		noteFish(player, entry.id)
 		setRank(player, entries)
 		local after = Chapters.tally(entries)
 		for i, chapter in Chapters.LIST do
 			if after[i] >= chapter.need and before[i] < chapter.need then
-				Net.fire("Chronicle.Line", player, "chapter", chapter.title)
+				say(player, "chapter", chapter.title)
+				Chronicle.note("chapterDone", { who = player.UserId, title = chapter.title })
 			end
 		end
 	end

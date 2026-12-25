@@ -20,28 +20,10 @@ Icons.CHAPTER = {
 	["The Unwritten"] = "rbxassetid://114919482712819",
 } :: { [string]: string }
 
-local HOUSE = "rbxassetid://89776247364655"
-local RIFT = "rbxassetid://81001197979051"
-
--- WorldLayout.POI key -> icon; a POI without one keeps the plain diamond.
+-- The one place picture a menu shows; the maps draw places from MapArt's own sheet.
 Icons.POI = {
-	hilltopShrine = "rbxassetid://97118168798916",
-	castle = "rbxassetid://128394273577534",
-	cinderhold = "rbxassetid://132909828919485",
 	worldTree = "rbxassetid://96957955332701",
-	wellHouse = "rbxassetid://81094732470721",
-	villageMillbrook = HOUSE,
-	villageRiverbend = HOUSE,
-	villagePinehollow = HOUSE,
-	villageAshford = HOUSE,
-	templeRuins = RIFT,
-	sealCircleWest = RIFT,
-	sealCircleSouth = RIFT,
-	catacombs = "rbxassetid://132909828919485",
-	crystalMineGate = "rbxassetid://113777888742845",
-	whisperdeepCave = "rbxassetid://113777888742845",
-	sableveinMine = "rbxassetid://113777888742845",
-} :: { [string]: string }
+}
 
 function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel
 	local icon = Instance.new("ImageLabel")

@@ -146,6 +146,7 @@ local function textSize(size: number?): number
 	end
 	return Theme.TEXT_TITLE
 end
+Theme.textSize = textSize -- for text that is not made by Theme.label
 
 -- A blurred dark shade that follows the letters, and fades with them.
 local function softShade(text: TextLabel)

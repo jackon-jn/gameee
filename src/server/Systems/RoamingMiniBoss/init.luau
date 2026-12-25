@@ -21,6 +21,7 @@ local BossModel = require(script.BossModel)
 local BodyGear = require(script.Parent.BodyGear)
 local Credit = require(script.Parent.WorldEvent.Credit)
 local Eclipse = require(script.Parent.WorldEvent.Eclipse)
+local Told = require(script.Parent.WorldEvent.Told)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
@@ -33,6 +34,7 @@ type Entry = { id: string, home: Vector2, roam: number }
 local RAY_UP, RAY_DOWN = 400, 1200
 local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
+local UPHILL_STOP = 4 -- how near it comes to a player too far above or below to hit
 local LURK_SINK = 1 -- transparency while hidden
 
 local function groundY(x: number, z: number, fallback: number): number
@@ -83,7 +85,7 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3)
+local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
 	local spec = Bosses.MINI[id]
 	local scale = Omen.bossScale(spec.name)
 	local gold = spec.gold * scale.gold * (if Eclipse.wide() then WorldEventConfig.ECLIPSE.gold else 1)
@@ -93,6 +95,7 @@ local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position
 		Limbs.bossFelled(player, "Warden", model)
 		MemoryBook.record(player, "mini:" .. id, spec.name)
 	end
+	Told.fell(spec.name, position, ledger, nil, called)
 end
 
 local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
@@ -121,8 +124,9 @@ end
 local standing: { [string]: boolean } = {}
 local forced: { [string]: boolean } = {}
 
--- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays.
-local function live(entry: Entry, spec: Bosses.Mini, model: Model)
+-- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays. `called`: an admin
+-- brought this one.
+local function live(entry: Entry, spec: Bosses.Mini, model: Model, called: boolean)
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -148,20 +152,31 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	end)
 
 	local awake = false
+	local sighted = false -- in this life
 	local lastSeen = 0
 	local lastSwipe = -math.huge
 	local heading = 0
 	local clock = 0
 	while not died and humanoid.Health > 0 and not forced[entry.id] do -- anchored bodies never fire Died, so poll Health too
-		local dt = RunService.Heartbeat:Wait()
+		local dt = if awake then RunService.Heartbeat:Wait() else task.wait(Bosses.SLEEP_POLL)
 		clock += dt
 		local pos = root.Position
+		local out = abroad(spec)
+		local health = Bosses.healthAfter(humanoid.Health, humanoid.MaxHealth, awake, out)
+		if health <= 0 then
+			break -- felled during the wait
+		elseif health > humanoid.Health then
+			humanoid.Health = health
+		end
 		if not awake then
-			if humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = humanoid.MaxHealth
-			end
 			-- lurking: wake only for a player near the home point
-			if abroad(spec) and nearest(home, spec.emergeRange) then
+			local near = if out then nearest(home, spec.emergeRange) else nil
+			if near then
+				local player = Players:GetPlayerFromCharacter(near.Parent)
+				if player and not sighted then
+					sighted = true
+					Told.sighted(spec.name, pos, player)
+				end
 				awake = true
 				model:SetAttribute("Awake", true)
 				lastSeen = clock
@@ -173,18 +188,14 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 			if PartBreaks.sinceBreak(model) < BreakRules.STUN_TIME then
 				continue
 			end
-			local target, dist = nearest(pos, spec.giveUpRange)
+			local target = nearest(pos, spec.giveUpRange)
 			if target and not Bosses.beyondLeash(home, target.Position, entry.roam) then
 				lastSeen = clock
 			end
 			local goal: Vector3
-			local dawn = not abroad(spec)
-			if dawn and humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = humanoid.MaxHealth
-			end
 			if
 				target
-				and not dawn
+				and out
 				and clock - lastSeen < spec.giveUpTime
 				and not Bosses.beyondLeash(home, pos, entry.roam)
 			then
@@ -193,7 +204,10 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				goal = home
 			end
 			local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
-			local stopAt = if goal == home then HOME_RADIUS else spec.swipeRange * 0.7
+			local stopAt = if goal == home
+				then HOME_RADIUS
+				elseif math.abs(goal.Y - pos.Y) > spec.height then UPHILL_STOP
+				else spec.swipeRange * 0.7
 			if to.Magnitude > stopAt then
 				local want = math.atan2(-to.X, -to.Z)
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
@@ -214,7 +228,12 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0)
 				BossModel.setTransparency(model, LURK_SINK)
 			end
-			if target and goal ~= home and dist <= spec.swipeRange and clock - lastSwipe >= spec.swipeCooldown then
+			if
+				target
+				and goal ~= home
+				and Bosses.inRing(pos, target.Position, spec.swipeRange, spec.height) -- flat, so a slope is no safe spot
+				and clock - lastSwipe >= spec.swipeCooldown
+			then
 				lastSwipe = clock
 				task.spawn(swipe, spec, model, humanoid)
 			end
@@ -223,7 +242,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 
 	model:SetAttribute("Alive", false)
 	if died or humanoid.Health <= 0 then
-		pay(entry.id, ledger, model, root.Position)
+		pay(entry.id, ledger, model, root.Position, called)
 	end
 end
 
@@ -234,10 +253,11 @@ function RoamingMiniBoss.start()
 		local spec = Bosses.MINI[entry.id]
 		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
 		task.spawn(function()
+			local called = false
 			while true do
 				local model = BossModel.build(entry.id)
 				standing[entry.id] = true
-				local ok, err: any = pcall(live, entry, spec, model)
+				local ok, err: any = pcall(live, entry, spec, model, called)
 				if not ok then
 					warn(`[RoamingMiniBoss] {entry.id}: {err}`) -- it comes back after its usual wait
 				end
@@ -249,6 +269,7 @@ function RoamingMiniBoss.start()
 				while os.clock() < due and not forced[entry.id] and Eclipse.began() <= fell do
 					task.wait(0.5)
 				end
+				called = forced[entry.id] == true
 				forced[entry.id] = nil
 			end
 		end)
