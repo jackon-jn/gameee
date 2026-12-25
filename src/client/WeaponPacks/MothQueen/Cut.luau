@@ -105,9 +105,9 @@ end
 -- The slash of one stroke, from the body `root` it is read for.
 function Cut.arc(root: BasePart, path: SlashPath.Path, grow: number, moths: number)
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = math.clamp(path.radius * grow, 5, if flat then 8.5 else 7.5)
-	local aim = shown(path.frame, 0.6)
-	aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
+	local radius = math.clamp(path.radius * grow, 4.5, if flat then 8 else 6)
+	local aim = shown(path.frame, 0.8)
+	aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, if flat then 0 else -1.8) -- a steep one stays off the camera
 	Cut.wing(function()
 		return root.CFrame * aim
 	end, radius, moths)
@@ -125,6 +125,7 @@ function Cut.stab(from: Vector3, way: Vector3, reach: number, size: number)
 	if face.ZVector.Y > 0 then -- its back to the sky
 		face = CFrame.fromMatrix(from, -side, way)
 	end
+	face *= CFrame.Angles(rad(-38), 0, 0) -- and a little to the wielder, who would see only its edge
 	local spilled = 0
 	local life = 0.36
 	Stage.run(life, function(t)

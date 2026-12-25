@@ -135,7 +135,7 @@ local pack = {
 					if step == 5 then
 						Worn.spread(held.char, 0.5 / speed, 1.1)
 					end
-					Cut.stab(body.Position + way * 1.8 + Vector3.new(0, 0.3, 0), way, if step == 5 then 9 else 5, 0.8)
+					Cut.stab(body.Position + way * 1.8 + Vector3.new(0, 0.3, 0), way, if step == 5 then 9 else 5, 1.05)
 				else
 					Cut.arc(body, path, 1.3 + step * 0.05, if step >= 3 then 2 else 1)
 				end
@@ -143,10 +143,10 @@ local pack = {
 		end
 	end,
 
-	hit = function(held: Held, target: Model, at: Vector3, step: number, stab: boolean, heavy: boolean)
+	hit = function(held: Held, target: Model, at: Vector3, step: number, _stab: boolean, heavy: boolean)
 		local root = held.char.PrimaryPart
 		local way = if root then root.CFrame.LookVector else Vector3.yAxis
-		if step == 6 and stab then -- the swarm bites: scales are torn off all over the body
+		if step == 6 then -- the swarm bites: scales are torn off all over the body (the rest is the storm's)
 			local middle, size = Dust.box(target)
 			for _ = 1, 3 do
 				local out = rng:NextUnitVector()
@@ -180,6 +180,7 @@ local pack = {
 
 	block = function(held: Held, kind: string, _mine: boolean)
 		Worn.struck(held.char, kind)
+		Voice.struck(held.root.Position, kind)
 	end,
 
 	voice = Voice,

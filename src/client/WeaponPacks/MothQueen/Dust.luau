@@ -41,7 +41,7 @@ local FALL: Kit.Spec = { -- the same, let go by a wing or a blade
 }
 local COAT: Kit.Spec = { -- lying on a body
 	texture = Kit.T.dot,
-	size = { 0, 0.17, 0.15, 0 },
+	size = { 0, 0.3, 0.24, 0 },
 	life = { 0.5, 1 },
 	speed = { 0, 0.15 },
 	spread = 180,
@@ -69,14 +69,14 @@ local HAZE: Kit.Spec = { -- a breath of dust: soft, dark at its end so it can be
 }
 local STAR: Kit.Spec = { -- the moment of a hit
 	texture = "rbxassetid://13711999895",
-	size = { 1, 5, 0 },
+	size = { 0.8, 3.7, 0 },
 	life = { 0.16, 0.2 },
 	speed = { 0, 0 },
 	spread = 0,
 	rot = { 20, 70 },
 	emission = 1,
-	brightness = 2.4,
-	shades = { 0.75, 0.1 },
+	brightness = 1.7,
+	shades = { 0.4, -0.1 },
 	alpha = { 0, 0, 0.3 },
 	zOffset = 2,
 }

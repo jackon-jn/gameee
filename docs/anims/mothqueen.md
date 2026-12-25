@@ -31,7 +31,7 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 | 3 | `MothQueen3`: two whirls, the arms flung open like wings | Quaternius `Sword_Regular_A`, `Sword_Regular_B` | two turns, two cuts |
 | 4 | `MothQueen4`: both blades up, crossed cut down | Mesh2Motion `dual-wield-cross-slash` | two crossed planes |
 | 5 | `MothQueen5`: long flat lunge, wings open | Quaternius `Sword_Dash` | travels, arms spread like wings |
-| 6 | `MothQueen6`: the swarm | Mesh2Motion `dagger-stab`, `backflip`, `dual-wield-cross-slash` | leaves the ground |
+| 6 | `MothQueen6`: the swarm | Mesh2Motion `dagger-stab`, `backflip`, `dual-wield-cross-slash`; Quaternius UAL1 `Swim_Idle_Loop` for the hover | leaves the ground |
 
 ## Effects of a blow
 | Beat | Time | Shape |
@@ -64,12 +64,13 @@ The enemy cannot move from the first stab to the last cut.
 | Second | What happens |
 |---|---|
 | 0.00 to 0.25 | Both blades stab. All the dust on the body lights up. |
-| 0.25 to 0.6 | The player springs up and back off the enemy; the wings open and hold them in the air. |
-| 0.35 to 1.2 | The moths come out of the dust and the wings, circle the enemy ever closer and cover it: a living cocoon. Damage beats with them. |
-| 1.2 to 1.4 | Quiet. The cocoon pulls tight and goes dark. |
-| 1.4 to 1.75 | It opens: the Queen, a giant see-through moth, unfolds behind the enemy and folds her wings round it. |
-| 1.75 to 1.95 | The player dives with a crossed cut. The Queen's wings tear open, and all the dust leaves the body in one burst. |
-| to 3.0 | The Queen thins out upward; dust and a few moths sink down. |
+| 0.25 to 0.9 | The player springs up and back off the enemy; the wings open. |
+| 0.25 to 1.1 | The moths come out of the dust and the wings and cover the enemy: a living cocoon. Damage beats with them. |
+| 0.9 to 1.4 | The wings beat and hold the player in the air. |
+| 1.03 to 1.3 | The Queen, a giant see-through moth, unfolds above and behind the enemy. |
+| 1.3 to 1.5 | Quiet. She folds her wings round it. |
+| 1.55 | The player dives with a crossed cut. The Queen's wings tear open, and all the dust leaves the body in one burst. |
+| to 2.85 | The Queen thins out upward; dust and a few moths sink down. |
 
 Her size follows the height of the enemy.
 

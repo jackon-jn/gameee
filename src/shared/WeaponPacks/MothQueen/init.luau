@@ -25,7 +25,7 @@ return {
 			power = 1.7,
 			drain = 0,
 			-- the stab lights the dust, the swarm bites four times, and the dive tears the cocoon open
-			storm = { radius = 12, delay = 1.4, blast = 8, held = "still", beats = { 0.45, 0.65, 0.85, 1.05 } },
+			storm = { radius = 12, delay = 1.3, blast = 8, held = "still", beats = { 0.45, 0.65, 0.85, 1.05 } },
 		},
 	},
 	body = {

@@ -130,10 +130,10 @@ local function step(rig: Rig, dt: number)
 		companion(rig)
 	end
 
-	-- on the back: they breathe, lift with the pace, and beat once when they open
+	-- on the back: they breathe, lift with the pace, and beat when they open
 	local lift = math.min(pace / 24, 1)
 	local breath = math.sin(now * 1.7) * 3
-	local beat = math.sin(math.clamp((now - rig.since - 0.12) / 0.32, 0, 1) * math.pi)
+	local beat = math.sin(math.max(now - rig.since - 0.12, 0) / 0.36 * math.pi) ^ 2 -- and go on while they stay open
 	local o, c = rig.open, rig.cloak
 	local size = SMALL + (rig.size - SMALL) * o
 	size += (CLOAK - size) * c
