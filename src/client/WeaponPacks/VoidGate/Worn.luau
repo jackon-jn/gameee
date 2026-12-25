@@ -94,37 +94,28 @@ local function clearEyes(
 	end
 end
 
--- In a blow the scythe fades as one whole while it crosses the middle of one's own view, or it would hide who is struck.
-local function clearView(
-	solid: { BasePart },
-	haft: BasePart,
-	head: BasePart,
-	handle: BasePart,
-	at: CFrame?,
-	seen: number,
-	dt: number
-): number
+-- In a blow each piece of the scythe fades while it crosses the middle of one's own view, or it would hide who is struck.
+-- The others stay, so that an edge of the blade is seen at the side.
+local function clearView(solid: { BasePart }, handle: BasePart, at: CFrame?, seen: { [BasePart]: number }, dt: number)
 	local eye = workspace.CurrentCamera.CFrame
 	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
-	local goal = 0
-	local function look(place: Vector3)
-		local rel = eye:PointToObjectSpace(moved * place)
-		local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
-		goal = math.max(goal, math.clamp((ASIDE + 4 - off) / 4, 0, 1))
-		if rel.Z < -0.1 and rel.Y < -0.25 * rel.Z and rel.Y > 1.1 * rel.Z then
-			goal = math.max(goal, math.clamp((COLUMN + 0.1 + math.abs(rel.X) / rel.Z) / 0.1, 0, 1))
-		end
-	end
-	look(head.Position)
-	for i = -12, 12 do -- close: the haft passes near the eye, where a third of a stud is many degrees
-		look(haft.CFrame * Vector3.new(0, haft.Size.Y / 24 * i, 0))
-	end
-	-- gone at once, since a blow crosses the view in two frames, and back slowly, or it would flicker between two blows
-	seen = if goal > seen then goal else seen + (goal - seen) * (1 - math.exp(-9 * dt))
 	for _, part in solid do
-		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, if seen > 0.97 then 1 else seen)
+		local goal = 0
+		local place, long = moved * part.CFrame, part.Size.Y / 2
+		for i = -6, 6 do -- close: the haft passes near the eye, where a third of a stud is many degrees
+			local rel = eye:PointToObjectSpace(place * Vector3.new(0, long / 6 * i, 0))
+			local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
+			goal = math.max(goal, math.clamp((ASIDE + 4 - off) / 4, 0, 1))
+			if rel.Z < -0.1 and rel.Y < -0.25 * rel.Z and rel.Y > 1.1 * rel.Z then
+				goal = math.max(goal, math.clamp((COLUMN + 0.1 + math.abs(rel.X) / rel.Z) / 0.1, 0, 1))
+			end
+		end
+		-- gone at once, since a blow crosses the view in two frames, and back a little slower, or it would flicker
+		local was = seen[part] or 0
+		local now = if goal > was then goal else was + (goal - was) * (1 - math.exp(-22 * dt))
+		seen[part] = now
+		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, if now > 0.97 then 1 else now)
 	end
-	return seen
 end
 
 local function drop(rig: Rig)
@@ -237,18 +228,18 @@ local function step(rig: Rig, dt: number)
 end
 
 function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): SoulKit.Worn
-	local emitters: { { emitter: ParticleEmitter, rate: number, more: number } } = {}
+	local emitters: { { emitter: ParticleEmitter, part: BasePart, rate: number, more: number } } = {}
 	for i = 1, 6 do
 		local part = model:FindFirstChild(`Blade{i}`)
-		if part then
+		if part and part:IsA("BasePart") then
 			local edge = Dust.edge()
 			edge.Parent = part
-			table.insert(emitters, { emitter = edge, rate = 11, more = 6 })
+			table.insert(emitters, { emitter = edge, part = part, rate = 11, more = 6 })
 			if i % 2 == 1 then
 				local fall = Dust.trickle()
 				fall.Shape = Enum.ParticleEmitterShape.Box
 				fall.Parent = part
-				table.insert(emitters, { emitter = fall, rate = 3, more = 5 })
+				table.insert(emitters, { emitter = fall, part = part, rate = 3, more = 5 })
 			end
 		end
 	end
@@ -311,28 +302,31 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		end
 	end)
 	local fresh = false -- parts are hidden for real
-	local crossing = 0 -- how far the scythe has faded before the eye
-	local haft, head = model:FindFirstChild("Haft"), model:FindFirstChild("Head")
+	local crossing: { [BasePart]: number } = {} -- how far each piece has faded before the eye
+	local head = model:FindFirstChild("Head")
+	local lamp = Instance.new("PointLight") -- at night one has to find the scythe between two doors
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Stage.GLOW, 8, 0, false
+	lamp.Parent = head
 	return {
 		step = function(dt, goal, power, pose)
 			rig.seen, rig.goal = os.clock(), goal
 			rig.power += (power - rig.power) * (1 - math.exp(-6 * dt))
 			for _, one in emitters do
-				one.emitter.Rate = goal * (one.rate + one.more * power) * math.max(scale, 0.5)
+				local there = one.part.Transparency < 1 and one.part.LocalTransparencyModifier < 0.5
+				one.emitter.Rate = if there then goal * (one.rate + one.more * power) * math.max(scale, 0.5) else 0
 			end
+			lamp.Brightness = if head and head:IsA("BasePart") and head.Transparency < 1 then 0.9 * goal else 0
 			local age = os.clock() - rig.drawn
 			if (age < PASSES or rig.open > 0.05) and own(rig) and ViewAngle.first() then
 				-- behind the block's door the haft would cross half the view
 				local much = if age < PASSES then 1 else math.min(rig.open, 1)
 				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much, 5)
 				fresh = fresh or age < FRESH
-				crossing = 0
+				table.clear(crossing)
 			elseif own(rig) and ViewAngle.first() then
-				if haft and head and haft:IsA("BasePart") and head:IsA("BasePart") then
-					crossing = clearView(solid, haft, head, root, if pose then pose.at else nil, crossing, dt)
-				end
+				clearView(solid, root, if pose then pose.at else nil, crossing, dt)
 			else
-				crossing = 0
+				table.clear(crossing)
 			end
 			if fresh and age >= FRESH then
 				fresh = false
@@ -425,8 +419,8 @@ function Worn.struck(char: Model, kind: string)
 		Dust.burst(at, 20, math.ceil(34 * rig.scale), 1.1)
 	elseif kind == "parry" then -- the lids snap open and the blade comes out beside the attacker
 		rig.parried = os.clock() + 0.42
-		Dust.star(at, 1.5, ahead, math.ceil(16 * rig.scale))
-		Kit.flash(at, Stage.LIGHT, 14)
+		Dust.star(at, 1.5 * small, ahead, math.ceil(16 * rig.scale)) -- in first person it is right before the eye
+		Kit.flash(at, Stage.LIGHT, 14 * small)
 		answer(rig, at, ahead, true)
 	else
 		rig.bend = 1

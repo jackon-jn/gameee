@@ -215,4 +215,11 @@ function Dust.box(target: Model): (Vector3, Vector3)
 	return frame.Position, size
 end
 
+-- How far the body of `target` reaches from its middle along `way`.
+function Dust.half(target: Model, way: Vector3): number
+	local frame, size = Souls.bodyOf(target):GetBoundingBox()
+	local on = frame:VectorToObjectSpace(way)
+	return (math.abs(on.X) * size.X + math.abs(on.Y) * size.Y + math.abs(on.Z) * size.Z) / 2
+end
+
 return Dust

@@ -104,16 +104,19 @@ local function farOf(root: BasePart, step: number, rate: number)
 	local wide = math.max(size.X, size.Z)
 	local k = math.clamp(math.max(size.Y / 5, wide / 5), 1, 1.8) -- on a giant bigger ones would hide the wielder
 	local giant = k > 1.3
-	if giant then -- its middle is deep inside: the blow lands on the side of it that the wielder sees
+	local half = wide / 2 -- to the side
+	if giant and foe then -- its middle is deep inside: the blow lands on the side of it that the wielder sees
+		local deep = Dust.half(foe, ahead)
+		half = Dust.half(foe, space.XVector)
 		middle += Vector3.new(0, math.min(size.Y / 2, 5) - size.Y / 2, 0)
-		middle -= ahead * math.clamp(gap - 4, 0, wide / 2 - 1) -- a broad one can be shallow: never behind the wielder
+		middle -= ahead * math.min(deep + 0.3, gap - 1.5) -- just before its skin, but not behind the wielder
 	end
 	-- before one's own eyes the doors stand further to the side, or they hide the enemy
 	local eyes = mine(root.Parent :: Model)
 	local small, off = if eyes then 0.75 else 1, if eyes then 1.35 else 1
 	if foe then
 		local cut = FAR[step][1].way * Vector3.new(1, 1, -1)
-		local heart = middle - ahead * (if giant then 1 else wide / 2 + 0.4) + Vector3.new(0, 0.5 * k, 0)
+		local heart = middle - ahead * (if giant then 0.5 else wide / 2 + 0.4) + Vector3.new(0, 0.5 * k, 0)
 		task.delay(0.08 / rate, function()
 			local moved = if body and body.Parent then body:GetPivot().Position - from else Vector3.zero
 			Doors.through(
@@ -125,14 +128,24 @@ local function farOf(root: BasePart, step: number, rate: number)
 		end)
 	end
 	for i, far in FAR[step] do
-		-- `space` looks at the enemy, so away from the wielder is -Z
-		-- into a giant, from this side of it
-		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, if giant then 0.8 else -1)).Unit
+		-- `space` looks at the enemy, so away from the wielder is -Z. Before a giant the blade comes out toward the
+		-- wielder, and all of it stays on this side of the skin.
+		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit
 		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
-		local reach = if giant then 3.4 * k elseif math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 else wide / 2 + 2.3
-		local high = Vector3.new(0, if giant then 2.5 else 0, 0) -- the blades cross above the wielder, not before them
+		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 else wide / 2 + 2.3
+		local high = Vector3.zero
+		if giant then
+			way = (way - ahead * way:Dot(ahead)).Unit
+			reach = math.clamp(half, 3.4 * k, 6.5) -- at the edge of its body, or beside it
+			high = Vector3.new(0, 2.5, 0) -- the blades cross above the wielder, not before them
+		end
 		local scale = math.min(k, 1.25) * (far.big or 1) * small
-		local at = CFrame.lookAlong(middle + high - way * reach * off + out * 1.3 * k * off, way, out)
+		local place = middle + high - way * reach * off + out * 1.3 * k * off
+		if giant then
+			place -= ahead * math.max((place - middle):Dot(ahead), 0)
+			way = (way - ahead * 0.75).Unit
+		end
+		local at = CFrame.lookAlong(place, way, out)
 		-- a door in the ground would hide the root of its blade
 		at += Vector3.new(0, math.max(middle.Y - size.Y / 2 + 2.2 * scale - at.Y, 0), 0)
 		at = Doors.toEye(at)
@@ -300,7 +313,7 @@ local pack = {
 		task.delay(math.max(near.at / speed - OPENS, 0), function()
 			local model = Worn.model(held.char)
 			if model and root.Parent then
-				Doors.enter(root, model, place, OPENS + near.stays / rate, near.size or 2.25)
+				Doors.enter(root, model, place, OPENS, OPENS + near.stays / rate, near.size or 2.25)
 			end
 		end)
 		-- the slit it cuts on its way there

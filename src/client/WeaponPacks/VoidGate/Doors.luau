@@ -227,58 +227,71 @@ function Doors.exit(frame: () -> CFrame, scale: number, rate: number, alone: boo
 	end)
 end
 
--- The worn scythe goes into a door that rides with `root` at `place`, for `lasts` seconds: whatever has passed the door's
--- plane is not there. When the door shuts, the blade is drawn back out of the night, from the haft to the tip.
-local inside: { [Model]: number } = {}
+-- The worn scythe goes into a door that waits at `place` (in the space of `root`) for `waits` seconds. From then on the
+-- door rides on the end of the haft, so that a haft without a blade always ends in a door. In the end, after `lasts`
+-- seconds, the door runs up the scythe and off its tip. A piece is there whenever it is on the near side of the door.
 local ORDER = { "Head", "Orb", "Pane", "ShardA", "ShardB", "Blade1", "Blade2", "Blade3", "Blade4", "Blade5", "Blade6" }
 local WIDE = 5 -- studs from the middle of the door in which the blade still finds it
-local EACH, FADES = 0.012, 0.07 -- seconds between two pieces that come back, and for one of them
-function Doors.enter(root: BasePart, model: Model, place: CFrame, lasts: number, size: number)
+local GRABS, DRAWS = 0.05, 0.1 -- seconds until the door sits on the haft, and to run up the scythe
+local HAFT = Vector3.new(0.3193, 0.46, 0) -- from the middle of the piece `Haft` to the hand
+local NECK, TIP = Vector3.new(0.6, 2, 0), Vector3.new(0.5, 6.6, 0) -- of the door, seen from the hand
+local LEANS = Vector3.new(0.31, 0.95, 0).Unit -- its way there: the end of the haft and the point of the blade are both past it
+local inside: { [Model]: number } = {}
+function Doors.enter(root: BasePart, model: Model, place: CFrame, waits: number, lasts: number, size: number)
+	local haft = model:FindFirstChild("Haft")
+	if not haft or not haft:IsA("BasePart") then
+		return
+	end
 	local ticket = (inside[model] or 0) + 1
 	inside[model] = ticket
 	local parts: { { part: BasePart, veil: number, through: boolean } } = {}
 	for _, name in ORDER do
 		local part = model:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
-			local veil = (part:GetAttribute("Veil") :: number?) or 0
-			table.insert(parts, { part = part, veil = veil, through = part.Transparency > veil + 0.5 })
+			table.insert(parts, { part = part, veil = (part:GetAttribute("Veil") :: number?) or 0, through = false })
 		end
 	end
 	local leaned = root.CFrame:ToObjectSpace(Doors.toEye(root.CFrame * place))
+	local time = 0
+	local left: CFrame? = nil -- where the door is when the scythe has left it, in the space of `root`
 	local function door(): CFrame
-		return root.CFrame * leaned
+		local stays: CFrame? = left
+		if stays then
+			return root.CFrame * stays
+		end
+		local waiting = root.CFrame * leaned
+		if time <= waits then
+			return waiting
+		end
+		local up = Stage.ease(time, lasts - DRAWS, lasts)
+		local middle = HAFT + NECK:Lerp(TIP, up)
+		local riding = haft.CFrame * CFrame.lookAlong(middle, LEANS, Vector3.zAxis)
+		return waiting:Lerp(riding, math.min((time - waits) / GRABS, 1))
 	end
 	Doors.open(door, size, lasts)
-	local tip = model:FindFirstChild("Blade5")
-	local back = false
-	Stage.run(lasts + EACH * #parts + FADES, function(t)
+	Stage.run(lasts, function(t)
+		time = t
 		if inside[model] ~= ticket then
 			return
 		end
-		local at = root.CFrame * place
-		local gone = false -- what is nearer to the tip than a piece that is through is through as well
-		for i, piece in parts do
-			if t < lasts then
-				local rel = at:PointToObjectSpace(piece.part.Position)
-				if rel.Z < 0 and rel.Z > -5 and math.abs(rel.Y) < WIDE and math.abs(rel.X) < WIDE then
-					piece.through = true
-				end
-				gone = gone or piece.through
-				piece.through = gone
-			end
-			local seen = if piece.through then math.clamp((t - lasts - i * EACH) / FADES, 0, 1) else 1
-			piece.part.Transparency = 1 - (1 - piece.veil) * seen
-		end
-		if t >= lasts and not back and tip and tip:IsA("BasePart") then
-			back = true
-			Dust.spill(tip.Position, Vector3.zero, 5, 180)
+		local at = door()
+		for _, piece in parts do
+			local rel = at:PointToObjectSpace(piece.part.Position)
+			local past = rel.Z < 0 and math.abs(rel.Y) < WIDE and math.abs(rel.X) < WIDE
+			-- while the door turns onto the haft, what is through stays through
+			piece.through = past or (piece.through and t < lasts - DRAWS)
+			piece.part.Transparency = if piece.through then 1 else piece.veil
 		end
 	end, function()
+		local ends = root.CFrame:ToObjectSpace(door())
+		left = ends
 		if inside[model] == ticket then
 			inside[model] = nil
 			for _, piece in parts do
 				piece.part.Transparency = piece.veil
 			end
+			local tip = root.CFrame * ends
+			Dust.spill(tip.Position, tip.LookVector * 6, 5, 60)
 		end
 	end)
 end
