@@ -7,10 +7,11 @@ local Pvp = {}
 
 Pvp.SHARE = 0.55 -- damage a player takes from a player, compared to a monster
 
--- Inside the hub square. The Starlight Abyss lies under part of it: below half of UNDER_Y counts as outside.
+-- On the arrival ground, so nobody is struck down while appearing. The rest of the hub is open to fights. The Starlight
+-- Abyss lies under it: below half of UNDER_Y counts as outside.
 function Pvp.safe(position: Vector3): boolean
-	return math.abs(position.X) <= HubLayout.HALF
-		and math.abs(position.Z) <= HubLayout.HALF
+	local arrival = HubLayout.ARRIVAL
+	return (Vector2.new(position.X, position.Z) - arrival.at).Magnitude <= arrival.radius
 		and position.Y > WorldLayout.UNDER_Y / 2
 end
 

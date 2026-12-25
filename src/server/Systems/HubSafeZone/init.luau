@@ -1,6 +1,6 @@
 --!strict
--- Hub safe zone: characters run at 24 studs/s while inside the hub square (Shared.Pvp.safe, where players also cannot
--- hurt each other), 16 outside, plus the speed share of their bloodline's passive. The server sets WalkSpeed, times the
+-- Hub speed: characters run at 24 studs/s while inside the hub square, 16 outside, plus the speed share of their
+-- bloodline's passive (where players may fight is Shared.Pvp, not this square). The server sets WalkSpeed, times the
 -- Humanoid attribute SpeedShare (slows and boosts, Combat.Pace; applied at once when it changes), and the attribute
 -- BaseSpeed (the client Movement system does the same sum when sprinting); no remotes, nothing for the client to send.
 local Players = game:GetService("Players")
@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
-local Pvp = require(ReplicatedStorage.Shared.Pvp)
+local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 
 local HUB_SPEED = 24
 local OUTSIDE_SPEED = 16
@@ -20,7 +20,7 @@ local hooked: { [Humanoid]: true } = setmetatable({}, { __mode = "k" }) :: any
 
 -- True inside the hub square, above ground.
 function HubSafeZone.inHub(pos: Vector3): boolean
-	return Pvp.safe(pos)
+	return SurfConfig.inHub(pos)
 end
 
 local function apply(player: Player, hum: Humanoid, root: BasePart)
