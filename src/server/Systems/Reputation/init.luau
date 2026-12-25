@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local Config = require(ReplicatedStorage.Shared.ReputationConfig)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -80,10 +81,20 @@ function Reputation.price(player: Player, base: number, race: string?, healer: b
 	return Config.shown(player, base, race, healer) -- publish() keeps the attributes equal to the save
 end
 
--- What the player did last, for the villagers' greetings. Kept for this visit only.
+local lastDeed: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- What the player did last, for the villagers' greetings. Forgotten when a witness would forget a blow.
 function Reputation.deed(player: Player, deed: string, name: string?)
+	local turn = (lastDeed[player] or 0) + 1
+	lastDeed[player] = turn
 	player:SetAttribute("DeedName", name)
 	player:SetAttribute("Deed", deed)
+	task.delay(CivilianConfig.WARY, function()
+		if lastDeed[player] == turn then
+			player:SetAttribute("Deed", nil)
+			player:SetAttribute("DeedName", nil)
+		end
+	end)
 end
 
 -- One blow against a townsperson or a guard. "Warned" or "Wanted" when the player should hear about it.
