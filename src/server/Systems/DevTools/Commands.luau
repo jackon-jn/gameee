@@ -18,7 +18,7 @@ local Reputation = require(Systems.Reputation)
 local RoamingBoss = require(Systems.RoamingBoss)
 local RoamingMiniBoss = require(Systems.RoamingMiniBoss)
 local WeaponLab = require(Systems.WeaponLab)
-local WorldClock: any = require(Systems.WorldClock) -- any: its force functions come with the sky work of Phase 1
+local WorldClock = require(Systems.WorldClock)
 local WorldEvent = require(Systems.WorldEvent)
 
 type Args = { [string]: any }
@@ -32,9 +32,9 @@ local ANCHOR_LIFT = 3 -- studs above a realm's arrival mark, as LandmarkPortals
 local ISLE_EDGE = 50 -- studs from the middle of the first isle, which is open there
 local BESIDE = 4 -- studs from another player
 
-local NOT_YET = "Not available yet"
 local NO_DATA = "Your data is not loaded yet"
 local DEAD = "You need a living character"
+local ON_THE_WAY = "You are already on the way"
 
 local moving: { [Player]: boolean } = {}
 
@@ -116,7 +116,7 @@ local function travel(player: Player, args: Args): (boolean, string)
 	if not (character and humanoid and root) then
 		return false, DEAD
 	elseif moving[player] or player:GetAttribute("Travelling") then
-		return false, "You are already on the way"
+		return false, ON_THE_WAY
 	end
 	local lift = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 	local target: Vector3
@@ -161,6 +161,8 @@ local function power(attribute: string, name: string): Run
 	return function(player: Player, args: Args): (boolean, string)
 		if args.on and not living(player) then
 			return false, DEAD
+		elseif args.on and moving[player] then
+			return false, ON_THE_WAY
 		end
 		player:SetAttribute(attribute, if args.on then true else nil)
 		if not args.on then
@@ -242,22 +244,13 @@ local Commands: { [string]: Run } = {
 		return STATS[args.stat](player, args.value)
 	end,
 	hour = function(_player: Player, args: Args): (boolean, string)
-		if not WorldClock.forceHour then
-			return false, NOT_YET
-		end
 		WorldClock.forceHour(args.hour)
 		return true, `Hour {args.hour}`
 	end,
 	weather = function(_player: Player, args: Args): (boolean, string)
-		if not WorldClock.forceWeather then
-			return false, NOT_YET
-		end
-		return WorldClock.forceWeather(args.id) == true, `Weather {args.id}`
+		return WorldClock.forceWeather(args.id), `Weather {args.id}`
 	end,
 	eclipse = function(_player: Player, args: Args): (boolean, string)
-		if not WorldClock.forceEclipse then
-			return false, NOT_YET
-		end
 		WorldClock.forceEclipse(args.on)
 		return true, `Eclipse {if args.on then "on" else "off"}`
 	end,
