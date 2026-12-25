@@ -365,8 +365,6 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 | 9120880067 | Wood Grab Muted Thuds (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
 | 9120880314 | Wood Grab Muted Thuds (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
 | 9118768193 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
-| 9118768256 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
-| 9118767941 | Sand Impacts (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
 | 9125965076 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
 | 9125965499 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |
 | 9125965296 | Snow Impact Big Hits Semi-Deep Stomping (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | StepSounds |

@@ -102,7 +102,7 @@ local function crouchPressed()
 		Parkour.slide()
 	else
 		set(char, "Crouching", true)
-		Sounds.play("Crouch", root)
+		Sounds.play("Crouch", root, 0.2)
 	end
 end
 
@@ -115,7 +115,7 @@ local function crawlPressed()
 		crouchPressed()
 	elseif char:GetAttribute("Crouching") and hum.FloorMaterial ~= Enum.Material.Air then
 		crawl(char, true)
-		Sounds.play("Crouch", root)
+		Sounds.play("Crouch", root, 0.2)
 	end
 end
 
