@@ -445,6 +445,7 @@ local function throw(
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
+local queued: { [Instance]: true } = setmetatable({}, { __mode = "k" }) :: any
 local function swing(character: Model, expected: Instance)
 	local key, data, name = held(character)
 	if not (key and data) or key ~= expected or not alive(character) or heldBack(character) then
@@ -453,6 +454,17 @@ local function swing(character: Model, expected: Instance)
 	local full = Powers.full(key, name)
 	local speed = Weapons.speed(character, data)
 	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full, speed)
+	if not step and key ~= character and not queued[key] then
+		-- the client holds a Tool's early click until it may strike, and so must the server
+		local left = Weapons.busy(comboOf(key), data, os.clock(), speed)
+		if left < Weapons.EARLY then
+			queued[key] = true
+			task.delay(left, function()
+				queued[key] = nil
+				swing(character, expected)
+			end)
+		end
+	end
 	if step then
 		announce(character, name, step)
 		local strokes = Weapons.strokes(data, step, speed)

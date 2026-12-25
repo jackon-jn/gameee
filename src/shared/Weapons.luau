@@ -96,10 +96,18 @@ function Weapons.newState(): State
 	return { step = 0, at = -math.huge }
 end
 
+Weapons.EARLY = 0.25 -- seconds: a Tool's click this much too early strikes as soon as it may, on client and server alike
+local LATE = 0.05 -- seconds: a click this little late counts as on time, so that client and server keep the same beat
+
+-- When the next click is allowed.
+local function due(state: State, weapon: Weapon, speed: number?): number
+	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
+	return state.at + wait / (speed or 1)
+end
+
 -- Seconds until the next click is allowed.
 function Weapons.busy(state: State, weapon: Weapon, now: number, speed: number?): number
-	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
-	return math.max(state.at + wait / (speed or 1) - now, 0)
+	return math.max(due(state, weapon, speed) - now, 0)
 end
 
 -- Every hit time of one step, first to last.
@@ -120,7 +128,8 @@ end
 -- (Shared.WeaponPowers) goes straight to its last hit; one with a `finale` never makes that hit before it is full.
 function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, full: boolean?, speed: number?): number?
 	local since = now - state.at
-	if Weapons.busy(state, weapon, now, speed) > slack then
+	local late = now - due(state, weapon, speed)
+	if late < -slack then
 		return nil
 	end
 	if full then
@@ -130,7 +139,9 @@ function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, 
 	else
 		state.step += 1
 	end
-	state.at = now
+	-- A blow counts from the moment it was due, not from its click: else an early click the server forgives brings it
+	-- ahead of the client a little more each blow, until the two play different steps.
+	state.at = if late <= LATE then now - late else now
 	return state.step
 end
 
