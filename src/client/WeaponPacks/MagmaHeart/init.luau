@@ -438,7 +438,7 @@ local function raise(held: Held)
 					Lava.put(
 						part,
 						down * at,
-						math.max(size * (if hot then 1.06 else 0.97), 0.01),
+						math.max(size * (if hot and not wall.burst then 1.06 else 0.97), 0.01), -- no red rim on a flying stone
 						if hot then 0.3 else 0.9
 					)
 					Lava.heat(part, if hot then heat else 0.3 + 0.7 * wall.shock)

@@ -329,6 +329,15 @@ function Body.forge(char: Model, root: BasePart)
 		glow.Anchored, glow.CastShadow, glow.LocalTransparencyModifier, glow.Transparency = true, false, 0, 0
 		glow.Material = Enum.Material.Neon
 		local size = piece.Size * 1.03
+		local stone = piece:Clone() -- the finished piece, shown before the axe itself has faded in
+		stone:ClearAllChildren()
+		stone.Anchored, stone.CastShadow, stone.LocalTransparencyModifier, stone.Transparency = true, false, 0, 0
+		local skin = piece:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			local own = skin:Clone()
+			own.Parent = stone
+			skin = own
+		end
 		local seat = (SEATS :: { [string]: number })[piece.Name]
 		if not seat then -- the plates close over the heart one after another
 			late += 1
@@ -338,7 +347,7 @@ function Body.forge(char: Model, root: BasePart)
 		local spin = Lava.turned()
 		local from = floor.position + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
 		local landed = false
-		Lava.run(glow, seat - fly, 1.55 - (seat - fly), function(part, age)
+		Lava.run(glow, seat - fly, fly + 0.27, function(part, age)
 			local k = math.clamp(age / fly, 0, 1)
 			local on = piece.CFrame
 			if k < 1 then
@@ -354,10 +363,14 @@ function Body.forge(char: Model, root: BasePart)
 					Kit.shoot(EMBER, on, GLOW, 7, 5, 13)
 				end
 			end
-			local now = age + seat - fly
-			local cool = math.clamp((now - 1.06) / 0.24, 0, 1)
 			part.Color = Lava.color(0.85) -- darker than this it is flat red; the axe's own skin does the cooling
-			part.Transparency = if landed then 0.4 + 0.6 * cool else 0 -- the cracks of the skin show through the melt
+			part.Transparency = if landed then math.clamp((age - fly) / 0.26, 0.25, 1) else 0
+		end)
+		Lava.run(stone, seat, 1.5 - seat, function(part, age)
+			part.CFrame = piece.CFrame
+			if skin then
+				skin.EmissiveStrength = 0.6 + 3 * math.max(1 - age / 0.6, 0)
+			end
 		end)
 	end
 	task.delay(1.1, function() -- closed: one hard flash and a last crown of sparks

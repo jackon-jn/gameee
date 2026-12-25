@@ -30,7 +30,7 @@ return {
 			name = "Heart of the Mountain",
 			text = "Five hits crack the stone skin open. The sixth splits the ground: whoever stands on it is held fast in the cracks until the lava shoots up",
 			every = 6,
-			power = 1.7,
+			power = 1.4,
 			drain = 0,
 			storm = { radius = 13, delay = 1.25, blast = 12, held = "still", beats = { 0.35, 0.8 } },
 		},
@@ -45,7 +45,7 @@ return {
 				hit = 0.42,
 				gap = 0.68,
 				step = 5,
-				power = 1,
+				power = 0.9,
 			},
 			MagmaHeartReap = {
 				body = "MagmaHeartReap",
@@ -53,7 +53,7 @@ return {
 				hit = 0.4,
 				gap = 0.6,
 				step = 3,
-				power = 0.9,
+				power = 0.8,
 			},
 			MagmaHeartRise = {
 				body = "MagmaHeartRise",
@@ -61,7 +61,7 @@ return {
 				hit = 0.41,
 				gap = 0.77,
 				step = 4,
-				power = 1,
+				power = 0.8,
 			},
 			MagmaHeartSplit = {
 				body = "MagmaHeartSplit",
@@ -69,7 +69,7 @@ return {
 				hit = 0.62,
 				gap = 0.8,
 				step = 5,
-				power = 1.3,
+				power = 1.1,
 				slam = true,
 			},
 			MagmaHeartWheel = {
@@ -78,7 +78,7 @@ return {
 				hit = 0.38,
 				gap = 0.84,
 				step = 4,
-				power = 1.1,
+				power = 0.9,
 				shape = "round",
 			},
 			MagmaHeartErupt = {
@@ -88,7 +88,7 @@ return {
 				gap = 1.3,
 				done = 1.4,
 				step = 7,
-				power = 1.4,
+				power = 1.2,
 				slam = true,
 			},
 		},
