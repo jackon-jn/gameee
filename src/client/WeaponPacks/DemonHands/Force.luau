@@ -206,9 +206,10 @@ function Force.shards(at: Vector3, way: Vector3, amount: number, speed: number, 
 end
 
 -- Where a fist met something. `turn` is the lean of the claw marks.
-function Force.contact(at: Vector3, way: Vector3, size: number, scale: number, turn: number)
+-- `mark`: where the claw marks are torn, beside `at`, so that the wielder does not stand before them.
+function Force.contact(at: Vector3, way: Vector3, size: number, scale: number, turn: number, mark: Vector3)
 	local out = Kit.facing(at, way)
-	Force.claw(at, size, turn)
+	Force.claw(at + mark, size, turn)
 	Force.crown(at, way, size)
 	Kit.burst(if size < 1.5 then LINES_OVER else LINES, out, Stage.GLOW, size, math.ceil(7 * scale))
 	Kit.burst(EMBERS, out, Stage.EMBER, size, math.ceil(7 * scale))
@@ -243,8 +244,7 @@ function Force.fangs(at: Vector3, turn: number, size: number, life: number)
 		local up = 1 - (1 - math.clamp(t / 0.09, 0, 1)) ^ 3
 		local down = Stage.ease(t, life - 0.35, life)
 		local grown = size * (0.55 + 0.45 * up)
-		piece.part.CFrame = Stage.at(piece, frame * CFrame.new(0, -2.4 * size * (1 - up + down), 0), grown)
-		piece.part.Transparency = down * down
+		piece.part.CFrame = Stage.at(piece, frame * CFrame.new(0, -2.8 * size * (1 - up + down), 0), grown)
 	end, function()
 		Stage.give(piece)
 	end)
@@ -256,12 +256,12 @@ function Force.ground(at: Vector3, size: number, scale: number, life: number)
 	local ground = if floor then floor.position else at
 	Kit.burst(LINES, CFrame.new(ground), Stage.GLOW, size, math.ceil(10 * scale))
 	Kit.burst(EMBERS, CFrame.new(ground), Stage.EMBER, size, math.ceil(14 * scale))
-	local turns = math.ceil(10 * math.max(scale, 0.5))
+	local turns = math.ceil(8 * math.max(scale, 0.5))
 	for i = 1, turns do
 		local a = i / turns * math.pi * 2
 		local way = Vector3.new(math.cos(a), 0.12, math.sin(a))
 		Kit.burst(PUFF, Kit.facing(ground + way * size + Vector3.new(0, 0.5, 0), way), BREATH, size * 0.6, 1)
-		Kit.burst(BACKFLAT, Kit.facing(ground + way * size + Vector3.new(0, 0.3, 0), way), TORN, size, 2)
+		Kit.burst(BACKFLAT, Kit.facing(ground + way * size + Vector3.new(0, 0.3, 0), way), TORN, size, 1)
 	end
 end
 

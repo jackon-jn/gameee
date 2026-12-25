@@ -141,9 +141,10 @@ function Stage.ease(t: number, from: number, to: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- 1 far from the eye, 0 right before it: big things fade there instead of filling the screen.
-function Stage.clear(position: Vector3): number
-	return math.clamp(((position - workspace.CurrentCamera.CFrame.Position).Magnitude - 2.5) / 3.5, 0, 1)
+-- Whether something at `position` leaves the view free. A skin is either there or gone: half see-through it looks like
+-- cut glass.
+function Stage.clear(position: Vector3, least: number): boolean
+	return (position - workspace.CurrentCamera.CFrame.Position).Magnitude > least
 end
 
 -- Draws one of each of `names` before the eye for a while, as good as invisible: a skin that was never drawn is plain

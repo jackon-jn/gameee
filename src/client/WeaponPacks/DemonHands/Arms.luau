@@ -68,6 +68,7 @@ export type Arm = {
 	burns: number,
 	frame: CFrame, -- of the wrist, as last posed
 	size: number,
+	there: number, -- 1 solid, 0 gone; it crosses in a blink
 }
 
 -- The frame of a wrist at `at` whose fist points along `way`, with the back of the hand towards `back`.
@@ -94,6 +95,7 @@ function Arms.make(side: number, burns: number): Arm?
 		frame = CFrame.new(),
 		size = 1,
 		burns = burns,
+		there = 1,
 	}
 	for i = 1, #JOINTS do
 		local digit, talon = Stage.take("Digit"), Stage.take("Talon")
@@ -118,8 +120,14 @@ local function bend(i: number, curl: number): (number, number)
 	return from[1] + (to[1] - from[1]) * u, from[2] + (to[2] - from[2]) * u
 end
 
--- `curl`: 1 a fist, 0 a claw, -1 spread wide. `veil`: 0 solid, 1 gone.
-function Arms.pose(arm: Arm, frame: CFrame, size: number, curl: number, veil: number)
+local BLINK = 0.05 -- seconds between solid and gone
+
+-- `curl`: 1 a fist, 0 a claw, -1 spread wide. `veil`: how far one sees through it. `hidden`: it stands in the eye.
+function Arms.pose(arm: Arm, frame: CFrame, size: number, curl: number, veil: number, hidden: boolean?, dt: number?)
+	local change = (dt or 1) / BLINK
+	arm.there = math.clamp(arm.there + (if hidden then -change else change), 0, 1)
+	veil = 1 - (1 - veil) * arm.there
+	size = math.max(size, 0.02)
 	arm.frame, arm.size = frame, size
 	local frames = arm.frames
 	frames[1] = Stage.at(arm.fore, frame, size)

@@ -21,6 +21,7 @@ local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
 local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
+local HIGH = 3.9 -- how high a raised fist hangs before the wielder's own eyes (they are at 1.5)
 local WIDE = 2.9 -- how far beside the target each fist of the smash lands
 local SHINE = 3.4 -- brightness of the lights they carry
 
@@ -53,6 +54,7 @@ export type Rig = {
 	quick: number, -- seconds they need to unfold
 	gate: number, -- 0 at rest, 1 closed in front
 	pushed: number, -- a hit on the gate
+	struck: number, -- the hand that caught it: 1 right, -1 left
 	broken: number, -- the clock until which there is no gate
 	kept: number, -- the clock until which the first draw keeps them out
 	lights: { PointLight },
@@ -126,7 +128,7 @@ local GATE_WAY, GATE_BACK = v(-0.1, 1, -0.08), v(0.12, 0, 1)
 
 local function gate(side: number, pushed: number, first: boolean): CFrame
 	-- two open hands side by side: before the wielder's own eyes they stand further out, with a gap to look through
-	local at = if first then v(2.4, -1, -6) else v(2, 0.3, -2.5)
+	local at = if first then v(2.3, -0.8, -4.8) else v(2, 0.3, -2.5)
 	return look(
 		side,
 		at + v(0.25 * pushed, 0, 1.1 * pushed),
@@ -178,14 +180,24 @@ local function follow(
 	local before, since, curl, grow = track.from, 0, track.curl, track.grow
 	for i, key in track.keys do
 		local large = key.grow or 1
-		local at = mirror(key.at, one.side)
+		local at, way = mirror(key.at, one.side), mirror(key.way, one.side)
+		if first and key.aim and key.at.Y > -2 then -- the forearm comes in from the side, beside the view
+			way = way.Unit - v(0.35 * one.side, 0, 0)
+		end
 		if key.aim then
-			at += aim - mirror(key.way, one.side).Unit * Arms.KNUCKLES * size * large
+			at += aim - way.Unit * Arms.KNUCKLES * size * large
 		end
 		if first then -- the eyes stand between the arms: a blow comes in from the edge of the view, not out of the head
-			at += if key.aim then v(0.8 * one.side, 0.5, 0) else v(1.4 * one.side, 0, -math.max(key.at.Z + 3, 0))
+			if key.aim then
+				at += v(0.8 * one.side, if key.at.Y < -2 then 0 else 0.5, 0)
+			else
+				at += v(1.4 * one.side, 0, -math.max(key.at.Z + 3, 0))
+				if at.Y > HIGH then -- raised fists hang in the upper part of the view and are seen to fall
+					at = v(at.X, HIGH, math.min(at.Z, -6.5))
+				end
+			end
 		end
-		local goal = Arms.look(at, mirror(key.way, one.side), mirror(key.back, one.side))
+		local goal = Arms.look(at, way, mirror(key.back, one.side))
 		if now < key.t then
 			if key.gust and track.done < i - 0.5 then
 				track.done = i - 0.5
@@ -264,8 +276,10 @@ local function step(rig: Rig, dt: number)
 		pose = CFrame.new(body:VectorToObjectSpace(rig.lag)) * pose
 		if rig.gate > 0 then
 			local u = eased(rig.gate, "out")
-			pose, curl = pose:Lerp(gate(one.side, rig.pushed, first), u), curl + (-0.7 - curl) * u
-			veil = VEIL + 0.15 * u
+			pose, curl =
+				pose:Lerp(gate(one.side, rig.pushed * (if one.side == rig.struck then 1.7 else 0.4), first), u),
+				curl + (-0.7 - curl) * u
+			veil = VEIL + 0.05 * u
 		end
 		local track, grow = one.track, 1
 		if track then
@@ -286,16 +300,23 @@ local function step(rig: Rig, dt: number)
 		if rig.shown < 1 and not track then
 			local folded = look(one.side, v(1.1, -0.6, 1.3), v(0.15, -1, 0.35), v(0.1, 0, 1))
 			pose = folded:Lerp(pose, out)
-			veil = math.max(veil, 1 - out * 1.5)
 		end
 		local world = body * pose
-		local near = math.min(Stage.clear(world.Position), Stage.clear(world * v(0, -2 * size, 0)))
+		-- before the wielder's own eyes the poses keep out of the way; a camera close behind may stand in an arm
+		local hidden = not first
+			and own(rig)
+			and not (Stage.clear(world.Position, 3) and Stage.clear(world * v(0, -2 * size, 0), 3))
 		Arms.pose(
 			arm,
 			world,
-			size * grow * (0.45 + 0.55 * out) * (1 + GROWN * (if one.track then 0 else rig.gate)),
+			size
+				* grow
+				* (if one.track then 0.45 + 0.55 * out else out)
+				* (1 + GROWN * (if one.track then 0 else rig.gate)),
 			curl,
-			math.max(veil, 1 - near)
+			veil,
+			hidden,
+			dt
 		)
 	end
 end
@@ -321,6 +342,7 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		quick = 0.3,
 		gate = 0,
 		pushed = 0,
+		struck = 1,
 		broken = 0,
 		kept = 0,
 		-- high and short, one outside each arm and one ahead: they light the arms and hardly reach the grass
@@ -373,8 +395,17 @@ type Worn = { step: (dt: number, goal: number, power: number) -> (), drop: () ->
 -- drawn there), and gone while the demon's own hands are the guard.
 local EYES = 0.7 -- its size there
 local FORE, SEAT = 0.8, v(0, -1.05, 0) -- the forearm against the gauntlet, and where its wrist sits in the cuff
-type Cuff = { part: BasePart, weld: Weld, offset: CFrame, middle: Vector3, full: Vector3, sleeve: { Sleeve } }
-type Sleeve = { piece: Stage.Piece, size: number, seat: Vector3, weld: Weld }
+type Cuff = {
+	part: BasePart,
+	weld: Weld,
+	offset: CFrame,
+	middle: Vector3,
+	full: Vector3,
+	sleeve: { Sleeve },
+	seat: CFrame, -- where the weld has it without `keep`
+	there: number, -- 1 solid, 0 gone
+}
+type Sleeve = { piece: Stage.Piece, size: number, wrist: Vector3, weld: Weld, seat: CFrame }
 
 local function cuffs(models: { Model }): { Cuff }
 	local list: { Cuff } = {}
@@ -391,6 +422,8 @@ local function cuffs(models: { Model }): { Cuff }
 				middle = middle,
 				full = part.Size,
 				sleeve = {},
+				seat = held.C0,
+				there = 1,
 			}
 			local seats: { { name: string, size: number, seat: Vector3 } } = {
 				{ name = "Tail", size = 1, seat = Vector3.zero },
@@ -403,7 +436,10 @@ local function cuffs(models: { Model }): { Cuff }
 					weld.Part0, weld.Part1, weld.Parent = held.Part0, piece.part, piece.part
 					piece.part.Anchored, piece.part.Transparency = false, 1
 					piece.part.Parent = model.Parent
-					table.insert(cuff.sleeve, { piece = piece, size = one.size, seat = one.seat, weld = weld })
+					table.insert(
+						cuff.sleeve,
+						{ piece = piece, size = one.size, wrist = one.seat, weld = weld, seat = CFrame.identity }
+					)
 				end
 			end
 			table.insert(list, cuff)
@@ -414,10 +450,22 @@ end
 
 local function fit(cuff: Cuff, size: number)
 	cuff.part.Size = cuff.full * size
-	cuff.weld.C0 = cuff.offset * CFrame.new(cuff.middle * size)
+	cuff.seat = cuff.offset * CFrame.new(cuff.middle * size)
+	cuff.weld.C0 = cuff.seat
 	for _, one in cuff.sleeve do
-		one.weld.C0 = cuff.offset * CFrame.new(one.seat * size) * Stage.at(one.piece, CFrame.identity, one.size * size)
+		one.seat = cuff.offset * CFrame.new(one.wrist * size) * Stage.at(one.piece, CFrame.identity, one.size * size)
 	end
+end
+
+-- How far a gauntlet at `at` moves to stay in the wielder's own view: never beside or behind the eye, where only shreds
+-- of it would show; arms thrown up over the head stay in the upper part of the view.
+local NEAREST = 2.5
+local function keep(at: Vector3): Vector3
+	local eye = workspace.CurrentCamera.CFrame
+	local seen = eye:PointToObjectSpace(at)
+	local z = math.min(seen.Z, -NEAREST)
+	local held = v(math.clamp(seen.X, 0.8 * z, -0.8 * z), math.clamp(seen.Y, 0.75 * z, -0.4 * z), z)
+	return eye:VectorToWorldSpace(held - seen)
 end
 
 -- On the back the two lie side by side, flat, knuckles down (the common place for a blade would let them float beside
@@ -504,12 +552,19 @@ function Worn.wear(char: Model, root: BasePart, scale: number, models: { Model }
 				end
 			end
 			if first then
-				local eye = workspace.CurrentCamera.CFrame.Position
 				for _, cuff in list do
-					local near = 1 - math.clamp(((cuff.part.Position - eye).Magnitude - 0.9) / 0.9, 0, 1)
-					local veil = math.max(near, rig.gate)
+					local host = cuff.weld.Part0
+					if not host or host == torso then -- `lying` has it on the back
+						continue
+					end
+					local by = keep((host.CFrame * cuff.seat).Position)
+					local shift = CFrame.new(host.CFrame:VectorToObjectSpace(by))
+					cuff.weld.C0 = shift * cuff.seat
+					cuff.there = math.clamp(cuff.there + (if rig.gate > 0.3 then -dt else dt) / 0.05, 0, 1)
+					local veil = 1 - cuff.there
 					cuff.part.Transparency = veil
 					for _, one in cuff.sleeve do
+						one.weld.C0 = shift * one.seat
 						one.piece.part.Transparency = veil
 						one.piece.part.LocalTransparencyModifier = cuff.part.LocalTransparencyModifier
 					end
@@ -548,7 +603,8 @@ local function landing(rig: Rig, size: number, turn: number): (Arms.Arm, CFrame)
 		local at = frame * v(0, Arms.KNUCKLES * arm.size, 0)
 		local out = frame.UpVector
 		if met and met.Parent then
-			Force.contact(at, out, size, rig.scale, turn)
+			local beside = bodyFrame(rig).RightVector * arm.side + UP * 1.1
+			Force.contact(at, out, size, rig.scale, turn, beside * (if own(rig) and ViewAngle.first() then 0.3 else 1))
 			Force.flash(met, 0.16)
 			if own(rig) then
 				Feel.shake(0.16 * size, at, 40)
@@ -764,10 +820,10 @@ function Worn.quake(rig: Rig, size: number): (Arms.Arm, CFrame) -> ()
 			Force.crack(fist, 5 * size, 2)
 			Force.shards(fist + v(0, 0.6, 0), UP + right * 0.5, 7 * rig.scale, 34, 1.4)
 			Force.embers(fist, UP + right * 0.6, 12 * rig.scale, 1.2)
-			for i = 0, 2 do -- fangs run outwards from each fist, each larger than the last
-				local out = (right + body.LookVector * (0.25 + 0.3 * i)).Unit
-				task.delay(0.035 * i, function()
-					Force.fangs(fist + out * (1.5 + 1.9 * i), math.atan2(out.X, out.Z), 0.65 + 0.27 * i, 0.75)
+			for i = 0, 1 do -- fangs run outwards from each fist, the second larger
+				local out = (right + body.LookVector * (0.3 + 0.4 * i)).Unit
+				task.delay(0.05 * i, function()
+					Force.fangs(fist + out * (1.8 + 2.7 * i), math.atan2(out.X, out.Z), 1.05 + 0.45 * i, 0.75)
 				end)
 			end
 		end
@@ -888,7 +944,7 @@ function Worn.struck(char: Model, kind: string)
 	local body = bodyFrame(rig)
 	local at, ahead = body * v(0, 0.9, -3), body.LookVector
 	local first = own(rig) and ViewAngle.first()
-	local far = if first then -6.6 else -4.4 -- where the palms strike
+	local far = if first then -5.6 else -4.4 -- where the palms strike
 	if kind == "guardBreak" then -- thrown wide apart
 		rig.broken = os.clock() + 0.9
 		for _, side in { 1, -1 } do
@@ -927,10 +983,12 @@ function Worn.struck(char: Model, kind: string)
 		Force.embers(front, ahead, 18 * rig.scale, 1)
 		Force.shards(front, ahead, 8 * rig.scale, 34, 1)
 	else
-		rig.pushed = 1
-		Force.crown(at, ahead, 0.8)
-		Force.shards(at, ahead + v(0, 0.6, 0), 5 * rig.scale, 18, 0.9)
-		Force.embers(at, ahead, 8 * rig.scale, 0.9)
+		rig.pushed, rig.struck = 1, -rig.struck -- one hand catches it and is driven back, the next time the other
+		local palm = body * v(rig.struck * (if first then 1.9 else 1.5), 1.3, if first then -4.9 else -3.1)
+		Force.crown(palm, ahead, 1.2)
+		Force.star(palm, 0.9)
+		Force.shards(palm, ahead + v(0, 0.7, 0), 12 * rig.scale, 26, 1.1)
+		Force.embers(palm, ahead, 14 * rig.scale, 1)
 	end
 end
 

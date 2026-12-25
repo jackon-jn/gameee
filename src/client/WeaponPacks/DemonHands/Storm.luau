@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
 local Feel = require(Client.Feel)
+local ViewAngle = require(Client.ViewAngle)
 local Kit = require(Client.FireballFx.Kit)
 
 local Arms = require(script.Parent.Arms)
@@ -20,6 +21,7 @@ local BLOW = 1.3 -- the giant fist lands (`burst.delay` of the weapon)
 local FISTS = { 0.34, 1.12 } -- between these seconds the hundred fists fly
 local MANY = 100
 local FLIGHT = 0.15 -- seconds one of them is on its way
+local VEIL = 0.1 -- how far one sees through them
 local rng = Random.new()
 
 type Place = () -> (Vector3, Vector3) -- middle and size of a target
@@ -62,9 +64,9 @@ local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 		Arms.pose(
 			arm,
 			frame,
-			size * (0.6 + 0.4 * up + 0.15 * gone),
+			size * (0.6 + 0.4 * up) * (1 - gone), -- it breaks: what is left shrinks into the splinters
 			-0.8 + 1.35 * shut,
-			0.25 + 0.75 * math.max(gone, 1 - up)
+			VEIL
 		)
 	end, function()
 		Arms.drop(arm)
@@ -77,20 +79,20 @@ end
 type Fist = { piece: Stage.Piece, born: number, from: Vector3, bend: Vector3, off: Vector3, size: number, hit: boolean }
 
 -- A hundred solid fists, a few at a time, out of a wide wall of air onto the target.
-local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
+local function barrage(char: Model, place: Place, ahead: Vector3, scale: number, own: boolean)
 	local start = os.clock()
 	local fists: { Fist } = {}
 	local many = math.ceil(MANY * math.clamp(scale, 0.45, 1))
 	local sent, landed = 0, 0
 	local side = ahead:Cross(Vector3.yAxis)
-	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 8, 0), 13)
+	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 8, 0), 11)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function()
 		local t = os.clock() - start
 		local middle, box = place()
 		local host = light.Parent :: Attachment
 		host.WorldPosition = middle - ahead * 4 + v(0, 7, 0)
-		light.Brightness = 2.4 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
+		light.Brightness = 1.7 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
 		local root = char.PrimaryPart
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
 		while sent < due do
@@ -101,7 +103,8 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 				local a = math.rad(rng:NextNumber(14, 166))
 				local wide = rng:NextNumber(4.4, 8.5)
 				local from = root.Position
-					- ahead * rng:NextNumber(-1, 2.5)
+					-- before the wielder's own eyes they come from further out, or they would fill the view
+					+ ahead * (if own and ViewAngle.first() then rng:NextNumber(3, 5) else rng:NextNumber(-2.5, 1))
 					+ side * math.cos(a) * wide
 					+ v(0, math.sin(a) * wide * 0.8 + 0.4, 0)
 				table.insert(fists, {
@@ -134,10 +137,10 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 			-- `spot` is where the knuckles are; long while it is fast
 			local frame = Arms.look(spot - way * Arms.KNUCKLES * fist.size, way, Vector3.yAxis)
 			local long = 1 + 0.35 * math.sin(math.min(u, 1) * math.pi)
-			fist.piece.part.CFrame =
-				Stage.stretch(fist.piece, frame, v(fist.size, fist.size * long, fist.size) * math.min(1, 0.5 + 2 * u))
-			local seen = math.min(math.clamp(u / 0.25, 0, 1), 1 - math.clamp((u - 1) / 0.35, 0, 1))
-			fist.piece.part.Transparency = 1 - 0.92 * seen * Stage.clear(spot)
+			-- solid from first to last: it grows out of nothing and shrinks into what it struck
+			local full = math.min(1, 0.15 + 3 * u) * (1 - 0.95 * Stage.ease(u, 1, 1.35))
+			fist.piece.part.CFrame = Stage.stretch(fist.piece, frame, v(fist.size, fist.size * long, fist.size) * full)
+			fist.piece.part.Transparency = if Stage.clear(spot, 3.5) then VEIL else 1
 			if u >= 1 and not fist.hit then
 				fist.hit = true
 				landed += 1
@@ -192,19 +195,12 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 			local turned = -0.15 + 2.99 * down
 			local way = v(0, math.cos(turned), 0) - ahead * math.sin(turned)
 			local back = ahead * math.cos(turned) + v(0, math.sin(turned), 0)
-			-- it stays a moment in the broken ground, then sinks into it
-			local rest = Stage.ease(t, wait + 0.35, wait + 0.8)
+			-- it stays a moment in the broken ground, which then swallows all of it
+			local rest = math.clamp((t - wait - 0.32) / 0.42, 0, 1) ^ 1.6
 			local meet = spot + v(0, 0.35 * size, 0) - way * Arms.KNUCKLES * size
 			local at = (high - (v(0, 6, 0) - ahead * 0.6) * (1 - ready) * size):Lerp(meet, down)
-				- v(0, 1.6 * size * rest, 0)
-			local shown = math.min(Stage.ease(t, 0, 0.26), 1 - rest)
-			Arms.pose(
-				made,
-				Arms.look(at, way, back),
-				size * (0.45 + 0.55 * ready),
-				1,
-				1 - 0.88 * shown * Stage.clear(at)
-			)
+				- v(0, 3.4 * size * rest, 0)
+			Arms.pose(made, Arms.look(at, way, back), size * (0.45 + 0.55 * ready) * (1 - 0.45 * rest), 1, VEIL)
 		end, function()
 			Arms.drop(made)
 		end)
@@ -221,7 +217,7 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
 		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)
-		Kit.flash(at + v(0, 3, 0), Stage.GLOW, 30 * k)
+		Kit.flash(at + v(0, 3, 0), Stage.GLOW, 13)
 		for i = 0, 6 do
 			local a = (i - 3) * 0.72 -- round the far side, away from the wielder's legs
 			local out = ahead * math.cos(a) + side * math.sin(a)
@@ -257,7 +253,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number, 
 			end)
 		end
 	end
-	barrage(char, place, ahead, scale)
+	barrage(char, place, ahead, scale, own)
 	giant(place, ahead, scale, own)
 end
 
