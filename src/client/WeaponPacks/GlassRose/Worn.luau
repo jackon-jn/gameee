@@ -145,7 +145,7 @@ local function windowAt(rig: Rig, torso: BasePart): (CFrame, number)
 	if own(rig) and ViewAngle.first() then
 		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.95, -3.7 + 0.35 * rig.bend), 0.86
 	end
-	return CFrame.new(torso.Position) * body.CFrame.Rotation * CFrame.new(0, 0.1, -2.05 + 0.4 * rig.bend), 1.24
+	return CFrame.new(torso.Position) * body.CFrame.Rotation * CFrame.new(0, 0.4, -2.3 + 0.4 * rig.bend), 1.9 -- wide enough to be seen from behind the wielder
 end
 
 local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
@@ -193,11 +193,11 @@ local function shine(rig: Rig)
 		local long = LONG[k]
 		local spark: Kit.Spec = {
 			texture = Kit.T.dot,
-			size = { 0.34, 0.24, 0 },
+			size = { 0.24, 0.16, 0 },
 			life = { 0.12, 0.2 },
 			speed = { 0, 0 },
 			emission = 0.9,
-			brightness = 1.6,
+			brightness = 1,
 			shades = { 0.7, 0.2 },
 			alpha = { 0.25, 0.5, 1 },
 			zOffset = 0.3,
@@ -352,7 +352,7 @@ local function breakPanes(rig: Rig, amount: number, speed: number, away: number)
 		local out = (where - at.Position).Unit
 		for _ = 1, if near then 1 else 2 do
 			Glass.shard(where, ahead * speed * rng:NextNumber(0.7, 1.2) + out * 8 + rng:NextUnitVector() * 5, {
-				size = 0.6,
+				size = if near then 0.5 else 0.8,
 				life = 0.6,
 				fall = 40,
 			})
@@ -367,10 +367,10 @@ function Worn.struck(char: Model, kind: string)
 	if not rig then
 		return
 	end
-	local ahead, at = face(rig)
+	local ahead, at, size = face(rig)
 	if kind == "parry" then -- every pane flies at the enemy, the empty frame stands a moment longer
 		breakPanes(rig, 99, 34, 0.7)
-		Glass.star(at.Position + ahead * 0.6, 1.3)
+		Glass.star(at.Position + ahead * 0.6 + Vector3.new(0, 1.9, 0), 1.7)
 		Glass.needles(at.Position, ahead, math.ceil(16 * rig.scale), 1.2)
 		Glass.light(at.Position, 14)
 		rig.bend = 1
@@ -381,7 +381,10 @@ function Worn.struck(char: Model, kind: string)
 		Glass.spill(at.Position, ahead * -10, math.ceil(24 * rig.scale), 90)
 	else
 		breakPanes(rig, 3, 20, HEAL)
-		Glass.star(at.Position + ahead * 0.4 + at.RightVector * rng:NextNumber(-0.7, 0.7), 0.7)
+		Glass.star(
+			at.Position + ahead * 0.4 + at.RightVector * size * (if rng:NextNumber() < 0.5 then -0.85 else 0.85),
+			0.9
+		)
 		rig.bend = 1
 	end
 end

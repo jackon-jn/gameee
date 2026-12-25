@@ -12,6 +12,7 @@ local Lance = {}
 
 local rng = Random.new()
 
+local HEDGE = 5 -- thorns to each side of the one cut
 local PARTS = 6 -- pieces of a thorn, from its root to its point
 local LONG = 5 -- studs from root to point at size 1
 local OUT = 0.05 -- seconds until it is whole
@@ -93,6 +94,7 @@ function Lance.crown(
 end
 
 -- Two stems torn open from the middle of `frame` (-Z ahead), `reach` studs to each side, a rose at three of their thorns.
+-- A hedge of glass thorns shoots up along them, from the middle out: two crescents to the eye behind the wielder.
 function Lance.rip(frame: CFrame, reach: number, scale: number, pace: number)
 	for _, side in { -1, 1 } do
 		local vine = Vine.make(8, 1.15)
@@ -109,6 +111,22 @@ function Lance.rip(frame: CFrame, reach: number, scale: number, pace: number)
 				piece.part.Transparency = 1
 				table.insert(roses, { piece = piece, at = 0.2 + 0.25 * i, turn = rng:NextNumber(0, 6) })
 			end
+		end
+		for i = 0, HEDGE - 1 do
+			local u = 0.38 + 0.6 * i / (HEDGE - 1)
+			local at = curve(u)
+			local out = ((at - frame.Position) * Vector3.new(1, 0, 1)).Unit
+			local lean = Vector3.new(0, 0.95 - 0.75 * u, 0)
+			task.delay(
+				(0.02 + 0.016 * i) / pace,
+				Lance.stab,
+				at - out * 0.5,
+				(out + lean).Unit,
+				reach * (0.42 + 0.5 * math.sin(math.pi * (i + 0.5) / HEDGE)),
+				1.5,
+				scale * 0.35,
+				pace
+			)
 		end
 		local broken = 0
 		Stage.run(0.36 / pace, function(t)

@@ -77,7 +77,7 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 			local long = ring.long * size * (0.25 + 0.75 * grown)
 			local part = chunk.piece.part
 			part.CFrame = Stage.at(chunk.piece, frame * CFrame.new(chunk.apart * crack * size), long)
-			part.Transparency = Glass.veil(part.Position)
+			part.Transparency = Glass.veil(part.Position, part.Size.Y)
 			Stage.shine(chunk.piece, 0.3 + 0.9 * (1 - Stage.ease(u, ring.open + 0.08, ring.open + 0.32)) + crack * 14)
 		end
 	end)

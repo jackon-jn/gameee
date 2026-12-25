@@ -101,7 +101,7 @@ local STAR: Kit.Spec = { -- the moment of a hit
 }
 local POINT: Kit.Spec = { -- and its hot middle
 	texture = Kit.T.dot,
-	size = { 1.5, 0.9, 0 },
+	size = { 0.8, 0.45, 0 },
 	life = { 0.09, 0.12 },
 	speed = { 0, 0 },
 	spread = 0,
@@ -222,8 +222,8 @@ function Glass.core(target: Model): BasePart?
 end
 
 -- How see-through a piece at `at` has to be so that it never fills the view.
-function Glass.veil(at: Vector3): number
-	local away = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
+function Glass.veil(at: Vector3, wide: number?): number
+	local away = (at - workspace.CurrentCamera.CFrame.Position).Magnitude - (wide or 0) * 0.6
 	return if ViewAngle.first()
 		then 1 - math.clamp((away - 0.7) / 1.6, 0, 1)
 		else 1 - math.clamp((away - 1.5) / 5, 0, 1)
@@ -279,7 +279,7 @@ local function fly(dt: number)
 		local part = shard.piece.part
 		part.Size = shard.size * math.max(1 - math.clamp((u - 0.55) / 0.45, 0, 1) ^ 2, 0.02) -- smaller, never faded
 		part.CFrame = shard.frame
-		part.Transparency = Glass.veil(at)
+		part.Transparency = Glass.veil(at, part.Size.Y)
 	end
 	if #shards == 0 and link then
 		link:Disconnect()
