@@ -60,15 +60,6 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		limit.MinSize = Vector2.new(330, 0)
 		limit.Parent = root
 	end
-	local inner = Page.box(root, "Inner", UDim2.new(1, -8, 1, -8))
-	inner.Position = UDim2.fromOffset(4, 4)
-	Theme.corner(inner)
-	Theme.stroke(inner, Theme.GOLD, 1, 0.35)
-	for _, x in { 0, 1 } do
-		for _, y in { 0, 1 } do
-			Page.diamond(root, x, y, 9, Theme.GOLD).ZIndex = 3
-		end
-	end
 
 	-- Step marks, joined by a thin gold line, and the step's title.
 	local top = Page.box(root, "Header", UDim2.new(1, -2 * pad, 0, head))
@@ -170,6 +161,8 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	foot.AnchorPoint = Vector2.new(0, 1)
 	foot.Position = UDim2.new(0, pad, 1, -pad)
 	local back = Picker.quiet(foot, "Back", Theme.TEXT, TARGET)
+	local backEdge = back:FindFirstChildOfClass("UIStroke") :: UIStroke
+	backEdge.Enabled = false -- the sheet cut its edge off halfway; a plain word reads better
 	back.Size = UDim2.fromScale(0.3, 1)
 	local nextButton = Page.primary(foot, "Next", if compact then 20 else 22)
 	nextButton.AnchorPoint = Vector2.new(1, 0)
@@ -298,18 +291,11 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local sized = root:GetPropertyChangedSignal("AbsoluteSize"):Connect(inset)
 
 	-- A quiet hint of the camera controls for the input in use; it fades after the first drag or a few seconds.
-	local hint = Instance.new("TextLabel")
+	local hint = Theme.label(holder, "", { size = 16, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(1, 1)
-	hint.BackgroundTransparency = 1
-	hint.FontFace = Theme.BODY_FONT
 	hint.Position = UDim2.new(1, -16, 1, -12)
 	hint.Size = UDim2.fromOffset(320, 22)
-	hint.TextColor3 = Theme.TEXT
-	hint.TextStrokeColor3 = Theme.SHADOW
-	hint.TextStrokeTransparency = 0.3
-	hint.TextXAlignment = Enum.TextXAlignment.Right
-	hint.Parent = holder
 	Picker.fit(hint, 16)
 	local function hintText()
 		local input = UserInputService.PreferredInput

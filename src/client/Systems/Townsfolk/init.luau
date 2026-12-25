@@ -36,7 +36,6 @@ local function speak(id: string, step: string, n: number)
 				speaker = passerby.name,
 				title = passerby.title,
 				text = line,
-				choices = {}, -- a passer-by asks nothing: walking away closes
 				anchor = rootOf(id),
 				range = Townsfolk.SERVER_RANGE,
 			})
