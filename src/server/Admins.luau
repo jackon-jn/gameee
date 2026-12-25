@@ -6,9 +6,9 @@ local RunService = game:GetService("RunService")
 local Admins = {}
 
 local LIST: { [number]: boolean } = table.freeze({ [373612493] = true, [6011831852] = true })
-local LOG_PERIOD = 60 -- seconds between two log lines about the same refused player
+local LOG_PERIOD = 60 -- seconds between two log lines about the same player and remote
 
-local refusedAt: { [number]: number } = {} -- by UserId, so leaving and joining again does not bring a new line
+local refusedAt: { [string]: number } = {} -- by UserId, so leaving and joining again does not bring a new line
 
 function Admins.has(player: Player): boolean
 	if LIST[player.UserId] then
@@ -23,9 +23,10 @@ function Admins.check(player: Player, remote: string): boolean
 	if Admins.has(player) then
 		return true
 	end
+	local key = `{player.UserId} {remote}` -- one remote does not hide the attempts on another
 	local now = os.clock()
-	if now - (refusedAt[player.UserId] or -math.huge) >= LOG_PERIOD then
-		refusedAt[player.UserId] = now
+	if now - (refusedAt[key] or -math.huge) >= LOG_PERIOD then
+		refusedAt[key] = now
 		warn(`[Admins] refused {remote} from {player.UserId}`)
 	end
 	return false
