@@ -686,7 +686,7 @@ function focusFirst()
 end
 
 local function focusCard()
-	for _, button in { view.cardUse, view.cardSlot, view.cardDrop } do
+	for _, button in { view.cardUse, view.cardSlot, view.cardLock, view.cardDrop } do
 		if button.Visible then
 			GuiService.SelectedObject = button
 			break
