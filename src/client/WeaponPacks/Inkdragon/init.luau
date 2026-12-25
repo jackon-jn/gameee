@@ -72,11 +72,11 @@ local function wear(held: Held, model: Model): SoulKit.Worn?
 	-- ink that runs along the blade from the guard to the points
 	local runs: { Ink.Strip } = {}
 	for i = 1, 2 do
-		local run = Ink.strip(root, 1, if i == 1 then Ink.DRY else Ink.TORN, Ink.BLACK, 0)
+		local run = Ink.strip(root, 4, if i == 1 then Ink.DRY else Ink.TORN, Ink.BLACK, 0)
 		local off = if i == 1 then -0.05 else 0.12
 		Ink.lay(run, function(s)
 			return spine(s) + Vector3.new(off, 0, 0)
-		end, if i == 1 then 0.62 else 0.42)
+		end, if i == 1 then 0.62 else 0.42, nil, 0.3)
 		Ink.wipe(run, 0, 1, 1)
 		runs[i] = run
 	end
@@ -118,7 +118,9 @@ local function wear(held: Held, model: Model): SoulKit.Worn?
 			end
 			for i, run in runs do
 				Ink.wipe(run, 0, level * 1.1, 0.1)
-				run.beams[1]:SetTextureOffset(-t * (if i == 1 then 0.55 else 0.9) % 1)
+				for k, beam in run.beams do
+					beam:SetTextureOffset((1 - k / 4 - t * (if i == 1 then 0.55 else 0.9)) % 1)
+				end
 			end
 			-- the light creeps down the blade as the strokes add up
 			Ink.wipe(light, 0, level * (0.25 + 0.85 * power), 0.45 - 0.35 * power)
@@ -159,6 +161,7 @@ end
 
 local WIDTH = { 2.5, 2.3, 2.4, 2.8, 2.6, 3.3 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
+local LEAN = { 62, 8, -74, -12, 4, 20 } -- degrees the mark on the enemy, and the stroke before the eye, leans
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
 
@@ -176,21 +179,49 @@ local function shown(frame: CFrame, open: number): CFrame
 	return CFrame.fromAxisAngle(axis.Unit, if seen < 0 then -turn else turn) * frame
 end
 
+-- The body that was struck last: the strokes against a giant are drawn larger.
+local struck = { size = 1, at = 0 }
+
+-- First person: a stroke of its own right across the view, below the middle, so that both its ends are in the picture and
+-- the enemy stays in sight above it.
+local function slit(step: number, draw: number)
+	local lean = rad(LEAN[step] or 0)
+	local half = math.min(3.8, 2.1 / math.max(math.abs(math.sin(lean)), 0.1))
+	local plane = workspace.CurrentCamera.CFrame * CFrame.new(0, -0.45, 0) * CFrame.Angles(0, 0, lean)
+	Ink.stroke({
+		path = function(s)
+			local t = (s - 0.5) * 2
+			return plane * Vector3.new(t * half, 0.8 * (1 - t * t), -4.5 + 0.5 * t * t)
+		end,
+		count = 4,
+		width = if step == 6 then 1.25 else 0.85,
+		draw = draw,
+		wet = 0.1,
+		dry = 0.22,
+		inner = plane * Vector3.new(0, -3, -4.5),
+		drops = 3,
+	})
+end
+
 local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: number)
 	local eyes = ViewAngle.first()
 		and root:IsDescendantOf(workspace)
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
-	local width = (WIDTH[step] or 1.8) * (if eyes then 0.2 else 1)
-	local wet = (WET[step] or 0.26) * (if eyes then 0.3 else 1)
-	local dry = (if step == 6 then 0.55 else 0.4) * (if eyes then 0.5 else 1)
-	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 11) -- light on the fighter
+	local big = if os.clock() - struck.at < 1.5 then math.clamp(struck.size, 1, 1.6) else 1
+	local width, wet, dry = (WIDTH[step] or 1.8) * big, WET[step] or 0.26, if step == 6 then 0.55 else 0.4
+	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 7) -- light on the fighter
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
+	if eyes then
+		slit(step, draw)
+		return
+	end
 	if path.thrust or step == 5 then
 		-- one long bow of the brush round the enemy, from low on one side to high on the other; it stays where it was pulled
 		local from = root.CFrame -- all of it ahead of the body, so that it never covers the fighter
 		Ink.stroke({
 			path = function(s)
-				return from * Vector3.new(5.5 - 11 * s, -1.6 + 4.6 * s, -2.4 - 8.5 * math.sin(s * math.pi))
+				return from
+					* Vector3.new((5.5 - 11 * s) * big, -1.6 + 4.6 * s * big, -2.4 - 8.5 * math.sin(s * math.pi))
 			end,
 			count = 4,
 			width = width,
@@ -205,7 +236,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
 	local radius = if whole
 		then 5.6
-		else math.min(path.radius * 1.12, if step == 3 then 6 elseif step == 1 then 6.8 elseif flat then 9 else 8)
+		else math.min(path.radius * 1.12, if step == 3 then 6 elseif step == 1 then 6.8 elseif flat then 9 else 8) * big
 	local sweep = if whole
 		then rad(300)
 		else math.min(
@@ -222,11 +253,11 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 			* CFrame.Angles(0, 0, rad(16))
 			* CFrame.fromMatrix(Vector3.zero, ahead, up:Cross(ahead), up)
 	else
-		aim = shown(path.frame * lead, if step == 6 then 0.72 elseif step == 1 then 0.7 else 0.5)
-		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
+		aim = shown(path.frame * lead, if step == 6 then 0.72 elseif step == 1 then 0.85 else 0.5)
+		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * (if step == 1 then 0.5 else 0.85), 0, 0)
 		aim *= lead:Inverse()
 		-- no part of it lies far behind the fighter, where it would fill the view
-		local limit, near = if eyes then -4.5 elseif step == 3 or step == 6 then -1.5 else 1.5, -math.huge
+		local limit, near = if step == 3 or step == 6 then -1.5 else 1.5, -math.huge
 		for s = -0.5, 0.5, 0.25 do
 			near = math.max(near, (aim * (Vector3.new(math.cos(s * sweep), math.sin(s * sweep), 0) * radius)).Z)
 		end
@@ -243,7 +274,6 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		draw = draw,
 		wet = wet,
 		dry = dry,
-		texture = if step == 6 then Ink.WET else Ink.DRY,
 		frame = function()
 			return root.CFrame * aim
 		end,
@@ -273,8 +303,6 @@ end
 
 -- Hits ----------------------------------------------------------------------------------------------------------------------
 
-local LEAN = { 62, 8, -74, -12, 4, 20 } -- degrees the mark on the enemy leans, by blow
-
 local function mark(at: CFrame, lean: number, long: number, width: number, dry: number)
 	local turned = at * CFrame.Angles(0, 0, rad(lean))
 	Ink.stroke({
@@ -296,6 +324,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 		return
 	end
 	local size = Show.size(target)
+	struck.size, struck.at = size, os.clock()
 	local way = (at - root.Position) * Vector3.new(1, 0, 1)
 	way = if way.Magnitude > 0.1 then way.Unit else root.CFrame.LookVector
 	local middle = at + UP * (size - 1) * 1.2
@@ -312,7 +341,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 		if near then 0.16 elseif heavy then 0.45 else 0.3
 	)
 	Ink.star(middle, rad(lean), (if heavy then 6.5 elseif step == 4 then 5.5 else 4) * k, if heavy then 0.26 else 0.18)
-	Ink.struck(Show.body(target), if heavy then 0.8 else 0.6)
+	Ink.struck(Show.body(target), if heavy then 0.8 else 0.6, size)
 	if heavy and not stab then
 		mark(frame, lean + 68, 6.5 * k, 1.3 * k * thin, if near then 0.16 else 0.4)
 	end
@@ -330,7 +359,7 @@ end
 
 -- The block -----------------------------------------------------------------------------------------------------------------
 
-type Guard = { strokes: { Ink.Stroke } }
+type Guard = { strokes: { Ink.Stroke }, struck: number } -- when it was struck last
 local guards: { [Model]: Guard } = {}
 
 local function lower(char: Model)
@@ -344,12 +373,12 @@ local function lower(char: Model)
 end
 
 -- Two wet strokes that wind about each other across the chest and keep flowing as long as the block is held: running water
--- of ink before the body, under the eyes, and both ends show from behind.
+-- of ink across the body at the height of the chest, and both ends show from behind.
 local function guardPath(side: number): Ink.Path
 	return function(s)
 		local across = (s - 0.5) * 2
 		local wave = math.sin(s * 7 - os.clock() * 5 + (if side < 0 then math.pi else 0))
-		return Vector3.new(across * 4.4, -0.7 + 0.7 * across + wave * 0.75, -3.4 + 1.5 * across * across - wave * 0.3)
+		return Vector3.new(across * 4.2, 0.15 + 1.2 * across + wave * 0.55, -3.3 + 1.5 * across * across - wave * 0.3)
 	end
 end
 
@@ -359,11 +388,16 @@ local function raise(held: Held)
 		return
 	end
 	lower(char)
-	local function frame()
-		return root.CFrame
-	end
-	local thin = if ViewAngle.first() then 0.3 else 1
 	local strokes = {}
+	local guard: Guard = { strokes = strokes, struck = 0 }
+	local eyes = ViewAngle.first()
+	local function frame()
+		-- a blow drives it back toward the body, and it swings forward again
+		local since = os.clock() - guard.struck
+		local give = if since < 0.5 then 1.3 * math.exp(-since * 9) * math.cos(since * 14) else 0
+		return root.CFrame * CFrame.new(0, if eyes then -0.5 else 0, give)
+	end
+	local thin = if eyes then 0.45 else 1
 	for i, width in { 1.9, 1 } do
 		strokes[i] = Ink.stroke({
 			path = guardPath(3 - 2 * i),
@@ -376,7 +410,6 @@ local function raise(held: Held)
 			drops = 6,
 		})
 	end
-	local guard: Guard = { strokes = strokes }
 	guards[char] = guard
 	local born, seen = os.clock(), false
 	local link: RBXScriptConnection
@@ -400,7 +433,11 @@ local function block(held: Held, kind: string, mine: boolean)
 	local at = root.CFrame * CFrame.new(0, 0.3, -2.7)
 	local small = if mine and ViewAngle.first() then 0.55 else 1
 	if kind == "blockHit" then
-		-- the wet stroke splashes where it was struck
+		-- the wet stroke splashes where it was struck, and gives way
+		local guard = guards[held.char]
+		if guard then
+			guard.struck = os.clock()
+		end
 		Kit.play("ink_hit", at.Position, { pitch = 1.12, volume = 0.8 })
 		Ink.splash(at.Position, at.LookVector, 0.9 * small, 14)
 		Ink.star(at.Position, rad(-46), 4 * small, 0.18)
@@ -428,7 +465,7 @@ local function block(held: Held, kind: string, mine: boolean)
 			drops = 12,
 		})
 		Ink.splash(at.Position, at.LookVector, 1.1 * small, 22)
-		Ink.star(at.Position, rad(30), 7.5 * small, 0.3)
+		Ink.star(at.Position, rad(30), if small < 1 then 2.6 else 7.5, 0.3)
 	else
 		-- it tears in two
 		Kit.play("ink_heavy", at.Position)
@@ -444,7 +481,6 @@ local function block(held: Held, kind: string, mine: boolean)
 				draw = 0.06,
 				wet = 0,
 				dry = 0.55,
-				texture = Ink.DRY,
 				drops = 9,
 			})
 		end

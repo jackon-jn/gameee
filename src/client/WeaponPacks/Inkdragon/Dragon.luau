@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Client = script.Parent.Parent.Parent
 local Ink = require(script.Parent.Ink)
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Dragon = {}
 
@@ -193,6 +194,7 @@ function Dragon.swim(swim: Swim)
 	end
 
 	-- a vein of light along its back, and light on what it passes: it is seen at night
+	local near = ViewAngle.first() -- right before the eye fewer drops
 	local host = Kit.part("Vein")
 	host.CFrame = CFrame.identity
 	local vein = Ink.strip(host, 8, Ink.EDGE, Ink.GLOW, 1)
@@ -249,9 +251,12 @@ function Dragon.swim(swim: Swim)
 		end, 0.5 * scale, workspace.CurrentCamera.CFrame.Position, 0.4)
 		Ink.wipe(vein, 0, 1, 0.15 + 0.85 * gone)
 		if gone > 0 then
-			for _ = 1, 3 do
+			for _ = 1, if near then (if math.random() < 0.6 then 1 else 0) else 3 do
 				local frame = frames[math.random(BONES)]
-				Ink.fall(frame.Position + frame.RightVector * (math.random() - 0.5) * 2 * scale, 1.1 * scale)
+				Ink.fall(
+					frame.Position + frame.RightVector * (math.random() - 0.5) * 2 * scale,
+					(if near then 0.5 else 1.1) * scale
+				)
 			end
 		end
 		body.CFrame = CFrame.new(frames[BONES // 2].Position)

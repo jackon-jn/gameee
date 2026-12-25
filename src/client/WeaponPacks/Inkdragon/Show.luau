@@ -82,7 +82,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	end
 
 	-- every stroke of the combo comes back, and they run together beside the fighter
-	local aside = if first then -10 else -6.5 -- in first person it rises further from the eye
+	local aside = if first then -10 else -6.5 - 4 * (big - 1) -- in first person it rises further from the eye
 	local spring = here * Vector3.new(aside, 0.4, if first then -2 else 2)
 	for i = 1, 6 do
 		local a = rad(i * 60 + 15)
@@ -100,20 +100,20 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	end
 	Ink.blot(spring, 9, 1.8)
 
-	local r = 5.5 * big
+	local r = 5.5 * math.min(big, 1.5) -- round a giant it must not come back as far as the camera
 	local curve = Dragon.curve({
 		here * Vector3.new(aside, -3, 3),
 		here * Vector3.new(aside - 1, 5, 2),
 		here * Vector3.new(aside + 3, 9.5, -1),
-		here * Vector3.new(if first then -6 else 0, 7, -far * 0.55),
+		here * Vector3.new(if first then -6 else -3.5 * (big - 1), 7, -far * 0.55),
 		here * Vector3.new(0.5, 3 * big, -far),
 		here * Vector3.new(r * 0.6, 3, -far - r),
 		here * Vector3.new(r * 1.2, 5.5, -far),
-		here * Vector3.new(0, 8, -far + r * 0.7),
+		here * Vector3.new(0, 8, -far + math.min(r * 0.7, far * 0.4)),
 		here * Vector3.new(-r, 10.5, -far - r * 0.2),
 		here * Vector3.new(0, 16, -far - r * 0.4),
 	})
-	local scale = (0.9 + 0.2 * big) * (if first then 0.75 else 1)
+	local scale = (0.9 + 0.2 * big) * (if first then 0.6 else 1)
 	task.delay(RISE, function()
 		Kit.play("ink_dragon", spring)
 		Kit.play("ink_wave", at)
@@ -147,7 +147,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		local mid = at + UP * 2.5 * big
 		Ink.star(mid, rad(24), (if first then 5 else 9) * big, 0.3)
 		for _, target in caught do
-			Ink.struck(Show.body(target), 0.85)
+			Ink.struck(Show.body(target), 0.85, Show.size(target))
 		end
 		-- thin strokes curl away from it, like a brush shaken out; in first person only to the sides
 		local turn = math.random() * math.pi
@@ -166,7 +166,6 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 				draw = 0.14,
 				wet = 0.05,
 				dry = 0.4,
-				edge = 1,
 				drops = 4,
 			})
 		end
@@ -177,80 +176,85 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	end)
 end
 
--- The first draw: ink climbs round the fighter, one stroke is pulled along the empty hand, and what stays is the sword.
+-- The first draw: ink climbs round the fighter, a small dragon runs along it into the empty hand, one stroke is pulled
+-- where the blade will be, and what stays is the sword. Before the own eyes only the dragon and that one stroke.
 function Show.reveal(root: BasePart, hand: BasePart)
 	local function body(): CFrame
 		return root.CFrame * CFrame.new(0, -3, 0)
 	end
-	local function grip(): CFrame
-		return hand.CFrame
-	end
-	local outside = not ViewAngle.first()
+	local first = ViewAngle.first()
 	Ink.blot(root.Position, 10, 2.4)
-	-- three long strokes wind up from the ground to over the head
-	for i = 1, 3 do
-		local first = rad(i * 120)
-		task.delay((i - 1) * 0.1, Ink.stroke, {
-			path = function(s: number)
-				local a = first + s * rad(500)
-				local r = 4.6 - 1.6 * s
-				return Vector3.new(math.cos(a) * r, 0.4 + s * (6.4 + i * 0.7), math.sin(a) * r)
-			end,
-			count = 14,
-			width = 1.2,
-			draw = 0.75,
-			wet = 0.25,
-			dry = 0.6,
-			frame = body,
-			rim = outside,
-			inner = Vector3.new(0, 4, 0),
-			drops = 9,
-		})
+	if not first then
+		-- two strokes wind up at a distance and stay open at the back, so that the fighter is seen the whole time
+		for i = 0, 1 do
+			task.delay(i * 0.14, Ink.stroke, {
+				path = function(s: number)
+					local a = rad(50 + i * 180) + s * rad(260)
+					local r = 5.4 - 0.8 * s
+					return Vector3.new(math.cos(a) * r, 0.3 + s * (5.4 + i * 1.6), math.sin(a) * r)
+				end,
+				count = 6,
+				width = 1.05,
+				draw = 0.6,
+				wet = 0.2,
+				dry = 0.55,
+				frame = body,
+				inner = Vector3.new(0, 4, 0),
+				drops = 9,
+			})
+		end
 	end
-	task.delay(0.9, function()
+	task.delay(if first then 0.78 else 0.9, function()
 		Ink.stroke({
 			path = function(s)
-				return Vector3.new(-0.55 * s * s, -1.6 + s * 8.2, 0)
+				return Vector3.new(-0.55 * s * s, -1.4 + s * 7.4, 0)
 			end,
-			count = 2,
-			width = 1.7,
-			draw = 0.2,
-			wet = 0.3, -- the sword takes shape inside it
-			dry = 0.42,
-			frame = grip,
-			rim = outside,
-			hold = false,
-			drops = 10,
+			count = 4,
+			width = if first then 0.6 else 1.6,
+			draw = if first then 0.12 else 0.2,
+			wet = if first then 0.05 else 0.25, -- the sword takes shape inside it
+			dry = if first then 0.25 else 0.4,
+			frame = function()
+				return hand.CFrame
+			end,
+			drops = if first then 3 else 10,
 		})
-		Ink.splash(hand.CFrame * Vector3.new(0, 3, 0), hand.CFrame.UpVector, 0.8, 10)
+		Ink.splash(hand.CFrame * Vector3.new(0, 3, 0), hand.CFrame.UpVector, if first then 0.4 else 0.8, 10)
 	end)
-	-- the dragon climbs round the fighter and dives into the hand, where it becomes the blade (seen from 0.9 s on)
-	task.delay(0.12, function()
-		local points = {}
+	-- the dragon dives into the hand, where it becomes the blade (the hand's sword is seen from 0.9 s on)
+	local points = {}
+	if first then
+		points = {
+			Vector3.new(-9, 1, -11),
+			Vector3.new(-4.5, 5.6, -10),
+			Vector3.new(1, 5.2, -8),
+			Vector3.new(3.4, 3.8, -5.5),
+			Vector3.new(1.8, 3, -2.6),
+		}
+	else
 		for i = 0, 8 do
 			local s = i / 8
 			local a = rad(-90 + 450 * s)
-			table.insert(
-				points,
-				Vector3.new(
-					math.cos(a) * (4.2 - 0.8 * s),
-					0.6 + 7.4 * math.sin(s * rad(140)),
-					math.sin(a) * 4.2 * (1 - s ^ 6)
-				)
+			points[i + 1] = Vector3.new(
+				math.cos(a) * (4.2 - 0.8 * s),
+				0.6 + 7.4 * math.sin(s * rad(140)),
+				math.sin(a) * 4.2 * (1 - s ^ 6)
 			)
 		end
+	end
+	task.delay(if first then 0.05 else 0.12, function()
 		Dragon.swim({
 			curve = Dragon.curve(points),
 			frame = body,
-			scale = 0.36,
-			seconds = 1.15,
+			scale = if first then 0.24 else 0.36,
+			seconds = if first then 0.85 else 1.15,
 			sink = true,
 			gape = function(k)
 				return rad(30) * (1 - k)
 			end,
 			done = function()
-				Ink.splash(hand.CFrame * Vector3.new(0, 1.2, 0), hand.CFrame.UpVector, 0.7, 10)
-				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.GLOW, 8)
+				Ink.splash(hand.CFrame * Vector3.new(0, 1.2, 0), hand.CFrame.UpVector, if first then 0.4 else 0.7, 10)
+				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.GLOW, 7)
 			end,
 		})
 	end)

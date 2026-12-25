@@ -21,6 +21,8 @@ end
 -- Painted by art/inkdragon/brush.py. Along a stroke the picture ends (right side) where the brush lands.
 local WET, DRY, TORN = asset(85701590331174), asset(110142582383979), asset(86191200423096)
 local EDGE = asset(129824296126893)
+-- A stroke in its colours, wet, dry and torn: the ink, the line of light on one side of it and a hair of teal round it.
+local LIT = { asset(140146322564158), asset(109791602454387), asset(100447107544468) }
 local BLOTS = { asset(98643202669590), asset(113631335048390) }
 local DROPS = asset(119317062468826)
 Ink.WET, Ink.DRY, Ink.TORN, Ink.EDGE = WET, DRY, TORN, EDGE
@@ -29,7 +31,7 @@ export type Path = (s: number) -> Vector3
 
 -- A strip: beams end to end along a path, one picture over all of them ------------------------------------------------------
 
-export type Strip = { nodes: { Attachment }, beams: { Beam }, last: { number }, over: number }
+export type Strip = { nodes: { Attachment }, beams: { Beam }, last: { number }, over: number, flip: number }
 
 function Ink.strip(parent: BasePart, count: number, texture: string, color: Color3, light: number): Strip
 	local nodes, beams = {}, {}
@@ -57,7 +59,13 @@ function Ink.strip(parent: BasePart, count: number, texture: string, color: Colo
 		beam.Parent = parent
 		beams[i] = beam
 	end
-	return { nodes = nodes, beams = beams, last = { -1, -1, -1 }, over = if light > 0 then 0 else 0.048 / count }
+	return {
+		nodes = nodes,
+		beams = beams,
+		last = { -1, -1, -1 },
+		over = if light > 0 then 0 else 0.048 / count,
+		flip = 0,
+	}
 end
 
 -- Lays a strip along `path` (in the space of its parent). With `eye` (the camera in that space) the whole strip is one
@@ -123,6 +131,64 @@ function Ink.paint(strip: Strip, texture: string)
 	end
 end
 
+-- Lays `strip` as one closed ribbon over the part `tail`..`head` (0..1) of `path`, turned to `eye` and running out to a
+-- point at both ends. The picture stays where it was painted, and its line of light lies on the side of `toward`.
+function Ink.ribbon(
+	strip: Strip,
+	path: Path,
+	tail: number,
+	head: number,
+	width: number,
+	eye: Vector3,
+	toward: Vector3,
+	alpha: number
+)
+	local count, span = #strip.beams, head - tail
+	local clear = if span < 0.02 then 1 else alpha
+	if strip.last[1] ~= clear then
+		strip.last[1] = clear
+		for _, beam in strip.beams do
+			beam.Transparency = NumberSequence.new(clear)
+		end
+	end
+	if clear >= 1 then
+		return
+	end
+	local middle = (tail + head) / 2
+	local over = (path(middle + 0.01) - path(middle - 0.01)):Cross(eye - path(middle))
+	-- it turns over only when the light is clearly on the wrong side, or it would flicker
+	local way = if over.Magnitude > 1e-4 and toward.Magnitude > 1e-3 then over.Unit:Dot(toward.Unit) else 0
+	if strip.flip == 0 or math.abs(way) > 0.2 then
+		strip.flip = if way < 0 then 1 else -1
+	end
+	local full = width * math.min(span * 2, 1) -- a piece that has just begun is not a fat blob
+	local side = Vector3.yAxis
+	for i = 0, count do
+		local s = tail + span * i / count
+		local at = path(s)
+		local tangent = (path(s + 0.01) - path(s - 0.01)) / 0.02
+		local along = if tangent.Magnitude > 1e-4 then tangent.Unit else Vector3.xAxis
+		local across = along:Cross(eye - at)
+		side = if across.Magnitude > 1e-3 then across.Unit else side
+		local frame = CFrame.fromMatrix(at, -along, side * strip.flip)
+		local size = tangent.Magnitude * span / count / 3
+		-- widest at three fifths of the way, as where a brush is pressed down
+		local wide = full * math.max(math.sin(math.pi * (i / count) ^ 1.357), 0) ^ 0.9
+		if i > 0 then
+			local beam = strip.beams[i]
+			strip.nodes[i * 2].CFrame = frame
+			beam.CurveSize0, beam.Width0 = size, wide
+			beam.TextureLength = span / count
+			beam:SetTextureOffset(1 - s)
+		end
+		if i < count then
+			local beam = strip.beams[i + 1]
+			strip.nodes[i * 2 + 1].CFrame = frame
+			beam.CurveSize1, beam.Width1 = size, wide
+		end
+	end
+end
+
 -- Drops and blots --------------------------------------------------------------------------------------------------------------
 
 local GRID = Enum.ParticleFlipbookLayout.Grid4x4
@@ -171,8 +237,11 @@ function Ink.splash(at: Vector3, way: Vector3, scale: number, amount: number)
 	throw(SPARK, frame, Ink.JADE, math.sqrt(scale), math.ceil(amount / 3))
 end
 
--- One drop lets go at `at`.
+-- One drop lets go at `at`. Right before the eye it would be a black flake as large as the enemy.
 function Ink.fall(at: Vector3, scale: number)
+	if (at - workspace.CurrentCamera.CFrame.Position).Magnitude < 5 then
+		return
+	end
 	throw(FALL, CFrame.new(at), Ink.BLACK, scale, 1)
 end
 
@@ -195,17 +264,14 @@ end
 
 export type Spec = {
 	path: Path, -- in the space of `frame`, or the world
-	count: number, -- beams: one for each quarter turn of the curve
+	count: number, -- pieces: one for each quarter turn of the curve
 	width: number,
 	draw: number, -- seconds the brush takes
 	wet: number?, -- seconds it stays before it dries
 	dry: number?, -- seconds it takes to dry and tear
 	frame: (() -> CFrame)?, -- what it follows while it is drawn; it stays in the air afterwards
 	hold: boolean?, -- follows `frame` to the end, and stays wet until `dry` is called
-	edge: number?, -- how strong the line of light is, 0 = none
-	rim: boolean?, -- false = no light behind the ink: right before the eye it shows as blocks
 	inner: Vector3?, -- the side of the light: toward this point (space of `path`), else down
-	texture: string?,
 	drops: number?, -- how many fall while it dries
 	grow: number?, -- studs it swells while it is drawn
 	drift: Vector3?, -- studs a second, after it is drawn
@@ -228,26 +294,9 @@ function Ink.stroke(spec: Spec): Stroke
 	local part = Kit.part("Stroke")
 	local origin = CFrame.new(if spec.frame then Vector3.zero else spec.path(0.5))
 	local path = spec.path
-	local light = spec.edge or 1
-	local body = Ink.strip(part, spec.count, spec.texture or DRY, Ink.BLACK, 0)
-	local edge = if light > 0 then Ink.strip(part, spec.count, EDGE, Ink.JADE, 1) else nil
-	-- a rim of light behind the black: it draws the stroke's outline at night
-	local rim = if light > 0 and spec.rim ~= false then Ink.strip(part, spec.count, WET, Ink.GLOW, 1) else nil
-	if rim then
-		for _, beam in rim.beams do
-			beam.ZOffset = -0.6 -- less, and a black piece, which is longer, can sort behind its own rim
-		end
-	end
-	if edge then
-		for _, beam in edge.beams do
-			-- it lies on the ink, which makes it bright on any ground; right before the eye the next piece of ink is much nearer
-			beam.ZOffset = if spec.rim == false then 1.6 else 0.5
-		end
-	end
-	if edge and spec.count < 6 then
-		-- the long wide pieces of a cut: the layers lie at different depths, so at a joint the nearer piece's light shows
-		-- beside its ink, and its ink hides the farther light. Measured: this much overlap closes both.
-		body.over, edge.over = 0.1 / spec.count, 0.15 / spec.count
+	local strip = Ink.strip(part, math.max(spec.count * 2, 8), LIT[1], Color3.new(1, 1, 1), 0)
+	for _, beam in strip.beams do
+		beam.FaceCamera, beam.LightInfluence, beam.Segments = false, 0, 4
 	end
 	local function follow()
 		part.CFrame = if spec.frame then spec.frame() else origin
@@ -258,9 +307,7 @@ function Ink.stroke(spec: Spec): Stroke
 			return path(s) - origin.Position
 		end
 	local inner = if spec.inner then (if spec.frame then spec.inner else spec.inner - origin.Position) else nil
-	-- turns the stroke to the camera; the light lies along one side of it
-	local point = math.max(0.3, 1 / spec.count) -- both ends run out to a point over this share of it
-	local function face(head: number)
+	local function face(tail: number, head: number, alpha: number)
 		local eye = part.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
 		local width = spec.width + (spec.grow or 0) * head
 		-- a curve seen from its side gets a thinner line, or the ink would fill it to a black egg
@@ -269,23 +316,10 @@ function Ink.stroke(spec: Spec): Stroke
 		if normal.Magnitude > 1 then
 			width *= 0.35 + 0.65 * math.abs(normal.Unit:Dot((eye - middle).Unit))
 		end
-		Ink.lay(body, space, width, eye, point)
-		if rim then
-			Ink.lay(rim, space, width * 1.12 + 0.12, eye, point)
-		end
-		if not edge then
-			return
-		end
-		Ink.lay(edge, function(s)
-			local at = space(s)
-			local across = (space(s + 0.01) - space(s - 0.01)):Cross(eye - at)
-			if across.Magnitude < 1e-4 then
-				return at
-			end
-			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
-			local taper = math.clamp(math.min(s, 1 - s) / point, 0, 1)
-			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * width * 0.24 * taper
-		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye, point)
+		local toward = if inner
+			then inner - space((tail + head) / 2)
+			else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
+		Ink.ribbon(strip, space, tail, head, width, eye, toward, alpha)
 	end
 
 	-- how near the camera is to the stroke
@@ -303,7 +337,7 @@ function Ink.stroke(spec: Spec): Stroke
 	local first: number? = nil -- `reach` when it was drawn
 	local link: RBXScriptConnection
 	follow()
-	face(0)
+	face(0, 0, 1)
 	link = RunService.PreRender:Connect(function(dt: number)
 		age += dt
 		local head = ease(math.min(age / spec.draw, 1))
@@ -331,7 +365,7 @@ function Ink.stroke(spec: Spec): Stroke
 			local want = if k > 0.45 then 3 else 2
 			if want > look then
 				look = want
-				Ink.paint(body, if want == 3 then TORN else DRY)
+				Ink.paint(strip, LIT[want])
 			end
 			owed += dt / dry * (spec.drops or 6)
 			while owed >= 1 do
@@ -340,7 +374,6 @@ function Ink.stroke(spec: Spec): Stroke
 				Ink.fall(at, math.clamp(spec.width / 3, 0.25, 1.2))
 			end
 		end
-		face(head)
 		-- a runner's camera flies through what was left in the air: it clears out of the way, or it would black out the view
 		local seen = 1
 		if age > spec.draw and not spec.hold then
@@ -348,16 +381,7 @@ function Ink.stroke(spec: Spec): Stroke
 			first = first or now
 			seen = math.clamp((now / (first :: number) - 0.3) / 0.4, 0, 1)
 		end
-		local tail = math.max(k - 0.35, 0) / 0.65
-		Ink.wipe(body, tail * 1.1, head, 1 - (1 - math.max(k - 0.7, 0)) * seen)
-		if edge then
-			-- the light goes first: bright while it is drawn, out when it dries
-			local glow = seen * light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
-			Ink.wipe(edge, tail * 1.1, head, 1 - glow)
-			if rim then
-				Ink.wipe(rim, tail * 1.1, head, 1 - 0.45 * glow)
-			end
-		end
+		face(math.max(k - 0.35, 0) / 0.65 * 1.1, head, 1 - (1 - math.max(k - 0.7, 0)) * seen)
 	end)
 	return {
 		dry = function()
@@ -408,28 +432,32 @@ end
 function Ink.star(at: Vector3, lean: number, size: number, life: number)
 	Ink.gleam(at, lean, size * 1.5, size * 0.2, life)
 	Ink.gleam(at, lean + math.pi / 2, size * 0.8, size * 0.16, life * 0.8)
-	Kit.flash(at, Ink.GLOW, 8 + size)
+	Kit.flash(at, Ink.GLOW, 5 + size * 0.5)
 end
 
--- The struck body lights up for an instant.
-function Ink.struck(body: Model, strength: number)
+-- The struck body lights up for an instant. A giant (`size` in people) mostly in its outline: filled, it is a green slab.
+function Ink.struck(body: Model, strength: number, size: number?)
+	local big = math.max(size or 1, 1)
 	local light = Instance.new("Highlight")
 	light.Adornee = body
 	light.FillColor = Ink.JADE:Lerp(Color3.new(1, 1, 1), 0.45)
-	light.FillTransparency = 1 - strength
-	light.OutlineTransparency = 1
+	light.FillTransparency = 1 - strength / big ^ 2.5
+	light.OutlineColor = Ink.JADE
+	light.OutlineTransparency = if big > 1.3 then 0.3 else 1
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Parent = body
-	TweenService
-		:Create(light, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { FillTransparency = 1 })
-		:Play()
+	TweenService:Create(
+		light,
+		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ FillTransparency = 1, OutlineTransparency = 1 }
+	):Play()
 	task.delay(0.22, light.Destroy, light)
 end
 
 -- The first use of a picture is a blank slab until it has been drawn once: each is drawn, as good as invisible, before
 -- the eye.
 function Ink.warm()
-	local all: { string } = { WET, DRY, TORN, EDGE, DROPS, BLOTS[1], BLOTS[2] }
+	local all: { string } = { WET, DRY, TORN, EDGE, DROPS, BLOTS[1], BLOTS[2], LIT[1], LIT[2], LIT[3] }
 	local part = Kit.part("WarmInk")
 	for i, texture in all do
 		local strip = Ink.strip(part, 1, texture, Ink.BLACK, 0)
