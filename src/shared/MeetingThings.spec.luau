@@ -1,4 +1,5 @@
 --!strict
+-- Checks the things at each village's meeting spot: three per village, short and visible, a new one each day.
 local MeetingThings = require(script.Parent.MeetingThings)
 local Villages = require(script.Parent.Villages)
 
