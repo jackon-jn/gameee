@@ -94,7 +94,7 @@ local function build()
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
 	name.Size = UDim2.fromScale(0.9, 0.5)
-	name.TextScaled = true -- a fixed 58 px name was clipped in the 96 px band on phones
+	name.TextScaled = true -- a fixed large name was clipped in the 96 px band on phones
 	local nameLimit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
 	nameLimit.MinTextSize = 16
 	local line = Theme.label(box, "", { size = 20, color = IVORY, alignX = Enum.TextXAlignment.Center })
