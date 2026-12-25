@@ -177,7 +177,6 @@ function Ui.mark(button: TextButton, on: boolean)
 	button.BackgroundColor3 = if on then Theme.GOLD else Theme.INK
 	button.BackgroundTransparency = if on then 0 else 0.1
 	button.TextColor3 = if on then Ui.INK else Theme.PARCHMENT
-	button.TextStrokeTransparency = if on then 1 else 0.7 -- a dark edge smears dark text
 end
 
 -- px around and between a list's rows, so borders, a glow and the last row's button stay whole.

@@ -30,7 +30,6 @@ local TURN = 8
 local STRIDE = 4.5 -- studs in one cycle of CivilianWalk
 local THINK = 0.5 -- seconds between two looks at who speaks or salutes
 local SALUTE = { range = 20, every = 30 } -- studs to a hero, seconds between two salutes by one guard
-local PAY_WITHIN = 6 -- seconds for the second press that pays a debt
 -- In the arms of whoever carries them: in front of the chest, lying across (R6Pose "Carried" lies along Z).
 local IN_ARMS = CFrame.new(0, 0.4, -1.5) * CFrame.Angles(0, math.pi / 2, 0)
 
@@ -65,7 +64,6 @@ local player = Players.LocalPlayer
 local active: { [Model]: Vis } = {}
 local folder: Folder
 local stepping: RBXScriptConnection? = nil
-local payUntil = 0
 
 local function angleLerp(a: number, b: number, t: number): number
 	return a + ((b - a + math.pi) % (2 * math.pi) - math.pi) * t
@@ -415,21 +413,6 @@ local function onPrompt(prompt: ProximityPrompt)
 		return
 	end
 	local figure = v.figure
-	if v.role == "Guard" and debt() > 0 and (tonumber(player:GetAttribute("Bounty")) or 0) <= 0 then
-		-- shortcut: two presses pay a debt; the dialogue box takes this over with the one T prompt
-		if (tonumber(player:GetAttribute("Gold")) or 0) < 1 then
-			if figure then
-				Bubbles.say(figure.root, "Owes", true) -- the server takes nothing from an empty purse, so say so
-			end
-		elseif os.clock() < payUntil then
-			payUntil = 0
-			Net.fireServer("Civilians.PayFine")
-		elseif figure then
-			payUntil = os.clock() + PAY_WITHIN
-			Bubbles.say(figure.root, "GuardDebt", true, debt())
-		end
-		return
-	end
 	if v.role == "Townsperson" or v.role == "Villager" then
 		local wary = (tonumber(v.model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
 		if wary or debt() > 0 then

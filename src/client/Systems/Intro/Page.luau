@@ -235,7 +235,7 @@ function Page.primary(parent: Instance, text: string, size: number): TextButton
 	return button
 end
 
--- A cream tile with a gold edge and a diamond on each corner. `Page.setPrimary` marks it as picked.
+-- A cream tile with a quiet edge. `Page.setPrimary` gives the picked one the gold edge.
 function Page.tile(parent: Instance, name: string): TextButton
 	local tile = Instance.new("TextButton")
 	tile.Name = name
@@ -245,13 +245,8 @@ function Page.tile(parent: Instance, name: string): TextButton
 	tile.FontFace = Theme.TITLE_FONT
 	tile.Text = ""
 	tile.TextColor3 = Theme.INK_TEXT
-	Theme.stroke(tile, TomeArt.LINE, 2, 0)
+	Theme.stroke(tile, Theme.INK, 1, 0.65)
 	tile.Parent = parent
-	for _, x in { 0, 1 } do
-		for _, y in { 0, 1 } do
-			Page.diamond(tile, x, y, 6).ZIndex = 3
-		end
-	end
 	local dot = Instance.new("Frame")
 	dot.Name = "Dot"
 	dot.AnchorPoint = Vector2.new(1, 0)
@@ -283,17 +278,12 @@ function Page.setLive(button: TextButton, on: boolean)
 	button.TextTransparency = if on then 0 else 0.45
 end
 
--- The button to press next (or the picked tile) is teal; a picked picture also gets a dot.
+-- The button to press next (or the picked tile) has the gold edge; a picked picture also gets a dot.
 function Page.setPrimary(button: TextButton, on: boolean)
-	local color = if on then TomeArt.TEAL else TomeArt.LINE
-	Theme.stroke(button, color, 2, 0)
-	button.TextColor3 = if on then TomeArt.TEAL else Theme.INK_TEXT
-	for _, item in button:GetChildren() do
-		if item.Name == "Diamond" then
-			(item :: Frame).BackgroundColor3 = color
-		elseif item.Name == "Dot" then
-			(item :: Frame).Visible = on and button.Text == ""
-		end
+	Theme.stroke(button, if on then TomeArt.LINE else Theme.INK, if on then 3 else 1, if on then 0 else 0.65)
+	local dot = button:FindFirstChild("Dot")
+	if dot and dot:IsA("Frame") then
+		dot.Visible = on and button.Text == ""
 	end
 end
 
