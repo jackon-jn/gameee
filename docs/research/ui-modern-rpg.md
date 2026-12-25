@@ -1,7 +1,7 @@
 # UI numbers from modern fantasy RPGs
 
 Tags: MEASURED = pixels read off a downloaded screenshot (by eye, about ±3 px). READ = stated by the source. "Not found" = no usable source.
-W/H = share of screen width/height. Text sizes are **cap height**, not font size. Fandom images and wiki.gg refused automated access, so no Deepwoken or Roblox RPG screenshot was measured.
+W/H = share of screen width/height. Text sizes are **cap height**, not font size. Fandom images and wiki.gg refused automated access; Deepwoken and a second Roblox RPG were measured later from public video frames (section 7).
 
 ## Screenshots
 
@@ -26,7 +26,7 @@ W/H = share of screen width/height. Text sizes are **cap height**, not font size
 | Genshin phone | menu avatar, left / top [GI-loot] | 33 / 20 | 1.7% W / 1.9% H | MEASURED |
 | Genshin phone | top-right icons, right / top [GI-loot] | 60 / 30 | 3.1% W / 2.8% H | MEASURED |
 | Genshin phone | outer action buttons, right / bottom [GI-loot] | 82 / 82 | 4.3% W / 7.6% H | MEASURED |
-| Deepwoken, Arcane Odyssey | any margin | | | Not found |
+| Deepwoken, Arcane Odyssey | side margin | 0.4% W (Deepwoken) | | MEASURED, section 7 |
 
 Roblox `ScreenGui` defaults to `CoreUISafeInsets` (READ, no size given): https://create.roblox.com/docs/reference/engine/enums/ScreenInsets
 
@@ -62,7 +62,7 @@ Roblox `ScreenGui` defaults to `CoreUISafeInsets` (READ, no size given): https:/
 
 ## 4. Hotbar and thumb reach
 
-- A six-slot hotbar in any reference: not found.
+- A six-slot hotbar in any reference: not found. Section 7 measured five and ten slots.
 - Elden Ring: four-slot diamond, bottom left; each slot 168x204 px = 4.4% W x 9.4% H (MEASURED [ER-boss]).
 - Arcane Odyssey: 10-slot hotbar above a bottom-centre HUD (READ): https://roblox-arcane-odyssey.fandom.com/wiki/User_Interface
 - Deepwoken: 12 hotbar key bindings, keys 1 to =, and a settings icon top left (READ): https://deepwoken.fandom.com/wiki/Settings
@@ -93,6 +93,26 @@ Roblox `ScreenGui` defaults to `CoreUISafeInsets` (READ, no size given): https:/
 - Area banner [ER-area] (MEASURED): backing 220 px = 10.2% H, text 41% W, centred at 50% H, one thin gold line under it.
 - Speech position (MEASURED): Elden Ring subtitle centre 89% H [ER-talk]; Genshin name plus two lines 142 px = 13% H, ending about 18% H above the bottom [GI-loot].
 
+## 7. Roblox action RPG HUDs (video frames)
+
+All MEASURED on 1280x720 public video frames (about ±2 px). This adds what the intro and sections 1 and 4 could not get. Recording resolution and UI settings are unknown, so pixel-sized UI may differ elsewhere. Second game: Blox Fruits, because the public games API showed 1,033,147 playing against Deepwoken's 2,437 (READ 2026-12-26: https://games.roblox.com/v1/games?universeIds=994732206,1359573625).
+
+- [DW] Deepwoken, PC, game build may differ from today's: https://i.ytimg.com/vi/PgCIyTHak3s/maxres2.jpg
+- [DW10] Deepwoken, PC, fuller hotbar, letterboxed: https://i.ytimg.com/vi/ZhCjWnKZEds/maxres1.jpg
+- [BF] Blox Fruits, PC: https://i.ytimg.com/vi/BNLd9J_HAh8/maxres2.jpg
+- [BF-ph] Blox Fruits, phone, 1278x578 game area inside black bars: https://i.ytimg.com/vi/OffwqtR5Pc0/maxres2.jpg
+
+| Element | Deepwoken PC [DW] | Blox Fruits PC [BF] | Blox Fruits phone [BF-ph] |
+|---|---|---|---|
+| Hotbar slot, square | 6.0% H, gap 0.4% W | 5.5% H, gap 0.3% W | 16% H, gap 0.6% W |
+| Slots shown | 5; 10 keyed 1 to 0 in [DW10] | 2 (equipped items only) | 2 |
+| Hotbar, bottom margin | 1.5% H | 1.0% H | 2.7% H |
+| Health bar, W x H | 25.6% x 3.1%, centre above hotbar | 19.3% x 5.1%, bottom left | 17.9% x 5.5%, centre above hotbar |
+| Second bar, W x H | mana 24.6% x 1.5% | energy 19.3% x 5.1% | energy 17.9% x 5.5% |
+| Side margin | three vertical bars: 0.4% W, each 24.8% H | left stack: 0.4% W | not measured |
+| Menu button, W x H | not measured | 9.2% x 5.1% | about 8.5% x 5.5% |
+| Text cap height | slot name about 0.8% H | health 2.5%, level 2.9% H | health 2.1% H |
+
 ## Rules for our game
 
 Numbers are our choices, informed by the sections above. The first column of sizes is what `src/client/Theme.luau` holds.
@@ -118,12 +138,21 @@ Numbers are our choices, informed by the sections above. The first column of siz
 |---|---|---|
 | Fonts | 5 families named, 5 places | 5 families named, 5 places |
 | Text sizes | 22 values (computed counts as one), 225 places | 16 values (computed counts as one), 230 places |
-| Icons | 92 names on 61 pictures | 91 names on 60 pictures |
-| Pictures with two or more names | 14 pictures, 45 places | 14 pictures, 45 places |
+| Icons | 92 names on 61 pictures | 91 names on 76 pictures |
+| Pictures with two or more names | 14 pictures, 45 places | 10 pictures, 25 places |
 | Other images set by id outside Icons | 32 ids, 33 places | 32 ids, 33 places |
 | Gold lines | 7 ways, 139 places | 4 ways, 58 places |
 | Black text outlines | 2 ways, 170 places | 1 ways, 20 places |
-| Buttons with a fixed side under 44 px | 2 sizes, 2 places | 2 sizes, 2 places |
+| Buttons with a fixed side under 44 px | 2 sizes, 2 places | 0 sizes, 0 places |
+
+Pictures still shared, all but the last on purpose:
+
+- Unidentified herbs (`Raw…`) look exactly like their poison twin: telling them apart is the herb rule.
+- `Blade` and `Sword` are one thing (the fallback and the tool's name).
+- On the maps, one picture means one kind of place (mine, dungeon, sealed rift), and `BOOK` is the story chapter's own picture.
+- Open: the four villages and the "Your Island" chapter both use the house. There is no uploaded picture to give either.
+
+An axe (drawn as a blade, tinted brown) and a pickaxe (drawn as gold nuggets, tinted steel) have no picture of their own.
 
 ### Still breaking the rules, by file (Phase 2)
 
@@ -131,7 +160,7 @@ Sizes are the ones set directly, past Theme's helpers. `Chronicler`'s prose line
 
 | File | Gold lines | Black outlines | Under 44 px | Sizes outside the five |
 |---|---|---|---|---|
-| `Systems/WorldMap/init.luau` | 4 |  | 2 | 3 |
+| `Systems/WorldMap/init.luau` | 4 |  |  | 3 |
 | `Systems/Fishing/Reel.luau` | 2 | 3 |  | 1 |
 | `Systems/Minimap/init.luau` | 5 | 1 |  |  |
 | `Systems/ZoneDiscovery/init.luau` | 1 | 1 |  | 4 |
@@ -174,105 +203,3 @@ Sizes are the ones set directly, past Theme's helpers. `Chronicler`'s prose line
 | `Systems/Underwater/init.luau` | 1 |  |  |  |
 | `Systems/VistaReveal/init.luau` | 1 |  |  |  |
 | `Systems/WorldEvent/init.luau` | 1 |  |  |  |
-
-### Full count before any change
-
-#### Fonts: 5 families named, 5 places
-- **Antique** (1): Systems/ZoneDiscovery/init.luau:96
-- **Arcade** (1): Systems/Death/init.luau:17
-- **Garamond** (1): Theme.luau:57
-- **GothamBlack** (1): Fireball.client.luau:41
-- **Merriweather** (1): Theme.luau:58
-
-#### Text sizes: 22 values (computed counts as one), 225 places
-- **8** (3): Systems/Minimap/init.luau:236, Theme.luau:343, Theme.luau:366
-- **10** (3): Systems/Minimap/init.luau:581, Systems/ZoneDiscovery/init.luau:93, Systems/ZoneDiscovery/init.luau:111
-- **11** (6): Systems/Bag/InventoryUIBuilder.luau:103, Systems/Bag/InventoryUIBuilder.luau:330, Systems/CombatHud/Menu.luau:79, Systems/CombatHud/init.luau:132, Systems/CombatHud/init.luau:140, Systems/CombatHud/init.luau:177
-- **12** (8): Systems/Bag/InventoryUIBuilder.luau:546, Systems/Bag/InventoryUIBuilder.luau:96, Systems/Bag/InventoryUIBuilder.luau:184, Systems/Chronicler/init.luau:95, Systems/CombatHud/Vitals.luau:174, Systems/Fishing/Panels.luau:102, Systems/Fishing/Reel.luau:204, Systems/Hotbar/init.luau:105
-- **13** (21): Systems/Abilities/Map.luau:262, Systems/Bag/InventoryUIBuilder.luau:379, Systems/BossPresentation/init.luau:250, Systems/Chronicler/init.luau:62, Systems/Civilians/Seal.luau:75, Systems/Dialogue/init.luau:210, Systems/Forge/AltarPanel.luau:130, Systems/Forge/AltarPanel.luau:134, Systems/Hotbar/init.luau:109, Systems/Limbs/Figure.luau:147, Systems/Minimap/init.luau:293, Systems/Objective/init.luau:234, Systems/PlayerIsland/Build.luau:287, Systems/StoryQuest/init.luau:84, Systems/TrainingYard/init.luau:141, Systems/WorldMap/init.luau:1100, Systems/WorldMap/init.luau:1106, Systems/WorldMap/init.luau:1386, Systems/WorldMap/init.luau:1390, Systems/WorldMap/init.luau:1551, Systems/WorldMap/init.luau:1554
-- **14** (35): Fireball.client.luau:42, Systems/Abilities/Map.luau:296, Systems/Bag/InventoryUIBuilder.luau:291, Systems/Bag/InventoryUIBuilder.luau:298, Systems/Banners/init.luau:159, Systems/Civilians/Bubbles.luau:46, Systems/Civilians/Seal.luau:126, Systems/CombatHud/Vitals.luau:172, Systems/DevTools/init.luau:27, Systems/DevTools/init.luau:90, Systems/Fishing/Panels.luau:71, Systems/Fishing/Panels.luau:130, Systems/Forge/AltarPanel.luau:102, Systems/Forge/StrikePanel.luau:245, Systems/Forge/StrikePanel.luau:308, Systems/Forge/init.luau:420, Systems/Mining/Bar.luau:27, Systems/Mount/Hud.luau:82, Systems/Mount/init.luau:365, Systems/PlayerIsland/Build.luau:261, Systems/PlayerIsland/Build.luau:305, Systems/PlayerIsland/Shop.luau:62, Systems/PlayerIsland/Shop.luau:95, Systems/PlayerIsland/Shop.luau:213, Systems/PlayerIsland/Shop.luau:98, Systems/PlayerIsland/Shop.luau:128, Systems/SettingsPanel/init.luau:178, Systems/SettingsPanel/init.luau:366, Systems/Starfall/init.luau:163, Systems/StoryQuest/init.luau:101, Systems/Underwater/init.luau:79, Systems/WorldEvent/init.luau:57, Systems/WorldEvent/init.luau:60, Systems/WorldMap/init.luau:673, Systems/WorldMap/init.luau:1118
-- **15** (19): Systems/Abilities/Map.luau:156, Systems/Abilities/Map.luau:346, Systems/Bag/InventoryUIBuilder.luau:553, Systems/Bag/InventoryUIBuilder.luau:288, Systems/Bag/InventoryUIBuilder.luau:312, Systems/Bag/InventoryUIBuilder.luau:333, Systems/Bloodline/init.luau:58, Systems/Dialogue/init.luau:108, Systems/Herbs/init.luau:165, Systems/Intro/Picker.luau:129, Systems/Intro/Picker.luau:133, Systems/MemoryBook/Ui.luau:168, Systems/Minimap/init.luau:314, Systems/PlayerIsland/Build.luau:204, Systems/SettingsPanel/init.luau:152, Systems/Waystones/init.luau:45, Systems/WorldMap/init.luau:1183, Systems/WorldMap/init.luau:1653, Systems/ZoneDiscovery/init.luau:87
-- **16** (35): Systems/Abilities/Map.luau:231, Systems/Abilities/Map.luau:338, Systems/Abilities/Map.luau:439, Systems/Bag/InventoryUIBuilder.luau:360, Systems/Bloodline/init.luau:43, Systems/CombatHud/init.luau:162, Systems/Forge/StrikePanel.luau:228, Systems/Forge/StrikePanel.luau:239, Systems/Forge/StrikePanel.luau:332, Systems/Intro/Page.luau:49, Systems/Intro/init.luau:66, Systems/MemoryBook/Ui.luau:157, Systems/MemoryBook/Ui.luau:236, Systems/MemoryBook/init.luau:242, Systems/Mount/Hud.luau:48, Systems/Objective/init.luau:232, Systems/PlayerIsland/Build.luau:235, Systems/PlayerIsland/Shop.luau:87, Systems/PlayerIsland/Shop.luau:114, Systems/PlayerIsland/Shop.luau:140, Systems/PlayerIsland/Shop.luau:157, Systems/PlayerIsland/init.luau:68, Systems/Readables/init.luau:73, Systems/SettingsPanel/init.luau:110, Systems/SettingsPanel/init.luau:149, Systems/SparringBot/init.luau:45, Systems/Underwater/init.luau:76, Systems/WayHome/init.luau:59, Systems/Waystones/init.luau:112, Systems/WorldMap/init.luau:1314, Systems/WorldMap/init.luau:1206, Systems/WorldMap/init.luau:1221, Systems/WorldMap/init.luau:1235, Theme.luau:326, Theme.luau:456
-- **17** (4): Systems/Dialogue/init.luau:217, Systems/SettingsPanel/init.luau:473, Systems/StoryQuest/init.luau:96, Systems/VistaReveal/init.luau:57
-- **18** (21): Systems/BossPresentation/init.luau:230, Systems/DevTools/init.luau:65, Systems/Dialogue/init.luau:204, Systems/Forge/AltarPanel.luau:127, Systems/Forge/AltarPanel.luau:137, Systems/Forge/StrikePanel.luau:237, Systems/Forge/StrikePanel.luau:296, Systems/Forge/init.luau:575, Systems/Intro/HeroPanel.luau:102, Systems/MemoryBook/init.luau:353, Systems/MemoryBook/init.luau:427, Systems/MemoryBook/init.luau:434, Systems/Moments/init.luau:85, Systems/Moments/init.luau:89, Systems/PlayerIsland/init.luau:59, Systems/PlayerIsland/init.luau:73, Systems/SparringBot/init.luau:166, Systems/SparringBot/init.luau:172, Systems/Waystones/init.luau:39, Systems/WeaponLab/init.luau:22, Systems/ZoneDiscovery/init.luau:102
-- **19** (1): Systems/MemoryBook/init.luau:363
-- **20** (7): Systems/Banners/init.luau:222, Systems/Chronicler/init.luau:85, Systems/Fishing/Shake.luau:57, Systems/Forge/init.luau:418, Systems/TrainingYard/init.luau:106, Systems/WorldMap/init.luau:1335, Systems/ZoneDiscovery/init.luau:103
-- **22** (4): Systems/Forge/AltarPanel.luau:95, Systems/Forge/StrikePanel.luau:225, Systems/WorldMap/init.luau:1166, Systems/WorldMap/init.luau:1092
-- **24** (9): Systems/Chronicler/init.luau:49, Systems/Fishing/Reel.luau:99, Systems/Forge/StrikePanel.luau:328, Systems/Frontier/init.luau:63, Systems/PlayerIsland/Shop.luau:206, Systems/SettingsPanel/init.luau:302, Systems/SparringBot/init.luau:122, Systems/TrainingYard/init.luau:33, Systems/WorldMap/init.luau:698
-- **26** (8): Systems/Bag/InventoryUIBuilder.luau:283, Systems/Fishing/Panels.luau:99, Systems/Intro/HeroPanel.luau:84, Systems/PhotoSpot/init.luau:80, Systems/PlayerIsland/init.luau:39, Systems/Readables/init.luau:66, Systems/VistaReveal/init.luau:48, Systems/Waystones/init.luau:80
-- **28** (3): Systems/Abilities/Map.luau:242, Systems/Forge/init.luau:127, Systems/WorldMap/init.luau:1576
-- **30** (1): Systems/Abilities/Map.luau:245
-- **34** (2): Systems/MemoryBook/init.luau:339, Systems/Mining/Fx.luau:80
-- **40** (2): Systems/Banners/init.luau:212, Systems/Frontier/init.luau:55
-- **48** (2): Systems/Bloodline/init.luau:51, Systems/Fishing/Reel.luau:144
-- **58** (1): Systems/ZoneDiscovery/init.luau:94
-- **computed** (30): Systems/Abilities/Map.luau:93, Systems/Bag/InventoryUIBuilder.luau:102, Systems/Banners/init.luau:150, Systems/Banners/init.luau:336, Systems/Death/init.luau:67, Systems/Finest/init.luau:119, Systems/Fishing/Panels.luau:49, Systems/Fishing/Panels.luau:262, Systems/Intro/BloodlineTab.luau:84, Systems/Intro/HeroStage.luau:640, Systems/Intro/MenuSpread.luau:79, Systems/Intro/Page.luau:157, Systems/Intro/Page.luau:216, Systems/Intro/Page.luau:275, Systems/Intro/Picker.luau:27, Systems/Intro/Picker.luau:26, Systems/Intro/TomeMenu.luau:243, Systems/Intro/TomeSet.luau:216, Systems/Intro/init.luau:72, Systems/Limbs/Figure.luau:75, Systems/MemoryBook/Ui.luau:161, Systems/MemoryBook/init.luau:86, Systems/Minimap/BeaconMark.luau:59, Systems/WayHome/init.luau:73, Systems/WorldEvent/init.luau:86, Systems/WorldMap/init.luau:589, Systems/WorldMap/init.luau:1403, Theme.luau:440, Theme.luau:350, Theme.luau:378
-
-#### Icons: 92 names on 61 pictures
-
-#### Pictures with two or more names: 14 pictures, 45 places
-- **bag sheet cell 0** (4): BAG.Moonpetal, BAG.Palebane, BAG.RawMoonpetal, BAG.RawPalebane
-- **bag sheet cell 1** (7): BAG.Blackwood, BAG.Cinderthorn, BAG.Emberroot, BAG.Heartwood, BAG.RawCinderthorn, BAG.RawEmberroot, BAG.Timber
-- **bag sheet cell 13** (2): BAG.Mana, BAG.StarlightPhial
-- **bag sheet cell 18** (2): BAG.Blade, BAG.Sword
-- **bag sheet cell 2** (4): BAG.Glowcap, BAG.RawGlowcap, BAG.RawRotcap, BAG.Rotcap
-- **bag sheet cell 28** (3): BAG.Bandage, BAG.Health, BAG.Splint
-- **bag sheet cell 3** (2): BAG.IronOre, BAG.Pickaxe
-- **bag sheet cell 6** (4): BAG.RawWidowleaf, BAG.RawWildHerb, BAG.Widowleaf, BAG.WildHerb
-- **bag sheet cell 8** (2): BAG.Fish, BAG.Fishing Rod
-- **rbxassetid://113777888742845** (3): POI.crystalMineGate, POI.sableveinMine, POI.whisperdeepCave
-- **rbxassetid://132909828919485** (2): POI.catacombs, POI.cinderhold
-- **rbxassetid://81001197979051** (3): POI.sealCircleSouth, POI.sealCircleWest, POI.templeRuins
-- **rbxassetid://89776247364655** (5): CHAPTER.Your Island, POI.villageAshford, POI.villageMillbrook, POI.villagePinehollow, POI.villageRiverbend
-- **rbxassetid://93055834037799** (2): BOOK, CHAPTER.The Story
-
-#### Other images set by id outside Icons: 32 ids, 33 places
-- **176533208** (1): Systems/DamageScreen/init.luau:9
-- **180426354** (1): Systems/Intro/HeroStage.luau:50
-- **528256032** (2): WeaponFx/SandFloat.luau:37, WeaponFx/Sandstorm.luau:49
-- **3746956704** (1): Systems/CharacterAnims/MoveFx.luau:20
-- **5340755835** (1): Systems/CameraFeel/init.luau:18
-- **9113468907** (1): Systems/CharacterAnims/MoveFx.luau:21
-- **9113469292** (1): Systems/CharacterAnims/MoveFx.luau:23
-- **9113819689** (1): Systems/CharacterAnims/MoveFx.luau:24
-- **9113820124** (1): Systems/CharacterAnims/MoveFx.luau:25
-- **9660494013** (1): Systems/CharacterAnims/MoveFx.luau:129
-- **72495845036245** (1): Systems/CharacterAnims/MoveFx.luau:22
-- **78029762925958** (1): Systems/Intro/TomeArt.luau:11
-- **87853619177681** (1): Systems/MemoryBook/init.luau:31
-- **87889798954421** (1): Systems/Intro/StageSet.luau:12
-- **92694466270380** (1): Systems/MemoryBook/init.luau:30
-- **98202625274204** (1): Systems/Intro/TomeArt.luau:7
-- **98277791541493** (1): Systems/MemoryBook/init.luau:34
-- **99683579455701** (1): MapArt.luau:11
-- **100626644516760** (1): Systems/Intro/TomeArt.luau:8
-- **105530148096311** (1): Systems/Intro/StageSet.luau:15
-- **106446059892699** (1): Systems/Intro/TomeArt.luau:9
-- **108353777487901** (1): Systems/MemoryBook/init.luau:29
-- **108990488210688** (1): MapArt.luau:13
-- **110384716090093** (1): MapArt.luau:10
-- **115330566745452** (1): MapArt.luau:14
-- **117803043074277** (1): MapArt.luau:12
-- **119438087785517** (1): Systems/Intro/TomeArt.luau:10
-- **122834640287053** (1): Systems/Intro/StageSet.luau:13
-- **123876688664286** (1): Systems/WorldMap/init.luau:53
-- **126373075984455** (1): Systems/MemoryBook/init.luau:32
-- **126537894215649** (1): Systems/MemoryBook/init.luau:33
-- **137195540844694** (1): Theme.luau:33
-
-#### Gold lines: 7 ways, 139 places
-- **Theme.brown (1 line)** (6): Systems/CombatHud/Menu.luau:74, Systems/CombatHud/Vitals.luau:43, Systems/CombatHud/init.luau:118, Systems/Mount/Hud.luau:43, Systems/Mount/Hud.luau:88, Systems/Mount/init.luau:368
-- **Theme.button (1 line)** (45): Systems/Abilities/Map.luau:156, Systems/Abilities/Map.luau:231, Systems/Abilities/Map.luau:262, Systems/Abilities/Map.luau:296, Systems/Abilities/Map.luau:338, Systems/Abilities/Map.luau:346, Systems/Abilities/Map.luau:439, Systems/Bag/InventoryUIBuilder.luau:291, Systems/Bag/InventoryUIBuilder.luau:379, Systems/DevTools/init.luau:27, Systems/DevTools/init.luau:90, Systems/Dialogue/init.luau:108, Systems/Fishing/Panels.luau:71, Systems/Fishing/Panels.luau:130, Systems/Forge/AltarPanel.luau:137, Systems/Forge/StrikePanel.luau:328, Systems/Forge/StrikePanel.luau:332, Systems/MemoryBook/Ui.luau:168, Systems/MemoryBook/init.luau:427, Systems/MemoryBook/init.luau:434, Systems/Moments/init.luau:89, Systems/Mount/Hud.luau:82, Systems/Mount/init.luau:365, Systems/PlayerIsland/Build.luau:204, Systems/PlayerIsland/Build.luau:235, Systems/PlayerIsland/Build.luau:287, Systems/PlayerIsland/Shop.luau:98, Systems/PlayerIsland/Shop.luau:128, Systems/PlayerIsland/Shop.luau:157, Systems/PlayerIsland/init.luau:59, Systems/PlayerIsland/init.luau:73, Systems/SettingsPanel/init.luau:178, Systems/SettingsPanel/init.luau:366, Systems/SettingsPanel/init.luau:473, Systems/SparringBot/init.luau:45, Systems/SparringBot/init.luau:166, Systems/SparringBot/init.luau:172, Systems/WayHome/init.luau:59, Systems/Waystones/init.luau:112, Systems/WeaponLab/init.luau:22, Systems/WorldMap/init.luau:1206, Systems/WorldMap/init.luau:1221, Systems/WorldMap/init.luau:1235, Theme.luau:350, Theme.luau:456
-- **Theme.panel (2 lines)** (29): Systems/Abilities/Map.luau:225, Systems/Bag/InventoryUIBuilder.luau:275, Systems/Bag/InventoryUIBuilder.luau:320, Systems/Bag/InventoryUIBuilder.luau:340, Systems/Banners/init.luau:330, Systems/Bloodline/init.luau:33, Systems/Civilians/Seal.luau:124, Systems/DevTools/init.luau:42, Systems/Dialogue/init.luau:176, Systems/Fishing/Panels.luau:90, Systems/Fishing/Panels.luau:256, Systems/Forge/AltarPanel.luau:85, Systems/Forge/AltarPanel.luau:124, Systems/Forge/StrikePanel.luau:201, Systems/Intro/init.luau:64, Systems/Moments/init.luau:72, Systems/PhotoSpot/init.luau:72, Systems/PlayerIsland/Build.luau:244, Systems/PlayerIsland/Shop.luau:92, Systems/PlayerIsland/Shop.luau:197, Systems/PlayerIsland/init.luau:31, Systems/Readables/init.luau:39, Systems/SettingsPanel/init.luau:289, Systems/SparringBot/init.luau:115, Systems/Starfall/init.luau:154, Systems/Underwater/init.luau:72, Systems/Waystones/init.luau:70, Systems/WorldEvent/init.luau:84, Systems/WorldMap/init.luau:1065
-- **Theme.slot (2 lines)** (1): Systems/Hotbar/init.luau:94
-- **Theme.strip (1 bar)** (2): Systems/Objective/init.luau:231, Systems/StoryQuest/init.luau:83
-- **Theme.stroke in gold** (44): Systems/Abilities/Map.luau:54, Systems/Banners/init.luau:145, Systems/Chronicler/init.luau:79, Systems/Dialogue/init.luau:194, Systems/Fishing/Panels.luau:65, Systems/Fishing/Reel.luau:77, Systems/Fishing/Reel.luau:187, Systems/Fishing/Shake.luau:64, Systems/Forge/StrikePanel.luau:258, Systems/Forge/StrikePanel.luau:317, Systems/Intro/BloodlineTab.luau:70, Systems/Intro/HeroPanel.luau:54, Systems/Intro/HeroPanel.luau:66, Systems/Intro/HeroPanel.luau:100, Systems/Intro/HeroPanel.luau:186, Systems/Limbs/Figure.luau:127, Systems/Limbs/Figure.luau:135, Systems/MemoryBook/CollectionsTab.luau:110, Systems/MemoryBook/QuestsTab.luau:229, Systems/MemoryBook/QuestsTab.luau:256, Systems/MemoryBook/init.luau:318, Systems/Minimap/init.luau:201, Systems/Minimap/init.luau:235, Systems/Minimap/init.luau:271, Systems/Minimap/init.luau:290, Systems/PhotoSpot/init.luau:68, Systems/PlayerIsland/Shop.luau:65, Systems/PlayerIsland/Shop.luau:122, Systems/SettingsPanel/init.luau:175, Systems/SettingsPanel/init.luau:261, Systems/SettingsPanel/init.luau:413, Systems/SparringBot/init.luau:32, Systems/Underwater/init.luau:75, Systems/WorldEvent/init.luau:56, Systems/WorldMap/init.luau:672, Systems/WorldMap/init.luau:725, Systems/WorldMap/init.luau:1143, Systems/WorldMap/init.luau:1661, Systems/ZoneDiscovery/init.luau:121, Theme.luau:119, Theme.luau:248, Theme.luau:257, Theme.luau:269, Theme.luau:363
-- **stroke or gradient .Color = gold** (12): Systems/Intro/BloodlineTab.luau:403, Systems/Intro/StageSet.luau:164, Systems/Intro/StageSet.luau:399, Systems/MemoryBook/QuestsTab.luau:260, Systems/Minimap/init.luau:359, Systems/Mining/Mark.luau:30, Systems/Objective/init.luau:182, Systems/Secrets/init.luau:43, Systems/StoryQuest/init.luau:121, Systems/VistaReveal/init.luau:34, Theme.luau:131, Theme.luau:194
-
-#### Black text outlines: 2 ways, 170 places
-- **TextStrokeTransparency under 1 or computed** (22): Fireball.client.luau:44, Systems/Abilities/Map.luau:50, Systems/Banners/init.luau:346, Systems/Chronicler/init.luau:58, Systems/Chronicler/init.luau:129, Systems/CombatHud/Vitals.luau:180, Systems/CombatHud/init.luau:144, Systems/Fishing/Reel.luau:105, Systems/Fishing/Reel.luau:146, Systems/Fishing/Reel.luau:208, Systems/Herbs/init.luau:169, Systems/Intro/HeroPanel.luau:310, Systems/Intro/TomeMenu.luau:254, Systems/Limbs/Figure.luau:148, Systems/MemoryBook/Ui.luau:180, Systems/Minimap/BeaconMark.luau:70, Systems/Minimap/init.luau:322, Systems/Mining/Bar.luau:32, Systems/Mining/Fx.luau:83, Systems/ZoneDiscovery/init.luau:95, Theme.luau:337, Theme.luau:361
-- **Theme.label (its own faint black stroke)** (148): Systems/Abilities/Map.luau:93, Systems/Abilities/Map.luau:242, Systems/Abilities/Map.luau:245, Systems/Bag/InventoryUIBuilder.luau:96, Systems/Bag/InventoryUIBuilder.luau:103, Systems/Bag/InventoryUIBuilder.luau:184, Systems/Bag/InventoryUIBuilder.luau:283, Systems/Bag/InventoryUIBuilder.luau:288, Systems/Bag/InventoryUIBuilder.luau:312, Systems/Bag/InventoryUIBuilder.luau:330, Systems/Bag/InventoryUIBuilder.luau:333, Systems/Bag/InventoryUIBuilder.luau:360, Systems/Banners/init.luau:150, Systems/Banners/init.luau:159, Systems/Banners/init.luau:212, Systems/Banners/init.luau:222, Systems/Banners/init.luau:336, Systems/Bloodline/init.luau:43, Systems/Bloodline/init.luau:51, Systems/Bloodline/init.luau:58, Systems/BossPresentation/init.luau:230, Systems/BossPresentation/init.luau:250, Systems/Chronicler/init.luau:49, Systems/Chronicler/init.luau:85, Systems/Civilians/Bubbles.luau:46, Systems/Civilians/Seal.luau:75, Systems/Civilians/Seal.luau:126, Systems/CombatHud/Menu.luau:79, Systems/CombatHud/Vitals.luau:172, Systems/CombatHud/Vitals.luau:174, Systems/CombatHud/init.luau:132, Systems/CombatHud/init.luau:140, Systems/CombatHud/init.luau:162, Systems/CombatHud/init.luau:177, Systems/DevTools/init.luau:65, Systems/Dialogue/init.luau:204, Systems/Dialogue/init.luau:210, Systems/Dialogue/init.luau:217, Systems/Finest/init.luau:119, Systems/Fishing/Panels.luau:49, Systems/Fishing/Panels.luau:99, Systems/Fishing/Panels.luau:102, Systems/Fishing/Panels.luau:262, Systems/Fishing/Reel.luau:99, Systems/Fishing/Reel.luau:144, Systems/Fishing/Reel.luau:204, Systems/Forge/AltarPanel.luau:95, Systems/Forge/AltarPanel.luau:102, Systems/Forge/AltarPanel.luau:127, Systems/Forge/AltarPanel.luau:130, Systems/Forge/AltarPanel.luau:134, Systems/Forge/StrikePanel.luau:225, Systems/Forge/StrikePanel.luau:228, Systems/Forge/StrikePanel.luau:237, Systems/Forge/StrikePanel.luau:239, Systems/Forge/StrikePanel.luau:245, Systems/Forge/StrikePanel.luau:296, Systems/Forge/StrikePanel.luau:308, Systems/Forge/init.luau:127, Systems/Forge/init.luau:418, Systems/Forge/init.luau:420, Systems/Forge/init.luau:575, Systems/Frontier/init.luau:55, Systems/Frontier/init.luau:63, Systems/Herbs/init.luau:165, Systems/Hotbar/init.luau:105, Systems/Hotbar/init.luau:109, Systems/Intro/BloodlineTab.luau:84, Systems/Intro/HeroPanel.luau:84, Systems/Intro/HeroPanel.luau:102, Systems/Intro/HeroStage.luau:640, Systems/Intro/MenuSpread.luau:79, Systems/Intro/Page.luau:49, Systems/Intro/Picker.luau:129, Systems/Intro/Picker.luau:133, Systems/Intro/TomeMenu.luau:243, Systems/Intro/TomeSet.luau:216, Systems/Intro/init.luau:66, Systems/Limbs/Figure.luau:147, Systems/MemoryBook/Ui.luau:157, Systems/MemoryBook/init.luau:242, Systems/MemoryBook/init.luau:339, Systems/MemoryBook/init.luau:353, Systems/MemoryBook/init.luau:363, Systems/Minimap/BeaconMark.luau:59, Systems/Minimap/init.luau:236, Systems/Minimap/init.luau:293, Systems/Minimap/init.luau:314, Systems/Minimap/init.luau:581, Systems/Mining/Bar.luau:27, Systems/Mining/Fx.luau:80, Systems/Moments/init.luau:85, Systems/Mount/Hud.luau:48, Systems/Objective/init.luau:232, Systems/Objective/init.luau:234, Systems/PhotoSpot/init.luau:80, Systems/PlayerIsland/Build.luau:261, Systems/PlayerIsland/Build.luau:305, Systems/PlayerIsland/Shop.luau:87, Systems/PlayerIsland/Shop.luau:95, Systems/PlayerIsland/Shop.luau:114, Systems/PlayerIsland/Shop.luau:140, Systems/PlayerIsland/Shop.luau:206, Systems/PlayerIsland/Shop.luau:213, Systems/PlayerIsland/init.luau:39, Systems/PlayerIsland/init.luau:68, Systems/Readables/init.luau:66, Systems/Readables/init.luau:73, Systems/SettingsPanel/init.luau:110, Systems/SettingsPanel/init.luau:149, Systems/SettingsPanel/init.luau:152, Systems/SettingsPanel/init.luau:302, Systems/SparringBot/init.luau:122, Systems/Starfall/init.luau:163, Systems/StoryQuest/init.luau:84, Systems/StoryQuest/init.luau:96, Systems/StoryQuest/init.luau:101, Systems/TrainingYard/init.luau:33, Systems/TrainingYard/init.luau:106, Systems/TrainingYard/init.luau:141, Systems/Underwater/init.luau:76, Systems/Underwater/init.luau:79, Systems/VistaReveal/init.luau:48, Systems/VistaReveal/init.luau:57, Systems/Waystones/init.luau:39, Systems/Waystones/init.luau:45, Systems/Waystones/init.luau:80, Systems/WorldEvent/init.luau:57, Systems/WorldEvent/init.luau:60, Systems/WorldEvent/init.luau:86, Systems/WorldMap/init.luau:589, Systems/WorldMap/init.luau:673, Systems/WorldMap/init.luau:698, Systems/WorldMap/init.luau:1092, Systems/WorldMap/init.luau:1100, Systems/WorldMap/init.luau:1106, Systems/WorldMap/init.luau:1118, Systems/WorldMap/init.luau:1386, Systems/WorldMap/init.luau:1390, Systems/WorldMap/init.luau:1403, Systems/WorldMap/init.luau:1551, Systems/WorldMap/init.luau:1554, Systems/WorldMap/init.luau:1653, Systems/ZoneDiscovery/init.luau:87, Systems/ZoneDiscovery/init.luau:94, Systems/ZoneDiscovery/init.luau:103, Theme.luau:326, Theme.luau:440
-
-#### Buttons with a fixed side under 44 px: 2 sizes, 2 places
-- **36 x 34** (1): Systems/WorldMap/init.luau:1137
-- **40 x 40** (1): Systems/WorldMap/init.luau:950

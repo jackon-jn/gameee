@@ -220,7 +220,8 @@ for _, group in { "CHAPTER", "POI" } do
 	end
 end
 for name, cell in Icons.BAG do
-	hit(pictures, `bag sheet cell {cell}`, `BAG.{name}`)
+	local tint = Icons.TINT[name] -- the same cell in another colour is another icon
+	hit(pictures, `bag sheet cell {cell}{if tint then " #" .. tint:ToHex() else ""}`, `BAG.{name}`)
 end
 local hud = assert(string.match(source, "local HUD =%s*(%b{})"), "no HUD table")
 for name, cell in string.gmatch(hud, "(%w+) = (%d+)") do
