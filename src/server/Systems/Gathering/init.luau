@@ -9,6 +9,7 @@ local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
+local Reputation = require(script.Parent.Reputation)
 local PlayerData = require(script.Parent.PlayerData)
 
 type Saved = { Pickaxe: number, Axe: number, Found: { [string]: boolean } }
@@ -75,7 +76,8 @@ end
 
 function Gathering.canRaise(player: Player, tool: string): boolean
 	local tier = Gathering.nextTier(player, tool)
-	if not tier or Inventory.gold(player) < tier.gold then
+	local price = tier and Reputation.price(player, tier.gold)
+	if not tier or not price or Inventory.gold(player) < price then
 		return false
 	end
 	for item, n in tier.cost do
@@ -90,7 +92,11 @@ end
 function Gathering.raise(player: Player, tool: string): number?
 	local data = saved(player) :: any
 	local tier = Gathering.nextTier(player, tool)
-	if not data or not tier or not Gathering.canRaise(player, tool) or not Inventory.spendGold(player, tier.gold) then
+	local price = tier and Reputation.price(player, tier.gold)
+	if not data or not tier or not price or not Gathering.canRaise(player, tool) then
+		return nil
+	end
+	if not Inventory.spendGold(player, price) then
 		return nil
 	end
 	for item, n in tier.cost do

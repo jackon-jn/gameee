@@ -5,7 +5,8 @@
 -- How to run: start Play, get through the book menu until the character stands in the world, keep the Studio window in
 -- front, then run this whole file with execute_luau in the Client datamodel (the command bar works too). It returns at once
 -- and prints "PERF" lines as it goes (about 4 minutes); "PERF done" ends the run. For rows that can be compared, set
--- the server's workspace attributes `DebugClock` = 16.5 and `DebugWeather` = "Clear" first (Studio only).
+-- the server's workspace attributes `DebugClock` = 16.5 and `DebugWeather` = "Clear" first (Studio only). "Clear" ends a running weather but does not stop the next one of the
+-- timetable: check the workspace attribute `NextWeatherAt` before a run.
 --
 -- A number from a PC, also in the Device Simulator, says nothing about phone FPS: only triangles and draw calls carry
 -- over.

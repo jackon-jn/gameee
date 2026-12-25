@@ -92,8 +92,8 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	BossModel.setTransparency(model, 0.35) -- flash of the windup
 	task.wait(spec.swipeWindup)
 	BossModel.setTransparency(model, 0)
-	if humanoid.Health <= 0 or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
-		return -- dead, or a limb broke during the windup: the swipe is lost
+	if humanoid.Health <= 0 or not model.Parent or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
+		return -- dead, taken away, or a limb broke during the windup: the swipe is lost
 	end
 	local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 	for _, player in Players:GetPlayers() do
@@ -108,11 +108,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	end
 end
 
--- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
-local function live(entry: Entry, spec: Bosses.Mini): boolean
+-- By boss id. `forced` (RoamingMiniBoss.force) ends a life without a reward, or the wait for the next one.
+local standing: { [string]: boolean } = {}
+local forced: { [string]: boolean } = {}
+
+-- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays.
+local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
-	local model = BossModel.build(entry.id)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
 	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
@@ -139,7 +142,7 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	local lastSwipe = -math.huge
 	local heading = 0
 	local clock = 0
-	while not died and humanoid.Health > 0 do -- anchored bodies never fire Died, so poll Health too
+	while not died and humanoid.Health > 0 and not forced[entry.id] do -- anchored bodies never fire Died, so poll Health too
 		local dt = RunService.Heartbeat:Wait()
 		clock += dt
 		local pos = root.Position
@@ -209,9 +212,9 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(spec, model, root.Position)
-	model:Destroy()
-	return true
+	if died or humanoid.Health <= 0 then
+		pay(spec, model, root.Position)
+	end
 end
 
 local RoamingMiniBoss = {}
@@ -222,11 +225,32 @@ function RoamingMiniBoss.start()
 		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
 		task.spawn(function()
 			while true do
-				live(entry, spec)
-				task.wait(spec.respawn)
+				local model = BossModel.build(entry.id)
+				standing[entry.id] = true
+				local ok, err: any = pcall(live, entry, spec, model)
+				if not ok then
+					warn(`[RoamingMiniBoss] {entry.id}: {err}`) -- it comes back after its usual wait
+				end
+				model:Destroy()
+				standing[entry.id] = nil
+				local due = os.clock() + spec.respawn
+				while os.clock() < due and not forced[entry.id] do
+					task.wait(0.5)
+				end
+				forced[entry.id] = nil
 			end
 		end)
 	end
+end
+
+-- For the admin command `boss`. "spawn" brings the boss back now, "reset" swaps the standing one for a fresh one and
+-- pays nobody. False when there is nothing to do it to.
+function RoamingMiniBoss.force(id: string, action: string): boolean
+	if Bosses.MINI[id] == nil or (action == "reset") ~= (standing[id] == true) then
+		return false
+	end
+	forced[id] = true
+	return true
 end
 
 return RoamingMiniBoss

@@ -3,6 +3,7 @@
 local CivilianConfig = require(script.Parent.CivilianConfig)
 local Frontier = require(script.Parent.Frontier)
 local HubLayout = require(script.Parent.HubLayout)
+local Villages = require(script.Parent.Villages)
 
 return function()
 	-- the walk is one connected net and every corner has a way on
@@ -51,4 +52,24 @@ return function()
 	local before = CivilianConfig.positionAt(a, b, 100, 5, 99)
 	assert((before - a).Magnitude < 1e-4, "a clock a little behind does not walk backwards")
 	assert(CivilianConfig.positionAt(a, a, 0, 0, 5) == a, "standing")
+
+	-- a village day
+	local plan = CivilianConfig.plan
+	local day = { wake = 5, work = 7, sleep = 21 }
+	assert(plan(4, day, 1, false) == "Home" and plan(21, day, 1, false) == "Home", "asleep")
+	assert(plan(6, day, 1, false) == "Door", "up")
+	assert(plan(9, day, 1, false) == "Work" and plan(15, day, 1, false) == "Work", "working")
+	assert(plan(12, day, 1, false) == "Meet", "midday")
+	assert(plan(18, day, 2, false) == "Meet" and plan(18, day, 1, false) == "Stall", "evening")
+	assert(plan(9, day, 1, true) == "Home" and plan(18, day, 1, true) == "Stall", "rain")
+	local late = { wake = 8, work = 10, sleep = 2 }
+	assert(plan(1, late, 1, false) == "Stall" and plan(3, late, 1, false) == "Home", "past midnight")
+
+	-- every village has a name for each of its six
+	for id, village in Villages do
+		local names = CivilianConfig.NAMES[village.race]
+		assert(names and #names == 6, `{id}: six names`)
+		assert(CivilianConfig.inVillage(Vector3.new(village.centre.X, 0, village.centre.Y)), `{id}: inside`)
+	end
+	assert(not CivilianConfig.inVillage(Vector3.zero), "the hub is no village")
 end
