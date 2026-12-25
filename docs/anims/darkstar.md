@@ -33,7 +33,7 @@ Seconds are at attack speed 1. The plates of the head open wider and the ring tu
 ## The full weapon: Stellar Collapse
 Four hits fill it, the fifth blow lets the hole out. Radius 16, everyone near is dragged to the middle and held there until the end.
 
-1. 0.00 s: the hole jumps out of the head and hangs over the middle, above those it holds. It comes down as far as the picture needs, so the whole ball stays in view while it grows. The ground cracks violet, dust runs in over it on a spiral, and streams of dust rise from everyone it holds.
+1. 0.00 s: the hole jumps out of the head and hangs over the middle, above those it holds. On a giant the hole grows less, so it still fits in the picture. It comes down as far as the picture needs, so the whole ball stays in view while it grows. The ground cracks violet, dust runs in over it on a spiral, and streams of dust rise from everyone it holds.
 2. 0.35, 0.70, 1.05 s: three beats. With each the hole grows a step, light rushes in from all round, and stones of the real ground are torn up and swallowed.
 3. 1.20 s: it falls in on itself, faster and faster.
 4. 1.35 s: one small star is left. A tenth of a second of quiet.
