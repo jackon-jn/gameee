@@ -12,7 +12,7 @@ local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 local FOV_EASE = 6 -- per second
 local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a surf
-local STREAKS = 40 -- a second at a full gallop
+local STREAKS = 60 -- a second at a full gallop
 local RING = "rbxassetid://116604875426361" -- a thin broken ring, as in FireballFx.Kit
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
 local WALL_GAP = 0.6 -- studs the turned view stays off a wall
@@ -42,7 +42,7 @@ local function buildWind()
 	part.Name = "MountWind"
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	part.Transparency = 1
-	part.Size = Vector3.new(30, 14, 30)
+	part.Size = Vector3.new(34, 18, 30)
 	local e = Instance.new("ParticleEmitter")
 	e.Enabled = false
 	e.Shape = Enum.ParticleEmitterShape.Box
@@ -52,12 +52,13 @@ local function buildWind()
 	e.Speed = NumberRange.new(70, 90)
 	e.EmissionDirection = Enum.NormalId.Front
 	e.SpreadAngle = Vector2.new(4, 4)
-	e.Size = NumberSequence.new(1.2)
-	e.Squash = NumberSequence.new(-0.9)
+	e.Texture = "rbxasset://textures/whiteCircle.png"
+	e.Size = NumberSequence.new(0.4)
+	e.Squash = NumberSequence.new(-3) -- a dot drawn out along its motion
 	e.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.6),
-		NumberSequenceKeypoint.new(1, 1),
+		NumberSequenceKeypoint.new(0.2, 0.5),
+		NumberSequenceKeypoint.new(1, 0.7),
 	})
 	e.LightEmission = 0.4
 	e.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
@@ -127,7 +128,7 @@ local function step(dt: number)
 		if fast then
 			streaks.Rate = STREAKS * speed / row.gallop
 			-- ahead of the camera, streaming toward it
-			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0)
+			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -40) * CFrame.Angles(0, math.pi, 0)
 		end
 	end
 	if not active and ownFov == nil then
