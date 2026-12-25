@@ -35,7 +35,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 	Stage.run(ends, function(t)
 		at = frame()
 		local eye = at:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
-		local size = math.min(size, eye.Magnitude * MOST)
+		local now = math.min(size, eye.Magnitude * MOST)
 		local veil = 1 - math.clamp((eye.Magnitude - 1.5) / 2, 0, 1)
 		local wide, high = 1, 1
 		local left = ends - t
@@ -51,7 +51,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 			if x > 0.5 and not burst then
 				burst = true
 				for side = -1, 1, 2 do
-					local tip = at * Vector3.new(0, side * size * 0.6, 0)
+					local tip = at * Vector3.new(0, side * now * 0.6, 0)
 					Dust.spill(tip, (at.Position - tip) * 4 / size, points or 3, 30)
 				end
 			end
@@ -65,23 +65,23 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 			rim = Stage.take(`Door{picture}`)
 		end
 		if rim then
-			rim.part.CFrame = Stage.stretch(rim, at, Vector3.new(wide, high, math.max(wide, 0.4)) * size)
+			rim.part.CFrame = Stage.stretch(rim, at, Vector3.new(wide, high, math.max(wide, 0.4)) * now)
 			rim.part.Transparency = veil
 		end
 		if sky then
-			sky.part.CFrame = Stage.stretch(sky, at, Vector3.new(wide, high, THIN) * size)
+			sky.part.CFrame = Stage.stretch(sky, at, Vector3.new(wide, high, THIN) * now)
 			sky.part.Transparency = veil
 		end
 		if deep then
 			-- drawn on the night, where the eye would see it through the hole
 			local away = math.max(math.abs(eye.Z), 0.5)
-			local far = DEPTH * size / (away + DEPTH * size)
+			local far = DEPTH * now / (away + DEPTH * now)
 			local shift = Vector3.new(
-				math.clamp(eye.X * far, -0.16 * size, 0.16 * size) * wide,
-				math.clamp(eye.Y * far, -0.24 * size, 0.24 * size) * high,
-				(if eye.Z < 0 then -0.09 else 0.09) * size
+				math.clamp(eye.X * far, -0.16 * now, 0.16 * now) * wide,
+				math.clamp(eye.Y * far, -0.24 * now, 0.24 * now) * high,
+				(if eye.Z < 0 then -0.09 else 0.09) * now
 			)
-			local by = Vector3.new(0.52 * wide, 0.56 * high, 0.1) * size
+			local by = Vector3.new(0.52 * wide, 0.56 * high, 0.1) * now
 			deep.part.CFrame = Stage.stretch(deep, at * CFrame.new(shift) * CFrame.Angles(0, 0, math.pi), by)
 			deep.part.Transparency = math.max(veil, 0.45, 1.5 - 1.1 * wide)
 		end
