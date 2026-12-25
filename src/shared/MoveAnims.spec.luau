@@ -128,15 +128,17 @@ return function()
 	assert(math.abs(leadAt - 0.25) < 0.1, `sprint start: left leg leads at phase {leadAt}`)
 	assert(math.abs(lead2At - 0.75) < 0.1, `sprint start: right leg leads at phase {lead2At}`)
 
-	-- The dash kick: from the time it counts as out until its end, the left foot is up and points along the dash.
+	-- The dash kick: from the time it counts as out until its end, the right leg pushes off behind, away from the dash, and
+	-- the body leans into the dash.
 	for _, deg in { 0, 90, -90, 180 } do
 		local yaw = math.rad(deg)
 		local way = CFrame.Angles(0, yaw, 0).LookVector
 		for t = AnimSets.DASH.kickAt, MoveAnims.length("dashKick"), 0.02 do
 			local pose = MoveAnims.kick(t, yaw)
-			local hip = (pose.Root :: CFrame) * CFrame.new(-0.5, -1, 0)
-			local leg = hip * (pose.LeftHip :: CFrame) * Vector3.new(0, -2, 0) - hip.Position
-			assert(leg.Unit:Dot(way) > 0.85, `dash kick: foot off the dash at {t}, {deg} degrees: {leg.Unit:Dot(way)}`)
+			local root = pose.Root :: CFrame
+			local leg = (root * (pose.RightHip :: CFrame)):VectorToWorldSpace(Vector3.new(0, -1, 0))
+			assert(leg:Dot(way) < -0.85, `dash kick: leg not behind at {t}, {deg} degrees: {leg:Dot(way)}`)
+			assert(root.UpVector:Dot(way) > 0.5, `dash kick: no lean at {t}, {deg} degrees: {root.UpVector:Dot(way)}`)
 		end
 	end
 end

@@ -168,13 +168,13 @@ function MoveAnims.launch(strides: number, mirror: boolean): (Pose, number)
 	return if mirror then MoveAnims.mirror(pose) else pose, w * w * (3 - 2 * w)
 end
 
--- The dash kick `t` seconds in, aimed `yaw` radians to the left of where the body looks. The clip kicks 32 degrees to the
--- left by itself.
-local KICK_YAW = -math.rad(32)
+-- The dash kick `t` seconds in: one leg pushes off straight behind while the body goes `yaw` radians to the left of where it
+-- looks. The clip is an upright leap; KICK_LEAN tips the whole body into the dash, which lifts the pushing leg off the ground.
+local KICK_LEAN = math.rad(35)
 function MoveAnims.kick(t: number, yaw: number): Pose
 	local pose = MoveAnims.sample("dashKick", t)
-	local turn = CFrame.Angles(0, yaw + KICK_YAW, 0)
-	pose.Root = turn * (pose.Root :: CFrame)
+	local turn = CFrame.Angles(0, yaw, 0)
+	pose.Root = turn * CFrame.Angles(-KICK_LEAN, 0, 0) * (pose.Root :: CFrame)
 	pose.Head = if pose.Head then CFrame.new(pose.Head.Position) * turn * pose.Head.Rotation else nil
 	return pose
 end
