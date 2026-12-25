@@ -9,6 +9,7 @@ local C = {}
 -- Schedule, in seconds. No fixed minute: each server draws its own waits.
 C.FIRST = { min = 180, max = 480 } -- from the server's start to its first rally
 C.GAP = { min = 600, max = 1200 } -- from the end of one event to the next rally
+C.REST = 180 -- from the end of one event to a rally that a hunter's sighting starts (Journal, "The hunt")
 C.GATHER = 60 -- the rally: from the lit beacon to the boss
 C.LIMIT = 420 -- the boss leaves undefeated after this long
 C.RETRY = 30 -- until it looks again, when new players stand at every site
@@ -56,6 +57,10 @@ C.BOSSES = {
 C.READY = { from = 4, to = 5, rank = 5 }
 C.MISFIT = 0.25
 
+-- What the server's book points at (Chronicle.omens) draws the next event there: a site is 1 + its omens times as
+-- likely, with no more than this many counted.
+C.OMENS = 3
+
 -- One existing item for each player who is paid, by weight (no new items, no save change).
 C.LOOT = {
 	{ item = "WardenSigil", weight = 30 },
@@ -100,22 +105,41 @@ end
 
 -- What may come next, each site with each of its bosses: not at one that is `shut`, nor at the site of the event before
 -- (`last`) while another is open. `rank` is the ReaderRank in the middle of the players here (1 + the chapters they finished): a fresh server
--- mostly meets the easier pairs, one of old readers the harder ones, and every pair stays possible.
-function C.picks(rank: number, last: string?, shut: { [string]: boolean }): { Pick }
+-- mostly meets the easier pairs, one of old readers the harder ones, and every pair stays possible. `omens` are the
+-- places the server's book points at, by id: each draws the open site closest to it.
+function C.picks(rank: number, last: string?, shut: { [string]: boolean }, omens: { [string]: number }?): { Pick }
 	local Bosses = require(script.Parent.Bosses)
+	local Chronicle = require(script.Parent.Chronicle)
 	local WorldLayout = require(script.Parent.WorldLayout)
 	local ready = math.map(math.clamp(rank, 1, C.READY.rank), 1, C.READY.rank, C.READY.from, C.READY.to)
-	local picks = {}
+	local open = {}
 	for _, site in WorldLayout.WILD_SITES do
-		if site.id == last or shut[site.id] then
-			continue
-		end
-		for _, boss in C.BOSSES[site.id] or {} :: { string } do
-			local hard = site.tier + Bosses.MINI[boss].danger
-			table.insert(picks, { site = site.id, boss = boss, weight = C.MISFIT ^ math.abs(hard - ready) })
+		if C.BOSSES[site.id] and site.id ~= last and not shut[site.id] then
+			table.insert(open, site)
 		end
 	end
-	return if #picks == 0 and last then C.picks(rank, nil, shut) else picks
+	if #open == 0 then
+		return if last then C.picks(rank, nil, shut, omens) else {}
+	end
+	local pull: { [string]: number } = {}
+	for id, omen in omens or {} :: { [string]: number } do
+		local place = Chronicle.place(id)
+		if place then
+			table.sort(open, function(a, b)
+				return (a.at - place.at).Magnitude < (b.at - place.at).Magnitude
+			end)
+			pull[open[1].id] = (pull[open[1].id] or 0) + omen
+		end
+	end
+	local picks = {}
+	for _, site in open do
+		local drawn = 1 + math.min(pull[site.id] or 0, C.OMENS)
+		for _, boss in C.BOSSES[site.id] do
+			local hard = site.tier + Bosses.MINI[boss].danger
+			table.insert(picks, { site = site.id, boss = boss, weight = drawn * C.MISFIT ^ math.abs(hard - ready) })
+		end
+	end
+	return picks
 end
 
 -- The entry of `list` a roll `r` in [0, 1) lands on. Every entry has a `weight`.

@@ -24,6 +24,8 @@ Bosses.GOLEM = {
 	loseSightTime = 3, -- seconds out of sight before it gives up
 	leash = 500, -- studs from the circuit before it turns back
 	calmTime = 8, -- seconds without aggro after a leash break
+	restRange = 700, -- with nobody this close it patrols in long steps; past StreamingTargetRadius, so none are seen
+	restStep = 0.25, -- seconds one of those steps covers
 
 	probePeriod = 0.25, -- seconds between obstacle probes
 	probeShare = 0.5, -- probe height as a share of the height
@@ -85,6 +87,8 @@ export type Mini = {
 	danger: number, -- 1..3 skulls on the nameplate and the map: how hard it hits, never a gate
 	nightOnly: boolean?, -- true: it wakes only at night (WorldClock) and goes home at dawn
 }
+
+Bosses.SLEEP_POLL = 0.5 -- seconds between a sleeping mini-boss's looks for a player
 
 Bosses.MINI = {
 	Thornmaw = {
@@ -172,6 +176,12 @@ Bosses.TRAP = {
 	flash = 0.7, -- seconds the white flash lasts
 	streamTimeout = 6, -- seconds to wait for the destination to stream in
 }
+
+-- The health a mini-boss goes on with after a wait; 0: it fell. Its wounds close while it sleeps, and out of its hours
+-- (not `out`) whatever it does. In its hours nothing closes the wound that felled it.
+function Bosses.healthAfter(health: number, most: number, awake: boolean, out: boolean): number
+	return if out and (awake or health <= 0) then health else most
+end
 
 -- Seconds until a fallen boss returns: around its `respawn`, never the same twice, for a roll `r` in [0, 1).
 function Bosses.away(respawn: number, r: number): number

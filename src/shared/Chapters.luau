@@ -7,9 +7,14 @@ export type Chapter = { title: string, goal: string, prefix: string, need: numbe
 
 local Chapters = {}
 
--- The seals that count for chapter 6 (Frontier region ids): in Week 1 every mythic realm is open and only the
--- cyber east is sealed, so the last chapter walks the player to the unwritten edge before the prophecy.
+-- The entry that counts for chapter 6, the unwritten edge before the prophecy. The id is in players' saves, so it stays
+-- whatever happens to the east: the sealed border gives it (Frontier), and so does the spot at EDGE.
 Chapters.SEALS = { "seal:cyber" }
+
+-- Where the story stops, and where the G trail of chapter 6 leads. Server StoryTriggers makes this spot (x, z and
+-- ground height) unless the map has its own part tagged StoryTriggerZone with Entry = SEALS[1]: whoever places that
+-- part moves `at` too, or the trail leads to the old spot. `note` is the name the Memory Book writes.
+Chapters.EDGE = { at = Vector3.new(1380, 79, -600), size = Vector3.new(60, 400, 60), note = "The Last Chapter" }
 
 -- The wardens that count for chapter 5: the sea's Blotwyrm is a mini-boss too, but no warden.
 Chapters.WARDENS = {} :: { string }
@@ -26,16 +31,16 @@ Chapters.LIST = {
 	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3, only = Chapters.WARDENS },
 	{
 		title = "The Unwritten Edge",
-		goal = "Find where the story stops, in the east",
+		goal = "Go east past the Crystal Mine Gate, to where the story stops",
 		prefix = "seal:",
 		need = 1,
 		only = Chapters.SEALS,
 	},
 } :: { Chapter }
 
--- The prophecy page after chapter 6: Week 2 opens the Cyber Zone in the east.
-Chapters.PROPHECY = "In the east the ink runs cold and bright. A city of wire is learning to dream, and its chapter "
-	.. "opens with the next page."
+-- The prophecy page after chapter 6.
+Chapters.PROPHECY = "The pages after this one are empty. East of the Crystal Mine Gate somebody left a pen standing in "
+	.. "the sand, and it has not dried."
 
 -- How many entries count toward each chapter, capped at its need.
 function Chapters.tally(entries: { { id: string } }): { number }
