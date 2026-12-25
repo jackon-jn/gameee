@@ -213,10 +213,10 @@
 			"Name": "Lava",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://135812561129784",
-				"NormalMapContent": "rbxassetid://112781928517035",
-				"RoughnessMapContent": "rbxassetid://112479875591915",
-				"EmissiveMaskContent": "rbxassetid://115929676781040",
+				"ColorMapContent": "rbxassetid://87259064069897",
+				"NormalMapContent": "rbxassetid://90680458118053",
+				"RoughnessMapContent": "rbxassetid://103492302498752",
+				"EmissiveMaskContent": "rbxassetid://85767860291168",
 				"EmissiveStrength": 1,
 				"EmissiveTint": [
 					1,

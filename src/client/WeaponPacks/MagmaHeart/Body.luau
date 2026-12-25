@@ -10,8 +10,6 @@ local ViewAngle = require(Client.ViewAngle)
 local HEART = Vector3.new(0.68, 3.35, 0) -- middle of the heart, in the space of the haft
 local EDGE = { Vector3.new(1.95, 1.7, 0), Vector3.new(2.1, 2.9, 0), Vector3.new(1.75, 4.6, 0) }
 local TIP = Vector3.new(1.35, 4.95, 0) -- the outer end of the edge
-local BEARD = Vector3.new(1.15, 1.35, 0) -- the inner end
-local TRAIL = "rbxassetid://128381087574803" -- art/magmaheart/trail.py
 local BEAT = 1.5 -- beats a second when it is full
 
 type Plate = { weld: Weld, skin: SurfaceAppearance?, rest: CFrame, out: Vector3 }
@@ -22,7 +20,6 @@ export type State = {
 	power: number,
 	kick: number, -- a jolt of the plates, dies away
 	flush: number, -- a rush of heat, dies away
-	trail: Trail,
 	token: number, -- of the last swing
 	way: Vector3, -- where the head flies, a unit vector
 }
@@ -123,38 +120,6 @@ local function attachment(on: BasePart, at: Vector3): Attachment
 	return one
 end
 
--- The sheet of heat behind the edge. It turns its wide side to the camera, and both ends are points: narrow at the
--- blade, widest a moment later, nothing at the tail.
-local function trail(from: Attachment, to: Attachment, on: BasePart): Trail
-	local one = Instance.new("Trail")
-	one.Attachment0, one.Attachment1 = from, to
-	one.Texture = TRAIL
-	one.TextureMode = Enum.TextureMode.Stretch
-	one.Lifetime = 0.2
-	one.MinLength = 0.05
-	one.FaceCamera = true
-	one.LightEmission, one.LightInfluence, one.Brightness = 0.55, 0, 2
-	one.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
-		NumberSequenceKeypoint.new(0.5, 0.6),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	one.Color = ColorSequence.new(Color3.new(1, 0.5, 0.13), Color3.new(0.95, 0.24, 0.04)) -- darker is a flat red
-	one.Enabled = false
-	one.Parent = on
-	return one
-end
-
--- `wide` 1 is as wide as the head of the axe is long.
-function Body.width(one: Trail, wide: number)
-	one.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.3 * wide),
-		NumberSequenceKeypoint.new(0.2, wide),
-		NumberSequenceKeypoint.new(0.5, 0.75 * wide),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-end
-
 local function veil(root: BasePart, id: number, width: number, bulge: number, speed: number): Beam
 	local from, to = attachment(root, Vector3.new(1.45, 1.2, 0)), attachment(root, Vector3.new(1.05, 5.15, 0))
 	-- a beam leaves along the X axis of its ends: out over the edge and back
@@ -179,13 +144,11 @@ end
 local COLD = Color3.new(0.42, 0.34, 0.36)
 
 function Body.wear(char: Model, root: BasePart, scale: number, model: Model): SoulKit.Worn?
-	local outer, inner = attachment(root, TIP + Vector3.new(0.1, 0.5, 0)), attachment(root, BEARD)
 	local state: State = {
 		model = model,
 		power = 0,
 		kick = 0,
 		flush = 0,
-		trail = trail(outer, inner, root),
 		token = 0,
 		way = Vector3.yAxis,
 	}
@@ -336,57 +299,91 @@ function Body.rest(model: Model): SoulKit.Worn
 	}
 end
 
--- The first draw: both hands drive the haft into the ground, lava sticks to its end and is torn out as one lump of rock,
--- and above the head the lump breaks open: inside is the axe.
-local TEAR = 0.64 -- the lump leaves the ground
-local OPEN = 0.93 -- the first piece breaks out of it
+-- The first draw: the ground tears open round the player, columns and lava shoot up on both sides, and lumps of rock
+-- circle the body and lock onto the haft one by one. Above the head they burst: inside is the axe.
+local TEAR = 0.64 -- the haft leaves the ground
+local OPEN = 0.95 -- the first lump bursts
+local FINALE = 1.16
+local FLOAT = CFrame.new(0.5, 0.1, -7) -- first person: the axe is built here, before the eyes, and then flies to the hand
 
--- The finished piece, shown before the axe itself has faded in. `grow`: it runs out of the hand along the haft.
-local function shown(piece: MeshPart, from: number, grow: number?)
-	local stone = piece:Clone()
-	stone:ClearAllChildren()
-	stone.Anchored, stone.CastShadow, stone.LocalTransparencyModifier, stone.Transparency = true, false, 0, 0
-	local skin = piece:FindFirstChildOfClass("SurfaceAppearance")
-	local own = if skin then skin:Clone() else nil
-	if own then
-		own.Parent = stone
-	end
-	local size = piece.Size
-	Lava.run(stone, from, 1.5 - from, function(part, age)
-		local k = if grow then 0.2 + 0.8 * math.min(age / grow, 1) else 1
-		part.Size = Vector3.new(size.X, size.Y * k, size.Z)
-		part.CFrame = piece.CFrame
-		if own then
-			own.EmissiveStrength = 0.6 + 3 * math.max(1 - age / 0.6, 0)
-		end
-	end)
+local function smooth(k: number): number
+	k = math.clamp(k, 0, 1)
+	return k * k * (3 - 2 * k)
 end
 
 function Body.forge(char: Model, root: BasePart, close: boolean)
 	local state = states[root]
 	local pivot = char:GetPivot()
-	local floor = Kit.floor(pivot * Vector3.new(0, 0, -3.2))
+	local floor = Kit.floor(pivot * Vector3.new(0, 0, -1.5))
 	if not state or not floor then
 		return
 	end
 	local ahead = pivot.LookVector -- the camera is behind: stones fly ahead
-	local frame = Lava.frame(floor, 0.6)
-	Lava.crack(frame, 0.34, 0.22, 2.6, 0.95, TEAR)
-	task.delay(0.22, Lava.splash, frame, 0.6, 1)
-	task.delay(TEAR, function()
-		Lava.gush(frame, 0, 0.3, 0.3, 0.8)
-		Lava.splash(frame, 1, 1)
-		Lava.throw({
-			at = floor.position,
-			way = ahead * 14 + Vector3.yAxis * 22,
-			loose = 7,
-			amount = 10,
-			size = 0.6,
-			heat = 0.8,
-			life = 1.3,
-			floor = floor.position.Y,
-		})
-	end)
+	local ground = floor.position.Y
+	local started = os.clock()
+
+	-- where a piece of the axe is now
+	local function seat(piece: BasePart): CFrame
+		if not close then
+			return piece.CFrame
+		end
+		local age = os.clock() - started
+		local eye = workspace.CurrentCamera.CFrame
+			* FLOAT
+			* CFrame.Angles(0, 2.4 * (1 - smooth(age / 1.1)), -0.35)
+			* CFrame.new(-0.6, -2.2 - 1.5 * (1 - smooth(age / 0.5)), 0)
+		return eye:Lerp(root.CFrame, smooth((age - FINALE) / 0.24)) * root.CFrame:ToObjectSpace(piece.CFrame)
+	end
+	-- the finished piece, shown before the axe itself has faded in; `grow`: it runs out of the hand along the haft
+	local function shown(piece: MeshPart, from: number, grow: number?)
+		local stone = piece:Clone()
+		stone:ClearAllChildren()
+		stone.Anchored, stone.CastShadow, stone.LocalTransparencyModifier, stone.Transparency = true, false, 0, 0
+		local skin = piece:FindFirstChildOfClass("SurfaceAppearance")
+		local own = if skin then skin:Clone() else nil
+		if own then
+			own.Parent = stone
+		end
+		local size = piece.Size
+		Lava.run(stone, from, 1.5 - from, function(part, age)
+			local k = if grow then 0.2 + 0.8 * math.min(age / grow, 1) else 1
+			part.Size = Vector3.new(size.X, size.Y * k, size.Z)
+			part.CFrame = seat(piece)
+			if own then
+				own.EmissiveStrength = 0.6 + 3 * math.max(1 - age / 0.6, 0)
+			end
+		end)
+	end
+
+	-- the ground: cracks run out, columns rise in a ring that is open toward the camera, lava spouts between them
+	local frame = Lava.frame(floor, math.random() * 6.28)
+	Lava.crack(frame, 0.85, 0.4, 3, 1, TEAR)
+	Lava.rim({
+		middle = floor.position,
+		radius = 6.2,
+		amount = 11,
+		open = -ahead,
+		big = 0.62,
+		from = 0.1,
+		every = 0.035,
+		blast = FINALE,
+		sink = 1.75,
+	})
+	local side = CFrame.lookAlong(floor.position, ahead)
+	for n, wait in { 0.12, 0.26, 0.4, 0.54, 0.86, 1.0 } do
+		local angle = math.rad(35 + 28 * ((n - 1) // 2)) * (if n % 2 == 0 then -1 else 1)
+		local spot = Kit.floor((side * CFrame.Angles(0, angle, 0)) * Vector3.new(0, 2, -4.6))
+		if spot then
+			local lean = CFrame.Angles(0, 0, 0.16 * (if n % 2 == 0 then -1 else 1))
+			local at = CFrame.lookAlong(spot.position, ahead) * lean
+			Lava.gush(at, wait, 0.27, 0.42 + 0.05 * n, 0.75)
+			task.delay(wait, function()
+				Lava.splash(at, 0.5, 1)
+				Kit.shoot(EMBER, at, GLOW, 10, 10, 26)
+			end)
+		end
+	end
+
 	local n = 0
 	for _, piece in state.model:GetChildren() do
 		if not piece:IsA("MeshPart") or string.sub(piece.Name, 1, 5) == "Scale" then
@@ -397,52 +394,86 @@ function Body.forge(char: Model, root: BasePart, close: boolean)
 			continue
 		end
 		n += 1
-		local seat, open = 0.3 + 0.025 * n, OPEN + 0.014 * n
+		local open = OPEN + 0.016 * n
 		shown(piece, open)
-		-- its lump of lava, that comes out of the ground, sticks to the haft and bursts when the piece is ready
-		local size = math.clamp(piece.Size.Magnitude * 0.62, 0.8, 2)
+		-- its lump of lava: out of the ground, round the body, onto the haft, and open when the piece is ready
+		local size = math.clamp(piece.Size.Magnitude * 0.62, 0.9, 2)
 		local turn, stuck, burst = Lava.turned(), false, false
-		local from = floor.position + Vector3.new(math.random() - 0.5, -0.4, math.random() - 0.5) * 1.6
-		Lava.show(if n % 2 == 0 then "RockA" else "RockB", seat - 0.2, open - seat + 0.34, function(part, age)
-			local k, gone = math.clamp(age / 0.2, 0, 1), math.clamp((age - 0.2 - open + seat) / 0.14, 0, 1)
-			local at = from:Lerp(piece.CFrame.Position, k * k)
-			Lava.put(part, CFrame.new(at) * piece.CFrame.Rotation * turn, size * (0.4 + 0.6 * k) * (1 - gone))
-			Lava.heat(part, 0.8 - 0.25 * k + 0.45 * gone)
-			if k == 1 and not stuck then
+		local from, lock = 0.04 + 0.022 * n, 0.42 + 0.036 * n
+		local start, spin = n * 2.4, if n % 2 == 0 then 1 else -1
+		Lava.show(if n % 2 == 0 then "RockA" else "RockB", from, open - from + 0.12, function(part, age)
+			local now = age + from
+			local rise, fly = smooth((now - from) / 0.28), math.clamp((now - lock) / 0.17, 0, 1)
+			local gone = math.clamp((now - open) / 0.12, 0, 1)
+			-- the ring: before the eyes in first person, else round the body
+			local ring = if close then workspace.CurrentCamera.CFrame * CFrame.new(0, 0.2, -7.5) else char:GetPivot()
+			local angle, wide = start + spin * age * 6.5, if close then 3.6 else 3.3
+			local at = ring
+				* Vector3.new(
+					math.cos(angle) * wide,
+					if close then math.sin(angle) * 1.9 else -0.8 + (n % 4) * 1.1,
+					if close then 0 else math.sin(angle) * wide
+				)
+			at = Vector3.new(at.X, ground - 0.5 + (at.Y - ground + 0.5) * rise, at.Z)
+			local place = seat(piece)
+			at = at:Lerp(place.Position, fly * fly)
+			Lava.put(part, CFrame.new(at) * place.Rotation * turn, size * (0.5 + 0.5 * rise) * (1 - gone))
+			Lava.heat(part, 0.95 - 0.35 * fly + 0.4 * gone)
+			if fly == 1 and not stuck then
 				stuck = true
 				state.kick = 0.6
-				Kit.shoot(EMBER, CFrame.new(at), GLOW, 5, 4, 10)
+				Kit.shoot(EMBER, CFrame.new(at), GLOW, 7, 5, 13)
 			end
 			if gone > 0 and not burst then
 				burst = true
 				Lava.throw({
 					at = at,
-					way = (at - root.CFrame * HEART) * 6 + ahead * 5 + Vector3.yAxis * 8,
-					loose = if close then 3 else 7,
+					way = (at - seat(root) * HEART) * 6 + ahead * 5 + Vector3.yAxis * 8,
+					loose = if close then 3 else 8,
 					amount = 2,
-					size = 0.55,
-					heat = 0.75,
+					size = if close then 0.3 else 0.55,
+					heat = 0.8,
 					life = 0.8,
 				})
 			end
 		end)
 	end
-	task.delay(1.1, function() -- open: one hard flash and a last crown of sparks
-		if root.Parent then
-			local at = root.CFrame * CFrame.new(HEART)
-			state.flush, state.kick = 1.6, 1
-			Kit.flash(at.Position, LIGHT, 13)
-			Lava.throw({
-				at = at.Position,
-				way = ahead * 8 + Vector3.new(0, 9, 0),
-				loose = if close then 6 else 13,
-				amount = 12,
-				size = 0.5,
-				heat = 0.95,
-				life = 0.7,
-				names = Lava.FLAKES,
-			})
+
+	task.delay(TEAR, function() -- the haft comes out
+		Lava.throw({
+			at = floor.position,
+			way = ahead * 14 + Vector3.yAxis * 24,
+			loose = 9,
+			amount = 12,
+			size = 0.65,
+			heat = 0.9,
+			life = 1.3,
+			floor = ground,
+		})
+	end)
+	task.delay(FINALE, function() -- open: one hard flash, the ring of spouts and a crown of sparks
+		if not root.Parent then
+			return
 		end
+		local at = seat(root) * CFrame.new(HEART)
+		state.flush, state.kick = 1.6, 1
+		Kit.flash(at.Position, LIGHT, 13)
+		for i = -2, 2 do
+			local spot = Kit.floor((side * CFrame.Angles(0, i * 0.75, 0)) * Vector3.new(0, 2, -6.6))
+			if spot then
+				Lava.gush(CFrame.new(spot.position), 0.03 * math.abs(i), 0.34, 0.85 - 0.1 * math.abs(i), 0.95)
+			end
+		end
+		Lava.throw({
+			at = at.Position,
+			way = ahead * 8 + Vector3.new(0, 9, 0),
+			loose = if close then 6 else 14,
+			amount = 14,
+			size = 0.5,
+			heat = 0.95,
+			life = 0.7,
+			names = Lava.FLAKES,
+		})
 	end)
 end
 
