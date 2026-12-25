@@ -225,13 +225,16 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 	task.delay(RULES.delay, function()
 		local view = workspace.CurrentCamera.CFrame
 		for i, middle in bodies do
-			Cut.star(middle + Vector3.yAxis * 0.8, 11 * size, true, 1.9)
-			Cut.dashes(middle, Vector3.yAxis * 60 * size, 26 * scale, 180)
-			-- one great cross over the first, a single cut over the others
-			local tilts: { number } = if i == 1 then { 28, 146 } else { 28 }
+			local first = i == 1
+			local chest = middle + Vector3.yAxis * 0.8
+			Cut.star(chest, (if first then 11 else 4.5) * size ^ 0.6, true, 1.9)
+			Cut.dashes(middle, Vector3.yAxis * 60 * size, (if first then 26 else 10) * scale, 180)
+			-- one great cross over the first, a single thinner cut over each other one, no two at the same angle
+			local tilts: { number } = if first then { 28, 146 } else { 28 + i * 47 }
+			local long, wide = (if first then 34 else 20) * size ^ 0.7, (if first then 0.42 else 0.2) * size ^ 0.3
 			for _, tilt in tilts do
 				local way = view:VectorToWorldSpace(Vector3.new(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
-				Cut.land(middle + Vector3.yAxis * 0.8, way, 34 * size ^ 0.7, 0.5 * size ^ 0.3, 0, 10 * scale, 2.4)
+				Cut.land(chest, way, long, wide, 0, 10 * scale, 2.4)
 			end
 		end
 		for i = 1, 10 do
