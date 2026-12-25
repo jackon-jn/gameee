@@ -1688,6 +1688,9 @@ Walks are straight, with a path search only when the line is blocked (at most on
 
 Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
 
+**Meeting spot.** Each village has one thing at its meeting spot, one of three (`shared/MeetingThings`), another one
+each morning. T shows a line about it. No reward, no remote: the server builds it and the client shows the line.
+
 **Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The prompt shows the price. The server checks that the buyer is alive, near (16 studs), not wanted and has not struck this keeper, half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
 
 **Hill road.** Two people in `Townsfolk.PASSERSBY` (a traveller on the road, a stallkeeper in the hub market) only talk: each `T` says their next line through `Townsfolk.Talk(id, "chat", n)`. They stand on `NPC_Anchor` parts with `Giver` `hilltraveller` and `stallkeeper`, and the signpost is a `Readable` part with `Page` `HillSignpost`; the map places all three.
