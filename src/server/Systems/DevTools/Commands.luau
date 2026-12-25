@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AdminCommands = require(ReplicatedStorage.Shared.AdminCommands)
+local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local ManaConfig = require(ReplicatedStorage.Shared.Mana)
 local Realms = require(ReplicatedStorage.Shared.Realms)
@@ -107,7 +108,12 @@ end
 -- Next to `root`, or right where it is when a wall or a drop is beside it.
 local function beside(root: BasePart): Vector3
 	local side = root.CFrame.RightVector * BESIDE
-	if workspace:Raycast(root.Position, side, solid()) or not groundBelow(root.Position + side) then
+	local ground = groundBelow(root.Position + side)
+	if
+		not ground
+		or root.Position.Y - ground.Y > BodyConfig.LARGE_DROP
+		or workspace:Raycast(root.Position, side, solid())
+	then
 		return root.Position
 	end
 	return root.Position + side
