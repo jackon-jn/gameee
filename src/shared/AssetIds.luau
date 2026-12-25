@@ -8,6 +8,7 @@ AssetIds.ANIMATIONS = {
 	MineSwing = "", -- one swing, MiningConfig.SWING_TIME long
 	RideTrot = "", -- looped, sitting
 	RideGallop = "", -- looped, leaning forward
+	RideRear = "", -- once, MountConfig.REAR_TIME long, holding on
 	SwimIdle = "", -- looped, upright in the water
 	SwimStroke = "", -- looped, lying forward
 	SpinDash = "", -- one spin, SwimConfig.SPIN_TIME long
