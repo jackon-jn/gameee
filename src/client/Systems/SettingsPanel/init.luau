@@ -383,7 +383,10 @@ local function build(): ScreenGui
 		tier.Activated:Connect(function()
 			Quality.cycle()
 			tier.Text = tierLabel()
-			Settings.set(Quality.savedKey(), if Quality.tier() == "Auto" then 0 else table.find(TIER_IDS, tierId()) or 0)
+			Settings.set(
+				Quality.savedKey(),
+				if Quality.tier() == "Auto" then 0 else table.find(TIER_IDS, tierId()) or 0
+			)
 		end)
 		keep(Players.LocalPlayer:GetAttributeChangedSignal("QualityTier"):Connect(function()
 			tier.Text = tierLabel()
