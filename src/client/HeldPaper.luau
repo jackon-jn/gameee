@@ -405,7 +405,7 @@ local function begin(camera: Camera, root: BasePart)
 		end
 		rayParams.FilterDescendantsInstances = { character, camera }
 	end
-	HudFade.hide(HUD_BELOW)
+	HudFade.hide("Paper", HUD_BELOW)
 	promptsWere = ProximityPromptService.Enabled
 	ProximityPromptService.Enabled = false
 	if not mouseGui then
@@ -449,10 +449,10 @@ local function finish(restoreCamera: boolean, atOnce: boolean)
 	for _, sheet in sheets do
 		sheet.part.Parent = nil
 	end
-	HudFade.show(atOnce)
+	HudFade.show("Paper", atOnce)
 	ProximityPromptService.Enabled = promptsWere
 	if mouseGui then
-		mouseGui.Enabled = false
+		mouseGui.Parent = nil -- out of HudFade's sight, so a hide that stands cannot bring it back
 	end
 	for _, sheet in sheets do
 		sheet.paper.surface.Enabled = false
