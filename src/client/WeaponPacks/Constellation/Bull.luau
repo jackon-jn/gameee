@@ -301,7 +301,11 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 	for index in LINKS do
 		lines[index] = Sky.piece(host, "chain")
 	end
-	local wake = { Sky.piece(host, "veil"), Sky.piece(host, "night"), Sky.piece(host, "veil") }
+	local wake = {
+		Sky.piece(host, "veil", nil, true),
+		Sky.piece(host, "night", nil, true),
+		Sky.piece(host, "veil", nil, true),
+	}
 	local heading = CFrame.lookAt(Vector3.zero, -from).Rotation
 	local stop = at + from * (HEAD * scale)
 	local spots: { Vector3 } = table.create(#POINTS)

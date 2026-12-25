@@ -42,7 +42,7 @@ local BESIDE = { { side = 0.62, high = 0.3, late = 0.16 }, { side = -0.5, high =
 -- A stab from `from` to `to` in the space of `body`, `seconds` long until the head arrives.
 function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, wide: number, near: boolean)
 	local host = Sky.host()
-	local sky, main = Sky.piece(host, "veil"), Sky.piece(host, "lance")
+	local sky, main = Sky.piece(host, "veil", nil, true), Sky.piece(host, "lance")
 	local thread = Sky.piece(host, "chain")
 	local thin = {}
 	for index in BESIDE do

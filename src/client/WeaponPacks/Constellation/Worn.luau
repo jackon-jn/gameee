@@ -216,6 +216,7 @@ local function build(char: Model, root: BasePart): Rig
 			local size = (if index == 5 or index == 6 then 0.8 else 1.25)
 				+ 0.15 * math.sin(now * 5 + index * 2)
 				+ rig.flare[index] * 2.2
+				+ (if fall then 1.1 else 0)
 			Sky.star(stars[index], at, size * whole, clear)
 		end
 		for index, pair in LINKS do
@@ -229,8 +230,10 @@ local function build(char: Model, root: BasePart): Rig
 			Sky.star(sparks[index], a:Lerp(b, math.min(s, 1)), 0.9 * whole, if runs then clear + (1 - clear) * s else 1)
 		end
 		-- night sky fills the head
-		local dark = if fall then Sky.ease(fall, 0, 0.18) else 1 - grown * (if near then 0.55 else 0.8)
-		Head.place(head, plane, SCALE * whole * (0.35 + 0.65 * grown), dark)
+		local dark = if fall then Sky.ease(fall, 0.03, 0.3) else 1 - grown * (if near then 0.55 else 0.8)
+		-- a broken head bursts outward
+		local size = if fall then 1 + 1.6 * fall else 0.35 + 0.65 * grown
+		Head.place(head, plane, SCALE * whole * size, dark)
 		return true
 	end, function()
 		host:Destroy()
@@ -266,7 +269,10 @@ end
 
 function Worn.raise(char: Model, root: BasePart)
 	local rig = rigOf(char, root)
-	rig.raised, rig.fall = os.clock(), nil
+	rig.raised = os.clock()
+	if rig.raised > rig.broken then
+		rig.fall = nil -- a key still held must not stop a broken shield from falling
+	end
 	for index in rig.flare do
 		rig.flare[index] = 0.5
 	end
@@ -287,7 +293,10 @@ function Worn.struck(char: Model, root: BasePart, kind: string)
 	rig.run = now
 	if kind == "guardBreak" then
 		rig.broken, rig.fall = now + 1, now
-		Sky.sparks(at, -ahead + Vector3.yAxis, 14, small)
+		Sky.ring(at, 12, 0.45)
+		Sky.flash(at, 6 * small, 0.3)
+		Sky.sparks(at, -ahead + Vector3.yAxis, 22, 1.2 * small)
+		Kit.flash(at, Sky.NIGHT, 16)
 		return
 	end
 	rig.bend = if kind == "parry" then -0.9 else 1

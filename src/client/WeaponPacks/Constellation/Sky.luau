@@ -45,7 +45,7 @@ local LIGHT = {
 }
 
 -- One drawn thing: a beam and its two ends, in world space.
-export type Piece = { from: Attachment, to: Attachment, beam: Beam, last: number }
+export type Piece = { from: Attachment, to: Attachment, beam: Beam, last: number, soft: boolean? }
 
 function Sky.ease(t: number, from: number, to: number): number
 	local s = math.clamp((t - from) / (to - from), 0, 1)
@@ -74,7 +74,8 @@ function Sky.host(): Part
 	return host
 end
 
-function Sky.piece(host: BasePart, kind: Kind, color: Color3?): Piece
+-- `soft`: its two ends melt away, for a piece whose picture is cut off square.
+function Sky.piece(host: BasePart, kind: Kind, color: Color3?, soft: boolean?): Piece
 	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
 	local beam = Instance.new("Beam")
 	local light = (LIGHT :: { [string]: { number } })[kind]
@@ -83,14 +84,14 @@ function Sky.piece(host: BasePart, kind: Kind, color: Color3?): Piece
 	beam.TextureMode = Enum.TextureMode.Stretch
 	beam.TextureLength, beam.TextureSpeed = 1, 0
 	beam.FaceCamera = true
-	beam.Segments = 1
+	beam.Segments = if soft then 12 else 1
 	beam.LightInfluence = 0
 	beam.LightEmission, beam.Brightness = light[1], light[2]
 	beam.Color = ColorSequence.new(color or Color3.new(1, 1, 1))
 	beam.Transparency = NumberSequence.new(1)
 	beam.Enabled = false
 	from.Parent, to.Parent, beam.Parent = host, host, host
-	return { from = from, to = to, beam = beam, last = 1 }
+	return { from = from, to = to, beam = beam, last = 1, soft = soft }
 end
 
 -- `clear` 0 is fully drawn, 1 is gone.
@@ -98,7 +99,15 @@ function Sky.fade(piece: Piece, clear: number)
 	if math.abs(piece.last - clear) > 0.01 or (clear >= 1) ~= (piece.last >= 1) then
 		piece.last = clear
 		piece.beam.Enabled = clear < 0.99
-		piece.beam.Transparency = NumberSequence.new(math.clamp(clear, 0, 1))
+		local seen = math.clamp(clear, 0, 1)
+		piece.beam.Transparency = if piece.soft
+			then NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.25, seen),
+				NumberSequenceKeypoint.new(0.6, seen),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			else NumberSequence.new(seen)
 	end
 end
 

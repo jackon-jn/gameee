@@ -62,6 +62,13 @@ local function draw(sign: Written, mine: boolean, dt: number)
 		local home = face * (PLACES[index] * SCALE * grown)
 		local out = math.clamp(gone * 1.5 - index * 0.08, 0, 1)
 		dot.at = dot.from:Lerp(home, Sky.ease(age, 0.05, GLIDE)) + Vector3.yAxis * (out * 1.2)
+		-- a runner leaves the stars behind: they fade before they pass right by the eye
+		if not near then
+			local away = (dot.at - view.Position).Magnitude
+			local last = sign.dots[index - 1]
+			away = if last then math.min(away, (last.at - view.Position).Magnitude) else away
+			out = math.max(out, 1 - Sky.ease(away, 4, 9))
+		end
 		-- it opens wide, then settles and breathes
 		local size = (3.4 - 1.8 * Sky.ease(age, 0.06, 0.3)) * math.min(age / 0.05, 1)
 		size *= 1 + 0.12 * math.sin(now * 7 + index * 2)
