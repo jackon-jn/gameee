@@ -21,7 +21,9 @@ export type Hunt = {
 local Hunt = {}
 
 Hunt.ID = "hunt" -- its row on the board, beside Journal.SIDE's
+Hunt.SWAP = "swap" -- the row beside a running hunt that has another beast to go after instead
 Hunt.TITLE = "The Captain's Hunt"
+Hunt.SWAP_TITLE = "Drop your hunt for this one"
 Hunt.GIVER = "Captain Ressa"
 Hunt.SIGNS = 3
 Hunt.GOAL = Hunt.SIGNS + 1 -- the signs and the beast

@@ -107,9 +107,10 @@ end
 
 -- The hunt's words travel in a row of Journal.Data, which no remote name covers: each field the server sends is parsed and
 -- used by the page that draws the row (docs/MVP-SPEC.md, "The hunt"). `site` is for the maps: Minimap reads it.
-local huntRow = string.match(fs.readFile("src/server/Systems/Journal/Hunt.luau"), "function Hunt%.row.-return (%b{})")
+local huntRow =
+	string.match(fs.readFile("src/server/Systems/Journal/Hunt.luau"), "local function row%b().-return (%b{})")
 if not huntRow then
-	table.insert(problems, "Journal/Hunt.luau: Hunt.row returns no table")
+	table.insert(problems, "Journal/Hunt.luau: row() returns no table")
 end
 for _, file in { "Ui", "QuestsTab" } do
 	local source = fs.readFile(`src/client/Systems/MemoryBook/{file}.luau`)
