@@ -190,8 +190,12 @@ local function showProse(text: string, urgent: boolean)
 		label.MaxVisibleGraphemes = i
 		task.wait(1 / LETTERS_PER_SECOND)
 	end
-	if urgent or not urgentWaits() then
-		task.wait(HOLD)
+	local held = 0 -- the time it stood in sight: a window opened over it does not eat it
+	while held < HOLD and (urgent or not urgentWaits()) do
+		local step = task.wait(0.25)
+		if urgent or not covered() then
+			held += step
+		end
 	end
 	Sounds.play("PageTurn")
 	TweenService:Create(page, TweenInfo.new(FADE), { BackgroundTransparency = 1 }):Play()

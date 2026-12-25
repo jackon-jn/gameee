@@ -427,7 +427,8 @@ function Theme.label(parent: Instance, text: string, options: LabelOptions?): Te
 	limit.MaxTextSize = textSize(opts.size)
 	limit.MinTextSize = Theme.TEXT_CAPTION
 	limit.Parent = label
-	if not paper then
+	local ink = label.TextColor3
+	if not paper and ink.R + ink.G + ink.B > 1 then -- dark text on a chip would only get a dirty halo
 		softShade(label)
 	end
 	label.Parent = parent
