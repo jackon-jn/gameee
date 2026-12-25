@@ -2,7 +2,7 @@
 -- The words of the server's book (docs/MVP-SPEC.md, "One book per server"): lines per kind of note, per reader (`self`:
 -- it is about them, `other`) and per tone. Only the server reads this and sends the finished line.
 -- {braces} are filled from the note; a line whose braces the note cannot fill is passed over. {at} is {place} with its
--- "at", "in" or "near". `foot` is a footnote; `when` names something only this reader did (struckLast, didMost).
+-- "at", "in" or "near". `foot` is a footnote; `when` names something only this reader did (struckLast, didMost, helped).
 -- A line says who, where and what it cost. Refused in review: moods, lists of three, riddles, lines for any game.
 local Chronicle = require(script.Parent.Chronicle)
 
@@ -79,20 +79,41 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 		},
 	},
 	rally = {
+		self = {
+			neutral = {
+				{ text = "The beacon {at} is lit because of you. {boss} is on its way there." },
+				{ text = "{boss} is coming to {place}. You got there first, which was the idea." },
+				{
+					text = "You called, and now there is a fire {at}. {boss} will have seen it.",
+					foot = "So has everybody else.",
+				},
+			},
+			order = {
+				{ text = "You called it in time. {boss} is coming to {place}, and others are reading this too." },
+				{ text = "The beacon is lit {at} because you asked. Wait for company before {boss} gets there." },
+			},
+			chaos = {
+				{ text = "You lit a beacon {at} for {boss}. Most people would have gone home." },
+				{ text = "{boss} is coming to {place}, and you are the one who called it. Stand somewhere sensible." },
+			},
+		},
 		other = {
 			neutral = {
 				{ text = "The beacon is lit {at}. {boss} is on its way there." },
+				{ text = "{who} had the beacon lit {at}. {boss} is on its way." },
 				{ text = "{boss} is coming to {place}.", foot = "The guards are staying in town." },
 				{ text = "Needed {at}: anybody with a weapon. {boss} is due when the beacon burns down." },
 			},
 			order = {
 				{ text = "{boss} is coming to {place}. Bring somebody who can set a broken arm." },
 				{ text = "The beacon is lit {at} for {boss}. Go now.", foot = "Whoever does their share is paid." },
+				{ text = "{who} lit the beacon {at} and should not have to face {boss} alone." },
 				{ text = "{place} needs you before {boss} gets there. I will keep the page open." },
 			},
 			chaos = {
 				{ text = "{boss} is coming to {place}, and somebody lit a beacon so that it finds the way." },
 				{ text = "There is a beacon {at}. {boss} is invited. So are you.", foot = "They pay, if you hit it." },
+				{ text = "{who} lit a beacon {at} on purpose. {boss} is coming to see why." },
 				{ text = "The plan is to run to {place} and be there when {boss} is. That is the whole plan." },
 			},
 		},
@@ -105,6 +126,10 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 				{ text = "The last blow on {boss} was yours. It took {time}, {at}.", when = "struckLast" },
 				{ text = "Nobody did more to {boss} than you. {place} is quiet again.", when = "didMost" },
 				{ text = "{boss} fell {at} after {time}, and you were in it." },
+				{
+					text = "{boss} fell {at}. You helped the ones who fought it, and that counts here.",
+					when = "helped",
+				},
 				{ text = "{time} {at}, and {boss} is down. Your part of that was {share}." },
 			},
 			order = {
@@ -116,6 +141,10 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 				},
 				{ text = "{last} got the last blow on {boss} {at}. Your {share} got it that far." },
 				{ text = "{boss} fell {at} after {time}. You were part of it, and the page says so." },
+				{
+					text = "{boss} is down {at}. You looked out for the people fighting it, and I saw that.",
+					when = "helped",
+				},
 			},
 			chaos = {
 				{ text = "{boss} is dead {at} and {share} of that is on your hands. Wipe them before town." },
@@ -130,6 +159,10 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 				},
 				{ text = "{last} struck last {at}. {share} of {boss} was yours, if they start telling it otherwise." },
 				{ text = "{boss} fell {at} after {time}. You were in it. Between you, you made a mess of the place." },
+				{
+					text = "{boss} is dead {at}. You did the useful part while the others collected the bruises.",
+					when = "helped",
+				},
 			},
 		},
 		other = {
@@ -581,6 +614,8 @@ function ChronicleWords.values(data: Chronicle.Data, reader: number, nameOf: (nu
 	local share = data["credit:" .. reader]
 	if type(share) == "number" and share > 0 then
 		values.share = `{math.max(1, math.floor(share * 100 + 0.5))}%`
+	elseif share then
+		values.helped = "yes"
 	end
 	return values
 end

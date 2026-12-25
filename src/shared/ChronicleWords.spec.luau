@@ -85,7 +85,7 @@ return function()
 		local values = Words.values(FULL, 0, function()
 			return name
 		end)
-		values.share, values.struckLast, values.didMost = "100%", "yes", "yes"
+		values.share, values.struckLast, values.didMost, values.helped = "100%", "yes", "yes", "yes"
 		values.boss, values.fish, values.title = "The Shard of Oryndal", "Fallen Star Koi", "Shard of Oryndal"
 		values.place, values.at = place, `near {place}`
 		return values
@@ -149,6 +149,33 @@ return function()
 	has(helper, "58%")
 	has(watcher, "Aster")
 	assert(not string.find(doer :: string, "Aster") and not string.find(helper :: string, "Bram"), "you are not a name")
+
+	-- A share of 0 is somebody who only helped: a line for them, in every tone, that never speaks of their wounds.
+	fell["credit:" .. WATCHER] = 0
+	for tone: any, thanks in { neutral = "You helped", order = "You looked out", chaos = "the useful part" } do
+		local memory, thanked = {}, false
+		for turn = 1, 12 do
+			local text = line("bossFell", fell, WATCHER, memory, turn, tone) :: string
+			assert(not string.find(text, "%", 1, true), `{tone}: a helper has no share: {text}`)
+			assert(
+				not string.find(line("bossFell", FULL, DOER, memory, turn, tone) :: string, thanks),
+				"not for a fighter"
+			)
+			thanked = thanked or string.find(text, thanks) ~= nil
+		end
+		assert(thanked, `{tone}: the helper reads that they helped`)
+	end
+
+	-- The hunter who called the event reads that they did; the others read who it was, or nothing about it when nobody did.
+	has(line("rally", FULL, DOER), "because of you")
+	local calledIn, nobodyIn = {}, {}
+	local callerNamed = false
+	for turn = 1, 12 do
+		callerNamed = callerNamed or string.find(line("rally", FULL, WATCHER, calledIn, turn) :: string, "Aster") ~= nil
+		local text = line("rally", plain("rally"), WATCHER, nobodyIn, turn) :: string
+		assert(not string.find(text, Words.NOBODY), `nobody called it: {text}`)
+	end
+	assert(callerNamed, "the others read who called")
 
 	-- One player who did everything is not named twice, and a player who left is a traveller.
 	local alone: Chronicle.Data =
