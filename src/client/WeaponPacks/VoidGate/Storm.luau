@@ -62,7 +62,8 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	end
 	local wide = math.max(size.X, size.Z)
 	local k = math.clamp(math.max(size.Y / 5, wide / 5), 1, 2.2)
-	local ring = math.max(wide / 2 + 2.8 * k, 5.8 * k) -- from the middle to a door
+	local giant = wide > 9
+	local ring = if giant then 8.4 else math.max(wide / 2 + 2.8 * k, 5.8 * k) -- from the middle to a door
 	local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
 	local root = char.PrimaryPart
 	local way = if root then heart - root.Position else Vector3.zAxis
@@ -70,6 +71,9 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local ahead = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
 	local side = ahead:Cross(Vector3.yAxis)
 	local floor = Kit.ground(heart, size.Y + 6) + Vector3.new(0, 0.25, 0)
+	if giant then -- behind its broad body nobody would see the arch: it stands on the side of the wielder
+		heart -= ahead * math.clamp(way.Magnitude - 4.5, 0, wide / 2 - 1)
+	end
 	Voice.storm(heart, BEATS, ALL, SHUTS)
 
 	-- under its feet
@@ -86,7 +90,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local doors: { CFrame } = {}
 	for i = 1, DOORS do
 		local a = rad(SPAN * (2 * (i - 1) / (DOORS - 1) - 1))
-		local out = (side * math.sin(a) + Vector3.yAxis * math.cos(a) + ahead * 0.7).Unit
+		local out = (side * math.sin(a) + Vector3.yAxis * math.cos(a) + ahead * (if giant then -0.35 else 0.7)).Unit
 		local climbs = (Vector3.yAxis * math.sin(math.abs(a)) - side * math.cos(a) * (if a < 0 then -1 else 1))
 		local door = CFrame.lookAlong(heart + out * ring, -out, climbs - ahead * 0.55) * CFrame.Angles(HOOK, 0, 0)
 		doors[i] = door

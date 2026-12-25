@@ -91,12 +91,13 @@ local function farOf(root: BasePart, step: number, rate: number)
 	local look = root.CFrame.LookVector
 	local ahead = Vector3.new(look.X, 0, look.Z).Unit
 	local middle, size = root.Position + ahead * AHEAD, Vector3.new(3, 5, 2)
-	local body: Model? = nil
+	local body: Model?, gap = nil, AHEAD
 	if foe then
 		body = Souls.bodyOf(foe)
 		middle, size = Dust.box(foe)
 		local flat = (middle - root.Position) * Vector3.new(1, 0, 1)
 		ahead = if flat.Magnitude > 0.5 then flat.Unit else ahead
+		gap = flat.Magnitude
 	end
 	local from = if body then body:GetPivot().Position else Vector3.zero
 	local space = CFrame.fromMatrix(Vector3.zero, ahead:Cross(Vector3.yAxis), Vector3.yAxis)
@@ -104,7 +105,8 @@ local function farOf(root: BasePart, step: number, rate: number)
 	local k = math.clamp(math.max(size.Y / 5, wide / 5), 1, 1.8) -- on a giant bigger ones would hide the wielder
 	local giant = k > 1.3
 	if giant then -- its middle is deep inside: the blow lands on the side of it that the wielder sees
-		middle += Vector3.new(0, math.min(size.Y / 2, 5) - size.Y / 2, 0) - ahead * math.max(wide / 2 - 1, 0)
+		middle += Vector3.new(0, math.min(size.Y / 2, 5) - size.Y / 2, 0)
+		middle -= ahead * math.clamp(gap - 4, 0, wide / 2 - 1) -- a broad one can be shallow: never behind the wielder
 	end
 	-- before one's own eyes the doors stand further to the side, or they hide the enemy
 	local eyes = mine(root.Parent :: Model)
