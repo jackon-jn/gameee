@@ -23,6 +23,7 @@ local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 local BOULDER = "rbxassetid://77540803402899" -- the mesh of Boulder_C, already all over the map
 local TEAL = Color3.fromRGB(90, 225, 205)
 local WARM = Color3.fromRGB(255, 180, 100) -- at the mouth and where the way leads up, and in the mine's top level
+local PALE = Color3.fromRGB(255, 205, 150) -- what a flame throws on brown rock and ore: WARM turns both one orange
 local MOSS = Color3.fromRGB(196, 240, 190)
 local VIOLET = Color3.fromRGB(150, 130, 255)
 local DUSTY = Color3.fromRGB(185, 140, 215)
@@ -428,7 +429,7 @@ return function(Kit: any): string
 					box("LampStem", Vector3.new(0.2, 1, 0.2), cf * CFrame.new(0, 3.4, -1.85), "Iron", false)
 					local lamp = hidden("CartLamp", (cf * CFrame.new(0, 4.2, -1.85)).Position)
 					Hearth.flame(lamp, 1.2)
-					light(lamp, WARM, 28, 1)
+					light(lamp, PALE, 28, 1)
 					local rust = Color3.fromRGB(150, 88, 64)
 					for i = -1, 1 do
 						local load = cf * CFrame.new(i * 0.4, 2.7, i * 1.1) * CFrame.Angles(i, i * 2, 0)
@@ -480,7 +481,7 @@ return function(Kit: any): string
 			Kit.tag(fire, "AmbientLoop", { Loop = "FireLoop" })
 			-- the flame is too high to light the ground at night: a pale light low down, on the side people arrive from
 			local low = hidden("GroundLight", flameAt - Vector3.new(0, 7, 0) - ahead * 5)
-			light(low, Color3.fromRGB(255, 205, 150), 40, 0.5)
+			light(low, PALE, 40, 0.5)
 		end
 		-- the name, on the right of the way in and turned to whoever arrives
 		local at = mouth - ahead * 10 + across * (half + 6)
@@ -506,10 +507,10 @@ return function(Kit: any): string
 			end
 		end
 
-		-- The way out: a warm lamp where a tunnel climbs away from a lower level, beside its lane.
+		-- The way out: a warm lamp where a tunnel climbs away from a room, beside its lane.
 		for _, tunnel in cave.tunnels do
 			local last, before = tunnel.points[#tunnel.points], tunnel.points[#tunnel.points - 1]
-			if last.Y >= tunnel.points[1].Y or last.Y >= cave.rooms[1].at.Y then
+			if last.Y >= tunnel.points[1].Y then
 				continue
 			end
 			local on = ((last - before) * Vector3.new(1, 0, 1)).Unit
@@ -580,7 +581,7 @@ return function(Kit: any): string
 						-- lit on level 1 only: further down the way out has its lamp and a player their lantern
 						if sets % 3 == 0 and at.Y > cave.rooms[1].at.Y - 1 then
 							local hang = at + Vector3.new(0, tunnel.half * 2 - 1.8, 0)
-							light(glow("Lantern", hang, 0.9, WARM), WARM, 24, 1)
+							light(glow("Lantern", hang, 0.9, WARM), PALE, 24, 1)
 						end
 					end
 					walked += length

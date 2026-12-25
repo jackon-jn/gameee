@@ -70,7 +70,7 @@ for _, levels in CAVES do
 	for _, dark in levels do
 		dark.outdoor = dark.ambient
 		dark.brightness, dark.exposure, dark.saturation, dark.contrast = 0.4, 0, -0.05, 0.05
-		dark.density, dark.haze, dark.glare, dark.rays, dark.motes = 0.3, 1, 0, 0, 0
+		dark.density, dark.haze, dark.glare, dark.rays, dark.motes = 0.3, 1, 0, 0, 10
 	end
 end
 local EYE = 10 -- studs over a floor within which the camera still counts as standing on it
