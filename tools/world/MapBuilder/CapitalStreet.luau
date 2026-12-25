@@ -410,11 +410,18 @@ local SOUNDS = {
 
 local function sounds(Kit: any, parent: Instance, HL: any)
 	for _, s in SOUNDS do
-		local at: Vector2 = HL[s.spot] or HL.BUILDINGS[s.spot].c
+		local house = HL.BUILDINGS[s.spot]
+		-- the tavern's door is on its south side
+		local at: Vector2 = HL[s.spot] or house.c + Vector2.new(0, house.size.Y / 2 + 2)
 		local part =
 			Kit.part(parent, s.loop, Vector3.one, P.cf(at.X, HL.groundY(at.X, at.Y) + s.height, at.Y), "Iron", false)
 		part.Transparency = 1
 		Kit.tag(part, "AmbientLoop", { Loop = s.loop, Range = s.range })
+		if s.spot == "BELL_TOWER" then -- heard from farther than parts are streamed
+			local own = Kit.model(parent, "Bell")
+			own.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			part.Parent = own
+		end
 	end
 end
 
