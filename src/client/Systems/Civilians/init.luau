@@ -378,14 +378,25 @@ local function remove(model: Instance)
 	end
 end
 
--- A keeper's prompt says what the kit costs this player, as the apothecary's does.
+-- A keeper's prompt says what the kit costs this player, or that there is no sale, while it is on screen.
 local function onPromptShown(prompt: ProximityPrompt)
 	local model = prompt:FindFirstAncestorOfClass("Model")
-	if model and model:GetAttribute("Keeper") then
-		local race = tostring(model:GetAttribute("Race"))
-		local price = ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
-		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Buy first-aid kit"
+	if not (model and model:GetAttribute("Keeper")) then
+		return
 	end
+	local function say()
+		local race = tostring(model:GetAttribute("Race"))
+		local wary = (tonumber(model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
+		local refused = wary or (tonumber(player:GetAttribute("Bounty")) or 0) > 0 -- the server's own two refusals
+		local price = if refused then nil else ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
+		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Won't sell to you"
+	end
+	say()
+	local mine, theirs = player.AttributeChanged:Connect(say), model.AttributeChanged:Connect(say)
+	prompt.PromptHidden:Once(function()
+		mine:Disconnect()
+		theirs:Disconnect()
+	end)
 end
 
 local function onPrompt(prompt: ProximityPrompt)
