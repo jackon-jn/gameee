@@ -81,7 +81,9 @@ local function showTouchKeys()
 			binding.Parent = made
 		end
 	end
-	screen.Enabled = keys.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local on = keys.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	screen:SetAttribute("Shut", not on) -- a flight that ends while the HUD is hidden: HudFade must not bring them back
+	screen.Enabled = on
 end
 
 local function body(): (Model?, Humanoid?, BasePart?)
