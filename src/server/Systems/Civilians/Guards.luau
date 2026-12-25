@@ -9,11 +9,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(script.Parent.Body)
+local Chronicle = require(script.Parent.Parent.Chronicle)
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Reputation = require(script.Parent.Parent.Reputation)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 
 local CHASERS = 2 -- guards after one player
 local AIM_EVERY = 0.5 -- seconds between two looks at where to run
@@ -191,6 +193,16 @@ local function canGrab(w: Body.Walker): boolean
 	return under ~= nil and under.Material ~= Enum.Material.Water and not bossNear(w.root.Position)
 end
 
+-- The place id of the town someone is taken down in: a village, else the hub (nobody is wanted anywhere else).
+local function town(at: Vector3): string
+	for id, village in Villages do
+		if (Vector2.new(at.X, at.Z) - village.centre).Magnitude <= village.radius then
+			return id
+		end
+	end
+	return "Hub"
+end
+
 -- Holds the player on their knees, then takes them to a post and fines them. Whoever dies or leaves first is let go
 -- with the bounty still on them. The player gets control back on every path.
 local function grab(w: Body.Walker)
@@ -216,6 +228,7 @@ local function grab(w: Body.Walker)
 			if there() then
 				moveTo(w, nearestPost(w.feet))
 				if there() then
+					Chronicle.note("guardDowned", { who = player.UserId, place = town(w.feet) })
 					Net.fire("Civilians.News", player, "Arrested", Reputation.arrest(player))
 				end
 			end
