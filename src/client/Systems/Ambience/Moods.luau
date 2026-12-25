@@ -257,8 +257,13 @@ function Moods.capital(look: Palettes.Look, capital: number, town: number, rain:
 	local clock = Lighting.ClockTime
 	local looks = LightingPresetConfig.CAPITAL
 	look = Palettes.lerp(look, target(look, looks.day), capital * LightingPresetConfig.noonShare(clock))
-	look = Palettes.lerp(look, target(look, looks.rain), capital * rain)
+	look = Palettes.lerp(look, target(look, looks.rain), capital * rain * LightingPresetConfig.noonShare(clock))
 	return Palettes.lerp(look, target(look, looks.night), town * Moods.nightAt(clock))
+end
+
+-- The eclipse look at `weight` (0..1); its numbers are final, so call this after every other grade is added.
+function Moods.eclipse(look: Palettes.Look, weight: number): Palettes.Look
+	return Palettes.lerp(look, target(look, LightingPresetConfig.ECLIPSE), weight)
 end
 
 return Moods
