@@ -212,7 +212,7 @@ local function leftBusy(owner: Player, character: Model, carrying: { [number]: b
 	if owner:GetAttribute("Riding") == true or owner:GetAttribute("Surfing") ~= nil or carrying[owner.UserId] then
 		return true
 	end
-	for _, name in { "Blocking", "Holding", "OnVine", "Crawling" } do
+	for _, name in { "Blocking", "Holding", "OnVine", "Crawling", "HeldFish" } do
 		if character:GetAttribute(name) then
 			return true
 		end
