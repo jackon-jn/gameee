@@ -418,6 +418,8 @@ def game():
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "clockworktitan.glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+    if VIEW == "mesh":  # only the shape, no skin
+        return
     for o in skinned:
         for m in o["mats"]:
             o.data.materials.append(bpy.data.materials[m])
@@ -446,7 +448,7 @@ def game():
             m.node_tree.links.new(m.node_tree.nodes["Principled BSDF"].outputs[0], m.node_tree.nodes["Material Output"].inputs[0])
 
 
-if VIEW == "game":
+if VIEW in ("game", "mesh"):
     game()
     sys.exit()
 
