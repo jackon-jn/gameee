@@ -1,0 +1,585 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "Blade1",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Blade2",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Blade3",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Blade4",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Blade5",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Blade6",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Haft",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Head",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Orb",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Pane",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ShardA",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ShardB",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://136310914438056",
+    "MetalnessMapContent": "rbxassetid://136332506857353",
+    "RoughnessMapContent": "rbxassetid://93682995930430",
+    "NormalMapContent": "rbxassetid://131811720601773",
+    "EmissiveMaskContent": "rbxassetid://77214204131849",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Band",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://127771257835149",
+    "MetalnessMapContent": "rbxassetid://111052388254266",
+    "RoughnessMapContent": "rbxassetid://95613951789602",
+    "NormalMapContent": "rbxassetid://77409054970462",
+    "EmissiveMaskContent": "rbxassetid://103117195796065",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Gate",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://127771257835149",
+    "MetalnessMapContent": "rbxassetid://111052388254266",
+    "RoughnessMapContent": "rbxassetid://95613951789602",
+    "NormalMapContent": "rbxassetid://77409054970462",
+    "EmissiveMaskContent": "rbxassetid://103117195796065",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "LidLeft",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://127771257835149",
+    "MetalnessMapContent": "rbxassetid://111052388254266",
+    "RoughnessMapContent": "rbxassetid://95613951789602",
+    "NormalMapContent": "rbxassetid://77409054970462",
+    "EmissiveMaskContent": "rbxassetid://103117195796065",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "LidRight",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://127771257835149",
+    "MetalnessMapContent": "rbxassetid://111052388254266",
+    "RoughnessMapContent": "rbxassetid://95613951789602",
+    "NormalMapContent": "rbxassetid://77409054970462",
+    "EmissiveMaskContent": "rbxassetid://103117195796065",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut1",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut2",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut3",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut4",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut5",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut6",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut7",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Cut8",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring1",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring2",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring3",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring4",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring5",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring6",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring7",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Ring8",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://115432027976993",
+    "EmissiveMaskContent": "rbxassetid://105636132019712",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Door1",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Door2",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Door3",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Door4",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Sky",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Splinter",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://126648032004703",
+    "EmissiveMaskContent": "rbxassetid://75583141563308",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  }
+ ]
+}

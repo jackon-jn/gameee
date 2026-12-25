@@ -1,0 +1,296 @@
+--!strict
+-- The Void Gate on this client (idea and beats: docs/anims/voidgate.md). In every blow the blade goes into a door beside
+-- its wielder and comes out of another one at the enemy; the sixth blow opens doors all round it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+
+local Client = script.Parent.Parent
+local Souls = require(Client.WeaponFx.Souls)
+
+local Cut = require(script.Cut)
+local Doors = require(script.Doors)
+local Dust = require(script.Dust)
+local Stage = require(script.Stage)
+local Storm = require(script.Storm)
+local Voice = require(script.Voice)
+local Worn = require(script.Worn)
+
+type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
+
+local rad = math.rad
+local rng = Random.new()
+local OPENS = 0.14 -- seconds a door needs to stand open
+local AHEAD = 6.5 -- studs: where the blow goes when nobody is there
+
+-- The door beside the wielder: `at` the second the blade reaches it, its place and the way of the blade there (both in the
+-- space of the root part, measured on the clips), how long the blade stays away. `far`: the second the other door opens.
+type Near = { at: number, place: Vector3, way: Vector3, stays: number, far: number, round: boolean? }
+local NEAR: { Near } = {
+	{ at = 0.38, place = Vector3.new(-3.3, -0.1, -6.3), way = Vector3.new(-0.9, -0.1, 0.35), stays = 0.17, far = 0.31 },
+	{ at = 0.38, place = Vector3.new(2.3, 4, -2.8), way = Vector3.new(0.65, 0.3, 0.7), stays = 0.15, far = 0.31 },
+	{ at = 0.18, place = Vector3.new(4.9, 3.3, 0.1), way = Vector3.new(0.3, -0.65, -0.7), stays = 0.24, far = 0.2 },
+	{
+		at = 0.54,
+		place = Vector3.new(5.3, -0.4, -5),
+		way = Vector3.new(0.7, -0.05, 0.7),
+		stays = 0.22,
+		far = 0.44,
+		round = true,
+	},
+	{ at = 0.76, place = Vector3.new(-3.6, 1.1, -5.4), way = Vector3.new(-0.3, -0.9, -0.2), stays = 0.24, far = 0.64 },
+	{ at = 1.28, place = Vector3.new(0.9, 2.3, -5.1), way = Vector3.new(0.2, -0.75, -0.6), stays = 0.2, far = 0 },
+}
+
+-- The doors at the enemy, in its own space: `way` the blade comes out, `out` from the hand (right, up, away from the
+-- wielder).
+local FAR: { { { way: Vector3, out: Vector3 } } } = {
+	{ { way = Vector3.new(-0.8, 0, -0.6), out = Vector3.new(0.3, 0.95, 0) } },
+	{ { way = Vector3.new(0.7, 0.5, -0.5), out = Vector3.new(0.45, -0.8, 0) } },
+	{ { way = Vector3.new(0.15, -0.88, -0.45), out = Vector3.new(0.9, 0, 0.45) } },
+	{
+		{ way = Vector3.new(-0.95, 0, -0.3), out = Vector3.new(0, 0.5, 0.85) },
+		{ way = Vector3.new(0.95, 0, -0.3), out = Vector3.new(0, 0.5, 0.85) },
+	},
+	{ { way = Vector3.new(0, 0.92, -0.4), out = Vector3.new(-0.8, 0.1, 0.3) } },
+	{},
+}
+
+local function rootOf(char: Model): BasePart?
+	local root = char.PrimaryPart or char:FindFirstChild("Torso")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+-- The near door of blow `step`, as a frame in the space of the root part.
+local function nearOf(step: number): CFrame
+	local near = NEAR[step]
+	return CFrame.lookAlong(near.place, near.way, near.place + Vector3.new(0, 0, 1.5))
+end
+
+-- The far doors of blow `step`: round the enemy in front of `root`, or in the empty air there.
+local function farOf(root: BasePart, step: number, rate: number)
+	local foe = Doors.foe(root, 15)
+	local look = root.CFrame.LookVector
+	local ahead = Vector3.new(look.X, 0, look.Z).Unit
+	local middle, size = root.Position + ahead * AHEAD, Vector3.new(3, 5, 2)
+	local body: Model? = nil
+	if foe then
+		body = Souls.bodyOf(foe)
+		middle, size = Dust.box(foe)
+		local flat = (middle - root.Position) * Vector3.new(1, 0, 1)
+		ahead = if flat.Magnitude > 0.5 then flat.Unit else ahead
+	end
+	local from = if body then body:GetPivot().Position else Vector3.zero
+	local space = CFrame.fromMatrix(Vector3.zero, ahead:Cross(Vector3.yAxis), Vector3.yAxis)
+	local k = math.clamp(size.Y / 5, 1, 2.4)
+	for i, far in FAR[step] do
+		-- `space` looks at the enemy, so away from the wielder is -Z
+		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit
+		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
+		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 * k else math.max(size.X, size.Z) / 2 + 1.7 * k
+		local at = CFrame.lookAlong(middle - way * reach + out.Unit * 0.9 * k, way, out)
+		at = Doors.toEye(at)
+		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
+			return if body and body.Parent then at + (body:GetPivot().Position - from) else at
+		end, k, rate)
+	end
+end
+
+-- The first draw: a door opens on the right, the scythe flies out of it, turning, and into a second one in front; it comes
+-- out of a third above the head, goes once round its wielder and into the hand.
+local FORMED = 1.1 -- seconds after which the real scythe is seen (Systems/Combat/Look)
+local A = CFrame.lookAlong(Vector3.new(4.6, 0.6, 1.5), Vector3.new(-0.75, 0.12, -1))
+local B = CFrame.lookAlong(Vector3.new(-2.6, 1.4, -7), Vector3.new(-0.75, 0.12, -1))
+local C = CFrame.lookAlong(Vector3.new(-0.6, 6.4, 0.6), Vector3.new(0.3, -0.75, -0.6), Vector3.new(1, 0, 0))
+local INTO, COMES, HAND = 0.46, 0.5, 0.86 -- seconds: gone into B, out of C, on its way to the hand
+local THROUGH = 0.2
+
+local function flight(t: number): CFrame
+	if t < INTO then
+		local u = math.clamp((t - 0.1) / (INTO - 0.1), 0, 1)
+		local way = B.Position - A.Position
+		local at = A.Position - way.Unit * 5 + (way + way.Unit * 10) * u
+		-- it lies on its side and turns like a thrown blade
+		return CFrame.new(at)
+			* CFrame.Angles(0, -u * 2.2 * math.pi, 0)
+			* CFrame.Angles(rad(-82), 0, 0)
+			* CFrame.new(0, -2, 0)
+	end
+	-- a turn round the wielder: down from the door, haft inward, blade first
+	local u = math.clamp((t - COMES) / (HAND - COMES), 0, 1)
+	local a = -u * 2 * math.pi
+	local fall = Stage.ease(u, 0, 0.45)
+	local r = 0.6 + 1.6 * math.sin(math.min(u * 1.3, 1) * math.pi / 2)
+	return CFrame.new(0, 6.6 - 6 * fall, 0)
+		* CFrame.Angles(0, a, 0)
+		* CFrame.new(0, 0, -r)
+		* CFrame.Angles(rad(-25 - 60 * fall), 0, 0)
+end
+
+local function reveal(held: Held)
+	local root = rootOf(held.char)
+	if not root then
+		return
+	end
+	local body = root
+	for _, door in
+		{
+			{ frame = A, at = 0, size = 2.5, hold = 0.4 },
+			{ frame = B, at = 0.12, size = 2.5, hold = 0.38 },
+			{ frame = C, at = 0.36, size = 2.7, hold = 0.42 },
+		}
+	do
+		task.delay(door.at, function()
+			local leaned = body.CFrame:ToObjectSpace(Doors.toEye(body.CFrame * door.frame))
+			Doors.open(function()
+				return body.CFrame * leaned
+			end, door.size, door.hold, 8)
+		end)
+	end
+	local pieces: { Stage.Piece } = {}
+	for _, name in Stage.SCYTHE do
+		local piece = Stage.take(name)
+		if piece then
+			piece.part.Transparency = 1
+			table.insert(pieces, piece)
+		end
+	end
+	local rung = false
+	Stage.run(FORMED + 0.04, function(t)
+		if not held.root.Parent or not body.Parent then
+			return
+		end
+		local frame = body.CFrame * flight(t)
+		if t > HAND - 0.12 then
+			frame = frame:Lerp(held.root.CFrame, Stage.ease(t, HAND - 0.12, FORMED - 0.1))
+		end
+		for _, piece in pieces do
+			local place = Stage.at(piece, frame, 1)
+			local rel = body.CFrame:PointToObjectSpace(place.Position)
+			local seen = if t < INTO
+				then A:PointToObjectSpace(rel).Z < -THROUGH and B:PointToObjectSpace(rel).Z > THROUGH
+				else t > COMES and (t > COMES + 0.16 or C:PointToObjectSpace(rel).Z < -THROUGH)
+			piece.part.Transparency = if seen then piece.veil else 1
+			piece.part.CFrame = place
+		end
+		if t > 0.62 and not rung then -- the turn round the wielder is one long cut
+			rung = true
+			Cut.slash(function()
+				return body.CFrame
+					* CFrame.Angles(0, 0, rad(-7))
+					* CFrame.fromMatrix(Vector3.zero, -Vector3.zAxis, Vector3.xAxis)
+			end, 5.6, 0.9, true)
+		end
+	end, function()
+		for _, piece in pieces do
+			Stage.give(piece)
+		end
+	end)
+	task.delay(FORMED - 0.06, function()
+		if held.root.Parent then
+			local eye = held.root.CFrame * Vector3.new(0.1, 4.05, 0)
+			Dust.star(eye, 0.9, nil, 0)
+			Dust.burst(eye, 13, math.ceil(26 * held.scale), 0.7)
+			Worn.blink(held.char)
+		end
+	end)
+end
+
+local pack = {
+	form = Stage.GLOW,
+
+	wear = function(held: Held, model: Model, _second: Model?)
+		return Worn.wear(held.char, held.root, held.scale, model)
+	end,
+
+	reveal = reveal,
+
+	-- Every later draw: a door at the shoulder, and the haft is pulled out of it.
+	draw = function(held: Held)
+		local root = rootOf(held.char)
+		if root then
+			local door = CFrame.lookAlong(Vector3.new(1.1, 1.7, 0.9), Vector3.new(0.5, 0.6, -0.6))
+			Doors.open(function()
+				return root.CFrame * door
+			end, 1.35, 0.2, 5)
+		end
+	end,
+
+	swing = function(held: Held, step: number, _clip: WeaponAnims.Clip, speed: number, _full: boolean)
+		local near = NEAR[step]
+		local root = rootOf(held.char)
+		if not near or not root then
+			return
+		end
+		local rate = math.clamp(speed, 0.75, 2)
+		local place = nearOf(step)
+		task.delay(math.max(near.at / speed - OPENS, 0), function()
+			local model = Worn.model(held.char)
+			if model and root.Parent then
+				Doors.enter(root, model, place, OPENS + near.stays / rate, 2.25)
+			end
+		end)
+		-- the slit it cuts on its way there
+		task.delay(math.max(near.at / speed - 0.1 / rate, 0), function()
+			if not root.Parent then
+				return
+			end
+			if near.round then
+				local flat = CFrame.Angles(0, 0, rad(-6))
+					* CFrame.fromMatrix(Vector3.new(0, -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
+				Cut.slash(function()
+					return root.CFrame * flat
+				end, 6.6, rate, true)
+			else
+				Doors.slit(function()
+					return root.CFrame * place
+				end, 5.4, rate, true)
+			end
+		end)
+		if near.far > 0 then
+			task.delay(near.far / speed, function()
+				if root.Parent then
+					farOf(root, step, rate)
+				end
+			end)
+		end
+	end,
+
+	hit = function(held: Held, target: Model, at: Vector3, step: number, _stab: boolean, heavy: boolean)
+		if step == 6 then -- the rest is the storm's
+			local middle, size = Dust.box(target)
+			local out = rng:NextUnitVector()
+			Dust.spill(middle + out * size * 0.4, out * 16, math.ceil(8 * held.scale), 50)
+			return
+		end
+		Dust.flash(target, heavy)
+		-- the wielder stands between the camera and the blow: the star sits beside them, on the side the far blade comes from
+		local root = rootOf(held.char)
+		local side = if root then root.CFrame.RightVector else Vector3.xAxis
+		local back = if root then root.CFrame.LookVector else Vector3.zAxis
+		local from = if step % 2 == 0 then -1 else 1
+		local seen = at + side * from * 1.3 - back * 0.4 + Vector3.new(0, 0.8, 0)
+		local out = (-side * from + Vector3.new(0, rng:NextNumber(-0.2, 0.5), 0)).Unit
+		Dust.star(seen, if heavy then 1.5 else 1.1, out, math.ceil((if heavy then 18 else 12) * held.scale))
+		Dust.spill(seen, out * (if heavy then 27 else 20), math.ceil((if heavy then 16 else 9) * held.scale), 24)
+	end,
+
+	storm = function(held: Held, at: Vector3, caught: { Model })
+		Storm.call(held.char, at, caught, held.scale)
+	end,
+
+	raise = function(held: Held)
+		Worn.raise(held.char)
+	end,
+
+	block = function(held: Held, kind: string, _mine: boolean)
+		Worn.struck(held.char, kind)
+		Voice.struck(held.root.Position, kind)
+	end,
+
+	voice = Voice,
+}
+
+task.delay(1, Stage.warm) -- after everything else that starts with the game
+
+return pack

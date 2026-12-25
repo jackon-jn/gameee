@@ -1,0 +1,271 @@
+--!strict
+-- The doors of the Void Gate: slits that open in the air, with the night inside. What goes into one comes out of another.
+-- A door is a frame: it looks the way the blade travels through it, and its long axis (Y) points outward from the hand.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+
+local Client = script.Parent.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
+
+local Cut = require(script.Parent.Cut)
+local Dust = require(script.Parent.Dust)
+local Stage = require(script.Parent.Stage)
+
+local Doors = {}
+
+local rad = math.rad
+local rng = Random.new()
+local LINE, OPEN, SHUT = 0.05, 0.09, 0.17 -- seconds: a line of light, unfolding, closing
+local RUNS = 14 -- pictures a second of the rim's light
+local BEHIND = 0.35 -- a piece this far past a door's plane is through (studs, for a scythe of size 1)
+
+-- Opens a door at `frame()` (asked every frame) for `hold` seconds; `size` 1 is two studs high.
+function Doors.open(frame: () -> CFrame, size: number, hold: number, points: number?)
+	local sky = Stage.take("Sky")
+	local rim: Stage.Piece? = nil
+	local shown = 0
+	local ends = math.max(hold, LINE + OPEN) + SHUT
+	local at = frame()
+	local burst = false
+	Kit.flash(at.Position, Stage.GLOW, 5 * size)
+	Stage.run(ends, function(t)
+		at = frame()
+		local wide, high = 1, 1
+		local left = ends - t
+		if t < LINE then
+			wide, high = 0.06, 0.35 + 0.65 * t / LINE
+		elseif t < LINE + OPEN then
+			local x = (t - LINE) / OPEN
+			wide = 0.06 + 0.94 * x + 0.3 * math.sin(x * math.pi) * x
+		elseif left < SHUT then
+			local x = 1 - left / SHUT -- to a line, then to a point
+			wide = math.max(1 - x / 0.55, 0.05)
+			high = 1 - math.clamp((x - 0.45) / 0.55, 0, 1) ^ 2
+			if x > 0.5 and not burst then
+				burst = true
+				for side = -1, 1, 2 do
+					local tip = at * Vector3.new(0, side * size * 0.6, 0)
+					Dust.spill(tip, (at.Position - tip) * 4 / size, points or 3, 30)
+				end
+			end
+		end
+		local picture = 1 + math.floor(t * RUNS) % 4
+		if picture ~= shown then
+			shown = picture
+			if rim then
+				Stage.give(rim)
+			end
+			rim = Stage.take(`Door{picture}`)
+		end
+		if rim then
+			rim.part.CFrame = Stage.stretch(rim, at, Vector3.new(wide, high, math.max(wide, 0.4)) * size)
+		end
+		if sky then
+			sky.part.CFrame = Stage.stretch(sky, at, Vector3.new(wide, high, wide) * size)
+		end
+	end, function()
+		if rim then
+			Stage.give(rim)
+		end
+		if sky then
+			Stage.give(sky)
+		end
+	end)
+end
+
+-- Turns a door that is seen from its edge toward the eye, by at most 35 degrees.
+function Doors.toEye(frame: CFrame): CFrame
+	local eye = (workspace.CurrentCamera.CFrame.Position - frame.Position)
+	eye -= frame.YVector * eye:Dot(frame.YVector)
+	if eye.Magnitude < 0.5 then
+		return frame
+	end
+	eye = eye.Unit
+	local face = eye:Dot(frame.LookVector)
+	if math.abs(face) > 0.75 then
+		return frame
+	end
+	local side = if face < 0 then -1 else 1
+	local lean = math.min(math.acos(math.abs(face)) - math.acos(0.75), rad(35))
+	local turn = math.sign(frame.LookVector:Cross(eye * side):Dot(frame.YVector))
+	return frame * CFrame.Angles(0, turn * lean, 0)
+end
+
+-- The slit a blade cuts on its way into (`into`) or out of a door at `frame`: it ends or begins there.
+function Doors.slit(frame: () -> CFrame, radius: number, rate: number, into: boolean, stay: number?)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	-- a slit seen from its edge is a wire: lean its plane toward the eye
+	local first = frame()
+	local lean, best = 0, 0
+	for _, degrees in { 0, 24, -24 } do
+		local plane = (first * CFrame.Angles(0, 0, rad(degrees))).XVector
+		local seen = math.abs(plane:Dot((eye - first.Position).Unit)) + if degrees == 0 then 0.15 else 0
+		if seen > best then
+			lean, best = degrees, seen
+		end
+	end
+	local a = rad(if into then -58 else 58)
+	Cut.slash(function()
+		local at = frame() * CFrame.Angles(0, 0, rad(lean))
+		local out, on = at.YVector, at.LookVector
+		return CFrame.fromMatrix(
+			at.Position - out * radius,
+			out * math.cos(a) + on * math.sin(a),
+			on * math.cos(a) - out * math.sin(a)
+		)
+	end, radius, rate, false, stay)
+end
+
+-- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
+-- is drawn back in.
+local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" }
+local ARM = 4.3 -- from the hand to the middle of the blade
+local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
+function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?)
+	local pieces: { Stage.Piece } = {}
+	for _, name in BLADE do
+		local piece = Stage.take(name)
+		if piece then
+			piece.part.Transparency = 1
+			table.insert(pieces, piece)
+		end
+	end
+	local far = reach or 72
+	Stage.run(0.42 / rate, function(real)
+		local t = real * rate
+		local out = 1 - (1 - math.min(t / 0.13, 1)) ^ 2.6
+		local back = Stage.ease(t, 0.24, 0.42)
+		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
+		local door = frame()
+		local hand = CFrame.new(0, -ARM * scale, 0) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(0, ARM * scale, 0)
+		hand *= CFrame.new(REST.Position * scale) * REST.Rotation
+		for _, piece in pieces do
+			local place = Stage.at(piece, hand, scale)
+			piece.part.Transparency = if place.Z < -BEHIND * scale then piece.veil else 1
+			piece.part.CFrame = door * place
+		end
+	end, function()
+		for _, piece in pieces do
+			Stage.give(piece)
+		end
+	end)
+end
+
+-- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person.
+function Doors.exit(frame: () -> CFrame, scale: number, rate: number)
+	Doors.open(frame, 2.1 * scale, 0.4 / rate)
+	task.delay(0.07 / rate, function()
+		Doors.blade(frame, scale, rate)
+		Doors.slit(frame, 4.9 * scale, rate, false)
+		local at = frame()
+		Dust.spill(at.Position, at.LookVector * 26, 7, 24)
+	end)
+end
+
+-- The worn scythe goes into a door that rides with `root` at `place`, for `lasts` seconds: whatever has passed the door's
+-- plane is not there. When the door shuts, the blade is drawn back out of the night, from the haft to the tip.
+local inside: { [Model]: number } = {}
+local ORDER = { "Head", "Orb", "Pane", "ShardA", "ShardB", "Blade1", "Blade2", "Blade3", "Blade4", "Blade5", "Blade6" }
+local EACH, FADES = 0.012, 0.07 -- seconds between two pieces that come back, and for one of them
+function Doors.enter(root: BasePart, model: Model, place: CFrame, lasts: number, size: number)
+	local ticket = (inside[model] or 0) + 1
+	inside[model] = ticket
+	local parts: { { part: BasePart, veil: number, through: boolean } } = {}
+	for _, name in ORDER do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local veil = (part:GetAttribute("Veil") :: number?) or 0
+			table.insert(parts, { part = part, veil = veil, through = part.Transparency > veil + 0.5 })
+		end
+	end
+	local leaned = root.CFrame:ToObjectSpace(Doors.toEye(root.CFrame * place))
+	local function door(): CFrame
+		return root.CFrame * leaned
+	end
+	Doors.open(door, size, lasts)
+	local tip = model:FindFirstChild("Blade5")
+	local back = false
+	Stage.run(lasts + EACH * #parts + FADES, function(t)
+		if inside[model] ~= ticket then
+			return
+		end
+		local at = root.CFrame * place
+		for i, piece in parts do
+			if t < lasts then
+				local rel = at:PointToObjectSpace(piece.part.Position)
+				if rel.Z < 0 and rel.Z > -4 and math.abs(rel.Y) < 3.6 and math.abs(rel.X) < 3.6 then
+					piece.through = true
+				end
+			end
+			local seen = if piece.through then math.clamp((t - lasts - i * EACH) / FADES, 0, 1) else 1
+			piece.part.Transparency = 1 - (1 - piece.veil) * seen
+		end
+		if t >= lasts and not back and tip and tip:IsA("BasePart") then
+			back = true
+			Dust.spill(tip.Position, Vector3.zero, 5, 180)
+		end
+	end, function()
+		if inside[model] == ticket then
+			inside[model] = nil
+			for _, piece in parts do
+				piece.part.Transparency = piece.veil
+			end
+		end
+	end)
+end
+
+-- Splinters of a rim: they fly out from `at`, and with `into` they are drawn back there.
+function Doors.splinters(at: Vector3, way: Vector3, amount: number, speed: number, into: boolean?)
+	for _ = 1, amount do
+		local piece = Stage.take("Splinter")
+		if not piece then
+			return
+		end
+		local out = (way + rng:NextUnitVector() * 0.9).Unit * speed * rng:NextNumber(0.6, 1.2)
+		local spin, big, life = rng:NextUnitVector(), rng:NextNumber(0.45, 0.95), rng:NextNumber(0.5, 0.75)
+		local turn = rng:NextNumber(8, 16)
+		Stage.run(life, function(t)
+			local u = t / life
+			local run = (1 - math.exp(-5 * t)) / 5
+			local place = at + out * run + Vector3.new(0, if into then 0 else -9 * t * t, 0)
+			if into then
+				place = place:Lerp(at, Stage.ease(u, 0.45, 1))
+			end
+			local frame = CFrame.new(place) * CFrame.fromAxisAngle(spin, t * turn)
+			piece.part.CFrame = Stage.at(piece, frame, big * (1 - Stage.ease(u, 0.55, 1)))
+		end, function()
+			Stage.give(piece)
+		end)
+	end
+end
+
+-- The living body that a blow of `root` is aimed at, within `reach` studs in front.
+function Doors.foe(root: BasePart, reach: number): Model?
+	local best: Model?, least = nil, reach
+	local function try(body: Instance?)
+		if not body or not body:IsA("Model") or body == root.Parent or not body:IsDescendantOf(workspace) then
+			return
+		end
+		local human = body:FindFirstChildOfClass("Humanoid")
+		if human and human.Health <= 0 then
+			return
+		end
+		local middle, size = Dust.box(body)
+		local rel = root.CFrame:PointToObjectSpace(middle)
+		local far = Vector3.new(rel.X, 0, rel.Z).Magnitude - math.max(size.X, size.Z) / 2
+		if rel.Z < 1 and math.abs(rel.X) < math.abs(rel.Z) + 3 and math.abs(rel.Y) < size.Y / 2 + 6 and far < least then
+			best, least = body, far
+		end
+	end
+	for _, tag in { "Enemy", "TrainingDummy" } do
+		for _, body in CollectionService:GetTagged(tag) do
+			try(body)
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		try(player.Character)
+	end
+	return best
+end
+
+return Doors
