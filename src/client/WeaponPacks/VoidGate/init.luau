@@ -224,6 +224,7 @@ local pack = {
 
 	-- Every later draw: a door at the shoulder, and the haft is pulled out of it.
 	draw = function(held: Held)
+		Worn.drawn(held.char)
 		local root = rootOf(held.char)
 		if root then
 			local door = CFrame.lookAlong(Vector3.new(1.1, 1.7, 0.9), Vector3.new(0.5, 0.6, -0.6))

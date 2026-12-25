@@ -17,6 +17,7 @@ local rad = math.rad
 local GATE = 2.3 -- size of the block's door: 5.7 studs high
 local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
+local PASSES = 0.8 -- seconds of the way from the back to the hand
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
 type Gate = { frame: Stage.Piece, left: Stage.Piece, right: Stage.Piece, sky: Stage.Piece }
@@ -41,6 +42,7 @@ type Rig = {
 	raised: number, -- the clock when the guard went up
 	parried: number, -- the clock until which the lids stand wide open
 	broken: number, -- the clock until which there is no door
+	drawn: number, -- the clock when it last came off the back
 	alive: boolean,
 }
 
@@ -62,6 +64,16 @@ local function dropGate(rig: Rig)
 			Stage.give(piece)
 		end
 		rig.gate = nil
+	end
+end
+
+-- On its way from the back to the hand the scythe swings past the eyes: what comes too close to them is not drawn.
+local function clearEyes(solid: { BasePart })
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for _, part in solid do
+		local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
+		local far = (at - at:Max(-half):Min(half)).Magnitude
+		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, math.clamp((5 - far) / 1.5, 0, 1))
 	end
 end
 
@@ -199,6 +211,13 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	local stone = model:FindFirstChild("Orb")
 	local orb = stone and stone:FindFirstChildOfClass("Weld")
 
+	local solid: { BasePart } = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(solid, part)
+		end
+	end
+
 	local known = rigs[char]
 	if known then
 		drop(known)
@@ -223,6 +242,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		raised = 0,
 		parried = 0,
 		broken = 0,
+		drawn = 0,
 		alive = true,
 	}
 	rigs[char] = rig
@@ -241,6 +261,9 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			for _, one in emitters do
 				one.emitter.Rate = goal * (one.rate + one.more * power) * math.max(scale, 0.5)
 			end
+			if os.clock() - rig.drawn < PASSES and own(rig) and ViewAngle.first() then
+				clearEyes(solid)
+			end
 		end,
 		drop = function()
 			drop(rig)
@@ -252,6 +275,13 @@ end
 function Worn.model(char: Model): Model?
 	local rig = rigs[char]
 	return if rig and rig.model.Parent then rig.model else nil
+end
+
+function Worn.drawn(char: Model)
+	local rig = rigs[char]
+	if rig then
+		rig.drawn = os.clock()
+	end
 end
 
 function Worn.raise(char: Model)
