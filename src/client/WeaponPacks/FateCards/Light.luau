@@ -71,9 +71,21 @@ end
 
 export type Comet = { step: (now: number) -> (), stop: (now: number) -> () }
 
--- The ribbon behind something that flies: `where` says where it is at a second of its flight.
+-- The ribbon behind something that flies: `where` says where it is at a second of its flight. A drop with a point at each
+-- end, thickest near the front, and behind what flies: a thin card seen from its edge would show any flat front.
 function Light.comet(wide: number, long: number, where: (t: number) -> Vector3): Comet
-	local beams = make(COMET, 0)
+	if not ready then
+		return { step = function() end, stop = function() end }
+	end
+	local beams = make(COMET, -0.5, LENS)
+	for _, one in beams.list do
+		one.beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.35, 0.1),
+			NumberSequenceKeypoint.new(0.8, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	end
 	local function draw(head: number, tail: number, width: number)
 		local span = head - tail
 		local a, b = where(head), where(tail)
@@ -87,7 +99,7 @@ function Light.comet(wide: number, long: number, where: (t: number) -> Vector3):
 		if push.Magnitude > most then
 			push = push.Unit * most
 		end
-		lay(beams, b, push, a, pull, 0, width)
+		lay(beams, b, push, a, pull, width * 0.5, width)
 	end
 	return {
 		step = function(now)
