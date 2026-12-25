@@ -13,7 +13,7 @@ local BEATS = { 0.4, 0.6, 0.8 } -- shared storm.beats
 local LIFE = 2.6
 local TURNS = { 30, 90, 150, 210, 270, 330 } -- degrees from the way of the blow; the near side stays open in the middle
 
-export type Hear = { grow: () -> (), beat: (index: number) -> (), draw: () -> (), strike: () -> () }
+export type Hear = { grow: () -> (), beat: (index: number) -> (), strike: () -> () }
 
 function Roll.play(at: Vector3, way: Vector3, from: { CFrame }, target: Model?, near: boolean, hear: Hear)
 	local host = Storm.host()
@@ -33,7 +33,7 @@ function Roll.play(at: Vector3, way: Vector3, from: { CFrame }, target: Model?, 
 		drums[index], struck[index] = Drums.new(host), -10
 	end
 	local spots: { CFrame } = table.clone(from)
-	local beaten, drawn, done, broken = 0, false, false, false
+	local beaten, done, broken = 0, false, false
 	local least = if near then 0.2 else 0
 
 	-- where drum `index` stands in the ring: low before the wielder's eye, high behind the enemy
@@ -81,10 +81,6 @@ function Roll.play(at: Vector3, way: Vector3, from: { CFrame }, target: Model?, 
 			end
 			Storm.burst(middle, (4.4 + beaten) * big, 0.24, least)
 			Storm.shards(middle, Vector3.yAxis, 6, big)
-		end
-		if not drawn and t > 0.86 then
-			drawn = true
-			hear.draw()
 		end
 		if not done and t >= HIT then
 			done = true
