@@ -1,7 +1,7 @@
 --!strict
 -- The journal's Collections tab: an underlined tab per category and a grid of its entries. Found ones show their name,
--- missing ones a faded silhouette tile with "?". A found entry with a tip is a button that shows it under the grid
--- (docs/MVP-SPEC.md "Gathering"). The server sends the lists; this only draws them.
+-- missing ones a faded silhouette tile with "?", or "Where to look?" if they have a tip. An entry with a tip is a button
+-- that shows it under the grid (docs/MVP-SPEC.md "Gathering"). The server sends the lists; this only draws them.
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local Ui = require(script.Parent.Ui)
 
@@ -17,7 +17,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 
 	local data: Ui.Data? = nil
 	local picked = 1
-	local opened: string? = nil -- name of the entry whose tip shows
+	local opened: number? = nil -- place in the list of the entry whose tip shows
 	local tabRow = Ui.tabRow(root)
 	local count = Ui.text(root, "", 16, { bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 0)
@@ -86,17 +86,17 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		cells.CellSize = if phone then UDim2.fromOffset(104, 44) else UDim2.fromOffset(136, 64)
 		local openTip: string? = nil
 		for i, item in collection.items do
-			local note = if item.got then item.tip else nil
+			local note = item.tip
 			local tile: GuiObject
 			if note then
 				local button = Instance.new("TextButton")
 				button.Text = ""
 				button.Activated:Connect(function()
-					opened = if opened == item.name then nil else item.name
+					opened = if opened == i then nil else i
 					showTip(if opened then note else nil)
 				end)
 				tile = button
-				if opened == item.name then
+				if opened == i then
 					openTip = note
 				end
 			else
@@ -108,13 +108,14 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			tile.BackgroundTransparency = if item.got then 0.1 else 0.78
 			Theme.corner(tile, 3)
 			Theme.stroke(tile, if item.got then Theme.GOLD else Ui.INK, 1, if item.got then 0.2 else 0.7)
-			local label = Ui.text(tile, if item.got then item.name else "?", if item.got then 14 else 26, {
+			local text = if item.got then item.name elseif note then "Where to look?" else "?"
+			local label = Ui.text(tile, text, if text == "?" then 26 else 14, {
 				alignX = Enum.TextXAlignment.Center,
 				bold = item.got,
 			})
 			label.Size = UDim2.new(1, -8, 1, -4)
 			label.Position = UDim2.fromOffset(4, 2)
-			label.TextTransparency = if item.got then 0 else 0.6
+			label.TextTransparency = if item.got then 0 elseif note then 0.25 else 0.6
 			tile.Parent = grid
 		end
 		showTip(openTip)

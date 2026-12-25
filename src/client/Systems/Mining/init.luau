@@ -38,6 +38,7 @@ local nextAt = 0
 local hitNode: Model? = nil
 local hitAt = 0
 local toldUpgrade = false
+local toldSweet = false
 
 local function rootPart(): BasePart?
 	local character = player.Character
@@ -107,7 +108,13 @@ local function refreshBar()
 	if recent and os.clock() - hitAt < KEEP_HIT and standing(recent) then
 		Bar.show(recent, from)
 	else
-		Bar.show(nearest(toolName() or "Pickaxe", from, MiningConfig.BAR_RANGE, false), from)
+		local tool = toolName() or "Pickaxe"
+		local node = nearest(tool, from, MiningConfig.BAR_RANGE, false)
+		if tool == "Axe" and not nearest(tool, from, MiningConfig.SERVER_RANGE, true) then
+			-- the wrong tool at a vein: its bar names the right one
+			node = nearest("Pickaxe", from, MiningConfig.SERVER_RANGE, true) or node
+		end
+		Bar.show(node, from)
 	end
 end
 
@@ -201,6 +208,12 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 	hitNode, hitAt = node, os.clock()
 	if not hard then
 		Mark.watch(node)
+		if not toldSweet and not critical and standing(node) then
+			toldSweet = true
+			if player:GetAttribute("PickaxeTier") == 1 and player:GetAttribute("AxeTier") == 1 then
+				Banners.toast("Stand by the glowing mark", "Blows from that side hit twice as hard")
+			end
+		end
 	elseif not toldUpgrade then
 		local cost = Forge.upgrade() -- nil once the tool is put away
 		if cost then
@@ -222,6 +235,10 @@ local function swing(tool: Tool)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or tool.Parent ~= character or not humanoid or humanoid.Health <= 0 then
+		holding = false
+		return
+	end
+	if player:GetAttribute("Reading") then -- the map or the book came out under a held button
 		holding = false
 		return
 	end

@@ -1,7 +1,7 @@
 --!strict
 -- The one name and health bar, moved to whichever node is being looked after, with the tool it needs when the one
--- owned is too weak (docs/MVP-SPEC.md "Gathering"). A phone's HUD covers the middle of the screen, so there the bar
--- stands in the free right end of the top strip and says CRITICAL! too.
+-- owned is too weak or not in hand (docs/MVP-SPEC.md "Gathering"). A phone's HUD covers the middle of the screen, so
+-- there the bar stands in the free right end of the top strip and says CRITICAL! too.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -104,9 +104,12 @@ function Bar.show(node: Model?, from: Vector3?)
 	end
 	title.Text = kind.name
 	local tier = GatheringConfig.tierOf(Players.LocalPlayer:GetAttribute(kind.tool .. "Tier"))
+	local character = Players.LocalPlayer.Character
+	local held = character and character:FindFirstChildOfClass("Tool")
 	-- every tier above the first starts with a vowel
 	need.Text = if tier < kind.tier
 		then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}`
+		elseif not held or held.Name ~= kind.tool then `Equip your {kind.tool}`
 		elseif phone and os.clock() < criticalUntil then "CRITICAL!"
 		else ""
 	local health = node:GetAttribute("Health")

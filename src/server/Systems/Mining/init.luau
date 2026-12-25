@@ -9,6 +9,7 @@ local StarterPack = game:GetService("StarterPack")
 
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -228,6 +229,7 @@ local function land(player: Player, tool: string)
 	local sweet = state.sweet
 	local critical = sweet ~= nil and MiningConfig.isSweet(sweet, angle)
 	local damage = GatheringConfig.TIERS[tier].damage * (if critical then MiningConfig.SWEET.multiplier else 1)
+	damage = math.round(damage * Limbs.weaponMultiplier(player.Character)) -- a broken right arm
 	damage = math.min(damage, state.health)
 	state.health -= damage
 	state.dealt[player] = (state.dealt[player] or 0) + damage

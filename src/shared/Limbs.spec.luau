@@ -4,6 +4,7 @@ local Bosses = require(script.Parent.Bosses)
 local Items = require(script.Parent.Items)
 local Limbs = require(script.Parent.Limbs)
 local MovementConfig = require(script.Parent.MovementConfig)
+local Rockfall = require(script.Parent.Rockfall)
 
 return function()
 	-- stages: a limb with `health` and `status`, the damage, then the health and status it must end with
@@ -31,6 +32,7 @@ return function()
 	local hits = {
 		assert(Limbs.SOURCES.Stomp.damage, "stomp damage"),
 		assert(Limbs.SOURCES.Fall.damage, "fall damage"),
+		assert(Limbs.SOURCES.Rockfall.damage, "rockfall damage"),
 		Bosses.GOLEM.comboDamage,
 	}
 	for _, mini in Bosses.MINI do
@@ -122,7 +124,7 @@ return function()
 	assert(Limbs.walkMultiplier("Broken", "Broken") == Limbs.TWO_LEG_SPEED, "both legs")
 	assert(Limbs.walkMultiplier("Normal", "Splinted") == Limbs.SPLINT_SPEED, "a splint is nearly healed")
 
-	-- Every boss ring stays dodgeable from its centre with both legs broken: one dash, then walking, with the 0.5 s
+	-- Every boss ring, and a falling rock's, stays dodgeable from its centre with both legs broken: one dash, then walking, with the 0.5 s
 	-- Bosses.spec keeps for seeing the ring and for the server to see the move.
 	local WALK = 16 * Limbs.TWO_LEG_SPEED
 	local g = Bosses.GOLEM
@@ -130,6 +132,7 @@ return function()
 		{ g.stompRadius, g.stompWindup },
 		{ g.comboRadius, g.comboWindup },
 		{ g.comboRadius, g.comboNextWindup },
+		{ Rockfall.RADIUS, Rockfall.WARNING },
 	}
 	for _, mini in Bosses.MINI do
 		table.insert(rings, { mini.swipeRadius, mini.swipeWindup })
