@@ -21,14 +21,14 @@ local LAST = 6 -- the blow of the whole blade
 local LIGHT, DAWN = Shards.LIGHT, Shards.DAWN
 local NEAR = { 0.3, 0.45, 0.6, 0.75, 0.88, 1 } -- how whole the blade is in each blow
 -- The crescent of each blow, seen from the body. `at` is where its thickest place passes, `run` the way of the cut on the
--- screen of the player (degrees, 0 to the right, 90 up); it bulges to the left of that way and `lean` ahead.
+-- screen of the player (degrees, 0 to the right, 90 up); it bulges to the right of that way and `lean` ahead.
 local CUTS = {
-	{ at = Vector3.new(-0.6, 0.9, -4.2), run = 222, lean = 0.55, size = 6 },
-	{ at = Vector3.new(0.6, -0.5, -4.2), run = 36, lean = 0.55, size = 6.2 },
-	{ at = Vector3.new(0, 0.7, -5), run = 184, lean = 0.72, size = 7 },
-	{ at = Vector3.new(0, -1.7, -5), run = 4, lean = 0.7, size = 7 },
-	{ at = Vector3.new(-1.1, 1, -4.6), run = 266, lean = 0.3, size = 7, twin = true },
-	{ at = Vector3.new(-0.8, 1.4, -5), run = 225, lean = 0.5, size = 9 },
+	{ at = Vector3.new(-0.6, 0.9, -4.2), run = 222, lean = 0.55, size = 7 },
+	{ at = Vector3.new(0.6, -0.5, -4.2), run = 36, lean = 0.55, size = 7.2 },
+	{ at = Vector3.new(0, 0.7, -5), run = 184, lean = 0.68, size = 8 },
+	{ at = Vector3.new(0, -2, -4.4), run = 4, lean = 0.45, size = 9 },
+	{ at = Vector3.new(-1.1, 1, -4.6), run = 266, lean = 0.3, size = 8, twin = true },
+	{ at = Vector3.new(-0.8, 1.4, -5), run = 225, lean = 0.45, size = 11.5 },
 }
 local RINGS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 8, 9 }
 local BEATS, DAWNS = { 0.5, 0.8 }, 1.15 -- of the summon: WeaponPacks.Dawnbreaker, burst.storm
@@ -75,7 +75,8 @@ local function closeRing(root: BasePart, seconds: number)
 			* CFrame.Angles(0, 0, -2 * k - 7 * k ^ 3 + (if i > count then math.pi else 0))
 		local shown = math.min(t / 0.12, 1) * (1 - math.clamp((k - 0.88) / 0.12, 0, 1))
 		local middle = Panes.middle((i - 1) % count + 1, half)
-		return root.CFrame * CFrame.new(0, 0.4 + 0.8 * shut, 0) * round * CFrame.new(middle),
+		local lie = CFrame.fromAxisAngle(Vector3.new(-middle.Y, middle.X, 0).Unit, 0.7) -- like a crown: no side sees it edge-on
+		return root.CFrame * CFrame.new(0, 0.4 + 0.8 * shut, 0) * round * CFrame.new(middle) * lie,
 			Vector3.new(wide * 0.95, wide * 0.8, wide / 5) * shown
 	end)
 end
@@ -102,6 +103,17 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 	end
 	local heavy = step >= LAST - 1
 	local cut = CUTS[step] or CUTS[1]
+	if cut.twin and last then
+		-- the overhead slam splits the ground in front of the body
+		task.delay(last.to / speed, function()
+			local floor = root.Parent and Kit.floor(root.CFrame * Vector3.new(0, 0, -5))
+			if floor then
+				Kit.crater(floor, 3.4, 5, 2.2, true)
+				Kit.fling(floor, math.ceil(5 * held.scale), 24, 0.6)
+				Kit.mark(floor, Kit.T.crack, 9, 2.2, LIGHT, 0.3)
+			end
+		end)
+	end
 	for _, stroke in strokes do
 		for side = 1, if cut.twin then -1 else 1, -2 do
 			task.delay(math.max(stroke.from / speed - 0.02, 0), function()
