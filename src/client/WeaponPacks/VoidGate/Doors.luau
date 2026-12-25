@@ -295,7 +295,9 @@ function Doors.splinters(at: Vector3, way: Vector3, amount: number, speed: numbe
 				place = place:Lerp(at, Stage.ease(u, 0.45, 1))
 			end
 			local frame = CFrame.new(place) * CFrame.fromAxisAngle(spin, t * turn)
-			piece.part.CFrame = Stage.at(piece, frame, big * (1 - Stage.ease(u, 0.55, 1)))
+			-- one that flies at the eye shrinks away, or it fills the view
+			local near = Stage.ease((place - workspace.CurrentCamera.CFrame.Position).Magnitude, 2.5, 9)
+			piece.part.CFrame = Stage.at(piece, frame, big * near * (1 - Stage.ease(u, 0.55, 1)))
 		end, function()
 			Stage.give(piece)
 		end)

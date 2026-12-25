@@ -130,8 +130,8 @@ function Voice.storm(at: Vector3, beats: { number }, all: number, shuts: number)
 	end
 	after(all - 0.05, at, "voidgate_cut", 1.2, 0.8) -- a breath of quiet after the last beat
 	after(all - 0.03, at, "voidgate_far", 1, 0.8)
-	after(shuts, at, "voidgate_shut", 1.2, 0.8)
-	after(shuts, at, "voidgate_blow", 1.15)
+	after(shuts, at, "voidgate_shut", 1.1, 0.8)
+	after(shuts, at, "voidgate_blow", 1)
 	after(shuts + 0.05, at, "voidgate_tail")
 end
 
