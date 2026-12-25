@@ -68,8 +68,8 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 	local near = ViewAngle.first()
 	local camera = workspace.CurrentCamera
 	local beyond = if near and camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
-	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 9 * size else Vector3.zero
-	local high = at + beyond + Vector3.new(0, 10 * size, 0)
+	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 13 * size else Vector3.zero
+	local high = at + beyond + Vector3.new(0, (if near then 8 else 10) * size, 0)
 	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
