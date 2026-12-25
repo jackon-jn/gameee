@@ -70,6 +70,11 @@ function Quality.start()
 		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
 		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
 		FarCull.set(tier.cull)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		-- pcall: Decoration is not a documented script write; if refused the blades simply stay
+		pcall(function()
+			(terrain :: any).Decoration = VisualDirection.blades(tier, touch)
+		end)
 	end
 	FarCull.start()
 	-- from the attribute, so tools/perf/measure.luau can force a tier by setting it
