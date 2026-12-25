@@ -262,6 +262,7 @@ Sounds that other users uploaded to Roblox and made public, used by asset id. **
 | Small wing beat (`mothqueen_wing`) | 9120778367, 9120771864 |
 | Lunge (`mothqueen_dart`) | 79833203443837 |
 | Hit (`mothqueen_hit`) | 122299281938901, 136833367092810 |
+| Weight of a heavy hit (`mothqueen_deep`) | 119699661856280 |
 | Dust puff (`mothqueen_dust`) | 101037194010824 |
 | Burst of dust (`mothqueen_puff`) | 112668720141878 |
 | Growing swarm (`mothqueen_swarm`) | 9114876115 |
