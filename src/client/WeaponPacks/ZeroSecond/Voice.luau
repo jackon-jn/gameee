@@ -88,7 +88,7 @@ function Voice.swing(held: Held, step: number, clip: WeaponAnims.Clip, _heavy: b
 			fastest - 0.08,
 			held.root,
 			"cut",
-			if step >= 4 then 1.15 else 1,
+			if step >= 4 then 1.08 else 1,
 			(if step >= 4 then 0.92 else 1) + 0.05 * (i - 1)
 		)
 	end
@@ -96,7 +96,7 @@ end
 
 function Voice.hit(at: Vector3, step: number, heavy: boolean, _last: boolean)
 	if step ~= STORM then
-		after(0, at, "hit", if heavy then 1.2 else 1, if heavy then 0.9 else 1)
+		after(0, at, "hit", if heavy then 1.1 else 1, if heavy then 0.9 else 1)
 	end
 end
 
@@ -143,8 +143,8 @@ function Voice.struck(at: Vector3, kind: string)
 		after(0.3, at, "land")
 		after(0.36, at, "land", 1.1, 0.92)
 	elseif kind == "guardBreak" then
-		after(0, at, "hit", 1.3, 0.8)
-		after(0.03, at, "deep", 0.4)
+		after(0, at, "hit", 1.05, 0.8)
+		after(0.03, at, "deep", 0.33)
 	else
 		after(0, at, "hit", 0.9, 1.12)
 	end
