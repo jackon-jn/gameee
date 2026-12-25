@@ -595,12 +595,12 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 Every server keeps one book of what happened on it. Server `Chronicle` writes it and is the only thing that decides who reads a line. Rules in `src/shared/Chronicle.luau`, words in `src/shared/ChronicleWords.luau` (both pure, each with its `.spec`).
 
 - `Chronicle.note(kind, data)` is the only way in, for server systems. It never yields and never errors: a note with an unknown kind, a missing key, a wrong type, a place that `WorldLayout` does not have or a number that is not finite is dropped with one warning.
-- `who`, `last` and `most` are UserIds, `place` is a zone or waystone id (any case, `villageMillbrook` works too), `boss` is the name players read, `["credit:<UserId>"]` is that player's share of the damage, 0 to 1.
+- `who`, `last` and `most` are UserIds, `place` is a zone or waystone id (any case, `villageMillbrook` works too), `boss` is the name players read, `["credit:<UserId>"]` is that player's share of the damage, 0 to 1. Everybody who is paid has one: 0 is a player who only helped (mended a fighter, kept the beacon's fire), and they read that they helped.
 
 | Kind | Data (`?` may be missing) | Who hears it | Sent by |
 |---|---|---|---|
-| `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems; `WorldEvent` for a hunter at the lair |
-| `rally` | boss, place, x, z | everybody | boss systems |
+| `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems |
+| `rally` | boss, place, x, z, who? (the hunter who called it) | everybody; the caller has lines of their own | boss systems |
 | `bossFell` | boss, place, x, z, seconds, last?, most?, credit | everybody; fighters read their own line | boss systems |
 | `rallyFailed` | boss, place, x, z | within 2,500 studs | boss systems |
 | `eclipseBegins`, `eclipseEnds` | none | everybody | the server-wide eclipse only |
@@ -618,7 +618,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 - Softly: only a reader who has had no line for 200 s (`SOFT_GAP`). A line that `MemoryBook` sends itself counts too (`Chronicle.heard`).
 - The same event is written once: `same` and `again` in `Chronicle.KINDS` say which notes are alike and for how long.
 - The line goes out as `Chronicle.Line("told", text)`: a whole sentence of at most 140 characters with its footnote, plain text. Names are the ones Roblox shows; a player who has left is "a traveller". Nothing a player typed gets in.
-- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (205 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
+- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (218 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
 - A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
 - `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. When a boss falls, the earlier pages about it and about that place stop counting.
 - A line only one player hears is no page: it does not count for the omens, for `quiet` or toward the 30.
