@@ -1,6 +1,6 @@
 --!strict
 -- The uploaded pieces of the Demon Hands: a gauntlet for each fist, and what floats free (demon arms with fingers that
--- bend, closed fists, stone, wind). `middle` and the sizes were read from the uploaded models.
+-- bend, closed fists, stone). `middle` and the sizes were read from the uploaded models.
 type Piece = {
 	name: string,
 	mesh: number,
@@ -74,24 +74,6 @@ local pieces: { Piece } = {
 		mesh = 117414796670587,
 		middle = Vector3.new(0.0207, 0.6299, 0.0378),
 		veil = 0,
-		hand = "none",
-	},
-	{
-		name = "Gust",
-		mesh = 136928805227546,
-		middle = Vector3.new(0.0146, -1.1952, -0.0383),
-		veil = 0,
-		color = Color3.fromRGB(232, 38, 63),
-		material = Enum.Material.Neon,
-		hand = "none",
-	},
-	{
-		name = "Wave",
-		mesh = 84678662868538,
-		middle = Vector3.new(0.2148, 0.0475, 0.0381),
-		veil = 0,
-		color = Color3.fromRGB(232, 38, 63),
-		material = Enum.Material.Neon,
 		hand = "none",
 	},
 	{

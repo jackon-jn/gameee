@@ -39,6 +39,10 @@ local pack = {
 		return Worn.wear(held.char, rootOf(held.char) or held.root, held.scale, { model, second :: any })
 	end,
 
+	back = function(model: Model, root: BasePart, second: Model?)
+		return Worn.lie(root, { model, second :: any })
+	end,
+
 	-- The first draw: the demon tears its arms out of the ground on both sides, closes its fists round the wielder's,
 	-- and flings them open again: the gauntlets are on.
 	reveal = function(held: Held)
@@ -59,7 +63,7 @@ local pack = {
 			for _, hand in { held.root, held.left :: any } do
 				local at = (hand :: BasePart).Position
 				Force.star(at, 0.9)
-				Force.crown(at, ahead, 0.9, 0.24)
+				Force.crown(at, ahead, 0.9)
 				Force.shards(at, ahead + Vector3.new(0, 1.2, 0), 7 * held.scale, 26, 0.9)
 				Force.embers(at, Vector3.yAxis, 12 * held.scale, 1)
 			end
@@ -87,13 +91,12 @@ local pack = {
 			return -- the fists of the storm show it
 		end
 		Worn.aim(held.char, target)
-		-- the wielder's own small blow; they stand between the camera and it, so it sits a little beside them
+		-- the wielder's own small blow is only sparks beside them: the mark is left by the demon's fist
 		local root = rootOf(held.char)
 		local way = if root then root.CFrame.LookVector else Vector3.yAxis
 		local side = if root then root.CFrame.RightVector * (if step % 2 == 0 then 1 else -1) else Vector3.xAxis
 		local near = isOwn(held.char) and ViewAngle.first()
 		local seen = at + side * (if near then 0.4 else 1.5) - way * 0.4 + Vector3.new(0, 0.9, 0)
-		Force.star(seen, if near then 0.4 else 0.9)
 		Force.embers(seen, side + way * 0.5, 5 * held.scale, 0.8)
 	end,
 

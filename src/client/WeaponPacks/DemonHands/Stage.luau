@@ -15,11 +15,11 @@ Stage.EMBER = Color3.fromRGB(255, 122, 46)
 Stage.DEEP = Color3.fromRGB(58, 8, 22)
 
 local ID = "DemonHands"
-local NAMES = { "Arm", "ArmL", "Fist", "FistL", "Digit", "Talon", "Fangs", "Gust", "Wave", "Shard", "Tail" }
+local NAMES = { "Arm", "ArmL", "Fist", "FistL", "Digit", "Talon", "Fangs", "Shard", "Tail" }
 local WORN = { "Gauntlet", "GauntletL" } -- what is on the fists: only shown here to have their skins drawn in time
 -- spare copies made at the start, so that the storm need not make them all in one frame
 local STORE: { [string]: number } =
-	{ Fist = 16, FistL = 16, Shard = 40, Digit = 26, Talon = 26, Fangs = 6, Wave = 8, Arm = 3, ArmL = 3, Gust = 2 }
+	{ Fist = 16, FistL = 16, Shard = 40, Digit = 26, Talon = 26, Fangs = 7, Arm = 3, ArmL = 3 }
 local KEEP = 60 -- spare copies of one piece
 
 export type Piece = { name: string, part: MeshPart, middle: Vector3, full: Vector3, size: number }

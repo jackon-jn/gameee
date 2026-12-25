@@ -1,10 +1,11 @@
 --!strict
--- What a demon fist does to the air, to a body and to the ground: the wind behind it, a crown of pressure where it
--- lands, black splinters, cracked ground and fangs of black stone.
+-- What a demon fist does to the air, to a body and to the ground: the torn air behind it, claw marks where it lands,
+-- black splinters, cracked ground and fangs of black stone.
 local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Stage = require(script.Parent.Stage)
@@ -15,9 +16,10 @@ local ALONG = Enum.ParticleOrientation.VelocityParallel
 local INK = Color3.fromRGB(20, 18, 31)
 local PALE = Color3.fromRGB(255, 196, 170)
 local BREATH = Color3.fromRGB(150, 24, 44)
+local TORN = Color3.fromRGB(150, 16, 36)
 local rng = Random.new()
 
-local STAR: Kit.Spec = { -- the moment of contact
+local STAR: Kit.Spec = { -- the one flash of the heaviest blows
 	texture = "rbxassetid://13711999895",
 	size = { 1.2, 4.4, 0 },
 	life = { 0.12, 0.16 },
@@ -39,8 +41,8 @@ local LINES: Kit.Spec = { -- streaks thrown out by a blow
 	drag = 4,
 	orient = ALONG,
 	emission = 1,
-	brightness = 2.4,
-	shades = { 0.4, 0 },
+	brightness = 1.8,
+	shades = { 0.12, -0.1 },
 	alpha = { 0, 0.1, 1 },
 }
 local EMBERS: Kit.Spec = {
@@ -69,57 +71,98 @@ local PUFF: Kit.Spec = { -- the demon's breath, pushed along the ground
 	alpha = { 0.6, 0.75, 1 },
 }
 
--- Seen from behind the wielder a blow is hidden by their own back, so its light is drawn before them.
-local OVER = 6
-local STAR_OVER, LINES_OVER = table.clone(STAR), table.clone(LINES)
-STAR_OVER.zOffset, LINES_OVER.zOffset = OVER, OVER
+local RIP: Kit.Spec = { -- torn air: a dark streak, thin at both ends
+	texture = Kit.T.dot,
+	size = { 0.5, 1.15, 0.7 },
+	life = { 0.09, 0.15 },
+	speed = { 3, 7 },
+	spread = 4,
+	stretch = 2.2,
+	orient = ALONG,
+	emission = 0.45,
+	brightness = 1.3,
+	shades = { 0.05, -0.25 },
+	alpha = { 0.15, 0.1, 1 },
+}
+local BACKWASH = table.clone(RIP)
+BACKWASH.speed, BACKWASH.spread, BACKWASH.drag, BACKWASH.life = { 16, 30 }, 78, 5, { 0.1, 0.17 }
+local BACKFLAT = table.clone(BACKWASH) -- the same, low over the ground
+BACKFLAT.spread = 9
+local CLAW: Kit.Spec = { -- one mark of a claw, drawn from one end to the other
+	texture = Kit.T.dot,
+	size = { 0.5, 1.7, 1.5 },
+	life = { 0.17, 0.19 },
+	speed = { 8, 8 },
+	spread = 0,
+	drag = 9,
+	stretch = 2.3,
+	orient = ALONG,
+	emission = 0.7,
+	brightness = 1.8,
+	shades = { 0, -0.2 },
+	alpha = { 0, 0, 1 },
+	zOffset = 6, -- seen from behind the wielder a blow is hidden by their own back, so it is drawn before them
+}
+local CORE = table.clone(CLAW) -- the light in the middle of it
+CORE.size, CORE.stretch, CORE.zOffset = { 0.3, 1.1, 0.8 }, 2.7, 6.3
+CORE.emission, CORE.brightness, CORE.shades, CORE.alpha = 1, 2, { 0.1 }, { 0, 0.1, 1 }
 
-local function over(at: Vector3, size: number, spec: Kit.Spec, ahead: Kit.Spec): Kit.Spec
-	return if size < 1.5 and (at - workspace.CurrentCamera.CFrame.Position).Magnitude > OVER * 1.7 then ahead else spec
+local LINES_OVER = table.clone(LINES)
+LINES_OVER.zOffset = 6
+
+-- In the middle of the view, where nothing may hide the enemy from the wielder's own eyes.
+local function central(at: Vector3): boolean
+	local eye = workspace.CurrentCamera.CFrame
+	local to = at - eye.Position
+	return to.Magnitude < 0.1 or eye.LookVector:Dot(to.Unit) > 0.86
 end
 
 export type Follow = () -> CFrame?
 
--- The wind a fist drags behind it: follows `frame` (a wrist) for `seconds`, then lets go and thins out.
-function Force.gust(frame: Follow, size: number, seconds: number, long: number)
-	local piece = Stage.take("Gust")
-	if not piece then
-		return
-	end
-	local last = frame() or CFrame.new(0, -50, 0)
-	local fade = 0.1
-	Stage.run(seconds + fade, function(t)
-		if t < seconds then
-			last = frame() or last
+-- The air a fist tears on its way: for `seconds` short dark streaks stay behind along the path of `frame` (a wrist).
+-- Before the wielder's own eyes only at the edges of the view.
+function Force.gust(frame: Follow, size: number, seconds: number, many: number)
+	local due, last = 0, nil :: Vector3?
+	Stage.run(seconds, function(t)
+		local now = frame()
+		if not now or t < due then
+			return
 		end
-		local leave = Stage.ease(t, seconds * 0.6, seconds + fade)
-		local wide = size * (0.85 + 0.35 * leave)
-		piece.part.CFrame =
-			Stage.stretch(piece, last, Vector3.new(wide, size * long * (0.5 + 0.7 * Stage.ease(t, 0, seconds)), wide))
-		piece.part.Transparency = 1 - 0.4 * (1 - leave) * Stage.clear(last.Position)
-	end, function()
-		Stage.give(piece)
+		due = t + 0.018
+		local at = now.Position
+		local way = if last then at - last else Vector3.zero
+		last = at
+		if way.Magnitude < 0.25 * size then
+			return -- it hardly moves
+		end
+		for _ = 1, math.ceil(many) do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local spot = Kit.facing(at - way * rng:NextNumber(0, 1), way)
+				* CFrame.new(math.cos(a) * 0.8 * size, 0, math.sin(a) * 0.8 * size)
+			if not (ViewAngle.first() and central(spot.Position)) then
+				Kit.burst(RIP, spot, TORN, size, 1)
+			end
+		end
 	end)
 end
 
--- A crown of pressure at `at` that opens round `way`.
-function Force.crown(at: Vector3, way: Vector3, size: number, life: number)
-	local piece = Stage.take("Wave")
-	if not piece then
-		return
+-- The air thrown back from `at`, in a wide cone round `way`.
+function Force.crown(at: Vector3, way: Vector3, size: number)
+	Kit.burst(BACKWASH, Kit.facing(at, way), TORN, size, 8)
+end
+
+-- Three claw marks torn across what was struck. `turn`: degrees from upright, as the camera sees it.
+function Force.claw(at: Vector3, size: number, turn: number)
+	local eye = workspace.CurrentCamera.CFrame
+	local a = math.rad(turn)
+	local along = eye.RightVector * math.sin(a) + eye.UpVector * math.cos(a)
+	local across = eye.RightVector * math.cos(a) - eye.UpVector * math.sin(a)
+	for i = -1, 1 do
+		local long = size * (1 - 0.22 * math.abs(i))
+		local spot = Kit.facing(at + across * i * 0.62 * size - along * (0.7 + 0.25 * i) * size, along)
+		Kit.burst(CLAW, spot, Stage.GLOW, long, 1)
+		Kit.burst(CORE, spot, PALE, long, 1)
 	end
-	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
-	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude / size
-	local most = 0.38 * math.clamp((far - 0.8) / 1.6, 0, 1) -- one that would fill the view is hardly there
-	Stage.run(life, function(t)
-		local u = t / life
-		local open = 1 - (1 - u) ^ 3
-		local wide = size * (0.35 + 0.75 * open)
-		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (1.5 - 1.25 * u), wide))
-		piece.part.Transparency = 1 - most * (1 - u) ^ 1.3
-	end, function()
-		Stage.give(piece)
-	end)
 end
 
 -- Splinters of black stone that fly along `way` and fall.
@@ -155,17 +198,18 @@ function Force.shards(at: Vector3, way: Vector3, amount: number, speed: number, 
 	end)
 end
 
--- Where a fist met something. `side` is away from the camera's line so the star is not hidden by the wielder.
-function Force.contact(at: Vector3, way: Vector3, size: number, scale: number)
-	Force.crown(at, way, size, 0.25)
-	Force.star(at, size * 1.2)
-	Kit.burst(over(at, size, LINES, LINES_OVER), Kit.facing(at, way), Stage.GLOW, size, math.ceil(9 * scale))
-	Kit.burst(EMBERS, Kit.facing(at, way), Stage.EMBER, size, math.ceil(7 * scale))
+-- Where a fist met something. `turn` is the lean of the claw marks.
+function Force.contact(at: Vector3, way: Vector3, size: number, scale: number, turn: number)
+	local out = Kit.facing(at, way)
+	Force.claw(at, size, turn)
+	Force.crown(at, way, size)
+	Kit.burst(if size < 1.5 then LINES_OVER else LINES, out, Stage.GLOW, size, math.ceil(7 * scale))
+	Kit.burst(EMBERS, out, Stage.EMBER, size, math.ceil(7 * scale))
 	Force.shards(at, way + Vector3.new(0, 0.5, 0), 4 * scale, 26, size)
 end
 
 function Force.star(at: Vector3, size: number)
-	Kit.burst(over(at, size, STAR, STAR_OVER), CFrame.new(at), PALE, size, 1)
+	Kit.burst(STAR, CFrame.new(at), PALE, size, 1)
 end
 
 function Force.embers(at: Vector3, way: Vector3, amount: number, size: number)
@@ -199,11 +243,10 @@ function Force.fangs(at: Vector3, turn: number, size: number, life: number)
 	end)
 end
 
--- A heavy blow on the ground: cracks, a crown lying flat and a ring of pushed air.
+-- A heavy blow on the ground: cracks, and dust and torn air driven outwards along it.
 function Force.ground(at: Vector3, size: number, scale: number, life: number)
 	local floor = Force.crack(at, 7 * size, life)
 	local ground = if floor then floor.position else at
-	Force.crown(ground + Vector3.new(0, 0.35, 0), Vector3.yAxis, 1.25 * size, 0.28)
 	Kit.burst(LINES, CFrame.new(ground), Stage.GLOW, size, math.ceil(10 * scale))
 	Kit.burst(EMBERS, CFrame.new(ground), Stage.EMBER, size, math.ceil(14 * scale))
 	local turns = math.ceil(10 * math.max(scale, 0.5))
@@ -211,6 +254,7 @@ function Force.ground(at: Vector3, size: number, scale: number, life: number)
 		local a = i / turns * math.pi * 2
 		local way = Vector3.new(math.cos(a), 0.12, math.sin(a))
 		Kit.burst(PUFF, Kit.facing(ground + way * size + Vector3.new(0, 0.5, 0), way), BREATH, size * 0.6, 1)
+		Kit.burst(BACKFLAT, Kit.facing(ground + way * size + Vector3.new(0, 0.3, 0), way), TORN, size, 2)
 	end
 end
 

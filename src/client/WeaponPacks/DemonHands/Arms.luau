@@ -128,7 +128,9 @@ function Arms.pose(arm: Arm, frame: CFrame, size: number, curl: number, veil: nu
 		if not digit then
 			continue
 		end
-		local knuckle, tip = bend(i, curl)
+		-- an open hand is never still: a slow wave runs through its fingers
+		local alive = 0.14 * (1 - math.max(curl, 0)) * math.sin(os.clock() * 6 - i * 0.8)
+		local knuckle, tip = bend(i, math.clamp(curl + alive, -1, 1))
 		local k = joint.size * size
 		local wide = if curl < 0 then 1 - 0.9 * curl else 1 -- spread fingers stand further apart
 		local base = frame

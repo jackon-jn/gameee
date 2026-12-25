@@ -38,15 +38,15 @@ end
 local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 	local middle, box = place()
 	local size = math.clamp(box.Y / 3.5, 1.2, 4.5)
-	local arm = Arms.make(if rng:NextNumber() < 0.5 then 1 else -1, 0.4 * scale)
-	if not arm then
-		return
-	end
 	local ground = Kit.ground(middle)
 	local wide = math.max(box.X, box.Z) * 0.5
 	Force.crack(ground + ahead * wide, 5 * size, till + 0.8)
 	Force.shards(ground + ahead * wide, Vector3.yAxis, 8 * scale, 30, 0.8 * size)
 	Kit.flash(ground + v(0, 1, 0), Stage.GLOW, 8 * size)
+	local arm = Arms.make(if rng:NextNumber() < 0.5 then 1 else -1, 0.4 * scale)
+	if not arm then -- the model is still loading: the ground alone holds them
+		return Force.fangs(ground + ahead * wide, math.atan2(ahead.X, ahead.Z), 0.8 * size, till)
+	end
 	-- the palm looks back at the wielder, the fingers lean over the target
 	Stage.run(till + 0.12, function(t)
 		middle = place()
@@ -142,11 +142,13 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 				fist.hit = true
 				landed += 1
 				if landed % 3 == 0 then
-					Force.star(goal, fist.size * 0.8)
 					Force.embers(goal, -ahead + fist.bend * 0.4, 3 * scale, 0.9)
 				end
 				if landed % 7 == 0 then
-					Force.crown(goal, -ahead, fist.size * 1.1, 0.2)
+					Force.crown(goal, -ahead, fist.size * 1.1)
+				end
+				if landed % 10 == 0 then
+					Force.star(goal, fist.size * 0.8)
 				end
 			end
 		end
@@ -157,7 +159,8 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 	end)
 end
 
--- One fist, as large as a house, from high behind the wielder down onto the target.
+-- One fist, as large as a house: it rises behind the target, so that the wielder sees all of it, turns over and comes
+-- down on the target.
 local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 	local arm: Arms.Arm? = nil
 	local _, box = place()
@@ -177,25 +180,23 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		end
 		arm = made
 		local wait = BLOW - begin
+		local hole = Kit.ground(goal() + (ahead * 3.2 + side * 1.2) * size)
+		Force.crack(hole, 2.6 * size, 1.6)
+		Force.shards(hole, Vector3.yAxis, 8 * scale, 40, 0.5 * size)
 		Stage.run(wait + 0.8, function(t)
 			local spot = goal()
-			local high = spot + v(0, 5.2 * size, 0) - ahead * 3.2 * size + side * 0.8 * size
+			local high = spot + (v(0, 4.4, 0) + ahead * 2.6 + side * 1.2) * size
 			local down = math.clamp((t - (wait - fall)) / fall, 0, 1) ^ 2.4
 			local ready = 1 - (1 - math.clamp(t / (wait - fall), 0, 1)) ^ 2
-			-- it swings up from behind the wielder, knuckles to the sky, and turns over into the fall
-			local way = (v(0, 1, 0) - ahead * 0.35):Lerp(v(0, -1, 0) + ahead * 0.3, down).Unit
-			if down > 0.02 and down < 0.98 then
-				way = (way + ahead * math.sin(down * math.pi) * 1.2).Unit
-			end
+			-- knuckles to the sky, then over towards the wielder and down
+			local turned = -0.15 + 2.99 * down
+			local way = v(0, math.cos(turned), 0) - ahead * math.sin(turned)
+			local back = ahead * math.cos(turned) + v(0, math.sin(turned), 0)
 			-- it stays a moment in the broken ground, then sinks into it
 			local rest = Stage.ease(t, wait + 0.35, wait + 0.8)
 			local meet = spot + v(0, 0.35 * size, 0) - way * Arms.KNUCKLES * size
-			local at = (high - (ahead * 3.4 + v(0, 3.6, 0)) * (1 - ready) * size):Lerp(meet, down)
+			local at = (high - (v(0, 6, 0) - ahead * 0.6) * (1 - ready) * size):Lerp(meet, down)
 				- v(0, 1.6 * size * rest, 0)
-			local back = if down < 0.5 then -ahead else ahead
-			if math.abs(back:Dot(way)) > 0.9 then
-				back = side
-			end
 			local shown = math.min(Stage.ease(t, 0, 0.26), 1 - rest)
 			Arms.pose(
 				made,
@@ -211,14 +212,12 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 	task.delay(BLOW - fall, function()
 		Force.gust(function()
 			return if arm then arm.frame else nil
-		end, size, fall + 0.05, 1.3)
+		end, size, fall, 5)
 	end)
 	task.delay(BLOW, function()
 		local at = goal()
 		local k = size / 2.9
 		Force.ground(at, 2.1 * k, scale, 3.2)
-		-- the one low, wide shock of the whole weapon
-		Force.crown(at + v(0, 0.5, 0), Vector3.yAxis, 3.4 * k, 0.45)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
 		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)

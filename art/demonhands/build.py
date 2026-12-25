@@ -33,8 +33,8 @@ def ramp(t, stops, link):
 
 
 def matter(name, stops, rough, metallic, grain, stretch, bump, cracks, cells=None):
-    """Colour from how the surface bends (dark in the creases, light on the edges) and from a grain; `cracks` = (lines
-    per stud, width, share): glowing rings round the middle that a piece names (`rune`), broken off by a slow noise."""
+    """Colour from how the surface bends (dark in the creases, light on the edges) and from a grain; `cracks`: three bold
+    cuts round the eye of a plate that says where it is (`rune`): one on each side and one below."""
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = t.nodes["Principled BSDF"]
     new = lambda kind, **k: [setattr(n := t.nodes.new("ShaderNode" + kind), a, v) for a, v in k.items()] and n if k else t.nodes.new("ShaderNode" + kind)
     math_ = lambda op, a, c: (n := new("Math", operation=op), [t.links.new(x, n.inputs[i]) if hasattr(x, "links") else setattr(n.inputs[i], "default_value", x) for i, x in enumerate((a, c))], n.outputs[0])[2]
@@ -53,31 +53,30 @@ def matter(name, stops, rough, metallic, grain, stretch, bump, cracks, cells=Non
     colour = ramp(t, stops, mix)
     glow = None
     if cracks:
-        lines, width, share = cracks
-        far = new("Attribute", attribute_name="rune").outputs["Fac"]
-        warp = new("TexNoise"); warp.inputs["Scale"].default_value = 5; t.links.new(co, warp.inputs["Vector"])
-        gate = new("TexNoise"); gate.inputs["Scale"].default_value = 3.4; t.links.new(co, gate.inputs["Vector"])
-        wave = math_("PINGPONG", math_("ADD", math_("MULTIPLY", far, lines), math_("MULTIPLY", warp.outputs[0], .8)), .5)
-        wide = math_("MULTIPLY", math_("MINIMUM", math_("MAXIMUM", math_("SUBTRACT", gate.outputs[0], 1 - share), 0.), .12), width/.12)
-        wide = math_("MULTIPLY", wide, math_("GREATER_THAN", far, 0.))
-        line = new("MapRange", interpolation_type="SMOOTHSTEP"); t.links.new(wave, line.inputs[0]); t.links.new(math_("ADD", wide, .0001), line.inputs[2]); line.inputs[3].default_value, line.inputs[4].default_value = 1, 0
-        on = math_("MULTIPLY", line.outputs[0], math_("GREATER_THAN", wide, .004)); glow = on
-        lava = ramp(t, ((0, "FF1E46"), (.6, "FF4A5A"), (1, "FFB9A6")), on)
+        side, down = (new("Attribute", attribute_name=n).outputs["Fac"] for n in ("side", "down"))  # 0 where there is no eye
+        y = math_("SUBTRACT", down, 10.); out = math_("ABSOLUTE", side, 0.)
+        def cut(off, middle, half, width):  # runs out to a point at both ends
+            q = math_("DIVIDE", math_("SUBTRACT", y, middle), half); fat = math_("MULTIPLY", math_("MAXIMUM", math_("SUBTRACT", 1., math_("MULTIPLY", q, q)), 0.), width)
+            line = new("MapRange", interpolation_type="SMOOTHSTEP"); t.links.new(math_("ABSOLUTE", off, 0.), line.inputs[0]); t.links.new(math_("MULTIPLY", fat, .45), line.inputs[1]); t.links.new(math_("ADD", fat, .0004), line.inputs[2])
+            line.inputs[3].default_value, line.inputs[4].default_value = 1, 0; return math_("MULTIPLY", line.outputs[0], math_("GREATER_THAN", fat, .002))
+        bow = math_("ADD", math_("SUBTRACT", out, .29), math_("MULTIPLY", math_("MULTIPLY", y, y), .8))
+        on = math_("MAXIMUM", cut(bow, .02, .4, .042), cut(out, -.56, .17, .04)); glow = on
+        lava = ramp(t, ((0, "5A0818"), (.5, "B0122E"), (1, "E8263F")), on)
         blend = new("Mix", data_type="RGBA"); t.links.new(math_("MINIMUM", math_("MULTIPLY", on, 2.2), 1.), blend.inputs[0]); t.links.new(colour, blend.inputs[6]); t.links.new(lava, blend.inputs[7]); colour = blend.outputs[2]
         height = math_("SUBTRACT", height, math_("MULTIPLY", on, .9))
     t.links.new(colour, b.inputs["Base Color"]); b.inputs["Metallic"].default_value = metallic
     rr = new("MapRange"); rr.inputs[3].default_value, rr.inputs[4].default_value = rough + .14, rough - .08; t.links.new(mix, rr.inputs[0]); t.links.new(rr.outputs[0], b.inputs["Roughness"])
     bu = new("Bump"); bu.inputs["Strength"].default_value = bump; bu.inputs["Distance"].default_value = .03; t.links.new(height, bu.inputs["Height"]); t.links.new(bu.outputs[0], b.inputs["Normal"])
     if glow:
-        t.links.new(colour, b.inputs["Emission Color"]); t.links.new(math_("MULTIPLY", glow, 2.6), b.inputs["Emission Strength"])
+        t.links.new(colour, b.inputs["Emission Color"]); t.links.new(math_("MULTIPLY", glow, .4), b.inputs["Emission Strength"])
     elif name == "Light":
         t.links.new(colour, b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 2.6
     return m
 
 
-HIDE = matter("Hide", ((.1, "1A010C"), (.34, "50051A"), (.55, "960E2A"), (.75, "CF2440"), (.97, "FF7A6E")), .5, 0., 5., (1.6, 1.6, .55), .7, None, (3.6, .24, 1.1, "DISTANCE_TO_EDGE"))
-KNUCKLE = matter("Knuckle", ((.1, "1E010C"), (.36, "64061C"), (.56, "AE1230"), (.76, "E03048"), (.97, "FFA08C")), .4, 0., 7., (1, 1, 1), .5, (6.2, .15, .6))
-STONE = matter("Obsidian", ((.1, "04040B"), (.42, "0B0C1C"), (.6, "15183A"), (.74, "3A4690"), (.92, "A9B6F4")), .27, .2, 5., (1, 1, .6), .8, None, (3.4, -.12, 1.3, "F1"))
+HIDE = matter("Hide", ((.1, "12020A"), (.36, "35061A"), (.58, "78091F"), (.8, "AC162E"), (.98, "BE3A4A")), .68, 0., 5., (1.6, 1.6, .55), .6, None, (3.2, .13, .8, "DISTANCE_TO_EDGE"))
+KNUCKLE = matter("Knuckle", ((.1, "08030A"), (.4, "240813"), (.62, "520B1E"), (.8, "8E152D"), (.98, "A83A48")), .6, 0., 6., (1, 1, 1), .6, True)
+STONE = matter("Obsidian", ((.1, "050408"), (.45, "0E0B12"), (.64, "1A161F"), (.8, "332B38"), (.98, "6E6070")), .62, .1, 5., (1, 1, .6), .8, True, (3.4, -.1, 1.1, "F1"))
 SKIN = matter("Sinew", ((.12, "0B0409"), (.45, "260A16"), (.7, "4A1322"), (.95, "8A3040")), .55, 0., 9., (1, 1, .4), .5, None)
 LIGHT = matter("Light", ((.1, "FF3A1E"), (.5, "FF7A30"), (.9, "FFD08A")), .4, 0., 3., (1, 1, 1), 0., None)
 
@@ -140,15 +139,16 @@ def tree(o):
 
 
 def plate(skin, axis, turn, z0, z1, wide, mat=None, thick=.05, ridge=.07, lift=.1, chevron=.12, teeth=.1, shape=((0, .7), (.2, 1), (.55, .9), (.8, .55), (1, .02)), n=(30, 44), horn=0., rune=None):
-    """`rune` (u, v): the middle of its lit rings. A shield on the skin round `axis` (x, y): from z0 to its point at z1, `wide` half its width, its point lifted off by `lift`.
+    """`rune` (z, size): where the eye sits and how large the cuts round it are. A shield on the skin round `axis` (x, y): from z0 to its point at z1, `wide` half its width, its point lifted off by `lift`.
     `horn` pulls the ridge up into a swept spike near the point."""
-    top, low, far = [], [], []; cols, rows = n; seen = {}
+    top, low, side, down = [], [], [], []; cols, rows = n; seen = {}
     for i in range(rows):
         v = i/(rows - 1); w = float(np.interp(v, [s[0] for s in shape], [s[1] for s in shape]))
         w *= 1 + teeth*(abs(((v*3.2 + .15) % 1) - .5)*2 - .5)*(v > .25)
         for j in range(cols):
             u = 2*j/(cols - 1) - 1; z = z0 + (z1 - z0)*(v + (chevron*abs(u)*(1 - v)*.0) - chevron*abs(u)*(.3 + v*.5))
-            far.append(math.hypot((u*w - rune[0])*wide*.5, (v - rune[1])*(z1 - z0)) if rune else -1)
+            if rune:
+                side.append(u*w*wide*.5/rune[1]); down.append((z - rune[0])/rune[1] + 10)
             a = turn + u*w*wide; d = V((math.sin(a), -math.cos(a), 0)); o = V((*axis, z)); hit = skin.ray_cast(o + d*4, -d)
             if hit[0]:
                 seen[j] = (hit[0] - o).dot(d); p, nn = hit[0], hit[1]
@@ -164,7 +164,8 @@ def plate(skin, axis, turn, z0, z1, wide, mat=None, thick=.05, ridge=.07, lift=.
     fs += [(a, b, b + k, a + k) for a, b in zip(rim, rim[1:] + rim[:1])]
     o = mesh("plate", vs, fs, mat or STONE)
     if rune:
-        o.data.attributes.new("rune", "FLOAT", "POINT").data.foreach_set("value", (far*2)[:len(o.data.vertices)])
+        for name, value in (("side", side), ("down", down)):
+            o.data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", (value*2)[:len(o.data.vertices)])
     m = o.modifiers.new("b", "SUBSURF"); m.levels = 1; return apply(o)
 
 
@@ -202,7 +203,7 @@ def forearm():
         P.append(ball((x, y - .05, z - .02), (.18, .22, .18), HIDE))
         P.append(limb([(x*.35, -.29, .0, .05, .06), (x*.65, -.31, .4, .06, .08), (x, -.27, .9, .07, .1)], HIDE, 12, 20))  # tendons
     skin = melt(P, HIDE); t = tree(skin); obs = [skin]
-    obs.append(plate(t, (0, 0), 0, .95, -.18, .95, lift=.1, ridge=.1, chevron=.1, teeth=.12, shape=((0, .5), (.12, .92), (.4, 1), (.7, .72), (1, .02)), rune=(0, .5)))
+    obs.append(plate(t, (0, 0), 0, .95, -.18, .95, lift=.1, ridge=.1, chevron=.1, teeth=.12, shape=((0, .5), (.12, .92), (.4, 1), (.7, .72), (1, .02)), rune=(.52, 1.)))
     for turn, z0, z1, w, l, h in ((0, -.02, -.85, 1.0, .16, .2), (.0, -.42, -1.35, 1.05, .22, .2), (-.0, -.9, -1.95, 1.05, .3, .2)):
         obs.append(plate(t, (0, 0), turn, z0, z1, w, lift=l, horn=h, ridge=.11))
     for turn, z0, z1 in ((1.65, -.25, -1.05), (-1.65, -.25, -1.05), (1.7, -.75, -1.75), (-1.7, -.75, -1.75)):
@@ -223,12 +224,12 @@ def forearm():
 
 def digit():
     skin = melt([limb([(0, 0, -.05, .16, .17), (0, 0, .1, .165, .17), (0, 0, .3, .14, .15), (0, 0, .5, .16, .165), (0, 0, .6, .11, .12)], HIDE, 24, 30), ball((0, .05, .25), (.14, .16, .2), HIDE)], HIDE, .012, 4)
-    return [skin, plate(tree(skin), (0, 0), 0, .6, -.16, 1.3, KNUCKLE, lift=.08, ridge=.1, thick=.05, n=(24, 30), teeth=.08, rune=(0, .25))]
+    return [skin, plate(tree(skin), (0, 0), 0, .6, -.16, 1.3, KNUCKLE, lift=.08, ridge=.1, thick=.05, n=(24, 30), teeth=.08)]
 
 
 def talon():
     skin = melt([limb([(0, 0, -.06, .12, .13), (0, 0, .02, .155, .16), (0, .01, .2, .145, .15), (0, .03, .4, .125, .13), (0, .05, .5, .07, .07)], HIDE, 24, 30), ball((0, .05, .14), (.1, .11, .14), HIDE)], HIDE, .012, 4)
-    return [skin, plate(tree(skin), (0, 0), 0, .42, -.12, 1.3, KNUCKLE, lift=.07, ridge=.09, thick=.045, n=(22, 26), teeth=.08, rune=(0, .3)),
+    return [skin, plate(tree(skin), (0, 0), 0, .42, -.12, 1.3, KNUCKLE, lift=.07, ridge=.09, thick=.045, n=(22, 26), teeth=.08),
             horn([(0, -.03, .26), (0, -.09, .55), (0, -.02, .88), (0, .2, 1.18)], .155, STONE, .75, 36, .6)]
 
 
@@ -266,7 +267,7 @@ def gauntlet():
     for x, y, z, k in ((0, -.68, -.4, .55), (0, -.7, -.85, .72), (.55, -.5, -.5, .62), (.6, -.5, -.95, .85), (-.52, -.55, -.5, .5), (-.52, -.55, -.95, .6)):  # horns swept back along the arm
         w = V((x, y, 0)).normalized()*k; obs.append(horn([(x*.85, y*.85, z + .1*k), tuple(V((x, y, z)) + w*.3 + V((0, 0, -.26*k))), tuple(V((x, y, z)) + w*.46 + V((0, 0, -.98*k)))], .17*k, STONE, .8, 36, .5))
     c = tree(core)
-    obs.append(plate(c, (0, 0), 0, .46, -.42, .74, KNUCKLE, lift=.1, ridge=.1, thick=.06, shape=((0, .8), (.15, 1), (.5, .85), (.8, .5), (1, .02)), rune=(0, .39)))  # back of the hand
+    obs.append(plate(c, (0, 0), 0, .46, -.42, .74, KNUCKLE, lift=.1, ridge=.1, thick=.06, shape=((0, .8), (.15, 1), (.5, .85), (.8, .5), (1, .02)), rune=(.12, .78)))  # back of the hand
     p, nn, *_ = tree(obs[-1]).ray_cast(V((0, -4, .12)), V((0, 1, 0)))
     obs.append(moved([horn([(0, 0, -.17), (0, -.03, 0), (0, 0, .17)], .06, LIGHT, 1., 24, 0)], Matrix.Translation(p + V((0, -.02, 0))))[0])
     for s in (-1, 1):
@@ -285,25 +286,6 @@ def gauntlet():
 
 
 # ---------------------------------------------------------------- pieces of the effects, all of one colour that the game gives them
-def gust():
-    """The air a fist tears along: strands that hug the knuckles at z = 0 and run out behind."""
-    obs = []
-    for i in range(12):
-        a = 2*math.pi*(i + random.uniform(-.3, .3))/12; L = random.uniform(1.4, 3.6); r = random.uniform(.8, 1.); w = random.uniform(.25, .7)
-        q = lambda k, z, t: (math.sin(a + t)*k*r, math.cos(a + t)*k*r, z)
-        obs.append(horn([q(.35, .3, 0), q(.86, .02, 0), q(1.06, -L*.35, w*.3), q(.9, -L*.7, w*.7), q(.55, -L, w)], random.uniform(.12, .24), LIGHT, .3, 26, .2, 8))
-    return obs
-
-
-def wave():
-    """A blow that spreads: torn tongues round a hollow middle, some long, some short, none alike."""
-    obs = []
-    for i in range(26):
-        a = 2*math.pi*(i + random.uniform(-.35, .35))/26; L = random.choice((.35, .5, .6, .9, 1.5)); t = random.uniform(-.1, .3); q = lambda k, z, t: (math.sin(a + t)*k, math.cos(a + t)*k, z)
-        obs.append(horn([q(.98, 0, -.16), q(1.05, .05, 0), q(1.05 + L*.5, .1, t*.5), q(1.05 + L, .02, t)], random.uniform(.09, .2), LIGHT, .35, 24, .2, 8))
-    return obs
-
-
 def fangs():
     """Obsidian that breaks out of the ground round a hole."""
     obs = []
