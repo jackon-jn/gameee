@@ -13,6 +13,8 @@ PlayerData.register("Settings", {
 	UiVolume = PlayerSettings.RANGES.UiVolume.default,
 	AmbienceVolume = PlayerSettings.RANGES.AmbienceVolume.default,
 	MusicVolume = PlayerSettings.RANGES.MusicVolume.default,
+	QualityPc = PlayerSettings.RANGES.QualityPc.default,
+	QualityPhone = PlayerSettings.RANGES.QualityPhone.default,
 })
 
 local function saved(player: Player): { [string]: any }?
