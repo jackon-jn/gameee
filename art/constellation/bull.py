@@ -91,7 +91,7 @@ def night(name, col, edge, deep, clouds, stars):
 
 HIDE = night("hide", (.016, .02, .085), (.1, .4, .62), (.003, .003, .016), 1., 1)
 MANE = night("mane", (.014, .025, .11), (.16, .55, .75), (.003, .004, .02), 1.2, 0)
-HORN = metal("horn", (.17, .088, .04), (.85, .55, .26), (.03, .014, .012), .36)
+HORN = metal("horn", (.3, .165, .075), (1, .72, .38), (.06, .03, .02), .36)
 GOLD = metal("gold", (.8, .53, .22), (1, .88, .6), (.16, .07, .025), .25)
 STAR = plain("star", (1, .66, .27), .2, (1, .62, .24), 1.25)
 LINK = plain("link", (.25, .72, .9), .3, (.12, .6, .9), .9)
@@ -185,15 +185,20 @@ for s in (1, -1):  # hooves: gold, cut
         for toe in (.075, -.075):
             tube("Horns", [(s*x + toe*.7, y + .07, .5), (s*x + toe, y + .02, .3), (s*x + toe*1.2, y - .1, .0)], lambda q: .1 + .05*q, HORN, 6)
 # horns: out, forward and up, as on the spear
-H = curve([(.3, -4.2, 4.2), (.85, -4.2, 4.28), (1.4, -4.5, 4.3), (1.72, -5.1, 4.55), (1.62, -5.7, 5.05), (1.34, -6.0, 5.6)], 17)
-R = lambda q: float(np.interp(q, [0, .2, .5, .75, .9, 1], [.25, .24, .185, .115, .055, .006]))
-for s in (1, -1):
-    P = [V((s*x, y, z)) for x, y, z in H]; cut = 11
-    tube("Horns", P[:cut + 1], lambda q: R(q*cut/16), HORN, 9)
-    tube("Horns", P[cut:], lambda q: R((cut + q*(16 - cut))/16), GOLD, 9)
-    for q, wide in ((1, 1.16), (3, 1.1), (4, 1.09), (5, 1.08), (cut, 1.24)):
-        way = (P[q + 1] - P[q - 1]).normalized()*(.07 if q in (1, cut) else .03); w = R(q/16)*wide
-        tube("Horns", [P[q] + way*t for t in (-1, -.6, .6, 1)], lambda t, w=w: w*(.88 if t in (0, 1) else 1), GOLD if q in (1, cut) else HORN, 9)
+H = np.array(curve([(.3, -4.2, 4.2), (.85, -4.24, 4.3), (1.36, -4.5, 4.38), (1.72, -4.95, 4.62), (1.82, -5.42, 5.04), (1.7, -5.78, 5.56), (1.4, -5.98, 6.08)], 41))
+R = lambda q: float(np.interp(q, [0, .2, .5, .75, .9, 1], [.27, .255, .2, .125, .06, .006]))
+BANDS = [(.075, .03, 1.16, GOLD), (.17, .014, 1.09, HORN), (.23, .014, 1.09, HORN), (.29, .014, 1.08, HORN), (.6, .03, 1.2, GOLD)]  # middle, half length, how wide
+for s in (1, -1):  # one skin from skull to point: the bull is see-through, so a cap inside the horn would show as a hole
+    Q = sorted({round(q, 4) for q in np.linspace(0, 1, 34) if all(abs(q - m) > h*1.5 for m, h, *_ in BANDS)} | {round(m + h*k, 4) for m, h, *_ in BANDS for k in (-1.02, -.8, .8, 1.02)})
+    wide = lambda q: next((w for m, h, w, _ in BANDS if abs(q - m) < h), 1.)
+    skin_of = lambda q: next((c for m, h, _, c in BANDS if abs(q - m) < h*1.02), HORN if q < .6 else GOLD)
+    P = [V((s*np.interp(q*40, range(41), H[:, 0]), np.interp(q*40, range(41), H[:, 1]), np.interp(q*40, range(41), H[:, 2]))) for q in Q]; n = 10; rows = []; up = V((0, 0, 1))
+    for i, p in enumerate(P):
+        way = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); up = (up - way*up.dot(way)).normalized(); out = way.cross(up)
+        rows += [p + (out*math.cos(2*math.pi*k/n) + up*math.sin(2*math.pi*k/n))*R(Q[i])*wide(Q[i]) for k in range(n)]
+    for mat in (HORN, GOLD):
+        F = [(i*n + k, i*n + (k + 1) % n, i*n + n + (k + 1) % n, i*n + n + k)[::s] for i in range(len(Q) - 1) if skin_of((Q[i] + Q[i + 1])/2) is mat for k in range(n)]
+        used = sorted({v for f in F for v in f}); add("Horns", [rows[v] for v in used], [tuple(used.index(v) for v in f) for f in F], mat, 40)
 ring = [(.2*math.sin(a), -5.47 - .06*(1 - math.cos(a)), 2.76 + .2*math.cos(a)) for a in np.linspace(.35, 2*math.pi - .35, 15)]  # a ring in the nose, open where it goes in
 tube("Horns", ring, .045, GOLD, 6)
 # mane: strands of night that stream back from brow, neck and chest; a brush at the tail; a little at the heels

@@ -1,6 +1,7 @@
 --!strict
 -- The sign of the bull that a combo writes on its enemy: every blow leaves a star where it struck, the star glides to
--- its place round the enemy and a line links it with the one before. Five stars make horns and face of Taurus.
+-- its place round the enemy and a line links it with the one before. Five stars make horns and face of Taurus;
+-- with the fifth its eyes open and the night sky fills the head.
 local Client = script.Parent.Parent.Parent
 local Players = game:GetService("Players")
 local ViewAngle = require(Client.ViewAngle)
@@ -8,15 +9,16 @@ local Sky = require(script.Parent.Sky)
 
 local Sign = {}
 
--- right and up of the enemy's middle, for a body 5 studs tall: horn tip, brow, muzzle, brow, horn tip. It stands high,
--- so that the fighter's own back does not hide it; the fighter's own eyes see a smaller one
+-- right and up of the enemy's middle, for a body 5 studs tall: horn tip, brow, muzzle, brow, horn tip. It stands above
+-- the head, so that it hides neither the enemy nor itself behind the fighter's back; own eyes see a smaller one
 local PLACES = {
-	Vector2.new(-4.6, 6.3),
-	Vector2.new(-1.7, 3.5),
-	Vector2.new(0, 0.9),
-	Vector2.new(1.7, 3.5),
-	Vector2.new(4.6, 6.3),
+	Vector2.new(-3.7, 7.2),
+	Vector2.new(-1.3, 5.1),
+	Vector2.new(0, 3.2),
+	Vector2.new(1.3, 5.1),
+	Vector2.new(3.7, 7.2),
 }
+local EYES = { Vector2.new(-0.55, 4.6), Vector2.new(0.55, 4.6) }
 local GLIDE = 0.26 -- seconds from the wound to its place
 local STAY = 1.5 -- seconds without a new blow until the sign goes out
 local OUT = 0.6
@@ -25,6 +27,8 @@ type Dot = { piece: Sky.Piece, link: Sky.Piece?, from: Vector3, born: number, at
 type Written = {
 	host: Part,
 	dots: { [number]: Dot },
+	skull: Sky.Skull?,
+	eyes: { Sky.Piece },
 	at: Vector3,
 	target: Model?,
 	size: number,
@@ -62,10 +66,10 @@ local function draw(sign: Written, mine: boolean, dt: number)
 		local out = math.clamp(gone * 1.5 - index * 0.08, 0, 1)
 		dot.at = dot.from:Lerp(home, Sky.ease(age, 0.05, GLIDE)) + Vector3.yAxis * (out * 1.2)
 		-- it opens wide, then settles and breathes
-		local size = (4.6 - 2.4 * Sky.ease(age, 0.06, 0.3)) * math.min(age / 0.05, 1)
+		local size = (3.4 - 1.8 * Sky.ease(age, 0.06, 0.3)) * math.min(age / 0.05, 1)
 		size *= 1 + 0.12 * math.sin(now * 7 + index * 2)
 		size *= if near then 0.45 else 1
-		Sky.star(dot.piece, dot.at, size * math.sqrt(sign.size), if near then 0.3 + 0.7 * out else out, 0, 0.8)
+		Sky.star(dot.piece, dot.at, size * math.sqrt(sign.size), if near then 0.3 + 0.7 * out else out, index)
 		local before = sign.dots[index - 1]
 		if dot.link and before then
 			local reach = Sky.ease(age, GLIDE * 0.4, GLIDE + 0.12)
@@ -74,9 +78,29 @@ local function draw(sign: Written, mine: boolean, dt: number)
 				dot.link,
 				before.at,
 				before.at:Lerp(dot.at, reach),
-				(0.38 + 0.55 * glow) * (if near then 0.4 else 1),
+				(0.7 + 0.5 * glow) * (if near then 0.4 else 1),
 				if reach < 0.03 then 1 else math.max(out, if near then 0.35 else 0.08)
 			)
+		end
+	end
+	local last = sign.dots[#PLACES]
+	local spots = {}
+	for index = 1, #PLACES do
+		local dot = sign.dots[index]
+		if last and dot then
+			table.insert(spots, dot.at)
+		end
+	end
+	if last and #spots == #PLACES then
+		local wake = Sky.ease(now - last.born, GLIDE, GLIDE + 0.12)
+		local clear = math.max(1 - wake, math.min(gone * 1.6, 1), if near then 0.4 else 0.05)
+		sign.skull = sign.skull or Sky.skull(sign.host)
+		Sky.head(sign.skull :: Sky.Skull, spots, clear)
+		for index, place in EYES do
+			sign.eyes[index] = sign.eyes[index] or Sky.piece(sign.host, "star")
+			local spot = place * sign.size * (if near then 0.62 else 1)
+			local at = sign.at + right * spot.X + Vector3.yAxis * spot.Y + back * (1.3 * sign.size)
+			Sky.star(sign.eyes[index], at, 1.1 * wake * sign.size * (if near then 0.5 else 1), clear, now * 2)
 		end
 	end
 	return gone < 1.3
@@ -91,8 +115,17 @@ local function close(char: Model)
 end
 
 local function open(char: Model, at: Vector3): Written
-	local sign: Written =
-		{ host = Sky.host(), dots = {}, at = at, target = nil, size = 1, seen = os.clock(), ending = nil }
+	local sign: Written = {
+		host = Sky.host(),
+		dots = {},
+		skull = nil,
+		eyes = {},
+		at = at,
+		target = nil,
+		size = 1,
+		seen = os.clock(),
+		ending = nil,
+	}
 	signs[char] = sign
 	local mine = Players.LocalPlayer.Character == char
 	Sky.run(60, function(_, dt)
@@ -131,7 +164,7 @@ function Sign.add(char: Model, step: number, at: Vector3, target: Model?)
 	end
 	mark.dots[step] = {
 		piece = Sky.piece(mark.host, "star"),
-		link = if mark.dots[step - 1] then Sky.piece(mark.host, "link") else nil,
+		link = if mark.dots[step - 1] then Sky.piece(mark.host, "chain") else nil,
 		from = at,
 		born = os.clock(),
 		at = at,

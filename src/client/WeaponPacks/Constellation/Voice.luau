@@ -146,6 +146,11 @@ function Voice.gallop(at: Vector3, seconds: number)
 	after(0.12, at, "roar", 0.8)
 end
 
+-- One heavy tread, on top of the running hooves.
+function Voice.hoof(at: Vector3)
+	after(0, at, "hoof")
+end
+
 function Voice.strike(at: Vector3)
 	after(0, at, "burst")
 	after(0, at, "crisp", 1.6, 0.85)

@@ -1,11 +1,9 @@
 --!strict
--- The cuts of Constellation: a stab is a streak of starlight that shoots along the shaft, a sweep draws a band of night
--- sky with a golden edge, and small stars stay hanging where it went.
+-- The cuts of Constellation: a stab is a long blade of night sky that shoots past the shoulder and out through the
+-- foe, a sweep draws a band of the same sky, and small stars stay hanging where it went.
 local Sky = require(script.Parent.Sky)
 
 local Cut = {}
-
-local DEEP = Color3.fromRGB(120, 150, 255) -- makes the pale heart of the stab picture blue
 
 type Speck = { piece: Sky.Piece, at: Vector3, size: number, late: number }
 
@@ -38,96 +36,59 @@ local function twinkle(list: { Speck }, t: number)
 	end
 end
 
--- Lines that start in a wide ring at the shoulder and close on the point: `at` 0 to 1 round the ring.
-type Ray = { piece: Sky.Piece, side: Vector3, late: number, wide: number }
-
-local function rays(host: Part, amount: number, frame: CFrame, wide: number): { Ray }
-	local list = {}
-	local turn = math.random() * math.pi
-	for index = 1, amount do
-		local angle = turn + (index + math.random() * 0.4) / amount * math.pi * 2
-		local big = index % 2 == 0
-		table.insert(list, {
-			piece = Sky.piece(
-				host,
-				if big then "thrust" else "link",
-				if big then DEEP elseif index % 4 == 1 then Sky.CYAN else Sky.GOLD
-			),
-			side = (frame.RightVector * math.cos(angle) + frame.UpVector * math.sin(angle))
-				* (1.15 + math.random() * 0.45)
-				* wide,
-			late = math.random() * 0.25,
-			wide = (if big then 0.62 else 0.2) * wide,
-		})
-	end
-	return list
-end
+-- Two thinner blades run beside the big one: `side` and `high` in its widths, `late` a share of its way.
+local BESIDE = { { side = 0.62, high = 0.3, late = 0.16 }, { side = -0.5, high = 0.42, late = 0.3 } }
 
 -- A stab from `from` to `to` in the space of `body`, `seconds` long until the head arrives.
 function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, wide: number, near: boolean)
 	local host = Sky.host()
-	local main = Sky.piece(host, "thrust", DEEP)
-	local heart = Sky.piece(host, "thrust", Sky.GOLD)
-	local ring = rays(host, if near then 6 else 9, CFrame.lookAt(from, to), wide * (if near then 0.8 else 1))
-	local small = specks(host, if near then 2 else 5)
-	-- two crescents of night sky turn round the shaft like a drill: they show the stab past the fighter's own back
-	local coil = { Sky.band(host, "night"), Sky.band(host, "night") }
-	local begin = math.random() * math.pi * 2
-	local share = if near then 0.36 else 1
+	local sky, main = Sky.piece(host, "veil"), Sky.piece(host, "lance")
+	local thread = Sky.piece(host, "chain")
+	local thin = {}
+	for index in BESIDE do
+		thin[index] = Sky.piece(host, "lance")
+	end
+	local small = specks(host, if near then 3 else 7)
+	local share = if near then 0.4 else 1
+	local least = if near then 0.35 else 0
+	local across = CFrame.lookAt(from, to)
 	local place = body.CFrame
-	local shoot, life = seconds, seconds + 0.24
+	local shoot, life = seconds, seconds + 0.3
 	Sky.run(life + 0.4, function(t)
 		if body.Parent and t < shoot then
 			place = body.CFrame -- it goes with the fighter until it strikes, then it stays in the air
 		end
-		local head = 1 - (1 - math.clamp(t / shoot, 0, 1)) ^ 2
-		local tail = Sky.ease(t, shoot * 0.7, life) * 0.97
-		local clear = Sky.ease(t, life - 0.12, life)
-		local a = place:PointToWorldSpace(from:Lerp(to, tail))
-		local b = place:PointToWorldSpace(from:Lerp(to, head))
-		Sky.line(main, a, b, wide * share * (1 - 0.5 * tail), if near then 0.3 + 0.7 * clear else clear)
-		Sky.line(heart, a, b, wide * 0.38 * share, if near then 0.3 + 0.7 * clear else clear)
-		for _, ray in ring do
-			local age = t / shoot - ray.late
-			local first = 1 - (1 - math.clamp(age * 0.9, 0, 1)) ^ 2
-			local last = math.clamp(age * 0.8 - 0.45, 0, first)
-			local function on(s: number): Vector3
-				-- the ring closes late, so the lines bend round the point like a drill
-				return place:PointToWorldSpace(from:Lerp(to, 0.2 + 0.85 * s) + ray.side * (1 - s * s * 0.92))
-			end
-			Sky.line(
-				ray.piece,
-				on(last),
-				on(first),
-				ray.wide * (if near then 0.35 else 1),
-				if first - last < 0.03 then 1 else math.max(if near then 0.5 else 0.1, last)
+		local function on(s: number, side: number, high: number): Vector3
+			return place:PointToWorldSpace(
+				from:Lerp(to, s) + (across.RightVector * side + across.UpVector * high) * wide * share
 			)
 		end
-		local way = CFrame.lookAt(place:PointToWorldSpace(from), place:PointToWorldSpace(to))
-		local gone = Sky.ease(t, shoot, life + 0.12)
-		for index, band in coil do
-			local late = math.clamp(head * 1.15 - index * 0.12, 0, 1)
-			local frame = way
-				* CFrame.new(0, 0, -(to - from).Magnitude * (0.25 + 0.6 * late))
-				* CFrame.Angles(math.rad(24), math.rad(if index == 1 then 18 else -18), 0)
-			local spin = begin + index * math.pi - head * 4.2 - t * 3
-			local grown = math.min(late * 2.5, 1)
-			Sky.sweep(
-				band,
-				frame,
-				wide * (2 - 0.65 * late) * (if near then 0.95 else 1),
-				spin,
-				spin + math.rad(150) * grown * (1 - 0.6 * gone) + 0.01,
-				wide * 0.72 * grown * (1 - 0.7 * gone),
-				if near then 0.2 + 0.8 * gone else gone
+		local head = 1 - (1 - math.clamp(t / shoot, 0, 1)) ^ 2
+		local tail = Sky.ease(t, shoot * 0.9, life + 0.05) * 0.9
+		local clear = math.max(least, Sky.ease(t, life - 0.16, life))
+		local full = wide * share * math.min(head * 3, 1)
+		Sky.line(main, on(tail, 0, 0), on(head, 0, 0), full * (1 - 0.55 * tail), clear)
+		Sky.line(sky, on(tail * 0.8, 0, 0), on(head * 0.94, 0, 0), full * 1.7, 0.35 + 0.65 * Sky.ease(t, shoot, life))
+		Sky.line(thread, on(tail * 0.5, 0, 0.1), on(head, 0, 0), full * 0.5, Sky.ease(t, life - 0.05, life + 0.15))
+		for index, spot in BESIDE do
+			local go = math.clamp(head * 1.2 - spot.late, 0, 1)
+			local last = math.min(tail * 1.1 + 0.12, 1)
+			-- they close on the point
+			local open = 1 - go * 0.75
+			Sky.line(
+				thin[index],
+				on(last, spot.side, spot.high),
+				on(go * 0.93, spot.side * open, spot.high * open),
+				full * 0.42,
+				if go * 0.93 - last < 0.05 then 1 else clear
 			)
 		end
 		for index, speck in small do
 			local s = index / (#small + 1)
 			if speck.late == math.huge and head > s then
-				local out = Vector3.new(math.random() - 0.5, math.random() - 0.4, math.random() - 0.5)
-				speck.at = place:PointToWorldSpace(from:Lerp(to, s)) + out * wide * 0.9
-				speck.size, speck.late = (0.5 + math.random() * 0.7) * (if near then 0.5 else 1), t
+				local out = Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5)
+				speck.at = place:PointToWorldSpace(from:Lerp(to, s)) + out * wide * 1.1
+				speck.size, speck.late = (0.8 + math.random() * 0.9) * (if near then 0.5 else 1), t
 			end
 		end
 		twinkle(small, t)
