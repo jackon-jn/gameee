@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local AssetIds = require(ReplicatedStorage.Shared.AssetIds)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
 
 local RANGE = 150 -- studs from the camera; past this nobody can tell
@@ -70,6 +71,19 @@ local MOTIONS = {
 				["Left Shoulder"] = left(1.25 - rock * 0.15, 0),
 				RootJoint = CFrame.Angles(0.42 + rock * 0.08, 0, 0),
 				Neck = CFrame.Angles(-0.3, 0, 0),
+			}
+		end,
+	},
+	RideRear = { -- both hands on the reins while the mount stands on its hind legs
+		length = MountConfig.REAR_TIME,
+		at = function(t)
+			local shake = 0.05 * sin(t * TAU * 3)
+			return {
+				["Right Hip"] = right(1.15, 0.5),
+				["Left Hip"] = left(1.15, 0.5),
+				["Right Shoulder"] = right(1.35 + shake, -0.15),
+				["Left Shoulder"] = left(1.35 - shake, -0.15),
+				RootJoint = CFrame.Angles(0.22 + shake, 0, 0),
 			}
 		end,
 	},
