@@ -1,0 +1,60 @@
+--!strict
+-- Headless spec for the server's check on a ride (`lune run test`).
+local MountConfig = require(script.Parent.MountConfig)
+local MountGuard = require(script.Parent.MountGuard)
+
+local STAG = MountConfig.MOUNTS.Stag
+local TICK = 0.25
+
+return function()
+	local function fresh(): MountGuard.Track
+		return MountGuard.begin(STAG, Vector3.zero)
+	end
+	-- Rides `seconds` at `speed` along x; the first verdict that is not "ok", else "ok".
+	local function ride(track: MountGuard.Track, speed: number, seconds: number): MountGuard.Verdict
+		local x = track.at.X
+		for _ = 1, seconds / TICK do
+			x += speed * TICK
+			local verdict: MountGuard.Verdict = MountGuard.judge(track, STAG, Vector3.new(x, 0, 0), true, TICK)
+			if verdict ~= "ok" then
+				return verdict
+			end
+		end
+		return "ok"
+	end
+
+	assert(ride(fresh(), STAG.gallop, 600) == "ok", "a gallop is never cheating")
+
+	local stalled = fresh()
+	ride(stalled, STAG.gallop, 20)
+	assert(ride(stalled, 0, 1.5) == "ok", "a stall")
+	local caughtUp = stalled.at + Vector3.new(STAG.gallop * 1.5, 0, 0)
+	assert(MountGuard.judge(stalled, STAG, caughtUp, true, TICK) == "ok", "catching up after it is not cheating")
+
+	-- Three studs a frame: put back twice, then the mount is gone, within a few seconds.
+	local cheat = fresh()
+	assert(ride(cheat, 180, 5) == "back" and cheat.at.X < 200, "too fast is put back")
+	assert(ride(cheat, 180, 5) == "back", "and again")
+	assert(ride(cheat, 180, 5) == "off", "the third time loses the mount")
+	-- Only a little too fast is caught as well, and an hour ago does not count.
+	local sly = fresh()
+	assert(ride(sly, STAG.gallop * 1.3, 60) == "back", "a little too fast, for long")
+	assert(ride(sly, STAG.gallop, MountGuard.FORGET) == "ok" and ride(sly, 180, 5) == "back", "one strike")
+	assert(sly.strikes == 1, "the old one is forgotten")
+
+	assert(MountGuard.judge(fresh(), STAG, Vector3.new(4000, 0, 0), true, TICK) == "moved", "a teleport")
+	assert(MountGuard.judge(fresh(), STAG, Vector3.new(0 / 0, 0, 0), true, TICK) == "back", "not a number")
+	-- Fast enough to look like a teleport once put back: the strike stands, and the server takes the mount for it.
+	local racer = fresh()
+	assert(ride(racer, 180, 5) == "back", "put back")
+	assert(MountGuard.judge(racer, STAG, racer.at + Vector3.new(180, 0, 0), true, 1) == "moved", "and off again")
+	assert(racer.strikes == 1, "known as a cheat")
+
+	local jump = fresh()
+	assert(MountGuard.judge(jump, STAG, Vector3.new(5, 7, 0), false, TICK) == "ok", "a jump")
+	assert(MountGuard.judge(jump, STAG, Vector3.new(10, 30, 0), false, TICK) == "back", "climbing the air")
+	local lift = fresh()
+	assert(MountGuard.judge(lift, STAG, Vector3.new(0, 70, 0), true, TICK) == "ok", "a lift carries the mount")
+	assert(MountGuard.judge(lift, STAG, Vector3.new(0, -500, 0), false, 3) == "ok", "a long fall")
+	assert(MountGuard.judge(lift, STAG, Vector3.new(0, -400, 0), false, 1) == "back", "no flying back up")
+end

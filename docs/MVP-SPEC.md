@@ -53,7 +53,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
 | `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs, Rockfall (server) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
-| `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
+| `Mount` | invisible anchored Part the Mount server makes where a called mount waits, with a `ProximityPrompt` | `Owner` (UserId), `MountId`, `MountSkin`; server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
@@ -1470,32 +1470,39 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 - A modified client can read a plant's species. It gains nothing but not being poisoned.
 - The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern or a campfire, and a tool forge whose materials are gone at the end.
 
-## Mount (#138)
+## Mount (#138, #184)
 
-The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story), carries its rider across the land.
+A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` today, `Water` and `Air` with their own stages of #184. The first mount is the rune stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story).
 
 ### Numbers and where they live
 
-`Shared.MountConfig`: trot 30, gallop 52, turning, the jump, the slope it climbs, ranges.
+`Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52. `Shared.MountGuard`: how the server judges a ride.
+
+A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins (an EcoKit model or an `Ecosystem` recipe). No land mount reaches the surfing sword's 58 (spec).
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag to the player's side, or sends away one that waits within 16 studs |
-| `Mount.Ride` | toServer | boolean | true: the player's own stag is called and within 16 studs, and the checks above. false: always |
+| `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, swimming, seated or ragdolled, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs |
+| `Mount.Ride` | toServer | boolean | true: the player's own mount is called and within 16 studs, and the checks above. false: always |
+
+### Saved data
+
+`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. An id or skin that no longer exists falls back to an owned mount and to the row's own default skin. There is no remote to choose one yet: it comes with the second mount.
 
 ### Rules
 
-- `K` calls the stag to the player's side; a prompt only its owner sees ("Ride", E) mounts; R gets off. It waits 60 s, or until its owner is 120 studs away.
-- While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
+- `K` calls the mount to the player's side; a prompt only its owner sees ("Ride", E) mounts; R gets off. It waits 60 s, or until its owner is 120 studs away.
+- While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
+- Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
-- Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon. Not saved.
-- Abuse: position is the client's, as it is on foot and when surfing; riding adds no damage, drop or reward.
+- Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
+- Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher than its jump above its last footing; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order; the third time within 30 s the mount is taken away for 10 s. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, and anything done on foot. Riding adds no damage, drop or reward.
 
 ### Screens (client `Mount`)
 
-- On touch, a "Stag" button in the touch row calls the stag and reads "Ride" while it waits; it then gets on.
+- On touch, a button with the mount's name in the touch row calls it and reads "Ride" while it waits; it then gets on.
 - A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and Stag stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)

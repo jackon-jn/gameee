@@ -1,13 +1,19 @@
 --!strict
--- The rune stag, server half: "Mount.Call" sets a called stag down beside its owner or sends a waiting one away, and
--- "Mount.Ride" (or the owner's prompt on it) gets on and off. A waiting stag is an invisible anchored part tagged
--- "Mount" (attribute Owner); a rider has the Player attribute "Riding". Clients draw both and the rider's own client
--- moves the character, as in surfing. Contract: docs/MVP-SPEC.md "Mount".
+-- Mounts, server half: "Mount.Call" sets the player's mount down beside them or sends a waiting one away, and
+-- "Mount.Ride" (or the owner's prompt on it) gets on and off. A waiting mount is an invisible anchored part tagged
+-- "Mount" (attributes Owner, MountId, MountSkin); a rider has the Player attribute "Riding", and "MountId" and
+-- "MountSkin" say on what, or what a call would bring.
+-- Clients draw both and the rider's own client moves the character, as in surfing, while MountGuard judges where that
+-- goes. Contract: docs/MVP-SPEC.md "Mount".
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
+local MountGuard = require(ReplicatedStorage.Shared.MountGuard)
 local Net = require(ReplicatedStorage.Shared.Net)
+local PlayerData = require(script.Parent.PlayerData)
+local Realms = require(ReplicatedStorage.Shared.Realms)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
@@ -17,24 +23,47 @@ local CALL_DOWN = 9 -- studs below the root: lower ground is out of the prompt's
 local LEAVE_DOWN = 24 -- the same for a rider getting off, who may be in the middle of a jump
 local TICK = 1 -- seconds between looks at the leash and the wait
 local FOLLOW = 0.25 -- seconds between looks at where a rider is
+local SETTLE = 1 -- the same after putting one back: their client hears of it a moment later
+local HOP = 4 -- studs a mount's hooves may be off the ground and still count as on it
 
-type Stag = { part: Part, leavesAt: number }
+type Waiting = { part: Part, leavesAt: number }
 
 local Mount = {}
 
-local stags: { [Player]: Stag } = {} -- waiting ones only
+local waiting: { [Player]: Waiting } = {} -- called mounts nobody sits on
 local nextCall: { [Player]: number } = {} -- os.clock before which a call is ignored
-local lastAt: { [Player]: Vector3 } = {} -- where a rider was last seen riding
-local ridden: { [Player]: Stag } = {} -- the stag each rider got on, which tells one ride from the next
+local rides: { [Player]: MountGuard.Track } = {} -- each rider's latest ride, which also tells one ride from the next
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 local folder: Folder
+
+PlayerData.register("Mounts", { owned = {}, selected = MountConfig.DEFAULT, skins = {} })
 
 local function rootOf(player: Player): BasePart?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- The player's root when they may call a stag or get on one: it is unlocked and they are free to ride.
+-- The mount and skin a call brings, or nil: none unlocked, or the save is not loaded yet.
+local function mountOf(player: Player): (string?, string?)
+	local data = PlayerData.get(player)
+	if not data then
+		return nil, nil
+	end
+	return MountConfig.chosen(data.Mounts, function(attribute)
+		return player:GetAttribute(attribute) == true
+	end)
+end
+
+-- Tells the clients what a call brings now. A rider keeps what they ride.
+local function publish(player: Player)
+	if player:GetAttribute("Riding") ~= true then
+		local id, skin = mountOf(player)
+		player:SetAttribute("MountId", id)
+		player:SetAttribute("MountSkin", skin)
+	end
+end
+
+-- The player's root when they may call a mount or get on one: they own one and are free to ride.
 local function ready(player: Player): BasePart?
 	local char, root = player.Character, rootOf(player)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -45,7 +74,7 @@ local function ready(player: Player): BasePart?
 		or hum.Sit
 		or hum:GetState() == Enum.HumanoidStateType.Swimming
 		or char:GetAttribute("Ragdolled") ~= nil
-		or player:GetAttribute("MountUnlocked") ~= true
+		or not mountOf(player)
 		or player:GetAttribute("Surfing") ~= nil
 		or player:GetAttribute("Riding") == true
 	then
@@ -73,7 +102,7 @@ local function solidParams(): RaycastParams
 	return params
 end
 
--- Dry ground a stag can stand on under `at` (from GROUND_UP above it to `down` below it), or nil.
+-- Dry ground a mount can stand on under `at` (from GROUND_UP above it to `down` below it), or nil.
 local function groundUnder(at: Vector3, down: number, params: RaycastParams): Vector3?
 	local from = at + Vector3.new(0, GROUND_UP, 0)
 	local hit = workspace:Raycast(from, Vector3.new(0, -(GROUND_UP + down), 0), params)
@@ -87,37 +116,60 @@ local function groundUnder(at: Vector3, down: number, params: RaycastParams): Ve
 	return if wet and wet.Material == Enum.Material.Water then nil else hit.Position
 end
 
+local function inUpdraft(at: Vector3): boolean
+	for _, part in CollectionService:GetTagged("Updraft") do
+		if part:IsA("BasePart") then
+			local offset, half = part.CFrame:PointToObjectSpace(at):Abs(), part.Size / 2
+			if offset.X <= half.X and offset.Y <= half.Y and offset.Z <= half.Z then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- True where something carries a land mount: ground under its hooves, a realm's lift or a wind column.
+local function footed(at: Vector3, row: MountConfig.Mount, params: RaycastParams): boolean
+	return workspace:Raycast(at, Vector3.new(0, -(row.seat + HOP), 0), params) ~= nil
+		or Realms.liftAt(at) ~= nil
+		or inUpdraft(at)
+end
+
 local function dismiss(player: Player)
-	local stag = stags[player]
-	if stag then
-		stags[player] = nil
-		stag.part:Destroy()
+	local mount = waiting[player]
+	if mount then
+		waiting[player] = nil
+		mount.part:Destroy()
 	end
 end
 
--- True once something else than the stag took the rider off the way.
+-- True once something else than the mount took the rider off the way.
 local function moved(player: Player, root: BasePart): boolean
-	return (root.Position - (lastAt[player] or root.Position)).Magnitude > SurfConfig.TELEPORT_JUMP
+	local track = rides[player]
+	return track ~= nil and (root.Position - track.at).Magnitude > SurfConfig.TELEPORT_JUMP
 end
 
 local ride: (player: Player) -> ()
 
--- Sets a waiting stag down on `ground`. It leaves by itself after WAIT_TIME or once its owner is past the leash.
-local function place(player: Player, ground: Vector3, look: Vector3)
+-- Sets a waiting mount down on `ground`. It leaves by itself after WAIT_TIME or once its owner is past the leash.
+local function place(player: Player, id: string, skin: string, ground: Vector3, look: Vector3)
 	dismiss(player)
-	local at = ground + Vector3.new(0, MountConfig.SEAT_HEIGHT, 0) -- where the rider's root will be
+	local row = MountConfig.MOUNTS[id]
+	local at = ground + Vector3.new(0, row.seat, 0) -- where the rider's root will be
 	local part = Instance.new("Part")
-	part.Name = "WaitingStag"
+	part.Name = "WaitingMount"
 	part.Size = Vector3.one
 	part.CFrame = CFrame.lookAlong(at, look)
 	part.Anchored = true
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
 	part.Transparency = 1
 	part:SetAttribute("Owner", player.UserId)
+	part:SetAttribute("MountId", id)
+	part:SetAttribute("MountSkin", skin)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Ride"
-	prompt.ObjectText = "Rune stag"
+	prompt.ObjectText = row.name
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonR1 -- the usual X would also start sword surfing, which refuses the ride
 	prompt.RequiresLineOfSight = false
@@ -131,13 +183,13 @@ local function place(player: Player, ground: Vector3, look: Vector3)
 
 	part:AddTag(TAG)
 	part.Parent = folder
-	local stag: Stag = { part = part, leavesAt = os.clock() + MountConfig.WAIT_TIME }
-	stags[player] = stag
+	local mount: Waiting = { part = part, leavesAt = os.clock() + MountConfig.WAIT_TIME }
+	waiting[player] = mount
 	task.spawn(function()
-		while stags[player] == stag do
+		while waiting[player] == mount do
 			local root = rootOf(player)
 			local strayed = root ~= nil and (root.Position - at).Magnitude > MountConfig.LEASH
-			if strayed or os.clock() >= stag.leavesAt then
+			if strayed or os.clock() >= mount.leavesAt then
 				dismiss(player)
 				return
 			end
@@ -146,28 +198,48 @@ local function place(player: Player, ground: Vector3, look: Vector3)
 	end)
 end
 
-function ride(player: Player)
-	local stag, root = stags[player], ready(player)
-	if stag and root and (root.Position - stag.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
-		dismiss(player)
-		player:SetAttribute("Riding", true)
-		lastAt[player] = stag.part.Position
-		ridden[player] = stag
-		task.spawn(function()
-			while
-				ridden[player] == stag -- not an earlier ride's loop
-				and player:GetAttribute("Riding") == true
-				and root:IsDescendantOf(workspace)
-				and not moved(player, root)
-			do
-				lastAt[player] = root.Position
-				task.wait(FOLLOW)
+-- Watches one ride to its end: a rider out of order is put back, and too often loses the mount.
+local function watch(player: Player, root: BasePart, row: MountConfig.Mount, track: MountGuard.Track)
+	local params, last = solidParams(), os.clock()
+	while
+		rides[player] == track -- not an earlier ride's loop
+		and player:GetAttribute("Riding") == true
+		and root:IsDescendantOf(workspace)
+	do
+		local now, at = os.clock(), root.Position
+		local verdict = MountGuard.judge(track, row, at, footed(at, row, params), now - last)
+		last = now
+		if verdict == "back" or verdict == "off" then
+			root.CFrame = root.CFrame.Rotation + track.at
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		if verdict == "moved" or verdict == "off" then
+			player:SetAttribute("Riding", nil)
+			if track.strikes > 0 then -- a jump right after being put back is no waystone
+				nextCall[player] = now + MountConfig.AWAY
 			end
-		end)
+			return
+		end
+		task.wait(if verdict == "ok" then FOLLOW else SETTLE)
 	end
 end
 
--- Ends the ride. The stag waits where the rider got off, if it can stand there. It stays behind when the rider was
+function ride(player: Player)
+	local mount, root = waiting[player], ready(player)
+	if mount and root and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
+		local id = mount.part:GetAttribute("MountId") :: string
+		local row = MountConfig.MOUNTS[id]
+		local track = MountGuard.begin(row, mount.part.Position)
+		rides[player] = track
+		player:SetAttribute("MountId", id)
+		player:SetAttribute("MountSkin", mount.part:GetAttribute("MountSkin"))
+		dismiss(player)
+		player:SetAttribute("Riding", true)
+		task.spawn(watch, player, root, row, track)
+	end
+end
+
+-- Ends the ride. The mount waits where the rider got off, if it can stand there. It stays behind when the rider was
 -- moved away (a waystone, a portal, the Watch): it would stand inside them.
 local function getOff(player: Player)
 	if player:GetAttribute("Riding") ~= true then
@@ -180,19 +252,21 @@ local function getOff(player: Player)
 	end
 	local ground = groundUnder(root.Position, LEAVE_DOWN, solidParams())
 	if ground then
-		place(player, ground, flatLook(root))
+		local id, skin = player:GetAttribute("MountId"), player:GetAttribute("MountSkin")
+		place(player, id :: string, skin :: string, ground, flatLook(root))
 	end
 end
 
 local function call(player: Player)
 	local root = ready(player)
+	local id, skin = mountOf(player)
 	local now = os.clock()
-	if not root or now < (nextCall[player] or 0) then
+	if not root or not id or not skin or now < (nextCall[player] or 0) then
 		return
 	end
 	nextCall[player] = now + MountConfig.CALL_COOLDOWN
-	local waiting = stags[player]
-	if waiting and (root.Position - waiting.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
+	local mount = waiting[player]
+	if mount and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
 		dismiss(player) -- one further off comes to the player's side instead
 		return
 	end
@@ -203,7 +277,7 @@ local function call(player: Player)
 		if not wall or wall.Normal.Y >= MountConfig.STEEP then
 			local ground = groundUnder(root.Position + aside, CALL_DOWN, params)
 			if ground then
-				place(player, ground, look)
+				place(player, id, skin, ground, look)
 				return
 			end
 		end
@@ -248,6 +322,13 @@ local function bindCharacter(player: Player, char: Model)
 end
 
 local function track(player: Player)
+	for _, row in MountConfig.MOUNTS do
+		if row.unlock then
+			player:GetAttributeChangedSignal(row.unlock):Connect(function()
+				publish(player)
+			end)
+		end
+	end
 	player:GetAttributeChangedSignal("Surfing"):Connect(function() -- one ride at a time
 		if player:GetAttribute("Surfing") ~= nil then
 			getOff(player)
@@ -263,7 +344,7 @@ end
 
 function Mount.start()
 	folder = Instance.new("Folder")
-	folder.Name = "WaitingStags"
+	folder.Name = "WaitingMounts"
 	folder.Parent = workspace
 
 	Net.on("Mount.Call", {
@@ -285,16 +366,16 @@ function Mount.start()
 		end
 	end)
 
+	PlayerData.onLoaded(publish)
 	Players.PlayerAdded:Connect(track)
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		disconnect(player)
-		ridden[player] = nil
+		rides[player] = nil
 		dismiss(player)
 		nextCall[player] = nil
-		lastAt[player] = nil
 	end)
 end
 

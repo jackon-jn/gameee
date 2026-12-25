@@ -156,8 +156,8 @@ local function ride(start: BasePart, finish: Vector3)
 	if riding or not root or not humanoid then
 		return
 	end
-	if player:GetAttribute("Riding") == true then -- the stag moves the same root
-		Banners.toast("Get off the stag first", nil, Theme.MUTED)
+	if player:GetAttribute("Riding") == true then -- the mount moves the same root
+		Banners.toast("Get off your mount first", nil, Theme.MUTED)
 		return
 	end
 	riding = true
