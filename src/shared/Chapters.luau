@@ -7,9 +7,13 @@ export type Chapter = { title: string, goal: string, prefix: string, need: numbe
 
 local Chapters = {}
 
--- The seals that count for chapter 6 (Frontier region ids): in Week 1 every mythic realm is open and only the
--- cyber east is sealed, so the last chapter walks the player to the unwritten edge before the prophecy.
+-- The entry that counts for chapter 6, the unwritten edge before the prophecy. The id is in players' saves, so it stays
+-- whatever happens to the east: the sealed border gives it (Frontier), and so does the spot at EDGE.
 Chapters.SEALS = { "seal:cyber" }
+
+-- Where the story stops: server StoryTriggers makes this spot (x, z and ground height) unless the map has its own part
+-- tagged StoryTriggerZone with Entry = SEALS[1]. `note` is the name the Memory Book writes.
+Chapters.EDGE = { at = Vector3.new(1380, 79, -600), size = Vector3.new(60, 400, 60), note = "The Last Chapter" }
 
 -- The wardens that count for chapter 5: the sea's Blotwyrm is a mini-boss too, but no warden.
 Chapters.WARDENS = {} :: { string }
@@ -26,7 +30,7 @@ Chapters.LIST = {
 	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3, only = Chapters.WARDENS },
 	{
 		title = "The Unwritten Edge",
-		goal = "Find where the story stops, in the east",
+		goal = "Go east past the Crystal Mine Gate, to where the story stops",
 		prefix = "seal:",
 		need = 1,
 		only = Chapters.SEALS,

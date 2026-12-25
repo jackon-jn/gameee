@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Underwater = require(script.Parent.Underwater)
 local Wake = require(script.Wake)
@@ -25,7 +26,7 @@ local TILE_COLOUR = Color3.fromRGB(140, 220, 215)
 -- Full from the cliff line out, so the coast band matches the tiles wherever the coast can be seen through the haze.
 local SEA_WATER = Color3.fromRGB(0, 190, 220)
 local SEA_WATER_CLARITY = 0.55 -- Terrain.WaterTransparency at full blend
-local WATER_FROM, WATER_FULL = WorldLayout.PLAY_HALF - 1000, WorldLayout.PLAY_HALF
+local WATER_FROM, WATER_FULL = 1100, 100 -- studs inland of the waterline (Islands.shore): the blend starts, is full
 local WATER_BLEND_SECONDS = 3 -- a waystone arrival eases in instead of popping
 -- Sun glints: a sheet of sparkles on the water between the camera and the sun, by day near the coast.
 local GLINT_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -199,11 +200,7 @@ function Seascape.start()
 		local step = sinceWrite
 		sinceWrite = 0
 		local camPos = camera.CFrame.Position
-		local coast = math.clamp(
-			(math.max(math.abs(camPos.X), math.abs(camPos.Z)) - WATER_FROM) / (WATER_FULL - WATER_FROM),
-			0,
-			1
-		)
+		local coast = math.clamp((WATER_FROM - Islands.shore(camPos.X, camPos.Z)) / (WATER_FROM - WATER_FULL), 0, 1)
 		local blend = if seaBlend < 0
 			then coast
 			else seaBlend + math.clamp(coast - seaBlend, -step / WATER_BLEND_SECONDS, step / WATER_BLEND_SECONDS)
