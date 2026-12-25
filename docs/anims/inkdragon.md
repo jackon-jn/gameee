@@ -56,6 +56,9 @@ Motion: `m2m/weapon-block.glb` (Mesh2Motion, CC0), the blade held across the bod
 
 Two strokes wind about each other across the chest and keep flowing, like running water, while the button is down. A hit makes them splash and leaves a star of light; a perfect block leaves a bigger star.
 
+## First person
+During the block and at the end of the first draw the sword is drawn at its own place before the camera (`Sight.luau`): in the hand it would fill the view. Only the visible pieces move, never the handle, so the guard and the hits are not touched. It rises from under the view and sinks out of it again. A hit knocks it back, a guard break throws it out of view.
+
 ## Sound
 Wet brush, heavy cloth and dark air, no steel. The dragon is a low breath and a wave.
 

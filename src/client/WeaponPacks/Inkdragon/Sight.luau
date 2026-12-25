@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 local STEP = "InkdragonSight"
-local RISE, FALL = 0.14, 0.22 -- seconds to its place and back to the hand
+local RISE, FALL = 0.14, 0.3 -- seconds up to its place and down again
 
 type Pose = () -> CFrame -- in the space of the camera
 type Now = { root: BasePart, pose: Pose, on: () -> boolean, level: number, rel: CFrame, rests: { [Weld]: { CFrame } } }
@@ -28,7 +28,8 @@ function Sight.at(root: BasePart): CFrame
 		return root.CFrame
 	end
 	local s = it.level * it.level * (3 - 2 * it.level)
-	return root.CFrame:Lerp(workspace.CurrentCamera.CFrame * it.rel, s)
+	-- it comes up from under the view and sinks out of it; the way through the hand would lead past the eye
+	return workspace.CurrentCamera.CFrame * CFrame.new(0, -7 * (1 - s), 0) * it.rel
 end
 
 -- Back to the hand at once.
