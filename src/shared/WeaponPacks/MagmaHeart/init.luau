@@ -65,9 +65,9 @@ return {
 			},
 			MagmaHeartSplit = {
 				body = "MagmaHeartSplit",
-				trail = { 0.5, 0.68 },
-				hit = 0.62,
-				gap = 0.8,
+				trail = { 0.38, 0.62 },
+				hit = 0.55,
+				gap = 0.86,
 				step = 5,
 				power = 1.1,
 				slam = true,

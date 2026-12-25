@@ -9,8 +9,8 @@ local function pose(t, hand, blade, edge, left, lean, twist, more)
 	return key
 end
 
-local CARRY = { 0.05, 0.42, 0.9 } -- the haft lies on the right shoulder, the head hangs behind it
-local EDGE = { 0, 0.9, -0.42 }
+local CARRY = { 0.36, 0.8, -0.48 } -- upright before the right shoulder, the head in sight of both cameras
+local EDGE = { 0.85, -0.5, -0.2 } -- to the side: from behind one sees the wide face and its veins
 local SHOULDER, TALL = { 0.5, 0.82, -0.05 }, { 0.55, 0.835, 0 } -- where the back holds it
 
 return {
@@ -38,7 +38,7 @@ return {
 					{ 0.35, -0.75, -0.6 },
 					{ 0.1, -0.5, -0.86 },
 					{ 0, -0.86, 0.5 },
-					{ 52, -4, 0 },
+					{ 74, -14, 0 },
 					34,
 					0,
 					{ st = 30, lift = -0.35 }
@@ -48,7 +48,7 @@ return {
 					{ 0.35, -0.72, -0.62 },
 					{ 0.1, -0.42, -0.9 },
 					{ 0, -0.9, 0.42 },
-					{ 56, -4, 0 },
+					{ 78, -14, 0 },
 					38,
 					8,
 					{ st = 34, lift = -0.42 }
@@ -58,7 +58,7 @@ return {
 					{ 0.4, 0.35, -0.85 },
 					{ 0, 0.94, -0.34 },
 					{ 0, -0.34, -0.94 },
-					{ 88, 0, 0 },
+					{ 106, -12, 0 },
 					-8,
 					-6,
 					{ st = 34, lift = 0 }
@@ -68,7 +68,7 @@ return {
 					{ 0.4, 0.62, -0.68 },
 					{ 0, 1, -0.05 },
 					{ 0, -0.05, -1 },
-					{ 40, 60, 0 },
+					{ 112, -8, 0 },
 					-14,
 					-14,
 					{ st = 34, lift = 0.1 }

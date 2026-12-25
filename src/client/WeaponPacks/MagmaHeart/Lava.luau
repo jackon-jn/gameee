@@ -9,7 +9,7 @@ local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
 
 local Lava = {}
 
-local MOST = 190 -- pieces at once; more are left out
+local MOST = 260 -- pieces at once; more are left out
 local GRAVITY = 70
 
 type Shape = { id: number, size: Vector3, middle: Vector3 } -- `middle` from the piece's own origin (the floor under it)
@@ -180,6 +180,11 @@ function Lava.run(part: MeshPart, wait: number, life: number, move: Move): Job
 		RunService.PreRender:Connect(step)
 	end
 	return job
+end
+
+-- Whether there is room for `extra` pieces. Slashes ask, so that the summon always finds room.
+function Lava.room(extra: number): boolean
+	return #jobs + extra < MOST
 end
 
 function Lava.show(name: string, wait: number, life: number, move: Move, plain: boolean?): Job?

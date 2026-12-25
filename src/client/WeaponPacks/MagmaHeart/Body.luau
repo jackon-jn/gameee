@@ -22,8 +22,9 @@ export type State = {
 	power: number,
 	kick: number, -- a jolt of the plates, dies away
 	flush: number, -- a rush of heat, dies away
-	trails: { Trail },
+	trail: Trail,
 	token: number, -- of the last swing
+	way: Vector3, -- where the head flies, a unit vector
 }
 
 local states: { [Instance]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -122,29 +123,36 @@ local function attachment(on: BasePart, at: Vector3): Attachment
 	return one
 end
 
-local function trail(from: Attachment, to: Attachment, clear: { number }, on: BasePart): Trail
+-- The sheet of heat behind the edge. It turns its wide side to the camera, and both ends are points: narrow at the
+-- blade, widest a moment later, nothing at the tail.
+local function trail(from: Attachment, to: Attachment, on: BasePart): Trail
 	local one = Instance.new("Trail")
 	one.Attachment0, one.Attachment1 = from, to
 	one.Texture = TRAIL
 	one.TextureMode = Enum.TextureMode.Stretch
-	one.Lifetime = 0.26
+	one.Lifetime = 0.3
 	one.MinLength = 0.05
-	one.FaceCamera = false
-	one.LightEmission, one.LightInfluence, one.Brightness = 0.55, 0, 2.2
-	one.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.45, 0.72),
-		NumberSequenceKeypoint.new(1, 0),
-	})
+	one.FaceCamera = true
+	one.LightEmission, one.LightInfluence, one.Brightness = 0.55, 0, 2
 	one.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, clear[1]),
-		NumberSequenceKeypoint.new(0.6, clear[2]),
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.6, 0.3),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	one.Color = ColorSequence.new(Color3.new(1, 0.55, 0.16), Color3.new(0.6, 0.07, 0.02))
+	one.Color = ColorSequence.new(Color3.new(1, 0.5, 0.13), Color3.new(0.6, 0.07, 0.02))
 	one.Enabled = false
 	one.Parent = on
 	return one
+end
+
+-- `wide` 1 is as wide as the head of the axe is long.
+function Body.width(one: Trail, wide: number)
+	one.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3 * wide),
+		NumberSequenceKeypoint.new(0.2, wide),
+		NumberSequenceKeypoint.new(0.5, 0.75 * wide),
+		NumberSequenceKeypoint.new(1, 0),
+	})
 end
 
 local function veil(root: BasePart, id: number, width: number, bulge: number, speed: number): Beam
@@ -168,7 +176,16 @@ local function veil(root: BasePart, id: number, width: number, bulge: number, sp
 end
 
 function Body.wear(char: Model, root: BasePart, scale: number, model: Model): SoulKit.Worn?
-	local state: State = { model = model, power = 0, kick = 0, flush = 0, trails = {}, token = 0 }
+	local outer, inner = attachment(root, TIP + Vector3.new(0.1, 0.5, 0)), attachment(root, BEARD)
+	local state: State = {
+		model = model,
+		power = 0,
+		kick = 0,
+		flush = 0,
+		trail = trail(outer, inner, root),
+		token = 0,
+		way = Vector3.yAxis,
+	}
 	states[root] = state
 
 	local plates: { Plate } = {}
@@ -207,20 +224,9 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Shadows = LIGHT, 7, 0, false
 	light.Parent = heart
-	local outer, inner = attachment(root, TIP), attachment(root, BEARD)
-	state.trails = {
-		trail(outer, inner, { 0.05, 0.25 }, root),
-		-- the same edge seen from the side, for flat swings
-		trail(
-			attachment(root, TIP + Vector3.new(0, 0.05, 0.42)),
-			attachment(root, TIP + Vector3.new(0, 0.05, -0.42)),
-			{ 0.15, 0.4 },
-			root
-		),
-	}
-
 	local tiles: { Tile } = {}
 	local level, heat, t = 0, 0, 0
+	local calm, last = 1, root.CFrame * TIP
 	return {
 		step = function(dt, goal, power)
 			t += dt
@@ -236,6 +242,12 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			local phase = (t * BEAT) % 1
 			local beat = full * (math.exp(-((phase - 0.1) / 0.06) ^ 2) + 0.6 * math.exp(-((phase - 0.34) / 0.07) ^ 2))
 			local eyes = if ViewAngle.first() then 0.35 else 1
+
+			-- the glow round the edge is for a resting axe: in a fast one it would be a flat sheet
+			local tip = root.CFrame * TIP
+			local fast = (tip - last).Magnitude / math.max(dt, 1e-3) > 11
+			last = tip
+			calm = if fast then math.max(calm - dt / 0.08, 0) else math.min(calm + dt / 0.5, 1)
 
 			local rush = state.flush * 0.35 + beat * 0.3
 			for i = 1, 3 do
@@ -261,7 +273,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				one.emitter.Rate = one.rate * level * eyes * (one.cold + (1 - one.cold) * heat) * (1 + 2 * state.flush)
 			end
 			for i, beam in veils do
-				local clear = 1 - level * eyes * (0.15 + 0.5 * heat + 0.3 * rush) / i
+				local clear = 1 - level * eyes * calm * (0.15 + 0.5 * heat + 0.3 * rush) / i
 				beam.Transparency = NumberSequence.new({
 					NumberSequenceKeypoint.new(0, 1),
 					NumberSequenceKeypoint.new(0.3, math.clamp(clear, 0, 1)),
@@ -294,94 +306,128 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	}
 end
 
--- The first draw: the ground cracks, the axe is torn out of it in glowing lumps that fly together in the raised hands,
--- and the lava cools to stone.
-local SEATS = { Haft = 0.42, Heart = 0.56, Back = 0.62, Vein1 = 0.68, Vein2 = 0.7, Vein3 = 0.72 } -- when they arrive
+-- On the back the lava sleeps: the veins go dark within a second.
+function Body.rest(model: Model): SoulKit.Worn
+	local skins: { [SurfaceAppearance]: number } = {}
+	for _, one in model:GetDescendants() do
+		if one:IsA("SurfaceAppearance") then
+			skins[one] = one.EmissiveStrength
+		end
+	end
+	local t = 0
+	return {
+		step = function(dt)
+			if t < 0.8 then
+				t += dt
+				for skin, from in skins do
+					skin.EmissiveStrength = from + (0.12 - from) * math.min(t / 0.8, 1)
+				end
+			end
+		end,
+		drop = function() end,
+	}
+end
 
-function Body.forge(char: Model, root: BasePart)
+-- The first draw: both hands drive the haft into the ground, lava sticks to its end and is torn out as one lump of rock,
+-- and above the head the lump breaks open: inside is the axe.
+local TEAR = 0.64 -- the lump leaves the ground
+local OPEN = 0.93 -- the first piece breaks out of it
+
+-- The finished piece, shown before the axe itself has faded in. `grow`: it runs out of the hand along the haft.
+local function shown(piece: MeshPart, from: number, grow: number?)
+	local stone = piece:Clone()
+	stone:ClearAllChildren()
+	stone.Anchored, stone.CastShadow, stone.LocalTransparencyModifier, stone.Transparency = true, false, 0, 0
+	local skin = piece:FindFirstChildOfClass("SurfaceAppearance")
+	local own = if skin then skin:Clone() else nil
+	if own then
+		own.Parent = stone
+	end
+	local size = piece.Size
+	Lava.run(stone, from, 1.5 - from, function(part, age)
+		local k = if grow then 0.2 + 0.8 * math.min(age / grow, 1) else 1
+		part.Size = Vector3.new(size.X, size.Y * k, size.Z)
+		part.CFrame = piece.CFrame
+		if own then
+			own.EmissiveStrength = 0.6 + 3 * math.max(1 - age / 0.6, 0)
+		end
+	end)
+end
+
+function Body.forge(char: Model, root: BasePart, close: boolean)
 	local state = states[root]
 	local pivot = char:GetPivot()
-	local floor = Kit.floor(pivot * Vector3.new(0, 0, -2.4))
+	local floor = Kit.floor(pivot * Vector3.new(0, 0, -3.2))
 	if not state or not floor then
 		return
 	end
+	local ahead = pivot.LookVector -- the camera is behind: stones fly ahead
 	local frame = Lava.frame(floor, 0.6)
-	Lava.crack(frame, 0.3, 0.22, 2.6, 0.95, 0.3)
-	Lava.gush(frame, 0.12, 0.28, 0.26, 0.75)
-	Lava.throw({
-		at = floor.position,
-		way = Vector3.new(0, 26, 0),
-		loose = 9,
-		amount = 9,
-		size = 0.7,
-		heat = 0.7,
-		wait = 0.14,
-		life = 1.5,
-		floor = floor.position.Y,
-	})
-	local late = 0
+	Lava.crack(frame, 0.34, 0.22, 2.6, 0.95, TEAR)
+	task.delay(0.22, Lava.splash, frame, 0.6, 1)
+	task.delay(TEAR, function()
+		Lava.gush(frame, 0, 0.3, 0.3, 0.8)
+		Lava.splash(frame, 1, 1)
+		Lava.throw({
+			at = floor.position,
+			way = ahead * 14 + Vector3.yAxis * 22,
+			loose = 7,
+			amount = 10,
+			size = 0.6,
+			heat = 0.8,
+			life = 1.3,
+			floor = floor.position.Y,
+		})
+	end)
+	local n = 0
 	for _, piece in state.model:GetChildren() do
 		if not piece:IsA("MeshPart") or string.sub(piece.Name, 1, 5) == "Scale" then
 			continue
 		end
-		local glow = piece:Clone()
-		glow:ClearAllChildren()
-		glow.Anchored, glow.CastShadow, glow.LocalTransparencyModifier, glow.Transparency = true, false, 0, 0
-		glow.Material = Enum.Material.Neon
-		local size = piece.Size * 1.03
-		local stone = piece:Clone() -- the finished piece, shown before the axe itself has faded in
-		stone:ClearAllChildren()
-		stone.Anchored, stone.CastShadow, stone.LocalTransparencyModifier, stone.Transparency = true, false, 0, 0
-		local skin = piece:FindFirstChildOfClass("SurfaceAppearance")
-		if skin then
-			local own = skin:Clone()
-			own.Parent = stone
-			skin = own
+		if piece.Name == "Haft" then
+			shown(piece, 0, 0.2)
+			continue
 		end
-		local seat = (SEATS :: { [string]: number })[piece.Name]
-		if not seat then -- the plates close over the heart one after another
-			late += 1
-			seat = 0.76 + late * 0.05
-		end
-		local fly = 0.36
-		local spin = Lava.turned()
-		local from = floor.position + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
-		local landed = false
-		Lava.run(glow, seat - fly, fly + 0.27, function(part, age)
-			local k = math.clamp(age / fly, 0, 1)
-			local on = piece.CFrame
-			if k < 1 then
-				local ease = k * k * (3 - 2 * k)
-				local pos = from:Lerp(on.Position, ease) + Vector3.yAxis * 2.2 * math.sin(k * math.pi)
-				part.CFrame = CFrame.new(pos) * (on.Rotation * spin):Lerp(on.Rotation, ease)
-				part.Size = size * (0.35 + 0.65 * k)
-			else
-				part.CFrame, part.Size = on, size
-				if not landed then
-					landed = true
-					state.kick = 0.6
-					Kit.shoot(EMBER, on, GLOW, 7, 5, 13)
-				end
+		n += 1
+		local seat, open = 0.3 + 0.025 * n, OPEN + 0.014 * n
+		shown(piece, open)
+		-- its lump of lava, that comes out of the ground, sticks to the haft and bursts when the piece is ready
+		local size = math.clamp(piece.Size.Magnitude * 0.62, 0.8, 2)
+		local turn, stuck, burst = Lava.turned(), false, false
+		local from = floor.position + Vector3.new(math.random() - 0.5, -0.4, math.random() - 0.5) * 1.6
+		Lava.show(if n % 2 == 0 then "RockA" else "RockB", seat - 0.2, open - seat + 0.34, function(part, age)
+			local k, gone = math.clamp(age / 0.2, 0, 1), math.clamp((age - 0.2 - open + seat) / 0.14, 0, 1)
+			local at = from:Lerp(piece.CFrame.Position, k * k)
+			Lava.put(part, CFrame.new(at) * piece.CFrame.Rotation * turn, size * (0.4 + 0.6 * k) * (1 - gone))
+			Lava.heat(part, 0.8 - 0.25 * k + 0.45 * gone)
+			if k == 1 and not stuck then
+				stuck = true
+				state.kick = 0.6
+				Kit.shoot(EMBER, CFrame.new(at), GLOW, 5, 4, 10)
 			end
-			part.Color = Lava.color(0.85) -- darker than this it is flat red; the axe's own skin does the cooling
-			part.Transparency = if landed then math.clamp((age - fly) / 0.26, 0.25, 1) else 0
-		end)
-		Lava.run(stone, seat, 1.5 - seat, function(part, age)
-			part.CFrame = piece.CFrame
-			if skin then
-				skin.EmissiveStrength = 0.6 + 3 * math.max(1 - age / 0.6, 0)
+			if gone > 0 and not burst then
+				burst = true
+				Lava.throw({
+					at = at,
+					way = (at - root.CFrame * HEART) * 6 + ahead * 5 + Vector3.yAxis * 8,
+					loose = if close then 3 else 7,
+					amount = 2,
+					size = 0.55,
+					heat = 0.75,
+					life = 0.8,
+				})
 			end
 		end)
 	end
-	task.delay(1.1, function() -- closed: one hard flash and a last crown of sparks
+	task.delay(1.1, function() -- open: one hard flash and a last crown of sparks
 		if root.Parent then
 			local at = root.CFrame * CFrame.new(HEART)
 			state.flush, state.kick = 1.6, 1
 			Kit.flash(at.Position, LIGHT, 13)
 			Lava.throw({
 				at = at.Position,
-				way = Vector3.new(0, 7, 0),
-				loose = 15,
+				way = ahead * 8 + Vector3.new(0, 9, 0),
+				loose = if close then 6 else 13,
 				amount = 12,
 				size = 0.5,
 				heat = 0.95,

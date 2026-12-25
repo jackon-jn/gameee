@@ -21,22 +21,23 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local HEAD = Vector3.new(1.25, 3.9, 0) -- the middle of the edge, in the space of the haft
 local GLOW, LIGHT, EMBER = Body.GLOW, Body.LIGHT, Body.EMBER
 local LICKS = { "Lick1", "Lick2", "Lick3" }
-local LICK_EVERY = 2.1 -- studs of the way of the head
+local LICK_EVERY = 1.15 -- studs of the way of the head: each lies over most of the one before, so they are one strip
+local LICKS_MOST = 26 -- a swing
 local FLAT = Vector3.new(1, 0, 1)
 
-local NEEDLE: Kit.Spec = {
-	texture = Kit.T.emberStreak,
-	size = { 0.9, 0.7, 0 },
-	life = { 0.16, 0.34 },
+local DROP: Kit.Spec = { -- short drops of lava
+	texture = Kit.T.dot,
+	size = { 0.34, 0.42, 0.12 },
+	life = { 0.22, 0.42 },
 	speed = { 30, 60 },
-	spread = 38,
-	accel = Vector3.new(0, -50, 0),
-	drag = 3,
+	spread = 24,
+	accel = Vector3.new(0, -60, 0),
+	drag = 2.5,
 	orient = Enum.ParticleOrientation.VelocityParallel,
-	stretch = 1.4,
-	emission = 1,
-	brightness = 3,
-	shades = { 0.6, 0.1, -0.4 },
+	stretch = 1.3,
+	emission = 0.7,
+	brightness = 2,
+	shades = { 0.15, -0.1, -0.5 },
 	alpha = { 0, 0, 0.4 },
 }
 local STAR: Kit.Spec = {
@@ -46,8 +47,8 @@ local STAR: Kit.Spec = {
 	speed = { 0, 0 },
 	rot = { 0, 360 },
 	emission = 0.9,
-	brightness = 2.2,
-	shades = { 0.4, 0 },
+	brightness = 1.7,
+	shades = { 0.05, -0.2 },
 	alpha = { 0, 0.1, 1 },
 	zOffset = 1.2,
 }
@@ -88,29 +89,38 @@ local function sound(role: string, on: Vector3 | BasePart, at: number, peak: num
 end
 
 -- One tongue of lava left behind by the head: it flies on outward, thins out, cools and falls as flakes of stone.
-local function lick(at: Vector3, way: Vector3, out: Vector3, size: number, hot: number, flakes: boolean)
+local function lick(at: Vector3, way: Vector3, out: Vector3, size: number, hot: number, flakes: boolean, tilt: boolean)
 	local z = way.Unit
 	local x = -(out - z * out:Dot(z))
 	if x.Magnitude < 0.05 then
 		return
 	end
 	x = x.Unit
-	local turn = CFrame.fromMatrix(at, x, z:Cross(x), z)
-	local life = 0.4
+	local y = z:Cross(x)
+	if tilt then -- a slash seen from its edge would be a line: it leans its wide side toward the camera
+		local eye = workspace.CurrentCamera.CFrame.Position - at
+		eye -= z * eye:Dot(z)
+		if eye.Magnitude > 0.5 then
+			local side = if eye:Dot(y) < 0 then -eye.Unit else eye.Unit
+			y = (y + side * 0.9).Unit
+			x = y:Cross(z)
+		end
+	end
+	local turn = CFrame.fromMatrix(at, x, y, z)
+	local life = 0.34
 	Lava.show(LICKS[math.random(#LICKS)], 0, life, function(part, age)
 		local k = age / life
 		local gone = 1 - (1 - k) ^ 2
-		local thin = 1 - math.clamp((k - 0.4) / 0.6, 0, 1) ^ 1.4
-		local grow = 0.55 + 0.45 * math.min(age / 0.06, 1)
+		local thin = 1 - math.clamp((k - 0.25) / 0.75, 0, 1) ^ 1.3 -- the older end is the thinner one
+		local grow = 0.55 + 0.45 * math.min(age / 0.05, 1)
 		Lava.put(
 			part,
-			turn * CFrame.new(-2.2 * gone * size, 0, 1.6 * gone * size),
-			size * grow * (0.35 + 0.65 * thin),
+			turn * CFrame.new(-1.5 * gone * size, 0, 1.2 * gone * size),
+			size * grow * math.max(thin, 0.03),
 			size * grow * math.max(thin, 0.05),
-			size * (1.05 + 0.35 * k)
+			size * 1.1
 		)
-		Lava.heat(part, hot * (1 - 0.85 * k * k))
-		part.Transparency = math.clamp((k - 0.8) / 0.2, 0, 1)
+		Lava.heat(part, hot * (1 - 0.6 * k * k))
 	end)
 	if flakes then
 		Lava.throw({
@@ -156,21 +166,21 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	local from, to = window[1] / speed, window[2] / speed
 	local power = state.power
 	local heavy = clip.slam == true
-	local size = (if heavy then 1.05 else 0.8) + 0.3 * power
+	local close = mine(held)
+	local size = ((if heavy then 1.2 else 1) + 0.25 * power) * (if close then 0.7 else 1)
 	local hot = 0.72 + 0.28 * power
 	local root = held.root
 	local t, way, made = 0, 0, 0
 	local last = root.CFrame * HEAD
 	state.token += 1
 	local token = state.token
+	Body.width(state.trail, (if close then 0.45 else 0.95) + 0.2 * power)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function(dt)
 		t += dt
 		local on = t >= from and t < to and root.Parent ~= nil and state.token == token
 		if state.token == token then
-			for _, one in state.trails do
-				one.Enabled = on
-			end
+			state.trail.Enabled = on
 		end
 		if t >= to or root.Parent == nil or state.token ~= token then
 			link:Disconnect()
@@ -182,14 +192,15 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 		if not on or move.Magnitude < 0.02 or move.Magnitude > 12 then
 			return
 		end
+		state.way = move.Unit
 		way += move.Magnitude
-		while way > LICK_EVERY and made < 11 do
+		while way > LICK_EVERY and made < LICKS_MOST do
 			way -= LICK_EVERY
 			made += 1
 			local k = math.clamp((t - from) / (to - from), 0, 1)
-			local taper = 0.55 + 0.45 * math.sin(math.pi * math.min(0.12 + k, 1)) -- the wave starts and ends small
-			if held.scale > 0.5 or made % 2 == 1 then
-				lick(now - move.Unit * way, move, root.CFrame.UpVector, size * taper, hot, made % 2 == 0)
+			local taper = 0.3 + 0.7 * math.sin(math.pi * math.min(0.08 + k, 1)) ^ 0.7 -- the wave starts and ends small
+			if (held.scale > 0.5 or made % 2 == 1) and Lava.room(110) then
+				lick(now - move.Unit * way, move, root.CFrame.UpVector, size * taper, hot, made % 4 == 0, not close)
 			end
 		end
 	end)
@@ -203,56 +214,73 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 end
 
 local function hit(held: Held, _target: Model, at: Vector3, _step: number, stab: boolean, heavy: boolean)
+	local state = Body.of(held.root)
 	local away = (at - held.char:GetPivot().Position) * FLAT
 	away = if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis
 	local close = mine(held) -- then nothing may fly into the eyes
+	local way = if state then state.way else away -- the lava flies on where the blow went
+	way = (way + away * (if close then 1.2 else 0.4) + Vector3.yAxis * 0.25)
+	way = if way.Magnitude > 0.1 then way.Unit else away
 	local out = (Vector3.yAxis * 0.75 + away * (if close then 0.6 else -0.55)).Unit
-	local frame = Kit.facing(at, out)
-	local size = (if stab then 0.3 elseif heavy then 0.72 else 0.46) * (if close then 0.7 else 1)
-	Lava.splash(frame * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
+	local size = (if stab then 0.3 elseif heavy then 0.8 else 0.5) * (if close then 0.6 else 1)
+	Lava.splash(Kit.facing(at, out) * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
 	Lava.throw({
 		at = at,
-		way = out * 17,
-		loose = 11,
-		amount = count(if heavy then 10 else 5, held.scale * (if close then 0.5 else 1)),
-		size = (if heavy then 0.62 else 0.45) * (if close then 0.6 else 1),
+		way = way * (if heavy then 24 else 17) + Vector3.yAxis * 6,
+		loose = if close then 4 else 8,
+		amount = count(if heavy then 11 else 5, held.scale * (if close then 0.5 else 1)),
+		size = (if heavy then 0.62 else 0.45) * (if close then 0.5 else 1),
 		heat = 0.95,
 		life = 0.8,
+		names = if heavy then nil else Lava.FLAKES,
 	})
 	if not stab then
-		Kit.burst(STAR, CFrame.new(at), GLOW, (if heavy then 1.15 else 0.75) * (if close then 0.45 else 1), 1)
+		Kit.burst(STAR, CFrame.new(at), GLOW, (if heavy then 1 else 0.65) * (if close then 0.33 else 1), 1)
 	end
-	Kit.shoot(NEEDLE, frame, GLOW, count(if heavy then 16 else 9, held.scale), 26, 62)
-	Kit.burst(EMBER, frame, GLOW, 1.3, count(if heavy then 12 else 6, held.scale))
+	if not close then
+		Kit.shoot(
+			DROP,
+			Kit.facing(at, way),
+			GLOW,
+			count(if heavy then 18 else 8, held.scale),
+			26,
+			if heavy then 72 else 50
+		)
+	end
+	Kit.burst(EMBER, Kit.facing(at, way), GLOW, 1.3, count(if heavy then 12 else 6, held.scale))
 	if heavy then
 		Kit.flash(at, LIGHT, 11)
 	end
 end
 
--- A ring of basalt columns that breaks out of the ground, is pushed up by the eruption and sinks back. It is open
--- toward `open`.
+-- A ring of basalt columns that shoots out of the ground one after another with the second knock, leans outward and sinks
+-- back before the end. It is open toward `open`.
 local function rim(middle: Vector3, radius: number, amount: number, blast: number, open: Vector3, big: number)
 	local turn = between(0, 6.28)
 	for i = 1, amount do
 		local angle = turn + i / amount * 6.283
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		if out:Dot(open) > 0.8 then
+		if out:Dot(open) > 0.7 then
 			continue
 		end
-		local floor = Kit.floor(middle + out * radius * between(0.95, 1.04) + Vector3.yAxis * 2)
+		local floor = Kit.floor(middle + out * radius * between(0.94, 1.05) + Vector3.yAxis * 2)
 		if not floor then
 			continue
 		end
-		local size = between(0.36, 0.56) * big
-		local frame = CFrame.fromMatrix(floor.position, out, Vector3.yAxis) * CFrame.Angles(0, 0, -between(0.25, 0.5))
+		local size = between(0.72, 1.08) * big
+		local frame = CFrame.fromMatrix(floor.position, out, Vector3.yAxis) * CFrame.Angles(0, 0, -between(0.2, 0.42))
 		local spin = CFrame.Angles(0, between(0, 6.28), 0)
-		Lava.show(if i % 2 == 0 then "ColumnsA" else "ColumnsB", 0.02 * i, 3.6 - 0.02 * i, function(part, age)
-			local now = age + 0.02 * i
-			local up = 0.55 * Lava.spring(age / 0.16) + 0.45 * Lava.spring((now - blast) / 0.14)
-			local down = math.clamp((now - 3) / 0.6, 0, 1) ^ 2
-			Lava.put(part, frame * CFrame.new(0, -5 * size * (1 - up + down), 0) * spin, size)
-			Lava.heat(part, if now < blast then 0.1 else 0.55 * (1 - (now - blast) * 2.2))
+		local wait = 0.78 + 0.022 * i
+		Lava.show(if i % 2 == 0 then "ColumnsA" else "ColumnsB", wait, 3.5 - wait, function(part, age)
+			local now = age + wait
+			local up = Lava.spring(age / 0.16)
+			local down = math.clamp((now - 2.7) / 0.75, 0, 1) ^ 2
+			Lava.put(part, frame * CFrame.new(0, -5.2 * size * (1 - up + down), 0) * spin, size)
+			Lava.heat(part, if now < blast then 0.5 else 0.75 * (1 - (now - blast) * 1.4))
 		end)
+		if i % 3 == 0 then
+			task.delay(wait, Kit.fling, floor, 2, 16, 0.6)
+		end
 	end
 end
 
@@ -287,7 +315,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		life = 1.7,
 		floor = middle.Y,
 	})
-	rim(middle, 12.6, if scale > 0.5 then 18 else 12, blast, open, wide)
+	rim(middle, 12.6, if scale > 0.5 then 20 else 12, blast, open, wide)
 	Feel.shake(0.55, middle, 60)
 	sound("magmaheart_slam", middle, 0, 0)
 	sound("magmaheart_crack", middle, 0.06, 0)
@@ -351,7 +379,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			floor = middle.Y,
 		})
 		local up = CFrame.new(middle + Vector3.yAxis * 2)
-		Kit.shoot(NEEDLE, up, GLOW, count(34, scale), 60, 150 * wide)
+		Kit.shoot(DROP, up, GLOW, count(34, scale), 60, 150 * wide)
 		Kit.burst(EMBER, up * CFrame.new(0, 8, 0), GLOW, 2.4, count(40, scale))
 		Kit.burst(ASH, up * CFrame.new(0, 9, 0), GLOW, 1.6, count(36, scale))
 	end)
@@ -376,7 +404,8 @@ local function around(char: Model): CFrame?
 end
 
 -- A curved wall of basalt grows out of the ground and stands in front of the player while they block.
-local function raise(held: Held)
+local raise: (held: Held) -> ()
+function raise(held: Held)
 	local char = held.char
 	local old = walls[char]
 	if old then
@@ -413,6 +442,8 @@ local function raise(held: Held)
 							if wall.burst or not char.Parent or clock > 0.5 and not char:GetAttribute("Blocking") then
 								ended = clock
 							end
+						elseif wall.burst == "parry" and clock - ended > 0.4 and char:GetAttribute("Blocking") then
+							raise(held) -- still blocking: the next wall grows (this one's stones are gone by now)
 						elseif clock - ended > 0.6 then
 							for _, one in wall.jobs do
 								one.life = 0
@@ -435,7 +466,7 @@ local function raise(held: Held)
 							* CFrame.new(place:VectorToWorldSpace(fling * force * since))
 							* CFrame.new(0, -30 * since * since, 0)
 							* at.Rotation:Lerp(at.Rotation * wobble, math.min(since * 1.6, 1))
-						size *= 1 - math.clamp((since - 0.3) / 0.3, 0, 1)
+						size *= 1 - math.clamp((since - 0.22) / 0.2, 0, 1)
 						heat = if wall.burst == "parry" then 1 - since else 0.3 - since
 					else
 						up *= 1 - math.clamp(since / 0.16, 0, 1) ^ 2
@@ -491,7 +522,7 @@ local function block(held: Held, kind: string, _mine: boolean)
 		Kit.play("magmaheart_crack", at.Position)
 		return
 	end
-	Kit.shoot(NEEDLE, out, GLOW, count(if parry then 20 else 8, held.scale), 25, 60)
+	Kit.shoot(DROP, out, GLOW, count(if parry then 20 else 8, held.scale), 25, 60)
 	Kit.flash(at.Position, LIGHT, if parry then 13 else 8)
 	Kit.play(if parry then "magmaheart_parry" else "magmaheart_block", at.Position)
 	if parry then
@@ -524,7 +555,10 @@ return {
 		return Body.wear(held.char, held.root, held.scale, model)
 	end,
 	reveal = function(held: Held)
-		Body.forge(held.char, held.root)
+		Body.forge(held.char, held.root, mine(held))
+	end,
+	back = function(model: Model)
+		return Body.rest(model)
 	end,
 	draw = function(held: Held)
 		local state = Body.of(held.root)
@@ -567,6 +601,7 @@ return {
 			Kit.play("magmaheart_crack", held.root)
 			sound("magmaheart_scrape", held.root, 0.1, 0)
 			sound("magmaheart_ignite", held.root, 0.42, 0.43)
+			sound("magmaheart_rubble", held.root, 0.64, 0)
 			sound("magmaheart_forge", held.root, 1.1, 1.1)
 			sound("magmaheart_hit_stone", held.root, 1.1, 0, 0.8, 1.2)
 		end,
