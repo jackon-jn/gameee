@@ -71,7 +71,7 @@ task.spawn(function() -- a sound nobody holds is thrown out and then comes too l
 end)
 
 -- Everything together: measured on films, a combo at -18 LUFS and the bursting rose about 5 dB above it.
-local LEVEL = 0.52
+local LEVEL = 0.47
 
 local function after(
 	wait: number,

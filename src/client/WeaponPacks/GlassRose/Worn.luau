@@ -125,7 +125,7 @@ local function lampsOn(host: BasePart): { PointLight }
 		local spot = Instance.new("Attachment")
 		spot.Name, spot.Position = "RoseLamp", offset
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 196, 206), 8, 0, false
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 196, 206), 6, 0, false
 		light.Parent = spot
 		spot.Parent = host
 		table.insert(lamps, light)
