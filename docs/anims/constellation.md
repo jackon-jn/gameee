@@ -56,7 +56,7 @@ The server holds the enemies and deals the damage. Everything else is only seen.
 A narrow band of night with a few stars winds along the front of the shaft and follows it. Three small stars, linked, turn slowly round the left forearm.
 
 ## Block
-The spear is held across the body, and a small constellation opens in front of it as a shield: eight stars in the shape of a bull's horns, with broad links and a thin film of night between them. A blocked hit lights the nearest star and the light runs along the links to the others. A perfect block makes all of them flash and throws the horns of the bull forward for an instant. A broken guard lets the links snap and the stars fall.
+The spear is held across the body, and a small constellation opens in front of it as a shield: seven stars in the shape of a bull's horns, with broad links and a thin film of night between them. A blocked hit lights the nearest star and the light runs along the links to the others. A perfect block makes all of them flash and throws the horns of the bull forward for an instant. A broken guard lets the links snap and the stars fall.
 
 ## Sound
 Fast anime swings with a short airy tail, a soft deep pulse for each star, no bells. The bull is hooves, a heavy breath and one low blow with a clear crack on top.
