@@ -35,7 +35,7 @@ Kit.SOUNDS.fatecards_rise = { { 114016311047001, 0.32, 0.98, 1, 2, 0.1 } } -- th
 Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.28, 0.96, 1, 2.6, 0 } }
 Kit.SOUNDS.fatecards_stone = { { 9118613699, 0.34, 0.86, 0.92, 2.1, 0.08 } }
 Kit.SOUNDS.fatecards_ring = { { 110965964467275, 0.23, 0.92, 0.96, 1.8, 0 } } -- the leaf glitters down after it
-Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.6, 0.97, 1.05, 0.48, 0 } }
+Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.1, 0.97, 1.05, 0.48, 0 } }
 Kit.SOUNDS.fatecards_page = {
 	{ 97759787345448, 0.53, 0.97, 1.05, 0.7, 0.2 },
 	{ 128266063262896, 0.95, 0.98, 1.05, 0.9, 0.25 },
