@@ -72,7 +72,7 @@ minute. Hiding the button is not a defence and never counts as one.
 | `stat` | `{ stat: "Health" \| "Mana" \| "Alignment", value }` | inside the stat's own range; alignment through `Reputation` |
 | `hour` | `{ hour: 0..24 }` | `WorldClock.forceHour` |
 | `weather` | `{ id }` | `WorldClock.forceWeather` |
-| `eclipse` | `{ on: boolean }` | `WorldClock.forceEclipse` |
+| `eclipse` | `{ on: boolean }` | `WorldEvent/Eclipse.force` |
 | `boss` | `{ id, action: "spawn" \| "reset" }` | new functions on the boss systems; "random" is an id |
 | `event` | `{ site, action: "start" \| "stop" }` | new functions on `WorldEvent`; `start` is refused while an event runs |
 

@@ -1,5 +1,7 @@
 --!strict
--- The hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
+-- The tool bar, in place of Roblox's Backpack bar (turned off for good here), shown only when wanted: until the first
+-- press of a slot, when something new enters it, after a number key, while a tool is held (mouse), when Tools is
+-- tapped (touch), with a gamepad or with the Bag open. The
 -- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
 -- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
 -- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
@@ -50,6 +52,7 @@ type View = {
 }
 
 local counts: { [string]: number } = {}
+local locks: { [string]: boolean } = {}
 local entries: { Entry } = {}
 local views: { View } = {}
 local seen: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any -- arrival order; weak, so old tools go
@@ -60,6 +63,12 @@ local list: UIListLayout
 local queued = false
 local picked: string? = nil -- the QuickSlots value a slot takes while the Bag is open
 local ORDER = 5
+local SHOWN_FOR = 4 -- seconds the bar stays after a number key
+local NEW_FOR = 6 -- and after something new enters it
+local shownUntil = 0
+local used = false -- a slot was pressed this visit: until then the bar stays, so nobody loses their first tool
+local had: { [string]: boolean } = {} -- what the slots carried at the last repaint
+local open = false -- touch: the Tools button
 local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
 
 local function humanoid(): Humanoid?
@@ -129,25 +138,66 @@ local function makeView(i: number): View
 	return { button = button, stroke = stroke, key = key, count = count, icon = icon, sweep = sweep }
 end
 
+local function refresh()
+	local input = UserInputService.PreferredInput
+	local held = player.Character ~= nil and player.Character:FindFirstChildOfClass("Tool") ~= nil
+	-- on touch only the Tools button opens it, so the screen stays free; a pad has no number keys
+	row.Visible = docked ~= nil
+		or if input == Enum.PreferredInput.Touch
+			then open
+			else not used or os.clock() < shownUntil or input == Enum.PreferredInput.Gamepad or held
+end
+
+local function reveal(seconds: number)
+	shownUntil = math.max(shownUntil, os.clock() + seconds)
+	refresh()
+	task.delay(seconds, refresh)
+end
+
+-- The phone's Tools button.
+function Hotbar.toggle()
+	open = not row.Visible
+	used, shownUntil = true, 0
+	refresh()
+end
+
+-- What the two potion places of the combat line hold: the first two item slots of the bar.
+function Hotbar.potions(): { { slot: number, item: string, count: number } }
+	local found = {}
+	for i, entry in entries do
+		if entry.item and #found < 2 then
+			table.insert(found, { slot = i, item = entry.item, count = counts[entry.item] or 0 })
+		end
+	end
+	return found
+end
+
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local width = (row.Parent :: ScreenGui).AbsoluteSize.X
 	local size, position
+	local anchor = Vector2.new(0.5, 1)
 	if docked then
 		size = math.clamp((docked.width - (BAR.slots - 1) * BAR.gap) // BAR.slots, 28, BAR.slot)
 		position = UDim2.new(0, docked.x, 1, -docked.bottom)
 	elseif touch then
+		-- open over the vitals, on the whole width the skill arc leaves
 		size = CombatUIConfig.touchSlot(width)
-		position = UDim2.new(0.5, 0, 1, -BAR.touchBottom)
+		local half = (BAR.slots * size + (BAR.slots - 1) * BAR.gap) / 2
+		local shift = math.min(0, width / 2 - half - CombatUIConfig.touchReach(false) - BAR.gap)
+		position = UDim2.new(0.5, shift, 1, -CombatUIConfig.stackTop(true))
 	else
-		local place = CombatUIConfig.bottomRow(width)
-		size = BAR.slot * place.scale
-		position = UDim2.new(0.5, 0, 1, -BAR.bottom)
-		list.Padding = UDim.new(0, BAR.gap * place.scale)
+		-- bottom right; over the vitals where the combat line leaves no room beside it
+		size = BAR.tool
+		local wide = BAR.slots * size + (BAR.slots - 1) * BAR.gap
+		local fits = width / 2 - CombatUIConfig.bottomRow(width).half - BAR.gap >= wide + BAR.bottom
+		anchor = if fits then Vector2.one else Vector2.new(0.5, 1)
+		position = if fits
+			then UDim2.new(1, -BAR.bottom, 1, -BAR.bottom)
+			else UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(false))
 	end
-	if docked or touch then
-		list.Padding = UDim.new(0, BAR.gap)
-	end
+	list.Padding = UDim.new(0, BAR.gap)
+	row.AnchorPoint = anchor
 	row.Position = position
 	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * list.Padding.Offset, size)
 	for _, view in views do
@@ -182,11 +232,16 @@ local function paint()
 		}
 	end
 	local char = player.Character
+	local has, new = {}, false
 	for i, view in views do
 		local entry = entries[i]
 		local tool, item = entry.tool, entry.item
 		local filled = entry.value ~= ""
 		local carried = tool ~= nil or entry.lantern or (item ~= nil and (counts[item] or 0) > 0)
+		if carried then
+			has[entry.value] = true
+			new = new or not had[entry.value]
+		end
 		view.button.BackgroundTransparency = if carried then Theme.GLASS_ALPHA else 0.3
 		view.icon.Visible = filled
 		view.icon.ImageTransparency = if carried then 0 else 0.6
@@ -209,6 +264,12 @@ local function paint()
 			Icons.setBag(view.icon, name)
 			view.icon.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
 		end
+	end
+	had = has
+	if new then
+		reveal(NEW_FOR)
+	else
+		refresh()
 	end
 	changedEvent:Fire()
 end
@@ -246,6 +307,8 @@ end
 -- nil puts it back.
 function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 	docked = place
+	open = false
+	refresh()
 	local gui = row.Parent :: ScreenGui
 	gui.DisplayOrder = if place then 22 else ORDER
 	local from = row.AbsolutePosition - gui.AbsolutePosition
@@ -254,12 +317,17 @@ function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 		return
 	end
 	local to = row.Position
-	row.Position = UDim2.fromOffset(from.X + row.Size.X.Offset / 2, from.Y + row.Size.Y.Offset)
+	row.Position =
+		UDim2.fromOffset(from.X + row.Size.X.Offset * row.AnchorPoint.X, from.Y + row.Size.Y.Offset * row.AnchorPoint.Y)
 	TweenService:Create(row, Theme.MOTION.settle, { Position = to }):Play()
 end
 
 function Hotbar.counts(): { [string]: number }
 	return counts
+end
+
+function Hotbar.locked(itemId: string): boolean
+	return locks[itemId] == true
 end
 
 -- Uses one of `itemId` (a Consumables item the player has), as the hotbar and the Bag do.
@@ -319,6 +387,7 @@ function Hotbar.slotAt(x: number, y: number): number?
 end
 
 function Hotbar.activate(i: number)
+	used = true
 	local value = picked
 	if docked and value and QuickSlots.valid(i, value) then
 		Hotbar.place(i, if savedSlots()[i] == value then "" else value)
@@ -330,6 +399,10 @@ function Hotbar.activate(i: number)
 		return
 	end
 	local tool, item = entry.tool, entry.item
+	if open and (tool or entry.lantern) then
+		open = false -- the choice is made: the phone's bar closes
+		refresh()
+	end
 	if entry.lantern then
 		Lantern.toggle()
 	elseif tool then
@@ -365,6 +438,7 @@ local function makeInput()
 		binding.Parent = action
 		action.Pressed:Connect(function()
 			if UserInputService:GetFocusedTextBox() == nil then
+				reveal(SHOWN_FOR)
 				Hotbar.activate(i)
 			end
 		end)
@@ -420,7 +494,8 @@ function Hotbar.start()
 		watch(char)
 		repaint()
 	end)
-	Net.onClient("Inventory.Sync", function(items: any)
+	Net.onClient("Inventory.Sync", function(items: any, locked: any)
+		locks = if type(locked) == "table" then locked else {}
 		if type(items) ~= "table" then
 			return
 		end

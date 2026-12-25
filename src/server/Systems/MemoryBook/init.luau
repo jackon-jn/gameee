@@ -1,14 +1,14 @@
 --!strict
 -- The Memory Book: records milestones into the saved key "MemoryBook" {entries = {{id, at, note}}}. It watches the
 -- attributes and world objects other systems already publish (zones, waystones, bloodline, story step, island pieces,
--- bosses, UnwrittenError anomalies), so no other system calls into it. The client may only ask to read the book.
+-- UnwrittenError anomalies); whoever pays for a boss calls `record` for each player they pay. The client may only ask to
+-- read the book.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
-local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Net = require(ReplicatedStorage.Shared.Net)
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
@@ -133,45 +133,6 @@ local function watchList(player: Player, attribute: string, fn: (string) -> ())
 	end)
 end
 
-local function bossFell(model: Model)
-	local bossId = model:GetAttribute("BossId")
-	if type(bossId) ~= "string" then
-		return
-	end
-	local mini = CollectionService:HasTag(model, "MiniBoss")
-	local at = model:GetPivot().Position
-	local spec = if mini then Bosses.MINI[bossId] else Bosses.GOLEM
-	local note = if spec then spec.name else bossId
-	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if
-			root
-			and root:IsA("BasePart")
-			and (root.Position - at).Magnitude <= Book.CREDIT_RANGE
-			and Frontier.allows(player, root.Position)
-		then
-			record(player, (if mini then "mini:" else "boss:") .. bossId, note)
-		end
-	end
-end
-
-local function trackEnemy(inst: Instance)
-	if not inst:IsA("Model") or type(inst:GetAttribute("BossId")) ~= "string" then
-		return
-	end
-	local humanoid = inst:FindFirstChildOfClass("Humanoid") or inst:WaitForChild("Humanoid", 5)
-	if humanoid and humanoid:IsA("Humanoid") then
-		-- Not Died: boss bodies are anchored, so their Humanoid never enters the Dead state (the boss systems poll Health).
-		local fell = false
-		humanoid.HealthChanged:Connect(function(health)
-			if health <= 0 and not fell then
-				fell = true
-				bossFell(inst)
-			end
-		end)
-	end
-end
-
 local function errorLoop()
 	while true do
 		task.wait(ERROR_TICK)
@@ -258,12 +219,6 @@ function MemoryBookSystem.start()
 		end)
 	end)
 
-	for _, inst in CollectionService:GetTagged("Enemy") do
-		task.spawn(trackEnemy, inst)
-	end
-	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(function(inst)
-		task.spawn(trackEnemy, inst)
-	end)
 	task.spawn(errorLoop)
 
 	Net.on("MemoryBook.Open", {

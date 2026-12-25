@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
@@ -73,8 +74,8 @@ local FILTERS = {
 	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
 } -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
--- Where to take what was gathered. On the map from the start, by name; switched with the landmarks.
-local SHOPS = {
+-- The places one goes to for something. On the map from the start, by name; switched with the landmarks.
+local SHOPS: { { name: string, icon: string?, hud: string?, at: Vector2, about: string } } = {
 	{
 		name = "Forge",
 		icon = "Blade",
@@ -86,6 +87,18 @@ local SHOPS = {
 		icon = "Fish",
 		at = HubLayout.FISH_STALL,
 		about = "Tobin the Fishmonger buys your catch.",
+	},
+	{
+		name = "Healer",
+		icon = "HealingDraught",
+		at = HubLayout.BUILDINGS.PotionShop.c,
+		about = "The apothecary sells a first-aid kit.",
+	},
+	{
+		name = "Request board",
+		hud = "Scroll",
+		at = HubLayout.BUILDINGS.GuildHall.c,
+		about = "In the Guild Hall: take a side request here, or hand one in.",
 	},
 }
 local HEARTLANDS = "The open land between the realms."
@@ -795,6 +808,7 @@ local function buildWorld()
 					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
 					at = at,
 					glyph = MapArt.poiGlyph(key),
+					about = if Villages[key] then "A keeper at the first stall sells first-aid kits." else nil,
 				})
 			end)
 			addItem({
@@ -844,7 +858,11 @@ local function buildWorld()
 	for _, shop in SHOPS do
 		local button, art = iconButton("blank", 34, 30)
 		button.Name = shop.name
-		Icons.setBag(art, shop.icon)
+		if shop.icon then
+			Icons.setBag(art, shop.icon)
+		elseif shop.hud then
+			Icons.setHud(art, shop.hud)
+		end
 		art.ImageColor3 = Theme.INK_TEXT
 		local name = plate(shop.name, 14)
 		name.AnchorPoint = Vector2.new(0.5, 0)
@@ -949,7 +967,7 @@ end
 local function crossPin(colour: Color3, drawn: boolean): TextButton
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(40, 40)
+	button.Size = UDim2.fromOffset(44, 44)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -1065,7 +1083,7 @@ local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
 	card.Position = UDim2.new(1, if small then -72 else -136, if small then 0.5 else 0.45, 0) -- clear of the hand below and the map's own seal
-	card.Size = UDim2.fromOffset(290, 0)
+	card.Size = UDim2.fromOffset(332, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
 	card.ZIndex = 300
@@ -1124,7 +1142,7 @@ local function buildCard(small: boolean)
 	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, 36)
+		frame.Size = UDim2.new(1, 0, 0, 44)
 		local flow = Instance.new("UIListLayout")
 		flow.FillDirection = Enum.FillDirection.Horizontal
 		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
@@ -1135,7 +1153,7 @@ local function buildCard(small: boolean)
 		return frame,
 			function(value: number, face: Color3): TextButton
 				local button = Instance.new("TextButton")
-				button.Size = UDim2.fromOffset(36, 34)
+				button.Size = UDim2.fromOffset(44, 44)
 				button.Text = ""
 				button.BackgroundColor3 = face
 				button.LayoutOrder = value
@@ -1163,7 +1181,7 @@ local function buildCard(small: boolean)
 			button.Text = "X"
 			button.FontFace = Theme.TITLE_FONT
 			button.TextColor3 = Theme.INK_TEXT
-			button.TextSize = 22
+			button.TextSize = 20
 		else
 			local art = MapArt.image(button, glyph, 26)
 			art.ImageColor3 = Theme.INK_TEXT
@@ -1180,7 +1198,7 @@ local function buildCard(small: boolean)
 	noteBox.PlaceholderColor3 = Theme.INK_MUTED
 	noteBox.Text = ""
 	noteBox.TextColor3 = Theme.INK_TEXT
-	noteBox.TextSize = 15
+	noteBox.TextSize = 16
 	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
 	noteBox.ClearTextOnFocus = false
 	Theme.corner(noteBox)
@@ -1573,7 +1591,7 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		button.FontFace = Theme.TITLE_FONT
 		button.Text = entry[1]
 		button.TextColor3 = Theme.INK_TEXT
-		button.TextSize = 28
+		button.TextSize = 26
 		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
 		button.Activated:Connect(function()
 			Sounds.play("UiClick")
@@ -1790,25 +1808,13 @@ local function makeInput()
 	end)
 end
 
-local function makeButton()
-	local screen = Theme.screen("MapButton", 4)
-	local button = Theme.touchButton(screen, "Map", "Map")
-	button.Activated:Connect(function()
-		setOpen(not isOpen)
-	end)
-	local function placeButton()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (M), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(0)
-	end
-	placeButton()
+-- A tap on the minimap opens the map on touch; the hint under it follows the input in use.
+local function watchInput()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		placeButton()
 		if hints then
 			updateHint()
 		end
 	end)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeButton)
 end
 
 local function attachKiosk(inst: Instance)
@@ -1892,7 +1898,7 @@ function WorldMap.start()
 	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
-	makeButton()
+	watchInput()
 	updateHint()
 	rebuildPins()
 
