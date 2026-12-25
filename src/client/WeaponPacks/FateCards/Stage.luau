@@ -267,19 +267,20 @@ function Stage.star(at: Vector3, scale: number, way: Vector3?, amount: number)
 	end
 end
 
--- The body of `target` lights up in one flat colour for a blink.
+-- A gold line runs round the body of `target` for a blink; its own colours stay.
 function Stage.flash(target: Model, strong: boolean)
 	local light = Instance.new("Highlight")
 	light.Name = "CutFlash"
 	light.FillColor = Color3.fromRGB(255, 206, 110)
-	light.FillTransparency = if strong then 0.3 else 0.45
-	light.OutlineTransparency = 1
+	light.OutlineColor = light.FillColor
+	light.FillTransparency, light.OutlineTransparency = 0.86, if strong then 0 else 0.25
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Adornee = Souls.bodyOf(target)
 	light.Parent = Kit.folder()
 	local life = if strong then 0.17 else 0.12
 	TweenService:Create(light, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		FillTransparency = 1,
+		OutlineTransparency = 1,
 	}):Play()
 	DebrisService:AddItem(light, life + 0.05)
 end

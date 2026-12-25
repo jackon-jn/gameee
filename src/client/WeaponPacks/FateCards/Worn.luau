@@ -225,7 +225,7 @@ local function step(rig: Rig, dt: number)
 		rig.light.CFrame = book * CFrame.new(0, 0.35, 0)
 		if rig.lamp then
 			local day = Lighting.ClockTime > 6 and Lighting.ClockTime < 18.5
-			rig.lamp.Brightness = (if day then 0.5 else 1.4) * rig.open * rig.shown
+			rig.lamp.Brightness = (if day then 0.25 else 0.9) * rig.open * rig.shown
 		end
 		rig.rising.Rate = rig.open * rig.shown * (7 + 12 * rig.power) * math.max(rig.scale, 0.4)
 	end

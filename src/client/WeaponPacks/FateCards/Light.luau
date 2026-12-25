@@ -17,9 +17,9 @@ local COMET: { Layer } = {
 	{ color = Stage.GOLD, wide = 0.55, emission = 0.5, brightness = 2.4, offset = 0.1 },
 	{ color = HOT, wide = 0.18, emission = 0.7, brightness = 2.4, offset = 0.2 },
 }
--- a cut stands before a bright sky as often as before a dark body: a solid dark rim keeps its shape
+-- a cut stands before a bright sky as often as before a dark body: a thin dark rim keeps its shape
 local CUT: { Layer } = {
-	{ color = Stage.DEEP, wide = 1.45, emission = 0, brightness = 1, offset = 0 },
+	{ color = Stage.DEEP, wide = 1.22, emission = 0, brightness = 1, offset = 0 },
 	{ color = Stage.EMBER, wide = 1, emission = 0.35, brightness = 2.2, offset = 0.1 },
 	{ color = Stage.GOLD, wide = 0.66, emission = 0.5, brightness = 2.5, offset = 0.2 },
 	{ color = HOT, wide = 0.3, emission = 0.8, brightness = 2.6, offset = 0.3 },
@@ -78,7 +78,8 @@ function Light.comet(wide: number, long: number, where: (t: number) -> Vector3):
 	end
 	return {
 		step = function(now)
-			draw(now, math.max(now - long, 0), wide * math.min(now / 0.06, 1))
+			local eye = (where(now) - workspace.CurrentCamera.CFrame.Position).Magnitude
+			draw(now, math.max(now - long, 0), wide * math.min(now / 0.06, 1) * math.clamp(eye / 18, 0.3, 1))
 		end,
 		stop = function(now) -- its end runs up to where it stopped
 			local begun = math.max(now - long, 0)
@@ -107,7 +108,8 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 			local side = if i == 1 then half else -half
 			local reach = middle + side * h - b
 			-- a parabola's half as a beam: both bends point at the spot half way out on the level of the middle
-			lay(beams, middle, side * h / 3, reach, (side * h / 2 - b) * (2 / 3), thin, 0)
+			-- it begins a little on the other side: the halves overlap, so no seam is seen from close by
+			lay(beams, middle - side * h * 0.05, side * h * 0.36, reach, (side * h / 2 - b) * (2 / 3), thin, 0)
 		end
 	end, function()
 		right.part:Destroy()
@@ -115,15 +117,15 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 	end)
 end
 
--- A ray that shoots from `from` along `way` (its length: how far) and is gone. Both its ends run out to a point.
+-- A thin ray that shoots from `from` along `way` (its length: how far). It stays rooted there and thins out.
 function Light.ray(from: Vector3, way: Vector3, wide: number, life: number)
 	local back, front = make(COMET, 0.5), make(COMET, 0.5)
 	Stage.run(life, function(t)
 		local u = t / life
-		local head, tail = 1 - (1 - u) ^ 3, u * u
-		local widest = tail + (head - tail) * 0.3
-		local thick, lean = wide * (1 - u), way * 0.05
-		lay(back, from + way * tail, lean, from + way * widest, lean, 0, thick)
+		local head = 1 - (1 - u) ^ 4
+		local widest = head * 0.22
+		local thick, lean = wide * (1 - u) ^ 1.5, way * 0.05
+		lay(back, from, lean, from + way * widest, lean, 0, thick)
 		lay(front, from + way * widest, lean, from + way * head, lean, thick, 0)
 	end, function()
 		back.part:Destroy()

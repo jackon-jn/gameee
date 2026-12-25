@@ -28,6 +28,8 @@ local CUTS: { { { way: Vector3, bow: Vector3, wide: number } } } = {
 	},
 }
 
+local struck: { [Held]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a reader's card last cut something
+
 local pack = {
 	left = CFrame.new(0, 0.4, 0),
 	form = Stage.GOLD,
@@ -83,14 +85,19 @@ local pack = {
 			return
 		end
 		local cuts = CUTS[step] or CUTS[1]
+		local first = os.clock() - (struck[held] or 0) > 0.09 -- the others in one blow get one small cut each
+		struck[held] = os.clock()
 		local face = CFrame.lookAlong(Vector3.zero, way)
 		local middle, size = Stage.box(target)
 		local tall = size.Y > 8
 		local place = if tall then middle + Vector3.new(0, size.Y * 0.18, 0) else at + Vector3.new(0, 0.5, 0)
 		local eye = (place - workspace.CurrentCamera.CFrame.Position).Magnitude
-		local big = math.clamp(size.Y / 5.5, 1, 1.8) * math.clamp(eye / 22, 0.6, 1.25)
+		local big = math.clamp(size.Y / 5.5, 1, 1.8) * math.clamp(eye / 22, 0.45, 1.25) * (if first then 1 else 0.5)
 		local lift = math.max(size.X, size.Z) / 2 + 1
-		for _, cut in cuts do
+		for i, cut in cuts do
+			if i > 1 and not first then
+				break
+			end
 			Light.cut(
 				place,
 				face:VectorToWorldSpace(cut.way) * big,
