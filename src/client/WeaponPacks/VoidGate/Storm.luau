@@ -44,7 +44,7 @@ local function other(foe: Model, at: Vector3, wait: number)
 	task.wait(wait)
 	Doors.blade(function()
 		return door
-	end, 1.3 * k, 1, 90)
+	end, 1.3 * k, 1)
 	task.wait(LEAD)
 	if foe.Parent then
 		Dust.flash(foe, true)
@@ -99,7 +99,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			local seen = Doors.toEye(door)
 			Doors.open(function()
 				return seen
-			end, 2.5 * k, SHUTS - starts, 4)
+			end, (if giant then 1.75 else 2.5) * k, SHUTS - starts, 4) -- gaps, so that a giant is seen between them
 		end)
 	end
 

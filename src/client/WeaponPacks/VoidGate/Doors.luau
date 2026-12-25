@@ -149,16 +149,15 @@ function Doors.through(at: Vector3, way: Vector3, radius: number, rate: number, 
 	end, radius, rate, false, stay)
 end
 
--- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
--- is drawn back in; `stay` keeps it there for that many seconds.
-local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" } -- the last two are not seen in a thrust
+-- The blade that comes out of a door at `frame`: only what is through is there, and its root never leaves the door.
+local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1" }
 local CLEAR = 6 -- a piece nearer than this to a camera behind the wielder is left out: it would fill the view
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
-local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame, bare: boolean?)
+local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame)
 	local pieces: { Stage.Piece } = {}
-	for i, name in BLADE do
-		local piece = if bare and i > 6 then nil else Stage.take(name)
+	for _, name in BLADE do
+		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 1
 			table.insert(pieces, piece)
@@ -183,14 +182,20 @@ local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (r
 	end)
 end
 
-function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?)
-	local far = reach or 72
+-- The blade darts out tip first and swings round its root like a claw, stands for a blink and is drawn back in.
+local ROOT = Vector3.new(0, 1.26, 0.58) -- the middle of `Blade1` in the pose of `REST`
+local HIDDEN, OUT = 4.9, -0.4 -- how far behind the door the root starts, and where it stays
+function Doors.blade(frame: () -> CFrame, scale: number, rate: number)
 	comes(frame, scale, 0.42 / rate, function(real)
 		local t = real * rate
-		local out = 1 - (1 - math.min(t / 0.13, 1)) ^ 2.6
-		local back = Stage.ease(t, 0.24, 0.42)
-		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
-		return CFrame.new(0, -ARM * scale, 0) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(0, ARM * scale, 0)
+		local out = 1 - (1 - math.min(t / 0.08, 1)) ^ 2
+		local swing = 1 - (1 - math.clamp((t - 0.04) / 0.13, 0, 1)) ^ 2.4
+		local lifts = Stage.ease(t, 0.25, 0.36)
+		local back = Stage.ease(t, 0.29, 0.42)
+		local a = -46 + 72 * swing + 4 * Stage.ease(t, 0.15, 0.25) - 70 * lifts
+		return CFrame.new(0, 0, (HIDDEN + (OUT - HIDDEN) * (out - back)) * scale)
+			* CFrame.Angles(rad(-a), 0, 0)
+			* CFrame.new(-ROOT * scale)
 	end)
 end
 
@@ -204,7 +209,7 @@ function Doors.thrust(frame: () -> CFrame, scale: number, lasts: number, drives:
 		local back = Stage.ease(t, lasts - 0.16, lasts)
 		local far = 3.6 - 3.4 * out - 0.25 * deep + 3.5 * back - 0.06 * math.min(t, 0.6)
 		return CFrame.new(0, 0, far * scale) * CFrame.Angles(rad(7 * (1 - deep)), 0, 0)
-	end, true)
+	end)
 end
 
 -- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person. `alone`: nobody is there, so the cut

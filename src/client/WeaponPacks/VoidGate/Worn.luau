@@ -18,6 +18,7 @@ local GATE = 2.3 -- size of the block's door: 5.7 studs high
 local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
 local PASSES = 0.8 -- seconds of the way from the back to the hand
+local ASIDE = 20 -- degrees from the middle of the view: there the scythe hides nobody
 local FRESH = 0.15 -- and the first of them, in which it has to be hidden for real
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
@@ -91,6 +92,38 @@ local function clearEyes(
 			part.Transparency = veil + (1 - veil) * hidden
 		end
 	end
+end
+
+-- In a blow the scythe fades as one whole while it crosses the middle of one's own view, or it would hide who is struck.
+local function clearView(
+	solid: { BasePart },
+	haft: BasePart,
+	head: BasePart,
+	handle: BasePart,
+	at: CFrame?,
+	seen: number,
+	dt: number,
+	cuts: boolean
+): number
+	local eye = workspace.CurrentCamera.CFrame
+	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
+	local goal = 0
+	local function look(place: Vector3)
+		local rel = eye:PointToObjectSpace(moved * place)
+		local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
+		goal = math.max(goal, math.clamp((ASIDE + 8 - off) / 8, 0, 1))
+	end
+	if cuts then
+		look(head.Position)
+		for i = -3, 3 do
+			look(haft.CFrame * Vector3.new(0, haft.Size.Y / 6 * i, 0))
+		end
+	end
+	seen += (goal - seen) * (1 - math.exp(-(if goal > seen then 45 else 14) * dt))
+	for _, part in solid do
+		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, if seen > 0.97 then 1 else seen)
+	end
+	return seen
 end
 
 local function drop(rig: Rig)
@@ -278,6 +311,8 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		end
 	end)
 	local fresh = false -- parts are hidden for real
+	local crossing = 0 -- how far the scythe has faded in a blow
+	local haft, head = model:FindFirstChild("Haft"), model:FindFirstChild("Head")
 	return {
 		step = function(dt, goal, power, pose)
 			rig.seen, rig.goal = os.clock(), goal
@@ -291,9 +326,22 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				local much = if age < PASSES then 1 else math.min(rig.open, 1)
 				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much, 5)
 				fresh = fresh or age < FRESH
-			elseif os.clock() < rig.cuts and own(rig) and ViewAngle.first() then
-				-- and in a blow it must not hide who is struck
-				clearEyes(solid, root, if pose then pose.at else nil, false, 0.85, 4)
+				crossing = 0
+			elseif (os.clock() < rig.cuts or crossing > 0.02) and own(rig) and ViewAngle.first() then
+				if haft and head and haft:IsA("BasePart") and head:IsA("BasePart") then
+					crossing = clearView(
+						solid,
+						haft,
+						head,
+						root,
+						if pose then pose.at else nil,
+						crossing,
+						dt,
+						os.clock() < rig.cuts
+					)
+				end
+			else
+				crossing = 0
 			end
 			if fresh and age >= FRESH then
 				fresh = false
