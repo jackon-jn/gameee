@@ -42,6 +42,7 @@ PlayerData.register("Journal", {
 	tracked = "main",
 	met = {},
 	stats = {},
+	hunt = {},
 })
 for _, name in { "Data", "Board", "Done" } do
 	Net.declare(`Journal.{name}`)

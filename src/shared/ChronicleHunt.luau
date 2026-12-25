@@ -82,8 +82,12 @@ Hunt.SITES = {
 	},
 } :: { [string]: { went: string, signs: { Sign } } }
 
--- The hunt's words on the board and in the journal: the notice, and from the first sign on the way that sign shows.
+-- The hunt's words on the board and in the journal: the notice, from the first sign on the way that sign shows, and after
+-- the kill where the pay is.
 function Hunt.text(notice: Notice, n: number): string
+	if n >= Hunt.GOAL then
+		return `The beast is dead. {Hunt.GIVER} pays at the guild's board.`
+	end
 	local site = Hunt.SITES[notice.site]
 	local sign = site.signs[n]
 	return if sign then sign.hint else `{Hunt.BEASTS[notice.boss]} {site.went}`
@@ -94,9 +98,13 @@ function Hunt.pay(part: number): number
 	return math.floor(Hunt.GOLD * math.clamp(part, 0, 1) + 0.5)
 end
 
--- Whether a loaded or new hunt names a site and a beast the game still has.
+-- Whether a loaded or new hunt names a site the game still has and a beast that still comes there.
 function Hunt.known(site: any, boss: any): boolean
-	return type(site) == "string" and type(boss) == "string" and Hunt.SITES[site] ~= nil and Hunt.BEASTS[boss] ~= nil
+	return type(site) == "string"
+		and type(boss) == "string"
+		and Hunt.SITES[site] ~= nil
+		and Hunt.BEASTS[boss] ~= nil
+		and table.find(C.BOSSES[site] or {}, boss) ~= nil
 end
 
 local function whole(value: any, max: number): number
@@ -104,20 +112,22 @@ local function whole(value: any, max: number): number
 end
 
 -- The saved hunt made safe, for a save without one, an old one or a broken one. `now` is os.time(); a new day pays again.
+-- A kill without a part could never be paid and would block the next hunt for good, so it is no hunt.
+-- Works on the table itself: Journal repairs on every look, and whoever holds the record must keep holding the saved one.
 function Hunt.repair(saved: any, now: number): Hunt
-	local s = if type(saved) == "table" then saved else {}
+	local hunt = if type(saved) == "table" then saved else {}
 	local today = Rules.dayKey(now)
-	local known = Hunt.known(s.site, s.boss)
-	return {
-		site = if known then s.site else nil,
-		boss = if known then s.boss else nil,
-		n = if known then whole(s.n, Hunt.GOAL) else 0,
-		part = if known and type(s.part) == "number" and s.part >= 0 and s.part <= 1 then s.part else 0,
-		called = known and s.called == true,
-		day = today,
-		paid = if s.day == today then whole(s.paid, Hunt.CAP) else 0,
-		last = whole(s.last, now),
-	}
+	local part = if type(hunt.part) == "number" and hunt.part >= 0 and hunt.part <= 1 then hunt.part else 0
+	local known = Hunt.known(hunt.site, hunt.boss) and not (hunt.n == Hunt.GOAL and Hunt.pay(part) == 0)
+	hunt.site = if known then hunt.site else nil
+	hunt.boss = if known then hunt.boss else nil
+	hunt.n = if known then whole(hunt.n, Hunt.GOAL) else 0
+	hunt.part = if known then part else 0
+	hunt.called = known and hunt.called == true
+	hunt.paid = if hunt.day == today then whole(hunt.paid, Hunt.CAP) else 0
+	hunt.day = today
+	hunt.last = whole(hunt.last, now)
+	return hunt
 end
 
 return Hunt

@@ -969,7 +969,7 @@ Look (2026-12-25): the filters are plain words with a gold underline, with the o
 
 ### Server (`src/server/Systems/Journal`)
 
-- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold, mended } }`. `state` is `"active"` or `"claimed"`.
+- Save key `Journal` (owner `Journal`): `{ day = -1, daily = { {id, n, claimed} }, week = -1, weekly = { ... }, side = { [id] = {n, state} }, tracked = "main", met = { day = {}, week = {}, side = {}, ever = {} }, stats = { walked, forged, travels, golems, playtime, questGold, mended }, hunt = {} }`. `state` is `"active"` or `"claimed"`; `hunt` is described in "The hunt".
 - On load and whenever a period key differs from the saved one, that period's quests are picked again; unclaimed rewards of the old period are lost.
 - `Journal.count(player, kind, amount)` is the one entry point the other systems call: it updates stats and every active quest of that kind, and fires `Journal.Done` once when a goal is reached. It ignores a player whose data is not loaded.
 - Hooks: `Forge` `bank()` counts `forge`; `Waystones` `onTravel` counts `travel` once its checks pass and the trip starts; `RoamingBoss` `pay()` counts `golem` for each credited player; `Readables`, when a `QuestBoard` page is read, calls `Journal.openBoard(player)`.
@@ -1012,8 +1012,8 @@ A loop of 5 to 10 minutes from the guild's board to a line in the book. Captain 
 - **The way is kept free.** For `HOLD` (300 s) after the first hunter took a notice, the world lights no rally of its own. Without this, a rally elsewhere could shut the lair for seven minutes just as the hunter gets there. Only the first taker of each notice starts it.
 - **The kill.** `Journal.felled(player, site, part)` comes from the event's own pay-out, so only players with credit finish their hunt ("Boss credit"). An event that an admin started counts too. If the boss wins or leaves, or the hunter earned nothing, the hunt is over and they go back to the board.
 - **The pay.** At the board: 150 gold (`GOLD`) times the hunter's reward part (0.6 to 1), on top of the event's own chest. At most 6 a day (`CAP`, UTC day). With a full purse the hunt stays finished until there is room. It is board work, so it also takes `WORK_BOARD` off a debt.
-- **Save.** `hunt = { site, boss, n, part, called, day, paid, last }` inside the key `Journal`. A save without it, or with a broken one, loads as no hunt.
-- **Cheats.** The hunt has no remote of its own. `Journal.Accept` and `Journal.HandIn` take the id `hunt` and check the distance to the board. The server reads signs and sightings from its own copy of the player's position. A hunt that was handed in is cleared before the reply, so a second call pays nothing. The wait and the daily count are saved, so rejoining does not reset them. Somebody who teleports to the lair still needs a sign and still has to win the fight.
+- **Save.** `hunt = { site, boss, n, part, called, day, paid, last }` inside the key `Journal`. A save without it gets the empty default, and a broken one loads as no hunt.
+- **Cheats.** The hunt has no remote of its own. `Journal.Accept` and `Journal.HandIn` take the id `hunt` and check the distance to the board. The server reads signs and sightings from its own copy of the player's position. A hunt that was handed in is cleared before the reply, so a second call pays nothing. The wait and the daily count are saved, so rejoining does not reset them. Somebody who teleports to the lair can't call the rally without a sign, and still has to win the fight.
 
 ## Held paper: the map and the book in hand (2026-12-22)
 

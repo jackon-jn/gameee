@@ -240,6 +240,7 @@ Contract.SAVE = {
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
 			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
+			hunt = "{ site: string?, boss: string?, n: number, part: number, called: boolean, day: number, paid: number, last: number }",
 		},
 	},
 	{

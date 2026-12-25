@@ -60,7 +60,8 @@ return function()
 				assert(#words <= ROW, `{#words} characters: {words}`)
 				assert(not string.find(words, site.name, 1, true), `the notice names its site: {words}`)
 				assert(Hunt.text(notice, 2) == hunted.signs[2].hint, "from the second sign on, the way it shows")
-				assert(Hunt.text(notice, Hunt.GOAL) == words, "the finished hunt reads as its notice")
+				local done = Hunt.text(notice, Hunt.GOAL)
+				assert(#done <= ROW and string.find(done, "board", 1, true), `after the kill, where the pay is: {done}`)
 			end
 		end
 	end
@@ -74,7 +75,18 @@ return function()
 
 	-- Saves: none, an old Journal without a hunt, a running one, yesterday's, and broken ones.
 	local today = Rules.dayKey(NOW)
-	for _, saved in { false, {}, { site = "Nowhere", boss = "Thornmaw", n = 3 }, { site = 5, boss = {} } } :: { any } do
+	local none: { any } = {
+		false,
+		{},
+		{ site = "Nowhere", boss = "Thornmaw", n = 3 },
+		{ site = 5, boss = {} },
+		-- A beast of another site, and a kill that could never be paid.
+		{ site = "BarrowCamp", boss = "Ashen Warden", n = 2 },
+		{ site = "BarrowCamp", boss = "Mirefang", n = 4 },
+		{ site = "BarrowCamp", boss = "Mirefang", n = 4, part = 0 / 0, called = true },
+		{ site = "BarrowCamp", boss = "Mirefang", n = 4, part = 0.001 },
+	}
+	for _, saved in none do
 		local hunt = Hunt.repair(saved, NOW)
 		assert(hunt.site == nil and hunt.boss == nil and hunt.n == 0 and hunt.paid == 0, "no hunt")
 		assert(not hunt.called and hunt.day == today and hunt.last == 0, "nothing used")
@@ -82,9 +94,10 @@ return function()
 	local running = Hunt.repair(nil, NOW)
 	running.site, running.boss, running.n, running.part = "BarrowCamp", "Mirefang", 4, 0.6
 	running.called, running.paid, running.last = true, 5, NOW - 30
-	local again: any = Hunt.repair(running, NOW + 1)
-	for key, value in running :: any do
-		assert(again[key] == value, `{key} is lost on loading`)
+	local before = table.clone(running :: any)
+	assert(Hunt.repair(running, NOW + 1) == running, "the saved record itself, not a copy that nobody saves")
+	for key, value in before do
+		assert((running :: any)[key] == value, `{key} is lost on loading`)
 	end
 	local later = Hunt.repair(running, NOW + 86400)
 	assert(later.paid == 0 and later.n == 4 and later.site == "BarrowCamp", "a new day pays again and keeps the hunt")
