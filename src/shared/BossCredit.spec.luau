@@ -83,4 +83,12 @@ return function()
 	BossCredit.hit(l, nil, 100, 650, 1000)
 	BossCredit.hit(l, 1, 100, 500, 1000)
 	assert(near(l.dealt[1], 0.25) and near(l.dealt[2], 0.1), "a bonus on a hit that counts for nobody does too")
+
+	-- health by fighters: 0.7 of the base for each after the first, up to eight, and a group is always quicker
+	assert(BossCredit.scale(0) == 1 and BossCredit.scale(1) == 1, "one fighter meets its base health")
+	assert(near(BossCredit.scale(2), 1.7) and near(BossCredit.scale(8), 5.9), "0.7 more for each")
+	assert(BossCredit.scale(20) == BossCredit.scale(8), "eight at most")
+	for n = 2, 8 do
+		assert(BossCredit.scale(n) / n < BossCredit.scale(n - 1) / (n - 1), `{n} fighters are quicker than {n - 1}`)
+	end
 end

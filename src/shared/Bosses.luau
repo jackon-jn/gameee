@@ -173,6 +173,11 @@ Bosses.TRAP = {
 	streamTimeout = 6, -- seconds to wait for the destination to stream in
 }
 
+-- Seconds until a fallen boss returns: around its `respawn`, never the same twice, for a roll `r` in [0, 1).
+function Bosses.away(respawn: number, r: number): number
+	return respawn * (0.6 + 0.8 * r)
+end
+
 -- Camera shake strength 0..1 for a client `distance` studs from the stomp; 0 at and beyond `range`.
 function Bosses.shakeScale(distance: number, range: number): number
 	if distance >= range or range <= 0 then

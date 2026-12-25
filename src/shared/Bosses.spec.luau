@@ -73,6 +73,9 @@ return function()
 	end
 	assert(count == 3, "three mini-bosses")
 
+	assert(Bosses.away(100, 0) == 60 and Bosses.away(100, 0.5) == 100, "a boss returns around its respawn time")
+	assert(Bosses.away(100, 0.999) < 140, "and at most two fifths later")
+
 	assert(Bosses.shakeScale(0, 400) == 1, "full shake at the stomp")
 	assert(Bosses.shakeScale(400, 400) == 0, "no shake at the range")
 	assert(Bosses.shakeScale(900, 400) == 0, "no shake beyond the range")

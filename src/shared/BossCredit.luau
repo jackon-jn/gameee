@@ -6,6 +6,9 @@ local BossCredit = {}
 BossCredit.MIN_SHARE = 0.02 -- of the boss's health a player must have taken off to be paid
 BossCredit.FLOOR = 0.6 -- of the full reward for everyone who is paid; the rest follows their damage against the top one's
 BossCredit.HELP_RANGE = 150 -- studs from the boss within which mending a fighter counts
+BossCredit.FIGHTING_FOR = 30 -- seconds since a player last hurt the boss that they still count as one of its fighters
+BossCredit.SCALE_PER = 0.7 -- of its base health, added for each fighter after the first
+BossCredit.SCALE_CAP = 8 -- fighters past this add no more
 
 local WHOLE = 1e-6 -- share of health under which a boss counts as unhurt
 
@@ -21,6 +24,12 @@ export type Ledger = {
 
 function BossCredit.new(): Ledger
 	return { dealt = {}, mended = {}, left = 1 }
+end
+
+-- What a boss's base health is multiplied by while `fighters` players fight it. Less than one more for each, so a group
+-- is always quicker than one of them alone.
+function BossCredit.scale(fighters: number): number
+	return 1 + BossCredit.SCALE_PER * (math.clamp(fighters, 1, BossCredit.SCALE_CAP) - 1)
 end
 
 -- One hit of `damage` that left the boss at `health`, by `who` (nil: it counts for nobody). Damage past the health that

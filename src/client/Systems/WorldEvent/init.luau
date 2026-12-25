@@ -1,8 +1,8 @@
 --!strict
 -- The world event, client half (docs/MVP-SPEC.md "World event"): reads the server's workspace attributes EventState,
--- EventSite and EventAt. It shows a toast when a beacon is lit (with the time until the boss comes), when the boss
--- comes and when the fight ends. It marks the site on the minimap unless the player tracks a spot of their own. It
--- draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
+-- EventSite, EventBoss and EventAt. It shows a toast when a beacon is lit (with the time until the boss comes), when
+-- the boss comes and when the fight ends. It marks the site on the minimap unless the player tracks a spot of their own.
+-- It draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
 -- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
 -- counts down to the boss while the beacon burns, then the time left in the fight.
 local CollectionService = game:GetService("CollectionService")
@@ -189,7 +189,8 @@ function WorldEvent.start()
 		if not announce or not site then
 			return
 		end
-		local boss = Bosses.MINI[C.BOSS[site.id] or ""]
+		local bossId = workspace:GetAttribute("EventBoss")
+		local boss = if type(bossId) == "string" then Bosses.MINI[bossId] else nil
 		local foe = if boss then boss.name else "A great foe"
 		if state == "Gathering" then
 			local at = workspace:GetAttribute("EventAt")
