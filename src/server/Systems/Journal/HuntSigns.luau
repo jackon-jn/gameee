@@ -123,24 +123,29 @@ function HuntSigns.build()
 			placed[sign.order] = true
 		end
 		for order, sign in hunted.signs do
+			if placed[order] then
+				continue
+			end
 			local onward = hunted.signs[order + 1]
 			local way = ((if onward then onward.at else site.at) - sign.at).Unit
 			local base = ground(sign.at, way)
-			if base and not placed[order] then
-				local model = Instance.new("Model")
-				model.Name = `{site.id}{order}`
-				if sign.look == "Cart" then
-					cart(model, base)
-				else
-					tracks(model, sign.at, way)
-				end
-				model.WorldPivot = base
-				model:SetAttribute("Site", site.id)
-				model:SetAttribute("Order", order)
-				model:SetAttribute("Look", sign.look)
-				model:AddTag(TAG)
-				model.Parent = folder
+			if not base then
+				warn(`[Journal] hunt sign {order} of {site.id} has no ground under it`)
+				continue
 			end
+			local model = Instance.new("Model")
+			model.Name = `{site.id}{order}`
+			if sign.look == "Cart" then
+				cart(model, base)
+			else
+				tracks(model, sign.at, way)
+			end
+			model.WorldPivot = base
+			model:SetAttribute("Site", site.id)
+			model:SetAttribute("Order", order)
+			model:SetAttribute("Look", sign.look)
+			model:AddTag(TAG)
+			model.Parent = folder
 		end
 	end
 	folder.Parent = workspace

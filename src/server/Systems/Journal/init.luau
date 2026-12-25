@@ -500,6 +500,12 @@ function Journal.onTrail(): boolean
 	return Hunt.onTrail()
 end
 
+-- Whether `player` took a hunt that leads to beacon site `siteId` and isn't over. Does not yield.
+function Journal.hunting(player: Player, siteId: string): boolean
+	local j = loaded(player)
+	return j ~= nil and j.hunt.site == siteId and j.hunt.n < ChronicleHunt.GOAL
+end
+
 -- The beast at beacon site `siteId` fell and `player` is paid `part` for it: their hunt for it is done. Never yields or
 -- throws, since the pay-out of everyone after them waits behind it.
 function Journal.felled(player: Player, siteId: string, part: number)
@@ -687,7 +693,10 @@ function Journal.start()
 		lastPos[player], lastSent[player], pending[player] = nil, nil, nil
 	end)
 
-	Hunt.start()
+	local built, problem = pcall(Hunt.start :: () -> any)
+	if not built then
+		warn(`[Journal] hunt: {problem}`) -- the rest of the journal works without it
+	end
 
 	local tick = 0
 	while true do

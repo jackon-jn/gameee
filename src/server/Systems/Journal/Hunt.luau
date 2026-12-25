@@ -165,7 +165,6 @@ function Hunt.handIn(player: Player, hunt: Rules.Hunt): number?
 end
 
 function Hunt.start()
-	HuntSigns.build()
 	workspace:GetAttributeChangedSignal("EventState"):Connect(function()
 		local state = workspace:GetAttribute("EventState")
 		if state == "Won" or state == "Lost" then
@@ -175,6 +174,7 @@ function Hunt.start()
 			end
 		end
 	end)
+	HuntSigns.build()
 end
 
 return Hunt

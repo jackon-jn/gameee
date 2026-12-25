@@ -223,14 +223,17 @@ local function light(siteId: string): boolean
 end
 
 -- A hunter stands at the lair of the beast they hunt (Journal, "The hunt"): its rally starts now, unless one runs or ended
--- less than REST ago, or another new player is close.
+-- less than REST ago, or a new player who doesn't hunt here is close.
 local function sighted(player: Player, siteId: string, bossId: string): boolean
 	local site = siteById(siteId)
 	if site == nil or running or os.clock() - endedAt < C.REST or not table.find(C.BOSSES[siteId], bossId) then
 		return false
 	end
 	local x, z = site.at.X, site.at.Y
-	if Newcomers.near(Vector3.new(x, 0, z), C.ARENA_RADIUS + C.NEW_CLEAR, player) then
+	local function hunting(other: Player): boolean
+		return Journal.hunting(other, siteId)
+	end
+	if Newcomers.near(Vector3.new(x, 0, z), C.ARENA_RADIUS + C.NEW_CLEAR, hunting) then
 		return false
 	end
 	Chronicle.note(
