@@ -55,9 +55,10 @@ function Quality.start()
 	local terrain = workspace.Terrain
 	local wave, reflect = terrain.WaterWaveSize, terrain.WaterReflectance -- the place's own water
 	local function apply()
-		local name = VisualDirection.TIER_ORDER[index]
-		local tier = VisualDirection.TIERS[name]
-		player:SetAttribute("QualityTier", name)
+		local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string]
+		if not tier then
+			return
+		end
 		dof.Enabled = tier.dof
 		pcall(function()
 			terrain.GrassLength = tier.grass
@@ -67,7 +68,12 @@ function Quality.start()
 		FarCull.set(tier.cull)
 	end
 	FarCull.start()
-	apply()
+	-- from the attribute, so tools/perf/measure.luau can force a tier by setting it
+	player:GetAttributeChangedSignal("QualityTier"):Connect(apply)
+	local function pick()
+		player:SetAttribute("QualityTier", VisualDirection.TIER_ORDER[index])
+	end
+	pick()
 	cycleHook = function(): string
 		-- Auto -> Ultra -> Balanced -> Performance -> Auto
 		if not manual then
@@ -77,7 +83,7 @@ function Quality.start()
 		else
 			manual = false
 		end
-		apply()
+		pick()
 		chosen = if manual then VisualDirection.TIER_NAMES[VisualDirection.TIER_ORDER[index]] else "Auto"
 		return chosen
 	end
@@ -103,11 +109,11 @@ function Quality.start()
 			dropped[index] = true
 			index += 1
 			slow, fast = 0, 0
-			apply()
+			pick()
 		elseif fast >= VisualDirection.STEP_UP_SECONDS and index > 1 and not dropped[index - 1] then
 			index -= 1
 			slow, fast = 0, 0
-			apply()
+			pick()
 		end
 	end)
 end
