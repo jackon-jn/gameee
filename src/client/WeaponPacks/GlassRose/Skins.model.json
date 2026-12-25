@@ -1,0 +1,309 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "Dagger",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://92455315327749",
+    "MetalnessMapContent": "rbxassetid://127043903617396",
+    "RoughnessMapContent": "rbxassetid://98144271735586",
+    "NormalMapContent": "rbxassetid://108330167281368"
+   }
+  },
+  {
+   "Name": "Heart",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Frame",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PaneRose",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PaneWine",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PaneClear",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Stem",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "StemTip",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Bud",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Bloom",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PetalA",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PetalB",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "PetalC",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ShardA",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ShardB",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ShardC",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance1",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance2",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance3",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance4",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance5",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Lance6",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://84415723384262",
+    "EmissiveMaskContent": "rbxassetid://119524633875826",
+    "EmissiveStrength": 1.4,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  }
+ ]
+}

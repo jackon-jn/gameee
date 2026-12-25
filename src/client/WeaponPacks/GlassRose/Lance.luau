@@ -1,0 +1,121 @@
+--!strict
+-- The blows of the Glass Rose. A stab drives a thorn of rose glass out along its line: it is whole at once, cracks from
+-- the hand to the point and flies on in shards. The one cut tears two thorn stems open, one to each side.
+local Client = script.Parent.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
+
+local Glass = require(script.Parent.Glass)
+local Stage = require(script.Parent.Stage)
+local Vine = require(script.Parent.Vine)
+
+local Lance = {}
+
+local rng = Random.new()
+
+local PARTS = 6 -- pieces of a thorn, from its root to its point
+local LONG = 5 -- studs from root to point at size 1
+local OUT = 0.05 -- seconds until it is whole
+local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each next piece does
+
+-- A thorn from `at` along `way`, `length` studs long and `thick` times as wide as it was modelled.
+function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, scale: number, pace: number)
+	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(-3, 3), 0)
+	local pieces: { [number]: Stage.Piece } = {}
+	for i = 1, PARTS do
+		local piece = Stage.take(`Lance{i}`)
+		if piece then
+			pieces[i] = piece
+			Stage.shine(piece, 3)
+		end
+	end
+	local long = length / LONG
+	Glass.needles(at + way * length * 0.45, way, 7 * scale, 1)
+	Stage.run((CRACK + NEXT * PARTS + 0.05) / pace, function(t)
+		t *= pace
+		local grown = math.clamp(t / OUT, 0, 1) ^ 0.6
+		for i = 1, PARTS do
+			local piece = pieces[i]
+			if not piece then
+				continue
+			end
+			if t < CRACK + NEXT * i then
+				local wide = thick * (0.35 + 0.65 * grown)
+				local part = piece.part
+				part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, long * (0.3 + 0.7 * grown), wide))
+				part.Transparency = Glass.veil(part.Position)
+				Stage.shine(piece, 1 + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
+				continue
+			end
+			pieces[i] = nil
+			local where = piece.part.Position
+			local away = way * rng:NextNumber(16, 34) + rng:NextUnitVector() * 7
+			Glass.release(piece, away, { life = rng:NextNumber(0.26, 0.4), fall = 26, drag = 2.4, spin = 11 })
+			if i % 2 == 0 then
+				Glass.spill(where, way * 30, 5 * scale, 40)
+			end
+		end
+	end, function()
+		for _, piece in pieces do
+			Stage.shine(piece, 1)
+			Stage.give(piece)
+		end
+	end)
+end
+
+-- Two stems torn open from the middle of `frame` (-Z ahead), `reach` studs to each side, a rose at three of their thorns.
+function Lance.rip(frame: CFrame, reach: number, scale: number, pace: number)
+	for _, side in { -1, 1 } do
+		local vine = Vine.make(8, 1.15)
+		local a = frame * Vector3.new(-side * 0.9, -0.7 * side, -1.4)
+		local b = frame * Vector3.new(side * 0.6, 0.3, -reach * 1.7)
+		local c = frame * Vector3.new(side * reach, 0.8 + 0.9 * side, -1.6)
+		local function curve(u: number): Vector3
+			return a:Lerp(b, u):Lerp(b:Lerp(c, u), u)
+		end
+		local roses: { { piece: Stage.Piece, at: number, turn: number } } = {}
+		for i = 1, 3 do
+			local piece = Stage.take("Bloom")
+			if piece then
+				piece.part.Transparency = 1
+				table.insert(roses, { piece = piece, at = 0.2 + 0.25 * i, turn = rng:NextNumber(0, 6) })
+			end
+		end
+		local broken = 0
+		Stage.run(0.36 / pace, function(t)
+			t *= pace
+			local grown = math.clamp(t / 0.09, 0, 1) ^ 0.7
+			Vine.lay(vine, curve, grown)
+			for i, rose in roses do
+				if grown < rose.at then
+					continue
+				end
+				local open = Stage.ease(t, rose.at * 0.09, rose.at * 0.09 + 0.07)
+				local out = (curve(rose.at) - frame.Position).Unit
+				local place = Kit.facing(curve(rose.at), out) * CFrame.Angles(0, rose.turn, 0)
+				local size = 0.62 * open
+				rose.piece.part.CFrame = Stage.at(rose.piece, place, size)
+				rose.piece.part.Transparency = Glass.veil(place.Position)
+				if t > 0.13 + rose.at * 0.17 then
+					Glass.star(place.Position, 0.45)
+					Glass.spill(place.Position, out * 20, 8 * scale, 70)
+					Glass.release(rose.piece, out * 14, { life = 0.3, fall = 20, spin = 6 })
+					table.remove(roses, i)
+					break
+				end
+			end
+			local due = math.floor(math.clamp((t - 0.13) / 0.19, 0, 1) * 8)
+			if due > broken then
+				local push = (curve(math.min(broken / 8 + 0.15, 1)) - curve(broken / 8)).Unit
+				Vine.crack(vine, due - broken, push * 18, 0.35)
+				broken = due
+			end
+		end, function()
+			Vine.drop(vine)
+			for _, rose in roses do
+				Stage.give(rose.piece)
+			end
+		end)
+	end
+end
+
+return Lance

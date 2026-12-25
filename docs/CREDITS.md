@@ -244,3 +244,11 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Glass Rose daggers
+
+**To be changed before a public release:** the daggers (`art/glassrose/`, our own Blender models), above all the guard with the rose, follow a picture of Riot Games' Talon from League of Legends.
+
+Motion (`src/shared/WeaponPacks/GlassRose/Motion.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/glassrose.md`): parts made with Kimodo (NVIDIA) from text descriptions (not CC0), the rest CC0 1.0 clips named there.
+
+One small picture used by asset id in the sparkle (13711999895) comes from a ready-made effects pack that states no licence. The sheet of splinters is our own (`art/glassrose/splinters.py`).
