@@ -10,7 +10,7 @@ local pieces: { Piece } = {
 		mesh = 108913527080191,
 		middle = Vector3.new(-0.163, 1.053, 0.102),
 		veil = 0,
-		scale = 0.8,
+		scale = 1,
 		hand = "right",
 	},
 	{
@@ -18,7 +18,7 @@ local pieces: { Piece } = {
 		mesh = 137660795817683,
 		middle = Vector3.new(-0.176, 0.584, 0.332),
 		veil = 0,
-		scale = 0.8,
+		scale = 1,
 		hand = "right",
 	},
 	{
@@ -26,7 +26,7 @@ local pieces: { Piece } = {
 		mesh = 108913527080191,
 		middle = Vector3.new(-0.163, 1.053, 0.102),
 		veil = 0,
-		scale = 0.64,
+		scale = 0.8,
 		hand = "left",
 	},
 	{
@@ -34,7 +34,7 @@ local pieces: { Piece } = {
 		mesh = 137660795817683,
 		middle = Vector3.new(-0.176, 0.584, 0.332),
 		veil = 0,
-		scale = 0.64,
+		scale = 0.8,
 		hand = "left",
 	},
 	{ name = "Lance1", mesh = 71077756969610, middle = Vector3.new(-0.016, 0.442, 0.028), veil = 0, hand = "none" },

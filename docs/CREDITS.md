@@ -252,3 +252,15 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 Motion (`src/shared/WeaponPacks/GlassRose/Motion.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/glassrose.md`): parts made with Kimodo (NVIDIA) from text descriptions (not CC0), the rest CC0 1.0 clips named there.
 
 One small picture used by asset id in the sparkle (13711999895) comes from a ready-made effects pack that states no licence. The sheet of splinters is our own (`art/glassrose/splinters.py`).
+
+Sounds, all public Roblox sounds played by asset id (`src/client/WeaponPacks/GlassRose/Voice.luau`):
+
+| Sound (`role`) | Asset ids |
+|---|---|
+| Dagger swing (`glassrose_cut`) | 90730501876010, 89527283165323, 70386769744304 |
+| Thorn cracks (`glassrose_crack`), "Glass Breaks" by Pro Sound Effects | 9114592252, 9114592509, 9114592567 |
+| Stab lands (`glassrose_hit`), storm breaks (`glassrose_blow`) | 111044884172919, 80067573243829 |
+| Glass chips (`glassrose_chip`) | 134429275459040, 138690892117059, 125293251682439 |
+| Rose swells (`glassrose_swell`), stems grow (`glassrose_grow`) | 96811551539558, 9120878890, 9120878912 |
+| Frost (`glassrose_frost`), all glass shatters (`glassrose_shatter`) | 9114858588, 77897897178502 |
+| Falling pieces (`glassrose_debris`), leaves (`glassrose_leaf`) | 17806433611, 9114518245 |

@@ -1,6 +1,7 @@
 --!strict
 -- What the show of the Glass Rose stands on: copies of the uploaded pieces that belong to no hand (thorns, stems, roses,
 -- petals, panes, shards), kept for reuse, and a clock for things that last a while.
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -114,20 +115,24 @@ end
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()
+	for _, skin in (script.Parent :: any).Skins:GetChildren() do -- one task each: together they wait for one another
+		task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { skin })
+	end
 	if not WeaponModels.load(ID) then
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "Lance3", "Stem", "Bloom", "PetalB", "Frame", "PaneRose", "PaneWine", "PaneClear", "ShardB" } do
+	for _, name in NAMES do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98
 			table.insert(shown, piece)
 		end
 	end
-	Stage.run(8, function()
+	Stage.run(20, function()
 		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new((i - 5) * 0.8, 0, -6)
+			local place = workspace.CurrentCamera.CFrame * CFrame.new((i % 8 - 3.5) * 0.7, i // 8 - 1.2, -7)
+			piece.part.CFrame = Stage.at(piece, place, 0.4)
 		end
 	end, function()
 		for _, piece in shown do

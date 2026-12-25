@@ -18,7 +18,8 @@ local Voice = require(script.Voice)
 local Worn = require(script.Worn)
 
 local REACH = 4
-local LONG = { 6, 6.4, 6, 6.4, 0, 9.5 } -- studs of thorn, by blow
+local LONG = { 6, 6.4, 6, 6.4, 0, 10 } -- studs of thorn, by blow
+local DEEP = 2.6 -- studs before the hand where the crown of a stab opens
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
@@ -56,11 +57,13 @@ local function stab(held: Held, step: number, stroke: SlashPath.Stroke, rate: nu
 	local from = hand.Position + look * 0.9
 	local lift = if step == 6 then 0 else rng:NextNumber(-0.05, 0.09)
 	Lance.stab(from, (look + right * side * 0.07 + Vector3.new(0, lift, 0)).Unit, long, 1.3, held.scale, rate)
-	if step == 6 then -- the lunge: a thorn on either side of the big one
-		for k = -1, 1, 2 do
-			local way = (look + right * k * 0.3 + Vector3.new(0, 0.05, 0)).Unit
-			task.delay(0.03 / rate, Lance.stab, from + right * k * 0.4, way, 5, 0.85, held.scale * 0.6, rate)
-		end
+	local deep = CFrame.lookAt(from + look * DEEP, from + look * (DEEP + 1))
+	if step == 6 then -- the lunge: the whole crown, large
+		Lance.crown(deep, 0, 4, 7, 5.4, held.scale, rate)
+	else
+		-- to the side of the hand that stabs; the third stab of the row of three goes up
+		local up = step == 4 and stroke.from > 0.55
+		Lance.crown(deep, if up then 0 else side * 1.15, 1.3, 3, 3.9, held.scale, rate)
 	end
 end
 

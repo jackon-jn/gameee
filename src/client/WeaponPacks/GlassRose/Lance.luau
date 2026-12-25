@@ -62,6 +62,36 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 	end)
 end
 
+-- The crown of a stab: where the thorn goes in, `amount` smaller ones burst out to the sides. They show the blow on both
+-- sides of the wielder, who hides the thorn itself from the eye behind him. `middle` is where the crown points, in
+-- radians from straight up to the right; `wide` how much of the circle it takes.
+function Lance.crown(
+	frame: CFrame,
+	middle: number,
+	wide: number,
+	amount: number,
+	length: number,
+	scale: number,
+	pace: number
+)
+	for i = 1, amount do
+		local share = if amount > 1 then (i - 1) / (amount - 1) - 0.5 else 0
+		local a = middle + wide * share + rng:NextNumber(-0.12, 0.12)
+		local way = frame:VectorToWorldSpace(Vector3.new(math.sin(a), math.cos(a), -0.4).Unit)
+		local long = length * (1 - 0.5 * math.abs(share)) * rng:NextNumber(0.9, 1.1)
+		task.delay(
+			(0.02 + 0.015 * math.abs(share)) / pace,
+			Lance.stab,
+			frame.Position + way * 0.5,
+			way,
+			long,
+			0.95,
+			scale * 0.4,
+			pace
+		)
+	end
+end
+
 -- Two stems torn open from the middle of `frame` (-Z ahead), `reach` studs to each side, a rose at three of their thorns.
 function Lance.rip(frame: CFrame, reach: number, scale: number, pace: number)
 	for _, side in { -1, 1 } do

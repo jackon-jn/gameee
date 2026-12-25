@@ -6,6 +6,7 @@ local Client = script.Parent.Parent.Parent
 local ViewAngle = require(Client.ViewAngle)
 local Kit = require(Client.FireballFx.Kit)
 
+local Flower = require(script.Parent.Flower)
 local Glass = require(script.Parent.Glass)
 local Stage = require(script.Parent.Stage)
 local Vine = require(script.Parent.Vine)
@@ -17,7 +18,7 @@ export type Held = { char: Model, root: BasePart, left: BasePart?, scale: number
 local rng = Random.new()
 
 local GROWN, OPEN, BURST, FORMED, CRACK = 0.55, 0.6, 0.9, 1.1, 1.16
-local LONG = { 2.75, 2.2 } -- studs of blade, right and left
+local LONG = { 3.4, 2.7 } -- studs of blade, right and left
 local KINDS = { "ShardA", "ShardB", "ShardC" }
 
 type Fly = { piece: Stage.Piece, from: Vector3, out: Vector3, along: number, spin: CFrame, late: number }
@@ -102,15 +103,22 @@ function Opening.first(held: Held)
 	if not body then
 		return
 	end
+	-- a great rose opens on the ground, the wielder in its heart; it breaks with the buds
+	local below = Kit.ground(body.Position, 9)
+	local crash = Flower.open(
+		CFrame.lookAt(below, below + body.CFrame.LookVector * Vector3.new(1, 0, 1)),
+		{ size = 1.9, room = 1.6, inner = 3, stop = BURST }
+	)
+	task.delay(BURST, crash)
 	local list = hands(held)
 	for k, hand in list do
 		local side = if k == 1 then 1 else -1
-		local vine = Vine.make(16, 0.62)
+		local vine = Vine.make(16, 1.1)
 		local function curve(u: number): Vector3
 			-- round the person once and a half, wider in the middle so that arms and cape stay clear, then to the hand
 			local flat = body.CFrame
 			local angle = side * (1.1 + u * math.pi * 1.9)
-			local wide = 2 + 0.75 * math.sin(u * math.pi)
+			local wide = 2.3 + 0.9 * math.sin(u * math.pi)
 			local ring = flat * Vector3.new(math.sin(angle) * wide, -3 + 5.4 * u, -math.cos(angle) * wide)
 			local grip = (hand.CFrame * CFrame.new(0, -0.5, 0)).Position
 			return ring:Lerp(grip, Stage.ease(u, 0.72, 1))
@@ -152,15 +160,15 @@ function Opening.first(held: Held)
 			)
 			local open = Stage.ease(t, OPEN, OPEN + 0.24)
 			if bud then
-				bud.part.CFrame = Stage.at(bud, place, 0.75 * (1 - open * 0.7))
+				bud.part.CFrame = Stage.at(bud, place, 1.15 * (1 - open * 0.7))
 				bud.part.Transparency = if open > 0.5 or t > BURST then 1 else Glass.veil(place.Position)
 			end
 			if bloom then
-				local wide = 0.95 * (0.3 + 0.7 * open)
+				local wide = 1.5 * (0.3 + 0.7 * open)
 				bloom.part.CFrame = Stage.stretch(
 					bloom,
 					place * CFrame.Angles(0, open * 1.6, 0),
-					Vector3.new(wide, 0.95 * (1.5 - 0.5 * open), wide)
+					Vector3.new(wide, 1.5 * (1.5 - 0.5 * open), wide)
 				)
 				bloom.part.Transparency = if open < 0.1 or t > BURST then 1 else Glass.veil(place.Position)
 				Stage.shine(bloom, 1 + 2 * Stage.ease(t, BURST - 0.16, BURST))
@@ -179,7 +187,7 @@ function Opening.first(held: Held)
 			if hand.Parent then
 				Glass.star(hand.Position, 0.8)
 				Glass.spill(hand.Position, nil, 12 * held.scale)
-				Kit.flash(hand.Position, Stage.GLOW, 9)
+				Glass.light(hand.Position, 9)
 			end
 		end)
 		task.delay(FORMED - 0.02, function()

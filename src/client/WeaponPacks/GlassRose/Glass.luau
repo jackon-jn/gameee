@@ -2,6 +2,7 @@
 -- Broken glass: what everything of the Glass Rose comes apart into. Large shards are real pieces that fly, turn and fall;
 -- the small ones are particles, each a facet of its own. Also the marks of a hit.
 local DebrisService = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -173,6 +174,13 @@ end
 function Glass.star(at: Vector3, scale: number)
 	Kit.burst(STAR, CFrame.new(at), GLOW, scale, 1)
 	Kit.burst(POINT, CFrame.new(at), GLOW, scale, 1)
+end
+
+-- Light on what stands near. By day a coloured light only paints the grass, so there is little of it.
+function Glass.light(at: Vector3, range: number)
+	local clock = Lighting.ClockTime
+	local dark = if clock < 6 or clock > 18 then 1 else 0.12
+	Kit.flash(at, Color3.new():Lerp(GLOW, dark), range)
 end
 
 -- The body of `target` lights up in one flat colour for a blink.

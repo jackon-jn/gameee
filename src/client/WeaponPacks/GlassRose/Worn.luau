@@ -22,7 +22,7 @@ local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 local PANES = 8
 local HEAL = 1.1 -- seconds until a broken pane is back
 local SHINE_EVERY = 2.4
-local LONG = { 2.75, 2.2 } -- studs of blade, right and left
+local LONG = { 3.4, 2.7 } -- studs of blade, right and left
 
 type Pane = { piece: Stage.Piece, turn: number, late: number, gone: number }
 type Window = { frame: Stage.Piece, panes: { Pane } }
@@ -372,7 +372,7 @@ function Worn.struck(char: Model, kind: string)
 		breakPanes(rig, 99, 34, 0.7)
 		Glass.star(at.Position + ahead * 0.6, 1.3)
 		Glass.needles(at.Position, ahead, math.ceil(16 * rig.scale), 1.2)
-		Kit.flash(at.Position, Stage.GLOW, 14)
+		Glass.light(at.Position, 14)
 		rig.bend = 1
 	elseif kind == "guardBreak" then
 		breakPanes(rig, 99, -9, 1)
