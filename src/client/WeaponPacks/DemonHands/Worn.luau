@@ -1,0 +1,667 @@
+--!strict
+-- The pair of demon arms that belongs to a wielder: they float beside the shoulders, repeat every punch a moment after
+-- it, stand in front as a gate while blocking, and fold away behind the back. All places below are in the space of the
+-- wielder's body: x to the right, y up, z backwards, written for the right arm and mirrored for the left.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Client = script.Parent.Parent.Parent
+local Feel = require(Client.Feel)
+local ViewAngle = require(Client.ViewAngle)
+
+local Arms = require(script.Parent.Arms)
+local Force = require(script.Parent.Force)
+local Stage = require(script.Parent.Stage)
+
+local Worn = {}
+
+local SIZE = 1.05
+local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
+local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
+local FLOOR = -2.9 -- the ground, in body space
+local VEIL = 0.1
+
+local v = Vector3.new
+
+-- One pose on the way of an arm. `aim`: `at` is measured from the point that is struck, for the front of the fist.
+-- `how`: "in" gathers speed, "out" loses it, "line" is even, else soft at both ends. `event`: what happens when it is reached.
+type Key = {
+	t: number,
+	at: Vector3,
+	way: Vector3,
+	back: Vector3,
+	curl: number,
+	how: string?,
+	aim: boolean?,
+	event: ((arm: Arms.Arm, frame: CFrame) -> ())?,
+	gust: number?, -- the wind behind the fist on the way to this key: how long it is
+}
+type Track = { keys: { Key }, start: number, speed: number, from: CFrame, curl: number, done: number }
+type Side = { side: number, arm: Arms.Arm?, track: Track?, pose: CFrame, curl: number }
+
+export type Rig = {
+	char: Model,
+	root: BasePart,
+	scale: number,
+	seen: number, -- when the weapon last spoke
+	goal: number,
+	shown: number, -- 0 folded behind the back, 1 there
+	quick: number, -- seconds they need to unfold
+	gate: number, -- 0 at rest, 1 closed in front
+	pushed: number, -- a hit on the gate
+	broken: number, -- the clock until which there is no gate
+	lag: Vector3, -- how far they trail behind the body
+	last: Vector3,
+	sides: { Side },
+	target: Model?,
+	point: Vector3?, -- where the present blow lands, in the world
+	alive: boolean,
+}
+
+local rigs: { [Model]: Rig } = {}
+
+local UP = Vector3.yAxis
+
+local function own(rig: Rig): boolean
+	return rig.char == Players.LocalPlayer.Character
+end
+
+local function mirror(at: Vector3, side: number): Vector3
+	return v(at.X * side, at.Y, at.Z)
+end
+
+local function look(side: number, at: Vector3, way: Vector3, back: Vector3): CFrame
+	return Arms.look(mirror(at, side), mirror(way, side), mirror(back, side))
+end
+
+local function sizeOf(rig: Rig): number
+	return SIZE * math.clamp(rig.root.Size.Y / 2, 0.8, 2)
+end
+
+local function bodyFrame(rig: Rig): CFrame
+	local ahead = rig.root.CFrame.LookVector * v(1, 0, 1)
+	return CFrame.lookAlong(rig.root.Position, if ahead.Magnitude > 0.05 then ahead.Unit else -Vector3.zAxis)
+end
+
+-- The struck point in body space.
+local function aimOf(rig: Rig, body: CFrame): Vector3
+	local target = rig.target
+	if target and target.Parent then
+		local middle, size = Force.box(target)
+		local flat = (middle - body.Position) * v(1, 0, 1)
+		local reach = math.max(flat.Magnitude - math.min(size.X, size.Z) * 0.35, 2.4)
+		local y = math.clamp(body.Position.Y + 0.6, middle.Y - size.Y * 0.4, middle.Y + size.Y * 0.4)
+		rig.point = body.Position + (if flat.Magnitude > 0.1 then flat.Unit else body.LookVector) * reach
+		rig.point = v((rig.point :: Vector3).X, y, (rig.point :: Vector3).Z)
+	end
+	local point = rig.point
+	return if point then body:PointToObjectSpace(point) else v(0, 0.5, -7)
+end
+
+local function rest(side: number, breath: number): CFrame
+	local beat = math.sin(breath + side)
+	return look(side, v(3.5 + 0.1 * beat, 1.75 + 0.22 * beat, 0.7), v(-0.16, 1, -0.42 + 0.05 * beat), v(0.5, 0.25, 1))
+end
+
+local GATE_WAY, GATE_BACK = v(-0.1, 1, -0.08), v(0.12, 0, 1)
+
+local function gate(side: number, pushed: number, first: boolean): CFrame
+	-- two open hands side by side, palms to the enemy: before the wielder's own eyes they stand lower and further out
+	local at = if first then v(1.75, -1.7, -3.6) else v(1.0, -0.35, -2.9)
+	return look(
+		side,
+		at + v(0.25 * pushed, 0, 1.1 * pushed),
+		GATE_WAY + v(0, 0, 0.45 * pushed),
+		GATE_BACK * v(-1, 1, -1)
+	)
+end
+
+local function eased(u: number, how: string?): number
+	if how == "in" then
+		return u ^ 2.6
+	elseif how == "out" then
+		return 1 - (1 - u) ^ 3
+	elseif how == "line" then
+		return u
+	end
+	return u * u * (3 - 2 * u)
+end
+
+local function drop(rig: Rig)
+	rig.alive = false
+	if rigs[rig.char] == rig then
+		rigs[rig.char] = nil
+	end
+	for _, one in rig.sides do
+		if one.arm then
+			Arms.drop(one.arm)
+			one.arm = nil
+		end
+	end
+end
+
+-- Where a track has the arm now, and how closed its hand is; nil when it is over.
+local function follow(rig: Rig, one: Side, track: Track, body: CFrame, aim: Vector3): (CFrame?, number)
+	local now = (os.clock() - track.start) * track.speed
+	local size = sizeOf(rig)
+	local before, since, curl = track.from, 0, track.curl
+	for i, key in track.keys do
+		local at = mirror(key.at, one.side)
+		if key.aim then
+			at += aim - mirror(key.way, one.side).Unit * Arms.KNUCKLES * size
+		end
+		local goal = Arms.look(at, mirror(key.way, one.side), mirror(key.back, one.side))
+		if now < key.t then
+			if key.gust and track.done < i - 0.5 then
+				track.done = i - 0.5
+				Force.gust(function()
+					return if one.arm and rig.alive then one.arm.frame else nil
+				end, size, (key.t - since) / track.speed + 0.05, key.gust)
+			end
+			local u = eased((now - since) / (key.t - since), key.how)
+			return before:Lerp(goal, u), curl + (key.curl - curl) * u
+		end
+		if track.done < i then
+			track.done = i
+			if key.event and one.arm then
+				key.event(one.arm, body * goal)
+			end
+		end
+		before, since, curl = goal, key.t, key.curl
+	end
+	return nil, 0
+end
+
+local function step(rig: Rig, dt: number)
+	local now = os.clock()
+	if now - rig.seen > LOST or not rig.root:IsDescendantOf(workspace) then
+		rig.goal = 0
+		if rig.shown <= 0.01 or not rig.root:IsDescendantOf(workspace) then
+			return drop(rig)
+		end
+	end
+	rig.shown = math.clamp(rig.shown + dt / (if rig.goal > 0 then rig.quick else -0.45), 0, 1)
+	if rig.shown <= 0.01 and rig.goal == 0 then
+		for _, one in rig.sides do
+			if one.arm then
+				Arms.drop(one.arm)
+				one.arm, one.track = nil, nil
+			end
+		end
+		return
+	end
+	local first = own(rig) and ViewAngle.first()
+	local body = bodyFrame(rig)
+	local size = sizeOf(rig)
+
+	-- they trail a little behind a moving body
+	local moved = body.Position - rig.last
+	rig.last = body.Position
+	if moved.Magnitude < 20 then
+		rig.lag -= moved * 0.5
+	end
+	rig.lag *= math.exp(-9 * dt)
+	if rig.lag.Magnitude > 1.1 then
+		rig.lag = rig.lag.Unit * 1.1
+	end
+
+	local closed = rig.char:GetAttribute("Blocking") == true and now > rig.broken
+	rig.gate = math.clamp(rig.gate + dt / (if closed then 0.1 else -0.22), 0, 1)
+	rig.pushed *= math.exp(-8 * dt)
+	local aim = aimOf(rig, body)
+	local out = Stage.ease(rig.shown, 0, 1)
+	for _, one in rig.sides do
+		if not one.arm then
+			one.arm = Arms.make(one.side, math.max(rig.scale, 0.5))
+			one.pose = look(one.side, v(1.2, -0.4, 1.5), v(0.1, -1, 0.3), v(0, 0, 1))
+		end
+		local arm = one.arm
+		if not arm then
+			continue -- the model is not loaded yet
+		end
+		local pose, curl, veil = rest(one.side, now * 2.1), 0.25 + 0.12 * math.sin(now * 1.3 + one.side), VEIL
+		if first then
+			pose = CFrame.new(0.5 * one.side, -0.9, 0.2) * pose
+		end
+		pose = CFrame.new(body:VectorToObjectSpace(rig.lag)) * pose
+		if rig.gate > 0 then
+			local u = eased(rig.gate, "out")
+			pose, curl = pose:Lerp(gate(one.side, rig.pushed, first), u), curl + (-0.7 - curl) * u
+			veil = VEIL + (if first then 0.35 else 0.15) * u
+		end
+		local track = one.track
+		if track then
+			local way, close = follow(rig, one, track, body, aim)
+			if way then
+				pose, curl, veil = way, close, VEIL
+			else -- the way back is the same path every time: from the last key to rest
+				local final = track.keys[#track.keys].t / track.speed
+				local home = Stage.ease(now - track.start - final, 0, 0.34)
+				pose, curl = one.pose:Lerp(pose, 0.08 + 0.92 * home), one.curl + (curl - one.curl) * home
+				if home >= 1 then
+					one.track = nil
+				end
+			end
+		end
+		one.pose, one.curl = pose, curl
+		if rig.shown < 1 and not track then
+			local folded = look(one.side, v(1.1, -0.6, 1.3), v(0.15, -1, 0.35), v(0.1, 0, 1))
+			pose = folded:Lerp(pose, out)
+			veil = math.max(veil, 1 - out * 1.5)
+		end
+		local world = body * pose
+		local near = math.min(Stage.clear(world.Position), Stage.clear(world * v(0, -2 * size, 0)))
+		Arms.pose(arm, world, size * (0.45 + 0.55 * out), curl, math.max(veil, 1 - near))
+	end
+end
+
+function Worn.of(char: Model, root: BasePart, scale: number): Rig
+	local known = rigs[char]
+	if known and known.alive and known.root == root then
+		return known
+	end
+	if known then
+		drop(known)
+	end
+	local function side(which: number): Side
+		return { side = which, pose = CFrame.new(), curl = 0 }
+	end
+	local rig: Rig = {
+		char = char,
+		root = root,
+		scale = scale,
+		seen = os.clock(),
+		goal = 0,
+		shown = 0,
+		quick = 0.3,
+		gate = 0,
+		pushed = 0,
+		broken = 0,
+		lag = Vector3.zero,
+		last = root.Position,
+		sides = { side(1), side(-1) },
+		alive = true,
+	}
+	rigs[char] = rig
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function(dt)
+		if rig.alive then
+			step(rig, dt)
+		else
+			link:Disconnect()
+		end
+	end)
+	return rig
+end
+
+function Worn.get(char: Model): Rig?
+	return rigs[char]
+end
+
+-- Sends one arm (1 right, -1 left) along `keys`.
+local function send(rig: Rig, which: number, keys: { Key }, speed: number)
+	for _, one in rig.sides do
+		if one.side == which then
+			one.track = { keys = keys, start = os.clock(), speed = speed, from = one.pose, curl = one.curl, done = 0 }
+		end
+	end
+end
+
+type Worn = { step: (dt: number, goal: number, power: number) -> (), drop: () -> () }
+
+function Worn.wear(char: Model, root: BasePart, scale: number): Worn
+	return {
+		step = function(_, goal, _power)
+			local rig = Worn.of(char, root, scale)
+			rig.seen, rig.goal = os.clock(), goal
+		end,
+		drop = function()
+			local rig = rigs[char]
+			if rig then
+				rig.goal = 0 -- they fold away by themselves
+			end
+		end,
+	}
+end
+
+-- What the arms are to strike in this blow.
+function Worn.aim(char: Model, target: Model)
+	local rig = rigs[char]
+	if rig then
+		rig.target = target
+	end
+end
+
+-- The blows -----------------------------------------------------------------------------------------------------------
+
+local function landing(rig: Rig, size: number, way: Vector3?): (Arms.Arm, CFrame) -> ()
+	return function(arm, _frame)
+		local met = rig.target
+		local frame = arm.frame
+		local at = frame * v(0, Arms.KNUCKLES * arm.size, 0)
+		local out = way or frame.UpVector
+		if met and met.Parent then
+			Force.contact(at, out, size, rig.scale)
+			Force.flash(met, 0.16)
+			if own(rig) then
+				Feel.shake(0.16 * size, at, 40)
+			end
+		else -- the air alone
+			Force.crown(at, out, size * 0.7, 0.2)
+		end
+	end
+end
+
+-- A straight punch that lands at `t`, from `high` studs above the shoulder.
+local function straight(rig: Rig, t: number, wind: number, size: number, high: number): { Key }
+	return {
+		{
+			t = t - wind,
+			at = v(2.7, 1.3 + high, 2),
+			way = v(-0.1, -0.05, -1),
+			back = v(0.3, 1, 0),
+			curl = 1,
+			how = "out",
+		},
+		{
+			t = t,
+			at = v(0.45, 0.35 + high * 0.3, 0),
+			way = v(-0.2, -0.04 - high * 0.12, -1),
+			back = v(0, 1, 0),
+			curl = 1,
+			how = "in",
+			aim = true,
+			gust = 1.5,
+			event = landing(rig, size),
+		},
+		{
+			t = t + 0.07,
+			at = v(0.4, 0.3, -0.35),
+			way = v(-0.2, -0.05, -1),
+			back = v(0, 1, 0),
+			curl = 1,
+			how = "out",
+			aim = true,
+		},
+		{ t = t + 0.2, at = v(2.4, 1.1, -3.4), way = v(-0.1, 0.2, -1), back = v(0.3, 1, 0), curl = 0.3 },
+	}
+end
+
+-- An arm swings flat round the body from `from` to `to` degrees (0 ahead, 90 to its own side).
+local function sweep(rig: Rig, t0: number, t1: number, from: number, to: number, reach: number, meet: number?): { Key }
+	local keys: { Key } = {}
+	local steps = 7
+	for i = 0, steps do
+		local a = math.rad(from + (to - from) * i / steps)
+		local out = v(math.sin(a), 0, -math.cos(a))
+		local along = v(math.cos(a), 0, math.sin(a)) * (if to > from then 1 else -1)
+		table.insert(keys, {
+			t = t0 + (t1 - t0) * (i / steps) ^ 0.8,
+			at = out * reach + v(0, 0.35 + 0.5 * math.cos(a), 0),
+			way = out * 0.75 + along * 0.8,
+			back = v(0, 1, 0),
+			curl = 1,
+			how = "line",
+			gust = if i == 2 then 2.2 else nil,
+			event = if i == meet then landing(rig, 1.25) else nil,
+		})
+	end
+	return keys
+end
+
+local function eruption(rig: Rig, size: number): (Arms.Arm, CFrame) -> ()
+	return function(_, frame)
+		Force.crack(frame.Position, 4.5 * size, 1.4)
+		Force.shards(frame.Position, UP, 5 * rig.scale, 24, size)
+	end
+end
+
+-- Every blow of the combo, a moment after the wielder's own. `hits`: seconds at which the wielder's fists land.
+function Worn.punch(char: Model, blow: number, hits: { number }, speed: number)
+	local rig = rigs[char]
+	if not rig then
+		return
+	end
+	rig.target, rig.point = nil, nil
+	local t = hits[1] + ECHO
+	if blow == 1 then
+		send(rig, -1, straight(rig, t, 0.12, 0.95, 0.2), speed)
+	elseif blow == 2 then
+		send(rig, 1, straight(rig, t, 0.12, 1.05, 0.6), speed)
+	elseif blow == 3 then -- both arms sweep all the way round, one behind the other
+		send(rig, 1, sweep(rig, t - 0.17, t + 0.16, 125, -115, 5, 4), speed)
+		send(rig, -1, sweep(rig, t - 0.13, t + 0.18, 40, 250, 4.6), speed)
+	elseif blow == 4 then -- out of the ground, under the chin
+		send(rig, -1, {
+			{
+				t = t - 0.2,
+				at = v(1.8, FLOOR - 2, -2),
+				way = v(-0.1, -1, -0.4),
+				back = v(0, 0.3, -1),
+				curl = 1,
+				how = "in",
+			},
+			{
+				t = t - 0.1,
+				at = v(0.4, -4.4, 0.9),
+				way = v(-0.05, 1, -0.2),
+				back = v(0, 0.2, -1),
+				curl = 1,
+				aim = true,
+				event = eruption(rig, 1),
+			},
+			{
+				t = t,
+				at = v(0.2, 0.2, 0.5),
+				way = v(0, 1, -0.12),
+				back = v(0, 0.1, -1),
+				curl = 1,
+				how = "in",
+				aim = true,
+				gust = 2,
+				event = landing(rig, 1.2),
+			},
+			{
+				t = t + 0.14,
+				at = v(0.3, 4.6, 0.8),
+				way = v(0.05, 1, 0.1),
+				back = v(0, -0.1, -1),
+				curl = 1,
+				how = "out",
+				aim = true,
+			},
+			{ t = t + 0.3, at = v(2.6, 4.2, -1), way = v(-0.1, 1, -0.2), back = v(0.4, 0, 1), curl = 0.2 },
+		}, speed)
+	elseif blow == 5 then -- both fists, from above the head into the ground
+		for _, side in { 1, -1 } do
+			send(rig, side, {
+				{
+					t = t - 0.24,
+					at = v(1.3, 6.4, 0.6),
+					way = v(-0.25, 1, 0.35),
+					back = v(0.3, 0.3, 1),
+					curl = 1,
+					how = "out",
+				},
+				{ t = t - 0.12, at = v(0.95, 7, 0.9), way = v(-0.2, 1, 0.5), back = v(0.2, 0.4, 1), curl = 1 },
+				{
+					t = t,
+					at = v(0.85, -2.9, 0),
+					way = v(-0.12, -1, -0.45),
+					back = v(0.1, 0.4, -1),
+					curl = 1,
+					how = "in",
+					aim = true,
+					gust = 2.6,
+					event = if side == 1 then Worn.quake(rig, 1.35) else nil,
+				},
+				{
+					t = t + 0.16,
+					at = v(0.95, -3, 0),
+					way = v(-0.12, -1, -0.4),
+					back = v(0.1, 0.4, -1),
+					curl = 1,
+					aim = true,
+				},
+				{ t = t + 0.36, at = v(2.9, 0.4, -2.8), way = v(0, 0.4, -1), back = v(0.4, 1, 0.3), curl = 0 },
+			}, speed)
+		end
+	else -- the wielder's own part of the storm: right, left, right, left, right, then the overhand
+		local right, left = {}, {}
+		for i, hit in hits do
+			for _, key in straight(rig, hit + 0.06, 0.09, 0.8, 0.2 + 0.5 * (i % 3)) do
+				table.insert(if i % 2 == 1 then right else left, key)
+			end
+		end
+		table.sort(right, function(a: Key, b: Key)
+			return a.t < b.t
+		end)
+		table.sort(left, function(a: Key, b: Key)
+			return a.t < b.t
+		end)
+		send(rig, 1, right, speed)
+		send(rig, -1, left, speed)
+	end
+end
+
+-- The ground breaks where both fists came down.
+function Worn.quake(rig: Rig, size: number): (Arms.Arm, CFrame) -> ()
+	return function(_, _frame)
+		local body = bodyFrame(rig)
+		local aim = aimOf(rig, body)
+		local at = body * v(aim.X, FLOOR, aim.Z)
+		Force.ground(at, size, rig.scale, 2.2)
+		Force.shards(at + v(0, 0.6, 0), UP, 9 * rig.scale, 34, 1.3)
+		for i = 0, 2 do
+			local a = i / 3 * math.pi * 2 + 0.5
+			local way = body:VectorToWorldSpace(v(math.sin(a), 0, math.cos(a)))
+			Force.fangs(at + way * 3.6 * size, a, 0.8 * size, 0.75)
+		end
+		if rig.target then
+			Force.flash(rig.target, 0.25)
+		end
+		if own(rig) then
+			Feel.shake(0.7, at, 50)
+		end
+	end
+end
+
+-- Showing them -------------------------------------------------------------------------------------------------------
+
+-- The first draw: the arms tear out of the ground on both sides, reach over the shoulders and close round the wielder's
+-- fists; at `formed` they fling open and the gauntlets are on.
+function Worn.rise(char: Model, root: BasePart, scale: number, formed: number)
+	local rig = Worn.of(char, root, scale)
+	rig.seen, rig.goal, rig.quick, rig.shown = os.clock() + formed + 0.6, 1, 0.05, 0.5
+	for _, side in { 1, -1 } do
+		for _, one in rig.sides do
+			one.pose = look(one.side, v(3, FLOOR - 4.4, -0.8), v(0, 1, 0), v(0.3, 0, 1))
+			one.curl = 1
+		end
+		send(rig, side, {
+			{
+				t = 0.1,
+				at = v(3, FLOOR - 1.6, -0.8),
+				way = v(0, 1, 0),
+				back = v(0.3, 0, 1),
+				curl = 1,
+				how = "in",
+				event = eruption(rig, 1.1),
+			},
+			{
+				t = 0.34,
+				at = v(3.3, 2.6, -0.7),
+				way = v(0.12, 1, -0.15),
+				back = v(0.4, 0, 1),
+				curl = -0.9,
+				how = "out",
+			},
+			{ t = 0.5, at = v(3.2, 2.9, -0.4), way = v(0.05, 1, -0.1), back = v(0.4, 0, 1), curl = -0.5 },
+			{
+				t = 0.78,
+				at = v(1.6, 0.85, -1.1),
+				way = v(-0.12, -0.12, -1),
+				back = v(0.25, 1, 0),
+				curl = 0.55,
+				how = "in",
+			},
+			{
+				t = formed - 0.06,
+				at = v(1.45, 0.75, -1.2),
+				way = v(-0.12, -0.12, -1),
+				back = v(0.25, 1, 0),
+				curl = 0.8,
+			},
+			{
+				t = formed + 0.12,
+				at = v(4.3, 2.3, -0.6),
+				way = v(0.55, 0.85, -0.2),
+				back = v(0.5, -0.2, 1),
+				curl = -1,
+				how = "out",
+			},
+			{ t = formed + 0.4, at = v(4.2, 2.2, -0.4), way = v(0.4, 0.9, -0.2), back = v(0.5, -0.1, 1), curl = -0.6 },
+		}, 1)
+	end
+end
+
+function Worn.unfold(char: Model, root: BasePart, scale: number)
+	local rig = Worn.of(char, root, scale)
+	rig.seen, rig.goal, rig.quick = os.clock() + 0.3, 1, 0.3
+end
+
+-- The gate was struck: "blockHit", "parry" or "guardBreak".
+function Worn.struck(char: Model, kind: string)
+	local rig = rigs[char]
+	if not rig then
+		return
+	end
+	local body = bodyFrame(rig)
+	local at, ahead = body * v(0, 0.9, -3.4), body.LookVector
+	local first = own(rig) and ViewAngle.first()
+	if kind == "guardBreak" then -- thrown wide apart
+		rig.broken = os.clock() + 0.9
+		for _, side in { 1, -1 } do
+			send(rig, side, {
+				{
+					t = 0.12,
+					at = v(4.8, 1.8, 0.4),
+					way = v(1, 0.6, 0.2),
+					back = v(0.3, -0.6, 1),
+					curl = -1,
+					how = "out",
+				},
+				{ t = 0.55, at = v(4.4, 0.2, 0.8), way = v(0.7, 0.2, 0.1), back = v(0.4, -0.4, 1), curl = -0.3 },
+			}, 1)
+		end
+		Force.shards(at, UP, 12 * rig.scale, 26, 1.2)
+		Force.embers(at, UP, 16 * rig.scale, 1)
+	elseif kind == "parry" then -- both palms strike out and throw the blow back
+		rig.broken = os.clock() + 0.35
+		for _, side in { 1, -1 } do
+			send(rig, side, {
+				{
+					t = 0.07,
+					at = v(1.3, 0.2, -5.6),
+					way = v(-0.15, 1, -0.1),
+					back = v(-0.1, 0, 1),
+					curl = -1,
+					how = "out",
+				},
+				{ t = 0.22, at = v(1.5, 0.2, -5.2), way = v(-0.1, 1, -0.1), back = v(-0.1, 0, 1), curl = -0.8 },
+			}, 1)
+		end
+		local front = body * v(0, 0.9, -5.6)
+		Force.crown(front, ahead, if first then 1.2 else 2, 0.3)
+		Force.star(front + body.RightVector * 1.6 + v(0, 0.8, 0), 1.3)
+		Force.embers(front, ahead, 18 * rig.scale, 1)
+		Force.shards(front, ahead, 8 * rig.scale, 34, 1)
+	else
+		rig.pushed = 1
+		Force.crown(at, ahead, 0.8, 0.2)
+		Force.shards(at, ahead + v(0, 0.6, 0), 5 * rig.scale, 18, 0.9)
+		Force.embers(at, ahead, 8 * rig.scale, 0.9)
+	end
+end
+
+return Worn
