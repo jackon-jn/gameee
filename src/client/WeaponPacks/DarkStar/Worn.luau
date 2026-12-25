@@ -1,11 +1,10 @@
 --!strict
 -- The Dark Star while it is held: the plates of its head stand further open and more caught splinters circle it with every
 -- blow, the ring of fire turns faster, star dust falls into the hole, and a small ring of light goes round the arm.
--- Also the river of light behind a swing, and the first draw, when the head gathers round a new-born hole.
+-- Also the star dust behind a swing, and the first draw, when the head gathers round a new-born hole.
 local Client = script.Parent.Parent.Parent
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
-local ViewAngle = require(Client.ViewAngle)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 
 local Gravity = require(script.Parent.Gravity)
@@ -53,7 +52,7 @@ function Worn.raise(char: Model)
 	stateOf(char).raised = os.clock()
 end
 
--- The head draws its river of light from `from` to `to` seconds from now, `might` wide.
+-- The head sheds star dust from `from` to `to` seconds from now, more of it with more `might`.
 function Worn.cut(char: Model, from: number, to: number, might: number)
 	local s = stateOf(char)
 	task.delay(from, function()
@@ -126,28 +125,6 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 	alpha = { 0, 0.1, 1 },
 }
 
--- `out`: how far past the middle of the head this layer runs, so that the bright one is the edge of the cut.
-local function river(handle: BasePart, width: number, out: number, colors: ColorSequence, life: number, light: number)
-	local a, b, trail = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1, trail.FaceCamera = a, b, true
-	trail.Texture, trail.TextureMode = Kit.T.flameStrip, Enum.TextureMode.Stretch
-	trail.Color, trail.Lifetime, trail.MinLength = colors, life, 0.05
-	trail.LightEmission, trail.LightInfluence, trail.Brightness = light, 0, if light > 0 then 2.4 else 1
-	trail.WidthScale = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
-		NumberSequenceKeypoint.new(0.2, 1),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, if light > 0 then 0 else 0.5), -- the dark layer must not hide the bright ones
-		NumberSequenceKeypoint.new(0.6, if light > 0 then 0.15 else 0.6),
-		NumberSequenceKeypoint.new(1, 0.9),
-	})
-	trail.Enabled = false
-	a.Parent, b.Parent, trail.Parent = handle, handle, handle
-	return { trail = trail, a = a, b = b, width = width, out = out }
-end
-
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local char, handle = held.char, held.root
 	local arm = char:FindFirstChild("Right Arm")
@@ -163,10 +140,6 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 			table.insert(chips, { part = part, size = part.Size, show = 0 })
 		end
 	end
-	local rivers = {
-		river(handle, 1.9, 0, ColorSequence.new(MAGENTA, VIOLET), 0.3, 0.8),
-		river(handle, 0.8, 0.7, ColorSequence.new(PALE, GOLD), 0.22, 0.9),
-	}
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle
 	local dust = Kit.emitter(RIVER, GOLD, 1)
@@ -253,14 +226,6 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		end
 
 		local cutting = s.cut > 0 and level > 0.3
-		for _, r in rivers do
-			if cutting and not r.trail.Enabled then
-				local might = s.cut * (if ViewAngle.first() then 0.7 else 1)
-				local middle, half = HEAD + Vector3.yAxis * r.out * might, Vector3.yAxis * r.width / 2 * might
-				r.a.Position, r.b.Position = middle + half, middle - half
-			end
-			r.trail.Enabled = cutting
-		end
 		dust.Rate = if cutting then 130 * s.cut * math.max(held.scale, 0.5) else 0
 	end
 
@@ -269,11 +234,6 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		fall.dust.Rate, fall.lines.Rate, dust.Rate = 0, 0, 0
 		for _, chip in chips do
 			chip.part:Destroy()
-		end
-		for _, r in rivers do
-			r.trail:Destroy()
-			r.a:Destroy()
-			r.b:Destroy()
 		end
 		Gravity.run(0.3, function(_, k)
 			orbit.place(CFrame.new(fall.part.Position), 1.55 * (1 - k), angle + 3 * k, from * 0.4 * (1 - k), 0.25)

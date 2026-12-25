@@ -1,6 +1,6 @@
 --!strict
 -- The Dark Star: a two-handed war hammer whose head is built round a small black hole. Every blow first sucks the light
--- round it in and then lets it burst, the river of star dust behind a swing runs after the head, and the summon lets the
+-- round it in and then lets it burst, a crescent of star dust runs along every swing, and the summon lets the
 -- hole out: it grows, falls in on itself and explodes. Worn.luau moves the head, Gravity.luau holds the building blocks,
 -- Storm.luau is the summon. How it plays: docs/anims/darkstar.md.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,7 @@ local storm = require(script.Storm)
 local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA
 local SLAM, LAST = 4, 5 -- the leap, the blow that lets the hole out
 local FED = { 0.25, 0.5, 0.75, 1, 1 } -- how much the head has swallowed after each blow
-local MIGHT = { 0.85, 0.95, 1.15, 1.15, 1.35 } -- how wide the river of each blow is
+local MIGHT = { 0.85, 0.95, 1.15, 1.15, 1.35 } -- how wide the cut of each blow is
 local REACH = 4.1 -- from the hand to the far side of the head, where the bright edge of a cut runs
 local GULP = 0.07 -- a hit sucks the light in for this long before it bursts
 
