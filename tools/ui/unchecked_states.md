@@ -29,6 +29,7 @@ end
 | Stag | summon the mount | key bar above the vitals; narrator card stands above the key bar |
 | Fishing | cast, hook, reel, land a fish | shake, meter, reel and catch card never cover each other |
 | Map card | open the map, pick a marker | card inside the screen, close button 44 px or more on touch |
+| Ranking tab | open the book (J, or "..." on touch), tab Ranks; switch Today and the other page; shut the book and open it again | rows or the empty note show on every open and switch, never a blank page |
 | Banner at 26 | walk into a place not yet found | banner clear of minimap, menu and narrator strip |
 | Quest card | take a quest, track it | card clear of minimap and menu; forge hint does not show with it on touch |
 | Forge hint | first character, then open a dialogue, then a narrator line | hint hidden while either is up, back after |
