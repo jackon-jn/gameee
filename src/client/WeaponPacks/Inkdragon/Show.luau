@@ -88,6 +88,9 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	for i = 1, 6 do
 		local a = rad(i * 60 + 15)
 		local from = here * Vector3.new(math.cos(a) * 7, 0.5 + i % 2 * 1.5, math.sin(a) * 6 - 2)
+		if (from - spring).Magnitude < 3 then
+			continue -- it would only go up and straight back down, and hang there like a hook
+		end
 		local over = (from + spring) / 2 + UP * (2 + i % 3 * 1.6)
 		task.delay((i - 1) * 0.025, Ink.stroke, {
 			path = bend(from, over, spring + UP * 2),
