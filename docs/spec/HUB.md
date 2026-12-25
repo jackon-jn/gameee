@@ -21,7 +21,7 @@ Tags and attributes (all anchored; the tag sits on the part named, or the Model 
 | ForgeAnvil | anvil top, forge yard | none |
 | FinestPlinth (x3) | forge yard | Place 1 to 3 |
 | AlchemyCauldron | Potion Shop | none |
-| MountStable, HitchingPost | stable yard strip, rail | none |
+| MountStable, HitchingPost | stable yard strip, rail | MountStable: `Mount` (the stable's window) and `StoryQuest` (step 4); HitchingPost: none |
 | HallOfFame (x2) | civic ledger pedestals | Slot 1, 2 |
 | BulletinBoard | civic board | none |
 | CookingHearth | Tavern hearth | none |
@@ -48,7 +48,7 @@ Tags and attributes (all anchored; the tag sits on the part named, or the Model 
 | FogShrine | candle on the islet | none |
 | PhotoSpot (x2) | plaza dais, pond dock dais | Label |
 
-Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFloor, Leaderboard, DungeonQueuePad, AlchemyCauldron, HitchingPost, MountStable, HallOfFame, BulletinBoard, CookingHearth, BloodlineShrine, IslandPortal, Merchant, ArcheryTarget, LoadoutStand, WindShrine, SealedDoor. Training dummies need no setup. FogBridge planks are CanCollide false at build; the server turns collision on in Fog.
+Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFloor, Leaderboard, DungeonQueuePad, AlchemyCauldron, HitchingPost, HallOfFame, BulletinBoard, CookingHearth, BloodlineShrine, IslandPortal, Merchant, ArcheryTarget, LoadoutStand, WindShrine, SealedDoor. Training dummies need no setup. FogBridge planks are CanCollide false at build; the server turns collision on in Fog.
 
 ## Sculpted hero architecture (wave 2)
 
