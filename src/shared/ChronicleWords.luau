@@ -479,8 +479,10 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 	quiet = {
 		other = {
 			neutral = {
-				{ text = "Four minutes without a line. The last pages still point at {place}." },
-				{ text = "The last thing in this book is about {place}. It could use a second opinion." },
+				{ text = "Four minutes without a line. The book still points at {place}." },
+				{
+					text = "If I had to underline one name in here, it would be {place}. It could use a second opinion.",
+				},
 				{ text = "Four minutes without a line. The pen is still wet.", foot = "It is a good pen." },
 				{ text = "Nobody in Aevrathos has done anything worth ink for four minutes." },
 				{ text = "Nothing to report. Brenna's fire is lit and the anvil is cold. Somebody could change that." },
@@ -502,7 +504,7 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 				{ text = "Tobin the Courier is through another pair of boots. The waystones would have been quicker." },
 			},
 			order = {
-				{ text = "It is calm now. The last few lines were about {place}, if you want to see for yourself." },
+				{ text = "It is calm now. I still wonder about {place}, if you want to see for yourself." },
 				{ text = "I keep turning back to the pages about {place}. Go and see why, when you have a moment." },
 				{ text = "Sister Olwen would tell you to walk somewhere, and Sister Olwen would be right." },
 				{ text = "Nothing has gone wrong in Aevrathos for a while. I am letting the ink dry properly." },
@@ -526,7 +528,7 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 				},
 			},
 			chaos = {
-				{ text = "The last pages all lean towards {place}. I did not bind them that way." },
+				{ text = "My pages lean towards {place}. I did not bind them that way." },
 				{ text = "I keep writing {place} without meaning to." },
 				{
 					text = "Nothing for four minutes. I do not trust it.",
