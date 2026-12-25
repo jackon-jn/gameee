@@ -41,7 +41,20 @@ local function ground(at: Vector2, way: Vector2): CFrame?
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 	local hit = workspace:Raycast(Vector3.new(at.X, 1400, at.Y), Vector3.new(0, -1600, 0), params)
-	return if hit then CFrame.lookAlong(hit.Position, Vector3.new(way.X, 0, way.Y), hit.Normal) else nil
+	if not hit then
+		return nil
+	end
+	local level = Vector3.new(way.X, 0, way.Y)
+	return CFrame.lookAlong(hit.Position, level - hit.Normal * level:Dot(hit.Normal), hit.Normal)
+end
+
+-- Terrain grass grows taller than a print is deep and hides it, so the ground under a foot is mud.
+local function trample(foot: CFrame)
+	local centre, reach = (foot * CFrame.new(0, 0, -1)).Position, Vector3.new(3, 4, 3)
+	local region = Region3.new(centre - reach, centre + reach):ExpandToGrid(4)
+	for _, material in { Enum.Material.Grass, Enum.Material.LeafyGrass } do
+		workspace.Terrain:ReplaceMaterial(region, 4, material, Enum.Material.Mud)
+	end
 end
 
 local function part(parent: Instance, size: Vector3, at: CFrame, color: Color3, material: Enum.Material): Part
@@ -63,6 +76,7 @@ local function tracks(model: Model, at: Vector2, way: Vector2)
 	for i = 0, 3 do
 		local foot = ground(at + way * (i * 7 - 10) + across * (if i % 2 == 0 then 2.4 else -2.4), way)
 		if foot then
+			trample(foot)
 			local prints = {
 				{ size = Vector3.new(2.6, 0.14, 2.4), at = foot },
 				{ size = Vector3.new(0.5, 0.14, 1.9), at = foot * CFrame.new(0, 0, -2.3) },
