@@ -131,11 +131,14 @@ local function farOf(root: BasePart, step: number, rate: number)
 		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
 		local reach = if giant then 3.4 * k elseif math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 else wide / 2 + 2.3
 		local high = Vector3.new(0, if giant then 2.5 else 0, 0) -- the blades cross above the wielder, not before them
+		local scale = math.min(k, 1.25) * (far.big or 1) * small
 		local at = CFrame.lookAlong(middle + high - way * reach * off + out * 1.3 * k * off, way, out)
+		-- a door in the ground would hide the root of its blade
+		at += Vector3.new(0, math.max(middle.Y - size.Y / 2 + 2.2 * scale - at.Y, 0), 0)
 		at = Doors.toEye(at)
 		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
 			return if body and body.Parent then at + (body:GetPivot().Position - from) else at
-		end, math.min(k, 1.25) * (far.big or 1) * small, rate, foe == nil)
+		end, scale, rate, foe == nil)
 	end
 end
 
