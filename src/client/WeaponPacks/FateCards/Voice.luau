@@ -33,10 +33,10 @@ Kit.SOUNDS.fatecards_weight = { { 8646897783, 0.27, 0.86, 0.92, 0.5, 0 } }
 Kit.SOUNDS.fatecards_guard = { { 103741690237154, 0.2, 1, 1.08, 0.7, 0 } }
 Kit.SOUNDS.fatecards_nail = { { 9118613699, 0.15, 1.15, 1.3, 0.35, 0.08 } }
 Kit.SOUNDS.fatecards_rise = { { 114016311047001, 0.32, 0.98, 1, 2, 0.1 } } -- the last card is drawn, loudest 0.7 s in
-Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.47, 0.96, 1, 2.6, 0 } }
-Kit.SOUNDS.fatecards_stone = { { 9118613699, 0.42, 0.86, 0.92, 2.1, 0.08 } }
+Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.34, 0.96, 1, 2.6, 0 } }
+Kit.SOUNDS.fatecards_stone = { { 9118613699, 0.34, 0.86, 0.92, 2.1, 0.08 } }
 Kit.SOUNDS.fatecards_ring = { { 110965964467275, 0.23, 0.92, 0.96, 1.8, 0 } } -- the leaf glitters down after it
-Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.6, 0.97, 1.05, 0.77, 0 } }
+Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.6, 0.97, 1.05, 0.48, 0 } }
 Kit.SOUNDS.fatecards_page = {
 	{ 97759787345448, 0.53, 0.97, 1.05, 0.7, 0.2 },
 	{ 128266063262896, 1.1, 0.98, 1.05, 0.9, 0.25 },
@@ -105,15 +105,15 @@ end
 function Voice.slam(at: Vector3)
 	Kit.play("fatecards_slam", at, {})
 	Kit.play("fatecards_stone", at, {})
-	Kit.play("fatecards_weight", at, { volume = 1.2, pitch = 0.85 })
-	after(0.13, at, "fatecards_snap", 1.4, 0.85)
+	Kit.play("fatecards_weight", at, { volume = 0.8, pitch = 0.85 })
+	after(0.13, at, "fatecards_snap", 1.15, 0.85)
 	after(0.16, at, "fatecards_ring")
 end
 
 function Voice.struck(at: Vector3, kind: string)
 	if kind == "guardBreak" then
 		Kit.play("fatecards_weight", at, {})
-		Kit.play("fatecards_snap", at, { volume = 1.6, pitch = 0.85 })
+		Kit.play("fatecards_snap", at, { volume = 1.3, pitch = 0.85 })
 		after(0.05, at, "fatecards_deck")
 		return
 	end
@@ -137,11 +137,11 @@ end
 function Voice.reveal(held: Held)
 	after(0, held.root, "fatecards_rise", 0.75, 1.2, 0.95) -- grows until the deck streams
 	after(0.34, held.root, "fatecards_flick", 0.9)
-	after(0.45, held.root, "fatecards_deck", 0.7, 1.1)
-	after(0.66, held.root, "fatecards_deck", 0.75, 1.2)
-	after(0.97, held.root, "fatecards_body", 0.7, 0.9) -- the hands strike the book
-	after(1.1, held.root, "fatecards_page", 0.8, 0.95)
-	after(1.2, held.root, "fatecards_weight", 0.7)
+	after(0.45, held.root, "fatecards_deck", 0.65, 1.1)
+	after(0.66, held.root, "fatecards_deck", 0.65, 1.2)
+	after(0.97, held.root, "fatecards_body", 0.55, 0.9) -- the hands strike the book
+	after(1.1, held.root, "fatecards_page", 0.6, 0.95)
+	after(1.2, held.root, "fatecards_weight", 0.5)
 	after(1.22, held.root, "fatecards_ring", 0.9, 1.1)
 end
 
