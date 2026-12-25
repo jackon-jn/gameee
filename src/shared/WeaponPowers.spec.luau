@@ -21,7 +21,7 @@ return function()
 		assert(not names[b.name] and #b.text > 0, `{id}: {b.name} is its own`)
 		names[b.name] = true
 		assert(b.every == #WeaponStyles.DATA[id].moves, `{id}: one full blow a combo`)
-		assert(b.drain > 0 and b.drain <= 1, `{id}: the stab heals a part of its damage`)
+		assert(b.drain >= 0 and b.drain <= 1, `{id}: the stab heals a part of its damage`)
 		assert(WeaponPowers.burstDamage(id) > 0, `{id}: the full blow hurts`)
 		assert(WeaponPowers.full(id, b.every - 1) and not WeaponPowers.full(id, b.every - 2), `{id}: full in time`)
 	end

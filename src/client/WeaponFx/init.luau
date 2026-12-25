@@ -29,6 +29,18 @@ WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the cal
 
 local rad = math.rad
 
+type Tint = { glow: Color3, body: Color3, deep: Color3, ink: Color3 }
+local SOUL: Tint = { glow = SoulKit.GLOW, body = SoulKit.TEAL, deep = SoulKit.DEEP, ink = SoulKit.INK }
+
+-- The colours of a weapon's bursts and smoke: the soul sword has its own, the others take those of their style.
+local function tintOf(id: string): Tint
+	local style = WeaponStyles.DATA[id]
+	if id == "SoulSword" then
+		return SOUL
+	end
+	return { glow = style.glow, body = style.glow:Lerp(style.deep, 0.35), deep = style.deep, ink = style.deep }
+end
+
 type Look = {
 	reach: number, -- slash radius over the blade tip's own
 	width: number, -- its thickness over its radius
@@ -88,7 +100,7 @@ local function shown(frame: CFrame, open: number): CFrame
 end
 
 local function drawArc(root: BasePart, id: string, path: SlashPath.Path, look: Look, scale: number)
-	local style = WeaponStyles.DATA[id]
+	local style, tint = WeaponStyles.DATA[id], tintOf(id)
 	-- A slash that comes round behind the wielder passes the camera and fills the screen: none reaches that far, and
 	-- an upright one (a somersault's middle is behind the back) opens ahead instead.
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
@@ -163,11 +175,11 @@ local function drawArc(root: BasePart, id: string, path: SlashPath.Path, look: L
 			local angle = (SlashPath.ends(t, head, look.life) - 0.5) * sweep
 			local place = frame() * CFrame.Angles(0, 0, angle) * CFrame.new(radius * 0.92, 0, 0)
 			Kit.shoot(EMBER, place * CFrame.Angles(0, 0, rad(-25)), style.glow, count, 8, 40)
-			-- the cut leaves black smoke with a little soul light in it
+			-- the cut leaves black smoke with a little soul light in it, or a cloud of sand
 			local inside = place * CFrame.new(-radius * 0.12, 0, 0)
-			Kit.burst(SoulKit.WAKE, inside, SoulKit.INK, if look.heavy then 1.5 else 1, 1)
+			Kit.burst(SoulKit.WAKE, inside, tint.ink, if look.heavy then 1.5 else 1, 1)
 			if math.random() < (if look.heavy then 0.6 else 0.35) then
-				Kit.burst(SoulKit.WAKE, inside, SoulKit.TEAL, if look.heavy then 1.1 else 0.75, 1)
+				Kit.burst(SoulKit.WAKE, inside, tint.body, if look.heavy then 1.1 else 0.75, 1)
 			end
 		end
 	end)
@@ -246,7 +258,7 @@ function WeaponFx.hit(
 	if not (style and WeaponFx.ready(id)) then
 		return
 	end
-	local look = LOOKS[step] or LOOKS[1]
+	local look, tint = LOOKS[step] or LOOKS[1], tintOf(id)
 	local heavy = look.heavy and not drain
 	local camera = workspace.CurrentCamera.CFrame
 	-- what points into the screen is shown across the view instead
@@ -256,18 +268,18 @@ function WeaponFx.hit(
 	end
 	flash(target, style.glow, if heavy then 0.24 else 0.14)
 	local along = CFrame.lookAlong(at, dir) * CFrame.Angles(rad(-90), 0, 0)
-	Kit.burst(SoulKit.LINES, along, SoulKit.GLOW, if heavy then 1.1 else 0.75, amount(if heavy then 14 else 7, scale))
+	Kit.burst(SoulKit.LINES, along, tint.glow, if heavy then 1.1 else 0.75, amount(if heavy then 14 else 7, scale))
 	Kit.burst(
 		SoulKit.ENERGY,
 		CFrame.new(at),
-		SoulKit.TEAL,
+		tint.body,
 		if heavy then 1 else 0.65,
 		amount(if heavy then 3 else 2, scale)
 	)
-	Kit.burst(SoulKit.INKBURST, along, SoulKit.INK, if heavy then 0.9 else 0.5, amount(if heavy then 9 else 4, scale))
+	Kit.burst(SoulKit.INKBURST, along, tint.ink, if heavy then 0.9 else 0.5, amount(if heavy then 9 else 4, scale))
 	if heavy then
-		Kit.burst(SoulKit.PUFF, CFrame.new(at), SoulKit.DEEP, 0.6, amount(3, scale))
-		Kit.burst(SoulKit.STAR, CFrame.new(at), SoulKit.GLOW, 0.8, 1)
+		Kit.burst(SoulKit.PUFF, CFrame.new(at), tint.deep, 0.6, amount(3, scale))
+		Kit.burst(SoulKit.STAR, CFrame.new(at), tint.glow, 0.8, 1)
 	end
 	Kit.burst(
 		EMBER,

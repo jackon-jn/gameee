@@ -21,6 +21,7 @@ end
 
 WeaponBlocks.DATA = {
 	Sword = block("Parry", 0.2, 25, 0.25, 0),
+	Staff = block("Ward", 0.1, 25, 0.2, 14),
 } :: { [string]: Block }
 
 -- The weapon type of a weapon.

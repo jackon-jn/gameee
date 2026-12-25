@@ -44,6 +44,45 @@ local BODY: { [string]: { stance: string, block: string, moves: { [string]: any 
 			},
 		},
 	},
+	-- real staff motion: long sweeps that change sides, the staff turning in the hands between them
+	Staff = {
+		stance = "staffIdle",
+		block = "staffBlock",
+		moves = {
+			sweep = { body = "staffSweep", trail = { 0.25, 0.45 }, hit = 0.38, gap = 0.56, step = 4, power = 1 },
+			back = { body = "staffBack", trail = { 0.18, 0.36 }, hit = 0.32, gap = 0.46, step = 3, power = 1 },
+			twirl = {
+				body = "staffTwirl",
+				trail = { 0.05, 0.35 },
+				hit = 0.2,
+				more = { { 0.5, 0.65, 0.57 } },
+				gap = 0.68,
+				step = 4,
+				power = 1.1,
+				shape = "round",
+			},
+			thrust = {
+				body = "staffThrust",
+				trail = { 0.15, 0.3 },
+				hit = 0.27,
+				gap = 0.52,
+				step = 6,
+				power = 1.1,
+				shape = "thrust",
+			},
+			wheel = { body = "staffWheel", trail = { 0.4, 0.65 }, hit = 0.55, gap = 0.72, step = 5, power = 1.3 },
+			slam = {
+				body = "staffSlam",
+				trail = { 0.45, 0.7 },
+				hit = 0.62,
+				gap = 1.05,
+				done = 1.2,
+				step = 5,
+				power = 1.3,
+				slam = true,
+			},
+		},
+	},
 }
 
 -- Hit box of one clip: a thrust is long and narrow, a round one circles the body, a cut covers the front.

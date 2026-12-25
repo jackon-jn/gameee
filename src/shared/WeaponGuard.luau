@@ -26,6 +26,7 @@ local HAND_ROOM = 0.42 -- studs between the grip and the body
 -- stylua: ignore
 local OUTLINE: { [string]: { number } } = {
 	SoulSword = { -1.24, 5.74, -0.75, 0.75, -1.2, 1.1, -0.7, 0.65, -0.25, 0.25, -0.14, 0.14, -0.1, 0.1 },
+	SunSpear = { -3.53, 4.91, -0.33, 0.33, -0.1, 0.1, -0.12, 0.12, -1.05, 1.07, -1.09, 1.12, -0.5, 0.51 },
 }
 
 -- Where the weapon's middle is at height `y` (a curved blade leans off to one side), and how wide it is there.

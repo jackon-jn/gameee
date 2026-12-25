@@ -32,6 +32,8 @@ local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
 local Voice = require(script.Voice)
 
+local SOUL = "SoulSword" -- its souls, crown and flames are its own
+
 local Combat = {}
 
 local player = Players.LocalPlayer
@@ -354,7 +356,9 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 		if moment == 1 or not stab then
 			Voice.hit(at, heavy, step == data.hits)
 		end
-		if s and s.look and stab and moment > 1 then
+		if id ~= SOUL then
+			-- nothing to drain
+		elseif s and s.look and stab and moment > 1 then
 			Feel.shake(0.3, at, 40)
 		elseif s and s.look and stab then
 			local seconds = (moments[#moments] - moments[1]) / s.speed
@@ -454,7 +458,9 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 			if leaving then
 				s.clip, s.step = nil, nil
 			end
-			WeaponFx.souls.draw(char, id, look.root, tierScale())
+			if id == SOUL then
+				WeaponFx.souls.draw(char, id, look.root, tierScale())
+			end
 			Voice.stow(look.root, false)
 		elseif s.clip == nil or handsBusy then
 			s.stowed = true
@@ -525,7 +531,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.raised = nil
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
-			s.crown = SoulKit.crown(char, tierScale())
+			s.crown = if name == SOUL then SoulKit.crown(char, tierScale()) else nil
 			s.look = Look.wear(key, name, tierScale(), function(first)
 				local look, root = s.look, rootOf(char)
 				if s.key ~= key or not (look and root) then
@@ -537,12 +543,16 @@ local function track(char: Model, key: Instance, name: string): CharState
 				end
 				if first then
 					playClip(s, set.summon :: WeaponAnims.Clip, #set.combo + 1)
-					WeaponFx.souls.reveal(char, name, look.root, tierScale())
-					Voice.reveal(root)
+					if name == SOUL then
+						WeaponFx.souls.reveal(char, name, look.root, tierScale())
+						Voice.reveal(root)
+					end
 				else
 					s.backed, s.shown = 1, 1 -- it comes off the back
 					playClip(s, set.draw :: WeaponAnims.Clip, #set.combo + 2)
-					WeaponFx.souls.draw(char, name, look.root, tierScale())
+					if name == SOUL then
+						WeaponFx.souls.draw(char, name, look.root, tierScale())
+					end
 					Voice.stow(root, false)
 				end
 			end)

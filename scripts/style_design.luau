@@ -1,4 +1,4 @@
--- How the soul sword moves, turned into clips by scripts/style_solve.luau (docs/anims/soulsword.md).
+-- How the drawn weapons move, turned into clips by scripts/style_solve.luau (docs/anims/soulsword.md, sunspear.md).
 -- A clip is a list of keys. Directions are in hip space (x right, y up, -z ahead): `hand` is where the right arm points
 -- from its shoulder, `blade` where the sword points, `edge` where it cuts. `left` = pitch, out and roll of the free arm.
 -- lean, twist (+ = to the left), roll and `st` (split of the legs, + = left foot ahead) are degrees; `spin` turns and `lift`
@@ -12,6 +12,7 @@ end
 
 local OPEN = { 0.72, -0.05, -0.7 } -- the open hand held out to the souls
 local SHOULDER, OVER = { 0.5, 0.82, -0.05 }, { -0.35, 0.72, 0.6 } -- the hand at the hilt on the back, the blade as it leaves
+local TALL = { 0.55, 0.835, 0 } -- a staff on the back: its head over the right shoulder
 local LOW = { hand = { 0.5, -0.9, -0.05 }, blade = { 0.4, -0.34, -0.85 }, edge = { 0, -1, -0.3 } }
 
 local function pose(t, hand, blade, edge, left, lean, twist, more)
@@ -147,6 +148,111 @@ return {
 					),
 					pose(0.36, SHOULDER, OVER, { 0, 0, -1 }, { -4, 20, 0 }, 4, 6, { st = 14 }),
 					pose(0.62, SHOULDER, OVER, { 0, 0, -1 }, { 0, 16, 0 }, 7, 8, { st = 12 }),
+				},
+			}),
+		},
+	},
+	-- the sun spear: a long staff held near its middle, its foot behind the owner
+	Staff = {
+		idle = {
+			hand = { 0.35, -0.75, -0.6 },
+			blade = { 0.35, 0.55, -0.75 },
+			edge = { 0, -1, -0.3 },
+			left = { 20, 14, 0 },
+			st = 16,
+			twist = -12,
+		},
+		ending = {
+			hand = { 0.6, -0.6, -0.5 },
+			blade = { 0.45, 0.45, -0.75 },
+			left = { 0, 24, 0 },
+			st = 22,
+			twist = -16,
+		},
+		-- carried level at the side, like a spear: the foot stays above the ground and beside the legs
+		run = { hand = { 0.55, -0.6, -0.4 }, blade = { 0.1, 0.45, -0.88 }, edge = { 0, -1, -0.1 }, left = { 0, 8, 0 } },
+		swing = 7,
+		moves = {
+			-- the first draw: the open hand calls the sand, lifts it while it becomes a staff, and plants it ahead
+			summon = clip({
+				over = 1.5,
+				rest = 0.5,
+				step = 0,
+				quiet = true,
+				keys = {
+					pose(0.24, OPEN, { 0.1, 0.99, -0.1 }, { 0, 0, -1 }, { -14, 22, 0 }, 6, 12, { st = 16 }),
+					pose(0.5, OPEN, { 0.1, 0.99, -0.1 }, { 0, 0, -1 }, { -22, 30, 0 }, 9, 14, { st = 22 }),
+					pose(
+						1.0,
+						{ 0.62, 0.45, -0.65 },
+						{ 0.1, 0.99, -0.1 },
+						{ 0, 0, -1 },
+						{ -40, 52, 0 },
+						-9,
+						-20,
+						{ st = 28, lift = 0.35 }
+					),
+					pose(
+						1.22,
+						{ 0.62, 0.5, -0.62 },
+						{ 0.14, 0.98, -0.12 },
+						{ 0, 0, -1 },
+						{ -44, 56, 0 },
+						-10,
+						-22,
+						{ st = 28, lift = 0.35 }
+					),
+					pose(
+						1.5,
+						{ 0.6, -0.45, -0.68 },
+						{ 0.3, 0.8, -0.5 },
+						{ 0, -1, -0.3 },
+						{ -8, 26, 0 },
+						7,
+						-6,
+						{ st = 24 }
+					),
+				},
+			}),
+			-- every later one: off the back over the shoulder and down to the side
+			draw = clip({
+				over = 0.34,
+				rest = 0.3,
+				step = 0,
+				quiet = true,
+				keys = {
+					pose(0.08, SHOULDER, TALL, { 0, 0, -1 }, { 10, 16, 0 }, 5, 10),
+					pose(0.2, { 0.7, 0.35, -0.65 }, { 0.35, 0.92, -0.15 }, { 0, 0, -1 }, { -10, 24, 0 }, 3, -6),
+					pose(
+						0.34,
+						{ 0.6, -0.5, -0.6 },
+						{ 0.4, 0.6, -0.7 },
+						{ 0, -1, -0.3 },
+						{ -8, 24, 0 },
+						3,
+						-14,
+						{ st = 20 }
+					),
+				},
+			}),
+			away = clip({
+				over = 0.62,
+				rest = 0.3,
+				step = 0,
+				quiet = true,
+				keys = {
+					pose(
+						0.2,
+						{ 0.72, 0.2, -0.7 },
+						{ 0.35, 0.92, -0.15 },
+						{ 0, 0, -1 },
+						{ -6, 18, 0 },
+						-2,
+						-8,
+						{ st = 14 }
+					),
+					pose(0.4, SHOULDER, TALL, { 0, 0, -1 }, { -4, 20, 0 }, 4, 6, { st = 14 }),
+					pose(0.62, SHOULDER, TALL, { 0, 0, -1 }, { 0, 16, 0 }, 6, 8, { st = 12 }),
 				},
 			}),
 		},

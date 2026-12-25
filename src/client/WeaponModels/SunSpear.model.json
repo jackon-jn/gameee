@@ -1,0 +1,107 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{
+			"Name": "Staff",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "BladeRight",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "BladeLeft",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Ring",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "RibbonLong",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "RibbonShort",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://117813673135704",
+				"MetalnessMapContent": "rbxassetid://136969170971048",
+				"RoughnessMapContent": "rbxassetid://89027626392074",
+				"NormalMapContent": "rbxassetid://124740232196986",
+				"EmissiveMaskContent": "rbxassetid://103216532589187",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		}
+	]
+}

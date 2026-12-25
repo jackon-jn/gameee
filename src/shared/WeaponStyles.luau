@@ -48,6 +48,16 @@ WeaponStyles.DATA = {
 		rgb(0.42, 0.95, 0.85),
 		rgb(0.03, 0.26, 0.36)
 	),
+	-- A gold sun split by an hourglass; the sand it counts is the desert's (docs/anims/sunspear.md)
+	SunSpear = row(
+		"Sun Spear",
+		"Staff",
+		"sweep back twirl thrust wheel slam",
+		4.9,
+		10,
+		rgb(1, 0.78, 0.32),
+		rgb(0.72, 0.36, 0.07)
+	),
 } :: { [string]: Style }
 
 -- Ids from the lowest tier up to the highest.
