@@ -1,0 +1,297 @@
+"""The bodies of Magma Heart's effects: stone flakes, rocks, basalt tiles and columns, cracks in the ground, thrown lava.
+No skins: the game gives them its own materials (glowing while hot, Basalt when cold).
+SHAPELY=<folder with shapely> Blender -b --factory-startup --python-exit-code 1 -P art/magmaheart/effects.py -- <out folder>
+Writes effects.glb, licks.glb (added later, uploaded on its own) and one picture of all of them."""
+import math
+import os
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector, noise
+from mathutils.geometry import delaunay_2d_cdt
+
+sys.path.insert(0, os.environ["SHAPELY"])
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
+
+OUT = sys.argv[sys.argv.index("--") + 1]
+os.makedirs(OUT, exist_ok=True)
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+rng = random.Random(7)
+
+
+def add(name, bm):
+    me = bpy.data.meshes.new(name)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.validate()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def apply(ob, *mods):
+    for kind, values in mods:
+        m = ob.modifiers.new(kind, kind)
+        for k, v in values.items():
+            setattr(m, k, v)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    ob.data = me
+    return ob
+
+
+def chip(name, size, points, power=1.0):
+    """A struck stone: the hull of random points, its edges chipped off."""
+    bm = bmesh.new()
+    for _ in range(points):
+        d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
+        d *= rng.uniform(0.78, 1)
+        d.z = math.copysign(abs(d.z) ** power, d.z)
+        bm.verts.new((d.x * size[0] / 2, d.y * size[1] / 2, d.z * size[2] / 2))
+    r = bmesh.ops.convex_hull(bm, input=bm.verts)
+    inside = [g for g in r["geom_interior"] + r["geom_unused"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.delete(bm, geom=list(set(inside)), context="VERTS")
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(14), verts=bm.verts, edges=bm.edges)
+    return apply(add(name, bm), ("BEVEL", {"width": min(size) * 0.07, "segments": 1, "limit_method": "ANGLE"}),
+                 ("TRIANGULATE", {}))
+
+
+def prism(bm, x, y, radius, low, high, twist, lean=0.0):
+    """One basalt column: six uneven sides, joints across it, a broken top."""
+    seed = Vector((x * 3.1, y * 2.7, 1))
+    rings = []
+    levels = [low] + sorted(rng.uniform(low + 0.2 * (high - low), high * 0.92) for _ in range(2)) + [high]
+    shape = [radius * rng.uniform(0.88, 1.1) for _ in range(6)]
+    for i, z in enumerate(levels):
+        for shift, inset in (((-0.02, 1), (0, 0.93), (0.02, 1)) if 0 < i < 3 else (((0, 1),) if i == 0 else ((-0.09, 1), (0, 0.84)))):
+            ring = []
+            for k in range(6):
+                a = twist + k * math.pi / 3
+                r = shape[k] * inset * (1 + 0.05 * noise.noise(seed + Vector((k, z, 0))))
+                top = rng.uniform(-0.1, 0.1) * radius if z == high else 0
+                ring.append(bm.verts.new((x + r * math.cos(a) + lean * z * x, y + r * math.sin(a) + lean * z * y,
+                                          z + shift * (high - low) ** 0.3 * 2 + top)))
+            rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for k in range(6):
+            bm.faces.new((a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k]))
+    bm.faces.new(rings[-1])
+    bm.faces.new(rings[0][::-1])
+
+
+def columns(name, spots, radius, lean):
+    bm = bmesh.new()
+    for x, y, h in spots:
+        prism(bm, x, y, radius * 0.97, -0.6, h, 0.0, lean)
+    return apply(add(name, bm), ("BEVEL", {"width": radius * 0.06, "segments": 1, "limit_method": "ANGLE"}), ("TRIANGULATE", {}))
+
+
+def crack(points, start, end=0.0):
+    """A jagged strip, wide at its root and running out to a point."""
+    n = len(points)
+    left, right = [], []
+    for i, p in enumerate(points):
+        d = (points[min(i + 1, n - 1)] - points[max(i - 1, 0)]).normalized()
+        side = Vector((-d.y, d.x))
+        w = (start * (1 - i / (n - 1)) ** 0.8 + end) / 2 * (1 if i in (0, n - 1) else rng.uniform(0.55, 1.35))
+        left.append(p + side * w)
+        right.append(p - side * w)
+    return Polygon([tuple(p) for p in left + right[::-1]]).buffer(0)
+
+
+def walk(at, angle, length, step, wild):
+    out = [at.copy()]
+    done = 0
+    a = angle
+    while done < length:
+        a = angle + rng.uniform(-wild, wild)
+        s = step * rng.uniform(0.6, 1.3)
+        out.append(out[-1] + Vector((math.cos(a), math.sin(a))) * s)
+        done += s
+    return out
+
+
+def cracks():
+    """A ground split from its middle: nine arms, each with branches. Two layers: the wide glow and the hot middle."""
+    lines = []
+    for k in range(9):
+        a = k * math.tau / 9 + rng.uniform(-0.17, 0.17)
+        main = walk(Vector((0, 0)), a, 10 if k % 2 == 0 else 7.4, 0.95, 0.62)
+        lines.append((main, 1.25))
+        for i in range(2, len(main) - 2):
+            if rng.random() < 0.62:
+                way = a + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0)
+                lines.append((walk(main[i], way, rng.uniform(1.4, 3.6) * (1 - i / len(main) * 0.4), 0.6, 0.5), 0.55))
+    for name, share, high in (("CrackWide", 1.0, 0.1), ("CrackHot", 0.42, 0.16)):
+        shape = unary_union([crack(p, w * share) for p, w in lines] + [Polygon([(math.cos(t * math.tau / 9) * 1.1 * share * rng.uniform(.7, 1.2), math.sin(t * math.tau / 9) * 1.1 * share * rng.uniform(.7, 1.2)) for t in range(9)])]).simplify(0.02)
+        parts = getattr(shape, "geoms", [shape])
+        bm = bmesh.new()
+        for g in parts:
+            if g.area < 0.02:
+                continue
+            pts, edges = [], []
+            for loop in [g.exterior, *g.interiors]:
+                c = list(loop.coords)[:-1]
+                s = len(pts)
+                pts += [Vector(p) for p in c]
+                edges += [(s + i, s + (i + 1) % len(c)) for i in range(len(c))]
+            v, _, f, *_ = delaunay_2d_cdt(pts, edges, [], 1, 1e-5)
+            vs = [bm.verts.new((p.x, p.y, high)) for p in v]
+            for tri in f:
+                a, b, c = (v[i] for i in tri)
+                m = (a + b + c) / 3
+                if g.contains(Point(m.x, m.y)):
+                    try:
+                        bm.faces.new([vs[i] for i in tri])
+                    except ValueError:
+                        pass
+        bmesh.ops.delete(bm, geom=[x for x in bm.verts if not x.link_faces], context="VERTS")
+        r = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
+        bmesh.ops.translate(bm, verts=[x for x in r["geom"] if isinstance(x, bmesh.types.BMVert)], vec=(0, 0, -high))
+        apply(add(name, bm), ("TRIANGULATE", {}))
+
+
+def lava(name, count, wide, high, core, faces, voxel, seed):
+    """Lava thrown up out of a hole: many torn tongues of uneven height that part from one stem and end in points,
+    with drops that have already let go. Melted into one body, wide at its foot."""
+    r = random.Random(seed)
+    bm = bmesh.new()
+
+    def ball(p, size, long=1.0, way=Vector((0, 0, 1))):
+        m = Matrix.Translation(p) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, long, 1))
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size, matrix=m)
+
+    for k in range(count):
+        a = k * 2.399963 + r.uniform(-0.3, 0.3)  # golden angle: no two tongues line up
+        lean = math.sqrt((k + 0.5) / count)  # the inner ones stand, the outer ones fall outward
+        top = high * (1.05 - 0.62 * lean ** 1.6) * r.uniform(0.82, 1.12)
+        reach = wide * lean ** 1.3 * r.uniform(0.75, 1.15)
+        thick = core * (0.46 - 0.16 * lean) * r.uniform(0.8, 1.25)
+        twist = r.uniform(0.2, 0.7)
+
+        def at(t):
+            out = core * 0.55 * lean + reach * t ** 1.7
+            z = top * (t * (1 + 0.55 * lean) - 0.55 * lean * t * t)
+            wave = 0.14 * core * noise.noise(Vector((t * 3.2, k * 1.7, seed)))
+            return Vector((math.cos(a + twist * t) * out + wave, math.sin(a + twist * t) * out - wave, z))
+
+        n = 60
+        for i in range(n):
+            t = i / n * 0.86
+            wob = 1 + 0.3 * noise.noise(Vector((t * 6, k * 3.3, seed + 5)))
+            ball(at(t), max(thick * (1 - t / 0.86) ** 0.75 * wob, voxel * 0.75))
+        for t in (r.uniform(0.9, 0.95), r.uniform(1.0, 1.06)):
+            if r.random() < 0.75:
+                way = (at(t + 0.02) - at(t)).normalized()
+                ball(at(t), thick * r.uniform(0.25, 0.42), r.uniform(1.6, 2.6), way)
+    for i in range(12):  # the foot, spreading over the ground
+        t = i / 11
+        ball(Vector((0, 0, core * 0.9 * t)), core * (0.75 + 0.75 * (1 - t) ** 3), 0.4 + 0.5 * t)
+    ob = apply(add(name, bm), ("REMESH", {"mode": "VOXEL", "voxel_size": voxel}),
+               ("SMOOTH", {"iterations": 4, "factor": 0.5}))
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
+    bm.to_mesh(ob.data)
+    bm.free()
+    count = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    return apply(ob, ("DECIMATE", {"ratio": min(1, faces / count)}), ("TRIANGULATE", {}))
+
+
+def lick(name, seed, faces):
+    """Lava thrown off the edge of the swinging axe. The blade travels along +Y and X points away from the fighter: the
+    body lies along the cut, and torn tongues fly outward and lag behind."""
+    r = random.Random(seed)
+    bm = bmesh.new()
+
+    def ball(p, size, flat=0.6):
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size,
+                                   matrix=Matrix.Translation(p) @ Matrix.Diagonal((1, 1, flat, 1)))
+
+    for i in range(50):  # the body: a point in front and one behind
+        t = i / 49
+        size = 0.34 * math.sin(math.pi * t ** 0.8) ** 0.8 * (1 + 0.35 * noise.noise(Vector((t * 5, seed, 0))))
+        ball(Vector((0.3 * math.sin(math.pi * t), -1.5 + 3 * t, 0.1 * noise.noise(Vector((t * 3, 0, seed))))), max(size, 0.05))
+    for k in range(6):
+        foot = -1.0 + 0.36 * k + r.uniform(-0.12, 0.12)
+        long = r.uniform(0.7, 1.7) * (1 - 0.1 * abs(k - 2.5))
+        lag = r.uniform(0.5, 1.1)
+        up = r.uniform(-0.35, 0.35)
+        thick = r.uniform(0.13, 0.22)
+        for i in range(36):
+            t = i / 35
+            ball(Vector((0.3 + long * t, foot - lag * long * t ** 1.6, up * t * t + 0.05 * math.sin(6 * t + k))),
+                 max(thick * (1 - t) ** 0.7, 0.045))
+        if r.random() < 0.8:
+            ball(Vector((0.3 + long * 1.18, foot - lag * long * 1.3, up * 1.3)), thick * 0.5, 1)
+    ob = apply(add(name, bm), ("REMESH", {"mode": "VOXEL", "voxel_size": 0.05}),
+               ("SMOOTH", {"iterations": 4, "factor": 0.5}))
+    count = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    return apply(ob, ("DECIMATE", {"ratio": min(1, faces / count)}), ("TRIANGULATE", {}))
+
+
+# flakes the swing leaves in the air: long along Y (the way of the blade), thin
+for i in range(3):
+    chip(f"Flake{i + 1}", (0.55, 1.5, 0.22), 26, 0.8)
+chip("RockA", (1.0, 1.1, 0.9), 30)
+chip("RockB", (1.3, 0.9, 0.75), 26)
+bm = bmesh.new()
+prism(bm, 0, 0, 0.5, -0.22, 0.22, 0.0)
+apply(add("Tile", bm), ("BEVEL", {"width": 0.035, "segments": 1, "limit_method": "ANGLE"}), ("TRIANGULATE", {}))
+S = 1.02
+honey = [(0, 0), (1.5, .866), (1.5, -.866), (0, 1.732), (0, -1.732), (-1.5, .866), (-1.5, -.866)]
+columns("ColumnsA", [(x * .52, y * .52, h) for (x, y), h in zip(honey, (4.6, 3.6, 2.7, 3.1, 2.0, 1.5, 2.4))], 0.52, 0.03)
+columns("ColumnsB", [(x * .52, y * .52, h) for (x, y), h in zip(honey[:5], (3.2, 4.1, 1.7, 2.5, 1.2))], 0.52, 0.05)
+cracks()
+lava("GushDeep", 17, 3.6, 10.5, 1.7, 6500, 0.12, 3)
+lava("GushHot", 9, 1.7, 9.6, 1.15, 3600, 0.1, 8)
+lava("SplashDeep", 13, 2.6, 2.4, 0.72, 3000, 0.065, 5)
+lava("SplashHot", 8, 1.5, 1.9, 0.5, 1700, 0.055, 11)
+for i in range(3):
+    lick(f"Lick{i + 1}", 21 + i, 1300)
+
+for o in bpy.data.objects:
+    assert len(o.data.polygons) < 10000
+    print("PIECE", o.name, len(o.data.polygons), [round(v, 2) for v in o.dimensions])
+    o.data.materials.clear()
+for file, licks in (("effects", False), ("licks", True)):
+    for o in bpy.data.objects:
+        o.select_set(o.name.startswith("Lick") == licks)
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{file}.glb", export_format="GLB", use_selection=True, export_yup=True,
+                              export_materials="NONE")
+
+# one picture, all in a row
+x = 0
+hot = {"Crack", "Gush", "Splash", "Lick"}
+for o in sorted(bpy.data.objects, key=lambda o: o.name):
+    m = bpy.data.materials.new(o.name)
+    warm = any(o.name.startswith(h) for h in hot)
+    m.diffuse_color = ((1, .55, .1, 1) if "Hot" in o.name else (.9, .16, .02, 1)) if warm else (.16, .13, .16, 1)
+    o.data.materials.append(m)
+    w = max(o.dimensions.x, 1)
+    o.location = (x + w / 2, 0, 0)
+    x += w + 0.6
+    if o.name.startswith(("Crack", "Lick")):
+        o.rotation_euler = Euler((math.radians(60), 0, 0))
+        o.location.z = 5
+sc = bpy.context.scene
+sc.render.engine = "BLENDER_WORKBENCH"
+sc.display.shading.color_type = "MATERIAL"
+sc.display.shading.show_cavity = True
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+sc.collection.objects.link(cam)
+sc.camera = cam
+cam.data.type = "ORTHO"
+cam.data.ortho_scale = x + 1
+cam.location = (x / 2, -60, 14)
+cam.rotation_euler = (math.radians(80), 0, 0)
+cam.data.clip_end = 500
+sc.render.resolution_x, sc.render.resolution_y = 1900, 460
+sc.render.filepath = f"{OUT}/effects.png"
+bpy.ops.render.render(write_still=True)
