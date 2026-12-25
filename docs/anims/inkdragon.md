@@ -30,14 +30,16 @@ All CC0. None of these is used by the Soul Sword.
 ## The stroke
 Hard shape first: black, dry-brush streaks, pointed at both ends, a thin jade edge on the inside. It follows the true path of the blade. It is drawn with the cut (0.1 s), stays wet for about 0.35 s, dries into streaks, and falls as drops. Drops leave blots on the floor for about 2 seconds.
 
+A rim of teal light behind the black keeps the outline readable at night. Where a blow lands there is a four-pointed star for 0.2 s, and the struck body lights up for an instant. In first person strokes are a third as wide and dry twice as fast.
+
 ## The summon (sixth cut, after a full weapon)
 | Second | What happens |
 |---|---|
 | 0.00 | the sweep hits; the enemy is held where it stands; a ring of blots spreads on the floor |
 | 0.00 to 0.30 | six strokes, the shapes of the last cuts, lift off the floor round the fighter and run together behind the shoulder |
 | 0.30 | the head of the dragon opens its mouth out of the ink, twice as tall as the fighter |
-| 0.30 to 1.10 | it rushes forward in one long wave, body after it, through the enemy, closes round it and turns up |
-| 1.10 | the blow: the dragon breaks into a tall splash of strokes and drops |
+| 0.30 to 1.25 | it rushes forward in one long wave, body after it, through the enemy, closes round it and turns up |
+| 1.25 | the blow: one star of light, all old strokes dry at once, a few thin strokes curl away, and the dragon runs apart into falling ink over 0.45 s |
 | to 2.4 | drops fall, blots dry, a little jade light goes out |
 
 ## Draw and put away
@@ -52,7 +54,7 @@ Thin ink runs along the blade from the guard to the points and drips from the ti
 ## Block
 Motion: the raised part of `ual2` Sword_Regular_A, held, then `ual1` Sword_Idle.
 
-One stroke is drawn in front of the body, from one hip up across to the other shoulder, and stays wet while the button is down. A hit makes it splash; a perfect block closes it to a circle.
+Two strokes wind about each other across the chest and keep flowing, like running water, while the button is down. A hit makes them splash and leaves a star of light; a perfect block leaves a bigger star.
 
 ## Sound
 Wet brush, heavy cloth and dark air, no steel. The dragon is a low breath and a wave.
