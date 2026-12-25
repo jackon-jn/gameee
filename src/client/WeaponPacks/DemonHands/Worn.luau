@@ -56,7 +56,7 @@ export type Rig = {
 	pushed: number, -- a hit on the gate
 	struck: number, -- the hand that caught it: 1 right, -1 left
 	broken: number, -- the clock until which there is no gate
-	kept: number, -- the clock until which the first draw keeps them out
+	kept: number, -- the clock until which the first draw or a struck gate keeps them out
 	lights: { PointLight },
 	lag: Vector3, -- how far they trail behind the body
 	last: Vector3,
@@ -949,6 +949,10 @@ function Worn.struck(char: Model, kind: string)
 	if not rig then
 		return
 	end
+	if rig.shown < 0.5 then -- struck while the weapon is still on the back: the arms are there at once
+		rig.quick, rig.shown = 0.05, 0.5
+	end
+	rig.goal, rig.kept = 1, math.max(rig.kept, os.clock() + 0.6)
 	local body = bodyFrame(rig)
 	local at, ahead = body * v(0, 0.9, -3), body.LookVector
 	local first = own(rig) and ViewAngle.first()
