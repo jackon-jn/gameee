@@ -1,7 +1,9 @@
 --!strict
 -- The sounds of Zero Second: a short dry cut, a second small one when the cut lands, and a summon that goes quiet
 -- before its ten cuts land. All from Roblox's public library (docs/CREDITS.md).
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
@@ -36,6 +38,23 @@ Kit.SOUNDS.zerosecond_draw = { { 96135627921199, 0.26, 0.98, 1.03, 0.8, 0.02 } }
 Kit.SOUNDS.zerosecond_vanish = { { 86477582722910, 0.36, 1, 1.03, 0.9, 0 } }
 
 local Voice = {}
+
+-- Loads every sound and keeps one of each: a sound that still has to load is heard long after its blow.
+function Voice.warm()
+	local kept = {}
+	for role, variants in Kit.SOUNDS do
+		if role:match("^zerosecond_") then
+			for _, variant in variants do
+				local sound = Instance.new("Sound")
+				sound.Name = "ZeroSecondKept"
+				sound.SoundId = `rbxassetid://{variant[1]}`
+				sound.Parent = SoundService
+				table.insert(kept, sound)
+			end
+		end
+	end
+	ContentProvider:PreloadAsync(kept)
+end
 
 -- `sound` after `wait` seconds, faded out by second `stop` (both counted from now)
 local function after(

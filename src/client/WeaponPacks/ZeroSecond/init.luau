@@ -194,5 +194,6 @@ end
 pack.voice = Voice
 
 task.delay(1, Stage.warm)
+task.spawn(Voice.warm)
 
 return pack

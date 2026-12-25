@@ -261,8 +261,13 @@ function Cut.moments(handle: BasePart, seconds: number, every: number, linger: n
 		for i = 1, steps do
 			if count < most then
 				count += 1
-				-- the first ones let go first, so the fan closes after the blade
-				Cut.ghost(last:Lerp(now, i / steps), 0.96, 0.34, linger + 0.02 * count - (seconds - t) * 0.2)
+				local there = last:Lerp(now, i / steps)
+				local eye = workspace.CurrentCamera.CFrame.Position
+				-- right before the eye it would be a white bar across the view
+				if (there * Vector3.new(0, 3, 0) - eye).Magnitude > 5 then
+					-- the first ones let go first, so the fan closes after the blade
+					Cut.ghost(there, 0.96, 0.34, linger + 0.02 * count - (seconds - t) * 0.2)
+				end
 			end
 		end
 		last = now
@@ -275,7 +280,7 @@ end
 local function away(at: Vector3, way: Vector3, half: number): number
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local nearest = at + way * math.clamp((eye - at):Dot(way), -half, half)
-	return math.clamp(((nearest - eye).Magnitude - 0.8) / 7, 0.12, 1)
+	return math.clamp(((nearest - eye).Magnitude - 0.8) / 10, 0.1, 1)
 end
 
 -- A cut that waits and lands: `length` studs along `way` (a unit vector), its middle at `middle()`. It shoots out, hangs
