@@ -71,8 +71,11 @@ local function noteFish(player: Player, entryId: string)
 	local fish = FishData.BY_ID[string.match(entryId, "^fish:(.+)$") or ""]
 	if fish then
 		local zone = player:GetAttribute("Zone")
-		local place = if type(zone) == "string" and zone ~= "" then zone else nil
-		Chronicle.note("rareFish", { who = player.UserId, fish = fish.name, place = place } :: Chronicle.Data)
+		local note: Chronicle.Data = { who = player.UserId, fish = fish.name }
+		if type(zone) == "string" and zone ~= "" then
+			note.place = zone
+		end
+		Chronicle.note("rareFish", note)
 	end
 end
 
