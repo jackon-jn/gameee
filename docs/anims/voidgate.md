@@ -41,12 +41,12 @@ A line, 0.06 s. It opens to an eye, 0.08 s, a little too wide, then settles. Ins
 | Second | What happens |
 |---|---|
 | 0.00 | The scythe spins over the head and opens the first door: flat under the enemy, it holds them in place |
-| 0.05 to 0.35 | Seven doors open round the enemy one after the other, all looking inward, at different heights and tilts |
-| 0.36, 0.54, 0.72 | The blade comes out of two or three of them at a time and crosses through the middle. Each cut stays open as a seam of stars |
-| 0.95 | The great cut: the wielder swings, the blade comes out of every door at once |
-| 1.10 | All seams close at once and that is the last blow. The doors shut, star points and rim splinters fly out and fall back in |
+| 0.05 to 0.35 | Seven doors open in an arch over and behind the enemy, all looking at the middle. The enemy stays free to see |
+| 0.36, 0.54, 0.72 | The blade comes out of the two lowest doors, then the next two, then the top three: the strikes climb. The blades stay in |
+| 0.95 | All seven blades drive deeper at once |
+| 1.10 | The doors shut and the great cut stands alone in the air: one wide diagonal through the enemy, on the side the watcher sees. That is the last blow. Star points and rim splinters fly out, and what is left goes down into the floor door, which snaps shut |
 
-Everyone else who is caught gets one door at the back and one blade out of it at 0.95. At a giant the doors grow only to 1.7 times and the ring stays at the height the wielder sees.
+Everyone else who is caught gets one door at the back and one blade out of it at 0.95. At a giant the arch grows with its height and width, at most to 2.2 times. In first person the doors and cuts are smaller, so that they never cover the enemy.
 
 ## Opening
 First time, 1.5 s: a seam opens beside the wielder. The scythe shoots out of it turning, dives into a second door in front, comes out of a third above, round the wielder in one flat turn, and drops into the lifted hand, where the orb lights and the eye opens. A last door opens flat under the feet as the butt strikes the ground. All doors shut. Later times, 0.4 s: one door at the shoulder, the hand pulls the haft out of it.
