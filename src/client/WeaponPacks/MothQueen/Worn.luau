@@ -144,9 +144,10 @@ local function step(rig: Rig, dt: number)
 	local droop = (52 - 22 * lift) * (1 - o) + (-4 + 14 * beat) * o
 	local spread = -12 * (1 - o) + 6 * o
 	-- in front: hung from the shoulders and closed like the wings of a resting moth, the eyes of the wings side by side
-	fold += (-18 + 26 * rig.bend - fold) * c
-	droop += (104 - 14 * rig.bend - droop) * c
-	spread += (20 - spread) * c
+	-- in first person: opened low before the eyes like a shield, so that the enemy stays in view above them
+	fold += ((if first then -20 else -18) + 26 * rig.bend - fold) * c
+	droop += ((if first then 10 else 104) - 14 * rig.bend - droop) * c
+	spread += ((if first then 0 else 20) - spread) * c
 	-- a lunge bends the chest forward: the open wings stay upright, so that they are seen from behind
 	local root = rig.char.PrimaryPart
 	local turned = if root then torso.CFrame.Rotation:Lerp(root.CFrame.Rotation, o) else torso.CFrame.Rotation
@@ -154,11 +155,12 @@ local function step(rig: Rig, dt: number)
 		* turned
 		* CFrame.new(0, 0.35 + 0.35 * o, 0.56 + 0.2 * o)
 		* CFrame.Angles(0, math.pi, 0)
-	local front = torso.CFrame * CFrame.new(0, 1.65, -1.55 + 0.5 * rig.bend)
+	local front = torso.CFrame
+		* (if first then CFrame.new(0, -0.9, -3.6 + 0.5 * rig.bend) else CFrame.new(0, 1.65, -1.55 + 0.5 * rig.bend))
 	local at = if c < 0.02 then back elseif c > 0.98 then front else back:Lerp(front, c)
 	local veil = 1 - rig.shown
 	if c > 0.05 and own(rig) then -- the wielder has to see who strikes
-		veil = math.max(veil, (if first then 0.6 else 0.3) * c)
+		veil = math.max(veil, 0.3 * c)
 	end
 	Wings.pose(set, at, {
 		size = size,
