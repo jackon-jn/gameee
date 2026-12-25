@@ -34,7 +34,7 @@ return {
 - Limits are checked by the specs (`WeaponPowers`, `StyleMoves`, `WeaponBlocks`, `WeaponGuard`, `WeaponPacks`). Read those before choosing numbers.
 - Tier 9 and higher: exactly three passives of three kinds. Kinds a pack may use: `WeaponPowers.MAKE` (`dot`, `leech`, `execute`, `splash`, `ramp`, `haste`).
 - `burst.every` is the number of moves: the last blow of a full weapon is the summon.
-- `burst.storm = { radius, delay, blast, held?, beats? }`: who is near is caught until the blow falls at `delay`. `held` nil throws them up, `"middle"` drags them together, `"still"` roots them where they stand. `beats` are earlier small hits.
+- `burst.storm = { radius, delay, blast, held?, beats? }`: who is near is caught until the blow falls at `delay`. `held` nil throws them up, `"middle"` drags them together, `"still"` roots them where they stand. `beats` are earlier small hits. The blow that raises it always plays at normal speed, whatever the attack speed, so set `delay` by its clip.
 - A ranged weapon gives its moves `shot` and its style `ranged = true`.
 - Style `pull = 30` (studs/s, at most 60): each blow before the last drags what it hits toward the wielder for 0.2 s, never closer than 4 studs.
 
