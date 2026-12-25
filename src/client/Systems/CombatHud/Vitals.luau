@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Mana = require(ReplicatedStorage.Shared.Mana)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
@@ -34,9 +35,10 @@ local drainTicket = 0
 local rankText: TextLabel
 local staminaFill: Frame
 local manaFill: Frame
+local chips: Frame
 local humanoidLinks: { RBXScriptConnection } = {}
 
--- A thin line with a diamond on each end: its fill and its frame.
+-- A thin line: its fill and its frame.
 local function line(name: string, height: number, color: Color3, order: number): (Frame, Frame)
 	local back = Instance.new("Frame")
 	back.Name = name
@@ -54,8 +56,6 @@ local function line(name: string, height: number, color: Color3, order: number):
 	fill.ZIndex = 2
 	Theme.corner(fill, 2)
 	fill.Parent = back
-	Theme.gem(back, 0, 0.5, height)
-	Theme.gem(back, 1, 0.5, height)
 	return fill, back
 end
 
@@ -103,6 +103,43 @@ local function showHealth(humanoid: Humanoid, instant: boolean?)
 	end)
 end
 
+-- One word of the status row, made on first use; nil hides it.
+local function chip(name: string, text: string?, color: Color3, order: number)
+	local label = chips:FindFirstChild(name) :: TextLabel?
+	if not label then
+		local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
+		made.Name = name
+		made.AutomaticSize = Enum.AutomaticSize.X
+		made.Size = UDim2.fromScale(0, 1)
+		made.TextWrapped = false
+		made.LayoutOrder = order
+		made.BackgroundColor3 = Theme.INK
+		made.BackgroundTransparency = Theme.INK_ALPHA
+		Theme.corner(made, 4)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+		pad.Parent = made
+		label = made
+	end
+	local found = label :: TextLabel
+	found.Text = text or ""
+	found.TextColor3 = color
+	found.Visible = text ~= nil
+end
+
+-- The countdowns, from the player's end times (server time).
+local function showTimed()
+	local now = workspace:GetServerTimeNow()
+	local function timed(name: string, attribute: string, color: Color3, order: number)
+		local untilAt = player:GetAttribute(attribute)
+		local on = type(untilAt) == "number" and untilAt > now
+		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
+	end
+	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 2)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 3)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 4)
+end
+
 local function bindCharacter(character: Model)
 	for _, link in humanoidLinks do
 		link:Disconnect()
@@ -113,6 +150,23 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
+	-- what is on you now, from the attributes Status and Limbs publish
+	local function showStatus()
+		local stunned = character:GetAttribute("Stunned") ~= nil
+		chip("Stunned", if stunned then "Stunned" else nil, Theme.HEALTH, 1)
+		for i, limb: Limbs.Limb in Limbs.ORDER do
+			local state: Limbs.Status = Limbs.read(character, limb)
+			local part = string.match(limb, "Arm$") or "Leg"
+			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 4 + i)
+		end
+	end
+	showStatus()
+	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
+	for _, limb: Limbs.Limb in Limbs.ORDER do
+		local changed = character:GetAttributeChangedSignal(Limbs.attribute(limb :: any))
+		table.insert(humanoidLinks, changed:Connect(showStatus))
+	end
 	table.insert(
 		humanoidLinks,
 		humanoid.HealthChanged:Connect(function()
@@ -191,6 +245,19 @@ function Vitals.build(screen: ScreenGui)
 	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
 	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
 
+	chips = Instance.new("Frame")
+	chips.Name = "Status"
+	chips.BackgroundTransparency = 1
+	chips.Size = UDim2.new(1, 0, 0, SIZE.chips)
+	chips.LayoutOrder = 5
+	chips.Parent = root
+	local across = Instance.new("UIListLayout")
+	across.FillDirection = Enum.FillDirection.Horizontal
+	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	across.SortOrder = Enum.SortOrder.LayoutOrder
+	across.Padding = UDim.new(0, SIZE.gap)
+	across.Parent = chips
+
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)
 	showStamina()
@@ -203,12 +270,24 @@ function Vitals.build(screen: ScreenGui)
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
+	task.spawn(function()
+		while true do
+			showTimed()
+			task.wait(0.25)
+		end
+	end)
 end
 
 -- Bottom-centre, on top of the hotbar.
 function Vitals.layout(touch: boolean)
 	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
-	root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(touch))
+	if touch then
+		local size = (root.Parent :: ScreenGui).AbsoluteSize
+		local x = CombatUIConfig.vitalsCentre(size.X, math.min(size.X, size.Y) > 500)
+		root.Position = UDim2.new(0, x, 1, -SIZE.touchBottom)
+	else
+		root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(false))
+	end
 end
 
 return Vitals

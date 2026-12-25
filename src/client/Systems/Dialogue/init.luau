@@ -77,6 +77,7 @@ local function setStackHidden(hidden: boolean)
 	if vitals and vitals:IsA("GuiObject") then
 		vitals.Visible = not hidden
 	end
+	player:SetAttribute("SkillsAside", hidden) -- CombatHud hides the arc (it requires Bag, which requires this)
 end
 
 function Dialogue.close()
@@ -90,6 +91,8 @@ function Dialogue.close()
 		watching:Disconnect()
 		watching = nil
 	end
+	screen:SetAttribute("Shut", true) -- HudFade must not bring a closed box back
+	player:SetAttribute("DialogueUp", nil)
 	keys.Enabled = false
 	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
@@ -118,7 +121,7 @@ end
 
 local function layout()
 	local touch = touching()
-	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.stackTop(false)
+	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.lineTop(false)
 	local wide = screen.AbsoluteSize.X
 	-- The canvas is shorter than the screen by the top bar: ask the camera for the screen's height.
 	local camera = workspace.CurrentCamera
@@ -219,7 +222,9 @@ function Dialogue.show(spec: Spec)
 		leaving = nil
 	end
 	layout()
+	screen:SetAttribute("Shut", nil)
 	screen.Enabled = true
+	player:SetAttribute("DialogueUp", true) -- the first-forge hint (Intro) steps aside
 	keys.Enabled = true
 	if appearing and not GuiService.ReducedMotionEnabled then
 		Feel.zoomKick(3, 0.4) -- the small camera push as someone speaks

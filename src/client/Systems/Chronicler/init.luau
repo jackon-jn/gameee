@@ -12,6 +12,7 @@ local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Minimap = require(script.Parent.Minimap)
 local CombatHud = require(script.Parent.CombatHud)
 local Dialogue = require(script.Parent.Dialogue)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -133,16 +134,6 @@ local function build()
 	strip, stripLabel = group, text
 end
 
--- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
-local function setHintHidden(hidden: boolean)
-	local gui = player:FindFirstChildOfClass("PlayerGui")
-	local hint = gui and gui:FindFirstChild("ForgeHint")
-	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
-	if panel then
-		panel.Visible = not hidden
-	end
-end
-
 local function clearCards(top: number)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
@@ -150,7 +141,7 @@ end
 
 -- Pixels the prose keeps free at the bottom: a rider's key bar (Mount) stands above the vitals too, so it goes over that.
 local function footOf(screen: ScreenGui, touch: boolean): number
-	local free = CombatUIConfig.stackTop(touch)
+	local free = CombatUIConfig.lineTop(touch)
 	local keys = (screen.Parent :: Instance):FindFirstChild("MountKeys")
 	local bar = keys and keys:FindFirstChild("Keys", true)
 	if bar and bar:IsA("GuiObject") then
@@ -173,7 +164,12 @@ local function showProse(text: string, urgent: boolean)
 	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
 		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
-	setHintHidden(true)
+	local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+	if touch and centre then
+		page.Position = UDim2.new(0, centre, 1, -free)
+		page.Size = UDim2.new(0, width, PROSE_HEIGHT, 0)
+	end
+	player:SetAttribute("ProseUp", true) -- the first-forge hint (Intro) steps aside
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
@@ -203,7 +199,7 @@ local function showProse(text: string, urgent: boolean)
 	fade:Play()
 	fade.Completed:Wait()
 	page.Visible = false
-	setHintHidden(false)
+	player:SetAttribute("ProseUp", nil)
 	player:SetAttribute("CardsAside", nil)
 end
 
