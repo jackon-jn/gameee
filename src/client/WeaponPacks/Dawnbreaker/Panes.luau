@@ -203,6 +203,25 @@ task.spawn(function()
 	end
 	ready = true
 	ContentProvider:PreloadAsync(all)
+	-- a skin is white until it has been drawn once, preloaded or not: draw one pane of each before the eye, as good as invisible
+	local warm: { MeshPart } = {}
+	for _, skin in { "Slash", "Dawn" } do
+		local pane = Panes.one(5, skin :: Skin)
+		if pane then
+			pane.Transparency = 0.98
+			table.insert(warm, pane)
+		end
+	end
+	local drawing = RunService.PreRender:Connect(function()
+		for _, pane in warm do
+			pane.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
+		end
+	end)
+	task.wait(10)
+	drawing:Disconnect()
+	for _, pane in warm do
+		pane:Destroy()
+	end
 end)
 
 return Panes

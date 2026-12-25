@@ -314,13 +314,16 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 		local middle = Panes.middle(i, rim)
 		local out = middle.Unit
 		local drift = out * k * (2 - k) * size * 0.8
-		local fall = Vector3.new(0, -k * k * size * 0.35, 0)
+		-- its long feet stay upright and rise, or they would end up lying on the grass like poles
+		local foot = math.clamp(1.6 - 2.7 * middle.Y / size, 0, 1)
+		local fall = Vector3.new(0, k * k * size * (foot * 0.85 - 0.35), 0)
+		local tumble = k * (1 - foot)
 		-- its ends bend toward the viewer, round whoever stands in it
 		local bend = Vector3.new(0, 0, math.abs(middle.X) * 0.55)
 		return ground * CFrame.new((middle + bend) * (0.35 + 0.65 * up) + drift + fall) * CFrame.Angles(
-			k * (i % 3 - 1) * 2.4,
-			k * (i % 2 - 0.5) * 3 - middle.X / size * 0.6,
-			k * (5 - i) * 0.3
+			tumble * (i % 3 - 1) * 2.4,
+			tumble * (i % 2 - 0.5) * 3 - middle.X / size * 0.6,
+			tumble * (5 - i) * 0.3
 		),
 			rim * (0.4 + 0.6 * up) * (1 - k) ^ 0.8
 	end)
