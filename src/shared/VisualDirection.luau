@@ -7,6 +7,7 @@ VisualDirection.ENV_DIFFUSE = 1 -- Lighting.EnvironmentDiffuseScale: shade picks
 VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone, metal and leaves catch the sky
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.4 -- Lighting.ShadowSoftness: soft low-sun shadows on the meadow
+VisualDirection.GRASS = Color3.fromRGB(128, 158, 70) -- terrain grass; the place's own paint glows neon
 VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
