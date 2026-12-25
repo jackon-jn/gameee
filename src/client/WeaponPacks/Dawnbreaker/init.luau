@@ -152,7 +152,9 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 	local away = (at - root.Position) * Vector3.new(1, 0, 1)
 	away = if away.Magnitude > 0.1 then away.Unit else root.CFrame.LookVector
 	local front = at - away * size
-	star(front + Vector3.new(0, 0.9 * size, 0), color, (if heavy then 1.6 else 1.15) * size)
+	-- through the eyes a full star would cover the head of whoever is hit
+	local eyes = if ViewAngle.first() then 0.55 else 1
+	star(front + Vector3.new(0, 0.9 * size, 0), color, (if heavy then 1.6 else 1.15) * size * eyes)
 	local throw = Kit.facing(front, (away + Vector3.new(0, 0.55, 0)).Unit)
 	Kit.shoot(SoulKit.LINES, throw, color, math.ceil((if heavy then 16 else 9) * held.scale), 24, 50)
 	Panes.splinters(
