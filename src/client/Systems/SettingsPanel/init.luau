@@ -23,6 +23,7 @@ local STATS_TICK = 0.5
 local TABS = { "Audio", "Graphics", "Controls", "Players" }
 local VOLUMES: { { key: string, title: string, buses: { string }, sample: string? } } = {
 	{ key = "MasterVolume", title = "Master", buses = { "Master" }, sample = "UiClick" },
+	{ key = "MusicVolume", title = "Music", buses = { "Music" } },
 	{ key = "SfxVolume", title = "Effects", buses = { "Sfx" }, sample = "Hit" },
 	{ key = "UiVolume", title = "Interface", buses = { "Ui" }, sample = "UiClick" },
 	{ key = "AmbienceVolume", title = "Ambience", buses = { "Ambience", "Beds" } },
