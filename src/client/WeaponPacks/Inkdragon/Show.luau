@@ -123,12 +123,11 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		for _, target in caught do
 			Ink.struck(Show.body(target), 0.85, Show.size(target))
 		end
-		-- thin strokes curl away from it, like a brush shaken out; in first person only to the sides
-		local turn = math.random() * math.pi
-		for i = 1, if first then 3 else 6 do
-			local a = if first then math.atan2(-way.Z, -way.X) + rad(i * 90 - 180) else turn + rad(i * 60)
+		-- in first person thin strokes curl away from it to the sides; from outside they would lie over the fighter
+		for i = 1, if first then 3 else 0 do
+			local a = math.atan2(-way.Z, -way.X) + rad(i * 90 - 180)
 			local high = (0.8 + i % 3 * 2.2) * big
-			local far0, far1 = (if first then 4 else 1.6) * big, (8 + i % 2 * 2.5) * big
+			local far0, far1 = 4 * big, (8 + i % 2 * 2.5) * big
 			Ink.stroke({
 				path = function(s)
 					local b = a + s * rad(95)

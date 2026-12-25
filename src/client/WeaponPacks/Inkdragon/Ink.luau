@@ -143,8 +143,8 @@ local WIDEST = 1.8 -- studs, whatever it is drawn on
 -- How wide a brush line through `spots` is at each of them, at most `full`, as `eye` sees it: widest at three fifths of the
 -- way, as where a brush is pressed down, and out to a point at both ends. A ribbon wider than its own bend folds over into a
 -- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend. And it never takes more than a set
--- share of the picture: near a camera, or on a giant, a broad one is a black slab.
-function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number, share: number): { number }
+-- share of the picture, and less still when nearer than `near`: beside a camera a broad one is a black slab.
+function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number, share: number, near: number): { number }
 	local count = #spots
 	full = math.min(full, WIDEST)
 	local seen, most, flat = { 0 }, table.create(count, math.huge), Vector3.zero
@@ -166,7 +166,8 @@ function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number, share: number
 		most[i] = math.min(most[i], most[i + 1] + 0.45 * seen[i + 1])
 	end
 	for i, spot in spots do
-		most[i] = math.min(most[i], (eye - spot).Magnitude * share)
+		local away = (eye - spot).Magnitude
+		most[i] = math.min(most[i], away * share * math.min(away / near, 1))
 	end
 	local gone, wide = 0, {}
 	for i = 1, count do
@@ -217,7 +218,8 @@ function Ink.ribbon(
 	local look = (eye - half).Unit
 	local seen = (half - start):Cross(look).Magnitude + (last - half):Cross(look).Magnitude
 	local full = math.min(width * math.min(span * 2, 1), seen * 0.2)
-	local thick = Ink.brush(spots, eye, full, if ViewAngle.first() then 0.28 else 0.11)
+	local first = ViewAngle.first()
+	local thick = Ink.brush(spots, eye, full, if first then 0.28 else 0.11, if first then 1 else 14)
 	local side = Vector3.yAxis
 	for i = 0, count do
 		local s = tail + span * i / count
