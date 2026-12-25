@@ -125,7 +125,7 @@ local function pose(welds: { [string]: { weld: Weld, home: CFrame } }, open: num
 				* row.home
 		end
 	end
-	for name, axle in { Gear = AXLE, Pinion = PINION } do
+	for name, axle in { Gear = AXLE, Pinion = PINION } :: { [string]: Vector3 } do
 		local row = welds[name]
 		if row then
 			local angle = if name == "Gear" then turn else -turn * RATIO
@@ -194,7 +194,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local state = stateOf(char)
 	local welds, joints = weldsOf(model), jointsOf(char)
 	local jet: Machine.Jet? = nil
-	local gauge, needle: MeshPart?, MeshPart? = nil, nil
+	local gauge: MeshPart?, needle: MeshPart? = nil, nil
 	local gears: { MeshPart } = {}
 	local level, turn, open, burn, guard, mesh, dial = 0, 0, 0, 0, 0, 0, 0
 	local worn = {}
@@ -244,10 +244,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		if not jet then
 			jet = Machine.jet(0.95)
 		end
-		(jet :: Machine.Jet).set(
-			steel * CFrame.new(-0.3 * open, 0, 0) * Worn.NOZZLE,
-			burn * (if eyes then 0.7 else 1)
-		)
+		(jet :: Machine.Jet).set(steel * CFrame.new(-0.3 * open, 0, 0) * Worn.NOZZLE, burn * (if eyes then 0.7 else 1))
 
 		-- the gauge floats at the free shoulder; its needle shows the charge
 		local joint = joints.RootJoint
@@ -289,7 +286,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 			local camera = workspace.CurrentCamera
 			local place = if eyes and camera
 				then camera.CFrame * CFrame.new(0, -1.02, -2.9) * CFrame.Angles(-0.35, 0, 0)
-				else root.CFrame * CFrame.new(0, 0.25, -2.5) * CFrame.Angles(0, 0, 0)
+				else root.CFrame * CFrame.new(0, 0.25, -2.5)
 			local shake = if now < state.jam then math.noise(now * 60) * 0.06 else 0
 			for i, gear in gears do
 				local side = if i == 1 then -1 else 1
@@ -444,7 +441,12 @@ function Worn.reveal(held: Held)
 				locked = i
 				local at = hub.CFrame * HINGES.Anvil.at
 				Machine.star(at, Machine.PALE, 0.7)
-				Machine.sparks(at, hub.CFrame.UpVector * 0.4 + Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5), 5, 0.7)
+				Machine.sparks(
+					at,
+					hub.CFrame.UpVector * 0.4 + Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5),
+					5,
+					0.7
+				)
 			end
 		end
 
@@ -460,7 +462,10 @@ function Worn.reveal(held: Held)
 			coughs = cough
 			Machine.steam(nozzle.Position, nozzle.LookVector, 2, 0.8)
 		end
-		local fire = if t < 0.9 then 0 elseif t < Worn.LIT then (if (t - 0.9) % 0.085 < 0.035 then 0.4 else 0.05) else 1.2
+		local fire = if t < 0.9
+			then 0
+			elseif t < Worn.LIT then (if (t - 0.9) % 0.085 < 0.035 then 0.4 else 0.05)
+			else 1.2
 		jet.set(nozzle, if t > Worn.LANDED then 1.2 * (1 - (t - Worn.LANDED) / 0.08) else fire)
 
 		if t > Worn.LANDED and not landed then

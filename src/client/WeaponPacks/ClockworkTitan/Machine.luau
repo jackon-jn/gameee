@@ -530,7 +530,10 @@ function Machine.drill(root: BasePart, path: SlashPath.Path, swing: number, widt
 			tooth.part.Transparency = gone ^ 2
 		end
 		-- the coat of the shot: blue that starts at the hammer and runs to the drill's point
-		jet.set(base * CFrame.new(0, 0, -long * 0.12), math.max(out * (1 - gone) * 0.95 * long / (6.9 * small * width), 0))
+		jet.set(
+			base * CFrame.new(0, 0, -long * 0.12),
+			math.max(out * (1 - gone) * 0.95 * long / (6.9 * small * width), 0)
+		)
 	end, function()
 		jet.drop()
 		for _, tooth in teeth do
