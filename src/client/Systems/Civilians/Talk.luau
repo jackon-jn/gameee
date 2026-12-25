@@ -15,12 +15,19 @@ local TITLES = { Townsperson = "Townsfolk", Guard = "The Watch", Lost = "Far fro
 local player = Players.LocalPlayer
 
 local Talk = {}
-local fine: Dialogue.Spec? = nil -- the guard box that names a fine
+local fine: Dialogue.Spec? = nil -- the guard box that names a fine or a debt
+local named = 0 -- the gold it named
 local couldPay = false
 
 local function number(name: string): number
 	local value = player:GetAttribute(name)
 	return if type(value) == "number" then value else 0
+end
+
+-- What PayFine would take now: the whole bounty, or as much of a debt as the purse holds.
+local function due(): number
+	local bounty = number("Bounty")
+	return if bounty > 0 then bounty else math.min(math.ceil(number("Debt")), math.floor(number("Gold")))
 end
 
 local function pay(gold: number): Dialogue.Action
@@ -38,7 +45,7 @@ local function guard(standing: ReputationConfig.Standing): (string, Dialogue.Act
 	local debt = math.ceil(number("Debt"))
 	if bounty <= 0 and debt > 0 then
 		local owed = Bubbles.line("GuardDebt"):gsub("{gold}", tostring(debt))
-		local gold = math.min(debt, math.floor(number("Gold"))) -- the server takes what there is
+		local gold = due() -- the server takes what there is
 		if gold < 1 then
 			return `{owed} (You have no gold.)`, nil
 		end
@@ -105,16 +112,17 @@ function Talk.open(person: Person)
 		anchor = person.root,
 		range = Config.SERVER_RANGE,
 	}
+	named = due()
 	Dialogue.show(spec)
 	fine = if person.role == "Guard" and (number("Bounty") > 0 or number("Debt") > 0) then spec else nil
 	couldPay = number("Gold") >= number("Bounty")
 end
 
--- The server takes the bounty of the moment it is paid: a box that names an older amount closes, and so does one
+-- The server takes the amount of the moment it is paid: a box that names an older amount closes, and so does one
 -- whose "you can pay" is no longer so. Other changes of gold leave it open.
 for _, name in { "Bounty", "Debt", "Gold" } do
 	player:GetAttributeChangedSignal(name):Connect(function()
-		local still = name == "Gold" and (number("Gold") >= number("Bounty")) == couldPay
+		local still = due() == named and (number("Gold") >= number("Bounty")) == couldPay
 		if not still and fine and Dialogue.shows(fine) then
 			Dialogue.close()
 		end
