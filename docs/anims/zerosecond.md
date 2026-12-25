@@ -48,6 +48,7 @@ Stance: Quaternius `Sword_Idle`. Block: Mesh2Motion `sword-block`.
 
 ## Opening
 - First time, 1.5 s: seven copies of the sword tick into place round the player, one after the other, and stand there. Then all of them strike inwards at once, and where they meet is the sword.
+- In first person the seven copies stand in a wide row before the eye, with the target free in the middle, and meet at the hand at the right.
 - Later, 0.4 s: three late moments of the blade snap into the hand.
 - Put away: it lies on the back, dim, with no effect.
 
