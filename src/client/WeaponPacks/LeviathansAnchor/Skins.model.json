@@ -68,6 +68,31 @@
 					1
 				]
 			}
+		},
+		{
+			"Name": "Beast",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://135933375850029",
+				"RoughnessMapContent": "rbxassetid://110394499653302",
+				"NormalMapContent": "rbxassetid://115466771575407",
+				"EmissiveMaskContent": "rbxassetid://125977381206347",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Water",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://104770520302470",
+				"RoughnessMapContent": "rbxassetid://99224463552901",
+				"NormalMapContent": "rbxassetid://140181518000395"
+			}
 		}
 	]
 }
