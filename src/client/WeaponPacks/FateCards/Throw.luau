@@ -14,8 +14,9 @@ local Throw = {}
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
 
 local JOIN = 0.12 -- seconds until a card from the hand is on the real line of the shot
-local STICK = 0.13
-local SWING, SWUNG = 1.7, 0.17 -- studs a card swings out past the wielder's shoulder, and the seconds until it is back
+local STICK = 0.2
+local FAR = 1.65 -- how much bigger a card is for the eye behind the wielder, which sees it from 11 studs further back
+local SWING, SWUNG = 4, 0.2 -- studs a card swings out past the wielder's shoulder, and the seconds until it is back
 
 -- For every blow the edge of the card's disc in the space of the flight (its normal) and its spin (radians a second).
 local PLANES: { { normal: Vector3, spin: number, size: number } } = {
@@ -33,21 +34,22 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local flight = CFrame.lookAlong(Vector3.zero, way)
 	local normal = (flight:VectorToWorldSpace(plane.normal.Unit) - way * TILT).Unit
 	local disc = CFrame.lookAlong(Vector3.zero, normal, way)
-	local size = plane.size * (if name == "Great" then 1.1 else 1)
+	local first = ViewAngle.first()
+	local size = plane.size * (if name == "Great" then 1.1 else 1) * (if first then 1 else FAR)
 	local piece = Stage.take(name)
 
 	local ribbons = {
-		Kit.trail(start, Stage.EMBER, 0.42 * size, 0.3),
-		Kit.trail(start, Stage.GOLD, 0.42 * size, 0.24),
+		Kit.trail(start, Stage.EMBER, 0.62 * size, if first then 0.3 else 0.46),
+		Kit.trail(start, Stage.GOLD, 0.5 * size, if first then 0.24 else 0.36),
 	}
 	for _, ribbon in ribbons do -- full and deep at the card, a point at the end
 		local band = ribbon:FindFirstChildOfClass("Trail")
 		if band then
-			band.LightEmission, band.Brightness = 0.35, 1.6
-			band.Transparency, band.WidthScale = NumberSequence.new(0, 0.6), NumberSequence.new(1, 0)
+			band.LightEmission, band.Brightness = 0.35, 2.2
+			band.Transparency, band.WidthScale = NumberSequence.new(0, 0.5), NumberSequence.new(1, 0)
 		end
 	end
-	local tail = Kit.trail(start, Stage.DEEP, 0.95 * size, 0.2)
+	local tail = Kit.trail(start, Stage.DEEP, 1.25 * size, if first then 0.2 else 0.34)
 	local dark = tail:FindFirstChildOfClass("Trail")
 	if dark then
 		dark.LightEmission, dark.Brightness = 0, 1
@@ -58,7 +60,7 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local shown, frame = start, disc
 	-- straight ahead it would fly hidden behind its own wielder: left and right in turn it goes round
 	local swing = flight:VectorToWorldSpace(Vector3.new(if step % 2 == 0 then -1 else 1, 0.45, 0))
-		* (if ViewAngle.first() then SWING * 0.3 else SWING)
+		* (if first then 0.5 else SWING)
 	local shed = 0
 	local function draw()
 		local age = os.clock() - born
