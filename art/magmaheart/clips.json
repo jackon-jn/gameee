@@ -157,16 +157,24 @@
 		},
 		{
 			"name": "MagmaHeartStand",
-			"hands": 2,
 			"file": "ual1.glb",
-			"clip": "Pistol_Idle_Loop",
+			"clip": "Sword_Idle",
 			"loop": true,
 			"aim": 1,
-			"roll": -75,
 			"toward": [
-				0.3,
-				0.58,
-				-0.76
+				0.2,
+				0.81,
+				0.55
+			],
+			"edge": [
+				1,
+				-0.1,
+				0.1
+			],
+			"hand": [
+				1.35,
+				-0.05,
+				-1.05
 			]
 		},
 		{

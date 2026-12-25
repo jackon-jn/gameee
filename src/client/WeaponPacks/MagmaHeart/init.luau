@@ -22,6 +22,13 @@ local HEAD = Vector3.new(1.25, 3.9, 0) -- the middle of the edge, in the space o
 local GLOW, LIGHT, EMBER = Body.GLOW, Body.LIGHT, Body.EMBER
 local FLAKE_EVERY = 3 -- studs of the way of the head
 local FLAT = Vector3.new(1, 0, 1)
+-- The bow of lava that leads into three of the blows, in the space of the body: seconds, start, bend.
+local LEADS: { [number]: { from: number, bow: { Vector3 } } } = {
+	[1] = { from = 0.3, bow = { Vector3.new(5.2, 1.2, 1.2), Vector3.new(4.8, 5.4, 2) } },
+	[3] = { from = 0.27, bow = { Vector3.new(2.6, -1.4, 3.6), Vector3.new(7, -2.2, 0.4) } },
+	[4] = { from = 0.5, bow = { Vector3.new(4.8, -0.6, 2.6), Vector3.new(2.2, 11.5, 2.6) } },
+}
+local WOUND, MOST_WOUND = 2.4, 6 -- seconds the cracks on a target glow, hits until they are at their widest
 
 local DROP: Kit.Spec = { -- short drops of lava
 	texture = Kit.T.dot,
@@ -122,10 +129,14 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	state.token += 1
 	local token = state.token
 	local way = 0
+	local lead = if close then nil else LEADS[step] -- before the own eyes the bow would pass through the head
+	local body = held.char:FindFirstChild("HumanoidRootPart")
 	Wave.cut({
 		root = root,
 		head = HEAD,
-		from = from,
+		body = if body and body:IsA("BasePart") then body else nil,
+		lead = if lead then lead.bow else nil,
+		from = if lead then lead.from / speed else from,
 		to = to,
 		size = size,
 		hot = hot,
@@ -160,7 +171,60 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	end
 end
 
-local function hit(held: Held, _target: Model, at: Vector3, _step: number, stab: boolean, heavy: boolean)
+type Wound = { part: BasePart, frame: CFrame, count: number, last: number }
+local wounds: { [Model]: Wound } = setmetatable({}, { __mode = "k" }) :: any
+
+-- The skin of the target cracks where it was hit, and lava glows in it: wider and hotter with every blow.
+local function crack(target: Model, at: Vector3, away: Vector3)
+	local now, body = os.clock(), Souls.bodyOf(target)
+	local wound = wounds[target]
+	if wound and wound.part.Parent and now - wound.last < WOUND then
+		wound.count = math.min(wound.count + 1, MOST_WOUND)
+		wound.last = now
+		return
+	end
+	local near, spot, best = nil :: BasePart?, at, math.huge
+	for _, part in body:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 0.9 then
+			local point = part:GetClosestPointOnSurface(at)
+			if (point - at).Magnitude < best then
+				near, spot, best = part, point, (point - at).Magnitude
+			end
+		end
+	end
+	if not near then
+		return
+	end
+	local part = near :: BasePart
+	-- flat on the side of the body that faces the blow, a little above the skin
+	local frame = Kit.facing(spot - away * 0.06, -away) * CFrame.Angles(0, between(0, 6.28), 0)
+	local mark: Wound = { part = part, frame = part.CFrame:ToObjectSpace(frame), count = 1, last = now }
+	wounds[target] = mark
+	local tall = math.clamp(body:GetExtentsSize().Y / 5.5, 0.7, 3)
+	local size = 0
+	for _, name in { "CrackWide", "CrackHot" } do
+		local core = name == "CrackHot"
+		local job: Lava.Job?
+		job = Lava.show(name, 0, 60, function(piece, _, dt)
+			local old = os.clock() - mark.last
+			if old > WOUND or not part.Parent or wounds[target] ~= mark then
+				(job :: Lava.Job).life = 0
+				piece.Transparency = 1
+				return
+			end
+			if core then
+				size += ((0.1 + 0.03 * mark.count) * tall - size) * math.min(dt * 22, 1)
+			end
+			local left = math.clamp((WOUND - old) / 0.5, 0, 1)
+			local heat = (0.5 + 0.08 * mark.count) * (1 - 0.6 * old / WOUND) + 0.5 * math.max(1 - old / 0.25, 0)
+			Lava.put(piece, part.CFrame * mark.frame, size, 0.6 * tall * left, size)
+			Lava.heat(piece, if core then heat else heat * 0.5)
+			piece.Transparency = 1 - left
+		end)
+	end
+end
+
+local function hit(held: Held, target: Model, at: Vector3, _step: number, stab: boolean, heavy: boolean)
 	local state = Body.of(held.root)
 	local away = (at - held.char:GetPivot().Position) * FLAT
 	away = if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis
@@ -168,16 +232,20 @@ local function hit(held: Held, _target: Model, at: Vector3, _step: number, stab:
 	local way = if state then state.way else away -- the lava flies on where the blow went
 	way = (way + away * (if close then 1.2 else 0.4) + Vector3.yAxis * 0.25)
 	way = if way.Magnitude > 0.1 then way.Unit else away
-	-- the splash opens along the blow, so each one looks different; never straight into the ground
-	local out = way * 0.8 + away * (if close then 0.6 else -0.45)
-	out = Vector3.new(out.X, math.max(out.Y, 0.1) + 0.35, out.Z).Unit
-	local size = (if stab then 0.3 elseif heavy then 0.8 else 0.5) * (if close then 0.6 else 1)
-	Lava.splash(Kit.facing(at, out) * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
+	-- the splash leaves the body along the blow, always far enough to the side to be seen past the wielder
+	local right = away:Cross(Vector3.yAxis)
+	local lean = way:Dot(right)
+	lean = if lean < 0 then math.min(lean, -0.8) else math.max(lean, 0.8)
+	local out = right * lean + away * (if close then 0.4 else -0.2) + Vector3.yAxis * (math.max(way.Y, 0) + 0.3)
+	out = out.Unit
+	local size = (if stab then 0.3 elseif heavy then 1.25 else 1.05) * (if close then 0.65 else 1)
+	crack(target, at, away)
+	Lava.splash(Kit.facing(at + out * size, out) * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
 	Lava.throw({
 		at = at,
-		way = way * (if heavy then 24 else 17) + Vector3.yAxis * 6,
+		way = out * (if heavy then 30 else 26) + Vector3.yAxis * 6,
 		loose = if close then 4 else 8,
-		amount = count(if heavy then 11 else 5, held.scale * (if close then 0.5 else 1)),
+		amount = count(if heavy then 11 else 8, held.scale * (if close then 0.5 else 1)),
 		size = (if heavy then 0.62 else 0.45) * (if close then 0.5 else 1),
 		heat = 0.95,
 		life = 0.8,
@@ -189,9 +257,9 @@ local function hit(held: Held, _target: Model, at: Vector3, _step: number, stab:
 	if not close then
 		Kit.shoot(
 			DROP,
-			Kit.facing(at, way),
+			Kit.facing(at, out),
 			GLOW,
-			count(if heavy then 18 else 8, held.scale),
+			count(if heavy then 18 else 14, held.scale),
 			26,
 			if heavy then 72 else 50
 		)

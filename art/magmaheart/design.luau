@@ -9,14 +9,15 @@ local function pose(t, hand, blade, edge, left, lean, twist, more)
 	return key
 end
 
-local CARRY = { 0.36, 0.8, -0.48 } -- upright before the right shoulder, the head in sight of both cameras
-local EDGE = { 0.85, -0.5, -0.2 } -- to the side: from behind one sees the wide face and its veins
+local HAND = { 0.23, -0.42, -0.9 } -- before the right side of the chest
+local CARRY = { 0.2, 0.8, 0.56 } -- over the right shoulder, the head behind and above it
+local EDGE = { 0.97, -0.24, 0 } -- to the side: from behind one sees the wide face and its veins
 -- where the back holds it: the hand behind the right shoulder, the haft across the back
 local BEHIND, SLUNG, ACROSS = { 0.15, 0.72, 0.68 }, { 0.545, 0.839, 0 }, { -0.839, 0.545, 0 }
 
 return {
 	idle = {
-		hand = { 0.12, -0.12, -1 },
+		hand = HAND,
 		blade = CARRY,
 		edge = EDGE,
 		left = { 12, 16, 0 },
@@ -24,7 +25,7 @@ return {
 		twist = -8,
 		lean = 5,
 	},
-	run = { hand = { 0.12, -0.12, -1 }, blade = CARRY, edge = EDGE, left = { 0, 10, 0 }, lean = 10 },
+	run = { hand = HAND, blade = CARRY, edge = EDGE, left = { 0, 10, 0 }, lean = 10 },
 	swing = 3,
 	moves = {
 		-- both arms go down to the ground, tear the lump of rock out of it, and heave it onto the shoulder
@@ -74,7 +75,7 @@ return {
 					-14,
 					{ st = 34, lift = 0.1 }
 				),
-				pose(1.5, { 0.12, -0.12, -1 }, CARRY, EDGE, { 12, 16, 0 }, 6, -8, { st = 24, lift = -0.1 }),
+				pose(1.5, HAND, CARRY, EDGE, { 12, 16, 0 }, 6, -8, { st = 24, lift = -0.1 }),
 			},
 		},
 		draw = {
@@ -94,7 +95,7 @@ return {
 					-8,
 					{ st = 20 }
 				),
-				pose(0.4, { 0.12, -0.12, -1 }, CARRY, EDGE, { 12, 18, 0 }, 9, -10, { st = 22 }),
+				pose(0.4, HAND, CARRY, EDGE, { 12, 18, 0 }, 9, -10, { st = 22 }),
 			},
 		},
 		away = {

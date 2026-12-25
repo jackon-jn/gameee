@@ -8,7 +8,7 @@ Motion: `art/magmaheart/clips.json` (which part of which source clip) through `a
 
 ## Fighter
 
-Someone who carries a mountain. At rest the axe is held forward, upright before the right shoulder, the weight on the back leg. Blows start in the hips and end late: the axe pulls the body after it. Both hands hold the haft in every blow.
+Someone who carries a mountain. At rest the axe lies on the right shoulder, held in one hand, with the whole head above and behind it, so the lava is seen from behind too. The stance is the sword idle of Universal Animation Library 1 (CC0). Blows start in the hips and end late: the axe pulls the body after it. Both hands hold the haft in every blow.
 
 ## The combo
 
@@ -25,7 +25,10 @@ Six blows, each on its own plane. Seconds are at attack speed 1.
 
 - The head draws one strip of lava (`Wave.luau`): a single mesh, bent by its bones along the real way of the head. It is a point at the axe and at its tail, is torn on its outer side, flies on outward and cools from yellow over red to black stone. The colder the axe, the darker the lava. In first person it is narrower and stays low, so that the enemy is seen over it.
 - Split and Erupt leave a glowing gash that closes as cold stone.
-- A hit is a splash that opens along the blow, drops of lava thrown on the same way, a four-pointed star and stones.
+- Three of the blows (Hew, Rise, Split) have too short a way before the hit to be seen. Their strip starts with a wide bow that leads into the head (`LEADS` in `init.luau`), not in first person.
+- A hit is a splash that leaves the body to the side of the blow, past the wielder, drops of lava thrown on the same way, a four-pointed star and stones.
+- The target cracks where it was hit. The cracks follow its body, get wider and hotter with every hit, up to six, and cool 2.4 s after the last one.
+- Drops of lava within 4 studs of the camera are not shown.
 
 ## Full: the ground splits
 

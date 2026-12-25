@@ -1,9 +1,10 @@
 """scripts/retarget.py for the Magma Heart, with two more steps for clips.json. Run in the repo folder:
 python3 art/magmaheart/motion.py ../../motion-packs
 
-"roll": degrees the axe is turned about its own haft, so that the stance shows the wide side of the head.
+"edge": [right, up, back], the side of the haft where the cutting edge is, so that the stance shows the wide side.
 "hands": 2 lays both hands on the haft. The way of the haft stays that of the source; the right hand comes in from the
-side until the left arm reaches the haft too, because an R6 arm is one stiff block and cannot bend."""
+side until the left arm reaches the haft too, because an R6 arm is one stiff block and cannot bend.
+"hand": [right, up, back] from the middle of the chest, where the right hand holds the haft (the rest on the shoulder)."""
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,8 +90,13 @@ def left(out, slide):
 
 def held(c, packs):
     times, tips, out = build(c, packs)
-    turn = retarget.rotation(np.array([0, np.radians(c.get("roll", 0)), 0]))
-    out["Grip"] = [(g @ turn, p) for g, p in out["Grip"]]
+    if "hand" in c:
+        for i, (body, _) in enumerate(out["Root"]):
+            haft = body @ hand(out, 1, i)[0] @ out["Grip"][i][0][:, 1]
+            edge = retarget.unit(np.array(c["edge"]) - haft * (haft @ np.array(c["edge"])))
+            axes = np.stack([edge, haft, np.cross(edge, haft)], 1)
+            turn = reach(out, 1, i, body.T @ np.array(c["hand"]))
+            out["Grip"][i] = ((body @ turn).T @ axes, np.zeros(3))
     if c.get("hands") == 2:
         slide = both(out)
         left(out, slide)

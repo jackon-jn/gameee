@@ -9,6 +9,7 @@ local MIDDLE = Vector3.new(0.005, -0.012, 0.039) -- as in Lava.SHAPES
 local HALF = 1.5 -- half the width in studs
 local LONG = 17 -- longest strip in studs
 local FINE = 0.35 -- studs between two points of the way
+local GROW = 0.05 -- seconds in which the tail runs back along the lead
 local SETTLE = 0.4 -- seconds from the end of the cut to nothing
 local EYE = 5.2 -- in first person the strip is never nearer than this
 local LOW = math.rad(27) -- in first person it stays inside this height of the view
@@ -57,6 +58,8 @@ export type Cut = {
 	hot: number,
 	close: boolean, -- seen through the own eyes
 	alive: () -> boolean, -- false as soon as the next blow begins
+	body: BasePart?,
+	lead: { Vector3 }?, -- where the lava comes from, and the bend on its way to the head, in the space of `body`
 	moved: ((at: Vector3, move: Vector3, out: Vector3) -> ())?, -- for each frame of the cut
 }
 
@@ -69,6 +72,25 @@ function Wave.cut(cut: Cut)
 	local points: { Point } = {}
 	local before = cut.root.CFrame
 	local ended, way, flip = nil :: number?, 0, 1
+	local led = 0 -- length of the lead
+	-- The swing before the cut as one wide bow over the shoulder: the head itself goes too short a way there to be seen.
+	local function begin(lead: { Vector3 }, space: CFrame, to: Vector3, age: number)
+		local last: Vector3?
+		for i = 0, 30 do
+			local k = i / 30
+			local at = lead[1]:Lerp(lead[2], k):Lerp(lead[2]:Lerp(to, k), k)
+			way += if last then (at - last).Magnitude else 0
+			last = at
+			local out = (at - Vector3.yAxis).Unit
+			table.insert(points, {
+				at = space * at,
+				out = space:VectorToWorldSpace(out),
+				way = way,
+				born = age,
+			})
+		end
+		led = way
+	end
 	local job: Lava.Job
 	job = Lava.run(part, 0, cut.to + SETTLE + 0.1, function(_, age)
 		local now = cut.root.CFrame
@@ -76,6 +98,10 @@ function Wave.cut(cut: Cut)
 		if going and age >= cut.from then
 			local a, b = before * cut.head, now * cut.head
 			local move = b - a
+			if cut.lead and cut.body and #points == 0 then
+				local space = cut.body.CFrame
+				begin(cut.lead, space, space:PointToObjectSpace(a), age)
+			end
 			if move.Magnitude > 0.02 and move.Magnitude < 14 then
 				local steps = math.ceil(move.Magnitude / FINE)
 				local last = a
@@ -98,6 +124,7 @@ function Wave.cut(cut: Cut)
 		end
 		local gone = if ended then math.clamp((age - ended) / SETTLE, 0, 1) else 0
 		local tail = math.max(way - LONG * cut.size, 0)
+		tail = math.max(tail, led * (1 - (age - cut.from) / GROW))
 		tail += (way - tail) * gone ^ 2.5
 		if #points < 4 or way - tail < 0.6 then
 			part.Transparency = 1

@@ -238,6 +238,9 @@ function Lava.throw(t: Throw)
 				turn *= CFrame.Angles(spin.X * dt, spin.Y * dt, spin.Z * dt)
 			end
 			local k = age / life
+			part.LocalTransparencyModifier = if (pos - workspace.CurrentCamera.CFrame.Position).Magnitude < 4
+				then 1
+				else 0
 			Lava.put(part, CFrame.new(pos) * turn, size * math.min(1, (1 - k) * 4))
 			Lava.heat(part, heat * (1 - k * 1.5))
 		end)
