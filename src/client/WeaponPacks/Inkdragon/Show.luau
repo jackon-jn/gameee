@@ -246,7 +246,7 @@ function Show.reveal(root: BasePart, hand: BasePart)
 			end,
 			done = function()
 				Ink.splash(hand.CFrame * Vector3.new(0, 1.2, 0), hand.CFrame.UpVector, 0.7, 10)
-				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.JADE, 9)
+				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.JADE, 5)
 			end,
 		})
 	end)

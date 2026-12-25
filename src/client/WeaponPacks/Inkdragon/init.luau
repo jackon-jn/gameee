@@ -6,7 +6,6 @@ local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Dragon = require(script.Dragon)
 local Feel = require(Client.Feel)
 local Ink = require(script.Ink)
 local Kit = require(Client.FireballFx.Kit)
@@ -154,7 +153,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 1.9, 2, 2.1, 2.2, 1.7, 3.2 } -- by blow
+local WIDTH = { 1.9, 2, 1.8, 2.2, 1.7, 3.2 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
@@ -200,18 +199,27 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	end
 	local whole = step == 4
 	local flat = whole or math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = math.min(path.radius * 1.12, if flat then 9 elseif step == 3 then 6.5 else 8)
+	local radius = math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8)
 	local sweep = if whole
 		then rad(335)
-		else math.min(math.max(path.sweep + rad(35), rad(150)), rad(if flat then 215 else 175))
+		else math.min(
+			math.max(path.sweep + rad(35), rad(150)),
+			rad(if step == 3 then 125 elseif flat then 215 else 175)
+		)
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
 	if whole then
 		aim = path.frame
 	else
 		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
-		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, if step == 3 then -2 else 0)
+		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
 		aim *= lead:Inverse()
+		-- no part of it lies far behind the fighter, where it would fill the view
+		local limit, near = if eyes then -4.5 elseif step == 3 then -1.5 else 1.5, -math.huge
+		for s = -0.5, 0.5, 0.25 do
+			near = math.max(near, (aim * (Vector3.new(math.cos(s * sweep), math.sin(s * sweep), 0) * radius)).Z)
+		end
+		aim += Vector3.new(0, 0, math.min(limit - near, 0))
 	end
 	Ink.stroke({
 		path = function(s)
@@ -287,7 +295,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 	mark(frame, lean, (if heavy then 8 else 5.6) * k, (if heavy then 1.7 else 1.05) * k, if heavy then 0.45 else 0.3)
 	if heavy and not stab then
 		mark(frame, lean + 68, 6.5 * k, 1.3 * k, 0.4)
-		Kit.flash(middle, Ink.JADE, 12)
+		Kit.flash(middle, Ink.JADE, 9)
 	end
 	local along = (frame * CFrame.Angles(0, 0, rad(lean))).XVector
 	Ink.splash(middle, (along + way * 0.8 + UP * 0.3).Unit, (if heavy then 1.1 else 0.75) * k, if heavy then 18 else 9)
@@ -313,7 +321,7 @@ end
 -- from behind. It stays wet as long as the block is held.
 local function guardPath(s: number): Vector3
 	local a = (s - 0.5) * rad(205)
-	return Vector3.new(math.sin(a) * 3.7, -2 + 4.6 * s, -math.cos(a) * 3.2)
+	return Vector3.new(math.sin(a) * 4.3, -1.9 + 5.4 * s, -math.cos(a) * 3.4)
 end
 
 local function raise(held: Held)
@@ -329,7 +337,8 @@ local function raise(held: Held)
 	local stroke = Ink.stroke({
 		path = guardPath,
 		count = 5,
-		width = if thin then 0.6 else 1.8,
+		width = if thin then 0.6 else 2.5,
+		inner = Vector3.new(0, 9, 0), -- the light runs along the top, over the shoulders
 		draw = 0.14,
 		dry = 0.32,
 		frame = frame,
@@ -414,26 +423,12 @@ local function block(held: Held, kind: string, mine: boolean)
 	end
 end
 
--- The pictures and the dragon are ready long before the first combo is over.
-local warmed = false
-local function warm()
-	if not warmed then
-		warmed = true
-		task.spawn(Ink.warm)
-		task.spawn(Dragon.load)
-	end
-end
-
 return {
 	form = Ink.BLACK:Lerp(Ink.JADE, 0.25),
 	voice = Voice,
-	wear = function(held: Held, model: Model)
-		warm()
-		return wear(held, model)
-	end,
+	wear = wear,
 	back = back,
 	reveal = function(held: Held)
-		warm()
 		local root = bodyOf(held.char)
 		if root then
 			Show.reveal(root, held.root)
