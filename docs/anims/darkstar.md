@@ -39,6 +39,8 @@ Four hits fill it, the fifth blow lets the hole out. Radius 16, everyone near is
 4. 1.35 s: one small star is left. A tenth of a second of quiet.
 5. 1.45 s: it explodes. White-gold star, long rays, a torn shell of crystal and violet gas in all directions, violet dust rolling out over the ground, crater. The marks on the ground fade within about a second and a half.
 
+Over a tall creature the hole hangs above its head, so it is never hidden inside the body. Plates and stones that fly at the player's own camera fade before they reach it.
+
 The screen never goes black, grey or white: only a short violet tint and a pull of the lens for the wielder.
 
 Passives: **Tidal Force** (30 % of the damage to those beside the target), **Accretion** (hits in a row grow by 6 %), **Event Horizon** (more damage below 30 % health).
