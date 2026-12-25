@@ -64,7 +64,7 @@ local function measure(): ()
 		camera.CFrame = view
 	end)
 
-	for _, point in POINTS do
+	local function visit(point: typeof(POINTS[1]))
 		local forward = Vector3.new(point.look.X, 0, point.look.Y)
 		local function place(ground: number)
 			local feet = Vector3.new(point.at.X, ground + 3, point.at.Y)
@@ -91,16 +91,26 @@ local function measure(): ()
 		place(ground or 60)
 
 		for _, tier in TIERS do
-			player:SetAttribute("QualityTier", tier)
-			task.wait(4)
-			local frames, total = 0, 0
-			local frame = RunService.RenderStepped:Connect(function(dt)
-				frames += 1
-				total += dt
-			end)
-			task.wait(4)
-			frame:Disconnect()
-			local composition = SceneAnalysisService:GetTriangleCompositionAsync() :: any
+			-- The game's automatic quality stepping keeps running and may overwrite the tier: take the row again then.
+			local frames, total, composition = 0, 0, nil :: any
+			for _ = 1, 4 do
+				player:SetAttribute("QualityTier", tier)
+				task.wait(4)
+				frames, total = 0, 0
+				local frame = RunService.RenderStepped:Connect(function(dt)
+					frames += 1
+					total += dt
+				end)
+				task.wait(4)
+				frame:Disconnect()
+				composition = SceneAnalysisService:GetTriangleCompositionAsync()
+				if player:GetAttribute("QualityTier") == tier then
+					break
+				end
+				composition = nil
+			end
+			assert(composition, `{point.name}: the game would not hold the {tier} tier`)
+			assert(player.Character == character, "the character respawned")
 			local triangles, draws = sizes(composition)
 			local parts = {}
 			for _, child in composition.Children or {} do
@@ -108,7 +118,7 @@ local function measure(): ()
 				table.insert(parts, `{child.Name} {t}/{d}`)
 			end
 			print(
-				`PERF {point.name} {tier}: triangles {triangles}, drawcalls {draws}, fps {math.floor(
+				`PERF {point.name} {tier} ({device}): triangles {triangles}, drawcalls {draws}, fps {math.floor(
 					frames / total + 0.5
 				)}, `
 					.. `memory {math.floor(Stats:GetTotalMemoryUsageMb())} MB, ground {math.floor(ground or -1)} | `
@@ -117,10 +127,18 @@ local function measure(): ()
 		end
 	end
 
+	local tierBefore = player:GetAttribute("QualityTier")
+	local ok, err = pcall(function()
+		for _, point in POINTS do
+			visit(point)
+		end
+	end)
+
 	hold:Disconnect()
 	RunService:UnbindFromRenderStep("PerfCamera")
 	camera.CameraType = Enum.CameraType.Custom
-	print("PERF done")
+	player:SetAttribute("QualityTier", tierBefore)
+	print(if ok then "PERF done" else `PERF aborted: {err}`)
 end
 
 task.spawn(measure)
