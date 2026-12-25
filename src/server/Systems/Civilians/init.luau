@@ -99,8 +99,7 @@ local function taken(node: string): boolean
 	return false
 end
 
--- Whoever spoke to them is still beside them. Walking off would close the dialogue box in the middle of a line, and
--- the click meant for its button would land in the world as a blow.
+-- Whoever spoke to them is still beside them. Walking off would close the dialogue box in the middle of a line.
 local function inTalk(t: Townsperson, now: number): boolean
 	local w: Body.Walker? = if t.talker then walkers[t.talker] else nil
 	return w ~= nil and now < t.talkEnds and (Body.at(t.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
