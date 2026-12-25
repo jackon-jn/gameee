@@ -117,56 +117,6 @@ function Sky.star(piece: Piece, at: Vector3, size: number, clear: number, turn: 
 	Sky.line(piece, at - up, at + up, size * (wide or 1), if size < 0.03 then 1 else clear)
 end
 
--- A bent one: it leaves `from` along `out` and arrives at `to` along `into`.
-function Sky.bend(piece: Piece, from: Vector3, out: Vector3, to: Vector3, into: Vector3, wide: number, clear: number)
-	local view = workspace.CurrentCamera.CFrame.LookVector
-	Sky.fade(piece, clear)
-	local beam = piece.beam
-	local reach = (to - from).Magnitude * 0.42
-	beam.Segments = 16
-	beam.Width0, beam.Width1 = wide, wide
-	beam.CurveSize0, beam.CurveSize1 = reach, reach
-	for index, way in { out, into } do
-		local side = way:Cross(view)
-		local node = if index == 1 then piece.from else piece.to
-		node.CFrame =
-			CFrame.fromMatrix(if index == 1 then from else to, way, if side.Magnitude > 0.05 then side.Unit else view)
-	end
-end
-
--- The head of the bull, filled with night sky between its stars: a face and two horns that sweep out and up.
-export type Skull = { face: Piece, veil: Piece, left: Piece, right: Piece }
-
-function Sky.skull(host: BasePart): Skull
-	return {
-		face = Sky.piece(host, "night"),
-		veil = Sky.piece(host, "veil"),
-		left = Sky.piece(host, "lance"),
-		right = Sky.piece(host, "lance"),
-	}
-end
-
--- Between horn tip, brow, muzzle, brow and horn tip.
-function Sky.head(skull: Skull, spots: { Vector3 }, clear: number)
-	local brow = (spots[2] + spots[4]) / 2
-	local long, across = brow - spots[3], spots[4] - spots[2]
-	local wide = across.Magnitude
-	if long.Magnitude < 0.05 or wide < 0.05 then
-		clear = 1
-	end
-	local top, bottom = brow + long * 0.3, spots[3] - long * 0.12
-	Sky.line(skull.veil, top, bottom, wide * 0.75, 0.15 + 0.85 * clear, wide * 1.35)
-	Sky.line(skull.face, top, bottom, wide * 0.5, clear, wide * 1.05)
-	if clear < 1 then
-		local up, right = long.Unit, across.Unit
-		Sky.bend(skull.left, spots[2] + across * 0.12, -right, spots[1], (up - right * 0.15).Unit, wide * 0.5, clear)
-		Sky.bend(skull.right, spots[4] - across * 0.12, right, spots[5], (up + right * 0.15).Unit, wide * 0.5, clear)
-	else
-		Sky.fade(skull.left, 1)
-		Sky.fade(skull.right, 1)
-	end
-end
-
 -- One that lies still in the world, `size` studs square, spread along `forward` and `right`.
 function Sky.flat(piece: Piece, at: Vector3, forward: Vector3, right: Vector3, size: number, clear: number)
 	Sky.fade(piece, clear)
@@ -397,6 +347,39 @@ function Sky.blades(at: Vector3, count: number, scale: number)
 				blade.root + blade.way * blade.long * close * 0.6,
 				tip,
 				scale * 1.5 * (1 - close * 0.6),
+				close
+			)
+		end
+		return true
+	end, function()
+		host:Destroy()
+	end)
+end
+
+-- A crown of pointed rays that shoots out sideways round a struck point, so that a stab is seen from behind the
+-- fighter, where the spear itself points away from the eye.
+function Sky.rays(at: Vector3, count: number, scale: number)
+	local host = Sky.host()
+	local view = workspace.CurrentCamera.CFrame
+	local rays = {}
+	for index = 1, count do
+		local turn = (index + math.random() * 0.7) / count * math.pi * 2
+		rays[index] = {
+			piece = Sky.piece(host, "lance", if index % 3 == 0 then Sky.CYAN else nil),
+			way = view.RightVector * math.cos(turn) + view.UpVector * math.sin(turn),
+			long = scale * (4 + (index % 2) * 1.6 + math.random()),
+		}
+	end
+	Sky.run(0.26, function(t)
+		local go = 1 - (1 - math.min(t / 0.1, 1)) ^ 3
+		local close = Sky.ease(t, 0.08, 0.26)
+		for _, ray in rays do
+			local from = at + ray.way * ray.long * (0.15 + 0.75 * close)
+			Sky.line(
+				ray.piece,
+				from,
+				at + ray.way * ray.long * (0.3 + 0.8 * go),
+				scale * 0.9 * (1 - close * 0.7),
 				close
 			)
 		end

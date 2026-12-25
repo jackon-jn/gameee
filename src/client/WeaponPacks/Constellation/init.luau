@@ -10,6 +10,7 @@ local ViewAngle = require(Client.ViewAngle)
 local Bull = require(script.Bull)
 local Cut = require(script.Cut)
 local Sign = require(script.Sign)
+local Head = require(script.Head)
 local Sky = require(script.Sky)
 local Voice = require(script.Voice)
 local Worn = require(script.Worn)
@@ -66,7 +67,7 @@ local function cut(held: Held, step: number, path: SlashPath.Path, speed: number
 			if body.Parent and floor then
 				Sky.crack(floor.position, 10, 1.6)
 				Sky.blades(floor.position, if near then 5 else 8, if near then 0.6 else 1)
-				Kit.fling(floor, 9, 34, 1)
+				Kit.fling(floor, 7, 30, 0.6)
 				Kit.burst(Bull.DUST, CFrame.new(floor.position), Color3.fromRGB(190, 186, 214), 1, 10)
 			end
 		end)
@@ -110,20 +111,7 @@ local Pack = {
 	reveal = function(held: Held)
 		local near = first(held)
 		local host = Sky.host()
-		-- the sign from horn tip to horn tip, then the eyes; Z comes to the viewer. And where each star falls on the spear
-		local SIGN = {
-			Vector3.new(-3.5, 3.5, -1.3),
-			Vector3.new(-2.7, 1.5, -0.6),
-			Vector3.new(-1.1, 0.9, 0),
-			Vector3.new(-0.75, -0.4, 0.5),
-			Vector3.new(0, -1.5, 1.2),
-			Vector3.new(0.75, -0.4, 0.5),
-			Vector3.new(1.1, 0.9, 0),
-			Vector3.new(2.7, 1.5, -0.6),
-			Vector3.new(3.5, 3.5, -1.3),
-			Vector3.new(-0.5, 0.25, 0.5),
-			Vector3.new(0.5, 0.25, 0.5),
-		}
+		-- the points of the head from horn tip to horn tip, then the eyes; and where each star falls on the spear
 		local OUTLINE = {
 			Vector3.new(0, -3.6, 0),
 			Vector3.new(0, -1.9, 0),
@@ -139,8 +127,8 @@ local Pack = {
 		}
 		local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 8 }, { 8, 9 }, { 3, 7 } }
 		local stars, links = {}, {}
-		local skull = Sky.skull(host)
-		for index in SIGN do
+		local bull = Head.new(host)
+		for index in Head.POINTS do
 			stars[index] = Sky.piece(host, "star")
 		end
 		for index in LINKS do
@@ -158,27 +146,23 @@ local Pack = {
 			local view = workspace.CurrentCamera.CFrame
 			local flat = Vector3.new(view.LookVector.X, 0, view.LookVector.Z)
 			flat = if flat.Magnitude > 0.05 then flat.Unit else stand.LookVector
-			local middle = if near then view * Vector3.new(0, 0.4, -9) else stand.Position + Vector3.new(0, 4.6, 0)
-			local over = CFrame.lookAt(middle, middle + flat) * CFrame.Angles(0, 0.38 * math.cos(t * 3.4), 0)
-			local grown = (0.75 + 0.25 * Sky.ease(t, 0, 0.3)) * (if near then 0.75 else 1)
+			local middle = if near then view * Vector3.new(0, 0.4, -9) else stand.Position + Vector3.new(0, 5.4, 0)
+			local look = 0.45 * math.cos(t * 4) + math.pi * Sky.ease(t, 0.56, 0.86) -- it looks at the viewer, then ahead
+			local over = CFrame.lookAt(middle, middle - flat) * CFrame.Angles(0, look, 0)
+			local grown = (1.3 + 0.6 * Sky.ease(t, 0, 0.3)) * (if near then 0.7 else 1)
 			local spots = {}
 			for index, spot in OUTLINE do
 				local late = 0.03 * math.abs(math.min(index, 9) - 5) -- the sign opens from the muzzle to the tips
 				local fall = 0.66 + index * 0.024
 				local fly = Sky.ease(t, fall, fall + 0.26)
-				local a, b = over * (SIGN[index] * grown), shaft * (spot * held.scale)
+				local a, b = over * (Head.POINTS[index] * grown), shaft * (spot * held.scale)
 				spots[index] = a:Lerp(b, fly) - stand.LookVector * (math.sin(fly * math.pi) * (if near then 0 else 2))
 				local size = 2.6 - 0.9 * Sky.ease(t, late + 0.05, late + 0.2) - 0.5 * fly
 				size *= math.clamp((t - late) / 0.06, 0, 1) * (1 + 0.14 * math.sin(t * 16 + index * 2))
 				Sky.star(stars[index], spots[index], size * small, Sky.ease(t, 1.2, 1.6), index + t * 0.5)
 			end
-			Sky.head(skull, {
-				over * (SIGN[1] * grown),
-				over * (SIGN[3] * grown),
-				over * (SIGN[5] * grown),
-				over * (SIGN[7] * grown),
-				over * (SIGN[9] * grown),
-			}, math.max(1 - Sky.ease(t, 0.08, 0.26), Sky.ease(t, 0.66, 0.92), if near then 0.25 else 0))
+			local shown = math.max(1 - Sky.ease(t, 0.1, 0.28), Sky.ease(t, 0.72, 0.96), if near then 0.3 else 0.1)
+			Head.place(bull, over, Vector3.one * grown, shown)
 			for index, link in links do
 				local a, b = spots[LINKS[index][1]], spots[LINKS[index][2]]
 				local reach = Sky.ease(t, 0.06, 0.24)
@@ -281,10 +265,11 @@ local Pack = {
 		Sky.pierce(at, through, (if heavy then 5 else 3.6) * small)
 		if stab then
 			Sky.ring(at, if heavy then 6 else 4.4, 0.26)
+			Sky.rays(at, if heavy then 9 else 7, (if heavy then 1.25 else 1) * small)
 		end
 		-- beside the fighter's own body, so that it is seen from behind
 		local side = bodyOf(held).CFrame.RightVector * (if step % 2 == 0 then -1.3 else 1.3)
-		Sky.flash(at + side + Vector3.yAxis * 0.9 - way * 0.4, (if heavy then 4.6 else 3.4) * small, 0.24)
+		Sky.flash(at + side + Vector3.yAxis * 0.9 - way * 0.4, (if heavy then 5.4 else 4.4) * small, 0.24)
 		Sky.sparks(at, through + Vector3.yAxis * 0.25, if heavy then 16 else 9, small)
 	end,
 

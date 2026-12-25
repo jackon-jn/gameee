@@ -5,20 +5,16 @@
 local Client = script.Parent.Parent.Parent
 local Players = game:GetService("Players")
 local ViewAngle = require(Client.ViewAngle)
+local Head = require(script.Parent.Head)
 local Sky = require(script.Parent.Sky)
 
 local Sign = {}
 
--- right and up of the enemy's middle, for a body 5 studs tall: horn tip, brow, muzzle, brow, horn tip. It stands above
--- the head, so that it hides neither the enemy nor itself behind the fighter's back; own eyes see a smaller one
-local PLACES = {
-	Vector2.new(-3.7, 7.2),
-	Vector2.new(-1.3, 5.1),
-	Vector2.new(0, 3.2),
-	Vector2.new(1.3, 5.1),
-	Vector2.new(3.7, 7.2),
-}
-local EYES = { Vector2.new(-0.55, 4.6), Vector2.new(0.55, 4.6) }
+-- For a body 5 studs tall: the head stands above it, so that it hides neither the enemy nor itself behind the
+-- fighter's back, and looks at the viewer; own eyes see a smaller one. Horn tip, brow, muzzle, brow, horn tip.
+local SCALE, HIGH = 1.8, 6
+local PLACES = { Head.POINTS[1], Head.POINTS[3], Head.POINTS[5], Head.POINTS[7], Head.POINTS[9] }
+local EYES = { Head.POINTS[10], Head.POINTS[11] }
 local GLIDE = 0.26 -- seconds from the wound to its place
 local STAY = 1.5 -- seconds without a new blow until the sign goes out
 local OUT = 0.6
@@ -27,7 +23,7 @@ type Dot = { piece: Sky.Piece, link: Sky.Piece?, from: Vector3, born: number, at
 type Written = {
 	host: Part,
 	dots: { [number]: Dot },
-	skull: Sky.Skull?,
+	head: MeshPart?,
 	eyes: { Sky.Piece },
 	at: Vector3,
 	target: Model?,
@@ -54,15 +50,16 @@ local function draw(sign: Written, mine: boolean, dt: number)
 	local back = view.Position - sign.at
 	back = Vector3.new(back.X, 0, back.Z)
 	back = if back.Magnitude > 0.1 then back.Unit else Vector3.zAxis
-	local right = Vector3.new(0, 1, 0):Cross(back)
+	local grown = sign.size * (if near then 0.62 else 1)
+	local middle = sign.at + Vector3.yAxis * (HIGH * grown) + back * sign.size
+	local face = CFrame.lookAt(middle, middle + back) * CFrame.Angles(0, 0.22 * math.sin(now * 2.2), 0)
 	for index = 1, #PLACES do
 		local dot = sign.dots[index]
 		if not dot then
 			continue
 		end
 		local age = now - dot.born
-		local place = PLACES[index] * sign.size * (if near then 0.62 else 1)
-		local home = sign.at + right * place.X + Vector3.yAxis * place.Y + back * (1.2 * sign.size)
+		local home = face * (PLACES[index] * SCALE * grown)
 		local out = math.clamp(gone * 1.5 - index * 0.08, 0, 1)
 		dot.at = dot.from:Lerp(home, Sky.ease(age, 0.05, GLIDE)) + Vector3.yAxis * (out * 1.2)
 		-- it opens wide, then settles and breathes
@@ -84,23 +81,13 @@ local function draw(sign: Written, mine: boolean, dt: number)
 		end
 	end
 	local last = sign.dots[#PLACES]
-	local spots = {}
-	for index = 1, #PLACES do
-		local dot = sign.dots[index]
-		if last and dot then
-			table.insert(spots, dot.at)
-		end
-	end
-	if last and #spots == #PLACES then
+	if last then
 		local wake = Sky.ease(now - last.born, GLIDE, GLIDE + 0.12)
-		local clear = math.max(1 - wake, math.min(gone * 1.6, 1), if near then 0.4 else 0.05)
-		sign.skull = sign.skull or Sky.skull(sign.host)
-		Sky.head(sign.skull :: Sky.Skull, spots, clear)
+		local clear = math.max(1 - wake, math.min(gone * 1.6, 1), if near then 0.4 else 0.1)
+		Head.place(sign.head, face, Vector3.one * (SCALE * grown * (1.15 - 0.15 * wake)), clear)
 		for index, place in EYES do
 			sign.eyes[index] = sign.eyes[index] or Sky.piece(sign.host, "star")
-			local spot = place * sign.size * (if near then 0.62 else 1)
-			local at = sign.at + right * spot.X + Vector3.yAxis * spot.Y + back * (1.3 * sign.size)
-			Sky.star(sign.eyes[index], at, 1.1 * wake * sign.size * (if near then 0.5 else 1), clear, now * 2)
+			Sky.star(sign.eyes[index], face * (place * SCALE * grown), 1.1 * wake * grown, clear, now * 2)
 		end
 	end
 	return gone < 1.3
@@ -115,10 +102,11 @@ local function close(char: Model)
 end
 
 local function open(char: Model, at: Vector3): Written
+	local host = Sky.host()
 	local sign: Written = {
-		host = Sky.host(),
+		host = host,
 		dots = {},
-		skull = nil,
+		head = Head.new(host),
 		eyes = {},
 		at = at,
 		target = nil,

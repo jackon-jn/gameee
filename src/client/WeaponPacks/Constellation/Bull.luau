@@ -8,15 +8,16 @@ local RunService = game:GetService("RunService")
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local Gallop = require(script.Parent.Gallop)
+local Head = require(script.Parent.Head)
 local Sky = require(script.Parent.Sky)
 
 local Bull = {}
 
 type Skin = { name: string, mesh: number, middle: Vector3 }
 local PIECES: { Skin } = {
-	{ name = "Body", mesh = 92200643204848, middle = Vector3.new(0, 2.7928, -0.9819) },
-	{ name = "Horns", mesh = 110018841702887, middle = Vector3.new(0, 2.7739, -1.8004) },
-	{ name = "Stars", mesh = 110323475503252, middle = Vector3.new(0, 2.5557, -1.2092) },
+	{ name = "Body", mesh = 80795830232955, middle = Vector3.new(0, 2.7928, -0.9819) },
+	{ name = "Horns", mesh = 119511856414662, middle = Vector3.new(0, 3.0138, -1.7906) },
+	{ name = "Stars", mesh = 78583207113163, middle = Vector3.new(0, 2.5557, -1.2092) },
 }
 local TURN = CFrame.Angles(0, math.pi, 0) -- the import turns a model half round
 local VEIL = { 0.12, 0, 0 } -- how much shows through each piece
@@ -422,7 +423,7 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 			Kit.burst(Bull.DUST, CFrame.new(at + Vector3.yAxis * 0.4), Color3.fromRGB(236, 238, 250), 1.5 * grown, 9)
 			local ground = Kit.floor(at + Vector3.yAxis * 3)
 			if ground and not near then
-				Kit.fling(ground, 9, 38, 0.8 * grown)
+				Kit.fling(ground, 7, 34, 0.5 * grown)
 			end
 			beats.strike()
 		end
@@ -449,6 +450,7 @@ Bull.DUST = {
 if RunService:IsClient() then
 	task.delay(1, Bull.warm)
 	task.delay(1, Sky.warm)
+	task.delay(1, Head.warm)
 end
 
 return Bull

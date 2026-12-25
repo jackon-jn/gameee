@@ -6,20 +6,18 @@ local Client = script.Parent.Parent.Parent
 local Players = game:GetService("Players")
 local Kit = require(Client.FireballFx.Kit)
 local ViewAngle = require(Client.ViewAngle)
+local Head = require(script.Parent.Head)
 local Sky = require(script.Parent.Sky)
 
 local Worn = {}
 
--- The seven stars of the shield, right and up of its middle: horn tip, brow, brow, horn tip, eyes and muzzle.
-local SHIELD = {
-	Vector2.new(-3.5, 3.3),
-	Vector2.new(-1.45, 1),
-	Vector2.new(1.45, 1),
-	Vector2.new(3.5, 3.3),
-	Vector2.new(-0.62, 0.1),
-	Vector2.new(0.62, 0.1),
-	Vector2.new(0, -2.7),
-}
+-- The shield is the head at this scale, not as deep as it is wide. Its seven stars: horn tip, brow, brow, horn tip,
+-- eyes and muzzle.
+local SCALE = Vector3.new(1.9, 1.8, 1)
+local SHIELD = {}
+for index, point in { 1, 3, 7, 9, 10, 11, 5 } do
+	SHIELD[index] = Head.POINTS[point] * SCALE
+end
 local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 3, 7 }, { 7, 2 } }
 local SHAFT = { -2.6, -1.3, 0.5, 1.6, 2.5 } -- where the lamps sit along the shaft
 local TURNS = 7 -- pieces of the band round the shaft
@@ -76,7 +74,7 @@ local function build(char: Model, root: BasePart): Rig
 		links[index] = Sky.piece(host, "chain")
 		sparks[index] = Sky.piece(host, "star", Sky.CYAN)
 	end
-	local skull = Sky.skull(host)
+	local head = Head.new(host)
 	local band = {}
 	for index = 1, TURNS do
 		band[index] = Sky.piece(host, "veil")
@@ -165,7 +163,7 @@ local function build(char: Model, root: BasePart): Rig
 		end
 		local ahead = Vector3.new(torso.CFrame.LookVector.X, 0, torso.CFrame.LookVector.Z)
 		ahead = if ahead.Magnitude > 0.05 then ahead.Unit else Vector3.zAxis
-		local far = (if near then 4.6 else 2.9) - rig.bend * 0.7
+		local far = (if near then 4.6 else 3.4) - rig.bend * 0.7
 		local high = Vector3.yAxis * (if near then 1.1 else 0.8)
 		local plane = CFrame.lookAt(torso.Position + ahead * far + high, torso.Position + ahead * 20 + high)
 			* CFrame.Angles(0, 0, math.sin(now * 1.3) * 0.03)
@@ -187,11 +185,11 @@ local function build(char: Model, root: BasePart): Rig
 					Vector3.new(
 						spot.X,
 						spot.Y + sway + wave * 0.35,
-						wave * 1.3 - rig.bend * 0.8 * (1 - spot.Magnitude / 5)
+						spot.Z + wave * 1.3 - rig.bend * 0.8 * (1 - spot.Magnitude / 5)
 					) * (0.35 + 0.65 * grown)
 				)
 			if fall then
-				local rest = plane * Vector3.new(spot.X, spot.Y, 0)
+				local rest = plane * spot
 				if fall < dt * 2 then
 					drift[index] = plane:VectorToWorldSpace(Vector3.new(spot.X, spot.Y, 2))
 						* (0.9 + 0.5 * math.random())
@@ -221,8 +219,8 @@ local function build(char: Model, root: BasePart): Rig
 			Sky.star(sparks[index], a:Lerp(b, math.min(s, 1)), 0.9, if runs then clear + (1 - clear) * s else 1)
 		end
 		-- night sky fills the head
-		local dark = if fall then Sky.ease(fall, 0, 0.18) else 1 - grown * (if near then 0.5 else 1)
-		Sky.head(skull, { spots[1], spots[2], spots[7], spots[3], spots[4] }, dark)
+		local dark = if fall then Sky.ease(fall, 0, 0.18) else 1 - grown * (if near then 0.4 else 0.75)
+		Head.place(head, plane, SCALE * (0.35 + 0.65 * grown), dark)
 		return true
 	end, function()
 		host:Destroy()

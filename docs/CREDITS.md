@@ -253,7 +253,7 @@ The star bull is our own model and rig. Its gallop is taken from the animated bu
 
 Motion (`src/shared/WeaponPacks/Constellation/{Motion,Clips}.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/constellation.md`): Mesh2Motion animation library, CC0 1.0 (https://github.com/Mesh2Motion/mesh2motion-app), and clips made for this weapon with NVIDIA's motion model Kimodo.
 
-The pictures of the star (109625444667390), stab (114186250442394), night sky (114503262788470), veil (74956320124647) and link (93621909864693) are our own, painted by `art/constellation/paint.py`. One small spark picture (15287960804) comes from a ready-made effects pack that states no licence.
+The pictures of the stars (94112121059776, 136459597392937, 135436649979793), stab (135772955620597), night sky (86489654037479), veil (124434170415137), links (93621909864693, 132349496995883), cracked ground (83795433963574) and star rays (82196523825494) are our own, painted by `art/constellation/paint.py`. One small spark picture (15287960804) comes from a ready-made effects pack that states no licence.
 
 Sounds that other users uploaded to Roblox and made public, used by asset id. **Their pages state no licence, and some are named after games, so they may be ripped. Settle or replace them before a public release.**
 

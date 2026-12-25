@@ -9,7 +9,7 @@
 				"MetalnessMapContent": "rbxassetid://112849041465669",
 				"RoughnessMapContent": "rbxassetid://132680945021575",
 				"NormalMapContent": "rbxassetid://128638293593213",
-				"EmissiveMaskContent": "rbxassetid://73943389660365",
+				"EmissiveMaskContent": "rbxassetid://121441175003606",
 				"EmissiveStrength": 1.0,
 				"EmissiveTint": [
 					1,
@@ -26,7 +26,7 @@
 				"MetalnessMapContent": "rbxassetid://112849041465669",
 				"RoughnessMapContent": "rbxassetid://132680945021575",
 				"NormalMapContent": "rbxassetid://128638293593213",
-				"EmissiveMaskContent": "rbxassetid://73943389660365",
+				"EmissiveMaskContent": "rbxassetid://121441175003606",
 				"EmissiveStrength": 1.0,
 				"EmissiveTint": [
 					1,
@@ -43,7 +43,7 @@
 				"MetalnessMapContent": "rbxassetid://112849041465669",
 				"RoughnessMapContent": "rbxassetid://132680945021575",
 				"NormalMapContent": "rbxassetid://128638293593213",
-				"EmissiveMaskContent": "rbxassetid://73943389660365",
+				"EmissiveMaskContent": "rbxassetid://121441175003606",
 				"EmissiveStrength": 1.0,
 				"EmissiveTint": [
 					1,
@@ -60,7 +60,7 @@
 				"MetalnessMapContent": "rbxassetid://112849041465669",
 				"RoughnessMapContent": "rbxassetid://132680945021575",
 				"NormalMapContent": "rbxassetid://128638293593213",
-				"EmissiveMaskContent": "rbxassetid://73943389660365",
+				"EmissiveMaskContent": "rbxassetid://121441175003606",
 				"EmissiveStrength": 1.0,
 				"EmissiveTint": [
 					1,
@@ -73,11 +73,11 @@
 			"Name": "Body",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://89349628426914",
-				"MetalnessMapContent": "rbxassetid://85215576031995",
-				"RoughnessMapContent": "rbxassetid://103733267813343",
-				"NormalMapContent": "rbxassetid://135710133439806",
-				"EmissiveMaskContent": "rbxassetid://82386154516875",
+				"ColorMapContent": "rbxassetid://114392308098129",
+				"MetalnessMapContent": "rbxassetid://87146244955509",
+				"RoughnessMapContent": "rbxassetid://90021394587131",
+				"NormalMapContent": "rbxassetid://129864300103231",
+				"EmissiveMaskContent": "rbxassetid://135089893114082",
 				"EmissiveStrength": 1.6,
 				"EmissiveTint": [
 					1,
@@ -90,11 +90,11 @@
 			"Name": "Horns",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://89349628426914",
-				"MetalnessMapContent": "rbxassetid://85215576031995",
-				"RoughnessMapContent": "rbxassetid://103733267813343",
-				"NormalMapContent": "rbxassetid://135710133439806",
-				"EmissiveMaskContent": "rbxassetid://82386154516875",
+				"ColorMapContent": "rbxassetid://114392308098129",
+				"MetalnessMapContent": "rbxassetid://87146244955509",
+				"RoughnessMapContent": "rbxassetid://90021394587131",
+				"NormalMapContent": "rbxassetid://129864300103231",
+				"EmissiveMaskContent": "rbxassetid://135089893114082",
 				"EmissiveStrength": 1.6,
 				"EmissiveTint": [
 					1,
@@ -107,11 +107,11 @@
 			"Name": "Stars",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://89349628426914",
-				"MetalnessMapContent": "rbxassetid://85215576031995",
-				"RoughnessMapContent": "rbxassetid://103733267813343",
-				"NormalMapContent": "rbxassetid://135710133439806",
-				"EmissiveMaskContent": "rbxassetid://82386154516875",
+				"ColorMapContent": "rbxassetid://114392308098129",
+				"MetalnessMapContent": "rbxassetid://87146244955509",
+				"RoughnessMapContent": "rbxassetid://90021394587131",
+				"NormalMapContent": "rbxassetid://129864300103231",
+				"EmissiveMaskContent": "rbxassetid://135089893114082",
 				"EmissiveStrength": 1.6,
 				"EmissiveTint": [
 					1,
