@@ -20,6 +20,7 @@ export type State = {
 	power: number,
 	kick: number, -- a jolt of the plates, dies away
 	flush: number, -- a rush of heat, dies away
+	hidden: number, -- first person: until this moment (os.clock) the axe itself is not seen
 	token: number, -- of the last swing
 	way: Vector3, -- where the head flies, a unit vector
 }
@@ -149,6 +150,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		power = 0,
 		kick = 0,
 		flush = 0,
+		hidden = 0,
 		token = 0,
 		way = Vector3.yAxis,
 	}
@@ -193,6 +195,12 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	local tiles: { Tile } = {}
 	local level, heat, t = 0, 0, 0
 	local calm, last = 1, root.CFrame * TIP
+	local pieces: { MeshPart } = {}
+	for _, one in model:GetChildren() do
+		if one:IsA("MeshPart") then
+			table.insert(pieces, one)
+		end
+	end
 	return {
 		step = function(dt, goal, power)
 			t += dt
@@ -207,7 +215,18 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			local full = math.clamp((heat - 0.85) / 0.15, 0, 1)
 			local phase = (t * BEAT) % 1
 			local beat = full * (math.exp(-((phase - 0.1) / 0.06) ^ 2) + 0.6 * math.exp(-((phase - 0.34) / 0.07) ^ 2))
-			local eyes = if ViewAngle.first() then 0.35 else 1
+			local first = ViewAngle.first()
+			local eyes = if not first then 1 elseif os.clock() < state.hidden then 0 else 0.35
+			if first then
+				-- a wind-up carries the axe past the eyes: what comes too close goes see-through
+				local eye = workspace.CurrentCamera.CFrame.Position
+				for _, part in pieces do
+					local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
+					local away = (at - at:Max(-half):Min(half)).Magnitude
+					local clear = if eyes == 0 then 1 else math.clamp((1.1 - away) / 0.5, 0, 1)
+					part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, clear)
+				end
+			end
 
 			-- the glow round the edge is for a resting axe: in a fast one it would be a flat sheet
 			local tip = root.CFrame * TIP
@@ -304,6 +323,7 @@ end
 local TEAR = 0.64 -- the haft leaves the ground
 local OPEN = 0.95 -- the first lump bursts
 local FINALE = 1.16
+local ARRIVED = FINALE + 0.24 -- first person: the finished axe is in the hand
 local FLOAT = CFrame.new(0.5, 0.1, -7) -- first person: the axe is built here, before the eyes, and then flies to the hand
 
 local function smooth(k: number): number
@@ -321,6 +341,9 @@ function Body.forge(char: Model, root: BasePart, close: boolean)
 	local ahead = pivot.LookVector -- the camera is behind: stones fly ahead
 	local ground = floor.position.Y
 	local started = os.clock()
+	if close then
+		state.hidden = started + ARRIVED -- until then only the copy before the eyes is seen
+	end
 
 	-- where a piece of the axe is now
 	local function seat(piece: BasePart): CFrame
@@ -332,7 +355,8 @@ function Body.forge(char: Model, root: BasePart, close: boolean)
 			* FLOAT
 			* CFrame.Angles(0, 2.4 * (1 - smooth(age / 1.1)), -0.35)
 			* CFrame.new(-0.6, -2.2 - 1.5 * (1 - smooth(age / 0.5)), 0)
-		return eye:Lerp(root.CFrame, smooth((age - FINALE) / 0.24)) * root.CFrame:ToObjectSpace(piece.CFrame)
+		return eye:Lerp(root.CFrame, smooth((age - FINALE) / (ARRIVED - FINALE)))
+			* root.CFrame:ToObjectSpace(piece.CFrame)
 	end
 	-- the finished piece, shown before the axe itself has faded in; `grow`: it runs out of the hand along the haft
 	local function shown(piece: MeshPart, from: number, grow: number?)
@@ -363,7 +387,7 @@ function Body.forge(char: Model, root: BasePart, close: boolean)
 		radius = 6.2,
 		amount = 11,
 		open = -ahead,
-		big = 0.62,
+		big = 0.85,
 		from = 0.1,
 		every = 0.035,
 		blast = FINALE,

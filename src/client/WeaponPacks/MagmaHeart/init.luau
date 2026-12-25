@@ -209,10 +209,12 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 	end
 	local scale, blast = held.scale, 1.25
 	-- a giant asks for more: twice as high at 22 studs, but less wide, so that the wielder stays in sight
-	local tall = 5.5
+	local tall, half = 5.5, 0
 	for _, one in caught do
-		tall = math.max(tall, Souls.bodyOf(one):GetExtentsSize().Y)
+		local size = Souls.bodyOf(one):GetExtentsSize()
+		tall, half = math.max(tall, size.Y), math.max(half, size.X / 2, size.Z / 2)
 	end
+	half = math.min(half, 12)
 	local big = math.sqrt(math.min(tall / 5.5, 4))
 	local wide = math.sqrt(big)
 	local frame = Lava.frame(floor, between(0, 6.28))
@@ -282,7 +284,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		Lava.splash(frame, 2.6 * wide, 1)
 		for i = 1, 6 do
 			local angle = i * 1.047 + 0.4
-			local far = between(6, 9.5)
+			local far = math.max(between(6, 9.5), half + between(0.5, 2)) -- outside the body, or it hides them
 			local side = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			if frame:VectorToWorldSpace(side):Dot(open) > 0.45 then
 				continue

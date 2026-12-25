@@ -49,9 +49,9 @@ return {
 			},
 			MagmaHeartReap = {
 				body = "MagmaHeartReap",
-				trail = { 0.24, 0.56 },
+				trail = { 0.24, 0.62 },
 				hit = 0.4,
-				gap = 0.6,
+				gap = 0.76,
 				step = 3,
 				power = 0.8,
 			},

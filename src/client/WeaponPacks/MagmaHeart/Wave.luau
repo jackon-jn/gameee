@@ -6,10 +6,10 @@ local Lava = require(script.Parent.Lava)
 local RINGS = 20 -- pairs of bones, ring 0 is the tail
 local NATURAL = 7 -- studs, length of the piece
 local MIDDLE = Vector3.new(0.005, -0.012, 0.039) -- as in Lava.SHAPES
-local HALF = 1.3 -- half the width in studs
-local LONG = 11 -- longest strip in studs
+local HALF = 1.5 -- half the width in studs
+local LONG = 17 -- longest strip in studs
 local FINE = 0.35 -- studs between two points of the way
-local SETTLE = 0.3 -- seconds from the end of the cut to nothing
+local SETTLE = 0.4 -- seconds from the end of the cut to nothing
 local EYE = 5.2 -- in first person the strip is never nearer than this
 local LOW = math.rad(27) -- in first person it stays inside this height of the view
 
@@ -98,7 +98,7 @@ function Wave.cut(cut: Cut)
 		end
 		local gone = if ended then math.clamp((age - ended) / SETTLE, 0, 1) else 0
 		local tail = math.max(way - LONG * cut.size, 0)
-		tail += (way - tail) * gone ^ 1.6
+		tail += (way - tail) * gone ^ 2.5
 		if #points < 4 or way - tail < 0.6 then
 			part.Transparency = 1
 			return
@@ -135,7 +135,7 @@ function Wave.cut(cut: Cut)
 			flip = if votes < 0 then -1 else 1
 		end
 		part.CFrame = CFrame.new(middle)
-		local wide = HALF * cut.size * (1 - gone ^ 2) * math.min(0.4 + (way - tail) / 5, 1)
+		local wide = HALF * cut.size * (1 - gone ^ 2) * math.min((way - tail) / 14, 1)
 		for i = 1, RINGS do
 			local x = side[i] * flip * (if cut.close then 3 else 0.9) + out[i]
 			x = if x.Magnitude > 0.01 then -x.Unit else Vector3.xAxis

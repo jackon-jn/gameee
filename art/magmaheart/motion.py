@@ -98,10 +98,45 @@ def held(c, packs):
     return times, tips, out
 
 
-def cleared(out, *how):
+def away(out, weapon):
+    """A turn of the wrist cannot always free a haft held in both hands above the head: there the hands move aside too."""
+    n, points = len(out["Root"]), retarget.outline(weapon)[0]
+    arms = [hand(out, 1, i) for i in range(n)]
+    axes = [turn @ out["Grip"][i][0] for i, (turn, _) in enumerate(arms)]
+    moved = np.zeros((n, 3))
+
+    def out_of(i):
+        worst, way = 0, np.zeros(3)
+        at = arms[i][1] + moved[i] + points @ axes[i].T
+        neck, blocks = out["Neck"][i][0], [(np.eye(3), np.zeros(3), (1, 1, 0.5))]
+        blocks.append((neck, np.array([0, 1, 0]) + neck @ np.array([0, 0.5, 0]), (0.6, 0.6, 0.6)))
+        for joint, x in (("LeftHip", -1), ("RightHip", 1)):
+            turn, p = out[joint][i]
+            blocks.append((turn, np.array([x, -1, 0]) + p + turn @ np.array([-0.5 * x, -1, 0]), (0.5, 1, 0.5)))
+        for turn, middle, half in blocks:
+            q = (at - middle) @ turn
+            gap = np.array(half) + 0.08 - np.abs(q)
+            k = gap.min(1).argmax()
+            if gap[k].min() > worst:
+                axis = gap[k].argmin()
+                worst, way = gap[k].min(), turn[:, axis] * np.sign(q[k, axis])
+        return way * worst
+
+    for k in range(60):
+        moved += np.array([out_of(i) for i in range(n)])
+        if k < 50:
+            moved = moved * 0.6 + smooth(moved, 2) * 0.4
+    print(f"  hands moved aside up to {np.linalg.norm(moved, axis=1).max():.2f} studs")
+    for i in range(n):
+        turn = reach(out, 1, i, arms[i][1] + moved[i])
+        out["Grip"][i] = (turn.T @ axes[i], np.zeros(3))
+
+
+def cleared(out, hilt=True, weapon="sword"):
     slide = out.pop("slide", None)
-    out = clear(out, *how)
+    out = clear(out, hilt, weapon)
     if slide is not None:
+        away(out, weapon)
         left(out, slide)
     return out
 
