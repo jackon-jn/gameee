@@ -51,6 +51,10 @@ return function()
 		"the vitals are as tall as their rows and gaps"
 	)
 	assert(CombatUIConfig.MENU.touchSize >= 44, "a menu button is a full touch target")
+	for _, width in { 667, 844, 932 } do
+		local left = CombatUIConfig.vitalsCentre(width, false) - vitals.touchWidth / 2
+		assert(left >= 100, `the vitals run into the thumbstick at {width} px`)
+	end
 	for _, screen in { Vector2.new(667, 375), Vector2.new(844, 390) } do
 		local barTop = CombatUIConfig.stackTop(true) + CombatUIConfig.touchSlot(screen.X)
 		assert(CombatUIConfig.lineTop(true) >= barTop + bar.gap, "a hint stands clear of the open tool bar")

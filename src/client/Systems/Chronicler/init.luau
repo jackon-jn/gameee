@@ -12,6 +12,7 @@ local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local Minimap = require(script.Parent.Minimap)
 local CombatHud = require(script.Parent.CombatHud)
 local Dialogue = require(script.Parent.Dialogue)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -173,6 +174,11 @@ local function showProse(text: string, urgent: boolean)
 	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
 		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
+	local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+	if touch and centre then
+		page.Position = UDim2.new(0, centre, 1, -free)
+		page.Size = UDim2.new(0, width, PROSE_HEIGHT, 0)
+	end
 	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0

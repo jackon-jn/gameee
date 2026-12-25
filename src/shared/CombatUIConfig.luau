@@ -17,13 +17,13 @@ CombatUIConfig.SLOTS = {
 } :: { Slot }
 
 -- The bottom centre: with a mouse or gamepad one line of `slots` `slot` px places (Q E R F and two potions, CombatHud),
--- `bottom` px above the screen edge; on touch Tools and the two potions, `touchBottom` px up, clear of the touch row. The
--- vitals stand above them. The tools on keys 1 to 6 (client Hotbar) show only when wanted, `tool` px on a PC.
-CombatUIConfig.HOTBAR = { slots = 6, slot = 48, tool = 40, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
+-- `bottom` px above the screen edge; on touch Tools and the two potions, `touchBottom` px up, clear of the touch row, and
+-- the vitals lie along the bottom edge (with a mouse or gamepad they stand above the line). The tools on keys 1 to 6 (client Hotbar) show only when wanted, `tool` px on a PC.
+CombatUIConfig.HOTBAR = { slots = 6, slot = 64, tool = 40, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
 -- The vitals (CombatHud Vitals): a row of text, the health line, the stamina and the mana line, then the row of what is
 -- on you (buffs, debuffs, hurt limbs), `gap` px apart.
 CombatUIConfig.VITALS =
-	{ width = 328, touchWidth = 262, text = 16, health = 8, line = 5, chips = 16, gap = 4, tall = 66 }
+	{ width = 328, touchWidth = 220, touchBottom = 8, text = 16, health = 8, line = 5, chips = 16, gap = 4, tall = 66 }
 -- The system menu's buttons (CombatHud Menu): under the minimap, or in a row along the top on touch.
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28
@@ -72,8 +72,18 @@ end
 -- Pixels from the bottom edge to the free space above the hotbar and the vitals.
 function CombatUIConfig.stackTop(touch: boolean): number
 	local bar = CombatUIConfig.HOTBAR
-	local top = if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot
-	return top + bar.gap + CombatUIConfig.VITALS.tall + bar.gap
+	if touch then
+		return bar.touchBottom + CombatUIConfig.SIZES.touch + bar.gap
+	end
+	return bar.bottom + bar.slot + bar.gap + CombatUIConfig.VITALS.tall + bar.gap
+end
+
+-- The touch vitals' centre from the left edge of a screen `width` px wide: the middle, or left of it where the movement
+-- row (up to three 56 px buttons, 64 apart, left of the jump button) would reach into them.
+function CombatUIConfig.vitalsCentre(width: number, big: boolean): number
+	local jumpLeft = if big then 170 else 95 -- as Theme.touchRowPosition
+	local row = jumpLeft + 10 + 2 * 64 + 56
+	return math.min(width / 2, width - row - CombatUIConfig.HOTBAR.gap - CombatUIConfig.VITALS.touchWidth / 2)
 end
 
 -- Where hints, story lines and chips stand: above the tool bar's row, which opens at `stackTop` (client Hotbar).

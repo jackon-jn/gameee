@@ -38,7 +38,7 @@ local manaFill: Frame
 local chips: Frame
 local humanoidLinks: { RBXScriptConnection } = {}
 
--- A thin line with a diamond on each end: its fill and its frame.
+-- A thin line: its fill and its frame.
 local function line(name: string, height: number, color: Color3, order: number): (Frame, Frame)
 	local back = Instance.new("Frame")
 	back.Name = name
@@ -56,8 +56,6 @@ local function line(name: string, height: number, color: Color3, order: number):
 	fill.ZIndex = 2
 	Theme.corner(fill, 2)
 	fill.Parent = back
-	Theme.gem(back, 0, 0.5, height)
-	Theme.gem(back, 1, 0.5, height)
 	return fill, back
 end
 
@@ -279,7 +277,13 @@ end
 -- Bottom-centre, on top of the hotbar.
 function Vitals.layout(touch: boolean)
 	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
-	root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(touch))
+	if touch then
+		local size = (root.Parent :: ScreenGui).AbsoluteSize
+		local x = CombatUIConfig.vitalsCentre(size.X, math.min(size.X, size.Y) > 500)
+		root.Position = UDim2.new(0, x, 1, -SIZE.touchBottom)
+	else
+		root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(false))
+	end
 end
 
 return Vitals
