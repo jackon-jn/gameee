@@ -43,7 +43,7 @@ export type Data = {
 }
 -- What a tab hands back: its root frame, and a refresh for new data (nil until the first snapshot arrives).
 export type Tab = { root: Frame, update: (data: Data?) -> () }
-export type Ctx = { phone: () -> boolean, chapters: () -> (number, { number }) }
+export type Ctx = { phone: () -> boolean, open: () -> boolean, chapters: () -> (number, { number }) }
 
 local function num(v: any, default: number): number
 	return if type(v) == "number" and v == v then v else default
