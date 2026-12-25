@@ -325,7 +325,9 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	function worn.drop()
-		light(false)
+		if model.Parent then
+			light(false)
+		end
 		for _, pane in ring do
 			pane.part:Destroy()
 		end
