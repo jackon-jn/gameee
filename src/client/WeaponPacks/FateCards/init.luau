@@ -88,7 +88,7 @@ local pack = {
 		local tall = size.Y > 8
 		local place = if tall then middle + Vector3.new(0, size.Y * 0.18, 0) else at + Vector3.new(0, 0.5, 0)
 		local eye = (place - workspace.CurrentCamera.CFrame.Position).Magnitude
-		local big = math.clamp(size.Y / 5.5, 1, 2.6) * math.clamp(eye / 22, 0.6, 1.5)
+		local big = math.clamp(size.Y / 5.5, 1, 1.8) * math.clamp(eye / 22, 0.6, 1.25)
 		local lift = math.max(size.X, size.Z) / 2 + 1
 		for _, cut in cuts do
 			Light.cut(

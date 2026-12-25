@@ -115,15 +115,19 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 	end)
 end
 
--- A ray that shoots from `from` along `way` (its length: how far) and is gone.
+-- A ray that shoots from `from` along `way` (its length: how far) and is gone. Both its ends run out to a point.
 function Light.ray(from: Vector3, way: Vector3, wide: number, life: number)
-	local beams = make(COMET, 0.5)
+	local back, front = make(COMET, 0.5), make(COMET, 0.5)
 	Stage.run(life, function(t)
 		local u = t / life
 		local head, tail = 1 - (1 - u) ^ 3, u * u
-		lay(beams, from + way * tail, way * 0.1, from + way * head, way * 0.1, wide * (1 - u), 0)
+		local widest = tail + (head - tail) * 0.3
+		local thick, lean = wide * (1 - u), way * 0.05
+		lay(back, from + way * tail, lean, from + way * widest, lean, 0, thick)
+		lay(front, from + way * widest, lean, from + way * head, lean, thick, 0)
 	end, function()
-		beams.part:Destroy()
+		back.part:Destroy()
+		front.part:Destroy()
 	end)
 end
 

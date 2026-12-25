@@ -88,7 +88,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 		local flat = Vector3.new(away.X, 0, away.Z)
 		local out = if flat.Magnitude > 0.3 then flat.Unit else frame.RightVector
 		if i % 2 == 0 then -- light shoots out between them
-			Light.ray(middle + away * 0.7, (up + out * 0.5).Unit * s * 0.9, 0.12 * s, 0.3)
+			Light.ray(middle + away * 0.7, (up + out * 0.5).Unit * s * 1.5, 0.24 * s, 0.42)
 		end
 		task.delay(LIE, function()
 			for j = 1, if rich < 0.6 then 2 else 3 do
@@ -97,7 +97,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 				local speed = 30 + 16 * math.noise(i * 1.3, j * 2.9)
 				local start = Vector3.new(middle.X, center.Y, middle.Z) + way * math.max(flat.Magnitude, inside)
 				local axis = way:Cross(Vector3.yAxis)
-				local spin, size = -(6 + 3 * j), s * (0.2 + 0.05 * ((i + j) % 3))
+				local spin, size = -(6 + 3 * j), s * (0.28 + 0.06 * ((i + j) % 3))
 				local rise = 5 + 3 * ((i + j) % 3)
 				local life = 0.5 + 0.06 * ((i * j) % 3)
 				Stage.fly(name, life, function(t)
@@ -118,12 +118,12 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 	end
 	Kit.mark(floor, Kit.T.crack, s * 2.3, 2.2, Stage.DEEP, 0.1)
 	Kit.crater(floor, s * 0.85, math.ceil(11 * rich), 1.1, true)
-	Kit.fling(floor, math.ceil(14 * rich), 38, 0.6)
+	Kit.fling(floor, math.ceil(6 * rich), 30, 0.5)
 	local rays = if rich < 0.6 then 7 else 11
 	for i = 1, rays do -- the light in the cracks runs out along the ground, torn gold behind it
 		local way = CFrame.Angles(0, (i + 0.35 * math.noise(i * 2.3)) / rays * math.pi * 2, 0).LookVector
-		local from = floor.position + way * math.max(s * 0.3, inside) + Vector3.new(0, 0.5, 0)
-		Light.ray(from, way * s * (1.5 + 0.5 * math.noise(i * 1.9, 4)), 0.16 * s, 0.42)
+		local from = floor.position + way * math.max(s * 0.3, inside) + Vector3.new(0, 1.3, 0)
+		Light.ray(from, way * s * (1.9 + 0.6 * math.noise(i * 1.9, 4)), 0.28 * s, 0.55)
 		Stage.leaf(from, way * 44 + Vector3.new(0, 6, 0), math.ceil(3 * rich), 0.25, 0.9, 0.6)
 	end
 end
