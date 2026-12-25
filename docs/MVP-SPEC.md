@@ -1374,7 +1374,7 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 
 ### Screens (clients `Gathering`, `Mining`, `Herbs`)
 
-- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar.
+- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar, above the node or, on a phone, in the right end of the top strip (the HUD covers the middle of a phone screen).
 - A blow flashes the node white (not the one that breaks it) and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
 - Poison: a dark violet edge that pulses, and the seconds left.
 
