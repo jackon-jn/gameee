@@ -12,6 +12,7 @@ local BodyGear = require(script.Parent.BodyGear)
 local Frontier = require(script.Parent.Frontier)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
+local MemoryBook = require(script.Parent.MemoryBook)
 
 local SENSE_PERIOD = 0.3 -- seconds between target checks
 local SLEEP_PERIOD = 1
@@ -67,6 +68,9 @@ local function pay(kind: Data.Kind, home: Vector3, p: Vector3)
 			if kind.item then
 				Inventory.add(player, kind.item, 1)
 			end
+			if kind.boss then
+				MemoryBook.record(player, "mini:" .. kind.name, kind.name)
+			end
 		end
 	end
 end
@@ -86,7 +90,8 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 	local root = model.PrimaryPart :: BasePart
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	model:PivotTo(CFrame.new(home))
-	model:SetAttribute("BossId", if kind.boss then kind.name else nil) -- the Memory Book writes it as the name
+	-- Combat, BossPhases, PartBreaks, the boss bar and the music tell a boss by it.
+	model:SetAttribute("BossId", if kind.boss then kind.name else nil)
 	model:SetAttribute("Alive", true)
 	model:SetAttribute("StrikeRadius", kind.radius)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
