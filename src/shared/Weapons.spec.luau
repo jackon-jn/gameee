@@ -63,6 +63,26 @@ return function()
 	Weapons.next(slack, sword, 0, 0)
 	assert(Weapons.next(slack, sword, sword.gaps[1] - 0.05, 0.1) == 2, "slack accepts an early click")
 
+	-- Fast clicking: the server forgives early clicks, the client runs a frame late, and both still play the same blows.
+	local client, server = Weapons.newState(), Weapons.newState()
+	local shown, struck = {}, {}
+	for tick = 0, 3000 do
+		local at = tick / 100
+		local a = Weapons.next(client, sword, at, 0)
+		local b = Weapons.next(server, sword, at, 0.1)
+		if a then
+			table.insert(shown, a)
+		end
+		if b then
+			table.insert(struck, b)
+		end
+		assert(math.abs(#shown - #struck) <= 1, "client and server stay on the same blow")
+	end
+	for i = 1, math.min(#shown, #struck) do
+		assert(shown[i] == struck[i], `blow {i} is the same on both`)
+	end
+	assert(#shown > 30, "a long fight")
+
 	-- A weapon full of souls strikes its last blow next, and the combo starts again after it.
 	local filled = Weapons.newState()
 	assert(Weapons.next(filled, sword, 0, 0, true) == sword.hits, "full: the last hit at once")
