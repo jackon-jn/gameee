@@ -184,4 +184,15 @@ function Body.new(id: string, role: string, name: string, look: number, at: Vect
 	return person
 end
 
+-- They remember who struck; the mark is taken away once it has run out, so none pile up.
+function Body.wary(person: Person, player: Player)
+	local name = `Wary{player.UserId}`
+	person.model:SetAttribute(name, workspace:GetServerTimeNow() + Config.WARY)
+	task.delay(Config.WARY + 1, function()
+		if (tonumber(person.model:GetAttribute(name)) or 0) <= workspace:GetServerTimeNow() then
+			person.model:SetAttribute(name, nil)
+		end
+	end)
+end
+
 return Body

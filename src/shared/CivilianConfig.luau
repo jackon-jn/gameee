@@ -103,6 +103,9 @@ CivilianConfig.POSTS = {
 	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
 } :: { Post }
 CivilianConfig.VILLAGE_LIVE = 350 -- studs from a village's centre: its people move only while a player is this near
+-- Weather ids: under WET the meeting places empty, under FOUL everyone goes home.
+CivilianConfig.WET = { Rain = true, Snow = true } :: { [string]: boolean }
+CivilianConfig.FOUL = { Storm = true, Blizzard = true } :: { [string]: boolean }
 CivilianConfig.VILLAGE_BOSS = 400 -- studs from the centre at which a boss sends everyone home
 CivilianConfig.MIDDAY = { from = 11.5, to = 13.5 } -- clock hours at the meeting place
 CivilianConfig.EVENING = 17 -- from this hour, the meeting place or a stall

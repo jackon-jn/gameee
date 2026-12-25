@@ -23,6 +23,7 @@ local LANE = 2.5 -- studs beside a shared spot each person keeps to
 local STARE = 4
 local STEP_BACK = 8
 local TALK_TIME = 8
+local TALK_MAX = 60 -- seconds someone stays at most while the player who spoke to them is still close
 
 type Villager = {
 	body: Body.Person,
@@ -38,7 +39,10 @@ type Villager = {
 	failed: boolean, -- one search for this walk found nothing
 	stood: Config.Place?, -- the last place they got to
 	paths: { [string]: { Vector3 } }, -- ways already found, kept for the trip back
+	blocked: boolean, -- a step toward the goal found no ground; only a path will do
 	holdUntil: number, -- stands and stares, or talks
+	talker: Player?,
+	talkEnds: number,
 	fleeUntil: number,
 }
 type Home = { village: Villages.Village, people: { Villager }, live: boolean }
@@ -92,6 +96,16 @@ local function rest(v: Villager, now: number)
 	end
 end
 
+-- No way through: gone from here, and at the goal a moment later.
+-- shortcut: a figure can be seen to vanish; give the village a clear way if that shows
+local function giveUp(v: Villager)
+	local later = workspace:GetServerTimeNow()
+	v.route, v.blocked, v.unchecked = nil, false, false
+	Body.place(v.body, v.goal, "Gone", later)
+	show(v, true)
+	v.holdUntil = later + UNSEEN
+end
+
 local function search(v: Villager, from: Vector3, now: number)
 	searched, v.searching = true, true
 	local goal = v.goal
@@ -125,12 +139,8 @@ local function search(v: Villager, from: Vector3, now: number)
 			end
 		elseif not v.failed then
 			v.failed, v.retryAt = true, now + RETRY
-		else -- no way through: gone from here, and there a moment later
-			-- shortcut: a figure can be seen to vanish; give the village a clear way if that shows
-			local later = workspace:GetServerTimeNow()
-			Body.place(v.body, goal, "Gone", later)
-			show(v, true)
-			v.holdUntil = later + UNSEEN
+		else
+			giveUp(v)
 		end
 	end)
 end
@@ -153,7 +163,7 @@ local function walk(v: Villager, now: number)
 		return
 	end
 	if v.unchecked then
-		if now < v.retryAt or workspace:Raycast(here + CHEST, v.goal - here, Body.mapRays()) then
+		if now < v.retryAt or v.blocked or workspace:Raycast(here + CHEST, v.goal - here, Body.mapRays()) then
 			if body.speed > 0 then
 				Body.stand(body, "Idle", now)
 			end
@@ -165,8 +175,16 @@ local function walk(v: Villager, now: number)
 		v.unchecked = false
 	end
 	show(v, false)
+	if state == "Flee" then
+		body.prompt.Enabled = false -- nobody running stops to talk
+	end
 	if not Body.toward(body, goal, speed, state, now) then
-		v.route, v.unchecked = nil, true
+		v.paths = {} -- a way that no longer holds
+		if v.blocked then
+			giveUp(v)
+		else
+			v.route, v.unchecked, v.blocked = nil, true, true
+		end
 	end
 end
 
@@ -183,6 +201,7 @@ local function send(v: Villager, hour: number, wet: boolean, danger: boolean, no
 		return
 	end
 	v.place, v.goal, v.route, v.unchecked, v.retryAt, v.failed = place, goal, nil, true, 0, false
+	v.blocked = false
 	local known = v.paths[`{v.stood}>{place}`]
 	if known and not jump and (Body.at(v.body, now) - known[1]).Magnitude < 2 * LANE then -- only from where it starts
 		v.route, v.corner, v.unchecked = known, 2, false
@@ -192,6 +211,12 @@ local function send(v: Villager, hour: number, wet: boolean, danger: boolean, no
 		Body.place(v.body, goal, "Walk", now)
 		rest(v, now)
 	end
+end
+
+-- Whoever spoke to them is still beside them: walking off would close the box in the middle of a line.
+local function inTalk(v: Villager, walkers: { [Player]: Body.Walker }, now: number): boolean
+	local w: Body.Walker? = if v.talker then walkers[v.talker] else nil
+	return w ~= nil and now < v.talkEnds and (Body.at(v.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
 end
 
 local function bossNear(centre: Vector2): boolean
@@ -213,7 +238,8 @@ function Village.step(walkers: { [Player]: Body.Walker }, now: number)
 	end
 	local hour = WorldClock.phaseAt(now - start)
 	local weather = workspace:GetAttribute("Weather")
-	local foul = weather == "Storm" or workspace:GetAttribute("Eclipse") == 1
+	local wet = Config.WET[tostring(weather)] == true
+	local foul = Config.FOUL[tostring(weather)] == true or workspace:GetAttribute("Eclipse") == 1
 	searched = false
 	for _, home in villages do
 		local live = false
@@ -230,8 +256,9 @@ function Village.step(walkers: { [Player]: Body.Walker }, now: number)
 		end
 		local danger = foul or bossNear(home.village.centre)
 		for _, v in home.people do
-			if now >= v.holdUntil then
-				send(v, hour, weather == "Rain", danger, now, woke)
+			if now >= v.holdUntil and (danger or not inTalk(v, walkers, now)) then
+				v.talker = nil
+				send(v, hour, wet, danger, now, woke)
 				walk(v, now)
 			end
 			Body.step(v.body, now)
@@ -245,7 +272,7 @@ local function answer(v: Villager, reaction: Races.Reaction, at: Vector3)
 		return
 	end
 	local here = Body.at(v.body, now)
-	v.stood = nil
+	v.stood, v.talker = nil, nil
 	v.place = nil -- whatever happens, they pick their way again afterwards
 	if reaction == "Home" then
 		v.fleeUntil, v.holdUntil = now + Config.FLEE_TIME, 0
@@ -277,7 +304,7 @@ function Village.witness(player: Player, at: Vector3, victim: Body.Person?)
 		for _, v in home.people do
 			local isVictim = v.body == victim
 			if v.body.state ~= "Gone" and (isVictim or Body.sees(Body.at(v.body, now), at)) then
-				v.body.model:SetAttribute(`Wary{player.UserId}`, now + Config.WARY)
+				Body.wary(v.body, player)
 				if not isVictim then
 					local reaction: Races.Reaction, delay = Races.react(home.village.race, v.i)
 					task.delay(delay, function()
@@ -316,14 +343,17 @@ local function add(
 		failed = false,
 		stood = nil,
 		paths = {},
+		blocked = false,
 		holdUntil = 0,
+		talker = nil,
+		talkEnds = 0,
 		fleeUntil = 0,
 	}
 	table.insert(home.people, v)
 	PartBreaks.watch(body.model, function(from)
 		if struck(from, body) then
 			v.fleeUntil, v.holdUntil = workspace:GetServerTimeNow() + Config.FLEE_TIME, 0
-			v.place, v.stood = nil, nil
+			v.place, v.stood, v.talker = nil, nil, nil
 			body.prompt.Enabled = false
 		end
 	end)
@@ -341,6 +371,7 @@ local function add(
 		then
 			Body.stand(body, "Talk", talkAt, Body.yawTo(here, root.Position))
 			v.holdUntil = talkAt + TALK_TIME
+			v.talker, v.talkEnds = player, talkAt + TALK_MAX
 		end
 	end)
 	body.model.Parent = folder
