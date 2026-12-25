@@ -4,6 +4,8 @@ The first thing a player sees: the Spawn Terrace above the town, then a round pl
 
 Owner of every system in this file: **jackon-jn**, except where a line names omivie's Combat.
 
+Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns which file and the feel targets are in [spec/PHASE1.md](spec/PHASE1.md).
+
 ## Tags and attributes the code reads
 
 | Tag | On | Attributes | Read by |
@@ -204,7 +206,7 @@ keys of the input in use, under Movement, Combat and skills, Interface) and **Pl
 Roblox one is off). A row is as tall as its text, so rows never overlap. The wax seal closes the window.
 
 Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
-`AmbienceVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
+`AmbienceVolume`, `MusicVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
 volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world

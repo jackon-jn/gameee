@@ -115,6 +115,15 @@ function DevTools.start()
 		end,
 		perSecond = 4,
 	}, pick)
+	-- Phase 1 admin commands (docs/spec/PHASE1.md). Locked: no command exists yet, so every allowed call is refused.
+	Net.on("DevTools.Run", {
+		check = function(player: Player, command: any, args: any): boolean
+			return marked(player) and type(command) == "string" and #command <= 24 and type(args) == "table"
+		end,
+		perSecond = 5,
+	}, function(player: Player, command: string)
+		Net.fire("DevTools.Reply", player, command, false, "Not built yet")
+	end)
 	Players.PlayerAdded:Connect(mark)
 	for _, player in Players:GetPlayers() do
 		task.spawn(mark, player)

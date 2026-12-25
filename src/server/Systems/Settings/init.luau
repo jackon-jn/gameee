@@ -12,6 +12,7 @@ PlayerData.register("Settings", {
 	SfxVolume = PlayerSettings.RANGES.SfxVolume.default,
 	UiVolume = PlayerSettings.RANGES.UiVolume.default,
 	AmbienceVolume = PlayerSettings.RANGES.AmbienceVolume.default,
+	MusicVolume = PlayerSettings.RANGES.MusicVolume.default,
 })
 
 local function saved(player: Player): { [string]: any }?

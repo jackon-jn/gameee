@@ -8,7 +8,7 @@ return function()
 		assert(range.default >= range.low and range.default <= range.high, `{key} default inside its range`)
 		assert(PlayerSettings.valid(key, range.default), `{key} default is valid`)
 	end
-	for _, key in { "MasterVolume", "SfxVolume", "UiVolume", "AmbienceVolume" } do
+	for _, key in { "MasterVolume", "SfxVolume", "UiVolume", "AmbienceVolume", "MusicVolume" } do
 		local range = PlayerSettings.RANGES[key]
 		assert(range.low == 0 and range.high == 100 and range.default == 100, `{key} is 0..100, default 100`)
 		assert(PlayerSettings.valid(key, 0) and PlayerSettings.valid(key, 100), `{key} takes both ends`)

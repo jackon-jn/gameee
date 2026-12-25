@@ -43,6 +43,8 @@ Contract.REMOTES = {
 	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
 	{ name = "Crafting.Make", direction = "toServer", payload = { "string" } }, -- Shared.Crafting recipe id
 	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only
+	{ name = "DevTools.Reply", direction = "toClient", payload = { "string", "boolean", "string" } }, -- admin command, done, message
+	{ name = "DevTools.Run", direction = "toServer", payload = { "string", "table" } }, -- admin command, arguments (docs/spec/PHASE1.md); admins only
 	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
@@ -265,6 +267,7 @@ Contract.SAVE = {
 			SfxVolume = "number",
 			UiVolume = "number",
 			AmbienceVolume = "number",
+			MusicVolume = "number",
 		},
 	},
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
