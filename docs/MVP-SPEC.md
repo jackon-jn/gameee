@@ -646,7 +646,7 @@ What the server's book wrote about a player gives them story points. `Chronicle.
 | `travellerHome` | 5 |
 | `firstVisit` | 3, on this server's list only (a place is new once on every server, so changing servers would farm it) |
 
-- Every other kind gives nothing: crimes, debts, standing, fish, the lines of the hunt. A player who only watched a boss or lit its fire has a share of 0 and gets no points. Nobody on the `Admins` list earns points or gets a row.
+- Every other kind gives nothing: crimes, debts, standing, fish, the lines of the hunt. A player who only watched a boss or lit its fire has a share of 0 and gets no points. Nobody on the `Admins` list earns points or gets a row. The sea monster (`SeaMonsters`) pays by place (`lootRadius`), not by damage, so it has no share: its fall writes no note and gives no points.
 - Today's list: this server since 0:00 UTC, in memory. `workspace.StoryToday` is JSON, the best first, at most 10 rows of `{ id, name, points }`; `[]` means nobody yet.
 - The list of all servers: the save field `Exploration.story` is the player's total. It goes to the ordered store of the shards (`MemoryShards_<PlaceId>`) under the scope `Story`, key = UserId, with `UpdateAsync`, and the larger value stays. At most one write per player in `WRITE_EVERY` (120 s); a total that is still behind when they leave goes out on their next visit. Every `BOARD_REFRESH` (120 s) the server reads the top 10 into `workspace.StoryAllTime`, in the same form. The attribute is missing until the first read works, and a list then says "not available". A read that fails later keeps the last list.
 - Names are display names (`Player.DisplayName`, or `UserService` for a player who is not here), never usernames.
