@@ -1,5 +1,6 @@
 --!strict
--- Tells the local player when they step off the arrival ground, where players can hurt each other, and back onto it.
+-- Tells the local player when they step off the arrival pads and the first-arrival hill, where players can hurt each
+-- other, and back onto them.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
