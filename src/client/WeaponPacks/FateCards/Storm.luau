@@ -81,20 +81,20 @@ local function slam(frame: CFrame, s: number, at: Vector3, rich: number)
 		Stage.give(model)
 		local center = frame * own
 		local away = center - middle
-		local push = away * 1.5 + up * (15 + 9 * math.noise(i * 1.7, 3)) + Vector3.new(0, 3, 0)
+		local push = away * 1.5 + up * (24 + 10 * math.noise(i * 1.7, 3)) + Vector3.new(0, 3, 0)
 		local axis = (away:Cross(up) + Vector3.new(0.01, 0, 0)).Unit
 		local spin = -(3 + (i % 3) * 1.6)
 		local gap = 1 + 0.012 * s
-		Stage.fly(name, LIE + 0.95, function(t)
+		Stage.fly(name, LIE + 1.1, function(t)
 			if t < LIE then -- the pieces lie a crack apart
 				return frame.Rotation + (middle + (frame * own - middle) * gap - frame:VectorToWorldSpace(own)), s
 			end
 			local u = t - LIE
 			local place = center + push * u - Vector3.new(0, 24 * u * u, 0)
 			return CFrame.new(place) * CFrame.fromAxisAngle(axis, spin * u) * frame.Rotation * CFrame.new(
-				-model.middle * s * (1 - ease(u, 0.35, 0.95))
+				-model.middle * s * (1 - ease(u, 0.5, 1.1))
 			),
-				s * (1 - ease(u, 0.35, 0.95))
+				s * (1 - ease(u, 0.5, 1.1))
 		end)
 	end
 	Stage.leaf(at + Vector3.new(0, 1.5, 0), Vector3.new(0, 34, 0), math.ceil(38 * rich), 0.95, 1.9)
