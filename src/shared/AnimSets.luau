@@ -179,6 +179,40 @@ function AnimSets.wallRun(phase: number, side: number): (Limbs, number, number)
 		-side * c.tilt
 end
 
+-- Carried by the sand of a full Sun Spear (docs/anims/sunspear.md): upright and calm over a disc of sand while it stands,
+-- leaning into its way with trailing legs while it glides. Degrees, studs, seconds.
+AnimSets.HOVER = {
+	lift = 1.4, -- how high the sand holds the body
+	bob = 0.07,
+	breath = 3.4, -- seconds of one rise and fall
+	lean = 14, -- into the way it glides
+	sprint = 8, -- more at a sprint
+	knee = 0.25, -- the left leg is drawn up
+}
+
+-- Hover at time `t`, gliding `side` (right) and `ahead` (each -1..1, a share of the normal speed), `sprint` 0..1: limbs
+-- and body, without the lift.
+function AnimSets.hover(t: number, side: number, ahead: number, sprint: number): (Limbs, CFrame)
+	local c = AnimSets.HOVER
+	local moving = math.min(math.sqrt(side * side + ahead * ahead), 1)
+	local still = 1 - moving
+	local wave = math.sin(TAU * t / c.breath)
+	local late = math.sin(TAU * t / c.breath - 0.9) -- the legs follow the body
+	local lean = c.lean + c.sprint * clamp01(sprint)
+	local trail, swing = lean * ahead, lean * side
+	local function leg(rest: number, more: number, knee: number, sway: number): CFrame
+		return CFrame.new(0, knee, 0)
+			* CFrame.Angles(rad(rest * still - more * trail + 2.5 * late * sway), 0, rad(-0.7 * swing))
+	end
+	return {
+		LeftHip = leg(14, 0.5, c.knee, 1),
+		RightHip = leg(-10, 1.7, 0, -0.7),
+		LeftShoulder = CFrame.Angles(rad(-12 - 1.8 * trail + 3 * late), 0, rad(-9)),
+		RightShoulder = CFrame.Angles(rad(28 + 14 * still), 0, rad(6)),
+	},
+		AnimSets.root(3 * still + trail, 0.7 * swing, c.bob * wave)
+end
+
 -- Feet on steps and slopes: a standing leg over higher ground slides up into the hip (a lower one hangs down a little)
 -- so the foot meets the ground under it. Studs.
 AnimSets.FEET = { up = 1.2, down = 0.5, omega = 18 }

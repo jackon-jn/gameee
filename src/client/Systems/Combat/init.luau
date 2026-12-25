@@ -160,6 +160,7 @@ local function tierScale(): number
 	local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string]
 	return if tier == nil then 1 elseif tier.motes >= 1 then 1 elseif tier.motes > 0 then 0.6 else 0.35
 end
+Combat.quality = tierScale -- share of the particles this machine gets
 
 local function stateOf(char: Model): CharState
 	local s = states[char]
@@ -540,6 +541,15 @@ end
 function Combat.free(char: Model): number
 	local s = states[char]
 	return if s and s.clip == nil then 1 - s.out else 0
+end
+
+-- The sand of a Sun Spear in the hand: "calm", or "full" when the next hit is the Sandstorm.
+function Combat.sand(char: Model): string?
+	local s = states[char]
+	if not (s and s.name == SAND and s.key and s.key.Parent == char and s.ready) or s.stowed then
+		return nil
+	end
+	return if isFull(s.key, SAND) then "full" else "calm"
 end
 
 -- The sword leaves the hand; the one on the back (Back.step) starts where it was held.

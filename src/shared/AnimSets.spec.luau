@@ -130,6 +130,32 @@ return function()
 		assert(feet.X > 0.5, "wall run: feet swing toward a wall on the right")
 	end
 
+	-- Hover: leans into its way with the legs behind, and never jumps.
+	do
+		local _, calm = AnimSets.hover(0, 0, 0, 0)
+		local fast, ahead = AnimSets.hover(0, 0, 1, 1)
+		local _, back = AnimSets.hover(0, 0, -1, 0)
+		local _, right = AnimSets.hover(0, 1, 0, 0)
+		assert(calm.UpVector.Y > 0.99, "hover: upright at rest")
+		assert(
+			ahead.UpVector.Z < -0.3 and back.UpVector.Z > 0.2 and right.UpVector.X > 0.1,
+			"hover: leans into its way"
+		)
+		assert(pitchOf(fast.RightHip) < -20 and pitchOf(fast.LeftHip) < 0, "hover: the legs trail")
+		local was, wasBody
+		for i = 0, 240 do
+			local go = math.sin(i / 38)
+			local limbs, body = AnimSets.hover(i / 60, go * 0.6, go, math.max(go, 0))
+			if was then
+				assert(angleBetween(wasBody, body) < 3, `hover: body smooth at {i}`)
+				for joint, limb in limbs :: any do
+					assert(angleBetween(was[joint], limb) < 3, `hover: {joint} smooth at {i}`)
+				end
+			end
+			was, wasBody = limbs :: any, body
+		end
+	end
+
 	-- Feet on steps: a leg reaches up at most FEET.up and down at most FEET.down.
 	assert(AnimSets.feetLift(5) == AnimSets.FEET.up and AnimSets.feetLift(-5) == -AnimSets.FEET.down, "feet: clamp")
 	assert(AnimSets.feetLift(0.4) == 0.4, "feet: follows a small step")
