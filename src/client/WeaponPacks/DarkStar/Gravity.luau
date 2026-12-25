@@ -12,8 +12,8 @@ local Gravity = {}
 
 Gravity.ID = "DarkStar"
 Gravity.HEAD = Vector3.new(0, 3.05, 0) -- the hole, seen from the hand
-Gravity.GOLD = Color3.fromRGB(255, 186, 66)
-Gravity.PALE = Color3.fromRGB(255, 226, 170)
+Gravity.GOLD = Color3.fromRGB(255, 158, 40)
+Gravity.PALE = Color3.fromRGB(255, 214, 140)
 Gravity.VIOLET = Color3.fromRGB(150, 58, 255)
 Gravity.MAGENTA = Color3.fromRGB(240, 52, 190)
 Gravity.DEEP = Color3.fromRGB(58, 14, 120)
@@ -166,8 +166,8 @@ function Gravity.ring(count: number, head: Color3, tail: Color3, cover: number?)
 			beam.Texture, beam.TextureMode, beam.TextureLength = STRIP, Enum.TextureMode.Stretch, 1
 			beam.TextureSpeed = if dark then 0.3 else 0.9
 			beam.Color = if dark then ColorSequence.new(DEEP) else ColorSequence.new(head, tail)
-			beam.LightEmission, beam.LightInfluence = if dark then 0 else 0.85, 0
-			beam.Brightness, beam.ZOffset = if dark then 1 else 2, if dark then -0.1 else 0
+			beam.LightEmission, beam.LightInfluence = if dark then 0 else 0.5, 0
+			beam.Brightness, beam.ZOffset = if dark then 1 else 1.25, if dark then -0.1 else 0
 			beam.Transparency = NumberSequence.new(1)
 			beam.Parent = hub
 			table.insert(
@@ -256,7 +256,7 @@ function Gravity.hole(): Hole
 			end
 		end
 	end
-	local rim = Gravity.ring(3, PALE, GOLD, 1.05)
+	local rim = Gravity.ring(3, GOLD, MAGENTA, 1.05)
 	return {
 		place = function(at, size, angle, level)
 			for _, p in parts do

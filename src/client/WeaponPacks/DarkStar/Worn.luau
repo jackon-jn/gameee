@@ -153,7 +153,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local plates, disc, discHome = platesOf(model)
 
 	local fall = Gravity.fall(2, 0.55, VIOLET)
-	local orbit = Gravity.ring(2, PALE, MAGENTA, 0.8)
+	local orbit = Gravity.ring(2, GOLD, MAGENTA, 0.8)
 	local cuff = Gravity.ring(2, GOLD, VIOLET, 0.85)
 	local chips: { { part: BasePart, size: Vector3, show: number } } = {}
 	for i = 1, CAUGHT do
@@ -163,9 +163,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	local rivers = {
-		river(handle, 2.7, ColorSequence.new(DEEP), 0.3, 0),
-		river(handle, 1.9, ColorSequence.new(MAGENTA, VIOLET), 0.26, 0.6),
-		river(handle, 0.8, ColorSequence.new(PALE, GOLD), 0.2, 1),
+		river(handle, 4.4, ColorSequence.new(DEEP), 0.5, 0),
+		river(handle, 3.4, ColorSequence.new(MAGENTA, VIOLET), 0.44, 0.6),
+		river(handle, 1.3, ColorSequence.new(PALE, GOLD), 0.32, 0.8),
 	}
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle
@@ -297,7 +297,7 @@ function Worn.reveal(held: Held)
 	s.form, s.eaten, s.at = os.clock(), 0, -99
 	local hole = Gravity.hole()
 	local fall = Gravity.fall(8, 0.5, VIOLET)
-	local round = Gravity.ring(4, PALE, MAGENTA, 0.75)
+	local round = Gravity.ring(4, GOLD, VIOLET, 0.75)
 	local turned = 0
 	local lit = false
 	Gravity.run(FORMED, function(dt, k, t)

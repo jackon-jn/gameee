@@ -36,7 +36,7 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 		life = 0.2,
 		alpha = { 0, 0.4, 1 },
 	})
-	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 15 * size, 3, 0.55, PALE, GOLD)
+	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 15 * size, 3, 0.55, GOLD, MAGENTA)
 	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
 	Gravity.splinters(heart, Vector3.yAxis, 1.45, 14, 34, 1.1 * size)
 	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, 14)
@@ -63,7 +63,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 	local low = at + Vector3.new(0, 2.8 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
-	local swirl = Gravity.ring(6, PALE, VIOLET, 0.85)
+	local swirl = Gravity.ring(6, MAGENTA, VIOLET, 0.85)
 	local belt = Gravity.ring(4, GOLD, MAGENTA, 0.8)
 	local fall = Gravity.fall(11 * size, 0.5, VIOLET)
 

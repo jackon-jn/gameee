@@ -58,7 +58,7 @@ local function slam(held: Worn.Held, whole: boolean)
 	Kit.crater(floor, 4.4 * size, 9, 3, whole)
 	Kit.mark(floor, Kit.T.crack, 10 * size, 3, MAGENTA, 0.2)
 	Kit.fling(floor, 8, 26, 0.6)
-	Gravity.wave(CFrame.new(at + Vector3.new(0, 0.5, 0)), 8.5 * size, 1.7, 0.42, PALE, VIOLET)
+	Gravity.wave(CFrame.new(at + Vector3.new(0, 0.5, 0)), 8.5 * size, 1.7, 0.42, GOLD, VIOLET)
 	Gravity.rays(at + Vector3.new(0, 0.4, 0), 9, 7 * size, 1.1, 0.3)
 	Kit.burst(Gravity.NEBULA, CFrame.new(at + Vector3.new(0, 1, 0)), VIOLET, size, 6)
 	Feel.shake(0.6 * size, at, 45)
@@ -116,9 +116,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 		Kit.burst(Gravity.NEBULA, CFrame.new(front), VIOLET, 0.75 * might, if heavy then 7 else 4)
 		Kit.burst(Gravity.TWINKLE, CFrame.new(front), GOLD, 0.7 * might, if heavy then 8 else 4)
 		Gravity.splinters(front, throw.UpVector, 0.8, if heavy then 7 else 4, 26, 0.42 * size)
-		if heavy then
-			Gravity.wave(Kit.facing(front, away), 5 * size, 1, 0.34, GOLD, MAGENTA)
-		end
+		Gravity.wave(Kit.facing(front, away), 3.4 * might, 0.75 * might, 0.34, GOLD, MAGENTA)
 	end)
 end
 
@@ -147,7 +145,7 @@ function Pack.block(held: Worn.Held, kind: string, _mine: boolean)
 		Worn.kick(held.char, 1)
 		Gravity.star(heart, PALE, 2.2)
 		Gravity.rays(heart, 10, 8, 1.2, 0.34)
-		Gravity.wave(Kit.facing(heart, ahead), 6, 1.4, 0.42, PALE, GOLD)
+		Gravity.wave(Kit.facing(heart, ahead), 6, 1.4, 0.42, GOLD, MAGENTA)
 		Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 1, 7)
 		Gravity.splinters(heart + ahead, ahead + Vector3.new(0, 0.4, 0), 0.7, 6, 30, 0.4)
 		Sounds.play("star_block", heart, 1)
