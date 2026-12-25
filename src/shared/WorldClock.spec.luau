@@ -47,6 +47,14 @@ return function()
 	assert(WorldClock.pickNext(zero, 7200) == "Starfall", "rare can roll from 2 h")
 	assert(WorldClock.pickNext(high, 7200) ~= "Starfall", "a failed rare roll falls back to a common")
 	assert(WorldClock.pickNext(high, 14400) == "Starfall", "rare is certain from 4 h")
+	for _, last in WorldClock.COMMON do
+		for r = 0, 0.99, 0.01 do
+			local next = WorldClock.pickNext(function()
+				return r
+			end, 0, 1, last)
+			assert(next and next ~= last, last .. " never comes twice in a row")
+		end
+	end
 
 	for id, weather in WorldClock.WEATHER do
 		assert(weather.id == id, `weather {id} has a matching id`)

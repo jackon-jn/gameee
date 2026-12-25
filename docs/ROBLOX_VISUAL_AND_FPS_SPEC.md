@@ -11,7 +11,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 ## Lighting and grade
 
 - `EnvironmentDiffuseScale` 1 and `EnvironmentSpecularScale` 1 (server `LightingSetup`), as the MaterialVariant docs advise for PBR: shade takes the sky's colour and wet stone, metal and leaves catch it. The palette `Ambient` and `OutdoorAmbient` are scaled by `AMBIENT_SCALE` in client `Ambience` (1 since 2026-12-17: at 0.7, with grade contrast +0.18 and the old dark ground photo, golden-hour shade on the spawn plaza read near-black).
-- `ShadowSoftness` 0.4 (`SHADOW_SOFTNESS`): soft low-sun shadows. Bloom intensity 0.5, size 32, threshold 1.6 (`BLOOM`, 2026-12-21): a soft glow on sun-lit clouds, flames and night windows. `WIND` (9, 0, 5) is `workspace.GlobalWind`: terrain grass and clouds sway with it.
+- `ShadowSoftness` 0.4 (`SHADOW_SOFTNESS`): soft low-sun shadows. Bloom intensity 0.35, size 32, threshold 1.6 (`BLOOM`, 2026-12-25): a soft glow on sun-lit clouds, flames and night windows. `WIND` (9, 0, 5) is `workspace.GlobalWind`: terrain grass and clouds sway with it.
 - Colour grade: saturation -0.12 and contrast +0.05, added to every palette and mood by client `Ambience`. Muted colour with soft contrast and readable, cool shade is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
 - Ambient floor `AMBIENT_FLOOR` (a cool blue-grey, 58/62/76): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
 - `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
