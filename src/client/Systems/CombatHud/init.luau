@@ -495,23 +495,96 @@ local function placeChat()
 	end
 end
 
--- While dead only the death screen stands there: every other screen that was on is off until the new body arrives.
-local function hideWhileDead()
-	local off: { ScreenGui } = {}
-	local function watch(character: Model)
-		for _, gui in off do
-			gui.Enabled = true
+local RETURN = TweenInfo.new(0.4)
+
+-- Brings a screen back softly: every part that shows starts clear and settles on its own value.
+local function fadeIn(shown: ScreenGui)
+	for _, item in shown:GetDescendants() do
+		local names: { string } = if item:IsA("CanvasGroup")
+			then { "GroupTransparency" }
+			elseif item:IsA("TextLabel") or item:IsA("TextButton") then {
+				"BackgroundTransparency",
+				"TextTransparency",
+			}
+			elseif item:IsA("ImageLabel") or item:IsA("ImageButton") then {
+				"BackgroundTransparency",
+				"ImageTransparency",
+			}
+			elseif item:IsA("GuiObject") then { "BackgroundTransparency" }
+			elseif item:IsA("UIStroke") then { "Transparency" }
+			else {}
+		local goal: { [string]: number } = {}
+		for _, name in names do
+			local value = (item :: any)[name]
+			if value < 1 then
+				goal[name] = value;
+				(item :: any)[name] = 1
+			end
+		end
+		if next(goal) then
+			TweenService:Create(item, RETURN, goal):Play()
+		end
+	end
+end
+
+-- While dead, and while a camera shot plays (the player's `Cinematic` attribute), no HUD stands there: only the death
+-- screen, the engine's touch controls and a screen marked `ShotScreen` stay. A screen made or switched on meanwhile is
+-- held off too, and all of them fade back afterwards.
+-- shortcut: a screen its owner switches off while held comes back on; give it an attribute if one ever does that.
+local function hideWhileDeadOrInShot()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local off: { [ScreenGui]: boolean } = {}
+	local watches: { RBXScriptConnection } = {}
+	local dead, hidden = false, false
+
+	local function hold(gui: Instance)
+		if not gui:IsA("ScreenGui") or gui.Name == "Death" or gui.Name == "TouchGui" then
+			return
+		end
+		local function keepOff()
+			if gui.Enabled and not gui:GetAttribute("ShotScreen") then
+				off[gui] = true
+				gui.Enabled = false
+			end
+		end
+		table.insert(watches, gui:GetPropertyChangedSignal("Enabled"):Connect(keepOff))
+		keepOff()
+	end
+
+	local function update()
+		local want = dead or player:GetAttribute("Cinematic") == true
+		if want == hidden then
+			return
+		end
+		hidden = want
+		if want then
+			table.insert(watches, playerGui.ChildAdded:Connect(hold))
+			for _, gui in playerGui:GetChildren() do
+				hold(gui)
+			end
+			return
+		end
+		for _, watch in watches do
+			watch:Disconnect()
+		end
+		table.clear(watches)
+		for gui in off do
+			if gui.Parent then
+				gui.Enabled = true
+				fadeIn(gui)
+			end
 		end
 		table.clear(off)
+	end
+
+	local function watch(character: Model)
+		dead = false
+		update()
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
 			humanoid.Died:Once(function()
-				for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
-					if gui:IsA("ScreenGui") and gui.Name ~= "Death" and gui.Name ~= "TouchGui" and gui.Enabled then
-						gui.Enabled = false
-						table.insert(off, gui)
-					end
-				end
+				dead = true
+				update()
 			end)
 		end
 	end
@@ -519,6 +592,8 @@ local function hideWhileDead()
 	if player.Character then
 		task.spawn(watch, player.Character)
 	end
+	player:GetAttributeChangedSignal("Cinematic"):Connect(update)
+	update()
 end
 
 function CombatHud.start()
@@ -560,7 +635,7 @@ function CombatHud.start()
 	CombatHud.setSlot("Tools", { name = "Tools" })
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
-	hideWhileDead()
+	hideWhileDeadOrInShot()
 	for id, info in pendingSlots do -- early calls win over the defaults above
 		CombatHud.setSlot(id, info)
 	end
