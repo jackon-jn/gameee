@@ -26,52 +26,52 @@
  "clips": [
   {
    "name": "ClockworkTitanSide",
-   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-   "clip": "c29_00",
-   "from": 0.15,
-   "to": 0.5,
-   "speed": 1,
+   "file": "kimodo_axe.glb",
+   "clip": "s11_00",
+   "from": 0.42,
+   "to": 0.88,
+   "speed": 1.15,
    "then": [
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c29_00",
-     "from": 0.46,
+     "file": "kimodo_axe.glb",
+     "clip": "s11_00",
+     "from": 0.84,
      "to": 1.3,
-     "speed": 2.2,
-     "blend": 0.05
+     "speed": 1.25,
+     "blend": 0.04
     },
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c29_00",
+     "file": "kimodo_axe.glb",
+     "clip": "s11_00",
      "from": 1.26,
-     "to": 1.65,
-     "speed": 1,
-     "blend": 0.05
+     "to": 1.7,
+     "speed": 1.1,
+     "blend": 0.04
     }
    ]
   },
   {
    "name": "ClockworkTitanRam",
-   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-   "clip": "c11_01",
-   "from": 0.5,
-   "to": 1.0,
-   "speed": 1.4,
-   "aim": 0.7,
+   "file": "ual2.glb",
+   "clip": "Shield_Dash",
+   "from": 0.1,
+   "to": 0.42,
+   "speed": 1.1,
+   "aim": 1,
    "toward": [
-    0.15,
-    0.25,
-    -0.95
+    0.12,
+    0.06,
+    -1
    ],
    "then": [
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c11_01",
-     "from": 0.95,
-     "to": 1.4,
-     "speed": 2,
-     "blend": 0.06,
-     "aim": 0.9,
+     "file": "m2m/spear-thrust.glb",
+     "clip": "Spear_Thrust",
+     "from": 0.33,
+     "to": 0.56,
+     "speed": 1.3,
+     "blend": 0.07,
+     "aim": 1,
      "toward": [
       0,
       0.05,
@@ -79,16 +79,16 @@
      ]
     },
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c11_01",
-     "from": 1.36,
-     "to": 1.75,
-     "speed": 1.1,
-     "blend": 0.06,
-     "aim": 0.5,
+     "file": "m2m/spear-thrust.glb",
+     "clip": "Spear_Thrust",
+     "from": 0.52,
+     "to": 0.95,
+     "speed": 1.15,
+     "blend": 0.05,
+     "aim": 1,
      "toward": [
-      0,
-      0.1,
+      0.05,
+      0.12,
       -1
      ]
     }
@@ -101,6 +101,12 @@
    "from": 0.4,
    "to": 0.7,
    "speed": 1,
+   "aim": 0.6,
+   "toward": [
+    0.75,
+    -0.15,
+    -0.65
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
@@ -108,7 +114,13 @@
      "from": 0.66,
      "to": 1.6,
      "speed": 1.7,
-     "blend": 0.05
+     "blend": 0.06,
+     "aim": 0.8,
+     "toward": [
+      0.25,
+      -0.08,
+      -1
+     ]
     },
     {
      "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
@@ -116,7 +128,13 @@
      "from": 1.56,
      "to": 1.9,
      "speed": 1,
-     "blend": 0.05
+     "blend": 0.06,
+     "aim": 0.7,
+     "toward": [
+      -0.5,
+      -0.1,
+      -0.85
+     ]
     }
    ]
   },
@@ -127,6 +145,17 @@
    "from": 0.3,
    "to": 0.62,
    "speed": 1,
+   "aim": 0.8,
+   "toward": [
+    0.45,
+    -0.62,
+    -0.6
+   ],
+   "hop": [
+    0.3,
+    0.62,
+    1.0
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
@@ -148,27 +177,33 @@
   },
   {
    "name": "ClockworkTitanFall",
-   "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-   "clip": "c29_08",
-   "from": 0.3,
-   "to": 1.05,
-   "speed": 1,
+   "file": "kimodo_axe.glb",
+   "clip": "s27_02",
+   "from": 0.85,
+   "to": 1.58,
+   "speed": 1.05,
    "then": [
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c29_08",
-     "from": 1.0,
-     "to": 1.5,
-     "speed": 2.4,
+     "file": "kimodo_axe.glb",
+     "clip": "s27_02",
+     "from": 1.54,
+     "to": 1.88,
+     "speed": 1.9,
      "blend": 0.05
     },
     {
-     "file": "../game-new/images/night-run/ClockworkTitan/motion/c.glb",
-     "clip": "c29_08",
-     "from": 1.46,
-     "to": 1.9,
+     "file": "kimodo_axe.glb",
+     "clip": "s27_02",
+     "from": 1.84,
+     "to": 2.3,
      "speed": 1,
-     "blend": 0.05
+     "blend": 0.05,
+     "aim": 0.6,
+     "toward": [
+      0.03,
+      -0.45,
+      -0.9
+     ]
     }
    ]
   },
