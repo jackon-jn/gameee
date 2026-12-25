@@ -16,7 +16,7 @@ export type Sighting = (player: Player, siteId: string, bossId: string) -> boole
 local notice: Rules.Notice? = nil
 local pinned = 0 -- os.clock() when the notice went up
 local followed: number? = nil -- os.clock() when its first hunter took it
-local lastSite: string? = nil -- of the last world event
+local lastSite: string? = nil -- of the world event running now, else of the last one
 local offered: { [Player]: Rules.Notice } = setmetatable({}, { __mode = "k" }) :: any -- the notice each player read last
 
 local Hunt = {}
@@ -29,64 +29,87 @@ for _, site in WorldLayout.WILD_SITES do
 	siteAt[site.id] = site.at
 end
 
--- The notice on the board, drawn when somebody reads it: like a rally (WorldEventConfig.picks), so the places and the
--- omens of the server's own book weigh in. The whole server hunts the same beast.
-local function offer(player: Player): Rules.Notice?
+-- Drawn like a rally (WorldEventConfig.picks), so the places and the omens of the server's own book weigh in.
+local function draw(player: Player, shut: { [string]: boolean }): Rules.Notice
+	local rank = player:GetAttribute("ReaderRank")
+	local picks = C.picks(if type(rank) == "number" then rank else 1, lastSite, shut, Chronicle.omens())
+	local pick = C.draw(picks, math.random())
+	return { site = pick.site, boss = pick.boss }
+end
+
+-- The notice on the board, drawn when somebody reads it. The whole server hunts the same beast; only who hunts at that site
+-- (`own`) already reads another one, and that leaves the server's notice and its HOLD alone.
+local function offer(player: Player, own: string?): Rules.Notice
 	if notice == nil or os.clock() - pinned > Rules.NOTICE_LIFE then
-		local rank = player:GetAttribute("ReaderRank")
-		local picks = C.picks(if type(rank) == "number" then rank else 1, lastSite, {}, Chronicle.omens())
-		local pick = C.draw(picks, math.random())
-		notice = { site = pick.site, boss = pick.boss }
+		notice = draw(player, {})
 		pinned = os.clock()
 		followed = nil
 	end
-	offered[player] = notice :: Rules.Notice
-	return notice
+	local shown = notice :: Rules.Notice
+	if own and shown.site == own then
+		local read = offered[player]
+		shown = if read and read.site ~= own and read.site ~= lastSite then read else draw(player, { [own] = true })
+	end
+	offered[player] = shown
+	return shown
 end
 
--- The hunt as a row of Journal.Data's side list: the running one, else the notice for a reader at the board who may still
--- be paid today.
-function Hunt.row(player: Player, hunt: Rules.Hunt, atBoard: boolean): { [string]: any }?
-	local site, boss = hunt.site, hunt.boss
-	local shown = if site and boss
-		then { site = site, boss = boss }
-		elseif atBoard and hunt.paid < Rules.CAP then offer(player)
-		else nil
-	if not shown then
-		return nil
-	end
+-- May this hunter take a notice? Until their rally is lit a hunt can be swapped: somebody idling in the lair must not be
+-- able to end it for good.
+local function free(hunt: Rules.Hunt): boolean
+	return hunt.paid < Rules.CAP and not hunt.called and hunt.n < Rules.GOAL
+end
+
+-- One row of Journal.Data's side list: `hunt` when it runs, nil for a notice.
+local function row(id: string, title: string, shown: Rules.Notice, hunt: Rules.Hunt?): { [string]: any }
+	local n = if hunt then hunt.n else 0
 	return {
-		key = `side:{Rules.ID}`,
-		id = Rules.ID,
-		title = Rules.TITLE,
+		key = `side:{id}`,
+		id = id,
+		title = title,
 		giver = Rules.GIVER,
-		text = Rules.text(shown, hunt.n),
+		text = Rules.text(shown, n),
 		-- The place the map marks: nil while it is only a notice, and again once the beast is dead and the board pays.
-		site = if hunt.n < Rules.GOAL then site else nil,
+		site = if hunt and n < Rules.GOAL then shown.site else nil,
 		kind = "golem", -- the client's picture of a beast
 		goal = Rules.GOAL,
-		n = hunt.n,
-		state = if site then "active" else "open",
-		gold = if hunt.n >= Rules.GOAL then Rules.pay(hunt.part) else Rules.GOLD,
+		n = n,
+		state = if hunt then "active" else "open",
+		gold = if hunt and n >= Rules.GOAL then Rules.pay(hunt.part) else Rules.GOLD,
 	}
+end
+
+-- The hunt in the side list: the running one, and for a reader at the board who may take it the notice.
+function Hunt.rows(player: Player, hunt: Rules.Hunt, atBoard: boolean): { { [string]: any } }
+	local rows = {}
+	local site, boss = hunt.site, hunt.boss
+	if site and boss then
+		table.insert(rows, row(Rules.ID, Rules.TITLE, { site = site, boss = boss }, hunt))
+	end
+	if atBoard and free(hunt) then
+		local shown = offer(player, site)
+		table.insert(rows, if site then row(Rules.SWAP, Rules.SWAP_TITLE, shown) else row(Rules.ID, Rules.TITLE, shown))
+	end
+	return rows
 end
 
 local function clear(hunt: Rules.Hunt)
 	hunt.site, hunt.boss, hunt.n, hunt.part, hunt.called = nil, nil, 0, 0, false
 end
 
--- Takes the notice the player read last. False without one, with a hunt running, or after the day's last paid one.
-function Hunt.take(player: Player, hunt: Rules.Hunt): boolean
+-- Takes the notice the player read last, with `swap` in place of their running hunt. Nothing happens without a notice, when
+-- a world event has come to its site since, when the hunt can't be dropped any more, or after the day's last paid one.
+function Hunt.take(player: Player, hunt: Rules.Hunt, swap: boolean)
 	local read = offered[player]
-	if hunt.site or not read or hunt.paid >= Rules.CAP then
-		return false
+	if not read or read.site == lastSite or not free(hunt) or swap ~= (hunt.site ~= nil) then
+		return
 	end
+	clear(hunt)
 	hunt.site, hunt.boss = read.site, read.boss
 	offered[player] = nil
 	if read == notice and not followed then
 		followed = os.clock()
 	end
-	return true
 end
 
 -- Is a hunter on the way to the beast of the notice? Then a rally elsewhere would shut the lair in front of them. Only the
@@ -169,8 +192,7 @@ end
 
 function Hunt.start()
 	workspace:GetAttributeChangedSignal("EventState"):Connect(function()
-		local state = workspace:GetAttribute("EventState")
-		if state == "Won" or state == "Lost" then
+		if workspace:GetAttribute("EventState") == "Gathering" then
 			lastSite = workspace:GetAttribute("EventSite") :: any
 			if notice and notice.site == lastSite then
 				notice = nil

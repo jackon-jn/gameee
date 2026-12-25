@@ -338,9 +338,8 @@ local function send(player: Player)
 			gold = def.gold,
 		})
 	end
-	local hunt = Hunt.row(player, j.hunt, atBoard)
-	if hunt then
-		table.insert(side, hunt)
+	for _, row in Hunt.rows(player, j.hunt, atBoard) do
+		table.insert(side, row)
 	end
 	local stats = {}
 	for key, value in j.stats do
@@ -654,14 +653,15 @@ function Journal.start()
 	Net.on("Journal.Accept", {
 		perSecond = 3,
 		check = function(player, id)
-			return validId(id) and boardNear(player)
+			return (id == ChronicleHunt.SWAP or validId(id)) and boardNear(player)
 		end,
 	}, function(player: Player, id: string)
 		local j = loaded(player)
-		if id ~= ChronicleHunt.ID then
+		if id ~= ChronicleHunt.ID and id ~= ChronicleHunt.SWAP then
 			Journal.accept(player, id)
-		elseif j and Hunt.take(player, j.hunt) then
-			changed(player, j)
+		elseif j then
+			Hunt.take(player, j.hunt, id == ChronicleHunt.SWAP)
+			changed(player, j) -- also when it was refused: their board shows an old notice
 		end
 	end)
 
