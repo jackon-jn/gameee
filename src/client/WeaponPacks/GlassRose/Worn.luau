@@ -2,6 +2,7 @@
 -- What lives on the wielder of the Glass Rose while the daggers are held: splinters that come off the blades, a shine
 -- that runs up them, and a glass rose on the left shoulder that opens as roses are planted on a target. For the block
 -- the Rose Window stands in front: eight panes round a small one, set in a frame of thorns.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -22,6 +23,8 @@ local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 local PANES = 8
 local HEAL = 1.1 -- seconds until a broken pane is back
 local SHINE_EVERY = 2.4
+local LAMPS = { Vector3.new(2, 3.6, 3), Vector3.new(-2, 3, -3.4) } -- from the body: over the shoulder, and ahead
+local LAMP = 2.6 -- brightness of each, at night
 local LONG = { 3.4, 2.7 } -- studs of blade, right and left
 
 type Pane = { piece: Stage.Piece, turn: number, late: number, gone: number }
@@ -43,6 +46,7 @@ type Rig = {
 	broken: number, -- the clock until which there is no window
 	bend: number, -- a hit on it
 	shine: number, -- the clock of the next shine
+	lamps: { PointLight }, -- only so that dark glass can be read at night
 	alive: boolean,
 }
 
@@ -107,6 +111,26 @@ local function drop(rig: Rig)
 		Stage.give(rig.leaf)
 	end
 	rig.rose, rig.leaf = nil, nil
+	for _, light in rig.lamps do
+		local spot = light.Parent
+		if spot then
+			spot:Destroy()
+		end
+	end
+end
+
+local function lampsOn(host: BasePart): { PointLight }
+	local lamps = {}
+	for _, offset in LAMPS do
+		local spot = Instance.new("Attachment")
+		spot.Name, spot.Position = "RoseLamp", offset
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 196, 206), 8, 0, false
+		light.Parent = spot
+		spot.Parent = host
+		table.insert(lamps, light)
+	end
+	return lamps
 end
 
 local function shoulder(rig: Rig, torso: BasePart, now: number, dt: number)
@@ -222,6 +246,10 @@ local function step(rig: Rig, dt: number)
 	end
 	shoulder(rig, torso, now, dt)
 	guard(rig, torso, now, dt)
+	local dusk = math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0, 1)
+	for _, light in rig.lamps do
+		light.Brightness = toward(light.Brightness, LAMP * dusk * rig.goal, 6, dt)
+	end
 	if now > rig.shine then
 		rig.shine = now + SHINE_EVERY * rng:NextNumber(0.9, 1.2)
 		if rig.goal > 0.5 then
@@ -255,6 +283,7 @@ local function rigOf(char: Model, root: BasePart, left: BasePart?, scale: number
 		broken = 0,
 		bend = 0,
 		shine = os.clock() + 1.4,
+		lamps = lampsOn(char.PrimaryPart or root),
 		alive = true,
 	}
 	rigs[char] = rig
