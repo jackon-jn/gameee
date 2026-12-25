@@ -8,7 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local ChronicleAge = require(ReplicatedStorage.Shared.ChronicleAge)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
@@ -41,7 +43,8 @@ local player = Players.LocalPlayer
 
 local Chronicler = {}
 
-local queue: { { id: string, arg: string? } } = {}
+type Queued = { id: string, arg: string?, at: number }
+local queue: { Queued } = {}
 local running = false
 local prose: TextLabel? = nil
 local strip: CanvasGroup? = nil
@@ -77,6 +80,15 @@ local function urgentWaits(): boolean
 		end
 	end
 	return false
+end
+
+local function standingBoss(): string?
+	local state = workspace:GetAttribute("EventState")
+	if state ~= "Gathering" and state ~= "Active" then
+		return nil
+	end
+	local mini = Bosses.MINI[workspace:GetAttribute("EventBoss") :: any]
+	return mini and mini.name
 end
 
 local function build()
@@ -266,12 +278,13 @@ local function drain()
 			task.wait(0.5)
 			continue
 		end
-		local item = table.remove(queue, at) :: { id: string, arg: string? }
+		local item = table.remove(queue, at) :: Queued
 		local text, style = Chronicle.text(item.id, item.arg)
 		if text and style then
 			waitFor(item.id)
 			local ambient = AMBIENT[item.id] == true
-			if not (ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET or covered())) then
+			local missed = ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET or covered())
+			if not (missed or ChronicleAge.stale(item.id, text, os.clock() - item.at, standingBoss())) then
 				local urgent = URGENT[item.id] == true
 				if urgent then
 					Dialogue.close() -- a boss line does not wait behind small talk
@@ -299,7 +312,7 @@ local function push(id: string, arg: string?)
 			end
 		end
 	end
-	table.insert(queue, { id = id, arg = arg })
+	table.insert(queue, { id = id, arg = arg, at = os.clock() })
 	task.spawn(drain)
 end
 -- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).

@@ -75,7 +75,7 @@ local function line(parent: Instance, place: string, name: string, points: numbe
 	return row
 end
 
-function RanksTab.build(parent: Frame, _ctx: Ui.Ctx): Ui.Tab
+function RanksTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local player = Players.LocalPlayer
 	local root = Instance.new("Frame")
 	root.Name = "Ranks"
@@ -145,6 +145,13 @@ function RanksTab.build(parent: Frame, _ctx: Ui.Ctx): Ui.Tab
 		list.Size = UDim2.new(1, -12, 1, if footer.Visible then -92 else -58)
 	end
 
+	-- the server's scores move all the time: rows are only rebuilt while the tab is on screen (showing it refreshes)
+	local function changed()
+		if root.Visible and ctx.open() then
+			refresh()
+		end
+	end
+
 	for i, page in PAGES do
 		local tab = Ui.tab(tabRow, page.name, 112, i)
 		tabs[i] = tab
@@ -152,12 +159,11 @@ function RanksTab.build(parent: Frame, _ctx: Ui.Ctx): Ui.Tab
 			picked = i
 			refresh()
 		end)
-		workspace:GetAttributeChangedSignal(page.list):Connect(refresh)
-		player:GetAttributeChangedSignal(page.own):Connect(refresh)
+		workspace:GetAttributeChangedSignal(page.list):Connect(changed)
+		player:GetAttributeChangedSignal(page.own):Connect(changed)
 	end
-	refresh()
 
-	return { root = root, update = refresh }
+	return { root = root, update = changed }
 end
 
 return RanksTab
