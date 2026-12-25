@@ -111,7 +111,7 @@ for i in range(26):
 
 if VIEW == "game":
     exec(open(os.path.join(HERE, "bake.py")).read())
-    bake("inkdragon.glb", {INK, TEAL}, thin=("Blade", "Ink", "Hilt"))
+    bake("inkdragon.glb", {INK, TEAL}, thin=("Blade", "Ink", "Hilt"), bones=lambda o: chain(o["Tassel"], 2, [foot.z - .26*i for i in range(6)]))
     sys.exit()
 
 # ---------------------------------------------------------------- the picture

@@ -66,3 +66,22 @@ def bake(file, glowing, thin=(), side=4096, bones=None, island=60):
     for o in done:
         o.data.materials.clear()
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, file), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+
+
+def chain(ob, axis, places):
+    """A row of bones through `ob` at `places` along `axis`; every point follows its two neighbours."""
+    rig = bpy.data.objects.new(ob.name + "Rig", bpy.data.armatures.new(ob.name + "Rig")); scene.collection.objects.link(rig)
+    middle = [np.mean([v.co for v in ob.data.vertices if abs(v.co[axis] - p) < .35*abs(places[1] - places[0])] or [(0, 0, 0)], axis=0) for p in places]
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
+    for i, p in enumerate(places):
+        at = middle[i].copy(); at[axis] = p
+        b = rig.data.edit_bones.new(f"{ob.name}{i:02}"); b.head = at; b.tail = at + np.array((0, 0, .1))
+        if i:
+            b.parent = rig.data.edit_bones[0]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = [ob.vertex_groups.new(name=f"{ob.name}{i:02}") for i in range(len(places))]
+    way = 1 if places[-1] > places[0] else -1
+    for v in ob.data.vertices:
+        k = float(np.interp(v.co[axis]*way, [p*way for p in places], range(len(places)))); i = min(int(k), len(places) - 2); f = k - i
+        groups[i].add([v.index], 1 - f, "REPLACE"); groups[i + 1].add([v.index], f, "ADD")
+    ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig; rig.select_set(True)
