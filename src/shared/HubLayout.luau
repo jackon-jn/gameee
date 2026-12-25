@@ -63,6 +63,8 @@ H.GAZEBO = {
 
 -- Safe ground round the arrival pads in the south gatehouse, where players appear: nobody hurts a player here (Shared.Pvp).
 H.ARRIVAL = { at = V2(0, 157), radius = 32 }
+-- The hill west of the capital where a first session starts: safe from players, creatures and falls.
+H.HILL = { at = V2(-985, 0), radius = 120 }
 
 -- Flush gold rune spawn pads around the foot of the steps; each faces away from the gazebo.
 H.SPAWN_PADS = { radius = 60, angles = { 30, 90, 150, 210, 270, 330 }, size = 16 }
