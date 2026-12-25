@@ -1049,10 +1049,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	if points then
 		local blocks = blocksOf(rig)
-		if not lead then
-			table.insert(blocks, WeaponGuard.sleeve(rightArm))
-			table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
-		end
+		table.insert(blocks, WeaponGuard.sleeve(rightArm))
+		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
 		local plan =
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
 		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * s.reach * at.Rotation -- a goal that swings with the arm would lead the blade through the floor

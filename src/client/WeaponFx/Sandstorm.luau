@@ -26,7 +26,7 @@ local CORE, SAND, DARK = SandBolt.CORE, SandBolt.SAND, SandBolt.DARK
 local PALE, TAN, EARTH = Color3.fromRGB(250, 220, 168), Color3.fromRGB(226, 180, 120), Color3.fromRGB(172, 122, 74)
 local PLANTED = 1.42 -- seconds into the first drawing at which the staff is planted (StyleClips, `summon`)
 local FORMED = 0.62 -- and at which it starts to form in the hand
-local TALL = 10 -- studs, the tornado
+local TALL = 13 -- studs, the tornado
 local LEVELS = 8 -- rings of dust in a tornado, one above the other
 local SPEAR = 2.8 -- times the size of the staff
 local HANG = 22.5 -- studs above the floor where the head of the giant staff forms
@@ -248,10 +248,10 @@ function Sandstorm.reveal(char: Model, id: string, handle: BasePart)
 	hear(0.3, root, "sand_hiss", 0.8)
 	hear(FORMED - 0.24, root, "sand_whoosh", 0.5)
 	hear(PLANTED - 0.6, root, "sand_rise", 0.7)
-	-- a tornado closes round the owner, wide at the floor and narrow at the hand
+	-- a low whirl of sand round the legs: the owner stays in view
 	funnel(function()
 		return if alive() then root.Position - Vector3.new(0, 2.8, 0) else nil
-	end, FORMED, 8.5, 4.2, 2.4, 0.65)
+	end, FORMED, 2.6, 4.2, 5, 0.42)
 	-- then it stands on the raised staff, open to the sky, and comes down with it
 	task.delay(FORMED - 0.1, function()
 		if alive() then
@@ -379,7 +379,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 	end
 	funnel(function()
 		return ground
-	end, delay - 0.3, TALL, 1.3, 4.4, 1) -- thin enough at the strike to see who is nailed down
+	end, delay - 0.3, TALL, 0.9, 4.2, 0.9) -- thin enough at the strike to see who is nailed down
 	rush(ground, 10, radius * 0.9, 1, -26) -- the floor is drawn in
 	if floor then
 		Kit.fling(floor, 10, 42, 0.5)
