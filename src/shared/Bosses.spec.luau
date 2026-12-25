@@ -90,6 +90,7 @@ return function()
 	assert(Bosses.inRing(c, Vector3.new(70, 10, 0), 70, 40), "exactly on the edge counts")
 	assert(not Bosses.inRing(c, Vector3.new(71, 10, 0), 70, 40), "outside the ring")
 	assert(not Bosses.inRing(c, Vector3.new(0, 80, 0), 70, 40), "far above the ring")
+	assert(Bosses.inRing(c, Vector3.new(9, 29.5, 0), 17, 24), "a player up a steep slope is within a warden's swipe")
 	assert(Bosses.beyondLeash(c, Vector3.new(300, 0, 0), 260), "beyond the leash")
 	assert(not Bosses.beyondLeash(c, Vector3.new(200, 90, 0), 260), "inside the leash")
 

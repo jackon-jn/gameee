@@ -394,6 +394,9 @@ local function build()
 	content = body
 	local ctx: Ui.Ctx = {
 		phone = isPhone,
+		open = function()
+			return isOpen
+		end,
 		chapters = function()
 			local counts = Chapters.tally(entries :: any)
 			return Chapters.current(counts), counts
