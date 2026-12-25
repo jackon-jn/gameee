@@ -103,7 +103,10 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 		})
 	end
 
-	local angle, beat, now, due, arm, sunk = 0, 0, 1, 0, 0, 0
+	local function sink(wide: number): number
+		return math.clamp(overEdge(high, 0.6 * wide), 0, high.Y - low.Y)
+	end
+	local angle, beat, now, due, arm, sunk = 0, 0, 1, 0, 0, sink(SIZES[2] * ball)
 	Sounds.play("star_open", from, 1)
 	if floor then
 		Kit.crater(floor, 5 * size, 8, 1.4, false)
@@ -130,8 +133,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))
 		-- it grows in the picture, never out of its top edge
-		local over = overEdge(high, 0.6 * math.max(now, SIZES[1] * ball))
-		sunk += (math.clamp(over, 0, high.Y - low.Y) - sunk) * (1 - math.exp(-dt * 10))
+		sunk += (sink(math.max(now, want)) - sunk) * (1 - math.exp(-dt * 14))
 		local hang = high - Vector3.new(0, sunk, 0)
 		local there = from:Lerp(hang, Gravity.ease(t / 0.32)):Lerp(low, gone ^ 2)
 		local wide = now * (1 - gone ^ 2)
