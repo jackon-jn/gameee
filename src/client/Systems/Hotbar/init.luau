@@ -1,6 +1,7 @@
 --!strict
--- The tool bar, in place of Roblox's Backpack bar (turned off for good here), shown only when wanted: after a
--- number key, while a tool is held (mouse), when Tools is tapped (touch), with a gamepad or with the Bag open. The
+-- The tool bar, in place of Roblox's Backpack bar (turned off for good here), shown only when wanted: until the first
+-- press of a slot, when something new enters it, after a number key, while a tool is held (mouse), when Tools is
+-- tapped (touch), with a gamepad or with the Bag open. The
 -- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
 -- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
 -- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
@@ -61,8 +62,11 @@ local list: UIListLayout
 local queued = false
 local picked: string? = nil -- the QuickSlots value a slot takes while the Bag is open
 local ORDER = 5
-local SHOWN_FOR = 4 -- seconds the bar stays after a number key or a slot
+local SHOWN_FOR = 4 -- seconds the bar stays after a number key
+local NEW_FOR = 6 -- and after something new enters it
 local shownUntil = 0
+local used = false -- a slot was pressed this visit: until then the bar stays, so nobody loses their first tool
+local had: { [string]: boolean } = {} -- what the slots carried at the last repaint
 local open = false -- touch: the Tools button
 local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
 
@@ -137,20 +141,21 @@ local function refresh()
 	local input = UserInputService.PreferredInput
 	local held = player.Character ~= nil and player.Character:FindFirstChildOfClass("Tool") ~= nil
 	row.Visible = docked ~= nil
-		or if input == Enum.PreferredInput.Touch
-			then open
-			else input == Enum.PreferredInput.Gamepad or held or os.clock() < shownUntil -- a pad has no number keys
+		or not used
+		or os.clock() < shownUntil
+		or if input == Enum.PreferredInput.Touch then open else input == Enum.PreferredInput.Gamepad or held -- a pad has no number keys
 end
 
-local function reveal()
-	shownUntil = os.clock() + SHOWN_FOR
+local function reveal(seconds: number)
+	shownUntil = math.max(shownUntil, os.clock() + seconds)
 	refresh()
-	task.delay(SHOWN_FOR, refresh)
+	task.delay(seconds, refresh)
 end
 
 -- The phone's Tools button.
 function Hotbar.toggle()
-	open = not open
+	open = not row.Visible
+	used, shownUntil = true, 0
 	refresh()
 end
 
@@ -225,11 +230,16 @@ local function paint()
 		}
 	end
 	local char = player.Character
+	local has, new = {}, false
 	for i, view in views do
 		local entry = entries[i]
 		local tool, item = entry.tool, entry.item
 		local filled = entry.value ~= ""
 		local carried = tool ~= nil or entry.lantern or (item ~= nil and (counts[item] or 0) > 0)
+		if carried then
+			has[entry.value] = true
+			new = new or not had[entry.value]
+		end
 		view.button.BackgroundTransparency = if carried then Theme.GLASS_ALPHA else 0.3
 		view.icon.Visible = filled
 		view.icon.ImageTransparency = if carried then 0 else 0.6
@@ -253,7 +263,12 @@ local function paint()
 			view.icon.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
 		end
 	end
-	refresh()
+	had = has
+	if new then
+		reveal(NEW_FOR)
+	else
+		refresh()
+	end
 	changedEvent:Fire()
 end
 
@@ -366,6 +381,7 @@ function Hotbar.slotAt(x: number, y: number): number?
 end
 
 function Hotbar.activate(i: number)
+	used = true
 	local value = picked
 	if docked and value and QuickSlots.valid(i, value) then
 		Hotbar.place(i, if savedSlots()[i] == value then "" else value)
@@ -416,7 +432,7 @@ local function makeInput()
 		binding.Parent = action
 		action.Pressed:Connect(function()
 			if UserInputService:GetFocusedTextBox() == nil then
-				reveal()
+				reveal(SHOWN_FOR)
 				Hotbar.activate(i)
 			end
 		end)

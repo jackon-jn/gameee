@@ -129,6 +129,19 @@ local function chip(name: string, text: string?, color: Color3, order: number)
 	found.Visible = text ~= nil
 end
 
+-- The countdowns, from the player's end times (server time).
+local function showTimed()
+	local now = workspace:GetServerTimeNow()
+	local function timed(name: string, attribute: string, color: Color3, order: number)
+		local untilAt = player:GetAttribute(attribute)
+		local on = type(untilAt) == "number" and untilAt > now
+		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
+	end
+	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 2)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 3)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 4)
+end
+
 local function bindCharacter(character: Model)
 	for _, link in humanoidLinks do
 		link:Disconnect()
@@ -139,22 +152,19 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
-	-- what is on you now, from the attributes Status, Consumables and Limbs publish (poison has its own countdown)
+	-- what is on you now, from the attributes Status and Limbs publish
 	local function showStatus()
 		local stunned = character:GetAttribute("Stunned") ~= nil
 		chip("Stunned", if stunned then "Stunned" else nil, Theme.HEALTH, 1)
-		local swift = ((humanoid:GetAttribute("SpeedBuff") :: number?) or 1) > 1
-		chip("Swift", if swift then "Swift" else nil, Theme.STAMINA, 2)
 		for i, limb: Limbs.Limb in Limbs.ORDER do
 			local state: Limbs.Status = Limbs.read(character, limb)
 			local part = string.match(limb, "Arm$") or "Leg"
 			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
-			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 2 + i)
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 4 + i)
 		end
 	end
 	showStatus()
 	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
-	table.insert(humanoidLinks, humanoid:GetAttributeChangedSignal("SpeedBuff"):Connect(showStatus))
 	for _, limb: Limbs.Limb in Limbs.ORDER do
 		local changed = character:GetAttributeChangedSignal(Limbs.attribute(limb :: any))
 		table.insert(humanoidLinks, changed:Connect(showStatus))
@@ -262,6 +272,12 @@ function Vitals.build(screen: ScreenGui)
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
+	task.spawn(function()
+		while true do
+			showTimed()
+			task.wait(0.25)
+		end
+	end)
 end
 
 -- Bottom-centre, on top of the hotbar.
