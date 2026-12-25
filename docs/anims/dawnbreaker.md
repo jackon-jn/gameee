@@ -54,7 +54,8 @@ Deep, short anime swings without steel, with glass-like cracks for the light. Id
 
 ## Measured in play
 - Blade never in the body. Largest turn in one frame: 63 to 71 degrees standing, 92 to 126 running, 131 at attack speed 2.5.
-- In about one of six combos at normal speed the blade snaps at the start of blow 4: about 116 degrees in one frame, with the tip up to 3.2 studs under the ground for one or two frames. Running: up to 1.6 studs under in blow 5. Attack speed 2.5: up to 0.7. Attack speed 0.5: never. The cause is in the shared blade code and is not found yet.
+- Known fault: while running, the blade snaps at the end of blow 3 and the start of blow 4 (up to 164 and 194 degrees in a frame, about one or two frames a blow). Standing: one frame of 114 degrees in 16 combos. The tip stays above the ground in both. The cause is probably in the shared blade code while running and is not found yet.
+- A skin is white until it has been drawn once: `Shards.wear` keeps a grain with the burning skin in the guard, so that the whole blade is red in the first last cut too.
 - Put away, the sword is missing for one frame; drawn again, the copy on the back and the sword in the hand overlap for two frames. This is shared code too.
 - The skins of the panes are white until they have been drawn once, so `Panes.luau` draws one of each before the camera, 98 % see-through, for the first 10 s.
 - Damage 688 per 5 s against a practice dummy.
