@@ -177,7 +177,18 @@ end
 
 function Water.show(name: string, wait: number, life: number, move: (MeshPart, number, number) -> ()): Job?
 	local part = if Water.room(1) then Water.piece(name) else nil
-	return if part then Water.run(part, wait, life, move) else nil
+	if not part then
+		return nil
+	end
+	return Water.run(part, wait, life, function(it, age, dt)
+		move(it, age, dt)
+		-- a wave that a runner passes makes room right before the camera behind them
+		if not ViewAngle.first() then
+			local eye = it.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+			local past = (eye:Abs() - it.Size / 2):Max(Vector3.zero).Magnitude
+			it.Transparency = 0.95 * (1 - math.clamp((past - 1.5) / 5, 0, 1))
+		end
+	end)
 end
 
 -- 0 to 1 with a short step past the goal.
