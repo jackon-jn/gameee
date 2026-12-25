@@ -182,7 +182,7 @@ function Glass.star(at: Vector3, scale: number)
 		local way = workspace.CurrentCamera.CFrame.Position - at
 		local away = way.Magnitude
 		at += way * 0.12
-		scale = math.min(scale * math.clamp(away / 8, 0.2, 1), away * 0.24)
+		scale = math.min(scale * math.clamp(away / 8, 0.2, 1), away * 0.32)
 		Kit.burst(STAR_HERE, CFrame.new(at), GLOW, scale, 1)
 		Kit.burst(POINT_HERE, CFrame.new(at), GLOW, scale, 1)
 		return

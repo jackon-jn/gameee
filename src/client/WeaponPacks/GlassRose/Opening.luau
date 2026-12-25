@@ -119,7 +119,8 @@ local function run(hand: BasePart, long: number)
 		alpha = { 0, 0.2, 1 },
 		zOffset = 0.4,
 	}
-	local unit = Kit.stream(spark, hand.CFrame, Stage.GLOW, 1, 45)
+	-- close to his own eyes the full light would hide the blade it runs along
+	local unit = Kit.stream(spark, hand.CFrame, Stage.GLOW, if ViewAngle.first() then 0.35 else 1, 45)
 	Stage.run(0.2, function(t)
 		if hand.Parent then
 			unit.attachment.WorldPosition = (hand.CFrame * CFrame.new(0, 0.4 + (long - 0.4) * t / 0.2, 0)).Position

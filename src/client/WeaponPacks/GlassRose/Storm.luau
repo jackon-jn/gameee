@@ -85,7 +85,7 @@ local function rays(heart: Vector3, size: number, scale: number)
 	-- from his own eyes the wielder is so close that thick thorns would be all he sees: thin bright ones round an open middle
 	local near = ViewAngle.first()
 	local middle = heart + (eye * (if near then 0.4 else 1) + Vector3.new(0, 0.5, 0)) * size
-	local peak = if near then heart + eye * 1.6 * size else middle -- before the body, not inside it
+	local peak = if near then heart + eye * 2.2 * size else middle -- before the body, not inside it
 	Glass.star(peak, 4.2 * size)
 	Glass.star(peak, 2.4 * size)
 	local turn = rng:NextNumber(0, 0.5)
