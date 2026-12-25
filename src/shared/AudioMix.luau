@@ -129,10 +129,12 @@ AudioMix.CUES = {
 	NoctisWindLoop = { bus = "Beds", volume = 0.3, jitter = 0 },
 	SnowWindLoop = { bus = "Beds", volume = 0.4, jitter = 0 },
 	-- music (MUSIC): at most one track, cross-faded; the tavern is a place, so it is a loop on the Music bus
+	-- day, night and forest volumes differ to even out the recordings (measured RMS 0.09, 0.06, 0.18): each sits under
+	-- its beds. The owner's ear decides; change these three numbers only.
 	TavernLoop = { bus = "Music", volume = 0.5, jitter = 0 },
-	MusicDay = { bus = "Music", volume = 0.3, jitter = 0 },
-	MusicNight = { bus = "Music", volume = 0.3, jitter = 0 },
-	MusicForest = { bus = "Music", volume = 0.3, jitter = 0 },
+	MusicDay = { bus = "Music", volume = 0.07, jitter = 0 },
+	MusicNight = { bus = "Music", volume = 0.15, jitter = 0 },
+	MusicForest = { bus = "Music", volume = 0.035, jitter = 0 },
 	MusicNoctis = { bus = "Music", volume = 0.35, jitter = 0 },
 	MusicEclipse = { bus = "Music", volume = 0.45, jitter = 0 },
 	MusicBoss = { bus = "Music", volume = 0.5, jitter = 0 },
