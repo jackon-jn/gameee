@@ -213,7 +213,7 @@ local function crack(target: Model, at: Vector3, away: Vector3)
 				return
 			end
 			if core then
-				size += ((0.1 + 0.03 * mark.count) * tall - size) * math.min(dt * 22, 1)
+				size += ((0.1 + 0.02 * mark.count) * tall - size) * math.min(dt * 22, 1)
 			end
 			local left = math.clamp((WOUND - old) / 0.5, 0, 1)
 			local heat = (0.5 + 0.08 * mark.count) * (1 - 0.6 * old / WOUND) + 0.5 * math.max(1 - old / 0.25, 0)
@@ -238,7 +238,7 @@ local function hit(held: Held, target: Model, at: Vector3, _step: number, stab: 
 	lean = if lean < 0 then math.min(lean, -0.8) else math.max(lean, 0.8)
 	local out = right * lean + away * (if close then 0.4 else -0.2) + Vector3.yAxis * (math.max(way.Y, 0) + 0.3)
 	out = out.Unit
-	local size = (if stab then 0.3 elseif heavy then 1.25 else 1.05) * (if close then 0.65 else 1)
+	local size = (if stab then 0.3 elseif heavy then 1.5 else 1.4) * (if close then 0.65 else 1)
 	crack(target, at, away)
 	Lava.splash(Kit.facing(at + out * size, out) * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
 	Lava.throw({
