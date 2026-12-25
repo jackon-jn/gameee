@@ -11,7 +11,7 @@ export type Village = {
 	roof: string,
 	wall: string,
 	materials: { string },
-	speech: { style: string, greeting: string },
+	speech: { style: string },
 	hours: { wake: number, work: number, sleep: number }, -- WorldClock hours, 0 to 24
 	toOrder: string,
 	toChaos: string,
@@ -49,7 +49,6 @@ local Villages: { [string]: Village } = {
 		materials = { "thatch", "timber", "plaster", "fieldstone" },
 		speech = {
 			style = "plain and hearty, talks about weather and bread",
-			greeting = "Morning. Mill's turning, so all's well.",
 		},
 		hours = { wake = 5, work = 7, sleep = 21 },
 		toOrder = "Waves you over and offers a meal at the table.",
@@ -71,7 +70,6 @@ local Villages: { [string]: Village } = {
 		materials = { "bark", "moss", "woven wood", "amber glass" },
 		speech = {
 			style = "slow and formal, names the trees and seasons",
-			greeting = "The pines saw you coming, traveller.",
 		},
 		hours = { wake = 8, work = 10, sleep = 2 },
 		toOrder = "Lights a second lantern and shares a path through the boughs.",
@@ -93,7 +91,6 @@ local Villages: { [string]: Village } = {
 		materials = { "driftwood", "tarred plank", "rope", "river stone" },
 		speech = {
 			style = "quick and joking, everything is a bargain",
-			greeting = "Ho there! Buying, selling or just dripping?",
 		},
 		hours = { wake = 4, work = 5, sleep = 20 },
 		toOrder = "Cuts the price and saves you the good catch.",
@@ -112,7 +109,7 @@ local Villages: { [string]: Village } = {
 		roof = "flat slate slabs weighted with stone",
 		wall = "thick cut stone set half into the ground",
 		materials = { "cut stone", "slate", "iron", "black oak" },
-		speech = { style = "blunt and short, counts and measures", greeting = "State your business. Quickly." },
+		speech = { style = "blunt and short, counts and measures" },
 		hours = { wake = 6, work = 6, sleep = 23 },
 		toOrder = "Nods, opens the forge and calls you by name.",
 		toChaos = "Bars the doors and stands shoulder to shoulder.",
