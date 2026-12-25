@@ -356,7 +356,7 @@ def save_collision():
         with open(COLLISION) as f:
             old = json.load(f)
     old.update(COLS)
-    with open(COLLISION + ".tmp", "w") as f:  # replaced in one step, so a failed write never leaves half a file
+    with open(COLLISION + ".tmp", "w", newline="\n") as f:  # replaced in one step, so a failed write never leaves half a file
         f.write("{\n" + ",\n".join(f' "{k}": [\n' + ",\n".join("  " + json.dumps(b) for b in v) + "\n ]"
                                     for k, v in sorted(old.items())) + "\n}\n")
     os.replace(COLLISION + ".tmp", COLLISION)
