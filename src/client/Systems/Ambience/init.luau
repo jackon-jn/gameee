@@ -547,25 +547,29 @@ function Ambience.start()
 		local look = Palettes.at(clockTime)
 
 		local active = currentWeather()
+		local heat = moodWeights.RealmDraconic or 0 -- too hot for snow
 		local step, zoneStep = dt / BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
 		for id, weight in weights do
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)
 			local overlay = Palettes.OVERLAYS[id]
-			if overlay and id ~= "Snow" and weights[id] > 0.001 and not onStage then -- snow's look goes on below
-				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), weights[id])
+			local share = weights[id]
+			if id == "Rain" then -- where it is too hot to snow, the Snow weather is rain
+				share = math.min(1, share + weights.Snow * math.clamp(heat, 0, 1))
+			end
+			if overlay and id ~= "Snow" and share > 0.001 and not onStage then -- snow's look goes on below
+				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), share)
 			end
 		end
 
 		-- on high cold ground rain is snow and a storm is a blizzard: a whiter, brighter sky than rain's
-		local heat = moodWeights.RealmDraconic or 0 -- too hot for snow
 		local falling = math.max(0.001, weights.Snow + weights.Rain + weights.Storm)
 		local snow = math.max(
 			WeatherConfig.snowShare(camera.CFrame.Position.Y, heat),
 			weights.Snow / falling * (1 - math.clamp(heat, 0, 1))
 		)
 		local snowing = snow * math.min(1, rain + weights.Storm)
-		if snowing > 0.001 then
+		if snowing > 0.001 and not onStage then
 			look = Palettes.lerp(
 				look,
 				Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow, Moods.nightAt(clockTime)),
