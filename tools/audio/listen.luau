@@ -361,7 +361,7 @@ local LIST: { { any } } = {
 		{
 			{ 9119072660, "Shield Clang As Hit Metal Sword Hubcap 1 (SFX)", false },
 			{ 9119072674, "Shield Clang As Hit Metal Sword Hubcap 2 (SFX)", false },
-			{ 9119747163, "Sword Impact 302 (SFX)", false },
+			{ 9116651255, "Metal Hits 2 (SFX)", false },
 		},
 	},
 	{

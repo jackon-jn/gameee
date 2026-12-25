@@ -258,7 +258,8 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 1844859347 | Holy Mission | APMOfficial | music: the eclipse |
 | 1846795485 | Ruins Of Trust A | APMOfficial | music: Noctis |
 | 80194136724318 | Medieval Folk Tavern Ambient Melody | DistrokidOfficial | the tavern band (`TavernLoop`) |
-| 9118150178 | Resonating Church Bells 1 (SFX) | ProSoundEffects | the capital bell, and every other `Bell` cue |
+| 9118150178 | Resonating Church Bells 1 (SFX) | ProSoundEffects | the capital bell tower |
+| 9113804189 | Church Bell Single Hits Double At Head 3 (SFX) | ProSoundEffects | every `Bell` cue (tolls, anvil, alerts) |
 | 9119447936 | Sparkle Bell Tree Wind Chimes 1 (SFX) | ProSoundEffects | crystal pickups |
 | 1840525342 | Harp Glissando (A) | APMOfficial | quest chime (harp) |
 | 9125647212 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | warp departure |
@@ -274,3 +275,4 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9125394114 | Big Surf Ocean Wave Impact Some Foam Sizzle  (SFX) | ProSoundEffects | the coast |
 | 9116496581 | Medium Size Waterfall 2 (SFX) | ProSoundEffects | waterfalls |
 | 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |
+| 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground |

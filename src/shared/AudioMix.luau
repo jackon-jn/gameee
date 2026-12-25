@@ -9,7 +9,8 @@ AudioMix.IDS = {
 	Anvil = "rbxassetid://9113133597", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Blacksmith 6", 0.75 s
 	AnvilMiss = "rbxassetid://9125362690", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Some Muted 3", 1.09 s
 	Reveal = "rbxassetid://9125646918", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 1.82 s
-	Bell = "rbxassetid://9118150178", -- the capital bell
+	TowerBell = "rbxassetid://9118150178", -- the capital bell: a long resonating church bell
+	Bell = "rbxassetid://9113804189", -- one church bell stroke, about 8 s
 	StarFall = "rbxassetid://9125647212", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 2.94 s
 	StarImpact = "rbxassetid://73497918690760", -- subscuwu "BF_V3_Meteor_Ground_Impact_01", 1.06 s
 	ShardTake = "rbxassetid://9119447936", -- crystal
@@ -58,6 +59,7 @@ AudioMix.IDS = {
 	WaterfallLoop = "rbxassetid://9116496581", -- waterfall
 	WaystoneHum = "rbxassetid://9126203855", -- waystone hum
 	NoctisWindLoop = "rbxassetid://9114625552", -- Noctis wind
+	SnowWindLoop = "rbxassetid://9113203961", -- snow wind
 	MusicDay = "rbxassetid://138946861322309", -- capital by day
 	MusicNight = "rbxassetid://121043273864795", -- capital by night
 	MusicForest = "rbxassetid://91529000620312", -- forest and meadow
@@ -84,6 +86,7 @@ AudioMix.CUES = {
 	AnvilMiss = { bus = "Sfx", volume = 1, jitter = 0.05 },
 	Reveal = { bus = "Sfx", volume = 1, jitter = 0 },
 	Bell = { bus = "Sfx", volume = 1, jitter = 0 },
+	TowerBell = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarFall = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarImpact = { bus = "Sfx", volume = 1, jitter = 0.04 },
 	ShardTake = { bus = "Sfx", volume = 1, jitter = 0.06 },
@@ -124,6 +127,7 @@ AudioMix.CUES = {
 	WaterfallLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
 	WaystoneHum = { bus = "Ambience", volume = 0.25, jitter = 0 },
 	NoctisWindLoop = { bus = "Beds", volume = 0.3, jitter = 0 },
+	SnowWindLoop = { bus = "Beds", volume = 0.4, jitter = 0 },
 	-- music (MUSIC): at most one track, cross-faded; the tavern is a place, so it is a loop on the Music bus
 	TavernLoop = { bus = "Music", volume = 0.5, jitter = 0 },
 	MusicDay = { bus = "Music", volume = 0.3, jitter = 0 },
@@ -151,6 +155,27 @@ AudioMix.MUSIC = {
 } :: { [string]: number }
 AudioMix.MUSIC_FADE = 4 -- seconds of a cross-fade
 AudioMix.BOSS_RANGE = 150 -- studs from the camera within which a living boss brings its theme
+-- extra studs a music region or a boss keeps hold once inside, so walking along an edge does not restart tracks
+AudioMix.LEAVE_MARGIN = { capital = 60, boss = 40 }
+function AudioMix.within(distance: number, range: number, margin: number, was: boolean): boolean
+	return distance <= range + (if was then margin else 0)
+end
+
+-- True when the clock passed one of `marks` (ClockTime hours) since `last`. A jump of an hour or more (a realm's fixed
+-- clock, the debug clock) is not a passing.
+function AudioMix.clockPassed(last: number, now: number, marks: { number }): boolean
+	local moved = (now - last) % 24
+	if moved <= 0 or moved >= 1 then
+		return false
+	end
+	for _, mark in marks do
+		local ahead = (mark - last) % 24
+		if ahead > 0 and ahead <= moved then
+			return true
+		end
+	end
+	return false
+end
 
 -- What the client knows about the moment, and the one track (a key of MUSIC) that fits it; nil is no background music.
 export type MusicState = {

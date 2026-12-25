@@ -19,6 +19,7 @@ local Music = {}
 
 local tracks: { [string]: Track } = {}
 local bossNear, bossAt = false, 0
+local inCapital = false
 
 local function livingBossNear(at: Vector3): boolean
 	for _, inst in CollectionService:GetTagged("Enemy") do
@@ -27,7 +28,12 @@ local function livingBossNear(at: Vector3): boolean
 			if
 				humanoid
 				and humanoid.Health > 0
-				and (inst:GetPivot().Position - at).Magnitude <= AudioMix.BOSS_RANGE
+				and AudioMix.within(
+					(inst:GetPivot().Position - at).Magnitude,
+					AudioMix.BOSS_RANGE,
+					AudioMix.LEAVE_MARGIN.boss,
+					bossNear
+				)
 			then
 				return true
 			end
@@ -74,6 +80,8 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 	end
 	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, at)
 	local eclipse = workspace:GetAttribute("Eclipse")
+	local fromCentre = math.max(math.abs(at.X), math.abs(at.Z))
+	inCapital = AudioMix.within(fromCentre, HubLayout.HALF, AudioMix.LEAVE_MARGIN.capital, inCapital)
 	local wanted = AudioMix.musicFor({
 		boss = bossNear,
 		tavern = tavern,
@@ -81,7 +89,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		eclipse = type(eclipse) == "number" and eclipse >= 0.5,
 		arriving = Players.LocalPlayer:GetAttribute("FirstArrival") == true,
 		noctis = zone ~= nil and NOCTIS[zone.id] == true,
-		capital = math.abs(at.X) <= HubLayout.HALF and math.abs(at.Z) <= HubLayout.HALF,
+		capital = inCapital,
 		night = night,
 	})
 	if wanted then

@@ -13,6 +13,7 @@ local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Realms = require(ReplicatedStorage.Shared.Realms)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -322,6 +323,14 @@ function Soundscape.start()
 					* windHeard
 					* (if town then AudioMix.WIND.townScale else 1)
 			)
+		end
+		-- wind over the snow ground (WeatherConfig: the north ridge and the east edge, high up)
+		local snowShare = if position
+			then WeatherConfig.snowShare(position.Y, bedWeights.RealmDraconic or 0) * outdoors
+			else 0
+		local snowWind = if snowShare > 0.001 then globalBed("SnowWindLoop") else globalBeds.SnowWindLoop
+		if snowWind then
+			drive(snowWind, AudioMix.CUES.SnowWindLoop.volume * bedGain * snowShare)
 		end
 		local night = globalBed("NightLoop")
 		if night then

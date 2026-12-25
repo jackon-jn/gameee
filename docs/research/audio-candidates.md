@@ -318,7 +318,7 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 |---|---|---|---|---|
 |  | 9119072660 | Shield Clang As Hit Metal Sword Hubcap 1 (SFX) | ProSoundEffects | 1 |
 |  | 9119072674 | Shield Clang As Hit Metal Sword Hubcap 2 (SFX) | ProSoundEffects | 1 |
-|  | 9119747163 | Sword Impact 302 (SFX) | ProSoundEffects | 1 |
+|  | 9116651255 | Metal Hits 2 (SFX) | ProSoundEffects | 1 |
 
 ## Windmill loop (candidate)
 
