@@ -88,6 +88,12 @@ local function flicker(mine: number)
 			return
 		end
 		if left > FLICKER_SECONDS then
+			if dim then -- the fog was forced again during the flicker
+				dim = false
+				for bridge in bridges do
+					fadeTo(bridge, reveal(bridge), 0)
+				end
+			end
 			task.wait(math.min(left - FLICKER_SECONDS, 1))
 		else
 			dim = not dim

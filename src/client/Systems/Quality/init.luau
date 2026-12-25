@@ -41,6 +41,13 @@ function Quality.tier(): string
 	return chosen
 end
 
+-- The setting this session restored from: the panel saves to the same one, whatever input is in hand later.
+local saveKey = "QualityPc"
+
+function Quality.savedKey(): string
+	return saveKey
+end
+
 function Quality.start()
 	local player = Players.LocalPlayer
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -74,9 +81,8 @@ function Quality.start()
 	-- The choice saved for this kind of device (server Settings): 1, 2, 3 = the tier in TIER_ORDER, 0 or missing = Auto.
 	-- It arrives after the data loads; once the player has pressed the button, their press wins.
 	local pressed = false
-	local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		then "Setting_QualityPhone"
-		else "Setting_QualityPc"
+	saveKey = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "QualityPhone" else "QualityPc"
+	local key = "Setting_" .. saveKey
 	local function restore()
 		local saved = player:GetAttribute(key)
 		local name = if type(saved) == "number" then VisualDirection.TIER_ORDER[saved] else nil
