@@ -153,6 +153,40 @@ return function()
 		end
 	end
 
+	-- the way out of the body never leads under the floor, also on a slope
+	for _, normal in { Vector3.yAxis, Vector3.new(0.3, 1, -0.2).Unit } do
+		local floor = { normal = normal, at = -3 }
+		local all = table.clone(body)
+		table.insert(all, WeaponGuard.ground(floor))
+		for yaw = 0, 330, 30 do
+			for pitch = -90, 90, 15 do
+				local aim = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+				local points = WeaponGuard.points("SunSpear") :: { number }
+				aim = WeaponGuard.lift(CFrame.new(grip) * aim, points, floor, 0) * aim
+				local free = WeaponGuard.out(CFrame.new(grip) * aim, staff, all, grip)
+				for _, point in staff do
+					assert(normal:Dot(free * point) > -3.05, `out: under the floor at {yaw}, {pitch}`)
+				end
+			end
+		end
+	end
+
+	-- running legs do not throw a still blade from one side to the other
+	for yaw = 0, 330, 30 do
+		local held = CFrame.new(grip) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(-100), 0, 0)
+		local seat = nil :: CFrame?
+		for i = 0, 40 do
+			local all = WeaponGuard.body()
+			for _, side in { -1, 1 } do
+				local swing = CFrame.Angles(math.sin(i * 0.35) * 0.9 * side, 0, 0)
+				table.insert(all, WeaponGuard.leg(CFrame.new(0.5 * side, -2, 0) * swing))
+			end
+			local now = WeaponGuard.steady(seat or held, held, staff, all, grip, math.rad(45))
+			assert(not seat or now.UpVector:Angle(seat.UpVector) < math.rad(75), `steady: it jumps at {yaw}, {i}`)
+			seat = now
+		end
+	end
+
 	-- on the way to the back it never flips to the other side when the two holds pass half a turn
 	local axis, last = nil :: Vector3?, nil :: CFrame?
 	for i = 0, 20 do
