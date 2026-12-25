@@ -2,7 +2,9 @@
 -- What the Void Gate sounds like: a low cut that is swallowed by the near door and comes back out of the far one, deeper
 -- and hollow. Doors open on a pull of air and shut with a dull clap. Loudness and peaks were measured, volumes even them
 -- out (docs/anims/voidgate.md).
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
@@ -68,6 +70,23 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 -- Seconds of each blow at normal speed: the blade reaches the near door; it comes out of the far one.
 local SEAMS = { { 0.38, 0.36 }, { 0.38, 0.36 }, { 0.2, 0.28 }, { 0.52, 0.5 }, { 0.72, 0.69 }, { 0.25, 9 } }
+
+-- Loads every sound and keeps one of each: a sound that still has to load is heard long after its blow.
+function Voice.warm()
+	local kept: { Instance } = {}
+	for role, variants in Kit.SOUNDS do
+		if string.find(role, "^voidgate_") then
+			for _, variant in variants do
+				local sound = Instance.new("Sound")
+				sound.Name = "VoidGateKept"
+				sound.SoundId = `rbxassetid://{variant[1]}`
+				sound.Parent = SoundService
+				table.insert(kept, sound)
+			end
+		end
+	end
+	ContentProvider:PreloadAsync(kept)
+end
 
 -- Plays `sound` in `wait` seconds; with `stop` it fades out at that second from now.
 local function after(

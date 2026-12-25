@@ -373,5 +373,6 @@ local pack = {
 }
 
 task.delay(1, Stage.warm) -- after everything else that starts with the game
+task.delay(1, Voice.warm)
 
 return pack
