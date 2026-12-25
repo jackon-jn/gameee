@@ -180,7 +180,7 @@
       }
     },
     {
-      "Name": "ShardA",
+      "Name": "PetalEdge",
       "ClassName": "SurfaceAppearance",
       "Properties": {
         "ColorMapContent": "rbxassetid://84415723384262",
@@ -194,7 +194,7 @@
       }
     },
     {
-      "Name": "ShardB",
+      "Name": "Splinter",
       "ClassName": "SurfaceAppearance",
       "Properties": {
         "ColorMapContent": "rbxassetid://84415723384262",
@@ -208,7 +208,7 @@
       }
     },
     {
-      "Name": "ShardC",
+      "Name": "SplinterClear",
       "ClassName": "SurfaceAppearance",
       "Properties": {
         "ColorMapContent": "rbxassetid://84415723384262",

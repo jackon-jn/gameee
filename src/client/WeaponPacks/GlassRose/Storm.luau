@@ -8,6 +8,7 @@ local ViewAngle = require(Client.ViewAngle)
 
 local Flower = require(script.Parent.Flower)
 local Glass = require(script.Parent.Glass)
+local Lance = require(script.Parent.Lance)
 local Roses = require(script.Parent.Roses)
 local Stage = require(script.Parent.Stage)
 local Vine = require(script.Parent.Vine)
@@ -43,7 +44,7 @@ local function bind(
 	local vines: { Vine.Vine } = {}
 	local amount = if lead then 3 else 1
 	for k = 1, amount do
-		local vine = Vine.make(if lead then 15 else 11, 0.8 * size)
+		local vine = Vine.make(if lead then 15 else 11, 1.25 * size)
 		table.insert(vines, vine)
 		local middle = Glass.box(target)
 		local flat = (middle - from) * Vector3.new(1, 0, 1)
@@ -58,7 +59,7 @@ local function bind(
 			if u < 0.4 then
 				local v = u / 0.4
 				local land = foot + Vector3.new(math.sin(start), 0, math.cos(start)) * radius
-				local hump = math.abs(math.sin(v * math.pi * 2.5)) * 0.55 * size
+				local hump = (0.35 + math.abs(math.sin(v * math.pi * 2.5)) * 0.8) * size
 				return from:Lerp(land, v) + side * bend * math.sin(v * math.pi) * 1.3 + Vector3.new(0, hump, 0)
 			end
 			local v = (u - 0.4) / 0.6
@@ -69,11 +70,28 @@ local function bind(
 		end
 		Stage.run(BLOW + 0.1, function(t)
 			if vine.gone == 0 then
-				Vine.lay(vine, curve, math.clamp((t - STAB) / (BOUND + 0.1 - STAB), 0, 1))
+				Vine.lay(vine, curve, math.clamp((t - STAB) / (BOUND - STAB), 0, 1))
 			end
 		end)
 	end
 	return vines
+end
+
+-- The blow itself: a great star over the heart of the rose, and long thorns of light out of it to every side of the view,
+-- a blink before the splinters are out.
+local function rays(heart: Vector3, size: number, scale: number)
+	local view = workspace.CurrentCamera.CFrame
+	local eye = (view.Position - heart).Unit
+	local middle = heart + (eye + Vector3.new(0, 0.5, 0)) * size
+	Glass.star(middle, 4.2 * size)
+	Glass.star(middle, 2.4 * size)
+	local turn = rng:NextNumber(0, 0.5)
+	for k = 1, 9 do
+		local a = turn + k / 9 * 2 * math.pi
+		local way = (view.RightVector * math.cos(a) + view.UpVector * math.sin(a) + eye * 0.1).Unit
+		local long = (if k % 2 == 0 then 11 else 7.5) * size ^ 0.7
+		Lance.stab(middle + way * 0.6 * size, way, long, 2.4 * size ^ 0.5, scale * 0.6, 0.9)
+	end
 end
 
 -- `at` is the ground between those `caught`, nearest first; `scale` the share of particles.
@@ -90,6 +108,15 @@ function Storm.call(
 	local look = body.CFrame.LookVector * Vector3.new(1, 0, 1)
 	look = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
 	local stab = Kit.ground(body.Position + look * 1.8, 9)
+	local ahead = CFrame.lookAlong(stab, look)
+	-- the daggers go in with a crown of thorns, then the ground breaks open toward whom they hold
+	task.delay(STAB, Lance.crown, ahead * CFrame.new(0, -0.4, 0), 0, 2.9, 7, 5.5, scale, 0.8)
+	local first = caught[1]
+	local to = if first then Glass.box(first) else at
+	local flat = (to - stab) * Vector3.new(1, 0, 1)
+	if flat.Magnitude > 1 then
+		task.delay(0.1, Lance.furrow, CFrame.lookAlong(stab, flat.Unit), 6, flat.Magnitude, scale, 0.7)
+	end
 
 	task.delay(STAB, function() -- the daggers go in
 		Glass.light(stab, 9)
@@ -119,7 +146,8 @@ function Storm.call(
 		if i > 1 then
 			size *= 0.62
 		end
-		local room = math.clamp(math.min(box.X, box.Z) * 0.5, 0.7, 5)
+		-- a long body needs its whole length free, or the petals stand in it
+		local room = math.clamp(math.max(math.min(box.X, box.Z) * 0.55, math.max(box.X, box.Z) * 0.42), 0.7, 7)
 		local middle = Glass.box(target)
 		local base = Kit.ground(middle, high + 6)
 		table.insert(holds, {
@@ -137,7 +165,7 @@ function Storm.call(
 			crash()
 			local heart = base + Vector3.new(0, 3, 0)
 			Glass.light(heart, 16)
-			Glass.star(heart, 2.2)
+			rays(heart, 1.5, scale)
 			Glass.spill(heart, nil, 34 * scale)
 		end)
 		return
@@ -161,9 +189,7 @@ function Storm.call(
 			end
 			Roses.burst(hold.target, 1.3)
 			Glass.flash(hold.target, true)
-			-- the star stands a little toward the eye, so that the body does not hide it
-			local eye = (workspace.CurrentCamera.CFrame.Position - heart).Unit
-			Glass.star(heart + (eye + Vector3.new(0, 0.6, 0)) * hold.size * 1.6, 2.3 * hold.size)
+			rays(heart + Vector3.new(0, hold.high * 0.5, 0), hold.size, scale / i)
 			Glass.spill(heart, nil, 30 * scale / i)
 			Glass.glints(heart, 30, 22 * scale / i)
 			if i == 1 then

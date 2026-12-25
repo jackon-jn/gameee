@@ -1,6 +1,7 @@
 --!strict
--- The giant rose of the Glass Rose: rings of petals, each petal in three chunks, that open one after the other, stand,
--- crack and fly apart. Full Bloom opens it round everyone it holds; the first draw opens one round the wielder.
+-- The giant rose of the Glass Rose: rings of petals like the panes of a church window, see-through glass in three chunks
+-- held by one bright edge with veins. They open one after the other, stand, crack and burst into long splinters.
+-- Full Bloom opens it round everyone it holds; the first draw opens one round the wielder.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
@@ -12,14 +13,16 @@ local Flower = {}
 local rng = Random.new()
 
 -- From the inside: petals, lean outward, studs from the middle, length, when it opens (0..1 of the time until it breaks),
--- colour: a dark heart, a light edge.
+-- colour and how clear the glass is: a dark heart, a light edge.
 local RINGS = {
-	{ count = 3, lean = 0.25, far = 0.1, long = 1, open = 0.1, color = Color3.fromRGB(128, 16, 52) },
-	{ count = 5, lean = 0.6, far = 0.2, long = 1.6, open = 0.2, color = Color3.fromRGB(176, 36, 84) },
-	{ count = 6, lean = 0.95, far = 0.28, long = 2.2, open = 0.32, color = Color3.fromRGB(228, 78, 128) },
-	{ count = 7, lean = 1.3, far = 0.34, long = 2.7, open = 0.44, color = Color3.fromRGB(255, 138, 176) },
+	{ count = 3, lean = 0.25, far = 0.1, long = 1, open = 0.1, clear = 0.05, color = Color3.fromRGB(118, 8, 44) },
+	{ count = 5, lean = 0.6, far = 0.2, long = 1.6, open = 0.2, clear = 0.25, color = Color3.fromRGB(170, 18, 66) },
+	{ count = 6, lean = 0.95, far = 0.28, long = 2.2, open = 0.32, clear = 0.42, color = Color3.fromRGB(214, 40, 98) },
+	{ count = 7, lean = 1.3, far = 0.34, long = 2.7, open = 0.44, clear = 0.55, color = Color3.fromRGB(240, 84, 140) },
 }
-local CHUNKS = { "PetalA", "PetalB", "PetalC" }
+local CHUNKS = { "PetalA", "PetalB", "PetalC", "PetalEdge" }
+
+local EDGE = Color3.fromRGB(255, 196, 214)
 
 export type Open = {
 	size: number,
@@ -27,7 +30,7 @@ export type Open = {
 	inner: number, -- the first ring that is there: 1 for all of them
 	stop: number, -- seconds until it breaks
 }
-type Chunk = { piece: Stage.Piece, ring: number, yaw: number, apart: Vector3 }
+type Chunk = { piece: Stage.Piece, ring: number, yaw: number, apart: Vector3, edge: boolean }
 
 -- Opens at `base`, along its Y axis. The result breaks it.
 function Flower.open(base: CFrame, open: Open): () -> ()
@@ -40,12 +43,14 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 				local piece = Stage.take(name)
 				if piece then
 					piece.part.Transparency = 1
-					Stage.tint(piece, ring.color)
+					local edge = name == "PetalEdge"
+					Stage.tint(piece, if edge then EDGE else ring.color)
 					table.insert(chunks, {
 						piece = piece,
 						ring = r,
 						yaw = 2 * math.pi * i / ring.count + r,
-						apart = piece.middle + rng:NextUnitVector() * 0.25,
+						apart = if edge then Vector3.zero else piece.middle + rng:NextUnitVector() * 0.25,
+						edge = edge,
 					})
 				end
 			end
@@ -77,32 +82,49 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 			local long = ring.long * size * (0.25 + 0.75 * grown)
 			local part = chunk.piece.part
 			part.CFrame = Stage.at(chunk.piece, frame * CFrame.new(chunk.apart * crack * size), long)
-			part.Transparency = Glass.veil(part.Position, part.Size.Y)
-			Stage.shine(chunk.piece, 0.3 + 0.9 * (1 - Stage.ease(u, ring.open + 0.08, ring.open + 0.32)) + crack * 14)
+			local veil = Glass.veil(part.Position, part.Size.Y)
+			local fresh = 1 - Stage.ease(u, ring.open + 0.08, ring.open + 0.32)
+			if chunk.edge then
+				-- a light runs once round the edges while the rose stands
+				local glint = math.max(math.cos(chunk.yaw - u * 9 + chunk.ring * 0.5), 0) ^ 10
+				part.Transparency = veil
+				Stage.shine(chunk.piece, 0.7 + 1.2 * fresh + 2.2 * glint + crack * 20)
+			else
+				part.Transparency = math.max(veil, RINGS[chunk.ring].clear)
+				Stage.shine(chunk.piece, 0.2 + 0.7 * fresh + crack * 16)
+			end
 		end
 	end)
 	return function()
 		live = false
 		local middle = base.Position
 		local floor = Kit.ground(middle + Vector3.new(0, 2, 0), 40).Y + 0.06
+		local big = math.clamp(size, 0.8, 2.6)
 		for i, chunk in chunks do
 			local at = chunk.piece.part.Position
-			local out = (at - middle) * Vector3.new(1, 0.35, 1)
+			local shown = chunk.piece.part.Transparency < 0.95
+			Stage.give(chunk.piece)
+			if not shown then
+				continue
+			end
+			local out = (at - middle) * Vector3.new(1, 0.6, 1)
 			out = if out.Magnitude > 0.1 then out.Unit else Vector3.yAxis
-			local slow = i % 7 == 0 -- a few petals only turn slowly down
-			Glass.release(
-				chunk.piece,
-				if slow
-					then out * 7 + Vector3.new(0, 9, 0)
-					else out * rng:NextNumber(16, 36) + Vector3.new(0, rng:NextNumber(6, 20), 0),
-				{
-					life = if slow then 1.5 else rng:NextNumber(0.7, 1.05),
-					fall = if slow then 11 else 52,
-					drag = if slow then 2 else 1.3,
-					spin = if slow then 3 else 9,
-					floor = floor,
-				}
-			)
+			for k = 1, if chunk.edge then 1 else 2 do
+				local slow = (i + k) % 9 == 0 -- a few hang and turn slowly down
+				local way = (out + rng:NextUnitVector() * 0.45 + Vector3.new(0, 0.25, 0)).Unit
+				Glass.splinter(
+					at + rng:NextUnitVector() * 0.4 * size,
+					way * (if slow then 9 else rng:NextNumber(30, 72) * math.sqrt(big)),
+					big * rng:NextNumber(0.45, 1.05),
+					{
+						life = if slow then 1.4 else rng:NextNumber(0.5, 0.85),
+						fall = if slow then 9 else 34,
+						drag = if slow then 2 else 4,
+						spin = if slow then 3 else 2.5,
+						floor = floor,
+					}
+				)
+			end
 		end
 	end
 end

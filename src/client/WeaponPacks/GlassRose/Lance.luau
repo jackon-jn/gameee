@@ -44,13 +44,19 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 				local part = piece.part
 				part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, long * (0.3 + 0.7 * grown), wide))
 				part.Transparency = Glass.veil(part.Position)
-				Stage.shine(piece, 1 + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
+				-- brighter to the point, so that the eye follows it
+				Stage.shine(piece, 0.6 + 0.28 * i + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
 				continue
 			end
 			pieces[i] = nil
 			local where = piece.part.Position
 			local away = way * rng:NextNumber(16, 34) + rng:NextUnitVector() * 7
-			Glass.release(piece, away, { life = rng:NextNumber(0.26, 0.4), fall = 26, drag = 2.4, spin = 11 })
+			Glass.release(piece, away, {
+				life = rng:NextNumber(0.26, 0.4) / math.max(pace, 1), -- a quick row does not pile up
+				fall = 26,
+				drag = 2.4,
+				spin = 11,
+			})
 			if i % 2 == 0 then
 				Glass.spill(where, way * 30, 5 * scale, 40)
 			end
@@ -61,6 +67,29 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 			Stage.give(piece)
 		end
 	end)
+end
+
+-- Thorns past the wielder on the hand's own side, one for each of `turns` (radians from straight ahead to the right): he
+-- hides what goes straight ahead from the eye behind him.
+function Lance.fan(frame: CFrame, turns: { number }, rise: number, length: number, scale: number, pace: number)
+	for i, a in turns do
+		local way = frame:VectorToWorldSpace(Vector3.new(math.sin(a), rise, -math.cos(a)).Unit)
+		local from = frame.Position + frame.RightVector * math.sign(a) * 1.1 + way * 0.4
+		task.delay(0.022 * (i - 1) / pace, Lance.stab, from, way, length * (1 - 0.13 * (i - 1)), 2, scale * 0.6, pace)
+	end
+end
+
+-- A low blow: two rows of thorns break out of the ground, away from the wielder and apart.
+function Lance.furrow(frame: CFrame, amount: number, reach: number, scale: number, pace: number)
+	for i = 1, amount do
+		for _, side in { -1, 1 } do
+			local u = (i - 0.5) / amount
+			local at = Kit.ground(frame * Vector3.new(side * (1.3 + 2.6 * u), 1, -0.6 - reach * u), 12)
+			local way = frame:VectorToWorldSpace(Vector3.new(side * 0.75, 1, -0.75).Unit)
+			local long = 2.4 + 2.6 * math.sin(math.pi * (0.25 + 0.6 * u))
+			task.delay(0.02 * (i - 1) / pace, Lance.stab, at - way * 0.3, way, long, 1.6, scale * 0.4, pace)
+		end
+	end
 end
 
 -- The crown of a stab: where the thorn goes in, `amount` smaller ones burst out to the sides. They show the blow on both

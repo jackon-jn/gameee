@@ -19,7 +19,7 @@ local rng = Random.new()
 
 local GROWN, OPEN, BURST, FORMED, CRACK = 0.55, 0.6, 0.9, 1.1, 1.16
 local LONG = { 3.4, 2.7 } -- studs of blade, right and left
-local KINDS = { "ShardA", "ShardB", "ShardC" }
+local KINDS = { "Splinter", "SplinterClear", "Splinter" }
 
 type Fly = { piece: Stage.Piece, from: Vector3, out: Vector3, along: number, spin: CFrame, late: number }
 
@@ -58,7 +58,7 @@ local function gather(hand: BasePart, long: number, amount: number, reach: numbe
 			local air = hand.Position + fly.out * thrown
 			local turn = (hand.CFrame.Rotation * fly.spin):Lerp(goal.Rotation, back)
 			local frame = CFrame.new(air:Lerp(goal.Position, back * back)) * turn
-			local size = (0.42 + 0.2 * thrown) * (1 - 0.35 * back)
+			local size = 0.8 + 0.45 * thrown -- long splinters: side by side they are the blade
 			fly.piece.part.CFrame = Stage.at(fly.piece, frame, size)
 			-- the own body and view may be close: a shard right before the eye is see-through
 			fly.piece.part.Transparency = Glass.veil(frame.Position) * (if ViewAngle.first() then 1 else 0.6)
@@ -72,12 +72,46 @@ local function gather(hand: BasePart, long: number, amount: number, reach: numbe
 	end)
 end
 
+-- The mould of a new blade: one long crystal round it that bursts off in splinters.
+local function mould(hand: BasePart, long: number, life: number)
+	local piece = Stage.take("Splinter")
+	if not piece then
+		return
+	end
+	piece.part.Transparency = 1
+	Stage.run(life, function(t)
+		if hand.Parent then
+			local u = t / life
+			local frame = hand.CFrame * CFrame.new(0, 0.2 + long * 0.5, 0)
+			piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(4.6, long * 1.12, 2.6) * (0.9 + 0.2 * u))
+			piece.part.Transparency = math.max(Glass.veil(frame.Position), 0.35)
+			Stage.shine(piece, 1 + 3 * u)
+		end
+	end, function()
+		Stage.shine(piece, 1)
+		Stage.give(piece)
+		if not hand.Parent then
+			return
+		end
+		for i = 1, 7 do
+			local at = (hand.CFrame * CFrame.new(0, 0.3 + long * i / 7.5, 0)).Position
+			local out = hand.CFrame:VectorToWorldSpace(Vector3.new(if i % 2 == 0 then 1 else -1, 0.5, 0)).Unit
+			Glass.splinter(
+				at,
+				out * rng:NextNumber(9, 16),
+				rng:NextNumber(0.45, 0.8),
+				{ life = 0.4, fall = 24, drag = 3 }
+			)
+		end
+	end)
+end
+
 -- A small light runs from the guard to the point.
 local function run(hand: BasePart, long: number)
 	local spark: Kit.Spec = {
 		texture = "rbxassetid://13711999895", -- a twinkle; round dots would stand in a row at night
-		size = { 1.5, 0.9, 0 },
-		life = { 0.05, 0.07 },
+		size = { 2.6, 1.5, 0 },
+		life = { 0.06, 0.08 },
 		speed = { 0, 0 },
 		emission = 1,
 		brightness = 2.4,
@@ -93,7 +127,7 @@ local function run(hand: BasePart, long: number)
 	end, function()
 		Kit.finish(unit)
 		if hand.Parent then
-			Glass.star((hand.CFrame * CFrame.new(0, long, 0)).Position, 0.5)
+			Glass.star((hand.CFrame * CFrame.new(0, long, 0)).Position, 0.9)
 		end
 	end)
 end
@@ -107,7 +141,7 @@ function Opening.first(held: Held)
 	local below = Kit.ground(body.Position, 9)
 	local crash = Flower.open(
 		CFrame.lookAt(below, below + body.CFrame.LookVector * Vector3.new(1, 0, 1)),
-		{ size = 1.9, room = 1.6, inner = 3, stop = BURST }
+		{ size = 1.45, room = 1.6, inner = 3, stop = BURST }
 	)
 	task.delay(BURST, crash)
 	local list = hands(held)
@@ -182,7 +216,8 @@ function Opening.first(held: Held)
 				end
 			end
 		end)
-		gather(hand, LONG[k], 15, 2.3, BURST, FORMED)
+		gather(hand, LONG[k], 18, 2.6, BURST, FORMED)
+		task.delay(FORMED - 0.06, mould, hand, LONG[k], 0.2)
 		task.delay(BURST, function()
 			if hand.Parent then
 				Glass.star(hand.Position, 0.8)
@@ -208,7 +243,8 @@ end
 
 function Opening.again(held: Held)
 	for k, hand in hands(held) do
-		gather(hand, LONG[k], 8, 1.9, 0, 0.27)
+		gather(hand, LONG[k], 10, 2.2, 0, 0.27)
+		task.delay(0.2, mould, hand, LONG[k], 0.13)
 		task.delay(0.25, function()
 			if hand.Parent then
 				run(hand, LONG[k])

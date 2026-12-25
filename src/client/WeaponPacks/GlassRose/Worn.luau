@@ -1,6 +1,6 @@
 --!strict
--- What lives on the wielder of the Glass Rose while the daggers are held: splinters that come off the blades, a shine
--- that runs up them, and a glass rose on the left shoulder that opens as roses are planted on a target. For the block
+-- What lives on the wielder of the Glass Rose while the daggers are held: thorns that grow up the edges and fall off, a
+-- shine that runs up the blades, and a glass rose on the left shoulder that opens as roses are planted on a target. For the block
 -- the Rose Window stands in front: eight panes round a small one, set in a frame of thorns.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -27,6 +27,8 @@ local LAMPS = { Vector3.new(2, 3.6, 3), Vector3.new(-2, 3, -3.4) } -- from the b
 local LAMP = 2.6 -- brightness of each, at night
 local LONG = { 3.4, 2.7 } -- studs of blade, right and left
 
+local THORNS = 5 -- on each blade
+
 type Pane = { piece: Stage.Piece, turn: number, late: number, gone: number }
 type Window = { frame: Stage.Piece, panes: { Pane } }
 type Rig = {
@@ -40,6 +42,7 @@ type Rig = {
 	open: number,
 	rose: Stage.Piece?,
 	leaf: Stage.Piece?,
+	thorns: { Stage.Piece },
 	window: Window?,
 	guard: number, -- 0 no window, 1 whole
 	raised: number, -- the clock when the guard went up
@@ -101,6 +104,11 @@ local function drop(rig: Rig)
 		rigs[rig.char] = nil
 	end
 	closeWindow(rig)
+	for _, piece in rig.thorns do
+		Stage.shine(piece, 1)
+		Stage.give(piece)
+	end
+	table.clear(rig.thorns)
 	if rig.rose then
 		if rig.shown > 0.5 then
 			Glass.spill(rig.rose.part.Position, Vector3.new(0, 6, 0), 5, 90)
@@ -164,12 +172,42 @@ local function shoulder(rig: Rig, torso: BasePart, now: number, dt: number)
 	end
 end
 
+-- Thorns of glass climb both edges of a blade: each one comes out of the glass, leans away from it and is gone at the
+-- point. They follow the blade, so a cut draws them along.
+local function thorns(rig: Rig, now: number)
+	local hands: { BasePart } = if rig.left then { rig.root, rig.left } else { rig.root }
+	while #rig.thorns < THORNS * #hands do
+		local piece = Stage.take(if #rig.thorns % 2 == 0 then "Splinter" else "SplinterClear")
+		if not piece then
+			return
+		end
+		table.insert(rig.thorns, piece)
+	end
+	for n, piece in rig.thorns do
+		local k = (n - 1) // THORNS + 1
+		local hand, long = hands[k], LONG[k]
+		local v = (n / THORNS + now * 0.42) % 1
+		local size = rig.shown * math.sin(math.pi * v) ^ 0.7
+		if not hand or size < 0.05 then
+			piece.part.Transparency = 1
+			continue
+		end
+		local side = if n % 2 == 0 then 1 else -1
+		local at = hand.CFrame * Vector3.new(side * (0.3 - 0.14 * v), 0.5 + (long - 0.7) * v, 0)
+		local way = hand.CFrame:VectorToWorldSpace(Vector3.new(side * (0.75 - 0.35 * v), 1, 0.25 * math.sin(n * 2.4)))
+		local frame = Kit.facing(at + way * 0.2 * size, way.Unit)
+		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(1.2, 0.95, 1.2) * size)
+		piece.part.Transparency = Glass.veil(frame.Position)
+		Stage.shine(piece, 1 + 1.6 * v)
+	end
+end
+
 local function windowAt(rig: Rig, torso: BasePart): (CFrame, number)
 	local body = rig.char.PrimaryPart or torso
 	if own(rig) and ViewAngle.first() then
-		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.95, -3.7 + 0.35 * rig.bend), 0.86
+		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.3, -2.9 + 0.3 * rig.bend), 0.92
 	end
-	return CFrame.new(torso.Position) * body.CFrame.Rotation * CFrame.new(0, 0.4, -2.3 + 0.4 * rig.bend), 1.9 -- wide enough to be seen from behind the wielder
+	return CFrame.new(torso.Position) * body.CFrame.Rotation * CFrame.new(0, 0.95, -2.3 + 0.4 * rig.bend), 2.1 -- wide enough to be seen from behind the wielder
 end
 
 local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
@@ -189,7 +227,7 @@ local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
 	local g = rig.guard
 	-- the frame turns shut like a lens while the panes shoot in from outside
 	local whole = at * CFrame.Angles(-0.12 * rig.bend, 0, (1 - g) ^ 2 * 1.3)
-	local clear = if own(rig) then 0.34 else 0 -- the wielder has to see who strikes
+	local clear = if own(rig) then 0.26 else 0.08 -- the wielder has to see who strikes
 	window.frame.part.CFrame = Stage.at(window.frame, whole, size * (0.45 + 0.55 * g))
 	window.frame.part.Transparency = math.max(clear * 0.5, 1 - g * 3)
 	Stage.shine(window.frame, 1 + 1.6 * (1 - g) + 1.2 * rig.bend)
@@ -203,7 +241,8 @@ local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
 		local place = whole * CFrame.Angles(0, 0, pane.turn) * CFrame.new(1.5 * (1 - there), 0, -0.7 * (1 - there))
 		pane.piece.part.CFrame = Stage.at(pane.piece, place, size * (0.3 + 0.7 * back) * (0.6 + 0.4 * there))
 		pane.piece.part.Transparency = math.max(clear, 1 - there * 2)
-		Stage.shine(pane.piece, 1 + 1.4 * (1 - there) + 0.12 * math.sin(now * 3 + pane.turn * 2))
+		-- lit from within, as if the sun stood behind it: dark panes turn brown before grass
+		Stage.shine(pane.piece, 2.1 + 1.4 * (1 - there) + 0.3 * math.sin(now * 3 + pane.turn * 2))
 	end
 end
 
@@ -245,6 +284,7 @@ local function step(rig: Rig, dt: number)
 		return
 	end
 	shoulder(rig, torso, now, dt)
+	thorns(rig, now)
 	guard(rig, torso, now, dt)
 	local dusk = math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0, 1)
 	for _, light in rig.lamps do
@@ -277,6 +317,7 @@ local function rigOf(char: Model, root: BasePart, left: BasePart?, scale: number
 		open = 0.25,
 		rose = nil,
 		leaf = nil,
+		thorns = {},
 		window = nil,
 		guard = 0,
 		raised = 0,
@@ -326,10 +367,27 @@ function Worn.wear(
 	if left and second then
 		table.insert(emitters, sheds(left, second, LONG[2]))
 	end
+	local blades: { BasePart } = {}
+	local function note(holder: Model)
+		for _, part in holder:GetDescendants() do
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				table.insert(blades, part)
+			end
+		end
+	end
+	note(model)
+	if second then
+		note(second)
+	end
 	return {
 		step = function(_, goal, power)
 			local rig = rigOf(char, root, left, scale)
 			rig.seen, rig.goal = os.clock(), goal
+			if rig.guard > 0 and own(rig) and ViewAngle.first() then
+				for _, part in blades do -- raised right before the eye: the window is the block, not they
+					part.LocalTransparencyModifier = 0.8 * rig.guard
+				end
+			end
 			for _, emitter in emitters do
 				emitter.Rate = goal * (4 + 9 * power) * math.max(scale, 0.5)
 			end

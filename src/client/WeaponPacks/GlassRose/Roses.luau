@@ -92,12 +92,14 @@ function Roses.plant(owner: Model, root: BasePart, target: Model)
 	toward = if toward.Magnitude > 0.1 then toward.Unit else Vector3.zAxis
 	local out = CFrame.Angles(0, TURN[n], 0) * toward
 	local radius = math.min(size.X, size.Z, size.Y * 0.4) * 0.5
-	local at = middle + out * radius + Vector3.new(0, size.Y * HIGH[n], 0)
+	local at = middle
+		+ out * radius
+		+ Vector3.new(0, size.Y * (if size.Y > 9 then math.min(HIGH[n], 0.2) else HIGH[n]), 0)
 	local frame = Kit.facing(at, (out + Vector3.new(0, 0.35, 0)).Unit)
 	table.insert(bush.roses, {
 		piece = piece,
 		place = bush.core.CFrame:ToObjectSpace(frame),
-		size = math.clamp(size.Y / 5, 0.7, 5) * rng:NextNumber(0.42, 0.52),
+		size = math.clamp(size.Y / 5, 0.7, 2.6) * rng:NextNumber(0.42, 0.52),
 		age = 0,
 		turn = rng:NextNumber(1.2, 2.4),
 	})

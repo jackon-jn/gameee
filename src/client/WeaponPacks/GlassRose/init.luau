@@ -19,7 +19,7 @@ local Worn = require(script.Worn)
 
 local REACH = 4
 local LONG = { 6, 6.4, 6, 6.4, 0, 10 } -- studs of thorn, by blow
-local DEEP = 2.6 -- studs before the hand where the crown of a stab opens
+local DEEP = 2.6 -- studs before the hand where the crown of the lunge opens
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
@@ -57,18 +57,26 @@ local function stab(held: Held, step: number, stroke: SlashPath.Stroke, rate: nu
 	local from = hand.Position + look * 0.9
 	local lift = if step == 6 then 0 else rng:NextNumber(-0.05, 0.09)
 	Lance.stab(from, (look + right * side * 0.07 + Vector3.new(0, lift, 0)).Unit, long, 1.3, held.scale, rate)
-	local deep = CFrame.lookAt(from + look * DEEP, from + look * (DEEP + 1))
+	local frame = CFrame.lookAlong(from, look)
 	if step == 6 then -- the lunge: the whole crown, large
-		Lance.crown(deep, 0, 4, 7, 7.5, held.scale, rate)
-	else
-		-- to the side of the hand that stabs; the third stab of the row of three goes up
-		local up = step == 4 and stroke.from > 0.55
-		Lance.crown(deep, if up then 0 else side * 1.15, 1.4, 3, 5.2, held.scale, rate)
+		Lance.crown(frame * CFrame.new(0, 0, -DEEP), 0, 4, 7, 7.5, held.scale, rate)
+	elseif step == 3 then -- low: along the ground
+		Lance.furrow(CFrame.lookAlong(body.Position, look), 5, 8, held.scale, rate)
+	elseif step == 4 then -- three in a row: to one side, to the other, and the last one up
+		if stroke.from > 0.55 then
+			Lance.crown(frame * CFrame.new(0, 0, -1.2), 0, 1.9, 5, 7, held.scale, rate)
+		else
+			Lance.fan(frame, { side * 0.45, side * 0.85, side * 1.25 }, 0.3, 8, held.scale, rate)
+		end
+	else -- far out to the hand's own side, the second one rising
+		Lance.fan(frame, { side * 0.5, side * 0.95 }, if step == 1 then 0.1 else 0.42, 9.5, held.scale, rate)
 	end
 end
 
 local pack = {
 	left = CFrame.new(),
+	-- first person, between blows: the right dagger low at the side, its point ahead and up
+	rest = CFrame.new(1.9, -1.5, -2.6) * CFrame.Angles(math.rad(-48), math.rad(18), math.rad(16)),
 	form = Stage.GLOW,
 
 	wear = function(held: Held, model: Model, second: Model?)
@@ -88,7 +96,7 @@ local pack = {
 			Opening.charge(held) -- the thorns of the last blow belong to the storm
 			return
 		end
-		local rate = math.clamp(speed, 0.75, 2)
+		local rate = math.clamp(speed, 0.75, 3)
 		if step == 5 then
 			local path = pathsOf(clip)[1]
 			task.delay((if path then path.from else 0.12) / speed, function()

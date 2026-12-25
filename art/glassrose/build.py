@@ -331,9 +331,22 @@ def effects():
         cut(name, vs, [f for i in range(k) for f in ((i, (i + 1) % k, k), ((i + 1) % k, i, k + 1))], "clear" if k == 4 else "rose", LIT, lambda i: .55 + .4*(i < k))
 
 
+def extras():
+    """What came after the first upload: the bright bevel and the veins of the giant petal, and the splinters it breaks into."""
+    up = V((0, 0, 1)); vs, _, _ = petal(V(), up, V((0, -1, 0)), 1, .9, .1, .28, .7, .05, 4, 6, .015)
+    mid = [(a + b)/2 for a, b in zip(vs, vs[len(vs)//2:])]; at = lambda i, j: mid[j*5 + i]
+    rim = [at(0, j) for j in range(7)] + [at(i, 6) for i in (1, 2, 3)] + [at(4, j) for j in range(6, -1, -1)]
+    stem("PetalEdge", rim, .017, None, 4, (), .8, 1, "clear")
+    for path in ([at(2, j) for j in range(7)], [at(2, 1), at(1, 2), at(1, 3), at(0, 4)], [at(2, 2), at(3, 3), at(3, 4), at(4, 5)]):
+        stem("PetalEdge", path, .009, None, 4, (), .7, .95, "rose")
+    for name, kind in (("Splinter", "rose"), ("SplinterClear", "clear")):
+        for way, long in ((up, .64), (-up, .36)):
+            crystal(name, V((0, 0, -.14)), way, V((0, 1, 0)), long, .1, .06, kind, LIT, .35, 0, 1, .2, .3)
+
+
 def spread(view):
     """The pieces as they stand together in the game."""
-    effects(); shown = []
+    effects(); extras(); shown = []
     def put(piece, at=(0, 0, 0), turn=Matrix(), size=1.):
         for o in PIECE[piece]:
             c = o.copy(); scene.collection.objects.link(c); c.matrix_world = Matrix.Translation(at) @ turn @ Matrix.Scale(size, 4); shown.append(c)
@@ -345,12 +358,13 @@ def spread(view):
             put(n, (-3 + i, 0, -1.5), lie)
         for i, n in enumerate(("ShardA", "ShardB", "ShardC")):
             put(n, (1 + i, 0, -1.5))
+        put("Splinter", (.3, 0, -1.5)); put("SplinterClear", (3.6, 0, -1.5))
     elif view == "roses":
         put("Bud", (-3, 0, -.5), size=1.2); put("Bloom", (-1.2, 0, -.5), size=1.2)
         for n, lean, far, long in ((3, -.05, .1, 1.9), (5, .12, .3, 2.1), (6, .5, .45, 2.3), (7, .95, .5, 2.4)):
             for i in range(n):
                 t = Matrix.Rotation(2*math.pi*i/n + n, 4, "Z")
-                for piece in ("PetalA", "PetalB", "PetalC"):
+                for piece in ("PetalA", "PetalB", "PetalC", "PetalEdge"):
                     put(piece, V((1.9, 0, -1)) + t @ V((0, -far, 0)), t @ Matrix.Rotation(lean, 4, "X"), long)
     else:
         put("Frame"); put("Bloom", (0, -.1, 0), Matrix.Rotation(math.pi/2, 4, "X"), .3)

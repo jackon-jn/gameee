@@ -1,6 +1,6 @@
 # The end of build.py: a picture of the pieces, or their export with the baked skin of the dagger.
 def export(name):
-    dagger() if name == "game" else effects()
+    {"game": dagger, "effects": effects, "extras": extras}[name]()
     done = {}
     for piece, obs in PIECE.items():
         bm = bmesh.new(); mats = []
@@ -22,7 +22,7 @@ def export(name):
         bake(done["Dagger"])
     for x in done.values():
         x.data.materials.clear()
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, {"game": "glassrose", "effects": "effects"}[name] + ".glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, {"game": "glassrose", "effects": "effects", "extras": "extras"}[name] + ".glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
 
 
 def bake(o):
@@ -64,7 +64,7 @@ def bake(o):
     o.data.uv_layers.remove(o.data.uv_layers["Sheet"])
 
 
-if VIEW in ("game", "effects"):
+if VIEW in ("game", "effects", "extras"):
     export(VIEW); sys.exit()
 
 mid = (-.1, 0, 1.05)

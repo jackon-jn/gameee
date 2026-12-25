@@ -16,7 +16,8 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local Voice = {}
 
 -- { id, volume, pitch from, pitch to, end, start }, measured in Play with an AudioAnalyzer (docs/CREDITS.md has the names).
--- cut: the light dry swing. crack: thorn glass splitting. hit: the thud in the body, chip: the glass on top of it.
+-- cut: the light dry swing. crack: thorn glass splitting. hit: the thud in the body, chip: the glass on top of it,
+-- deep: the weight under a heavy blow.
 -- swell: the deep breath under everything that grows, grow: its creak, frost: the crackle of glass getting thick.
 local ROLES: { [string]: { { number } } } = {
 	cut = {
@@ -32,7 +33,8 @@ local ROLES: { [string]: { { number } } } = {
 	hit = {
 		{ 111044884172919, 0.5, 1.02, 1.1, 0.6, 0.01 },
 		{ 80067573243829, 0.6, 0.98, 1.06, 0.75, 0.2 },
-		{ 111044884172919, 0.5, 0.88, 0.95, 0.6, 0.01 },
+		{ 89793822354088, 0.75, 0.94, 1.04, 0.33, 0.01 },
+		{ 101597503251258, 0.4, 0.98, 1.08, 0.36, 0.01 },
 	},
 	chip = {
 		{ 134429275459040, 0.34, 0.92, 1, 0.45, 0.01 },
@@ -46,7 +48,8 @@ local ROLES: { [string]: { { number } } } = {
 	},
 	frost = { { 9114858588, 0.34, 0.8, 0.86, 1.3, 0.4 } },
 	shatter = { { 77897897178502, 1.05, 0.88, 0.92, 3.4, 0.04 } },
-	blow = { { 80067573243829, 0.95, 0.68, 0.72, 2.2, 0.2 } },
+	deep = { { 119515941138720, 0.5, 0.78, 0.84, 0.6, 0.01 } },
+	blow = { { 126207665869498, 0.58, 0.68, 0.72, 1.2, 0.01 } },
 	debris = { { 17806433611, 0.6, 0.9, 0.96, 3, 0.7 } },
 	leaf = { { 9114518245, 0.4, 0.85, 0.95, 0.75, 0.17 } },
 }
@@ -115,6 +118,9 @@ function Voice.hit(at: Vector3, step: number, heavy: boolean, _last: boolean)
 		local strong = heavy or step >= 5
 		after(0, at, "hit", if strong then 1.25 else 0.9, if strong then 0.86 else 1)
 		after(0.015, at, "chip", if strong then 1.2 else 0.8, if strong then 0.92 else 1)
+		if strong then
+			after(0, at, "deep", if step == 6 then 1.2 else 0.9)
+		end
 	end
 end
 

@@ -16,6 +16,7 @@ local Stage = require(script.Parent.Stage)
 local Glass = {}
 
 local GLOW = Stage.GLOW
+local LAMP = Color3.fromRGB(214, 140, 255)
 local FLASH = Color3.fromRGB(255, 150, 178)
 local G4 = Enum.ParticleFlipbookLayout.Grid4x4
 local ALONG = Enum.ParticleOrientation.VelocityParallel
@@ -176,11 +177,12 @@ function Glass.star(at: Vector3, scale: number)
 	Kit.burst(POINT, CFrame.new(at), GLOW, scale, 1)
 end
 
--- Light on what stands near. By day a coloured light only paints the grass, so there is little of it.
+-- Light on what stands near. A strong one paints the grass brown and shows where it ends, so there is little of it: it
+-- leans to violet, which green ground takes better than pink.
 function Glass.light(at: Vector3, range: number)
 	local clock = Lighting.ClockTime
-	local dark = if clock < 6 or clock > 18 then 1 else 0.12
-	Kit.flash(at, Color3.new():Lerp(GLOW, dark), range)
+	local dark = if clock < 6 or clock > 18 then 0.42 else 0.12
+	Kit.flash(at, Color3.new():Lerp(LAMP, dark), range * 1.5)
 end
 
 -- The body of `target` lights up in one flat colour for a blink.
@@ -221,12 +223,12 @@ function Glass.core(target: Model): BasePart?
 	return best or target.PrimaryPart
 end
 
--- How see-through a piece at `at` has to be so that it never fills the view.
+-- How see-through a piece at `at` has to be so that it never fills the view: near the eye it is gone, not half there.
 function Glass.veil(at: Vector3, wide: number?): number
 	local away = (at - workspace.CurrentCamera.CFrame.Position).Magnitude - (wide or 0) * 0.6
 	return if ViewAngle.first()
 		then 1 - math.clamp((away - 0.7) / 1.6, 0, 1)
-		else 1 - math.clamp((away - 1.5) / 5, 0, 1)
+		else 1 - math.clamp((away - 4) / 2.5, 0, 1)
 end
 
 -- Shards that are real pieces ------------------------------------------------------------------------------------------
@@ -287,12 +289,18 @@ local function fly(dt: number)
 	end
 end
 
--- Lets go of a piece that is already in the world: from where and as large as it is now it flies on along `way`.
+-- Lets go of a piece that is already in the world: from where and as large as it is now it flies on along `way`, but
+-- never into the eye.
 function Glass.release(piece: Stage.Piece, way: Vector3, flight: Flight)
 	Stage.shine(piece, 1)
 	if #shards >= MOST then
 		Stage.give(piece)
 		return
+	end
+	local toEye = workspace.CurrentCamera.CFrame.Position - piece.part.Position
+	local closing = if toEye.Magnitude > 0.1 then way:Dot(toEye.Unit) else 0
+	if closing > 0 then
+		way -= toEye.Unit * closing * 1.5
 	end
 	local spin = flight.spin or 9
 	piece.size = -1 -- so that Stage sizes it again
@@ -314,15 +322,18 @@ function Glass.release(piece: Stage.Piece, way: Vector3, flight: Flight)
 	end
 end
 
-local KINDS = { "ShardA", "ShardB", "ShardC" }
--- A loose shard at `at`.
-function Glass.shard(at: Vector3, way: Vector3, flight: Flight)
-	local piece = Stage.take(KINDS[rng:NextInteger(1, 3)])
+-- A long pointed splinter at `at` that flies point first along `way`; every third one is clear glass.
+function Glass.splinter(at: Vector3, way: Vector3, long: number, flight: Flight)
+	local piece = Stage.take(if rng:NextInteger(1, 3) == 1 then "SplinterClear" else "Splinter")
 	if piece then
-		local turn = CFrame.Angles(rng:NextNumber(-3, 3), rng:NextNumber(-3, 3), 0)
-		piece.part.CFrame = Stage.at(piece, CFrame.new(at) * turn, flight.size or 1)
+		piece.part.CFrame = Stage.at(piece, Kit.facing(at, way.Unit) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), long)
 		Glass.release(piece, way, flight)
 	end
+end
+
+-- A loose shard at `at`, turned anyhow.
+function Glass.shard(at: Vector3, way: Vector3, flight: Flight)
+	Glass.splinter(at, way + rng:NextUnitVector() * way.Magnitude * 0.5, (flight.size or 1) * 1.3, flight)
 end
 
 return Glass

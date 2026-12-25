@@ -259,7 +259,8 @@ Sounds, all public Roblox sounds played by asset id (`src/client/WeaponPacks/Gla
 |---|---|
 | Dagger swing (`glassrose_cut`) | 90730501876010, 89527283165323, 70386769744304 |
 | Thorn cracks (`glassrose_crack`), "Glass Breaks" by Pro Sound Effects | 9114592252, 9114592509, 9114592567 |
-| Stab lands (`glassrose_hit`), storm breaks (`glassrose_blow`) | 111044884172919, 80067573243829 |
+| Stab lands (`glassrose_hit`) | 111044884172919, 80067573243829, 89793822354088, 101597503251258 |
+| Weight under a heavy stab (`glassrose_deep`), storm breaks (`glassrose_blow`) | 119515941138720, 126207665869498 |
 | Glass chips (`glassrose_chip`) | 134429275459040, 138690892117059, 125293251682439 |
 | Rose swells (`glassrose_swell`), stems grow (`glassrose_grow`) | 96811551539558, 9120878890, 9120878912 |
 | Frost (`glassrose_frost`), all glass shatters (`glassrose_shatter`) | 9114858588, 77897897178502 |

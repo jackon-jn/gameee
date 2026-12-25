@@ -39,6 +39,7 @@ Seven clicks. All attack motion is from clips made for this weapon with NVIDIA K
 - **Hit:** a small hot point, a four-pointed star, needles of glass, and a flat rose flash on the body for less than 0.2 s.
 - **Leftover:** a glass rose opens at the wound and stays there. Up to seven on one target.
 - **Every stab** also throws a small crown of thorns out of the wound.
+- **Beside the wielder:** each stab sends a fan of long thorns past the shoulder of the stabbing hand, so that the blow can be read from behind. Click 3 runs a furrow of thorns over the ground, the third stab of click 4 opens a crown upward, click 6 a large crown.
 - **Click 5:** two curved stems with thorns instead of a crescent, one to each side, and a low hedge of thorns that breaks out of the ground ahead.
 
 ## Opening (first draw, 1.5 s)
@@ -53,12 +54,12 @@ Seven clicks. All attack motion is from clips made for this weapon with NVIDIA K
 Later draws take 0.4 s: shards close into the blade.
 
 ## Worn while held
-- Along the blades: small splinters lift from the edge and slowly turn, a soft rose shine runs up the cut faces.
+- Along the blades: thorns of glass climb both edges, lean away and are gone at the point. Small splinters lift off, a soft rose shine runs up the cut faces.
 - On the person: one glass rose on the left shoulder with a short stem. It opens a little with every rose planted and shuts when they break.
 - On the back: both daggers crossed, quiet, without any effect.
 
 ## Block: Rose Window
-The daggers cross, and a round gothic window of stained glass stands before them: green glass tracery with panes in rose, wine and clear. Every blow it takes breaks a few panes. A perfect block bursts all panes toward the attacker, while the frame stands a moment longer. It covers the whole upper body.
+The daggers cross, and a round gothic window of stained glass stands before them: green glass tracery with panes in rose, wine and clear. Every blow it takes breaks a few panes. A perfect block bursts all panes toward the attacker, while the frame stands a moment longer. It covers the whole upper body. In first person the raised daggers turn see-through, so the window is what one sees.
 
 ## Full Bloom, second by second
 | Second | What happens |

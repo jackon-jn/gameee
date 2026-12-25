@@ -27,9 +27,9 @@ local NAMES = {
 	"PetalA",
 	"PetalB",
 	"PetalC",
-	"ShardA",
-	"ShardB",
-	"ShardC",
+	"PetalEdge",
+	"Splinter",
+	"SplinterClear",
 }
 for i = 1, 6 do
 	table.insert(NAMES, `Lance{i}`)
@@ -142,7 +142,6 @@ function Stage.warm()
 	end)
 end
 
--- How brightly a piece shines: 1 is its own skin.
 -- Colours the glass of a piece; white gives it its own colour back.
 function Stage.tint(piece: Piece, color: Color3)
 	local skin = piece.part:FindFirstChildOfClass("SurfaceAppearance")
@@ -151,6 +150,7 @@ function Stage.tint(piece: Piece, color: Color3)
 	end
 end
 
+-- How brightly a piece shines: 1 is its own skin.
 function Stage.shine(piece: Piece, level: number)
 	local skin = piece.part:FindFirstChildOfClass("SurfaceAppearance")
 	if skin then
