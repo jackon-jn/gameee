@@ -97,22 +97,22 @@ local function arm(model: Model)
 	end
 end
 
+-- Ends the fight. The loop makes a new body: guards, buffs, traps and half-done casts go with the old one.
 local function rest()
 	foe = nil
 	if bot then
-		World.clear(bot) -- traps, summons and fields it left behind
+		World.clear(bot)
+		bot:Destroy()
 	end
 end
 
 local function set(player: Player, newWeapon: string, newAbility: string, newHurts: boolean)
-	local model, root = bot, rootOf(player.Character)
-	if not model or not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
+	local root = rootOf(player.Character)
+	if not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
 		return
 	end
 	rest()
 	weapon, ability, hurts = newWeapon, newAbility, newHurts
-	show(model)
-	arm(model)
 	if weapon ~= "" or ability ~= "" then
 		foe = player
 		startAt = os.clock() + HEAD_START
@@ -141,6 +141,7 @@ local function step(model: Model)
 	local at = target()
 	if foe and not at then
 		rest()
+		return
 	end
 	local goal = at or home.Position
 	local flat = Vector3.new(goal.X - root.Position.X, 0, goal.Z - root.Position.Z)
@@ -172,11 +173,16 @@ local function step(model: Model)
 end
 
 function SparringBot.start()
-	Harm.filter(function(attacker, _target, damage, _kind)
-		if not attacker or not bot or Harm.master(attacker) ~= bot then
+	Harm.filter(function(attacker, victim, damage, _kind)
+		local owner = attacker and Harm.master(attacker)
+		if not owner or owner:GetAttribute("SparHurts") == nil then
 			return damage
 		end
-		return damage * Rules.share(hurts and foe ~= nil) -- a shot still in the air after Stop does no harm
+		local person = Players:GetPlayerFromCharacter(victim)
+		if person and person ~= foe then
+			return 0 -- a passer-by, or a shot still in the air after Stop
+		end
+		return damage * Rules.share(hurts and owner == bot)
 	end)
 	Net.on("SparringBot.Set", {
 		check = function(_player: Player, ...: any): boolean
@@ -186,11 +192,19 @@ function SparringBot.start()
 	}, set)
 	home = findHome()
 	while true do
-		if not bot or not bot.Parent then
-			foe = nil
-			bot = spawnBot()
+		-- one bad cast, or a body Roblox could not make, must not end the bot
+		local ok, problem = pcall(function()
+			if not bot or not bot.Parent then
+				local model = spawnBot()
+				bot = model
+				arm(model)
+			end
+			step(bot :: Model)
+		end)
+		if not ok then
+			warn(`[SparringBot] {problem}`)
+			task.wait(1)
 		end
-		step(bot :: Model)
 		task.wait(TICK)
 	end
 end

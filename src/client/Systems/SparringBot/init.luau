@@ -99,6 +99,9 @@ end
 local function close()
 	if gui then
 		gui.Enabled = false
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden panel
+		end
 	end
 end
 
