@@ -64,7 +64,7 @@ return function()
 		["credit:3"] = 0.1,
 		["credit:4"] = 0,
 	}
-	for userId, about in { true, true, true, false, false } do
+	for userId, about in { true, true, true, true, false } do
 		assert(Chronicle.isAbout(fight, userId) == about, `player {userId}`)
 	end
 
