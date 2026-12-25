@@ -39,7 +39,7 @@ local function tags(at: Vector3): { [string]: boolean }
 	now.rain = weather == "Rain"
 	now.fog = weather == "Fog"
 	now.starfall = weather == "Starfall"
-	now.clear = weather == "Clear"
+	now.clear = weather == "Clear" and not now.night -- those lines talk of sun and washing
 	local standing = ReputationConfig.standing(number("Reputation"), number("Bounty"))
 	now.hero = standing == "Hero"
 	now.shady = standing ~= "Hero" and standing ~= "Neutral"
