@@ -4,6 +4,7 @@
 -- Saved stones loading in at join announce nothing, so a returning player sees no replay.
 -- A landmark that streams in during the 10 s window is shown when it arrives. Nothing is sent to the server.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -17,6 +18,8 @@ local SHOW = 10 -- seconds a reveal lasts
 local FADE = 1.5
 local PILLAR_HEIGHT = 900
 local READ_FROM = 1500 -- studs the label can be read from
+local TILT = math.rad(16) -- camera pitch on first arrival
+local TILT_DISTANCE = 14 -- studs behind the character
 
 local VistaReveal = {}
 
@@ -102,7 +105,27 @@ local function reveal(id: string)
 	end
 end
 
+-- First arrival (server sets FirstArrival): once the title screen is gone, tilts the camera up a single time so the
+-- whole Book Tower fits above the city. Nothing is locked: the player's first drag or turn takes over.
+local function tiltOnArrival(player: Player)
+	while not (player:GetAttribute("FirstArrival") and player:GetAttribute("IntroDone")) do
+		player.AttributeChanged:Wait()
+	end
+	task.wait(0.1) -- after Intro has handed the camera back
+	local character = player.Character or player.CharacterAdded:Wait()
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local camera = workspace.CurrentCamera
+	if not root or not root:IsA("BasePart") or not camera then
+		return
+	end
+	local flat = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local look = flat.Unit * math.cos(TILT) + Vector3.yAxis * math.sin(TILT)
+	local focus = root.Position + Vector3.new(0, 1.5, 0)
+	camera.CFrame = CFrame.lookAt(focus - look * TILT_DISTANCE, focus)
+end
+
 function VistaReveal.start()
+	task.spawn(tiltOnArrival, Players.LocalPlayer)
 	-- Waystones.Unlocked fires only for a fresh find, never for saved stones loading in, and names the stone's label.
 	Net.onClient("Waystones.Unlocked", function(label: string)
 		for _, stone in WorldLayout.WAYSTONES do

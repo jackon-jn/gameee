@@ -577,6 +577,8 @@ Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROB
 
 Owner: jackon-jn. The first 30 seconds from a cold join: arrive in the dark passage of the capital's south gatehouse and look north through it over the bright plaza to the Book Tower (`src/shared/CapitalLayout.luau`, greybox since 2026-12-25; it replaces the south-south-east view from the gazebo pads); walk out into the plaza with the shop street on the left; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
 
+**First arrival** (server `Arrivals`, 2026-12-26; a first session only, the rest arrive as above). Once the save has loaded and `PlayerData.isFirstSession` is true, the player attribute `FirstArrival` is set and the character is moved to the hill `HubLayout.HILL` west of the capital, facing east at the Book Tower; client `VistaReveal` tilts the camera up 16° once when the title screen is gone, and controls are never locked. The attribute is cleared when the character reaches the hub square, or 60 s after the server's `IntroDone`. Dying while it is set: back to the hill. Players arriving together stand 6 studs apart. Rejoining: not a first session, so the gatehouse pads, even if the first arrival was not finished. A save that fails to load: the player is kicked as always and nothing else happens. The client sends nothing.
+
 ### Shared configs (pure, each checked by its `.spec`)
 
 | Module | Holds | Read by |
