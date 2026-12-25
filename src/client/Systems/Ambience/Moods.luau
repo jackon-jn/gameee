@@ -21,6 +21,21 @@ Moods.BASE_SATURATION = VisualDirection.GRADE_SATURATION -- muted golden hour (n
 Moods.BASE_HAZE = 0.25 -- extra haze everywhere for depth
 
 Moods.BY_ZONE = {
+	-- The golden sandstone plateau (#238). Not a zone box: Ambience fades it in by PlateauLayout.weight. The day's final
+	-- numbers (haze and saturation lose the base added later); nothing of its own at night.
+	Plateau = {
+		weight = 1,
+		look = {
+			tint = c(255, 238, 206),
+			brightness = 3,
+			exposure = 0,
+			density = 0.2,
+			haze = 1.8 - Moods.BASE_HAZE,
+			saturation = 0.2 - Moods.BASE_SATURATION,
+			cover = 0.25,
+		},
+		night = { weight = 0, look = {} },
+	},
 	-- A roaming mini-boss's lair. Not a zone box: Ambience fades it in by distance to each WorldLayout.MINIBOSSES home,
 	-- so a new player reads ash-red haze and drained colour well before the boss wakes (emergeRange 60).
 	Lair = {

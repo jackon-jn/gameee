@@ -19,6 +19,7 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
+local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
@@ -386,6 +387,7 @@ function Ambience.start()
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
+	local plateauWeight = 0 -- the same, for the sandstone plateau
 	local capitalWeight, townWeight = 0, 0 -- the same, for the capital and for every lantern town (Moods.capital)
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
@@ -608,6 +610,13 @@ function Ambience.start()
 		seaWeight += math.clamp(sea - seaWeight, -zoneStep, zoneStep)
 		if seaWeight > 0.001 then
 			look = Moods.apply(look, "Sea", seaWeight)
+		end
+		-- rain, storm, fog, snow and starfall look the same here as everywhere else
+		local clearSky = math.max(0, 1 - rain - weights.Storm - weights.Fog - weights.Snow - weights.Starfall)
+		local plateau = PlateauLayout.weight(camPos.X, camPos.Z) * clearSky
+		plateauWeight += math.clamp(plateau - plateauWeight, -zoneStep, zoneStep)
+		if plateauWeight > 0.001 then
+			look = Moods.apply(look, "Plateau", plateauWeight)
 		end
 		local lair = 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
