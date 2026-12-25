@@ -15,16 +15,15 @@ local HINT_ROW = 36 -- px of the forge hint and its gap
 export type Actions = {
 	gallop: (on: boolean) -> (),
 	lookBack: (on: boolean) -> (),
-	rear: () -> (),
+	rear: () -> (), -- land mounts
+	dive: (on: boolean) -> (), -- sea mounts
 	getOff: () -> (),
 }
 
+local LOOK, OFF = { "Look back", "R", "R3" }, { "Get off", "Q", "B" }
 local KEYS = {
-	{ "Gallop", "Shift", "L3" },
-	{ "Jump", "Space", "A" },
-	{ "Rear", "E", "Y" },
-	{ "Look back", "R", "R3" },
-	{ "Get off", "Q", "B" },
+	Land = { { "Gallop", "Shift", "L3" }, { "Jump", "Space", "A" }, { "Rear", "E", "Y" }, LOOK, OFF },
+	Water = { { "Race", "Shift", "L3" }, { "Leap", "Space", "A" }, { "Dive", "C", "X" }, LOOK, OFF },
 }
 
 local Hud = {}
@@ -32,10 +31,10 @@ local Hud = {}
 local gui: ScreenGui? = nil
 local conns: { RBXScriptConnection } = {}
 
-local function keyBar(screen: ScreenGui)
+local function keyBar(screen: ScreenGui, keys: { { string } })
 	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local words = {}
-	for _, key in KEYS do
+	for _, key in keys do
 		local name = if pad then key[3] else key[2]
 		table.insert(words, `<font color="#{Theme.GOLD:ToHex()}">{name}</font> {key[1]}`)
 	end
@@ -85,7 +84,7 @@ local function whileHeld(button: TextButton, held: (on: boolean) -> ())
 end
 
 -- Returns the function that puts the buttons in their places, for a screen that changes size.
-local function touchButtons(screen: ScreenGui, actions: Actions): () -> ()
+local function touchButtons(screen: ScreenGui, kind: string, actions: Actions): () -> ()
 	local function make(text: string): TextButton
 		local button = Theme.button(screen, text, Theme.TEXT_SMALL)
 		button.Name = text
@@ -95,13 +94,18 @@ local function touchButtons(screen: ScreenGui, actions: Actions): () -> ()
 		Theme.brown(button)
 		return button
 	end
-	local getOff, lookBack, rear = make("Get off"), make("Look back"), make("Rear")
+	local getOff, lookBack = make("Get off"), make("Look back")
 	getOff.Activated:Connect(actions.getOff)
 	whileHeld(lookBack, actions.lookBack)
-	rear.Activated:Connect(actions.rear)
+	local own = make(if kind == "Water" then "Dive" else "Rear")
+	if kind == "Water" then
+		whileHeld(own, actions.dive)
+	else
+		own.Activated:Connect(actions.rear)
+	end
 
 	-- A tap turns the gallop on and off, so the thumb is free for the camera.
-	local gallop, on = make("Gallop"), false
+	local gallop, on = make(if kind == "Water" then "Race" else "Gallop"), false
 	gallop.Activated:Connect(function()
 		on = not on
 		gallop.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
@@ -112,13 +116,13 @@ local function touchButtons(screen: ScreenGui, actions: Actions): () -> ()
 		gallop.Position = Theme.touchRowPosition(GALLOP_SLOT)
 		lookBack.Position = Theme.touchRowPosition(LOOK_SLOT)
 		getOff.Position = Theme.touchRowPosition(OFF_SLOT)
-		rear.Position = CombatHud.riderSpot()
+		own.Position = CombatHud.riderSpot()
 	end
 	place()
 	return place
 end
 
-function Hud.show(actions: Actions)
+function Hud.show(kind: "Land" | "Water", actions: Actions)
 	local place: (() -> ())? = nil
 	-- the camera's size and the screens' sizes change one after the other, and the places are made from both
 	local function placeAgain()
@@ -127,18 +131,19 @@ function Hud.show(actions: Actions)
 		end
 	end
 	local function build()
-		actions.gallop(false) -- the new button starts turned off
+		actions.gallop(false) -- the new buttons start turned off
+		actions.dive(false)
 		if gui then
 			gui:Destroy()
 		end
 		local screen = Theme.screen("MountKeys", 4)
 		gui = screen
 		if Reel.isTouch() then
-			place = touchButtons(screen, actions)
+			place = touchButtons(screen, kind, actions)
 			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeAgain)
 		else
 			place = nil
-			keyBar(screen)
+			keyBar(screen, KEYS[kind])
 		end
 	end
 	Hud.hide()
