@@ -114,8 +114,9 @@ function Powers.count(key: Instance, weapon: string, full: boolean)
 	if not WeaponPowers.DATA[weapon] then
 		return -- a plain weapon
 	end
+	local most = WeaponPowers.DATA[weapon].burst.every - 1 -- two shots can land in one moment
 	local before = key:GetAttribute("Charge")
-	key:SetAttribute("Charge", if full then 0 else (if type(before) == "number" then before else 0) + 1)
+	key:SetAttribute("Charge", if full then 0 else math.min((if type(before) == "number" then before else 0) + 1, most))
 end
 
 return Powers

@@ -196,6 +196,10 @@ local function step(dt: number)
 				* CFrame.Angles(0, v.yaw, 0)
 				* CFrame.new(0, 0, -lunge)
 				* CFrame.Angles(pitch, 0, roll)
+			local lifted = m:GetAttribute("Lifted") -- set on this client while a storm carries it (WeaponFx/Sandstorm)
+			if typeof(lifted) == "CFrame" then
+				base = lifted
+			end
 			local faction = m:GetAttribute("EcoFaction")
 			if type(faction) == "string" and faction ~= v.faction then
 				v.faction = faction

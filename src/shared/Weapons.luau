@@ -4,6 +4,14 @@
 -- Times in seconds, distances in studs. `box` is the hit box (width, height, depth) whose centre sits `z` studs in
 -- front of the root; `boxes[step]` overrides it for one hit. `hitstop` and `shake` are per hit (client feel only).
 
+export type Shot = { -- what one stroke of a ranged weapon throws (Shared.Shots)
+	speed: number,
+	range: number,
+	radius: number, -- how far beside its line it still strikes
+	size: number, -- of what is drawn
+	blast: number?, -- where it ends it strikes everyone this near
+}
+
 export type Weapon = {
 	bare: boolean?, -- bare hands: they can block, whole-body clips (Shared.FistClips)
 	hits: number,
@@ -21,6 +29,7 @@ export type Weapon = {
 	hitstop: { number },
 	shake: { number },
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
+	shots: { Shot }?, -- by step: its strokes throw these and the box is not used
 }
 
 local StyleMoves = require(script.Parent.StyleMoves)

@@ -5,6 +5,8 @@
 local DebrisService = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
+local WeaponGuard = require(game:GetService("ReplicatedStorage").Shared.WeaponGuard)
+
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local WeaponModels = require(script.Parent.Parent.WeaponModels)
 
@@ -346,8 +348,10 @@ local function rates(list: { Rated }, level: number)
 	end
 end
 
+export type Pose = { at: CFrame, body: { WeaponGuard.Block } } -- where the weapon and its owner's limbs are this frame
 export type Worn = {
-	step: (dt: number, goal: number, power: number) -> (), -- `goal` 0..1 is where the level goes, `power` 0..1 how full
+	-- `goal` 0..1 is where the level goes, `power` 0..1 how full
+	step: (dt: number, goal: number, power: number, pose: Pose?) -> (),
 	drop: () -> (), -- fades out and removes itself
 }
 

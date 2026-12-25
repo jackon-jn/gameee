@@ -6,7 +6,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 
-local WeaponModels = require(script.Parent.Parent.Parent.WeaponModels)
+local Client = script.Parent.Parent.Parent
+local SandKit = require(Client.WeaponFx.SandKit)
+local SoulKit = require(Client.WeaponFx.SoulKit)
+local WeaponModels = require(Client.WeaponModels)
 
 local Back = {}
 
@@ -18,6 +21,7 @@ type Worn = {
 	from: CFrame?, -- Torso space: where it comes from
 	axis: Vector3?, -- what it turns about on the way
 	t: number, -- seconds since it came
+	aura: SoulKit.Worn?, -- the staff's sand and ribbons move here too
 }
 
 local TRAVEL = 0.24 -- seconds from the hand to the back
@@ -27,8 +31,18 @@ local HIGH = Vector3.new(0, 0.15, 0) -- the middle of the back
 local worn: { [Model]: Worn } = setmetatable({}, { __mode = "k" }) :: any
 local ways: { [Model]: Vector2 } = setmetatable({}, { __mode = "k" }) :: any -- how far each one gave way last frame
 
--- In Torso space, +Y is the blade: flat on the back, the hilt over the right shoulder.
+-- In Torso space, +Y is the blade: flat on the back, the hilt over the right shoulder. A staff stands the other way up,
+-- its head over that shoulder, its front to whoever walks behind.
+local STAFF = Vector3.new(0.545, 0.839, 0)
 local function mount(id: string): CFrame
+	if (WeaponGuard.butt(id) or 0) > 2 then
+		return CFrame.fromMatrix(
+			Vector3.new(-0.38, 0.32, 0.54 + HALF),
+			STAFF:Cross(-Vector3.zAxis),
+			STAFF,
+			-Vector3.zAxis
+		)
+	end
 	local reach = WeaponAnims.SETS[id].length or 4
 	local flat = Vector3.zAxis -- the broad side lies on the back
 	local steep = math.acos(math.clamp(3.3 / reach, 0.45, 0.82))
@@ -102,10 +116,15 @@ local function dress(char: Model, id: string, torso: BasePart): Worn?
 		end
 	end
 	folder.Parent = char
-	return { id = id, folder = folder, weld = weld, parts = parts, from = nil :: CFrame?, axis = nil :: Vector3?, t = 0 }
+	local new: Worn = { id = id, folder = folder, weld = weld, parts = parts, t = 0 }
+	if model and id == SandKit.ID then
+		new.aura = SandKit.wear(model, root)
+	end
+	return new
 end
 
--- One frame of the copy: `id` is the weapon to wear (nil: none), `from` where it was held, as it leaves the hand. True
+-- One frame of the copy: `id` is the weapon to wear (nil: none), `from` where it was held, as it leaves the hand,
+-- `poseOf` says where a weapon that lies there (Torso space) and its owner are. True
 -- in the frame in which it is put there from the hand.
 function Back.step(
 	char: Model,
@@ -113,7 +132,8 @@ function Back.step(
 	blocks: () -> { WeaponGuard.Block },
 	dt: number,
 	near: boolean,
-	from: CFrame?
+	from: CFrame?,
+	poseOf: (CFrame) -> SoulKit.Pose
 ): boolean
 	local last: Worn? = worn[char]
 	if last and (last.id ~= id or not last.folder.Parent) then
@@ -143,9 +163,16 @@ function Back.step(
 	if held and now.t < TRAVEL then
 		at, now.axis = Back.between(held, at, now.t / TRAVEL, now.axis)
 	end
+	local solid = WeaponGuard.solid(id)
+	if solid and now.t < TRAVEL * 2 then -- on its way it goes round the body
+		at = WeaponGuard.out(at, solid, blocks())
+	end
 	now.weld.C0 = at
 	for _, part in now.parts do
 		part.LocalTransparencyModifier = if near then 1 else 0
+	end
+	if now.aura then
+		now.aura.step(dt, 0, 0, poseOf(at))
 	end
 	return fresh and from ~= nil
 end

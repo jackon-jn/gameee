@@ -1,6 +1,7 @@
 """Builds the Sun Spear staff from shapes.py: plates with cut seams, gems, wrapped shaft, hourglass with a sun in it, ribbons. Needs shapely.
 SHAPELY=<folder with shapely> Blender -b --factory-startup --python-exit-code 1 -P art/sunspear/build.py -- <view> <out.png> [samples] [threads]
-Views: front three side head back small game (no picture, only sunspear.glb)."""
+Views: front three side head back hilt small, or game: <out> is then a folder for sunspear.glb and its skin (colour, metal,
+rough, normal, glow), and the pieces that move are their own meshes (docs/anims/sunspear.md). [samples] of 24 or less make a small skin."""
 import math, os, random, sys
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.environ.get("SHAPELY", "")]
 sys.dont_write_bytecode = True
@@ -328,8 +329,121 @@ for name, obs in PIECE.items():
     box = np.array([o.matrix_world @ v.co for o in obs for v in o.data.vertices])
     print("MESH", name, n, "triangles", box.min(0).round(3), box.max(0).round(3))
 print("TOTAL", total)
+def swirl(z0, z1, r0, r1, turns, phase):
+    return lambda q: ((r0 + (r1 - r0)*q)*math.cos(phase + turns*2*math.pi*q), (r0 + (r1 - r0)*q)*math.sin(phase + turns*2*math.pi*q), z0 + (z1 - z0)*q)
+
+
+SWIRLS = swirl(2.05, 3.0, .5, .86, .95, 2.9), swirl(2.95, 4.35, .8, .12, 1.25, 1.2)
+
+
+def game():
+    """The pieces as they are in the game: fewer triangles, one skin for all of them, bands of real grains, ribbons on bones."""
+    global HEAD
+    from mathutils import Matrix
+    for o in PIECE.pop("Ribbons"):
+        bpy.data.objects.remove(o)
+    for name, L, wide, x in (("RibbonLong", 2.7, .12, 3), ("RibbonShort", 1.95, .1, -3)):  # straight down: the game bends them
+        n = 40
+        for lo, hi, mat, t, cols in ((-.8, .8, CLOTH, .006, 5), (-1, -.8, TRIM, .01, 2), (.8, 1, TRIM, .01, 2)):
+            vs, fs, m = [], [], 2*cols
+            for i in range(n):
+                q = i/(n - 1); w = wide*(.4 + .6*min(q*5, 1))*(1 if q < .88 else max((1 - q)/.12, .02))
+                vs += [(x + w*u, s*t + .1*w*math.cos(u*4.5), -L*q) for s in (1, -1) for u in [lo + (hi - lo)*k/(cols - 1) for k in range(cols)]]
+            for i in range(n - 1):
+                for k in range(cols - 1):
+                    fs += [(i*m + k, i*m + k + 1, i*m + m + k + 1, i*m + m + k), (i*m + cols + k + 1, i*m + cols + k, i*m + m + cols + k, i*m + m + cols + k + 1)]
+                for k in (0, cols - 1):
+                    fs.append((i*m + k, i*m + cols + k, i*m + m + cols + k, i*m + m + k))
+            add(name, vs, fs, mat, 60)
+    HEAD = True
+    x, z = S.GLASS
+    lathe("Pool", [(max(r - .022, .008), z + h) for r, h in S.curve(S.BULB, .02) if .01 < h < .17] + [(.1, z + .12), (.02, z + .09)], SAND, 24, sharp=80)
+    for name, path in zip(("SwirlLow", "SwirlHigh"), SWIRLS):
+        vs, fs = [], []
+        for i in range(1500):
+            q = random.random(); thin = math.sin(math.pi*q)**.6; w = .035*(.3 + thin)*(1 if random.random() < .85 else 2.4)
+            r = random.uniform(.008, .022)*(.45 + .55*thin); c = V(path(q)) + V([random.gauss(0, w) for _ in range(3)])
+            turn = Matrix.Rotation(random.random()*6.28, 3, V((random.random() - .5, random.random() - .5, random.random() - .5)).normalized())
+            fs += [tuple(4*i + k for k in f) for f in ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2))]
+            vs += [c + turn @ V(v)*r for v in ((1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1))]
+        add(name, vs, fs, SAND, smooth=False)
+    HEAD = False
+    skinned, done = [], []
+    for name, obs in PIECE.items():
+        for o in obs:
+            if name in ("Staff", "BladeRight", "BladeLeft"):
+                m = o.modifiers.new("d", "DECIMATE"); m.decimate_type = "DISSOLVE"; m.angle_limit = math.radians(2.5); m.delimit = {"SHARP", "MATERIAL"}
+        dg = bpy.context.evaluated_depsgraph_get(); bm = bmesh.new(); mats = []
+        for o in obs:
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world)
+            if me.materials[0] not in mats:
+                mats.append(me.materials[0])
+            me.polygons.foreach_set("material_index", [mats.index(me.materials[0])]*len(me.polygons)); bm.from_mesh(me)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+        for m in mats:
+            me.materials.append(m)
+        one = bpy.data.objects.new(name + "_", me); scene.collection.objects.link(one); done.append(one)
+        if name not in ("Glass", "Heap", "Sun", "Pool", "SwirlLow", "SwirlHigh"):
+            skinned.append(one)
+        for o in obs:
+            bpy.data.objects.remove(o)
+        one.name = name
+        box = np.array([v.co for v in me.vertices])
+        print("GAME", name, sum(len(p.vertices) - 2 for p in me.polygons), "middle", ((box.min(0) + box.max(0))/2*(1, 1, 1)).round(4), "size", (box.max(0) - box.min(0)).round(3))
+    # one skin
+    for o in scene.objects:
+        o.select_set(o in skinned); o.hide_render = o not in skinned
+    bpy.context.view_layer.objects.active = skinned[0]
+    for o in skinned:
+        o.data.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=.0015, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    side_px = 4096 if SAMPLES > 24 else 2048
+    scene.render.engine = "CYCLES"; scene.cycles.device = "CPU"; scene.cycles.samples = SAMPLES
+    scene.render.threads_mode = "FIXED"; scene.render.threads = THREADS; scene.view_settings.view_transform = "Standard"
+    scene.render.bake.margin = 8
+    used = {m for o in skinned for m in o.data.materials}
+    for channel, field in (("colour", "Base Color"), ("metal", "Metallic"), ("rough", "Roughness"), ("glow", None), ("normal", None)):
+        img = bpy.data.images.new(channel, side_px, side_px); img.colorspace_settings.name = "sRGB" if channel in ("colour",) else "Non-Color"
+        undo = []
+        for m in used:
+            t = m.node_tree; b = t.nodes["Principled BSDF"]; tex = t.nodes.new("ShaderNodeTexImage"); tex.image = img; t.nodes.active = tex; undo.append((t, tex))
+            if channel == "normal":
+                continue
+            e = t.nodes.new("ShaderNodeEmission"); out = t.nodes["Material Output"]
+            if field and b.inputs[field].links:
+                t.links.new(b.inputs[field].links[0].from_socket, e.inputs[0])
+            else:
+                v = b.inputs[field].default_value if field else (1. if m is TEAL else 0.)
+                e.inputs[0].default_value = tuple(v) if hasattr(v, "__len__") else (v, v, v, 1)
+            t.links.new(e.outputs[0], out.inputs[0]); undo.append((t, e))
+        bpy.ops.object.bake(type="NORMAL" if channel == "normal" else "EMIT")
+        img.filepath_raw = os.path.join(OUT, channel + ".png"); img.file_format = "PNG"; img.save(); print("BAKED", channel, flush=True)
+        for t, n in undo:
+            t.nodes.remove(n)
+        for m in used:
+            m.node_tree.links.new(m.node_tree.nodes["Principled BSDF"].outputs[0], m.node_tree.nodes["Material Output"].inputs[0])
+    # bones: a row down the middle of each ribbon, every point held by the two next to it
+    for name, L, count, x in (("RibbonLong", 2.7, 12, -3), ("RibbonShort", 1.95, 9, 3)):
+        arm = bpy.data.objects.new(name + "Rig", bpy.data.armatures.new(name + "Rig")); scene.collection.objects.link(arm)
+        bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
+        for i in range(count):
+            b = arm.data.edit_bones.new(f"{name}{i:02d}"); b.head = (x, 0, -L*i/(count - 1)); b.tail = b.head + V((0, 0, .1))
+        bpy.ops.object.mode_set(mode="OBJECT")
+        o = bpy.data.objects[name]; groups = [o.vertex_groups.new(name=f"{name}{i:02d}") for i in range(count)]
+        for v in o.data.vertices:
+            q = min(max(-v.co.z/L, 0), 1)*(count - 1); i = min(int(q), count - 2)
+            groups[i].add([v.index], 1 - (q - i), "ADD"); groups[i + 1].add([v.index], q - i, "ADD")
+        o.parent = arm; o.modifiers.new("a", "ARMATURE").object = arm
+    for o in done:
+        o.data.materials.clear()
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "sunspear.glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+
+
 if VIEW == "game":
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True)
+    game()
     sys.exit()
 
 # ---------------------------------------------------------------- the picture: sand, light, camera
@@ -342,10 +456,8 @@ def stream(path, count, spread, size=.0062):
     for _ in range(count):
         q = random.random(); w = spread*(.2 + math.sin(math.pi*q))*(1 if random.random() < .82 else 2.8)
         grain(V(path(q)) + V([random.gauss(0, w) for _ in range(3)]), size*random.uniform(.4, 1.7))
-def swirl(z0, z1, r0, r1, turns, phase):
-    return lambda q: ((r0 + (r1 - r0)*q)*math.cos(phase + turns*2*math.pi*q), (r0 + (r1 - r0)*q)*math.sin(phase + turns*2*math.pi*q), z0 + (z1 - z0)*q)
 if VIEW != "small":
-    stream(swirl(2.05, 3.0, .5, .86, .95, 2.9), 3600, .02); stream(swirl(2.95, 4.35, .8, .12, 1.25, 1.2), 4200, .02)
+    stream(SWIRLS[0], 3600, .02); stream(SWIRLS[1], 4200, .02)
 stream(lambda q: (0, 0, S.GLASS[1] + .13 - .28*q), 500, .008, .007)  # falls through the waist
 for _ in range(2600):  # loose sand on the heap and round the sun
     a, r = random.random()*2*math.pi, .245*math.sqrt(random.random())

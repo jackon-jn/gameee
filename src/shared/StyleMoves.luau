@@ -44,6 +44,45 @@ local BODY: { [string]: { stance: string, block: string, moves: { [string]: any 
 			},
 		},
 	},
+	-- real staff motion: long sweeps that change sides, the staff turning in the hands between them
+	Staff = {
+		stance = "staffIdle",
+		block = "staffBlock",
+		moves = {
+			sweep = { body = "staffSweep", trail = { 0.25, 0.45 }, hit = 0.38, gap = 0.56, step = 4, power = 1 },
+			back = { body = "staffBack", trail = { 0.18, 0.36 }, hit = 0.32, gap = 0.46, step = 3, power = 1 },
+			twirl = {
+				body = "staffTwirl",
+				trail = { 0.05, 0.35 },
+				hit = 0.2,
+				more = { { 0.5, 0.65, 0.57 } },
+				gap = 0.68,
+				step = 4,
+				power = 1.1,
+				shape = "round",
+			},
+			thrust = {
+				body = "staffThrust",
+				trail = { 0.15, 0.3 },
+				hit = 0.27,
+				gap = 0.52,
+				step = 6,
+				power = 1.1,
+				shape = "thrust",
+			},
+			wheel = { body = "staffWheel", trail = { 0.4, 0.65 }, hit = 0.55, gap = 0.72, step = 5, power = 1.3 },
+			slam = {
+				body = "staffSlam",
+				trail = { 0.45, 0.7 },
+				hit = 0.62,
+				gap = 1.05,
+				done = 1.2,
+				step = 5,
+				power = 1.3,
+				slam = true,
+			},
+		},
+	},
 }
 
 -- Hit box of one clip: a thrust is long and narrow, a round one circles the body, a cut covers the front.
@@ -56,6 +95,19 @@ local function box(shape: string, reach: number): { number }
 	return { reach + 3.5, 7, reach + 3.5, (reach + 3.5) / 2 + 0.3 }
 end
 
+local RANGED = 0.8 -- share of a blade's damage: who fights from afar is struck less
+
+-- What a blow of a ranged weapon throws: a thrust flies faster, a slam bursts, the last one is a giant spear.
+local function shotOf(clip: any, last: boolean): any
+	return {
+		speed = if clip.shape == "thrust" then 190 else 150,
+		range = 120,
+		radius = if last then 2.2 else 1.3,
+		size = if last then 3 elseif clip.slam then 2 else 1.6,
+		blast = if last then 12 elseif clip.slam then 5 else nil,
+	}
+end
+
 for id, style in WeaponStyles.DATA do
 	local kind = StyleClips[style.kind]
 	local body = BODY[style.kind]
@@ -64,6 +116,7 @@ for id, style in WeaponStyles.DATA do
 	local combo, boxes, strokes = {}, {}, {}
 	local gaps, hitAt, damage, hitstop, shake = {}, {}, {}, {}, {}
 	local count = #style.moves
+	local shots: { any }? = if style.ranged then {} else nil
 	for step, name in style.moves do
 		local clip = if body then body.moves[name] else nil
 		if clip then
@@ -85,7 +138,10 @@ for id, style in WeaponStyles.DATA do
 		if not last then
 			gaps[step] = clip.gap
 		end
-		damage[step] = math.max(math.round(dps * clip.gap * clip.power / blows), 1)
+		damage[step] = math.max(math.round(dps * clip.gap * clip.power * (if shots then RANGED else 1) / blows), 1)
+		if shots then
+			shots[step] = shotOf(clip, last)
+		end
 		-- the last hit stops the time once, on its last blow
 		local stop = if last or clip.slam then 0.08 + 0.015 * band else (0.03 + 0.01 * band) / blows
 		hitstop[step] = math.min(stop, 0.15)
@@ -99,6 +155,7 @@ for id, style in WeaponStyles.DATA do
 		reset = math.max(table.unpack(gaps)) + 0.6,
 		hitAt = hitAt,
 		strokes = strokes,
+		shots = shots,
 		damage = damage,
 		box = boxes[1],
 		boxes = boxes,

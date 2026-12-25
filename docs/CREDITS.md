@@ -203,6 +203,20 @@ Sounds that other users uploaded to Roblox and made public, used by asset id, no
 | Drain and rip (`soul_rip`) | 75004553935201 |
 | First draw (`soul_summon`) | 84776922377730 |
 
+### Sun Spear staff
+
+The same rule as above for the uploads of other users. The ones marked PSE are from Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Loose sand (`sand_hiss`) | PSE 9118772469, 9118771837, 9118771856 |
+| Sand bursts (`sand_hit`) | 91206566932628, PSE 9118771859 |
+| Gust of the storm (`sand_gust`), its wind (`sand_wind`) | 119573908217733, 123812440037767 |
+| Heavy swing (`sand_whoosh`) | 131736093835665 |
+| Sand rises in the first draw (`sand_rise`) | 138478996666049 |
+| Stones come down (`sand_rumble`) | PSE 9125893431 |
+| The giant spear lands (`sand_strike`) | 101966110139059 |
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
@@ -221,3 +235,11 @@ Copied for now, **to be changed before a public release**. The textures are used
 ## Ability sounds (own work)
 
 Made from scratch by `art/abilities/sounds/build.py` (synthesis, no samples). No third-party audio.
+
+## Sun Spear: sandstorm (effects)
+Copied for now, **to be changed before a public release**. Used by their Roblox asset id; the file states no licence.
+
+| Part | Source |
+|---|---|
+| Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
+| Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |

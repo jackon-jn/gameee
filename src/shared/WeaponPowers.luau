@@ -18,13 +18,18 @@ export type Passive = {
 }
 
 -- Each hit that strikes someone fills the weapon by one. Once it holds `every - 1`, the next click is the last hit of
--- the combo: first a stab that heals for `drain` of its damage, then a cut with `power` more damage. It stays full until that hit strikes someone.
+-- the combo, with `power` more damage; a weapon with a `drain` stabs first and heals for that share of the stab. It
+-- stays full until that hit strikes someone.
+-- A burst that does its damage round the place its shot ends: everyone within `radius` is dragged to the middle and
+-- thrown into the sky (StormLift), and `delay` seconds later the blow falls and drives them into the ground.
+export type Storm = { radius: number, delay: number }
 export type Burst = {
 	name: string,
 	text: string,
 	every: number,
 	power: number,
 	drain: number,
+	storm: Storm?,
 }
 
 export type Powers = { passives: { Passive }, burst: Burst }
@@ -71,6 +76,21 @@ WeaponPowers.DATA = {
 			every = 6,
 			power = 1.6,
 			drain = 0.5,
+		},
+	},
+	SunSpear = {
+		passives = {
+			dot("Scouring Wind", "Scour", 0.3, 3),
+			leech("Oasis", 0.05),
+			execute("Buried Alive", 0.3, 0.5),
+		},
+		burst = {
+			name = "Sandstorm",
+			text = "Five hits fill the hourglass. The sixth raises a sandstorm that throws everyone in it into the sky, and a giant Sun Spear nails them to the ground",
+			every = 6,
+			power = 1.6,
+			drain = 0,
+			storm = { radius = 13, delay = 1.3 },
 		},
 	},
 } :: { [string]: Powers }

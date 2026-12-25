@@ -3,11 +3,12 @@
     PY=/Applications/Blender.app/Contents/Resources/*/python/bin/python3.*   (any Python with numpy)
     $PY -I scripts/retarget.py <clips.json> <folder of the packs> <out.luau>
 
-clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "aim"?, "hop"?, "hilt"?,
-"then"?}. then: more parts that go on where this one ends, each with its own file, from, to, speed and aim; "blend" is
+clips.json lists each clip: {"name", "file", "clip"?, "from"?, "to"?, "speed"?, "loop"?, "travel"?, "aim"?, "toward"?, "hop"?, "hilt"?,
+"weapon"?, "then"?}. weapon: whose outline is kept out of the body (OUTLINES, "sword" if not given). then: more parts that go on where this one ends, each with its own file, from, to, speed and aim; "blend" is
 the seconds it lies over the end of the part before. hop: [from, to, studs], seconds of the part as it plays: carries
 the body up and down again in a leap, for a flip that would turn over on the floor. travel: the clip runs through the world; its path is taken out of
-the Root and printed. aim: how far (0 to 1) the blade is turned to point straight ahead, for a stab. R6 has no elbows or knees, so an arm points
+the Root and printed. aim: how far (0 to 1) the blade is turned to point straight ahead, for a stab,
+or along "toward" [right, up, back]. R6 has no elbows or knees, so an arm points
 from the shoulder to the source hand, a leg from the hip to the source ankle, both slide a little along themselves
 where the source bends them, and the blade follows the source fist. Output format: src/shared/MoveClips.luau, plus a
 Grip track (the weapon's handle in the Right Arm's space, rotation only; Y along the blade, X along the edge).
@@ -211,7 +212,7 @@ def swing(a, b):
     return rotation(unit(v) * np.arctan2(np.linalg.norm(v), a @ b)) if np.linalg.norm(v) > 1e-9 else np.eye(3)
 
 
-def retarget(g, tracks, times, travel=False, aim=0):
+def retarget(g, tracks, times, travel=False, aim=0, toward=(0, 0, -1)):
     names = UE if "thigh_l" in g.index else KAYKIT
     ids = {k: g.index[v] for k, v in names.items()}
     bind_r, bind_p = g.world({}, 0)
@@ -268,7 +269,7 @@ def retarget(g, tracks, times, travel=False, aim=0):
             a = np.radians(BLADE_TILT)
             blade, edge = blade * np.cos(a) + edge * np.sin(a), edge * np.cos(a) - blade * np.sin(a)
         if aim:
-            blade = unit(blade * (1 - aim) + np.array([0, 0, -aim]))
+            blade = unit(blade * (1 - aim) + unit(np.array(toward, float)) * aim)
             edge = unit(edge - blade * (edge @ blade))
         B = np.stack([edge, blade, np.cross(edge, blade)], 1)  # X Y Z of the handle, world
         for side, k, joint_name in ((-1, "L", "LeftShoulder"), (1, "R", "RightShoulder")):
@@ -306,18 +307,32 @@ def retarget(g, tracks, times, travel=False, aim=0):
     return out, np.array(tips) + np.stack([raised * 0, raised, raised * 0], 1)
 
 
-# The held sword's outline in the handle's space, as Shared.WeaponGuard's OUTLINE has it: X edge, Y length.
-LOW, HIGH = -1.24, 5.74
-SLICES = ((-.75, .75), (-1.2, 1.1), (-.7, .65), (-.25, .25), (-.14, .14), (-.1, .1))  # left and right edge, bottom to top
-BLADE = np.array([[0, LOW, 0], [0, HIGH, 0]] + [[x, LOW + (HIGH - LOW) * (k + part) / 6, 0]
-                  for k, (a, b) in enumerate(SLICES) for part in (0.2, 0.7) for x in (a, (a + b) / 2, b)], float)
-HILT = BLADE[:, 1] < 0.5  # these points may brush the left arm, and need less room
+# Outlines of the held weapons in the handle's space, as Shared.WeaponGuard's OUTLINE has them: X edge, Y length. Lowest
+# and highest point, then the left and right edge of six even slices from bottom to top.
+OUTLINES = {
+    "sword": (-1.24, 5.74, ((-.75, .75), (-1.2, 1.1), (-.7, .65), (-.25, .25), (-.14, .14), (-.1, .1))),
+    "staff": (-3.53, 4.91, ((-.33, .33), (-.1, .1), (-.12, .12), (-1.05, 1.07), (-1.09, 1.12), (-.5, .51))),
+}
+DEEP = {"staff": (.1, .08, .1, .16, .4, .1)}  # front and back of each slice, as in Shared.WeaponGuard
+
+
+def outline(name):
+    """Points of the outline, and which of them may brush the left arm and need less room (the hilt)."""
+    low, high, slices = OUTLINES[name]
+    points = np.array([[0, low, 0], [0, high, 0]] + [[x, low + (high - low) * (k + part) / 6, 0]
+                      for k, (a, b) in enumerate(slices) for part in (0.2, 0.7) for x in (a, (a + b) / 2, b)]
+                      + [[0, low + (high - low) * (k + part) / 6, z] for k, d in enumerate(DEEP.get(name, []))
+                         for part in (0.1, 0.4, 0.7, 1) for z in (-d, d)], float)
+    return points, (points[:, 1] < 0.5) & (points[:, 1] > -1.3)
+
+
 ROOM = 0.14  # studs the blade keeps from the body and the floor
 
 
-def clear(out, hilt=True):
+def clear(out, hilt=True, weapon="sword"):
     """Turns the wrist, smoothly over time, so the sword stays out of the body and the floor. The live guard in
     Shared.WeaponGuard looks at one frame at a time, so in a fast swing it would snap."""
+    BLADE, HILT = outline(weapon)
     n = len(out["Root"])
     stack = lambda k: (np.array([r for r, _ in out[k]]), np.array([p for _, p in out[k]]))
     T, C = stack("Root")
@@ -336,6 +351,8 @@ def clear(out, hilt=True):
     boxes = [(T, C, (1, 1, 0.5)), (head, at(head, at(T, C, (0, 1, 0)), (0, 0.5, 0)), (0.6, 0.6, 0.6)),
              (*limb("LeftHip", (-1, -1, 0), (0.5, -1, 0)), (0.5, 1, 0.5)), (*limb("RightHip", (1, -1, 0), (-0.5, -1, 0)), (0.5, 1, 0.5)),
              (*limb("LeftShoulder", (-1, 0.5, 0), (-0.5, -0.5, 0)), (0.5, 1, 0.5))]
+    if weapon in DEEP:  # a long shaft also swings back along the arm that holds it (WeaponGuard.sleeve)
+        boxes.insert(0, (arm, at(arm, arm_at, (0, 0.45, 0)), (0.45, 0.5, 0.45)))
     w = np.exp(-0.5 * (np.arange(-9, 10) / 3) ** 2)
     w /= w.sum()
 
@@ -456,7 +473,8 @@ def build(c, packs):
         a, b, speed = part.get("from", 0), part.get("to", whole), part.get("speed", 1)
         long = (b - a) / speed
         more = np.linspace(0, long, max(round(long * FPS), 1) + 1) if out is None else np.arange(int(long * FPS) + 1) / FPS
-        poses, ends = retarget(g, tracks, a + more * speed, part.get("travel", False), part.get("aim", 0))
+        poses, ends = retarget(g, tracks, a + more * speed, part.get("travel", False), part.get("aim", 0),
+                               part.get("toward", (0, 0, -1)))
         if "hop" in part:
             start, end, high = part["hop"]
             f = np.clip((more - start) / (end - start), 0, 1)
@@ -476,7 +494,7 @@ def main(spec, packs, target):
     for c in json.load(open(spec)):
         made.append((c, *build(c, packs)))
     with Pool() as pool:  # each clip on its own processor
-        cleared = pool.starmap(clear, [(out, c.get("hilt", True)) for c, _, _, out in made])
+        cleared = pool.starmap(clear, [(out, c.get("hilt", True), c.get("weapon", "sword")) for c, _, _, out in made])
     for (c, times, tips, _), out in zip(made, cleared):
         pace = np.linalg.norm(np.diff(tips, axis=0), axis=1) * FPS
         print(f'{c["name"]:16} {times[-1]:.2f}s  tip studs/s:', " ".join(str(int(pace[i:i + 3].max())) for i in range(0, len(pace), 3)))

@@ -51,11 +51,15 @@ local MESH: { [string]: string } = {
 	ring = asset(79451983848268),
 	cone = asset(91834167737060),
 	dome = asset(73025858241142),
+	whirl = asset(5705014362), -- a flat disc of torn curved strips
+	twist = asset(4041733635), -- a funnel of thin turns, wide at the top
 }
 local NATIVE: { [string]: Vector3 } = {
 	ring = Vector3.new(1.01, 0.254, 1.01),
 	cone = Vector3.new(0.918, 0.874, 1.012),
 	dome = Vector3.new(1.063, 0.597, 0.978),
+	whirl = Vector3.new(2.322, 0.364, 2.361),
+	twist = Vector3.one,
 }
 local PRIMITIVE: { [string]: Enum.MeshType } = { ball = Enum.MeshType.Sphere }
 
@@ -108,6 +112,22 @@ local SOUNDS: { [string]: { Variant } } = {
 		{ 75004553935201, 0.3, 1, 1, 2.3, 0.3 },
 	},
 	soul_summon = { { 84776922377730, 0.45, 0.96, 1, 1.6, 0.05 } },
+	-- the sand staff: air, loose sand and stone; nothing rings
+	sand_hiss = { -- a handful of sand thrown by the wind
+		{ 9118772469, 0.8, 0.95, 1.05, 1.9, 0.68 },
+		{ 9118771837, 1.5, 0.95, 1.05, 1.3, 0.46 },
+		{ 9118771856, 1.2, 0.95, 1.05, 1.5, 0.58 },
+	},
+	sand_hit = { -- it bursts against something
+		{ 91206566932628, 1.4, 0.9, 1, 0.8, 0 },
+		{ 9118771859, 1.4, 1, 1.1, 1.2, 0.46 },
+	},
+	sand_gust = { { 119573908217733, 0.6, 0.9, 0.96, 1.7, 0 } },
+	sand_whoosh = { { 131736093835665, 0.22, 0.92, 1, 0.95, 0 } }, -- loudest 0.24 s in
+	sand_rise = { { 138478996666049, 0.45, 0.96, 1, 1.3, 0 } }, -- swells for 0.6 s
+	sand_wind = { { 123812440037767, 0.4, 0.8, 0.84, 5, 0 } }, -- a loop
+	sand_rumble = { { 9125893431, 1, 0.9, 0.96, 2.7, 0.5 } }, -- what comes down again afterwards
+	sand_strike = { { 101966110139059, 0.45, 0.88, 0.94, 1.4, 0.1 } },
 	soul_block = {
 		{ 92188315735827, 0.5, 0.8, 0.86, 0.75, 0.03 },
 		{ 645750958, 0.35, 0.78, 0.84, 0.6, 0.08 },
@@ -526,6 +546,7 @@ export type ShapeOptions = {
 	material: Enum.Material?, -- default Neon
 	spin: number?, -- degrees per second about its up axis
 	drift: Vector3?, -- studs per second
+	ride: BasePart?, -- moves with this part: `cframe` is then measured from its middle, never turned by it
 	base: boolean?, -- grows up from `cframe` (a dome on the ground) instead of round it
 }
 type Shape = { part: Part, kind: string, options: ShapeOptions, age: number }
@@ -551,6 +572,9 @@ local function applyShape(shape: Shape)
 	local mesh = shape.part:FindFirstChildOfClass("SpecialMesh") :: SpecialMesh
 	mesh.Scale = scale / (NATIVE[shape.kind] or Vector3.one)
 	local cframe = options.cframe
+	if options.ride then
+		cframe += options.ride.Position
+	end
 	if options.base then
 		cframe *= CFrame.new(0, scale.Y / 2, 0)
 	end
@@ -575,7 +599,7 @@ local function applyShape(shape: Shape)
 	shape.part.Transparency = alpha
 end
 
--- Shows one shape for `options.life` seconds ("ring", "cone", "dome" or "ball").
+-- Shows one shape for `options.life` seconds ("ring", "cone", "dome", "whirl", "twist" or "ball").
 function Kit.shape(kind: string, options: ShapeOptions)
 	if #shapes >= MAX_SHAPES then
 		return
@@ -859,6 +883,27 @@ local ROLL_MIN = 12 -- studs at full volume
 local ROLL_MAX = 120 -- studs where a sound is gone
 local lastVariant: { [string]: number } = {}
 
+-- Every effect sound runs through one limiter: layers that are fine alone clip together when they land beside the listener.
+local mix: SoundGroup? = nil
+local function getMix(): SoundGroup
+	if mix then
+		return mix
+	end
+	local group = Instance.new("SoundGroup")
+	group.Name = "Effects"
+	group.Volume = 0.9
+	local limiter = Instance.new("CompressorSoundEffect")
+	limiter.Threshold = -3 -- lower flattens the big blows down to the small ones
+	limiter.Ratio = 12
+	limiter.Attack = 0.001
+	limiter.Release = 0.12
+	limiter.GainMakeup = 0
+	limiter.Parent = group
+	group.Parent = game:GetService("SoundService")
+	mix = group
+	return group
+end
+
 export type SoundOptions = { volume: number?, pitch: number? }
 export type Handle = { stop: (self: Handle, fade: number?) -> () }
 local NO_HANDLE: Handle = { stop = function() end }
@@ -877,6 +922,7 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	local variant = variants[index]
 	local sound = Instance.new("Sound")
 	sound.Name = role
+	sound.SoundGroup = getMix()
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = ROLL_MIN
 	sound.RollOffMaxDistance = ROLL_MAX

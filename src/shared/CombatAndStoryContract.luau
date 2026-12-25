@@ -33,9 +33,11 @@ Contract.REMOTES = {
 	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
 	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
 	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
+	{ name = "Combat.Aim", direction = "toServer", payload = { "Vector3" } }, -- which way the next shot goes (unit)
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = burst, -1 = a passive's extra hit)
 	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
+	{ name = "Combat.Shot", direction = "toAll", payload = { "Instance", "string", "number", "Vector3", "boolean" } }, -- thrower, weapon, step, way (unit), full power
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only

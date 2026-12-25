@@ -1,6 +1,7 @@
 --!strict
--- What a styled weapon (Shared.WeaponStyles) wears in the hand: its model (WeaponModels), the soul fire along the blade
--- (WeaponFx.SoulKit), stronger with each soul it has taken (the Tool's `Charge`), and the blade of light it forms from.
+-- What a styled weapon (Shared.WeaponStyles) wears in the hand: its model (WeaponModels) and what lives on it, stronger
+-- with each hit it has stored (the Tool's `Charge`): the soul fire along the sword (WeaponFx.SoulKit) and the blade of
+-- light it forms from, or the sand and ribbons of the staff (WeaponFx.SandKit).
 -- Cosmetic, on this client only; Systems/Combat owns it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +10,7 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Client = script.Parent.Parent.Parent
+local SandKit = require(Client.WeaponFx.SandKit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local WeaponModels = require(Client.WeaponModels)
 
@@ -23,7 +25,7 @@ export type Look = {
 	form: Piece?, -- the blade of light it forms from
 	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
 	fill: number, -- how many souls are seen in it, eased
-	aura: SoulKit.Worn, -- the soul fire along the blade
+	aura: SoulKit.Worn?, -- what lives on it; the staff's comes with its model
 }
 
 local FILL_SPEED = 7 -- souls per second
@@ -82,7 +84,16 @@ end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
 -- `near` (first person) and `bare` (on the back) put the soul fire out.
-function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boolean, bare: boolean)
+-- `pose`: where it and its owner are this frame, if that is known.
+function Look.show(
+	look: Look,
+	tool: Tool,
+	dt: number,
+	formed: number,
+	near: boolean,
+	bare: boolean,
+	pose: SoulKit.Pose?
+)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
 	for _, part in look.veiled do
 		part.Transparency = (part:GetAttribute("Veil") :: number?) or 0 -- from here on LocalTransparencyModifier hides it
@@ -109,7 +120,11 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boo
 	end
 	local step = FILL_SPEED * dt
 	look.fill += math.clamp(goal - look.fill, -step * 2, step)
-	look.aura.step(dt, if formed > 0.5 and not near and not bare then 1 else 0, Look.power(look))
+	if look.aura then
+		-- soul fire would blind in first person, sand does not
+		local seenNear = not near or look.id == SandKit.ID
+		look.aura.step(dt, if formed > 0.5 and seenNear and not bare then 1 else 0, Look.power(look), pose)
+	end
 end
 
 -- Dresses `tool`, just taken in hand; the model follows when it is loaded, then `ready(first)` runs, where `first` says
@@ -130,7 +145,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 		solid = {},
 		veiled = {},
 		fill = 0,
-		aura = aura(handle, id, scale, folder),
+		aura = if id == SandKit.ID then nil else aura(handle, id, scale, folder),
 	}
 	for _, part in tool:GetChildren() do
 		if part:IsA("BasePart") and part ~= handle then
@@ -153,14 +168,18 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 					table.insert(look.veiled, part)
 				end
 			end
-			local blade = model:FindFirstChild("Blade") :: BasePart
-			local light = blade:Clone()
-			light:ClearAllChildren()
-			light.Name = "Form"
-			light.Material, light.Color, light.CastShadow = Enum.Material.Neon, SoulKit.TEAL, false
-			look.form = { part = light, size = light.Size, weld = weld(handle, light, CFrame.new()) }
-			light.Parent = model
-			table.insert(look.veiled, light)
+			local blade = model:FindFirstChild("Blade")
+			if id == SandKit.ID then
+				look.aura = SandKit.wear(model, handle)
+			elseif blade and blade:IsA("BasePart") then
+				local light = blade:Clone()
+				light:ClearAllChildren()
+				light.Name = "Form"
+				light.Material, light.Color, light.CastShadow = Enum.Material.Neon, SoulKit.TEAL, false
+				look.form = { part = light, size = light.Size, weld = weld(handle, light, CFrame.new()) }
+				light.Parent = model
+				table.insert(look.veiled, light)
+			end
 		end
 		local first = not seen[tool]
 		seen[tool] = true

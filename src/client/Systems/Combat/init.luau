@@ -6,11 +6,15 @@
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
 -- through Combat.fistPose instead. While the right mouse button (gamepad: L2) is held the weapon blocks.
 -- A weapon that is put away turns to light and is gone (nothing hangs on the back); a click has it back at once.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Shots = require(ReplicatedStorage.Shared.Shots)
+local StormLift = require(ReplicatedStorage.Shared.StormLift)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local Pvp = require(ReplicatedStorage.Shared.Pvp)
@@ -32,6 +36,9 @@ local Back = require(script.Back)
 local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
 local Voice = require(script.Voice)
+
+local SOUL = "SoulSword" -- its souls, crown and flames are its own
+local SAND = "SunSpear" -- and so is the sand of the staff
 
 local Combat = {}
 
@@ -319,7 +326,7 @@ local function startClip(char: Model, name: string, step: number)
 		local id = styleOf(char)
 		if id and root then
 			WeaponFx.swing(char, id, step, clip, tierScale(), s.speed)
-			Voice.swing(root, clip, heavy, volume, s.speed)
+			Voice.swing(root, id, clip, heavy, volume, s.speed)
 		end
 	end
 end
@@ -360,15 +367,16 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if id then
 		if moment == 1 or not stab then
-			Voice.hit(at, heavy, step == data.hits)
+			Voice.hit(at, id, heavy, step == data.hits)
 		end
-		if s and s.look and stab and moment > 1 then
+		local drains = id == SOUL
+		if drains and s and s.look and stab and moment > 1 then
 			Feel.shake(0.3, at, 40)
-		elseif s and s.look and stab then
+		elseif drains and s and s.look and stab then
 			local seconds = (moments[#moments] - moments[1]) / s.speed
 			WeaponFx.souls.drain(target, s.look.root, id, scale, seconds)
 			Voice.drain(s.look.root, seconds * WeaponFx.souls.HOME)
-		elseif s and s.look and s.key and not s.whole then
+		elseif drains and s and s.look and s.key and not s.whole then
 			local souls, most = s.key:GetAttribute("Charge"), WeaponPowers.DATA[id].burst.every - 1
 			WeaponFx.souls.take(id, center, s.look.root, ((tonumber(souls) or 0) + 0.5) / most)
 		end
@@ -402,6 +410,9 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if attacker == player.Character and not stab then -- a stopped blade would fall behind its cut
 		local stop = data.hitstop[step] or 0
+		if data.shots then -- the staff touched nothing
+			stop = 0
+		end
 		local now = os.clock()
 		if stop > 0 and now - lastFreeze >= HITSTOP_GAP then
 			lastFreeze = now
@@ -470,8 +481,12 @@ local function stow(
 			if leaving then
 				s.clip, s.step = nil, nil
 			end
-			WeaponFx.souls.draw(char, id, look.root, tierScale())
-			Voice.stow(look.root, false)
+			if id == SOUL then
+				WeaponFx.souls.draw(char, id, look.root, tierScale())
+			elseif id == SAND then
+				WeaponFx.sand.draw(char, look.root)
+			end
+			Voice.stow(look.root, id, false)
 		elseif s.clip == nil or handsBusy then
 			s.stowed = true
 			s.clip, s.step = nil, nil
@@ -487,7 +502,7 @@ local function stow(
 		s.backed = math.min(s.backed + dt / BACK.go, 1)
 	end
 	if s.backed >= 1 and not arrived and look then
-		Voice.stow(look.root, true)
+		Voice.stow(look.root, id, true)
 	end
 	s.out = math.clamp(s.out + (if s.stowed and s.clip == nil then -dt / 0.4 else dt / 0.07), 0, 1)
 	if s.clip == set.summon then
@@ -504,6 +519,21 @@ local function blocksOf(rig: Rig): { WeaponGuard.Block }
 	table.insert(blocks, WeaponGuard.leg(inTorso(rig.LeftHip)))
 	table.insert(blocks, WeaponGuard.leg(inTorso(rig.RightHip)))
 	return blocks
+end
+
+-- A weapon seated at `seat` (Torso space) and all six limbs, where they will be drawn this frame. Their CFrames still tell
+-- of the last one, and in a fast swing a ribbon would be half a stud inside an arm.
+local ARM = Vector3.new(0.5, 1, 0.5)
+local function poseOf(rig: Rig, root: BasePart, seat: CFrame): SoulKit.Pose
+	local torso = root.CFrame * inTorso(rig.root6)
+	local body = blocksOf(rig)
+	for _, shoulder in { rig.RightShoulder, rig.LeftShoulder } do
+		table.insert(body, { cf = inTorso(shoulder), half = ARM })
+	end
+	for _, block in body do
+		block.cf = torso * block.cf
+	end
+	return { at = torso * seat, body = body }
 end
 
 -- How far a character's arms are free of a weapon it put away (CharacterAnims gives them the stride then).
@@ -541,7 +571,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.raised = nil
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
-			s.crown = SoulKit.crown(char, tierScale())
+			s.crown = if name == SOUL then SoulKit.crown(char, tierScale()) else nil
 			s.look = Look.wear(key, name, tierScale(), function(first)
 				local look, root = s.look, rootOf(char)
 				if s.key ~= key or not (look and root) then
@@ -553,13 +583,21 @@ local function track(char: Model, key: Instance, name: string): CharState
 				end
 				if first then
 					playClip(s, set.summon :: WeaponAnims.Clip, #set.combo + 1)
-					WeaponFx.souls.reveal(char, name, look.root, tierScale())
-					Voice.reveal(root)
+					if name == SOUL then
+						WeaponFx.souls.reveal(char, name, look.root, tierScale())
+						Voice.reveal(root)
+					elseif name == SAND then
+						WeaponFx.sand.reveal(char, name, look.root)
+					end
 				else
 					s.backed, s.shown = 1, 1 -- it comes off the back
 					playClip(s, set.draw :: WeaponAnims.Clip, #set.combo + 2)
-					WeaponFx.souls.draw(char, name, look.root, tierScale())
-					Voice.stow(root, false)
+					if name == SOUL then
+						WeaponFx.souls.draw(char, name, look.root, tierScale())
+					elseif name == SAND then
+						WeaponFx.sand.draw(char, look.root)
+					end
+					Voice.stow(root, name, false)
 				end
 			end)
 		end
@@ -679,7 +717,8 @@ local function follow(s: CharState, slip: Slip, want: CFrame, up: Vector3?, clea
 			table.insert(ways, far)
 			local least = math.huge
 			for _, way in ways do
-				local hits = 0
+				-- a long way round the back in a quarter of a second looks like a snap: every radian counts as one more touch
+				local hits = math.abs(way.angle) + math.abs(way.yaw)
 				for i = 1, 7 do
 					hits += if clear(slipped(way, i / 8) * to) then 0 else 1
 				end
@@ -958,12 +997,25 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 		s.dropped = nil
 	end
 	local worn = if type(id) == "string" and WeaponAnims.SETS[id] then id else nil
-	local put = Back.step(char, worn, function()
-		return blocksOf(rig)
-	end, dt, mine and ViewAngle.first(), from)
 	local root = rootOf(char)
-	if put and root then
-		task.delay(0.12, Voice.stow, root, true)
+	if not root then
+		return
+	end
+	local put = Back.step(
+		char,
+		worn,
+		function()
+			return blocksOf(rig)
+		end,
+		dt,
+		mine and ViewAngle.first(),
+		from,
+		function(seat)
+			return poseOf(rig, root, seat)
+		end
+	)
+	if put then
+		task.delay(0.12, Voice.stow, root, worn, true)
 	end
 end
 
@@ -981,9 +1033,12 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		return
 	end
 	local near = char == player.Character and ViewAngle.first()
-	if s.look then
+	local function show(pose: SoulKit.Pose?)
+		if not s.look then
+			return
+		end
 		-- on the back the hilt would stand beside the eyes
-		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
+		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5, pose)
 		if s.crown then
 			local drawn = s.ready and not s.stowed and s.shown > 0.5
 			if drawn and not s.flared then
@@ -996,6 +1051,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")
 	if not (grip and grip:IsA("Weld")) then
+		show()
 		return
 	end
 	local torso = root.CFrame * inTorso(rig.root6)
@@ -1015,10 +1071,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	if points then
 		local blocks = blocksOf(rig)
-		if free then
-			table.insert(blocks, WeaponGuard.sleeve(rightArm))
-			table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
-		end
+		table.insert(blocks, WeaponGuard.sleeve(rightArm))
+		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
 		local plan =
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
 		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * CFrame.new():Lerp(s.reach, 1 - cast) * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
@@ -1043,14 +1097,23 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		s.blade.shown = aim
 		at = CFrame.new(at.Position) * aim
 	end
+	local hand = at.Position
 	at *= slide
 	if s.backed > 0 then
 		at, s.backAxis = Back.between(at, Back.at(char, name, blocksOf(rig), info.dt), s.backed, s.backAxis)
 	else
 		s.backAxis = nil
 	end
+	local solid = WeaponGuard.solid(name)
+	if solid then
+		local blocks = blocksOf(rig)
+		table.insert(blocks, WeaponGuard.sleeve(rightArm))
+		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
+		at = WeaponGuard.out(at, solid, blocks, if s.backed > 0 then nil else hand)
+	end
 	s.seat = at
 	grip.C0 = rightArm:Inverse() * at
+	show(poseOf(rig, root, at))
 end
 
 -- Local player: clicks, blocking, the HUD ---------------------------------------------------------------------------
@@ -1136,6 +1199,92 @@ local function predictHit(char: Model, name: string, step: number)
 	end
 end
 
+-- What the pointer (screen centre without a mouse) is on: a foe near it, else the point behind it.
+local function aimPoint(char: Model, range: number): Vector3?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local at = if UserInputService.MouseEnabled then UserInputService:GetMouseLocation() else camera.ViewportSize / 2
+	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { char, camera }
+	params.RespectCanCollide = true
+	local far = range + (camera.CFrame.Position - char:GetPivot().Position).Magnitude
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * far, params)
+	local foes = {}
+	for _, foe in CollectionService:GetTagged("Enemy") do
+		local humanoid = foe:FindFirstChildOfClass("Humanoid")
+		local body = if foe:IsA("Model") then rootOf(foe) or foe.PrimaryPart else nil
+		if humanoid and humanoid.Health > 0 and body then
+			table.insert(foes, body.Position)
+		end
+	end
+	local reach = if hit then hit.Distance + 6 else far -- not one behind the wall
+	return Shots.pick(ray.Origin, ray.Direction, foes, reach)
+		or (if hit then hit.Position else ray.Origin + ray.Direction * far)
+end
+
+local function wayTo(char: Model, root: BasePart, range: number): Vector3
+	local point = aimPoint(char, range)
+	local way = if point then point - root.Position else Vector3.zero
+	return if way.Magnitude > 1 then way.Unit else flatLook()
+end
+
+-- Draws the shot of hit `step`; the server flies its own. The local player's sparks come at once where it ends, the
+-- others' with Combat.Hit.
+local function throw(char: Model, name: string, step: number, way: Vector3, full: boolean)
+	local data, root, s = Weapons.DATA[name], rootOf(char), states[char]
+	local shot = data and data.shots and data.shots[step]
+	if not (shot and root) then
+		return
+	end
+	local from = root.Position
+	local staff = if s and s.look then s.look.root else nil
+	local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
+	local bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
+	Shots.fly(char, shot, way, true, {
+		moved = bolt.move,
+		done = function(at, targets, met)
+			bolt.stop(at, met)
+			local storm = if full then WeaponPowers.DATA[name].burst.storm else nil
+			if storm then
+				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
+				-- players are struck only if they still stand there when the blow falls
+				local caught = {}
+				for _, target in Weapons.inBox(char, CFrame.new(at), size, false) do
+					if not target:HasTag(CivilianConfig.TAG) then
+						table.insert(caught, target)
+					end
+				end
+				StormLift.order(caught, at)
+				WeaponFx.sand.storm(char, name, at, caught)
+				if char ~= player.Character then
+					return
+				end
+				task.delay(storm.delay, function()
+					for _, target in Weapons.inBox(char, CFrame.new(at), size, true) do
+						if not table.find(caught, target) then
+							table.insert(caught, target)
+						end
+					end
+					for _, target in caught do
+						if mayHit(char, target) then
+							hitFx(char, target, name, step)
+						end
+					end
+				end)
+			elseif char == player.Character then
+				for _, target in targets do
+					if mayHit(char, target) then
+						hitFx(char, target, name, step)
+					end
+				end
+			end
+		end,
+	})
+end
+
 -- How far a blow may carry the body, up to `far`, before it stands `gap` studs from what is in front: nose to nose with
 -- a foe the blade passes behind it, and in first person the foe fills the screen.
 local function roomAhead(char: Model, far: number, gap: number): number
@@ -1163,6 +1312,7 @@ local function roomAhead(char: Model, far: number, gap: number): number
 end
 
 local EARLY = 0.25 -- seconds
+local AIM_LEAD = 0.06
 local queued = false
 local LUNGE_TIME = 0.2 -- seconds before its hit that the bare-hand lunge moves the body
 
@@ -1192,13 +1342,30 @@ local function attack(expected: Instance)
 		end
 		return
 	end
-	face(root, flatLook())
+	local way = if data.shots then wayTo(char, root, data.shots[step].range) else flatLook()
+	local flat = Vector3.new(way.X, 0, way.Z)
+	face(root, if flat.Magnitude > 0.05 then flat.Unit else flatLook())
 	if key == char then
 		Net.fireServer("Combat.Punch") -- a Tool's click reaches the server by itself
 	end
 	startClip(char, name, step)
+	local drawn = states[char]
+	local whole = drawn ~= nil and drawn.whole
 	local strokes = Weapons.strokes(data, step, speed)
 	for _, at in strokes do
+		if data.shots then
+			-- the aim is taken a little before the shot leaves, so that the server has it in time
+			task.delay(math.max(at - AIM_LEAD, 0), function()
+				if player.Character ~= char or heldWeapon() ~= key or stunned() then
+					return
+				end
+				local now = wayTo(char, root, data.shots[step].range)
+				Net.fireServer("Combat.Aim", now)
+				task.wait(math.min(at, AIM_LEAD))
+				throw(char, name, step, now, whole)
+			end)
+			continue
+		end
 		task.delay(at, function()
 			if player.Character == char and heldWeapon() == key then
 				predictHit(char, name, step)
@@ -1208,7 +1375,11 @@ local function attack(expected: Instance)
 	-- the blow carries the body along while the blade moves
 	local set = WeaponAnims.SETS[name]
 	local clip = set and set.combo[step]
-	local carry = if clip then clip.step or 0 elseif step == data.hits then data.lunge or 0 else 0
+	local carry = if data.shots
+		then 0 -- who throws stays where they are
+		elseif clip then clip.step or 0
+		elseif step == data.hits then data.lunge or 0
+		else 0
 	if carry > 0 then
 		carry = math.min(carry, roomAhead(char, carry, (set and set.length or 4) * 0.7))
 	end
@@ -1385,6 +1556,11 @@ function Combat.start()
 	RunService.PreSimulation:Connect(stepDash)
 	RunService.PreSimulation:Connect(aim)
 	RunService.PreSimulation:Connect(stepBlock)
+	Net.onClient("Combat.Shot", function(thrower: Instance, name: string, step: number, way: Vector3, full: boolean)
+		if thrower and thrower:IsA("Model") and thrower ~= player.Character then
+			throw(thrower, name, step, way, full)
+		end
+	end)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then
 			return
