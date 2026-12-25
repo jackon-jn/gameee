@@ -29,6 +29,7 @@ function LightingSetup.start()
 	Lighting.EnvironmentSpecularScale = VisualDirection.ENV_SPECULAR
 	workspace.GlobalWind = VisualDirection.WIND
 	Lighting.ShadowSoftness = VisualDirection.SHADOW_SOFTNESS
+	workspace.Terrain:SetMaterialColor(Enum.Material.Grass, VisualDirection.GRASS)
 
 	local sky = ensure("Sky", nil) :: Sky
 	sky.StarCount = 3000
