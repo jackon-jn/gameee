@@ -120,7 +120,7 @@ local function setupStable(inst: Instance)
 		if flat(root.Position, Vector3.new(stable.X, 0, stable.Y)) > Rules.STABLE_RANGE then
 			return
 		end
-		story.unlocks[Rules.FLAG_MOUNT] = true -- a flag only: the mount itself is built later
+		story.unlocks[Rules.FLAG_MOUNT] = true -- published as MountUnlocked, which Mount reads
 		complete(player, 4)
 	end)
 end

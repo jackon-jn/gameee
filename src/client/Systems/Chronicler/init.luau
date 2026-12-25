@@ -1,12 +1,15 @@
 --!strict
 -- The Chronicler: shows the server's Chronicle lines one at a time, as ink bleeding in at the lower third (prose) or a
--- gold-edged parchment strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
+-- gold-edged glass strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Banners = require(script.Parent.Banners)
 local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -18,6 +21,10 @@ local GOLEM_RANGE = 160
 local GOLEM_EVERY = 0.5
 local MOVED = 2 -- studs the character walks before "firstSteps" may show
 local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
+local PROSE_HEIGHT = 0.16 -- of the screen
+local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
+local STRIP_TOP = 62 -- pixels: under a phone's Bag and Settings buttons
+local STRIP_SIDE = 193 -- pixels kept free on each side: a phone's minimap
 
 local player = Players.LocalPlayer
 
@@ -44,8 +51,7 @@ local function build()
 		"",
 		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.64) -- above the bottom-centre hint boxes
+	label.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
 	label.Size = UDim2.fromScale(0.9, 0.16)
 	label.TextScaled = true
 	label.TextStrokeColor3 = Theme.INK
@@ -64,8 +70,9 @@ local function build()
 	group.Name = "FableStrip"
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.22)
-	group.Size = UDim2.fromScale(0.8, 0.1)
-	group.BackgroundColor3 = Theme.PARCHMENT
+	group.Size = UDim2.new(1, -2 * STRIP_SIDE, 0.1, 0)
+	group.BackgroundColor3 = Theme.GLASS
+	group.BackgroundTransparency = Theme.GLASS_ALPHA
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
 	Theme.corner(group)
@@ -75,12 +82,14 @@ local function build()
 	stripCap.MaxSize = Vector2.new(480, 72) -- clears the top-left minimap on a 1280 px desktop
 	stripCap.Parent = group
 	group.Parent = screen
-	local text =
-		Theme.label(group, "", { size = 20, title = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+	local text = Theme.label(
+		group,
+		"",
+		{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+	)
 	text.Size = UDim2.new(1, -20, 1, 0)
 	text.Position = UDim2.fromOffset(10, 0)
 	text.TextScaled = true
-	text.TextStrokeTransparency = 1
 	local textLimit = text:FindFirstChildOfClass("UITextSizeConstraint")
 	if textLimit then
 		textLimit.MinTextSize = 12
@@ -88,10 +97,32 @@ local function build()
 	strip, stripLabel, stripEdge = group, text, edge
 end
 
+-- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
+local function setHintHidden(hidden: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local hint = gui and gui:FindFirstChild("ForgeHint")
+	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
+	if panel then
+		panel.Visible = not hidden
+	end
+end
+
+local function clearCards(top: number)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+end
+
 local function showProse(text: string)
 	local label = prose :: TextLabel
-	-- centred, and as narrow on both sides as the skill cluster is on the right (the cap keeps it at most 640 wide)
-	label.Size = UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), 0.16, 0)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
+	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
+	clearCards((label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch))
+	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
+	label.Size = if touch
+		then UDim2.fromScale(0.4, PROSE_HEIGHT)
+		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
+	setHintHidden(true)
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
@@ -106,11 +137,21 @@ local function showProse(text: string)
 	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	setHintHidden(false)
+	player:SetAttribute("CardsAside", nil)
 end
 
 local function showFable(text: string)
 	local group = strip :: CanvasGroup
+	while Banners.chapterShows() do -- the chapter ribbon stands in the same place: one after the other
+		task.wait(0.25)
+	end
 	(stripLabel :: TextLabel).Text = text
+	local tall = group.AbsoluteSize.Y
+	local middle = math.max((group.Parent :: ScreenGui).AbsoluteSize.Y * 0.22, STRIP_TOP + tall / 2)
+	group.Position = UDim2.new(0.5, 0, 0, middle)
+	clearCards(middle - tall / 2)
+	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2)
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
@@ -120,6 +161,8 @@ local function showFable(text: string)
 	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
+	Banners.makeRoom(nil)
+	player:SetAttribute("CardsAside", nil)
 end
 
 -- Holds a line until the opening intro is over, and "firstSteps" until the character first walks.
@@ -171,6 +214,8 @@ local function push(id: string, arg: string?)
 	table.insert(queue, { id = id, arg = arg })
 	task.spawn(drain)
 end
+-- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).
+Chronicler.say = push
 
 function Chronicler.start()
 	Net.onClient("Chronicle.Line", function(id: any, arg: any)

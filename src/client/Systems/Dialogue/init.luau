@@ -14,8 +14,8 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 70
-local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 150, 128
-local GAP = 10
+local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 160, 138
+local CHOICE_HEIGHT = 44 -- a finger
 
 local player = Players.LocalPlayer
 
@@ -85,10 +85,7 @@ end
 
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local bar = CombatUIConfig.HOTBAR
-	local below = if touch
-		then bar.touchBottom
-		else bar.bottom + bar.slot + bar.gap + CombatUIConfig.SIZES.vitalsHeight + GAP
+	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.stackTop(false)
 	box.Position = UDim2.new(0.5, 0, 1, -below)
 	box.Size = UDim2.new(0.92, 0, 0, if touch then TOUCH_HEIGHT else HEIGHT)
 	setStackHidden(touch)
@@ -111,7 +108,7 @@ function Dialogue.show(spec: Spec)
 		local button = Theme.button(choiceRow, choice.label, 15)
 		button.LayoutOrder = i
 		button.AutomaticSize = Enum.AutomaticSize.X
-		button.Size = UDim2.fromOffset(96, 34)
+		button.Size = UDim2.fromOffset(96, CHOICE_HEIGHT)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
 		pad.Parent = button
@@ -178,6 +175,7 @@ function Dialogue.start()
 
 	box = Theme.panel(screen, "Box")
 	box.AnchorPoint = Vector2.new(0.5, 1)
+	box.Active = true
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(WIDTH, math.huge)
 	limit.Parent = box
@@ -188,7 +186,7 @@ function Dialogue.start()
 	tab.Position = UDim2.fromOffset(18, 0)
 	tab.Size = UDim2.fromOffset(0, 32)
 	tab.AutomaticSize = Enum.AutomaticSize.X
-	tab.BackgroundColor3 = Theme.WOOD
+	tab.BackgroundColor3 = Theme.GLASS_LIFT
 	tab.BorderSizePixel = 0
 	tab.ZIndex = 2
 	tab.Parent = box
@@ -203,13 +201,13 @@ function Dialogue.start()
 	tabList.Padding = UDim.new(0, 8)
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
 	tabList.Parent = tab
-	nameLabel = Theme.label(tab, "", { size = 18, title = true, color = Theme.PAPER })
+	nameLabel = Theme.label(tab, "", { size = 18, title = true, color = Theme.PARCHMENT })
 	nameLabel.AutomaticSize = Enum.AutomaticSize.X
 	nameLabel.Size = UDim2.fromOffset(0, 24)
 	nameLabel.TextWrapped = false
 	nameLabel.LayoutOrder = 1
 	nameLabel.ZIndex = 2
-	titleLabel = Theme.label(tab, "", { size = 13, color = Theme.PAPER_SHADE })
+	titleLabel = Theme.label(tab, "", { size = 13, color = Theme.MUTED })
 	titleLabel.AutomaticSize = Enum.AutomaticSize.X
 	titleLabel.Size = UDim2.fromOffset(0, 20)
 	titleLabel.TextWrapped = false
@@ -219,14 +217,14 @@ function Dialogue.start()
 	line = Theme.label(box, "", { size = 17, alignY = Enum.TextYAlignment.Top })
 	line.TextScaled = true -- a long offer shrinks (Theme's size constraint keeps 8 to 17 px) instead of running under the choices
 	line.Position = UDim2.fromOffset(20, 26)
-	line.Size = UDim2.new(1, -40, 1, -76)
+	line.Size = UDim2.new(1, -40, 1, -(CHOICE_HEIGHT + 42))
 
 	choiceRow = Instance.new("Frame")
 	choiceRow.Name = "Choices"
 	choiceRow.BackgroundTransparency = 1
 	choiceRow.AnchorPoint = Vector2.new(1, 1)
 	choiceRow.Position = UDim2.new(1, -14, 1, -10)
-	choiceRow.Size = UDim2.new(1, -28, 0, 34)
+	choiceRow.Size = UDim2.new(1, -28, 0, CHOICE_HEIGHT)
 	choiceRow.Parent = box
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal

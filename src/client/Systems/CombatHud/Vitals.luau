@@ -1,124 +1,106 @@
 --!strict
--- CombatHud bottom-centre vitals: Reader rank, pixel HP bar (Humanoid), stamina bar (LocalPlayer attributes Stamina and
--- StaminaMax) and mana bar (Vitals.setMana); the last two hide after BAR_HIDE_DELAY seconds at full, like Genshin.
+-- CombatHud bottom-centre vitals: Reader rank and health number, then three thin lines with a gold diamond on each end:
+-- health (Humanoid), stamina (LocalPlayer attributes Stamina and StaminaMax) and mana (Shared.Mana). Lost health leaves
+-- a pale strip that drains away a moment later.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
-local PixelArt = require(script.Parent.Parent.Parent.PixelArt)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
--- Pixel look and colours from Arczi's pack (docs/CREDITS.md).
-local SEGMENTS = 10
-local ICON = 20 -- px kept free for the icon
-local HURT_TIME = 0.35 -- seconds
-local EMPTY = Color3.fromRGB(25, 25, 25)
-local HP_FULL = Color3.fromRGB(230, 40, 40)
-local HP_MID = Color3.fromRGB(255, 170, 30)
-local HP_LOW = Color3.fromRGB(255, 60, 60)
-local STAMINA_FULL = Color3.fromRGB(80, 200, 120)
-local STAMINA_MID = Color3.fromRGB(200, 220, 60)
-local STAMINA_LOW = Color3.fromRGB(220, 100, 40)
-local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- exhausted
-local STAMINA_RIM = Color3.fromRGB(255, 120, 0) -- the rim while exhausted
-local MANA = Color3.fromRGB(70, 140, 255)
-local HEART = { "01100110", "11111111", "11111111", "11111111", "01111110", "00111100", "00011000" }
-local DROP = { "001100", "001100", "011110", "111111", "111111", "011110" }
-local BOLT = { "001110", "011100", "111110", "001100", "011000", "110000" }
-
-type Bar = { holder: Frame, body: Frame, icon: Frame, rim: UIStroke, cells: { Frame }, ticket: number } -- ticket: counts the repaints, so a late hide knows it is stale
+local SIZE = CombatUIConfig.VITALS
+local TRAIL = Color3.fromRGB(255, 240, 205)
+local DRAIN_HOLD = 0.5 -- seconds the pale strip waits before it drains
+local NOW = TweenInfo.new(0)
+local LOW = 0.25 -- the share of health under which the line pulses
+local LOW_PULSE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local LOW_GLOW = Color3.fromRGB(255, 150, 150)
+local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- while the player attribute Exhausted is true
 
 local player = Players.LocalPlayer
 
 local Vitals = {}
 
 local root: Frame
-local health: Bar
-local stamina: Bar
-local mana: Bar
-local manaValue, manaMax = 1, 1 -- kept so a setMana before build is shown
-local lastHealth = 0
-local hurtTicket = 0
-local hpText: TextLabel
+local healthFill: Frame
+local healthTrail: Frame
+local healthText: TextLabel
+local lowPulse: Tween
+local low = false
+local drainTicket = 0
 local rankText: TextLabel
+local staminaFill: Frame
+local manaFill: Frame
 local humanoidLinks: { RBXScriptConnection } = {}
 
--- A row of ten blocks in a black frame with a white rim, a pixel icon at its left end.
-local function bar(parent: Instance, height: number, icon: { string }, order: number): Bar
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.LayoutOrder = order
-	holder.Size = UDim2.new(1, 0, 0, height)
-	holder.Parent = parent
-	local body = Instance.new("Frame") -- shakes inside the holder, which the list layout pins
-	body.BackgroundTransparency = 1
-	body.Size = UDim2.fromScale(1, 1)
-	body.Parent = holder
-	local picture = PixelArt.draw(body, icon, 2, { ["1"] = HP_FULL })
-	picture.AnchorPoint = Vector2.new(0, 0.5)
-	picture.Position = UDim2.fromScale(0, 0.5)
-	local frame = Instance.new("Frame")
-	frame.BackgroundColor3 = Color3.new()
-	frame.BorderSizePixel = 0
-	frame.Position = UDim2.fromOffset(ICON, 1)
-	frame.Size = UDim2.new(1, -ICON - 1, 1, -2)
-	frame.Parent = body
-	local rim = Theme.stroke(frame, Color3.new(1, 1, 1), 1, 0)
-	local cells: { Frame } = {}
-	for i = 1, SEGMENTS do
-		local cell = Instance.new("Frame")
-		cell.BorderSizePixel = 0
-		cell.Position = UDim2.new((i - 1) / SEGMENTS, 2, 0, 2)
-		cell.Size = UDim2.new(1 / SEGMENTS, if i == SEGMENTS then -4 else -3, 1, -4)
-		cell.Parent = frame
-		cells[i] = cell
-	end
-	return { holder = holder, body = body, icon = picture, rim = rim, cells = cells, ticket = 0 }
+-- A thin line with a diamond on each end: its fill and its frame.
+local function line(name: string, height: number, color: Color3, order: number): (Frame, Frame)
+	local back = Instance.new("Frame")
+	back.Name = name
+	Theme.brown(back)
+	back.BackgroundTransparency = 0.05 -- darker than other glass, so the colours hold in front of a bright sky
+	back.Size = UDim2.new(1, 0, 0, height)
+	back.LayoutOrder = order
+	Theme.corner(back, 2)
+	back.Parent = root
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.ZIndex = 2
+	Theme.corner(fill, 2)
+	fill.Parent = back
+	Theme.gem(back, 0, 0.5, height)
+	Theme.gem(back, 1, 0.5, height)
+	return fill, back
 end
 
-local function fill(target: Bar, share: number, color: Color3, iconColor: Color3)
-	local full = math.ceil(share * SEGMENTS)
-	for i, cell in target.cells do
-		cell.BackgroundColor3 = if i <= full then color else EMPTY
-	end
-	PixelArt.tint(target.icon, iconColor)
+-- Always through a tween: a newer one on the same line replaces the one that still runs.
+local function slide(fill: Frame, share: number, info: TweenInfo)
+	TweenService:Create(fill, info, { Size = UDim2.fromScale(math.clamp(share, 0, 1), 1) }):Play()
 end
 
--- Damage: the bar flashes red and shakes for a moment.
-local function hurt()
-	hurtTicket += 1
-	local mine = hurtTicket
-	local start = os.clock()
-	health.rim.Color = HP_LOW
-	while hurtTicket == mine do
-		local left = 1 - (os.clock() - start) / HURT_TIME
-		if left <= 0 then
-			health.rim.Color = Color3.new(1, 1, 1)
-			health.body.Position = UDim2.new()
-			health.body.Rotation = 0
-			return
-		end
-		if not GuiService.ReducedMotionEnabled then
-			health.body.Position =
-				UDim2.fromOffset((math.random() * 2 - 1) * 10 * left, (math.random() * 2 - 1) * 4 * left)
-			health.body.Rotation = (math.random() * 2 - 1) * 4 * left
-		end
-		task.wait()
+local function showLow(on: boolean)
+	if on == low then
+		return
+	end
+	low = on
+	healthText.TextColor3 = if on then Theme.LOSS else Theme.TEXT
+	if on and not GuiService.ReducedMotionEnabled then
+		lowPulse:Play()
+	else
+		lowPulse:Cancel()
+		healthFill.BackgroundColor3 = Theme.HEALTH
 	end
 end
 
-local function showHealth(humanoid: Humanoid)
+local function showHealth(humanoid: Humanoid, instant: boolean?)
 	local max = math.max(humanoid.MaxHealth, 1)
-	local value = math.clamp(humanoid.Health, 0, max)
-	local share = value / max
-	local color = if share > 0.5 then HP_FULL elseif share > 0.25 then HP_MID else HP_LOW
-	fill(health, share, color, if share > 0.25 then HP_FULL else HP_LOW)
-	hpText.Text = `{math.ceil(value)} / {math.ceil(max)}`
-	if value < lastHealth then
-		task.spawn(hurt)
+	local health = math.clamp(humanoid.Health, 0, max)
+	local share = health / max
+	healthText.Text = `{math.ceil(health)} / {math.ceil(max)}`
+	showLow(share < LOW)
+	drainTicket += 1
+	if instant then
+		slide(healthFill, share, NOW)
+		slide(healthTrail, share, NOW)
+		return
 	end
-	lastHealth = value
+	slide(healthFill, share, Theme.MOTION.quick)
+	if healthTrail.Size.X.Scale <= share then
+		slide(healthTrail, share, Theme.MOTION.quick)
+		return
+	end
+	local mine = drainTicket
+	task.delay(DRAIN_HOLD, function()
+		if drainTicket == mine then -- a newer change drains the whole strip itself
+			slide(healthTrail, share, Theme.MOTION.drain)
+		end
+	end)
 end
 
 local function bindCharacter(character: Model)
@@ -130,8 +112,7 @@ local function bindCharacter(character: Model)
 	if not humanoid or not humanoid:IsA("Humanoid") then
 		return
 	end
-	lastHealth = 0 -- a new character is not a hit
-	showHealth(humanoid)
+	showHealth(humanoid, true)
 	table.insert(
 		humanoidLinks,
 		humanoid.HealthChanged:Connect(function()
@@ -141,32 +122,9 @@ local function bindCharacter(character: Model)
 	table.insert(
 		humanoidLinks,
 		humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(function()
-			showHealth(humanoid)
+			showHealth(humanoid, true) -- a gear change is no hit: no pale strip
 		end)
 	)
-end
-
--- Shows a bar while it is not full, and a little longer.
-local function settle(target: Bar, full: boolean)
-	target.ticket += 1
-	if not full then
-		target.holder.Visible = true
-		return
-	end
-	local mine = target.ticket
-	task.delay(CombatUIConfig.BAR_HIDE_DELAY, function()
-		if target.ticket == mine then
-			target.holder.Visible = false
-		end
-	end)
-end
-
-function Vitals.setMana(value: number, max: number)
-	manaValue, manaMax = value, math.max(max, 1)
-	if mana then
-		fill(mana, math.clamp(manaValue / manaMax, 0, 1), MANA, MANA)
-		settle(mana, manaValue >= manaMax)
-	end
 end
 
 local function showStamina()
@@ -174,16 +132,19 @@ local function showStamina()
 	local max = player:GetAttribute("StaminaMax")
 	local current = if type(value) == "number" then value else 100
 	local limit = if type(max) == "number" and max > 0 then max else 100
-	local share = math.clamp(current / limit, 0, 1)
-	local out = player:GetAttribute("Exhausted") == true
-	local color = if out
-		then STAMINA_OUT
-		elseif share <= 0.25 then STAMINA_LOW
-		elseif share <= 0.5 then STAMINA_MID
-		else STAMINA_FULL
-	fill(stamina, share, color, color)
-	stamina.rim.Color = if out then STAMINA_RIM else Color3.new(1, 1, 1)
-	settle(stamina, current >= limit)
+	staminaFill.Size = UDim2.fromScale(math.clamp(current / limit, 0, 1), 1)
+	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else Theme.STAMINA
+end
+
+-- One tween carries the line to full at the regeneration speed, so nothing runs while the mana is full.
+local function showMana()
+	local mana = Mana.of(player)
+	if mana >= Mana.MAX then
+		slide(manaFill, 1, NOW)
+		return
+	end
+	manaFill.Size = UDim2.fromScale(mana / Mana.MAX, 1)
+	slide(manaFill, 1, TweenInfo.new((Mana.MAX - mana) / Mana.REGEN, Enum.EasingStyle.Linear))
 end
 
 local function showRank()
@@ -199,46 +160,55 @@ function Vitals.build(screen: ScreenGui)
 	root.Parent = screen
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 3)
+	list.Padding = UDim.new(0, SIZE.gap)
 	list.Parent = root
 
 	local top = Instance.new("Frame")
 	top.Name = "Top"
 	top.BackgroundTransparency = 1
-	top.Size = UDim2.new(1, 0, 0, 16)
+	top.Size = UDim2.new(1, 0, 0, SIZE.text)
 	top.LayoutOrder = 1
 	top.Parent = root
 	rankText = Theme.label(top, "Reader", { size = 14, title = true, color = Theme.GOLD })
 	rankText.Size = UDim2.fromScale(0.5, 1)
-	hpText = Theme.label(top, "", { size = 12, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
-	hpText.AnchorPoint = Vector2.new(1, 0)
-	hpText.Position = UDim2.fromScale(1, 0)
-	hpText.Size = UDim2.fromScale(0.5, 1)
+	healthText = Theme.label(top, "", { size = 12, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
+	healthText.AnchorPoint = Vector2.new(1, 0)
+	healthText.Position = UDim2.fromScale(1, 0)
+	healthText.Size = UDim2.fromScale(0.5, 1)
+	for _, label in { rankText, healthText } do -- readable over bright ground
+		label.TextStrokeColor3 = Theme.INK
+		label.TextStrokeTransparency = 0
+	end
 
-	health = bar(root, 22, HEART, 2)
-	stamina = bar(root, 16, BOLT, 3)
-	mana = bar(root, 16, DROP, 4)
-	Vitals.setMana(manaValue, manaMax)
+	local health
+	healthFill, health = line("Health", SIZE.health, Theme.HEALTH, 2)
+	healthTrail = healthFill:Clone()
+	healthTrail.Name = "Trail"
+	healthTrail.BackgroundColor3 = TRAIL
+	healthTrail.ZIndex = 1 -- behind the fill
+	healthTrail.Parent = health
+	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = LOW_GLOW })
+	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
+	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)
 	showStamina()
 	player:GetAttributeChangedSignal("Stamina"):Connect(showStamina)
-	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
 	player:GetAttributeChangedSignal("StaminaMax"):Connect(showStamina)
+	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
+	showMana()
+	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(showMana)
 	if player.Character then
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
 end
 
--- Bottom-centre, above Controls' hint line; on touch above the button row (which ends 76 px up).
-function Vitals.layout(touch: boolean, scale: number)
-	local width = CombatUIConfig.SIZES.vitalsWidth * (if touch then math.max(scale, 0.8) else scale)
-	root.Size = UDim2.fromOffset(width, CombatUIConfig.SIZES.vitalsHeight)
-	local hotbar = CombatUIConfig.HOTBAR -- the vitals sit on top of the hotbar
-	local above = if touch then hotbar.touchBottom + hotbar.touchSlot else hotbar.bottom + hotbar.slot
-	root.Position = UDim2.new(0.5, 0, 1, -(above + hotbar.gap))
+-- Bottom-centre, on top of the hotbar.
+function Vitals.layout(touch: boolean)
+	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
+	root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(touch))
 end
 
 return Vitals

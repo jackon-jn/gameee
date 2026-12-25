@@ -304,7 +304,7 @@ local function onTravel(player: Player, targetId: string, fromMap: boolean?)
 		now = workspace:GetServerTimeNow(),
 		lastTripAt = session.lastTripAt,
 		lastDamageAt = session.lastDamageAt,
-		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil,
+		alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and not root.Anchored, -- a trap or the Watch
 		travelling = session.trip ~= 0,
 		fromMap = fromMap == true,
 	})
@@ -419,12 +419,14 @@ local function watchCharacter(player: Player, character: Model)
 	if not humanoid or not humanoid:IsA("Humanoid") or sessions[player] ~= session or player.Character ~= character then
 		return
 	end
-	local last = humanoid.Health
-	session.damageConn = humanoid.HealthChanged:Connect(function(health)
-		if health < last then
+	-- The share, not the number: taking off a helm lowers health and its maximum together, and is no damage.
+	local last = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+	session.damageConn = humanoid.HealthChanged:Connect(function()
+		local share = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+		if share < last - 1e-4 then
 			session.lastDamageAt = workspace:GetServerTimeNow()
 		end
-		last = health
+		last = share
 	end)
 	humanoid.Died:Once(function()
 		local root = character:FindFirstChild("HumanoidRootPart")
@@ -509,6 +511,16 @@ local function track(player: Player)
 end
 
 local Waystones = {}
+
+-- Finds the stone `id` for `player` as if they had walked up to it: WorldEvent calls this for a player who reaches a
+-- beacon arena from any side, so the stone there is theirs even if they never pass it.
+function Waystones.unlockId(player: Player, id: string)
+	local session = sessions[player]
+	local stone = stones[id]
+	if session and stone then
+		unlock(player, session, stone)
+	end
+end
 
 function Waystones.start()
 	for _, name in { "Open", "Unlocked", "Refused", "Go", "Burst" } do

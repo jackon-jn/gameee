@@ -1,6 +1,8 @@
 --!strict
 -- Headless spec for the ecosystem numbers (`lune run test`).
 local Eco = require(script.Parent.Ecosystem)
+local Limbs = require(script.Parent.Limbs)
+local PartBreaks = require(script.Parent.PartBreaks)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
@@ -52,4 +54,42 @@ return function()
 	local drake = Eco.SPECIES.Drake
 	assert(drake.altitude and drake.omega and drake.omega[1] > 0 and drake.omega[1] <= drake.omega[2], "drake circle")
 	assert(Eco.TICK > 0 and Eco.LEG > 0 and Eco.RENDER_R > Eco.LEG, "tick numbers positive")
+	-- fighting back: every Enemy species can, its blow can be stepped out of, and a sprint outruns it
+	for id, s in Eco.SPECIES :: { [string]: Eco.Species } do
+		local a = s.attack
+		assert((a ~= nil) == s.enemy, `{id}: exactly the Enemy species fight back`)
+		if a then
+			local source = assert(Limbs.SOURCES[a.source], `{id}: the blow has a limb source`)
+			assert(source.damage == nil, `{id}: the limb takes the blow's own damage`)
+			assert(a.damage > 0 and a.damage <= 25, `{id}: at least four blows to kill a player`)
+			local _, after = Limbs.damage(Limbs.SPRAIN_HEALTH, "Sprained", a.damage)
+			assert(after ~= "Broken", `{id}: one blow never breaks, not even a sprained limb`)
+			assert(a.windup * 16 > a.range * (1 - Eco.START), `{id}: a walking player can step out of the blow`)
+			assert(a.windup >= Eco.TICK * 2 and a.cooldown > Eco.FOLLOW, `{id}: a readable windup and a pause`)
+			assert(a.run < 23, `{id}: a sprinting player gets away`)
+		end
+	end
+	assert(Eco.LEASH + Eco.LEG < 200 and Eco.CALM > PartBreaks.STUN_TIME, "a stunned creature stays angry")
+	local o = Vector3.zero
+	assert(Eco.strikes(o, 0, Vector3.new(0, 3, -7), 8, 8), "in front (yaw 0 faces -Z)")
+	assert(not Eco.strikes(o, 0, Vector3.new(0, 3, 7), 8, 8), "behind")
+	assert(Eco.strikes(o, math.pi / 2, Vector3.new(-7, 3, 0), 8, 8), "yaw 90 degrees faces -X")
+	assert(not Eco.strikes(o, 0, Vector3.new(0, 3, -9), 8, 8), "out of range")
+	assert(not Eco.strikes(o, 0, Vector3.new(0, 20, -7), 8, 8), "far above")
+	assert(Eco.strikes(o, 0, Vector3.new(0, 3, 1), 8, 8), "on top of it counts")
+	-- sky flyers
+	local A = Eco.AMBIENT
+	assert(A.skyRange > 0 and A.skyMax >= 1, "sky range and cap positive")
+	local parts = 0
+	for i, f in A.flyers do
+		assert(f.kind == "wyvern" or f.kind == "eagle" or f.kind == "raven", `flyer {i}: valid kind`)
+		assert(f.radius > 0 and f.span > 0, `flyer {i}: radius and span positive`)
+		assert(f.altitude >= 150 and f.altitude <= 2500, `flyer {i}: altitude 150-2500`)
+		assert(math.abs(f.omega) > 0 and math.abs(f.omega) <= 0.5, `flyer {i}: omega 0 < |w| <= 0.5`)
+		assert(f.count >= 1 and f.count <= 12, `flyer {i}: count 1-12`)
+		assert(math.abs(f.centre.X) <= 3700 and math.abs(f.centre.Y) <= 3700, `flyer {i}: centre inside the map`)
+		assert(f.time == nil or f.time == "day" or f.time == "night", `flyer {i}: time nil, day or night`)
+		parts += f.count * (if f.kind == "raven" then 3 else 5)
+	end
+	assert(parts <= 150, `flyer parts at most 150, got {parts}`)
 end

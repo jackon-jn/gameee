@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
@@ -15,6 +16,7 @@ local Quality = {}
 
 local manual = false -- true after the player picks a tier by hand: the frame-time stepping stops
 local cycleHook: (() -> string)? = nil
+local chosen = "Auto"
 
 local function startingIndex(): number
 	local ok, level = pcall(function()
@@ -22,7 +24,8 @@ local function startingIndex(): number
 	end)
 	-- Automatic is 0; Roblox levels run 1..10
 	if not ok or level == 0 or level >= 8 then
-		return 1
+		-- a phone or tablet starts in the middle and climbs if its frame times allow
+		return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then 2 else 1
 	end
 	return if level >= 4 then 2 else 3
 end
@@ -30,6 +33,11 @@ end
 -- Steps the tier for the settings button; returns the new setting's name ("Auto" or a tier).
 function Quality.cycle(): string
 	return if cycleHook then cycleHook() else "Auto"
+end
+
+-- The tier the player chose, or "Auto".
+function Quality.tier(): string
+	return chosen
 end
 
 function Quality.start()
@@ -59,7 +67,8 @@ function Quality.start()
 			manual = false
 		end
 		apply()
-		return if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		chosen = if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		return chosen
 	end
 
 	local elapsed, sum, count = 0, 0, 0

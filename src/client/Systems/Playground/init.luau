@@ -9,7 +9,10 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Banners = require(script.Parent.Banners)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
+local Vine = require(script.Vine)
 
 local SWING_SECONDS = 2
 local SWING_ANGLE = math.rad(14)
@@ -151,6 +154,10 @@ local riding = false
 local function ride(start: BasePart, finish: Vector3)
 	local root, humanoid = localRoot()
 	if riding or not root or not humanoid then
+		return
+	end
+	if player:GetAttribute("Riding") == true then -- the stag moves the same root
+		Banners.toast("Get off the stag first", nil, Theme.MUTED)
 		return
 	end
 	riding = true
@@ -350,6 +357,7 @@ end
 local Playground = {}
 
 function Playground.start()
+	Vine.start()
 	Net.onClient("Playground.Bell", onBell)
 	watchTag("Bouncy", watchBouncy)
 	watchTag("Zipline", decorateZipline)

@@ -175,7 +175,8 @@ function Weapons.takeHit(guard: Guard, blocking: boolean, now: number, block: We
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------
--- A target is a Model with a living Humanoid and the `Enemy` tag, or someone else's `Summon` (a wall or creature of an
+-- A target is a Model with a living Humanoid and the `Enemy` tag, a townsperson (CivilianConfig.TAG: they feel the blow
+-- but take no damage), or someone else's `Summon` (a wall or creature of an
 -- ability, with an `Owner` value); players only when `players` is true: the server then asks Combat.Harm who may be
 -- hurt (Shared.Pvp).
 
@@ -196,7 +197,8 @@ local function targetOf(attacker: Model, part: BasePart, players: boolean): Mode
 		local owner = model:FindFirstChild("Owner")
 		return if owner and owner:IsA("ObjectValue") and owner.Value == attacker then nil else model
 	end
-	return if model:HasTag("Enemy") then model else nil
+	local civilian = require(script.Parent.CivilianConfig).TAG
+	return if model:HasTag("Enemy") or model:HasTag(civilian) then model else nil
 end
 
 -- Every target with a part inside the box, once each, never `attacker` itself.

@@ -20,6 +20,9 @@ return function()
 	end
 	assert(Chapters.tally(entries)[2] == 4, "a count is capped at the chapter's need")
 	assert(Chapters.current(Chapters.tally(entries)) == 3, "chapter 3 is next")
+	table.insert(entries, { id = "mini:The Blotwyrm" })
+	assert(Chapters.tally(entries)[5] == 0, "a sea boss is no warden")
+	assert(#Chapters.WARDENS == Chapters.LIST[5].need, "one warden for each mini-boss the chapter asks for")
 	local all = {}
 	for _, chapter in Chapters.LIST do
 		local ids = chapter.only or {}

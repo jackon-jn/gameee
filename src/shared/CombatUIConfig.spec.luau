@@ -26,7 +26,7 @@ return function()
 			assert(apart >= (sizeOf[a.kind] + sizeOf[b.kind]) / 2 + 3, `{a.id} touches {b.id}`)
 		end
 	end
-	assert(CombatUIConfig.HOTBAR.slots == 10, "10 hotbar slots, keys 1 to 9 and 0")
+	assert(CombatUIConfig.HOTBAR.slots == 6, "6 hotbar slots, keys 1 to 6")
 	assert(CombatUIConfig.HOTBAR.touchSlot < CombatUIConfig.HOTBAR.slot, "touch slots are smaller")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	assert(CombatUIConfig.SCALE.touch < CombatUIConfig.SCALE.desktop, "touch is smaller")
@@ -42,10 +42,14 @@ return function()
 		local right = width / 2 + (bar.slots * size + (bar.slots - 1) * bar.gap) / 2
 		assert(right <= width - reach - bar.gap, `{width} px phone: the bar ends at {right}, under the abilities`)
 	end
-	-- and on a 1280 px desktop, where the Attack centre is 56 px in (CombatHud anchorX)
-	local wide = (1280 + bar.slots * bar.slot + (bar.slots - 1) * bar.gap) / 2
+	local full = CombatUIConfig.bottomRow(1280)
+	assert(full.scale == 1, "the hotbar is full size at 1280 px")
+	assert(full.half * 2 == bar.slots * (bar.slot + bar.gap) - bar.gap, "half the hotbar's width")
+	assert(CombatUIConfig.bottomRow(300).half * 2 <= 300, "a narrow window fits the whole hotbar")
+	local vitals = CombatUIConfig.VITALS
 	assert(
-		wide < 1280 - 56 + CombatUIConfig.OFFSETS.Ability1.x - sizes.ability / 2,
-		"the desktop bar clears the abilities"
+		vitals.tall == vitals.text + vitals.health + 2 * vitals.line + 3 * vitals.gap,
+		"the vitals are as tall as their rows and gaps"
 	)
+	assert(CombatUIConfig.MENU.touchSize >= 44, "a menu button is a full touch target")
 end

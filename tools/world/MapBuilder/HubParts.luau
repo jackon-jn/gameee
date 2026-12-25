@@ -160,13 +160,9 @@ function P.lantern(Kit: any, parent: Instance, pos: Vector3, range: number?, col
 	return b
 end
 
+-- A cel flame the size of a legacy Fire of this Size (MapBuilder/Hearth); WorldHearth adds its two-layer light.
 function P.fire(part: BasePart, size: number)
-	local f = Instance.new("Fire")
-	f.Size = size
-	f.Heat = 9
-	f.Color = Color3.fromRGB(255, 150, 40)
-	f.SecondaryColor = Color3.fromRGB(255, 60, 10)
-	f.Parent = part
+	(require :: any)(script.Parent.Hearth).flame(part, size)
 end
 
 function P.sparks(part: BasePart)

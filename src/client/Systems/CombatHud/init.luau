@@ -1,22 +1,27 @@
 --!strict
--- Combat HUD shell (display only, binds no ability keys): bottom-right skill cluster (Attack, Dash, Quick item, four
--- ability slots), chat window placement, and the vitals and the right-edge system menu
--- from the helper modules (the parchment hotbar is the Hotbar system). Hook API for Combat and
--- Abilities: setSlot, setCooldown, setCount, setMana, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
+-- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
+-- gamepad a row, Q E R F; on touch a cluster with Attack and Quick item), chat window placement, and the vitals and the
+-- system menu from the helper modules (the hotbar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
+-- setCooldown, setCount, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Mana = require(ReplicatedStorage.Shared.Mana)
+local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
 
-local MENU_GAP = 6 -- between the system menu column and the top of the skill cluster
-local NAME_MIN = 34 -- smallest slot whose name ("Locked") still fits at Theme's 8 px text floor
+local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
+local ROW = { "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F
+local NAME_ICONS = { Attack = "Attack" } -- bag-sheet icons for slots that bring none
+local player = Players.LocalPlayer
 
 local quickEvent = Instance.new("BindableEvent")
 local abilityEvent = Instance.new("BindableEvent") -- index, down
@@ -24,13 +29,15 @@ local abilityEvent = Instance.new("BindableEvent") -- index, down
 local CombatHud = {}
 CombatHud.quickItem = quickEvent.Event -- fires when Z is tapped (Minimap decides tap versus hold-to-zoom)
 
-export type SlotInfo = { name: string?, icon: string?, color: Color3?, locked: boolean? }
+-- `cost` is the ability's mana: shown on the slot, which greys while the player has less.
+export type SlotInfo = { name: string?, icon: string?, color: Color3?, locked: boolean?, cost: number? }
 
 type SlotView = {
 	def: CombatUIConfig.Slot,
 	frame: CanvasGroup,
 	name: TextLabel,
 	key: TextLabel,
+	cost: TextLabel,
 	icon: ImageLabel,
 	overlay: Frame,
 	countdown: TextLabel,
@@ -40,6 +47,9 @@ type SlotView = {
 	press: UIScale,
 	touch: TextButton?, -- abilities only
 	diameter: number,
+	locked: boolean,
+	mana: number?,
+	tint: Color3,
 	sweep: Tween?,
 }
 
@@ -59,9 +69,14 @@ local function diameterOf(kind: string): number
 	return CombatUIConfig.SIZES.small
 end
 
--- The Attack centre's distance from the right screen edge: touch hugs the edge, desktop leaves room for key labels.
-local function anchorX(touch: boolean, scale: number): number
-	return if touch then 8 + CombatUIConfig.SIZES.attack * scale / 2 else 56
+-- The Attack centre's distance from the right screen edge on touch.
+local function anchorX(scale: number): number
+	return 8 + CombatUIConfig.SIZES.attack * scale / 2
+end
+
+-- Width of the skill row.
+local function rowWidth(): number
+	return #ROW * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
 end
 
 local function circle(frame: GuiObject)
@@ -96,14 +111,12 @@ local function touchButton(parent: Instance, index: number): TextButton
 end
 
 local function buildSlot(def: CombatUIConfig.Slot): SlotView
-	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to the circle
+	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to its rounded shape
 	frame.Name = def.id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.BackgroundColor3 = Theme.INK
-	frame.BackgroundTransparency = 0.25
-	frame.BorderSizePixel = 0
 	circle(frame)
-	local rim = Theme.stroke(frame, Theme.GOLD, 2, 0.35)
+	Theme.brown(frame)
+	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the gold edge `poor` turns red
 	local press = Instance.new("UIScale")
 	press.Parent = frame
 	frame.Parent = screen
@@ -112,20 +125,28 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.46)
-	icon.Size = UDim2.fromScale(0.62, 0.62)
-	icon.ImageColor3 = Theme.PARCHMENT
+	icon.ImageColor3 = Theme.TAN_LIGHT
 	icon.Visible = false
 	icon.Parent = frame
 
-	local name = Theme.label(frame, "", { size = 11, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center })
-	name.Position = UDim2.fromScale(0.08, 0.1)
-	name.Size = UDim2.fromScale(0.84, 0.55)
+	local name = Theme.label(frame, "", { size = 11, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
+	name.Position = UDim2.fromScale(0.1, 0.22)
+	name.Size = UDim2.fromScale(0.8, 0.46)
+	name.TextScaled = true -- a phone's circles are 32 px wide: a long name shrinks instead of losing letters
 
-	local key =
-		Theme.label(frame, def.key, { size = 11, bold = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
-	key.Position = UDim2.fromScale(0, 0.68)
-	key.Size = UDim2.fromScale(1, 0.3)
-	key.TextWrapped = false
+	-- Small text on the circle's top or bottom edge.
+	local function edgeLabel(text: string, color: Color3, y: UDim): TextLabel
+		local label =
+			Theme.label(frame, text, { size = 11, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
+		label.Position = UDim2.new(UDim.new(), y)
+		label.Size = UDim2.new(1, 0, 0, 13)
+		label.TextStrokeColor3 = Theme.INK
+		label.TextStrokeTransparency = 0
+		label.ZIndex = 6
+		return label
+	end
+	local key = edgeLabel(def.key, Theme.TAN_LIGHT, UDim.new(1, -15))
+	local cost = edgeLabel("", Theme.MANA, UDim.new(0, 2))
 
 	local overlay = Instance.new("Frame") -- shrinks from full to nothing over the cooldown
 	overlay.AnchorPoint = Vector2.new(0, 1)
@@ -171,6 +192,7 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 		frame = frame,
 		name = name,
 		key = key,
+		cost = cost,
 		icon = icon,
 		overlay = overlay,
 		countdown = countdown,
@@ -180,6 +202,8 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 		press = press,
 		touch = if index then touchButton(frame, index) else nil,
 		diameter = diameterOf(def.kind),
+		locked = false,
+		tint = Theme.TAN_LIGHT,
 	}
 end
 
@@ -192,43 +216,92 @@ local function layout()
 	-- Attack centre measured from the bottom-right corner. Touch: on the right edge, just above Roblox's jump button
 	-- (its top is 90 px up on screens whose short side is 500 or less, 210 otherwise), so the arc fills the space
 	-- under the time chip and clears the touch row (Theme.touchRowPosition).
-	local ax, ay = anchorX(touch, scale), 76
+	local ax, ay = anchorX(scale), 0
 	if touch then
 		local half = CombatUIConfig.SIZES.attack * scale / 2
 		-- the Quick slot hangs lowest; it clears the small 70 px jump sideways but sits over the large 120 px one
 		local below = math.max(half, (CombatUIConfig.OFFSETS.Quick.y + CombatUIConfig.SIZES.small / 2) * scale)
 		ay = if small then 90 + 4 + half else 210 + 4 + below
 	end
+	local width = screen.AbsoluteSize.X
+	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
+	-- a window too narrow for the hotbar and the skills side by side lifts the skills above the row
+	-- and one too narrow for the vitals beside them lifts them above the vitals too
+	local free = width / 2 - rowWidth() - EDGE - bar.gap
+	local rowUp = EDGE
+	if free < CombatUIConfig.VITALS.width / 2 then
+		rowUp = CombatUIConfig.stackTop(false)
+	elseif free < CombatUIConfig.bottomRow(width).half then
+		rowUp = bar.bottom + bar.slot + bar.gap
+	end
 	for id, view in views do
-		local off = CombatUIConfig.OFFSETS[id]
-		local size = view.diameter * scale
-		view.frame.Size = UDim2.fromOffset(size, size)
-		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
-		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
 		view.key.Text = if gamepad then view.def.pad else view.def.key
 		view.key.Visible = not touch
 		if view.touch then
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
-		view.name.Visible = not view.icon.Visible and size >= NAME_MIN
-		view.frame.Visible = not (touch and id == "Dash") -- touch dashes with the Movement button in the thumb row
-		view.name.TextSize = 11
+		if not touch then
+			local at = table.find(ROW, id)
+			view.frame.Visible = at ~= nil -- Attack, Dash and Quick keep their keys but need no button
+			if at then
+				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
+				view.frame.Size = UDim2.fromOffset(across, across)
+				view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
+				view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
+			elseif id == "Attack" then -- no button, but the hits to the weapon's power still show, over the row
+				view.count.Position = UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
+			end
+			continue
+		end
+		local off = CombatUIConfig.OFFSETS[id]
+		local size = view.diameter * scale
+		view.frame.Size = UDim2.fromOffset(size, size)
+		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
+		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
+		view.frame.Visible = id ~= "Dash" -- touch dashes with the Movement button in the thumb row
 	end
-	Vitals.layout(touch, scale)
-	-- the menu column stops above Ability4, the highest slot under the right edge
-	local floor = ay - (CombatUIConfig.OFFSETS.Ability4.y - CombatUIConfig.SIZES.ability / 2) * scale + MENU_GAP
-	Menu.layout(touch, small, floor)
+	Vitals.layout(touch)
+	Menu.layout(touch)
 end
 
 -- How far the skill cluster reaches in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear.
 function CombatHud.reach(): number
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local scale = if touch then CombatUIConfig.SCALE.touch else CombatUIConfig.SCALE.desktop
+	if not touch then
+		return EDGE + rowWidth() + 5
+	end
+	local scale = CombatUIConfig.SCALE.touch
 	local far = 0
 	for _, def in CombatUIConfig.SLOTS do
 		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale)
 	end
-	return anchorX(touch, scale) + far
+	return anchorX(scale) + far
+end
+
+-- Greys the skills the player's mana does not cover, and looks again when the first of them is affordable. Only a look:
+-- the server's Mana.trySpend decides.
+local manaCheck = 0
+local function checkMana()
+	manaCheck += 1
+	local mine = manaCheck
+	local mana, short = Mana.of(player), math.huge
+	for _, view in views do
+		local missing = (view.mana or 0) - mana
+		local low = missing > 0
+		if low then
+			short = math.min(short, missing)
+		end
+		view.icon.ImageColor3 = if low then Theme.MUTED else view.tint
+		view.icon.ImageTransparency = if low then 0.6 elseif view.locked then 0.35 else 0
+		view.name.TextTransparency = if low then 0.5 else 0
+	end
+	if short < math.huge then
+		task.delay(short / Mana.REGEN + 0.05, function()
+			if manaCheck == mine then
+				checkMana()
+			end
+		end)
+	end
 end
 
 function CombatHud.setSlot(slotId: string, info: SlotInfo)
@@ -241,16 +314,22 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	end
 	local locked = info.locked == true
 	local icon = info.icon
-	view.icon.Visible = icon ~= nil and icon ~= ""
-	view.icon.Image = icon or ""
-	view.icon.ImageColor3 = info.color or Theme.PARCHMENT
 	local name = info.name or ""
-	view.name.Text = if name == "" and locked then "Locked" else name
-	view.name.Visible = not view.icon.Visible and view.frame.Size.X.Offset >= NAME_MIN
-	local fade = if locked then 0.55 else 0
-	view.name.TextTransparency = fade
-	view.icon.ImageTransparency = fade
-	view.frame.BackgroundTransparency = if locked then 0.5 else 0.25
+	local sheetIcon = if locked then "Lock" else NAME_ICONS[name]
+	if sheetIcon then
+		Icons.setBag(view.icon, sheetIcon)
+	else
+		view.icon.Image = icon or ""
+		view.icon.ImageRectSize, view.icon.ImageRectOffset = Vector2.zero, Vector2.zero
+	end
+	view.icon.Visible = view.icon.Image ~= ""
+	view.icon.Size = if locked then UDim2.fromScale(0.38, 0.38) else UDim2.fromScale(0.6, 0.6) -- a small padlock
+	view.name.Text = name
+	view.name.Visible = not view.icon.Visible
+	view.frame.BackgroundTransparency = if locked then 0.3 else Theme.GLASS_ALPHA
+	view.locked, view.mana, view.tint = locked, info.cost, info.color or Theme.TAN_LIGHT
+	view.cost.Text = if info.cost then tostring(info.cost) else ""
+	checkMana()
 end
 
 local function finishCooldown(view: SlotView)
@@ -350,10 +429,6 @@ function CombatHud.setCount(slotId: string, text: string?)
 	end
 end
 
-function CombatHud.setMana(value: number, max: number)
-	Vitals.setMana(value, max)
-end
-
 -- Calls back when a finger goes down on ability slot `index` (1 to 4) and when it lifts.
 function CombatHud.onAbility(callback: (index: number, down: boolean) -> ())
 	abilityEvent.Event:Connect(callback)
@@ -386,6 +461,7 @@ function CombatHud.start()
 	for i = 1, 4 do
 		CombatHud.setSlot(`Ability{i}`, { locked = true })
 	end
+	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
 	for id, info in pendingSlots do -- early calls win over the defaults above
 		CombatHud.setSlot(id, info)
@@ -401,6 +477,7 @@ function CombatHud.start()
 	Minimap.quickTap:Connect(function()
 		quickEvent:Fire()
 	end)
+	Minimap.resized:Connect(layout) -- the menu row stands under the map, or beside it on touch
 	placeChat()
 end
 

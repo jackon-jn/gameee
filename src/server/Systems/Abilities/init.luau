@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
 local List = require(ReplicatedStorage.Shared.Abilities)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Mana = require(script.Parent.Mana)
+local ManaRules = require(ReplicatedStorage.Shared.Mana)
 local PlayerData = require(script.Parent.PlayerData)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Cast = require(script.Cast)
@@ -23,7 +25,6 @@ type Caster = {
 	held: { [number]: any }, -- slot to its running cast (charge or channel)
 	charging: { [number]: { since: number, id: number } },
 	out: Out?,
-	mana: number,
 	last: number,
 	aim: Vector3?, -- last one sent while a key is held
 }
@@ -56,14 +57,17 @@ local function stateOf(player: Player): Caster
 			held = {},
 			charging = {},
 			out = nil,
-			mana = List.MANA,
 			last = 0,
 			aim = nil,
 		}
 		casters[player] = state
-		player:SetAttribute("Mana", List.MANA)
 	end
 	return state
+end
+
+local function setMana(player: Player, mana: number)
+	local missing = ManaRules.MAX - math.clamp(mana, 0, ManaRules.MAX)
+	player:SetAttribute(ManaRules.ATTRIBUTE, workspace:GetServerTimeNow() + missing / ManaRules.REGEN)
 end
 
 local function tellSlot(player: Player, slot: number, what: string, value: any)
@@ -84,7 +88,9 @@ local function cool(player: Player, name: string, seconds: number)
 end
 
 local function able(caster: Model): boolean
+	local player = Players:GetPlayerFromCharacter(caster)
 	return World.living(caster) ~= nil
+		and not (player and player:GetAttribute("Riding"))
 		and World.root(caster) ~= nil
 		and not caster:GetAttribute("Stunned")
 		and not caster:GetAttribute("Silenced")
@@ -243,18 +249,13 @@ local function putAway(player: Player, state: Caster, quiet: boolean?)
 end
 
 -- What it costs right now, or nil when there is not enough mana for it (the player is told).
-local function costOf(player: Player, state: Caster, caster: Model, slot: number, ability: List.Ability): number?
+local function costOf(player: Player, caster: Model, slot: number, ability: List.Ability): number?
 	local cost = ability.mana * (if Status.has(caster, "dear") then 2 else 1)
-	if state.mana < cost then
+	if ManaRules.of(player) < cost then
 		tellSlot(player, slot, "poor", 0)
 		return nil
 	end
 	return cost
-end
-
-local function pay(player: Player, state: Caster, cost: number)
-	state.mana -= cost
-	player:SetAttribute("Mana", math.floor(state.mana))
 end
 
 -- A channel runs until its button comes up (`release`) or its time is over.
@@ -287,7 +288,7 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 		return
 	end
 	local ability = List.BY_NAME[out.name]
-	local cost = if able(caster) then costOf(player, state, caster, slot, ability) else nil
+	local cost = if able(caster) then costOf(player, caster, slot, ability) else nil
 	if not cost then
 		putAway(player, state)
 		return
@@ -297,7 +298,7 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	local drawn = out.since + style.draw.hit
 	state.out = nil
 	state.last = now
-	pay(player, state, cost)
+	Mana.trySpend(player, cost)
 	cool(player, out.name, ability.cooldown)
 	local c = Cast.new(caster, out.name, reach(root, aim, rangeOf(ability.move, out.weapon)))
 	local way = if ability.move.channel then "raise" else how
@@ -361,7 +362,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 		refuse()
 		return
 	end
-	local cost = costOf(player, state, caster, slot, ability)
+	local cost = costOf(player, caster, slot, ability)
 	if not cost then
 		return
 	end
@@ -378,7 +379,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 		end)
 		return
 	end
-	pay(player, state, cost)
+	Mana.trySpend(player, cost)
 	Status.speed(caster, "cast", 0.55, math.min(move.root or 0.25, List.LOCK))
 	cool(player, name, ability.cooldown)
 	if move.charge then
@@ -501,9 +502,7 @@ function Abilities.start()
 		end
 	end
 	Cast.onMana = function(player, amount)
-		local state = stateOf(player)
-		state.mana = math.clamp(state.mana + amount, 0, List.MANA)
-		player:SetAttribute("Mana", math.floor(state.mana))
+		setMana(player, ManaRules.of(player) + amount)
 	end
 	Cast.onCount = function(c, text)
 		if c.player then
@@ -576,7 +575,7 @@ function Abilities.start()
 		end)
 		player.CharacterAdded:Connect(function()
 			local state = stateOf(player)
-			state.mana = List.MANA
+			setMana(player, ManaRules.MAX)
 			table.clear(state.ready)
 			Net.fire("Abilities.Loadout", player, state.loadout)
 		end)
@@ -612,9 +611,9 @@ function Abilities.start()
 						release(player, state, slot)
 					end
 				end
-				if state.mana < List.MANA and not (caster and Status.has(caster, "dry")) then
-					state.mana = math.min(List.MANA, state.mana + List.MANA_REGEN * dt)
-					player:SetAttribute("Mana", math.floor(state.mana))
+				local mana = ManaRules.of(player)
+				if mana < ManaRules.MAX and caster and Status.has(caster, "dry") then
+					setMana(player, mana - ManaRules.REGEN * dt) -- takes back what came in by itself
 				end
 				if caster and World.living(caster) and World.root(caster) then
 					local done = {}

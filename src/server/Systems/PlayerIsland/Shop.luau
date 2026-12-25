@@ -36,12 +36,13 @@ local function nearCounter(player: Player, isle: any): boolean
 	return at ~= nil and root ~= nil and (root.Position - at).Magnitude <= C.NEAR_COUNTER
 end
 
-local function view(player: Player, ownerId: number, isle: any)
+-- `opens` is true when the player asked for the window: a plain refresh never brings back one that they have closed.
+local function view(player: Player, ownerId: number, isle: any, opens: boolean?)
 	local rows = {}
 	for _, row in isle.state.shop do
 		table.insert(rows, { row.item, row.price, row.amount })
 	end
-	Net.fire("PlayerIsland.ShopView", player, ownerId, rows)
+	Net.fire("PlayerIsland.ShopView", player, ownerId, rows, opens == true)
 end
 
 -- Keeps only listings that are valid; a saved row never grants more than the escrow it came from.
@@ -93,7 +94,7 @@ function Shop.attach(isle: any)
 	prompt.Parent = part
 	prompt.Triggered:Connect(function(player)
 		if isle.counter and nearCounter(player, isle) then
-			view(player, isle.owner.UserId, isle)
+			view(player, isle.owner.UserId, isle, true)
 		end
 	end)
 end
@@ -295,7 +296,7 @@ function Shop.start(context: any)
 	}, function(player: Player, userId: number)
 		local isle = ctx.isleOf(userId)
 		if isle and isle.counter and nearCounter(player, isle) then
-			view(player, userId, isle)
+			view(player, userId, isle, true)
 		end
 	end)
 
@@ -303,6 +304,7 @@ function Shop.start(context: any)
 		check = function(_, item: any, price: any, amount: any)
 			return type(item) == "string"
 				and Items[item] ~= nil
+				and Items[item].kind ~= "Gear" -- body gear is found, never sold
 				and whole(price, 1, SHOP.maxPrice)
 				and whole(amount, 1, SHOP.maxAmount)
 		end,

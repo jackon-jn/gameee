@@ -12,7 +12,7 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local HEAD, FOOT, GAP = 48, 52, 8
 local RING_WIDTH, MEDAL = 420, 52
-local TOUCH_SLOT = 6 -- Theme.touchRowPosition: 0-5 are Map, Book, Guide, Beacon, Dash, Surf
+local TOUCH_SLOT = 7 -- Theme.touchRowPosition: 0-6 are Map, Book, Guide, Beacon, Dash, Surf, Stag
 
 local Map = {}
 

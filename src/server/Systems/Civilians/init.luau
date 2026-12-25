@@ -1,0 +1,357 @@
+--!strict
+-- The people of the hub (docs/MVP-SPEC.md "Civilians and guards"). This file walks the townspeople from corner to
+-- corner and hears who strikes whom; Guards.luau and Lost.luau run the other two kinds, Body.luau is what all three
+-- are made of. The server draws nobody: it writes where each person is going and every client draws the figure.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Body = require(script.Body)
+local Config = require(ReplicatedStorage.Shared.CivilianConfig)
+local Guards = require(script.Guards)
+local Lost = require(script.Lost)
+local Net = require(ReplicatedStorage.Shared.Net)
+local PartBreaks = require(script.Parent.PartBreaks)
+local Reputation = require(script.Parent.Reputation)
+
+local FEET = Vector3.new(0, 3, 0) -- from an R6 root down to the feet
+local LANE = 2 -- studs beside the corner each person keeps to, so two on one path do not overlap
+local TALK_TIME = 8 -- seconds a townsperson at least stands and faces whoever spoke to them
+local TALK_MAX = 60 -- seconds they stay at most while that player is still close
+local ACTIONS = { Follow = true, Carry = true, Stay = true }
+
+type Townsperson = {
+	body: Body.Person,
+	lane: Vector3,
+	node: string, -- the corner they stand at or last left
+	came: string?, -- the corner before that
+	heading: string?, -- the corner they are walking to
+	nextAt: number, -- when they arrive, or walk on
+	talker: Player?, -- who spoke to them last, until they walk on
+	talkEnds: number,
+	fleeUntil: number,
+	threat: Player?,
+	threatAt: Vector3,
+}
+
+local rng = Random.new()
+local people: { Townsperson } = {}
+local walkers: { [Player]: Body.Walker } = {} -- every living player, made anew each tick
+
+local function rootOf(character: Model?): BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then root else nil
+end
+
+local function walkerOf(player: Player): Body.Walker?
+	local character = player.Character
+	local root = rootOf(character)
+	if character == nil or root == nil then
+		return nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
+	return {
+		player = player,
+		character = character,
+		root = root,
+		feet = root.Position - FEET,
+		busy = root.Anchored
+			or humanoid.Sit
+			or player:GetAttribute("Surfing") ~= nil
+			or player:GetAttribute("Travelling") ~= nil
+			or player:GetAttribute("IntroDone") ~= true -- still in the opening scene
+			or character:GetAttribute("OnVine") ~= nil
+			or character:FindFirstChildOfClass("ForceField") ~= nil,
+	}
+end
+
+local function spot(t: Townsperson, node: string): Vector3
+	return Config.NODES[node] + t.lane
+end
+
+local function walk(t: Townsperson, node: string, speed: number, state: string, now: number)
+	t.heading = node
+	Body.go(t.body, spot(t, node), speed, state, now)
+	t.nextAt = now + (t.body.to - t.body.from).Magnitude / speed
+end
+
+local function arrive(t: Townsperson)
+	if t.heading then
+		t.came, t.node, t.heading = t.node, t.heading, nil
+	end
+end
+
+local function taken(node: string): boolean
+	for _, t in people do
+		if (t.heading or t.node) == node then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whoever spoke to them is still beside them. Walking off would close the dialogue box in the middle of a line, and
+-- the click meant for its button would land in the world as a blow.
+local function inTalk(t: Townsperson, now: number): boolean
+	local w: Body.Walker? = if t.talker then walkers[t.talker] else nil
+	return w ~= nil and now < t.talkEnds and (Body.at(t.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
+end
+
+local function stroll(t: Townsperson, now: number)
+	if now < t.nextAt or inTalk(t, now) then
+		return
+	end
+	t.talker = nil
+	if t.heading and t.body.speed > 0 then
+		arrive(t)
+		Body.stand(t.body, "Idle", now)
+		t.nextAt = now + rng:NextNumber(Config.PAUSE.min, Config.PAUSE.max)
+	elseif t.heading then -- a talk stopped them on the way
+		walk(t, t.heading, Config.WALK, "Walk", now)
+	else
+		local free = {}
+		for _, node in Config.neighbours(t.node) do
+			if not taken(node) then
+				table.insert(free, node)
+			end
+		end
+		local back = if #free > 1 and t.came then table.find(free, t.came) else nil
+		if back then
+			table.remove(free, back)
+		end
+		if #free > 0 then
+			walk(t, free[rng:NextInteger(1, #free)], Config.WALK, "Walk", now)
+		else
+			t.nextAt = now + Config.PAUSE.min
+		end
+	end
+end
+
+-- Runs to the next corner that leads away from the attacker, or cowers where every way leads back to them.
+local function flee(t: Townsperson, now: number)
+	if t.body.state == "Flee" and t.body.speed > 0 then
+		if now < t.nextAt then
+			return
+		end
+		arrive(t)
+	end
+	local threat: Body.Walker? = if t.threat then walkers[t.threat] else nil
+	if threat then
+		t.threatAt = threat.feet
+	end
+	local here = Body.at(t.body, now)
+	local away = here - t.threatAt
+	local options: { string } = if t.heading then { t.node, t.heading } else Config.neighbours(t.node)
+	local best: string? = nil
+	local bestTurn = -0.3 -- a way back past the attacker is no way out
+	for _, node in options do
+		local way = spot(t, node) - here
+		local turn = if way.Magnitude > 0.1 and away.Magnitude > 0.1 then way.Unit:Dot(away.Unit) else 0
+		if turn > bestTurn then
+			best, bestTurn = node, turn
+		end
+	end
+	if best == nil then
+		if t.body.state ~= "Flee" or t.body.speed > 0 then
+			Body.stand(t.body, "Flee", now)
+		end
+		return
+	end
+	if best == t.node then -- turned back on the way: the corner ahead is now the one behind
+		t.node = t.heading or t.node
+	end
+	walk(t, best, Config.FLEE, "Flee", now)
+end
+
+local function think(t: Townsperson, now: number)
+	if now < t.fleeUntil then
+		flee(t, now)
+	elseif t.body.state == "Flee" then
+		t.body.prompt.Enabled = true
+		if t.heading and now < t.nextAt then
+			walk(t, t.heading, Config.WALK, "Walk", now)
+		else
+			arrive(t)
+			Body.stand(t.body, "Idle", now)
+			t.nextAt = now + Config.PAUSE.max
+		end
+	else
+		stroll(t, now)
+	end
+end
+
+local function watched(at: Vector3): boolean
+	for _, w in walkers do
+		if (w.feet - at).Magnitude <= Config.DRAW then
+			return true
+		end
+	end
+	return false
+end
+
+-- The player whose blow came from `from`: Combat passes the attacker's own root position, so the nearest one.
+local function strikerAt(from: Vector3): Player?
+	local striker: Player?, nearest = nil, 1
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player.Character)
+		local distance = if root then (root.Position - from).Magnitude else math.huge
+		if distance <= nearest then
+			striker, nearest = player, distance
+		end
+	end
+	return striker
+end
+
+local function struck(from: Vector3): Player?
+	local player = strikerAt(from)
+	if player then
+		local news = Reputation.struck(player)
+		if news then
+			Net.fire("Civilians.News", player, news, Reputation.bounty(player))
+		end
+	end
+	return player
+end
+
+local function addPerson(i: number, node: string, folder: Folder, now: number)
+	local look = Config.PEOPLE[(i - 1) % #Config.PEOPLE + 1]
+	local angle = i / Config.COUNT * 2 * math.pi
+	local lane = Vector3.new(math.cos(angle), 0, math.sin(angle)) * LANE
+	local at = Config.NODES[node] + lane
+	local t: Townsperson = {
+		body = Body.new(`Person{i}`, "Townsperson", look.name, (i - 1) % #Config.PEOPLE + 1, at, angle, now),
+		lane = lane,
+		node = node,
+		came = nil,
+		heading = nil,
+		nextAt = now + rng:NextNumber(0, Config.PAUSE.max),
+		talker = nil,
+		talkEnds = 0,
+		fleeUntil = 0,
+		threat = nil,
+		threatAt = at,
+	}
+	table.insert(people, t)
+	PartBreaks.watch(t.body.model, function(from)
+		local player = struck(from)
+		if player then
+			local hitAt = workspace:GetServerTimeNow()
+			t.threat, t.threatAt = player, from - FEET
+			t.fleeUntil = hitAt + Config.FLEE_TIME
+			t.talker = nil
+			t.body.prompt.Enabled = false
+			flee(t, hitAt)
+		end
+	end)
+	t.body.prompt.Triggered:Connect(function(player)
+		local w = walkers[player]
+		local talkAt = workspace:GetServerTimeNow()
+		local here = Body.at(t.body, talkAt)
+		if w and talkAt >= t.fleeUntil and (here - w.feet).Magnitude <= Config.SERVER_RANGE then
+			Body.stand(t.body, "Talk", talkAt, Body.yawTo(here, w.feet))
+			t.nextAt = talkAt + TALK_TIME
+			t.talker, t.talkEnds = player, talkAt + TALK_MAX
+		end
+	end)
+	t.body.model.Parent = folder
+end
+
+-- The rig every client builds the figures from: StarterCharacter without its scripts and clothes, once.
+local function shareRig()
+	local template = StarterPlayer:FindFirstChild("StarterCharacter")
+	if template == nil or not template:IsA("Model") then
+		warn("Civilians: no StarterCharacter rig, so nobody in town can be drawn")
+		return
+	end
+	local rig = template:Clone()
+	rig.Name = "CivilianRig"
+	for _, d in rig:GetDescendants() do
+		if d:IsA("LuaSourceContainer") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = d.Name == "HumanoidRootPart"
+			d.CanCollide, d.CanTouch, d.CanQuery = false, false, false
+			d.CastShadow = false
+		end
+	end
+	rig.Parent = ReplicatedStorage
+end
+
+local function tick()
+	local now = workspace:GetServerTimeNow()
+	table.clear(walkers)
+	for _, player in Players:GetPlayers() do
+		walkers[player] = walkerOf(player) :: any
+	end
+	for _, t in people do
+		local here = Body.at(t.body, now)
+		if watched(here) then
+			think(t, now)
+		end
+		Body.step(t.body, now)
+	end
+	Guards.step(walkers, now)
+	Lost.step(walkers, now)
+end
+
+local Civilians = {}
+
+function Civilians.start()
+	Net.declare("Civilians.News")
+	shareRig()
+	local folder = Instance.new("Folder")
+	folder.Name = "Civilians"
+	folder.Parent = workspace
+
+	local now = workspace:GetServerTimeNow()
+	local corners = {}
+	for id in Config.NODES do
+		table.insert(corners, id)
+	end
+	rng:Shuffle(corners)
+	for i = 1, Config.COUNT do
+		addPerson(i, corners[(i - 1) % #corners + 1], folder, now)
+	end
+	for _, body in Guards.start(folder, now) do
+		PartBreaks.watch(body.model, function(from)
+			struck(from)
+		end)
+	end
+	Lost.start(folder, now)
+
+	Net.on("Civilians.Ask", {
+		perSecond = 3,
+		check = function(_player, id, action)
+			return type(id) == "string" and type(action) == "string" and (ACTIONS :: any)[action] == true
+		end,
+	}, function(player, id: string, action: string)
+		local w = walkerOf(player)
+		if w then
+			Lost.ask(w, id, action, workspace:GetServerTimeNow())
+		end
+	end)
+	Net.on("Civilians.PayFine", {
+		perSecond = 2,
+		check = function()
+			return true
+		end,
+	}, function(player)
+		local w = walkerOf(player)
+		if w and Guards.near(w.feet, workspace:GetServerTimeNow()) then
+			local gold = Reputation.payFine(player)
+			if gold then
+				Net.fire("Civilians.News", player, "Paid", gold)
+			end
+		end
+	end)
+
+	while true do
+		task.wait(Config.TICK)
+		xpcall(tick, function(err)
+			warn(`Civilians: {err}\n{debug.traceback()}`)
+		end)
+	end
+end
+
+return Civilians

@@ -55,6 +55,17 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Pbr_InlayGold | ambientCG | Metal008 | https://ambientcg.com/a/Metal008 |
 | Terrain_Sand | Poly Haven | sand_01 | https://polyhaven.com/a/sand_01 |
 
+Models (Kenney, www.kenney.nl), https://creativecommons.org/publicdomain/zero/1.0/. Modified: merged, re-scaled, split by material, re-UV'd. Uploaded to the game's group as models; inserted into `ServerStorage.KenneyKit` for `tools/world/MapBuilder/WorldVines`.
+
+| Our model | Kit | Roblox asset ID | Source |
+|---|---|---|---|
+| RuinedTower | Castle Kit 2.0 | 95831419218272 | https://opengameart.org/content/castle-kit |
+| BrokenWall | Castle Kit 2.0 | 101182902582133 | https://opengameart.org/content/castle-kit |
+| Campfire | Survival Kit 2.0 | 76919247670836 | https://opengameart.org/content/survival-kit |
+| Barrel | Survival Kit 2.0 | 70922063131746 | https://opengameart.org/content/survival-kit |
+| LogPile | Survival Kit 2.0 | 133210656464595 | https://opengameart.org/content/survival-kit |
+| Signpost | Survival Kit 2.0 | 93529038139198 | https://opengameart.org/content/survival-kit |
+
 Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://ambientcg.com/license.
 
 ## CC BY 3.0 (attribution required)
@@ -62,6 +73,8 @@ Poly Haven licence: https://polyhaven.com/license. ambientCG licence: https://am
 Icons from https://game-icons.net (https://github.com/game-icons/icons), licence https://creativecommons.org/licenses/by/3.0/. Rendered white-on-transparent at 256x256.
 
 Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-icons.net"
+
+The HUD line icons (`Icons.luau`, sheet from `tools/ui/make_hud_icons.py`) are our own drawings and need no credit.
 
 | Icon | Author | Source |
 |---|---|---|
@@ -83,6 +96,50 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | ch_anomalies_page | Lorc | https://game-icons.net/1x1/lorc/papers.html |
 | ch_travel_footprint | Lorc | https://game-icons.net/1x1/lorc/footprint.html |
 | ch_bloodline_crystal | Lorc | https://game-icons.net/1x1/lorc/crystal-shine.html |
+| bag_icons cell 0 | Lorc | https://game-icons.net/1x1/lorc/lotus.html |
+| bag_icons cell 1 | Delapouite | https://game-icons.net/1x1/delapouite/plant-roots.html |
+| bag_icons cell 2 | Lorc | https://game-icons.net/1x1/lorc/spotted-mushroom.html |
+| bag_icons cell 3 | Delapouite | https://game-icons.net/1x1/delapouite/gold-nuggets.html |
+| bag_icons cell 4 | Lorc | https://game-icons.net/1x1/lorc/crystal-growth.html |
+| bag_icons cell 5 | Lorc | https://game-icons.net/1x1/lorc/floating-crystal.html |
+| bag_icons cell 6 | Delapouite | https://game-icons.net/1x1/delapouite/herbs-bundle.html |
+| bag_icons cell 7 | Lorc | https://game-icons.net/1x1/lorc/meat.html |
+| bag_icons cell 8 | Delapouite | https://game-icons.net/1x1/delapouite/tropical-fish.html |
+| bag_icons cell 9 | Lorc | https://game-icons.net/1x1/lorc/wheat.html |
+| bag_icons cell 10 | Delapouite | https://game-icons.net/1x1/delapouite/health-potion.html |
+| bag_icons cell 11 | Lorc | https://game-icons.net/1x1/lorc/bottled-bolt.html |
+| bag_icons cell 12 | Lorc | https://game-icons.net/1x1/lorc/fire-bottle.html |
+| bag_icons cell 13 | Lorc | https://game-icons.net/1x1/lorc/standing-potion.html |
+| bag_icons cell 14 | Delapouite | https://game-icons.net/1x1/delapouite/hot-meal.html |
+| bag_icons cell 15 | Lorc | https://game-icons.net/1x1/lorc/roast-chicken.html |
+| bag_icons cell 16 | Delapouite | https://game-icons.net/1x1/delapouite/fish-smoking.html |
+| bag_icons cell 17 | Delapouite | https://game-icons.net/1x1/delapouite/bread.html |
+| bag_icons cell 18 | Lorc | https://game-icons.net/1x1/lorc/broadsword.html |
+| bag_icons cell 19 | Delapouite | https://game-icons.net/1x1/delapouite/planet-core.html |
+| bag_icons cell 20 | Lorc | https://game-icons.net/1x1/lorc/wax-seal.html |
+| bag_icons cell 21 | Lorc | https://game-icons.net/1x1/lorc/visored-helm.html |
+| bag_icons cell 22 | Lorc | https://game-icons.net/1x1/lorc/breastplate.html |
+| bag_icons cell 23 | Lorc | https://game-icons.net/1x1/lorc/trousers.html |
+| bag_icons cell 24 | Delapouite | https://game-icons.net/1x1/delapouite/templar-shield.html |
+| bag_icons cell 25 | Lorc | https://game-icons.net/1x1/lorc/gem-necklace.html |
+| bag_icons cell 26 | Lorc | https://game-icons.net/1x1/lorc/padlock.html |
+| bag_icons cell 27 | Lorc | https://game-icons.net/1x1/lorc/crossed-swords.html |
+| bag_icons cell 28 | Delapouite | https://game-icons.net/1x1/delapouite/nested-hearts.html |
+| bag_icons cell 29 | Lorc | https://game-icons.net/1x1/lorc/sprint.html |
+| bag_icons cell 30 | Lorc | https://game-icons.net/1x1/lorc/bolt-shield.html |
+| bag_icons cell 31 | Delapouite | https://game-icons.net/1x1/delapouite/two-coins.html |
+| bag_icons cell 32 | Lorc | https://game-icons.net/1x1/lorc/fireball.html |
+| bag_icons cell 33 | Lorc | https://game-icons.net/1x1/lorc/teleport.html |
+| bag_icons cell 35 | Lorc | https://game-icons.net/1x1/lorc/run.html |
+
+## Roblox catalog assets (made by Roblox, used by id inside Roblox)
+
+Tome menu looks (`src/shared/Looks.luau`):
+
+| Look | Asset IDs |
+|---|---|
+| Hair | 26658141, 62743701, 63690008, 376548738, 62724852, 376526888, 62234425 |
+| Faces | `rbxasset://textures/face.png`, 144080495, 12145059, 31117192, 23931977, 25165947, 15431991, 8329438 |
 
 ## Sword motion (CC0 1.0)
 

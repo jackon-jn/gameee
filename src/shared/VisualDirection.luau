@@ -6,7 +6,8 @@ local VisualDirection = {}
 VisualDirection.ENV_DIFFUSE = 1 -- Lighting.EnvironmentDiffuseScale: shade picks up the sky's colour, not a flat grey
 VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone, metal and leaves catch the sky
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
-VisualDirection.SHADOW_SOFTNESS = 0.18 -- Lighting.ShadowSoftness: crisp low-sun shadows ground the ruins
+VisualDirection.SHADOW_SOFTNESS = 0.4 -- Lighting.ShadowSoftness: soft low-sun shadows on the meadow
+VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.5, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
@@ -51,13 +52,23 @@ VisualDirection.FOLIAGE_TEXTURE = {
 } :: { [string]: FoliageLook }
 VisualDirection.LEAF_VARIANTS_MATTE = { "Aev_LeafCanopy", "Aev_GoldenLeaf" } -- their metalness map made pale glossy patches
 
-export type Tier = { godRays: string, mist: boolean, dof: boolean, motes: number }
+export type Tier = {
+	godRays: string,
+	mist: boolean,
+	dof: boolean,
+	motes: number,
+	weather: number,
+	sway: number,
+	fogRings: number,
+}
 
--- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate.
+-- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
+-- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step;
+-- fogRings is how many of VolumetricConfig.RINGS are drawn.
 VisualDirection.TIERS = {
-	Ultra = { godRays = "all", mist = true, dof = true, motes = 1 },
-	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5 },
-	Performance = { godRays = "none", mist = false, dof = false, motes = 0 },
+	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600, fogRings = 3 },
+	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350, fogRings = 2 },
+	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150, fogRings = 0 },
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
 
@@ -65,5 +76,82 @@ VisualDirection.STEP_DOWN_FRAME = 1 / 45 -- mean frame time above this for STEP_
 VisualDirection.STEP_DOWN_SECONDS = 3
 VisualDirection.STEP_UP_FRAME = 1 / 58 -- mean frame time below this for STEP_UP_SECONDS raises a tier
 VisualDirection.STEP_UP_SECONDS = 15
+
+-- Cel flame fire (tools/world MapBuilder/Hearth): braziers, hearths and campfires burn with the game's own cel flipbook
+-- sheets (the Fireball's flame_loop and smoke_toon, 8x8) in three layers: a bright core, the flame body and soft
+-- smoke, in place of the legacy Fire instance. Sizes are studs for a fire of size REF_SIZE (the old Fire.Size) and
+-- scale with it. Rates stay far under the docs' mobile cap of 100 particles a second per emitter; flipbooks loop at 24
+-- fps (cap 30). Smoke takes the scene's light (LightInfluence 1), so it greys out at night instead of glowing.
+export type FireLayer = {
+	size: { number },
+	life: { number },
+	speed: { number },
+	rate: number,
+	emission: number,
+	brightness: number,
+	alpha: { number },
+	zOffset: number,
+	spread: number, -- SpreadAngle, degrees
+}
+VisualDirection.FIRE = {
+	REF_SIZE = 8,
+	FLAME_TEXTURE = "rbxassetid://120009833177187", -- (group) flame_loop.png, the same sheet FireballFx uses
+	SMOKE_TEXTURE = "rbxassetid://71717179825273", -- (group) smoke_toon.png
+	core = {
+		size = { 1.6, 2.3, 0.6 },
+		life = { 0.35, 0.55 },
+		speed = { 1, 2 },
+		rate = 14,
+		emission = 0.8,
+		brightness = 3,
+		alpha = { 0.1, 0.1, 1 },
+		zOffset = 0.6,
+		spread = 6,
+	} :: FireLayer,
+	flame = {
+		size = { 2.6, 4, 1.1 },
+		life = { 0.55, 0.9 },
+		speed = { 1.5, 3 },
+		rate = 16,
+		emission = 0.55,
+		brightness = 2.5,
+		alpha = { 0.2, 0.12, 1 },
+		zOffset = 0.3,
+		spread = 10,
+	} :: FireLayer,
+	smoke = {
+		size = { 1.2, 2.8, 3.8 },
+		life = { 1.6, 2.6 },
+		speed = { 2, 3.5 },
+		rate = 4,
+		emission = 0,
+		brightness = 1,
+		alpha = { 0.62, 0.74, 1 },
+		zOffset = -0.4,
+		spread = 14,
+	} :: FireLayer,
+	SMOKE_COLOR = Color3.fromRGB(70, 62, 58),
+	RISE = 5, -- studs/s^2 of upward pull on the flame layers
+	SMOKE_RISE = 1.5, -- the smoke's own, slower pull
+	SMOKE_DRAG = 0.6,
+	SMOKE_SPIN = 30, -- degrees a second, either way
+	CAMPFIRE = 5, -- a road or waystone campfire's flame, as a Fire size
+}
+
+-- Two-layer light (Ice Guy's falloff trick, Roblox has no falloff curve): each flame or lantern PointLight becomes a
+-- short, brighter core, and a FillLight sibling spills wide and dim with no shadow. Multipliers on the light's own
+-- Brightness and Range (Range is capped at 60, the PointLight maximum).
+VisualDirection.FILL_LIGHT = {
+	CORE_RANGE = 0.6,
+	CORE_BRIGHTNESS = 1.3,
+	FILL_RANGE = 1.4,
+	FILL_BRIGHTNESS = 0.3,
+	MAX_RANGE = 60,
+}
+
+-- Pocket hall dressing (MapBuilder/Hearth.hall): a carved screen across the middle with a sconce on its door side. FLAME
+-- is the hall braziers' cel flame as a Fire size (their Neon balls are 1.8 studs).
+VisualDirection.HALL =
+	{ SCREEN_W = 18, SCREEN_H = 10, SCREEN_T = 1.6, SCONCE_RANGE = 20, SCONCE_BRIGHTNESS = 1.2, FLAME = 4 }
 
 return VisualDirection

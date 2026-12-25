@@ -16,20 +16,43 @@ Contract.REMOTES = {
 	{ name = "Abilities.Fx", direction = "toAll", payload = { "Instance", "string", "string", "number", "table" } }, -- caster, ability, look, id, data
 	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the four names in use
 	{ name = "Abilities.Slot", direction = "toClient", payload = { "number", "string", "any" } }, -- slot, "cooldown" | "again" | "count" | "poor" | "stop", value
-	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
+	{ name = "BossPhases.Telegraph", direction = "toAll", payload = { "Vector3", "number", "number" } }, -- position, radius, delay
+	{ name = "Appearance.Set", direction = "toServer", payload = { "table" } }, -- the whole look: Looks.KINDS to ids, replaced by Looks.clean on the server
+	{ name = "Bloodline.Lock", direction = "toServer", payload = { "boolean" } }, -- locked: no roll can replace it
+	{ name = "Bloodline.Refused", direction = "toClient", payload = { "string" } }, -- why: "gold" or "locked"
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
-	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
+	{ name = "Bloodline.Roll", direction = "toServer", payload = { "string", "boolean" } }, -- bloodline id it replaces ("" = none), may charge gold
+	{ name = "BodyGear.Found", direction = "toClient", payload = { "string" } }, -- Items id a fallen enemy left
+	{ name = "BodyGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off" or "full"
+	{ name = "BodyGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- slot, Items id ("" = take it off)
 	{ name = "CharacterAnims.Crawl", direction = "toServer", payload = { "boolean" } }, -- crawling on/off, from a crouch
 	{ name = "CharacterAnims.Crouch", direction = "toServer", payload = { "boolean" } }, -- crouching on/off
 	{ name = "CharacterAnims.Look", direction = "toServer", payload = { "number", "number" } }, -- head yaw, pitch (degrees)
 	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
+	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
+	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
+	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = burst, -1 = a passive's extra hit)
 	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
+	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only
+	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
+	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
+	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3", "string?" } }, -- where (server uses x and z), cast rating
+	{ name = "Fishing.Cook", direction = "toServer", payload = { "string" } }, -- FishingConfig recipe id
+	{ name = "Fishing.Cooked", direction = "toClient", payload = { "string" } }, -- item id
+	{ name = "Fishing.Creel", direction = "toClient", payload = { "table" } }, -- {fish={{u,id,g}}, best={id=grams}}
+	{ name = "Fishing.Done", direction = "toServer", payload = { "table" } }, -- ticks at which the reel button changed
+	{ name = "Fishing.Hook", direction = "toServer", payload = {} },
+	{ name = "Fishing.Landed", direction = "toClient", payload = { "table", "boolean", "boolean" } }, -- {u,id,g}, new species, new best
+	{ name = "Fishing.Sell", direction = "toServer", payload = { "number" } }, -- a fish's u; 0 = all below Legendary
+	{ name = "Fishing.Sold", direction = "toClient", payload = { "number", "number" } }, -- fish, gold
+	{ name = "Fishing.Shake", direction = "toServer", payload = {} }, -- brings the floating line's bite sooner
+	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
@@ -41,7 +64,10 @@ Contract.REMOTES = {
 	{ name = "Forge.Stop", direction = "toServer", payload = {} },
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
-	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the title screen and cinematic are over
+	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the tome menu is over
+	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
+	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
+	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view
@@ -51,13 +77,37 @@ Contract.REMOTES = {
 	{ name = "Journal.HandIn", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Open", direction = "toServer", payload = {} },
 	{ name = "Journal.Track", direction = "toServer", payload = { "string" } }, -- "main" | "daily:<i>" | "weekly:<i>" | "side:<id>"
+	{ name = "Lantern.Set", direction = "toServer", payload = { "boolean" } }, -- on
 	{ name = "Lava.Bounce", direction = "toClient", payload = { "number" } }, -- speed
+	{ name = "LimbGear.Found", direction = "toClient", payload = { "string" } }, -- Items id a broken enemy limb left
+	{ name = "LimbGear.Repair", direction = "toServer", payload = { "string" } }, -- limb whose piece to repair for gold
+	{ name = "LimbGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off", "repaired", "gold", "hub" or "full"
+	{ name = "LimbGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- limb, Items id ("" = take it off)
+	{ name = "Limbs.Comeback", direction = "toClient", payload = {} }, -- a boss fell while your leg was broken
+	{ name = "Limbs.Helped", direction = "toClient", payload = { "string", "string", "boolean" } }, -- limb, the other player's display name, true = you helped them
+	{ name = "Limbs.Shop", direction = "toClient", payload = { "string" } }, -- "bought", "gold" or "full"
+	{ name = "Limbs.Sync", direction = "toClient", payload = { "string", "string", "string" } }, -- limb, status, source ("" = none)
+	{ name = "Limbs.Treat", direction = "toServer", payload = { "string" } }, -- limb to splint or bandage
+	{ name = "Loot.Show", direction = "toClient", payload = { "string", "Vector3", "string", "string" } }, -- id, where, label, rarity (owner only)
+	{ name = "Loot.Take", direction = "toServer", payload = { "string" } }, -- id of one of the caller's own drops
+	{ name = "Loot.Taken", direction = "toClient", payload = { "string", "boolean" } }, -- id, paid (false: bag or wallet full)
 	{ name = "MapPins.Add", direction = "toServer", payload = { "number", "number", "number" } }, -- x, z, colour
-	{ name = "MapPins.Remove", direction = "toServer", payload = { "number" } }, -- pin index
+	{
+		name = "MapPins.Edit",
+		direction = "toServer",
+		payload = { "number", "number", "number?", "number?", "string?" },
+	}, -- x, z, then what changes: colour, icon, note
+	{ name = "MapPins.Remove", direction = "toServer", payload = { "number", "number" } }, -- x, z
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
+	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
+	{ name = "Mining.Swing", direction = "toServer", payload = {} },
+	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
+	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
+	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
 	{ name = "PlayerIsland.Archipelago", direction = "toServer", payload = {} },
 	{ name = "PlayerIsland.Menu", direction = "toClient", payload = { "table" } },
 	{
@@ -86,6 +136,8 @@ Contract.REMOTES = {
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
 	{ name = "Surf.Set", direction = "toServer", payload = { "boolean", "string?" } }, -- on/off, "Page" or "Sword" (cosmetic Surfing attribute)
 	{ name = "Surf.Crash", direction = "toServer", payload = { "number" } }, -- sword rider hit a wall at this speed: damage + ragdoll
+	{ name = "Swim.Dash", direction = "toServer", payload = {} }, -- spin dash in the water; only its look is passed on
+	{ name = "Swim.Dashed", direction = "toAll", payload = { "Instance" } }, -- player
 	{ name = "Townsfolk.HandIn", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Take", direction = "toServer", payload = { "string" } }, -- person id
 	{ name = "Townsfolk.Talk", direction = "toClient", payload = { "string", "string", "number" } }, -- person id, step, progress
@@ -106,10 +158,54 @@ Contract.REMOTES = {
 Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
 	{ key = "Abilities", owner = "Abilities", fields = { loadout = "{ string }" } }, -- the four abilities on Q E R F
-	{ key = "Bloodline", owner = "Bloodline", fields = { id = "string", at = "number" } },
+	{
+		key = "Appearance",
+		owner = "Appearance",
+		fields = {
+			skin = "string",
+			eyes = "string",
+			mouth = "string",
+			mark = "string",
+			hair = "string",
+			hairColor = "string",
+			shirt = "string",
+			shirtColor = "string",
+			trousers = "string",
+			trousersColor = "string",
+			accessory = "string",
+			accent = "string",
+			first = "string",
+			last = "string",
+		},
+	},
+	{
+		key = "Bloodline",
+		owner = "Bloodline",
+		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
+	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{
+		key = "Fishing",
+		owner = "Fishing",
+		fields = {
+			fish = "{ {u: number, id: string, g: number} }", -- own number, species, grams
+			nextId = "number",
+			landed = "number",
+			best = "{ [string]: number }", -- species id -> grams
+		},
+	},
+	{ key = "BodyGear", owner = "BodyGear", fields = { Worn = "{ [slot]: string }" } }, -- slot to Items id
+	{ key = "Hotbar", owner = "Hotbar", fields = { slots = "{ string }" } }, -- six QuickSlots values
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
 	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	{
+		key = "LimbGear",
+		owner = "LimbGear",
+		fields = {
+			Worn = "{ [limb]: {id: string, left: number} }",
+			Used = "{ [item id]: { number } }", -- durability of each piece in the bag that is not full
+		},
+	},
 	-- MapFog saves a plain string (0/1 per cell, Shared.MapFog), which tools/check_contract cannot read yet.
 	{
 		key = "Journal",
@@ -122,15 +218,31 @@ Contract.SAVE = {
 			side = "{ [id]: {n: number, state: string} }",
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
-			stats = "{ walked, forged, travels, golems, playtime, questGold }",
+			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
 		},
 	},
-	{ key = "MapPins", owner = "MapPins", fields = { List = "{ {x: number, z: number, c: number} }" } },
+	{
+		key = "MapPins",
+		owner = "MapPins",
+		fields = { List = "{ {x: number, z: number, c: number, i: number?, n: string?} }" },
+	},
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
+	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
-	{ key = "Settings", owner = "Settings", fields = { MinimapSize = "number" } }, -- one number per PlayerSettings.RANGES key
+	{
+		key = "Settings",
+		owner = "Settings",
+		-- one number per PlayerSettings.RANGES key
+		fields = {
+			MinimapSize = "number",
+			MasterVolume = "number",
+			SfxVolume = "number",
+			UiVolume = "number",
+			AmbienceVolume = "number",
+		},
+	},
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
 	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
 	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },
@@ -140,7 +252,10 @@ Contract.SAVE = {
 -- count toward the chapters (Chapters.LIST). Chapter progress is derived from entries, never saved.
 Contract.HOOKS = {
 	chronicleLines = {
+		"bossPhase",
 		"chapter",
+		"dawnBreaks",
+		"delve",
 		"firstSteps",
 		"golemFell",
 		"golemSeen",
@@ -149,7 +264,9 @@ Contract.HOOKS = {
 		"inkRecovered",
 		"meadowEdge",
 		"meadowgate",
+		"nightFalls",
 		"seal",
+		"trapFell",
 		"wardenFell",
 		"way",
 		"zone",

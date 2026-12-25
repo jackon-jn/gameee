@@ -4,6 +4,9 @@
 -- The version is saved as PlayerData.version; a save without one is version 1.
 -- To change the saved shape or rename a saved id: append a step to STEPS (step N takes a save from version N to
 -- N + 1) and add its case to SaveMigrations.spec. A step must tolerate missing or malformed keys.
+local Bloodlines = require(script.Parent.Bloodlines)
+local Looks = require(script.Parent.Looks)
+
 local SaveMigrations = {}
 
 type Data = { [string]: any }
@@ -68,11 +71,61 @@ local function renameWorldId(data: Data, old: string, new: string, label: string
 	end
 end
 
+-- Step 3 -> 4: what each pre-2026-12-24 face and starter outfit became (eyes, mouth, mark / OUTFIT_KINDS).
+local OLD_FACES: { [any]: { string } } = {
+	Calm = { "Calm", "Level", "None" },
+	Smile = { "Bright", "Smile", "None" },
+	Freckles = { "Bright", "Smile", "Freckles" },
+	Skeptic = { "Keen", "Smirk", "None" },
+	Uneasy = { "Weary", "Frown", "None" },
+	Wry = { "Sly", "Smirk", "None" },
+	Sly = { "Sly", "Smile", "None" },
+	Stitched = { "Weary", "Level", "Stitches" },
+}
+local OUTFIT_KINDS = { "shirt", "shirtColor", "trousers", "trousersColor", "accessory", "accent" }
+local OLD_OUTFITS: { [any]: { string } } = {
+	Scribe = { "Tunic", "Royal", "Plain", "Charcoal", "None", "Gold" },
+	Wayfarer = { "Tunic", "Tan", "Plain", "Umber", "Sash", "Leather" },
+	Warden = { "Tunic", "Forest", "Plain", "Charcoal", "Sash", "Bronze" },
+	Smith = { "Tunic", "Brick", "Plain", "Charcoal", "None", "Copper" },
+}
+
 local STEPS: { Step } = {
 	-- 1 -> 2: WorldLayout renamed the zone and the waystone "VolcanicManor" to "Cinderhold". Unmigrated, the old
 	-- zone id is dropped on load as unknown and the old waystone key never matches a stone: the progress is lost.
 	function(data)
 		renameWorldId(data, "VolcanicManor", "Cinderhold", "Cinderhold Manor")
+	end,
+	-- 2 -> 3: bloodlines got a lock. One rolled before it that a new roll would lock is locked, so nobody rolls over it
+	-- by accident.
+	function(data)
+		local own = data.Bloodline
+		local line = if type(own) == "table" then Bloodlines.get(own.id) else nil
+		if line and Bloodlines.RARITIES[line.rarity].rank >= Bloodlines.GUARD_RANK then
+			own.locked = true
+		end
+	end,
+	-- 3 -> 4: the look grew from face + outfit to eyes, mouth, mark, shirt, colours, accessory and a name. Each old face
+	-- and outfit becomes the closest new picks; anything new, or an id this table does not know, takes the default.
+	function(data)
+		local own = data.Appearance
+		if type(own) ~= "table" then
+			return
+		end
+		local picks = OLD_FACES[own.face]
+		if picks then
+			own.eyes, own.mouth, own.mark = own.eyes or picks[1], own.mouth or picks[2], own.mark or picks[3]
+		end
+		picks = OLD_OUTFITS[own.outfit]
+		if picks then
+			for index, kind in OUTFIT_KINDS do
+				own[kind] = own[kind] or picks[index]
+			end
+		end
+		own.face, own.outfit = nil, nil
+		for kind, id in Looks.DEFAULT do
+			own[kind] = own[kind] or id
+		end
 	end,
 }
 

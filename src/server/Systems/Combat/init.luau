@@ -10,11 +10,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local Harm = require(script.Harm)
+local PartBreaks = require(script.Parent.PartBreaks)
 local Powers = require(script.Powers)
 local Status = require(script.Parent.Abilities.Status)
 local shove = require(script.Shove)
@@ -82,13 +85,22 @@ local function announce(character: Model, weapon: string, step: number)
 	character:SetAttribute("Attack", `{weapon}|{step}|{seq}`)
 end
 
--- Damages one target and tells everyone; `push` (studs/s, along `away`) throws it back. Returns the damage done.
+-- The target's parts inside the box a blow filled: the nearest of its limbs there wears down (PartBreaks).
+local function reached(target: Model, frame: CFrame, size: Vector3): { BasePart }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { target }
+	return workspace:GetPartBoundsInBox(frame, size, params)
+end
+
+-- Damages one target and tells everyone; `parts` are the ones the blow reached, `push` (studs/s, along `away`) throws it back. Returns the damage done.
 local function strike(
 	character: Model,
 	target: Model,
 	damage: number,
 	weapon: string,
 	step: number,
+	parts: { BasePart },
 	away: Vector3?,
 	push: number?
 ): number
@@ -96,6 +108,10 @@ local function strike(
 		return 0
 	end
 	local done = Harm.deal(character, target, damage, "weapon")
+	local mine = rootOf(character)
+	if done > 0 and mine then
+		PartBreaks.hit(target, parts, done, mine.Position)
+	end
 	local root = rootOf(target)
 	if done > 0 and root and away and push and push > 0 and not root.Anchored then
 		local flat = Vector3.new(away.X, 0, away.Z)
@@ -125,11 +141,19 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 	local size, z = Weapons.box(data, step)
 	local away = root.CFrame.LookVector
 	local push = if step == data.hits and last then data.push else data.nudge
-	local targets = Harm.only(character, Weapons.inBox(character, root.CFrame * CFrame.new(0, 0, -z), size, true))
+	local frame = root.CFrame * CFrame.new(0, 0, -z)
+	local found = Weapons.inBox(character, frame, size, true)
+	for _, target in found do
+		if target:HasTag(CivilianConfig.TAG) then -- townspeople feel the blow (they flee) but take no damage
+			PartBreaks.hit(target, {}, 0, root.Position)
+			Net.fireAll("Combat.Hit", character, target, weapon, step)
+		end
+	end
+	local targets = Harm.only(character, found)
 	for _, target in targets do
 		local damage = data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0)
-		damage *= Powers.scale(weapon, target)
-		local done = strike(character, target, damage, weapon, step, away, push)
+		damage *= Powers.scale(weapon, target) * Limbs.weaponMultiplier(character) -- a broken right arm hits softer
+		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
 			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
 			if blow.hold then

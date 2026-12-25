@@ -14,6 +14,8 @@ local SKIP = {
 	Barriers = true, -- WorldBarriers: the edge and seal walls span fixed heights
 	Coast = true, -- WorldCoast
 	Sea = true, -- WorldSea "dress"
+	Deep = true, -- WorldDeep
+	GoldenVale = true, -- GoldenVale
 }
 
 return function(_Kit: any, mode: string, x0: number?, z0: number?, x1: number?, z1: number?): string

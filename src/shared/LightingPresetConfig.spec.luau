@@ -4,7 +4,9 @@ local LightingPresetConfig = require(script.Parent.LightingPresetConfig)
 
 return function()
 	local g = LightingPresetConfig.GOLDEN
-	assert(LightingPresetConfig.HERO_CLOCK == 16.8, "hero clock")
+	assert(LightingPresetConfig.HERO_CLOCK == 16.5, "hero clock")
+	local from, to = LightingPresetConfig.GOLDEN_FROM, LightingPresetConfig.GOLDEN_TO
+	assert(from <= 16.2 and to >= 16.8 and to < 18.5, "the golden look covers 16.2 to 16.8")
 	assert(g.atmosphere.density >= 0.18 and g.atmosphere.density <= 0.36, "atmosphere density 0.18-0.36")
 	local a, o = g.lighting.ambient, g.lighting.outdoor
 	-- Meadow Gold (2026-12-21): warm, readable shade, never black and never washed out
@@ -19,4 +21,10 @@ return function()
 		g.sky.cover >= 0 and g.sky.cover <= 1 and g.sky.cloudDensity >= 0 and g.sky.cloudDensity <= 1,
 		"sky in range"
 	)
+	local shift = LightingPresetConfig.sunShift
+	assert(shift(16.5).R > shift(16.5).B and shift(12).R > shift(12).B, "the sun is warm")
+	assert(shift(0).B > shift(0).R and shift(24) == shift(0), "the moon is cold, with no jump at midnight")
+	for hour = 0, 24, 0.5 do
+		assert(math.max(shift(hour).R, shift(hour).G, shift(hour).B) < 0.25, "a tint, never a colour cast")
+	end
 end

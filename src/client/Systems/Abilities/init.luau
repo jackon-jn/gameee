@@ -9,7 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local Casting = require(ReplicatedStorage.Shared.Abilities.Casting)
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
@@ -89,6 +91,7 @@ local function foes(from: Vector3, range: number): { Model }
 		local other = Players:GetPlayerFromCharacter(model)
 		if
 			not model:GetAttribute("Hidden")
+			and not model:HasTag(CivilianConfig.TAG)
 			and (side == nil or side ~= model:GetAttribute("Side"))
 			and not (other and party ~= "" and (other :: any).PartyId == party)
 		then
@@ -189,13 +192,14 @@ local function able(): boolean
 	return char ~= nil
 		and humanoid ~= nil
 		and humanoid.Health > 0
+		and not player:GetAttribute("Riding")
 		and not char:GetAttribute("Stunned")
 		and not char:GetAttribute("Silenced")
 end
 
 local function poor(slot: number, ability: Abilities.Ability): boolean
 	local body = root()
-	if (player:GetAttribute("Mana") :: number? or Abilities.MANA) >= ability.mana then
+	if Mana.of(player) >= ability.mana then
 		return false
 	end
 	CombatHud.poor(hudId(slot))
@@ -615,7 +619,10 @@ local function showLoadout(names: { string })
 	for slot, name in names do
 		local ability = Abilities.BY_NAME[name]
 		if ability then
-			CombatHud.setSlot(hudId(slot), { name = name, color = Paint.colors(ability.type).main, locked = false })
+			CombatHud.setSlot(
+				hudId(slot),
+				{ name = name, color = Paint.colors(ability.type).main, cost = ability.mana }
+			)
 		end
 		CombatHud.setCooldown(hudId(slot), 0)
 		CombatHud.setCount(hudId(slot), nil)
@@ -668,11 +675,6 @@ function Client.start()
 	Map.start(function(names: { string })
 		Net.fireServer("Abilities.Equip", names)
 	end)
-	local function mana()
-		CombatHud.setMana(player:GetAttribute("Mana") :: number? or Abilities.MANA, Abilities.MANA)
-	end
-	player:GetAttributeChangedSignal("Mana"):Connect(mana)
-	mana()
 	Net.onClient("Abilities.Loadout", showLoadout)
 	Net.onClient("Abilities.Slot", onSlot)
 	makeInput()

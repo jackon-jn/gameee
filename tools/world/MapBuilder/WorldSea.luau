@@ -4,6 +4,7 @@
 --   WorldSea "rows" a b       -- terrain chunk rows a..b (0 = the band under the old beach, 8 = the far edge)
 --   WorldSea "rows" a b c d   -- only chunk columns c..d of 32 (west to east), to try a change on a small piece
 --   WorldSea "dress"      -- the lintel (terrain) and Workspace.Map.OpenWorld.Sea (Tome, wreck, chests); safe to rerun
+--   WorldSea "rows" 2 6 25 30 -- just the chunks of the Inkdeep (then "dress" for its chests, and WorldDeep)
 --   WorldSea "check"      -- raycast samples against SeaLayout.groundAt
 --   WorldSea "apron"      -- water EDGE_APRON studs on past the north, west and east edges of the terrain square (#53)
 -- North of the old edge (HALF) a column is only rewritten where it is already sea floor and the new floor is deeper,
@@ -22,9 +23,10 @@ local EDGE_APRON = 2048 + APRON
 local DEPTH = 20 -- solid crust under the ground; empty below (as WorldTerrain)
 local DEEP = 8 -- cells deeper than this under a rock surface turn to cliff stone
 local LIFT = 2 -- Roblox draws a full voxel about 2 studs above its top (WorldTerrain)
-local Y_MIN = -100
+local Y_MIN = -100 -- a chunk of the Inkdeep starts lower, under its own deepest floor
+local PROBE = Vector3.new(0, -900, 0) -- from y 400 past the deepest floor
 
-local MATS: { [string]: Enum.Material } = { sand = M.Sand, grass = M.Grass, rock = M.Slate }
+local MATS: { [string]: Enum.Material } = { sand = M.Sand, grass = M.Grass, rock = M.Slate, wall = M.Basalt }
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
 return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: number?): string
@@ -39,14 +41,16 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 	solid.IgnoreWater = true
 
 	local function writeChunk(x0: number, z0: number, depthZ: number): number
-		local top = sea
+		local top, lowest = sea, math.huge
 		for i = 0, CH, 16 do
 			for k = 0, depthZ, 16 do
-				top = math.max(top, (S.groundAt(x0 + i, z0 + k)))
+				local h = S.groundAt(x0 + i, z0 + k)
+				top, lowest = math.max(top, h), math.min(lowest, h)
 			end
 		end
 		local yMax = math.ceil((top + 12) / RES) * RES
-		local region = Region3.new(Vector3.new(x0, Y_MIN, z0), Vector3.new(x0 + CH, yMax, z0 + depthZ))
+		local yMin = math.min(Y_MIN, math.floor((lowest - DEPTH - 8) / RES) * RES)
+		local region = Region3.new(Vector3.new(x0, yMin, z0), Vector3.new(x0 + CH, yMax, z0 + depthZ))
 		-- Shorelines terrain keeps a cell's solid and its water apart: writing Water through WriteVoxels leaves the solid
 		-- in place, so read and write the channels
 		local channels = terrain:ReadVoxelChannels(region, RES, CHANNELS)
@@ -83,7 +87,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 					changed += 1
 					local surface = MATS[kind]
 					for j = 1, ny do
-						local yb = Y_MIN + (j - 1) * RES
+						local yb = yMin + (j - 1) * RES
 						local below = h - (yb + RES)
 						local mat, occ = surface, 1
 						if below > DEPTH and kind ~= "rock" then -- stacks and arch legs are solid to the floor
@@ -181,7 +185,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		params.FilterDescendantsInstances = { terrain }
 		params.IgnoreWater = true
 		local function groundY(p: Vector2): number
-			local hit = workspace:Raycast(Vector3.new(p.X, 400, p.Y), Vector3.new(0, -600, 0), params)
+			local hit = workspace:Raycast(Vector3.new(p.X, 400, p.Y), PROBE, params)
 			return if hit then hit.Position.Y else (S.groundAt(p.X, p.Y))
 		end
 
@@ -284,7 +288,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		local worst, worstAt, n = 0, "", 0
 		for x = -3600, 3600, 300 do
 			for z = W.HALF + 100, S.SOUTH - 100, 300 do
-				local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -600, 0), params)
+				local hit = workspace:Raycast(Vector3.new(x, 400, z), PROBE, params)
 				local want = (S.groundAt(x, z))
 				local got = if hit then hit.Position.Y else -999
 				n += 1

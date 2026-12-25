@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local Banners = require(script.Parent.Banners)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -58,6 +59,12 @@ local function onChanged()
 			for _, chest in SeaLayout.CHESTS do
 				if chest.id == id and ready then
 					Banners.toast("Sea chest", `+{chest.gold} gold`, Theme.GOLD)
+					Sounds.play("Reveal")
+				end
+			end
+			for _, chest in Realms.CHESTS do
+				if chest.id == id and ready then
+					Banners.toast("Hidden chest", `+{chest.gold} gold`, Theme.GOLD)
 					Sounds.play("Reveal")
 				end
 			end

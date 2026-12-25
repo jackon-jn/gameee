@@ -2,12 +2,16 @@
 -- Movement, all client-side: Shift/ButtonB (or the touch button) = dash; after SPRINT_AFTER seconds of moving the
 -- character sprints by itself (the speed ramps up and down), and stopping ends it; in the air one jump press is a double jump. Stamina goes to
 -- LocalPlayer attributes Stamina/StaminaMax for the HUD. Windstream parts show wind wisps; GuidancePage parts refill stamina.
+-- While the player holds a sheet (LocalPlayer attribute Reading, from HeldPaper) they walk at half speed, no sprint,
+-- dash or double jump. A broken leg (Shared.Limbs) slows the walk, lowers the jump and takes sprint and double jump
+-- away, never the dash.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.MovementConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Parkour = require(script.Parent.Parkour)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -15,6 +19,7 @@ local TaggedSet = require(script.Parent.Parent.TaggedSet)
 
 local TOUCH_SLOT = 4 -- slots 0-3 are WorldMap, MemoryBook, Objective, Minimap beacon
 local WIND_COLOR = ColorSequence.new(Color3.fromRGB(255, 244, 214))
+local READING_MULT = 0.5 -- walk speed while a map or book is held up
 
 local player = Players.LocalPlayer
 local Movement = {}
@@ -34,6 +39,8 @@ local lastJumpRequest = -1
 local fallbackBase = 16
 local appliedWalk = -1 -- the WalkSpeed this system set last; any other value came from outside
 local exhausted = false
+local jumpPower, jumpHeight = 50, 7.2 -- the character's own, before an injury
+local hurtJump = false -- the jump is lowered for a broken leg
 local button: TextButton
 
 local windEmitters: { [BasePart]: ParticleEmitter } = {}
@@ -51,6 +58,19 @@ end
 local function heading(hum: Humanoid): Vector3
 	local move = hum.MoveDirection
 	return if move.Magnitude > 0.1 then move.Unit else flat(workspace.CurrentCamera.CFrame.LookVector)
+end
+
+local function broken(limb: Limbs.Limb): boolean
+	return Limbs.read(player.Character, limb) == "Broken"
+end
+
+local function legBroken(): boolean
+	return broken("LeftLeg") or broken("RightLeg")
+end
+
+local function legMultiplier(): number
+	local character = player.Character
+	return Limbs.walkMultiplier(Limbs.read(character, "LeftLeg"), Limbs.read(character, "RightLeg"))
 end
 
 local function spend(cost: number)
@@ -86,7 +106,13 @@ end
 
 local function shiftPressed()
 	local hum = humanoid
-	if hum and player:GetAttribute("IntroDone") then -- no dash under the title screen or the cinematic
+	-- no dash under the title screen or the cinematic, with a sheet held up, or on the stag
+	if
+		hum
+		and player:GetAttribute("IntroDone")
+		and not player:GetAttribute("Reading")
+		and not player:GetAttribute("Riding")
+	then
 		tryDash(hum, os.clock())
 	end
 end
@@ -97,7 +123,14 @@ local function jumpPressed()
 	-- JumpRequest repeats while the key is held: only a request after a quiet gap is a new press
 	local gap = now - lastJumpRequest
 	lastJumpRequest = now
-	if not hum or not rp or gap < Config.JUMP_DEBOUNCE or Parkour.takesJump() or bound(hum) then
+	if
+		not hum
+		or not rp
+		or gap < Config.JUMP_DEBOUNCE
+		or player:GetAttribute("Reading")
+		or Parkour.takesJump()
+		or bound(hum)
+	then
 		return
 	end
 	local state = hum:GetState()
@@ -107,7 +140,7 @@ local function jumpPressed()
 	then
 		return
 	end
-	if not doubleJumped and stamina >= Config.DOUBLE_JUMP_COST then
+	if not doubleJumped and not legBroken() and stamina >= Config.DOUBLE_JUMP_COST then
 		doubleJumped = true
 		spend(Config.DOUBLE_JUMP_COST)
 		local v = rp.AssemblyLinearVelocity
@@ -136,6 +169,13 @@ local function onHeartbeat(dt: number)
 	if not air then
 		doubleJumped, airDashUsed = false, false
 	end
+	local reading = player:GetAttribute("Reading") == true
+	local hurtLeg = legBroken()
+	if hurtLeg ~= hurtJump then -- only on a change: abilities set the jump too
+		hurtJump = hurtLeg
+		hum.JumpPower = jumpPower * (if hurtLeg then Limbs.LEG_JUMP else 1)
+		hum.JumpHeight = jumpHeight * (if hurtLeg then Limbs.LEG_JUMP else 1)
+	end
 
 	local char = hum.Parent :: Instance
 	local crouching = char:GetAttribute("Crouching") == true
@@ -148,7 +188,8 @@ local function onHeartbeat(dt: number)
 	elseif movingSince < 0 then
 		movingSince = now
 	end
-	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching) and not exhausted
+	sprinting = Config.autoSprint(if movingSince < 0 then 0 else now - movingSince, crouching)
+		and not (exhausted or reading or hurtLeg or player:GetAttribute("Riding"))
 	-- Only real running costs stamina: not swimming, climbing, sitting or a ride.
 	local running = state == Enum.HumanoidStateType.Running or state == Enum.HumanoidStateType.RunningNoPhysics
 	local draining = sprinting and running and not air and not held and not player:GetAttribute("Surfing")
@@ -177,6 +218,8 @@ local function onHeartbeat(dt: number)
 	local walk = Config.walkSpeed(base :: number, ramp, crouching, crawling)
 		* buffMult
 		* Config.speedShare(hum:GetAttribute("SpeedShare"))
+		* (if reading then READING_MULT else 1)
+		* legMultiplier()
 	if held then
 		walk = 0
 	end
@@ -296,13 +339,17 @@ local function bindCharacter(char: Model)
 	movingSince, sprinting, doubleJumped, airDashUsed, dashStart = -1, false, false, false, -1
 	ramp = 0
 	fallbackBase, appliedWalk, exhausted = hum.WalkSpeed, -1, false
+	jumpPower, jumpHeight, hurtJump = hum.JumpPower, hum.JumpHeight, false
 	table.insert(
 		charConns,
 		hum:GetAttributeChangedSignal("BaseSpeed"):Connect(function()
 			local base = hum:GetAttribute("BaseSpeed")
 			local crouched = char:GetAttribute("Crouching") or char:GetAttribute("Crawling")
 			if type(base) == "number" and not crouched and hum.WalkSpeed > 0 then
-				hum.WalkSpeed = base * Config.sprintMult(ramp) * Config.speedShare(hum:GetAttribute("SpeedShare"))
+				hum.WalkSpeed = base
+					* Config.sprintMult(ramp)
+					* Config.speedShare(hum:GetAttribute("SpeedShare"))
+					* legMultiplier()
 			end
 		end)
 	)
@@ -338,9 +385,7 @@ end
 
 local function makeButton()
 	local screen = Theme.screen("MovementButton", 4)
-	button = Theme.button(screen, "Dash", 14)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Size = UDim2.fromOffset(56, 56)
+	button = Theme.touchButton(screen, "Dash", "Dash")
 	local function place()
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		button.Position = Theme.touchRowPosition(TOUCH_SLOT)

@@ -69,7 +69,6 @@ Abilities.TYPES = {
 }
 Abilities.STYLES = { "Damage", "Warrior", "Mage", "Tank", "Trickster", "Support" }
 Abilities.SLOTS = 4
-Abilities.MANA, Abilities.MANA_REGEN = 100, 7 -- pool, points a second
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90

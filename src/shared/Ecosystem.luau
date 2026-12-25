@@ -1,7 +1,7 @@
 --!strict
 -- Numbers and recipes of the living ecosystem (docs/MVP-SPEC.md, Ecosystem): species, counts, speeds, radii, where
--- they live, and the part-built look a client uses when the Blender kit model is missing. All creatures are
--- non-hostile: nothing here deals damage to a player. Times are seconds, distances studs, speeds studs per second.
+-- they live, and the part-built look a client uses when the Blender kit model is missing. No creature starts a fight:
+-- wolves and knights only fight back (`attack`). Times are seconds, distances studs, speeds studs per second.
 local Eco = {}
 
 Eco.TICK = 0.2 -- seconds between server decisions
@@ -10,7 +10,21 @@ Eco.RENDER_R = 650 -- clients animate only creatures this close to the camera
 Eco.SMOOTH = 8 -- client easing per second toward the server's position
 Eco.CAUGHT_FADE = 1.5 -- seconds a caught stag fades out before it reappears at its herd
 Eco.DEAD_RESPAWN = 20 -- seconds an Enemy creature whose Humanoid died stays gone
+Eco.LEASH = 70 -- an angry creature fights only players this close to where it was struck
+Eco.PACK = 60 -- wolves of the same pack this close to a struck one join it
+Eco.CALM = 6 -- seconds without a player it can reach before it calms down and heals; hits alone do not count
+Eco.FOLLOW = 0.4 -- seconds a creature holds still after its blow
 Eco.MAX_SLOPE_Y = 0.7 -- the ground normal's Y must be at least this (about 45 degrees)
+
+-- How a struck creature fights back. The blow lands `windup` after it stops, on players still in front of it.
+export type Attack = {
+	source: string, -- Limbs.SOURCES: which limb it hurts
+	damage: number,
+	range: number, -- flat studs the blow reaches; it stops to strike at START of this
+	windup: number,
+	cooldown: number, -- seconds from one blow to the next windup
+	run: number, -- charge speed; a player walks 16
+}
 
 export type Species = {
 	id: string,
@@ -37,6 +51,7 @@ export type Species = {
 	lateral: number?, -- knight: share of the road's half width it may stand off the centreline
 	altitude: { number }?, -- drake: studs above the ground at the circle's centre
 	omega: { number }?, -- drake: radians per second
+	attack: Attack?, -- wolf and knight: fights back when struck
 }
 
 Eco.SPECIES = {
@@ -72,6 +87,7 @@ Eco.SPECIES = {
 		chaseMax = 7, -- seconds of chase before the wolf tires
 		rest = { 8, 14 }, -- seconds resting after a catch or a tired chase
 		stalk = 200,
+		attack = { source = "Bite", damage = 8, range = 8, windup = 0.5, cooldown = 1.6, run = 20 } :: Attack,
 	},
 	Warhorse = {
 		id = "Warhorse",
@@ -102,6 +118,7 @@ Eco.SPECIES = {
 		height = 22,
 		step = 30, -- patrol waypoint spacing along the road
 		lateral = 0.3, -- share of the road's half width a knight may stand off the centreline
+		attack = { source = "Blade", damage = 18, range = 14, windup = 0.9, cooldown = 2.5, run = 12 } :: Attack,
 	},
 	Drake = {
 		id = "Drake",
@@ -135,6 +152,18 @@ Eco.FACTION_COLOR = {
 Eco.PATROL_ROADS = { 1, 2, 3, 4, 5, 7, 8, 9 }
 
 -- Client ambience.
+export type Flyer = {
+	kind: string, -- "wyvern" | "eagle" | "raven"
+	centre: Vector2, -- world X, Z of the circle
+	radius: number,
+	altitude: number, -- world Y
+	omega: number, -- radians per second; negative circles the other way
+	span: number, -- wingspan in studs
+	count: number, -- flyers on this circle, spaced evenly
+	tint: Color3,
+	time: string?, -- "day" | "night"; nil = always
+}
+local EMBER_DARK = Color3.fromRGB(46, 34, 40)
 Eco.AMBIENT = {
 	birdFlocks = 3,
 	birdsPerFlock = 7,
@@ -145,10 +174,116 @@ Eco.AMBIENT = {
 	waterMargin = 45, -- fireflies hover this close to a lake rim or river bank
 	spinRange = 250, -- SpitRoast parts spin and ForgeSparks emit only this close to the camera
 	spitSpeed = 0.9, -- radians per second
-	-- one wyvern circling over the meadows between the spawn and the Golden World Tree, so it shows against the tree:
-	-- its orbit's centre sits this fraction of the way from the hub centre to the tree. Nearer than the tree itself,
-	-- because low graphics quality draws only a short way.
-	wyvern = { along = 0.4, radius = 300, altitude = 450, omega = 0.07, span = 120 },
+	-- sky life: every flyer circle, one or more per region, drawn only within skyRange of the camera (at most skyMax
+	-- flyers at once). The World Tree wyvern's centre is WorldLayout.POI.worldTree * 0.4: nearer than the tree, because
+	-- low graphics quality draws only a short way.
+	skyRange = 3000, -- flat studs from the camera to a circle's centre within which it is drawn
+	skyMax = 10,
+	flyers = {
+		{
+			kind = "wyvern",
+			centre = Vector2.new(920, 800),
+			radius = 300,
+			altitude = 450,
+			omega = 0.07,
+			span = 120,
+			count = 1,
+			tint = EMBER_DARK,
+		}, -- World Tree
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2200, -2200),
+			radius = 520,
+			altitude = 720,
+			omega = 0.06,
+			span = 140,
+			count = 2,
+			tint = EMBER_DARK,
+		}, -- Cinderhold
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2541, -1705),
+			radius = 260,
+			altitude = 330,
+			omega = -0.09,
+			span = 110,
+			count = 1,
+			tint = EMBER_DARK,
+		}, -- Cinder Scar
+		{
+			kind = "wyvern",
+			centre = Vector2.new(1104, -2669),
+			radius = 200,
+			altitude = 420,
+			omega = 0.1,
+			span = 90,
+			count = 3,
+			tint = Color3.fromRGB(58, 44, 40),
+		}, -- Wyvern Roost
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-60, -3006),
+			radius = 150,
+			altitude = 440,
+			omega = -0.08,
+			span = 100,
+			count = 2,
+			tint = Color3.fromRGB(66, 50, 48),
+		}, -- Sunken Nave: round its belfry spire, as in the reference's dragons over spires
+		{
+			kind = "eagle",
+			centre = Vector2.new(2150, -2150),
+			radius = 380,
+			altitude = 950,
+			omega = 0.08,
+			span = 40,
+			count = 2,
+			tint = Color3.fromRGB(226, 200, 130),
+			time = "day",
+		}, -- White Castle
+		{
+			kind = "raven",
+			centre = Vector2.new(-2900, 300),
+			radius = 180,
+			altitude = 320,
+			omega = 0.12,
+			span = 7,
+			count = 8,
+			tint = Color3.fromRGB(14, 14, 18),
+		}, -- Noctis
+		{
+			kind = "wyvern",
+			centre = Vector2.new(-2900, 300),
+			radius = 600,
+			altitude = 800,
+			omega = -0.05,
+			span = 160,
+			count = 1,
+			tint = Color3.fromRGB(78, 66, 104), -- moonlit violet: a darker one is lost against the night sky
+			time = "night",
+		}, -- Noctis
+		{
+			kind = "eagle",
+			centre = Vector2.new(2700, 2400),
+			radius = 450,
+			altitude = 1500,
+			omega = 0.07,
+			span = 40,
+			count = 2,
+			tint = Color3.fromRGB(120, 92, 60),
+			time = "day",
+		}, -- Sylvana
+		{
+			kind = "raven",
+			centre = Vector2.new(-2008, 2219),
+			radius = 150,
+			altitude = 260,
+			omega = -0.14,
+			span = 7,
+			count = 6,
+			tint = Color3.fromRGB(18, 18, 22),
+		}, -- Barrow Camp
+	} :: { Flyer },
 }
 
 Eco.TAGS = {
@@ -237,5 +372,18 @@ Eco.LOOK = {
 } :: { [string]: { Box } }
 -- Drake looks hover: its model origin is the body centre, not the feet.
 Eco.LOOK_HOVER = { Drake = true } :: { [string]: boolean }
+
+Eco.START = 0.75 -- share of the range at which it stops to strike, so stepping back in time avoids the blow
+
+-- True if a blow from `from`, facing `yaw`, reaches a player at `at`: within `range`, no higher or lower than `tall`,
+-- and in front (about 70 degrees to each side) unless they stand on top of it.
+function Eco.strikes(from: Vector3, yaw: number, at: Vector3, range: number, tall: number): boolean
+	local x, z = at.X - from.X, at.Z - from.Z
+	local dist = math.sqrt(x * x + z * z)
+	if not (dist <= range) or math.abs(at.Y - from.Y) > tall then
+		return false
+	end
+	return dist < 2 or (-math.sin(yaw) * x - math.cos(yaw) * z) / dist > 0.34
+end
 
 return Eco

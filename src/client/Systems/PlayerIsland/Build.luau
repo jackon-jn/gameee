@@ -57,6 +57,13 @@ local function clearGhost()
 end
 
 local function setActive(on: boolean)
+	if on then
+		Theme.claimPanel(function() -- one panel at a time: the shop, the bag or any other window ends building
+			if active then
+				setActive(false)
+			end
+		end)
+	end
 	active = on
 	player:SetAttribute("KeysTaken", if on then true else nil) -- R turns the piece: the abilities stay quiet
 	bar.Visible = on
@@ -219,7 +226,7 @@ end
 function Build.say(ok: boolean, text: string)
 	if status then
 		status.Text = text
-		status.TextColor3 = if ok then Theme.ink(Theme.GOLD) else Theme.WAX
+		status.TextColor3 = if ok then Theme.GOLD else Theme.LOSS
 	end
 end
 
@@ -333,7 +340,7 @@ function Build.start()
 		end
 	end)
 	toggle.Pressed:Connect(function()
-		if onOwnIsland() then
+		if onOwnIsland() and player:GetAttribute("BagOpen") ~= true then
 			setActive(not active)
 		end
 	end)

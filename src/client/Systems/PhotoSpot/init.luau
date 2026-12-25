@@ -85,10 +85,8 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	})
 	text.TextScaled = true
 	text.Size = UDim2.fromScale(1, 1)
-	local button = Theme.button(content, "X", 20)
-	button.AnchorPoint = Vector2.new(1, 0)
+	local button = Theme.sealButton(content)
 	button.Position = UDim2.new(1, -12, 0, 12)
-	button.Size = UDim2.fromOffset(40, 40)
 	button.Activated:Connect(close)
 	return { border, content }
 end

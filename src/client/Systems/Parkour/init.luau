@@ -139,7 +139,7 @@ function Parkour.slide()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if move or os.clock() < slideReadyAt or not hum or not root or not root:IsA("BasePart") then
+	if move or os.clock() < slideReadyAt or not hum or hum.PlatformStand or not root or not root:IsA("BasePart") then
 		return
 	end
 	local v = flat(root.AssemblyLinearVelocity)
@@ -245,7 +245,15 @@ local function step(dt: number)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not char or not hum or not root or not root:IsA("BasePart") or hum.Health <= 0 or hum.Sit then
+	if
+		not char
+		or not hum
+		or not root
+		or not root:IsA("BasePart")
+		or hum.Health <= 0
+		or hum.Sit
+		or hum.PlatformStand
+	then
 		drop()
 		return
 	end

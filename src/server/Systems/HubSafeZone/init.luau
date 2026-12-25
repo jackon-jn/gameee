@@ -1,11 +1,12 @@
 --!strict
 -- Hub safe zone: characters run at 24 studs/s while inside the hub square (Shared.Pvp.safe, where players also cannot
--- hurt each other), 16 outside. The server sets WalkSpeed, times the Humanoid attribute SpeedShare (slows and boosts,
--- Combat.Pace; applied at once when it changes), and the attribute BaseSpeed (the client Movement system does the same
--- sum when sprinting); no remotes, nothing for the client to send.
+-- hurt each other), 16 outside, plus the speed share of their bloodline's passive. The server sets WalkSpeed, times the
+-- Humanoid attribute SpeedShare (slows and boosts, Combat.Pace; applied at once when it changes), and the attribute
+-- BaseSpeed (the client Movement system does the same sum when sprinting); no remotes, nothing for the client to send.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Pvp = require(ReplicatedStorage.Shared.Pvp)
 
@@ -17,8 +18,15 @@ local HubSafeZone = {}
 
 local hooked: { [Humanoid]: true } = setmetatable({}, { __mode = "k" }) :: any
 
-local function apply(hum: Humanoid, root: BasePart)
-	local base = if Pvp.safe(root.Position) then HUB_SPEED else OUTSIDE_SPEED
+-- True inside the hub square, above ground.
+function HubSafeZone.inHub(pos: Vector3): boolean
+	return Pvp.safe(pos)
+end
+
+local function apply(player: Player, hum: Humanoid, root: BasePart)
+	local line = Bloodlines.get(player:GetAttribute("Bloodline")) -- the server's own attribute
+	local base = (if HubSafeZone.inHub(root.Position) then HUB_SPEED else OUTSIDE_SPEED)
+		* (1 + if line then line.speed else 0)
 	if hum:GetAttribute("BaseSpeed") ~= base then
 		hum:SetAttribute("BaseSpeed", base)
 	end
@@ -35,11 +43,11 @@ function HubSafeZone.start()
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if root and hum and root:IsA("BasePart") then
-				apply(hum, root)
+				apply(player, hum, root)
 				if not hooked[hum] then
 					hooked[hum] = true
 					hum:GetAttributeChangedSignal("SpeedShare"):Connect(function()
-						apply(hum, root)
+						apply(player, hum, root)
 					end)
 				end
 			end

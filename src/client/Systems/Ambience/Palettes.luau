@@ -51,11 +51,11 @@ local GOLDEN: Look = {
 	motes = G.sky.motes,
 }
 
--- A clear warm day (2026-12-21): cream haze near, a soft blue horizon, white cumulus with blue sky between, warm
--- shade. The golden afternoon above grows out of it.
+-- A clear warm day (2026-12-21): cream haze near, a soft blue horizon, white cumulus with blue sky between, cool
+-- shade under a warm sun (LightingPresetConfig.SUN). The golden afternoon above grows out of it.
 local DAY: Look = {
-	ambient = c(104, 98, 92),
-	outdoor = c(150, 142, 128),
+	ambient = c(98, 99, 104),
+	outdoor = c(140, 142, 146),
 	brightness = 2.6,
 	exposure = 0.05,
 	density = 0.22,
@@ -66,9 +66,9 @@ local DAY: Look = {
 	tint = c(255, 246, 228),
 	saturation = 0.18,
 	contrast = 0.1,
-	cover = 0.5,
-	cloudDensity = 0.55,
-	cloudColor = c(255, 250, 240),
+	cover = 0.58,
+	cloudDensity = 0.7,
+	cloudColor = c(255, 252, 244),
 	rays = 0.12,
 	motes = 10,
 }
@@ -165,10 +165,10 @@ local KEYS: { { t: number, look: Look } } = {
 		},
 	},
 	{ t = 9.5, look = DAY },
-	{ t = 15.5, look = DAY },
-	-- the long golden afternoon: full from the hero clock, held to 17.5
-	{ t = LightingPresetConfig.HERO_CLOCK, look = GOLDEN },
-	{ t = 17.5, look = GOLDEN },
+	{ t = 15.2, look = DAY },
+	-- the long golden afternoon
+	{ t = LightingPresetConfig.GOLDEN_FROM, look = GOLDEN },
+	{ t = LightingPresetConfig.GOLDEN_TO, look = GOLDEN },
 	{
 		t = 18.5,
 		look = {
@@ -234,11 +234,20 @@ Palettes.OVERLAYS = {
 		tintAmount = 0.45,
 		cloudDark = 0.35,
 	},
+	Snow = { -- on top of Rain or Storm where they fall as snow (WeatherConfig.snowShare)
+		haze = 3.4,
+		brightness = 1.5,
+		exposure = 0.12,
+		saturation = -0.08,
+		tint = c(214, 226, 240),
+		tintAmount = 0.4,
+		cloudDark = 1.5,
+	},
 	Fog = {
-		cover = 0.9, -- above the clear-day 0.84, so fog never thins the sky
-		cloudDensity = 0.8,
-		density = 0.6,
-		haze = 3,
+		cover = 0.5, -- thin, so the sky takes the haze's colour and far landmarks melt into it
+		cloudDensity = 0.3,
+		density = 0.55,
+		haze = 6,
 		brightness = 0.7,
 		exposure = 0,
 		saturation = -0.2,

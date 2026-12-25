@@ -1,10 +1,13 @@
 --!strict
--- Bloodlines (saved key "Bloodline" {id, at}; docs/spec/SYSTEMS.md): the free first roll comes from the title screen
--- (`Bloodline.Roll`), rerolls at the Bloodline Shrine cost gold. The server rolls and charges; the client only shows.
+-- Bloodlines (saved key "Bloodline" {id, at, spins, locked}; docs/spec/SYSTEMS.md): rolled in the tome menu
+-- (`Bloodline.Roll`) or at the Bloodline Shrine. A roll uses a free spin first, then gold. The server rolls, charges,
+-- locks and applies the passive's health; the client only asks and shows.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bloodlines = require(ReplicatedStorage.Shared.Bloodlines)
+local BodyGear = require(ReplicatedStorage.Shared.BodyGear)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -15,7 +18,7 @@ local USE_GAP = 1 -- seconds between two prompt uses per player
 
 local Bloodline = {}
 
-PlayerData.register("Bloodline", { id = "", at = 0 })
+PlayerData.register("Bloodline", { id = "", at = 0, spins = Bloodlines.START_SPINS, locked = false })
 Net.declare("Bloodline.Revealed")
 Net.declare("Bloodline.Refused")
 
@@ -35,22 +38,63 @@ function Bloodline.onRolled(fn: (Player, string) -> ())
 	table.insert(rolledListeners, fn)
 end
 
-local function announce(player: Player, id: string)
+-- The attributes the client reads; Bloodline last, because the menu takes its change as the roll's result.
+local function announce(player: Player, data: any, id: string)
+	player:SetAttribute("BloodlineSpins", data.Bloodline.spins)
+	player:SetAttribute("BloodlineLocked", data.Bloodline.locked)
 	player:SetAttribute("Bloodline", id)
 	for _, fn in rolledListeners do
 		task.spawn(fn, player, id)
 	end
 end
 
--- Rolls a new bloodline (never the current one), saves it and tells the player. Callers have checked and charged.
-local function roll(player: Player, data: any)
+-- Max health = the rig's own plus the passive's and the worn body gear's; a hurt player keeps the same share of it.
+local function applyHealth(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local base = humanoid:GetAttribute("BaseMaxHealth")
+	if type(base) ~= "number" then
+		base = humanoid.MaxHealth
+		humanoid:SetAttribute("BaseMaxHealth", base)
+	end
+	local line = Bloodlines.get(Bloodline.get(player))
+	local share = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+	local gear = player:GetAttribute(BodyGear.HEALTH_ATTRIBUTE)
+	humanoid.MaxHealth = (base :: number)
+		+ (if line then line.health else 0)
+		+ (if type(gear) == "number" then gear else 0)
+	if share > 0 then
+		humanoid.Health = share * humanoid.MaxHealth
+	end
+end
+
+-- One roll: refuses a locked bloodline, takes a free spin or (only when `payGold`) the price, then rolls a new one
+-- (never the current one). Nothing here yields, so the charge and the result always land in the save together.
+local function tryRoll(player: Player, data: any, payGold: boolean)
+	local saved = data.Bloodline
 	local current = Bloodline.get(player)
+	if current and saved.locked then
+		Net.fire("Bloodline.Refused", player, "locked")
+		return
+	end
+	if saved.spins > 0 then
+		saved.spins -= 1
+	elseif current and not (payGold and Inventory.spendGold(player, Bloodlines.REROLL_COST)) then
+		Net.fire("Bloodline.Refused", player, "gold")
+		return
+	end
 	local id = Bloodlines.pick(rng:NextNumber(), current)
-	data.Bloodline.id = id
-	data.Bloodline.at = os.time()
+	local line = Bloodlines.get(id) :: Bloodlines.Bloodline
+	saved.id = id
+	saved.at = os.time()
+	saved.locked = Bloodlines.RARITIES[line.rarity].rank >= Bloodlines.GUARD_RANK
 	Net.fire("Bloodline.Revealed", player, id, current == nil)
 	Funnel.log(player, "Bloodline") -- logged once per player per session
-	announce(player, id)
+	announce(player, data, id)
+	applyHealth(player)
 end
 
 local function partOf(inst: Instance): BasePart?
@@ -76,12 +120,7 @@ local function onTriggered(altar: BasePart, player: Player)
 	end
 	lastUse[player] = now
 
-	-- The first roll is free here too, for a player who never got one on the title screen.
-	if Bloodline.get(player) and not Inventory.spendGold(player, Bloodlines.REROLL_COST) then
-		Net.fire("Bloodline.Refused", player, Bloodlines.REROLL_COST)
-		return
-	end
-	roll(player, data)
+	tryRoll(player, data, true)
 end
 
 local function setup(inst: Instance)
@@ -107,24 +146,55 @@ function Bloodline.start()
 	PlayerData.onLoaded(function(player, data)
 		local id = data.Bloodline.id
 		if Bloodlines.get(id) then
-			announce(player, id)
+			announce(player, data, id)
+			applyHealth(player)
 		else
-			player:SetAttribute("Bloodline", "") -- loaded, none yet: the title screen offers the first roll
+			player:SetAttribute("BloodlineSpins", data.Bloodline.spins)
+			player:SetAttribute("Bloodline", "") -- loaded, none yet: the menu offers the first roll
 		end
 	end)
-	-- The free first roll from the title screen; only ever works while the player has no bloodline.
+	-- A roll from the menu. `seen` is the bloodline the player was looking at when they confirmed: a second click or a
+	-- late packet names the old one and is dropped, so it can never overwrite the new result.
 	Net.on("Bloodline.Roll", {
 		check = function(_player, ...)
-			return select("#", ...) == 0
+			local seen, payGold = ...
+			return select("#", ...) == 2
+				and type(payGold) == "boolean"
+				and (seen == "" or (type(seen) == "string" and Bloodlines.get(seen) ~= nil))
 		end,
 		perSecond = 2,
-	}, function(player)
+	}, function(player, seen, payGold)
 		local data = PlayerData.get(player)
-		if data and not Bloodline.get(player) then
-			roll(player, data)
+		if data and (Bloodline.get(player) or "") == seen then
+			tryRoll(player, data, payGold)
 		end
 	end)
-	game:GetService("Players").PlayerRemoving:Connect(function(player)
+	Net.on("Bloodline.Lock", {
+		check = function(_player, ...)
+			return select("#", ...) == 1 and type((...)) == "boolean"
+		end,
+		perSecond = 4,
+	}, function(player, locked)
+		local data = PlayerData.get(player)
+		if data and Bloodline.get(player) then
+			data.Bloodline.locked = locked
+			player:SetAttribute("BloodlineLocked", locked)
+		end
+	end)
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(function()
+			applyHealth(player)
+		end)
+		player:GetAttributeChangedSignal(BodyGear.HEALTH_ATTRIBUTE):Connect(function()
+			applyHealth(player)
+		end)
+		applyHealth(player)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
 		lastUse[player] = nil
 	end)
 	CollectionService:GetInstanceAddedSignal("BloodlineShrine"):Connect(setup)

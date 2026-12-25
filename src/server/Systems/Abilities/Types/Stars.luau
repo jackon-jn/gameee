@@ -2,7 +2,9 @@
 -- What each Stars ability does. One function per ability, run when the cast leaves the hands (see ../Cast).
 -- A hung star is a small zone with the tag "star", always made as "Pin a Star". Other abilities join, ride or spend them.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mana = require(ReplicatedStorage.Shared.Mana)
 local Cast = require(script.Parent.Parent.Cast)
 
 type Cast = Cast.Cast
@@ -768,7 +770,7 @@ local function sinned(omen: string, body: Model, seen: any): boolean
 		return root.AssemblyLinearVelocity.Y > 12
 	elseif omen == "cast" then
 		local player = Players:GetPlayerFromCharacter(body)
-		local mana = player and (player:GetAttribute("Mana") :: number?)
+		local mana = if player then Mana.of(player) else nil
 		local attack = body:GetAttribute("Attack")
 		local did = seen.attack ~= attack or (mana ~= nil and seen.mana ~= nil and mana < seen.mana - 4)
 		seen.attack, seen.mana = attack, mana
