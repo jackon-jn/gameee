@@ -266,7 +266,13 @@ local function reveal(held: Held)
 	end
 	local rung, over = false, false
 	Stage.run(if eyes then LONGEST else FORMED + 0.04, function(t)
-		if over or not held.root.Parent or not body.Parent then
+		if over then
+			for _, piece in pieces do
+				piece.part.Transparency = 1
+			end
+			return
+		end
+		if not held.root.Parent or not body.Parent then
 			return
 		end
 		local beside = eyes and t > INTO
@@ -278,13 +284,12 @@ local function reveal(held: Held)
 			and (
 				(held.root.Position - frame.Position).Magnitude < 0.25
 				or not (Worn.standsIn(held.char) and mine(held.char))
+				or t > LONGEST - 0.1
 			)
 		then
+			-- the real one is drawn again only at its next step, so this one stays for one more frame
 			over = true
 			Worn.standIn(held.char, false)
-			for _, piece in pieces do
-				piece.part.Transparency = 1
-			end
 			return
 		end
 		if not beside and t > HAND - 0.12 then
