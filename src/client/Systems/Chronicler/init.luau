@@ -119,12 +119,26 @@ local function clearCards(top: number)
 	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
 end
 
+-- Pixels the prose keeps free at the bottom: a rider's key bar (Mount) stands above the vitals too, so it goes over that.
+local function footOf(screen: ScreenGui, touch: boolean): number
+	local free = CombatUIConfig.stackTop(touch)
+	local keys = (screen.Parent :: Instance):FindFirstChild("MountKeys")
+	local bar = keys and keys:FindFirstChild("Keys", true)
+	if bar and bar:IsA("GuiObject") then
+		local bottom = screen.AbsolutePosition.Y + screen.AbsoluteSize.Y
+		free = math.max(free, bottom - bar.AbsolutePosition.Y + CombatUIConfig.HOTBAR.gap)
+	end
+	return free
+end
+
 local function showProse(text: string)
 	local label = prose :: TextLabel
+	local screen = label.Parent :: ScreenGui
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
+	local free = footOf(screen, touch)
+	label.Position = UDim2.new(0.5, 0, 1, -free)
 	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
-	clearCards((label.Parent :: ScreenGui).AbsoluteSize.Y * (1 - PROSE_HEIGHT) - CombatUIConfig.stackTop(touch))
+	clearCards(screen.AbsoluteSize.Y * (1 - PROSE_HEIGHT) - free)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
 	label.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
