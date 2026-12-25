@@ -231,8 +231,6 @@ function Vitals.build(screen: ScreenGui)
 	healthText.AnchorPoint = Vector2.new(1, 0)
 	healthText.Position = UDim2.fromScale(1, 0)
 	healthText.Size = UDim2.fromScale(0.5, 1)
-	for _, label in { rankText, healthText } do -- readable over bright ground
-	end
 
 	local health
 	healthFill, health = line("Health", SIZE.health, Theme.HEALTH, 2)
