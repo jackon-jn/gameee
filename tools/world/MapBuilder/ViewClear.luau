@@ -1,6 +1,6 @@
 --!strict
 -- Takes out of the way (Edit mode): the old kit houses that stand in the four new villages, and the trees and ruin
--- that block the arrival hill's view. Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
+-- that block the arrival hill's view, and what stands on the surf run. Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
 --   MapBuilder("ViewClear", "dry")   only lists what would move, with its Owner
 --   MapBuilder("ViewClear")          moves it
 --   MapBuilder("ViewClear", "revert")
@@ -21,13 +21,15 @@ return function(Kit: any, mode: string?): string
 	end
 
 	local villages = Kit.shared("Villages")
-	local hill: Vector2 = Kit.shared("HubLayout").HILL.at
+	local layout = Kit.shared("HubLayout")
+	local hill: Vector2 = layout.HILL.at
 	local map = workspace:FindFirstChild("Map") :: Instance
 	local function flat(model: Model): Vector2
 		local at = (model:GetBoundingBox()).Position
 		return Vector2.new(at.X, at.Z)
 	end
-	local function inVillage(at: Vector2): boolean
+	local function inVillage(model: Model): boolean
+		local at = flat(model)
 		for _, v in villages do
 			if (at - v.centre).Magnitude < 170 then
 				return true
@@ -35,9 +37,25 @@ return function(Kit: any, mode: string?): string
 		end
 		return false
 	end
-	local function inView(at: Vector2): boolean
-		local d = at - hill
+	local function inView(model: Model): boolean
+		local d = flat(model) - hill
 		return d.X > 0 and d.X < 300 and d.Y > -20 - 60 * d.X / 295 and d.Y < 20 + 90 * d.X / 295
+	end
+	local function onSurf(model: Model): boolean
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				local p = Vector2.new(part.Position.X, part.Position.Z)
+				local reach = 13 + math.max(part.Size.X, part.Size.Z) / 2
+				for i = 2, #layout.SURF do
+					local a, ab = layout.SURF[i - 1], layout.SURF[i] - layout.SURF[i - 1]
+					local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
+					if (p - a - ab * t).Magnitude < reach then
+						return true
+					end
+				end
+			end
+		end
+		return false
 	end
 	-- folder under Map, which models in it, and where they are in the way
 	local RULES: { { any } } = {
@@ -45,6 +63,10 @@ return function(Kit: any, mode: string?): string
 		{ { "GoldenVale", "Village" }, "^House", inVillage },
 		{ { "OpenWorld", "FoliageClusters" }, "^Cluster", inView },
 		{ { "OpenWorld", "MicroPois" }, "^watchtowerStump$", inView },
+		{ { "OpenWorld", "MicroPois" }, "", onSurf },
+		-- true: the models sit one folder further down (a grove's trees, a cluster's pieces)
+		{ { "GoldenVale", "Groves" }, "", onSurf, true },
+		{ { "OpenWorld", "FoliageClusters" }, "", onSurf, true },
 	}
 
 	local counts: { [string]: number } = {}
@@ -56,8 +78,16 @@ return function(Kit: any, mode: string?): string
 		if not folder then
 			continue
 		end
-		for _, unit in folder:GetChildren() do
-			if unit:IsA("Model") and unit.Name:match(rule[2]) and rule[3](flat(unit)) then
+		local units = folder:GetChildren()
+		if rule[4] then
+			local inner = {}
+			for _, group in units do
+				table.move(group:GetChildren(), 1, #group:GetChildren(), #inner + 1, inner)
+			end
+			units = inner
+		end
+		for _, unit in units do
+			if unit:IsA("Model") and unit.Name:match(rule[2]) and rule[3](unit) then
 				local holder: Instance? = unit
 				while holder and holder:GetAttribute("Owner") == nil do
 					holder = holder.Parent
@@ -69,7 +99,7 @@ return function(Kit: any, mode: string?): string
 				elseif mode ~= "dry" then
 					local home = Instance.new("ObjectValue")
 					home.Name = "ArchivedFrom"
-					home.Value = folder
+					home.Value = unit.Parent
 					home.Parent = unit
 					unit.Parent = archive
 				end

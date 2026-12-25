@@ -65,6 +65,15 @@ H.GAZEBO = {
 H.ARRIVAL = { at = V2(0, 157), radius = 32 }
 -- The hill west of the capital where a first session starts: safe from players, creatures and falls.
 H.HILL = { at = V2(-985, 0), radius = 120 }
+-- The surf run's line down the hill into the path: nothing is built within 13 studs of it (ViewClear moves what stands there).
+H.SURF = {
+	Vector2.new(-985, -20),
+	Vector2.new(-860, -72),
+	Vector2.new(-700, -56),
+	Vector2.new(-600, -20),
+	Vector2.new(-574, 0),
+}
+
 -- The first-arrival camera (client VistaReveal): studs above the ground and behind the character, degrees tilted up.
 -- ArrivalTerrain cuts the brow to these, so change them together.
 H.REVEAL = { up = 34, back = 40, tilt = 18, fov = 80, hold = 1.5, ease = 3.5 }

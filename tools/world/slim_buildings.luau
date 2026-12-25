@@ -58,11 +58,15 @@ end
 -- the largest plain pieces under `root`: whole sub-models where they are plain, single parts elsewhere
 local function plainPieces(root: Instance, out: { Instance })
 	for _, child in root:GetChildren() do
+		-- an earlier run's own holder is never a piece: a copy that lost its SLIM setting would move into itself
+		if child.Name == "Slim" and child:IsA("Model") then
+			continue
+		end
 		if isPlain(child) then
 			if child:IsA("BasePart") or child:FindFirstChildWhichIsA("BasePart", true) then
 				table.insert(out, child)
 			end
-		elseif child:IsA("Folder") or (child:IsA("Model") and #CS:GetTags(child) == 0 and child.Name ~= "Slim") then
+		elseif child:IsA("Folder") or (child:IsA("Model") and #CS:GetTags(child) == 0) then
 			plainPieces(child, out)
 		end
 	end
@@ -95,10 +99,10 @@ local function visit(model: Model)
 	else
 		local pieces: { Instance } = {}
 		plainPieces(model, pieces)
-		if #pieces == 0 then
+		local slim = model:FindFirstChild("Slim") :: Model?
+		if #pieces == 0 and not slim then
 			return
 		end
-		local slim = model:FindFirstChild("Slim") :: Model?
 		if not slim then
 			local new = Instance.new("Model")
 			new.Name = "Slim"

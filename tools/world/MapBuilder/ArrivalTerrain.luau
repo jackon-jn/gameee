@@ -47,8 +47,8 @@ return function(Kit: any): string
 		Vector2.new(-640, 4),
 		Vector2.new(-552, 0),
 	}
-	-- The long surf slope north of the path stays plain grass (surfing works on it) and nothing is built on it:
-	-- hill (0, -20) -> (-860, -72) -> (-700, -56) -> (-600, -20) -> (-560, -4), into the path before the gate.
+	-- The long surf slope north of the path stays plain grass (surfing works on it) and nothing is built on it
+	-- (HubLayout.SURF).
 	local function distance(p: Vector2, line: { Vector2 }): number
 		local best = math.huge
 		for i = 2, #line do

@@ -137,7 +137,7 @@ return function(Kit: any): string
 	for _, x in { -30, 0, 30 } do
 		box("BridgePier", Vector3.new(5, 5, 16), CFrame.new(water + Vector3.new(x, 1.5, 0)), 160, false)
 	end
-	for i, stall in { { -628, -17 }, { -610, 21 }, { -590, -16 }, { -574, 20 }, { -536, -18 }, { -512, 17 } } do
+	for i, stall in { { -640, -13 }, { -610, 21 }, { -592, 19 }, { -574, 20 }, { -536, -18 }, { -512, 17 } } do
 		local at = ground(stall[1], stall[2])
 		local width = 9 + i % 3 * 2
 		box("Stall", Vector3.new(width, 5, 7), CFrame.new(at + Vector3.yAxis * 2.5), 120, true)
@@ -158,7 +158,7 @@ return function(Kit: any): string
 	for _, npc in
 		{
 			{ x = -874, z = -27, label = "Traveller", giver = "hilltraveller" },
-			{ x = -628, z = -11, label = "Stallkeeper", giver = "stallkeeper" },
+			{ x = -640, z = -8, label = "Stallkeeper", giver = "stallkeeper" },
 		}
 	do
 		local at = ground(npc.x, npc.z) + Vector3.yAxis * 2.5
