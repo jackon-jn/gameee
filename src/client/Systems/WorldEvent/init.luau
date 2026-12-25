@@ -6,7 +6,7 @@
 -- It draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
 -- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
 -- counts down to the boss while the beacon burns, then the time left in the fight. While the boss has put the site's
--- fire out, our minimap mark moves to that fire and, near it, the beacon line asks to relight it.
+-- fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +17,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local MapArt = require(script.Parent.Parent.MapArt)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
@@ -24,6 +25,7 @@ local Minimap = require(script.Parent.Minimap)
 
 local LOOK = GlowConfig.EVENT_BEACON
 local TOAST = Color3.fromRGB(255, 178, 102)
+local FLAG_SIZE = 32 -- px: the flag over a fire that is out
 local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows and the fire's news counts
 local LINE_WIDTH, LINE_TALL = 240, 24 -- px: the beacon line; on touch it is as wide as the time badge
 
@@ -95,6 +97,25 @@ local function plate(model: Model, root: BasePart, name: string): (BillboardGui,
 	return gui, fill, left
 end
 
+-- The flag over a fire that is out, seen through walls as far as the plate. It is no minimap mark: that one lays a gold
+-- disc over the ground, where the boss's red ring has to be seen.
+local function fireFlag(at: Vector3): Attachment
+	local spot = Instance.new("Attachment")
+	spot.Name = "EventFire"
+	spot.Position = at + Vector3.new(0, 4, 0)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(FLAG_SIZE, FLAG_SIZE)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = PLATE_RANGE
+	gui.LightInfluence = 0
+	gui.Parent = spot
+	local flag = MapArt.image(gui, "flag", FLAG_SIZE)
+	flag.Position = UDim2.fromScale(0.5, 0.5)
+	flag.ImageColor3 = TOAST
+	spot.Parent = workspace.Terrain
+	return spot
+end
+
 -- The beacon line: a slim strip under the minimap's texts and, with a mouse or gamepad, under the menu row there (both
 -- screens use the same safe insets). Hidden until a beacon burns.
 local function beaconLine(): (Frame, TextLabel)
@@ -131,23 +152,14 @@ function WorldEvent.start()
 	local columnSite: WorldLayout.Site? = nil
 	local ours: Vector2? = nil -- where we put the minimap beacon (nil: the player tracks a spot of their own)
 
-	-- The beacon may be moved or taken away only while it still stands where we put it.
-	local function isOurs(): boolean
-		local at = Minimap.beacon()
-		return at ~= nil and ours ~= nil and (Vector2.new(at.X, at.Z) - ours).Magnitude < 1
-	end
-
-	local function mark(x: number, z: number)
-		ours = Vector2.new(x, z)
-		Minimap.setBeacon(x, z)
-	end
-
 	local function clear()
 		if column then
 			column:Destroy()
 		end
 		column, columnSite = nil, nil
-		if isOurs() then
+		-- only while it still stands where we put it: the player may have moved it since
+		local at = Minimap.beacon()
+		if at and ours and (Vector2.new(at.X, at.Z) - ours).Magnitude < 1 then
 			Minimap.setBeacon(nil, nil)
 		end
 		ours = nil
@@ -173,7 +185,8 @@ function WorldEvent.start()
 		p.Parent = workspace
 		column, columnSite = p, site
 		if Minimap.beacon() == nil then
-			mark(site.at.X, site.at.Y)
+			ours = site.at
+			Minimap.setBeacon(site.at.X, site.at.Y)
 		end
 	end
 
@@ -209,20 +222,21 @@ function WorldEvent.start()
 
 	-- The boss put the site's fire out, or a player lit it again. Only the first time in a fight gets a toast.
 	local lastFire: Vector3? = nil
+	local flag: Attachment? = nil
 	local told = false
 	local function fireChanged(announce: boolean)
 		local site = siteById(workspace:GetAttribute("EventSite"))
 		local fire = workspace:GetAttribute("EventFire")
 		local wasOut = lastFire
 		lastFire = if typeof(fire) == "Vector3" then fire else nil
+		if flag then
+			flag:Destroy()
+		end
+		flag = if lastFire then fireFlag(lastFire) else nil
 		if not site or workspace:GetAttribute("EventState") ~= "Active" then
 			return
 		end
 		countdown("Active", site)
-		if isOurs() then
-			local at = if lastFire then Vector2.new(lastFire.X, lastFire.Z) else site.at
-			mark(at.X, at.Y)
-		end
 		if lastFire and announce and not told and byCamera(lastFire) then
 			told = true
 			Banners.toast(`The {fireName(site)} is out`, `Relight it and {foeName()} staggers.`, TOAST)
@@ -262,7 +276,7 @@ function WorldEvent.start()
 		elseif state == "Active" then
 			Banners.toast(`{foe} has come to {site.name}`, "Strike, mend or tend the fire to be paid.", TOAST)
 		elseif state == "Won" then
-			Banners.toast(`{foe} has fallen`, "If you fought it, your reward lies where it fell.", TOAST)
+			Banners.toast(`{foe} has fallen`, "If you fought or helped, your reward lies where it fell.", TOAST)
 		elseif state == "Lost" then
 			Banners.toast(`{foe} has gone from {site.name}`, "The beacon burns out.", TOAST)
 		end

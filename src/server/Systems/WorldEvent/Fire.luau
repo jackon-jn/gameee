@@ -9,7 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local Boss = require(script.Parent.Boss)
 
-local OVER_BOWL = 8 -- studs from a bowl within which a flame is its own
+local OVER_BOWL = 8 -- studs from the top of a bowl within which a flame is its own
 
 local Fire = {}
 
@@ -34,11 +34,14 @@ local function flameOf(home: Vector3): BasePart?
 	local bowl = nearest("AmbientLoop", home, C.ARENA_RADIUS, function(inst)
 		return if inst:GetAttribute("Loop") == "FireLoop" then inst else nil
 	end)
-	return if bowl
-		then nearest("TorchFlicker", bowl.Position, OVER_BOWL, function(light)
-			return light.Parent
-		end)
-		else nil
+	if not bowl then
+		return nil
+	end
+	-- from its top: the map sinks a bowl into the ground, however far that is
+	local top = bowl.Position + Vector3.new(0, bowl.Size.Y / 2, 0)
+	return nearest("TorchFlicker", top, OVER_BOWL, function(light)
+		return light.Parent
+	end)
 end
 
 -- Puts a flame out and returns what lights it again just as it was.

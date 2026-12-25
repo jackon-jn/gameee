@@ -27,7 +27,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
 | `ArrivalPad` | SpawnLocation in the capital gatehouse; joins and respawns use them in turn | none | Arrivals (server) |
 | `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; `FarGlowAt` number, optional (default 1500; the World Tree crowns use 400, since their leaf material reads dark brown from below); Neon in `GlowColor` only while the camera is over `FarGlowAt` studs away, its own Material and Color up close | Ambience (client) |
-| `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
+| `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera); WorldEvent (server: finds the beacon's flame) |
 | `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
 | `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
 | `GiantHand`, `GiantHead` | BasePart or Model of the sleeping giant, pivot at the joint | none | Giant (client) |
@@ -46,7 +46,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
-| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client) |
+| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client); WorldEvent (server: finds the beacon's bowl by `FireLoop`) |
 | `SkyGate` | invisible anchored Part in front of the sky archipelago's portal arch, LookVector toward where arrivals land | none | PlayerIsland (server) |
 | `EcoCreature` | Model the Ecosystem server makes, with a hidden anchored `Root` | `EcoSpecies`, `EcoState`, `EcoFrom`, `EcoTo`, `EcoT0`, `EcoSpeed`, `EcoYaw` (drakes: `EcoCenter`, `EcoRadius`, `EcoOmega`, `EcoPhase`, `EcoAlt`; skirmish knights: `EcoFaction`), server writes all | Ecosystem (client) |
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
@@ -1106,7 +1106,8 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **What clients see.**
   - A toast with the time until the boss comes.
   - A beacon line under the minimap's menu row (it keeps under it on every device): "Foe in m:ss · <site>" while the beacon burns, then "m:ss left · <site>" while the boss stands, or "m:ss · Relight the <fire>" near a site whose fire is out; the time comes first, so a narrow line cuts the site name, never the countdown. Hidden at other times, and with the HUD while a map or the Bag is open.
-  - The site on the minimap, unless the player tracks a spot of their own. While the site's fire is out the mark stands at that fire.
+  - The site on the minimap, unless the player tracks a spot of their own.
+  - A small flag over the site's fire while it is out, seen through walls.
   - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
 - **The boss.** `GATHER` (60) seconds later the mini-boss that was drawn (`EventBoss`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
   - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
@@ -1136,7 +1137,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - Standing in the arena without fighting pays nothing.
   - The hold on the fire is timed by the client, so a cheater can skip it. The server checks what it can see: the fire is out, and the player is alive, in the arena, able to be hit, and within `FIRE.range` + `FIRE.slack` of it. It sets the pace itself, so the boss is never held down (under 10% of the fight, in the spec).
   - Hovering high above the boss does not count (`ARENA_HEIGHT`).
-  - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting pays.
+  - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting or helping pays.
   - Only players in the server when the boss falls are paid.
 
 ### Boss credit (shared `BossCredit`, server `WorldEvent/Credit`)

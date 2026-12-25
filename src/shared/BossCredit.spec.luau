@@ -75,6 +75,13 @@ return function()
 	parts = BossCredit.parts(l)
 	assert(near(parts[5], FLOOR) and near(parts[1], 1), "tending the site earns the floor")
 
+	-- a fire lit again before anybody has hurt the boss counts all the same
+	l = BossCredit.new()
+	BossCredit.tended(l, 5)
+	BossCredit.hit(l, 1, 500, 500, 1000)
+	BossCredit.hit(l, 1, 500, 0, 1000)
+	assert(near(BossCredit.parts(l)[5], FLOOR), "the first hit on a whole boss forgets no help")
+
 	-- a boss that went home and healed up owes last fight's helper nothing
 	l = BossCredit.new()
 	BossCredit.hit(l, 1, 500, 500, 1000)
