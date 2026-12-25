@@ -17,6 +17,7 @@ local Stage = {}
 Stage.GOLD = Color3.fromRGB(255, 172, 58)
 Stage.EMBER = Color3.fromRGB(255, 134, 30) -- the same light where it is hottest: stars and ribbons stay gold in daylight
 Stage.DEEP = Color3.fromRGB(30, 24, 78)
+Stage.VIOLET = Color3.fromRGB(122, 62, 236)
 Stage.CARDS = { "Sun", "Moon", "Star", "Tower", "Wheel" }
 
 local ID = "FateCards"

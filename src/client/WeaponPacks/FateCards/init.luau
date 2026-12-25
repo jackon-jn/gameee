@@ -77,7 +77,7 @@ local pack = {
 		)
 	end,
 
-	hit = function(held: Held, target: Model, at: Vector3, step: number, _stab: boolean, heavy: boolean)
+	hit = function(held: Held, target: Model, _at: Vector3, step: number, _stab: boolean, heavy: boolean)
 		local body = held.char.PrimaryPart
 		local way = if body then body.CFrame.LookVector else Vector3.zAxis
 		Stage.flash(target, heavy)
@@ -87,27 +87,39 @@ local pack = {
 		local cuts = CUTS[step] or CUTS[1]
 		local first = os.clock() - (struck[held.char] or 0) > 0.09 -- the others in one blow get one small cut each
 		struck[held.char] = os.clock()
-		local face = CFrame.lookAlong(Vector3.zero, way)
 		local middle, size = Stage.box(target)
 		local tall = size.Y > 8
-		local place = if tall then middle + Vector3.new(0, size.Y * 0.18, 0) else at + Vector3.new(0, 0.5, 0)
-		local eye = (place - workspace.CurrentCamera.CFrame.Position).Magnitude
+		local place = middle + Vector3.new(0, if tall then size.Y * 0.18 else 0.5, 0)
+		local camera = workspace.CurrentCamera.CFrame.Position
+		local eye = (place - camera).Magnitude
 		local big = math.clamp(size.Y / 5.5, 1, 1.8) * math.clamp(eye / 22, 0.45, 1.25) * (if first then 1 else 0.5)
 		local lift = math.max(size.X, size.Z) / 2 + 1
+		-- drawn flat to whoever looks: seen from the side or by the one who is hit it is the same whole crescent
+		local view = CFrame.lookAt(camera, place)
+		local right = view.RightVector
+		if right:Dot(way:Cross(Vector3.yAxis)) < 0 then
+			right = -right
+		end
+		local function flat(v: Vector3): Vector3
+			return right * v.X + view.UpVector * v.Y
+		end
+		if step == 5 then -- the two bows cross above their middle: the crossing belongs on the chest
+			place -= view.UpVector * 1.4 * big
+		end
 		for i, cut in cuts do
 			if i > 1 and not first then
 				break
 			end
 			Light.cut(
 				place,
-				face:VectorToWorldSpace(cut.way) * big,
-				face:VectorToWorldSpace(cut.bow) * big,
+				flat(cut.way) * big,
+				flat(cut.bow) * big,
 				cut.wide * big,
 				if heavy then 0.27 else 0.19,
 				lift
 			)
 		end
-		local along = face:VectorToWorldSpace(cuts[1].way)
+		local along = flat(cuts[1].way)
 		Stage.star(
 			place - way * 0.6,
 			if heavy then 1.5 else 0.8,

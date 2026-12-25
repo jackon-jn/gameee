@@ -13,7 +13,7 @@ type Beams = { part: Part, list: { { beam: Beam, a: Attachment, b: Attachment, w
 
 local HOT = Color3.fromRGB(255, 232, 178)
 local COMET: { Layer } = {
-	{ color = Stage.EMBER, wide = 1, emission = 0.35, brightness = 2, offset = 0 },
+	{ color = Stage.VIOLET, wide = 1.35, emission = 0.2, brightness = 1.6, offset = 0 },
 	{ color = Stage.GOLD, wide = 0.55, emission = 0.5, brightness = 2.4, offset = 0.1 },
 	{ color = HOT, wide = 0.18, emission = 0.7, brightness = 2.4, offset = 0.2 },
 }
@@ -95,6 +95,7 @@ function Light.comet(wide: number, long: number, where: (t: number) -> Vector3):
 end
 
 -- One cut: a bow with a point at each end through `at`. `way` runs along it, `bow` is how far its middle stands out.
+-- Both must lie across the line of sight: a beam turns to the eye by itself, so halves that run at the eye come apart.
 -- It is there at once, grows a little and thins out.
 function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: number, lift: number)
 	local half, long = way.Unit, way.Magnitude / 2
@@ -104,12 +105,21 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 		local thin = wide * (1 - Stage.ease(t, life * 0.3, life))
 		local h, b = long * grown, bow * grown
 		local middle = at + b * 0.5
+		-- the dark rim lies only round the two points, never across the middle, and it is gone before the gold
+		local rim = Stage.ease(t, life * 0.2, life * 0.6)
+		local dark = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 1),
+			NumberSequenceKeypoint.new(0.45, rim),
+			NumberSequenceKeypoint.new(1, rim),
+		})
 		for i, beams in { right, left } do
+			beams.list[1].beam.Transparency = dark
 			local side = if i == 1 then half else -half
 			local reach = middle + side * h - b
 			-- a parabola's half as a beam: both bends point at the spot half way out on the level of the middle
-			-- it begins a little on the other side: the halves overlap, so no seam is seen from close by
-			lay(beams, middle - side * h * 0.05, side * h * 0.36, reach, (side * h / 2 - b) * (2 / 3), thin, 0)
+			-- it begins a hair on the other side: the halves overlap, so no seam is seen from close by
+			lay(beams, middle - side * h * 0.01, side * h * 0.36, reach, (side * h / 2 - b) * (2 / 3), thin, 0)
 		end
 	end, function()
 		right.part:Destroy()

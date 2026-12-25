@@ -211,6 +211,13 @@ local function step(rig: Rig, dt: number)
 			shape(second:GetChildren(), left, book, rig.open, wide)
 			local cover = second:FindFirstChild("Front")
 			local steel = if cover and cover:IsA("BasePart") then 1 - cover.LocalTransparencyModifier else 1
+			if first then -- close to the eye half faded covers are a ghost: there they are whole or not there
+				for _, part in second:GetChildren() do
+					if part:IsA("BasePart") then
+						part.LocalTransparencyModifier = if steel > 0.5 then 0 else 1
+					end
+				end
+			end
 			put(rig.block, book, if rig.open < 0.2 and steel > 0.5 then BOOK else 0)
 		end
 	end
@@ -225,7 +232,7 @@ local function step(rig: Rig, dt: number)
 		rig.light.CFrame = book * CFrame.new(0, 0.35, 0)
 		if rig.lamp then
 			local day = Lighting.ClockTime > 6 and Lighting.ClockTime < 18.5
-			rig.lamp.Brightness = (if day then 0.25 else 0.9) * rig.open * rig.shown
+			rig.lamp.Brightness = (if day then 0.25 else 0.4) * rig.open * rig.shown
 		end
 		rig.rising.Rate = rig.open * rig.shown * (7 + 12 * rig.power) * math.max(rig.scale, 0.4)
 	end
@@ -399,7 +406,7 @@ local function rigOf(char: Model, root: BasePart, left: BasePart?, scale: number
 	rising.Parent = light
 	-- the open pages light the wielder and the cards round them
 	local lamp = Instance.new("PointLight")
-	lamp.Shadows, lamp.Color, lamp.Range, lamp.Brightness = false, Stage.GOLD, 8, 0
+	lamp.Shadows, lamp.Color, lamp.Range, lamp.Brightness = false, Stage.GOLD, 13, 0
 	lamp.Parent = light
 	light.Parent = Kit.folder()
 	rig.light, rig.rising, rig.lamp = light, rising, lamp

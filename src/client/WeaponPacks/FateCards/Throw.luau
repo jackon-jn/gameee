@@ -19,6 +19,7 @@ local STICK = 0.12
 local SWING = 4 -- studs a card swings out past the wielder's shoulder,
 local OUT = 24 -- and after how many studs it is back on its line at the latest
 local TAIL = 0.17 -- seconds of its way that glow
+local FLYING = 1.3 -- how much larger than in the hand a card flies, so that a blow reads from behind
 local BODY = 5.5 -- height of a body that cards are made for: on taller ones they grow
 
 -- For every blow the edge of the card's disc in the space of the flight (its normal) and its spin (radians a second).
@@ -64,7 +65,7 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local first = ViewAngle.first()
 	local far, tall, lift = ahead(from, way)
 	local big = math.clamp(tall / BODY, 1, 2.6)
-	local size = plane.size * (if name == "Great" then 1.1 else 1)
+	local size = plane.size * (if name == "Great" then 1.1 else 1) * (if first then 1 else FLYING)
 	local piece = Stage.take(name)
 	local back = math.min(far, OUT)
 	-- straight ahead it would fly hidden behind its own wielder: left and right in turn it goes round
