@@ -91,7 +91,7 @@ def plate(name, shapes, place, thick, high=0.0, bevel=0.02, grid=0.32, gold=Fals
     bm = bmesh.new()
     plan = bm.loops.layers.uv.new("plan")
     for shape in shapes:
-        shape = shape.simplify(0.012)
+        shape = shape.simplify(0.012).segmentize(grid * 1.3)  # a long straight side would cut across the round body
         points, edges = [], []
         for loop in [shape.exterior, *shape.interiors]:
             c = list(loop.coords)[:-1]
@@ -376,8 +376,8 @@ print("PIECE painting done", flush=True)
 SKINS = [skin(k) for k in ("painted", "plain", "gold")]
 pieces = [o for o in bpy.data.objects if o.type == "MESH"]
 for o in pieces:
+    kept = [p.material_index for p in o.data.polygons]  # before the clear, which sets them all to 0
     o.data.materials.clear()
-    kept = [p.material_index for p in o.data.polygons]
     for s in SKINS:
         o.data.materials.append(s[0])
     o.data.polygons.foreach_set("material_index", kept)
