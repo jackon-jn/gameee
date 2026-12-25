@@ -1,9 +1,9 @@
 --!strict
--- The rune stag, client half: K (L3, or the Stag button on touch) calls it or sends it away, the prompt on it gets on.
--- The server says who rides (Player attribute "Riding"); this half then moves the rider's own character the way surfing
--- does: PlatformStand, with a LinearVelocity and an AlignOrientation on the root. Numbers: Shared.MountConfig.
--- Stag.luau draws every player's stag, Fx.luau the rider's camera and wind, Hud.luau the keys. Contract:
--- docs/MVP-SPEC.md "Mount".
+-- Mounts, client half: K (L3, or the mount's button on touch) calls the player's mount or sends it away, the prompt on it
+-- gets on. The server says who rides (Player attribute "Riding") and what (MountId, MountSkin); this half then moves the
+-- rider's own character the way surfing does: PlatformStand, with a LinearVelocity and an AlignOrientation on the root,
+-- steered by the file of the mount's kind (Land.luau). Numbers: Shared.MountConfig. Look.luau draws every player's
+-- mount, Fx.luau the rider's camera and wind, Hud.luau the keys. Contract: docs/MVP-SPEC.md "Mount".
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,52 +16,31 @@ local Banners = require(script.Parent.Banners)
 local Dialogue = require(script.Parent.Dialogue)
 local Fx = require(script.Fx)
 local Hud = require(script.Hud)
+local Land = require(script.Land)
+local Look = require(script.Look)
 local Sounds = require(script.Parent.Parent.Sounds)
-local Stag = require(script.Stag)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
 
+local MOVERS = { Land = Land } -- by the row's `kind`
 local TAG = "Mount"
 local CALL_SLOT = 6 -- in the touch row, left of Surf
 local PRIORITY = 1500 -- over the skill bar, the menu and Movement, under the open Bag (2000)
-local SPRING = 12 -- per second, pulls the root toward the ride height
-local MAX_VERTICAL = 90 -- studs a second the spring may ask for
-local FORCE_G = 6 -- the stag's push in body weights, as the surfboard's
-local LEAN, MAX_LEAN = 0.05, 0.15 -- radians of roll per radian a second of turning, and the most
+local FORCE_G = 6 -- the mount's push in body weights, as the surfboard's
 local EXIT_SPEED = 20 -- forward speed kept when the ride ends
-local HOP_ASIDE, HOP_UP, HOP_TIME = 16, 20, 0.3 -- studs a second and seconds, getting off beside the stag
-local WADE = 3.5 -- studs of water over the hooves that end the ride
-local NOSE = 3.5 -- studs from the rider to the stag's nose
-local STEP = 2.2 -- studs over the hooves: a wall is felt for from here, lower things are stepped on
-local BRAKE = 0.1 -- seconds ahead a wall is felt for
-local STAIR = MountConfig.STEEP / math.sqrt(1 - MountConfig.STEEP ^ 2) -- studs the steepest climbable stair goes back per stud up
-local ANSWER_IN = 1.5 -- seconds a called stag has to appear before the player hears that it found no room
+local HOP_ASIDE, HOP_UP, HOP_TIME = 16, 20, 0.3 -- studs a second and seconds, getting off beside the mount
+local ANSWER_IN = 1.5 -- seconds a called mount has to appear before the player hears that it found no room
 local SETTLE = 0.5 -- seconds after getting on before the touch button gets off: it stands where "Ride" was
 local CHARACTERS_EVERY = 0.5 -- seconds between looks at which characters the rays must miss
 
 local player = Players.LocalPlayer
 local Mount = {}
 
-type Ride = {
-	hum: Humanoid,
-	root: BasePart,
-	attach: Attachment,
-	lv: LinearVelocity,
-	ao: AlignOrientation,
-	heading: Vector3,
-	speed: number,
-	vy: number,
-	onGround: boolean,
-	hopping: boolean,
-	lastPos: Vector3,
-	charactersAt: number,
-	conns: { RBXScriptConnection },
-}
-
-local ride: Ride? = nil
+local ride: Land.Ride? = nil
 local galloping, lookingBack = false, false -- the keys now held
-local waitingAt: CFrame? = nil -- where the player's own stag last waited: the seat, facing its way
-local ownStag: BasePart? = nil -- the last anchor of the player's own stag; gone from the world when it left
+local held: Land.Held = { gallop = false, lookBack = false, stopped = false } -- what the mover hears of them
+local waitingAt: CFrame? = nil -- where the player's own mount last waited: the seat, facing its way
+local ownMount: BasePart? = nil -- the last anchor of the player's own mount; gone from the world when it left
 local nextCall = 0 -- os.clock before which a call is not sent
 local rideKeys: InputContext
 local padOff: InputAction -- B also closes books and talks, so it only gets off when none is open
@@ -71,9 +50,11 @@ local mountedAt = 0 -- os.clock
 local solid = RaycastParams.new()
 solid.RespectCanCollide = true
 solid.IgnoreWater = true
-local water = RaycastParams.new()
-water.FilterType = Enum.RaycastFilterType.Include
-water.FilterDescendantsInstances = { workspace.Terrain }
+
+-- The row of the mount a call brings, or that is being ridden; nil while the player owns none.
+local function myRow(): MountConfig.Mount?
+	return MountConfig.MOUNTS[player:GetAttribute("MountId") :: any]
+end
 
 local function missCharacters()
 	local chars: { Instance } = {}
@@ -137,7 +118,7 @@ local function endRide(exit: Vector3?)
 	task.spawn(tellOff)
 end
 
--- Gets off to the stag's left, or to its right when only that side is free.
+-- Gets off to the mount's left, or to its right when only that side is free.
 local function getOff()
 	local r = ride
 	if not r then
@@ -153,7 +134,7 @@ local function getOff()
 		aside = -aside
 	end
 	endRide(aside + Vector3.new(0, HOP_UP, 0))
-	-- A humanoid with no key held stops itself in the air at once, which would leave the rider inside the stag.
+	-- A humanoid with no key held stops itself in the air at once, which would leave the rider inside the mount.
 	local over = os.clock() + HOP_TIME
 	local push: RBXScriptConnection
 	push = RunService.PreSimulation:Connect(function()
@@ -163,29 +144,6 @@ local function getOff()
 		end
 		root.AssemblyLinearVelocity = Vector3.new(aside.X, root.AssemblyLinearVelocity.Y, aside.Z)
 	end)
-end
-
--- The wall ahead, or nil. Each height looks twice, a stud apart: a stair's upper look goes deeper, a wall's does not.
-local function wallAhead(pos: Vector3, look: Vector3, reach: number): RaycastResult?
-	for _, up in { STEP - MountConfig.SEAT_HEIGHT, 0 } do
-		local low = workspace:Raycast(pos + Vector3.new(0, up, 0), look * reach, solid)
-		if low and low.Normal.Y < MountConfig.STEEP then
-			local high = workspace:Raycast(pos + Vector3.new(0, up + 1, 0), look * reach, solid)
-			if high and high.Normal.Y < MountConfig.STEEP and high.Distance - low.Distance < STAIR then
-				return low
-			end
-		end
-	end
-	return nil
-end
-
--- True when more than WADE studs of water stand over the hooves.
-local function tooDeep(pos: Vector3): boolean
-	local above = Vector3.new(0, 4, 0)
-	local hit = workspace:Raycast(pos + above, -above - Vector3.new(0, MountConfig.SEAT_HEIGHT, 0), water)
-	return hit ~= nil
-		and hit.Material == Enum.Material.Water
-		and hit.Position.Y - (pos.Y - MountConfig.SEAT_HEIGHT) > WADE
 end
 
 local function step(dt: number)
@@ -206,74 +164,27 @@ local function step(dt: number)
 		return endRide(Vector3.zero)
 	end
 	r.lastPos = pos
-	if tooDeep(pos) then
-		Banners.toast("Too deep for the stag", nil, Theme.MUTED)
-		return endRide()
-	end
 	if os.clock() >= r.charactersAt then
 		r.charactersAt = os.clock() + CHARACTERS_EVERY
 		missCharacters()
 	end
-	local stopped = busy()
-	padOff.Enabled = not stopped and player:GetAttribute("Reading") == nil
-
-	-- the ground: the seat is SEAT_HEIGHT along its normal, so the hooves stay on a slope the stag leans with
-	local hit = workspace:Raycast(pos, Vector3.new(0, -(MountConfig.SEAT_HEIGHT / MountConfig.STEEP + 2), 0), solid)
-	local normal = if hit then hit.Normal else Vector3.yAxis
-	local target = if hit then hit.Position.Y + MountConfig.SEAT_HEIGHT / math.max(normal.Y, MountConfig.STEEP) else 0
-	local gap = if hit then pos.Y - target else math.huge
-	if r.hopping and r.vy < 0 and gap <= 0.5 then
-		r.hopping = false
+	held.stopped = busy()
+	held.lookBack = lookingBack
+	-- a Shift already held while getting on sends no press
+	held.gallop = galloping or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+	padOff.Enabled = not held.stopped and player:GetAttribute("Reading") == nil
+	local over = MOVERS[r.row.kind].step(r, held, dt)
+	if over then
+		Banners.toast(over, nil, Theme.MUTED)
+		return endRide()
 	end
-	r.onGround = gap <= 1.5 and not r.hopping
-
-	-- where to: looking back, the stag holds its line
-	local was = r.heading
-	local move = hum.MoveDirection
-	local wish = if stopped or move.Magnitude < 0.1 then Vector3.zero elseif lookingBack then was else flat(move)
-	if r.onGround then
-		-- a Shift already held while getting on sends no press
-		local fast = galloping or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-		local wanted = if wish == Vector3.zero then 0 else MountConfig.topSpeed(fast)
-		r.speed = MountConfig.nextSpeed(r.speed, wanted, dt)
-	end
-	r.heading = SurfConfig.steer(was, wish, MountConfig.maxTurn(r.speed, dt))
-
-	local wall = wallAhead(pos, r.heading, NOSE + r.speed * BRAKE)
-	if wall then
-		if -wall.Normal:Dot(r.heading) > 0.7 then -- head-on: pull up with the nose just short of it
-			r.speed = math.min(r.speed, math.max(0, wall.Distance - NOSE) / BRAKE)
-		else -- along it
-			local slide = flat(r.heading - wall.Normal * r.heading:Dot(wall.Normal))
-			r.heading = if slide == Vector3.zero then r.heading else slide
-		end
-	end
-
-	local climb: number
-	if r.onGround then
-		local rise = -(normal.X * r.heading.X + normal.Z * r.heading.Z) / math.max(normal.Y, MountConfig.STEEP)
-		r.vy = math.clamp((target - pos.Y) * SPRING + rise * r.speed, -MAX_VERTICAL, MAX_VERTICAL)
-		climb = r.vy
-	else
-		r.vy -= workspace.Gravity * dt
-		climb = r.vy + workspace.Gravity * dt / 2 -- the step's mean, so a slow phone jumps as high
-	end
-
-	local turn = math.atan2(was.X * r.heading.Z - was.Z * r.heading.X, was:Dot(r.heading)) / dt
-	local up = if r.onGround then normal else Vector3.yAxis
-	local along = r.heading - up * r.heading:Dot(up)
-	r.ao.CFrame = CFrame.lookAlong(Vector3.zero, if along.Magnitude > 0.01 then along.Unit else r.heading, up)
-		* CFrame.Angles(0, 0, -math.clamp(turn * LEAN, -MAX_LEAN, MAX_LEAN))
-	r.lv.VectorVelocity = r.heading * r.speed + Vector3.new(0, climb, 0)
 	Fx.setSpeed(r.speed)
 end
 
 local function jump()
 	local r = ride
-	if r and r.onGround and not busy() then
-		r.onGround, r.hopping = false, true
-		r.vy = MountConfig.JUMP_SPEED
-		Sounds.play("Whoosh", r.root, 0.3)
+	if r and not busy() then
+		MOVERS[r.row.kind].jump(r)
 	end
 end
 
@@ -293,7 +204,8 @@ local function startRide()
 	if ride then
 		return
 	end
-	if not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") or busy() then
+	local row = myRow()
+	if not row or not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") or busy() then
 		task.spawn(tellOff)
 		return
 	end
@@ -324,11 +236,13 @@ local function startRide()
 	ao.Parent = root
 
 	ride = {
+		row = row,
 		hum = hum,
 		root = root,
 		attach = attach,
 		lv = lv,
 		ao = ao,
+		solid = solid,
 		heading = heading,
 		speed = 0,
 		vy = 0,
@@ -342,7 +256,7 @@ local function startRide()
 		},
 	}
 	rideKeys.Enabled = true
-	for _, name in { "MovementButton", "SurfButton" } do -- a dash or a surfboard would fight the stag
+	for _, name in { "MovementButton", "SurfButton" } do -- a dash or a surfboard would fight the mount
 		local gui = (player :: any).PlayerGui:FindFirstChild(name)
 		if gui and gui:IsA("ScreenGui") and gui.Enabled then
 			gui.Enabled = false
@@ -359,17 +273,17 @@ local function startRide()
 			end
 		end,
 	})
-	Fx.begin()
-	Sounds.play("Whoosh", root)
+	Fx.begin(row)
+	Sounds.play(row.sounds.call, root)
 end
 
-local function stagNear(): boolean
+local function mountNear(): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return root ~= nil
 		and root:IsA("BasePart")
-		and ownStag ~= nil
-		and ownStag.Parent ~= nil
-		and (root.Position - ownStag.Position).Magnitude <= MountConfig.SERVER_RANGE
+		and ownMount ~= nil
+		and ownMount.Parent ~= nil
+		and (root.Position - ownMount.Position).Magnitude <= MountConfig.SERVER_RANGE
 end
 
 local function call()
@@ -377,16 +291,17 @@ local function call()
 		return
 	end
 	nextCall = os.clock() + MountConfig.CALL_COOLDOWN + 0.2 -- a little over the server's, so no call is lost to lag
-	if player:GetAttribute("MountUnlocked") == true then
-		local calling, before = not stagNear(), ownStag
+	local row = myRow()
+	if row then
+		local calling, before = not mountNear(), ownMount
 		Net.fireServer("Mount.Call")
 		task.delay(ANSWER_IN, function()
-			if calling and not ride and ownStag == before then
-				Banners.toast("The stag finds no footing here", nil, Theme.MUTED)
+			if calling and not ride and ownMount == before then
+				Banners.toast(`The {row.short:lower()} cannot come here right now`, nil, Theme.MUTED)
 			end
 		end)
 	else
-		Banners.toast("No stag answers you yet", nil, Theme.MUTED)
+		Banners.toast("No mount answers you yet", nil, Theme.MUTED)
 	end
 end
 
@@ -443,30 +358,31 @@ local function makeInput()
 	rideKeys.Parent = ReplicatedStorage
 end
 
--- Touch has no K: a "Stag" button in the touch row, once the stag is earned and while on foot. While the stag waits it
--- reads "Ride" and gets on, as the minimap can cover the prompt on a phone. Returns what brings the button up to date.
+-- Touch has no K: a button with the mount's name in the touch row, once one is earned and while on foot. While it waits
+-- the button reads "Ride" and gets on, as the minimap can cover the prompt on a phone. Returns what brings the button up to date.
 local function makeCallButton(): () -> ()
 	local screen = Theme.screen("MountButton", 4)
-	local button = Theme.button(screen, "Stag", Theme.TEXT_SMALL)
+	local button = Theme.button(screen, "Ride", Theme.TEXT_SMALL)
 	button.AnchorPoint = Vector2.new(1, 1)
 	button.Size = UDim2.fromOffset(56, 56)
 	Theme.brown(button)
 	button.Activated:Connect(function()
-		if not stagNear() then
+		if not mountNear() then
 			call()
 		elseif not ride and not busy() then
 			Net.fireServer("Mount.Ride", true)
 		end
 	end)
 	local function place()
-		button.Text = if ownStag and ownStag.Parent then "Ride" else "Stag"
+		local row = myRow()
+		button.Text = if not row or (ownMount and ownMount.Parent) then "Ride" else row.short
 		button.Position = Theme.touchRowPosition(CALL_SLOT)
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			and player:GetAttribute("MountUnlocked") == true
+			and row ~= nil
 			and player:GetAttribute("Riding") ~= true
 	end
 	place()
-	player:GetAttributeChangedSignal("MountUnlocked"):Connect(place)
+	player:GetAttributeChangedSignal("MountId"):Connect(place)
 	player:GetAttributeChangedSignal("Riding"):Connect(place)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
@@ -474,10 +390,13 @@ local function makeCallButton(): () -> ()
 end
 
 local function waiting(part: BasePart)
-	Stag.add(part)
+	Look.add(part)
 	if part:GetAttribute("Owner") == player.UserId then
-		waitingAt, ownStag = part.CFrame, part
-		Sounds.play("Whoosh", part)
+		waitingAt, ownMount = part.CFrame, part
+		local row = MountConfig.MOUNTS[part:GetAttribute("MountId") :: any]
+		if row then
+			Sounds.play(row.sounds.call, part)
+		end
 		return
 	end
 	local prompt = part:WaitForChild("ProximityPrompt", 10)
@@ -489,12 +408,12 @@ end
 function Mount.start()
 	makeInput()
 	local updateButton = makeCallButton()
-	Stag.start()
+	Look.start()
 	TaggedSet.watch(TAG, function(part)
 		task.spawn(waiting, part)
 		updateButton()
 	end, function(part)
-		Stag.remove(part)
+		Look.remove(part)
 		task.defer(updateButton) -- once it has left the world
 	end)
 
@@ -503,7 +422,7 @@ function Mount.start()
 			startRide()
 			return
 		end
-		-- The server ended it. After a blow or a knock-down the stag waits right here, so the rider still hops clear.
+		-- The server ended it. After a blow or a knock-down the mount waits right here, so the rider still hops clear.
 		local r = ride
 		if
 			r

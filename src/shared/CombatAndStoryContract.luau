@@ -101,7 +101,7 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
 	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string", "number" } }, -- node, point, "hit" | "critical" | "hard", striker's UserId
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
-	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
+	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the mount, or sends away one that waits close by
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
 	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
@@ -229,6 +229,11 @@ Contract.SAVE = {
 		fields = { List = "{ {x: number, z: number, c: number, i: number?, n: string?} }" },
 	},
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
+	{
+		key = "Mounts",
+		owner = "Mount",
+		fields = { owned = "{ [mountId]: true }", selected = "string", skins = "{ [mountId]: string }" },
+	},
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
 	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },

@@ -7,7 +7,7 @@ Controls.KEYBOARD = {
 	{ "1 - 6", "Hotbar" },
 	{ "Q E R F C", "Skills" },
 	{ "L", "Lantern" },
-	{ "K", "Call or send away the stag" },
+	{ "K", "Call or send away your mount" },
 	{ "B / I", "Bag" },
 	{ "P", "Character" },
 	{ "M", "Map" },

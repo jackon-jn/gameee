@@ -1,6 +1,6 @@
 --!strict
 -- What the rider reads and touches: a key bar at the bottom centre, or on touch three buttons in the touch row, where
--- Dash, Surf and Stag stand on foot (Roblox's own jump button makes the stag jump). Built when a ride starts, rebuilt
+-- Dash, Surf and the mount's stand on foot (Roblox's own jump button makes it jump). Built when a ride starts, rebuilt
 -- when the input device changes, gone when the ride ends.
 local UserInputService = game:GetService("UserInputService")
 

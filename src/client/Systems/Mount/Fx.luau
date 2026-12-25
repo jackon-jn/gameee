@@ -14,7 +14,7 @@ local HOME_FOV = 70 -- the resting view; the camera's own value may still be eas
 local STREAKS = 40 -- a second at a full gallop
 local BACK_UNDO, BACK_TURN = "MountLookBackUndo", "MountLookBackTurn"
 local WALL_GAP = 0.6 -- studs the turned view stays off a wall
-local HEAD_ROOM = 9 -- studs ahead of the rider that the stag's antlers fill
+local HEAD_ROOM = 9 -- studs ahead of the rider that a stag's antlers fill
 local OVER_HEAD = Vector3.new(0, 1.5, 0) -- where the view turns when it would land in the antlers
 
 local viewParams = RaycastParams.new()
@@ -25,6 +25,7 @@ local Fx = {}
 
 local conn: RBXScriptConnection? = nil
 local active = false
+local row: MountConfig.Mount = MountConfig.MOUNTS[MountConfig.DEFAULT] -- the mount now ridden, or last
 local speed = 0
 local ownFov: number? = nil -- the view before it widened; nil while it is not widened
 local wind: Part? = nil
@@ -74,7 +75,7 @@ end
 
 local function step(dt: number)
 	local camera = workspace.CurrentCamera
-	local share = math.clamp((speed - MountConfig.TROT) / (MountConfig.GALLOP - MountConfig.TROT), 0, 1)
+	local share = math.clamp((speed - row.trot) / (row.gallop - row.trot), 0, 1)
 	if camera.CameraType ~= Enum.CameraType.Scriptable then -- the Bag and the scenes own the view of theirs
 		if share > 0 and ownFov == nil then
 			ownFov = HOME_FOV
@@ -90,10 +91,10 @@ local function step(dt: number)
 		end
 	end
 	if wind and streaks then
-		local fast = speed >= MountConfig.STREAK_FROM * MountConfig.GALLOP and not GuiService.ReducedMotionEnabled
+		local fast = speed >= MountConfig.STREAK_FROM * row.gallop and not GuiService.ReducedMotionEnabled
 		streaks.Enabled = fast
 		if fast then
-			streaks.Rate = STREAKS * speed / MountConfig.GALLOP
+			streaks.Rate = STREAKS * speed / row.gallop
 			-- ahead of the camera, streaming toward it
 			wind.CFrame = camera.CFrame * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0)
 		end
@@ -103,8 +104,9 @@ local function step(dt: number)
 	end
 end
 
-function Fx.begin()
+function Fx.begin(ridden: MountConfig.Mount)
 	active = true
+	row = ridden
 	speed = 0
 	if conn == nil then
 		buildWind()
