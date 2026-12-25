@@ -11,7 +11,8 @@ end
 
 local CARRY = { 0.36, 0.8, -0.48 } -- upright before the right shoulder, the head in sight of both cameras
 local EDGE = { 0.85, -0.5, -0.2 } -- to the side: from behind one sees the wide face and its veins
-local SHOULDER, TALL = { 0.5, 0.82, -0.05 }, { 0.55, 0.835, 0 } -- where the back holds it
+-- where the back holds it: the hand behind the right shoulder, the haft across the back
+local BEHIND, SLUNG, ACROSS = { 0.15, 0.72, 0.68 }, { 0.545, 0.839, 0 }, { -0.839, 0.545, 0 }
 
 return {
 	idle = {
@@ -82,16 +83,16 @@ return {
 			step = 0,
 			quiet = true,
 			keys = {
-				pose(0.09, SHOULDER, TALL, { 0, 0, -1 }, { 10, 16, 0 }, 5, 10),
+				pose(0.07, BEHIND, SLUNG, ACROSS, { 14, 16, 0 }, 14, 6),
 				pose(
-					0.23,
-					{ 0.45, 0.6, -0.65 },
-					{ 0.1, 0.96, 0.25 },
-					{ 0, 0.25, -0.96 },
-					{ -10, 24, 0 },
-					-4,
-					-6,
-					{ st = 18 }
+					0.2,
+					{ 0.5, 0.75, -0.45 },
+					{ 0.35, 0.93, 0.1 },
+					{ -0.1, 0.14, -0.98 },
+					{ -14, 24, 0 },
+					-10,
+					-8,
+					{ st = 20 }
 				),
 				pose(0.4, { 0.12, -0.12, -1 }, CARRY, EDGE, { 12, 18, 0 }, 9, -10, { st = 22 }),
 			},
@@ -103,17 +104,17 @@ return {
 			quiet = true,
 			keys = {
 				pose(
-					0.2,
-					{ 0.45, 0.6, -0.65 },
-					{ 0.1, 0.96, 0.25 },
-					{ 0, 0.25, -0.96 },
-					{ -6, 18, 0 },
-					-2,
+					0.22,
+					{ 0.5, 0.75, -0.45 },
+					{ 0.35, 0.93, 0.1 },
+					{ -0.1, 0.14, -0.98 },
+					{ -12, 22, 0 },
 					-8,
-					{ st = 14 }
+					-8,
+					{ st = 16 }
 				),
-				pose(0.4, SHOULDER, TALL, { 0, 0, -1 }, { -4, 20, 0 }, 4, 6, { st = 14 }),
-				pose(0.62, SHOULDER, TALL, { 0, 0, -1 }, { 0, 16, 0 }, 6, 8, { st = 12 }),
+				pose(0.46, BEHIND, SLUNG, ACROSS, { 10, 18, 0 }, 16, 6, { st = 14 }),
+				pose(0.62, BEHIND, SLUNG, ACROSS, { 0, 16, 0 }, 10, 6, { st = 12 }),
 			},
 		},
 	},
