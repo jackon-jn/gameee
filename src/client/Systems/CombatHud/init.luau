@@ -237,6 +237,7 @@ local function layout()
 	for id, view in views do
 		view.key.Text = if gamepad then view.def.pad else view.def.key
 		view.key.Visible = not touch
+		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
 		if view.touch then
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
