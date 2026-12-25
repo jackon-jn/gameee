@@ -242,11 +242,18 @@ def game(file, most, side=4096, bones=None, cage=.03, reach=.09, flat=1.5):
         o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = False
     mats = [m for m in bpy.data.materials if m is not skin and m.use_nodes]
     for channel, field in (("colour", "Base Color"), ("metal", "Metallic"), ("rough", "Roughness"), ("glow", None), ("normal", None)):
+        if channel in os.environ.get("SKIP", "").split(","):
+            continue
+        scene.cycles.samples = min(SAMPLES, 12) if channel == "normal" else SAMPLES
+        scene.cycles.max_bounces = 0
         img = bpy.data.images.new(channel, px, px); img.colorspace_settings.name = "sRGB" if channel == "colour" else "Non-Color"; tex.image = img
         for m in mats:
             t = m.node_tree; b = t.nodes["Principled BSDF"]
             if channel == "normal":
-                t.links.new(b.outputs[0], t.nodes["Material Output"].inputs[0]); continue
+                plain = t.nodes.new("ShaderNodeBsdfDiffuse")  # only the normal counts: no colours, no bounces, or this takes half an hour
+                if b.inputs["Normal"].links:
+                    t.links.new(b.inputs["Normal"].links[0].from_socket, plain.inputs["Normal"])
+                t.links.new(plain.outputs[0], t.nodes["Material Output"].inputs[0]); continue
             e = t.nodes.new("ShaderNodeEmission"); v = b.inputs[field].default_value if field else m.get("light", 0.)
             if field and b.inputs[field].links:
                 t.links.new(b.inputs[field].links[0].from_socket, e.inputs[0])
