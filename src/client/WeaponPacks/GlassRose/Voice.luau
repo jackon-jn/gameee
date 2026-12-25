@@ -71,7 +71,7 @@ task.spawn(function() -- a sound nobody holds is thrown out and then comes too l
 end)
 
 -- Everything together: measured on films, a combo at -18 LUFS and the bursting rose about 5 dB above it.
-local LEVEL = 0.55
+local LEVEL = 0.52
 
 local function after(
 	wait: number,
@@ -126,9 +126,9 @@ function Voice.storm(at: Vector3)
 	after(0.34, at, "frost", 1, 1, 0.55)
 	after(0.6, at, "grow", 0.9, 1.1, 0.4)
 	after(1.13, at, "crack", 1.3, 0.85)
-	after(1.24, at, "blow", 1.45)
-	after(1.25, at, "shatter", 1.45)
-	after(1.5, at, "debris", 1.3)
+	after(1.24, at, "blow", 1.2)
+	after(1.25, at, "shatter", 1.2)
+	after(1.5, at, "debris", 1.2)
 end
 
 function Voice.stow(root: BasePart, away: boolean)
