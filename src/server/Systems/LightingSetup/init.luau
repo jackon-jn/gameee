@@ -27,9 +27,6 @@ function LightingSetup.start()
 	Lighting.GeographicLatitude = 28 -- a low, long sun arc: more of the day is gold, the cycle still runs in full
 	Lighting.EnvironmentDiffuseScale = VisualDirection.ENV_DIFFUSE
 	Lighting.EnvironmentSpecularScale = VisualDirection.ENV_SPECULAR
-	pcall(function()
-		workspace.Terrain.GrassLength = VisualDirection.GRASS_LENGTH
-	end)
 	workspace.GlobalWind = VisualDirection.WIND
 	Lighting.ShadowSoftness = VisualDirection.SHADOW_SOFTNESS
 
