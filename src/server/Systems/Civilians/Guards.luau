@@ -298,7 +298,7 @@ end
 
 local function wanted(w: Body.Walker): boolean
 	return not w.busy
-		and SurfConfig.inHub(w.feet)
+		and (SurfConfig.inHub(w.feet) or Config.inVillage(w.feet))
 		and ReputationConfig.standing(0, Reputation.bounty(w.player)) == "Wanted"
 end
 
@@ -393,9 +393,11 @@ function Guards.near(feet: Vector3, now: number): boolean
 end
 
 -- Builds the guards at their posts and returns their bodies.
-function Guards.start(folder: Folder, now: number): { Body.Person }
+function Guards.start(folder: Folder, now: number, more: { Config.Post }): { Body.Person }
 	local bodies = {}
-	for i, post in Config.POSTS do
+	local posts = table.clone(Config.POSTS)
+	table.move(more, 1, #more, #posts + 1, posts)
+	for i, post in posts do
 		local yaw = Body.yawTo(Vector3.zero, post.face)
 		local at = Body.ground(post.at.X, post.at.Y, post.at.Z) or post.at
 		local body = Body.new(`Guard{i}`, "Guard", Config.GUARD_LOOK.name, 1, at, yaw, now)

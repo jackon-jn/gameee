@@ -1,9 +1,10 @@
 --!strict
 -- The people of the hub (docs/MVP-SPEC.md "Civilians and guards"). This file walks the townspeople from corner to
--- corner and hears who strikes whom; Guards.luau and Lost.luau run the other two kinds, Body.luau is what all three
+-- corner and hears who strikes whom; Village.luau, Guards.luau and Lost.luau run the other two kinds, Body.luau is what all three
 -- are made of. The server draws nobody: it writes where each person is going and every client draws the figure.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Body = require(script.Body)
@@ -14,6 +15,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local PartBreaks = require(script.Parent.PartBreaks)
 local Races = require(ReplicatedStorage.Shared.Races)
 local Reputation = require(script.Parent.Reputation)
+local Village = require(script.Village)
 
 local FEET = Vector3.new(0, 3, 0) -- from an R6 root down to the feet
 local CHEST = Vector3.new(0, 3, 0)
@@ -243,12 +245,8 @@ local function witness(player: Player, at: Vector3, victim: Body.Person?)
 	local now = workspace:GetServerTimeNow()
 	for i, t in people do
 		local here = Body.at(t.body, now)
-		local way = at - here
 		local isVictim = t.body == victim
-		if
-			isVictim
-			or (way.Magnitude <= Config.WITNESS and workspace:Raycast(here + CHEST, way, Body.mapRays()) == nil)
-		then
+		if isVictim or Body.sees(here, at) then
 			t.body.model:SetAttribute(`Wary{player.UserId}`, now + Config.WARY)
 			if not isVictim then
 				local reaction: Races.Reaction, delay = Races.react("humans", i)
@@ -268,6 +266,7 @@ local function struck(from: Vector3, victim: Body.Person?): Player?
 			Net.fire("Civilians.News", player, news, Reputation.bounty(player))
 		end
 		witness(player, from - FEET, victim)
+		Village.witness(player, from - FEET, victim)
 	end
 	return player
 end
@@ -349,6 +348,7 @@ local function tick()
 		end
 		Body.step(t.body, now)
 	end
+	Village.step(walkers, now)
 	Guards.step(walkers, now)
 	Lost.step(walkers, now)
 end
@@ -371,7 +371,8 @@ function Civilians.start()
 	for i = 1, Config.COUNT do
 		addPerson(i, corners[(i - 1) % #corners + 1], folder, now)
 	end
-	for _, body in Guards.start(folder, now) do
+	local posts = Village.start(folder, now, struck)
+	for _, body in Guards.start(folder, now, posts) do
 		PartBreaks.watch(body.model, function(from)
 			struck(from)
 		end)
@@ -406,9 +407,13 @@ function Civilians.start()
 
 	while true do
 		task.wait(Config.TICK)
+		local began = os.clock()
 		xpcall(tick, function(err)
 			warn(`Civilians: {err}\n{debug.traceback()}`)
 		end)
+		if RunService:IsStudio() then
+			folder:SetAttribute("TickMs", (os.clock() - began) * 1000)
+		end
 	end
 end
 
