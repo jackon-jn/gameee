@@ -105,6 +105,21 @@ for key in contractSaves do
 	end
 end
 
+-- The hunt's words travel in a row of Journal.Data, which no remote name covers: each field the server sends is parsed and
+-- used by the page that draws the row (docs/MVP-SPEC.md, "The hunt").
+local huntRow = string.match(fs.readFile("src/server/Systems/Journal/Hunt.luau"), "function Hunt%.row.-return (%b{})")
+if not huntRow then
+	table.insert(problems, "Journal/Hunt.luau: Hunt.row returns no table")
+end
+for _, file in { "Ui", "QuestsTab" } do
+	local source = fs.readFile(`src/client/Systems/MemoryBook/{file}.luau`)
+	for field in string.gmatch(huntRow or "", "\n%s*(%a+) = ") do
+		if not string.find(source, `%f[%w]q%.{field}%f[%W]`) then
+			table.insert(problems, `the hunt's row sends {field}, but MemoryBook/{file}.luau never reads q.{field}`)
+		end
+	end
+end
+
 if #problems > 0 then
 	table.sort(problems)
 	print(`FAIL contract: {#problems} problem(s)\n  {table.concat(problems, "\n  ")}`)
