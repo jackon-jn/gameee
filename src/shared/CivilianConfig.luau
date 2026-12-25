@@ -2,6 +2,8 @@
 -- The people of the hub: who they are, the paths they walk, the guards' posts, where lost travellers wait, and what
 -- everyone says (docs/MVP-SPEC.md "Civilians and guards"). Pure: the server decides where they go, each client draws
 -- them. Path points were measured clear of buildings in Gameeee on 2026-12-24.
+local Villages = require(script.Parent.Villages)
+
 local CivilianConfig = {}
 
 local V3 = Vector3.new
@@ -100,7 +102,71 @@ CivilianConfig.POSTS = {
 	{ at = V3(-120, 40, 70), face = V3(1, 0, 0) },
 	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
 } :: { Post }
-CivilianConfig.ARREST_AT = V3(0, 9, 470) -- the road at the south gate, between its two guards
+CivilianConfig.VILLAGE_LIVE = 350 -- studs from a village's centre: its people move only while a player is this near
+-- Weather ids: under WET the meeting places empty, under FOUL everyone goes home.
+CivilianConfig.WET = { Rain = true, Snow = true } :: { [string]: boolean }
+CivilianConfig.FOUL = { Storm = true, Blizzard = true } :: { [string]: boolean }
+CivilianConfig.VILLAGE_BOSS = 400 -- studs from the centre at which a boss sends everyone home
+CivilianConfig.MIDDAY = { from = 11.5, to = 13.5 } -- clock hours at the meeting place
+CivilianConfig.EVENING = 17 -- from this hour, the meeting place or a stall
+
+-- Six people to a village, by their people's own names.
+CivilianConfig.NAMES = {
+	humans = { "Hobb", "Dela", "Perrin", "Ansa", "Cole", "Mirren" },
+	["elves and fairies"] = { "Ilvane", "Serith", "Aelwen", "Thessaly", "Pim", "Luz" },
+	dwarves = { "Borin", "Hedda", "Durm", "Sigga", "Orrik", "Brannoch" },
+	beastfolk = { "Tavi", "Rook", "Nim", "Burrow", "Sorrel", "Kesh" },
+} :: { [string]: { string } }
+
+-- The keeper at each village's first stall.
+CivilianConfig.KEEPERS = {
+	humans = "Wenna",
+	["elves and fairies"] = "Caelith",
+	dwarves = "Thrain",
+	beastfolk = "Juniper",
+} :: { [string]: string }
+
+export type Place = "Home" | "Door" | "Work" | "Meet" | "Stall"
+
+-- Where villager `i` wants to be at this clock hour. Hours may run past midnight. In rain only the stalls stay out.
+function CivilianConfig.plan(
+	hour: number,
+	hours: { wake: number, work: number, sleep: number },
+	i: number,
+	wet: boolean
+): Place
+	local since = (hour - hours.wake) % 24
+	if since >= (hours.sleep - hours.wake) % 24 then
+		return "Home"
+	end
+	local place: Place = "Work"
+	if since < (hours.work - hours.wake) % 24 then
+		place = "Door"
+	elseif hour >= CivilianConfig.MIDDAY.from and hour < CivilianConfig.MIDDAY.to then
+		place = "Meet"
+	elseif hour >= CivilianConfig.EVENING or hour < hours.wake then
+		place = if i % 2 == 0 then "Meet" else "Stall"
+	end
+	return if wet and place ~= "Stall" then "Home" else place
+end
+
+-- Whether `at` stands inside one of the four villages.
+function CivilianConfig.inVillage(at: Vector3): boolean
+	for _, village in Villages do
+		if (Vector2.new(at.X, at.Z) - village.centre).Magnitude <= village.radius then
+			return true
+		end
+	end
+	return false
+end
+
+CivilianConfig.KNEEL = 2.5 -- seconds someone taken down is held before they are led to the nearest post
+CivilianConfig.GRAB_SPEED = 16 -- studs a second: a faster rider cannot be pulled down
+CivilianConfig.BOSS_NEAR = 150 -- studs to a boss inside which the Watch takes nobody
+CivilianConfig.STUCK = 2 -- seconds a guard stands still on a chase before trying another way
+CivilianConfig.DEBT_WATCH = { sees = 30, leash = 25, keep = 14 } -- studs: a debtor noticed, followed, kept at
+CivilianConfig.WITNESS = 35 -- studs from a blow at which people see it
+CivilianConfig.WARY = 600 -- seconds they remember who struck it
 
 -- Where a lost traveller waits, off the roads outside town. Bring them inside the hub.
 CivilianConfig.LOST = {
@@ -162,8 +228,12 @@ CivilianConfig.LINES = {
 	GuardIdle = { "Keep your blade low in town.", "All quiet. I would like it to stay that way." },
 	GuardHero = { "An honour. Pass freely.", "The Watch salutes you." },
 	GuardWarn = { "That was your one warning. Strike again and you come with me." },
-	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you to the gate." },
-	GuardChase = { "Stop, in the name of the Watch!", "You there! Stand still!" },
+	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you in." },
+	GuardChase = { "Halt!", "Halt! Stand where you are!", "Stop, in the name of the Watch!" },
+	GuardDebt = { "You owe the Watch {gold} gold. Ask me again and I will take it." },
+	Witness = { "Guard! Over here!", "Somebody fetch the Watch!", "I saw that. Guard!" },
+	Wary = { "I saw what you did. Not today.", "Keep your hands where I can see them.", "No. Off you go." },
+	Owes = { "Pay the Watch what you owe first.", "I hear you owe the Watch. Sort that out." },
 	LostAsk = { "Please, I lost the road and I dare not walk it alone. Can you see me back to town?" },
 	LostFollow = { "Slow down a little, would you?", "Are those the town walls?", "I owe you for this." },
 	LostSafe = { "The town! I will not forget this." },
