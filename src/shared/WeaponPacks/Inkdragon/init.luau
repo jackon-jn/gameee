@@ -17,7 +17,7 @@ return {
 			{ "ramp", "Stroke on Stroke", 0.06 },
 			{ "dot", "Wet Ink", "Ink Rot", 0.25, 3 },
 			{ "haste", "Loose Wrist", 0.04, 2.5 },
-		},
+		} :: { { any } },
 		burst = {
 			name = "The Ink Awakens",
 			text = "Five strokes stay in the air. The sixth lets them run together into an ink dragon that rushes through everyone near your enemy",
@@ -50,7 +50,7 @@ return {
 			Inkdragon3 = {
 				body = "InkdragonFall",
 				trail = { 0.36, 0.53 },
-				hit = 0.44,
+				hit = 0.48,
 				gap = 0.66,
 				step = 5,
 				power = 1.2,
@@ -58,7 +58,7 @@ return {
 			Inkdragon4 = {
 				body = "InkdragonSpin",
 				trail = { 0.06, 0.34 },
-				hit = 0.16,
+				hit = 0.28,
 				gap = 0.5,
 				step = 3,
 				power = 1,
@@ -77,6 +77,7 @@ return {
 				trail = { 0.31, 0.5 },
 				hit = 0.39,
 				gap = 0.78,
+				done = 0.95,
 				step = 4,
 				power = 1.6,
 				slam = true,

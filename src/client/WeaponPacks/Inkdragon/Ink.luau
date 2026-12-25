@@ -1,0 +1,328 @@
+--!strict
+-- The ink of Inkdragon: one brush stroke that everything is made of (cuts, block, draw, dragon), its drops and blots.
+-- A stroke runs along a curve `path(s)`, s = 0 where the brush lands, 1 where it lifts. It is black, with a thin line of
+-- jade light along its inner edge; it is drawn, stays wet, dries into streaks and tears.
+local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
+
+local Client = script.Parent.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
+
+local Ink = {}
+
+Ink.BLACK = Color3.fromRGB(7, 11, 9)
+Ink.JADE = Color3.fromRGB(150, 255, 50)
+
+local function asset(id: number): string
+	return "rbxassetid://" .. id
+end
+-- Painted by art/inkdragon/brush.py. Along a stroke the picture ends (right side) where the brush lands.
+local WET, DRY, TORN = asset(85701590331174), asset(110142582383979), asset(86191200423096)
+local EDGE = asset(129824296126893)
+local BLOTS = { asset(98643202669590), asset(113631335048390) }
+local RING, DROPS = asset(129428792693322), asset(119317062468826)
+Ink.WET, Ink.DRY, Ink.TORN, Ink.EDGE = WET, DRY, TORN, EDGE
+
+export type Path = (s: number) -> Vector3
+
+-- A strip: beams end to end along a path, one picture over all of them ------------------------------------------------------
+
+export type Strip = { nodes: { Attachment }, beams: { Beam }, last: { number } }
+
+function Ink.strip(parent: BasePart, count: number, texture: string, color: Color3, light: number): Strip
+	local nodes, beams = {}, {}
+	for i = 1, count + 1 do
+		local node = Instance.new("Attachment")
+		node.Parent = parent
+		nodes[i] = node
+	end
+	for i = 1, count do
+		local beam = Instance.new("Beam")
+		-- a beam starts at the later end, so that the picture's right side is where the brush lands
+		beam.Attachment0, beam.Attachment1 = nodes[i + 1], nodes[i]
+		beam.FaceCamera = true
+		beam.Segments = 12
+		beam.Texture = texture
+		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureLength = 1 / count
+		beam.TextureSpeed = 0
+		beam:SetTextureOffset((count - i) / count)
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = light
+		beam.LightInfluence = if light > 0 then 0 else 1
+		beam.Brightness = if light > 0 then 2 else 1
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = parent
+		beams[i] = beam
+	end
+	return { nodes = nodes, beams = beams, last = { -1, -1, -1 } }
+end
+
+-- Lays a strip along `path` (in the space of its parent).
+function Ink.lay(strip: Strip, path: Path, width: number)
+	local count = #strip.beams
+	local sizes = table.create(count + 1, 0)
+	for i, node in strip.nodes do
+		local s = (i - 1) / count
+		local tangent = (path(s + 0.01) - path(s - 0.01)) / 0.02
+		local along = if tangent.Magnitude > 1e-4 then tangent.Unit else Vector3.yAxis
+		local side = if math.abs(along.Y) > 0.9 then Vector3.zAxis else Vector3.yAxis
+		node.CFrame = CFrame.fromMatrix(path(s), -along, (side - along * side:Dot(along)).Unit)
+		sizes[i] = tangent.Magnitude / count / 3
+	end
+	for i, beam in strip.beams do
+		beam.CurveSize0, beam.CurveSize1 = sizes[i + 1], sizes[i]
+		beam.Width0, beam.Width1 = width, width
+	end
+end
+
+local SOFT = 0.07 -- share of a stroke over which its running ends go out
+
+-- Shows a strip only from `tail` to `head` (0..1 along it), `alpha` see-through.
+function Ink.wipe(strip: Strip, tail: number, head: number, alpha: number)
+	local last = strip.last
+	if last[1] == tail and last[2] == head and last[3] == alpha then
+		return
+	end
+	last[1], last[2], last[3] = tail, head, alpha
+	local count = #strip.beams
+	local function seen(s: number): number
+		local inside = math.min(
+			if tail <= 0 then 1 else math.clamp((s - tail) / SOFT, 0, 1),
+			if head >= 1 then 1 else math.clamp((head - s) / SOFT, 0, 1)
+		)
+		return 1 - inside * (1 - alpha)
+	end
+	for i, beam in strip.beams do
+		local points = table.create(9)
+		for k = 0, 8 do
+			points[k + 1] = NumberSequenceKeypoint.new(k / 8, seen((i - k / 8) / count))
+		end
+		beam.Transparency = NumberSequence.new(points)
+	end
+end
+
+function Ink.paint(strip: Strip, texture: string)
+	for _, beam in strip.beams do
+		beam.Texture = texture
+	end
+end
+
+-- Drops and blots --------------------------------------------------------------------------------------------------------------
+
+local GRID = Enum.ParticleFlipbookLayout.Grid4x4
+local DROP: Kit.Spec = {
+	texture = DROPS,
+	grid = GRID,
+	flipbook = false,
+	size = { 0.55, 0.5, 0.2 },
+	life = { 0.45, 0.85 },
+	speed = { 6, 22 },
+	spread = 32,
+	accel = Vector3.new(0, -52, 0),
+	drag = 1,
+	rot = { 0, 360 },
+	rotSpeed = { -120, 120 },
+	emission = 0,
+	brightness = 1,
+	shades = { 0 },
+	alpha = { 0, 0, 0, 0.2 },
+}
+local FALL = table.clone(DROP) -- they let go of a drying stroke
+FALL.speed, FALL.spread, FALL.accel = { 0.5, 3 }, 180, Vector3.new(0, -34, 0)
+local SPARK = table.clone(DROP)
+SPARK.size, SPARK.life, SPARK.speed, SPARK.emission = { 0.26, 0.2, 0 }, { 0.3, 0.6 }, { 10, 30 }, 1
+SPARK.brightness = 2
+
+-- One frame of the sheet a particle, held: a drop does not change its shape while it flies.
+local function hold(emitter: ParticleEmitter)
+	emitter.FlipbookFramerate = NumberRange.new(0)
+	emitter.FlipbookMode = Enum.ParticleFlipbookMode.Loop
+	emitter.FlipbookStartRandom = true
+end
+
+local function throw(spec: Kit.Spec, frame: CFrame, color: Color3, scale: number, amount: number)
+	local unit = Kit.stream(spec, frame, color, scale, 0)
+	hold(unit.emitter)
+	unit.carry = 0
+	unit.emitter:Emit(amount)
+	Kit.finish(unit)
+end
+
+-- Drops thrown from `at` along `way`, a few of them lit.
+function Ink.splash(at: Vector3, way: Vector3, scale: number, amount: number)
+	local frame = Kit.facing(at, way)
+	throw(DROP, frame, Ink.BLACK, scale, amount)
+	throw(SPARK, frame, Ink.JADE, math.sqrt(scale), math.ceil(amount / 3))
+end
+
+-- An emitter of falling drops for something worn: the caller sets its rate and parent.
+function Ink.drip(): ParticleEmitter
+	local emitter = Kit.emitter(FALL, Ink.BLACK, 0.45)
+	hold(emitter)
+	return emitter
+end
+
+-- A blot on the floor under `at`; `lit`: with a jade ring that goes out first.
+function Ink.blot(at: Vector3, size: number, life: number, lit: boolean?)
+	local floor = Kit.floor(at)
+	if floor then
+		Kit.mark(floor, BLOTS[math.random(#BLOTS)], size, life, Ink.BLACK)
+		if lit then
+			floor.position += floor.normal * 0.02
+			Kit.mark(floor, RING, size * 1.15, life * 0.4, Ink.JADE, 0.15)
+		end
+	end
+end
+
+-- Strokes ------------------------------------------------------------------------------------------------------------------------
+
+export type Spec = {
+	path: Path, -- in the space of `frame`, or the world
+	count: number, -- beams: one for each quarter turn of the curve
+	width: number,
+	draw: number, -- seconds the brush takes
+	wet: number?, -- seconds it stays before it dries
+	dry: number?, -- seconds it takes to dry and tear
+	frame: (() -> CFrame)?, -- what it follows while it is drawn; it stays in the air afterwards
+	hold: boolean?, -- follows `frame` to the end, and stays wet until `dry` is called
+	edge: number?, -- how strong the line of light is, 0 = none
+	inner: Vector3?, -- the side of the light: toward this point (space of `path`), else down
+	texture: string?,
+	drops: number?, -- how many fall while it dries
+	grow: number?, -- studs it swells while it is drawn
+	drift: Vector3?, -- studs a second, after it is drawn
+}
+export type Stroke = { dry: () -> (), alive: () -> boolean }
+
+local function ease(k: number): number
+	return 1 - (1 - k) ^ 2.2
+end
+
+function Ink.stroke(spec: Spec): Stroke
+	local part = Kit.part("Stroke")
+	local origin = CFrame.new(if spec.frame then Vector3.zero else spec.path(0.5))
+	local path = spec.path
+	local light = spec.edge or 1
+	local body = Ink.strip(part, spec.count, spec.texture or WET, Ink.BLACK, 0)
+	local edge = if light > 0 then Ink.strip(part, spec.count, EDGE, Ink.JADE, 1) else nil
+	local function follow()
+		part.CFrame = if spec.frame then spec.frame() else origin
+	end
+	local space: Path = if spec.frame
+		then path
+		else function(s)
+			return path(s) - origin.Position
+		end
+	local inner = if spec.inner then (if spec.frame then spec.inner else spec.inner - origin.Position) else nil
+	Ink.lay(body, space, spec.width)
+	-- the light lies along one side of the stroke, as seen by the camera
+	local function light_()
+		if not edge then
+			return
+		end
+		local eye = part.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+		Ink.lay(edge, function(s)
+			local at = space(s)
+			local across = (space(s + 0.01) - space(s - 0.01)):Cross(eye - at)
+			if across.Magnitude < 1e-4 then
+				return at
+			end
+			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
+			local taper = math.clamp(math.min(s, 1 - s) * 5, 0, 1) -- the stroke is pointed at both ends
+			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * spec.width * 0.36 * taper
+		end, spec.width * 0.2)
+	end
+
+	local wet, dry = spec.wet or 0.2, spec.dry or 0.4
+	local age, drying, held, owed, look = 0, -1, spec.hold == true, 0, 1
+	local link: RBXScriptConnection
+	follow()
+	light_()
+	link = RunService.PreRender:Connect(function(dt: number)
+		age += dt
+		local head = ease(math.min(age / spec.draw, 1))
+		if age <= spec.draw + dt or spec.hold then
+			follow()
+		elseif spec.drift then
+			part.CFrame += spec.drift * dt
+		end
+		if drying < 0 and not held and age > spec.draw + wet then
+			drying = 0
+		end
+		local k = 0
+		if drying >= 0 then
+			drying += dt
+			k = drying / dry
+			if k >= 1 or not part.Parent then
+				link:Disconnect()
+				part:Destroy()
+				return
+			end
+			-- it dries: streaks, then rags, and the rags run out toward the lifted end
+			local want = if k > 0.45 then 3 else 2
+			if want > look then
+				look = want
+				Ink.paint(body, if want == 3 then TORN else DRY)
+			end
+			owed += dt / dry * (spec.drops or 6)
+			while owed >= 1 do
+				owed -= 1
+				local at = part.CFrame * space(math.random())
+				throw(FALL, CFrame.new(at), Ink.BLACK, math.clamp(spec.width / 3, 0.5, 1.2), 1)
+			end
+		end
+		if spec.grow and age < spec.draw + dt then
+			Ink.lay(body, space, spec.width + spec.grow * head)
+		end
+		local tail = math.max(k - 0.35, 0) / 0.65
+		Ink.wipe(body, tail * 1.1, head, math.max(k - 0.7, 0))
+		if edge then
+			light_()
+			-- the light goes first: bright while it is drawn, out when it dries
+			local glow = light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
+			Ink.wipe(edge, tail * 1.1, head, 1 - glow * (if held then 0.7 else 1))
+		end
+	end)
+	return {
+		dry = function()
+			held = false
+			if drying < 0 then
+				drying = 0
+			end
+		end,
+		alive = function()
+			return part.Parent ~= nil
+		end,
+	}
+end
+
+-- The first use of a picture is a blank slab until it has been drawn once: each is drawn, as good as invisible, before
+-- the eye.
+function Ink.warm()
+	local all: { string } = { WET, DRY, TORN, EDGE, RING, DROPS, BLOTS[1], BLOTS[2] }
+	local part = Kit.part("WarmInk")
+	for i, texture in all do
+		local strip = Ink.strip(part, 1, texture, Ink.BLACK, 0)
+		Ink.lay(strip, function(s)
+			return Vector3.new(s - 0.5, i * 0.1 - 0.4, 0)
+		end, 0.1)
+		Ink.wipe(strip, 0, 1, 0.98)
+	end
+	local link = RunService.PreRender:Connect(function()
+		part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
+	end)
+	task.delay(10, function()
+		link:Disconnect()
+		part:Destroy()
+	end)
+	local pictures = {}
+	for i, texture in all do
+		local decal = Instance.new("Decal")
+		decal.Texture = texture
+		pictures[i] = decal
+	end
+	ContentProvider:PreloadAsync(pictures)
+end
+
+return Ink

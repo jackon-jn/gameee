@@ -1,0 +1,246 @@
+--!strict
+-- The two big moments of the Inkdragon: the ink that lets the sword appear, and the dragon the strokes run together into.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Client = script.Parent.Parent.Parent
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Cinema = require(Client.WeaponFx.Cinema)
+local Dragon = require(script.Parent.Dragon)
+local Feel = require(Client.Feel)
+local Ink = require(script.Parent.Ink)
+local Kit = require(Client.FireballFx.Kit)
+local WeaponPowers = require(Shared.WeaponPowers)
+
+local Show = {}
+
+local rad = math.rad
+local UP = Vector3.yAxis
+
+local RISE = 0.3 -- the strokes have run together: the dragon comes out
+local BLOW = (WeaponPowers.DATA.Inkdragon.burst :: any).storm.delay :: number
+
+-- How tall the visible body of `target` is, next to a fighter (1).
+function Show.size(target: Model): number
+	local link = target:FindFirstChild("ClientBody")
+	local body = if link
+			and link:IsA("ObjectValue")
+			and link.Value
+			and link.Value:IsA("Model")
+		then link.Value :: Model
+		else target
+	return math.clamp(body:GetExtentsSize().Y / 5, 1, 2.4)
+end
+
+local function bend(a: Vector3, b: Vector3, c: Vector3): Ink.Path
+	return function(s)
+		return a * (1 - s) ^ 2 + b * (2 * s * (1 - s)) + c * s ^ 2
+	end
+end
+
+-- `at`: the floor under the middle of the caught ones.
+function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
+	local feet = root.Position - UP * 3
+	local way = (at - feet) * Vector3.new(1, 0, 1)
+	local far = math.max(way.Magnitude, 5)
+	way = if way.Magnitude > 0.5 then way.Unit else root.CFrame.LookVector
+	local here = CFrame.lookAlong(Vector3.new(feet.X, math.min(feet.Y, at.Y + 2), feet.Z), way)
+	local big = 1
+	for _, target in caught do
+		big = math.max(big, Show.size(target))
+	end
+
+	-- the floor under them turns to ink
+	for i = 1, 6 do
+		local a = i * 2.4
+		task.delay(
+			0.04 * i,
+			Ink.blot,
+			at + Vector3.new(math.cos(a), 0, math.sin(a)) * (3 + i),
+			5 + i % 3 * 1.5,
+			1.9,
+			i == 1
+		)
+	end
+	Ink.stroke({
+		path = function(s)
+			local a = s * rad(330)
+			local r = 9.6 - s * 0.9
+			return at + Vector3.new(math.cos(a) * r, 0.5, math.sin(a) * r)
+		end,
+		count = 6,
+		width = 2.2,
+		draw = 0.32,
+		wet = BLOW - 0.4,
+		dry = 0.5,
+		inner = at,
+	})
+
+	-- every stroke of the combo comes back, and they run together beside the fighter
+	local spring = here * Vector3.new(-6.5, 0.4, 2)
+	for i = 1, 6 do
+		local a = rad(i * 60 + 15)
+		local from = here * Vector3.new(math.cos(a) * 7, 0.5 + i % 2 * 1.5, math.sin(a) * 6 - 2)
+		local over = (from + spring) / 2 + UP * (2 + i % 3 * 1.6)
+		task.delay((i - 1) * 0.025, Ink.stroke, {
+			path = bend(from, over, spring + UP * 2),
+			count = 2,
+			width = 1.7,
+			draw = 0.2,
+			wet = 0.02,
+			dry = 0.22,
+			drops = 3,
+		})
+	end
+	Ink.blot(spring, 9, 1.8, true)
+
+	local r = 5.5 * big
+	local curve = Dragon.curve({
+		here * Vector3.new(-6.5, -3, 3),
+		here * Vector3.new(-7.5, 5, 2),
+		here * Vector3.new(-3.5, 9.5, -1),
+		here * Vector3.new(0, 7, -far * 0.55),
+		here * Vector3.new(0.5, 3 * big, -far),
+		here * Vector3.new(r * 0.6, 3, -far - r),
+		here * Vector3.new(r * 1.2, 5.5, -far),
+		here * Vector3.new(0, 8, -far + r * 0.7),
+		here * Vector3.new(-r, 10.5, -far - r * 0.2),
+		here * Vector3.new(0, 16, -far - r * 0.4),
+	})
+	local scale = 0.9 + 0.2 * big
+	task.delay(RISE, function()
+		Feel.shake(0.3, spring, 60)
+		Ink.splash(spring, UP, 1.6, 14)
+		local bitten = false
+		Dragon.swim({
+			curve = curve,
+			scale = scale,
+			seconds = BLOW - RISE,
+			power = 1.1,
+			gape = function(k)
+				-- wide open on its way, shut on the enemy
+				return if k < 0.44 then math.min(k * 4, 1) * rad(38) else math.max(1 - (k - 0.44) * 9, 0.12) * rad(38)
+			end,
+			step = function(neck, k)
+				if k > 0.44 and not bitten then
+					bitten = true
+					Ink.splash(neck.Position, neck.LookVector, 1.4, 14)
+					Feel.shake(0.25, neck.Position, 50)
+				end
+			end,
+		})
+	end)
+
+	task.delay(BLOW, function()
+		-- it bursts back into what it is made of
+		local long = math.min(Dragon.LENGTH * scale, curve.length)
+		Ink.stroke({
+			path = function(s)
+				return curve.at(curve.length - long * (1 - s))
+			end,
+			count = 9,
+			width = 4.4 * scale,
+			draw = 0.02,
+			wet = 0.02,
+			dry = 0.6,
+			texture = Ink.DRY,
+			drops = 14,
+			edge = 0.8,
+		})
+		local mid = at + UP * 2.5 * big
+		for i = 1, 8 do
+			local a = rad(i * 45 + math.random(-12, 12))
+			local out = Vector3.new(math.cos(a), 0, math.sin(a))
+			local high = (5 + i % 3 * 2.6) * big
+			Ink.stroke({
+				path = bend(
+					mid + out * 1.2,
+					mid + out * 3.2 * big + UP * high * 0.8,
+					mid + out * (5.5 + i % 2 * 2.5) * big + UP * high * 0.75
+				),
+				count = 2,
+				width = 2.4 + i % 3 * 0.6,
+				draw = 0.1,
+				wet = 0.04,
+				dry = 0.5,
+				edge = if i % 2 == 0 then 1 else 0,
+				drops = 4,
+			})
+		end
+		Ink.splash(mid, UP, 1.7 * big, 40)
+		Ink.blot(at, 13, 2.2, true)
+		Kit.flash(mid, Ink.JADE, 26)
+		Feel.shake(0.7, at, 80)
+		Cinema.lens(char, 3, 0.05, 6)
+	end)
+end
+
+-- The first draw: ink climbs round the fighter, one stroke is pulled along the empty hand, and what stays is the sword.
+function Show.reveal(root: BasePart, hand: BasePart)
+	local function body(): CFrame
+		return root.CFrame * CFrame.new(0, -3, 0)
+	end
+	local function grip(): CFrame
+		return hand.CFrame
+	end
+	Ink.blot(root.Position, 10, 2.2, true)
+	for i = 1, 5 do
+		local first = rad(i * 72 * 2)
+		task.delay((i - 1) * 0.11, Ink.stroke, {
+			path = function(s: number)
+				local a = first + s * rad(260)
+				local r = 3.4 - 1.3 * s
+				return Vector3.new(math.cos(a) * r, 0.3 + s * (4.4 + i % 2 * 1.4), math.sin(a) * r)
+			end,
+			count = 4,
+			width = 1.25,
+			draw = 0.34,
+			wet = 0.12,
+			dry = 0.45,
+			frame = body,
+			inner = Vector3.new(0, 3, 0),
+			drops = 5,
+		})
+	end
+	task.delay(0.62, function()
+		Ink.stroke({
+			path = function(s)
+				return Vector3.new(-0.55 * s * s, -1.6 + s * 8.2, 0)
+			end,
+			count = 2,
+			width = 1.9,
+			draw = 0.2,
+			wet = 0.16,
+			dry = 0.42,
+			frame = grip,
+			hold = false,
+			drops = 10,
+		})
+		Ink.splash(hand.CFrame * Vector3.new(0, 3, 0), hand.CFrame.UpVector, 0.8, 10)
+	end)
+	-- the dragon goes round the blade once, and into it
+	task.delay(0.8, function()
+		local points = {}
+		for i = 0, 9 do
+			local s = i / 9
+			local a = s * rad(560)
+			local r = 1.9 - 1.6 * s
+			table.insert(points, Vector3.new(math.cos(a) * r - 0.4 * (1 - s), 7.4 - 6.4 * s, math.sin(a) * r))
+		end
+		Dragon.swim({
+			curve = Dragon.curve(points),
+			frame = grip,
+			scale = 0.17,
+			seconds = 0.62,
+			sink = true,
+			gape = function(k)
+				return rad(30) * (1 - k)
+			end,
+			done = function()
+				Ink.splash(hand.CFrame * Vector3.new(0, 1.2, 0), hand.CFrame.UpVector, 0.7, 10)
+				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.JADE, 9)
+			end,
+		})
+	end)
+end
+
+return Show
