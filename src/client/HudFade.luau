@@ -7,6 +7,7 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local FADE = 0.18 -- s, out, and back after a held sheet
 local FADE_BACK = 0.4 -- s, back after a hide of everything
@@ -69,6 +70,14 @@ local function apply(fade: Fade, level: number)
 	end
 end
 
+-- Its owner may have closed a screen while it was hidden, which sends no signal (it was already off).
+local function stillWanted(gui: ScreenGui): boolean
+	if gui.Name == "Crosshair" then
+		return UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+	end
+	return not gui:GetAttribute("Shut")
+end
+
 -- Moves every fade on; returns true while one still has a way to go.
 local function advance(by: number): boolean
 	local busy = false
@@ -93,6 +102,10 @@ local function advance(by: number): boolean
 			end
 		elseif not hiding then
 			if fade.level == 1 then
+				if not stillWanted(gui) then
+					fades[gui] = nil
+					continue
+				end
 				collect(gui, fade.parts)
 				gui.Enabled = true
 			end
