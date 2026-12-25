@@ -1,6 +1,7 @@
 --!strict
 -- What the show of the Demon Hands stands on: copies of the uploaded pieces that belong to no hand (arms, fists, stone),
 -- kept for reuse, and a clock for things that last a while.
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -56,7 +57,11 @@ local function build(): boolean
 	return true
 end
 
--- A copy of piece `name`, shown; nil while the weapon's model is not loaded.
+-- How strong the weapon's lights are at this hour: full at night, low by day, where they would only paint the grass.
+function Stage.dusk(): number
+	return math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0.25, 1)
+end
+
 -- A soft red light, so that the dark skins can be read at night.
 function Stage.light(host: BasePart | Terrain, offset: Vector3, range: number): PointLight
 	local spot = Instance.new("Attachment")
@@ -70,6 +75,7 @@ end
 
 local AWAY = CFrame.new(0, 3000, 0)
 
+-- A copy of piece `name`, shown; nil while the weapon's model is not loaded.
 function Stage.take(name: string): Piece?
 	if not build() then
 		return nil

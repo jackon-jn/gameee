@@ -34,6 +34,7 @@ local pack = {
 	left = WeaponAnims.grip(0):Inverse() * WeaponAnims.grip(90), -- both lie along the forearm
 	form = Stage.GLOW,
 
+	eyes = true, -- the demon arms are the weapon, in first person too
 	wear = function(held: Held, model: Model, second: Model?)
 		return Worn.wear(held.char, rootOf(held.char) or held.root, held.scale, { model, second :: any })
 	end,

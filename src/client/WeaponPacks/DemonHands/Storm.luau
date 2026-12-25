@@ -90,7 +90,7 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 		local middle, box = place()
 		local host = light.Parent :: Attachment
 		host.WorldPosition = middle - ahead * 4 + v(0, 3, 0)
-		light.Brightness = 2.2 * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
+		light.Brightness = 1.8 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
 		local root = char.PrimaryPart
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
 		while sent < due do

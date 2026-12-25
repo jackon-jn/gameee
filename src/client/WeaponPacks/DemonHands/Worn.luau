@@ -21,7 +21,7 @@ local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
 local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
-local SHINE = 1.6 -- brightness of the light they carry
+local SHINE = 0.9 -- brightness of the light they carry
 
 local v = Vector3.new
 
@@ -233,7 +233,7 @@ local function step(rig: Rig, dt: number)
 	rig.pushed *= math.exp(-8 * dt)
 	local aim = aimOf(rig, body)
 	local out = Stage.ease(rig.shown, 0, 1)
-	rig.light.Brightness = SHINE * out
+	rig.light.Brightness = SHINE * Stage.dusk() * out
 	for _, one in rig.sides do
 		if not one.arm then
 			one.arm = Arms.make(one.side, math.max(rig.scale, 0.5))
