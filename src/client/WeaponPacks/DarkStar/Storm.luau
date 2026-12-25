@@ -15,6 +15,7 @@ local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, 
 local BEATS, BURST = { 0.35, 0.7, 1.05 }, 1.45
 local SHRINK, QUIET = 1.2, 1.35 -- it begins to fall in, it is gone
 local SIZES = { 4, 5.2, 6.4, 7.6 } -- of the hole, before and after each beat
+local LARGEST = 1.35 -- how much larger the hole gets on a giant: a larger one does not fit in the picture
 local STONES = 16
 
 local CLOUD: Kit.Spec = table.clone(Gravity.NEBULA)
@@ -80,10 +81,12 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 	-- a wearer who looks out of their own head stands under the rings: there the hole hangs behind the target, in view
 	local near = ViewAngle.first()
 	local camera = workspace.CurrentCamera
-	local beyond = if near and camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
-	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 13 * size else Vector3.zero
+	local beyond = if camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	local ball = math.min(size, LARGEST)
+	-- on a giant it hangs a little further off, so that a low one does not swallow the wearer
+	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * (if near then 13 * size else 4 * (size - 1)) else Vector3.zero
 	local high = at + beyond + Vector3.new(0, if near then 8 * size else 8.5 * size + lift, 0)
-	local low = at + Vector3.new(0, 5 * size, 0)
+	local low = at + Vector3.new(0, 5 * ball, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
 	local fall = Gravity.fall(11 * size, 0.5, VIOLET)
@@ -123,11 +126,11 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 		local since = if beat > 0 then t - BEATS[math.min(beat, #BEATS)] else 9
 		local want = SIZES[math.min(beat + 1, #SIZES)]
 			* (if near then 0.75 else 0.85)
-			* size
+			* ball
 			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))
 		-- it grows in the picture, never out of its top edge
-		local over = overEdge(high, 0.6 * math.max(now, SIZES[1] * size))
+		local over = overEdge(high, 0.6 * math.max(now, SIZES[1] * ball))
 		sunk += (math.clamp(over, 0, high.Y - low.Y) - sunk) * (1 - math.exp(-dt * 10))
 		local hang = high - Vector3.new(0, sunk, 0)
 		local there = from:Lerp(hang, Gravity.ease(t / 0.32)):Lerp(low, gone ^ 2)
