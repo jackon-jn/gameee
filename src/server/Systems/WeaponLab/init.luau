@@ -34,13 +34,13 @@ function WeaponLab.build(id: string): Tool
 	return tool
 end
 
--- "" puts the test weapon away.
-function WeaponLab.pick(player: Player, id: string)
+-- "" puts the test weapon away. False when there is no living character to do it for.
+function WeaponLab.pick(player: Player, id: string): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not (character and humanoid and humanoid.Health > 0 and backpack) then
-		return
+		return false
 	end
 	for _, place in { character, backpack } :: { Instance } do
 		for _, tool in place:GetChildren() do
@@ -51,11 +51,12 @@ function WeaponLab.pick(player: Player, id: string)
 	end
 	humanoid:UnequipTools()
 	if not WeaponStyles.DATA[id] then
-		return
+		return true
 	end
 	local tool = WeaponLab.build(id)
 	tool.Parent = backpack
 	humanoid:EquipTool(tool)
+	return true
 end
 
 function WeaponLab.start()
@@ -66,7 +67,9 @@ function WeaponLab.start()
 				and (id == "" or WeaponStyles.DATA[id] ~= nil)
 		end,
 		perSecond = 4,
-	}, WeaponLab.pick)
+	}, function(player: Player, id: string)
+		WeaponLab.pick(player, id)
+	end)
 end
 
 return WeaponLab

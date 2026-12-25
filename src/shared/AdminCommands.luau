@@ -118,7 +118,7 @@ local COMMANDS: { [string]: { Shape } } = {
 	stat = {
 		{ stat = oneOf({ Health = true }), value = number(0, 1e6) }, -- the server also caps it at MaxHealth
 		{ stat = oneOf({ Mana = true }), value = number(0, Mana.MAX) },
-		{ stat = oneOf({ Alignment = true }), value = number(ReputationConfig.MIN, ReputationConfig.MAX) },
+		{ stat = oneOf({ Alignment = true }), value = number(ReputationConfig.MIN, ReputationConfig.MAX, true) },
 	},
 	hour = { { hour = number(0, 24) } },
 	weather = { { id = oneOf(WorldClock.WEATHER) } },

@@ -130,6 +130,7 @@ local function pick(player: Player, id: string)
 end
 
 function DevTools.start()
+	Net.declare("DevTools.Reply") -- there from the start, so that its first use tells nobody anything
 	Net.on("DevTools.Clock", {
 		check = function(player: Player, clock: any): boolean
 			return Admins.check(player, "DevTools.Clock") and type(clock) == "number" and clock >= 0 and clock <= 24

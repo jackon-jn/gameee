@@ -216,10 +216,9 @@ local Commands: { [string]: Run } = {
 	end,
 	["goto"] = travel,
 	weapon = function(player: Player, args: Args): (boolean, string)
-		if not living(player) then
+		if not WeaponLab.pick(player, args.id) then
 			return false, DEAD
 		end
-		WeaponLab.pick(player, args.id)
 		return true, if args.id == "" then "Weapon put away" else "Weapon in hand"
 	end,
 	give = function(player: Player, args: Args): (boolean, string)

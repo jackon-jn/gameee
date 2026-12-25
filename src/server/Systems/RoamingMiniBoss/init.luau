@@ -92,8 +92,8 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	BossModel.setTransparency(model, 0.35) -- flash of the windup
 	task.wait(spec.swipeWindup)
 	BossModel.setTransparency(model, 0)
-	if humanoid.Health <= 0 or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
-		return -- dead, or a limb broke during the windup: the swipe is lost
+	if humanoid.Health <= 0 or not model.Parent or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
+		return -- dead, taken away, or a limb broke during the windup: the swipe is lost
 	end
 	local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 	for _, player in Players:GetPlayers() do
@@ -108,11 +108,11 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	end
 end
 
--- One life: lurk, ambush, chase, go home, repeat until it dies. Returns true if it died.
 -- By boss id. `forced` (RoamingMiniBoss.force) ends a life without a reward, or the wait for the next one.
 local standing: { [string]: boolean } = {}
 local forced: { [string]: boolean } = {}
 
+-- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays.
 local function live(entry: Entry, spec: Bosses.Mini): boolean
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance

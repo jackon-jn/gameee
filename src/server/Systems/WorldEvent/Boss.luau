@@ -155,8 +155,8 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 end
 
 -- Stands the boss up at `home` (a ground point) and yields until it falls or `over` says so. It chases players within
--- `reach` (flat) of home. `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where it last stood. The
--- body is removed however the fight ends, an error included (which is raised again after).
+-- `reach` (flat) of home. `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where
+-- it last stood. The body is removed however the fight ends, an error included (which is raised again after).
 function Boss.fight(
 	id: string,
 	home: Vector3,

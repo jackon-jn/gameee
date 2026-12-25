@@ -48,6 +48,7 @@ local BAD: { { any } } = {
 	{ "gold", { n = 0.5 } },
 	{ "stat", { stat = "Mana", value = 101 } },
 	{ "stat", { stat = "Alignment", value = 501 } },
+	{ "stat", { stat = "Alignment", value = 3.7 } },
 	{ "stat", { stat = "Level", value = 1 } },
 	{ "hour", { hour = 24.1 } },
 	{ "weather", { id = "Snow" } },
@@ -68,9 +69,6 @@ return function()
 		local extra: { [any]: any } = table.clone(args)
 		extra.extra = 1
 		assert(not AdminCommands.valid(command, extra), `{command} refuses an extra key`)
-		local cyclic: { [any]: any } = table.clone(args)
-		cyclic.self = cyclic
-		assert(not AdminCommands.valid(command, cyclic), `{command} refuses a cyclic key`)
 		local listed: { [any]: any } = table.clone(args)
 		listed[1] = 1
 		assert(not AdminCommands.valid(command, listed), `{command} refuses a numbered key`)
@@ -80,6 +78,9 @@ return function()
 		assert(not AdminCommands.valid(command, nil), `{command} refuses nil`)
 
 		for key, value in args do
+			local cyclic: { [any]: any } = table.clone(args)
+			cyclic[key] = cyclic
+			assert(not AdminCommands.valid(command, cyclic), `{command} refuses itself as {key}`)
 			for _, wrong in WRONG do
 				if type(wrong) == type(value) and (type(value) == "boolean" or wrong == "") then
 					continue -- the one other value of its type that may be right

@@ -99,9 +99,9 @@ local function pay(model: Model, position: Vector3)
 	end
 end
 
--- Runs one life of the giant; returns when it dies or is removed.
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
 
+-- Runs one life of the giant; returns when it dies or is removed.
 local function live(points: { Vector3 })
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
