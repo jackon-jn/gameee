@@ -26,11 +26,11 @@ local PICTURES = {
 }
 -- LightEmission and Brightness: stars and lines shine, the night sky keeps its own blue in daylight
 local LIGHT = {
-	star = { 0.75, 2.2 },
-	thrust = { 0.6, 1.9 },
-	night = { 0.25, 1.5 },
-	veil = { 0.2, 1.3 },
-	link = { 0.7, 2 },
+	star = { 0.6, 1.6 },
+	thrust = { 0.5, 1.5 },
+	night = { 0.3, 1.9 },
+	veil = { 0.25, 1.8 },
+	link = { 0.55, 1.6 },
 }
 
 -- One drawn thing: a beam and its two ends, in world space.
@@ -136,6 +136,38 @@ function Sky.arc(
 			beam.Width1, beam.CurveSize1 = width, reach * curve
 		end
 	end
+end
+
+-- A band runs out to a point at both ends: two pieces, the wide place at two thirds of its way.
+export type Band = { tail: Piece, head: Piece }
+
+function Sky.band(host: BasePart, kind: Kind, color: Color3?): Band
+	return { tail = Sky.piece(host, kind, color), head = Sky.piece(host, kind, color) }
+end
+
+function Sky.sweep(band: Band, frame: CFrame, radius: number, from: number, to: number, wide: number, clear: number)
+	local knee = from + (to - from) * 0.68
+	Sky.arc(band.tail, frame, radius, from, knee, 0.02, wide, clear)
+	Sky.arc(band.head, frame, radius, knee, to, wide, 0.02, clear)
+end
+
+-- Draws every picture almost unseen before the camera for the first seconds: one that was never drawn shows up late.
+function Sky.warm()
+	local host = Sky.host()
+	local pieces = {}
+	for kind in PICTURES :: { [string]: string } do
+		table.insert(pieces, Sky.piece(host, kind :: Kind))
+	end
+	Sky.run(12, function()
+		local at = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
+		for index, piece in pieces do
+			local side = at.RightVector * (index - 3) * 0.4
+			Sky.line(piece, at.Position + side, at.Position + side + at.UpVector * 0.4, 0.3, 0.97)
+		end
+		return true
+	end, function()
+		host:Destroy()
+	end)
 end
 
 -- Effects drawn: sparks ------------------------------------------------------------------------------------------------

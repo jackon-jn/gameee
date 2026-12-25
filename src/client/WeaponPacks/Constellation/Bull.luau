@@ -225,15 +225,23 @@ local function map(host: Part, ground: Vector3, scale: number)
 			ropes[index] = Sky.piece(host, "link", Sky.CYAN)
 		end
 	end
+	-- night sky that turns on the ground between them
+	local floor = CFrame.new(ground + Vector3.yAxis * 0.3) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local pools = { Sky.band(host, "veil"), Sky.band(host, "night"), Sky.band(host, "veil") }
 	return function(t: number, middle: Vector3)
 		local clear = Sky.ease(t, HIT, HIT + 0.45)
+		for index, pool in pools do
+			local open = Sky.ease(t, 0.04 * index, 0.3 + 0.04 * index)
+			local from = index * math.pi * 2 / 3 + t * 1.5
+			Sky.sweep(pool, floor, 8.6 * scale, from, from + 2.7 * open + 0.02, 6.4 * scale * open, 0.2 + 0.8 * clear)
+		end
 		for index, star in stars do
 			local late = 0.02 + index * 0.025
 			local age = t - late
 			Sky.star(
 				star,
 				spots[index],
-				1.9 * scale * math.clamp(age / 0.08, 0, 1) * (1 + 0.15 * math.sin(t * 9 + index)),
+				2.4 * scale * math.clamp(age / 0.08, 0, 1) * (1 + 0.15 * math.sin(t * 9 + index)),
 				clear
 			)
 			local before = spots[(index - 2) % #spots + 1]
@@ -242,7 +250,7 @@ local function map(host: Part, ground: Vector3, scale: number)
 				ring[index],
 				before,
 				before:Lerp(spots[index], reach),
-				0.34,
+				0.6 * scale,
 				if reach < 0.03 then 1 else 0.1 + 0.9 * clear
 			)
 			local rope = ropes[index]
@@ -252,7 +260,7 @@ local function map(host: Part, ground: Vector3, scale: number)
 					rope,
 					spots[index],
 					spots[index]:Lerp(middle, hold),
-					0.3,
+					0.7 * scale,
 					if hold < 0.03 then 1 else 0.15 + 0.85 * clear
 				)
 			end
@@ -271,8 +279,9 @@ end
 
 export type Beats = { gallop: () -> (), strike: () -> () }
 
--- `at` on the ground is the middle of the caught, `way` where the fighter looks, `stars` where the combo's stars are.
-function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Model?, beats: Beats)
+-- `at` on the ground is the middle of the caught, `way` where the fighter looks, `stars` where the combo's stars are,
+-- `near` when the fighter sees it with its own eyes.
+function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Model?, near: boolean, beats: Beats)
 	local middle, tall = at + Vector3.yAxis * 2.6, 5
 	if target then
 		middle, tall = Sky.bodyBox(target)
@@ -282,6 +291,7 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 	local flat = Vector3.new(way.X, 0, way.Z)
 	flat = if flat.Magnitude > 0.05 then flat.Unit else -Vector3.zAxis
 	local from = sideOf(at, Vector3.new(0, 1, 0):Cross(flat), WAY * scale)
+	local small = if near then 0.5 else 1
 	local host = Sky.host()
 	local body = bodyOf(scale)
 	local floorStep = map(host, at, math.sqrt(grown))
@@ -354,7 +364,11 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 			Sky.star(
 				dots[index],
 				spot,
-				point.size * scale * 0.85 * (1 + 0.2 * math.sin(t * 11 + index)) * math.clamp(t / 0.08, 0, 1),
+				point.size
+					* scale
+					* (if t > HIT then 0.85 * small else 0.85)
+					* (1 + 0.2 * math.sin(t * 11 + index))
+					* math.clamp(t / 0.08, 0, 1),
 				dim + (1 - dim) * gone
 			)
 		end
@@ -363,7 +377,7 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 			local a, b = spots[pair[1]], spots[pair[2]]
 			local shown = if t < FORMED then 0 else 0.55 * Sky.ease(t, FORMED, OFF)
 			shown += (1 - shown) * Sky.ease(t, HIT, HIT + 0.14)
-			Sky.line(lines[index], a, a:Lerp(b, reach), 0.3 * scale, if reach < 0.03 then 1 else shown)
+			Sky.line(lines[index], a, a:Lerp(b, reach), 0.42 * scale, if reach < 0.03 then 1 else shown)
 		end
 		-- night sky streams from its back while it runs
 		for index, piece in wake do
@@ -385,13 +399,13 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 		end
 		if not struck and t >= HIT then
 			struck = true
-			Sky.flash(middle + Vector3.yAxis * 1.5 * grown, 15 * grown, 0.42)
-			Sky.sparks(middle, -from + Vector3.yAxis * 1.4, 26, 1.5 * grown)
-			Kit.flash(middle, Sky.GOLD, 26)
+			Sky.flash(middle + Vector3.yAxis * 1.5 * grown, 12 * grown * small, 0.42)
+			Sky.sparks(middle, -from + Vector3.yAxis * 1.4, 26, 1.5 * grown * small)
+			Kit.flash(middle, Sky.NIGHT, 22)
 			Kit.burst(Bull.DUST, CFrame.new(at + Vector3.yAxis * 0.4), Color3.fromRGB(236, 238, 250), 1.5 * grown, 9)
 			local ground = Kit.floor(at + Vector3.yAxis * 3)
-			if ground then
-				Kit.fling(ground, 7, 34, 1.1 * grown)
+			if ground and not near then
+				Kit.fling(ground, 5, 30, 0.6 * grown)
 			end
 			beats.strike()
 		end
@@ -417,6 +431,7 @@ Bull.DUST = {
 
 if RunService:IsClient() then
 	task.delay(1, Bull.warm)
+	task.delay(1, Sky.warm)
 end
 
 return Bull

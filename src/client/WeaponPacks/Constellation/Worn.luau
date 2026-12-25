@@ -10,30 +10,22 @@ local Sky = require(script.Parent.Sky)
 
 local Worn = {}
 
--- The seven stars of the shield, right and up of the chest: a wide pair of horns over a point.
+-- The seven stars of the shield, right and up of the chest: the horns and the face of the bull.
 local SHIELD = {
-	Vector2.new(-2.7, 2.1),
-	Vector2.new(-1.15, 1),
-	Vector2.new(0, 1.55),
-	Vector2.new(1.15, 1),
-	Vector2.new(2.7, 2.1),
-	Vector2.new(1.45, -1.35),
-	Vector2.new(0, -2.7),
-	Vector2.new(-1.45, -1.35),
+	Vector2.new(-3.7, 3.1),
+	Vector2.new(-1.55, 0.9),
+	Vector2.new(1.55, 0.9),
+	Vector2.new(3.7, 3.1),
+	Vector2.new(1.15, -1.2),
+	Vector2.new(0, -3),
+	Vector2.new(-1.15, -1.2),
 }
-local LINKS = {
-	{ 1, 2 },
-	{ 2, 3 },
-	{ 3, 4 },
-	{ 4, 5 },
-	{ 5, 6 },
-	{ 6, 7 },
-	{ 7, 8 },
-	{ 8, 1 },
-	{ 2, 8 },
-	{ 4, 6 },
-	{ 2, 6 },
-	{ 4, 8 },
+local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 3, 5 }, { 5, 6 }, { 6, 7 }, { 7, 2 } }
+-- night sky between them, `foot` and `top` studs wide at its ends
+local FILM = {
+	{ from = Vector2.new(0, -2.9), to = Vector2.new(0, 1), foot = 0.7, top = 3.3 },
+	{ from = Vector2.new(-0.9, 0.6), to = Vector2.new(-3.6, 3), foot = 1.7, top = 0.1 },
+	{ from = Vector2.new(0.9, 0.6), to = Vector2.new(3.6, 3), foot = 1.7, top = 0.1 },
 }
 local SHAFT = { -2.6, -1.3, 0.5, 1.6, 2.5 } -- where the lamps sit along the shaft
 local TURNS = 7 -- pieces of the band round the shaft
@@ -88,7 +80,10 @@ local function build(char: Model, root: BasePart): Rig
 		links[index] = Sky.piece(host, "link")
 		sparks[index] = Sky.piece(host, "star", Sky.CYAN)
 	end
-	local film = { Sky.piece(host, "veil"), Sky.piece(host, "veil") }
+	local film = {}
+	for index in FILM do
+		film[index] = Sky.piece(host, "veil")
+	end
 	local band = {}
 	for index = 1, TURNS do
 		band[index] = Sky.piece(host, "veil")
@@ -122,14 +117,14 @@ local function build(char: Model, root: BasePart): Rig
 			end
 			local a, goA = on(index - 1)
 			local b, goB = on(index)
-			Sky.fade(piece, if near then 1 else hidden + rig.level * 0.3)
+			Sky.fade(piece, if near then 1 else hidden + rig.level * 0.1)
 			local beam = piece.beam
 			beam.Segments = 6
 			beam.TextureLength = TURNS
 			beam:SetTextureOffset((index - 1) / TURNS)
 			local swell = math.sin(math.pi * (index - 0.5) / TURNS)
-			beam.Width0 = 0.5 * math.sin(math.pi * (index - 1) / TURNS) + 0.02
-			beam.Width1 = 0.5 * math.sin(math.pi * index / TURNS) + 0.02
+			beam.Width0 = 0.7 * math.sin(math.pi * (index - 1) / TURNS) + 0.02
+			beam.Width1 = 0.7 * math.sin(math.pi * index / TURNS) + 0.02
 			beam.CurveSize0, beam.CurveSize1 = goA.Magnitude / 3, goB.Magnitude / 3
 			local side = if swell > 0 then shaft.RightVector else shaft.LookVector
 			piece.from.CFrame = CFrame.fromMatrix(a, goA.Unit, goA.Unit:Cross(side).Unit)
@@ -138,7 +133,7 @@ local function build(char: Model, root: BasePart): Rig
 		-- the lamps: one more for every blow
 		for index, lamp in lamps do
 			local lit = math.clamp(rig.power * #SHAFT - index + 1, 0, 1)
-			local size = (0.35 + 0.75 * lit) * (1 + 0.15 * math.sin(now * 6 + index))
+			local size = (0.28 + 0.4 * lit) * (1 + 0.15 * math.sin(now * 6 + index))
 			local out = workspace.CurrentCamera.CFrame.Position - shaft.Position
 			local at = shaft * Vector3.new(0, SHAFT[index], 0) + (if out.Magnitude > 0.1 then out.Unit * 0.25 else out)
 			Sky.star(lamp, at, size * (if near then 0.5 else 1), hidden + rig.level * (0.55 - 0.5 * lit))
@@ -203,14 +198,14 @@ local function build(char: Model, root: BasePart): Rig
 				at = rest + drift[index] * fall + Vector3.yAxis * (3 * fall - 13 * fall * fall)
 			end
 			spots[index] = at
-			local size = 1.05 + 0.2 * math.sin(now * 5 + index * 2) + rig.flare[index] * 2.2
+			local size = 0.95 + 0.15 * math.sin(now * 5 + index * 2) + rig.flare[index] * 2.2
 			Sky.star(stars[index], at, size * (if near then 0.7 else 1), clear)
 		end
 		local since = now - rig.run
 		for index, pair in LINKS do
 			local a, b = spots[pair[1]], spots[pair[2]]
 			local hot = math.max(rig.flare[pair[1]], rig.flare[pair[2]])
-			local wide = (if index <= 8 then 0.34 else 0.18) + 0.5 * hot
+			local wide = 0.42 + 0.5 * hot
 			Sky.line(
 				links[index],
 				a,
@@ -224,16 +219,17 @@ local function build(char: Model, root: BasePart): Rig
 			Sky.star(sparks[index], a:Lerp(b, math.min(s, 1)), 0.9, if runs then clear + (1 - clear) * s else 1)
 		end
 		-- thin night sky between the stars
-		local tint = if fall then 1 else 1 - grown * (if near then 0.18 else 0.42 + 0.3 * rig.bend)
+		local tint = if fall then 1 else 1 - grown * (if near then 0.3 else 0.72 + 0.2 * math.abs(rig.bend))
 		for index, piece in film do
-			local low, high = if index == 1 then -2.5 else -1.1, if index == 1 then 1.1 else 2
+			local sheet = FILM[index]
+			local from, to = sheet.from, sheet.to
 			Sky.line(
 				piece,
-				plane * Vector3.new(0, low * grown, 0.05),
-				plane * Vector3.new(0, high * grown, 0.05),
-				(if index == 1 then 2.6 else 4.6) * grown,
+				plane * (Vector3.new(from.X, from.Y, 0.05) * grown),
+				plane * (Vector3.new(to.X, to.Y, 0.05) * grown),
+				sheet.top * grown,
 				tint,
-				(if index == 1 then 0.4 else 2.4) * grown
+				sheet.foot * grown
 			)
 		end
 		return true
@@ -324,7 +320,7 @@ function Worn.struck(char: Model, root: BasePart, kind: string)
 		end)
 	else
 		local first = math.random(2, 4)
-		rig.flare[first], rig.flare[first % 8 + 1] = 1.1, 0.6
+		rig.flare[first], rig.flare[first % #SHIELD + 1] = 1.1, 0.6
 		Sky.flash(at, 3.6 * small, 0.22)
 		Sky.sparks(at, ahead, 7, 0.8 * small)
 	end

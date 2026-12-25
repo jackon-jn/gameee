@@ -5,6 +5,8 @@ local Sky = require(script.Parent.Sky)
 
 local Cut = {}
 
+local DEEP = Color3.fromRGB(120, 150, 255) -- makes the pale heart of the stab picture blue
+
 type Speck = { piece: Sky.Piece, at: Vector3, size: number, late: number }
 
 local function specks(host: Part, amount: number): { Speck }
@@ -36,22 +38,39 @@ local function twinkle(list: { Speck }, t: number)
 	end
 end
 
+-- Lines that start in a wide ring at the shoulder and close on the point: `at` 0 to 1 round the ring.
+type Ray = { piece: Sky.Piece, side: Vector3, late: number, wide: number }
+
+local function rays(host: Part, amount: number, frame: CFrame, wide: number): { Ray }
+	local list = {}
+	local turn = math.random() * math.pi
+	for index = 1, amount do
+		local angle = turn + (index + math.random() * 0.4) / amount * math.pi * 2
+		local big = index % 2 == 0
+		table.insert(list, {
+			piece = Sky.piece(
+				host,
+				if big then "thrust" else "link",
+				if big then DEEP elseif index % 4 == 1 then Sky.CYAN else Sky.GOLD
+			),
+			side = (frame.RightVector * math.cos(angle) + frame.UpVector * math.sin(angle))
+				* (1.15 + math.random() * 0.45)
+				* wide,
+			late = math.random() * 0.25,
+			wide = (if big then 0.62 else 0.2) * wide,
+		})
+	end
+	return list
+end
+
 -- A stab from `from` to `to` in the space of `body`, `seconds` long until the head arrives.
 function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, wide: number, near: boolean)
 	local host = Sky.host()
-	local main = Sky.piece(host, "thrust")
-	local heart = Sky.piece(host, "thrust", Sky.PALE)
-	local sides = {}
-	for index = 1, 4 do -- short lines that fly beside it
-		local angle = index * math.pi / 2 + math.random()
-		table.insert(sides, {
-			piece = Sky.piece(host, "link", if index % 2 == 0 then Sky.CYAN else Sky.GOLD),
-			off = Vector3.new(math.cos(angle), math.sin(angle), 0) * (0.55 + math.random() * 0.5) * wide,
-			late = math.random() * 0.3,
-		})
-	end
+	local main = Sky.piece(host, "thrust", DEEP)
+	local heart = Sky.piece(host, "thrust", Sky.GOLD)
+	local ring = rays(host, if near then 6 else 9, CFrame.lookAt(from, to), wide * (if near then 0.8 else 1))
 	local small = specks(host, if near then 2 else 5)
-	local share = if near then 0.24 else 1
+	local share = if near then 0.22 else 1
 	local place = body.CFrame
 	local shoot, life = seconds, seconds + 0.24
 	Sky.run(life + 0.4, function(t)
@@ -63,17 +82,22 @@ function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, w
 		local clear = Sky.ease(t, life - 0.12, life)
 		local a = place:PointToWorldSpace(from:Lerp(to, tail))
 		local b = place:PointToWorldSpace(from:Lerp(to, head))
-		Sky.line(main, a, b, wide * share * (1 - 0.5 * tail), if near then 0.35 + 0.65 * clear else clear)
-		Sky.line(heart, a, b, wide * 0.4 * share, clear)
-		for _, side in sides do
-			local first = math.clamp((t / shoot - side.late) * 1.1, 0, 1)
-			local last = math.clamp((t / shoot - side.late) * 0.75 - 0.25, 0, first)
+		Sky.line(main, a, b, wide * share * (1 - 0.5 * tail), if near then 0.45 + 0.55 * clear else clear)
+		Sky.line(heart, a, b, wide * 0.38 * share, if near then 0.3 + 0.7 * clear else clear)
+		for _, ray in ring do
+			local age = t / shoot - ray.late
+			local first = 1 - (1 - math.clamp(age * 0.9, 0, 1)) ^ 2
+			local last = math.clamp(age * 0.8 - 0.45, 0, first)
+			local function on(s: number): Vector3
+				-- the ring closes late, so the lines bend round the point like a drill
+				return place:PointToWorldSpace(from:Lerp(to, 0.2 + 0.85 * s) + ray.side * (1 - s * s * 0.92))
+			end
 			Sky.line(
-				side.piece,
-				place:PointToWorldSpace(from:Lerp(to, 0.15 + last * 0.95) + side.off),
-				place:PointToWorldSpace(from:Lerp(to, 0.15 + first * 0.95) + side.off * 0.8),
-				0.16 * wide * share,
-				if first - last < 0.02 or near then 1 else 0.15 + 0.85 * last
+				ray.piece,
+				on(last),
+				on(first),
+				ray.wide * (if near then 0.35 else 1),
+				if first - last < 0.03 then 1 else math.max(if near then 0.5 else 0.1, last)
 			)
 		end
 		for index, speck in small do
@@ -104,7 +128,7 @@ local LONGEST = math.rad(165) -- one beam cannot bend further
 -- A sweep: the band runs along the arc, its tail closes on its head.
 function Cut.arc(body: BasePart, arc: Arc, near: boolean)
 	local host = Sky.host()
-	local band, inner = Sky.piece(host, "night"), Sky.piece(host, "veil")
+	local band, inner = Sky.band(host, "night"), Sky.band(host, "veil")
 	local small = specks(host, if near then 4 else 9)
 	local place = body.CFrame
 	local shoot, life = arc.seconds, arc.seconds + 0.26
@@ -121,27 +145,17 @@ function Cut.arc(body: BasePart, arc: Arc, near: boolean)
 		tail = math.max(tail, head - LONGEST)
 		local clear = Sky.ease(t, life - 0.14, life)
 		local grown = math.min((head - tail) / math.rad(50), 1)
-		Sky.arc(
-			band,
-			frame,
-			arc.radius,
-			tail,
-			head,
-			0.15 * wide,
-			wide * grown,
-			if near then 0.3 + 0.7 * clear else clear
-		)
+		Sky.sweep(band, frame, arc.radius, tail, head, wide * grown, if near then 0.25 + 0.75 * clear else clear)
 		-- the softer sky behind it stays a moment longer
 		local slow = math.max(-half, math.min(tail, head) - math.rad(8))
-		Sky.arc(
+		Sky.sweep(
 			inner,
 			frame,
 			arc.radius * 0.93,
 			math.max(slow, head - LONGEST),
 			math.max(head - math.rad(6), slow),
-			0.1 * wide,
 			wide * 0.8 * grown,
-			0.35 + 0.65 * Sky.ease(t, shoot * 0.8, life + 0.05)
+			0.3 + 0.7 * Sky.ease(t, shoot * 0.8, life + 0.05)
 		)
 		for index, speck in small do
 			local angle = -half + arc.sweep * (index - 0.5) / #small

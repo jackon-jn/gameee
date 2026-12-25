@@ -8,13 +8,14 @@ local Sky = require(script.Parent.Sky)
 
 local Sign = {}
 
--- right and up of the enemy's middle, for a body 5 studs tall: horn tip, brow, muzzle, brow, horn tip
+-- right and up of the enemy's middle, for a body 5 studs tall: horn tip, brow, muzzle, brow, horn tip. It stands high,
+-- so that the fighter's own back does not hide it; the fighter's own eyes see a smaller one
 local PLACES = {
-	Vector2.new(-2.9, 3.3),
-	Vector2.new(-1.05, 1.5),
-	Vector2.new(0, -0.6),
-	Vector2.new(1.05, 1.5),
-	Vector2.new(2.9, 3.3),
+	Vector2.new(-4.6, 6.3),
+	Vector2.new(-1.7, 3.5),
+	Vector2.new(0, 0.9),
+	Vector2.new(1.7, 3.5),
+	Vector2.new(4.6, 6.3),
 }
 local GLIDE = 0.26 -- seconds from the wound to its place
 local STAY = 1.5 -- seconds without a new blow until the sign goes out
@@ -56,14 +57,14 @@ local function draw(sign: Written, mine: boolean, dt: number)
 			continue
 		end
 		local age = now - dot.born
-		local place = PLACES[index] * sign.size
+		local place = PLACES[index] * sign.size * (if near then 0.62 else 1)
 		local home = sign.at + right * place.X + Vector3.yAxis * place.Y + back * (1.2 * sign.size)
 		local out = math.clamp(gone * 1.5 - index * 0.08, 0, 1)
 		dot.at = dot.from:Lerp(home, Sky.ease(age, 0.05, GLIDE)) + Vector3.yAxis * (out * 1.2)
 		-- it opens wide, then settles and breathes
-		local size = (3.4 - 1.9 * Sky.ease(age, 0.06, 0.3)) * math.min(age / 0.05, 1)
+		local size = (4.6 - 2.4 * Sky.ease(age, 0.06, 0.3)) * math.min(age / 0.05, 1)
 		size *= 1 + 0.12 * math.sin(now * 7 + index * 2)
-		size *= if near then 0.6 else 1
+		size *= if near then 0.45 else 1
 		Sky.star(dot.piece, dot.at, size * math.sqrt(sign.size), if near then 0.3 + 0.7 * out else out, 0, 0.8)
 		local before = sign.dots[index - 1]
 		if dot.link and before then
@@ -73,7 +74,7 @@ local function draw(sign: Written, mine: boolean, dt: number)
 				dot.link,
 				before.at,
 				before.at:Lerp(dot.at, reach),
-				(0.32 + 0.4 * glow) * (if near then 0.6 else 1),
+				(0.55 + 0.6 * glow) * (if near then 0.4 else 1),
 				if reach < 0.03 then 1 else math.max(out, if near then 0.35 else 0.08)
 			)
 		end
