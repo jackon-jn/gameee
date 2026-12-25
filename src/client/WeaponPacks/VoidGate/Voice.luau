@@ -98,13 +98,13 @@ function Voice.swing(held: Held, step: number, _clip: WeaponAnims.Clip, _heavy: 
 	end
 	local near, far = seam[1] / speed, seam[2] / speed
 	local pitch = if step == 5 then 0.86 elseif step == 4 then 0.93 else 1 + (step - 1) * 0.03
-	after(near - 0.15, held.root, "voidgate_cut", 1, pitch, near + 0.05) -- swallowed by the door
-	after(near - 0.12, held.root, "voidgate_air", if step >= 4 then 1.2 else 0.9, pitch)
+	after(near - 0.15, held.root, "voidgate_cut", 0.75, pitch, near + 0.05) -- swallowed by the door
+	after(near - 0.12, held.root, "voidgate_air", if step >= 4 then 0.95 else 0.7, pitch)
 	if step < 6 then
-		after(near - 0.16, held.root, "voidgate_open", if step >= 4 then 1 else 0.7, 1 + step * 0.03)
-		after(far, held.root, "voidgate_far", if step >= 4 then 1.15 else 0.9, pitch)
+		after(near - 0.16, held.root, "voidgate_open", if step >= 4 then 0.75 else 0.5, 1 + step * 0.03)
+		after(far, held.root, "voidgate_far", if step >= 4 then 0.95 else 0.7, pitch)
 		if step == 4 then
-			after(far + 0.1, held.root, "voidgate_far", 0.9, 1.08)
+			after(far + 0.1, held.root, "voidgate_far", 0.7, 1.08)
 		end
 		after(near + 0.24, held.root, "voidgate_shut", if step == 5 then 1.1 else 0.6, 1.1 - step * 0.03)
 	end
@@ -128,10 +128,10 @@ function Voice.storm(at: Vector3, beats: { number }, all: number, shuts: number)
 		after(beat - 0.1, at, "voidgate_far", 1, 0.94 + i * 0.07)
 		after(beat, at, "voidgate_hit", 0.8, 0.96 + i * 0.05)
 	end
-	after(all - 0.12, at, "voidgate_cut", 1.4, 0.8)
-	after(all - 0.08, at, "voidgate_far", 1.2, 0.8)
+	after(all - 0.05, at, "voidgate_cut", 1.4, 0.8) -- a breath of quiet after the last beat
+	after(all - 0.03, at, "voidgate_far", 1.2, 0.8)
 	after(shuts, at, "voidgate_shut", 1.4, 0.8)
-	after(shuts, at, "voidgate_blow")
+	after(shuts, at, "voidgate_blow", 1.15)
 	after(shuts + 0.05, at, "voidgate_tail")
 end
 
@@ -172,7 +172,7 @@ function Voice.struck(at: Vector3, kind: string)
 		after(0, at, "voidgate_open", 1.2, 1.2)
 		after(0.05, at, "voidgate_far", 1.1, 1.05)
 	else
-		after(0, at, "voidgate_guard")
+		after(0, at, "voidgate_guard", 0.8)
 		after(0.04, at, "voidgate_open", 0.8, 0.85)
 	end
 end
