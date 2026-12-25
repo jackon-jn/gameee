@@ -82,6 +82,18 @@ return function(Kit: any): string
 			end
 		end
 	end
+	-- the cliffs drop far out into the low-weight fringe too: retire whatever the ground left in the air there
+	for _, name in { "FoliageClusters", "RoadsideProps", "KitDress" } do
+		local root = world and world:FindFirstChild(name)
+		for _, d in if root then root:GetDescendants() else {} do
+			if d:IsA("Model") and d:IsDescendantOf(root :: Instance) and not d:FindFirstChildWhichIsA("Model") then
+				local cf, size = d:GetBoundingBox()
+				if P.weight(cf.X, cf.Z) > 0 and cf.Y - size.Y / 2 - ground(cf.X, cf.Z) > 8 then
+					retire(name, d)
+				end
+			end
+		end
+	end
 	for _, d in if world then world:GetDescendants() else {} do
 		if d.Name:match("^Seal_cyber_") then
 			retire("seal wall", d)
