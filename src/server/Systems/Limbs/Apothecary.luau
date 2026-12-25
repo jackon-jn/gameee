@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Parent.Inventory)
+local Reputation = require(script.Parent.Parent.Reputation)
 local Townsfolk = require(script.Parent.Parent.Townsfolk)
 
 local LOOK = {
@@ -26,7 +27,8 @@ local function buy(player: Player): string
 			return "full"
 		end
 	end
-	if not Inventory.spendGold(player, Limbs.KIT_PRICE) then
+	local price = Reputation.price(player, Limbs.KIT_PRICE, nil, true)
+	if not price or not Inventory.spendGold(player, price) then
 		return "gold"
 	end
 	for item, n in Limbs.KIT do
@@ -50,6 +52,7 @@ local function open(anchor: Instance)
 	prompt.HoldDuration = Limbs.KIT_HOLD
 	prompt.MaxActivationDistance = Limbs.SHOP_RANGE
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("FirstAidKit", true) -- each client writes its own price on it
 	prompt.Parent = root
 	local last: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 	prompt.Triggered:Connect(function(player)
