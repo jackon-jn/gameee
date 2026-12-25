@@ -55,7 +55,7 @@ Kit.SOUNDS.voidgate_deep = {
 -- the ring of open doors
 Kit.SOUNDS.voidgate_hold = { { 115844453107596, 0.7, 0.96, 1, 5, 0.1 } }
 -- all doors shut at once
-Kit.SOUNDS.voidgate_blow = { { 79846925854744, 0.42, 0.97, 1.02, 4.6, 0 } }
+Kit.SOUNDS.voidgate_blow = { { 79846925854744, 0.35, 0.97, 1.02, 4.6, 0 } }
 Kit.SOUNDS.voidgate_tail = { { 100622884640901, 0.35, 0.9, 1, 2, 0 } }
 -- the eye of the block
 Kit.SOUNDS.voidgate_guard = {
@@ -128,9 +128,9 @@ function Voice.storm(at: Vector3, beats: { number }, all: number, shuts: number)
 		after(beat - 0.1, at, "voidgate_far", 1, 0.94 + i * 0.07)
 		after(beat, at, "voidgate_hit", 0.8, 0.96 + i * 0.05)
 	end
-	after(all - 0.05, at, "voidgate_cut", 1.4, 0.8) -- a breath of quiet after the last beat
-	after(all - 0.03, at, "voidgate_far", 1.2, 0.8)
-	after(shuts, at, "voidgate_shut", 1.4, 0.8)
+	after(all - 0.05, at, "voidgate_cut", 1.2, 0.8) -- a breath of quiet after the last beat
+	after(all - 0.03, at, "voidgate_far", 1, 0.8)
+	after(shuts, at, "voidgate_shut", 1.2, 0.8)
 	after(shuts, at, "voidgate_blow", 1.15)
 	after(shuts + 0.05, at, "voidgate_tail")
 end

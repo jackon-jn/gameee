@@ -90,7 +90,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 	end)
 end
 
--- Turns a door that is seen from its edge toward the eye, by at most 35 degrees.
+-- Turns a door that is seen from its edge toward the eye, by at most 48 degrees.
 function Doors.toEye(frame: CFrame): CFrame
 	local eye = (workspace.CurrentCamera.CFrame.Position - frame.Position)
 	eye -= frame.YVector * eye:Dot(frame.YVector)
@@ -99,11 +99,11 @@ function Doors.toEye(frame: CFrame): CFrame
 	end
 	eye = eye.Unit
 	local face = eye:Dot(frame.LookVector)
-	if math.abs(face) > 0.75 then
+	if math.abs(face) > 0.85 then
 		return frame
 	end
 	local side = if face < 0 then -1 else 1
-	local lean = math.min(math.acos(math.abs(face)) - math.acos(0.75), rad(35))
+	local lean = math.min(math.acos(math.abs(face)) - math.acos(0.85), rad(48))
 	local turn = math.sign(frame.LookVector:Cross(eye * side):Dot(frame.YVector))
 	return frame * CFrame.Angles(0, turn * lean, 0)
 end
@@ -133,13 +133,28 @@ function Doors.slit(frame: () -> CFrame, radius: number, rate: number, into: boo
 	end, radius, rate, false, stay)
 end
 
+-- The cut through a body at `at`, along `way`: it lies in the view, so that every eye sees its whole width.
+function Doors.through(at: Vector3, way: Vector3, radius: number, rate: number, stay: number?)
+	local view = (workspace.CurrentCamera.CFrame.Position - at).Unit
+	local on = way - view * way:Dot(view)
+	on = if on.Magnitude > 0.2 then on.Unit else view:Cross(Vector3.yAxis).Unit
+	local out = on:Cross(view)
+	if out.Y < 0 then -- it arches upward
+		view, out = -view, -out
+	end
+	local frame = CFrame.fromMatrix(at - out * radius * 0.9, out, on, view)
+	Cut.slash(function()
+		return frame
+	end, radius, rate, false, stay)
+end
+
 -- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
 -- is drawn back in; `stay` keeps it there for that many seconds.
 local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" }
 local CLEAR = 6 -- a piece nearer than this to a camera behind the wielder is left out: it would fill the view
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
-function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?, stay: number?)
+local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (real: number) -> CFrame)
 	local pieces: { Stage.Piece } = {}
 	for _, name in BLADE do
 		local piece = Stage.take(name)
@@ -148,18 +163,11 @@ function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: nu
 			table.insert(pieces, piece)
 		end
 	end
-	local far = reach or 72
-	local waits = stay or 0
-	Stage.run(0.42 / rate + waits, function(real)
-		local t = math.min(real, 0.2 / rate) * rate + math.max(real - 0.2 / rate - waits, 0) * rate
-		local out = 1 - (1 - math.min(t / 0.13, 1)) ^ 2.6
-		local back = Stage.ease(t, 0.24, 0.42)
-		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
+	Stage.run(lasts, function(real)
 		local door = frame()
 		local eye = workspace.CurrentCamera
 		local least = if (eye.Focus.Position - eye.CFrame.Position).Magnitude < 2 then 3 else CLEAR
-		local hand = CFrame.new(0, -ARM * scale, 0) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(0, ARM * scale, 0)
-		hand *= CFrame.new(REST.Position * scale) * REST.Rotation
+		local hand = pose(real) * CFrame.new(REST.Position * scale) * REST.Rotation
 		for _, piece in pieces do
 			local place = Stage.at(piece, hand, scale)
 			local at = door * place
@@ -174,12 +182,39 @@ function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: nu
 	end)
 end
 
--- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person.
-function Doors.exit(frame: () -> CFrame, scale: number, rate: number)
+function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?)
+	local far = reach or 72
+	comes(frame, scale, 0.42 / rate, function(real)
+		local t = real * rate
+		local out = 1 - (1 - math.min(t / 0.13, 1)) ^ 2.6
+		local back = Stage.ease(t, 0.24, 0.42)
+		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
+		return CFrame.new(0, -ARM * scale, 0) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(0, ARM * scale, 0)
+	end)
+end
+
+-- The blade shoots straight out of the door, tip first, and stays with its root in it. `drives` seconds later it goes a
+-- little deeper, and at `lasts` it has been drawn back.
+Doors.TIP = Vector3.new(0, -1.85, -2.7) -- where its tip ends, seen from the door, for a blade of size 1
+function Doors.thrust(frame: () -> CFrame, scale: number, lasts: number, drives: number)
+	comes(frame, scale, lasts, function(t)
+		local out = 1 - (1 - math.min(t / 0.1, 1)) ^ 3
+		local deep = Stage.ease(t, drives, drives + 0.07)
+		local back = Stage.ease(t, lasts - 0.16, lasts)
+		local far = 3.6 - 3.4 * out - 0.25 * deep + 3.5 * back - 0.06 * math.min(t, 0.6)
+		return CFrame.new(0, 0, far * scale) * CFrame.Angles(rad(7 * (1 - deep)), 0, 0)
+	end)
+end
+
+-- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person. `alone`: nobody is there, so the cut
+-- shows where the blow went.
+function Doors.exit(frame: () -> CFrame, scale: number, rate: number, alone: boolean)
 	Doors.open(frame, 2.5 * scale, 0.42 / rate)
 	task.delay(0.07 / rate, function()
 		Doors.blade(frame, 1.4 * scale, rate)
-		Doors.slit(frame, 6.4 * scale, rate, false)
+		if alone then
+			Doors.slit(frame, 6.4 * scale, rate, false)
+		end
 		local at = frame()
 		Dust.spill(at.Position, at.LookVector * 26, 7, 24)
 	end)
@@ -189,6 +224,7 @@ end
 -- plane is not there. When the door shuts, the blade is drawn back out of the night, from the haft to the tip.
 local inside: { [Model]: number } = {}
 local ORDER = { "Head", "Orb", "Pane", "ShardA", "ShardB", "Blade1", "Blade2", "Blade3", "Blade4", "Blade5", "Blade6" }
+local WIDE = 5 -- studs from the middle of the door in which the blade still finds it
 local EACH, FADES = 0.012, 0.07 -- seconds between two pieces that come back, and for one of them
 function Doors.enter(root: BasePart, model: Model, place: CFrame, lasts: number, size: number)
 	local ticket = (inside[model] or 0) + 1
@@ -213,12 +249,15 @@ function Doors.enter(root: BasePart, model: Model, place: CFrame, lasts: number,
 			return
 		end
 		local at = root.CFrame * place
+		local gone = false -- what is nearer to the tip than a piece that is through is through as well
 		for i, piece in parts do
 			if t < lasts then
 				local rel = at:PointToObjectSpace(piece.part.Position)
-				if rel.Z < 0 and rel.Z > -4 and math.abs(rel.Y) < 3.6 and math.abs(rel.X) < 3.6 then
+				if rel.Z < 0 and rel.Z > -5 and math.abs(rel.Y) < WIDE and math.abs(rel.X) < WIDE then
 					piece.through = true
 				end
+				gone = gone or piece.through
+				piece.through = gone
 			end
 			local seen = if piece.through then math.clamp((t - lasts - i * EACH) / FADES, 0, 1) else 1
 			piece.part.Transparency = 1 - (1 - piece.veil) * seen

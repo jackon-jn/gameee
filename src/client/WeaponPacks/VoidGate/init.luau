@@ -28,9 +28,16 @@ local AHEAD = 6.5 -- studs: where the blow goes when nobody is there
 
 -- The door beside the wielder: `at` the second the blade reaches it, its place and the way of the blade there (both in the
 -- space of the root part, measured on the clips), how long the blade stays away. `far`: the second the other door opens.
-type Near = { at: number, place: Vector3, way: Vector3, stays: number, far: number, round: boolean? }
+type Near = { at: number, place: Vector3, way: Vector3, stays: number, far: number, size: number?, round: boolean? }
 local NEAR: { Near } = {
-	{ at = 0.38, place = Vector3.new(-3.3, -0.1, -6.3), way = Vector3.new(-0.9, -0.1, 0.35), stays = 0.17, far = 0.31 },
+	{
+		at = 0.38,
+		place = Vector3.new(-3.3, -0.1, -6.3),
+		way = Vector3.new(-0.9, -0.1, 0.35),
+		stays = 0.17,
+		far = 0.31,
+		size = 2.7,
+	},
 	{ at = 0.38, place = Vector3.new(2.3, 4, -2.8), way = Vector3.new(0.65, 0.3, 0.7), stays = 0.15, far = 0.31 },
 	{ at = 0.18, place = Vector3.new(4.9, 3.3, 0.1), way = Vector3.new(0.3, -0.3, -0.8), stays = 0.24, far = 0.2 },
 	{
@@ -39,6 +46,7 @@ local NEAR: { Near } = {
 		way = Vector3.new(0.7, -0.05, 0.7),
 		stays = 0.22,
 		far = 0.44,
+		size = 3,
 		round = true,
 	},
 	{ at = 0.76, place = Vector3.new(-3.6, 1.1, -5.4), way = Vector3.new(-0.3, -0.6, -0.6), stays = 0.24, far = 0.64 },
@@ -48,7 +56,7 @@ local NEAR: { Near } = {
 -- The doors at the enemy, in its own space: `way` the blade comes out, `out` from the hand (right, up, away from the
 -- wielder).
 local FAR: { { { way: Vector3, out: Vector3, big: number? } } } = {
-	{ { way = Vector3.new(-0.8, 0, -0.6), out = Vector3.new(0.3, 0.95, 0) } },
+	{ { way = Vector3.new(-0.7, -0.3, -0.65), out = Vector3.new(0.6, 1.3, 0), big = 1.35 } },
 	{ { way = Vector3.new(0.7, 0.5, -0.5), out = Vector3.new(0.45, -0.8, 0) } },
 	{ { way = Vector3.new(0.6, -0.4, -0.7), out = Vector3.new(0.6, 0.8, 0) } },
 	{
@@ -58,6 +66,13 @@ local FAR: { { { way: Vector3, out: Vector3, big: number? } } } = {
 	{ { way = Vector3.new(-0.5, 0.45, -0.75), out = Vector3.new(0.75, 0.65, 0), big = 1.35 } },
 	{},
 }
+
+-- The cut through the enemy: how far it bows out, for a person.
+local THROUGH = { 4, 4, 4.4, 6.4, 8 }
+
+local function mine(char: Model): boolean
+	return char == Players.LocalPlayer.Character and ViewAngle.first()
+end
 
 local function rootOf(char: Model): BasePart?
 	local root = char.PrimaryPart or char:FindFirstChild("Torso")
@@ -85,17 +100,39 @@ local function farOf(root: BasePart, step: number, rate: number)
 	end
 	local from = if body then body:GetPivot().Position else Vector3.zero
 	local space = CFrame.fromMatrix(Vector3.zero, ahead:Cross(Vector3.yAxis), Vector3.yAxis)
-	local k = math.clamp(size.Y / 5, 1, 1.6) -- on a giant bigger ones would hide the wielder
+	local wide = math.max(size.X, size.Z)
+	local k = math.clamp(math.max(size.Y / 5, wide / 5), 1, 1.8) -- on a giant bigger ones would hide the wielder
+	local giant = k > 1.3
+	if giant then -- its middle is deep inside: the blow lands on the side of it that the wielder sees
+		middle += Vector3.new(0, math.min(size.Y / 2, 5) - size.Y / 2, 0) - ahead * math.max(wide / 2 - 1, 0)
+	end
+	-- before one's own eyes the doors stand further to the side, or they hide the enemy
+	local eyes = mine(root.Parent :: Model)
+	local small, off = if eyes then 0.75 else 1, if eyes then 1.35 else 1
+	if foe then
+		local cut = FAR[step][1].way * Vector3.new(1, 1, -1)
+		local heart = middle - ahead * (if giant then 1 else wide / 2 + 0.4) + Vector3.new(0, 0.5 * k, 0)
+		task.delay(0.08 / rate, function()
+			local moved = if body and body.Parent then body:GetPivot().Position - from else Vector3.zero
+			Doors.through(
+				heart + moved,
+				space:VectorToWorldSpace(cut),
+				THROUGH[step] * k * (if eyes then 0.5 else 1),
+				rate
+			)
+		end)
+	end
 	for i, far in FAR[step] do
 		-- `space` looks at the enemy, so away from the wielder is -Z
-		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit
+		-- into a giant, from this side of it
+		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, if giant then 0.8 else -1)).Unit
 		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
-		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 * k else math.max(size.X, size.Z) / 2 + 2.3 * k
-		local at = CFrame.lookAlong(middle - way * reach + out.Unit * 1.3 * k, way, out)
+		local reach = if giant then 3.4 * k elseif math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 else wide / 2 + 2.3
+		local at = CFrame.lookAlong(middle - way * reach * off + out * 1.3 * k * off, way, out)
 		at = Doors.toEye(at)
 		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
 			return if body and body.Parent then at + (body:GetPivot().Position - from) else at
-		end, k * (far.big or 1), rate)
+		end, k * (far.big or 1) * small, rate, foe == nil)
 	end
 end
 
@@ -158,7 +195,7 @@ local function reveal(held: Held)
 			table.insert(pieces, piece)
 		end
 	end
-	local rung = false
+	local rung, eyes = false, mine(held.char)
 	Stage.run(FORMED + 0.04, function(t)
 		if not held.root.Parent or not body.Parent then
 			return
@@ -173,7 +210,10 @@ local function reveal(held: Held)
 			local seen = if t < INTO
 				then A:PointToObjectSpace(rel).Z < -THROUGH and B:PointToObjectSpace(rel).Z > THROUGH
 				else t > COMES and (t > COMES + 0.16 or C:PointToObjectSpace(rel).Z < -THROUGH)
-			piece.part.Transparency = if seen then piece.veil else 1
+			-- its way round the wielder goes past the wielder's own eyes
+			local gap = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+			local near = if eyes then math.clamp((6 - gap) / 2, 0, 1) * (1 - Stage.ease(t, HAND, FORMED)) else 0
+			piece.part.Transparency = if seen then math.max(piece.veil, near) else 1
 			piece.part.CFrame = place
 		end
 		if t > 0.62 and not rung then -- the turn round the wielder is one long cut
@@ -228,7 +268,7 @@ local pack = {
 		local root = rootOf(held.char)
 		if root then
 			-- In first person the shoulder is behind the eye: there the door stands to the right, where the haft shows up.
-			local eyes = held.char == Players.LocalPlayer.Character and ViewAngle.first()
+			local eyes = mine(held.char)
 			local door = if eyes
 				then CFrame.lookAlong(Vector3.new(3.7, 0.9, -5.6), Vector3.new(-0.55, 0.1, 0.8))
 				else CFrame.lookAlong(Vector3.new(1.1, 1.7, 0.9), Vector3.new(0.5, 0.6, -0.6))
@@ -250,11 +290,12 @@ local pack = {
 			return
 		end
 		local rate = math.clamp(speed, 0.75, 2)
+		Worn.cuts(held.char, near.at / speed + 0.5)
 		local place = nearOf(step)
 		task.delay(math.max(near.at / speed - OPENS, 0), function()
 			local model = Worn.model(held.char)
 			if model and root.Parent then
-				Doors.enter(root, model, place, OPENS + near.stays / rate, 2.25)
+				Doors.enter(root, model, place, OPENS + near.stays / rate, near.size or 2.25)
 			end
 		end)
 		-- the slit it cuts on its way there
@@ -264,7 +305,7 @@ local pack = {
 			end
 			if near.round then
 				-- Leant toward the camera, or it is a wire: up for the one behind the wielder, down for his own eyes.
-				local eyes = held.char == Players.LocalPlayer.Character and ViewAngle.first()
+				local eyes = mine(held.char)
 				local flat = CFrame.Angles(rad(if eyes then -10 else 24), 0, rad(-10))
 					* CFrame.fromMatrix(Vector3.new(0, if eyes then -0.6 else -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
 				Cut.slash(function()
@@ -298,10 +339,18 @@ local pack = {
 		local side = if root then root.CFrame.RightVector else Vector3.xAxis
 		local back = if root then root.CFrame.LookVector else Vector3.zAxis
 		local from = if step % 2 == 0 then -1 else 1
+		local much = if step == 5 then 2.4 elseif heavy or step == 4 then 1.9 else 1.4
+		much *= if mine(held.char) then 0.6 else 1
 		local seen = at + side * from * 1.3 - back * 0.4 + Vector3.new(0, 0.8, 0)
 		local out = (-side * from + Vector3.new(0, rng:NextNumber(-0.2, 0.5), 0)).Unit
-		Dust.star(seen, if heavy then 1.5 else 1.1, out, math.ceil((if heavy then 18 else 12) * held.scale))
+		Dust.star(seen, much, out, math.ceil((if heavy then 18 else 12) * held.scale))
 		Dust.spill(seen, out * (if heavy then 27 else 20), math.ceil((if heavy then 16 else 9) * held.scale), 24)
+		Doors.splinters(
+			seen,
+			out + Vector3.new(0, 0.5, 0),
+			if heavy or step >= 4 then 8 else 4,
+			if heavy then 24 else 17
+		)
 	end,
 
 	storm = function(held: Held, at: Vector3, caught: { Model })

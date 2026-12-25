@@ -47,14 +47,14 @@ local FALL: Kit.Spec = { -- the same, let go by the cutting edge
 }
 local EDGE: Kit.Spec = { -- the soft light that lies on the cutting edge and goes with it
 	texture = Kit.T.dot,
-	size = { 0.25, 0.6, 0.25 },
+	size = { 0.3, 0.75, 0.3 },
 	life = { 0.35, 0.6 },
 	speed = { 0, 0.15 },
 	spread = 180,
 	emission = 0.9,
 	brightness = 1.3,
 	shades = { 0.2, -0.1 },
-	alpha = { 1, 0.78, 1 },
+	alpha = { 1, 0.68, 1 },
 }
 local GLINT: Kit.Spec = { -- a few that catch the light
 	texture = Kit.T.dot,

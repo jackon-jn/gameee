@@ -44,6 +44,7 @@ type Rig = {
 	parried: number, -- the clock until which the lids stand wide open
 	broken: number, -- the clock until which there is no door
 	drawn: number, -- the clock when it last came off the back
+	cuts: number, -- the clock until which it is swung
 	alive: boolean,
 }
 
@@ -69,14 +70,21 @@ local function dropGate(rig: Rig)
 end
 
 -- On its way from the back to the hand the scythe swings past the eyes: what comes too close to them is not drawn.
-local function clearEyes(solid: { BasePart }, handle: BasePart, at: CFrame?, fresh: boolean, much: number)
+local function clearEyes(
+	solid: { BasePart },
+	handle: BasePart,
+	at: CFrame?,
+	fresh: boolean,
+	much: number,
+	least: number
+)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	-- the parts still stand where they were a frame ago, and the draw begins with a jump from the back
 	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
 	for _, part in solid do
 		local rel, half = (moved * part.CFrame):PointToObjectSpace(eye), part.Size / 2
 		local far = (rel - rel:Max(-half):Min(half)).Magnitude
-		local hidden = math.clamp((5 - far) / 1.5, 0, 1) * much
+		local hidden = math.clamp((least - far) / 1.5, 0, 1) * much
 		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, hidden)
 		if fresh then -- the camera script clears the modifier of new parts once
 			local veil = (part:GetAttribute("Veil") :: number?) or 0
@@ -103,12 +111,13 @@ local function takeGate(): Gate?
 end
 
 -- Where the block's door stands: before the body, whose torso is turned aside in the guard; in first person it is the
--- eye one looks through.
-local function gateAt(rig: Rig, torso: BasePart): CFrame
+-- eye one looks through, close by and smaller, so that whoever strikes stands behind it.
+local EYE = 0.5
+local function gateAt(rig: Rig, torso: BasePart): (CFrame, number)
 	if own(rig) and ViewAngle.first() then
-		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.35, -5.4)
+		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.2, -2.7), EYE
 	end
-	return (rig.char.PrimaryPart or torso).CFrame * CFrame.new(0, 0.1, -2.7)
+	return (rig.char.PrimaryPart or torso).CFrame * CFrame.new(0, 0.1, -2.3), 1
 end
 
 local function stepGate(rig: Rig, torso: BasePart, dt: number)
@@ -132,24 +141,26 @@ local function stepGate(rig: Rig, torso: BasePart, dt: number)
 		return
 	end
 	local mine = own(rig)
-	local at = gateAt(rig, torso) * CFrame.new(0, 0, 0.6 * rig.bend) * CFrame.Angles(rad(7 * rig.bend), 0, 0)
-	local size = GATE * (1 - 0.03 * rig.bend)
+	local stands, small = gateAt(rig, torso)
+	local at = stands * CFrame.new(0, 0, 0.3 * rig.bend * small) * CFrame.Angles(rad(5 * rig.bend), 0, 0)
+	local size = GATE * small * (1 - 0.03 * rig.bend)
+	local eyes = small < 1
 	local wide, high = math.max(rig.open, 0.05), 0.4 + 0.6 * rig.open
 	local veil = if mine then 0.22 else 0
 	gate.frame.part.CFrame = Stage.stretch(gate.frame, at, Vector3.new(wide, high, 1) * size)
 	gate.frame.part.Transparency = veil
 	-- the wielder has to see who strikes: for them the night is thin
 	gate.sky.part.CFrame = Stage.stretch(gate.sky, at, Vector3.new(1.08 * wide, 1.04 * high, 0.7) * size)
-	gate.sky.part.Transparency = if mine then 0.72 else 0.1
+	gate.sky.part.Transparency = if eyes then 0.86 elseif mine then 0.6 else 0.1
 	local turn = rad(rig.lids - 26 * rig.bend)
 	for side, lid in { [-1] = gate.left, [1] = gate.right } do
 		local hinge = Vector3.new(side * HINGE * size * wide, 0, 0)
 		local frame = at
 			* CFrame.new(hinge)
-			* CFrame.Angles(0, -side * turn, 0)
+			* CFrame.Angles(0, side * turn, 0) -- toward the wielder: outside they would stand in the attacker
 			* CFrame.new(-side * HINGE * size, 0, 0)
 		lid.part.CFrame = Stage.stretch(lid, frame, Vector3.new(1, high, 1) * size)
-		lid.part.Transparency = math.max(if mine then 0.35 else 0, 1 - rig.open * 1.6)
+		lid.part.Transparency = math.max(if eyes then 0.45 elseif mine then 0.2 else 0, 1 - rig.open * 1.6)
 	end
 end
 
@@ -198,7 +209,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		if part then
 			local edge = Dust.edge()
 			edge.Parent = part
-			table.insert(emitters, { emitter = edge, rate = 7, more = 5 })
+			table.insert(emitters, { emitter = edge, rate = 11, more = 6 })
 			if i % 2 == 1 then
 				local fall = Dust.trickle()
 				fall.Shape = Enum.ParticleEmitterShape.Box
@@ -254,6 +265,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		parried = 0,
 		broken = 0,
 		drawn = 0,
+		cuts = 0,
 		alive = true,
 	}
 	rigs[char] = rig
@@ -277,8 +289,11 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			if (age < PASSES or rig.open > 0.05) and own(rig) and ViewAngle.first() then
 				-- behind the block's door the haft would cross half the view
 				local much = if age < PASSES then 1 else math.min(rig.open, 1)
-				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much)
+				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much, 5)
 				fresh = fresh or age < FRESH
+			elseif os.clock() < rig.cuts and own(rig) and ViewAngle.first() then
+				-- and in a blow it must not hide who is struck
+				clearEyes(solid, root, if pose then pose.at else nil, false, 0.85, 4)
 			end
 			if fresh and age >= FRESH then
 				fresh = false
@@ -297,6 +312,14 @@ end
 function Worn.model(char: Model): Model?
 	local rig = rigs[char]
 	return if rig and rig.model.Parent then rig.model else nil
+end
+
+-- It is swung for the next `lasts` seconds.
+function Worn.cuts(char: Model, lasts: number)
+	local rig = rigs[char]
+	if rig then
+		rig.cuts = os.clock() + lasts
+	end
 end
 
 function Worn.drawn(char: Model)
@@ -342,13 +365,12 @@ local function answer(rig: Rig, at: Vector3, ahead: Vector3, blade: boolean)
 	if blade then
 		Doors.exit(function()
 			return frame
-		end, k, 1.1)
+		end, k, 1.1, true)
 	else
 		Doors.open(function()
 			return frame
 		end, 0.95 * k, 0.26)
 		task.delay(0.09, function()
-			Dust.star(frame.Position + way * 1.2, 0.8 * k, way, math.ceil(10 * rig.scale))
 			Dust.spill(frame.Position, way * 30, math.ceil(14 * rig.scale), 14)
 		end)
 	end
@@ -363,7 +385,8 @@ function Worn.struck(char: Model, kind: string)
 	end
 	local ahead = (char.PrimaryPart or torso).CFrame.LookVector
 	ahead = Vector3.new(ahead.X, 0, ahead.Z).Unit
-	local at = gateAt(rig, torso).Position
+	local stands, small = gateAt(rig, torso)
+	local at = stands.Position
 	if kind == "guardBreak" then -- the lids crack, the rim splinters, the door is only a seam
 		rig.broken = os.clock() + 1
 		rig.bend = 1
@@ -376,8 +399,9 @@ function Worn.struck(char: Model, kind: string)
 		answer(rig, at, ahead, true)
 	else
 		rig.bend = 1
-		Dust.star(at - ahead * 0.2, 0.9, -ahead, math.ceil(8 * rig.scale))
-		Dust.haze(at, 1, 4)
+		-- the blow ends on the outer side of the eye
+		Dust.star(at + ahead * 0.5, 1.5 * small, ahead, math.ceil(10 * rig.scale))
+		Doors.splinters(at + ahead * 0.5, ahead + Vector3.new(0, 0.4, 0), 4, 15)
 		answer(rig, at, ahead, false)
 	end
 end
