@@ -181,7 +181,9 @@ function Dust.flash(target: Model, strong: boolean)
 	local light = Instance.new("Highlight")
 	light.Name = "CutFlash"
 	light.FillColor = FLASH
-	light.FillTransparency = if strong then 0.35 else 0.5
+	local _, size = Dust.box(target)
+	-- a giant filled like a person would be one flat sheet of colour
+	light.FillTransparency = if size.Magnitude > 14 then 0.75 elseif strong then 0.35 else 0.5
 	light.OutlineTransparency = 1
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Adornee = Souls.bodyOf(target)
