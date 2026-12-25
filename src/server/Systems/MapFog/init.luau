@@ -43,7 +43,7 @@ end
 function MapFog.start()
 	PlayerData.onLoaded(function(player: Player, data: any)
 		if not Fog.valid(data.MapFog) then
-			data.MapFog = seed(data)
+			data.MapFog = Fog.fit(data.MapFog) or seed(data) -- a map of another world size keeps its places
 		end
 		player:SetAttribute("MapFog", data.MapFog)
 	end)

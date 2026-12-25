@@ -23,6 +23,34 @@ function MapFog.valid(s: any): boolean
 	return type(s) == "string" and #s == N * N and not string.find(s, "[^01]")
 end
 
+-- A saved map of another world size fitted into this one (size: cells per side, default N), nil when s is no map at all.
+-- Both grids lie round the world's middle, so each cell keeps its place; new ground starts covered. When the two sizes
+-- differ by an odd number, an old cell lies across two new ones and uncovers both: no found place is ever lost.
+function MapFog.fit(s: any, size: number?): string?
+	if type(s) ~= "string" or s == "" or string.find(s, "[^01]") then
+		return nil
+	end
+	local old, new = math.sqrt(#s), size or N
+	if old % 1 ~= 0 then
+		return nil
+	elseif old == new then
+		return s
+	end
+	local shift = (new - old) / 2
+	local chars = table.create(new * new, "0")
+	for i = 1, #s do
+		if string.byte(s, i) == 49 then
+			local row, column = (i - 1) // old + shift, (i - 1) % old + shift
+			for z = math.max(0, math.floor(row)), math.min(new - 1, math.ceil(row)) do
+				for x = math.max(0, math.floor(column)), math.min(new - 1, math.ceil(column)) do
+					chars[z * new + x + 1] = "1"
+				end
+			end
+		end
+	end
+	return table.concat(chars)
+end
+
 -- s with every cell whose centre is within radius (default RADIUS) of world point (x, z) uncovered, and whether that
 -- changed anything.
 function MapFog.reveal(s: string, x: number, z: number, radius: number?): (string, boolean)
