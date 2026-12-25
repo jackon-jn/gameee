@@ -9,10 +9,11 @@ AudioMix.IDS = {
 	Anvil = "rbxassetid://9113133597", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Blacksmith 6", 0.75 s
 	AnvilMiss = "rbxassetid://9125362690", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Some Muted 3", 1.09 s
 	Reveal = "rbxassetid://9125646918", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 1.82 s
-	Bell = "rbxassetid://9113804171", -- ProSoundEffects "Church Bell Single Hits Double At Head 4", 4.81 s
+	TowerBell = "rbxassetid://9118150178", -- the capital bell: a long resonating church bell
+	Bell = "rbxassetid://9113804189", -- one church bell stroke, about 8 s
 	StarFall = "rbxassetid://9125647212", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 2.94 s
 	StarImpact = "rbxassetid://73497918690760", -- subscuwu "BF_V3_Meteor_Ground_Impact_01", 1.06 s
-	ShardTake = "rbxassetid://97831431233822", -- CringeMustache "Crystal bell chime", 1.15 s
+	ShardTake = "rbxassetid://9119447936", -- crystal
 	LanternLight = "rbxassetid://71757268954484", -- Alika0946 "match strike/ignite", 2 s
 	Shutter = "rbxassetid://17208312548", -- Roblox "Roblox GUI - Camera Shutter", 0.53 s
 	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
@@ -28,15 +29,15 @@ AudioMix.IDS = {
 	PaperRustle = "rbxassetid://9125723588", -- ProSoundEffects, same series, 0.47 s
 	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
 	-- looping ambience (Soundscape)
-	FountainLoop = "rbxassetid://9120557577", -- ProSoundEffects "Water Fountain 2 (SFX)", 37.05 s
-	FireLoop = "rbxassetid://236387093", -- Jontizm "Fireplace Crackle", 15.01 s
-	CrowdLoop = "rbxassetid://9112841064", -- ProSoundEffects "Outdoor Walla 2 (SFX)", 71.47 s
-	BirdsLoop = "rbxassetid://9112831284", -- ProSoundEffects "Morning Birds 1 (SFX)", 36.01 s
+	FountainLoop = "rbxassetid://9120557693", -- fountain
+	FireLoop = "rbxassetid://9112780462", -- fireplace
+	CrowdLoop = "rbxassetid://9112766543", -- market
+	BirdsLoop = "rbxassetid://9116970949", -- morning birds
 	WindLoop = "rbxassetid://5799870105", -- Mukar "Ambient wind", 80.51 s
-	NightLoop = "rbxassetid://9112764573", -- ProSoundEffects "Crickets Night 3 (SFX)", 64.04 s
+	NightLoop = "rbxassetid://9112764891", -- night crickets
 	-- interface, feel and weather cues
 	UiClick = "rbxassetid://15675032796", -- Roblox "Roblox_UI_Small_Click", 0.13 s
-	QuestChime = "rbxassetid://9116395089", -- ProSoundEffects "Magic Glows Soft Clusters Of Chiming Hit", 2.46 s
+	QuestChime = "rbxassetid://1840525342", -- harp chord
 	Thunder = "rbxassetid://105118686124791", -- MSDLF "WX_Thunder_Distant_03", 7.47 s
 	Whoosh = "rbxassetid://15675028888", -- Roblox "Roblox_UI_Whoosh_02", 0.49 s
 	Hit = "rbxassetid://127713737439439", -- grendelar "sfx_hit_body03", 0.28 s
@@ -47,11 +48,26 @@ AudioMix.IDS = {
 	StoneCreak = "rbxassetid://9113807062", -- ProSoundEffects "Cinder Block Slide On Stone Surface Course 2 (SFX)", 4.71 s
 	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
 	-- weather and realm beds (Soundscape)
-	RainLoop = "rbxassetid://9112853286", -- ProSoundEffects "Rain Heavy 2 (SFX)", 48.8 s
+	RainLoop = "rbxassetid://9112794090", -- rain
 	HalcyonLoop = "rbxassetid://9125603749", -- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
 	EmberLoop = "rbxassetid://9112823199", -- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
 	CaveLoop = "rbxassetid://9112795463", -- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
 	MineLoop = "rbxassetid://9120832471", -- ProSoundEffects "Wood Creaks 4", 52.5 s, RMS 0.017
+	ForgeLoop = "rbxassetid://9113447191", -- forge
+	WindmillLoop = "", -- waiting for a candidate
+	TavernLoop = "rbxassetid://80194136724318", -- tavern and bards
+	StreamLoop = "rbxassetid://9120606601", -- stream
+	CoastLoop = "rbxassetid://9125394114", -- coast; fades, so two players cross-fade
+	WaterfallLoop = "rbxassetid://9116496581", -- waterfall
+	WaystoneHum = "rbxassetid://9126203855", -- waystone hum
+	NoctisWindLoop = "rbxassetid://9114625552", -- Noctis wind
+	SnowWindLoop = "rbxassetid://9113203961", -- snow wind
+	MusicDay = "rbxassetid://138946861322309", -- capital by day
+	MusicNight = "rbxassetid://121043273864795", -- capital by night
+	MusicForest = "rbxassetid://91529000620312", -- forest and meadow
+	MusicBoss = "rbxassetid://1836964211", -- boss
+	MusicEclipse = "rbxassetid://1844859347", -- eclipse
+	MusicNoctis = "rbxassetid://1846795485", -- Noctis
 } :: { [string]: string }
 
 -- Gains 0..1. Master multiplies every other bus.
@@ -72,6 +88,7 @@ AudioMix.CUES = {
 	AnvilMiss = { bus = "Sfx", volume = 1, jitter = 0.05 },
 	Reveal = { bus = "Sfx", volume = 1, jitter = 0 },
 	Bell = { bus = "Sfx", volume = 1, jitter = 0 },
+	TowerBell = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarFall = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarImpact = { bus = "Sfx", volume = 1, jitter = 0.04 },
 	ShardTake = { bus = "Sfx", volume = 1, jitter = 0.06 },
@@ -95,11 +112,11 @@ AudioMix.CUES = {
 	BoneBreak = { bus = "Sfx", volume = 0.6, jitter = 0.06 },
 	Hit = { bus = "Sfx", volume = 0.35, jitter = 0.07 },
 	-- loops: AmbientLoop emitters (Ambience bus) and the global beds (Beds bus)
-	FountainLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
-	FireLoop = { bus = "Ambience", volume = 0.6, jitter = 0 },
-	CrowdLoop = { bus = "Ambience", volume = 0.35, jitter = 0 },
-	BirdsLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
-	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
+	FountainLoop = { bus = "Ambience", volume = 0.2, jitter = 0 },
+	FireLoop = { bus = "Ambience", volume = 2, jitter = 0 },
+	CrowdLoop = { bus = "Ambience", volume = 1, jitter = 0 },
+	BirdsLoop = { bus = "Ambience", volume = 0.7, jitter = 0 },
+	WindLoop = { bus = "Beds", volume = 3, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
 	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
@@ -107,6 +124,24 @@ AudioMix.CUES = {
 	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },
 	CaveLoop = { bus = "Beds", volume = 0.18, jitter = 0 },
 	MineLoop = { bus = "Beds", volume = 0.75, jitter = 0 },
+	ForgeLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
+	WindmillLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
+	StreamLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
+	CoastLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
+	WaterfallLoop = { bus = "Ambience", volume = 0.18, jitter = 0 },
+	WaystoneHum = { bus = "Ambience", volume = 0.25, jitter = 0 },
+	NoctisWindLoop = { bus = "Beds", volume = 0.3, jitter = 0 },
+	SnowWindLoop = { bus = "Beds", volume = 0.4, jitter = 0 },
+	-- music (MUSIC): at most one track, cross-faded; the tavern is a place, so it is a loop on the Music bus
+	-- day, night and forest volumes differ to even out the recordings (measured RMS 0.09, 0.06, 0.18): each lands near
+	-- 0.013, about level with the beds heard together. Computed, not measured; the owner's ear decides.
+	TavernLoop = { bus = "Music", volume = 0.15, jitter = 0 },
+	MusicDay = { bus = "Music", volume = 0.15, jitter = 0 },
+	MusicNight = { bus = "Music", volume = 0.22, jitter = 0 },
+	MusicForest = { bus = "Music", volume = 0.075, jitter = 0 },
+	MusicNoctis = { bus = "Music", volume = 0.35, jitter = 0 },
+	MusicEclipse = { bus = "Music", volume = 0.45, jitter = 0 },
+	MusicBoss = { bus = "Music", volume = 0.5, jitter = 0 },
 	-- distant one-shots (ONESHOTS)
 	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
 	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
@@ -114,6 +149,73 @@ AudioMix.CUES = {
 	StoneCreak = { bus = "Ambience", volume = 0.4, jitter = 0.06 }, -- RMS 0.085 (the old wood creak was 0.306 at 0.12)
 	DistantHowl = { bus = "Ambience", volume = 0.15, jitter = 0.04 },
 } :: { [string]: Cue }
+
+-- Background music: track -> seconds of quiet before it plays again (0 loops without a gap).
+AudioMix.MUSIC = {
+	MusicDay = 30,
+	MusicNight = 30,
+	MusicForest = 45,
+	MusicNoctis = 30,
+	MusicEclipse = 5,
+	MusicBoss = 0,
+} :: { [string]: number }
+AudioMix.MUSIC_FADE = 4 -- seconds of a cross-fade
+AudioMix.BOSS_RANGE = 150 -- studs from the camera within which a living boss brings its theme
+-- extra studs a music region or a boss keeps hold once inside, so walking along an edge does not restart tracks
+AudioMix.LEAVE_MARGIN = { capital = 60, boss = 40 }
+function AudioMix.within(distance: number, range: number, margin: number, was: boolean): boolean
+	return distance <= range + (if was then margin else 0)
+end
+
+-- True when the clock passed one of `marks` (ClockTime hours) since `last`. A jump of an hour or more (a realm's fixed
+-- clock, the debug clock) is not a passing.
+function AudioMix.clockPassed(last: number, now: number, marks: { number }): boolean
+	local moved = (now - last) % 24
+	if moved <= 0 or moved >= 1 then
+		return false
+	end
+	for _, mark in marks do
+		local ahead = (mark - last) % 24
+		if ahead > 0 and ahead <= moved then
+			return true
+		end
+	end
+	return false
+end
+
+-- What the client knows about the moment, and the one track (a key of MUSIC) that fits it; nil is no background music.
+export type MusicState = {
+	boss: boolean,
+	tavern: boolean,
+	underground: boolean,
+	eclipse: boolean,
+	arriving: boolean, -- first arrival on the hill
+	noctis: boolean,
+	capital: boolean,
+	night: boolean,
+}
+
+function AudioMix.musicFor(state: MusicState): string?
+	if state.boss then
+		return "MusicBoss"
+	end
+	if state.tavern or state.underground then
+		return nil
+	end
+	if state.eclipse then
+		return "MusicEclipse"
+	end
+	if state.arriving then
+		return "MusicDay"
+	end
+	if state.noctis then
+		return "MusicNoctis"
+	end
+	if state.capital then
+		return if state.night then "MusicNight" else "MusicDay"
+	end
+	return "MusicForest"
+end
 
 -- Big moments (waystone ascent, chronicle bell): ambience dips to `level` (0.5 is about -6 dB) over `attack` seconds, then
 -- comes back over `release` seconds.
