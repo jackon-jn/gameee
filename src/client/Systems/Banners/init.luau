@@ -6,10 +6,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
@@ -289,6 +291,12 @@ local function phaseName(clockTime: number, isNight: boolean): string
 end
 
 local function weatherName(id: string): string
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	-- too hot to snow in Draconic: Ambience drops rain there
+	if id == "Snow" and root and Kingdoms.realmAt(WorldLayout.ZONES, root.Position) == "RealmDraconic" then
+		id = "Rain"
+	end
 	local weather = WorldClock.WEATHER[id]
 	return if weather then weather.name else id
 end
@@ -492,7 +500,7 @@ function Banners.start()
 		local nextAt = workspace:GetAttribute("NextWeatherAt")
 		local info = if type(nextId) == "string" then WorldClock.WEATHER[nextId] else nil
 		if info and type(nextAt) == "number" and nextAt > now then
-			nextLabel.Text = `{info.name} in {formatCountdown(nextAt - now)}`
+			nextLabel.Text = `{weatherName(nextId :: string)} in {formatCountdown(nextAt - now)}`
 		else
 			nextLabel.Text = ""
 		end
