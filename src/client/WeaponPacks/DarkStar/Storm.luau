@@ -64,9 +64,12 @@ end
 
 -- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are.
 return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number, caught: { Model })
-	-- a wearer who looks out of their own head stands under the rings: there the hole is smaller and hangs higher
+	-- a wearer who looks out of their own head stands under the rings: there the hole hangs behind the target, in view
 	local near = ViewAngle.first()
-	local high = at + Vector3.new(0, (if near then 9.5 else 10) * size, 0)
+	local camera = workspace.CurrentCamera
+	local beyond = if near and camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 9 * size else Vector3.zero
+	local high = at + beyond + Vector3.new(0, 10 * size, 0)
 	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
@@ -110,7 +113,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		local gone = math.clamp((t - SHRINK) / (QUIET - SHRINK), 0, 1)
 		local since = if beat > 0 then t - BEATS[math.min(beat, #BEATS)] else 9
 		local want = SIZES[math.min(beat + 1, #SIZES)]
-			* (if near then 0.55 else 0.85)
+			* (if near then 0.75 else 0.85)
 			* size
 			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))
@@ -152,6 +155,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 				local y = stone.rise * math.sqrt(k)
 				local spot = at + Vector3.new(math.cos(turn) * r, y, math.sin(turn) * r)
 				stone.part.CFrame = CFrame.new(spot:Lerp(there, k ^ 2.2)) * CFrame.Angles(9 * k + stone.angle, 7 * k, 0)
+				Gravity.clear(stone.part)
 			end
 		end
 		if gone >= 1 and beat == #BEATS then -- the last breath: all that is left is one small star

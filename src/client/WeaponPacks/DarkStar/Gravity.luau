@@ -513,6 +513,7 @@ function Gravity.splinters(at: Vector3, way: Vector3, cone: number, amount: numb
 			local drop = Vector3.new(0, -22 * t * t, 0)
 			part.CFrame = from.Rotation * CFrame.Angles(spin.X * t, spin.Y * t, spin.Z * t) + at + go * slow + drop
 			part.Size = whole * math.max(1 - k ^ 3, 0.02)
+			Gravity.clear(part)
 		end, function()
 			part:Destroy()
 		end)
@@ -591,6 +592,15 @@ function Gravity.spark(handle: BasePart, color: Color3, size: number, spot: Vect
 	task.delay(0.5, at.Destroy, at)
 end
 
+-- Fades out a flying piece that comes close to the eye, where it would fill the screen.
+function Gravity.clear(part: BasePart)
+	local camera = workspace.CurrentCamera
+	if camera then
+		local gap = (part.Position - camera.CFrame.Position).Magnitude - part.Size.Magnitude / 2
+		part.LocalTransparencyModifier = 1 - math.clamp((gap - 3) / 2, 0, 1)
+	end
+end
+
 -- Broken stone, not bricks: only split corners and wedges.
 local SHAPES = { Enum.PartType.CornerWedge, Enum.PartType.Wedge, Enum.PartType.CornerWedge }
 function Gravity.stone(floor: Kit.Floor?): Part
@@ -617,6 +627,7 @@ function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: nu
 			local fall = math.clamp((k - 0.55) / 0.45, 0, 1) ^ 2
 			part.CFrame = CFrame.new(up:Lerp(head(), fall)) * CFrame.Angles(4 * k + i, 3 * k, i)
 			part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2) * (1 - 0.75 * fall)
+			Gravity.clear(part)
 		end, function()
 			part:Destroy()
 		end)
@@ -638,6 +649,7 @@ function Gravity.fling(floor: Kit.Floor, amount: number, speed: number, size: nu
 			local at = floor.position + go * t - Vector3.new(0, 48 * t * t, 0)
 			part.CFrame = CFrame.new(at) * CFrame.Angles(spin.X * t + i, spin.Y * t, spin.Z * t)
 			part.Size = whole * math.max(1 - k ^ 4, 0.02)
+			Gravity.clear(part)
 		end, function()
 			part:Destroy()
 		end)
