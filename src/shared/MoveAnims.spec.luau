@@ -1,6 +1,7 @@
 --!strict
 -- Checks the movement clips: loops close, strides line up on the phase, ranges stay as big as the reference, a stride
 -- turns toward the move direction, and mixing keeps the parts a clip does not pose.
+local AnimSets = require(script.Parent.AnimSets)
 local MoveAnims = require(script.Parent.MoveAnims)
 local Weapons = require(script.Parent.Weapons)
 
@@ -126,4 +127,16 @@ return function()
 	end
 	assert(math.abs(leadAt - 0.25) < 0.1, `sprint start: left leg leads at phase {leadAt}`)
 	assert(math.abs(lead2At - 0.75) < 0.1, `sprint start: right leg leads at phase {lead2At}`)
+
+	-- The dash kick: from the time it counts as out until its end, the left foot is up and points along the dash.
+	for _, deg in { 0, 90, -90, 180 } do
+		local yaw = math.rad(deg)
+		local way = CFrame.Angles(0, yaw, 0).LookVector
+		for t = AnimSets.DASH.kickAt, MoveAnims.length("dashKick"), 0.02 do
+			local pose = MoveAnims.kick(t, yaw)
+			local hip = (pose.Root :: CFrame) * CFrame.new(-0.5, -1, 0)
+			local leg = hip * (pose.LeftHip :: CFrame) * Vector3.new(0, -2, 0) - hip.Position
+			assert(leg.Unit:Dot(way) > 0.85, `dash kick: foot off the dash at {t}, {deg} degrees: {leg.Unit:Dot(way)}`)
+		end
+	end
 end

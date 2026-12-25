@@ -1,11 +1,12 @@
 # Dash, double-jump flip, crouch + feet on stairs (R6)
 
-Move set 4 of the R6 movement set, first pass (2026-12-21). Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video. The crouch and crouch walk play the clips of the "Ultimate R6 Movement System" pack (since 2026-12-22, credit in `docs/CREDITS.md`); the other poses are our own code (`AnimSets.dash`, `flip`, `feetLift`), driven by `Client.Systems.CharacterAnims`. The glide pose was removed on 2026-12-21 together with the glide itself. The gameplay (speeds, stamina, which press does what) belongs to `Movement`; these poses only read what the character is doing. Each move will be tuned again on its own later.
+Move set 4 of the R6 movement set, first pass (2026-12-21). Reference for the feel only: the xtradevelop "Roblox R6 Movement System Showcase" video. The crouch and crouch walk play the clips of the "Ultimate R6 Movement System" pack (since 2026-12-22, credit in `docs/CREDITS.md`); the other poses are our own code (`AnimSets.flip`, `feetLift`), except the dash kick, driven by `Client.Systems.CharacterAnims`. The glide pose was removed on 2026-12-21 together with the glide itself. The gameplay (speeds, stamina, which press does what) belongs to `Movement`; these poses only read what the character is doing. Each move will be tuned again on its own later.
 
 ## Dash (Shift tap)
 Start: the ground speed goes over the sprint speed by more than 8 studs/s (Movement's dash is 72 studs/s for 0.22 s).
-Pose: body leans forward 34 degrees, both arms swing back (55 degrees, 22 out), the leading leg reaches 38 forward and the other 48 back.
-Blend: in over 0.06 s, out over 0.2 s, so the walk or sprint picks up again without a snap.
+Pose: one kick toward the dash, `dashKick` in `src/shared/FlowClips.luau` (made with Kimodo, 0.33 s), played by `MoveAnims.kick(t, yaw)`. The pose is turned by `yaw`, so a dash to the side or back kicks that way while the body keeps facing where it did; the spec checks that the foot points along the dash.
+Blend: in over 0.05 s, out over 0.2 s, so the walk or sprint picks up again without a snap.
+Effect: a clean white puff of air (`move-fx.md`).
 
 ## Double-jump flip (second Space in the air)
 Start: in one frame the upward speed rises by more than 25 studs/s and ends upward by as much, after at least 0.1 s off the ground, and not while gliding. A hard landing (a big fall stopped in one frame) never counts.
@@ -21,7 +22,6 @@ Limit today: Movement does not read `Crouching` yet, so a crouch walk still move
 Each frame a ray under each foot finds the floor. A foot over a higher step lifts up to 1.2 studs to stand on it; a foot over a lower step reaches down up to 0.5 studs. The lift follows with a spring (omega 18) so it never snaps. On flat ground nothing changes. A walking humanoid also counts as on the ground when it moves fast up or down a slope, so ramps never look like a fall.
 
 ## Measured in play (2026-12-21)
-- Dash: torso tips about 34 degrees while the speed is 72, back upright within 0.3 s after.
 - Flip: torso turns a full circle in about 0.4 s and comes back upright before the fall; no flip on a hard landing.
 - Stairs: walking up, both feet sit on the step tops. Standing across a step edge, the upper foot is exact, the lower foot stops about 0.3 studs above its step.
 

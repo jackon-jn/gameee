@@ -1,12 +1,14 @@
 --!strict
 -- Light movement effects that CharacterAnims fires for every character on this client (spec: docs/anims/move-fx.md):
 -- footstep sounds by floor, soft dust puffs on sprint steps, jumps, landings and dashes, a splash on entering
--- water, and two thin wind lines from the torso while dashing. Particles follow the QualityTier attribute
--- (Performance: none); sounds always play. No Neon, no shadows, no network.
+-- water, and one clean white puff of air for the dash and the double jump. Dust follows the QualityTier attribute
+-- (Performance: none); sounds and the white puff always show.
+-- No shadows, no network.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Sounds = require(script.Parent.Parent.Parent.Sounds)
+local Client = script.Parent.Parent.Parent
+local Sounds = require(Client.Sounds)
 local StepSounds = require(ReplicatedStorage.Shared.StepSounds)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 
@@ -43,6 +45,8 @@ local LOUDNESS = 0.6 -- the pack's footstep volumes times this, so they sit unde
 local HARD_FALL = 40 -- studs/s, a drop of about 4 studs: bigger dust and a body thud
 local OTHER_VOLUME = 0.6 -- other players' sounds, relative to your own
 local RAY = 6
+local DASH_PUFFS = 5 -- puffs along one dash (0.22 s)
+local DASH_PUFF_GAP = 0.04
 
 local player = Players.LocalPlayer
 local params = RaycastParams.new()
@@ -51,6 +55,7 @@ params.IgnoreWater = true
 
 local dust: ParticleEmitter? = nil
 local ripple: ParticleEmitter? = nil
+local air: ParticleEmitter? = nil -- the white puff of a dash and a double jump
 local cloud: ParticleEmitter? = nil -- one big flat cloud under a hard landing
 local burst: { { emitter: ParticleEmitter, count: number } } = {} -- the kick of a sprint start
 
@@ -96,6 +101,28 @@ local function ensure()
 		Lifetime = NumberRange.new(0.7, 0.9),
 		Speed = NumberRange.new(0.01),
 		Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+	})
+	air = emitter("MoveFxAir", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		LightEmission = 0.4, -- white, not grey, in the shade
+		LightInfluence = 0.25,
+		Color = ColorSequence.new(Color3.new(1, 1, 1)),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.8),
+			NumberSequenceKeypoint.new(0.3, 1.8),
+			NumberSequenceKeypoint.new(1, 2.6),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.5, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		EmissionDirection = Enum.NormalId.Front,
+		Lifetime = NumberRange.new(0.35, 0.6),
+		Speed = NumberRange.new(5, 24),
+		Drag = 6,
+		RotSpeed = NumberRange.new(-60, 60),
+		Rotation = NumberRange.new(0, 360),
 	})
 	-- Textures and shapes from Arczi's pack (docs/CREDITS.md).
 	cloud = emitter("MoveFxCloud", {
@@ -183,6 +210,23 @@ local function floorSound(
 	end
 end
 
+-- The way a body travels over the ground.
+local function heading(root: BasePart): Vector3
+	local v = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	return if v.Magnitude > 1 then v.Unit else root.CFrame.LookVector
+end
+
+-- Clean white air pushed out by a dash or a double jump: a few soft clouds that fly along `way`, stop and
+-- fade. It is the only sign of the move, so it shows on every quality tier.
+local function airPuff(at: Vector3, way: Vector3, spread: number, count: number)
+	local e = air
+	if e then
+		(e.Parent :: Attachment).WorldCFrame = CFrame.lookAlong(at, way)
+		e.SpreadAngle = Vector2.new(spread, spread)
+		e:Emit(count)
+	end
+end
+
 local rightFoot = false
 
 -- A foot strikes the ground; `sprint` is 0 (walk) to 1 (sprint). Faster feet are louder and higher, and the two feet
@@ -206,8 +250,9 @@ function MoveFx.step(char: Model, root: BasePart, sprint: number)
 	end
 end
 
--- A one-off body event: "jump", "sprint" (a sprint starts), "land" (k = fall speed), "dash", "flip", "ledge", "wall" (a wall
--- run starts), "slide" (a slide starts), "slidedust", "skid" (a sprint stops), "wallstep", "climb" or "swim" (entering water).
+-- A one-off body event: "jump", "sprint" (a sprint starts), "land" (k = fall speed), "dash", "flip" (a double jump),
+-- "ledge", "wall" (a wall run starts), "slide" (a slide starts), "slidedust", "wallstep", "climb" or "swim" (entering
+-- water).
 function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 	if not near(root) then
 		return
@@ -225,13 +270,12 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 		for _, kick in burst do
 			puff(kick.emitter, at, kick.count)
 		end
-	elseif kind == "slide" or kind == "skid" then
-		local hard = kind == "slide"
+	elseif kind == "slide" then
 		if hit then
-			floorSound(char, StepSounds.jump, hit.Material, at, if hard then 1.2 else 0.9, 0.9)
-			puff(dust, at, if hard then 5 else 3)
+			floorSound(char, StepSounds.jump, hit.Material, at, 1.2, 0.9)
+			puff(dust, at, 5)
 		end
-		play(char, "MoveCloth2", root.Position, if hard then 0.3 else 0.12)
+		play(char, "MoveCloth2", root.Position, 0.3)
 	elseif kind == "slidedust" then
 		if hit then
 			puff(dust, at + root.AssemblyLinearVelocity * 0.03, 1)
@@ -248,11 +292,21 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 		end
 		puff(dust, at, 2 + math.round(6 * w))
 	elseif kind == "dash" then
-		if hit then
-			puff(dust, at, 5)
-		end
+		task.spawn(function()
+			for i = 1, DASH_PUFFS do
+				if not root.Parent then
+					return
+				end
+				-- The push-off is the big one, the rest trail behind the feet and keep the puff in the camera's view.
+				airPuff(root.Position - Vector3.new(0, 1.6, 0), -heading(root), 45, if i == 1 then 8 else 3)
+				task.wait(DASH_PUFF_GAP)
+			end
+		end)
 	elseif kind == "flip" or kind == "wall" then
 		play(char, "MoveCloth2", root.Position, 0.25)
+		if kind == "flip" then
+			airPuff(root.Position - Vector3.new(0, 2.8, 0), -Vector3.yAxis, 85, 10)
+		end
 	elseif kind == "ledge" then
 		play(char, "MoveCloth1", root.Position, 0.3)
 		if hit then
@@ -266,50 +320,6 @@ function MoveFx.event(char: Model, root: BasePart, kind: string, k: number?)
 		play(char, "Splash", root.Position, 0.35)
 		-- Water surface: the root sits about at it when the Swimming state starts.
 		puff(ripple, root.Position, 1)
-	end
-end
-
--- Thin wind lines on each side of the torso while dashing; made once per character, then toggled.
-function MoveFx.wind(char: Model, on: boolean)
-	local torso = char:FindFirstChild("Torso")
-	if not torso or not torso:IsA("BasePart") then
-		return
-	end
-	local trails: Instance? = torso:FindFirstChild("MoveFxWind")
-	if trails == nil then
-		if not on then
-			return
-		end
-		local folder = Instance.new("Folder")
-		folder.Name = "MoveFxWind"
-		for _, side in { -1, 1 } do
-			local a0 = Instance.new("Attachment")
-			a0.Position = Vector3.new(1.15 * side, 0.7, 0.3)
-			a0.Parent = torso
-			local a1 = Instance.new("Attachment")
-			a1.Position = Vector3.new(1.15 * side, 0.6, 0.3)
-			a1.Parent = torso
-			local t = Instance.new("Trail")
-			t.Attachment0, t.Attachment1 = a0, a1
-			t.Lifetime = 0.22
-			t.MinLength = 0.2
-			t.FaceCamera = true
-			t.LightEmission = 0.3
-			t.Color = ColorSequence.new(Color3.fromRGB(255, 248, 232))
-			t.Transparency =
-				NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
-			t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
-			t.Enabled = false
-			t.Parent = folder
-		end
-		folder.Parent = torso
-		trails = folder
-	end
-	local show = on and particleScale() > 0
-	for _, t in (trails :: Instance):GetChildren() do
-		if t:IsA("Trail") and t.Enabled ~= show then
-			t.Enabled = show
-		end
 	end
 end
 

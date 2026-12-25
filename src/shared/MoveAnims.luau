@@ -168,6 +168,17 @@ function MoveAnims.launch(strides: number, mirror: boolean): (Pose, number)
 	return if mirror then MoveAnims.mirror(pose) else pose, w * w * (3 - 2 * w)
 end
 
+-- The dash kick `t` seconds in, aimed `yaw` radians to the left of where the body looks. The clip kicks 32 degrees to the
+-- left by itself.
+local KICK_YAW = -math.rad(32)
+function MoveAnims.kick(t: number, yaw: number): Pose
+	local pose = MoveAnims.sample("dashKick", t)
+	local turn = CFrame.Angles(0, yaw + KICK_YAW, 0)
+	pose.Root = turn * (pose.Root :: CFrame)
+	pose.Head = if pose.Head then CFrame.new(pose.Head.Position) * turn * pose.Head.Rotation else nil
+	return pose
+end
+
 -- The slide's pose `t` seconds in: going down, then the loop. `slope` is the angle of the ground ahead, uphill positive;
 -- the body lies along it, turned about the feet.
 function MoveAnims.slide(t: number, slope: number): Pose

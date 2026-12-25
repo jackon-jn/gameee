@@ -38,8 +38,6 @@ local CRAWL_IN, CRAWL_OUT = 0.15, 0.2 -- seconds for the crawl clips to replace 
 local CRAWL_STRIDE = 4.75 -- studs per crawl cycle (the clip's length at the pack's 3 studs/s)
 local BACKWARD = 0.2 -- share of the speed going back past which the stride plays backwards
 local SPRINT_ON, SPRINT_OFF = 0.15, 0.05 -- sprint share at which a sprint counts as started and as over
-local STOP_FROM, STOP_UNDER = 0.35, 0.3 -- a sprint share this high with the speed under this share of walking: a sudden stop
-local STOP_IN, STOP_OUT = 0.08, 0.2 -- seconds for the sprint stop clip to fade in and out
 local SLIDE_DUST = 0.06 -- seconds between puffs under a slide
 local SLIDE_UP = 0.15 -- seconds for the way up from a slide to fade into the stride
 local SLOPE_RATE = 14 -- how fast a sliding body lies down along a slope
@@ -84,9 +82,6 @@ type State = {
 	sprinting: boolean,
 	launch: number, -- strides into the sprint start clip; below 0 it waits for its foot, huge when it is over
 	launchFlip: boolean, -- mirrored: it starts on the other foot
-	stop: number, -- seconds into the sprint stop clip
-	stopW: number,
-	stopFlip: boolean,
 	exit: number, -- seconds since a slide ended on the ground
 	slope: number, -- how steep the way of a slide is, radians, uphill positive
 	dust: number, -- seconds since the slide's last dust
@@ -101,7 +96,6 @@ type State = {
 	offTime: number, -- seconds since leaving the ground (kept through the landing fade)
 	jumpTime: number, -- seconds into the jump clip; past its end the fall clip shows
 	jumped: boolean,
-	lead: number,
 	fallSpeed: number,
 	special: number, -- climb or swim pose weight
 	kind: string, -- "climb" or "swim": which pose special shows
@@ -111,10 +105,12 @@ type State = {
 	swimKV: number,
 	lastVy: number,
 	airTime: number,
-	dash: number,
+	dash: number, -- dash kick weight 0..1
+	dashing: boolean,
+	dashTime: number, -- seconds since the dash started
+	dashYaw: number, -- which way it goes in the body's own space, radians, left positive
 	flip: number, -- flip progress 0..1, or -1 when not flipping
 	wasGround: boolean, -- on the ground last frame (jump takeoff)
-	fxWind: boolean, -- wind lines on (dash)
 	fxSwim: boolean, -- in the water last frame (splash on entry)
 	pk: number, -- parkour pose weight 0..1
 	pkKind: string?, -- the parkour move shown (kept while it fades out)
@@ -194,9 +190,6 @@ local function stateOf(char: Model): State
 			sprinting = false,
 			launch = math.huge,
 			launchFlip = false,
-			stop = math.huge,
-			stopW = 0,
-			stopFlip = false,
 			exit = math.huge,
 			slope = 0,
 			dust = 0,
@@ -211,7 +204,6 @@ local function stateOf(char: Model): State
 			offTime = 0,
 			jumpTime = math.huge,
 			jumped = false,
-			lead = 1,
 			fallSpeed = 0,
 			special = 0,
 			kind = "climb",
@@ -222,9 +214,11 @@ local function stateOf(char: Model): State
 			lastVy = 0,
 			airTime = 0,
 			dash = 0,
+			dashing = false,
+			dashTime = 0,
+			dashYaw = 0,
 			flip = -1,
 			wasGround = true,
-			fxWind = false,
 			fxSwim = false,
 			pk = 0,
 			pkKind = nil,
@@ -386,9 +380,17 @@ local function stepMoves(
 	end
 	local d = AnimSets.DASH
 	local dashing = speed > base * MovementConfig.SPRINT_MULT + d.minOver and not (s.pk > 0 and s.pkKind == "slide")
-	if dashing and s.dash <= 0 then
-		MoveFx.event(char, root, "dash")
+	s.dashTime += dt
+	if dashing then
+		if not s.dashing then
+			s.dashTime = 0
+			MoveFx.event(char, root, "dash")
+		end
+		-- With the camera locked the body does not turn, so the kick turns instead.
+		local way = root.CFrame:VectorToObjectSpace(velocity)
+		s.dashYaw = math.atan2(-way.X, -way.Z)
 	end
+	s.dashing = dashing
 	s.dash = fade(s.dash, dashing, d.blendIn, d.blendOut, dt)
 	s.crouch = fade(s.crouch, onGround and char:GetAttribute("Crouching") == true, CROUCH_FADE, CROUCH_FADE, dt)
 	local crawling = char:GetAttribute("Crawling") == true
@@ -496,10 +498,6 @@ local function step(char: Model, dt: number)
 	s.vz, s.vzV = AnimSets.spring(s.vz, s.vzV, localVel.Z, OMEGA.vel, dt)
 	local move = math.clamp(s.move, 0, 1)
 	local sprint = math.clamp(s.sprint, 0, 1)
-	if s.sprint > STOP_FROM and speed < baseSpeed * STOP_UNDER and onGround and s.pk <= 0 and s.stop == math.huge then
-		s.stop, s.stopFlip = 0, s.phase > 0.25 and s.phase < 0.75
-		MoveFx.event(char, root, "skid")
-	end
 	if sprintTarget > SPRINT_ON and onGround and not s.sprinting and s.pk <= 0 then
 		s.sprinting = true
 		local wait = (MoveAnims.LAUNCH.from - s.phase) % 1
@@ -565,11 +563,6 @@ local function step(char: Model, dt: number)
 		end
 	end
 	stepMoves(char, root, s, velocity, speed, baseSpeed, onGround, dt)
-	local wind = s.dash > 0.5
-	if wind ~= s.fxWind then
-		s.fxWind = wind
-		MoveFx.wind(char, wind)
-	end
 	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
 	if weight <= 0 then
 		blendSpecial(char, rig, s)
@@ -594,7 +587,6 @@ local function step(char: Model, dt: number)
 		then
 			MoveFx.step(char, root, sprint)
 		end
-		s.lead = if math.sin(2 * math.pi * s.phase) >= 0 then 1 else -1 -- the leg in front leads a dash
 	end
 
 	-- Ground: idle, the stride over it as the body starts moving, crouch, then the landing.
@@ -611,20 +603,6 @@ local function step(char: Model, dt: number)
 			stride = MoveAnims.mix(stride, start, w)
 		end
 		pose = MoveAnims.mix(pose, stride, move)
-	end
-	-- The sprint stop: until it ends, or anything else moves the body.
-	s.stop += dt
-	local stopping = s.stop < MoveAnims.length("sprintStop") - STOP_OUT
-		and onGround
-		and (s.stop < 0.15 or speed < baseSpeed * STOP_UNDER)
-		and s.pk <= 0
-		and s.crouch <= 0
-	s.stopW = fade(s.stopW, stopping, STOP_IN, STOP_OUT, dt)
-	if s.stopW > 0 then
-		local halt = MoveAnims.sample("sprintStop", s.stop)
-		pose = MoveAnims.mix(pose, if s.stopFlip then MoveAnims.mirror(halt) else halt, smooth(s.stopW))
-	elseif not stopping then
-		s.stop = math.huge
 	end
 	if s.crouch > 0 then
 		local low = MoveAnims.mix(MoveAnims.sample("crouch", 0), MoveAnims.stride("crouchWalk", s.phase), move)
@@ -649,7 +627,7 @@ local function step(char: Model, dt: number)
 		end
 		pose = MoveAnims.mix(air, pose, g)
 	end
-	-- Moves on top: dash, parkour, then the flip's tuck over everything.
+	-- Moves on top: the dash kick, parkour, then the flip's tuck over everything.
 	local function over(limbs: AnimSets.Limbs, body: CFrame?, w: number)
 		pose = MoveAnims.mix(pose, {
 			Root = body,
@@ -661,8 +639,7 @@ local function step(char: Model, dt: number)
 		}, w)
 	end
 	if s.dash > 0 then
-		local limbs, dashLean = AnimSets.dash(s.lead)
-		over(limbs, AnimSets.root(dashLean, 0, 0), smooth(s.dash))
+		pose = MoveAnims.mix(pose, MoveAnims.kick(s.dashTime, s.dashYaw), smooth(s.dash))
 	end
 	local exitW = smooth((MoveAnims.length("slideExit") - s.exit) / SLIDE_UP) * g
 	if exitW > 0 then

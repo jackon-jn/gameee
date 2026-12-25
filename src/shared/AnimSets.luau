@@ -92,34 +92,13 @@ function AnimSets.swim(phase: number, k: number): (Limbs, CFrame, CFrame)
 		AnimSets.neck(root, 0, 0)
 end
 
--- Dash (Movement's Shift tap, seen as horizontal speed well past a sprint): a low burst with the body thrown forward,
--- both arms swept back and out, the legs held apart in a long stride. Degrees.
+-- Dash (Movement's Shift tap, seen as horizontal speed well past a sprint): one kick, MoveAnims.kick. Seconds.
 AnimSets.DASH = {
 	minOver = 8, -- studs/s past the sprint speed that count as a dash
-	lean = 34,
-	arm = -55, -- both arms back
-	armOut = 22,
-	lead = 38, -- leading leg forward
-	trail = -48,
-	legOut = 3,
-	blendIn = 0.06,
-	blendOut = 0.2, -- seconds
+	kickAt = 0.09, -- the leg is out
+	blendIn = 0.05,
+	blendOut = 0.2,
 }
-
--- Dash pose for the leading leg (1 = left): limbs and body lean (degrees forward).
-function AnimSets.dash(lead: number): (Limbs, number)
-	local c = AnimSets.DASH
-	local back = CFrame.Angles(rad(AnimSets.LEG_LEAN_BACK * c.lean), 0, 0)
-	local left = lead > 0
-	local out, legOut = rad(c.armOut), rad(c.legOut)
-	return {
-		LeftHip = back * CFrame.Angles(rad(if left then c.lead else c.trail), 0, -legOut),
-		RightHip = back * CFrame.Angles(rad(if left then c.trail else c.lead), 0, legOut),
-		LeftShoulder = CFrame.Angles(rad(c.arm), 0, -out),
-		RightShoulder = CFrame.Angles(rad(c.arm), 0, out),
-	},
-		c.lean
-end
 
 -- Double jump (seen as a sudden rise in mid-air): one forward somersault in a tuck. The spin eases in and out; the
 -- tuck opens at both ends so the flip joins the air pose before and after it. Degrees, seconds.

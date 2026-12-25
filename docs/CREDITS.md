@@ -96,7 +96,7 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | What we use | Source | Author | URL |
 |---|---|---|---|
 | Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
-| Sprint start and sprint stop in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+| Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
 
 ## Soul sword sounds (CC0 1.0)
 
