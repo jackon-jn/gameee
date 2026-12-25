@@ -40,12 +40,12 @@ function Credit.earned(ledger: BossCredit.Ledger, at: Vector3): { [Player]: numb
 	return earned
 end
 
--- `helper` healed a limb of `patient`, who stands at `at` (Limbs checked and charged it): it counts for every boss that
--- stands within HELP_RANGE.
-function Credit.mended(helper: Player, patient: Player, at: Vector3)
+-- `helper` gives a limb of `patient`, who stands at `at`, `restored` health back (Limbs checked and charged it): it
+-- counts for every boss that stands within HELP_RANGE.
+function Credit.mended(helper: Player, patient: Player, at: Vector3, restored: number)
 	for model, fight in fights do
 		if (model:GetPivot().Position - at).Magnitude <= BossCredit.HELP_RANGE then
-			BossCredit.mended(fight.ledger, helper.UserId, patient.UserId)
+			BossCredit.mended(fight.ledger, helper.UserId, patient.UserId, restored)
 		end
 	end
 end

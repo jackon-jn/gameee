@@ -40,7 +40,11 @@ function BossCredit.hit(ledger: Ledger, who: number?, damage: number, health: nu
 	end
 end
 
-function BossCredit.mended(ledger: Ledger, helper: number, patient: number)
+-- `helper` gave `patient` `restored` health back. Only real healing of somebody who is already in the fight counts.
+function BossCredit.mended(ledger: Ledger, helper: number, patient: number, restored: number)
+	if restored <= 0 or (ledger.dealt[patient] or 0) <= 0 then
+		return
+	end
 	local patients = ledger.mended[helper] or {}
 	patients[patient] = true
 	ledger.mended[helper] = patients

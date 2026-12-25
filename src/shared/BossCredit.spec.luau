@@ -50,14 +50,18 @@ return function()
 
 	-- whoever mended a real fighter gets the floor, once, and never less than their own damage earns
 	l = BossCredit.new()
-	BossCredit.mended(l, 5, 1) -- before the fighter's first hit
+	BossCredit.mended(l, 8, 1, 40) -- before the fighter's first hit
 	BossCredit.hit(l, 1, 500, 500, 1000)
 	BossCredit.hit(l, 2, 10, 490, 1000)
-	BossCredit.mended(l, 5, 1)
-	BossCredit.mended(l, 6, 2)
-	BossCredit.mended(l, 7, 5)
-	BossCredit.mended(l, 1, 5)
+	BossCredit.mended(l, 5, 1, 40)
+	BossCredit.mended(l, 5, 1, 40)
+	BossCredit.mended(l, 6, 2, 40)
+	BossCredit.mended(l, 7, 5, 40)
+	BossCredit.mended(l, 1, 5, 40)
+	BossCredit.mended(l, 9, 1, 0) -- a friend bandaging a whole body
 	parts = BossCredit.parts(l)
+	assert(parts[8] == nil, "mending somebody who is not in the fight yet earns nothing")
+	assert(parts[9] == nil, "a bandage that heals nothing earns nothing")
 	assert(near(parts[5], FLOOR), "mending a fighter earns the floor")
 	assert(parts[6] == nil and parts[7] == nil, "mending a watcher or another helper earns nothing")
 	assert(near(parts[1], 1), "a fighter who also mends keeps their own part")
