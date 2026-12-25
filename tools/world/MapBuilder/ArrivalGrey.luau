@@ -85,6 +85,13 @@ return function(Kit: any): string
 		local foot = ground(-552, side * 23)
 		local core = Vector3.new(16, TOWER - 2, 16)
 		box("Core", core, CFrame.new(foot + Vector3.yAxis * (TOWER - 2) / 2), 140, false).CastShadow = false
+		for _, i in { 3, 6, 9, 12, PIECES } do -- the turrets and the end tower
+			local last = i == PIECES
+			local z = side * (34 + i * 40)
+			local height, width = if last then WALL + 26 else WALL + 14, if last then 12 else 9
+			local size = Vector3.new(width, height, width)
+			box("Core", size, CFrame.new(ground(-552, z) + Vector3.yAxis * height / 2), 140, false).CastShadow = false
+		end
 	end
 
 	-- The clock tower behind the wall, south of the avenue: from the hill it stands clear of the Book Tower.
@@ -104,17 +111,20 @@ return function(Kit: any): string
 	end
 	box("Arch", Vector3.new(5, 4, 31), CFrame.new(ground(-815, 3) + Vector3.yAxis * 19), 150, false)
 	local water = Vector3.new(-676, H.LAKE.y + 0.5, 6)
-	local DECK, RUN = 20, 20 -- deck and ramp width; a ramp's run keeps it under 25 degrees
+	local DECK, RUN = 20, 20 -- deck and ramp width; a ramp's least run
 	box("Bridge", Vector3.new(84, 2, DECK), CFrame.new(water + Vector3.new(0, 4, 0)), 188, true)
 	local function rail(a: Vector3, b: Vector3) -- `a` and `b` are on the floor's edge
 		local lift = Vector3.yAxis * 1.5
 		local cf = CFrame.lookAt((a + b) / 2 + lift, b + lift)
-		box("BridgeRail", Vector3.new(0.6, 3, (b - a).Magnitude), cf, 160, true)
+		box("BridgeRail", Vector3.new(0.6, 3, (b - a).Magnitude), cf, 160, true).CastShadow = false
 	end
 	for _, side in { -1, 1 } do -- a ramp up to the deck at each end: its top face runs from the ground to the deck's
 		local x = -676 + side * 42
 		local top = Vector3.new(x, water.Y + 5, water.Z)
+		-- low ground at the foot lengthens the ramp, so it stays under 25 degrees
 		local foot = ground(x + side * RUN, water.Z)
+		local run = math.max(RUN, (top.Y - foot.Y) / math.tan(math.rad(24)))
+		foot = ground(x + side * run, water.Z)
 		local ramp = CFrame.lookAt((top + foot) / 2, top) * CFrame.new(0, -0.5, 0)
 		box("BridgeRamp", Vector3.new(DECK, 1, (top - foot).Magnitude), ramp, 188, true)
 		local edge = Vector3.new(0, 0, side * (DECK / 2 - 0.3))
@@ -142,7 +152,7 @@ return function(Kit: any): string
 
 	-- The signpost on the way down, a traveller by it and a keeper at the first stall. Their words are data elsewhere.
 	local post = ground(-880, -30)
-	box("SignpostPole", Vector3.new(0.8, 7, 0.8), CFrame.new(post + Vector3.yAxis * 3.5), 90, true)
+	box("SignpostPole", Vector3.new(0.8, 7, 0.8), CFrame.new(post + Vector3.yAxis * 3.5), 90, true).CastShadow = false
 	local sign = box("Signpost", Vector3.new(0.4, 2, 6), CFrame.new(post + Vector3.yAxis * 6), 205, false)
 	Kit.tag(sign, "Readable", { Page = "HillSignpost" })
 	for _, npc in

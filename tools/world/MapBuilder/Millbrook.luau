@@ -110,15 +110,15 @@ return function(Kit: any): string
 
 	-- The windmill (work spot 1): a tapered tower, a cap and four long sails facing the meeting place.
 	local millSpot: Vector2 = village.work[1]
-	local mill = behind(millSpot, millSpot - village.meeting, 1.5, 22)
+	local mill = behind(millSpot, Vector2.new(0.5, -0.87), 1.5, 28) -- clear of the homes' straight walks
 	into = Kit.slot(folder, "MillbrookWindmill", mill)
-	for i = 0, 5 do
-		column(mill.Position + Vector3.yAxis * (i * 9 - 1), if i == 0 then 10 else 9, 22 - i * 1.8, PLASTER)
+	for i = 0, 6 do -- bigger than the Vale's windmill in every measure
+		column(mill.Position + Vector3.yAxis * (i * 9 - 1), if i == 0 then 10 else 9, 28 - i * 2, PLASTER)
 	end
-	column(mill.Position + Vector3.yAxis * 53, 1.5, 16, TIMBER)
-	door(mill, 22)
-	roof(mill, 14, 15, 54, 11)
-	local hub = mill * CFrame.new(0, 56, -11)
+	column(mill.Position + Vector3.yAxis * 62, 1.5, 20, TIMBER)
+	door(mill, 28)
+	roof(mill, 18, 19, 63, 13)
+	local hub = mill * CFrame.new(0, 66, -14)
 	box(Vector3.new(2.5, 2.5, 6), hub * CFrame.new(0, 0, 2), TIMBER, false)
 	local sails = Kit.model(into, "Sails")
 	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0) -- HubFx turns round the pivot's up axis
@@ -128,8 +128,8 @@ return function(Kit: any): string
 	into = sails
 	for i = 0, 3 do
 		local arm = hub * CFrame.Angles(0, 0, math.rad(45 + i * 90))
-		box(Vector3.new(1.2, 35, 1.2), arm * CFrame.new(0, 17.5, -0.6), TIMBER, false)
-		box(Vector3.new(7, 27, 0.4), arm * CFrame.new(3.8, 20, -0.6), PLASTER, false)
+		box(Vector3.new(1.4, 44, 1.4), arm * CFrame.new(0, 22, -0.6), TIMBER, false)
+		box(Vector3.new(8, 34, 0.4), arm * CFrame.new(4.4, 25, -0.6), PLASTER, false)
 	end
 	into = whole
 
@@ -169,7 +169,7 @@ return function(Kit: any): string
 			small(box(Vector3.new(0.7, 3.6, 0.7), CFrame.new(a:Lerp(b, i / n) + Vector3.yAxis * 1.6), WOOD, false))
 		end
 	end
-	for i, f in { { -126, 20, -94, 48 }, { -116, 74, -80, 104 }, { -146, -34, -112, -8 } } do
+	for i, f in { { -126, 24, -94, 48 }, { -116, 74, -80, 104 }, { -150, -34, -120, -8 } } do
 		local x0, z0, x1, z1 = f[1], f[2], f[3], f[4]
 		fence(x0, z0, x1, z0)
 		fence(x0, z1, x1, z1)
@@ -221,5 +221,5 @@ return function(Kit: any): string
 		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
 	end)
 
-	return `{count} parts, windmill sails to y {math.round(hub.Position.Y + 25)}`
+	return `{count} parts, windmill sails to y {math.round(hub.Position.Y + 31)}`
 end

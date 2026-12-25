@@ -12,7 +12,7 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 
 | Name | Size | Triangles (max) | Materials | Collision | Tag | Where it stands |
 |---|---|---|---|---|---|---|
-| `ClockTower` | 36 x 144 x 36 | 8,000 | stone, slate, timber; lit clock face | box per storey | `AmbientLoop` (`Loop` = `BellTower`) on the belfry | capital, (-470, -92): behind the west wall, beside the Book Tower in the view from the hill |
+| `ClockTower` | 36 x 144 x 36 | 8,000 | stone, slate, timber; lit clock face | box per storey | `AmbientLoop` (`Loop` = `BellTower`) on the belfry | capital, (-470, 74): behind the west wall, beside the Book Tower in the view from the hill |
 | `PotteryShop` | 28 x 28 x 34 | 6,000 | plaster, timber, roof tile | walls and door opening | none | capital, west shop street south side, (-238, 47), door north |
 | `WallSection` | 8 x 70 x 40 | 600 | wall stone | one box | none | capital west wall, x = -552, one per 40 studs, 13 each side of the gate |
 | `WestGate` | 16 x 124 x 52 | 8,000 | wall stone, timber, iron | two towers and lintel, 24-stud opening | none | capital, (-552, 0) |
@@ -27,6 +27,7 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `PinehollowMotherTree` | 150 x 245 x 150 | 20,000 | bark, moss, woven wood | trunk, gallery, stair and rails | `FarCull` on rails | Pinehollow, north of the waystone's square |
 | `PinehollowRopeBridge` | 9 x 8 x 30 to 80 | 1,000 | plank, rope | deck and two solid rails | `FarCull` on rails | Pinehollow, between the decks |
 | `RiverbendHouse` | 19 x 22 x 18 | 4,000 (hull roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, six |
+| `RiverbendRoof` | 17 x 6 x 26 | 1,500 (counted inside the house's 4,000) | tarred plank | none, the house carries it | none | Riverbend, inside each house slot |
 | `RiverbendMast` | 30 x 100 x 34 | 3,000 | driftwood, rope | the mast | `FarCull` on stays | Riverbend landmark |
 | `MillbrookCottage` | 20 x 26 x 18 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, six |
 | `MillbrookBakery` | 32 x 26 x 16 | 4,000 | thatch, timber, plaster, fieldstone | walls and oven | none | Millbrook, south of the road |

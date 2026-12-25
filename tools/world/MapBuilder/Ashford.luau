@@ -81,7 +81,7 @@ return function(Kit: any): string
 		bank(frame, Vector3.new(w, rise, 5), Vector3.new(0, rise / 2, 2.5 + d + 2.5), math.pi)
 		box(frame, Vector3.new(4.4, 7.2, 0.6), Vector3.new(0, 3.6, 2.2), COPPER)
 		for _, s in { -1, 1 } do
-			box(frame, Vector3.new(2.2, 7.4, 2), Vector3.new(s * 3.3, 3.7, 1.7), DARK, nil, false)
+			Kit.small(folder, box(frame, Vector3.new(2.2, 7.4, 2), Vector3.new(s * 3.3, 3.7, 1.7), DARK, nil, false))
 		end
 		box(frame, Vector3.new(10.4, 2.2, 2.6), Vector3.new(0, 8.4, 1.5), DARK)
 		if i == 2 then
@@ -89,7 +89,7 @@ return function(Kit: any): string
 				box(frame, Vector3.new(2.6, 3.4, 0.4), Vector3.new(x, 13.5, 2.3), DARK, nil, false)
 			end
 		elseif i == 5 then
-			box(frame, Vector3.new(4, 3, 2.4), Vector3.new(w / 2 - 3, 1.5, 1.3), DARK)
+			box(frame, Vector3.new(4, 3, 2.4), Vector3.new(3 - w / 2, 1.5, 1.3), DARK)
 			box(frame, Vector3.new(2.4, h + 6, 1.2), Vector3.new(w / 2 - 3, (h + 6) / 2 + 3, 1.9), DARK)
 		end
 		-- flat slate slabs, each a little askew, with stones to hold them down

@@ -87,7 +87,7 @@ return function(Kit: any): string
 	-- angle (deg), distance, trunk height, trunk width, deck height, house width
 	local TREES = {
 		{ 20, 78, 92, 10, 30, 17 },
-		{ 82, 66, 112, 12, 38, 19 },
+		{ 92, 66, 112, 12, 38, 19 },
 		{ 150, 84, 86, 9, 33, 15 },
 		{ 214, 72, 104, 11, 42, 18 },
 		{ 300, 90, 96, 10, 36, 16 },
@@ -226,7 +226,7 @@ return function(Kit: any): string
 	local across = Vector3.new(-toRoad.Y, 0, toRoad.X)
 	local foot = Vector3.new(gate.X, ground(gate.X, gate.Y), gate.Y)
 	for _, s in { -1, 1 } do
-		local from, to = foot + across * (s * 13), foot + across * (s * 2) + Vector3.yAxis * 34
+		local from, to = foot + across * (s * 15), foot + across * (s * 3) + Vector3.yAxis * 34
 		box(Vector3.new(4, 4, (to - from).Magnitude + 3), CFrame.lookAt((from + to) / 2, to), BARK)
 		lantern(from:Lerp(to, 0.7), 4)
 	end

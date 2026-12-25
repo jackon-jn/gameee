@@ -47,10 +47,18 @@ return function(Kit: any): string
 		Vector2.new(-640, 4),
 		Vector2.new(-552, 0),
 	}
-	local function pathDistance(p: Vector2): number
+	-- the long clean surf slope north of the path: nothing stands on it, it bends into the path before the gate
+	local surf = {
+		hill + Vector2.new(0, -20),
+		Vector2.new(-860, -72),
+		Vector2.new(-700, -56),
+		Vector2.new(-600, -20),
+		Vector2.new(-560, -4),
+	}
+	local function distance(p: Vector2, line: { Vector2 }): number
 		local best = math.huge
-		for i = 2, #path do
-			local a, ab = path[i - 1], path[i] - path[i - 1]
+		for i = 2, #line do
+			local a, ab = line[i - 1], line[i] - line[i - 1]
 			local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
 			best = math.min(best, (p - a - ab * t).Magnitude)
 		end
@@ -93,8 +101,10 @@ return function(Kit: any): string
 				local rim = lake.y + 1
 				target = rim + (target - rim) * math.clamp((shore - 4) / 12, 0, 1)
 				target = math.max(target, rim)
-			elseif pathDistance(p) <= 7 then
+			elseif distance(p, path) <= 7 then
 				surface = Enum.Material.Cobblestone
+			elseif distance(p, surf) <= 13 then
+				surface = Enum.Material.Sand
 			-- Grass on the pad and in the view too: LeafyGrass has no photo map and read as a black disc at dusk
 			elseif
 				surface == Enum.Material.Ground

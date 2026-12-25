@@ -29,13 +29,13 @@ return function(Kit: any): string
 	end
 	local water = ground(0, 0).Y
 	level = water
-	local function fill(bottom: number, height: number, material: Enum.Material)
-		local at = Vector3.new(centre.X + POND.X, water + bottom + height / 2, centre.Y + POND.Y)
-		workspace.Terrain:FillCylinder(CFrame.new(at), height, RADIUS, material)
+	local function fill(mid: Vector2, radius: number, bottom: number, height: number, material: Enum.Material)
+		local at = Vector3.new(mid.X, water + bottom + height / 2, mid.Y)
+		workspace.Terrain:FillCylinder(CFrame.new(at), height, radius, material)
 	end
-	fill(-DEPTH, DEPTH + 4, Enum.Material.Air)
-	fill(-DEPTH - 4, 4, Enum.Material.Sand)
-	fill(-DEPTH, DEPTH, Enum.Material.Water)
+	fill(centre + POND, RADIUS, -DEPTH, DEPTH + 4, Enum.Material.Air)
+	fill(centre + POND, RADIUS, -DEPTH - 4, 4, Enum.Material.Sand)
+	fill(centre + POND, RADIUS, -DEPTH, DEPTH, Enum.Material.Water)
 
 	local into: Instance = folder -- the slot model being built
 	local count = 0
@@ -104,13 +104,20 @@ return function(Kit: any): string
 		local run = up * 1.8 -- about 29 degrees
 		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
 		local frame = CFrame.lookAt(foot, foot + out) + Vector3.yAxis * up
+		-- water under the deck, clear of the door spot; the pond already covers the southern ones
+		local under = foot + out * (run + depth / 2)
+		local reach = math.min(width, depth) / 2 + 1
+		for _, f in { { -DEPTH, DEPTH + 4, Enum.Material.Air }, { -DEPTH - 4, 4, Enum.Material.Sand } } do
+			fill(Vector2.new(under.X, under.Z), reach, f[1], f[2], f[3])
+		end
+		fill(Vector2.new(under.X, under.Z), reach, -DEPTH, DEPTH, Enum.Material.Water)
 		into = Kit.slot(folder, "RiverbendHouse", CFrame.lookAt(foot, foot + out))
 		plank(foot, frame * Vector3.new(0, 0, -run), 5)
 		box(Vector3.new(width, 1, depth), frame * CFrame.new(0, -0.5, -run - depth / 2), WOOD)
 		for _, x in { -width / 2 + 1, width / 2 - 1 } do
 			for _, d in { 1, depth / 2, depth - 1 } do
 				local top = frame * Vector3.new(x, -1, -run - d)
-				column(Vector3.new(top.X, foot.Y - 1, top.Z), top.Y - foot.Y + 1, 1.2, DARK)
+				column(Vector3.new(top.X, foot.Y - 4, top.Z), top.Y - foot.Y + 4, 1.2, DARK) -- down to the bed
 			end
 		end
 		local wall, long, short = 10 + i % 3, depth - 6, width - 4
@@ -120,7 +127,10 @@ return function(Kit: any): string
 		local sideways = h[5] == 1
 		local roof = frame * CFrame.new(0, wall, mid) * CFrame.Angles(0, if sideways then math.pi / 2 else 0, 0)
 		local ridge, beamWidth = if sideways then short else long, if sideways then long else short
+		local house = into
+		into = Kit.slot(house, "RiverbendRoof", roof)
 		hull(roof, ridge + 8, beamWidth + 3.5, 4 + i % 2)
+		into = house
 	end
 
 	into = folder
