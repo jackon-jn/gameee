@@ -1,7 +1,8 @@
 """The bodies of Magma Heart's effects: stone flakes, rocks, basalt tiles and columns, cracks in the ground, thrown lava.
-No skins: the game gives them its own materials (glowing while hot, Basalt when cold).
+One skin for all of them (colour, glow, rough, normal): dark crust that floats on lava, basalt with lava in its cracks.
+The game turns the glow down while a piece cools.
 SHAPELY=<folder with shapely> Blender -b --factory-startup --python-exit-code 1 -P art/magmaheart/effects.py -- <out folder>
-Writes effects.glb, licks.glb (added later, uploaded on its own) and one picture of all of them."""
+Writes effects.glb, the four pictures of the skin and one picture of all pieces."""
 import math
 import os
 import random
@@ -260,30 +261,175 @@ for o in bpy.data.objects:
     assert len(o.data.polygons) < 10000
     print("PIECE", o.name, len(o.data.polygons), [round(v, 2) for v in o.dimensions])
     o.data.materials.clear()
-for file, licks in (("effects", False), ("licks", True)):
-    for o in bpy.data.objects:
-        o.select_set(o.name.startswith("Lick") == licks)
-    bpy.ops.export_scene.gltf(filepath=f"{OUT}/{file}.glb", export_format="GLB", use_selection=True, export_yup=True,
-                              export_materials="NONE")
 
-# one picture, all in a row
+
+SIZE = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 2048
+
+
+# the skin ---------------------------------------------------------------------------------------------------------
+def skin(kind, bias):
+    """`kind`: lava that flows along Z, a tongue that flows along X, the split ground, or stone. `bias`: how hot."""
+    cold = kind in ("stone", "column")
+    m = bpy.data.materials.new(f"{kind}{bias}")
+    m.use_nodes = True
+    n, link = m.node_tree.nodes, m.node_tree.links.new
+    n.clear()
+
+    def node(name, **values):
+        one = n.new("ShaderNode" + name)
+        for k, v in values.items():
+            if k[0].isupper():
+                one.inputs[k.replace("_", " ")].default_value = v
+            else:
+                setattr(one, k, v)
+        return one
+
+    def calc(op, a, b):
+        one = node("Math", operation=op, use_clamp=False)
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                one.inputs[i].default_value = v
+            else:
+                link(v, one.inputs[i])
+        return one.outputs[0]
+
+    def span(v, a, b, c=0.0, d=1.0):
+        one = node("MapRange", interpolation_type="SMOOTHSTEP")
+        link(v, one.inputs[0])
+        for i, q in enumerate((a, b, c, d)):
+            one.inputs[i + 1].default_value = q
+        return one.outputs[0]
+
+    where = node("TexCoord")
+    space = where.outputs["Object"]
+    box = node("SeparateXYZ")
+    link(where.outputs["Generated"], box.inputs[0])
+    if kind == "ground":  # hottest in the middle
+        far = node("VectorMath", operation="DISTANCE")
+        link(where.outputs["Generated"], far.inputs[0])
+        far.inputs[1].default_value = (0.5, 0.45, 0.5)
+        cool = calc("MULTIPLY", far.outputs["Value"], 2)
+    else:  # hottest at the foot, or where a tongue leaves the blade
+        cool = box.outputs[0 if kind == "tongue" else 2]
+    bend = node("TexNoise", Scale=1.1 if not cold else 2.5, Detail=3)
+    link(space, bend.inputs["Vector"])
+    mix = node("VectorMath", operation="MULTIPLY_ADD")
+    link(bend.outputs["Color"], mix.inputs[0])
+    mix.inputs[1].default_value = (0.7,) * 3 if not cold else (0.16,) * 3
+    link(space, mix.inputs[2])
+    size = {"flow": (1.7, 1.7, 0.22), "tongue": (0.55, 2.2, 2.2), "ground": (0.8, 0.8, 0.8), "column": (0.75, 0.75, 0.55), "stone": (1.5, 1.5, 1.5)}[kind]
+    grid = node("Mapping", vector_type="POINT")
+    grid.inputs["Scale"].default_value = size
+    link(mix.outputs[0], grid.inputs[0])
+    cells = node("TexVoronoi", feature="DISTANCE_TO_EDGE", Scale=1.0)
+    link(grid.outputs[0], cells.inputs["Vector"])
+    fine = node("TexNoise", Scale=2.2 if not cold else 7.0, Detail=5)
+    link(grid.outputs[0], fine.inputs["Vector"])
+    edge = cells.outputs["Distance"]
+    if cold:  # basalt: lava only in the cracks
+        hot = calc("ADD", span(edge, 0.0, 0.045, 1.0, 0), calc("MULTIPLY", calc("SUBTRACT", fine.outputs[0], 0.5), 0.5))
+        hot = calc("MULTIPLY", hot, span(edge, 0.03, 0.12, 1, 0))
+        if kind == "column":
+            hot = calc("MULTIPLY", hot, span(cool, 0.15, 1.0, 1.0, 0.35))
+    else:  # rafts of crust, broken and thin
+        raft = calc("ADD", span(edge, 0.05, 0.45, 0, 0.2), calc("MULTIPLY", calc("SUBTRACT", cool, 0.35), 0.75 if kind == "tongue" else 0.45))
+        hot = calc("SUBTRACT", calc("ADD", calc("MULTIPLY", fine.outputs[0], 0.9), bias), raft)
+    ramp = node("ValToRGB")
+    link(hot, ramp.inputs[0])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.16, (0.022, 0.016, 0.022, 1)
+    e[1].position, e[1].color = 0.95, (1, 0.47, 0.08, 1)
+    for at, color in ((0.3, (0.16, 0.012, 0.006, 1)), (0.46, (0.75, 0.07, 0.006, 1)), (0.68, (1, 0.24, 0.02, 1))):
+        e.new(at).color = color
+    crust = node("Mix", data_type="RGBA", blend_type="MULTIPLY")
+    crust.inputs[0].default_value = 0.7
+    link(ramp.outputs[0], crust.inputs[6])
+    link(span(fine.outputs[0], 0.35, 0.65, 0.55, 1.5 if cold else 1.1), crust.inputs[7])
+    glow = span(hot, 0.2, 0.6)
+    rough = span(hot, 0.2, 0.6, 0.86, 0.55)
+    bump = node("Bump", Strength=0.75, Distance=0.05 if not cold else 0.03)
+    high = calc("ADD", span(edge, 0.0, 0.14), calc("MULTIPLY", fine.outputs[0], 0.7))
+    link(high, bump.inputs["Height"])
+    shade = node("BsdfDiffuse")
+    link(bump.outputs[0], shade.inputs["Normal"])
+    out = node("OutputMaterial")
+    light = node("Emission")
+    link(light.outputs[0], out.inputs[0])
+    image = node("TexImage")
+    n.active = image
+    return m, {"colour": crust.outputs[2], "glow": glow, "rough": rough}, shade, light, out, image
+
+
+SKINS = {}
+WARM = {"GushDeep": ("flow", 0.08), "GushHot": ("flow", 0.28), "SplashDeep": ("flow", 0.08), "SplashHot": ("flow", 0.28),
+        "Lick1": ("tongue", 0.14), "Lick2": ("tongue", 0.14), "Lick3": ("tongue", 0.14),
+        "CrackWide": ("ground", 0.04), "CrackHot": ("ground", 0.44)}
+pieces = list(bpy.data.objects)
+for o in pieces:
+    key = WARM.get(o.name, ("column" if o.name.startswith("Columns") else "stone", 0))
+    SKINS[key] = SKINS.get(key) or skin(*key)
+    o.data.materials.append(SKINS[key][0])
+    o.data.shade_smooth()
+    o.data.set_sharp_from_angle(angle=math.radians(50 if o.name in WARM else 25))
+    o.data.uv_layers.new(name="UVMap")
+    o.select_set(True)
+bpy.context.view_layer.objects.active = pieces[0]
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.001)
+bpy.ops.uv.select_all(action="SELECT")
+bpy.ops.uv.average_islands_scale()
+bpy.ops.uv.pack_islands(margin=0.001, rotate=True)
+bpy.ops.object.mode_set(mode="OBJECT")
+sc = bpy.context.scene
+sc.render.engine, sc.cycles.device, sc.cycles.samples = "CYCLES", "CPU", 4
+sc.render.threads_mode, sc.render.threads = "FIXED", 6
+sc.view_settings.view_transform = "Standard"
+sc.render.bake.margin = 4
+images = {}
+for channel in ("colour", "glow", "rough", "normal"):
+    img = images[channel] = bpy.data.images.new(channel, SIZE, SIZE)
+    img.colorspace_settings.name = "sRGB" if channel == "colour" else "Non-Color"
+    for m, source, shade, light, out, image in SKINS.values():
+        image.image = img
+        if channel == "normal":
+            m.node_tree.links.new(shade.outputs[0], out.inputs[0])
+        else:
+            m.node_tree.links.new(source[channel], light.inputs[0])
+    bpy.ops.object.bake(type="NORMAL" if channel == "normal" else "EMIT", use_clear=True)
+    img.filepath_raw, img.file_format = f"{OUT}/{channel}.png", "PNG"
+    img.save()
+    print("BAKED", channel, flush=True)
+for o in pieces:
+    o.data.materials.clear()
+bpy.ops.export_scene.gltf(filepath=f"{OUT}/effects.glb", export_format="GLB", use_selection=True, export_yup=True,
+                          export_materials="NONE")
+
+# one picture, all in a row, with the skin
+look = bpy.data.materials.new("look")
+look.use_nodes = True
+tree = look.node_tree
+face = tree.nodes["Principled BSDF"]
+for channel, to in (("colour", "Base Color"), ("rough", "Roughness"), ("glow", "Emission Strength")):
+    one = tree.nodes.new("ShaderNodeTexImage")
+    one.image = images[channel]
+    tree.links.new(one.outputs[0], face.inputs[to])
+    if channel == "colour":
+        tree.links.new(one.outputs[0], face.inputs["Emission Color"])
 x = 0
-hot = {"Crack", "Gush", "Splash", "Lick"}
-for o in sorted(bpy.data.objects, key=lambda o: o.name):
-    m = bpy.data.materials.new(o.name)
-    warm = any(o.name.startswith(h) for h in hot)
-    m.diffuse_color = ((1, .55, .1, 1) if "Hot" in o.name else (.9, .16, .02, 1)) if warm else (.16, .13, .16, 1)
-    o.data.materials.append(m)
+for o in sorted(pieces, key=lambda o: o.name):
+    o.data.materials.append(look)
     w = max(o.dimensions.x, 1)
     o.location = (x + w / 2, 0, 0)
     x += w + 0.6
     if o.name.startswith(("Crack", "Lick")):
         o.rotation_euler = Euler((math.radians(60), 0, 0))
         o.location.z = 5
-sc = bpy.context.scene
-sc.render.engine = "BLENDER_WORKBENCH"
-sc.display.shading.color_type = "MATERIAL"
-sc.display.shading.show_cavity = True
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sun.data.energy = 3
+sun.rotation_euler = (0.7, 0.3, 0)
+sc.collection.objects.link(sun)
+sc.cycles.samples = 16
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 sc.collection.objects.link(cam)
 sc.camera = cam
@@ -292,6 +438,6 @@ cam.data.ortho_scale = x + 1
 cam.location = (x / 2, -60, 14)
 cam.rotation_euler = (math.radians(80), 0, 0)
 cam.data.clip_end = 500
-sc.render.resolution_x, sc.render.resolution_y = 1900, 460
+sc.render.resolution_x, sc.render.resolution_y = 2800, 680
 sc.render.filepath = f"{OUT}/effects.png"
 bpy.ops.render.render(write_still=True)

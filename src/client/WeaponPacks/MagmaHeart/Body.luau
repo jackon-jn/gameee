@@ -63,6 +63,8 @@ local DRIP: Kit.Spec = {
 }
 
 local GLOW = Color3.new(1, 0.4, 0.08)
+local LIGHT = Color3.new(1, 0.56, 0.28) -- what it throws on the ground and on people
+local DULL, BRIGHT = Color3.new(0.6, 0.15, 0.06), Color3.new(1, 0.66, 0.26) -- of the veins
 
 -- Tiles of basalt on the arm: { normal x, normal z, to the side, height }
 local ARM = {
@@ -76,7 +78,7 @@ local ARM = {
 }
 
 local function tile(name: string, arm: BasePart, at: CFrame, model: Model): MeshPart?
-	local part = Lava.piece("Tile")
+	local part = Lava.piece("Tile", name == "ScaleHot")
 	if not part then
 		return nil
 	end
@@ -139,7 +141,7 @@ local function trail(from: Attachment, to: Attachment, clear: { number }, on: Ba
 		NumberSequenceKeypoint.new(0.6, clear[2]),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	one.Color = ColorSequence.new(Color3.new(1, 0.8, 0.45), Color3.new(0.75, 0.1, 0.03))
+	one.Color = ColorSequence.new(Color3.new(1, 0.55, 0.16), Color3.new(0.6, 0.07, 0.02))
 	one.Enabled = false
 	one.Parent = on
 	return one
@@ -203,7 +205,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		veil(root, 108170985018134, 1.7, 1.9, 0.45),
 	}
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = GLOW, 9, 0, false
+	light.Color, light.Range, light.Brightness, light.Shadows = LIGHT, 7, 0, false
 	light.Parent = heart
 	local outer, inner = attachment(root, TIP), attachment(root, BEARD)
 	state.trails = {
@@ -241,11 +243,11 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				if vein then
 					local hot = math.clamp(heat * 3.2 - (i - 1) * 0.9, 0, 1) * 0.85 + rush
 					vein.EmissiveStrength = level * (0.15 + 3 * hot)
-					vein.EmissiveTint = Lava.color(0.35 + 0.6 * hot)
+					vein.EmissiveTint = DULL:Lerp(BRIGHT, math.min(hot, 1))
 				end
 			end
 			if skins.Heart then
-				skins.Heart.EmissiveStrength = 0.6 + level * (1.2 + 1.6 * heat + 2.2 * rush)
+				skins.Heart.EmissiveStrength = 0.25 + level * (1.55 + 1.6 * heat + 2.2 * rush)
 			end
 			for _, plate in plates do
 				if plate.skin then
@@ -266,7 +268,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 					NumberSequenceKeypoint.new(1, 1),
 				})
 			end
-			light.Brightness = level * (0.5 + 1.1 * heat + 1.2 * rush)
+			light.Brightness = level * (0.3 + 0.6 * heat + 0.8 * rush)
 
 			-- the arm: two scales at first, all seven when it is full
 			if #tiles == 0 and level > 0.5 then
@@ -283,7 +285,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				one.stone.LocalTransparencyModifier = hidden.LocalTransparencyModifier
 				one.hot.LocalTransparencyModifier = hidden.LocalTransparencyModifier
 				Lava.heat(one.stone, 0.05)
-				Lava.heat(one.hot, 0.35 + 0.4 * heat + 0.4 * rush)
+				Lava.heat(one.hot, 0.45 + 0.4 * heat + 0.3 * rush)
 			end
 		end,
 		drop = function()
@@ -362,7 +364,7 @@ function Body.forge(char: Model, root: BasePart)
 		if root.Parent then
 			local at = root.CFrame * CFrame.new(HEART)
 			state.flush, state.kick = 1.6, 1
-			Kit.flash(at.Position, GLOW, 18)
+			Kit.flash(at.Position, LIGHT, 13)
 			Lava.throw({
 				at = at.Position,
 				way = Vector3.new(0, 7, 0),
@@ -379,6 +381,7 @@ end
 
 Body.EMBER = EMBER
 Body.GLOW = GLOW
+Body.LIGHT = LIGHT
 Body.HEART = HEART
 
 return Body

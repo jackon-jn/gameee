@@ -9,7 +9,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -25,7 +25,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -41,7 +41,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -57,7 +57,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -73,7 +73,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -89,7 +89,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -105,7 +105,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -121,7 +121,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.35,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -137,7 +137,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.35,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -153,7 +153,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.35,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -169,7 +169,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.8,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -185,7 +185,7 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
 				"EmissiveTint": [
 					1,
 					1,
@@ -201,7 +201,23 @@
 				"NormalMapContent": "rbxassetid://73323743558088",
 				"RoughnessMapContent": "rbxassetid://134575294982399",
 				"EmissiveMaskContent": "rbxassetid://94039347408442",
-				"EmissiveStrength": 0.4,
+				"EmissiveStrength": 0.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Lava",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://135812561129784",
+				"NormalMapContent": "rbxassetid://112781928517035",
+				"RoughnessMapContent": "rbxassetid://112479875591915",
+				"EmissiveMaskContent": "rbxassetid://115929676781040",
+				"EmissiveStrength": 1,
 				"EmissiveTint": [
 					1,
 					1,

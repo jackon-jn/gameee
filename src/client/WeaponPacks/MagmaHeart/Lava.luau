@@ -1,6 +1,6 @@
 --!strict
--- The solid lava and basalt of the Magma Heart: pieces from art/magmaheart/effects.py that grow, cool from yellow over
--- red to dark stone, and break up. One loop moves all of them.
+-- The solid lava and basalt of the Magma Heart: pieces from art/magmaheart/effects.py that grow, cool from orange to
+-- dark stone, and break up. One loop moves all of them.
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
@@ -39,14 +39,16 @@ local SHAPES: { [string]: Shape } = {
 	SplashHot = shape(82508114350541, 2.08, 1.92, 3.09, -0.343, 0.962, -0.215),
 	Tile = shape(88399870136797, 0.97, 0.48, 0.81, 0, 0, 0), -- a hexagon, Y is its thickness
 }
-local HEATS = { 0, 0.3, 0.62, 1 }
+local SKIN = script.Parent.Skins.Lava :: SurfaceAppearance
+local COLD, HOT = Color3.new(0.6, 0.55, 0.55), Color3.new(1, 1, 1) -- over the picture of the skin
+local HEATS = { 0, 0.4, 0.7, 1 } -- of the pieces without a skin
 local COLORS = {
 	Color3.new(0.17, 0.14, 0.17),
-	Color3.new(0.5, 0.07, 0.03),
-	Color3.new(1, 0.32, 0.05),
-	Color3.new(1, 0.72, 0.28),
+	Color3.new(0.7, 0.2, 0.04),
+	Color3.new(0.85, 0.26, 0.04),
+	Color3.new(1, 0.39, 0.07),
 }
-local GLOWS = 0.24 -- below this heat a piece is stone
+local GLOWS = 0.4 -- below this heat a piece is stone
 
 local pieces: { [string]: MeshPart } = {}
 local jobs: { Job } = {}
@@ -68,6 +70,7 @@ function Lava.load()
 			part.Name = name
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 			part.CastShadow, part.Massless = false, true
+			SKIN:Clone().Parent = part
 			pieces[name] = part
 		else
 			warn(`[MagmaHeart] {name}: {part}`)
@@ -91,6 +94,13 @@ function Lava.color(heat: number): Color3
 end
 
 function Lava.heat(part: BasePart, heat: number)
+	local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+	if skin then
+		heat = math.clamp(heat, 0, 1)
+		skin.EmissiveStrength = 3.2 * heat ^ 1.5
+		skin.Color = COLD:Lerp(HOT, math.min(heat * 1.5, 1))
+		return
+	end
 	part.Color = Lava.color(heat)
 	part.Material = if heat > GLOWS then Enum.Material.Neon else Enum.Material.Basalt
 end
@@ -103,10 +113,39 @@ function Lava.put(part: BasePart, frame: CFrame, x: number, y: number?, z: numbe
 	part.CFrame = frame * CFrame.new(one.middle * scale)
 end
 
--- A loose piece, or nil while it is not loaded. The caller owns it.
-function Lava.piece(name: string): MeshPart?
+-- A loose piece, or nil while it is not loaded. The caller owns it. `plain`: without its skin, for a seam of even glow.
+function Lava.piece(name: string, plain: boolean?): MeshPart?
 	local from = pieces[name]
-	return if from then from:Clone() else nil
+	local part = if from then from:Clone() else nil
+	if part and plain then
+		part:ClearAllChildren()
+	end
+	return part
+end
+
+-- Every piece, almost invisible before the camera for some seconds: a picture that was never drawn is white at first.
+function Lava.warm(more: { BasePart })
+	local parts = more
+	for _, piece in pieces do
+		table.insert(parts, piece:Clone())
+	end
+	for _, part in parts do
+		part.Anchored, part.CanCollide, part.CanQuery, part.CastShadow = true, false, false, false
+		part.Size *= 0.6 / part.Size.Magnitude
+		part.Transparency, part.LocalTransparencyModifier = 0.98, 0
+		part.Parent = Kit.folder()
+	end
+	local link = RunService.PreRender:Connect(function()
+		for i, part in parts do
+			part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new((i % 7 - 3) * 0.5, (i // 7 - 2) * 0.5, -6)
+		end
+	end)
+	task.delay(10, function()
+		link:Disconnect()
+		for _, part in parts do
+			part:Destroy()
+		end
+	end)
 end
 
 local function step(dt: number)
@@ -136,8 +175,8 @@ function Lava.run(part: MeshPart, wait: number, life: number, move: Move): Job
 	return job
 end
 
-function Lava.show(name: string, wait: number, life: number, move: Move): Job?
-	local part = if #jobs < MOST then Lava.piece(name) else nil
+function Lava.show(name: string, wait: number, life: number, move: Move, plain: boolean?): Job?
+	local part = if #jobs < MOST then Lava.piece(name, plain) else nil
 	return if part then Lava.run(part, wait, life, move) else nil
 end
 
@@ -220,7 +259,7 @@ function Lava.crack(frame: CFrame, size: number, open: number, life: number, hot
 				size * k * (if core then left ^ 0.3 else 1),
 				up
 			)
-			Lava.heat(part, if core then heat else math.min(heat * 0.42, 0.3))
+			Lava.heat(part, if core then heat else heat * 0.6)
 			part.Transparency = 1 - left
 		end)
 	end
@@ -238,8 +277,8 @@ function Lava.gush(frame: CFrame, wait: number, wide: number, high: number, life
 			local w = wide * (0.45 + 0.55 * up) * (1 - 0.75 * sink ^ 1.5) * (if core then 1.35 else 1)
 			local h = high * up * churn * (1 - 0.85 * sink ^ 2) * (if core then 0.82 else 1)
 			Lava.put(part, frame * CFrame.Angles(0, start + age * 2.2, 0), w / churn, h, w / churn)
-			Lava.heat(part, (if core then 1 else 0.68) * (1 - 0.55 * sink))
-			part.Transparency = if core then 0 else 0.12 + 0.5 * sink
+			Lava.heat(part, (if core then 1 else 0.8) * (1 - 0.7 * sink))
+			part.Transparency = 0.8 * math.clamp((sink - 0.8) / 0.2, 0, 1)
 		end)
 	end
 end
@@ -254,7 +293,7 @@ function Lava.splash(frame: CFrame, size: number, hot: number)
 			local out = 0.35 + 0.65 * (1 - (1 - math.min(age / 0.09, 1)) ^ 3) + 0.25 * k
 			local thin = 1 - math.clamp((k - 0.45) / 0.55, 0, 1) ^ 1.5 * 0.92
 			Lava.put(part, frame, size * out, size * out * thin, size * out)
-			Lava.heat(part, (if core then 1 else 0.7) * hot * (1 - 0.6 * k * k))
+			Lava.heat(part, (if core then 1 else 0.8) * hot * (1 - 0.7 * k * k))
 		end)
 	end
 end
