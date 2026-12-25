@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local Souls = require(Client.WeaponFx.Souls)
 
 local Glass = require(script.Parent.Glass)
 local Stage = require(script.Parent.Stage)
@@ -25,6 +26,24 @@ type Bush = { core: BasePart, roses: { Rose }, fresh: number, swell: number, own
 
 local bushes: { [Model]: Bush } = {}
 local link: RBXScriptConnection? = nil
+
+-- Where a line that comes in from outside, against `out` and through `at`, meets the body that is seen. A large creature
+-- is far from a box, and its parts answer no raycast.
+local function skin(target: Model, at: Vector3, out: Vector3, far: number): Vector3?
+	local start, nearest = at + out * far, 2 * far
+	for _, part in Souls.bodyOf(target):GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 0.95 then
+			local from, way = part.CFrame:PointToObjectSpace(start), part.CFrame:VectorToObjectSpace(-out)
+			local a, b = (-part.Size / 2 - from) / way, (part.Size / 2 - from) / way
+			local enter, leave = a:Min(b), a:Max(b)
+			local first = math.max(enter.X, enter.Y, enter.Z)
+			if first > 0 and first < math.min(leave.X, leave.Y, leave.Z) then
+				nearest = math.min(nearest, first)
+			end
+		end
+	end
+	return if nearest < 2 * far then start - out * nearest else nil
+end
 
 local function clear(target: Model)
 	local bush = bushes[target]
@@ -95,6 +114,9 @@ function Roses.plant(owner: Model, root: BasePart, target: Model)
 	local at = middle
 		+ out * radius
 		+ Vector3.new(0, size.Y * (if size.Y > 9 then math.min(HIGH[n], 0.2) else HIGH[n]), 0)
+	if size.Y > 9 then
+		at = skin(target, at, out, size.Magnitude) or at
+	end
 	local frame = Kit.facing(at, (out + Vector3.new(0, 0.35, 0)).Unit)
 	table.insert(bush.roses, {
 		piece = piece,

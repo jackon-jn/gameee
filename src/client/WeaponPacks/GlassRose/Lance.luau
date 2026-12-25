@@ -3,6 +3,7 @@
 -- the hand to the point and flies on in shards. The one cut tears two thorn stems open, one to each side.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Glass = require(script.Parent.Glass)
 local Stage = require(script.Parent.Stage)
@@ -14,6 +15,7 @@ local rng = Random.new()
 
 local HEDGE = 5 -- thorns to each side of the one cut
 local PARTS = 6 -- pieces of a thorn, from its root to its point
+local ROOT = 2 -- how many of them are dark glass
 local LONG = 5 -- studs from root to point at size 1
 local OUT = 0.05 -- seconds until it is whole
 local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each next piece does
@@ -22,7 +24,7 @@ local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each n
 function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, scale: number, pace: number, lit: number?)
 	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(-3, 3), 0)
 	local pieces: { [number]: Stage.Piece } = {}
-	for i = 1, PARTS do
+	for i = if lit and ViewAngle.first() then ROOT + 1 else 1, PARTS do
 		local piece = Stage.take(`Lance{i}`)
 		if piece then
 			pieces[i] = piece
@@ -50,6 +52,12 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 			end
 			pieces[i] = nil
 			local where = piece.part.Position
+			if i <= ROOT then -- the root is dark glass: loose in the air it is a dirty lump, so it goes to splinters
+				Stage.shine(piece, 1)
+				Stage.give(piece)
+				Glass.spill(where, way * 30, 7, 40)
+				continue
+			end
 			local away = way * rng:NextNumber(16, 34) + rng:NextUnitVector() * 7
 			Glass.release(piece, away, {
 				life = rng:NextNumber(0.26, 0.4) / math.max(pace, 1), -- a quick row does not pile up
