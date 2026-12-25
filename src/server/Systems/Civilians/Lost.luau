@@ -5,6 +5,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(script.Parent.Body)
+local Chronicle = require(script.Parent.Parent.Chronicle)
+local ChronicleWords = require(ReplicatedStorage.Shared.ChronicleWords)
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Reputation = require(script.Parent.Parent.Reputation)
@@ -63,6 +65,8 @@ local function rescue(t: Traveller, player: Player, now: number)
 	setDown(t, "Safe", now)
 	setMode(t, "Safe", nil)
 	t.untilAt = now + THANKS
+	-- NOBODY is the word the book capitalizes where a sentence opens with it
+	Chronicle.note("travellerHome", { who = player.UserId, name = ChronicleWords.NOBODY, place = "Hub" })
 	Net.fire("Civilians.News", player, "Rescued", Reputation.rescued(player))
 end
 
