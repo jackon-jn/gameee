@@ -106,6 +106,14 @@ function ToolPress.bind(tool: Tool, down: (tool: Tool) -> (), up: () -> (), atOn
 	end)
 end
 
+-- A sheet under the pointer keeps the letting go from the tool, so opening one lets go of a held button.
+player:GetAttributeChangedSignal("Reading"):Connect(function()
+	local tool = toolInHand()
+	local press = tool and presses[tool]
+	if press and player:GetAttribute("Reading") then
+		press.up()
+	end
+end)
 UserInputService.InputBegan:Connect(touchBegan)
 UserInputService.InputEnded:Connect(touchEnded)
 
