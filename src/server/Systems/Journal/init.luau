@@ -272,17 +272,14 @@ local function collections(data: Data, j: Data): { Data }
 	for _, id in SPECIES_ORDER do
 		table.insert(creatures, { name = id, got = j.met.ever[id] == true })
 	end
-	-- Ores, wood and herbs not yet found keep their name and tip on the server.
+	-- What is not yet found keeps its name on the server; ore and wood still say where to look.
 	local finds = if type(data.Gathering) == "table" and type(data.Gathering.Found) == "table"
 		then data.Gathering.Found
 		else {}
 	local goods: { Entry } = {}
 	for _, find in GatheringConfig.FINDS do
 		local got = finds[find.item] == true
-		table.insert(
-			goods,
-			{ name = if got then Items[find.item].name else "?", got = got, tip = if got then find.tip else nil }
-		)
+		table.insert(goods, { name = if got then Items[find.item].name else "?", got = got, tip = find.tip })
 	end
 	local known = if type(data.Herbs) == "table" and type(data.Herbs.Known) == "table" then data.Herbs.Known else {}
 	local herbs: { Entry } = {}
