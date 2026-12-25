@@ -47,14 +47,8 @@ return function(Kit: any): string
 		Vector2.new(-640, 4),
 		Vector2.new(-552, 0),
 	}
-	-- the long clean surf slope north of the path: nothing stands on it, it bends into the path before the gate
-	local surf = {
-		hill + Vector2.new(0, -20),
-		Vector2.new(-860, -72),
-		Vector2.new(-700, -56),
-		Vector2.new(-600, -20),
-		Vector2.new(-560, -4),
-	}
+	-- The long surf slope north of the path stays plain grass (surfing works on it) and nothing is built on it:
+	-- hill (0, -20) -> (-860, -72) -> (-700, -56) -> (-600, -20) -> (-560, -4), into the path before the gate.
 	local function distance(p: Vector2, line: { Vector2 }): number
 		local best = math.huge
 		for i = 2, #line do
@@ -103,8 +97,6 @@ return function(Kit: any): string
 				target = math.max(target, rim)
 			elseif distance(p, path) <= 7 then
 				surface = Enum.Material.Cobblestone
-			elseif distance(p, surf) <= 13 then
-				surface = Enum.Material.Sand
 			-- Grass on the pad and in the view too: LeafyGrass has no photo map and read as a black disc at dusk
 			elseif
 				surface == Enum.Material.Ground
