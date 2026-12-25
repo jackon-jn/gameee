@@ -150,6 +150,9 @@ Tome menu looks (`src/shared/Looks.luau`):
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
 | Held pose, blows 3 and 5 and the wind-up of blow 6 of the Dawnbreaker in `src/shared/WeaponPacks/Dawnbreaker/Clips.luau`, converted the same way | Mesh2Motion animation library, as above | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Blows 1, 2, 4, the cut of blow 6 and the block of the Dawnbreaker, same file | Universal Animation Library 1 and 2, as above | Quaternius | https://quaternius.itch.io |
+| The combo and idle of the Inkdragon in `src/shared/WeaponPacks/Inkdragon/Motion.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0): Sword_Idle, Sword_Regular_A, B and C, Sword_Dash | Quaternius | https://quaternius.itch.io |
+| The block of the Inkdragon in the same file, converted the same way | Mesh2Motion: weapon-block (CC0 1.0) | | |
+| Its spin and its last sweep, in the same file | Mesh2Motion animation library (CC0 1.0): Kick_Spin, Sword_Attack | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 
 ## Movement motion
 
@@ -232,6 +235,20 @@ The same rule as above for the uploads of other users.
 | The light cracks (`dawn_crack`), breaks (`dawn_break`) | 76785701534748, 119574371160367; 102991829571794 |
 | The sun rises (`dawn_rise`), the blast (`dawn_boom`) | 104978317706432; 18161765002 |
 | A blocked blow (`dawn_block`) | 80946006696161 |
+### Inkdragon
+
+The same rule as above for the uploads of other users. The ones marked PSE are from Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Light cut (`ink_swing`) | 86393053197337, 76601439170962, 71623268794847 |
+| Heavy cut (`ink_sweep`) | 112688122823094 |
+| Wet stroke (`ink_brush`) | 120255813105306, 120754047680463, 133869098832193 |
+| Hit (`ink_hit`) | PSE 9113520514, 96026354956904, 133332131449806 |
+| Heavy hit (`ink_heavy`) | 131536112820967 |
+| Ink climbs in the first draw (`ink_rise`) | 105830065218185 |
+| Breath of the dragon (`ink_dragon`), its wave (`ink_wave`) | 106585333588241, 92008007713196 |
+| The dragon bursts (`ink_burst`, `ink_boom`) | PSE 9119477732, PSE 9113551598 |
 
 ## Design
 
@@ -240,6 +257,7 @@ The soul sword and its crown (`art/soulsword/`, our own Blender models) follow R
 The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
 
 The Dawnbreaker (`art/dawnbreaker/`, our own Blender model) follows Riot Games' design of Dawnbringer Riven in League of Legends: a broken greatsword whose missing blade is made of light. **To be changed before a public release.**
+The Inkdragon (`art/inkdragon/`, our own Blender models) follows Riot Games' design of Yasuo's sword and its ink strokes in a League of Legends splash picture; the dragon is our own. **To be changed before a public release.**
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
