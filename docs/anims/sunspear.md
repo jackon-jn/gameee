@@ -41,28 +41,31 @@ Hits fill the Tool attribute `Charge` (0 to 5), and the next blow is the Sandsto
 
 | Seconds after the shot ends | Server (`storm` and `lift` in `Systems/Combat`) | Seen and heard (`WeaponFx/Sandstorm.storm`) |
 |---|---|---|
-| 0 | everyone within 13 studs is stunned and dragged to the middle | the funnel of sand rises; wind and sand |
+| 0 | everyone within 13 studs goes limp, is stunned and dragged to the middle; who comes in later is caught too | the funnel of sand rises; wind and sand |
 | 0.35 | they are thrown up to 16.5 studs, tumbling, and held there | whoosh, sand and stones; the giant staff forms above them |
 | 1.13 | | the staff falls, the wind stops for a breath of quiet |
+| 1.0 | they are turned flat, face to the staff | |
 | 1.2 | they are driven into the ground on its point | |
-| 1.3 | the full blow hits everyone caught or still inside; they stay pinned for 0.55 s | star, ring, crater, stones; strike, thump, rumble; the staff stands 0.55 s, then falls apart as sand |
+| 1.3 | the full blow hits everyone caught or still inside; they stay pinned for 0.55 s, then get up within 0.3 s and are free | star, ring, crater, stones; strike, thump, rumble; the staff stands 0.55 s, then falls apart as sand |
 
 - Radius and delay: `storm` in `WeaponPowers`. Times and heights: `Shared.StormLift`, used by both sides. A low roof lowers the throw (`StormLift.room`).
 - Bodies with physics are moved by the server. A practice dummy (anchored) and game creatures are moved by each client: the server only sets `Thrown`, the client sets `Lifted`, and `Ecosystem` obeys both.
+- A body moved by the client does not collide while it is carried. A solid one in the same storm pushed a caught player out of it.
 - Too heavy to throw (`StormLift.heavy`): mini bosses, world bosses and guardians. They only take the damage.
 - The storm grows with the body it throws, so a giant is not taller than its tornado.
 - Look: layers of soft sand clouds in the shape of a funnel. No strips and no thin coils: the user rejected both.
 
 ## Carried by the sand
-A full staff (`Charge` 5) lifts its owner, so both sides see that the next blow is the Sandstorm. Looks only: speed, jump and hitbox stay the same.
+The staff always carries its owner (user, 2026-12-25), and a full one (`Charge` 5) carries higher, so both sides see that the next blow is the Sandstorm. Looks only: speed, jump and hitbox stay the same.
 
 | State | Body (`AnimSets.hover`, `stepHover` in `Systems/CharacterAnims`) | Sand (`WeaponFx/SandFloat`) |
 |---|---|---|
-| Staff in hand, not full | normal | a little creeps round the feet |
-| Full, standing | 1.4 studs up, breathing slowly | a turning disc under the soles, a wisp on each side |
-| Full, moving | leans into the way, legs still | a low trail |
+| Staff in hand | 1.3 studs up, breathing slowly | a disc under the soles; sand falls from its edge all round the feet and spreads on the ground |
+| Full | 1.9 studs up | a denser curtain and disc, a wisp on each side |
+| Moving | leans into the way, legs still | the curtain thins, a low trail stays behind |
 
 - Off during dash, jump, fall, crouch, crawl, parkour and flips, when the staff is put away, and for the own body in first person. A low roof limits the lift.
-- The disc keeps all its particles on every quality tier: with fewer, the body seems to hang in the air.
+- Disc, neck and curtain keep all their particles on every quality tier: with fewer, the body seems to hang in the air.
+- `LightInfluence` of the sand is 0.8. At 0.4 it looks like grey smoke at night, at 0 it is white.
 
 Passives: Scouring Wind (30% more damage over 3 s), Oasis (heals 5% of the damage), Buried Alive (+50% on enemies under 30% health).
