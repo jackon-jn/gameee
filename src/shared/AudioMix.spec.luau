@@ -36,6 +36,13 @@ return function()
 	for _, name in AudioMix.PRELOAD do
 		assert(AudioMix.IDS[name] ~= nil, `preload {name} has an id entry`)
 	end
+	for name, gain in AudioMix.GAIN do
+		assert(AudioMix.IDS[name] ~= nil and AudioMix.CUES[name] ~= nil and gain > 0, `gain {name}`)
+		assert(AudioMix.playVolume(name) == AudioMix.CUES[name].volume, `{name}: the matched cue is not gained twice`)
+	end
+	assert(AudioMix.playVolume("Hit", 0.4) == 0.4 * AudioMix.GAIN.Hit, "a caller's volume is corrected")
+	assert(AudioMix.playVolume("Hit", 1) == 3, "capped at AudioPlayer's ceiling")
+	assert(AudioMix.playVolume("Anvil", 0.5) == 0.5, "no gain, no change")
 	assert(AudioMix.BUSES.Music ~= nil, "Music bus exists")
 	local v = AudioMix.VOICES
 	assert(v.touch > 0 and v.touch <= v.max, "touch cap is not above the cap")
@@ -48,6 +55,44 @@ return function()
 	assert(start and evict == 2, "full: the oldest Ambience one-shot goes")
 	start, evict = AudioMix.voiceAction({ "Sfx", "Ui" }, "Sfx", 2)
 	assert(start and evict == 1, "full without Ambience: the oldest goes")
+	for name, gap in AudioMix.MUSIC do
+		assert(gap >= 0, `music {name} gap`)
+		assert(AudioMix.CUES[name].bus == "Music", `music {name} is on the Music bus`)
+	end
+	local function music(over: { [string]: boolean }): string?
+		local state: any = {
+			boss = false,
+			tavern = false,
+			underground = false,
+			eclipse = false,
+			arriving = false,
+			noctis = false,
+			capital = false,
+			night = false,
+		}
+		for key, value in over do
+			state[key] = value
+		end
+		return AudioMix.musicFor(state)
+	end
+	assert(music({}) == "MusicForest", "the wild")
+	assert(music({ night = true }) == "MusicForest", "the wild has one theme")
+	assert(music({ capital = true }) == "MusicDay", "capital by day")
+	assert(music({ capital = true, night = true }) == "MusicNight", "capital by night")
+	assert(music({ arriving = true, night = true }) == "MusicDay", "first arrival hears the day theme")
+	assert(music({ noctis = true }) == "MusicNoctis", "Noctis")
+	assert(music({ eclipse = true, capital = true }) == "MusicEclipse", "eclipse over region")
+	assert(music({ boss = true, eclipse = true, tavern = true }) == "MusicBoss", "boss over everything")
+	assert(music({ tavern = true, capital = true }) == nil, "the tavern band is the music")
+	assert(music({ underground = true }) == nil, "caves have their own beds")
+	assert(AudioMix.MUSIC_FADE > 0 and AudioMix.BOSS_RANGE > 0, "fade and boss range")
+	assert(not AudioMix.within(580, 550, 60, false), "outside stays outside")
+	assert(AudioMix.within(580, 550, 60, true), "a step over the edge does not leave")
+	assert(not AudioMix.within(620, 550, 60, true), "past the margin leaves")
+	assert(AudioMix.clockPassed(11.99, 12.02, { 12, 0 }), "noon")
+	assert(AudioMix.clockPassed(23.99, 0.01, { 12, 0 }), "midnight wraps")
+	assert(not AudioMix.clockPassed(12.02, 12.05, { 12, 0 }), "once a passing")
+	assert(not AudioMix.clockPassed(10, 16.9, { 12, 0 }), "a jumped clock rings nothing")
 	assert(AudioMix.SPACES.Open.wet <= -70, "Open has no audible reverb")
 	for _, name in { "Open", "Plaza", "Cave", "Water" } do
 		assert(AudioMix.SPACES[name] ~= nil, "space exists")
