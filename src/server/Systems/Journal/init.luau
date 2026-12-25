@@ -18,8 +18,10 @@ local Rules = require(ReplicatedStorage.Shared.Journal)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Readables = require(ReplicatedStorage.Shared.Readables)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Reputation = require(script.Parent.Reputation)
 local Hunt = require(script.Hunt)
 
 type Data = { [string]: any }
@@ -480,6 +482,7 @@ function Journal.handIn(player: Player, id: string): boolean
 		entry.state = "claimed"
 		j.stats.questGold += def.gold
 		changed(player, j)
+		Reputation.worked(player, ReputationConfig.WORK_BOARD)
 		return true
 	end
 	return false
@@ -668,6 +671,7 @@ function Journal.start()
 		elseif j and gold then
 			j.stats.questGold += gold
 			changed(player, j)
+			Reputation.worked(player, ReputationConfig.WORK_BOARD)
 		end
 	end)
 
