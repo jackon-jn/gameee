@@ -2,6 +2,7 @@
 -- A thorn stem of green glass that grows along any curve, link by link, and cracks from its root to its tip.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Glass = require(script.Parent.Glass)
 local Stage = require(script.Parent.Stage)
@@ -28,6 +29,7 @@ function Vine.lay(vine: Vine, curve: Curve, grown: number)
 	local n = vine.amount
 	local last = math.clamp(math.ceil(grown * n), 0, n)
 	local from = curve(vine.gone / n)
+	local near = ViewAngle.first() -- there the cut end of the stem would look like a log: a tip turned round closes it
 	for i = vine.gone + 1, n do
 		local link = vine.links[i]
 		if i > last or grown <= 0 then
@@ -38,7 +40,8 @@ function Vine.lay(vine: Vine, curve: Curve, grown: number)
 			continue
 		end
 		local tip = i == last
-		local name = if tip then "StemTip" else "Stem"
+		local root = near and not tip and i == vine.gone + 1
+		local name = if tip or root then "StemTip" else "Stem"
 		if not link or link.piece.name ~= name then
 			if link then
 				Stage.give(link.piece)
@@ -62,7 +65,8 @@ function Vine.lay(vine: Vine, curve: Curve, grown: number)
 			-- thinner toward the tip; the links overlap a little, so that no joint opens
 			local thick = vine.thick * (1.15 - 0.45 * i / n)
 			link.size = Vector3.new(thick, way.Magnitude * (if tip then 1.25 else 1.12), thick)
-			link.frame = Kit.facing(from, way.Unit) * CFrame.Angles(0, link.roll, 0)
+			link.frame = (if root then Kit.facing(to, -way.Unit) else Kit.facing(from, way.Unit))
+				* CFrame.Angles(0, link.roll, 0)
 			local part = link.piece.part
 			part.CFrame = Stage.stretch(link.piece, link.frame, link.size)
 			part.Transparency = Glass.veil(to)

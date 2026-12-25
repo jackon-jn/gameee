@@ -147,6 +147,9 @@ end
 function Lance.rip(frame: CFrame, reach: number, scale: number, pace: number)
 	for _, side in { -1, 1 } do
 		local vine = Vine.make(8, 1.15)
+		if ViewAngle.first() then
+			vine.gone = 2 -- the first links would hang right before the eye
+		end
 		local a = frame * Vector3.new(-side * 0.9, -0.7 * side, -1.4)
 		local b = frame * Vector3.new(side * 0.6, 0.3, -reach * 1.7)
 		local c = frame * Vector3.new(side * reach, 0.8 + 0.9 * side, -1.6)
