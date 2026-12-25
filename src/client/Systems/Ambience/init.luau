@@ -191,7 +191,7 @@ local function ensure<T>(parent: Instance, className: string, name: string?): T
 	return made :: any
 end
 
-local weights: { [string]: number } = { Rain = 0, Storm = 0, Fog = 0, Starfall = 0 }
+local weights: { [string]: number } = { Rain = 0, Storm = 0, Fog = 0, Snow = 0, Starfall = 0 }
 
 local function currentWeather(): string
 	local id = workspace:GetAttribute("Weather")
@@ -528,7 +528,8 @@ function Ambience.start()
 			clockTime = (clockTime + arrivalOffset * arrival) % 24
 		end
 		local night = clockTime >= DUSK or clockTime < DAWN
-		local lampsOn = clockTime >= DUSK - RAIN_EARLY * math.min(1, weights.Rain + weights.Storm) or clockTime < DAWN
+		local rain = math.min(1, weights.Rain + weights.Snow) -- the Snow weather is rain that falls as snow
+		local lampsOn = clockTime >= DUSK - RAIN_EARLY * math.min(1, rain + weights.Storm) or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
@@ -546,20 +547,29 @@ function Ambience.start()
 		local look = Palettes.at(clockTime)
 
 		local active = currentWeather()
+		local heat = moodWeights.RealmDraconic or 0 -- too hot for snow
 		local step, zoneStep = dt / BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
 		for id, weight in weights do
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)
 			local overlay = Palettes.OVERLAYS[id]
-			if overlay and weights[id] > 0.001 and not onStage then
-				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), weights[id])
+			local share = weights[id]
+			if id == "Rain" then -- where it is too hot to snow, the Snow weather is rain
+				share = math.min(1, share + weights.Snow * math.clamp(heat, 0, 1))
+			end
+			if overlay and id ~= "Snow" and share > 0.001 and not onStage then -- snow's look goes on below
+				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), share)
 			end
 		end
 
 		-- on high cold ground rain is snow and a storm is a blizzard: a whiter, brighter sky than rain's
-		local snow = WeatherConfig.snowShare(camera.CFrame.Position.Y, moodWeights.RealmDraconic or 0)
-		local snowing = snow * math.min(1, weights.Rain + weights.Storm)
-		if snowing > 0.001 then
+		local falling = math.max(0.001, weights.Snow + weights.Rain + weights.Storm)
+		local snow = math.max(
+			WeatherConfig.snowShare(camera.CFrame.Position.Y, heat),
+			weights.Snow / falling * (1 - math.clamp(heat, 0, 1))
+		)
+		local snowing = snow * math.min(1, rain + weights.Storm)
+		if snowing > 0.001 and not onStage then
 			look = Palettes.lerp(
 				look,
 				Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow, Moods.nightAt(clockTime)),
@@ -590,7 +600,7 @@ function Ambience.start()
 			moodWeights[id] = w
 			if w > 0.001 then
 				-- the home meadow is only a sunny tint: it gives way to rain, storm and fog, so they look alike everywhere
-				local fair = 1 - math.min(1, weights.Rain + weights.Storm + weights.Fog)
+				local fair = 1 - math.min(1, rain + weights.Storm + weights.Fog)
 				look = Moods.apply(look, id, if id == "DawnMeadow" then w * fair else w)
 			end
 		end
@@ -616,9 +626,9 @@ function Ambience.start()
 		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
 		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
 		-- a storm, fog and starfall look the same in town as outside
-		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Starfall)
+		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Snow - weights.Starfall)
 		if townWeight > 0.001 then -- the capital is a lantern town too
-			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, weights.Rain * (1 - snow))
+			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow))
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
@@ -647,7 +657,7 @@ function Ambience.start()
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
-		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
+		local wet = math.min(1, rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
 		local keep = if night then 1 - math.max(starlit * (1 - wet), townWeight * calm) else weights.Fog
 		look.density += math.max(0, fogDensity - look.density) * keep
 		look.haze += math.max(0, fogHaze - look.haze) * keep
@@ -720,7 +730,7 @@ function Ambience.start()
 		if bloom then
 			bloom.Intensity = look.bloom
 		end
-		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, weights.Rain + weights.Storm))
+		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
@@ -746,10 +756,10 @@ function Ambience.start()
 		end
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local reach = if indoors then 0 else open
-		Weather.step(dt, camera, weights.Rain * reach, weights.Storm * reach, snow, particleScale)
-		WetPaving.step(dt, weights.Rain, weights.Storm, snow)
+		Weather.step(dt, camera, rain * reach, weights.Storm * reach, snow, particleScale)
+		WetPaving.step(dt, rain, weights.Storm, snow)
 		-- this client's wind only: terrain grass, clouds, leaves (Breeze) and WindSway all read GlobalWind
-		local gust = WeatherConfig.gust(weights.Rain * reach, weights.Storm * reach, os.clock())
+		local gust = WeatherConfig.gust(rain * reach, weights.Storm * reach, os.clock())
 		if math.abs(gust - wind) > 0.03 then
 			wind = gust
 			workspace.GlobalWind = VisualDirection.WIND * gust
