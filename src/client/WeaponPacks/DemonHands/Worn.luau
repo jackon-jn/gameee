@@ -22,7 +22,7 @@ local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
 local WIDE = 2.9 -- how far beside the target each fist of the smash lands
-local SHINE = 0.9 -- brightness of the light they carry
+local SHINE = 3.4 -- brightness of the lights they carry
 
 local v = Vector3.new
 
@@ -55,7 +55,7 @@ export type Rig = {
 	pushed: number, -- a hit on the gate
 	broken: number, -- the clock until which there is no gate
 	kept: number, -- the clock until which the first draw keeps them out
-	light: PointLight,
+	lights: { PointLight },
 	lag: Vector3, -- how far they trail behind the body
 	last: Vector3,
 	sides: { Side },
@@ -148,8 +148,10 @@ end
 
 local function drop(rig: Rig)
 	rig.alive = false
-	if rig.light.Parent then
-		rig.light.Parent:Destroy()
+	for _, light in rig.lights do
+		if light.Parent then
+			light.Parent:Destroy()
+		end
 	end
 	if rigs[rig.char] == rig then
 		rigs[rig.char] = nil
@@ -243,7 +245,9 @@ local function step(rig: Rig, dt: number)
 	rig.pushed *= math.exp(-8 * dt)
 	local aim = aimOf(rig, body)
 	local out = Stage.ease(rig.shown, 0, 1)
-	rig.light.Brightness = SHINE * Stage.dusk() * out
+	for _, light in rig.lights do
+		light.Brightness = SHINE * Stage.dusk() * out
+	end
 	for _, one in rig.sides do
 		if not one.arm then
 			one.arm = Arms.make(one.side, math.max(rig.scale, 0.5))
@@ -319,7 +323,12 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		pushed = 0,
 		broken = 0,
 		kept = 0,
-		light = Stage.light(root, v(0, 2.6, 3.4), 15),
+		-- high and short, one outside each arm and one ahead: they light the arms and hardly reach the grass
+		lights = {
+			Stage.light(root, v(5, 5.4, 3), 8.6),
+			Stage.light(root, v(-5, 5.4, 3), 8.6),
+			Stage.light(root, v(0, 5.3, -4.5), 8.6),
+		},
 		lag = Vector3.zero,
 		last = root.Position,
 		sides = { side(1), side(-1) },

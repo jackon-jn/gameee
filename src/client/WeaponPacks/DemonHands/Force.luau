@@ -12,6 +12,7 @@ local Stage = require(script.Parent.Stage)
 
 local Force = {}
 
+-- With this orientation a negative `stretch` lies along the way a particle flies, a positive one lies across it.
 local ALONG = Enum.ParticleOrientation.VelocityParallel
 local INK = Color3.fromRGB(20, 18, 31)
 local PALE = Color3.fromRGB(255, 196, 170)
@@ -53,7 +54,7 @@ local EMBERS: Kit.Spec = {
 	spread = 70,
 	accel = Vector3.new(0, -14, 0),
 	drag = 2.5,
-	stretch = 0.6,
+	stretch = -0.6,
 	orient = ALONG,
 	emission = 1,
 	brightness = 2.6,
@@ -77,11 +78,11 @@ local RIP: Kit.Spec = { -- torn air: a dark streak, thin at both ends
 	life = { 0.09, 0.15 },
 	speed = { 3, 7 },
 	spread = 4,
-	stretch = 2.2,
+	stretch = -2.2,
 	orient = ALONG,
-	emission = 0.45,
-	brightness = 1.3,
-	shades = { 0.05, -0.25 },
+	emission = 0.2,
+	brightness = 1.1,
+	shades = { 0, -0.35 },
 	alpha = { 0.15, 0.1, 1 },
 }
 local BACKWASH = table.clone(RIP)
@@ -95,7 +96,7 @@ local CLAW: Kit.Spec = { -- one mark of a claw, drawn from one end to the other
 	speed = { 8, 8 },
 	spread = 0,
 	drag = 9,
-	stretch = 2.3,
+	stretch = -2.3,
 	orient = ALONG,
 	emission = 0.7,
 	brightness = 1.8,
@@ -104,7 +105,7 @@ local CLAW: Kit.Spec = { -- one mark of a claw, drawn from one end to the other
 	zOffset = 6, -- seen from behind the wielder a blow is hidden by their own back, so it is drawn before them
 }
 local CORE = table.clone(CLAW) -- the light in the middle of it
-CORE.size, CORE.stretch, CORE.zOffset = { 0.3, 1.1, 0.8 }, 2.7, 6.3
+CORE.size, CORE.stretch, CORE.zOffset = { 0.3, 1.1, 0.8 }, -2.7, 6.3
 CORE.emission, CORE.brightness, CORE.shades, CORE.alpha = 1, 2, { 0.1 }, { 0, 0.1, 1 }
 
 local LINES_OVER = table.clone(LINES)
@@ -135,12 +136,18 @@ function Force.gust(frame: Follow, size: number, seconds: number, many: number)
 		if way.Magnitude < 0.25 * size then
 			return -- it hardly moves
 		end
+		-- seen from the end a streak would keep its full length and point anywhere: the more it flies away, the smaller
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		local shown = math.sqrt(math.max(1 - look:Dot(way.Unit) ^ 2, 0))
+		if shown < 0.35 then
+			return
+		end
 		for _ = 1, math.ceil(many) do
 			local a = rng:NextNumber(0, math.pi * 2)
 			local spot = Kit.facing(at - way * rng:NextNumber(0, 1), way)
 				* CFrame.new(math.cos(a) * 0.8 * size, 0, math.sin(a) * 0.8 * size)
 			if not (ViewAngle.first() and central(spot.Position)) then
-				Kit.burst(RIP, spot, TORN, size, 1)
+				Kit.burst(RIP, spot, TORN, math.min(size, 1.3) * shown, 1)
 			end
 		end
 	end)

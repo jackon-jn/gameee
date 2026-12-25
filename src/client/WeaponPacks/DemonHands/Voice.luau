@@ -91,8 +91,8 @@ function Voice.hit(at: Vector3, step: number, _heavy: boolean, _last: boolean)
 	if step == 6 then
 		return -- sounds in `storm`
 	end
-	Kit.play("demonhands_hit", at, { volume = if step == 5 then 1.2 else 1 })
-	after(if step == 5 then 0 else ECHO, at, "demonhands_deep", if step == 5 then 1.2 elseif step == 3 then 1 else 0.7)
+	Kit.play("demonhands_hit", at, { volume = if step == 5 then 1.05 else 1 })
+	after(if step == 5 then 0 else ECHO, at, "demonhands_deep", if step == 5 then 1.05 elseif step == 3 then 1 else 0.7)
 	if step == 5 then
 		after(0, at, "demonhands_ground")
 		after(0.12, at, "demonhands_stones")
@@ -101,7 +101,7 @@ end
 
 -- The storm at `at`; its last fist lands at second `blow`. It holds its breath for a tenth of a second before that.
 function Voice.storm(at: Vector3, blow: number)
-	after(0, at, "demonhands_growl", 1.1, 0.9, blow - 0.1)
+	after(0, at, "demonhands_growl", 0.95, 0.9, blow - 0.1)
 	local t, i = 0.1, 0
 	while t < blow - 0.22 do -- fists fall faster and faster
 		after(t, at, "demonhands_hit", 0.55 + 0.35 * t / blow, 0.95 + 0.12 * t / blow)

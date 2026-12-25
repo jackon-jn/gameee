@@ -83,14 +83,14 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 	local many = math.ceil(MANY * math.clamp(scale, 0.45, 1))
 	local sent, landed = 0, 0
 	local side = ahead:Cross(Vector3.yAxis)
-	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 3, 0), 20)
+	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 8, 0), 13)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function()
 		local t = os.clock() - start
 		local middle, box = place()
 		local host = light.Parent :: Attachment
-		host.WorldPosition = middle - ahead * 4 + v(0, 3, 0)
-		light.Brightness = 1.8 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
+		host.WorldPosition = middle - ahead * 4 + v(0, 7, 0)
+		light.Brightness = 2.4 * Stage.dusk() * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
 		local root = char.PrimaryPart
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
 		while sent < due do

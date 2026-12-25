@@ -19,6 +19,8 @@ local Worn = require(script.Worn)
 local FORMED = 1.1 -- seconds into the first draw at which the gauntlets are whole (Systems/Combat/Look)
 local STORM = { 0.15, 0.55, 0.7, 0.87, 1.05 } -- the wielder's own punches during the summon
 
+local REST = Vector3.new(-0.24, 0.12, -0.96).Unit -- where the right fist points between blows, seen from the camera
+
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 local function rootOf(char: Model): BasePart?
@@ -32,6 +34,8 @@ end
 
 local pack = {
 	left = WeaponAnims.grip(0):Inverse() * WeaponAnims.grip(90), -- both lie along the forearm
+	-- first person: the right forearm points ahead beside a foe, as the left one does, and not across the view
+	rest = CFrame.fromMatrix(Vector3.new(1.75, -1, -1.35), REST:Cross(Vector3.yAxis).Unit, REST),
 	form = Stage.GLOW,
 
 	eyes = true, -- the demon arms are the weapon, in first person too
