@@ -85,21 +85,25 @@ function Cut.puff(at: Vector3, amount: number, scale: number)
 end
 
 -- A four-pointed star for a blink, turned to the camera; `hot` for one that lands.
-function Cut.star(at: Vector3, size: number, hot: boolean)
+function Cut.star(at: Vector3, size: number, hot: boolean, calm: number?)
+	local slow = calm or 1
 	local piece = Stage.take(if hot then "Flare" else "Spark")
 	if not piece then
 		return
 	end
 	local tilt = rng:NextNumber(-0.4, 0.4)
-	Stage.run(0.17, function(t)
+	Stage.run(0.17 * slow, function(t)
+		t /= slow
 		local open = Stage.ease(t, -0.03, 0.04)
 		local thin = 1 - Stage.ease(t, 0.05, 0.17)
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local frame = CFrame.lookAt(at, eye) * CFrame.Angles(0, 0, tilt)
+		-- small right before the eye, or it would fill the view
+		local wide = size * math.clamp(((at - eye).Magnitude - 1.5) / 8, 0.05, 1)
 		piece.part.CFrame = Stage.stretch(
 			piece,
 			frame,
-			Vector3.new(size * open * thin, size * (0.7 + 0.5 * open) * thin ^ 0.5, size * 0.3)
+			Vector3.new(wide * open * thin, wide * (0.7 + 0.5 * open) * thin ^ 0.5, wide * 0.3)
 		)
 	end, function()
 		Stage.give(piece)
@@ -291,8 +295,8 @@ function Cut.debt(middle: () -> Vector3, way: Vector3, length: number, width: nu
 	end)
 end
 
--- The cut lands: hot and wide for a blink, then five dashes of it fly on along its own line.
-function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin: number, amount: number)
+-- The cut lands: hot and wide for a blink, then five dashes of it fly on along its own line. `calm` makes it last.
+function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin: number, amount: number, calm: number?)
 	local scars = {}
 	for i = 1, 5 do
 		local piece = Stage.take("Scar")
@@ -307,7 +311,7 @@ function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin
 	Cut.dashes(at + way * length * 0.2, way * 46, amount)
 	Cut.dashes(at - way * length * 0.2, way * -46, amount)
 	local turn = Kit.facing(Vector3.zero, way) * CFrame.Angles(0, spin, 0)
-	local WHOLE, LIFE = 0.055, 0.27
+	local WHOLE, LIFE = 0.055 * (calm or 1), 0.27 * (calm or 1)
 	Stage.run(LIFE, function(t)
 		if t < WHOLE then
 			local wide = width * (4.2 - 1.6 * t / WHOLE)

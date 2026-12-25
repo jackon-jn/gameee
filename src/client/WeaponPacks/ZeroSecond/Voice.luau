@@ -17,27 +17,21 @@ local CLICK = 1.13 -- the sword is back in its sheath and time starts again
 
 -- id, volume, pitch from, pitch to
 Kit.SOUNDS.zerosecond_cut = {
-	{ 103665094873090, 0.3, 0.97, 1.05 },
-	{ 73092726819790, 0.3, 0.97, 1.05 },
-	{ 110239846325090, 0.3, 0.97, 1.05 },
+	{ 73092726819790, 0.34, 0.97, 1.05 },
+	{ 138197788197920, 0.3, 0.97, 1.05 },
+	{ 83608346371642, 0.36, 0.97, 1.05 },
 }
-Kit.SOUNDS.zerosecond_hit = {
-	{ 136949335117661, 0.26, 0.97, 1.04 },
-	{ 131269460164420, 0.26, 0.97, 1.04 },
-}
-Kit.SOUNDS.zerosecond_land = {
-	{ 72804570240728, 0.24, 0.97, 1.05 },
-	{ 137032490034289, 0.24, 0.97, 1.05 },
-}
-Kit.SOUNDS.zerosecond_freeze = { { 119716429065189, 0.3, 1, 1 } }
-Kit.SOUNDS.zerosecond_iai = { { 108867615584439, 0.4, 1, 1 } }
-Kit.SOUNDS.zerosecond_rapid = { { 93879001011729, 0.3, 1, 1 } }
-Kit.SOUNDS.zerosecond_final = { { 134196709157249, 0.4, 1, 1 } }
-Kit.SOUNDS.zerosecond_deep = { { 9126009582, 0.45, 1, 1 } }
-Kit.SOUNDS.zerosecond_click = { { 103523867942055, 0.35, 1, 1.03 } }
-Kit.SOUNDS.zerosecond_parry = { { 120579968301210, 0.36, 1, 1 } }
-Kit.SOUNDS.zerosecond_draw = { { 125941788452043, 0.3, 0.98, 1.03 } }
-Kit.SOUNDS.zerosecond_vanish = { { 108529199788037, 0.3, 1, 1.03 } }
+Kit.SOUNDS.zerosecond_hit = { { 105869039864784, 0.22, 0.97, 1.04 }, { 132354344865638, 0.2, 0.97, 1.04 } }
+Kit.SOUNDS.zerosecond_land = { { 81987632785789, 0.22, 0.97, 1.05 }, { 102007042444066, 0.22, 0.97, 1.05 } }
+Kit.SOUNDS.zerosecond_freeze = { { 9120061266, 0.4, 1, 1 } }
+Kit.SOUNDS.zerosecond_iai = { { 99190005176058, 0.42, 1, 1 } }
+Kit.SOUNDS.zerosecond_rapid = { { 118948126704998, 0.32, 1, 1 } }
+Kit.SOUNDS.zerosecond_final = { { 122932269047953, 0.24, 1, 1 } }
+Kit.SOUNDS.zerosecond_deep = { { 123215208581793, 0.7, 1, 1 } }
+Kit.SOUNDS.zerosecond_click = { { 84520031569511, 0.34, 0.9, 0.93 } }
+Kit.SOUNDS.zerosecond_parry = { { 88860023597642, 0.4, 1, 1 } }
+Kit.SOUNDS.zerosecond_draw = { { 96135627921199, 0.26, 0.98, 1.03 } }
+Kit.SOUNDS.zerosecond_vanish = { { 86477582722910, 0.36, 1, 1.03 } }
 
 local Voice = {}
 

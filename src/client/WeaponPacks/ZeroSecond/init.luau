@@ -11,6 +11,7 @@ local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
 local Cut = require(script.Cut)
+local Images = require(script.Images)
 local Stage = require(script.Stage)
 local Storm = require(script.Storm)
 local Voice = require(script.Voice)
@@ -59,7 +60,7 @@ function pack.reveal(held: Held)
 			end
 			if not lit then
 				lit = true
-				Cut.star((base.CFrame * spot * CFrame.new(0, 3.4, 0)).Position, 2.4, false)
+				Cut.star((base.CFrame * spot * CFrame.new(0, 3.4, 0)).Position, 1.8, false)
 			end
 			local pull = Stage.ease(t, GATHER, FORMED) ^ 2
 			-- each stands a hand's breadth lower at first and is still at once
@@ -75,7 +76,7 @@ function pack.reveal(held: Held)
 			return
 		end
 		local guard = held.root.CFrame * CFrame.new(0, 0.9, 0)
-		Cut.star(guard.Position, 6, false)
+		Cut.star(guard.Position, 5, false)
 		Cut.slivers(guard.Position, guard.YVector * 46, 16 * held.scale, 14)
 		local floor = Kit.ground(base.Position)
 		for i = 1, 6 do
@@ -132,6 +133,13 @@ function pack.swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: num
 				Cut.arc(root, step, i, rate)
 			end
 		end)
+		if step < STORM then
+			task.delay((stroke.from + (stroke.to - stroke.from) * 0.6) / speed, function()
+				if held.root.Parent then
+					Images.keep(held.char, held.root, step)
+				end
+			end)
+		end
 	end
 end
 
@@ -155,12 +163,12 @@ function pack.hit(held: Held, target: Model, at: Vector3, step: number, _stab: b
 	local tilt = CFrame.fromAxisAngle(root.CFrame.LookVector, rng:NextNumber(-0.16, 0.16))
 	local way = tilt:VectorToWorldSpace(Cut.across(root, step))
 	local size2 = math.clamp(tall / 5, 1, 1.8)
-	Cut.star(spot, (if big then 4.2 else 3) * size2, false)
+	Cut.star(spot, (if big then 3.8 else 2.8) * size2, false)
 	Cut.slivers(spot, way * 34, (if big then 9 else 6) * held.scale)
 	Cut.flash(target, 0.05)
 	Cut.debt(function()
 		return if target.Parent then Cut.box(target) + offset else spot
-	end, way, (if big then 11 else 8.5) * size2, (if big then 0.15 else 0.11) * size2, WAITS, 8 * held.scale)
+	end, way, (if big then 13 else 10) * size2, (if big then 0.32 else 0.24) * size2, WAITS, 12 * held.scale)
 	task.delay(WAITS, function()
 		if target.Parent then
 			Cut.flash(target, nil, big)

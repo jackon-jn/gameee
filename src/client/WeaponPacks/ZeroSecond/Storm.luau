@@ -9,6 +9,7 @@ local Kit = require(Client.FireballFx.Kit)
 local Numbers = require(ReplicatedStorage.Shared.WeaponPacks.ZeroSecond)
 
 local Cut = require(script.Parent.Cut)
+local Images = require(script.Parent.Images)
 local Stage = require(script.Parent.Stage)
 local Worn = require(script.Parent.Worn)
 
@@ -34,6 +35,14 @@ local WAYS = {
 	{ 80, 62 },
 }
 local STONES = 15
+-- Where the five moments of the wielder stand: degrees round the enemy from where the wielder was, studs away, studs up.
+local STANDS = {
+	{ 78, 5.6, 0 },
+	{ -72, 5.8, 0 },
+	{ 176, 5.4, 4.6 },
+	{ -128, 6.2, 0 },
+	{ 126, 6, 0 },
+}
 
 -- The body and the sword of `char` are not drawn from GONE to BACK.
 local function vanish(char: Model)
@@ -68,15 +77,18 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 		local turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 		local spin = rng:NextUnitVector()
 		local big = rng:NextNumber(0.35, 1.05) * size
-		local fall = math.sqrt(2 * high / 90)
+		-- thrown up and out by the last cut
+		local lift, away = rng:NextNumber(12, 24), out.Unit * rng:NextNumber(8, 20)
+		local fall = (lift + math.sqrt(lift * lift + 180 * high)) / 90
 		Stage.run(falls + fall + 0.35, function(t)
 			local up = high * Stage.ease(t, -0.02, 0.13)
 			local past = math.max(t - falls, 0)
-			local drop = math.min(45 * past * past, high)
+			local flown = math.min(past, fall)
 			local gone = Stage.ease(past, fall, fall + 0.35)
-			local place = CFrame.new(at + out + Vector3.yAxis * (up - drop + 0.1)) * turn
+			local high2 = up + lift * flown - 45 * flown * flown
+			local place = CFrame.new(at + out + away * flown + Vector3.yAxis * (high2 + 0.1)) * turn
 			if past > 0 then
-				place *= CFrame.fromAxisAngle(spin, math.min(past, fall) * 7)
+				place *= CFrame.fromAxisAngle(spin, flown * 9)
 			end
 			piece.part.CFrame = Stage.at(piece, place, math.max(big * (1 - gone), 0.02))
 		end, function()
@@ -95,13 +107,13 @@ local function scars(at: Vector3, size: number)
 		local angle = math.rad(i * 71)
 		local way = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local side = -way:Cross(Vector3.yAxis) * (i - 3) * 1.1 * size
-		local long = (9 + i) * size
+		local long = (12 + i) * size
 		Stage.run(1.3 + 0.1 * i, function(t)
 			local shut = Stage.ease(t, 0.35, 1.3 + 0.1 * i)
 			piece.part.CFrame = Stage.stretch(
 				piece,
-				Kit.facing(at + side + Vector3.yAxis * 0.06, way),
-				Vector3.new(0.24 * (1 - shut) + 0.02, long * (1 - shut * 0.7), 0.12)
+				Kit.facing(at + side + Vector3.yAxis * 0.2, way),
+				Vector3.new(0.75 * (1 - shut) + 0.02, long * (1 - shut * 0.7), 0.3)
 			)
 		end, function()
 			Stage.give(piece)
@@ -143,7 +155,7 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			Cut.star(root.Position, 3, false)
 		end
 	end)
-	stones(at, RULES.beats[1] + 0.02, size, math.ceil(STONES * math.clamp(scale, 0.5, 1)))
+	stones(at, RULES.delay, size, math.ceil(STONES * math.clamp(scale, 0.5, 1)))
 	-- the ways are read from where the wielder stood, so that they cross in front of the eye
 	local ahead = Vector3.zAxis
 	if base then
@@ -159,20 +171,45 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 		).Unit
 		local body = bodies[(i - 1) % #bodies + 1]
 		local middle = body + (right * ((i % 3) - 1) * 0.8 + Vector3.yAxis * ((i % 4) - 1.5) * 0.7) * size
-		local long = (15 + (i % 4) * 2.5) * size
+		local long = (17 + (i % 4) * 2.5) * size
 		task.delay(when, function()
 			Cut.debt(function()
 				return middle
-			end, way, long, 0.12 * size ^ 0.5, lands - when, math.ceil(9 * scale))
+			end, way, long, 0.3 * size ^ 0.5, lands - when, math.ceil(9 * scale))
 			if i % 3 == 1 then
 				Cut.star(middle, 2.6 * size, false)
 			end
 		end)
 	end
+	if base then
+		local height = base.Position.Y
+		for i, stand in STANDS do
+			local first = 2 * i - 1
+			local body = bodies[(i - 1) % #bodies + 1]
+			local round = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(stand[1])):VectorToWorldSpace(-ahead)
+			local spot = Vector3.new(body.X, height, body.Z) + round * stand[2] * size + Vector3.yAxis * stand[3] * size
+			local goal = if stand[3] > 0 then body else Vector3.new(body.X, height, body.Z)
+			task.delay(PLACED[first], function()
+				Cut.puff(spot - Vector3.yAxis * 2, 2 * scale, 0.8)
+				Images.stand(char, i, CFrame.lookAt(spot, goal), RULES.beats[first] - PLACED[first], goal)
+			end)
+		end
+	end
 	task.delay(RULES.delay, function()
-		for _, middle in bodies do
-			Cut.star(middle, 8 * size, true)
+		local view = workspace.CurrentCamera.CFrame
+		for i, middle in bodies do
+			Cut.star(middle, 9 * size, true, 1.7)
 			Cut.dashes(middle, Vector3.yAxis * 60 * size, 26 * scale, 180)
+			-- one great cross over the first, a single cut over the others
+			local tilts = if i == 1 then { 28, 146 } else { 28 }
+			for _, tilt in tilts do
+				local way = view:VectorToWorldSpace(Vector3.new(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
+				Cut.land(middle, way, 25 * size, 0.42 * size, 0, 10 * scale, 2)
+			end
+		end
+		for i = 1, 10 do
+			local a = i / 10 * math.pi * 2
+			Cut.puff(at + Vector3.new(math.cos(a), 0.12, math.sin(a)) * 4.5 * size, 2 * scale, 1.3)
 		end
 		scars(at, size)
 	end)

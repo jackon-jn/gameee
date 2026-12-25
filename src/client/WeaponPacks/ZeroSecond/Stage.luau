@@ -13,7 +13,7 @@ Stage.GLOW = Color3.fromRGB(150, 235, 255) -- a second that stands still
 Stage.LANDED = Color3.fromRGB(255, 62, 104) -- and the instant it lands
 
 local ID = "ZeroSecond"
-local NAMES = { "Line", "Scar", "Spark", "Flare", "Echo", "Shoulder", "Stone1", "Stone2", "Stone3" }
+local NAMES = { "Line", "Scar", "Spark", "Flare", "Echo", "Blade", "Hilt", "Shoulder", "Stone1", "Stone2", "Stone3" }
 for i = 1, 6 do
 	table.insert(NAMES, `Slash{i}`)
 	table.insert(NAMES, `Burn{i}`)
@@ -102,7 +102,9 @@ function Stage.warm()
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "Slash3", "Burn3", "Line", "Scar", "Spark", "Flare", "Echo", "Stone1" } do
+	for _, name in
+		{ "Slash3", "Burn3", "Line", "Scar", "Spark", "Flare", "Echo", "Stone1", "Blade", "Hilt", "Shoulder" }
+	do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98
@@ -112,7 +114,7 @@ function Stage.warm()
 	end
 	Stage.run(8, function()
 		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new((i - 4.5) * 0.5, 0, -6)
+			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new((i - 6) * 0.5, 0, -6)
 		end
 	end, function()
 		for _, piece in shown do
