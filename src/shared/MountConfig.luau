@@ -53,7 +53,7 @@ MountConfig.MOUNTS = {
 		gallopTurn = 0.55,
 		jump = 54,
 		seat = 5.7,
-		sounds = { call = "HorseNeigh", jump = "HorseSnort", rear = "HorseNeigh" },
+		sounds = { call = "HorseBlow", jump = "HorseSnort", rear = "HorseBlow" },
 		skins = {
 			Black = { coat = "rbxassetid://92967348946327" },
 			White = { coat = "rbxassetid://89753971094024" },

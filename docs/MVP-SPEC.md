@@ -1547,15 +1547,15 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 - A modified client can read a plant's species. It gains nothing but not being poisoned.
 - The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern or a campfire, and a tool forge whose materials are gone at the end.
 
-## Mount (#138, #184)
+## Mount (#138, #184, #192)
 
-A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` today, `Water` and `Air` with their own stages of #184. The first mount is the rune stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story).
+A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` today, `Water` and `Air` with their own stages of #184. The rune stag is earned at the stable (Player attribute `MountUnlocked`, step 4 of the story). The horse is bought there for 500 gold and comes with four coats: black, white, brown and zebra.
 
 ### Numbers and where they live
 
-`Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52. `Shared.MountGuard`: how the server judges a ride.
+`Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52; the horse trots at 30, gallops at 55 and turns wider at a gallop. `Shared.MountGuard`: how the server judges a ride.
 
-A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins (an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces). No land mount reaches the surfing sword's 58 (spec).
+A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins: an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces, or a `coat`, a picture on the one skinned horse mesh (`art/mounts/horse.py` makes the mesh, the pictures and `Shared.HorseBones`; `Systems/Mount/Horse` poses its bones on each client). A new coat is one picture and one row. No land mount reaches the surfing sword's 58 (spec).
 
 ### Remotes
 
@@ -1563,24 +1563,31 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 |---|---|---|---|
 | `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, swimming, seated or ragdolled, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs |
 | `Mount.Ride` | toServer | boolean | true: the player's own mount is called and within 16 studs, and the checks above. false: always |
+| `Mount.Rear` | toServer | none | riding, and 2.5 s since the last rear. Stamps Player attribute `MountRear` with the server time, which the other clients play |
+| `Mount.Buy` | toServer | mount id | the mount exists, has a price and is not owned; within 24 studs of a `MountStable` part; the gold is there. Takes the gold once, then adds the mount, chooses it and saves it |
+| `Mount.Choose` | toServer | mount id, skin id | the mount is owned and has that skin; not riding; within 24 studs of a `MountStable` part |
+| `Mount.Stable` | toClient | what the player owns, a line to show, whether to open the window | |
 
 ### Saved data
 
-`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. An id or skin that no longer exists falls back to an owned mount and to the row's own default skin. There is no remote to choose one yet: it comes with the second mount.
+`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. An id or skin that no longer exists falls back to an owned mount and to the row's own default skin.
 
 ### Rules
 
-- `Y` calls the mount to the player's side; a prompt only its owner sees ("Ride", T) mounts; Y again gets off (Q E R F stay ability keys). It waits 60 s, or until its owner is 120 studs away.
+- `Y` calls the mount to the player's side; a prompt only its owner sees ("Ride", T) mounts. It waits 60 s, or until its owner is 120 studs away.
 - While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
-- Shift gallops, Space jumps, holding Tab looks back. Y and Tab do their usual jobs again after getting off.
+- While riding: Shift gallops, Space jumps, E rears (land mounts, on the ground, standing still for 1.4 s), holding R looks back, Q or Y gets off. Abilities are off while riding, on the client and the server, so Q, E and R are free then; on foot they are ability keys again.
+- The stable has one prompt per player: the story's "Claim rune stag" while step 4 waits for it, else "Stable", which opens the window.
+- Hoofbeats follow the feet and take the floor's own step sounds. A mount more than 150 studs from the camera has no dust, sound or leg movement; past 350 it is not drawn.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
 - Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher above its last footing than its jump, or the crest of the steepest ground it climbs, can throw it; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order, and that is a strike; at the third the mount is taken away for 10 s. 30 s of riding in order clear the strikes; getting off and on does not. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, stepping up onto a roof (it is ground), a Blink of up to 60 studs, and anything done on foot. Riding adds no damage, drop or reward.
 
 ### Screens (client `Mount`)
 
+- The stable's window: a row per mount with its coats (owned, the chosen one in gold), its price, or how it is earned, and the player's gold.
 - On touch, a button with the mount's name in the touch row calls it and reads "Ride" while it waits; it then gets on.
-- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off, and a fourth above gallop: rear. Roblox's jump button jumps. Wind streaks from 85% of full speed, and one shock ring when the mount reaches it; neither with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 

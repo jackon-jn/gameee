@@ -139,6 +139,7 @@ function Fx.begin(ridden: MountConfig.Mount, root: BasePart)
 	active = true
 	row = ridden
 	speed = 0
+	fast = false
 	buildRing(root)
 	if conn == nil then
 		buildWind()

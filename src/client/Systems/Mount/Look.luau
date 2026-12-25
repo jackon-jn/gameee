@@ -137,7 +137,8 @@ local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, lo
 	local ids = StepSounds.ids(kind, hit.Material.Name)
 	local pitch = HOOF_PITCH * (0.92 + 0.16 * math.random())
 	Sounds.play(`Floor{ids[math.random(#ids)]}`, hit.Position, kind.volume * pace * loud, HOOF_RANGE, pitch)
-	Sounds.play("Hoof", hit.Position, 0.5 * pace * loud, HOOF_RANGE, 0.9 + 0.2 * math.random())
+	local bass = kind.sounds.Bass -- the weight of the animal, on every floor
+	Sounds.play(`Floor{bass[math.random(#bass)]}`, hit.Position, kind.bass * pace * loud, HOOF_RANGE, pitch)
 end
 
 local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
