@@ -85,7 +85,7 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3)
+local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
 	local spec = Bosses.MINI[id]
 	local scale = Omen.bossScale(spec.name)
 	local gold = spec.gold * scale.gold * (if Eclipse.wide() then WorldEventConfig.ECLIPSE.gold else 1)
@@ -95,7 +95,7 @@ local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position
 		Limbs.bossFelled(player, "Warden", model)
 		MemoryBook.record(player, "mini:" .. id, spec.name)
 	end
-	Told.fell(spec.name, position, ledger)
+	Told.fell(spec.name, position, ledger, nil, called)
 end
 
 local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
@@ -124,8 +124,9 @@ end
 local standing: { [string]: boolean } = {}
 local forced: { [string]: boolean } = {}
 
--- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays.
-local function live(entry: Entry, spec: Bosses.Mini, model: Model)
+-- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays. `called`: an admin
+-- brought this one.
+local function live(entry: Entry, spec: Bosses.Mini, model: Model, called: boolean)
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
@@ -241,7 +242,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 
 	model:SetAttribute("Alive", false)
 	if died or humanoid.Health <= 0 then
-		pay(entry.id, ledger, model, root.Position)
+		pay(entry.id, ledger, model, root.Position, called)
 	end
 end
 
@@ -252,10 +253,11 @@ function RoamingMiniBoss.start()
 		local spec = Bosses.MINI[entry.id]
 		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
 		task.spawn(function()
+			local called = false
 			while true do
 				local model = BossModel.build(entry.id)
 				standing[entry.id] = true
-				local ok, err: any = pcall(live, entry, spec, model)
+				local ok, err: any = pcall(live, entry, spec, model, called)
 				if not ok then
 					warn(`[RoamingMiniBoss] {entry.id}: {err}`) -- it comes back after its usual wait
 				end
@@ -267,6 +269,7 @@ function RoamingMiniBoss.start()
 				while os.clock() < due and not forced[entry.id] and Eclipse.began() <= fell do
 					task.wait(0.5)
 				end
+				called = forced[entry.id] == true
 				forced[entry.id] = nil
 			end
 		end)

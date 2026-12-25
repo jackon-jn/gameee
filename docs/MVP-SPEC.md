@@ -611,7 +611,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 |---|---|---|---|
 | `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems |
 | `rally` | boss, place, x, z, who? (the hunter who called it) | everybody; the caller has lines of their own | boss systems |
-| `bossFell` | boss, place, x, z, seconds, last?, most?, credit | everybody; fighters read their own line | boss systems |
+| `bossFell` | boss, place, x, z, seconds, last?, most?, forced?, credit | everybody; fighters read their own line | boss systems |
 | `rallyFailed` | boss, place, x, z | within 2,500 studs | boss systems |
 | `eclipseBegins`, `eclipseEnds` | none | everybody | the server-wide eclipse only |
 | `stormBreaks` | none | everybody, softly | this system, from `workspace.Weather` |
@@ -631,7 +631,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 - Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (218 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
 - A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
 - `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. Only these notes and a boss's fall take a page, so no number of arrests pushes an omen out. When a boss falls, the earlier pages about it and about that place stop counting.
-- A line only one player hears is no page: it does not count for the omens, for `quiet` or toward the 30.
+- A line only one player hears does not end the silence that `quiet` waits for.
 - Not saved: the book ends with its server.
 - Cheats: no remote leads in. A client cannot write a page, choose a tone or read another player's line.
 
@@ -641,7 +641,7 @@ What the server's book wrote about a player gives them story points. `Chronicle.
 
 | Note | Points |
 |---|---|
-| `bossFell` | 10 for each player with a share above 0, plus 20 times that share |
+| `bossFell` | 10 for each player with a share above 0, plus 20 times that share. Nothing with `forced` |
 | `chapterDone` | 25 |
 | `travellerHome` | 5 |
 | `firstVisit` | 3, on this server's list only (a place is new once on every server, so changing servers would farm it) |
@@ -652,7 +652,7 @@ What the server's book wrote about a player gives them story points. `Chronicle.
 - Names are display names (`Player.DisplayName`, or `UserService` for a player who is not here), never usernames.
 - A player's own points are the player attributes `StoryToday` and `StoryTotal`; an admin has neither.
 - Shown on the two tablets in the plaza. The Memory Book draws the same lists from the attributes.
-- Cheats: no remote. Points come only from notes, and only server systems write those.
+- Cheats: no remote. Points come only from notes, and only server systems write those. A boss that an admin command brought back (`boss` with spawn or reset) or whose rally an admin lit (`event` start, and `EventForce` in Studio) carries `forced = "yes"`: its fall pays gold and loot as always and gets its line, and nobody earns story points for it.
 
 ## Visual direction and frame budget (2026-12-17)
 

@@ -109,7 +109,7 @@ local function track(f: Fight, siteId: string)
 	end
 end
 
-local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vector3)
+local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vector3, forced: boolean?)
 	if not f.ledger or not f.model then
 		return
 	end
@@ -130,12 +130,12 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		MemoryBook.record(player, "mini:" .. bossId, spec.name)
 		Journal.felled(player, site.id, part)
 	end
-	Told.fell(spec.name, at, f.ledger, site.id)
+	Told.fell(spec.name, at, f.ledger, site.id, forced)
 end
 
 -- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT. `caller` is the
--- UserId of the hunter who called it, and the server's book names them.
-local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?)
+-- UserId of the hunter who called it, and the server's book names them. `forced`: `light` started it.
+local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?, forced: boolean?)
 	running = true
 	lastSite = site.id
 	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
@@ -176,7 +176,7 @@ local function run(site: WorldLayout.Site, bossId: string, gather: number, calle
 	if not ok then
 		warn(`[WorldEvent] {site.id}: {defeated}`)
 	elseif defeated then
-		local paid, err: any = pcall(payOut, f, site, bossId, at)
+		local paid, err: any = pcall(payOut, f, site, bossId, at, forced)
 		if not paid then
 			warn(`[WorldEvent] {site.id} pay-out: {err}`)
 		end
@@ -223,7 +223,7 @@ local function light(siteId: string): boolean
 		return false
 	end
 	local bosses = C.BOSSES[siteId]
-	task.spawn(run, site, bosses[math.random(#bosses)], FORCED_GATHER)
+	task.spawn(run, site, bosses[math.random(#bosses)], FORCED_GATHER, nil, true)
 	return true
 end
 

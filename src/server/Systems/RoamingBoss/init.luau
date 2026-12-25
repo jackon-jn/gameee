@@ -99,7 +99,7 @@ local function headingTo(from: Vector3, to: Vector3): number
 	return math.atan2(-(to.X - from.X), -(to.Z - from.Z))
 end
 
-local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3)
+local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
 	for player, part in Credit.earned(ledger, position) do
 		BodyGear.winGold(player, math.round(RULES.gold * part))
 		Inventory.add(player, RULES.item, RULES.itemCount)
@@ -107,7 +107,7 @@ local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3)
 		Journal.count(player, "golem", 1)
 		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
 	end
-	Told.fell(RULES.name, position, ledger)
+	Told.fell(RULES.name, position, ledger, nil, called)
 end
 
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
@@ -124,8 +124,9 @@ local function startAt(points: { Vector3 }): number?
 	return if #clear > 0 then clear[math.random(#clear)] else nil
 end
 
--- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed.
-local function live(points: { Vector3 }, waypoint: number)
+-- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed. `called`: an
+-- admin brought this one.
+local function live(points: { Vector3 }, waypoint: number, called: boolean)
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
@@ -565,7 +566,7 @@ local function live(points: { Vector3 }, waypoint: number)
 
 	workspace:SetAttribute("GolemAlive", false)
 	if humanoid.Health <= 0 then
-		pay(ledger, model, root.Position)
+		pay(ledger, model, root.Position, called)
 	end
 	model:Destroy()
 end
@@ -583,11 +584,12 @@ function RoamingBoss.start()
 			task.wait(0.5)
 			from = if forced or os.clock() >= due then startAt(points) else nil
 		until from
+		local called = forced
 		forced = false
 		-- a broken life must not stop the boss for good: clear what is left of it, then respawn as usual
 		local ok = xpcall(live, function(err)
 			warn(`RoamingBoss: {err}`)
-		end, points, from :: number)
+		end, points, from :: number, called)
 		if not ok then
 			workspace:SetAttribute("GolemAlive", false)
 			for _, model in workspace:GetChildren() do

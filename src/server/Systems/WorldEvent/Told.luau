@@ -23,9 +23,13 @@ function Told.sighted(boss: string, at: Vector3, player: Player)
 end
 
 -- The boss of `ledger` fell at `at`: how long the fight took, who struck last, who did the most and the share of the
--- damage of everyone who is paid (0 for those who only helped). `place` is the event's site.
-function Told.fell(boss: string, at: Vector3, ledger: BossCredit.Ledger, place: string?)
+-- damage of everyone who is paid (0 for those who only helped). `place` is the event's site. `forced`: an admin command
+-- brought the boss, so its fall gives no story points.
+function Told.fell(boss: string, at: Vector3, ledger: BossCredit.Ledger, place: string?, forced: boolean?)
 	local data = note(boss, at, place)
+	if forced then
+		data.forced = "yes"
+	end
 	data.seconds = os.clock() - ledger.since
 	if ledger.last then
 		data.last = ledger.last

@@ -107,7 +107,7 @@ local kinds: { [string]: Kind } = {
 	rally = { needs = BOSS_AT, may = { who = "number" } :: Keys, same = { "boss", "place" }, again = 30, omen = 1 },
 	bossFell = {
 		needs = { boss = "string", place = "string", x = "number", z = "number", seconds = "number" },
-		may = { last = "number", most = "number" } :: Keys,
+		may = { last = "number", most = "number", forced = "string" } :: Keys, -- forced = "yes": an admin brought it
 		same = { "boss", "place" },
 		again = 30,
 	},
