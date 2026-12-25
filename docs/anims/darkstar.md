@@ -4,7 +4,7 @@ A war hammer with a small black hole for a heart. Broken violet crystal hangs ro
 
 **Before a public release:** the look follows a design that belongs to Riot Games (Dark Star Mordekaiser, League of Legends). The user allowed the copy for now and will change the design later. Several sounds and effect pictures have no stated licence either (`docs/CREDITS.md`).
 
-Motion: made with Kimodo (NVIDIA Open Model License, commercial use allowed) from a sentence each, chosen in `art/darkstar/clips.json` and converted to R6 by `scripts/retarget.py` into `Shared.WeaponPacks.DarkStar.Motion`. The block comes from Mesh2Motion `weapon-block` (CC0). The Kimodo files themselves are not in the repo; `art/darkstar/motion.py` holds what was cut from them. First draw, draw and put away are our own poses: `art/darkstar/design.luau`, solved into `Clips`.
+Motion: made with Kimodo (NVIDIA Open Model License, commercial use allowed) from a sentence each, chosen in `art/darkstar/clips.json` and converted to R6 by `scripts/retarget.py` into `Shared.WeaponPacks.DarkStar.Motion`. The block comes from Mesh2Motion `weapon-block` (CC0). The Kimodo files themselves are not in the repo; `art/darkstar/motion.py` holds what was cut from them. The body of the first draw follows another Kimodo clip of the same kind (a sledgehammer heaved overhead and brought to the ground) key by key; where the hammer points in it is aimed by hand. The short later draw and the put away are our own poses. All three stand in `art/darkstar/design.luau`, solved into `Clips`.
 
 - **Silhouette:** a heavy C open to the front, with a dark ball in its mouth: three thick plates ahead, three thin ones trailing behind like torn matter, a crown on top. No other weapon has a hole in its head.
 - **Three colours:** violet to magenta (crystal, dust), bright gold (ring, sparks), near-black violet (hole, underside of every trail). White-gold only in the frame of a hit.
@@ -27,31 +27,32 @@ Seconds are at attack speed 1. The plates of the head open wider and the ring tu
 
 - Every hit has two beats: for 0.07 s lines of light run into the struck place, then a star, short rays, violet dust and crystal splinters burst out of it. The big ones add one coloured ring.
 - Every hit drags its target up to 3 studs nearer (`pull = 30`).
-- A crescent of star dust runs along the way the head took: dark violet under magenta under a thin gold core. It ends in a point, and loose dust falls after the head.
+- One long crescent runs along the way the head took, pointed at both ends: dark violet under torn magenta streaks under a thin gold rim. Loose dust falls after the head.
+- The slam of the fourth blow opens a wide violet crack with light from below; stones break out of the ground, hang for a moment and are drawn into the head.
 
 ## The full weapon: Stellar Collapse
 Four hits fill it, the fifth blow lets the hole out. Radius 16, everyone near is dragged to the middle and held there until the end.
 
-1. 0.00 s: the hole jumps out of the head and hangs over the middle. The ground cracks violet, a pale river of light starts to turn on it.
+1. 0.00 s: the hole jumps out of the head and hangs two bodies high over the middle, so that those it holds stay visible. The ground cracks violet, dust runs in over it on a spiral, and streams of dust rise from everyone it holds.
 2. 0.35, 0.70, 1.05 s: three beats. With each the hole grows a step, light rushes in from all round, and stones of the real ground are torn up and swallowed.
 3. 1.20 s: it falls in on itself, faster and faster.
 4. 1.35 s: one small star is left. A tenth of a second of quiet.
-5. 1.45 s: it explodes. White-gold star, long rays, violet ball, a gold ring over the ground and a tilted magenta one, crystal splinters, crater. Violet dust and gold sparkles are what is left.
+5. 1.45 s: it explodes. White-gold star, long rays, a torn shell of crystal and violet gas in all directions, a gold ring over the ground and a tilted magenta one, crater. The marks on the ground fade within about a second and a half.
 
 The screen never goes black, grey or white: only a short violet tint and a pull of the lens for the wielder.
 
 Passives: **Tidal Force** (30 % of the damage to those beside the target), **Accretion** (hits in a row grow by 6 %), **Event Horizon** (more damage below 30 % health).
 
 ## Draw and put away
-- **First draw (1.5 s):** an empty shaft is held to the sky. A star lights over it, goes dark and becomes the hole. Dust and light fall to it, the crystal comes in on a spiral and slams shut round it at 1.08 s. In that moment the weapon has its weight: it drops to the ground in front, cracks it, bends the knees, and is heaved onto the shoulder.
+- **First draw (1.5 s):** the wielder crouches with the bare shaft and heaves it overhead. A star lights at its top and becomes the hole. The seven plates of the head come round it one after the other, each locks with a spark and a tick, the crown last (0.93 s). In that moment the weapon has its weight: it smashes into the ground (1.07 s), cracks it, and is heaved onto the shoulder.
 - **Later draws (0.4 s):** the hole breathes in once and the plates snap open.
 - **On the back:** visible and quiet; only the ring of fire turns, slowly.
 
 ## Worn while it is held
-The plates breathe. Dust and thin lines of light fall into the hole. One to four crystal splinters are caught in its orbit, one for each quarter it has eaten. After 6 s without a blow it forgets them. A thin ring of gold and violet light circles the right forearm of the wielder.
+The plates breathe. Dust and thin lines of light fall into the hole. One to four crystal splinters are caught in its orbit, one for each quarter it has eaten. After 6 s without a blow it forgets them. Grains and shreds of violet gas come loose from every plate and fall into the hole, and a few gold grains run down the arm that carries it.
 
 ## Holding and block
-Right mouse button. The head is held out in front, the ring turns to face the enemy and widens: the hole swallows the blow (**Horizon**, 5 % gets through, 24 stamina). Met within 0.18 s it gives the blow back as a flat ring and a burst of splinters. Broken, the plates are thrown apart and everything it had caught is lost.
+Right mouse button. The head is held out in front, the ring turns to face the enemy and widens: the blow stops as light before the hole, bends into it and is gone, the wielder slides back a little (**Horizon**, 5 % gets through, 24 stamina). Met within 0.18 s it gives the blow back as a flat ring and a burst of splinters. Broken, the plates are thrown apart and everything it had caught is lost.
 
 ## Sound
 Low, slow anime swings, a sucked-in breath before the blow lands, then a deep boom. No steel and no bells. Ids and roles: `Client.WeaponPacks.DarkStar.Sounds`.

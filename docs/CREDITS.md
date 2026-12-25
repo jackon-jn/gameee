@@ -251,7 +251,7 @@ Copied for now, **to be settled before a public release**.
 | Part | Source |
 |---|---|
 | Look of the hammer | after Riot Games' Dark Star Mordekaiser (League of Legends); own model, `art/darkstar/build.py` |
-| Motion of the five blows and the stance | made with Kimodo (NVIDIA Open Model License) |
+| Motion of the five blows, the stance and the body of the first draw | made with Kimodo (NVIDIA Open Model License) |
 | Motion of the block | Mesh2Motion `weapon-block`, CC0 |
 | Pictures of the effects | those of `FireballFx/Kit` and `WeaponFx/SoulKit`, plus 15287960804, 13013256540 and 13711999895, by asset id; several state no licence |
 | Sounds | public Roblox sounds by asset id, not copied into this repo. Their pages state no licence, and some are named after other games or anime (Risk of Rain 2, Blade & Sorcery, Dynamo, Jujutsu Kaisen), so they may belong to someone else: star_swing: heavy whoosh monster slash 134066185188186, whoosh2 139582422113357, Dark Slash 125214423747997; star_swing_low: Risk of Rain 2 Mithrix Hammer 89567193593793; star_hit: Cursed Energy Flame impact 99972181998608, Cursed Energy flame impact 112891149928058, cursed energy explosion 116960797667774; star_thud: void thud 131676557250221; star_gulp: Gravity Push 126040226110628; star_breath: gravity pull 113937961690986; star_slam: Bass Impact 80574840621104; star_open: Dynamo Black hole start 72594294649022; star_beat: Gravity Push Start 121735188504074; star_implode: Magic Circle Warp Sound 96643104586269; star_burst: Black Hole explosion 102168970097249; star_sub: sub-bass-drop 140444772783725; star_glitter: Cursed Energy Burst 90789171931196; star_rise: Time Warp Searing Build Up 9126102694; star_block: Energy Shield Hit 111429617292131 |
