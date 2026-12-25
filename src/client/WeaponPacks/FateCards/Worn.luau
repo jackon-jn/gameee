@@ -63,6 +63,7 @@ type Rig = {
 	leaf: Stage.Piece?,
 	leafed: number,
 	light: Part?,
+	lamp: PointLight?,
 	rising: ParticleEmitter?,
 	alive: boolean,
 }
@@ -220,6 +221,9 @@ local function step(rig: Rig, dt: number)
 	)
 	if rig.light and rig.rising then
 		rig.light.CFrame = book * CFrame.new(0, 0.35, 0)
+		if rig.lamp then
+			rig.lamp.Brightness = 1.4 * rig.open * rig.shown
+		end
 		rig.rising.Rate = rig.open * rig.shown * (7 + 12 * rig.power) * math.max(rig.scale, 0.4)
 	end
 
@@ -389,8 +393,12 @@ local function rigOf(char: Model, root: BasePart, left: BasePart?, scale: number
 	rising.Shape = Enum.ParticleEmitterShape.Box
 	rising.Rate, rising.Enabled = 0, true
 	rising.Parent = light
+	-- the open pages light the wielder and the cards round them
+	local lamp = Instance.new("PointLight")
+	lamp.Shadows, lamp.Color, lamp.Range, lamp.Brightness = false, Stage.GOLD, 8, 0
+	lamp.Parent = light
 	light.Parent = Kit.folder()
-	rig.light, rig.rising = light, rising
+	rig.light, rig.rising, rig.lamp = light, rising, lamp
 	for _, piece in { rig.hand or false, rig.brow or false, rig.block or false, rig.leaf or false } do
 		if piece then
 			(piece :: Stage.Piece).part.CFrame = CFrame.new(0, -400, 0)

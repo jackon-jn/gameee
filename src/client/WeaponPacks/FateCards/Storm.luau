@@ -162,6 +162,13 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 	-- the line of light it rises from
 	local slit = Kit.part("Slit")
 	slit.Material, slit.Color = Enum.Material.Neon, Stage.GOLD
+	-- a warm light before its face, so that the gold is read at night too
+	local lamp = Instance.new("Attachment")
+	lamp.Position = Vector3.new(0, 0.7 * s, -0.55 * s)
+	local glow = Instance.new("PointLight")
+	glow.Shadows, glow.Color, glow.Range, glow.Brightness = false, Stage.GOLD, 2.2 * s, 0
+	glow.Parent = lamp
+	lamp.Parent = slit
 	slit.Parent = Kit.folder()
 	local great = Stage.take("Great")
 	local eye, top, low = Stage.take("Eyeball"), Stage.take("LidTop"), Stage.take("LidLow")
@@ -184,6 +191,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 		slit.Transparency = math.max(1 - ease(t, 0, 0.06), ease(t, 0.42, 0.62))
 		slit.Size = Vector3.new(s * 1.12 * ease(t, 0, 0.1), 0.12, 0.35)
 		slit.CFrame = stand
+		glow.Brightness = 2.5 * rise
 		if great then
 			great.part.CFrame = Stage.at(great, frame, s)
 		end
