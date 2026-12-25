@@ -28,7 +28,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `WetPaving` | BasePart of open-air paving | none | Ambience (client: reflects while it rains, matte again once dry) |
 | `ArrivalPad` | SpawnLocation in the capital gatehouse; joins and respawns use them in turn | none | Arrivals (server) |
 | `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; `FarGlowAt` number, optional (default 1500; the World Tree crowns use 400, since their leaf material reads dark brown from below); Neon in `GlowColor` only while the camera is over `FarGlowAt` studs away, its own Material and Color up close | Ambience (client) |
-| `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
+| `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera); WorldEvent (server: finds the beacon's flame) |
 | `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
 | `FogShrine` | BasePart, the candle at the hidden shrine | none | FogPaths (server) |
 | `GiantHand`, `GiantHead` | BasePart or Model of the sleeping giant, pivot at the joint | none | Giant (client) |
@@ -47,7 +47,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `Pulse` | BasePart that breathes | `PulseLow`, `PulseHigh` (transparency range), `PulsePeriod` seconds | HubFx (client) |
 | `Readable` | BasePart with a ProximityPrompt made by the server | `Page` string, a key of `Readables.PAGES` | Readables (server prompt, client page) |
 | `FrontierSeal` | BasePart, a lore barrier (collides for regular players only) | `Region` string (a `Frontier.REGIONS` id), `ShowSign` bool (client draws a "Coming Soon" sign) | Frontier (server, client) |
-| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client) |
+| `AmbientLoop` | BasePart, where a loop sounds (a hidden greybox part is fine) | `Loop` string, a key of `Soundscape.LOOPS`; `Range` number (studs to silence, optional) | Soundscape (client); WorldEvent (server: finds the beacon's bowl by `FireLoop`) |
 | `SkyGate` | invisible anchored Part in front of the sky archipelago's portal arch, LookVector toward where arrivals land | none | PlayerIsland (server) |
 | `EcoCreature` | Model the Ecosystem server makes, with a hidden anchored `Root` | `EcoSpecies`, `EcoState`, `EcoFrom`, `EcoTo`, `EcoT0`, `EcoSpeed`, `EcoYaw` (drakes: `EcoCenter`, `EcoRadius`, `EcoOmega`, `EcoPhase`, `EcoAlt`; skirmish knights: `EcoFaction`), server writes all | Ecosystem (client) |
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
@@ -61,7 +61,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called mount waits, with a `ProximityPrompt` | `Owner` (UserId), `MountId`, `MountSkin`; server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
-| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventBoss` (a `Bosses.MINI` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
+| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventBoss` (a `Bosses.MINI` id), `EventAt` (server time the boss comes), `EventFire` (where the site's fire is, only while the boss has put it out), `EclipseEndsAt` (server time, only during the server-wide eclipse); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -76,7 +76,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
 - A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time; `DebugEclipse` (bool) turns the eclipse on or off. Clients cannot set server attributes.
-- **Force functions** (server, also on a live server; the caller checks who asks): `WorldClock.forceHour(hour)` (0 to 24, anything else is ignored), `WorldClock.forceWeather(id): boolean` (false for an unknown id; `Clear` ends the current weather; a forced weather drops the one already announced and a new one is drawn after it) and `WorldClock.forceEclipse(on)`, which writes the workspace attribute `Eclipse` (0 to 1, missing means 0).
+- **Force functions** (server, also on a live server; the caller checks who asks): `WorldClock.forceHour(hour)` (0 to 24, anything else is ignored), `WorldClock.forceWeather(id): boolean` (false for an unknown id; `Clear` ends the current weather; a forced weather drops the one already announced and a new one is drawn after it) and `WorldClock.forceEclipse(on)`, which writes the workspace attribute `Eclipse` (0 to 1, missing means 0). On a live server only `WorldEvent/Eclipse` calls that last one, because it knows everything that keeps the sky dark; the admin command goes through it.
 - **Looks** (Ambience client, `Palettes.luau` and `LightingPresetConfig.luau`): a clear day, golden hour and a blue night that stays readable; each weather aims the look at its own fixed values, and at night it only darkens and thickens. The bloom strength follows the look. `Eclipse` above 0 eases to a red sky with a black sun over 4 s. Under rain the lamps light up to 0.9 h before dusk, lit windows use the `Cap_LitWindow` or `GlowVariant` material when it exists, and paving turns wet (`WeatherConfig.soak`). While the player attribute `FirstArrival` is true, that client sees golden hour, no weather look and no lightning, then the screen fades to black for a moment and comes back on the world's clock, which ran on: the sun is never seen moving.
 - **Weather around the camera** (`Ambience/Weather`, numbers in `src/shared/WeatherConfig.luau`): rain and storm drops, ground splashes and storm mist follow the camera, tilt with the wind and stop under a roof (they move ahead of the camera, so you see rain outside). On high cold ground (from about 290 to 330 studs up, below 1,500, never in Draconic) the same `Rain` and `Storm` show as snow and a blizzard; this is a client look only, so gameplay still sees `Rain` and `Storm`. All weather particles together stay under 400 a second on Ultra and under 100 on Performance and on touch devices (checked by the spec). Rain and storms raise this client's `workspace.GlobalWind` in gusts, and `WindSway`, terrain grass and drifting leaves follow it.
 - **Sun colour and layered fog** (client, visual only): `LightingPresetConfig.SUN` tints what the sun lights (warm by day, gold at sunset, cold at night and in Noctis) through `Lighting.ColorShift_Top`; Ambience writes it. `Volumetrics` keeps rings of soft beams round the camera (`VolumetricConfig`: count, spread, colour, strength per hour and weather; `TIERS[].fogRings` 3 / 2 / 0; none on touch). `VolumetricConfig.ENABLED` turns it off for all, the LocalPlayer attribute `VolumetricFog = false` for one player.
@@ -1130,7 +1130,7 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - Built once on the client. Every 0.5 s only the circles within `skyRange` of the camera that match the time of day are drawn, nearest first, at most `skyMax` flyers; only a flyer whose drawn state changes is re-parented. The rest are unparented and cost nothing.
 - Nothing is replicated; the server knows nothing of them.
 
-### World event (server `WorldEvent` and `WorldEvent/Boss`, client `WorldEvent`, numbers in `WorldEventConfig`)
+### World event (server `WorldEvent`, `WorldEvent/Boss`, `WorldEvent/Fire` and `WorldEvent/Eclipse`, client `WorldEvent`, numbers in `WorldEventConfig`)
 
 - **When.** At no fixed minute (2026-12-26; before, every 20 minutes at the same moment on every server). A server lights its first beacon `FIRST` (3 to 8 minutes) after it starts, and each next one `GAP` (10 to 20 minutes) after the last event ended, one that an admin started included. One event runs at a time.
 - **Where and which boss.** `WorldEventConfig.BOSSES` lists the bosses each beacon site may call, at least two for each. `picks` weighs every pair of site and boss by the story: how hard a pair is (the site's tier plus the boss's `danger`) against what the players here are ready for, which is the `ReaderRank` in the middle of them. A server of new readers mostly gets the easier pairs, one of old readers the harder ones, and every pair stays possible.
@@ -1139,8 +1139,9 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - The spec keeps the beacon sites at least `ARENA_RADIUS` + `NEW_CLEAR` from every safe zone and village.
 - **What clients see.**
   - A toast with the time until the boss comes.
-  - A beacon line under the minimap's menu row (it keeps under it on every device): "Foe in m:ss · beacon at <site>" while the beacon burns, then "m:ss left · beacon fight at <site>" while the boss stands; the time comes first, so a narrow line cuts the site name, never the countdown. Hidden at other times, and with the HUD while a map or the Bag is open.
+  - A beacon line under the minimap's menu row (it keeps under it on every device): "Foe in m:ss · <site>" while the beacon burns, then "m:ss left · <site>" while the boss stands, or "m:ss · Relight the <fire>" near a site whose fire is out; the time comes first, so a narrow line cuts the site name, never the countdown. Hidden at other times, and with the HUD while a map or the Bag is open.
   - The site on the minimap, unless the player tracks a spot of their own.
+  - A small flag over the site's fire while it is out, seen through walls.
   - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
 - **The boss.** `GATHER` (60) seconds later the mini-boss that was drawn (`EventBoss`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
   - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
@@ -1150,6 +1151,12 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - It never targets or hits a player who is anchored, `Travelling` or inside a ForceField: a waystone arrival, or a respawn still streaming in.
   - It is tagged `MiniBoss` and `Enemy`, with `BossId` set to its mini-boss id (MemoryBook and the Journal count the kill) and the attribute `WorldEvent` = true.
   - A plate over it shows its health and the time left. It leaves undefeated after `LIMIT` seconds.
+- **The fire.** What the site asks for besides fighting: keep its own fire lit.
+  - `FIRE.first` (25) seconds after the boss stands up, the beacon bowl the map already has there goes out (its flame, lights and embers), and again `FIRE.again` (45) seconds after each relighting. `FIRES` names it for each site.
+  - A player relights it by holding T (or the touch prompt) at the bowl for `FIRE.hold` (2.5) seconds. The boss then staggers as it does when a limb breaks: it bows, stands still for 2.5 seconds and loses the swipe it was winding up. The player has helped ("Boss credit").
+  - Nobody has to: a fire that stays out costs nothing, and one player alone can do it.
+  - The server finds the bowl by tag among the wild sites' own parts (`AmbientLoop` with `Loop` = "FireLoop", nearest the centre) and its flame by the nearest `TorchFlicker` light. However the fight ends, the fire burns again as before. A site without such a bowl logs one warning and has no fire to relight.
+  - The first time in a fight it goes out, players near it get a toast. The crackle of the bowl plays on while it is out (`Soundscape` starts and stops loops only with their tag).
 - **Taking part.**
   - Once a second from the beacon on, a living player in open land is **in the arena** when they are in the boss's reach (flat) and within `ARENA_HEIGHT` of the site's ground or of the boss. The waystone is outside it, so waiting at the stone does not count.
   - Being in the arena once finds the site's waystone (`Waystones.unlockId`), from whichever side the player came.
@@ -1158,13 +1165,22 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 - **Reward.**
   - Each player who earned one gets `reward(part, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet. On top, `Limbs.bossFelled(player, "Warden", model)` gives each of them a warden's first aid (`Limbs.DROPS`), Iron gear from the limbs broken on the boss and the comeback card.
   - `part` is their part from "Boss credit"; the site's tier raises the gold.
+- **The eclipse** (2026-12-26, `WorldEvent/Eclipse`). The sky goes dark in two cases:
+  - Server-wide, 5 minutes (`ECLIPSE.length`), 1 to 2 hours from one start to the next. `WorldEventConfig.eclipse(t)` draws the minutes from the clock, so every server has it at the same moment and a server that starts in the middle of one gets the rest. It takes the place of the next rally; an event that already runs goes on.
+    - The three lair wardens all walk: whoever fell before it began stands up again at once (one that falls during it waits as usual), and the `nightOnly` one is out by day.
+    - A warden that falls during it pays `ECLIPSE.gold` (1.5) times its gold.
+    - Players get a toast when it begins, and the beacon line counts down ("m:ss · Eclipse: wardens walk") unless an event needs that line. Who joins in the middle sees the line, not the toast.
+  - The last phase (below 20% health, `BossPhases`) of the golem or of the event's boss, until the boss falls, leaves or heals, 3 minutes at most (`ECLIPSE.fight`). A lair warden's last phase leaves the sky alone: one of them is being fought most of the time.
+  - The admin command `eclipse` only darkens the sky, until it is turned off. Turning it off clears the sky whatever keeps it dark, and ends a server-wide eclipse for that server.
 - **Starting by hand.** The admin command `event`, and in Studio the workspace attribute `EventForce`, start an event at the named beacon site with a 5 s gathering and any of its bosses.
 - **Failure.** The boss's body is removed however its fight ends, an error included; an error in the pay-out is logged and the event still ends.
 - **Abuse.**
   - Standing in the arena without fighting pays nothing.
+  - The hold on the fire is timed by the client, so a cheater can skip it. The server checks what it can see: the fire is out, and the player is alive, in the arena, able to be hit, and within `FIRE.range` + `FIRE.slack` of it. It sets the pace itself, so the boss is never held down (under 10% of the fight, in the spec).
   - Hovering high above the boss does not count (`ARENA_HEIGHT`).
-  - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting pays.
+  - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting or helping pays.
   - Only players in the server when the boss falls are paid.
+  - The minutes of the eclipse can be worked out from the public code. It is announced to everybody anyway, and only fighting pays.
 
 ### Boss credit (shared `BossCredit`, server `WorldEvent/Credit`)
 
@@ -1172,6 +1188,7 @@ Who is paid for the event boss, the three wardens and the golem, and how much. U
 
 - **Damage.** The server keeps one ledger for each standing boss. Every hit that Combat's `Harm` lands on it adds the health it really took, as a share of the boss's whole health, to the attacker (a summoned creature's hit counts for its master), with the bonus a staggered golem takes. Damage past the health that was left counts for nothing. What the boss heals comes off everyone's part alike, so a boss that healed up again owes nobody, helpers included.
 - **Help.** Mending a limb of another player (`Limbs`, which spends the helper's own splint or bandage) within `HELP_RANGE` (150 studs) of the boss counts as help. It must give limb health back (a whole limb takes no bandage), and the player who is mended must already be in the fight and earn a reward by damage.
+- **Tending.** Relighting the event site's fire ("World event", The fire) counts as help too, once however often it is done.
 - **Parts.** Whoever dealt at least `MIN_SHARE` (2%) of the boss's health is paid: `FLOOR` (60%) of the gold, and the other 40% by their damage against the top fighter's. A helper gets `FLOOR`. Items, first aid and the memory book entry are the same for everyone who is paid. It is no split: nobody gets less because more people fought.
 - **Idle players** get nothing, wherever they stand.
 - **Health.** A boss has its base health times `BossCredit.scale`: +`SCALE_PER` (70%) for each fighter after the first, up to `SCALE_CAP` (8) fighters. A fighter hurt it in the last `FIGHTING_FOR` (30) seconds and has done at least `MIN_SHARE` of its health, the same line as for being paid, so a tap now and then makes it no tougher for the others. It is set again at each hit and keeps the share of health that is left, so parts do not move and a joiner heals nothing. While Cracked Luck is on the boss (it takes half of what its target heals) the health waits for a later hit. The health per fighter is always less than the base, so a group is quicker than one player.
@@ -1281,7 +1298,7 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 
 ## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
 
-- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`: `RoamingMiniBoss` wakes such a boss only at night, sends it home at dawn, and heals it at once while it lurks or walks home by day. A fallen warden returns to its lair after a drawn wait, like the golem (`Bosses.away`). The attribute `Awake` on a mini-boss is false while it lurks, which hides its nameplate.
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`: `RoamingMiniBoss` wakes such a boss only at night, sends it home at dawn, and heals it at once while it lurks or walks home by day; the server-wide eclipse counts as night for it. Every boss has a last phase of its own, below 20% health. A fallen warden returns to its lair after a drawn wait, like the golem (`Bosses.away`). The attribute `Awake` on a mini-boss is false while it lurks, which hides its nameplate.
 - **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
 - **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
 - **Chronicle lines** of the open-world pass: `nightFalls` and `dawnBreaks` (client `TimeHints`), `trapFell` (`TrapTeleporter`) and `delve` (`MemoryBook`, when `Delves` records a chest).
