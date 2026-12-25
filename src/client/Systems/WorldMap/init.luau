@@ -161,6 +161,7 @@ local totals: TextLabel
 local you: Frame -- the player's marker
 local pointer: Frame -- the part of it that turns
 local golem: ImageLabel
+local huntMark: Frame
 local scaleLine: Frame
 local scaleText: TextLabel
 local legend: Frame
@@ -936,6 +937,12 @@ local function buildWorld()
 		end,
 	}
 	addItem(beaconItem)
+
+	huntMark = Minimap.huntArt(30) -- placed every frame: the hunt can change while the map is open
+	huntMark.AnchorPoint = Vector2.new(0.5, 1) -- stands above the place's own icon
+	huntMark.ZIndex = 32
+	huntMark.Visible = false
+	huntMark.Parent = view
 
 	golem = MapArt.icon(view, "boss", 52)
 	golem.ZIndex = 34
@@ -1743,6 +1750,12 @@ local function live()
 	if golem.Visible and at then
 		local s = toScreen(at.X, at.Y)
 		golem.Position = UDim2.fromOffset(s.X, s.Y)
+	end
+	local hunt = Minimap.hunt()
+	huntMark.Visible = layer == OVER and hunt ~= nil
+	if hunt then
+		local s = toScreen(hunt.X, hunt.Y)
+		huntMark.Position = UDim2.fromOffset(s.X, s.Y)
 	end
 end
 

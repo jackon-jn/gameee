@@ -38,5 +38,8 @@ end
 | Repair price | wear limb gear, open its card; then `Wanted` | this player's price; none and "No repairs while you are Wanted" |
 | PC slots | 1920x1080, read `AbsoluteSize` of the hotbar slots | 64 px |
 | Two players | Server & Clients, 2 clients | each sees only their own dialogue, hint and cards |
+| Hunt mark | take the hunt at the request board; open the map and watch the minimap, at PC size and 667x375 | one beast mark above the place (rim of the minimap when far); none for a notice or after the kill; only the beacon ring when a rally burns there |
+| Healer and board pins | open the world map, at PC size and 667x375 | "Healer" and "Request board" pins stand on their buildings and open their cards |
+| Keeper and board marks | walk to the hub board and a village, at PC size and 667x375 | the minimap shows the board and the keeper, clear of its rim and texts |
 
 Also watch for: a first character that appears without body parts (seen once; a respawn fixed it).

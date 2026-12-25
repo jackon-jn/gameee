@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Villages = require(ReplicatedStorage.Shared.Villages)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -71,6 +72,8 @@ local npcMarks: { [BasePart]: Frame } = {}
 local landmarkMarks: { [BasePart]: Frame } = {}
 local boardMarks: { [BasePart]: Frame } = {}
 local keeperMarks: { { mark: Frame, at: Vector2 } } = {} -- the villages' sellers of first-aid kits
+local huntAt: Vector2? = nil -- the place of the running hunt (Journal.Data's hunt row); nil without one
+local huntDot: Frame
 local holder: Frame
 local clip: CanvasGroup
 local rim: Frame
@@ -89,6 +92,43 @@ Minimap.quickTap = tapEvent.Event
 
 function Minimap.beacon(): Vector3?
 	return beaconAt
+end
+
+-- The hunted beast's place, for both maps. Nil while the beacon stands on it (a rally there): one mark, not two.
+function Minimap.hunt(): Vector2?
+	local at, beacon = huntAt, beaconAt
+	if at and beacon and (Vector2.new(beacon.X, beacon.Z) - at).Magnitude < 1 then
+		return nil
+	end
+	return at
+end
+
+function Minimap.huntArt(size: number): Frame
+	local mark = Instance.new("Frame")
+	mark.Name = "Hunt"
+	mark.Size = UDim2.fromOffset(size, size)
+	mark.BackgroundColor3 = Theme.INK
+	mark.BorderSizePixel = 0
+	Theme.corner(mark, size)
+	Theme.stroke(mark, Theme.EMBER, 2, 0)
+	Icons.image(mark, Icons.GOLEM, Theme.EMBER)
+	return mark
+end
+
+local function readHunt(raw: any)
+	if type(raw) ~= "table" or type(raw.side) ~= "table" then
+		return
+	end
+	huntAt = nil
+	for _, row in raw.side do
+		if type(row) == "table" and row.key == "side:hunt" then
+			for _, site in WorldLayout.WILD_SITES do
+				if site.id == row.site then
+					huntAt = site.at
+				end
+			end
+		end
+	end
 end
 
 -- Fires after the map changes size (setting, input type, zoom).
@@ -262,6 +302,11 @@ local function build()
 			{ id = "mini:" .. lair.id, mark = mark, check = check, x = lair.home.X, z = lair.home.Y }
 		)
 	end
+	huntDot = Minimap.huntArt(20)
+	huntDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	huntDot.ZIndex = 3
+	huntDot.Visible = false
+	huntDot.Parent = clip
 	beaconDot = MapArt.image(clip, "ring", 24)
 	beaconDot.ZIndex = 4
 	beaconDot.Visible = false
@@ -503,14 +548,23 @@ local function redraw()
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
 	end
-	beaconDot.Visible = beaconAt ~= nil
-	if beaconAt then
-		local offset = Vector2.new(beaconAt.X - p.X, beaconAt.Z - p.Z) / STUDS_PER_PX
+	-- far away, the beacon and the hunt are pinned to the rim, pointing the way
+	local function pin(mark: GuiObject, x: number, z: number)
+		local offset = Vector2.new(x - p.X, z - p.Z) / STUDS_PER_PX
 		local edge = holder.AbsoluteSize.X / 2 - 12
-		if offset.Magnitude > edge then -- far away: pin it to the rim, pointing the way
+		if offset.Magnitude > edge then
 			offset = offset.Unit * edge
 		end
-		beaconDot.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+		mark.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+	end
+	beaconDot.Visible = beaconAt ~= nil
+	if beaconAt then
+		pin(beaconDot, beaconAt.X, beaconAt.Z)
+	end
+	local hunt = Minimap.hunt()
+	huntDot.Visible = hunt ~= nil
+	if hunt then
+		pin(huntDot, hunt.X, hunt.Y)
 	end
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
@@ -650,6 +704,10 @@ function Minimap.start()
 	player:GetAttributeChangedSignal("Zone"):Connect(showRegion)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(updateLandmarks)
 	updateLandmarks()
+	task.spawn(function()
+		Net.onClient("Journal.Data", readHunt) -- waits for the server's remote
+		Net.fireServer("Journal.Open") -- a hunt saved from before is on the map from the start
+	end)
 	MemoryBook.onChanged(updateLairs)
 	updateLairs()
 	player:GetAttributeChangedSignal("MapPins"):Connect(updatePins)
