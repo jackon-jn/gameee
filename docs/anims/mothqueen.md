@@ -1,6 +1,6 @@
 # Moth Queen (R6, two daggers, light, tier 10)
 
-Two long, gently S-curved daggers of dark steel and old gold, each with a blade of moonlit crystal veined like a moth's wing. Whoever holds them is the queen of a swarm. Every cut is a wing beat: the slash has the outline and the veins of a moth wing, and it comes apart into scales and moths. Hits leave glowing wing dust on the enemy, and dust is what the moths feed on.
+Two long, gently S-curved daggers of dark steel and old gold, each with a blade of moonlit crystal veined like a moth's wing. Whoever holds them is the queen of a swarm. Every cut is a wing beat: the slash is a thin blade of wing membrane, bright at its front edge, that tears into scales and moths. Hits leave glowing wing dust on the enemy, and dust is what the moths feed on.
 
 **One idea:** dust calls the moths.
 
@@ -36,15 +36,15 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 ## Effects of a blow
 | Beat | Time | Shape |
 |---|---|---|
-| Main | 0.12 s | a 3D wing-shaped crescent along the path of the blade: white front edge, periwinkle cells, indigo under it, scalloped rear edge |
-| Break | 0.25 s | the rear edge comes apart into scales; one or two moths leave the end of the cut |
-| Hit | 0.3 s | a small star and dust thrown along the cut; scales stay on the body, more with every hit |
+| Main | 0.12 s | a thin 3D crescent that runs to a point at both ends: white front edge, periwinkle body, indigo under it; every stroke has its own tilt |
+| Break | 0.25 s | the crescent itself tears (its own modelled moments, no fading picture); one or two moths leave the end of the cut |
+| Hit | 0.3 s | a short one-colour flash of the body, a star beside the wielder, sparks along the cut; scales stay on the body and thicken with every hit |
 | Leftover | 1 s | dust sinks, two moths circle the enemy |
 
-Blow 5 opens the fairy wings on the back: they snap open in 0.1 s, beat once and come apart into dust.
+Blow 5 throws a dart of four twisted fins ahead and opens the fairy wings on the back: they snap open, beat once, and fold again while they let go of their dust.
 
 ## Opening
-- First time, 1.5 s: moths rise out of the ground in a spiral round the player and settle on both hands. Where they fold their wings the daggers form, from grip to tip. Then the wings open wide behind the player, beat once, and dust rolls out over the floor.
+- First time, about 2 s: moths rise round the player and close over them in three shells that turn against each other. Inside, the daggers form. The shells burst as the wings open wide and beat once, a large moth opens flat on the ground and goes to dust, and dust rolls out over the floor.
 - Later, 0.4 s: the daggers come off the back and a few moths flutter up.
 - Put away: both lie crossed on the lower back, without light.
 
@@ -53,8 +53,8 @@ Blow 5 opens the fairy wings on the back: they snap open in 0.1 s, beat once and
 - On the person: small wings, folded, low between the shoulders; they breathe slowly and lift a little on the run. One moth sits near the hand.
 
 ## Block
-The wings come round and close in front of the player like a cloak, with the two eye spots toward the attacker.
-- Hit: the eye spots flare, the wings bend, dust falls.
+The wings come round and hang closed in front of the player like those of a resting moth, with the eye spots toward the attacker. Their owner sees through them.
+- Hit: the wings flare outward and dust is beaten out of them.
 - Perfect block: the wings snap open and throw the light of the eyes at the attacker.
 - Guard broken: the wings come apart into moths that flee.
 
@@ -63,14 +63,13 @@ The enemy cannot move from the first stab to the last cut.
 
 | Second | What happens |
 |---|---|
-| 0.00 to 0.25 | Both blades stab. All the dust on the body lights up. |
-| 0.25 to 0.9 | The player springs up and back off the enemy; the wings open. |
-| 0.25 to 1.1 | The moths come out of the dust and the wings and cover the enemy: a living cocoon. Damage beats with them. |
-| 0.9 to 1.4 | The wings beat and hold the player in the air. |
-| 1.03 to 1.3 | The Queen, a giant see-through moth, unfolds above and behind the enemy. |
-| 1.3 to 1.5 | Quiet. She folds her wings round it. |
-| 1.55 | The player dives with a crossed cut. The Queen's wings tear open, and all the dust leaves the body in one burst. |
-| to 2.85 | The Queen thins out upward; dust and a few moths sink down. |
+| 0.00 to 0.25 | Both blades stab. The body flashes and all the dust on it lights up. |
+| 0.24 to 0.52 | Three shells of moths close over the whole body, one after the other. Single moths keep coming in. Damage beats with them. |
+| 0.25 to 0.9 | The player springs up and back off the enemy on open wings. |
+| 0.84 to 1.05 | The Queen, a giant moth in deeper colours than the player's own wings, unfolds above and behind the enemy. |
+| 1.05 to 1.3 | Quiet. She folds her wings round it. |
+| 1.3 | The player dives with a crossed cut. The shells burst, the Queen's wings fly open, and all the dust leaves the body. |
+| to 2.0 | The Queen thins out upward; dust and a few moths sink down. |
 
 Her size follows the height of the enemy.
 
