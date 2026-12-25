@@ -13,6 +13,7 @@ Controls.KEYBOARD = {
 	{ "X", "Crawl" },
 	{ "V", "Surf" },
 	{ "Y", "Call or send away your mount" },
+	{ "Q E R", "Riding: get off, rear, look back" },
 	{ "U", "First aid" },
 	{ "Z", "Use item, hold to zoom the minimap" },
 	{ "L", "Lantern" },

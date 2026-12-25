@@ -2,7 +2,8 @@
 -- Mounts, server half: "Mount.Call" sets the player's mount down beside them or sends a waiting one away, and
 -- "Mount.Ride" (or the owner's prompt on it) gets on and off. A waiting mount is an invisible anchored part tagged
 -- "Mount" (attributes Owner, MountId, MountSkin); a rider has the Player attribute "Riding", and "MountId" and
--- "MountSkin" say on what, or what a call would bring.
+-- "MountSkin" say on what, or what a call would bring. "Mount.Rear" stamps the attribute "MountRear" for the other
+-- clients. Buying and choosing: Stable.
 -- Clients draw both and the rider's own client moves the character, as in surfing, while MountGuard judges where that
 -- goes. Contract: docs/MVP-SPEC.md "Mount".
 local CollectionService = game:GetService("CollectionService")
@@ -14,6 +15,7 @@ local MountGuard = require(ReplicatedStorage.Shared.MountGuard)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local Realms = require(ReplicatedStorage.Shared.Realms)
+local Stable = require(script.Stable)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
@@ -31,6 +33,7 @@ local Mount = {}
 
 local waiting: { [Player]: Waiting } = {} -- called mounts nobody sits on
 local nextCall: { [Player]: number } = {} -- os.clock before which a call is ignored
+local nextRear: { [Player]: number } = {} -- the same for rearing
 local rides: { [Player]: MountGuard.Track } = {} -- each rider's latest ride, which also tells one ride from the next
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 local folder: Folder
@@ -48,9 +51,7 @@ local function mountOf(player: Player): (string?, string?)
 	if not data then
 		return nil, nil
 	end
-	return MountConfig.chosen(data.Mounts, function(attribute)
-		return player:GetAttribute(attribute) == true
-	end)
+	return MountConfig.chosen(data.Mounts, Stable.granted(player))
 end
 
 -- Tells the clients what a call brings now. A rider keeps what they ride.
@@ -283,6 +284,15 @@ local function call(player: Player)
 	end
 end
 
+-- The rider's own client rears at once; the others see it by the attribute, which only marks the moment.
+local function rear(player: Player)
+	local now = os.clock()
+	if player:GetAttribute("Riding") == true and now >= (nextRear[player] or 0) then
+		nextRear[player] = now + MountConfig.REAR_COOLDOWN * 0.9 -- two calls may arrive closer than they were sent
+		player:SetAttribute("MountRear", workspace:GetServerTimeNow())
+	end
+end
+
 local function disconnect(player: Player)
 	local conns = charConns[player]
 	if conns then
@@ -365,6 +375,17 @@ function Mount.start()
 		end
 	end)
 
+	Net.on("Mount.Rear", {
+		perSecond = 2,
+		check = function(_, ...)
+			return select("#", ...) == 0
+		end,
+	}, rear)
+	Stable.start(function(player)
+		dismiss(player) -- the one that waits is not the one chosen now
+		publish(player)
+	end)
+
 	PlayerData.onLoaded(publish)
 	Players.PlayerAdded:Connect(track)
 	for _, player in Players:GetPlayers() do
@@ -375,6 +396,7 @@ function Mount.start()
 		rides[player] = nil
 		dismiss(player)
 		nextCall[player] = nil
+		nextRear[player] = nil
 	end)
 end
 
