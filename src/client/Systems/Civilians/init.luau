@@ -400,6 +400,11 @@ local function onPromptShown(prompt: ProximityPrompt)
 end
 
 local function onPrompt(prompt: ProximityPrompt)
+	local line = prompt:GetAttribute("Line")
+	if type(line) == "string" then
+		Banners.toast(prompt.ObjectText, line) -- the thing at a meeting spot
+		return
+	end
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	local v = if model then active[model] else nil
 	if v == nil or v.keeper then
