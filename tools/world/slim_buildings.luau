@@ -12,6 +12,7 @@ local CS = game:GetService("CollectionService")
 local MIN_HEIGHT = 24 -- studs; the haze and the trees hide anything lower at the radius
 local FOLDERS = {
 	"SpawnHub.CenterSpawn",
+	"SpawnHub.Houses",
 	"SpawnHub.WestDistrict",
 	"SpawnHub.EastDistrict",
 	"SpawnHub.BookTowerEntrance",
