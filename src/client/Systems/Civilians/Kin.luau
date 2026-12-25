@@ -19,6 +19,7 @@ local WICKER = Color3.fromRGB(150, 112, 68)
 local FLOUR = Color3.fromRGB(222, 214, 198)
 local HIDE = Color3.fromRGB(104, 72, 48)
 local ROPE = Color3.fromRGB(170, 148, 108)
+local LEAF = Color3.fromRGB(96, 128, 74)
 local FUR = { Color3.fromRGB(184, 96, 48), Color3.fromRGB(168, 148, 126), Color3.fromRGB(92, 68, 52) } -- fox, hare, bear
 
 local v3, at, turn = Vector3.new, CFrame.new, CFrame.Angles
@@ -46,26 +47,61 @@ local function round(part: BasePart, shape: Enum.PartType)
 	end
 end
 
--- A basket, hammer, net or broom in the right hand.
-local function prop(add: Add, hand: BasePart, i: number)
-	local kind = i % 4
-	if kind == 0 then
-		round(
-			add(hand, v3(0.6, 1, 1), at(0, -1.35, 0) * turn(0, 0, math.pi / 2), WICKER, Enum.Material.Wood),
-			Enum.PartType.Cylinder
-		)
-		add(hand, v3(0.12, 0.5, 0.8), at(0, -0.95, 0), WICKER, Enum.Material.Wood)
-	elseif kind == 1 then
-		add(hand, v3(0.18, 0.18, 1.5), at(0, -0.95, -0.55), WOOD, Enum.Material.Wood)
-		add(hand, v3(0.4, 0.8, 0.45), at(0, -0.95, -1.3), IRON, Enum.Material.Metal)
-	elseif kind == 2 then
-		local net = add(hand, v3(0.15, 1.5, 1.3), at(0.1, -1.3, 0) * turn(0.15, 0, 0.1), ROPE, Enum.Material.Fabric)
-		net.Transparency = 0.45
-	else
-		add(hand, v3(0.18, 3.4, 0.18), at(0, -0.9, -0.55), WOOD, Enum.Material.Wood)
-		add(hand, v3(0.7, 0.9, 0.3), at(0, -2.7, -0.55), STRAW, Enum.Material.Fabric)
-	end
-end
+-- What each people carries in the right hand, so they read apart from afar. Two things per people.
+local CARRY: { [string]: { (add: Add, hand: BasePart) -> () } } = {
+	humans = {
+		function(add, hand) -- basket
+			round(
+				add(hand, v3(0.6, 1, 1), at(0, -1.35, 0) * turn(0, 0, math.pi / 2), WICKER, Enum.Material.Wood),
+				Enum.PartType.Cylinder
+			)
+			add(hand, v3(0.12, 0.5, 0.8), at(0, -0.95, 0), WICKER, Enum.Material.Wood)
+		end,
+		function(add, hand) -- broom
+			add(hand, v3(0.18, 3.4, 0.18), at(0, -0.9, -0.55), WOOD, Enum.Material.Wood)
+			add(hand, v3(0.7, 0.9, 0.3), at(0, -2.7, -0.55), STRAW, Enum.Material.Fabric)
+		end,
+	},
+	dwarves = {
+		function(add, hand) -- hammer
+			add(hand, v3(0.18, 0.18, 1.5), at(0, -0.95, -0.55), WOOD, Enum.Material.Wood)
+			add(hand, v3(0.4, 0.8, 0.45), at(0, -0.95, -1.3), IRON, Enum.Material.Metal)
+		end,
+		function(add, hand) -- tongs
+			for side = -1, 1, 2 do
+				add(
+					hand,
+					v3(0.12, 0.12, 2),
+					at(side * 0.12, -0.95, -0.85) * turn(0, side * 0.09, 0),
+					IRON,
+					Enum.Material.Metal
+				)
+			end
+		end,
+	},
+	beastfolk = {
+		function(add, hand) -- net
+			local net = add(hand, v3(0.15, 1.5, 1.3), at(0.1, -1.3, 0) * turn(0.15, 0, 0.1), ROPE, Enum.Material.Fabric)
+			net.Transparency = 0.45
+		end,
+		function(add, hand) -- a coil of rope
+			round(add(hand, v3(0.35, 1.3, 1.3), at(0.15, -1.3, 0), ROPE, Enum.Material.Fabric), Enum.PartType.Cylinder)
+			add(hand, v3(0.18, 0.7, 0.18), at(0.15, -2.1, 0.3), ROPE, Enum.Material.Fabric)
+		end,
+	},
+	["elves and fairies"] = {
+		function(add, hand) -- herbs
+			add(hand, v3(0.16, 0.9, 0.16), at(0, -1.2, -0.3), WOOD, Enum.Material.Wood)
+			round(add(hand, v3(0.8, 0.8, 0.8), at(0, -0.6, -0.3), LEAF, Enum.Material.Grass), Enum.PartType.Ball)
+		end,
+		function(add, hand) -- lantern
+			add(hand, v3(0.55, 0.14, 0.55), at(0, -1.15, -0.2), IRON, Enum.Material.Metal)
+			local glass = add(hand, v3(0.45, 0.6, 0.45), at(0, -1.52, -0.2), FLOUR, Enum.Material.Glass)
+			glass.Transparency = 0.3
+			add(hand, v3(0.55, 0.14, 0.55), at(0, -1.89, -0.2), IRON, Enum.Material.Metal)
+		end,
+	},
+}
 
 local function human(add: Add, torso: BasePart, head: BasePart, accent: Color3, i: number)
 	if i % 2 == 0 then -- a straw hat
@@ -169,8 +205,9 @@ function Kin.dress(add: Add, model: Model, race: string, i: number, skin: Color3
 	else
 		human(add, torso, head, accent, i)
 	end
-	if hand and hand:IsA("BasePart") and race ~= "elves and fairies" then
-		prop(add, hand, i)
+	local carried = CARRY[race]
+	if hand and hand:IsA("BasePart") and carried and Kin.body(race, i).hover == nil then -- fairies carry nothing
+		carried[i % 2 + 1](add, hand)
 	end
 end
 
