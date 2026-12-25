@@ -82,7 +82,7 @@ Kingdoms.BY_ID = {
 			exposureAdd = 0.05,
 		},
 		fx = { texture = SPARK, color = c(255, 214, 120), rate = 8, speed = 1, size = 0.3, drift = 0.5 },
-		bed = { sound = "BirdsLoop", volume = 0.25, dayOnly = true },
+		bed = { sound = "BirdsLoop", volume = 0.6, dayOnly = true },
 	},
 	RealmSolarian = {
 		id = "RealmSolarian",
@@ -123,7 +123,7 @@ Kingdoms.BY_ID = {
 			cover = 0.46,
 		},
 		fx = { texture = SPARK, color = c(190, 245, 140), rate = 20, speed = 0.8, size = 0.35, drift = 0.6 },
-		bed = { sound = "BirdsLoop", volume = 0.35, dayOnly = true },
+		bed = { sound = "BirdsLoop", volume = 0.65, dayOnly = true },
 	},
 	RealmNoctis = {
 		id = "RealmNoctis",

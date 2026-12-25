@@ -112,11 +112,11 @@ AudioMix.CUES = {
 	BoneBreak = { bus = "Sfx", volume = 0.6, jitter = 0.06 },
 	Hit = { bus = "Sfx", volume = 0.35, jitter = 0.07 },
 	-- loops: AmbientLoop emitters (Ambience bus) and the global beds (Beds bus)
-	FountainLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
-	FireLoop = { bus = "Ambience", volume = 0.6, jitter = 0 },
-	CrowdLoop = { bus = "Ambience", volume = 0.35, jitter = 0 },
-	BirdsLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
-	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
+	FountainLoop = { bus = "Ambience", volume = 0.2, jitter = 0 },
+	FireLoop = { bus = "Ambience", volume = 2, jitter = 0 },
+	CrowdLoop = { bus = "Ambience", volume = 1, jitter = 0 },
+	BirdsLoop = { bus = "Ambience", volume = 0.7, jitter = 0 },
+	WindLoop = { bus = "Beds", volume = 3, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
 	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
@@ -128,17 +128,17 @@ AudioMix.CUES = {
 	WindmillLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
 	StreamLoop = { bus = "Ambience", volume = 0.4, jitter = 0 },
 	CoastLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
-	WaterfallLoop = { bus = "Ambience", volume = 0.5, jitter = 0 },
+	WaterfallLoop = { bus = "Ambience", volume = 0.18, jitter = 0 },
 	WaystoneHum = { bus = "Ambience", volume = 0.25, jitter = 0 },
 	NoctisWindLoop = { bus = "Beds", volume = 0.3, jitter = 0 },
 	SnowWindLoop = { bus = "Beds", volume = 0.4, jitter = 0 },
 	-- music (MUSIC): at most one track, cross-faded; the tavern is a place, so it is a loop on the Music bus
-	-- day, night and forest volumes differ to even out the recordings (measured RMS 0.09, 0.06, 0.18): each sits under
-	-- its beds. The owner's ear decides; change these three numbers only.
-	TavernLoop = { bus = "Music", volume = 0.5, jitter = 0 },
-	MusicDay = { bus = "Music", volume = 0.07, jitter = 0 },
-	MusicNight = { bus = "Music", volume = 0.15, jitter = 0 },
-	MusicForest = { bus = "Music", volume = 0.035, jitter = 0 },
+	-- day, night and forest volumes differ to even out the recordings (measured RMS 0.09, 0.06, 0.18): each lands near
+	-- 0.013, about level with the beds heard together. Computed, not measured; the owner's ear decides.
+	TavernLoop = { bus = "Music", volume = 0.15, jitter = 0 },
+	MusicDay = { bus = "Music", volume = 0.15, jitter = 0 },
+	MusicNight = { bus = "Music", volume = 0.22, jitter = 0 },
+	MusicForest = { bus = "Music", volume = 0.075, jitter = 0 },
 	MusicNoctis = { bus = "Music", volume = 0.35, jitter = 0 },
 	MusicEclipse = { bus = "Music", volume = 0.45, jitter = 0 },
 	MusicBoss = { bus = "Music", volume = 0.5, jitter = 0 },
