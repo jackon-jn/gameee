@@ -17,6 +17,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Seal = require(script.Seal)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Greeting = require(script.Greeting)
 local Talk = require(script.Talk)
@@ -377,6 +378,16 @@ local function remove(model: Instance)
 	end
 end
 
+-- A keeper's prompt says what the kit costs this player, as the apothecary's does.
+local function onPromptShown(prompt: ProximityPrompt)
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	if model and model:GetAttribute("Keeper") then
+		local race = tostring(model:GetAttribute("Race"))
+		local price = ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
+		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Buy first-aid kit"
+	end
+end
+
 local function onPrompt(prompt: ProximityPrompt)
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	local v = if model then active[model] else nil
@@ -475,6 +486,7 @@ function Civilians.start()
 	Seal.start()
 	Kneel.start()
 	Net.onClient("Civilians.News", onNews)
+	ProximityPromptService.PromptShown:Connect(onPromptShown)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	CollectionService:GetInstanceAddedSignal(Config.TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Config.TAG):Connect(remove)
