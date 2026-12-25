@@ -190,7 +190,9 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 					else DISH_ICONS[entry.id] or entry.id
 			)
 		end
-		image.ImageColor3 = Theme.TAN_LIGHT
+		local herb = HerbData.SPECIES[entry.id]
+		-- a known poison herb shares its twin's picture, so its colour tells the two apart
+		image.ImageColor3 = if herb and herb.poison then Icons.TINT[entry.id] else Theme.TAN_LIGHT
 	end
 end
 
