@@ -17,12 +17,19 @@ local REST = CFrame.fromOrientation(-math.pi / 2, -math.pi, 0) -- how every bone
 local SPACE = TURN:Inverse() * REST -- from a bone's own axes to the horse's
 local SPACE_BACK = SPACE:Inverse()
 
--- A rear, on top of the standing pose: how far each joint turns at its height, in radians.
+-- A rear, on top of the standing pose: how far each joint turns at its height, in radians. The hind legs' turns are
+-- worked out for Look's tilt, so the hooves stay flat on the ground.
 local REAR: { [string]: number } = {
 	Neck = -0.25,
 	Head = -0.2,
-	HipL = -0.2,
-	HipR = -0.35,
+	HipL = -0.84,
+	KneeL = -0.52,
+	HockL = 0.85,
+	ToeL = -0.1,
+	HipR = -0.68,
+	KneeR = -0.59,
+	HockR = 0.86,
+	ToeR = -0.2,
 	ShoulderL = 0.35,
 	ElbowL = 1.1,
 	WristL = -1.4,

@@ -2,12 +2,14 @@
 -- What the rider reads and touches: a key bar at the bottom centre, or on touch buttons in the touch row, where Dash,
 -- Surf and the mount's stand on foot, and one above them (Roblox's own jump button makes it jump). Built when a ride starts, rebuilt
 -- when the input device changes, gone when the ride ends.
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local Reel = require(script.Parent.Parent.Fishing.Reel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local GALLOP_SLOT, LOOK_SLOT, OFF_SLOT = 4, 5, 6 -- in the touch row
+local HINT_ROW = 36 -- px of the forge hint and its gap
 
 export type Actions = {
 	gallop: (on: boolean) -> (),
@@ -39,7 +41,9 @@ local function keyBar(screen: ScreenGui)
 	local bar = Instance.new("Frame")
 	bar.Name = "Keys"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS)
+	-- A new player's forge hint has this row, so the keys go one row up.
+	local lift = if Players.LocalPlayer:GetAttribute("ForgeHint") then HINT_ROW else 0
+	bar.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS - lift)
 	bar.AutomaticSize = Enum.AutomaticSize.X
 	bar.Size = UDim2.fromOffset(0, 30)
 	Theme.brown(bar)
