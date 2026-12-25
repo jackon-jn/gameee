@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
+local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 
 local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
@@ -182,17 +183,22 @@ local REST = CFrame.new(6.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) *
 local SIDE = CFrame.lookAlong(Vector3.new(9.5, 1.2, -11), Vector3.new(-0.35, -0.1, 1))
 local RESTS, LONGEST = 0.95, 3 -- seconds: in its hold; and the last moment it waits for the real one
 
-local function restNow(): CFrame
+local function restNow(floor: number): CFrame
 	local camera = workspace.CurrentCamera
-	return EyesHold.at(REST, camera.CFrame, camera.ViewportSize, camera.FieldOfView, Vector3.zero)
+	local rest = EyesHold.at(REST, camera.CFrame, camera.ViewportSize, camera.FieldOfView, Vector3.zero)
+	local low = math.huge -- lifted off the ground like the real one, or it jumps when that takes over
+	for _, point in WeaponGuard.solid("VoidGate") or {} :: { Vector3 } do
+		low = math.min(low, (rest * point).Y)
+	end
+	return rest + Vector3.yAxis * math.max(floor + 0.1 - low, 0)
 end
 
 local function sideNow(): CFrame
 	return workspace.CurrentCamera.CFrame * SIDE
 end
 
-local function toRest(t: number): CFrame
-	local rest, door = restNow(), sideNow()
+local function toRest(t: number, floor: number): CFrame
+	local rest, door = restNow(floor), sideNow()
 	local up, way = rest.UpVector, door.LookVector
 	local tips = 1 - Stage.ease(t, COMES + 0.12, RESTS)
 	local turn = CFrame.fromAxisAngle(up:Cross(way).Unit, math.acos(up:Dot(way)) * tips)
@@ -263,7 +269,7 @@ local function reveal(held: Held)
 			return
 		end
 		local beside = eyes and t > INTO
-		local frame = if beside then toRest(t) else body.CFrame * flight(t)
+		local frame = if beside then toRest(t, body.Position.Y - 3) else body.CFrame * flight(t)
 		-- it waits until the real one has come up from the hand, or its owner does something else with it
 		if
 			beside
@@ -310,7 +316,7 @@ local function reveal(held: Held)
 	end)
 	task.delay(FORMED - 0.06, function()
 		if held.root.Parent then
-			local eye = (if eyes then restNow() else held.root.CFrame) * Vector3.new(0.1, 4.05, 0)
+			local eye = (if eyes then restNow(body.Position.Y - 3) else held.root.CFrame) * Vector3.new(0.1, 4.05, 0)
 			Dust.star(eye, 0.9, nil, 0)
 			Dust.burst(eye, 13, math.ceil(26 * held.scale), 0.7)
 			Worn.blink(held.char)
