@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Exploration)
+local Admins = require(script.Parent.Parent.Admins)
 local PlayerData = require(script.Parent.PlayerData)
 
 local BOARD_FACE = Enum.NormalId.Front
@@ -166,7 +167,8 @@ end
 
 local function saveScore(player: Player)
 	local ds, mine = store, save(player)
-	if ds and mine and lastSaved[player] ~= mine.shards then
+	-- what an admin command brings stays out of the ranking
+	if ds and mine and lastSaved[player] ~= mine.shards and not Admins.has(player) then
 		local n = mine.shards
 		-- mark saved only on success, so a failed or skipped write is retried (next tick or next join)
 		if pcall(ds.SetAsync, ds, tostring(player.UserId), n) and player.Parent then

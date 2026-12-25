@@ -33,9 +33,10 @@ type Fight = {
 	stoodAt: number?,
 	model: Model?,
 	humanoid: Humanoid?,
+	stopped: boolean?, -- by an admin: it ends as lost and pays nobody
 }
 
-local STUDIO_GATHER = 5 -- seconds from a forced beacon to its boss
+local FORCED_GATHER = 5 -- seconds from a forced beacon to its boss
 local PRESENT_FOR = 5 -- seconds since a player was last in the arena that they still count toward its health
 
 local beacons: { WorldLayout.Site } = {}
@@ -187,20 +188,22 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 	fight = f
 	setState("Gathering", site, workspace:GetServerTimeNow() + gather)
 	task.spawn(track, f, site.id)
-	task.wait(gather)
-	setState("Active", site, workspace:GetServerTimeNow())
-	local ok, defeated, at = pcall(
-		Boss.fight,
-		bossId,
-		f.home,
-		C.ARENA_RADIUS + C.LEASH,
-		os.clock() + limit,
-		function(model: Model, humanoid: Humanoid)
+	local bossAt = os.clock() + gather
+	while os.clock() < bossAt and not f.stopped do
+		task.wait(math.min(0.5, bossAt - os.clock()))
+	end
+	local ok, defeated, at = true, false, f.home
+	if not f.stopped then
+		setState("Active", site, workspace:GetServerTimeNow())
+		local ends = os.clock() + limit
+		ok, defeated, at = pcall(Boss.fight, bossId, f.home, C.ARENA_RADIUS + C.LEASH, function()
+			return f.stopped or os.clock() >= ends
+		end, function(model: Model, humanoid: Humanoid)
 			f.model, f.humanoid, f.stoodAt = model, humanoid, os.clock()
 			model:SetAttribute("EventSite", site.id)
 			rescale(f)
-		end
-	)
+		end)
+	end
 	if not ok then
 		warn(`[WorldEvent] {site.id}: {defeated}`)
 	elseif defeated then
@@ -216,6 +219,24 @@ local function run(site: WorldLayout.Site, gather: number, limit: number)
 	running = false
 end
 
+-- For the admin command `event`. "start" lights the beacon at a beacon site now, "stop" ends the event there: lost, and
+-- nobody is paid. False when an event still runs (start) or none runs at that site (stop).
+function WorldEvent.force(siteId: string, action: string): boolean
+	local site = siteById(siteId)
+	if action == "stop" then
+		if fight == nil or workspace:GetAttribute("EventSite") ~= siteId then
+			return false
+		end
+		fight.stopped = true
+		return true
+	end
+	if site == nil or running then
+		return false
+	end
+	task.spawn(run, site, FORCED_GATHER, C.LIMIT)
+	return true
+end
+
 function WorldEvent.start()
 	setState("Idle")
 	local lastCycle = -1
@@ -226,7 +247,7 @@ function WorldEvent.start()
 			workspace:SetAttribute("EventForce", nil)
 			local site = siteById(forced)
 			if site then
-				task.spawn(run, site, STUDIO_GATHER, C.LIMIT)
+				task.spawn(run, site, FORCED_GATHER, C.LIMIT)
 			end
 		end
 		if not running and #beacons > 0 then

@@ -307,6 +307,9 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 			end
 			task.wait()
 		end
+		if not aborted then
+			task.delay(0.6, Sounds.play, "QuestChime", nil, 0.5) -- the harp, just after the arrival crystal; the traveller only
+		end
 		local drop = Rules.DESCENT / 3
 		move(viewOf(to, STEP_HEIGHTS[2], STEP_BACK[2], dropBack), drop, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		task.wait(drop)

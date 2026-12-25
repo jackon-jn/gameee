@@ -173,50 +173,153 @@ The author gives the movement pack away for free; neither pack states a licence.
 |---|---|---|---|
 | Realistic explosion flipbook 8x8 (fire abilities) | aehser | 17040521870 | https://devforum.roblox.com/t/3035597 |
 
-## Sounds from the Roblox Creator Store (drawn weapons)
+## Effects
 
-Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "drawn weapons".
+Used by asset id inside Roblox; no audio file is copied into this repo. Every id is from Roblox, from a library Roblox licenses, or made for this game; the music and world loops are listed under "Music and world sounds". Footstep and movement sounds are listed under "Free Roblox pack".
 
-| Sounds | Asset ids |
-|---|---|
-| Electric zaps | 9116277954, 9116279561, 9116276961 |
-| Sheet of fire | 9114438764 |
-| Surf and splash | 9119679789, 9119681553, 9120605532 |
-| Gong | 9116696053 |
-| Arrow hits | 9113161719, 9113161406, 9113161553 |
-| Crow caw | 5829815715 |
-| Sunrise music | 9042181389 |
-
-## Sounds from the Roblox Creator Store (soul sword)
-
-Sounds that other users uploaded to Roblox and made public, used by asset id, not copied into this repo. **Their pages state no licence, and some are named after anime or other games, so they may be ripped. Settle or replace them before a public release.**
-
-| Sounds | Asset ids |
-|---|---|
-| Light swing (`soul_swing`) | 133436290358534, 138014509774522, 138556725992332 |
-| Heavy swing (`soul_swing_heavy`) | 78598828697350, 121823203989463, 81594066943119 |
-| Souls behind a cut (`soul_wail`) | 85693109073392, 131328133975275, 136511326176842 |
-| Blade goes in (`soul_hit`), block (`soul_block`) | 645750958, 645747150, 92188315735827 |
-| Body hit (`soul_body`) | 122807854096852, 130317448284348 |
-| Weight (`soul_thump`, `soul_boom`) | 304448425, 506251159 |
-| Soul slammed back (`soul_slam`) | 135248511195539 |
-| Soul torn out (`soul_breath`) | 114989963690677, 106851677311535 |
-| Drain and rip (`soul_rip`) | 75004553935201 |
-| First draw (`soul_summon`) | 84776922377730 |
-
-### Sun Spear staff
-
-The same rule as above for the uploads of other users. The ones marked PSE are from Roblox's licensed library (Pro Sound Effects).
-
-| Sounds | Asset ids |
-|---|---|
-| Loose sand (`sand_hiss`) | PSE 9118772469, 9118771837, 9118771856 |
-| Sand bursts (`sand_hit`) | 91206566932628, PSE 9118771859 |
-| Gust of the storm (`sand_gust`), its wind (`sand_wind`) | 119573908217733, 123812440037767 |
-| Heavy swing (`sand_whoosh`) | 131736093835665 |
-| Sand rises in the first draw (`sand_rise`) | 138478996666049 |
-| Stones come down (`sand_rumble`) | PSE 9125893431 |
-| The giant spear lands (`sand_strike`) | 101966110139059 |
+| Asset id | Title | Creator | Licence | Checked | Used in |
+|---|---|---|---|---|---|
+| 1837830084 | BOOM-Sub Boom 05 | APMOfficial | APM Music, inside Roblox only | 2026-12-26 | Kit |
+| 9112780193 | Fireplace Constant Burning Flame 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9112795463 | Hollow Rumble 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9112823199 | Lava Rumble 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113133597 | Anvil Hits Ringing Metal Clinks Blacksmith 6 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113161406 | Arrow In And Hit 13 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113161553 | Arrow In And Hit 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113161719 | Arrow In And Hit 18 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113166206 | Arrow Out Whooshing Pass By 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113166561 | Arrow Out Whooshing Pass By 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113223222 | Avalanche Rumble 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113286969 | Barstow Wind Light Blustery Low Howl 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113454821 | Blade Swish 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113454836 | Blade Swish 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113484620 | Body Hit 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113542363 | Bone Cracks 10 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113552058 | Boom Thump Rumble Deep Resonant Impact 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113802218 | Choral Wind Exhale Breath Eerie 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113807062 | Cinder Block Slide On Stone Surface Course 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113819689 | Cloth Flap 12 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113820124 | Cloth Flap 20 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9113863528 | Comic Tube Bounce 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9114036511 | Deep Impacts 7 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114079968 | Dinosaur Footsteps Boomy Thumps 6 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114228524 | Eerie Whispering Eerie Reverberant Demon 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114276859 | Electric Whoosh Bys In Groups Buzzy 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114428740 | Fireball Pass By 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114438764 | Fire Sheet 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114446183 | Fire Whoosh 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114446802 | Fire Whoosh 13 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114446852 | Fire Whoosh 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9114572768 | Ghostly Exhale Breathy Slow Cu 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116190478 | Knife Fast Scraping Draws Pull Out 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116191739 | Knife Fast Scraping Draws Pull Out 12 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116223567 | Large Metal Triangle Single Ringing Hits 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116224463 | Large Metal Triangle Single Ringing Hits 11 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116224467 | Large Metal Triangle Single Ringing Hits 12 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116276961 | Lightning Flashes Quick Electrical Bursts 22 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116277954 | Lightning Flashes Quick Electrical Bursts 32 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116279561 | Lightning Flashes Quick Electrical Bursts 55 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116394545 | Magic Glows Soft Clusters Of Chiming Hits 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116395089 | Magic Glows Soft Clusters Of Chiming Hits 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116406140 | Magic Poofs Short Breathy Bursts Punchy 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116406610 | Magic Poofs Thumpy Wheezy Exhale 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116418035 | Magic Tone Falling Shimmer Flanged 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116488391 | Meaty Thud 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116606052 | Metal Drag 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116696053 | Metal Impacts 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9116973611 | Mortar Explosion 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117181540 | Owl Hooting Reverberant Several 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9117876319 | Power Explosions Big Heavy Searing Boom 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117876706 | Power Explosions Big Heavy Searing Boom 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117876774 | Power Explosions Big Heavy Searing Boom 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117968168 | Punching Bag Hits 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117969687 | Punch Kit Beefy Hit 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117969717 | Punch Kit Beefy Hit 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117969878 | Punch Kit Beefy Hit 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117971636 | Punch Some Crack And Thud 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117982449 | Pyro Explosion 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117982785 | Pyro Explosion 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117983605 | Pyro Fire Ball Burst 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117987278 | Pyro Fire Ball Burst 12 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117987817 | Pyro Fire Ball Burst 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9117988736 | Pyro Fire Ball Burst 7 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix, Kit |
+| 9118065645 | Raven 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9118617342 | Rock Impact Large Hit Scrape 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9118768193 | Sand Impacts 5 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9118771837 | Sand Whomps Airy Hissing Bursts 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9118771856 | Sand Whomps Airy Hissing Bursts 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9118771859 | Sand Whomps Airy Hissing Bursts 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9118772469 | Sand Whomps Airy Hissing Bursts 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119050283 | Shale Break Low End Crackling Rock 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119050286 | Shale Break Low End Crackling Rock 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119050772 | Shale Break Low End Crackling Rock 6 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119236749 | Small Explosion 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119236757 | Small Explosion 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119467121 | Spirit Pass Bys Fast Overlapping Whooshes 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119467693 | Spirit Pass Bys Fast Overlapping Whooshes 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119594718 | Static Zap Body Two Buzzy Impacts 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119679789 | Surf Wave Swells 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119681553 | Surf Wave Swells 10 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119697668 | Swishes Thin Fast Singles Knife 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119697796 | Swishes Thin Fast Singles Knife 10 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119698273 | Swishes Thin Fast Singles Knife 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119742466 | Sword Draw Clang Unsheathing Two Sabers 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119746592 | Sword Hit 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119746598 | Sword Hit 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119746759 | Sword Hit 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119747120 | Sword Impact 102 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119747138 | Sword Impact 202 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9119749145 | Sword Swish 102 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120017047 | Thunder Distant Boom Thud Rapid Hits 5 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9120585252 | Water Splash Big Water Splash Dive In 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9120605532 | Water Squirt Big Reverberant Hose 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120629501 | Web Whoosh Fast Heavy Swooshes 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120697985 | Whoosh By Howling Wind Light Rumbling 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9120728815 | Whoosh Heavy Punches 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120728883 | Whoosh Heavy Punches 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120729007 | Whoosh Heavy Punches 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120742716 | Whoosh Thick Quick Multiple Variations 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120742729 | Whoosh Thick Quick Multiple Variations 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120749306 | Wind Burst Alien Vortex Blasts 7 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9120790529 | Wolf Howl Two Versions 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9120832471 | Wood Creaks 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9125362690 | Anvil Hits Ringing Metal Clinks Some Muted 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9125402735 | Boom Impact Deep Distant Thumping Hits Boomi (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125443744 | Clouds Swirl Swirling Steamy Rumble Churning (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125445726 | Comet Pass By Intense Fiery Whoosh By Sizzli (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125518093 | Electric Whoosh Bys Singles Low End Synth Bu (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125519202 | Electric Whoosh Bys Singles Low End Synth Bu (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125603749 | Heavenly Presence Eerie Melodic Tones Mystic (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9125616715 | Kerosene Explosion Whooshing Poofs Crackling (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125640290 | Magic Poofs Short Breathy Bursts Wheezy Punc (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125646705 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125646724 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125646918 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9125647866 | Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125647922 | Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125648137 | Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125648149 | Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125723588 | Paper Packet Handling Unfolding Crumpled She (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix, Kit |
+| 9125723595 | Paper Packet Handling Unfolding Crumpled She (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9125723912 | Paper Packet Handling Unfolding Crumpled She (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix, Kit |
+| 9125805758 | Rising Whoosh Hissing Build Up Ascending Swo (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125869141 | Rock Cracks Rock Hitting Rock Impact Debris  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125884196 | Rocks Tumble Falling Down Cliff Grit Scatter (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125884515 | Rocks Tumble Falling Down Cliff Grit Scatter (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125893431 | Sand Rumble Hissing Pass Bys Crunchy Bursts  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125973984 | Spaceship Blast High Pitch Energy Charge Up  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125980435 | Spaceship Pre Blast Electric Charge Up Buzzy (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125980459 | Spaceship Pre Blast Electric Charge Up Buzzy (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9125991236 | Spirit Whooshes Low End Airy Growls Fast Bys (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126013382 | Swish Med High End Sharp Swords Fast Punches (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126013644 | Swish Med High End Sharp Swords Fast Punches (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126014020 | Swish Med High End Sharp Swords Fast Punches (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126080483 | Synth Suck Reverse Hissy Burst Short Build A (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126236071 | Wind Suck Slow Backwards Swooshing Build Up  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 9126283272 | Wood Swish Ruler Whoosh Fast Movement In Air (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
+| 15675028888 | Roblox_UI_Whoosh_02 | Roblox | Roblox | 2026-12-26 | AudioMix |
+| 15675032796 | Roblox_UI_Small_Click | Roblox | Roblox | 2026-12-26 | AudioMix |
+| 17208312548 | Roblox GUI - Camera Shutter | Roblox | Roblox | 2026-12-26 | AudioMix |
 
 ## Design
 
@@ -244,3 +347,45 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Sounds made for this game, and the horse breaths
+
+| Asset id | Title | Creator | Licence | Checked | Used in |
+|---|---|---|---|---|---|
+| 117783733322993 | ui_pen_scratch_myth_3 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 70390414161353 | ui_page_turn_myth_1 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 105544841300756 | chronicler_bell_myth_2 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 9113630346 | Bull Breaths 13 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113630351 | Bull Breaths 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+
+## Music and world sounds (2026-12-26)
+
+Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Store terms: it may be used inside Roblox experiences only. **APM Music tracks (APMOfficial) must not be used outside Roblox**, so no trailer or video made outside the game may carry them.
+
+| Asset id | Title | Creator | Where it plays |
+|---|---|---|---|
+| 138946861322309 | Royal Gardens at Sunset | DistrokidOfficial | music: the capital by day, and a first arrival |
+| 121043273864795 | Nocturne Movement (Solo Strings Version) | APMOfficial | music: the capital by night |
+| 91529000620312 | Queen of the Luminous Woodのコピー | DistrokidOfficial | music: the wild (forest and meadow) |
+| 1836964211 | Into Battle | APMOfficial | music: near a living boss |
+| 1844859347 | Holy Mission | APMOfficial | music: the eclipse |
+| 1846795485 | Ruins Of Trust A | APMOfficial | music: Noctis |
+| 80194136724318 | Medieval Folk Tavern Ambient Melody | DistrokidOfficial | the tavern band (`TavernLoop`) |
+| 9118150178 | Resonating Church Bells 1 (SFX) | ProSoundEffects | the capital bell tower |
+| 9113804189 | Church Bell Single Hits Double At Head 3 (SFX) | ProSoundEffects | every `Bell` cue (tolls, anvil, alerts) |
+| 9119447936 | Sparkle Bell Tree Wind Chimes 1 (SFX) | ProSoundEffects | crystal pickups |
+| 1840525342 | Harp Glissando (A) | APMOfficial | quest chime (harp) |
+| 9125647212 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | warp departure |
+| 9126203855 | Wave Tone Constant Clean Hum Random Pitch Be (SFX) | ProSoundEffects | waystone hum |
+| 9120557693 | Water Fountain 2 (SFX) | ProSoundEffects | fountains |
+| 9112780462 | Fireplace Constant Burning Flame 4 (SFX) | ProSoundEffects | fireplaces |
+| 9112766543 | Crowd Outdoor 3 (SFX) | ProSoundEffects | market crowd |
+| 9116970949 | Morning Forest Birds 6 (SFX) | ProSoundEffects | birds by day |
+| 9112764891 | Crickets Night 3 (SFX) | ProSoundEffects | crickets by night |
+| 9112794090 | Heavy Rain 4 (SFX) | ProSoundEffects | rain |
+| 9113447191 | Blacksmith Anvil Hammer Hits 13 (SFX) | ProSoundEffects | forges |
+| 9120606601 | Water Stream 3 (SFX) | ProSoundEffects | streams |
+| 9125394114 | Big Surf Ocean Wave Impact Some Foam Sizzle  (SFX) | ProSoundEffects | the coast |
+| 9116496581 | Medium Size Waterfall 2 (SFX) | ProSoundEffects | waterfalls |
+| 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |
+| 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground |
