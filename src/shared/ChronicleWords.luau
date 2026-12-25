@@ -257,7 +257,9 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 					text = "You walked a lost traveller to {place} and nothing of theirs is missing. I checked twice.",
 					foot = "Three times, now.",
 				},
-				{ text = "A lost traveller is back in {place}, and it was you who brought them. They looked nervous." },
+				{
+					text = "A lost traveller is back in {place}, and it was you who brought them. I had bet against it.",
+				},
 			},
 		},
 		other = {
@@ -274,7 +276,9 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 			},
 			chaos = {
 				{ text = "{who} brought a lost traveller home to {place}. Both of them still have their boots." },
-				{ text = "{who} turned up in {place} with a lost traveller. The traveller seemed fine with it." },
+				{
+					text = "{who} came into {place} with a lost traveller. The traveller counted their coins, and they were all there.",
+				},
 			},
 		},
 	},
@@ -286,12 +290,12 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 			},
 			order = {
 				{ text = "The guards at {place} brought you in. It is dealt with. I would not dwell on it." },
-				{ text = "The guards at {place} had you today. I still have more good lines about you than bad." },
+				{ text = "You lost to the guards at {place} today. I still have more good lines about you than bad." },
 			},
 			chaos = {
 				{
-					text = "The guards at {place} had you on your knees. I looked away for most of it.",
-					foot = "Not all of it.",
+					text = "The guards at {place} won and wrote you a fine. I hope you walk back in the rain.",
+					foot = "With a hole in one boot.",
 				},
 				{ text = "The guards at {place} went home with your bounty and you with the bruises." },
 			},
