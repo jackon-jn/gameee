@@ -33,7 +33,7 @@ Kit.SOUNDS.fatecards_weight = { { 8646897783, 0.27, 0.86, 0.92, 0.5, 0 } }
 Kit.SOUNDS.fatecards_guard = { { 103741690237154, 0.2, 1, 1.08, 0.7, 0 } }
 Kit.SOUNDS.fatecards_nail = { { 9118613699, 0.15, 1.15, 1.3, 0.35, 0.08 } }
 Kit.SOUNDS.fatecards_rise = { { 114016311047001, 0.32, 0.98, 1, 2, 0.1 } } -- the last card is drawn, loudest 0.7 s in
-Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.34, 0.96, 1, 2.6, 0 } }
+Kit.SOUNDS.fatecards_slam = { { 93530870983093, 0.28, 0.96, 1, 2.6, 0 } }
 Kit.SOUNDS.fatecards_stone = { { 9118613699, 0.34, 0.86, 0.92, 2.1, 0.08 } }
 Kit.SOUNDS.fatecards_ring = { { 110965964467275, 0.23, 0.92, 0.96, 1.8, 0 } } -- the leaf glitters down after it
 Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.6, 0.97, 1.05, 0.48, 0 } }
@@ -105,8 +105,8 @@ end
 function Voice.slam(at: Vector3)
 	Kit.play("fatecards_slam", at, {})
 	Kit.play("fatecards_stone", at, {})
-	Kit.play("fatecards_weight", at, { volume = 0.8, pitch = 0.85 })
-	after(0.13, at, "fatecards_snap", 1.15, 0.85)
+	Kit.play("fatecards_weight", at, { volume = 0.42, pitch = 0.85 })
+	after(0.13, at, "fatecards_snap", 1, 0.85)
 	after(0.16, at, "fatecards_ring")
 end
 
