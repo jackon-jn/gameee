@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local Palettes = require(script.Parent.Parent.Ambience.Palettes)
 
 local HERO = Config.HERO_CLOUDS
@@ -156,7 +157,11 @@ function Cumulus.update(look: Palettes.Look, mist: number, below: boolean): numb
 		return 0
 	end
 	local clock = Lighting.ClockTime
-	local goal = if below and Workspace:GetAttribute("Weather") ~= "Starfall"
+	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
+		or VisualDirection.TIERS.Ultra
+	local goal = if tier.painted
+			and below
+			and Workspace:GetAttribute("Weather") ~= "Starfall"
 		then Config.heroShare(clock, look.cover)
 		else 0
 	fade += math.clamp(goal - fade, -FADE_STEP, FADE_STEP)
