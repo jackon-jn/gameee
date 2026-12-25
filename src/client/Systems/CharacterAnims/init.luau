@@ -48,6 +48,9 @@ local SLIDE_UP = 0.15 -- seconds for the way up from a slide to fade into the st
 local SLOPE_RATE = 14 -- how fast a sliding body lies down along a slope
 local PUNCH = { angle = 0.6, omega = 6 } -- the body throws itself forward as a sprint starts (radians, spring rate)
 local SPECIAL_IN, SPECIAL_OUT = 0.15, 0.2 -- seconds for the climb or swim pose to fade in and out
+local POSE_RANGE = 400 -- studs from the camera past which other players are not posed
+local POSE_RANGE_LOW = 200 -- the same on the Low tier
+local POSE_GAP = 20 -- studs back inside the range before posing starts again, so the edge does not flicker
 local MOVE_FULL = 3 -- studs/s at which the stride pose is fully in
 local OMEGA = { move = 10, sprint = 8, vel = 10, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
@@ -136,6 +139,7 @@ type State = {
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
+local far: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- The R6 joints of a character, found once; false when it is not an R6 rig.
 local function rigOf(char: Model): Rig?
@@ -763,6 +767,25 @@ local function sendLook(dt: number)
 	end
 end
 
+-- True while another player's body is too far from the camera to be worth posing; it plays the default clips then.
+local function tooFar(char: Model): boolean
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local camera = workspace.CurrentCamera
+	if not (camera and root and root:IsA("BasePart")) then
+		return false
+	end
+	local range = if player:GetAttribute("QualityTier") == "Performance" then POSE_RANGE_LOW else POSE_RANGE
+	if far[char] then
+		range -= POSE_GAP
+	end
+	local away = (root.Position - camera.CFrame.Position).Magnitude > range
+	far[char] = away
+	if away then
+		states[char] = nil -- a fresh state on the way back, so no stale landing
+	end
+	return away
+end
+
 function CharacterAnims.start()
 	task.spawn(function()
 		Net.fireServer("CharacterAnims.Look", 0, 0)
@@ -774,7 +797,7 @@ function CharacterAnims.start()
 	RunService.PreSimulation:Connect(function(dt: number)
 		for _, other in Players:GetPlayers() do
 			local char = other.Character
-			if char then
+			if char and (other == player or not tooFar(char)) then
 				step(char, dt)
 			end
 		end
