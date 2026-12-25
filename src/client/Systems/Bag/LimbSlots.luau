@@ -15,6 +15,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LimbGear = require(ReplicatedStorage.Shared.LimbGear)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local WORN = "worn:"
@@ -155,20 +156,25 @@ function LimbSlots.lines(entry: InventoryConfig.Entry): { string }
 	end
 	local worn = limb and wornLimb(limb)
 	local left = if worn then worn.left else LimbGear.spare(player, id, entry.count)
-	return {
+	local lines = {
 		`Takes {math.round(piece.share * 100)}% of the harm to that {string.lower(piece.group)}`,
 		if left > 0
 			then `Durability {math.ceil(left)}/{piece.durability}`
 			else "Worn out: it protects nothing until repaired",
 	}
+	local base = if worn then LimbGear.repairPrice(worn) else 0
+	if base > 0 and not ReputationConfig.shown(player, base) then
+		table.insert(lines, "No repairs while you are Wanted") -- why the card has no Repair button
+	end
+	return lines
 end
 
--- Gold to repair the worn piece of this entry, nil when there is nothing to repair.
+-- What the repair of this entry's worn piece costs this player, nil when nothing is to repair or they are refused.
 function LimbSlots.price(entry: InventoryConfig.Entry): number?
 	local limb: Limbs.Limb? = limbAt(LimbSlots.slotOf(entry.id))
 	local worn = limb and wornLimb(limb)
-	local price = if worn then LimbGear.repairPrice(worn) else 0
-	return if price > 0 then price else nil
+	local base = if worn then LimbGear.repairPrice(worn) else 0
+	return if base > 0 then ReputationConfig.shown(player, base) else nil
 end
 
 -- Defense now, and with the entry worn (or taken off), in percent.
