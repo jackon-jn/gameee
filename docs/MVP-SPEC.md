@@ -581,7 +581,7 @@ Owner: jackon-jn. `src/shared/Islands.luau` (spec `Islands.spec`) is the one tab
 
 - Rows: `SkyRealm` (Halcyon Isles, y 5,700 to 6,300), `Underworld` (Embermaw, y -640 to -420), `MythIsland` (origin (0, 0), with the caves below it and the Southern Sea), `ConvergenceZone` (the sea off the east coast, `open = false`: seen, not reached). An island players may not know about yet is never a row here, because clients can read the file.
 - `Islands.at(x, z, y?)` gives the id of the island a point belongs to, or nil. `Islands.shore(x, z)` gives the studs to the nearest waterline, positive on land; the Southern Sea's cays count as sea. `Islands.worldBounds()` gives the low and high corner round every open island.
-- A new island is one more row: sea colour, sea mood and bounds follow it. The explored map's grid (`MapFog`) does not grow with it yet.
+- A new island is one more row: the sea colour (`Seascape`), the sea mood (`Ambience`, since #274) and `Islands.worldBounds()` follow it. The edge walls (`tools/world/MapBuilder/WorldBarriers`) and everything that reads `WorldLayout.PLAY_HALF` do not. The explored map's grid (`MapFog`) does not grow with it yet.
 
 ## Chronicle: chapters, Memory Shards and ink-stains (2026-12-17)
 
