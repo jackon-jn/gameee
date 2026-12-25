@@ -420,6 +420,7 @@ function Ambience.start()
 	end
 	readEclipse()
 	workspace:GetAttributeChangedSignal("Eclipse"):Connect(readEclipse)
+	local arrival = 0 -- 1 while a first-time player is held at golden hour, eased back to 0
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 	local tolledNight = false
@@ -473,9 +474,8 @@ function Ambience.start()
 		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
 		if eclipseWeight > 0.001 then
 			local sunDir = Lighting:GetSunDirection()
-			if sunDir.Y < 0.05 then -- the sun is down: the black sun still hangs in the south-west
-				sunDir = ECLIPSE_NIGHT_DIRECTION
-			end
+			-- once the sun is down the black one still hangs in the south-west; it slides there, never jumps
+			sunDir = ECLIPSE_NIGHT_DIRECTION:Lerp(sunDir, math.clamp(sunDir.Y / 0.2, 0, 1)).Unit
 			eclipsePart.CFrame = CFrame.new(camera.CFrame.Position + sunDir * ECLIPSE_SUN_DISTANCE)
 		end
 		Weather.follow(camera, frameDt)
@@ -509,18 +509,23 @@ function Ambience.start()
 		local onStage = localPlayer:GetAttribute("InStage") == true
 		if onStage then
 			clockTime = STAGE.clock
-		elseif localPlayer:GetAttribute("FirstArrival") == true then
-			clockTime = LightingPresetConfig.HERO_CLOCK
+		else
+			arrival = if localPlayer:GetAttribute("FirstArrival") == true
+				then 1
+				else math.max(0, arrival - dt / BLEND_SECONDS)
+			local short = (LightingPresetConfig.HERO_CLOCK - clockTime + 12) % 24 - 12
+			clockTime = (clockTime + short * arrival) % 24
 		end
-		local night = clockTime >= DUSK - RAIN_EARLY * weights.Rain or clockTime < DAWN
+		local night = clockTime >= DUSK or clockTime < DAWN
+		local lampsOn = clockTime >= DUSK - RAIN_EARLY * weights.Rain or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
 			clockSeen = true
 			tolledNight = realNight
-			switchGlows(night, false)
-		elseif night ~= lit then
-			switchGlows(night, true)
+			switchGlows(lampsOn, false)
+		elseif lampsOn ~= lit then
+			switchGlows(lampsOn, true)
 		end
 		if realNight ~= tolledNight then
 			tolledNight = realNight
@@ -749,6 +754,9 @@ function Ambience.start()
 	Net.onClient("World.Lightning", function(position: any)
 		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position) < 0.5 then
 			return -- the storm stays under the clouds and out of the water and the caves
+		end
+		if localPlayer:GetAttribute("FirstArrival") == true then
+			return
 		end
 		colorGrade.Brightness = 0.35
 		task.delay(0.4 + math.random() * 2.1, Sounds.play, "Thunder")
