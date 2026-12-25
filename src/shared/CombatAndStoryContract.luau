@@ -199,7 +199,7 @@ Contract.SAVE = {
 		owner = "Bloodline",
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
-	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Exploration", owner = "Exploration", fields = { shards = "number", story = "number" } },
 	{
 		key = "Gathering",
 		owner = "Gathering",
