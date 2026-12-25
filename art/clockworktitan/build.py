@@ -1,7 +1,7 @@
 """Builds the Clockwork Titan: a golden machine with a beast's jaw in front, turning gears in its flanks and a rocket behind.
 SHAPELY=<folder with shapely> Blender -b --factory-startup --python-exit-code 1 -P art/clockworktitan/build.py -- <view> <out.png> [samples] [threads]
 Views: front three side back head tail open grip small, or game: <out> is then a folder for clockworktitan.glb and its skin (colour, metal,
-rough, normal, glow). Pieces that move are their own meshes. Fewer than 9 samples: a quick look without worn edges. Hand at 0, z up the shaft, striking face at +x, rocket at -x, in studs.
+rough, normal, glow). mesh writes only the .glb. partsgame, partsmesh and parts do the same for the pieces of the effects. Pieces that move are their own meshes. Fewer than 9 samples: a quick look without worn edges. Hand at 0, z up the shaft, striking face at +x, rocket at -x, in studs.
 The look follows Jayce's hammer (docs/CREDITS.md)."""
 import math, os, random, sys
 sys.path[:0] = [os.environ.get("SHAPELY", "")]
@@ -371,6 +371,49 @@ if VIEW == "open":  # as the full weapon unfolds
         for o in PIECE[name]:
             o.data.transform(Matrix.Translation(V(by)) @ Matrix.Translation(V(at)) @ Matrix.Rotation(math.radians(a), 4, "Y") @ Matrix.Translation(-V(at)))
 
+def parts():
+    """What the effects are made of: a great gear, one tooth of a cut, cogs and bolts, a slab of broken ground, the flame of the rocket, a gauge."""
+    ann = lambda a, b, n=24: Point(0, 0).buffer(b, n).difference(Point(0, 0).buffer(a, n)); W = "Wheel"
+    side = lambda y: (lambda x, d, z: (x, y + d, z))
+    plate(W, wheel(.8, 1., 14, .62, .22, 6, sweep=34, slim=1.12), .1, GOLD, .035, .6, move=side(0), step=.9, chip=.014, cuts=(1.,))
+    for s in (1, -1):
+        plate(W, ann(.655, .765), .03, PANEL, .02, .5, move=side(s*.095), step=.9, chip=.008, cuts=(1.,))
+        for k in range(9):  # bolts on the enamel
+            a = math.radians(40*k); c = V((.71*math.cos(a), 0, .71*math.sin(a)))
+            chunk(W, [(c.x + x*q, s*y, c.z + z*q) for y, q in ((.11, 1), (.15, .7)) for x, z, _ in hexa(.034, 0, 6, 0)], (GOLD,), bevel=.006, least=9)
+        chunk(W, [(x*q, s*y, z*q) for y, q in ((.08, 1.15), (.2, .8)) for x, z, _ in hexa(.2, 0, 6, 0)], (BRASS,), bevel=.02, least=9)
+        plate(W, Point(0, 0).buffer(.1, 8), .02, CORE, .015, .9, move=side(s*.2), step=.5, cuts=(1.,))
+    # a cut is a row of these: x away from the middle of the swing, z the way it goes, one stud each
+    plate("Tooth", [(-.5, -.52), (-.18, -.52), (-.08, -.46), (.12, -.2), (.46, .3), (.5, .4), (.44, .46), (.2, .5), (-.1, .52), (-.5, .52)], .15, GOLD, .16, .1, move=side(0), step=.9, chip=.03, cuts=(1.,))
+    plate("Cog", wheel(.34, .5, 9, .2, .0, 0), .1, GOLD, .04, .5, move=side(0), step=.9, chip=.02, cuts=(1.,))
+    chunk("Bolt", [(x, y, z) for z in (.14, .4) for x, y, _ in hexa(.3, 0, 6, 0)], (BRASS,), bevel=.03, least=9)
+    lathe("Bolt", [(q, z) for k in range(4) for q, z in ((.12, -.5 + .16*k), (.16, -.42 + .16*k))] + [(.12, .15)], GOLD, 8)
+    random.seed(4)
+    for name, chips in (("SlabA", 3), ("SlabB", 5)):  # one tooth of a gear, broken out of the ground: wide end at +x
+        chunk(name, [(x, y*w*random.uniform(.92, 1.06), z + random.uniform(-.03, .03)) for x, w in ((-.5, .3), (.12, .42), (.5, .5 if chips < 4 else .3)) for y in (1, -1) for z in (.5, .1)]
+              + [(random.uniform(-.3, .3), random.uniform(-.2, .2), -random.uniform(.3, .5)) for _ in range(5)], (STEEL,), bevel=.014, least=9, chips=chips)
+    vs, fs, n, m = [], [], 22, 20  # the flame: five folds that turn round each other and run to a point at -x
+    for i in range(n):
+        q = i/(n - 1); r = .5*((q/.16)**.5*.35 + .65 if q < .16 else (1 - ((q - .16)/.84)**1.35)**1.05)
+        for j in range(m):
+            a = 2*math.pi*j/m; f = r*(1 - .22*(.5 + .5*math.cos(5*a + 3.4*q))*min(q*5, 1)); vs.append((.5 - q, f*math.cos(a + .7*q), f*math.sin(a + .7*q)))
+    fs = [(i*m + j, i*m + (j + 1) % m, (i + 1)*m + (j + 1) % m, (i + 1)*m + j) for i in range(n - 1) for j in range(m)] + [tuple(range(m))]
+    add("Flame", vs, fs, CORE, 60)
+    G = "Gauge"  # charge, worn at the shoulder: an open gear round a glass, five lamps
+    plate(G, wheel(.4, .5, 12, .3, .0, 0), .07, GOLD, .03, .5, move=side(0), step=.9, chip=.012, cuts=(1.,))
+    plate(G, Point(0, 0).buffer(.31, 16), .04, STEEL, .02, .8, move=side(0), step=.9, cuts=(1.,))
+    plate("Needle", [(-.05, -.08), (.05, -.08), (.025, .02), (0, .27), (-.025, .02)], .075, CORE, .02, .8, move=side(0), step=.9, chip=.004, cuts=(1.,))
+
+
+if VIEW.startswith("parts"):
+    for obs in PIECE.values():
+        for o in obs:
+            bpy.data.objects.remove(o)
+    PIECE.clear(); parts()
+    if VIEW == "parts":  # to look at: side by side
+        for k, obs in enumerate(PIECE.values()):
+            for o in obs:
+                o.data.transform(Matrix.Translation((-3.6 + 1.25*(k - 1) if k else -4.6, 0, 3 if k == 0 else 1.2)) @ Matrix.Scale(1.6 if k == 0 else 1, 4))
 bpy.context.view_layer.update()
 total = 0
 for name, obs in PIECE.items():
@@ -417,13 +460,13 @@ def game():
         o["mats"] = [m.name for m in mats]
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "clockworktitan.glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
-    if VIEW == "mesh":  # only the shape, no skin
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "parts.glb" if VIEW.startswith("parts") else "clockworktitan.glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+    if VIEW.endswith("mesh"):  # only the shape, no skin
         return
     for o in skinned:
         for m in o["mats"]:
             o.data.materials.append(bpy.data.materials[m])
-    r, px = scene.render, 4096 if SAMPLES > 24 else 1024
+    r, px = scene.render, (2048 if VIEW.startswith("parts") else 4096) if SAMPLES > 24 else 1024
     r.engine = "CYCLES"; scene.cycles.device = "CPU"; scene.cycles.samples = SAMPLES; r.threads_mode = "FIXED"; r.threads = THREADS
     scene.view_settings.view_transform = "Standard"; r.bake.margin = 8
     used = {m for o in skinned for m in o.data.materials}; lights = (CORE,)
@@ -448,14 +491,14 @@ def game():
             m.node_tree.links.new(m.node_tree.nodes["Principled BSDF"].outputs[0], m.node_tree.nodes["Material Output"].inputs[0])
 
 
-if VIEW in ("game", "mesh"):
+if VIEW.endswith(("game", "mesh")):
     game()
     sys.exit()
 
 # ---------------------------------------------------------------- the picture
 VIEWS = {"front": ((0, -12, 1.4), (-.3, 0, 1.2), 8.3, 1000, 1400), "three": ((5, -10, 3.4), (-.2, 0, 1.2), 8.3, 1000, 1400), "side": ((12, -4.5, 2.6), (0, 0, 1.2), 8.3, 520, 1400),
          "back": ((-6, 9, 3), (-.2, 0, 1.2), 8.3, 1000, 1400), "head": ((4.5, -10, 5.2), (-.5, 0, 3.4), 6, 1700, 1300), "tail": ((-7, -9, 5), (-.5, 0, 3.4), 6, 1700, 1300),
-         "open": ((4.5, -10, 5.2), (-.2, 0, 3.1), 6.4, 1700, 1300), "grip": ((3, -10, .5), (0, 0, -.6), 4.4, 700, 1300), "small": ((4, -11, 3), (-.2, 0, 1.2), 8.3, 220, 310)}
+         "open": ((4.5, -10, 5.2), (-.2, 0, 3.1), 6.4, 1700, 1300), "parts": ((1.6, -10, 3.4), (.4, 0, 1.9), 10.5, 1800, 700), "grip": ((3, -10, .5), (0, 0, -.6), 4.4, 700, 1300), "small": ((4, -11, 3), (-.2, 0, 1.2), 8.3, 220, 310)}
 eye, look, size, w, h = VIEWS[VIEW]
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scene.collection.objects.link(cam); scene.camera = cam
 cam.data.type = "ORTHO"; cam.data.ortho_scale = size; cam.location = eye; cam.rotation_euler = (V(look) - V(eye)).to_track_quat("-Z", "Y").to_euler()
