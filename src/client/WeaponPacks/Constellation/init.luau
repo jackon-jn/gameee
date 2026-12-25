@@ -21,6 +21,7 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local REACH = 6.2 -- shared style.reach
 local HIT = 1.25 -- storm.delay
 local LAST = 6
+local STABS: { [number]: boolean } = { true, true, false, true, true }
 
 local function first(held: Held): boolean
 	return Players.LocalPlayer.Character == held.char and ViewAngle.first()
@@ -67,7 +68,6 @@ local function cut(held: Held, step: number, path: SlashPath.Path, speed: number
 			if body.Parent and floor then
 				Sky.crack(floor.position, 10, 1.6)
 				Sky.blades(floor.position, if near then 5 else 8, if near then 0.6 else 1)
-				Kit.fling(floor, 7, 30, 0.6)
 				Kit.burst(Bull.DUST, CFrame.new(floor.position), Color3.fromRGB(190, 186, 214), 1, 10)
 			end
 		end)
@@ -146,10 +146,10 @@ local Pack = {
 			local view = workspace.CurrentCamera.CFrame
 			local flat = Vector3.new(view.LookVector.X, 0, view.LookVector.Z)
 			flat = if flat.Magnitude > 0.05 then flat.Unit else stand.LookVector
-			local middle = if near then view * Vector3.new(0, 0.4, -9) else stand.Position + Vector3.new(0, 5.4, 0)
+			local middle = if near then view * Vector3.new(0, 1.7, -5.5) else stand.Position + Vector3.new(0, 5.9, 0)
 			local look = 0.45 * math.cos(t * 4) + math.pi * Sky.ease(t, 0.56, 0.86) -- it looks at the viewer, then ahead
 			local over = CFrame.lookAt(middle, middle - flat) * CFrame.Angles(0, look, 0)
-			local grown = (1.3 + 0.6 * Sky.ease(t, 0, 0.3)) * (if near then 0.7 else 1)
+			local grown = (1.3 + 0.6 * Sky.ease(t, 0, 0.3)) * (if near then 0.55 else 1)
 			local spots = {}
 			for index, spot in OUTLINE do
 				local late = 0.03 * math.abs(math.min(index, 9) - 5) -- the sign opens from the muzzle to the tips
@@ -249,7 +249,8 @@ local Pack = {
 		end
 	end,
 
-	hit = function(held: Held, target: Model, at: Vector3, step: number, stab: boolean, heavy: boolean)
+	hit = function(held: Held, target: Model, at: Vector3, step: number, _torn: boolean, heavy: boolean)
+		local stab = STABS[step] == true
 		local near = first(held)
 		local way = bodyOf(held).CFrame.LookVector
 		Sky.struck(target, heavy)

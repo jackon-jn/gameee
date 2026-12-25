@@ -40,6 +40,17 @@ type Rig = {
 }
 local rigs: { [Model]: Rig? } = {}
 
+-- Where the shield faces: the way the body stands (the torso is twisted while it blocks), or the way the eyes look.
+local function facing(char: Model, near: boolean): Vector3
+	local body = char:FindFirstChild("HumanoidRootPart")
+	local look = if near
+		then workspace.CurrentCamera.CFrame.LookVector
+		elseif body and body:IsA("BasePart") then body.CFrame.LookVector
+		else Vector3.zAxis
+	local flat = Vector3.new(look.X, 0, look.Z)
+	return if flat.Magnitude > 0.05 then flat.Unit else Vector3.zAxis
+end
+
 local function build(char: Model, root: BasePart): Rig
 	local host = Sky.host()
 	local mine = Players.LocalPlayer.Character == char
@@ -161,14 +172,17 @@ local function build(char: Model, root: BasePart): Rig
 		if not (torso and torso:IsA("BasePart")) then
 			return true
 		end
-		local ahead = Vector3.new(torso.CFrame.LookVector.X, 0, torso.CFrame.LookVector.Z)
-		ahead = if ahead.Magnitude > 0.05 then ahead.Unit else Vector3.zAxis
-		local far = (if near then 4.6 else 3.4) - rig.bend * 0.7
-		local high = Vector3.yAxis * (if near then 1.1 else 0.8)
-		local plane = CFrame.lookAt(torso.Position + ahead * far + high, torso.Position + ahead * 20 + high)
+		local ahead = facing(char, near)
+		-- in first person smaller and closer, so that the enemy stands behind it
+		local whole = if near then 0.52 else 1
+		local far = (if near then 2.5 else 3.4) - rig.bend * 0.7 * whole
+		local base = if near
+			then workspace.CurrentCamera.CFrame.Position - Vector3.yAxis * 0.55
+			else torso.Position + Vector3.yAxis * 1.6
+		local plane = CFrame.lookAt(base + ahead * far, base + ahead * 20)
 			* CFrame.Angles(0, 0, math.sin(now * 1.3) * 0.03)
 		local grown = rig.guard
-		local clear = 1 - grown * (if near then 0.75 else 0.95)
+		local clear = 1 - grown * (if near then 0.85 else 0.95)
 		if fall then
 			clear = Sky.ease(fall, 0.25, 0.85)
 		end
@@ -186,10 +200,12 @@ local function build(char: Model, root: BasePart): Rig
 						spot.X,
 						spot.Y + sway + wave * 0.35,
 						spot.Z + wave * 1.3 - rig.bend * 0.8 * (1 - spot.Magnitude / 5)
-					) * (0.35 + 0.65 * grown)
+					)
+					* whole
+					* (0.35 + 0.65 * grown)
 				)
 			if fall then
-				local rest = plane * spot
+				local rest = plane * (spot * whole)
 				if fall < dt * 2 then
 					drift[index] = plane:VectorToWorldSpace(Vector3.new(spot.X, spot.Y, 2))
 						* (0.9 + 0.5 * math.random())
@@ -200,27 +216,21 @@ local function build(char: Model, root: BasePart): Rig
 			local size = (if index == 5 or index == 6 then 0.8 else 1.25)
 				+ 0.15 * math.sin(now * 5 + index * 2)
 				+ rig.flare[index] * 2.2
-			Sky.star(stars[index], at, size * (if near then 0.7 else 1), clear)
+			Sky.star(stars[index], at, size * whole, clear)
 		end
 		for index, pair in LINKS do
 			local a, b = spots[pair[1]], spots[pair[2]]
 			local hot = math.max(rig.flare[pair[1]], rig.flare[pair[2]])
 			local wide = 0.7 + 0.5 * hot
-			Sky.line(
-				links[index],
-				a,
-				b,
-				wide * (if near then 0.6 else 1),
-				if fall then 1 else clear + (1 - clear) * 0.1
-			)
+			Sky.line(links[index], a, b, wide * whole, if fall then 1 else clear + (1 - clear) * 0.1)
 			-- the light of a blocked blow runs out along them
 			local s = since / 0.32
 			local runs = s < 1 and not fall
-			Sky.star(sparks[index], a:Lerp(b, math.min(s, 1)), 0.9, if runs then clear + (1 - clear) * s else 1)
+			Sky.star(sparks[index], a:Lerp(b, math.min(s, 1)), 0.9 * whole, if runs then clear + (1 - clear) * s else 1)
 		end
 		-- night sky fills the head
-		local dark = if fall then Sky.ease(fall, 0, 0.18) else 1 - grown * (if near then 0.4 else 0.75)
-		Head.place(head, plane, SCALE * (0.35 + 0.65 * grown), dark)
+		local dark = if fall then Sky.ease(fall, 0, 0.18) else 1 - grown * (if near then 0.55 else 0.8)
+		Head.place(head, plane, SCALE * whole * (0.35 + 0.65 * grown), dark)
 		return true
 	end, function()
 		host:Destroy()
@@ -270,10 +280,9 @@ function Worn.struck(char: Model, root: BasePart, kind: string)
 		return
 	end
 	local now = os.clock()
-	local look = torso.CFrame.LookVector
-	local ahead = Vector3.new(look.X, 0, look.Z).Unit
-	local at = torso.Position + ahead * 2.9 + Vector3.yAxis * 0.7
 	local near = Players.LocalPlayer.Character == char and ViewAngle.first()
+	local ahead = facing(char, near)
+	local at = torso.Position + ahead * 2.9 + Vector3.yAxis * 0.7
 	local small = if near then 0.45 else 1
 	rig.run = now
 	if kind == "guardBreak" then

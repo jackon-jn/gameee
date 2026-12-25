@@ -405,9 +405,6 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 			steps += 1
 			local tread = base + from * 1.5 * scale
 			Kit.burst(Bull.DUST, CFrame.new(tread), Color3.fromRGB(236, 238, 250), scale, 4)
-			if floor then
-				Kit.fling(floor, 2, 24, 0.55 * grown)
-			end
 			if steps % 2 == 1 then
 				beats.hoof(tread)
 			end
@@ -421,10 +418,6 @@ function Bull.charge(at: Vector3, way: Vector3, stars: { Vector3 }, target: Mode
 			Sky.sparks(middle, -from + Vector3.yAxis * 1.4, math.round(30 / shine), 1.5 * shine * small)
 			Kit.flash(middle, Sky.NIGHT, 22)
 			Kit.burst(Bull.DUST, CFrame.new(at + Vector3.yAxis * 0.4), Color3.fromRGB(236, 238, 250), 1.5 * grown, 9)
-			local ground = Kit.floor(at + Vector3.yAxis * 3)
-			if ground and not near then
-				Kit.fling(ground, 7, 34, 0.5 * grown)
-			end
 			beats.strike()
 		end
 		return true

@@ -69,6 +69,7 @@ function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, w
 		local full = wide * share * math.min(head * 3, 1)
 		Sky.line(main, on(tail, 0, 0), on(head, 0, 0), full * (1 - 0.55 * tail), clear)
 		Sky.line(sky, on(tail * 0.8, 0, 0), on(head * 0.94, 0, 0), full * 1.7, 0.35 + 0.65 * Sky.ease(t, shoot, life))
+		sky.beam.Width0 = 0 -- the sky runs out to a point where the stab began
 		Sky.line(thread, on(tail * 0.5, 0, 0.1), on(head, 0, 0), full * 0.5, Sky.ease(t, life - 0.05, life + 0.15))
 		for index, spot in BESIDE do
 			local go = math.clamp(head * 1.2 - spot.late, 0, 1)

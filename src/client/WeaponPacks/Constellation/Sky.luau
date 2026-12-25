@@ -379,7 +379,7 @@ function Sky.rays(at: Vector3, count: number, scale: number)
 				ray.piece,
 				from,
 				at + ray.way * ray.long * (0.3 + 0.8 * go),
-				scale * 0.9 * (1 - close * 0.7),
+				scale * 1.2 * (1 - close * 0.7),
 				close
 			)
 		end
