@@ -227,7 +227,7 @@ function StoryQuest.start()
 					player:GetAttributeChangedSignal("IntroDone"):Wait()
 				end
 				Sounds.play("QuestChime")
-				Banners.chapter(`Chapter {n} complete`, `{data.title}  +{gold} gold`)
+				Banners.chapter(`Step {n} of {#Quest.STEPS} complete`, `{data.title}  +{gold} gold`)
 			end)
 		end
 	end)

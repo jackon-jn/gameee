@@ -511,7 +511,7 @@ local function setOpen(want: boolean)
 		showFog(INK_AFTER)
 		layout()
 		if layer == OVER then
-			scale = minScale * OPEN_ZOOM
+			scale = math.max(minScale * OPEN_ZOOM, REALM_ZOOM) -- on a phone too, place names and shops show at once
 			local limit = limits()
 			center = Vector2.new(math.clamp(center.X, -limit.X, limit.X), math.clamp(center.Y, -limit.Y, limit.Y))
 			layout()
