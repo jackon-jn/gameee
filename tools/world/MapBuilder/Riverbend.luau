@@ -1,7 +1,7 @@
 --!strict
 -- Grey model of Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): stilt houses under overturned-boat
--- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents, one tall mast and a boat lookout, so the outline alone reads at
--- 300 studs. For the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs a
+-- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents, one tall mast and a boat lookout, so the
+-- outline alone reads at 300 studs. For the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs a
 -- shallow terrain pond south of the village, under the plank walk, jetties and boats; it touches nothing else.
 -- Run it again after a terrain rebuild, which removes the pond.
 return function(Kit: any): string
