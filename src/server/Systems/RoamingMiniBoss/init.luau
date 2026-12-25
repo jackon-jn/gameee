@@ -161,12 +161,16 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model, called: boole
 		local dt = if awake then RunService.Heartbeat:Wait() else task.wait(Bosses.SLEEP_POLL)
 		clock += dt
 		local pos = root.Position
+		local out = abroad(spec)
+		local health = Bosses.healthAfter(humanoid.Health, humanoid.MaxHealth, awake, out)
+		if health <= 0 then
+			break -- felled during the wait
+		elseif health > humanoid.Health then
+			humanoid.Health = health
+		end
 		if not awake then
-			if humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = humanoid.MaxHealth
-			end
 			-- lurking: wake only for a player near the home point
-			local near = if abroad(spec) then nearest(home, spec.emergeRange) else nil
+			local near = if out then nearest(home, spec.emergeRange) else nil
 			if near then
 				local player = Players:GetPlayerFromCharacter(near.Parent)
 				if player and not sighted then
@@ -189,13 +193,9 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model, called: boole
 				lastSeen = clock
 			end
 			local goal: Vector3
-			local dawn = not abroad(spec)
-			if dawn and humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = humanoid.MaxHealth
-			end
 			if
 				target
-				and not dawn
+				and out
 				and clock - lastSeen < spec.giveUpTime
 				and not Bosses.beyondLeash(home, pos, entry.roam)
 			then
