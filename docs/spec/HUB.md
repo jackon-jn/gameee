@@ -57,7 +57,7 @@ Notes for C: tags with no reader yet are MapKiosk, BookTowerPortal, BookTowerFlo
 - Centre gazebo: dais, 8 columns, crown, 2 arches, Narrator's Book and 3 rune rings are meshes. Each ring mesh carries the tag `RuneRing` and attribute `SpinSpeed` (deg/s, signed); the client spins them.
 - Book Tower: facade piers, portal arch, open doors, guardians and braziers are meshes; the 32 x 45 portal opening and the stair stay clear of collision. The test room has an open east doorway.
 - Buildings (`HubParts.building`): lancet window surrounds, corner buttresses, shingled gable roof mesh over the invisible collision wedges, and a kingdom banner pair at the door. Mount Stable has 4 rune-stag props.
-- `HubSafeZone` (server): WalkSpeed 24 inside the hub square (`HubLayout.HALF`), 16 outside.
+- `HubSafeZone` (server; speed only, player fights are `Shared.Pvp`): WalkSpeed 24 inside the hub square (`HubLayout.HALF`), 16 outside.
 
 ## Sanctuary Village pass (2026-12-16)
 

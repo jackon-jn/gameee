@@ -13,7 +13,7 @@ function H.polar(r: number, deg: number): Vector2
 	return V2(r * math.sin(a), -r * math.cos(a))
 end
 
-H.HALF = 550 -- the safe zone is the 1,100 x 1,100 square centred on the origin
+H.HALF = 550 -- the hub is the 1,100 x 1,100 square centred on the origin
 H.GROUND_Y = 0 -- builders' local ground; the real ground is H.groundY
 H.PAVE_Y = 0.5 -- top of plaza and avenue paving, above its ground
 H.PLAZA_R = 140
@@ -60,6 +60,9 @@ H.GAZEBO = {
 	brazierAngles = { 45, 135, 225, 315 },
 	brazierRadius = 52, -- on the plaza just outside the dais (r 48.4)
 }
+
+-- Safe ground round the arrival pads in the south gatehouse, where players appear: nobody hurts a player here (Shared.Pvp).
+H.ARRIVAL = { at = V2(0, 157), radius = 32 }
 
 -- Flush gold rune spawn pads around the foot of the steps; each faces away from the gazebo.
 H.SPAWN_PADS = { radius = 60, angles = { 30, 90, 150, 210, 270, 330 }, size = 16 }
