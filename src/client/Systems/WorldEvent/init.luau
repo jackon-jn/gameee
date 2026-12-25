@@ -294,9 +294,10 @@ function WorldEvent.start()
 		countdown(workspace:GetAttribute("EventState"), siteById(workspace:GetAttribute("EventSite")))
 		local dark = workspace:GetAttribute("EclipseEndsAt")
 		if type(dark) == "number" then
+			local more = math.round((C.ECLIPSE.gold - 1) * 100)
 			Banners.toast(
 				"The sun goes dark",
-				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays half as much gold again.`,
+				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays {more}% more gold.`,
 				TOAST,
 				true
 			)

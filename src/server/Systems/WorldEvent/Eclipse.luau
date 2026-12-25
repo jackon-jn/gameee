@@ -1,8 +1,8 @@
 --!strict
--- The eclipse (docs/MVP-SPEC.md "World event", The eclipse): decides when the sky is dark; WorldClock draws it. It stays
--- dark while anything holds it: the server-wide eclipse (WorldEventConfig.eclipse: the same minutes on every server), the
--- last phase of a fight that the whole server knows of, or an admin. Workspace attribute EclipseEndsAt (server time) is
--- there only while the server-wide one lasts.
+-- The eclipse (docs/MVP-SPEC.md "World event", The eclipse): decides when the sky is dark; WorldClock publishes it and the
+-- client's Ambience draws it. It stays dark while anything holds it: the server-wide eclipse (WorldEventConfig.eclipse: the
+-- same minutes on every server), the last phase of a fight that the whole server knows of, or an admin. Workspace attribute
+-- EclipseEndsAt (server time) is there only while the server-wide one lasts.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
@@ -11,9 +11,12 @@ local BossPhases = require(script.Parent.Parent.BossPhases)
 local WorldClock = require(script.Parent.Parent.WorldClock)
 
 local holds: { [Model | string]: boolean? } = {} -- what keeps the sky dark: a boss, "wide" (server-wide) or "admin"
+local limits: { [Model]: number? } = {} -- os.clock() until which a boss may hold the sky, however often it heals back
 local endsAt: number? = nil -- server time the running server-wide eclipse ends
 local lastEnd = 0 -- the end of the newest one here, so one an admin called off does not come back
 local began = -math.huge
+
+local LEAST = 30 -- seconds; a server that starts with less than this left of a server-wide eclipse leaves it out
 
 local Eclipse = {}
 
@@ -35,7 +38,7 @@ function Eclipse.step(): number?
 		endWide()
 	end
 	local from, to = C.eclipse(now)
-	if now < from or to == lastEnd then
+	if now < from or to == lastEnd or to - now < LEAST then
 		return nil
 	end
 	endsAt, lastEnd, began = to, to, os.clock()
@@ -71,7 +74,16 @@ BossPhases.onPhase(function(model: Model, bossId: string, phase: number)
 		return
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local limit = os.clock() + C.ECLIPSE.fight
+	local limit = limits[model] or os.clock() + C.ECLIPSE.fight
+	if not limits[model] then
+		limits[model] = limit
+		model.Destroying:Once(function()
+			limits[model] = nil
+		end)
+	end
+	if os.clock() >= limit then
+		return
+	end
 	hold(model, true)
 	repeat
 		task.wait(0.5)
