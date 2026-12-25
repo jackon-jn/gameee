@@ -23,9 +23,27 @@ local function number(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+local function pay(gold: number): Dialogue.Action
+	return {
+		label = `pay {gold} gold`,
+		pick = function()
+			Dialogue.close()
+			Net.fireServer("Civilians.PayFine")
+		end,
+	}
+end
+
 local function guard(standing: ReputationConfig.Standing): (string, Dialogue.Action?)
 	local bounty = number("Bounty")
-	if bounty <= 0 then
+	local debt = math.ceil(number("Debt"))
+	if bounty <= 0 and debt > 0 then
+		local owed = Bubbles.line("GuardDebt"):gsub("{gold}", tostring(debt))
+		local gold = math.min(debt, math.floor(number("Gold"))) -- the server takes what there is
+		if gold < 1 then
+			return `{owed} (You have no gold.)`, nil
+		end
+		return owed, pay(gold)
+	elseif bounty <= 0 then
 		return Bubbles.line(if standing == "Hero" then "GuardHero" else "GuardIdle"), nil
 	end
 	local text = Bubbles.line(if standing == "Wanted" then "GuardWanted" else "GuardWarn")
@@ -33,14 +51,7 @@ local function guard(standing: ReputationConfig.Standing): (string, Dialogue.Act
 	if number("Gold") < bounty then
 		return `{text} (The fine is {bounty} gold. You do not have it.)`, nil
 	end
-	return text,
-		{
-			label = `pay {bounty} gold`,
-			pick = function()
-				Dialogue.close()
-				Net.fireServer("Civilians.PayFine")
-			end,
-		}
+	return text, pay(bounty)
 end
 
 local function lost(id: string, mine: boolean, leading: boolean): (string, Dialogue.Action?, Dialogue.Action?)
@@ -69,6 +80,7 @@ export type Person = {
 	root: BasePart,
 	mine: boolean, -- a traveller already following this player
 	leading: boolean, -- this player already leads some traveller
+	greeting: string?, -- a villager's own
 }
 
 function Talk.open(person: Person)
@@ -82,7 +94,7 @@ function Talk.open(person: Person)
 		text, press, hold = lost(person.id, person.mine, person.leading)
 	else
 		local kind = if standing == "Hero" then "Hero" elseif standing == "Neutral" then "Greet" else "Shady"
-		text = Bubbles.line(kind)
+		text = person.greeting or Bubbles.line(kind) -- a villager's line already answers to the player's name
 	end
 	local spec: Dialogue.Spec = {
 		speaker = person.name,
@@ -94,13 +106,13 @@ function Talk.open(person: Person)
 		range = Config.SERVER_RANGE,
 	}
 	Dialogue.show(spec)
-	fine = if person.role == "Guard" and number("Bounty") > 0 then spec else nil
+	fine = if person.role == "Guard" and (number("Bounty") > 0 or number("Debt") > 0) then spec else nil
 	couldPay = number("Gold") >= number("Bounty")
 end
 
 -- The server takes the bounty of the moment it is paid: a box that names an older amount closes, and so does one
 -- whose "you can pay" is no longer so. Other changes of gold leave it open.
-for _, name in { "Bounty", "Gold" } do
+for _, name in { "Bounty", "Debt", "Gold" } do
 	player:GetAttributeChangedSignal(name):Connect(function()
 		local still = name == "Gold" and (number("Gold") >= number("Bounty")) == couldPay
 		if not still and fine and Dialogue.shows(fine) then

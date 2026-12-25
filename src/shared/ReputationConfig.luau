@@ -55,4 +55,63 @@ function ReputationConfig.clean(value: any, min: number, max: number): number
 	return math.clamp(math.floor(value), min, max)
 end
 
+-- What a fine that cannot be paid leaves behind (docs/MVP-SPEC.md "Reputation").
+ReputationConfig.MAX_DEBT = 500
+ReputationConfig.WORK_RESCUE = 50 -- off the debt for a traveller led home
+ReputationConfig.WORK_BOARD = 25 -- off the debt for a request handed in
+
+-- The one way a debt is read: a whole number from 0 to MAX_DEBT; anything broken or missing is 0.
+function ReputationConfig.debt(value: any): number
+	return math.floor(ReputationConfig.clean(value, 0, ReputationConfig.MAX_DEBT))
+end
+
+-- An arrest: the gold paid now, and the debt after it (what could not be paid comes on top).
+function ReputationConfig.settle(bounty: number, gold: number, debt: number): (number, number)
+	local paid = ReputationConfig.fine(bounty, gold)
+	return paid, ReputationConfig.debt(ReputationConfig.debt(debt) + math.max(0, bounty - paid))
+end
+
+-- The debt after `amount` of work.
+function ReputationConfig.worked(debt: number, amount: number): number
+	return ReputationConfig.debt(ReputationConfig.debt(debt) - amount)
+end
+
+-- What `base` gold costs at this standing and debt, nil when the seller will not deal. `race` is the seller's
+-- (humans when nil); a healer turns nobody away.
+function ReputationConfig.price(
+	base: number,
+	standing: Standing,
+	debt: number,
+	race: string?,
+	healer: boolean?
+): number?
+	local rate = 1
+	if standing == "Wanted" then
+		if not healer then
+			return nil
+		end
+	elseif standing == "Hero" then
+		rate = 0.9
+	elseif standing == "Shady" then
+		if race == "dwarves" and not healer then
+			return nil
+		end
+		rate = if race == "beastfolk" then 1.3 else 1.15
+	end
+	if ReputationConfig.debt(debt) > 0 then
+		rate *= 1.25
+	end
+	return math.max(1, math.floor(base * rate + 0.5))
+end
+
+-- The same for a player, from the attributes the server publishes: the button and the bill are one number.
+function ReputationConfig.shown(player: Instance, base: number, race: string?, healer: boolean?): number?
+	local function number(name: string): number
+		local value = player:GetAttribute(name)
+		return if type(value) == "number" then value else 0
+	end
+	local standing: Standing = ReputationConfig.standing(number("Reputation"), number("Bounty")) :: any
+	return ReputationConfig.price(base, standing, number("Debt"), race, healer)
+end
+
 return ReputationConfig

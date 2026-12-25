@@ -52,6 +52,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
+| `FarCullPlants`, `FarCull` | Folder or Model holding scenery that may hide far away | none | Quality (client: models with no part larger than `CULL_SIZE` fade out past the tier's `cull` distance) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
@@ -214,6 +215,12 @@ volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui
 choice, one for a touch screen and one for everything else; the button reads e.g. "Auto (Balanced)". On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
 keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
+
+**Quality tiers.** The button shows Auto, High, Balanced or Low (the attribute `QualityTier` keeps the ids `Ultra`,
+`Balanced`, `Performance`). Auto steps by frame time; a tier picked by hand is kept for next time (`QualityPc` / `QualityPhone`, see Settings). Numbers are in
+`VisualDirection.TIERS`. Balanced and Low hide small scenery far away (small = no part larger
+than `CULL_SIZE`, so trees and landmarks stay; it fades over `CULL_FADE` studs and nothing inside 250 studs changes).
+Low also has flat water with less mirror and no painted clouds. Only this client's view changes.
 
 ## Shared moments (2026-12-13)
 
@@ -1642,8 +1649,10 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 - `Shared.ReputationConfig`: a score from -100 to 500 and a bounty of 0 to 500 gold.
 - A blow against a townsperson or guard: bounty +25, score -5, counted at most once a second. From 50 gold guards give chase. Below that, three quiet minutes clear it.
 - A rescue: score +10 and 40 gold, paid at most once every 3 minutes. From 100 guards salute and people greet a hero.
-- Save key `Reputation`: `score`, `bounty`. A bounty is saved, so leaving the game does not clear it.
-- Published as Player attributes `Reputation` (score) and `Bounty`, written only by the server.
+- **Debt.** A fine that cannot be paid: the Watch takes the gold there is and the rest becomes debt, at most 500. Paid off at a guard (T in the guard's dialogue box), or worked off: -50 for a traveller led home, -25 for a board request handed in. While in debt village people will not talk and guards keep an eye on the player.
+- Save key `Reputation`: `score`, `bounty`, `debt` (missing or broken reads as 0, `ReputationConfig.debt`). Both are saved, so leaving the game clears neither.
+- Published as Player attributes `Reputation` (score), `Bounty` and `Debt`, written only by the server.
+**Prices.** `ReputationConfig.price` is the one rule for a gold price: Hero -10%, Shady +15% (beastfolk sellers +30%, dwarves will not serve), Wanted is turned away except by a healer, debt +25% on top; whole gold, at least 1. It covers the anvil upgrade, limb gear repair, the first-aid kit (healer) and island building pieces. It never covers Robux, bloodline rerolls, the horse, or a sale between two players. Server (`Reputation.price`) and client (`ReputationConfig.shown`) read the same attributes, so the button and the bill are one number.
 
 ## Civilians and guards (#138)
 
@@ -1656,14 +1665,17 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
 | `Civilians.Ask` | toServer | id, action | known id; action is `Follow`, `Carry` or `Stay`; a lost traveller within 16 studs who is free or already this player's; one at a time; alive |
-| `Civilians.PayFine` | toServer | none | a bounty; a guard within 16 studs; gold for all of it |
-| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued` |
+| `Civilians.PayFine` | toServer | none | a guard within 16 studs; a bounty and gold for all of it, or else a debt and any gold |
+| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued`, `Bought`, `Short`, `Full`, `NoSale` |
 
 ### Rules
 
 - **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another.
-- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
+- **Take-down** at 6 studs, after a shout of "Halt!": the server holds the player on their knees for 2.5 seconds, leads them to the nearest guard post and takes the bounty (what gold is missing becomes debt). No item is taken. Never from the air or water, off a mount faster than 16 studs a second, or within 150 studs of a boss. Dying or leaving while held keeps the bounty. Only the striker is chased. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
+- A guard that gets nowhere for 2 seconds searches a new path; still stuck, it is put back at its post once nobody can see it or the post.
+- **Witnesses.** People within 35 studs with a clear line see a blow. After a moment each does one of four things (stand and look, back off, run home, call a guard), by race and person (`Shared.Races`), and for 10 minutes on this server will not talk to that player (model attribute `Wary<userId>`).
+- A take-down is drawn on every client from the player attribute `Kneeling`; the server never reads it.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
 - Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.
 - A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. Ember Bolt flies through anyone with a ForceField, so spells never count as a blow here. `PartBreaks.hit` tells the Civilians server who struck.
@@ -1672,6 +1684,25 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 ### Screens (client `Civilians`)
 
 - `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, a row of its own (`CivilianRow`) says where to bring them. A small wax-red seal with the bounty shows while there is one.
+
+### Village people
+
+Six people in each of the four villages of `Shared.Villages` (server `Civilians/Village`), plus guards at its two
+guard spots who behave as the town guards do there. By the village's hours: asleep indoors (not drawn), at the door
+until work, work spot, the meeting place 11:30 to 13:30, work, and from 17:00 the meeting place or a stall. In rain only
+those at a stall stay out; a storm, an eclipse or a boss within 400 studs of the centre sends everyone home. A village
+is simulated only while a player is within 350 studs; else its people are put where the hour says when someone comes.
+Walks are straight, with a path search only when the line is blocked (at most one a tick). Their models carry `Race`,
+`Village` and `Role = "Villager"`; `State = "Gone"` means indoors.
+
+Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
+
+**Meeting spot.** Each village has one thing at its meeting spot, one of three (`shared/MeetingThings`), another one
+each morning. T shows a line about it. No reward, no remote: the server builds it and the client shows the line.
+
+**Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The prompt shows the price. The server checks that the buyer is alive, near (16 studs), not wanted and has not struck this keeper, half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
+
+**Hill road.** Two people in `Townsfolk.PASSERSBY` (a traveller on the road, a stallkeeper in the hub market) only talk: each `T` says their next line through `Townsfolk.Talk(id, "chat", n)`. They stand on `NPC_Anchor` parts with `Giver` `hilltraveller` and `stallkeeper`, and the signpost is a `Readable` part with `Page` `HillSignpost`; the map places all three.
 
 ## Body gear
 
