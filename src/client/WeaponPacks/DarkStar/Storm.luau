@@ -18,7 +18,7 @@ local STONES = 16
 
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
-	Gravity.star(heart, GOLD, 5 * size)
+	Gravity.star(heart, GOLD, 4 * size)
 	Gravity.rays(heart, 16, 17 * size, 2.6, 0.5)
 	Kit.shape("ball", {
 		cframe = up,
@@ -56,7 +56,6 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
 	local swirl = Gravity.ring(6, MAGENTA, VIOLET, 0.85)
-	local belt = Gravity.ring(4, GOLD, MAGENTA, 0.8)
 	local fall = Gravity.fall(11 * size, 0.5, VIOLET)
 
 	type Stone = { part: Part, angle: number, far: number, late: number, rise: number }
@@ -83,7 +82,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		Kit.crater(floor, 5 * size, 8, 3, false)
 		Kit.mark(floor, Kit.T.crack, 13 * size, 3, VIOLET, 0.2)
 	end
-	Gravity.star(from, PALE, 2)
+	Gravity.star(from, GOLD, 1.3)
 	Cinema.lens(char, 7, BURST, 9)
 
 	Gravity.run(BURST, function(dt, _, t)
@@ -104,14 +103,6 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		local wide = now * (1 - gone ^ 2)
 		angle += dt * (5 + 7 * t + 30 * gone)
 		hole.place(there, math.max(wide, 0.05), angle, if gone < 1 then 1 else 0)
-		belt.place(
-			CFrame.new(there) * CFrame.Angles(0.42, 0, 0.3),
-			wide * 1.15,
-			angle * 0.6,
-			0.9 * (1 - gone),
-			0.1 * wide,
-			0.25
-		)
 
 		local grown = Gravity.ease(t / 0.3)
 		local pull = 1 - 0.25 * (t / BURST) - 0.75 * gone
@@ -140,12 +131,11 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		end
 		if gone >= 1 and beat == #BEATS then -- the last breath: all that is left is one small star
 			beat += 1
-			Gravity.star(low, PALE, 1.6)
+			Gravity.star(low, PALE, 1)
 		end
 	end, function()
 		hole.drop()
 		swirl.drop()
-		belt.drop()
 		fall.part:Destroy()
 		for _, stone in stones do
 			stone.part:Destroy()

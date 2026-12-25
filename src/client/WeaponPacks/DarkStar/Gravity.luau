@@ -237,17 +237,21 @@ function Gravity.hole(): Hole
 	hub.Parent = Kit.folder()
 	local model =
 		WeaponModels.attach(Gravity.ID, hub, CFrame.new(-Gravity.HEAD), Kit.folder(), { Hole = true, Disc = true })
-	type Part_ = { part: BasePart, size: Vector3, disc: number }
+	type Part_ = { part: BasePart, size: Vector3, disc: number, home: CFrame }
 	local parts: { Part_ } = {}
 	if model then
 		for _, part in model:GetChildren() do
 			local weld = part:FindFirstChildWhichIsA("Weld")
+			local home = if weld then weld.C0.Rotation else CFrame.identity -- how the picture lies in the hammer
 			if weld then
 				weld:Destroy()
 			end
 			if part:IsA("BasePart") then
 				part.Anchored = true
-				table.insert(parts, { part = part, size = part.Size, disc = if part.Name == "Disc" then 1 else 0 })
+				table.insert(
+					parts,
+					{ part = part, size = part.Size, disc = if part.Name == "Disc" then 1 else 0, home = home }
+				)
 				if part.Name == "Disc" then -- a second, wider and thinner ring, a little behind the first
 					local outer = part:Clone()
 					local skin = outer:FindFirstChildWhichIsA("SurfaceAppearance")
@@ -255,7 +259,7 @@ function Gravity.hole(): Hole
 						skin.EmissiveTint, skin.Color = MAGENTA, VIOLET
 					end
 					outer.Parent = model
-					table.insert(parts, { part = outer, size = part.Size, disc = 1.55 })
+					table.insert(parts, { part = outer, size = part.Size, disc = 1.5, home = home })
 				end
 			end
 		end
@@ -263,11 +267,18 @@ function Gravity.hole(): Hole
 	local rim = Gravity.ring(3, GOLD, MAGENTA, 1.05)
 	return {
 		place = function(at, size, angle, level)
+			-- one steady plane, leaning toward the eye, in which both rings turn
+			local view = workspace.CurrentCamera.CFrame
+			local up = (Vector3.yAxis * 0.85 - view.LookVector * 0.45 + view.RightVector * 0.3).Unit
+			local plane = CFrame.fromRotationBetweenVectors(AXIS, up)
 			for _, p in parts do
 				local wide = size * (if p.disc > 0 then p.disc else 1)
 				p.part.Size = p.size * math.max(wide, 0.02)
-				p.part.CFrame = CFrame.new(at) * Gravity.turned(if p.disc > 1 then angle * 0.6 + 1 else angle)
-				p.part.Transparency = 1 - level
+				p.part.CFrame = CFrame.new(at)
+					* plane
+					* Gravity.turned(if p.disc > 1 then angle * 0.6 + 1 else angle)
+					* p.home
+				p.part.Transparency = 1 - level * (if p.disc > 1 then 0.6 else 1)
 			end
 			rim.place(Gravity.toEye(at), 0.47 * size, angle * 0.8, level, 0.09 * size)
 		end,

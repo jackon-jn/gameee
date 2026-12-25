@@ -109,7 +109,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 	Gravity.gulp(front, 4.2 * might, GULP + 0.03, PALE, if heavy then 20 else 12)
 	Worn.kick(held.char, if heavy then 0.8 else 0.45)
 	task.delay(GULP, function()
-		Gravity.star(front, GOLD, 1.5 * might)
+		Gravity.star(front, GOLD, 1.1 * might)
 		Gravity.rays(front, if heavy then 9 else 6, 5.2 * might, 0.9 * size, 0.24)
 		local throw = Kit.facing(front, (away + Vector3.new(0, 0.5, 0)).Unit)
 		Kit.shoot(SoulKit.LINES, throw, GOLD, math.ceil((if heavy then 16 else 9) * held.scale), 24, 52)
