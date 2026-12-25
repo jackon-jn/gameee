@@ -484,6 +484,10 @@ function Worn.cast(state: State, cast: Cast)
 		end
 		state.gone = os.clock() + home
 		loose(state, 0, home, function()
+			local char = Players.LocalPlayer.Character
+			if char and root:IsDescendantOf(char) and ViewAngle.first() then -- the hand is not seen: from below the picture
+				return CFrame.new(workspace.CurrentCamera.CFrame * Vector3.new(2.4, -2.6, -3) - RING * scale)
+			end
 			return root.CFrame
 		end, where)
 		cast.fly(function()
