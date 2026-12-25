@@ -183,8 +183,9 @@ local function swordStartNow(): (boolean, string?)
 	if not hum or not root then
 		return false, nil
 	end
-	if SurfConfig.inHub(root.Position) then
-		return false, "The hub is no place for sword riding"
+	local refusal = SurfConfig.noSword(root.Position)
+	if refusal then
+		return false, refusal
 	end
 	local char = player.Character :: Model
 	local hit = groundUnder(root, Board.rideOffset(char))
@@ -319,8 +320,9 @@ local function swordStep(r: Ride, dt: number)
 	local S = SurfConfig.SWORD
 	local hum, root = r.hum, r.root
 	local pos = root.Position
-	if SurfConfig.inHub(pos) then
-		note("The hub is no place for sword riding")
+	local refusal = SurfConfig.noSword(pos)
+	if refusal then
+		note(refusal)
 		return endRide(true)
 	end
 	local hit = groundUnder(root, r.offset)

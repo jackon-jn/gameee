@@ -27,7 +27,7 @@ export type Collection = {
 	name: string,
 	have: number,
 	total: number,
-	items: { { name: string, got: boolean } },
+	items: { { name: string, got: boolean, tip: string? } },
 }
 export type Data = {
 	now: number,
@@ -96,10 +96,11 @@ function Ui.parse(raw: any): Data?
 	if type(raw.collections) == "table" then
 		for _, c in raw.collections do
 			if type(c) == "table" then
-				local items: { { name: string, got: boolean } } = {}
+				local items: { { name: string, got: boolean, tip: string? } } = {}
 				for _, it in if type(c.items) == "table" then c.items else {} do
 					if type(it) == "table" then
-						table.insert(items, { name = str(it.name, "?"), got = it.got == true })
+						local tip: string? = if type(it.tip) == "string" then it.tip else nil
+						table.insert(items, { name = str(it.name, "?"), got = it.got == true, tip = tip })
 					end
 				end
 				table.insert(collections, {
@@ -208,11 +209,18 @@ function Ui.list(parent: Instance): ScrollingFrame
 	return scroll
 end
 
--- A row for underlined tabs (Ui.tab) along the top of a page.
-function Ui.tabRow(parent: Instance): Frame
-	local row = Instance.new("Frame")
+-- A row for underlined tabs (Ui.tab) along the top of a page; it scrolls sideways when a phone's page is narrower.
+function Ui.tabRow(parent: Instance): ScrollingFrame
+	local row = Instance.new("ScrollingFrame")
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, -16, 0, 44)
+	row.BorderSizePixel = 0
+	row.CanvasSize = UDim2.new()
+	row.AutomaticCanvasSize = Enum.AutomaticSize.X
+	row.ScrollingDirection = Enum.ScrollingDirection.X
+	row.ScrollBarThickness = 3
+	row.ScrollBarImageColor3 = Ui.INK
+	row.Selectable = false
+	row.Size = UDim2.new(1, -16, 0, 47) -- 44 for the tabs, 3 for the bar
 	row.Position = UDim2.fromOffset(8, 2)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -224,7 +232,7 @@ function Ui.tabRow(parent: Instance): Frame
 end
 
 -- One tab of a tabRow: Theme.openTab(tab, true) underlines it.
-function Ui.tab(row: Frame, name: string, width: number, order: number): TextButton
+function Ui.tab(row: ScrollingFrame, name: string, width: number, order: number): TextButton
 	local tab = Theme.tab(row, name, 16)
 	tab.Size = UDim2.fromOffset(width, 44)
 	tab.LayoutOrder = order
