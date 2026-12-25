@@ -158,8 +158,8 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 			Ink.stroke({
 				path = function(s)
 					local b = a + s * rad(95)
-					local r = far0 + (far1 - far0) * s
-					return mid + Vector3.new(math.cos(b) * r, high * s * s - 1.2 * (1 - s), math.sin(b) * r)
+					local out = far0 + (far1 - far0) * s
+					return mid + Vector3.new(math.cos(b) * out, high * s * s - 1.2 * (1 - s), math.sin(b) * out)
 				end,
 				count = 4,
 				width = (1 + i % 3 * 0.3) * thin,
