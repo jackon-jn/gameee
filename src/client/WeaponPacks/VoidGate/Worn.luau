@@ -19,6 +19,7 @@ local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
 local PASSES = 0.8 -- seconds of the way from the back to the hand
 local ASIDE = 28 -- degrees from the middle of the view: there the scythe hides nobody
+local COLUMN = 0.65 -- and below the eye, where the body of the enemy is: to the side for each stud ahead
 local FRESH = 0.15 -- and the first of them, in which it has to be hidden for real
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
@@ -110,6 +111,9 @@ local function clearView(
 		local rel = eye:PointToObjectSpace(moved * place)
 		local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
 		goal = math.max(goal, math.clamp((ASIDE + 4 - off) / 4, 0, 1))
+		if rel.Z < -0.1 and rel.Y < -0.25 * rel.Z and rel.Y > 1.1 * rel.Z then
+			goal = math.max(goal, math.clamp((COLUMN + 0.1 + math.abs(rel.X) / rel.Z) / 0.1, 0, 1))
+		end
 	end
 	look(head.Position)
 	for i = -12, 12 do -- close: the haft passes near the eye, where a third of a stud is many degrees
