@@ -37,7 +37,7 @@ end
 local PEAK, HEAVY_PEAK, RISE_PEAK = 0.26, 0.1, 1.1
 
 -- Everything together: at full level fast blows overlap and clip.
-local LEVEL = 0.7
+local LEVEL = 0.65
 
 function Sounds.play(role: string, at: Vector3 | BasePart, volume: number, pitch: number?)
 	Kit.play(role, at, { volume = volume * LEVEL, pitch = pitch or 1 })

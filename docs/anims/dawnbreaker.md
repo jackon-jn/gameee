@@ -28,11 +28,13 @@ Seconds are at attack speed 1.
 ## First Light, the last cut
 Each blow that hits adds one charge. A full sword always goes straight to blow 6.
 
-1. A broken ring of light closes round the body and runs into the blade. The shards join, and the edge turns from blue to the red of dawn.
+1. A broken ring of light closes round the body and runs into the blade. The shards join, and the whole blade turns from blue to the red of dawn while a star runs along with its tip. In first person the joined sun gathers before the eyes and streams into the blade.
 2. The cut stays open in the air. Everyone within 14 studs of it is held and drawn to its middle.
 3. After 0.5 and 0.8 s it cracks and tears wider.
 4. At 1.15 s it breaks. The sun, a rim of nine panes with long rays, stands up out of the ground, stones fly, and everyone within 9 studs is hit.
 5. The shards are thrown apart and drift back to the broken end.
+
+Blow 5, the slam, draws one tilted crescent that breaks on the ground; its pieces fly along the crack.
 
 The size follows the height of the target's body. Passives: Daybreak (30 % of a blow also hits those next to the target), Nearer Dawn (each blow in a row is 5 % stronger), Last Dusk (50 % more damage below 30 % health).
 
@@ -48,14 +50,10 @@ A small broken ring of light round the sword arm that closes with the power. It 
 The sword is held across the body, and the nine shards stand over it in a half circle, like the rays of a rising sun. The ring of the arm opens to the same half sun, so that it can be seen from behind. A blocked blow makes the rays shiver, a perfect block flashes them, and a broken guard throws them apart. Motion: Quaternius `Sword_Block`. Rules: [block.md](block.md).
 
 ## Sound
-Deep, short anime swings without steel, with glass-like cracks for the light. Ids, pitch and cut points: `Sounds.luau`; ids by role in `docs/CREDITS.md`. All were chosen by measurement (swings 75 to 94 % of the energy below 200 Hz) and not yet judged by the user's ear. In the game the combo runs at about -20 dB and the last cut 4 to 6 dB louder; the peak is -2.9 dB.
+Deep, short anime swings without steel, with glass-like cracks for the light. Ids, pitch and cut points: `Sounds.luau`; ids by role in `docs/CREDITS.md`. All were chosen by measurement (swings 75 to 94 % of the energy below 200 Hz) and not yet judged by the user's ear. In the game the combo runs at about -20 dB and the last cut 4 to 6 dB louder; the peak is about -2 dB standing and just under 0 dB for one moment while running.
 
 ## Measured in play
-- Running and standing: blade never in the body, at most 89 degrees of turn in a frame, floor touched for one frame at the end of blow 1. Attack speed 2.5: at most 127 degrees, in one frame of blow 5.
-- Damage about 757 per 5 s against a practice dummy.
-- The number of parts is the same before and after 20 s of fighting.
-
-## Open
-- Swap the design and the unlicensed sounds before a public release.
-- Not tested: phone, gamepad, the view of a second player, several wielders at once, attacks with an arm missing, the uploaded pieces in the live place.
-- On the very first use after joining, the sword shows a few seconds late while its pieces load.
+- Blade never in the body. Largest turn in one frame: 63 to 71 degrees standing, 92 to 126 running, 131 at attack speed 2.5.
+- The blade tip is up to 0.7 studs under the ground for about 0.1 s when blow 1 follows the last cut, more on kerbs and at a slow attack speed. Tall grass hides it.
+- Damage 688 per 5 s against a practice dummy.
+- No parts are left over after three combos.
