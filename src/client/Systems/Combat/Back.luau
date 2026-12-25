@@ -206,4 +206,10 @@ function Back.step(
 	return fresh and from ~= nil
 end
 
+-- True while weapon `id` hangs on the back of `char`.
+function Back.on(char: Model, id: string): boolean
+	local now = worn[char]
+	return now ~= nil and now.id == id
+end
+
 return Back
