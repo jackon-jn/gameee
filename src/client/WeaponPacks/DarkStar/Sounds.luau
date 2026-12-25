@@ -89,9 +89,12 @@ end
 
 function voice.reveal(held: Held)
 	after(0.05, held.root, "star_rise", 0.9)
-	after(1.02, held.root, "star_hit", 0.8, 0.9)
-	after(1.08, held.root, "star_burst", 0.45, 1.1)
-	after(1.24, held.root, "star_slam", 0.8)
+	for i = 1, 7 do -- the plates lock, each a little higher
+		after(0.4 + 0.075 * i, held.root, "star_thud", 0.3 + 0.03 * i, 1 + 0.05 * i)
+	end
+	after(0.93, held.root, "star_hit", 0.8, 0.9)
+	after(0.95, held.root, "star_burst", 0.4, 1.1)
+	after(1.07, held.root, "star_slam", 0.85)
 end
 
 function voice.stow(root: BasePart, away: boolean)

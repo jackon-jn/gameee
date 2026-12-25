@@ -17,21 +17,25 @@ local SHRINK, QUIET = 1.2, 1.35 -- it begins to fall in, it is gone
 local SIZES = { 4, 5.2, 6.4, 7.6 } -- of the hole, before and after each beat
 local STONES = 16
 
+local CLOUD: Kit.Spec = table.clone(Gravity.NEBULA)
+CLOUD.size, CLOUD.life, CLOUD.spread, CLOUD.drag = { 3, 7, 9 }, { 0.6, 1.1 }, 25, 4.5
+local DRIFT: Kit.Spec = table.clone(Gravity.NEBULA) -- dust on the ground that runs in on a spiral
+DRIFT.size, DRIFT.life, DRIFT.spread, DRIFT.speed = { 0.8, 2, 0.8 }, { 0.45, 0.7 }, 10, { 1, 1 }
+DRIFT.drag, DRIFT.emission, DRIFT.alpha = 0, 0.35, { 0.9, 0.35, 0.9 }
+
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
-	Gravity.star(heart, GOLD, 2.8 * size)
-	Gravity.rays(heart, 16, 17 * size, 2.6, 0.5)
-	Kit.shape("ball", {
-		cframe = up,
-		from = Vector3.one * 2,
-		to = Vector3.one * 13 * size,
-		color = VIOLET,
-		life = 0.3,
-		alpha = { 0.6, 0.85, 1 },
-	})
-	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 15 * size, 3, 0.55, GOLD, MAGENTA)
+	Gravity.star(heart, GOLD, 5.5 * size)
+	Gravity.rays(heart, 20, 24 * size, 3.2, 0.55)
+	-- a torn shell of crystal and gas, wider than the hole ever was
+	for i = 1, 6 do
+		local way = CFrame.Angles(0, i * math.pi / 3, 0) * Vector3.new(0, 0.35 + 0.5 * (i % 2), -1).Unit
+		Gravity.splinters(heart + way * 2.5 * size, way, 0.35, 4, 40, 1.25 * size)
+		Kit.shoot(CLOUD, Kit.facing(heart + way * 3 * size, way), if i % 2 == 0 then VIOLET else MAGENTA, 3, 18, 34)
+	end
+	Gravity.star(heart, PALE, 4 * size)
+	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 18 * size, 3.6, 0.6, GOLD, MAGENTA)
 	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
-	Gravity.splinters(heart, Vector3.yAxis, 1.45, 14, 34, 1.1 * size)
 	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, 14)
 	Kit.burst(Gravity.NEBULA, up, MAGENTA, 1.7 * size, 9)
 	Kit.burst(Gravity.TWINKLE, up, GOLD, 1.5 * size, math.ceil(22 * scale))
@@ -41,8 +45,8 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	Feel.shake(1.1, heart, 70)
 	local floor = Kit.floor(ground + Vector3.new(0, 2, 0))
 	if floor then
-		Kit.crater(floor, 8 * size, 14, 4, true)
-		Kit.mark(floor, Kit.T.crack, 20 * size, 4, MAGENTA, 0.15)
+		Kit.crater(floor, 8 * size, 14, 2, true)
+		Kit.mark(floor, Kit.T.crack, 22 * size, 1.1, MAGENTA, 0.1)
 		Kit.fling(floor, 12, 38, 0.9)
 	end
 	Sounds.play("star_burst", heart, 1)
@@ -51,14 +55,13 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 end
 
 -- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are.
-return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number)
+return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number, caught: { Model })
 	-- a wearer who looks out of their own head stands under the rings: there the hole is smaller and hangs higher
 	local near = ViewAngle.first()
-	local high = at + Vector3.new(0, (if near then 6.7 else 6.4) * size, 0)
-	local low = at + Vector3.new(0, 2.8 * size, 0)
+	local high = at + Vector3.new(0, (if near then 9.5 else 11) * size, 0)
+	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
-	local swirl = Gravity.ring(6, MAGENTA, VIOLET, 0.85)
 	local fall = Gravity.fall(11 * size, 0.5, VIOLET)
 
 	type Stone = { part: Part, angle: number, far: number, late: number, rise: number }
@@ -79,11 +82,11 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		})
 	end
 
-	local angle, beat, now = 0, 0, 1
+	local angle, beat, now, due, arm = 0, 0, 1, 0, 0
 	Sounds.play("star_open", from, 1)
 	if floor then
-		Kit.crater(floor, 5 * size, 8, 3, false)
-		Kit.mark(floor, Kit.T.crack, 13 * size, 3, VIOLET, 0.2)
+		Kit.crater(floor, 5 * size, 8, 1.4, false)
+		Kit.mark(floor, Kit.T.crack, 13 * size, 1.2, VIOLET, 0.15)
 	end
 	Gravity.star(from, GOLD, 0.8)
 	Cinema.lens(char, 7, BURST, 9)
@@ -110,16 +113,26 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		angle += dt * (5 + 7 * t + 30 * gone)
 		hole.place(there, math.max(wide, 0.05), angle, if gone < 1 then 1 else 0)
 
-		local grown = Gravity.ease(t / 0.3)
-		local pull = 1 - 0.25 * (t / BURST) - 0.75 * gone
-		swirl.place(
-			CFrame.new(at + Vector3.new(0, 0.5 + 0.6 * gone, 0)),
-			9.5 * size * grown * math.max(pull, 0.02),
-			angle * 0.35,
-			0.6 * grown * (1 - gone ^ 3),
-			1.3 * size * math.max(pull, 0.1),
-			0.45
-		)
+		-- dust runs in over the ground on one spiral, and streams rise from everyone who is held
+		due += dt * 26 * math.max(scale, 0.4)
+		while due >= 1 and t < SHRINK - 0.3 do
+			due -= 1
+			arm += 1
+			local turn = t * 4.5 + (arm % 2) * math.pi
+			local out = Vector3.new(math.cos(turn), 0, math.sin(turn))
+			local far = (10 - 3.5 * t / SHRINK) * size
+			local way = (-out + Vector3.new(-out.Z, 0, out.X) * 0.9).Unit
+			local spot = Kit.facing(at + out * far + Vector3.new(0, 0.8, 0), way)
+			local tone = if arm % 3 == 0 and floor then floor.color elseif arm % 2 == 0 then VIOLET else MAGENTA
+			Kit.shoot(DRIFT, spot, tone, 1, 13 * size, 17 * size)
+			if arm % 3 == 0 then
+				for _, body in caught do
+					if body.Parent then
+						Gravity.stream(body:GetPivot().Position, there, if arm % 2 == 0 then GOLD else PALE, 4)
+					end
+				end
+			end
+		end
 		fall.part.CFrame = CFrame.new(there)
 		local on = if t < SHRINK - 0.25 then 1 else 0
 		fall.lines.Rate, fall.dust.Rate = on * (50 + 60 * t) * math.max(scale, 0.5), on * (60 + 90 * t)
@@ -132,7 +145,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 				local r = stone.far * (1 - k ^ 2.2)
 				local y = stone.rise * math.sqrt(k)
 				local spot = at + Vector3.new(math.cos(turn) * r, y, math.sin(turn) * r)
-				stone.part.CFrame = CFrame.new(spot:Lerp(there, k ^ 3)) * CFrame.Angles(9 * k + stone.angle, 7 * k, 0)
+				stone.part.CFrame = CFrame.new(spot:Lerp(there, k ^ 2.2)) * CFrame.Angles(9 * k + stone.angle, 7 * k, 0)
 			end
 		end
 		if gone >= 1 and beat == #BEATS then -- the last breath: all that is left is one small star
@@ -141,7 +154,6 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		end
 	end, function()
 		hole.drop()
-		swirl.drop()
 		fall.part:Destroy()
 		for _, stone in stones do
 			stone.part:Destroy()

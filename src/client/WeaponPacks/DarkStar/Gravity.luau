@@ -108,6 +108,29 @@ local TWINKLE: Kit.Spec = { -- small four-pointed stars that come and go
 }
 Gravity.NEBULA, Gravity.TWINKLE = NEBULA, TWINKLE
 
+local STREAM: Kit.Spec = { -- grains torn out of something and drawn away
+	texture = Kit.T.dot,
+	size = { 0.2, 0.5, 0.08 },
+	life = { 0.24, 0.34 },
+	speed = { 1, 1 },
+	spread = 12,
+	stretch = 0.8,
+	orient = ALONG,
+	emission = 0.9,
+	brightness = 2.6,
+	shades = { 0.3, 0 },
+	alpha = { 0.1, 0, 0.3 },
+}
+
+-- Dust that is torn from `from` and arrives at `to` a third of a second later.
+function Gravity.stream(from: Vector3, to: Vector3, color: Color3, amount: number)
+	local way = to - from
+	if way.Magnitude > 1 then
+		local speed = way.Magnitude / 0.32
+		Kit.shoot(STREAM, Kit.facing(from, way.Unit), color, amount, speed * 0.9, speed * 1.15)
+	end
+end
+
 export type Fall = { part: Part, dust: ParticleEmitter, lines: ParticleEmitter }
 
 -- A ball of space out of whose skin dust and lines of light fall to its middle. `Emit` or `Rate` of its two emitters.
@@ -220,18 +243,41 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------
 
-export type Layer = { width: number, outer: number, colors: ColorSequence, light: number, level: number }
+type Layer = { width: number, outer: number, colors: { Color3 }, texture: string, light: number, level: number }
 
--- From the dark bed to the bright rim. `outer`: where the outer edge of a layer lies, in studs past the head's way.
+-- From the dark bed to the bright rim, colours from the tail to the head. `outer`: where the outer edge of a layer lies,
+-- in studs past the head's way.
 local LAYERS: { Layer } = {
-	{ width = 4.6, outer = 0.5, colors = ColorSequence.new(DEEP, DEEP), light = 0, level = 0.5 },
-	{ width = 3.7, outer = 0.35, colors = ColorSequence.new(VIOLET, MAGENTA), light = 0.6, level = 1 },
-	{ width = 1.9, outer = 0.4, colors = ColorSequence.new(MAGENTA, GOLD), light = 0.6, level = 1 },
-	{ width = 0.8, outer = 0.5, colors = ColorSequence.new(GOLD, PALE), light = 0.8, level = 1 },
+	{ width = 4.4, outer = 0.7, colors = { DEEP, DEEP }, texture = Kit.T.ray, light = 0, level = 0.6 },
+	{ width = 3.9, outer = 0.6, colors = { VIOLET, MAGENTA }, texture = Kit.T.ray, light = 0.5, level = 0.95 },
+	{ width = 2.9, outer = 0.45, colors = { VIOLET, GOLD }, texture = STRIP, light = 0.8, level = 0.75 },
+	{ width = 1.7, outer = 0.5, colors = { MAGENTA, GOLD }, texture = Kit.T.ray, light = 0.7, level = 1 },
+	{ width = 0.75, outer = 0.35, colors = { GOLD, PALE }, texture = Kit.T.ray, light = 0.9, level = 1 },
 }
-local THICK = 0.62 -- how far along a cut is at its widest
+local JOINTS = 8 -- a layer is this many short beams on one circle: one smooth outline, pointed at both ends
 local WIDEST = math.rad(230) -- longer cuts would come round behind the wielder, before the camera
 local OPEN = 0.55 -- how much of its face a cut shows to the one who fights, at least (0 edge-on, 1 all)
+local LINGER = 0.34 -- seconds a cut lives on after the swing
+
+local COMET: Kit.Spec = { -- dust that runs along a cut after the head
+	texture = Kit.T.dot,
+	size = { 0.12, 0.4, 0.05 },
+	life = { 0.22, 0.42 },
+	speed = { 9, 20 },
+	spread = 9,
+	stretch = 0.75,
+	orient = ALONG,
+	emission = 1,
+	brightness = 2.8,
+	shades = { 0.4, 0, -0.2 },
+	alpha = { 0, 0, 0.6 },
+	zOffset = 0.4,
+}
+
+-- How wide a cut is at `k` (0 its tail, 1 its head): a point, a belly two thirds along, a point.
+local function outline(k: number): number
+	return (k / 0.65) ^ 1.3 * (math.max(1 - k, 0) / 0.35) ^ 0.7
+end
 
 -- The crescent the head leaves along `path` (in the space of `root`): it runs out with the hammer in `swing` seconds and
 -- its tail catches up, so it closes to a point.
@@ -253,61 +299,91 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 	end
 
 	if ViewAngle.first() then
-		width *= 0.7
+		width *= 0.55
 	end
 	local hub = Kit.part("Cut")
 	hub.Size = Vector3.one * 0.1
-	type Strip = { beam: Beam, from: Attachment, to: Attachment, layer: Layer, front: boolean }
+	type Strip = { layer: Layer, points: { Attachment }, beams: { Beam } }
 	local strips: { Strip } = {}
 	for i, layer in LAYERS do
-		for _, front in { false, true } do
-			local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
-			from.Parent, to.Parent = hub, hub
-			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = from, to, false, 24
-			beam.Texture, beam.TextureMode, beam.TextureLength = STRIP, Enum.TextureMode.Stretch, 0.5
-			beam:SetTextureOffset(if front then 0.5 else 0)
-			beam.TextureSpeed = 0
-			local half = layer.colors.Keypoints[1].Value:Lerp(layer.colors.Keypoints[2].Value, 0.6)
-			beam.Color = if front
-				then ColorSequence.new(half, layer.colors.Keypoints[2].Value)
-				else ColorSequence.new(layer.colors.Keypoints[1].Value, half)
-			beam.LightEmission, beam.LightInfluence = layer.light, 0
-			beam.Brightness, beam.ZOffset = if layer.light > 0 then 1.7 else 1, 0.05 * i
-			beam.Parent = hub
-			table.insert(strips, { beam = beam, from = from, to = to, layer = layer, front = front })
+		local strip: Strip = { layer = layer, points = {}, beams = {} }
+		for j = 0, JOINTS do
+			local point = Instance.new("Attachment")
+			point.Parent = hub
+			strip.points[j + 1] = point
+			if j > 0 then
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = strip.points[j], point
+				beam.FaceCamera, beam.Segments = false, 8
+				beam.Texture, beam.TextureMode, beam.TextureSpeed = layer.texture, Enum.TextureMode.Stretch, 0
+				beam.TextureLength = 1 / JOINTS
+				beam:SetTextureOffset((j - 1) / JOINTS)
+				local tail, head = layer.colors[1], layer.colors[2]
+				beam.Color = ColorSequence.new(tail:Lerp(head, (j - 1) / JOINTS), tail:Lerp(head, j / JOINTS))
+				beam.LightEmission, beam.LightInfluence = layer.light, 0
+				beam.Brightness, beam.ZOffset = if layer.light > 0 then 1.8 else 1, 0.05 * i
+				beam.Parent = hub
+				strip.beams[j] = beam
+			end
 		end
+		table.insert(strips, strip)
+	end
+	local streams: { { at: Attachment, dust: ParticleEmitter, k: number } } = {}
+	for i, k in { 0.4, 0.62, 0.82, 0.95 } do
+		local at = Instance.new("Attachment")
+		at.Parent = hub
+		local dust = Kit.emitter(COMET, if i % 2 == 0 then PALE else GOLD, 1)
+		dust.Rate, dust.Enabled, dust.Parent = 0, true, at
+		table.insert(streams, { at = at, dust = dust, k = k })
 	end
 	hub.Parent = Kit.folder()
-	local life = swing + 0.3
+
+	-- a point of the circle at `k` of the sweep, `r` from its middle: X runs with the head, Y is the axle
+	local function spot(k: number, r: number): CFrame
+		local turn = (k - 0.5) * sweep
+		local along = Vector3.new(-math.sin(turn), math.cos(turn), 0)
+		return CFrame.fromMatrix(Vector3.new(math.cos(turn), math.sin(turn), 0) * r, along, Vector3.zAxis)
+	end
+	local life = swing + LINGER
 	Gravity.run(life, function(_, _, t)
 		hub.CFrame = root.CFrame * frame
 		local head = math.min(t / swing, 1)
-		local tail = math.min(math.clamp((t - swing * 0.45) / (life - swing * 0.45), 0, 1) ^ 1.6, head)
-		local thick = tail + (head - tail) * THICK
+		local late = math.clamp((t - swing * 0.75) / (life - swing * 0.75), 0, 1)
+		local tail = math.min(late ^ 1.8, head)
 		local full = width * math.clamp((head - tail) * 2.2, 0, 1) -- a short cut is a narrow one
+		local gone = math.clamp((t - swing) / LINGER, 0, 1)
+		local arc = math.max((head - tail) / JOINTS * sweep, 1e-3)
 		for _, s in strips do
-			local a, b = if s.front then thick else tail, if s.front then head else thick
-			local arc = math.max((b - a) * sweep, 1e-3)
-			local wide = s.layer.width * full
-			for j, point in { s.from, s.to } do
-				local turn = ((if j == 1 then a else b) - 0.5) * sweep
-				local out = Vector3.new(math.cos(turn), math.sin(turn), 0)
-				local along = Vector3.new(-math.sin(turn), math.cos(turn), 0)
-				local broad = (j == 1) == s.front
-				local r = path.radius + (s.layer.outer * full) - (if broad then wide / 2 else 0)
-				point.CFrame = CFrame.fromMatrix(out * r, along, Vector3.zAxis)
-				local bend = 4 / 3 * math.tan(arc / 4) * r
-				if j == 1 then
-					s.beam.CurveSize0, s.beam.Width0 = bend, if broad then wide else 0
-				else
-					s.beam.CurveSize1, s.beam.Width1 = bend, if broad then wide else 0
+			local before, faint = 0, 1
+			for j, point in s.points do
+				local k = (j - 1) / JOINTS
+				local wide = s.layer.width * full * outline(k)
+				local r = path.radius + s.layer.outer * width - wide / 2
+				point.CFrame = spot(tail + (head - tail) * k, r)
+				-- the tail thins out first
+				local alpha = 1 - s.layer.level * math.clamp(k * 3 + 0.15 - gone, 0, 1) * (1 - gone ^ 3)
+				if j > 1 then
+					local beam = s.beams[j - 1]
+					local bend = 4 / 3 * math.tan(arc / 4) * r
+					beam.CurveSize0, beam.CurveSize1 = bend, bend
+					beam.Width0, beam.Width1 = before, wide
+					beam.Transparency = NumberSequence.new(faint, alpha)
 				end
+				before, faint = wide, alpha
 			end
-			local gone = math.clamp((t - swing) / (life - swing), 0, 1) ^ 2
-			s.beam.Transparency = NumberSequence.new(1 - s.layer.level * (1 - 0.6 * gone))
+		end
+		for _, stream in streams do
+			local k = tail + (head - tail) * stream.k
+			stream.at.CFrame = spot(k, path.radius - 0.5 * width) * CFrame.Angles(0, 0, -math.pi / 2)
+			stream.dust.Rate = if gone < 0.4 then 75 * width else 0
 		end
 	end, function()
-		hub:Destroy()
+		for _, strip in strips do
+			for _, beam in strip.beams do
+				beam:Destroy()
+			end
+		end
+		task.delay(COMET.life[2], hub.Destroy, hub) -- the last grains end by themselves
 	end)
 end
 
@@ -361,7 +437,8 @@ function Gravity.hole(): Hole
 			end
 		end
 	end
-	local rim = Gravity.ring(3, GOLD, MAGENTA, 1.05)
+	-- a thin edge of light with gaps in it, and a wider, cooler one that turns against it
+	local rim, haze = Gravity.ring(2, PALE, GOLD, 0.7), Gravity.ring(3, MAGENTA, VIOLET, 0.8)
 	return {
 		place = function(at, size, angle, level)
 			-- one steady plane, leaning toward the eye, in which both rings turn
@@ -377,7 +454,9 @@ function Gravity.hole(): Hole
 					* p.home
 				p.part.Transparency = 1 - level * (if p.disc > 1 then 0.5 else 1)
 			end
-			rim.place(Gravity.toEye(at), 0.47 * size, angle * 0.8, level, 0.09 * size)
+			local eye = Gravity.toEye(at)
+			rim.place(eye, 0.46 * size, angle * 0.8, level, 0.055 * size)
+			haze.place(eye, 0.56 * size, -angle * 0.45, level * 0.7, 0.13 * size)
 		end,
 		drop = function()
 			if model then
@@ -385,6 +464,7 @@ function Gravity.hole(): Hole
 			end
 			hub:Destroy()
 			rim.drop()
+			haze.drop()
 		end,
 	}
 end
@@ -496,6 +576,28 @@ end
 function Gravity.star(at: Vector3, color: Color3, size: number)
 	-- in first person it is lit right before the eye
 	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.32 else size, 1)
+end
+
+-- Stones that break out of the ground round `floor`, hang for a moment and are drawn into the head.
+function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: number, head: () -> Vector3)
+	for i = 1, amount do
+		local part = Kit.part("Stone")
+		local wide = size * (0.6 + 0.6 * math.random())
+		part.Size, part.Color, part.Material = Vector3.new(wide, wide * 0.7, wide * 1.2), floor.color, floor.material
+		part.Transparency, part.Parent = 0, Kit.folder()
+		local turn = i / amount * 2 * math.pi + math.random()
+		local far = radius * (0.5 + 0.5 * math.random())
+		local start = floor.position + Vector3.new(math.cos(turn) * far, -wide / 2, math.sin(turn) * far)
+		local high = 2 + 2.4 * math.random()
+		Gravity.run(0.85 + 0.2 * math.random(), function(_, k)
+			local up = start + Vector3.new(0, high * Gravity.ease(k * 1.8), 0)
+			local fall = math.clamp((k - 0.55) / 0.45, 0, 1) ^ 2
+			part.CFrame = CFrame.new(up:Lerp(head(), fall)) * CFrame.Angles(4 * k + i, 3 * k, i)
+			part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2) * (1 - 0.75 * fall)
+		end, function()
+			part:Destroy()
+		end)
+	end
 end
 
 return Gravity

@@ -15,8 +15,8 @@ return {
 		mesh = 85187956028239,
 		middle = Vector3.new(0, 3.05, 0),
 		veil = 0,
-		color = Color3.fromRGB(12, 4, 24),
-		material = Enum.Material.SmoothPlastic,
+		color = Color3.fromRGB(7, 2, 15), -- unlit: a shaded ball with a highlight reads as a glass marble
+		material = Enum.Material.Neon,
 	},
 	{ name = "Disc", mesh = 118406547339999, middle = Vector3.new(0.0249, 3.0527, 0.0039), veil = 0 },
 	{ name = "Core", mesh = 115866053762345, middle = Vector3.new(1.262, 3.05, 0), veil = 0 },

@@ -1,11 +1,13 @@
 --!strict
 -- The Dark Star while it is held: the plates of its head stand further open and more caught splinters circle it with every
--- blow, the ring of fire turns faster, star dust falls into the hole, and a small ring of light goes round the arm.
--- Also the star dust behind a swing, and the first draw, when the head gathers round a new-born hole.
+-- blow, the ring of fire turns faster, crystal dust comes loose along its claws and falls into the hole, and a few grains
+-- run down the arm that carries it. Also the star dust behind a swing, and the first draw, when the head is built round
+-- a new-born hole.
 local Client = script.Parent.Parent.Parent
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
+local WeaponModels = require(Client.WeaponModels)
 
 local Gravity = require(script.Parent.Gravity)
 
@@ -13,7 +15,9 @@ local Worn = {}
 
 local HEAD = Gravity.HEAD
 local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA
-local FORMED = 1.08 -- seconds into the first draw at which the head closes: the motion lets it drop there
+-- the first draw, in seconds: the hole lights, the plates come in one after the other, the last one is in, the ground
+local LIT, FIRST, APART, FLIGHT, FORMED, LANDED, SHOWN = 0.14, 0.2, 0.075, 0.28, 0.93, 1.07, 1.14
+local ORDER = { "FrontLow", "TailLow", "FrontMid", "TailMid", "FrontTop", "TailTop", "Crown" }
 local HUNGER = 6 -- seconds until the head has forgotten its last blow
 local CAUGHT = 4 -- splinters in its orbit when it is full
 
@@ -23,7 +27,7 @@ type State = {
 	at: number, -- os.clock() of the last blow
 	kick: number, -- the plates are knocked apart, settles by itself
 	raised: number, -- os.clock() of the last block
-	form: number, -- os.clock() of the first draw
+	model: Model?, -- the hammer in the hand
 	cut: number, -- 0 no swing, 1 a swing, more: a mighty one
 }
 
@@ -32,7 +36,7 @@ local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
 local function stateOf(char: Model): State
 	local s = states[char]
 	if not s then
-		s = { eaten = 0, at = -99, kick = 0, raised = -99, form = -99, cut = 0 }
+		s = { eaten = 0, at = -99, kick = 0, raised = -99, model = nil, cut = 0 }
 		states[char] = s
 	end
 	return s
@@ -125,14 +129,74 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 	alpha = { 0, 0.1, 1 },
 }
 
+local GRAIN: Kit.Spec = { -- comes loose from a claw of the head and falls into the hole
+	texture = Kit.T.dot,
+	size = { 0.05, 0.2, 0.14, 0.03 },
+	life = { 0.6, 1 },
+	speed = { 1.1, 2 },
+	spread = 24,
+	emission = 0.9,
+	brightness = 2.4,
+	shades = { 0, 0.4 },
+	alpha = { 0.3, 0, 0.2 },
+	locked = true,
+}
+local VEIL: Kit.Spec = { -- a torn shred of violet gas drawn along with it
+	texture = "rbxassetid://13013256540",
+	grid = Enum.ParticleFlipbookLayout.Grid4x4,
+	size = { 0.5, 1, 0.5 },
+	life = { 0.7, 1.1 },
+	speed = { 0.9, 1.5 },
+	spread = 20,
+	rot = { 0, 360 },
+	rotSpeed = { -60, 60 },
+	emission = 0.5,
+	brightness = 1.3,
+	alpha = { 1, 0.62, 1 },
+	locked = true,
+}
+local TRICKLE: Kit.Spec = { -- runs down the arm
+	texture = Kit.T.dot,
+	size = { 0.04, 0.13, 0.03 },
+	life = { 0.6, 1.1 },
+	speed = { 0.1, 0.5 },
+	spread = 180,
+	accel = Vector3.new(0, -2.5, 0),
+	emission = 1,
+	brightness = 2.4,
+	alpha = { 0.2, 0, 0.5 },
+}
+
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local char, handle = held.char, held.root
 	local arm = char:FindFirstChild("Right Arm")
 	local plates, disc, discHome = platesOf(model)
 
 	local fall = Gravity.fall(2, 0.55, VIOLET)
-	local orbit = Gravity.ring(2, GOLD, MAGENTA, 0.8)
-	local cuff = Gravity.ring(2, GOLD, VIOLET, 0.85)
+	stateOf(char).model = model
+	local loose: { Instance } = {}
+	local grains: { ParticleEmitter }, veils: { ParticleEmitter } = {}, {}
+	for i, plate in plates do
+		local at = Instance.new("Attachment")
+		local spot = plate.home.Position
+		at.CFrame = Kit.facing(spot, (HEAD - spot).Unit)
+		at.Parent = handle
+		table.insert(loose, at)
+		for list, spec in { [grains] = GRAIN, [veils] = VEIL } :: { [{ ParticleEmitter }]: Kit.Spec } do
+			local e = Kit.emitter(spec, if spec == VEIL then VIOLET elseif i % 2 == 0 then GOLD else MAGENTA, 1)
+			e.Rate, e.Enabled, e.Parent = 0, true, at
+			table.insert(list, e)
+		end
+	end
+	local trickle: ParticleEmitter?
+	if arm and arm:IsA("BasePart") then
+		local at = Instance.new("Attachment")
+		at.Position, at.Parent = Vector3.new(0, -0.5, 0), arm
+		local e = Kit.emitter(TRICKLE, GOLD, 1)
+		e.Rate, e.Enabled, e.Parent = 0, true, at
+		trickle = e
+		table.insert(loose, at)
+	end
 	local chips: { { part: BasePart, size: Vector3, show: number } } = {}
 	for i = 1, CAUGHT do
 		local part = Gravity.chip(i, 0.32)
@@ -167,35 +231,22 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		angle += dt * (1.6 + 5 * full + 9 * shield + 12 * s.kick)
 		spin(disc, discHome, angle)
 
-		-- the first draw: the plates come in on a spiral and slam shut round the hole
-		local forming = now - s.form
-		local far = if forming < FORMED then 1 - math.clamp((forming - 0.6) / (FORMED - 0.6), 0, 1) ^ 2 else 0
 		for _, plate in plates do
 			local breath = 0.05 * math.sin(clock * 1.9 + plate.seed) * level
-			local move = plate.out * (open + breath * 2 + s.kick * 1.1)
-			local at = CFrame.new(move) * plate.home
-			if far > 0 then
-				local turn = CFrame.Angles(0, far * (2.4 + 0.4 * plate.seed), 0)
-				local lean = CFrame.Angles(far * 1.4, far * plate.seed, far * 0.9)
-				at = CFrame.new(HEAD) * turn * CFrame.new(plate.out * far * 14 - HEAD) * at * lean
-			end
-			plate.weld.C0 = at
+			plate.weld.C0 = CFrame.new(plate.out * (open + breath * 2 + s.kick * 1.1)) * plate.home
 		end
 
 		-- what falls into it
 		fall.part.CFrame = CFrame.new(heart)
 		fall.dust.Rate = level * (10 + 34 * full + 50 * shield)
 		fall.lines.Rate = level * (2 + 12 * full + 34 * shield) * held.scale
-		local tilt = steel * CFrame.Angles(math.rad(66), 0, math.rad(20))
-		local round = if shield > 0.05 then tilt:Lerp(Gravity.toEye(heart), shield * 0.8) else tilt
-		orbit.place(
-			round.Rotation + heart,
-			1.55 + 0.35 * open + 0.5 * shield,
-			angle * 0.7,
-			level * math.clamp(0.2 + 0.7 * full + shield, 0, 0.95),
-			0.22 + 0.3 * full + 0.3 * shield,
-			0.12
-		)
+		for i, e in grains do
+			e.Rate = level * (5 + 9 * full + 26 * shield + 30 * s.kick)
+			veils[i].Rate = level * (1.5 + 2.5 * full + 4 * shield)
+		end
+		if trickle then
+			trickle.Rate = level * (4 + 5 * full)
+		end
 
 		-- the splinters it has caught
 		for i, chip in chips do
@@ -215,91 +266,139 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 			end
 		end
 
-		if arm and arm:IsA("BasePart") then
-			cuff.place(
-				arm.CFrame * CFrame.new(0, -0.35, 0) * CFrame.Angles(0.25, 0, 0.12),
-				0.84,
-				clock * 2.6,
-				level * 0.75,
-				0.16
-			)
-		end
-
 		local cutting = s.cut > 0 and level > 0.3
 		dust.Rate = if cutting then 130 * s.cut * math.max(held.scale, 0.5) else 0
 	end
 
 	function worn.drop()
-		local from = level
 		fall.dust.Rate, fall.lines.Rate, dust.Rate = 0, 0, 0
 		for _, chip in chips do
 			chip.part:Destroy()
 		end
-		Gravity.run(0.3, function(_, k)
-			orbit.place(CFrame.new(fall.part.Position), 1.55 * (1 - k), angle + 3 * k, from * 0.4 * (1 - k), 0.25)
-			if arm and arm:IsA("BasePart") then
-				cuff.place(arm.CFrame * CFrame.new(0, -0.35, 0), 0.84, 3 * k, from * 0.7 * (1 - k), 0.16)
+		for _, list in { grains, veils } do
+			for _, e in list do
+				e.Rate = 0
 			end
-		end, function()
-			orbit.drop()
-			cuff.drop()
+		end
+		if trickle then
+			trickle.Rate = 0
+		end
+		task.delay(0.6, function() -- the last grains end by themselves
 			mouth:Destroy()
 			fall.part:Destroy()
+			for _, at in loose do
+				at:Destroy()
+			end
 		end)
 	end
 	return worn
 end
 
--- The first draw. The empty fist goes up; a star lights over it, goes dark and becomes the hole, light falls to it from
--- all round, the crystal comes in and closes, and then the thing has its weight.
+-- The first draw. The shaft is there from the start; a star lights at its top and becomes the hole, and the plates of the
+-- head come round the wielder one after the other and lock, the crown last. Then the thing has its weight. The game
+-- fades the real hammer in late, so what forms here is a copy that is gone when the real one is there.
 function Worn.reveal(held: Held)
 	local char, handle = held.char, held.root
 	local s = stateOf(char)
-	s.form, s.eaten, s.at = os.clock(), 0, -99
-	local hole = Gravity.hole()
-	local fall = Gravity.fall(8, 0.5, VIOLET)
-	local round = Gravity.ring(4, GOLD, VIOLET, 0.75)
-	local turned = 0
-	local lit = false
-	Gravity.run(FORMED, function(dt, k, t)
-		local heart = handle.CFrame * HEAD
-		local grown = Gravity.ease((t - 0.2) / 0.3)
-		local shut = math.clamp((t - 0.75) / (FORMED - 0.75), 0, 1) ^ 2
-		turned += dt * (6 + 16 * k)
-		if t > 0.12 and not lit then
-			lit = true
-			Gravity.star(heart, PALE, 1.5)
+	s.eaten, s.at = 0, -99
+	local hub = Kit.part("Forming")
+	hub.Size, hub.CFrame, hub.Parent = Vector3.one * 0.1, handle.CFrame, Kit.folder()
+	local copy = WeaponModels.attach(Gravity.ID, hub, CFrame.identity, Kit.folder())
+	local plates: { [string]: Plate } = {}
+	local staff: BasePart?
+	if copy then
+		for _, plate in platesOf(copy) do
+			local part = plate.weld.Part1 :: BasePart
+			plates[part.Name] = plate
 		end
-		hole.place(heart, math.max(grown * (2.3 - 1.3 * shut), 0.05), turned, if t > 0.2 then 1 - shut ^ 6 else 0)
+		for _, part in copy:GetChildren() do
+			if part:IsA("BasePart") then
+				part.Transparency = 1
+				staff = if part.Name == "Staff" then part else staff
+			end
+		end
+	end
+	local hole = Gravity.hole()
+	local fall = Gravity.fall(7, 0.45, VIOLET)
+	local turned, shock, locked, lit, closed, landed = 0, 0, 0, false, false, false
+
+	Gravity.run(SHOWN, function(dt, k, t)
+		hub.CFrame = handle.CFrame
+		local form = s.model and s.model:FindFirstChild("Form")
+		if form and form:IsA("BasePart") then
+			form.Transparency = if k < 1 then 1 else 0 -- the shared light would give the whole outline away
+		end
+		local heart = handle.CFrame * HEAD
+		if staff then
+			staff.Transparency = math.clamp(1 - t / 0.1, 0, 1)
+		end
+		if t > LIT and not lit then
+			lit = true
+			Gravity.star(heart, PALE, 1.1)
+		end
+		turned += dt * (8 + 10 * k)
+		local grown = Gravity.ease((t - LIT) / 0.25)
+		hole.place(heart, math.max(grown * (1.5 - 0.5 * math.clamp((t - 0.6) / 0.3, 0, 1)), 0.05), turned, grown)
 		fall.part.CFrame = CFrame.new(heart)
-		fall.lines.Rate = if t > 0.15 and t < 0.85 then 90 else 0
-		fall.dust.Rate = if t > 0.1 and t < 0.85 then 150 else 0
-		local flat = CFrame.new(heart) * CFrame.Angles(0.3, 0, 0.22)
-		round.place(flat, 5.4 - 4 * shut - 1.6 * k, turned * 0.5, grown * (1 - shut), 0.8 - 0.4 * k, 0.3)
+		fall.lines.Rate = if t > LIT and t < 0.8 then 46 else 0
+		fall.dust.Rate = if t > LIT and t < 0.8 then 110 else 0
+
+		shock *= math.exp(-dt * 16)
+		for i, name in ORDER do
+			local plate = plates[name]
+			local come = math.clamp((t - FIRST - APART * (i - 1)) / FLIGHT, 0, 1)
+			if plate and come > 0 then
+				local part = plate.weld.Part1 :: BasePart
+				local far = 1 - come ^ 1.7
+				part.Transparency = if come > 0.12 then 0 else 1
+				local way = CFrame.new(plate.out.Unit * far * 5.5 - Vector3.new(0, far * 2.2, 0))
+				local lean = CFrame.new(plate.home.Position)
+					* CFrame.Angles(far * 2.2, far * (1 + plate.seed), far * 1.4)
+					* CFrame.new(-plate.home.Position)
+				plate.weld.C0 = CFrame.new(HEAD)
+					* CFrame.Angles(0, far * 3.6, 0)
+					* way
+					* CFrame.new(-HEAD + (if far == 0 then plate.out * shock else Vector3.zero))
+					* lean
+					* plate.home
+				if come == 1 and locked < i then -- it bites: the others jump, a spark at the joint
+					locked, shock = i, 0.8
+					local joint = handle.CFrame * plate.home.Position
+					Gravity.star(joint, if i % 2 == 0 then MAGENTA else GOLD, 0.6)
+					Gravity.splinters(joint, joint - heart, 0.9, 2, 14, 0.22)
+				end
+			end
+		end
+
+		if t >= FORMED and not closed then
+			closed = true
+			s.kick, s.eaten, s.at = 0.7, 0.5, os.clock() - HUNGER + 1
+			Gravity.star(heart, GOLD, 1.7)
+			Gravity.rays(heart, 7, 5, 0.7, 0.22)
+			Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 0.6, 5)
+			Kit.burst(Gravity.TWINKLE, CFrame.new(heart), GOLD, 0.8, 9)
+			Kit.flash(heart, VIOLET, 12)
+		end
+		if t >= LANDED and not landed then
+			landed = true
+			local floor = Kit.floor(heart + Vector3.new(0, 2, 0))
+			if floor then
+				Kit.crater(floor, 2.8, 7, 2, false)
+				Kit.mark(floor, Kit.T.crack, 7, 1.6, MAGENTA, 0.25)
+				Kit.fling(floor, 7, 18, 0.45)
+				Gravity.lift(floor, 5, 3, 0.4, function()
+					return handle.CFrame * HEAD
+				end)
+			end
+			Feel.shake(0.6, heart, 40)
+		end
 	end, function()
 		hole.drop()
-		round.drop()
-		task.delay(0.6, function()
-			fall.part:Destroy()
-		end)
-		local heart = handle.CFrame * HEAD
-		s.kick, s.eaten, s.at = 0.9, 0.5, os.clock() - HUNGER + 1
-		Gravity.star(heart, PALE, 2.4)
-		Gravity.rays(heart, 9, 6, 0.9, 0.32)
-		Gravity.wave(CFrame.new(heart) * CFrame.Angles(0.2, 0, 0.15), 6.5, 1.1, 0.42, GOLD, VIOLET)
-		Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 0.8, 7)
-		Kit.burst(Gravity.TWINKLE, CFrame.new(heart), GOLD, 0.8, 10)
-		Kit.flash(heart, VIOLET, 14)
-		Feel.shake(0.35, heart, 40)
-		task.delay(0.16, function() -- it falls to the ground before the feet
-			local floor = Kit.floor(handle.CFrame * HEAD + Vector3.new(0, 2, 0))
-			if floor then
-				Kit.crater(floor, 2.6, 6, 2.5, false)
-				Kit.mark(floor, Kit.T.crack, 6, 2.5, MAGENTA, 0.3)
-				Kit.fling(floor, 6, 16, 0.4)
-				Feel.shake(0.5, floor.position, 40)
-			end
-		end)
+		hub:Destroy()
+		if copy then
+			copy:Destroy()
+		end
+		task.delay(0.6, fall.part.Destroy, fall.part)
 	end)
 end
 

@@ -56,13 +56,21 @@ local function slam(held: Worn.Held, whole: boolean)
 	end
 	local size = if whole then 1.4 else 1
 	local at = floor.position
-	Kit.crater(floor, 4.4 * size, 9, 3, whole)
-	Kit.mark(floor, Kit.T.crack, 10 * size, 3, MAGENTA, 0.2)
-	Kit.fling(floor, 8, 26, 0.6)
-	Gravity.wave(CFrame.new(at + Vector3.new(0, 0.5, 0)), 8.5 * size, 1.7, 0.42, GOLD, VIOLET)
-	Gravity.rays(at + Vector3.new(0, 0.4, 0), 9, 7 * size, 1.1, 0.3)
-	Kit.burst(Gravity.NEBULA, CFrame.new(at + Vector3.new(0, 1, 0)), VIOLET, size, 6)
-	Feel.shake(0.6 * size, at, 45)
+	Kit.crater(floor, 5 * size, 11, 2.5, true)
+	Kit.mark(floor, Kit.T.crack, 15 * size, 2.2, VIOLET, 0) -- light from below: a wide violet crack, a hot one in it
+	Kit.mark(floor, Kit.T.crack, 9 * size, 1.6, GOLD, 0.1)
+	Kit.flash(at + Vector3.new(0, 1.5, 0), VIOLET, 22)
+	Kit.fling(floor, 10, 32, 0.8)
+	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
+		return held.root.CFrame * Gravity.HEAD
+	end)
+	Gravity.wave(CFrame.new(at + Vector3.new(0, 0.5, 0)), 10.5 * size, 2, 0.42, GOLD, VIOLET)
+	Gravity.rays(at + Vector3.new(0, 0.4, 0), 12, 11 * size, 1.4, 0.34)
+	for i = 1, 8 do -- a low ring of dust runs out
+		local way = CFrame.Angles(0, i * math.pi / 4, 0).LookVector
+		Kit.shoot(Gravity.NEBULA, Kit.facing(at + way * 2 + Vector3.new(0, 0.7, 0), way), VIOLET, 1, 16, 24)
+	end
+	Feel.shake(1 * size, at, 45)
 	Sounds.play("star_slam", at, 1)
 end
 
@@ -113,19 +121,30 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 	local size = sizeOf(target)
 	local away = (at - root.Position) * Vector3.new(1, 0, 1)
 	away = if away.Magnitude > 0.1 then away.Unit else root.CFrame.LookVector
-	local front = at - away * size
-	local might = (if heavy then 1.5 else 1) * size
+	local might = (if heavy then 1.45 else 1) * size
+	-- over the shoulders of whoever fights, so that they see it past their own body
+	local front = at - away * size + Vector3.new(0, 1.1 * size, 0)
+	local heart = held.root.CFrame * Gravity.HEAD
 	Gravity.gulp(front, 4.2 * might, GULP + 0.03, PALE, if heavy then 20 else 12)
+	Gravity.stream(at + away * 2 * size, heart, GOLD, math.ceil((if heavy then 22 else 14) * held.scale))
+	Gravity.stream(at + Vector3.new(0, 1, 0), heart, MAGENTA, 8)
+	local floor = Kit.floor(at + away * 2)
+	if floor and at.Y - floor.position.Y < 6 then -- the ground under it comes along
+		Kit.shoot(Gravity.NEBULA, Kit.facing(floor.position + Vector3.new(0, 0.4, 0), -away), floor.color, 4, 12, 24)
+	end
 	Worn.kick(held.char, if heavy then 0.8 else 0.45)
+	Feel.hitstop(if heavy then 0.09 else 0.055, { held.char, target })
 	task.delay(GULP, function()
-		Gravity.star(front, GOLD, 1.1 * might)
-		Gravity.rays(front, if heavy then 9 else 6, 5.2 * might, 0.9 * size, 0.24)
+		Gravity.star(front, GOLD, 1.9 * might)
+		Gravity.star(front, PALE, 1.1 * might)
+		Kit.flash(front, GOLD, 18)
+		Gravity.rays(front, if heavy then 13 else 9, 8.5 * might, 1.1 * size, 0.24)
 		local throw = Kit.facing(front, (away + Vector3.new(0, 0.5, 0)).Unit)
 		Kit.shoot(SoulKit.LINES, throw, GOLD, math.ceil((if heavy then 16 else 9) * held.scale), 24, 52)
-		Kit.burst(Gravity.NEBULA, CFrame.new(front), VIOLET, 0.75 * might, if heavy then 7 else 4)
-		Kit.burst(Gravity.TWINKLE, CFrame.new(front), GOLD, 0.7 * might, if heavy then 8 else 4)
-		Gravity.splinters(front, throw.UpVector, 0.8, if heavy then 7 else 4, 26, 0.42 * size)
-		Gravity.wave(Kit.facing(front, away), 3.4 * might, 0.75 * might, 0.34, GOLD, MAGENTA)
+		Kit.burst(Gravity.NEBULA, CFrame.new(front), VIOLET, 0.8 * might, if heavy then 7 else 4)
+		Kit.burst(Gravity.TWINKLE, CFrame.new(front), GOLD, 0.8 * might, if heavy then 9 else 5)
+		Gravity.splinters(front, throw.UpVector, 0.9, if heavy then 8 else 5, 28, 0.5 * size)
+		Gravity.wave(Kit.facing(front, away), 4.2 * might, 0.8 * might, 0.34, GOLD, MAGENTA)
 	end)
 end
 
@@ -134,7 +153,7 @@ function Pack.storm(held: Worn.Held, at: Vector3, caught: { Model })
 	for _, body in caught do
 		size = math.max(size, sizeOf(body))
 	end
-	storm(held.char, held.root.CFrame * Gravity.HEAD, at, math.min(size, 2), held.scale)
+	storm(held.char, held.root.CFrame * Gravity.HEAD, at, math.min(size, 2), held.scale, caught)
 end
 
 function Pack.raise(held: Worn.Held)
@@ -143,13 +162,21 @@ function Pack.raise(held: Worn.Held)
 end
 
 -- The hole eats the blow. Met at the right moment it gives it back; broken, it loses what it had caught.
-function Pack.block(held: Worn.Held, kind: string, _mine: boolean)
+function Pack.block(held: Worn.Held, kind: string, mine: boolean)
 	local root = rootOf(held.char)
 	if not root then
 		return
 	end
 	local heart = held.root.CFrame * Gravity.HEAD
 	local ahead = root.CFrame.LookVector
+	local floor = Kit.floor(root.Position)
+	if mine and kind ~= "parry" then -- the weight of the blow drives them back
+		root.AssemblyLinearVelocity -= ahead * (if kind == "guardBreak" then 34 else 20)
+	end
+	if floor and kind ~= "parry" then
+		Kit.shoot(Gravity.NEBULA, Kit.facing(floor.position + Vector3.new(0, 0.4, 0), -ahead), floor.color, 5, 8, 18)
+	end
+	Feel.shake(if kind == "blockHit" then 0.3 else 0.6, heart, 30)
 	if kind == "parry" then
 		Worn.kick(held.char, 1)
 		Gravity.star(heart, GOLD, 1.5)
@@ -168,9 +195,19 @@ function Pack.block(held: Worn.Held, kind: string, _mine: boolean)
 		Sounds.play("star_thud", heart, 1, 0.9)
 		Sounds.play("star_block", heart, 0.8, 0.8)
 	else
-		Worn.kick(held.char, 0.35)
-		Gravity.gulp(heart + ahead * 1.5, 4, 0.16, GOLD, 20)
-		task.delay(0.13, Gravity.star, heart, GOLD, 0.7)
+		-- the blow stops as light before the hole, bends into it and is gone; the ring of fire flares
+		Worn.kick(held.char, 0.75)
+		local before = heart + ahead * 3
+		Gravity.star(before, PALE, 1.2)
+		Gravity.stream(before + root.CFrame.RightVector * 2.5, heart, GOLD, 16)
+		Gravity.stream(before - root.CFrame.RightVector * 2.5, heart, MAGENTA, 16)
+		Gravity.gulp(heart + ahead, 5, 0.2, GOLD, 26)
+		task.delay(0.16, function()
+			local eye = held.root.CFrame * Gravity.HEAD
+			Gravity.star(eye, GOLD, 1.2)
+			Gravity.wave(Gravity.toEye(eye), 3.2, 0.7, 0.3, GOLD, MAGENTA)
+			Kit.flash(eye, GOLD, 12)
+		end)
 		Sounds.play("star_block", heart, 0.9)
 		Sounds.play("star_gulp", heart, 0.5)
 	end
