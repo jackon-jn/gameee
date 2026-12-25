@@ -305,8 +305,15 @@ local function toward(frame: CFrame): CFrame
 end
 
 -- The sun: a rim of nine panes that stands up out of the ground and long rays between them. `size` is its radius.
-local function sunrise(ground: CFrame, size: number, seconds: number)
-	ground = toward(ground)
+-- `from`: where it stands in the turned frame.
+local function sunrise(ground: CFrame, size: number, seconds: number, from: CFrame?)
+	local turned: CFrame? = nil
+	-- turned when it is first drawn: only then the camera is the one that sees it
+	local function seat(): CFrame
+		local frame = turned or toward(ground) * (from or CFrame.identity)
+		turned = frame
+		return frame
+	end
 	local rim = Vector3.new(size, size, size / 6)
 	Panes.play("Dawn", Panes.ALL, seconds, function(i: number, t: number)
 		local up = 1 - (1 - math.min(t / 0.12, 1)) ^ 3
@@ -320,7 +327,7 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 		local tumble = k * (1 - foot)
 		-- its ends bend toward the viewer, round whoever stands in it
 		local bend = Vector3.new(0, 0, math.abs(middle.X) * 0.55)
-		return ground * CFrame.new((middle + bend) * (0.35 + 0.65 * up) + (drift + fall) * (1 - foot)) * CFrame.Angles(
+		return seat() * CFrame.new((middle + bend) * (0.35 + 0.65 * up) + (drift + fall) * (1 - foot)) * CFrame.Angles(
 			tumble * (i % 3 - 1) * 2.4,
 			tumble * (i % 2 - 0.5) * 3 - middle.X / size * 0.6,
 			tumble * (5 - i) * 0.3
@@ -328,11 +335,11 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 			rim * (0.4 + 0.6 * up) * math.max(1 - k * (1 + foot), 0) ^ 0.8
 	end)
 	Panes.play("Dawn", { 2, 8, 2, 8, 2, 8, 2 }, 0.42, function(i: number, t: number)
-		local lean = math.rad((i - 4) * 18 + (if i % 2 == 0 then 5 else -3)) -- none lies flat on the grass
+		local lean = math.rad((i - 4) * 12 + (if i % 2 == 0 then 5 else -3)) -- a fan that stays high above the grass
 		local grow = 1 - (1 - math.min(t / 0.1, 1)) ^ 2
 		local thin = 1 - math.clamp((t - 0.12) / 0.3, 0, 1)
 		local long = size * (if i % 2 == 0 then 1.5 else 1.1) * grow
-		return ground * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.4 + long * 0.65, 0),
+		return seat() * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.4 + long * 0.65, 0),
 			Vector3.new(size * 0.34 * thin, long * 1.3, 2 * thin)
 	end)
 end
@@ -489,7 +496,7 @@ function Pack.reveal(held: Shards.Held)
 		end
 		Shards.pull(char, 1, 0.3)
 		star((held.root.CFrame * CFrame.new(0, 3.6, 0)).Position, DAWN, 1.7)
-		sunrise(toward(root.CFrame) * CFrame.new(0, -2.6, -1.8), 5.4, 0.8) -- behind the owner for every camera
+		sunrise(root.CFrame, 5.4, 0.8, CFrame.new(0, -2.6, -1.8)) -- behind the owner for every camera
 		Kit.shoot(SoulKit.LINES, root.CFrame, DAWN, math.ceil(22 * held.scale), 22, 46)
 		local floor = Kit.floor(root.Position)
 		if floor then
