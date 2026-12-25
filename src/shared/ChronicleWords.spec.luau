@@ -8,6 +8,8 @@ local WorldLayout = require(script.Parent.WorldLayout)
 local DOER, HELPER, WATCHER, GONE = 1, 2, 3, 9
 local NAMES = { [DOER] = "Aster", [HELPER] = "Bram", [WATCHER] = "Cleo" }
 
+local TONES: { Chronicle.Tone } = { "neutral", "order", "chaos" }
+
 local function nameOf(userId: number): string?
 	return NAMES[userId]
 end
@@ -44,14 +46,20 @@ local function line(
 	data: Chronicle.Data,
 	reader: number,
 	used: { [string]: number }?,
-	now: number?
+	now: number?,
+	tone: Chronicle.Tone?
 ): string?
 	local values = Words.values(data, reader, nameOf)
-	return Words.compose(kind, Chronicle.isAbout(data, reader), "neutral", values, used or {}, now or 0, 0)
+	return Words.compose(kind, Chronicle.isAbout(data, reader), tone or "neutral", values, used or {}, now or 0, 0)
 end
 
 local function has(text: string?, part: string)
 	assert(text and string.find(text, part, 1, true), `"{text}" should hold "{part}"`)
+end
+
+-- A list of lines that holds one entry, in every tone.
+local function only(kind: string, entry: Words.Entry): typeof(Words.LINES)
+	return { [kind] = { other = { neutral = { entry }, order = { entry }, chaos = { entry } } } }
 end
 
 return function()
@@ -60,33 +68,74 @@ return function()
 		local data = plain(kind)
 		assert(Chronicle.problem(kind, data) == nil, `{kind}: {Chronicle.problem(kind, data)}`)
 		local onlyDoer = Chronicle.KINDS[kind].range == 0
-		assert(onlyDoer or line(kind, data, WATCHER), `{kind}: a watcher gets a line from the least a note can carry`)
-		-- MemoryBook tells the reader of a chapter itself.
-		assert(not data.who or kind == "chapterDone" or line(kind, data, DOER), `{kind}: the doer gets a line`)
+		for _, tone: Chronicle.Tone in TONES do
+			local watched, done = line(kind, data, WATCHER, nil, nil, tone), line(kind, data, DOER, nil, nil, tone)
+			assert(onlyDoer or watched, `{kind}/{tone}: a watcher gets a line from the least a note can carry`)
+			-- MemoryBook tells the reader of a chapter itself.
+			assert(not data.who or kind == "chapterDone" or done, `{kind}/{tone}: the doer gets a line`)
+		end
 	end
 	for kind in Words.LINES do
 		assert(Chronicle.KINDS[kind], `{kind} is a kind`)
 	end
 
-	-- Every text can be filled, fits with long names (20 letters is Roblox's limit) and leaves no brace behind.
-	local values = Words.values(FULL, 0, function()
-		return string.rep("W", 20)
-	end)
-	values.share, values.struckLast, values.didMost = "100%", "yes", "yes"
-	values.place, values.at = "The Solarian Dominion", "near the Solarian Dominion"
+	-- Every text can be filled, fits with long names (20 letters is Roblox's limit) and leaves no brace behind. No text is
+	-- there twice (a reader's memory goes by the text), and its footnote fits when the names are of ordinary length.
+	local function filledWith(name: string, place: string): { [string]: string? }
+		local values = Words.values(FULL, 0, function()
+			return name
+		end)
+		values.share, values.struckLast, values.didMost = "100%", "yes", "yes"
+		values.boss, values.fish, values.title = "The Shard of Oryndal", "Fallen Star Koi", "Shard of Oryndal"
+		values.place, values.at = place, `near {place}`
+		return values
+	end
+	local values = filledWith(string.rep("W", 20), "The Solarian Dominion")
+	local ordinary = filledWith("Marigold", "Frontier Watch")
+	local total, feet, texts = 0, 0, {} :: { [string]: boolean }
 	for kind, roles in Words.LINES do
-		for _, tones in roles :: { [string]: { [string]: { Words.Entry } } } do
+		for role, tones in roles :: { [string]: { [string]: { Words.Entry } } } do
+			for _, tone: Chronicle.Tone in TONES do
+				assert(tones[tone], `{kind}/{role} has lines in the tone {tone}`)
+			end
 			for tone, entries in tones do
 				for _, entry in entries do
-					local only = { [kind] = { other = { neutral = { entry } } } }
+					local written = entry.text .. (entry.foot or "")
+					assert(
+						not string.find(written, "[\128-\255]"),
+						`{kind}/{tone} has a sign outside plain text: {written}`
+					)
+					assert(not texts[entry.text], `{kind}/{tone} is there twice: {entry.text}`)
+					texts[entry.text] = true
+					total += 1
+					feet += if entry.foot then 1 else 0
 					local before = Words.LINES
-					Words.LINES = only
+					Words.LINES = only(kind, entry)
 					local text = Words.compose(kind, false, "neutral", values, {}, 0, 0)
+					local usual = Words.compose(kind, false, "neutral", ordinary, {}, 0, 0) or ""
 					Words.LINES = before
+					assert(
+						not entry.foot or string.find(usual, "\n* ", 1, true),
+						`{kind}/{tone} loses its footnote: {usual}`
+					)
 					assert(text, `{kind}/{tone} is too long or has an unknown brace: {entry.text}`)
 					assert(not string.find(text, "[{}]"), `{kind}/{tone} keeps a brace: {text}`)
 					assert(utf8.len(text) <= Chronicle.TOLD_MAX, `{kind}/{tone} is too long: {text}`)
 				end
+			end
+		end
+	end
+	assert(total >= 120, `at least 120 lines, there are {total}`)
+	assert(feet / total > 0.15 and feet / total < 0.25, `a footnote on about one line in five: {feet} of {total}`)
+
+	-- Half an hour on a server where nothing happens: no reader gets a line twice, with or without a place to name.
+	for _, tone: Chronicle.Tone in TONES do
+		for _, quiet in { {}, { place = "villageMillbrook" } } :: { Chronicle.Data } do
+			local had, memory = {} :: { [string]: boolean }, {}
+			for now = 0, 30 * 60, Chronicle.QUIET_AFTER do
+				local text = line("quiet", quiet, WATCHER, memory, now, tone) :: string
+				assert(not had[text], `{tone}: twice in half an hour: {text}`)
+				had[text] = true
 			end
 		end
 	end
@@ -118,7 +167,7 @@ return function()
 
 	-- "the" and the word before a place follow the sentence.
 	has(line("bossSighted", FULL, WATCHER), "Aster has found the Ashen Warden at Aevrathos Spawn.")
-	has(line("rally", FULL, WATCHER), "The Ashen Warden stands")
+	has(line("rally", FULL, WATCHER), "lit at Aevrathos Spawn. The Ashen Warden is on its way")
 	has(line("chapterDone", FULL, WATCHER), "called The Beginning.")
 	local open = table.clone(FULL)
 	open.place, open.x, open.z = "Wilds", 700, 1900
@@ -136,7 +185,7 @@ return function()
 
 	-- A footnote that does not fit is left out, the line stays.
 	local before = Words.LINES
-	Words.LINES = { quiet = { other = { neutral = { { text = string.rep("a", 130), foot = string.rep("b", 20) } } } } }
+	Words.LINES = only("quiet", { text = string.rep("a", 130), foot = string.rep("b", 20) })
 	assert(Words.compose("quiet", false, "chaos", {}, {}, 0, 0) == string.rep("a", 130), "the footnote is dropped")
 	Words.LINES = before
 	has(line("rallyFailed", FULL, WATCHER), "\n* It may come back there.")

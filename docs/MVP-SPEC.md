@@ -609,7 +609,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 - Softly: only a reader who has had no line for 200 s (`SOFT_GAP`). A line that `MemoryBook` sends itself counts too (`Chronicle.heard`).
 - The same event is written once: `same` and `again` in `Chronicle.KINDS` say which notes are alike and for how long.
 - The line goes out as `Chronicle.Line("told", text)`: a whole sentence of at most 140 characters with its footnote, plain text. Names are the ones Roblox shows; a player who has left is "a traveller". Nothing a player typed gets in.
-- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest.
+- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest. Every kind has its own lines in all three tones (184 lines in all, a footnote on about one in five); half an hour of `quiet` lines passes without a repeat. A line says who and where, and names what it cost when there was a cost.
 - A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
 - `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. When a boss falls, the earlier pages about it and about that place stop counting.
 - Not saved: the book ends with its server.
