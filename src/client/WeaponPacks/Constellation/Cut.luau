@@ -73,7 +73,7 @@ function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, w
 	-- two crescents of night sky turn round the shaft like a drill: they show the stab past the fighter's own back
 	local coil = { Sky.band(host, "night"), Sky.band(host, "night") }
 	local begin = math.random() * math.pi * 2
-	local share = if near then 0.22 else 1
+	local share = if near then 0.36 else 1
 	local place = body.CFrame
 	local shoot, life = seconds, seconds + 0.24
 	Sky.run(life + 0.4, function(t)
@@ -85,7 +85,7 @@ function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, w
 		local clear = Sky.ease(t, life - 0.12, life)
 		local a = place:PointToWorldSpace(from:Lerp(to, tail))
 		local b = place:PointToWorldSpace(from:Lerp(to, head))
-		Sky.line(main, a, b, wide * share * (1 - 0.5 * tail), if near then 0.45 + 0.55 * clear else clear)
+		Sky.line(main, a, b, wide * share * (1 - 0.5 * tail), if near then 0.3 + 0.7 * clear else clear)
 		Sky.line(heart, a, b, wide * 0.38 * share, if near then 0.3 + 0.7 * clear else clear)
 		for _, ray in ring do
 			local age = t / shoot - ray.late
@@ -115,11 +115,11 @@ function Cut.stab(body: BasePart, from: Vector3, to: Vector3, seconds: number, w
 			Sky.sweep(
 				band,
 				frame,
-				wide * (2 - 0.65 * late) * (if near then 0.75 else 1),
+				wide * (2 - 0.65 * late) * (if near then 0.95 else 1),
 				spin,
 				spin + math.rad(150) * grown * (1 - 0.6 * gone) + 0.01,
 				wide * 0.72 * grown * (1 - 0.7 * gone),
-				if near then 0.4 + 0.6 * gone else gone
+				if near then 0.2 + 0.8 * gone else gone
 			)
 		end
 		for index, speck in small do

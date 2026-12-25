@@ -31,7 +31,7 @@ local LIGHT = {
 	thrust = { 0.5, 1.5 },
 	night = { 0.3, 1.9 },
 	veil = { 0.25, 1.8 },
-	link = { 0.55, 1.6 },
+	link = { 0.5, 1.25 },
 }
 
 -- One drawn thing: a beam and its two ends, in world space.

@@ -74,7 +74,7 @@ local function draw(sign: Written, mine: boolean, dt: number)
 				dot.link,
 				before.at,
 				before.at:Lerp(dot.at, reach),
-				(0.55 + 0.6 * glow) * (if near then 0.4 else 1),
+				(0.38 + 0.55 * glow) * (if near then 0.4 else 1),
 				if reach < 0.03 then 1 else math.max(out, if near then 0.35 else 0.08)
 			)
 		end

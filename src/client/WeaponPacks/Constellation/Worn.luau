@@ -205,7 +205,7 @@ local function build(char: Model, root: BasePart): Rig
 		for index, pair in LINKS do
 			local a, b = spots[pair[1]], spots[pair[2]]
 			local hot = math.max(rig.flare[pair[1]], rig.flare[pair[2]])
-			local wide = 0.42 + 0.5 * hot
+			local wide = 0.3 + 0.5 * hot
 			Sky.line(
 				links[index],
 				a,
