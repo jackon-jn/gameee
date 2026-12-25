@@ -242,6 +242,11 @@ function Ink.stroke(spec: Spec): Stroke
 			beam.ZOffset = 0.5 -- it lies on the ink, which makes it bright on any ground
 		end
 	end
+	if edge and spec.count < 6 then
+		-- the long wide pieces of a cut: the layers lie at different depths, so at a joint the nearer piece's light shows
+		-- beside its ink, and its ink hides the farther light. Measured: this much overlap closes both.
+		body.over, edge.over = 0.1 / spec.count, 0.15 / spec.count
+	end
 	local function follow()
 		part.CFrame = if spec.frame then spec.frame() else origin
 	end
