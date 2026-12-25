@@ -97,7 +97,8 @@ local function stepGate(rig: Rig, torso: BasePart, dt: number)
 	end
 	rig.open = toward(rig.open, if up then 1 else 0, if up then 24 else 18)
 	rig.bend = toward(rig.bend, 0, 7)
-	rig.lids = toward(rig.lids, if now < rig.parried then 128 elseif up then HALF else 84, if up then 20 else 10)
+	-- the eye opens while the door does, and closes with it
+	rig.lids = toward(rig.lids, if now < rig.parried then 128 elseif up then HALF else 0, if up then 20 else 10)
 	if rig.open < 0.05 then
 		dropGate(rig)
 		return
@@ -217,7 +218,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		band = nil,
 		gate = nil,
 		open = 0,
-		lids = 84,
+		lids = 0,
 		bend = 0,
 		raised = 0,
 		parried = 0,

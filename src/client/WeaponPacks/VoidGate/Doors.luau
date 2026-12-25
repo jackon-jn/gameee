@@ -17,19 +17,26 @@ local rad = math.rad
 local rng = Random.new()
 local LINE, OPEN, SHUT = 0.05, 0.09, 0.17 -- seconds: a line of light, unfolding, closing
 local RUNS = 14 -- pictures a second of the rim's light
+local THIN = 0.12 -- the night in a door is almost flat: rounder, and the light makes an egg of it
+local DEPTH = 0.5 -- the second rim looks as if it were this far behind the first, so that a door is a hole
+local MOST = 0.36 -- a door is at most this high for each stud from the eye
 local BEHIND = 0.35 -- a piece this far past a door's plane is through (studs, for a scythe of size 1)
 
 -- Opens a door at `frame()` (asked every frame) for `hold` seconds; `size` 1 is two studs high.
 function Doors.open(frame: () -> CFrame, size: number, hold: number, points: number?)
 	local sky = Stage.take("Sky")
+	local deep = Stage.take("Door3")
 	local rim: Stage.Piece? = nil
 	local shown = 0
 	local ends = math.max(hold, LINE + OPEN) + SHUT
 	local at = frame()
 	local burst = false
-	Kit.flash(at.Position, Stage.GLOW, 5 * size)
+	Kit.flash(at.Position, Stage.GLOW, 3.4 * size)
 	Stage.run(ends, function(t)
 		at = frame()
+		local eye = at:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+		local size = math.min(size, eye.Magnitude * MOST)
+		local veil = 1 - math.clamp((eye.Magnitude - 1.5) / 2, 0, 1)
 		local wide, high = 1, 1
 		local left = ends - t
 		if t < LINE then
@@ -59,9 +66,24 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 		end
 		if rim then
 			rim.part.CFrame = Stage.stretch(rim, at, Vector3.new(wide, high, math.max(wide, 0.4)) * size)
+			rim.part.Transparency = veil
 		end
 		if sky then
-			sky.part.CFrame = Stage.stretch(sky, at, Vector3.new(wide, high, wide) * size)
+			sky.part.CFrame = Stage.stretch(sky, at, Vector3.new(wide, high, THIN) * size)
+			sky.part.Transparency = veil
+		end
+		if deep then
+			-- drawn on the night, where the eye would see it through the hole
+			local away = math.max(math.abs(eye.Z), 0.5)
+			local far = DEPTH * size / (away + DEPTH * size)
+			local shift = Vector3.new(
+				math.clamp(eye.X * far, -0.16 * size, 0.16 * size) * wide,
+				math.clamp(eye.Y * far, -0.24 * size, 0.24 * size) * high,
+				(if eye.Z < 0 then -0.09 else 0.09) * size
+			)
+			local by = Vector3.new(0.52 * wide, 0.56 * high, 0.1) * size
+			deep.part.CFrame = Stage.stretch(deep, at * CFrame.new(shift) * CFrame.Angles(0, 0, math.pi), by)
+			deep.part.Transparency = math.max(veil, 0.45, 1.5 - 1.1 * wide)
 		end
 	end, function()
 		if rim then
@@ -69,6 +91,9 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 		end
 		if sky then
 			Stage.give(sky)
+		end
+		if deep then
+			Stage.give(deep)
 		end
 	end)
 end
@@ -97,7 +122,7 @@ function Doors.slit(frame: () -> CFrame, radius: number, rate: number, into: boo
 	-- a slit seen from its edge is a wire: lean its plane toward the eye
 	local first = frame()
 	local lean, best = 0, 0
-	for _, degrees in { 0, 24, -24 } do
+	for _, degrees in { 0, 34, -34 } do
 		local plane = (first * CFrame.Angles(0, 0, rad(degrees))).XVector
 		local seen = math.abs(plane:Dot((eye - first.Position).Unit)) + if degrees == 0 then 0.15 else 0
 		if seen > best then
@@ -117,11 +142,11 @@ function Doors.slit(frame: () -> CFrame, radius: number, rate: number, into: boo
 end
 
 -- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
--- is drawn back in.
+-- is drawn back in; `stay` keeps it there for that many seconds.
 local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" }
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
-function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?)
+function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?, stay: number?)
 	local pieces: { Stage.Piece } = {}
 	for _, name in BLADE do
 		local piece = Stage.take(name)
@@ -131,8 +156,9 @@ function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: nu
 		end
 	end
 	local far = reach or 72
-	Stage.run(0.42 / rate, function(real)
-		local t = real * rate
+	local waits = stay or 0
+	Stage.run(0.42 / rate + waits, function(real)
+		local t = math.min(real, 0.2 / rate) * rate + math.max(real - 0.2 / rate - waits, 0) * rate
 		local out = 1 - (1 - math.min(t / 0.13, 1)) ^ 2.6
 		local back = Stage.ease(t, 0.24, 0.42)
 		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
@@ -141,8 +167,10 @@ function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: nu
 		hand *= CFrame.new(REST.Position * scale) * REST.Rotation
 		for _, piece in pieces do
 			local place = Stage.at(piece, hand, scale)
-			piece.part.Transparency = if place.Z < -BEHIND * scale then piece.veil else 1
-			piece.part.CFrame = door * place
+			local at = door * place
+			local near = (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 3
+			piece.part.Transparency = if place.Z < -BEHIND * scale and not near then piece.veil else 1
+			piece.part.CFrame = at
 		end
 	end, function()
 		for _, piece in pieces do
@@ -153,10 +181,10 @@ end
 
 -- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person.
 function Doors.exit(frame: () -> CFrame, scale: number, rate: number)
-	Doors.open(frame, 2.1 * scale, 0.4 / rate)
+	Doors.open(frame, 2.2 * scale, 0.42 / rate)
 	task.delay(0.07 / rate, function()
-		Doors.blade(frame, scale, rate)
-		Doors.slit(frame, 4.9 * scale, rate, false)
+		Doors.blade(frame, 1.2 * scale, rate)
+		Doors.slit(frame, 5.6 * scale, rate, false)
 		local at = frame()
 		Dust.spill(at.Position, at.LookVector * 26, 7, 24)
 	end)

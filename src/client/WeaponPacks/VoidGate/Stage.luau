@@ -131,7 +131,7 @@ function Stage.warm()
 		ContentProvider:PreloadAsync(((script.Parent :: any).Skins :: Instance):GetChildren())
 	end)
 	local shown: { Piece } = {}
-	for _, name in { "Blade3", "Door1", "Sky", "Gate", "LidLeft", "Cut3", "Ring3" } do
+	for _, name in NAMES do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98
@@ -140,7 +140,8 @@ function Stage.warm()
 	end
 	Stage.run(12, function()
 		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 4, 0, -6)
+			local place = CFrame.new(i % 8 * 0.7 - 2.5, i // 8 * 0.6 - 1.5, -7)
+			piece.part.CFrame = Stage.at(piece, workspace.CurrentCamera.CFrame * place, 0.15)
 		end
 	end, function()
 		for _, piece in shown do

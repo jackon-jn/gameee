@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 
 local Client = script.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Cut = require(script.Cut)
@@ -29,7 +30,7 @@ type Near = { at: number, place: Vector3, way: Vector3, stays: number, far: numb
 local NEAR: { Near } = {
 	{ at = 0.38, place = Vector3.new(-3.3, -0.1, -6.3), way = Vector3.new(-0.9, -0.1, 0.35), stays = 0.17, far = 0.31 },
 	{ at = 0.38, place = Vector3.new(2.3, 4, -2.8), way = Vector3.new(0.65, 0.3, 0.7), stays = 0.15, far = 0.31 },
-	{ at = 0.18, place = Vector3.new(4.9, 3.3, 0.1), way = Vector3.new(0.3, -0.65, -0.7), stays = 0.24, far = 0.2 },
+	{ at = 0.18, place = Vector3.new(4.9, 3.3, 0.1), way = Vector3.new(0.3, -0.3, -0.8), stays = 0.24, far = 0.2 },
 	{
 		at = 0.54,
 		place = Vector3.new(5.3, -0.4, -5),
@@ -38,21 +39,21 @@ local NEAR: { Near } = {
 		far = 0.44,
 		round = true,
 	},
-	{ at = 0.76, place = Vector3.new(-3.6, 1.1, -5.4), way = Vector3.new(-0.3, -0.9, -0.2), stays = 0.24, far = 0.64 },
+	{ at = 0.76, place = Vector3.new(-3.6, 1.1, -5.4), way = Vector3.new(-0.3, -0.6, -0.6), stays = 0.24, far = 0.64 },
 	{ at = 1.28, place = Vector3.new(0.9, 2.3, -5.1), way = Vector3.new(0.2, -0.75, -0.6), stays = 0.2, far = 0 },
 }
 
 -- The doors at the enemy, in its own space: `way` the blade comes out, `out` from the hand (right, up, away from the
 -- wielder).
-local FAR: { { { way: Vector3, out: Vector3 } } } = {
+local FAR: { { { way: Vector3, out: Vector3, big: number? } } } = {
 	{ { way = Vector3.new(-0.8, 0, -0.6), out = Vector3.new(0.3, 0.95, 0) } },
 	{ { way = Vector3.new(0.7, 0.5, -0.5), out = Vector3.new(0.45, -0.8, 0) } },
-	{ { way = Vector3.new(0.15, -0.88, -0.45), out = Vector3.new(0.9, 0, 0.45) } },
+	{ { way = Vector3.new(0.6, -0.4, -0.7), out = Vector3.new(0.6, 0.8, 0) } },
 	{
 		{ way = Vector3.new(-0.95, 0, -0.3), out = Vector3.new(0, 0.5, 0.85) },
 		{ way = Vector3.new(0.95, 0, -0.3), out = Vector3.new(0, 0.5, 0.85) },
 	},
-	{ { way = Vector3.new(0, 0.92, -0.4), out = Vector3.new(-0.8, 0.1, 0.3) } },
+	{ { way = Vector3.new(-0.5, 0.45, -0.75), out = Vector3.new(0.75, 0.65, 0), big = 1.35 } },
 	{},
 }
 
@@ -87,12 +88,12 @@ local function farOf(root: BasePart, step: number, rate: number)
 		-- `space` looks at the enemy, so away from the wielder is -Z
 		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit
 		local out = space:VectorToWorldSpace(far.out * Vector3.new(1, 1, -1))
-		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 * k else math.max(size.X, size.Z) / 2 + 1.7 * k
+		local reach = if math.abs(way.Y) > 0.7 then size.Y / 2 + 0.6 * k else math.max(size.X, size.Z) / 2 + 2.3 * k
 		local at = CFrame.lookAlong(middle - way * reach + out.Unit * 1.3 * k, way, out)
 		at = Doors.toEye(at)
 		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
 			return if body and body.Parent then at + (body:GetPivot().Position - from) else at
-		end, k, rate)
+		end, k * (far.big or 1), rate)
 	end
 end
 
@@ -194,6 +195,19 @@ local function reveal(held: Held)
 			Worn.blink(held.char)
 		end
 	end)
+	-- the last door shuts under the feet and takes the points back
+	task.delay(FORMED - 0.1, function()
+		if not body.Parent then
+			return
+		end
+		local floor = Kit.ground(body.Position, 6) + Vector3.new(0, 0.2, 0)
+		local flat = CFrame.lookAlong(floor, Vector3.yAxis, body.CFrame.RightVector)
+		Doors.open(function()
+			return flat
+		end, 2.6, 0.3, 8)
+		Dust.spill(floor, Vector3.new(0, 13, 0), math.ceil(14 * held.scale), 40)
+		Doors.splinters(floor + Vector3.new(0, 0.4, 0), Vector3.yAxis, 9, 13, true)
+	end)
 end
 
 local pack = {
@@ -236,7 +250,7 @@ local pack = {
 				return
 			end
 			if near.round then
-				local flat = CFrame.Angles(0, 0, rad(-6))
+				local flat = CFrame.Angles(rad(14), 0, rad(-10)) -- leant toward the camera, or it is a wire
 					* CFrame.fromMatrix(Vector3.new(0, -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
 				Cut.slash(function()
 					return root.CFrame * flat

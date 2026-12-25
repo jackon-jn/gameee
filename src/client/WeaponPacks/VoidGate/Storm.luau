@@ -14,6 +14,7 @@ local Voice = require(script.Parent.Voice)
 local Storm = {}
 
 local ALL, SHUTS = 0.95, 1.1 -- seconds: the blade comes out of every door; everything shuts (`delay` of the storm)
+local LAST = 0.5 -- seconds after that: the door under the enemy
 local BEATS = { 0.36, 0.54, 0.72 } -- `beats` of the storm in Shared.WeaponPacks.VoidGate
 local OUT = { { 1, 5 }, { 3, 6 }, { 2, 4, 7 } } -- the doors the blade comes out of at each beat
 local LEAD = 0.1 -- from the door to the middle
@@ -43,7 +44,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local below = CFrame.lookAlong(floor, Vector3.yAxis, side)
 	Doors.open(function()
 		return below
-	end, 3.4 * k, SHUTS + 0.6, 8) -- the last one to shut
+	end, 3.4 * k, SHUTS + LAST, 8) -- the last one to shut
 	Dust.haze(floor + Vector3.new(0, 0.6, 0), 1.3 * k, math.ceil(6 * scale))
 	Dust.star(heart, 1.1 * k, nil, 0)
 
@@ -71,7 +72,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local door = doors[i]
 		Doors.blade(function()
 			return door
-		end, 1.45 * k, 1.15, 84)
+		end, 1.75 * k, 1.1, 84)
 		-- the slit it leaves runs through the middle of the enemy
 		local lies = CFrame.lookAlong(heart, door.LookVector, door.YVector)
 		Doors.slit(function()
@@ -97,7 +98,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		for _, door in doors do
 			Doors.blade(function()
 				return door
-			end, 1.6 * k, 1, 90)
+			end, 1.95 * k, 1, 90, SHUTS - ALL)
 		end
 		local flat = CFrame.fromMatrix(heart, ahead, side) * CFrame.Angles(rad(12), 0, 0)
 		Cut.slash(function()
@@ -118,8 +119,17 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		for i, door in doors do
 			Doors.splinters(door.Position, -door.LookVector, math.ceil(3 * math.max(scale, 0.6)), 15 * k, i % 2 == 0)
 		end
-		task.wait(0.3) -- what flew out is drawn back into the last seam, over the ground
-		Dust.spill(floor, Vector3.new(0, 11, 0), math.ceil(16 * scale), 50)
+		task.wait(0.2) -- what is left goes down into the last door, and it snaps shut
+		Doors.splinters(
+			floor + Vector3.new(0, 0.5, 0),
+			Vector3.yAxis,
+			math.ceil(14 * math.max(scale, 0.6)),
+			24 * k,
+			true
+		)
+		task.wait(LAST - 0.2)
+		Dust.star(floor + Vector3.new(0, 1.2, 0), 1.5 * k, side, math.ceil(14 * scale))
+		Dust.spill(floor, Vector3.new(0, 16, 0), math.ceil(24 * scale), 60)
 	end)
 end
 
