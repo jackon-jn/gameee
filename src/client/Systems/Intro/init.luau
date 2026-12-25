@@ -80,20 +80,28 @@ local function showHint()
 		end
 		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
 		-- The panel, not the screen: the Bag hides whole screens, and a resize must not bring this one back.
-		panel.Visible = not Players.LocalPlayer:GetAttribute("FirstArrival") -- not on the arrival hill
+		local goal = not Players.LocalPlayer:GetAttribute("FirstArrival") -- not on the arrival hill
 			and (not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == "")
 		-- One goal at a time: while this shows, StoryQuest hides its card and turns its light to the forge.
-		Players.LocalPlayer:SetAttribute("ForgeHint", if panel.Visible then true else nil)
+		Players.LocalPlayer:SetAttribute("ForgeHint", if goal then true else nil)
+		-- The narrator's paper and the touch dialogue box stand on the same line.
+		panel.Visible = goal
+			and not Players.LocalPlayer:GetAttribute("ProseUp")
+			and not Players.LocalPlayer:GetAttribute("SkillsAside")
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local tracking = Players.LocalPlayer:GetAttributeChangedSignal("TrackedQuest"):Connect(place)
 	local arriving = Players.LocalPlayer:GetAttributeChangedSignal("FirstArrival"):Connect(place)
+	local reading = Players.LocalPlayer:GetAttributeChangedSignal("ProseUp"):Connect(place)
+	local talking = Players.LocalPlayer:GetAttributeChangedSignal("SkillsAside"):Connect(place)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
 	screen.Destroying:Once(function()
 		placing:Disconnect()
 		tracking:Disconnect()
 		arriving:Disconnect()
+		reading:Disconnect()
+		talking:Disconnect()
 		Players.LocalPlayer:SetAttribute("ForgeHint", nil)
 	end)
 	local conn: RBXScriptConnection

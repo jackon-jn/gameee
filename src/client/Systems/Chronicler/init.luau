@@ -134,16 +134,6 @@ local function build()
 	strip, stripLabel = group, text
 end
 
--- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
-local function setHintHidden(hidden: boolean)
-	local gui = player:FindFirstChildOfClass("PlayerGui")
-	local hint = gui and gui:FindFirstChild("ForgeHint")
-	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
-	if panel then
-		panel.Visible = not hidden
-	end
-end
-
 local function clearCards(top: number)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
@@ -179,7 +169,7 @@ local function showProse(text: string, urgent: boolean)
 		page.Position = UDim2.new(0, centre, 1, -free)
 		page.Size = UDim2.new(0, width, PROSE_HEIGHT, 0)
 	end
-	setHintHidden(true)
+	player:SetAttribute("ProseUp", true) -- the first-forge hint (Intro) steps aside
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
@@ -209,7 +199,7 @@ local function showProse(text: string, urgent: boolean)
 	fade:Play()
 	fade.Completed:Wait()
 	page.Visible = false
-	setHintHidden(false)
+	player:SetAttribute("ProseUp", nil)
 	player:SetAttribute("CardsAside", nil)
 end
 
