@@ -111,12 +111,12 @@ local function clearView(
 	local function look(place: Vector3)
 		local rel = eye:PointToObjectSpace(moved * place)
 		local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
-		goal = math.max(goal, math.clamp((ASIDE + 8 - off) / 8, 0, 1))
+		goal = math.max(goal, math.clamp((ASIDE + 4 - off) / 4, 0, 1))
 	end
 	if cuts then
 		look(head.Position)
-		for i = -3, 3 do
-			look(haft.CFrame * Vector3.new(0, haft.Size.Y / 6 * i, 0))
+		for i = -12, 12 do -- close: the haft passes near the eye, where a third of a stud is many degrees
+			look(haft.CFrame * Vector3.new(0, haft.Size.Y / 24 * i, 0))
 		end
 	end
 	-- gone at once, since a blow crosses the view in two frames, and back slowly, or it would flicker between two blows
