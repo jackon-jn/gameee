@@ -15,6 +15,7 @@ local CloudAtmosphereController = require(script.Parent.CloudAtmosphereControlle
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
@@ -605,7 +606,11 @@ function Ambience.start()
 				look = Moods.apply(look, id, if id == "DawnMeadow" then w * fair else w)
 			end
 		end
-		local sea = math.clamp((math.max(camPos.X, camPos.Z) - SEA_FROM) / (SEA_FULL - SEA_FROM), 0, 1)
+		-- only where the coast is near, so new land out east keeps its own look
+		local sea = math.min(
+			math.clamp((math.max(camPos.X, camPos.Z) - SEA_FROM) / (SEA_FULL - SEA_FROM), 0, 1),
+			math.clamp(1 - Islands.shore(camPos.X, camPos.Z) / (SEA_FULL - SEA_FROM), 0, 1)
+		)
 		seaWeight += math.clamp(sea - seaWeight, -zoneStep, zoneStep)
 		if seaWeight > 0.001 then
 			look = Moods.apply(look, "Sea", seaWeight)

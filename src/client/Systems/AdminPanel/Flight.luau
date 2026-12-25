@@ -73,15 +73,17 @@ local function showTouchKeys()
 		for i, made in { up, down } do
 			local button = Theme.button(screen, made.Name, 14)
 			button.Name = made.Name
-			button.AnchorPoint = Vector2.new(1, 0.5)
-			button.Size = UDim2.fromOffset(56, 48)
-			button.Position = UDim2.new(1, -20, 0.5, (i - 1.5) * 56)
+			button.AnchorPoint = Vector2.new(1, 1)
+			button.Size = UDim2.fromOffset(56, 56)
+			button.Position = Theme.touchRowPosition(3 + i) -- over the dash and the surfboard, whose keys flight takes too
 			local binding = Instance.new("InputBinding")
 			binding.UIButton = button
 			binding.Parent = made
 		end
 	end
-	screen.Enabled = keys.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local on = keys.Enabled and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	screen:SetAttribute("Shut", not on) -- a flight that ends while the HUD is hidden: HudFade must not bring them back
+	screen.Enabled = on
 end
 
 local function body(): (Model?, Humanoid?, BasePart?)
