@@ -70,6 +70,16 @@ function Reputation.bounty(player: Player): number
 	return if rep then rep.bounty else 0
 end
 
+function Reputation.standing(player: Player): Config.Standing
+	local rep = saved(player)
+	return if rep then Config.standing(rep.score, rep.bounty) else "Neutral"
+end
+
+-- What `base` gold costs this player, nil when the seller will not deal. Never for Robux, rerolls or the horse.
+function Reputation.price(player: Player, base: number, race: string?, healer: boolean?): number?
+	return Config.shown(player, base, race, healer) -- publish() keeps the attributes equal to the save
+end
+
 -- One blow against a townsperson or a guard. "Warned" or "Wanted" when the player should hear about it.
 function Reputation.struck(player: Player): string?
 	local rep = saved(player)

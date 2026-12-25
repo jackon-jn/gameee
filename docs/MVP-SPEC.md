@@ -1639,6 +1639,7 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 - **Debt.** A fine that cannot be paid: the Watch takes the gold there is and the rest becomes debt, at most 500. Paid off at a guard (two presses of T), or worked off: -50 for a traveller led home, -25 for a board request handed in. While in debt village people will not talk and guards keep an eye on the player.
 - Save key `Reputation`: `score`, `bounty`, `debt` (missing or broken reads as 0, `ReputationConfig.debt`). Both are saved, so leaving the game clears neither.
 - Published as Player attributes `Reputation` (score), `Bounty` and `Debt`, written only by the server.
+**Prices.** `ReputationConfig.price` is the one rule for a gold price: Hero -10%, Shady +15% (beastfolk sellers +30%, dwarves will not serve), Wanted is turned away except by a healer, debt +25% on top; whole gold, at least 1. It covers the anvil upgrade, limb gear repair, the first-aid kit (healer) and island building pieces. It never covers Robux, bloodline rerolls, the horse, or a sale between two players. Server (`Reputation.price`) and client (`ReputationConfig.shown`) read the same attributes, so the button and the bill are one number.
 
 ## Civilians and guards (#138)
 
