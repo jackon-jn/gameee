@@ -97,13 +97,13 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	end
 
 	local function entry(text: string, onPress: () -> ()): TextButton
-		local button = Page.entry(left, text, if compact then Page.ROW else 52, if compact then 22 else 28)
+		local button = Page.entry(left, text, if compact then Page.ROW else 52, if compact then 20 else 26)
 		button.Activated:Connect(onPress)
 		return button
 	end
 	-- The way on: larger than the rest.
 	local function primary(text: string, onPress: () -> ()): TextButton
-		local button = Page.primary(left, text, if compact then 24 else 32)
+		local button = Page.primary(left, text, if compact then 20 else 26)
 		button.Size = UDim2.new(0.8, 0, 0, if compact then 52 else 68)
 		button.Activated:Connect(onPress)
 		return button
@@ -134,7 +134,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 				left,
 				table.concat(parts, ", "),
 				if compact then 18 else 24,
-				{ size = 17, color = Theme.MUTED, alignX = center }
+				{ size = 16, color = Theme.MUTED, alignX = center }
 			)
 			line.FontFace = Page.ITALIC
 		end
