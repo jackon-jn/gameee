@@ -48,6 +48,37 @@ return function()
 	assert(start and evict == 2, "full: the oldest Ambience one-shot goes")
 	start, evict = AudioMix.voiceAction({ "Sfx", "Ui" }, "Sfx", 2)
 	assert(start and evict == 1, "full without Ambience: the oldest goes")
+	for name, gap in AudioMix.MUSIC do
+		assert(gap >= 0, `music {name} gap`)
+		assert(AudioMix.CUES[name].bus == "Music", `music {name} is on the Music bus`)
+	end
+	local function music(over: { [string]: boolean }): string?
+		local state: any = {
+			boss = false,
+			tavern = false,
+			underground = false,
+			eclipse = false,
+			arriving = false,
+			noctis = false,
+			capital = false,
+			night = false,
+		}
+		for key, value in over do
+			state[key] = value
+		end
+		return AudioMix.musicFor(state)
+	end
+	assert(music({}) == "MusicForest", "the wild")
+	assert(music({ night = true }) == "MusicForest", "the wild has one theme")
+	assert(music({ capital = true }) == "MusicDay", "capital by day")
+	assert(music({ capital = true, night = true }) == "MusicNight", "capital by night")
+	assert(music({ arriving = true, night = true }) == "MusicDay", "first arrival hears the day theme")
+	assert(music({ noctis = true }) == "MusicNoctis", "Noctis")
+	assert(music({ eclipse = true, capital = true }) == "MusicEclipse", "eclipse over region")
+	assert(music({ boss = true, eclipse = true, tavern = true }) == "MusicBoss", "boss over everything")
+	assert(music({ tavern = true, capital = true }) == nil, "the tavern band is the music")
+	assert(music({ underground = true }) == nil, "caves have their own beds")
+	assert(AudioMix.MUSIC_FADE > 0 and AudioMix.BOSS_RANGE > 0, "fade and boss range")
 	assert(AudioMix.SPACES.Open.wet <= -70, "Open has no audible reverb")
 	for _, name in { "Open", "Plaza", "Cave", "Water" } do
 		assert(AudioMix.SPACES[name] ~= nil, "space exists")

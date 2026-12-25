@@ -244,3 +244,33 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Music and world sounds (2026-12-26)
+
+Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Store terms: it may be used inside Roblox experiences only. **APM Music tracks (APMOfficial) must not be used outside Roblox**, so no trailer or video made outside the game may carry them.
+
+| Asset id | Title | Creator | Where it plays |
+|---|---|---|---|
+| 138946861322309 | Royal Gardens at Sunset | DistrokidOfficial | music: the capital by day, and a first arrival |
+| 121043273864795 | Nocturne Movement (Solo Strings Version) | APMOfficial | music: the capital by night |
+| 91529000620312 | Queen of the Luminous Woodのコピー | DistrokidOfficial | music: the wild (forest and meadow) |
+| 1836964211 | Into Battle | APMOfficial | music: near a living boss |
+| 1844859347 | Holy Mission | APMOfficial | music: the eclipse |
+| 1846795485 | Ruins Of Trust A | APMOfficial | music: Noctis |
+| 80194136724318 | Medieval Folk Tavern Ambient Melody | DistrokidOfficial | the tavern band (`TavernLoop`) |
+| 9118150178 | Resonating Church Bells 1 (SFX) | ProSoundEffects | the capital bell, and every other `Bell` cue |
+| 9119447936 | Sparkle Bell Tree Wind Chimes 1 (SFX) | ProSoundEffects | crystal pickups |
+| 1840525342 | Harp Glissando (A) | APMOfficial | quest chime (harp) |
+| 9125647212 | Magic Whooshes Pass Bys Metallic Shimmering  (SFX) | ProSoundEffects | warp departure |
+| 9126203855 | Wave Tone Constant Clean Hum Random Pitch Be (SFX) | ProSoundEffects | waystone hum |
+| 9120557693 | Water Fountain 2 (SFX) | ProSoundEffects | fountains |
+| 9112780462 | Fireplace Constant Burning Flame 4 (SFX) | ProSoundEffects | fireplaces |
+| 9112766543 | Crowd Outdoor 3 (SFX) | ProSoundEffects | market crowd |
+| 9116970949 | Morning Forest Birds 6 (SFX) | ProSoundEffects | birds by day |
+| 9112764891 | Crickets Night 3 (SFX) | ProSoundEffects | crickets by night |
+| 9112794090 | Heavy Rain 4 (SFX) | ProSoundEffects | rain |
+| 9113447191 | Blacksmith Anvil Hammer Hits 13 (SFX) | ProSoundEffects | forges |
+| 9120606601 | Water Stream 3 (SFX) | ProSoundEffects | streams |
+| 9125394114 | Big Surf Ocean Wave Impact Some Foam Sizzle  (SFX) | ProSoundEffects | the coast |
+| 9116496581 | Medium Size Waterfall 2 (SFX) | ProSoundEffects | waterfalls |
+| 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |

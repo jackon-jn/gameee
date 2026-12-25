@@ -162,7 +162,7 @@ Kingdoms.BY_ID = {
 			},
 		},
 		fx = { texture = SPARK, color = c(160, 150, 240), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
-		bed = { sound = "CrowdLoop", volume = 0.12, dayOnly = false },
+		bed = { sound = "NoctisWindLoop", volume = 0.3, dayOnly = false },
 	},
 	RealmDraconic = {
 		id = "RealmDraconic",

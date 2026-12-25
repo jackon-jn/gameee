@@ -1,5 +1,6 @@
 --!strict
--- Looping ambience at AmbientLoop parts (docs/MVP-SPEC.md, Soundscape): water, fire, the market murmur, birds by day.
+-- Looping ambience at AmbientLoop parts (docs/MVP-SPEC.md, Soundscape): water, fire, the market murmur, birds by day, the
+-- tavern band and the capital bell (Bell). Background music is Music's.
 -- The sky isles and the underworld (shared/Realms) have a bed of their own; the ground's crickets and ravens stay below the
 -- clouds. Plus one non-spatial bed per kingdom (shared/Kingdoms.luau) that crossfades with the camera's realm over BED_BLEND seconds.
 local CollectionService = game:GetService("CollectionService")
@@ -15,23 +16,34 @@ local Realms = require(ReplicatedStorage.Shared.Realms)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Bell = require(script.Bell)
+local Music = require(script.Music)
 local Space = require(script.Space)
 local Weather = require(script.Parent.Ambience.Weather)
 
 local TAG = "AmbientLoop"
 -- Loop name (a key of AudioMix.IDS) -> the distance in studs where it falls silent (a part's `Range` overrides). Volumes
 -- and buses live in AudioMix.CUES.
-local LOOPS: { [string]: { range: number, dayOnly: boolean? } } = {
+-- `halves`: the recording fades in and out, so a second player runs half a length behind to fill the dips.
+local LOOPS: { [string]: { range: number, dayOnly: boolean?, halves: boolean? } } = {
 	FountainLoop = { range = 45 },
 	FireLoop = { range = 35 },
 	CrowdLoop = { range = 55 },
 	BirdsLoop = { range = 90, dayOnly = true },
+	ForgeLoop = { range = 40 },
+	WindmillLoop = { range = 60 },
+	TavernLoop = { range = 50 },
+	StreamLoop = { range = 40 },
+	CoastLoop = { range = 120, halves = true },
+	WaterfallLoop = { range = 110 },
+	WaystoneHum = { range = 20 },
 }
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
 local TICK_SECONDS = 0.1 -- quick enough that stepping under a roof has no audible steps
 local BED_BLEND = 6
 local NEAR_MARGIN = 10 -- studs past its range where a loop keeps playing, so it does not flap at the edge
 local NEAR_SECONDS = 1 -- how often the distances to the emitters are checked
+local TAVERN_SHARE = 0.6 -- within this share of a TavernLoop's range its band replaces the background music
 -- How deep in the gloom of a cave of this kind a point is, 0 to 1.
 local function shareIn(kind: string): (Vector3) -> number
 	return function(at)
@@ -54,6 +66,9 @@ local Soundscape = {}
 local loopPlayers: { [string]: AudioPlayer } = {}
 local loopEmitters: { [string]: { { part: BasePart, range: number } } } = {}
 local loopNear: { [string]: boolean } = {} -- some emitter of the loop is within its range of the camera
+local halfPlayers: { [string]: AudioPlayer } = {}
+local inTavern = false
+local warned: { [string]: boolean } = {}
 local folder: Folder? = nil
 local beds: { [string]: AudioPlayer } = {} -- kingdom id -> its bed, made when the realm is first entered
 local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop / REALM_BEDS; no entry while the sound has no asset id
@@ -130,7 +145,7 @@ local function loopPlayer(name: string): AudioPlayer
 	player.Name = name
 	player.Asset = AudioMix.IDS[name]
 	player.Looping = true
-	player.Volume = AudioMix.CUES[name].volume
+	player.Volume = 0
 	player.Parent = getFolder()
 	loopPlayers[name] = player
 	return player
@@ -143,20 +158,42 @@ end
 
 local function attach(inst: Instance)
 	local name = inst:GetAttribute("Loop")
-	if not inst:IsA("BasePart") or typeof(name) ~= "string" or not LOOPS[name] or not AudioMix.IDS[name] then
-		warn("[Soundscape] bad AmbientLoop on " .. inst:GetFullName())
+	local loop = if typeof(name) == "string" then LOOPS[name] else nil
+	if not inst:IsA("BasePart") or typeof(name) ~= "string" or not (loop or name == Bell.NAME) then
+		local unknown = tostring(name)
+		if not warned[unknown] then
+			warned[unknown] = true
+			warn(`[Soundscape] bad AmbientLoop "{unknown}" on {inst:GetFullName()}`)
+		end
 		return
 	end
 	local override = inst:GetAttribute("Range")
-	local range: number = if typeof(override) == "number" and override > 0 then override else LOOPS[name].range
+	local custom = if typeof(override) == "number" and override > 0 then override else nil
+	if not loop then
+		Bell.add(inst, custom)
+		return
+	end
+	if AudioMix.IDS[name] == "" then
+		return -- no sound chosen for it yet
+	end
+	local range: number = custom or loop.range
 	local emitter = Instance.new("AudioEmitter")
 	emitter.Name = "AmbientLoop"
 	emitter:SetDistanceAttenuation({ [0] = 1, [range * FULL_SHARE] = 1, [range] = 0 })
-	-- the wire lives under the emitter, so a part that streams out takes both with it
-	local wire = Instance.new("Wire")
-	wire.SourceInstance = loopPlayer(name)
-	wire.TargetInstance = emitter
-	wire.Parent = emitter
+	-- the wires live under the emitter, so a part that streams out takes them with it
+	local function connect(player: AudioPlayer)
+		local wire = Instance.new("Wire")
+		wire.SourceInstance = player
+		wire.TargetInstance = emitter
+		wire.Parent = emitter
+	end
+	connect(loopPlayer(name))
+	if loop.halves then
+		local half: AudioPlayer = halfPlayers[name] or (loopPlayer(name) :: Instance):Clone() :: any
+		half.Parent = getFolder()
+		halfPlayers[name] = half
+		connect(half)
+	end
 	emitter.Parent = inst
 	local list = loopEmitters[name] or {}
 	loopEmitters[name] = list
@@ -166,18 +203,22 @@ end
 -- Once per NEAR_SECONDS: which loops have an emitter within reach of the camera. Parts that streamed out leave the lists.
 local function updateNear()
 	local camera = workspace.CurrentCamera
+	local tavern = false
 	for name, list in loopEmitters do
 		local near = camera == nil
 		for i = #list, 1, -1 do
 			local entry = list[i]
 			if not entry.part:IsDescendantOf(workspace) then
 				table.remove(list, i)
-			elseif camera and (entry.part.Position - camera.CFrame.Position).Magnitude <= entry.range + NEAR_MARGIN then
-				near = true
+			elseif camera then
+				local distance = (entry.part.Position - camera.CFrame.Position).Magnitude
+				near = near or distance <= entry.range + NEAR_MARGIN
+				tavern = tavern or (name == "TavernLoop" and distance <= entry.range * TAVERN_SHARE)
 			end
 		end
 		loopNear[name] = near
 	end
+	inTavern = tavern
 end
 
 -- Pick from a pool, never one of the last `noRepeat` picks (history is shared across pools, newest first).
@@ -230,16 +271,23 @@ function Soundscape.start()
 	while true do
 		local light = daylight(Lighting.ClockTime)
 		local gain = Sounds.ambienceGain() -- Master x duck
-		local ambience = gain * AudioMix.BUSES.Ambience
 		local bedGain = gain * AudioMix.BUSES.Beds
 		if os.clock() >= nextNear then
 			nextNear = os.clock() + NEAR_SECONDS
 			updateNear()
 		end
 		for name, player in loopPlayers do
-			local loop = LOOPS[name]
-			local volume = AudioMix.CUES[name].volume * ambience * (if loop.dayOnly then light else 1)
-			drive(player, if loopNear[name] then volume else 0)
+			local cue = AudioMix.CUES[name]
+			local volume = cue.volume * gain * AudioMix.BUSES[cue.bus] * (if LOOPS[name].dayOnly then light else 1)
+			local heard = if loopNear[name] then volume else 0
+			drive(player, heard)
+			local half = halfPlayers[name]
+			if half and player.TimeLength > 0 then
+				if heard > 0 and not half.IsPlaying then
+					half.TimePosition = (player.TimePosition + player.TimeLength / 2) % player.TimeLength
+				end
+				drive(half, heard)
+			end
 		end
 		local camera = workspace.CurrentCamera
 		local position = if camera then camera.CFrame.Position else nil
@@ -290,6 +338,8 @@ function Soundscape.start()
 				drive(player, bed.volume * w * bedGain * open * (if bed.dayOnly then light else 1))
 			end
 		end
+		Music.step(getFolder(), light < 0.5, inTavern, gain, TICK_SECONDS)
+		Bell.step(getFolder(), gain)
 		task.wait(TICK_SECONDS)
 	end
 end
