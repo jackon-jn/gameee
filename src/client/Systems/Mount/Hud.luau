@@ -1,10 +1,11 @@
 --!strict
 -- What the rider reads and touches: a key bar at the bottom centre, or on touch buttons in the touch row, where Dash,
--- Surf and the mount's stand on foot, and one above them (Roblox's own jump button makes it jump). Built when a ride starts, rebuilt
--- when the input device changes, gone when the ride ends.
+-- Surf and the mount's stand on foot, and one where the abilities do (Roblox's own jump button makes it jump). Built when
+-- a ride starts, rebuilt when the input device changes, gone when the ride ends.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatHud = require(script.Parent.Parent.CombatHud)
 local Reel = require(script.Parent.Parent.Fishing.Reel)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
@@ -29,7 +30,7 @@ local KEYS = {
 local Hud = {}
 
 local gui: ScreenGui? = nil
-local conn: RBXScriptConnection? = nil
+local conns: { RBXScriptConnection } = {}
 
 local function keyBar(screen: ScreenGui)
 	local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
@@ -83,33 +84,48 @@ local function whileHeld(button: TextButton, held: (on: boolean) -> ())
 	end)
 end
 
-local function touchButtons(screen: ScreenGui, actions: Actions)
-	local function make(text: string, slot: number): TextButton
+-- Returns the function that puts the buttons in their places, for a screen that changes size.
+local function touchButtons(screen: ScreenGui, actions: Actions): () -> ()
+	local function make(text: string): TextButton
 		local button = Theme.button(screen, text, Theme.TEXT_SMALL)
 		button.Name = text
 		button.AnchorPoint = Vector2.new(1, 1)
-		button.Position = Theme.touchRowPosition(slot)
 		button.Size = UDim2.fromOffset(56, 56)
 		button.TextWrapped = true
 		Theme.brown(button)
 		return button
 	end
-	make("Get off", OFF_SLOT).Activated:Connect(actions.getOff)
-	whileHeld(make("Look back", LOOK_SLOT), actions.lookBack)
-	local rear = make("Rear", GALLOP_SLOT)
-	rear.Position -= UDim2.fromOffset(0, 64)
+	local getOff, lookBack, rear = make("Get off"), make("Look back"), make("Rear")
+	getOff.Activated:Connect(actions.getOff)
+	whileHeld(lookBack, actions.lookBack)
 	rear.Activated:Connect(actions.rear)
 
 	-- A tap turns the gallop on and off, so the thumb is free for the camera.
-	local gallop, on = make("Gallop", GALLOP_SLOT), false
+	local gallop, on = make("Gallop"), false
 	gallop.Activated:Connect(function()
 		on = not on
 		gallop.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
 		actions.gallop(on)
 	end)
+
+	local function place()
+		gallop.Position = Theme.touchRowPosition(GALLOP_SLOT)
+		lookBack.Position = Theme.touchRowPosition(LOOK_SLOT)
+		getOff.Position = Theme.touchRowPosition(OFF_SLOT)
+		rear.Position = CombatHud.riderSpot()
+	end
+	place()
+	return place
 end
 
 function Hud.show(actions: Actions)
+	local place: (() -> ())? = nil
+	-- the camera's size and the screens' sizes change one after the other, and the places are made from both
+	local function placeAgain()
+		if place then
+			place()
+		end
+	end
 	local function build()
 		actions.gallop(false) -- the new button starts turned off
 		if gui then
@@ -118,21 +134,24 @@ function Hud.show(actions: Actions)
 		local screen = Theme.screen("MountKeys", 4)
 		gui = screen
 		if Reel.isTouch() then
-			touchButtons(screen, actions)
+			place = touchButtons(screen, actions)
+			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeAgain)
 		else
+			place = nil
 			keyBar(screen)
 		end
 	end
 	Hud.hide()
 	build()
-	conn = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(build)
+	table.insert(conns, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(build))
+	table.insert(conns, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeAgain))
 end
 
 function Hud.hide()
-	if conn then
+	for _, conn in conns do
 		conn:Disconnect()
-		conn = nil
 	end
+	table.clear(conns)
 	if gui then
 		gui:Destroy()
 		gui = nil
