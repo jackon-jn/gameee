@@ -21,6 +21,7 @@ local WIDTH = 680
 local TOUCH_WIDTH, TOUCH_MIN_WIDTH, TOUCH_MARGIN = 560, 360, 180 -- the margins keep the thumb stick and jump free
 local IN, OUT = 0.1, 0.2 -- seconds to appear and to leave
 local OPENING = 0.15 -- the press that opened the box is not an answer to it
+local SLIP = 12 -- pixels a finger may move and still count as T
 
 local player = Players.LocalPlayer
 
@@ -48,7 +49,9 @@ local keys: InputContext
 local state = Keys.new()
 local shown: Spec? = nil
 local openedAt = 0
-local promptsWere = true
+local promptsShown = 16
+local finger: InputObject? = nil -- the touch on the banner that may still act
+local fingerFrom = Vector3.zero
 local leaving: Tween? = nil
 local typing: RBXScriptConnection? = nil
 local watching: RBXScriptConnection? = nil
@@ -87,7 +90,7 @@ function Dialogue.close()
 		watching = nil
 	end
 	keys.Enabled = false
-	ProximityPromptService.Enabled = promptsWere
+	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
 	if GuiService.ReducedMotionEnabled then
 		screen.Enabled = false
@@ -177,7 +180,7 @@ end
 
 function Dialogue.show(spec: Spec)
 	if not shown then
-		promptsWere = ProximityPromptService.Enabled
+		promptsShown = ProximityPromptService.MaxPromptsVisible
 	end
 	shown = spec
 	state.since = nil
@@ -189,8 +192,9 @@ function Dialogue.show(spec: Spec)
 	say(spec)
 	hint.TextTransparency = 1
 
-	-- the person's own prompt also answers to T: it stays out of the way while the box is open
-	ProximityPromptService.Enabled = false
+	-- world prompts also answer to T: none shows while the box is open. Not `Enabled`, which the Bag, the map and photo
+	-- mode save and restore around themselves.
+	ProximityPromptService.MaxPromptsVisible = 0
 	local appearing = not screen.Enabled or leaving ~= nil
 	if leaving then
 		leaving:Cancel()
@@ -319,13 +323,21 @@ function Dialogue.start()
 	-- a finger on the banner is T; a mouse click on it only shows the whole line
 	box.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch then
+			finger, fingerFrom = input, input.Position
 			down()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and shown then
 			finish()
 		end
 	end)
-	box.InputEnded:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
+	-- a swipe that starts on the banner is not T. The service sees the finger after it leaves the banner too.
+	UserInputService.TouchMoved:Connect(function(input: InputObject)
+		if input == finger and (input.Position - fingerFrom).Magnitude > SLIP then
+			finger, state.since = nil, nil
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function(input: InputObject)
+		if input == finger then
+			finger = nil
 			up()
 		end
 	end)
@@ -342,6 +354,11 @@ function Dialogue.start()
 	action("CloseDialogue", { Enum.KeyCode.ButtonB }).Pressed:Connect(Dialogue.close)
 	keys.Parent = ReplicatedStorage
 
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if shown then
+			layout()
+		end
+	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		if shown then
 			layout()

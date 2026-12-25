@@ -224,10 +224,13 @@ local function popsOpen(window: GuiObject)
 	window:GetPropertyChangedSignal("Visible"):Connect(pop)
 	local gui = window:FindFirstAncestorOfClass("ScreenGui")
 	if gui then
-		gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		local shown = gui:GetPropertyChangedSignal("Enabled"):Connect(function()
 			if gui.Enabled then
 				pop()
 			end
+		end)
+		window.Destroying:Once(function() -- the gui outlives windows that are rebuilt on every open
+			shown:Disconnect()
 		end)
 	end
 	pop()
