@@ -186,17 +186,16 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 		image.ImageColor3 = Color3.new(1, 1, 1)
 	else
 		if not LimbSlots.setIcon(image, entry.id) then
-			Icons.setBag(
-				image,
-				if tool
-					then tool.Name
-					elseif entry.kind == "Fish" then "GrilledFish"
-					else DISH_ICONS[entry.id] or entry.id
-			)
+			local name = if tool
+				then tool.Name
+				elseif entry.kind == "Fish" then "GrilledFish"
+				else DISH_ICONS[entry.id] or entry.id
+			Icons.setBag(image, name)
+			-- things that share a picture differ by colour, a poison herb from its twin among them
+			image.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
+		else
+			image.ImageColor3 = Theme.TAN_LIGHT
 		end
-		local herb = HerbData.SPECIES[entry.id]
-		-- a known poison herb shares its twin's picture, so its colour tells the two apart
-		image.ImageColor3 = if herb and herb.poison then Icons.TINT[entry.id] else Theme.TAN_LIGHT
 	end
 end
 

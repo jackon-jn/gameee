@@ -949,7 +949,7 @@ end
 local function crossPin(colour: Color3, drawn: boolean): TextButton
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(40, 40)
+	button.Size = UDim2.fromOffset(44, 44)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -1065,7 +1065,7 @@ local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
 	card.Position = UDim2.new(1, if small then -72 else -136, if small then 0.5 else 0.45, 0) -- clear of the hand below and the map's own seal
-	card.Size = UDim2.fromOffset(290, 0)
+	card.Size = UDim2.fromOffset(332, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
 	card.ZIndex = 300
@@ -1124,7 +1124,7 @@ local function buildCard(small: boolean)
 	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, 36)
+		frame.Size = UDim2.new(1, 0, 0, 44)
 		local flow = Instance.new("UIListLayout")
 		flow.FillDirection = Enum.FillDirection.Horizontal
 		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
@@ -1135,7 +1135,7 @@ local function buildCard(small: boolean)
 		return frame,
 			function(value: number, face: Color3): TextButton
 				local button = Instance.new("TextButton")
-				button.Size = UDim2.fromOffset(36, 34)
+				button.Size = UDim2.fromOffset(44, 44)
 				button.Text = ""
 				button.BackgroundColor3 = face
 				button.LayoutOrder = value

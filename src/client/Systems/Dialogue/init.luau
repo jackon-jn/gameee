@@ -1,30 +1,38 @@
 --!strict
--- The parchment dialogue box (docs/MVP-SPEC.md "Dialogue box"): a paper panel at the bottom centre, above the hotbar
--- and vitals, with the speaker's name on a wood tab at its top-left, the line inked in letter by letter (a click on the
--- box shows it all) and wood choice buttons at the bottom-right. ButtonB, a Goodbye choice or walking away from `anchor` closes
--- it. Dialogue.show replaces whatever it showed before.
+-- The dialogue banner (docs/MVP-SPEC.md "Dialogue box"): a sheet of paper at the bottom centre with the speaker's name,
+-- the line inked in letter by letter, and one line saying what T does. No choice buttons: T is the answer (Keys), holding
+-- it is the second one, walking away from `anchor` (or ButtonB) declines. On a phone the banner itself is T.
+-- Dialogue.show replaces whatever it showed before.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GuiService = game:GetService("GuiService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Feel = require(script.Parent.Parent.FireballFx.Feel)
+local Keys = require(script.Keys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 70
-local WIDTH, HEIGHT, TOUCH_HEIGHT = 680, 160, 138
-local CHOICE_HEIGHT = 44 -- a finger
+local WIDTH, BIG_WIDTH = 680, 716
+local TOUCH_WIDTH, TOUCH_MIN_WIDTH, TOUCH_MARGIN = 560, 360, 180 -- the margins keep the thumb stick and jump free
+local IN, OUT = 0.1, 0.2 -- seconds to appear and to leave
+local OPENING = 0.15 -- the press that opened the box is not an answer to it
+local SLIP = 12 -- pixels a finger may move and still count as T
 
 local player = Players.LocalPlayer
 
-export type Choice = { label: string, pick: () -> () }
+export type Action = { label: string, pick: () -> () }
 export type Spec = {
 	speaker: string,
 	title: string?,
 	text: string,
-	choices: { Choice },
+	press: Action?, -- what T does; nil closes
+	hold: Action?, -- what holding T does
 	anchor: BasePart?, -- closes when the player walks farther than `range` from it
 	range: number?,
 }
@@ -33,12 +41,19 @@ local Dialogue = {}
 
 local screen: ScreenGui
 local box: Frame
+local scale: UIScale
 local nameLabel: TextLabel
 local titleLabel: TextLabel
 local line: TextLabel
-local choiceRow: Frame
-local closeContext: InputContext
+local hint: TextLabel
+local keys: InputContext
+local state = Keys.new()
 local shown: Spec? = nil
+local openedAt = 0
+local promptsShown = 16
+local finger: InputObject? = nil -- the touch on the banner that may still act
+local fingerFrom = Vector3.zero
+local leaving: Tween? = nil
 local typing: RBXScriptConnection? = nil
 local watching: RBXScriptConnection? = nil
 
@@ -65,66 +80,153 @@ local function setStackHidden(hidden: boolean)
 end
 
 function Dialogue.close()
+	if not shown then
+		return
+	end
 	shown = nil
+	state.since = nil
 	stopTyping()
 	if watching then
 		watching:Disconnect()
 		watching = nil
 	end
-	screen.Enabled = false
-	closeContext.Enabled = false
+	keys.Enabled = false
+	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
-	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(screen) then
-		GuiService.SelectedObject = nil
+	if GuiService.ReducedMotionEnabled then
+		screen.Enabled = false
+		return
 	end
+	local tween =
+		TweenService:Create(scale, TweenInfo.new(OUT, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0 })
+	leaving = tween
+	tween.Completed:Once(function(result)
+		if result == Enum.PlaybackState.Completed and leaving == tween then
+			screen.Enabled = false
+		end
+	end)
+	tween:Play()
 end
 
 function Dialogue.isOpen(): boolean
 	return shown ~= nil
 end
 
+local function touching(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 local function layout()
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local touch = touching()
 	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.stackTop(false)
+	local wide = screen.AbsoluteSize.X
+	-- The canvas is shorter than the screen by the top bar: ask the camera for the screen's height.
+	local camera = workspace.CurrentCamera
+	local big = Theme.bigScreen(if camera then camera.ViewportSize.Y else screen.AbsoluteSize.Y, touch)
+	Theme.resize(nameLabel, if big then Theme.TEXT_TITLE else Theme.TEXT_HEADING)
+	Theme.resize(line, if big then Theme.TEXT_HEADING else Theme.TEXT_BODY)
+	Theme.resize(hint, if big then Theme.TEXT_BODY else Theme.TEXT_SMALL)
+	local width = if touch
+		then math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)
+		else math.min(wide * 0.92, if big then BIG_WIDTH else WIDTH)
 	box.Position = UDim2.new(0.5, 0, 1, -below)
-	box.Size = UDim2.new(0.92, 0, 0, if touch then TOUCH_HEIGHT else HEIGHT)
+	box.Size = UDim2.fromOffset(width, 0)
 	setStackHidden(touch)
 end
 
+-- The one line that says what a press does.
+local function say(spec: Spec)
+	local input = UserInputService.PreferredInput
+	local press = if spec.press then spec.press.label else "close"
+	local hold = spec.hold
+	local text: string
+	if input == Enum.PreferredInput.Touch then
+		text = `Tap: {press}{if hold then `   ·   Hold: {hold.label}` else ""}`
+	else
+		local key = if input == Enum.PreferredInput.Gamepad then "X" else "T"
+		text = `{key}  {press}{if hold then `   ·   Hold {key}  {hold.label}` else ""}`
+	end
+	hint.Text = text
+end
+
+local function finish()
+	stopTyping()
+	hint.TextTransparency = 0
+end
+
+local function act(kind: "press" | "hold")
+	local spec = shown
+	if not spec then
+		return
+	end
+	local action = if kind == "hold" then spec.hold else spec.press
+	if not action then
+		Dialogue.close()
+		return
+	end
+	-- one answer per line: what is left of it only closes
+	spec.press, spec.hold = nil, nil
+	say(spec)
+	action.pick()
+end
+
+local function down()
+	if not shown or os.clock() - openedAt < OPENING then
+		return
+	end
+	if Keys.down(state, os.clock(), typing ~= nil) == "finish" then
+		finish()
+	end
+end
+
+local function up()
+	if Keys.up(state) then
+		act("press")
+	end
+end
+
+local function rootPosition(): Vector3?
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+-- True while `spec` is still the box on screen.
+function Dialogue.shows(spec: Spec): boolean
+	return shown == spec
+end
+
 function Dialogue.show(spec: Spec)
+	if not shown then
+		promptsShown = ProximityPromptService.MaxPromptsVisible
+	end
 	shown = spec
+	state.since, state.ended = nil, nil
+	openedAt = os.clock()
 	nameLabel.Text = spec.speaker
 	titleLabel.Text = spec.title or ""
 	titleLabel.Visible = spec.title ~= nil
 	line.Text = spec.text
+	say(spec)
+	hint.TextTransparency = 1
 
-	for _, child in choiceRow:GetChildren() do
-		if child:IsA("TextButton") then
-			child:Destroy()
-		end
+	-- world prompts also answer to T: none shows while the box is open. Not `Enabled`, which the Bag, the map and photo
+	-- mode save and restore around themselves.
+	ProximityPromptService.MaxPromptsVisible = 0
+	local appearing = not screen.Enabled or leaving ~= nil
+	if leaving then
+		leaving:Cancel()
+		leaving = nil
 	end
-	local first: TextButton? = nil
-	for i, choice in spec.choices do
-		local button = Theme.button(choiceRow, choice.label, 15)
-		button.LayoutOrder = i
-		button.AutomaticSize = Enum.AutomaticSize.X
-		button.Size = UDim2.fromOffset(96, CHOICE_HEIGHT)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
-		pad.Parent = button
-		button.Activated:Connect(function()
-			if shown == spec then
-				choice.pick()
-			end
-		end)
-		first = first or button
-	end
-
 	layout()
 	screen.Enabled = true
-	closeContext.Enabled = true
-	if first and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = first
+	keys.Enabled = true
+	if appearing and not GuiService.ReducedMotionEnabled then
+		Feel.zoomKick(3, 0.4) -- the small camera push as someone speaks
+		scale.Scale = 0.9
+		TweenService:Create(scale, TweenInfo.new(IN, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	else
+		scale.Scale = 1
 	end
 
 	stopTyping()
@@ -135,7 +237,8 @@ function Dialogue.show(spec: Spec)
 	typing = RunService.RenderStepped:Connect(function()
 		local count = math.floor((os.clock() - started) * LETTERS_PER_SECOND)
 		if count >= total then
-			stopTyping()
+			state.ended = os.clock()
+			finish()
 		else
 			line.MaxVisibleGraphemes = count
 		end
@@ -146,26 +249,38 @@ function Dialogue.show(spec: Spec)
 		watching = nil
 	end
 	local anchor, range = spec.anchor, spec.range
-	if anchor and range then
-		local next = 0
-		watching = RunService.Heartbeat:Connect(function()
-			local now = os.clock()
-			if now < next then
-				return
-			end
-			next = now + 0.25
-			local char = player.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if
-				not anchor.Parent
-				or not root
-				or not root:IsA("BasePart")
-				or (root.Position - anchor.Position).Magnitude > range
-			then
-				Dialogue.close()
-			end
-		end)
+	-- a speaker that is not streamed in: measure from where the player stood when the box opened
+	local from = if anchor then nil else rootPosition()
+	local next = 0
+	watching = RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if Keys.tick(state, now, shown ~= nil and shown.hold ~= nil) then
+			act("hold")
+			return
+		end
+		if not range or now < next then
+			return
+		end
+		next = now + 0.25
+		local here = rootPosition()
+		local at = if anchor then anchor.Position else from
+		if (anchor and not anchor.Parent) or not here or (at and (here - at).Magnitude > range) then
+			Dialogue.close()
+		end
+	end)
+end
+
+local function action(name: string, codes: { Enum.KeyCode }): InputAction
+	local made = Instance.new("InputAction")
+	made.Name = name
+	made.Type = Enum.InputActionType.Bool
+	for _, code in codes do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = code
+		binding.Parent = made
 	end
+	made.Parent = keys
+	return made
 end
 
 function Dialogue.start()
@@ -173,96 +288,104 @@ function Dialogue.start()
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	screen.Enabled = false
 
-	box = Theme.panel(screen, "Box")
+	box = Theme.paper(screen, "Box")
 	box.AnchorPoint = Vector2.new(0.5, 1)
 	box.Active = true
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(WIDTH, math.huge)
-	limit.Parent = box
-
-	local tab = Instance.new("Frame") -- the name plate, half over the box's top edge
-	tab.Name = "NameTab"
-	tab.AnchorPoint = Vector2.new(0, 0.5)
-	tab.Position = UDim2.fromOffset(18, 0)
-	tab.Size = UDim2.fromOffset(0, 32)
-	tab.AutomaticSize = Enum.AutomaticSize.X
-	tab.BackgroundColor3 = Theme.GLASS_LIFT
-	tab.BorderSizePixel = 0
-	tab.ZIndex = 2
-	tab.Parent = box
-	Theme.corner(tab)
-	Theme.stroke(tab, Theme.GOLD, 1, 0.35)
+	box.AutomaticSize = Enum.AutomaticSize.Y
+	scale = Instance.new("UIScale")
+	scale.Parent = box
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
-	pad.Parent = tab
-	local tabList = Instance.new("UIListLayout")
-	tabList.FillDirection = Enum.FillDirection.Horizontal
-	tabList.VerticalAlignment = Enum.VerticalAlignment.Center
-	tabList.Padding = UDim.new(0, 8)
-	tabList.SortOrder = Enum.SortOrder.LayoutOrder
-	tabList.Parent = tab
-	nameLabel = Theme.label(tab, "", { size = 18, title = true, color = Theme.PARCHMENT })
-	nameLabel.AutomaticSize = Enum.AutomaticSize.X
-	nameLabel.Size = UDim2.fromOffset(0, 24)
-	nameLabel.TextWrapped = false
-	nameLabel.LayoutOrder = 1
-	nameLabel.ZIndex = 2
-	titleLabel = Theme.label(tab, "", { size = 13, color = Theme.MUTED })
-	titleLabel.AutomaticSize = Enum.AutomaticSize.X
-	titleLabel.Size = UDim2.fromOffset(0, 20)
-	titleLabel.TextWrapped = false
-	titleLabel.LayoutOrder = 2
-	titleLabel.ZIndex = 2
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, Theme.SPACE.m), UDim.new(0, Theme.SPACE.m)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, Theme.SPACE.l), UDim.new(0, Theme.SPACE.l)
+	pad.Parent = box
+	local rows = Instance.new("UIListLayout")
+	rows.SortOrder = Enum.SortOrder.LayoutOrder
+	rows.Padding = UDim.new(0, Theme.SPACE.s)
+	rows.Parent = box
 
-	line = Theme.label(box, "", { size = 17, alignY = Enum.TextYAlignment.Top })
-	line.TextScaled = true -- a long offer shrinks (Theme's size constraint keeps 8 to 17 px) instead of running under the choices
-	line.Position = UDim2.fromOffset(20, 26)
-	line.Size = UDim2.new(1, -40, 1, -(CHOICE_HEIGHT + 42))
+	local head = Instance.new("Frame")
+	head.Name = "Head"
+	head.BackgroundTransparency = 1
+	head.AutomaticSize = Enum.AutomaticSize.Y
+	head.Size = UDim2.fromScale(1, 0)
+	head.LayoutOrder = 1
+	head.Parent = box
+	local headList = Instance.new("UIListLayout")
+	headList.FillDirection = Enum.FillDirection.Horizontal
+	headList.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	headList.SortOrder = Enum.SortOrder.LayoutOrder
+	headList.Padding = UDim.new(0, Theme.SPACE.s)
+	headList.Parent = head
+	nameLabel = Theme.label(head, "", { size = Theme.TEXT_HEADING, title = true })
+	titleLabel = Theme.label(head, "", { size = Theme.TEXT_SMALL, color = Theme.MUTED })
+	for order, label in { nameLabel, titleLabel } do
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.Size = UDim2.new()
+		label.TextWrapped = false
+		label.LayoutOrder = order
+	end
 
-	choiceRow = Instance.new("Frame")
-	choiceRow.Name = "Choices"
-	choiceRow.BackgroundTransparency = 1
-	choiceRow.AnchorPoint = Vector2.new(1, 1)
-	choiceRow.Position = UDim2.new(1, -14, 1, -10)
-	choiceRow.Size = UDim2.new(1, -28, 0, CHOICE_HEIGHT)
-	choiceRow.Parent = box
-	local list = Instance.new("UIListLayout")
-	list.FillDirection = Enum.FillDirection.Horizontal
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 8)
-	list.Parent = choiceRow
+	line = Theme.label(box, "", { alignY = Enum.TextYAlignment.Top })
+	line.Name = "Line"
+	line.AutomaticSize = Enum.AutomaticSize.Y
+	line.Size = UDim2.fromScale(1, 0)
+	line.LayoutOrder = 2
 
-	-- a click on the box shows the whole line at once
+	hint = Theme.label(box, "", { size = Theme.TEXT_SMALL, bold = true, color = Theme.GOLD })
+	hint.Name = "Hint"
+	hint.AutomaticSize = Enum.AutomaticSize.Y
+	hint.Size = UDim2.fromScale(1, 0)
+	hint.LayoutOrder = 3
+
+	-- a finger on the banner is T; a mouse click on it only shows the whole line
 	box.InputBegan:Connect(function(input: InputObject)
-		if
-			input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-		then
-			stopTyping()
+		if input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputState == Enum.UserInputState.Begin then -- not a camera drag sliding onto the banner
+				finger, fingerFrom = input, input.Position
+				down()
+			end
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 and shown then
+			finish()
+		end
+	end)
+	-- a swipe that starts on the banner is not T. The service sees the finger after it leaves the banner too.
+	UserInputService.TouchMoved:Connect(function(input: InputObject)
+		if input == finger and (input.Position - fingerFrom).Magnitude > SLIP then
+			finger, state.since = nil, nil
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function(input: InputObject)
+		if input == finger then
+			finger = nil
+			up()
 		end
 	end)
 
-	closeContext = Instance.new("InputContext")
-	closeContext.Name = "DialogueClose"
-	closeContext.Priority = 100
-	closeContext.Sink = true
-	closeContext.Enabled = false
-	local shut = Instance.new("InputAction")
-	shut.Name = "CloseDialogue"
-	shut.Type = Enum.InputActionType.Bool
-	shut.Parent = closeContext
-	for _, code in { Enum.KeyCode.ButtonB } do -- Escape is Roblox's own menu; it cannot be taken
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = code
-		binding.Parent = shut
-	end
-	closeContext.Parent = ReplicatedStorage
-	shut.Pressed:Connect(Dialogue.close)
+	keys = Instance.new("InputContext")
+	keys.Name = "Dialogue"
+	keys.Priority = 1600 -- over a rider's keys (Mount, 1500), under the open Bag (2000)
+	keys.Sink = true
+	keys.Enabled = false
+	local answer = action("Answer", { Enum.KeyCode.T, Enum.KeyCode.ButtonX })
+	answer.Pressed:Connect(function()
+		if not UserInputService:GetFocusedTextBox() then -- a "t" typed in chat
+			down()
+		end
+	end)
+	answer.Released:Connect(up)
+	-- Escape is Roblox's own menu; it cannot be taken
+	action("CloseDialogue", { Enum.KeyCode.ButtonB }).Pressed:Connect(Dialogue.close)
+	keys.Parent = ReplicatedStorage
 
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if shown then
+			layout()
+		end
+	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 		if shown then
 			layout()
+			say(shown)
 		end
 	end)
 end
