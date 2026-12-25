@@ -56,13 +56,13 @@ Water.SHAPES = {
 		id = 134246905874782,
 		size = Vector3.new(7.07, 6.419, 10.006),
 		middle = Vector3.new(0, 1.3905, -0.856),
-		skin = "Beast",
+		skin = "Hide",
 	},
 	Jaw = {
 		id = 128448341550431,
 		size = Vector3.new(5.353, 2.507, 7.172),
 		middle = Vector3.new(0, -0.6955, -1.862),
-		skin = "Beast",
+		skin = "Hide",
 	},
 	Eyes = {
 		id = 104875407503342,
@@ -74,13 +74,13 @@ Water.SHAPES = {
 		id = 87989769442015,
 		size = Vector3.new(13.185, 26.52, 7.099),
 		middle = Vector3.new(0, -12.92, 1.0425),
-		skin = "Beast",
+		skin = "Hide",
 	},
 	Fluke = {
 		id = 82868693125778,
 		size = Vector3.new(10.881, 10.215, 3.962),
 		middle = Vector3.new(0, 5.1075, -0.015),
-		skin = "Beast",
+		skin = "Hide",
 	},
 } :: { [string]: Shape }
 
@@ -137,7 +137,7 @@ function Water.piece(name: string): MeshPart?
 	end
 	local one = part:Clone()
 	local skin = one:FindFirstChildOfClass("SurfaceAppearance")
-	if skin and Water.SHAPES[name].skin == "Water" then
+	if skin and Water.SHAPES[name].skin ~= "Beast" then -- a mask still loading glows all over, so: none by day
 		skin.EmissiveStrength = 1.3 * Water.night()
 	end
 	return one

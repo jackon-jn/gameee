@@ -95,6 +95,22 @@
 				"EmissiveMaskContent": "rbxassetid://99224463552901",
 				"EmissiveStrength": 0
 			}
+		},
+		{
+			"Name": "Hide",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://135933375850029",
+				"RoughnessMapContent": "rbxassetid://110394499653302",
+				"NormalMapContent": "rbxassetid://115466771575407",
+				"EmissiveMaskContent": "rbxassetid://110394499653302",
+				"EmissiveStrength": 0,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
 		}
 	]
 }
