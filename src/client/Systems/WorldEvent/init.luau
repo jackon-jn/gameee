@@ -201,9 +201,13 @@ function WorldEvent.start()
 				true
 			)
 		elseif state == "Active" then
-			Banners.toast(`{foe} has come to {site.name}`, "Fight together: everyone who stays gets a share.", TOAST)
+			Banners.toast(
+				`{foe} has come to {site.name}`,
+				"Strike it, or mend those who do: only they are paid.",
+				TOAST
+			)
 		elseif state == "Won" then
-			Banners.toast(`{foe} has fallen`, "Each who stayed in the fight finds a share where it fell.", TOAST)
+			Banners.toast(`{foe} has fallen`, "If you fought it, your reward lies where it fell.", TOAST)
 		elseif state == "Lost" then
 			Banners.toast(`{foe} has gone from {site.name}`, "The beacon burns out.", TOAST)
 		end

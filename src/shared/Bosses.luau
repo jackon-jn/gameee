@@ -55,7 +55,6 @@ Bosses.GOLEM = {
 	staggerDamageScale = 1.5, -- damage taken while staggered
 
 	shakeRange = 400, -- studs; farther clients feel nothing
-	lootRadius = 300,
 	gold = 800,
 	item = "GolemCore",
 	itemCount = 1,

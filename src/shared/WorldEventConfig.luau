@@ -1,7 +1,7 @@
 --!strict
 -- Numbers and pure maths for the world event and personal loot (docs/MVP-SPEC.md "World event", "Personal loot"):
--- when in each day/night cycle a beacon is lit, which beacon site it is, the boss each site calls, and how the reward
--- is shared among contributors. Checked by WorldEventConfig.spec.
+-- when in each day/night cycle a beacon is lit, which beacon site it is, the boss each site calls, and what it pays (who
+-- is paid, and which part of it: BossCredit). Checked by WorldEventConfig.spec.
 local C = {}
 
 -- Schedule, in seconds into each WorldClock cycle (one event per cycle, at a different beacon site each time).
@@ -15,17 +15,12 @@ C.LEASH = 10 -- studs past the arena edge the boss still chases, so the line giv
 -- ARENA_RADIUS + LEASH, and the site's waystone stands further out than that plus its swipe (WorldLayout.spec)
 C.STEP_UP = 8.5 -- studs the boss climbs in one stride (a site's floors and slabs); anything taller is a wall
 C.ARENA_HEIGHT = 40 -- studs above or below the site's ground (or the boss) a player may be and still count
-C.MIN_PRESENCE = 20 -- seconds in the arena (gathering counts) that make a player a contributor; a fight shorter
--- than twice this needs half its length
-C.MIN_DAMAGE_SHARE = 0.03 -- or this share of the boss's health, credited by Combat (WorldEvent.credit)
-C.SCALE_PER = 0.3 -- boss health added, as a share of its base, for each contributor after the first (the health
--- share left stays the same)
-C.SCALE_CAP = 6 -- contributors past this add no more health
+C.SCALE_PER = 0.3 -- boss health added, as a share of its base, for each player in the arena after the first (the
+-- health share left stays the same)
+C.SCALE_CAP = 6 -- players past this add no more health
 
--- Rewards: every contributor gets FLOOR of the full gold, the boss's own item and one LOOT roll; the rest of the gold
--- follows their damage against the top contributor's (all get the floor while Combat credits no damage).
+-- Rewards: everyone who earned one (BossCredit) gets their part of GOLD, the boss's own item and one LOOT roll.
 C.GOLD = 400
-C.FLOOR = 0.6
 C.TIER_GOLD = { [0] = 1, [1] = 1, [2] = 1.25, [3] = 1.6 } :: { [number]: number }
 
 -- The mini-boss (Bosses.MINI id) each beacon site calls.
@@ -36,7 +31,7 @@ C.BOSS = {
 	CinderScar = "Ashen Warden",
 } :: { [string]: string }
 
--- One existing item per contributor, by weight (no new items, no save change).
+-- One existing item for each player who is paid, by weight (no new items, no save change).
 C.LOOT = {
 	{ item = "WardenSigil", weight = 30 },
 	{ item = "Starglass", weight = 25 },
@@ -80,10 +75,9 @@ function C.chestId(siteId: string): string
 	return siteId .. "Chest"
 end
 
--- The gold for a contributor whose contribution is `share` (0 to 1) of the top contributor's, at a site of `tier`.
-function C.reward(share: number, tier: number): number
-	local s = math.clamp(share, 0, 1)
-	return math.round(C.GOLD * (C.FLOOR + (1 - C.FLOOR) * s) * (C.TIER_GOLD[tier] or 1))
+-- The gold for a player who earned `part` of the full reward (BossCredit.parts), at a site of `tier`.
+function C.reward(part: number, tier: number): number
+	return math.round(C.GOLD * part * (C.TIER_GOLD[tier] or 1))
 end
 
 -- The item for a roll `r` in [0, 1).

@@ -3,7 +3,8 @@
 -- a fixed state machine in one Heartbeat loop: Patrol, Aggro (a seen player in range), Telegraph (a ground ring the
 -- clients draw), Strike (damage to players still inside the ring) and Stagger (a vulnerable pause after a combo or
 -- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
--- On death it pays gold and a GolemCore to every player within lootRadius and returns after `respawn` seconds.
+-- On death it pays gold and a GolemCore to everyone who fought it (WorldEvent/Credit) and returns after `respawn`
+-- seconds.
 -- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -15,13 +16,15 @@ local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BodyGear = require(script.Parent.BodyGear)
-local Frontier = require(script.Parent.Frontier)
+local Credit = require(script.Parent.WorldEvent.Credit)
 local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
 local Limbs = require(script.Parent.Limbs)
+local MemoryBook = require(script.Parent.MemoryBook)
 
 local RULES = Bosses.GOLEM
 local RAY_UP, RAY_DOWN = 400, 1200
@@ -82,20 +85,13 @@ local function headingTo(from: Vector3, to: Vector3): number
 	return math.atan2(-(to.X - from.X), -(to.Z - from.Z))
 end
 
-local function pay(model: Model, position: Vector3)
-	for _, player in Players:GetPlayers() do
-		local root = rootOf(player)
-		-- a character standing in a sealed region gets nothing (Frontier.allows)
-		if
-			root
-			and (root.Position - position).Magnitude <= RULES.lootRadius
-			and Frontier.allows(player, root.Position)
-		then
-			BodyGear.winGold(player, RULES.gold)
-			Inventory.add(player, RULES.item, RULES.itemCount)
-			Limbs.bossFelled(player, "Golem", model)
-			Journal.count(player, "golem", 1)
-		end
+local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3)
+	for player, part in Credit.earned(ledger, position) do
+		BodyGear.winGold(player, math.round(RULES.gold * part))
+		Inventory.add(player, RULES.item, RULES.itemCount)
+		Limbs.bossFelled(player, "Golem", model)
+		Journal.count(player, "golem", 1)
+		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
 	end
 end
 
@@ -113,6 +109,7 @@ local function live(points: { Vector3 })
 	model:SetAttribute("BossId", "StoneGolem")
 	model:AddTag("Enemy")
 	model.Parent = workspace
+	local ledger = Credit.open(model)
 	workspace:SetAttribute("GolemAlive", true)
 	workspace:SetAttribute("GolemPos", root.Position)
 
@@ -533,7 +530,7 @@ local function live(points: { Vector3 })
 
 	workspace:SetAttribute("GolemAlive", false)
 	if humanoid.Health <= 0 then
-		pay(model, root.Position)
+		pay(ledger, model, root.Position)
 	end
 	model:Destroy()
 end
