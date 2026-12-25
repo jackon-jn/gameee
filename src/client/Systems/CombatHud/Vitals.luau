@@ -232,8 +232,6 @@ function Vitals.build(screen: ScreenGui)
 	healthText.Position = UDim2.fromScale(1, 0)
 	healthText.Size = UDim2.fromScale(0.5, 1)
 	for _, label in { rankText, healthText } do -- readable over bright ground
-		label.TextStrokeColor3 = Theme.INK
-		label.TextStrokeTransparency = 0
 	end
 
 	local health

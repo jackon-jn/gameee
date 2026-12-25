@@ -298,18 +298,11 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local sized = root:GetPropertyChangedSignal("AbsoluteSize"):Connect(inset)
 
 	-- A quiet hint of the camera controls for the input in use; it fades after the first drag or a few seconds.
-	local hint = Instance.new("TextLabel")
+	local hint = Theme.label(holder, "", { size = 16, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(1, 1)
-	hint.BackgroundTransparency = 1
-	hint.FontFace = Theme.BODY_FONT
 	hint.Position = UDim2.new(1, -16, 1, -12)
 	hint.Size = UDim2.fromOffset(320, 22)
-	hint.TextColor3 = Theme.TEXT
-	hint.TextStrokeColor3 = Theme.SHADOW
-	hint.TextStrokeTransparency = 0.3
-	hint.TextXAlignment = Enum.TextXAlignment.Right
-	hint.Parent = holder
 	Picker.fit(hint, 16)
 	local function hintText()
 		local input = UserInputService.PreferredInput

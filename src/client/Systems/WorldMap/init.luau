@@ -1163,7 +1163,7 @@ local function buildCard(small: boolean)
 			button.Text = "X"
 			button.FontFace = Theme.TITLE_FONT
 			button.TextColor3 = Theme.INK_TEXT
-			button.TextSize = 22
+			button.TextSize = 20
 		else
 			local art = MapArt.image(button, glyph, 26)
 			art.ImageColor3 = Theme.INK_TEXT
@@ -1180,7 +1180,7 @@ local function buildCard(small: boolean)
 	noteBox.PlaceholderColor3 = Theme.INK_MUTED
 	noteBox.Text = ""
 	noteBox.TextColor3 = Theme.INK_TEXT
-	noteBox.TextSize = 15
+	noteBox.TextSize = 16
 	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
 	noteBox.ClearTextOnFocus = false
 	Theme.corner(noteBox)
@@ -1573,7 +1573,7 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		button.FontFace = Theme.TITLE_FONT
 		button.Text = entry[1]
 		button.TextColor3 = Theme.INK_TEXT
-		button.TextSize = 28
+		button.TextSize = 26
 		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
 		button.Activated:Connect(function()
 			Sounds.play("UiClick")

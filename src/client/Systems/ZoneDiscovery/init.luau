@@ -89,15 +89,14 @@ local function build()
 	top.Position = UDim2.fromScale(0.5, 0.06)
 	top.Size = UDim2.fromScale(0.8, 0.2)
 	top.TextScaled = true
-	local name = Theme.label(box, "", { size = 58, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
-	name.TextStrokeTransparency = 0.55
+	local name = Theme.label(box, "", { size = 26, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
 	name.FontFace = Font.fromEnum(Enum.Font.Antique) -- Roman capitals, the closest Studio font to an engraved title
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
 	name.Size = UDim2.fromScale(0.9, 0.5)
 	name.TextScaled = true -- a fixed 58 px name was clipped in the 96 px band on phones
 	local nameLimit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-	nameLimit.MinTextSize = 18
+	nameLimit.MinTextSize = 16
 	local line = Theme.label(box, "", { size = 20, color = IVORY, alignX = Enum.TextXAlignment.Center })
 	line.TextXAlignment = Enum.TextXAlignment.Center
 	line.AnchorPoint = Vector2.new(0.5, 0.5)

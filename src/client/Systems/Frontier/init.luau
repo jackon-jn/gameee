@@ -53,7 +53,7 @@ local function addSign(seal: Instance)
 		else Vector3.new(0, seal.Size.Y / 2 + SIGN_LIFT, 0)
 	sign.ResetOnSpawn = false
 	local top = Theme.label(sign, "COMING SOON", {
-		size = 40,
+		size = 26,
 		title = true,
 		color = Theme.GOLD,
 		alignX = Enum.TextXAlignment.Center,

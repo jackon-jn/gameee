@@ -212,7 +212,7 @@ function Banners.chapter(title: string, subtitle: string)
 		local head = Theme.label(
 			group,
 			"",
-			{ size = 40, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+			{ size = 26, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
 		head.AnchorPoint = Vector2.new(0.5, 0)
 		head.Position = UDim2.fromScale(0.5, 0.08)
@@ -342,8 +342,6 @@ local function buildChip()
 	timeLabel, nextLabel = line(box, 13), line(screen, 12, Theme.PARCHMENT)
 	timeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	timeLabel.Position = UDim2.fromScale(0.5, 0.5)
-	nextLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
-	nextLabel.TextStrokeTransparency = 0
 	timeLabel:GetPropertyChangedSignal("TextBounds"):Connect(fitChip)
 	chip = box
 	fitChip()

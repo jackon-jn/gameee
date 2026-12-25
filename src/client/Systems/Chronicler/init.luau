@@ -96,7 +96,7 @@ local function build()
 	label.TextScaled = true
 	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
 	if limit then
-		limit.MinTextSize = 13
+		limit.MinTextSize = 14
 	end
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(640, 96)

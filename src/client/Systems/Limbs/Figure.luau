@@ -149,7 +149,6 @@ function Figure.build(onTap: () -> ())
 	progress.Visible = false
 	progress.Parent = button
 	caption = Theme.label(button, "", { size = 13, bold = true, color = Theme.TEXT })
-	caption.TextStrokeTransparency = 0.4
 	button.Activated:Connect(onTap)
 	button.Parent = hud
 

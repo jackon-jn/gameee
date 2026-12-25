@@ -145,8 +145,6 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 			Theme.label(frame, text, { size = 11, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
 		label.Position = UDim2.new(UDim.new(), y)
 		label.Size = UDim2.new(1, 0, 0, 13)
-		label.TextStrokeColor3 = Theme.INK
-		label.TextStrokeTransparency = 0
 		label.ZIndex = 6
 		return label
 	end

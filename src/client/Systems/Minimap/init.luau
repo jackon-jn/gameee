@@ -320,8 +320,6 @@ local function build()
 	)
 	regionLabel.AnchorPoint = Vector2.new(0.5, 0)
 	regionLabel.Size = UDim2.fromOffset(200, NAME_HEIGHT)
-	regionLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
-	regionLabel.TextStrokeTransparency = 0
 
 	local buttonScreen = Theme.screen("BeaconButton", 4)
 	beaconButton = Theme.touchButton(buttonScreen, "Beacon", "Pin")

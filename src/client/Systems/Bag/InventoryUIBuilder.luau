@@ -568,7 +568,7 @@ function InventoryUIBuilder.layout(view: View)
 			label.Position, label.Size = UDim2.fromOffset(38, 5), UDim2.new(1, -38, 0, 14)
 			value.Position, value.Size = UDim2.fromOffset(38, 19), UDim2.new(1, -38, 0, 19)
 			value.TextXAlignment = Enum.TextXAlignment.Left
-			value.TextSize = 15
+			value.TextSize = 14
 		end
 	end
 
