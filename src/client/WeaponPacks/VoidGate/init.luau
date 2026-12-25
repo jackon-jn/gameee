@@ -68,7 +68,7 @@ local FAR: { { { way: Vector3, out: Vector3, big: number? } } } = {
 }
 
 -- The cut through the enemy: how far it bows out, for a person.
-local THROUGH = { 4, 4, 4.4, 6.4, 8 }
+local BOWS = { 4, 4, 4.4, 6.4, 8 }
 
 local function mine(char: Model): boolean
 	return char == Players.LocalPlayer.Character and ViewAngle.first()
@@ -117,7 +117,7 @@ local function farOf(root: BasePart, step: number, rate: number)
 			Doors.through(
 				heart + moved,
 				space:VectorToWorldSpace(cut),
-				THROUGH[step] * k * (if eyes then 0.5 else 1),
+				BOWS[step] * k * (if eyes then 0.5 else 1),
 				rate
 			)
 		end)
