@@ -28,7 +28,8 @@ local CUT: { Layer } = {
 }
 
 local GROWN = 1.2 -- how long a cut is at its end, compared with its start
-local LENS = "rbxassetid://85364907941882" -- white, a point at each end (art/fatecards/make.sh)
+local LENS = "rbxassetid://82296590909741" -- white, a point at each end (art/fatecards/make.sh)
+local SLIM = 1.2 -- the points of the lens are so fine that a cut looks shorter than its beam
 local ABOVE = 0.5 -- studs: the lowest point of a cut stays this far over the ground, clear of the soil
 
 local ready = false -- a beam whose picture is still loading is a plain slab: no cuts until it is there
@@ -123,18 +124,20 @@ end
 -- One cut: a bow with a point at each end through `at`. `way` runs along it, `bow` is how far its middle stands out.
 -- Both must lie across the line of sight, because a beam turns to the eye by itself. Each layer is one beam from point to
 -- point (a parabola), its lens shape comes from a picture: two halves with a width of their own would show their joint.
--- It is there at once, grows a little and thins out. A half that would run into the ground is a shorter piece of the
+-- It is there at once, grows a little, thins and fades out. A half that would run into the ground is a shorter piece of the
 -- same bow, so it still ends in a point above the soil.
 function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: number, lift: number)
 	if not ready then
 		return
 	end
-	local side, long = way.Unit, way.Magnitude / 2
+	local side, long = way.Unit, way.Magnitude / 2 * SLIM
+	bow *= SLIM
 	local beams = make(CUT, lift, LENS)
 	local from, to = -room(at, -side * long, bow), room(at, side * long, bow)
 	Stage.run(life, function(t)
 		local grown = 0.55 + 0.45 * Stage.ease(t, -0.02, 0.05) + 0.2 * t / life
-		local thin = wide * (1 - Stage.ease(t, life * 0.3, life))
+		local thin = wide * (1 - 0.6 * Stage.ease(t, life * 0.3, life))
+		local gone = Stage.ease(t, life * 0.4, life * 0.9) -- faded before it is a wire
 		local run, bend = side * long * grown, bow * grown
 		local middle = at + bend * 0.5
 		-- the dark rim lies only round the two points, never across the middle, and it is gone before the gold
@@ -147,6 +150,9 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 			NumberSequenceKeypoint.new(0.72, rim),
 			NumberSequenceKeypoint.new(1, rim),
 		})
+		for i = 2, #beams.list do
+			beams.list[i].beam.Transparency = NumberSequence.new(gone)
+		end
 		local third = (to - from) / 3
 		lay(
 			beams,
