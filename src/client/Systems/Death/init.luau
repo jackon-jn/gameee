@@ -124,6 +124,7 @@ end
 function Death.start()
 	screen = Theme.screen("Death", 1000)
 	screen.IgnoreGuiInset = true
+	screen.ScreenInsets = Enum.ScreenInsets.None -- the veil covers a phone's notch strips too
 	white = block(screen, Color3.new(1, 1, 1), UDim2.new(), UDim2.fromScale(1, 1))
 	white.BackgroundTransparency = 1
 	white.ZIndex = 10
