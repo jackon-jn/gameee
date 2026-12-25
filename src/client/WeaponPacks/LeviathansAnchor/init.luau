@@ -224,7 +224,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, _stab: 
 	if step == 3 then -- the anchor hooks them and hauls them back
 		out = (Vector3.yAxis - away * 0.8).Unit
 	end
-	local size = (if heavy then 0.85 else 0.68) * (if close then 0.5 else 1)
+	local size = (if heavy then 0.75 else 0.6) * (if close then 0.5 else 1)
 	Water.splash(Kit.facing(at + out * size, out), size, 0, 0.42)
 	Water.throw({
 		at = at,

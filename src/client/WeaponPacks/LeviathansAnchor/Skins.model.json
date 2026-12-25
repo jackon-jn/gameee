@@ -89,10 +89,10 @@
 			"Name": "Water",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://105898427134666",
-				"RoughnessMapContent": "rbxassetid://124060455502704",
-				"NormalMapContent": "rbxassetid://113953994582575",
-				"EmissiveMaskContent": "rbxassetid://124060455502704",
+				"ColorMapContent": "rbxassetid://72163678041786",
+				"RoughnessMapContent": "rbxassetid://71778349039352",
+				"NormalMapContent": "rbxassetid://105471193320307",
+				"EmissiveMaskContent": "rbxassetid://71778349039352",
 				"EmissiveStrength": 0
 			}
 		},
