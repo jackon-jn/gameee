@@ -72,6 +72,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		})
 	end
 
+	local thin = if ViewAngle.first() then 0.3 else 1 -- right before the eye the enemy stays in sight
 	-- every stroke of the combo comes back, and they run together beside the fighter
 	local spring = here * Vector3.new(-6.5, 0.4, 2)
 	for i = 1, 6 do
@@ -81,7 +82,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		task.delay((i - 1) * 0.025, Ink.stroke, {
 			path = bend(from, over, spring + UP * 2),
 			count = 2,
-			width = 1.7,
+			width = 1.7 * thin,
 			draw = 0.2,
 			wet = 0.02,
 			dry = 0.22,
@@ -95,7 +96,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		here * Vector3.new(-6.5, -3, 3),
 		here * Vector3.new(-7.5, 5, 2),
 		here * Vector3.new(-3.5, 9.5, -1),
-		here * Vector3.new(0, 7, -far * 0.55),
+		here * Vector3.new(if thin < 1 then -5 else 0, 7, -far * 0.55),
 		here * Vector3.new(0.5, 3 * big, -far),
 		here * Vector3.new(r * 0.6, 3, -far - r),
 		here * Vector3.new(r * 1.2, 5.5, -far),
@@ -103,7 +104,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		here * Vector3.new(-r, 10.5, -far - r * 0.2),
 		here * Vector3.new(0, 16, -far - r * 0.4),
 	})
-	local scale = 0.9 + 0.2 * big
+	local scale = (0.9 + 0.2 * big) * (if thin < 1 then 0.75 else 1)
 	task.delay(RISE, function()
 		Kit.play("ink_dragon", spring)
 		Kit.play("ink_wave", at)
@@ -130,7 +131,6 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	end)
 
 	task.delay(BLOW, function()
-		local thin = if ViewAngle.first() then 0.45 else 1 -- it bursts right before the eye: the enemy stays in sight
 		-- it bursts back into what it is made of
 		Kit.play("ink_burst", at)
 		Kit.play("ink_boom", at)
@@ -170,7 +170,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		end
 		Ink.splash(mid, UP, 1.7 * big, 40)
 		Ink.blot(at, 13, 2.2)
-		Kit.flash(mid, Ink.JADE, 26)
+		Kit.flash(mid, Ink.JADE, 16)
 		Feel.shake(0.7, at, 80)
 		Cinema.lens(char, 3, 0.05, 6)
 	end)

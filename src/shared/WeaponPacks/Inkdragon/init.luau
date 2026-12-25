@@ -14,15 +14,15 @@ return {
 	},
 	powers = {
 		passives = {
-			{ "ramp", "Stroke on Stroke", 0.06 },
-			{ "dot", "Wet Ink", "Ink Rot", 0.25, 3 },
-			{ "haste", "Loose Wrist", 0.04, 2.5 },
+			{ "ramp", "Stroke on Stroke", 0.03 },
+			{ "dot", "Wet Ink", "Ink Rot", 0.15, 3 },
+			{ "haste", "Loose Wrist", 0.02, 2.5 },
 		} :: { { any } },
 		burst = {
 			name = "The Ink Awakens",
 			text = "Five strokes stay in the air. The sixth lets them run together into an ink dragon that rushes through everyone near your enemy",
 			every = 6,
-			power = 1.6,
+			power = 1.4,
 			drain = 0,
 			storm = { radius = 11, delay = 1.25, blast = 9, held = "still" },
 		},

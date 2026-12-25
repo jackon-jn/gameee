@@ -240,7 +240,7 @@ function Ink.stroke(spec: Spec): Stroke
 			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
 			local taper = math.clamp(math.min(s, 1 - s) * 5, 0, 1) -- the stroke is pointed at both ends
 			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * width * 0.24 * taper
-		end, math.min(width * 0.3, 0.36), eye)
+		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye)
 	end
 
 	local wet, dry = spec.wet or 0.2, spec.dry or 0.4
@@ -278,7 +278,7 @@ function Ink.stroke(spec: Spec): Stroke
 			while owed >= 1 do
 				owed -= 1
 				local at = part.CFrame * space(math.random())
-				throw(FALL, CFrame.new(at), Ink.BLACK, math.clamp(spec.width / 3, 0.5, 1.2), 1)
+				throw(FALL, CFrame.new(at), Ink.BLACK, math.clamp(spec.width / 3, 0.25, 1.2), 1)
 			end
 		end
 		face(head)
@@ -287,7 +287,7 @@ function Ink.stroke(spec: Spec): Stroke
 		if edge then
 			-- the light goes first: bright while it is drawn, out when it dries
 			local glow = light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
-			Ink.wipe(edge, tail * 1.1, head, 1 - glow * (if held then 0.7 else 1))
+			Ink.wipe(edge, tail * 1.1, head, 1 - glow)
 		end
 	end)
 	return {

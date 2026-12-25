@@ -198,10 +198,10 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		return
 	end
 	local whole = step == 4
-	local flat = whole or math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8)
+	local flat = math.abs(path.frame.ZVector.Y) > 0.75
+	local radius = if whole then 5.6 else math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8)
 	local sweep = if whole
-		then rad(335)
+		then rad(300)
 		else math.min(
 			math.max(path.sweep + rad(35), rad(150)),
 			rad(if step == 3 then 125 elseif flat then 215 else 175)
@@ -209,7 +209,12 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
 	if whole then
-		aim = path.frame
+		-- the blade's own circle stands steep and would pass right before the camera: this one lies almost level, open behind
+		local up = UP * (if path.frame.ZVector.Y < 0 then -1 else 1)
+		local ahead = Vector3.new(0, 0, -1)
+		aim = CFrame.new(0, -0.2, -1.8)
+			* CFrame.Angles(0, 0, rad(16))
+			* CFrame.fromMatrix(Vector3.zero, ahead, up:Cross(ahead), up)
 	else
 		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
 		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
@@ -292,13 +297,25 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 	local lean = (LEAN[step] or 0) + math.random(-8, 8)
 	local near = ViewAngle.first()
 	local k = size * (if near then 0.7 else 1)
-	mark(frame, lean, (if heavy then 8 else 5.6) * k, (if heavy then 1.7 else 1.05) * k, if heavy then 0.45 else 0.3)
+	local thin = if near then 0.4 else 1 -- right before the eye the enemy stays in sight
+	mark(
+		frame,
+		lean,
+		(if heavy then 8 else 5.6) * k,
+		(if heavy then 1.7 else 1.05) * k * thin,
+		if heavy then 0.45 else 0.3
+	)
 	if heavy and not stab then
-		mark(frame, lean + 68, 6.5 * k, 1.3 * k, 0.4)
+		mark(frame, lean + 68, 6.5 * k, 1.3 * k * thin, 0.4)
 		Kit.flash(middle, Ink.JADE, 9)
 	end
 	local along = (frame * CFrame.Angles(0, 0, rad(lean))).XVector
-	Ink.splash(middle, (along + way * 0.8 + UP * 0.3).Unit, (if heavy then 1.1 else 0.75) * k, if heavy then 18 else 9)
+	Ink.splash(
+		middle,
+		(along + way * 0.8 + UP * 0.3).Unit,
+		(if heavy then 1.1 else 0.75) * k * (if near then 0.6 else 1),
+		if heavy then 18 else 9
+	)
 	if heavy or math.random() < 0.6 then
 		Ink.blot(at + way * 1.5, (if heavy then 6 else 3.2) * size, 1.8)
 	end
