@@ -203,12 +203,14 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	end
 	local whole = step == 4
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = if whole then 5.6 else math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8)
+	local radius = if whole
+		then 5.6
+		else math.min(path.radius * 1.12, if step == 3 then 6 elseif step == 1 then 6.8 elseif flat then 9 else 8)
 	local sweep = if whole
 		then rad(300)
 		else math.min(
 			math.max(path.sweep + rad(35), rad(150)),
-			rad(if step == 3 then 125 elseif flat then 215 else 175)
+			rad(if step == 3 then 125 elseif step == 1 then 145 elseif flat then 215 else 175)
 		)
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
@@ -236,7 +238,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 			local r = radius * (0.9 + 0.1 * math.sin(s * math.pi)) -- a hand draws no perfect circle
 			return Vector3.new(math.cos(a) * r, math.sin(a) * r, 0)
 		end,
-		count = math.max(math.ceil(sweep / rad(60)), 2),
+		count = math.max(math.ceil(sweep / rad(45)), 4),
 		width = width,
 		draw = draw,
 		wet = wet,

@@ -90,7 +90,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		local over = (from + spring) / 2 + UP * (2 + i % 3 * 1.6)
 		task.delay((i - 1) * 0.025, Ink.stroke, {
 			path = bend(from, over, spring + UP * 2),
-			count = 2,
+			count = 4,
 			width = 1.7 * thin,
 			draw = 0.2,
 			wet = 0.02,
