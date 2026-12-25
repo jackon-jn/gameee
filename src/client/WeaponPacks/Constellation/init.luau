@@ -263,7 +263,9 @@ local Pack = {
 		end
 		local small = if near then 0.45 else 1
 		local through = if stab then way else bodyOf(held).CFrame.RightVector * (if step % 2 == 0 then -1 else 1)
-		Sky.pierce(at, through, (if heavy then 5 else 3.6) * small)
+		if not (near and stab) then -- seen from its own end it is only a white blot
+			Sky.pierce(at, through, (if heavy then 5 else 3.6) * small)
+		end
 		if stab then
 			Sky.ring(at, if heavy then 6 else 4.4, 0.26)
 			Sky.rays(at, if heavy then 9 else 7, (if heavy then 1.25 else 1) * small)

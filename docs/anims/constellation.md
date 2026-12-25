@@ -31,12 +31,12 @@ The guard stance comes from Mesh2Motion Spear_Thrust, the block from a Kimodo cl
 - The link is a band of light, wide in the middle and pointed at both stars. It is drawn from the old star to the new one in 0.12 s.
 - The star does not stay in the wound. It glides to its place in the sign of the bull, five linked stars round the enemy that always face the viewer: horn, brow, muzzle, brow, horn.
 - The sign follows the enemy. It goes out softly 1.5 s after the last blow. A blow into the air leaves its star too.
-- In first person the streak is a fifth as wide and the star opens smaller.
+- In first person the streak is a fifth as wide, the star opens smaller, the sign is about half as large, and a stab draws no burst on the spear itself. The sign fades within 9 to 13 studs of the eye, so it never covers a running wielder.
 
 ## The summon (sixth blow, after a full weapon)
 | Second | What happens |
 |---|---|
-| 0.00 | the spear strikes the ground; the enemy is held where it stands; a piece of night sky spreads over the floor |
+| 0.00 | the spear strikes the ground; every enemy within 12 studs is dragged to the middle and held there (very heavy creatures are held where they stand); a piece of night sky spreads over the floor |
 | 0.00 to 0.50 | the stars of the sign fly to the side of the enemy, and links draw a bull between them while its body fills with night |
 | 0.55 to 1.25 | it gallops from the side into the enemy, which stands inside its body |
 | 1.25 | the blow: the horns are thrown up, a flash opens, the bull breaks into its stars |

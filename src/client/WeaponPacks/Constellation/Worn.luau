@@ -11,14 +11,14 @@ local Sky = require(script.Parent.Sky)
 
 local Worn = {}
 
--- The shield is the head at this scale, not as deep as it is wide. Its seven stars: horn tip, brow, brow, horn tip,
--- eyes and muzzle.
+-- The shield is the head at this scale, not as deep as it is wide. Its seven stars: horn tip, horn, brow, brow, horn,
+-- horn tip and muzzle; the last two are the eyes.
 local SCALE = Vector3.new(1.9, 1.8, 1)
 local SHIELD = {}
-for index, point in { 1, 3, 7, 9, 10, 11, 5 } do
+for index, point in { 1, 2, 3, 7, 8, 9, 5, 10, 11 } do
 	SHIELD[index] = Head.POINTS[point] * SCALE
 end
-local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 3, 7 }, { 7, 2 } }
+local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 6 }, { 4, 7 }, { 7, 3 } }
 local SHAFT = { -2.6, -1.3, 0.5, 1.6, 2.5 } -- where the lamps sit along the shaft
 local TURNS = 7 -- pieces of the band round the shaft
 
@@ -213,7 +213,7 @@ local function build(char: Model, root: BasePart): Rig
 				at = rest + drift[index] * fall + Vector3.yAxis * (3 * fall - 13 * fall * fall)
 			end
 			spots[index] = at
-			local size = (if index == 5 or index == 6 then 0.8 else 1.25)
+			local size = (if index >= 8 then 0.8 else 1.25)
 				+ 0.15 * math.sin(now * 5 + index * 2)
 				+ rig.flare[index] * 2.2
 				+ (if fall then 1.1 else 0)
@@ -304,12 +304,12 @@ function Worn.struck(char: Model, root: BasePart, kind: string)
 		rig.flare[index] = if kind == "parry" then 1.2 else 0.15
 	end
 	if kind == "parry" then
-		Sky.ring(at + ahead * 0.8, 9, 0.38) -- smaller in first person by itself
+		Sky.ring(at + ahead * 0.8, 9, 0.38)
 		Sky.flash(at + ahead * 0.8, 4.2 * small, 0.28)
 		Sky.sparks(at, ahead, 18, 1.1 * small)
 		Kit.flash(at, Sky.NIGHT, 14)
 	else
-		local struck = { 2, 3, 7 }
+		local struck = { 3, 4, 7 }
 		rig.first = struck[math.random(#struck)]
 		rig.flare[rig.first] = 1.4
 		Sky.sparks(at, ahead, 7, 0.8 * small)

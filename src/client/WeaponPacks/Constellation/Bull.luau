@@ -243,7 +243,7 @@ local function map(host: Part, ground: Vector3, scale: number)
 				ring[index],
 				before,
 				before:Lerp(spots[index], reach),
-				0.6 * scale,
+				0.4 * scale,
 				if reach < 0.03 then 1 else 0.1 + 0.9 * clear
 			)
 			local rope = ropes[index]

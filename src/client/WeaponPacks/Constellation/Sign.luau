@@ -50,7 +50,7 @@ local function draw(sign: Written, mine: boolean, dt: number)
 	local back = view.Position - sign.at
 	back = Vector3.new(back.X, 0, back.Z)
 	back = if back.Magnitude > 0.1 then back.Unit else Vector3.zAxis
-	local grown = sign.size * (if near then 0.62 else 1)
+	local grown = sign.size * (if near then 0.48 else 1)
 	local middle = sign.at + Vector3.yAxis * (HIGH * grown) + back * sign.size
 	local face = CFrame.lookAt(middle, middle + back) * CFrame.Angles(0, 0.22 * math.sin(now * 2.2), 0)
 	for index = 1, #PLACES do
@@ -90,7 +90,9 @@ local function draw(sign: Written, mine: boolean, dt: number)
 	local last = sign.dots[#PLACES]
 	if last then
 		local wake = Sky.ease(now - last.born, GLIDE, GLIDE + 0.12)
-		local clear = math.max(1 - wake, math.min(gone * 1.6, 1), if near then 0.4 else 0.1)
+		-- the head too: from close it is only its open neck and loose lines
+		local far = if near then 1 else Sky.ease((middle - view.Position).Magnitude, 9, 13)
+		local clear = math.max(1 - wake * far, math.min(gone * 1.6, 1), if near then 0.4 else 0.1)
 		Head.place(sign.head, face, Vector3.one * (SCALE * grown * (1.15 - 0.15 * wake)), clear)
 		for index, place in EYES do
 			sign.eyes[index] = sign.eyes[index] or Sky.piece(sign.host, "star")

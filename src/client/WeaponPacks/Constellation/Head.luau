@@ -8,8 +8,8 @@ local Kit = require(Client.FireballFx.Kit)
 
 local Head = {}
 
-local MESH = 127631638490983
-local SIZE = Vector3.new(4.0194, 3.5623, 3.3376)
+local MESH = 120783663446915
+local SIZE = Vector3.new(3.9527, 3.5624, 3.3375)
 local TURN = CFrame.Angles(0, math.pi, 0) -- the import turns a model half round
 
 -- At scale 1, from the middle; the face looks to -Z. Horn tip, horn, brow, cheek, muzzle and back up, then the eyes.

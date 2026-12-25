@@ -32,7 +32,7 @@ return {
 			every = 6,
 			power = 1.3,
 			drain = 0,
-			storm = { radius = 12, delay = 1.25, blast = 9, held = "still" },
+			storm = { radius = 12, delay = 1.25, blast = 9, held = "middle" },
 		},
 	},
 	body = {

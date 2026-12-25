@@ -275,16 +275,17 @@ end
 
 -- Torn rays that fly apart round an empty middle: the mark of a hard contact.
 function Sky.ring(at: Vector3, size: number, life: number)
+	if ViewAngle.first() then
+		return -- right before the eyes the wreath is a flat badge on the enemy's chest; the other parts of a hit do there
+	end
 	local host = Sky.host()
 	local rays, late = Sky.piece(host, "ring"), Sky.piece(host, "ring", Sky.CYAN)
 	local lean = math.random() * math.pi
-	-- right before the eyes the same rays would fill the screen
-	local full = if ViewAngle.first() then size * 0.45 else size
 	Sky.run(life, function(t)
 		local open = 1 - (1 - t / life) ^ 4
 		local close = Sky.ease(t, life * 0.35, life)
-		Sky.star(rays, at, full * (0.3 + 0.7 * open), close, lean)
-		Sky.star(late, at, full * (0.15 + 0.6 * open), 0.3 + 0.7 * close, lean + 0.9)
+		Sky.star(rays, at, size * (0.3 + 0.7 * open), close, lean)
+		Sky.star(late, at, size * (0.15 + 0.6 * open), 0.3 + 0.7 * close, lean + 0.9)
 		return true
 	end, function()
 		host:Destroy()
