@@ -249,6 +249,21 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Ink climbs in the first draw (`ink_rise`) | 105830065218185 |
 | Breath of the dragon (`ink_dragon`), its wave (`ink_wave`) | 106585333588241, 92008007713196 |
 | The dragon bursts (`ink_burst`, `ink_boom`) | PSE 9119477732, PSE 9113551598 |
+### Magma Heart
+
+The same rule as above for the uploads of other users; PSE is Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Swing (`magmaheart_swing`, `_swing_heavy`) | 84002783731517, 121196317531915, 92069966831247 |
+| Flame behind a cut (`magmaheart_flame`) | 129681329812319, 102348163113009 |
+| Hit, stone (`magmaheart_hit_stone`) | PSE 9118613208, 9118613863, 9119041618 |
+| Hit, heat (`magmaheart_hit_heat`) | 134526200875251, 121652772516733 |
+| Slam and crack of the ground (`magmaheart_slam`, `_crack`) | 87209512433641, 124281267202132, 122957771907615, 90630300413449 |
+| Eruption (`magmaheart_burst`, `_gush`, `_roar`) | 73607717437226, 81886744378230, 78709310575131 |
+| Falling stones (`magmaheart_rubble`), stone on stone (`_scrape`) | PSE 9114431341, 9118666385 |
+| First draw (`magmaheart_forge`, `_ignite`) | 99890621767511, 103911273184692 |
+| Block (`magmaheart_raise`, `_block`, `_parry`) | 86183360052690, PSE 9118614998, 9118617342 |
 
 ## Design
 
@@ -258,6 +273,7 @@ The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games'
 
 The Dawnbreaker (`art/dawnbreaker/`, our own Blender model) follows Riot Games' design of Dawnbringer Riven in League of Legends: a broken greatsword whose missing blade is made of light. **To be changed before a public release.**
 The Inkdragon (`art/inkdragon/`, our own Blender models) follows Riot Games' design of Yasuo's sword and its ink strokes in a League of Legends splash picture; the dragon is our own. **To be changed before a public release.**
+The Magma Heart (`art/magmaheart/`, our own Blender model) follows the outline and the idea of an axe in a splash picture of Riot Games' Olaf from League of Legends. **To be changed before a public release.** Its motion: `two-handed-horizontal-swing` and `two-handed-overhead-slam` (Mesh2Motion, CC0), `Sword_Regular_Combo`, `Pistol_Idle_Loop` and `Push_Loop` (Quaternius, Universal Animation Library 1 and 2, CC0); the end of Rise, and Erupt, were made with Kimodo from a text description (not CC0).
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
