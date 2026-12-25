@@ -46,7 +46,7 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
 - Put away, 0.62 s (`away`): the sword turns flat and lies diagonal on the back, and it stays visible there. The crown and the souls go out, and the blade stays dim (`Combat/Back`, character attribute `BackWeapon` set by the server).
 
 ## Worn while it is held
-- Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, 25 % smaller than the first version, with the smoke, glints and sparks of the blade, rising wisps and rings that circle it. No tendrils on the player (user, 2026-12-25).
+- Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, 25 % smaller than the first version, with glints, a few sparks, and thin dark smoke, ribbons and rings. The smoke and the ribbons are drawn behind it, because bright ones in its own colour hid it (user, 2026-12-25). No tendrils on the player (user, 2026-12-25).
 - Aura: none while the sword is held (user, 2026-12-25). On the draw one huge aura of pointed flames bursts up round the body (`SoulKit.flare`), with a ring over the floor, and is gone within a second. In first person only the ring, the lines and the sparks show.
 - The crown and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
 
