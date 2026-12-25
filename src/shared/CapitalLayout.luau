@@ -8,7 +8,7 @@ local C = {}
 
 export type Block = {
 	id: string,
-	kind: "House" | "Pier" | "Stall" | "Cart" | "Well" | "Statue" | "Planter" | "Mill" | "Signpost",
+	kind: "House" | "Pier" | "Stall" | "Cart" | "Well" | "Statue" | "Planter" | "Mill" | "Signpost" | "Lamp" | "Stock",
 	c: Vector2, -- centre
 	size: Vector2, -- footprint (x, z)
 	height: number, -- to the eaves of a House, to the top of anything else
@@ -16,6 +16,7 @@ export type Block = {
 	flip: boolean?, -- House: door and shop window change places
 	sign: string?, -- the picture on its hanging sign
 	roof: ("Slate" | "Terracotta")?,
+	asset: string?, -- Stock: the model it is, crates or barrels
 }
 -- Something to walk under: a gate arch or a house over the street, from `bottom` to `top` above the ground.
 export type Span = { id: string, c: Vector2, size: Vector2, bottom: number, top: number, roof: boolean, sign: string? }
@@ -155,7 +156,32 @@ C.BLOCKS = {
 	{ id = "WestOak", kind = "Planter", c = V2(-396, 15), size = V2(16, 16), height = 26 },
 	-- the landmark that pulls walkers on to the far end
 	{ id = "Windmill", kind = "Mill", c = V2(-420, 42), size = V2(20, 20), height = 52 },
+
+	-- street lamps, on the kerb and clear of the doors; the arm reaches over the road
+	{ id = "LampGateN", kind = "Lamp", c = V2(-170, -22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampGateS", kind = "Lamp", c = V2(-170, 22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampPotion", kind = "Lamp", c = V2(-226, 22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampBridge", kind = "Lamp", c = V2(-282.5, 22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampBakery", kind = "Lamp", c = V2(-335, -22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampCobbler", kind = "Lamp", c = V2(-327, 22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampStable", kind = "Lamp", c = V2(-376, 22.5), size = V2(3, 3), height = 10.9 },
+	{ id = "LampMap", kind = "Lamp", c = V2(-414, -20), size = V2(3, 3), height = 10.9 },
+
+	-- goods: against a wall or a cart, or closing an alley too narrow to walk
+	{ id = "StockGate", kind = "Stock", asset = "BarrelSet", c = V2(-182, 35), size = V2(8, 10), height = 5 },
+	{ id = "StockCobbler", kind = "Stock", asset = "BarrelSet", c = V2(-300, 35), size = V2(8, 10), height = 5 },
+	{ id = "StockBakery", kind = "Stock", asset = "CrateSet", c = V2(-376, -34), size = V2(8, 10), height = 5 },
+	{ id = "StockFish", kind = "Stock", asset = "CrateSet", c = V2(-346, 15), size = V2(9, 6), height = 5 },
+	{ id = "StockMarket", kind = "Stock", asset = "CrateSet", c = V2(-84, 84), size = V2(9, 6), height = 5 },
+	{ id = "StockWine", kind = "Stock", asset = "BarrelSet", c = V2(59, 106), size = V2(10, 7), height = 5 },
 } :: { Block }
+
+-- Strings of pennants from wall to wall: both ends, y above the ground.
+C.BUNTING = {
+	{ Vector3.new(-154, 20, -29), Vector3.new(-186, 20, -30) },
+	{ Vector3.new(-154, 20, 24), Vector3.new(-186, 20, 30) },
+	{ Vector3.new(-290, 20, 14), Vector3.new(-262, 20, 12) },
+}
 
 C.SPANS = {
 	{ id = "GatehouseHall", c = V2(0, 156), size = V2(34, 44), bottom = 29, top = 46, roof = true },

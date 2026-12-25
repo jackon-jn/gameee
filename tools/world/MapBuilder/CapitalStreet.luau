@@ -1,12 +1,16 @@
 --!strict
--- Greybox of the royal capital's pilot district from src/shared/CapitalLayout: the south gatehouse players arrive in,
--- the plaza's stalls and the west shop street. Flat colours, one per material, so lanes and sightlines can be judged
--- before any finished art. Builds Workspace.Map.SpawnHub.CapitalStreet at its final height (VillageLift leaves it alone).
---   MapBuilder("CapitalStreet", "dry")     only lists what stands in the lots
---   MapBuilder("CapitalStreet")            moves that to ServerStorage.MapArchive.CapitalStreet, builds, moves the spawn
---   MapBuilder("CapitalStreet", "revert")  removes the greybox and puts everything back
+-- The royal capital's pilot district from src/shared/CapitalLayout: the south gatehouse players arrive in, the plaza's
+-- stalls and the west shop street, built from the capital kit (art/capital). Builds Workspace.Map.SpawnHub.CapitalStreet
+-- at its final height (VillageLift leaves it alone).
+--   MapBuilder("CapitalStreet", "assemble")  makes ServerStorage.HubHeroKit.Cap_<Asset> from the uploaded meshes in
+--                                            ServerStorage.CapitalKitRaw.<gates|houses|props>; once per upload
+--   MapBuilder("CapitalStreet", "dry")       only lists what stands in the lots
+--   MapBuilder("CapitalStreet")              moves that to ServerStorage.MapArchive.CapitalStreet, builds, moves the spawn
+--   MapBuilder("CapitalStreet", "revert")    removes the district and puts everything back
 -- A thing that carries a gameplay tag, is in KEEP or is larger than LARGEST is never moved, only listed as "left".
+local HK = require(script.Parent.HubHeroKit)
 local P = require(script.Parent.HubParts)
+local COLLISION: any = require(script.Parent.CapitalCollision)
 local V3 = Vector3.new
 
 local LARGEST = 60 -- studs: anything wider is ground, a building or a whole group
@@ -16,16 +20,76 @@ local GATE_STEP = 0.1 -- the passage floor lies this much over the plaza paving 
 -- never moved, nor anything inside them: a lot only brushes their bounding boxes
 local KEEP = { "PotionShop", "Blacksmith", "ImpossibleLedger", "BulletinRoof" }
 
--- greybox colour of each material the finished district uses, and of the plain looks beside them
-local GREY: { [string]: Color3 } = {
-	Cap_CreamPlaster = Color3.fromRGB(226, 214, 190),
-	Cap_DarkTimber = Color3.fromRGB(74, 47, 30),
-	Cap_SlateRoof = Color3.fromRGB(75, 85, 99),
-	Cap_TerracottaRoof = Color3.fromRGB(181, 82, 59),
-	Cap_CastleAshlar = Color3.fromRGB(190, 184, 168),
-	Cap_PlazaPaving = Color3.fromRGB(205, 198, 182),
-	Cap_WoodPlanks = Color3.fromRGB(140, 98, 62),
-	Cap_MossyCliff = Color3.fromRGB(74, 110, 52), -- stands in for hedges and tree crowns
+local LEAF_GREEN = Color3.fromRGB(98, 130, 62)
+-- the look each mesh suffix wears; the suffixes not listed are named like their look
+local LOOKS = {
+	Stone = "CastleAshlar",
+	Plaster = "CreamPlaster",
+	Timber = "DarkTimber",
+	Wood = "WoodPlanks",
+	Roof = "SlateRoof",
+	RoofRed = "TerracottaRoof",
+	Paving = "PlazaPaving",
+	Moss = "MossyCliff",
+	Rock = "Marble",
+	Canvas = "CreamCanvas",
+}
+-- printed by art/capital/build.py
+local KITS: { [string]: HK.KitSpec } = {
+	gates = {
+		ref = "Gatehouse_Stone",
+		centre = V3(0.013, 22.998, 0.015),
+		looks = LOOKS,
+		origins = { Gatehouse = 0, MarketGate = 120, BridgeHouse = 240, StreetLamp = 360, WallLantern = 480 },
+	},
+	houses = {
+		ref = "Bookbinder_Stone",
+		centre = V3(-0.029, 21.753, -0.442),
+		looks = LOOKS,
+		origins = {
+			Bookbinder = 0,
+			Tailor = 80,
+			Bakery = 160,
+			Mapmaker = 240,
+			Candlemaker = 320,
+			Fishmonger = 400,
+			Cobbler = 480,
+		},
+	},
+	props = {
+		ref = "FruitStall_Timber",
+		centre = V3(-0.068, 5.975, 0),
+		looks = LOOKS,
+		origins = {
+			FruitStall = 0,
+			ClothStall = 40,
+			BreadStall = 80,
+			FlowerStall = 120,
+			SpiceStall = 160,
+			BookStall = 200,
+			FishStall = 240,
+			HayCart = 280,
+			WineCart = 320,
+			PotionCart = 360,
+			MerchantCart = 400,
+			OldWell = 440,
+			StonePlanter = 480,
+			MusicStage = 520,
+			Signpost = 560,
+			FounderStatue = 600,
+			Windmill = 640,
+			WindmillSails = 680,
+			CrateSet = 720,
+			BarrelSet = 760,
+			Bunting = 800,
+		},
+	},
+}
+-- meshes that fill several blocks and spans of the layout at once; yaw turns their front (-z)
+local GATES = {
+	{ asset = "Gatehouse", at = Vector2.new(0, 156), yaw = 0 },
+	{ asset = "MarketGate", at = Vector2.new(-147, -4), yaw = -90 }, -- its board to the plaza
+	{ asset = "BridgeHouse", at = Vector2.new(-297, -11.5), yaw = 90 },
 }
 
 type Box = { id: string, min: Vector3, max: Vector3 }
@@ -54,7 +118,12 @@ local function lots(HL: any, CL: any): { Box }
 		})
 	end
 	for _, b in CL.BLOCKS do
-		add(b.id, b.c, b.size, LOW, b.height)
+		if b.kind == "Lamp" then
+			-- a lamp takes the place of the old post beside it; the paving under both stays, also where it slopes
+			add(b.id, b.c, b.size + Vector2.new(7, 7), LOW + 3, b.height)
+		else
+			add(b.id, b.c, b.size, LOW, b.height)
+		end
 	end
 	for _, s in CL.SPANS do
 		add(s.id, s.c, s.size, s.bottom, s.top)
@@ -159,209 +228,170 @@ local function placer(Kit: any, parent: Instance, base: CFrame): Put
 	end
 end
 
--- The frame of a stall or cart: its long side along x. Returns the length and the depth too.
-local function longFrame(b: any, y: number): (CFrame, number, number)
-	local along = b.size.X >= b.size.Y
-	return P.cf(b.c.X, y, b.c.Y, if along then 0 else 90), math.max(b.size.X, b.size.Y), math.min(b.size.X, b.size.Y)
+-- The frame of a stall or cart: its long side along x, its front to the plaza's middle or, in the street, to the road.
+local function longFrame(b: any, y: number): CFrame
+	if b.size.X >= b.size.Y then
+		return P.cf(b.c.X, y, b.c.Y, if b.c.Y < 0 then 180 else 0)
+	end
+	return P.cf(b.c.X, y, b.c.Y, if b.c.X > 0 then 270 else 90)
 end
 
-local function sign(put: Put, text: string, at: Vector3)
-	put("SignArm", at + V3(0, 2.6, 0.8), V3(0.4, 0.4, 5.6), "DarkTimber", false)
-	local board = put("Sign", at, V3(0.4, 4, 4), "WoodPlanks", false)
-	P.signText(board, text, Color3.fromRGB(250, 236, 200))
-	local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
-	gui.Face = Enum.NormalId.Right -- both sides face walkers along the street
-	local back = gui:Clone()
-	back.Face = Enum.NormalId.Left
-	back.Parent = board
-end
+local BUNTING_LENGTH = 34 -- of the model, in studs
 
--- Thin pieces on a wall that already casts a shadow.
-local NO_SHADOW = {
-	Awning = true,
-	Band = true,
-	Beam = true,
-	Door = true,
-	Post = true,
-	ShopWindow = true,
-	Sign = true,
-	SignArm = true,
-	Window = true,
+-- Where the lanterns of the big meshes hang, in the model's own space: a light on the merged mesh itself would sit at
+-- the mesh's centre, inside the masonry.
+local LAMPS: { [string]: { Vector3 } } = {
+	Gatehouse = { V3(-14.7, 10.4, -9), V3(14.7, 10.4, -9), V3(-14.7, 10.4, 9), V3(14.7, 10.4, 9) },
+	MarketGate = { V3(-16.8, 10.4, -9.3), V3(16.8, 10.4, -9.3) },
+	BridgeHouse = { V3(-13, 9.4, -9.3), V3(13, 9.4, -9.3), V3(0, 19, 0) },
 }
 
-local BUILD: { [string]: (Kit: any, parent: Instance, b: any, y: number, low: number) -> () } = {}
+-- By day a lantern is pale unlit glass and a window blue-grey; at night NightGlow lights them.
+local DAY_LANTERN, DAY_PANE = Color3.fromRGB(214, 194, 158), Color3.fromRGB(62, 74, 92)
 
--- Stone shop floor, plaster storeys that jut out over it, timber bands, a pitched roof. Solid: nobody goes in yet.
-function BUILD.House(Kit, parent, b, y, low)
-	local w, d, h = b.size.X, b.size.Y, b.height
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y, if b.door == "S" then 180 else 0))
-	local floor = 13.5
-	put("Plinth", V3(0, (0.5 + low - y - 2) / 2, 0), V3(w, 2.5 + y - low, d), "CastleAshlar")
-	put("Shop", V3(0, floor / 2 + 0.25, 0.75), V3(w - 1, floor - 0.5, d - 1.5), "CastleAshlar")
-	put("Storeys", V3(0, (floor + h) / 2, 0), V3(w, h - floor, d), "CreamPlaster")
-	put("Band", V3(0, floor + 0.5, 0), V3(w + 0.8, 1, d + 0.8), "DarkTimber")
-	put("Band", V3(0, h - 0.4, 0), V3(w + 0.8, 0.8, d + 0.8), "DarkTimber")
-	for _, side in { -1, 1 } do
-		put("Post", V3(side * (w / 2 - 0.4), (floor + h) / 2, -d / 2), V3(1, h - floor, 0.6), "DarkTimber", false)
-		put("Window", V3(side * w / 4, floor + 5.5, -d / 2), V3(4, 5, 0.4), "HPaper", false)
-	end
-	-- the door sits to one side, the shop window and its awning fill the rest of the front
-	local front = -d / 2 + 1.5
-	local shopSide = if b.flip then -1 else 1
-	put("Door", V3(-shopSide * w / 4, 5.5, front), V3(8, 10, 0.6), "WoodPlanks", false)
-	put("ShopWindow", V3(shopSide * w / 4, 6, front), V3(w / 2 - 4, 6, 0.4), "HPaper", false)
-	put("Awning", V3(shopSide * w / 4, 10.5, front - 1.8), V3(w / 2 - 2, 0.4, 3.6), "BanBlue", false)
-	put("Chimney", V3(w / 2 - 4, h + 6, d / 4), V3(3, 14, 3), "CastleAshlar")
-	if b.sign then
-		sign(put, b.sign, V3(0, 13.2, -d / 2 - 2.4)) -- above the awnings, so a row of them never hides it
-	end
-	local rect = { x0 = b.c.X - w / 2, z0 = b.c.Y - d / 2, x1 = b.c.X + w / 2, z1 = b.c.Y + d / 2 }
-	local look = if b.roof == "Slate" then "SlateRoof" else "TerracottaRoof"
-	Kit.gable(parent, "Roof", rect, y + h, math.min(w, d) * 0.55, 1.5, look)
+-- The hub's own ground (HubGround) in the pilot: { with the district, without it }.
+local PAVING: { [string]: { string } } = {
+	Plaza = { "PlazaPaving", "Paving" },
+	AvenueWest = { "PlazaPaving", "Cobble" },
+	AvenueSouth = { "PlazaPaving", "Cobble" },
+}
+
+-- The default camera stops only at opaque, collidable parts, and here the walls are walk-through meshes and the
+-- collision boxes are invisible. So each box hides an opaque core, set back deeper than the 2-stud window recesses.
+local CORE_INSET = 2.5
+local CORE_TOP = { Tower = 6, Pier = 6 } -- studs below the box's top: these end in a parapet that is open above
+local NO_CORE = { Turret = true } -- round: a square core would show
+
+-- Small or thin pieces beside a wall that already casts a shadow.
+local NO_SHADOW =
+	{ Glass = true, Glow = true, Iron = true, Leaf = true, Petal = true, Paper = true, Gold = true, Sign = true }
+
+-- A piece of the capital kit, named like its asset.
+local function asset(name: string, parent: Instance, cf: CFrame, scale: Vector3?): Model
+	return HK.place("Cap_" .. name, parent, cf, scale, name)
 end
 
--- Solid masonry; the tall ones are towers with a parapet.
-function BUILD.Pier(Kit, parent, b, y, low)
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
-	local w, d, h = b.size.X, b.size.Y, b.height
-	put("Shaft", V3(0, (h + low - y - 2) / 2, 0), V3(w, h + 2 + y - low, d), "CastleAshlar")
-	if h > 30 then
-		put("Cornice", V3(0, h - 1, 0), V3(w + 2, 2, d + 2), "CastleAshlar")
-		for _, sx in { -1, 1 } do
-			for _, sz in { -1, 0, 1 } do
-				put("Merlon", V3(sx * (w / 2 - 0.5), h + 1.5, sz * (d / 2 - 1.5)), V3(3, 3, 4), "CastleAshlar")
+local function cameraCore(Kit: any, box: BasePart)
+	local top = CORE_TOP[box.Name] or 0.5
+	local size = box.Size - V3(2 * CORE_INSET, top + 0.5, 2 * CORE_INSET)
+	if NO_CORE[box.Name] or math.min(size.X, size.Y, size.Z) < 2 then
+		return
+	end
+	local cf = box.CFrame * CFrame.new(0, (0.5 - top) / 2, 0)
+	local core = Kit.part(box.Parent, "CameraCore", size, cf, "CastleAshlar", true)
+	core.CanTouch = false
+	core.CastShadow = false
+end
+
+local function pave(Kit: any, hub: Instance, which: number)
+	for _, d in (hub:FindFirstChild("Streets") :: Instance):GetDescendants() do
+		local looks = PAVING[d.Name]
+		if looks and d:IsA("BasePart") then
+			Kit.apply(d, looks[which])
+		end
+	end
+end
+
+-- Masonry down to the lowest corner, where the ground falls more than the `base` studs a mesh reaches below its floor.
+local function foundation(Kit: any, parent: Instance, b: any, y: number, low: number, base: number)
+	if y - low > base then
+		local deep = y - low + 1
+		local put = placer(Kit, parent, CFrame.new(b.c.X, y, b.c.Y))
+		put("Foundation", V3(0, -0.05 - deep / 2, 0), V3(b.size.X - 0.4, deep, b.size.Y - 0.4), "CastleAshlar")
+	end
+end
+
+-- A board with writing on one face.
+local function board(Kit: any, parent: Instance, cf: CFrame, size: Vector3, text: string, face: Enum.NormalId)
+	local part = placer(Kit, parent, cf)("Sign", Vector3.zero, size, "WoodPlanks", false)
+	P.signText(part, text, Color3.fromRGB(250, 236, 200))
+	local gui = part:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
+	gui.Face = face
+end
+
+-- An oak of the foliage kit in summer green.
+local function tree(parent: Instance, cf: CFrame, name: string, height: number)
+	local oak = (game:GetService("ServerStorage") :: any).GameeeKit[name]:Clone() :: Model
+	oak:ScaleTo(oak:GetScale() * height / oak:GetExtentsSize().Y)
+	oak:PivotTo(cf)
+	for _, d in oak:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			if string.find(d.Name, "Leaf") then
+				d.CanCollide, d.CanQuery, d.Color = false, false, LEAF_GREEN
 			end
 		end
 	end
+	oak.Parent = parent
 end
 
--- Counters on both long sides of a full shelf board, so a stall also closes the view across the square.
-function BUILD.Stall(Kit, parent, b, y)
-	local base, len, deep = longFrame(b, y)
-	local put = placer(Kit, parent, base)
-	local eave = b.height - 3
-	put("Shelves", V3(0, eave / 2, 0), V3(len - 2, eave, 1), "WoodPlanks")
-	for _, side in { -1, 1 } do
-		put("Counter", V3(0, 1.9, side * (deep / 2 - 1.2)), V3(len - 2, 3.8, 2.4), "WoodPlanks")
-		for _, e in { -1, 1 } do
-			put("Post", V3(e * (len / 2 - 0.4), eave / 2, side * (deep / 2 - 0.4)), V3(0.8, eave, 0.8), "DarkTimber")
-		end
-	end
-	local half = b.size / 2
-	local rect = { x0 = b.c.X - half.X, z0 = b.c.Y - half.Y, x1 = b.c.X + half.X, z1 = b.c.Y + half.Y }
-	Kit.gable(parent, "Canopy", rect, y + eave, 3, 0.5, "HCloth")
+local BUILD: { [string]: (Kit: any, parent: Instance, b: any, y: number, low: number) -> () } = {}
+
+function BUILD.House(Kit, parent, b, y, low)
+	local bearing = if b.door == "S" then 180 else 0
+	local house = asset(b.id, parent, P.cf(b.c.X, y, b.c.Y, bearing))
+	foundation(Kit, parent, b, y, low, 2)
+	-- a lantern between the door and the corner, on the ground floor's wall: the floor above it juts out
+	local x = Kit.shared("CapitalLayout").doorX(b)
+	local storey = house:FindFirstChild("Ground") :: BasePart
+	local wall = (storey.CFrame * CFrame.new(0, 0, -storey.Size.Z / 2)).Z
+	asset("WallLantern", parent, P.cf(x + math.sign(x - b.c.X) * 5, y + 8.5, wall, bearing))
 end
 
-function BUILD.Cart(Kit, parent, b, y)
-	local base, len, deep = longFrame(b, y)
-	local put = placer(Kit, parent, base)
-	put("Bed", V3(0, 3.2, 0), V3(len, 1, deep - 1.6), "WoodPlanks")
-	put("Load", V3(0, (3.7 + b.height) / 2, 0), V3(len - 3, b.height - 3.7, deep - 2.4), "BanIvory")
-	for _, side in { -1, 1 } do
-		for _, e in { -1, 1 } do
-			local wheel = put("Wheel", V3(e * len / 3.2, 2.4, side * (deep / 2 - 0.4)), V3(0.8, 4.8, 4.8), "DarkTimber")
-			wheel.Shape = Enum.PartType.Cylinder
-			wheel.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
-		end
-	end
+-- The gate's own mesh (GATES) is the pier.
+function BUILD.Pier(Kit, parent, b, y, low)
+	foundation(Kit, parent, b, y, low, 0)
 end
 
-function BUILD.Well(Kit, parent, b, y)
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
-	local w = b.size.X
-	local ring = put("Ring", V3(0, 1.5, 0), V3(4, w - 2, w - 2), "CastleAshlar")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
-	for _, side in { -1, 1 } do
-		-- boarded ends: open to the lane, closed along the street
-		put("End", V3(side * (w / 2 - 0.5), (b.height - 4) / 2, 0), V3(1, b.height - 4, w), "DarkTimber")
-	end
-	local half = w / 2
-	local rect = { x0 = b.c.X - half, z0 = b.c.Y - half, x1 = b.c.X + half, z1 = b.c.Y + half }
-	Kit.gable(parent, "Roof", rect, y + b.height - 4, 4, 0.5, "TerracottaRoof")
+function BUILD.Stall(_Kit, parent, b, y)
+	asset(b.id, parent, longFrame(b, y))
 end
 
-function BUILD.Statue(Kit, parent, b, y)
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
-	local w = b.size.X
-	put("Step", V3(0, 0.5, 0), V3(w, 3, w), "CastleAshlar")
-	put("Plinth", V3(0, 8, 0), V3(w - 6, 12, w - 6), "CastleAshlar")
-	put("Figure", V3(0, (14 + b.height) / 2, 0), V3(5, b.height - 14, 4), "PlazaPaving")
-	put("Book", V3(0, b.height - 8, -3), V3(6, 4, 1.5), "InlayGold", false)
+BUILD.Cart = BUILD.Stall
+
+function BUILD.Stock(_Kit, parent, b, y)
+	asset(b.asset, parent, longFrame(b, y))
 end
 
-function BUILD.Planter(Kit, parent, b, y)
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
-	local w, d, h = b.size.X, b.size.Y, b.height
-	put("Bench", V3(0, 1, 0), V3(w, 3, d), "CastleAshlar")
-	put("Hedge", V3(0, 6.5, 0), V3(w - 4, 8, d - 4), "MossyCliff")
-	put("Trunk", V3(0, h / 2, 0), V3(2.4, h - 6, 2.4), "DarkTimber")
-	put("Crown", V3(0, h - 6, 0), V3(w - 1, 12, d - 1), "MossyCliff", false)
+function BUILD.Lamp(_Kit, parent, b, y)
+	asset("StreetLamp", parent, P.cf(b.c.X, y, b.c.Y, if b.c.Y < 0 then 90 else 270))
 end
 
--- The landmark at the street's west end; its sails face the people walking towards it.
-function BUILD.Mill(Kit, parent, b, y, low)
+function BUILD.Well(_Kit, parent, b, y)
+	asset(b.id, parent, P.cf(b.c.X, y, b.c.Y))
+end
+
+-- Looks east over the plaza.
+function BUILD.Statue(_Kit, parent, b, y)
+	asset("FounderStatue", parent, P.cf(b.c.X, y, b.c.Y, 90))
+end
+
+function BUILD.Planter(_Kit, parent, b, y)
 	local base = P.cf(b.c.X, y, b.c.Y)
-	local put = placer(Kit, parent, base)
-	local w, h = b.size.X, b.height
-	put("Base", V3(0, (14 + low - y - 2) / 2, 0), V3(w, 16 + y - low, w), "CastleAshlar")
-	put("Tower", V3(0, 22, 0), V3(w - 4, 16, w - 4), "CreamPlaster")
-	put("Tower", V3(0, (30 + h - 8) / 2, 0), V3(w - 8, h - 38, w - 8), "CreamPlaster")
-	put("Door", V3(0, 5.5, -w / 2), V3(8, 10, 0.6), "WoodPlanks", false)
-	local half = w / 2 - 4
-	local rect = { x0 = b.c.X - half, z0 = b.c.Y - half, x1 = b.c.X + half, z1 = b.c.Y + half }
-	Kit.gable(parent, "Roof", rect, y + h - 8, 8, 1.5, "SlateRoof")
-	local hub = V3(half + 2, h - 13, 0)
-	put("Axle", V3(half + 1, hub.Y, 0), V3(4, 2, 2), "DarkTimber", false)
-	for i = 0, 3 do
-		local sail = put("Sail", hub, V3(0.6, 17, 4.5), "HCloth", false)
-		sail.CFrame = base * CFrame.new(hub) * CFrame.Angles(math.pi / 4 + i * math.pi / 2, 0, 0) * CFrame.new(0, 10, 0)
-	end
+	asset("StonePlanter", parent, base, Vector3.one * (b.size.X / 18))
+	tree(parent, base * CFrame.new(0, 2, 0), if b.size.X > 17 then "Oak_A" else "Oak_C", b.height - 2)
+end
+
+-- Its front with the sails faces the plaza; HubFx turns them around their pivot's y axis.
+function BUILD.Mill(Kit, parent, b, y, low)
+	local base = P.cf(b.c.X, y, b.c.Y, 90)
+	asset("Windmill", parent, base)
+	foundation(Kit, parent, b, y, low, 0)
+	local hub = base * CFrame.new(0, b.height - 13, 0.8 - b.size.X / 2) -- the end of the mesh's axle
+	local sails = asset("WindmillSails", parent, hub)
+	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
+	sails.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a sail that streams in late would keep a wrong angle
+	Kit.tag(sails, "Hover", { Hover = true, Spin = 20, HoverRange = 1400 })
 end
 
 -- Two arms for people coming out of the gatehouse: the forge street to the left, the shrine and the inn to the right.
 function BUILD.Signpost(Kit, parent, b, y)
-	local put = placer(Kit, parent, P.cf(b.c.X, y, b.c.Y))
-	put("Pole", V3(0, b.height / 2, 0), V3(0.8, b.height, 0.8), "DarkTimber")
+	local base = P.cf(b.c.X, y, b.c.Y)
+	local post = asset("Signpost", parent, base)
+	post:FindFirstChild("Wood"):Destroy() -- its own blank arms stand in front of the lettered boards
 	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
-		local at = V3(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
-		local board = put("Sign", at, V3(10, 2.4, 0.4), "WoodPlanks", false)
-		P.signText(board, arm[2], Color3.fromRGB(250, 236, 200))
-		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
-		gui.Face = Enum.NormalId.Back
-	end
-end
-
-local function isGate(s: any): boolean
-	return string.sub(s.id, 1, 9) == "Gatehouse"
-end
-
--- A house or gate arch over the way.
-local function span(Kit: any, parent: Instance, HL: any, s: any)
-	local y = HL.groundY(s.c.X, s.c.Y)
-	local put = placer(Kit, parent, P.cf(s.c.X, y, s.c.Y))
-	local w, d = s.size.X, s.size.Y
-	local stone = isGate(s)
-	put( -- stands on its beam: overlapping, the two flicker
-		"Hall",
-		V3(0, (s.bottom + 1 + s.top) / 2, 0),
-		V3(w, s.top - s.bottom - 1, d),
-		if stone then "CastleAshlar" else "CreamPlaster"
-	)
-	put("Beam", V3(0, s.bottom + 0.5, 0), V3(w + 0.8, 1, d), "DarkTimber")
-	if s.sign then -- read from the plaza, east of the arch
-		local board = put("Sign", V3(w / 2 + 0.6, (s.bottom + s.top) / 2, 0), V3(0.4, 6, d - 8), "WoodPlanks", false)
-		P.signText(board, s.sign, Color3.fromRGB(250, 236, 200))
-		local gui = board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui
-		gui.Face = Enum.NormalId.Right
-	elseif not stone then -- the gatehouse's sides stand against its towers
-		for _, side in { -1, 1 } do
-			put("Window", V3(side * w / 2, (s.bottom + s.top) / 2, 0), V3(0.4, 5, 4), "HPaper", false)
-		end
-	end
-	if s.roof then
-		local rect = { x0 = s.c.X - w / 2, z0 = s.c.Y - d / 2, x1 = s.c.X + w / 2, z1 = s.c.Y + d / 2 }
-		Kit.gable(parent, "Roof", rect, y + s.top, math.min(w, d) * 0.5, 1, "SlateRoof")
+		local at = base * CFrame.new(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
+		board(Kit, parent, at, V3(10, 2.4, 0.4), arm[2], Enum.NormalId.Back)
 	end
 end
 
@@ -381,6 +411,7 @@ local function arrival(Kit: any, parent: Instance, HL: any, CL: any)
 	for _, at in s.pads do
 		local pad = Instance.new("SpawnLocation")
 		pad.Name = "ArrivalPad"
+		pad:AddTag("ArrivalPad")
 		pad.Size = V3(s.padSize, 1, s.padSize)
 		pad.Anchored = true
 		pad.Neutral = true
@@ -411,11 +442,28 @@ local function oldPads(hub: Instance, own: Instance, off: boolean): number
 	return n
 end
 
+-- Where a thing stands. Not its pivot: a model without a primary part can have that at the origin.
+local function spot(unit: Instance): Vector3
+	return if unit:IsA("Model") then (unit:GetBoundingBox()).Position else (unit :: BasePart).Position
+end
+
+-- HubAll builds the dressing anew, so the copy of `unit` that an earlier run archived is out of date.
+local function dropOldCopy(archive: Folder, unit: PVInstance)
+	for _, old in archive:GetChildren() do
+		local home = old:FindFirstChild("ArchivedFrom") :: ObjectValue?
+		if old.Name == unit.Name and home and home.Value == unit.Parent then
+			if (spot(old) - spot(unit)).Magnitude < 0.1 then
+				old:Destroy()
+			end
+		end
+	end
+end
+
 local function putBack(archive: Folder): (number, number)
 	local n, lost = 0, 0
 	for _, unit in archive:GetChildren() do
 		local home = unit:FindFirstChild("ArchivedFrom") :: ObjectValue?
-		if home and home.Value then
+		if home and home.Value and home.Value:IsDescendantOf(workspace) then
 			unit.Parent = home.Value
 			home:Destroy()
 			n += 1
@@ -427,19 +475,30 @@ local function putBack(archive: Folder): (number, number)
 end
 
 return function(Kit: any, mode: string?): string
-	assert(mode == nil or mode == "dry" or mode == "revert", `CapitalStreet: unknown mode {mode}`)
-	local HL, CL = Kit.shared("HubLayout"), Kit.shared("CapitalLayout")
+	assert(mode == nil or mode == "assemble" or mode == "dry" or mode == "revert", `CapitalStreet: unknown mode {mode}`)
+	if mode == "assemble" then
+		local raw = game:GetService("ServerStorage"):FindFirstChild("CapitalKitRaw")
+		assert(raw, "CapitalStreet: put the uploaded kits in ServerStorage.CapitalKitRaw.<gates|houses|props> first")
+		return HK.assembleAll(Kit, raw, KITS, COLLISION, "Cap_")
+	end
+	local HL, CL, Glow = Kit.shared("HubLayout"), Kit.shared("CapitalLayout"), Kit.shared("GlowConfig")
 	local hub = Kit.area("SpawnHub", "jackon-jn")
 	local own = Kit.folder(hub, "CapitalStreet")
 	local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "CapitalStreet")
 
 	if mode == "revert" then
 		own:Destroy()
+		pave(Kit, hub, 2)
 		local pads = oldPads(hub, own, false)
 		local n, lost = putBack(archive)
 		return `reverted: {n} things put back, {lost} without a home, {pads} old pads on`
 	end
 
+	for _, kit in KITS do
+		for name in kit.origins do
+			assert(HK.has("Cap_" .. name), `CapitalStreet: no model {name}; run ("CapitalStreet", "assemble") first`)
+		end
+	end
 	local moved, left = 0, {}
 	for unit, lot in inTheWay(hub, own, lots(HL, CL)) do
 		local why = reasonToStay(unit)
@@ -450,6 +509,7 @@ return function(Kit: any, mode: string?): string
 			if mode == "dry" then
 				table.insert(left, `{lot}: {unit.Name} would move`)
 			else
+				dropOldCopy(archive, unit)
 				local home = Instance.new("ObjectValue")
 				home.Name = "ArchivedFrom"
 				home.Value = unit.Parent
@@ -469,20 +529,58 @@ return function(Kit: any, mode: string?): string
 	gate.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	for _, b in CL.BLOCKS do
 		local y, low = ground(HL, b.c, b.size)
-		BUILD[b.kind](Kit, Kit.model(if string.find(b.id, "^GateTower") then gate else own, b.id), b, y, low)
+		local model = Kit.model(if string.find(b.id, "^GateTower") then gate else own, b.id)
+		BUILD[b.kind](Kit, model, b, y, low)
+		if #model:GetChildren() == 0 then -- a gate's pier on level ground is all in the gate's mesh
+			model:Destroy()
+		end
+	end
+	for _, g in GATES do
+		local cf = CFrame.new(g.at.X, HL.groundY(g.at.X, g.at.Y), g.at.Y) * CFrame.Angles(0, math.rad(g.yaw), 0)
+		local model = asset(g.asset, if g.asset == "Gatehouse" then gate else own, cf)
+		for _, at in LAMPS[g.asset] do
+			local lamp = Kit.part(model, "LampLight", Vector3.one, cf * CFrame.new(at), "Iron", false)
+			lamp.Transparency = 1
+			P.night(lamp)
+			Kit.light(lamp, P.WARM, 12, 1.6) -- the bright inner light
+			Kit.light(lamp, P.WARM, 36, 0.9) -- and the wide soft one
+		end
 	end
 	for _, s in CL.SPANS do
-		span(Kit, Kit.model(if isGate(s) then gate else own, s.id), HL, s)
+		if s.sign then -- on the market gate's blank board, read from the plaza
+			local cf = CFrame.new(s.c.X + 7.75, HL.groundY(s.c.X, s.c.Y) + 28, s.c.Y)
+			board(Kit, own, cf, V3(0.1, 4, 14), s.sign, Enum.NormalId.Right)
+		end
+	end
+	local strings = Kit.model(own, "Bunting")
+	for _, ends in CL.BUNTING do
+		local a, z = ends[1], ends[2]
+		a += Vector3.yAxis * HL.groundY(a.X, a.Z)
+		z += Vector3.yAxis * HL.groundY(z.X, z.Z)
+		local along = (z - a).Unit
+		local cf = CFrame.fromMatrix((a + z) / 2, along, Vector3.yAxis)
+		asset("Bunting", strings, cf, V3((z - a).Magnitude / BUNTING_LENGTH, 1, 1))
 	end
 	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
 	for _, d in own:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanTouch = d:IsA("SpawnLocation")
 			d.CastShadow = d.CastShadow and not NO_SHADOW[d.Name]
-			d.Color = GREY[d.MaterialVariant] or d.Color
-			d.Material, d.MaterialVariant = Enum.Material.SmoothPlastic, ""
+			if d:GetAttribute("Collision") then
+				cameraCore(Kit, d)
+			elseif d.Name == "Glass" then
+				d.Color = DAY_PANE
+				P.night(d, Glow.NIGHT_WINDOW:Lerp(Color3.new(), 0.3)) -- softer: these fronts are mostly window
+			elseif d.Name == "Glow" then
+				d.Material, d.Color = Enum.Material.SmoothPlastic, DAY_LANTERN
+				P.night(d)
+				if d.Parent and d.Parent.Name == "StreetLamp" then
+					Kit.light(d, P.WARM, 30, 1.1)
+				end
+			end
 		end
 	end
+	pave(Kit, hub, 1)
 	local pads = oldPads(hub, own, true)
 	return `{P.countParts(own)} parts, {moved} things archived, {pads} old pads off\nleft standing: {table.concat(
 		left,

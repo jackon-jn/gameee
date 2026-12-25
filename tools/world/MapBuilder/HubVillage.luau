@@ -104,35 +104,7 @@ end
 local function assemble(Kit: any): string
 	local raw = SS:FindFirstChild("VillageKitRaw")
 	assert(raw, "HubVillage: insert the village kit Models into ServerStorage.VillageKitRaw first")
-	local out = {}
-	for group, spec in KITS do
-		local src = raw:FindFirstChild(group)
-		assert(src, `HubVillage: no {group} import`)
-		table.insert(out, `{group}: {HK.assemble(Kit, src, spec)}`)
-		Kit.flush()
-	end
-	local boxes = 0
-	for asset, list in COLLISION do
-		local model = kitFolder():FindFirstChild(asset)
-		assert(model, `HubVillage: collision for missing asset {asset}`)
-		for _, b in list do
-			local p = Instance.new("Part")
-			p.Name = b.name
-			p.Size = V3(b.sx, b.sy, b.sz)
-			p.CFrame = CFrame.new(b.cx, b.cy, b.cz)
-				* CFrame.Angles(0, math.rad(b.yawDeg), 0)
-				* CFrame.Angles(math.rad(b.pitchDeg), 0, 0)
-			p.Anchored = true
-			p.Transparency = 1
-			p.CastShadow = false
-			p.CanTouch = false
-			p:SetAttribute("Collision", true)
-			p.Parent = model
-			boxes += 1
-		end
-	end
-	table.insert(out, `{boxes} collision boxes`)
-	return table.concat(out, "; ")
+	return HK.assembleAll(Kit, raw, KITS, COLLISION)
 end
 
 -- Clones the kit shell and its interior into one model, scaled by s about the kit origin, placed at cf.
