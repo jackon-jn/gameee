@@ -1,0 +1,128 @@
+--!strict
+-- The uploaded pieces of Heaven's Harp (art/heavensharp): the bow in the left hand, the plectrum on the right one, and the
+-- shapes of its sound, which belong to no hand.
+type Piece = {
+	name: string,
+	mesh: number,
+	middle: Vector3,
+	veil: number,
+	scale: number?,
+	hand: string?,
+	color: Color3?,
+	material: Enum.Material?,
+}
+
+local BOW = 0.85 -- the drawing is 5.3 studs tall
+local GLOW = Color3.fromRGB(63, 224, 240)
+local PALE = Color3.fromRGB(176, 246, 250)
+local NEON = Enum.Material.Neon
+
+local pieces: { Piece } = {
+	{
+		name = "Body",
+		mesh = 89013884947856,
+		middle = Vector3.new(-0.101, -0.032, 0),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+	},
+	{
+		name = "WingR",
+		mesh = 104553179838592,
+		middle = Vector3.new(0.412, 1.471, -0.447),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+	},
+	{
+		name = "WingL",
+		mesh = 106891942775704,
+		middle = Vector3.new(0.412, 1.471, 0.447),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+	},
+	{
+		name = "GlassTop",
+		mesh = 108505745012826,
+		middle = Vector3.new(-0.183, 2.095, 0),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+	},
+	{
+		name = "GlassLow",
+		mesh = 91368543323897,
+		middle = Vector3.new(0.464, -2.08, 0),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+	},
+	{
+		name = "Eye",
+		mesh = 100227580640074,
+		middle = Vector3.new(-0.33, 1.076, 0),
+		veil = 0,
+		scale = BOW,
+		hand = "left",
+		color = GLOW,
+		material = NEON,
+	},
+	{
+		name = "Plectrum",
+		mesh = 101873724157733,
+		middle = Vector3.new(0, 0.19, -0.018),
+		veil = 0,
+		scale = 0.8,
+		hand = "right",
+	},
+	{ name = "Post", mesh = 89668230402130, middle = Vector3.new(0.143, 0.34, 0), veil = 0, hand = "none" },
+	{ name = "Wall", mesh = 125787290958559, middle = Vector3.new(0, 0.5, -0.021), veil = 0, hand = "none" },
+	{
+		name = "Chords",
+		mesh = 111679473814529,
+		middle = Vector3.new(-0.013, 0.559, -0.039),
+		veil = 0,
+		hand = "none",
+		color = PALE,
+		material = NEON,
+	},
+	{
+		name = "Fork",
+		mesh = 127814423662842,
+		middle = Vector3.new(0, 0, -0.06),
+		veil = 0,
+		hand = "none",
+		color = PALE,
+		material = NEON,
+	},
+	{
+		name = "Belly",
+		mesh = 106888638289220,
+		middle = Vector3.new(0.023, 0.042, 0),
+		veil = 0,
+		hand = "none",
+		color = GLOW,
+		material = NEON,
+	},
+}
+for i, crown in
+	{
+		{ mesh = 129171335407827, middle = Vector3.new(0.088, 0.114, 0.011) },
+		{ mesh = 75472055951117, middle = Vector3.new(0.063, 0.108, -0.009) },
+		{ mesh = 81060075176328, middle = Vector3.new(0, 0.101, -0.001) },
+		{ mesh = 133750133149707, middle = Vector3.new(0, 0.094, 0) },
+	}
+do
+	table.insert(pieces, {
+		name = `Crown{i}`,
+		mesh = crown.mesh,
+		middle = crown.middle,
+		veil = 0,
+		hand = "none",
+		color = GLOW,
+		material = NEON,
+	})
+end
+
+return pieces
