@@ -1,9 +1,10 @@
 --!strict
--- TEMPORARY test tool (remove before release): puts a drawn weapon in the player's hands, picked in the client half.
+-- TEMPORARY test tool (remove before release): puts a drawn weapon in an admin's hands, picked in the client half.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
+local Admins = require(script.Parent.Parent.Admins)
 
 local WeaponLab = {}
 
@@ -59,8 +60,10 @@ end
 
 function WeaponLab.start()
 	Net.on("WeaponLab.Pick", {
-		check = function(_player: Player, id: any): boolean
-			return type(id) == "string" and (id == "" or WeaponStyles.DATA[id] ~= nil)
+		check = function(player: Player, id: any): boolean
+			return Admins.check(player, "WeaponLab.Pick")
+				and type(id) == "string"
+				and (id == "" or WeaponStyles.DATA[id] ~= nil)
 		end,
 		perSecond = 4,
 	}, pick)
