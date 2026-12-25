@@ -32,6 +32,12 @@ return function()
 		local p = r.points[i] - Vector3.new(500.9, -1.5, 0)
 		assert(math.abs(p.X) > 0.8 or math.abs(p.Z) > 0.4 or math.abs(p.Y) > 1.9, `point {i} is in the body: {p}`)
 	end
+	Ribbon.step(r, 1 / 60, CFrame.new(0, 0, 0))
+	run(2, 0, 1 / 60, CFrame.new(-0.9, -2, 0)) -- tied right beside the head, as on the back
+	for i = 4, #r.points do
+		local far = (r.points[i] - Vector3.new(-0.9, -0.5, 0)).Magnitude
+		assert(far > 0.6, `point {i} is in the head: {far}`)
+	end
 	for _, frame in Ribbon.frames(r) do
 		assert(math.abs(frame.RightVector:Dot(frame.UpVector)) < 0.01, "square joints")
 	end

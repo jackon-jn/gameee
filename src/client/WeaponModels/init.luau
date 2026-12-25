@@ -1,5 +1,5 @@
 --!strict
--- The drawn weapon models: uploaded meshes and pictures (made by art/<weapon>/make.sh, owned by the group), built once on
+-- The drawn weapon models: uploaded meshes and pictures (made by the scripts in art/<weapon>, owned by the group), built once on
 -- this client and copied for every hand and back. When they cannot be loaded, `load` returns false and the caller keeps
 -- a plain stand-in.
 -- Model space: grip at the origin, blade along +Y, front -Z, studs.

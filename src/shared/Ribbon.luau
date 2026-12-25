@@ -20,6 +20,7 @@ local FAR = 8 -- studs in one frame: carried off, not moved
 local FASTEST = 90 -- studs a second
 local BREEZE = Vector3.new(1.1, 0, 0.7)
 local BODY_AT, BODY = CFrame.new(0, -1, 0), Vector3.new(1.12, 2.1, 0.66) -- torso and legs, half sizes (Torso space)
+local HEAD_AT, HEAD = Vector3.new(0, 1.5, 0), 0.78 -- studs (Torso space)
 local SHAFT = 0.17
 
 -- `knot`: where it is tied; +X is the way it leaves, +Y along the staff.
@@ -50,6 +51,10 @@ local function clear(at: Vector3, knot: CFrame, torso: CFrame?): Vector3
 					then Vector3.new(BODY.X * (if p.X < 0 then -1 else 1), p.Y, p.Z)
 					else Vector3.new(p.X, p.Y, BODY.Z * (if p.Z < 0 then -1 else 1))
 			)
+		end
+		local head = torso:PointToWorldSpace(HEAD_AT)
+		if (at - head).Magnitude < HEAD then
+			at = head + unit(at - head, knot.LookVector) * HEAD
 		end
 	end
 	local p = knot:PointToObjectSpace(at)

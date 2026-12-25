@@ -356,15 +356,14 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 		if moment == 1 or not stab then
 			Voice.hit(at, heavy, step == data.hits)
 		end
-		if id ~= SOUL then
-			-- nothing to drain
-		elseif s and s.look and stab and moment > 1 then
+		local drains = id == SOUL
+		if drains and s and s.look and stab and moment > 1 then
 			Feel.shake(0.3, at, 40)
-		elseif s and s.look and stab then
+		elseif drains and s and s.look and stab then
 			local seconds = (moments[#moments] - moments[1]) / s.speed
 			WeaponFx.souls.drain(target, s.look.root, id, scale, seconds)
 			Voice.drain(s.look.root, seconds * WeaponFx.souls.HOME)
-		elseif s and s.look and s.key and not s.whole then
+		elseif drains and s and s.look and s.key and not s.whole then
 			local souls, most = s.key:GetAttribute("Charge"), WeaponPowers.DATA[id].burst.every - 1
 			WeaponFx.souls.take(id, center, s.look.root, ((tonumber(souls) or 0) + 0.5) / most)
 		end
