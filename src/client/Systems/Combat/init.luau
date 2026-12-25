@@ -749,6 +749,8 @@ local WALK_FADE = 0.15 -- seconds between walking legs and the clip's own
 local SLIP_BLOW, SLIP_REST = 0.16, 0.25
 -- Closer than this to the next pose, a blade never goes the long way round: a whole turn in SLIP_BLOW is a snap.
 local SLIP_NEAR = math.pi / 2
+-- On its way out of the body a blade may turn this much a second more than its motion does, and this much in all.
+local OUT_MORE, OUT_MOST = math.rad(45) * 60, math.rad(100) * 60
 
 local function slipped(slip: Slip, k: number): CFrame
 	return CFrame.fromAxisAngle(slip.axis, slip.angle * k) * CFrame.fromAxisAngle(slip.up, slip.yaw * k)
@@ -1148,6 +1150,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local free = not lead or cast > 0 -- whole-body clips are cleared ahead (scripts/retarget.py); all else is kept clear here
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	local floor: WeaponGuard.Floor? = nil
+	local moved = 0 -- radians the motion itself turned the blade in this frame
 	if points then
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
@@ -1167,6 +1170,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			turn = from:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 		end
 		s.turn = turn
+		local before = s.blade.shown
 		local aim = follow(s, s.blade, turn * rest, if floor then floor.normal else Vector3.yAxis, function(way)
 			return WeaponGuard.clear(CFrame.new(at.Position) * way * CFrame.new(0, slide.Y, 0), points, blocks, floor)
 		end)
@@ -1174,6 +1178,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			aim = WeaponGuard.lift(CFrame.new(at.Position) * aim, points, floor, slide.Y) * aim
 		end
 		s.blade.shown = aim
+		moved = if before then before.UpVector:Angle(aim.UpVector) else math.pi
 		at = CFrame.new(at.Position) * aim
 	end
 	local hand = at.Position
@@ -1191,7 +1196,12 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		if floor and s.backed <= 0 then
 			table.insert(blocks, WeaponGuard.ground(floor))
 		end
-		at = WeaponGuard.out(at, solid, blocks, if s.backed > 0 then nil else hand)
+		if s.backed > 0 then
+			at = WeaponGuard.out(at, solid, blocks)
+		else
+			local most = math.min(moved + OUT_MORE * info.dt, OUT_MOST * info.dt)
+			at = WeaponGuard.steady(s.seat, at, solid, blocks, hand, most)
+		end
 	end
 	s.seat = at
 	grip.C0 = rightArm:Inverse() * at
