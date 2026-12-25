@@ -25,12 +25,14 @@ local SPOT = HubLayout.TRAINING_YARD.c + Vector2.new(6, 20) -- open floor south 
 local TICK = 0.1
 local CAST_EVERY = 3 -- seconds from one cast to the next, on top of its charge and channel time
 local HEAD_START = 1.5 -- seconds before the first blow after "Fight"
+local IDLE = 60 -- seconds its opponent may neither strike it nor guard before the bot is free for the next player
 
 local bot: Model? = nil
 local home = CFrame.identity
 local foe: Player? = nil -- who it fights; nil: it rests at its spot
 local weapon, ability, hurts = "", "", true
 local startAt, castAt = 0, 0
+local activeAt = 0 -- when its opponent last struck it or held a guard
 
 local function rootOf(model: Model?): BasePart?
 	local root = model and model:FindFirstChild("HumanoidRootPart")
@@ -132,6 +134,7 @@ local function set(player: Player, newWeapon: string, newAbility: string, newHur
 		foe = player
 		startAt = os.clock() + HEAD_START
 		castAt = startAt
+		activeAt = os.clock()
 	end
 end
 
@@ -143,7 +146,10 @@ local function step(model: Model)
 	humanoid.WalkSpeed = StarterPlayer.CharacterWalkSpeed
 		* MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare"))
 	local at = target()
-	if foe and not at then
+	if foe and foe.Character and foe.Character:GetAttribute("Blocking") then
+		activeAt = os.clock()
+	end
+	if foe and (not at or os.clock() - activeAt > IDLE) then
 		rest()
 		return
 	end
@@ -179,6 +185,9 @@ end
 function SparringBot.start()
 	Harm.filter(function(attacker, victim, damage, _kind)
 		local owner = attacker and Harm.master(attacker)
+		if foe and victim == bot and owner == foe.Character then
+			activeAt = os.clock() -- only the opponent's side counts: the bot goes on striking somebody who left the keyboard
+		end
 		if not owner or owner:GetAttribute("SparHurts") == nil then
 			return damage
 		end
