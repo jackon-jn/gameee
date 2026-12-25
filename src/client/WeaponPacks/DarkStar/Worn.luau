@@ -333,9 +333,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		local low = if shield > 0.01 and char == Players.LocalPlayer.Character and ViewAngle.first() then shield else 0
 		if pose and root and (s.reel or low > 0) then
 			local was = armOf(joints)
-			if low > 0 then -- the head stands at the side of the view, so the wielder sees who strikes
-				add(joints.RootJoint, CFrame.Angles(0, 0.4 * low, 0))
-				heave(joints, -0.42 * low)
+			if low > 0 then -- the head stands low at the side of the view, so the wielder sees who strikes
+				add(joints.RootJoint, CFrame.new(0, -0.8 * low, 0) * CFrame.Angles(0, 0.8 * low, 0))
+				heave(joints, -0.62 * low)
 			end
 			if s.reel and not knock(joints, s.reel, now) then
 				s.reel = nil
