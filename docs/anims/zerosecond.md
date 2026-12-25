@@ -40,9 +40,9 @@ Stance: Quaternius `Sword_Idle`. Block: Mesh2Motion `sword-block`.
 | Beat | Time | Shape |
 |---|---|---|
 | Moments | during the cut | four or five copies of the blade stay where the blade was, for a blink each |
-| Main | 0.08 s | a hard modelled crescent in six pieces opens along the real path of the tip |
+| Main | 0.08 s | one unbroken modelled crescent opens along the real path of the tip; it grows with a tall target |
 | Stop | 0.15 s | the crescent stands completely still |
-| Break | 0.15 s | its six pieces slide apart and leave as short dashes |
+| Break | 0.15 s | the crescent breaks into six pointed shards that slide on and thin out |
 | Hit | at once | a small star and a cut line that hangs through the enemy |
 | Landing | 0.3 s later | the line turns crimson, opens wide and tears; a second, smaller hit sound |
 
@@ -53,7 +53,8 @@ Stance: Quaternius `Sword_Idle`. Block: Mesh2Motion `sword-block`.
 - Put away: it lies on the back, dim, with no effect.
 
 ## Worn while held
-- On the blade: two moments of it that are always a tick late. They do not follow, they jump.
+- On the blade: two moments of it that are always a tick late. They do not follow, they jump. They grow calm while the blade turns fast, so a run or a quick combo stays readable.
+- At the guard: one small cold light, so the sword can be seen at night.
 - On the person: the three fins at the left shoulder, which tick instead of floating.
 
 ## Block: Held Breath
