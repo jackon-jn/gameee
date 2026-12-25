@@ -247,4 +247,4 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 
 ## Heaven's Harp (weapon pack)
 
-The bow (`art/heavensharp/`, our own Blender model, skin and pictures) follows the look of a bow icon of Genshin Impact, HoYoverse. **To be changed before a public release.** Four bow moves were made with Kimodo; the other moves are CC0 clips from Mesh2Motion.
+The bow (`art/heavensharp/`, our own Blender model, skin and pictures) follows the look of a bow icon of Genshin Impact, HoYoverse. **To be changed before a public release.** Four bow moves were made with Kimodo; the other moves are CC0 clips from Mesh2Motion. Sounds are public Roblox library sounds, played by id; the list with names and publishers is in the pull request.

@@ -135,13 +135,16 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 					local burst = math.sin(math.min(torn * 1.5, 1) * math.pi / 2)
 					local rest = 1 - Stage.ease(torn, 0.4, 1)
 					local tip = one.top + one.out * 5 * burst
+					-- a string that bursts right before the eye would cover everything: it stays slim
+					local off = (workspace.CurrentCamera.CFrame.Position - one.foot).Magnitude
+					local slim = math.clamp((off - 4) / 14, 0.15, 1)
 					Stage.lay(
 						strand,
 						one.foot:Lerp(tip, 0.6 * Stage.ease(torn, 0.5, 1)),
 						tip,
 						one.out,
-						2.6 * burst * rest,
-						6.5 * burst * rest,
+						1.2 * slim * burst * rest,
+						3.6 * slim * burst * rest,
 						1
 					)
 				else
@@ -306,11 +309,20 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local chest = foot + Vector3.yAxis * math.min(high * 0.35, 5)
 		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 1.5, 0.5, 1)
 		Rings.dashes(chest, nil, math.ceil(34 * scale), 1.5)
-		Kit.flash(chest, Stage.GLOW, 24)
+		-- by day a wide light only paints the grass
+		local day = math.abs(game:GetService("Lighting").ClockTime - 12) < 6
+		Kit.flash(chest, Stage.GLOW, if day then 9 else 24)
 		local floor = Kit.floor(foot + Vector3.yAxis)
 		if floor then
 			Kit.crater(floor, radius * 0.95, 9, 2.6, true)
-			Kit.fling(floor, math.ceil(12 * scale), 44, 1)
+			-- fewer stones when the eye is near: one of them would cover the view
+			local close = (workspace.CurrentCamera.CFrame.Position - floor.position).Magnitude < 19
+			Kit.fling(
+				floor,
+				if close then 3 else math.ceil(12 * scale),
+				if close then 24 else 44,
+				if close then 0.5 else 1
+			)
 			Kit.mark(floor, Kit.T.crack, radius * 2.4, 2.6, Stage.DEEP, 0.25)
 		end
 		for _, target in caught do

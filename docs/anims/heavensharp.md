@@ -5,7 +5,7 @@ A bow strung like a harp. Every shot is one plucked note, and the shot itself is
 **Before a public release:** the outline of the bow follows a bow icon of Genshin Impact (HoYoverse). The model, skin and pictures are our own work, but the design has to be changed. The bow motion was made with Kimodo.
 
 ## Silhouette
-One long recurved bow, 5.6 studs tall, whose two limbs open into swept ivory wings with cyan glass along them. Five strings fan out between the limbs, so the side of the bow reads as a harp and not as a hunting bow. The one accent of light is the eye in the grip.
+One long recurved bow, 6.2 studs tall, whose two limbs open into swept ivory wings with cyan glass along them. Five strings fan out between the limbs, so the side of the bow reads as a harp and not as a hunting bow. The one accent of light is the eye in the grip.
 
 ## Colours
 | Use | Colour |
@@ -34,12 +34,12 @@ Idle: Mesh2Motion `one-hand-weapon-idle`. Block: Mesh2Motion `weapon-block`. Mes
 | Beat | Time | What is seen |
 |---|---|---|
 | Announce | draw | light swells run along the limbs, all five strings run to the plucking hand |
-| Flash | release | a scalloped ring opens at the bow, dashes fly ahead, the strings of the bow swing |
+| Flash | release | dashes fly ahead, the strings of the bow swing |
 | Main | flight | a two-pronged fork of light flies, the standing wave hangs behind it |
-| Hit | contact | the body trembles between light and dark, the ring opens behind it as if the note went through |
+| Hit | contact | the body trembles between light and dark, loose arcs open behind it as if the note went through |
 | Break | 0.5 s | bellies thin to a thread and snap into dashes |
 
-No ring is a plain circle: each has as many waves as its note. Blow 5 also lights the figure of its note on the floor and throws stones.
+Every blow has its own string: its own plane, number of bellies, width and arch, so a low broad note and a quick high one differ at a glance. Blow 5 is the lowest note: three strings together, and the ground cracks in a line from the player to the target. There is no closed ring anywhere; where sound spreads it does so in loose arcs.
 
 ## Opening
 | Time | First draw |
@@ -48,28 +48,28 @@ No ring is a plain circle: each has as many waves as its note. Blow 5 also light
 | 0.34 s | first pluck: grip and eye fly in |
 | 0.66 s | second pluck: the wings fly in |
 | 0.84 s | the glass closes over them |
-| 1.1 s | downward stroke over all strings: the bow is whole, ring on the floor, stones, dashes |
+| 1.1 to 1.9 s | downward stroke: the bow is whole and one chord runs through it, string after string swinging out from tip to tip and snapping back |
 
 Later draws take 0.36 s: the bow is torn from the back with one stroke. Put away in 0.62 s. On the back the bow is quiet, with thin strings and no aura.
 
 ## While it is held
-Light swells travel along the limbs, small motes leave the strings, before the heavy shots rings of sound gather at the plucking hand, and the floor answers each release.
+Light swells travel along the limbs, small motes leave the strings, before the heavy shots strings swing out from tip to tip, and the floor answers each release.
 
 In first person the arms are hidden, so the bow is held before the camera: aside at rest, ahead in a shot, turned another way for each blow.
 
 ## Block: Muted Strings
-A curtain of strings hangs before the player.
+A curtain of strings hangs before the player. Through the own eyes it is a lyre: seven strings between two ivory bars.
 - **Hit:** the curtain bends inward and shivers, a ring runs out of the place that was struck.
-- **Perfect:** the chord answers: figure, two rings and dashes fly back at the attacker.
+- **Perfect:** the chord answers: three great strings leap at the attacker.
 - **Broken:** the strings snap.
 
 ## The Last Chord (every sixth charged hit)
 | Time after the shot lands | What happens |
 |---|---|
-| 0 | eight strings shoot out of the floor round the target and lean outward under a crown of sound, like the frame of a harp; it is held still |
-| 0.40, 0.65, 0.90 s | three notes: strings swing, a ring runs up the harp, the floor shows the figure of the note |
+| 0 | eight strings shoot out of the floor round the target and lean outward under a hoop of ivory and rose, like the frame of a harp; it is held still |
+| 0.40, 0.65, 0.90 s | three notes: strings swing and a ripple runs over the floor |
 | 0.95 s | the strings tremble; the wall of sound rises ahead of the player |
-| 1.35 s | the wall breaks through the target; the harp is torn apart, crater and cracks |
+| 1.35 s | the curved wall breaks over the target; all strings burst outward and tear, crater and cracks |
 | to 2.1 s | the wall runs on, sinks and breaks into dashes |
 
 Radius 12 studs for the hold. The drawing grows with the size of the target.

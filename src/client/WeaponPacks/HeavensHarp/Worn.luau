@@ -59,6 +59,7 @@ type Rig = {
 	aim: number,
 	busy: number,
 	roll: number,
+	hold: (() -> ())?, -- places the bow before the eye once this frame's joints are final
 	motes: Kit.Unit?,
 	parts: { [string]: Stage.Piece },
 	alive: boolean,
@@ -120,11 +121,28 @@ local function away(rig: Rig, key: string)
 	end
 end
 
+-- Through the own eyes the bow follows the view, not the body: the engine turns the body between two frames.
+local function loose(rig: Rig, on: boolean)
+	local left = rig.left
+	local weld = left and left:FindFirstChildOfClass("Weld")
+	if not (left and weld) or weld.Enabled ~= on then
+		return
+	end
+	if on then
+		weld.Enabled = false
+		left.Anchored = true
+	else
+		left.Anchored = false
+		weld.Enabled = true
+	end
+end
+
 local function drop(rig: Rig)
 	if not rig.alive then
 		return
 	end
 	rig.alive = false
+	loose(rig, false)
 	if rigs[rig.char] == rig then
 		rigs[rig.char] = nil
 	end
@@ -293,6 +311,7 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 		aim = 0,
 		busy = 0,
 		roll = 0,
+		hold = nil,
 		motes = nil,
 		parts = {},
 		alive = true,
@@ -301,6 +320,11 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function(dt)
 		if rig.alive then
+			local hold = rig.hold
+			if hold then
+				rig.hold = nil
+				hold()
+			end
 			step(rig, dt)
 		else
 			link:Disconnect()
@@ -347,10 +371,17 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 				rig.aim = toward(rig.aim, if now < rig.busy then 1 else 0, if now < rig.busy then 24 else 7, dt)
 				local held = REST:Lerp(AIM * CFrame.Angles(0, 0, rig.roll) * GRIP, rig.aim)
 					* CFrame.new(-0.25 * bow.ring, 0, 0)
-				local at = (torso.CFrame * handle):Inverse() * workspace.CurrentCamera.CFrame * held
-				Bow.step(bow, dt, at, at * Vector3.new(1.9, 0, 0), weight, rig.shown * 0.7)
+				rig.hold = function()
+					if left and left.Parent then
+						loose(rig, true)
+						left.CFrame = workspace.CurrentCamera.CFrame
+					end
+					-- drawn a little to the side: straight at the eye the strings would be two thick bars
+					Bow.step(bow, dt, held, held * Vector3.new(0.8, 0, -0.6), weight, rig.shown * 0.7)
+				end
 				return
 			end
+			loose(rig, false)
 			local look = (char.PrimaryPart or torso).CFrame:VectorToObjectSpace(torso.CFrame.LookVector)
 			local yaw = math.abs(math.atan2(-look.X, -look.Z)) / math.rad(60)
 			local open = if char:GetAttribute("Blocking") == true then 0 else math.rad(-45 + 90 * math.clamp(yaw, 0, 1))
@@ -388,7 +419,7 @@ end
 function Worn.chord(char: Model, count: number, reach: number, life: number, gap: number)
 	local small = if char == Players.LocalPlayer.Character and ViewAngle.first() then 0.4 else 1
 	for i = 1, count do
-		local strand = Stage.strand(if i % 3 == 0 then 2 else 1)
+		local strand = Stage.strand(i % 3 + 1)
 		if not strand then
 			return
 		end
@@ -409,7 +440,7 @@ function Worn.chord(char: Model, count: number, reach: number, life: number, gap
 				frame * Vector3.new(0.3, 2.7, 0),
 				frame * Vector3.new(0.3, -2.7, 0),
 				out,
-				far * 0.6 * swing,
+				far * 0.14 * swing,
 				bend,
 				1 - Stage.ease(age, life * 0.8, life)
 			)

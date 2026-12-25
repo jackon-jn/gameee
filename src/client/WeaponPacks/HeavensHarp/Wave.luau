@@ -26,17 +26,17 @@ local HANGS: { { Hang } } = {
 		{ tilt = -74, bellies = 2, wide = 2, bend = 2.8 },
 	},
 	{
-		{ tilt = 0, bellies = 1, wide = 3.4, bend = 5.6 },
-		{ tilt = 42, bellies = 1, wide = 3, bend = 5 },
-		{ tilt = -42, bellies = 1, wide = 3, bend = 5 },
-		{ tilt = 84, bellies = 1, wide = 2.4, bend = 4 },
-		{ tilt = -84, bellies = 1, wide = 2.4, bend = 4 },
+		{ tilt = 0, bellies = 1, wide = 1.5, bend = 5.4 },
+		{ tilt = 48, bellies = 1, wide = 1, bend = 4.8 },
+		{ tilt = -48, bellies = 1, wide = 1, bend = 4.8 },
+		{ tilt = 96, bellies = 1, wide = 0.8, bend = 4 },
+		{ tilt = -96, bellies = 1, wide = 0.8, bend = 4 },
 	},
 	{ { tilt = 48, bellies = 2, wide = 3.4, bend = 4.6 }, { tilt = -48, bellies = 2, wide = 3.4, bend = 4.6 } },
 }
 local HEAD = { 1.5, 1.6, 1.4, 1.9, 2.6, 2.8 } -- length of the fork
 local HOLD = { 0.42, 0.42, 0.34, 0.46, 0.62, 0.5 } -- seconds the strings ring after the shot has ended
-local FULL = 16 -- studs of way at which a string is bowed as far as the table says
+local FULL = 11 -- studs of way at which a string is bowed as far as the table says
 local JOIN = 0.16 -- seconds in which the drawn shot joins the true one
 
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
@@ -87,6 +87,9 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 	local size, hold = HEAD[step] or 2, HOLD[step] or 0.45
 	local from = head.Position
 	local first = ViewAngle.first() and Kit.nearMe(from, 6)
+	if first then -- from the bow in view; a string that starts at the eye is a bar across the screen
+		from = workspace.CurrentCamera.CFrame * Vector3.new(-1.1, -0.7, -4.5)
+	end
 	other = step == 3 and not other
 	local mirror = if other then -1 else 1
 	local small = if first then 0.5 else 1
@@ -149,7 +152,7 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 		end
 		-- in flight it is wide open; the hit strikes it once more, then it dies away
 		local swing = if ended < 0 then 0.75 + 0.25 * math.cos(age * 40) else Stage.ring(over, hold)
-		local open = math.clamp(far / FULL, 0.25, 1.5) * small
+		local open = math.clamp(far / FULL, 0.25, 1.7) * small
 		-- its near end lets go of the bow and runs after the shot
 		local near = from:Lerp(shown, 0.55 * Stage.ease(over, 0.05, hold))
 		for _, string in strings do

@@ -80,7 +80,8 @@
    "Name": "Surf",
    "ClassName": "SurfaceAppearance",
    "Properties": {
-    "ColorMapContent": "rbxassetid://129422697314908"
+    "ColorMapContent": "rbxassetid://129422697314908",
+    "Color": [0.25, 0.86, 1]
    }
   }
  ]

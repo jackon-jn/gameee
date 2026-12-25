@@ -135,7 +135,7 @@ function Show.first(char: Model, scale: number)
 		end
 		local ground = footOf(char)
 		-- all of it at once: a chord through the whole bow, string after string
-		Worn.chord(char, 7, 3.6, 0.5, 0.045)
+		Worn.chord(char, 7, 2.5, 0.75, 0.05)
 		if not eyes then
 			Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 4.8, 0.5)
 		end

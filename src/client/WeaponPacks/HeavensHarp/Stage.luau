@@ -137,13 +137,13 @@ function Stage.ring(age: number, life: number): number
 end
 
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
--- white for the first seconds.
+-- white for the first seconds, and a mesh is a block.
 function Stage.warm()
 	if not WeaponModels.load(ID) then
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "Body", "WingR", "WingL", "Post", "GlassTop", "GlassLow", "Wall", "Surf" } do
+	for _, name in NAMES do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98
@@ -152,7 +152,7 @@ function Stage.warm()
 	end
 	Stage.run(8, function()
 		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 4, 0, -6)
+			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i % 7 - 3, 0, -6)
 		end
 	end, function()
 		for _, piece in shown do
