@@ -320,7 +320,7 @@ function Worn.struck(char: Model, kind: string)
 	elseif kind == "parry" then -- the lids snap open and the blade comes out beside the attacker
 		rig.parried = os.clock() + 0.42
 		Dust.star(at, 1.5, ahead, math.ceil(16 * rig.scale))
-		Kit.flash(at, Stage.GLOW, 16)
+		Kit.flash(at, Stage.LIGHT, 14)
 		answer(rig, at, ahead, true)
 	else
 		rig.bend = 1

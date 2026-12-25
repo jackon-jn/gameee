@@ -1,12 +1,14 @@
 --!strict
 -- What the show of the Void Gate stands on: copies of the uploaded pieces (doors, sky, cuts, and the scythe itself for
 -- what comes out of a far door), kept for reuse, and a clock for things that last a while.
+local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local WeaponModels = require(Client.WeaponModels)
+local Pieces = require(script.Parent.Pieces)
 
 local Stage = {}
 
@@ -126,19 +128,26 @@ end
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()
-	if not WeaponModels.load(ID) then
+	-- The loader fetches one piece after the other, which took 20 s for these 38. Asked for all at once they are here in
+	-- about a second, and the loader finds them ready.
+	for _, piece in Pieces do
+		task.spawn(pcall, function()
+			AssetService
+				:CreateMeshPartAsync(
+					Content.fromAssetId(piece.mesh),
+					{ CollisionFidelity = Enum.CollisionFidelity.Box }
+				)
+				:Destroy()
+		end)
+	end
+	for _, skin in ((script.Parent :: any).Skins :: Instance):GetChildren() do
+		task.spawn(pcall, function()
+			ContentProvider:PreloadAsync({ skin })
+		end)
+	end
+	if not (WeaponModels.load(ID) and build()) then
 		return
 	end
-	if not build() then
-		return
-	end
-	local wanted: { Instance } = ((script.Parent :: any).Skins :: Instance):GetChildren()
-	for _, piece in templates do
-		table.insert(wanted, piece.part)
-	end
-	pcall(function()
-		ContentProvider:PreloadAsync(wanted)
-	end)
 	local shown: { Piece } = {}
 	for _, name in NAMES do
 		local piece = Stage.take(name)
