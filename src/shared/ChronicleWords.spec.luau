@@ -152,7 +152,10 @@ return function()
 
 	-- A share of 0 is somebody who only helped: a line for them, in every tone, that never speaks of their wounds.
 	fell["credit:" .. WATCHER] = 0
-	for tone: any, thanks in { neutral = "You helped", order = "You looked out", chaos = "the useful part" } do
+	local thanksIn: { [Chronicle.Tone]: string } =
+		{ neutral = "You helped", order = "You looked out", chaos = "the useful part" }
+	for _, tone: Chronicle.Tone in TONES do
+		local thanks = thanksIn[tone]
 		local memory, thanked = {}, false
 		for turn = 1, 12 do
 			local text = line("bossFell", fell, WATCHER, memory, turn, tone) :: string
