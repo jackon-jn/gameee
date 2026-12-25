@@ -12,6 +12,7 @@ PlayerSettings.RANGES = {
 	SfxVolume = { low = 0, high = 100, default = 100 },
 	UiVolume = { low = 0, high = 100, default = 100 },
 	AmbienceVolume = { low = 0, high = 100, default = 100 },
+	MusicVolume = { low = 0, high = 100, default = 100 },
 } :: { [string]: Range }
 
 PlayerSettings.TOUCH_SCALE = 0.7
