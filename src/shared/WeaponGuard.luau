@@ -137,6 +137,14 @@ function WeaponGuard.sleeve(cf: CFrame): Block
 	return { cf = cf * CFrame.new(0, 0.45, 0), half = Vector3.new(0.45, 0.5, 0.45) }
 end
 
+-- The ground as one more block, so that the way out of the body never leads under it.
+function WeaponGuard.ground(floor: Floor): Block
+	local n = floor.normal
+	local side = if math.abs(n.X) < 0.9 then Vector3.xAxis else Vector3.zAxis
+	local half = Vector3.one * 1000
+	return { cf = CFrame.fromMatrix(n * (floor.at - half.Y), n:Cross(side).Unit, n), half = half }
+end
+
 local function inside(p: Vector3, blocks: { Block }, room: number): boolean
 	for _, b in blocks do
 		local q, half = b.cf:PointToObjectSpace(p), b.half

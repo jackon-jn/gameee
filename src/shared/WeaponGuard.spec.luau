@@ -153,6 +153,24 @@ return function()
 		end
 	end
 
+	-- the way out of the body never leads under the floor, also on a slope
+	for _, normal in { Vector3.yAxis, Vector3.new(0.3, 1, -0.2).Unit } do
+		local floor = { normal = normal, at = -3 }
+		local all = table.clone(body)
+		table.insert(all, WeaponGuard.ground(floor))
+		for yaw = 0, 330, 30 do
+			for pitch = -90, 90, 15 do
+				local aim = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+				local points = WeaponGuard.points("SunSpear") :: { number }
+				aim = WeaponGuard.lift(CFrame.new(grip) * aim, points, floor, 0) * aim
+				local free = WeaponGuard.out(CFrame.new(grip) * aim, staff, all, grip)
+				for _, point in staff do
+					assert(normal:Dot(free * point) > -3.05, `out: under the floor at {yaw}, {pitch}`)
+				end
+			end
+		end
+	end
+
 	-- on the way to the back it never flips to the other side when the two holds pass half a turn
 	local axis, last = nil :: Vector3?, nil :: CFrame?
 	for i = 0, 20 do
