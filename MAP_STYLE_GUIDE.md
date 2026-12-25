@@ -65,7 +65,7 @@ The targets are this project's working estimates, not Roblox limits. Whole view 
 - [ ] `CollisionFidelity` Box or Hull; for a tree, only the trunk collides. Arches need PreciseConvexDecomposition or separate invisible boxes.
 - [ ] `RenderFidelity` Automatic. Precise only for something a player stands next to all the time.
 - [ ] `CastShadow` off for grass, flowers, small props and anything under 4 studs.
-- [ ] A model that never moves: `LevelOfDetail` SLIM. One that moves (sails) or holds a `NightGlow` window: leave it out of SLIM.
+- [ ] A model that never moves: `LevelOfDetail` SLIM. One that moves (sails) stays out of SLIM. One that holds a `NightGlow` window: run `tools/world/slim_buildings.luau`, which puts its plain pieces in a SLIM child model `Slim`.
 - [ ] `ModelStreamingMode` Atomic. Persistent only for skyline landmarks.
 - [ ] No scripts inside the model. Behaviour comes from a tag (`docs/MVP-SPEC.md` lists them).
 - [ ] Outside models: licence and source written in `docs/CREDITS.md` before the pull request.
@@ -104,12 +104,12 @@ These are the live settings; keep them unless a measurement says otherwise.
 ```lua
 workspace.StreamingEnabled = true
 workspace.StreamingMinRadius = 256    -- always loaded round the player: enough for combat and the next turn
-workspace.StreamingTargetRadius = 1200 -- loaded when the device can: far enough to see the next landmark
+workspace.StreamingTargetRadius = 600 -- loaded when the device can; past it only Persistent models and SLIM far copies are drawn
 -- StreamOutBehavior Opportunistic: far areas are dropped as soon as they are out of range, which saves phone memory
 -- Terrain.Decoration = true: short blades of real grass. The blade length is Terrain.GrassLength (0.1 to 1, ours 0.85)
 ```
 
-If a phone runs out of memory, lower the target radius to 900 first, then thin the groves (`GROVES[n].n`). Do not lower the minimum radius: players would fall through ground that has not loaded.
+If a phone runs out of memory, lower the target radius to 400 first, then thin the groves (`GROVES[n].n`). Do not lower the minimum radius: players would fall through ground that has not loaded.
 
 ## Grass: engine grass or meshes
 

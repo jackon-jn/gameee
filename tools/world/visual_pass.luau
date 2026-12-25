@@ -9,7 +9,7 @@
 --   Texture  nature-kit leaves, pine, ivy and bark with no variant take a photo variant and a light tint
 --            (FOLIAGE_TEXTURE), in our areas and in ServerStorage.GameeeKit; the leaf variants lose their metalness map.
 --   Budget   no shadows from ground cover (NO_SHADOW_GROUPS) or parts under SHADOW_MIN_SIZE; non-colliding decoration
---            stops taking touch and raycast queries and keeps only a Box collision shape.
+--            stops taking touch and raycast queries and keeps only a Box collision shape; solid scenery stops taking touch.
 -- Every section is safe to run again. Undo: restore the place version saved before the run (version history).
 -- Run through Studio MCP execute_luau in Edit, with Rojo synced:
 --   return require(game.ServerStorage.WorldTools.visual_pass:Clone())
@@ -242,10 +242,10 @@ local function underNoShadow(p: Instance): boolean
 	return false
 end
 
--- A part is plain decoration when nothing reads it: no tag or attribute of its own (matte_stone's PbrOrig/PbrLook aside), no
--- tag on a model above it, no prompt or click detector.
-local function isPlainDecor(p: BasePart): boolean
-	if p.CanCollide or #CS:GetTags(p) > 0 then
+-- A part is plain when nothing reads it: no tag or attribute of its own (matte_stone's PbrOrig/PbrLook aside), no tag on a
+-- model above it, no prompt or click detector, and no class that works by touch.
+local function isPlain(p: BasePart): boolean
+	if #CS:GetTags(p) > 0 or p:IsA("SpawnLocation") or p:IsA("Seat") or p:IsA("VehicleSeat") then
 		return false
 	end
 	for name in p:GetAttributes() do
@@ -275,7 +275,18 @@ for _, p in parts do
 			count("shadowOff")
 		end
 	end
-	if isPlainDecor(p) then
+	if isPlain(p) then
+		if not p.Anchored and #p:GetJoints() == 0 then
+			p.Anchored = true -- loose by mistake; lifts and other moving parts have joints
+			count("anchored")
+		end
+		if p.CanCollide then
+			if p.Anchored and p.CanTouch then
+				p.CanTouch = false -- still solid, and still found by raycasts (camera, foot placement)
+				count("touchOff")
+			end
+			continue
+		end
 		if p.CanTouch or p.CanQuery then
 			p.CanTouch = false
 			p.CanQuery = false
