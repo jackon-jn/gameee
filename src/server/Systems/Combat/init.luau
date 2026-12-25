@@ -29,6 +29,8 @@ local shove = require(script.Shove)
 
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
+local PULL_TIME = 0.2 -- seconds a pull lasts
+local PULL_ROOM = 4 -- studs a pull leaves between the wielder and what it drags
 local AIM_KEEPS = 0.6 -- seconds an aim counts; after that a shot goes where the body faces
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 local STORM_TALL = 18 -- studs from the bottom of a storm to its top
@@ -151,6 +153,19 @@ local function hurtable(character: Model, found: { Model }, weapon: string, step
 	return Harm.only(character, found)
 end
 
+-- Drags a struck target along the floor toward the wielder, never into it.
+local function drag(character: Model, target: Model, speed: number)
+	local mine, root = rootOf(character), rootOf(target)
+	if not mine or not root or root.Anchored then
+		return
+	end
+	local way = (mine.Position - root.Position) * Vector3.new(1, 0, 1)
+	local room = way.Magnitude - PULL_ROOM
+	if room > 0 then
+		shove(root, way.Unit * math.min(speed, room / PULL_TIME), PULL_TIME)
+	end
+end
+
 -- One stroke of it strikes `targets` in the box `frame`, `size`, pushing them along `away`. A drawn weapon adds its
 -- passives.
 local function wound(
@@ -172,6 +187,9 @@ local function wound(
 		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
 			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
+			if data.pull and step < data.hits then
+				drag(character, target, data.pull)
+			end
 			if blow.hold then
 				stun(target, blow.hold)
 			end
