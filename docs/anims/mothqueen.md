@@ -26,7 +26,7 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 
 | Click | Move | Source | What is new |
 |---|---|---|---|
-| 1 | `MothQueen1`: flat cut, right hand | Mesh2Motion `dual-wield-combo`, first half | flat plane |
+| 1 | `MothQueen1`: flat cut, right hand | Mesh2Motion `dual-wield-combo`, first half, with a held end so that a slow attack does not jump into the next cut | flat plane |
 | 2 | `MothQueen2`: low cut back, left hand leads | Mesh2Motion `dual-wield-combo`, second half | rising from the knee |
 | 3 | `MothQueen3`: two whirls, the arms flung open like wings | Quaternius `Sword_Regular_A`, `Sword_Regular_B` | two turns, two cuts |
 | 4 | `MothQueen4`: both blades up, crossed cut down | Mesh2Motion `dual-wield-cross-slash` | two crossed planes |
@@ -36,7 +36,7 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 ## Effects of a blow
 | Beat | Time | Shape |
 |---|---|---|
-| Main | 0.12 s | a thin 3D crescent that runs to a point at both ends: white front edge, periwinkle body, indigo under it; every stroke has its own tilt |
+| Main | 0.12 s | a thin 3D crescent that runs to a point at both ends: white front edge, periwinkle body, indigo under it; every stroke has its own tilt; 5.7 to 7 studs in radius, so it shows past the wielder's back |
 | Break | 0.25 s | the crescent itself tears (its own modelled moments, no fading picture); one or two moths leave the end of the cut |
 | Hit | 0.3 s | a short one-colour flash of the body, a star beside the wielder, sparks along the cut; scales stay on the body and thicken with every hit |
 | Leftover | 1 s | dust sinks, two moths circle the enemy |
@@ -44,7 +44,7 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 Blow 5 throws a dart of four twisted fins ahead and opens the fairy wings on the back: they snap open, beat once, and fold again while they let go of their dust.
 
 ## Opening
-- First time, about 2 s: moths rise round the player and close over them in three shells that turn against each other. Inside, the daggers form. The shells burst as the wings open wide and beat once, a large moth opens flat on the ground and goes to dust, and dust rolls out over the floor.
+- First time, about 2 s: moths rise round the player and close over them in three shells that turn against each other. Inside, the daggers form. The shells burst, and wings of light twice as tall as the wielder open behind them. They beat once and come apart into dust and moths.
 - Later, 0.4 s: the daggers come off the back and a few moths flutter up.
 - Put away: both lie crossed on the lower back, without light.
 
@@ -56,7 +56,7 @@ Blow 5 throws a dart of four twisted fins ahead and opens the fairy wings on the
 The wings come round and hang closed in front of the player like those of a resting moth, with the eye spots toward the attacker. Their owner sees through them.
 - Hit: the wings flare outward and dust is beaten out of them.
 - Perfect block: the wings snap open and throw the light of the eyes at the attacker.
-- Guard broken: the wings come apart into moths that flee.
+- Guard broken: the wings come apart into 22 moths that flee.
 
 ## The swarm (summon)
 The enemy cannot move from the first stab to the last cut.
@@ -68,10 +68,13 @@ The enemy cannot move from the first stab to the last cut.
 | 0.25 to 0.9 | The player springs up and back off the enemy on open wings. |
 | 0.84 to 1.05 | The Queen, a giant moth in deeper colours than the player's own wings, unfolds above and behind the enemy. |
 | 1.05 to 1.3 | Quiet. She folds her wings round it. |
-| 1.3 | The player dives with a crossed cut. The shells burst, the Queen's wings fly open, and all the dust leaves the body. |
+| 1.3 | The player lands out of the dive with a crossed cut, at the same moment as the server's blow. The shells burst, the Queen's wings fly open, and all the dust leaves the body. |
 | to 2.0 | The Queen thins out upward; dust and a few moths sink down. |
 
-Her size follows the height of the enemy.
+Her size follows the height of the enemy. This blow always plays at normal speed, whatever the attack speed is, so that the dive and the server's blow stay together.
+
+## Damage
+About 550 in 5 seconds on one target at normal attack speed, measured on a practice dummy.
 
 ## Sounds
 Light, quick anime swings with air in them; wings of cloth and leather, never bells. The swarm is one soft, dense flutter that grows, then a held breath, then one deep wing beat with a low burst. Role names begin with `mothqueen_`.
