@@ -43,6 +43,8 @@ local function healOverTime(player: Player, hum: Humanoid, total: number, second
 	end)
 end
 
+local watched: { [Humanoid]: boolean } = setmetatable({} :: any, { __mode = "k" })
+
 local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: number)
 	local token = bump(speedToken, player)
 	hum:SetAttribute("SpeedBuff", mult)
@@ -54,7 +56,12 @@ local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: n
 			player:SetAttribute("SpeedUntil", nil)
 		end
 	end
-	hum.Died:Once(over)
+	if not watched[hum] then -- one death hook per body, however many it drinks
+		watched[hum] = true
+		hum.Died:Once(function()
+			player:SetAttribute("SpeedUntil", nil)
+		end)
+	end
 	task.delay(seconds, over)
 end
 

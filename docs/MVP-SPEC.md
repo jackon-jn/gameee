@@ -153,7 +153,8 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   Journey does it on the stage: the panel slides away, the aura flares, the camera pushes in, a flash. Then the camera
   and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
-  hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
+  hint "Find the Forge" (held back while a new save is still on the arrival hill; refined weapons then point to the
+  north-east gate) until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
@@ -209,7 +210,8 @@ Roblox one is off). A row is as tall as its text, so rows never overlap. The wax
 Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
 `AmbienceVolume`, `MusicVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
-volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
+volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`, Music = `Music`. `QualityPc` and `QualityPhone` (0 Auto, 1 High, 2 Balanced, 3 Low) keep the graphics quality button's
+choice, one for a touch screen and one for everything else; the button reads e.g. "Auto (Balanced)". On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
 keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
 
@@ -582,6 +584,8 @@ Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROB
 
 Owner: jackon-jn. The first 30 seconds from a cold join: arrive in the dark passage of the capital's south gatehouse and look north through it over the bright plaza to the Book Tower (`src/shared/CapitalLayout.luau`, greybox since 2026-12-25; it replaces the south-south-east view from the gazebo pads); walk out into the plaza with the shop street on the left; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
 
+**First arrival** (server `Arrivals`, 2026-12-26; a first session only, the rest arrive as above). Once the save has loaded and `PlayerData.isFirstSession` is true, the player attribute `FirstArrival` is set and the character is moved to the hill `HubLayout.HILL` west of the capital, facing east at the Book Tower; client `VistaReveal` tilts the camera up 16° once when the title screen is gone, and controls are never locked. The attribute is cleared when the character reaches the hub square, or 60 s after the server's `IntroDone`. Dying while it is set: back to the hill. Players arriving together stand 6 studs apart. Rejoining: not a first session, so the gatehouse pads, even if the first arrival was not finished. A save that fails to load: the player is kicked as always and nothing else happens. The client sends nothing.
+
 ### Shared configs (pure, each checked by its `.spec`)
 
 | Module | Holds | Read by |
@@ -808,7 +812,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Who can hurt whom (server `Combat/Harm`, rules in `src/shared/Pvp.luau`)
 
-- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
+- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground and the first-arrival hill. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse, and `HubLayout.HILL`, a circle of radius 120 round (-985, 0) west of the capital, where a landing takes no fall damage and no creature comes either. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
 - `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
 
 ### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)

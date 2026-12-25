@@ -119,7 +119,7 @@ end
 
 local function layout()
 	local touch = touching()
-	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.stackTop(false)
+	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.lineTop(false)
 	local wide = screen.AbsoluteSize.X
 	local width = if touch
 		then math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)

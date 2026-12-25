@@ -150,7 +150,7 @@ end
 
 -- Pixels the prose keeps free at the bottom: a rider's key bar (Mount) stands above the vitals too, so it goes over that.
 local function footOf(screen: ScreenGui, touch: boolean): number
-	local free = CombatUIConfig.stackTop(touch)
+	local free = CombatUIConfig.lineTop(touch)
 	local keys = (screen.Parent :: Instance):FindFirstChild("MountKeys")
 	local bar = keys and keys:FindFirstChild("Keys", true)
 	if bar and bar:IsA("GuiObject") then

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CombatUIConfig = require(game:GetService("ReplicatedStorage").Shared.CombatUIConfig)
 local CombatHud = require(script.Parent.Parent.CombatHud)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Theme = require(script.Parent.Parent.Parent.Theme)
@@ -59,9 +60,11 @@ local function place()
 		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
 		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
 		-- on a narrow phone the skill arc starts where the figure would stand: it goes above the vitals
+		local over = touch and left + SIZE.X > skills
+		local toolRow = CombatUIConfig.lineTop(touch) - CombatUIConfig.stackTop(touch)
 		button.Position = bar.Position
-			+ if touch and left + SIZE.X > skills
-				then UDim2.fromOffset(bar.Size.X.Offset / 2 - SIZE.X, -(bar.Size.Y.Offset + 4))
+			+ if over
+				then UDim2.fromOffset(bar.Size.X.Offset / 2 - SIZE.X, -(bar.Size.Y.Offset + 4 + toolRow))
 				else UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
 		button.Visible = hurt and bar.Visible
 		-- Touch: a full-size button with the caption above it.
@@ -75,6 +78,10 @@ local function place()
 		caption.Position = if above then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)
 		caption.TextXAlignment = if above then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
 		caption.TextYAlignment = if above then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+		if over then -- up there the caption stands beside the figure: above it would be off a short phone
+			caption.AnchorPoint = Vector2.new(1, 0.5)
+			caption.Position = UDim2.new(0, -8, 0.5, 0)
+		end
 		caption.Size = UDim2.fromOffset(CAPTION / rest, 34 / rest)
 		caption.TextSize = 13 / rest -- the caption's text keeps its size while the figure shrinks
 	end

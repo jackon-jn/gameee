@@ -76,4 +76,10 @@ function CombatUIConfig.stackTop(touch: boolean): number
 	return top + bar.gap + CombatUIConfig.VITALS.tall + bar.gap
 end
 
+-- Where hints, story lines and chips stand: above the tool bar's row, which opens at `stackTop` (client Hotbar).
+function CombatUIConfig.lineTop(touch: boolean): number
+	local bar = CombatUIConfig.HOTBAR
+	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
+end
+
 return CombatUIConfig
