@@ -290,6 +290,8 @@ end
 
 -- Drops thrown from `at` along `way`, a few of them lit.
 function Ink.splash(at: Vector3, way: Vector3, scale: number, amount: number)
+	-- close to the eye a drop would be a flat black shape: full size from 14 studs on
+	scale *= math.clamp((at - workspace.CurrentCamera.CFrame.Position).Magnitude / 14, 0.3, 1)
 	local frame = Kit.facing(at, way)
 	throw(DROP, frame, Ink.BLACK, scale, amount)
 	throw(SPARK, frame, Ink.JADE, math.sqrt(scale), math.ceil(amount / 3))
