@@ -175,6 +175,7 @@ end
 -- Thorns of glass climb both edges of a blade: each one comes out of the glass, leans away from it and is gone at the
 -- point. They follow the blade, so a cut draws them along.
 local function thorns(rig: Rig, now: number)
+	local shown = if own(rig) and ViewAngle.first() then rig.shown * (1 - rig.guard) else rig.shown -- they fade with the blades
 	local hands: { BasePart } = if rig.left then { rig.root, rig.left } else { rig.root }
 	while #rig.thorns < THORNS * #hands do
 		local piece = Stage.take(if #rig.thorns % 2 == 0 then "Splinter" else "SplinterClear")
@@ -187,7 +188,7 @@ local function thorns(rig: Rig, now: number)
 		local k = (n - 1) // THORNS + 1
 		local hand, long = hands[k], LONG[k]
 		local v = (n / THORNS + now * 0.42) % 1
-		local size = rig.shown * math.sin(math.pi * v) ^ 0.7
+		local size = shown * math.sin(math.pi * v) ^ 0.7
 		if not hand or size < 0.05 then
 			piece.part.Transparency = 1
 			continue
@@ -228,6 +229,8 @@ local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
 	-- the frame turns shut like a lens while the panes shoot in from outside
 	local whole = at * CFrame.Angles(-0.12 * rig.bend, 0, (1 - g) ^ 2 * 1.3)
 	local clear = if own(rig) then 0.26 else 0.08 -- the wielder has to see who strikes
+	-- the side turned to the attacker lies in the wielder's shade by day and would look like dark plum
+	local lit = if whole:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position).Z < 0 then 3.4 else 2.1
 	window.frame.part.CFrame = Stage.at(window.frame, whole, size * (0.45 + 0.55 * g))
 	window.frame.part.Transparency = math.max(clear * 0.5, 1 - g * 3)
 	Stage.shine(window.frame, 1 + 1.6 * (1 - g) + 1.2 * rig.bend)
@@ -242,7 +245,7 @@ local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
 		pane.piece.part.CFrame = Stage.at(pane.piece, place, size * (0.3 + 0.7 * back) * (0.6 + 0.4 * there))
 		pane.piece.part.Transparency = math.max(clear, 1 - there * 2)
 		-- lit from within, as if the sun stood behind it: dark panes turn brown before grass
-		Stage.shine(pane.piece, 2.1 + 1.4 * (1 - there) + 0.3 * math.sin(now * 3 + pane.turn * 2))
+		Stage.shine(pane.piece, lit + 1.4 * (1 - there) + 0.3 * math.sin(now * 3 + pane.turn * 2))
 	end
 end
 
@@ -370,8 +373,8 @@ function Worn.wear(
 	local blades: { BasePart } = {}
 	local function note(holder: Model)
 		for _, part in holder:GetDescendants() do
-			if part:IsA("BasePart") and part.Transparency < 1 then
-				table.insert(blades, part)
+			if part:IsA("BasePart") and (tonumber(part:GetAttribute("Veil")) or part.Transparency) < 1 then
+				table.insert(blades, part) -- "Veil" is its real transparency: a new model starts out hidden
 			end
 		end
 	end
@@ -385,7 +388,7 @@ function Worn.wear(
 			rig.seen, rig.goal = os.clock(), goal
 			if rig.guard > 0 and own(rig) and ViewAngle.first() then
 				for _, part in blades do -- raised right before the eye: the window is the block, not they
-					part.LocalTransparencyModifier = 0.8 * rig.guard
+					part.LocalTransparencyModifier = 0.85 * rig.guard
 				end
 			end
 			for _, emitter in emitters do
