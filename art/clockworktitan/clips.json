@@ -182,27 +182,28 @@
    "from": 0.85,
    "to": 1.58,
    "speed": 1.05,
+   "weapon": "short",
    "then": [
     {
      "file": "kimodo_axe.glb",
      "clip": "s27_02",
      "from": 1.54,
-     "to": 1.88,
+     "to": 1.82,
      "speed": 1.9,
      "blend": 0.05
     },
     {
      "file": "kimodo_axe.glb",
      "clip": "s27_02",
-     "from": 1.84,
-     "to": 2.3,
-     "speed": 1,
+     "from": 1.79,
+     "to": 1.82,
+     "speed": 0.05,
      "blend": 0.05,
-     "aim": 0.6,
+     "aim": 1,
      "toward": [
-      0.03,
-      -0.45,
-      -0.9
+      0.1,
+      0.15,
+      -1
      ]
     }
    ]

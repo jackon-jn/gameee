@@ -94,6 +94,9 @@ def join(a, b, tips_a, tips_b, k):
 if __name__ == "__main__":
     spec, packs, target, *only = sys.argv[1:]
     rt.clear, rt.build, rt.join = both_hands, build, join
+    # "weapon": "short" in clips.json: the end of the shaft may pass close by the hip, as in the deep bow of the slam
+    rt.OUTLINES["short"] = (-1.3, 5.02, ((-.2, .2), (-.2, .2), (-.3, .3), (-2.0, 2.1), (-2.7, 2.0), (-1.0, 2.4)))
+    rt.DEEP["short"] = (.2, .2, .2, .75, .82, .8)
     if only:
         rows = json.load(open(spec))
         rows["clips"] = [c for c in rows["clips"] if c["name"] in only]

@@ -74,8 +74,8 @@ return {
 			},
 			ClockworkTitanFall = {
 				body = "ClockworkTitanFall",
-				trail = { 0.62, 0.85 },
-				hit = 0.82,
+				trail = { 0.6, 0.81 },
+				hit = 0.8,
 				gap = 1.5,
 				step = 6,
 				power = 1.4,
