@@ -31,7 +31,7 @@ Each blow that hits adds one charge. A full sword always goes straight to blow 6
 1. A broken ring of light closes round the body and runs into the blade. The shards join, and the whole blade turns from blue to the red of dawn while a star runs along with its tip. In first person the joined sun gathers before the eyes and streams into the blade.
 2. The cut stays open in the air. Everyone within 14 studs of it is held and drawn to its middle.
 3. After 0.5 and 0.8 s it cracks and tears wider.
-4. At 1.15 s it breaks. The sun, a rim of nine panes with long rays, stands up out of the ground, stones fly, and everyone within 9 studs is hit.
+4. At 1.15 s it breaks. The sun, a rim of nine panes with long rays, stands up out of the ground, stones fly, and everyone within 9 studs is hit. Every client turns the sun toward its own camera, up to 60 degrees from the cut, so it never shows its edge. It does so when the sun is first drawn, because only then the camera is the one that shows it. No long ray leans more than 39 degrees from upright, so none lies on the grass.
 5. The shards are thrown apart and drift back to the broken end.
 
 Blow 5, the slam, draws one tilted crescent that breaks on the ground; its pieces fly along the crack.
@@ -39,7 +39,7 @@ Blow 5, the slam, draws one tilted crescent that breaks on the ground; its piece
 The size follows the height of the target's body. Passives: Daybreak (30 % of a blow also hits those next to the target), Nearer Dawn (each blow in a row is 5 % stronger), Last Dusk (50 % more damage below 30 % health).
 
 ## Draw and put away
-- First draw, 1.5 s: panes whirl up round the owner and rush into the blade, the horizon lights up behind, and the sword breaks again.
+- First draw, 1.5 s: panes whirl up round the owner and rush into the blade, the horizon lights up behind (the same sun, smaller, also turned to the camera), and the sword breaks again.
 - Later draws, 0.34 s: off the back into the shoulder hold. An attack cuts it short.
 - Put away, 0.62 s. On the back the shards sleep close to the broken edge, without haze or motes.
 
@@ -54,6 +54,8 @@ Deep, short anime swings without steel, with glass-like cracks for the light. Id
 
 ## Measured in play
 - Blade never in the body. Largest turn in one frame: 63 to 71 degrees standing, 92 to 126 running, 131 at attack speed 2.5.
-- The blade tip is up to 0.7 studs under the ground for about 0.1 s when blow 1 follows the last cut, more on kerbs and at a slow attack speed. Tall grass hides it.
+- In about one of six combos at normal speed the blade snaps at the start of blow 4: about 116 degrees in one frame, with the tip up to 3.2 studs under the ground for one or two frames. Running: up to 1.6 studs under in blow 5. Attack speed 2.5: up to 0.7. Attack speed 0.5: never. The cause is in the shared blade code and is not found yet.
+- Put away, the sword is missing for one frame; drawn again, the copy on the back and the sword in the hand overlap for two frames. This is shared code too.
+- The skins of the panes are white until they have been drawn once, so `Panes.luau` draws one of each before the camera, 98 % see-through, for the first 10 s.
 - Damage 688 per 5 s against a practice dummy.
 - No parts are left over after three combos.
