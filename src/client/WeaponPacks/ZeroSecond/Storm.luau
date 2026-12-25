@@ -201,7 +201,7 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			Cut.star(middle, 9 * size, true, 1.7)
 			Cut.dashes(middle, Vector3.yAxis * 60 * size, 26 * scale, 180)
 			-- one great cross over the first, a single cut over the others
-			local tilts = if i == 1 then { 28, 146 } else { 28 }
+			local tilts: { number } = if i == 1 then { 28, 146 } else { 28 }
 			for _, tilt in tilts do
 				local way = view:VectorToWorldSpace(Vector3.new(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
 				Cut.land(middle, way, 25 * size, 0.42 * size, 0, 10 * scale, 2)
