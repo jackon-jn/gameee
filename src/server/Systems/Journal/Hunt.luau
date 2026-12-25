@@ -61,6 +61,8 @@ function Hunt.row(player: Player, hunt: Rules.Hunt, atBoard: boolean): { [string
 		title = Rules.TITLE,
 		giver = Rules.GIVER,
 		text = Rules.text(shown, hunt.n),
+		-- The place the map marks: nil while it is only a notice, and again once the beast is dead and the board pays.
+		site = if hunt.n < Rules.GOAL then site else nil,
 		kind = "golem", -- the client's picture of a beast
 		goal = Rules.GOAL,
 		n = hunt.n,
