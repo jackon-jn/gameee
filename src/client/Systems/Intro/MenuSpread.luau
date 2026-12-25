@@ -31,14 +31,11 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 
 	local center = Enum.TextXAlignment.Center
 	Page.list(left, if compact then 0 else 4, Enum.VerticalAlignment.Center)
-	if not compact then -- on a phone it would lie on the page's printed frame
-		Page.text(left, "AEVRATHOS", 20, { size = 15, title = true, color = Theme.MUTED, alignX = center })
-	end
-	Page.text(
+	Page.text( -- the game's name is the biggest thing on the page; over 30 so Theme keeps the size asked
 		left,
-		"Main Menu",
-		if compact then 34 else 52,
-		{ size = if compact then 30 else 44, title = true, alignX = center }
+		"AEVRATHOS",
+		if compact then 38 else 68,
+		{ size = if compact then 34 else 56, title = true, alignX = center }
 	)
 	local under = Page.text(
 		left,
@@ -48,7 +45,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	)
 	under.FontFace = Page.ITALIC
 	Page.rule(left, 180)
-	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 6 else 14))
+	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 2 else 14))
 
 	local plate: Frame
 	local function showPlate(inked: boolean?)
