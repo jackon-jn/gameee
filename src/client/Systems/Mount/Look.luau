@@ -53,6 +53,7 @@ type Drawn = {
 	leap: number, -- 0 on the ground to 1 in the air
 	aloft: boolean, -- off the ground long enough for its landing to be heard
 	far: boolean, -- past the detail range, already put to stand
+	heavy: boolean, -- whether the last hoof had the bass under it
 	posed: Model?, -- the rider figure now seated, and in which motion
 	pose: string,
 }
@@ -138,7 +139,7 @@ local function rearing(d: Drawn): number
 end
 
 -- Hooves on the floor: its own step sound, deeper, under the clop. In shallow water they splash.
-local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, loud: number)
+local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, loud: number, heavy: boolean)
 	local pace = StepSounds.pace(speed)
 	local vary = 0.92 + 0.16 * math.random()
 	local pitch = HOOF_PITCH * vary
@@ -148,8 +149,10 @@ local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, lo
 		local ids = StepSounds.ids(kind, hit.Material.Name)
 		Sounds.play(`Floor{ids[math.random(#ids)]}`, hit.Position, kind.volume * pace * loud, HOOF_RANGE, pitch)
 	end
-	local bass = kind.sounds.Bass -- the weight of the animal, on every floor
-	Sounds.play(`Floor{bass[math.random(#bass)]}`, hit.Position, kind.bass * pace * loud, HOOF_RANGE, pitch)
+	if heavy then
+		local bass = kind.sounds.Bass -- the weight of the animal, on every floor
+		Sounds.play(`Floor{bass[math.random(#bass)]}`, hit.Position, kind.bass * pace * loud, HOOF_RANGE, pitch)
+	end
 end
 
 local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
@@ -215,11 +218,13 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 
 	d.dust.Enabled = hit ~= nil and d.speed > DUST_FROM and hit.Material ~= Enum.Material.Water
 	if hit and (landed or steps > 0) then
-		local loud = if source == Players.LocalPlayer then 1 else OTHERS
+		local own = source == Players.LocalPlayer
+		local loud = if own then 1 else OTHERS
+		d.heavy = own and not d.heavy -- a gallop with bass under every hoof fills a phone's voices and cuts other sounds
 		if landed then
-			beat(StepSounds.land, hit, math.max(d.speed, row.trot), loud) -- a jump on the spot comes down too
+			beat(StepSounds.land, hit, math.max(d.speed, row.trot), loud, true) -- a jump on the spot comes down too
 		else
-			beat(StepSounds.step, hit, d.speed, loud)
+			beat(StepSounds.step, hit, d.speed, loud, d.heavy)
 		end
 	end
 end
@@ -276,6 +281,7 @@ function Look.add(source: Instance)
 		leap = 0,
 		aloft = false,
 		far = false,
+		heavy = false,
 		posed = nil,
 		pose = "",
 	}
