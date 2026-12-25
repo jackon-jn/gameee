@@ -54,6 +54,17 @@ local function forgetLater(player: Player, bounty: number)
 	end)
 end
 
+-- For the admin command `stat`: sets the score, inside its range. False while the player's data is not loaded.
+function Reputation.setScore(player: Player, score: number): boolean
+	local rep = saved(player)
+	if rep == nil then
+		return false
+	end
+	rep.score = Config.clean(score, Config.MIN, Config.MAX)
+	publish(player, rep)
+	return true
+end
+
 function Reputation.bounty(player: Player): number
 	local rep = saved(player)
 	return if rep then rep.bounty else 0
