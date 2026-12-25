@@ -98,14 +98,14 @@ local STAR: Kit.Spec = { -- the moment of a hit
 }
 local LINES: Kit.Spec = { -- flecks thrown along a cut
 	texture = "rbxassetid://15287960804",
-	size = { 0.8, 0.5, 0 },
+	size = { 0.12, 0.8, 0.5, 0 }, -- small at first: all of them start in one place and would melt into a white bar
 	life = { 0.16, 0.34 },
 	speed = { 24, 52 },
 	spread = 38,
 	drag = 4,
 	orient = ALONG,
 	emission = 1,
-	brightness = 2.6,
+	brightness = 2,
 	shades = { 0.55, 0 },
 	alpha = { 0, 0.1, 1 },
 }

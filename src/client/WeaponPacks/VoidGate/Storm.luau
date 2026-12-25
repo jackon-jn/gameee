@@ -19,8 +19,35 @@ local BEATS = { 0.36, 0.54, 0.72 } -- `beats` of the storm in Shared.WeaponPacks
 local OUT = { { 1, 5 }, { 3, 6 }, { 2, 4, 7 } } -- the doors the blade comes out of at each beat
 local LEAD = 0.1 -- from the door to the middle
 local DOORS = 7
-local AWAY = 142 -- degrees: the ring is open toward the wielder, so that the enemy is seen
+local AWAY, GIANT = 142, 112 -- degrees: the ring is open toward the wielder, so that the enemy is seen; wider at a giant
+local OTHERS = 3 -- further enemies in the storm that get a door of their own
 local rad = math.rad
+
+-- A door stands up behind `foe`, seen from `at`, and `wait` seconds later the blade comes out of it.
+local function other(foe: Model, at: Vector3, wait: number)
+	if not foe.Parent then
+		return
+	end
+	local heart, box = Dust.box(foe)
+	local k = math.clamp(box.Y / 5, 1, 1.7)
+	local out = Vector3.new(heart.X - at.X, 0, heart.Z - at.Z)
+	out = if out.Magnitude > 0.1 then out.Unit else Vector3.xAxis
+	local from = heart + out * (math.max(box.X, box.Z) / 2 + 1.8 * k) + Vector3.new(0, 1.1 * k, 0)
+	local door = CFrame.lookAlong(from, (heart - from).Unit) * CFrame.Angles(0, 0, rad(28))
+	local seen = Doors.toEye(door)
+	Doors.open(function()
+		return seen
+	end, 2 * k, wait + 0.35, 3)
+	task.wait(wait)
+	Doors.blade(function()
+		return door
+	end, 1.3 * k, 1, 90)
+	task.wait(LEAD)
+	if foe.Parent then
+		Dust.flash(foe, true)
+		Dust.star(heart, 1.2 * k, -out, 10)
+	end
+end
 
 function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local main = caught[1]
@@ -28,15 +55,16 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	if main and main.Parent then
 		local _, box = Dust.box(main)
 		size = box
-		heart = at + Vector3.new(0, math.clamp(box.Y, 4, 20) / 2, 0)
+		heart = at + Vector3.new(0, math.clamp(box.Y / 2, 2, 5.5), 0) -- at a giant: as high as the wielder sees
 	end
-	local k = math.clamp(size.Y / 5, 1, 2.8)
+	local k = math.clamp(size.Y / 5, 1, 1.7)
 	local ring = math.max(math.max(size.X, size.Z) / 2 + 3.2 * k, 5.6 * k)
 	local root = char.PrimaryPart
 	local way = if root then heart - root.Position else Vector3.zAxis
 	way = Vector3.new(way.X, 0, way.Z)
 	local ahead = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
 	local side = ahead:Cross(Vector3.yAxis)
+	local away = if k > 1.3 then GIANT else AWAY
 	local floor = Kit.ground(heart, size.Y + 6) + Vector3.new(0, 0.25, 0)
 	Voice.storm(heart, BEATS, ALL, SHUTS)
 
@@ -51,7 +79,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	-- round it: high and low by turns, each leaning its own way
 	local doors: { CFrame } = {}
 	for i = 1, DOORS do
-		local a = rad(-AWAY + 2 * AWAY * (i - 1) / (DOORS - 1))
+		local a = rad(-away + 2 * away * (i - 1) / (DOORS - 1))
 		local out = ahead * math.cos(a) + side * math.sin(a)
 		local lift = (if i % 2 == 0 then 2.9 else 0.5) * k
 		local from = heart + out * ring + Vector3.new(0, lift, 0)
@@ -111,6 +139,13 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		end
 		Kit.flash(heart, Stage.LIGHT, 13 * k)
 	end)
+
+	-- one door behind everyone else who is caught
+	for n = 2, math.min(#caught, OTHERS + 1) do
+		task.delay(0.12 * (n - 1), function()
+			other(caught[n], at, ALL - LEAD - 0.12 * (n - 1))
+		end)
+	end
 
 	-- shut
 	task.delay(SHUTS, function()
