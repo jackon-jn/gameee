@@ -352,8 +352,9 @@ local function startClip(char: Model, name: string, step: number)
 	end
 end
 
--- Sparks, sound and (for the local attacker) hit-stop and shake where `target` was struck.
-local function hitFx(attacker: Model, target: Model, name: string, step: number)
+-- Sparks, sound and (for the local attacker) hit-stop and shake where `target` was struck. `flows`: no hit-stop, because
+-- a summon goes on by the clock and a stopped fighter would fall behind it.
+local function hitFx(attacker: Model, target: Model, name: string, step: number, flows: boolean?)
 	local data = Weapons.DATA[name]
 	local aRoot, tRoot = rootOf(attacker), rootOf(target) or target.PrimaryPart -- creatures have only a Root
 	if not (data and aRoot) then
@@ -439,7 +440,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if attacker == player.Character and not stab then -- a stopped blade would fall behind its cut
 		local stop = data.hitstop[step] or 0
-		if data.shots then -- the staff touched nothing
+		if data.shots or flows then -- the staff touched nothing
 			stop = 0
 		end
 		local now = os.clock()
@@ -1265,10 +1266,12 @@ local function predictHit(char: Model, name: string, step: number)
 	if not (data and root) then
 		return
 	end
+	local s = states[char]
+	local calls = data.summons == true and s ~= nil and s.whole -- its last cut raises the summon
 	local size, z = Weapons.box(data, step)
 	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, true) do
 		if mayHit(char, target) then
-			hitFx(char, target, name, step)
+			hitFx(char, target, name, step, calls)
 		end
 	end
 end
@@ -1332,15 +1335,15 @@ local function storm(char: Model, name: string, step: number, at: Vector3)
 	if char ~= player.Character then
 		return
 	end
-	local function strike()
+	local function strike(beat: boolean)
 		for _, target in caught do
 			if target.Parent and mayHit(char, target) then
-				hitFx(char, target, name, step)
+				hitFx(char, target, name, step, beat)
 			end
 		end
 	end
 	for _, when in rules.beats or {} :: { number } do
-		task.delay(when, strike)
+		task.delay(when, strike, true)
 	end
 	task.delay(rules.delay, function()
 		local near = Vector3.new(rules.blast * 2, size.Y, rules.blast * 2)
@@ -1349,7 +1352,7 @@ local function storm(char: Model, name: string, step: number, at: Vector3)
 				table.insert(caught, target)
 			end
 		end
-		strike()
+		strike(false)
 	end)
 end
 

@@ -202,6 +202,23 @@ end
 -- when `delay` is over (times: StormLift). One caught too late for the throw is only held on the spot until then. A body that a script moves is only told where it ends up.
 local lifted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+-- While `grip` drags it, a body without a player passes through people as players do (Systems/PlayerCollision): several
+-- bodies pulled in at once would shove the wielder away.
+local function passThrough(target: Model, grip: Instance)
+	local solid: { BasePart } = {}
+	for _, part in target:GetDescendants() do
+		if part:IsA("BasePart") and part.CollisionGroup == "Default" then
+			part.CollisionGroup = "PlayerBody"
+			table.insert(solid, part)
+		end
+	end
+	grip.Destroying:Once(function()
+		for _, part in solid do
+			part.CollisionGroup = "Default"
+		end
+	end)
+end
+
 -- The storm that throws nobody up: dragged to `spot` and held there, on its feet, until the last blow falls.
 local function hold(target: Model, root: BasePart, spot: Vector3, delay: number)
 	local grip = Instance.new("Attachment")
@@ -220,6 +237,7 @@ local function hold(target: Model, root: BasePart, spot: Vector3, delay: number)
 	turn.CFrame = root.CFrame.Rotation
 	turn.Parent = grip
 	grip.Parent = root
+	passThrough(target, grip)
 	task.delay(delay - 0.03, function() -- free again just before the blow, which throws it back
 		grip:Destroy()
 		lifted[target] = nil
@@ -269,6 +287,7 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number, h
 	tumble.Enabled = false
 	tumble.Parent = grip
 	grip.Parent = root
+	passThrough(target, grip)
 	if delay >= StormLift.PULL + StormLift.RISE + StormLift.SLAM then
 		task.delay(StormLift.PULL, function()
 			move.Position = spot + Vector3.new(0, high, 0)
