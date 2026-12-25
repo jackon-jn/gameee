@@ -207,6 +207,8 @@ Sounds that other users uploaded to Roblox and made public, used by asset id, no
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
 
+The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
+
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
 
