@@ -15,32 +15,34 @@ Motion: `src/shared/WeaponPacks/Constellation/{Motion,Clips,Turns}.luau`, from `
 Medium weight. Side-on, low and wide, with the point always toward the enemy. Stabs that shoot out and come back, one wide sweep to break the rhythm, and a leap at the end.
 
 ## The combo
-| Click | Move | Source clip | Star |
-|---|---|---|---|
-| 1 | short stab from the hip | Mesh2Motion Spear_Thrust | chest height |
-| 2 | low lunge | Mesh2Motion Staff_Combo, first part | low, to the left |
-| 3 | wide sweep with the horns | Mesh2Motion Staff_Combo, second part | far right, a curved link |
-| 4 | overhand stab, the spear stays in the hand | Mesh2Motion Spear_Throw | high |
-| 5 | the spear whirls, then the longest lunge | Mesh2Motion Staff_Spin, then Spear_Thrust | behind the enemy |
-| 6 | leap, and the spear is driven into the ground | Mesh2Motion Attack_Jump | the last star, and the summon |
+| Click | Move | Source clip | Cut (s) | Hit (s) | Next blow (s) | Star |
+|---|---|---|---|---|---|---|
+| 1 | short stab from the hip | Kimodo, step and stab | 0.10-0.27 | 0.20 | 0.40 | tip of the near horn |
+| 2 | low lunge | Kimodo, long lunge | 0.20-0.37 | 0.31 | 0.54 | brow |
+| 3 | flat sweep from left to right | Kimodo, wide sweep | 0.12-0.33 | 0.26 | 0.52 | muzzle |
+| 4 | overhand stab, the spear stays in the hand | Mesh2Motion Spear_Throw | 0.20-0.38 | 0.33 | 0.56 | other brow |
+| 5 | the spear whirls once, then the longest lunge | Mesh2Motion Staff_Spin, then Kimodo lunge | 0.08-0.54 | 0.50 | 0.76 | tip of the far horn |
+| 6 | the spear is swung up and driven into the ground | Mesh2Motion Attack_Jump | 0.48-0.64 | 0.61 | 1.10 | the summon |
 
-These are the first choice. The table is corrected when the motion is measured.
+The guard stance comes from Mesh2Motion Spear_Thrust, the block from a Kimodo clip. The exact pieces of every clip are in `art/constellation/clips.json`.
 
 ## The star and the link
 - A stab is one narrow streak along the shaft that runs out to a point. Where it ends a four-pointed star opens, large enough to be seen past the wielder, and settles to a small steady light.
 - The link is a band of light, wide in the middle and pointed at both stars. It is drawn from the old star to the new one in 0.12 s.
-- Stars follow the enemy they were left on. They wait for the end of the combo and go out softly if it is broken off.
+- The star does not stay in the wound. It glides to its place in the sign of the bull, five linked stars round the enemy that always face the viewer: horn, brow, muzzle, brow, horn.
+- The sign follows the enemy. It goes out softly 1.5 s after the last blow. A blow into the air leaves its star too.
 - In first person the streak is a fifth as wide and the star opens smaller.
 
 ## The summon (sixth blow, after a full weapon)
 | Second | What happens |
 |---|---|
 | 0.00 | the spear strikes the ground; the enemy is held where it stands; a piece of night sky spreads over the floor |
-| 0.00 to 0.35 | the stars leave their places and fly behind the wielder, where the links draw the outline of a bull |
-| 0.35 | the outline fills with night: head down, horns wide, twice as tall as the wielder |
-| 0.35 to 1.25 | it gallops past the wielder and into the enemy, which stands inside its body |
-| 1.25 | the blow: the horns are thrown up, one large star opens, the bull breaks into its stars |
-| to 2.4 | the stars rise and go out one after another, the sky on the floor closes |
+| 0.00 to 0.50 | the stars of the sign fly to the side of the enemy, and links draw a bull between them while its body fills with night |
+| 0.55 to 1.25 | it gallops from the side into the enemy, which stands inside its body |
+| 1.25 | the blow: the horns are thrown up, a flash opens, the bull breaks into its stars |
+| to 2.5 | the stars rise and go out one after another, the sky on the floor closes |
+
+It comes from the left of the wielder, or from the right when a wall stands there, so the wielder never hides it.
 
 The server holds the enemies and deals the damage. Everything else is only seen.
 
@@ -54,7 +56,7 @@ The server holds the enemies and deals the damage. Everything else is only seen.
 A narrow band of night with a few stars winds along the front of the shaft and follows it. Three small stars, linked, turn slowly round the left forearm.
 
 ## Block
-The spear is held across the body, and a small constellation opens in front of it as a shield: seven stars with broad links and a thin film of night between them. A blocked hit lights the nearest star and the light runs along the links to the others. A perfect block makes all of them flash and throws the horns of the bull forward for an instant. A broken guard lets the links snap and the stars fall.
+The spear is held across the body, and a small constellation opens in front of it as a shield: eight stars in the shape of a bull's horns, with broad links and a thin film of night between them. A blocked hit lights the nearest star and the light runs along the links to the others. A perfect block makes all of them flash and throws the horns of the bull forward for an instant. A broken guard lets the links snap and the stars fall.
 
 ## Sound
 Fast anime swings with a short airy tail, a soft deep pulse for each star, no bells. The bull is hooves, a heavy breath and one low blow with a clear crack on top.

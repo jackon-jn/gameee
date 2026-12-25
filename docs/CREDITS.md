@@ -244,3 +244,35 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Constellation spear
+
+**To be changed before a public release:** the crescent spearhead with a star in its opening (`art/constellation/`, our own Blender model) follows a splash picture of Riot Games' Nidalee from League of Legends.
+
+The star bull is our own model and rig. Its gallop is taken from the animated bull by Quaternius, CC0 1.0 (https://poly.pizza/m/a8PIIYwF7r).
+
+Motion (`src/shared/WeaponPacks/Constellation/{Motion,Clips}.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/constellation.md`): Mesh2Motion animation library, CC0 1.0 (https://github.com/Mesh2Motion/mesh2motion-app), and clips made for this weapon with NVIDIA's motion model Kimodo.
+
+The pictures of the star, streaks and links are our own. One small spark picture (15287960804) comes from a ready-made effects pack that states no licence.
+
+Sounds that other users uploaded to Roblox and made public, used by asset id. **Their pages state no licence, and some are named after games, so they may be ripped. Settle or replace them before a public release.**
+
+| Sounds | Asset ids |
+|---|---|
+| Cut | 86304581334927, 97524098940980, 88115836453036 |
+| Heavy cut | 96429298192150, 105037532433768 |
+| Whirl | 138269694368715, 79436225943098 |
+| Air under a cut | 136386137421999 |
+| Star opens | 91199812244920 |
+| Hit | 137400326597987, 7441129018, 139392561218428 |
+| Crack of a hit | 116570627402031, 135278368445325, 117573866453743 |
+| Burst of the summon | 85623324789742 |
+| Ground struck | 73497918690760, 107670829150182 |
+| Hooves | 108771044697744, 125142568724771 |
+| Roar of the bull | 117845357175894 |
+| Spear forms | 113500097084847 |
+| Hum while forming | 75444519039075 |
+| Perfect block | 98169310686434 |
+| Guard broken | 102253615412982 |
+
+From the Pro Sound Effects library in the Creator Store: 9114036511 (deep hit), 9125404320 (rumble), 9113636194 (snort).
