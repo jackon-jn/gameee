@@ -61,7 +61,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called mount waits, with a `ProximityPrompt` | `Owner` (UserId), `MountId`, `MountSkin`; server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
-| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
+| (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventBoss` (a `Bosses.MINI` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
 World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`). `ReplicatedStorage.Assets.ForgeDisplay` is a Model (PrimaryPart set) the Forge client clones to show a result.
 
@@ -524,7 +524,7 @@ Replication: the server never animates. It writes model attributes only on a cha
 
 Workspace attributes (the map reads them): `GolemPos` (Vector3, every `posPeriod` = 1 s, the name stays) and `GolemAlive`. Remote `RoamingBoss.Stomp` (server to all clients, `center: Vector3, radius: number`) fires at each impact; the client shakes the camera by `Bosses.shakeScale`, weaker for a combo hit. Clients send nothing to this system.
 
-Death: when Health reaches 0 (checked every frame; the anchored body never enters the Dead state), `GolemAlive` turns false, everyone who earned it gets their part of `gold` and `itemCount` of `item` through `Inventory` ("Boss credit"), the model is removed, and a new golem starts at the first circuit point after `respawn` seconds.
+Death: when Health reaches 0 (checked every frame; the anchored body never enters the Dead state), `GolemAlive` turns false, everyone who earned it gets their part of `gold` and `itemCount` of `item` through `Inventory` ("Boss credit"), the model is removed, and a new golem stands up after `Bosses.away(respawn)` seconds (0.6 to 1.4 times `respawn`, 900 s, drawn each time). It starts at a random point of its circuit in open country (`WorldEventConfig.openAt`: no safe zone, no village) that has no player new to the story within `WorldEventConfig.NEW_CLEAR` (200 studs), and waits until there is one. An admin's `event` command skips the check for new players, never the one for villages.
 
 What the server checks, and how a cheater could abuse it:
 - Damage and rings come only from the server's own state; a client cannot start, move, cancel or delay an attack. A hit needs a living character whose root is inside the ring at impact and outside the meadow.
@@ -533,7 +533,7 @@ What the server checks, and how a cheater could abuse it:
 - Kiting the golem far off its circuit is cut by `leash` and the `calmTime` after it; leading it into the meadow is cut by the meadow push-out and the no-target rule there.
 - Staggering it on purpose with a burst of damage is a meant tactic, limited by `staggerCooldown`.
 - Every ring can be walked out of: from its centre, at the WalkSpeed outside the hub (16), a player clears `radius` before the windup ends with 0.5 s to spare: about 0.25 s before the server sees the move (measured) and 0.25 s to react (`Bosses.spec`).
-- A runtime error in one life does not stop the boss: the server warns, removes the model, sets `GolemAlive` false and respawns it after `respawn`.
+- A runtime error in one life does not stop the boss: the server warns, removes the model, sets `GolemAlive` false and respawns it after the same wait.
 
 Gate (2026-12-20): every circuit point lies in `meadows` under the current seeds, and every mythic region is open in Week 1, so a normal player can reach the golem. (The 2026-12-16 gate, meadows out to about r 1350, was from the old seeds.) Player damage to it comes from the Combat port (no own attack), so stagger, death and the payout are reached only once that lands.
 
@@ -1047,7 +1047,7 @@ Two realms, both in this same place. `src/shared/Realms.luau` holds every positi
 
 The owner's answers to the "living world" brief. The reference was a co-op action-RPG trailer with dragons over a Gothic city, torch-lit vaults, fossil deserts, lava arenas and glowing drops; it sets the mood only, and every design is ours.
 - The kingdoms stay where they are, and the empty ring between the villages and the kingdoms gets destinations.
-- There is a world event every 20 minutes, at a different site each time.
+- There is a world event every 20 minutes, at a different site each time. (Since 2026-12-26 it comes at no fixed minute, about every 20 minutes on average.)
 - Rewards are gold and existing items only, so no save key changes.
 
 Measured on Gameeee before the change: almost every destination (waystones, chests, runes, readables, portals) sat inside the central 1,850-stud square, and the ring from r 2,100 to 2,900 was empty.
@@ -1109,13 +1109,17 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 
 ### World event (server `WorldEvent` and `WorldEvent/Boss`, client `WorldEvent`, numbers in `WorldEventConfig`)
 
-- **When and where.** Once every `WorldClock.CYCLE` (1,200 s) of server time, `START` seconds into it, a beacon is lit at a beacon site. The cycle is counted from server time itself, not from the server's boot, so every server runs its event at the same moment and hopping servers finds no extra events. The site is `WorldEventConfig.siteFor` of the cycle number.
+- **When.** At no fixed minute (2026-12-26; before, every 20 minutes at the same moment on every server). A server lights its first beacon `FIRST` (3 to 8 minutes) after it starts, and each next one `GAP` (10 to 20 minutes) after the last event ended, one that an admin started included. One event runs at a time.
+- **Where and which boss.** `WorldEventConfig.BOSSES` lists the bosses each beacon site may call, at least two for each. `picks` weighs every pair of site and boss by the story: how hard a pair is (the site's tier plus the boss's `danger`) against what the players here are ready for, which is the `ReaderRank` in the middle of them. A server of new readers mostly gets the easier pairs, one of old readers the harder ones, and every pair stays possible.
+  - Never the site of the event before.
+  - Never a site with a player new to the story (`ReaderRank` 1, no chapter finished) within `NEW_CLEAR` (200 studs) of its arena when the beacon is lit; who walks there during the minute of the rally chose to. When only the site of the event before is left, it may come again; when none is left, the server looks again after `RETRY` seconds. An event that an admin starts skips this check.
+  - The spec keeps the beacon sites at least `ARENA_RADIUS` + `NEW_CLEAR` from every safe zone and village.
 - **What clients see.**
   - A toast with the time until the boss comes.
   - A beacon line under the minimap's menu row (it keeps under it on every device): "Foe in m:ss · beacon at <site>" while the beacon burns, then "m:ss left · beacon fight at <site>" while the boss stands; the time comes first, so a narrow line cuts the site name, never the countdown. Hidden at other times, and with the HUD while a map or the Bag is open.
   - The site on the minimap, unless the player tracks a spot of their own.
   - A flame-toned column over the site, built on the client so it shows from anywhere, fading out as the camera comes close and widening with distance (`widthPerStud`: 30 studs wide at 3,000, about 6 pixels on a phone).
-- **The boss.** `GATHER` seconds later the site's mini-boss (`WorldEventConfig.BOSS`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
+- **The boss.** `GATHER` (60) seconds later the mini-boss that was drawn (`EventBoss`) stands up at it, built from RoamingMiniBoss's `BossModel`. The roaming mini-bosses at their homes are not touched.
   - Awake at once, it walks on the terrain and on the site's floors and low steps (up 8.5 studs a stride; anything taller is a wall). It slides along a site wall its body (6 studs wide) would walk into, or turns up to 120 degrees either way to get past pillars and corners, keeping to the side that last worked; it never walks through one or squeezes through a gap narrower than itself.
   - Once felled it stays down, wherever its killer stands (a long-range hit from outside its reach included).
   - Its **reach** is `ARENA_RADIUS` + `LEASH` (120 studs, flat) from the site centre, and no higher above the boss than its swipe reaches (its `height` in `Bosses.MINI`). A player perched higher is out of reach: it does not chase them, their hits earn nothing after 5 seconds, and it heals. A player in reach is swiped once they are within `swipeRange` flat, whatever their height within the swipe. It chases the nearest living player in reach (so stepping just over the edge gives no free hits), and walks back to the centre when nobody is in reach, healing 2% of its health a second while nobody is. At the Cinder Scar it waits on the altar.
@@ -1127,15 +1131,16 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
   - Once a second from the beacon on, a living player in open land is **in the arena** when they are in the boss's reach (flat) and within `ARENA_HEIGHT` of the site's ground or of the boss. The waystone is outside it, so waiting at the stone does not count.
   - Being in the arena once finds the site's waystone (`Waystones.unlockId`), from whichever side the player came.
   - Being there earns no reward. Who is paid follows "Boss credit" below; damage counts only from a player who was in the arena in the last 5 seconds.
-  - Its health follows the players in the arena now (seen there in the last 5 s): each one after the first adds `SCALE_PER` of the base health, up to `SCALE_CAP`, and it drops again when they leave, always keeping the share of health left.
+  - Its health grows with the players who fight it ("Boss credit"); standing in the arena adds none.
 - **Reward.**
   - Each player who earned one gets `reward(part, tier)` gold, plus the boss's own item (`Bosses.MINI` item and count) and one roll from `LOOT`, which holds existing items only. All of it comes as one personal drop at the boss's feet. On top, `Limbs.bossFelled(player, "Warden", model)` gives each of them a warden's first aid (`Limbs.DROPS`), Iron gear from the limbs broken on the boss and the comeback card.
   - `part` is their part from "Boss credit"; the site's tier raises the gold.
-- **Starting.** A server that starts mid-event waits for the next cycle. In Studio, the workspace attribute `EventForce` starts an event at the named beacon site with a 5 s gathering.
+- **Starting by hand.** The admin command `event`, and in Studio the workspace attribute `EventForce`, start an event at the named beacon site with a 5 s gathering and any of its bosses.
 - **Failure.** The boss's body is removed however its fight ends, an error included; an error in the pay-out is logged and the event still ends.
 - **Abuse.**
   - Standing in the arena without fighting pays nothing.
   - Hovering high above the boss does not count (`ARENA_HEIGHT`).
+  - Hopping servers can find a beacon sooner, but nobody can know the minute, and only fighting pays.
   - Only players in the server when the boss falls are paid.
 
 ### Boss credit (shared `BossCredit`, server `WorldEvent/Credit`)
@@ -1146,6 +1151,7 @@ Who is paid for the event boss, the three wardens and the golem, and how much. U
 - **Help.** Mending a limb of another player (`Limbs`, which spends the helper's own splint or bandage) within `HELP_RANGE` (150 studs) of the boss counts as help. It must give limb health back (a whole limb takes no bandage), and the player who is mended must already be in the fight and earn a reward by damage.
 - **Parts.** Whoever dealt at least `MIN_SHARE` (2%) of the boss's health is paid: `FLOOR` (60%) of the gold, and the other 40% by their damage against the top fighter's. A helper gets `FLOOR`. Items, first aid and the memory book entry are the same for everyone who is paid. It is no split: nobody gets less because more people fought.
 - **Idle players** get nothing, wherever they stand.
+- **Health.** A boss has its base health times `BossCredit.scale`: +`SCALE_PER` (70%) for each fighter after the first, up to `SCALE_CAP` (8) fighters. A fighter hurt it in the last `FIGHTING_FOR` (30) seconds and has done at least `MIN_SHARE` of its health, the same line as for being paid, so a tap now and then makes it no tougher for the others. It is set again at each hit and keeps the share of health that is left, so parts do not move and a joiner heals nothing. While Cracked Luck is on the boss (it takes half of what its target heals) the health waits for a later hit. The health per fighter is always less than the base, so a group is quicker than one player.
 - **Leaving.** The ledger is kept by UserId: a player who died, walked off or came back to the same server before the fall is still paid. A player who may not enter the region where the boss fell is not (`Frontier.allows`).
 - **Abuse.** Clients send nothing to it. One hit at the end earns nothing below 2%; two players who only mend each other earn nothing; mending many times earns the floor once. Bosses that an admin starts pay in the same way.
 - **Not covered.** Sea monsters (`SeaMonsters`) still pay everyone within their own `lootRadius`. A boss that healed and then falls to one blow credits that blow a little low, since the ledger learns of the healing from the next hit. Blood's Fair Trade is a swap and no hit: the health it takes (30 at most) counts for whoever hit last. A player whose save is still loading when the boss falls gets nothing.
@@ -1252,7 +1258,7 @@ Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer und
 
 ## Boss phases (open-world pass, written 2026-12-21, on main 2026-12-23)
 
-- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`: `RoamingMiniBoss` wakes such a boss only at night, sends it home at dawn, and heals it at once while it lurks or walks home by day. The attribute `Awake` on a mini-boss is false while it lurks, which hides its nameplate.
+- **Data** (`src/shared/BossPhases.luau`, checked by its spec): the health fraction at which each boss enters its next phase, the cue that plays, and the limits of a telegraphed attack. `Bosses` gives each boss `danger` (1 to 3) and an optional `nightOnly`: `RoamingMiniBoss` wakes such a boss only at night, sends it home at dawn, and heals it at once while it lurks or walks home by day. A fallen warden returns to its lair after a drawn wait, like the golem (`Bosses.away`). The attribute `Awake` on a mini-boss is false while it lurks, which hides its nameplate.
 - **Server `BossPhases`** keeps the attribute `BossPhase` (1 = start) on every `Enemy` model with a `BossId`. Combat uses `BossPhases.onPhase(fn)` and `BossPhases.telegraph(position, radius, delay)`; the telegraph only warns, the caller deals the damage.
 - **Client `BossPresentation`** shows a nameplate with danger marks, and on a phase change a short camera push, a screen tint, a stinger and a Chronicler line for players within 250 studs. It draws the warning ring for `BossPhases.Telegraph` (server to all: `Vector3` position, `number` radius, `number` delay). VFX hook in with `BossPresentation.onPhase(fn)`.
 - **Chronicle lines** of the open-world pass: `nightFalls` and `dawnBreaks` (client `TimeHints`), `trapFell` (`TrapTeleporter`) and `delve` (`MemoryBook`, when `Delves` records a chest).

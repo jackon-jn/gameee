@@ -58,7 +58,7 @@ Bosses.GOLEM = {
 	gold = 800,
 	item = "GolemCore",
 	itemCount = 1,
-	respawn = 900, -- seconds after death
+	respawn = 900, -- seconds after death, the middle of what Bosses.away draws
 	danger = 3, -- skulls on the nameplate and the map; the Golem is optional: roads go round its loop
 }
 
@@ -172,6 +172,11 @@ Bosses.TRAP = {
 	flash = 0.7, -- seconds the white flash lasts
 	streamTimeout = 6, -- seconds to wait for the destination to stream in
 }
+
+-- Seconds until a fallen boss returns: around its `respawn`, never the same twice, for a roll `r` in [0, 1).
+function Bosses.away(respawn: number, r: number): number
+	return respawn * (0.6 + 0.8 * r)
+end
 
 -- Camera shake strength 0..1 for a client `distance` studs from the stomp; 0 at and beyond `range`.
 function Bosses.shakeScale(distance: number, range: number): number

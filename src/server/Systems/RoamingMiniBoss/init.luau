@@ -4,7 +4,7 @@
 -- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
 -- sinks away again. A `nightOnly` boss wakes only at night and walks home at dawn; while it lurks or walks home by day
 -- its wounds close at once, so it cannot be worn down in daylight. On death it pays gold and a WardenSigil to everyone
--- who fought it (WorldEvent/Credit) and returns after `respawn` seconds.
+-- who fought it (WorldEvent/Credit) and returns around `respawn` seconds later.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -234,7 +234,7 @@ function RoamingMiniBoss.start()
 				end
 				model:Destroy()
 				standing[entry.id] = nil
-				local due = os.clock() + spec.respawn
+				local due = os.clock() + Bosses.away(spec.respawn, math.random())
 				while os.clock() < due and not forced[entry.id] do
 					task.wait(0.5)
 				end

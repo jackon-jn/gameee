@@ -3,8 +3,8 @@
 -- a fixed state machine in one Heartbeat loop: Patrol, Aggro (a seen player in range), Telegraph (a ground ring the
 -- clients draw), Strike (damage to players still inside the ring) and Stagger (a vulnerable pause after a combo or
 -- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
--- On death it pays gold and a GolemCore to everyone who fought it (WorldEvent/Credit) and returns after `respawn`
--- seconds.
+-- On death it pays gold and a GolemCore to everyone who fought it (WorldEvent/Credit) and returns around `respawn`
+-- seconds later, anywhere on its circuit.
 -- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -15,10 +15,12 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local Net = require(ReplicatedStorage.Shared.Net)
+local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BodyGear = require(script.Parent.BodyGear)
 local Credit = require(script.Parent.WorldEvent.Credit)
+local Newcomers = require(script.Parent.WorldEvent.Newcomers)
 local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
@@ -97,12 +99,24 @@ end
 
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
 
--- Runs one life of the giant; returns when it dies or is removed.
-local function live(points: { Vector3 })
+-- A point of its circuit it may stand up at: outside the villages, and not close to a new player unless an admin calls
+-- it. Nil while there is none.
+local function startAt(points: { Vector3 }): number?
+	local clear = {}
+	for i, p in points do
+		if WorldEventConfig.openAt(p) and (forced or not Newcomers.near(p, WorldEventConfig.NEW_CLEAR)) then
+			table.insert(clear, i)
+		end
+	end
+	return if #clear > 0 then clear[math.random(#clear)] else nil
+end
+
+-- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed.
+local function live(points: { Vector3 }, waypoint: number)
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
-	local start = points[1]
+	local start = points[waypoint]
 	-- PivotTo moves every part: the joints only drag their parts once the model is in the workspace.
 	model:PivotTo(CFrame.new(start.X, groundY(start.X, start.Z, 0) + 0.5, start.Z))
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -122,7 +136,6 @@ local function live(points: { Vector3 })
 	local now = os.clock()
 	local state = ""
 	local stateUntil = 0
-	local waypoint = 1
 	local heading = 0
 	local target: Player? = nil
 	local lostSince: number? = nil
@@ -150,18 +163,18 @@ local function live(points: { Vector3 })
 		model:SetAttribute("GolemState", newState)
 	end
 
-	local lastHealth = humanoid.Health
+	local lastLeft = 1 -- as a share: Credit changes how much health there is, and that is no hit
 	-- read Health, not the event argument: with deferred events two hits in one frame arrive as one change
 	humanoid.HealthChanged:Connect(function()
-		local health = humanoid.Health
-		local lost = lastHealth - health
-		lastHealth = health
+		local health, most = humanoid.Health, humanoid.MaxHealth
+		local lost = (lastLeft - health / most) * most
+		lastLeft = health / most
 		if lost <= 0 or health <= 0 then
 			return
 		end
 		if state == "Stagger" then
-			lastHealth = math.max(health - lost * (RULES.staggerDamageScale - 1), 0)
-			humanoid.Health = lastHealth
+			humanoid.Health = math.max(health - lost * (RULES.staggerDamageScale - 1), 0)
+			lastLeft = humanoid.Health / most
 		end
 		table.insert(hits, { at = os.clock(), amount = lost })
 	end)
@@ -541,11 +554,18 @@ function RoamingBoss.start()
 	Net.declare("RoamingBoss.Stomp")
 	workspace:SetAttribute("GolemAlive", false)
 	local points = circuit()
+	local due = 0
 	while true do
+		local from: number?
+		repeat
+			task.wait(0.5)
+			from = if forced or os.clock() >= due then startAt(points) else nil
+		until from
+		forced = false
 		-- a broken life must not stop the boss for good: clear what is left of it, then respawn as usual
 		local ok = xpcall(live, function(err)
 			warn(`RoamingBoss: {err}`)
-		end, points)
+		end, points, from :: number)
 		if not ok then
 			workspace:SetAttribute("GolemAlive", false)
 			for _, model in workspace:GetChildren() do
@@ -554,11 +574,7 @@ function RoamingBoss.start()
 				end
 			end
 		end
-		local due = os.clock() + RULES.respawn
-		while os.clock() < due and not forced do
-			task.wait(0.5)
-		end
-		forced = false
+		due = os.clock() + Bosses.away(RULES.respawn, math.random())
 	end
 end
 
