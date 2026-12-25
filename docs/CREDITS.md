@@ -244,3 +244,15 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Leviathan's Anchor (weapon pack)
+| Part | Source |
+|---|---|
+| Anchor, beast and all water shapes | own Blender models and pictures, `art/leviathansanchor` |
+| Look of the waves | after Hokusai, "The Great Wave off Kanagawa" (public domain); redrawn by script, nothing copied from a scan |
+| Look of the weapon | after an anchor greatsword icon of an existing game that the owner of the pack collected as an idea; own model. **To be checked before a public release** |
+| Motion of the five blows, the stance and the first draw | made with Kimodo (NVIDIA Open Model License) |
+| Motion of the block | Mesh2Motion `weapon-block`, CC0 |
+| How the effects are built, studied only | videos youtube.com/watch?v= zOrUgaDQ1zU, U5fdPsi9uCE, E1VNO_jtRXY (water), XsScxLs7g24, XT-OlQ-2mPs, yZnAnBM7nJw, bV3NEMOHI6Y, pHePMPHJHwc (greatswords); tiktok.com/@lyricvfx/video/7701325197667749150, tiktok.com/@o_eduh_dev/video/7714439281896410389 |
+| Dot and star pictures | those of `FireballFx/Kit` |
+| Sounds | public Roblox sounds by asset id, not copied into this repo. "Pro Sound Effects" is Roblox's licensed library; the pages of the others state no licence: swing: heavy whoosh monster slash 134066185188186, m1 whoosh heavy sfx 121196317531915, SWISH_M_SPLASH 71623268794847; wave: water whoosh 2 105830065218185, water whoosh 1 83206053811382, water whoosh 3 75153966045944; chain: Chain Movement 5 (Pro Sound Effects) 9113760351, Chain Movement 6 (Pro Sound Effects) 9113760343; haul: Chain Rattles 3 (Pro Sound Effects) 9113763820; hit: Splashes Large Objects Thrown In Water (Pro Sound Effects) 9119479420, Splashes Large Objects Thrown In Water 8 (Pro Sound Effects) 9119479412, Splashes Large Objects Thrown In Water 9 (Pro Sound Effects) 9119479600; thump: deep boom (Pro Sound Effects) 9113551598; slam: Wave Crashes Single Large Impacts 2 (Pro Sound Effects) 9120611188; crash: Wave Crashes Single Large Impacts 1 (Pro Sound Effects) 9120611160; boom: sub drop 140444772783725; surge: rising water (Pro Sound Effects) 9120607006; call: whale call, pitch .7 (Pro Sound Effects) 9113906939 |

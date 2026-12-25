@@ -421,6 +421,10 @@ local function raise(held: Held)
 				roll += 1.3 * k
 				ahead += 6 * k
 				up *= 1 - k ^ 3
+			elseif wall.burst then -- broken: it falls back on its owner
+				roll -= 1.5 * k
+				ahead -= if close then 0 else 1.6 * k
+				up *= 1 - k ^ 2
 			else
 				up *= 1 - Water.smooth(k)
 			end
@@ -462,7 +466,23 @@ local function block(held: Held, kind: string, _mine: boolean)
 		amount = count(if parry then 16 else 7, held.scale),
 		size = if parry then 0.9 else 0.6,
 	})
+	local root = held.char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if held.char == Players.LocalPlayer.Character and root and not parry then -- the weight of the blow drives them back
+		root.AssemblyLinearVelocity -= place.LookVector * (if kind == "guardBreak" then 32 else 16)
+	end
 	if kind == "guardBreak" then
+		for side = -1, 1, 2 do
+			Water.splash(place * CFrame.new(side * 2.6, 0, -WALL), 0.75, 0.03)
+			Water.throw({
+				at = place * Vector3.new(side * 2.2, 2.5, -WALL),
+				way = place.RightVector * (side * 22) + Vector3.yAxis * 16 - place.LookVector * 8,
+				loose = 9,
+				amount = count(8, held.scale),
+				size = 0.9,
+			})
+		end
+		Feel.shake(0.6, at.Position, 30)
+		sound("thump", at.Position, 0, 0, 0.8, 1)
 		sound("slam", at.Position, 0, 0, 0.8, 0.5)
 		return
 	end
