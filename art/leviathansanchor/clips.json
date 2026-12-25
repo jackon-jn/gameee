@@ -1,0 +1,219 @@
+{
+ "outline": [
+  -2.63,
+  6.62,
+  -0.6,
+  0.6,
+  -0.33,
+  0.34,
+  -1.6,
+  1.6,
+  -1.78,
+  1.78,
+  -1.84,
+  1.83,
+  -1.29,
+  1.29
+ ],
+ "deep": [
+  0.24,
+  0.3,
+  0.47,
+  0.17,
+  0.32,
+  0.28
+ ],
+ "clips": [
+  {
+   "name": "LeviathansAnchorHeave",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a7_00",
+   "from": 0.2,
+   "to": 0.5,
+   "speed": 1.3,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a7_00",
+     "from": 0.45,
+     "to": 1.2,
+     "speed": 2.6,
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a7_00",
+     "from": 1.15,
+     "to": 1.5,
+     "speed": 1,
+     "blend": 0.08
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorSweep",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a19_04",
+   "from": 0.4,
+   "to": 0.8,
+   "speed": 0.95,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a19_04",
+     "from": 0.75,
+     "to": 1.35,
+     "speed": 2.0,
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a19_04",
+     "from": 1.3,
+     "to": 1.65,
+     "speed": 1,
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorCast",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a42_07",
+   "from": 0.75,
+   "to": 1.1,
+   "speed": 0.9,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_07",
+     "from": 1.05,
+     "to": 1.5,
+     "speed": 1.9,
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_07",
+     "from": 1.45,
+     "to": 2.4,
+     "speed": 1.5,
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorMaelstrom",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a42_01",
+   "from": 0.3,
+   "to": 0.6,
+   "speed": 1.0,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_01",
+     "from": 0.55,
+     "to": 1.5,
+     "speed": 1.7,
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_01",
+     "from": 1.45,
+     "to": 1.85,
+     "speed": 1,
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorBreach",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a7_05",
+   "from": 0.6,
+   "to": 1.15,
+   "speed": 1.0,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a7_05",
+     "from": 1.1,
+     "to": 1.75,
+     "speed": 1.9,
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a7_05",
+     "from": 1.7,
+     "to": 1.95,
+     "speed": 0.8,
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorIdle",
+   "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+   "clip": "a19_04",
+   "from": 0.05,
+   "to": 0.11,
+   "speed": 0.05,
+   "aim": 1,
+   "toward": [
+    0.3,
+    0.62,
+    0.72
+   ],
+   "loop": true,
+   "then": [
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a19_04",
+     "from": 0.11,
+     "to": 0.05,
+     "speed": -0.05,
+     "blend": 0.05,
+     "aim": 1,
+     "toward": [
+      0.3,
+      0.62,
+      0.72
+     ]
+    }
+   ]
+  },
+  {
+   "name": "LeviathansAnchorBlock",
+   "palm": [
+    0.7,
+    1.7
+   ],
+   "file": "m2m/weapon-block.glb",
+   "to": 0.4,
+   "speed": 1.35,
+   "aim": 1,
+   "toward": [
+    -0.25,
+    0.6,
+    -0.76
+   ],
+   "then": [
+    {
+     "file": "m2m/weapon-block.glb",
+     "from": 0.4,
+     "to": 0.8,
+     "speed": 0.7,
+     "aim": 1,
+     "toward": [
+      -0.25,
+      0.6,
+      -0.76
+     ]
+    }
+   ]
+  }
+ ]
+}

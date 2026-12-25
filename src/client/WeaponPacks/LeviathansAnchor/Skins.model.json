@@ -1,0 +1,73 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{
+			"Name": "Blade",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://71695600971407",
+				"MetalnessMapContent": "rbxassetid://81097295228329",
+				"RoughnessMapContent": "rbxassetid://109657017452870",
+				"NormalMapContent": "rbxassetid://136877247810428",
+				"EmissiveMaskContent": "rbxassetid://140565192720563",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Gem",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://71695600971407",
+				"MetalnessMapContent": "rbxassetid://81097295228329",
+				"RoughnessMapContent": "rbxassetid://109657017452870",
+				"NormalMapContent": "rbxassetid://136877247810428",
+				"EmissiveMaskContent": "rbxassetid://140565192720563",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Hilt",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://71695600971407",
+				"MetalnessMapContent": "rbxassetid://81097295228329",
+				"RoughnessMapContent": "rbxassetid://109657017452870",
+				"NormalMapContent": "rbxassetid://136877247810428",
+				"EmissiveMaskContent": "rbxassetid://140565192720563",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Link",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://71695600971407",
+				"MetalnessMapContent": "rbxassetid://81097295228329",
+				"RoughnessMapContent": "rbxassetid://109657017452870",
+				"NormalMapContent": "rbxassetid://136877247810428",
+				"EmissiveMaskContent": "rbxassetid://140565192720563",
+				"EmissiveStrength": 0.8,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		}
+	]
+}
