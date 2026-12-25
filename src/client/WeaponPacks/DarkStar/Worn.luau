@@ -260,7 +260,7 @@ local TRICKLE: Kit.Spec = { -- runs down the arm
 
 -- The three shards over the left shoulder, in the space of the torso, and their sizes.
 local SHARDS = { Vector3.new(-1.9, 1.95, 0.4), Vector3.new(-1.15, 2.6, 0.8), Vector3.new(-2.6, 1.25, 0.8) }
-local SHARD_SIZES = { 0.85, 0.5, 0.6 }
+local SHARD_SIZES = { 0.46, 0.3, 0.36 }
 
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local char, handle = held.char, held.root
@@ -302,7 +302,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local joints, root = jointsOf(char), char:FindFirstChild("HumanoidRootPart")
 	local shards: { { part: BasePart, size: Vector3, home: Vector3 } } = {}
 	for i, home in SHARDS do
-		local part = Gravity.chip(i * 2 - 1, SHARD_SIZES[i]) -- the violet crystals, not the dark plates
+		local part = Gravity.chip(i, SHARD_SIZES[i], "TailMid") -- the violet crystals, not the dark iron
 		if part then
 			part.Transparency = 1
 			table.insert(shards, { part = part, size = part.Size, home = home })
@@ -378,7 +378,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 				spot += way.Unit * 0.35 * math.max(shield, s.kick)
 				shard.part.Transparency = if level > 0.03 and not hide then 0 else 1
 				shard.part.Size = shard.size * math.max(level, 0.05)
-				shard.part.CFrame = Kit.facing(spot, way.Unit) * CFrame.Angles(0, clock * 0.6 + i, 0)
+				shard.part.CFrame = Kit.facing(spot, way.Unit) * CFrame.Angles(0, clock * 0.6 + i, math.pi / 2) -- tips trail
 			end
 			drawn += dt * level * (if hide then 0 else 7 + 9 * full)
 			if drawn >= 1 then

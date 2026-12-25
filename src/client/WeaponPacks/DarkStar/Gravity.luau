@@ -491,10 +491,10 @@ end
 
 local CHIPS = { "TailLow", "FrontLow", "TailTop", "FrontTop" }
 
--- One splinter of the head, its middle at the CFrame it is given. Anchored; the caller destroys it.
-function Gravity.chip(index: number, size: number): BasePart?
+-- One splinter of the head (or the `piece` of that name), its middle at the CFrame it is given. Anchored; the caller destroys it.
+function Gravity.chip(index: number, size: number, piece: string?): BasePart?
 	local hub = Kit.part("Chip")
-	local name = CHIPS[(index - 1) % #CHIPS + 1]
+	local name = piece or CHIPS[(index - 1) % #CHIPS + 1]
 	local model = WeaponModels.attach(Gravity.ID, hub, CFrame.identity, hub, { [name] = true })
 	local part = if model then model:FindFirstChildWhichIsA("BasePart") else nil
 	if part then
