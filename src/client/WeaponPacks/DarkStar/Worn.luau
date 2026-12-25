@@ -432,7 +432,12 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		dust.Rate = if cutting then 130 * s.cut * math.max(held.scale, 0.5) else 0
 	end
 
+	local dropped = false
 	function worn.drop()
+		if dropped then
+			return
+		end
+		dropped = true
 		fall.dust.Rate, fall.lines.Rate, dust.Rate = 0, 0, 0
 		for _, chip in chips do
 			chip.part:Destroy()
@@ -456,6 +461,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 			end
 		end)
 	end
+	model.Destroying:Connect(worn.drop) -- Combat takes the model away without a word to its aura
 	return worn
 end
 
