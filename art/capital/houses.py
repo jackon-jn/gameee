@@ -101,19 +101,18 @@ def profile(hw, h, rise, ov, off=0.0):
     return [L, kink(L), A, kink(R), R]
 
 
-def gable_roof(F, suf, P, v0, v1, tw=0.0, sag=0.0, ridge=True):
+def gable_roof(F, suf, P, v0, v1, sag=0.0, ridge=True):
     """Roof shell on frame F: the chevron (outer line P down by T) extruded along v, bargeboards on both ends.
-    tw tilts the end profiles against each other and sag drops the middle (crooked roofs)."""
-    tilt = lambda pts, k: [(u, z + k * u) for u, z in pts]
+    sag drops the middle (an old roof)."""
     ze, zt = P[0][1], P[2][1]
     sg = lambda pts: [(u, z - sag * (z - ze) / (zt - ze)) for u, z in pts]
     shell = P + [(u, z - T) for u, z in reversed(P)]
-    rings = [[(u, v1, z) for u, z in tilt(shell, tw)], [(u, (v0 + v1) / 2, z) for u, z in sg(shell)],
-             [(u, v0, z) for u, z in tilt(shell, -tw)]]
+    rings = [[(u, v1, z) for u, z in shell], [(u, (v0 + v1) / 2, z) for u, z in sg(shell)],
+             [(u, v0, z) for u, z in shell]]
     F.loft(suf, rings)
     board = [(u, z + 0.3) for u, z in P] + [(u, z - T - 0.1) for u, z in reversed(P)]
-    F.prism('Timber', tilt(board, tw), v1 - 0.1, v1 + 0.4, 0.0)
-    F.prism('Timber', tilt(board, -tw), v0 - 0.4, v0 + 0.1, 0.0)
+    F.prism('Timber', board, v1 - 0.1, v1 + 0.4, 0.0)
+    F.prism('Timber', board, v0 - 0.4, v0 + 0.1, 0.0)
     if ridge:
         F.box('Timber', (P[2][0], (v0 + v1) / 2, zt - sag * 0.8 + 0.05), (0.9, v1 - v0, 0.9), 0.0)
 
@@ -154,6 +153,8 @@ def braces(F, pat, ua, ub, zb, zt, g, i):
         brace(F, (ub - g, zb + gz), (ub, zb))
         brace(F, (ub - g, zt - gz), (ub, zt))
     else:  # curve: a two-piece bent brace from each upper corner and the opposite lower corner
+        if ub - ua - 2 * g < 1.2:  # a bay without a window: the two braces meet in the middle as one long S
+            gz, g = (zt - zb) / 2, (ub - ua) / 2
         brace(F, hi, (ua + g * 0.45, zt - gz * 0.8))
         brace(F, (ua + g * 0.45, zt - gz * 0.8), (ua + g, zt - gz))
         brace(F, (ub - g, zb + gz), (ub - g * 0.45, zb + gz * 0.2))
@@ -383,7 +384,7 @@ def house(a, col, s):
     P = profile(hw, h, s['rise'], 1.8, s.get('off', 0.0))
     if s['ridge'] == 'y':
         G = Fr(a)
-        gable_roof(G, s['roof'], P, -D / 2 - 1.8, yt + 1.6, s.get('tw', 0.0), s.get('sag', 0.0))
+        gable_roof(G, s['roof'], P, -D / 2 - 1.8, yt + 1.6, s.get('sag', 0.0))
         gable_wall(Fr(a, (0, yt, 0)), P, hw, h, rng, True)
         gable_wall(Fr(a, (0, -D / 2, 0), PI), P, hw, h, rng, False)
         yr = (-D / 2 - 1.8 + yt + 1.6) / 2
@@ -553,7 +554,7 @@ HOUSES = [
          win=[{'F': '-fL', 'B': 'L-', 'L': 'sL', 'R': '-L'}, {'F': 'LLB', 'B': '-L', 'L': '-L', 'R': '-L'}],
          gw={'R': [2.0]}, extra=x_mapmaker),
     dict(name='Candlemaker', W=24, D=32, h=26, roof='RoofRed', dx=-6, icon='candle', goods='candles', seed=5, ridge='y',
-         rise=10.0, breaks=[], sign_u=-3.67, pat=['curve'], tw=0.045, sag=0.7, off=0.5,
+         rise=10.0, breaks=[], sign_u=-3.67, pat=['curve'], sag=0.4, off=0.5,
          win=[{'F': 'FsO', 'B': 'L-', 'L': '-L-', 'R': 'sL-'}], gw={'R': [3.0]}, extra=x_candle),
     dict(name='Fishmonger', W=26, D=34, h=24, roof='RoofRed', dx=6.5, icon='anchor', goods='fish', seed=6, ridge='x',
          rise=8.5, breaks=[], sign_u=3.7, pat=['chev'],
