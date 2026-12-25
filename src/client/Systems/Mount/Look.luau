@@ -29,6 +29,7 @@ local AIR = 10 -- per second, how fast the legs fold in a jump
 local RETRY = 3 -- seconds until a mesh that did not load is asked for again
 local HOOF_RANGE = 90 -- studs
 local HOOF_PITCH = 0.72 -- of a person's step: heavier
+local WET, WET_PITCH = 0.25, 1.6 -- a hoof in water: volume, and a pitch that keeps the splash short
 local OTHERS = 0.45 -- how loud the hooves of the mounts of others are
 
 local BEATS = 2 -- bobs a second at full speed, as the rider's motions in R6Pose
@@ -131,12 +132,17 @@ local function rearing(d: Drawn): number
 	return TweenService:GetValue(up, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 end
 
--- Hooves on the floor: its own step sound, deeper, under the clop.
+-- Hooves on the floor: its own step sound, deeper, under the clop. In shallow water they splash.
 local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, loud: number)
 	local pace = StepSounds.pace(speed)
-	local ids = StepSounds.ids(kind, hit.Material.Name)
-	local pitch = HOOF_PITCH * (0.92 + 0.16 * math.random())
-	Sounds.play(`Floor{ids[math.random(#ids)]}`, hit.Position, kind.volume * pace * loud, HOOF_RANGE, pitch)
+	local vary = 0.92 + 0.16 * math.random()
+	local pitch = HOOF_PITCH * vary
+	if hit.Material == Enum.Material.Water then
+		Sounds.play("Splash", hit.Position, WET * pace * loud, HOOF_RANGE, WET_PITCH * vary)
+	else
+		local ids = StepSounds.ids(kind, hit.Material.Name)
+		Sounds.play(`Floor{ids[math.random(#ids)]}`, hit.Position, kind.volume * pace * loud, HOOF_RANGE, pitch)
+	end
 	local bass = kind.sounds.Bass -- the weight of the animal, on every floor
 	Sounds.play(`Floor{bass[math.random(#bass)]}`, hit.Position, kind.bass * pace * loud, HOOF_RANGE, pitch)
 end
