@@ -117,7 +117,7 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	local player = Instance.new("AudioPlayer")
 	player.Asset = id
 	local bus = if cue then AudioMix.BUSES[cue.bus] else 1
-	player.Volume = (volume or if cue then cue.volume else 1) * bus * AudioMix.BUSES.Master
+	player.Volume = AudioMix.playVolume(name, volume) * bus * AudioMix.BUSES.Master
 	if cue and cue.jitter > 0 then
 		player.PlaybackSpeed = 1 + (math.random() * 2 - 1) * cue.jitter
 	end

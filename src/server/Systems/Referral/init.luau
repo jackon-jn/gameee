@@ -78,6 +78,7 @@ local function startBeside(player: Player, inviter: Player)
 	if Frontier.allows(player, spot.Position) then
 		pcall(player.RequestStreamAroundAsync, player, spot.Position, 5)
 		if player.Character == character then
+			player:SetAttribute("FirstArrival", nil) -- they are with their friend now: a death does not return them to the hill
 			character:PivotTo(spot)
 		end
 	end
