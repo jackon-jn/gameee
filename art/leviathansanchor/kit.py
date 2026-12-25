@@ -290,7 +290,7 @@ def chain(ob, places, axis=2, sides=(0,)):
     ob.parent = rig; ob.modifiers.new("Armature", "ARMATURE").object = rig; rig.select_set(True)
 
 
-def check(cams, views):
+def check(cams, views, places={}):
     """The light pieces with their baked skin."""
     global scene, VIEWS
     bpy.ops.wm.open_mainfile(filepath=os.path.join(OUT, "game.blend")); scene = bpy.context.scene
@@ -304,5 +304,5 @@ def check(cams, views):
         if o.name.endswith("_dense"):
             bpy.data.objects.remove(o)
         else:
-            o.visible_diffuse = o.visible_glossy = o.visible_shadow = True; o.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
+            o.visible_diffuse = o.visible_glossy = o.visible_shadow = True; o.data.transform(Matrix.Rotation(math.pi, 4, "Z")); x, z = places.get(o.name, (0, 0)); o.data.transform(Matrix.Translation((x, 0, z)))
     VIEWS = views; pictures(cams)

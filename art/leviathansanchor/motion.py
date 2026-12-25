@@ -22,6 +22,11 @@ plain, make = rt.clear, rt.build
 
 def build(c, packs):
     times, tips, poses = make(c, packs)
+    if "spin" in c:  # the whole body turns once more round its own middle: no source clip turns all the way
+        start, end, degrees = c["spin"]
+        turns = [rt.rotation(np.array([0, np.radians(degrees) * smooth(t, start, end), 0])) for t in times]
+        poses["Root"] = [(Y @ T, Y @ p) for Y, (T, p) in zip(turns, poses["Root"])]
+        tips = np.array([Y @ tip for Y, tip in zip(turns, tips)])
     poses["palm"] = c.get("palm", GRIP)
     return times, tips, poses
 

@@ -250,7 +250,8 @@ else:
     if VIEWS == "game":
         game("water.glb", MOST, 4096, lambda o: (chain(o["Crest"], [7*i/21 for i in range(22)], 2, (-1., 1.)), chain(o["Wall"], [16*i/8 for i in range(9)])), .05, .16, 1.)
     elif VIEWS == "check":
-        check(CAM, "all")
+        GRID = {"Crest": (-2.6, 0), "Wall": (0, 0), "Whirl": (9, 3), "Splash": (13, -.5), "Spout": (13, 3), "Drop": (6.8, 5)}  # grown pieces are twice as big in the game
+        check({"all": ((0, -30, 7), (6, 0, 7), 44, 1900, 950)}, "all", {n: (x*2, z*2) for n, (x, z) in GRID.items()})
     else:
         for name, x, z in (("Crest", -2.6, 0), ("Wall", 2.2, 0), ("Whirl", 9, 3), ("Splash", 13, -.5), ("Spout", 13, 3), ("Drop", 6.8, 5)):
             for o in PIECE[name]:

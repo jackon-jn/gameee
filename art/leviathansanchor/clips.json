@@ -27,52 +27,116 @@
   {
    "name": "LeviathansAnchorHeave",
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-   "clip": "a7_00",
-   "from": 0.2,
-   "to": 0.5,
-   "speed": 1.3,
+   "clip": "a19_04",
+   "from": 0.5,
+   "to": 0.95,
+   "speed": 1.6,
+   "aim": 0.9,
+   "toward": [
+    0.55,
+    -0.1,
+    0.83
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a7_00",
-     "from": 0.45,
+     "clip": "a19_04",
+     "from": 0.88,
      "to": 1.2,
-     "speed": 2.6,
-     "blend": 0.06
+     "speed": 2.2,
+     "blend": 0.1,
+     "aim": 0.9,
+     "toward": [
+      0.5,
+      -0.1,
+      -0.85
+     ]
     },
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a7_00",
-     "from": 1.15,
+     "clip": "a19_04",
+     "from": 1.05,
      "to": 1.5,
-     "speed": 1,
-     "blend": 0.08
+     "speed": 2.0,
+     "blend": 0.1,
+     "aim": 0.9,
+     "toward": [
+      -0.5,
+      0.8,
+      -0.3
+     ]
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a19_04",
+     "from": 1.42,
+     "to": 1.8,
+     "speed": 1.0,
+     "blend": 0.08,
+     "aim": 0.85,
+     "toward": [
+      -0.35,
+      0.9,
+      0.2
+     ]
     }
    ]
   },
   {
    "name": "LeviathansAnchorSweep",
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-   "clip": "a19_04",
-   "from": 0.4,
-   "to": 0.8,
-   "speed": 0.95,
+   "clip": "a42_01",
+   "from": 0.25,
+   "to": 0.64,
+   "speed": 1.0,
+   "aim": 0.85,
+   "toward": [
+    0.7,
+    0.25,
+    0.65
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a19_04",
-     "from": 0.75,
-     "to": 1.35,
-     "speed": 2.0,
-     "blend": 0.06
+     "clip": "a42_01",
+     "from": 0.52,
+     "to": 0.86,
+     "speed": 1.6,
+     "blend": 0.1,
+     "aim": 0.9,
+     "toward": [
+      0.95,
+      0,
+      -0.3
+     ]
     },
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a19_04",
-     "from": 1.3,
-     "to": 1.65,
-     "speed": 1,
-     "blend": 0.06
+     "clip": "a42_01",
+     "from": 0.74,
+     "to": 1.15,
+     "speed": 1.6,
+     "blend": 0.1,
+     "aim": 0.9,
+     "toward": [
+      -0.75,
+      0.05,
+      -0.65
+     ]
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_01",
+     "from": 1.05,
+     "to": 1.42,
+     "speed": 1.2,
+     "blend": 0.1,
+     "aim": 0.85,
+     "toward": [
+      -0.75,
+      0.4,
+      0.3
+     ]
     }
    ]
   },
@@ -81,60 +145,140 @@
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
    "clip": "a42_07",
    "from": 0.75,
-   "to": 1.1,
-   "speed": 0.9,
+   "to": 1.12,
+   "speed": 0.95,
+   "aim": 0.9,
+   "toward": [
+    0.35,
+    0.6,
+    0.72
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
      "clip": "a42_07",
-     "from": 1.05,
-     "to": 1.5,
-     "speed": 1.9,
-     "blend": 0.06
+     "from": 1.0,
+     "to": 1.32,
+     "speed": 1.8,
+     "blend": 0.08,
+     "aim": 0.9,
+     "toward": [
+      0.26,
+      0.92,
+      -0.3
+     ]
     },
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
      "clip": "a42_07",
-     "from": 1.45,
+     "from": 1.16,
+     "to": 1.6,
+     "speed": 1.8,
+     "blend": 0.08,
+     "aim": 0.95,
+     "toward": [
+      0,
+      0.02,
+      -1
+     ]
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_07",
+     "from": 1.55,
+     "to": 2.0,
+     "speed": 1.4,
+     "blend": 0.04,
+     "aim": 0.95,
+     "toward": [
+      0,
+      0.02,
+      -1
+     ]
+    },
+    {
+     "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
+     "clip": "a42_07",
+     "from": 1.8,
      "to": 2.4,
-     "speed": 1.5,
-     "blend": 0.06
+     "speed": 1.3,
+     "blend": 0.16,
+     "aim": 0.9,
+     "toward": [
+      0.15,
+      0.6,
+      -0.75
+     ]
     }
    ]
   },
   {
    "name": "LeviathansAnchorMaelstrom",
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-   "clip": "a42_01",
+   "clip": "a7_06",
    "from": 0.3,
-   "to": 0.6,
-   "speed": 1.0,
+   "to": 0.52,
+   "speed": 0.8,
+   "aim": 0.85,
+   "toward": [
+    0.72,
+    0.15,
+    0.68
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a42_01",
-     "from": 0.55,
-     "to": 1.5,
-     "speed": 1.7,
-     "blend": 0.06
+     "clip": "a7_06",
+     "from": 0.4,
+     "to": 1.05,
+     "speed": 1.05,
+     "blend": 0.12,
+     "aim": 0.92,
+     "toward": [
+      0.92,
+      -0.02,
+      -0.4
+     ]
     },
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a42_01",
-     "from": 1.45,
-     "to": 1.85,
-     "speed": 1,
-     "blend": 0.06
+     "clip": "a7_06",
+     "from": 0.95,
+     "to": 1.4,
+     "speed": 1.2,
+     "blend": 0.1,
+     "aim": 0.9,
+     "toward": [
+      -0.3,
+      0.5,
+      -0.8
+     ]
     }
+   ],
+   "spin": [
+    0.16,
+    0.86,
+    360
+   ],
+   "hop": [
+    0.3,
+    0.62,
+    0.35
    ]
   },
   {
    "name": "LeviathansAnchorBreach",
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
    "clip": "a7_05",
-   "from": 0.6,
+   "from": 0.7,
    "to": 1.15,
-   "speed": 1.0,
+   "speed": 0.85,
+   "aim": 0.3,
+   "toward": [
+    0.3,
+    0.8,
+    0.5
+   ],
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
@@ -142,7 +286,13 @@
      "from": 1.1,
      "to": 1.75,
      "speed": 1.9,
-     "blend": 0.06
+     "blend": 0.06,
+     "aim": 0.4,
+     "toward": [
+      0.05,
+      0.35,
+      -1
+     ]
     },
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
@@ -150,16 +300,22 @@
      "from": 1.7,
      "to": 1.95,
      "speed": 0.8,
-     "blend": 0.06
+     "blend": 0.06,
+     "aim": 0.95,
+     "toward": [
+      0.05,
+      0.2,
+      -1
+     ]
     }
    ]
   },
   {
    "name": "LeviathansAnchorIdle",
    "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-   "clip": "a19_04",
-   "from": 0.05,
-   "to": 0.11,
+   "clip": "a42_07",
+   "from": 2.42,
+   "to": 2.48,
    "speed": 0.05,
    "aim": 1,
    "toward": [
@@ -171,9 +327,9 @@
    "then": [
     {
      "file": "../game-new/images/night-run/LeviathansAnchor/motion/kim.glb",
-     "clip": "a19_04",
-     "from": 0.11,
-     "to": 0.05,
+     "clip": "a42_07",
+     "from": 2.48,
+     "to": 2.42,
      "speed": -0.05,
      "blend": 0.05,
      "aim": 1,
