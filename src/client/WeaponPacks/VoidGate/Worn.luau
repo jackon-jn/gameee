@@ -18,7 +18,7 @@ local GATE = 2.3 -- size of the block's door: 5.7 studs high
 local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
 local PASSES = 0.8 -- seconds of the way from the back to the hand
-local ASIDE = 20 -- degrees from the middle of the view: there the scythe hides nobody
+local ASIDE = 28 -- degrees from the middle of the view: there the scythe hides nobody
 local FRESH = 0.15 -- and the first of them, in which it has to be hidden for real
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
@@ -119,7 +119,8 @@ local function clearView(
 			look(haft.CFrame * Vector3.new(0, haft.Size.Y / 6 * i, 0))
 		end
 	end
-	seen += (goal - seen) * (1 - math.exp(-(if goal > seen then 45 else 14) * dt))
+	-- gone at once, since a blow crosses the view in two frames, and back slowly, or it would flicker between two blows
+	seen = if goal > seen then goal else seen + (goal - seen) * (1 - math.exp(-9 * dt))
 	for _, part in solid do
 		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, if seen > 0.97 then 1 else seen)
 	end

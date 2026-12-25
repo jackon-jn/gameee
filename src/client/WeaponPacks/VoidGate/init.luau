@@ -296,7 +296,7 @@ local pack = {
 			return
 		end
 		local rate = math.clamp(speed, 0.75, 2)
-		Worn.cuts(held.char, near.at / speed + 0.5)
+		Worn.cuts(held.char, near.at / speed + 0.8)
 		local place = nearOf(step)
 		task.delay(math.max(near.at / speed - OPENS, 0), function()
 			local model = Worn.model(held.char)
