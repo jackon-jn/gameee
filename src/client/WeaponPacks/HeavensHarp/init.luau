@@ -86,11 +86,18 @@ local pack = {
 			return
 		end
 		-- beside the shooter's own back, where they can see it
-		local seen = at + side * wide * 0.7 - way * wide * 0.5 + Vector3.new(0, tall * 0.12, 0)
+		local seen = at + side * (wide + 1.2) - way * wide * 0.5 + Vector3.new(0, tall * 0.12, 0)
 		local small = math.min(wide, 4)
 		Rings.body(target, heavy)
 		-- the note passes through the body and opens behind it
-		Rings.open(Kit.facing(at + way * wide * 0.6, way), step, small * 0.6, small * 1.7, 0.34, 2.4)
+		Rings.open(
+			Kit.facing(at + way * wide * 0.6 + Vector3.yAxis * 0.9, way),
+			step,
+			small * 0.7,
+			small * 2.5,
+			0.36,
+			2.4
+		)
 		Rings.dashes(seen, way, math.ceil((if heavy then 18 else 10) * held.scale), if heavy then 1.3 else 1)
 		if heavy then
 			Kit.flash(at, Stage.GLOW, 12)

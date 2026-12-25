@@ -1,6 +1,6 @@
 --!strict
 -- What moves on the one who holds Heaven's Harp: the strings follow the plucking hand and ring after it, a slow swell of
--- sound runs along them, a small crown turns round the plucking wrist. Right click mutes them: a curtain of standing strings
+-- sound runs along them. Right click mutes them: a curtain of standing strings
 -- between the body and the blow, which gives way where it is struck.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -31,9 +31,9 @@ local BROKEN = 1
 -- Through the own eyes the bow is held before the camera, for the arms are not to be seen: aside at rest, before the eye in a
 -- shot, turned about the way of the shot by another angle for each blow.
 local REST = CFrame.new(-1.75, -0.95, -3.1) * CFrame.Angles(0, 0, math.rad(-16)) * CFrame.Angles(0, math.rad(-58), 0)
-local AIM = CFrame.new(-0.75, -0.55, -2.9)
+local AIM = CFrame.new(-1.4, -0.8, -3.4)
 local GRIP = CFrame.Angles(0, math.rad(-72), 0)
-local ROLLS = { -18, -58, 14, -34, 62, -6 }
+local ROLLS = { 16, 34, 8, 26, 44, 12 } -- the upper end leans away from the target
 
 type Pull = { from: number, to: number, rung: boolean }
 type Rig = {
@@ -218,19 +218,6 @@ local function step(rig: Rig, dt: number)
 		if rig.motes then
 			rig.motes.emitter.Rate = 0
 		end
-	end
-
-	-- the crown on the wrist that plucks
-	local arm = rig.char:FindFirstChild("Right Arm") or rig.char:FindFirstChild("RightHand")
-	if arm and arm:IsA("BasePart") and rig.goal > 0 and rig.shown > 0.5 and not first then
-		local crown = piece(rig, "crown", "Crown2")
-		if crown then
-			local at = arm.CFrame * CFrame.new(0, -0.35, 0) * CFrame.Angles(0, now * 1.3, 0)
-			crown.part.CFrame = Stage.at(crown, at, 0.7 + 0.1 * rig.power + 0.25 * (if bow then bow.ring else 0))
-			crown.part.Transparency = 0.3
-		end
-	else
-		away(rig, "crown")
 	end
 end
 

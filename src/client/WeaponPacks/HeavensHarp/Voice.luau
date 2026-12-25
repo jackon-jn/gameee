@@ -10,28 +10,29 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local Voice = {}
 
 -- { id, volume, pitch from, pitch to, end (s), skip (s) }; the volumes bring every role to its level in the mix, because the
--- recordings themselves differ up to nine times in loudness, and the skips cut the silence before a sound starts.
-Kit.SOUNDS.heavensharp_pluck = { { 9120433172, 1.9, 0.99, 1.01, 2, 0.01 } }
-Kit.SOUNDS.heavensharp_string = { { 9117323019, 0.8, 0.99, 1.01, 3, 0.05 } }
+-- recordings themselves differ up to nine times in loudness, and the skips cut the silence before a sound starts. The pitches
+-- of pluck, ring and sweep are tuned to the string, which sounds at 102 Hz.
+Kit.SOUNDS.heavensharp_pluck = { { 9120433172, 1.2, 1.07, 1.08, 2, 0.01 } }
+Kit.SOUNDS.heavensharp_string = { { 9117323019, 0.5, 0.99, 1.01, 3, 0.05 } }
 Kit.SOUNDS.heavensharp_bow = {
-	{ 93346367723943, 0.9, 0.95, 1.03, 1, 0.08 },
-	{ 103525597768071, 1.1, 0.95, 1.03, 1, 0.06 },
+	{ 93346367723943, 0.57, 0.95, 1.03, 1, 0.08 },
+	{ 103525597768071, 0.69, 0.95, 1.03, 1, 0.06 },
 }
 Kit.SOUNDS.heavensharp_air = {
-	{ 119573908217733, 0.3, 0.94, 1, 1, 0.09 },
-	{ 78273133575207, 0.3, 0.94, 1, 1, 0.01 },
-	{ 90425047148501, 0.5, 0.94, 1, 1, 0.31 },
+	{ 119573908217733, 0.19, 0.94, 1, 1, 0.09 },
+	{ 78273133575207, 0.19, 0.94, 1, 1, 0.01 },
+	{ 90425047148501, 0.32, 0.94, 1, 1, 0.31 },
 }
 Kit.SOUNDS.heavensharp_hit = {
-	{ 120917326002370, 0.4, 0.92, 0.97, 1, 0.03 },
-	{ 120917326002370, 0.4, 0.98, 1.03, 1, 0.03 },
-	{ 120917326002370, 0.4, 1.04, 1.09, 1, 0.03 },
+	{ 120917326002370, 0.25, 0.92, 0.97, 1, 0.03 },
+	{ 120917326002370, 0.25, 0.98, 1.03, 1, 0.03 },
+	{ 120917326002370, 0.25, 1.04, 1.09, 1, 0.03 },
 }
-Kit.SOUNDS.heavensharp_ring = { { 9117324437, 1.1, 0.99, 1.01, 2, 0.34 } }
-Kit.SOUNDS.heavensharp_sweep = { { 1840525342, 1.6, 1, 1, 2.2, 0.28 } }
-Kit.SOUNDS.heavensharp_roll = { { 9120704346, 0.8, 0.9, 0.95, 2, 0.16 } }
-Kit.SOUNDS.heavensharp_boom = { { 9119382258, 0.6, 0.92, 0.96, 4, 0.12 } }
-Kit.SOUNDS.heavensharp_snap = { { 76971233996141, 0.9, 0.95, 1.05, 1, 0.03 } }
+Kit.SOUNDS.heavensharp_ring = { { 9117324437, 0.69, 1.055, 1.07, 2, 0.34 } }
+Kit.SOUNDS.heavensharp_sweep = { { 1840525342, 1.01, 0.98, 0.98, 2.2, 0.28 } }
+Kit.SOUNDS.heavensharp_roll = { { 9120704346, 0.5, 0.9, 0.95, 2, 0.16 } }
+Kit.SOUNDS.heavensharp_boom = { { 9119382258, 0.38, 0.92, 0.96, 4, 0.12 } }
+Kit.SOUNDS.heavensharp_snap = { { 76971233996141, 0.57, 0.95, 1.05, 1, 0.03 } }
 
 -- The scale: D, A, D, E, A, D (an open fifth, so that every pair of notes is a chord)
 local NOTE = { 0.5, 0.75, 1, 1.125, 0.75, 0.5 }
@@ -69,9 +70,9 @@ function Voice.swing(held: Held, step: number, _: any, heavy: boolean, speed: nu
 	local releases: { number } = RELEASE[step] or {}
 	for i, release in releases do
 		local at, note = release / speed, NOTE[step]
-		pluck(at, held.root, if i == 2 then note * 1.25 else note, if heavy then 1.2 else 0.8)
-		after(at, held.root, "heavensharp_bow", if heavy then 1.2 else 0.8, if heavy then 0.85 else 1)
-		after(at, held.root, "heavensharp_air", if heavy then 1.2 else 0.8, if heavy then 0.8 else 1)
+		pluck(at, held.root, if i == 2 then note * 1.25 else note, if heavy then 1.2 else 0.6)
+		after(at, held.root, "heavensharp_bow", if heavy then 1.2 else 0.6, if heavy then 0.85 else 1)
+		after(at, held.root, "heavensharp_air", if heavy then 1.2 else 0.6, if heavy then 0.8 else 1)
 	end
 end
 
@@ -79,8 +80,8 @@ function Voice.hit(at: Vector3, step: number, heavy: boolean, _: boolean)
 	if step == 6 then
 		return -- the storm has its own
 	end
-	after(0, at, "heavensharp_hit", if heavy then 1.2 else 0.8, if heavy then 0.85 else 1)
-	after(0, at, "heavensharp_ring", 0.7, NOTE[step])
+	after(0, at, "heavensharp_hit", if heavy then 1.2 else 0.65, if heavy then 0.85 else 1)
+	after(0, at, "heavensharp_ring", 0.6, NOTE[step])
 	if heavy then
 		after(0, at, "soul_thump")
 	end

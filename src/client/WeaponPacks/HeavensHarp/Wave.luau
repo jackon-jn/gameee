@@ -16,9 +16,10 @@ local Wave = {}
 local LONG = { 6, 4, 3.2, 4.6, 3.6, 4 } -- length of one belly, by blow
 local WIDE = { 1.7, 1.9, 1.6, 2.3, 2.7, 3.1 } -- how wide it swings
 local HEAD = { 1.5, 1.6, 1.4, 1.9, 2.3, 2.8 } -- length of the fork
-local JOIN = 0.12 -- seconds in which the drawn shot joins the true one
+local JOIN = 0.16 -- seconds in which the drawn shot joins the true one
 local HOLD = 0.48 -- seconds a belly rings
 local MOST = 11 -- bellies of one shot
+local UP = CFrame.Angles(-math.pi / 2, 0, 0) -- turns the axis of a ring along the way
 
 type Belly = { bright: Stage.Piece, dark: Stage.Piece, age: number, from: Vector3, to: Vector3, gone: boolean }
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
@@ -103,6 +104,11 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 				local begin = if last then last.to else from
 				last = { bright = bright, dark = under, age = 0, from = begin, to = begin, gone = false }
 				table.insert(bellies, last :: Belly)
+				-- where the string stands still a ring opens; further out it is larger, so the shooter sees it past their body
+				if #bellies > 1 and #bellies % (if long < 4 then 2 else 1) == 0 and scale > 0.5 then
+					local far = math.min(#bellies, 7)
+					Rings.open(CFrame.lookAt(begin, begin + way) * UP, step, 0.5, 1.3 + 0.28 * far, 0.32, 0.8)
+				end
 			end
 		end
 		if last then

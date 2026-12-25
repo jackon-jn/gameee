@@ -17,13 +17,13 @@ local ARRIVE = 1.35 -- the wall is in the middle of the target
 local ROLL = 0.42 -- seconds it needs to get there
 local BEYOND = 0.75 -- seconds it goes on behind it
 local PEGS = 8
+local CROWN = 0.62 -- the ring above is this much of the ring of pegs
 local FRONTS = { { back = 0, size = 1 }, { back = 3.2, size = 0.86 }, { back = 6, size = 0.7 } }
 
 local rng = Random.new()
 
 type String = {
-	bright: Stage.Piece,
-	dark: Stage.Piece,
+	bellies: { { bright: Stage.Piece, dark: Stage.Piece } },
 	line: Part,
 	post: Stage.Piece,
 	foot: Vector3,
@@ -58,19 +58,26 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 		local angle = turn + i / PEGS * math.pi * 2
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local floor = Kit.floor(middle + out * radius + Vector3.new(0, 2, 0))
-		local bright, dark, post = Stage.take("Belly"), Stage.take("Belly", Stage.DEEP), Stage.take("Post")
-		if not (bright and dark and post) then
+		local post = Stage.take("Post")
+		if not post then
 			return
 		end
+		local bellies = {}
+		for _ = 1, #BEATS do
+			local bright, dark = Stage.take("Belly"), Stage.take("Belly", Stage.DEEP)
+			if bright and dark then
+				bright.part.Transparency, dark.part.Transparency = 1, 1
+				table.insert(bellies, { bright = bright, dark = dark })
+			end
+		end
 		local foot = if floor then floor.position else middle + out * radius
-		bright.part.Transparency, dark.part.Transparency, post.part.Transparency = 1, 1, 1
+		post.part.Transparency = 1
 		table.insert(strings, {
-			bright = bright,
-			dark = dark,
+			bellies = bellies,
 			post = post,
 			line = line(),
 			foot = foot,
-			top = Vector3.new(middle.X, middle.Y + high, middle.Z) - out * radius * 0.32, -- they cross over the head
+			top = Vector3.new(middle.X, middle.Y + high, middle.Z) + out * radius * CROWN,
 			when = 0.02 + ((i * 3) % PEGS) * 0.028,
 		})
 		task.delay(0.02 + ((i * 3) % PEGS) * 0.028, function()
@@ -80,11 +87,22 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 			end
 		end)
 	end
-	local ring = Stage.take("Crown4")
+	-- one ring holds the strings at the top, the other slides down on them to the target
+	local ring, band = Stage.take("Crown4"), Stage.take("Crown3")
+	local function hoop(piece: Stage.Piece?, share: number, spin: number, sound: number, on: number)
+		if piece then
+			local size = radius * (1 - (1 - CROWN) * share) * 1.04 + 0.3 * sound
+			local at = CFrame.new(middle.X, middle.Y + high * share, middle.Z) * CFrame.Angles(0, spin, 0)
+			local by = Vector3.new(size, size * 0.7, size) * math.max(on, 0.01)
+			piece.part.CFrame = Stage.stretch(piece, at, by)
+			piece.part.Transparency = 1 - on
+		end
+	end
 	Stage.run(ARRIVE + 0.06, function(t)
-		local sound = 0 -- how strongly the strings swing now
-		for _, beat in BEATS do
+		local sound, note = 0, 1 -- how strongly the strings swing now, and in how many bellies: every note adds one
+		for i, beat in BEATS do
 			if t >= beat then
+				note = i
 				sound = math.max(sound, math.exp(-(t - beat) * 7))
 			end
 		end
@@ -105,28 +123,22 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 			one.line.Transparency = if up > 0 then 0.1 else 1
 			local swing = math.max(sound, 0.35 * tense)
 			local open = swing * (0.35 + 0.65 * math.abs(math.cos(t * 40 + i)))
-			if swing > 0.06 and up >= 1 then
-				local count = 2 -- two bellies stand on every string: this is the piece next to the floor or the next one
-				local half = far / count
-				local at = lie
-					* CFrame.new(0, 0, -half * (if i % 2 == 0 then 0.5 else 1.5))
-					* CFrame.Angles(0, 0, t * 6)
-				local by = Vector3.new(1.5 * open + 0.05, 1.2 * open + 0.05, half)
-				one.bright.part.CFrame = Stage.stretch(one.bright, at, by)
-				one.dark.part.CFrame = Stage.stretch(one.dark, at, by * Vector3.new(1.25, 1.25, 1))
-				one.bright.part.Transparency = 0.1
-				one.dark.part.Transparency = 0.45
-			else
-				one.bright.part.Transparency, one.dark.part.Transparency = 1, 1
+			for k, belly in one.bellies do
+				if swing > 0.06 and up >= 1 and k <= note then
+					local long = far / note
+					local at = lie * CFrame.new(0, 0, -long * (k - 0.5)) * CFrame.Angles(0, 0, t * 6 + k * math.pi / 2)
+					local by = Vector3.new(open + 0.05, 0.8 * open + 0.05, long)
+					belly.bright.part.CFrame = Stage.stretch(belly.bright, at, by)
+					belly.dark.part.CFrame = Stage.stretch(belly.dark, at, by * Vector3.new(1.3, 1.3, 1))
+					belly.bright.part.Transparency, belly.dark.part.Transparency = 0.1, 0.45
+				else
+					belly.bright.part.Transparency, belly.dark.part.Transparency = 1, 1
+				end
 			end
 		end
-		if ring then -- the crown of the harp, sinking to hold the target
-			local on = Stage.ease(t, 0.16, 0.34)
-			local size = (radius * 0.42 + 0.25 * sound) * on
-			local at = CFrame.new(middle.X, middle.Y + high * (0.94 - 0.42 * Stage.ease(t, 0.3, 1.1)), middle.Z)
-			ring.part.CFrame = Stage.at(ring, at * CFrame.Angles(0, t * 2.4, 0), math.max(size, 0.01))
-			ring.part.Transparency = 1 - on
-		end
+		local on = Stage.ease(t, 0.16, 0.34)
+		hoop(ring, 1, t * 2.4, sound, on)
+		hoop(band, 1 - 0.72 * Stage.ease(t, 0.3, 1.1), -t * 3, sound, on)
 	end, function()
 		-- the wall tears the harp apart
 		for _, one in strings do
@@ -134,8 +146,10 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 				local at = one.foot:Lerp(one.top, k / 4)
 				Rings.dashes(at, (at - middle).Unit, math.ceil(4 * scale), 1)
 			end
-			Stage.give(one.bright)
-			Stage.give(one.dark)
+			for _, belly in one.bellies do
+				Stage.give(belly.bright)
+				Stage.give(belly.dark)
+			end
 			one.line:Destroy()
 			local floor = one.foot
 			local post = one.post
@@ -152,6 +166,9 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 		end
 		if ring then
 			Stage.give(ring)
+		end
+		if band then
+			Stage.give(band)
 		end
 	end)
 end

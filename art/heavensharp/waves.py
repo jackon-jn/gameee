@@ -15,13 +15,13 @@ def crown(piece, n, high=.16, seed=0):
     """A ring of sound as big as radius 1, lying flat: not a hoop but ripples, three behind each other and each finer than the one before, of `n` waves with two points."""
     rnd = np.random.default_rng(seed)
     for k in range(n):
-        for level, (r0, long, w) in enumerate(((1., 1.32, .046), (.85, 1.12, .029), (.71, .86, .017))):
+        for level, (r0, long, w) in enumerate(((1., 1.32, .1), (.83, 1.12, .062), (.68, .86, .036))):
             mid = 2*math.pi*(k + level*.5)/n; span = 2*math.pi/n*long*rnd.uniform(.88, 1.1); vs, fs = [], []; m = 13
             for i in range(m):
                 q = i/(m - 1); a = mid + span*(q - .5); b = math.sin(math.pi*q)
                 r = r0 + .09*math.cos(n*(a - mid)) - .1*(1 - q)  # it climbs outward, so the next one starts under it
-                z = high*(.5*b + .35*q) + level*.03; t = max(w*b**.8, .002)
-                for dr, dz in ((-.8*t, 0), (0, t*.9), (.55*t, t*.15), (0, -.35*t)):
+                z = high*(.5*b + .35*q) + level*.03; t = max(w*b**.8, .004)
+                for dr, dz in ((-.8*t, 0), (0, t*.55), (.6*t, t*.1), (0, -.3*t)):
                     vs.append(((r + dr)*math.cos(a), (r + dr)*math.sin(a), z + dz))
             fs = [(i*4 + j, i*4 + (j + 1) % 4, i*4 + 4 + (j + 1) % 4, i*4 + 4 + j) for i in range(m - 1) for j in range(4)] + [(3, 2, 1, 0), tuple(range(m*4 - 4, m*4))]
             add(piece, vs, fs, CYAN, 30)

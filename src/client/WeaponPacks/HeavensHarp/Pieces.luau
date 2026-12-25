@@ -70,11 +70,12 @@ local pieces: { Piece } = {
 	},
 	{
 		name = "Plectrum",
-		mesh = 101873724157733,
-		middle = Vector3.new(0, 0.19, -0.018),
+		mesh = 107006354015083,
+		middle = Vector3.new(0, 0.19, -0.58),
 		veil = 0,
-		scale = 0.8,
 		hand = "right",
+		color = GLOW,
+		material = NEON,
 	},
 	{ name = "Post", mesh = 89668230402130, middle = Vector3.new(0.143, 0.34, 0), veil = 0, hand = "none" },
 	{ name = "Wall", mesh = 125787290958559, middle = Vector3.new(0, 0.5, -0.021), veil = 0, hand = "none" },
@@ -98,7 +99,7 @@ local pieces: { Piece } = {
 	},
 	{
 		name = "Belly",
-		mesh = 106888638289220,
+		mesh = 117913690192901,
 		middle = Vector3.new(0.023, 0.042, 0),
 		veil = 0,
 		hand = "none",
@@ -108,10 +109,10 @@ local pieces: { Piece } = {
 }
 for i, crown in
 	{
-		{ mesh = 129171335407827, middle = Vector3.new(0.088, 0.114, 0.011) },
-		{ mesh = 75472055951117, middle = Vector3.new(0.063, 0.108, -0.009) },
-		{ mesh = 81060075176328, middle = Vector3.new(0, 0.101, -0.001) },
-		{ mesh = 133750133149707, middle = Vector3.new(0, 0.094, 0) },
+		{ mesh = 134681599736782, middle = Vector3.new(0.088, 0.108, 0.01) },
+		{ mesh = 139778473227970, middle = Vector3.new(0.064, 0.101, -0.007) },
+		{ mesh = 99570713479633, middle = Vector3.new(0, 0.094, 0) },
+		{ mesh = 119510727131737, middle = Vector3.new(0, 0.087, 0) },
 	}
 do
 	table.insert(pieces, {
