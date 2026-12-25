@@ -26,7 +26,7 @@ local FULL: { [string]: string | number } = {
 	name = "Old Tam",
 	gold = 120,
 	to = "Hero",
-	title = "The Drowned Road",
+	title = "The Beginning",
 	fish = "Moon Carp",
 }
 
@@ -102,7 +102,8 @@ return function()
 	assert(not string.find(doer :: string, "Aster") and not string.find(helper :: string, "Bram"), "you are not a name")
 
 	-- One player who did everything is not named twice, and a player who left is a traveller.
-	local alone = { boss = "Thornmaw", place = "Hub", x = 0, z = 0, seconds = 30, last = GONE, most = GONE }
+	local alone: Chronicle.Data =
+		{ boss = "Thornmaw", place = "Hub", x = 0, z = 0, seconds = 30, last = GONE, most = GONE }
 	local seen, used = {}, {}
 	for turn = 1, 12 do
 		local text = line("bossFell", alone, WATCHER, used, turn) :: string
@@ -118,6 +119,7 @@ return function()
 	-- "the" and the word before a place follow the sentence.
 	has(line("bossSighted", FULL, WATCHER), "Aster has found the Ashen Warden at Aevrathos Spawn.")
 	has(line("rally", FULL, WATCHER), "The Ashen Warden stands")
+	has(line("chapterDone", FULL, WATCHER), "called The Beginning.")
 	local open = table.clone(FULL)
 	open.place, open.x, open.z = "Wilds", 700, 1900
 	has(line("bossSighted", open, WATCHER), " near ")

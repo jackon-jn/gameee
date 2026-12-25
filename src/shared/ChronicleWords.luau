@@ -1,9 +1,8 @@
 --!strict
--- The words of the server's book (docs/MVP-SPEC.md, "One book per server"): lines per kind of note, per
--- reader (`self`: it is about them, `other`) and per tone. Only the server reads this and sends the finished line.
+-- The words of the server's book (docs/MVP-SPEC.md, "One book per server"): lines per kind of note, per reader (`self`:
+-- it is about them, `other`) and per tone. Only the server reads this and sends the finished line.
 -- {braces} are filled from the note; a line whose braces the note cannot fill is passed over. {at} is {place} with its
--- "at", "in" or "near". `foot` is a footnote;
--- `when` names something only this reader did (struckLast, didMost).
+-- "at", "in" or "near". `foot` is a footnote; `when` names something only this reader did (struckLast, didMost).
 -- A line says who, where and what it cost. Refused in review: moods, lists of three, riddles, lines for any game.
 local Chronicle = require(script.Parent.Chronicle)
 
@@ -223,7 +222,8 @@ function ChronicleWords.values(data: Chronicle.Data, reader: number, nameOf: (nu
 	return values
 end
 
--- The text with its braces filled, or nil when a value is missing. "The" and "a" follow their place in the sentence.
+-- The text with its braces filled, or nil when a value is missing. The "the" of a boss or a place and "a traveller" follow
+-- their spot in the sentence; other names (a chapter, a player) stay as they are.
 local function fill(text: string, values: { [string]: string }): string?
 	local complete = true
 	local filled = string.gsub(text, "(.?.?){(%a+)}", function(before, key)
@@ -235,7 +235,7 @@ local function fill(text: string, values: { [string]: string }): string?
 		local opens = before == "" or string.match(before, "^[%.%?!] $") ~= nil
 		if opens and value == ChronicleWords.NOBODY then
 			value = "A" .. string.sub(value, 2)
-		elseif not opens then
+		elseif not opens and (key == "boss" or key == "place") then
 			value = inSentence(value)
 		end
 		return before .. value
