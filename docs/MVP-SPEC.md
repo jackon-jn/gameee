@@ -793,7 +793,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Who can hurt whom (server `Combat/Harm`, rules in `src/shared/Pvp.luau`)
 
-- Players can hit each other outside the hub (2026-12-23, omivie's request). `Pvp.safe(position)` is the hub square; `Harm.can(attacker, target)` is false when either player stands in it, and for the dead, a ForceField or oneself.
+- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
 - `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
 
 ### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)
@@ -1639,7 +1639,7 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 ### Rules
 
 - **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt.
-- **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another: PvP is on hold.
+- **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another.
 - **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
 - Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.

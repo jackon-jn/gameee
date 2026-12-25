@@ -65,3 +65,4 @@
 /src/client/AbilityFx/ @omivie
 /src/shared/Abilities/ @omivie
 /src/shared/Pvp.luau @omivie
+/src/client/Systems/PvpNotice/ @omivie
