@@ -287,4 +287,29 @@ function AudioMix.spaceName(underwater: boolean, cave: boolean, plaza: boolean):
 	return if underwater then "Water" elseif cave then "Cave" elseif plaza then "Plaza" else "Open"
 end
 
+-- The new recordings are not as loud as the ones they replaced: old level / new level (RMS, computed, not heard).
+-- CUES above already hold the matched volume; this is only for a volume a caller passes to Sounds.play.
+AudioMix.GAIN = {
+	StarImpact = 0.64,
+	LanternLight = 0.38,
+	Rumble = 12,
+	Boing = 2.7,
+	Splash = 1.57,
+	WindLoop = 1.6,
+	Thunder = 4.3,
+	Hit = 3.5,
+	Raven = 2.3,
+	Owl = 1.8,
+	WindGust = 0.93,
+} :: { [string]: number }
+
+-- The volume Sounds.play uses before the bus: a caller's own number is corrected by GAIN, the cue's is already matched.
+function AudioMix.playVolume(name: string, volume: number?): number
+	if volume then
+		return math.min(3, volume * (AudioMix.GAIN[name] or 1)) -- 3 is AudioPlayer.Volume's ceiling
+	end
+	local cue = AudioMix.CUES[name]
+	return if cue then cue.volume else 1
+end
+
 return AudioMix
