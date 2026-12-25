@@ -9,6 +9,8 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local JournalRules = require(ReplicatedStorage.Shared.Journal)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Reputation = require(script.Parent.Reputation)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Townsfolk = require(ReplicatedStorage.Shared.Townsfolk)
 local Journal = require(script.Parent.Journal)
 
@@ -158,7 +160,9 @@ function System.start()
 		talk(player, id, if result == "full" then "full" else nil)
 	end)
 	Net.on("Townsfolk.HandIn", { perSecond = 3, check = valid }, function(player: Player, id: string)
-		Journal.handIn(player, id)
+		if Journal.handIn(player, id) then
+			Reputation.worked(player, ReputationConfig.WORK_BOARD)
+		end
 		talk(player, id)
 	end)
 end

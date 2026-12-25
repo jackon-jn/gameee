@@ -100,7 +100,13 @@ CivilianConfig.POSTS = {
 	{ at = V3(-120, 40, 70), face = V3(1, 0, 0) },
 	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
 } :: { Post }
-CivilianConfig.ARREST_AT = V3(0, 9, 470) -- the road at the south gate, between its two guards
+CivilianConfig.KNEEL = 2.5 -- seconds someone taken down is held before they are led to the nearest post
+CivilianConfig.GRAB_SPEED = 16 -- studs a second: a faster rider cannot be pulled down
+CivilianConfig.BOSS_NEAR = 150 -- studs to a boss inside which the Watch takes nobody
+CivilianConfig.STUCK = 2 -- seconds a guard stands still on a chase before trying another way
+CivilianConfig.DEBT_WATCH = { sees = 30, leash = 25, keep = 14 } -- studs: a debtor noticed, followed, kept at
+CivilianConfig.WITNESS = 35 -- studs from a blow at which people see it
+CivilianConfig.WARY = 600 -- seconds they remember who struck it
 
 -- Where a lost traveller waits, off the roads outside town. Bring them inside the hub.
 CivilianConfig.LOST = {
@@ -163,7 +169,11 @@ CivilianConfig.LINES = {
 	GuardHero = { "An honour. Pass freely.", "The Watch salutes you." },
 	GuardWarn = { "That was your one warning. Strike again and you come with me." },
 	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you to the gate." },
-	GuardChase = { "Stop, in the name of the Watch!", "You there! Stand still!" },
+	GuardChase = { "Halt!", "Halt! Stand where you are!", "Stop, in the name of the Watch!" },
+	GuardDebt = { "You owe the Watch {gold} gold. Ask me again and I will take it." },
+	Witness = { "Guard! Over here!", "Somebody fetch the Watch!", "I saw that. Guard!" },
+	Wary = { "I saw what you did. Not today.", "Keep your hands where I can see them.", "No. Off you go." },
+	Owes = { "Pay the Watch what you owe first.", "I hear you owe the Watch. Sort that out." },
 	LostAsk = { "Please, I lost the road and I dare not walk it alone. Can you see me back to town?" },
 	LostFollow = { "Slow down a little, would you?", "Are those the town walls?", "I owe you for this." },
 	LostSafe = { "The town! I will not forget this." },

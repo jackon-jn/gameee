@@ -255,7 +255,7 @@ Contract.SAVE = {
 	},
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
-	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
+	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number", debt = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
 	{
 		key = "Settings",
