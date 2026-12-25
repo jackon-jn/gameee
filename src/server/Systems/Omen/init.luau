@@ -19,11 +19,6 @@ function Omen.bossScale(bossName: string): { gold: number, item: number }
 	return { gold = 1, item = 1 }
 end
 
--- Scale for the rare-weather gaps today.
-function Omen.starGapScale(): number
-	return if current().id == "Stars" then OmenConfig.STAR_GAP_SCALE else 1
-end
-
 function Omen.start()
 	while true do
 		workspace:SetAttribute("Omen", current().id)

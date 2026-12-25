@@ -24,7 +24,8 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `FinestPlinth` | BasePart, top of a plinth in the plaza | `Place` (1, 2, 3); server writes `ItemName`, `Rarity`, `Mutation`, `Forger` ("" when empty) | Forge (server), Finest (client) |
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
 | `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | `SkylineBrightness` number, optional (default 1): brightness of its flat copy, so a glowing landmark reads through the haze | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
-| `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
+| `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); optional `GlowVariant` names a glowing MaterialVariant worn at night instead; its day Material, variant and Color are kept from the build | Ambience (client) |
+| `WetPaving` | BasePart of open-air paving | none | Ambience (client: reflects while it rains, matte again once dry) |
 | `ArrivalPad` | SpawnLocation in the capital gatehouse; joins and respawns use them in turn | none | Arrivals (server) |
 | `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; `FarGlowAt` number, optional (default 1500; the World Tree crowns use 400, since their leaf material reads dark brown from below); Neon in `GlowColor` only while the camera is over `FarGlowAt` studs away, its own Material and Color up close | Ambience (client) |
 | `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
@@ -52,6 +53,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
+| `FarCullPlants`, `FarCull` | Folder or Model holding scenery that may hide far away | none | Quality (client: models with no part larger than `CULL_SIZE` fade out past the tier's `cull` distance) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
@@ -68,13 +70,14 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 Numbers live in `src/shared/WorldClock.luau`.
 
 - **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, slowest from 16.2 to 16.8), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
-- **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
-- Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead). The same common weather never comes twice in a row (`WorldClock.pickNext`).
+- **Weather:** a fixed timetable of unix time (`WorldClock.slotWeather`, pure, seeded), so every server shows the same sky at the same moment and a new server starts in whatever is running. Each 820 s slot holds one weather, starting 100 to 320 s in: common `Rain`, `Storm`, `Fog`, `Snow` last 300 s each and are dealt in shuffled hands (none twice in a row); the rare `Starfall` lasts 480 s and takes one slot in 12 (one in 6 on a Stars omen day). Weather fills about 38% of the time. `Snow` is rain's look falling as snow everywhere but Draconic.
+- Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (filled while the weather is Clear, up to about 16 min ahead). A forced weather holds for its own duration, then the timetable takes over again.
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
-- A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
+- The time of day is the same on every server: `CycleStart` is the last whole cycle of unix time. Only a first-time player is shown golden hour (`FirstArrival`, client only). Only the sky is held: the HUD chip, night banner and night rules keep the real clock during that minute.
 - Studio-only debug (ignored outside Studio): setting workspace attribute `DebugWeather` (a weather id) on the server starts that weather now; `DebugClock` (a ClockTime 0 to 24) shifts `CycleStart` so the clock reads that time; `DebugEclipse` (bool) turns the eclipse on or off. Clients cannot set server attributes.
-- **Force functions** (server, also on a live server; the caller checks who asks): `WorldClock.forceHour(hour)` (0 to 24, anything else is ignored), `WorldClock.forceWeather(id): boolean` (false for an unknown id; `Clear` ends the current weather; a forced weather drops the one already announced and a new one is drawn after it) and `WorldClock.forceEclipse(on)`, which writes the workspace attribute `Eclipse` (0 to 1, missing means 0).
+- **Force functions** (server, also on a live server; the caller checks who asks): `WorldClock.forceHour(hour)` (0 to 24, anything else is ignored), `WorldClock.forceWeather(id): boolean` (false for an unknown id; `Clear` ends the current weather; `Clear` holds until the running timetable weather would have ended) and `WorldClock.forceEclipse(on)`, which writes the workspace attribute `Eclipse` (0 to 1, missing means 0).
+- **Looks** (Ambience client, `Palettes.luau` and `LightingPresetConfig.luau`): a clear day, golden hour and a blue night that stays readable; each weather aims the look at its own fixed values, and at night it only darkens and thickens. The bloom strength follows the look. `Eclipse` above 0 eases to a red sky with a black sun over 4 s. Under rain the lamps light up to 0.9 h before dusk, lit windows use the `Cap_LitWindow` or `GlowVariant` material when it exists, and paving turns wet (`WeatherConfig.soak`). While the player attribute `FirstArrival` is true, that client sees golden hour, no weather look and no lightning, then the screen fades to black for a moment and comes back on the world's clock, which ran on: the sun is never seen moving.
 - **Weather around the camera** (`Ambience/Weather`, numbers in `src/shared/WeatherConfig.luau`): rain and storm drops, ground splashes and storm mist follow the camera, tilt with the wind and stop under a roof (they move ahead of the camera, so you see rain outside). On high cold ground (from about 290 to 330 studs up, below 1,500, never in Draconic) the same `Rain` and `Storm` show as snow and a blizzard; this is a client look only, so gameplay still sees `Rain` and `Storm`. All weather particles together stay under 400 a second on Ultra and under 100 on Performance and on touch devices (checked by the spec). Rain and storms raise this client's `workspace.GlobalWind` in gusts, and `WindSway`, terrain grass and drifting leaves follow it.
 - **Sun colour and layered fog** (client, visual only): `LightingPresetConfig.SUN` tints what the sun lights (warm by day, gold at sunset, cold at night and in Noctis) through `Lighting.ColorShift_Top`; Ambience writes it. `Volumetrics` keeps rings of soft beams round the camera (`VolumetricConfig`: count, spread, colour, strength per hour and weather; `TIERS[].fogRings` 3 / 2 / 0; none on touch). `VolumetricConfig.ENABLED` turns it off for all, the LocalPlayer attribute `VolumetricFog = false` for one player.
 - **Weather sound** (client): a rain bed (louder in a storm, silent as snow, muffled under a roof) and a wind bed that swells and rises in pitch with storms and most in a blizzard (`WeatherConfig.rainSound` / `windSound`, played by `Soundscape` on the Beds bus). `tools/world/foliage_check.luau` is a read-only report of leaves that collide, missing Box collision, small shadows and Precise meshes.
@@ -153,7 +156,8 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   Journey does it on the stage: the panel slides away, the aura flares, the camera pushes in, a flash. Then the camera
   and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
-  hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
+  hint "Find the Forge" (held back while a new save is still on the arrival hill; refined weapons then point to the
+  north-east gate) until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
@@ -209,9 +213,17 @@ Roblox one is off). A row is as tall as its text, so rows never overlap. The wax
 Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
 `AmbienceVolume`, `MusicVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
-volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
+volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`, Music = `Music`. `QualityPc` and `QualityPhone` (0 Auto, 1 High, 2 Balanced, 3 Low) keep the graphics quality button's
+choice, one for a touch screen and one for everything else; the button reads e.g. "Auto (Balanced)". On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
 keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
+
+**Quality tiers.** The button shows Auto, High, Balanced or Low (the attribute `QualityTier` keeps the ids `Ultra`,
+`Balanced`, `Performance`). Auto steps by frame time; a tier picked by hand is kept for next time (`QualityPc` / `QualityPhone`, see Settings). Numbers are in
+`VisualDirection.TIERS`. Balanced and Low hide small scenery far away (small = no part larger
+than `CULL_SIZE`, so trees and landmarks stay; it fades over `CULL_FADE` studs and nothing inside 250 studs changes).
+Low also has flat water with less mirror and no painted clouds. Only this client's view changes.
+Terrain grass blades (`Terrain.Decoration`, set per client by `Quality`): High draws them, Balanced only without touch, Low never; the ground keeps the `Grass` material and `VisualDirection.GRASS` colour.
 
 ## Shared moments (2026-12-13)
 
@@ -388,6 +400,9 @@ The open world is split into regions; regular players can only be in regions ope
   - `Surf.Crash` (client to server): `(speed: number)`, a finite number 0 to 1000 (Net rate limit 2 per second). Accepted only while `Surfing` is `"Sword"`, the character is alive and the player's last crash was more than `RAGDOLL_SECONDS + CRASH_COOLDOWN` ago. Damage is `crashDamage(speed)`: 0 below `CRASH_SPEED`, else `DAMAGE_MIN` 6 plus 0.4 per stud/s above it, at most `DAMAGE_MAX` 25, with the claimed speed capped at `MAX_SPEED`; `Humanoid:TakeDamage`, so a ForceField protects. The server clears `Surfing` and, if the character lives, ragdolls it (`Surf/Ragdoll.luau`): every limb Motor6D but `RootJoint` is disabled for `RAGDOLL_SECONDS` and replaced by a limited BallSocketConstraint (70 degree cone, 40 degree twist), with a hidden collider (70% of the limb, no collision with the torso) so the limbs land on the ground; the character attribute `Ragdolled` is true meanwhile and blocks a new sword start. Abuse: a cheater can only hurt themselves, at most 25 health every 3.3 s, or skip the crash and its damage, which only their own client could enforce anyway. Movement stays client-side as for the page.
   - Visuals for every client within `LOOK_RANGE`: a broad steel blade (1.2 x 6.8 studs) with a diamond tip, a thin gold inlay, a brass guard, a leather grip and a pommel at the tail; thin wind streaks off its edges and, above 10 studs/s, grass bits and dust kicked up behind. Local only: the field of view widens up to `SWORD.FOV_ADD` 14, the camera banks into turns, wind specks stream past and `WindLoop` follows the speed.
   - The ride pose is Animate's idle. A pose for the sword (crouched, arms out) is open, for omivie's character animation work.
+  - Server checks (Phase 1, both boards): every `WATCH_SECONDS` 1 the server compares a surfer's flat travel with the board's top speed (x 1.3, plus `LAG_STUDS` 30 for late packets) and checks that a page is still near sea level and a sword is still where swords may ride. Two misses in a row clear `Surfing` (the client then ends the ride) and refuse `Surf.Set` for `BAN_SECONDS` 5; fall damage and the teleport checks apply again. `Surf.Set` is also refused while the character falls faster than `FALLING` 20 studs/s, and the client does not start a ride then, so surfing cannot cancel a fall.
+  - No sword from x `WALL_X` -620 east to the hub for |z| <= 550 (the capital's west wall): a ride from the vista hill ends there.
+  - No dash and no zipline while `Surfing`.
 - The Inkdeep and sea monsters (2026-12-22, #90, from the owner's brief: a deeper sea to travel, things to find over and under it, monsters by depth). Layout in `src/shared/SeaLayout.luau`, monsters in `src/shared/SeaMonsterData.luau`, each with a spec.
   - The basin: `INKDEEP`, one stepped basin about 1,050 studs across between the atoll and the two eastern corner stacks. Flat shelves at y -112 and -192 and a floor at -282, joined by bare rock slopes, so a dive always has a next stop. The floor stays above y -300, where the underground begins. The rest of the sea keeps its -56 floor. Built by `WorldSea` ("rows" 2 6 25 30, then "dress"); it is a discovery zone in `WorldLayout.ZONES`.
   - Things to find: `POIS`, built by `WorldDeep` into `Workspace.Map.OpenWorld.Deep`. A line of bell buoys leads from the Southern Shore to the Inkdeep and two more mark the western crossing (they bob, and their lanterns light at night); the Inkdeep Light stands on the corner stack with a sea wind up its south face; three paper reefs; the wreck of the Marginalia on the first shelf; the Sunken Cloister on the second; the Drowned Scriptorium on the floor. The wreck and the Scriptorium each have a sea chest (100 and 200 gold, once per player). `Realms.CHESTS` are paid the same way.
@@ -576,11 +591,13 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 
 ## Visual direction and frame budget (2026-12-17)
 
-Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` explains them). Server `LightingSetup` sets EnvironmentDiffuseScale 1 and EnvironmentSpecularScale 1, ShadowSoftness and Bloom from `VisualDirection`; client `Ambience` scales the palette ambient by `AMBIENT_SCALE`. Glow colours live in `src/shared/GlowConfig.luau` (rule: Neon only for light sources). Client `Ambience` grades from saturation -0.12 and contrast +0.05. Client `Quality` picks Ultra, Balanced or Performance from the frame time (attribute `QualityTier` on the LocalPlayer) and gates god-rays, valley mist, depth of field and motes; client `Rays` draws Beams on parts tagged `GodRay` and mist on parts tagged `ValleyMist`, culled past 350 studs. `Lighting.LightingStyle` Realistic with `PrioritizeLightingQuality` on (they replace the deprecated `Technology` Future) and `Terrain.GrassLength` 0.65 are set in the place.
+Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` explains them). Server `LightingSetup` sets EnvironmentDiffuseScale 1 and EnvironmentSpecularScale 1, ShadowSoftness and Bloom from `VisualDirection`; client `Ambience` scales the palette ambient by `AMBIENT_SCALE`. Glow colours live in `src/shared/GlowConfig.luau` (rule: Neon only for light sources). Client `Ambience` grades from saturation -0.12 and contrast +0.05. Client `Quality` picks Ultra, Balanced or Performance from the frame time (attribute `QualityTier` on the LocalPlayer) and gates god-rays, valley mist, depth of field and motes; client `Rays` draws Beams on parts tagged `GodRay` and mist on parts tagged `ValleyMist`, culled past 350 studs. `Lighting.LightingStyle` Realistic with `PrioritizeLightingQuality` on (they replace the deprecated `Technology` Future) and `Terrain.GrassLength` 0.4 are set in the place.
 
 ## Vista hook, movement, combat HUD and world era (2026-12-17)
 
 Owner: jackon-jn. The first 30 seconds from a cold join: arrive in the dark passage of the capital's south gatehouse and look north through it over the bright plaza to the Book Tower (`src/shared/CapitalLayout.luau`, greybox since 2026-12-25; it replaces the south-south-east view from the gazebo pads); walk out into the plaza with the shop street on the left; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
+
+**First arrival** (server `Arrivals`, 2026-12-26; a first session only, the rest arrive as above). Once the save has loaded and `PlayerData.isFirstSession` is true, the player attribute `FirstArrival` is set and the character is moved to the hill `HubLayout.HILL` west of the capital, facing east at the Book Tower; client `VistaReveal` tilts the camera up 16° once when the title screen is gone, and controls are never locked. The attribute is cleared when the character reaches the hub square, or 60 s after the server's `IntroDone`. Dying while it is set: back to the hill. Players arriving together stand 6 studs apart. Rejoining: not a first session, so the gatehouse pads, even if the first arrival was not finished. A save that fails to load: the player is kicked as always and nothing else happens. The client sends nothing.
 
 ### Shared configs (pure, each checked by its `.spec`)
 
@@ -600,7 +617,7 @@ On start, server `Frontier` sets `workspace` attributes `EraWeek` (= `Frontier.C
 
 ### Long golden afternoon (shared WorldClock)
 
-The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise (2026-12-22): clock 6 to 15.2 in the first 180 s, 15.2 to 16.2 over 60 s, 16.2 to 16.8 (golden hour) over 360 s, 16.8 to 18.5 in the last 180 s. `phaseAt` and `elapsedFor` stay exact inverses. `START_CLOCK` is 16.2, so a new server opens in the golden afternoon. The night flag is unchanged.
+The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is piecewise (2026-12-22): clock 6 to 15.2 in the first 180 s, 15.2 to 16.2 over 60 s, 16.2 to 16.8 (golden hour) over 360 s, 16.8 to 18.5 in the last 180 s. `phaseAt` and `elapsedFor` stay exact inverses. The night flag is unchanged.
 
 ### Movement (client `Movement`, numbers in `MovementConfig`)
 
@@ -805,7 +822,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Who can hurt whom (server `Combat/Harm`, rules in `src/shared/Pvp.luau`)
 
-- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
+- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground and the first-arrival hill. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse, and `HubLayout.HILL`, a circle of radius 120 round (-985, 0) west of the capital, where a landing takes no fall damage and no creature comes either. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
 - `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
 
 ### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)
@@ -857,7 +874,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Omen of the day (shared `OmenConfig`, server `Omen`, client `Banners`)
 
-- `OmenConfig.today(os.time())` picks one of `OMENS` per UTC day (the same on every server); the server sets the workspace attribute `Omen` to its id and moves it on at UTC midnight. Featured mini-boss: `RoamingMiniBoss` pays `GOLD_SCALE` x gold and `ITEM_SCALE` x items to everyone in loot range. Stars: the server `WorldClock` multiplies both rare-weather gaps by `STAR_GAP_SCALE`. The client shows the omen's toast after the intro and when it changes. Nothing is saved; no remotes.
+- `OmenConfig.today(os.time())` picks one of `OMENS` per UTC day (the same on every server); the server sets the workspace attribute `Omen` to its id and moves it on at UTC midnight. Featured mini-boss: `RoamingMiniBoss` pays `GOLD_SCALE` x gold and `ITEM_SCALE` x items to everyone in loot range. Stars: the weather timetable gives `Starfall` two slots in 12 instead of one. The client shows the omen's toast after the intro and when it changes. Nothing is saved; no remotes.
 
 ### Invites (shared `ReferralConfig`, server `Referral`, `PlayerData` messages)
 
@@ -1638,8 +1655,10 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 - `Shared.ReputationConfig`: a score from -100 to 500 and a bounty of 0 to 500 gold.
 - A blow against a townsperson or guard: bounty +25, score -5, counted at most once a second. From 50 gold guards give chase. Below that, three quiet minutes clear it.
 - A rescue: score +10 and 40 gold, paid at most once every 3 minutes. From 100 guards salute and people greet a hero.
-- Save key `Reputation`: `score`, `bounty`. A bounty is saved, so leaving the game does not clear it.
-- Published as Player attributes `Reputation` (score) and `Bounty`, written only by the server.
+- **Debt.** A fine that cannot be paid: the Watch takes the gold there is and the rest becomes debt, at most 500. Paid off at a guard (two presses of T), or worked off: -50 for a traveller led home, -25 for a board request handed in. While in debt village people will not talk and guards keep an eye on the player.
+- Save key `Reputation`: `score`, `bounty`, `debt` (missing or broken reads as 0, `ReputationConfig.debt`). Both are saved, so leaving the game clears neither.
+- Published as Player attributes `Reputation` (score), `Bounty` and `Debt`, written only by the server.
+**Prices.** `ReputationConfig.price` is the one rule for a gold price: Hero -10%, Shady +15% (beastfolk sellers +30%, dwarves will not serve), Wanted is turned away except by a healer, debt +25% on top; whole gold, at least 1. It covers the anvil upgrade, limb gear repair, the first-aid kit (healer) and island building pieces. It never covers Robux, bloodline rerolls, the horse, or a sale between two players. Server (`Reputation.price`) and client (`ReputationConfig.shown`) read the same attributes, so the button and the bill are one number.
 
 ## Civilians and guards (#138)
 
@@ -1652,14 +1671,17 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
 | `Civilians.Ask` | toServer | id, action | known id; action is `Follow`, `Carry` or `Stay`; a lost traveller within 16 studs who is free or already this player's; one at a time; alive |
-| `Civilians.PayFine` | toServer | none | a bounty; a guard within 16 studs; gold for all of it |
-| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued` |
+| `Civilians.PayFine` | toServer | none | a guard within 16 studs; a bounty and gold for all of it, or else a debt and any gold |
+| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued`, `Bought`, `Short`, `Full`, `NoSale` |
 
 ### Rules
 
 - **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another.
-- **Arrest** at 6 studs: the player is set down at the south gate, pays the bounty (or all the gold they carry, if less), and the bounty is cleared. No item is taken. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
+- **Take-down** at 6 studs, after a shout of "Halt!": the server holds the player on their knees for 2.5 seconds, leads them to the nearest guard post and takes the bounty (what gold is missing becomes debt). No item is taken. Never from the air or water, off a mount faster than 16 studs a second, or within 150 studs of a boss. Dying or leaving while held keeps the bounty. Only the striker is chased. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
+- A guard that gets nowhere for 2 seconds searches a new path; still stuck, it is put back at its post once nobody can see it or the post.
+- **Witnesses.** People within 35 studs with a clear line see a blow. After a moment each does one of four things (stand and look, back off, run home, call a guard), by race and person (`Shared.Races`), and for 10 minutes on this server will not talk to that player (model attribute `Wary<userId>`).
+- A take-down is drawn on every client from the player attribute `Kneeling`; the server never reads it.
 - **Lost travellers** follow the player who asks them, or are carried. Inside the hub they are home: the rescue is paid and another waits there after five minutes. Left behind, they go back after 90 s.
 - Movement is the Ecosystem's: the server writes where someone left from, where they go and when; each client draws the R6 figure along that line and only near the camera.
 - A `Civilian` model can be struck by every weapon (`Weapons.targetOf`), but an invisible ForceField stops the damage. Ember Bolt flies through anyone with a ForceField, so spells never count as a blow here. `PartBreaks.hit` tells the Civilians server who struck.
@@ -1668,6 +1690,25 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 ### Screens (client `Civilians`)
 
 - `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, a row of its own (`CivilianRow`) says where to bring them. A small wax-red seal with the bounty shows while there is one.
+
+### Village people
+
+Six people in each of the four villages of `Shared.Villages` (server `Civilians/Village`), plus guards at its two
+guard spots who behave as the town guards do there. By the village's hours: asleep indoors (not drawn), at the door
+until work, work spot, the meeting place 11:30 to 13:30, work, and from 17:00 the meeting place or a stall. In rain only
+those at a stall stay out; a storm, an eclipse or a boss within 400 studs of the centre sends everyone home. A village
+is simulated only while a player is within 350 studs; else its people are put where the hour says when someone comes.
+Walks are straight, with a path search only when the line is blocked (at most one a tick). Their models carry `Race`,
+`Village` and `Role = "Villager"`; `State = "Gone"` means indoors.
+
+Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
+
+**Meeting spot.** Each village has one thing at its meeting spot, one of three (`shared/MeetingThings`), another one
+each morning. T shows a line about it. No reward, no remote: the server builds it and the client shows the line.
+
+**Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The prompt shows the price. The server checks that the buyer is alive, near (16 studs), not wanted and has not struck this keeper, half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
+
+**Hill road.** Two people in `Townsfolk.PASSERSBY` (a traveller on the road, a stallkeeper in the hub market) only talk: each `T` says their next line through `Townsfolk.Talk(id, "chat", n)`. They stand on `NPC_Anchor` parts with `Giver` `hilltraveller` and `stallkeeper`, and the signpost is a `Readable` part with `Page` `HillSignpost`; the map places all three.
 
 ## Body gear
 

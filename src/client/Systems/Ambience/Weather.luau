@@ -98,8 +98,8 @@ function Weather.start(camera: Camera)
 	drops.Rotation = NumberRange.new(90) -- the engine lays a sprite's width along the fall; our streaks run up it
 	drops.Speed = NumberRange.new(90, 110)
 	drops.Lifetime = NumberRange.new(0.5, 0.65)
-	drops.Size = NumberSequence.new(14)
-	drops.Transparency = fade(0.45)
+	drops.Size = NumberSequence.new(9) -- longer or more solid, a drop by the lens reads as a beam of light
+	drops.Transparency = fade(0.65)
 	drops.LightEmission = 0.15
 	drops.Color = ColorSequence.new(Color3.fromRGB(200, 214, 232))
 
