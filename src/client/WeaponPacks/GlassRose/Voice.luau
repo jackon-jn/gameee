@@ -2,6 +2,8 @@
 -- The sounds of the Glass Rose: light, dry swings, thick dark glass that cracks and breaks, stems that creak as they
 -- grow. Never a bell. Each line is { sound id, volume, slowest, fastest, seconds until it is cut, seconds skipped }.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent.Parent
@@ -13,30 +15,60 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 local Voice = {}
 
-Kit.SOUNDS.glassrose_cut = {
-	{ 121672836281779, 0.5, 0.98, 1.06, 0.4 },
-	{ 73169372469367, 0.5, 0.98, 1.06, 0.4 },
-	{ 126859041169218, 0.5, 0.98, 1.06, 0.4 },
+-- { id, volume, pitch from, pitch to, end, start }, measured in Play with an AudioAnalyzer (docs/CREDITS.md has the names).
+-- cut: the light dry swing. crack: thorn glass splitting. hit: the thud in the body, chip: the glass on top of it.
+-- swell: the deep breath under everything that grows, grow: its creak, frost: the crackle of glass getting thick.
+local ROLES: { [string]: { { number } } } = {
+	cut = {
+		{ 90730501876010, 0.42, 0.96, 1.04, 0.19, 0.03 },
+		{ 89527283165323, 0.42, 0.96, 1.04, 0.17, 0.03 },
+		{ 70386769744304, 0.7, 0.96, 1.04, 0.3, 0.03 },
+	},
+	crack = {
+		{ 9114592252, 0.55, 0.78, 0.88, 1.05, 0.6 },
+		{ 9114592509, 0.65, 0.78, 0.88, 1.05, 0.64 },
+		{ 9114592567, 0.55, 0.86, 0.96, 1.05, 0.61 },
+	},
+	hit = {
+		{ 111044884172919, 0.5, 1.02, 1.1, 0.6, 0.01 },
+		{ 80067573243829, 0.6, 0.98, 1.06, 0.75, 0.2 },
+		{ 111044884172919, 0.5, 0.88, 0.95, 0.6, 0.01 },
+	},
+	chip = {
+		{ 134429275459040, 0.34, 0.92, 1, 0.45, 0.01 },
+		{ 138690892117059, 0.8, 0.92, 1, 0.5, 0.05 },
+		{ 125293251682439, 0.45, 0.95, 1.05, 0.45, 0.01 },
+	},
+	swell = { { 96811551539558, 0.55, 0.96, 1.04, 1.75, 0.15 } },
+	grow = {
+		{ 9120878890, 0.7, 0.9, 1, 1.5, 0.19 },
+		{ 9120878912, 0.7, 0.9, 1, 1.5, 0.05 },
+	},
+	frost = { { 9114858588, 0.34, 0.8, 0.86, 1.3, 0.4 } },
+	shatter = { { 77897897178502, 1.05, 0.88, 0.92, 3.4, 0.04 } },
+	blow = { { 80067573243829, 0.95, 0.68, 0.72, 2.2, 0.2 } },
+	debris = { { 17806433611, 0.6, 0.9, 0.96, 3, 0.7 } },
+	leaf = { { 9114518245, 0.4, 0.85, 0.95, 0.75, 0.17 } },
 }
-Kit.SOUNDS.glassrose_crack = {
-	{ 9114592103, 0.4, 0.95, 1.05, 0.5 },
-	{ 9114592510, 0.4, 0.95, 1.05, 0.5 },
-	{ 9114592252, 0.4, 0.95, 1.05, 0.5 },
-}
-Kit.SOUNDS.glassrose_hit = {
-	{ 103847158104780, 0.5, 0.95, 1.05, 0.5 },
-	{ 103542464561281, 0.5, 0.95, 1.05, 0.5 },
-	{ 95593418251215, 0.5, 0.95, 1.05, 0.5 },
-}
-Kit.SOUNDS.glassrose_grow = {
-	{ 9125407481, 0.5, 0.9, 1, 1 },
-	{ 9125407023, 0.5, 0.9, 1, 1 },
-}
-Kit.SOUNDS.glassrose_frost = { { 9114858583, 0.4, 0.95, 1.02, 1.1 } }
-Kit.SOUNDS.glassrose_shatter = { { 9114590265, 0.8, 0.85, 0.9, 2.4 } }
-Kit.SOUNDS.glassrose_blow = { { 17806433611, 0.8, 0.85, 0.9, 2 } }
-Kit.SOUNDS.glassrose_debris = { { 9114031948, 0.35, 0.95, 1, 2.4 }, { 9114601524, 0.35, 0.95, 1, 2.4 } }
-Kit.SOUNDS.glassrose_leaf = { { 9114518245, 0.4, 1, 1.05, 0.6 }, { 9114518260, 0.4, 1, 1.05, 0.6 } }
+
+for role, rows in ROLES do
+	Kit.SOUNDS[`glassrose_{role}`] = rows
+end
+task.spawn(function() -- a sound nobody holds is thrown out and then comes too late for a swing
+	local folder = Instance.new("Folder")
+	folder.Name = "GlassRoseSounds"
+	local all: { Instance } = {}
+	for _, rows in ROLES do
+		for _, row in rows do
+			local sound = Instance.new("Sound")
+			sound.SoundId = `rbxassetid://{row[1]}`
+			sound.Parent = folder
+			table.insert(all, sound)
+		end
+	end
+	folder.Parent = SoundService
+	ContentProvider:PreloadAsync(all)
+end)
 
 local function after(
 	wait: number,
@@ -77,57 +109,61 @@ end
 
 function Voice.hit(at: Vector3, step: number, heavy: boolean, _last: boolean)
 	if step < 7 then
-		after(0, at, "hit", if heavy or step >= 5 then 1.25 else 1, if step >= 5 then 0.9 else 1)
+		local strong = heavy or step >= 5
+		after(0, at, "hit", if strong then 1.25 else 0.9, if strong then 0.86 else 1)
+		after(0.015, at, "chip", if strong then 1.2 else 0.8, if strong then 0.92 else 1)
 	end
 end
 
 -- The clock starts with Storm.call.
 function Voice.storm(at: Vector3)
-	after(0.03, at, "crack", 1.6, 0.75)
-	after(0.05, at, "grow", 1.2, 0.95)
-	after(0.12, at, "leaf", 1.2)
-	after(0.32, at, "frost", 1, 0.9)
-	after(0.55, at, "grow", 1, 1.12)
-	after(1.12, at, "crack", 1.1, 0.8)
-	after(1.23, at, "blow")
+	after(0.02, at, "hit", 1.1, 0.72)
+	after(0.05, at, "grow", 1.1, 0.95, 0.5)
+	after(0.1, at, "swell", 1.1, 0.95)
+	after(0.34, at, "frost", 1, 1, 0.55)
+	after(0.6, at, "grow", 0.9, 1.1, 0.4)
+	after(1.13, at, "crack", 1.3, 0.85)
+	after(1.24, at, "blow")
 	after(1.25, at, "shatter")
-	after(1.6, at, "debris", 1)
+	after(1.5, at, "debris")
 end
 
 function Voice.stow(root: BasePart, away: boolean)
 	if away then
 		after(0.1, root, "leaf", 0.8)
-		after(0.18, root, "crack", 0.35, 1.1, 0.25)
+		after(0.18, root, "crack", 0.35, 1.1, 0.2)
 	else
-		after(0.02, root, "cut", 0.7, 1.05)
-		after(0.2, root, "crack", 0.8, 1.05, 0.3)
+		after(0.02, root, "cut", 0.8, 1.05)
+		after(0.2, root, "crack", 0.8, 1.05, 0.25)
 	end
 end
 
 function Voice.reveal(held: Held)
 	local at = held.root
-	after(0, at, "crack", 0.9, 0.8)
-	after(0.05, at, "grow", 1, 1)
+	after(0, at, "crack", 0.9, 0.9)
+	after(0.02, at, "swell", 0.8, 1.1)
+	after(0.05, at, "grow", 0.9, 1, 0.55)
 	after(0.3, at, "leaf", 1)
-	after(0.58, at, "frost", 0.8, 1.05)
+	after(0.55, at, "frost", 0.8, 1.05, 0.35)
 	after(0.9, at, "hit", 1.3, 0.85)
+	after(0.92, at, "chip", 1, 0.9)
 	after(1.02, at, "cut", 1, 0.95)
-	after(1.18, at, "debris", 0.6)
 end
 
 function Voice.raise(held: Held)
-	after(0, held.root, "crack", 0.8, 0.9, 0.3)
-	after(0.02, held.root, "leaf", 0.8)
+	after(0, held.root, "crack", 0.8, 0.9, 0.25)
+	after(0.02, held.root, "cut", 0.6, 0.85)
 end
 
 function Voice.struck(at: Vector3, kind: string)
 	if kind == "parry" then
-		after(0, at, "blow", 0.7, 1.1)
-		after(0.05, at, "debris", 0.8)
+		after(0, at, "blow", 0.75, 1.3)
+		after(0.03, at, "chip", 1.3, 0.9)
 	elseif kind == "guardBreak" then
 		after(0, at, "shatter", 0.6, 1.05)
 	else
-		after(0, at, "hit", 1.2, 0.8)
+		after(0, at, "hit", 1.1, 0.8)
+		after(0.02, at, "chip", 0.9, 0.85)
 	end
 end
 
