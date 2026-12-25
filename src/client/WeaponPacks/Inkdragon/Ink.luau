@@ -240,7 +240,8 @@ function Ink.stroke(spec: Spec): Stroke
 	end
 	if edge then
 		for _, beam in edge.beams do
-			beam.ZOffset = 0.5 -- it lies on the ink, which makes it bright on any ground
+			-- it lies on the ink, which makes it bright on any ground; right before the eye the next piece of ink is much nearer
+			beam.ZOffset = if spec.rim == false then 1.6 else 0.5
 		end
 	end
 	if edge and spec.count < 6 then
