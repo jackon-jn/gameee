@@ -250,7 +250,7 @@ local function witness(player: Player, at: Vector3, victim: Body.Person?)
 		then
 			t.body.model:SetAttribute(`Wary{player.UserId}`, now + Config.WARY)
 			if not isVictim then
-				local reaction, delay = Races.react("humans", i)
+				local reaction: Races.Reaction, delay = Races.react("humans", i)
 				task.delay(delay, function()
 					answer(t, reaction, player, at)
 				end)
