@@ -159,7 +159,7 @@ function Ink.ribbon(
 	-- it turns over only when the light is clearly on the wrong side, or it would flicker
 	local way = if over.Magnitude > 1e-4 and toward.Magnitude > 1e-3 then over.Unit:Dot(toward.Unit) else 0
 	if strip.flip == 0 or math.abs(way) > 0.2 then
-		strip.flip = if way < 0 then 1 else -1
+		strip.flip = if way < 0 then -1 else 1
 	end
 	local full = width * math.min(span * 2, 1) -- a piece that has just begun is not a fat blob
 	local side = Vector3.yAxis
@@ -168,12 +168,14 @@ function Ink.ribbon(
 		local at = path(s)
 		local tangent = (path(s + 0.01) - path(s - 0.01)) / 0.02
 		local along = if tangent.Magnitude > 1e-4 then tangent.Unit else Vector3.xAxis
-		local across = along:Cross(eye - at)
+		local across = along:Cross((eye - at).Unit)
 		side = if across.Magnitude > 1e-3 then across.Unit else side
 		local frame = CFrame.fromMatrix(at, -along, side * strip.flip)
 		local size = tangent.Magnitude * span / count / 3
 		-- widest at three fifths of the way, as where a brush is pressed down
 		local wide = full * math.max(math.sin(math.pi * (i / count) ^ 1.357), 0) ^ 0.9
+		-- where the path runs away from the eye the ribbon is seen short: as thin as it is short, never a blunt lump
+		wide *= math.min(0.12 + 1.1 * across.Magnitude, 1)
 		if i > 0 then
 			local beam = strip.beams[i]
 			strip.nodes[i * 2].CFrame = frame
@@ -432,7 +434,7 @@ end
 function Ink.star(at: Vector3, lean: number, size: number, life: number)
 	Ink.gleam(at, lean, size * 1.5, size * 0.2, life)
 	Ink.gleam(at, lean + math.pi / 2, size * 0.8, size * 0.16, life * 0.8)
-	Kit.flash(at, Ink.GLOW, 5 + size * 0.5)
+	Kit.flash(at, Ink.GLOW, 2.5 + size * 0.4)
 end
 
 -- The struck body lights up for an instant. A giant (`size` in people) mostly in its outline: filled, it is a green slab.

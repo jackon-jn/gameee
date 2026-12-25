@@ -202,7 +202,7 @@ function Dragon.swim(swim: Swim)
 		beam.ZOffset = 0.6 * scale
 	end
 	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Ink.GLOW, 18 * scale, 2.5, false
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Ink.GLOW, 11 * scale, 1.4, false
 	lamp.Parent = parts.Head
 
 	-- `gone`: how far it has run apart, 0..1
@@ -242,7 +242,7 @@ function Dragon.swim(swim: Swim)
 			parts[piece.name].Transparency = if head < scale * 1.5 then 1 else out
 		end
 		body.Transparency = veil
-		lamp.Brightness = 2.5 * (1 - gone)
+		lamp.Brightness = 1.4 * (1 - gone)
 		Ink.lay(vein, function(s)
 			local n = math.clamp(s, 0, 1) * (BONES - 1) * 0.9
 			local i = math.min(math.floor(n), BONES - 2)

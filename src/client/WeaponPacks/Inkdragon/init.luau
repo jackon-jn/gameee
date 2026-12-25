@@ -209,7 +209,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
 	local big = if os.clock() - struck.at < 1.5 then math.clamp(struck.size, 1, 1.6) else 1
 	local width, wet, dry = (WIDTH[step] or 1.8) * big, WET[step] or 0.26, if step == 6 then 0.55 else 0.4
-	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 7) -- light on the fighter
+	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 4) -- light on the fighter
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if eyes then
 		slit(step, draw)
@@ -232,16 +232,36 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		})
 		return
 	end
+	if step == 1 then
+		-- the rising cut, up the side of the sword arm and over: broadside to the player, and running forward for whoever
+		-- stands beside the fight
+		local from = root.CFrame
+		Ink.stroke({
+			path = function(s)
+				local a = rad(-62 + 150 * s)
+				return from * Vector3.new(0.4 + 5.2 * math.cos(a), 0.4 + 5 * math.sin(a), -1.6 - 4.5 * s)
+			end,
+			count = 4,
+			width = width,
+			draw = draw,
+			wet = wet,
+			dry = dry,
+			drops = 6,
+			inner = from * Vector3.new(0.4, 0.4, -3.8),
+			grow = width * 0.25,
+		})
+		return
+	end
 	local whole = step == 4
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
 	local radius = if whole
 		then 5.6
-		else math.min(path.radius * 1.12, if step == 3 then 6 elseif step == 1 then 6.8 elseif flat then 9 else 8) * big
+		else math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8) * big
 	local sweep = if whole
 		then rad(300)
 		else math.min(
 			math.max(path.sweep + rad(35), rad(150)),
-			rad(if step == 3 then 125 elseif step == 1 then 145 elseif flat then 215 else 175)
+			rad(if step == 3 then 125 elseif flat then 215 else 175)
 		)
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
@@ -253,8 +273,8 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 			* CFrame.Angles(0, 0, rad(16))
 			* CFrame.fromMatrix(Vector3.zero, ahead, up:Cross(ahead), up)
 	else
-		aim = shown(path.frame * lead, if step == 6 then 0.72 elseif step == 1 then 0.85 else 0.5)
-		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * (if step == 1 then 0.5 else 0.85), 0, 0)
+		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
+		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
 		aim *= lead:Inverse()
 		-- no part of it lies far behind the fighter, where it would fill the view
 		local limit, near = if step == 3 or step == 6 then -1.5 else 1.5, -math.huge
