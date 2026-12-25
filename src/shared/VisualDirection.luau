@@ -60,17 +60,61 @@ export type Tier = {
 	weather: number,
 	sway: number,
 	fogRings: number,
+	grass: number, -- Terrain.GrassLength, 0.1 to 1
+	flatWater: boolean, -- no waves and half the reflection
+	painted: boolean, -- the painted cloud panels round the horizon
+	cull: number?, -- studs: small scenery under CULL_TAGS fades out past this; nil keeps it all
 }
 
 -- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
 -- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step;
 -- fogRings is how many of VolumetricConfig.RINGS are drawn.
 VisualDirection.TIERS = {
-	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600, fogRings = 3 },
-	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350, fogRings = 2 },
-	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150, fogRings = 0 },
+	Ultra = {
+		godRays = "all",
+		mist = true,
+		dof = true,
+		motes = 1,
+		weather = 1,
+		sway = 600,
+		fogRings = 3,
+		grass = VisualDirection.GRASS_LENGTH,
+		flatWater = false,
+		painted = true,
+	},
+	Balanced = {
+		godRays = "half",
+		mist = true,
+		dof = false,
+		motes = 0.5,
+		weather = 0.6,
+		sway = 350,
+		fogRings = 2,
+		grass = 0.6,
+		flatWater = false,
+		painted = true,
+		cull = 400,
+	},
+	Performance = {
+		godRays = "none",
+		mist = false,
+		dof = false,
+		motes = 0,
+		weather = 0.28,
+		sway = 150,
+		fogRings = 0,
+		grass = 0.1,
+		flatWater = true,
+		painted = false,
+		cull = 250,
+	},
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
+VisualDirection.TIER_NAMES = { Ultra = "High", Balanced = "Balanced", Performance = "Low" } -- as the player reads them
+
+VisualDirection.CULL_TAGS = { "FarCullPlants", "FarCull" } -- CollectionService tags whose small models may hide
+VisualDirection.CULL_SIZE = 20 -- studs: a model with a part larger than this (a tree, a house) is never hidden
+VisualDirection.CULL_FADE = 60 -- studs past the tier's `cull` over which a model fades out
 
 VisualDirection.STEP_DOWN_FRAME = 1 / 45 -- mean frame time above this for STEP_DOWN_SECONDS drops a tier
 VisualDirection.STEP_DOWN_SECONDS = 3

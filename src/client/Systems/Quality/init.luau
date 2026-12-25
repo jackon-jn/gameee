@@ -1,7 +1,7 @@
 --!strict
 -- Picks the visual quality tier (Ultra, Balanced, Performance) from the saved graphics level, then steps it down or up
 -- by the measured frame time. Publishes it as the LocalPlayer attribute `QualityTier` (Ambience and Rays read it) and
--- owns the depth-of-field effect, which is on only for Ultra.
+-- owns the depth-of-field effect, which is on only for Ultra. Also sets this client's grass and water and runs FarCull.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local FarCull = require(script.FarCull)
 
 local WARMUP = 10 -- seconds after join before frame times count (loading spikes are not the machine's speed)
 
@@ -51,11 +52,21 @@ function Quality.start()
 	dof.Parent = Lighting
 
 	local index = startingIndex()
+	local terrain = workspace.Terrain
+	local wave, reflect = terrain.WaterWaveSize, terrain.WaterReflectance -- the place's own water
 	local function apply()
 		local name = VisualDirection.TIER_ORDER[index]
+		local tier = VisualDirection.TIERS[name]
 		player:SetAttribute("QualityTier", name)
-		dof.Enabled = VisualDirection.TIERS[name].dof
+		dof.Enabled = tier.dof
+		pcall(function()
+			terrain.GrassLength = tier.grass
+		end)
+		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
+		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
+		FarCull.set(tier.cull)
 	end
+	FarCull.start()
 	apply()
 	cycleHook = function(): string
 		-- Auto -> Ultra -> Balanced -> Performance -> Auto
@@ -67,7 +78,7 @@ function Quality.start()
 			manual = false
 		end
 		apply()
-		chosen = if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		chosen = if manual then VisualDirection.TIER_NAMES[VisualDirection.TIER_ORDER[index]] else "Auto"
 		return chosen
 	end
 

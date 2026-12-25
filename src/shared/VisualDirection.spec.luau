@@ -51,6 +51,16 @@ return function()
 	end
 	assert(V.TIERS.Ultra.dof and not V.TIERS.Balanced.dof and not V.TIERS.Performance.dof, "DoF only on Ultra")
 
+	local above = V.TIERS.Ultra
+	for _, id in V.TIER_ORDER do
+		local tier = V.TIERS[id]
+		assert(V.TIER_NAMES[id], `{id} has a name on screen`)
+		assert(tier.grass >= 0.1 and tier.grass <= above.grass, `{id} grass is no longer than the tier above`)
+		assert((tier.cull or math.huge) <= (above.cull or math.huge), `{id} culls no farther than the tier above`)
+		assert((tier.cull or math.huge) >= 250, `{id} never hides anything inside 250 studs`)
+		above = tier
+	end
+
 	local F = V.FIRE
 	assert(F.REF_SIZE > 0, "fire reference size")
 	for _, texture in { F.FLAME_TEXTURE, F.SMOKE_TEXTURE } do
