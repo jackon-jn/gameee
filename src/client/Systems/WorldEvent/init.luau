@@ -296,7 +296,7 @@ function WorldEvent.start()
 		if type(dark) == "number" then
 			Banners.toast(
 				"The sun goes dark",
-				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays half as much gold again.`,
+				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays {math.round((C.ECLIPSE.gold - 1) * 100)}% more gold.`,
 				TOAST,
 				true
 			)

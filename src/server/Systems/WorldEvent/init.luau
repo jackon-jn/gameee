@@ -109,6 +109,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		return
 	end
 	local spec = Bosses.MINI[bossId]
+	local dark = if Eclipse.wide() then C.ECLIPSE.gold else 1
 	local i = 0
 	for player, part in Credit.earned(f.ledger, at) do
 		i += 1
@@ -117,7 +118,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		items[rolled] = (items[rolled] or 0) + 1
 		local a = i * 2.4
 		Loot.drop(player, Boss.floor(at + Vector3.new(math.cos(a), 0, math.sin(a)) * 7), {
-			gold = C.reward(part, site.tier),
+			gold = math.round(C.reward(part, site.tier) * dark),
 			items = items,
 		})
 		Limbs.bossFelled(player, "Warden", f.model)
