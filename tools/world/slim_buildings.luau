@@ -25,7 +25,6 @@ local FOLDERS = {
 	"OpenWorld.Portals",
 	"OpenWorld.Sea",
 	"OpenWorld.Deep",
-	"GoldenVale.Village",
 }
 -- what a plain part may hold; a light, emitter, prompt, sound, sign or joint keeps its part out
 local LOOKS = { SurfaceAppearance = true, Texture = true, Decal = true, SpecialMesh = true, BlockMesh = true }

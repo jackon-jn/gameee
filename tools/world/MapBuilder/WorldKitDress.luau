@@ -3,8 +3,9 @@
 -- Workspace.Map.OpenWorld.KitDress. ("trees") hero trees by kingdom (golden maples and ancient oaks in Dawn and
 -- Sylvana, ghost birches in Noctis, ember trees in Ashfall), boulders and Noctis crystal outcrops, only in clearings
 -- the foliage pass left open; ("roads") stone lanterns along every road, signposts at road ends and junctions, a
--- campfire rest stop halfway along each long road; ("ruins") broken arches around the ruin and seal-circle pads and
--- arches near the old pads (the villages have their own builders). Each mode clears and rebuilds its own folder; "trees a b" rebuilds rows a..b only.
+-- campfire rest stop halfway along each long road; ("ruins") broken arches around the ruin, seal-circle and old pads
+-- (the villages have their own builders). Each mode clears and rebuilds its own folder; "trees a b" rebuilds rows a..b
+-- only.
 -- Kit meshes do not collide: trees get an invisible Collision=true trunk box; rocks, crystals, arches and well rims
 -- switch on their own mesh collision.
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldKitDress", "trees", 1, 20)

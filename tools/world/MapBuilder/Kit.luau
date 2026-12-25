@@ -97,7 +97,9 @@ end
 
 -- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
 function Kit.small(folder: Instance, part: BasePart): BasePart
-	local small = Kit.folder(folder, "Small")
+	-- detail of a mesh slot stays inside it, so swapping the slot for its mesh takes the detail along
+	local home = part.Parent
+	local small = Kit.folder(if home and home:GetAttribute("MeshSlot") then home else folder, "Small")
 	small:AddTag("FarCull")
 	part.CastShadow = false
 	part.Parent = small
@@ -128,7 +130,7 @@ function Kit.furnish(
 		local away = (spot - meeting).Unit
 		local foot = at(spot + Vector2.new(-away.Y, away.X) * 4)
 		local look = Vector3.new(spot.X, foot.Y, spot.Y)
-		box(Vector3.new(5, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
+		box(Vector3.new(5, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, false) -- may sit on a walk
 	end
 	local foot = at(meeting + (meeting - centre).Unit * 4)
 	local facing = CFrame.lookAt(foot, Vector3.new(meeting.X, foot.Y, meeting.Y))

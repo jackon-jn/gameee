@@ -3,6 +3,7 @@
 -- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents and one tall mast, so the outline alone reads at
 -- 300 studs. For the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs a
 -- shallow terrain pond south of the village, under the plank walk, jetties and boats; it touches nothing else.
+-- Run it again after a terrain rebuild, which removes the pond.
 return function(Kit: any): string
 	local V: any = Kit.shared("Villages").villageRiverbend
 	local centre: Vector2 = V.centre
