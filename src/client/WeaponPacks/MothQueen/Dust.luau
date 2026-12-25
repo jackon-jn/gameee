@@ -132,9 +132,13 @@ local function settle(emitter: ParticleEmitter)
 	emitter.LightInfluence = 0.4
 end
 
+local NEAR, CLEAR, LEAST = 2, 12, 0.3 -- studs from the eye: scales thrown nearer are smaller, so none fills the screen
+
 -- Throws `amount` scales; `slow` and `fast` in studs a second (else as in `spec`).
 local function throw(spec: Kit.Spec, frame: CFrame, scale: number, amount: number, slow: number?, fast: number?)
-	local unit = Kit.stream(spec, frame, GLOW, scale, 0)
+	local away = (frame.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	local small = math.clamp((away - NEAR) / (CLEAR - NEAR), LEAST, 1)
+	local unit = Kit.stream(spec, frame, GLOW, scale * small, 0)
 	unit.carry = 0
 	settle(unit.emitter)
 	if slow and fast then
