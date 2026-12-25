@@ -23,6 +23,7 @@ export type Weapon = {
 	box: { number },
 	boxes: { [number]: { number } }?,
 	push: number, -- finisher knockback speed
+	summons: boolean?, -- its full blow raises a storm (Shared.WeaponPowers)
 	finale: boolean?, -- the last hit waits until the weapon is full (Shared.WeaponPowers)
 	nudge: number?, -- knockback speed of the hits before it
 	pull: number?, -- speed at which those hits drag the target closer instead
@@ -35,6 +36,7 @@ export type Weapon = {
 
 local StyleMoves = require(script.Parent.StyleMoves)
 local WeaponBlocks = require(script.Parent.WeaponBlocks)
+local WeaponPowers = require(script.Parent.WeaponPowers)
 
 local Weapons = {}
 
@@ -51,6 +53,12 @@ function Weapons.speed(character: Instance, weapon: Weapon): number
 	local pace = if type(speed) == "number" and speed == speed then speed else 1
 	local haste = character:GetAttribute("WeaponHaste") -- WeaponPowers `haste`, set by the server
 	return math.clamp(pace * (if type(haste) == "number" then 1 + haste else 1), Weapons.SPEED.min, Weapons.SPEED.max)
+end
+
+-- The speed of one blow. A summon keeps its own seconds, so the `full` blow that raises it plays at the pace of its clip:
+-- else the summon strikes long before or after the fighter does.
+function Weapons.pace(weapon: Weapon, full: boolean?, speed: number): number
+	return if full and weapon.summons then 1 else speed
 end
 
 -- What a character fights with: the weapon Tool it holds, or with empty hands the character itself and Weapons.DEFAULT.
@@ -87,10 +95,12 @@ Weapons.DATA = {
 } :: { [string]: Weapon }
 
 for id, data in StyleMoves.DATA do
-	Weapons.DATA[id] = data :: any
+	local weapon = data :: any
+	weapon.summons = WeaponPowers.DATA[id] ~= nil and WeaponPowers.DATA[id].burst.storm ~= nil
+	Weapons.DATA[id] = weapon
 end
 
-export type State = { step: number, at: number }
+export type State = { step: number, at: number, full: boolean? }
 
 function Weapons.newState(): State
 	return { step = 0, at = -math.huge }
@@ -102,7 +112,7 @@ local LATE = 0.05 -- seconds: a click this little late counts as on time, so tha
 -- When the next click is allowed.
 local function due(state: State, weapon: Weapon, speed: number?): number
 	local wait = if state.step >= weapon.hits then weapon.endLag else weapon.gaps[state.step] or 0
-	return state.at + wait / (speed or 1)
+	return state.at + wait / Weapons.pace(weapon, state.full, speed or 1)
 end
 
 -- Seconds until the next click is allowed.
@@ -132,6 +142,7 @@ function Weapons.next(state: State, weapon: Weapon, now: number, slack: number, 
 	if late < -slack then
 		return nil
 	end
+	state.full = full
 	if full then
 		state.step = weapon.hits
 	elseif since > weapon.reset / (speed or 1) or state.step >= weapon.hits - (if weapon.finale then 1 else 0) then
