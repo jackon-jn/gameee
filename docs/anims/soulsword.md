@@ -1,6 +1,6 @@
 # Soul Sword (R6, one-handed, tier 10)
 
-The first weapon of the new set, remade on 2026-12-25 after a picture the user chose. A long spectral blade in teal green, big thorned wings at the guard, small ones at the pommel, and black tendrils wound round the blade. Who holds it wears a broken crown in the same paint and a shroud of soul smoke.
+The first weapon of the new set, remade on 2026-12-25 after a picture the user chose. A long spectral blade in teal green, big thorned wings at the guard, small ones at the pommel, and black tendrils wound round the blade. Who holds it wears a broken crown in the same paint; a huge flame aura flashes round them when they draw it.
 
 **Before a public release:** the sword and the crown follow a design that belongs to Riot Games (Viego, League of Legends). The user allowed the copy for now and will change the design later. Several sounds have no stated licence either (`docs/CREDITS.md`).
 
@@ -43,12 +43,12 @@ Whole-body clips: hips, chest, head, both arms, legs and wrist all come from the
 ## Draw and put away
 - First draw, 1.5 s (`summon`): the open hand is held out, souls of smoke rush around the player and into the hand, and the sword forms from handle to tip. Then it sweeps down to the side. Nothing comes out of the player's own body.
 - Later draws, 0.34 s (`draw`): the sword comes off the back. An attack cuts it short.
-- Put away, 0.62 s (`away`): the sword turns flat and lies diagonal on the back, and it stays visible there. The aura and the souls go out, and the blade stays dim (`Combat/Back`, character attribute `BackWeapon` set by the server).
+- Put away, 0.62 s (`away`): the sword turns flat and lies diagonal on the back, and it stays visible there. The crown and the souls go out, and the blade stays dim (`Combat/Back`, character attribute `BackWeapon` set by the server).
 
 ## Worn while it is held
 - Crown (`SoulCrown`, `CROWN_AT` in `SoulKit`): floats a little above the head, 25 % smaller than the first version, with the smoke, glints and sparks of the blade, rising wisps and rings that circle it. No tendrils on the player (user, 2026-12-25).
-- Aura: weak flames of teal light round the body, from a ring of points on the torso, with a dark layer behind them so that they read on bright grass. It flares up on the draw.
-- Shroud: soul smoke round the body. Crown, aura, shroud and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
+- Aura: none while the sword is held (user, 2026-12-25). On the draw one huge aura of pointed flames bursts up round the body (`SoulKit.flare`), with a ring over the floor, and is gone within a second. In first person only the ring, the lines and the sparks show.
+- The crown and the light on the blade share one level from 0 to 1, so they come and go softly with the sword, and go out when it is put away. In first person the crown is not seen.
 
 ## Sound
 Anime sword, not a real one (user, 2026-12-25: realistic recordings were "terrible"; 2026-12-23: bright ones sounded like a fairy). Deep, short swings with a burst of energy, no steel. Public sounds on Roblox, played by id. Ids, pitch and cut points: the `soul_*` roles in `FireballFx/Kit.luau`.

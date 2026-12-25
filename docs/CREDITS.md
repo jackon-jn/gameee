@@ -144,4 +144,4 @@ Copied for now, **to be changed before a public release**. The textures are used
 |---|---|
 | Wisps of the crown, idea and textures | `Aura_FlameCrown` in "vfx place", FWJ Studios Discord |
 | Rings round the crown, idea only | Illusionary Crown VFX by virtuall, https://www.youtube.com/watch?v=xpqNEdZu5b8 |
-| Flame aura of the player, idea and textures | `SSJ` and `SSJCharge` in "A Ton Of VFX", FWJ Studios Discord |
+| Flame aura that flashes when the sword is drawn, idea and textures | `SSJ` and `SSJCharge` in "A Ton Of VFX", FWJ Studios Discord |

@@ -88,7 +88,7 @@ type CharState = {
 	last: WeaponAnims.Row?, -- the pose shown last frame
 	from: WeaponAnims.Row?, -- the pose of the clip this one cut short
 	look: Look.Look?, -- the model in its hands
-	shroud: SoulKit.Worn?, -- the soul fire on whoever holds it
+	crown: SoulKit.Worn?, -- the soul crown over the head of whoever holds it
 	flared: boolean?, -- the aura has shot up for this draw
 	seat: CFrame, -- where its handle was last, seen from the character
 	trails: Trails?,
@@ -501,9 +501,9 @@ local function putDown(s: CharState)
 	s.dropped = if s.look and s.ready and s.backed < 1 then s.seat else nil -- already on the back: it stays there
 	Look.drop(s.look)
 	s.look = nil
-	if s.shroud then
-		s.shroud.drop()
-		s.shroud = nil
+	if s.crown then
+		s.crown.drop()
+		s.crown = nil
 	end
 end
 
@@ -525,7 +525,7 @@ local function track(char: Model, key: Instance, name: string): CharState
 		s.raised = nil
 		local set = WeaponAnims.SETS[name]
 		if set and key:IsA("Tool") then
-			s.shroud = SoulKit.person(char, tierScale())
+			s.crown = SoulKit.crown(char, tierScale())
 			s.look = Look.wear(key, name, tierScale(), function(first)
 				local look, root = s.look, rootOf(char)
 				if s.key ~= key or not (look and root) then
@@ -968,13 +968,13 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	if s.look then
 		-- on the back the hilt would stand beside the eyes
 		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
-		if s.shroud then
+		if s.crown then
 			local drawn = s.ready and not s.stowed and s.shown > 0.5
-			if drawn and not s.flared and not near then
-				SoulKit.flare(char, tierScale())
+			if drawn and not s.flared then
+				SoulKit.flare(char, tierScale(), near)
 			end
 			s.flared = drawn
-			s.shroud.step(info.dt, if drawn and not near then 1 else 0, Look.power(s.look))
+			s.crown.step(info.dt, if drawn and not near then 1 else 0, Look.power(s.look))
 		end
 	end
 	local arm = char:FindFirstChild("Right Arm")
