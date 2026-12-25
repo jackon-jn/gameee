@@ -85,7 +85,7 @@ local function farOf(root: BasePart, step: number, rate: number)
 	end
 	local from = if body then body:GetPivot().Position else Vector3.zero
 	local space = CFrame.fromMatrix(Vector3.zero, ahead:Cross(Vector3.yAxis), Vector3.yAxis)
-	local k = math.clamp(size.Y / 5, 1, 2.4)
+	local k = math.clamp(size.Y / 5, 1, 1.6) -- on a giant bigger ones would hide the wielder
 	for i, far in FAR[step] do
 		-- `space` looks at the enemy, so away from the wielder is -Z
 		local way = space:VectorToWorldSpace(far.way * Vector3.new(1, 1, -1)).Unit

@@ -45,7 +45,7 @@ return {
 				hit = 0.36,
 				gap = 0.64,
 				step = 4,
-				power = 0.9,
+				power = 1,
 			},
 			VoidGateReturn = {
 				body = "VoidGateReturn",
@@ -53,7 +53,7 @@ return {
 				hit = 0.36,
 				gap = 0.56,
 				step = 3,
-				power = 0.8,
+				power = 0.9,
 			},
 			VoidGateHook = {
 				body = "VoidGateHook",
@@ -61,7 +61,7 @@ return {
 				hit = 0.29,
 				gap = 0.66,
 				step = 4,
-				power = 1,
+				power = 1.1,
 			},
 			VoidGateWheel = {
 				body = "VoidGateWheel",
@@ -69,7 +69,7 @@ return {
 				hit = 0.52,
 				gap = 0.8,
 				step = 4,
-				power = 0.9,
+				power = 1,
 				shape = "round",
 			},
 			VoidGateGallows = {
@@ -78,7 +78,7 @@ return {
 				hit = 0.69,
 				gap = 0.98,
 				step = 6,
-				power = 1.2,
+				power = 1.3,
 				slam = true,
 			},
 			VoidGateDoors = {
@@ -88,7 +88,7 @@ return {
 				gap = 2,
 				done = 2.1,
 				step = 2,
-				power = 0.5,
+				power = 0.55,
 				shape = "round",
 			},
 		},
