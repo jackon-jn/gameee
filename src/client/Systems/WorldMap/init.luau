@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
@@ -72,6 +73,21 @@ local FILTERS = {
 	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
 } -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
+-- Where to take what was gathered. On the map from the start, by name; switched with the landmarks.
+local SHOPS = {
+	{
+		name = "Forge",
+		icon = "Blade",
+		at = HubLayout.FORGE,
+		about = "The Blacksmith's anvil: forge a blade or a better tool.",
+	},
+	{
+		name = "Fish merchant",
+		icon = "Fish",
+		at = HubLayout.FISH_STALL,
+		about = "Tobin the Fishmonger buys your catch.",
+	},
+}
 local HEARTLANDS = "The open land between the realms."
 local UNDERWORLD = "The deep roads under the realms."
 local PULSE = TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1)
@@ -495,7 +511,7 @@ local function setOpen(want: boolean)
 		showFog(INK_AFTER)
 		layout()
 		if layer == OVER then
-			scale = minScale * OPEN_ZOOM
+			scale = math.max(minScale * OPEN_ZOOM, REALM_ZOOM) -- on a phone too, place names and shops show at once
 			local limit = limits()
 			center = Vector2.new(math.clamp(center.X, -limit.X, limit.X), math.clamp(center.Y, -limit.Y, limit.Y))
 			layout()
@@ -822,6 +838,33 @@ local function buildWorld()
 			show = function()
 				return MemoryBookRules.has(MemoryBook.entries(), "delve:" .. id)
 			end,
+		})
+	end
+
+	for _, shop in SHOPS do
+		local button, art = iconButton("blank", 34, 30)
+		button.Name = shop.name
+		Icons.setBag(art, shop.icon)
+		art.ImageColor3 = Theme.INK_TEXT
+		local name = plate(shop.name, 14)
+		name.AnchorPoint = Vector2.new(0.5, 0)
+		name.Position = UDim2.new(0.5, 0, 1, -4)
+		name.Parent = button
+		button.Activated:Connect(function()
+			openCard({
+				title = shop.name,
+				sub = regionOf(shop.at.X, shop.at.Y),
+				at = shop.at,
+				about = shop.about,
+			})
+		end)
+		addItem({
+			frame = button,
+			wx = shop.at.X,
+			wz = shop.at.Y,
+			layer = OVER,
+			cat = "site",
+			zoomMin = REALM_ZOOM,
 		})
 	end
 

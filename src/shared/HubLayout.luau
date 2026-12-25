@@ -92,6 +92,7 @@ H.BUILDINGS = {
 
 -- West wing.
 H.FORGE_YARD = { x0 = -290, z0 = -58, x1 = -210, z1 = -23.2 } -- forge stage, enchanting pedestal, Finest plinths; z0 meets the Blacksmith foundation, z1 the west avenue kerb
+H.FORGE = V2((H.FORGE_YARD.x0 + H.FORGE_YARD.x1) / 2, (H.FORGE_YARD.z0 + H.FORGE_YARD.z1) / 2)
 H.HALL_OF_FAME = { V2(-166, -37), V2(-166, 37) } -- the two "Impossible Ledger" monuments at the west avenue mouth, clear of the lamps
 H.BULLETIN = { at = V2(-332, -34), facing = 180 }
 H.HITCHING_POST = V2(-340, 32)
@@ -118,13 +119,18 @@ H.BELL_TOWER = V2(150, 300)
 H.POND = { c = V2(330, 400), r = 56, waterY = -3, bedY = -12 }
 H.POND_ISLET = { c = V2(352, 420), r = 9, topY = 2 }
 H.SOUTH_GATE = V2(0, 520)
+H.FISH_STALL = V2(246, 417) -- Tobin the Fishmonger by the pond (tools/world/MapBuilder/HubFishing.luau)
 
--- Story path (StoryQuest, GuidingLight): bloodline shrine -> wind shrine -> dummies -> west mount stable.
+-- Story path (StoryQuest, GuidingLight), one point per step: bloodline shrine -> wind shrine -> dummies -> west mount
+-- stable -> trees -> iron vein -> forge.
 H.STORY = {
 	H.BLOODLINE_SHRINE.c,
 	V2(400, 662), -- the Wind Slash shrine on the ledge behind Crystal Falls, past Meadowgate (tools/world/vista_hook.luau)
 	H.TRAINING_YARD.dummies[2],
 	V2(-372, 54), -- in front of the stable door
+	V2(-451, -643), -- between the four Greenwood trees nearest Whisperdeep Cave (ChopTree, read in Gameeee)
+	V2(-319, -762), -- the iron vein by the mouth of that cave (MiningConfig.SPOTS); two more stand inside
+	H.FORGE,
 }
 
 -- ---------------------------------------------------------------------------------------------------------------

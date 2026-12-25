@@ -36,8 +36,7 @@ local folder: Folder? = nil
 local motes: { Part } = {}
 local pillar: Part? = nil
 local targetStep = 0
-local YARD = HubLayout.FORGE_YARD
-local FORGE = Vector2.new((YARD.x0 + YARD.x1) / 2, (YARD.z0 + YARD.z1) / 2)
+local FORGE = HubLayout.FORGE
 local FORGE_WAY = table.clone(CapitalLayout.LANES.toStreet) -- from the gatehouse, through the market gate, to the forge
 for i = 2, #CapitalLayout.LANES.street do -- its first point is the last one of toStreet
 	local p = CapitalLayout.LANES.street[i]
@@ -72,8 +71,8 @@ local function refresh()
 	if data then
 		titleLabel.Text = if narrow then data.title else `{n}/{#Quest.STEPS}  {data.title}`
 		local hits = player:GetAttribute("StoryHits")
-		hintLabel.Text = if data.id == "Dummies" and type(hits) == "number"
-			then `{data.hint} ({math.min(hits, Quest.DUMMY_HITS)}/{Quest.DUMMY_HITS})`
+		hintLabel.Text = if data.goal and type(hits) == "number"
+			then `{data.hint} ({math.min(hits, data.goal)}/{data.goal})`
 			else data.hint
 	end
 end
@@ -228,7 +227,7 @@ function StoryQuest.start()
 					player:GetAttributeChangedSignal("IntroDone"):Wait()
 				end
 				Sounds.play("QuestChime")
-				Banners.chapter(`Chapter {n} complete`, `{data.title}  +{gold} gold`)
+				Banners.chapter(`Step {n} of {#Quest.STEPS} complete`, `{data.title}  +{gold} gold`)
 			end)
 		end
 	end)

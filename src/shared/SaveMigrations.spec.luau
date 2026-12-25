@@ -13,7 +13,7 @@ local function ids(list: { any }): { [string]: boolean }
 end
 
 return function()
-	assert(SaveMigrations.VERSION == 4, "three steps so far: saves are written as version 4")
+	assert(SaveMigrations.VERSION == 5, "four steps so far: saves are written as version 5")
 
 	-- The rename this step follows is the one WorldLayout has now.
 	local zones, stones = ids(WorldLayout.ZONES), ids(WorldLayout.WAYSTONES)
@@ -76,7 +76,7 @@ return function()
 	assert(not lockOf("Stormborn", 3), "a lock the player took off later stays off")
 
 	-- Missing and malformed keys do not stop a load.
-	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 4, "an empty save migrates")
+	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 5, "an empty save migrates")
 	local odd = SaveMigrations.migrate({
 		ZoneDiscovery = "junk",
 		Waystones = { Unlocked = 5 },
@@ -84,7 +84,7 @@ return function()
 		PlayerData = "junk",
 		Bloodline = { id = 7 },
 	})
-	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 4, "malformed keys are left for their system")
+	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 5, "malformed keys are left for their system")
 
 	-- Step 3 -> 4: face and outfit become eyes/mouth/mark and the six outfit picks; skin and hair stay.
 	local faces = {
@@ -136,13 +136,17 @@ return function()
 	end
 	assert(kept.shirt == "Tunic", "and gets defaults for what it lacks")
 
+	-- 4 -> 5 only raises the version: the saved story step stays, and starts the new steps when it is 5.
+	local story = SaveMigrations.migrate({ PlayerData = { version = 4 }, StoryQuest = { step = 5 } })
+	assert(story.StoryQuest.step == 5 and story.PlayerData.version == 5, "the story step is kept")
+
 	-- A new profile (the template carries the current version) is not migrated.
 	local fresh = { PlayerData = { version = SaveMigrations.VERSION }, ZoneDiscovery = { found = { "VolcanicManor" } } }
 	assert(SaveMigrations.migrate(fresh) == fresh, "a new profile is returned as it is")
 	assert(fresh.ZoneDiscovery.found[1] == "VolcanicManor", "and no step ran on it")
 
 	-- A save this server cannot read is refused, not guessed at.
-	for _, version in { 5, 0, 1.5, 0 / 0 } do
+	for _, version in { 6, 0, 1.5, 0 / 0 } do
 		assert(not pcall(SaveMigrations.migrate, { PlayerData = { version = version } }), `version {version} refused`)
 	end
 

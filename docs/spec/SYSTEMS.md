@@ -49,7 +49,7 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 - Max health is applied by `Bloodline`, run speed by `HubSafeZone`.
 
 ## StoryQuest
-- Saved key `StoryQuest` = `{ step = 1..5, unlocks = { WindSlash = true, Mount = true } }` (5 = finished).
+- Saved key `StoryQuest` = `{ step = 1..8, unlocks = { WindSlash = true, Mount = true } }` (8 = finished).
 - Player attributes: `StoryStep`, `StoryHits`, `WindSlash`, `MountUnlocked`.
 - Steps (gold from `src/shared/StoryQuest.luau`, paid with `Inventory.addGold`; step is advanced before gold is paid):
   1. Get a bloodline (completes on the first `Bloodline` roll, or at load if one exists).
@@ -57,6 +57,9 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
   3. Hit a training dummy 3 times.
   4. Mount Stable prompt "Claim the rune stag" (tag `MountStable`, within 20 studs of the part and 50 studs
      (flat) of `HubLayout.STORY[4]`): sets flag `Mount`.
+  5. Own the timber, 6. own the iron ore that the first tool upgrade costs (`GatheringConfig.TIERS[2].cost`).
+  7. Raise the pickaxe or the axe above Worn at the forge. This also finishes 5 and 6 if they are open.
+     Steps 5 to 7 are checked on load and on `Inventory.onChanged`; `StoryHits` holds the count shown.
 - Server -> client `StoryQuest.Done(step, gold)`.
 - **Step 3 hit detection.** `TrainingYard` exposes no hit hook and names no attacker. It sets the attribute
   `LastHitAt` on the dummy Model (tag `TrainingDummy`) each time the Humanoid health drops. StoryQuest listens to
@@ -65,7 +68,8 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
   nearest-player attribution is the known limit (two players side by side: the nearer one is credited).
 - Client: tracker top-left in the TopbarSafeInsets area (title, hint, hit counter) and a GuidingLight (drifting
   motes + a faint pillar at the current `HubLayout.STORY[step]` point; hides within 14 studs).
-- Finishable well under 3 minutes: the four points are inside the hub.
+- Steps 1 to 4 finish well under 3 minutes: their points are inside the hub. Steps 5 and 6 lead 700 studs north to four
+  trees and the iron veins of Whisperdeep Cave beside them, step 7 back to the forge.
 
 ## PlayerIsland
 - Same-server private sky islands. Slot `i` origin from `IslandCatalog.slotOrigin(i)`: Y 4000, 1000-stud

@@ -127,6 +127,9 @@ local STEPS: { Step } = {
 			own[kind] = own[kind] or id
 		end
 	end,
+	-- 4 -> 5: nothing to rewrite. StoryQuest.step 5 meant "all done" and is now "cut timber", so an older server would cut
+	-- a finished 8 back to 5 and the new steps would pay again: the new version makes it refuse the save instead.
+	function() end,
 }
 
 SaveMigrations.VERSION = #STEPS + 1
