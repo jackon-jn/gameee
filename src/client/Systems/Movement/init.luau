@@ -106,7 +106,7 @@ end
 
 local function shiftPressed()
 	local hum = humanoid
-	-- no dash under the title screen or the cinematic, with a sheet held up, or on the stag
+	-- no dash under the title screen or the cinematic, with a sheet held up, on the stag or on a board
 	if
 		hum
 		and player:GetAttribute("IntroDone")
