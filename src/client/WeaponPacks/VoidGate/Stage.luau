@@ -11,6 +11,8 @@ local WeaponModels = require(Client.WeaponModels)
 local Stage = {}
 
 Stage.GLOW = Color3.fromRGB(64, 230, 217)
+-- what the doors throw on the ground: the turquoise of their rims would turn grass bright green
+Stage.LIGHT = Color3.fromRGB(140, 104, 255)
 Stage.DEEP = Color3.fromRGB(16, 22, 58)
 
 local ID = "VoidGate"
@@ -127,8 +129,15 @@ function Stage.warm()
 	if not WeaponModels.load(ID) then
 		return
 	end
+	if not build() then
+		return
+	end
+	local wanted: { Instance } = ((script.Parent :: any).Skins :: Instance):GetChildren()
+	for _, piece in templates do
+		table.insert(wanted, piece.part)
+	end
 	pcall(function()
-		ContentProvider:PreloadAsync(((script.Parent :: any).Skins :: Instance):GetChildren())
+		ContentProvider:PreloadAsync(wanted)
 	end)
 	local shown: { Piece } = {}
 	for _, name in NAMES do

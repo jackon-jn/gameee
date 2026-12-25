@@ -64,7 +64,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			local seen = Doors.toEye(door)
 			Doors.open(function()
 				return seen
-			end, 2.4 * k, SHUTS - starts - 0.02, 4)
+			end, 2.4 * k, SHUTS + 0.1 - starts, 4) -- the last blades are drawn in first
 		end)
 	end
 
@@ -72,7 +72,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local door = doors[i]
 		Doors.blade(function()
 			return door
-		end, 1.75 * k, 1.1, 84)
+		end, 1.6 * k, 1.1, 84)
 		-- the slit it leaves runs through the middle of the enemy
 		local lies = CFrame.lookAlong(heart, door.LookVector, door.YVector)
 		Doors.slit(function()
@@ -98,7 +98,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		for _, door in doors do
 			Doors.blade(function()
 				return door
-			end, 1.95 * k, 1, 90, SHUTS - ALL)
+			end, 1.5 * k, 1, 90)
 		end
 		local flat = CFrame.fromMatrix(heart, ahead, side) * CFrame.Angles(rad(12), 0, 0)
 		Cut.slash(function()
@@ -109,7 +109,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		if main then
 			Dust.flash(main, true)
 		end
-		Kit.flash(heart, Stage.GLOW, 22 * k)
+		Kit.flash(heart, Stage.LIGHT, 13 * k)
 	end)
 
 	-- shut

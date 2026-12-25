@@ -31,7 +31,7 @@ function Doors.open(frame: () -> CFrame, size: number, hold: number, points: num
 	local ends = math.max(hold, LINE + OPEN) + SHUT
 	local at = frame()
 	local burst = false
-	Kit.flash(at.Position, Stage.GLOW, 3.4 * size)
+	Kit.flash(at.Position, Stage.LIGHT, 2.6 * size)
 	Stage.run(ends, function(t)
 		at = frame()
 		local eye = at:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
@@ -144,6 +144,7 @@ end
 -- The scythe that comes out of a door at `frame`: only what is through is there. It swings out, stands for a blink and
 -- is drawn back in; `stay` keeps it there for that many seconds.
 local BLADE = { "Blade6", "Blade5", "Blade4", "Blade3", "Blade2", "Blade1", "Head", "Orb" }
+local CLEAR = 6 -- a piece nearer than this to a camera behind the wielder is left out: it would fill the view
 local ARM = 4.3 -- from the hand to the middle of the blade
 local REST = CFrame.new(0, -ARM, 0) * CFrame.Angles(0, rad(90), 0) -- the blade points along the way of the cut
 function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: number?, stay: number?)
@@ -163,12 +164,14 @@ function Doors.blade(frame: () -> CFrame, scale: number, rate: number, reach: nu
 		local back = Stage.ease(t, 0.24, 0.42)
 		local a = -50 + (50 + far) * out - (far + 52) * back + 4 * Stage.ease(t, 0.13, 0.24)
 		local door = frame()
+		local eye = workspace.CurrentCamera
+		local least = if (eye.Focus.Position - eye.CFrame.Position).Magnitude < 2 then 3 else CLEAR
 		local hand = CFrame.new(0, -ARM * scale, 0) * CFrame.Angles(rad(-a), 0, 0) * CFrame.new(0, ARM * scale, 0)
 		hand *= CFrame.new(REST.Position * scale) * REST.Rotation
 		for _, piece in pieces do
 			local place = Stage.at(piece, hand, scale)
 			local at = door * place
-			local near = (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 3
+			local near = (at.Position - eye.CFrame.Position).Magnitude < least
 			piece.part.Transparency = if place.Z < -BEHIND * scale and not near then piece.veil else 1
 			piece.part.CFrame = at
 		end
@@ -181,10 +184,10 @@ end
 
 -- A door opens at `frame` and the blade cuts out of it. `scale` 1 for a person.
 function Doors.exit(frame: () -> CFrame, scale: number, rate: number)
-	Doors.open(frame, 2.2 * scale, 0.42 / rate)
+	Doors.open(frame, 2.5 * scale, 0.42 / rate)
 	task.delay(0.07 / rate, function()
-		Doors.blade(frame, 1.2 * scale, rate)
-		Doors.slit(frame, 5.6 * scale, rate, false)
+		Doors.blade(frame, 1.4 * scale, rate)
+		Doors.slit(frame, 6.4 * scale, rate, false)
 		local at = frame()
 		Dust.spill(at.Position, at.LookVector * 26, 7, 24)
 	end)

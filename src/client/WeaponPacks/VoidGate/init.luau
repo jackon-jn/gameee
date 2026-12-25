@@ -250,11 +250,11 @@ local pack = {
 				return
 			end
 			if near.round then
-				local flat = CFrame.Angles(rad(14), 0, rad(-10)) -- leant toward the camera, or it is a wire
+				local flat = CFrame.Angles(rad(24), 0, rad(-10)) -- leant toward the camera, or it is a wire
 					* CFrame.fromMatrix(Vector3.new(0, -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
 				Cut.slash(function()
 					return root.CFrame * flat
-				end, 6.6, rate, true)
+				end, 7.3, rate)
 			else
 				Doors.slit(function()
 					return root.CFrame * place
