@@ -56,26 +56,51 @@ return function(Kit: any): string
 	local function column(name: string, at: Vector3, height: number, width: number, grey: number)
 		paint(Kit.column(folder, name, at, height, width, "HStone", true), grey)
 	end
-	-- West gate on the hub edge: two towers and a wall walk over a 24 stud opening.
+	-- The great wall on the hub edge and its west gate: two towers and a wall walk over a 24 stud opening.
 	local gate = ground(-552, 0)
 	for _, side in { -1, 1 } do
 		local foot = ground(-552, side * 19)
 		column("GateTower", foot, 52, 14, 140)
 		column("GateRoof", foot + Vector3.yAxis * 52, 10, 17, 110)
-		for i = 1, 4 do -- curtain wall running off each tower
-			local at = ground(-552, side * (26 + i * 20 - 10))
-			box("Wall", Vector3.new(6, 24, 20), CFrame.new(at + Vector3.yAxis * 12), 132, true)
+		for i = 1, 6 do -- curtain wall running off each tower, one WallSection each, a turret every third
+			local at = ground(-552, side * (26 + i * 40 - 20))
+			box("Wall", Vector3.new(8, 36, 40), CFrame.new(at + Vector3.yAxis * 18), 132, true)
+			if i % 3 == 0 then
+				column("Turret", ground(-552, side * (26 + i * 40)), 46, 12, 125)
+			end
 		end
 	end
 	box("GateArch", Vector3.new(10, 8, 26), CFrame.new(gate + Vector3.yAxis * 26), 140, true)
 
-	-- Stone arch over the path, a stream with a flat bridge, a fruit cart.
+	-- The clock tower behind the wall, beside the Book Tower as seen from the hill.
+	local clock = ground(-470, -92)
+	box("ClockTower", Vector3.new(30, 112, 30), CFrame.new(clock + Vector3.yAxis * 56), 150, true)
+	box("ClockBelfry", Vector3.new(36, 8, 36), CFrame.new(clock + Vector3.yAxis * 116), 120, false)
+	column("ClockSpire", clock + Vector3.yAxis * 120, 24, 14, 95)
+	box("ClockFace", Vector3.new(0.4, 16, 16), CFrame.new(clock + Vector3.new(-15.2, 92, 0)), 235, false)
+	box("ClockFace", Vector3.new(16, 16, 0.4), CFrame.new(clock + Vector3.new(0, 92, 15.2)), 235, false)
+
+	-- Stone arch over the path, the lake with its bridge, the market street up to the gate, a fruit cart.
 	for _, side in { -1, 1 } do
 		column("ArchPier", ground(-815, 3 + side * 13), 18, 5, 150)
 	end
 	box("Arch", Vector3.new(5, 4, 31), CFrame.new(ground(-815, 3) + Vector3.yAxis * 19), 150, false)
-	ribbon("Stream", { Vector2.new(-700, -60), Vector2.new(-690, 8), Vector2.new(-676, 70) }, 9, 90)
-	box("Bridge", Vector3.new(16, 1, 16), CFrame.new(ground(-690, 8) + Vector3.yAxis * 1), 178, true)
+	-- the lake is flat plates at the path's height: the water itself needs terrain work
+	local water = ground(-676, 6) + Vector3.yAxis * 0.5
+	for _, pool in { { -694, -34, 62 }, { -676, 14, 74 }, { -690, 62, 50 } } do
+		local at = Vector3.new(pool[1], water.Y - 0.5, pool[2])
+		paint(Kit.column(folder, "Lake", at, 1, pool[3], "HStone", false), 90)
+	end
+	box("Bridge", Vector3.new(84, 2, 14), CFrame.new(water + Vector3.new(0, 4, 0)), 188, true)
+	for _, x in { -30, 0, 30 } do
+		box("BridgePier", Vector3.new(5, 5, 16), CFrame.new(water + Vector3.new(x, 1.5, 0)), 160, false)
+	end
+	for i, stall in { { -628, -17 }, { -610, 18 }, { -590, -16 }, { -574, 20 }, { -536, -18 }, { -512, 17 } } do
+		local at = ground(stall[1], stall[2])
+		local width = 9 + i % 3 * 2
+		box("Stall", Vector3.new(width, 5, 7), CFrame.new(at + Vector3.yAxis * 2.5), 120, true)
+		box("StallAwning", Vector3.new(width + 2, 1, 9), CFrame.new(at + Vector3.yAxis * 9), 205, false)
+	end
 	box("Cart", Vector3.new(10, 6, 6), CFrame.new(ground(-762, 28) + Vector3.yAxis * 3), 120, true)
 
 	-- The windmill stands on its hill already; the marker says which way it must face the path.
