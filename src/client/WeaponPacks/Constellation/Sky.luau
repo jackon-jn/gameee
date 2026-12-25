@@ -212,13 +212,14 @@ Sky.GLINT = GLINT
 -- A star that opens at once and closes softly: a tall one and a smaller one across.
 function Sky.flash(at: Vector3, size: number, life: number)
 	local host = Sky.host()
-	local tall, cross = Sky.piece(host, "star"), Sky.piece(host, "star", Sky.CYAN)
+	-- a blue star with a small pale heart: a pale one of this size would only be a white blot
+	local tall, cross = Sky.piece(host, "star", Sky.CYAN), Sky.piece(host, "star")
 	local lean = (math.random() - 0.5) * 0.5
 	Sky.run(life, function(t)
 		local open = math.min(t / 0.05, 1)
 		local close = Sky.ease(t, life * 0.3, life)
 		Sky.star(tall, at, size * open * (1 - close * 0.6), close, lean, 0.62 * (1 - close * 0.5))
-		Sky.star(cross, at, size * 0.55 * open * (1 + close * 0.3), 0.25 + 0.75 * close, lean + math.pi / 4)
+		Sky.star(cross, at, size * 0.5 * open * (1 + close * 0.3), 0.25 + 0.75 * close, lean + math.pi / 4)
 		return true
 	end, function()
 		host:Destroy()

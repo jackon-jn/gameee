@@ -74,7 +74,8 @@ local function cut(held: Held, step: number, path: SlashPath.Path, speed: number
 		local up = lean * Vector3.yAxis
 		local along = up:Cross(ahead) * turning
 		Cut.arc(body, {
-			frame = CFrame.fromMatrix(Vector3.new(0, plane.high, -0.6), ahead, along),
+			-- lower in first person: at the height of the eye a flat band is only a line
+			frame = CFrame.fromMatrix(Vector3.new(0, plane.high - (if near then 1.5 else 0), -0.6), ahead, along),
 			radius = plane.radius,
 			sweep = path.sweep,
 			seconds = seconds,
@@ -186,7 +187,7 @@ local Pack = {
 			if not flashed and t > 1.14 then
 				flashed = true
 				local core = shaft * Vector3.new(0, 3, 0)
-				Sky.flash(core, 10 * small, 0.5)
+				Sky.flash(core, 7 * small, 0.45)
 				Sky.sparks(core, shaft.UpVector, 18, 1.1 * small)
 				Kit.flash(core, Sky.NIGHT, 14)
 			end
