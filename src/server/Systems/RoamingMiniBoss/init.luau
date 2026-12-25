@@ -113,10 +113,9 @@ local standing: { [string]: boolean } = {}
 local forced: { [string]: boolean } = {}
 
 -- One life: lurk, ambush, chase, go home, repeat until it dies or is forced to end. Only a death pays.
-local function live(entry: Entry, spec: Bosses.Mini): boolean
+local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	local homeY = groundY(entry.home.X, entry.home.Y, 0)
 	local home = Vector3.new(entry.home.X, homeY, entry.home.Y) -- at ground height: the wake-up check is a 3D distance
-	local model = BossModel.build(entry.id)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
 	-- PivotTo moves every part: a WeldConstraint only drags its parts once the model is in the workspace.
@@ -216,8 +215,6 @@ local function live(entry: Entry, spec: Bosses.Mini): boolean
 	if died or humanoid.Health <= 0 then
 		pay(spec, model, root.Position)
 	end
-	model:Destroy()
-	return true
 end
 
 local RoamingMiniBoss = {}
@@ -228,8 +225,13 @@ function RoamingMiniBoss.start()
 		assert(spec, `RoamingMiniBoss: no Bosses.MINI data for {entry.id}`)
 		task.spawn(function()
 			while true do
+				local model = BossModel.build(entry.id)
 				standing[entry.id] = true
-				live(entry, spec)
+				local ok, err: any = pcall(live, entry, spec, model)
+				if not ok then
+					warn(`[RoamingMiniBoss] {entry.id}: {err}`) -- it comes back after its usual wait
+				end
+				model:Destroy()
 				standing[entry.id] = nil
 				local due = os.clock() + spec.respawn
 				while os.clock() < due and not forced[entry.id] do
