@@ -52,8 +52,8 @@ The closed book hangs flat between the shoulders with its ribbon. No cards, no l
 Tuned to the slap of clip 6; the target is rooted from the first moment.
 1. Hand up: the five open cards leave the wielder and stab upright into the ground round the target, one after the other.
 2. The great card stands up behind the target, back to the player, and turns over. Its face is the eye in the sun; the lid opens.
-3. The hand slaps down after 1.1 s: the card falls flat on the target.
-4. It bursts at the feet of the target: low gold rays that run out to points, pieces of card and leaf, and the five small cards crumble. The five places round the wielder fill again with closed cards.
+3. It leans back, leaves the ground and hangs for a moment. The hand slaps down after 1.1 s: the card drops onto the head of the target, sloping toward the wielder. This is the same for a small and a giant target, so the card never passes through a body.
+4. It breaks on the head: the pieces of the card and gold leaf fly out and rain down, thin rays stay rooted where they start, and the five small cards crumble. The five places round the wielder fill again with closed cards.
 
 ## Sounds
 Paper and air for the quick throws (fast card flick, anime swish), a deep whoosh for the heavy ones, a crisp snap with a low body when a card strikes or a blow is blocked, a shuffled deck for the opening, a heavy page slam and a low boom for the last card. No bells.
