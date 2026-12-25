@@ -496,9 +496,10 @@ end
 task.spawn(function()
 	Lava.load()
 	local parts: { BasePart } = {}
-	if WeaponModels.load("MagmaHeart") then
-		local model = WeaponModels.attach("MagmaHeart", Instance.new("Part"), CFrame.new(), Instance.new("Folder"))
-		for _, part in if model then model:GetDescendants() else {} :: { Instance } do
+	WeaponModels.load("MagmaHeart")
+	local model = WeaponModels.attach("MagmaHeart", Instance.new("Part"), CFrame.new(), Instance.new("Folder"))
+	if model then
+		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				table.insert(parts, part)
 			elseif part:IsA("Weld") then
