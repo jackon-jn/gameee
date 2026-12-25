@@ -83,10 +83,14 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 	local many = math.ceil(MANY * math.clamp(scale, 0.45, 1))
 	local sent, landed = 0, 0
 	local side = ahead:Cross(Vector3.yAxis)
+	local light = Stage.light(workspace.Terrain, (place()) - ahead * 4 + v(0, 3, 0), 20)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function()
 		local t = os.clock() - start
 		local middle, box = place()
+		local host = light.Parent :: Attachment
+		host.WorldPosition = middle - ahead * 4 + v(0, 3, 0)
+		light.Brightness = 2.2 * math.min(Stage.ease(t, 0, 0.3), 1 - Stage.ease(t, BLOW, BLOW + 0.5))
 		local root = char.PrimaryPart
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
 		while sent < due do
@@ -146,7 +150,8 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number)
 				end
 			end
 		end
-		if t > FISTS[2] and #fists == 0 then
+		if t > BLOW + 0.5 and #fists == 0 then
+			host:Destroy()
 			link:Disconnect()
 		end
 	end)
@@ -154,7 +159,7 @@ end
 
 -- One fist, as large as a house, from high behind the wielder down onto the target.
 local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
-	local arm = Arms.make(1, 1)
+	local arm: Arms.Arm? = nil
 	local _, box = place()
 	local size = math.clamp(box.Y / 1.9, 2.9, 7)
 	local side = ahead:Cross(Vector3.yAxis)
@@ -165,52 +170,55 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		local middle = place()
 		return v(middle.X, floor.Y, middle.Z)
 	end
-	if arm then
-		task.delay(begin, function()
-			local wait = BLOW - begin
-			Stage.run(wait + 0.75, function(t)
-				local spot = goal()
-				local high = spot + v(0, 5.2 * size, 0) - ahead * 3.2 * size + side * 0.8 * size
-				local down = math.clamp((t - (wait - fall)) / fall, 0, 1) ^ 2.4
-				local ready = 1 - (1 - math.clamp(t / (wait - fall), 0, 1)) ^ 2
-				-- it swings up from behind the wielder, knuckles to the sky, and turns over into the fall
-				local way = (v(0, 1, 0) - ahead * 0.35):Lerp(v(0, -1, 0) + ahead * 0.3, down).Unit
-				if down > 0.02 and down < 0.98 then
-					way = (way + ahead * math.sin(down * math.pi) * 1.2).Unit
-				end
-				local rest = Stage.ease(t, wait + 0.3, wait + 0.75)
-				local meet = spot + v(0, 0.35 * size, 0) - way * Arms.KNUCKLES * size
-				local at = (high - (ahead * 3.4 + v(0, 3.6, 0)) * (1 - ready) * size):Lerp(meet, down)
-					+ v(0, 1.2 * size * rest, 0)
-				local back = if down < 0.5 then -ahead else ahead
-				if math.abs(back:Dot(way)) > 0.9 then
-					back = side
-				end
-				local shown = math.min(Stage.ease(t, 0, 0.26), 1 - rest)
-				Arms.pose(
-					arm,
-					Arms.look(at, way, back),
-					size * (0.45 + 0.55 * ready),
-					1,
-					1 - 0.88 * shown * Stage.clear(at)
-				)
-			end, function()
-				Arms.drop(arm)
-			end)
+	task.delay(begin, function()
+		local made = Arms.make(1, 1)
+		if not made then
+			return
+		end
+		arm = made
+		local wait = BLOW - begin
+		Stage.run(wait + 0.8, function(t)
+			local spot = goal()
+			local high = spot + v(0, 5.2 * size, 0) - ahead * 3.2 * size + side * 0.8 * size
+			local down = math.clamp((t - (wait - fall)) / fall, 0, 1) ^ 2.4
+			local ready = 1 - (1 - math.clamp(t / (wait - fall), 0, 1)) ^ 2
+			-- it swings up from behind the wielder, knuckles to the sky, and turns over into the fall
+			local way = (v(0, 1, 0) - ahead * 0.35):Lerp(v(0, -1, 0) + ahead * 0.3, down).Unit
+			if down > 0.02 and down < 0.98 then
+				way = (way + ahead * math.sin(down * math.pi) * 1.2).Unit
+			end
+			-- it stays a moment in the broken ground, then sinks into it
+			local rest = Stage.ease(t, wait + 0.35, wait + 0.8)
+			local meet = spot + v(0, 0.35 * size, 0) - way * Arms.KNUCKLES * size
+			local at = (high - (ahead * 3.4 + v(0, 3.6, 0)) * (1 - ready) * size):Lerp(meet, down)
+				- v(0, 1.6 * size * rest, 0)
+			local back = if down < 0.5 then -ahead else ahead
+			if math.abs(back:Dot(way)) > 0.9 then
+				back = side
+			end
+			local shown = math.min(Stage.ease(t, 0, 0.26), 1 - rest)
+			Arms.pose(
+				made,
+				Arms.look(at, way, back),
+				size * (0.45 + 0.55 * ready),
+				1,
+				1 - 0.88 * shown * Stage.clear(at)
+			)
+		end, function()
+			Arms.drop(made)
 		end)
-		task.delay(BLOW - fall, function()
-			Force.gust(function()
-				return if arm.frame then arm.frame else nil
-			end, size, fall + 0.05, 1.3)
-		end)
-	end
+	end)
+	task.delay(BLOW - fall, function()
+		Force.gust(function()
+			return if arm then arm.frame else nil
+		end, size, fall + 0.05, 1.3)
+	end)
 	task.delay(BLOW, function()
 		local at = goal()
 		local k = size / 2.9
 		Force.ground(at, 2.1 * k, scale, 3.2)
 		-- the one low, wide shock of the whole weapon
-		Force.crown(at + v(0, 0.9, 0), Vector3.yAxis, 4 * k, 0.4)
-		Force.crown(at + v(0, 2.4 * k, 0), Vector3.yAxis, 2 * k, 0.24)
+		Force.crown(at + v(0, 0.5, 0), Vector3.yAxis, 3.4 * k, 0.45)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
 		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)

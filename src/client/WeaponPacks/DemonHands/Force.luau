@@ -14,6 +14,7 @@ local Force = {}
 local ALONG = Enum.ParticleOrientation.VelocityParallel
 local INK = Color3.fromRGB(20, 18, 31)
 local PALE = Color3.fromRGB(255, 196, 170)
+local BREATH = Color3.fromRGB(150, 24, 44)
 local rng = Random.new()
 
 local STAR: Kit.Spec = { -- the moment of contact
@@ -56,7 +57,7 @@ local EMBERS: Kit.Spec = {
 	brightness = 2.6,
 	alpha = { 0, 0, 1 },
 }
-local PUFF: Kit.Spec = { -- clean white air pushed along the ground
+local PUFF: Kit.Spec = { -- the demon's breath, pushed along the ground
 	texture = "rbxasset://textures/particles/smoke_main.dds",
 	size = { 1.2, 3.2, 4.2 },
 	life = { 0.3, 0.6 },
@@ -64,9 +65,18 @@ local PUFF: Kit.Spec = { -- clean white air pushed along the ground
 	spread = 16,
 	drag = 5,
 	rot = { 0, 360 },
-	emission = 0.2,
-	alpha = { 0.55, 0.7, 1 },
+	emission = 0.5,
+	alpha = { 0.6, 0.75, 1 },
 }
+
+-- Seen from behind the wielder a blow is hidden by their own back, so its light is drawn before them.
+local OVER = 6
+local STAR_OVER, LINES_OVER = table.clone(STAR), table.clone(LINES)
+STAR_OVER.zOffset, LINES_OVER.zOffset = OVER, OVER
+
+local function over(at: Vector3, size: number, spec: Kit.Spec, ahead: Kit.Spec): Kit.Spec
+	return if size < 1.5 and (at - workspace.CurrentCamera.CFrame.Position).Magnitude > OVER * 1.7 then ahead else spec
+end
 
 export type Follow = () -> CFrame?
 
@@ -100,12 +110,12 @@ function Force.crown(at: Vector3, way: Vector3, size: number, life: number)
 	end
 	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
 	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude / size
-	local most = 0.5 * math.clamp((far - 0.8) / 1.6, 0, 1) -- one that would fill the view is hardly there
+	local most = 0.38 * math.clamp((far - 0.8) / 1.6, 0, 1) -- one that would fill the view is hardly there
 	Stage.run(life, function(t)
 		local u = t / life
 		local open = 1 - (1 - u) ^ 3
 		local wide = size * (0.35 + 0.75 * open)
-		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (2.1 - 1.8 * u), wide))
+		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (1.5 - 1.25 * u), wide))
 		piece.part.Transparency = 1 - most * (1 - u) ^ 1.3
 	end, function()
 		Stage.give(piece)
@@ -135,7 +145,8 @@ function Force.shards(at: Vector3, way: Vector3, amount: number, speed: number, 
 			local place = at + one.out * (1 - math.exp(-2.4 * t)) / 2.4 + fall
 			local frame = CFrame.new(place) * one.turn * CFrame.Angles(one.spin * t, 0, 0)
 			one.piece.part.CFrame = Stage.at(one.piece, frame, one.size * small)
-			one.piece.part.Transparency = 1 - Stage.clear(place)
+			one.piece.part.Transparency = 1
+				- math.clamp((place - workspace.CurrentCamera.CFrame.Position).Magnitude / 4 - 1.25, 0, 1)
 		end
 	end, function()
 		for _, one in list do
@@ -147,14 +158,14 @@ end
 -- Where a fist met something. `side` is away from the camera's line so the star is not hidden by the wielder.
 function Force.contact(at: Vector3, way: Vector3, size: number, scale: number)
 	Force.crown(at, way, size, 0.25)
-	Kit.burst(STAR, CFrame.new(at), PALE, size, 1)
-	Kit.burst(LINES, Kit.facing(at, way), Stage.GLOW, size, math.ceil(9 * scale))
+	Force.star(at, size * 1.2)
+	Kit.burst(over(at, size, LINES, LINES_OVER), Kit.facing(at, way), Stage.GLOW, size, math.ceil(9 * scale))
 	Kit.burst(EMBERS, Kit.facing(at, way), Stage.EMBER, size, math.ceil(7 * scale))
 	Force.shards(at, way + Vector3.new(0, 0.5, 0), 4 * scale, 26, size)
 end
 
 function Force.star(at: Vector3, size: number)
-	Kit.burst(STAR, CFrame.new(at), PALE, size, 1)
+	Kit.burst(over(at, size, STAR, STAR_OVER), CFrame.new(at), PALE, size, 1)
 end
 
 function Force.embers(at: Vector3, way: Vector3, amount: number, size: number)
@@ -199,13 +210,7 @@ function Force.ground(at: Vector3, size: number, scale: number, life: number)
 	for i = 1, turns do
 		local a = i / turns * math.pi * 2
 		local way = Vector3.new(math.cos(a), 0.12, math.sin(a))
-		Kit.burst(
-			PUFF,
-			Kit.facing(ground + way * size + Vector3.new(0, 0.5, 0), way),
-			Color3.new(1, 1, 1),
-			size * 0.6,
-			1
-		)
+		Kit.burst(PUFF, Kit.facing(ground + way * size + Vector3.new(0, 0.5, 0), way), BREATH, size * 0.6, 1)
 	end
 end
 

@@ -16,11 +16,12 @@ local Stage = require(script.Parent.Stage)
 local Worn = {}
 
 local SIZE = 1.05
-local GROWN = 0.5 -- how much larger they are as a gate: it must be seen past the wielder's back
+local GROWN = 0.7 -- how much larger they are as a gate: it must be seen past the wielder's back
 local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
 local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
 local VEIL = 0.1
+local SHINE = 1.6 -- brightness of the light they carry
 
 local v = Vector3.new
 
@@ -52,6 +53,7 @@ export type Rig = {
 	pushed: number, -- a hit on the gate
 	broken: number, -- the clock until which there is no gate
 	kept: number, -- the clock until which the first draw keeps them out
+	light: PointLight,
 	lag: Vector3, -- how far they trail behind the body
 	last: Vector3,
 	sides: { Side },
@@ -81,6 +83,13 @@ local function sizeOf(rig: Rig): number
 end
 
 local function bodyFrame(rig: Rig): CFrame
+	if own(rig) and ViewAngle.first() then -- the head leans far in a blow: the view is what counts
+		local eye = workspace.CurrentCamera.CFrame
+		local flat = eye.LookVector * v(1, 0, 1)
+		if flat.Magnitude > 0.05 then
+			return CFrame.lookAlong(eye.Position - v(0, 1.5, 0), flat.Unit)
+		end
+	end
 	local ahead = rig.root.CFrame.LookVector * v(1, 0, 1)
 	return CFrame.lookAlong(rig.root.Position, if ahead.Magnitude > 0.05 then ahead.Unit else -Vector3.zAxis)
 end
@@ -114,8 +123,8 @@ end
 local GATE_WAY, GATE_BACK = v(-0.1, 1, -0.08), v(0.12, 0, 1)
 
 local function gate(side: number, pushed: number, first: boolean): CFrame
-	-- two open hands side by side, palms to the enemy: before the wielder's own eyes they stand lower and further out
-	local at = if first then v(2.3, -1.3, -5.2) else v(1.8, 0.1, -2.9)
+	-- two open hands side by side: before the wielder's own eyes they stand further out, with a gap to look through
+	local at = if first then v(2.4, -1, -6) else v(2, 0.3, -2.9)
 	return look(
 		side,
 		at + v(0.25 * pushed, 0, 1.1 * pushed),
@@ -137,6 +146,9 @@ end
 
 local function drop(rig: Rig)
 	rig.alive = false
+	if rig.light.Parent then
+		rig.light.Parent:Destroy()
+	end
 	if rigs[rig.char] == rig then
 		rigs[rig.char] = nil
 	end
@@ -221,6 +233,7 @@ local function step(rig: Rig, dt: number)
 	rig.pushed *= math.exp(-8 * dt)
 	local aim = aimOf(rig, body)
 	local out = Stage.ease(rig.shown, 0, 1)
+	rig.light.Brightness = SHINE * out
 	for _, one in rig.sides do
 		if not one.arm then
 			one.arm = Arms.make(one.side, math.max(rig.scale, 0.5))
@@ -295,6 +308,7 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		pushed = 0,
 		broken = 0,
 		kept = 0,
+		light = Stage.light(root, v(0, 2.6, 3.4), 15),
 		lag = Vector3.zero,
 		last = root.Position,
 		sides = { side(1), side(-1) },

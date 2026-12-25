@@ -57,6 +57,19 @@ local function build(): boolean
 end
 
 -- A copy of piece `name`, shown; nil while the weapon's model is not loaded.
+-- A soft red light, so that the dark skins can be read at night.
+function Stage.light(host: BasePart | Terrain, offset: Vector3, range: number): PointLight
+	local spot = Instance.new("Attachment")
+	spot.Name, spot.Position = "DemonLight", offset
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 128, 112), range, 0, false
+	light.Parent = spot
+	spot.Parent = host
+	return light
+end
+
+local AWAY = CFrame.new(0, 3000, 0)
+
 function Stage.take(name: string): Piece?
 	if not build() then
 		return nil
@@ -68,6 +81,7 @@ function Stage.take(name: string): Piece?
 	end
 	local got = piece :: Piece
 	got.part.Transparency = 0
+	got.part.CFrame = AWAY -- until its user places it: a spare piece still stands where it was used last
 	got.part.Parent = Kit.folder()
 	return got
 end

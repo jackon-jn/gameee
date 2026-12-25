@@ -91,8 +91,8 @@ local pack = {
 		local way = if root then root.CFrame.LookVector else Vector3.yAxis
 		local side = if root then root.CFrame.RightVector * (if step % 2 == 0 then 1 else -1) else Vector3.xAxis
 		local near = isOwn(held.char) and ViewAngle.first()
-		local seen = at + side * (if near then 0.4 else 1.3) - way * 0.4 + Vector3.new(0, 0.5, 0)
-		Force.star(seen, if near then 0.4 else 0.6)
+		local seen = at + side * (if near then 0.4 else 1.5) - way * 0.4 + Vector3.new(0, 0.9, 0)
+		Force.star(seen, if near then 0.4 else 0.9)
 		Force.embers(seen, side + way * 0.5, 5 * held.scale, 0.8)
 	end,
 
