@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
+local Status = require(script.Parent.Parent.Abilities.Status)
 local Harm = require(script.Parent.Parent.Combat.Harm)
 local Frontier = require(script.Parent.Parent.Frontier)
 
@@ -16,7 +17,12 @@ type Fight = {
 	counts: ((Player) -> boolean)?,
 	base: number, -- the health it stood up with
 	struck: { [number]: number }, -- by UserId: when each player last hurt it
+	heldUntil: number, -- os.clock() before which its health is not set
 }
+
+-- Cracked Luck (Abilities/Types/Mirrors) takes half of what its target heals and cannot tell more health from healing.
+-- Its loop runs up to this much longer than its mark.
+local LUCK_TAIL = 2
 
 local fights: { [Model]: Fight } = {}
 
@@ -26,7 +32,7 @@ local Credit = {}
 function Credit.open(model: Model, counts: ((Player) -> boolean)?): BossCredit.Ledger
 	local ledger = BossCredit.new()
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
-	fights[model] = { ledger = ledger, counts = counts, base = humanoid.MaxHealth, struck = {} }
+	fights[model] = { ledger = ledger, counts = counts, base = humanoid.MaxHealth, struck = {}, heldUntil = 0 }
 	model.Destroying:Once(function()
 		fights[model] = nil
 	end)
@@ -57,14 +63,21 @@ function Credit.mended(helper: Player, patient: Player, at: Vector3, restored: n
 	end
 end
 
--- As much health as its fighters of the last FIGHTING_FOR seconds call for, keeping the share of it that is left.
-local function rescale(fight: Fight, humanoid: Humanoid)
+-- As much health as its fighters call for, keeping the share of it that is left. A fighter hurt it in the last
+-- FIGHTING_FOR seconds and has done enough to be paid, so nobody makes it tougher for others with a tap now and then.
+local function rescale(fight: Fight, model: Model, humanoid: Humanoid)
+	if Status.has(model, "CrackedLuck") then
+		fight.heldUntil = os.clock() + LUCK_TAIL
+	end
+	if os.clock() < fight.heldUntil then
+		return
+	end
 	local fighters = 0
 	for id, at in fight.struck do
-		if os.clock() - at <= BossCredit.FIGHTING_FOR then
-			fighters += 1
-		else
+		if os.clock() - at > BossCredit.FIGHTING_FOR then
 			fight.struck[id] = nil
+		elseif (fight.ledger.dealt[id] or 0) >= BossCredit.MIN_SHARE then
+			fighters += 1
 		end
 	end
 	local most = math.round(fight.base * BossCredit.scale(fighters))
@@ -89,7 +102,7 @@ Harm.onDealt(function(attacker, target, damage)
 	if who then
 		fight.struck[who] = os.clock()
 	end
-	rescale(fight, humanoid)
+	rescale(fight, target, humanoid)
 end)
 
 return Credit

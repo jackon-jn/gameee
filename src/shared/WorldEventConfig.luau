@@ -2,9 +2,8 @@
 -- Numbers and pure maths for the world event and personal loot (docs/MVP-SPEC.md "World event", "Personal loot"):
 -- when a beacon is lit, which bosses each site may call and how likely each is, and what it pays (who is paid, and which
 -- part of it: BossCredit). Checked by WorldEventConfig.spec.
-local Bosses = require(script.Parent.Bosses)
-local WorldLayout = require(script.Parent.WorldLayout)
-
+-- It requires other modules only inside the functions that need them: the map tools load a copy of it that has no
+-- parent (tools/world Kit.shared).
 local C = {}
 
 -- Schedule, in seconds. No fixed minute: each server draws its own waits.
@@ -56,10 +55,21 @@ C.SHOW_BEFORE_TAKE = 1 -- seconds a drop stands before its owner's client takes 
 
 export type Pick = { site: string, boss: string, weight: number }
 
--- What may come next, each site with each of its bosses: not at the site of the event before (`last`) nor at one that is
--- `shut`. `rank` is the ReaderRank in the middle of the players here (1 + the chapters they finished): a fresh server
+-- True where a boss may stand up by itself: neither in a safe zone nor in a village.
+function C.openAt(at: Vector3): boolean
+	local Villages = require(script.Parent.Villages)
+	local WorldLayout = require(script.Parent.WorldLayout)
+	local Zones = require(script.Parent.ZoneDiscovery)
+	local zone = Zones.zoneAt(WorldLayout.ZONES, at)
+	return not (zone and (zone.safe or Villages[`village{zone.id}`]))
+end
+
+-- What may come next, each site with each of its bosses: not at one that is `shut`, nor at the site of the event before
+-- (`last`) while another is open. `rank` is the ReaderRank in the middle of the players here (1 + the chapters they finished): a fresh server
 -- mostly meets the easier pairs, one of old readers the harder ones, and every pair stays possible.
 function C.picks(rank: number, last: string?, shut: { [string]: boolean }): { Pick }
+	local Bosses = require(script.Parent.Bosses)
+	local WorldLayout = require(script.Parent.WorldLayout)
 	local ready = math.map(math.clamp(rank, 1, C.READY.rank), 1, C.READY.rank, C.READY.from, C.READY.to)
 	local picks = {}
 	for _, site in WorldLayout.WILD_SITES do
@@ -71,7 +81,7 @@ function C.picks(rank: number, last: string?, shut: { [string]: boolean }): { Pi
 			table.insert(picks, { site = site.id, boss = boss, weight = C.MISFIT ^ math.abs(hard - ready) })
 		end
 	end
-	return picks
+	return if #picks == 0 and last then C.picks(rank, nil, shut) else picks
 end
 
 -- The entry of `list` a roll `r` in [0, 1) lands on. Every entry has a `weight`.

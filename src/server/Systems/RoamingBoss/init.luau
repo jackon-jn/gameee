@@ -99,23 +99,23 @@ end
 
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
 
--- The point of its circuit it stands up at: any that is not close to a new player.
-local function startAt(points: { Vector3 }): number
+-- A point of its circuit it may stand up at: outside the villages, and not close to a new player unless an admin calls
+-- it. Nil while there is none.
+local function startAt(points: { Vector3 }): number?
 	local clear = {}
 	for i, p in points do
-		if not Newcomers.near(p, WorldEventConfig.NEW_CLEAR) then
+		if WorldEventConfig.openAt(p) and (forced or not Newcomers.near(p, WorldEventConfig.NEW_CLEAR)) then
 			table.insert(clear, i)
 		end
 	end
-	return if #clear > 0 then clear[math.random(#clear)] else math.random(#points)
+	return if #clear > 0 then clear[math.random(#clear)] else nil
 end
 
--- Runs one life of the giant; returns when it dies or is removed.
-local function live(points: { Vector3 })
+-- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed.
+local function live(points: { Vector3 }, waypoint: number)
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
-	local waypoint = startAt(points)
 	local start = points[waypoint]
 	-- PivotTo moves every part: the joints only drag their parts once the model is in the workspace.
 	model:PivotTo(CFrame.new(start.X, groundY(start.X, start.Z, 0) + 0.5, start.Z))
@@ -554,11 +554,18 @@ function RoamingBoss.start()
 	Net.declare("RoamingBoss.Stomp")
 	workspace:SetAttribute("GolemAlive", false)
 	local points = circuit()
+	local due = 0
 	while true do
+		local from: number?
+		repeat
+			task.wait(0.5)
+			from = if forced or os.clock() >= due then startAt(points) else nil
+		until from
+		forced = false
 		-- a broken life must not stop the boss for good: clear what is left of it, then respawn as usual
 		local ok = xpcall(live, function(err)
 			warn(`RoamingBoss: {err}`)
-		end, points)
+		end, points, from :: number)
 		if not ok then
 			workspace:SetAttribute("GolemAlive", false)
 			for _, model in workspace:GetChildren() do
@@ -567,11 +574,7 @@ function RoamingBoss.start()
 				end
 			end
 		end
-		local due = os.clock() + Bosses.away(RULES.respawn, math.random())
-		while os.clock() < due and not forced do
-			task.wait(0.5)
-		end
-		forced = false
+		due = os.clock() + Bosses.away(RULES.respawn, math.random())
 	end
 end
 

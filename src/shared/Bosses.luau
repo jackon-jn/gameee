@@ -58,7 +58,7 @@ Bosses.GOLEM = {
 	gold = 800,
 	item = "GolemCore",
 	itemCount = 1,
-	respawn = 900, -- seconds after death
+	respawn = 900, -- seconds after death, the middle of what Bosses.away draws
 	danger = 3, -- skulls on the nameplate and the map; the Golem is optional: roads go round its loop
 }
 

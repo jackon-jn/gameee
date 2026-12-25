@@ -69,7 +69,21 @@ return function()
 	for id in C.BOSSES do
 		shut[id] = true
 	end
-	assert(#C.picks(3, nil, shut) == 0, "nothing to draw while every site is shut")
+	assert(#C.picks(3, nil, shut) == 0 and #C.picks(3, "BarrowCamp", shut) == 0, "nothing to draw while all are shut")
+	shut.BarrowCamp = nil :: any
+	local again = C.picks(3, "BarrowCamp", shut)
+	assert(#again > 0 and again[1].site == "BarrowCamp", "the last site comes again when it is the only open one")
+
+	assert(not C.openAt(Vector3.zero), "nothing stands up in the hub")
+	assert(not C.openAt(Vector3.new(933, 0, 933)), "nor in Riverbend, which the golem walks through")
+	for _, site in WorldLayout.WILD_SITES do
+		assert(not C.BOSSES[site.id] or C.openAt(Vector3.new(site.at.X, 0, site.at.Y)), `{site.id} is in open country`)
+	end
+	local open = 0
+	for _, p in WorldLayout.GOLEM.circuit do
+		open += if C.openAt(Vector3.new(p.X, 0, p.Y)) then 1 else 0
+	end
+	assert(open >= 5, `the golem keeps points to stand up at: {open}`)
 	local drawn: { [string]: boolean } = {}
 	for i = 0, 999 do
 		local p = C.draw(C.picks(1, nil, {}), i / 1000)
