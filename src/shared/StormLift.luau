@@ -10,7 +10,7 @@ StormLift.HIGH = 16.5 -- studs above the floor, just out of the top of the torna
 StormLift.SLAM = 0.1 -- seconds from up there into the ground; it ends as the damage falls
 StormLift.DOWN = 0.55 -- seconds they stay pinned
 StormLift.UP = 0.3 -- seconds to stand up again, for a body without physics
-StormLift.RING = 3 -- studs from the middle, for all but the first
+StormLift.RING = 2 -- studs from the middle, for all but the first
 
 -- Is this one too strong to be caught, or moved by nobody? Such a target only takes the damage.
 function StormLift.heavy(target: Model): boolean

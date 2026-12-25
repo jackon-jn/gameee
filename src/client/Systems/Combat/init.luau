@@ -1260,9 +1260,8 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 			local storm = if full then WeaponPowers.DATA[name].burst.storm else nil
 			if storm then
 				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
-				-- players are struck only if they still stand there when the blow falls
 				local caught = {}
-				for _, target in Weapons.inBox(char, CFrame.new(at), size, false) do
+				for _, target in Weapons.inBox(char, CFrame.new(at), size, true) do
 					if not target:HasTag(CivilianConfig.TAG) then
 						table.insert(caught, target)
 					end
@@ -1273,7 +1272,8 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 					return
 				end
 				task.delay(storm.delay, function()
-					for _, target in Weapons.inBox(char, CFrame.new(at), size, true) do
+					local near = Vector3.new(storm.blast * 2, size.Y, storm.blast * 2)
+					for _, target in Weapons.inBox(char, CFrame.new(at), near, true) do
 						if not table.find(caught, target) then
 							table.insert(caught, target)
 						end

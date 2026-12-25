@@ -76,9 +76,9 @@ local function heldBack(character: Model): boolean
 end
 
 -- Holds a struck enemy where it stands: it neither walks nor strikes. Bosses are too strong for it.
--- `free`: something else moves its body meanwhile.
+-- `free`: a storm has it: that moves its body meanwhile, and holds a player for all of `seconds` too.
 local function stun(target: Model, seconds: number, free: boolean?)
-	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") or not Status.stun(target, seconds) then
+	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") or not Status.stun(target, seconds, free) then
 		return
 	end
 	local root = rootOf(target)
@@ -188,7 +188,7 @@ local function land(root: BasePart, character: Model, data: Weapons.Weapon, weap
 end
 
 -- Drags one caught by a storm to `spot` on the floor, throws it `high` studs up, tumbling, and drives it into the ground
--- when `delay` is over (times: StormLift). A body that a script moves is only told where it ends up.
+-- when `delay` is over (times: StormLift). One caught too late for the throw is only held on the spot until then. A body that a script moves is only told where it ends up.
 local lifted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	if lifted[target] or StormLift.heavy(target) then
@@ -216,7 +216,8 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	move.Attachment0 = grip
 	move.MaxForce, move.Responsiveness = math.huge, 200
 	move.Position = spot + Vector3.new(0, 3, 0)
-	move.MaxVelocity = math.max((move.Position - root.Position).Magnitude / StormLift.PULL, 4)
+	move.MaxVelocity =
+		math.max((move.Position - root.Position).Magnitude / math.min(StormLift.PULL, delay - StormLift.SLAM), 4)
 	move.Parent = grip
 	local tumble = Instance.new("AngularVelocity")
 	tumble.Attachment0 = grip
@@ -225,11 +226,13 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	tumble.Enabled = false
 	tumble.Parent = grip
 	grip.Parent = root
-	task.delay(StormLift.PULL, function()
-		move.Position = spot + Vector3.new(0, high, 0)
-		move.MaxVelocity = high / StormLift.RISE * 1.3
-		tumble.Enabled = true
-	end)
+	if delay >= StormLift.PULL + StormLift.RISE + StormLift.SLAM then
+		task.delay(StormLift.PULL, function()
+			move.Position = spot + Vector3.new(0, high, 0)
+			move.MaxVelocity = high / StormLift.RISE * 1.3
+			tumble.Enabled = true
+		end)
+	end
 	task.delay(delay - StormLift.SLAM, function()
 		tumble:Destroy()
 		local flat = Instance.new("AlignOrientation") -- onto its back
@@ -251,7 +254,8 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	end)
 end
 
--- The storm of a full weapon: whoever stands in it is thrown into the sky, then the blow falls and nails them down.
+-- The storm of a full weapon: whoever stands in it or walks into it, players too, is dragged to its middle and thrown
+-- into the sky. Then the blow falls: it nails them down and strikes whoever else is close to the middle.
 local function storm(
 	character: Model,
 	data: Weapons.Weapon,
@@ -262,19 +266,31 @@ local function storm(
 )
 	local size = Vector3.new(raised.radius * 2, STORM_TALL, raised.radius * 2)
 	local frame = CFrame.new(at)
-	-- players are never lifted (their own client moves them): the blow strikes those who still stand there when it falls
-	local caught = StormLift.order(Harm.only(character, Weapons.inBox(character, frame, size, false)), at)
+	local ends = os.clock() + raised.delay
+	local caught = StormLift.order(Harm.only(character, Weapons.inBox(character, frame, size, true)), at)
 	local ground, high = StormLift.room(at, caught)
 	for i, target in caught do
 		lift(target, ground + StormLift.spot(i, #caught), high, raised.delay)
 	end
-	task.delay(raised.delay, function()
+	task.spawn(function()
+		while ends - os.clock() > StormLift.PULL + 0.1 do -- later than that nobody could be dragged in any more
+			task.wait(0.1)
+			for _, target in Harm.only(character, Weapons.inBox(character, frame, size, true)) do
+				local root = rootOf(target)
+				if root and not root.Anchored and not table.find(caught, target) then
+					table.insert(caught, target)
+					lift(target, ground + StormLift.spot(#caught, #caught), high, ends - os.clock())
+				end
+			end
+		end
+		task.wait(ends - os.clock())
 		if not character.Parent then
 			return
 		end
-		for _, target in hurtable(character, Weapons.inBox(character, frame, size, true), weapon, blow.step) do
+		local near = Vector3.new(raised.blast * 2, STORM_TALL, raised.blast * 2)
+		for _, target in hurtable(character, Weapons.inBox(character, frame, near, true), weapon, blow.step) do
 			if not table.find(caught, target) then
-				table.insert(caught, target) -- walked in later
+				table.insert(caught, target)
 			end
 		end
 		for _, target in caught do

@@ -222,13 +222,13 @@ function Status.unspeed(target: Model, key: string)
 	Pace.set(target, `pace:{key}`)
 end
 
-local function firm(target: Model, body: Body, time: number): number
+local function firm(target: Model, body: Body, time: number, whole: boolean?): number
 	-- Players: at most 1.2 s, and 3 s without another one after it.
-	if body.immune > os.clock() then
+	if body.immune > os.clock() and not whole then
 		return 0
 	end
 	local person = Players:GetPlayerFromCharacter(target) ~= nil
-	local length = if person then math.min(time, 1.2) else time
+	local length = if person then math.min(time, if whole then time else 1.2) else time
 	body.immune = os.clock() + length + (if person then 3 else 0.5)
 	return length
 end
@@ -243,9 +243,10 @@ function Status.root(target: Model, time: number): boolean
 	return length > 0
 end
 
--- Can do nothing at all.
-function Status.stun(target: Model, time: number): boolean
-	local length = firm(target, bodyOf(target), time)
+-- Can do nothing at all. `whole`: for something that carries the body (the Sandstorm): a player is held for all of `time`
+-- too, whatever stunned it before.
+function Status.stun(target: Model, time: number, whole: boolean?): boolean
+	local length = firm(target, bodyOf(target), time, whole)
 	if length > 0 then
 		Pace.set(target, "stun", 0)
 		timed(target, "stun", length, "Stunned")

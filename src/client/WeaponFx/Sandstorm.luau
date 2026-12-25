@@ -442,7 +442,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		Kit.shape("ring", {
 			cframe = CFrame.new(ground + Vector3.new(0, 0.3, 0)),
 			from = Vector3.new(3, 2.4, 3),
-			to = Vector3.new(radius * 2.2, 0.4, radius * 2.2),
+			to = Vector3.new(power.blast * 2.4, 0.4, power.blast * 2.4),
 			color = glow,
 			life = 0.3,
 			alpha = { 0.1, 1 },
@@ -452,7 +452,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		Kit.burst(SandBolt.SPRAY, CFrame.new(ground), SAND, 2.4, 70) -- a crown of sand
 		Kit.burst(SoulKit.INKBURST, CFrame.new(ground + Vector3.new(0, 1, 0)), DARK, 1.2, 7)
 		if floor then
-			Kit.crater(floor, radius * 0.55, 11, 1.3, false)
+			Kit.crater(floor, power.blast * 0.95, 11, 1.3, false)
 			Kit.fling(floor, 18, 46, 0.7)
 		end
 		Feel.shake(0.7, ground, 80)
