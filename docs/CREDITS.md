@@ -233,6 +233,8 @@ Used by id in `src/client/WeaponPacks/FateCards/Voice.luau`. "PSE" is Pro Sound 
 | Block (`fatecards_guard`) | 103741690237154 |
 | Deck and book (`fatecards_deck`, `fatecards_page`) | 128706455708345, 97759787345448, 128266063262896 |
 
+Except for the two PSE sounds, the uploaders state no source or licence, and 97759787345448 ("DDLC - pageflip") is by its name taken from another game. **To be replaced before a public release.**
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
