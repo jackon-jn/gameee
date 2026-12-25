@@ -11,11 +11,11 @@ LightingPresetConfig.GOLDEN_TO = 17.2
 -- open land use it; lairs, far landmarks and the night keep their own dark moods (Ambience/Moods, Kingdoms).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.22,
-		color = Color3.fromRGB(242, 206, 160), -- honey-cream haze near the ground
-		decay = Color3.fromRGB(240, 196, 160), -- pale peach horizon: far hills fade to cream, not terracotta
+		density = 0.28,
+		color = Color3.fromRGB(237, 167, 140), -- the reference's warm pink-gold sky
+		decay = Color3.fromRGB(240, 150, 120), -- peach horizon
 		glare = 0.9,
-		haze = 1.2,
+		haze = 2,
 	},
 	lighting = {
 		brightness = 2.8,
@@ -29,8 +29,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(255, 240, 216),
 	},
 	sunRays = { intensity = 0.2 },
-	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
-	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
+	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
+	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(255, 190, 160), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -96,9 +96,9 @@ LightingPresetConfig.ECLIPSE = {
 	tint = Color3.fromRGB(255, 214, 204),
 	saturation = 0.12,
 	contrast = 0.12,
-	cover = 0.55,
-	cloudDensity = 0.7,
-	cloudColor = Color3.fromRGB(130, 20, 18),
+	cover = 1, -- the whole sky red: the default skybox is blue
+	cloudDensity = 0.75,
+	cloudColor = Color3.fromRGB(110, 4, 6),
 	rays = 0,
 	motes = 0,
 	bloom = 0.4,
