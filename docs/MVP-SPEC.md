@@ -859,7 +859,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Omen of the day (shared `OmenConfig`, server `Omen`, client `Banners`)
 
-- `OmenConfig.today(os.time())` picks one of `OMENS` per UTC day (the same on every server); the server sets the workspace attribute `Omen` to its id and moves it on at UTC midnight. Featured mini-boss: `RoamingMiniBoss` pays `GOLD_SCALE` x gold and `ITEM_SCALE` x items to everyone in loot range. Stars: the server `WorldClock` multiplies both rare-weather gaps by `STAR_GAP_SCALE`. The client shows the omen's toast after the intro and when it changes. Nothing is saved; no remotes.
+- `OmenConfig.today(os.time())` picks one of `OMENS` per UTC day (the same on every server); the server sets the workspace attribute `Omen` to its id and moves it on at UTC midnight. Featured mini-boss: `RoamingMiniBoss` pays `GOLD_SCALE` x gold and `ITEM_SCALE` x items to everyone it pays (see "Boss credit"). Stars: the server `WorldClock` multiplies both rare-weather gaps by `STAR_GAP_SCALE`. The client shows the omen's toast after the intro and when it changes. Nothing is saved; no remotes.
 
 ### Invites (shared `ReferralConfig`, server `Referral`, `PlayerData` messages)
 
@@ -1124,13 +1124,13 @@ Measured on Gameeee before the change: almost every destination (waystones, ches
 
 Who is paid for the event boss, the three wardens and the golem, and how much. Until 2026-12-26 it was everyone near the body, so watching paid as much as fighting.
 
-- **Damage.** The server keeps one ledger for each standing boss. Every hit that Combat's `Harm` lands on it adds the health it really took, as a share of the boss's whole health, to the attacker (a tamed or summoned creature's hit counts for its master). Damage past the health that was left counts for nothing. What the boss heals comes off everyone's part alike, so a boss that healed up again owes nobody.
+- **Damage.** The server keeps one ledger for each standing boss. Every hit that Combat's `Harm` lands on it adds the health it really took, as a share of the boss's whole health, to the attacker (a summoned creature's hit counts for its master), with the bonus a staggered golem takes. Damage past the health that was left counts for nothing. What the boss heals comes off everyone's part alike, so a boss that healed up again owes nobody, helpers included.
 - **Help.** Mending a limb of another player (`Limbs`, which spends the helper's own splint or bandage) within `HELP_RANGE` (150 studs) of the boss counts as help. It must give limb health back (a whole limb takes no bandage), and the player who is mended must already be in the fight and earn a reward by damage.
 - **Parts.** Whoever dealt at least `MIN_SHARE` (2%) of the boss's health is paid: `FLOOR` (60%) of the gold, and the other 40% by their damage against the top fighter's. A helper gets `FLOOR`. Items, first aid and the memory book entry are the same for everyone who is paid. It is no split: nobody gets less because more people fought.
 - **Idle players** get nothing, wherever they stand.
 - **Leaving.** The ledger is kept by UserId: a player who died, walked off or came back to the same server before the fall is still paid. A player who may not enter the region where the boss fell is not (`Frontier.allows`).
 - **Abuse.** Clients send nothing to it. One hit at the end earns nothing below 2%; two players who only mend each other earn nothing; mending many times earns the floor once. Bosses that an admin starts pay in the same way.
-- **Not covered.** Sea monsters (`SeaMonsters`) still pay everyone within their own `lootRadius`. A boss that healed and then falls to one blow credits that blow a little low, since the ledger learns of the healing from the next hit.
+- **Not covered.** Sea monsters (`SeaMonsters`) still pay everyone within their own `lootRadius`. A boss that healed and then falls to one blow credits that blow a little low, since the ledger learns of the healing from the next hit. Blood's Fair Trade is a swap and no hit: the health it takes (30 at most) counts for whoever hit last. A player whose save is still loading when the boss falls gets nothing.
 
 ### Personal loot (server `Loot`, client `Loot`)
 

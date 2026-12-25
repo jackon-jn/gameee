@@ -65,4 +65,22 @@ return function()
 	assert(near(parts[5], FLOOR), "mending a fighter earns the floor")
 	assert(parts[6] == nil and parts[7] == nil, "mending a watcher or another helper earns nothing")
 	assert(near(parts[1], 1), "a fighter who also mends keeps their own part")
+
+	-- a boss that went home and healed up owes last fight's helper nothing
+	l = BossCredit.new()
+	BossCredit.hit(l, 1, 500, 500, 1000)
+	BossCredit.mended(l, 5, 1, 40)
+	BossCredit.hit(l, 1, 100, 900, 1000)
+	BossCredit.hit(l, 1, 900, 0, 1000)
+	parts = BossCredit.parts(l)
+	assert(near(parts[1], 1) and parts[5] == nil, "help is forgotten with the fight it was given in")
+
+	-- health lost between two hits (a stagger's bonus) goes to the first of them, or to nobody
+	l = BossCredit.new()
+	BossCredit.hit(l, 1, 100, 900, 1000)
+	BossCredit.hit(l, 2, 100, 750, 1000)
+	assert(near(l.dealt[1], 0.15) and near(l.dealt[2], 0.1), "a bonus counts for the hit that caused it")
+	BossCredit.hit(l, nil, 100, 650, 1000)
+	BossCredit.hit(l, 1, 100, 500, 1000)
+	assert(near(l.dealt[1], 0.25) and near(l.dealt[2], 0.1), "a bonus on a hit that counts for nobody does too")
 end

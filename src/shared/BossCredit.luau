@@ -7,12 +7,16 @@ BossCredit.MIN_SHARE = 0.02 -- of the boss's health a player must have taken off
 BossCredit.FLOOR = 0.6 -- of the full reward for everyone who is paid; the rest follows their damage against the top one's
 BossCredit.HELP_RANGE = 150 -- studs from the boss within which mending a fighter counts
 
+local WHOLE = 1e-6 -- share of health under which a boss counts as unhurt
+
 -- Players by UserId. `dealt` is the damage of each that still stands, as a share of the boss's whole health, so more or
--- less MaxHealth moves nothing. `mended` lists the players each helper mended. `left` is the boss's share of health.
+-- less MaxHealth moves nothing. `mended` lists the players each helper mended. `left` is the boss's share of health
+-- after the last hit, and `last` who dealt that hit (nil: nobody who counts).
 export type Ledger = {
 	dealt: { [number]: number },
 	mended: { [number]: { [number]: boolean } },
 	left: number,
+	last: number?,
 }
 
 function BossCredit.new(): Ledger
@@ -20,16 +24,24 @@ function BossCredit.new(): Ledger
 end
 
 -- One hit of `damage` that left the boss at `health`, by `who` (nil: it counts for nobody). Damage past the health that
--- was left counts for nothing, and what the boss healed since comes off everyone's part alike, so a boss that healed
--- up again owes nobody.
+-- was left counts for nothing. What the boss lost since the last hit without one (a staggered golem takes half as much
+-- again) goes to who dealt that hit. What it healed since comes off everyone's part alike, and a boss that healed up
+-- again owes nobody, helpers included.
 function BossCredit.hit(ledger: Ledger, who: number?, damage: number, health: number, maxHealth: number)
 	local before = if health > 0 then math.min((health + damage) / maxHealth, 1) else ledger.left
+	if ledger.last and before < ledger.left then
+		ledger.dealt[ledger.last] += ledger.left - before
+	end
 	ledger.left = math.max(health, 0) / maxHealth
+	ledger.last = who
 	local sum = 0
 	for _, share in ledger.dealt do
 		sum += share
 	end
 	local standing = 1 - before
+	if standing < WHOLE then
+		ledger.mended = {}
+	end
 	if sum > standing then
 		for id, share in ledger.dealt do
 			ledger.dealt[id] = share * standing / sum
