@@ -210,8 +210,11 @@ end
 local SNAP = 0.8 -- seconds until the last of it is gone
 local function snap(rig: Rig, near: boolean, bits: number)
 	local last = rig.lyre
+	if not last then
+		return
+	end
 	local yoke, foot = Stage.take("Yoke", BAR), Stage.take("Yoke", BAR)
-	if not (last and yoke and foot) then
+	if not (yoke and foot) then
 		return
 	end
 	local half, by = last.half, Vector3.new(last.wide, 2.2, 2.6)
