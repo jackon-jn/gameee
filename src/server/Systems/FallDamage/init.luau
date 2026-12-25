@@ -1,6 +1,7 @@
 --!strict
 -- Fall damage: the server follows each character's height and takes health when it lands after a long drop. The client
--- sends nothing. No damage in the hub, on safe ground (Pvp.safe), on water, while surfing, seated or carried (PlatformStand); a ForceField protects.
+-- sends nothing. No damage in the hub, on safe ground (Pvp.safe), on water, while surfing, seated or carried
+-- (PlatformStand); a ForceField protects.
 -- ponytail: trusts the replicated position, as all movement here does; Server Authority would be the real fix.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
