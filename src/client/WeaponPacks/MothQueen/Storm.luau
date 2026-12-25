@@ -151,7 +151,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local _, box = Dust.box(main)
 		size = box
 	end
-	local height = math.clamp(size.Y, 4, 15)
+	local height = math.clamp(size.Y, 4, 20)
 	local place = at + Vector3.new(0, height / 2, 0)
 	local function middle(): Vector3
 		if main and main.Parent then
@@ -180,7 +180,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			table.insert(from, at + Vector3.new(math.cos(turn) * 7, 0.4, math.sin(turn) * 7))
 		end
 		if main then
-			cover(main, from, 63, math.clamp(height / 5, 1, 2.4), start)
+			cover(main, from, 63, math.clamp(height / 5, 1, 3.2), start)
 		end
 		for i = 2, math.min(#caught, 5) do
 			cover(caught[i], from, 9, 1, start)
