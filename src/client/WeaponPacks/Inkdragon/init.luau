@@ -417,8 +417,8 @@ local function raise(held: Held)
 		local give = if since < 0.5 then 1.3 * math.exp(-since * 9) * math.cos(since * 14) else 0
 		return root.CFrame * CFrame.new(0, if eyes then -0.5 else 0, give)
 	end
-	local thin = if eyes then 0.45 else 1
-	for i, width in { 1.05, 0.6 } do
+	local thin = if eyes then 0.9 else 1
+	for i, width in { 0.85, 0.5 } do
 		strokes[i] = Ink.stroke({
 			path = guardPath(3 - 2 * i),
 			count = 7,
@@ -485,7 +485,7 @@ local function block(held: Held, kind: string, mine: boolean)
 			drops = 12,
 		})
 		Ink.splash(at.Position, at.LookVector, 1.1 * small, 22)
-		Ink.star(at.Position, rad(30), if small < 1 then 2.6 else 7.5, 0.3)
+		Ink.star(at.Position, rad(30), if small < 1 then 2.2 else 6, 0.3)
 	else
 		-- it tears in two
 		Kit.play("ink_heavy", at.Position)
