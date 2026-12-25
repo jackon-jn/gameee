@@ -74,14 +74,14 @@ BossPhases.onPhase(function(model: Model, bossId: string, phase: number)
 		return
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local limit = limits[model]
-	if not limit then
-		limit = os.clock() + C.ECLIPSE.fight
+	local limit = limits[model] or os.clock() + C.ECLIPSE.fight
+	if not limits[model] then
 		limits[model] = limit
 		model.Destroying:Once(function()
 			limits[model] = nil
 		end)
-	elseif os.clock() >= limit then
+	end
+	if os.clock() >= limit then
 		return
 	end
 	hold(model, true)
