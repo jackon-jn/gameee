@@ -97,9 +97,9 @@ local function build(): Sand
 	local all: { Piece } = {}
 	local ring = disc(all, 1.5, 0.2, 2.2, 0.7, 16, 0.35, { TAN, PALE })
 	flow(ring, grain(-1), TAN, 0.6, 30, true, false)
-	local top = disc(all, 1.25, 0.25, 9, 0.65, 40, 0.1, { TAN, PALE, DEEP })
+	local top = disc(all, 1.25, 0.25, 9, 0.7, 60, 0.05, { TAN, PALE, DEEP })
 	flow(top, grain(-7), PALE, 1, 50, true, false)
-	local neck = disc(all, 0.7, 0.35, 12, 0.55, 30, 0.12, { TAN, DEEP })
+	local neck = disc(all, 0.7, 0.35, 12, 0.6, 40, 0.08, { TAN, DEEP })
 	local base = disc(all, 1.8, 0.2, 4, 0.75, 16, 0.45, { TAN, PALE })
 	local wisps = {}
 	for _ = 1, 2 do
@@ -175,16 +175,16 @@ function SandFloat.step(
 	end
 	local flat = CFrame.fromRotationBetweenVectors(Vector3.yAxis, normal)
 	local facing = root.CFrame.Rotation
-	local function put(one: Piece, frame: CFrame, share: number)
+	local function put(one: Piece, frame: CFrame, share: number, amount: number?)
 		one.part.CFrame = frame * CFrame.Angles(0, one.turn * sand.t, 0)
 		for _, each in one.flows do
-			each.emitter.Rate = each.rate * share * scale
+			each.emitter.Rate = each.rate * share * (amount or scale)
 		end
 	end
 	local sole = Vector3.new(at.X, feet + lift, at.Z)
 	put(sand.ring, CFrame.new(ground + 0.3 * normal) * flat, calm)
-	put(sand.disc, CFrame.new(sole - Vector3.new(0, 0.15, 0)), carried)
-	put(sand.neck, CFrame.new(sole:Lerp(ground, 0.45)), carried)
+	put(sand.disc, CFrame.new(sole - Vector3.new(0, 0.15, 0)), carried, 1) -- what carries the body shows in full on every machine
+	put(sand.neck, CFrame.new(sole:Lerp(ground, 0.45)), carried, 1)
 	put(sand.base, CFrame.new(ground + 0.35 * normal) * flat, carried * (1 - 0.6 * move))
 	for i, wisp in sand.wisps do
 		local side = if i == 1 then -SIDE else SIDE

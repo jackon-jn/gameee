@@ -53,4 +53,16 @@ Hits fill the Tool attribute `Charge` (0 to 5), and the next blow is the Sandsto
 - The storm grows with the body it throws, so a giant is not taller than its tornado.
 - Look: layers of soft sand clouds in the shape of a funnel. No strips and no thin coils: the user rejected both.
 
+## Carried by the sand
+A full staff (`Charge` 5) lifts its owner, so both sides see that the next blow is the Sandstorm. Looks only: speed, jump and hitbox stay the same.
+
+| State | Body (`AnimSets.hover`, `stepHover` in `Systems/CharacterAnims`) | Sand (`WeaponFx/SandFloat`) |
+|---|---|---|
+| Staff in hand, not full | normal | a little creeps round the feet |
+| Full, standing | 1.4 studs up, breathing slowly | a turning disc under the soles, a wisp on each side |
+| Full, moving | leans into the way, legs still | a low trail |
+
+- Off during dash, jump, fall, crouch, crawl, parkour and flips, when the staff is put away, and for the own body in first person. A low roof limits the lift.
+- The disc keeps all its particles on every quality tier: with fewer, the body seems to hang in the air.
+
 Passives: Scouring Wind (30% more damage over 3 s), Oasis (heals 5% of the damage), Buried Alive (+50% on enemies under 30% health).
