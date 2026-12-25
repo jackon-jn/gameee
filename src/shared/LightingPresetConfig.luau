@@ -61,10 +61,10 @@ LightingPresetConfig.CAPITAL = {
 		atmoColor = Color3.fromRGB(58, 70, 104),
 		decay = Color3.fromRGB(42, 52, 84),
 		tint = Color3.fromRGB(216, 224, 246),
-		ambient = Color3.fromRGB(70, 82, 112),
-		outdoor = Color3.fromRGB(78, 92, 128),
+		ambient = Color3.fromRGB(112, 122, 158), -- a step under the open land's night, so the lanterns stand out
+		outdoor = Color3.fromRGB(100, 114, 156),
 	},
-	rain = {
+	rain = { -- noon only, on top of Palettes.OVERLAYS.Rain (the rain everywhere else and at every other hour)
 		brightness = 1.2,
 		exposure = 0.15,
 		density = 0.38,

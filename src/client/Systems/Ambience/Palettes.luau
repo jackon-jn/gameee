@@ -79,21 +79,21 @@ local DAY: Look = {
 -- A blue night you can still read: grey-blue haze thickens the distance, while a raised neutral
 -- ambient keeps the player's own character readable up close.
 local NIGHT: Look = {
-	ambient = c(92, 98, 118),
-	outdoor = c(84, 94, 118),
-	brightness = 0.7,
-	exposure = 0.35,
-	density = 0.5,
-	haze = 4,
-	atmoColor = c(48, 56, 74),
-	decay = c(40, 46, 64),
+	ambient = c(128, 140, 178),
+	outdoor = c(112, 128, 172),
+	brightness = 0.9,
+	exposure = 0.45,
+	density = 0.36, -- under 0.4, so near ground starts clear of the haze (VisualDirection.HAZE_START)
+	haze = 2.4,
+	atmoColor = c(70, 90, 136),
+	decay = c(52, 64, 104),
 	glare = 0,
 	tint = c(205, 214, 235),
-	saturation = -0.2,
-	contrast = 0.1,
+	saturation = -0.08,
+	contrast = 0.05,
 	cover = 0.6,
 	cloudDensity = 0.7,
-	cloudColor = c(40, 44, 52),
+	cloudColor = c(56, 64, 92),
 	rays = 0,
 	motes = 0,
 	bloom = 0.45,
@@ -203,8 +203,9 @@ local KEYS: { { t: number, look: Look } } = {
 }
 
 -- Weather overlays: the values a weather is aimed at by day; unset fields keep the time of day's. At night the weather
--- only darkens and thickens what the night already has.
-export type Overlay = { [string]: any } -- any field of Look
+-- only darkens and thickens what the night already has. `Rain` here is the rain everywhere; in the royal capital at noon
+-- LightingPresetConfig.CAPITAL.rain is blended on top (Moods.capital), so there its lighter grey wins.
+export type Overlay = { [string]: any } -- keys are fields of Look (checked below)
 
 Palettes.OVERLAYS = {
 	Rain = { -- the rainy dusk
@@ -290,6 +291,12 @@ Palettes.OVERLAYS = {
 		tint = c(190, 150, 255),
 	},
 } :: { [string]: Overlay }
+
+for id, overlay in Palettes.OVERLAYS do
+	for key in overlay do
+		assert((DAY :: any)[key] ~= nil, `Palettes.OVERLAYS.{id}.{key} is not a field of Look`)
+	end
+end
 
 local function lerpValue(a: any, b: any, alpha: number): any
 	if type(a) == "number" then

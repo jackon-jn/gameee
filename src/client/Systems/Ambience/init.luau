@@ -52,6 +52,7 @@ local function openAir(at: Vector3): number
 end
 
 local BLEND_SECONDS = 6 -- weather
+local ARRIVAL_PER_HOUR = 6 -- seconds per hour of clock between the golden first minute and the real time
 local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 -- the tome menu's character stage: always the same clear moonlit night, whatever the world's hour and weather
@@ -421,6 +422,7 @@ function Ambience.start()
 	readEclipse()
 	workspace:GetAttributeChangedSignal("Eclipse"):Connect(readEclipse)
 	local arrival = 0 -- 1 while a first-time player is held at golden hour, eased back to 0
+	local arrivalOffset = 0 -- hours from the real clock to the golden hour; frozen on release so it cannot flip sides
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 	local tolledNight = false
@@ -510,11 +512,14 @@ function Ambience.start()
 		if onStage then
 			clockTime = STAGE.clock
 		else
-			arrival = if localPlayer:GetAttribute("FirstArrival") == true
-				then 1
-				else math.max(0, arrival - dt / BLEND_SECONDS)
-			local short = (LightingPresetConfig.HERO_CLOCK - clockTime + 12) % 24 - 12
-			clockTime = (clockTime + short * arrival) % 24
+			if localPlayer:GetAttribute("FirstArrival") == true then
+				arrival = 1
+				arrivalOffset = (LightingPresetConfig.HERO_CLOCK - clockTime + 12) % 24 - 12
+			elseif arrival > 0 then -- the further the real hour, the longer the ease: the sun never whips across the sky
+				arrival =
+					math.max(0, arrival - dt / math.max(BLEND_SECONDS, math.abs(arrivalOffset) * ARRIVAL_PER_HOUR))
+			end
+			clockTime = (clockTime + arrivalOffset * arrival) % 24
 		end
 		local night = clockTime >= DUSK or clockTime < DAWN
 		local lampsOn = clockTime >= DUSK - RAIN_EARLY * weights.Rain or clockTime < DAWN
@@ -578,7 +583,9 @@ function Ambience.start()
 			w += math.clamp(target - w, -zoneStep, zoneStep)
 			moodWeights[id] = w
 			if w > 0.001 then
-				look = Moods.apply(look, id, w)
+				-- the home meadow is only a sunny tint: it gives way to rain, storm and fog, so they look alike everywhere
+				local fair = 1 - math.min(1, weights.Rain + weights.Storm + weights.Fog)
+				look = Moods.apply(look, id, if id == "DawnMeadow" then w * fair else w)
 			end
 		end
 		local sea = math.clamp((math.max(camPos.X, camPos.Z) - SEA_FROM) / (SEA_FULL - SEA_FROM), 0, 1)
