@@ -627,8 +627,13 @@ local function landing(rig: Rig, size: number, turn: number): (Arms.Arm, CFrame)
 		local at = frame * v(0, Arms.KNUCKLES * arm.size, 0)
 		local out = frame.UpVector
 		if met and met.Parent then
-			local beside = bodyFrame(rig).RightVector * arm.side * 1.5 + UP * 1.1
-			Force.contact(at, out, size, rig.scale, turn, beside * (if own(rig) and ViewAngle.first() then 0.3 else 1))
+			-- The claw marks go across the target's shoulder on this arm's side, at the height of its chest: from behind
+			-- the wielder's own body and head hide the middle of a target.
+			local body = bodyFrame(rig)
+			local there = body:PointToObjectSpace(at)
+			local first = own(rig) and ViewAngle.first()
+			local mark = body * v(arm.side * (if first then 0.9 else 2.3), 0.4, there.Z) - at
+			Force.contact(at, out, size, rig.scale, turn, mark)
 			Force.flash(met, 0.16)
 			if own(rig) then
 				Feel.shake(0.16 * size, at, 40)

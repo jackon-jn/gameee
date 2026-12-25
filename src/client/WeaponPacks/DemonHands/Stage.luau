@@ -58,10 +58,10 @@ local function build(): boolean
 	return true
 end
 
--- How strong the weapon's lights are at this hour: full at night, low by day, where they would only paint the grass.
+-- How strong the weapon's lights are at this hour: full at night, none by day, where they would only paint the ground orange.
 -- At low graphics quality the engine smears a light over far more ground than its range, so there it is a third as strong.
 function Stage.dusk(): number
-	local night = math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0.25, 1)
+	local night = math.clamp(math.abs(Lighting.ClockTime - 12) - 5.2, 0, 1)
 	return if Players.LocalPlayer:GetAttribute("QualityTier") == "Ultra" then night else night * 0.3
 end
 
