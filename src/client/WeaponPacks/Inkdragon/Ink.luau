@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Ink = {}
 
@@ -131,6 +132,49 @@ function Ink.paint(strip: Strip, texture: string)
 	end
 end
 
+-- How much is left of a piece `studs` from the camera, 0..1: right beside a camera ink is a flat slab, so it clears away.
+-- The eye of the fighter has its strokes nearer than anybody else.
+function Ink.sight(studs: number): number
+	return math.clamp(if ViewAngle.first() then (studs - 1.5) / 1.5 else (studs - 4) / 3, 0, 1)
+end
+
+-- How thick a brush line through `spots` is at each of them, 0..1, as `eye` sees it: widest at three fifths of the way, as
+-- where a brush is pressed down, and out to a point at both ends. Where the way runs at the eye or away from it, a ribbon
+-- turns back on itself in a blunt knob with a hook. So the line ends in a point before that, and what comes after is a line
+-- of its own, or nothing when it is short.
+function Ink.brush(spots: { Vector3 }, eye: Vector3): { number }
+	local seen, open, most = {}, {}, 0
+	for i = 2, #spots do
+		local step = spots[i] - spots[i - 1]
+		seen[i] = step:Cross((eye - spots[i]).Unit).Magnitude
+		open[i] = seen[i] / math.max(step.Magnitude, 1e-4)
+		most = math.max(most, open[i])
+	end
+	local lines, longest, from = {}, 0, 1
+	for i = 2, #spots + 1 do
+		if i > #spots or open[i] < 0.45 * most then
+			local long = 0
+			for k = from + 1, i - 1 do
+				long += seen[k]
+			end
+			if long > 0 then
+				table.insert(lines, { from, i - 1, long })
+				longest = math.max(longest, long)
+			end
+			from = i
+		end
+	end
+	local thick = table.create(#spots, 0)
+	for _, line in lines do
+		local gone, size = 0, math.clamp((line[3] / longest - 0.35) / 0.4, 0, 1)
+		for k = line[1], line[2] do
+			gone += if k > line[1] then seen[k] / line[3] else 0
+			thick[k] = size * math.max(math.sin(math.pi * math.min(gone, 1) ^ 1.357), 0) ^ 0.9
+		end
+	end
+	return thick
+end
+
 -- Lays `strip` as one closed ribbon over the part `tail`..`head` (0..1) of `path`, turned to `eye` and running out to a
 -- point at both ends. The picture stays where it was painted, and its line of light lies on the side of `toward`.
 function Ink.ribbon(
@@ -145,10 +189,16 @@ function Ink.ribbon(
 )
 	local count, span = #strip.beams, head - tail
 	local clear = if span < 0.02 then 1 else alpha
-	if strip.last[1] ~= clear then
-		strip.last[1] = clear
-		for _, beam in strip.beams do
-			beam.Transparency = NumberSequence.new(clear)
+	local spots: { Vector3 }, left: { number }, close = {}, {}, false
+	for i = 0, count do
+		local at = path(tail + span * i / count)
+		spots[i + 1], left[i + 1] = at, Ink.sight((eye - at).Magnitude)
+		close = close or left[i + 1] < 1
+	end
+	if close or strip.last[1] ~= clear then
+		strip.last[1] = if close then -1 else clear
+		for i, beam in strip.beams do
+			beam.Transparency = NumberSequence.new(1 - (1 - clear) * left[i + 1], 1 - (1 - clear) * left[i])
 		end
 	end
 	if clear >= 1 then
@@ -166,20 +216,18 @@ function Ink.ribbon(
 	local look = (eye - half).Unit
 	local seen = (half - start):Cross(look).Magnitude + (last - half):Cross(look).Magnitude
 	local full = math.min(width * math.min(span * 2, 1), seen * 0.2)
+	local thick = Ink.brush(spots, eye)
 	local side = Vector3.yAxis
 	for i = 0, count do
 		local s = tail + span * i / count
-		local at = path(s)
+		local at = spots[i + 1]
 		local tangent = (path(s + 0.01) - path(s - 0.01)) / 0.02
 		local along = if tangent.Magnitude > 1e-4 then tangent.Unit else Vector3.xAxis
 		local across = along:Cross((eye - at).Unit)
 		side = if across.Magnitude > 1e-3 then across.Unit else side
 		local frame = CFrame.fromMatrix(at, -along, side * strip.flip)
 		local size = tangent.Magnitude * span / count / 3
-		-- widest at three fifths of the way, as where a brush is pressed down
-		local wide = full * math.max(math.sin(math.pi * (i / count) ^ 1.357), 0) ^ 0.9
-		-- where the path runs away from the eye the ribbon is seen short: as thin as it is short, never a blunt lump
-		wide *= math.min(0.12 + 1.1 * across.Magnitude, 1)
+		local wide = full * thick[i + 1]
 		if i > 0 then
 			local beam = strip.beams[i]
 			strip.nodes[i * 2].CFrame = frame

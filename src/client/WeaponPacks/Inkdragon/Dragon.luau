@@ -226,6 +226,12 @@ function Dragon.swim(swim: Swim)
 			frames[i + 1] = base * frame
 		end
 		local neck = frames[1]
+		-- right before a camera it is a smooth lump without scales: it clears away, like the strokes
+		local eye = workspace.CurrentCamera.CFrame.Position
+		local face, trunk = Ink.sight((neck.Position - eye).Magnitude), 1
+		for i = 2, BONES do
+			trunk = math.min(trunk, Ink.sight((frames[i].Position - eye).Magnitude))
+		end
 		local mouth = -(if swim.gape then swim.gape(k) else 0.3)
 		for _, piece in PIECES do
 			if piece.name == "Body" then
@@ -239,9 +245,9 @@ function Dragon.swim(swim: Swim)
 			parts[piece.name].CFrame = neck * at
 			-- the head is not there before it has come out, or after it went in
 			local out = if swim.sink and head > curve.length then 1 else veil
-			parts[piece.name].Transparency = if head < scale * 1.5 then 1 else out
+			parts[piece.name].Transparency = if head < scale * 1.5 then 1 else 1 - (1 - out) * face
 		end
-		body.Transparency = veil
+		body.Transparency = 1 - (1 - veil) * trunk
 		lamp.Brightness = 1.4 * (1 - gone)
 		Ink.lay(vein, function(s)
 			local n = math.clamp(s, 0, 1) * (BONES - 1) * 0.9
@@ -249,7 +255,7 @@ function Dragon.swim(swim: Swim)
 			local a, b = frames[i + 1], frames[i + 2]
 			return a.Position:Lerp(b.Position, n - i) + a.UpVector:Lerp(b.UpVector, n - i) * 0.5 * scale
 		end, 0.5 * scale, workspace.CurrentCamera.CFrame.Position, 0.4)
-		Ink.wipe(vein, 0, 1, 0.15 + 0.85 * gone)
+		Ink.wipe(vein, 0, 1, 1 - 0.85 * (1 - gone) * trunk)
 		if gone > 0 then
 			for _ = 1, if near then (if math.random() < 0.6 then 1 else 0) else 3 do
 				local frame = frames[math.random(BONES)]

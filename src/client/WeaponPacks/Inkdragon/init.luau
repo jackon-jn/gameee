@@ -161,7 +161,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 2.5, 2.3, 2.4, 2.8, 2.6, 3.3 } -- by blow
+local WIDTH = { 2.5, 2.3, 2.8, 3.2, 3.1, 3.3 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local LEAN = { 62, 8, -74, -12, 4, 20 } -- degrees the mark on the enemy, and the stroke before the eye, leans
 local AHEAD = rad(8)
@@ -223,7 +223,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		Ink.stroke({
 			path = function(s)
 				return from
-					* Vector3.new((5.5 - 11 * s) * big, -1.6 + 4.6 * s * big, -2.4 - 8.5 * math.sin(s * math.pi))
+					* Vector3.new((6.4 - 12.8 * s) * big, -1.7 + 5.2 * s * big, -2.4 - 8.5 * math.sin(s * math.pi))
 			end,
 			count = 4,
 			width = width,
@@ -257,13 +257,13 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local whole = step == 4
 	local flat = math.abs(path.frame.ZVector.Y) > 0.75
 	local radius = if whole
-		then 5.6
-		else math.min(path.radius * 1.12, if step == 3 then 6 elseif flat then 9 else 8) * big
+		then 6.4
+		else math.min(path.radius * 1.12, if step == 3 then 7 elseif flat then 9 else 8) * big
 	local sweep = if whole
 		then rad(300)
 		else math.min(
 			math.max(path.sweep + rad(35), rad(150)),
-			rad(if step == 3 then 125 elseif flat then 215 else 175)
+			rad(if step == 3 then 125 elseif step == 6 then 135 elseif flat then 215 else 175)
 		)
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
