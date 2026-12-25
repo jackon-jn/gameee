@@ -26,7 +26,21 @@ Every blow throws a gold spear tip; nobody has to stand close (user, 2026-12-25:
 - The staff does not carry its owner forward and has no hit stop.
 - Look: two gold blade halves round a thin white core, a gold streak, a dark tail, grains of sand. The giant one adds a ring, standing stones and dust. The core stays thin, or it hides the gold.
 
+## Drawing it
+- First time (`Sandstorm.reveal`, about 1.5 s): gold rings on the floor, a whirlwind closes round the owner, its streams run into the raised hand and stand there as the staff under a funnel; the staff is planted and the storm is thrown outward.
+- Later (`Sandstorm.draw`, about 0.4 s): one gust climbs the body, a star on the head of the staff.
+
+## Sounds
+Roles `sand_*` in `FireballFx/Kit`. `Combat/Voice` plays them where the sword has souls (`OWN`). Judge loudness from behind the player: a side camera pans a blow hard to one ear, and that channel peaks up to 6 dB higher.
+
 ## Power
-Hits fill the Tool attribute `Charge` (0 to 5), and the next blow is the giant spear. The full Sandstorm (hourglass flips, a tornado pulls foes together, the blades join and fall into the middle) is not built yet.
+Hits fill the Tool attribute `Charge` (0 to 5), and the next blow is the Sandstorm. Its shot flies like the others; where it ends, the storm rises.
+
+| Seconds after the shot ends | Server (`storm` in `Systems/Combat`) | Seen and heard (`WeaponFx/Sandstorm.storm`) |
+|---|---|---|
+| 0 | everyone within 13 studs is stunned and dragged to 2.5 studs from the middle in 0.35 s | tower of torn sand, 18 studs high, eight layers that turn at their own speed; wind and sand |
+| 0.8 | the full blow hits everyone still inside and throws them outward | the giant spear falls into the eye; star, rings, stones, dust; strike, thump, rumble |
+
+Numbers: `storm` in `WeaponPowers`. Creatures and bosses without a loose body are hit but not dragged.
 
 Passives: Scouring Wind (30% more damage over 3 s), Oasis (heals 5% of the damage), Buried Alive (+50% on enemies under 30% health).

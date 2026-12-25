@@ -16,6 +16,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local Kit = require(script.Parent.FireballFx.Kit)
 local Blocks = require(script.Blocks)
 local SandBolt = require(script.SandBolt)
+local Sandstorm = require(script.Sandstorm)
 local SoulKit = require(script.SoulKit)
 local Souls = require(script.Souls)
 local Strokes = require(script.Strokes)
@@ -27,6 +28,7 @@ local EMBER = Strokes.EMBER
 WeaponFx.prepare = Strokes.prepare
 WeaponFx.block = Blocks
 WeaponFx.bolt = SandBolt
+WeaponFx.sand = Sandstorm
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad

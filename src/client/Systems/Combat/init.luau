@@ -35,6 +35,7 @@ local Look = require(script.Look)
 local Voice = require(script.Voice)
 
 local SOUL = "SoulSword" -- its souls, crown and flames are its own
+local SAND = "SunSpear" -- and so is the sand of the staff
 
 local Combat = {}
 
@@ -315,7 +316,7 @@ local function startClip(char: Model, name: string, step: number)
 		local id = styleOf(char)
 		if id and root then
 			WeaponFx.swing(char, id, step, clip, tierScale(), s.speed)
-			Voice.swing(root, clip, heavy, volume, s.speed)
+			Voice.swing(root, id, clip, heavy, volume, s.speed)
 		end
 	end
 end
@@ -356,7 +357,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if id then
 		if moment == 1 or not stab then
-			Voice.hit(at, heavy, step == data.hits)
+			Voice.hit(at, id, heavy, step == data.hits)
 		end
 		local drains = id == SOUL
 		if drains and s and s.look and stab and moment > 1 then
@@ -464,8 +465,10 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 			end
 			if id == SOUL then
 				WeaponFx.souls.draw(char, id, look.root, tierScale())
+			elseif id == SAND then
+				WeaponFx.sand.draw(char, look.root)
 			end
-			Voice.stow(look.root, false)
+			Voice.stow(look.root, id, false)
 		elseif s.clip == nil or handsBusy then
 			s.stowed = true
 			s.clip, s.step = nil, nil
@@ -481,7 +484,7 @@ local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boo
 		s.backed = math.min(s.backed + dt / BACK.go, 1)
 	end
 	if s.backed >= 1 and not arrived and look then
-		Voice.stow(look.root, true)
+		Voice.stow(look.root, id, true)
 	end
 	s.out = math.clamp(s.out + (if s.stowed and s.clip == nil then -dt / 0.4 else dt / 0.07), 0, 1)
 	if s.clip == set.summon then
@@ -550,14 +553,18 @@ local function track(char: Model, key: Instance, name: string): CharState
 					if name == SOUL then
 						WeaponFx.souls.reveal(char, name, look.root, tierScale())
 						Voice.reveal(root)
+					elseif name == SAND then
+						WeaponFx.sand.reveal(char, name, look.root)
 					end
 				else
 					s.backed, s.shown = 1, 1 -- it comes off the back
 					playClip(s, set.draw :: WeaponAnims.Clip, #set.combo + 2)
 					if name == SOUL then
 						WeaponFx.souls.draw(char, name, look.root, tierScale())
+					elseif name == SAND then
+						WeaponFx.sand.draw(char, look.root)
 					end
-					Voice.stow(root, false)
+					Voice.stow(root, name, false)
 				end
 			end)
 		end
@@ -961,7 +968,7 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 	end, dt, mine and ViewAngle.first(), from)
 	local root = rootOf(char)
 	if put and root then
-		task.delay(0.12, Voice.stow, root, true)
+		task.delay(0.12, Voice.stow, root, worn, true)
 	end
 end
 
@@ -1165,7 +1172,7 @@ end
 
 -- Draws the shot of hit `step`; the server flies its own. The local player's sparks come at once where it ends, the
 -- others' with Combat.Hit.
-local function throw(char: Model, name: string, step: number, way: Vector3)
+local function throw(char: Model, name: string, step: number, way: Vector3, full: boolean)
 	local data, root, s = Weapons.DATA[name], rootOf(char), states[char]
 	local shot = data and data.shots and data.shots[step]
 	if not (shot and root) then
@@ -1179,7 +1186,19 @@ local function throw(char: Model, name: string, step: number, way: Vector3)
 		moved = bolt.move,
 		done = function(at, targets, met)
 			bolt.stop(at, met)
-			if char == player.Character then
+			local storm = if full then WeaponPowers.DATA[name].burst.storm else nil
+			if storm then
+				WeaponFx.sand.storm(char, name, at)
+				if char ~= player.Character then
+					return
+				end
+				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
+				task.delay(storm.delay, function()
+					for _, target in Weapons.inBox(char, CFrame.new(at), size, HIT_PLAYERS) do
+						hitFx(char, target, name, step)
+					end
+				end)
+			elseif char == player.Character then
 				for _, target in targets do
 					hitFx(char, target, name, step)
 				end
@@ -1251,6 +1270,8 @@ local function attack(expected: Instance)
 		Net.fireServer("Combat.Punch") -- a Tool's click reaches the server by itself
 	end
 	startClip(char, name, step)
+	local drawn = states[char]
+	local whole = drawn ~= nil and drawn.whole
 	local strokes = Weapons.strokes(data, step, speed)
 	for _, at in strokes do
 		if data.shots then
@@ -1262,7 +1283,7 @@ local function attack(expected: Instance)
 				local now = wayTo(char, root, data.shots[step].range)
 				Net.fireServer("Combat.Aim", now)
 				task.wait(math.min(at, AIM_LEAD))
-				throw(char, name, step, now)
+				throw(char, name, step, now, whole)
 			end)
 			continue
 		end
@@ -1504,9 +1525,9 @@ function Combat.start()
 	RunService.PreSimulation:Connect(stepDash)
 	RunService.PreSimulation:Connect(aim)
 	RunService.PreSimulation:Connect(stepBlock)
-	Net.onClient("Combat.Shot", function(thrower: Instance, name: string, step: number, way: Vector3)
+	Net.onClient("Combat.Shot", function(thrower: Instance, name: string, step: number, way: Vector3, full: boolean)
 		if thrower and thrower:IsA("Model") and thrower ~= player.Character then
-			throw(thrower, name, step, way)
+			throw(thrower, name, step, way, full)
 		end
 	end)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)

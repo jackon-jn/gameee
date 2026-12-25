@@ -23,6 +23,7 @@ local CORE = Color3.fromRGB(255, 236, 190)
 local SAND = Color3.fromRGB(226, 168, 88)
 local DARK = Color3.fromRGB(122, 74, 26)
 
+SandBolt.CORE, SandBolt.SAND, SandBolt.DARK = CORE, SAND, DARK
 local GRAIN: Kit.Spec = { -- the sand it loses on its way
 	texture = Kit.T.dot,
 	size = { 0.16, 0.1, 0.03 },
@@ -39,6 +40,8 @@ local GRAIN: Kit.Spec = { -- the sand it loses on its way
 local SPRAY: Kit.Spec = table.clone(GRAIN) -- the sand it throws up at the end
 SPRAY.size, SPRAY.life, SPRAY.speed = { 0.28, 0.2, 0.05 }, { 0.35, 0.8 }, { 12, 34 }
 SPRAY.spread, SPRAY.accel = 55, Vector3.new(0, -50, 0)
+
+SandBolt.GRAIN, SandBolt.SPRAY = GRAIN, SPRAY
 
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
 
@@ -80,21 +83,34 @@ local function crash(at: Vector3, way: Vector3, shot: Weapons.Shot, glow: Color3
 	Kit.burst(SoulKit.INKBURST, up, DARK, 1, 6)
 end
 
--- One shot of `id` that leaves the staff's head at `head` and flies from `from` along `way`.
-function SandBolt.throw(id: string, head: Vector3, from: Vector3, way: Vector3, shot: Weapons.Shot): Bolt
-	local glow, size = WeaponStyles.DATA[id].glow, shot.size
-	local core = Kit.part("SandBolt") -- the light between the halves; they hang on it
+-- The spear itself: the two blade halves of `id` round a core of light, along the core's up axis.
+function SandBolt.spear(id: string, frame: CFrame): (Model, Part, (size: number) -> ())
+	local core = Kit.part("SandBolt") -- the halves hang on it
 	core.Shape = Enum.PartType.Ball
 	core.Material, core.Color, core.Transparency = Enum.Material.Neon, CORE, 0
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = core
-	core.CFrame = Kit.facing(head, way)
-	local look = WeaponModels.attach(id, core, CFrame.new(-SandBolt.HEAD), Kit.folder(), HALVES)
-	local model = look or Instance.new("Model")
+	core.CFrame = frame
+	local model = WeaponModels.attach(id, core, CFrame.new(-SandBolt.HEAD), Kit.folder(), HALVES)
+		or Instance.new("Model")
 	core.Parent = model
 	model.PrimaryPart = core
 	model.Parent = Kit.folder()
+	return model,
+		core,
+		function(size)
+			if math.abs(model:GetScale() - size) > 0.01 then
+				model:ScaleTo(size)
+			end
+			mesh.Scale = Vector3.new(0.15, 1.5, 0.15) * size / core.Size
+		end
+end
+
+-- One shot of `id` that leaves the staff's head at `head` and flies from `from` along `way`.
+function SandBolt.throw(id: string, head: Vector3, from: Vector3, way: Vector3, shot: Weapons.Shot): Bolt
+	local glow, size = WeaponStyles.DATA[id].glow, shot.size
+	local model, core, grow = SandBolt.spear(id, Kit.facing(head, way))
 	local streak = Kit.trail(head, glow, 1.2 * size, 0.24)
 	local tail = Kit.trail(head, DARK, 0.7 * size, 0.42)
 	local dark = tail:FindFirstChildOfClass("Trail") :: Trail
@@ -109,10 +125,7 @@ function SandBolt.throw(id: string, head: Vector3, from: Vector3, way: Vector3, 
 		local age = os.clock() - born
 		local grown = math.clamp(age / GROW, 0.25, 1) * size
 		shown = goal + off * (1 - math.min(age / JOIN, 1)) ^ 2
-		if math.abs(model:GetScale() - grown) > 0.01 then
-			model:ScaleTo(grown)
-		end
-		mesh.Scale = Vector3.new(0.15, 1.5, 0.15) * grown / core.Size
+		grow(grown)
 		core.CFrame = Kit.facing(shown, way) * CFrame.Angles(0, TURN * age, 0)
 		streak.Position, tail.Position = shown, shown - way * 0.6 * size
 		grains.attachment.WorldCFrame = CFrame.new(shown)
