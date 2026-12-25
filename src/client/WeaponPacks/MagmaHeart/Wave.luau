@@ -74,17 +74,17 @@ function Wave.cut(cut: Cut)
 	local ended, way, flip = nil :: number?, 0, 1
 	local led = 0 -- length of the lead
 	-- The swing before the cut as one wide bow over the shoulder: the head itself goes too short a way there to be seen.
-	local function begin(lead: { Vector3 }, space: CFrame, to: Vector3, age: number)
+	local function begin(lead: { Vector3 }, space: CFrame, to: Vector3, up: Vector3, age: number)
 		local last: Vector3?
 		for i = 0, 30 do
 			local k = i / 30
 			local at = lead[1]:Lerp(lead[2], k):Lerp(lead[2]:Lerp(to, k), k)
 			way += if last then (at - last).Magnitude else 0
 			last = at
-			local out = (at - Vector3.yAxis).Unit
+			local out = space:VectorToWorldSpace((at - Vector3.yAxis).Unit):Lerp(up, k * k * k)
 			table.insert(points, {
 				at = space * at,
-				out = space:VectorToWorldSpace(out),
+				out = out,
 				way = way,
 				born = age,
 			})
@@ -100,7 +100,7 @@ function Wave.cut(cut: Cut)
 			local move = b - a
 			if cut.lead and cut.body and #points == 0 then
 				local space = cut.body.CFrame
-				begin(cut.lead, space, space:PointToObjectSpace(a), age)
+				begin(cut.lead, space, space:PointToObjectSpace(a), before.UpVector, age)
 			end
 			if move.Magnitude > 0.02 and move.Magnitude < 14 then
 				local steps = math.ceil(move.Magnitude / FINE)
