@@ -13,6 +13,7 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local STEP = 0.1 -- seconds between updates (10 Hz)
 local GROUND_EVERY = 5 -- updates between looks at the ground under the camera
 local BOX = Vector3.new(90, 26, 90) -- the leaves' spawn volume round the camera
+local WET = { Rain = true, Storm = true, Snow = true } -- wet leaves do not fly, and in rain they read as specks
 local GRASS = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true }
 
 local LEAVES = GoldenVale.LEAVES
@@ -129,7 +130,10 @@ function Breeze.start()
 		local root = character and character.PrimaryPart
 		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
 		local pace = math.clamp(velocity.Magnitude / LEAVES.runSpeed, 0, 1)
-		leaves.Rate = if overGrass then (LEAVES.rate + (LEAVES.runRate - LEAVES.rate) * pace) * quality.motes else 0
+		local wet = WET[Workspace:GetAttribute("Weather") :: string] == true
+		leaves.Rate = if overGrass and not wet
+			then (LEAVES.rate + (LEAVES.runRate - LEAVES.rate) * pace) * quality.motes
+			else 0
 		local wind = Workspace.GlobalWind
 		leaves.Acceleration = Vector3.new(wind.X, -1.2, wind.Z) * 0.4 + Vector3.new(0.8, 0, 0.4)
 		-- spawn ahead of a moving player, or every leaf would already be behind the camera
