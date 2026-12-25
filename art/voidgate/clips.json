@@ -1,0 +1,14 @@
+{
+	"outline": [-3.2, 5.9, -0.86, 0.22, -0.13, 0.13, -0.13, 0.13, -0.91, 2.84, -1.18, 2.84, -1.19, 2.44],
+	"deep": [0.2, 0.15, 0.15, 0.2, 0.42, 0.2],
+	"clips": [
+		{ "name": "VoidGateReap", "hands": 2, "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.12, "to": 0.85, "speed": 1.0 },
+		{ "name": "VoidGateReturn", "hands": 2, "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 0.75, "to": 1.42, "speed": 1.1 },
+		{ "name": "VoidGateHook", "hands": 2, "file": "m2m/spear-throw.glb", "from": 0.2, "to": 1.1, "speed": 1.0 },
+		{ "name": "VoidGateWheel", "hands": 2, "file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 1.38, "to": 2.15, "speed": 1.0 },
+		{ "name": "VoidGateGallows", "hands": 2, "file": "m2m/jump-attack.glb", "from": 0.4, "to": 1.75, "speed": 1.1, "hop": [0.15, 0.62, 2.4] },
+		{ "name": "VoidGateDoors", "hands": 2, "file": "m2m/staff-spin.glb", "speed": 1.0, "then": [{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 2.1, "to": 3.3, "speed": 0.8, "blend": 0.14}] },
+		{ "name": "VoidGateStand", "hands": 2, "file": "ual2.glb", "clip": "Idle_Shield_Loop", "loop": true, "aim": 1, "roll": 0, "toward": [0.62, 0.42, 0.66] },
+		{ "name": "VoidGateGuard", "hands": 2, "file": "m2m/weapon-block.glb", "from": 0, "to": 0.5, "aim": 1, "toward": [-0.85, 0.5, -0.2] }
+	]
+}

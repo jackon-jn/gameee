@@ -61,3 +61,8 @@ SHARD_B = shape(head([(-1.02, -.62), (-.84, -.98), (-.42, -1.4)]), head([(-.42, 
 # ---- neck and butt
 NECK = shape([(-.13, 2.1), (-.2, 2.45), (-.19, 2.8), (-.2, 3.08)], [(-.2, 3.08), (.28, 3.08)], [(.28, 3.08), (.26, 2.85), (.27, 2.5), (.13, 2.1)])
 HOOK = shape([(.12, -2.3), (.22, -2.62), (.02, -2.95), (-.38, -3.12), (-.86, -2.98)], [(-.86, -2.98), (-.44, -2.88), (-.18, -2.66), (-.12, -2.3)], [(-.12, -2.3), (.12, -2.3)])
+
+
+def depth(q):
+    """How wide a cut of radius 1 is at q, 0 at its start and 1 at its end: widest just past the middle, a point at both ends."""
+    return .006 + (.42*math.sin(math.pi*q**1.25)**1.1 if 0 < q < 1 else 0)

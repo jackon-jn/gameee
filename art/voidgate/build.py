@@ -283,18 +283,20 @@ def gate():
     solid("Gate", inner.buffer(.045).difference(inner), lambda x, z: .1, GOLD, chip=.012, step=.4)
     for side in (1, -1):  # four hooks lean out of the frame, no two the same
         for z, long, up in ((.62, .34, .38), (-.42, .34, -.42)):
-            x = side*(.52 if z > 0 else .66); tip = (x + side*long*(1.2 if side > 0 else .85), z + up)
-            P = Polygon(S.shape([(x - side*.03, z - .17), (x + side*long*.7, z + up*.2 - .03), tip], [tip, (x + side*long*.4, z + up*.5 + .03), (x - side*.05, z + .15)], [(x - side*.05, z + .15), (x - side*.03, z - .17)])).buffer(0)
+            x = side*(.52 if z > 0 else .66); tip = (x + side*long*(1.2 if side > 0 else .85), z + up); s = math.copysign(1, up)
+            P = Polygon(S.shape([(x - side*.03, z - s*.17), (x + side*long*.7, z + up*.2 - s*.03), tip], [tip, (x + side*long*.4, z + up*.5 + s*.03), (x - side*.05, z + s*.15)], [(x - side*.05, z + s*.15), (x - side*.03, z - s*.17)])).buffer(0)
             q = P.boundary
             solid("Gate", P, lambda x, z, q=q: .012 + .05*min(q.distance(Point(x, z))/.05, 1), DARK, chip=.01, lines=inset(P, .05), step=.2)
     for name, side in (("LidRight", 1), ("LidLeft", -1)):
-        P = inner.buffer(-.012).intersection(Polygon([(0, -2), (side*2, -2), (side*2, 2), (0, 2)])).buffer(-.004)
+        P = inner.buffer(.03).intersection(Polygon([(0, -2), (side*2, -2), (side*2, 2), (0, 2)]))
         q = P.boundary
         solid(name, P, lambda x, z, q=q: .015 + .035*min(q.distance(Point(x, z))/.05, 1), NAVY, chip=.01, lines=inset(P, .05), step=.25)
         for k, mat in ((.84, GOLD), (.66, DARK), (.46, GOLD), (.26, DARK)):  # shells inside each other, like the lines of an iris
             band = lens(k).difference(lens(k - (.03 if mat is GOLD else .08))).intersection(P.buffer(-.045))
             for part in getattr(band, "geoms", [band]):
                 solid(name, part, lambda x, z, m=mat: .066 if m is GOLD else .06, mat, chip=.008, step=.4)
+        seam = lens(.17).union(Polygon([(0, -.97), (.03, -.5), (.034, 0), (.03, .5), (0, .97), (-.03, .5), (-.034, 0), (-.03, -.5)])).intersection(P)
+        solid(name, seam, lambda x, z: .074, EDGE, chip=.004, step=.4, paint=lambda x, z: (.42, 0))  # what lies behind shines through where they meet
         for a in (-.95, -.45, .05, .55, 1.05):  # spokes
             p, w = V((side*.12*math.cos(a), .2*math.sin(a))), V((side*math.cos(a), math.sin(a)))
             spoke = LineString([p + w*.12, p + w*.8]).buffer(.012).intersection(lens(.8)).intersection(P.buffer(-.05))
@@ -306,6 +308,69 @@ def gate():
     small = lens(.42)
     for P, t, mat in ((small.difference(lens(.34)), .1, NAVY), (lens(.35).difference(lens(.29)), .13, GOLD), (lens(.3), .05, VOID)):
         solid("Band", P, lambda x, z, t=t: t, mat, chip=.015, step=.3); PIECE["Band"][-1].data.transform(Matrix.Translation((0, -.74, 0)))
+
+
+# ---------------------------------------------------------------- the effects: they wear the two pictures of paint.py
+def sheet(name):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = t.nodes["Principled BSDF"]
+    for field, file in (("Base Color", "colour"), ("Emission Color", "colour"), ("Emission Strength", "glow")):
+        path = os.path.join(HERE, "..", "renders", "voidgate", f"{name}-{file}.png")
+        if os.path.exists(path):
+            i = t.nodes.new("ShaderNodeTexImage"); i.image = bpy.data.images.load(path, check_existing=True); t.links.new(i.outputs[0], b.inputs[field])
+            if field == "Base Color":
+                t.links.new(i.outputs[1], b.inputs["Alpha"])
+    return m
+
+
+def band(piece, mat, at, uv, cols, rows):
+    """A net at(q, v) that is seen from both sides; uv(q, v) is its place on the picture, v downward."""
+    vs, uvs = [], []
+    for face in (-1, 1):
+        for v in np.linspace(0, 1, rows):
+            for q in np.linspace(0, 1, cols):
+                vs.append(at(q, v) + V((0, 0, face*.0012))); a, b = uv(q, v); uvs.append((a, 1 - b))
+    fs = [(v*cols + c, v*cols + c + 1, (v + 1)*cols + c + 1, (v + 1)*cols + c) for v in range(rows - 1) for c in range(cols - 1)]; o = cols*rows
+    add(piece, vs, fs + [tuple(j + o for j in f[::-1]) for f in fs], mat, 180, uvs, weld=False)
+
+
+def almond(t, out=0.):
+    """The edge of a door of half height 1 at t (once round), `out` further out. It stands in x and z."""
+    a = 2*math.pi*t; x, z = .62*math.sin(a)*abs(math.sin(a))**.25, math.cos(a)*abs(math.cos(a))**.12
+    n = V((math.sin(a)*1.15, 0, math.cos(a)*.95 if abs(math.sin(a)) > .02 else math.copysign(1.1, math.cos(a))))
+    return V((x, 0, z)) + n.normalized()*out
+
+
+def effects():
+    """Cut1 to 8: a crescent of radius 1 round the wielder; ahead is -y, it runs from +x to -x, and it is a trough, so that it is no
+    line from the side. Ring1 to 8: the same almost all the way round. Door1 to 4: the rims. Sky: what is seen in a door, a bowl
+    for each side of which only the inside is drawn. Splinter: a chip of a rim."""
+    C, D = sheet("cut"), sheet("door")
+    for i in range(8):
+        x0, y0 = i % 2*.5, i//2*.25
+        for name, wide, thick, cols in (("Cut", 2.5, 1, 32), ("Ring", 5.3, .74, 56)):
+            def at(q, v):
+                a = wide*(.5 - q); d = S.depth(q)*thick; r = 1.06 - d*v
+                return V((r*math.sin(a), -r*math.cos(a), -.42*d*math.sin(math.pi*min(max((v - .1)/.65, 0), 1))))
+            band(f"{name}{i + 1}", C, at, lambda q, v: (x0 + .001 + .498*q, y0 + .001 + .248*v), cols, 8)
+    for i in range(4):
+        for lean in (0, 1):  # a second collar stands across the first: from the side the door is still a burning eye
+            def at(q, v):
+                p = almond(q, (.36 if lean == 0 else .16)*(.72 - v)/.72)
+                return p + V((0, ((.05 if v < .72 else 0) if lean == 0 else .3*(.72 - v)*(1 if int(q*48) % 2 or True else -1)), 0))
+            band(f"Door{i + 1}", D, at, lambda q, v: (q, (i + .01 + .97*v)/8), 49, 6)
+        def other(q, v):
+            p = almond(q, .16*(.72 - v)/.72); return p - V((0, .3*(.72 - v), 0))
+        band(f"Door{i + 1}", D, other, lambda q, v: ((q + .37) % 1.0001, (i + .01 + .97*v)/8), 49, 6)
+    for side in (1, -1):
+        vs, uvs, n, m = [], [], 40, 7
+        for k in range(m):
+            for j in range(n):
+                f = k/(m - 1); p = almond(j/n)*max(1 - f**2.2, .02); vs.append(p + V((0, side*.5*f**.8, 0)))
+                uvs.append((.25 + p.x*.33, .25 + p.z*.23))
+        fs = [(k*n + j, k*n + (j + 1) % n, (k + 1)*n + (j + 1) % n, (k + 1)*n + j) for k in range(m - 1) for j in range(n)]
+        add("Sky", vs, [f if side > 0 else f[::-1] for f in fs], D, 180, uvs, weld=False)
+    P = Polygon(S.shape([(-.5, 0), (0, .16), (.5, .05)], [(.5, .05), (0, .02), (-.5, 0)])).buffer(0); q = P.boundary
+    solid("Splinter", P, lambda x, z: .01 + .06*min(q.distance(Point(x, z))/.05, 1), D, chip=.006, lines=(), step=.1, uv=lambda x, z: (.53 + .06*(x + .5), .1 + .3*(x + .5)))
 
 
 exec(open(os.path.join(HERE, "show.py")).read())

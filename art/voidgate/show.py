@@ -1,7 +1,7 @@
 # The end of build.py: a picture of the pieces, or their export with the baked skin.
 def export(name):
     """All pieces are baked as one, so that they share one set of pictures; then they part again."""
-    {"scythe": scythe, "gate": gate}[name]()
+    {"scythe": scythe, "gate": gate, "effects": effects}[name]()
     dg = bpy.context.evaluated_depsgraph_get()
     bm = bmesh.new(); mats = []; names = list(PIECE); layer = None
     for i, obs in enumerate(PIECE.values()):
@@ -35,7 +35,7 @@ def export(name):
         for o in obs:
             bpy.data.objects.remove(o)
     one = bpy.data.objects.new(name, me); scene.collection.objects.link(one)
-    if len(more) < 3:  # a third word: only the shapes, no pictures
+    if name != "effects" and len(more) < 3:  # a third word: only the shapes, no pictures
         bake(one, name)
     me.materials.clear(); which = np.empty(len(me.polygons), int); me.attributes["piece"].data.foreach_get("value", which)
     for i, piece in enumerate(names):
@@ -86,14 +86,24 @@ def bake(o, name):
             m.node_tree.links.new(m.node_tree.nodes["Principled BSDF"].outputs[0], m.node_tree.nodes["Material Output"].inputs[0])
 
 
-if VIEW in ("scythe", "gate") and os.path.isdir(OUT):
+if VIEW in ("scythe", "gate", "effects") and os.path.isdir(OUT):
     export(VIEW); sys.exit()
 
 mid, eye = (.7, 0, 1.4), (.7, 0, 4.1)
 VIEWS = {"front": ((.7, -14, 1.6), mid, 9.6, 1000, 1500), "back": ((3, 13, 3), mid, 9.6, 1000, 1500), "three": ((-6, -11, 4), mid, 9.6, 1000, 1500), "side": ((14, -3, 1.6), mid, 9.6, 500, 1500),
-         "head": ((-1, -12, 5), eye, 5.2, 1500, 1200), "blade": ((4, -9, 6), (1.6, 0, 4.2), 3.6, 1300, 1300), "eye": ((-2, -8, 5), (.1, 0, 4.1), 2.6, 1300, 1300), "gate": ((-1.2, -9, 1), (.4, 0, 0), 3.6, 1300, 1000), "small": ((-3, -13, 3), mid, 9.6, 130, 200)}
+         "head": ((-1, -12, 5), eye, 5.2, 1500, 1200), "blade": ((4, -9, 6), (1.6, 0, 4.2), 3.6, 1300, 1300), "eye": ((-2, -8, 5), (.1, 0, 4.1), 2.6, 1300, 1300), "effects": ((0, -14, 7), (0, 0, -.1), 8, 1300, 1150), "gate": ((-1.2, -9, 1), (.4, 0, 0), 3.6, 1300, 1000), "small": ((-3, -13, 3), mid, 9.6, 130, 200)}
 if VIEW == "gate":
     gate(); PIECE["Band"] and [setattr(o, "location", (1.6, 0, 0)) for o in PIECE["Band"]]
+elif VIEW == "effects":
+    effects()
+    for j, piece in enumerate(("Cut1", "Cut2", "Cut3", "Cut4", "Cut6", "Ring3", "Door1", "Sky", "Splinter")):
+        for o in PIECE[piece]:
+            o.rotation_euler = (0, 0, .7 if piece[0] in "DS" and piece != "Splinter" else 0); o.location = ((j % 3 - 1)*2.6, 0, (1 - j//3)*2.3 + (.0 if j != 7 else 0))
+            if piece == "Sky":  # stands in the door beside it, and once alone
+                o.location = (0, 0, -2.3); c = o.copy(); scene.collection.objects.link(c); c.location = (-2.6, 0, -2.3)
+    for k, obs in PIECE.items():
+        for o in obs:
+            o.hide_render = k not in ("Cut1", "Cut2", "Cut3", "Cut4", "Cut6", "Ring3", "Door1", "Sky", "Splinter"); o.data.materials[0].use_backface_culling = True
 else:
     scythe()
 eye, look, size, w, h = VIEWS[VIEW]
