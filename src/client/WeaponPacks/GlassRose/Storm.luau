@@ -82,7 +82,9 @@ end
 local function rays(heart: Vector3, size: number, scale: number)
 	local view = workspace.CurrentCamera.CFrame
 	local eye = (view.Position - heart).Unit
-	local middle = heart + (eye + Vector3.new(0, 0.5, 0)) * size
+	-- from his own eyes the wielder is so close that thick thorns would be all he sees: thin bright ones round an open middle
+	local near = ViewAngle.first()
+	local middle = heart + (eye * (if near then 0.4 else 1) + Vector3.new(0, 0.5, 0)) * size
 	Glass.star(middle, 4.2 * size)
 	Glass.star(middle, 2.4 * size)
 	local turn = rng:NextNumber(0, 0.5)
@@ -90,7 +92,18 @@ local function rays(heart: Vector3, size: number, scale: number)
 		local a = turn + k / 9 * 2 * math.pi
 		local way = (view.RightVector * math.cos(a) + view.UpVector * math.sin(a) + eye * 0.1).Unit
 		local long = (if k % 2 == 0 then 11 else 7.5) * size ^ 0.7
-		Lance.stab(middle + way * 0.6 * size, way, long, 2.4 * size ^ 0.5, scale * 0.6, 0.9)
+		local from = middle + way * (if near then 1.7 else 0.6) * size
+		if near then
+			Lance.stab(from, way, long * 0.7, 0.8, scale * 0.4, 0.9, 2.2)
+			continue
+		end
+		Lance.stab(from, way, long, 2.4 * size ^ 0.5, scale * 0.6, 0.9)
+		if k % 2 == 0 then -- a rose stem of light, not a star: thorns to both sides of the long ones
+			for _, side in { -1, 1 } do
+				local out = (way + way:Cross(eye) * side * 0.9).Unit
+				Lance.stab(from + way * long * (0.36 + 0.1 * side), out, long * 0.36, 1.5 * size ^ 0.5, 0, 0.9, 0.6)
+			end
+		end
 	end
 end
 

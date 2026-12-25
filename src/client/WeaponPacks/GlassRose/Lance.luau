@@ -18,8 +18,8 @@ local LONG = 5 -- studs from root to point at size 1
 local OUT = 0.05 -- seconds until it is whole
 local CRACK, NEXT = 0.1, 0.02 -- when its root cracks, and how much later each next piece does
 
--- A thorn from `at` along `way`, `length` studs long and `thick` times as wide as it was modelled.
-function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, scale: number, pace: number)
+-- A thorn from `at` along `way`, `length` studs long and `thick` times as wide as it was modelled; `lit` is light on top.
+function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, scale: number, pace: number, lit: number?)
 	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(-3, 3), 0)
 	local pieces: { [number]: Stage.Piece } = {}
 	for i = 1, PARTS do
@@ -45,7 +45,7 @@ function Lance.stab(at: Vector3, way: Vector3, length: number, thick: number, sc
 				part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, long * (0.3 + 0.7 * grown), wide))
 				part.Transparency = Glass.veil(part.Position)
 				-- brighter to the point, so that the eye follows it
-				Stage.shine(piece, 0.6 + 0.28 * i + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
+				Stage.shine(piece, (lit or 0) + 0.6 + 0.28 * i + 2.6 * (1 - math.clamp(t / 0.12, 0, 1)))
 				continue
 			end
 			pieces[i] = nil

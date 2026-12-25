@@ -206,7 +206,7 @@ end
 local function windowAt(rig: Rig, torso: BasePart): (CFrame, number)
 	local body = rig.char.PrimaryPart or torso
 	if own(rig) and ViewAngle.first() then
-		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.3, -2.9 + 0.3 * rig.bend), 0.92
+		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.25, -2.9 + 0.3 * rig.bend), 1.12 -- its open middle frames whom he looks at
 	end
 	return CFrame.new(torso.Position) * body.CFrame.Rotation * CFrame.new(0, 0.95, -2.3 + 0.4 * rig.bend), 2.1 -- wide enough to be seen from behind the wielder
 end
@@ -228,11 +228,16 @@ local function guard(rig: Rig, torso: BasePart, now: number, dt: number)
 	local g = rig.guard
 	-- the frame turns shut like a lens while the panes shoot in from outside
 	local whole = at * CFrame.Angles(-0.12 * rig.bend, 0, (1 - g) ^ 2 * 1.3)
-	local clear = if own(rig) then 0.26 else 0.08 -- the wielder has to see who strikes
+	-- the wielder has to see who strikes, all of him in first person
+	local near = own(rig) and ViewAngle.first()
+	local clear = if near then 0.7 elseif own(rig) then 0.26 else 0.08
 	-- the side turned to the attacker lies in the wielder's shade by day and would look like dark plum
-	local lit = if whole:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position).Z < 0 then 3.4 else 2.1
+	local lit = if near
+		then 1
+		elseif whole:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position).Z < 0 then 3.4
+		else 2.1
 	window.frame.part.CFrame = Stage.at(window.frame, whole, size * (0.45 + 0.55 * g))
-	window.frame.part.Transparency = math.max(clear * 0.5, 1 - g * 3)
+	window.frame.part.Transparency = math.max(if near then 0.15 else clear * 0.5, 1 - g * 3)
 	Stage.shine(window.frame, 1 + 1.6 * (1 - g) + 1.2 * rig.bend)
 	for _, pane in window.panes do
 		local there = Stage.ease(g, pane.late * 2, 0.7 + pane.late * 2)
@@ -388,7 +393,7 @@ function Worn.wear(
 			rig.seen, rig.goal = os.clock(), goal
 			if rig.guard > 0 and own(rig) and ViewAngle.first() then
 				for _, part in blades do -- raised right before the eye: the window is the block, not they
-					part.LocalTransparencyModifier = 0.85 * rig.guard
+					part.LocalTransparencyModifier = rig.guard
 				end
 			end
 			for _, emitter in emitters do

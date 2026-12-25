@@ -66,10 +66,10 @@ local function stab(held: Held, step: number, stroke: SlashPath.Stroke, rate: nu
 		if stroke.from > 0.55 then
 			Lance.crown(frame * CFrame.new(0, 0, -1.2), 0, 1.9, 5, 7, held.scale, rate)
 		else
-			Lance.fan(frame, { side * 0.45, side * 0.85, side * 1.25 }, 0.3, 8, held.scale, rate)
+			Lance.fan(frame, { side * 0.45, side * 0.85, side * 1.25 }, 0.3, 9.5, held.scale, rate)
 		end
 	else -- far out to the hand's own side, the second one rising
-		Lance.fan(frame, { side * 0.5, side * 0.95 }, if step == 1 then 0.1 else 0.42, 9.5, held.scale, rate)
+		Lance.fan(frame, { side * 0.5, side * 0.95 }, if step == 1 then 0.1 else 0.42, 11, held.scale, rate)
 	end
 end
 

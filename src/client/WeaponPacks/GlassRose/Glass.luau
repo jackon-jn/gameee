@@ -292,7 +292,7 @@ end
 -- Lets go of a piece that is already in the world: from where and as large as it is now it flies on along `way`, but
 -- never into the eye.
 function Glass.release(piece: Stage.Piece, way: Vector3, flight: Flight)
-	Stage.shine(piece, 1)
+	Stage.shine(piece, 1.8) -- broken glass in the air would else be dark lumps
 	if #shards >= MOST then
 		Stage.give(piece)
 		return
