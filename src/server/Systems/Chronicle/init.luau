@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Chronicle)
 local Words = require(ReplicatedStorage.Shared.ChronicleWords)
+local Exploration = require(script.Parent.Exploration)
 
 local NO_FIRST_VISIT = { Hub = true, DawnMeadow = true, Wilds = true } -- where everybody starts, and the open country
 
@@ -103,6 +104,7 @@ function Chronicle.note(kind: string, data: Rules.Data)
 		return
 	end
 	untilAgain[key] = now + Rules.KINDS[kind].again
+	Exploration.wrote(kind, data) -- after the check for a repeat, so one deed is paid once
 	if Rules.KINDS[kind].range ~= 0 then -- a line for the doer alone is no page: it would push the server's own out
 		lastPageAt = now
 		if kind ~= "quiet" then
