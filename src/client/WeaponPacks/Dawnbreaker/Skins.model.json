@@ -217,6 +217,23 @@
 				],
 				"AlphaMode": "Transparency"
 			}
+		},
+		{
+			"Name": "Burn",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://137000346443005",
+				"EmissiveMaskContent": "rbxassetid://98244796581603",
+				"NormalMapContent": "rbxassetid://107213557617314",
+				"MetalnessMapContent": "rbxassetid://93861621334668",
+				"RoughnessMapContent": "rbxassetid://86668258936401",
+				"EmissiveStrength": 2.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
 		}
 	]
 }

@@ -3,6 +3,8 @@
 -- that light up along the swing and shatter; every blow draws the shards nearer, and the last one is struck with the
 -- whole blade. That cut stays open in the air, cracks twice, and the sun rises out of it. Shards.luau moves the blade,
 -- Panes.luau the light it throws. How it plays: docs/anims/dawnbreaker.md.
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,6 +20,9 @@ local Panes = require(script.Panes)
 local Shards = require(script.Shards)
 local Sounds = require(script.Sounds)
 
+local TIP = table.clone(SoulKit.STAR)
+TIP.locked = true
+
 local LAST = 6 -- the blow of the whole blade
 local LIGHT, DAWN = Shards.LIGHT, Shards.DAWN
 local NEAR = { 0.3, 0.45, 0.6, 0.75, 0.88, 1 } -- how whole the blade is in each blow
@@ -29,7 +34,7 @@ local CUTS = {
 	{ at = Vector3.new(2.2, 0.1, -5.6), run = 322, lean = 0.52, size = 7.5 },
 	{ at = Vector3.new(3.2, 3.4, -4.4), run = 153, lean = 0.78, size = 7 },
 	{ at = Vector3.new(0.6, 0.6, -5.6), run = 350, lean = 0.75, size = 8.5, arch = true },
-	{ at = Vector3.new(-0.8, 2.6, -5.1), run = 266, lean = 0.6, size = 7.5, twin = true },
+	{ at = Vector3.new(1.2, 3.1, -5.2), run = 248, lean = 0.6, size = 7.2, slam = true },
 	{ at = Vector3.new(1.8, 1.1, -6), run = 196, lean = 0.75, size = 10.5 },
 }
 local PIVOT = Vector3.new(0, 0.9, 0) -- the shoulders, about which the blade goes round
@@ -40,16 +45,16 @@ local Pack = {}
 local wholes: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local uncut: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- the last cut is not through yet
 
--- The crescent of blow `step`: +Y to its thickest place, the cut runs along +X. `side` -1 is its mirror image.
-local function seatOf(step: number, side: number): (CFrame, number)
+-- The crescent of blow `step`: +Y to its thickest place, the cut runs along +X.
+local function seatOf(step: number): (CFrame, number)
 	local cut = CUTS[step] or CUTS[1]
 	local eyes = ViewAngle.first()
 	local size = cut.size * (if eyes then 0.75 else 1)
 	local run = math.rad(cut.run)
 	local along = Vector3.new(math.cos(run), math.sin(run), 0)
-	local bulge = if cut.arch then -side else side
+	local bulge = if cut.arch then -1 else 1
 	local out = Vector3.new(along.Y, -along.X, 0) * bulge * math.sqrt(1 - cut.lean ^ 2) - Vector3.zAxis * cut.lean
-	local at = cut.at * Vector3.new(side, 1, 1) - Vector3.zAxis * (if eyes then 1.5 else 0)
+	local at = cut.at - Vector3.zAxis * (if eyes then 1.5 else 0)
 	return CFrame.fromMatrix(at - out * size * 0.8, along, out), size
 end
 
@@ -93,15 +98,75 @@ local function sizeOf(target: Model): number
 	return math.clamp(target:GetExtentsSize().Y / 5.5, 0.8, 2.6)
 end
 
+-- How deep `target` is from its skin to its middle; 0 for whoever is about as large as a person.
+local function depthOf(target: Model): number
+	if sizeOf(target) <= 1.6 then
+		return 0
+	end
+	local box = target:GetExtentsSize()
+	return math.min(box.X, box.Z) / 2
+end
+
+-- How far a cut `reach` studs ahead of `root` has to come back so that it is not drawn inside a giant.
+local function inside(root: BasePart, reach: number): number
+	local back = 0
+	for _, foe in CollectionService:GetTagged("Enemy") do
+		local place = if foe:IsA("Model") and foe:IsDescendantOf(workspace) then foe:GetPivot().Position else nil
+		if place and (place - root.Position).Magnitude < 40 then
+			local deep = depthOf(foe)
+			local way = root.CFrame:PointToObjectSpace(place) * Vector3.new(1, 0, 1)
+			if deep > 0 and way.Z < 0 and math.abs(way.X) < deep then
+				back = math.max(back, reach - (-way.Z - deep - 1))
+			end
+		end
+	end
+	return math.min(back, reach - 2)
+end
+
 local function star(at: Vector3, color: Color3, scale: number)
 	Kit.burst(SoulKit.STAR, CFrame.new(at), color, scale, 1)
+end
+
+-- A star that stays on the tip of the blade while it moves.
+local function tipStar(held: Shards.Held, scale: number)
+	local tip = Instance.new("Attachment")
+	tip.Position = Vector3.new(0.13, 6, 0)
+	local light = Kit.emitter(TIP, DAWN, scale)
+	light.Parent, tip.Parent = tip, held.root
+	light:Emit(1)
+	Debris:AddItem(tip, 0.5)
+end
+
+-- Through the eyes the blade is out of view while it is swung back, so the pieces join in front of them: they fly in from
+-- both sides, close to a small sun low in the view, and leave it one after the other to the right, where the blade comes
+-- from.
+local function rush(seconds: number)
+	local wide = Vector3.new(1.25, 1.25, 1)
+	Panes.play("Dawn", Panes.ALL, seconds, function(i: number, t: number)
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return nil, nil
+		end
+		local k = math.clamp((t - 0.02 * i) / (seconds - 0.45), 0, 1)
+		local go = math.clamp((t - seconds + 0.14 + 0.02 * i) / 0.14, 0, 1) ^ 2
+		local side = if i % 2 == 0 then 1 else -1
+		local from = Vector3.new(side * (3 + 0.12 * i), 0.9 * math.sin(i * 2.1), -4)
+		local home = Panes.middle(i, wide) + Vector3.new(0, -1.75, -3.2)
+		local near = 1 - (1 - k) ^ 2.4
+		return camera.CFrame * CFrame.new(from:Lerp(home, near):Lerp(Vector3.new(5, 0.4, -4), go)) * CFrame.Angles(
+			0,
+			(1 - near) * 3 * side,
+			(1 - near) * i
+		),
+			wide * math.min(t * 10, 1)
+	end)
 end
 
 -- Before the last cut the panes rise behind the body like a sun on the horizon and rush one after the other into the
 -- blade, which is whole when the last one is in, after `seconds`.
 local function crown(held: Shards.Held, root: BasePart, seconds: number)
 	local wide, fly = Vector3.new(4.2, 4.2, 1), 0.13
-	Panes.play("Slash", Panes.ALL, seconds, function(i: number, t: number)
+	Panes.play("Dawn", Panes.ALL, seconds, function(i: number, t: number)
 		local rise = math.clamp((t - 0.1 - 0.02 * math.abs(i - 5)) / 0.22, 0, 1)
 		local up = 1 - (1 - rise) ^ 3
 		local go = math.clamp((t - (seconds - fly - 0.03 * (Panes.COUNT - i))) / fly, 0, 1)
@@ -134,14 +199,16 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 		uncut[char] = true
 		Shards.burst(char, 0.8)
 		local join = (last.from - 0.04) / speed
-		if not (ViewAngle.first() and char == Players.LocalPlayer.Character) then
+		if ViewAngle.first() and char == Players.LocalPlayer.Character then
+			rush((last.to - 0.08) / speed)
+		else
 			crown(held, root, join)
 		end
 		task.delay(math.max(join - 0.24, 0), Shards.pull, char, 1, 0.5)
 		task.delay(join, function()
 			if held.root.Parent and wholes[char] then
 				Shards.join(char, (last.to - last.from) / speed + 0.45)
-				star(held.root.CFrame * Vector3.new(0, 4, 0), DAWN, 0.75)
+				tipStar(held, if ViewAngle.first() then 0.4 else 0.75)
 				Sounds.play("dawn_crack", held.root, 0.5, 0.9)
 			end
 		end)
@@ -150,10 +217,10 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 	end
 	local heavy = step >= LAST - 1
 	local cut = CUTS[step] or CUTS[1]
-	if cut.twin and last then
+	if cut.slam and last then
 		-- the overhead slam splits the ground in front of the body
 		task.delay(last.to / speed, function()
-			local floor = root.Parent and Kit.floor(root.CFrame * Vector3.new(0, 0, -5))
+			local floor = root.Parent and Kit.floor(root.CFrame * Vector3.new(0, 0, inside(root, 5) - 5))
 			if floor then
 				Kit.crater(floor, 3.4, 5, 2.2, true)
 				Kit.fling(floor, math.ceil(5 * held.scale), 24, 0.6)
@@ -162,40 +229,42 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 		end)
 	end
 	for _, stroke in strokes do
-		for side = 1, if cut.twin then -1 else 1, -2 do
-			local start = stroke.from / speed
-			task.delay(start, function()
-				if root.Parent == nil then
-					return
-				end
-				local seat, size = seatOf(step, side)
-				local count, thrown = follow(held, root, seat, size), false
-				Panes.cut(function()
-					return root.CFrame * seat
-				end, {
-					skin = if full then "Dawn" else "Slash",
-					size = Vector3.new(size, size, size),
-					passed = function()
-						local now = count()
-						if now >= 5 and not thrown then
-							thrown = true
-							uncut[char] = nil
-							local amount = math.ceil((if heavy then 14 else 8) * held.scale)
-							local edge = root.CFrame
-								* seat
-								* CFrame.new(0, size * 0.8, 0)
-								* CFrame.Angles(0, 0, -math.pi / 2)
-							Kit.shoot(SoulKit.LINES, edge, if full then DAWN else LIGHT, amount, 20, 44)
-						end
-						return now
-					end,
-					latest = stroke.to / speed - start + 0.25,
-					hold = if full then 0.16 elseif heavy then 0.1 else 0.06,
-					life = if full then 0.6 elseif heavy then 0.45 else 0.34,
-					speed = if heavy then 20 else 14,
-				})
-			end)
-		end
+		local start = stroke.from / speed
+		task.delay(start, function()
+			if root.Parent == nil then
+				return
+			end
+			local seat, size = seatOf(step)
+			if cut.slam then
+				seat += Vector3.zAxis * inside(root, -cut.at.Z)
+			end
+			local count, thrown = follow(held, root, seat, size), false
+			Panes.cut(function()
+				return root.CFrame * seat
+			end, {
+				skin = if full then "Dawn" else "Slash",
+				size = Vector3.new(size, size, size),
+				passed = function()
+					local now = count()
+					if now >= 5 and not thrown then
+						thrown = true
+						uncut[char] = nil
+						local amount = math.ceil((if heavy then 14 else 8) * held.scale)
+						local edge = root.CFrame
+							* seat
+							* CFrame.new(0, size * 0.8, 0)
+							* CFrame.Angles(0, 0, -math.pi / 2)
+						Kit.shoot(SoulKit.LINES, edge, if full then DAWN else LIGHT, amount, 20, 44)
+					end
+					return now
+				end,
+				latest = stroke.to / speed - start + 0.08,
+				hold = if full then 0.16 elseif cut.slam then 0.03 else 0.06,
+				life = if full then 0.6 elseif heavy then 0.45 else 0.34,
+				speed = if cut.slam then 40 elseif heavy then 20 else 14,
+				throw = if cut.slam then (root.CFrame.LookVector + Vector3.yAxis * 0.35).Unit else nil,
+			})
+		end)
 	end
 end
 
@@ -264,10 +333,7 @@ local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: 
 	local size, deep = 1, 0
 	for _, body in caught do
 		size = math.max(size, sizeOf(body))
-		if sizeOf(body) > 1.6 then
-			local box = body:GetExtentsSize()
-			deep = math.max(deep, math.min(box.X, box.Z) / 2)
-		end
+		deep = math.max(deep, depthOf(body))
 	end
 	local flat = (at - root.Position) * Vector3.new(1, 0, 1)
 	local away = if flat.Magnitude > 1 then flat.Unit else root.CFrame.LookVector

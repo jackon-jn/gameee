@@ -1,7 +1,7 @@
 """Paints the skins of the Dawnbreaker and cuts its blade into pieces.
 
 Everything starts from height maps drawn on the outlines: the colour, the normal map and the mesh lines come from the same maps.
-Writes <sheet>-{color,normal,metal,rough,glow}.png and cuts.json (outline and inner lines of every piece, for build.py).
+Writes <sheet>-{color,normal,metal,rough,glow}.png blade-dawn.png and cuts.json (outline and inner lines of every piece, for build.py).
 Needs a python3 with numpy, scipy and opencv.
 """
 import json
@@ -352,9 +352,24 @@ def paintSlash(name, white, body, dark):
     cv2.imwrite(str(OUT / f"{name}-glow.png"), np.dstack([(glow * 255).astype(np.uint8)] * 3))
 
 
+def paintDawn():
+    """The blade while it is whole: its blue light turned to dawn, the steel and the gold as they are."""
+    c = cv2.imread(str(OUT / "blade-color.png"))[..., ::-1].astype(np.float32) / 255
+    top, low = c.max(2), c.min(2)
+    grey = np.interp(top, [0.45, 0.7], [0.4, 0.16])  # steel is a little blue too; the seams of light are pale
+    blue = step(0, 1, ((c[..., 2] - c[..., 0]) / np.maximum(top, 1e-3) - grey) / 0.15).astype(np.float32)
+    light = np.where(low > 0.6, 1, blue)  # the palest light has no hue left
+    k = c @ np.array([0.3, 0.59, 0.11], np.float32)
+    ramp = np.stack([rgb(84, 14, 62), rgb(214, 58, 74), rgb(255, 122, 82), rgb(255, 190, 140), rgb(255, 250, 236)])
+    d = np.stack([np.interp(k, [0.08, 0.28, 0.45, 0.66, 0.92], ramp[:, i]) for i in range(3)], -1)
+    c = c + (d - c) * light[..., None]
+    cv2.imwrite(str(OUT / "blade-dawn.png"), (np.clip(c[..., ::-1], 0, 1) * 255).astype(np.uint8))
+
+
 paintSlash("slash", rgb(244, 250, 255), BLUE, INDIGO)
 paintSlash("dawn", rgb(255, 252, 244), rgb(255, 120, 92), rgb(120, 24, 70))
 cuts = paintBlade()
+paintDawn()
 cuts["hilt"] = paintHilt()
 cuts["frames"] = FRAMES
 (OUT / "cuts.json").write_text(json.dumps(cuts))

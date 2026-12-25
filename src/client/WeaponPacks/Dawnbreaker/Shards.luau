@@ -59,7 +59,7 @@ function Shards.burst(char: Model, power: number)
 	s.kick, s.until_ = power, 0
 end
 
--- For `seconds` the shards are one blade, and its edges burn in the colour of dawn.
+-- For `seconds` the shards are one blade, and all its light turns from blue to the red of dawn.
 function Shards.join(char: Model, seconds: number)
 	Shards.pull(char, 1, seconds)
 	stateOf(char).whole = os.clock() + seconds
@@ -124,7 +124,7 @@ function Shards.back(model: Model): SoulKit.Worn
 		step = function(dt: number)
 			clock += dt * 0.6
 			for i, shard in list do
-				shard.weld.C0 = floating(shard, i, 0.45, clock)
+				shard.weld.C0 = floating(shard, i, 0.62, clock)
 			end
 		end,
 		drop = function() end,
@@ -160,6 +160,26 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 		table.insert(extra, a)
 		table.insert(extra, b)
 		table.insert(extra, beam)
+	end
+	-- the blade has two skins: its own blue light, and the dawn it burns in while it is whole
+	local skins, burning = {} :: { { part: Instance, cool: SurfaceAppearance, burn: SurfaceAppearance } }, false
+	local store = script.Parent:FindFirstChild("Skins")
+	local dawn = store and store:FindFirstChild("Burn") :: SurfaceAppearance?
+	for _, thing in model:GetDescendants() do
+		if dawn and thing:IsA("SurfaceAppearance") and thing.Parent and thing.Parent.Name ~= "Hilt" then
+			local burn = dawn:Clone()
+			table.insert(skins, { part = thing.Parent, cool = thing, burn = burn })
+			table.insert(extra, burn)
+		end
+	end
+	local function light(whole: boolean)
+		if whole ~= burning then
+			burning = whole
+			for _, one in skins do
+				one.cool.Parent = if whole then nil else one.part
+				one.burn.Parent = if whole then one.part else nil
+			end
+		end
 	end
 	local motes = Kit.emitter(MOTES, Shards.LIGHT, 1)
 	motes.Rate, motes.Enabled, motes.Parent = 0, true, edge
@@ -254,6 +274,7 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 		for _, beam in edges do
 			beam.Enabled = now < s.whole and level > 0.5
 		end
+		light(now < s.whole)
 		motes.Rate = calm * (8 + 14 * power)
 		motes.Color = ColorSequence.new(tint)
 
@@ -291,6 +312,7 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	function worn.drop()
+		light(false)
 		for _, pane in ring do
 			pane.part:Destroy()
 		end

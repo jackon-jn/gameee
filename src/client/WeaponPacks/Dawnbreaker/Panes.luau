@@ -99,6 +99,7 @@ export type Cut = {
 	hold: number, -- seconds the whole crescent stands
 	life: number, -- seconds its pieces fly
 	speed: number, -- how fast the pieces fly along the cut
+	throw: Vector3?, -- the way they fly instead, in the world: a blow that breaks on the ground
 }
 
 local function thick(size: Vector3): Vector3
@@ -145,9 +146,15 @@ function Panes.cut(frame: () -> CFrame, cut: Cut)
 		local way = (1 - (1 - k) ^ 2) * cut.life * 0.5 * rushes[i]
 		local spin = spins[i] * loose
 		local left = (1 - k) ^ 1.3
-		return at
-			* CFrame.new((along * 0.85 + out * 0.5) * way + Vector3.new(0, 0, spins[i].Z * 0.12 * way))
-			* CFrame.fromEulerAnglesXYZ(spin.X, spin.Y, spin.Z),
+		local off = (along * 0.85 + out * 0.5) * way
+		if cut.throw then
+			off = off * 0.3 + seat:VectorToObjectSpace(cut.throw * way)
+		end
+		return at * CFrame.new(off + Vector3.new(0, 0, spins[i].Z * 0.12 * way)) * CFrame.fromEulerAnglesXYZ(
+			spin.X,
+			spin.Y,
+			spin.Z
+		),
 			size * Vector3.new(left, left * left, 1)
 	end)
 end
@@ -174,7 +181,7 @@ end
 
 task.spawn(function()
 	local skins = script.Parent:WaitForChild("Skins")
-	local all: { Instance } = {}
+	local all: { Instance } = skins:GetChildren()
 	for _, skin in { "Slash", "Dawn" } do
 		local set = table.create(#LIST) :: { MeshPart }
 		for i, row in LIST do
