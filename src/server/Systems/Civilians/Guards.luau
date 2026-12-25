@@ -225,7 +225,9 @@ local function grab(w: Body.Walker)
 		end
 		held[player] = nil
 		shield:Destroy()
-		calmUntil[player] = if player.Parent then os.clock() + Config.CALM_AFTER_ARREST else nil
+		if player.Parent then
+			calmUntil[player] = os.clock() + Config.CALM_AFTER_ARREST
+		end
 		player:SetAttribute("Kneeling", nil)
 		if root.Parent then
 			root.Anchored = false
