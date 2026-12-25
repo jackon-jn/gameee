@@ -71,17 +71,12 @@ local function show(title: string)
 	current = gui
 	local card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(
-		0.5,
-		0,
-		1,
-		-(
-				if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-					then Config.TOUCH_BOTTOM_OFFSET
-					else Config.BOTTOM_OFFSET
-			)
-	)
-	card.Size = UDim2.fromOffset(Config.CARD_WIDTH, 32 + Config.BUTTON_HEIGHT + 10)
+	local tall = 32 + Config.BUTTON_HEIGHT + 10
+	local up = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		then Config.TOUCH_BOTTOM_OFFSET
+		else Config.BOTTOM_OFFSET
+	card.Position = UDim2.new(0.5, 0, 1, -math.min(up, gui.AbsoluteSize.Y - tall)) -- never off a short phone
+	card.Size = UDim2.fromOffset(Config.CARD_WIDTH, tall)
 	local label = Theme.label(card, title, { size = 18, title = true, color = Theme.GOLD })
 	label.Position = UDim2.fromOffset(10, 4)
 	label.Size = UDim2.new(1, -20, 0, 24)

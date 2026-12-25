@@ -128,7 +128,8 @@ function Icons.setBag(icon: ImageLabel, name: string)
 	icon.ImageRectOffset = Vector2.new(cell % SHEET_COLUMNS, cell // SHEET_COLUMNS) * SHEET_CELL
 end
 
--- What each usable item and tool is tinted on dark glass (4.5:1 or more); one without an entry is drawn in pale gold.
+-- What an item or tool is tinted on dark glass (4.5:1 or more), in the hotbar and the Bag; one without an entry is drawn in
+-- pale gold. Two meanings on one picture always differ here. Raw (unidentified) herbs are grey: a twin must not show.
 Icons.TINT = {
 	Pickaxe = Color3.fromRGB(176, 186, 198),
 	Axe = Color3.fromRGB(206, 160, 112),
@@ -143,6 +144,19 @@ Icons.TINT = {
 	HerbStew = Color3.fromRGB(146, 190, 96),
 	RoastMeat = Color3.fromRGB(214, 140, 92),
 	["Fishing Rod"] = Color3.fromRGB(126, 176, 214),
+	Bandage = Color3.fromRGB(236, 232, 220),
+	Splint = Color3.fromRGB(204, 158, 106),
+	Timber = Color3.fromRGB(190, 150, 104),
+	Heartwood = Color3.fromRGB(226, 114, 98),
+	Blackwood = Color3.fromRGB(146, 162, 196),
+	RawWildHerb = Color3.fromRGB(170, 170, 170),
+	RawWidowleaf = Color3.fromRGB(170, 170, 170),
+	RawMoonpetal = Color3.fromRGB(170, 170, 170),
+	RawPalebane = Color3.fromRGB(170, 170, 170),
+	RawEmberroot = Color3.fromRGB(170, 170, 170),
+	RawCinderthorn = Color3.fromRGB(170, 170, 170),
+	RawGlowcap = Color3.fromRGB(170, 170, 170),
+	RawRotcap = Color3.fromRGB(170, 170, 170),
 	GrilledFish = Color3.fromRGB(126, 176, 214),
 	HoneyBread = Color3.fromRGB(236, 182, 84),
 	Fireball = Color3.fromRGB(246, 128, 64),
