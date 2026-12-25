@@ -1688,6 +1688,16 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 
 - `Dialogue` for talk, asking and the fine. Speech bubbles near the camera. While someone follows or is carried, a row of its own (`CivilianRow`) says where to bring them. A small wax-red seal with the bounty shows while there is one.
 
+### Village people
+
+Six people in each of the four villages of `Shared.Villages` (server `Civilians/Village`), plus guards at its two
+guard spots who behave as the town guards do there. By the village's hours: asleep indoors (not drawn), at the door
+until work, work spot, the meeting place 11:30 to 13:30, work, and from 17:00 the meeting place or a stall. In rain only
+those at a stall stay out; a storm, an eclipse or a boss within 400 studs of the centre sends everyone home. A village
+is simulated only while a player is within 350 studs; else its people are put where the hour says when someone comes.
+Walks are straight, with a path search only when the line is blocked (at most one a tick). Their models carry `Race`,
+`Village` and `Role = "Villager"`; `State = "Gone"` means indoors.
+
 ## Body gear
 
 A helm and a chest piece add to max health; a charm gives one small bonus outside combat. Health and not damage reduction: a reduction would touch every enemy attack and overlap the combat system. Numbers and rules: `src/shared/BodyGear.luau`; names: `Items` (kind `Gear`); server and character look: `Systems/BodyGear`; toast: client `Systems/BodyGear`; slots: `Bag/LimbSlots`.

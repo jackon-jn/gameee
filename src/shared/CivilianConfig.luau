@@ -2,6 +2,8 @@
 -- The people of the hub: who they are, the paths they walk, the guards' posts, where lost travellers wait, and what
 -- everyone says (docs/MVP-SPEC.md "Civilians and guards"). Pure: the server decides where they go, each client draws
 -- them. Path points were measured clear of buildings in Gameeee on 2026-12-24.
+local Villages = require(script.Parent.Villages)
+
 local CivilianConfig = {}
 
 local V3 = Vector3.new
@@ -100,6 +102,56 @@ CivilianConfig.POSTS = {
 	{ at = V3(-120, 40, 70), face = V3(1, 0, 0) },
 	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
 } :: { Post }
+CivilianConfig.VILLAGE_LIVE = 350 -- studs from a village's centre: its people move only while a player is this near
+-- Weather ids: under WET the meeting places empty, under FOUL everyone goes home.
+CivilianConfig.WET = { Rain = true, Snow = true } :: { [string]: boolean }
+CivilianConfig.FOUL = { Storm = true, Blizzard = true } :: { [string]: boolean }
+CivilianConfig.VILLAGE_BOSS = 400 -- studs from the centre at which a boss sends everyone home
+CivilianConfig.MIDDAY = { from = 11.5, to = 13.5 } -- clock hours at the meeting place
+CivilianConfig.EVENING = 17 -- from this hour, the meeting place or a stall
+
+-- Six people to a village, by their people's own names.
+CivilianConfig.NAMES = {
+	humans = { "Hobb", "Dela", "Perrin", "Ansa", "Cole", "Mirren" },
+	["elves and fairies"] = { "Ilvane", "Serith", "Aelwen", "Thessaly", "Pim", "Luz" },
+	dwarves = { "Borin", "Hedda", "Durm", "Sigga", "Orrik", "Brannoch" },
+	beastfolk = { "Tavi", "Rook", "Nim", "Burrow", "Sorrel", "Kesh" },
+} :: { [string]: { string } }
+
+export type Place = "Home" | "Door" | "Work" | "Meet" | "Stall"
+
+-- Where villager `i` wants to be at this clock hour. Hours may run past midnight. In rain only the stalls stay out.
+function CivilianConfig.plan(
+	hour: number,
+	hours: { wake: number, work: number, sleep: number },
+	i: number,
+	wet: boolean
+): Place
+	local since = (hour - hours.wake) % 24
+	if since >= (hours.sleep - hours.wake) % 24 then
+		return "Home"
+	end
+	local place: Place = "Work"
+	if since < (hours.work - hours.wake) % 24 then
+		place = "Door"
+	elseif hour >= CivilianConfig.MIDDAY.from and hour < CivilianConfig.MIDDAY.to then
+		place = "Meet"
+	elseif hour >= CivilianConfig.EVENING or hour < hours.wake then
+		place = if i % 2 == 0 then "Meet" else "Stall"
+	end
+	return if wet and place ~= "Stall" then "Home" else place
+end
+
+-- Whether `at` stands inside one of the four villages.
+function CivilianConfig.inVillage(at: Vector3): boolean
+	for _, village in Villages do
+		if (Vector2.new(at.X, at.Z) - village.centre).Magnitude <= village.radius then
+			return true
+		end
+	end
+	return false
+end
+
 CivilianConfig.KNEEL = 2.5 -- seconds someone taken down is held before they are led to the nearest post
 CivilianConfig.GRAB_SPEED = 16 -- studs a second: a faster rider cannot be pulled down
 CivilianConfig.BOSS_NEAR = 150 -- studs to a boss inside which the Watch takes nobody

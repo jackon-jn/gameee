@@ -20,6 +20,7 @@ local Seal = require(script.Seal)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Talk = require(script.Talk)
 local Theme = require(script.Parent.Parent.Theme)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 
 local SMOOTH = 12 -- how fast a figure closes on its line; hides the joints between legs
 local SNAP = 25 -- studs off its line at which a figure jumps there instead
@@ -132,7 +133,7 @@ local function step(dt: number)
 			at, moving = Config.positionAt(v.from, v.to, v.t0, v.speed, now)
 		end
 		local distance = (at - eye).Magnitude
-		local near = distance < Config.DRAW and (v.carrier == nil or arms ~= nil)
+		local near = distance < Config.DRAW and v.state ~= "Gone" and (v.carrier == nil or arms ~= nil)
 		if near and v.figure == nil and not built then
 			built = true -- one a frame
 			v.figure = Figures.build(v.role, v.look)
@@ -305,6 +306,9 @@ local function add(model: Instance)
 		look = Config.GUARD_LOOK
 	elseif role == "Lost" then
 		look = Config.LOST_LOOK
+	elseif role == "Villager" then
+		look = table.clone(look)
+		look.name = model.Name
 	end
 	local now = os.clock()
 	local v: Vis = {
@@ -387,7 +391,7 @@ local function onPrompt(prompt: ProximityPrompt)
 		end
 		return
 	end
-	if v.role == "Townsperson" then
+	if v.role == "Townsperson" or v.role == "Villager" then
 		local wary = (tonumber(v.model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
 		if wary or debt() > 0 then
 			if figure then
@@ -396,6 +400,7 @@ local function onPrompt(prompt: ProximityPrompt)
 			return
 		end
 	end
+	local village = (Villages :: any)[tostring(v.model:GetAttribute("Village"))] :: Villages.Village?
 	Talk.open({
 		id = v.id,
 		role = v.role,
@@ -403,6 +408,7 @@ local function onPrompt(prompt: ProximityPrompt)
 		root = v.root,
 		mine = v.leader == player.UserId,
 		leading = leadsSomeone(),
+		greeting = village and village.speech.greeting,
 	})
 end
 

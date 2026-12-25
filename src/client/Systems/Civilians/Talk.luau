@@ -74,6 +74,7 @@ export type Person = {
 	root: BasePart,
 	mine: boolean, -- a traveller already following this player
 	leading: boolean, -- this player already leads some traveller
+	greeting: string?, -- a villager's own
 }
 
 function Talk.open(person: Person)
@@ -86,7 +87,8 @@ function Talk.open(person: Person)
 		text, choices = lost(person.id, person.mine, person.leading)
 	else
 		local kind = if standing == "Hero" then "Hero" elseif standing == "Neutral" then "Greet" else "Shady"
-		text, choices = Bubbles.line(kind), { bye("Goodbye") }
+		text = if person.greeting and kind ~= "Shady" then person.greeting else Bubbles.line(kind)
+		choices = { bye("Goodbye") }
 	end
 	Dialogue.show({
 		speaker = person.name,
