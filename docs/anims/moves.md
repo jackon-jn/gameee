@@ -4,7 +4,7 @@ Move set 4 of the R6 movement set, first pass (2026-12-21). Reference for the fe
 
 ## Dash (Shift tap)
 Start: the ground speed goes over the sprint speed by more than 8 studs/s (Movement's dash is 72 studs/s for 0.22 s).
-Pose: one kick toward the dash, `dashKick` in `src/shared/FlowClips.luau` (made with Kimodo, 0.33 s), played by `MoveAnims.kick(t, yaw)`. The pose is turned by `yaw`, so a dash to the side or back kicks that way while the body keeps facing where it did; the spec checks that the foot points along the dash.
+Pose: one push-off kick, `dashKick` in `src/shared/FlowClips.luau` (made with Kimodo, clip `pushoff23_04`, 0.28 s), played by `MoveAnims.kick(t, yaw)`. The body turns and leans 35 degrees into the dash (`KICK_LEAN`) and the right leg shoots straight out behind, as if it pushed off the ground or the air. `yaw` turns the pose for dashes to the side and back; the spec checks that the leg points away from the dash.
 Blend: in over 0.05 s, out over 0.2 s, so the walk or sprint picks up again without a snap.
 Effect: a clean white puff of air (`move-fx.md`).
 
