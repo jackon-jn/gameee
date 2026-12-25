@@ -29,7 +29,7 @@ local CUT: { Layer } = {
 
 local GROWN = 1.2 -- how long a cut is at its end, compared with its start
 local LENS = "rbxassetid://82296590909741" -- white, a point at each end (art/fatecards/make.sh)
-local SLIM = 1.2 -- the points of the lens are so fine that a cut looks shorter than its beam
+local SLIM = 1.3 -- the points of the lens are so fine that a cut looks shorter than its beam
 local ABOVE = 0.5 -- studs: the lowest point of a cut stays this far over the ground, clear of the soil
 
 local ready = false -- a beam whose picture is still loading is a plain slab: no cuts until it is there
@@ -143,15 +143,24 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 		-- the dark rim lies only round the two points, never across the middle, and it is gone before the gold
 		local rim = Stage.ease(t, life * 0.2, life * 0.6)
 		beams.list[1].beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, rim),
+			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(0.28, rim),
 			NumberSequenceKeypoint.new(0.42, 1),
 			NumberSequenceKeypoint.new(0.58, 1),
 			NumberSequenceKeypoint.new(0.72, rim),
-			NumberSequenceKeypoint.new(1, rim),
+			NumberSequenceKeypoint.new(1, 1),
 		})
+		-- seen from afar the picture is a small copy whose point is a flat edge: the beam itself fades to nothing there
+		local tip = 1 - (1 - gone) * 0.2
 		for i = 2, #beams.list do
-			beams.list[i].beam.Transparency = NumberSequence.new(gone)
+			beams.list[i].beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.12, tip),
+				NumberSequenceKeypoint.new(0.3, gone),
+				NumberSequenceKeypoint.new(0.7, gone),
+				NumberSequenceKeypoint.new(0.88, tip),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 		end
 		local third = (to - from) / 3
 		lay(
