@@ -678,7 +678,7 @@ function Ambience.start()
 		end
 		if eclipsed or sunHidden then -- once more after it ends, to bring the real sun and the hidden disc back
 			if sky then
-				sky.SunAngularSize = baseSun * (1 - eclipseWeight) -- the real sun gives way to the black one
+				sky.SunAngularSize = baseSun * (1 - eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y)) -- gives way to the black one, where that one shows
 			end
 			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y))
 			sunHidden = eclipsed

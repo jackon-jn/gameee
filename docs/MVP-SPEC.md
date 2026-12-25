@@ -70,7 +70,7 @@ World objects live in `Workspace.Map.SpawnHub` (attribute `Owner` = `jackon-jn`)
 Numbers live in `src/shared/WorldClock.luau`.
 
 - **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, slowest from 16.2 to 16.8), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
-- **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 450 to 550 s of `Clear` between them (weather fills about 37% of the time). Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
+- **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 450 to 550 s of `Clear` between them (weather fills about 37% of the time). Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.11 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
 - Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to about 9 min ahead). The same common weather never comes twice in a row (`WorldClock.pickNext`).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
