@@ -129,6 +129,10 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 	r.ao.CFrame = CFrame.lookAlong(Vector3.zero, if along.Magnitude > 0.01 then along.Unit else r.heading, up)
 		* CFrame.Angles(0, 0, -math.clamp(turn * LEAN, -MAX_LEAN, MAX_LEAN))
 	r.lv.VectorVelocity = r.heading * r.speed + Vector3.new(0, climb, 0)
+	local v, fall = r.root.AssemblyLinearVelocity, math.min(climb, 0)
+	if hit and v.Y < fall then -- the push is limited: alone it would stop a fall a stud into the ground
+		r.root.AssemblyLinearVelocity = Vector3.new(v.X, fall, v.Z)
+	end
 	return nil
 end
 
