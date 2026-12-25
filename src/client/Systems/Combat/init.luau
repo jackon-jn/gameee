@@ -1050,7 +1050,7 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 	local mine, id = char == player.Character, nil :: any
 	local held = s and s.key
 	if s and held and held:IsA("Tool") and s.look then
-		id = nil -- in use
+		id = if not s.ready and s.name and Back.on(char, s.name) then s.name else nil -- it leaves the back when the one in the hand can be seen
 	elseif mine then
 		local bag = player:FindFirstChildOfClass("Backpack")
 		for _, tool in if bag then bag:GetChildren() else {} do
