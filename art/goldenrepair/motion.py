@@ -1,11 +1,11 @@
 """scripts/retarget.py for the Golden Repair, with two more steps for clips.json. Run in the repo folder:
-python3 art/goldenrepair/motion.py ../../motion-packs
+python3 art/goldenrepair/motion.py ../../motion-packs [clips to make again, such as Crackle Mend]
 
 "edge": [right, up, back], the side of the haft where the cutting edge is, so that the stance shows the wide side.
 "hands": 2 lays both hands on the haft. The way of the haft stays that of the source; the right hand comes in from the
 side until the left arm reaches the haft too, because an R6 arm is one stiff block and cannot bend.
 "hand": [right, up, back] from the middle of the chest, where the right hand holds the haft (the rest on the shoulder)."""
-import os, sys
+import json, os, re, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
@@ -149,5 +149,14 @@ def cleared(out, hilt=True, weapon="sword"):
 
 if __name__ == "__main__":
     retarget.build, retarget.clear = held, cleared
-    retarget.main(os.path.join(HERE, "clips.json"), sys.argv[1],
-                  os.path.join(ROOT, "src/shared/WeaponPacks/GoldenRepair/Motion.luau"))
+    target, spec = os.path.join(ROOT, "src/shared/WeaponPacks/GoldenRepair/Motion.luau"), json.load(open(os.path.join(HERE, "clips.json")))
+    spec["clips"] = [c for c in spec["clips"] if not sys.argv[2:] or c["name"][len("GoldenRepair"):] in sys.argv[2:]]
+    with tempfile.TemporaryDirectory() as folder:
+        some, made = os.path.join(folder, "clips.json"), os.path.join(folder, "Motion.luau")
+        json.dump(spec, open(some, "w"))
+        retarget.main(some, sys.argv[1], made)
+        new, old = open(made).read(), open(target).read() if sys.argv[2:] else ""
+    block = lambda text, name: re.search(rf"^\t{name} = {{.*?^\t}},\n", text, re.M | re.S)
+    for name in [c["name"] for c in spec["clips"]] if old else []:
+        old = old.replace(block(old, name)[0], block(new, name)[0])
+    open(target, "w").write(old or new)
