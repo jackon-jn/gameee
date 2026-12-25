@@ -35,6 +35,7 @@ local BESIDE = 4 -- studs from another player
 local NO_DATA = "Your data is not loaded yet"
 local DEAD = "You need a living character"
 local ON_THE_WAY = "You are already on the way"
+local SEATED = "Stand up first"
 
 local moving: { [Player]: boolean } = {}
 
@@ -117,8 +118,11 @@ local function travel(player: Player, args: Args): (boolean, string)
 		return false, DEAD
 	elseif moving[player] or player:GetAttribute("Travelling") then
 		return false, ON_THE_WAY
+	elseif humanoid.SeatPart then
+		return false, SEATED -- a seat is welded to its rider: the boat would come along, with whoever is on it
 	end
-	local lift = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
+	local lift = Vector3.new(0, legs + root.Size.Y / 2, 0)
 	local target: Vector3
 	if args.player then
 		local other = Players:GetPlayerByUserId(args.player)
@@ -130,6 +134,10 @@ local function travel(player: Player, args: Args): (boolean, string)
 			return false, "That player is not alive"
 		end
 		target = beside(otherRoot)
+		-- a cheater moves their own body anywhere, so where they stand is checked like typed numbers
+		if not AdminCommands.valid("goto", { x = target.X, y = target.Y, z = target.Z }) then
+			return false, "That player is outside the world"
+		end
 	elseif args.place then
 		local ground = groundAt(args.place)
 		if not ground then
@@ -149,6 +157,8 @@ local function travel(player: Player, args: Args): (boolean, string)
 	root.Anchored = false
 	if player.Character ~= character or humanoid.Health <= 0 then
 		return false, DEAD
+	elseif humanoid.SeatPart then
+		return false, SEATED
 	end
 	local _, facing = root.CFrame:ToOrientation()
 	character:PivotTo(CFrame.new(target) * CFrame.Angles(0, facing, 0))

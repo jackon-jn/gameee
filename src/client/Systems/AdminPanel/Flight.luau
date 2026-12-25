@@ -176,6 +176,14 @@ local function climbOut()
 	clearAt = nil
 end
 
+-- Studs from the soles to the ground below, or nil while none is in sight.
+local function height(c: Carry): number?
+	rayParams.FilterDescendantsInstances = { c.root.Parent :: Instance }
+	local hit = workspace:Raycast(c.root.Position, Vector3.new(0, -SINK_RANGE, 0), rayParams)
+	local legs = if c.hum.RigType == Enum.HumanoidRigType.R6 then 2 else c.hum.HipHeight
+	return if hit then hit.Distance - legs - c.root.Size.Y / 2 else nil
+end
+
 local function steer(c: Carry)
 	local camera = workspace.CurrentCamera.CFrame
 	local move = c.hum.MoveDirection -- follows the keys and the stick, flat, turned with the camera
@@ -189,22 +197,24 @@ local function steer(c: Carry)
 		way = way.Unit
 	end
 	local times = player:GetAttribute("AdminSpeed")
-	c.push.VectorVelocity = way * SPEED * (if type(times) == "number" then times else 1)
+	local velocity = way * SPEED * (if type(times) == "number" then times else 1)
+	local above = if velocity.Y < -SINK_SLOW then height(c) else nil
+	if above then -- as in `sink`: flown into the ground at full speed, the server would count a fall
+		velocity = Vector3.new(velocity.X, math.max(velocity.Y, -math.max(above * 2, SINK_SLOW)), velocity.Z)
+	end
+	c.push.VectorVelocity = velocity
 	c.align.CFrame = CFrame.lookAlong(Vector3.zero, ahead)
 	c.stuckFor = 0
 end
 
 local function sink(c: Carry, dt: number)
-	rayParams.FilterDescendantsInstances = { c.root.Parent :: Instance }
-	local hit = workspace:Raycast(c.root.Position, Vector3.new(0, -SINK_RANGE, 0), rayParams)
-	local legs = if c.hum.RigType == Enum.HumanoidRigType.R6 then 2 else c.hum.HipHeight
-	local height = if hit then hit.Distance - legs - c.root.Size.Y / 2 else math.huge
+	local above = height(c)
 	c.stuckFor = if math.abs(c.root.AssemblyLinearVelocity.Y) < 1 then c.stuckFor + dt else 0
-	if height <= TOUCH_DOWN or c.stuckFor > STUCK then
+	if (above and above <= TOUCH_DOWN) or c.stuckFor > STUCK then
 		letGo()
 		return
 	end
-	local speed = if hit then math.clamp(height * 2, SINK_SLOW, SINK_FAST) else SINK_BLIND
+	local speed = if above then math.clamp(above * 2, SINK_SLOW, SINK_FAST) else SINK_BLIND
 	c.push.VectorVelocity = Vector3.new(0, -speed, 0)
 end
 
