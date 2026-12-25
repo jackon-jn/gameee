@@ -48,7 +48,12 @@ local ROLES: { [string]: { { number } } } = {
 	magmaheart_parry = { { 9118617342, 0.5, 0.96, 1.02, 0.9, 0.07 } },
 }
 
+local LOUD = 0.68 -- the full mix, first person too, stays 1 dB under the top
+
 for role, variants in ROLES do
+	for _, one in variants do
+		one[2] *= LOUD
+	end
 	Kit.SOUNDS[role] = variants
 end
 

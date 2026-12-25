@@ -145,7 +145,6 @@ local function gash(at: Vector3, size: number, scale: number)
 	end
 	Lava.crack(Lava.frame(floor, between(0, 6.28)), size, 0.12, 2.4, 1)
 	Lava.splash(Lava.frame(floor, between(0, 6.28)), size * 1.7, 1)
-	Kit.fling(floor, count(5, scale), 26, 0.7)
 	Lava.throw({
 		at = floor.position + Vector3.yAxis * 0.4,
 		way = Vector3.new(0, 24, 0),
@@ -174,13 +173,13 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	local last = root.CFrame * HEAD
 	state.token += 1
 	local token = state.token
-	Body.width(state.trail, (if close then 0.45 else 0.95) + 0.2 * power)
+	Body.width(state.trail, 0.95 + 0.2 * power)
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function(dt)
 		t += dt
 		local on = t >= from and t < to and root.Parent ~= nil and state.token == token
 		if state.token == token then
-			state.trail.Enabled = on
+			state.trail.Enabled = on and not close and step ~= 5 -- a flat sheet right before the eye
 		end
 		if t >= to or root.Parent == nil or state.token ~= token then
 			link:Disconnect()
@@ -278,9 +277,6 @@ local function rim(middle: Vector3, radius: number, amount: number, blast: numbe
 			Lava.put(part, frame * CFrame.new(0, -5.2 * size * (1 - up + down), 0) * spin, size)
 			Lava.heat(part, if now < blast then 0.5 else 0.75 * (1 - (now - blast) * 1.4))
 		end)
-		if i % 3 == 0 then
-			task.delay(wait, Kit.fling, floor, 2, 16, 0.6)
-		end
 	end
 end
 
@@ -488,10 +484,6 @@ function raise(held: Held)
 				end
 			end
 		end
-	end
-	local floor = if place then Kit.floor((place * CFrame.new(0, 2, -WALL)).Position) else nil
-	if floor then
-		Kit.fling(floor, count(5, held.scale), 14, 0.5)
 	end
 end
 
