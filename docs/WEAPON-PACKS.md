@@ -56,6 +56,7 @@ A hook that is there replaces the shared effect completely; a missing one keeps 
 
 - `left = CFrame` puts a second one in the left hand (offset from its grip); `hand = "left"` or `"right"` on a piece shows it only there.
 - `form` is the colour of the blade while it forms, `eyes = true` keeps the aura in first person.
+- `rest = CFrame` holds the weapon in the lower right of the view in first person while its owner stands or runs, seen from the camera (+X right, -Z ahead). Without it the hand is out of view between blows. The head or blade belongs in the lower right third, beside a foe and not before it; a start for a weapon of 5 to 6 studs is a handle about 3 right, 3 down and 4 ahead.
 - EditableImage and EditableMesh are off in the live place. Use uploaded meshes and pictures (`FireballFx/Kit`), never the painted strokes.
 - A pack's sounds are roles added to `Kit.SOUNDS` when its module loads, with the id in front of the name.
 
