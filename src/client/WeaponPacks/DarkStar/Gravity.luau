@@ -399,7 +399,7 @@ end
 -- One four-pointed star.
 function Gravity.star(at: Vector3, color: Color3, size: number)
 	-- in first person it is lit right before the eye
-	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.5 else size, 1)
+	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.32 else size, 1)
 end
 
 return Gravity

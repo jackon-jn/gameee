@@ -5,6 +5,7 @@
 local Client = script.Parent.Parent.Parent
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 
 local Gravity = require(script.Parent.Gravity)
@@ -125,9 +126,9 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 	alpha = { 0, 0.1, 1 },
 }
 
-local function river(handle: BasePart, width: number, colors: ColorSequence, life: number, light: number)
+-- `out`: how far past the middle of the head this layer runs, so that the bright one is the edge of the cut.
+local function river(handle: BasePart, width: number, out: number, colors: ColorSequence, life: number, light: number)
 	local a, b, trail = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
-	a.Position, b.Position = HEAD + Vector3.new(0, width / 2, 0), HEAD - Vector3.new(0, width / 2, 0)
 	trail.Attachment0, trail.Attachment1, trail.FaceCamera = a, b, true
 	trail.Texture, trail.TextureMode = Kit.T.flameStrip, Enum.TextureMode.Stretch
 	trail.Color, trail.Lifetime, trail.MinLength = colors, life, 0.05
@@ -144,7 +145,7 @@ local function river(handle: BasePart, width: number, colors: ColorSequence, lif
 	})
 	trail.Enabled = false
 	a.Parent, b.Parent, trail.Parent = handle, handle, handle
-	return { trail = trail, a = a, b = b, width = width }
+	return { trail = trail, a = a, b = b, width = width, out = out }
 end
 
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
@@ -163,9 +164,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	local rivers = {
-		river(handle, 4.4, ColorSequence.new(DEEP, VIOLET), 0.5, 0),
-		river(handle, 3.4, ColorSequence.new(MAGENTA, VIOLET), 0.46, 0.8),
-		river(handle, 1.3, ColorSequence.new(PALE, GOLD), 0.38, 0.9),
+		river(handle, 6, 0, ColorSequence.new(DEEP, VIOLET), 0.62, 0),
+		river(handle, 4.8, 0.2, ColorSequence.new(MAGENTA, VIOLET), 0.56, 0.8),
+		river(handle, 1.7, 1.5, ColorSequence.new(PALE, GOLD), 0.48, 0.9),
 	}
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle
@@ -255,8 +256,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		local cutting = s.cut > 0 and level > 0.3
 		for _, r in rivers do
 			if cutting and not r.trail.Enabled then
-				local half = Vector3.new(0, r.width / 2 * s.cut, 0)
-				r.a.Position, r.b.Position = HEAD + half, HEAD - half
+				local might = s.cut * (if ViewAngle.first() then 0.7 else 1)
+				local middle, half = HEAD + Vector3.yAxis * r.out * might, Vector3.yAxis * r.width / 2 * might
+				r.a.Position, r.b.Position = middle + half, middle - half
 			end
 			r.trail.Enabled = cutting
 		end

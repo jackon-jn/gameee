@@ -54,7 +54,7 @@ end
 return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number)
 	-- a wearer who looks out of their own head stands under the rings: there the hole is smaller and hangs higher
 	local near = ViewAngle.first()
-	local high = at + Vector3.new(0, (if near then 7.6 else 6.4) * size, 0)
+	local high = at + Vector3.new(0, (if near then 6.7 else 6.4) * size, 0)
 	local low = at + Vector3.new(0, 2.8 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
