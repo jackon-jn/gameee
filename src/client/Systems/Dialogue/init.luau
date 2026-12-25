@@ -18,7 +18,7 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 70
-local WIDTH = 680
+local WIDTH, BIG_WIDTH = 680, 716
 local TOUCH_WIDTH, TOUCH_MIN_WIDTH, TOUCH_MARGIN = 560, 360, 180 -- the margins keep the thumb stick and jump free
 local IN, OUT = 0.1, 0.2 -- seconds to appear and to leave
 local OPENING = 0.15 -- the press that opened the box is not an answer to it
@@ -123,9 +123,15 @@ local function layout()
 	local touch = touching()
 	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.lineTop(false)
 	local wide = screen.AbsoluteSize.X
+	-- The canvas is shorter than the screen by the top bar: ask the camera for the screen's height.
+	local camera = workspace.CurrentCamera
+	local big = Theme.bigScreen(if camera then camera.ViewportSize.Y else screen.AbsoluteSize.Y, touch)
+	Theme.resize(nameLabel, if big then Theme.TEXT_TITLE else Theme.TEXT_HEADING)
+	Theme.resize(line, if big then Theme.TEXT_HEADING else Theme.TEXT_BODY)
+	Theme.resize(hint, if big then Theme.TEXT_BODY else Theme.TEXT_SMALL)
 	local width = if touch
 		then math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)
-		else math.min(wide * 0.92, WIDTH)
+		else math.min(wide * 0.92, if big then BIG_WIDTH else WIDTH)
 	box.Position = UDim2.new(0.5, 0, 1, -below)
 	box.Size = UDim2.fromOffset(width, 0)
 	setStackHidden(touch)

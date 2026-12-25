@@ -35,7 +35,7 @@ local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
 local PROSE_HEIGHT = 0.16 -- of the screen
 local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
 local STRIP_TOP = 62 -- pixels: under a phone's Bag and Settings buttons
-local STRIP_SIDE = 193 -- pixels kept free on each side: a phone's minimap
+local STRIP_SIDE = 204 -- pixels kept free on each side: a phone's minimap and the beacon line
 
 local player = Players.LocalPlayer
 
@@ -186,8 +186,12 @@ local function showProse(text: string, urgent: boolean)
 		label.MaxVisibleGraphemes = i
 		task.wait(1 / LETTERS_PER_SECOND)
 	end
-	if urgent or not urgentWaits() then
-		task.wait(HOLD)
+	local held = 0 -- the time it stood in sight: a window opened over it does not eat it
+	while held < HOLD and (urgent or not urgentWaits()) do
+		local step = task.wait(0.25)
+		if urgent or not covered() then
+			held += step
+		end
 	end
 	Sounds.play("PageTurn")
 	TweenService:Create(page, TweenInfo.new(FADE), { BackgroundTransparency = 1 }):Play()

@@ -7,8 +7,10 @@ local Keys = {}
 Keys.HOLD = 0.5
 Keys.GRACE = 0.35 -- seconds after a line ends by itself in which a press was still meant to skip it
 
--- since: when the press that may still act began; ended: when the line finished by itself
-export type State = { since: number?, ended: number? }
+export type State = {
+	since: number?, -- when the press that may still act began
+	ended: number?, -- when the line finished by itself
+}
 
 function Keys.new(): State
 	return { since = nil }
