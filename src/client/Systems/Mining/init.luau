@@ -197,6 +197,8 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 		Fx.dust(point, kind.color, if critical then 12 else 6)
 		if standing(node) then
 			Fx.flash(node, if critical then Theme.EMBER else Color3.new(1, 1, 1))
+		elseif not wooden then
+			Chips.shatter(point, node:GetPivot().Position.Y, kind.color, material)
 		end
 		if critical then
 			Fx.critical(point)

@@ -40,6 +40,7 @@ type Session = {
 local STEP = 0.2
 local RAY_UP, RAY_DOWN, BED_DOWN = 15, 130, 600
 local CAST_STEP = 4 -- studs between the spots a cast tries on its way back
+local HOLD = 2 -- seconds a landed fish is held up
 local KEEP_RANK = 5 -- "sell all" leaves Legendary and Mythic fish; they sell one at a time
 
 local FISHMONGER = {
@@ -257,6 +258,19 @@ local function land(player: Player, save: Save, fish: FishData.Fish)
 	end
 end
 
+-- Every client draws the fish in the angler's left hand while the character carries this attribute.
+local function holdUp(player: Player, fish: FishData.Fish)
+	local character = player.Character
+	if character then
+		character:SetAttribute("HeldFish", fish.id)
+		task.delay(HOLD, function()
+			if character:GetAttribute("HeldFish") == fish.id then
+				character:SetAttribute("HeldFish", nil)
+			end
+		end)
+	end
+end
+
 local function done(player: Player, flips: { number })
 	local session, save = sessions[player], saved(player)
 	local fish = session and session.fish
@@ -273,6 +287,7 @@ local function done(player: Player, flips: { number })
 	end
 	stop(player, "Landed")
 	land(player, save, fish)
+	holdUp(player, fish)
 end
 
 local function near(player: Player, tag: string): boolean

@@ -132,7 +132,7 @@ local function setupDebug()
 	end)
 end
 
--- Active conditions for Mutations.roll: "Night" and the current weather when not Clear.
+-- Active conditions for Mutations and fish: "Night", the current weather when not Clear, and "Eclipse".
 function WorldClock.conditions(): { string }
 	local result = {}
 	local start = workspace:GetAttribute("CycleStart")
@@ -145,6 +145,9 @@ function WorldClock.conditions(): { string }
 	local weather = workspace:GetAttribute("Weather")
 	if type(weather) == "string" and weather ~= "Clear" then
 		table.insert(result, weather)
+	end
+	if workspace:GetAttribute("Eclipse") == 1 then
+		table.insert(result, "Eclipse")
 	end
 	return result
 end

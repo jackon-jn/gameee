@@ -34,7 +34,18 @@ return function()
 	end
 
 	for water in FishData.WATER_NAMES do
-		for _, conditions in { {}, { "Night" }, { "Rain" }, { "Night", "Storm" }, { "Fog" }, { "Night", "Starfall" } } do
+		for _, conditions in
+			{
+				{},
+				{ "Night" },
+				{ "Rain" },
+				{ "Night", "Storm" },
+				{ "Fog" },
+				{ "Night", "Starfall" },
+				{ "Eclipse" },
+				{ "Night", "Rain", "Eclipse" },
+			}
+		do
 			local odds = FishData.odds(water, conditions, 1)
 			local total, common, gold = 0, false, 0
 			for _, entry in odds do
@@ -45,7 +56,10 @@ return function()
 			assert(math.abs(total - 1) < 1e-9, `{water}: chances add up`)
 			assert(common, `{water}: a Common always bites`)
 			-- endless and solo, so it pays below a mini-boss (about 1,900 to 2,250 an hour)
-			assert(gold >= 500 and gold <= 1500, `{water}: fishing pays {gold} gold an hour`)
+			assert(
+				gold >= 500 and gold <= 1500,
+				`{water}: fishing pays {gold} gold an hour ({table.concat(conditions, "+")})`
+			)
 			assert(
 				FishData.pick(water, conditions, 1, 0) and FishData.pick(water, conditions, 1, 0.999999),
 				"always a fish"
@@ -67,5 +81,22 @@ return function()
 	assert(not FishData.bites(FishData.BY_ID.MoonCarp, "Pond", {}), "a night fish sleeps by day")
 	assert(FishData.bites(FishData.BY_ID.MoonCarp, "Pond", { "Night" }), "and bites at night")
 	assert(not FishData.bites(FishData.BY_ID.CometTuna, "Sea", { "Night" }), "a starfall fish waits for starfall")
+	for _, id in { "BlackSunBream", "UmbraRibbon", "CoronaAngler" } do
+		local fish = FishData.BY_ID[id]
+		assert(not FishData.bites(fish, fish.waters[1], { "Night", "Storm" }), `{id} waits for the eclipse`)
+		assert(FishData.bites(fish, fish.waters[1], { "Eclipse" }), `{id} bites in the eclipse`)
+	end
+	-- the weather multiplies the odds of rare over common by its share, no more
+	local function rareToCommon(conditions: { string }): number
+		local totals: { [string]: number } = {}
+		for _, entry in FishData.odds("Sea", conditions, 1) do
+			totals[entry.fish.rarity] = (totals[entry.fish.rarity] or 0) + entry.chance
+		end
+		return totals.Rare / totals.Common
+	end
+	for weather, bonus in { Rain = 1.1, Storm = 1.1, Fog = 1.15, Starfall = 1.15 } do
+		local gain = rareToCommon({ weather }) / rareToCommon({})
+		assert(math.abs(gain - bonus) < 1e-9, `{weather} favours rare fish by its bonus`)
+	end
 	assert(FishData.weightText(300) == "300 g" and FishData.weightText(2340) == "2.3 kg", "weights read well")
 end
