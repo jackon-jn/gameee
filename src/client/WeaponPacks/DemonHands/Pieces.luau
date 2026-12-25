@@ -105,8 +105,8 @@ local pieces: { Piece } = {
 	},
 	{
 		name = "Tail",
-		mesh = 0,
-		middle = Vector3.new(0.0132, -1.9531, -0.0282),
+		mesh = 102499832449279,
+		middle = Vector3.new(-0.0132, -1.9531, 0.0282),
 		veil = 0,
 		color = Color3.fromRGB(20, 18, 31),
 		material = Enum.Material.SmoothPlastic,

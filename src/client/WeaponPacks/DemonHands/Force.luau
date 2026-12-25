@@ -99,12 +99,14 @@ function Force.crown(at: Vector3, way: Vector3, size: number, life: number)
 		return
 	end
 	local frame = Kit.facing(at, way) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude / size
+	local most = 0.5 * math.clamp((far - 0.8) / 1.6, 0, 1) -- one that would fill the view is hardly there
 	Stage.run(life, function(t)
 		local u = t / life
 		local open = 1 - (1 - u) ^ 3
 		local wide = size * (0.35 + 0.75 * open)
-		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (1.7 - 1.3 * u), wide))
-		piece.part.Transparency = 1 - 0.6 * (1 - u) ^ 1.3 * Stage.clear(at)
+		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (2.1 - 1.8 * u), wide))
+		piece.part.Transparency = 1 - most * (1 - u) ^ 1.3
 	end, function()
 		Stage.give(piece)
 	end)
@@ -180,7 +182,7 @@ function Force.fangs(at: Vector3, turn: number, size: number, life: number)
 		local down = Stage.ease(t, life - 0.35, life)
 		local grown = size * (0.55 + 0.45 * up)
 		piece.part.CFrame = Stage.at(piece, frame * CFrame.new(0, -2.4 * size * (1 - up + down), 0), grown)
-		piece.part.Transparency = 0
+		piece.part.Transparency = down * down
 	end, function()
 		Stage.give(piece)
 	end)
@@ -190,7 +192,8 @@ end
 function Force.ground(at: Vector3, size: number, scale: number, life: number)
 	local floor = Force.crack(at, 7 * size, life)
 	local ground = if floor then floor.position else at
-	Force.crown(ground + Vector3.new(0, 0.35, 0), Vector3.yAxis, 1.9 * size, 0.34)
+	Force.crown(ground + Vector3.new(0, 0.35, 0), Vector3.yAxis, 1.25 * size, 0.28)
+	Kit.burst(LINES, CFrame.new(ground), Stage.GLOW, size, math.ceil(10 * scale))
 	Kit.burst(EMBERS, CFrame.new(ground), Stage.EMBER, size, math.ceil(14 * scale))
 	local turns = math.ceil(10 * math.max(scale, 0.5))
 	for i = 1, turns do

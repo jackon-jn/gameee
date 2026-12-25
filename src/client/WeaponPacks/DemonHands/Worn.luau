@@ -16,7 +16,7 @@ local Stage = require(script.Parent.Stage)
 local Worn = {}
 
 local SIZE = 1.05
-local GROWN = 0.35 -- how much larger they are as a gate: it must be seen past the wielder's back
+local GROWN = 0.5 -- how much larger they are as a gate: it must be seen past the wielder's back
 local ECHO = 0.09 -- seconds between the wielder's fist and the demon's
 local LOST = 0.3 -- seconds without a sign from the weapon until the arms go
 local FLOOR = -2.9 -- the ground, in body space
@@ -51,6 +51,7 @@ export type Rig = {
 	gate: number, -- 0 at rest, 1 closed in front
 	pushed: number, -- a hit on the gate
 	broken: number, -- the clock until which there is no gate
+	kept: number, -- the clock until which the first draw keeps them out
 	lag: Vector3, -- how far they trail behind the body
 	last: Vector3,
 	sides: { Side },
@@ -114,7 +115,7 @@ local GATE_WAY, GATE_BACK = v(-0.1, 1, -0.08), v(0.12, 0, 1)
 
 local function gate(side: number, pushed: number, first: boolean): CFrame
 	-- two open hands side by side, palms to the enemy: before the wielder's own eyes they stand lower and further out
-	local at = if first then v(2.1, -1.9, -4.7) else v(1.75, 0.2, -3.2)
+	local at = if first then v(2.3, -1.3, -5.2) else v(1.8, 0.1, -2.9)
 	return look(
 		side,
 		at + v(0.25 * pushed, 0, 1.1 * pushed),
@@ -237,7 +238,7 @@ local function step(rig: Rig, dt: number)
 		if rig.gate > 0 then
 			local u = eased(rig.gate, "out")
 			pose, curl = pose:Lerp(gate(one.side, rig.pushed, first), u), curl + (-0.7 - curl) * u
-			veil = VEIL + (if first then 0.35 else 0.15) * u
+			veil = VEIL + 0.15 * u
 		end
 		local track = one.track
 		if track then
@@ -293,6 +294,7 @@ function Worn.of(char: Model, root: BasePart, scale: number): Rig
 		gate = 0,
 		pushed = 0,
 		broken = 0,
+		kept = 0,
 		lag = Vector3.zero,
 		last = root.Position,
 		sides = { side(1), side(-1) },
@@ -325,42 +327,94 @@ end
 
 type Worn = { step: (dt: number, goal: number, power: number) -> (), drop: () -> () }
 
--- The torn end of each cuff, for the wielder's own eyes only: there the arm inside it is not drawn.
-local function tails(models: { Model }): { BasePart }
-	local list: { BasePart } = {}
-	for _, model in models do
-		for _, cuff in model:GetChildren() do
-			local middle = cuff:GetAttribute("Middle")
-			local piece = if cuff:IsA("BasePart") and middle then Stage.take("Tail") else nil
-			if piece then
-				local tail = piece.part
-				local weld = Instance.new("Weld")
-				weld.Part0, weld.Part1 = cuff :: BasePart, tail
-				weld.C0 = CFrame.new(piece.middle - middle :: Vector3)
-				weld.Parent = tail
-				tail.Anchored, tail.Transparency = false, 1
-				tail.Parent = model.Parent
-				table.insert(list, tail)
+-- A gauntlet as its wielder's own eyes see it: smaller, with the demon's forearm in the cuff (the wielder's arm is not
+-- drawn there), and gone while the demon's own hands are the guard.
+local EYES = 0.7 -- its size there
+local FORE, SEAT = 0.8, v(0, -1.05, 0) -- the forearm against the gauntlet, and where its wrist sits in the cuff
+type Cuff = { part: BasePart, weld: Weld, offset: CFrame, middle: Vector3, full: Vector3, sleeve: { Sleeve } }
+type Sleeve = { piece: Stage.Piece, size: number, seat: Vector3, weld: Weld }
+
+local function cuffs(models: { Model }): { Cuff }
+	local list: { Cuff } = {}
+	for i, model in models do
+		for _, part in model:GetChildren() do
+			local middle, held = part:GetAttribute("Middle") :: Vector3?, part:FindFirstChildWhichIsA("Weld")
+			if not (part:IsA("BasePart") and middle and held) then
+				continue
 			end
+			local cuff: Cuff = {
+				part = part,
+				weld = held,
+				offset = held.C0 * CFrame.new(-middle),
+				middle = middle,
+				full = part.Size,
+				sleeve = {},
+			}
+			local seats: { { name: string, size: number, seat: Vector3 } } = {
+				{ name = "Tail", size = 1, seat = Vector3.zero },
+				{ name = if i == 1 then "Arm" else "ArmL", size = FORE, seat = SEAT },
+			}
+			for _, one in seats do
+				local piece = Stage.take(one.name)
+				if piece then
+					local weld = Instance.new("Weld")
+					weld.Part0, weld.Part1, weld.Parent = held.Part0, piece.part, piece.part
+					piece.part.Anchored, piece.part.Transparency = false, 1
+					piece.part.Parent = model.Parent
+					table.insert(cuff.sleeve, { piece = piece, size = one.size, seat = one.seat, weld = weld })
+				end
+			end
+			table.insert(list, cuff)
 		end
 	end
 	return list
 end
 
+local function fit(cuff: Cuff, size: number)
+	cuff.part.Size = cuff.full * size
+	cuff.weld.C0 = cuff.offset * CFrame.new(cuff.middle * size)
+	for _, one in cuff.sleeve do
+		one.weld.C0 = cuff.offset * CFrame.new(one.seat * size) * Stage.at(one.piece, CFrame.identity, one.size * size)
+	end
+end
+
 function Worn.wear(char: Model, root: BasePart, scale: number, models: { Model }): Worn
-	local list: { BasePart } = if char == Players.LocalPlayer.Character then tails(models) else {}
+	local list: { Cuff } = if char == Players.LocalPlayer.Character then cuffs(models) else {}
+	local was = false
 	return {
 		step = function(_, goal, _power)
 			local rig = Worn.of(char, root, scale)
-			rig.seen, rig.goal = os.clock(), goal
-			local seen = goal > 0 and #list > 0 and ViewAngle.first()
-			for _, tail in list do
-				tail.Transparency = if seen then 0 else 1
+			local now = os.clock()
+			rig.seen, rig.goal = now, if now < rig.kept then 1 else goal
+			local first = #list > 0 and ViewAngle.first()
+			if first ~= was then
+				was = first
+				for _, cuff in list do
+					fit(cuff, if first then EYES else 1)
+					cuff.part.Transparency = 0
+					for _, one in cuff.sleeve do
+						one.piece.part.Transparency = 1
+					end
+				end
+			end
+			if first then
+				local eye = workspace.CurrentCamera.CFrame.Position
+				for _, cuff in list do
+					local near = 1 - math.clamp(((cuff.part.Position - eye).Magnitude - 0.9) / 0.9, 0, 1)
+					local veil = math.max(near, rig.gate)
+					cuff.part.Transparency = veil
+					for _, one in cuff.sleeve do
+						one.piece.part.Transparency = veil
+						one.piece.part.LocalTransparencyModifier = cuff.part.LocalTransparencyModifier
+					end
+				end
 			end
 		end,
 		drop = function()
-			for _, tail in list do
-				tail:Destroy()
+			for _, cuff in list do
+				for _, one in cuff.sleeve do
+					one.piece.part:Destroy()
+				end
 			end
 			local rig = rigs[char]
 			if rig then
@@ -579,8 +633,8 @@ function Worn.quake(rig: Rig, size: number): (Arms.Arm, CFrame) -> ()
 		Force.ground(at, size, rig.scale, 2.2)
 		Force.shards(at + v(0, 0.6, 0), UP, 9 * rig.scale, 34, 1.3)
 		for i = 0, 2 do
-			local a = i / 3 * math.pi * 2 + 0.5
-			local way = body:VectorToWorldSpace(v(math.sin(a), 0, math.cos(a)))
+			local a = (i - 1) * 1.1 -- on the far side of the target
+			local way = body:VectorToWorldSpace(v(math.sin(a), 0, -math.cos(a)))
 			Force.fangs(at + way * 3.6 * size, a, 0.8 * size, 0.65)
 		end
 		if rig.target then
@@ -598,7 +652,8 @@ end
 -- fists; at `formed` they fling open and the gauntlets are on.
 function Worn.rise(char: Model, root: BasePart, scale: number, formed: number)
 	local rig = Worn.of(char, root, scale)
-	rig.seen, rig.goal, rig.quick, rig.shown = os.clock() + formed + 0.6, 1, 0.05, 0.5
+	rig.seen, rig.goal, rig.quick, rig.shown = os.clock(), 1, 0.05, 0.5
+	rig.kept = os.clock() + formed + 0.5
 	for _, side in { 1, -1 } do
 		for _, one in rig.sides do
 			one.pose = look(one.side, v(3, FLOOR - 4.4, -0.8), v(0, 1, 0), v(0.3, 0, 1))

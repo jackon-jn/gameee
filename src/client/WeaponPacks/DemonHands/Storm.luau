@@ -37,7 +37,7 @@ end
 -- The hand that holds one of the caught: up out of the ground, then the fingers close; it breaks under the last blow.
 local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 	local middle, box = place()
-	local size = math.clamp(box.Y / 3, 1.4, 5)
+	local size = math.clamp(box.Y / 3.5, 1.2, 4.5)
 	local arm = Arms.make(if rng:NextNumber() < 0.5 then 1 else -1, 0.4 * scale)
 	if not arm then
 		return
@@ -50,8 +50,8 @@ local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 	-- the palm looks back at the wielder, the fingers lean over the target
 	Stage.run(till + 0.12, function(t)
 		middle = place()
-		local up = 1 - (1 - math.clamp(t / 0.16, 0, 1)) ^ 3
-		local shut = Stage.ease(t, 0.12, 0.3)
+		local up = 1 - (1 - math.clamp(t / 0.22, 0, 1)) ^ 3
+		local shut = Stage.ease(t, 0.14, 0.34)
 		local shake = v(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), 0) * 0.06 * size * shut
 		local wrist = v(middle.X, ground.Y, middle.Z)
 			+ ahead * (wide + 0.75 * size)
@@ -59,7 +59,13 @@ local function hold(place: Place, ahead: Vector3, scale: number, till: number)
 			+ shake
 		local frame = Arms.look(wrist, (Vector3.yAxis - ahead * (0.1 + 0.22 * shut)).Unit, ahead)
 		local gone = Stage.ease(t, till, till + 0.12)
-		Arms.pose(arm, frame, size * (1 + 0.15 * gone), -0.8 + 1.35 * shut, 0.12 + 0.88 * gone)
+		Arms.pose(
+			arm,
+			frame,
+			size * (0.6 + 0.4 * up + 0.15 * gone),
+			-0.8 + 1.35 * shut,
+			0.25 + 0.75 * math.max(gone, 1 - up)
+		)
 	end, function()
 		Arms.drop(arm)
 	end)
@@ -153,7 +159,7 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 	local size = math.clamp(box.Y / 1.9, 2.9, 7)
 	local side = ahead:Cross(Vector3.yAxis)
 	local fall = 0.2
-	local begin = 0.62
+	local begin = 0.7
 	local floor = Kit.ground((place()))
 	local function goal(): Vector3
 		local middle = place()
@@ -166,24 +172,25 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 				local spot = goal()
 				local high = spot + v(0, 5.2 * size, 0) - ahead * 3.2 * size + side * 0.8 * size
 				local down = math.clamp((t - (wait - fall)) / fall, 0, 1) ^ 2.4
-				local ready = Stage.ease(t, 0, wait - fall)
-				-- it turns over: knuckles to the sky while it waits, then straight down
+				local ready = 1 - (1 - math.clamp(t / (wait - fall), 0, 1)) ^ 2
+				-- it swings up from behind the wielder, knuckles to the sky, and turns over into the fall
 				local way = (v(0, 1, 0) - ahead * 0.35):Lerp(v(0, -1, 0) + ahead * 0.3, down).Unit
 				if down > 0.02 and down < 0.98 then
 					way = (way + ahead * math.sin(down * math.pi) * 1.2).Unit
 				end
 				local rest = Stage.ease(t, wait + 0.3, wait + 0.75)
 				local meet = spot + v(0, 0.35 * size, 0) - way * Arms.KNUCKLES * size
-				local at = (high - way * (1 - ready) * 1.5 * size):Lerp(meet, down) + v(0, 1.2 * size * rest, 0)
+				local at = (high - (ahead * 3.4 + v(0, 3.6, 0)) * (1 - ready) * size):Lerp(meet, down)
+					+ v(0, 1.2 * size * rest, 0)
 				local back = if down < 0.5 then -ahead else ahead
 				if math.abs(back:Dot(way)) > 0.9 then
 					back = side
 				end
-				local shown = math.min(Stage.ease(t, 0, 0.3), 1 - rest)
+				local shown = math.min(Stage.ease(t, 0, 0.26), 1 - rest)
 				Arms.pose(
 					arm,
 					Arms.look(at, way, back),
-					size * (0.7 + 0.3 * ready),
+					size * (0.45 + 0.55 * ready),
 					1,
 					1 - 0.88 * shown * Stage.clear(at)
 				)
@@ -202,19 +209,19 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		local k = size / 2.9
 		Force.ground(at, 2.1 * k, scale, 3.2)
 		-- the one low, wide shock of the whole weapon
-		Force.crown(at + v(0, 0.9, 0), Vector3.yAxis, 6.4 * k, 0.5)
-		Force.crown(at + v(0, 2.4 * k, 0), Vector3.yAxis, 2.6 * k, 0.26)
+		Force.crown(at + v(0, 0.9, 0), Vector3.yAxis, 4 * k, 0.4)
+		Force.crown(at + v(0, 2.4 * k, 0), Vector3.yAxis, 2 * k, 0.24)
 		Force.shards(at + v(0, 1, 0), Vector3.yAxis, 14 * scale, 52, 1.7 * k)
 		Force.star(at + v(0, 2.4 * k, 0) - ahead * 2, 3 * k)
 		Force.embers(at + v(0, 1, 0), Vector3.yAxis, 40 * scale, 1.6 * k)
 		Kit.flash(at + v(0, 3, 0), Stage.GLOW, 30 * k)
 		for i = 0, 6 do
-			local a = i / 7 * math.pi * 2 + 0.3
-			local out = v(math.cos(a), 0, math.sin(a))
+			local a = (i - 3) * 0.72 -- round the far side, away from the wielder's legs
+			local out = ahead * math.cos(a) + side * math.sin(a)
 			task.delay(0.02 + 0.015 * i, function()
 				Force.fangs(
 					at + out * (5.6 + (i % 2) * 1.8) * k,
-					-a + math.pi / 2,
+					math.atan2(out.X, out.Z),
 					(1.1 + 0.35 * (i % 3)) * k,
 					0.8 + 0.05 * i
 				)
