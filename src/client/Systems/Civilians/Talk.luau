@@ -87,7 +87,7 @@ function Talk.open(person: Person)
 		text, choices = lost(person.id, person.mine, person.leading)
 	else
 		local kind = if standing == "Hero" then "Hero" elseif standing == "Neutral" then "Greet" else "Shady"
-		text = if person.greeting and kind ~= "Shady" then person.greeting else Bubbles.line(kind)
+		text = person.greeting or Bubbles.line(kind) -- a villager's line already answers to the player's name
 		choices = { bye("Goodbye") }
 	end
 	Dialogue.show({

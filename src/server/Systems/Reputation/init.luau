@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local Config = require(ReplicatedStorage.Shared.ReputationConfig)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -80,6 +81,22 @@ function Reputation.price(player: Player, base: number, race: string?, healer: b
 	return Config.shown(player, base, race, healer) -- publish() keeps the attributes equal to the save
 end
 
+local lastDeed: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- What the player did last, for the villagers' greetings. Forgotten when a witness would forget a blow.
+function Reputation.deed(player: Player, deed: string, name: string?)
+	local turn = (lastDeed[player] or 0) + 1
+	lastDeed[player] = turn
+	player:SetAttribute("DeedName", name)
+	player:SetAttribute("Deed", deed)
+	task.delay(CivilianConfig.WARY, function()
+		if lastDeed[player] == turn then
+			player:SetAttribute("Deed", nil)
+			player:SetAttribute("DeedName", nil)
+		end
+	end)
+end
+
 -- One blow against a townsperson or a guard. "Warned" or "Wanted" when the player should hear about it.
 function Reputation.struck(player: Player): string?
 	local rep = saved(player)
@@ -88,6 +105,7 @@ function Reputation.struck(player: Player): string?
 		return nil
 	end
 	lastBlow[player] = now
+	Reputation.deed(player, "struck")
 	local before = rep.bounty
 	rep.score, rep.bounty = Config.afterHit(rep.score, rep.bounty)
 	publish(player, rep)
@@ -124,6 +142,7 @@ function Reputation.arrest(player: Player): number
 	end
 	rep.bounty, rep.debt = 0, debt
 	publish(player, rep)
+	Reputation.deed(player, "arrested")
 	return gold
 end
 
@@ -144,6 +163,7 @@ function Reputation.payFine(player: Player): number?
 		rep.debt = Config.worked(rep.debt, gold)
 	end
 	publish(player, rep)
+	Reputation.deed(player, "paid")
 	return gold
 end
 

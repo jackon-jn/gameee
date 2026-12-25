@@ -18,6 +18,7 @@ local R6Pose = require(script.Parent.Parent.R6Pose)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Seal = require(script.Seal)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Greeting = require(script.Greeting)
 local Talk = require(script.Talk)
 local Theme = require(script.Parent.Parent.Theme)
 local Villages = require(ReplicatedStorage.Shared.Villages)
@@ -410,6 +411,10 @@ local function onPrompt(prompt: ProximityPrompt)
 		end
 	end
 	local village = (Villages :: any)[tostring(v.model:GetAttribute("Village"))] :: Villages.Village?
+	local said: string? = nil
+	if village then
+		said = Greeting.line(village.race, v.root) or "..."
+	end
 	Talk.open({
 		id = v.id,
 		role = v.role,
@@ -417,7 +422,7 @@ local function onPrompt(prompt: ProximityPrompt)
 		root = v.root,
 		mine = v.leader == player.UserId,
 		leading = leadsSomeone(),
-		greeting = village and village.speech.greeting,
+		greeting = said,
 	})
 end
 

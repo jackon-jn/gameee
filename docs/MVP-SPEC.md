@@ -1698,6 +1698,8 @@ is simulated only while a player is within 350 studs; else its people are put wh
 Walks are straight, with a path search only when the line is blocked (at most one a tick). Their models carry `Race`,
 `Village` and `Role = "Villager"`; `State = "Gone"` means indoors.
 
+Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
+
 ## Body gear
 
 A helm and a chest piece add to max health; a charm gives one small bonus outside combat. Health and not damage reduction: a reduction would touch every enemy attack and overlap the combat system. Numbers and rules: `src/shared/BodyGear.luau`; names: `Items` (kind `Gear`); server and character look: `Systems/BodyGear`; toast: client `Systems/BodyGear`; slots: `Bag/LimbSlots`.
