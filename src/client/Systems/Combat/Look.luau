@@ -232,6 +232,9 @@ end
 function Look.drop(look: Look?)
 	if look then
 		look.folder:Destroy()
+		if look.aura then
+			look.aura.drop() -- what an aura hangs outside the model
+		end
 	end
 end
 
