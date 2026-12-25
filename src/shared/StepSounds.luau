@@ -17,7 +17,7 @@ local PUDDLE = { 9117942768, 9117943083, 9117943121 } -- Pro Sound Effects "Pudd
 
 -- One set of floors for steps, landings and jumps; the kinds differ in loudness and pitch.
 local FLOORS: { [string]: { number } } = {
-	Bass = STONE,
+	Bass = DIRT, -- a soft ground thud: stone here would be heard on every floor
 	Carpet = GRASS,
 	Concrete = STONE,
 	Dirt = DIRT,
@@ -50,9 +50,9 @@ StepSounds.land = {
 } :: Kind
 
 StepSounds.jump = {
-	volume = 0.7,
-	bass = 0.7,
-	pitch = 0.85,
+	volume = 0.55,
+	bass = 0.5,
+	pitch = 1,
 	sounds = FLOORS,
 } :: Kind
 

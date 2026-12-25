@@ -163,7 +163,7 @@ Tome menu looks (`src/shared/Looks.luau`):
 | Character keyframes in `src/shared/MoveClips.luau`: idle, walk, run, crouch, crouch walk, jump, fall, three landings, climb | "[Free] Movement System (Ultimate Version)", an R6 movement pack | Arczi | https://www.youtube.com/watch?v=Z4DXHUX37aA |
 | Fist keyframes in `src/shared/FistClips.luau`: idle, walk, run, equip, two punches, lunge, block, block hit, guard break, two hurt clips | "Arczis Combat System", an R6 fist combat pack (the hit numbers in `src/shared/Weapons.luau` follow it too) | Arczi | file `Arczis Combat System.rbxm`; no page recorded |
 
-From the movement pack also come: the sound id lists and loudness in `src/shared/StepSounds.luau`, the crouch, get-up and heartbeat sound ids, the camera, fall and death numbers in `src/shared/BodyConfig.luau`, the particle, vignette and damage image ids, and the look of the pixel bars and the death screen. The code is our own, rewritten from the pack's scripts; the sounds and images are used by their Roblox asset ids. Left out: its water steps and death sound (taken from other works) and its fall sounds (private).
+From the movement pack also come: the loudness numbers in `src/shared/StepSounds.luau` (its sound ids are listed under "Footsteps, landings, jumps"), the get-up sound id, the camera, fall and death numbers in `src/shared/BodyConfig.luau`, the particle, vignette and damage image ids, and the look of the pixel bars and the death screen. The code is our own, rewritten from the pack's scripts; the images are used by their Roblox asset ids. Left out: its water steps and death sound (taken from other works) and its fall sounds (private).
 
 The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
 
@@ -175,7 +175,7 @@ The author gives the movement pack away for free; neither pack states a licence.
 
 ## Effects
 
-Used by asset id inside Roblox; no audio file is copied into this repo. Every id is from Roblox, from a library Roblox licenses, or made for this game; the music and world loops are listed under "Music and world sounds". Footstep and movement sounds are listed under "Free Roblox pack".
+Used by asset id inside Roblox; no audio file is copied into this repo. Every id is from Roblox, from a library Roblox licenses, or made for this game; the music and world loops are listed under "Music and world sounds". Footstep sounds are listed under "Footsteps, landings, jumps".
 
 | Asset id | Title | Creator | Licence | Checked | Used in |
 |---|---|---|---|---|---|
