@@ -51,9 +51,22 @@ return function()
 	for i, rock in Plateau.ROCKS do
 		assert(Plateau.weight(rock.at.X, rock.at.Y) > 0.9, `rock {i} is on the plateau`)
 		local dir = (Plateau.WAY_TO - rock.at).Unit
-		local from, to = rock.at, rock.at + dir * (rock.r * 0.5 + (rock.y - Plateau.FLOOR) / Plateau.WAY_SLOPE)
-		local worst = steepest(from.X, from.Y, to.X, to.Y)
+		local worst, previous = 0, height(rock.at.X, rock.at.Y)
+		for d = 4, rock.r * 0.5 + (rock.y - Plateau.FLOOR) / Plateau.WAY_SLOPE, 4 do
+			local at = rock.at + dir * d
+			local h = height(at.X, at.Y)
+			-- ground rising again past the rock itself is another rock ahead: the walker is down by then
+			if d > rock.r * 1.5 + 12 and h - previous > 3 then
+				break
+			end
+			worst, previous = math.max(worst, math.abs(h - previous) / 4), h
+		end
 		assert(worst <= 1.2, `rock {i} way down steepness {worst}`)
+		local w = Plateau.weight(rock.at.X, rock.at.Y) -- the plateau fades in at its edge
+		assert(
+			height(rock.at.X, rock.at.Y) >= Plateau.FLOOR + (rock.y - Plateau.FLOOR) * w - 0.01,
+			`rock {i} keeps its top: no other way down cuts it`
+		)
 	end
 
 	for i = 2, #Plateau.LANDMARKS do

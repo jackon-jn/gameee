@@ -164,7 +164,10 @@ function P.apply(x: number, z: number, base: number): (number, number?, boolean)
 		if along > 0 and side < P.WAY_HALF + 10 then
 			local ramp = math.max(low, rock.y - math.max(0, along - rock.r * 0.5) * P.WAY_SLOPE)
 			-- a causeway: it also fills where the rock's ragged edge ends before the ramp does
-			h = lerp(h, ramp, 1 - smooth(P.WAY_HALF, P.WAY_HALF + 10, side))
+			-- past its foot it stops, so it cannot slot a butte that stands further along the same line
+			if ramp > low or along < rock.r * 1.5 + 12 then
+				h = lerp(h, ramp, 1 - smooth(P.WAY_HALF, P.WAY_HALF + 10, side))
+			end
 		end
 	end
 
