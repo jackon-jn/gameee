@@ -334,6 +334,7 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 	local half = root.Size.Y / 2
 	local from = root.CFrame
 	local rest = if creature then half else 3 -- from the floor to the middle of the body
+	local lying = if creature then math.max(root.Size.Z / 2, 1.1) else 1.1 -- and when it is on its back
 	local whole = delay + StormLift.DOWN + StormLift.UP
 	run(whole, function(k)
 		if not root.Parent then
@@ -344,7 +345,7 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 		-- a dummy goes home as it stands up; a creature stays where the server has put it
 		local there = if t > delay and not creature then flat else pull
 		local place = from.Position:Lerp(spot + Vector3.new(0, rest, 0), there)
-		local floor = Vector3.new(0, (1.1 - rest) * flat, 0)
+		local floor = Vector3.new(0, (lying - rest) * flat, 0)
 		local spin = math.max(t - StormLift.PULL, 0) * -11 * (if t > delay then 0 else 1)
 		local frame = CFrame.new(place + floor + Vector3.new(0, (high - rest) * up, 0))
 			* CFrame.Angles(0, spin, 0)
@@ -374,12 +375,22 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 	local glow, delay, radius = WeaponStyles.DATA[id].glow, power.delay, power.radius
 	local floor = Kit.floor(at)
 	local ground, high = StormLift.room(at, caught)
+	local big = 0 -- studs by which the middle of the tallest caught creature is higher than that of a person
+	for _, target in caught do
+		local root = target.PrimaryPart
+		if root and target:HasTag(Eco.TAGS.creature) and high >= StormLift.HIGH and not StormLift.heavy(target) then
+			big = math.clamp(root.Size.Y / 2 - 3, big, 12)
+		end
+	end
+	high += big
+	local grown = 1 + big / TALL
+	local spear, hang = SPEAR * (1 + big / 16), HANG + big * 1.6
 	for i, target in caught do
 		carry(target, ground + StormLift.spot(i, #caught), high, delay)
 	end
 	funnel(function()
 		return ground
-	end, delay - 0.3, TALL, 0.9, 4.2, 0.9) -- thin enough at the strike to see who is nailed down
+	end, delay - 0.3, TALL * grown, 0.9 * grown, 4.2 * grown, 0.9) -- thin enough at the strike to see who is nailed down
 	rush(ground, 10, radius * 0.9, 1, -26) -- the floor is drawn in
 	if floor then
 		Kit.fling(floor, 10, 42, 0.5)
@@ -397,16 +408,16 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 
 	-- the staff forms above, waits, and falls with the caught one on its point
 	local down = -Vector3.yAxis
-	local model, core, grow = SandBolt.spear(id, Kit.facing(ground + Vector3.new(0, HANG, 0), down), true)
+	local model, core, grow = SandBolt.spear(id, Kit.facing(ground + Vector3.new(0, hang, 0), down), true)
 	local wind = Kit.loop("sand_wind", core)
-	local point = 1.6 * SPEAR * 0.55 -- the blades are in the ground by then
+	local point = 1.6 * spear * 0.55 -- the blades are in the ground by then
 	local streak: Part? = nil
 	run(delay, function(k)
 		local t = k * delay
 		local fall = math.clamp((t - (delay - FALL)) / (FALL - StormLift.SLAM), 0, 1)
 		local _, up = StormLift.pose(t, delay)
-		local top = HANG + 2 * math.min(t / 0.6, 1)
-		grow(SPEAR * math.clamp((t - 0.3) / 0.4, 0.02, 1))
+		local top = hang + 2 * math.min(t / 0.6, 1)
+		grow(spear * math.clamp((t - 0.3) / 0.4, 0.02, 1))
 		core.CFrame = Kit.facing(ground + Vector3.new(0, top + (high * up + point - top) * fall, 0), down)
 			* CFrame.Angles(0, 9 * (1 - k) ^ 2, 0)
 		if fall > 0 and not streak then
@@ -448,7 +459,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		-- it stands there, then it is sand
 		task.delay(STAND, function()
 			for i = 0, 10 do -- up the whole staff
-				local spot = core.CFrame * (Vector3.new(0, 1.5 - i, 0) * SPEAR)
+				local spot = core.CFrame * (Vector3.new(0, 1.5 - i, 0) * spear)
 				Kit.burst(SandBolt.GRAIN, CFrame.new(spot), if i % 2 == 0 then CORE else SAND, 2.4, 12)
 				Kit.burst(HAZE, CFrame.new(spot), SAND, 0.9, 2)
 			end
