@@ -18,6 +18,7 @@ local MIDDLE = Vector3.new(0.13, 4, 0) -- of the missing part of the blade, seen
 local LAG = 0.055 -- seconds the last shard is behind the steel at full spread
 local FAN = math.rad(76) -- how far the outer rays of a block lean
 local RING = Vector3.new(0.86, 0.86, 0.86) -- the ring round the forearm
+local SUN = 3.1 -- how far the ring opens in front of the body while it blocks
 Shards.DAWN = Color3.fromRGB(255, 120, 92)
 Shards.LIGHT = Color3.fromRGB(70, 150, 255)
 
@@ -243,11 +244,17 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 				* CFrame.Angles(math.rad(90), 0, 0)
 				* CFrame.Angles(0, 0, clock * 0.8)
 			local gap = 1 + 0.35 * (1 - math.clamp(power, 0, 1)) + s.kick * 0.5
+			local wide = 0.86
+			if fan > 0.01 then -- a block: the ring opens to a half sun that stands before the body
+				seat = seat:Lerp(body * CFrame.new(0, -0.4, -2.1), fan)
+				wide += (SUN * (1 + s.kick * 0.25) - wide) * fan
+				gap = wide / RING.X * (1 + (gap - 1) * (1 - fan))
+			end
 			for i, pane in ring do
 				if shown then
 					local middle = Panes.middle(i, RING) * gap
 					pane.part.CFrame = seat * CFrame.new(middle + Vector3.new(0, 0, math.sin(clock + i * 2) * 0.08))
-					pane.part.Size = pane.size * Vector3.new(0.86, 0.86, 1.5) * level
+					pane.part.Size = pane.size * Vector3.new(wide, wide, 1.5) * level
 				end
 				pane.part.LocalTransparencyModifier = if shown then 0 else 1
 			end

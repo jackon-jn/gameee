@@ -22,14 +22,14 @@ return {
 	powers = {
 		passives = {
 			{ "splash", "Daybreak", 0.3 },
-			{ "ramp", "Nearer Dawn", 0.08 },
+			{ "ramp", "Nearer Dawn", 0.05 },
 			{ "execute", "Last Dusk", 0.3, 0.5 },
 		} :: { { any } },
 		burst = {
 			name = "First Light",
 			text = "Five blows pull the broken light together. The sixth cuts with the whole blade: the cut stays open in the air, holds everyone near it, and the sun rises out of it",
 			every = 6,
-			power = 1.8,
+			power = 1.4,
 			drain = 0,
 			-- the cut hangs in the air and holds them, cracks twice, then breaks open
 			storm = { radius = 14, delay = 1.15, blast = 9, held = "middle", beats = { 0.5, 0.8 } },

@@ -343,7 +343,8 @@ function Pack.block(held: Shards.Held, kind: string, _mine: boolean)
 		Sounds.play("dawn_boom", guard.Position, 0.45)
 	elseif kind == "guardBreak" then
 		Shards.burst(held.char, 1.6)
-		Panes.splinters(guard, "Slash", 14, 28, 1.4, 1.7)
+		star(guard.Position, LIGHT, 1.2)
+		Panes.splinters(guard, "Slash", 22, 34, 1.6, 2.6)
 		Sounds.play("dawn_break", guard.Position, 0.9)
 	else
 		Shards.burst(held.char, 0.3)
