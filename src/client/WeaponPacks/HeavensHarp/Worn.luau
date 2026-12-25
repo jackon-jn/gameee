@@ -63,6 +63,7 @@ type Rig = {
 	low: number, -- 0..1, how far it has sunk out of the own view
 	busy: number,
 	roll: number,
+	lyre: { frame: CFrame, wide: number, half: number, count: number }?, -- the block as it stands now
 	hold: (() -> ())?, -- places the bow before the eye once this frame's joints are final
 	motes: Kit.Unit?,
 	parts: { [string]: Stage.Piece },
@@ -171,6 +172,7 @@ local function lyre(rig: Rig, up: number, frame: CFrame, wide: number, half: num
 		return
 	end
 	half *= up
+	rig.lyre = { frame = frame, wide = wide, half = half, count = count }
 	local by = Vector3.new(wide, 2.2, 2.6)
 	yoke.part.CFrame = Stage.stretch(yoke, frame * CFrame.new(0, half, 0), by)
 	foot.part.CFrame = Stage.stretch(foot, frame * CFrame.new(0, -half, 0) * CFrame.Angles(math.pi, 0, 0), by)
@@ -203,9 +205,75 @@ local function lyre(rig: Rig, up: number, frame: CFrame, wide: number, half: num
 	end
 end
 
+-- The guard breaks: the strings of the lyre snap in the middle, one after another from the inside out, and both halves whip
+-- away and curl up on the bars, which fly apart.
+local SNAP = 0.8 -- seconds until the last of it is gone
+local function snap(rig: Rig, near: boolean, bits: number)
+	local last = rig.lyre
+	local yoke, foot = Stage.take("Yoke", BAR), Stage.take("Yoke", BAR)
+	if not (last and yoke and foot) then
+		return
+	end
+	local half, by = last.half, Vector3.new(last.wide, 2.2, 2.6)
+	local held = workspace.CurrentCamera.CFrame:ToObjectSpace(last.frame)
+	local ends: { { strand: Stage.Strand, x: number, side: number, down: number, at: number } } = {}
+	for i = 1, last.count do
+		local place = (i - 1) / (last.count - 1) - 0.5
+		local x, at = 0.72 * place * last.wide, 0.03 + 0.22 * math.abs(place)
+		for _, down in { 1, -1 } do
+			local strand = Stage.strand(1)
+			if strand then
+				local side = if math.abs(place) < 0.01 then down else math.sign(place)
+				table.insert(ends, { strand = strand, x = x, side = side, down = down, at = at })
+			end
+		end
+		local broke = last.frame * Vector3.new(x, 0, 0)
+		task.delay(at, function()
+			Rings.dashes(broke, nil, 3, bits, Stage.GOLD)
+			Rings.dashes(broke, nil, 2, bits)
+		end)
+	end
+	Stage.run(SNAP, function(t)
+		local frame = if near then workspace.CurrentCamera.CFrame * held else last.frame
+		local off = 1 - (1 - t / SNAP) ^ 2
+		local left = 1 - Stage.ease(t, SNAP * 0.6, SNAP)
+		local top = frame * CFrame.new(0, half + 1.1 * off, 0.4 * off) * CFrame.Angles(0.5 * off, 0, 0.3 * off)
+		local low = frame
+			* CFrame.new(0, -half - 0.7 * off, 0.3 * off)
+			* CFrame.Angles(math.pi - 0.4 * off, 0, 0.2 * off)
+		yoke.part.CFrame, foot.part.CFrame = Stage.stretch(yoke, top, by), Stage.stretch(foot, low, by)
+		yoke.part.Transparency, foot.part.Transparency = 1 - left, 1 - left
+		for _, one in ends do
+			local age = math.clamp((t - one.at) / 0.4, 0, 1)
+			local loosed = 1 - (1 - age) ^ 3
+			local turn = 2.7 * loosed + 0.25 * math.sin(age * 16) * (1 - age)
+			local from = (if one.down > 0 then top else low) * Vector3.new(one.x, 0, 0)
+			local on = -frame.UpVector * one.down
+			local out = (frame.RightVector * one.side + frame.ZVector * 0.4).Unit
+			local long = (half + 0.6 * off * (1 - loosed)) * (1 - 0.5 * loosed)
+			Stage.lay(
+				one.strand,
+				from,
+				from + (on * math.cos(turn) + out * math.sin(turn)) * long,
+				on * math.sin(turn) - out * math.cos(turn),
+				0.45,
+				0.3 + 0.75 * long * loosed,
+				left
+			)
+		end
+	end, function()
+		Stage.give(yoke)
+		Stage.give(foot)
+		for _, one in ends do
+			Stage.cut(one.strand)
+		end
+	end)
+end
+
 local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	local up = rig.guard
 	if up < 0.03 then
+		rig.lyre = nil
 		if rig.parts.yoke then
 			away(rig, "yoke")
 			away(rig, "foot")
@@ -302,6 +370,7 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 		low = 0,
 		busy = 0,
 		roll = 0,
+		lyre = nil,
 		hold = nil,
 		motes = nil,
 		parts = {},
@@ -499,7 +568,6 @@ function Worn.struck(char: Model, kind: string)
 	local right = look:Cross(Vector3.yAxis)
 	local at = torso.Position + look * 2.7 + Vector3.yAxis * 0.3
 	local near = rig.char == Players.LocalPlayer.Character and ViewAngle.first()
-	local size = if near then 0.45 else 1
 	local bits = if near then 0.11 else 1 -- close to the eye they would be slabs
 	if near then
 		local eye = workspace.CurrentCamera.CFrame
@@ -508,12 +576,7 @@ function Worn.struck(char: Model, kind: string)
 	if kind == "guardBreak" then
 		rig.broken = os.clock() + BROKEN
 		rig.guard = 0
-		for _, across in { -2, -1, 0, 1, 2 } do -- every string snaps by itself
-			local from = at + right * across * 0.9
-			Rings.dashes(from + Vector3.yAxis, Vector3.yAxis - look * 0.4, 5, bits)
-			Rings.dashes(from - Vector3.yAxis, -Vector3.yAxis - look * 0.4, 4, bits)
-		end
-		Rings.open(Kit.facing(at, -look), 4, 0.6 * size, 4.2 * size, 0.35, -1.5)
+		snap(rig, near, bits)
 		local floor = Kit.floor(torso.Position)
 		if floor and not near then
 			Kit.fling(floor, 5, 24, 0.5)
@@ -524,23 +587,24 @@ function Worn.struck(char: Model, kind: string)
 		Kit.flash(at, Stage.GLOW, if near then 7 else 16)
 		-- the blow is thrown back as one great note: every string of the curtain leaps at the attacker
 		local big = if near then 0.7 else 1
-		for i = -1, 1 do
-			local strand = Stage.strand(1, Stage.PALE)
+		for i = -2, 2 do
+			local strand = Stage.strand(1)
 			if strand then
-				local out = (look + right * i * 0.45).Unit
-				Stage.run(0.46, function(t)
-					local x = t / 0.46
+				local out = (look + right * i * 0.26).Unit
+				Stage.run(0.5, function(t)
+					local x = t / 0.5
 					local left = 1 - Stage.ease(x, 0.5, 1)
-					local from = at + right * i * 1.2 * big + out * 9 * (1 - (1 - x) ^ 2)
-					local tall = Vector3.yAxis * (3 + x) * big
-					local wide = (1.1 + 0.5 * math.cos(t * 40)) * left * big
+					-- the middle one leads
+					local from = at + right * i * 0.8 * big + out * (9 - 0.9 * math.abs(i)) * (1 - (1 - x) ^ 2)
+					local tall = Vector3.yAxis * (3 + x - 0.35 * math.abs(i)) * big
+					local wide = (0.4 + 0.2 * math.cos(t * 40)) * left * big
 					Stage.lay(
 						strand,
 						from - tall,
 						from + tall,
 						out,
 						wide,
-						(1 + 3.5 * math.min(x * 4, 1)) * left * big,
+						(0.6 + 1.5 * math.min(x * 4, 1)) * left * big,
 						1
 					)
 				end, function()

@@ -19,8 +19,9 @@ Rings.FIGURES = { -- drawn by art/heavensharp/waves.py
 }
 
 -- Short dashes of light flying from `at` along `way` (all round without it).
-function Rings.dashes(at: Vector3, way: Vector3?, amount: number, scale: number?)
-	Kit.burst(SoulKit.LINES, if way then Kit.facing(at, way) else CFrame.new(at), Stage.GLOW, scale or 1, amount)
+function Rings.dashes(at: Vector3, way: Vector3?, amount: number, scale: number?, color: Color3?)
+	local frame = if way then Kit.facing(at, way) else CFrame.new(at)
+	Kit.burst(SoulKit.LINES, frame, color or Stage.GLOW, scale or 1, amount)
 end
 
 local ARCS = { 2, 3, 3, 4 } -- pieces of the ring of each note
@@ -33,7 +34,7 @@ function Rings.open(frame: CFrame, n: number, from: number, to: number, life: nu
 	local turn, spin = rng:NextNumber(0, 6.28), if rng:NextNumber() < 0.5 then -1.6 else 1.6
 	for i = 1, ARCS[note] do
 		local bright = Stage.take("Arc", color or Stage.GLOW)
-		local dark = Stage.take("Arc", Stage.DEEP)
+		local dark = Stage.take("Arc", if color == Stage.GOLD then Stage.AMBER else Stage.DEEP)
 		if not (bright and dark) then
 			for _, lone in { bright, dark } do
 				if lone then

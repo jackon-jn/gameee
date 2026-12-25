@@ -94,7 +94,7 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 	-- an ivory hoop holds the strings at the top
 	local tops: { Stage.Piece } = {}
 	for _, name in { "Hoop", "HoopTrim" } do
-		local piece = Stage.take(name)
+		local piece = Stage.take(name, if name == "HoopTrim" then Stage.GOLD else nil)
 		if piece then
 			table.insert(tops, piece)
 		end
@@ -242,11 +242,18 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 			for _, hand in { -1, 1 } do
 				local at = ground + side * hand * wide * rng:NextNumber(0.12, 0.46)
 				local floor = Kit.floor(at + Vector3.new(0, 2, 0))
-				if floor then
+				-- a stone thrown up next to the eye would cover the view
+				if floor and (workspace.CurrentCamera.CFrame.Position - at).Magnitude > 15 then
 					Kit.fling(floor, math.ceil(2 * scale), 26, 0.6)
 				end
 				Kit.burst(SoulKit.PUFF, CFrame.new(at + Vector3.yAxis), Stage.DEEP, 0.9, 1)
-				Kit.burst(MOTES, CFrame.new(at + Vector3.yAxis * 2), Stage.GLOW, 1, math.ceil(5 * scale))
+				Kit.burst(
+					MOTES,
+					CFrame.new(at + Vector3.yAxis * 2),
+					if hand > 0 then Stage.GOLD else Stage.GLOW,
+					1,
+					math.ceil(5 * scale)
+				)
 			end
 		end
 	end, function()
@@ -285,6 +292,15 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 				0.34,
 				2.2
 			)
+			Rings.open(
+				CFrame.new(foot + Vector3.yAxis * 1.5),
+				i,
+				radius * 0.2,
+				radius * (0.45 + 0.1 * i),
+				0.42,
+				high * 0.4,
+				Stage.GOLD
+			)
 			local plate = Kit.floor(foot + Vector3.yAxis)
 			if plate then
 				Kit.mark(plate, Rings.FIGURES[i], radius * 1.7, 0.2, Stage.GLOW, 0.2)
@@ -308,7 +324,9 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	task.delay(ARRIVE, function()
 		local chest = foot + Vector3.yAxis * math.min(high * 0.35, 5)
 		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 1.5, 0.5, 1)
-		Rings.dashes(chest, nil, math.ceil(34 * scale), 1.5)
+		Rings.open(CFrame.new(chest), 2, radius * 0.4, radius * 1.15, 0.5, 2, Stage.GOLD)
+		Rings.dashes(chest, nil, math.ceil(18 * scale), 1.5)
+		Rings.dashes(chest, nil, math.ceil(18 * scale), 1.5, Stage.GOLD)
 		-- by day a wide light only paints the grass
 		local day = math.abs(game:GetService("Lighting").ClockTime - 12) < 6
 		Kit.flash(chest, Stage.GLOW, if day then 9 else 24)

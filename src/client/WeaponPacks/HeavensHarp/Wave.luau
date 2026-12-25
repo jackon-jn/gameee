@@ -17,9 +17,9 @@ local Wave = {}
 -- One string: the way it is bowed (degrees from straight up, to the right), its bellies, and how far it swings and bows (studs).
 type Hang = { tilt: number, bellies: number, wide: number, bend: number }
 local HANGS: { { Hang } } = {
-	{ { tilt = 58, bellies = 1, wide = 2.8, bend = 4.4 } },
-	{ { tilt = -62, bellies = 2, wide = 4, bend = 3.9 } },
-	{ { tilt = 34, bellies = 3, wide = 3, bend = 4.1 } }, -- its second shot is hung the other way round
+	{ { tilt = 58, bellies = 1, wide = 3.6, bend = 5.7 } },
+	{ { tilt = -62, bellies = 2, wide = 5.2, bend = 5.1 } },
+	{ { tilt = 34, bellies = 3, wide = 3.9, bend = 5.3 } }, -- its second shot is hung the other way round
 	{
 		{ tilt = 0, bellies = 4, wide = 2.4, bend = 4.4 },
 		{ tilt = 74, bellies = 2, wide = 2, bend = 2.8 },

@@ -87,12 +87,14 @@ local pack = {
 		local eyes = held.char == Players.LocalPlayer.Character and ViewAngle.first()
 		local bits = if eyes then 0.35 else 1
 		if step == 6 then -- one of the three notes in the harp: the storm draws the big ones
-			Rings.dashes(at + Vector3.new(0, tall * 0.1, 0), nil, math.ceil(12 * held.scale), bits)
+			Rings.dashes(at + Vector3.new(0, tall * 0.1, 0), nil, math.ceil(7 * held.scale), bits)
+			Rings.dashes(at, nil, math.ceil(7 * held.scale), bits, Stage.GOLD)
 			return
 		end
 		-- beside the shooter's own back, where they can see it
 		local seen = at + side * (wide + 1.2) - way * wide * 0.5 + Vector3.new(0, tall * 0.12, 0)
-		local small = math.min(wide, 4)
+		-- the three quick blows are seen past the shooter's back: a wider chord makes up for their thin strings
+		local small = math.min(wide, 4) * (if step <= 3 then 1.3 else 1)
 		Rings.body(target, heavy)
 		-- the note passes through the body and opens behind it
 		Rings.open(
@@ -103,7 +105,19 @@ local pack = {
 			0.36,
 			2.4
 		)
-		Rings.dashes(seen, way, math.ceil((if heavy then 18 else 10) * held.scale), (if heavy then 1.3 else 1) * bits)
+		-- what it strikes answers in gold, a little later and further on
+		Rings.open(
+			Kit.facing(at + way * wide * 0.6 + Vector3.yAxis * 0.9, way),
+			step + 1,
+			small * 0.3,
+			small * 1.6,
+			0.44,
+			3.6,
+			Stage.GOLD
+		)
+		local many, long = math.ceil((if heavy then 10 else 6) * held.scale), (if heavy then 1.3 else 1) * bits
+		Rings.dashes(seen, way, many, long)
+		Rings.dashes(seen, way, many, long, Stage.GOLD)
 		if heavy then
 			Kit.flash(at, Stage.GLOW, 12)
 			Rings.open(CFrame.new(at - Vector3.new(0, tall * 0.18, 0)), step + 1, small, small * 2.2, 0.36, tall * 0.2)

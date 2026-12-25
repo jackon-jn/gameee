@@ -13,6 +13,8 @@ Stage.GLOW = Color3.fromRGB(63, 224, 240)
 Stage.DEEP = Color3.fromRGB(11, 90, 120)
 Stage.PALE = Color3.fromRGB(206, 250, 252)
 Stage.IVORY = Color3.fromRGB(255, 240, 226)
+Stage.GOLD = Color3.fromRGB(255, 184, 72) -- the second colour: what a note strikes, never the strings
+Stage.AMBER = Color3.fromRGB(134, 66, 12) -- under the gold, as DEEP is under the cyan
 
 local ID = "HeavensHarp"
 local NAMES = { "Surf", "SurfStrings", "Fork", "Belly", "Post", "Arc", "Yoke", "Hoop", "HoopTrim" }
