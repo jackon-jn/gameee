@@ -199,6 +199,5 @@ return function(Kit: any): string
 		cylinder(Vector3.new(4.5, 4, 4), cf, WHEAT)
 	end
 
-	shared:Destroy()
 	return `{count} parts, windmill sails to y {math.round(hub.Position.Y + 25)}`
 end
