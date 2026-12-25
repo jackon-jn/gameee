@@ -25,7 +25,7 @@ return {
 			{ "ramp", "Running Hot", 0.06 },
 			{ "dot", "Cinder Veins", "Molten", 0.3, 3 },
 			{ "splash", "Lava Spatter", 0.3 },
-		},
+		} :: { { any } },
 		burst = {
 			name = "Heart of the Mountain",
 			text = "Five hits crack the stone skin open. The sixth splits the ground: whoever stands on it is held fast in the cracks until the lava shoots up",
