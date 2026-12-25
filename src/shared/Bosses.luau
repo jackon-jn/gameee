@@ -177,6 +177,12 @@ Bosses.TRAP = {
 	streamTimeout = 6, -- seconds to wait for the destination to stream in
 }
 
+-- The health a mini-boss goes on with after a wait; 0: it fell. Its wounds close while it sleeps, and out of its hours
+-- (not `out`) whatever it does. In its hours nothing closes the wound that felled it.
+function Bosses.healthAfter(health: number, most: number, awake: boolean, out: boolean): number
+	return if out and (awake or health <= 0) then health else most
+end
+
 -- Seconds until a fallen boss returns: around its `respawn`, never the same twice, for a roll `r` in [0, 1).
 function Bosses.away(respawn: number, r: number): number
 	return respawn * (0.6 + 0.8 * r)

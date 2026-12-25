@@ -77,6 +77,13 @@ return function()
 	end
 	assert(count == 3, "three mini-bosses")
 
+	assert(Bosses.healthAfter(0, 100, false, true) == 0, "a boss felled in its sleep stays down")
+	assert(Bosses.healthAfter(0, 100, true, true) == 0, "and so does one felled awake")
+	assert(Bosses.healthAfter(40, 100, true, true) == 40, "a fight wears it down")
+	assert(Bosses.healthAfter(40, 100, false, true) == 100, "its wounds close in its sleep")
+	assert(Bosses.healthAfter(0, 100, false, false) == 100, "by day nobody fells a night-only boss in its sleep")
+	assert(Bosses.healthAfter(0, 100, true, false) == 100, "nor on its way home")
+
 	assert(Bosses.away(100, 0) == 60 and Bosses.away(100, 0.5) == 100, "a boss returns around its respawn time")
 	assert(Bosses.away(100, 0.999) < 140, "and at most two fifths later")
 
