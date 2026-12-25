@@ -435,7 +435,7 @@ local function startRide(mode: string)
 		return
 	end
 	local hum, root = liveCharacter()
-	if not hum or not root then
+	if not hum or not root or root.AssemblyLinearVelocity.Y < -SurfConfig.FALLING then
 		return
 	end
 	local char = player.Character :: Model
@@ -507,7 +507,21 @@ local function startRide(mode: string)
 			end
 		end)
 	)
+	-- The server takes "Surfing" back from a ride it will not allow. Waited out, since the nil of the last ride's end
+	-- can arrive after this one started.
+	local function dropIfRefused()
+		if ride == r and player:GetAttribute("Surfing") == nil then
+			endRide(true)
+		end
+	end
+	table.insert(
+		r.conns,
+		player:GetAttributeChangedSignal("Surfing"):Connect(function()
+			task.delay(0.6, dropIfRefused)
+		end)
+	)
 	Net.fireServer("Surf.Set", true, mode)
+	task.delay(2, dropIfRefused) -- refused from the start: the attribute never changes
 	Fx.begin(mode)
 	Sounds.play("Whoosh", root)
 	if mode == "Page" then
