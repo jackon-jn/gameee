@@ -25,6 +25,7 @@ export type Weapon = {
 	push: number, -- finisher knockback speed
 	finale: boolean?, -- the last hit waits until the weapon is full (Shared.WeaponPowers)
 	nudge: number?, -- knockback speed of the hits before it
+	pull: number?, -- speed at which those hits drag the target closer instead
 	lunge: number?, -- studs a bare-hand finisher carries the body (weapons: `step` in Shared.WeaponAnims)
 	hitstop: { number },
 	shake: { number },

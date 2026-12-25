@@ -167,6 +167,7 @@ for id, style in WeaponStyles.DATA do
 		box = boxes[1],
 		boxes = boxes,
 		push = 40 + 3 * style.tier,
+		pull = style.pull,
 		hitstop = hitstop,
 		shake = shake,
 		finale = true,
