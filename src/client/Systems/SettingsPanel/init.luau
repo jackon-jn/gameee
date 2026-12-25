@@ -23,10 +23,15 @@ local STATS_TICK = 0.5
 local TABS = { "Audio", "Graphics", "Controls", "Players" }
 local VOLUMES: { { key: string, title: string, buses: { string }, sample: string? } } = {
 	{ key = "MasterVolume", title = "Master", buses = { "Master" }, sample = "UiClick" },
+	{ key = "MusicVolume", title = "Music", buses = { "Music" } },
 	{ key = "SfxVolume", title = "Effects", buses = { "Sfx" }, sample = "Hit" },
 	{ key = "UiVolume", title = "Interface", buses = { "Ui" }, sample = "UiClick" },
 	{ key = "AmbienceVolume", title = "Ambience", buses = { "Ambience", "Beds" } },
 }
+-- The quality tiers (the attribute QualityTier) in saved order: 1, 2, 3, with 0 for Auto. A PC and a phone each keep
+-- their own choice.
+local TIER_IDS = { "Ultra", "Balanced", "Performance" }
+local TIER_NAMES: { [string]: string } = { Ultra = "High", Balanced = "Balanced", Performance = "Low" }
 local SLIDER_STEP = 0.05 -- share of a slider's range that one press of the d-pad moves
 -- Controls are grouped by words in the action text, so a new action still lands somewhere (Interface at worst).
 local GROUPS: { { title: string, words: { string } } } = {
@@ -94,6 +99,16 @@ end
 
 local function pixels(v: number): string
 	return `{v} px`
+end
+
+local function tierId(): string
+	local id = Players.LocalPlayer:GetAttribute("QualityTier")
+	return if type(id) == "string" then id else "Ultra"
+end
+
+local function tierLabel(): string
+	local name = TIER_NAMES[tierId()] or tierId()
+	return if Quality.tier() == "Auto" then `Auto ({name})` else name
 end
 
 local function pad(parent: Instance, left: number, top: number, right: number, bottom: number)
@@ -363,11 +378,19 @@ local function build(): ScreenGui
 	local function showGraphics()
 		local row = flowRow(body, 1)
 		textLabel(row, "Graphics quality", { size = 16, color = Theme.TEXT }, UDim2.new(1, -156, 0, 0))
-		local tier = Theme.button(row, Quality.tier(), 14)
+		local tier = Theme.button(row, tierLabel(), 14)
 		tier.Size = UDim2.fromOffset(146, 44)
 		tier.Activated:Connect(function()
-			tier.Text = Quality.cycle()
+			Quality.cycle()
+			tier.Text = tierLabel()
+			local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+				then "QualityPhone"
+				else "QualityPc"
+			Settings.set(key, if Quality.tier() == "Auto" then 0 else table.find(TIER_IDS, tierId()) or 0)
 		end)
+		keep(Players.LocalPlayer:GetAttributeChangedSignal("QualityTier"):Connect(function()
+			tier.Text = tierLabel()
+		end))
 		sliderRow(body, 2, "MinimapSize", "Minimap size", pixels, keep)
 		local stats = textLabel(body, "", { size = 14, color = Theme.MUTED }, UDim2.fromScale(1, 0))
 		stats.LayoutOrder = 3
