@@ -210,7 +210,8 @@ Roblox one is off). A row is as tall as its text, so rows never overlap. The wax
 Values are whole numbers in `PlayerSettings.RANGES` (`MinimapSize`, `MasterVolume`, `SfxVolume`, `UiVolume`,
 `AmbienceVolume`, `MusicVolume`), saved by server `Settings` under the key `Settings` through `Settings.Set(key, value)` (4 a second, key
 and range checked) and mirrored to the player attributes `Setting_<key>`. The client scales `AudioMix.BUSES` with the
-volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`. On a
+volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui`, Ambience = `Ambience` and `Beds`, Music = `Music`. `QualityPc` and `QualityPhone` (0 Auto, 1 High, 2 Balanced, 3 Low) keep the graphics quality button's
+choice, one for a touch screen and one for everything else; the button reads e.g. "Auto (Balanced)". On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
 keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
 

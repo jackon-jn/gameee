@@ -268,6 +268,8 @@ Contract.SAVE = {
 			UiVolume = "number",
 			AmbienceVolume = "number",
 			MusicVolume = "number",
+			QualityPc = "number",
+			QualityPhone = "number",
 		},
 	},
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
