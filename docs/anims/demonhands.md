@@ -1,0 +1,73 @@
+# Demon Hands (R6, gauntlets, medium, two, tier 10)
+
+Two claw gauntlets of crimson hide and obsidian. Whoever wears them has a demon at their back, and all that is ever seen of it are its two arms: as big as the wielder, torn off into tongues of flame at the elbow, with fingers that really open and close. They copy every punch a moment later and much larger.
+
+**One idea:** you punch, the demon punches.
+
+**Before a public release:** the gauntlets follow a picture that belongs to Riot Games (Vi skin art, League of Legends). The user allowed copies for now (`docs/CREDITS.md`).
+
+## Silhouette
+A blunt fist with a row of knuckle spikes, overlapping plates, and horns swept back along the forearm. Behind the wielder: two open claws left and right of the shoulders, like a pair of wings made of hands.
+
+## Colours
+| Use | Colour |
+|---|---|
+| Hide of the demon | crimson `(176, 18, 46)`, dark in the creases |
+| Plates, horns, claws | blue-black obsidian `(20, 18, 31)` with a cold blue edge |
+| The one light | the ember slit eye on the back of each hand `(255, 122, 46)`; rune rings on the knuckles in light crimson |
+| Pressure of a blow | crimson to coral, a thin pale front edge only |
+
+## Fighter
+A brawler. Low guard, weight behind every blow, hips first. The feet go with the punches.
+
+## The combo
+Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, slow, quick, heavy, summon.
+
+| Click | Move | Source | What is new |
+|---|---|---|---|
+| 1 | `DemonHands1`: left jab | Quaternius UAL1 `Punch_Jab` | straight, left |
+| 2 | `DemonHands2`: right cross | Quaternius UAL1 `Punch_Cross` | straight, right, the hips turn over |
+| 3 | `DemonHands3`: low hook on a long step | Quaternius UAL2 `Melee_Hook`, `Melee_Hook_Rec` | flat, travels |
+| 4 | `DemonHands4`: uppercut out of a dip | Kimodo, own prompt | rises |
+| 5 | `DemonHands5`: leap, both fists into the ground | Kimodo, own prompt | leaves the ground, comes down |
+| 6 | `DemonHands6`: the hundred fists | Kimodo, own prompt; Quaternius UAL1 `Punch_Cross` for the last one | barrage |
+
+## Effects of a blow
+| Beat | Time | Shape |
+|---|---|---|
+| Wind-up | with the body | the demon arm of that side draws back and closes its fingers |
+| Blow | 0.1 s after the wielder's own fist | the arm shoots over the shoulder and past the enemy's near side; torn strands of pressure hug the knuckles and run out behind |
+| Hit | 0.25 s | a torn crown of pressure stands across the blow, a star beside it, obsidian splinters fly on |
+| Leftover | 0.6 s | the arm opens its hand and swims back; splinters fall |
+
+Blow 3 sweeps across, blow 4 comes up out of the ground, blow 5 brings both arms down together: the ground breaks open in glowing cracks and a ring of obsidian teeth.
+
+## Opening
+- First time, about 1.5 s: two claws break out of the ground left and right of the player, dig their fingers in and pull themselves up. They rise behind the back, reach over the shoulders and close round the player's fists. When they open again, the gauntlets are on. The player throws the arms wide, the demon hands do the same.
+- Later, 0.4 s: the arms unfold from behind the back.
+- Put away: the gauntlets hang crossed on the back; the demon arms are gone.
+
+## Worn while held
+- The two demon arms, slightly see-through, breathe behind the shoulders; the fingers move one after another. On the run they stream back.
+- On the gauntlets: embers from the elbow end, the eye.
+
+## Block
+The demon hands come round and stand crossed in front of the player like a gate; the player crosses the forearms behind them.
+- Hit: the hands are pushed back a little, splinters fly off the plates.
+- Perfect block: both palms snap open and throw a crown of pressure at the attacker.
+- Guard broken: the hands are thrown aside, fingers wide.
+
+## Summon: a hundred fists (blow 6)
+| Second | What happens |
+|---|---|
+| 0.0 | the wielder drops into the stance; under the target the ground cracks |
+| 0.25 | a demon hand breaks out of the ground and closes its fingers round the target: this is what holds it |
+| 0.45 to 1.05 | the wielder's fists blur; behind, a wide wall of demon fists appears, eight to ten at once at different depths, and all of them strike the same body; stars only where they land |
+| 1.3 | everything stops for a breath, then one last fist, three times as big, goes through; a long flat line of pressure runs out along the ground, obsidian splinters rain |
+| to 2.0 | cracks cool down, the arms float back |
+
+## Damage
+See `powers` and `moves` in `src/shared/WeaponPacks/DemonHands/init.luau`.
+
+## References (looked at, never committed)
+Stored in the vault: `fists/rotakanji`, `fists/fadewhizz-haymaker` (the user's pick), `fists/axel-serious-punch`. On YouTube: "[YBA] New Visual Effect for Stand Barrages!" by EtherealNinja, "Barrage VFX" by velcrawl.
