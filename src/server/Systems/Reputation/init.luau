@@ -5,15 +5,16 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local Config = require(ReplicatedStorage.Shared.ReputationConfig)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 
-type Saved = { score: number, bounty: number }
+type Saved = { score: number, bounty: number, debt: number }
 
 local Reputation = {}
 
-PlayerData.register("Reputation", { score = 0, bounty = 0 })
+PlayerData.register("Reputation", { score = 0, bounty = 0, debt = 0 })
 
 local lastBlow: { [Player]: number } = {}
 local forgetting: { [Player]: thread } = {} -- the wait after which a small bounty is dropped
@@ -35,6 +36,7 @@ end
 local function publish(player: Player, rep: Saved)
 	player:SetAttribute("Reputation", rep.score)
 	player:SetAttribute("Bounty", rep.bounty)
+	player:SetAttribute("Debt", Config.debt(rep.debt))
 end
 
 -- A bounty too small for a chase is dropped after FORGET_AFTER from now. Called again at each blow, so the wait restarts.
@@ -69,6 +71,32 @@ function Reputation.bounty(player: Player): number
 	return if rep then rep.bounty else 0
 end
 
+function Reputation.standing(player: Player): Config.Standing
+	local rep = saved(player)
+	return if rep then Config.standing(rep.score, rep.bounty) else "Neutral"
+end
+
+-- What `base` gold costs this player, nil when the seller will not deal. Never for Robux, rerolls or the horse.
+function Reputation.price(player: Player, base: number, race: string?, healer: boolean?): number?
+	return Config.shown(player, base, race, healer) -- publish() keeps the attributes equal to the save
+end
+
+local lastDeed: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- What the player did last, for the villagers' greetings. Forgotten when a witness would forget a blow.
+function Reputation.deed(player: Player, deed: string, name: string?)
+	local turn = (lastDeed[player] or 0) + 1
+	lastDeed[player] = turn
+	player:SetAttribute("DeedName", name)
+	player:SetAttribute("Deed", deed)
+	task.delay(CivilianConfig.WARY, function()
+		if lastDeed[player] == turn then
+			player:SetAttribute("Deed", nil)
+			player:SetAttribute("DeedName", nil)
+		end
+	end)
+end
+
 -- One blow against a townsperson or a guard. "Warned" or "Wanted" when the player should hear about it.
 function Reputation.struck(player: Player): string?
 	local rep = saved(player)
@@ -77,6 +105,7 @@ function Reputation.struck(player: Player): string?
 		return nil
 	end
 	lastBlow[player] = now
+	Reputation.deed(player, "struck")
 	local before = rep.bounty
 	rep.score, rep.bounty = Config.afterHit(rep.score, rep.bounty)
 	publish(player, rep)
@@ -87,30 +116,54 @@ function Reputation.struck(player: Player): string?
 	return if before < Config.WANTED_AT then "Wanted" else nil
 end
 
--- An arrest: takes the bounty, or all the gold there is, and clears it. Returns the gold taken.
+function Reputation.debt(player: Player): number
+	local rep = saved(player)
+	return if rep then Config.debt(rep.debt) else 0
+end
+
+-- Work done for the town, taken off the debt.
+function Reputation.worked(player: Player, amount: number)
+	local rep = saved(player)
+	if rep and Config.debt(rep.debt) > 0 then
+		rep.debt = Config.worked(rep.debt, amount)
+		publish(player, rep)
+	end
+end
+
+-- An arrest: takes the bounty, or all the gold there is and leaves the rest owed. Returns the gold taken.
 function Reputation.arrest(player: Player): number
 	local rep = saved(player)
 	if rep == nil then
 		return 0
 	end
-	local gold = Config.fine(rep.bounty, Inventory.gold(player))
+	local gold, debt = Config.settle(rep.bounty, Inventory.gold(player), rep.debt)
 	if gold > 0 and not Inventory.spendGold(player, gold) then
-		gold = 0
+		gold, debt = 0, Config.debt(Config.debt(rep.debt) + rep.bounty)
 	end
-	rep.bounty = 0
+	rep.bounty, rep.debt = 0, debt
 	publish(player, rep)
+	Reputation.deed(player, "arrested")
 	return gold
 end
 
--- Pays the whole bounty; nil (and nothing taken) without one or without the gold for all of it.
+-- Pays a guard: the whole bounty, or without one as much of the debt as the gold covers. nil when nothing was taken.
 function Reputation.payFine(player: Player): number?
 	local rep = saved(player)
-	if rep == nil or rep.bounty <= 0 or not Inventory.spendGold(player, rep.bounty) then
+	if rep == nil then
 		return nil
 	end
-	local gold = rep.bounty
-	rep.bounty = 0
+	local bounty = rep.bounty
+	local gold = if bounty > 0 then bounty else math.min(Config.debt(rep.debt), math.floor(Inventory.gold(player)))
+	if gold <= 0 or not Inventory.spendGold(player, gold) then
+		return nil
+	end
+	if bounty > 0 then
+		rep.bounty = 0
+	else
+		rep.debt = Config.worked(rep.debt, gold)
+	end
 	publish(player, rep)
+	Reputation.deed(player, "paid")
 	return gold
 end
 
@@ -118,7 +171,11 @@ end
 function Reputation.rescued(player: Player): number
 	local rep = saved(player)
 	local id = player.UserId
-	if rep == nil or paid[id] then
+	if rep == nil then
+		return 0
+	end
+	Reputation.worked(player, Config.WORK_RESCUE)
+	if paid[id] then
 		return 0
 	end
 	paid[id] = true
@@ -135,6 +192,7 @@ function Reputation.start()
 		local rep = data.Reputation
 		rep.score = Config.clean(rep.score, Config.MIN, Config.MAX)
 		rep.bounty = Config.clean(rep.bounty, 0, Config.MAX_BOUNTY)
+		rep.debt = Config.debt(rep.debt)
 		publish(player, rep)
 		forgetLater(player, rep.bounty)
 	end)

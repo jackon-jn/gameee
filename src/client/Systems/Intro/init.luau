@@ -68,7 +68,7 @@ local function showHint()
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- A short phone has room for one slim line between the quest card and the health bar.
-		text.Text = "Find the Forge to the west"
+		text.Text = "Find the Forge"
 		text.TextSize = if touch then 14 else 16
 		local up = CombatUIConfig.stackTop(touch)
 		if not touch and screen.AbsoluteSize.X / 2 - 210 < CombatHud.reach() then
@@ -78,17 +78,20 @@ local function showHint()
 		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
 		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
 		-- The panel, not the screen: the Bag hides whole screens, and a resize must not bring this one back.
-		panel.Visible = not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == ""
+		panel.Visible = not Players.LocalPlayer:GetAttribute("FirstArrival") -- not on the arrival hill
+			and (not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == "")
 		-- One goal at a time: while this shows, StoryQuest hides its card and turns its light to the forge.
 		Players.LocalPlayer:SetAttribute("ForgeHint", if panel.Visible then true else nil)
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local tracking = Players.LocalPlayer:GetAttributeChangedSignal("TrackedQuest"):Connect(place)
+	local arriving = Players.LocalPlayer:GetAttributeChangedSignal("FirstArrival"):Connect(place)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
 	screen.Destroying:Once(function()
 		placing:Disconnect()
 		tracking:Disconnect()
+		arriving:Disconnect()
 		Players.LocalPlayer:SetAttribute("ForgeHint", nil)
 	end)
 	local conn: RBXScriptConnection
@@ -110,7 +113,7 @@ local function showHint()
 		while screen.Parent do
 			local character = Players.LocalPlayer.Character
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-			if root and root:IsA("BasePart") then
+			if root and root:IsA("BasePart") and not Players.LocalPlayer:GetAttribute("FirstArrival") then
 				start = start or root.Position
 				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE or atAnvil(root.Position) then
 					conn:Disconnect()

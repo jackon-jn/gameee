@@ -36,6 +36,13 @@ return function()
 	for _, name in AudioMix.PRELOAD do
 		assert(AudioMix.IDS[name] ~= nil, `preload {name} has an id entry`)
 	end
+	for name, gain in AudioMix.GAIN do
+		assert(AudioMix.IDS[name] ~= nil and AudioMix.CUES[name] ~= nil and gain > 0, `gain {name}`)
+		assert(AudioMix.playVolume(name) == AudioMix.CUES[name].volume, `{name}: the matched cue is not gained twice`)
+	end
+	assert(AudioMix.playVolume("Hit", 0.4) == 0.4 * AudioMix.GAIN.Hit, "a caller's volume is corrected")
+	assert(AudioMix.playVolume("Hit", 1) == 3, "capped at AudioPlayer's ceiling")
+	assert(AudioMix.playVolume("Anvil", 0.5) == 0.5, "no gain, no change")
 	assert(AudioMix.BUSES.Music ~= nil, "Music bus exists")
 	local v = AudioMix.VOICES
 	assert(v.touch > 0 and v.touch <= v.max, "touch cap is not above the cap")

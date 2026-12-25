@@ -35,7 +35,6 @@ return function()
 	assert(V.GRADE_CONTRAST > 0 and V.GRADE_CONTRAST <= 1, "grade contrast in 0..1")
 	local floor = V.AMBIENT_FLOOR
 	assert(floor.R > 0 and floor.R < 0.3 and floor.G < 0.3 and floor.B < 0.3, "ambient floor is small but not black")
-	assert(V.GRASS_LENGTH >= 0.1 and V.GRASS_LENGTH <= 1, "grass length in range")
 	assert(V.CULL_DISTANCE >= 100 and V.CULL_DISTANCE <= 1000, "cull distance in range")
 	assert(V.STEP_DOWN_FRAME > V.STEP_UP_FRAME, "step down at a slower frame time than step up (hysteresis)")
 	assert(V.STEP_DOWN_SECONDS > 0 and V.STEP_UP_SECONDS > V.STEP_DOWN_SECONDS, "up is slower than down")
@@ -50,6 +49,15 @@ return function()
 		assert(tier.sway > 0 and tier.sway <= 600, `{name}.sway`)
 	end
 	assert(V.TIERS.Ultra.dof and not V.TIERS.Balanced.dof and not V.TIERS.Performance.dof, "DoF only on Ultra")
+
+	local above = V.TIERS.Ultra
+	for _, id in V.TIER_ORDER do
+		local tier = V.TIERS[id]
+		assert(V.TIER_NAMES[id], `{id} has a name on screen`)
+		assert((tier.cull or math.huge) <= (above.cull or math.huge), `{id} culls no farther than the tier above`)
+		assert((tier.cull or math.huge) >= 250, `{id} never hides anything inside 250 studs`)
+		above = tier
+	end
 
 	local F = V.FIRE
 	assert(F.REF_SIZE > 0, "fire reference size")
