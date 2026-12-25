@@ -138,11 +138,15 @@ function Ink.sight(studs: number): number
 	return math.clamp(if ViewAngle.first() then (studs - 1.5) / 1.5 else (studs - 4) / 3, 0, 1)
 end
 
+local WIDEST = 1.8 -- studs, whatever it is drawn on
+
 -- How wide a brush line through `spots` is at each of them, at most `full`, as `eye` sees it: widest at three fifths of the
 -- way, as where a brush is pressed down, and out to a point at both ends. A ribbon wider than its own bend folds over into a
--- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend.
-function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number): { number }
+-- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend. And it never takes more than a set
+-- share of the picture: near a camera, or on a giant, a broad one is a black slab.
+function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number, share: number): { number }
 	local count = #spots
+	full = math.min(full, WIDEST)
 	local seen, most, flat = { 0 }, table.create(count, math.huge), Vector3.zero
 	local long = 0
 	for i = 2, count do
@@ -160,6 +164,9 @@ function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number): { number }
 	end
 	for i = count - 1, 1, -1 do
 		most[i] = math.min(most[i], most[i + 1] + 0.45 * seen[i + 1])
+	end
+	for i, spot in spots do
+		most[i] = math.min(most[i], (eye - spot).Magnitude * share)
 	end
 	local gone, wide = 0, {}
 	for i = 1, count do
@@ -210,7 +217,7 @@ function Ink.ribbon(
 	local look = (eye - half).Unit
 	local seen = (half - start):Cross(look).Magnitude + (last - half):Cross(look).Magnitude
 	local full = math.min(width * math.min(span * 2, 1), seen * 0.2)
-	local thick = Ink.brush(spots, eye, full)
+	local thick = Ink.brush(spots, eye, full, if ViewAngle.first() then 0.28 else 0.11)
 	local side = Vector3.yAxis
 	for i = 0, count do
 		local s = tail + span * i / count
@@ -323,6 +330,7 @@ export type Spec = {
 	drops: number?, -- how many fall while it dries
 	grow: number?, -- studs it swells while it is drawn
 	drift: Vector3?, -- studs a second, after it is drawn
+	streaky: boolean?, -- a dry brush: jade streaks in the ink from the start
 }
 export type Stroke = { dry: () -> (), alive: () -> boolean }
 
@@ -342,7 +350,8 @@ function Ink.stroke(spec: Spec): Stroke
 	local part = Kit.part("Stroke")
 	local origin = CFrame.new(if spec.frame then Vector3.zero else spec.path(0.5))
 	local path = spec.path
-	local strip = Ink.strip(part, math.max(spec.count * 2, 8), LIT[1], Color3.new(1, 1, 1), 0)
+	local strip =
+		Ink.strip(part, math.max(spec.count * 2, 8), LIT[if spec.streaky then 2 else 1], Color3.new(1, 1, 1), 0)
 	for _, beam in strip.beams do
 		beam.FaceCamera, beam.LightInfluence, beam.Segments = false, 0, 4
 	end
@@ -381,7 +390,7 @@ function Ink.stroke(spec: Spec): Stroke
 	end
 
 	local wet, dry, born = spec.wet or 0.2, spec.dry or 0.4, os.clock()
-	local age, drying, held, owed, look = 0, -1, spec.hold == true, 0, 1
+	local age, drying, held, owed, look = 0, -1, spec.hold == true, 0, if spec.streaky then 2 else 1
 	local first: number? = nil -- `reach` when it was drawn
 	local link: RBXScriptConnection
 	follow()

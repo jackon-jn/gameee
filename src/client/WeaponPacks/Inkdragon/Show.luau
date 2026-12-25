@@ -37,12 +37,6 @@ function Show.size(target: Model): number
 	return math.clamp(Show.body(target):GetExtentsSize().Y / 5, 1, 2.4)
 end
 
-local function bend(a: Vector3, b: Vector3, c: Vector3): Ink.Path
-	return function(s)
-		return a * (1 - s) ^ 2 + b * (2 * s * (1 - s)) + c * s ^ 2
-	end
-end
-
 -- `at`: the floor under the middle of the caught ones.
 function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	local feet = root.Position - UP * 3
@@ -65,42 +59,18 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 		local a = i * 2.4
 		task.delay(0.04 * i, Ink.blot, at + Vector3.new(math.cos(a), 0, math.sin(a)) * (3 + i), 5 + i % 3 * 1.5, 1.9)
 	end
-	-- two strokes swirl in on them, like the halves of a whirlpool
-	for i = 0, 1 do
-		Ink.stroke({
-			path = function(s)
-				local a = i * math.pi + s * rad(200)
-				local r = 7.5 - s * 4
-				return at + Vector3.new(math.cos(a) * r, 0.4 + s * 1.4, math.sin(a) * r)
-			end,
-			count = 4,
-			width = 1.4 * thin,
-			draw = 0.3,
-			wet = BLOW - 0.4,
-			dry = 0.5,
-			inner = at,
-		})
-	end
-
-	-- every stroke of the combo comes back, and they run together beside the fighter
+	-- the ink of the combo runs along the ground to where the dragon comes out: nothing broad lies over the last blow
 	local aside = if first then -10 else -6.5 - 4 * (big - 1) -- in first person it rises further from the eye
 	local spring = here * Vector3.new(aside, 0.4, if first then -2 else 2)
-	for i = 1, 6 do
-		local a = rad(i * 60 + 15)
-		local from = here * Vector3.new(math.cos(a) * 7, 0.5 + i % 2 * 1.5, math.sin(a) * 6 - 2)
-		if (from - spring).Magnitude < 3 then
-			continue -- it would only go up and straight back down, and hang there like a hook
-		end
-		local over = (from + spring) / 2 + UP * (2 + i % 3 * 1.6)
-		task.delay((i - 1) * 0.025, Ink.stroke, {
-			path = bend(from, over, spring + UP * 2),
-			count = 4,
-			width = 1.7 * thin,
-			draw = 0.2,
-			wet = 0.02,
-			dry = 0.22,
-			drops = 3,
-		})
+	local run = spring - at
+	for i = 0, 17 do
+		local k, lane = (i // 3) / 6, i % 3 - 1
+		local side = run:Cross(UP).Unit * lane * (1 - k) * 4 -- three trails, that meet there
+		local spot = at + run * k + side
+		task.delay(k * RISE, function()
+			Ink.blot(spot, 1.3 + (i * 7 % 4) * 0.45, 1.2)
+			Ink.splash(spot + UP * 0.4, run.Unit + UP * 0.5, 0.6 * thin, 3)
+		end)
 	end
 	Ink.blot(spring, 9, 1.8)
 

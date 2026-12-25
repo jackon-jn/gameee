@@ -161,7 +161,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 2.5, 2.3, 2.8, 3.2, 3.1, 3.3 } -- by blow
+local WIDTH = { 1.7, 1.6, 1.7, 1.8, 1.8, 1.8 } -- by blow; a giant gets longer strokes, never wider ones
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local LEAN = { 62, 8, -74, -12, 4, 20 } -- degrees the mark on the enemy, and the stroke before the eye, leans
 local AHEAD = rad(8)
@@ -210,7 +210,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		and root:IsDescendantOf(workspace)
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
 	local big = if os.clock() - struck.at < 1.5 then math.clamp(struck.size, 1, 1.6) else 1
-	local width, wet, dry = (WIDTH[step] or 1.8) * big, WET[step] or 0.26, if step == 6 then 0.55 else 0.4
+	local width, wet, dry = WIDTH[step] or 1.6, WET[step] or 0.26, if step == 6 then 0.55 else 0.4
 	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 4) -- light on the fighter
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if eyes then
@@ -234,23 +234,32 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		})
 		return
 	end
-	if step == 1 then
+	if step == 1 or step == 6 then
 		-- the rising cut, up the side of the sword arm and over: broadside to the player, and running forward for whoever
-		-- stands beside the fight
-		local from = root.CFrame
+		-- stands beside the fight. The last one is its answer: from over there down the other side, longer, with a dry brush
+		local last = step == 6
+		local from, wide = root.CFrame, if last then 6.6 else 5.2
+		local first, turn = if last then 50 else -62, if last then 168 else 150
+		local low = if last then 0.62 else 0.88 -- its lowest point stays on the ground, also when it is drawn for a giant
 		Ink.stroke({
 			path = function(s)
-				local a = rad(-62 + 150 * s)
-				return from * Vector3.new(-0.5 + 5.2 * math.cos(a), 0.4 + 5 * math.sin(a), -1.6 - 4.5 * s)
+				local a = rad(first + turn * s)
+				return from
+					* Vector3.new(
+						-0.5 + wide * big * math.cos(a),
+						5 * big * (math.sin(a) + low) - (if last then 2.6 else 4),
+						-1.6 - (if last then 5.5 else 4.5) * s
+					)
 			end,
-			count = 4,
-			width = width * 0.42, -- it stands broad to the eye
+			count = if last then 5 else 4,
+			width = width * 0.6, -- it swells as it goes
+			grow = width * 0.4,
 			draw = draw,
 			wet = wet,
 			dry = dry,
-			drops = 6,
-			inner = from * Vector3.new(-0.5, 0.4, -3.8),
-			grow = width * 0.25,
+			drops = if last then 16 else 6,
+			inner = from * Vector3.new(-0.5, 0.4 * big, -3.8),
+			streaky = last,
 		})
 		return
 	end
@@ -263,7 +272,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		then rad(300)
 		else math.min(
 			math.max(path.sweep + rad(35), rad(150)),
-			rad(if step == 3 then 125 elseif step == 6 then 135 elseif flat then 215 else 175)
+			rad(if step == 3 then 125 elseif flat then 215 else 175)
 		)
 	local lead = CFrame.Angles(0, 0, sweep / 6)
 	local aim: CFrame
@@ -275,11 +284,11 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 			* CFrame.Angles(0, 0, rad(16))
 			* CFrame.fromMatrix(Vector3.zero, ahead, up:Cross(ahead), up)
 	else
-		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
+		aim = shown(path.frame * lead, 0.5)
 		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
 		aim *= lead:Inverse()
 		-- no part of it lies far behind the fighter, where it would fill the view
-		local limit, near = if step == 3 or step == 6 then -1.5 else 1.5, -math.huge
+		local limit, near = if step == 3 then -1.5 else 1.5, -math.huge
 		for s = -0.5, 0.5, 0.25 do
 			near = math.max(near, (aim * (Vector3.new(math.cos(s * sweep), math.sin(s * sweep), 0) * radius)).Z)
 		end
@@ -301,7 +310,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		end,
 		inner = Vector3.zero,
 		grow = width * 0.25,
-		drops = if step == 6 then 16 else 8,
+		drops = 8,
 	})
 end
 
