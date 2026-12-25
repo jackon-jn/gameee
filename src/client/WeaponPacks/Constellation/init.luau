@@ -7,7 +7,6 @@ local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local SlashPath = require(game:GetService("ReplicatedStorage").Shared.SlashPath)
 local ViewAngle = require(Client.ViewAngle)
-local WeaponPacks = require(script.Parent)
 local Bull = require(script.Bull)
 local Cut = require(script.Cut)
 local Sign = require(script.Sign)
@@ -15,7 +14,8 @@ local Sky = require(script.Sky)
 local Voice = require(script.Voice)
 local Worn = require(script.Worn)
 
-type Held = WeaponPacks.Held
+-- WeaponPacks.Held; written out, because WeaponPacks loads this module and must not be loaded by it
+type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 local REACH = 6.2 -- shared style.reach
 local HIT = 1.25 -- storm.delay
@@ -85,7 +85,7 @@ end
 
 local struck: { [Model]: number } = {} -- the blow that already left its star
 
-local Pack: WeaponPacks.Pack = {
+local Pack = {
 	form = Sky.GOLD,
 	eyes = true,
 

@@ -5,10 +5,9 @@ local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
-local WeaponPacks = require(script.Parent.Parent)
 local SlashPath = require(game:GetService("ReplicatedStorage").Shared.SlashPath)
 
-type Held = WeaponPacks.Held
+type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 local Voice = {}
 
