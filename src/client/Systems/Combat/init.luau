@@ -100,7 +100,7 @@ type CharState = {
 	crown: SoulKit.Worn?, -- the soul crown over the head of whoever holds it
 	flared: boolean?, -- the aura has shot up for this draw
 	seat: CFrame, -- where its handle was last, seen from the character
-	eyes: EyesHold.State, -- first person: how far it is in its resting hold
+	eyes: EyesHold.State, -- first person: where it is on the way to its resting hold
 	trails: Trails?,
 	trailOn: boolean,
 	used: number, -- os.clock() of the last fighting: a while later the weapon is put away
@@ -182,7 +182,7 @@ local function stateOf(char: Model): CharState
 			clipW = 0,
 			turn = CFrame.new(),
 			seat = CFrame.new(),
-			eyes = { w = 0, stride = 0, t = 0 },
+			eyes = EyesHold.new(),
 			jolt = 0,
 			speed = 1,
 			layers = {},
@@ -1213,7 +1213,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local pace = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
 		at = EyesHold.step(s.eyes, name, pack.rest, at, torso, idle, pace, root.Position.Y - 3, info.dt)
 	else
-		s.eyes.w = 0
+		s.eyes.up, s.eyes.left, s.eyes.last = false, 0, at
 	end
 	grip.C0 = rightArm:Inverse() * at
 	if s.look and s.look.left then
