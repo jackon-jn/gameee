@@ -154,15 +154,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	done()
 end
 
--- Stands the boss up at `home` (a ground point) and yields until it falls or the time `ends` (os.clock) passes. It
--- chases players within `reach` (flat) of home.
--- `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where it last stood. The
--- body is removed however the fight ends, an error included (which is raised again after).
+-- Stands the boss up at `home` (a ground point) and yields until it falls or `over` says so. It chases players within
+-- `reach` (flat) of home. `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where
+-- it last stood. The body is removed however the fight ends, an error included (which is raised again after).
 function Boss.fight(
 	id: string,
 	home: Vector3,
 	reach: number,
-	ends: number,
+	over: () -> boolean,
 	started: (Model, Humanoid) -> ()
 ): (boolean, Vector3)
 	local spec = Bosses.MINI[id]
@@ -187,7 +186,7 @@ function Boss.fight(
 		local lastSwipe = -math.huge
 		local winding = false
 		local side = 1
-		while humanoid.Health > 0 and os.clock() < ends do -- anchored bodies never fire Died, so poll Health
+		while humanoid.Health > 0 and not over() do -- anchored bodies never fire Died, so poll Health
 			local dt = RunService.Heartbeat:Wait()
 			if humanoid.Health <= 0 then
 				break -- felled during the wait: never heal it back up below

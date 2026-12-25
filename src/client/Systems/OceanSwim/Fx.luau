@@ -29,7 +29,7 @@ local FOLLOW = 5 -- per second: smooths the server's half-second steps
 local EDGE = 0.2 -- screen share of each red edge
 local EDGE_STEADY, EDGE_BEAT = 0.5, 0.25
 local MIN_BPM, MAX_BPM = 55, 130
-local BEAT_VOLUME = 0.9
+local BEAT_VOLUME = 2.3
 
 local player = Players.LocalPlayer
 
@@ -186,7 +186,7 @@ local function build(): Breath
 	fill.Parent = back
 	Theme.stroke(back, Theme.WOOD_DARK, 1, 0)
 
-	-- edges and heartbeat as in MiniBossHeartbeat: no heartbeat sample exists, so the slowed Rumble stands in
+	-- edges and heartbeat as in MiniBossHeartbeat: no heartbeat sample exists, so the slowed lava rumble stands in
 	local screen = Theme.screen("Breath", 3)
 	screen.ScreenInsets = Enum.ScreenInsets.None -- the red reaches the edges beside a notch too
 	local edges = {}
@@ -212,7 +212,7 @@ local function build(): Breath
 	end
 	local heart = Instance.new("AudioPlayer")
 	heart.Name = "BreathHeartbeat"
-	heart.Asset = Sounds.IDS.Rumble
+	heart.Asset = Sounds.IDS.EmberLoop -- a looping rumble; Rumble is now a short, quiet one
 	heart.Looping = true
 	heart.PlaybackSpeed = 0.45
 	heart.Volume = 0
