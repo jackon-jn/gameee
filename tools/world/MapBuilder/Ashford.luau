@@ -30,6 +30,7 @@ return function(Kit: any): string
 	end
 	local STONE, DARK = Color3.fromRGB(132, 130, 126), Color3.fromRGB(94, 93, 92)
 	local ROCK, SLATE = Color3.fromRGB(112, 112, 106), Color3.fromRGB(70, 74, 80)
+	local PALE = Color3.fromRGB(196, 188, 176)
 	local COPPER: Color3 = V.accent -- doors and banners only
 
 	-- A box by its size and the position of its centre in a building's own frame (front is -Z, y from the ground).
@@ -128,9 +129,10 @@ return function(Kit: any): string
 		box(forge, Vector3.new(4, 2.6, 3.4), Vector3.new(o[1], 20.4, o[2]), ROCK, CFrame.Angles(0, o[1] / 9, 0))
 	end
 	box(forge, Vector3.new(16, 6, 5), Vector3.new(0, 3, 3), DARK) -- hearth
-	box(forge, Vector3.new(12, 68, 10), Vector3.new(0, 52, 6), DARK) -- chimney, up to 86
-	box(forge, Vector3.new(16, 3, 14), Vector3.new(0, 87.5, 6), SLATE)
-	box(forge, Vector3.new(8, 5, 6), Vector3.new(0, 91.5, 6), DARK)
+	box(forge, Vector3.new(12, 84, 10), Vector3.new(0, 60, 6), PALE) -- chimney, up to 102, pale against the dusk
+	box(forge, Vector3.new(16, 3, 14), Vector3.new(0, 103.5, 6), SLATE)
+	local fire = box(forge, Vector3.new(9, 6, 7), Vector3.new(0, 108, 6), Color3.fromRGB(255, 140, 50), nil, false)
+	fire.Material = Enum.Material.Neon -- the forge's fire, the one glow in the village
 	Kit.small(folder, box(forge, Vector3.new(1.8, 2.4, 1.8), Vector3.new(-6, 1.2, -6), DARK, nil, false)) -- anvil block
 	Kit.small(folder, box(forge, Vector3.new(5, 1.4, 2.2), Vector3.new(-6, 3.1, -6), SLATE, nil, false)) -- anvil
 
@@ -155,5 +157,5 @@ return function(Kit: any): string
 		return paint(Kit.part(folder, "Piece", size, cf, "HStone", collide), Color3.fromRGB(grey, grey, grey))
 	end)
 
-	return `{count} parts, forge chimney to y {math.round(floor.Y + 94)}`
+	return `{count} parts, forge chimney to y {math.round(floor.Y + 111)}`
 end

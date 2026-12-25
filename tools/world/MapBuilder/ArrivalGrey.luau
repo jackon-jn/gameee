@@ -42,6 +42,7 @@ return function(Kit: any): string
 	-- The great wall on the hub edge and its west gate: two heavy gate towers, clearly the biggest, over a 24 stud
 	-- opening, then buttressed curtain wall with a turret every third piece and a tower at each end.
 	local WALL, TOWER, PIECES = 70, 110, 13 -- 13 pieces of 40 studs carry each side out to about 550
+	local GREAT = 9 -- the piece on the south side that carries the tall tower
 	local function tower(at: Vector3, height: number, width: number)
 		column("Tower", at, height, width, 140)
 		column("TowerCollar", at + Vector3.yAxis * (height - 6), 6, width + 4, 160)
@@ -66,7 +67,9 @@ return function(Kit: any): string
 				local merlon = at + Vector3.new(0, WALL + 3, k * 13)
 				box("Merlon", Vector3.new(9, 6, 6), CFrame.new(merlon), 132, false)
 			end
-			if i % 3 == 0 and i < PIECES then
+			if side == 1 and i == GREAT then -- one tall tower, so the wall is not one flat strip
+				tower(ground(-552, side * (34 + i * 40)), TOWER + 30, 28)
+			elseif i % 3 == 0 and i < PIECES then
 				tower(ground(-552, side * (34 + i * 40)), WALL + 16, 14)
 			end
 		end
@@ -89,6 +92,9 @@ return function(Kit: any): string
 			local last = i == PIECES
 			local z = side * (34 + i * 40)
 			local height, width = if last then WALL + 26 else WALL + 14, if last then 12 else 9
+			if side == 1 and i == GREAT then
+				height, width = TOWER + 28, 22
+			end
 			local size = Vector3.new(width, height, width)
 			box("Core", size, CFrame.new(ground(-552, z) + Vector3.yAxis * height / 2), 140, false).CastShadow = false
 		end

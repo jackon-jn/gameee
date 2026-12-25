@@ -96,7 +96,7 @@ return function(Kit: any): string
 				target = rim + (target - rim) * math.clamp((shore - 4) / 12, 0, 1)
 				target = math.max(target, rim)
 			elseif distance(p, path) <= 7 then
-				surface = Enum.Material.Cobblestone
+				surface = Enum.Material.Limestone -- cobble read as a black line at 16:30
 			-- Grass on the pad and in the view too: LeafyGrass has no photo map and read as a black disc at dusk
 			elseif
 				surface == Enum.Material.Ground

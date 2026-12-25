@@ -1,6 +1,7 @@
 --!strict
--- Takes out of the way (Edit mode): the old kit houses that stand in the four new villages, and the trees and ruin
--- that block the arrival hill's view, and what stands on the surf run. Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
+-- Takes out of the way (Edit mode): the old kit houses that stand in the four new villages, the trees and ruin that
+-- block the arrival hill's view, what stands on the surf run, and what the dug lake left standing in its water.
+-- Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
 --   MapBuilder("ViewClear", "dry")   only lists what would move, with its Owner
 --   MapBuilder("ViewClear")          moves it
 --   MapBuilder("ViewClear", "revert")
@@ -57,6 +58,15 @@ return function(Kit: any, mode: string?): string
 		end
 		return false
 	end
+	local function inLake(model: Model): boolean
+		local at = flat(model)
+		for _, pool in layout.LAKE.pools do
+			if (at - pool.at).Magnitude < pool.r then
+				return true
+			end
+		end
+		return false
+	end
 	-- folder under Map, which models in it, and where they are in the way
 	local RULES: { { any } } = {
 		{ { "OpenWorld", "KitDress", "Ruins" }, "^House%u$", inVillage },
@@ -67,6 +77,11 @@ return function(Kit: any, mode: string?): string
 		-- true: the models sit one folder further down (a grove's trees, a cluster's pieces)
 		{ { "GoldenVale", "Groves" }, "", onSurf, true },
 		{ { "OpenWorld", "FoliageClusters" }, "", onSurf, true },
+		{ { "OpenWorld", "MicroPois" }, "", inLake },
+		{ { "OpenWorld", "KitDress", "Roads" }, "", inLake },
+		{ { "OpenWorld", "RoadsideProps" }, "", inLake, true },
+		{ { "OpenWorld", "FoliageClusters" }, "", inLake, true },
+		{ { "GoldenVale", "Village" }, "", inLake },
 	}
 
 	local counts: { [string]: number } = {}
