@@ -6,7 +6,6 @@ local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Clock = require(ReplicatedStorage.Shared.WorldClock)
-local Omen = require(script.Parent.Omen)
 
 local ROD_TAG = "LightningRod"
 local ROD_LIFT = Vector3.new(0, 2, 0)
@@ -14,42 +13,34 @@ local GROUND_RADIUS = 200
 local TICK = 1
 
 local rng = Random.new()
-local lastRare = 0
-local lastWeather: string? = nil
 local nextLightningAt = 0
-
-local function roll(): number
-	return rng:NextNumber()
-end
+-- A forced weather (admin, debug) holds until `endsAt`, then the timetable takes over again.
+local forced: { id: string, endsAt: number }? = nil
 
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
--- Picks the next weather and when it begins, `from` being the moment the previous one ended.
-local function scheduleNext(from: number)
-	local beginAt = from + rng:NextNumber(Clock.GAP_MIN, Clock.GAP_MAX)
-	workspace:SetAttribute("NextWeather", Clock.pickNext(roll, beginAt - lastRare, Omen.starGapScale(), lastWeather))
-	workspace:SetAttribute("NextWeatherAt", beginAt)
-end
-
-local function endWeather(at: number)
-	workspace:SetAttribute("Weather", "Clear")
-	workspace:SetAttribute("WeatherEndsAt", 0)
-	scheduleNext(at)
-end
-
-local function startWeather(id: string, at: number)
-	local weather = Clock.WEATHER[id]
-	if weather.rare then
-		lastRare = at
+-- Writes what the timetable (or a forced weather) says for server time `t`. An attribute fires only when it changes.
+local function show(t: number)
+	if forced and t >= forced.endsAt then
+		forced = nil
 	end
-	lastWeather = id
+	local id: string, endsAt = Clock.weatherAt(t)
+	if forced then
+		id, endsAt = forced.id, if forced.id == "Clear" then 0 else forced.endsAt
+	end
+	if id == "Storm" and workspace:GetAttribute("Weather") ~= "Storm" then
+		nextLightningAt = t + rng:NextNumber(Clock.LIGHTNING_MIN, Clock.LIGHTNING_MAX)
+	end
 	workspace:SetAttribute("Weather", id)
-	workspace:SetAttribute("WeatherEndsAt", at + weather.duration)
-	workspace:SetAttribute("NextWeather", "")
-	workspace:SetAttribute("NextWeatherAt", 0)
-	nextLightningAt = at + rng:NextNumber(Clock.LIGHTNING_MIN, Clock.LIGHTNING_MAX)
+	workspace:SetAttribute("WeatherEndsAt", endsAt)
+	local nextId, nextAt = "", 0
+	if id == "Clear" then
+		nextId, nextAt = Clock.nextWeather(if forced then forced.endsAt else t)
+	end
+	workspace:SetAttribute("NextWeather", nextId)
+	workspace:SetAttribute("NextWeatherAt", nextAt)
 end
 
 local function weatherCentre(): Vector3
@@ -84,19 +75,8 @@ end
 
 local function tick()
 	local t = now()
-	local weather = workspace:GetAttribute("Weather")
-	if weather == "Clear" then
-		local at = workspace:GetAttribute("NextWeatherAt")
-		local id = workspace:GetAttribute("NextWeather")
-		if type(at) == "number" and type(id) == "string" and t >= at and Clock.WEATHER[id] then
-			startWeather(id, t)
-		end
-		return
-	end
-	local endsAt = workspace:GetAttribute("WeatherEndsAt")
-	if type(endsAt) == "number" and t >= endsAt then
-		endWeather(t)
-	elseif weather == "Storm" and t >= nextLightningAt then
+	show(t)
+	if workspace:GetAttribute("Weather") == "Storm" and t >= nextLightningAt then
 		strikeLightning(t)
 		nextLightningAt = t + rng:NextNumber(Clock.LIGHTNING_MIN, Clock.LIGHTNING_MAX)
 	end
@@ -117,15 +97,18 @@ end
 
 -- Starts a weather now ("Clear" ends the current one); false for an id that is not in Clock.WEATHER.
 function WorldClock.forceWeather(id: string): boolean
-	if not Clock.WEATHER[id] then
+	local weather = Clock.WEATHER[id]
+	if not weather then
 		return false
 	end
 	local t = now()
 	if id ~= "Clear" then
-		startWeather(id, t)
-	elseif workspace:GetAttribute("Weather") ~= "Clear" then
-		endWeather(t)
+		forced = { id = id, endsAt = t + weather.duration }
+	else -- hold Clear over what the timetable still has running
+		local running, endsAt = Clock.weatherAt(t)
+		forced = if running ~= "Clear" then { id = id :: string, endsAt = endsAt } else nil
 	end
+	show(t)
 	return true
 end
 
@@ -169,12 +152,9 @@ end
 function WorldClock.start()
 	Net.declare("World.Lightning")
 	local t = now()
-	lastRare = t
-	workspace:SetAttribute("CycleStart", t - Clock.elapsedFor(Clock.START_CLOCK))
-	workspace:SetAttribute("Weather", "Clear")
-	workspace:SetAttribute("WeatherEndsAt", 0)
+	workspace:SetAttribute("CycleStart", t // Clock.CYCLE * Clock.CYCLE) -- unix time: the same hour on every server
 	workspace:SetAttribute("Eclipse", 0)
-	scheduleNext(t)
+	show(t)
 	if RunService:IsStudio() then
 		setupDebug()
 	end
