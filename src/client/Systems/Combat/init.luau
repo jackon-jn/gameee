@@ -334,7 +334,7 @@ local function startClip(char: Model, name: string, step: number)
 		playClip(s, clip, step, if s.clip then s.last else nil) -- cut short: the new clip starts from there
 		s.used = os.clock()
 		s.whole = step == data.hits and s.key ~= nil and isFull(s.key, name)
-		s.speed = Weapons.speed(char, data)
+		s.speed = Weapons.pace(data, s.whole, Weapons.speed(char, data))
 		local id = styleOf(char)
 		if id and root then
 			local pack, held = packOf(char)
@@ -1455,6 +1455,7 @@ local function attack(expected: Instance)
 	startClip(char, name, step)
 	local drawn = states[char]
 	local whole = drawn ~= nil and drawn.whole
+	speed = Weapons.pace(data, whole, speed)
 	local strokes = Weapons.strokes(data, step, speed)
 	for _, at in strokes do
 		if data.shots then
