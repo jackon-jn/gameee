@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
+local ViewAngle = require(Client.ViewAngle)
 local WeaponModels = require(Client.WeaponModels)
 
 local Gravity = {}
@@ -397,7 +398,8 @@ end
 
 -- One four-pointed star.
 function Gravity.star(at: Vector3, color: Color3, size: number)
-	Kit.burst(SoulKit.STAR, CFrame.new(at), color, size, 1)
+	-- in first person it is lit right before the eye
+	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.5 else size, 1)
 end
 
 return Gravity

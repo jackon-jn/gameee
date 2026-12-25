@@ -6,6 +6,7 @@ local Client = script.Parent.Parent.Parent
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
 local Cinema = require(Client.WeaponFx.Cinema)
+local ViewAngle = require(Client.ViewAngle)
 
 local Gravity = require(script.Parent.Gravity)
 local Sounds = require(script.Parent.Sounds)
@@ -51,7 +52,9 @@ end
 
 -- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are.
 return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number)
-	local high = at + Vector3.new(0, 6.4 * size, 0)
+	-- a wearer who looks out of their own head stands under the rings: there the hole is smaller and hangs higher
+	local near = ViewAngle.first()
+	local high = at + Vector3.new(0, (if near then 7.6 else 6.4) * size, 0)
 	local low = at + Vector3.new(0, 2.8 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
@@ -97,7 +100,10 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		end
 		local gone = math.clamp((t - SHRINK) / (QUIET - SHRINK), 0, 1)
 		local since = if beat > 0 then t - BEATS[math.min(beat, #BEATS)] else 9
-		local want = SIZES[math.min(beat + 1, #SIZES)] * size * (1 + 0.22 * math.exp(-since * 11))
+		local want = SIZES[math.min(beat + 1, #SIZES)]
+			* (if near then 0.55 else 1)
+			* size
+			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))
 		local there = from:Lerp(high, Gravity.ease(t / 0.32)):Lerp(low, gone ^ 2)
 		local wide = now * (1 - gone ^ 2)

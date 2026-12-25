@@ -143,7 +143,7 @@ function Pack.block(held: Worn.Held, kind: string, _mine: boolean)
 	local ahead = root.CFrame.LookVector
 	if kind == "parry" then
 		Worn.kick(held.char, 1)
-		Gravity.star(heart, PALE, 2.2)
+		Gravity.star(heart, GOLD, 1.5)
 		Gravity.rays(heart, 10, 8, 1.2, 0.34)
 		Gravity.wave(Kit.facing(heart, ahead), 6, 1.4, 0.42, GOLD, MAGENTA)
 		Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 1, 7)
@@ -161,7 +161,7 @@ function Pack.block(held: Worn.Held, kind: string, _mine: boolean)
 	else
 		Worn.kick(held.char, 0.35)
 		Gravity.gulp(heart + ahead * 1.5, 4, 0.16, GOLD, 20)
-		task.delay(0.13, Gravity.star, heart, PALE, 1.2)
+		task.delay(0.13, Gravity.star, heart, GOLD, 0.7)
 		Sounds.play("star_block", heart, 0.9)
 		Sounds.play("star_gulp", heart, 0.5)
 	end
