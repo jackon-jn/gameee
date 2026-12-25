@@ -19,19 +19,19 @@ local CLICK = 1.13 -- the sword is back in its sheath and time starts again
 
 -- id, volume, pitch from, pitch to, second it ends, second it starts
 Kit.SOUNDS.zerosecond_cut = {
-	{ 73092726819790, 0.34, 0.97, 1.05, 0.66, 0.06 },
-	{ 138197788197920, 0.3, 0.97, 1.05, 0.61, 0.1 },
-	{ 83608346371642, 0.36, 0.97, 1.05, 0.66, 0.12 },
+	{ 73092726819790, 0.26, 0.97, 1.05, 0.66, 0.06 },
+	{ 138197788197920, 0.23, 0.97, 1.05, 0.61, 0.1 },
+	{ 83608346371642, 0.27, 0.97, 1.05, 0.66, 0.12 },
 }
 Kit.SOUNDS.zerosecond_hit =
-	{ { 105869039864784, 0.22, 0.97, 1.04, 0.8, 0 }, { 132354344865638, 0.2, 0.97, 1.04, 0.7, 0.01 } }
+	{ { 105869039864784, 0.17, 0.97, 1.04, 0.8, 0 }, { 132354344865638, 0.155, 0.97, 1.04, 0.7, 0.01 } }
 Kit.SOUNDS.zerosecond_land =
-	{ { 81987632785789, 0.22, 0.97, 1.05, 0.8, 0.05 }, { 102007042444066, 0.22, 0.97, 1.05, 0.8, 0.05 } }
-Kit.SOUNDS.zerosecond_freeze = { { 9120061266, 0.4, 1, 1, 1.15, 0.03 } }
-Kit.SOUNDS.zerosecond_iai = { { 99190005176058, 0.42, 1, 1, 0.9, 0 } }
-Kit.SOUNDS.zerosecond_rapid = { { 118948126704998, 0.32, 1, 1, 1.6, 0 } }
-Kit.SOUNDS.zerosecond_final = { { 122932269047953, 0.24, 1, 1, 1.9, 0.04 } }
-Kit.SOUNDS.zerosecond_deep = { { 123215208581793, 0.7, 1, 1, 0.76, 0.02 } }
+	{ { 81987632785789, 0.17, 0.97, 1.05, 0.8, 0.05 }, { 102007042444066, 0.17, 0.97, 1.05, 0.8, 0.05 } }
+Kit.SOUNDS.zerosecond_freeze = { { 9120061266, 0.44, 1, 1, 1.15, 0.03 } }
+Kit.SOUNDS.zerosecond_iai = { { 99190005176058, 0.48, 1, 1, 0.9, 0 } }
+Kit.SOUNDS.zerosecond_rapid = { { 118948126704998, 0.42, 1, 1, 1.6, 0 } }
+Kit.SOUNDS.zerosecond_final = { { 122932269047953, 0.38, 1, 1, 1.9, 0.04 } }
+Kit.SOUNDS.zerosecond_deep = { { 123215208581793, 0.95, 1, 1, 0.76, 0.02 } }
 Kit.SOUNDS.zerosecond_click = { { 84520031569511, 0.34, 0.9, 0.93, 0.29, 0 } }
 Kit.SOUNDS.zerosecond_parry = { { 88860023597642, 0.4, 1, 1, 1.1, 0.03 } }
 Kit.SOUNDS.zerosecond_draw = { { 96135627921199, 0.26, 0.98, 1.03, 0.8, 0.02 } }
@@ -118,11 +118,11 @@ end
 
 function Voice.reveal(held: Held)
 	for i = 1, 7 do
-		after(0.06 + 0.105 * (i - 1), held.root, "land", 0.4 + 0.05 * i, 0.9 + 0.05 * i, 0.06 + 0.105 * (i - 1) + 0.16)
+		after(0.06 + 0.105 * (i - 1), held.root, "land", 0.7 + 0.08 * i, 0.9 + 0.05 * i, 0.06 + 0.105 * (i - 1) + 0.16)
 	end
 	after(0.86, held.root, "vanish")
-	after(1.04, held.root, "draw", 1.1)
-	after(1.05, held.root, "deep", 0.5, 1.15)
+	after(1.04, held.root, "draw", 1.25)
+	after(1.05, held.root, "deep", 0.45, 1.15)
 end
 
 function Voice.stow(root: BasePart, away: boolean)
@@ -144,7 +144,7 @@ function Voice.struck(at: Vector3, kind: string)
 		after(0.36, at, "land", 1.1, 0.92)
 	elseif kind == "guardBreak" then
 		after(0, at, "hit", 1.3, 0.8)
-		after(0.03, at, "deep", 0.5)
+		after(0.03, at, "deep", 0.4)
 	else
 		after(0, at, "hit", 0.9, 1.12)
 	end
