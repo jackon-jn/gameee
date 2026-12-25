@@ -162,8 +162,15 @@ function WeaponModels.load(id: string): boolean
 	return ok
 end
 
--- A copy of a loaded weapon welded to `root` at `offset`, inside a Model named "Look" under `parent`.
-function WeaponModels.attach(id: string, root: BasePart, offset: CFrame, parent: Instance): Model?
+-- A copy of a loaded weapon (or `only` some of its pieces) welded to `root` at `offset`, inside a Model named "Look"
+-- under `parent`.
+function WeaponModels.attach(
+	id: string,
+	root: BasePart,
+	offset: CFrame,
+	parent: Instance,
+	only: { [string]: boolean }?
+): Model?
 	local pieces = built[id]
 	if not pieces then
 		return nil
@@ -171,6 +178,9 @@ function WeaponModels.attach(id: string, root: BasePart, offset: CFrame, parent:
 	local look = Instance.new("Model")
 	look.Name = "Look"
 	for _, piece in pieces do
+		if only and not only[piece.Name] then
+			continue
+		end
 		local copy = piece:Clone()
 		local at = offset * CFrame.new(piece:GetAttribute("Middle") :: Vector3)
 		copy.Anchored = false

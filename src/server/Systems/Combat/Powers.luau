@@ -102,9 +102,10 @@ function Powers.full(key: Instance, weapon: string): boolean
 end
 
 -- One hit of the combo struck something: it fills the weapon by one, or empties it if it was the full one.
-function Powers.count(key: Instance, full: boolean)
+function Powers.count(key: Instance, weapon: string, full: boolean)
+	local most = WeaponPowers.DATA[weapon].burst.every - 1 -- two shots can land in one moment
 	local before = key:GetAttribute("Charge")
-	key:SetAttribute("Charge", if full then 0 else (if type(before) == "number" then before else 0) + 1)
+	key:SetAttribute("Charge", if full then 0 else math.min((if type(before) == "number" then before else 0) + 1, most))
 end
 
 return Powers

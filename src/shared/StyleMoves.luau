@@ -95,6 +95,19 @@ local function box(shape: string, reach: number): { number }
 	return { reach + 3.5, 7, reach + 3.5, (reach + 3.5) / 2 + 0.3 }
 end
 
+local RANGED = 0.8 -- share of a blade's damage: who fights from afar is struck less
+
+-- What a blow of a ranged weapon throws: a thrust flies faster, a slam bursts, the last one is a giant spear.
+local function shotOf(clip: any, last: boolean): any
+	return {
+		speed = if clip.shape == "thrust" then 190 else 150,
+		range = 120,
+		radius = if last then 2.2 else 1.3,
+		size = if last then 3 elseif clip.slam then 2 else 1.6,
+		blast = if last then 12 elseif clip.slam then 5 else nil,
+	}
+end
+
 for id, style in WeaponStyles.DATA do
 	local kind = StyleClips[style.kind]
 	local body = BODY[style.kind]
@@ -103,6 +116,7 @@ for id, style in WeaponStyles.DATA do
 	local combo, boxes, strokes = {}, {}, {}
 	local gaps, hitAt, damage, hitstop, shake = {}, {}, {}, {}, {}
 	local count = #style.moves
+	local shots: { any }? = if style.ranged then {} else nil
 	for step, name in style.moves do
 		local clip = if body then body.moves[name] else nil
 		if clip then
@@ -124,7 +138,10 @@ for id, style in WeaponStyles.DATA do
 		if not last then
 			gaps[step] = clip.gap
 		end
-		damage[step] = math.max(math.round(dps * clip.gap * clip.power / blows), 1)
+		damage[step] = math.max(math.round(dps * clip.gap * clip.power * (if shots then RANGED else 1) / blows), 1)
+		if shots then
+			shots[step] = shotOf(clip, last)
+		end
 		-- the last hit stops the time once, on its last blow
 		local stop = if last or clip.slam then 0.08 + 0.015 * band else (0.03 + 0.01 * band) / blows
 		hitstop[step] = math.min(stop, 0.15)
@@ -138,6 +155,7 @@ for id, style in WeaponStyles.DATA do
 		reset = math.max(table.unpack(gaps)) + 0.6,
 		hitAt = hitAt,
 		strokes = strokes,
+		shots = shots,
 		damage = damage,
 		box = boxes[1],
 		boxes = boxes,

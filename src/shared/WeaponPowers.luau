@@ -82,7 +82,7 @@ WeaponPowers.DATA = {
 		},
 		burst = {
 			name = "Sandstorm",
-			text = "Five hits fill the hourglass. The sixth brings the staff down with the weight of the desert",
+			text = "Five hits fill the hourglass. The sixth throws a giant spear that bursts into sand",
 			every = 6,
 			power = 1.6,
 			drain = 0,

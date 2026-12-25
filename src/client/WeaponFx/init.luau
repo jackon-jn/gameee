@@ -15,6 +15,7 @@ local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 
 local Kit = require(script.Parent.FireballFx.Kit)
 local Blocks = require(script.Blocks)
+local SandBolt = require(script.SandBolt)
 local SoulKit = require(script.SoulKit)
 local Souls = require(script.Souls)
 local Strokes = require(script.Strokes)
@@ -25,6 +26,7 @@ local arc, stab, burst, amount = Strokes.arc, Strokes.stab, Strokes.burst, Strok
 local EMBER = Strokes.EMBER
 WeaponFx.prepare = Strokes.prepare
 WeaponFx.block = Blocks
+WeaponFx.bolt = SandBolt
 WeaponFx.ready = Strokes.ready -- the painted effects can be drawn (else the caller keeps its plain trails)
 
 local rad = math.rad
@@ -60,6 +62,9 @@ local LOOKS: { Look } = {
 	{ reach = 1.45, width = 0.5, sweep = 175, life = 0.62, second = "cross", heavy = true, mark = 10 }, -- flip
 	{ reach = 1.6, width = 0.46, sweep = 210, life = 0.68, second = "cross", fly = 14, heavy = true, mark = 11 }, -- drain
 }
+
+-- A ranged weapon only stirs the air: what it throws is the show
+local CAST: Look = { reach = 1, width = 0.13, sweep = 110, life = 0.3, mark = 0 }
 
 local cut: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- the way of the last swing, for hits
 local paths: { [WeaponAnims.Clip]: { SlashPath.Path } } = {} -- a clip has one weapon
@@ -203,7 +208,8 @@ function WeaponFx.swing(char: Model, id: string, step: number, clip: WeaponAnims
 	if not (WeaponFx.ready(id) and root and root:IsA("BasePart")) then
 		return
 	end
-	local look = LOOKS[step] or LOOKS[1]
+	local ranged = WeaponStyles.DATA[id].ranged
+	local look = if ranged then CAST else LOOKS[step] or LOOKS[1]
 	for _, path in pathsOf(id, clip) do
 		local swing = table.clone(path)
 		swing.from /= speed
@@ -214,7 +220,9 @@ function WeaponFx.swing(char: Model, id: string, step: number, clip: WeaponAnims
 			end
 			local frame = root.CFrame * swing.frame
 			cut[char] = if swing.thrust then frame.LookVector else frame.UpVector
-			if swing.thrust then
+			if swing.thrust and ranged then
+				return
+			elseif swing.thrust then
 				drawStab(root, id, swing, look, scale)
 			else
 				drawArc(root, id, swing, look, scale)

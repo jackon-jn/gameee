@@ -17,6 +17,14 @@ export type Skill = {
 	shake: number,
 }
 
+export type Shot = { -- what one stroke of a ranged weapon throws (Shared.Shots)
+	speed: number,
+	range: number,
+	radius: number, -- how far beside its line it still strikes
+	size: number, -- of what is drawn
+	blast: number?, -- where it ends it strikes everyone this near
+}
+
 export type Weapon = {
 	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, right click blocks, whole-body clips (Shared.FistClips)
 	hits: number,
@@ -32,6 +40,7 @@ export type Weapon = {
 	hitstop: { number },
 	shake: { number },
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
+	shots: { Shot }?, -- by step: its strokes throw these and the box is not used
 	skill: Skill, -- nil on the drawn weapons (Shared.WeaponPowers instead): check before use
 }
 

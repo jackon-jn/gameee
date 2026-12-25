@@ -6,12 +6,14 @@
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
 -- through Combat.fistPose instead. While right click is held the weapon blocks.
 -- A weapon that is put away turns to light and is gone (nothing hangs on the back); a click has it back at once.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Shots = require(ReplicatedStorage.Shared.Shots)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
@@ -397,6 +399,9 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	end
 	if attacker == player.Character and not stab then -- a stopped blade would fall behind its cut
 		local stop = if step == 0 and data.skill then data.skill.hitstop else data.hitstop[step] or 0
+		if data.shots then -- the staff touched nothing
+			stop = 0
+		end
 		local now = os.clock()
 		if stop > 0 and now - lastFreeze >= HITSTOP_GAP then
 			lastFreeze = now
@@ -1126,6 +1131,63 @@ local function predictHit(char: Model, name: string, step: number)
 	end
 end
 
+-- What the pointer (screen centre without a mouse) is on: a foe near it, else the point behind it.
+local function aimPoint(char: Model, range: number): Vector3?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local at = if UserInputService.MouseEnabled then UserInputService:GetMouseLocation() else camera.ViewportSize / 2
+	local ray = camera:ViewportPointToRay(at.X, at.Y)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { char, camera }
+	params.RespectCanCollide = true
+	local far = range + (camera.CFrame.Position - char:GetPivot().Position).Magnitude
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * far, params)
+	local foes = {}
+	for _, foe in CollectionService:GetTagged("Enemy") do
+		local humanoid = foe:FindFirstChildOfClass("Humanoid")
+		local body = if foe:IsA("Model") then rootOf(foe) or foe.PrimaryPart else nil
+		if humanoid and humanoid.Health > 0 and body then
+			table.insert(foes, body.Position)
+		end
+	end
+	local reach = if hit then hit.Distance + 6 else far -- not one behind the wall
+	return Shots.pick(ray.Origin, ray.Direction, foes, reach)
+		or (if hit then hit.Position else ray.Origin + ray.Direction * far)
+end
+
+local function wayTo(char: Model, root: BasePart, range: number): Vector3
+	local point = aimPoint(char, range)
+	local way = if point then point - root.Position else Vector3.zero
+	return if way.Magnitude > 1 then way.Unit else flatLook()
+end
+
+-- Draws the shot of hit `step`; the server flies its own. The local player's sparks come at once where it ends, the
+-- others' with Combat.Hit.
+local function throw(char: Model, name: string, step: number, way: Vector3)
+	local data, root, s = Weapons.DATA[name], rootOf(char), states[char]
+	local shot = data and data.shots and data.shots[step]
+	if not (shot and root) then
+		return
+	end
+	local from = root.Position
+	local staff = if s and s.look then s.look.root else nil
+	local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
+	local bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
+	Shots.fly(char, shot, way, HIT_PLAYERS, {
+		moved = bolt.move,
+		done = function(at, targets, met)
+			bolt.stop(at, met)
+			if char == player.Character then
+				for _, target in targets do
+					hitFx(char, target, name, step)
+				end
+			end
+		end,
+	})
+end
+
 -- How far a blow may carry the body, up to `far`, before it stands `gap` studs from what is in front: nose to nose with
 -- a foe the blade passes behind it, and in first person the foe fills the screen.
 local function roomAhead(char: Model, far: number, gap: number): number
@@ -1153,6 +1215,7 @@ local function roomAhead(char: Model, far: number, gap: number): number
 end
 
 local EARLY = 0.25 -- seconds
+local AIM_LEAD = 0.06
 local queued = false
 
 -- One click with `expected`: the clicked Tool, or the character itself for bare hands.
@@ -1181,13 +1244,28 @@ local function attack(expected: Instance)
 		end
 		return
 	end
-	face(root, flatLook())
+	local way = if data.shots then wayTo(char, root, data.shots[step].range) else flatLook()
+	local flat = Vector3.new(way.X, 0, way.Z)
+	face(root, if flat.Magnitude > 0.05 then flat.Unit else flatLook())
 	if key == char then
 		Net.fireServer("Combat.Punch") -- a Tool's click reaches the server by itself
 	end
 	startClip(char, name, step)
 	local strokes = Weapons.strokes(data, step, speed)
 	for _, at in strokes do
+		if data.shots then
+			-- the aim is taken a little before the shot leaves, so that the server has it in time
+			task.delay(math.max(at - AIM_LEAD, 0), function()
+				if player.Character ~= char or heldWeapon() ~= key then
+					return
+				end
+				local now = wayTo(char, root, data.shots[step].range)
+				Net.fireServer("Combat.Aim", now)
+				task.wait(math.min(at, AIM_LEAD))
+				throw(char, name, step, now)
+			end)
+			continue
+		end
 		task.delay(at, function()
 			if player.Character == char and heldWeapon() == key then
 				predictHit(char, name, step)
@@ -1196,7 +1274,7 @@ local function attack(expected: Instance)
 	end
 	-- the blow carries the body along while the blade moves
 	local clip = WeaponAnims.SETS[name] and WeaponAnims.SETS[name].combo[step]
-	local carry = if clip then clip.step or 0 else 0
+	local carry = if clip and not data.shots then clip.step or 0 else 0 -- who throws stays where they are
 	if carry > 0 then
 		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
 	end
@@ -1426,6 +1504,11 @@ function Combat.start()
 	RunService.PreSimulation:Connect(stepDash)
 	RunService.PreSimulation:Connect(aim)
 	RunService.PreSimulation:Connect(stepBlock)
+	Net.onClient("Combat.Shot", function(thrower: Instance, name: string, step: number, way: Vector3)
+		if thrower and thrower:IsA("Model") and thrower ~= player.Character then
+			throw(thrower, name, step, way)
+		end
+	end)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)
 		if not (attacker and target and attacker:IsA("Model") and target:IsA("Model")) then
 			return

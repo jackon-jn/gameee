@@ -7,13 +7,15 @@
 -- then runs the skill (lunge). Every weapon blocks in its own way (Shared.WeaponBlocks): the
 -- client sends Combat.Block(on), the character attributes `Blocking` and `Guard` ("kind|seq": parry, blockHit,
 -- guardBreak, hurt) tell every client. Combat.Hit tells every client who was struck (sparks and sound). Drawn weapons
--- have no E skill but passives and a full blow after enough hits (Powers). Also answers TrainingYard's Combat.enemyHit
--- (an enemy striking a player).
+-- have no E skill but passives and a full blow after enough hits (Powers). A ranged weapon throws shots instead (Shared.Shots):
+-- the client sends Combat.Aim(way) just before each one leaves, Combat.Shot shows it to everyone, and the damage is done
+-- where the server's own shot ends. Also answers TrainingYard's Combat.enemyHit (an enemy striking a player).
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Shots = require(ReplicatedStorage.Shared.Shots)
 local WeaponBlocks = require(ReplicatedStorage.Shared.WeaponBlocks)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
@@ -24,6 +26,7 @@ local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
 local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
+local AIM_KEEPS = 0.6 -- seconds an aim counts; after that a shot goes where the body faces
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 
 local Combat = {}
@@ -32,6 +35,7 @@ local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" })
 local hooked: { [Tool]: true } = setmetatable({}, { __mode = "k" }) :: any
 local ready: { [Player]: { [string]: number } } = {} -- weapon -> os.clock() when its skill is ready again
 local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
+local aims: { [Player]: { way: Vector3, at: number } } = {}
 local seqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rootOf(model: Model): BasePart?
@@ -157,18 +161,18 @@ end
 -- One click's hit of the combo: it can strike more than once (Weapons.strokes).
 type Blow = { step: number, full: boolean, struck: boolean, hold: number? }
 
--- One stroke of it lands: the box in front of the root, or the larger one for the last stroke of a full weapon. A drawn
--- weapon adds its passives.
-local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
-	local root = rootOf(character)
-	if held(character) ~= key or not root or not alive(character) then
-		return -- changed weapon or died mid-swing
-	end
+-- One stroke of it strikes `targets`, pushing them along `away`. A drawn weapon adds its passives.
+local function wound(
+	character: Model,
+	data: Weapons.Weapon,
+	weapon: string,
+	blow: Blow,
+	last: boolean,
+	targets: { Model },
+	away: Vector3
+)
 	local step, burst = blow.step, blow.full and last
-	local size, z = Weapons.box(data, step)
-	local away = root.CFrame.LookVector
 	local push = if data.bare or (step == data.hits and last) then data.push else nil
-	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)
 	for _, target in targets do
 		local damage = data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0)
 		if data.skill then
@@ -183,6 +187,42 @@ local function land(key: Instance, character: Model, data: Weapons.Weapon, weapo
 		end
 	end
 	blow.struck, blow.hold = blow.struck or #targets > 0, nil
+end
+
+-- The box in front of the root strikes.
+local function land(root: BasePart, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
+	local size, z = Weapons.box(data, blow.step)
+	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)
+	wound(character, data, weapon, blow, last, targets, root.CFrame.LookVector)
+end
+
+-- A shot leaves; it strikes where it ends.
+local function throw(
+	key: Instance,
+	root: BasePart,
+	character: Model,
+	data: Weapons.Weapon,
+	weapon: string,
+	blow: Blow,
+	last: boolean
+)
+	local player = Players:GetPlayerFromCharacter(character)
+	local aim = player and aims[player]
+	local way = if aim and os.clock() - aim.at < AIM_KEEPS then aim.way else root.CFrame.LookVector
+	local shot = (data.shots :: { Weapons.Shot })[blow.step]
+	Net.fireAll("Combat.Shot", character, weapon, blow.step, way)
+	if blow.full then
+		Powers.count(key, weapon, true) -- the power is spent when it leaves
+	end
+	Shots.fly(character, shot, way, HIT_PLAYERS, {
+		done = function(_at, targets)
+			local first = not blow.struck
+			wound(character, data, weapon, blow, last, targets, way)
+			if first and blow.struck and not blow.full then
+				Powers.count(key, weapon, false)
+			end
+		end,
+	})
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
@@ -203,10 +243,17 @@ local function swing(character: Model, expected: Instance)
 		end
 		for i, at in strokes do
 			task.delay(at, function()
-				land(key, character, data, name, blow, i == #strokes)
+				local last, root = i == #strokes, rootOf(character)
+				if held(character) == key and root and alive(character) then -- else changed weapon or died mid-swing
+					if data.shots then
+						throw(key, root, character, data, name, blow, last)
+					else
+						land(root, character, data, name, blow, last)
+					end
+				end
 				-- also when the weapon was put away in between: a stab that healed always takes the souls
-				if i == #strokes and blow.struck and not data.skill then
-					Powers.count(key, full)
+				if last and blow.struck and not data.skill and not data.shots then
+					Powers.count(key, name, full)
 				end
 			end)
 		end
@@ -245,6 +292,10 @@ local function finite(v: Vector3): boolean
 		and math.abs(v.X) < 1e6
 		and math.abs(v.Y) < 1e6
 		and math.abs(v.Z) < 1e6
+end
+
+local function isWay(_player: Player, aim: any): boolean
+	return typeof(aim) == "Vector3" and finite(aim) and aim.Magnitude > 0.5 and aim.Magnitude < 1.5
 end
 
 local function useSkill(player: Player, aim: Vector3)
@@ -394,10 +445,15 @@ end
 
 function Combat.start()
 	Net.declare("Combat.Hit")
+	Net.declare("Combat.Shot")
+	Net.on("Combat.Aim", {
+		check = isWay,
+		perSecond = 20,
+	}, function(player: Player, way: Vector3)
+		aims[player] = { way = way.Unit, at = os.clock() }
+	end)
 	Net.on("Combat.Skill", {
-		check = function(_player: Player, aim: any): boolean
-			return typeof(aim) == "Vector3" and finite(aim) and aim.Magnitude > 0.5 and aim.Magnitude < 1.5
-		end,
+		check = isWay,
 		perSecond = 4,
 	}, useSkill)
 	Net.on("Combat.Punch", {
@@ -429,7 +485,7 @@ function Combat.start()
 		watch(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		ready[player] = nil
+		ready[player], aims[player] = nil, nil
 	end)
 end
 
