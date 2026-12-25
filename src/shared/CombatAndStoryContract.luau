@@ -30,6 +30,8 @@ Contract.REMOTES = {
 	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
+	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
+	{ name = "Crafting.Make", direction = "toServer", payload = { "string" } }, -- Shared.Crafting recipe id
 	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only
 	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
@@ -124,6 +126,7 @@ Contract.REMOTES = {
 	{ name = "PlayerIsland.Visit", direction = "toServer", payload = { "number" } }, -- user id
 	{ name = "Referral.Paid", direction = "toClient", payload = { "string", "number" } }, -- "Invited" | "Inviter", gold
 	{ name = "RoamingBoss.Stomp", direction = "toAll", payload = { "Vector3", "number" } }, -- centre, radius
+	{ name = "Rockfall.Warn", direction = "toClient", payload = { "Vector3", "number", "number" } }, -- floor, roof's height over it, lands at (server time)
 	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
 	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
 	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label

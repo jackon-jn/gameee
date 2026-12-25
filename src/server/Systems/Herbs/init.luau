@@ -170,7 +170,8 @@ function Herbs.start()
 			return type(item) == "string" and HerbData.speciesOf(item) ~= nil
 		end,
 	}, function(player: Player, item: string)
-		if Inventory.count(player, item) < 1 or player:GetAttribute("IsLightOn") ~= true then
+		local lit = player:GetAttribute("IsLightOn") == true or player:GetAttribute("ByFire") == true
+		if Inventory.count(player, item) < 1 or not lit then
 			return
 		end
 		Herbs.learn(player, HerbData.speciesOf(item) :: string, "lantern")

@@ -355,7 +355,8 @@ local Items: { [string]: Item } = {
 		rarity = "Rare",
 		desc = "Someone else's lucky coin. It pulls towards other coins.",
 	},
-	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
+	-- First aid for limb injuries (Shared.Limbs): crafted (Shared.Crafting), boss drops and the apothecary's kit. Never
+	-- bought back.
 	Splint = {
 		name = "Splint",
 		kind = "Remedy",
