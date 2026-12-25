@@ -348,6 +348,16 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
 
+## Sounds made for this game, and the horse breaths
+
+| Asset id | Title | Creator | Licence | Checked | Used in |
+|---|---|---|---|---|---|
+| 117783733322993 | ui_pen_scratch_myth_3 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 70390414161353 | ui_page_turn_myth_1 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 105544841300756 | chronicler_bell_myth_2 (`scripts/sfx_engine.py`) | this project | own work | 2026-12-26 | AudioMix |
+| 9113630346 | Bull Breaths 13 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113630351 | Bull Breaths 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+
 ## Music and world sounds (2026-12-26)
 
 Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Store terms: it may be used inside Roblox experiences only. **APM Music tracks (APMOfficial) must not be used outside Roblox**, so no trailer or video made outside the game may carry them.
