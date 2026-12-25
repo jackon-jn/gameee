@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Mana = require(ReplicatedStorage.Shared.Mana)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
@@ -34,7 +35,7 @@ local drainTicket = 0
 local rankText: TextLabel
 local staminaFill: Frame
 local manaFill: Frame
-local statusText: TextLabel
+local chips: Frame
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A thin line with a diamond on each end: its fill and its frame.
@@ -104,6 +105,30 @@ local function showHealth(humanoid: Humanoid, instant: boolean?)
 	end)
 end
 
+-- One word of the status row, made on first use; nil hides it.
+local function chip(name: string, text: string?, color: Color3, order: number)
+	local label = chips:FindFirstChild(name) :: TextLabel?
+	if not label then
+		local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
+		made.Name = name
+		made.AutomaticSize = Enum.AutomaticSize.X
+		made.Size = UDim2.fromScale(0, 1)
+		made.TextWrapped = false
+		made.LayoutOrder = order
+		made.BackgroundColor3 = Theme.INK
+		made.BackgroundTransparency = Theme.INK_ALPHA
+		Theme.corner(made, 4)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
+		pad.Parent = made
+		label = made
+	end
+	local found = label :: TextLabel
+	found.Text = text or ""
+	found.TextColor3 = color
+	found.Visible = text ~= nil
+end
+
 local function bindCharacter(character: Model)
 	for _, link in humanoidLinks do
 		link:Disconnect()
@@ -114,16 +139,26 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
-	-- what is on you now, between the rank and the number (poison has its own countdown, limbs their figure)
+	-- what is on you now, from the attributes Status, Consumables and Limbs publish (poison has its own countdown)
 	local function showStatus()
 		local stunned = character:GetAttribute("Stunned") ~= nil
+		chip("Stunned", if stunned then "Stunned" else nil, Theme.HEALTH, 1)
 		local swift = ((humanoid:GetAttribute("SpeedBuff") :: number?) or 1) > 1
-		statusText.Text = if stunned then "Stunned" elseif swift then "Swift" else ""
-		statusText.TextColor3 = if stunned then Theme.HEALTH else Theme.STAMINA
+		chip("Swift", if swift then "Swift" else nil, Theme.STAMINA, 2)
+		for i, limb: Limbs.Limb in Limbs.ORDER do
+			local state: Limbs.Status = Limbs.read(character, limb)
+			local part = string.match(limb, "Arm$") or "Leg"
+			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 2 + i)
+		end
 	end
 	showStatus()
 	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
 	table.insert(humanoidLinks, humanoid:GetAttributeChangedSignal("SpeedBuff"):Connect(showStatus))
+	for _, limb: Limbs.Limb in Limbs.ORDER do
+		local changed = character:GetAttributeChangedSignal(Limbs.attribute(limb :: any))
+		table.insert(humanoidLinks, changed:Connect(showStatus))
+	end
 	table.insert(
 		humanoidLinks,
 		humanoid.HealthChanged:Connect(function()
@@ -186,11 +221,7 @@ function Vitals.build(screen: ScreenGui)
 	healthText.AnchorPoint = Vector2.new(1, 0)
 	healthText.Position = UDim2.fromScale(1, 0)
 	healthText.Size = UDim2.fromScale(0.5, 1)
-	statusText = Theme.label(top, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
-	statusText.AnchorPoint = Vector2.new(0.5, 0)
-	statusText.Position = UDim2.fromScale(0.5, 0)
-	statusText.Size = UDim2.fromScale(0.3, 1)
-	for _, label in { rankText, healthText, statusText } do -- readable over bright ground
+	for _, label in { rankText, healthText } do -- readable over bright ground
 		label.TextStrokeColor3 = Theme.INK
 		label.TextStrokeTransparency = 0
 	end
@@ -205,6 +236,19 @@ function Vitals.build(screen: ScreenGui)
 	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = LOW_GLOW })
 	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
 	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
+
+	chips = Instance.new("Frame")
+	chips.Name = "Status"
+	chips.BackgroundTransparency = 1
+	chips.Size = UDim2.new(1, 0, 0, SIZE.chips)
+	chips.LayoutOrder = 5
+	chips.Parent = root
+	local across = Instance.new("UIListLayout")
+	across.FillDirection = Enum.FillDirection.Horizontal
+	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	across.SortOrder = Enum.SortOrder.LayoutOrder
+	across.Padding = UDim.new(0, SIZE.gap)
+	across.Parent = chips
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)

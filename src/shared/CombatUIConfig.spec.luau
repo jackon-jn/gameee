@@ -34,6 +34,7 @@ return function()
 	end
 	assert(CombatUIConfig.HOTBAR.slots == 6, "6 hotbar slots, keys 1 to 6")
 	assert(CombatUIConfig.HOTBAR.touchSlot < CombatUIConfig.HOTBAR.slot, "touch slots are smaller")
+	assert(CombatUIConfig.HOTBAR.tool < CombatUIConfig.HOTBAR.slot, "the tool bar is the smaller one on a PC")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	local bar = CombatUIConfig.HOTBAR
 	for _, width in { 667, 724, 812, 874 } do
@@ -46,7 +47,7 @@ return function()
 	assert(CombatUIConfig.bottomRow(300).half * 2 <= 300, "a narrow window fits the whole hotbar")
 	local vitals = CombatUIConfig.VITALS
 	assert(
-		vitals.tall == vitals.text + vitals.health + 2 * vitals.line + 3 * vitals.gap,
+		vitals.tall == vitals.text + vitals.health + 2 * vitals.line + vitals.chips + 4 * vitals.gap,
 		"the vitals are as tall as their rows and gaps"
 	)
 	assert(CombatUIConfig.MENU.touchSize >= 44, "a menu button is a full touch target")

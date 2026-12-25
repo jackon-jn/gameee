@@ -68,7 +68,7 @@ local function place()
 		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar. Above it
 		-- too when the skill slots start where the caption would stand; in the narrowest windows CombatHud lifts them out of
 		-- the way (they then start left of the figure).
-		rest = if touch then 1 else bar.Size.Y.Offset / SIZE.Y
+		rest = if touch then 1 else math.min(1, bar.Size.Y.Offset / SIZE.Y)
 		scale.Scale = rest
 		local above = touch or (skills > left and skills < left + SIZE.X * rest + CAPTION + 8)
 		caption.AnchorPoint = if above then Vector2.new(1, 1) else Vector2.new(0, 0.5)

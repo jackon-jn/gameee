@@ -16,11 +16,14 @@ CombatUIConfig.SLOTS = {
 	{ id = "Ability4", key = "F", pad = "L3", kind = "ability" },
 } :: { Slot }
 
--- The hotbar at the bottom centre (client Hotbar): `slots` slots on keys 1 to 6, its bottom edge `bottom` px above the
--- screen's (on touch, clear of the touch row), the vitals above it.
-CombatUIConfig.HOTBAR = { slots = 6, slot = 48, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
--- The vitals (CombatHud Vitals): a row of text, the health line, then the stamina and the mana line, `gap` px apart.
-CombatUIConfig.VITALS = { width = 328, touchWidth = 262, text = 16, health = 8, line = 5, gap = 4, tall = 46 }
+-- The bottom centre: with a mouse or gamepad one line of `slots` `slot` px places (Q E R F and two potions, CombatHud),
+-- `bottom` px above the screen edge; on touch Tools and the two potions, `touchBottom` px up, clear of the touch row. The
+-- vitals stand above them. The tools on keys 1 to 6 (client Hotbar) show only when wanted, `tool` px on a PC.
+CombatUIConfig.HOTBAR = { slots = 6, slot = 48, tool = 40, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
+-- The vitals (CombatHud Vitals): a row of text, the health line, the stamina and the mana line, then the row of what is
+-- on you (buffs, debuffs, hurt limbs), `gap` px apart.
+CombatUIConfig.VITALS =
+	{ width = 328, touchWidth = 262, text = 16, health = 8, line = 5, chips = 16, gap = 4, tall = 66 }
 -- The system menu's buttons (CombatHud Menu): under the minimap, or in a row along the top on touch.
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28

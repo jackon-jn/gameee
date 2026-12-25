@@ -1,5 +1,6 @@
 --!strict
--- The hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
+-- The tool bar, in place of Roblox's Backpack bar (turned off for good here), shown only when wanted: after a
+-- number key, while a tool is held (mouse), when Tools is tapped (touch), with a gamepad or with the Bag open. The
 -- saved slots (Shared.QuickSlots, the player attribute "HotbarSlots"): what they placed, and in the slots that fill
 -- themselves their tools, then the potions and food they carry; keys 1 to 6, click or tap. A tool slot equips or puts
 -- away the tool; an item slot asks the server to use one (Consumables.Use) and, once it confirms (Consumables.Used),
@@ -60,6 +61,9 @@ local list: UIListLayout
 local queued = false
 local picked: string? = nil -- the QuickSlots value a slot takes while the Bag is open
 local ORDER = 5
+local SHOWN_FOR = 4 -- seconds the bar stays after a number key or a slot
+local shownUntil = 0
+local open = false -- touch: the Tools button
 local docked: { x: number, bottom: number, width: number }? = nil -- px of the bar's gui, while the Bag is open
 
 local function humanoid(): Humanoid?
@@ -129,28 +133,64 @@ local function makeView(i: number): View
 	return { button = button, stroke = stroke, key = key, count = count, icon = icon, sweep = sweep }
 end
 
+local function refresh()
+	local input = UserInputService.PreferredInput
+	local held = player.Character ~= nil and player.Character:FindFirstChildOfClass("Tool") ~= nil
+	row.Visible = docked ~= nil
+		or if input == Enum.PreferredInput.Touch
+			then open
+			else input == Enum.PreferredInput.Gamepad or held or os.clock() < shownUntil -- a pad has no number keys
+end
+
+local function reveal()
+	shownUntil = os.clock() + SHOWN_FOR
+	refresh()
+	task.delay(SHOWN_FOR, refresh)
+end
+
+-- The phone's Tools button.
+function Hotbar.toggle()
+	open = not open
+	refresh()
+end
+
+-- What the two potion places of the combat line hold: the first two item slots of the bar.
+function Hotbar.potions(): { { slot: number, item: string, count: number } }
+	local found = {}
+	for i, entry in entries do
+		if entry.item and #found < 2 then
+			table.insert(found, { slot = i, item = entry.item, count = counts[entry.item] or 0 })
+		end
+	end
+	return found
+end
+
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local width = (row.Parent :: ScreenGui).AbsoluteSize.X
 	local size, position
+	local anchor = Vector2.new(0.5, 1)
 	if docked then
 		size = math.clamp((docked.width - (BAR.slots - 1) * BAR.gap) // BAR.slots, 28, BAR.slot)
 		position = UDim2.new(0, docked.x, 1, -docked.bottom)
 	elseif touch then
+		-- open over the vitals, on the whole width the skill arc leaves
 		size = CombatUIConfig.touchSlot(width)
-		-- a narrow phone slides the bar left of centre, clear of the skills round the jump button
 		local half = (BAR.slots * size + (BAR.slots - 1) * BAR.gap) / 2
 		local shift = math.min(0, width / 2 - half - CombatUIConfig.touchReach(false) - BAR.gap)
-		position = UDim2.new(0.5, shift, 1, -BAR.touchBottom)
+		position = UDim2.new(0.5, shift, 1, -CombatUIConfig.stackTop(true))
 	else
-		local place = CombatUIConfig.bottomRow(width)
-		size = BAR.slot * place.scale
-		position = UDim2.new(0.5, 0, 1, -BAR.bottom)
-		list.Padding = UDim.new(0, BAR.gap * place.scale)
+		-- bottom right; over the vitals where the combat line leaves no room beside it
+		size = BAR.tool
+		local wide = BAR.slots * size + (BAR.slots - 1) * BAR.gap
+		local fits = width / 2 - CombatUIConfig.bottomRow(width).half - BAR.gap >= wide + BAR.bottom
+		anchor = if fits then Vector2.one else Vector2.new(0.5, 1)
+		position = if fits
+			then UDim2.new(1, -BAR.bottom, 1, -BAR.bottom)
+			else UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(false))
 	end
-	if docked or touch then
-		list.Padding = UDim.new(0, BAR.gap)
-	end
+	list.Padding = UDim.new(0, BAR.gap)
+	row.AnchorPoint = anchor
 	row.Position = position
 	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * list.Padding.Offset, size)
 	for _, view in views do
@@ -213,6 +253,7 @@ local function paint()
 			view.icon.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
 		end
 	end
+	refresh()
 	changedEvent:Fire()
 end
 
@@ -249,6 +290,8 @@ end
 -- nil puts it back.
 function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 	docked = place
+	open = false
+	refresh()
 	local gui = row.Parent :: ScreenGui
 	gui.DisplayOrder = if place then 22 else ORDER
 	local from = row.AbsolutePosition - gui.AbsolutePosition
@@ -257,7 +300,8 @@ function Hotbar.dock(place: { x: number, bottom: number, width: number }?)
 		return
 	end
 	local to = row.Position
-	row.Position = UDim2.fromOffset(from.X + row.Size.X.Offset / 2, from.Y + row.Size.Y.Offset)
+	row.Position =
+		UDim2.fromOffset(from.X + row.Size.X.Offset * row.AnchorPoint.X, from.Y + row.Size.Y.Offset * row.AnchorPoint.Y)
 	TweenService:Create(row, Theme.MOTION.settle, { Position = to }):Play()
 end
 
@@ -333,6 +377,10 @@ function Hotbar.activate(i: number)
 		return
 	end
 	local tool, item = entry.tool, entry.item
+	if open and (tool or entry.lantern) then
+		open = false -- the choice is made: the phone's bar closes
+		refresh()
+	end
 	if entry.lantern then
 		Lantern.toggle()
 	elseif tool then
@@ -368,6 +416,7 @@ local function makeInput()
 		binding.Parent = action
 		action.Pressed:Connect(function()
 			if UserInputService:GetFocusedTextBox() == nil then
+				reveal()
 				Hotbar.activate(i)
 			end
 		end)

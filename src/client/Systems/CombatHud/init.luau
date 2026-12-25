@@ -1,7 +1,8 @@
 --!strict
--- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
--- gamepad a row, Q E R F; on touch an arc round the jump button), chat window placement, and the vitals and the
--- system menu from the helper modules (the hotbar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
+-- Combat HUD shell (display only, binds no ability keys): the skills as round medallions and the two potions (with a
+-- mouse or gamepad one line bottom centre, Q E R F then the potions; on touch the skills on an arc round the jump
+-- button, and Tools and the potions bottom centre), chat window placement, and the vitals and the system menu from the
+-- helper modules (the tool bar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
 -- setCooldown, setCount, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,14 +13,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Mana = require(ReplicatedStorage.Shared.Mana)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
 
-local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
-local ROW = { "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F
+local ROW = { "Ability1", "Ability2", "Ability3", "Ability4", "Potion1", "Potion2" } -- the line, left to right
 local NAME_ICONS = { Attack = "Attack" } -- bag-sheet icons for slots that bring none
 local player = Players.LocalPlayer
 
@@ -80,11 +82,6 @@ local function circleName(name: string): string
 		initials ..= string.sub(words[i], 1, 1)
 	end
 	return initials
-end
-
--- Width of the skill row.
-local function rowWidth(): number
-	return #ROW * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
 end
 
 local function circle(frame: GuiObject)
@@ -221,46 +218,51 @@ local function layout()
 	local riding = player:GetAttribute("Riding") == true -- a rider has no abilities, and the mount has their keys
 	local aside = player:GetAttribute("SkillsAside") == true -- the touch dialogue box stands where the arc is
 	local width = screen.AbsoluteSize.X
-	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
-	-- a window too narrow for the hotbar and the skills side by side lifts the skills above the row
-	-- and one too narrow for the vitals beside them lifts them above the vitals too
-	local free = width / 2 - rowWidth() - EDGE - bar.gap
-	local rowUp = EDGE
-	if free < CombatUIConfig.VITALS.width / 2 then
-		rowUp = CombatUIConfig.stackTop(false)
-	elseif free < CombatUIConfig.bottomRow(width).half then
-		rowUp = bar.bottom + bar.slot + bar.gap
-	end
+	local bar = CombatUIConfig.HOTBAR
+	local line = CombatUIConfig.bottomRow(width) -- a narrow window shrinks the line
+	local across = if touch then CombatUIConfig.SIZES.touch else math.floor(bar.slot * line.scale)
+	local step = across + bar.gap * (if touch then 1 else line.scale)
+	local lineUp = if touch then bar.touchBottom else bar.bottom
+	-- places in the bottom line: Q E R F P P with a mouse; Tools and the potions on a phone
+	local places = if touch then { "Tools", "Potion1", "Potion2" } else ROW
 	for id, view in views do
-		view.count.Visible = view.count.Text ~= "" and not riding
-		view.key.Text = if gamepad then view.def.pad else view.def.key
+		local item = view.def.kind == "item" -- a rider still drinks: only the skills' keys go to the mount
+		view.count.Visible = view.count.Text ~= "" and (item or not riding)
+		if not item then
+			view.key.Text = if gamepad then view.def.pad else view.def.key
+		end
 		view.key.Visible = not touch
 		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
 		if view.touch then
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
 		-- Attack, Dash and Quick keep their keys and need no button (a tap on the world attacks)
-		local at = table.find(ROW, id)
-		view.frame.Visible = at ~= nil and not riding and not aside
-		if not at then
-			if id == "Attack" then -- the hits to the weapon's power still show, over the skills
+		local at = table.find(places, id)
+		local skill = table.find(ROW, id)
+		view.frame.Visible = (at ~= nil or (touch and skill ~= nil and skill <= 4))
+			and (item or not riding)
+			and not aside
+		if not view.frame.Visible then
+			if item then
+				view.count.Visible = false
+			elseif id == "Attack" then -- the hits to the weapon's power still show, over the skills
 				view.count.Position = if touch
 					then UDim2.new(1, -CombatUIConfig.jump(big).right, 1, -CombatUIConfig.arc(3, big).bottom - 40)
-					else UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
+					else UDim2.new(0.5, -line.half - 24, 1, -lineUp - across / 2)
 			end
-			continue
+			if not skill then
+				continue
+			end
 		end
-		if touch then
-			local spot = CombatUIConfig.arc(at, big)
-			view.frame.Size = UDim2.fromOffset(CombatUIConfig.SIZES.touch, CombatUIConfig.SIZES.touch)
+		view.frame.Size = UDim2.fromOffset(across, across)
+		if touch and skill and skill <= 4 then
+			local spot = CombatUIConfig.arc(skill, big)
 			view.frame.Position = UDim2.new(1, -spot.right, 1, -spot.bottom)
-			view.count.Position = view.frame.Position + UDim2.fromOffset(0, -CombatUIConfig.SIZES.touch * 0.48)
-		else
-			local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
-			view.frame.Size = UDim2.fromOffset(across, across)
-			view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
-			view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
+		elseif at then
+			local x = (at - (#places + 1) / 2) * step
+			view.frame.Position = UDim2.new(0.5, x, 1, -lineUp - across / 2)
 		end
+		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
 	end
 	Vitals.layout(touch)
 	Menu.layout(touch)
@@ -272,10 +274,30 @@ function CombatHud.riderSpot(): UDim2
 	return UDim2.new(1, -(spot.right - 28), 1, -(spot.bottom - 28))
 end
 
--- How far the skill cluster reaches in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear.
+-- How far the skills reach in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear:
+-- the arc on touch; with a mouse they stand in the bottom line, under everything, and only the menu's edge is kept.
 function CombatHud.reach(): number
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	return if touch then CombatUIConfig.touchReach(bigScreen()) else EDGE + rowWidth() + 5
+	return if touch then CombatUIConfig.touchReach(bigScreen()) else 16
+end
+
+-- The two potion places show what the tool bar's first two item slots hold.
+local function showPotions()
+	local potions = Hotbar.potions()
+	for i = 1, 2 do
+		local view = views[`Potion{i}`]
+		local potion = potions[i]
+		view.key.Text = if potion then tostring(potion.slot) else ""
+		view.icon.Visible = potion ~= nil
+		if potion then
+			Icons.setBag(view.icon, potion.item)
+			view.tint = Icons.TINT[potion.item] or Theme.TAN_LIGHT
+			view.icon.ImageColor3 = view.tint
+			view.icon.ImageTransparency = if potion.count > 0 then 0 else 0.6
+		end
+		view.count.Text = if potion then tostring(potion.count) else ""
+		view.frame.BackgroundTransparency = if potion and potion.count > 0 then Theme.GLASS_ALPHA else 0.3
+	end
 end
 
 -- Greys the skills the player's mana does not cover, and looks again when the first of them is affordable. Only a look:
@@ -286,6 +308,9 @@ local function checkMana()
 	local mine = manaCheck
 	local mana, short = Mana.of(player), math.huge
 	for _, view in views do
+		if view.def.kind == "item" then
+			continue -- a potion's dimming is its count (showPotions)
+		end
 		local missing = (view.mana or 0) - mana
 		local low = missing > 0
 		if low then
@@ -463,6 +488,29 @@ function CombatHud.start()
 	for i = 1, 4 do
 		CombatHud.setSlot(`Ability{i}`, { locked = true })
 	end
+	for i, id in { "Potion1", "Potion2", "Tools" } do
+		local view = buildSlot({ id = id, key = "", pad = "", kind = "item" })
+		views[id] = view
+		view.icon.Size = UDim2.fromScale(0.6, 0.6)
+		local button = Instance.new("TextButton")
+		button.Name = "Press"
+		button.Text = ""
+		button.BackgroundTransparency = 1
+		button.Size = UDim2.fromScale(1, 1)
+		button.ZIndex = 8
+		button.Parent = view.frame
+		button.Activated:Connect(function()
+			if id == "Tools" then
+				Hotbar.toggle()
+				return
+			end
+			local potion = Hotbar.potions()[i]
+			if potion and player:GetAttribute("IntroDone") == true and not Hotbar.use(potion.item) then
+				CombatHud.poor(id) -- nothing left, still cooling, or full health
+			end
+		end)
+	end
+	CombatHud.setSlot("Tools", { name = "Tools" })
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
 	for id, info in pendingSlots do -- early calls win over the defaults above
@@ -472,7 +520,18 @@ function CombatHud.start()
 
 	Vitals.build(screen)
 	Menu.build(screen)
+	showPotions()
 	layout()
+	Hotbar.changed:Connect(function()
+		showPotions()
+		layout()
+	end)
+	Net.onClient("Consumables.Used", function(_itemId: any, seconds: any)
+		if type(seconds) == "number" and seconds > 0 and seconds < 60 then
+			CombatHud.setCooldown("Potion1", seconds)
+			CombatHud.setCooldown("Potion2", seconds)
+		end
+	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	player:GetAttributeChangedSignal("Riding"):Connect(layout)
 	player:GetAttributeChangedSignal("SkillsAside"):Connect(layout)
