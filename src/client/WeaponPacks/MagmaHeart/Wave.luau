@@ -12,6 +12,7 @@ local FINE = 0.35 -- studs between two points of the way
 local GROW = 0.05 -- seconds in which the tail runs back along the lead
 local SETTLE = 0.4 -- seconds from the end of the cut to nothing
 local EYE = 5.2 -- in first person the strip is never nearer than this
+local POINT = 0.45 -- in first person: how fast the strip widens from its point, in studs of half width per stud
 local LOW = math.rad(27) -- in first person it stays inside this height of the view
 
 -- A bone of the piece points along its own axes, not along those of the piece.
@@ -162,6 +163,26 @@ function Wave.cut(cut: Cut)
 			at[i] = if ahead[i] == 0 then at[i - 1] else at[i]
 		end
 
+		-- close to the eyes a blunt end would be a thick stump: every end in the picture runs out to a point, measured
+		-- from the last ring that is ahead. The cold end of the piece is pointed by itself.
+		local half = table.create(RINGS, HALF * cut.size * (1 - gone ^ 2) * math.min((way - tail) / 14, 1))
+		if cut.close then
+			for _, run in { { RINGS, 1, -1 }, { 1, RINGS, 1 } } do
+				local tip: Vector3? = nil
+				local cold = run[3] == 1 and ahead[1] > 0
+				for i = run[1], run[2], run[3] do
+					if ahead[i] == 0 then
+						tip, cold = nil, false
+						half[i] = 0
+					elseif not cold then
+						local from = tip or at[i]
+						tip = from
+						half[i] = math.min(half[i], POINT * (at[i] - from).Magnitude)
+					end
+				end
+			end
+		end
+
 		-- each pair of bones lies across the way: along the haft, and leaned so that the wide side meets the eye
 		local along, side, votes = table.create(RINGS) :: { Vector3 }, table.create(RINGS) :: { Vector3 }, 0
 		for i = 1, RINGS do
@@ -175,15 +196,13 @@ function Wave.cut(cut: Cut)
 			flip = if votes < 0 then -1 else 1
 		end
 		part.CFrame = CFrame.new(middle)
-		local wide = HALF * cut.size * (1 - gone ^ 2) * math.min((way - tail) / 14, 1)
 		for i = 1, RINGS do
 			local x = side[i] * flip * (if cut.close then 3 else 0.9) + out[i]
 			x = if x.Magnitude > 0.01 then -x.Unit else Vector3.xAxis
 			local z = along[i]
-			-- close to the eyes the blunt front would be a thick stump: it runs out to a point
-			local half = if cut.close then wide * math.min((RINGS - i) / (RINGS / 5), 1) ^ 0.85 * ahead[i] else wide
+			local reach = half[i] * ahead[i]
 			for s, bone in rings[i] do
-				local spot = at[i] + x * (if s == 1 then half else -half)
+				local spot = at[i] + x * (if s == 1 then reach else -reach)
 				bone.Transform = (part.CFrame * bone.CFrame):Inverse()
 					* CFrame.fromMatrix(spot, x, z:Cross(x), z)
 					* REST

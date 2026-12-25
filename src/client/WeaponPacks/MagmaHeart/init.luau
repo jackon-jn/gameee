@@ -354,7 +354,8 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		end
 		Feel.shake(1.1, middle, 90)
 		Lava.gush(frame, 0, 1.05 * wide, 2 * big, 1.5)
-		Lava.splash(frame, 2.6 * wide, 1)
+		-- right before the own eyes its drops would be large flat blots
+		Lava.splash(frame, (if mine(held) then 1.15 else 2.6) * wide, 1)
 		for i = 1, 6 do
 			local angle = i * 1.047 + 0.4
 			local far = math.max(between(6, 9.5), half + between(0.5, 2)) -- outside the body, or it hides them
