@@ -1163,7 +1163,7 @@ local function buildCard(small: boolean)
 			button.Text = "X"
 			button.FontFace = Theme.TITLE_FONT
 			button.TextColor3 = Theme.INK_TEXT
-			button.TextSize = 22
+			button.TextSize = 20
 		else
 			local art = MapArt.image(button, glyph, 26)
 			art.ImageColor3 = Theme.INK_TEXT
@@ -1180,7 +1180,7 @@ local function buildCard(small: boolean)
 	noteBox.PlaceholderColor3 = Theme.INK_MUTED
 	noteBox.Text = ""
 	noteBox.TextColor3 = Theme.INK_TEXT
-	noteBox.TextSize = 15
+	noteBox.TextSize = 16
 	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
 	noteBox.ClearTextOnFocus = false
 	Theme.corner(noteBox)
@@ -1573,7 +1573,7 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		button.FontFace = Theme.TITLE_FONT
 		button.Text = entry[1]
 		button.TextColor3 = Theme.INK_TEXT
-		button.TextSize = 28
+		button.TextSize = 26
 		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
 		button.Activated:Connect(function()
 			Sounds.play("UiClick")
@@ -1790,25 +1790,13 @@ local function makeInput()
 	end)
 end
 
-local function makeButton()
-	local screen = Theme.screen("MapButton", 4)
-	local button = Theme.touchButton(screen, "Map", "Map")
-	button.Activated:Connect(function()
-		setOpen(not isOpen)
-	end)
-	local function placeButton()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (M), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(0)
-	end
-	placeButton()
+-- A tap on the minimap opens the map on touch; the hint under it follows the input in use.
+local function watchInput()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		placeButton()
 		if hints then
 			updateHint()
 		end
 	end)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeButton)
 end
 
 local function attachKiosk(inst: Instance)
@@ -1892,7 +1880,7 @@ function WorldMap.start()
 	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
-	makeButton()
+	watchInput()
 	updateHint()
 	rebuildPins()
 
