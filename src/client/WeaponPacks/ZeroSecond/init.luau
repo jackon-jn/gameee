@@ -26,6 +26,9 @@ local GATHER, FORMED = 0.9, 1.06 -- seconds of the first draw: the moments run t
 
 local rng = Random.new()
 local pack = {}
+-- how large the last one hit was, and when: against a giant the crescents are larger too
+local grown: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+local met: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 pack.form = Stage.GLOW
 -- first person: near the lower right corner, its edge ahead
@@ -135,7 +138,14 @@ function pack.swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: num
 		end)
 		task.delay((stroke.from + (stroke.to - stroke.from) * 0.25) / speed, function()
 			if root.Parent and held.root.Parent then
-				Cut.arc(root, step, i, rate)
+				Cut.arc(
+					root,
+					step,
+					i,
+					rate,
+					Eyes.own(held.char),
+					if os.clock() - (met[root] or 0) < 3 then grown[root] else 1
+				)
 			end
 		end)
 		if step < STORM then
@@ -168,6 +178,7 @@ function pack.hit(held: Held, target: Model, at: Vector3, step: number, _stab: b
 	local tilt = CFrame.fromAxisAngle(root.CFrame.LookVector, rng:NextNumber(-0.16, 0.16))
 	local way = tilt:VectorToWorldSpace(Cut.across(root, step))
 	local size2 = math.clamp(tall / 5, 1, 1.8)
+	grown[root], met[root] = size2 ^ 0.6, os.clock()
 	Cut.star(spot, (if big then 5 else 3.8) * size2, false)
 	Cut.slivers(spot, way * 34, (if big then 9 else 6) * held.scale)
 	Cut.flash(target, 0.05)

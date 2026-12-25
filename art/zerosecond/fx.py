@@ -34,18 +34,21 @@ def depth(q):
 
 
 def cuts():
-    for kind, name in (("cold", "Slash"), ("hot", "Burn")):
+    """Slash: the cut in six parts that meet without a gap. Shard: the same six stretches of it, each run out to a point."""
+    for name, before, after in (("Slash", 0, 1), ("Shard", -.22, 1.22)):
         for part in range(PARTS):
+            def place(s, k, part=part):  # how far along the cut, how far in from its edge, how full it is there
+                v = k/4 if k <= 4 else (8 - k)/4; w = math.sin(math.pi*s)**.7 if name == "Shard" else 1
+                return min(max((part + before + s*(after - before))/PARTS, 0), 1), .3 + (v - .3)*w, v, w
             rows = []
             for i in range(9):
                 row = []
                 for k in range(9):  # once round the lens: 0..4 above, 4..8 below
-                    v = k/4 if k <= 4 else (8 - k)/4; side = 1 if k <= 4 else -1
-                    q = (part + .015 + i/8*.93)/PARTS + (v - .5)*.045  # the ends are cut at a slant, like the blade
-                    a = WIDE*(.5 - q); d = depth(q); r = 1 - d*v
-                    row.append(V((r*math.sin(a), -r*math.cos(a), side*.16*d*math.sin(math.pi*v)**.8 + .22*d*v)))
+                    q, deep, v, w = place(i/8, k); side = 1 if k <= 4 else -1
+                    a = WIDE*(.5 - q); d = depth(q); r = 1 - d*deep
+                    row.append(V((r*math.sin(a), -r*math.cos(a), side*.16*d*w*math.sin(math.pi*v)**.8 + .22*d*deep)))
                 rows.append(row)
-            grid(f"{name}{part + 1}", rows, lambda i, k, part=part: spot(kind, min(max((part + .015 + i*.93)/PARTS + ((k*2 if k <= .5 else 2 - 2*k) - .5)*.045, 0), 1), k*2 if k <= .5 else 2 - 2*k))
+            grid(f"{name}{part + 1}", rows, lambda i, k: spot("cold", *place(i, k*8)[:2]))
 
 
 def lines():

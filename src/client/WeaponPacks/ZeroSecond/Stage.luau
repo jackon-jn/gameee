@@ -16,7 +16,7 @@ local ID = "ZeroSecond"
 local NAMES = { "Line", "Scar", "Spark", "Flare", "Echo", "Blade", "Hilt", "Shoulder", "Stone1", "Stone2", "Stone3" }
 for i = 1, 6 do
 	table.insert(NAMES, `Slash{i}`)
-	table.insert(NAMES, `Burn{i}`)
+	table.insert(NAMES, `Shard{i}`)
 end
 local KEEP = 160 -- spare copies of one piece
 
@@ -103,7 +103,7 @@ function Stage.warm()
 	end
 	local shown: { Piece } = {}
 	for _, name in
-		{ "Slash3", "Burn3", "Line", "Scar", "Spark", "Flare", "Echo", "Stone1", "Blade", "Hilt", "Shoulder" }
+		{ "Slash3", "Shard3", "Line", "Scar", "Spark", "Flare", "Echo", "Stone1", "Blade", "Hilt", "Shoulder" }
 	do
 		local piece = Stage.take(name)
 		if piece then

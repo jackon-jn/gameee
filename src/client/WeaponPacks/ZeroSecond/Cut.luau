@@ -162,25 +162,34 @@ function Cut.across(root: BasePart, step: number): Vector3
 	return root.CFrame:VectorToWorldSpace((CFrame.Angles(0, 0, math.rad(plane.roll))).XVector * -plane.way)
 end
 
--- The crescent of stroke `index` of blow `step`: it is there as fast as the blade passes, stands still, and slides
--- apart along its own curve.
-function Cut.arc(root: BasePart, step: number, index: number, rate: number)
+-- The crescent of stroke `index` of blow `step`: it is there as fast as the blade passes, stands still in one piece, and
+-- then breaks into six slivers that slide on along its own curve. `eyes`: seen from the wielder's own eyes, where it is
+-- slimmer and further out. `grown`: larger against someone tall.
+function Cut.arc(root: BasePart, step: number, index: number, rate: number, eyes: boolean, grown: number)
 	local list = PLANES[step]
 	local plane = list and list[index]
 	if not plane then
 		return
 	end
-	local parts = {}
-	for i = 1, PARTS do
-		local piece = Stage.take(`Slash{i}`)
-		if not piece then
-			return
+	local whole: { Stage.Piece }, shards: { Stage.Piece } = {}, {}
+	local function done()
+		for i = 1, PARTS do
+			Stage.give(whole[i])
+			Stage.give(shards[i])
 		end
-		parts[i] = piece
 	end
+	for i = 1, PARTS do
+		local solid, sliver = Stage.take(`Slash{i}`), Stage.take(`Shard{i}`)
+		if not solid or not sliver then
+			return -- the model is not loaded, so there is none of them
+		end
+		whole[i], shards[i] = solid, sliver
+	end
+	local radius = plane.radius * grown * (if eyes then 1.2 else 1)
+	local flat = if eyes then 0.6 else 1
 	local turned = CFrame.new(plane.side, plane.high, 0)
 		* CFrame.Angles(0, 0, math.rad(plane.roll))
-		* CFrame.Angles(math.rad(plane.pitch), 0, 0)
+		* CFrame.Angles(math.rad(plane.pitch * flat), 0, 0)
 	local ahead, along = -turned.ZVector, turned.XVector * plane.way
 	local aim = CFrame.fromMatrix(turned.Position, along, ahead:Cross(along), ahead)
 	local base = root.CFrame * aim
@@ -198,31 +207,45 @@ function Cut.arc(root: BasePart, step: number, index: number, rate: number)
 			for i = 2, PARTS, 2 do
 				local a = (i - 0.5) / PARTS * 2.6 - 1.3
 				local out = Vector3.new(-math.sin(a), 0, math.cos(a)) -- from +X over +Z to -X
-				local at = base * (out * plane.radius * 0.93)
+				local at = base * (out * radius * 0.93)
 				Cut.slivers(at, base:VectorToWorldSpace(Vector3.new(-math.cos(a), 0, -math.sin(a))) * 26, 3)
 			end
 		end
-		for i, piece in parts do
-			local here = Stage.ease(t, (i - 1) / PARTS * sweep - 0.012, i / PARTS * sweep)
-			-- each part runs on along the curve, the front ones furthest, and thins to a dash
-			local slide = apart * (0.1 + 0.055 * i)
-			local thin = (1 - apart) ^ 1.6
-			local size = plane.radius * (0.94 + 0.06 * here)
-			local frame = base * CFrame.Angles(0, -slide, 0)
-			piece.part.Transparency = if here < 0.05 then 1 else 0
-			piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(size, size * math.max(thin, 0.05), size))
-			piece.part.Size *= 0.35 + 0.65 * thin
+		-- the part the blade is in now: a sliver, so that the front of the cut is always a point
+		local front = math.min(math.floor(t / sweep * PARTS) + 1, PARTS + 1)
+		for i = 1, PARTS do
+			local solid, sliver = whole[i].part, shards[i].part
+			solid.Transparency = if i < front and apart == 0 then 0 else 1
+			sliver.Transparency = if i == front or apart > 0 then 0 else 1
+			if apart == 0 then
+				local size = Vector3.new(radius, radius * flat, radius)
+				solid.CFrame = Stage.stretch(whole[i], base, size)
+				sliver.CFrame = Stage.stretch(shards[i], base, size)
+			else
+				-- the front ones run furthest, and all thin out to nothing
+				local thin = (1 - apart) ^ 1.4
+				local slide = (1 - (1 - apart) ^ 2) * (0.05 + 0.06 * i)
+				sliver.CFrame = Stage.stretch(
+					shards[i],
+					base * CFrame.Angles(0, -slide, 0),
+					Vector3.new(radius, radius * flat * math.max(thin, 0.03), radius)
+				)
+				sliver.Size *= math.max(thin, 0.03)
+			end
 		end
-	end, function()
-		for _, piece in parts do
-			Stage.give(piece)
-		end
-	end)
+	end, done)
 end
 
 -- Moments of the blade -----------------------------------------------------------------------------------------------
 
 local FLAT = math.rad(48) -- how far from flat a moment of the blade may be seen
+
+-- How much of a moment of the blade at `frame` may be seen, 0 to 1: beside the camera it would be a slab across the view.
+function Cut.clear(frame: CFrame, size: number): number
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local along = math.clamp(frame:PointToObjectSpace(eye).Y, 0, 6.2 * size)
+	return math.clamp(((frame * Vector3.new(0, along, 0) - eye).Magnitude - 7) / 4, 0, 1)
+end
 
 -- One frozen moment of the blade: `life` seconds at `frame`, then it closes along its length.
 function Cut.ghost(frame: CFrame, size: number, veil: number, life: number)
@@ -234,9 +257,9 @@ function Cut.ghost(frame: CFrame, size: number, veil: number, life: number)
 	local eye = frame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
 	local aside = (math.atan2(eye.X, eye.Z) + math.pi / 2) % math.pi - math.pi / 2
 	frame *= CFrame.Angles(0, math.sign(aside) * math.max(math.abs(aside) - FLAT, 0), 0)
-	piece.part.Transparency = veil
 	piece.part.CFrame = Stage.at(piece, frame, size)
 	Stage.run(life + 0.1, function(t)
+		piece.part.Transparency = 1 - (1 - veil) * Cut.clear(frame, size)
 		local shut = Stage.ease(t, life, life + 0.1)
 		if shut > 0 then
 			piece.part.CFrame = Stage.stretch(
@@ -268,10 +291,8 @@ function Cut.moments(handle: BasePart, seconds: number, every: number, linger: n
 			if count < most then
 				count += 1
 				local there = last:Lerp(now, i / steps)
-				local eye = workspace.CurrentCamera.CFrame.Position
-				-- right before the eye it would be a white bar across the view
-				if (there * Vector3.new(0, 3, 0) - eye).Magnitude > 5 then
-					-- the first ones let go first, so the fan closes after the blade
+				-- the first ones let go first, so the fan closes after the blade
+				if Cut.clear(there, 0.96) > 0 then
 					Cut.ghost(there, 0.96, 0.34, linger + 0.02 * count - (seconds - t) * 0.2)
 				end
 			end
@@ -283,7 +304,7 @@ end
 -- A long cut -----------------------------------------------------------------------------------------------------------
 
 -- 1 for a cut far from the camera, down to 0.12 for one that runs right past it, so that none fills the view.
-local function away(at: Vector3, way: Vector3, half: number): number
+function Cut.away(at: Vector3, way: Vector3, half: number): number
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local nearest = at + way * math.clamp((eye - at):Dot(way), -half, half)
 	return math.clamp(((nearest - eye).Magnitude - 0.8) / 10, 0.1, 1)
@@ -299,7 +320,7 @@ function Cut.debt(middle: () -> Vector3, way: Vector3, length: number, width: nu
 	local spin = rng:NextNumber(0, math.pi)
 	local at = middle()
 	local function place(piece: Stage.Piece, center: Vector3, long: number, wide: number)
-		wide *= away(center, way, long * 0.5)
+		wide *= Cut.away(center, way, long * 0.5)
 		piece.part.CFrame =
 			Stage.stretch(piece, Kit.facing(center, way) * CFrame.Angles(0, spin, 0), Vector3.new(wide, long, wide * 2))
 	end
@@ -333,7 +354,7 @@ function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin
 	local WHOLE, LIFE = 0.055 * (calm or 1), 0.22 * (calm or 1)
 	Stage.run(LIFE, function(t)
 		if t < WHOLE then
-			local wide = width * (4.2 - 1.6 * t / WHOLE) * away(at, way, length * 0.5)
+			local wide = width * (4.2 - 1.6 * t / WHOLE) * Cut.away(at, way, length * 0.5)
 			scars[1].part.CFrame = Stage.stretch(scars[1], turn + at, Vector3.new(wide, length * 1.08, wide * 2))
 			return
 		end
@@ -342,7 +363,7 @@ function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin
 		for i, piece in scars do
 			local s = (i - 3) / 2 -- -1..1 along the cut
 			local place = at + way * length * (s * 0.4 + (if s == 0 then 0 else math.sign(s)) * 0.32 * fly)
-			local wide = width * 1.25 * (1 - u) * away(place, way, length * 0.1)
+			local wide = width * 1.25 * (1 - u) * Cut.away(place, way, length * 0.1)
 			piece.part.Transparency = 0
 			piece.part.CFrame = Stage.stretch(
 				piece,

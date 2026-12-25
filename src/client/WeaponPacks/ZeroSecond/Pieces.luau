@@ -1,8 +1,8 @@
 --!strict
 -- The uploaded pieces of Zero Second (built by art/zerosecond/build.py). In the hand: Blade and Hilt. The rest belongs to
--- no hand (`hand = "none"`): Stage takes copies of it. Slash and Burn are the six parts of a cut, cold and landed (radius 1
--- round the wielder, ahead is +Z, from +X to -X); Line and Scar one long cut (length along Y); Echo a frozen moment of the
--- blade.
+-- no hand (`hand = "none"`): Stage takes copies of it. Slash is a cut in six parts that meet, Shard the same six run out
+-- to points (radius 1 round the wielder, ahead is +Z, from +X to -X); Line and Scar one long cut (length along Y); Echo a
+-- frozen moment of the blade.
 type Piece = { name: string, mesh: number, middle: Vector3, veil: number, scale: number?, hand: string? }
 
 local pieces: { Piece } = {
@@ -15,12 +15,12 @@ local pieces: { Piece } = {
 	{ name = "Slash4", mesh = 83457589058874, middle = Vector3.new(-0.1461, 0.0334, 0.8134), veil = 0, hand = "none" },
 	{ name = "Slash5", mesh = 90781453657951, middle = Vector3.new(-0.5218, 0.0326, 0.7107), veil = 0, hand = "none" },
 	{ name = "Slash6", mesh = 139684939299230, middle = Vector3.new(-0.8077, 0.0219, 0.4594), veil = 0, hand = "none" },
-	{ name = "Burn1", mesh = 96721356805662, middle = Vector3.new(0.821, 0.0106, 0.412), veil = 0, hand = "none" },
-	{ name = "Burn2", mesh = 126637539954640, middle = Vector3.new(0.5515, 0.0223, 0.7386), veil = 0, hand = "none" },
-	{ name = "Burn3", mesh = 115631951124893, middle = Vector3.new(0.2208, 0.0313, 0.8551), veil = 0, hand = "none" },
-	{ name = "Burn4", mesh = 114710391791891, middle = Vector3.new(-0.1461, 0.0334, 0.8134), veil = 0, hand = "none" },
-	{ name = "Burn5", mesh = 77577524467889, middle = Vector3.new(-0.5218, 0.0326, 0.7107), veil = 0, hand = "none" },
-	{ name = "Burn6", mesh = 137105757229543, middle = Vector3.new(-0.8077, 0.0219, 0.4594), veil = 0, hand = "none" },
+	{ name = "Shard1", mesh = 96721356805662, middle = Vector3.new(0.821, 0.0106, 0.412), veil = 0, hand = "none" },
+	{ name = "Shard2", mesh = 126637539954640, middle = Vector3.new(0.5515, 0.0223, 0.7386), veil = 0, hand = "none" },
+	{ name = "Shard3", mesh = 115631951124893, middle = Vector3.new(0.2208, 0.0313, 0.8551), veil = 0, hand = "none" },
+	{ name = "Shard4", mesh = 114710391791891, middle = Vector3.new(-0.1461, 0.0334, 0.8134), veil = 0, hand = "none" },
+	{ name = "Shard5", mesh = 77577524467889, middle = Vector3.new(-0.5218, 0.0326, 0.7107), veil = 0, hand = "none" },
+	{ name = "Shard6", mesh = 137105757229543, middle = Vector3.new(-0.8077, 0.0219, 0.4594), veil = 0, hand = "none" },
 	{ name = "Line", mesh = 86544849674725, middle = Vector3.new(0, 0, 0), veil = 0, hand = "none" },
 	{ name = "Scar", mesh = 113091494716969, middle = Vector3.new(0, 0, 0), veil = 0, hand = "none" },
 	{ name = "Spark", mesh = 129883412549664, middle = Vector3.new(0, 0, 0), veil = 0, hand = "none" },

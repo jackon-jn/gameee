@@ -17,6 +17,7 @@ local LUNGE = 0.11 -- seconds a moment takes through its enemy
 type Limb = { part: BasePart, from: CFrame }
 type Pose = { limbs: { Limb }, blade: CFrame }
 
+local SEEN = 0.12 -- how clear the bodies are
 local poses: { [Model]: { [number]: Pose } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Keeps how `char` and its sword stand right now, as moment `step`.
@@ -52,7 +53,7 @@ local function copy(part: BasePart): BasePart
 	new.Anchored, new.CanCollide, new.CanQuery, new.CanTouch = true, false, false, false
 	new.CastShadow, new.LocalTransparencyModifier = false, 0
 	-- the wielder as it was, gone cold: its own colours still tell the arms from the legs
-	new.Material, new.Color, new.Transparency = Enum.Material.SmoothPlastic, part.Color:Lerp(ICE, 0.62), 0.12
+	new.Material, new.Color, new.Transparency = Enum.Material.SmoothPlastic, part.Color:Lerp(ICE, 0.62), SEEN
 	return new
 end
 
@@ -84,11 +85,16 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 		blade.part.Parent = model
 	end
 	local function place(at: CFrame)
+		-- one that rushes past the camera would fill the view
+		local near = (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 7
+		light.Enabled = not near
 		for _, limb in parts do
 			limb.part.CFrame = at * limb.from
+			limb.part.Transparency = if near then 1 else SEEN
 		end
 		if blade then
 			blade.part.CFrame = Stage.at(blade, at * pose.blade, 1)
+			blade.part.Transparency = 1 - Cut.clear(at * pose.blade, 1)
 		end
 	end
 	place(frame)
@@ -97,6 +103,7 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 	local hot = false
 	Stage.run(lands + LUNGE, function(t)
 		if t < lands then
+			place(frame)
 			return
 		end
 		if not hot then

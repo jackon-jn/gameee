@@ -10,7 +10,7 @@
 				"MetalnessMapContent": "rbxassetid://122792073723314",
 				"RoughnessMapContent": "rbxassetid://88213915782286",
 				"EmissiveMaskContent": "rbxassetid://108347441293994",
-				"EmissiveStrength": 1.4,
+				"EmissiveStrength": 2.8,
 				"EmissiveTint": [
 					1,
 					1,
@@ -27,7 +27,7 @@
 				"MetalnessMapContent": "rbxassetid://122792073723314",
 				"RoughnessMapContent": "rbxassetid://88213915782286",
 				"EmissiveMaskContent": "rbxassetid://108347441293994",
-				"EmissiveStrength": 1.4,
+				"EmissiveStrength": 2.8,
 				"EmissiveTint": [
 					1,
 					1,
@@ -44,7 +44,7 @@
 				"MetalnessMapContent": "rbxassetid://122792073723314",
 				"RoughnessMapContent": "rbxassetid://88213915782286",
 				"EmissiveMaskContent": "rbxassetid://108347441293994",
-				"EmissiveStrength": 1.4,
+				"EmissiveStrength": 2.8,
 				"EmissiveTint": [
 					1,
 					1,
@@ -137,7 +137,7 @@
 			}
 		},
 		{
-			"Name": "Burn1",
+			"Name": "Shard1",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -151,7 +151,7 @@
 			}
 		},
 		{
-			"Name": "Burn2",
+			"Name": "Shard2",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -165,7 +165,7 @@
 			}
 		},
 		{
-			"Name": "Burn3",
+			"Name": "Shard3",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -179,7 +179,7 @@
 			}
 		},
 		{
-			"Name": "Burn4",
+			"Name": "Shard4",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -193,7 +193,7 @@
 			}
 		},
 		{
-			"Name": "Burn5",
+			"Name": "Shard5",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -207,7 +207,7 @@
 			}
 		},
 		{
-			"Name": "Burn6",
+			"Name": "Shard6",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
@@ -282,7 +282,7 @@
 			"Properties": {
 				"ColorMapContent": "rbxassetid://123561303451369",
 				"EmissiveMaskContent": "rbxassetid://105000626147537",
-				"EmissiveStrength": 1.4,
+				"EmissiveStrength": 2.8,
 				"EmissiveTint": [
 					1,
 					1,

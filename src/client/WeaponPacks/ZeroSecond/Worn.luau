@@ -13,7 +13,8 @@ local Stage = require(script.Parent.Stage)
 
 local Worn = {}
 
-type Late = { piece: Stage.Piece, pose: CFrame, tick: number, every: number, behind: number, veil: number }
+type Late =
+	{ piece: Stage.Piece, pose: CFrame, tick: number, every: number, behind: number, veil: number, calm: number }
 type Blade = { piece: Stage.Piece, up: number, lost: number, angle: number }
 type Rig = {
 	char: Model,
@@ -23,6 +24,7 @@ type Rig = {
 	goal: number,
 	shown: number,
 	late: { Late },
+	light: PointLight,
 	fins: Stage.Piece?,
 	fan: { Blade },
 	raised: number,
@@ -62,6 +64,7 @@ local function clear(rig: Rig)
 	if rig.fins then
 		Stage.give(rig.fins)
 	end
+	rig.light:Destroy()
 end
 
 local function openFan(rig: Rig)
@@ -83,9 +86,11 @@ end
 
 -- Where blade `angle` of the fan stands: a hand's breadth before the wielder, its grip low, its edge outwards.
 local function fanFrame(base: BasePart, eyes: boolean, angle: number): CFrame
-	local from = base.CFrame * CFrame.new(0, -1.9, -2.7)
+	local from = base.CFrame * CFrame.new(0, -1.2, -2.7)
 	if eyes then
-		from = workspace.CurrentCamera.CFrame * CFrame.new(0, -4.1, -5.6)
+		-- close to the eye and wide open: they stand along the edges of the view, the middle stays free
+		from = workspace.CurrentCamera.CFrame * CFrame.new(0, -3.1, -4.6)
+		angle *= 1.15
 	end
 	return from
 		* CFrame.Angles(math.rad(-7), 0, -angle)
@@ -117,8 +122,9 @@ local function stepFan(rig: Rig, dt: number, now: number, eyes: boolean)
 		local frame = fanFrame(base, eyes, blade.angle)
 			* CFrame.Angles(-1.15 * swing, 0, 0)
 			* CFrame.new(0, -0.6 * (1 - blade.up), 0)
-		blade.piece.part.Transparency = 1 - blade.up * (if eyes then 0.42 else 0.72 - 0.1 * math.abs(i - 3))
-		blade.piece.part.CFrame = Stage.at(blade.piece, frame, (if eyes then 0.72 else 0.8) * (0.55 + 0.45 * blade.up))
+		local solid = if not eyes then 0.76 - 0.1 * math.abs(i - 3) elseif i == 3 then 0 else 0.72
+		blade.piece.part.Transparency = 1 - blade.up * solid
+		blade.piece.part.CFrame = Stage.at(blade.piece, frame, (if eyes then 0.8 else 0.92) * (0.55 + 0.45 * blade.up))
 	end
 	if left < 0.03 and not up then
 		closeFan(rig)
@@ -139,12 +145,16 @@ local function step(rig: Rig, dt: number)
 		if now >= late.tick then
 			-- it does not follow, it jumps: one tick behind, and held there
 			late.tick = now + late.every
-			late.pose = rig.char.PrimaryPart and rig.char.PrimaryPart.CFrame:ToObjectSpace(handle) or CFrame.identity
+			local pose = rig.char.PrimaryPart and rig.char.PrimaryPart.CFrame:ToObjectSpace(handle) or CFrame.identity
+			-- in a stroke the moments of the cut take over (Cut.moments); both together were one white lump
+			late.calm = if late.pose.YVector:Dot(pose.YVector) > 0.9 then 1 else 0
+			late.pose = pose
 		end
 		local base = rig.char.PrimaryPart
 		if base then
 			local frame = base.CFrame * late.pose * CFrame.Angles(0, 0, math.rad(late.behind))
-			late.piece.part.Transparency = 1 - (1 - late.veil) * rig.shown * (if eyes then 0.6 else 1)
+			local seen = if eyes then (if #rig.fan > 0 then 0 else 0.5) else Cut.clear(frame, 0.94)
+			late.piece.part.Transparency = 1 - (1 - late.veil) * rig.shown * late.calm * seen
 			late.piece.part.CFrame = Stage.at(late.piece, frame, 0.94)
 		end
 	end
@@ -158,6 +168,7 @@ local function step(rig: Rig, dt: number)
 		fins.part.Transparency = if eyes or rig.shown < 0.05 then 1 else 0
 		fins.part.CFrame = Stage.at(fins, place, math.max(rig.shown, 0.05))
 	end
+	rig.light.Brightness = 0.9 * rig.shown
 	rig.mote -= dt * rig.scale
 	if rig.mote < 0 and rig.shown > 0.6 then
 		rig.mote = 0.3
@@ -184,6 +195,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number)
 		goal = 0,
 		shown = 0,
 		late = {},
+		light = Instance.new("PointLight"),
 		fins = Stage.take("Shoulder"),
 		fan = {},
 		raised = -9,
@@ -193,6 +205,9 @@ function Worn.wear(char: Model, root: BasePart, scale: number)
 		mote = 0.3,
 		alive = true,
 	}
+	-- a little cold light at the guard, so that the dark blade can be read at night
+	rig.light.Color, rig.light.Range, rig.light.Brightness = Stage.GLOW, 7, 0
+	rig.light.Parent = root
 	for _, how in LATE do
 		local piece = Stage.take("Echo")
 		if piece then
@@ -204,6 +219,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number)
 				every = how.every,
 				behind = how.behind,
 				veil = how.veil,
+				calm = 1,
 			})
 		end
 	end
@@ -254,7 +270,10 @@ function Worn.struck(char: Model, kind: string)
 	end
 	local now = os.clock()
 	local eyes = mine(char) and ViewAngle.first()
-	local front = base.CFrame * CFrame.new(0, 0.6, if eyes then -5 else -3.2)
+	-- it happens before the eye, or before the breast
+	local front = if eyes
+		then workspace.CurrentCamera.CFrame * CFrame.new(0, -0.3, -6)
+		else base.CFrame * CFrame.new(0, 0.9, -3.2)
 	if kind == "parry" then
 		rig.swung = now
 		rig.raised = now
@@ -293,7 +312,7 @@ function Worn.struck(char: Model, kind: string)
 		table.clear(rig.fan)
 		Cut.dashes(front.Position, Vector3.yAxis * 22, 16, 70)
 	elseif #rig.fan > 0 then
-		local blade = rig.fan[rng:NextInteger(2, #rig.fan - 1)]
+		local blade = rig.fan[if rng:NextInteger(0, 1) == 0 then 2 else #rig.fan - 1]
 		blade.lost = now + 0.28
 		blade.up = 0
 		local frame = fanFrame(base, eyes, blade.angle)

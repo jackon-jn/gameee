@@ -64,7 +64,7 @@ local function vanish(char: Model)
 	end)
 end
 
-local function stones(at: Vector3, falls: number, size: number, amount: number)
+local function stones(at: Vector3, from: Vector3, falls: number, size: number, amount: number)
 	local rng = Random.new()
 	for i = 1, amount do
 		local piece = Stage.take(`Stone{(i - 1) % 3 + 1}`)
@@ -73,8 +73,8 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 		end
 		local angle = i * 2.4 + rng:NextNumber(-0.3, 0.3)
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(2.4, 8) * size
-		-- a stone right before the eye would hide the fight: it hangs on the far side
-		if (at + out - workspace.CurrentCamera.CFrame.Position).Magnitude < 15 then
+		-- a stone right before the eye or the wielder would hide the fight: it hangs on the far side
+		if (at + out - workspace.CurrentCamera.CFrame.Position).Magnitude < 15 or (at + out - from).Magnitude < 4 then
 			out = -out
 		end
 		local high = rng:NextNumber(0.6, 4.6) * size
@@ -95,6 +95,8 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 				place *= CFrame.fromAxisAngle(spin, flown * 9)
 			end
 			piece.part.CFrame = Stage.at(piece, place, math.max(big * (1 - gone), 0.02))
+			local near = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+			piece.part.Transparency = 1 - math.clamp((near - 6) / 3, 0, 1)
 		end, function()
 			Stage.give(piece)
 		end)
@@ -116,8 +118,12 @@ local function scars(at: Vector3, size: number)
 			local shut = Stage.ease(t, 0.35, 1.3 + 0.1 * i)
 			piece.part.CFrame = Stage.stretch(
 				piece,
-				Kit.facing(at + side + Vector3.yAxis * 0.45, way),
-				Vector3.new(1.2 * (1 - shut) + 0.02, long * (1 - shut * 0.7), 0.7)
+				Kit.facing(at + side + Vector3.yAxis * 0.4, way),
+				Vector3.new(
+					(0.62 * (1 - shut) + 0.02) * Cut.away(at + side, way, long / 2),
+					long * (1 - shut * 0.7),
+					0.4
+				)
 			)
 		end, function()
 			Stage.give(piece)
@@ -159,7 +165,13 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			Cut.star(root.Position, 3, false)
 		end
 	end)
-	stones(at, RULES.delay, size, math.ceil(STONES * math.clamp(scale, 0.5, 1)))
+	stones(
+		at,
+		if base then base.Position * Vector3.new(1, 0, 1) + Vector3.yAxis * at.Y else at,
+		RULES.delay,
+		size,
+		math.ceil(STONES * math.clamp(scale, 0.5, 1))
+	)
 	-- the ways are read from where the wielder stood, so that they cross in front of the eye
 	local ahead = Vector3.zAxis
 	if base then
@@ -196,6 +208,11 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			local view = workspace.CurrentCamera.CFrame.Position - body
 			if stand[3] == 0 and (view * Vector3.new(1, 0, 1)).Unit:Dot(round) > 0.8 then
 				round, far = -round, far + 3
+			end
+			-- and nobody beside the eye: seen from the wielder's own eyes, they stand to the left and right behind it
+			local beside = Vector3.new(body.X, height, body.Z) + round * far * size
+			if (beside - workspace.CurrentCamera.CFrame.Position).Magnitude < 10 then
+				round, far = (round + ahead * 1.2).Unit, far + 3
 			end
 			local spot = Vector3.new(body.X, height, body.Z) + round * far * size + Vector3.yAxis * stand[3] * size
 			local goal = if stand[3] > 0 then body else Vector3.new(body.X, height, body.Z)

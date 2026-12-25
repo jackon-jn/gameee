@@ -145,6 +145,8 @@ if VIEW == "game":
     sword(); hilt(); shoulder(); fx.pieces(); fx.paint(OUT)
     done = export(OUT, ("Sword", "Shoulder")); bake([done["Sword"], done["Shoulder"]], OUT, 4096 if SAMPLES > 24 else 2048, SAMPLES, THREADS)
     save(done, os.path.join(OUT, "zerosecond.glb")); sys.exit()
+if VIEW == "cuts":  # the twelve parts of the cuts alone, on the pictures that are already there
+    fx.cuts(); save(export(OUT), os.path.join(OUT, "cuts.glb")); sys.exit()
 mid = (-.3, 0, 2.05)
 VIEWS = {"front": ((-.3, -12, 2.05), mid, 8.6, 760, 1500), "back": ((3, 11, 3), mid, 8.6, 760, 1500), "side": ((12, -2, 1.2), mid, 8.6, 420, 1500), "three": ((-6, -9, 4), mid, 8.6, 760, 1500),
          "hilt": ((-3, -10, 1.8), (-.2, 0, .9), 3.1, 1300, 1300), "tip": ((-2, -10, 5), (-.2, 0, 4.6), 3.2, 900, 1300), "small": ((-3, -11, 3), mid, 8.6, 110, 220),
@@ -155,9 +157,9 @@ if VIEW == "shoulder":
 elif VIEW in ("effects", "echo"):
     fx.pieces(); fx.show(os.path.dirname(OUT)); done = export(OUT)
     for i, (name, o) in enumerate(done.items()):
-        big = {"S": 3.2, "B": 3.2, "L": 3, "F": .8}.get(name[0], 1) if not name.startswith(("Stone", "Spark")) else .8
+        big = {"S": 3.2, "L": 3, "F": .8}.get(name[0], 1) if not name.startswith(("Stone", "Spark")) else .8
         o.scale = (big*(.06 if name in ("Line", "Scar") else 1),)*2 + (big,) if name != "Echo" else (1, 1, 1); o.rotation_euler.z = math.pi
-        o.location = (0, 0, 0) if name == "Echo" else (-2.3, 1, 0) if name.startswith("Slash") else (2.3, 1, -.3) if name.startswith("Burn") else (-3.6 + (i - 12)*.95, -2.4, 0)
+        o.location = (0, 0, 0) if name == "Echo" else (-2.3, 1, 0) if name.startswith("Slash") else (2.3, 1, -.3) if name.startswith("Shard") else (-3.6 + (i - 12)*.95, -2.4, 0)
         o.hide_render = (name == "Echo") != (VIEW == "echo")
 else:
     sword(); hilt()
