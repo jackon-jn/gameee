@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
@@ -89,6 +90,7 @@ function WayHome.start()
 			if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
 				local _, distance = nearestHome()
 				button.Visible = OpenWorld.showReturn(root.Position.Y, distance)
+					or CaveLayout.gloomAt(root.Position) > 0
 			else
 				button.Visible = false -- dead or respawning: nothing to return
 			end

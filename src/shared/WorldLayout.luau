@@ -42,6 +42,8 @@ W.POI = {
 	crystalMineGate = V2(1267, -600), -- behind a golden seal gate
 	trapRuinsWest = V2(-790, -340), -- trap chests and obelisks
 	trapRuinsEast = V2(1000, 333),
+	whisperdeepCave = V2(-292, -790), -- the mouths of the two places to mine (src/shared/CaveLayout.luau)
+	sableveinMine = V2(128, 1604),
 }
 
 -- Underground pockets: floor centre and size (x, z); floor Y and ceiling Y. The abyss lies under the forest well.
@@ -138,6 +140,9 @@ W.ZONES = {
 		VS.SeedkeeperLedge.Y + 30,
 		false
 	),
+	-- under the hills, each box below the ground over it, so the meadow above keeps its own zone
+	zone("WhisperdeepCave", "Whisperdeep Cave", "Underground", V2(-155, -840), 85, -110, 40, true),
+	zone("SableveinMine", "Sablevein Mine", "Underground", V2(285, 1775), 142, -20, 130, false),
 	zone("WorldTree", "Golden World Tree", "Overworld", P.worldTree, 500, -100, 2000, false),
 	zone("WellHouse", "Forest Well", "Overworld", P.wellHouse, 90, -100, 900, false),
 	zone("Millbrook", "Millbrook", "Overworld", P.villageMillbrook, 220, -100, 900, false),

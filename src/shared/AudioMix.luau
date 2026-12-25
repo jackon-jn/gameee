@@ -48,6 +48,8 @@ AudioMix.IDS = {
 	RainLoop = "rbxassetid://9112853286", -- ProSoundEffects "Rain Heavy 2 (SFX)", 48.8 s
 	HalcyonLoop = "rbxassetid://9125603749", -- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
 	EmberLoop = "rbxassetid://9112823199", -- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
+	CaveLoop = "rbxassetid://9112795463", -- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
+	MineLoop = "rbxassetid://9120832471", -- ProSoundEffects "Wood Creaks 4", 52.5 s, RMS 0.017
 } :: { [string]: string }
 
 -- Gains 0..1. Master multiplies every other bus.
@@ -96,9 +98,11 @@ AudioMix.CUES = {
 	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
-	-- the sky isles and the underworld (IDS), level with Noctis' bed at RMS 0.013
+	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
 	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },
+	CaveLoop = { bus = "Beds", volume = 0.18, jitter = 0 },
+	MineLoop = { bus = "Beds", volume = 0.75, jitter = 0 },
 	-- distant one-shots (ONESHOTS)
 	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
 	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },

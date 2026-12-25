@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Realms = require(ReplicatedStorage.Shared.Realms)
@@ -31,10 +32,20 @@ local TICK_SECONDS = 0.1 -- quick enough that stepping under a roof has no audib
 local BED_BLEND = 6
 local NEAR_MARGIN = 10 -- studs past its range where a loop keeps playing, so it does not flap at the edge
 local NEAR_SECONDS = 1 -- how often the distances to the emitters are checked
+-- How deep in the gloom of a cave of this kind a point is, 0 to 1.
+local function shareIn(kind: string): (Vector3) -> number
+	return function(at)
+		local cave = CaveLayout.caveAt(at)
+		return if cave and cave.kind == kind then CaveLayout.gloomAt(at) else 0
+	end
+end
+
 -- Realm bed name (a key of AudioMix.IDS) -> how much of it is heard at a point, 0 to 1.
 local REALM_BEDS: { [string]: { shareAt: (Vector3) -> number } } = {
 	HalcyonLoop = { shareAt = Realms.halcyonShare },
 	EmberLoop = { shareAt = Realms.underworldShare },
+	CaveLoop = { shareAt = shareIn("cave") },
+	MineLoop = { shareAt = shareIn("mine") },
 }
 
 local Soundscape = {}
@@ -268,6 +279,7 @@ function Soundscape.start()
 		if night then
 			drive(night, AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light))
 		end
+		local open = if position then 1 - CaveLayout.gloomAt(position) else 1 -- the land above is not heard in a cave
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = bedWeights[id] or 0
 			w += math.clamp((if id == realm then 1 else 0) - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
@@ -275,7 +287,7 @@ function Soundscape.start()
 			local bed = kingdom.bed
 			local player = if w > 0.001 then bedPlayer(id) else beds[id]
 			if player then
-				drive(player, bed.volume * w * bedGain * (if bed.dayOnly then light else 1))
+				drive(player, bed.volume * w * bedGain * open * (if bed.dayOnly then light else 1))
 			end
 		end
 		task.wait(TICK_SECONDS)

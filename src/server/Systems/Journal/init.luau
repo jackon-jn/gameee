@@ -9,6 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Eco = require(ReplicatedStorage.Shared.Ecosystem)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
+local HerbData = require(ReplicatedStorage.Shared.HerbData)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Rules = require(ReplicatedStorage.Shared.Journal)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Readables = require(ReplicatedStorage.Shared.Readables)
@@ -206,7 +209,9 @@ local function questRows(j: Data, kind: "daily" | "weekly"): { Data }
 	return rows
 end
 
-local function collection(id: string, name: string, items: { { name: string, got: boolean } }): Data
+type Entry = { name: string, got: boolean, tip: string? }
+
+local function collection(id: string, name: string, items: { Entry }): Data
 	local have = 0
 	for _, item in items do
 		if item.got then
@@ -267,12 +272,36 @@ local function collections(data: Data, j: Data): { Data }
 	for _, id in SPECIES_ORDER do
 		table.insert(creatures, { name = id, got = j.met.ever[id] == true })
 	end
+	-- Ores, wood and herbs not yet found keep their name and tip on the server.
+	local finds = if type(data.Gathering) == "table" and type(data.Gathering.Found) == "table"
+		then data.Gathering.Found
+		else {}
+	local goods: { Entry } = {}
+	for _, find in GatheringConfig.FINDS do
+		local got = finds[find.item] == true
+		table.insert(
+			goods,
+			{ name = if got then Items[find.item].name else "?", got = got, tip = if got then find.tip else nil }
+		)
+	end
+	local known = if type(data.Herbs) == "table" and type(data.Herbs.Known) == "table" then data.Herbs.Known else {}
+	local herbs: { Entry } = {}
+	for _, id in HerbData.ORDER do
+		local got = known[id] == true
+		table.insert(herbs, {
+			name = if got then Items[id].name else "?",
+			got = got,
+			tip = if got then HerbData.SPECIES[id].tip else nil,
+		})
+	end
 	return {
 		collection("lore", "Lore", lore),
 		collection("places", "Places", places),
 		collection("waystones", "Waystones", stones),
 		collection("foes", "Foes", foes),
 		collection("creatures", "Creatures", creatures),
+		collection("gathering", "Ores and wood", goods),
+		collection("herbs", "Herbs and poisons", herbs),
 	}
 end
 

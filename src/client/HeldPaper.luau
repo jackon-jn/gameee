@@ -635,6 +635,7 @@ function HeldPaper.new(name: string, onLost: () -> (), rolls: Color3?): Paper
 			local camera = workspace.CurrentCamera
 			local root = rootOf()
 			if open and not root then
+				task.defer(onLost) -- no hand to hold it: the owner, still opening, must not stay marked open
 				return
 			end
 			local now = os.clock()

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local VolumetricConfig = require(ReplicatedStorage.Shared.VolumetricConfig)
@@ -65,12 +66,12 @@ local function ringsAllowed(): number
 	return tier.fogRings
 end
 
--- How much of the fog reaches this camera: none over the clouds, under water or in the underground layer.
-local function reach(y: number): number
-	if y < WorldLayout.UNDER_Y / 2 then
+-- How much of the fog reaches this camera: none over the clouds, under water or under the ground.
+local function reach(at: Vector3): number
+	if at.Y < WorldLayout.UNDER_Y / 2 then
 		return 0
 	end
-	return CloudAtmosphereConfig.groundShare(y) * (1 - Underwater.share())
+	return CloudAtmosphereConfig.groundShare(at.Y) * (1 - Underwater.share()) * (1 - CaveLayout.gloomAt(at))
 end
 
 function Volumetrics.start()
@@ -113,7 +114,7 @@ function Volumetrics.start()
 		pending = 0
 
 		local count = ringsAllowed()
-		local thickness = math.max(weatherFog, VolumetricConfig.hourly(Lighting.ClockTime)) * reach(position.Y)
+		local thickness = math.max(weatherFog, VolumetricConfig.hourly(Lighting.ClockTime)) * reach(position)
 		local drawn = thickness >= VolumetricConfig.LEAST
 		local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 		local tint = VolumetricConfig.TINT
