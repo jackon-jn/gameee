@@ -528,8 +528,8 @@ function Ambience.start()
 			clockTime = (clockTime + arrivalOffset * arrival) % 24
 		end
 		local night = clockTime >= DUSK or clockTime < DAWN
-		local rain = math.min(1, weights.Rain + weights.Storm + weights.Snow) -- Snow is rain that falls as snow
-		local lampsOn = clockTime >= DUSK - RAIN_EARLY * rain or clockTime < DAWN
+		local rain = math.min(1, weights.Rain + weights.Snow) -- the Snow weather is rain that falls as snow
+		local lampsOn = clockTime >= DUSK - RAIN_EARLY * math.min(1, rain + weights.Storm) or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
