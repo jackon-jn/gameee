@@ -2,7 +2,8 @@
 -- Use a potion or food from the hotbar (docs/MVP-SPEC.md "Consumables"). The client names an item; the server checks
 -- the character, the cooldown and ownership, spends one item, then applies the effect from Shared.Consumables.
 -- A speed buff is the Humanoid attribute `SpeedBuff` (read by the client Movement system). An unidentified herb is
--- tasted: it names itself, and a poison one sets the player attribute `PoisonedUntil` ("Gathering").
+-- tasted: it names itself, and a poison one sets the player attribute `PoisonedUntil` ("Gathering"). The player
+-- attributes `SpeedUntil` and `LuckUntil` (server time) are for the HUD's countdowns only; no check reads them.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,11 +46,16 @@ end
 local function speedBuff(player: Player, hum: Humanoid, mult: number, seconds: number)
 	local token = bump(speedToken, player)
 	hum:SetAttribute("SpeedBuff", mult)
-	task.delay(seconds, function()
+	-- a slow is the poison's, which has its own countdown
+	player:SetAttribute("SpeedUntil", if mult > 1 then workspace:GetServerTimeNow() + seconds else nil)
+	local function over()
 		if speedToken[player] == token then
 			hum:SetAttribute("SpeedBuff", nil)
+			player:SetAttribute("SpeedUntil", nil)
 		end
-	end)
+	end
+	hum.Died:Once(over)
+	task.delay(seconds, over)
 end
 
 -- Takes health by setting it, never below 1, so poison never kills. Waystones sees the drop as damage and refuses
@@ -90,9 +96,11 @@ end
 local function luckBuff(player: Player, luck: number, seconds: number)
 	local token = bump(luckToken, player)
 	player:SetAttribute("FishingLuck", luck)
+	player:SetAttribute("LuckUntil", workspace:GetServerTimeNow() + seconds)
 	task.delay(seconds, function()
 		if luckToken[player] == token then
 			player:SetAttribute("FishingLuck", nil)
+			player:SetAttribute("LuckUntil", nil)
 		end
 	end)
 end

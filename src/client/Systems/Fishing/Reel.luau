@@ -24,13 +24,14 @@ end
 
 -- A clear frame over the screen above the hotbar; on touch it can also stay clear of the skill cluster at both sides.
 function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
-	local bar, sizes = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES
+	local bar = CombatUIConfig.HOTBAR
 	local touch = Reel.isTouch()
 	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
+	local size = (parent :: ScreenGui).AbsoluteSize
+	local big = math.min(size.X, size.Y) > 500 -- the large jump button, so a wider skill arc (CombatHud)
 	local side = 0
 	if clearSides then
-		local cluster = sizes.attack / 2 - CombatUIConfig.OFFSETS.Ability1.x + sizes.ability / 2
-		side = if touch then math.ceil(8 + cluster * CombatUIConfig.SCALE.touch + 5) else 16
+		side = if touch then CombatUIConfig.touchReach(big) + 5 else 16
 	end
 	local area = Instance.new("Frame")
 	area.Name = "Safe"
