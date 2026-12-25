@@ -82,4 +82,12 @@ return function()
 	assert(C.noSword(Vector3.new(-172, 11, -800)), "nor in a cave")
 	assert(not C.noSword(Vector3.new(-172, 60, -800)), "but on the hill above it")
 	assert(not C.noSword(Vector3.new(-305, 17, -790)), "and past its mouth")
+
+	-- the capital's west wall, and the server's travel check
+	assert(C.noSword(Vector3.new(-600, 20, 0)), "no sword by the west wall")
+	assert(not C.noSword(Vector3.new(-1000, 100, 0)), "the vista hill stays open")
+	assert(not C.noSword(Vector3.new(-600, 20, 700)), "nor is the wall strip past the hub's side")
+	assert(not C.tooFar("Sword", S.MAX_SPEED, 1), "full speed is fine")
+	assert(not C.tooFar("Page", C.SPEED * 1.2 + 25, 1), "and a late packet")
+	assert(C.tooFar("Page", 200, 1), "a fly-hack is not")
 end
