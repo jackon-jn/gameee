@@ -19,7 +19,7 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
   The well builder carves the shaft on the voxel grid out to the walls' outer faces (4-stud walls) and stops the platform on the
   abyss landing slab (`BottomY` = floor + 1.6), so a ride arrives in about 7.5 s instead of waiting for the snap.
 - TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.
-- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to everyone who fought it (`Inventory`; MVP-SPEC "Boss credit").
+- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to everyone who fought it (`Inventory`; MVP-SPEC "Boss credit"). A roaming warden swipes at a player within `swipeRange` flat and `height` up or down, and walks right up to one on ground too steep for that.
 - Waystones auto-unlock within `Waystones.AUTO_RANGE` (40 studs), checked every second on the server.
 
 ## Client look

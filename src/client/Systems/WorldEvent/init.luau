@@ -29,6 +29,7 @@ local TOAST = Color3.fromRGB(255, 178, 102)
 local FLAG_SIZE = 32 -- px: the flag over a fire that is out
 local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows and the fire's news counts
 local LINE_WIDTH, LINE_TALL = 240, 24 -- px: the beacon line; on touch it is as wide as the time badge
+local LINE_CLEAR = 218 -- px right of the screen's middle that stay free: half the forge hint (client Intro) and a gap
 
 local function siteById(id: unknown): WorldLayout.Site?
 	for _, site in WorldLayout.WILD_SITES do
@@ -131,7 +132,13 @@ local function beaconLine(): (Frame, TextLabel)
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local centre, top = Minimap.underSpot()
-		local width = if touch then Banners.CHIP_WIDTH else LINE_WIDTH
+		local width = Banners.CHIP_WIDTH
+		if not touch then
+			-- in a narrow window the line gets shorter and moves to the edge, so it never lies on the forge hint
+			local room = workspace.CurrentCamera.ViewportSize.X / 2 - LINE_CLEAR
+			width = math.clamp(room - Minimap.MARGIN, 120, LINE_WIDTH)
+			centre = math.max(centre, width / 2 - room)
+		end
 		local menu = CombatUIConfig.MENU
 		box.Position = UDim2.new(
 			1,

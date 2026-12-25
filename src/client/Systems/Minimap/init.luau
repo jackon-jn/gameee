@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
@@ -38,13 +39,14 @@ local MARGIN = 12
 local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
 -- What stands where: a picture in the role's colour. A side-request giver keeps "!", the usual quest mark.
-local ROLE_MARK: { [string]: { icon: string?, image: string?, color: Color3 } } = {
+local ROLE_MARK: { [string]: { icon: string?, image: string?, hud: string?, color: Color3 } } = {
 	Blacksmith = { icon = "Blade", color = Color3.fromRGB(224, 106, 60) },
 	Potions = { icon = "HealingDraught", color = Color3.fromRGB(120, 200, 140) },
 	Inn = { icon = "HoneyBread", color = Color3.fromRGB(220, 190, 130) },
 	BloodlineAltar = { image = Icons.CHAPTER.Blood, color = Color3.fromRGB(190, 120, 220) },
 	Outpost = { icon = "Defense", color = Color3.fromRGB(150, 190, 230) },
 	Townsfolk = { color = Color3.fromRGB(232, 190, 92) },
+	Board = { hud = "Scroll", color = Color3.fromRGB(232, 190, 92) }, -- a request board
 }
 
 local player = Players.LocalPlayer
@@ -67,6 +69,8 @@ local regionLabel: TextLabel
 local unlockedStones: { [string]: boolean } = {}
 local npcMarks: { [BasePart]: Frame } = {}
 local landmarkMarks: { [BasePart]: Frame } = {}
+local boardMarks: { [BasePart]: Frame } = {}
+local keeperMarks: { { mark: Frame, at: Vector2 } } = {} -- the villages' sellers of first-aid kits
 local holder: Frame
 local clip: CanvasGroup
 local rim: Frame
@@ -487,6 +491,14 @@ local function redraw()
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
 	end
+	for part, mark in boardMarks do
+		local at = part.Position
+		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
+	end
+	for _, entry in keeperMarks do
+		local at = entry.at
+		entry.mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Y - p.Z) / STUDS_PER_PX)
+	end
 	for part, mark in landmarkMarks do
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
@@ -581,20 +593,16 @@ local function updateGuide()
 	end
 end
 
-local function addNpc(part: BasePart)
-	local role = part:GetAttribute("Role")
-	local info = if type(role) == "string" then ROLE_MARK[role] else nil
-	if not info then
-		npcMarks[part] = dot(8, Theme.MUTED)
-		return
-	end
+local function roleMark(info: typeof(ROLE_MARK.Board)): Frame
 	local mark = dot(18, Theme.INK)
 	Theme.stroke(mark, info.color, 1, 0)
-	if info.icon or info.image then
+	if info.icon or info.image or info.hud then
 		local art = Icons.image(mark, info.image or "", info.color)
 		art.ZIndex = 4
 		if info.icon then
 			Icons.setBag(art, info.icon)
+		elseif info.hud then
+			Icons.setHud(art, info.hud)
 		end
 	else
 		local bang =
@@ -602,7 +610,19 @@ local function addNpc(part: BasePart)
 		bang.Size = UDim2.fromScale(1, 1)
 		bang.ZIndex = 4
 	end
-	npcMarks[part] = mark
+	return mark
+end
+
+local function addNpc(part: BasePart)
+	local role = part:GetAttribute("Role")
+	local info = if type(role) == "string" then ROLE_MARK[role] else nil
+	npcMarks[part] = if info then roleMark(info) else dot(8, Theme.MUTED)
+end
+
+local function addBoard(part: BasePart)
+	if part:GetAttribute("Page") == "QuestBoard" then
+		boardMarks[part] = roleMark(ROLE_MARK.Board)
+	end
 end
 
 local function addLandmark(part: BasePart)
@@ -637,6 +657,12 @@ function Minimap.start()
 	TaggedSet.watch("NPC_Anchor", addNpc, function(part)
 		dropMark(npcMarks, part)
 	end)
+	TaggedSet.watch("Readable", addBoard, function(part)
+		dropMark(boardMarks, part)
+	end)
+	for _, village in Villages do
+		table.insert(keeperMarks, { mark = roleMark(ROLE_MARK.Potions), at = village.stalls[1] })
+	end
 	TaggedSet.watch("VistaLandmark", addLandmark, function(part)
 		dropMark(landmarkMarks, part)
 	end)
