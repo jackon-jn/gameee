@@ -38,7 +38,8 @@ local function bones(part: MeshPart): { { Bone } }
 end
 
 -- Moves a point of the way into the view: a curve round the eye instead of one that runs over the head or the feet.
-local function seen(camera: CFrame, at: Vector3): Vector3
+-- The second value says how much the point is ahead: 0 above, below and behind the eye, 1 in the picture.
+local function seen(camera: CFrame, at: Vector3): (Vector3, number)
 	local p = camera:PointToObjectSpace(at)
 	local flat = Vector3.new(p.X, 0, p.Z)
 	if flat.Magnitude < 0.1 then
@@ -46,7 +47,8 @@ local function seen(camera: CFrame, at: Vector3): Vector3
 	end
 	local up = LOW * math.tanh(math.atan2(p.Y, flat.Magnitude) / LOW)
 	local far = math.max(p.Magnitude, EYE)
-	return camera:PointToWorldSpace(flat.Unit * (far * math.cos(up)) + Vector3.yAxis * (far * math.sin(up)))
+	return camera:PointToWorldSpace(flat.Unit * (far * math.cos(up)) + Vector3.yAxis * (far * math.sin(up))),
+		math.clamp((-p.Z / math.max(p.Magnitude, 0.01) - 0.25) / 0.3, 0, 1)
 end
 
 export type Cut = {
@@ -135,6 +137,7 @@ function Wave.cut(cut: Cut)
 		local camera = workspace.CurrentCamera.CFrame
 		local at, out = table.create(RINGS) :: { Vector3 }, table.create(RINGS) :: { Vector3 }
 		local n, middle = 1, Vector3.zero
+		local ahead = table.create(RINGS) :: { number }
 		for i = 1, RINGS do
 			local want = tail + (way - tail) * (i - 1) / (RINGS - 1)
 			while n < #points - 1 and points[n + 1].way < want do
@@ -145,8 +148,18 @@ function Wave.cut(cut: Cut)
 			local old = math.min(age - one.born, 0.4)
 			out[i] = one.out:Lerp(two.out, k)
 			local spot = one.at:Lerp(two.at, k) + out[i] * (old * 3.4 * cut.size)
-			at[i] = if cut.close then seen(camera, spot) else spot
+			at[i], ahead[i] = spot, 1
+			if cut.close then
+				at[i], ahead[i] = seen(camera, spot)
+			end
 			middle += at[i] / RINGS
+		end
+		-- what passes over the head must not hang in the picture: it is drawn together into the nearest ring ahead
+		for i = RINGS - 1, 1, -1 do
+			at[i] = if ahead[i] == 0 then at[i + 1] else at[i]
+		end
+		for i = 2, RINGS do
+			at[i] = if ahead[i] == 0 then at[i - 1] else at[i]
 		end
 
 		-- each pair of bones lies across the way: along the haft, and leaned so that the wide side meets the eye
@@ -167,8 +180,10 @@ function Wave.cut(cut: Cut)
 			local x = side[i] * flip * (if cut.close then 3 else 0.9) + out[i]
 			x = if x.Magnitude > 0.01 then -x.Unit else Vector3.xAxis
 			local z = along[i]
+			-- close to the eyes the blunt front would be a thick stump: it runs out to a point
+			local half = if cut.close then wide * math.min((RINGS - i) / (RINGS / 5), 1) ^ 0.85 * ahead[i] else wide
 			for s, bone in rings[i] do
-				local spot = at[i] + x * (if s == 1 then wide else -wide)
+				local spot = at[i] + x * (if s == 1 then half else -half)
 				bone.Transform = (part.CFrame * bone.CFrame):Inverse()
 					* CFrame.fromMatrix(spot, x, z:Cross(x), z)
 					* REST

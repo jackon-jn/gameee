@@ -115,6 +115,9 @@ end
 
 local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: number, full: boolean)
 	local state, window = Body.of(held.root), clip.trail
+	if state then
+		state.busy = os.clock() + ((clip.gap or WeaponAnims.length(clip)) + 0.12) / speed
+	end
 	if not state or not window then
 		return
 	end
@@ -238,19 +241,21 @@ local function hit(held: Held, target: Model, at: Vector3, _step: number, stab: 
 	lean = if lean < 0 then math.min(lean, -0.8) else math.max(lean, 0.8)
 	local out = right * lean + away * (if close then 0.4 else -0.2) + Vector3.yAxis * (math.max(way.Y, 0) + 0.3)
 	out = out.Unit
-	local size = (if stab then 0.3 elseif heavy then 1.5 else 1.4) * (if close then 0.65 else 1)
+	local size = (if stab then 0.3 elseif heavy then 1.5 else 1.4) * (if close then 0.45 else 1)
 	crack(target, at, away)
 	Lava.splash(Kit.facing(at + out * size, out) * CFrame.Angles(0, between(0, 6.28), 0), size, 1)
-	Lava.throw({
-		at = at,
-		way = out * (if heavy then 30 else 26) + Vector3.yAxis * 6,
-		loose = if close then 4 else 8,
-		amount = count(if heavy then 11 else 8, held.scale * (if close then 0.5 else 1)),
-		size = (if heavy then 0.62 else 0.45) * (if close then 0.5 else 1),
-		heat = 0.95,
-		life = 0.8,
-		names = if heavy then nil else Lava.FLAKES,
-	})
+	if heavy or not close then -- flat flakes before the own eyes are only red ovals
+		Lava.throw({
+			at = at,
+			way = out * (if heavy then 30 else 26) + Vector3.yAxis * 6,
+			loose = if close then 4 else 8,
+			amount = count(if heavy then 11 else 8, held.scale * (if close then 0.5 else 1)),
+			size = (if heavy then 0.62 else 0.45) * (if close then 0.5 else 1),
+			heat = 0.95,
+			life = 0.8,
+			names = if heavy then nil else Lava.FLAKES,
+		})
+	end
 	if not stab then
 		Kit.burst(STAR, CFrame.new(at), GLOW, (if heavy then 1 else 0.65) * (if close then 0.33 else 1), 1)
 	end

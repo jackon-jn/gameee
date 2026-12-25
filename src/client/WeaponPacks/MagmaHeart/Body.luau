@@ -1,6 +1,8 @@
 --!strict
 -- The Magma Heart while it is held: its lava veins heat with every hit, the stone plates move apart and beat like a
 -- heart when it is full, and the same stone grows over the arm that carries it. `forge` is the show of the first draw.
+local Players = game:GetService("Players")
+
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local Lava = require(script.Parent.Lava)
@@ -20,6 +22,7 @@ export type State = {
 	power: number,
 	kick: number, -- a jolt of the plates, dies away
 	flush: number, -- a rush of heat, dies away
+	busy: number, -- first person: until this moment (os.clock) a blow moves the axe
 	hidden: number, -- first person: until this moment (os.clock) the axe itself is not seen
 	token: number, -- of the last swing
 	way: Vector3, -- where the head flies, a unit vector
@@ -141,6 +144,33 @@ local function veil(root: BasePart, id: number, width: number, bulge: number, sp
 	return beam
 end
 
+-- First person: where the resting axe is held, seen from the camera. The head with its veins is in the lower right third,
+-- beside a foe and not before it. Chosen for a view angle of 70 degrees and a wide window; `hold` fits it to others.
+local HOLD =
+	CFrame.fromMatrix(Vector3.new(7.18, -3.43, -4.18), Vector3.new(0.18, 0.967, 0.18), Vector3.new(-0.78, 0.25, -0.573))
+local LOWEST =
+	{ Vector3.new(0, -2.22, 0), Vector3.new(-0.9, 1.7, 0), Vector3.new(2.2, 1.7, 0), Vector3.new(0, 5.49, 0) }
+
+local function hold(body: BasePart, t: number, stride: number, run: number): CFrame
+	local camera = workspace.CurrentCamera
+	local view = camera.ViewportSize
+	local tall = math.tan(math.rad(camera.FieldOfView / 2)) / 0.7
+	local broad = math.sqrt(math.min(view.X / math.max(view.Y, 1) / 2.21, 1))
+	local spot = HOLD.Position * Vector3.new(tall * broad, tall, 1)
+	spot += Vector3.new(
+		0.12 * run * math.cos(stride),
+		0.03 * math.sin(t * 1.6) - 0.1 * run * math.abs(math.sin(stride)),
+		0
+	)
+	local at = camera.CFrame * CFrame.new(spot) * HOLD.Rotation
+	-- looking down it must not dip into the ground
+	local low = math.huge
+	for _, point in LOWEST do
+		low = math.min(low, (at * point).Y)
+	end
+	return at + Vector3.yAxis * math.max(body.Position.Y - 2.9 - low, 0)
+end
+
 -- Asleep on the back: the picture itself has orange veins, so the skin is darkened.
 local COLD = Color3.new(0.42, 0.34, 0.36)
 
@@ -150,6 +180,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		power = 0,
 		kick = 0,
 		flush = 0,
+		busy = 0,
 		hidden = 0,
 		token = 0,
 		way = Vector3.yAxis,
@@ -195,6 +226,8 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	local tiles: { Tile } = {}
 	local level, heat, t = 0, 0, 0
 	local calm, last = 1, root.CFrame * TIP
+	local rest, stride = 0, 0 -- first person: 1 = in the resting hold
+	local near: { [BasePart]: boolean } = {}
 	local pieces: { MeshPart } = {}
 	for _, one in model:GetChildren() do
 		if one:IsA("MeshPart") then
@@ -202,7 +235,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		end
 	end
 	return {
-		step = function(dt, goal, power)
+		step = function(dt, goal, power, pose)
 			t += dt
 			level = if goal > level then math.min(level + dt / 0.35, goal) else math.max(level - dt / 0.5, goal)
 			if power > state.power + 0.05 then
@@ -216,15 +249,29 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			local phase = (t * BEAT) % 1
 			local beat = full * (math.exp(-((phase - 0.1) / 0.06) ^ 2) + 0.6 * math.exp(-((phase - 0.34) / 0.07) ^ 2))
 			local first = ViewAngle.first()
-			local eyes = if not first then 1 elseif os.clock() < state.hidden then 0 else 0.35
+			local eyes = if not first then 1 elseif os.clock() < state.hidden then 0 else 0.35 + 0.4 * rest
+			local mine = first and char == Players.LocalPlayer.Character
+			local idle = mine and goal > 0 and os.clock() >= state.busy and not char:GetAttribute("Blocking")
+			rest = if not mine then 0 elseif idle then math.min(rest + dt / 0.28, 1) else math.max(rest - dt / 0.14, 0)
+			local body, arm = char:FindFirstChild("HumanoidRootPart"), char:FindFirstChild("Right Arm")
+			local grip = arm and arm:FindFirstChild("RightGrip")
+			if rest > 0 and pose and body and body:IsA("BasePart") and grip and grip:IsA("Weld") then
+				local pace = (body.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+				stride += dt * math.min(pace, 30) * 0.42
+				-- the clip has already placed the axe for this frame: move it on from there
+				local to = pose.at:Lerp(hold(body, t, stride, math.min(pace / 18, 1)), rest * rest * (3 - 2 * rest))
+				grip.C0 *= pose.at:ToObjectSpace(to)
+			end
 			if first then
-				-- a wind-up carries the axe past the eyes: what comes too close goes see-through
+				-- a wind-up carries the axe past the eyes: what comes too close is gone, never half see-through
 				local eye = workspace.CurrentCamera.CFrame.Position
 				for _, part in pieces do
 					local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
 					local away = (at - at:Max(-half):Min(half)).Magnitude
-					local clear = if eyes == 0 then 1 else math.clamp((1.1 - away) / 0.5, 0, 1)
-					part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, clear)
+					near[part] = away < (if near[part] then 1.15 else 0.85)
+					if eyes == 0 or near[part] then
+						part.LocalTransparencyModifier = 1
+					end
 				end
 			end
 

@@ -6,6 +6,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 
 local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
+local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 local Lava = {}
 
@@ -238,10 +239,11 @@ function Lava.throw(t: Throw)
 				turn *= CFrame.Angles(spin.X * dt, spin.Y * dt, spin.Z * dt)
 			end
 			local k = age / life
-			part.LocalTransparencyModifier = if (pos - workspace.CurrentCamera.CFrame.Position).Magnitude < 4
-				then 1
-				else 0
-			Lava.put(part, CFrame.new(pos) * turn, size * math.min(1, (1 - k) * 4))
+			local far = (pos - workspace.CurrentCamera.CFrame.Position).Magnitude
+			part.LocalTransparencyModifier = if far < 4 then 1 else 0
+			-- before the own eyes a near one would be a large flat blot
+			local seen = if ViewAngle.first() then math.clamp((far - 4) / 8, 0.05, 1) else 1
+			Lava.put(part, CFrame.new(pos) * turn, size * seen * math.min(1, (1 - k) * 4))
 			Lava.heat(part, heat * (1 - k * 1.5))
 		end)
 	end
