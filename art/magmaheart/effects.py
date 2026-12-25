@@ -205,36 +205,87 @@ def lava(name, count, wide, high, core, faces, voxel, seed):
     return apply(ob, ("DECIMATE", {"ratio": min(1, faces / count)}), ("TRIANGULATE", {}))
 
 
-def lick(name, seed, faces):
-    """Lava thrown off the edge of the swinging axe. The blade travels along +Y and X points away from the fighter: the
-    body lies along the cut, and torn tongues fly outward and lag behind."""
+RINGS, LONG = 20, 7.0
+
+
+def wave(name, seed, faces):
+    """The lava that the axe drags behind it, laid out straight: the blade travels along +Y and X points away from the
+    fighter. A point at both ends, a smooth inner side, torn tongues on the outer one. The game bends it along the cut
+    with two bones per ring, so nothing may reach over X = -0.5 to 0.5."""
     r = random.Random(seed)
     bm = bmesh.new()
 
-    def ball(p, size, flat=0.6):
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size,
-                                   matrix=Matrix.Translation(p) @ Matrix.Diagonal((1, 1, flat, 1)))
+    def ball(x, y, z, size):
+        size = min(size, 0.49 - abs(x))
+        if size > 0.012:
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size,
+                                       matrix=Matrix.Translation((x, y, z)) @ Matrix.Diagonal((1, 1.6, 0.75, 1)))
 
-    for i in range(50):  # the body: a point in front and one behind
-        t = i / 49
-        size = 0.34 * math.sin(math.pi * t ** 0.8) ** 0.8 * (1 + 0.35 * noise.noise(Vector((t * 5, seed, 0))))
-        ball(Vector((0.3 * math.sin(math.pi * t), -1.5 + 3 * t, 0.1 * noise.noise(Vector((t * 3, 0, seed))))), max(size, 0.05))
-    for k in range(6):
-        foot = -1.0 + 0.36 * k + r.uniform(-0.12, 0.12)
-        long = r.uniform(0.7, 1.7) * (1 - 0.1 * abs(k - 2.5))
-        lag = r.uniform(0.5, 1.1)
-        up = r.uniform(-0.35, 0.35)
-        thick = r.uniform(0.13, 0.22)
-        for i in range(36):
-            t = i / 35
-            ball(Vector((0.3 + long * t, foot - lag * long * t ** 1.6, up * t * t + 0.05 * math.sin(6 * t + k))),
-                 max(thick * (1 - t) ** 0.7, 0.045))
-        if r.random() < 0.8:
-            ball(Vector((0.3 + long * 1.18, foot - lag * long * 1.3, up * 1.3)), thick * 0.5, 1)
-    ob = apply(add(name, bm), ("REMESH", {"mode": "VOXEL", "voxel_size": 0.05}),
-               ("SMOOTH", {"iterations": 4, "factor": 0.5}))
+    def wide(t):  # 0 at the tail, 1 at the head
+        return (t / 0.72) ** 1.1 * ((1 - t) / 0.28) ** 0.42 if 0 < t < 1 else 0
+
+    def middle(t):
+        return -0.3 + 0.12 * wide(t) + 0.02 * math.sin(9 * t + seed)
+
+    for i in range(1, 260):
+        t = i / 260
+        size = 0.03 + 0.21 * min(wide(t), 1.05) * (1 + 0.3 * noise.noise(Vector((t * 11, seed, 0))))
+        ball(middle(t), LONG * (t - 0.5), 0.05 * noise.noise(Vector((t * 7, 0, seed))), size)
+    for k in range(13):
+        t = 0.14 + 0.063 * k + r.uniform(-0.02, 0.02)
+        far = r.uniform(0.45, 1.0) * (0.45 + 0.6 * min(wide(t), 1))
+        lag = r.uniform(0.7, 1.5) * (0.5 + 0.5 * wide(t))
+        up = r.uniform(-0.16, 0.16)
+        thick = r.uniform(0.07, 0.125) * (0.5 + 0.6 * wide(t))
+        for i in range(60):
+            u = i / 59
+            ball(middle(t) + 0.08 + (0.36 - middle(t)) * far * math.sin(u * math.pi / 2), LONG * (t - 0.5) - lag * u ** 1.3,
+                 up * u * u, max(thick * (1 - u) ** 0.65, 0.02))
+    ob = apply(add(name, bm), ("REMESH", {"mode": "VOXEL", "voxel_size": 0.026}),
+               ("SMOOTH", {"iterations": 3, "factor": 0.5}))
+    bm = bmesh.new()  # without the crumbs that came off
+    bm.from_mesh(ob.data)
+    left, parts = set(bm.verts), []
+    while left:
+        part, new = set(), [left.pop()]
+        while new:
+            v = new.pop()
+            part.add(v)
+            near = {e.other_vert(v) for e in v.link_edges} & left
+            left -= near
+            new += near
+        parts.append(part)
+    bmesh.ops.delete(bm, geom=[v for p in parts if p is not max(parts, key=len) for v in p], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
     count = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     return apply(ob, ("DECIMATE", {"ratio": min(1, faces / count)}), ("TRIANGULATE", {}))
+
+
+def bones(ob):
+    """Two bones a ring, inner (a) and outer (b). Every vertex hangs on the four around it, as far as it is from each."""
+    rig = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig"))
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    step = LONG / (RINGS - 1)
+    for i in range(RINGS):
+        for side, x in (("a", -0.5), ("b", 0.5)):
+            one = rig.data.edit_bones.new(f"Wave{i:02d}{side}")
+            one.head = (x, i * step - LONG / 2, 0)
+            one.tail = one.head + Vector((0, 0.2, 0))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = {b.name: ob.vertex_groups.new(name=b.name) for b in rig.data.bones}
+    for v in ob.data.vertices:
+        at = min(max((v.co.y + LONG / 2) / step, 0), RINGS - 1.001)
+        ring, along = int(at), at - int(at)
+        out = min(max(v.co.x + 0.5, 0), 1)
+        for i, w in ((ring, 1 - along), (ring + 1, along)):
+            groups[f"Wave{i:02d}a"].add([v.index], w * (1 - out), "REPLACE")
+            groups[f"Wave{i:02d}b"].add([v.index], w * out, "REPLACE")
+    ob.parent = rig
+    ob.modifiers.new("Rig", "ARMATURE").object = rig
+    return rig
 
 
 # flakes the swing leaves in the air: long along Y (the way of the blade), thin
@@ -254,8 +305,7 @@ lava("GushDeep", 17, 3.6, 10.5, 1.7, 6500, 0.12, 3)
 lava("GushHot", 9, 1.7, 9.6, 1.15, 3600, 0.1, 8)
 lava("SplashDeep", 13, 2.6, 2.4, 0.72, 3000, 0.065, 5)
 lava("SplashHot", 8, 1.5, 1.9, 0.5, 1700, 0.055, 11)
-for i in range(3):
-    lick(f"Lick{i + 1}", 21 + i, 1300)
+wave("Wave", 4, 5200)
 
 for o in bpy.data.objects:
     assert len(o.data.polygons) < 10000
@@ -268,7 +318,7 @@ SIZE = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 2048
 
 # the skin ---------------------------------------------------------------------------------------------------------
 def skin(kind, bias):
-    """`kind`: lava that flows along Z, a tongue that flows along X, the split ground, or stone. `bias`: how hot."""
+    """`kind`: lava that flows along Z, the wave behind the axe along Y, the split ground, or stone. `bias`: how hot."""
     cold = kind in ("stone", "column")
     m = bpy.data.materials.new(f"{kind}{bias}")
     m.use_nodes = True
@@ -309,15 +359,17 @@ def skin(kind, bias):
         link(where.outputs["Generated"], far.inputs[0])
         far.inputs[1].default_value = (0.5, 0.45, 0.5)
         cool = calc("MULTIPLY", far.outputs["Value"], 2)
-    else:  # hottest at the foot, or where a tongue leaves the blade
-        cool = box.outputs[0 if kind == "tongue" else 2]
+    elif kind == "wave":  # hottest at the axe
+        cool = calc("SUBTRACT", 1, box.outputs[1])
+    else:  # hottest at the foot
+        cool = box.outputs[2]
     bend = node("TexNoise", Scale=1.1 if not cold else 2.5, Detail=3)
     link(space, bend.inputs["Vector"])
     mix = node("VectorMath", operation="MULTIPLY_ADD")
     link(bend.outputs["Color"], mix.inputs[0])
     mix.inputs[1].default_value = (0.7,) * 3 if not cold else (0.16,) * 3
     link(space, mix.inputs[2])
-    size = {"flow": (1.7, 1.7, 0.22), "tongue": (0.55, 2.2, 2.2), "ground": (0.8, 0.8, 0.8), "column": (0.75, 0.75, 0.55), "stone": (1.5, 1.5, 1.5)}[kind]
+    size = {"flow": (1.7, 1.7, 0.22), "wave": (3.4, 1.5, 3.4), "ground": (0.8, 0.8, 0.8), "column": (0.75, 0.75, 0.55), "stone": (1.5, 1.5, 1.5)}[kind]
     grid = node("Mapping", vector_type="POINT")
     grid.inputs["Scale"].default_value = size
     link(mix.outputs[0], grid.inputs[0])
@@ -332,7 +384,7 @@ def skin(kind, bias):
         if kind == "column":
             hot = calc("MULTIPLY", hot, span(cool, 0.15, 1.0, 1.0, 0.35))
     else:  # rafts of crust, broken and thin
-        raft = calc("ADD", span(edge, 0.05, 0.45, 0, 0.2), calc("MULTIPLY", calc("SUBTRACT", cool, 0.35), 0.75 if kind == "tongue" else 0.45))
+        raft = calc("ADD", span(edge, 0.05, 0.3 if kind == "wave" else 0.45, 0, 0.5 if kind == "wave" else 0.2), calc("MULTIPLY", calc("SUBTRACT", cool, 0.35), 0.75 if kind == "wave" else 0.45))
         hot = calc("SUBTRACT", calc("ADD", calc("MULTIPLY", fine.outputs[0], 0.9), bias), raft)
     ramp = node("ValToRGB")
     link(hot, ramp.inputs[0])
@@ -362,7 +414,7 @@ def skin(kind, bias):
 
 SKINS = {}
 WARM = {"GushDeep": ("flow", 0.08), "GushHot": ("flow", 0.28), "SplashDeep": ("flow", 0.08), "SplashHot": ("flow", 0.28),
-        "Lick1": ("tongue", 0.14), "Lick2": ("tongue", 0.14), "Lick3": ("tongue", 0.14),
+        "Wave": ("wave", 0.3),
         "CrackWide": ("ground", 0.04), "CrackHot": ("ground", 0.44)}
 pieces = list(bpy.data.objects)
 for o in pieces:
@@ -402,6 +454,8 @@ for channel in ("colour", "glow", "rough", "normal"):
     print("BAKED", channel, flush=True)
 for o in pieces:
     o.data.materials.clear()
+rig = bones(bpy.data.objects["Wave"])
+rig.select_set(True)
 bpy.ops.export_scene.gltf(filepath=f"{OUT}/effects.glb", export_format="GLB", use_selection=True, export_yup=True,
                           export_materials="NONE")
 
@@ -422,7 +476,7 @@ for o in sorted(pieces, key=lambda o: o.name):
     w = max(o.dimensions.x, 1)
     o.location = (x + w / 2, 0, 0)
     x += w + 0.6
-    if o.name.startswith(("Crack", "Lick")):
+    if o.name.startswith(("Crack", "Wave")):
         o.rotation_euler = Euler((math.radians(60), 0, 0))
         o.location.z = 5
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
