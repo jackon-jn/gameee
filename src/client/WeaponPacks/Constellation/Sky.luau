@@ -19,10 +19,10 @@ Sky.NIGHT = Color3.fromRGB(58, 70, 190)
 export type Kind = "star" | "thrust" | "night" | "veil" | "link"
 local PICTURES = {
 	star = "rbxassetid://109625444667390",
-	thrust = "rbxassetid://77702337626150", -- the head is on its right side
-	night = "rbxassetid://71550032945180", -- a line of star gold along its upper edge
-	veil = "rbxassetid://104385713158199",
-	link = "rbxassetid://127608132808139",
+	thrust = "rbxassetid://114186250442394", -- all but the star stand upright: their top lies at the start of the way
+	night = "rbxassetid://114503262788470", -- a line of star gold along its upper edge
+	veil = "rbxassetid://74956320124647",
+	link = "rbxassetid://93621909864693",
 }
 -- LightEmission and Brightness: stars and lines shine, the night sky keeps its own blue in daylight
 local LIGHT = {

@@ -2,7 +2,8 @@
     python art/constellation/paint.py <out folder>
 star: a four-pointed star. thrust: the streak a stab leaves, head at the right. night: a band of night sky whose upper
 edge is a line of starlight, for sweeps (right end = head). veil: the same sky without the line, tiles along its length.
-link: the line between two stars. Colours are straight, not premultiplied: every see-through pixel keeps its colour."""
+link: the line between two stars. They are painted lying down but saved standing: a Beam lays the height of a picture along
+its way, the top at Attachment0. Colours are straight, not premultiplied: every see-through pixel keeps its colour."""
 import sys
 from pathlib import Path
 
@@ -26,6 +27,7 @@ def grid(w, h):
 
 def save(name, colour, alpha):
     rgba = np.dstack([np.clip(colour, 0, 1), np.clip(alpha, 0, 1)])
+    rgba = rgba.transpose(1, 0, 2)
     Image.fromarray((rgba * 255).round().astype(np.uint8), "RGBA").save(out / f"{name}.png")
 
 
@@ -80,11 +82,11 @@ def thrust():
     wide = x**1.6 * (1 - x**7) ** 0.9 * 1.25  # a lance head: thin tail, widest just behind the point
     streaks = 0.75 + 0.25 * np.sin(y * 90 + np.sin(x * 9) * 1.5)
     outer = smooth((wide * 0.95 - d) / 0.12)
-    core = smooth((wide * 0.34 - d) / 0.07)
+    core = smooth((wide * 0.24 - d) / 0.07)
     line = smooth((wide * 0.72 - d) / 0.05) - smooth((wide * 0.6 - d) / 0.05)
     colour = mix(INK * 1.3, BLUE, smooth(1 - d / np.maximum(wide, 1e-3)))
     colour = mix(colour, CYAN, np.clip(line, 0, 1) * 0.8)
-    colour = mix(colour, GOLD, smooth((wide * 0.5 - d) / 0.12))
+    colour = mix(colour, GOLD, smooth((wide * 0.38 - d) / 0.12))
     colour = mix(colour, PALE, core)
     save("thrust", colour, outer * np.maximum(core, streaks * 0.8) * smooth(x / 0.3))
 
