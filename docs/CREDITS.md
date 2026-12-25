@@ -389,3 +389,4 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9116496581 | Medium Size Waterfall 2 (SFX) | ProSoundEffects | waterfalls |
 | 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |
 | 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground |
+| 9114057128 | Desert Wind Whistley Light Gusts 2 (SFX) | ProSoundEffects | wind over the sandstone plateau |

@@ -23,5 +23,9 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `MeadowTreeSpread` | 30 x 20 x 30 | 1,200 | bark, leaves | trunk only | none | meadow, lone or in pairs |
 | `Waterwheel` | 8 x 26 x 26 | 3,000 | timber, iron | none | `AmbientLoop` (`Loop` = `StreamLoop`) on the hub | Riverbend (867, 1133), on the water side |
 | `Sailboat` | 10 x 22 x 28 | 3,500 | timber, cloth | hull box | none | the lake below the hill, and moored at Riverbend |
+| `SandstoneNeedle` | 30 x 126 x 28 | 6,000 | layered sandstone | one box per third | `FarCull` | plateau, (2720, -320), on its rock; seen from Ashford |
+| `SandstoneArch` | 84 x 58 x 20 | 5,000 | layered sandstone | two legs and the span | none | plateau, (2420, 280), over the dry river bed |
+| `DatePalm` | 15 x 18 to 34 x 15 | 1,500 | palm bark, fronds | trunk only | `FarCullPlants` | oasis, six of unlike heights |
+| `ClothShade` | 18 x 12 x 13 | 600 | pale cloth, timber | two posts | none | oasis, three |
 
 A mesh of the clock tower, the wall section or the gate also needs a lower detail copy for the view from the hill.

@@ -1,6 +1,9 @@
 --!strict
 -- Herbs and their poison twins: the clues, the tips, what poison does and where they grow (docs/MVP-SPEC.md
 -- "Gathering"). Pure: the server decides with it and the client draws with it.
+local Frontier = require(script.Parent.Frontier)
+local PlateauLayout = require(script.Parent.PlateauLayout)
+
 local HerbData = {}
 
 local V2 = Vector2.new
@@ -118,6 +121,12 @@ HerbData.PATCHES = {
 	{ herb = "Glowcap", at = V2(345, 1835), radius = 18, count = 2, from = 60 },
 	{ herb = "Glowcap", at = V2(190, 1850), radius = 24, count = 2, from = 8 },
 } :: { Patch }
+if Frontier.isOpen(Frontier.regionAt(PlateauLayout.OASIS.X, PlateauLayout.OASIS.Y), Frontier.CURRENT_WEEK) then
+	for _, spot in PlateauLayout.HERBS do
+		local patch = { herb = "WildHerb", at = spot.at, radius = spot.radius, count = spot.count, from = SKY }
+		table.insert(HerbData.PATCHES, patch)
+	end
+end
 
 local bySpeciesOfRaw: { [string]: string } = {}
 for id in HerbData.SPECIES do

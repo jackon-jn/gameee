@@ -2,6 +2,9 @@
 -- Everything broken with a tool: the numbers of a swing, the sweet spot, the kinds of ore rock and tree, where each rock
 -- stands and which tree models are which kind (docs/MVP-SPEC.md "Gathering"). Pure: the server decides with it and the
 -- client draws with it.
+local Frontier = require(script.Parent.Frontier)
+local PlateauLayout = require(script.Parent.PlateauLayout)
+
 local MiningConfig = {}
 
 local V2 = Vector2.new
@@ -215,6 +218,11 @@ MiningConfig.SPOTS = {
 	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
 	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
+if Frontier.isOpen(Frontier.regionAt(PlateauLayout.OASIS.X, PlateauLayout.OASIS.Y), Frontier.CURRENT_WEEK) then
+	for _, at in PlateauLayout.ORE do
+		table.insert(MiningConfig.SPOTS, { kind = "Iron", at = at, from = LAND })
+	end
+end
 
 -- Whether a rock stands, or will stand again, where something else is about to grow.
 function MiningConfig.onSpot(at: Vector3): boolean

@@ -35,6 +35,7 @@ AudioMix.IDS = {
 	BirdsLoop = "rbxassetid://9116970949", -- morning birds
 	WindLoop = "rbxassetid://9113286969", -- ProSoundEffects "Barstow Wind Light Blustery Low Howl 2"
 	NightLoop = "rbxassetid://9112764891", -- night crickets
+	PlateauWindLoop = "rbxassetid://9114057128", -- ProSoundEffects "Desert Wind Whistley Light Gusts 2 (SFX)", 92 s
 	-- interface, feel and weather cues
 	UiClick = "rbxassetid://15675032796", -- Roblox "Roblox_UI_Small_Click", 0.13 s
 	QuestChime = "rbxassetid://1840525342", -- harp chord
@@ -119,6 +120,7 @@ AudioMix.CUES = {
 	WindLoop = { bus = "Beds", volume = 1.3, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
+	PlateauWindLoop = { bus = "Beds", volume = 0.6, jitter = 0 },
 	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
 	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },

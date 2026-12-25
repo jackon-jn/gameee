@@ -64,8 +64,8 @@ P.LANDMARKS = {
 	{ id = "Oasis", at = P.OASIS, use = "pool, palms, cloth shades, the seal stone, herbs" },
 	{ id = "Needle", at = P.MESA, use = "the mark you steer by, seen from Ashford; ore at its foot" },
 	{ id = "SaltPan", at = V2(2500, -640), use = "herbs on a white pan, by the north pass" },
-	{ id = "CopperShelf", at = V2(3080, -560), use = "ore" },
-	{ id = "EastLookout", at = V2(3280, 160), use = "the sea and nothing beyond it, a chest" },
+	{ id = "IronShelf", at = V2(3080, -560), use = "iron ore" },
+	{ id = "EastLookout", at = V2(3330, 160), use = "the sea and nothing beyond it, a chest" },
 	{ id = "BrokenCistern", at = V2(2870, 620), use = "a small puzzle by the south pass" },
 } :: { Landmark }
 
@@ -160,5 +160,19 @@ function P.apply(x: number, z: number, base: number): (number, number?, boolean)
 
 	return lerp(base, h, w), water, w > 0.5
 end
+
+-- Chests of the plateau (tag SeaChest; SeaTreasure pays each once per player).
+P.CHESTS = {
+	{ id = "ArchShadeChest", at = V2(2428, 296), gold = 60 },
+	{ id = "EastLookoutChest", at = V2(3321, 164), gold = 120 },
+}
+
+-- Herbs (HerbData) and iron (MiningConfig) of the plateau. Both add these only once the region is open.
+P.HERBS = {
+	{ at = V2(2500, -640), radius = 60, count = 4 }, -- the salt pan
+	{ at = V2(2930, 75), radius = 40, count = 3 }, -- the oasis bank
+	{ at = V2(3170, 900), radius = 50, count = 4 }, -- the far south-east rock
+}
+P.ORE = { V2(3080, -560), V2(3094, -548), V2(3066, -546), V2(2730, -200), V2(3170, -745) }
 
 return P

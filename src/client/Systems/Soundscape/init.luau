@@ -12,6 +12,7 @@ local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
+local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
@@ -59,6 +60,11 @@ local REALM_BEDS: { [string]: { shareAt: (Vector3) -> number } } = {
 	EmberLoop = { shareAt = Realms.underworldShare },
 	CaveLoop = { shareAt = shareIn("cave") },
 	MineLoop = { shareAt = shareIn("mine") },
+	PlateauWindLoop = {
+		shareAt = function(at: Vector3): number
+			return PlateauLayout.weight(at.X, at.Z)
+		end,
+	},
 }
 
 local Soundscape = {}
