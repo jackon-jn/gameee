@@ -303,6 +303,12 @@ local Pack = {
 		Voice.struck(held.root.Position, kind)
 	end,
 
+	rest = CFrame.fromMatrix( -- first person: the head lies in the lower right, its flat side to the eye
+		Vector3.new(3.6, -2.9, -3.6),
+		Vector3.new(0.947, 0.299, 0.119),
+		Vector3.new(-0.03, 0.45, -0.892)
+	),
+
 	voice = {
 		swing = Voice.swing,
 		hit = Voice.hit,
