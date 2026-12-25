@@ -18,6 +18,8 @@ local ROLES: { [string]: { any } } = {
 		{ 84894992438545, 0.4, 0.92, 0.98, 1.1, 0.16 },
 	},
 	dawn_swing_heavy = { { 122112361752859, 0.32, 0.84, 0.9, 1.6, 0 } },
+	dawn_cut = { { 98749772820616, 0.2, 0.95, 1.03, 1, 0.08 } },
+	dawn_deep = { { 106081762734494, 0.42, 0.78, 0.84, 1, 0 } },
 	dawn_hit = { { 71128138474918, 0.4, 0.95, 1.02, 1, 0 }, { 135684905149041, 0.38, 0.95, 1.02, 1, 0 } },
 	dawn_body = { { 9126009571, 0.4, 0.95, 1.05, 0.6, 0 } },
 	dawn_crack = { { 76785701534748, 0.5, 0.9, 1, 1, 0.04 }, { 119574371160367, 0.4, 0.9, 1, 1, 0 } },
@@ -55,6 +57,7 @@ function voice.swing(held: Held, step: number, clip: WeaponAnims.Clip, heavy: bo
 	for _, stroke in SlashPath.strokes(clip) do
 		local fastest = (stroke.from + stroke.to) / 2 / speed
 		after(fastest - PEAK, held.root, "dawn_swing", if heavy then 1 else 0.85, 1.04 - step * 0.02)
+		after(fastest - PEAK, held.root, "dawn_cut", if heavy then 0.8 else 1)
 		if heavy then
 			after(fastest - HEAVY_PEAK, held.root, "dawn_swing_heavy", 1)
 		end
@@ -64,6 +67,9 @@ end
 function voice.hit(at: Vector3, _step: number, heavy: boolean, last: boolean)
 	Sounds.play("dawn_hit", at, if heavy then 1 else 0.7, if heavy then 0.88 else 1)
 	Sounds.play("dawn_body", at, if heavy then 1 else 0.6)
+	if heavy then
+		Sounds.play("dawn_deep", at, 1)
+	end
 	if heavy and not last then
 		Sounds.play("dawn_crack", at, 0.6, 0.9)
 	end

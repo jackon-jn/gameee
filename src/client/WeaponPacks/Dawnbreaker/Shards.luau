@@ -17,6 +17,11 @@ local COUNT = 9
 local MIDDLE = Vector3.new(0.13, 4, 0) -- of the missing part of the blade, seen from the hand
 local LAG = 0.055 -- seconds the last shard is behind the steel at full spread
 local FAN = math.rad(76) -- how far the outer rays of a block lean
+-- both edges of the whole blade, from the guard to the tip, seen from the hand
+local EDGES = {
+	{ Vector3.new(1.1, 1.6, 0), Vector3.new(0.18, 6.1, 0) },
+	{ Vector3.new(-0.75, 1.6, 0), Vector3.new(0.06, 6.1, 0) },
+}
 local RING = Vector3.new(0.86, 0.86, 0.86) -- the ring round the forearm
 local SUN = 3.1 -- how far the ring opens in front of the body while it blocks
 Shards.DAWN = Color3.fromRGB(255, 120, 92)
@@ -29,13 +34,14 @@ type State = {
 	kick: number, -- 1 at a burst, falls to 0: throws the shards out
 	raised: number, -- os.clock() of the last block
 	form: number, -- os.clock() of the first draw
+	whole: number, -- os.clock() until which the edges of the whole blade burn
 }
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
 
 local function stateOf(char: Model): State
 	local s = states[char]
 	if not s then
-		s = { near = 0, until_ = 0, kick = 0, raised = -9, form = -9 }
+		s = { near = 0, until_ = 0, kick = 0, raised = -9, form = -9, whole = 0 }
 		states[char] = s
 	end
 	return s
@@ -51,6 +57,12 @@ end
 function Shards.burst(char: Model, power: number)
 	local s = stateOf(char)
 	s.kick, s.until_ = power, 0
+end
+
+-- For `seconds` the shards are one blade, and its edges burn in the colour of dawn.
+function Shards.join(char: Model, seconds: number)
+	Shards.pull(char, 1, seconds)
+	stateOf(char).whole = os.clock() + seconds
 end
 
 function Shards.raise(char: Model)
@@ -97,7 +109,7 @@ local function floating(shard: Shard, i: number, open: number, clock: number): C
 	local side = if i % 2 == 0 then 1 else -1
 	local off = shard.home - MIDDLE
 	local bob = math.sin(clock * 1.3 + shard.seed) * 0.06
-	return CFrame.new(shard.home + Vector3.new(off.X * 0.6, off.Y * 0.38 + 0.2 + bob, side * 0.13 + bob * 0.5) * open)
+	return CFrame.new(shard.home + Vector3.new(off.X * 0.7, off.Y * 0.5 + 0.3 + bob, side * 0.2 + bob * 0.5) * open)
 		* CFrame.fromEulerAnglesXYZ(
 			0.3 * math.sin(shard.seed + clock * 0.7) * open,
 			0.45 * side * open,
@@ -134,6 +146,21 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 	haze.TextureSpeed, haze.FaceCamera, haze.LightEmission = 0.25, true, 0.7
 	haze.Segments = 1
 	foot.Parent, tip.Parent, edge.Parent, haze.Parent = handle, handle, handle, handle
+	local edges, extra = {} :: { Beam }, {} :: { Instance }
+	for _, line in EDGES do
+		local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		a.Position, b.Position = line[1], line[2]
+		beam.Attachment0, beam.Attachment1 = a, b
+		beam.Texture, beam.TextureMode, beam.TextureLength = Kit.T.ray, Enum.TextureMode.Stretch, 1
+		beam.FaceCamera, beam.LightEmission, beam.Brightness, beam.Segments = true, 0.6, 2, 1
+		beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(Shards.DAWN), 0.6, 0.45
+		beam.Enabled = false
+		a.Parent, b.Parent, beam.Parent = handle, handle, handle
+		table.insert(edges, beam)
+		table.insert(extra, a)
+		table.insert(extra, b)
+		table.insert(extra, beam)
+	end
 	local motes = Kit.emitter(MOTES, Shards.LIGHT, 1)
 	motes.Rate, motes.Enabled, motes.Parent = 0, true, edge
 
@@ -224,6 +251,9 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 			NumberSequenceKeypoint.new(0.45, 1 - (0.3 + 0.3 * power) * calm),
 			NumberSequenceKeypoint.new(1, 1),
 		})
+		for _, beam in edges do
+			beam.Enabled = now < s.whole and level > 0.5
+		end
 		motes.Rate = calm * (8 + 14 * power)
 		motes.Color = ColorSequence.new(tint)
 
@@ -264,8 +294,10 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 		for _, pane in ring do
 			pane.part:Destroy()
 		end
-		for _, thing in { foot, tip, edge, haze } :: { Instance } do
-			thing:Destroy()
+		for _, things in { { foot, tip, edge, haze } :: { Instance }, extra } do
+			for _, thing in things do
+				thing:Destroy()
+			end
 		end
 	end
 	return worn

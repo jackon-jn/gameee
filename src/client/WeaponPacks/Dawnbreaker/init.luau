@@ -3,6 +3,7 @@
 -- that light up along the swing and shatter; every blow draws the shards nearer, and the last one is struck with the
 -- whole blade. That cut stays open in the air, cracks twice, and the sun rises out of it. Shards.luau moves the blade,
 -- Panes.luau the light it throws. How it plays: docs/anims/dawnbreaker.md.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
@@ -30,12 +31,13 @@ local CUTS = {
 	{ at = Vector3.new(-1.1, 1, -4.6), run = 266, lean = 0.3, size = 8, twin = true },
 	{ at = Vector3.new(-0.8, 1.4, -5), run = 225, lean = 0.45, size = 11.5 },
 }
-local RINGS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 8, 9 }
+local PIVOT = Vector3.new(0, 0.9, 0) -- the shoulders, about which the blade goes round
 local BEATS, DAWNS = { 0.5, 0.8 }, 1.15 -- of the summon: WeaponPacks.Dawnbreaker, burst.storm
 
 local Pack = {}
 
 local wholes: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local uncut: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- the last cut is not through yet
 
 -- The crescent of blow `step`: +Y to its thickest place, the cut runs along +X. `side` -1 is its mirror image.
 local function seatOf(step: number, side: number): (CFrame, number)
@@ -47,6 +49,36 @@ local function seatOf(step: number, side: number): (CFrame, number)
 	local out = Vector3.new(along.Y, -along.X, 0) * side * math.sqrt(1 - cut.lean ^ 2) - Vector3.zAxis * cut.lean
 	local at = cut.at * Vector3.new(side, 1, 1) - Vector3.zAxis * (if eyes then 1.5 else 0)
 	return CFrame.fromMatrix(at - out * size * 0.8, along, out), size
+end
+
+-- How many panes of the crescent at `seat` the tip of the blade has passed, counted in the plane of the cut. Read off the
+-- blade itself: its clip stands still in a hitstop and starts late after another pose, which no timer can know.
+local function follow(held: Shards.Held, root: BasePart, seat: CFrame, size: number): () -> number
+	local along = seat.XVector
+	local function angle(p: Vector3): number
+		local rel = p - PIVOT
+		return math.atan2(rel:Dot(along), -rel.Z)
+	end
+	local places = table.create(Panes.COUNT) :: { number }
+	for i = 1, Panes.COUNT do
+		places[i] = angle(seat * Panes.middle(i, Vector3.one * size))
+	end
+	local before: number? = nil
+	local count = 0
+	return function()
+		local now = angle(root.CFrame:PointToObjectSpace(held.root.CFrame * Vector3.new(0, 5, 0)))
+		if before then
+			local turned = (now - before + math.pi) % (2 * math.pi) - math.pi
+			now = before + turned
+			while turned > 0 and count < Panes.COUNT and now >= places[count + 1] do
+				count += 1
+			end
+		elseif now > 2 then -- drawn back past the spine: it still has the whole way to go
+			now -= 2 * math.pi
+		end
+		before = now
+		return count
+	end
 end
 
 local function rootOf(char: Model): BasePart?
@@ -63,21 +95,18 @@ local function star(at: Vector3, color: Color3, scale: number)
 	Kit.burst(SoulKit.STAR, CFrame.new(at), color, scale, 1)
 end
 
--- Before the last cut a broken ring of light closes round the body and runs into the blade.
-local function closeRing(root: BasePart, seconds: number)
-	local count = Panes.COUNT
-	Panes.play("Slash", RINGS, seconds, function(i: number, t: number)
-		local k = t / seconds
-		local shut = k ^ 1.6
-		local wide = 6.2 - 4.7 * shut
-		local half = Vector3.new(wide, wide, wide)
-		local round = CFrame.Angles(math.rad(-62), 0, 0) -- flat round the body, its far side raised for the camera
-			* CFrame.Angles(0, 0, -2 * k - 7 * k ^ 3 + (if i > count then math.pi else 0))
-		local shown = math.min(t / 0.12, 1) * (1 - math.clamp((k - 0.88) / 0.12, 0, 1))
-		local middle = Panes.middle((i - 1) % count + 1, half)
-		local lie = CFrame.fromAxisAngle(Vector3.new(-middle.Y, middle.X, 0).Unit, 0.7) -- like a crown: no side sees it edge-on
-		return root.CFrame * CFrame.new(0, 0.4 + 0.8 * shut, 0) * round * CFrame.new(middle) * lie,
-			Vector3.new(wide * 0.95, wide * 0.8, wide / 5) * shown
+-- Before the last cut the panes rise behind the body like a sun on the horizon and rush one after the other into the
+-- blade, which is whole when the last one is in, after `seconds`.
+local function crown(held: Shards.Held, root: BasePart, seconds: number)
+	local wide, fly = Vector3.new(4.2, 4.2, 1), 0.13
+	Panes.play("Slash", Panes.ALL, seconds, function(i: number, t: number)
+		local rise = math.clamp((t - 0.1 - 0.02 * math.abs(i - 5)) / 0.22, 0, 1)
+		local up = 1 - (1 - rise) ^ 3
+		local go = math.clamp((t - (seconds - fly - 0.03 * (Panes.COUNT - i))) / fly, 0, 1)
+		local middle = Panes.middle(i, wide) * (0.8 + 0.3 * up)
+		local at = root.CFrame * CFrame.new(middle.X, middle.Y - 2.4 + 2.4 * up, 1.4)
+		return at:Lerp(held.root.CFrame * CFrame.new(0, 2 + 0.45 * i, 0), go ^ 2) * CFrame.Angles(0, 0, go * 2),
+			wide * up * (1 - 0.7 * go)
 	end)
 end
 
@@ -97,9 +126,25 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 	wholes[char] = full
 	local strokes = SlashPath.strokes(clip)
 	local last = strokes[#strokes]
-	Shards.pull(char, if full then 1 else (NEAR[step] or 0.3), ((if last then last.to else 0.5) + 0.2) / speed)
+	uncut[char] = nil
 	if full and last then
-		closeRing(root, last.from / speed)
+		-- thrown wide first, so that everyone sees them come together
+		uncut[char] = true
+		Shards.burst(char, 0.8)
+		local join = (last.from - 0.04) / speed
+		if not (ViewAngle.first() and char == Players.LocalPlayer.Character) then
+			crown(held, root, join)
+		end
+		task.delay(math.max(join - 0.24, 0), Shards.pull, char, 1, 0.5)
+		task.delay(join, function()
+			if held.root.Parent and wholes[char] then
+				Shards.join(char, (last.to - last.from) / speed + 0.45)
+				star(held.root.CFrame * Vector3.new(0, 4, 0), DAWN, 0.75)
+				Sounds.play("dawn_crack", held.root, 0.5, 0.9)
+			end
+		end)
+	else
+		Shards.pull(char, NEAR[step] or 0.3, ((if last then last.to else 0.5) + 0.2) / speed)
 	end
 	local heavy = step >= LAST - 1
 	local cut = CUTS[step] or CUTS[1]
@@ -116,27 +161,37 @@ function Pack.swing(held: Shards.Held, step: number, clip: WeaponAnims.Clip, spe
 	end
 	for _, stroke in strokes do
 		for side = 1, if cut.twin then -1 else 1, -2 do
-			task.delay(math.max(stroke.from / speed - 0.02, 0), function()
+			local start = math.max(stroke.from / speed - 0.06, 0)
+			task.delay(start, function()
 				if root.Parent == nil then
 					return
 				end
 				local seat, size = seatOf(step, side)
-				local head = math.clamp((stroke.to - stroke.from) / speed, 0.08, 0.15)
+				local count, thrown = follow(held, root, seat, size), false
 				Panes.cut(function()
 					return root.CFrame * seat
 				end, {
 					skin = if full then "Dawn" else "Slash",
 					size = Vector3.new(size, size, size),
-					head = head,
+					passed = function()
+						local now = count()
+						if now >= 5 and not thrown then
+							thrown = true
+							uncut[char] = nil
+							local amount = math.ceil((if heavy then 14 else 8) * held.scale)
+							local edge = root.CFrame
+								* seat
+								* CFrame.new(0, size * 0.8, 0)
+								* CFrame.Angles(0, 0, -math.pi / 2)
+							Kit.shoot(SoulKit.LINES, edge, if full then DAWN else LIGHT, amount, 20, 44)
+						end
+						return now
+					end,
+					latest = stroke.to / speed - start + 0.25,
 					hold = if full then 0.16 elseif heavy then 0.1 else 0.06,
 					life = if full then 0.6 elseif heavy then 0.45 else 0.34,
 					speed = if heavy then 20 else 14,
 				})
-				task.delay(head * 0.6, function()
-					local amount = math.ceil((if heavy then 14 else 8) * held.scale)
-					local edge = root.CFrame * seat * CFrame.new(0, size * 0.8, 0) * CFrame.Angles(0, 0, -math.pi / 2)
-					Kit.shoot(SoulKit.LINES, edge, if full then DAWN else LIGHT, amount, 20, 44)
-				end)
 			end)
 		end
 	end
@@ -153,8 +208,10 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 	away = if away.Magnitude > 0.1 then away.Unit else root.CFrame.LookVector
 	local front = at - away * size
 	-- through the eyes a full star would cover the head of whoever is hit
-	local eyes = if ViewAngle.first() then 0.55 else 1
-	star(front + Vector3.new(0, 0.9 * size, 0), color, (if heavy then 1.6 else 1.15) * size * eyes)
+	local first = ViewAngle.first()
+	local eyes = if first then 0.4 else 1
+	local lift = if first then 0 else 0.9 * size
+	star(front + Vector3.new(0, lift, 0), color, (if heavy then 1.6 else 1.15) * math.min(size, 1.4) * eyes)
 	local throw = Kit.facing(front, (away + Vector3.new(0, 0.55, 0)).Unit)
 	Kit.shoot(SoulKit.LINES, throw, color, math.ceil((if heavy then 16 else 9) * held.scale), 24, 50)
 	Panes.splinters(
@@ -163,7 +220,7 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 		if heavy then 10 else 6,
 		if heavy then 30 else 24,
 		1.1,
-		1.5 * size
+		1.5 * size * (if first then 0.7 else 1)
 	)
 end
 
@@ -177,9 +234,11 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 		local out = middle.Unit
 		local drift = out * k * (2 - k) * size * 0.8
 		local fall = Vector3.new(0, -k * k * size * 0.35, 0)
-		return ground * CFrame.new(middle * (0.35 + 0.65 * up) + drift + fall) * CFrame.Angles(
+		-- its ends bend toward the viewer, round whoever stands in it
+		local bend = Vector3.new(0, 0, math.abs(middle.X) * 0.55)
+		return ground * CFrame.new((middle + bend) * (0.35 + 0.65 * up) + drift + fall) * CFrame.Angles(
 			k * (i % 3 - 1) * 2.4,
-			k * (i % 2 - 0.5) * 3,
+			k * (i % 2 - 0.5) * 3 - middle.X / size * 0.6,
 			k * (5 - i) * 0.3
 		),
 			rim * (0.4 + 0.6 * up) * (1 - k) ^ 0.8
@@ -188,13 +247,14 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 		local lean = math.rad((i - 4) * 25 + (if i % 2 == 0 then 6 else -4))
 		local grow = 1 - (1 - math.min(t / 0.1, 1)) ^ 2
 		local thin = 1 - math.clamp((t - 0.12) / 0.3, 0, 1)
-		local long = size * (if i % 2 == 0 then 2.3 else 1.7) * grow
-		return ground * CFrame.Angles(0, 0, -lean) * CFrame.new(0, size * 0.5 + long * 0.35, 0),
+		local long = size * (if i % 2 == 0 then 1.9 else 1.4) * grow
+		return ground * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.5 + long * 0.35, 0),
 			Vector3.new(size * 0.34 * thin, long * 1.6, 2 * thin)
 	end)
 end
 
-function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
+-- `late`: seconds of the summon that were spent waiting for the blade.
+local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: number)
 	local char, root = held.char, rootOf(held.char)
 	if not root then
 		return
@@ -203,9 +263,13 @@ function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
 	for _, body in caught do
 		size = math.max(size, sizeOf(body))
 	end
-	size = math.min(size, 2.2)
 	local flat = (at - root.Position) * Vector3.new(1, 0, 1)
 	local away = if flat.Magnitude > 1 then flat.Unit else root.CFrame.LookVector
+	-- on a giant the cut opens on the side of whoever struck it, no higher than they can see
+	at -= away * math.clamp(6 * (size - 1), 0, math.max(flat.Magnitude - 7, 0))
+	size = math.min(size, 1.5)
+	local dawns = DAWNS - late
+	local eyes = if ViewAngle.first() then 0.5 else 1
 	-- seen from the player: X to the right, Y up, the cut stands across the way
 	local ground = CFrame.lookAt(at, at + away)
 	local heart = at + Vector3.new(0, 3 * size, 0)
@@ -214,15 +278,15 @@ function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
 	-- the cut stays open, slanted as it was struck, and is torn a little wider at each beat
 	local cut = CFrame.new(heart) * ground.Rotation * CFrame.Angles(0, 0, math.rad(38)) * CFrame.new(0, -4.6 * size, 0)
 	local wide = Vector3.new(6.4, 6.4, 1.6) * size
-	Panes.play("Dawn", Panes.ALL, DAWNS, function(i: number, t: number)
+	Panes.play("Dawn", Panes.ALL, dawns, function(i: number, t: number)
 		local torn = 0
 		for _, beat in BEATS do
-			local since = t - beat
+			local since = t + late - beat
 			if since > 0 then
 				torn += 0.09 + 0.2 * math.exp(-since * 14)
 			end
 		end
-		local gather = math.clamp((t - (DAWNS - 0.16)) / 0.16, 0, 1) ^ 2
+		local gather = math.clamp((t - (dawns - 0.16)) / 0.16, 0, 1) ^ 2
 		local middle = Panes.middle(i, wide)
 		local core = Vector3.new(0, 4.6 * size, 0)
 		local out = middle + (middle - core) * torn
@@ -238,8 +302,8 @@ function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
 	if floor then
 		local lying = CFrame.new(floor.position + floor.normal * 0.15)
 		for round = 0, 1 do
-			Panes.play("Slash", Panes.ALL, DAWNS - 0.1, function(i: number, t: number)
-				local k = t / (DAWNS - 0.1)
+			Panes.play("Slash", Panes.ALL, dawns - 0.1, function(i: number, t: number)
+				local k = t / (dawns - 0.1)
 				local far = (13 - 9 * k * k) * size
 				local ring = Vector3.new(far, far, 0.8)
 				return lying
@@ -250,18 +314,36 @@ function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
 			end)
 		end
 	end
+	-- splinters of dawn go round everyone it holds, closer and closer
+	for n = 1, math.min(#caught, 4) do
+		local prey = rootOf(caught[n])
+		if prey then
+			local tall = math.min(sizeOf(caught[n]), 1.8)
+			Panes.play("Dawn", { 3, 5, 7, 9, 5, 7 }, dawns, function(i: number, t: number)
+				local k = t / dawns
+				local round = i * 1.05 + t * (2 + 5 * k)
+				local far = (3.4 - 1.9 * k * k) * tall
+				local high = ((i % 3 - 1) * 1.5 + 0.3) * tall
+				return CFrame.new(prey.Position)
+					* CFrame.Angles(0, round, 0)
+					* CFrame.new(0, high, far)
+					* CFrame.Angles(0.3, 0, 1.2 + k * 2),
+					Vector3.new(2.2, 2.2, 0.8) * tall * math.min(t / 0.2, 1)
+			end)
+		end
+	end
 	for _, beat in BEATS do
-		task.delay(beat, function()
+		task.delay(math.max(beat - late, 0), function()
 			Sounds.play("dawn_crack", heart, 0.8)
 			Panes.splinters(CFrame.new(heart), "Dawn", 6, 20, math.pi, 1.6 * size)
 		end)
 	end
 	Sounds.play("dawn_rise", heart, 0.9)
 
-	task.delay(DAWNS, function()
+	task.delay(dawns, function()
 		Shards.burst(char, 1)
-		star(heart, DAWN, 2.6 * size)
-		Kit.flash(heart, DAWN, 26)
+		star(heart, DAWN, 2.6 * size * eyes)
+		Kit.flash(heart, DAWN, 26 * eyes)
 		sunrise(ground, 8.5 * size, 0.95)
 		Panes.splinters(CFrame.new(heart), "Dawn", math.ceil(16 * held.scale), 46, 1.5, 2.2 * size)
 		Kit.shoot(SoulKit.LINES, CFrame.new(heart), DAWN, math.ceil(40 * held.scale), 40, 90)
@@ -273,6 +355,17 @@ function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
 		end
 		Sounds.play("dawn_break", heart, 1)
 		Sounds.play("dawn_boom", heart, 1)
+	end)
+end
+
+-- The cut stays open where the blade went through, so it waits for the blade; the sun still rises when the blow lands.
+function Pack.storm(held: Shards.Held, at: Vector3, caught: { Model })
+	task.spawn(function()
+		local late = 0
+		while uncut[held.char] and late < 0.5 do
+			late += task.wait()
+		end
+		openCut(held, at, caught, late)
 	end)
 end
 

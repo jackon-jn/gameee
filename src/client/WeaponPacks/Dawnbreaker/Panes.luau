@@ -94,7 +94,8 @@ end
 export type Cut = {
 	skin: Skin,
 	size: Vector3, -- half axes of the crescent in studs
-	head: number, -- seconds until the last pane is lit
+	passed: (t: number) -> number, -- how many panes the blade has passed after `t` seconds
+	latest: number, -- seconds after which all of them are lit whatever the blade does
 	hold: number, -- seconds the whole crescent stands
 	life: number, -- seconds its pieces fly
 	speed: number, -- how fast the pieces fly along the cut
@@ -104,30 +105,35 @@ local function thick(size: Vector3): Vector3
 	return Vector3.new(size.X, size.Y, math.max(size.X, size.Y) / THICK)
 end
 
--- A cut of light: the panes light up one after the other along the swing, stand for a moment as one crescent, then come
+-- A cut of light: each pane lights up when the blade has passed its place; then they stand for a moment as one crescent, then come
 -- apart, the first ones first, and shrink while they tumble on along the cut.
 function Panes.cut(frame: () -> CFrame, cut: Cut)
-	local whole = cut.head + cut.hold
-	local seat: CFrame? = nil
+	local seat, whole = frame(), math.huge -- `whole`: when it starts to come apart
+	local lit = table.create(Panes.COUNT) :: { number } -- when each pane lit up
 	local spins, rushes = {} :: { Vector3 }, {} :: { number }
 	for i = 1, Panes.COUNT do
 		spins[i] = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9
 		rushes[i] = cut.speed * (0.6 + math.random() * 0.8)
 	end
 	local size = thick(cut.size)
-	Panes.play(cut.skin, Panes.ALL, whole + cut.life + 0.1, function(i: number, t: number)
-		local lit = t - cut.head * (i - 1) / Panes.COUNT
-		if lit < 0 then
+	Panes.play(cut.skin, Panes.ALL, cut.latest + cut.hold + cut.life + 0.15, function(i: number, t: number)
+		if i == 1 and #lit < Panes.COUNT then
+			seat = frame()
+			for n = #lit + 1, if t >= cut.latest then Panes.COUNT else cut.passed(t) do
+				lit[n] = t
+			end
+			if #lit == Panes.COUNT then
+				whole = t + cut.hold
+			end
+		end
+		if not lit[i] then
 			return nil, nil
 		end
-		if not seat or t < cut.head then
-			seat = frame()
-		end
 		local middle = Panes.middle(i, cut.size)
-		local at = (seat :: CFrame) * CFrame.new(middle)
+		local at = seat * CFrame.new(middle)
 		local loose = t - whole - 0.012 * i
 		if loose <= 0 then
-			local pop = 1 + 0.25 * math.max(1 - lit / 0.06, 0)
+			local pop = 1 + 0.25 * math.max(1 - (t - lit[i]) / 0.06, 0)
 			return at, size * Vector3.new(pop, pop, 1)
 		end
 		local k = loose / cut.life
