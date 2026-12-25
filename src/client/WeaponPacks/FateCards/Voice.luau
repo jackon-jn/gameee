@@ -82,8 +82,8 @@ function Voice.hit(at: Vector3, step: number, heavy: boolean, _last: boolean)
 	if step == 6 then
 		return -- sounds in `storm`
 	end
-	after(0, at, "fatecards_body", if heavy then 1.2 else 0.9, if heavy then 0.92 else 1.05)
-	after(0.1, at, "fatecards_snap", if heavy then 1.2 else 0.9)
+	after(0, at, "fatecards_body", if heavy then 1.05 else 0.9, if heavy then 0.92 else 1.05)
+	after(0.1, at, "fatecards_snap", if heavy then 1.05 else 0.9)
 	if heavy then
 		after(0, at, "fatecards_weight")
 	end

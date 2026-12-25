@@ -28,12 +28,12 @@ Whole-body clips. "Kimodo" is motion made from a sentence (`docs/CREDITS.md`).
 Rhythm: quick, quick, heavy, quick, heavy, great.
 
 ## The thrown card
-It leaves the hand edge first, turns about its long axis so that it shows from every side, and drags two torn gold ribbons with a dark indigo tail. On a target it sticks for a moment, cracks and bursts into gold leaf. On a wall it sticks and crumbles.
+It leaves the hand edge first, turns about its long axis so that it shows from every side, and drags one smooth gold ribbon that runs out to a point. It cuts through the target: a gold crescent for each blow, a crossed pair for the fifth. On a wall it sticks and crumbles.
 
 ## Opening
 First time, 1.5 s:
 1. 0.0 s: one card, back up, rises spinning from the ground before the wielder.
-2. 0.3 s: it splits into a deck that streams round the body in two crossing arcs, as when a dealer lets cards run from hand to hand.
+2. 0.3 s: it splits into a deck that circles the body in two clear rings, one above the other.
 3. 0.9 s: the cards strike together over the left palm, one on the other, and become the pages. The covers close round them.
 4. 1.15 s: the book slaps open. Gold light and leaf, five cards leap out and take their places.
 
@@ -51,9 +51,9 @@ The closed book hangs flat between the shoulders with its ribbon. No cards, no l
 ## The last card
 Tuned to the slap of clip 6; the target is rooted from the first moment.
 1. Hand up: the five open cards leave the wielder and stab upright into the ground round the target, one after the other.
-2. The great card stands behind the target, back to the player, and turns over. Its face is the eye in the sun; the lid opens.
-3. The hand slaps down: the card falls flat on the target.
-4. It cracks along gold lines, breaks into pieces and leaf, and the five small cards crumble. The five places round the wielder fill again with closed cards.
+2. The great card stands up behind the target, back to the player, and turns over. Its face is the eye in the sun; the lid opens.
+3. The hand slaps down after 1.1 s: the card falls flat on the target.
+4. It bursts at the feet of the target: low gold rays that run out to points, pieces of card and leaf, and the five small cards crumble. The five places round the wielder fill again with closed cards.
 
 ## Sounds
-Paper and air for the quick throws (fast card flick, anime swish), a deep whoosh for the heavy ones, a crisp snap with a low body when a card strikes, a shuffled deck for the opening, a heavy page slam and a low boom for the last card. No bells.
+Paper and air for the quick throws (fast card flick, anime swish), a deep whoosh for the heavy ones, a crisp snap with a low body when a card strikes or a blow is blocked, a shuffled deck for the opening, a heavy page slam and a low boom for the last card. No bells.
