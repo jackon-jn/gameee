@@ -345,7 +345,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 		local along = Vector3.new(-math.sin(turn), math.cos(turn), 0)
 		return CFrame.fromMatrix(Vector3.new(math.cos(turn), math.sin(turn), 0) * r, along, Vector3.zAxis)
 	end
-	local life = swing + LINGER
+	local life, reach = swing + LINGER, path.radius * 1.12 -- the edge runs a little ahead of the head
 	Gravity.run(life, function(_, _, t)
 		hub.CFrame = root.CFrame * frame
 		local head = math.min(t / swing, 1)
@@ -358,8 +358,8 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 			local before, faint = 0, 1
 			for j, point in s.points do
 				local k = (j - 1) / JOINTS
-				local wide = s.layer.width * full * outline(k)
-				local r = path.radius + s.layer.outer * width - wide / 2
+				local wide = 0.82 * s.layer.width * full * outline(k)
+				local r = reach + s.layer.outer * width - wide / 2
 				point.CFrame = spot(tail + (head - tail) * k, r)
 				-- the tail thins out first
 				local alpha = 1 - s.layer.level * math.clamp(k * 3 + 0.15 - gone, 0, 1) * (1 - gone ^ 3)

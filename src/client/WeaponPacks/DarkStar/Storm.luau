@@ -25,7 +25,7 @@ DRIFT.drag, DRIFT.emission, DRIFT.alpha = 0, 0.35, { 0.9, 0.35, 0.9 }
 
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
-	Gravity.star(heart, GOLD, 5.5 * size)
+	Gravity.star(heart, GOLD, 4 * size)
 	Gravity.rays(heart, 20, 24 * size, 3.2, 0.55)
 	-- a torn shell of crystal and gas, wider than the hole ever was
 	for i = 1, 6 do
@@ -33,7 +33,7 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 		Gravity.splinters(heart + way * 2.5 * size, way, 0.35, 4, 40, 1.25 * size)
 		Kit.shoot(CLOUD, Kit.facing(heart + way * 3 * size, way), if i % 2 == 0 then VIOLET else MAGENTA, 3, 18, 34)
 	end
-	Gravity.star(heart, PALE, 4 * size)
+	Gravity.star(heart, MAGENTA, 5 * size)
 	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 18 * size, 3.6, 0.6, GOLD, MAGENTA)
 	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
 	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, 14)
@@ -47,7 +47,7 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	if floor then
 		Kit.crater(floor, 8 * size, 14, 2, true)
 		Kit.mark(floor, Kit.T.crack, 22 * size, 1.1, MAGENTA, 0.1)
-		Kit.fling(floor, 12, 38, 0.9)
+		Kit.fling(floor, 14, 38, 0.45)
 	end
 	Sounds.play("star_burst", heart, 1)
 	Sounds.play("star_sub", heart, 0.9)

@@ -364,7 +364,9 @@ function Worn.reveal(held: Held)
 				if come == 1 and locked < i then -- it bites: the others jump, a spark at the joint
 					locked, shock = i, 0.8
 					local joint = handle.CFrame * plate.home.Position
-					Gravity.star(joint, if i % 2 == 0 then MAGENTA else GOLD, 0.6)
+					if i < #ORDER then
+						Gravity.star(joint, if i % 2 == 0 then MAGENTA else GOLD, 0.6)
+					end
 					Gravity.splinters(joint, joint - heart, 0.9, 2, 14, 0.22)
 				end
 			end
@@ -373,14 +375,13 @@ function Worn.reveal(held: Held)
 		if t >= FORMED and not closed then
 			closed = true
 			s.kick, s.eaten, s.at = 0.7, 0.5, os.clock() - HUNGER + 1
-			Gravity.spark(handle, GOLD, 1)
-			Gravity.rays(heart, 7, 5, 0.6, 0.14)
-			Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 0.6, 5)
+			Gravity.spark(handle, GOLD, 0.8) -- the head is on its way down: the light goes with it
 			Kit.burst(Gravity.TWINKLE, CFrame.new(heart), GOLD, 0.8, 9)
 			Kit.flash(heart, VIOLET, 9)
 		end
 		if t >= LANDED and not landed then
 			landed = true
+			Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 0.6, 5)
 			local floor = Kit.floor(heart + Vector3.new(0, 2, 0))
 			if floor then
 				Kit.crater(floor, 2.8, 7, 2, false)
