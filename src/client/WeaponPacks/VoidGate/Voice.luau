@@ -12,6 +12,58 @@ local Kit = require(Client.FireballFx.Kit)
 
 local Voice = {}
 
+-- Public Roblox sounds, chosen by measurement (docs/anims/voidgate.md): deep anime swings and slow heavy air, no steel.
+-- { id, volume, pitch from, pitch to, end (s), skip (s) }; the volume evens out how loud each recording is.
+-- the blade, on its way into a door
+Kit.SOUNDS.voidgate_cut = {
+	{ 136694799116695, 0.25, 0.94, 1.02, 0.9, 0 },
+	{ 87664014193053, 0.5, 0.94, 1.02, 0.9, 0.02 },
+	{ 137704256423050, 0.26, 0.86, 0.94, 0.63, 0.12 },
+}
+-- the weight of the haft
+Kit.SOUNDS.voidgate_air = {
+	{ 128243710043038, 0.3, 0.92, 1, 0.9, 0.18 },
+	{ 112611832797358, 0.3, 0.92, 1, 0.9, 0.18 },
+}
+-- a hole opens
+Kit.SOUNDS.voidgate_open = {
+	{ 134847459602515, 0.26, 0.97, 1.05, 1.29, 0.1 },
+	{ 80149824717704, 0.26, 0.97, 1.05, 1.23, 0.1 },
+	{ 120680609141430, 0.26, 0.97, 1.05, 1.4, 0.1 },
+}
+-- and shuts
+Kit.SOUNDS.voidgate_shut = {
+	{ 84148183675350, 1.1, 0.97, 1.05, 1.06, 0.2 },
+	{ 122456159353973, 0.45, 0.97, 1.05, 1.6, 0.3 },
+	{ 100036024295984, 0.18, 0.97, 1.05, 1.35, 0.45 },
+}
+-- the blade, out of the far door
+Kit.SOUNDS.voidgate_far = {
+	{ 137704256423050, 0.28, 1, 1.08, 0.63, 0.12 },
+	{ 135403507559402, 1, 0.96, 1.04, 1.2, 0.12 },
+	{ 85398521321816, 0.24, 0.96, 1.04, 1.3, 0.6 },
+}
+Kit.SOUNDS.voidgate_hit = {
+	{ 89417447908239, 0.26, 0.94, 1.02, 0.45, 0 },
+	{ 123603846132649, 0.4, 0.94, 1.02, 0.74, 0 },
+}
+-- the body of a heavy blow
+Kit.SOUNDS.voidgate_deep = {
+	{ 105687390757163, 0.5, 0.96, 1.04, 1.6, 0 },
+	{ 1837830084, 0.35, 0.96, 1.04, 1.4, 0 },
+}
+-- the ring of open doors
+Kit.SOUNDS.voidgate_hold = { { 115844453107596, 0.7, 0.96, 1, 5, 0.1 } }
+-- all doors shut at once
+Kit.SOUNDS.voidgate_blow = { { 79846925854744, 0.42, 0.97, 1.02, 4.6, 0 } }
+Kit.SOUNDS.voidgate_tail = { { 100622884640901, 0.35, 0.9, 1, 2, 0 } }
+-- the eye of the block
+Kit.SOUNDS.voidgate_guard = {
+	{ 127154353843396, 0.22, 0.95, 1.03, 0.63, 0.08 },
+	{ 121994768439334, 0.5, 0.95, 1.03, 1.19, 0 },
+}
+Kit.SOUNDS.voidgate_break = { { 113369851264002, 0.24, 0.95, 1, 1.5, 0 } }
+
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
 -- Seconds of each blow at normal speed: the blade reaches the near door; it comes out of the far one.
