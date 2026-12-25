@@ -1,37 +1,15 @@
 --!strict
--- The death screen: the world loses its colour and blurs, a pixel "YOU DIED" box with a skull counts down, then the
--- screen fades to white and back as the new character appears. Look and timing from Arczi's pack (docs/CREDITS.md); the
--- server half (limp body, death count, respawn time) is Server.Systems.Death. Your own body also gets a small tumble.
-local GuiService = game:GetService("GuiService")
+-- The death screen: the world loses its colour and blurs, two lines count down on a dim veil, then the screen fades
+-- to white and back as the new character appears. Timing from Arczi's pack (docs/CREDITS.md); the server half (limp
+-- body, death count, respawn time) is Server.Systems.Death. Your own body also gets a small tumble.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
 local Feel = require(script.Parent.Parent.Feel)
-local PixelArt = require(script.Parent.Parent.PixelArt)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
-
-local FONT = Enum.Font.Arcade
-local RED = Color3.fromRGB(198, 40, 40)
-local BLOOD = Color3.fromRGB(150, 15, 15)
-local BONE = Color3.fromRGB(235, 235, 235)
-local GREY = Color3.fromRGB(150, 150, 150)
-local GLITCH_TIME = 0.6
-local DRIPS = 14
-local BRACKET, BRACKET_THICK = 40, 6
-local SKULL = {
-	"00111100",
-	"01111110",
-	"11211211",
-	"11211211",
-	"11111111",
-	"01122110",
-	"00111100",
-	"01011010",
-}
 
 local player = Players.LocalPlayer
 local Death = {}
@@ -58,68 +36,13 @@ local function block(parent: Instance, color: Color3, position: UDim2, size: UDi
 	return frame
 end
 
-local function text(parent: Instance, words: string, size: number, color: Color3, y: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Font = FONT
-	label.Text = words
-	label.TextColor3 = color
-	label.TextSize = size
-	label.Position = UDim2.fromOffset(0, y)
-	label.Size = UDim2.new(1, 0, 0, size + 8)
-	label.Parent = parent
+local function line(parent: Instance, words: string, size: number, title: boolean, y: number): TextLabel
+	local label = Theme.label(parent, words, { size = size, title = title, alignX = Enum.TextXAlignment.Center })
+	label.TextStrokeTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, 0, 0.42, y) -- a little above the middle, clear of the jump button and the top bar
+	label.Size = UDim2.new(1, -32, 0, size + 8)
 	return label
-end
-
-local function brackets(parent: Instance)
-	for _, corner in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
-		for _, size in { Vector2.new(BRACKET, BRACKET_THICK), Vector2.new(BRACKET_THICK, BRACKET) } do
-			local bar = block(parent, RED, UDim2.fromScale(corner.X, corner.Y), UDim2.fromOffset(size.X, size.Y))
-			bar.AnchorPoint = corner
-		end
-	end
-end
-
-local function drips(parent: Instance)
-	for _ = 1, DRIPS do
-		local drip = block(parent, BLOOD, UDim2.fromScale(math.random(1, 99) / 100, 0), UDim2.fromOffset(6, 0))
-		task.delay(math.random() * 0.4, function()
-			tween(drip, 0.8 + math.random() * 0.8, { Size = UDim2.fromOffset(6, math.random(20, 90)) })
-		end)
-	end
-end
-
-local function ember(parent: Instance)
-	local size = math.random(3, 6)
-	local x = math.random(1, 99) / 100
-	local orange = Color3.fromRGB(255, math.random(90, 150), 30)
-	local spark = block(parent, orange, UDim2.new(x, 0, 1, 10), UDim2.fromOffset(size, size))
-	local life = 2 + math.random() * 2
-	tween(spark, life, { Position = UDim2.new(x, 0, 1, -math.random(150, 320)), BackgroundTransparency = 1 })
-	task.delay(life, spark.Destroy, spark)
-end
-
--- The title with a cyan and a red copy that jitter around it for a moment.
-local function title(parent: Instance)
-	local cyan = text(parent, "YOU DIED", 26, Color3.fromRGB(60, 220, 255), 88)
-	local red = text(parent, "YOU DIED", 26, Color3.fromRGB(255, 50, 50), 88)
-	text(parent, "YOU DIED", 26, BONE, 88)
-	cyan.TextTransparency, red.TextTransparency = 0.3, 0.3
-	local passed = 0
-	local link: RBXScriptConnection
-	link = RunService.Heartbeat:Connect(function(dt)
-		passed += dt
-		if passed >= GLITCH_TIME or cyan.Parent == nil or GuiService.ReducedMotionEnabled then
-			link:Disconnect()
-			cyan:Destroy()
-			red:Destroy()
-			return
-		end
-		local jitter = 4 * (1 - passed / GLITCH_TIME)
-		for _, copy in { cyan, red } do
-			copy.Position = UDim2.fromOffset((math.random() * 2 - 1) * jitter, 88 + (math.random() * 2 - 1) * jitter)
-		end
-	end)
 end
 
 local function setWorld(dead: boolean, seconds: number)
@@ -157,39 +80,19 @@ local function show()
 	canvas.Size = UDim2.fromScale(1, 1)
 	canvas.Parent = screen
 	group = canvas
-	brackets(canvas)
-	drips(canvas)
-
-	local box = block(canvas, Color3.fromRGB(20, 20, 26), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(460, 220))
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.BackgroundTransparency = 0.05
-	Theme.stroke(box, RED, 4, 0)
-	local fit = Instance.new("UIScale") -- the box stays inside a phone screen
-	fit.Scale = math.min(1, workspace.CurrentCamera.ViewportSize.X / 520)
-	fit.Parent = box
-	local skull = PixelArt.draw(box, SKULL, 8, { ["1"] = BONE, ["2"] = RED })
-	skull.AnchorPoint = Vector2.new(0.5, 0)
-	skull.Position = UDim2.new(0.5, 0, 0, 14)
-	title(box)
-	local countdown = text(box, "", 12, Color3.fromRGB(210, 210, 210), 140)
-	local deaths = text(box, "", 12, GREY, 170)
-	-- The server counts, so the number may arrive a moment after the death itself.
-	local function showDeaths()
-		deaths.Text = `Deaths: {player:GetAttribute("Deaths") or 1}`
-	end
-	showDeaths()
-	local counted = player:GetAttributeChangedSignal("Deaths"):Connect(showDeaths)
+	line(canvas, "You died", 26, true, -16)
+	local countdown = line(canvas, "", 16, false, 20)
 
 	tween(canvas, 0.5, { GroupTransparency = 0 })
 	setWorld(true, 0.6)
 	task.spawn(function()
 		local ends = os.clock() + BodyConfig.DEATH_SCREEN
 		while ticket == mine and os.clock() < ends do
-			countdown.Text = `Respawning in {math.ceil(ends - os.clock())}...`
-			ember(canvas)
-			task.wait(0.1 + math.random() * 0.15)
+			-- The server counts, so the death's number may arrive a moment after the death itself.
+			countdown.Text =
+				`Respawning in {math.ceil(ends - os.clock())} · death {player:GetAttribute("Deaths") or 1}`
+			task.wait(0.1)
 		end
-		counted:Disconnect()
 		if ticket == mine then
 			tween(white, BodyConfig.DEATH_FADE, { BackgroundTransparency = 0 }, Enum.EasingDirection.In)
 		end
