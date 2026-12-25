@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Chronicle = require(script.Parent.Chronicle)
+local ChronicleWords = require(ReplicatedStorage.Shared.ChronicleWords)
 local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
 local Config = require(ReplicatedStorage.Shared.ReputationConfig)
 local Inventory = require(script.Parent.Inventory)
@@ -198,6 +199,8 @@ function Reputation.rescued(player: Player): number
 	end)
 	rep.score = Config.afterRescue(rep.score)
 	publish(player, rep)
+	-- Only a counted rescue: the note is worth story points. NOBODY is capitalized by the book where it opens a sentence.
+	Chronicle.note("travellerHome", { who = player.UserId, name = ChronicleWords.NOBODY, place = "Hub" })
 	return if Inventory.addGold(player, Config.RESCUE_GOLD) then Config.RESCUE_GOLD else 0
 end
 
