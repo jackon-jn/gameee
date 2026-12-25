@@ -17,7 +17,7 @@ export type Mount = {
 	jump: number, -- upward studs a second
 	seat: number, -- studs from the ground to the rider's root (the client seats the legs on the back)
 	sounds: { call: string, jump: string }, -- Sounds ids
-	skins: { [string]: { look: string } }, -- look = the species Ecosystem.Visuals builds
+	skins: { [string]: { look: string } }, -- look = a key of Ecosystem.LOOK, which Ecosystem.Visuals builds
 	skin: string, -- worn until another is chosen
 }
 export type Saved = { owned: { [string]: boolean }, selected: string, skins: { [string]: string } }

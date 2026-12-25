@@ -1482,7 +1482,7 @@ A mount carries its rider across the world. Each one is a row of data; how it mo
 
 `Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52. `Shared.MountGuard`: how the server judges a ride.
 
-A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins (an EcoKit model or an `Ecosystem` recipe). No land mount reaches the surfing sword's 58 (spec).
+A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins (an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces). No land mount reaches the surfing sword's 58 (spec).
 
 ### Remotes
 
@@ -1502,12 +1502,12 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 - Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
-- Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher than its jump above its last footing; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order; the third time within 30 s the mount is taken away for 10 s. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, and anything done on foot. Riding adds no damage, drop or reward.
+- Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher above its last footing than its jump, or the crest of the steepest ground it climbs, can throw it; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order, and that is a strike; at the third the mount is taken away for 10 s. 30 s of riding in order clear the strikes; getting off and on does not. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, stepping up onto a roof (it is ground), a Blink of up to 60 studs, and anything done on foot. Riding adds no damage, drop or reward.
 
 ### Screens (client `Mount`)
 
 - On touch, a button with the mount's name in the touch row calls it and reads "Ride" while it waits; it then gets on.
-- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and Stag stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 

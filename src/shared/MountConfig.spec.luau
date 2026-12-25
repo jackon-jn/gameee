@@ -1,5 +1,6 @@
 --!strict
 -- Headless spec for the mounts' rows and shared numbers (`lune run test`).
+local Ecosystem = require(script.Parent.Ecosystem)
 local MountConfig = require(script.Parent.MountConfig)
 local SurfConfig = require(script.Parent.SurfConfig)
 
@@ -13,6 +14,9 @@ return function()
 		assert(row.trot < row.gallop, `{id}: a gallop is faster than a trot`)
 		assert(row.gallop < SurfConfig.SPEED, `{id}: sword surfing stays the fastest way over open land`)
 		assert(row.skins[row.skin], `{id}: its default skin exists`)
+		for name, skin in row.skins do
+			assert(Ecosystem.LOOK[skin.look], `{id}: skin {name} can be drawn`)
+		end
 		local speed = 0
 		for _ = 1, 600 do
 			speed = MountConfig.nextSpeed(row, speed, MountConfig.topSpeed(row, true), 1 / 60)

@@ -297,7 +297,7 @@ local function call()
 		Net.fireServer("Mount.Call")
 		task.delay(ANSWER_IN, function()
 			if calling and not ride and ownMount == before then
-				Banners.toast(`The {row.short:lower()} finds no footing here`, nil, Theme.MUTED)
+				Banners.toast(`The {row.short:lower()} cannot come here right now`, nil, Theme.MUTED)
 			end
 		end)
 	else

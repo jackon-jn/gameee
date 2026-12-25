@@ -36,6 +36,18 @@ return function()
 	assert(ride(cheat, 180, 5) == "back" and cheat.at.X < 200, "too fast is put back")
 	assert(ride(cheat, 180, 5) == "back", "and again")
 	assert(ride(cheat, 180, 5) == "off", "the third time loses the mount")
+	-- Getting off and on again wipes nothing.
+	local first = fresh()
+	assert(ride(first, 180, 5) == "back", "put back on the first ride")
+	local second = MountGuard.begin(STAG, first.at, first)
+	assert(ride(second, 180, 5) == "back", "and on the second")
+	local third = MountGuard.begin(STAG, second.at, second)
+	assert(ride(third, 180, 5) == "off", "the third strike counts all of them")
+	assert(MountGuard.begin(STAG, third.at, third).strikes == 0, "a mount that was taken away comes back clean")
+	local hopper = fresh()
+	assert(MountGuard.judge(hopper, STAG, Vector3.new(100, 0, 0), true, TICK) == "ok", "a leap from what was saved up")
+	local after = MountGuard.begin(STAG, hopper.at, hopper)
+	assert(MountGuard.judge(after, STAG, Vector3.new(150, 0, 0), true, TICK) == "back", "is not saved up again")
 	-- Only a little too fast is caught as well, and an hour ago does not count.
 	local sly = fresh()
 	assert(ride(sly, STAG.gallop * 1.3, 60) == "back", "a little too fast, for long")
@@ -52,7 +64,14 @@ return function()
 
 	local jump = fresh()
 	assert(MountGuard.judge(jump, STAG, Vector3.new(5, 7, 0), false, TICK) == "ok", "a jump")
-	assert(MountGuard.judge(jump, STAG, Vector3.new(10, 30, 0), false, TICK) == "back", "climbing the air")
+	assert(MountGuard.judge(jump, STAG, Vector3.new(10, 60, 0), false, TICK) == "back", "climbing the air")
+	-- Up the steepest ground a mount climbs, and off its crest right after a look.
+	local crest, rise = fresh(), STAG.gallop * math.tan(math.acos(MountConfig.STEEP))
+	for look = 1, 6 do
+		local flown = (look - 1) * TICK
+		local at = Vector3.new(STAG.gallop * look * TICK, rise * TICK + rise * flown - 98.1 * flown ^ 2, 0)
+		assert(MountGuard.judge(crest, STAG, at, false, TICK) == "ok", "thrown off a steep crest")
+	end
 	local lift = fresh()
 	assert(MountGuard.judge(lift, STAG, Vector3.new(0, 70, 0), true, TICK) == "ok", "a lift carries the mount")
 	assert(MountGuard.judge(lift, STAG, Vector3.new(0, -500, 0), false, 3) == "ok", "a long fall")

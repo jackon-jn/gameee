@@ -22,9 +22,8 @@ local GROUND_UP = 4 -- studs above the root where the look for ground starts: a 
 local CALL_DOWN = 9 -- studs below the root: lower ground is out of the prompt's reach
 local LEAVE_DOWN = 24 -- the same for a rider getting off, who may be in the middle of a jump
 local TICK = 1 -- seconds between looks at the leash and the wait
-local FOLLOW = 0.25 -- seconds between looks at where a rider is
-local SETTLE = 1 -- the same after putting one back: their client hears of it a moment later
-local HOP = 4 -- studs a mount's hooves may be off the ground and still count as on it
+local SETTLE = 1 -- seconds until the next look at a rider who was put back: their client hears of it a moment later
+local HOP = 4 -- studs a mount's hooves may be off the steepest ground and still count as on it
 
 type Waiting = { part: Part, leavesAt: number }
 
@@ -130,7 +129,7 @@ end
 
 -- True where something carries a land mount: ground under its hooves, a realm's lift or a wind column.
 local function footed(at: Vector3, row: MountConfig.Mount, params: RaycastParams): boolean
-	return workspace:Raycast(at, Vector3.new(0, -(row.seat + HOP), 0), params) ~= nil
+	return workspace:Raycast(at, Vector3.new(0, -(row.seat / MountConfig.STEEP + HOP), 0), params) ~= nil
 		or Realms.liftAt(at) ~= nil
 		or inUpdraft(at)
 end
@@ -200,14 +199,14 @@ end
 
 -- Watches one ride to its end: a rider out of order is put back, and too often loses the mount.
 local function watch(player: Player, root: BasePart, row: MountConfig.Mount, track: MountGuard.Track)
-	local params, last = solidParams(), os.clock()
+	local last = os.clock()
 	while
 		rides[player] == track -- not an earlier ride's loop
 		and player:GetAttribute("Riding") == true
 		and root:IsDescendantOf(workspace)
 	do
 		local now, at = os.clock(), root.Position
-		local verdict = MountGuard.judge(track, row, at, footed(at, row, params), now - last)
+		local verdict = MountGuard.judge(track, row, at, footed(at, row, solidParams()), now - last)
 		last = now
 		if verdict == "back" or verdict == "off" then
 			root.CFrame = root.CFrame.Rotation + track.at
@@ -220,7 +219,7 @@ local function watch(player: Player, root: BasePart, row: MountConfig.Mount, tra
 			end
 			return
 		end
-		task.wait(if verdict == "ok" then FOLLOW else SETTLE)
+		task.wait(if verdict == "ok" then MountGuard.LOOK else SETTLE)
 	end
 end
 
@@ -229,7 +228,7 @@ function ride(player: Player)
 	if mount and root and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
 		local id = mount.part:GetAttribute("MountId") :: string
 		local row = MountConfig.MOUNTS[id]
-		local track = MountGuard.begin(row, mount.part.Position)
+		local track = MountGuard.begin(row, mount.part.Position, rides[player])
 		rides[player] = track
 		player:SetAttribute("MountId", id)
 		player:SetAttribute("MountSkin", mount.part:GetAttribute("MountSkin"))
@@ -240,7 +239,7 @@ function ride(player: Player)
 end
 
 -- Ends the ride. The mount waits where the rider got off, if it can stand there. It stays behind when the rider was
--- moved away (a waystone, a portal, the Watch): it would stand inside them.
+-- moved far away (a waystone, a portal, the Watch): it would stand inside them. A short blink counts as ridden.
 local function getOff(player: Player)
 	if player:GetAttribute("Riding") ~= true then
 		return
