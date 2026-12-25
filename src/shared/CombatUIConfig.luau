@@ -25,36 +25,36 @@ CombatUIConfig.VITALS = { width = 328, touchWidth = 262, text = 16, health = 8, 
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28
 
--- Pixel sizes at scale 1; the touch layout multiplies every size and offset by SCALE.touch.
-CombatUIConfig.SIZES = {
-	attack = 80,
-	ability = 54,
-	small = 34, -- Dash and Quick item
-	skill = 48, -- a skill medallion, with a mouse or gamepad
-} :: { [string]: number }
+-- Pixel sizes: a skill medallion with a mouse or gamepad, and a skill button under a thumb (44 or more).
+CombatUIConfig.SIZES = { skill = 48, touch = 46 }
 
-CombatUIConfig.SCALE = { desktop = 1, touch = 0.72 }
+-- Touch: Q E R F stand on an arc round Roblox's jump button, counted from its left side (0 degrees) up and over it. The
+-- first one is high enough to clear the touch row under it.
+CombatUIConfig.ARC = { radius = 121, first = 25.5, step = 26 }
 
--- Slot centre relative to the Attack centre at scale 1 (+x right, +y down): Q E R F on an arc from
--- the left to the top, Dash and Quick on a row under it.
-CombatUIConfig.OFFSETS = {
-	Attack = { x = 0, y = 0 },
-	Ability1 = { x = -116, y = -20 },
-	Ability2 = { x = -92, y = -73 },
-	Ability3 = { x = -46, y = -109 },
-	Ability4 = { x = 11, y = -117 },
-	Dash = { x = -72, y = 36 },
-	Quick = { x = -122, y = 36 },
-} :: { [string]: { x: number, y: number } }
+-- The jump button, as Roblox places it: 70 px on screens whose short side is 500 or less, 120 px otherwise; `right` and
+-- `bottom` are its centre's distance from those screen edges.
+function CombatUIConfig.jump(big: boolean): { size: number, right: number, bottom: number }
+	return if big then { size = 120, right = 110, bottom = 150 } else { size = 70, right = 60, bottom = 55 }
+end
 
--- Touch hotbar slot size for a screen `width` px wide: the centred bar must end left of the skill cluster, whose
--- leftmost slot is Ability1. Full size on most phones, smaller on narrow ones, never under 28.
+-- The centre of the arc's place `i` (1 is Q), from the right and bottom screen edges.
+function CombatUIConfig.arc(i: number, big: boolean): { right: number, bottom: number }
+	local jump, arc = CombatUIConfig.jump(big), CombatUIConfig.ARC
+	local angle = math.rad(arc.first + (i - 1) * arc.step)
+	return { right = jump.right + arc.radius * math.cos(angle), bottom = jump.bottom + arc.radius * math.sin(angle) }
+end
+
+-- How far the arc reaches in from the right screen edge.
+function CombatUIConfig.touchReach(big: boolean): number
+	return math.ceil(CombatUIConfig.arc(1, big).right + CombatUIConfig.SIZES.touch / 2)
+end
+
+-- Touch hotbar slot size on a phone `width` px wide: the bar must fit left of the skill arc. Where it does not fit
+-- centred it slides left (client Hotbar). Full size on phones, never under 28.
 function CombatUIConfig.touchSlot(width: number): number
 	local bar = CombatUIConfig.HOTBAR
-	local sizes, left = CombatUIConfig.SIZES, CombatUIConfig.OFFSETS.Ability1
-	-- the cluster's Attack centre sits 8 px plus half its size in from the right edge (CombatHud anchorX)
-	local reserve = 8 + (sizes.attack / 2 - left.x + sizes.ability / 2) * CombatUIConfig.SCALE.touch
-	local room = width - 2 * (reserve + bar.gap) - (bar.slots - 1) * bar.gap
+	local room = width - CombatUIConfig.touchReach(false) - 2 * bar.gap - (bar.slots - 1) * bar.gap
 	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
 end
 

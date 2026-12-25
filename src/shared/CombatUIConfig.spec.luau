@@ -9,39 +9,37 @@ return function()
 		assert(not seen[slot.id], `duplicate slot id {slot.id}`)
 		seen[slot.id] = true
 		assert(slot.key ~= "", `{slot.id} has a key label`)
-		assert(CombatUIConfig.OFFSETS[slot.id] ~= nil, `{slot.id} has an offset`)
 		if slot.kind == "ability" then
 			keys ..= slot.key
 		end
 	end
 	assert(keys == "QERF", "four abilities on Q E R F")
-	-- no two slots touch
-	local sizes = CombatUIConfig.SIZES
-	local sizeOf = { attack = sizes.attack, ability = sizes.ability, move = sizes.small, item = sizes.small }
-	for i, a in CombatUIConfig.SLOTS do
-		for j = i + 1, #CombatUIConfig.SLOTS do
-			local b = CombatUIConfig.SLOTS[j]
-			local from, to = CombatUIConfig.OFFSETS[a.id], CombatUIConfig.OFFSETS[b.id]
-			local apart = math.sqrt((from.x - to.x) ^ 2 + (from.y - to.y) ^ 2)
-			assert(apart >= (sizeOf[a.kind] + sizeOf[b.kind]) / 2 + 3, `{a.id} touches {b.id}`)
+	-- the thumb's four buttons: big enough, 8 px apart and 8 px off the jump button and the touch row
+	local size = CombatUIConfig.SIZES.touch
+	assert(size >= 44, "a skill button is a full touch target")
+	for _, big in { false, true } do
+		local jump = CombatUIConfig.jump(big)
+		for i = 1, 4 do
+			local at = CombatUIConfig.arc(i, big)
+			local fromJump = math.sqrt((at.right - jump.right) ^ 2 + (at.bottom - jump.bottom) ^ 2)
+			assert(fromJump - size / 2 - jump.size / 2 >= 8, `skill {i} crowds the jump button`)
+			assert(at.right - size / 2 >= 8, `skill {i} is off the right edge`)
+			assert(at.bottom - size / 2 >= 20 + 56 + 8, `skill {i} is on the touch row`)
+			if i > 1 then
+				local last = CombatUIConfig.arc(i - 1, big)
+				local apart = math.sqrt((at.right - last.right) ^ 2 + (at.bottom - last.bottom) ^ 2)
+				assert(apart - size >= 8, `skills {i - 1} and {i} are under 8 px apart`)
+			end
 		end
 	end
 	assert(CombatUIConfig.HOTBAR.slots == 6, "6 hotbar slots, keys 1 to 6")
 	assert(CombatUIConfig.HOTBAR.touchSlot < CombatUIConfig.HOTBAR.slot, "touch slots are smaller")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
-	assert(CombatUIConfig.SCALE.touch < CombatUIConfig.SCALE.desktop, "touch is smaller")
 	local bar = CombatUIConfig.HOTBAR
-	assert(CombatUIConfig.touchSlot(874) == bar.touchSlot, "a modern phone keeps full-size touch slots")
-	assert(CombatUIConfig.touchSlot(812) == bar.touchSlot, "an 812 px phone keeps full-size touch slots")
-	assert(CombatUIConfig.touchSlot(300) == 28, "touch slots never shrink under 28 px")
-	-- the bar's right end clears the leftmost ability slot (724: an 812 px phone less its notch insets)
-	local reach = 8
-		+ (sizes.attack / 2 - CombatUIConfig.OFFSETS.Ability1.x + sizes.ability / 2) * CombatUIConfig.SCALE.touch
-	for _, width in { 667, 724, 812 } do
-		local size = CombatUIConfig.touchSlot(width)
-		local right = width / 2 + (bar.slots * size + (bar.slots - 1) * bar.gap) / 2
-		assert(right <= width - reach - bar.gap, `{width} px phone: the bar ends at {right}, under the abilities`)
+	for _, width in { 667, 724, 812, 874 } do
+		assert(CombatUIConfig.touchSlot(width) == bar.touchSlot, `a {width} px phone keeps full-size touch slots`)
 	end
+	assert(CombatUIConfig.touchSlot(300) == 28, "touch slots never shrink under 28 px")
 	local full = CombatUIConfig.bottomRow(1280)
 	assert(full.scale == 1, "the hotbar is full size at 1280 px")
 	assert(full.half * 2 == bar.slots * (bar.slot + bar.gap) - bar.gap, "half the hotbar's width")

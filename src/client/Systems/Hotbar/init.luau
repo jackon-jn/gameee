@@ -138,7 +138,10 @@ local function layout()
 		position = UDim2.new(0, docked.x, 1, -docked.bottom)
 	elseif touch then
 		size = CombatUIConfig.touchSlot(width)
-		position = UDim2.new(0.5, 0, 1, -BAR.touchBottom)
+		-- a narrow phone slides the bar left of centre, clear of the skills round the jump button
+		local half = (BAR.slots * size + (BAR.slots - 1) * BAR.gap) / 2
+		local shift = math.min(0, width / 2 - half - CombatUIConfig.touchReach(false) - BAR.gap)
+		position = UDim2.new(0.5, shift, 1, -BAR.touchBottom)
 	else
 		local place = CombatUIConfig.bottomRow(width)
 		size = BAR.slot * place.scale

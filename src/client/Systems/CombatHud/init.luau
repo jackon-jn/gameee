@@ -1,6 +1,6 @@
 --!strict
 -- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
--- gamepad a row, Q E R F; on touch a cluster with Attack and Quick item), chat window placement, and the vitals and the
+-- gamepad a row, Q E R F; on touch an arc round the jump button), chat window placement, and the vitals and the
 -- system menu from the helper modules (the hotbar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
 -- setCooldown, setCount, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
 local GuiService = game:GetService("GuiService")
@@ -46,7 +46,6 @@ type SlotView = {
 	rim: UIStroke,
 	press: UIScale,
 	touch: TextButton?, -- abilities only
-	diameter: number,
 	locked: boolean,
 	mana: number?,
 	tint: Color3,
@@ -60,31 +59,10 @@ local coolingLoop = false
 local started = false
 local pendingSlots: { [string]: SlotInfo } = {} -- setSlot calls that came before start() built the views
 
-local function diameterOf(kind: string): number
-	if kind == "attack" then
-		return CombatUIConfig.SIZES.attack
-	elseif kind == "ability" then
-		return CombatUIConfig.SIZES.ability
-	end
-	return CombatUIConfig.SIZES.small
-end
-
--- The Attack centre's distance from the right screen edge on touch.
-local function anchorX(scale: number): number
-	return 8 + CombatUIConfig.SIZES.attack * scale / 2
-end
-
--- The Attack centre's distance from the bottom screen edge on touch: just above Roblox's jump button (its top is 90 px up
--- on screens whose short side is 500 or less, 210 otherwise), so the arc fills the space under the time chip and clears
--- the touch row (Theme.touchRowPosition).
-local function anchorY(scale: number): number
-	local half = CombatUIConfig.SIZES.attack * scale / 2
-	-- Roblox's jump button sizes itself from this same below-topbar area (the camera's size can lag behind it)
-	if math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y) <= 500 then
-		return 90 + 4 + half
-	end
-	-- the Quick slot hangs lowest; it clears the small 70 px jump sideways but sits over the large 120 px one
-	return 210 + 4 + math.max(half, (CombatUIConfig.OFFSETS.Quick.y + CombatUIConfig.SIZES.small / 2) * scale)
+-- A screen whose short side is over 500 px has Roblox's large jump button.
+local function bigScreen(): boolean
+	local viewport = workspace.CurrentCamera.ViewportSize
+	return math.min(viewport.X, viewport.Y) > 500
 end
 
 -- Width of the skill row.
@@ -143,9 +121,9 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	icon.Parent = frame
 
 	local name = Theme.label(frame, "", { size = 11, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
-	name.Position = UDim2.fromScale(0.1, 0.22)
-	name.Size = UDim2.fromScale(0.8, 0.46)
-	name.TextScaled = true -- a phone's circles are 32 px wide: a long name shrinks instead of losing letters
+	name.Position = UDim2.fromScale(0.04, 0.22)
+	name.Size = UDim2.fromScale(0.92, 0.46)
+	name.TextScaled = true -- a long name shrinks or wraps in the circle
 
 	-- Small text on the circle's top or bottom edge.
 	local function edgeLabel(text: string, color: Color3, y: UDim): TextLabel
@@ -214,7 +192,6 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 		rim = rim,
 		press = press,
 		touch = if index then touchButton(frame, index) else nil,
-		diameter = diameterOf(def.kind),
 		locked = false,
 		tint = Theme.TAN_LIGHT,
 	}
@@ -223,8 +200,7 @@ end
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-	local scale = if touch then CombatUIConfig.SCALE.touch else CombatUIConfig.SCALE.desktop
-	local ax, ay = anchorX(scale), anchorY(scale) -- the Attack centre from the bottom-right corner, on touch
+	local big = bigScreen()
 	local riding = player:GetAttribute("Riding") == true -- a rider has no abilities, and the mount has their keys
 	local width = screen.AbsoluteSize.X
 	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
@@ -245,49 +221,43 @@ local function layout()
 		if view.touch then
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
-		if not touch then
-			local at = table.find(ROW, id)
-			view.frame.Visible = at ~= nil and not riding -- Attack, Dash and Quick keep their keys but need no button
-			if at then
-				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
-				view.frame.Size = UDim2.fromOffset(across, across)
-				view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
-				view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
-			elseif id == "Attack" then -- no button, but the hits to the weapon's power still show, over the row
-				view.count.Position = UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
+		-- Attack, Dash and Quick keep their keys and need no button (a tap on the world attacks)
+		local at = table.find(ROW, id)
+		view.frame.Visible = at ~= nil and not riding
+		if not at then
+			if id == "Attack" then -- the hits to the weapon's power still show, over the skills
+				view.count.Position = if touch
+					then UDim2.new(1, -CombatUIConfig.jump(big).right, 1, -CombatUIConfig.arc(3, big).bottom - 40)
+					else UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
 			end
 			continue
 		end
-		local off = CombatUIConfig.OFFSETS[id]
-		local size = view.diameter * scale
-		view.frame.Size = UDim2.fromOffset(size, size)
-		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
-		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
-		view.frame.Visible = id ~= "Dash" and not (riding and view.def.kind == "ability") -- touch dashes with the Movement button in the thumb row
+		if touch then
+			local spot = CombatUIConfig.arc(at, big)
+			view.frame.Size = UDim2.fromOffset(CombatUIConfig.SIZES.touch, CombatUIConfig.SIZES.touch)
+			view.frame.Position = UDim2.new(1, -spot.right, 1, -spot.bottom)
+			view.count.Position = view.frame.Position + UDim2.fromOffset(0, -CombatUIConfig.SIZES.touch * 0.48)
+		else
+			local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
+			view.frame.Size = UDim2.fromOffset(across, across)
+			view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
+			view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
+		end
 	end
 	Vitals.layout(touch)
 	Menu.layout(touch)
 end
 
--- The bottom-right corner of a rider's extra touch button: left of Attack, where the hidden abilities were, above Quick.
+-- The bottom-right corner of a rider's extra 56 px touch button: on the arc, where the hidden skills were.
 function CombatHud.riderSpot(): UDim2
-	local scale = CombatUIConfig.SCALE.touch
-	local left = anchorX(scale) + CombatUIConfig.SIZES.attack * scale / 2 + 8
-	return UDim2.new(1, -left, 1, -(anchorY(scale) - 10))
+	local spot = CombatUIConfig.arc(2, bigScreen())
+	return UDim2.new(1, -(spot.right - 28), 1, -(spot.bottom - 28))
 end
 
 -- How far the skill cluster reaches in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear.
 function CombatHud.reach(): number
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	if not touch then
-		return EDGE + rowWidth() + 5
-	end
-	local scale = CombatUIConfig.SCALE.touch
-	local far = 0
-	for _, def in CombatUIConfig.SLOTS do
-		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale)
-	end
-	return anchorX(scale) + far
+	return if touch then CombatUIConfig.touchReach(bigScreen()) else EDGE + rowWidth() + 5
 end
 
 -- Greys the skills the player's mana does not cover, and looks again when the first of them is affordable. Only a look:
@@ -374,7 +344,7 @@ local function coolingTick()
 					end
 				elseif view then
 					view.name.TextTransparency = 1 -- the number stands where the name is
-					view.countdown.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
+					view.countdown.Text = tostring(math.ceil(left))
 				end
 			end
 			task.wait(0.1)
