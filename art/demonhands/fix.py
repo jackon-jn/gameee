@@ -33,11 +33,13 @@ text = re.sub(r"(^\t\w+ = \{\n\t\tlength = (?:(?!^\t\},).)*?)^\t\t\tGrip = \{\n.
 
 def lowered(rows, side):
     """The guard of the source clip holds bare fists to the cheeks; big gauntlets need room before the face."""
-    down, out = (np.radians(-6), np.radians(-38)) if side > 0 else (np.radians(-15), np.radians(9))
+    down, out = (np.radians(10), np.radians(-10)) if side > 0 else (np.radians(-15), np.radians(9))
     turn = matrix(np.array([0, 0, 0, 0, 0, out, 0])) @ matrix(np.array([0, 0, 0, 0, down, 0, 0]))
     lines = []
     for line in rows.strip().splitlines():
         row = np.array([float(x) for x in line.strip(" \t,").split(",")])
+        if side > 0:
+            row[3] *= 0.1  # the source pulls this shoulder far back
         m = (turn @ matrix(np.r_[0, 0, 0, 0, row[4:7]]))[:3, :3]
         angle = np.arccos(np.clip((np.trace(m) - 1) / 2, -1, 1))
         axis = np.array([m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]]) / (2 * np.sin(angle))

@@ -194,7 +194,7 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 		task.delay(BLOW - fall, function()
 			Force.gust(function()
 				return if arm.frame then arm.frame else nil
-			end, size, fall + 0.05, 1.8)
+			end, size, fall + 0.05, 1.3)
 		end)
 	end
 	task.delay(BLOW, function()
@@ -216,7 +216,7 @@ local function giant(place: Place, ahead: Vector3, scale: number, own: boolean)
 					at + out * (5.6 + (i % 2) * 1.8) * k,
 					-a + math.pi / 2,
 					(1.1 + 0.35 * (i % 3)) * k,
-					1.1 + 0.05 * i
+					0.8 + 0.05 * i
 				)
 			end)
 		end

@@ -1,7 +1,7 @@
 # The end of build.py: a picture of a piece, or the thin pieces with their baked skins.
 # Every piece: triangles, picture size (0 = no skin, the game colours it), is a mirrored one for the left needed too.
 GAME = {"Gauntlet": (gauntlet, 9800, 1024, True), "Arm": (forearm, 6000, 1024, True), "Digit": (digit, 700, 512, False), "Talon": (talon, 700, 512, False), "Fist": (fist, 3200, 1024, True),
-        "Gust": (gust, 1500, 0, False), "Wave": (wave, 2600, 0, False), "Fangs": (fangs, 1800, 512, False), "Shard": (shard, 8, 0, False)}
+        "Gust": (gust, 1500, 0, False), "Wave": (wave, 2600, 0, False), "Fangs": (fangs, 1800, 512, False), "Shard": (shard, 8, 0, False), "Tail": (tail, 2600, 0, False)}
 
 
 def threads():
@@ -76,7 +76,7 @@ if VIEW in GAME:  # the thin piece, its pictures, and a look at it with them on
                 k = t.nodes.new("ShaderNodeNormalMap"); t.links.new(out, k.inputs["Color"]); out = k.outputs[0]
             t.links.new(out, b.inputs[field])
         t.links.new(b.inputs["Base Color"].links[0].from_socket, b.inputs["Emission Color"])
-    high.hide_render = True; low.hide_render = False; SAMPLES = 12; z = {"Digit": .3, "Talon": .5, "Gust": -1.4, "Wave": 0, "Fangs": .6, "Shard": 0}.get(VIEW, -.45)
+    high.hide_render = True; low.hide_render = False; SAMPLES = 12; z = {"Digit": .3, "Talon": .5, "Gust": -1.4, "Wave": 0, "Fangs": .6, "Shard": 0, "Tail": -1.9}.get(VIEW, -.45)
     render((-3, -11, 3) if VIEW != "Wave" else (-3, -8, 9), (0, 0, z), {"Digit": 1.4, "Talon": 2., "Gauntlet": 3.8, "Shard": 2}.get(VIEW, 5.6), 480, 640, os.path.join(OUT, VIEW + "-look.png"))
     left = None
     if both:

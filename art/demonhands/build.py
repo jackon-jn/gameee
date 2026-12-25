@@ -313,6 +313,17 @@ def fangs():
     return obs
 
 
+def tail():
+    """What the wielder's own eyes see of a cuff: it runs out in torn tongues, as the demon's arms do."""
+    obs = [limb([(0, 0, -1.4, .55, .55), (0, 0, -1.55, .5, .5), (.03, .02, -1.85, .32, .32), (.05, .03, -2.3, .1, .1)], STONE, 20, 14, square=3.4)]
+    for ring, many, r0, z0 in ((0, 13, .5, -1.32), (1, 8, .32, -1.6)):
+        for i in range(many):
+            a = 2*math.pi*(i + random.uniform(-.3, .3))/many; L = random.uniform(.55, 1.15); w = random.uniform(.3, .8)
+            q = lambda k, z, t: (math.sin(a + t)*k*r0, math.cos(a + t)*k*r0, z)
+            obs.append(horn([q(1, z0, 0), q(1.22, z0 - L*.3, w*.3), q(1.1, z0 - L*.7, w*.7), q(.7, z0 - L, w)], random.uniform(.12, .19), STONE, .5, 16, .5, 8))
+    return obs
+
+
 def shard():
     return [mesh("shard", [(0, 0, .7), (.16, .05, .1), (-.05, .15, .05), (-.15, -.06, .16), (.04, -.12, 0), (.02, .02, -.5)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], STONE, False)]
 

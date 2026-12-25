@@ -34,8 +34,8 @@ local pack = {
 	left = WeaponAnims.grip(0):Inverse() * WeaponAnims.grip(90), -- both lie along the forearm
 	form = Stage.GLOW,
 
-	wear = function(held: Held, _model: Model, _second: Model?)
-		return Worn.wear(held.char, rootOf(held.char) or held.root, held.scale)
+	wear = function(held: Held, model: Model, second: Model?)
+		return Worn.wear(held.char, rootOf(held.char) or held.root, held.scale, { model, second :: any })
 	end,
 
 	-- The first draw: the demon tears its arms out of the ground on both sides, closes its fists round the wielder's,
@@ -45,6 +45,7 @@ local pack = {
 		if not root then
 			return
 		end
+		Stage.ready()
 		Worn.rise(held.char, root, held.scale, FORMED)
 		if isOwn(held.char) then
 			Feel.shake(0.35, root.Position, 40)

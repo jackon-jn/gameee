@@ -14,7 +14,11 @@ Stage.EMBER = Color3.fromRGB(255, 122, 46)
 Stage.DEEP = Color3.fromRGB(58, 8, 22)
 
 local ID = "DemonHands"
-local NAMES = { "Arm", "ArmL", "Fist", "FistL", "Digit", "Talon", "Fangs", "Gust", "Wave", "Shard" }
+local NAMES = { "Arm", "ArmL", "Fist", "FistL", "Digit", "Talon", "Fangs", "Gust", "Wave", "Shard", "Tail" }
+local WORN = { "Gauntlet", "GauntletL" } -- what is on the fists: only shown here to have their skins drawn in time
+-- spare copies made at the start, so that the storm need not make them all in one frame
+local STORE: { [string]: number } =
+	{ Fist = 16, FistL = 16, Shard = 40, Digit = 26, Talon = 26, Fangs = 6, Wave = 8, Arm = 3, ArmL = 3, Gust = 2 }
 local KEEP = 60 -- spare copies of one piece
 
 export type Piece = { name: string, part: MeshPart, middle: Vector3, full: Vector3, size: number }
@@ -27,8 +31,10 @@ local function build(): boolean
 		return true
 	end
 	local only: { [string]: boolean } = {}
-	for _, name in NAMES do
-		only[name] = true
+	for _, list in { NAMES, WORN } do
+		for _, name in list do
+			only[name] = true
+		end
 	end
 	local root = Instance.new("Part")
 	local look = WeaponModels.attach(ID, root, CFrame.new(), Instance.new("Folder"), only)
@@ -92,31 +98,6 @@ function Stage.stretch(piece: Piece, frame: CFrame, by: Vector3): CFrame
 	return frame * CFrame.new(piece.middle * by)
 end
 
--- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
--- white for the first seconds.
-function Stage.warm()
-	if not WeaponModels.load(ID) then
-		return
-	end
-	local shown: { Piece } = {}
-	for _, name in NAMES do
-		local piece = Stage.take(name)
-		if piece then
-			piece.part.Transparency = 0.98
-			table.insert(shown, piece)
-		end
-	end
-	Stage.run(8, function()
-		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 5.5, 0, -6)
-		end
-	end, function()
-		for _, piece in shown do
-			Stage.give(piece)
-		end
-	end)
-end
-
 -- Runs `step(seconds so far, dt)` every frame for `life` seconds, then `done`.
 function Stage.run(life: number, step: (t: number, dt: number) -> (), done: (() -> ())?)
 	local t = 0
@@ -143,6 +124,57 @@ end
 -- 1 far from the eye, 0 right before it: big things fade there instead of filling the screen.
 function Stage.clear(position: Vector3): number
 	return math.clamp(((position - workspace.CurrentCamera.CFrame.Position).Magnitude - 2.5) / 3.5, 0, 1)
+end
+
+-- Draws one of each of `names` before the eye for a while, as good as invisible: a skin that was never drawn is plain
+-- white for its first second.
+function Stage.show(names: { string }, seconds: number)
+	local shown: { Piece } = {}
+	for _, name in names do
+		local piece = Stage.take(name)
+		if piece then
+			piece.part.Transparency = 0.98
+			table.insert(shown, piece)
+		end
+	end
+	Stage.run(seconds, function()
+		for i, piece in shown do
+			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new((i - #shown / 2) * 0.9, 0, -6)
+		end
+	end, function()
+		for _, piece in shown do
+			Stage.give(piece)
+		end
+	end)
+end
+
+-- The skins of the two gauntlets, a moment before they are put on.
+function Stage.ready()
+	Stage.show(WORN, 1.5)
+end
+
+-- Loads everything early and fills the store, one copy a frame.
+function Stage.warm()
+	if not WeaponModels.load(ID) then
+		return
+	end
+	Stage.show(NAMES, 8)
+	Stage.show(WORN, 8)
+	for name, many in STORE do
+		for _ = 1, many do
+			local from = templates[name]
+			if from then
+				table.insert(spare[name], {
+					name = name,
+					part = from.part:Clone(),
+					middle = from.middle,
+					full = from.full,
+					size = 1,
+				})
+			end
+			task.wait()
+		end
+	end
 end
 
 return Stage

@@ -77,16 +77,16 @@ function Force.gust(frame: Follow, size: number, seconds: number, long: number)
 		return
 	end
 	local last = frame() or CFrame.new(0, -50, 0)
-	local fade = 0.14
+	local fade = 0.1
 	Stage.run(seconds + fade, function(t)
 		if t < seconds then
 			last = frame() or last
 		end
 		local leave = Stage.ease(t, seconds * 0.6, seconds + fade)
-		local wide = size * (1.05 + 0.35 * leave)
+		local wide = size * (0.85 + 0.35 * leave)
 		piece.part.CFrame =
 			Stage.stretch(piece, last, Vector3.new(wide, size * long * (0.5 + 0.7 * Stage.ease(t, 0, seconds)), wide))
-		piece.part.Transparency = 1 - 0.62 * (1 - leave) * Stage.clear(last.Position)
+		piece.part.Transparency = 1 - 0.4 * (1 - leave) * Stage.clear(last.Position)
 	end, function()
 		Stage.give(piece)
 	end)
@@ -104,7 +104,7 @@ function Force.crown(at: Vector3, way: Vector3, size: number, life: number)
 		local open = 1 - (1 - u) ^ 3
 		local wide = size * (0.35 + 0.75 * open)
 		piece.part.CFrame = Stage.stretch(piece, frame, Vector3.new(wide, size * (1.7 - 1.3 * u), wide))
-		piece.part.Transparency = 1 - 0.8 * (1 - u ^ 2) * Stage.clear(at)
+		piece.part.Transparency = 1 - 0.6 * (1 - u) ^ 1.3 * Stage.clear(at)
 	end, function()
 		Stage.give(piece)
 	end)
@@ -186,7 +186,7 @@ function Force.fangs(at: Vector3, turn: number, size: number, life: number)
 	end)
 end
 
--- A heavy blow on the ground: cracks, a crown lying flat, rocks of the floor itself and a ring of pushed air.
+-- A heavy blow on the ground: cracks, a crown lying flat and a ring of pushed air.
 function Force.ground(at: Vector3, size: number, scale: number, life: number)
 	local floor = Force.crack(at, 7 * size, life)
 	local ground = if floor then floor.position else at
@@ -203,9 +203,6 @@ function Force.ground(at: Vector3, size: number, scale: number, life: number)
 			size * 0.6,
 			1
 		)
-	end
-	if floor then
-		Kit.fling(floor, math.ceil(6 * scale), 30, 0.9 * size)
 	end
 end
 

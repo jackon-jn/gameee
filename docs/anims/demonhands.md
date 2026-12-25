@@ -29,8 +29,8 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, slow, quick, 
 | 2 | `DemonHands2`: right cross | Quaternius UAL1 `Punch_Cross` | straight, right, the hips turn over |
 | 3 | `DemonHands3`: low hook on a long step | Quaternius UAL2 `Melee_Hook`, `Melee_Hook_Rec` | flat, travels |
 | 4 | `DemonHands4`: uppercut out of a dip | Kimodo, own prompt | rises |
-| 5 | `DemonHands5`: leap, both fists into the ground | Kimodo, own prompt | leaves the ground, comes down |
-| 6 | `DemonHands6`: the hundred fists | Kimodo, own prompt; Quaternius UAL1 `Punch_Cross` for the last one | barrage |
+| 5 | `DemonHands5`: leap, both fists into the ground | Mesh2Motion `two-handed-overhead-slam`, with a hop | leaves the ground, comes down |
+| 6 | `DemonHands6`: the hundred fists | five quick punches from Quaternius UAL1 and Kimodo, then UAL2 `OverhandThrow` with a slowed wind-up | barrage, then one haymaker |
 
 ## Effects of a blow
 | Beat | Time | Shape |
@@ -68,6 +68,12 @@ The demon hands come round and stand crossed in front of the player like a gate;
 
 ## Damage
 See `powers` and `moves` in `src/shared/WeaponPacks/DemonHands/init.luau`.
+
+## Sounds
+Anime style, every one public on Roblox; roles and ids in `docs/CREDITS.md` and `Voice.luau`. Swing: deep air. Heavy blows: air, then a second deep layer. The demon growls under blows 3 and 5 and roars at the last fist.
+
+## First person
+The cuffs run out in torn tongues of stone (`Tail`), because the arm inside is not drawn there. The demon arms hover at both edges of the view and strike from there.
 
 ## References (looked at, never committed)
 Stored in the vault: `fists/rotakanji`, `fists/fadewhizz-haymaker` (the user's pick), `fists/axel-serious-punch`. On YouTube: "[YBA] New Visual Effect for Stand Barrages!" by EtherealNinja, "Barrage VFX" by velcrawl.
