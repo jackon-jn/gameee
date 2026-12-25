@@ -119,7 +119,7 @@ function Stage.warm()
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "Sun", "Great", "Eyeball", "Shard1", "Chip1", "Leaf" } do
+	for _, name in NAMES do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98
@@ -128,7 +128,7 @@ function Stage.warm()
 	end
 	Stage.run(8, function()
 		for i, piece in shown do
-			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 3.5, 0, -6)
+			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i % 8 - 3.5, i // 8 - 1.5, -7)
 		end
 	end, function()
 		for _, piece in shown do

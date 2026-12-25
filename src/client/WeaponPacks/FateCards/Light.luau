@@ -117,14 +117,20 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 	end)
 end
 
--- A thin ray that shoots from `from` along `way` (its length: how far). It stays rooted there and thins out.
+-- A thin ray that shoots from `from` along `way` (its length: how far). It stays rooted there, thins out and fades.
 function Light.ray(from: Vector3, way: Vector3, wide: number, life: number)
 	local back, front = make(COMET, 0.5), make(COMET, 0.5)
 	Stage.run(life, function(t)
 		local u = t / life
 		local head = 1 - (1 - u) ^ 4
 		local widest = head * 0.22
-		local thick, lean = wide * (1 - u) ^ 1.5, way * 0.05
+		local thick, lean = wide * (1 - u), way * 0.05
+		local gone = NumberSequence.new(math.clamp((u - 0.4) / 0.5, 0, 1)) -- faded before it is a wire
+		for _, beams in { back, front } do
+			for _, one in beams.list do
+				one.beam.Transparency = gone
+			end
+		end
 		lay(back, from, lean, from + way * widest, lean, 0, thick)
 		lay(front, from + way * widest, lean, from + way * head, lean, thick, 0)
 	end, function()

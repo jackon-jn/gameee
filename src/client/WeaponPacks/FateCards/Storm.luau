@@ -113,11 +113,10 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 		end)
 	end
 	local near = Vector3.new(frame.UpVector.X, 0, frame.UpVector.Z).Unit -- the top of the card points at the wielder
-	Stage.star(middle + up * 1.5, 2.6, Vector3.yAxis, math.ceil(22 * rich))
+	Stage.star(middle + up * 0.5, 2.6, Vector3.yAxis, math.ceil(22 * rich))
 	if not floor then
 		return
 	end
-	Kit.fling(floor, math.ceil(10 * rich), 30, 0.6)
 	for i = 1, 7 do -- light and torn gold run out along the ground; the wielder's side (the first) stays free
 		local way = CFrame.fromAxisAngle(Vector3.yAxis, (i + 0.35 * math.noise(i * 2.3)) / 8 * math.pi * 2) * near
 		local from = floor.position + way * math.max(s * 0.3, inside) + Vector3.new(0, 1.3, 0)
