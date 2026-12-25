@@ -51,7 +51,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
-| `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs |
+| `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs, Rockfall (server) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
 | `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
@@ -1169,7 +1169,7 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. There are no dice.
 - **One hit on a whole limb never breaks it**, whatever its damage: a limb that becomes Sprained is left with exactly `SPRAIN_HEALTH` 20. Any single full boss blow or hard landing on a bare Sprained limb then breaks it. Weaker hits add up instead: a wolf's bite, a knight's blade, a blow that gear took a share of, or most blows of a boss with a broken arm (`PartBreaks` scales them). A Splinted limb is not whole: a stomp breaks it again.
 - A sprain does not heal by itself: a bandage, a teammate, a campfire (see [Crafting and campfire](#crafting-and-campfire-159-contract-2026-12-24)) or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below), and so does a rock from the roof of a mine ([Falling rocks](#falling-rocks-159-contract-2026-12-25)). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
@@ -1276,6 +1276,36 @@ A broken right arm takes the same x0.7 off a pickaxe's or an axe's blow (`Limbs.
 7. A broken right arm: a tier 1 blow does 14 instead of 20.
 8. The Bag card fits and works at phone size.
 9. No errors in the server and client consoles.
+
+## Falling rocks (#159, contract 2026-12-25)
+
+Mining the deepest ore shakes the roof. Numbers and rules: `src/shared/Rockfall.luau`; what a rock does to a leg: `Limbs.SOURCES.Rockfall`. There is no luck in it: the same blow always brings the rock, so a miner can learn it.
+
+- The blow that brings a **starglass** vein (`OreRock`, `Kind` "Starglass") down to half its health loosens one rock over the player nearest to the vein, within 24 studs. One rock for each time the vein is mined; a blow too weak to hurt the vein loosens none.
+- **Warning, 2 s**: a rumble at the spot, dust from the roof and the golem's orange ring on the ground, full when the rock lands. The last blows on the vein take about as long, so staying to finish it is a gamble. A player with two broken legs can still get out (`Limbs.spec`).
+- Whoever is within 5 studs of the spot when it lands hurts the leg that is already worse off, as a hard landing does: the first rock sprains a whole leg, the next breaks that sprained one, gear takes its share. It never takes HP and never breaks a whole leg in one hit.
+- No roof within 120 studs overhead, or no ground under the player: no rock. A vein in the open is safe.
+- The rock is looks only: it does not collide and is gone on landing. Reduced Motion drops the camera shake.
+- Not built: unstable ledges.
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `Rockfall.Warn` | to client, players within 150 studs | `Vector3` floor, `number` roof's height over it, `number` server time it lands | none: the client sends nothing |
+
+### Abuse
+
+- No remote asks for a rock or reports a hit. The server reads the vein's health, picks the spot and measures who is under it from its own positions, so ignoring the warning in a modified client changes nothing.
+- A miner can bring a rock down on a friend who stands nearer to the vein. It costs a leg at most a sprain, everybody near sees and hears it for 2 s, and a vein gives one rock in 20 minutes.
+
+### Proving checks
+
+1. Under a roof: the blow to half health warns, and standing still sprains one leg with no HP lost; the next rock on that leg breaks it.
+2. Stepping out of the ring in time: nothing.
+3. No roof: no warning, no injury. Iron and amethyst: none either.
+4. A vein mined to the end gives one rock; mined again after it came back, one more.
+5. Dead, or 30 studs from the vein: untouched. Two players in the ring both hurt a leg.
+6. Ring, dust and rock can be seen on a cave floor, at phone size too; all of it is gone after the landing.
+7. No errors in the server and client consoles.
 
 ## Part breaks
 
