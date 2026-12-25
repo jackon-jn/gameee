@@ -53,7 +53,7 @@ No ring is a plain circle: each has as many waves as its note. Blow 5 also light
 Later draws take 0.36 s: the bow is torn from the back with one stroke. Put away in 0.62 s. On the back the bow is quiet, with thin strings and no aura.
 
 ## While it is held
-Light swells travel along the limbs, small motes leave the strings, a small crown of sound turns round the plucking wrist, and the floor answers each release.
+Light swells travel along the limbs, small motes leave the strings, before the heavy shots rings of sound gather at the plucking hand, and the floor answers each release.
 
 In first person the arms are hidden, so the bow is held before the camera: aside at rest, ahead in a shot, turned another way for each blow.
 
@@ -66,7 +66,7 @@ A curtain of strings hangs before the player.
 ## The Last Chord (every sixth charged hit)
 | Time after the shot lands | What happens |
 |---|---|
-| 0 | eight strings shoot out of the floor round the target and cross over its head; it is held still |
+| 0 | eight strings shoot out of the floor round the target and lean outward under a crown of sound, like the frame of a harp; it is held still |
 | 0.40, 0.65, 0.90 s | three notes: strings swing, a ring runs up the harp, the floor shows the figure of the note |
 | 0.95 s | the strings tremble; the wall of sound rises ahead of the player |
 | 1.35 s | the wall breaks through the target; the harp is torn apart, crater and cracks |
