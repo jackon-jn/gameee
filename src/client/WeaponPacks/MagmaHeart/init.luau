@@ -420,7 +420,7 @@ local function raise(held: Held)
 					local up = Lava.spring((clock - wait) / 0.13)
 					local since = if ended then clock - ended else 0
 					local at = place * face
-					local size, heat = TILE, 0.6 + 0.4 * wall.shock
+					local size, heat = TILE, 0.88 + 0.12 * wall.shock
 					if wall.burst then -- broken: the tiles fly off
 						local force = if wall.burst == "parry" then 1.5 else 0.45
 						at = CFrame.new(at.Position)

@@ -70,6 +70,7 @@ function Lava.load()
 			part.Name = name
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 			part.CastShadow, part.Massless = false, true
+			part.Color = COLORS[1] -- seen only while the skin is still loading
 			SKIN:Clone().Parent = part
 			pieces[name] = part
 		else
@@ -124,10 +125,11 @@ function Lava.piece(name: string, plain: boolean?): MeshPart?
 end
 
 -- Every piece, almost invisible before the camera for some seconds: a picture that was never drawn is white at first.
+-- One lava piece stays for good, because the engine drops the skin's pictures when nothing in the world wears them.
 function Lava.warm(more: { BasePart })
 	local parts = more
 	for _, piece in pieces do
-		table.insert(parts, piece:Clone())
+		table.insert(parts, 1, piece:Clone())
 	end
 	for _, part in parts do
 		part.Anchored, part.CanCollide, part.CanQuery, part.CastShadow = true, false, false, false
@@ -142,9 +144,14 @@ function Lava.warm(more: { BasePart })
 	end)
 	task.delay(10, function()
 		link:Disconnect()
-		for _, part in parts do
-			part:Destroy()
+		for i = #parts, 2, -1 do
+			parts[i]:Destroy()
 		end
+		local last = parts[1]
+		last.Size *= 0.1
+		RunService.PreRender:Connect(function()
+			last.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
+		end)
 	end)
 end
 

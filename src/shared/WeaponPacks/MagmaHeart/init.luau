@@ -57,9 +57,9 @@ return {
 			},
 			MagmaHeartRise = {
 				body = "MagmaHeartRise",
-				trail = { 0.15, 0.38 },
-				hit = 0.22,
-				gap = 0.56,
+				trail = { 0.3, 0.6 },
+				hit = 0.41,
+				gap = 0.77,
 				step = 4,
 				power = 1,
 			},
