@@ -244,3 +244,14 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Dark Star (weapon pack)
+Copied for now, **to be settled before a public release**.
+
+| Part | Source |
+|---|---|
+| Look of the hammer | after Riot Games' Dark Star Mordekaiser (League of Legends); own model, `art/darkstar/build.py` |
+| Motion of the five blows and the stance | made with Kimodo (NVIDIA Open Model License) |
+| Motion of the block | Mesh2Motion `weapon-block`, CC0 |
+| Pictures of the effects | those of `FireballFx/Kit` and `WeaponFx/SoulKit`, by asset id; several state no licence |
+| Sounds | public Roblox sounds by asset id, listed in `Client.WeaponPacks.DarkStar.Sounds`; several state no licence |

@@ -25,7 +25,7 @@ return {
 			{ "splash", "Tidal Force", 0.3 },
 			{ "ramp", "Accretion", 0.06 },
 			{ "execute", "Event Horizon", 0.3, 0.25 },
-		},
+		} :: { { any } },
 		burst = {
 			name = "Stellar Collapse",
 			text = "Four hits feed the hole in the head. The fifth lets it out: it drags everyone near into its middle, shrinks to a single star and explodes",
@@ -41,7 +41,7 @@ return {
 		moves = {
 			DarkStarScoop = {
 				body = "DarkStarScoop",
-				trail = { 0.16, 0.48 },
+				trail = { 0.2, 0.42 },
 				hit = 0.27,
 				gap = 0.6,
 				step = 4,
@@ -49,7 +49,7 @@ return {
 			},
 			DarkStarSide = {
 				body = "DarkStarSide",
-				trail = { 0.38, 0.68 },
+				trail = { 0.42, 0.64 },
 				hit = 0.58,
 				gap = 0.84,
 				step = 5,
@@ -57,8 +57,8 @@ return {
 			},
 			DarkStarRound = {
 				body = "DarkStarRound",
-				trail = { 0.46, 0.86 },
-				hit = 0.7,
+				trail = { 0.5, 0.84 },
+				hit = 0.71,
 				gap = 1,
 				step = 4,
 				power = 1.1,
@@ -66,8 +66,8 @@ return {
 			},
 			DarkStarLeap = {
 				body = "DarkStarLeap",
-				trail = { 0.42, 0.6 },
-				hit = 0.57,
+				trail = { 0.43, 0.57 },
+				hit = 0.54,
 				gap = 0.86,
 				step = 7,
 				power = 1.3,
@@ -75,7 +75,7 @@ return {
 			},
 			DarkStarCollapse = {
 				body = "DarkStarCollapse",
-				trail = { 0.82, 1.02 },
+				trail = { 0.86, 1.02 },
 				hit = 0.99,
 				gap = 1.5,
 				done = 1.6,
