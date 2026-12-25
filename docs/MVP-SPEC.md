@@ -152,7 +152,7 @@ Flow (character stage and settings tabs: owner's brief of 2026-12-24, issue #156
   Journey does it on the stage: the panel slides away, the aura flares, the camera pushes in, a flash. Then the camera
   and controls return on the spawn pad:
   within 120 studs of the `Hub` Waystone facing the vista, elsewhere the way the character faces. First-timers get the
-  hint "Find the Forge to the west, then take the north-east gate" until the first forge starts, they reach an anvil or
+  hint "Find the Forge" (held back while a new save is still on the arrival hill; refined weapons then point to the north-east gate) until the first forge starts, they reach an anvil or
   walk 500 studs.
 
 Rules:
