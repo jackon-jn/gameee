@@ -299,7 +299,7 @@ function Sandstorm.reveal(char: Model, id: string, handle: BasePart)
 	end)
 end
 
--- Every later drawing: one gust that hands it over.
+-- Every later drawing: one low gust that hands it over; the owner stays in view.
 function Sandstorm.draw(char: Model, handle: BasePart)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not (root and root:IsA("BasePart")) then
@@ -307,7 +307,7 @@ function Sandstorm.draw(char: Model, handle: BasePart)
 	end
 	funnel(function()
 		return if root.Parent then root.Position - Vector3.new(0, 2.8, 0) else nil
-	end, 0.3, 5, 3.4, 1.6, 0.6)
+	end, 0.3, 1.6, 2.8, 4, 0.35)
 	gather(root, handle, 6, 0.32, 4)
 	Kit.play("sand_gust", root, { volume = 0.5, pitch = 1.2 })
 	task.delay(0.3, function()
@@ -422,6 +422,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 			* CFrame.Angles(0, 9 * (1 - k) ^ 2, 0)
 		if fall > 0 and not streak then
 			streak = Kit.trail(core.Position, glow, 5, 0.22)
+			wind:stop(0.12) -- a breath of quiet makes the strike bigger
 		end
 		if streak then
 			streak.Position = core.Position
@@ -432,9 +433,9 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		end
 		-- the strike: the tornado is torn open and thrown over the floor
 		wind:stop(0.25)
-		Kit.play("sand_strike", ground, { volume = 1.7 })
-		Kit.play("soul_thump", ground, { volume = 1.4 })
-		Kit.play("sand_hit", ground)
+		Kit.play("sand_strike", ground, { volume = 1.3 })
+		Kit.play("soul_thump", ground, { volume = 1.1 })
+		Kit.play("sand_hit", ground, { volume = 0.6 })
 		task.delay(0.08, Kit.play, "sand_rumble", ground)
 		Kit.burst(SoulKit.STAR, CFrame.new(ground + Vector3.new(0, 3, 0)), CORE, 1.4, 1)
 		Kit.flash(ground + Vector3.new(0, 4, 0), glow, 24)

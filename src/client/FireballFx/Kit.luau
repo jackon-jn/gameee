@@ -828,6 +828,27 @@ local ROLL_MIN = 12 -- studs at full volume
 local ROLL_MAX = 120 -- studs where a sound is gone
 local lastVariant: { [string]: number } = {}
 
+-- Every effect sound runs through one limiter: layers that are fine alone clip together when they land beside the listener.
+local mix: SoundGroup? = nil
+local function getMix(): SoundGroup
+	if mix then
+		return mix
+	end
+	local group = Instance.new("SoundGroup")
+	group.Name = "Effects"
+	group.Volume = 0.9
+	local limiter = Instance.new("CompressorSoundEffect")
+	limiter.Threshold = -3 -- lower flattens the big blows down to the small ones
+	limiter.Ratio = 12
+	limiter.Attack = 0.001
+	limiter.Release = 0.12
+	limiter.GainMakeup = 0
+	limiter.Parent = group
+	group.Parent = game:GetService("SoundService")
+	mix = group
+	return group
+end
+
 export type SoundOptions = { volume: number?, pitch: number? }
 export type Handle = { stop: (self: Handle, fade: number?) -> () }
 local NO_HANDLE: Handle = { stop = function() end }
@@ -846,6 +867,7 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	local variant = variants[index]
 	local sound = Instance.new("Sound")
 	sound.Name = role
+	sound.SoundGroup = getMix()
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = ROLL_MIN
 	sound.RollOffMaxDistance = ROLL_MAX
