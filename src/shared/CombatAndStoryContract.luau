@@ -295,6 +295,7 @@ Contract.HOOKS = {
 		"meadowgate",
 		"nightFalls",
 		"seal",
+		"told",
 		"trapFell",
 		"wardenFell",
 		"way",
