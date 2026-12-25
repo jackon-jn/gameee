@@ -7,10 +7,12 @@ return function(Kit: any): string
 	local centre: Vector2 = village.centre
 	local folder = Kit.folder(Kit.area("Millbrook", "jackon-jn"), "Grey")
 	Kit.clear(folder)
+	local into: Instance = folder -- the slot model being built
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.IgnoreWater = true
 	local function ground(x: number, z: number): number
 		local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), params)
 		return if hit then hit.Position.Y else 0
@@ -21,6 +23,7 @@ return function(Kit: any): string
 		part.Material = Enum.Material.SmoothPlastic
 		part.MaterialVariant = ""
 		part.Color = color
+		part.CanTouch = false
 		count += 1
 		return part
 	end
@@ -29,13 +32,13 @@ return function(Kit: any): string
 	local WHEAT: Color3 = village.accent -- the one colour: wheat, thatch and banners
 
 	local function box(size: Vector3, cf: CFrame, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.part(folder, "Piece", size, cf, "HStone", collide), color)
+		return paint(Kit.part(into, "Piece", size, cf, "HStone", collide), color)
 	end
 	local function column(at: Vector3, height: number, width: number, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.column(folder, "Piece", at, height, width, "HStone", collide), color)
+		return paint(Kit.column(into, "Piece", at, height, width, "HStone", collide), color)
 	end
-	local function cylinder(size: Vector3, cf: CFrame, color: Color3) -- lying: its axis is the X of `cf`
-		(box(size, cf, color) :: Part).Shape = Enum.PartType.Cylinder
+	local function cylinder(size: Vector3, cf: CFrame, color: Color3, collide: boolean?) -- lying: axis is X of `cf`
+		(box(size, cf, color, collide) :: Part).Shape = Enum.PartType.Cylinder
 	end
 
 	-- A spot from Villages, as studs from the centre, on the ground.
@@ -56,7 +59,7 @@ return function(Kit: any): string
 				* CFrame.new(s * (width / 4 + 0.75), eave + rise / 2, 0)
 				* CFrame.Angles(0, -s * math.pi / 2, 0)
 			local size = Vector3.new(depth + 2, rise, width / 2 + 1.5)
-			paint(Kit.wedge(folder, "Thatch", size, cf, "HStone"), WHEAT)
+			paint(Kit.wedge(into, "Thatch", size, cf, "HStone"), WHEAT)
 		end
 	end
 	local function door(frame: CFrame, depth: number)
@@ -78,13 +81,17 @@ return function(Kit: any): string
 		box(Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
 	end
 
+	local function small(part: BasePart)
+		Kit.small(folder, part)
+	end
+
 	-- Six cottages, in the order of Villages.homes: gap from spot to door wall, width, depth, wall, roof rise, twist
 	-- (deg), chimney side (0 = none), and `back` where "away from the meeting place" would put the house on a road.
 	local COTTAGES: { { any } } = {
 		{ 1.5, 15, 13, 10, 11, 7, 1 },
 		{ 1.5, 17, 14, 11, 13, -8, 0 },
 		{ 1.5, 14, 12, 9.5, 12, 5, -1 },
-		{ 9, 15, 13, 10, 9, 0, 1, Vector2.new(1, 1) }, -- its spot is 5.5 studs from the middle of the capital road
+		{ 1.5, 15, 13, 10, 9, 0, 1, Vector2.new(1, 1) }, -- turned away from the capital road
 		{ 1.5, 18, 15, 12, 11, -6, -1 },
 		{ 1.5, 13, 13, 9, 13, 9, 0 },
 	}
@@ -94,6 +101,7 @@ return function(Kit: any): string
 		local away: Vector2 = c[8] or (spot - village.meeting).Unit
 		local turned = CFrame.Angles(0, math.rad(twist), 0) * Vector3.new(away.X, 0, away.Y)
 		local frame = behind(spot, Vector2.new(turned.X, turned.Z), gap, depth)
+		into = Kit.slot(folder, "MillbrookCottage", frame)
 		house(frame, width, depth, height, rise)
 		if side ~= 0 then
 			chimney(frame, side * width / 4, depth / 4, height + rise)
@@ -103,6 +111,7 @@ return function(Kit: any): string
 	-- The windmill (work spot 1): a tapered tower, a cap and four long sails facing the meeting place.
 	local millSpot: Vector2 = village.work[1]
 	local mill = behind(millSpot, millSpot - village.meeting, 1.5, 22)
+	into = Kit.slot(folder, "MillbrookWindmill", mill)
 	for i = 0, 5 do
 		column(mill.Position + Vector3.yAxis * (i * 9 - 1), if i == 0 then 10 else 9, 22 - i * 1.8, PLASTER)
 	end
@@ -111,61 +120,70 @@ return function(Kit: any): string
 	roof(mill, 14, 15, 54, 11)
 	local hub = mill * CFrame.new(0, 56, -11)
 	box(Vector3.new(2.5, 2.5, 6), hub * CFrame.new(0, 0, 2), TIMBER, false)
+	local sails = Kit.model(into, "Sails")
+	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0) -- HubFx turns round the pivot's up axis
+	sails.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	Kit.tag(sails, "Hover", { Hover = true, Spin = 360 / 11.5, HoverRange = 600 })
+	local whole = into
+	into = sails
 	for i = 0, 3 do
 		local arm = hub * CFrame.Angles(0, 0, math.rad(45 + i * 90))
 		box(Vector3.new(1.2, 35, 1.2), arm * CFrame.new(0, 17.5, -0.6), TIMBER, false)
 		box(Vector3.new(7, 27, 0.4), arm * CFrame.new(3.8, 20, -0.6), PLASTER, false)
 	end
+	into = whole
 
 	-- The bakery (work spot 2), turned south of the capital road, with its domed oven on the far side from the road.
 	local bakery = behind(village.work[2], Vector2.new(1, 1), 4, 14)
+	into = Kit.slot(folder, "MillbrookBakery", bakery)
 	house(bakery, 18, 14, 11, 9)
 	chimney(bakery, -5, 3, 24)
 	local oven = (bakery * CFrame.new(-13, 0, 0)).Position
 	column(oven - Vector3.yAxis, 4, 8, STONE)
-	paint(Kit.ball(folder, "Oven", oven + Vector3.yAxis * 3, 8, "HStone"), STONE)
+	paint(Kit.ball(into, "Oven", oven + Vector3.yAxis * 3, 8, "HStone"), STONE)
 	column(oven + Vector3.yAxis * 6, 7, 2, STONE)
 
 	-- The inn (work spot 3): two storeys, door north onto the Pilgrim Road, which runs past its spot.
-	local inn = behind(village.work[3], Vector2.new(0, 1), 9, 16)
+	local inn = behind(village.work[3], Vector2.new(0, 1), 2, 16)
+	into = Kit.slot(folder, "MillbrookInn", inn)
 	house(inn, 24, 16, 19, 11)
 	box(Vector3.new(25.4, 1, 17.4), inn * CFrame.new(0, 9.5, 0), TIMBER, false)
 	for _, x in { -8, -3, 3, 8 } do
-		box(Vector3.new(2.6, 3.4, 0.4), inn * CFrame.new(x, 14, -8.1), TIMBER, false)
+		small(box(Vector3.new(2.6, 3.4, 0.4), inn * CFrame.new(x, 14, -8.1), TIMBER, false))
 	end
 	chimney(inn, 8, 4, 33)
 	box(Vector3.new(0.5, 0.5, 5), inn * CFrame.new(7, 9, -10.5), TIMBER, false)
 	box(Vector3.new(0.4, 3.4, 3.6), inn * CFrame.new(7, 7, -11), WHEAT, false)
 
-	-- Three wheat fields round the last work spots (offsets x0, z0, x1, z1), each open on its village (east) side.
+	into = folder
+	-- Three wheat fields round the last work spots (offsets x0, z0, x1, z1), each with no rail on its village (east) side.
 	local rng = Random.new(1267)
 	local function fence(x0: number, z0: number, x1: number, z1: number)
 		local a, b = at(x0, z0), at(x1, z1)
 		for _, y in { 1.4, 2.8 } do
 			local lift = Vector3.yAxis * y
-			box(Vector3.new(0.4, 0.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2 + lift, b + lift), WOOD)
+			small(box(Vector3.new(0.4, 0.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2 + lift, b + lift), WOOD))
 		end
 		local n = math.ceil((b - a).Magnitude / 8)
 		for i = 0, n do
-			box(Vector3.new(0.7, 3.6, 0.7), CFrame.new(a:Lerp(b, i / n) + Vector3.yAxis * 1.6), WOOD, false)
+			small(box(Vector3.new(0.7, 3.6, 0.7), CFrame.new(a:Lerp(b, i / n) + Vector3.yAxis * 1.6), WOOD, false))
 		end
 	end
-	for i, f in { { -126, 20, -94, 48 }, { -116, 74, -80, 104 }, { -146, -30, -112, -4 } } do
+	for i, f in { { -126, 20, -94, 48 }, { -116, 74, -80, 104 }, { -146, -34, -112, -8 } } do
 		local x0, z0, x1, z1 = f[1], f[2], f[3], f[4]
 		fence(x0, z0, x1, z0)
 		fence(x0, z1, x1, z1)
 		fence(x0, z0, x0, z1)
-		fence(x1, z0, x1, (z0 + z1) / 2 - 4)
-		fence(x1, (z0 + z1) / 2 + 4, x1, z1)
 		local spot: Vector2 = village.work[3 + i] - centre
-		for x = x0 + 3, x1 - 3, 5 do
-			for z = z0 + 3, z1 - 3, 5 do
+		for x = x0 + 3, x1 - 3, 6.5 do
+			for z = z0 + 3, z1 - 3, 6.5 do
 				local p = Vector2.new(x + rng:NextNumber(-1.5, 1.5), z + rng:NextNumber(-1.5, 1.5))
 				if (p - spot).Magnitude > 4 then
 					local h = rng:NextNumber(2.5, 4)
 					local cf = CFrame.new(at(p.X, p.Y) + Vector3.yAxis * h / 2)
 					local turn = CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
-					box(Vector3.new(rng:NextNumber(2.5, 4), h, rng:NextNumber(1.5, 3)), cf * turn, WHEAT, false)
+					local size = Vector3.new(rng:NextNumber(3, 5), h, rng:NextNumber(2, 3.5))
+					small(box(size, cf * turn, WHEAT, false))
 				end
 			end
 		end
@@ -185,9 +203,9 @@ return function(Kit: any): string
 	for _, p in { Vector2.new(16, -24), Vector2.new(-18, 18) } do
 		local foot = at(p.X, p.Y)
 		column(foot, 16, 0.8, TIMBER)
-		box(Vector3.new(4, 7, 0.3), CFrame.new(foot + Vector3.new(2.3, 12, 0)), WHEAT, false)
+		small(box(Vector3.new(4, 7, 0.3), CFrame.new(foot + Vector3.new(2.3, 12, 0)), WHEAT, false))
 	end
-	local cart = CFrame.new(at(46, 44)) * CFrame.Angles(0, math.rad(34), 0)
+	local cart = CFrame.new(at(40, 54)) * CFrame.Angles(0, math.rad(34), 0)
 	box(Vector3.new(5, 1.6, 8), cart * CFrame.new(0, 3, 0), WOOD)
 	box(Vector3.new(4.4, 1.8, 7), cart * CFrame.new(0, 4.6, 0), WHEAT)
 	for _, x in { -3, 3 } do
@@ -196,8 +214,12 @@ return function(Kit: any): string
 	end
 	for _, b in { { -84, 40, 20, 0 }, { -83, 35, -35, 0 }, { -84, 38, 5, 3.6 }, { 54, 40, 70, 0 } } do
 		local cf = CFrame.new(at(b[1], b[2]) + Vector3.yAxis * (2 + b[4])) * CFrame.Angles(0, math.rad(b[3]), 0)
-		cylinder(Vector3.new(4.5, 4, 4), cf, WHEAT)
+		cylinder(Vector3.new(4.5, 4, 4), cf, WHEAT, false)
 	end
+
+	Kit.furnish(village, ground, function(size, cf, grey, collide)
+		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
+	end)
 
 	return `{count} parts, windmill sails to y {math.round(hub.Position.Y + 25)}`
 end

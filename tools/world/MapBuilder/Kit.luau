@@ -87,6 +87,57 @@ function Kit.model(parent: Instance, name: string): Model
 	return m
 end
 
+-- A place waiting for a mesh (docs/spec/MESH_PLACEHOLDERS.md). `pivot` is the middle of its footprint on the ground.
+function Kit.slot(parent: Instance, name: string, pivot: CFrame): Model
+	local m = Kit.model(parent, name .. "Slot")
+	m:SetAttribute("MeshSlot", name)
+	m.WorldPivot = pivot
+	return m
+end
+
+-- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
+function Kit.small(folder: Instance, part: BasePart): BasePart
+	local small = Kit.folder(folder, "Small")
+	small:AddTag("FarCull")
+	part.CastShadow = false
+	part.Parent = small
+	return part
+end
+
+-- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
+-- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
+-- own; `ground` gives the standing height at a world X, Z.
+function Kit.furnish(
+	village: any,
+	ground: (number, number) -> number,
+	box: (Vector3, CFrame, number, boolean) -> BasePart
+)
+	local function at(p: Vector2): Vector3
+		return Vector3.new(p.X, ground(p.X, p.Y), p.Y)
+	end
+	local centre: Vector2, meeting: Vector2 = village.centre, village.meeting
+	local square = box(Vector3.new(0.3, 40, 40), CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2), 150, false)
+	square.Shape = Enum.PartType.Cylinder
+	square.CastShadow = false
+	for _, spot in village.stalls :: { Vector2 } do
+		local foot = at(spot + (meeting - spot).Unit * 4)
+		local look = Vector3.new(meeting.X, foot.Y, meeting.Y)
+		box(Vector3.new(7, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
+	end
+	for _, spot in village.work :: { Vector2 } do
+		local away = (spot - meeting).Unit
+		local foot = at(spot + Vector2.new(-away.Y, away.X) * 4)
+		local look = Vector3.new(spot.X, foot.Y, spot.Y)
+		box(Vector3.new(5, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
+	end
+	local foot = at(meeting + (meeting - centre).Unit * 4)
+	local facing = CFrame.lookAt(foot, Vector3.new(meeting.X, foot.Y, meeting.Y))
+	for _, x in { -2.5, 2.5 } do
+		box(Vector3.new(0.5, 6, 0.5), facing * CFrame.new(x, 3, 0), 90, false)
+	end
+	box(Vector3.new(6, 3.4, 0.5), facing * CFrame.new(0, 4.4, 0), 205, false)
+end
+
 -- Removes every child of a folder so a builder can run again from scratch.
 function Kit.clear(folder: Instance)
 	for i, c in folder:GetChildren() do

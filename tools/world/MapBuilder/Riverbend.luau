@@ -1,8 +1,8 @@
 --!strict
 -- Grey model of Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): stilt houses under overturned-boat
 -- roofs, plank walks, jetties, pulled-up boats, drying nets, hide tents and one tall mast, so the outline alone reads at
--- 300 studs. Parts only, for the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and
--- touches nothing else. The land is dry: the boats and jetties face south, towards Mirror Tarn.
+-- 300 studs. For the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs a
+-- shallow terrain pond south of the village, under the plank walk, jetties and boats; it touches nothing else.
 return function(Kit: any): string
 	local V: any = Kit.shared("Villages").villageRiverbend
 	local centre: Vector2 = V.centre
@@ -12,18 +12,37 @@ return function(Kit: any): string
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
-	-- The terrain point at an offset from the village centre (x east, z south).
+	params.IgnoreWater = true
+	-- shortcut: the pond takes its water level from the village centre; a slope there needs a level shelf first.
+	local POND, RADIUS, DEPTH = Vector2.new(0, 122), 80, 3
+	-- The standing height at an offset from the village centre (x east, z south): the water's surface over the pond.
+	local level: number? = nil
 	local function ground(x: number, z: number): Vector3
 		local wx, wz = centre.X + x, centre.Y + z
 		local hit = workspace:Raycast(Vector3.new(wx, 600, wz), Vector3.new(0, -900, 0), params)
-		return Vector3.new(wx, if hit then hit.Position.Y else 0, wz)
+		local y = if hit then hit.Position.Y else 0
+		if level and (Vector2.new(x, z) - POND).Magnitude < RADIUS then
+			y = level
+		end
+		return Vector3.new(wx, y, wz)
 	end
+	local water = ground(0, 0).Y
+	level = water
+	local function fill(bottom: number, height: number, material: Enum.Material)
+		local at = Vector3.new(centre.X + POND.X, water + bottom + height / 2, centre.Y + POND.Y)
+		workspace.Terrain:FillCylinder(CFrame.new(at), height, RADIUS, material)
+	end
+	fill(-DEPTH, DEPTH + 4, Enum.Material.Air)
+	fill(-DEPTH - 4, 4, Enum.Material.Sand)
+	fill(-DEPTH, DEPTH, Enum.Material.Water)
 
+	local into: Instance = folder -- the slot model being built
 	local count = 0
 	local function paint(part: BasePart, color: Color3): BasePart
 		part.Material = Enum.Material.SmoothPlastic
 		part.MaterialVariant = ""
 		part.Color = color
+		part.CanTouch = false
 		count += 1
 		return part
 	end
@@ -32,13 +51,16 @@ return function(Kit: any): string
 	local TEAL = Color3.fromRGB(52, 140, 132) -- the one colour: doors, sails and banners
 
 	local function box(size: Vector3, cf: CFrame, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.part(folder, "Piece", size, cf, "HStone", collide), color)
+		return paint(Kit.part(into, "Piece", size, cf, "HStone", collide), color)
 	end
 	local function column(at: Vector3, height: number, width: number, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.column(folder, "Piece", at, height, width, "HStone", collide), color)
+		return paint(Kit.column(into, "Piece", at, height, width, "HStone", collide), color)
 	end
-	local function beam(a: Vector3, b: Vector3, thick: number, color: Color3, collide: boolean?)
-		box(Vector3.new(thick, thick, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, collide)
+	local function small(part: BasePart)
+		Kit.small(folder, part)
+	end
+	local function beam(a: Vector3, b: Vector3, thick: number, color: Color3, collide: boolean?): BasePart
+		return box(Vector3.new(thick, thick, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, collide)
 	end
 	-- A walkable plank from a to b; both points are on its top face.
 	local function plank(a: Vector3, b: Vector3, width: number)
@@ -46,22 +68,22 @@ return function(Kit: any): string
 	end
 	-- A boat hull, keel up: three shrinking layers, each pointed at both ends. `cf` is the middle of the gunwale, the
 	-- keel runs along its Z. Turned over (roll pi) it is a boat on the beach.
-	local function hull(cf: CFrame, length: number, width: number, height: number)
+	local function hull(cf: CFrame, length: number, width: number, height: number, collide: boolean?)
 		local t = height / 3
 		for i, scale in { 1, 0.8, 0.5 } do
 			local w, mid, tip = width * scale, length * (0.56 - i * 0.04), length * (0.24 - i * 0.02)
 			local y = (i - 0.5) * t
-			box(Vector3.new(w, t, mid), cf * CFrame.new(0, y, 0), TAR)
+			box(Vector3.new(w, t, mid), cf * CFrame.new(0, y, 0), TAR, collide)
 			for _, yaw in { 0, math.pi } do
 				for _, s in { -1, 1 } do
 					local half = cf * CFrame.Angles(0, yaw, 0) * CFrame.new(s * w / 4, y, -(mid + tip) / 2)
 					local size = Vector3.new(t, w / 2, tip)
 					local at = half * CFrame.Angles(0, 0, -s * math.pi / 2)
-					paint(Kit.wedge(folder, "Piece", size, at, "HStone"), TAR)
+					paint(Kit.wedge(into, "Piece", size, at, "HStone", collide), TAR)
 				end
 			end
 		end
-		box(Vector3.new(0.8, 0.8, length * 0.8), cf * CFrame.new(0, height + 0.2, 0), DARK)
+		box(Vector3.new(0.8, 0.8, length * 0.8), cf * CFrame.new(0, height + 0.2, 0), DARK, collide)
 	end
 
 	-- one per Villages home: heading out from the door spot (deg), deck height, deck depth, width, roof sideways (1)
@@ -81,6 +103,7 @@ return function(Kit: any): string
 		local run = up * 1.8 -- about 29 degrees
 		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
 		local frame = CFrame.lookAt(foot, foot + out) + Vector3.yAxis * up
+		into = Kit.slot(folder, "RiverbendHouse", CFrame.lookAt(foot, foot + out))
 		plank(foot, frame * Vector3.new(0, 0, -run), 5)
 		box(Vector3.new(width, 1, depth), frame * CFrame.new(0, -0.5, -run - depth / 2), WOOD)
 		for _, x in { -width / 2 + 1, width / 2 - 1 } do
@@ -99,15 +122,15 @@ return function(Kit: any): string
 		hull(roof, ridge + 8, beamWidth + 3.5, 4 + i % 2)
 	end
 
-	-- Stalls: the keeper stands on the spot, the counter is towards the meeting place, a boat awning hangs behind.
+	into = folder
+	-- Stalls: the keeper stands on the spot, a boat awning hangs behind.
 	for i, spot in V.stalls do
 		local at = ground(spot.X - centre.X, spot.Y - centre.Y)
 		local cf = CFrame.lookAt(at, Vector3.new(V.meeting.X, at.Y, V.meeting.Y))
-		box(Vector3.new(7 + i, 3, 2), cf * CFrame.new(0, 1.5, -4), WOOD)
 		for _, x in { -4.5, 4.5 } do
 			box(Vector3.new(0.8, 9 + i, 0.8), cf * CFrame.new(x, (9 + i) / 2, 3), DARK)
 		end
-		hull(cf * CFrame.new(0, 9 + i, 1) * CFrame.Angles(0, math.pi / 2, 0), 11 + i, 6, 2.4)
+		hull(cf * CFrame.new(0, 9 + i, 1) * CFrame.Angles(0, math.pi / 2, 0), 11 + i, 6, 2.4, false)
 	end
 
 	-- Plank walk along the south bank, with three jetties running out towards the water.
@@ -126,16 +149,22 @@ return function(Kit: any): string
 		plank(start, start + Vector3.new(0, 0, j[3]), 7)
 		for d = 0, j[3], 8 do
 			for _, x in { -3.8, 3.8 } do
-				column(Vector3.new(start.X + x, from.Y - 2, start.Z + d), 6 + d % 3, 1.1, DARK)
+				small(column(Vector3.new(start.X + x, from.Y - 4, start.Z + d), 8 + d % 3, 1.1, DARK))
 			end
 		end
 	end
 
 	-- Boats pulled up: x, z, heading (deg), length
 	for _, b in
-		{ { -68, 100, 20, 17 }, { -16, 116, -35, 13 }, { 26, 112, 12, 20 }, { 66, 96, -55, 15 }, { -108, 74, 70, 12 } }
+		{
+			{ -68, 100, 20, 17 },
+			{ -16, 116, -35, 13 },
+			{ 26, 112, 12, 20 },
+			{ -52, 150, -55, 15 },
+			{ -108, 74, 70, 12 },
+		}
 	do
-		local at = ground(b[1], b[2]) + Vector3.yAxis * 2.4
+		local at = ground(b[1], b[2]) + Vector3.yAxis * 1.8
 		hull(
 			CFrame.new(at) * CFrame.Angles(0, math.rad(b[3]), 0) * CFrame.Angles(0, 0, math.pi + 0.15),
 			b[4],
@@ -143,6 +172,19 @@ return function(Kit: any): string
 			2.4
 		)
 	end
+
+	-- The waterwheel, standing in the pond.
+	local axle = ground(58, 96) + Vector3.yAxis * 11
+	into = Kit.slot(folder, "Waterwheel", CFrame.new(axle - Vector3.yAxis * 11))
+	for k = 0, 7 do
+		local arm = CFrame.new(axle) * CFrame.Angles(0, 0, math.rad(k * 45))
+		box(Vector3.new(1, 13, 1), arm * CFrame.new(0, 6.5, 0), DARK, false)
+		box(Vector3.new(10, 1, 6), arm * CFrame.new(0, 12.5, 0), WOOD, false)
+	end
+	for _, z in { -4.5, 4.5 } do
+		box(Vector3.new(2, 14, 1.5), CFrame.new(axle + Vector3.new(0, -7, z)), DARK)
+	end
+	into = folder
 
 	-- Drying nets: x, z, heading (deg), width
 	for _, n in
@@ -155,16 +197,11 @@ return function(Kit: any): string
 		end
 		beam(cf * Vector3.new(-half - 1, 10, 0), cf * Vector3.new(half + 1, 10, 0), 0.6, DARK)
 		for x = -half + 1.5, half - 1.5, 2 do
-			beam(cf * Vector3.new(x, 10, 0), cf * Vector3.new(x, 2 + x % 3, 1.5), 0.2, HIDE, false)
+			small(beam(cf * Vector3.new(x, 10, 0), cf * Vector3.new(x, 2 + x % 3, 1.5), 0.2, HIDE, false))
 		end
 		for y = 4, 8, 2 do
-			beam(
-				cf * Vector3.new(-half, y, (10 - y) * 0.18),
-				cf * Vector3.new(half, y, (10 - y) * 0.18),
-				0.2,
-				HIDE,
-				false
-			)
+			local z = (10 - y) * 0.18
+			small(beam(cf * Vector3.new(-half, y, z), cf * Vector3.new(half, y, z), 0.2, HIDE, false))
 		end
 	end
 
@@ -193,6 +230,7 @@ return function(Kit: any): string
 	local function high(x: number, y: number): Vector3
 		return base + Vector3.new(x, y, 0)
 	end
+	into = Kit.slot(folder, "RiverbendMast", CFrame.new(base))
 	column(high(0, -2), 98, 3.5, DARK)
 	for _, sail in { { 76, 34, 24 }, { 46, 26, 16 } } do -- yard height, yard length, drop
 		beam(high(-sail[2] / 2, sail[1]), high(sail[2] / 2, sail[1]), 1.4, DARK, false)
@@ -204,9 +242,10 @@ return function(Kit: any): string
 		)
 	end
 	for _, s in { -1, 1 } do
-		beam(high(0, 92), base + Vector3.new(s * 14, 0, -16), 0.3, DARK, false)
+		small(beam(high(0, 92), base + Vector3.new(s * 14, 0, -16), 0.3, DARK, false))
 	end
-	hull(CFrame.new(high(0, 96)) * CFrame.Angles(0, math.rad(90), math.pi), 22, 6, 3)
+	hull(CFrame.new(high(0, 96)) * CFrame.Angles(0, math.rad(90), math.pi), 22, 6, 3, false)
+	into = folder
 
 	-- Two banner poles where the road from the southern seal circle comes in from the west; the road itself stays open.
 	for _, z in { -36, -2 } do
@@ -214,6 +253,12 @@ return function(Kit: any): string
 		column(at, 20, 1.2, DARK)
 		box(Vector3.new(0.4, 9, 4), CFrame.new(at + Vector3.new(0, 14, if z < -20 then -2.6 else 2.6)), TEAL, false)
 	end
+
+	Kit.furnish(V, function(x, z)
+		return ground(x - centre.X, z - centre.Y).Y
+	end, function(size, cf, grey, collide)
+		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
+	end)
 
 	return `{count} parts, mast to y {math.round(base.Y + 99)}`
 end
