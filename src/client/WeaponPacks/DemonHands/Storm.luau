@@ -99,7 +99,7 @@ local function barrage(char: Model, place: Place, ahead: Vector3, scale: number,
 		local due = math.floor(many * math.clamp((t - FISTS[1]) / (FISTS[2] - FISTS[1]), 0, 1))
 		while sent < due do
 			sent += 1
-			local piece = Stage.take(if sent % 2 == 0 then "Fist" else "FistL")
+			local piece = root and Stage.take(if sent % 2 == 0 then "Fist" else "FistL")
 			if piece and root then
 				-- an arch above and beside the wielder, open in the middle so the view stays free
 				local a = math.rad(rng:NextNumber(14, 166))
