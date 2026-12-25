@@ -22,7 +22,7 @@ return {
 			name = "The Queen Unfolds",
 			text = "Five blows cover the enemy in wing dust. The sixth lights it: moths settle on them until nothing else is left to see, their queen folds her wings around them, and you dive through her",
 			every = 6,
-			power = 1.7,
+			power = 2,
 			drain = 0,
 			-- the stab lights the dust, the swarm bites four times, and the dive tears the cocoon open
 			storm = { radius = 12, delay = 1.3, blast = 8, held = "still", beats = { 0.45, 0.65, 0.85, 1.05 } },
@@ -33,7 +33,7 @@ return {
 		block = "MothQueenBlock",
 		-- seconds are read off the speed of the blade's tip, which scripts/retarget.py prints
 		moves = {
-			MothQueen1 = { body = "MothQueen1", trail = { 0.08, 0.28 }, hit = 0.2, gap = 0.28, step = 3, power = 1 },
+			MothQueen1 = { body = "MothQueen1", trail = { 0.08, 0.28 }, hit = 0.2, gap = 0.28, step = 3, power = 1.2 },
 			MothQueen2 = {
 				body = "MothQueen2",
 				trail = { 0.06, 0.22 },
@@ -41,7 +41,7 @@ return {
 				more = { { 0.36, 0.6, 0.5 } },
 				gap = 0.6,
 				step = 3,
-				power = 1,
+				power = 1.2,
 			},
 			MothQueen3 = {
 				body = "MothQueen3",
@@ -50,17 +50,17 @@ return {
 				more = { { 0.4, 0.51, 0.46 } },
 				gap = 0.66,
 				step = 3,
-				power = 1.1,
+				power = 1.3,
 				shape = "round",
 			},
-			MothQueen4 = { body = "MothQueen4", trail = { 0.31, 0.46 }, hit = 0.4, gap = 0.6, step = 4, power = 1.1 },
+			MothQueen4 = { body = "MothQueen4", trail = { 0.31, 0.46 }, hit = 0.4, gap = 0.6, step = 4, power = 1.3 },
 			MothQueen5 = {
 				body = "MothQueen5",
 				trail = { 0.08, 0.24 },
 				hit = 0.17,
 				gap = 0.6,
 				step = 8,
-				power = 1.2,
+				power = 1.45,
 				shape = "thrust",
 			},
 			MothQueen6 = {
