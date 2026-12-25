@@ -26,6 +26,7 @@ end
 -- A saved map of another world size fitted into this one (size: cells per side, default N), nil when s is no map at all.
 -- Both grids lie round the world's middle, so each cell keeps its place; new ground starts covered. When the two sizes
 -- differ by an odd number, an old cell lies across two new ones and uncovers both: no found place is ever lost.
+-- Only for a change of HALF: with another CELL the same string would cover other ground, so that needs a step of its own.
 function MapFog.fit(s: any, size: number?): string?
 	if type(s) ~= "string" or s == "" or string.find(s, "[^01]") then
 		return nil
