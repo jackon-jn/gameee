@@ -199,9 +199,9 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				if first then -- a wind-up carries it past the eyes: what comes too close is gone, never half see-through
 					local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
 					local away = (at - at:Max(-half):Min(half)).Magnitude
-					local least = if part.Name == "Hilt" then 2.6 else 0.85 -- a grip that large would stand before the foe
+					local least = if part.Name == "Hilt" then 2.1 else 0.85 -- a grip that large would stand before the foe
 					near[part] = away < (if near[part] then least + 0.3 else least)
-					hide = hide or near[part]
+					hide = hide or near[part] or part.Name == "Link" -- a lone link would float below the foe
 				end
 				if hide then
 					part.LocalTransparencyModifier = 1
@@ -275,7 +275,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 					a -= Beast.SPACING * SMALL * scale / ((ahead - at).Magnitude / 0.06)
 				end
 				local seen = if off or first then 0 else level * eyes * (0.45 + 0.45 * shown + 0.1 * state.flush)
-				beast.lay(frames, 0.25 + 0.2 * math.sin(t * 2), seen, math.sin(t * 9) * 0.4)
+				beast.lay(frames, 0.25 + 0.2 * math.sin(t * 2), seen)
 			end
 		end,
 		drop = function()

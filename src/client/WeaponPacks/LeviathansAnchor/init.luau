@@ -224,26 +224,26 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, _stab: 
 	if step == 3 then -- the anchor hooks them and hauls them back
 		out = (Vector3.yAxis - away * 0.8).Unit
 	end
-	local size = (if heavy then 0.75 else 0.6) * (if close then 0.4 else 1)
-	Water.splash(Kit.facing(at + out * size, out), size, 0, 0.42)
+	if not close then -- before the own eyes a crown of water is an open tube: drops only
+		local size = if heavy then 0.75 else 0.6
+		Water.splash(Kit.facing(at + out * size, out), size, 0, 0.42)
+	end
 	Water.throw({
 		at = at,
 		way = out * 28 + Vector3.yAxis * 6,
 		loose = 11,
-		amount = count(if close then 3 elseif heavy then 9 else 6, held.scale),
+		amount = count(if heavy then 9 else 6, held.scale),
 		size = 0.75,
 	})
 	Kit.burst(STAR, CFrame.new(at), GLOW, (if heavy then 1 else 0.65) * (if close then 0.33 else 1), 1)
-	if not close then
-		Kit.shoot(
-			DROP,
-			Kit.facing(at, out),
-			GLOW,
-			count(if heavy then 18 else 14, held.scale),
-			26,
-			if heavy then 72 else 50
-		)
-	end
+	Kit.shoot(
+		DROP,
+		Kit.facing(at, out),
+		GLOW,
+		count((if heavy then 18 else 14) // (if close then 2 else 1), held.scale),
+		26,
+		if heavy then 72 else 50
+	)
 	if heavy then
 		Kit.flash(at, LIGHT, 11)
 	end
@@ -359,7 +359,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			local turn = i * 1.257 + 0.5
 			local foot = CFrame.new(middle) * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, 7.5 * wide)
 			if (foot.Position - middle):Dot(open) < 2 * wide then -- not before the owner's eyes
-				Water.spout(foot, (0.55 + 0.15 * (i % 2)) * wide, 0.03 * i, 0.2)
+				Water.spout(foot, (0.36 + 0.12 * (i % 2)) * wide, 0.03 * i, 0.04)
 			end
 		end
 		Water.throw({

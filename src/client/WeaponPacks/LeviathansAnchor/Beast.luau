@@ -1,5 +1,5 @@
 --!strict
--- The beast of the Leviathan's Anchor: a broad head with a jaw, a body of 14 bones and a tail fluke, made by
+-- The beast of the Leviathan's Anchor: a broad head with a jaw, a body of 14 bones that ends in its tail, made by
 -- art/leviathansanchor/beast.py. `Beast.make` gives one that can be laid along any spine (the small one round the blade),
 -- `Beast.swim` sends one along a curve (the summon).
 local RunService = game:GetService("RunService")
@@ -65,15 +65,15 @@ end
 
 export type Creature = {
 	-- lays the body along 14 frames from the neck to the tail (they look forward, +Y is the back); `mouth` in radians;
-	-- `seen` 0 to 1; `beat` turns the fluke
-	lay: (frames: { CFrame }, mouth: number, seen: number, beat: number) -> (),
+	-- `seen` 0 to 1
+	lay: (frames: { CFrame }, mouth: number, seen: number) -> (),
 	drop: () -> (),
 	parts: { [string]: MeshPart },
 }
 
 function Beast.make(scale: number): Creature?
 	local parts: { [string]: MeshPart } = {}
-	for _, name in { "Head", "Jaw", "Eyes", "Body", "Fluke" } do
+	for _, name in { "Head", "Jaw", "Eyes", "Body" } do
 		local part = Water.piece(name)
 		if not part then
 			return nil
@@ -95,29 +95,25 @@ function Beast.make(scale: number): Creature?
 		part.Parent = Kit.folder()
 	end
 
-	local function clear(at: Vector3): number -- right before the camera it makes room
+	local function clear(at: Vector3): number -- nobody gets it into the face: near a camera it melts away
 		local studs = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
-		return math.clamp((studs - 2.2 * scale - 1) / (3 * scale), 0, 1)
+		return math.clamp((studs - 4 * scale) / (5 * scale), 0, 1)
 	end
 
 	return {
 		parts = parts,
-		lay = function(frames, mouth, seen, beat)
+		lay = function(frames, mouth, seen)
 			local neck = frames[1]
-			local face, trunk = clear(neck * Vector3.new(0, 0, -3 * scale)), 1
-			for i = 1, BONES, 2 do
-				trunk = math.min(trunk, clear(frames[i].Position))
+			local eye = neck:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+			local face, trunk = clear(neck * Vector3.new(0, 0, math.clamp(eye.Z, -6 * scale, 2 * scale))), 1
+			for _, frame in frames do
+				trunk = math.min(trunk, clear(frame.Position))
 			end
 			for _, name in { "Head", "Jaw", "Eyes" } do
 				local at = CFrame.new(Water.SHAPES[name].middle * scale)
 				parts[name].CFrame = neck * (if name == "Jaw" then CFrame.Angles(-mouth, 0, 0) * at else at)
 				parts[name].Transparency = 1 - (1 - VEIL) * seen * face
 			end
-			local tail = frames[BONES]
-			parts.Fluke.CFrame = CFrame.fromMatrix(tail.Position, -tail.RightVector, -tail.LookVector, tail.UpVector)
-				* CFrame.Angles(beat, 0, 0)
-				* CFrame.new(Water.SHAPES.Fluke.middle * scale)
-			parts.Fluke.Transparency = 1 - (1 - VEIL) * seen * clear(tail.Position)
 			body.Transparency = 1 - (1 - VEIL) * seen * trunk
 			body.CFrame = CFrame.new(frames[BONES // 2].Position)
 			for i, bone in bones do
@@ -195,7 +191,7 @@ function Beast.swim(swim: Swim)
 		end
 		local head = far * swim.travel(age / swim.seconds)
 		local frames = Beast.spine(swim.curve, head, swim.scale, swim.back, age, 1)
-		creature.lay(frames, swim.mouth(head), 1, math.sin(age * 9) * 0.35)
+		creature.lay(frames, swim.mouth(head), 1)
 		if swim.step then
 			swim.step(frames, head, dt)
 		end
@@ -220,7 +216,7 @@ function Beast.warm()
 		for i = 1, Beast.BONES do
 			frames[i] = eye * CFrame.new(0, 0, i * Beast.SPACING * 0.004)
 		end
-		grain.lay(frames, 0.3, 1, 0)
+		grain.lay(frames, 0.3, 1)
 	end)
 end
 

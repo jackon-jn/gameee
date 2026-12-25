@@ -73,7 +73,7 @@
 			"Name": "Beast",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://135933375850029",
+				"ColorMapContent": "rbxassetid://100895715510637",
 				"RoughnessMapContent": "rbxassetid://110394499653302",
 				"NormalMapContent": "rbxassetid://115466771575407",
 				"EmissiveMaskContent": "rbxassetid://125977381206347",
@@ -100,7 +100,7 @@
 			"Name": "Hide",
 			"ClassName": "SurfaceAppearance",
 			"Properties": {
-				"ColorMapContent": "rbxassetid://135933375850029",
+				"ColorMapContent": "rbxassetid://100895715510637",
 				"RoughnessMapContent": "rbxassetid://110394499653302",
 				"NormalMapContent": "rbxassetid://115466771575407",
 				"EmissiveMaskContent": "rbxassetid://110394499653302",

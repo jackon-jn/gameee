@@ -41,9 +41,9 @@ Water.SHAPES = {
 		skin = "Water",
 	},
 	Whirl = {
-		id = 83035941559464,
-		size = Vector3.new(11.546, 11.64, 0.865),
-		middle = Vector3.new(0.223, 0.1735, 0.3076),
+		id = 128724917929385,
+		size = Vector3.new(11.25, 11.343, 0.865),
+		middle = Vector3.new(0.3188, 0.2694, 0.3076),
 		skin = "Water",
 	},
 	Drop = {

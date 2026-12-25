@@ -14,6 +14,10 @@ local ROLL = 4.2 -- studs a second that the strip goes on outward
 local SETTLE = 0.42 -- seconds from the end of the cut to nothing
 local HURRY = 0.16 -- the same once the next blow has begun: two waves never lie over each other
 local SOFTEN = 10 -- how often the way is evened out: a few pictures a second must not leave corners in the wave
+local CORNER = math.rad(100) -- a sharper turn within BACK studs is no part of the cut: a wind-up, or the way back
+local BACK = 3
+local STUB = 5 -- studs: a shorter wave is only a tuft of foam and is not drawn
+local TIGHT = 1.75 * math.pi -- a wave never turns further than this from end to end
 local FOLD = 0.75 -- in a bend the strip is at most this share of the bend's radius wide, or it would fold
 local EYE = 5.4 -- in first person the strip is never nearer than this
 local POINT = 0.45 -- in first person: how fast the strip widens from its point, in studs of half width per stud
@@ -57,6 +61,58 @@ local function seen(camera: CFrame, at: Vector3): (Vector3, number)
 		math.clamp((-p.Z / math.max(p.Magnitude, 0.01) - 0.25) / 0.3, 0, 1)
 end
 
+-- One round bow through the points: the arc whose turn fits them best, with both ends where they are. The way of a
+-- heavy blade has dents and hooks; a wave has none.
+local function bow(at: { Vector3 }, out: { Vector3 })
+	local n = #at
+	local first, chord = at[1], at[n] - at[1]
+	local normal, lean, long = Vector3.zero, Vector3.zero, 0
+	for i = 2, n do
+		normal += (at[i - 1] - first):Cross(at[i] - first)
+		lean += out[i]
+		long += (at[i] - at[i - 1]).Magnitude
+	end
+	if normal.Magnitude < 0.02 * long * long then
+		normal = chord:Cross(lean) -- nearly straight
+	end
+	if normal.Magnitude < 1e-3 then
+		return
+	end
+	normal = normal.Unit
+	local x = (at[2] - first) - normal * (at[2] - first):Dot(normal)
+	if x.Magnitude < 1e-3 then
+		return
+	end
+	x = x.Unit
+	local y = normal:Cross(x)
+	-- the heading of every piece, without jumps, and the straight line through the headings
+	local heading, before, sum, slant = table.create(n) :: { number }, 0, 0, 0
+	for i = 1, n - 1 do
+		local step = at[i + 1] - at[i]
+		local angle = math.atan2(step:Dot(y), step:Dot(x))
+		before += (angle - before + math.pi) % (2 * math.pi) - math.pi
+		heading[i] = before
+		sum += before
+	end
+	local mean, centre, spread = sum / (n - 1), n / 2, 0
+	for i = 1, n - 1 do
+		slant += (i - centre) * (heading[i] - mean)
+		spread += (i - centre) ^ 2
+	end
+	local turn = math.clamp(slant / spread, -TIGHT / (n - 2), TIGHT / (n - 2))
+	local spot, step = first, long / (n - 1)
+	local round = { first }
+	for i = 1, n - 1 do
+		local angle = mean + turn * (i - centre)
+		spot += (x * math.cos(angle) + y * math.sin(angle)) * step
+		round[i + 1] = spot
+	end
+	local miss = at[n] - spot
+	for i = 1, n do
+		at[i] = round[i] + miss * ((i - 1) / (n - 1))
+	end
+end
+
 export type Cut = {
 	at: () -> CFrame, -- the middle of the edge now, its +Y points outward
 	from: number, -- seconds from now
@@ -84,7 +140,20 @@ function Crest.cut(cut: Cut)
 		local going = ended == nil and age < cut.to and cut.alive()
 		if going and age >= cut.from then
 			local move = now.Position - before.Position
-			if move.Magnitude > 0.02 and move.Magnitude < math.max(300 * dt, 14) then
+			local back = #points
+			while back > 1 and way - points[back].way < BACK do
+				back -= 1
+			end
+			local came = if back > 0 then before.Position - points[back].at else Vector3.zero
+			if not cut.close and came.Magnitude > 0.3 and move.Magnitude > 0.05 and came:Angle(move) > CORNER then
+				if way < STUB * cut.size or age < cut.from + (cut.to - cut.from) * 0.45 then
+					table.clear(points)
+					way = 0
+				else
+					going = false
+				end
+			end
+			if going and move.Magnitude > 0.02 and move.Magnitude < math.max(300 * dt, 14) then
 				local steps = math.ceil(move.Magnitude / FINE)
 				local last = before.Position
 				for i = 1, steps do
@@ -108,7 +177,7 @@ function Crest.cut(cut: Cut)
 		end
 		local tail = math.max(way - LONG * cut.size, 0)
 		tail += (way - tail) * gone ^ 2.5
-		if #points < 4 or way - tail < 0.6 then
+		if #points < 4 or way - tail < (if cut.close then 0.6 else STUB * cut.size) then
 			part.Transparency = 1
 			return
 		end
@@ -138,6 +207,9 @@ function Crest.cut(cut: Cut)
 				out[i] = up * 0.5 + (lean + out[i + 1]) * 0.25
 				last, lean = here, up
 			end
+		end
+		if not cut.close then
+			bow(at, out)
 		end
 		for i = 1, RINGS do
 			if cut.close then
