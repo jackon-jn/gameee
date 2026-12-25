@@ -29,6 +29,8 @@ local HILL_SNOW = 0.35 -- share of the hill above the horizon that is snow
 local HILL_TOP = 0.45 -- hill half-width at the model's foot, as a share of the copy's width
 local HILL_FOOT = 1.1 -- hill half-width at the horizon, as a share of the copy's width; it keeps widening below
 local GROUND_STUDS = 200 -- the hill reaches down to sea level this far out, nearer than low quality stops drawing terrain
+local PICTURE_MARGIN = 1.02 -- a SkylinePicture is a square this much taller than its model (art/lm_tree/far_picture.py)
+local PICTURE_GLOW = 0.35 -- share of its own colour a picture keeps in the dark, so the World Tree still reads at night
 local BEHIND_RADII = 1 -- the copy sits at the back of the model's bounding sphere: behind every part, and no deeper in the haze
 local HIDE_RADII = 1.5 -- nearer than this the outlines stop matching the model; the engine draws it anyway
 local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far (at least; grows with distance)
@@ -68,6 +70,7 @@ type Impostor = {
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
+	picture: ImageLabel?, -- one drawn picture of the model in place of the pieces
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
 	hill: Slope,
 	snow: Slope,
@@ -297,7 +300,13 @@ local function add(model: Instance)
 	if impostors[model] or not model:IsA("Model") then
 		return
 	end
-	local cf, size = bounds(model)
+	local image = model:GetAttribute("SkylinePicture")
+	local cf, size
+	if type(image) == "string" then
+		cf, size = model:GetBoundingBox()
+	else
+		cf, size = bounds(model)
+	end
 	local anchor = Instance.new("Part")
 	anchor.Name = "SkylineImpostor"
 	anchor.Anchored = true
@@ -322,7 +331,21 @@ local function add(model: Instance)
 	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
 	local peaked = false
-	for _, part in (source or model):GetDescendants() do
+	local picture: ImageLabel? = nil
+	if type(image) == "string" then
+		local label = Instance.new("ImageLabel")
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		local share = size.Y * PICTURE_MARGIN / size.Magnitude
+		label.Size = UDim2.fromScale(share, share)
+		label.BackgroundTransparency = 1
+		label.Image = image
+		label.ZIndex = 3
+		label.Parent = gui
+		picture = label
+	end
+	local parts: { Instance } = if picture then {} else (source or model):GetDescendants()
+	for _, part in parts do
 		if part:IsA("BasePart") and (source ~= nil or part.Transparency < 1) then
 			-- see-through discs and smoke stay see-through
 			local transparency = if source
@@ -372,6 +395,7 @@ local function add(model: Instance)
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,
+		picture = picture,
 		peaked = peaked,
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
@@ -483,6 +507,10 @@ function Skyline.update(eye: Vector3, light: Color3)
 							then part.Color
 							else shade(part.Color, light, 1)
 					end
+				end
+				if impostor.picture then
+					local white = Color3.new(1, 1, 1)
+					impostor.picture.ImageColor3 = shade(white, light, 1):Lerp(white, PICTURE_GLOW)
 				end
 				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
 				colourSlope(impostor.snow, SNOW_COLOUR, light, sunRight)

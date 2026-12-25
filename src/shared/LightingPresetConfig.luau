@@ -80,6 +80,32 @@ LightingPresetConfig.CAPITAL = {
 	},
 }
 
+-- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
+-- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the
+-- light about (120, 44, 9). Values are final (the base grade is not added on top), and weather cannot grey it out.
+LightingPresetConfig.ECLIPSE = {
+	ambient = Color3.fromRGB(72, 26, 24),
+	outdoor = Color3.fromRGB(104, 36, 30),
+	brightness = 1.1,
+	exposure = 0,
+	density = 0.36,
+	haze = 2.2,
+	atmoColor = Color3.fromRGB(120, 18, 16),
+	decay = Color3.fromRGB(110, 6, 6),
+	glare = 0,
+	tint = Color3.fromRGB(255, 214, 204),
+	saturation = 0.12,
+	contrast = 0.12,
+	cover = 0.55,
+	cloudDensity = 0.7,
+	cloudColor = Color3.fromRGB(130, 20, 18),
+	rays = 0,
+	motes = 0,
+	bloom = 0.4,
+}
+LightingPresetConfig.ECLIPSE_SUN_SHIFT = Color3.fromRGB(48, 14, 4) -- Lighting.ColorShift_Top: a small warm red
+LightingPresetConfig.ECLIPSE_SECONDS = 4 -- the ease in and out
+
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =
 	{ Hub = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }

@@ -92,6 +92,14 @@ function WeatherConfig.windSound(rain: number, storm: number, snow: number, shel
 	return (1 + 1.5 * force) * (1 - 0.5 * shelter * force), 1 + 0.18 * force
 end
 
+-- How wet the ground is, 0..1, `dt` seconds later: rain soaks it in seconds, and it dries slowly once the rain stops.
+WeatherConfig.SOAK_SECONDS = 8
+WeatherConfig.DRY_SECONDS = 45
+function WeatherConfig.soak(now: number, rain: number, storm: number, snow: number, dt: number): number
+	local goal = math.clamp(1.2 * rain + storm, 0, 1) * (1 - snow)
+	return now + math.clamp(goal - now, -dt / WeatherConfig.DRY_SECONDS, dt / WeatherConfig.SOAK_SECONDS)
+end
+
 -- The share of full particle rates this device runs, for the weather and the realms' own particles alike.
 function WeatherConfig.particleScale(tierScale: number, touch: boolean): number
 	return if touch then math.min(tierScale, WeatherConfig.TOUCH_SCALE) else tierScale

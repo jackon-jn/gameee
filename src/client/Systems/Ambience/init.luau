@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
+local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
@@ -24,6 +26,7 @@ local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Skyline = require(script.Skyline)
 local Weather = require(script.Weather)
+local WetPaving = require(script.WetPaving)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Realms = require(script.Parent.Realms)
 local Underwater = require(script.Parent.Underwater)
@@ -59,9 +62,12 @@ local DUSK, DAWN = 18.5, 6
 local WAVE_SPEED = 40 -- studs per second, NightGlow wave from the WeatherCentre
 local TOLLS, TOLL_GAP, TOLL_VOLUME = 3, 2.4, 0.35
 
--- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor.
-type DayLook = { material: Enum.Material, color: Color3, lights: { Light } }
+-- NightGlow: windows and lanterns. The day look is whatever the build set; night is Neon in GlowColor, or the glowing
+-- MaterialVariant that the part's GlowVariant attribute names (leaded panes instead of a flat slab).
+type DayLook = { material: Enum.Material, variant: string, color: Color3, lights: { Light } }
 local glows: { [BasePart]: DayLook } = {}
+local WINDOW_PANE = "Cap_LitWindow" -- every window without a variant of its own: Neon slabs burn out to lemon yellow
+local RAIN_EARLY = 0.9 -- hours: under rain clouds the lamps are lit before dusk
 local lit = false
 local waveId = 0
 
@@ -71,7 +77,14 @@ local function setGlow(part: BasePart, on: boolean)
 		return
 	end
 	local glowColor = part:GetAttribute("GlowColor")
-	part.Material = if on then Enum.Material.Neon else day.material
+	local name = part:GetAttribute("GlowVariant") or (glowColor == GlowConfig.NIGHT_WINDOW and WINDOW_PANE)
+	local pane = if on and type(name) == "string" then MaterialService:FindFirstChild(name) else nil
+	if pane and pane:IsA("MaterialVariant") then
+		part.Material, part.MaterialVariant = pane.BaseMaterial, pane.Name
+	else
+		part.Material = if on then Enum.Material.Neon else day.material
+		part.MaterialVariant = day.variant
+	end
 	part.Color = if on and typeof(glowColor) == "Color3" then glowColor else day.color
 	for _, light in day.lights do
 		light.Enabled = on
@@ -88,7 +101,7 @@ local function trackGlow(inst: Instance)
 			table.insert(lights, child)
 		end
 	end
-	glows[inst] = { material = inst.Material, color = inst.Color, lights = lights }
+	glows[inst] = { material = inst.Material, variant = inst.MaterialVariant, color = inst.Color, lights = lights }
 	setGlow(inst, lit)
 end
 
@@ -181,6 +194,9 @@ local weights: { [string]: number } = { Rain = 0, Storm = 0, Fog = 0, Starfall =
 
 local function currentWeather(): string
 	local id = workspace:GetAttribute("Weather")
+	if localPlayer:GetAttribute("FirstArrival") == true then
+		return "Clear" -- a first-time player sees the golden hour (client only; the world clock runs on)
+	end
 	return if type(id) == "string" then id else "Clear"
 end
 
@@ -248,37 +264,64 @@ end
 -- Noctis Blood Moon: a crimson disc on a billboard far out along the moon's direction (no image asset). The real moon
 -- shrinks away under it while that realm's weight is up. Hills nearer than the billboard still hide it.
 local BLOOD_MOON_DISTANCE = 2000
-local function buildBloodMoon(degrees: number): (Part, (number) -> ())
+local ECLIPSE_SUN_DISTANCE = 900 -- nearer than the moon: at 2,000 the red haze swallows the ring
+-- about 35 degrees high in the south-west (south is +Z, west is -X)
+local ECLIPSE_NIGHT_DIRECTION =
+	Vector3.new(-math.cos(math.rad(35)), math.sin(math.rad(35)), math.cos(math.rad(35))).Unit
+
+-- A far, unlit billboard on an invisible part that follows the camera; `degrees` is the disc's size in the sky.
+local function buildSkyDisc(name: string, degrees: number, distance: number): (Part, BillboardGui)
 	local part = Instance.new("Part")
-	part.Name = "BloodMoon"
+	part.Name = name
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.Transparency = 1
 	part.Size = Vector3.one
-	local size = 2 * BLOOD_MOON_DISTANCE * math.tan(math.rad(degrees / 2))
+	local size = 2 * distance * math.tan(math.rad(degrees / 2))
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(size * 1.6, size * 1.6) -- scale is studs on a BillboardGui; the outer 0.6 is the halo
 	gui.LightInfluence = 0
 	gui.Brightness = 4 -- the night grade darkens world GUIs too; at 1 the moon reads as a dim maroon smudge
 	gui.Enabled = false
 	gui.Parent = part
-	local function disc(scale: number, color: Color3): Frame
-		local f = Instance.new("Frame")
-		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.Position = UDim2.fromScale(0.5, 0.5)
-		f.Size = UDim2.fromScale(scale, scale)
-		f.BackgroundColor3 = color
-		f.BorderSizePixel = 0
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
-		corner.Parent = f
-		f.Parent = gui
-		return f
-	end
-	local halo = disc(1, Color3.fromRGB(150, 20, 28))
-	local moon = disc(1 / 1.6, Color3.new(1, 1, 1))
+	return part, gui
+end
+
+local function disc(gui: BillboardGui, scale: number, color: Color3): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.Size = UDim2.fromScale(scale, scale)
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = f
+	f.Parent = gui
+	return f
+end
+
+-- The eclipse's black sun: a black disc, a thin bright red ring just outside it and a soft dark red halo.
+local function buildEclipseSun(degrees: number): (Part, (number) -> ())
+	local part, gui = buildSkyDisc("EclipseSun", degrees, ECLIPSE_SUN_DISTANCE)
+	local halo = disc(gui, 1, Color3.fromRGB(110, 10, 14))
+	local ring = disc(gui, 1.07 / 1.6, Color3.fromRGB(255, 56, 36))
+	local sun = disc(gui, 1 / 1.6, Color3.new(0, 0, 0))
+	return part,
+		function(visible: number)
+			gui.Enabled = visible > 0.01
+			halo.BackgroundTransparency = 1 - visible * 0.35
+			ring.BackgroundTransparency = 1 - visible
+			sun.BackgroundTransparency = 1 - visible
+		end
+end
+
+local function buildBloodMoon(degrees: number): (Part, (number) -> ())
+	local part, gui = buildSkyDisc("BloodMoon", degrees, BLOOD_MOON_DISTANCE)
+	local halo = disc(gui, 1, Color3.fromRGB(150, 20, 28))
+	local moon = disc(gui, 1 / 1.6, Color3.new(1, 1, 1))
 	local shade = Instance.new("UIGradient") -- lit upper-left limb, dark lower-right
 	shade.Color = ColorSequence.new(Color3.fromRGB(236, 84, 64), Color3.fromRGB(96, 10, 18))
 	shade.Rotation = 40
@@ -334,6 +377,7 @@ function Ambience.start()
 	local camera = workspace.CurrentCamera :: Camera
 	Skyline.start()
 	Weather.start(camera)
+	WetPaving.start()
 	local wind = 1 -- last strength written to GlobalWind
 	local motePart, motes = buildMotes()
 	motePart.Parent = camera
@@ -365,6 +409,17 @@ function Ambience.start()
 	end
 	readEra()
 	workspace:GetAttributeChangedSignal("CyberisationRate"):Connect(readEra)
+	-- The Eclipse look: workspace attribute `Eclipse` (0..1, server-set, nil = 0); the weight eases toward it.
+	local baseSun = if sky then sky.SunAngularSize else 14
+	local eclipseGoal, eclipseWeight, sunHidden = 0, 0, false
+	local eclipsePart, showEclipse = buildEclipseSun(baseSun)
+	eclipsePart.Parent = camera
+	local function readEclipse()
+		local value = workspace:GetAttribute("Eclipse")
+		eclipseGoal = if type(value) == "number" then math.clamp(value, 0, 1) else 0
+	end
+	readEclipse()
+	workspace:GetAttributeChangedSignal("Eclipse"):Connect(readEclipse)
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 	local tolledNight = false
@@ -413,8 +468,16 @@ function Ambience.start()
 				fxPart.Parent = camera
 			end
 			bloodPart.Parent = camera
+			eclipsePart.Parent = camera
 		end
 		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
+		if eclipseWeight > 0.001 then
+			local sunDir = Lighting:GetSunDirection()
+			if sunDir.Y < 0.05 then -- the sun is down: the black sun still hangs in the south-west
+				sunDir = ECLIPSE_NIGHT_DIRECTION
+			end
+			eclipsePart.CFrame = CFrame.new(camera.CFrame.Position + sunDir * ECLIPSE_SUN_DISTANCE)
+		end
 		Weather.follow(camera, frameDt)
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
 		for _, fxPart in realmParts do
@@ -446,8 +509,10 @@ function Ambience.start()
 		local onStage = localPlayer:GetAttribute("InStage") == true
 		if onStage then
 			clockTime = STAGE.clock
+		elseif localPlayer:GetAttribute("FirstArrival") == true then
+			clockTime = LightingPresetConfig.HERO_CLOCK
 		end
-		local night = clockTime >= DUSK or clockTime < DAWN
+		local night = clockTime >= DUSK - RAIN_EARLY * weights.Rain or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
 		if not clockSeen then
@@ -471,7 +536,7 @@ function Ambience.start()
 			weights[id] = weight + math.clamp(target - weight, -step, step)
 			local overlay = Palettes.OVERLAYS[id]
 			if overlay and weights[id] > 0.001 and not onStage then
-				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay), weights[id])
+				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), weights[id])
 			end
 		end
 
@@ -479,7 +544,11 @@ function Ambience.start()
 		local snow = WeatherConfig.snowShare(camera.CFrame.Position.Y, moodWeights.RealmDraconic or 0)
 		local snowing = snow * math.min(1, weights.Rain + weights.Storm)
 		if snowing > 0.001 then
-			look = Palettes.lerp(look, Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow), snowing)
+			look = Palettes.lerp(
+				look,
+				Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow, Moods.nightAt(clockTime)),
+				snowing
+			)
 		end
 
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
@@ -574,6 +643,28 @@ function Ambience.start()
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
+		-- The eclipse goes after weather and every added grade, so its numbers are what shows; heights, caves and water
+		-- below still change it. The tome study and the character stage keep their own light.
+		local eclipseTo = if onStage or localPlayer:GetAttribute("InTome") == true then 0 else eclipseGoal
+		eclipseWeight += math.clamp(
+			eclipseTo - eclipseWeight,
+			-dt / LightingPresetConfig.ECLIPSE_SECONDS,
+			dt / LightingPresetConfig.ECLIPSE_SECONDS
+		)
+		local eclipsed = eclipseWeight > 0.001
+		if eclipsed then
+			look = Moods.eclipse(look, eclipseWeight)
+			sunShift = sunShift:Lerp(LightingPresetConfig.ECLIPSE_SUN_SHIFT, eclipseWeight)
+		else
+			eclipseWeight = 0 -- the ease's last sliver: the real sun comes back at exactly its own size
+		end
+		if eclipsed or sunHidden then -- once more after it ends, to bring the real sun and the hidden disc back
+			if sky then
+				sky.SunAngularSize = baseSun * (1 - eclipseWeight) -- the real sun gives way to the black one
+			end
+			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y))
+			sunHidden = eclipsed
+		end
 		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
 		look = CloudAtmosphereController.step(look, camPos)
 		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
@@ -607,6 +698,10 @@ function Ambience.start()
 		clouds.Density = look.cloudDensity
 		clouds.Color = look.cloudColor
 		sunRays.Intensity = look.rays
+		local bloom = Lighting:FindFirstChildOfClass("BloomEffect") -- the server creates it
+		if bloom then
+			bloom.Intensity = look.bloom
+		end
 		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, weights.Rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
@@ -634,6 +729,7 @@ function Ambience.start()
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local reach = if indoors then 0 else open
 		Weather.step(dt, camera, weights.Rain * reach, weights.Storm * reach, snow, particleScale)
+		WetPaving.step(dt, weights.Rain, weights.Storm, snow)
 		-- this client's wind only: terrain grass, clouds, leaves (Breeze) and WindSway all read GlobalWind
 		local gust = WeatherConfig.gust(weights.Rain * reach, weights.Storm * reach, os.clock())
 		if math.abs(gust - wind) > 0.03 then
