@@ -1,6 +1,8 @@
 --!strict
 -- A cloth ribbon as a chain of points that hangs from a knot: it falls, trails behind whatever carries it, flutters in
 -- the air it meets and gives way to the body. Pure; WeaponFx/SandKit bends the uploaded ribbons with it.
+local WeaponGuard = require(script.Parent.WeaponGuard)
+
 local Ribbon = {}
 
 export type Ribbon = {
@@ -19,9 +21,18 @@ local STEP, MOST = 1 / 120, 6 -- seconds, steps a frame
 local FAR = 8 -- studs in one frame: carried off, not moved
 local FASTEST = 90 -- studs a second
 local BREEZE = Vector3.new(1.1, 0, 0.7)
-local BODY_AT, BODY = CFrame.new(0, -1, 0), Vector3.new(1.12, 2.1, 0.66) -- torso and legs, half sizes (Torso space)
-local HEAD_AT, HEAD = Vector3.new(0, 1.5, 0), 0.78 -- studs (Torso space)
+local ROOM = 0.14 -- between a joint and the body: half of the cloth's width
 local SHAFT = 0.17
+local WAYS: { Vector3 } = {} -- all round
+for x = -1, 1 do
+	for y = -1, 1 do
+		for z = -1, 1 do
+			if x ~= 0 or y ~= 0 or z ~= 0 then
+				table.insert(WAYS, Vector3.new(x, y, z).Unit)
+			end
+		end
+	end
+end
 
 -- `knot`: where it is tied; +X is the way it leaves, +Y along the staff.
 function Ribbon.new(count: number, spacing: number, knot: CFrame): Ribbon
@@ -39,37 +50,58 @@ local function unit(v: Vector3, other: Vector3): Vector3
 	return if v.Magnitude > 1e-4 then v.Unit else other
 end
 
--- Out of the body it hangs beside and off the shaft it is tied to.
-local function clear(at: Vector3, knot: CFrame, torso: CFrame?): Vector3
-	if torso then
-		local body = torso * BODY_AT
-		local p = body:PointToObjectSpace(at)
-		local x, z = BODY.X - math.abs(p.X), BODY.Z - math.abs(p.Z)
-		if x > 0 and z > 0 and math.abs(p.Y) < BODY.Y then
-			at = body:PointToWorldSpace(
-				if x < z
-					then Vector3.new(BODY.X * (if p.X < 0 then -1 else 1), p.Y, p.Z)
-					else Vector3.new(p.X, p.Y, BODY.Z * (if p.Z < 0 then -1 else 1))
-			)
-		end
-		local head = torso:PointToWorldSpace(HEAD_AT)
-		if (at - head).Magnitude < HEAD then
-			at = head + unit(at - head, knot.LookVector) * HEAD
-		end
-	end
+-- Off the shaft it is tied to.
+local function offShaft(at: Vector3, knot: CFrame): Vector3
 	local p = knot:PointToObjectSpace(at)
 	local off = Vector3.new(p.X, 0, p.Z)
 	if off.Magnitude < SHAFT then
-		at = knot:PointToWorldSpace(unit(off, Vector3.xAxis) * SHAFT + Vector3.new(0, p.Y, 0))
+		return knot:PointToWorldSpace(unit(off, Vector3.xAxis) * SHAFT + Vector3.new(0, p.Y, 0))
 	end
 	return at
 end
 
-local function move(r: Ribbon, dt: number, knot: CFrame, torso: CFrame?)
+-- One piece on from `last`, as near to `want` as the body allows.
+local function lay(last: Vector3, want: Vector3, along: Vector3, spacing: number, body: { WeaponGuard.Block }): Vector3
+	local first = last + unit(want - last, along) * spacing
+	local at = first
+	for _ = 1, 4 do
+		local free = true
+		for _, block in body do
+			local push = WeaponGuard.push(at, block, ROOM)
+			if push then
+				at += push * 1.02
+				free = false
+			end
+		end
+		if free then
+			return at
+		end
+		at = last + unit(at - last, along) * spacing
+	end
+	-- in a corner (an armpit, between the legs): the free way that is nearest to where it wanted to go
+	local best, most = at, -math.huge
+	for _, way in WAYS do
+		local p = last + way * spacing
+		local fit = way:Dot(first - last)
+		for _, block in body do
+			local push = WeaponGuard.push(p, block, ROOM)
+			if push then
+				fit -= 10 * push.Magnitude
+			end
+		end
+		if fit > most then
+			best, most = p, fit
+		end
+	end
+	return best
+end
+
+local function move(r: Ribbon, dt: number, knot: CFrame, body: { WeaponGuard.Block })
 	local points, speeds, spacing = r.points, r.speeds, r.spacing
 	r.t += dt
 	points[1] = knot.Position
-	points[2] = knot.Position + knot:VectorToWorldSpace(Vector3.new(0.94, 0.34, 0)) * spacing
+	local out = knot:VectorToWorldSpace(Vector3.new(0.94, 0.34, 0))
+	points[2] = lay(points[1], points[1] + out, out, spacing, body)
 	local pulled: Vector3? = nil -- how far the point before was moved to keep the length
 	for i = 3, #points do
 		local before, last = points[i], points[i - 1]
@@ -81,7 +113,7 @@ local function move(r: Ribbon, dt: number, knot: CFrame, torso: CFrame?)
 		local push = side * wave * (2.5 + math.min(wind.Magnitude, 30) * 1.5)
 		local free = before + speeds[i] * dt + (GRAVITY + wind * AIR + push) * dt * dt
 		free = free:Lerp(last + along * spacing, STIFF)
-		local at = last + unit(clear(free, knot, torso) - last, along) * spacing
+		local at = lay(last, offShaft(free, knot), along, spacing, body)
 		speeds[i] = (at - before) / dt
 		if pulled and i > 3 then
 			speeds[i - 1] -= pulled * (FOLLOW / dt)
@@ -97,8 +129,9 @@ local function move(r: Ribbon, dt: number, knot: CFrame, torso: CFrame?)
 	end
 end
 
--- One frame. `torso`: whoever carries it, if anyone does.
-function Ribbon.step(r: Ribbon, dt: number, knot: CFrame, torso: CFrame?)
+-- One frame. `body`: whoever carries it, if anyone does, limb by limb.
+local NOBODY: { WeaponGuard.Block } = {}
+function Ribbon.step(r: Ribbon, dt: number, knot: CFrame, body: { WeaponGuard.Block }?)
 	if (knot.Position - r.knot.Position).Magnitude > FAR then
 		local fresh = Ribbon.new(#r.points, r.spacing, knot)
 		r.points, r.speeds, r.knot = fresh.points, fresh.speeds, knot
@@ -107,7 +140,7 @@ function Ribbon.step(r: Ribbon, dt: number, knot: CFrame, torso: CFrame?)
 	local steps = math.clamp(math.ceil(dt / STEP), 1, MOST)
 	if dt > 1e-4 then
 		for i = 1, steps do
-			move(r, dt / steps, r.knot:Lerp(knot, i / steps), torso)
+			move(r, dt / steps, r.knot:Lerp(knot, i / steps), body or NOBODY)
 		end
 	end
 	r.knot = knot

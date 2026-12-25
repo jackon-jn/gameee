@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ribbon = require(ReplicatedStorage.Shared.Ribbon)
+local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local SoulKit = require(script.Parent.SoulKit)
@@ -15,6 +16,7 @@ SandKit.ID = "SunSpear"
 local GOLD = Color3.fromRGB(255, 190, 92)
 local HEAD = Vector3.new(0, 3.3, 0) -- the middle of what the sand winds round
 local WAIST = 3.132 -- where the hourglass is narrow
+local WIDE = 0.95 -- how far from the shaft it winds
 local LAG = 0.22 -- studs the winding sand may stay behind
 local TILT = math.rad(11) -- more, and the heap comes through the glass
 local FLIP = 0.45 -- seconds in which the hourglass turns over
@@ -101,18 +103,19 @@ function SandKit.wear(model: Model, root: BasePart): SoulKit.Worn
 		local tied = CFrame.new(cloth.middle) * CFrame.Angles(0, if i == 1 then 0 else math.pi, 0)
 		local ribbon = Ribbon.new(#bones, cloth.size.Y / (#bones - 1), root.CFrame * tied)
 		ribbon.t = i * 2.3 -- the two never wave together
-		table.insert(ribbons, { part = cloth.part, bones = bones, tied = tied, ribbon = ribbon })
+		table.insert(ribbons, { part = cloth.part, weld = cloth.weld, bones = bones, tied = tied, ribbon = ribbon })
 	end
 
 	local level, t, turn, peak, flip = 0, 0, 0, 0, FLIP
-	local tilt, tilting = Vector3.zero, Vector3.zero
+	local tilt, tilting, tight = Vector3.zero, Vector3.zero, 1
 	local last, follow, speed = root.CFrame * HEAD, root.CFrame * HEAD, Vector3.zero
 
 	return {
-		step = function(dt, goal, power)
+		step = function(dt, goal, power, pose)
 			dt = math.clamp(dt, 1e-3, 0.1)
 			t += dt
-			local at = root.CFrame
+			local at = if pose then pose.at else root.CFrame
+			local body: { WeaponGuard.Block } = if pose then pose.body else {}
 			local head = at * HEAD
 			local moved = head - last
 			if moved.Magnitude > 8 then -- carried off
@@ -135,8 +138,16 @@ function SandKit.wear(model: Model, root: BasePart): SoulKit.Worn
 			if behind.Magnitude > LAG then
 				behind = behind.Unit * LAG
 			end
+			-- it winds tighter where the body is near
+			local room = WIDE
+			for _, block in body do
+				local p = block.cf:PointToObjectSpace(head)
+				local out = p:Abs() - block.half
+				room = math.min(room, out:Max(Vector3.zero).Magnitude)
+			end
+			tight += (math.max(room / WIDE, 0.35) - tight) * (1 - math.exp(-20 * dt))
 			for i, swirl in swirls do
-				local breath = 1 + 0.04 * math.sin(t * 2.2 + i * 2)
+				local breath = tight * (1 + 0.04 * math.sin(t * 2.2 + i * 2))
 				swirl.part.Size = swirl.size * Vector3.new(breath, 1, breath)
 				swirl.weld.C0 = CFrame.new(behind * (0.6 + 0.4 * i))
 					* CFrame.Angles(0, turn * (if i == 1 then 1 else 1.25), 0)
@@ -190,16 +201,9 @@ function SandKit.wear(model: Model, root: BasePart): SoulKit.Worn
 				half.weld.C0 = CFrame.new(half.middle + Vector3.new(side * (0.012 + 0.06 * power), float, 0))
 			end
 
-			local owner = model:FindFirstAncestorWhichIsA("Model")
-			local torso = owner and owner:FindFirstChild("Torso")
 			for _, one in ribbons do
-				Ribbon.step(
-					one.ribbon,
-					dt,
-					at * one.tied,
-					if torso and torso:IsA("BasePart") then torso.CFrame else nil
-				)
-				local base = one.part.CFrame
+				Ribbon.step(one.ribbon, dt, at * one.tied, body)
+				local base = at * one.weld.C0
 				for i, frame in Ribbon.frames(one.ribbon) do
 					local bone = one.bones[i]
 					bone.Transform = (base * bone.CFrame):Inverse() * frame * CFrame.Angles(0, math.pi, 0)

@@ -503,6 +503,21 @@ local function blocksOf(rig: Rig): { WeaponGuard.Block }
 	return blocks
 end
 
+-- A weapon seated at `seat` (Torso space) and all six limbs, where they will be drawn this frame. Their CFrames still tell
+-- of the last one, and in a fast swing a ribbon would be half a stud inside an arm.
+local ARM = Vector3.new(0.5, 1, 0.5)
+local function poseOf(rig: Rig, root: BasePart, seat: CFrame): SoulKit.Pose
+	local torso = root.CFrame * inTorso(rig.root6)
+	local body = blocksOf(rig)
+	for _, shoulder in { rig.RightShoulder, rig.LeftShoulder } do
+		table.insert(body, { cf = inTorso(shoulder), half = ARM })
+	end
+	for _, block in body do
+		block.cf = torso * block.cf
+	end
+	return { at = torso * seat, body = body }
+end
+
 -- How far a character's arms are free of a weapon it put away (CharacterAnims gives them the stride then).
 function Combat.free(char: Model): number
 	local s = states[char]
@@ -963,11 +978,24 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 		s.dropped = nil
 	end
 	local worn = if type(id) == "string" and WeaponAnims.SETS[id] then id else nil
-	local put = Back.step(char, worn, function()
-		return blocksOf(rig)
-	end, dt, mine and ViewAngle.first(), from)
 	local root = rootOf(char)
-	if put and root then
+	if not root then
+		return
+	end
+	local put = Back.step(
+		char,
+		worn,
+		function()
+			return blocksOf(rig)
+		end,
+		dt,
+		mine and ViewAngle.first(),
+		from,
+		function(seat)
+			return poseOf(rig, root, seat)
+		end
+	)
+	if put then
 		task.delay(0.12, Voice.stow, root, worn, true)
 	end
 end
@@ -986,9 +1014,12 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		return
 	end
 	local near = char == player.Character and ViewAngle.first()
-	if s.look then
+	local function show(pose: SoulKit.Pose?)
+		if not s.look then
+			return
+		end
 		-- on the back the hilt would stand beside the eyes
-		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5)
+		Look.show(s.look, tool, info.dt, if near and s.backed > 0.5 then 0 else s.shown, near, s.backed > 0.5, pose)
 		if s.crown then
 			local drawn = s.ready and not s.stowed and s.shown > 0.5
 			if drawn and not s.flared then
@@ -1001,6 +1032,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	local arm = char:FindFirstChild("Right Arm")
 	local grip = arm and arm:FindFirstChild("RightGrip")
 	if not (grip and grip:IsA("Weld")) then
+		show()
 		return
 	end
 	local torso = root.CFrame * inTorso(rig.root6)
@@ -1043,14 +1075,23 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		s.blade.shown = aim
 		at = CFrame.new(at.Position) * aim
 	end
+	local hand = at.Position
 	at *= slide
 	if s.backed > 0 then
 		at, s.backAxis = Back.between(at, Back.at(char, name, blocksOf(rig), info.dt), s.backed, s.backAxis)
 	else
 		s.backAxis = nil
 	end
+	local solid = WeaponGuard.solid(name)
+	if solid then
+		local blocks = blocksOf(rig)
+		table.insert(blocks, WeaponGuard.sleeve(rightArm))
+		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
+		at = WeaponGuard.out(at, solid, blocks, if s.backed > 0 then nil else hand)
+	end
 	s.seat = at
 	grip.C0 = rightArm:Inverse() * at
+	show(poseOf(rig, root, at))
 end
 
 -- Local player: clicks, the E skill, the HUD ---------------------------------------------------------------------------

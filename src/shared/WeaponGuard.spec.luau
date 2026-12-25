@@ -123,6 +123,25 @@ return function()
 		end
 	end
 
+	-- the last word: from any hold, however wrong, the staff ends outside its owner and near the hand
+	local staff, body = WeaponGuard.solid("SunSpear") :: { Vector3 }, WeaponGuard.body()
+	for _, leg in { -0.5, 0.5 } do
+		table.insert(body, WeaponGuard.leg(CFrame.new(leg, -2, 0)))
+	end
+	local grip = Vector3.new(1.2, -0.4, -1.3)
+	for yaw = 0, 330, 30 do
+		for pitch = -90, 90, 15 do
+			local held = CFrame.new(grip) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+			local free = WeaponGuard.out(held, staff, body, grip)
+			for _, point in staff do
+				for _, block in body do
+					assert(not WeaponGuard.push(free * point, block, -0.03), `out: in the body at {yaw}, {pitch}`)
+				end
+			end
+			assert((free.Position - grip).Magnitude < 1.2, `out: it left the hand at {yaw}, {pitch}`)
+		end
+	end
+
 	-- on the way to the back it never flips to the other side when the two holds pass half a turn
 	local axis, last = nil :: Vector3?, nil :: CFrame?
 	for i = 0, 20 do

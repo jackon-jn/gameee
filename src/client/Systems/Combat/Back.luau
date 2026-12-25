@@ -123,7 +123,8 @@ local function dress(char: Model, id: string, torso: BasePart): Worn?
 	return new
 end
 
--- One frame of the copy: `id` is the weapon to wear (nil: none), `from` where it was held, as it leaves the hand. True
+-- One frame of the copy: `id` is the weapon to wear (nil: none), `from` where it was held, as it leaves the hand,
+-- `poseOf` says where a weapon that lies there (Torso space) and its owner are. True
 -- in the frame in which it is put there from the hand.
 function Back.step(
 	char: Model,
@@ -131,7 +132,8 @@ function Back.step(
 	blocks: () -> { WeaponGuard.Block },
 	dt: number,
 	near: boolean,
-	from: CFrame?
+	from: CFrame?,
+	poseOf: (CFrame) -> SoulKit.Pose
 ): boolean
 	local last: Worn? = worn[char]
 	if last and (last.id ~= id or not last.folder.Parent) then
@@ -161,12 +163,16 @@ function Back.step(
 	if held and now.t < TRAVEL then
 		at, now.axis = Back.between(held, at, now.t / TRAVEL, now.axis)
 	end
+	local solid = WeaponGuard.solid(id)
+	if solid and now.t < TRAVEL * 2 then -- on its way it goes round the body
+		at = WeaponGuard.out(at, solid, blocks())
+	end
 	now.weld.C0 = at
 	for _, part in now.parts do
 		part.LocalTransparencyModifier = if near then 1 else 0
 	end
 	if now.aura then
-		now.aura.step(dt, 0, 0)
+		now.aura.step(dt, 0, 0, poseOf(at))
 	end
 	return fresh and from ~= nil
 end

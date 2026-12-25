@@ -84,7 +84,16 @@ end
 
 -- One frame of the sword. `formed` (0..1): the light runs out to the point, then the steel comes through it.
 -- `near` (first person) and `bare` (on the back) put the soul fire out.
-function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boolean, bare: boolean)
+-- `pose`: where it and its owner are this frame, if that is known.
+function Look.show(
+	look: Look,
+	tool: Tool,
+	dt: number,
+	formed: number,
+	near: boolean,
+	bare: boolean,
+	pose: SoulKit.Pose?
+)
 	local steel = math.clamp((formed - 0.55) / 0.45, 0, 1)
 	for _, part in look.veiled do
 		part.Transparency = (part:GetAttribute("Veil") :: number?) or 0 -- from here on LocalTransparencyModifier hides it
@@ -114,7 +123,7 @@ function Look.show(look: Look, tool: Tool, dt: number, formed: number, near: boo
 	if look.aura then
 		-- soul fire would blind in first person, sand does not
 		local seenNear = not near or look.id == SandKit.ID
-		look.aura.step(dt, if formed > 0.5 and seenNear and not bare then 1 else 0, Look.power(look))
+		look.aura.step(dt, if formed > 0.5 and seenNear and not bare then 1 else 0, Look.power(look), pose)
 	end
 end
 
