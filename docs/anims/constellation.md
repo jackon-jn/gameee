@@ -36,7 +36,7 @@ The guard stance comes from Mesh2Motion Spear_Thrust, the block from a Kimodo cl
 ## The summon (sixth blow, after a full weapon)
 | Second | What happens |
 |---|---|
-| 0.00 | the spear strikes the ground; every enemy within 12 studs is dragged to the middle and held there (very heavy creatures are held where they stand); a piece of night sky spreads over the floor |
+| 0.00 | the spear strikes the ground; every enemy within 12 studs is dragged to the middle and held there (mini bosses, bosses and the big creatures of the world are too heavy for it and stay free); a piece of night sky spreads over the floor |
 | 0.00 to 0.50 | the stars of the sign fly to the side of the enemy, and links draw a bull between them while its body fills with night |
 | 0.55 to 1.25 | it gallops from the side into the enemy, which stands inside its body |
 | 1.25 | the blow: the horns are thrown up, a flash opens, the bull breaks into its stars |
