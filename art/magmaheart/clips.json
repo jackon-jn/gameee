@@ -137,9 +137,16 @@
 					"file": "kimodo_axe.glb",
 					"clip": "s11_05",
 					"from": 1.2,
-					"to": 1.9,
+					"to": 1.6,
 					"speed": 0.7,
 					"blend": 0.0
+				},
+				{
+					"file": "m2m/two-handed-horizontal-swing.glb",
+					"from": 0.08,
+					"to": 0.1,
+					"speed": 0.04,
+					"blend": 0.36
 				}
 			]
 		},

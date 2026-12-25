@@ -355,9 +355,9 @@ function Body.forge(char: Model, root: BasePart)
 				end
 			end
 			local now = age + seat - fly
-			local cool = math.clamp((now - 1.12) / 0.34, 0, 1)
-			part.Color = Lava.color(1 - 0.2 * cool) -- darker than this it is flat red; the axe's own skin does the cooling
-			part.Transparency = cool ^ 0.8
+			local cool = math.clamp((now - 1.06) / 0.24, 0, 1)
+			part.Color = Lava.color(0.85) -- darker than this it is flat red; the axe's own skin does the cooling
+			part.Transparency = if landed then 0.4 + 0.6 * cool else 0 -- the cracks of the skin show through the melt
 		end)
 	end
 	task.delay(1.1, function() -- closed: one hard flash and a last crown of sparks
