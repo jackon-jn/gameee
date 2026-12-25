@@ -118,6 +118,14 @@ CivilianConfig.NAMES = {
 	beastfolk = { "Tavi", "Rook", "Nim", "Burrow", "Sorrel", "Kesh" },
 } :: { [string]: { string } }
 
+-- The keeper at each village's first stall.
+CivilianConfig.KEEPERS = {
+	humans = "Wenna",
+	["elves and fairies"] = "Caelith",
+	dwarves = "Thrain",
+	beastfolk = "Juniper",
+} :: { [string]: string }
+
 export type Place = "Home" | "Door" | "Work" | "Meet" | "Stall"
 
 -- Where villager `i` wants to be at this clock hour. Hours may run past midnight. In rain only the stalls stay out.

@@ -17,6 +17,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Seal = require(script.Seal)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Greeting = require(script.Greeting)
 local Talk = require(script.Talk)
@@ -40,6 +41,7 @@ type Vis = {
 	role: string,
 	look: Config.Look,
 	folk: Figures.Folk?, -- villagers only
+	keeper: boolean, -- sells at a stall: the prompt is the server's
 	from: Vector3,
 	to: Vector3,
 	t0: number,
@@ -327,6 +329,7 @@ local function add(model: Instance)
 		role = role,
 		look = look,
 		folk = folk,
+		keeper = model:GetAttribute("Keeper") == true,
 		from = root.Position,
 		to = root.Position,
 		t0 = 0,
@@ -375,11 +378,32 @@ local function remove(model: Instance)
 	end
 end
 
+-- A keeper's prompt says what the kit costs this player, or that there is no sale, while it is on screen.
+local function onPromptShown(prompt: ProximityPrompt)
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	if not (model and model:GetAttribute("Keeper")) then
+		return
+	end
+	local function say()
+		local race = tostring(model:GetAttribute("Race"))
+		local wary = (tonumber(model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
+		local refused = wary or (tonumber(player:GetAttribute("Bounty")) or 0) > 0 -- the server's own two refusals
+		local price = if refused then nil else ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
+		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Won't sell to you"
+	end
+	say()
+	local mine, theirs = player.AttributeChanged:Connect(say), model.AttributeChanged:Connect(say)
+	prompt.PromptHidden:Once(function()
+		mine:Disconnect()
+		theirs:Disconnect()
+	end)
+end
+
 local function onPrompt(prompt: ProximityPrompt)
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	local v = if model then active[model] else nil
-	if v == nil then
-		return
+	if v == nil or v.keeper then
+		return -- a keeper's sale is the server's own
 	end
 	if v.carrier == player.UserId then
 		Net.fireServer("Civilians.Ask", v.id, "Stay")
@@ -449,6 +473,15 @@ local function onNews(kind: any, gold: any)
 			if debt() > 0 then `{gold} gold. You still owe {debt()}.` else `{gold} gold. The Watch lets it rest.`,
 			Theme.GOLD
 		)
+	elseif kind == "Bought" then
+		Sounds.play("Coin")
+		Banners.toast("First-aid kit", `A splint and a bandage for {gold} gold.`, Theme.GOLD)
+	elseif kind == "Short" then
+		Banners.toast("Not enough gold", `The kit costs you {gold} gold here.`, Theme.EMBER)
+	elseif kind == "Full" then
+		Banners.toast("Your pack is full", "You cannot carry another kit.", Theme.EMBER)
+	elseif kind == "NoSale" then
+		Banners.toast("No sale", "They will not deal with you while your name is like this.", Theme.EMBER)
 	elseif kind == "Rescued" then
 		Sounds.play("QuestChime")
 		Banners.toast(
@@ -468,6 +501,7 @@ function Civilians.start()
 	Seal.start()
 	Kneel.start()
 	Net.onClient("Civilians.News", onNews)
+	ProximityPromptService.PromptShown:Connect(onPromptShown)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	CollectionService:GetInstanceAddedSignal(Config.TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Config.TAG):Connect(remove)

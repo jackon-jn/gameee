@@ -16,7 +16,6 @@ local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 
 local CHEST = Vector3.new(0, 3, 0)
 local PATH = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = false, AgentCanClimb = false, WaypointSpacing = 8 }
-local SKY = 500 -- studs from which the ground under a spot is looked for
 local RETRY = 2 -- seconds before a path that was not found is asked once more
 local UNSEEN = 5 -- seconds out of sight before someone with no way through stands at their goal
 local LANE = 2.5 -- studs beside a shared spot each person keeps to
@@ -53,24 +52,13 @@ local searched = false -- at most one path a tick for all of them together
 local Village = {}
 
 -- The ground at a village spot: found from above the terrain, so a roof or a canopy over it does not count.
-local function ground(spot: Vector2): Vector3?
-	local land = RaycastParams.new()
-	land.FilterType = Enum.RaycastFilterType.Include
-	land.FilterDescendantsInstances = { workspace.Terrain }
-	local down = Vector3.new(0, -2 * SKY, 0)
-	local terrain = workspace:Raycast(Vector3.new(spot.X, SKY, spot.Y), down, land)
-	local from = if terrain then terrain.Position.Y + 10 else SKY
-	local hit = workspace:Raycast(Vector3.new(spot.X, from, spot.Y), down, Body.mapRays())
-	return if hit then hit.Position else nil
-end
-
 local function spotOf(v: Villager, place: Config.Place): Vector3?
 	local village, i = v.village, v.i
 	local function nth(list: { Vector2 }): Vector2
 		return list[(i - 1) % #list + 1]
 	end
 	if place == "Home" or place == "Door" then
-		return ground(nth(village.homes))
+		return Body.land(nth(village.homes))
 	end
 	local spot = if place == "Work"
 		then nth(village.work)
@@ -78,7 +66,7 @@ local function spotOf(v: Villager, place: Config.Place): Vector3?
 		else village.meeting
 	local angle = i / 6 * 2 * math.pi
 	local far = if place == "Meet" then 2 * LANE else LANE
-	return ground(spot + Vector2.new(math.cos(angle), math.sin(angle)) * far)
+	return Body.land(spot + Vector2.new(math.cos(angle), math.sin(angle)) * far)
 end
 
 local function show(v: Villager, inside: boolean)
@@ -384,13 +372,13 @@ function Village.start(folder: Folder, now: number, struck: (Vector3, Body.Perso
 		local home: Home = { village = village, people = {}, live = false }
 		table.insert(villages, home)
 		for i = 1, #Config.NAMES[village.race] do
-			local at = ground(village.homes[(i - 1) % #village.homes + 1])
+			local at = Body.land(village.homes[(i - 1) % #village.homes + 1])
 			if at then
 				add(home, id, i, at, folder, now, struck)
 			end
 		end
 		for _, spot in village.guards do
-			local at = ground(spot)
+			local at = Body.land(spot)
 			if at then
 				local out = spot - village.centre
 				table.insert(posts, { at = at, face = Vector3.new(out.X, 0, out.Y).Unit })
