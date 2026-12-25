@@ -160,6 +160,8 @@ Tome menu looks (`src/shared/Looks.luau`):
 |---|---|---|---|
 | Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
 | Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+| Blows 1, 5 and 6 and the idle of the Fate Cards (`src/shared/WeaponPacks/FateCards/Clips.luau`) | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+| Blows 2, 3 and 4 of the Fate Cards in the same file | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
 
 ## Free Roblox pack, no licence text stated
 
@@ -264,6 +266,19 @@ The same rule as above for the uploads of other users; PSE is Roblox's licensed 
 | Falling stones (`magmaheart_rubble`), stone on stone (`_scrape`) | PSE 9114431341, 9118666385 |
 | First draw (`magmaheart_forge`, `_ignite`) | 99890621767511, 103911273184692 |
 | Block (`magmaheart_raise`, `_block`, `_parry`) | 86183360052690, PSE 9118614998, 9118617342 |
+## Sounds from the Roblox Creator Store (Fate Cards)
+Used by id in `src/client/WeaponPacks/FateCards/Voice.luau`. "PSE" is Pro Sound Effects.
+
+| Role | Asset ids |
+|---|---|
+| Card leaves the hand (`fatecards_flick`) | 137201903965319 (Card Throw), 4839809962 (cardPlace2), 86421556030596 (UnoSfx_Play) |
+| Air of a throw (`fatecards_air`, `fatecards_deep`) | 121196317531915, 81539192980480, 92333163118441, 134066185188186 |
+| Card hits (`fatecards_snap`, `fatecards_body`, `fatecards_weight`) | PSE 9114348888, 133749572213659, 123695335665027, 8646897783 |
+| Card nails into the ground, stones of the slam (`fatecards_nail`, `fatecards_stone`) | PSE 9118613699 |
+| Last card is drawn (`fatecards_rise`), falls (`fatecards_slam`) and rains down (`fatecards_ring`) | 114016311047001, 93530870983093, 110965964467275 |
+| Deck and book (`fatecards_deck`, `fatecards_page`) | 128706455708345, 97759787345448, 128266063262896 |
+
+Except for the two PSE sounds, the uploaders state no source or licence, and 97759787345448 ("DDLC - pageflip") is by its name taken from another game. **To be replaced before a public release.**
 
 ## Design
 
@@ -274,6 +289,7 @@ The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games'
 The Dawnbreaker (`art/dawnbreaker/`, our own Blender model) follows Riot Games' design of Dawnbringer Riven in League of Legends: a broken greatsword whose missing blade is made of light. **To be changed before a public release.**
 The Inkdragon (`art/inkdragon/`, our own Blender models) follows Riot Games' design of Yasuo's sword and its ink strokes in a League of Legends splash picture; the dragon is our own. **To be changed before a public release.**
 The Magma Heart (`art/magmaheart/`, our own Blender model) follows the outline and the idea of an axe in a splash picture of Riot Games' Olaf from League of Legends. **To be changed before a public release.** Its motion: `two-handed-horizontal-swing` and `two-handed-overhead-slam` (Mesh2Motion, CC0), `Sword_Regular_Combo`, `Pistol_Idle_Loop` and `Push_Loop` (Quaternius, Universal Animation Library 1 and 2, CC0); the end of Rise, and Erupt, were made with Kimodo from a text description (not CC0).
+The book of the Fate Cards (`art/fatecards/`, our own Blender model and drawings) follows Riot Games' splash art of Ryze in League of Legends: the leather book with gold corners and the eye emblem. **To be changed before a public release.**
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
