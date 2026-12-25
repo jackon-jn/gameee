@@ -148,6 +148,8 @@ Tome menu looks (`src/shared/Looks.luau`):
 |---|---|---|---|
 | Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
+| Held pose, blows 3 and 5 and the wind-up of blow 6 of the Dawnbreaker in `src/shared/WeaponPacks/Dawnbreaker/Clips.luau`, converted the same way | Mesh2Motion animation library, as above | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
+| Blows 1, 2, 4, the cut of blow 6 and the block of the Dawnbreaker, same file | Universal Animation Library 1 and 2, as above | Quaternius | https://quaternius.itch.io |
 
 ## Movement motion
 
@@ -218,11 +220,25 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Stones come down (`sand_rumble`) | PSE 9125893431 |
 | The giant spear lands (`sand_strike`) | 101966110139059 |
 
+### Dawnbreaker
+
+The same rule as above for the uploads of other users.
+
+| Sounds | Asset ids |
+|---|---|
+| Swings (`dawn_swing`), heavy swing (`dawn_swing_heavy`) | 125914564702009, 101266427032050, 84894992438545; 122112361752859 |
+| Hits (`dawn_hit`), the low punch under them (`dawn_body`) | 71128138474918, 135684905149041; 9126009571 |
+| The light cracks (`dawn_crack`), breaks (`dawn_break`) | 76785701534748, 119574371160367; 102991829571794 |
+| The sun rises (`dawn_rise`), the blast (`dawn_boom`) | 104978317706432; 18161765002 |
+| A blocked blow (`dawn_block`) | 80946006696161 |
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
 
 The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
+
+The Dawnbreaker (`art/dawnbreaker/`, our own Blender model) follows Riot Games' design of Dawnbringer Riven in League of Legends: a broken greatsword whose missing blade is made of light. **To be changed before a public release.**
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
