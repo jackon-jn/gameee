@@ -74,7 +74,25 @@ function Quality.start()
 		player:SetAttribute("QualityTier", VisualDirection.TIER_ORDER[index])
 	end
 	pick()
+	-- The choice saved for this kind of device (server Settings): 1, 2, 3 = the tier in TIER_ORDER, 0 or missing = Auto.
+	-- It arrives after the data loads; once the player has pressed the button, their press wins.
+	local pressed = false
+	local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		then "Setting_QualityPhone"
+		else "Setting_QualityPc"
+	local function restore()
+		local saved = player:GetAttribute(key)
+		local name = if type(saved) == "number" then VisualDirection.TIER_ORDER[saved] else nil
+		if name and not pressed then
+			index, manual = saved :: number, true
+			chosen = VisualDirection.TIER_NAMES[name]
+			pick()
+		end
+	end
+	player:GetAttributeChangedSignal(key):Connect(restore)
+	restore()
 	cycleHook = function(): string
+		pressed = true
 		-- Auto -> Ultra -> Balanced -> Performance -> Auto
 		if not manual then
 			manual, index = true, 1
