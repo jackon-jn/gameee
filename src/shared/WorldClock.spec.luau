@@ -44,26 +44,39 @@ return function()
 		assert(WorldClock.cycleStartFor(5000, bad) == nil, `{tostring(bad)} is not an hour`)
 	end
 
-	local zero = function()
-		return 0
+	-- a week from a fixed moment: the share, no weather twice in a row, the same answer for the same time
+	local from, week = 1_798_000_000 // WorldClock.SLOT, 7 * 86400 // WorldClock.SLOT
+	local filled, seen, last = 0, {} :: { [string]: number }, ""
+	for slot = from, from + week do
+		local id, startsAt, endsAt = WorldClock.slotWeather(slot)
+		local again, sameStart = WorldClock.slotWeather(slot)
+		assert(again == id and sameStart == startsAt, "a slot always reads the same")
+		assert(
+			startsAt > slot * WorldClock.SLOT and endsAt < (slot + 1) * WorldClock.SLOT,
+			"a weather stays in its slot"
+		)
+		assert(id ~= last, `{id} never comes twice in a row`)
+		last = id
+		filled += endsAt - startsAt
+		seen[id] = (seen[id] or 0) + 1
+
+		local now, ends = WorldClock.weatherAt(startsAt)
+		assert(now == id and ends == endsAt, "it is on from its start")
+		assert(
+			WorldClock.weatherAt(endsAt) == "Clear" and WorldClock.weatherAt(startsAt - 1) == "Clear",
+			"and only then"
+		)
+		local upcoming, at = WorldClock.nextWeather(startsAt - 1)
+		assert(upcoming == id and at == startsAt, "it is announced before it starts")
+		upcoming, at = WorldClock.nextWeather(startsAt)
+		assert(at > endsAt, "after the start the one after is announced")
 	end
-	local high = function()
-		return 0.99
+	local share = filled / ((week + 1) * WorldClock.SLOT)
+	assert(share >= 0.35 and share <= 0.4, `weather fills {share} of a week`)
+	for _, id in WorldClock.COMMON do
+		assert((seen[id] or 0) > week / 8, `{id} comes often enough`)
 	end
-	assert(WorldClock.pickNext(zero, 0) == "Rain", "below the rare gap a low roll picks the first common")
-	assert(WorldClock.pickNext(high, 0) == "Fog", "a high roll picks the last common")
-	assert(WorldClock.pickNext(zero, 7199) == "Rain", "no rare before 2 h")
-	assert(WorldClock.pickNext(zero, 7200) == "Starfall", "rare can roll from 2 h")
-	assert(WorldClock.pickNext(high, 7200) ~= "Starfall", "a failed rare roll falls back to a common")
-	assert(WorldClock.pickNext(high, 14400) == "Starfall", "rare is certain from 4 h")
-	for _, last in WorldClock.COMMON do
-		for r = 0, 0.99, 0.01 do
-			local next = WorldClock.pickNext(function()
-				return r
-			end, 0, 1, last)
-			assert(next and next ~= last, last .. " never comes twice in a row")
-		end
-	end
+	assert((seen[WorldClock.RARE] or 0) >= week // WorldClock.RARE_EVERY, "the rare weather comes")
 
 	for id, weather in WorldClock.WEATHER do
 		assert(weather.id == id, `weather {id} has a matching id`)
