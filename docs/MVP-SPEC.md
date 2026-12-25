@@ -597,6 +597,38 @@ Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.Sp
 - Client `Controls`: a small key-hint line by `UserInputService.PreferredInput` (hidden on touch). The touch buttons live with the action they fire: Guide in `Objective` (`Theme.touchRowPosition(2)`), Beacon in `Minimap` (`Theme.touchRowPosition(3)`), each on its own full-screen ScreenGui like `MapButton`.
 - Cheats: there is nothing to send. A client can only change what it draws.
 
+### One book per server (2026-12-26)
+
+Every server keeps one book of what happened on it. Server `Chronicle` writes it and is the only thing that decides who reads a line. Rules in `src/shared/Chronicle.luau`, words in `src/shared/ChronicleWords.luau` (both pure, each with its `.spec`).
+
+- `Chronicle.note(kind, data)` is the only way in, for server systems. It never yields and never errors: a note with an unknown kind, a missing key, a wrong type, a place that `WorldLayout` does not have or a number that is not finite is dropped with one warning.
+- `who`, `last` and `most` are UserIds, `place` is a zone or waystone id (any case, `villageMillbrook` works too), `boss` is the name players read, `["credit:<UserId>"]` is that player's share of the damage, 0 to 1.
+
+| Kind | Data (`?` may be missing) | Who hears it | Sent by |
+|---|---|---|---|
+| `bossSighted` | boss, place, x, z, who? | the finder at once; others within 1,200 studs, softly | boss systems |
+| `rally` | boss, place, x, z | everybody | boss systems |
+| `bossFell` | boss, place, x, z, seconds, last?, most?, credit | everybody; fighters read their own line | boss systems |
+| `rallyFailed` | boss, place, x, z | within 2,500 studs | boss systems |
+| `eclipseBegins`, `eclipseEnds` | none | everybody | the server-wide eclipse only |
+| `stormBreaks` | none | everybody, softly | this system, from `workspace.Weather` |
+| `travellerHome` | who, name, place | the helper at once; within 300 studs, softly | town systems |
+| `guardDowned` | who, place | the player at once; within 300 studs, softly | town systems |
+| `debtPaid` / `standing` | who, gold / who, to | only that player | town systems |
+| `chapterDone` | who, title | others, softly (the reader gets `chapter` from `MemoryBook`) | `MemoryBook` |
+| `rareFish` | who, fish, place? | the angler at once; within 300 studs, softly | `MemoryBook`, first catch of a Legendary or Mythic fish |
+| `firstVisit` | who, place | everybody, softly | this system, from the player's `Zone`; once per place and server, not for the hub, the Dawn Meadow and the open Wildlands |
+| `quiet` | place? | everybody, softly | this system, after 4 minutes without a page |
+
+- Softly: only a reader who has had no line for 200 s (`SOFT_GAP`). A line that `MemoryBook` sends itself counts too (`Chronicle.heard`).
+- The same event is written once: `same` and `again` in `Chronicle.KINDS` say which notes are alike and for how long.
+- The line goes out as `Chronicle.Line("told", text)`: a whole sentence of at most 140 characters with its footnote, plain text. Names are the ones Roblox shows; a player who has left is "a traveller". Nothing a player typed gets in.
+- Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest.
+- A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
+- `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. When a boss falls, the earlier pages about it and about that place stop counting.
+- Not saved: the book ends with its server.
+- Cheats: no remote leads in. A client cannot write a page, choose a tone or read another player's line.
+
 ## Visual direction and frame budget (2026-12-17)
 
 Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROBLOX_VISUAL_AND_FPS_SPEC.md` explains them). Server `LightingSetup` sets EnvironmentDiffuseScale 1 and EnvironmentSpecularScale 1, ShadowSoftness and Bloom from `VisualDirection`; client `Ambience` scales the palette ambient by `AMBIENT_SCALE`. Glow colours live in `src/shared/GlowConfig.luau` (rule: Neon only for light sources). Client `Ambience` grades from saturation -0.12 and contrast +0.05. Client `Quality` picks Ultra, Balanced or Performance from the frame time (attribute `QualityTier` on the LocalPlayer) and gates god-rays, valley mist, depth of field and motes; client `Rays` draws Beams on parts tagged `GodRay` and mist on parts tagged `ValleyMist`, culled past 350 studs. `Lighting.LightingStyle` Realistic with `PrioritizeLightingQuality` on (they replace the deprecated `Technology` Future) and `Terrain.GrassLength` 0.4 are set in the place.
