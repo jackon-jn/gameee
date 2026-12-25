@@ -1,0 +1,59 @@
+# Inkdragon
+
+A katana of living ink. Every cut is one stroke of a wet brush: it stays in the air for a moment, dries, and breaks into drops. After six cuts the strokes that hang in the air run together into a dragon of ink, and it rushes through the enemy.
+
+**Before a public release:** the blade, the guard and the black strokes with a green edge follow Riot's splash picture of Yasuo. They have to be replaced or changed enough to be ours.
+
+Motion: `src/shared/WeaponPacks/Inkdragon/{Motion,Clips,Turns}.luau`, from `art/inkdragon/clips.json`. Numbers: `src/shared/WeaponPacks/Inkdragon/init.luau`. Look and sound: `src/client/WeaponPacks/Inkdragon/`. Model: `art/inkdragon/`.
+
+## Shape and colours
+- One long, quiet curve. The last third of the blade is split like the end of a dry brush: three points of different length.
+- A wide guard of bronze steps (a square spiral), longer on one side than on the other.
+- A cord of green silk at the end of the grip, with a brush of black hair hanging from it.
+- Three colours: ink black, acid jade, old bronze. Only the ink channel along the edge gives light.
+
+## Fighter
+Medium-light. Low, long steps, the body goes with the brush. Two quick strokes, a third that takes its time, a spin that paints a circle, a dash, and the last sweep with both hands.
+
+## The combo
+| Click | Move | Source clip | Stroke |
+|---|---|---|---|
+| 1 | short rising cut from a crouch | `ual2` Sword_Regular_A | rises from low left |
+| 2 | flat cut back into a wide lunge | `ual2` Sword_Regular_B | flat, low |
+| 3 | knee up, then down over the head into a deep lunge | `ual2` Sword_Regular_C | falling, steep |
+| 4 | whole turn of the body | Mesh2Motion Kick_Spin | a full circle round the fighter |
+| 5 | crouch, then a dash through the enemy | `ual2` Sword_Dash | one long flat stroke |
+| 6 | sweep with both hands | Mesh2Motion Two_Handed_Horizontal_Swing | the widest stroke, and the summon |
+
+All CC0. None of these is used by the Soul Sword.
+
+## The stroke
+Hard shape first: black, dry-brush streaks, pointed at both ends, a thin jade edge on the inside. It follows the true path of the blade. It is drawn with the cut (0.1 s), stays wet for about 0.35 s, dries into streaks, and falls as drops. Drops leave blots on the floor for about 2 seconds.
+
+## The summon (sixth cut, after a full weapon)
+| Second | What happens |
+|---|---|
+| 0.00 | the sweep hits; the enemy is held where it stands; a ring of blots spreads on the floor |
+| 0.00 to 0.30 | six strokes, the shapes of the last cuts, lift off the floor round the fighter and run together behind the shoulder |
+| 0.30 | the head of the dragon opens its mouth out of the ink, twice as tall as the fighter |
+| 0.30 to 0.85 | it rushes forward in one long wave, body after it, through the enemy, closes round it and turns up |
+| 0.85 | the blow: the dragon breaks into a tall splash of strokes and drops |
+| to 2.0 | drops fall, blots dry, a little jade light goes out |
+
+## Draw and put away
+- First time (1.5 s): a blot opens on the floor, ink climbs in strokes round the body, a brush stroke is pulled along the empty hand and the blade is what stays when it dries. A small dragon circles the blade once and goes into it.
+- Later (0.4 s): one short stroke along the blade.
+- Put away: one flick, drops fly off, and the sword goes to the back.
+- On the back: the sword alone, no light but its channel.
+
+## Worn while held
+Thin ink runs along the blade from the guard to the points and drips from the tip. A line of ink flows round the forearm of the sword hand.
+
+## Block
+One stroke is drawn in front of the body, from one hip up across to the other shoulder, and stays wet while the button is down. A hit makes it splash; a perfect block closes it to a circle.
+
+## Sound
+Wet brush, heavy cloth and dark air, no steel. The dragon is a low breath and a wave.
+
+## Open
+See the pull request.
