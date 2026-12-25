@@ -24,6 +24,8 @@ AudioMix.IDS = {
 	MapOpen = "rbxassetid://9125723595", -- ProSoundEffects "Paper Packet Handling Unfolding Crumpled She (SFX)", 1.84 s
 	MapClose = "rbxassetid://9125723912", -- ProSoundEffects, same series, 0.76 s
 	BoneBreak = "rbxassetid://9113542363", -- ProSoundEffects "Bone Cracks 10 (SFX)", 0.59 s
+	HorseBlow = "rbxassetid://9113630346", -- ProSoundEffects "Bull Breaths 13 (SFX)", 2.40 s: two long breaths
+	HorseSnort = "rbxassetid://9113630351", -- ProSoundEffects "Bull Breaths 15 (SFX)", 1.08 s
 	PaperRustle = "rbxassetid://9125723588", -- ProSoundEffects, same series, 0.47 s
 	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
 	-- looping ambience (Soundscape)
@@ -105,6 +107,8 @@ AudioMix.CUES = {
 	QuestChime = { bus = "Ui", volume = 2.5, jitter = 0 },
 	Thunder = { bus = "Sfx", volume = 0.7, jitter = 0.05 },
 	Whoosh = { bus = "Sfx", volume = 0.6, jitter = 0.08 },
+	HorseBlow = { bus = "Sfx", volume = 2, jitter = 0.05 },
+	HorseSnort = { bus = "Sfx", volume = 2.5, jitter = 0.08 },
 	BoneBreak = { bus = "Sfx", volume = 0.6, jitter = 0.06 },
 	Hit = { bus = "Sfx", volume = 0.35, jitter = 0.07 },
 	-- loops: AmbientLoop emitters (Ambience bus) and the global beds (Beds bus)
