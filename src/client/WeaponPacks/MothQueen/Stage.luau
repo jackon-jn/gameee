@@ -87,6 +87,31 @@ function Stage.at(piece: Piece, frame: CFrame, size: number): CFrame
 	return frame * CFrame.new(piece.middle * size)
 end
 
+-- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
+-- white for the first seconds.
+function Stage.warm()
+	if not WeaponModels.load(ID) then
+		return
+	end
+	local shown: { Piece } = {}
+	for _, name in { "ForeRight", "HindRight", "Moth", "MothWing", "Queen", "Pane5" } do
+		local piece = Stage.take(name)
+		if piece then
+			piece.part.Transparency = 0.98
+			table.insert(shown, piece)
+		end
+	end
+	Stage.run(8, function()
+		for i, piece in shown do
+			piece.part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(i - 3.5, 0, -6)
+		end
+	end, function()
+		for _, piece in shown do
+			Stage.give(piece)
+		end
+	end)
+end
+
 -- Runs `step(seconds so far, dt)` every frame for `life` seconds, then `done`.
 function Stage.run(life: number, step: (t: number, dt: number) -> (), done: (() -> ())?)
 	local t = 0

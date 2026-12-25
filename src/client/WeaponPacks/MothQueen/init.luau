@@ -137,7 +137,7 @@ local pack = {
 					end
 					Cut.stab(body.Position + way * 1.8 + Vector3.new(0, 0.3, 0), way, if step == 5 then 9 else 5, 1.05)
 				else
-					Cut.arc(body, path, 1.3 + step * 0.05, if step >= 3 then 2 else 1)
+					Cut.arc(held.char.PrimaryPart or body, body, path, 1.3 + step * 0.05, if step >= 3 then 2 else 1)
 				end
 			end)
 		end
@@ -185,5 +185,7 @@ local pack = {
 
 	voice = Voice,
 }
+
+task.delay(1, Stage.warm) -- after everything else that starts with the game
 
 return pack

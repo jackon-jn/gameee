@@ -102,12 +102,15 @@ local function shown(frame: CFrame, open: number): CFrame
 	return CFrame.fromAxisAngle(axis.Unit, if seen < 0 then -turn else turn) * frame
 end
 
--- The slash of one stroke, from the body `root` it is read for.
-function Cut.arc(root: BasePart, path: SlashPath.Path, grow: number, moths: number)
-	local flat = math.abs(path.frame.ZVector.Y) > 0.75
-	local radius = math.clamp(path.radius * grow, 4.5, if flat then 8 else 6)
-	local aim = shown(path.frame, 0.8)
-	aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, if flat then 0 else -1.8) -- a steep one stays off the camera
+-- The slash of one stroke. `path` is read for the torso `body`, which leans and twists with the blow; what is seen from
+-- behind is judged from the upright `root`.
+function Cut.arc(root: BasePart, body: BasePart, path: SlashPath.Path, grow: number, moths: number)
+	local radius = math.clamp(path.radius * grow, 4.2, 5.6)
+	local aim = shown(root.CFrame:ToObjectSpace(body.CFrame * path.frame), 0.8)
+	local flat = math.abs(aim.ZVector.Y) > 0.75
+	local at = aim.Position
+	at += Vector3.new(-(at.X + aim.XVector.X * radius) * 0.85, 0, if flat then 0 else -1.8) -- a steep one stays off the camera
+	aim = CFrame.new(Vector3.new(at.X, math.clamp(at.Y, -0.5, 1.2), math.min(at.Z, 0))) * aim.Rotation
 	Cut.wing(function()
 		return root.CFrame * aim
 	end, radius, moths)

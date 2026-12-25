@@ -46,7 +46,7 @@ local function cover(target: Model, from: { Vector3 }, amount: number, big: numb
 	local _, box = Dust.box(target)
 	local wide = math.max(box.X, box.Z) * 0.5 + 2
 	for i = 1, amount do
-		local part = parts[(i - 1) % #parts + 1]
+		local part = parts[if i % 3 == 0 then 1 else (i - 1) % #parts + 1] -- the largest one most
 		local seat = perch(part)
 		local wait = 0.02 + 0.32 * (i / amount)
 		local flight = rng:NextNumber(0.38, 0.46)
@@ -180,7 +180,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			table.insert(from, at + Vector3.new(math.cos(turn) * 7, 0.4, math.sin(turn) * 7))
 		end
 		if main then
-			cover(main, from, 52, math.clamp(height / 5, 1, 2.4), start)
+			cover(main, from, 63, math.clamp(height / 5, 1, 2.4), start)
 		end
 		for i = 2, math.min(#caught, 5) do
 			cover(caught[i], from, 9, 1, start)
