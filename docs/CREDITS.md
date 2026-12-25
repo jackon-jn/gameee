@@ -244,3 +244,31 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Moth Queen daggers
+
+**To be changed before a public release:** the daggers and the moth theme (`art/mothqueen/`, our own Blender models) follow a picture of Riot Games' Katarina from League of Legends.
+
+Motion (`src/shared/WeaponPacks/MothQueen/Motion.luau`, all CC0 1.0, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/mothqueen.md`): Mesh2Motion animation library (https://github.com/Mesh2Motion/mesh2motion-app) and Quaternius, Universal Animation Library 1 and 2, free Standard version (https://quaternius.itch.io).
+
+Three small pictures used by asset id in the dust and stars (13013256540, 13711999895, 15287960804) come from a ready-made effects pack that states no licence.
+
+Sounds that other users uploaded to Roblox and made public, used by asset id. **Their pages state no licence, and some are named after games, so they may be ripped. Settle or replace them before a public release.**
+
+| Sounds | Asset ids |
+|---|---|
+| Airy cut (`mothqueen_cut`) | 120847059990228, 87361386733934, 122795737772215 |
+| Weight under a cut (`mothqueen_air`) | 116864843914183, 76040653896613, 89717434511711 |
+| Small wing beat (`mothqueen_wing`) | 9120778367, 9120771864 |
+| Lunge (`mothqueen_dart`) | 79833203443837 |
+| Hit (`mothqueen_hit`) | 122299281938901, 136833367092810 |
+| Dust puff (`mothqueen_dust`) | 101037194010824 |
+| Burst of dust (`mothqueen_puff`) | 112668720141878 |
+| Growing swarm (`mothqueen_swarm`) | 9114876115 |
+| Flutter (`mothqueen_flutter`) | 9113444620 |
+| Moths fly off (`mothqueen_scatter`) | 9113979007 |
+| Large wings open (`mothqueen_unfold`) | 123471442675487 |
+| Deep wing beat (`mothqueen_beat`) | 139887585493497 |
+| Last blow (`mothqueen_blow`) | 123734734402356 |
+| Gust (`mothqueen_gust`) | 71219485680485 |
+| Folded wings, draw and put away (`mothqueen_cloth`) | 9113820125, 9113818802 |
