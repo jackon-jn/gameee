@@ -173,11 +173,11 @@ local function comes(frame: () -> CFrame, scale: number, lasts: number, pose: (r
 		local hand = at * CFrame.new(REST.Position * size) * REST.Rotation
 		for _, piece in pieces do
 			local place = Stage.at(piece, hand, size)
-			local real = door * place
-			local near = (real.Position - eye.CFrame.Position).Magnitude < least
+			local world = door * place
+			local near = (world.Position - eye.CFrame.Position).Magnitude < least
 			local through = if grown then grown > 0.03 else place.Z < -BEHIND * scale
 			piece.part.Transparency = if through and not near then piece.veil else 1
-			piece.part.CFrame = real
+			piece.part.CFrame = world
 		end
 	end, function()
 		for _, piece in pieces do
