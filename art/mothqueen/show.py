@@ -6,7 +6,7 @@ def export():
         dg = bpy.context.evaluated_depsgraph_get()
         if name in ("Dagger", "Stone"):
             for o in obs:
-                m = o.modifiers.new("d", "DECIMATE"); m.decimate_type = "DISSOLVE"; m.angle_limit = math.radians(5); m.delimit = {"SHARP", "MATERIAL", "UV"}
+                m = o.modifiers.new("d", "DECIMATE"); m.decimate_type = "DISSOLVE"; m.angle_limit = math.radians(6.5); m.delimit = {"SHARP", "MATERIAL", "UV"}
             dg = bpy.context.evaluated_depsgraph_get()
         bm = bmesh.new(); mats = []
         for o in obs:

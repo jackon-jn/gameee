@@ -28,7 +28,7 @@ Whole-body clips, seconds at attack speed 1. Rhythm: quick, quick, quick, slow, 
 |---|---|---|---|
 | 1 | `MothQueen1`: flat cut, right hand | Mesh2Motion `dual-wield-combo`, first half | flat plane |
 | 2 | `MothQueen2`: low cut back, left hand leads | Mesh2Motion `dual-wield-combo`, second half | rising from the knee |
-| 3 | `MothQueen3`: turn on one foot, both blades out | Mesh2Motion `kick-spin` | full circle |
+| 3 | `MothQueen3`: two whirls, the arms flung open like wings | Quaternius `Sword_Regular_A`, `Sword_Regular_B` | two turns, two cuts |
 | 4 | `MothQueen4`: both blades up, crossed cut down | Mesh2Motion `dual-wield-cross-slash` | two crossed planes |
 | 5 | `MothQueen5`: long flat lunge, wings open | Quaternius `Sword_Dash` | travels, arms spread like wings |
 | 6 | `MothQueen6`: the swarm | Mesh2Motion `dagger-stab`, `backflip`, `dual-wield-cross-slash` | leaves the ground |
