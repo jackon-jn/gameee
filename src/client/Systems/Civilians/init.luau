@@ -38,6 +38,7 @@ type Vis = {
 	id: string,
 	role: string,
 	look: Config.Look,
+	folk: Figures.Folk?, -- villagers only
 	from: Vector3,
 	to: Vector3,
 	t0: number,
@@ -136,7 +137,7 @@ local function step(dt: number)
 		local near = distance < Config.DRAW and v.state ~= "Gone" and (v.carrier == nil or arms ~= nil)
 		if near and v.figure == nil and not built then
 			built = true -- one a frame
-			v.figure = Figures.build(v.role, v.look)
+			v.figure = Figures.build(v.role, v.look, v.folk)
 		end
 		local figure = v.figure
 		if figure == nil then
@@ -149,7 +150,8 @@ local function step(dt: number)
 		else
 			v.pos = if near ~= v.shown or (at - v.pos).Magnitude > SNAP then at else v.pos:Lerp(at, ease)
 			v.yaw = angleLerp(v.yaw, v.facing, math.min(1, dt * TURN))
-			cf = CFrame.new(v.pos + Vector3.new(0, figure.height, 0)) * CFrame.Angles(0, v.yaw, 0)
+			local float = if figure.hover then figure.hover + math.sin(os.clock() * 3 + v.t0) * 0.25 else 0
+			cf = CFrame.new(v.pos + Vector3.new(0, figure.height + float, 0)) * CFrame.Angles(0, v.yaw, 0)
 		end
 		if near ~= v.shown then
 			if near then
@@ -310,6 +312,12 @@ local function add(model: Instance)
 		look = table.clone(look)
 		look.name = model.Name
 	end
+	local folk: Figures.Folk? = nil
+	local village = (Villages :: any)[tostring(model:GetAttribute("Village"))] :: Villages.Village?
+	if village then
+		local id = tostring(model:GetAttribute("Id"))
+		folk = { race = village.race, i = tonumber(id:match("%d+$")) or 1, accent = village.accent }
+	end
 	local now = os.clock()
 	local v: Vis = {
 		model = model,
@@ -317,6 +325,7 @@ local function add(model: Instance)
 		id = tostring(model:GetAttribute("Id")),
 		role = role,
 		look = look,
+		folk = folk,
 		from = root.Position,
 		to = root.Position,
 		t0 = 0,
