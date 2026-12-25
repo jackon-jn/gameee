@@ -12,13 +12,13 @@ AudioMix.IDS = {
 	TowerBell = "rbxassetid://9118150178", -- the capital bell: a long resonating church bell
 	Bell = "rbxassetid://9113804189", -- one church bell stroke, about 8 s
 	StarFall = "rbxassetid://9125647212", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 2.94 s
-	StarImpact = "rbxassetid://73497918690760", -- subscuwu "BF_V3_Meteor_Ground_Impact_01", 1.06 s
+	StarImpact = "rbxassetid://9118617342", -- ProSoundEffects "Rock Impact Large Hit Scrape 1"
 	ShardTake = "rbxassetid://9119447936", -- crystal
-	LanternLight = "rbxassetid://71757268954484", -- Alika0946 "match strike/ignite", 2 s
+	LanternLight = "rbxassetid://9117988736", -- ProSoundEffects, the fire ignite take
 	Shutter = "rbxassetid://17208312548", -- Roblox "Roblox GUI - Camera Shutter", 0.53 s
-	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
-	Boing = "rbxassetid://99337878090586", -- Iampopo1701 "W18_Bounce_Spring_01", 0.44 s
-	Splash = "rbxassetid://83673781452193", -- timetowitnessacrime "water splash", 1.68 s
+	Rumble = "rbxassetid://9113223222", -- ProSoundEffects "Avalanche Rumble 15"
+	Boing = "rbxassetid://9113863528", -- ProSoundEffects "Comic Tube Bounce 2"
+	Splash = "rbxassetid://9120585252", -- ProSoundEffects "Water Splash Big Water Splash Dive In 1"
 	PenScratch = "rbxassetid://117783733322993", -- scripts/sfx_engine.py ui_pen_scratch_myth_3, 0.65 s
 	PageTurn = "rbxassetid://70390414161353", -- scripts/sfx_engine.py ui_page_turn_myth_1, 0.57 s
 	MapOpen = "rbxassetid://9125723595", -- ProSoundEffects "Paper Packet Handling Unfolding Crumpled She (SFX)", 1.84 s
@@ -33,18 +33,18 @@ AudioMix.IDS = {
 	FireLoop = "rbxassetid://9112780462", -- fireplace
 	CrowdLoop = "rbxassetid://9112766543", -- market
 	BirdsLoop = "rbxassetid://9116970949", -- morning birds
-	WindLoop = "rbxassetid://5799870105", -- Mukar "Ambient wind", 80.51 s
+	WindLoop = "rbxassetid://9113286969", -- ProSoundEffects "Barstow Wind Light Blustery Low Howl 2"
 	NightLoop = "rbxassetid://9112764891", -- night crickets
 	-- interface, feel and weather cues
 	UiClick = "rbxassetid://15675032796", -- Roblox "Roblox_UI_Small_Click", 0.13 s
 	QuestChime = "rbxassetid://1840525342", -- harp chord
-	Thunder = "rbxassetid://105118686124791", -- MSDLF "WX_Thunder_Distant_03", 7.47 s
+	Thunder = "rbxassetid://9120017047", -- ProSoundEffects "Thunder Distant Boom Thud Rapid Hits 5"
 	Whoosh = "rbxassetid://15675028888", -- Roblox "Roblox_UI_Whoosh_02", 0.49 s
-	Hit = "rbxassetid://127713737439439", -- grendelar "sfx_hit_body03", 0.28 s
+	Hit = "rbxassetid://9113484620", -- ProSoundEffects "Body Hit 4"
 	-- distant ambient one-shots (Soundscape)
-	Raven = "rbxassetid://127585877029699", -- Haloriur92 "crow_medium", 1.70 s
-	Owl = "rbxassetid://138183136", -- bitdecay "owl-hoot", 2.51 s
-	WindGust = "rbxassetid://224339308", -- Cindering "Gust of Wind", 3.17 s
+	Raven = "rbxassetid://9118065645", -- ProSoundEffects "Raven 2"
+	Owl = "rbxassetid://9117181540", -- ProSoundEffects "Owl Hooting Reverberant Several 1"
+	WindGust = "rbxassetid://9120697985", -- ProSoundEffects "Whoosh By Howling Wind Light Rumbling 4"
 	StoneCreak = "rbxassetid://9113807062", -- ProSoundEffects "Cinder Block Slide On Stone Surface Course 2 (SFX)", 4.71 s
 	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
 	-- weather and realm beds (Soundscape)
@@ -90,13 +90,13 @@ AudioMix.CUES = {
 	Bell = { bus = "Sfx", volume = 1, jitter = 0 },
 	TowerBell = { bus = "Sfx", volume = 1, jitter = 0 },
 	StarFall = { bus = "Sfx", volume = 1, jitter = 0 },
-	StarImpact = { bus = "Sfx", volume = 1, jitter = 0.04 },
+	StarImpact = { bus = "Sfx", volume = 0.64, jitter = 0.04 },
 	ShardTake = { bus = "Sfx", volume = 1, jitter = 0.06 },
-	LanternLight = { bus = "Sfx", volume = 0.5, jitter = 0.05 },
+	LanternLight = { bus = "Sfx", volume = 0.19, jitter = 0.05 },
 	Shutter = { bus = "Ui", volume = 1, jitter = 0 },
-	Rumble = { bus = "Sfx", volume = 1, jitter = 0.04 },
-	Boing = { bus = "Sfx", volume = 1, jitter = 0.08 },
-	Splash = { bus = "Sfx", volume = 1, jitter = 0.06 },
+	Rumble = { bus = "Sfx", volume = 3, jitter = 0.04 },
+	Boing = { bus = "Sfx", volume = 2.7, jitter = 0.08 },
+	Splash = { bus = "Sfx", volume = 1.57, jitter = 0.06 },
 	PenScratch = { bus = "Ui", volume = 1, jitter = 0.06 },
 	PageTurn = { bus = "Ui", volume = 1, jitter = 0.05 },
 	MapOpen = { bus = "Ui", volume = 0.8, jitter = 0.04 },
@@ -105,18 +105,18 @@ AudioMix.CUES = {
 	ChronicleBell = { bus = "Sfx", volume = 1, jitter = 0 },
 	UiClick = { bus = "Ui", volume = 0.5, jitter = 0.05 },
 	QuestChime = { bus = "Ui", volume = 2.5, jitter = 0 },
-	Thunder = { bus = "Sfx", volume = 0.7, jitter = 0.05 },
+	Thunder = { bus = "Sfx", volume = 3, jitter = 0.05 },
 	Whoosh = { bus = "Sfx", volume = 0.6, jitter = 0.08 },
 	HorseBlow = { bus = "Sfx", volume = 2, jitter = 0.05 },
 	HorseSnort = { bus = "Sfx", volume = 2.5, jitter = 0.08 },
 	BoneBreak = { bus = "Sfx", volume = 0.6, jitter = 0.06 },
-	Hit = { bus = "Sfx", volume = 0.35, jitter = 0.07 },
+	Hit = { bus = "Sfx", volume = 1.24, jitter = 0.07 },
 	-- loops: AmbientLoop emitters (Ambience bus) and the global beds (Beds bus)
 	FountainLoop = { bus = "Ambience", volume = 0.2, jitter = 0 },
 	FireLoop = { bus = "Ambience", volume = 2, jitter = 0 },
 	CrowdLoop = { bus = "Ambience", volume = 1, jitter = 0 },
 	BirdsLoop = { bus = "Ambience", volume = 0.7, jitter = 0 },
-	WindLoop = { bus = "Beds", volume = 3, jitter = 0 },
+	WindLoop = { bus = "Beds", volume = 1.3, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
 	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
@@ -143,9 +143,9 @@ AudioMix.CUES = {
 	MusicEclipse = { bus = "Music", volume = 0.45, jitter = 0 },
 	MusicBoss = { bus = "Music", volume = 0.5, jitter = 0 },
 	-- distant one-shots (ONESHOTS)
-	Raven = { bus = "Ambience", volume = 0.4, jitter = 0.06 },
-	Owl = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
-	WindGust = { bus = "Ambience", volume = 0.4, jitter = 0.05 },
+	Raven = { bus = "Ambience", volume = 0.93, jitter = 0.06 },
+	Owl = { bus = "Ambience", volume = 0.73, jitter = 0.05 },
+	WindGust = { bus = "Ambience", volume = 0.37, jitter = 0.05 },
 	StoneCreak = { bus = "Ambience", volume = 0.4, jitter = 0.06 }, -- RMS 0.085 (the old wood creak was 0.306 at 0.12)
 	DistantHowl = { bus = "Ambience", volume = 0.15, jitter = 0.04 },
 } :: { [string]: Cue }
@@ -285,6 +285,31 @@ AudioMix.SPACE_BLEND = 1 -- seconds to move between two spaces
 -- The space for the camera: water wins over cave, cave over plaza.
 function AudioMix.spaceName(underwater: boolean, cave: boolean, plaza: boolean): string
 	return if underwater then "Water" elseif cave then "Cave" elseif plaza then "Plaza" else "Open"
+end
+
+-- The new recordings are not as loud as the ones they replaced: old level / new level (RMS, computed, not heard).
+-- CUES above already hold the matched volume; this is only for a volume a caller passes to Sounds.play.
+AudioMix.GAIN = {
+	StarImpact = 0.64,
+	LanternLight = 0.38,
+	Rumble = 12,
+	Boing = 2.7,
+	Splash = 1.57,
+	WindLoop = 1.6,
+	Thunder = 4.3,
+	Hit = 3.5,
+	Raven = 2.3,
+	Owl = 1.8,
+	WindGust = 0.93,
+} :: { [string]: number }
+
+-- The volume Sounds.play uses before the bus: a caller's own number is corrected by GAIN, the cue's is already matched.
+function AudioMix.playVolume(name: string, volume: number?): number
+	if volume then
+		return math.min(3, volume * (AudioMix.GAIN[name] or 1)) -- 3 is AudioPlayer.Volume's ceiling
+	end
+	local cue = AudioMix.CUES[name]
+	return if cue then cue.volume else 1
 end
 
 return AudioMix

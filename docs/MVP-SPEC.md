@@ -803,7 +803,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 ### Who can hurt whom (server `Combat/Harm`, rules in `src/shared/Pvp.luau`)
 
-- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
+- Players can hit each other everywhere (2026-12-23, omivie's request), in the hub too since 2026-12-25, except on the arrival ground and the first-arrival hill. `Pvp.safe(position)` is that ground: `HubLayout.ARRIVAL`, a circle of radius 32 round the arrival pads in the south gatehouse, and `HubLayout.HILL`, a circle of radius 120 round (-985, 0) west of the capital, where a landing takes no fall damage and no creature comes either. `Harm.can(attacker, target)` is false when either player stands in it, for players of one party, and for the dead, a ForceField or oneself. Client `PvpNotice` shows a toast when the local player crosses its edge.
 - `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
 
 ### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)
