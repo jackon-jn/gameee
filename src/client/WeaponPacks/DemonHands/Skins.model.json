@@ -1,0 +1,150 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "Gauntlet",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://133542105556355",
+    "RoughnessMapContent": "rbxassetid://98840220430368",
+    "NormalMapContent": "rbxassetid://92263768424675",
+    "MetalnessMapContent": "rbxassetid://137271718982373",
+    "EmissiveMaskContent": "rbxassetid://71447033199778",
+    "EmissiveStrength": 1.6,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "GauntletL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://133542105556355",
+    "RoughnessMapContent": "rbxassetid://98840220430368",
+    "NormalMapContent": "rbxassetid://92263768424675",
+    "MetalnessMapContent": "rbxassetid://137271718982373",
+    "EmissiveMaskContent": "rbxassetid://71447033199778",
+    "EmissiveStrength": 1.6,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Arm",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://95110550939799",
+    "RoughnessMapContent": "rbxassetid://91594554379231",
+    "NormalMapContent": "rbxassetid://109564316733694",
+    "MetalnessMapContent": "rbxassetid://117484089471404",
+    "EmissiveMaskContent": "rbxassetid://131847425608522",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ArmL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://95110550939799",
+    "RoughnessMapContent": "rbxassetid://91594554379231",
+    "NormalMapContent": "rbxassetid://109564316733694",
+    "MetalnessMapContent": "rbxassetid://117484089471404",
+    "EmissiveMaskContent": "rbxassetid://131847425608522",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Fist",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://137653643093598",
+    "RoughnessMapContent": "rbxassetid://131667089416017",
+    "NormalMapContent": "rbxassetid://96897175687663",
+    "MetalnessMapContent": "rbxassetid://124943712591105",
+    "EmissiveMaskContent": "rbxassetid://84748030379111",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "FistL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://137653643093598",
+    "RoughnessMapContent": "rbxassetid://131667089416017",
+    "NormalMapContent": "rbxassetid://96897175687663",
+    "MetalnessMapContent": "rbxassetid://124943712591105",
+    "EmissiveMaskContent": "rbxassetid://84748030379111",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Digit",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://76481056687190",
+    "RoughnessMapContent": "rbxassetid://88206386081962",
+    "NormalMapContent": "rbxassetid://91796183427520",
+    "EmissiveMaskContent": "rbxassetid://128872139670130",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Talon",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://100754804667058",
+    "RoughnessMapContent": "rbxassetid://90460416796376",
+    "NormalMapContent": "rbxassetid://85925768119121",
+    "MetalnessMapContent": "rbxassetid://107854311603216",
+    "EmissiveMaskContent": "rbxassetid://102418987553721",
+    "EmissiveStrength": 1.5,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Fangs",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://81933431458922",
+    "RoughnessMapContent": "rbxassetid://119584141626844",
+    "NormalMapContent": "rbxassetid://85533995942047",
+    "MetalnessMapContent": "rbxassetid://117462544751111"
+   }
+  }
+ ]
+}
