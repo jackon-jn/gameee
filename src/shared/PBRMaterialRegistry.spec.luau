@@ -2,12 +2,25 @@
 -- Headless spec for PBRMaterialRegistry (`lune run test`).
 local PBRMaterialRegistry = require(script.Parent.PBRMaterialRegistry)
 
--- Base materials a MaterialVariant may sit on here: matte stone, cobble and metal. Never Neon or Glass.
-local STONE_BASES = { Slate = true, Cobblestone = true, Granite = true, Limestone = true, Metal = true }
+-- Base materials a MaterialVariant may sit on here: matte stone, plaster, wood, roof tiles and metal. Never Neon or Glass.
+local BASES = {
+	Slate = true,
+	Cobblestone = true,
+	Granite = true,
+	Limestone = true,
+	Metal = true,
+	Pavement = true,
+	Rock = true,
+	Plaster = true,
+	Wood = true,
+	WoodPlanks = true,
+	RoofShingles = true,
+	ClayRoofTiles = true,
+}
 
 return function()
 	for name, v in PBRMaterialRegistry.VARIANTS do
-		assert(STONE_BASES[v.base], `{name} sits on a matte base material`)
+		assert(BASES[v.base], `{name} sits on a matte base material`)
 		for _, id in { v.color, v.normal, v.roughness, v.metalness or 1 } do
 			assert(type(id) == "number" and id > 0 and id % 1 == 0, `{name} map ids are asset ids`)
 		end

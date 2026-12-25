@@ -62,6 +62,9 @@ local LOOKS: { [string]: Look } = {
 	Glass = look(M.SmoothPlastic, nil, C(64, 56, 48)), -- window panes: dark by day, NightGlow turns them warm
 	Lava = look(M.Neon, nil, C(255, 100, 30)),
 	Paper = look(M.SmoothPlastic, nil, C(245, 236, 212)),
+	CreamCanvas = look(M.Fabric, nil, C(236, 226, 200)), -- market awnings (Canvas is sackcloth brown)
+	Hay = look(M.Fabric, "Aev_ThatchRoof", C(236, 206, 120)),
+	Petal = look(M.SmoothPlastic, nil, C(226, 110, 128)),
 }
 for name in Registry.LOOKS do
 	LOOKS[name] = pbr(name)

@@ -75,8 +75,8 @@ end
 
 -- The next non-Clear weather. `roll` returns a uniform number in [0, 1); `sinceRare` is the seconds
 -- since the last rare weather (or server start) at the time the new weather would begin. `gapScale` (default 1)
--- shortens both rare gaps, as the Stars omen does.
-function WorldClock.pickNext(roll: () -> number, sinceRare: number, gapScale: number?): WeatherId
+-- shortens both rare gaps, as the Stars omen does. `last` is the weather that just ended: it never comes twice in a row.
+function WorldClock.pickNext(roll: () -> number, sinceRare: number, gapScale: number?, last: string?): WeatherId
 	local scale = gapScale or 1
 	if
 		sinceRare >= WorldClock.RARE_MAX_GAP * scale
@@ -84,8 +84,13 @@ function WorldClock.pickNext(roll: () -> number, sinceRare: number, gapScale: nu
 	then
 		return WorldClock.RARE
 	end
-	local common = WorldClock.COMMON
-	return common[math.clamp(math.floor(roll() * #common) + 1, 1, #common)]
+	local options = {}
+	for _, id in WorldClock.COMMON do
+		if id ~= last then
+			table.insert(options, id)
+		end
+	end
+	return options[math.clamp(math.floor(roll() * #options) + 1, 1, #options)]
 end
 
 return WorldClock

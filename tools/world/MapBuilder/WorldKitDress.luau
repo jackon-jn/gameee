@@ -147,9 +147,9 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		end
 		local m = HK.place(name, parent, CFrame.new(x, lo - 0.5, z) * turn, V3(s, s, s))
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		pcall(function()
+		if e.Y >= 24 then -- lower pieces cost a draw call each in the far view and nobody sees them there (#148)
 			m.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
-		end)
+		end
 		for _, part in SOLID do
 			local p = m:FindFirstChild(part)
 			if p and p:IsA("BasePart") then

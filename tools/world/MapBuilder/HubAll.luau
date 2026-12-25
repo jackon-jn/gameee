@@ -17,6 +17,7 @@ local ORDER = {
 	"HubLamps",
 	"HubTerraces",
 	"HubKitDress",
+	"CapitalStreet", -- last: it clears its lots of what the others put there
 }
 
 return function(Kit: any): string

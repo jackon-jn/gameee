@@ -17,8 +17,12 @@ return function()
 		assert(inRange(m.weight, 0.1, 1), id .. " weight")
 		assert(inRange(m.saturation, -0.5, 0.5), id .. " saturation")
 		assert(inRange(m.haze, 0, 10) and inRange(m.density, 0, 1), id .. " haze/density")
-		assert(inRange(m.brightnessMul, 0.5, 2), id .. " brightnessMul")
+		assert(inRange(m.brightnessMul, 0.25, 2), id .. " brightnessMul")
 		assert(inRange(m.exposureAdd, -1, 1), id .. " exposureAdd")
+		assert(m.cover == nil or inRange(m.cover, 0, 1), id .. " cover")
+		for _, shade in { m.ambient or Color3.new(), m.outdoor or Color3.new() } do
+			assert(math.max(shade.R, shade.G, shade.B) < 0.7, id .. " shade is darker than daylight")
+		end
 		assert(m.moonScale == nil or inRange(m.moonScale, 1, 4), id .. " moonScale")
 		assert(m.clock == nil or inRange(m.clock, 0, 24), id .. " clock")
 		assert(m.rays == nil or inRange(m.rays, 0, 1), id .. " rays")

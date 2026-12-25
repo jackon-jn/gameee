@@ -4,6 +4,54 @@ local AudioMix = {}
 
 export type Cue = { bus: string, volume: number, jitter: number }
 
+-- Asset ids ("rbxassetid://..."), each proven in Studio (IsReady, TimeLength). A name with an empty id plays nothing.
+AudioMix.IDS = {
+	Anvil = "rbxassetid://9113133597", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Blacksmith 6", 0.75 s
+	AnvilMiss = "rbxassetid://9125362690", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Some Muted 3", 1.09 s
+	Reveal = "rbxassetid://9125646918", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 1.82 s
+	Bell = "rbxassetid://9113804171", -- ProSoundEffects "Church Bell Single Hits Double At Head 4", 4.81 s
+	StarFall = "rbxassetid://9125647212", -- ProSoundEffects "Magic Whooshes Pass Bys Metallic Shimmering", 2.94 s
+	StarImpact = "rbxassetid://73497918690760", -- subscuwu "BF_V3_Meteor_Ground_Impact_01", 1.06 s
+	ShardTake = "rbxassetid://97831431233822", -- CringeMustache "Crystal bell chime", 1.15 s
+	LanternLight = "rbxassetid://71757268954484", -- Alika0946 "match strike/ignite", 2 s
+	Shutter = "rbxassetid://17208312548", -- Roblox "Roblox GUI - Camera Shutter", 0.53 s
+	Rumble = "rbxassetid://18338296007", -- badtomsann "Audio/earth_rumble_2", 4.31 s
+	Boing = "rbxassetid://99337878090586", -- Iampopo1701 "W18_Bounce_Spring_01", 0.44 s
+	Splash = "rbxassetid://83673781452193", -- timetowitnessacrime "water splash", 1.68 s
+	PenScratch = "rbxassetid://117783733322993", -- scripts/sfx_engine.py ui_pen_scratch_myth_3, 0.65 s
+	PageTurn = "rbxassetid://70390414161353", -- scripts/sfx_engine.py ui_page_turn_myth_1, 0.57 s
+	MapOpen = "rbxassetid://9125723595", -- ProSoundEffects "Paper Packet Handling Unfolding Crumpled She (SFX)", 1.84 s
+	MapClose = "rbxassetid://9125723912", -- ProSoundEffects, same series, 0.76 s
+	BoneBreak = "rbxassetid://9113542363", -- ProSoundEffects "Bone Cracks 10 (SFX)", 0.59 s
+	PaperRustle = "rbxassetid://9125723588", -- ProSoundEffects, same series, 0.47 s
+	ChronicleBell = "rbxassetid://105544841300756", -- scripts/sfx_engine.py chronicler_bell_myth_2, 4.45 s
+	-- looping ambience (Soundscape)
+	FountainLoop = "rbxassetid://9120557577", -- ProSoundEffects "Water Fountain 2 (SFX)", 37.05 s
+	FireLoop = "rbxassetid://236387093", -- Jontizm "Fireplace Crackle", 15.01 s
+	CrowdLoop = "rbxassetid://9112841064", -- ProSoundEffects "Outdoor Walla 2 (SFX)", 71.47 s
+	BirdsLoop = "rbxassetid://9112831284", -- ProSoundEffects "Morning Birds 1 (SFX)", 36.01 s
+	WindLoop = "rbxassetid://5799870105", -- Mukar "Ambient wind", 80.51 s
+	NightLoop = "rbxassetid://9112764573", -- ProSoundEffects "Crickets Night 3 (SFX)", 64.04 s
+	-- interface, feel and weather cues
+	UiClick = "rbxassetid://15675032796", -- Roblox "Roblox_UI_Small_Click", 0.13 s
+	QuestChime = "rbxassetid://9116395089", -- ProSoundEffects "Magic Glows Soft Clusters Of Chiming Hit", 2.46 s
+	Thunder = "rbxassetid://105118686124791", -- MSDLF "WX_Thunder_Distant_03", 7.47 s
+	Whoosh = "rbxassetid://15675028888", -- Roblox "Roblox_UI_Whoosh_02", 0.49 s
+	Hit = "rbxassetid://127713737439439", -- grendelar "sfx_hit_body03", 0.28 s
+	-- distant ambient one-shots (Soundscape)
+	Raven = "rbxassetid://127585877029699", -- Haloriur92 "crow_medium", 1.70 s
+	Owl = "rbxassetid://138183136", -- bitdecay "owl-hoot", 2.51 s
+	WindGust = "rbxassetid://224339308", -- Cindering "Gust of Wind", 3.17 s
+	StoneCreak = "rbxassetid://9113807062", -- ProSoundEffects "Cinder Block Slide On Stone Surface Course 2 (SFX)", 4.71 s
+	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
+	-- weather and realm beds (Soundscape)
+	RainLoop = "rbxassetid://9112853286", -- ProSoundEffects "Rain Heavy 2 (SFX)", 48.8 s
+	HalcyonLoop = "rbxassetid://9125603749", -- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
+	EmberLoop = "rbxassetid://9112823199", -- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
+	CaveLoop = "rbxassetid://9112795463", -- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
+	MineLoop = "rbxassetid://9120832471", -- ProSoundEffects "Wood Creaks 4", 52.5 s, RMS 0.017
+} :: { [string]: string }
+
 -- Gains 0..1. Master multiplies every other bus.
 AudioMix.BUSES = {
 	Master = 1,
@@ -11,9 +59,10 @@ AudioMix.BUSES = {
 	Ui = 0.8,
 	Ambience = 1,
 	Beds = 1,
+	Music = 1,
 } :: { [string]: number }
 
--- Sound name (a key of client Sounds.IDS) -> bus, base volume (an explicit volume at the call site replaces it) and
+-- Sound name (a key of IDS) -> bus, base volume (an explicit volume at the call site replaces it) and
 -- +/- PlaybackSpeed spread. Repeated sounds get a little jitter; bells and loops none. Base volumes level each asset by
 -- its RMS measured in Studio (AudioAnalyzer, Volume 1, 2026-12-17), so quiet files get more than 1 and hot ones less.
 AudioMix.CUES = {
@@ -49,7 +98,7 @@ AudioMix.CUES = {
 	WindLoop = { bus = "Beds", volume = 0.8, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
-	-- the sky isles, the underworld, the cave and the mine (assets in Soundscape, REALM_BEDS), level with Noctis' bed at RMS 0.013
+	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
 	EmberLoop = { bus = "Beds", volume = 0.12, jitter = 0 },
 	CaveLoop = { bus = "Beds", volume = 0.18, jitter = 0 },
@@ -96,5 +145,40 @@ AudioMix.ONESHOTS = {
 	volume: number,
 	range: number,
 }
+
+-- One-shots playing at once: `max`, or `touch` on a phone or tablet. `fallback` seconds is when Debris destroys a one-shot
+-- that never fired Ended; it is longer than the longest tail (a bell rings 12 s).
+AudioMix.VOICES = { max = 24, touch = 16, fallback = 15 }
+
+-- Sounds a player hears in the first minute and often: loaded at start so the first play is not silent.
+AudioMix.PRELOAD = { "UiClick", "PageTurn", "Hit", "Whoosh", "Splash", "Anvil", "QuestChime", "Bell" }
+
+-- A new one-shot on `bus` when `buses` (oldest first) are running and `max` is the cap. Returns (start, evictIndex):
+-- not full -> start; full -> an Ambience sound is not started, anything else stops the oldest Ambience one-shot, else the oldest.
+function AudioMix.voiceAction(buses: { string }, bus: string, max: number): (boolean, number?)
+	if #buses < max then
+		return true, nil
+	end
+	if bus == "Ambience" then
+		return false, nil
+	end
+	return true, table.find(buses, "Ambience") or 1
+end
+
+-- Reverb and muffling of everything 3D, by place. wet = reverb level in dB (-80 is none), decay = seconds, low/mid/high =
+-- equalizer gains in dB (0 is flat). Open is the neutral preset: the effects are bypassed.
+export type Space = { wet: number, decay: number, low: number, mid: number, high: number }
+AudioMix.SPACES = {
+	Open = { wet = -80, decay = 1, low = 0, mid = 0, high = 0 },
+	Plaza = { wet = -30, decay = 1.6, low = 0, mid = 0, high = 0 },
+	Cave = { wet = -12, decay = 3.5, low = 2, mid = 0, high = -2 },
+	Water = { wet = -26, decay = 1.2, low = 0, mid = -6, high = -30 },
+} :: { [string]: Space }
+AudioMix.SPACE_BLEND = 1 -- seconds to move between two spaces
+
+-- The space for the camera: water wins over cave, cave over plaza.
+function AudioMix.spaceName(underwater: boolean, cave: boolean, plaza: boolean): string
+	return if underwater then "Water" elseif cave then "Cave" elseif plaza then "Plaza" else "Open"
+end
 
 return AudioMix

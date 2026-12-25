@@ -11,7 +11,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 ## Lighting and grade
 
 - `EnvironmentDiffuseScale` 1 and `EnvironmentSpecularScale` 1 (server `LightingSetup`), as the MaterialVariant docs advise for PBR: shade takes the sky's colour and wet stone, metal and leaves catch it. The palette `Ambient` and `OutdoorAmbient` are scaled by `AMBIENT_SCALE` in client `Ambience` (1 since 2026-12-17: at 0.7, with grade contrast +0.18 and the old dark ground photo, golden-hour shade on the spawn plaza read near-black).
-- `ShadowSoftness` 0.4 (`SHADOW_SOFTNESS`): soft low-sun shadows. Bloom intensity 0.5, size 32, threshold 1.6 (`BLOOM`, 2026-12-21): a soft glow on sun-lit clouds, flames and night windows. `WIND` (9, 0, 5) is `workspace.GlobalWind`: terrain grass and clouds sway with it.
+- `ShadowSoftness` 0.4 (`SHADOW_SOFTNESS`): soft low-sun shadows. Bloom intensity 0.35, size 32, threshold 1.6 (`BLOOM`, 2026-12-25): a soft glow on sun-lit clouds, flames and night windows. `WIND` (9, 0, 5) is `workspace.GlobalWind`: terrain grass and clouds sway with it.
 - Colour grade: saturation -0.12 and contrast +0.05, added to every palette and mood by client `Ambience`. Muted colour with soft contrast and readable, cool shade is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
 - Ambient floor `AMBIENT_FLOOR` (a cool blue-grey, 58/62/76): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
 - `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
@@ -25,6 +25,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 
 - `Workspace.StreamingEnabled` on, `StreamOutBehavior` Opportunistic: Roblox frees far parts under memory pressure.
 - Mega-landmarks (the World Tree, the castle, the hub mountain) are Persistent models so they never pop out of the skyline.
+- `StreamingTargetRadius` is 600 (1200 until 2026-12-24). Past it Roblox draws only Persistent models and the baked far copy of SLIM models, so every building 24 studs or taller must be one of the two. SLIM bakes nothing if one descendant is tagged or changed at runtime: `tools/world/slim_buildings.luau` moves the plain pieces of such a building into a child model `Slim` and leaves the rest (night windows, invisible colliders) beside it. Run it after a rebuild. The far copies are baked once the place is saved to Roblox.
 - World code must find tagged parts through `CollectionService` signals (`TaggedSet`), never assume a part exists.
 
 ## Clutter rule
@@ -34,6 +35,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 - Invisible anchors (god-ray and mist parts) are Transparency 1 with all of the above off.
 - Shadow budget: any decoration whose largest side is under `SHADOW_MIN_SIZE` (4 studs) casts no shadow, and nothing in `NO_SHADOW_GROUPS` (`FoliageClusters`: ferns, grass, flower patches) does. `MapBuilder/Kit.finish` applies the size rule to new builds; `tools/world/visual_pass.luau` applied both to the place. Shadows are a second draw of every caster, so this is the biggest cheap saving.
 - Plain decoration (not collidable, no tags, no prompts, no gameplay attributes, no tagged ancestor) also gets `CanTouch` and `CanQuery` off and, for MeshParts, `CollisionFidelity` Box.
+- Solid scenery nothing listens to (no tag, prompt or gameplay attribute) gets `CanTouch` off and keeps `CanQuery` for the camera and rays. Loose plain parts without joints are anchored. Same script.
 
 ## Glow rule
 
@@ -55,7 +57,7 @@ Neon is for light sources only. `src/shared/GlowConfig.luau` holds every glow co
 | 8 | 1,367 / 2.07M | 1,227 / 1.74M | 289 / 0.61M -> 157 / 0.29M |
 | 4 (no shadows) | 988 / 1.41M | 986 / 1.41M | none |
 
-Graphics level 4 is still about 1,000 draw calls and 1.4M triangles, over the phone budget (about 500 and 500k). Hiding all `FoliageClusters` saves only 13 draw calls and 0.35M triangles there, so the next saving is in the opaque buildings and district meshes (`Houses`, `WestDistrict`), not foliage.
+Graphics level 4 is still about 1,000 draw calls and 1.4M triangles, over the phone budget (about 500 and 500k).
 
 **2026-12-24, light village kit (#71, place v751).** Same camera at spawn (60, 48, 0), looking east / west / north / south, triangles without shadows, full kit -> light kit:
 
@@ -66,6 +68,25 @@ Graphics level 4 is still about 1,000 draw calls and 1.4M triangles, over the ph
 | 4 | 2.46M -> 2.18M | 2.78M -> 2.60M | 2.02M -> 1.75M | 2.57M -> 2.46M | 825 to 1,209 |
 
 The kit saves 0.11M to 0.30M triangles a view and no draw calls. The scene has grown since 2026-12-17, so it is further over the phone budget than the table above, and foliage is now the largest triangle cost at level 4. What each folder costs: #148.
+
+**2026-12-24, light meshes, SLIM buildings and streaming target 600 (#148, place v785).** Same camera and method, triangles without shadows. Before is place v769 (light village kit, streaming target 1200):
+
+| Graphics level | East | West | North | South | Draw calls (before -> after) |
+|---|---|---|---|---|---|
+| 21 | 9.05M -> 6.74M | 7.23M -> 4.75M | 6.74M -> 4.86M | 6.06M -> 4.00M | 4,157 to 7,311 -> 3,587 to 5,849 |
+| 8 | 2.38M -> 1.32M | 2.91M -> 1.42M | 2.04M -> 1.21M | 2.69M -> 1.10M | 1,114 to 1,549 -> 1,085 to 1,460 |
+| 4 | 2.09M -> 1.02M | 2.52M -> 1.12M | 1.72M -> 0.92M | 2.40M -> 0.85M | 890 to 1,338 -> 840 to 1,222 |
+
+Level 4 fell by 47% to 65% but is still about twice the phone budget (500k triangles, 500 draw calls). Never measured on a real phone.
+
+What the work showed, for the next cut:
+
+- A SLIM model far away becomes one composite of about 800 to 1,100 triangles and one draw call. That pays for a building; for a prop under 24 studs it costs more than the prop. `tools/world/slim_buildings.luau` holds the rule.
+- Joining foliage cells into bigger SLIM models was tried and undone: the far trees vanish from the composite.
+- Terrain with grass is 181k to 264k triangles and 250 to 370 draw calls of every level 4 view, about half the budget before anything is built on it.
+- Things more than 2,000 studs away cost nothing.
+- The largest triangle costs left within 620 studs of spawn: `Houses` 292k, `SpawnGrove` 200k, `Terraces` 181k, `LandmarkGreybox` 166k, waystones 157k (always loaded), `WestDistrict` 139k, `CenterSpawn` 98k, `EastDistrict` 80k, `BookTowerEntrance` 71k.
+- Radius 600 has a price: lit windows and lamps past about 600 studs are gone, a boss that is not Persistent appears at about 600, and NPC dots further away are missing from the zoomed minimap.
 
 ## Culling
 

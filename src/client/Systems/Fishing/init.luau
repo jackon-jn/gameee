@@ -111,7 +111,8 @@ local function release()
 	local since = chargeAt
 	chargeAt = nil
 	Reel.meter(nil)
-	if since and phase == "Idle" then
+	-- not when the map or the book came out under a held button
+	if since and phase == "Idle" and not player:GetAttribute("Reading") then
 		castAlong(FishingConfig.charge(os.clock() - since))
 	end
 end
