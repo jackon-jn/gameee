@@ -11,10 +11,21 @@ local RanksTab = {}
 
 local ROWS = 10
 local ROW_HEIGHT = 30
-local UNWRITTEN = "The all-time page is still being written."
 local PAGES = {
-	{ name = "Today", list = "StoryToday", own = "StoryToday", empty = "Nobody is on today's page yet." },
-	{ name = "All time", list = "StoryAllTime", own = "StoryTotal", empty = "Nobody is on this page yet." },
+	{
+		name = "Today",
+		list = "StoryToday",
+		own = "StoryToday",
+		empty = "Nobody is on today's page yet.",
+		unwritten = "Today's page is still being written.",
+	},
+	{
+		name = "All time",
+		list = "StoryAllTime",
+		own = "StoryTotal",
+		empty = "Nobody is on this page yet.",
+		unwritten = "The all-time page is still being written.",
+	},
 }
 
 type Entry = { id: number, name: string, points: number }
@@ -120,7 +131,7 @@ function RanksTab.build(parent: Frame, _ctx: Ui.Ctx): Ui.Tab
 			line(list, `{i}.`, entry.name, entry.points, mine).LayoutOrder = i
 		end
 		note.Visible = rows == nil or #rows == 0
-		note.Text = if rows then page.empty else UNWRITTEN
+		note.Text = if rows then page.empty else page.unwritten
 		local old = footer:FindFirstChild("Line")
 		if old then
 			old:Destroy()
