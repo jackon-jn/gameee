@@ -413,6 +413,7 @@ function Ambience.start()
 	-- The Eclipse look: workspace attribute `Eclipse` (0..1, server-set, nil = 0); the weight eases toward it.
 	local baseSun = if sky then sky.SunAngularSize else 14
 	local eclipseGoal, eclipseWeight, sunHidden = 0, 0, false
+	local grassPaint = 0
 	local eclipsePart, showEclipse = buildEclipseSun(baseSun)
 	eclipsePart.Parent = camera
 	local function readEclipse()
@@ -680,6 +681,15 @@ function Ambience.start()
 			dt / LightingPresetConfig.ECLIPSE_SECONDS
 		)
 		local eclipsed = eclipseWeight > 0.001
+		-- painted on this client only, in 20 steps so the terrain is not repainted every frame
+		local paint = math.round(eclipseWeight * 20) / 20
+		if paint ~= grassPaint then
+			grassPaint = paint
+			workspace.Terrain:SetMaterialColor(
+				Enum.Material.Grass,
+				VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			)
+		end
 		if eclipsed then
 			look = Moods.eclipse(look, eclipseWeight)
 			sunShift = sunShift:Lerp(LightingPresetConfig.ECLIPSE_SUN_SHIFT, eclipseWeight)
