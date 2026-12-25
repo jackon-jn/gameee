@@ -1,8 +1,9 @@
 --!strict
 -- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-24) is a
--- grimoire of dark glass: deep green see-through panels, a thin double gold border, light serif text, gold diamonds and
--- one red wax seal to close a window. Paper is left for the things that are paper in the world (the held map and book,
--- the intro's tome): they mark their pages with the "Paper" attribute, and Theme.label inks itself on those.
+-- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, gold kept for what is
+-- selected, and one red wax seal to close a window. Paper is for what is paper in the world (the held map and book, the
+-- intro's tome) and for dialogue, narrator lines and readables (Theme.paper): those pages carry the "Paper" attribute,
+-- and Theme.label inks itself on them.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -47,7 +48,7 @@ Theme.BROWN = Theme.GLASS
 Theme.BROWN_ALPHA = Theme.GLASS_ALPHA
 Theme.TAN = Color3.fromRGB(190, 158, 72)
 Theme.TAN_LIGHT = Color3.fromRGB(236, 220, 176)
-Theme.INK_GOLD = Color3.fromRGB(146, 102, 34) -- gold that still reads on paper
+Theme.INK_GOLD = Color3.fromRGB(114, 78, 22) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
 Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
 Theme.CLOTH = Color3.fromRGB(40, 60, 50) -- deep green cloth: the tome's panels and its main buttons
@@ -60,9 +61,16 @@ Theme.TITLE_FONT = Font.new(titleFamily, Enum.FontWeight.SemiBold)
 Theme.BODY_FONT = Font.new(bodyFamily, Enum.FontWeight.Regular)
 Theme.BODY_BOLD_FONT = Font.new(bodyFamily, Enum.FontWeight.Bold)
 
+-- Five text sizes. A phone shows the same five: nothing under TEXT_CAPTION. Above TEXT_TITLE is a display number.
+Theme.TEXT_CAPTION = 12
 Theme.TEXT_SMALL = 14
 Theme.TEXT_BODY = 16
+Theme.TEXT_HEADING = 20
 Theme.TEXT_TITLE = 26
+Theme.SPACE = { xs = 4, s = 8, m = 12, l = 16, xl = 24 } -- px between and around things
+Theme.EDGE = Color3.fromRGB(150, 170, 158) -- the quiet edge of glass; gold is for what is selected
+Theme.EDGE_ALPHA = 0.7
+Theme.SHADE_ALPHA = 0.35 -- the soft shade behind light text, in place of an outline
 Theme.PADDING = 10
 Theme.RADIUS = 4 -- px; buttons and panels stay nearly square
 
@@ -100,6 +108,20 @@ function Theme.corner(parent: Instance, radius: number?): UICorner
 	return corner
 end
 
+-- A 1080p screen sits further from the eyes than a phone: spoken and narrated lines go one size up there.
+function Theme.bigScreen(height: number, touch: boolean): boolean
+	return not touch and height >= 900
+end
+
+-- A new size for a label made by Theme.label (its constraint would clamp TextSize alone).
+function Theme.resize(label: TextLabel, size: number)
+	label.TextSize = size
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit then
+		limit.MaxTextSize = size
+	end
+end
+
 -- Darkens a glass face towards its lower edge.
 local function shadeDown(face: GuiObject)
 	local shade = Instance.new("UIGradient")
@@ -108,7 +130,40 @@ local function shadeDown(face: GuiObject)
 	shade.Parent = face
 end
 
--- Dark glass panel with a thin double gold border.
+-- The helpers draw every text in one of the five sizes, so a screen that asks for 13 or 17 px still looks like the rest.
+local function textSize(size: number?): number
+	local asked = size or Theme.TEXT_BODY
+	if asked > 30 then
+		return asked
+	elseif asked <= 12 then
+		return Theme.TEXT_CAPTION
+	elseif asked <= 14 then
+		return Theme.TEXT_SMALL
+	elseif asked <= 17 then
+		return Theme.TEXT_BODY
+	elseif asked <= 22 then
+		return Theme.TEXT_HEADING
+	end
+	return Theme.TEXT_TITLE
+end
+Theme.textSize = textSize -- for text that is not made by Theme.label
+
+-- A blurred dark shade that follows the letters, and fades with them.
+local function softShade(text: TextLabel)
+	local shade = Instance.new("UIShadow")
+	shade.Name = "Shade"
+	shade.Mode = Enum.ApplyShadowMode.Text
+	shade.Color = Theme.SHADOW
+	shade.BlurRadius = UDim.new(0, 3)
+	shade.Offset = UDim2.fromOffset(0, 1)
+	shade.Transparency = Theme.SHADE_ALPHA
+	shade.Parent = text
+	text:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		shade.Transparency = 1 - (1 - Theme.SHADE_ALPHA) * (1 - text.TextTransparency)
+	end)
+end
+
+-- Dark glass panel with one quiet edge.
 function Theme.panel(parent: Instance, name: string?): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name or "Panel"
@@ -116,14 +171,30 @@ function Theme.panel(parent: Instance, name: string?): Frame
 	frame.BackgroundTransparency = Theme.GLASS_ALPHA
 	frame.BorderSizePixel = 0
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.GOLD, 1, 0.15)
-	Theme.innerBorder(frame)
+	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	shadeDown(frame)
 	frame.Parent = parent
 	return frame
 end
 
--- The fine second line of the double border, 4 px inside the frame's edge. It is a stroke and not a frame, so it is safe
+-- A sheet of cream paper: dialogue, narrator lines and readables. Theme.label inks itself on it.
+function Theme.paper(parent: Instance, name: string): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient gives the colour
+	frame.BackgroundTransparency = Theme.PAPER_ALPHA
+	frame.BorderSizePixel = 0
+	frame:SetAttribute("Paper", true)
+	Theme.corner(frame)
+	local tone = Instance.new("UIGradient")
+	tone.Color = ColorSequence.new(Theme.PAPER, Theme.PAPER_SHADE)
+	tone.Rotation = 90
+	tone.Parent = frame
+	frame.Parent = parent
+	return frame
+end
+
+-- A second gold line, 4 px inside the frame's edge. It is a stroke and not a frame, so it is safe
 -- on a panel that lays its children out. Call it after Theme.stroke, which restyles a frame's first stroke.
 function Theme.innerBorder(frame: GuiObject): UIStroke
 	local inner = Instance.new("UIStroke")
@@ -152,8 +223,37 @@ function Theme.gem(parent: GuiObject, x: number, y: number, size: number)
 	gem.Parent = parent
 end
 
+-- A big window settles into place each time it opens, unless the player asked for less motion.
+local function popsOpen(window: GuiObject)
+	if window:FindFirstChildOfClass("UIScale") then
+		return
+	end
+	local scale = Instance.new("UIScale")
+	scale.Parent = window
+	local function pop()
+		if window.Visible and not GuiService.ReducedMotionEnabled then
+			scale.Scale = 0.96
+			TweenService:Create(scale, Theme.MOTION.quick, { Scale = 1 }):Play()
+		end
+	end
+	window:GetPropertyChangedSignal("Visible"):Connect(pop)
+	local gui = window:FindFirstAncestorOfClass("ScreenGui")
+	if gui then
+		local shown = gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if gui.Enabled then
+				pop()
+			end
+		end)
+		window.Destroying:Once(function() -- the gui outlives windows that are rebuilt on every open
+			shown:Disconnect()
+		end)
+	end
+	pop()
+end
+
 -- The diamonds on the corners of a big window.
 function Theme.ornaments(window: GuiObject)
+	popsOpen(window)
 	for _, at in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		Theme.gem(window, at.X, at.Y, 8)
 	end
@@ -245,7 +345,7 @@ function Theme.slot(parent: Instance, name: string): TextButton
 	button.BackgroundTransparency = Theme.GLASS_ALPHA
 	button.BorderSizePixel = 0
 	Theme.corner(button, 6)
-	Theme.stroke(button, Theme.GOLD, 1, 0.35)
+	Theme.stroke(button, Theme.EDGE, 1, Theme.EDGE_ALPHA - 0.2)
 	shadeDown(button)
 	local inner = Instance.new("Frame")
 	inner.Name = "Inner"
@@ -254,7 +354,7 @@ function Theme.slot(parent: Instance, name: string): TextButton
 	inner.Size = UDim2.new(1, -6, 1, -6)
 	inner.BackgroundTransparency = 1
 	Theme.corner(inner)
-	Theme.stroke(inner, Theme.GOLD, 1, 0.8)
+	Theme.stroke(inner, Theme.EDGE, 1, 0.85)
 	inner.Parent = button
 	Theme.hover(button)
 	button.Parent = parent
@@ -321,8 +421,8 @@ export type LabelOptions = {
 	alignY: Enum.TextYAlignment?,
 }
 
--- Light text with a soft dark shadow (a faint text stroke); on a page marked "Paper", dark ink with no shadow (light
--- theme colours turn into their ink, Theme.ink). Text scales down on small screens.
+-- Light text with a soft dark shade behind the letters; on a page marked "Paper", dark ink with no shadow (light
+-- theme colours turn into their ink, Theme.ink). The size is rounded to one of the five.
 function Theme.label(parent: Instance, text: string, options: LabelOptions?): TextLabel
 	local opts: LabelOptions = options or {}
 	local paper = onPaper(parent)
@@ -332,21 +432,25 @@ function Theme.label(parent: Instance, text: string, options: LabelOptions?): Te
 	label.FontFace = if opts.title then Theme.TITLE_FONT elseif opts.bold then Theme.BODY_BOLD_FONT else Theme.BODY_FONT
 	local color = opts.color or Theme.TEXT
 	label.TextColor3 = if paper then Theme.ink(color) else color
-	label.TextSize = opts.size or Theme.TEXT_BODY
+	label.TextSize = textSize(opts.size)
 	label.TextStrokeColor3 = Theme.SHADOW
-	label.TextStrokeTransparency = if paper then 1 else 0.65
+	label.TextStrokeTransparency = 1 -- no outline; a screen over the bright world may still turn one on
 	label.TextXAlignment = opts.alignX or Enum.TextXAlignment.Left
 	label.TextYAlignment = opts.alignY or Enum.TextYAlignment.Center
 	label.TextWrapped = true
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = opts.size or Theme.TEXT_BODY
-	limit.MinTextSize = 8
+	limit.MaxTextSize = textSize(opts.size)
+	limit.MinTextSize = Theme.TEXT_CAPTION
 	limit.Parent = label
+	local ink = label.TextColor3
+	if not paper and ink.R + ink.G + ink.B > 1 then -- dark text on a chip would only get a dirty halo
+		softShade(label)
+	end
 	label.Parent = parent
 	return label
 end
 
--- Square-ish dark button with cream serif text and a thin gold edge. Use Activated (touch, mouse and gamepad).
+-- Square-ish dark button with cream serif text and a quiet edge. Use Activated (touch, mouse and gamepad).
 function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	local button = Instance.new("TextButton")
 	button.AutoButtonColor = true
@@ -356,14 +460,14 @@ function Theme.button(parent: Instance, text: string, size: number?): TextButton
 	button.FontFace = Theme.TITLE_FONT
 	button.Text = text
 	button.TextColor3 = Theme.PARCHMENT
-	button.TextSize = size or Theme.TEXT_BODY
+	button.TextSize = textSize(size)
 	button.TextStrokeColor3 = Theme.SHADOW
-	button.TextStrokeTransparency = 0.7
+	button.TextStrokeTransparency = 1
 	Theme.corner(button)
-	Theme.stroke(button, Theme.GOLD, 1, 0.35)
+	Theme.stroke(button, Theme.EDGE, 1, Theme.EDGE_ALPHA - 0.2)
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = size or Theme.TEXT_BODY
-	limit.MinTextSize = 8
+	limit.MaxTextSize = textSize(size)
+	limit.MinTextSize = Theme.TEXT_CAPTION
 	limit.Parent = button
 	Theme.hover(button)
 	button.Parent = parent
@@ -384,7 +488,7 @@ function Theme.tab(parent: Instance, text: string, size: number?): TextButton
 	button.FontFace = Theme.TITLE_FONT
 	button.Text = text
 	button.TextColor3 = if paper then Theme.INK_TEXT else Theme.PARCHMENT
-	button.TextSize = size or Theme.TEXT_BODY
+	button.TextSize = textSize(size)
 	button.Parent = parent
 	local line = Instance.new("Frame")
 	line.Name = "Underline"
@@ -464,11 +568,12 @@ function Theme.touchButton(parent: Instance, name: string, icon: string): TextBu
 end
 
 -- Touch screens: a 56 px button in the bottom row just left of Roblox's jump button (70 px on screens whose short
--- side is 500 or less, 120 px otherwise), clear of the top-right chips. Slot 0 sits next to the jump button.
+-- side is 500 or less, 120 px otherwise). Only movement stays in this row, so the callers' slot numbers 4 to 7 (dash
+-- and board, surf, mount) are places 0 to 3; place 0 sits next to the jump button.
 function Theme.touchRowPosition(slot: number): UDim2
 	local viewport = workspace.CurrentCamera.ViewportSize
 	local jumpLeft = if math.min(viewport.X, viewport.Y) <= 500 then 95 else 170
-	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
+	return UDim2.new(1, -(jumpLeft + 10 + (if slot >= 4 then slot - 4 else slot) * 64), 1, -20)
 end
 
 -- Room for the rows' borders in a scrolling list: a ScrollingFrame cuts what sits on its edge.

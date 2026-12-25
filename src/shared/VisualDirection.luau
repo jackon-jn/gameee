@@ -63,6 +63,7 @@ export type Tier = {
 	flatWater: boolean, -- no waves and half the reflection
 	painted: boolean, -- the painted cloud panels round the horizon
 	cull: number?, -- studs: small scenery under CULL_TAGS fades out past this; nil keeps it all
+	blades: string, -- terrain grass blades (Terrain.Decoration): "all" | "pc" (not on a touch device) | "none"
 }
 
 -- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
@@ -79,6 +80,7 @@ VisualDirection.TIERS = {
 		fogRings = 3,
 		flatWater = false,
 		painted = true,
+		blades = "all",
 	},
 	Balanced = {
 		godRays = "half",
@@ -91,6 +93,7 @@ VisualDirection.TIERS = {
 		flatWater = false,
 		painted = true,
 		cull = 400,
+		blades = "pc",
 	},
 	Performance = {
 		godRays = "none",
@@ -103,9 +106,15 @@ VisualDirection.TIERS = {
 		flatWater = true,
 		painted = false,
 		cull = 250,
+		blades = "none",
 	},
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
+
+-- Whether this device draws the grass blades: they are some 255k triangles from the arrival hill, and a phone has 500k.
+function VisualDirection.blades(tier: Tier, touch: boolean): boolean
+	return tier.blades == "all" or (tier.blades == "pc" and not touch)
+end
 VisualDirection.TIER_NAMES = { Ultra = "High", Balanced = "Balanced", Performance = "Low" } -- as the player reads them
 
 VisualDirection.CULL_TAGS = { "FarCullPlants", "FarCull" } -- CollectionService tags whose small models may hide
