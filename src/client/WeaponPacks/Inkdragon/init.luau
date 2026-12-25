@@ -11,6 +11,7 @@ local Ink = require(script.Ink)
 local Kit = require(Client.FireballFx.Kit)
 local Ribbon = require(Shared.Ribbon)
 local Show = require(script.Show)
+local Sight = require(script.Sight)
 local SlashPath = require(Shared.SlashPath)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local ViewAngle = require(Client.ViewAngle)
@@ -49,11 +50,12 @@ local function cord(model: Model, root: BasePart): ((number, CFrame, { any }) ->
 	table.sort(bones, function(a, b)
 		return a.Name < b.Name
 	end)
+	local rest = weld.C0 -- `Sight` moves the weld, and the cord goes along with it
 	local knot = CFrame.new(part:GetAttribute("Middle") :: Vector3)
 	local ribbon = Ribbon.new(#bones, part.Size.Y / (#bones - 1), root.CFrame * knot)
 	return function(dt, at, body)
 		Ribbon.step(ribbon, dt, at * knot, body)
-		local base = at * weld.C0
+		local base = at * rest
 		for i, frame in Ribbon.frames(ribbon) do
 			local bone = bones[i]
 			bone.Transform = (base * bone.CFrame):Inverse() * frame * CFrame.Angles(0, math.pi, 0)
@@ -308,6 +310,9 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	if not root then
 		return
 	end
+	if Sight.own(held.char) then
+		Sight.drop()
+	end
 	local set, reach = WeaponAnims.SETS[ID], WeaponStyles.DATA[ID].reach
 	for _, stroke in SlashPath.strokes(clip) do
 		local path = SlashPath.read(clip, reach, stroke, if stroke.side == 1 then set.wrist else set.leftWrist)
@@ -410,7 +415,7 @@ local function raise(held: Held)
 	lower(char)
 	local strokes = {}
 	local guard: Guard = { strokes = strokes, struck = 0 }
-	local eyes = ViewAngle.first()
+	local eyes = Sight.own(char)
 	local function frame()
 		-- a blow drives it back toward the body, and it swings forward again
 		local since = os.clock() - guard.struck
@@ -432,6 +437,14 @@ local function raise(held: Held)
 	end
 	guards[char] = guard
 	local born, seen = os.clock(), false
+	if eyes then
+		-- low across the view, the tip to the left
+		Sight.hold(held.root, function()
+			return CFrame.new(2.2, -2, -5.2) * CFrame.Angles(rad(-8), rad(12), rad(75))
+		end, function()
+			return char:GetAttribute("Blocking") == true or os.clock() - born < 0.6
+		end)
+	end
 	local link: RBXScriptConnection
 	link = RunService.Heartbeat:Connect(function()
 		local on = char:GetAttribute("Blocking") == true
@@ -451,7 +464,11 @@ local function block(held: Held, kind: string, mine: boolean)
 		return
 	end
 	local at = root.CFrame * CFrame.new(0, 0.3, -2.7)
-	local small = if mine and ViewAngle.first() then 0.55 else 1
+	local eyes = mine and Sight.own(held.char)
+	local small = if eyes then 0.55 else 1
+	if eyes then
+		Sight.knock(if kind == "blockHit" then 0.5 elseif kind == "parry" then -0.4 else 1.4)
+	end
 	if kind == "blockHit" then
 		-- the wet stroke splashes where it was struck, and gives way
 		local guard = guards[held.char]

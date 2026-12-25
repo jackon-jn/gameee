@@ -9,6 +9,7 @@ local Dragon = require(script.Parent.Dragon)
 local Feel = require(Client.Feel)
 local Ink = require(script.Parent.Ink)
 local Kit = require(Client.FireballFx.Kit)
+local Sight = require(script.Parent.Sight)
 local ViewAngle = require(Client.ViewAngle)
 local WeaponPowers = require(Shared.WeaponPowers)
 
@@ -182,8 +183,25 @@ function Show.reveal(root: BasePart, hand: BasePart)
 	local function body(): CFrame
 		return root.CFrame * CFrame.new(0, -3, 0)
 	end
-	local first = ViewAngle.first()
+	local first = Sight.own(root.Parent :: Model)
+	local function drawn(): CFrame
+		return Sight.at(hand)
+	end
 	Ink.blot(root.Position, 10, 2.4)
+	if first then
+		-- the finished sword turns once before the eye, then goes down to the hand
+		task.delay(0.6, function()
+			local from = os.clock()
+			Sight.hold(hand, function()
+				local k = math.clamp((os.clock() - from - 0.2) / 1.2, 0, 1)
+				return CFrame.new(1.5, -2.2, -4.6)
+					* CFrame.Angles(0, 0, rad(20))
+					* CFrame.Angles(0, rad(50 * (1 - k) ^ 2), 0)
+			end, function()
+				return os.clock() - from < 1.6
+			end)
+		end)
+	end
 	if not first then
 		-- two strokes wind up at a distance and stay open at the back, so that the fighter is seen the whole time
 		for i = 0, 1 do
@@ -210,16 +228,14 @@ function Show.reveal(root: BasePart, hand: BasePart)
 				return Vector3.new(-0.55 * s * s, -1.4 + s * 7.4, 0)
 			end,
 			count = 4,
-			width = if first then 0.6 else 1.6,
+			width = if first then 0.9 else 1.6,
 			draw = if first then 0.12 else 0.2,
 			wet = if first then 0.05 else 0.25, -- the sword takes shape inside it
 			dry = if first then 0.25 else 0.4,
-			frame = function()
-				return hand.CFrame
-			end,
+			frame = drawn,
 			drops = if first then 3 else 10,
 		})
-		Ink.splash(hand.CFrame * Vector3.new(0, 3, 0), hand.CFrame.UpVector, if first then 0.4 else 0.8, 10)
+		Ink.splash(drawn() * Vector3.new(0, 3, 0), drawn().UpVector, if first then 0.4 else 0.8, 10)
 	end)
 	-- the dragon dives into the hand, where it becomes the blade (the hand's sword is seen from 0.9 s on)
 	local points = {}
@@ -228,8 +244,8 @@ function Show.reveal(root: BasePart, hand: BasePart)
 			Vector3.new(-9, 1, -11),
 			Vector3.new(-4.5, 5.6, -10),
 			Vector3.new(1, 5.2, -8),
-			Vector3.new(3.4, 3.8, -5.5),
-			Vector3.new(1.8, 3, -2.6),
+			Vector3.new(3.4, 3.8, -6.5),
+			Vector3.new(1.6, 2.6, -4.6),
 		}
 	else
 		for i = 0, 8 do
@@ -253,8 +269,8 @@ function Show.reveal(root: BasePart, hand: BasePart)
 				return rad(30) * (1 - k)
 			end,
 			done = function()
-				Ink.splash(hand.CFrame * Vector3.new(0, 1.2, 0), hand.CFrame.UpVector, if first then 0.4 else 0.7, 10)
-				Kit.flash(hand.CFrame * Vector3.new(0, 2, 0), Ink.GLOW, 7)
+				Ink.splash(drawn() * Vector3.new(0, 1.2, 0), drawn().UpVector, if first then 0.4 else 0.7, 10)
+				Kit.flash(drawn() * Vector3.new(0, 2, 0), Ink.GLOW, 7)
 			end,
 		})
 	end)
