@@ -8,7 +8,7 @@ local Kit = require(script.Parent.Parent.FireballFx.Kit)
 
 local SandFloat = {}
 
-local TAN, PALE, DEEP = Color3.fromRGB(246, 200, 128), Color3.fromRGB(255, 232, 180), Color3.fromRGB(214, 156, 88)
+local TAN, PALE, DEEP = Color3.fromRGB(246, 200, 128), Color3.fromRGB(252, 218, 156), Color3.fromRGB(214, 156, 88)
 local FALL = 13 -- studs a second each second: how fast the sand runs down
 local FEET = 3 -- studs from the root down to the soles of an R6 body
 local SIDE = 1.75 -- studs from the middle to the wisps
@@ -76,7 +76,7 @@ local function flow(to: Piece, spec: Kit.Spec, color: Color3, lump: number, rate
 	emitter.Shape = if round then Enum.ParticleEmitterShape.Cylinder else Enum.ParticleEmitterShape.Box
 	emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	emitter.ShapeStyle = if edge then Enum.ParticleEmitterShapeStyle.Surface else Enum.ParticleEmitterShapeStyle.Volume
-	emitter.LightInfluence = 0.4 -- as in the Sandstorm: without it the sand is white at night
+	emitter.LightInfluence = 0.8 -- less, and the sand looks like grey smoke at night
 	emitter.Rate, emitter.Enabled, emitter.Parent = 0, true, to.part
 	table.insert(to.flows, { emitter = emitter, rate = rate })
 end
