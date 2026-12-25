@@ -80,7 +80,7 @@ BACK = metal("back", (.02, .018, .034), (.3, .3, .46), (.004, .003, .01), .42)
 GOLD = metal("gold", (.62, .37, .12), (1, .78, .42), (.12, .045, .012), .27)
 WRAP = metal("wrap", (.035, .022, .085), (.12, .09, .26), (.008, .005, .02), .72, 0., 9)
 SEAM = metal("seam", (.012, .01, .02), (.02, .02, .03), (.004, .003, .008), .7)
-STONE, WING = picture("stone", "stone.png", "stone-glow.png", .5, False), picture("wing", "wing.png", "wing-glow.png", .55, True)
+STONE, CUT, WING = picture("stone", "stone.png", "stone-glow.png", .5, False), picture("cut", "slash.png", "slash-glow.png", .8, True), picture("wing", "wing.png", "wing-glow.png", .55, True)
 
 # ---------------------------------------------------------------- building
 PIECE = {}  # name of a piece -> its objects
@@ -242,8 +242,8 @@ def bend(x, z, big):
     return big*(.16*math.sin(min(r/3.6, 1)*math.pi*.9) - .05*r + .03*math.sin(x*2.1 + z*1.3))
 
 
-def sheet(piece, line, place, veins=(), side=1, k=1., big=1., step=.42, ribs=5, move=lambda p: p):
-    P = Polygon(line).buffer(0).simplify(.012 if big else .05); W, F = flat(P, .06 if big else .02, [LineString(S.curve(v, .3)) for v in veins[:0]], step)
+def sheet(piece, line, place, veins=(), side=1, k=1., big=1., step=.42, ribs=5, move=lambda p: p, rough=.05):
+    P = Polygon(line).buffer(0).simplify(.012 if big else rough); W, F = flat(P, .06 if big else .02, [LineString(S.curve(v, .3)) for v in veins[:0]], step)
     uvs = [S.uv(place, *w) for w in W]; n = len(W)
     at = lambda x, z, y=0.: move(V((side*x*k, (bend(x, z, big) + y)*k, z*k)))
     verts = [at(*w, -.004) for w in W] + [at(*w, .004) for w in W]
@@ -277,9 +277,9 @@ def ball(piece, middle, size, paint, seg, rows):
 
 
 def moth(piece, k, rich):
-    """Body along z, head up, back to +y. `rich`: the queen, with fur, legs and feathered feelers."""
+    """Body along z, head up, back to +y. `rich`: the queen, with fur, legs and feathered feelers; None: one of a shell."""
     at = lambda x, y, z: V((x*k, y*k, z*k))
-    seg, rows = (14, 8) if rich else (6, 4)
+    seg, rows = (14, 8) if rich else (6, 4) if rich is False else (5, 3)
     ball(piece, at(0, 0, .22), (.27*k, .25*k, .38*k), "fur", seg, rows)  # chest
     ball(piece, at(0, -.04, .7), (.18*k, .18*k, .19*k), "fur", seg, rows)
     if rich:
@@ -300,7 +300,8 @@ def moth(piece, k, rich):
     else:
         ball(piece, at(0, 0, -.42), (.19*k, .17*k, .5*k), "fur", seg, rows)
     for s in (-1, 1):
-        ball(piece, at(s*.125, -.12, .72), (.09*k, .085*k, .115*k), "eye", 10 if rich else 5, 6 if rich else 3)
+        if rich is not None:
+            ball(piece, at(s*.125, -.12, .72), (.09*k, .085*k, .115*k), "eye", 10 if rich else 5, 6 if rich else 3)
         P = [V(p) for p in ((s*.07, -.02, .78), (s*.16, -.05, 1.02), (s*.3, -.06, 1.26), (s*.5, -.04, 1.46), (s*.72, .01, 1.58), (s*.94, .08, 1.6))]
         if rich:
             tube(piece, [p*k for p in P], lambda q: k*(.026 - .018*q), WING, 5, "gold")
@@ -309,26 +310,54 @@ def moth(piece, k, rich):
                 for turn in (-1, 1):
                     o = (t.cross(V((0, 1, 0)))*turn + t*.55).normalized(); leaf(piece, p*k, o*L*k, .014*k, "gold", V((0, 0, 1)) if abs(o.z) < .7 else V((1, 0, 0)))
         else:
-            leaf(piece, P[0]*k, (P[-1] - P[0])*k, .11*k, "dark", (.5, 0, -s*1.), 0)
+            leaf(piece, P[0]*k, (P[-1] - P[0])*k, (.11 if rich is False else .045)*k, "dark", (.5, 0, -s*1.), 0)
 
 
-def panes(n=9, wide=2.75):
-    """A crescent of radius 1 round the wielder, cut into panes between dark ribs; ahead is -y, it runs from +x to -x. Its middle is
-    raised a little, so that it is never a line when it is seen from the side."""
-    x0, y0, x1, y1 = S.PANEL
-    depth = lambda q: .012 + .5*(math.sin(math.pi*min(max(q, 0), 1)**.8)**1.15)  # widest a little after the middle of the cut
-    def at(q, v):
-        a = wide*(.5 - q); r = 1 - depth(q)*v
-        return V((r*math.sin(a), -r*math.cos(a), .07*math.sin(math.pi*v)*depth(q)*2 - .05*v*depth(q)))
-    for i in range(n):
-        cols, rows, vs, uvs = 5, 4, [], []
-        for face in (-1, 1):
-            for v in range(rows):
-                for c in range(cols):
-                    u = c/(cols - 1); w = v/(rows - 1); vs.append(at((i + u)/n, w) + V((0, 0, face*.0015)))
-                    uvs.append(((x0 + 2 + (x1 - x0 - 4)*u)/S.SHEET, 1 - (y0 + 2 + (y1 - y0 - 4)*w)/S.SHEET))
-        fs = [(v*cols + c, v*cols + c + 1, (v + 1)*cols + c + 1, (v + 1)*cols + c) for v in range(rows - 1) for c in range(cols - 1)]
-        o = cols*rows; add(f"Pane{i + 1}", vs, fs + [tuple(j + o for j in f[::-1]) for f in fs], WING, 180, uvs, weld=False)
+def strip(piece, frame, at, cols=30, rows=5):
+    """A band seen from both sides, with moment `frame` of the picture of the cut on it. at(q, v): q along the cut, v from its
+    front edge to its rear."""
+    vs, uvs = [], []; x0, y0 = frame % 2*.5, frame//2*.25
+    for face in (-1, 1):
+        for v in range(rows):
+            for c in range(cols):
+                q, w = c/(cols - 1), v/(rows - 1); vs.append(at(q, w, face*.0012))
+                uvs.append((x0 + .002 + .496*q, 1 - (y0 + .002 + .246*w)))
+    fs = [(v*cols + c, v*cols + c + 1, (v + 1)*cols + c + 1, (v + 1)*cols + c) for v in range(rows - 1) for c in range(cols - 1)]
+    o = cols*rows; add(piece, vs, fs + [tuple(j + o for j in f[::-1]) for f in fs], CUT, 180, uvs, weld=False)
+
+
+def cuts(wide=2.7):
+    """Slash: a crescent of radius 1 round the wielder; ahead is -y, it runs from +x to -x. Its middle is raised a little, so that
+    it is never a line when it is seen from the side. Dart: four fins round a line of length 1 that flies to -y, for the lunge."""
+    def slash(q, v, lift):
+        a = wide*(.5 - q); d = S.depth(q); r = 1 - d*v
+        return V((r*math.sin(a), -r*math.cos(a), .14*math.sin(math.pi*v)*d - .05*v*d + lift))
+    for i in range(8):
+        strip(f"Slash{i + 1}", i, slash)
+        for fin in range(4):
+            def dart(q, v, lift):
+                a = math.pi/2*fin + .5 + .9*q; d = S.depth(q)*.36*v; out = V((math.cos(a), 0, math.sin(a)))
+                return V((0, .5 - q, 0)) + out*d + V((-out.z, 0, out.x))*(lift + d*v*.35)
+            strip(f"Dart{i + 1}", i, dart, 18, 3)
+
+
+def shrouds(count=26, k=.36):
+    """Three shells of moths that sit on a body, back outward. Each alone is a loose swarm, the three together close over it."""
+    total = 3*count; half = V((1.75, 1.6, 2.75))
+    for i in range(total):
+        name = f"Shroud{i % 3 + 1}"; z = 1 - 2*(i + .5)/total; a = i*2.39996 + random.uniform(-.12, .12); r = math.sqrt(1 - z*z)
+        spot = V((r*math.cos(a)*half.x, r*math.sin(a)*half.y, z*half.z))*random.uniform(.94, 1.1)
+        out = V((spot.x/half.x**2, spot.y/half.y**2, spot.z/half.z**2)).normalized()
+        up = (V((0, 0, 1)) - out*out.z); up = up.normalized() if up.length > .1 else V((1, 0, 0))
+        head = Matrix.Rotation(random.uniform(-1.1, 1.1), 3, out) @ up; side = out.cross(head)
+        turn = Matrix((side, out, head)).transposed().to_4x4(); turn.translation = spot
+        old = len(PIECE.get(name, [])); moth(name, k*random.uniform(.85, 1.2), None)
+        for s in (-1, 1):
+            lift = Matrix.Rotation(s*random.uniform(-.1, .75), 3, "Z")
+            for line, place, h in ((S.HIND, "hind", .02), (S.FORE, "fore", .1)):
+                sheet(name, line, place, side=s, k=.215, big=0., step=9, rough=.1, move=lambda p, h=h, s=s, lift=lift: lift @ (p + V((.03*s, 0, h))))
+        for o in PIECE[name][old:]:
+            o.data.transform(turn)
 
 
 LEFT, RIGHT = -1, 1

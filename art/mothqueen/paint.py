@@ -1,54 +1,11 @@
-"""Paints the pictures of the wings and stones into art/renders/mothqueen: wing.png (colour, see-through), wing-glow.png,
-stone.png, stone-glow.png. A python3 with numpy, scipy and pillow."""
-import os, sys
+"""Paints the pictures of the wings and stones into art/renders/mothqueen: wing.png (colour, see-through), wing-glow.png, the
+same in the colours of the Queen (royal), stone.png, stone-glow.png. A python3 with numpy, scipy and pillow."""
+import sys
 sys.dont_write_bytecode = True
-import numpy as np
-from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt as edt, gaussian_filter as blur, map_coordinates
 import shapes as S
+from brush import *
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../renders/mothqueen"); os.makedirs(OUT, exist_ok=True)
-rng = np.random.default_rng(5)
-WHITE, PALE, PERI, LILAC, INDIGO, NIGHT, BRONZE, GOLD = (np.array(c, float) for c in (
-    (244, 250, 255), (178, 226, 255), (122, 142, 255), (176, 138, 255), (56, 44, 138), (22, 16, 58), (58, 42, 50), (206, 160, 86)))
-
-
-def step(a, b, v):
-    t = np.clip((v - a)/(b - a), 0, 1)
-    return t*t*(3 - 2*t)
-
-
-def lerp(a, b, t):
-    return a + (b - a)*np.asarray(t)[..., None]
-
-
-def noise(h, w, size):
-    n = blur(rng.standard_normal((h, w)), size, mode="wrap")
-    return n/n.std()
-
-
-def fill(shape, *lines):
-    im = Image.new("L", (shape[1], shape[0])); d = ImageDraw.Draw(im)
-    for l in lines:
-        d.polygon([tuple(p) for p in l], fill=255)
-    return np.array(im) > 127
-
-
-def strokes(shape, lines, wide):
-    """Distance in pixels to the lines, less the half width, which shrinks to the end of each."""
-    best = np.full(shape, 1e6); yy, xx = np.mgrid[:shape[0], :shape[1]]
-    for l in lines:
-        n = len(l)
-        for i, ((ax, ay), (bx, by)) in enumerate(zip(l, l[1:])):
-            r = wide*(1.25 - .7*i/n); pad = 60
-            x0, x1 = int(max(min(ax, bx) - pad, 0)), int(max(ax, bx) + pad); y0, y1 = int(max(min(ay, by) - pad, 0)), int(max(ay, by) + pad)
-            X, Y = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
-            t = np.clip(((X - ax)*(bx - ax) + (Y - ay)*(by - ay))/max((bx - ax)**2 + (by - ay)**2, 1e-6), 0, 1)
-            best[y0:y1, x0:x1] = np.minimum(best[y0:y1, x0:x1], np.hypot(X - ax - t*(bx - ax), Y - ay - t*(by - ay)) - r)
-    return best
-
-
-sheet = np.zeros((S.SHEET, S.SHEET, 3)); alpha = np.zeros(sheet.shape[:2]); glow = np.zeros_like(alpha)
+sheet = alpha = glow = None
 
 
 def wing(name, rim, veins, eye, size):
@@ -86,7 +43,7 @@ def wing(name, rim, veins, eye, size):
     body = step(3.0, -1.5, vein); edge = step(13, 7, deep)
     metal = lerp(BRONZE, GOLD, step(-2, -5.5, vein)*.6*(1 - edge) + step(9, 3, deep)*edge*.35)
     dark = np.maximum(body, edge); col = lerp(col, metal, dark)
-    a = .50 + .16*step(40, 8, near) + .3*band + .12*moons
+    a = .50 + SOLID + .16*step(40, 8, near) + .3*band + .12*moons
     a = np.maximum(a, np.maximum(ring*.92, specks*.9)); a = np.maximum(a, dark*.98)
     g = (.62 + .38*step(20, 70, near))*(1 - band*.8)*(1 - ring); g = np.maximum(g, np.maximum(moons, np.maximum(iris, specks)))*(1 - dark)
     soft = np.clip(deep/2, 0, 1)
@@ -96,36 +53,35 @@ def wing(name, rim, veins, eye, size):
     glow[y0:y0 + h, x0:x0 + w] = np.where(deep > 0, g, 0)
 
 
-wing("fore", S.FORE, S.FORE_VEINS + [S.FORE_CELL], S.FORE_EYE, (3.65, 3.14))
-wing("hind", S.HIND, S.HIND_VEINS, S.HIND_EYE, (2.42, 3.98))
+def swatches():
+    for name, (x0, y0, x1, y1) in S.SWATCH.items():
+        h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[:h, :w]; v = yy/h  # 0 at the tip, 1 at the root
+        streak = noise(1, w, 2)*np.ones((h, 1))*.5
+        if name == "fur":
+            col = lerp(WHITE, PERI, step(.1, .6, v + streak*.12)); col = lerp(col, INDIGO, step(.55, 1, v + streak*.12)); g = 1 - step(.35, .8, v)
+        elif name == "dark":
+            col = lerp(INDIGO, NIGHT, step(.1, .9, v + streak*.1)); g = np.full((h, w), .12)
+        elif name == "gold":
+            col = lerp(GOLD*1.1, BRONZE, step(.1, 1, v + streak*.1)); g = np.full((h, w), .1)
+        else:
+            col = lerp(PERI, INDIGO, step(.02, .2, v)); col = lerp(col, NIGHT, step(.2, .45, v)); g = 1 - step(.1, .4, v)
+        sheet[y0:y1, x0:x1] = np.clip(col, 0, 255); alpha[y0:y1, x0:x1] = 1; glow[y0:y1, x0:x1] = g
 
-# the panel a slash is made of: white cutting edge at the top, dark sides (two of them make one vein), a point at the bottom
-x0, y0, x1, y1 = S.PANEL; h, w = y1 - y0, x1 - x0
-yy, xx = np.mgrid[:h, :w]; u, v = (xx + .5)/w*2 - 1, (yy + .5)/h
-side = 1 - np.abs(u); end = .98 - .3*np.abs(u)**1.6; rear = end - v  # the scalloped rear edge
-col = lerp(PALE, PERI, step(.05, .24, v)); col = lerp(col, PERI*.55 + LILAC*.3, step(.22, .6, v)*.8)
-fan = np.sin(u*46*(1 + v*.3) + noise(h, w, 16)*.5)*.5 + .5; col = lerp(col, INDIGO, fan**2*.38*step(.1, .4, v))
-band = step(.34, .2, rear); col = lerp(col, INDIGO, band); moon = step(.045, .03, np.abs(rear - .15))*step(.16, .4, side); col = lerp(col, PALE, moon*.95)
-col = lerp(col, INDIGO*.8, step(.09, .045, side)*step(.05, .16, v)); col = lerp(col, WHITE, step(.13, .075, v))
-torn = noise(h, w, 7)*.012
-a = (.9 - .2*step(.1, .45, v) + .3*band)*step(0, .02, rear + torn); a = np.maximum(a, step(.13, .075, v)); a = np.maximum(a, step(.09, .045, side)*.95*step(0, .02, rear + torn))*step(0, .012, v)
-sheet[y0:y1, x0:x1] = col; alpha[y0:y1, x0:x1] = np.clip(a, 0, 1); glow[y0:y1, x0:x1] = np.clip(1 - .75*band - .4*step(.2, .6, v) + moon, 0, 1)
 
-for name, (x0, y0, x1, y1) in S.SWATCH.items():
-    h, w = y1 - y0, x1 - x0; yy, xx = np.mgrid[:h, :w]; v = yy/h  # 0 at the tip, 1 at the root
-    streak = noise(1, w, 2)*np.ones((h, 1))*.5
-    if name == "fur":
-        col = lerp(WHITE, PERI, step(.1, .6, v + streak*.12)); col = lerp(col, INDIGO, step(.55, 1, v + streak*.12)); g = 1 - step(.35, .8, v)
-    elif name == "dark":
-        col = lerp(INDIGO, NIGHT, step(.1, .9, v + streak*.1)); g = np.full((h, w), .12)
-    elif name == "gold":
-        col = lerp(GOLD*1.1, BRONZE, step(.1, 1, v + streak*.1)); g = np.full((h, w), .1)
-    else:
-        col = lerp(PERI, INDIGO, step(.02, .2, v)); col = lerp(col, NIGHT, step(.2, .45, v)); g = 1 - step(.1, .4, v)
-    sheet[y0:y1, x0:x1] = np.clip(col, 0, 255); alpha[y0:y1, x0:x1] = 1; glow[y0:y1, x0:x1] = g
+def whole(name, solid=0):
+    global sheet, alpha, glow, SOLID
+    SOLID = solid
+    sheet = np.zeros((S.SHEET, S.SHEET, 3)); alpha = np.zeros(sheet.shape[:2]); glow = np.zeros_like(alpha)
+    wing("fore", S.FORE, S.FORE_VEINS + [S.FORE_CELL], S.FORE_EYE, (3.65, 3.14))
+    wing("hind", S.HIND, S.HIND_VEINS, S.HIND_EYE, (2.42, 3.98))
+    swatches(); save(name, sheet, alpha); save(name + "-glow", glow)
 
-Image.fromarray(np.dstack((np.clip(sheet, 0, 255), alpha*255)).astype("uint8"), "RGBA").save(f"{OUT}/wing.png")
-Image.fromarray((np.clip(glow, 0, 1)*255).astype("uint8")).convert("RGB").save(f"{OUT}/wing-glow.png")
+
+whole("wing")
+own = WHITE, PALE, PERI, LILAC, INDIGO, BRONZE
+WHITE, PALE, PERI, LILAC, INDIGO, BRONZE = (np.array(c, float) for c in ((255, 253, 244), (255, 246, 220), (255, 214, 142), (236, 150, 132), (62, 26, 92), (74, 36, 52)))
+whole("royal", .34)
+WHITE, PALE, PERI, LILAC, INDIGO, BRONZE = own
 
 # the stone: one large calm crystal, lit from the edge, with the veins of a wing inside it
 x0, x1, z0, z1 = S.STONE_BOX; k = 2048/(z1 - z0); w, h = int((x1 - x0)*k), 2048

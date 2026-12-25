@@ -1,10 +1,13 @@
 # The end of build.py: a picture of the pieces, or their export with the baked skin of the dagger.
-def export():
-    dagger(); wings(); small_moth(); moth("Queen", 1., True); panes()
+def export(name):
+    if name == "effects":
+        cuts(); shrouds()
+    else:
+        dagger(); wings(); small_moth(); moth("Queen", 1., True)
     done = {}
-    for name, obs in PIECE.items():
+    for piece, obs in PIECE.items():
         dg = bpy.context.evaluated_depsgraph_get()
-        if name in ("Dagger", "Stone"):
+        if piece in ("Dagger", "Stone"):
             for o in obs:
                 m = o.modifiers.new("d", "DECIMATE"); m.decimate_type = "DISSOLVE"; m.angle_limit = math.radians(6.5); m.delimit = {"SHARP", "MATERIAL", "UV"}
             dg = bpy.context.evaluated_depsgraph_get()
@@ -15,15 +18,22 @@ def export():
                 mats.append(me.materials[0])
             me.polygons.foreach_set("material_index", [mats.index(me.materials[0])]*len(me.polygons)); bm.from_mesh(me)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-        me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+        me = bpy.data.meshes.new(piece); bm.to_mesh(me); bm.free()
         for m in mats:
             me.materials.append(m)
         for o in obs:
             bpy.data.objects.remove(o)
-        one = bpy.data.objects.new(name, me); one.name = name; scene.collection.objects.link(one); done[name] = one
+        one = bpy.data.objects.new(piece, me); one.name = piece; scene.collection.objects.link(one); done[piece] = one
         box = np.array([v.co for v in me.vertices])
-        print("GAME", name, sum(len(p.vertices) - 2 for p in me.polygons), "size", (box.max(0) - box.min(0)).round(3))
-    o = done["Dagger"]
+        print("GAME", piece, sum(len(p.vertices) - 2 for p in me.polygons), "size", (box.max(0) - box.min(0)).round(3))
+    if name == "game":
+        bake(done["Dagger"])
+    for x in done.values():
+        x.data.materials.clear()
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, {"game": "mothqueen", "effects": "effects"}[name] + ".glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
+
+
+def bake(o):
     for x in scene.objects:
         x.select_set(x is o); x.hide_render = x is not o
     bpy.context.view_layer.objects.active = o
@@ -51,18 +61,15 @@ def export():
             t.nodes.remove(n)
         for m in o.data.materials:
             m.node_tree.links.new(m.node_tree.nodes["Principled BSDF"].outputs[0], m.node_tree.nodes["Material Output"].inputs[0])
-    for x in done.values():
-        x.data.materials.clear()
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "mothqueen.glb"), export_format="GLB", export_yup=True, export_materials="NONE", export_animations=False)
 
 
-if VIEW == "game":
-    export(); sys.exit()
+if VIEW in ("game", "effects"):
+    export(VIEW); sys.exit()
 
 mid = (.05, 0, .86)
 VIEWS = {"front": ((0, -12, 1.4), mid, 5.7, 900, 1500), "back": ((3, 11, 2), mid, 5.7, 900, 1500), "side": ((12, -2, 1.2), mid, 5.7, 420, 1500), "three": ((-6, -9, 3), mid, 5.7, 900, 1500),
          "hilt": ((-3, -10, 1.6), (-.2, 0, .55), 2.3, 1300, 1300), "tip": ((-1, -10, 3), (.1, 0, 2.6), 2.1, 900, 1300), "small": ((-3, -11, 2.5), mid, 5.7, 120, 200),
-         "wings": ((-4, 10, 2), (0, 0, -.4), 8.2, 1500, 1400), "moths": ((4, -10, 5), (.4, 0, -.2), 5.4, 1500, 1300), "slash": ((0, 9, 6), (0, -.4, 0), 2.6, 1500, 800)}
+         "wings": ((-4, 10, 2), (0, 0, -.4), 8.2, 1500, 1400), "moths": ((4, -10, 5), (.4, 0, -.2), 5.4, 1500, 1300), "slash": ((3.4, -9, -1.7), (3.4, 0, -1.7), 9.6, 1500, 1000), "shroud": ((-4, 10, 2), (0, 0, 0), 8, 1100, 1100)}
 if VIEW == "wings":
     wings(); moth("Queen", 1., True)
 elif VIEW == "moths":
@@ -73,7 +80,13 @@ elif VIEW == "moths":
     for o in PIECE["MothWing"]:
         o.location = (2.1, 0, 0); o.scale = (3, 3, 3); c = o.copy(); scene.collection.objects.link(c); c.rotation_euler = (0, 0, math.pi)
 elif VIEW == "slash":
-    panes()
+    cuts()
+    for name, obs in PIECE.items():
+        n = int(name[-1]) - 1
+        for o in obs:
+            o.location = (2.3*(n % 4), 0, -1.35*(n//4) - (3. if name.startswith("Dart") else 0)); o.rotation_euler = (1.1, 0, 0) if name.startswith("Slash") else (0, 0, 1.2)
+elif VIEW == "shroud":
+    shrouds()
 else:
     dagger()
 eye, look, size, w, h = VIEWS[VIEW]

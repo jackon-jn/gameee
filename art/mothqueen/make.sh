@@ -4,4 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 "${PYTHON:-python3}" -B paint.py
-"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" -b --factory-startup --python-exit-code 1 -P build.py -- game "$PWD/../renders/mothqueen" "${1:-24}" "${2:-4}" | grep -E "GAME|BAKED|Error|Traceback"
+"${PYTHON:-python3}" -B slash.py
+for what in game effects; do
+    "${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" -b --factory-startup --python-exit-code 1 -P build.py -- $what "$PWD/../renders/mothqueen" "${1:-24}" "${2:-4}" | grep -E "GAME|BAKED|Error|Traceback"
+done

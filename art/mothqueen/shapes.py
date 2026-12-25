@@ -86,7 +86,15 @@ HIND_EYE = ((1.42, -1.02), .24)
 # ---- where each drawing sits in the wing picture (2048 square): pixels a stud, left, top (of x = 0, z = its top)
 SHEET = 2048
 PLACE = {"fore": (330, 14, 14, 2.96), "hind": (330, 1236, 14, .16)}  # scale, left px, top px, z at the top
-PANEL = (14, 1040, 700, 1400)      # the slash panel: pixel box, front edge at the top
+LONG = 2.0  # studs along the middle of a cut of radius 1
+
+
+def depth(q):
+    """How wide a cut of radius 1 is at q, 0 at its start and 1 at its head: widest at two thirds, a point at both ends."""
+    q = min(max(q, 0), 1)
+    return .006 + .47*math.sin(math.pi*q**1.55)**1.1 if 0 < q < 1 else .006
+
+
 SWATCH = {"fur": (760, 1040, 1000, 1300), "dark": (1010, 1330, 1180, 1590), "gold": (1010, 1600, 1180, 1860), "eye": (760, 1320, 1000, 1560)}
 
 
