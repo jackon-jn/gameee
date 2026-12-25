@@ -24,7 +24,7 @@ function Rank.points(kind: string, data: Chronicle.Data): Points
 	local deed, who = Rank.DEEDS[kind], data.who
 	if deed and type(who) == "number" then
 		points[who] = deed
-	elseif kind == "bossFell" then
+	elseif kind == "bossFell" and not data.forced then -- a boss that an admin brought can be brought again at once
 		for name, share in data do
 			local id = tonumber(string.match(name, "^credit:(%-?%d+)$"))
 			if id and type(share) == "number" and share > 0 then

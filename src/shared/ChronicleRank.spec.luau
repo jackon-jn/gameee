@@ -29,6 +29,9 @@ return function()
 	assert(points[-1] == 30, "a test client's id is below 0")
 	assert(points[3] == nil, "a helper without damage gets no points")
 	assert(points[4] == nil, "the last blow alone gives no points")
+	fell.forced = "yes"
+	assert(Chronicle.problem("bossFell", fell) == nil, "the book takes the mark of an admin's boss")
+	assert(count(Rank.points("bossFell", fell)) == 0, "a boss that an admin brought gives no points")
 
 	for kind, n in Rank.DEEDS do
 		assert(Chronicle.KINDS[kind], `{kind} is no kind of the book`)
