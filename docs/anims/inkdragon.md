@@ -22,7 +22,7 @@ Medium-light. Low, long steps, the body goes with the brush. Two quick strokes, 
 | 2 | flat cut back into a wide lunge | `ual2` Sword_Regular_B | flat, low |
 | 3 | knee up, then down over the head into a deep lunge | `ual2` Sword_Regular_C | falling, steep |
 | 4 | whole turn of the body | Mesh2Motion Kick_Spin, sped up | a full circle round the fighter |
-| 5 | crouch, then a dash through the enemy | `ual2` Sword_Dash | one long flat stroke |
+| 5 | crouch, then a dash through the enemy | `ual2` Sword_Dash | one long stroke that bows round the enemy, rising |
 | 6 | deep sweep across the whole front | Mesh2Motion Sword_Attack | the widest stroke, and the summon |
 
 All CC0. None of these is used by the Soul Sword.
@@ -30,7 +30,7 @@ All CC0. None of these is used by the Soul Sword.
 ## The stroke
 Hard shape first: black, dry-brush streaks, pointed at both ends, a thin jade edge on the inside. It follows the true path of the blade. It is drawn with the cut (0.1 s), stays wet for about 0.35 s, dries into streaks, and falls as drops. Drops leave blots on the floor for about 2 seconds.
 
-A rim of teal light behind the black keeps the outline readable at night. Where a blow lands there is a four-pointed star for 0.2 s, and the struck body lights up for an instant. In first person strokes are a third as wide and dry twice as fast.
+Both ends run out to a point, and a stroke seen from its side is drawn thinner. A rim of teal light behind the black keeps the outline readable at night. Where a blow lands there is a four-pointed star for 0.2 s, and the struck body lights up for an instant. In first person strokes are a fifth as wide and dry twice as fast.
 
 ## The summon (sixth cut, after a full weapon)
 | Second | What happens |
