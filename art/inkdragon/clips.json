@@ -67,7 +67,8 @@
    "name": "InkdragonDash",
    "file": "ual2.glb",
    "clip": "Sword_Dash",
-   "to": 0.95
+   "to": 0.95,
+   "from": 0.02
   },
   {
    "name": "InkdragonSweep",

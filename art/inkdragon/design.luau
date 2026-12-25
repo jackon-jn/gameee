@@ -5,7 +5,7 @@ local function clip(more)
 	more.keys = more.keys or {}
 	return more
 end
-local SHOULDER, OVER = { 0.5, 0.82, -0.05 }, { -0.35, 0.72, 0.6 } -- hand at the hilt on the back, blade as it leaves
+local SHOULDER, OVER = { 0.5, 0.82, -0.3 }, { -0.35, 0.72, 0.6 } -- hand at the hilt on the back, blade as it leaves
 local LOW = { hand = { 0.6, -0.8, 0.05 }, blade = { 0.62, -0.24, -0.75 }, edge = { 0, -1, -0.3 } }
 local function pose(t, hand, blade, edge, left, lean, twist, more)
 	local key = { t = t, hand = hand, blade = blade, edge = edge, left = left, lean = lean, twist = twist }
