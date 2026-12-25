@@ -233,6 +233,36 @@ function WeaponGuard.out(cf: CFrame, solid: { Vector3 }, blocks: { Block }, hand
 	return cf
 end
 
+-- `out`, but it stays on the side where the blade was a frame ago (`last`): of two ways out that are nearly as short, the
+-- nearest changes with every step of the legs. Only when the blade would turn more than `most` radians in this frame.
+function WeaponGuard.steady(
+	last: CFrame,
+	cf: CFrame,
+	solid: { Vector3 },
+	blocks: { Block },
+	hand: Vector3,
+	most: number
+): CFrame
+	local best = WeaponGuard.out(cf, solid, blocks, hand)
+	local least = best.UpVector:Angle(last.UpVector)
+	if least <= most then
+		return best
+	end
+	local step = math.min(most / math.max(cf.UpVector:Angle(last.UpVector), 1e-3), 1)
+	for _, k in { 1, 0.5, 0 } do
+		local turn = last.Rotation:Lerp(cf.Rotation, step * k) * cf.Rotation:Inverse()
+		local free = WeaponGuard.out(CFrame.new(hand) * turn * CFrame.new(-hand) * cf, solid, blocks, hand)
+		local by = free.UpVector:Angle(last.UpVector)
+		if by < least then
+			best, least = free, by
+		end
+		if by <= most then
+			break
+		end
+	end
+	return best
+end
+
 -- True when no point of a weapon held at `cf` (Torso space) is in a block or under the floor.
 function WeaponGuard.clear(cf: CFrame, points: { number }, blocks: { Block }, floor: Floor?, room: number?): boolean
 	local r = room or 0
