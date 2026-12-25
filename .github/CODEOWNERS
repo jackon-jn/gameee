@@ -43,6 +43,10 @@
 /src/client/WeaponFx/ @omivie
 /src/client/Systems/WeaponLab/ @omivie
 /src/server/Systems/WeaponLab/ @omivie
+/src/client/Systems/SparringBot/ @omivie
+/src/server/Systems/SparringBot/ @omivie
+/src/shared/SparringBot.luau @omivie
+/src/shared/SparringBot.spec.luau @omivie
 /src/shared/SlashPath.luau @omivie
 /src/shared/SlashPath.spec.luau @omivie
 /src/shared/WeaponStyles.luau @omivie

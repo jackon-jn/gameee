@@ -13,6 +13,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `ForgeAltar` | BasePart near the anvil | none | Forge |
 | `MarketStall` | BasePart at the stall counter | `StallId` string, a key of `Market.STALLS` | Market (client) |
 | `TrainingDummy` + `Enemy` | Model with Humanoid and HumanoidRootPart | `Counter` bool (optional); server writes `Dps`, `LastHitAt`, `TelegraphAt`, `TelegraphRadius`; Combat writes `Statuses` | TrainingYard, Combat (omivie) |
+| `SparringBot` | the bot the server makes in the training yard (also `Enemy` and `TrainingDummy`) | server writes `SparWeapon` (weapon id or ""), `SparAbility` (ability name or ""), `SparHurts` bool | SparringBot (client panel), CharacterAnims (client poses it like a player) |
 | `ElementSource` | BasePart | `Element` ("Pyro", "Hydro", "Electro"), `Radius` number | Combat (omivie, after the port); nothing yet |
 | `WeatherCentre` | BasePart or Model (first one found) | none; storm lightning lands within 200 studs of it, else of the world origin | WorldClock |
 | `LightningRod` | BasePart, the rod tip (also `ElementSource` Electro) | `ChargedUntil` number (server writes) | WorldClock |
@@ -834,6 +835,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Sounds (client `Combat/Voice`): the `soul_*` roles in `FireballFx/Kit`.
 - Character attributes set by the server: `BackWeapon` (id of the weapon worn on the back while its Tool is in the Backpack, drawn by `Combat/Back`). `Stunned` on an enemy stops it from the stab of the drain until just after the last cut, about 2 s at attack speed 1; `Ecosystem` obeys it. `Thrown` (Vector3, on a creature, only while `Stunned`) is the place on the floor where a storm nails it down; `Ecosystem` moves it there and clears it. Clients show the flight by themselves from the times in `Shared.StormLift` (local attribute `Lifted`, never sent).
 - `WeaponLab` (server and client) is a temporary test tool: a "Test weapons" button opens a page of the drawn weapons; a tap on one fires `WeaponLab.Pick` (style id, "" puts it away) and the server hands over the Tool. Remove both halves and the remote before release.
+- `SparringBot` (server and client): one R6 body south of the training dummies. T opens its panel; `SparringBot.Set` (weapon id, ability name, normal damage) makes it fight the player who sent it, "" and "" makes it rest. The server checks that both are known and the player is within `LEASH` of its spot. Normal damage is `Pvp.SHARE`, as from another player; no damage leaves a thousandth, so blows still push and stun. It stops when that player dies or leaves the yard.
 
 ## Overall fix (2026-12-17): respawn, omen, invites
 

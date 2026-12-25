@@ -6,6 +6,7 @@
 -- players look the same; only the look direction (CharacterAnims.Look, about 5 per second) and crouch (C,
 -- CharacterAnims.Crouch) are sent. Standing feet reach the ground under them on steps. Seated or dead: the default
 -- Animate.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,6 +17,7 @@ local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ParkourRules = require(ReplicatedStorage.Shared.Parkour)
+local SparringBot = require(ReplicatedStorage.Shared.SparringBot)
 
 local Combat = require(script.Parent.Combat)
 local FistStyle = require(script.Parent.Combat.FistStyle)
@@ -733,6 +735,11 @@ function CharacterAnims.start()
 			local char = other.Character
 			if char then
 				step(char, dt)
+			end
+		end
+		for _, bot in CollectionService:GetTagged(SparringBot.TAG) do -- moves like a player
+			if bot:IsA("Model") and bot:IsDescendantOf(workspace) then
+				step(bot, dt)
 			end
 		end
 		sendLook(dt)
