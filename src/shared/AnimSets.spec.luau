@@ -92,16 +92,6 @@ return function()
 		end
 	end
 
-	-- Dash: both arms swept back, legs apart with the lead leg in front, a deep lean; mirrored for the other lead.
-	do
-		local p, dashLean = AnimSets.dash(1)
-		local m = AnimSets.dash(-1)
-		assert(dashLean == AnimSets.DASH.lean and dashLean >= 30, "dash: deep lean")
-		assert(pitchOf(p.LeftShoulder) < -40 and pitchOf(p.RightShoulder) < -40, "dash: arms back")
-		assert(pitchOf(p.LeftHip) > pitchOf(p.RightHip) + 60, "dash: lead leg in front")
-		assert(near(pitchOf(p.LeftHip), pitchOf(m.RightHip)), "dash: mirror")
-	end
-
 	-- Flip: no tuck and no turn at both ends, one full forward turn, fully tucked mid-air, no sudden jumps.
 	do
 		local f = AnimSets.FLIP

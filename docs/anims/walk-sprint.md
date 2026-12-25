@@ -8,7 +8,7 @@ Start: from idle. Pressing W walks. Holding W (or the stick forward) for 1 s ble
 Ends: letting go of W, stopping, walking backwards or running out of stamina goes back to a walk (or idle).
 Speeds: walk 16 studs/s; sprint is `MovementConfig.SPRINT_MULT` (1.45 today) times the server's `BaseSpeed` (inside the hub the base is 24, so the sprint is 34.8). The sprint pose reads that multiplier, so the real sprint always gets the full sprint pose. Shift stays dash only.
 Ramp (2026-12-25): the speed climbs from walk to sprint in 0.65 s, most of it early, and falls back in 1 s (`SPRINT_UP`, `SPRINT_DOWN` and `sprintMult` in `MovementConfig`).
-Sprint start and stop (2026-12-25): a push-off when the sprint begins and a skid when a sprint ends in standing still, `sprintStart` and `sprintStop` in `src/shared/FlowClips.luau`, made with Kimodo.
+Sprint start (2026-12-25): a push-off when the sprint begins, `sprintStart` in `src/shared/FlowClips.luau`, made with Kimodo. A sprint that ends has no move of its own: the user removed the skid.
 
 Idle: the pack's idle clip. It fades out as the stride fades in.
 Walk and sprint: the pack's walk and run clips, played by distance travelled so the feet match the speed, and blended into each other by the sprint amount. The arms swing through more than 100 degrees at a sprint, close to the body.
