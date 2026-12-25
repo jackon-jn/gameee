@@ -1,4 +1,5 @@
 --!strict
+-- Checks the villagers' lines: enough per people, short, none said twice, and what the picker puts first.
 local VillagerLines = require(script.Parent.VillagerLines)
 
 return function()
