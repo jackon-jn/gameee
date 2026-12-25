@@ -12,11 +12,11 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import numpy as np
 import retarget
 
-build, clear = retarget.build, retarget.clear
+build = retarget.build
 SHOULDER = {1: np.array([1.5, 0.5, 0]), -1: np.array([-1.5, 0.5, 0])}
 JOINT = {1: "RightShoulder", -1: "LeftShoulder"}
 LONG = 1.75  # studs from the middle of the shoulder to the haft
-FRONT = -0.95  # the haft stays this far before the middle of the chest
+FRONT = -1.05  # the haft stays this far before the middle of the chest
 WIDE = np.arange(-1.35, -0.6, 0.05)  # where the left hand may lie on the haft, below the right one
 
 
@@ -54,7 +54,7 @@ def inside(p, other):
             far = np.linalg.norm(d)
             if far > LONG:
                 p = middle + d * LONG / far
-        if p[1] < 1.3 and p[2] > FRONT:
+        if p[1] < 1.95 and p[2] > FRONT:
             p = np.array([p[0], p[1], FRONT])
     return p, max(np.linalg.norm(p - SHOULDER[1]) - LONG, np.linalg.norm(p - other) - LONG, 0)
 
@@ -74,6 +74,9 @@ def both(out):
                 best = (cost, *p, s)
         places.append(best[1:])
     places = smooth(np.array(places), 2.5)
+    for i in range(n):  # the smoothing pulls a hand that passes the head back into it
+        places[i, :3] = inside(places[i, :3], places[i, :3])[0]
+    places = smooth(places, 1)
     for i in range(n):
         turn = reach(out, 1, i, places[i, :3])
         out["Grip"][i] = (turn.T @ held[i], np.zeros(3))
@@ -98,9 +101,84 @@ def held(c, packs):
     return times, tips, out
 
 
-def cleared(out, *how):
+def ball(step, far):
+    """All turns (axis times angle, degrees) on a grid of `step`, up to `far`."""
+    g = np.arange(-far, far + step / 2, step)
+    v = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3)
+    return v[np.linalg.norm(v, axis=1) <= far + 0.01].astype(np.float32)
+
+
+def clear(out, weapon, room=0.1):
+    """Keeps the scythe out of the body and the floor. retarget.clear follows the nearest way out of each frame, and with
+    a haft on both sides of the hand it flips from one side to the other. This one looks at the whole clip: of all rows
+    of turns that keep the scythe free, it takes the row that changes least from frame to frame."""
+    low, high, slices = retarget.OUTLINES[weapon]
+    past = [sum(slices[k]) / 2 for k in (4, 5)]
+    pts = [[0, low, 0], [past[1] + (past[1] - past[0]) * 0.5, high, 0]]
+    for k, (a, b) in enumerate(slices):  # the same points as WeaponGuard.points
+        across = max(int(np.ceil((b - a) / 0.7)), 1)
+        pts += [[a + (b - a) * i / across, low + (high - low) * (k + part) / 6, 0] for part in (0.2, 0.7) for i in range(across + 1)]
+    pts = np.array(pts, np.float32)
+    away = np.where((pts[:, 1] > -1.3) & (pts[:, 1] < 0.6), -9, 0)  # the grip may touch its own arm
+    n = len(out["Root"])
+    held = [hand(out, 1, i) for i in range(n)]
+
+    def deep(i, turns):
+        """How deep the worst point is with each turn, in the torso's space."""
+        T, C = out["Root"][i]
+        arm, at = held[i]
+        first = pts @ (arm @ out["Grip"][i][0]).T.astype(np.float32)
+        ways = np.array([retarget.rotation(np.radians(t)) for t in turns], np.float32)
+        q = np.einsum("nij,kj->nki", ways, first) + at.astype(np.float32)
+        worst = (-3 + room - (C[1] + q @ T[1])).max(1)
+        neck = out["Neck"][i][0]
+        boxes = [(np.eye(3), np.zeros(3), (1, 1, 0.5), 0), (neck, np.array([0, 1, 0]) + neck @ [0, 0.5, 0], (0.6, 0.6, 0.6), 0),
+                 (arm, at + arm @ [0, 1.45, 0], (0.45, 0.5, 0.45), away)]
+        for name, side in (("LeftHip", -1), ("RightHip", 1)):
+            R, p = out[name][i]
+            boxes.append((R, np.array([side, -1, 0]) + p + R @ [-0.5 * side, -1, 0], (0.5, 1, 0.5), 0))
+        for R, a, half, less in boxes:
+            gap = (np.array(half) + room - np.abs((q - a) @ R)).min(-1) + less
+            worst = np.maximum(worst, gap.max(1))
+        return worst
+
+    row = np.zeros((n, 3), np.float32)
+    for grid in (ball(15, 135), ball(5, 15), ball(2, 6)):
+        cost, back = None, []
+        for i in range(n):
+            here = row[i] + grid
+            d = deep(i, here)
+            own = 0.012 * (here ** 2).sum(1) + np.where(d > 0, 20000 + 30000 * d, 0)
+            if cost is None:
+                cost = own
+            else:
+                before = row[i - 1] + grid
+                step = (here ** 2).sum(1)[:, None] + (before ** 2).sum(1)[None] - 2 * here @ before.T
+                step += cost
+                back.append(step.argmin(1))
+                cost = own + step.min(1)
+        k = int(cost.argmin())
+        picks = [k]
+        for b in reversed(back):
+            k = int(b[k])
+            picks.append(k)
+        row = row + grid[picks[::-1]]
+        if len(grid) > 1000:  # the coarse grid makes steps
+            w = np.exp(-0.5 * (np.arange(-4, 5) / 1.5) ** 2)
+            row = np.stack([np.convolve(np.pad(row[:, a], 4, "edge"), w / w.sum(), "valid") for a in range(3)], 1).astype(np.float32)
+    for i in range(n):
+        arm, _ = held[i]
+        grip, p = out["Grip"][i]
+        out["Grip"][i] = (arm.T @ retarget.rotation(np.radians(row[i])) @ arm @ grip, p)
+    left_in = [round(float(d), 2) for d in (deep(i, row[i:i + 1] * 0)[0] for i in range(n)) if d > room * 0.5]
+    print(f"  {n} frames turned up to {np.linalg.norm(row, axis=1).max():.0f} deg, {np.linalg.norm(np.diff(row, axis=0), axis=1).max():.0f} a frame,"
+          f" still inside {left_in}", flush=True)
+    return out
+
+
+def cleared(out, hilt, weapon):
     slide = out.pop("slide", None)
-    out = clear(out, *how)
+    out = clear(out, weapon)
     if slide is not None:
         left(out, slide)
     return out
