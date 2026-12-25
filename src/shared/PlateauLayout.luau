@@ -74,7 +74,7 @@ P.LANDMARKS = {
 	{ id = "Needle", at = P.MESA, use = "the mark you steer by, seen from Ashford; ore at its foot" },
 	{ id = "SaltPan", at = V2(2500, -640), use = "herbs on a white pan, by the north pass" },
 	{ id = "IronShelf", at = V2(3080, -560), use = "iron ore" },
-	{ id = "EastLookout", at = V2(3330, 160), use = "the sea and nothing beyond it, a chest" },
+	{ id = "EastLookout", at = V2(3330, 160), use = "open sea and its crags, a chest" },
 	{ id = "BrokenCistern", at = V2(2870, 620), use = "a small puzzle by the south pass" },
 } :: { Landmark }
 

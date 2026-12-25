@@ -94,6 +94,29 @@ return function(Kit: any): string
 			end
 		end
 	end
+	-- the small places WorldPoi set on the old ground stand on the new one: each piece onto the lowest ground under it
+	local pois = world and world:FindFirstChild("MicroPois")
+	for _, poi in if pois and world:GetAttribute("Owner") == "jackon-jn" then pois:GetChildren() else {} do
+		local at = poi:GetPivot().Position
+		if P.weight(at.X, at.Z) > 0 then
+			for _, m in poi:GetChildren() do
+				if m:IsA("Model") then
+					local cf, size = m:GetBoundingBox()
+					local low = math.huge
+					for _, o in
+						{ Vector2.zero, Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) }
+					do
+						local corner = cf * Vector3.new(o.X * size.X * 0.45, 0, o.Y * size.Z * 0.45)
+						low = math.min(low, ground(corner.X, corner.Z))
+					end
+					local off = low - (cf.Y - size.Y / 2)
+					if math.abs(off) > 2 then
+						m:PivotTo(m:GetPivot() + Vector3.new(0, off, 0))
+					end
+				end
+			end
+		end
+	end
 	for _, d in if world then world:GetDescendants() else {} do
 		if d.Name:match("^Seal_cyber_") then
 			retire("seal wall", d)
