@@ -84,7 +84,10 @@ return function()
 		PlayerData = "junk",
 		Bloodline = { id = 7 },
 	})
-	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == SaveMigrations.VERSION, "malformed keys are left for their system")
+	assert(
+		odd.ZoneDiscovery == "junk" and odd.PlayerData.version == SaveMigrations.VERSION,
+		"malformed keys are left for their system"
+	)
 
 	-- Step 3 -> 4: face and outfit become eyes/mouth/mark and the six outfit picks; skin and hair stay.
 	local faces = {
@@ -142,7 +145,10 @@ return function()
 
 	-- 5 -> 6 only raises the version too: what a player owes and has locked stays as saved.
 	local owed = SaveMigrations.migrate({ PlayerData = { version = 5 }, Reputation = { score = -60, debt = 25 } })
-	assert(owed.PlayerData.version == 6 and owed.Reputation.debt == 25 and owed.Reputation.score == -60, "the debt is kept")
+	assert(
+		owed.PlayerData.version == 6 and owed.Reputation.debt == 25 and owed.Reputation.score == -60,
+		"the debt is kept"
+	)
 
 	-- A new profile (the template carries the current version) is not migrated.
 	local fresh = { PlayerData = { version = SaveMigrations.VERSION }, ZoneDiscovery = { found = { "VolcanicManor" } } }
