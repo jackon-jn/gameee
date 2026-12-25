@@ -273,7 +273,7 @@ end
 
 local pack = {
 	form = Stage.GLOW,
-	rest = CFrame.new(4.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) * CFrame.Angles(0, rad(120), 0),
+	rest = CFrame.new(6.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) * CFrame.Angles(0, rad(120), 0),
 
 	wear = function(held: Held, model: Model, _second: Model?)
 		return Worn.wear(held.char, held.root, held.scale, model)

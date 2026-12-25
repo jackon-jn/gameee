@@ -18,8 +18,8 @@ local GATE = 2.3 -- size of the block's door: 5.7 studs high
 local HINGE = 0.69 -- from the middle of the door to the hinge of a lid
 local HALF = 52 -- degrees a lid stands open while the eye is half shut
 local PASSES = 0.8 -- seconds of the way from the back to the hand
-local ASIDE = 28 -- degrees from the middle of the view: there the scythe hides nobody
-local COLUMN = 0.65 -- and below the eye, where the body of the enemy is: to the side for each stud ahead
+local ASIDE = 24 -- degrees from the middle of the view: there the scythe hides nobody
+local COLUMN = 0.45 -- and below the eye, where the body of the enemy is: to the side for each stud ahead
 local FRESH = 0.15 -- and the first of them, in which it has to be hidden for real
 local LOST = 0.3 -- seconds without a sign from the look until all of it goes
 
