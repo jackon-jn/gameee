@@ -34,6 +34,7 @@ TMP = os.path.join(os.environ.get("TEMP", ROOT), "village_kit_views")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY = ARGS[1] if len(ARGS) > 1 else None
 GROUPS, COLS, SHOTS, WALKS = {}, {}, [], []
+PREFIX, VIEWS = "village", "sanct_village"  # file names; art/capital/build.py sets its own
 LIGHT = os.environ.get("VILLAGE_LIGHT") == "1"
 PHONE = os.environ.get("VILLAGE_LIGHT") == "2"
 if PHONE:
@@ -2629,7 +2630,7 @@ def strip(objs, name, x, size, cut_y, zc):
     bpy.context.scene.collection.objects.link(ground)
     arrs = []
     for k, (az, el) in enumerate(((180, 8), (90, 8), (135, 28))):
-        f = f"sanct_village__tmp_{k}.png"
+        f = f"{VIEWS}__tmp_{k}.png"
         render(f, target=c, distance=r * 2.95, elev_deg=el, azim_deg=az, size=VIEW)
         arrs.append(_grab(os.path.join(RENDERS, f)))
     if cut_y is not None:
@@ -2651,7 +2652,7 @@ def strip(objs, name, x, size, cut_y, zc):
             oc.location = o.location
             cuts.append(oc)
             o.hide_render = True
-        f = "sanct_village__tmp_cut.png"
+        f = f"{VIEWS}__tmp_cut.png"
         render(f, target=(c.x, c.y, mn.z + (mx.z - mn.z) * 0.4), distance=r * 2.6, elev_deg=14, azim_deg=180,
                size=VIEW)
         arrs.append(_grab(os.path.join(RENDERS, f)))
@@ -2664,7 +2665,7 @@ def strip(objs, name, x, size, cut_y, zc):
     out = np.concatenate(arrs, axis=1)
     im = bpy.data.images.new(f"strip_{name}", out.shape[1], out.shape[0], alpha=True)
     im.pixels.foreach_set(out.ravel())
-    path = os.path.join(RENDERS, f"sanct_village_{name}.png")
+    path = os.path.join(RENDERS, f"{VIEWS}_{name}.png")
     im.filepath_raw, im.file_format = path, 'PNG'
     im.save()
     bpy.data.images.remove(im)
@@ -2691,11 +2692,12 @@ def main():
             strip(objs, *s)
         bad += failed
         if ONLY is None and not failed:  # renders first; a group that fails a check is not exported
-            export_glb(objs, f"village_{g}{'_phone' if PHONE else ''}.glb")
+            export_glb(objs, f"{PREFIX}_{g}{'_phone' if PHONE else ''}.glb")
     if ONLY is None and COLS and not bad:
         save_collision()
     print("RESULT", "FAIL" if bad else "OK", bad)
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()
