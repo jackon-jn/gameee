@@ -175,6 +175,9 @@ local function veil(root: BasePart, id: number, width: number, bulge: number, sp
 	return beam
 end
 
+-- Asleep on the back: the picture itself has orange veins, so the skin is darkened.
+local COLD = Color3.new(0.42, 0.34, 0.36)
+
 function Body.wear(char: Model, root: BasePart, scale: number, model: Model): SoulKit.Worn?
 	local outer, inner = attachment(root, TIP + Vector3.new(0.1, 0.5, 0)), attachment(root, BEARD)
 	local state: State = {
@@ -259,7 +262,10 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				end
 			end
 			if skins.Heart then
-				skins.Heart.EmissiveStrength = 0.25 + level * (1.55 + 1.6 * heat + 2.2 * rush)
+				skins.Heart.EmissiveStrength = 0.04 + level * (1.76 + 1.6 * heat + 2.2 * rush)
+			end
+			for _, skin in skins do
+				skin.Color = COLD:Lerp(Color3.new(1, 1, 1), level)
 			end
 			for _, plate in plates do
 				if plate.skin then
@@ -306,8 +312,6 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	}
 end
 
-local COLD = Color3.new(0.6, 0.42, 0.42)
-
 -- On the back the lava sleeps: the veins go dark within a second.
 function Body.rest(model: Model): SoulKit.Worn
 	local skins: { [SurfaceAppearance]: number } = {}
@@ -324,7 +328,7 @@ function Body.rest(model: Model): SoulKit.Worn
 				for skin, from in skins do
 					local k = math.min(t / 0.8, 1)
 					skin.EmissiveStrength = from + (0.04 - from) * k
-					skin.Color = Color3.new(1, 1, 1):Lerp(COLD, k) -- the picture itself has orange veins
+					skin.Color = Color3.new(1, 1, 1):Lerp(COLD, k)
 				end
 			end
 		end,

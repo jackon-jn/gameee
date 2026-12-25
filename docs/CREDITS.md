@@ -240,7 +240,7 @@ The soul sword and its crown (`art/soulsword/`, our own Blender models) follow R
 
 The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
 
-The Magma Heart (`art/magmaheart/`, our own Blender model) follows the outline and the idea of an axe in a splash picture of Riot Games' Olaf from League of Legends. **To be changed before a public release.** Its motion: `two-handed-horizontal-swing` (Mesh2Motion, CC0), `Sword_Regular_Combo`, `Pistol_Idle_Loop` and `Push_Loop` (Quaternius, Universal Animation Library 1 and 2, CC0); Rise, Split and Erupt were made with Kimodo from a text description (not CC0).
+The Magma Heart (`art/magmaheart/`, our own Blender model) follows the outline and the idea of an axe in a splash picture of Riot Games' Olaf from League of Legends. **To be changed before a public release.** Its motion: `two-handed-horizontal-swing` and `two-handed-overhead-slam` (Mesh2Motion, CC0), `Sword_Regular_Combo`, `Pistol_Idle_Loop` and `Push_Loop` (Quaternius, Universal Animation Library 1 and 2, CC0); the end of Rise, and Erupt, were made with Kimodo from a text description (not CC0).
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
