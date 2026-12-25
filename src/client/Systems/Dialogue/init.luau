@@ -77,6 +77,7 @@ local function setStackHidden(hidden: boolean)
 	if vitals and vitals:IsA("GuiObject") then
 		vitals.Visible = not hidden
 	end
+	player:SetAttribute("SkillsAside", hidden) -- CombatHud hides the arc (it requires Bag, which requires this)
 end
 
 function Dialogue.close()

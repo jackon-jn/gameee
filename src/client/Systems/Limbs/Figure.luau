@@ -55,17 +55,21 @@ end
 local function place()
 	local bar = vitals
 	if bar then
-		button.Position = bar.Position + UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
+		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
+		-- on a narrow phone the skill arc starts where the figure would stand: it goes above the vitals
+		button.Position = bar.Position
+			+ if touch and left + SIZE.X > skills
+				then UDim2.fromOffset(bar.Size.X.Offset / 2 - SIZE.X, -(bar.Size.Y.Offset + 4))
+				else UDim2.fromOffset(bar.Size.X.Offset / 2 + 8, 0)
 		button.Visible = hurt and bar.Visible
-		-- Touch: a full-size button with the caption above it, because the skill ring starts right of it on narrow phones.
+		-- Touch: a full-size button with the caption above it.
 		-- PC: as tall as the bar with the caption beside it, because hints and story text stand right above the bar. Above it
 		-- too when the skill slots start where the caption would stand; in the narrowest windows CombatHud lifts them out of
 		-- the way (they then start left of the figure).
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		rest = if touch then 1 else bar.Size.Y.Offset / SIZE.Y
 		scale.Scale = rest
-		local left = bar.AbsolutePosition.X + bar.AbsoluteSize.X + 8
-		local skills = (button.Parent :: ScreenGui).AbsoluteSize.X - CombatHud.reach()
 		local above = touch or (skills > left and skills < left + SIZE.X * rest + CAPTION + 8)
 		caption.AnchorPoint = if above then Vector2.new(1, 1) else Vector2.new(0, 0.5)
 		caption.Position = if above then UDim2.new(1, 0, 0, -4) else UDim2.new(1, 8, 0.5, 0)

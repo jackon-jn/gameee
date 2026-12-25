@@ -60,9 +60,26 @@ local started = false
 local pendingSlots: { [string]: SlotInfo } = {} -- setSlot calls that came before start() built the views
 
 -- A screen whose short side is over 500 px has Roblox's large jump button.
+-- Measured below the top bar, as Roblox's jump button measures it.
 local function bigScreen(): boolean
-	local viewport = workspace.CurrentCamera.ViewportSize
-	return math.min(viewport.X, viewport.Y) > 500
+	local size = if screen then screen.AbsoluteSize else workspace.CurrentCamera.ViewportSize
+	return math.min(size.X, size.Y) > 500
+end
+
+-- A name as it fits a 46 px circle at the smallest text size: a long one becomes its initials or first letters.
+local function circleName(name: string): string
+	if #name <= 6 then
+		return name
+	end
+	local words = string.split(name, " ")
+	if #words == 1 then
+		return string.sub(name, 1, 4)
+	end
+	local initials = ""
+	for i = 1, math.min(#words, 3) do
+		initials ..= string.sub(words[i], 1, 1)
+	end
+	return initials
 end
 
 -- Width of the skill row.
@@ -202,6 +219,7 @@ local function layout()
 	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local big = bigScreen()
 	local riding = player:GetAttribute("Riding") == true -- a rider has no abilities, and the mount has their keys
+	local aside = player:GetAttribute("SkillsAside") == true -- the touch dialogue box stands where the arc is
 	local width = screen.AbsoluteSize.X
 	local bar, across = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES.skill
 	-- a window too narrow for the hotbar and the skills side by side lifts the skills above the row
@@ -223,7 +241,7 @@ local function layout()
 		end
 		-- Attack, Dash and Quick keep their keys and need no button (a tap on the world attacks)
 		local at = table.find(ROW, id)
-		view.frame.Visible = at ~= nil and not riding
+		view.frame.Visible = at ~= nil and not riding and not aside
 		if not at then
 			if id == "Attack" then -- the hits to the weapon's power still show, over the skills
 				view.count.Position = if touch
@@ -306,7 +324,7 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	end
 	view.icon.Visible = view.icon.Image ~= ""
 	view.icon.Size = if locked then UDim2.fromScale(0.38, 0.38) else UDim2.fromScale(0.6, 0.6) -- a small padlock
-	view.name.Text = name
+	view.name.Text = circleName(name)
 	view.name.Visible = not view.icon.Visible
 	view.frame.BackgroundTransparency = if locked then 0.3 else Theme.GLASS_ALPHA
 	view.locked, view.mana, view.tint = locked, info.cost, info.color or Theme.TAN_LIGHT
@@ -457,6 +475,7 @@ function CombatHud.start()
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
 	player:GetAttributeChangedSignal("Riding"):Connect(layout)
+	player:GetAttributeChangedSignal("SkillsAside"):Connect(layout)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- follows the viewport and the safe insets
 
 	Minimap.quickTap:Connect(function()

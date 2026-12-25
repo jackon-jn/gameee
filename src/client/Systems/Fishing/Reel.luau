@@ -27,9 +27,11 @@ function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
 	local bar = CombatUIConfig.HOTBAR
 	local touch = Reel.isTouch()
 	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
+	local size = (parent :: ScreenGui).AbsoluteSize
+	local big = math.min(size.X, size.Y) > 500 -- the large jump button, so a wider skill arc (CombatHud)
 	local side = 0
 	if clearSides then
-		side = if touch then CombatUIConfig.touchReach(false) + 5 else 16
+		side = if touch then CombatUIConfig.touchReach(big) + 5 else 16
 	end
 	local area = Instance.new("Frame")
 	area.Name = "Safe"
