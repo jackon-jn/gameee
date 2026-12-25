@@ -89,17 +89,13 @@ local function build()
 	top.Position = UDim2.fromScale(0.5, 0.06)
 	top.Size = UDim2.fromScale(0.8, 0.2)
 	top.TextScaled = true
-	local topLimit = top:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-	topLimit.MinTextSize = 10
-	local name = Theme.label(box, "", { size = 58, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
-	name.TextStrokeTransparency = 0.55
-	name.FontFace = Font.fromEnum(Enum.Font.Antique) -- Roman capitals, the closest Studio font to an engraved title
+	local name = Theme.label(box, "", { size = 26, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
 	name.Size = UDim2.fromScale(0.9, 0.5)
-	name.TextScaled = true -- a fixed 58 px name was clipped in the 96 px band on phones
+	name.TextScaled = true -- a fixed large name was clipped in the 96 px band on phones
 	local nameLimit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-	nameLimit.MinTextSize = 18
+	nameLimit.MinTextSize = 16
 	local line = Theme.label(box, "", { size = 20, color = IVORY, alignX = Enum.TextXAlignment.Center })
 	line.TextXAlignment = Enum.TextXAlignment.Center
 	line.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -107,8 +103,6 @@ local function build()
 	line.Size = UDim2.fromScale(0.7, 0.18)
 	line.TextScaled = true
 	line.Visible = false
-	local lineLimit = line:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
-	lineLimit.MinTextSize = 10
 	for _, x in { 0.1, 0.9 } do -- a crest on each side: round disc, the kingdom's colour, its icon in the trim colour
 		local disc = Instance.new("Frame")
 		disc.AnchorPoint = Vector2.new(0.5, 0.5)

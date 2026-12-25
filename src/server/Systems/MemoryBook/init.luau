@@ -1,18 +1,20 @@
 --!strict
 -- The Memory Book: records milestones into the saved key "MemoryBook" {entries = {{id, at, note}}}. It watches the
 -- attributes and world objects other systems already publish (zones, waystones, bloodline, story step, island pieces,
--- bosses, UnwrittenError anomalies), so no other system calls into it. The client may only ask to read the book.
+-- UnwrittenError anomalies); whoever pays for a boss calls `record` for each player they pay. The client may only ask to
+-- read the book.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
-local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local FishData = require(ReplicatedStorage.Shared.FishData)
 local Net = require(ReplicatedStorage.Shared.Net)
 local StoryRules = require(ReplicatedStorage.Shared.StoryQuest)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Chronicle = require(script.Parent.Chronicle)
 local Exploration = require(script.Parent.Exploration)
 local Frontier = require(script.Parent.Frontier)
 local PlayerData = require(script.Parent.PlayerData)
@@ -59,6 +61,24 @@ local function setRank(player: Player, entries: { { id: string } })
 	player:SetAttribute("ReaderRank", 1 + done)
 end
 
+local function say(player: Player, lineId: string, arg: string?)
+	Net.fire("Chronicle.Line", player, lineId, arg)
+	Chronicle.heard(player)
+end
+
+-- Fishing records only first catches of the rarest fish, so each of them is news for the server's book.
+local function noteFish(player: Player, entryId: string)
+	local fish = FishData.BY_ID[string.match(entryId, "^fish:(.+)$") or ""]
+	if fish then
+		local zone = player:GetAttribute("Zone")
+		local note: Chronicle.Data = { who = player.UserId, fish = fish.name }
+		if type(zone) == "string" and zone ~= "" then
+			note.place = zone
+		end
+		Chronicle.note("rareFish", note)
+	end
+end
+
 local function record(player: Player, id: string, note: string)
 	local data = PlayerData.get(player)
 	if not data or player.Parent ~= Players then
@@ -72,13 +92,15 @@ local function record(player: Player, id: string, note: string)
 		Exploration.grant(player, entry.id)
 		local lineId, arg = lineFor(entry.id, entry.note)
 		if lineId then
-			Net.fire("Chronicle.Line", player, lineId, arg)
+			say(player, lineId, arg)
 		end
+		noteFish(player, entry.id)
 		setRank(player, entries)
 		local after = Chapters.tally(entries)
 		for i, chapter in Chapters.LIST do
 			if after[i] >= chapter.need and before[i] < chapter.need then
-				Net.fire("Chronicle.Line", player, "chapter", chapter.title)
+				say(player, "chapter", chapter.title)
+				Chronicle.note("chapterDone", { who = player.UserId, title = chapter.title })
 			end
 		end
 	end
@@ -109,45 +131,6 @@ local function watchList(player: Player, attribute: string, fn: (string) -> ())
 			fn(id)
 		end
 	end)
-end
-
-local function bossFell(model: Model)
-	local bossId = model:GetAttribute("BossId")
-	if type(bossId) ~= "string" then
-		return
-	end
-	local mini = CollectionService:HasTag(model, "MiniBoss")
-	local at = model:GetPivot().Position
-	local spec = if mini then Bosses.MINI[bossId] else Bosses.GOLEM
-	local note = if spec then spec.name else bossId
-	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if
-			root
-			and root:IsA("BasePart")
-			and (root.Position - at).Magnitude <= Book.CREDIT_RANGE
-			and Frontier.allows(player, root.Position)
-		then
-			record(player, (if mini then "mini:" else "boss:") .. bossId, note)
-		end
-	end
-end
-
-local function trackEnemy(inst: Instance)
-	if not inst:IsA("Model") or type(inst:GetAttribute("BossId")) ~= "string" then
-		return
-	end
-	local humanoid = inst:FindFirstChildOfClass("Humanoid") or inst:WaitForChild("Humanoid", 5)
-	if humanoid and humanoid:IsA("Humanoid") then
-		-- Not Died: boss bodies are anchored, so their Humanoid never enters the Dead state (the boss systems poll Health).
-		local fell = false
-		humanoid.HealthChanged:Connect(function(health)
-			if health <= 0 and not fell then
-				fell = true
-				bossFell(inst)
-			end
-		end)
-	end
 end
 
 local function errorLoop()
@@ -236,12 +219,6 @@ function MemoryBookSystem.start()
 		end)
 	end)
 
-	for _, inst in CollectionService:GetTagged("Enemy") do
-		task.spawn(trackEnemy, inst)
-	end
-	CollectionService:GetInstanceAddedSignal("Enemy"):Connect(function(inst)
-		task.spawn(trackEnemy, inst)
-	end)
 	task.spawn(errorLoop)
 
 	Net.on("MemoryBook.Open", {
