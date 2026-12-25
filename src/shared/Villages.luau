@@ -104,7 +104,7 @@ local Villages: { [string]: Village } = {
 		homes = around(riverbend, { { -72, -20 }, { -48, 30 }, { -6, 48 }, { 44, 38 }, { 76, -6 }, { 56, -54 } }),
 		work = around(riverbend, { { -92, 46 }, { -24, 82 }, { 24, 84 }, { 92, 44 }, { -40, -52 } }),
 		stalls = around(riverbend, { { -20, -38 }, { 16, -40 }, { 34, -14 } }),
-		guards = around(riverbend, { { -18, -112 }, { 18, -112 } }),
+		guards = around(riverbend, { { -112, -32 }, { -112, -5 } }),
 	},
 	villageAshford = {
 		race = "dwarves",
@@ -123,7 +123,7 @@ local Villages: { [string]: Village } = {
 		homes = around(ashford, { { -64, -30 }, { -26, -68 }, { 34, -64 }, { 68, -16 }, { 52, 50 }, { -48, 54 } }),
 		work = around(ashford, { { 0, 16 }, { -20, -6 }, { 22, -8 }, { 92, 20 }, { 90, 52 } }),
 		stalls = around(ashford, { { -22, 48 }, { 16, 52 } }),
-		guards = around(ashford, { { -92, -70 }, { -108, -52 } }),
+		guards = around(ashford, { { -55, -96 }, { -77, -80 } }),
 	},
 }
 
