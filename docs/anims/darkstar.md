@@ -27,7 +27,7 @@ Seconds are at attack speed 1. The plates of the head open wider and the ring tu
 
 - Every hit has two beats: for 0.07 s lines of light run into the struck place, then a star, short rays, violet dust and crystal splinters burst out of it. The big ones add one coloured ring.
 - Every hit drags its target up to 3 studs nearer (`pull = 30`).
-- A river of star dust follows the head: dark violet under magenta under a thin gold core. It ends in a point.
+- A crescent of star dust runs along the way the head took: dark violet under magenta under a thin gold core. It ends in a point, and loose dust falls after the head.
 
 ## The full weapon: Stellar Collapse
 Four hits fill it, the fifth blow lets the hole out. Radius 16, everyone near is dragged to the middle and held there until the end.
