@@ -276,7 +276,7 @@ end
 -- First person: the hammer swings round the eye, so its true way would be a straight bar. The cut is drawn as a whole
 -- crescent before the eye instead, running the way the hammer runs, its belly on the hammer's side and leaning away.
 -- Studs before the eye, and its shape. A foe stands about 4 studs away: any further out and the cut is inside the foe.
-local EYE_GAP, EYE_RADIUS, EYE_SWEEP, EYE_WIDTH = 2.3, 1.5, math.rad(155), 0.22
+local EYE_GAP, EYE_RADIUS, EYE_SWEEP, EYE_WIDTH = 2.3, 1.85, math.rad(155), 0.3
 
 local function beforeEye(eye: CFrame, swing: CFrame, radius: number): CFrame
 	local run = eye:VectorToObjectSpace(swing.YVector) * Vector3.new(1, 1, 0)
