@@ -285,10 +285,23 @@ function Stage.flash(target: Model, strong: boolean)
 	DebrisService:AddItem(light, life + 0.05)
 end
 
--- The middle and the size of what is seen for `target`.
+-- The middle and the size of what is seen for `target`; hidden parts do not count.
 function Stage.box(target: Model): (Vector3, Vector3)
-	local frame, size = Souls.bodyOf(target):GetBoundingBox()
-	return frame.Position, size
+	local body = Souls.bodyOf(target)
+	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, part in body:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 0.95 then
+			local frame, half = part.CFrame, part.Size / 2
+			local x, y, z = frame.XVector * half.X, frame.YVector * half.Y, frame.ZVector * half.Z
+			local reach = x:Abs() + y:Abs() + z:Abs()
+			low, high = low:Min(frame.Position - reach), high:Max(frame.Position + reach)
+		end
+	end
+	if low.X > high.X then
+		local frame, size = body:GetBoundingBox()
+		return frame.Position, size
+	end
+	return (low + high) / 2, high - low
 end
 
 return Stage

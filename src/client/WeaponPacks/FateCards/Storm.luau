@@ -82,7 +82,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 		local center = frame * own
 		local away = center - middle
 		local shake = 1 + 0.035 * s / 10
-		Stage.fly(name, LIE, function() -- a crack apart
+		Stage.fly(name, LIE + 0.05, function() -- a crack apart, until the pieces that fly are on screen
 			return frame.Rotation + (middle + away * shake - frame:VectorToWorldSpace(own)), s
 		end)
 		local flat = Vector3.new(away.X, 0, away.Z)
@@ -114,6 +114,9 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 	end
 	local near = Vector3.new(frame.UpVector.X, 0, frame.UpVector.Z).Unit -- the top of the card points at the wielder
 	Stage.star(middle + up * 0.5, 2.6, Vector3.yAxis, math.ceil(22 * rich))
+	if inside > 0 then -- on a tall one the blow is up here: gold is torn off all round its head
+		Stage.leaf(middle, Vector3.new(0, 34, 0), math.ceil(24 * rich), 1.6, 0.16 * s, 1.2)
+	end
 	if not floor then
 		return
 	end
@@ -137,8 +140,8 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 	local tall, half = 5, 1.5
 	local first = caught[1]
 	if first then
-		local _, size = Stage.box(first)
-		tall, half = size.Y, math.max(size.X, size.Z) / 2
+		local middle, size = Stage.box(first)
+		tall, half = middle.Y + size.Y / 2 - ground.Y, math.max(size.X, size.Z) / 2
 	end
 	local s = math.clamp((tall + 10.5) / TALL, 9.4, 13)
 	local close = math.clamp(far - 2, 2, s * TALL / 2) -- how far this side of the target it reaches
