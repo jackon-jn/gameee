@@ -90,7 +90,6 @@ local function build()
 	top.Size = UDim2.fromScale(0.8, 0.2)
 	top.TextScaled = true
 	local name = Theme.label(box, "", { size = 26, title = true, color = IVORY, alignX = Enum.TextXAlignment.Center })
-	name.FontFace = Font.fromEnum(Enum.Font.Antique) -- Roman capitals, the closest Studio font to an engraved title
 	name.AnchorPoint = Vector2.new(0.5, 0.5)
 	name.Position = UDim2.fromScale(0.5, 0.58)
 	name.Size = UDim2.fromScale(0.9, 0.5)

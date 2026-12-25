@@ -133,15 +133,20 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 	Told.fell(spec.name, at, f.ledger, site.id)
 end
 
--- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT.
-local function run(site: WorldLayout.Site, bossId: string, gather: number)
+-- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT. `caller` is the
+-- UserId of the hunter who called it, and the server's book names them.
+local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?)
 	running = true
 	lastSite = site.id
 	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
 	fight = f
 	setState("Gathering", site, bossId, workspace:GetServerTimeNow() + gather)
 	local told: Chronicle.Data = { boss = Bosses.MINI[bossId].name, place = site.id, x = f.home.X, z = f.home.Z }
-	Chronicle.note("rally", told)
+	local called = table.clone(told)
+	if caller then
+		called.who = caller
+	end
+	Chronicle.note("rally", called)
 	task.spawn(track, f, site.id)
 	local bossAt = os.clock() + gather
 	while os.clock() < bossAt and not f.stopped do
@@ -236,11 +241,7 @@ local function sighted(player: Player, siteId: string, bossId: string): boolean
 	if Newcomers.near(Vector3.new(x, 0, z), C.ARENA_RADIUS + C.NEW_CLEAR, hunting) then
 		return false
 	end
-	Chronicle.note(
-		"bossSighted",
-		{ who = player.UserId, boss = Bosses.MINI[bossId].name, place = siteId, x = x, z = z }
-	)
-	task.spawn(run, site, bossId, C.GATHER)
+	task.spawn(run, site, bossId, C.GATHER, player.UserId)
 	return true
 end
 

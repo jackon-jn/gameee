@@ -154,7 +154,7 @@ function Page.entry(parent: Instance, text: string, height: number, size: number
 	button.Size = UDim2.new(0.72, 0, 0, height)
 	button.Text = text
 	button.TextColor3 = ink
-	button.TextSize = size
+	button.TextSize = Theme.textSize(size)
 	button.Parent = parent
 	local marks: { { frame: Frame, shown: number, away: UDim2, home: UDim2 } } = {}
 	local function add(frame: Frame, shown: number, offset: number)
@@ -213,7 +213,7 @@ function Page.primary(parent: Instance, text: string, size: number): TextButton
 	button.FontFace = Theme.TITLE_FONT
 	button.Text = text
 	button.TextColor3 = Theme.GOLD
-	button.TextSize = size
+	button.TextSize = Theme.textSize(size)
 	Theme.stroke(button, TomeArt.LINE, 2, 0)
 	button.Parent = parent
 	local inner = Instance.new("Frame")
@@ -267,7 +267,7 @@ end
 function Page.button(parent: Instance, text: string, size: number): TextButton
 	local button = Page.tile(parent, text)
 	button.Text = text
-	button.TextSize = size
+	button.TextSize = Theme.textSize(size)
 	hovering(button, grower(button))
 	return button
 end
