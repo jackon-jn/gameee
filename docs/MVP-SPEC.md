@@ -52,6 +52,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
+| `FarCullPlants`, `FarCull` | Folder or Model holding scenery that may hide far away | none | Quality (client: models with no part larger than `CULL_SIZE` fade out past the tier's `cull` distance) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
 | `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
@@ -214,6 +215,12 @@ volumes: Effects = `Sfx` (spell sounds of `FireballFx/Kit` too), Interface = `Ui
 choice, one for a touch screen and one for everything else; the button reads e.g. "Auto (Balanced)". On a
 gamepad, left and right on the d-pad move the selected slider by 5% of its range, B closes the window, the d-pad's world
 keys (splint, beacon, use item) are off while it is open, and closing it gives the focus back to what was selected before.
+
+**Quality tiers.** The button shows Auto, High, Balanced or Low (the attribute `QualityTier` keeps the ids `Ultra`,
+`Balanced`, `Performance`). Auto steps by frame time; a tier picked by hand is kept for next time (`QualityPc` / `QualityPhone`, see Settings). Numbers are in
+`VisualDirection.TIERS`. Balanced and Low hide small scenery far away (small = no part larger
+than `CULL_SIZE`, so trees and landmarks stay; it fades over `CULL_FADE` studs and nothing inside 250 studs changes).
+Low also has flat water with less mirror and no painted clouds. Only this client's view changes.
 
 ## Shared moments (2026-12-13)
 
