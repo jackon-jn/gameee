@@ -59,7 +59,7 @@ local function hereRows(): { Row }
 	local rows: { Row } = {}
 	for _, player in Players:GetPlayers() do
 		local mine = save(player)
-		if mine then
+		if mine and not Admins.has(player) then
 			table.insert(rows, { name = player.DisplayName, shards = mine.shards })
 		end
 	end

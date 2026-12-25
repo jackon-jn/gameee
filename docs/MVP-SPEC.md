@@ -1159,7 +1159,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Fishing.Cast` | toServer | Vector3, rating? | finite; the rating is `Perfect`, `Great`, `Bad` or left out; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
+| `Fishing.Cast` | toServer | Vector3 | finite; alive, rod in hand, data loaded, no line out, 66 studs or less, room for a fish; its own rays find the water and need 1.5 studs of depth: a cast that flies over a pond drops at the first such spot on the way back to the player |
 | `Fishing.Shake` | toServer | none | the player's line is floating; at most 3 in one wait, 0.9 s apart; never leaves under 0.8 s to wait. Extra ones are ignored |
 | `Fishing.Hook` | toServer | none | the player's line has a bite (1.6 s window + 0.5 s) |
 | `Fishing.Done` | toServer | list of ticks at which the reel button changed | rising whole ticks up to 1,200; the replay wins; at least as much real time passed as the replay takes |
@@ -1178,7 +1178,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 - Save key `Fishing`: `fish` (each `{u, id, g}`), `nextId`, `landed`, `best`. At most 1,000 fish; a full creel refuses the cast and says so.
 - A sale pays first (`Inventory.addGold`, which refuses past its cap) and then takes the fish; cooking adds the food first. Neither yields in between, so a fish cannot be spent twice.
 - Meals: Grilled Fish (1 fish), Fisher's Broth (2 fish: heal 40, speed x1.15 for 60 s), Angler's Feast (1 Rare or better + 1 fish: heal 60, Rare and better fish x1.5 as likely for 10 minutes; Player attribute `FishingLuck`, set only by the server).
-- The rating and the shakes change only the wait, never the rarity, so a script that always claims Perfect earns what a careful player earns.
+- The server reads the rating from how far the cast goes. The rating and the shakes change only the wait, never the rarity, so a script that always casts at full charge earns what a careful player earns.
 - Abuse: the client never names a species, weight or price. A script can play the reel game perfectly, since it knows the seed; it still waits for each bite and plays in real time, so it earns what a careful player earns.
 
 ### Place

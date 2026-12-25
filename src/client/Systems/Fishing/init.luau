@@ -84,9 +84,8 @@ local function castAlong(charge: number)
 	if look.Magnitude < 0.01 then
 		look = root.CFrame.LookVector * flat
 	end
-	local distance = FishingConfig.MIN_CAST + (FishingConfig.MAX_CAST - FishingConfig.MIN_CAST) * charge
 	rating = FishingConfig.rate(charge).id
-	Net.fireServer("Fishing.Cast", root.Position + look.Unit * distance, rating)
+	Net.fireServer("Fishing.Cast", root.Position + look.Unit * FishingConfig.reach(charge))
 	Sounds.play("Whoosh")
 end
 

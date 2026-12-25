@@ -32,7 +32,7 @@ type Session = {
 	startedAt: number, -- of the reel game
 	seed: number,
 	fish: FishData.Fish?,
-	rating: string?, -- of the cast, as the client says; it only changes the wait
+	rating: string?, -- of the cast, read from its length; it only changes the wait
 	shakes: number, -- in this wait
 	shakeAt: number, -- os.clock() of the last one
 }
@@ -158,7 +158,7 @@ local function watch(player: Player, session: Session)
 	end
 end
 
-local function cast(player: Player, target: Vector3, rating: string?)
+local function cast(player: Player, target: Vector3)
 	local root, tool, save = aliveRoot(player), heldRod(player), saved(player)
 	if sessions[player] or not root or not tool or not save then
 		return
@@ -185,7 +185,7 @@ local function cast(player: Player, target: Vector3, rating: string?)
 		startedAt = 0,
 		seed = 0,
 		fish = nil,
-		rating = rating,
+		rating = FishingConfig.rate(FishingConfig.chargeOf(flat.Magnitude)).id,
 		shakes = 0,
 		shakeAt = 0,
 	}
@@ -380,12 +380,8 @@ function Fishing.start()
 
 	Net.on("Fishing.Cast", {
 		perSecond = 3,
-		check = function(_, target, rating)
-			local known = rating == nil
-			for _, each in FishingConfig.CASTS do
-				known = known or each.id == rating
-			end
-			return known and finite(target)
+		check = function(_, target)
+			return finite(target)
 		end,
 	}, cast)
 	Net.on("Fishing.Shake", {
