@@ -52,7 +52,7 @@ Both ends run out to a point, and a stroke seen from its side is drawn thinner. 
 Thin ink runs along the blade from the guard to the points and drips from the tip. A line of ink flows round the forearm of the sword hand.
 
 ## Block
-Motion: the raised part of `ual2` Sword_Regular_A, held, then `ual1` Sword_Idle.
+Motion: `m2m/weapon-block.glb` (Mesh2Motion, CC0), the blade held across the body.
 
 Two strokes wind about each other across the chest and keep flowing, like running water, while the button is down. A hit makes them splash and leaves a star of light; a perfect block leaves a bigger star.
 

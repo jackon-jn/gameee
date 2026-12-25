@@ -148,7 +148,8 @@ Tome menu looks (`src/shared/Looks.luau`):
 |---|---|---|---|
 | Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
-| The combo, idle and block of the Inkdragon in `src/shared/WeaponPacks/Inkdragon/Motion.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0): Sword_Idle, Sword_Regular_A, B and C, Sword_Dash | Quaternius | https://quaternius.itch.io |
+| The combo and idle of the Inkdragon in `src/shared/WeaponPacks/Inkdragon/Motion.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0): Sword_Idle, Sword_Regular_A, B and C, Sword_Dash | Quaternius | https://quaternius.itch.io |
+| The block of the Inkdragon in the same file, converted the same way | Mesh2Motion: weapon-block (CC0 1.0) | | |
 | Its spin and its last sweep, in the same file | Mesh2Motion animation library (CC0 1.0): Kick_Spin, Sword_Attack | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 
 ## Movement motion

@@ -161,7 +161,11 @@ function Ink.ribbon(
 	if strip.flip == 0 or math.abs(way) > 0.2 then
 		strip.flip = if way < 0 then -1 else 1
 	end
-	local full = width * math.min(span * 2, 1) -- a piece that has just begun is not a fat blob
+	-- a stroke is always much longer than wide, as the eye sees it: a piece that has just begun is not a fat blob
+	local start, half, last = path(tail), path(middle), path(head)
+	local look = (eye - half).Unit
+	local seen = (half - start):Cross(look).Magnitude + (last - half):Cross(look).Magnitude
+	local full = math.min(width * math.min(span * 2, 1), seen * 0.2)
 	local side = Vector3.yAxis
 	for i = 0, count do
 		local s = tail + span * i / count
@@ -443,7 +447,7 @@ function Ink.struck(body: Model, strength: number, size: number?)
 	local light = Instance.new("Highlight")
 	light.Adornee = body
 	light.FillColor = Ink.JADE:Lerp(Color3.new(1, 1, 1), 0.45)
-	light.FillTransparency = 1 - strength / big ^ 2.5
+	light.FillTransparency = 1 - 0.6 * strength / big ^ 2.5
 	light.OutlineColor = Ink.JADE
 	light.OutlineTransparency = if big > 1.3 then 0.3 else 1
 	light.DepthMode = Enum.HighlightDepthMode.Occluded

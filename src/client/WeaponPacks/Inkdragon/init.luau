@@ -239,15 +239,15 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		Ink.stroke({
 			path = function(s)
 				local a = rad(-62 + 150 * s)
-				return from * Vector3.new(0.4 + 5.2 * math.cos(a), 0.4 + 5 * math.sin(a), -1.6 - 4.5 * s)
+				return from * Vector3.new(-0.5 + 5.2 * math.cos(a), 0.4 + 5 * math.sin(a), -1.6 - 4.5 * s)
 			end,
 			count = 4,
-			width = width,
+			width = width * 0.42, -- it stands broad to the eye
 			draw = draw,
 			wet = wet,
 			dry = dry,
 			drops = 6,
-			inner = from * Vector3.new(0.4, 0.4, -3.8),
+			inner = from * Vector3.new(-0.5, 0.4, -3.8),
 			grow = width * 0.25,
 		})
 		return
@@ -418,7 +418,7 @@ local function raise(held: Held)
 		return root.CFrame * CFrame.new(0, if eyes then -0.5 else 0, give)
 	end
 	local thin = if eyes then 0.45 else 1
-	for i, width in { 1.9, 1 } do
+	for i, width in { 1.05, 0.6 } do
 		strokes[i] = Ink.stroke({
 			path = guardPath(3 - 2 * i),
 			count = 7,
@@ -474,7 +474,7 @@ local function block(held: Held, kind: string, mine: boolean)
 				return Vector3.new(math.cos(a) * r, math.sin(a) * r, 0)
 			end,
 			count = 6,
-			width = 1.7 * small,
+			width = 1.15 * small,
 			draw = 0.12,
 			wet = 0.12,
 			dry = 0.5,
