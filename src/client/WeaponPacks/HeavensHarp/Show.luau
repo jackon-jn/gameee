@@ -154,6 +154,7 @@ function Show.first(char: Model, scale: number)
 end
 
 function Show.again(char: Model, scale: number)
+	Worn.rise(char)
 	Worn.pluck(char, 0.2, 0.4)
 	task.delay(0.2, function()
 		local frame = Worn.frame(char)

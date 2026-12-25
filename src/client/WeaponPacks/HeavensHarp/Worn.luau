@@ -35,6 +35,8 @@ local BROKEN = 1
 local REST = CFrame.new(-1.75, -0.95, -3.1) * CFrame.Angles(0, 0, math.rad(-16)) * CFrame.Angles(0, math.rad(-58), 0)
 local AIM = CFrame.new(-1.4, -0.8, -3.4)
 local GRIP = CFrame.Angles(0, math.rad(-72), 0)
+local SINK = 0.2 -- seconds in which it leaves the view downwards when it is put away, and comes back up
+local BELOW = Vector3.new(-0.8, -5.5, 0)
 local ROLLS = { 16, 34, 8, 26, 44, 12 } -- the upper end leans away from the target
 
 type Pull = { from: number, to: number, rung: boolean }
@@ -57,6 +59,8 @@ type Rig = {
 	broken: number,
 	open: number, -- how far the bow is turned about itself, so that its side is seen
 	aim: number,
+	up: boolean, -- it was there to be seen since it came to the hand
+	low: number, -- 0..1, how far it has sunk out of the own view
 	busy: number,
 	roll: number,
 	hold: (() -> ())?, -- places the bow before the eye once this frame's joints are final
@@ -294,6 +298,8 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 		broken = 0,
 		open = math.rad(-45),
 		aim = 0,
+		up = false,
+		low = 0,
 		busy = 0,
 		roll = 0,
 		hold = nil,
@@ -346,7 +352,13 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 				end
 			end
 			local broken = now < rig.broken
-			rig.shown = toward(rig.shown, if (goal > 0 or now < rig.force) and not broken then 1 else 0, 18, dt)
+			-- the game hides the bow at once in the own view when it goes to the back: here it sinks out of the view first
+			rig.up = rig.up or goal > 0
+			local sinking = rig.up and goal <= 0
+			rig.low = math.clamp(rig.low + (if sinking then dt else -dt) / SINK, 0, 1)
+			sinking = sinking and rig.low < 1
+			rig.shown =
+				toward(rig.shown, if (goal > 0 or sinking or now < rig.force) and not broken then 1 else 0, 18, dt)
 			local first = char == Players.LocalPlayer.Character and ViewAngle.first()
 			local pick = hand.Parent and hand.Parent:FindFirstChild("Plectrum", true)
 			if pick and pick:IsA("BasePart") then
@@ -354,7 +366,16 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 			end
 			if first then
 				rig.aim = toward(rig.aim, if now < rig.busy then 1 else 0, if now < rig.busy then 24 else 7, dt)
-				local held = REST:Lerp(AIM * CFrame.Angles(0, 0, rig.roll) * GRIP, rig.aim)
+				if sinking then
+					for _, joint in bow.joints do
+						local part = joint.weld.Part1
+						if part then
+							part.LocalTransparencyModifier = 0
+						end
+					end
+				end
+				local held = CFrame.new(BELOW * rig.low ^ 2)
+					* REST:Lerp(AIM * CFrame.Angles(0, 0, rig.roll) * GRIP, rig.aim)
 					* CFrame.new(-0.25 * bow.ring, 0, 0)
 				rig.hold = function()
 					if left and left.Parent then
@@ -432,6 +453,14 @@ function Worn.chord(char: Model, count: number, reach: number, life: number, gap
 		end, function()
 			Stage.cut(strand)
 		end)
+	end
+end
+
+-- The bow comes off the back: in the own view it rises from below.
+function Worn.rise(char: Model)
+	local rig = rigs[char]
+	if rig then
+		rig.up, rig.low = true, 1
 	end
 end
 
