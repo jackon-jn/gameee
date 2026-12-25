@@ -1,0 +1,53 @@
+# Magma Heart (R6, two-handed, tier 10)
+
+A volcano in an axe. Plates of black basalt sit round a lump of living lava, and every hit cracks them further open. Cold, it is a heavy stone axe with a dull glow in its middle. Full, the plates stand apart and beat like a heart, and the sixth blow lets the lava out of the ground.
+
+**Before a public release:** the outline follows a splash picture of Riot Games' Olaf. Its shape has to be changed first (`art/magmaheart/shapes.txt`, `build.py`). Three clips of the combo were made with Kimodo and are not CC0.
+
+Motion: `art/magmaheart/clips.json` (which part of which source clip) through `scripts/retarget.py` to `Motion.luau`; `art/magmaheart/design.luau` through `scripts/style_solve.luau` to `Clips.luau`; `scripts/guard_bake.luau` to `Turns.luau`. Model: `art/magmaheart/build.py`. Lava and stone of the effects: `art/magmaheart/effects.py`, picture of the trail: `trail.py`.
+
+## Fighter
+
+Someone who carries a mountain. The axe rests with its haft on the right shoulder, the weight on the back leg. Blows start in the hips and end late: the axe pulls the body after it. Both hands hold the haft in every blow.
+
+## The combo
+
+Six blows, each on its own plane. Seconds are at attack speed 1.
+
+| Click | Move | Source | Blade cuts | Next blow from |
+|---|---|---|---|---|
+| 1 | Hew: from the shoulder down to the left | Mesh2Motion, two-handed horizontal swing | 0.30-0.55 | 0.68 |
+| 2 | Reap: low, back to the right | Universal Animation Library 2, sword combo | 0.24-0.56 | 0.60 |
+| 3 | Rise: scoops out of the ground and over the shoulder | Kimodo | 0.15-0.38 | 0.56 |
+| 4 | Split: straight down over the head into the ground | Kimodo | 0.50-0.68 | 0.80 |
+| 5 | Wheel: one full low turn | Universal Animation Library 2, sword combo | 0.20-0.52 | 0.84 |
+| 6 | Erupt: a jump, and the axe goes into the ground | Kimodo | 0.50-0.68 | 1.25 |
+
+- The head throws a wave of lava. Solid tongues are left along its real way, fly on outward, cool from yellow over red to black stone and drop as flakes. The colder the axe, the darker the lava.
+- Split and Erupt leave a glowing gash that closes as cold stone.
+- A hit is a splash away from the attacker, needles of sparks, a four-pointed star and stones.
+
+## Full: the ground splits
+
+1. 0.00 s: the axe lands. Cracks run out to 13 studs and a ring of basalt columns breaks out along the edge: the ring is the danger.
+2. 0.35 s and 0.80 s: lava knocks from below under everyone who is held in the cracks.
+3. 1.25 s: the lava shoots up, about 23 studs high, with six smaller spouts round it, and pushes the columns up.
+4. 1.5-4 s: stones rain and cool, the cracks turn from yellow to red to black and close, the columns sink back.
+
+## Block
+
+The haft across the chest. A curved wall of basalt hexagons grows out of the ground in front of the player and turns with them. A struck wall glows and shakes, a parry bursts it outward with lava, a broken guard lets it crumble dark.
+
+## Draw and put away
+
+- First draw (1.5 s): the ground cracks open, both hands tear glowing lumps out of it, and they fly together overhead: haft, heart, back, veins, then the plates one after another. At 1.1 s it closes with one flash and cools to stone.
+- Later draws (0.4 s): the veins flush and throw a few sparks.
+- On the back it is cold and quiet.
+
+## Worn while it is held
+
+The three veins heat one after another with the charge, the plates move away from the heart, and embers and drops of lava fall from the edge. When it is full the plates and the light beat 1.5 times a second. The same stone grows over the right arm: two scales at first, seven when it is full.
+
+## Sound
+
+Layers, deep and short: the weight of the swing, the breath of flame, stone, then heat. Heavy blows add a crack and a slam. The eruption has a roar that comes 0.2 s early, a burst and falling rubble. Roles and seconds in `src/client/WeaponPacks/MagmaHeart/Sounds.luau`; ids and authors in `docs/CREDITS.md`.

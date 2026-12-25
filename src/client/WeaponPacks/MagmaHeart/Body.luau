@@ -14,7 +14,7 @@ local BEARD = Vector3.new(-1.15, 1.35, 0) -- the inner end
 local TRAIL = "rbxassetid://128381087574803" -- art/magmaheart/trail.py
 local BEAT = 1.5 -- beats a second when it is full
 
-type Plate = { weld: Weld, rest: CFrame, out: Vector3 }
+type Plate = { weld: Weld, skin: SurfaceAppearance?, rest: CFrame, out: Vector3 }
 type Tile = { stone: MeshPart, hot: MeshPart, size: number }
 type Rated = { emitter: ParticleEmitter, rate: number, cold: number } -- `cold`: share of the rate at no charge
 export type State = {
@@ -178,7 +178,7 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		end
 		if weld and string.sub(piece.Name, 1, 5) == "Plate" then
 			local out = (weld.C0.Position - HEART) * Vector3.new(1, 1, 0.4)
-			table.insert(plates, { weld = weld, rest = weld.C0, out = out.Unit })
+			table.insert(plates, { weld = weld, skin = skin, rest = weld.C0, out = out.Unit })
 		end
 	end
 
@@ -248,8 +248,8 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				skins.Heart.EmissiveStrength = 0.6 + level * (1.2 + 1.6 * heat + 2.2 * rush)
 			end
 			for _, plate in plates do
-				if skins[plate.weld.Name] then
-					skins[plate.weld.Name].EmissiveStrength = level * (0.2 + 1.4 * heat + rush)
+				if plate.skin then
+					plate.skin.EmissiveStrength = level * (0.2 + 1.4 * heat + rush)
 				end
 				local kick = math.sin(state.kick * math.pi) * state.kick
 				plate.weld.C0 = plate.rest + plate.out * level * (0.02 + 0.09 * heat + 0.13 * kick + 0.05 * beat)
