@@ -95,13 +95,14 @@ return function(Kit: any): string
 				target = math.max(target, rim)
 			elseif pathDistance(p) <= 7 then
 				surface = Enum.Material.Cobblestone
-			elseif (p - hill).Magnitude <= 40 or (inView and x < hill.X + 245) then
-				surface = Enum.Material.LeafyGrass
-			elseif surface == Enum.Material.Ground or surface == Enum.Material.Sand or surface == Enum.Material.Mud then
+			-- Grass on the pad and in the view too: LeafyGrass has no photo map and read as a black disc at dusk
+			elseif
+				surface == Enum.Material.Ground
+				or surface == Enum.Material.Sand
+				or surface == Enum.Material.Mud
+				or (surface == Enum.Material.LeafyGrass and ((p - hill).Magnitude <= 40 or inView))
+			then
 				surface = Enum.Material.Grass -- the orange blotches in the hill's view
-			end
-			if surface == Enum.Material.LeafyGrass and shore < 16 then
-				surface = Enum.Material.Grass
 			end
 
 			local _, was = top(i, k)

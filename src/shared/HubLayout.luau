@@ -67,11 +67,11 @@ H.ARRIVAL = { at = V2(0, 157), radius = 32 }
 H.HILL = { at = V2(-985, 0), radius = 120 }
 -- The first-arrival camera (client VistaReveal): studs above the ground and behind the character, degrees tilted up.
 -- ArrivalTerrain cuts the brow to these, so change them together.
-H.REVEAL = { up = 34, back = 40, tilt = 15, fov = 80, hold = 1.5, ease = 3.5 }
+H.REVEAL = { up = 34, back = 40, tilt = 18, fov = 80, hold = 1.5, ease = 3.5 }
 -- The lake seen from that hill: round pools of real water, their surface at y (tools/world/MapBuilder/ArrivalTerrain).
 H.LAKE = {
 	y = 8,
-	pools = { { at = V2(-694, -36), r = 38 }, { at = V2(-676, 14), r = 46 }, { at = V2(-690, 64), r = 32 } },
+	pools = { { at = V2(-694, -36), r = 48 }, { at = V2(-676, 14), r = 46 }, { at = V2(-690, 64), r = 42 } },
 }
 
 -- Flush gold rune spawn pads around the foot of the steps; each faces away from the gazebo.
