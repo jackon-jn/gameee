@@ -31,7 +31,7 @@ return {
 			name = "Full Bloom",
 			text = "Six blows plant glass roses in the enemy. The seventh drives both daggers into the ground: stems race out, bind everyone near, bloom into one great rose around them, and all of it breaks at once",
 			every = 7,
-			power = 1.8,
+			power = 1.6,
 			drain = 0,
 			-- the daggers are in the ground at 0.45, the thorns bite three times, and the arms rip the rose apart
 			storm = { radius = 12, delay = 1.25, blast = 8, held = "still", beats = { 0.62, 0.8, 1 } },
@@ -50,7 +50,7 @@ return {
 				hit = 0.18,
 				gap = 0.3,
 				step = 3,
-				power = 1,
+				power = 0.9,
 				shape = "thrust",
 			},
 			-- the right one crosses it
@@ -60,7 +60,7 @@ return {
 				hit = 0.22,
 				gap = 0.36,
 				step = 3,
-				power = 1.05,
+				power = 0.95,
 				shape = "thrust",
 			},
 			-- from a deep crouch: up under the ribs, then a low sweep outward
@@ -71,7 +71,7 @@ return {
 				more = { { 0.42, 0.6, 0.52 } },
 				gap = 0.62,
 				step = 3,
-				power = 1.1,
+				power = 1,
 				shape = "thrust",
 			},
 			-- three stabs while walking forward: left, right, left
@@ -83,7 +83,7 @@ return {
 				more = { { 0.36, 0.5, 0.45 }, { 0.6, 0.73, 0.69, -1 } },
 				gap = 0.72,
 				step = 5,
-				power = 1.15,
+				power = 1.05,
 				shape = "thrust",
 			},
 			-- both arms crossed, then ripped open
@@ -93,7 +93,7 @@ return {
 				hit = 0.21,
 				gap = 0.42,
 				step = 4,
-				power = 1.2,
+				power = 1.1,
 			},
 			-- the whole body behind one long stab
 			GlassRose6 = {
@@ -102,7 +102,7 @@ return {
 				hit = 0.3,
 				gap = 0.58,
 				step = 9,
-				power = 1.4,
+				power = 1.25,
 				shape = "thrust",
 			},
 			-- a leap, both daggers into the ground, and the arms rip up what grew
@@ -113,7 +113,7 @@ return {
 				gap = 1.85,
 				done = 1.9,
 				step = 4,
-				power = 0.45,
+				power = 0.4,
 			},
 		},
 	},

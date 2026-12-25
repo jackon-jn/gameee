@@ -70,6 +70,9 @@ task.spawn(function() -- a sound nobody holds is thrown out and then comes too l
 	ContentProvider:PreloadAsync(all)
 end)
 
+-- Everything together: measured on films, a combo at -18 LUFS and the bursting rose about 5 dB above it.
+local LEVEL = 0.55
+
 local function after(
 	wait: number,
 	at: BasePart | Vector3,
@@ -82,7 +85,7 @@ local function after(
 		if typeof(at) == "Instance" and not at.Parent then
 			return
 		end
-		local played = Kit.play(`glassrose_{sound}`, at, { volume = volume or 1, pitch = pitch or 1 })
+		local played = Kit.play(`glassrose_{sound}`, at, { volume = (volume or 1) * LEVEL, pitch = pitch or 1 })
 		if played and stop then
 			task.delay(stop, function()
 				TweenService:Create(played, TweenInfo.new(0.09), { Volume = 0 }):Play()
@@ -123,9 +126,9 @@ function Voice.storm(at: Vector3)
 	after(0.34, at, "frost", 1, 1, 0.55)
 	after(0.6, at, "grow", 0.9, 1.1, 0.4)
 	after(1.13, at, "crack", 1.3, 0.85)
-	after(1.24, at, "blow")
-	after(1.25, at, "shatter")
-	after(1.5, at, "debris")
+	after(1.24, at, "blow", 1.45)
+	after(1.25, at, "shatter", 1.45)
+	after(1.5, at, "debris", 1.3)
 end
 
 function Voice.stow(root: BasePart, away: boolean)
