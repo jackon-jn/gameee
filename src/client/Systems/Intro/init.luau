@@ -84,17 +84,17 @@ local function showHint()
 			and (not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == "")
 		-- One goal at a time: while this shows, StoryQuest hides its card and turns its light to the forge.
 		Players.LocalPlayer:SetAttribute("ForgeHint", if goal then true else nil)
-		-- The narrator's paper and the touch dialogue box stand on the same line.
+		-- The narrator's paper and the dialogue box stand on the same line.
 		panel.Visible = goal
 			and not Players.LocalPlayer:GetAttribute("ProseUp")
-			and not Players.LocalPlayer:GetAttribute("SkillsAside")
+			and not Players.LocalPlayer:GetAttribute("DialogueUp")
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local tracking = Players.LocalPlayer:GetAttributeChangedSignal("TrackedQuest"):Connect(place)
 	local arriving = Players.LocalPlayer:GetAttributeChangedSignal("FirstArrival"):Connect(place)
 	local reading = Players.LocalPlayer:GetAttributeChangedSignal("ProseUp"):Connect(place)
-	local talking = Players.LocalPlayer:GetAttributeChangedSignal("SkillsAside"):Connect(place)
+	local talking = Players.LocalPlayer:GetAttributeChangedSignal("DialogueUp"):Connect(place)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
 	screen.Destroying:Once(function()
 		placing:Disconnect()

@@ -92,6 +92,7 @@ function Dialogue.close()
 		watching = nil
 	end
 	screen:SetAttribute("Shut", true) -- HudFade must not bring a closed box back
+	player:SetAttribute("DialogueUp", nil)
 	keys.Enabled = false
 	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
@@ -215,7 +216,9 @@ function Dialogue.show(spec: Spec)
 		leaving = nil
 	end
 	layout()
+	screen:SetAttribute("Shut", nil)
 	screen.Enabled = true
+	player:SetAttribute("DialogueUp", true) -- the first-forge hint (Intro) steps aside
 	keys.Enabled = true
 	if appearing and not GuiService.ReducedMotionEnabled then
 		Feel.zoomKick(3, 0.4) -- the small camera push as someone speaks
