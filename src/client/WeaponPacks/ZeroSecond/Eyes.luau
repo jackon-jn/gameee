@@ -21,8 +21,9 @@ local STEP = math.rad(15) -- between two moments
 local GATHER, FORMED = 0.9, 1.06 -- the same as for everyone else
 local SINKS, HELD = 1.22, 1.75 -- the whole sword leaves the middle of the view, is in its corner
 local ARRIVES = 0.24 -- seconds the real one takes to its corner once the clip is over
--- where the moments become one: before the eye, upright, its edge ahead and to the left
-local MIDDLE = CFrame.new(0.5, -2.5, -5.2) * CFrame.Angles(math.rad(-8), math.rad(-28), math.rad(8))
+-- where the moments become one: right before the eye, flat side to it, from the lower right to the upper left
+local MIDDLE = CFrame.new(1.5, -1.45, -3.4) * CFrame.Angles(0, math.rad(-14), math.rad(48))
+local CLOSE = 0.6 -- its size there
 
 function Eyes.own(char: Model): boolean
 	return char == Players.LocalPlayer.Character and ViewAngle.first()
@@ -63,7 +64,7 @@ function Eyes.reveal(char: Model, rest: CFrame, scale: number)
 			local pull = Stage.ease(t, GATHER, FORMED) ^ 2
 			local rise = CFrame.new(0, -0.6 * (1 - Stage.ease(t, from, from + 0.07)), 0)
 			piece.part.Transparency = 0.12
-			piece.part.CFrame = Stage.at(piece, (stands * rise):Lerp(eye * MIDDLE, pull), 0.72)
+			piece.part.CFrame = Stage.at(piece, (stands * rise):Lerp(eye * MIDDLE, pull), 0.72 + (CLOSE - 0.72) * pull)
 		end, function()
 			Stage.give(piece)
 		end)
@@ -79,20 +80,34 @@ function Eyes.reveal(char: Model, rest: CFrame, scale: number)
 	local whole = false
 	local keys = Clips.moves.summon.keys
 	local corner = keys[#keys][1] + ARRIVES
+	-- the real one swings past the eye on its way to the hand: it is not drawn until it is in the corner
+	local real: { any } = {}
+	local tool = char:FindFirstChildOfClass("Tool")
+	for _, thing in (tool or Instance.new("Folder")):GetDescendants() do
+		if thing:IsA("BasePart") then
+			table.insert(real, thing)
+		end
+	end
 	Stage.run(corner, function(t)
+		if not over() then
+			for _, part in real do
+				part.LocalTransparencyModifier = 1
+			end
+		end
 		local seen = t >= FORMED and not over()
 		if seen then
 			local camera = workspace.CurrentCamera
 			local eye = camera.CFrame
 			local held = EyesHold.at(rest, eye, camera.ViewportSize, camera.FieldOfView, Vector3.zero)
-			local at = (eye * MIDDLE):Lerp(held, Stage.ease(t, SINKS, HELD))
+			local sunk = Stage.ease(t, SINKS, HELD)
+			local at = (eye * MIDDLE):Lerp(held, sunk)
 			for _, piece in sword do
-				piece.part.CFrame = Stage.at(piece, at, 1)
+				piece.part.CFrame = Stage.at(piece, at, CLOSE + (1 - CLOSE) * sunk)
 			end
 			if not whole then
 				whole = true
-				local guard = at * CFrame.new(0, 0.9, 0)
-				Cut.star(guard.Position, 2.6, false)
+				local guard = at * CFrame.new(0, 0.9 * CLOSE, 0)
+				Cut.star(guard.Position, 1.8, false)
 				Cut.slivers(guard.Position, guard.YVector * 30, 14 * scale)
 			end
 		end
