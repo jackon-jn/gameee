@@ -12,10 +12,13 @@ local RANGE = 300 -- studs from the camera; farther swimmers get no wake
 local MIN_SPEED = 3 -- studs/s across the water before foam shows
 local FOAM_PER_SPEED = 3.2 -- foam particles per second per stud/s of speed
 local SPRAY_PER_SPEED = 1.6
+local MOUNT_WIDTH = 2.5 -- studs of water a sea mount churns up; a surfer's board cuts a thin line
+local SURF_WIDTH = 0.4
+local MAX_STRETCH = 30 -- a longer jump between two scans is a teleport, not a wake
 local SURFACE_PROBE = 4 -- the surface is looked for this far above and below the root
 local FOAM_TEXTURE = "rbxasset://textures/whiteCircle.png" -- built-in round white disc: bubbles, not smoke
 
-type Wake = { attachment: Attachment, foam: ParticleEmitter, spray: ParticleEmitter }
+type Wake = { strip: Part, foam: ParticleEmitter, spray: ParticleEmitter, last: Vector3? }
 local wakes: { [BasePart]: Wake } = setmetatable({}, { __mode = "k" }) :: any
 
 local probe = RaycastParams.new()
@@ -24,8 +27,16 @@ probe.FilterDescendantsInstances = { workspace.Terrain }
 probe.IgnoreWater = false
 
 local function build(root: BasePart): Wake
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "SeaWake"
+	-- The foam comes out along the stretch of water crossed since the last scan: from one point, a fast mount leaves a
+	-- dotted line whenever the frame rate drops (seen in Studio).
+	local strip = Instance.new("Part")
+	strip.Name = "SeaWake"
+	strip.Anchored = true
+	strip.CanCollide = false
+	strip.CanTouch = false
+	strip.CanQuery = false
+	strip.Transparency = 1
+	strip.Size = Vector3.new(SURF_WIDTH, 0.05, 0.1)
 
 	-- Flat foam: barely rising particles turned perpendicular to their velocity lie on the water and stay behind.
 	local foam = Instance.new("ParticleEmitter")
@@ -50,7 +61,7 @@ local function build(root: BasePart): Wake
 	foam.LightInfluence = 1 -- lit by the sky: unlit foam is a row of glowing discs at night
 	foam.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
 	foam.Rate = 0
-	foam.Parent = attachment
+	foam.Parent = strip
 
 	-- Spray: small droplets thrown up and falling back.
 	local spray = Instance.new("ParticleEmitter")
@@ -65,10 +76,10 @@ local function build(root: BasePart): Wake
 	spray.LightInfluence = 1
 	spray.Color = ColorSequence.new(Color3.fromRGB(235, 250, 255))
 	spray.Rate = 0
-	spray.Parent = attachment
+	spray.Parent = strip
 
-	attachment.Parent = root
-	return { attachment = attachment, foam = foam, spray = spray }
+	strip.Parent = root
+	return { strip = strip, foam = foam, spray = spray }
 end
 
 -- One scan (Seascape calls it at 15 Hz): find every root near the camera at a water surface and set its foam rate.
@@ -85,7 +96,8 @@ function Wake.update(cameraPosition: Vector3)
 		local wake = wakes[root]
 		local speed = 0
 		local surface: Vector3? = nil
-		local afloat = player:GetAttribute("Surfing") ~= nil or MountConfig.ridden(player) == "Water"
+		local mounted = MountConfig.ridden(player) == "Water"
+		local afloat = mounted or player:GetAttribute("Surfing") ~= nil
 		if afloat and (root.Position - cameraPosition).Magnitude < RANGE then
 			local hit = workspace:Raycast(
 				root.Position + Vector3.new(0, SURFACE_PROBE, 0),
@@ -95,17 +107,26 @@ function Wake.update(cameraPosition: Vector3)
 			if hit and hit.Material == Enum.Material.Water then
 				local v = root.AssemblyLinearVelocity
 				speed = Vector2.new(v.X, v.Z).Magnitude
-				surface = hit.Position
+				surface = hit.Position + Vector3.new(0, 0.15, 0)
 			end
 		end
 		if surface and speed >= MIN_SPEED then
 			wake = wake or build(root)
 			wakes[root] = wake
-			wake.attachment.WorldCFrame = CFrame.new(surface + Vector3.new(0, 0.15, 0))
+			local last = wake.last
+			local stretch = if last then (surface - last).Magnitude else 0
+			if last and stretch > 0.1 and stretch < MAX_STRETCH then
+				wake.strip.Size = Vector3.new(if mounted then MOUNT_WIDTH else SURF_WIDTH, 0.05, stretch)
+				wake.strip.CFrame = CFrame.lookAt(last:Lerp(surface, 0.5), surface)
+			else
+				wake.strip.CFrame = CFrame.new(surface)
+			end
+			wake.last = surface
 			wake.foam.Rate = speed * FOAM_PER_SPEED * scale
 			-- a surfer's board throws its own bow spray (Surf/Board)
 			wake.spray.Rate = if player:GetAttribute("Surfing") == "Page" then 0 else speed * SPRAY_PER_SPEED * scale
 		elseif wake then
+			wake.last = nil
 			wake.foam.Rate = 0
 			wake.spray.Rate = 0
 		end
