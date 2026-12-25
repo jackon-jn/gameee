@@ -58,6 +58,7 @@ export type Cut = {
 	from: number, -- seconds from now
 	to: number,
 	size: number,
+	slim: number?, -- a share of the usual width
 	close: boolean, -- seen through the own eyes
 	alive: () -> boolean, -- false as soon as the next blow begins
 	moved: ((at: Vector3, move: Vector3, out: Vector3) -> ())?, -- for each frame of the cut
@@ -137,7 +138,8 @@ function Crest.cut(cut: Cut)
 
 		-- close to the eyes a blunt end would be a thick stump: every end in the picture runs out to a point, measured
 		-- from the last ring that is ahead
-		local half = table.create(RINGS, HALF * cut.size * (1 - gone ^ 2) * math.min((way - tail) / 12, 1))
+		local half =
+			table.create(RINGS, HALF * cut.size * (cut.slim or 1) * (1 - gone ^ 2) * math.min((way - tail) / 12, 1))
 		if cut.close then
 			for _, run in { { RINGS, 1, -1 }, { 1, RINGS, 1 } } do
 				local tip: Vector3? = nil
@@ -168,7 +170,7 @@ function Crest.cut(cut: Cut)
 		end
 		part.CFrame = CFrame.new(middle)
 		for i = 1, RINGS do
-			local x = side[i] * flip * (if cut.close then 3 else 0.9) + out[i]
+			local x = side[i] * flip * (if cut.close then 3 elseif cut.slim then 0.45 else 0.9) + out[i]
 			x = if x.Magnitude > 0.01 then x.Unit else Vector3.xAxis
 			local y = along[i]
 			x = (x - y * x:Dot(y)).Unit

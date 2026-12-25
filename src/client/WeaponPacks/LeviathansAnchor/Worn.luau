@@ -23,7 +23,7 @@ local HANG = 9 -- links between the pommel and the forearm
 local COIL = 24 -- links round the forearm
 local LONGEST = 44 -- links of the flying chain
 local WAY = 5.4 -- radians a second of the small beast round the blade
-local SMALL = 0.085
+local SMALL = 0.13
 
 export type State = {
 	root: BasePart,
@@ -205,7 +205,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			for _, skin in skins do
 				skin.Color = COLD:Lerp(Color3.new(1, 1, 1), level)
 			end
-			light.Brightness = if off then 0 else level * eyes * (0.35 + 0.7 * shown + state.flush)
+			light.Brightness = if off then 0 else level * eyes * (0.1 + 0.25 * shown + 0.25 * state.flush)
 			drip.Rate = if off then 0 else level * eyes * (7 + 16 * shown + 50 * state.flush)
 
 			-- the chain: round the arm, and a loose piece from the pommel to it
@@ -254,7 +254,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			if beast then
 				local clock = t * (WAY + 1.5 * shown)
 				local function spot(a: number): Vector3
-					return Vector3.new(math.cos(a) * 2.25, 3.4 + 1.5 * math.sin(a * 0.23), math.sin(a) * 1.05) * scale
+					return Vector3.new(math.cos(a) * 2.5, 3.4 + 1.5 * math.sin(a * 0.23), math.sin(a) * 1.35) * scale
 				end
 				local frames, a = table.create(Beast.BONES), clock
 				for i = 1, Beast.BONES do
@@ -263,7 +263,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 					frames[i] = root.CFrame * CFrame.lookAlong(at, ahead - at, out)
 					a -= Beast.SPACING * SMALL * scale / ((ahead - at).Magnitude / 0.06)
 				end
-				local seen = if off then 0 else level * eyes * (0.3 + 0.55 * shown + 0.15 * state.flush)
+				local seen = if off then 0 else level * eyes * (0.45 + 0.45 * shown + 0.1 * state.flush)
 				beast.lay(frames, 0.25 + 0.2 * math.sin(t * 2), seen, math.sin(t * 9) * 0.4)
 			end
 		end,
@@ -384,13 +384,16 @@ function Worn.cast(state: State, cast: Cast)
 		-- the hand of the weapon at the far end: the tip is `far` studs away
 		local goal = aim.Position + way * (far - 6.4 * scale) - Vector3.yAxis * 0.6
 		local flat = CFrame.fromMatrix(goal, way:Cross(Vector3.yAxis).Unit, way)
+		local right = way:Cross(Vector3.yAxis).Unit
 		local out, stay, home = cast.land - cast.from, cast.pull - cast.from, cast.back - cast.from
 		local now = start
 		local function where(age: number): CFrame
 			if age < out then
 				local k = age / out
 				now = start:Lerp(flat, 1 - (1 - k) ^ 1.6)
-				now = CFrame.new(now.Position)
+				-- out in a high arc past the shoulder: from behind the thrower's own head would hide a straight throw
+				local arc = math.sin(math.pi * k) * math.min(far / 20, 1)
+				now = CFrame.new(now.Position + Vector3.yAxis * (3.4 * arc) + right * (3.2 * arc))
 					* start.Rotation:Lerp(flat.Rotation, math.min(k * 2.2, 1))
 					* CFrame.Angles(0, 2 * math.pi * k, 0)
 			elseif age < stay then
@@ -398,7 +401,8 @@ function Worn.cast(state: State, cast: Cast)
 			else
 				local k = math.clamp((age - stay) / (home - stay), 0, 1)
 				local pulled = k ^ 1.5
-				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 2.2)
+				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 2.6)
+					+ right * (math.sin(pulled * math.pi) * 2.4)
 				now = flat:Lerp(root.CFrame, pulled) + bow
 			end
 			return now

@@ -182,7 +182,7 @@ function Beast.swim(swim: Swim)
 		return
 	end
 	local lamp = Instance.new("PointLight") -- it is seen at night
-	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Color3.fromRGB(120, 225, 235), 18 * swim.scale, 1.6, false
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Color3.fromRGB(200, 215, 230), 16 * swim.scale, 0.8, false
 	lamp.Parent = creature.parts.Head
 	local born, far = os.clock(), swim.curve.length + Beast.LENGTH * swim.scale
 	local link: RBXScriptConnection
@@ -199,6 +199,28 @@ function Beast.swim(swim: Swim)
 		if swim.step then
 			swim.step(frames, head, dt)
 		end
+	end)
+end
+
+-- As small as a grain before the camera, for four seconds: the first big one then comes without a stop.
+function Beast.warm()
+	local grain = Beast.make(0.004)
+	if not grain then
+		return
+	end
+	local born = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function()
+		if os.clock() - born > 4 then
+			link:Disconnect()
+			grain.drop()
+			return
+		end
+		local frames, eye = {}, workspace.CurrentCamera.CFrame * CFrame.new(1.8, -1, -6)
+		for i = 1, Beast.BONES do
+			frames[i] = eye * CFrame.new(0, 0, i * Beast.SPACING * 0.004)
+		end
+		grain.lay(frames, 0.3, 1, 0)
 	end)
 end
 

@@ -245,9 +245,10 @@ function Water.splash(frame: CFrame, size: number, wait: number?, life: number?)
 	Water.show("Splash", wait or 0, long, function(part, age)
 		local k = age / long
 		local wide = size * (0.35 + 0.75 * (1 - (1 - k) ^ 3))
-		local tall = size
-			* (if k < 0.3 then 0.3 + 0.9 * math.sin(k / 0.3 * 1.57) else 1.2 * (1 - ((k - 0.3) / 0.7) ^ 2))
-		Water.put(part, frame * CFrame.new(0, -0.15, 0) * CFrame.Angles(0, turn, 0), wide, math.max(tall, 0.02), wide)
+		local tall = size * (0.3 + 0.9 * math.sin(math.min(k / 0.3, 1) * 1.57))
+		-- it goes back into the ground whole: flat it would lie there as a white ring
+		local sunk = 5.2 * tall * math.max((k - 0.35) / 0.65, 0) ^ 1.8
+		Water.put(part, frame * CFrame.new(0, -0.15 - sunk, 0) * CFrame.Angles(0, turn, 0), wide, tall, wide)
 	end)
 end
 

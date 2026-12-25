@@ -23,7 +23,7 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local ID = "LeviathansAnchor"
 local EDGE = Vector3.new(0, 5, 0) -- the middle of the anchor's head, in the space of the hilt
 local FLAT = Vector3.new(1, 0, 1)
-local GLOW, LIGHT = Worn.FOAM, Color3.fromRGB(120, 225, 235)
+local GLOW, LIGHT = Worn.FOAM, Color3.fromRGB(92, 104, 116) -- dim and nearly neutral: a teal light turns the grass green
 local DROPS_EVERY = 3.4 -- studs of the way of the head
 local THROWN = 20 -- studs that the blade flies
 local WALL, WALL_SIZE = 3.6, 0.29 -- of the block: studs from the body, times the piece
@@ -116,7 +116,7 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 		return state.token == token and root.Parent ~= nil
 	end
 	local size = ((if clip.slam then 1.15 else 1) + 0.2 * state.power)
-		* (if close then 0.75 elseif round then 0.85 else 1)
+		* (if close then 0.75 elseif round then 0.9 else 1)
 	local way = 0
 	local function moved(at: Vector3, move: Vector3, out: Vector3)
 		state.way = move.Unit
@@ -173,9 +173,10 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 		at = function()
 			return root.CFrame * CFrame.new(EDGE * held.scale)
 		end,
-		from = from,
-		to = to,
+		from = math.max(from - 0.07 / speed, 0),
+		to = to + 0.04 / speed,
 		size = size,
+		slim = if round then 0.5 else nil, -- the ring of the full turn stays open: the fighter is seen in it
 		close = close,
 		alive = alive,
 		moved = moved,
@@ -270,8 +271,8 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 	local open = (held.root.Position - middle) * FLAT -- toward the owner: this side stays free
 	open = if open.Magnitude > 0.5 then open.Unit else Vector3.zAxis
 	local right = -open:Cross(Vector3.yAxis)
-	-- it rises at the left, a little behind the enemy, and falls to the right: seen from behind and from the side
-	local way = (right * 0.86 + open * 0.3).Unit
+	-- it rises behind the enemy at the left and falls toward the owner: its hollow face is seen from behind and from the side
+	local way = (right * 0.72 + open * 0.7).Unit
 	local flat = CFrame.lookAlong(middle, way)
 	local frame = Water.frame(floor, 0)
 	local player = held.char == Players.LocalPlayer.Character
@@ -296,7 +297,9 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 
 	-- the beast in it
 	local points = {}
-	for _, p in { { -26, -10 }, { -22, 4 }, { -14.5, 14.5 }, { -6, 15 }, { 0, 7 }, { 2.5, -2 }, { 5, -13 }, { 9, -26 } } do
+	for _, p in
+		{ { -26, -10 }, { -22, 4 }, { -15, 13.5 }, { -8, 15 }, { -2.5, 8.5 }, { -0.4, -2 }, { 0, -13 }, { 0, -26 } }
+	do
 		table.insert(points, (flat * CFrame.new(0, p[2] * wide, -p[1] * wide)).Position)
 	end
 	task.delay(RISES, function()
@@ -333,14 +336,16 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 	task.delay(1.28, function() -- it falls on them
 		Kit.flash(middle + Vector3.yAxis * 4, LIGHT, 22)
 		Feel.shake(1.1, middle, 90)
-		Water.splash(frame, (if close then 1.15 else 2.3) * wide, 0, 0.75)
+		-- the crown stands round them and a greater one behind them: never round the owner
+		Water.splash(frame * CFrame.new(open * -1.5), 1.05 * wide, 0, 0.75)
+		Water.splash(frame * CFrame.new(open * -8 * wide), 1.7 * wide, 0.05, 0.85)
 		if not close then
 			Kit.burst(STAR, CFrame.new(middle + Vector3.yAxis * 3), GLOW, 3, 1)
 		end
 		for i = 1, 5 do
 			local turn = i * 1.257 + 0.5
 			local foot = CFrame.new(middle) * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, 7.5 * wide)
-			if (foot.Position - middle):Dot(open) < 5 * wide then -- not before the owner's eyes
+			if (foot.Position - middle):Dot(open) < 2 * wide then -- not before the owner's eyes
 				Water.spout(foot, (0.55 + 0.15 * (i % 2)) * wide, 0.03 * i, 0.2)
 			end
 		end
@@ -356,7 +361,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		Kit.shoot(DROP, CFrame.new(middle), GLOW, count(34, held.scale), 60, 150 * wide)
 	end)
 	task.delay(2.05, function() -- the fluke goes under last
-		Water.splash(frame * CFrame.new(way * 3 * wide), 1.1 * wide, 0, 0.6)
+		Water.splash(frame * CFrame.new(open * -2 * wide), 0.9 * wide, 0, 0.6)
 		Water.whirl(frame, 1.2 * wide, 0, 0.8, 3)
 		Feel.shake(0.35, middle, 60)
 	end)
@@ -475,6 +480,11 @@ task.spawn(function()
 	Water.load()
 	WeaponModels.load(ID)
 	Water.warm()
+	-- a skinned piece freezes the picture for a second the first time: here, as small as a grain
+	Swell.show(0.004, 0, 4, function()
+		return workspace.CurrentCamera.CFrame * CFrame.new(-1.8, -1, -6), 1, 0.4
+	end)
+	Beast.warm()
 end)
 
 return {
