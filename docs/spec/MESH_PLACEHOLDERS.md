@@ -29,5 +29,6 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `SandstoneFallenArch` | 60 x 48 x 40 | 3,000 | layered sandstone | one leg and the fallen span | none | plateau, (2338, 300), at the mouth |
 | `DatePalm` | 15 x 18 to 34 x 15 | 350 | palm bark, fronds | trunk only | `FarCullPlants` | oasis, six of unlike heights |
 | `ClothShade` | 18 x 12 x 13 | 50 | pale cloth, timber | two posts | `FarCull` | oasis, three |
+| `DeadTree` | 12 x 34 x 12 | 600 | bleached wood | the trunk | never `FarCull` | plateau, (2680, 160), beside the river bed between the arch and the oasis |
 
 A mesh of the clock tower, the wall section or the gate also needs a lower detail copy for the view from the hill.

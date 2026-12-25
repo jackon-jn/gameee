@@ -69,6 +69,21 @@ return function()
 		)
 	end
 
+	-- the mark between the arch and the oasis: its top is seen from both, over the ground
+	local tree = Vector2.new(0, 0)
+	for _, landmark in Plateau.LANDMARKS do
+		if landmark.id == "DeadTree" then
+			tree = landmark.at
+		end
+	end
+	for _, from in { Vector2.new(2420, 280), Vector2.new(2850, 20) } do
+		local eye, top = height(from.X, from.Y) + 5, height(tree.X, tree.Y) + 28
+		for s = 0.05, 0.95, 0.025 do
+			local at = from:Lerp(tree, s)
+			assert(height(at.X, at.Y) < eye + (top - eye) * s, `the dead tree is hidden from {from}`)
+		end
+	end
+
 	for i = 2, #Plateau.LANDMARKS do
 		local a, b = Plateau.LANDMARKS[i - 1], Plateau.LANDMARKS[i]
 		assert((a.at - b.at).Magnitude <= 23 * 60, `{a.id} to {b.id} is at most a minute`)

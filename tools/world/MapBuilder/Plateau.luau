@@ -264,6 +264,16 @@ return function(Kit: any): string
 	local lower = Vector3.new(foot.X + 46, ground(foot.X + 46, foot.Y + 30) + 2, foot.Y + 30)
 	box("FallenSpan", Vector3.new(11, 10, (upper - lower).Magnitude), CFrame.lookAt((upper + lower) / 2, upper))
 
+	-- a bare tree on the bank, seen from the arch and from the oasis
+	local t = at.DeadTree
+	slot("DeadTree", t.X, t.Y, 0)
+	local bone = Color3.fromRGB(215, 205, 190)
+	local bole = stand("Trunk", t.X, t.Y, Vector3.new(3.5, 32, 3.5), 0.3, 0.07)
+	bole.Color = bone
+	for i, limb in { { 9, 15, 0.9 }, { 4, 12, -1.1 } } do
+		local from = bole.CFrame * CFrame.new(0, limb[1], 0) * CFrame.Angles(0, i * 2.4, limb[3])
+		box("Branch", Vector3.new(1.6, limb[2], 1.6), from * CFrame.new(0, limb[2] / 2, 0), bone)
+	end
 	holder = area
 	local o = P.OASIS
 	box(

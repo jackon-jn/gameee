@@ -65,6 +65,11 @@ export type Landmark = { id: string, at: Vector2, use: string }
 P.LANDMARKS = {
 	{ id = "GateStones", at = V2(2120, 405), use = "waymarker at the mouth of the river bed, shade, a readable" },
 	{ id = "LeaningArch", at = V2(2420, 280), use = "rock arch over the river bed, a chest in its shade" },
+	{
+		id = "DeadTree",
+		at = V2(2680, 160),
+		use = "a tall bare tree on the bank, the mark between the arch and the oasis",
+	},
 	{ id = "Oasis", at = P.OASIS, use = "pool, palms, cloth shades, the seal stone, herbs" },
 	{ id = "Needle", at = P.MESA, use = "the mark you steer by, seen from Ashford; ore at its foot" },
 	{ id = "SaltPan", at = V2(2500, -640), use = "herbs on a white pan, by the north pass" },
