@@ -187,7 +187,8 @@ local function restNow(floor: number): CFrame
 	local camera = workspace.CurrentCamera
 	local rest = EyesHold.at(REST, camera.CFrame, camera.ViewportSize, camera.FieldOfView, Vector3.zero)
 	local low = math.huge -- lifted off the ground like the real one, or it jumps when that takes over
-	for _, point in WeaponGuard.solid("VoidGate") or {} :: { Vector3 } do
+	local solid: { Vector3 } = WeaponGuard.solid("VoidGate") or {}
+	for _, point in solid do
 		low = math.min(low, (rest * point).Y)
 	end
 	return rest + Vector3.yAxis * math.max(floor + 0.1 - low, 0)
