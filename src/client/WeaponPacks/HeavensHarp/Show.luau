@@ -81,7 +81,8 @@ function Show.first(char: Model, scale: number)
 		end
 		swing *= math.abs(math.cos(t * 44)) * 0.7 + 0.3
 		for i, belly in post do
-			local wide = swing * 1.5 * stand * (if i == 2 then 1.3 else 1) + 0.02
+			-- near the eye it is one slim string, so that the parts are seen flying in behind it
+			local wide = swing * (if eyes then 0.4 else 1.5) * stand * (if i == 2 then 1.3 else 1) + 0.02
 			belly.part.CFrame = Stage.stretch(
 				belly,
 				frame * CFrame.new(0.2, 0, 0) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, t * 3),
@@ -135,7 +136,11 @@ function Show.first(char: Model, scale: number)
 		end
 		local ground = footOf(char)
 		-- all of it at once: a chord through the whole bow, string after string
-		Worn.chord(char, 7, 2.5, 0.75, 0.05)
+		if eyes then
+			Worn.chord(char, 3, 2, 0.4, 0.04)
+		else
+			Worn.chord(char, 7, 2.5, 0.75, 0.05)
+		end
 		if not eyes then
 			Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 4.8, 0.5)
 		end

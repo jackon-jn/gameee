@@ -157,82 +157,67 @@ local function drop(rig: Rig)
 	end
 end
 
--- Through the own eyes the curtain is a lyre: seven strong strings between two bars, a little before the eye. `up` 0 to 1.
+-- The block is a lyre held before the body: strong strings between two bars of ivory. `up` 0 to 1 opens it round `frame`,
+-- whose back looks at the holder; `half` is half its height and `count` the number of its strings.
 local CORDS = 7
-local function lyre(rig: Rig, up: number)
-	if up < 0.03 then
-		if rig.parts.yoke then
-			for _, key in { "yoke", "foot" } do
-				away(rig, key)
-			end
-			for i = 1, CORDS do
-				away(rig, "cord" .. i)
-				away(rig, "ink" .. i)
-			end
-		end
-		return
-	end
-	local eye = workspace.CurrentCamera.CFrame
-	local frame = eye * CFrame.new(0, -0.25, -4 + 0.5 * rig.bend)
-	local wide, half = 4.6, 1.75 * up
-	local yoke, foot = piece(rig, "yoke", "Yoke"), piece(rig, "foot", "Yoke")
+local BAR = Color3.fromRGB(222, 204, 194)
+local function lyre(rig: Rig, up: number, frame: CFrame, wide: number, half: number, count: number, shown: number)
+	local yoke, foot = piece(rig, "yoke", "Yoke", BAR), piece(rig, "foot", "Yoke", BAR)
 	if not (yoke and foot) then
 		return
 	end
+	half *= up
 	local by = Vector3.new(wide, 2.2, 2.6)
 	yoke.part.CFrame = Stage.stretch(yoke, frame * CFrame.new(0, half, 0), by)
 	foot.part.CFrame = Stage.stretch(foot, frame * CFrame.new(0, -half, 0) * CFrame.Angles(math.pi, 0, 0), by)
-	yoke.part.Transparency, foot.part.Transparency = 1 - up, 1 - up
+	yoke.part.Transparency, foot.part.Transparency = 1 - up * shown, 1 - up * shown
 	for i = 1, CORDS do
+		if i > count then
+			away(rig, "cord" .. i)
+			away(rig, "ink" .. i)
+			continue
+		end
 		local bright, dark = piece(rig, "cord" .. i, "Strand1"), piece(rig, "ink" .. i, "Strand1", Stage.DEEP)
 		if bright and dark then
-			local x = (0.14 + 0.12 * (i - 1) - 0.5) * wide
+			local place = (i - 1) / (count - 1) - 0.5
+			local x = 0.72 * place * wide
 			-- the ones in the middle take the blow
-			local hurt = rig.bend * math.exp(-((i - 4) / 1.7) ^ 2)
+			local hurt = rig.bend * math.exp(-(place * 3.5) ^ 2)
 			local swing = hurt * (0.3 + 0.7 * math.abs(math.sin(os.clock() * 34 + i)))
+			local thick = wide / count * 0.38
 			Stage.lay(
 				{ bright = bright, dark = dark },
 				frame * Vector3.new(x, -half, 0),
 				frame * Vector3.new(x, half, 0),
-				eye.LookVector * -1,
-				0.25 + 0.6 * swing,
-				0.25 + 0.7 * hurt,
-				0.9 * up
+				frame.ZVector,
+				thick * (1 + 2.4 * swing),
+				thick * (1 + 2.8 * hurt),
+				0.9 * shown * up
 			)
 			bright.part.Color = Stage.GLOW:Lerp(Stage.PALE, rig.flare)
 		end
 	end
 end
 
--- The curtain of the block, hung square before the body.
 local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	local up = rig.guard
-	lyre(rig, if first then up else 0)
-	if first or up < 0.03 then
-		away(rig, "chords")
-		away(rig, "shade")
-		away(rig, "wall")
-		return
+	if up < 0.03 then
+		if rig.parts.yoke then
+			away(rig, "yoke")
+			away(rig, "foot")
+			for i = 1, CORDS do
+				away(rig, "cord" .. i)
+				away(rig, "ink" .. i)
+			end
+		end
+	elseif first then
+		local eye = workspace.CurrentCamera.CFrame
+		lyre(rig, up, eye * CFrame.new(0, -0.25, -4 + 0.5 * rig.bend), 4.6, 1.75, 7, 1)
+	else
+		local look = ahead(rig.char, torso)
+		local at = torso.Position + look * (2.5 - rig.bend * 0.9) + Vector3.yAxis * 0.1
+		lyre(rig, up, CFrame.lookAt(at, at + look), 4.2, 2.6, 5, if mine then 0.85 else 1)
 	end
-	local chords, shade, sheet =
-		piece(rig, "chords", "Chords"), piece(rig, "shade", "Chords", Stage.DEEP), piece(rig, "wall", "Wall")
-	if not (chords and shade and sheet) then
-		return
-	end
-	local look = ahead(rig.char, torso)
-	local base = torso.Position + look * (2.5 - rig.bend * 0.9) - Vector3.yAxis * (2.7 - 0.3 * rig.bend)
-	local tall, wide = 5.6 * up, 2.9
-	-- struck, the strings swing: wide and flat, wide and flat
-	local shiver = math.sin(os.clock() * 70) * rig.bend
-	local at = CFrame.lookAt(base, base + look)
-	local by = Vector3.new(wide * (1 + 0.06 * shiver), tall * (1 - 0.05 * rig.bend), 2.4 + 2.6 * rig.bend + shiver)
-	chords.part.CFrame = Stage.stretch(chords, at * CFrame.new(0.1 * shiver, 0, 0), by)
-	shade.part.CFrame = Stage.stretch(shade, at * CFrame.new(0.1 - 0.12 * shiver, 0, 0.16), by)
-	sheet.part.CFrame = Stage.stretch(sheet, at, by * Vector3.new(1, 0.98, 1))
-	chords.part.Transparency = 1 - up * (if mine then 0.85 else 1)
-	shade.part.Transparency = 1 - 0.55 * up
-	sheet.part.Transparency = 1 - up * ((if mine then 0.1 else 0.2) + 0.35 * rig.flare)
-	chords.part.Color = Stage.PALE:Lerp(Color3.new(1, 1, 1), rig.flare)
 end
 
 local function step(rig: Rig, dt: number)
@@ -506,20 +491,29 @@ function Worn.struck(char: Model, kind: string)
 		end
 	elseif kind == "parry" then
 		rig.flare, rig.bend = 1, 0.25
-		Rings.open(Kit.facing(at, look), 4, 0.8 * size, 4.6 * size, 0.42, 7)
-		Rings.dashes(at, look, if near then 8 else 18, 1.2 * bits)
+		Rings.dashes(at, look, 5, bits)
 		Kit.flash(at, Stage.GLOW, if near then 7 else 16)
 		-- the blow is thrown back as one great note: every string of the curtain leaps at the attacker
+		local big = if near then 0.7 else 1
 		for i = -1, 1 do
-			local strand = Stage.strand(1)
+			local strand = Stage.strand(1, Stage.PALE)
 			if strand then
-				local side = right * i * 1.1 * size
-				Stage.run(0.38, function(t)
-					local x = t / 0.38
-					local from = at + side + look * 7 * x * size
-					local tall = Vector3.yAxis * 2.2 * size * (1 - 0.5 * x)
-					local swing = Stage.ring(t, 0.38)
-					Stage.lay(strand, from - tall, from + tall, look, 1.5 * swing * size, 2.6 * size * swing, 1)
+				local out = (look + right * i * 0.45).Unit
+				Stage.run(0.46, function(t)
+					local x = t / 0.46
+					local left = 1 - Stage.ease(x, 0.5, 1)
+					local from = at + right * i * 1.2 * big + out * 9 * (1 - (1 - x) ^ 2)
+					local tall = Vector3.yAxis * (3 + x) * big
+					local wide = (1.1 + 0.5 * math.cos(t * 40)) * left * big
+					Stage.lay(
+						strand,
+						from - tall,
+						from + tall,
+						out,
+						wide,
+						(1 + 3.5 * math.min(x * 4, 1)) * left * big,
+						1
+					)
 				end, function()
 					Stage.cut(strand)
 				end)

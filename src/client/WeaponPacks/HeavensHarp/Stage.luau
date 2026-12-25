@@ -15,7 +15,7 @@ Stage.PALE = Color3.fromRGB(206, 250, 252)
 Stage.IVORY = Color3.fromRGB(255, 240, 226)
 
 local ID = "HeavensHarp"
-local NAMES = { "Wall", "Chords", "Surf", "SurfStrings", "Fork", "Belly", "Post", "Arc", "Yoke", "Hoop", "HoopTrim" }
+local NAMES = { "Surf", "SurfStrings", "Fork", "Belly", "Post", "Arc", "Yoke", "Hoop", "HoopTrim" }
 for _, name in { "Strand1", "Strand2", "Strand3", "Strand4", "Body", "WingR", "WingL", "GlassTop", "GlassLow", "Eye" } do
 	table.insert(NAMES, name)
 end

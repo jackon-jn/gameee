@@ -17,9 +17,9 @@ local Wave = {}
 -- One string: the way it is bowed (degrees from straight up, to the right), its bellies, and how far it swings and bows (studs).
 type Hang = { tilt: number, bellies: number, wide: number, bend: number }
 local HANGS: { { Hang } } = {
-	{ { tilt = 58, bellies = 1, wide = 2.2, bend = 3.4 } },
-	{ { tilt = -62, bellies = 2, wide = 3.2, bend = 3 } },
-	{ { tilt = 34, bellies = 3, wide = 2.4, bend = 3.2 } }, -- its second shot is hung the other way round
+	{ { tilt = 58, bellies = 1, wide = 2.8, bend = 4.4 } },
+	{ { tilt = -62, bellies = 2, wide = 4, bend = 3.9 } },
+	{ { tilt = 34, bellies = 3, wide = 3, bend = 4.1 } }, -- its second shot is hung the other way round
 	{
 		{ tilt = 0, bellies = 4, wide = 2.4, bend = 4.4 },
 		{ tilt = 74, bellies = 2, wide = 2, bend = 2.8 },
@@ -32,7 +32,7 @@ local HANGS: { { Hang } } = {
 		{ tilt = 96, bellies = 1, wide = 0.8, bend = 4 },
 		{ tilt = -96, bellies = 1, wide = 0.8, bend = 4 },
 	},
-	{ { tilt = 48, bellies = 2, wide = 3.4, bend = 4.6 }, { tilt = -48, bellies = 2, wide = 3.4, bend = 4.6 } },
+	{ { tilt = 24, bellies = 3, wide = 3.4, bend = 4.8 }, { tilt = -84, bellies = 1, wide = 2.4, bend = 4.2 } },
 }
 local HEAD = { 1.5, 1.6, 1.4, 1.9, 2.6, 2.8 } -- length of the fork
 local HOLD = { 0.42, 0.42, 0.34, 0.46, 0.62, 0.5 } -- seconds the strings ring after the shot has ended
@@ -67,7 +67,7 @@ local function split(from: Vector3, at: Vector3, scale: number)
 			local floor = Kit.floor(at - way * 3.2 * (steps - i))
 			if floor then
 				local grown = 0.55 + 0.45 * i / steps
-				Kit.mark(floor, Kit.T.crack, 6.5 * grown, 2.2, Stage.DEEP, 0.1)
+				Kit.mark(floor, Kit.T.crack, 6.5 * grown, 0.9, Stage.DEEP, 0.1)
 				Kit.fling(floor, math.ceil(4 * scale * grown), 26 * grown, 0.75 * grown)
 				local up = floor.position + Vector3.yAxis * 0.4
 				for _, hand in { side, -side } do

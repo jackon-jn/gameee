@@ -80,17 +80,7 @@ local pieces: { Piece } = {
 		material = NEON,
 	},
 	{ name = "Post", mesh = 89668230402130, middle = Vector3.new(0.143, 0.34, 0), veil = 0, hand = "none" },
-	{ name = "Wall", mesh = 125787290958559, middle = Vector3.new(0, 0.5, -0.021), veil = 0, hand = "none" },
 	{ name = "Surf", mesh = 140719832439871, middle = Vector3.new(0, 0.497, -0.24), veil = 0, hand = "none" },
-	{
-		name = "Chords",
-		mesh = 111679473814529,
-		middle = Vector3.new(-0.013, 0.559, -0.039),
-		veil = 0,
-		hand = "none",
-		color = PALE,
-		material = NEON,
-	},
 	{
 		name = "Fork",
 		mesh = 127814423662842,

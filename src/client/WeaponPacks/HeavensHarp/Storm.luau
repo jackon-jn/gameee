@@ -117,7 +117,7 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 			local top = one.foot:Lerp(one.top, up)
 			local tilt = CFrame.lookAt(one.foot, Vector3.new(middle.X, one.foot.Y, middle.Z))
 				* CFrame.Angles(0, math.pi / 2, 0)
-			one.post.part.Transparency = if up > 0 then 0 else 1
+			one.post.part.Transparency = if up > 0 then Stage.ease(torn, 0.35, 0.95) else 1
 			if torn == 0 then
 				one.post.part.CFrame = Stage.at(one.post, tilt * CFrame.new(0, up - 1, 0), 1.1)
 			end

@@ -35,6 +35,11 @@ function Rings.open(frame: CFrame, n: number, from: number, to: number, life: nu
 		local bright = Stage.take("Arc", color or Stage.GLOW)
 		local dark = Stage.take("Arc", Stage.DEEP)
 		if not (bright and dark) then
+			for _, lone in { bright, dark } do
+				if lone then
+					Stage.give(lone)
+				end
+			end
 			return
 		end
 		local angle = turn + (i + rng:NextNumber(-0.16, 0.16)) * math.pi * 2 / ARCS[note]
