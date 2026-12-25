@@ -140,7 +140,8 @@ end
 
 -- How wide a brush line through `spots` is at each of them, at most `full`, as `eye` sees it: widest at three fifths of the
 -- way, as where a brush is pressed down, and out to a point at both ends. A ribbon wider than its own bend folds over into a
--- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend and thin out of it, like a flick.
+-- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend, and what is left
+-- behind it is not painted when it is short: that would be a hook.
 function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number): { number }
 	local count = #spots
 	local seen, most, flat = { 0 }, table.create(count, math.huge), Vector3.zero
@@ -154,6 +155,22 @@ function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number): { number }
 		end
 		long += now.Magnitude
 		flat = now
+	end
+	local kept, before = table.create(count, 1), 0
+	for i = 2, count - 1 do
+		before += seen[i]
+		local after = long - before
+		local hook = math.clamp(2 - 2 * most[i] / math.max(full, 1e-3), 0, 1)
+		local share = math.min(before, after) / math.max(before, after, 1e-3)
+		local keep = 1 - hook * (1 - math.clamp((share - 0.4) / 0.3, 0, 1))
+		if keep < 1 then
+			for j = if before < after then 1 else i, if before < after then i else count do
+				kept[j] = math.min(kept[j], keep)
+			end
+		end
+	end
+	for i = 1, count do
+		most[i] = if kept[i] < 1 then math.min(most[i], full) * kept[i] else most[i]
 	end
 	for i = 2, count do
 		most[i] = math.min(most[i], most[i - 1] + 0.45 * seen[i])
