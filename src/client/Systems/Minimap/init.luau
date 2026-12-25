@@ -14,6 +14,7 @@ local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -36,13 +37,14 @@ local HOLD_TO_ZOOM = 0.15 -- seconds Z must be held before zoom starts; a shorte
 local MARGIN = 12
 local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
-local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
-	Blacksmith = { letter = "B", color = Color3.fromRGB(224, 106, 60) },
-	Potions = { letter = "P", color = Color3.fromRGB(120, 200, 140) },
-	Inn = { letter = "I", color = Color3.fromRGB(220, 190, 130) },
-	BloodlineAltar = { letter = "A", color = Color3.fromRGB(190, 120, 220) },
-	Outpost = { letter = "O", color = Color3.fromRGB(150, 190, 230) },
-	Townsfolk = { letter = "!", color = Color3.fromRGB(232, 190, 92) }, -- a side-request giver (Townsfolk)
+-- What stands where: a picture in the role's colour. A side-request giver keeps "!", the usual quest mark.
+local ROLE_MARK: { [string]: { icon: string?, image: string?, color: Color3 } } = {
+	Blacksmith = { icon = "Blade", color = Color3.fromRGB(224, 106, 60) },
+	Potions = { icon = "HealingDraught", color = Color3.fromRGB(120, 200, 140) },
+	Inn = { icon = "HoneyBread", color = Color3.fromRGB(220, 190, 130) },
+	BloodlineAltar = { image = Icons.CHAPTER.Blood, color = Color3.fromRGB(190, 120, 220) },
+	Outpost = { icon = "Defense", color = Color3.fromRGB(150, 190, 230) },
+	Townsfolk = { color = Color3.fromRGB(232, 190, 92) },
 }
 
 local player = Players.LocalPlayer
@@ -577,15 +579,24 @@ end
 local function addNpc(part: BasePart)
 	local role = part:GetAttribute("Role")
 	local info = if type(role) == "string" then ROLE_MARK[role] else nil
-	local mark = dot(14, if info then info.color else Theme.MUTED)
-	local letter = Theme.label(
-		mark,
-		if info then info.letter else "?",
-		{ size = 10, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center }
-	)
-	letter.TextStrokeTransparency = 1
-	letter.Size = UDim2.fromScale(1, 1)
-	letter.ZIndex = 4
+	if not info then
+		npcMarks[part] = dot(8, Theme.MUTED)
+		return
+	end
+	local mark = dot(18, Theme.INK)
+	Theme.stroke(mark, info.color, 1, 0)
+	if info.icon or info.image then
+		local art = Icons.image(mark, info.image or "", info.color)
+		art.ZIndex = 4
+		if info.icon then
+			Icons.setBag(art, info.icon)
+		end
+	else
+		local bang =
+			Theme.label(mark, "!", { size = 14, bold = true, color = info.color, alignX = Enum.TextXAlignment.Center })
+		bang.Size = UDim2.fromScale(1, 1)
+		bang.ZIndex = 4
+	end
 	npcMarks[part] = mark
 end
 
