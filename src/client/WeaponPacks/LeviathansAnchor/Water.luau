@@ -274,6 +274,7 @@ function Water.splash(frame: CFrame, size: number, wait: number?, life: number?)
 		-- it goes back into the ground whole: flat it would lie there as a white ring
 		local sunk = 5.2 * tall * math.max((k - 0.35) / 0.65, 0) ^ 1.8
 		Water.put(part, frame * CFrame.new(0, -0.15 - sunk, 0) * CFrame.Angles(0, turn, 0), wide, tall, wide)
+		part.Transparency = 0.85 * Water.smooth((k - 0.3) / 0.7) -- thinner and thinner: it does not hide the fight
 	end)
 end
 

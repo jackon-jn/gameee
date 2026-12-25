@@ -319,8 +319,14 @@ end
 -- The blade off the hilt -----------------------------------------------------------------------------------------------------------
 
 -- Shows the blade away from the hilt, held by its chain, from `wait` on for `life` seconds. `where` says where the hand
--- of the weapon would be for the flying blade, `hand` where the hilt is.
-local function loose(state: State, wait: number, life: number, hand: () -> CFrame, where: (age: number) -> CFrame)
+-- of the weapon would be for the flying blade and how much it has grown, `hand` where the hilt is.
+local function loose(
+	state: State,
+	wait: number,
+	life: number,
+	hand: () -> CFrame,
+	where: (age: number) -> (CFrame, number?)
+)
 	local root, scale = state.root, state.scale
 	for _, name in { "Blade", "Gem" } do
 		local piece = state.model:FindFirstChild(name)
@@ -333,8 +339,12 @@ local function loose(state: State, wait: number, life: number, hand: () -> CFram
 			end
 			copy.Anchored, copy.CastShadow, copy.LocalTransparencyModifier, copy.Transparency = true, false, 0, 0
 			local seat = root.CFrame:ToObjectSpace(piece.CFrame)
+			local whole = copy.Size
 			Water.run(copy, wait, life, function(part, age)
-				part.CFrame = where(age) * seat
+				local place, grown = where(age)
+				local by = grown or 1
+				part.Size = whole * by
+				part.CFrame = place * CFrame.new(seat.Position * by) * seat.Rotation
 			end)
 		end
 	end
@@ -347,7 +357,8 @@ local function loose(state: State, wait: number, life: number, hand: () -> CFram
 		one.Anchored = true
 		one.Size *= size
 		Water.run(one, wait, life, function(part, age)
-			local a, b = hand() * (RING * scale), where(age) * (RING * scale)
+			local place, grown = where(age)
+			local a, b = hand() * (RING * scale), place * (RING * scale * (grown or 1))
 			local far = (b - a).Magnitude
 			local links = math.clamp(math.ceil(far / (LINK * size)), 1, LONGEST)
 			part.LocalTransparencyModifier = if i > links then 1 else 0
@@ -424,6 +435,8 @@ export type Cast = {
 	home: () -> (),
 }
 
+local GREAT = 0.75 -- how much the thrown anchor grows
+
 -- The third blow: the blade flies out on its chain and is hauled back.
 function Worn.cast(state: State, cast: Cast)
 	local root, scale = state.root, state.scale
@@ -438,17 +451,19 @@ function Worn.cast(state: State, cast: Cast)
 		if wall then
 			far = math.max(wall.Distance - 1, 3)
 		end
-		-- the hand of the weapon at the far end: the tip is `far` studs away
-		-- and lower: it comes down out of the air like an anchor on the sea bed
-		local down = (way - Vector3.yAxis * 0.42).Unit
-		local goal = aim.Position + way * far - down * 6.4 * scale - Vector3.yAxis * 0.6
+		-- the hand of the weapon at the far end: the tip is `far` studs away. It grows on its way and comes down
+		-- standing, like an anchor on the sea bed: so it towers over whoever it hits, and over the thrower's own head
+		local great = 1 + GREAT * math.min(far / 20, 1)
+		local down = (way * 0.5 - Vector3.yAxis).Unit
+		local goal = aim.Position + way * far - down * 6.4 * scale * great - Vector3.yAxis * 2.4
 		local flat = CFrame.fromMatrix(goal, way:Cross(Vector3.yAxis).Unit, down)
 		local right = way:Cross(Vector3.yAxis).Unit
 		local out, stay, home = cast.land - cast.from, cast.pull - cast.from, cast.back - cast.from
-		local now = start
-		local function where(age: number): CFrame
+		local now, grown = start, 1
+		local function where(age: number): (CFrame, number)
 			if age < out then
 				local k = age / out
+				grown = 1 + (great - 1) * k
 				now = start:Lerp(flat, 1 - (1 - k) ^ 1.6)
 				-- out in a high arc past the shoulder: from behind the thrower's own head would hide a straight throw
 				local arc = math.sin(math.pi * k) * math.min(far / 20, 1)
@@ -456,25 +471,30 @@ function Worn.cast(state: State, cast: Cast)
 					* start.Rotation:Lerp(flat.Rotation, math.min(k * 2.2, 1))
 					* CFrame.Angles(0, 2 * math.pi * k, 0)
 			elseif age < stay then
-				now = flat
+				now, grown = flat, great
 			else
 				local k = math.clamp((age - stay) / (home - stay), 0, 1)
 				local pulled = k ^ 1.5
+				grown = great + (1 - great) * pulled
 				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 4)
 					+ right * (math.sin(pulled * math.pi) * 5.5)
 				now = flat:Lerp(root.CFrame, pulled) + bow
 			end
-			return now
+			return now, grown
 		end
 		state.gone = os.clock() + home
 		loose(state, 0, home, function()
 			return root.CFrame
 		end, where)
 		cast.fly(function()
-			return CFrame.fromMatrix(now * Vector3.new(0, 5 * scale, 0), way:Cross(Vector3.yAxis).Unit, Vector3.yAxis)
+			return CFrame.fromMatrix(
+				now * Vector3.new(0, 5 * scale * grown, 0),
+				way:Cross(Vector3.yAxis).Unit,
+				Vector3.yAxis
+			)
 		end, way)
 		task.delay(out, function()
-			cast.landed(flat * Vector3.new(0, 5.4 * scale, 0), way)
+			cast.landed(flat * Vector3.new(0, 5.4 * scale * great, 0), way)
 		end)
 		task.delay(home, function()
 			if root.Parent and states[root] == state then

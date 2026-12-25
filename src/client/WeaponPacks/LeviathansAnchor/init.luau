@@ -224,7 +224,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, _stab: 
 	if step == 3 then -- the anchor hooks them and hauls them back
 		out = (Vector3.yAxis - away * 0.8).Unit
 	end
-	local size = (if heavy then 0.75 else 0.6) * (if close then 0.5 else 1)
+	local size = (if heavy then 0.75 else 0.6) * (if close then 0.4 else 1)
 	Water.splash(Kit.facing(at + out * size, out), size, 0, 0.42)
 	Water.throw({
 		at = at,
@@ -350,8 +350,8 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		Kit.flash(middle + Vector3.yAxis * 4, LIGHT, 22)
 		Feel.shake(1.1, middle, 90)
 		-- the crown stands round them and a greater one behind them: never round the owner
-		Water.splash(frame * CFrame.new(open * -1.5), 1.05 * wide, 0, 0.75)
-		Water.splash(frame * CFrame.new(open * -8 * wide), 1.7 * wide, 0.05, 0.85)
+		Water.splash(frame * CFrame.new(open * -1.5), 0.9 * wide, 0, 0.75)
+		Water.splash(frame * CFrame.new(open * -8 * wide), 1.45 * wide, 0.05, 0.85)
 		if not close then
 			Kit.burst(STAR, CFrame.new(middle + Vector3.yAxis * 3), GLOW, 3, 1)
 		end
