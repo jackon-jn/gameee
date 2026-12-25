@@ -8,6 +8,7 @@
 -- only mends what is left (a stride, a slope, a blend). Pure math, tested over every clip of every weapon by the spec.
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local GuardTurns = require(script.Parent.GuardTurns) :: any
+local WeaponPacks = require(script.Parent.WeaponPacks)
 
 local WeaponGuard = {}
 
@@ -33,6 +34,12 @@ local OUTLINE: { [string]: { number } } = {
 local DEEP: { [string]: { number } } = {
 	SunSpear = { 0.1, 0.08, 0.1, 0.16, 0.4, 0.1 },
 }
+for id, pack in WeaponPacks do
+	OUTLINE[id] = pack.guard.outline
+	if pack.guard.deep then
+		DEEP[id] = pack.guard.deep
+	end
+end
 
 -- Where the weapon's middle is at height `y` (a curved blade leans off to one side), and how wide it is there.
 function WeaponGuard.middle(id: string, y: number): (number, number)
@@ -445,7 +452,9 @@ end
 
 -- The planned turn while `move` (0..1) of the run is mixed in, and `w` of clip number `step` at `t` seconds.
 function WeaponGuard.planned(id: string, side: number, move: number, step: number?, t: number, w: number): CFrame
-	local plan = GuardTurns[id] and GuardTurns[id][side]
+	local pack = WeaponPacks[id]
+	local turns = if pack then pack.turns else GuardTurns[id]
+	local plan = turns and turns[side]
 	if not plan then
 		return CFrame.new()
 	end

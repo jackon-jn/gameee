@@ -44,10 +44,12 @@ Weapons.DEFAULT = "Fists" -- how a character with no Tool in its hands fights
 Weapons.SPEED = { min = 0.5, max = 2.5 }
 function Weapons.speed(character: Instance, weapon: Weapon): number
 	local speed = character:GetAttribute("AttackSpeed")
-	if weapon.bare or type(speed) ~= "number" or speed ~= speed then
+	if weapon.bare then
 		return 1
 	end
-	return math.clamp(speed, Weapons.SPEED.min, Weapons.SPEED.max)
+	local pace = if type(speed) == "number" and speed == speed then speed else 1
+	local haste = character:GetAttribute("WeaponHaste") -- WeaponPowers `haste`, set by the server
+	return math.clamp(pace * (if type(haste) == "number" then 1 + haste else 1), Weapons.SPEED.min, Weapons.SPEED.max)
 end
 
 -- What a character fights with: the weapon Tool it holds, or with empty hands the character itself and Weapons.DEFAULT.

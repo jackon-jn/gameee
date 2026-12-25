@@ -5,12 +5,19 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local Harm = require(script.Parent.Harm)
 
 local Powers = {}
 
 local TICK = 0.5 -- seconds between ticks of a status
+local ROW_KEEPS = 4 -- seconds after which hits no longer count as in a row
+local SPLASH = Vector3.new(16, 10, 16) -- round the struck one
+
+type Row = { target: Model, count: number, at: number }
+local rows: { [Model]: Row } = setmetatable({}, { __mode = "k" }) :: any -- by attacker
+local hasted: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- by attacker: when it ends
 
 type Effect = { ends: number, damage: number?, by: Model? } -- by: whose damage it is
 local effects: { [Model]: { [string]: Effect } } = setmetatable({}, { __mode = "k" }) :: any
@@ -76,10 +83,33 @@ local function heal(character: Model, amount: number)
 	end
 end
 
+-- Hits in a row `character` has landed on `target`.
+local function rowOn(character: Model, target: Model): number
+	local row = rows[character]
+	return if row and row.target == target and os.clock() - row.at < ROW_KEEPS then row.count else 0
+end
+
 -- What this blow's damage is multiplied by on this target.
-function Powers.scale(weapon: string, target: Model): number
+function Powers.scale(character: Model, weapon: string, target: Model): number
 	local humanoid = if WeaponPowers.DATA[weapon] then humanoidOf(target) else nil
-	return if humanoid then WeaponPowers.scale(weapon, humanoid.Health / math.max(humanoid.MaxHealth, 1)) else 1
+	if not humanoid then
+		return 1
+	end
+	return WeaponPowers.scale(weapon, humanoid.Health / math.max(humanoid.MaxHealth, 1), rowOn(character, target))
+end
+
+-- Every hit adds a share of attack speed; `time` seconds after the last one it is gone.
+local function hurry(character: Model, share: number, time: number)
+	local now = character:GetAttribute("WeaponHaste")
+	local most = share * WeaponPowers.MOST
+	character:SetAttribute("WeaponHaste", math.min((if type(now) == "number" then now else 0) + share, most))
+	local ends = os.clock() + time
+	hasted[character] = ends
+	task.delay(time, function()
+		if hasted[character] == ends then
+			character:SetAttribute("WeaponHaste", nil)
+		end
+	end)
 end
 
 -- The passives that follow a blow of `damage` on `target`, of which `done` came through (player share, block, shield);
@@ -101,6 +131,17 @@ function Powers.struck(character: Model, target: Model, weapon: string, damage: 
 			effect.by = character
 		elseif p.kind == "leech" then
 			heal(character, done * p.share)
+		elseif p.kind == "ramp" then
+			rows[character] = { target = target, count = rowOn(character, target) + 1, at = os.clock() }
+		elseif p.kind == "haste" then
+			hurry(character, p.share, p.time :: number)
+		elseif p.kind == "splash" then
+			local frame = CFrame.new(target:GetPivot().Position)
+			for _, other in Harm.only(character, Weapons.inBox(character, frame, SPLASH, true)) do
+				if other ~= target then
+					Harm.deal(character, other, damage * p.share, "tick")
+				end
+			end
 		end
 	end
 end

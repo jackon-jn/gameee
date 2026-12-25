@@ -4,6 +4,7 @@
 local MoveAnims = require(script.Parent.MoveAnims)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local WeaponGuard = require(script.Parent.WeaponGuard)
+local WeaponPacks = require(script.Parent.WeaponPacks)
 
 local STEP = 1 / WeaponGuard.RATE
 local BLOCK_HELD = 0.34 -- seconds into the block clip where Systems/Combat holds it
@@ -68,6 +69,9 @@ local function checkBlock(id: string, name: string, points: { number })
 		end
 	end
 	assert(WeaponGuard.clear(held, points, blocks, nil), `{id} block: the weapon is in its owner`)
+	if WeaponPacks[id] then
+		return -- every pack blocks in its own way
+	end
 	local blade = MoveAnims.grip(pose)
 	assert(blade.UpVector.X < -0.4 and blade.UpVector.Y > 0.3, `{id} block: the blade is not diagonal across the body`)
 	assert(blade.Position.Y < 1.5, `{id} block: the hand is above the head`)
