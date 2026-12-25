@@ -1593,6 +1593,7 @@ local function stepDash()
 end
 
 -- Striking on the run: the body faces where the camera looks, as the blow does, and the legs run any way they like.
+-- In first person also while standing: left to AutoRotate the body swings from side to side there, and the hands with it.
 local aiming = false -- we switched AutoRotate off
 local function aim()
 	local char = player.Character
@@ -1602,7 +1603,7 @@ local function aim()
 		aiming = false
 		return
 	end
-	local on = s ~= nil and striking(s) and walking(char) and not char:GetAttribute("Planted")
+	local on = s ~= nil and striking(s) and (walking(char) or ViewAngle.first()) and not char:GetAttribute("Planted")
 	if on and (aiming or humanoid.AutoRotate) then -- else the shift lock turns it already
 		aiming = true
 		humanoid.AutoRotate = false
