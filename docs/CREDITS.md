@@ -361,3 +361,6 @@ Copied for now, **to be settled before a public release**.
 | Guard broken | 102253615412982 |
 
 From the Pro Sound Effects library in the Creator Store: 9114036511 (deep hit), 9125404320 (rumble), 9113636194 (snort).
+## Heaven's Harp (weapon pack)
+
+The bow (`art/heavensharp/`, our own Blender model, skin and pictures) follows the look of a bow icon of Genshin Impact, HoYoverse. **To be changed before a public release.** Four bow moves were made with Kimodo; the other moves are CC0 clips from Mesh2Motion. Sounds are public Roblox library sounds, played by id; the list with names and publishers is in the pull request.
