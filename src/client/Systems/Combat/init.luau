@@ -34,6 +34,7 @@ local WeaponFx = require(script.Parent.Parent.WeaponFx)
 local WeaponPacks = require(script.Parent.Parent.WeaponPacks)
 
 local Back = require(script.Back)
+local EyesHold = require(script.EyesHold)
 local FistStyle = require(script.FistStyle)
 local Look = require(script.Look)
 local Voice = require(script.Voice)
@@ -99,6 +100,7 @@ type CharState = {
 	crown: SoulKit.Worn?, -- the soul crown over the head of whoever holds it
 	flared: boolean?, -- the aura has shot up for this draw
 	seat: CFrame, -- where its handle was last, seen from the character
+	eyes: EyesHold.State, -- first person: how far it is in its resting hold
 	trails: Trails?,
 	trailOn: boolean,
 	used: number, -- os.clock() of the last fighting: a while later the weapon is put away
@@ -180,6 +182,7 @@ local function stateOf(char: Model): CharState
 			clipW = 0,
 			turn = CFrame.new(),
 			seat = CFrame.new(),
+			eyes = { w = 0, stride = 0, t = 0 },
 			jolt = 0,
 			speed = 1,
 			layers = {},
@@ -747,6 +750,10 @@ local WALK_FADE = 0.15 -- seconds between walking legs and the clip's own
 -- Torso, arms and blade follow one thing at a time (CharState.source), never a mix: half a turn apart, a mix flips sides
 -- between frames. What is left at the change fades out instead, over these seconds.
 local SLIP_BLOW, SLIP_REST = 0.16, 0.25
+-- Closer than this to the next pose, a blade never goes the long way round: a whole turn in SLIP_BLOW is a snap.
+local SLIP_NEAR = math.pi / 2
+-- On its way out of the body a blade may turn this much a second more than its motion does, and this much in all.
+local OUT_MORE, OUT_MOST = math.rad(45) * 60, math.rad(100) * 60
 
 local function slipped(slip: Slip, k: number): CFrame
 	return CFrame.fromAxisAngle(slip.axis, slip.angle * k) * CFrame.fromAxisAngle(slip.up, slip.yaw * k)
@@ -767,13 +774,17 @@ local function follow(s: CharState, slip: Slip, want: CFrame, up: Vector3?, clea
 			if a.Magnitude > 0.1 and b.Magnitude > 0.1 then
 				local yaw = a:Angle(b, up)
 				local axis, angle = (shown.Rotation * (CFrame.fromAxisAngle(up, yaw) * to):Inverse()):ToAxisAngle()
-				for _, turn in { yaw, yaw - math.sign(yaw) * 2 * math.pi } do
-					table.insert(ways, { axis = axis, angle = angle, up = up, yaw = turn })
+				table.insert(ways, { axis = axis, angle = angle, up = up, yaw = yaw })
+				if math.abs(yaw) > SLIP_NEAR then
+					local round = yaw - math.sign(yaw) * 2 * math.pi
+					table.insert(ways, { axis = axis, angle = angle, up = up, yaw = round })
 				end
 			end
-			local far = table.clone(slip)
-			far.angle -= math.sign(far.angle) * 2 * math.pi
-			table.insert(ways, far)
+			if math.abs(slip.angle) > SLIP_NEAR then
+				local far = table.clone(slip)
+				far.angle -= math.sign(far.angle) * 2 * math.pi
+				table.insert(ways, far)
+			end
 			local least = math.huge
 			for _, way in ways do
 				-- a long way round the back in a quarter of a second looks like a snap: every radian counts as one more touch
@@ -1050,7 +1061,7 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 	local mine, id = char == player.Character, nil :: any
 	local held = s and s.key
 	if s and held and held:IsA("Tool") and s.look then
-		id = nil -- in use
+		id = if not s.ready and s.name and Back.on(char, s.name) then s.name else nil -- it leaves the back when the one in the hand can be seen
 	elseif mine then
 		local bag = player:FindFirstChildOfClass("Backpack")
 		for _, tool in if bag then bag:GetChildren() else {} do
@@ -1141,6 +1152,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	local free = not lead or cast > 0 -- whole-body clips are cleared ahead (scripts/retarget.py); all else is kept clear here
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
+	local floor: WeaponGuard.Floor? = nil
+	local moved = 0 -- radians the motion itself turned the blade in this frame
 	if points then
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
@@ -1149,7 +1162,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
 		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * CFrame.new():Lerp(s.reach, 1 - cast) * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
-		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
+		floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
 		local from = if changed then CFrame.new() else s.turn
 		local turn = CFrame.new()
 		if free then
@@ -1160,6 +1173,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			turn = from:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 		end
 		s.turn = turn
+		local before = s.blade.shown
 		local aim = follow(s, s.blade, turn * rest, if floor then floor.normal else Vector3.yAxis, function(way)
 			return WeaponGuard.clear(CFrame.new(at.Position) * way * CFrame.new(0, slide.Y, 0), points, blocks, floor)
 		end)
@@ -1167,6 +1181,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			aim = WeaponGuard.lift(CFrame.new(at.Position) * aim, points, floor, slide.Y) * aim
 		end
 		s.blade.shown = aim
+		moved = if before then before.UpVector:Angle(aim.UpVector) else math.pi
 		at = CFrame.new(at.Position) * aim
 	end
 	local hand = at.Position
@@ -1181,9 +1196,25 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
 		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
-		at = WeaponGuard.out(at, solid, blocks, if s.backed > 0 then nil else hand)
+		if floor and s.backed <= 0 then
+			table.insert(blocks, WeaponGuard.ground(floor))
+		end
+		if s.backed > 0 then
+			at = WeaponGuard.out(at, solid, blocks)
+		else
+			local most = math.min(moved + OUT_MORE * info.dt, OUT_MOST * info.dt)
+			at = WeaponGuard.steady(s.seat, at, solid, blocks, hand, most)
+		end
 	end
 	s.seat = at
+	local pack = WeaponPacks.of(name)
+	if near and pack and pack.rest then
+		local idle = s.clip == nil and s.raised == nil and s.backed <= 0 and cast <= 0 and s.ready
+		local pace = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+		at = EyesHold.step(s.eyes, name, pack.rest, at, torso, idle, pace, root.Position.Y - 3, info.dt)
+	else
+		s.eyes.w = 0
+	end
 	grip.C0 = rightArm:Inverse() * at
 	if s.look and s.look.left then
 		Look.second(s.look, inTorso(rig.LeftShoulder), set.leftWrist or 0, at, s.backed)
