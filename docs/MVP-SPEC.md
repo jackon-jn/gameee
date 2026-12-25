@@ -1690,6 +1690,8 @@ Spoken to, a villager says a line of their people (`src/shared/VillagerLines.lua
 
 **Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The server checks distance (18 studs), half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
 
+**Hill road.** Two people in `Townsfolk.PASSERSBY` (a traveller on the road, a stallkeeper in the hub market) only talk: each `T` says their next line through `Townsfolk.Talk(id, "chat", n)`. They stand on `NPC_Anchor` parts with `Giver` `hilltraveller` and `stallkeeper`, and the signpost is a `Readable` part with `Page` `HillSignpost`; the map places all three.
+
 ## Body gear
 
 A helm and a chest piece add to max health; a charm gives one small bonus outside combat. Health and not damage reduction: a reduction would touch every enemy attack and overlap the combat system. Numbers and rules: `src/shared/BodyGear.luau`; names: `Items` (kind `Gear`); server and character look: `Systems/BodyGear`; toast: client `Systems/BodyGear`; slots: `Bag/LimbSlots`.

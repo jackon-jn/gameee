@@ -28,6 +28,21 @@ local function rootOf(id: string): BasePart?
 end
 
 local function speak(id: string, step: string, n: number)
+	local passerby = Townsfolk.PASSERSBY[id]
+	if passerby then
+		local line = passerby.chat[n]
+		if line then
+			Dialogue.show({
+				speaker = passerby.name,
+				title = passerby.title,
+				text = line,
+				choices = { { label = "Goodbye", pick = Dialogue.close } },
+				anchor = rootOf(id),
+				range = Townsfolk.SERVER_RANGE,
+			})
+		end
+		return
+	end
 	local person, side = Townsfolk.BY_ID[id], SIDE[id]
 	if not person or not side then
 		return
