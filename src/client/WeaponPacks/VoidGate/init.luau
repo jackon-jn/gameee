@@ -232,9 +232,14 @@ local pack = {
 			local door = if eyes
 				then CFrame.lookAlong(Vector3.new(3.7, 0.9, -5.6), Vector3.new(-0.55, 0.1, 0.8))
 				else CFrame.lookAlong(Vector3.new(1.1, 1.7, 0.9), Vector3.new(0.5, 0.6, -0.6))
-			Doors.open(function()
-				return root.CFrame * door
-			end, 1.35, 0.2, 5)
+			-- and it opens later, because the way over the shoulder is not seen
+			task.delay(if eyes then 0.42 else 0, function()
+				if root.Parent then
+					Doors.open(function()
+						return root.CFrame * door
+					end, 1.35, if eyes then 0.3 else 0.2, 5)
+				end
+			end)
 		end
 	end,
 
