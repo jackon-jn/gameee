@@ -302,7 +302,7 @@ return function(
 		cells[3].Position = UDim2.fromScale(0.5, 0.5)
 		cells[3].TextTransparency = 0
 		cells[3].Text = if entry then entry.name else "Unwritten"
-		local color = if entry then Bloodlines.RARITIES[entry.rarity].color else Theme.INK_MUTED
+		local color = if entry then Bloodlines.RARITIES[entry.rarity].color else Theme.INK_TEXT
 		cells[3].TextColor3 = color
 		edge.Color = if entry then color else Theme.INK_GOLD
 		edge.Thickness = if entry then 1 + Bloodlines.RARITIES[entry.rarity].rank * 0.5 else 1

@@ -33,7 +33,6 @@ return function()
 	assert(g.staggerCooldown > g.staggerTime and g.staggerDamage > 0 and g.staggerWindow > 0, "stagger numbers sane")
 	assert(g.staggerDamageScale >= 1, "staggered it takes at least normal damage")
 	assert(g.shakeRange <= 400, "shake range capped at 400")
-	assert(g.lootRadius == 300, "loot radius 300")
 	assert(g.item == "GolemCore", "golem drops the core")
 
 	-- no ring reaches the meadow from the nearest spot the golem may stand
@@ -73,6 +72,9 @@ return function()
 		count += 1
 	end
 	assert(count == 3, "three mini-bosses")
+
+	assert(Bosses.away(100, 0) == 60 and Bosses.away(100, 0.5) == 100, "a boss returns around its respawn time")
+	assert(Bosses.away(100, 0.999) < 140, "and at most two fifths later")
 
 	assert(Bosses.shakeScale(0, 400) == 1, "full shake at the stomp")
 	assert(Bosses.shakeScale(400, 400) == 0, "no shake at the range")

@@ -13,6 +13,7 @@ local AbilityMap = require(script.Parent.Parent.Abilities.Map)
 local Bag = require(script.Parent.Parent.Bag)
 local MemoryBook = require(script.Parent.Parent.MemoryBook)
 local Minimap = require(script.Parent.Parent.Minimap)
+local Objective = require(script.Parent.Parent.Objective)
 local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local WorldMap = require(script.Parent.Parent.WorldMap)
 
@@ -54,14 +55,17 @@ local ENTRIES: { Entry } = {
 		icon = "Dots",
 		key = "Tab",
 		press = SettingsPanel.toggle,
-		touch = true,
 		code = Enum.KeyCode.Tab,
 	},
 }
 
 local Menu = {}
 
+local MORE_WIDTH = 140
+
 local bar: Frame
+local more: TextButton
+local moreList: Frame
 local buttons: { { entry: Entry, button: TextButton, key: TextLabel } } = {}
 
 local function addButton(entry: Entry, order: number)
@@ -111,6 +115,68 @@ local function makeInput()
 	context.Parent = ReplicatedStorage
 end
 
+-- Touch: what does not stand on the screen waits behind "More". An entry whose system has no such function yet, or
+-- still draws its own button, is left out, so nothing is listed twice.
+local function moreItems(): { { name: string, press: () -> () } }
+	local items = { { name = "Journal", press = MemoryBook.toggle } }
+	local guide = (Objective :: any).guide
+	if guide then
+		table.insert(items, { name = "Guide", press = guide })
+	end
+	table.insert(items, { name = "Drop pin", press = Minimap.dropBeacon })
+	if (AbilityMap :: any).inMenu then
+		table.insert(items, {
+			name = "Powers",
+			press = function()
+				AbilityMap.setOpen(not AbilityMap.isOpen())
+			end,
+		})
+	end
+	table.insert(items, { name = "Settings", press = SettingsPanel.toggle })
+	return items
+end
+
+local function buildMore()
+	local button = Instance.new("TextButton")
+	button.Name = "More"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.LayoutOrder = #ENTRIES + 1
+	Theme.corner(button)
+	Theme.brown(button)
+	button.Parent = bar
+	Icons.hud(button, "Dots", Theme.TAN_LIGHT).Size = UDim2.fromScale(0.6, 0.6)
+	Theme.hover(button)
+	more = button
+
+	local items = moreItems()
+	local holder = Instance.new("Frame")
+	holder.Name = "MoreList"
+	holder.AnchorPoint = Vector2.new(1, 0)
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(MORE_WIDTH, #items * (MENU.touchSize + MENU.gap))
+	holder.Visible = false
+	holder.Parent = bar.Parent
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, MENU.gap)
+	list.Parent = holder
+	for order, item in items do
+		local row = Theme.button(holder, item.name, 14)
+		row.Name = item.name
+		row.LayoutOrder = order
+		row.Size = UDim2.new(1, 0, 0, MENU.touchSize)
+		row.Activated:Connect(function()
+			holder.Visible = false
+			item.press()
+		end)
+	end
+	moreList = holder
+	button.Activated:Connect(function()
+		holder.Visible = not holder.Visible
+	end)
+end
+
 function Menu.build(screen: ScreenGui)
 	bar = Instance.new("Frame")
 	bar.Name = "SystemMenu"
@@ -124,6 +190,7 @@ function Menu.build(screen: ScreenGui)
 	for order, entry in ENTRIES do
 		addButton(entry, order)
 	end
+	buildMore()
 	makeInput()
 end
 
@@ -136,11 +203,16 @@ function Menu.layout(touch: boolean)
 		item.key.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		shown += if visible then 1 else 0
 	end
+	more.Visible = touch
+	more.Size = UDim2.fromOffset(size, size)
+	shown += if touch then 1 else 0
+	moreList.Visible = moreList.Visible and touch
 	local width = shown * size + (shown - 1) * MENU.gap
 	bar.Size = UDim2.fromOffset(width, size)
 	if touch then
 		bar.AnchorPoint = Vector2.new(1, 0)
 		bar.Position = UDim2.new(1, -Minimap.menuInset(), 0, Minimap.MARGIN)
+		moreList.Position = bar.Position + UDim2.fromOffset(0, size + MENU.gap)
 	else
 		local centre, top = Minimap.underSpot()
 		bar.AnchorPoint = Vector2.new(0.5, 0)

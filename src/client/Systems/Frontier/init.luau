@@ -53,14 +53,14 @@ local function addSign(seal: Instance)
 		else Vector3.new(0, seal.Size.Y / 2 + SIGN_LIFT, 0)
 	sign.ResetOnSpawn = false
 	local top = Theme.label(sign, "COMING SOON", {
-		size = 40,
+		size = 26,
 		title = true,
 		color = Theme.GOLD,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	top.Size = UDim2.fromScale(1, 0.55)
 	local bottom =
-		Theme.label(sign, region.name, { size = 24, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
+		Theme.label(sign, region.name, { size = 20, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
 	bottom.Position = UDim2.fromScale(0, 0.55)
 	bottom.Size = UDim2.fromScale(1, 0.45)
 	top.TextScaled = true -- the sign shrinks with distance; fixed-size text would wrap and clip
