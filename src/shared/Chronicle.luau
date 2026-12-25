@@ -74,9 +74,10 @@ end
 -- One book per server: what happened here (server Chronicle.note), who hears of it, and where the pages point.
 export type Data = { [string]: string | number }
 export type Tone = "order" | "neutral" | "chaos"
+type Keys = { [string]: "string" | "number" }
 export type Kind = {
-	needs: { [string]: "string" | "number" }, -- the keys a note must carry
-	may: { [string]: "string" | "number" }?, -- the keys it can carry too
+	needs: Keys, -- the keys a note must carry
+	may: Keys?, -- the keys it can carry too
 	same: { string }, -- notes alike in these keys are one event ...
 	again: number, -- ... for this many seconds
 	range: number?, -- studs within which others hear of it (nil: the whole server, 0: only the player it is about)
@@ -90,13 +91,13 @@ Chronicle.SOFT_GAP = 200 -- seconds
 Chronicle.QUIET_AFTER = 240 -- seconds without a page before the book remarks on it
 Chronicle.OMEN_HALF = 600 -- seconds after which a page points half as strongly
 
-local BOSS_AT = { boss = "string", place = "string", x = "number", z = "number" }
+local BOSS_AT: Keys = { boss = "string", place = "string", x = "number", z = "number" }
 
 -- who, last and most are UserIds; place is an id from WorldLayout; ["credit:<UserId>"] is that player's share, 0 to 1.
-Chronicle.KINDS = {
+local kinds: { [string]: Kind } = {
 	bossSighted = {
 		needs = BOSS_AT,
-		may = { who = "number" },
+		may = { who = "number" } :: Keys,
 		same = { "boss", "place" },
 		again = 120,
 		range = 1200,
@@ -106,7 +107,7 @@ Chronicle.KINDS = {
 	rally = { needs = BOSS_AT, same = { "boss", "place" }, again = 30, omen = 1 },
 	bossFell = {
 		needs = { boss = "string", place = "string", x = "number", z = "number", seconds = "number" },
-		may = { last = "number", most = "number" },
+		may = { last = "number", most = "number" } :: Keys,
 		same = { "boss", "place" },
 		again = 30,
 	},
@@ -134,7 +135,7 @@ Chronicle.KINDS = {
 	chapterDone = { needs = { who = "number", title = "string" }, same = { "who", "title" }, again = 10, soft = "all" },
 	rareFish = {
 		needs = { who = "number", fish = "string" },
-		may = { place = "string" }, -- none out at sea, past every named place
+		may = { place = "string" } :: Keys, -- none out at sea, past every named place
 		same = { "who", "fish" },
 		again = 10,
 		range = 300,
@@ -148,8 +149,9 @@ Chronicle.KINDS = {
 		soft = "all",
 		omen = 1,
 	},
-	quiet = { needs = {}, may = { place = "string" }, same = {}, again = 60, soft = "all" },
-} :: { [string]: Kind }
+	quiet = { needs = {}, may = { place = "string" } :: Keys, same = {}, again = 60, soft = "all" },
+}
+Chronicle.KINDS = kinds
 
 export type Place = { id: string, name: string, at: Vector2, wide: boolean } -- wide: a region you are in, not at
 
@@ -218,7 +220,7 @@ function Chronicle.problem(kind: unknown, data: unknown): string?
 			return `{kind}: {key} is not a real number`
 		elseif credit and (type(value) ~= "number" or value < 0 or value > 1) then
 			return `{kind}: {key} must be between 0 and 1`
-		elseif key == "place" and want and not Chronicle.place(value :: string) then
+		elseif key == "place" and want and not Chronicle.place(tostring(value)) then
 			return `{kind}: no such place: {value}`
 		end
 	end

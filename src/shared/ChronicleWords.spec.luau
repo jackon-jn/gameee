@@ -92,7 +92,7 @@ return function()
 	end
 
 	-- The doer, the helper and the watcher of one fight read different lines, and nobody reads their own name.
-	local fell = table.clone(FULL)
+	local fell: any = table.clone(FULL)
 	fell.who = nil
 	local doer, helper, watcher =
 		line("bossFell", fell, DOER), line("bossFell", fell, HELPER), line("bossFell", fell, WATCHER)

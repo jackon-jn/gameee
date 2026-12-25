@@ -20,7 +20,7 @@ return function()
 	assert(#(Chronicle.text("told", string.rep("x", 140)) :: string) == 140, "a told line is not cut to ARG_MAX")
 
 	-- A bad note is named, never an error.
-	local at = { boss = "Thornmaw", place = "Hub", x = 0, z = 0 }
+	local at: Chronicle.Data = { boss = "Thornmaw", place = "Hub", x = 0, z = 0 }
 	local function with(key: string, value: any): any
 		local copy: any = table.clone(at)
 		copy[key] = value
@@ -53,7 +53,7 @@ return function()
 	assert(Chronicle.key("rally", at) ~= Chronicle.key("rallyFailed", at), "another kind")
 
 	-- About: the doer, whoever struck last or most, and everybody with a share; nobody else.
-	local fight = {
+	local fight: Chronicle.Data = {
 		boss = "Thornmaw",
 		place = "Hub",
 		x = 0,

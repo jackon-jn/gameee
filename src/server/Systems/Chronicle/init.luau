@@ -65,7 +65,7 @@ local function tell(kind: string, data: Rules.Data, now: number)
 		local at = flatPosition(player)
 		local distance = if at and spot then (at - spot).Magnitude else nil
 		if Rules.hears(rule, about, distance, now - reader.heardAt) then
-			local tone = Rules.tone(player:GetAttribute("Reputation"), player:GetAttribute("Bounty"))
+			local tone: Rules.Tone = Rules.tone(player:GetAttribute("Reputation"), player:GetAttribute("Bounty"))
 			local values = Words.values(data, player.UserId, nameOf)
 			local line = Words.compose(kind, about, tone, values, reader.used, now, math.random())
 			if line then
@@ -123,7 +123,7 @@ local function watchZone(player: Player)
 		local id = player:GetAttribute("Zone")
 		if type(id) == "string" and id ~= "" and not NO_FIRST_VISIT[id] then
 			-- Deferred: a place that is new to them too gets MemoryBook's own line in this same moment, and that one comes first.
-			task.defer(Chronicle.note, "firstVisit", { who = player.UserId, place = id })
+			task.defer(Chronicle.note, "firstVisit", { who = player.UserId, place = id } :: Rules.Data)
 		end
 	end)
 end
@@ -157,7 +157,8 @@ function Chronicle.start()
 	while true do
 		task.wait(math.max(1, lastPageAt + Rules.QUIET_AFTER - os.clock()))
 		if os.clock() - lastPageAt >= Rules.QUIET_AFTER then
-			Chronicle.note("quiet", { place = strongestOmen() } :: Rules.Data)
+			local place = strongestOmen()
+			Chronicle.note("quiet", if place then { place = place } :: Rules.Data else {})
 		end
 	end
 end

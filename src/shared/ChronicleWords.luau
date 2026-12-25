@@ -177,8 +177,8 @@ local function timeText(seconds: number): string
 end
 
 -- What each {brace} reads for one reader. `nameOf` gives the name Roblox shows for a UserId, nil when they have left.
-function ChronicleWords.values(data: Chronicle.Data, reader: number, nameOf: (number) -> string?): { [string]: string }
-	local values: { [string]: string } = {}
+function ChronicleWords.values(data: Chronicle.Data, reader: number, nameOf: (number) -> string?): { [string]: string? }
+	local values: { [string]: string? } = {}
 	for key, value in data do
 		if type(value) == "string" then
 			values[key] = value
@@ -206,8 +206,9 @@ function ChronicleWords.values(data: Chronicle.Data, reader: number, nameOf: (nu
 	end
 	local place, near = Chronicle.where(data)
 	if place then
-		values.place = withThe(place.name)
-		values.at = `{if near then "near" elseif place.wide then "in" else "at"} {inSentence(values.place)}`
+		local name = withThe(place.name)
+		values.place = name
+		values.at = `{if near then "near" elseif place.wide then "in" else "at"} {inSentence(name)}`
 	end
 	if type(data.seconds) == "number" then
 		values.time = timeText(data.seconds)
@@ -224,14 +225,17 @@ end
 
 -- The text with its braces filled, or nil when a value is missing. The "the" of a boss or a place and "a traveller" follow
 -- their spot in the sentence; other names (a chapter, a player) stay as they are.
-local function fill(text: string, values: { [string]: string }): string?
+local function fill(text: string, values: { [string]: string? }): string?
 	local complete = true
-	local filled = string.gsub(text, "(.?.?){(%a+)}", function(before, key)
-		local value = values[key]
-		if not value then
+	local filled = string.gsub(text, ".?.?{%a+}", function(part: string): string
+		local before = string.match(part, "^[^{]*") :: string
+		local key = string.match(part, "{(%a+)}") :: string
+		local found = values[key]
+		if not found then
 			complete = false
-			return nil
+			return part
 		end
+		local value: string = found
 		local opens = before == "" or string.match(before, "^[%.%?!] $") ~= nil
 		if opens and value == ChronicleWords.NOBODY then
 			value = "A" .. string.sub(value, 2)
@@ -254,7 +258,7 @@ function ChronicleWords.compose(
 	kind: string,
 	about: boolean,
 	tone: Chronicle.Tone,
-	values: { [string]: string },
+	values: { [string]: string? },
 	used: { [string]: number },
 	now: number,
 	roll: number
