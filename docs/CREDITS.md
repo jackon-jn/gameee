@@ -91,6 +91,13 @@ Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-
 | Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
 
+## Movement motion
+
+| What we use | Source | Author | URL |
+|---|---|---|---|
+| Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
+| Sprint start and sprint stop in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+
 ## Free Roblox pack, no licence text stated
 
 | What we use | Source | Author | URL |

@@ -1,9 +1,10 @@
 --!strict
--- Plays the keyframed R6 clips in Shared.MoveClips and Shared.FistClips (specs: docs/anims/walk-sprint.md, jump-land.md,
--- fists.md). Pure:
+-- Plays the keyframed R6 clips in Shared.MoveClips, FlowClips and FistClips (specs: docs/anims/walk-sprint.md,
+-- jump-land.md, parkour.md, fists.md). Pure:
 -- samples a clip at a time or stride phase, mixes poses, and turns a stride toward the move direction. Every pose is a
 -- CFrame in its joint's Part0 space about the joint's pivot (X right, Y up, -Z forward), as in Shared.AnimSets.
 local FistClips = require(script.Parent.FistClips)
+local FlowClips = require(script.Parent.FlowClips)
 local MoveClips = require(script.Parent.MoveClips)
 local SwordClips = require(script.Parent.SwordClips)
 
@@ -43,7 +44,7 @@ local function load(name: string, raw: any)
 	end
 	clips[name] = clip
 end
-for _, file in { MoveClips :: any, FistClips :: any, SwordClips :: any } do
+for _, file in { MoveClips :: any, FlowClips :: any, FistClips :: any, SwordClips :: any } do
 	for name, raw in file :: { [string]: any } do
 		load(name, raw)
 	end
@@ -132,6 +133,50 @@ function MoveAnims.mix(under: Pose, over: Pose, w: number): Pose
 		out[part] = if a and b then (a :: CFrame):Lerp(b, math.min(w, 1)) else a or b
 	end
 	return out
+end
+
+local function mirrored(cf: CFrame?): CFrame?
+	if not cf then
+		return nil
+	end
+	local x, y, z, a, b, c, d, e, f, g, h, i = cf:GetComponents()
+	return CFrame.new(-x, y, z, a, -b, -c, -d, e, f, -g, h, i)
+end
+
+-- The pose with left and right swapped (bare hands: no Grip).
+function MoveAnims.mirror(pose: Pose): Pose
+	return {
+		Root = mirrored(pose.Root),
+		Head = mirrored(pose.Head),
+		LeftHip = mirrored(pose.RightHip),
+		RightHip = mirrored(pose.LeftHip),
+		LeftShoulder = mirrored(pose.RightShoulder),
+		RightShoulder = mirrored(pose.LeftShoulder),
+	}
+end
+
+-- The sprint start clip runs on the stride phase, not on time, so its steps match the ground: it begins at stride phase
+-- `from` and one stride of it is `stride` seconds of the clip. Mirrored it begins half a stride later.
+MoveAnims.LAUNCH = { from = 0.69, stride = 0.66 }
+
+-- Pose of the sprint start `strides` strides in, and its weight over the running stride.
+function MoveAnims.launch(strides: number, mirror: boolean): (Pose, number)
+	local l = MoveAnims.LAUNCH
+	local pose = MoveAnims.sample("sprintStart", strides * l.stride)
+	local left = clips.sprintStart.length / l.stride - strides
+	local w = math.clamp(math.min(strides / 0.2, left / 0.35), 0, 1)
+	return if mirror then MoveAnims.mirror(pose) else pose, w * w * (3 - 2 * w)
+end
+
+-- The slide's pose `t` seconds in: going down, then the loop. `slope` is the angle of the ground ahead, uphill positive;
+-- the body lies along it, turned about the feet.
+function MoveAnims.slide(t: number, slope: number): Pose
+	local down = clips.slideStart.length
+	local low = MoveAnims.sample("slideLoop", math.max(t - down, 0))
+	local pose = MoveAnims.mix(MoveAnims.sample("slideStart", t), low, (t - down) / 0.12 + 1)
+	-- 0.35 up: the clip lies a little under the floor.
+	pose.Root = CFrame.new(0, -3, 0) * CFrame.Angles(slope, 0, 0) * CFrame.new(0, 3.35, 0) * (pose.Root :: CFrame)
+	return pose
 end
 
 -- Turning a stride toward the move direction, and leaning into it. Radians and studs, from the pack: the torso turns

@@ -107,4 +107,23 @@ return function()
 	assert(MoveAnims.landing(2) == "landNormal", "small step down")
 	assert(MoveAnims.landing(7) == "landShort", "jump")
 	assert(MoveAnims.landing(40) == "landLong", "long fall")
+
+	-- The sprint start: its legs lead at the same phases as the stride, and mirroring swaps the sides.
+	local l = MoveAnims.LAUNCH
+	local lead, leadAt, lead2, lead2At = -math.huge, 0, -math.huge, 0
+	for i = 0, 100 do
+		local strides = i / 100 * MoveAnims.length("sprintStart") / l.stride
+		local pose = MoveAnims.launch(strides, false)
+		local lp, rp = pitchOf(pose.LeftHip :: CFrame), pitchOf(pose.RightHip :: CFrame)
+		if lp - rp > lead then
+			lead, leadAt = lp - rp, (l.from + strides) % 1
+		end
+		if rp - lp > lead2 then
+			lead2, lead2At = rp - lp, (l.from + strides) % 1
+		end
+		local other = MoveAnims.launch(strides, true)
+		assert(math.abs(pitchOf(other.RightHip :: CFrame) - lp) < 1e-3, "sprint start: mirror")
+	end
+	assert(math.abs(leadAt - 0.25) < 0.1, `sprint start: left leg leads at phase {leadAt}`)
+	assert(math.abs(lead2At - 0.75) < 0.1, `sprint start: right leg leads at phase {lead2At}`)
 end
