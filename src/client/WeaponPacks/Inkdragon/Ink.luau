@@ -23,7 +23,8 @@ end
 local WET, DRY, TORN = asset(85701590331174), asset(110142582383979), asset(86191200423096)
 local EDGE = asset(129824296126893)
 -- A stroke in its colours, wet, dry and torn: the ink, the line of light on one side of it and a hair of teal round it.
-local LIT = { asset(140146322564158), asset(109791602454387), asset(100447107544468) }
+-- These three stand upright: a Beam lays the height of its picture along its way, not the width.
+local LIT = { asset(76522255112086), asset(100121900940496), asset(87503153970075) }
 local BLOTS = { asset(98643202669590), asset(113631335048390) }
 local DROPS = asset(119317062468826)
 Ink.WET, Ink.DRY, Ink.TORN, Ink.EDGE = WET, DRY, TORN, EDGE

@@ -81,7 +81,8 @@ def lit(name, dry, torn, glow):
     rgb = np.where(alpha[..., None] > .004, rgb, ink3)
     pre = cv2.resize(np.dstack([rgb*alpha[..., None], alpha]), (W, H), interpolation=cv2.INTER_AREA)
     al = pre[..., 3:]; rgb = np.where(al > .004, pre[..., :3]/np.maximum(al, .004), ink3)
-    cv2.imwrite(f"{OUT}/{name}.png", np.dstack([rgb[..., ::-1], al*255]).clip(0, 255).astype(np.uint8))
+    flat = np.dstack([rgb[..., ::-1], al*255]).clip(0, 255).astype(np.uint8)
+    cv2.imwrite(f"{OUT}/{name}.png", cv2.rotate(flat, cv2.ROTATE_90_CLOCKWISE))  # a Beam lays the height of its picture along its way
 
 
 def edge():
