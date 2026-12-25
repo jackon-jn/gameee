@@ -185,6 +185,7 @@ function Show.reveal(root: BasePart, hand: BasePart)
 	local function grip(): CFrame
 		return hand.CFrame
 	end
+	local outside = not ViewAngle.first()
 	Ink.blot(root.Position, 10, 2.4)
 	-- three long strokes wind up from the ground to over the head
 	for i = 1, 3 do
@@ -201,6 +202,7 @@ function Show.reveal(root: BasePart, hand: BasePart)
 			wet = 0.25,
 			dry = 0.6,
 			frame = body,
+			rim = outside,
 			inner = Vector3.new(0, 4, 0),
 			drops = 9,
 		})
@@ -216,6 +218,7 @@ function Show.reveal(root: BasePart, hand: BasePart)
 			wet = 0.3, -- the sword takes shape inside it
 			dry = 0.42,
 			frame = grip,
+			rim = outside,
 			hold = false,
 			drops = 10,
 		})

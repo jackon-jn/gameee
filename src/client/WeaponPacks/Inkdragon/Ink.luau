@@ -203,6 +203,7 @@ export type Spec = {
 	frame: (() -> CFrame)?, -- what it follows while it is drawn; it stays in the air afterwards
 	hold: boolean?, -- follows `frame` to the end, and stays wet until `dry` is called
 	edge: number?, -- how strong the line of light is, 0 = none
+	rim: boolean?, -- false = no light behind the ink: right before the eye it shows as blocks
 	inner: Vector3?, -- the side of the light: toward this point (space of `path`), else down
 	texture: string?,
 	drops: number?, -- how many fall while it dries
@@ -231,7 +232,7 @@ function Ink.stroke(spec: Spec): Stroke
 	local body = Ink.strip(part, spec.count, spec.texture or DRY, Ink.BLACK, 0)
 	local edge = if light > 0 then Ink.strip(part, spec.count, EDGE, Ink.JADE, 1) else nil
 	-- a rim of light behind the black: it draws the stroke's outline at night
-	local rim = if light > 0 then Ink.strip(part, spec.count, WET, Ink.GLOW, 1) else nil
+	local rim = if light > 0 and spec.rim ~= false then Ink.strip(part, spec.count, WET, Ink.GLOW, 1) else nil
 	if rim then
 		for _, beam in rim.beams do
 			beam.ZOffset = -0.6 -- less, and a black piece, which is longer, can sort behind its own rim
@@ -268,10 +269,12 @@ function Ink.stroke(spec: Spec): Stroke
 			width *= 0.35 + 0.65 * math.abs(normal.Unit:Dot((eye - middle).Unit))
 		end
 		Ink.lay(body, space, width, eye, point)
-		if not edge or not rim then
+		if rim then
+			Ink.lay(rim, space, width * 1.12 + 0.12, eye, point)
+		end
+		if not edge then
 			return
 		end
-		Ink.lay(rim, space, width * 1.12 + 0.12, eye, point)
 		Ink.lay(edge, function(s)
 			local at = space(s)
 			local across = (space(s + 0.01) - space(s - 0.01)):Cross(eye - at)
