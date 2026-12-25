@@ -42,6 +42,13 @@ local function checkBody(id: string, name: string, points: { number })
 			),
 			string.format("%s %s at %.2f s: the weapon is in its owner or the floor", id, name, i / 60)
 		)
+		local arm = pose.RightShoulder
+		if id == "SunSpear" and arm then -- the live guard must find nothing to do: its way out is a snap
+			table.insert(blocks, WeaponGuard.sleeve(CFrame.new(1, 0.5, 0) * arm * CFrame.new(0.5, -0.5, 0)))
+			local held = torso:Inverse() * MoveAnims.grip(pose)
+			local free = WeaponGuard.out(held, WeaponGuard.solid(id) :: { Vector3 }, blocks, held.Position)
+			assert(degrees(held:Inverse() * free) < 1, `{id} {name} at {i / 60} s: the staff snaps off the body`)
+		end
 	end
 end
 

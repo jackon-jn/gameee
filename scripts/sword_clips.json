@@ -21,12 +21,12 @@
 	{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 1.9, "to": 2.3, "speed": 0.95, "blend": 0.18},
 	{"file": "ual2.glb", "clip": "Sword_Heavy_Combo", "from": 2.3, "to": 3.1, "speed": 1.15}]},
 {"name": "staffIdle", "file": "m2m/one-hand-weapon-idle.glb", "loop": true, "aim": 1, "toward": [0.35, 0.55, -0.75], "weapon": "staff"},
-{"name": "staffBlock", "file": "m2m/weapon-block.glb", "to": 0.4, "speed": 1.35, "weapon": "staff", "then": [
-	{"file": "m2m/weapon-block.glb", "from": 0.4, "to": 0.8, "speed": 0.7}]},
+{"name": "staffBlock", "file": "m2m/weapon-block.glb", "to": 0.4, "speed": 1.35, "aim": 0.6, "toward": [-0.65, 0.65, -0.45], "weapon": "staff", "then": [
+	{"file": "m2m/weapon-block.glb", "from": 0.4, "to": 0.8, "speed": 0.7, "aim": 0.6, "toward": [-0.65, 0.65, -0.45]}]},
 {"name": "staffSweep", "file": "m2m/two-handed-horizontal-swing.glb", "from": 0.12, "to": 0.4, "speed": 1.1, "weapon": "staff", "then": [
 	{"file": "m2m/two-handed-horizontal-swing.glb", "from": 0.4, "to": 0.72, "speed": 1.35},
 	{"file": "m2m/two-handed-horizontal-swing.glb", "from": 0.72, "to": 0.98, "speed": 0.9}]},
-{"name": "staffBack", "file": "m2m/staff-combo.glb", "to": 0.66, "speed": 1.35, "weapon": "staff"},
+{"name": "staffBack", "file": "m2m/staff-combo.glb", "to": 0.6, "speed": 1.35, "weapon": "staff"},
 {"name": "staffTwirl", "file": "m2m/staff-spin.glb", "to": 0.79, "speed": 1.05, "weapon": "staff"},
 {"name": "staffThrust", "file": "m2m/spear-thrust.glb", "from": 0.08, "to": 0.45, "speed": 1.15, "aim": 0.9, "weapon": "staff", "then": [
 	{"file": "m2m/spear-thrust.glb", "from": 0.45, "to": 0.8, "speed": 0.9, "aim": 0.8}]},

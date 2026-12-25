@@ -676,6 +676,11 @@ local function update(e: Entity, now: number)
 		if e.speed > 0 or e.state ~= e.revive then
 			stand(e, e.revive, now, now + 0.1)
 		end
+		local thrown = e.model:GetAttribute("Thrown") -- by a storm, to this place on the floor
+		if typeof(thrown) == "Vector3" then
+			e.model:SetAttribute("Thrown", nil)
+			place(e, thrown, now)
+		end
 	elseif e.kind == "grazer" then
 		updateGrazer(e, now)
 	elseif e.kind == "wolf" then

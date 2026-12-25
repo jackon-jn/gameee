@@ -16,11 +16,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Shots = require(ReplicatedStorage.Shared.Shots)
+local StormLift = require(ReplicatedStorage.Shared.StormLift)
 local WeaponBlocks = require(ReplicatedStorage.Shared.WeaponBlocks)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local Powers = require(script.Powers)
+local Ragdoll = require(script.Parent.Surf.Ragdoll)
 
 local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
@@ -28,8 +30,6 @@ local LIFT = 18 -- upward speed added to a finisher push
 local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
 local AIM_KEEPS = 0.6 -- seconds an aim counts; after that a shot goes where the body faces
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
-local STORM_PULL = 0.35 -- seconds in which a storm drags an enemy to its middle
-local STORM_EYE = 2.5 -- studs from the middle where it lets go, so that nobody is dragged past it
 local STORM_TALL = 18 -- studs from the bottom of a storm to its top
 
 local Combat = {}
@@ -99,9 +99,9 @@ local function shove(root: BasePart, velocity: Vector3, seconds: number?)
 end
 
 -- Holds a struck enemy where it stands: it neither walks nor strikes. Creatures that are moved by a script read the
--- attribute `Stunned` themselves. Bosses are too strong for it. `pull`: a storm drags it at this velocity first.
+-- attribute `Stunned` themselves. Bosses are too strong for it. `free`: something else moves its body meanwhile.
 local stunned: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
-local function stun(target: Model, seconds: number, pull: Vector3?)
+local function stun(target: Model, seconds: number, free: boolean?)
 	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") then
 		return
 	end
@@ -110,16 +110,8 @@ local function stun(target: Model, seconds: number, pull: Vector3?)
 	target:SetAttribute("Stunned", true)
 	guardOf(target).stunned = math.max(guardOf(target).stunned, mark)
 	local root = rootOf(target)
-	if root and not root.Anchored then -- creatures have none, a script moves them
-		local free = if pull then STORM_PULL else 0
-		if pull then
-			shove(root, pull, STORM_PULL)
-		end
-		task.delay(free, function()
-			if root.Parent then
-				shove(root, Vector3.zero, seconds - free)
-			end
-		end)
+	if root and not root.Anchored and not free then -- creatures have none, a script moves them
+		shove(root, Vector3.zero, seconds)
 	end
 	task.delay(seconds, function()
 		if stunned[target] == mark then -- not held again meanwhile
@@ -207,7 +199,71 @@ local function land(root: BasePart, character: Model, data: Weapons.Weapon, weap
 	wound(character, data, weapon, blow, last, targets, root.CFrame.LookVector)
 end
 
--- The full blow of a storm weapon ended at `at`: see WeaponPowers.Storm.
+-- Drags one caught by a storm to `spot` on the floor, throws it `high` studs up, tumbling, and drives it into the ground
+-- when `delay` is over (times: StormLift). A body that a script moves is only told where it ends up.
+local lifted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function lift(target: Model, spot: Vector3, high: number, delay: number)
+	if lifted[target] or StormLift.heavy(target) then
+		return
+	end
+	local whole = delay + StormLift.DOWN
+	stun(target, whole, true)
+	local root = rootOf(target)
+	if not root then
+		target:SetAttribute("Thrown", spot) -- read by Systems/Ecosystem
+		return
+	elseif root.Anchored then
+		return -- a practice dummy: each client shows it by itself
+	end
+	lifted[target] = true
+	Ragdoll.knock(target, whole)
+	local humanoid = target:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.PlatformStand = true -- it neither walks nor stands up by itself
+	end
+	local grip = Instance.new("Attachment")
+	grip.Name = "StormLift"
+	local move = Instance.new("AlignPosition")
+	move.Mode = Enum.PositionAlignmentMode.OneAttachment
+	move.Attachment0 = grip
+	move.MaxForce, move.Responsiveness = math.huge, 200
+	move.Position = spot + Vector3.new(0, 3, 0)
+	move.MaxVelocity = math.max((move.Position - root.Position).Magnitude / StormLift.PULL, 4)
+	move.Parent = grip
+	local tumble = Instance.new("AngularVelocity")
+	tumble.Attachment0 = grip
+	tumble.MaxTorque = math.huge
+	tumble.AngularVelocity = Vector3.new(3, -11, 2)
+	tumble.Enabled = false
+	tumble.Parent = grip
+	grip.Parent = root
+	task.delay(StormLift.PULL, function()
+		move.Position = spot + Vector3.new(0, high, 0)
+		move.MaxVelocity = high / StormLift.RISE * 1.3
+		tumble.Enabled = true
+	end)
+	task.delay(delay - StormLift.SLAM, function()
+		tumble:Destroy()
+		local flat = Instance.new("AlignOrientation") -- onto its back
+		flat.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		flat.Attachment0 = grip
+		flat.MaxTorque, flat.Responsiveness = math.huge, 100
+		flat.CFrame = CFrame.Angles(math.pi / 2, 0, 0)
+		flat.Parent = grip
+		move.Position = spot + Vector3.new(0, 1.1, 0)
+		move.MaxVelocity = high / StormLift.SLAM
+	end)
+	task.delay(whole, function()
+		grip:Destroy()
+		lifted[target] = nil
+		if humanoid and humanoid.Health > 0 then
+			humanoid.PlatformStand = false
+			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+end
+
+-- The storm of a full weapon: whoever stands in it is thrown into the sky, then the blow falls and nails them down.
 local function storm(
 	character: Model,
 	data: Weapons.Weapon,
@@ -217,17 +273,23 @@ local function storm(
 	raised: WeaponPowers.Storm
 )
 	local size = Vector3.new(raised.radius * 2, STORM_TALL, raised.radius * 2)
-	for _, target in hitBox(character, CFrame.new(at), size) do
-		local off = (at - target:GetPivot().Position) * Vector3.new(1, 0, 1)
-		local far = off.Magnitude - STORM_EYE
-		stun(target, raised.delay + HOLD_MARGIN, if far > 0 then off.Unit * far / STORM_PULL else nil)
+	local caught = StormLift.order(hitBox(character, CFrame.new(at), size), at)
+	local ground, high = StormLift.room(at, caught)
+	for i, target in caught do
+		lift(target, ground + StormLift.spot(i, #caught), high, raised.delay)
 	end
 	task.delay(raised.delay, function()
-		if character.Parent then
-			for _, target in hitBox(character, CFrame.new(at), size) do
-				blow.hold = nil -- the storm held them, the blow throws them outward
-				wound(character, data, weapon, blow, true, { target }, target:GetPivot().Position - at)
+		if not character.Parent then
+			return
+		end
+		for _, target in hitBox(character, CFrame.new(at), size) do
+			if not table.find(caught, target) then
+				table.insert(caught, target) -- walked in later
 			end
+		end
+		for _, target in caught do
+			blow.hold = nil -- the storm held them
+			wound(character, data, weapon, blow, true, { target }, Vector3.zero) -- into the ground, not away
 		end
 	end)
 end

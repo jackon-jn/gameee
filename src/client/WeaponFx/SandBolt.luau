@@ -84,7 +84,7 @@ local function crash(at: Vector3, way: Vector3, shot: Weapons.Shot, glow: Color3
 end
 
 -- The spear itself: the two blade halves of `id` round a core of light, along the core's up axis.
-function SandBolt.spear(id: string, frame: CFrame): (Model, Part, (size: number) -> ())
+function SandBolt.spear(id: string, frame: CFrame, whole: boolean?): (Model, Part, (size: number) -> ())
 	local core = Kit.part("SandBolt") -- the halves hang on it
 	core.Shape = Enum.PartType.Ball
 	core.Material, core.Color, core.Transparency = Enum.Material.Neon, CORE, 0
@@ -92,7 +92,7 @@ function SandBolt.spear(id: string, frame: CFrame): (Model, Part, (size: number)
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = core
 	core.CFrame = frame
-	local model = WeaponModels.attach(id, core, CFrame.new(-SandBolt.HEAD), Kit.folder(), HALVES)
+	local model = WeaponModels.attach(id, core, CFrame.new(-SandBolt.HEAD), Kit.folder(), if whole then nil else HALVES)
 		or Instance.new("Model")
 	core.Parent = model
 	model.PrimaryPart = core

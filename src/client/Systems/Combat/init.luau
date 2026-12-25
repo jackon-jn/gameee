@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Shots = require(ReplicatedStorage.Shared.Shots)
+local StormLift = require(ReplicatedStorage.Shared.StormLift)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
@@ -699,7 +700,8 @@ local function follow(s: CharState, slip: Slip, want: CFrame, up: Vector3?, clea
 			table.insert(ways, far)
 			local least = math.huge
 			for _, way in ways do
-				local hits = 0
+				-- a long way round the back in a quarter of a second looks like a snap: every radian counts as one more touch
+				local hits = math.abs(way.angle) + math.abs(way.yaw)
 				for i = 1, 7 do
 					hits += if clear(slipped(way, i / 8) * to) then 0 else 1
 				end
@@ -1229,13 +1231,19 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 			bolt.stop(at, met)
 			local storm = if full then WeaponPowers.DATA[name].burst.storm else nil
 			if storm then
-				WeaponFx.sand.storm(char, name, at)
+				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
+				local caught = StormLift.order(Weapons.inBox(char, CFrame.new(at), size, HIT_PLAYERS), at)
+				WeaponFx.sand.storm(char, name, at, caught)
 				if char ~= player.Character then
 					return
 				end
-				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
 				task.delay(storm.delay, function()
 					for _, target in Weapons.inBox(char, CFrame.new(at), size, HIT_PLAYERS) do
+						if not table.find(caught, target) then
+							table.insert(caught, target)
+						end
+					end
+					for _, target in caught do
 						hitFx(char, target, name, step)
 					end
 				end)

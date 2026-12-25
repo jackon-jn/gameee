@@ -313,14 +313,17 @@ OUTLINES = {
     "sword": (-1.24, 5.74, ((-.75, .75), (-1.2, 1.1), (-.7, .65), (-.25, .25), (-.14, .14), (-.1, .1))),
     "staff": (-3.53, 4.91, ((-.33, .33), (-.1, .1), (-.12, .12), (-1.05, 1.07), (-1.09, 1.12), (-.5, .51))),
 }
+DEEP = {"staff": (.1, .08, .1, .16, .4, .1)}  # front and back of each slice, as in Shared.WeaponGuard
 
 
 def outline(name):
     """Points of the outline, and which of them may brush the left arm and need less room (the hilt)."""
     low, high, slices = OUTLINES[name]
     points = np.array([[0, low, 0], [0, high, 0]] + [[x, low + (high - low) * (k + part) / 6, 0]
-                      for k, (a, b) in enumerate(slices) for part in (0.2, 0.7) for x in (a, (a + b) / 2, b)], float)
-    return points, points[:, 1] < 0.5
+                      for k, (a, b) in enumerate(slices) for part in (0.2, 0.7) for x in (a, (a + b) / 2, b)]
+                      + [[0, low + (high - low) * (k + part) / 6, z] for k, d in enumerate(DEEP.get(name, []))
+                         for part in (0.1, 0.4, 0.7, 1) for z in (-d, d)], float)
+    return points, (points[:, 1] < 0.5) & (points[:, 1] > -1.3)
 
 
 ROOM = 0.14  # studs the blade keeps from the body and the floor
@@ -348,6 +351,8 @@ def clear(out, hilt=True, weapon="sword"):
     boxes = [(T, C, (1, 1, 0.5)), (head, at(head, at(T, C, (0, 1, 0)), (0, 0.5, 0)), (0.6, 0.6, 0.6)),
              (*limb("LeftHip", (-1, -1, 0), (0.5, -1, 0)), (0.5, 1, 0.5)), (*limb("RightHip", (1, -1, 0), (-0.5, -1, 0)), (0.5, 1, 0.5)),
              (*limb("LeftShoulder", (-1, 0.5, 0), (-0.5, -0.5, 0)), (0.5, 1, 0.5))]
+    if weapon in DEEP:  # a long shaft also swings back along the arm that holds it (WeaponGuard.sleeve)
+        boxes.insert(0, (arm, at(arm, arm_at, (0, 0.45, 0)), (0.45, 0.5, 0.45)))
     w = np.exp(-0.5 * (np.arange(-9, 10) / 3) ** 2)
     w /= w.sum()
 
