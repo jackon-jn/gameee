@@ -25,6 +25,7 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local CombatHud = require(script.Parent.CombatHud)
+local Parkour = require(script.Parent.Parkour)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
@@ -1593,7 +1594,10 @@ local function stepDash()
 end
 
 -- Striking on the run: the body faces where the camera looks, as the blow does, and the legs run any way they like.
--- In first person also while standing: left to AutoRotate the body swings from side to side there, and the hands with it.
+-- In first person also while standing and until the weapon is back at rest: AutoRotate overshoots there while a heavy
+-- weapon still moves, and the body and the hands swing from side to side.
+local SETTLE = 2 -- seconds after a clip
+local settled = 0
 local aiming = false -- we switched AutoRotate off
 local function aim()
 	local char = player.Character
@@ -1603,7 +1607,11 @@ local function aim()
 		aiming = false
 		return
 	end
-	local on = s ~= nil and striking(s) and (walking(char) or ViewAngle.first()) and not char:GetAttribute("Planted")
+	if s and s.clip then
+		settled = os.clock() + SETTLE
+	end
+	local still = ViewAngle.first() and os.clock() < settled and not Parkour.state() and not humanoid.Sit
+	local on = s ~= nil and (still or striking(s) and walking(char)) and not char:GetAttribute("Planted")
 	if on and (aiming or humanoid.AutoRotate) then -- else the shift lock turns it already
 		aiming = true
 		humanoid.AutoRotate = false
