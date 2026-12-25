@@ -135,5 +135,22 @@ return function()
 	end
 	assert(C.roll(1) == C.LOOT[#C.LOOT].item and C.roll(0) == C.LOOT[1].item, "the roll's ends")
 
+	-- the eclipse: 1 to 2 hours from one start to the next, never at a steady beat, the same whenever a server asks
+	local from, to = C.eclipse(1_790_000_000)
+	local shortest, longest = math.huge, 0
+	for _ = 1, 500 do
+		assert(to - from == C.ECLIPSE.length, "an eclipse lasts its length")
+		assert(C.eclipse(from) == from and C.eclipse(to - 1) == from, "asked while it runs: the same one")
+		assert(C.eclipse(from - 1) == from, "asked just before it: that one")
+		local nextFrom, nextTo = C.eclipse(to)
+		local gap = nextFrom - from
+		assert(gap >= 3600 and gap <= 7200, `{gap} s from one eclipse to the next`)
+		shortest, longest = math.min(shortest, gap), math.max(longest, gap)
+		from, to = nextFrom, nextTo
+	end
+	assert(longest - shortest > 1800, "the gaps differ")
+	assert(C.ECLIPSE.length < C.GAP.min, "no rally falls due inside the eclipse it gave way to")
+	assert(C.ECLIPSE.fight < C.LIMIT and C.ECLIPSE.gold > 1 and C.ECLIPSE.gold <= 2, "the dark is short, the pay fair")
+
 	assert(C.TAKE_RANGE > 4 and C.TTL > 30 and C.MAX_OPEN >= 2, "loot can be walked to and taken")
 end

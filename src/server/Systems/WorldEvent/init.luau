@@ -8,8 +8,8 @@
 -- warden's first aid and gear from the limbs broken on it (Limbs); who only stood there gets nothing. The state is on
 -- workspace attributes, which every client reads: EventSite (a site id), EventBoss (a Bosses.MINI id), EventAt (server
 -- time the boss comes) and EventState ("Idle" | "Gathering" | "Active" | "Won" | "Lost"), written in that order; and
--- EventFire (where the site's fire is, only while it is out). In Studio, setting the workspace attribute EventForce to
--- a beacon site id starts one there at once.
+-- EventFire (where the site's fire is, only while it is out). Every hour or two a server-wide eclipse takes the place of
+-- one event (Eclipse). In Studio, setting the workspace attribute EventForce to a beacon site id starts one there at once.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,6 +25,7 @@ local MemoryBook = require(script.Parent.MemoryBook)
 local Waystones = require(script.Parent.Waystones)
 local Boss = require(script.Boss)
 local Credit = require(script.Credit)
+local Eclipse = require(script.Eclipse)
 local Fire = require(script.Fire)
 local Newcomers = require(script.Newcomers)
 
@@ -230,6 +231,10 @@ function WorldEvent.start()
 		if RunService:IsStudio() and type(forced) == "string" and not running then
 			workspace:SetAttribute("EventForce", nil)
 			light(forced)
+		end
+		local dark = Eclipse.step()
+		if dark and not running then
+			due = math.max(due, os.clock() + dark + between(C.GAP)) -- it takes one rally's place
 		end
 		if not running and os.clock() >= due then
 			rally()

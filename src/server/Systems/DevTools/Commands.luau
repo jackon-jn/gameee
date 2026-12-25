@@ -20,6 +20,7 @@ local RoamingMiniBoss = require(Systems.RoamingMiniBoss)
 local WeaponLab = require(Systems.WeaponLab)
 local WorldClock = require(Systems.WorldClock)
 local WorldEvent = require(Systems.WorldEvent)
+local Eclipse = require(Systems.WorldEvent.Eclipse)
 
 type Args = { [string]: any }
 type Run = (player: Player, args: Args) -> (boolean, string)
@@ -260,7 +261,7 @@ local Commands: { [string]: Run } = {
 		return WorldClock.forceWeather(args.id), `Weather {args.id}`
 	end,
 	eclipse = function(_player: Player, args: Args): (boolean, string)
-		WorldClock.forceEclipse(args.on)
+		Eclipse.force(args.on)
 		return true, `Eclipse {if args.on then "on" else "off"}`
 	end,
 	boss = function(_player: Player, args: Args): (boolean, string)
