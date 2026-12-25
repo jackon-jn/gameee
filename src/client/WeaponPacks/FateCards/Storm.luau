@@ -67,17 +67,6 @@ local function slam(frame: CFrame, s: number, at: Vector3, rich: number)
 	local middle = frame.Position
 	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.EMBER, s * 1.6)
 	Voice.slam(at)
-	-- light under the cracked card: seen only in the gaps between its pieces
-	local plate = Kit.part("Cracks")
-	plate.Material, plate.Color, plate.Transparency = Enum.Material.Neon, Stage.EMBER, 0
-	plate.Size = Vector3.new(0.66 * s, 1.3 * s, 0.03 * s)
-	plate.CFrame = frame
-	plate.Parent = Kit.folder()
-	Stage.run(LIE, function(t)
-		plate.Transparency = ease(t, LIE * 0.3, LIE)
-	end, function()
-		plate:Destroy()
-	end)
 	local up = frame.LookVector
 	if up.Y < 0 then
 		up = -up
@@ -155,7 +144,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, rich: number)
 		local _, size = Stage.box(first)
 		tall, half = size.Y, math.max(size.X, size.Z) / 2
 	end
-	local s = math.clamp((tall + 7) / TALL, 7.6, 14)
+	local s = math.clamp((tall + 10.5) / TALL, 9.4, 15)
 	local close = math.clamp(far - 2, 2, s * TALL / 2) -- how far this side of the target it reaches
 	local hinge = ground + ahead * (s * TALL - close) + Vector3.new(0, 0.12, 0)
 	local stand = CFrame.lookAlong(hinge, -ahead)

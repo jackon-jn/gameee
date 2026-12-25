@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
+local ViewAngle = require(Client.ViewAngle)
 local Stage = require(script.Parent.Stage)
 
 local Throw = {}
@@ -14,6 +15,7 @@ export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean
 
 local JOIN = 0.12 -- seconds until a card from the hand is on the real line of the shot
 local STICK = 0.13
+local SWING, SWUNG = 1.7, 0.17 -- studs a card swings out past the wielder's shoulder, and the seconds until it is back
 
 -- For every blow the edge of the card's disc in the space of the flight (its normal) and its spin (radians a second).
 local PLANES: { { normal: Vector3, spin: number, size: number } } = {
@@ -54,10 +56,13 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 
 	local born, off, goal = os.clock(), start - from, from
 	local shown, frame = start, disc
+	-- straight ahead it would fly hidden behind its own wielder: left and right in turn it goes round
+	local swing = flight:VectorToWorldSpace(Vector3.new(if step % 2 == 0 then -1 else 1, 0.45, 0))
+		* (if ViewAngle.first() then SWING * 0.3 else SWING)
 	local shed = 0
 	local function draw()
 		local age = os.clock() - born
-		shown = goal + off * (1 - math.min(age / JOIN, 1)) ^ 2
+		shown = goal + off * (1 - math.min(age / JOIN, 1)) ^ 2 + swing * math.sin(math.pi * math.min(age / SWUNG, 1))
 		frame = CFrame.new(shown) * disc * CFrame.Angles(0, 0, plane.spin * age)
 		local grown = size * math.clamp(0.55 + age / 0.1, 0.55, 1)
 		if piece then
@@ -80,7 +85,7 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 		end,
 		stop = function(at, met)
 			drawing:Disconnect()
-			goal, off = at, Vector3.zero
+			goal, off, swing = at, Vector3.zero, Vector3.zero
 			draw()
 			for _, ribbon in ribbons do
 				Kit.dropTrail(ribbon)

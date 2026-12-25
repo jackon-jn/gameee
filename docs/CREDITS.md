@@ -154,9 +154,9 @@ Tome menu looks (`src/shared/Looks.luau`):
 | What we use | Source | Author | URL |
 |---|---|---|---|
 | Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
+| Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
 | Blows 1, 5 and 6 and the idle of the Fate Cards (`src/shared/WeaponPacks/FateCards/Clips.luau`) | Made with Kimodo from a text description (not CC0) | generated for this game | - |
 | Blows 2, 3 and 4 of the Fate Cards in the same file | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
-| Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
 
 ## Free Roblox pack, no licence text stated
 
