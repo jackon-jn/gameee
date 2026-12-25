@@ -106,12 +106,13 @@ end
 
 local function shiftPressed()
 	local hum = humanoid
-	-- no dash under the title screen or the cinematic, with a sheet held up, or on the stag
+	-- no dash under the title screen or the cinematic, with a sheet held up, on the stag or on a board
 	if
 		hum
 		and player:GetAttribute("IntroDone")
 		and not player:GetAttribute("Reading")
 		and not player:GetAttribute("Riding")
+		and player:GetAttribute("Surfing") == nil
 	then
 		tryDash(hum, os.clock())
 	end
