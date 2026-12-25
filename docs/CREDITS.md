@@ -244,3 +244,7 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Heaven's Harp (weapon pack)
+
+The bow (`art/heavensharp/`, our own Blender model, skin and pictures) follows the look of a bow icon of Genshin Impact, HoYoverse. **To be changed before a public release.** Four bow moves were made with Kimodo; the other moves are CC0 clips from Mesh2Motion.
