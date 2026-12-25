@@ -57,7 +57,7 @@ function Ink.strip(parent: BasePart, count: number, texture: string, color: Colo
 		beam.Parent = parent
 		beams[i] = beam
 	end
-	return { nodes = nodes, beams = beams, last = { -1, -1, -1 }, over = if light > 0 then 0 else 0.012 }
+	return { nodes = nodes, beams = beams, last = { -1, -1, -1 }, over = if light > 0 then 0 else 0.048 / count }
 end
 
 -- Lays a strip along `path` (in the space of its parent). With `eye` (the camera in that space) the whole strip is one
@@ -234,12 +234,12 @@ function Ink.stroke(spec: Spec): Stroke
 	local rim = if light > 0 then Ink.strip(part, spec.count, WET, Ink.GLOW, 1) else nil
 	if rim then
 		for _, beam in rim.beams do
-			beam.ZOffset = -0.15
+			beam.ZOffset = -0.6 -- less, and a black piece, which is longer, can sort behind its own rim
 		end
 	end
 	if edge then
 		for _, beam in edge.beams do
-			beam.ZOffset = 0.3 -- it lies on the ink, which makes it bright on any ground
+			beam.ZOffset = 0.5 -- it lies on the ink, which makes it bright on any ground
 		end
 	end
 	local function follow()
@@ -279,8 +279,19 @@ function Ink.stroke(spec: Spec): Stroke
 		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye, point)
 	end
 
+	-- how near the camera is to the stroke
+	local function reach(): number
+		local eye = part.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+		local least = math.huge
+		for i = 0, 4 do
+			least = math.min(least, (space(0.1 + i * 0.2) - eye).Magnitude)
+		end
+		return least
+	end
+
 	local wet, dry, born = spec.wet or 0.2, spec.dry or 0.4, os.clock()
 	local age, drying, held, owed, look = 0, -1, spec.hold == true, 0, 1
+	local first: number? = nil -- `reach` when it was drawn
 	local link: RBXScriptConnection
 	follow()
 	face(0)
@@ -321,11 +332,18 @@ function Ink.stroke(spec: Spec): Stroke
 			end
 		end
 		face(head)
+		-- a runner's camera flies through what was left in the air: it clears out of the way, or it would black out the view
+		local seen = 1
+		if age > spec.draw and not spec.hold then
+			local now = reach()
+			first = first or now
+			seen = math.clamp((now / (first :: number) - 0.3) / 0.4, 0, 1)
+		end
 		local tail = math.max(k - 0.35, 0) / 0.65
-		Ink.wipe(body, tail * 1.1, head, math.max(k - 0.7, 0))
+		Ink.wipe(body, tail * 1.1, head, 1 - (1 - math.max(k - 0.7, 0)) * seen)
 		if edge then
 			-- the light goes first: bright while it is drawn, out when it dries
-			local glow = light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
+			local glow = seen * light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
 			Ink.wipe(edge, tail * 1.1, head, 1 - glow)
 			if rim then
 				Ink.wipe(rim, tail * 1.1, head, 1 - 0.45 * glow)
