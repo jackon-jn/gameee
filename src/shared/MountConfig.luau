@@ -9,6 +9,7 @@ export type Mount = {
 	short: string, -- on the touch button, and in lower case in toasts
 	kind: "Land", -- the client file that moves it (src/client/Systems/Mount/<kind>.luau)
 	unlock: string?, -- Player attribute that grants it; nil = only the save's `owned` does
+	price: number?, -- gold at the stable; nil = not for sale
 	trot: number, -- studs a second (a runner outside the hub does 16 to 26)
 	gallop: number,
 	accel: number, -- studs a second, each second
@@ -16,8 +17,9 @@ export type Mount = {
 	gallopTurn: number, -- share of that turn rate at a full gallop
 	jump: number, -- upward studs a second
 	seat: number, -- studs from the ground to the rider's root (the client seats the legs on the back)
-	sounds: { call: string, jump: string }, -- Sounds ids
-	skins: { [string]: { look: string } }, -- look = a key of Ecosystem.LOOK, which Ecosystem.Visuals builds
+	sounds: { call: string, jump: string, rear: string }, -- Sounds ids
+	-- One of the two: look = a key of Ecosystem.LOOK, which Ecosystem.Visuals builds; coat = an image on the horse mesh.
+	skins: { [string]: { look: string?, coat: string? } },
 	skin: string, -- worn until another is chosen
 }
 export type Saved = { owned: { [string]: boolean }, selected: string, skins: { [string]: string } }
@@ -35,9 +37,30 @@ MountConfig.MOUNTS = {
 		gallopTurn = 0.6,
 		jump = 54, -- clears about 7 studs under normal gravity, over a player's own jump
 		seat = 5.2,
-		sounds = { call = "Whoosh", jump = "Whoosh" },
+		sounds = { call = "Whoosh", jump = "Whoosh", rear = "Whoosh" },
 		skins = { Rune = { look = "Stag" } },
 		skin = "Rune",
+	},
+	Horse = {
+		name = "Horse",
+		short = "Horse",
+		kind = "Land",
+		price = 500, -- about two mini-bosses
+		trot = 30,
+		gallop = 55,
+		accel = 45,
+		turnRate = 2.6,
+		gallopTurn = 0.55,
+		jump = 54,
+		seat = 5.7,
+		sounds = { call = "HorseNeigh", jump = "HorseSnort", rear = "HorseNeigh" },
+		skins = {
+			Black = { coat = "rbxassetid://92967348946327" },
+			White = { coat = "rbxassetid://89753971094024" },
+			Brown = { coat = "rbxassetid://136363177703288" },
+			Zebra = { coat = "rbxassetid://113866443577092" },
+		},
+		skin = "Brown",
 	},
 } :: { [string]: Mount }
 MountConfig.DEFAULT = "Stag"
@@ -54,21 +77,39 @@ MountConfig.LEASH = 120 -- studs from its caller at which it leaves
 MountConfig.RIDE_RANGE = 10 -- studs: the Ride prompt's reach
 MountConfig.SERVER_RANGE = 16 -- what the server accepts (prompt reach + slack)
 MountConfig.DRAW_RANGE = 350 -- studs from the camera within which other riders' mounts are drawn
+MountConfig.DETAIL_RANGE = 150 -- and within which their legs move, kick up dust and sound
+MountConfig.STABLE_RANGE = 24 -- studs from the stable's prompt within which the server sells and changes mounts
+MountConfig.REAR_TIME = 1.4 -- seconds a mount stands on its hind legs
+MountConfig.REAR_COOLDOWN = 2.5 -- seconds from one rear to the next
 
--- The mount and skin a player calls: the one they selected, else the first they own; nil when they own none. `granted`
--- says whether they hold an unlock attribute.
-function MountConfig.chosen(saved: Saved, granted: (attribute: string) -> boolean): (string?, string?)
-	local function owns(id: string): boolean
-		local row = MountConfig.MOUNTS[id]
-		if not row then
-			return false
-		end
-		return saved.owned[id] == true or (row.unlock ~= nil and granted(row.unlock))
+-- True for a mount that exists and is the player's. `granted` says whether they hold an unlock attribute.
+function MountConfig.owns(saved: Saved, id: string, granted: (attribute: string) -> boolean): boolean
+	local row = MountConfig.MOUNTS[id]
+	if not row then
+		return false
 	end
-	local id: string? = if owns(saved.selected) then saved.selected else nil
+	return saved.owned[id] == true or (row.unlock ~= nil and granted(row.unlock))
+end
+
+-- Why a player with this much gold may not buy a mount, or nil when they may.
+function MountConfig.refuse(saved: Saved, id: string, granted: (attribute: string) -> boolean, gold: number): string?
+	local row = MountConfig.MOUNTS[id]
+	if not row or not row.price then
+		return "That mount is not for sale."
+	elseif MountConfig.owns(saved, id, granted) then
+		return "It is already yours."
+	elseif gold < row.price then
+		return `You need {row.price} gold.`
+	end
+	return nil
+end
+
+-- The mount and skin a player calls: the one they selected, else the first they own; nil when they own none.
+function MountConfig.chosen(saved: Saved, granted: (attribute: string) -> boolean): (string?, string?)
+	local id: string? = if MountConfig.owns(saved, saved.selected, granted) then saved.selected else nil
 	if not id then
 		for other in MountConfig.MOUNTS do
-			if owns(other) and (not id or other < id) then
+			if MountConfig.owns(saved, other, granted) and (not id or other < id) then
 				id = other
 			end
 		end

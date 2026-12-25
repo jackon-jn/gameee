@@ -1,6 +1,6 @@
 --!strict
--- What the rider reads and touches: a key bar at the bottom centre, or on touch three buttons in the touch row, where
--- Dash, Surf and the mount's stand on foot (Roblox's own jump button makes it jump). Built when a ride starts, rebuilt
+-- What the rider reads and touches: a key bar at the bottom centre, or on touch buttons in the touch row, where Dash,
+-- Surf and the mount's stand on foot, and one above them (Roblox's own jump button makes it jump). Built when a ride starts, rebuilt
 -- when the input device changes, gone when the ride ends.
 local UserInputService = game:GetService("UserInputService")
 
@@ -12,14 +12,16 @@ local GALLOP_SLOT, LOOK_SLOT, OFF_SLOT = 4, 5, 6 -- in the touch row
 export type Actions = {
 	gallop: (on: boolean) -> (),
 	lookBack: (on: boolean) -> (),
+	rear: () -> (),
 	getOff: () -> (),
 }
 
 local KEYS = {
 	{ "Gallop", "Shift", "L3" },
 	{ "Jump", "Space", "A" },
-	{ "Look back", "Tab", "R3" },
-	{ "Get off", "Y", "B" },
+	{ "Rear", "E", "Y" },
+	{ "Look back", "R", "R3" },
+	{ "Get off", "Q", "B" },
 }
 
 local Hud = {}
@@ -90,6 +92,9 @@ local function touchButtons(screen: ScreenGui, actions: Actions)
 	end
 	make("Get off", OFF_SLOT).Activated:Connect(actions.getOff)
 	whileHeld(make("Look back", LOOK_SLOT), actions.lookBack)
+	local rear = make("Rear", GALLOP_SLOT)
+	rear.Position -= UDim2.fromOffset(0, 64)
+	rear.Activated:Connect(actions.rear)
 
 	-- A tap turns the gallop on and off, so the thumb is free for the camera.
 	local gallop, on = make("Gallop", GALLOP_SLOT), false

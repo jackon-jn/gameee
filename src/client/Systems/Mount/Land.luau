@@ -14,6 +14,7 @@ local LEAN, MAX_LEAN = 0.05, 0.15 -- radians of roll per radian a second of turn
 local WADE = 3.5 -- studs of water over the hooves that end the ride
 local NOSE = 3.5 -- studs from the rider to the mount's nose
 local STEP = 2.2 -- studs over the hooves: a wall is felt for from here, lower things are stepped on
+local HEAD_ON = 0.8 -- how squarely a wall must be met to stop at it; at 45 degrees (0.71) the mount slides along
 local BRAKE = 0.1 -- seconds ahead a wall is felt for
 local STAIR = MountConfig.STEEP / math.sqrt(1 - MountConfig.STEEP ^ 2) -- studs the steepest climbable stair goes back per stud up
 
@@ -32,6 +33,7 @@ export type Ride = {
 	vy: number,
 	onGround: boolean,
 	hopping: boolean,
+	rearing: number, -- os.clock until which it stands on its hind legs
 	lastPos: Vector3,
 	charactersAt: number,
 	conns: { RBXScriptConnection },
@@ -90,7 +92,8 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 	-- where to: looking back, the mount holds its line
 	local was = r.heading
 	local move = r.hum.MoveDirection
-	local wish = if held.stopped or move.Magnitude < 0.1 then Vector3.zero elseif held.lookBack then was else flat(move)
+	local still = held.stopped or os.clock() < r.rearing or move.Magnitude < 0.1
+	local wish = if still then Vector3.zero elseif held.lookBack then was else flat(move)
 	if r.onGround then
 		local wanted = if wish == Vector3.zero then 0 else MountConfig.topSpeed(row, held.gallop)
 		r.speed = MountConfig.nextSpeed(row, r.speed, wanted, dt)
@@ -99,7 +102,7 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 
 	local wall = wallAhead(r, pos, NOSE + r.speed * BRAKE)
 	if wall then
-		if -wall.Normal:Dot(r.heading) > 0.7 then -- head-on: pull up with the nose just short of it
+		if -wall.Normal:Dot(r.heading) > HEAD_ON then -- pull up with the nose just short of it
 			r.speed = math.min(r.speed, math.max(0, wall.Distance - NOSE) / BRAKE)
 		else -- along it
 			local slide = flat(r.heading - wall.Normal * r.heading:Dot(wall.Normal))
@@ -126,8 +129,18 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 	return nil
 end
 
+-- Pulls up and stands on the hind legs. False when it cannot now.
+function Land.rear(r: Ride): boolean
+	local since = os.clock() - (r.rearing - MountConfig.REAR_TIME)
+	if not r.onGround or since < MountConfig.REAR_COOLDOWN then
+		return false
+	end
+	r.rearing = os.clock() + MountConfig.REAR_TIME
+	return true
+end
+
 function Land.jump(r: Ride)
-	if r.onGround then
+	if r.onGround and os.clock() >= r.rearing then
 		r.onGround, r.hopping = false, true
 		r.vy = r.row.jump
 		Sounds.play(r.row.sounds.jump, r.root, 0.3)
