@@ -238,8 +238,29 @@ end
 
 local BUNTING_LENGTH = 34 -- of the model, in studs
 
--- Models whose lanterns light the ground; on the others they only glow.
-local LIT = { StreetLamp = true, Gatehouse = true, MarketGate = true, BridgeHouse = true }
+-- Where the lanterns of the big meshes hang, in the model's own space: a light on the merged mesh itself would sit at
+-- the mesh's centre, inside the masonry.
+local LAMPS: { [string]: { Vector3 } } = {
+	Gatehouse = { V3(-14.7, 10.4, -9), V3(14.7, 10.4, -9), V3(-14.7, 10.4, 9), V3(14.7, 10.4, 9) },
+	MarketGate = { V3(-16.8, 10.4, -9.3), V3(16.8, 10.4, -9.3) },
+	BridgeHouse = { V3(-13, 9.4, -9.3), V3(13, 9.4, -9.3), V3(0, 19, 0) },
+}
+
+-- By day a lantern is pale unlit glass and a window blue-grey; at night NightGlow lights them.
+local DAY_LANTERN, DAY_PANE = Color3.fromRGB(214, 194, 158), Color3.fromRGB(62, 74, 92)
+
+-- The hub's own ground (HubGround) in the pilot: { with the district, without it }.
+local PAVING: { [string]: { string } } = {
+	Plaza = { "PlazaPaving", "Paving" },
+	AvenueWest = { "PlazaPaving", "Cobble" },
+	AvenueSouth = { "PlazaPaving", "Cobble" },
+}
+
+-- The default camera stops only at opaque, collidable parts, and here the walls are walk-through meshes and the
+-- collision boxes are invisible. So each box hides an opaque core, set back deeper than the 2-stud window recesses.
+local CORE_INSET = 2.5
+local CORE_TOP = { Tower = 6, Pier = 6 } -- studs below the box's top: these end in a parapet that is open above
+local NO_CORE = { Turret = true } -- round: a square core would show
 
 -- Small or thin pieces beside a wall that already casts a shadow.
 local NO_SHADOW =
@@ -248,6 +269,27 @@ local NO_SHADOW =
 -- A piece of the capital kit, named like its asset.
 local function asset(name: string, parent: Instance, cf: CFrame, scale: Vector3?): Model
 	return HK.place("Cap_" .. name, parent, cf, scale, name)
+end
+
+local function cameraCore(Kit: any, box: BasePart)
+	local top = CORE_TOP[box.Name] or 0.5
+	local size = box.Size - V3(2 * CORE_INSET, top + 0.5, 2 * CORE_INSET)
+	if NO_CORE[box.Name] or math.min(size.X, size.Y, size.Z) < 2 then
+		return
+	end
+	local cf = box.CFrame * CFrame.new(0, (0.5 - top) / 2, 0)
+	local core = Kit.part(box.Parent, "CameraCore", size, cf, "CastleAshlar", true)
+	core.CanTouch = false
+	core.CastShadow = false
+end
+
+local function pave(Kit: any, hub: Instance, which: number)
+	for _, d in (hub:FindFirstChild("Streets") :: Instance):GetDescendants() do
+		local looks = PAVING[d.Name]
+		if looks and d:IsA("BasePart") then
+			Kit.apply(d, looks[which])
+		end
+	end
 end
 
 -- Masonry down to the lowest corner, where the ground falls more than the `base` studs a mesh reaches below its floor.
@@ -446,6 +488,7 @@ return function(Kit: any, mode: string?): string
 
 	if mode == "revert" then
 		own:Destroy()
+		pave(Kit, hub, 2)
 		local pads = oldPads(hub, own, false)
 		local n, lost = putBack(archive)
 		return `reverted: {n} things put back, {lost} without a home, {pads} old pads on`
@@ -494,7 +537,14 @@ return function(Kit: any, mode: string?): string
 	end
 	for _, g in GATES do
 		local cf = CFrame.new(g.at.X, HL.groundY(g.at.X, g.at.Y), g.at.Y) * CFrame.Angles(0, math.rad(g.yaw), 0)
-		asset(g.asset, if g.asset == "Gatehouse" then gate else own, cf)
+		local model = asset(g.asset, if g.asset == "Gatehouse" then gate else own, cf)
+		for _, at in LAMPS[g.asset] do
+			local lamp = Kit.part(model, "LampLight", Vector3.one, cf * CFrame.new(at), "Iron", false)
+			lamp.Transparency = 1
+			P.night(lamp)
+			Kit.light(lamp, P.WARM, 12, 1.6) -- the bright inner light
+			Kit.light(lamp, P.WARM, 36, 0.9) -- and the wide soft one
+		end
 	end
 	for _, s in CL.SPANS do
 		if s.sign then -- on the market gate's blank board, read from the plaza
@@ -516,16 +566,21 @@ return function(Kit: any, mode: string?): string
 		if d:IsA("BasePart") then
 			d.CanTouch = d:IsA("SpawnLocation")
 			d.CastShadow = d.CastShadow and not NO_SHADOW[d.Name]
-			if d.Name == "Glass" then
-				P.night(d, Glow.NIGHT_WINDOW)
+			if d:GetAttribute("Collision") then
+				cameraCore(Kit, d)
+			elseif d.Name == "Glass" then
+				d.Color = DAY_PANE
+				P.night(d, Glow.NIGHT_WINDOW:Lerp(Color3.new(), 0.3)) -- softer: these fronts are mostly window
 			elseif d.Name == "Glow" then
+				d.Material, d.Color = Enum.Material.SmoothPlastic, DAY_LANTERN
 				P.night(d)
-				if d.Parent and LIT[d.Parent.Name] then
+				if d.Parent and d.Parent.Name == "StreetLamp" then
 					Kit.light(d, P.WARM, 30, 1.1)
 				end
 			end
 		end
 	end
+	pave(Kit, hub, 1)
 	local pads = oldPads(hub, own, true)
 	return `{P.countParts(own)} parts, {moved} things archived, {pads} old pads off\nleft standing: {table.concat(
 		left,
