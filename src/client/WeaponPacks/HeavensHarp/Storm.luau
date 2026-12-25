@@ -17,7 +17,7 @@ local ARRIVE = 1.35 -- the wall is in the middle of the target
 local ROLL = 0.42 -- seconds it needs to get there
 local BEYOND = 0.75 -- seconds it goes on behind it
 local PEGS = 8
-local CROWN = 0.62 -- the ring above is this much of the ring of pegs
+local CROWN = 1.16 -- the ring above is this much of the ring of pegs
 local FRONTS = { { back = 0, size = 1 }, { back = 3.2, size = 0.86 }, { back = 6, size = 0.7 } }
 
 local rng = Random.new()

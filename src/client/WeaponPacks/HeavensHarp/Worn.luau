@@ -25,6 +25,8 @@ local PULLS: { { { number } } } = {
 	{ { 0.34, 0.78 } },
 	{ { 0.3, 1.22 } },
 }
+-- Before the two heavy shots the sound gathers: seconds after the start at which a ring closes on the bow.
+local GATHER: { [number]: { number } } = { [5] = { 0.34 }, [6] = { 0.24, 0.5, 0.76 } }
 local LOST = 0.3 -- seconds without a frame after which it is over
 local SWELL = 1.7 -- seconds from one swell to the next
 local BROKEN = 1
@@ -328,6 +330,19 @@ function Worn.swing(char: Model, blow: number, speed: number)
 		rig.busy, rig.roll = now + pulls[#pulls][2] / speed + 0.22, math.rad(ROLLS[blow])
 		for _, pull in pulls do
 			table.insert(rig.pulls, { from = now + pull[1] / speed, to = now + pull[2] / speed, rung = false })
+		end
+		local gather: { number } = GATHER[blow] or {}
+		for i, wait in gather do
+			task.delay(wait / speed, function()
+				local frame, torso = Worn.frame(char), torsoOf(char)
+				if frame and torso then
+					local way = ahead(char, torso)
+					local wide = if ViewAngle.first() then 1.5 else 2.4 + 0.5 * i
+					local from = CFrame.lookAt(frame.Position + way * 2.6, frame.Position)
+						* CFrame.Angles(-math.pi / 2, 0, 0)
+					Rings.open(from, i + 1, wide * rig.scale, 0.35, 0.42 / speed, 1.8)
+				end
+			end)
 		end
 	end
 end
