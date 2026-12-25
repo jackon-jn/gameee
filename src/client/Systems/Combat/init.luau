@@ -31,6 +31,7 @@ local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local SoulKit = require(script.Parent.Parent.WeaponFx.SoulKit)
 local WeaponFx = require(script.Parent.Parent.WeaponFx)
+local WeaponPacks = require(script.Parent.Parent.WeaponPacks)
 
 local Back = require(script.Back)
 local FistStyle = require(script.FistStyle)
@@ -260,6 +261,16 @@ local function styleOf(char: Model): string?
 	return if type(id) == "string" and WeaponStyles.DATA[id] then id else nil
 end
 
+-- The hooks of the weapon in `char`'s hands and what they get; nil when it is no pack or its model is not there yet.
+local function packOf(char: Model): (WeaponPacks.Pack?, WeaponPacks.Held?)
+	local s = states[char]
+	local pack = WeaponPacks.of(s and s.name)
+	if not (pack and s and s.look) then
+		return nil, nil
+	end
+	return pack, { char = char, root = s.look.root, left = s.look.left, scale = tierScale() }
+end
+
 local function setTrails(s: CharState, on: boolean)
 	if on ~= s.trailOn then
 		s.trailOn = on
@@ -326,8 +337,17 @@ local function startClip(char: Model, name: string, step: number)
 		s.speed = Weapons.speed(char, data)
 		local id = styleOf(char)
 		if id and root then
-			WeaponFx.swing(char, id, step, clip, tierScale(), s.speed)
-			Voice.swing(root, id, clip, heavy, volume, s.speed)
+			local pack, held = packOf(char)
+			if pack and held and pack.swing then
+				pack.swing(held, step, clip, s.speed, s.whole)
+			else
+				WeaponFx.swing(char, id, step, clip, tierScale(), s.speed)
+			end
+			if pack and held and pack.voice and pack.voice.swing then
+				pack.voice.swing(held, step, clip, heavy, s.speed)
+			else
+				Voice.swing(root, id, clip, heavy, volume, s.speed)
+			end
 		end
 	end
 end
@@ -362,13 +382,21 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 	local heavy = isHeavy(data, step) and not stab
 	local scale = tierScale()
 	local id = styleOf(attacker)
-	local painted = id ~= nil and WeaponFx.ready(id)
-	if id and painted then
+	local pack, held = packOf(attacker)
+	local own = pack ~= nil and pack.hit ~= nil
+	local painted = own or (id ~= nil and WeaponFx.ready(id))
+	if pack and held and pack.hit then
+		pack.hit(held, target, at, step, stab, heavy)
+	elseif id and painted then
 		WeaponFx.hit(attacker, id, target, at, step, stab, scale)
 	end
 	if id then
 		if moment == 1 or not stab then
-			Voice.hit(at, id, heavy, step == data.hits)
+			if pack and pack.voice and pack.voice.hit then
+				pack.voice.hit(at, step, heavy, step == data.hits)
+			else
+				Voice.hit(at, id, heavy, step == data.hits)
+			end
 		end
 		local drains = id == SOUL
 		if drains and s and s.look and stab and moment > 1 then
@@ -460,6 +488,24 @@ local STAND_WAIT, WALK_WAIT = 6, 3.5 -- seconds armed after the last clip, stand
 local FORM = { 0.62, 1.1 } -- seconds into the summon at which the sword begins to form in the hand and is done
 -- when the hand is over the shoulder (seconds into `away`), and how long the weapon takes to the back and off it
 local BACK = { wait = 0.34, go = 0.26, leave = 0.12 }
+
+-- The weapon `id` comes off the back.
+local function comesOff(char: Model, id: string, root: BasePart)
+	local pack, held = packOf(char)
+	if id == SOUL then
+		WeaponFx.souls.draw(char, id, root, tierScale())
+	elseif id == SAND then
+		WeaponFx.sand.draw(char, root)
+	elseif pack and held and pack.draw then
+		pack.draw(held)
+	end
+	if pack and pack.voice and pack.voice.stow then
+		pack.voice.stow(root, false)
+	else
+		Voice.stow(root, id, false)
+	end
+end
+
 local function stow(
 	s: CharState,
 	set: WeaponAnims.Set,
@@ -482,12 +528,7 @@ local function stow(
 			if leaving then
 				s.clip, s.step = nil, nil
 			end
-			if id == SOUL then
-				WeaponFx.souls.draw(char, id, look.root, tierScale())
-			elseif id == SAND then
-				WeaponFx.sand.draw(char, look.root)
-			end
-			Voice.stow(look.root, id, false)
+			comesOff(char, id, look.root)
 		elseif s.clip == nil or handsBusy then
 			s.stowed = true
 			s.clip, s.step = nil, nil
@@ -599,15 +640,17 @@ local function track(char: Model, key: Instance, name: string): CharState
 					elseif name == SAND then
 						WeaponFx.sand.reveal(char, name, look.root)
 					end
+					local pack, held = packOf(char)
+					if pack and held and pack.reveal then
+						pack.reveal(held)
+					end
+					if pack and held and pack.voice and pack.voice.reveal then
+						pack.voice.reveal(held)
+					end
 				else
 					s.backed, s.shown = 1, 1 -- it comes off the back
 					playClip(s, set.draw :: WeaponAnims.Clip, #set.combo + 2)
-					if name == SOUL then
-						WeaponFx.souls.draw(char, name, look.root, tierScale())
-					elseif name == SAND then
-						WeaponFx.sand.draw(char, look.root)
-					end
-					Voice.stow(root, name, false)
+					comesOff(char, name, look.root)
 				end
 			end)
 		end
@@ -658,7 +701,12 @@ local function onGuard(char: Model, s: CharState)
 		Kit.play("punch", root)
 	elseif s.name then
 		s.jolt = 1
-		WeaponFx.block.hit(s.name, root, kind, tierScale(), mine)
+		local pack, held = packOf(char)
+		if pack and held and pack.block then
+			pack.block(held, kind, mine)
+		else
+			WeaponFx.block.hit(s.name, root, kind, tierScale(), mine)
+		end
 	end
 	if mine then
 		local now = os.clock()
@@ -800,7 +848,15 @@ function Combat.bodyPose(
 		table.insert(s.layers, guard)
 		local root = rootOf(char)
 		if root then
-			WeaponFx.block.raise(root)
+			local pack, held = packOf(char)
+			if pack and held and pack.raise then
+				pack.raise(held)
+			else
+				WeaponFx.block.raise(root)
+			end
+			if pack and held and pack.voice and pack.voice.raise then
+				pack.voice.raise(held)
+			end
 		end
 	end
 	local source: Layer | string = "stance"
@@ -1025,7 +1081,12 @@ local function wearBack(char: Model, rig: Rig, s: CharState?, dt: number)
 		end
 	)
 	if put then
-		task.delay(0.12, Voice.stow, root, worn, true)
+		local pack = WeaponPacks.of(worn)
+		if pack and pack.voice and pack.voice.stow then
+			task.delay(0.12, pack.voice.stow, root, true)
+		else
+			task.delay(0.12, Voice.stow, root, worn, true)
+		end
 	end
 end
 
@@ -1123,6 +1184,9 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	s.seat = at
 	grip.C0 = rightArm:Inverse() * at
+	if s.look and s.look.left then
+		Look.second(s.look, inTorso(rig.LeftShoulder), set.leftWrist or 0, at, s.backed)
+	end
 	show(poseOf(rig, root, at))
 end
 
@@ -1241,6 +1305,54 @@ local function wayTo(char: Model, root: BasePart, range: number): Vector3
 	return if way.Magnitude > 1 then way.Unit else flatLook()
 end
 
+-- The summon of a full blade of `name` with its middle at `at`: everyone near is caught, by the same rules as on the
+-- server (Systems/Combat). The local fighter sees their hits here, the others get `Combat.Hit`.
+local function storm(char: Model, name: string, step: number, at: Vector3)
+	local rules = WeaponPowers.DATA[name] and WeaponPowers.DATA[name].burst.storm
+	if not rules then
+		return
+	end
+	local size = Vector3.new(rules.radius * 2, rules.radius * 1.4, rules.radius * 2)
+	local caught = {}
+	for _, target in Weapons.inBox(char, CFrame.new(at), size, true) do
+		if not target:HasTag(CivilianConfig.TAG) then
+			table.insert(caught, target)
+		end
+	end
+	StormLift.order(caught, at)
+	local pack, held = packOf(char)
+	if not WeaponPacks.of(name) then
+		WeaponFx.sand.storm(char, name, at, caught)
+	else
+		local ground = WeaponFx.sand.carryAll(at, caught, rules)
+		if pack and held and pack.storm then
+			pack.storm(held, ground, caught)
+		end
+	end
+	if char ~= player.Character then
+		return
+	end
+	local function strike()
+		for _, target in caught do
+			if target.Parent and mayHit(char, target) then
+				hitFx(char, target, name, step)
+			end
+		end
+	end
+	for _, when in rules.beats or {} :: { number } do
+		task.delay(when, strike)
+	end
+	task.delay(rules.delay, function()
+		local near = Vector3.new(rules.blast * 2, size.Y, rules.blast * 2)
+		for _, target in Weapons.inBox(char, CFrame.new(at), near, true) do
+			if not target:HasTag(CivilianConfig.TAG) and not table.find(caught, target) then
+				table.insert(caught, target)
+			end
+		end
+		strike()
+	end)
+end
+
 -- Draws the shot of hit `step`; the server flies its own. The local player's sparks come at once where it ends, the
 -- others' with Combat.Hit.
 local function throw(char: Model, name: string, step: number, way: Vector3, full: boolean)
@@ -1250,40 +1362,23 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 		return
 	end
 	local from = root.Position
-	local staff = if s and s.look then s.look.root else nil
-	local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
-	local bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
+	local pack, held = packOf(char)
+	local bolt
+	if pack and held and pack.throw then
+		local hand = held.left or held.root
+		local head = hand.CFrame * CFrame.new(pack.head or Vector3.new(0, WeaponStyles.DATA[name].reach, 0))
+		bolt = pack.throw(held, head, way, shot, step, full)
+	else
+		local staff = if s and s.look then s.look.root else nil
+		local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
+		bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
+	end
 	Shots.fly(char, shot, way, true, {
 		moved = bolt.move,
 		done = function(at, targets, met)
 			bolt.stop(at, met)
-			local storm = if full then WeaponPowers.DATA[name].burst.storm else nil
-			if storm then
-				local size = Vector3.new(storm.radius * 2, storm.radius * 1.4, storm.radius * 2)
-				local caught = {}
-				for _, target in Weapons.inBox(char, CFrame.new(at), size, true) do
-					if not target:HasTag(CivilianConfig.TAG) then
-						table.insert(caught, target)
-					end
-				end
-				StormLift.order(caught, at)
-				WeaponFx.sand.storm(char, name, at, caught)
-				if char ~= player.Character then
-					return
-				end
-				task.delay(storm.delay, function()
-					local near = Vector3.new(storm.blast * 2, size.Y, storm.blast * 2)
-					for _, target in Weapons.inBox(char, CFrame.new(at), near, true) do
-						if not table.find(caught, target) then
-							table.insert(caught, target)
-						end
-					end
-					for _, target in caught do
-						if mayHit(char, target) then
-							hitFx(char, target, name, step)
-						end
-					end
-				end)
+			if full and WeaponPowers.DATA[name].burst.storm then
+				storm(char, name, step, at)
 			elseif char == player.Character then
 				for _, target in targets do
 					if mayHit(char, target) then
@@ -1569,6 +1664,12 @@ function Combat.start()
 	Net.onClient("Combat.Shot", function(thrower: Instance, name: string, step: number, way: Vector3, full: boolean)
 		if thrower and thrower:IsA("Model") and thrower ~= player.Character then
 			throw(thrower, name, step, way, full)
+		end
+	end)
+	Net.onClient("Combat.Storm", function(attacker: Instance, name: string, at: Vector3)
+		local data = Weapons.DATA[name]
+		if attacker and attacker:IsA("Model") and data and data.hits then
+			storm(attacker, name, data.hits, at)
 		end
 	end)
 	Net.onClient("Combat.Hit", function(attacker: Instance, target: Instance, name: string, step: number)

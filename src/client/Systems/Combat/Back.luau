@@ -10,6 +10,7 @@ local Client = script.Parent.Parent.Parent
 local SandKit = require(Client.WeaponFx.SandKit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local WeaponModels = require(Client.WeaponModels)
+local WeaponPacks = require(Client.WeaponPacks)
 
 local Back = {}
 
@@ -17,6 +18,7 @@ type Worn = {
 	id: string,
 	folder: Folder,
 	weld: Weld,
+	second: Weld?, -- the left one of a pair
 	parts: { BasePart },
 	from: CFrame?, -- Torso space: where it comes from
 	axis: Vector3?, -- what it turns about on the way
@@ -92,6 +94,12 @@ function Back.between(hand: CFrame, back: CFrame, k: number, axis: Vector3?): (C
 	return CFrame.new(at) * turn, about
 end
 
+-- `at` (Torso space) seen in a mirror between left and right: where the left one of a pair lies.
+function Back.mirror(at: CFrame): CFrame
+	local x, y, z, a, b, c, d, e, f, g, h, i = at:GetComponents()
+	return CFrame.new(-x, y, z + 0.12, a, -b, -c, -d, e, f, -g, h, i)
+end
+
 local function dress(char: Model, id: string, torso: BasePart): Worn?
 	if not WeaponModels.ready(id) then
 		task.spawn(WeaponModels.load, id) -- it is there a moment later
@@ -107,18 +115,36 @@ local function dress(char: Model, id: string, torso: BasePart): Worn?
 	weld.Part0, weld.Part1 = torso, root
 	weld.Parent = root
 	root.Parent = folder
-	local model = WeaponModels.attach(id, root, CFrame.new(), folder)
+	local model = WeaponModels.attach(id, root, CFrame.new(), folder, "right")
 	local parts: { BasePart } = {}
 	local pieces: { Instance } = if model then model:GetChildren() else {}
+	local pack = WeaponPacks.of(id)
+	local second: Weld?, twin: Model? = nil, nil
+	if pack and pack.left then
+		local left = root:Clone()
+		left:ClearAllChildren()
+		local joint = Instance.new("Weld")
+		joint.Part0, joint.Part1 = torso, left
+		joint.Parent = left
+		left.Parent = folder
+		second, twin = joint, WeaponModels.attach(id, left, CFrame.new(), folder, "left")
+		if twin then
+			for _, part in twin:GetChildren() do
+				table.insert(pieces, part)
+			end
+		end
+	end
 	for _, part in pieces do
 		if part:IsA("BasePart") then
 			table.insert(parts, part)
 		end
 	end
 	folder.Parent = char
-	local new: Worn = { id = id, folder = folder, weld = weld, parts = parts, t = 0 }
+	local new: Worn = { id = id, folder = folder, weld = weld, second = second, parts = parts, t = 0 }
 	if model and id == SandKit.ID then
 		new.aura = SandKit.wear(model, root)
+	elseif model and pack and pack.back then
+		new.aura = pack.back(model, root, twin)
 	end
 	return new
 end
@@ -168,6 +194,9 @@ function Back.step(
 		at = WeaponGuard.out(at, solid, blocks())
 	end
 	now.weld.C0 = at
+	if now.second then
+		now.second.C0 = Back.mirror(at)
+	end
 	for _, part in now.parts do
 		part.LocalTransparencyModifier = if near then 1 else 0
 	end
