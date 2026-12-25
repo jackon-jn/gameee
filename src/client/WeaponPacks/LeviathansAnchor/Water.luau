@@ -3,6 +3,7 @@
 -- art/leviathansanchor. This module loads them, moves them with one loop, and throws drops.
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
@@ -131,7 +132,20 @@ end
 
 function Water.piece(name: string): MeshPart?
 	local part = built[name]
-	return if part then part:Clone() else nil
+	if not part then
+		return nil
+	end
+	local one = part:Clone()
+	local skin = one:FindFirstChildOfClass("SurfaceAppearance")
+	if skin and Water.SHAPES[name].skin == "Water" then
+		skin.EmissiveStrength = 1.3 * Water.night()
+	end
+	return one
+end
+
+-- 0 by day, 1 at night: dark water would be black without a faint light of its own.
+function Water.night(): number
+	return 1 - math.clamp(Lighting:GetSunDirection().Y * 5, 0, 1)
 end
 
 function Water.room(extra: number): boolean

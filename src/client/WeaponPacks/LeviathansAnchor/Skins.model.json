@@ -9,8 +9,8 @@
 				"MetalnessMapContent": "rbxassetid://81097295228329",
 				"RoughnessMapContent": "rbxassetid://109657017452870",
 				"NormalMapContent": "rbxassetid://136877247810428",
-				"EmissiveMaskContent": "rbxassetid://140565192720563",
-				"EmissiveStrength": 0.8,
+				"EmissiveMaskContent": "rbxassetid://109657017452870",
+				"EmissiveStrength": 0,
 				"EmissiveTint": [
 					1,
 					1,
@@ -43,8 +43,8 @@
 				"MetalnessMapContent": "rbxassetid://81097295228329",
 				"RoughnessMapContent": "rbxassetid://109657017452870",
 				"NormalMapContent": "rbxassetid://136877247810428",
-				"EmissiveMaskContent": "rbxassetid://140565192720563",
-				"EmissiveStrength": 0.8,
+				"EmissiveMaskContent": "rbxassetid://109657017452870",
+				"EmissiveStrength": 0,
 				"EmissiveTint": [
 					1,
 					1,
@@ -60,8 +60,8 @@
 				"MetalnessMapContent": "rbxassetid://81097295228329",
 				"RoughnessMapContent": "rbxassetid://109657017452870",
 				"NormalMapContent": "rbxassetid://136877247810428",
-				"EmissiveMaskContent": "rbxassetid://140565192720563",
-				"EmissiveStrength": 0.8,
+				"EmissiveMaskContent": "rbxassetid://109657017452870",
+				"EmissiveStrength": 0,
 				"EmissiveTint": [
 					1,
 					1,
@@ -91,7 +91,9 @@
 			"Properties": {
 				"ColorMapContent": "rbxassetid://104770520302470",
 				"RoughnessMapContent": "rbxassetid://99224463552901",
-				"NormalMapContent": "rbxassetid://140181518000395"
+				"NormalMapContent": "rbxassetid://140181518000395",
+				"EmissiveMaskContent": "rbxassetid://99224463552901",
+				"EmissiveStrength": 0
 			}
 		}
 	]

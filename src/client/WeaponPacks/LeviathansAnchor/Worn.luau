@@ -202,8 +202,11 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			if skins.Gem then
 				skins.Gem.EmissiveStrength = 0.05 + level * (1 + 1.6 * shown + 1.5 * state.flush)
 			end
-			for _, skin in skins do
+			for name, skin in skins do
 				skin.Color = COLD:Lerp(Color3.new(1, 1, 1), level)
+				if name ~= "Gem" then
+					skin.EmissiveStrength = 0.9 * level * Water.night()
+				end
 			end
 			light.Brightness = if off then 0 else level * eyes * (0.1 + 0.25 * shown + 0.25 * state.flush)
 			drip.Rate = if off then 0 else level * eyes * (7 + 16 * shown + 50 * state.flush)
