@@ -80,7 +80,10 @@ end
 local function release(s: Shot, restoreView: boolean)
 	RunService:UnbindFromRenderStep(STEP)
 	shot = nil
-	(s.light.Parent :: Instance):Destroy()
+	local front = s.light.Parent -- gone already when the root was destroyed under us
+	if front then
+		front:Destroy()
+	end
 	gameSettings.RotationType = s.rotation
 	setDof(s, 0)
 	if restoreView or math.abs(s.camera.FieldOfView - s.writtenFov) < 0.01 then -- not a view the new owner has set

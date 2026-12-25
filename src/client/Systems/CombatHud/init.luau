@@ -261,7 +261,7 @@ local function layout()
 			and (item or not riding)
 			and not aside
 		if not view.frame.Visible then
-			if item then
+			if item or aside then
 				view.count.Visible = false
 			elseif id == "Attack" then -- the hits to the weapon's power still show, over the skills
 				view.count.Position = if touch
