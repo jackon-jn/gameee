@@ -11,11 +11,11 @@ LightingPresetConfig.GOLDEN_TO = 17.2
 -- open land use it; lairs, far landmarks and the night keep their own dark moods (Ambience/Moods, Kingdoms).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.22,
-		color = Color3.fromRGB(242, 206, 160), -- honey-cream haze near the ground
-		decay = Color3.fromRGB(240, 196, 160), -- pale peach horizon: far hills fade to cream, not terracotta
-		glare = 0.9,
-		haze = 1.2,
+		density = 0.28,
+		color = Color3.fromRGB(228, 188, 160), -- pale peach: on screen it lands a step redder
+		decay = Color3.fromRGB(230, 192, 160), -- peach horizon, soft on the sea's edge
+		glare = 0.3,
+		haze = 2,
 	},
 	lighting = {
 		brightness = 2.8,
@@ -29,8 +29,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(255, 240, 216),
 	},
 	sunRays = { intensity = 0.2 },
-	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
-	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
+	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
+	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(235, 238, 235), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -84,21 +84,21 @@ LightingPresetConfig.CAPITAL = {
 -- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the
 -- light about (120, 44, 9). Values are final (the base grade is not added on top), and weather cannot grey it out.
 LightingPresetConfig.ECLIPSE = {
-	ambient = Color3.fromRGB(72, 26, 24),
-	outdoor = Color3.fromRGB(104, 36, 30),
+	ambient = Color3.fromRGB(105, 42, 30),
+	outdoor = Color3.fromRGB(150, 62, 40),
 	brightness = 1.1,
 	exposure = 0,
 	density = 0.36,
 	haze = 2.2,
-	atmoColor = Color3.fromRGB(120, 18, 16),
-	decay = Color3.fromRGB(110, 6, 6),
+	atmoColor = Color3.fromRGB(75, 9, 8),
+	decay = Color3.fromRGB(65, 3, 3),
 	glare = 0,
-	tint = Color3.fromRGB(255, 214, 204),
+	tint = Color3.fromRGB(255, 130, 115),
 	saturation = 0.12,
 	contrast = 0.12,
-	cover = 0.55,
-	cloudDensity = 0.7,
-	cloudColor = Color3.fromRGB(130, 20, 18),
+	cover = 1, -- the whole sky red: the default skybox is blue
+	cloudDensity = 0.75,
+	cloudColor = Color3.fromRGB(60, 2, 4),
 	rays = 0,
 	motes = 0,
 	bloom = 0.4,

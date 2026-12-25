@@ -131,6 +131,7 @@ function Breeze.start()
 		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
 		local pace = math.clamp(velocity.Magnitude / LEAVES.runSpeed, 0, 1)
 		local wet = WET[Workspace:GetAttribute("Weather") :: string] == true
+			and Players.LocalPlayer:GetAttribute("FirstArrival") ~= true -- Ambience shows a clear sky then
 		leaves.Rate = if overGrass and not wet
 			then (LEAVES.rate + (LEAVES.runRate - LEAVES.rate) * pace) * quality.motes
 			else 0

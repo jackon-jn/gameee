@@ -528,7 +528,7 @@ function Ambience.start()
 			clockTime = (clockTime + arrivalOffset * arrival) % 24
 		end
 		local night = clockTime >= DUSK or clockTime < DAWN
-		local rain = math.min(1, weights.Rain + weights.Snow) -- the Snow weather is rain that falls as snow
+		local rain = math.min(1, weights.Rain + weights.Storm + weights.Snow) -- Snow is rain that falls as snow
 		local lampsOn = clockTime >= DUSK - RAIN_EARLY * rain or clockTime < DAWN
 		-- the bells follow the world's clock, not a held realm sky, so crossing Solarian's border never rings them
 		local realNight = realClock >= DUSK or realClock < DAWN
@@ -688,7 +688,7 @@ function Ambience.start()
 		end
 		if eclipsed or sunHidden then -- once more after it ends, to bring the real sun and the hidden disc back
 			if sky then
-				sky.SunAngularSize = baseSun * (1 - eclipseWeight) -- the real sun gives way to the black one
+				sky.SunAngularSize = baseSun * (1 - eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y)) -- gives way to the black one, where that one shows
 			end
 			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y))
 			sunHidden = eclipsed
@@ -707,11 +707,11 @@ function Ambience.start()
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
 		Lighting.Brightness = look.brightness
-		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground))
+		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground * (1 - eclipseWeight)))
 		Lighting.ExposureCompensation = look.exposure
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
-		-- the clear foreground belongs to thin daytime haze; thick fog (night, storm, lairs) starts at the camera
+		-- the clear foreground belongs to thin daytime haze; thick fog (lairs, fog weather) starts at the camera
 		local air = atmosphere :: any -- luau-lsp's API dump has no StartDistance yet
 		air.StartDistance = VisualDirection.HAZE_START * math.clamp((0.4 - look.density) / 0.12, 0, 1)
 		atmosphere.Color = look.atmoColor
@@ -778,7 +778,7 @@ function Ambience.start()
 		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position) < 0.5 then
 			return -- the storm stays under the clouds and out of the water and the caves
 		end
-		if localPlayer:GetAttribute("FirstArrival") == true then
+		if localPlayer:GetAttribute("FirstArrival") == true or arrival > 0 then -- nor over the fade out of it
 			return
 		end
 		colorGrade.Brightness = 0.35
