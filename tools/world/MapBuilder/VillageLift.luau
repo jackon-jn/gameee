@@ -15,7 +15,7 @@ return function(Kit: any): string
 	}
 	local RIGID_OWN_CENTRE = { WorldMapKiosk = true }
 	-- built at their final heights on the terrain (HubGround, HubLamps, HubTerraces): never lifted
-	local ON_GROUND = { Streets = true, Terraces = true }
+	local ON_GROUND = { Streets = true, Terraces = true, CapitalStreet = true }
 
 	local function partsOf(inst: Instance): { BasePart }
 		local list = {}

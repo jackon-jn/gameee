@@ -379,19 +379,19 @@ function Kit.gable(
 			CFrame.new(cx, eaveY + ridgeRise / 2, cz + d / 4) * CFrame.Angles(0, math.pi, 0),
 			lookName
 		)
-	else -- ridge runs north-south
+	else -- ridge runs north-south (a wedge is high at its +Z end: turned +90 it is high at +X)
 		Kit.wedge(
 			parent,
 			name,
 			Vector3.new(d, ridgeRise, w / 2),
-			CFrame.new(cx - w / 4, eaveY + ridgeRise / 2, cz) * CFrame.Angles(0, -math.pi / 2, 0),
+			CFrame.new(cx - w / 4, eaveY + ridgeRise / 2, cz) * CFrame.Angles(0, math.pi / 2, 0),
 			lookName
 		)
 		Kit.wedge(
 			parent,
 			name,
 			Vector3.new(d, ridgeRise, w / 2),
-			CFrame.new(cx + w / 4, eaveY + ridgeRise / 2, cz) * CFrame.Angles(0, math.pi / 2, 0),
+			CFrame.new(cx + w / 4, eaveY + ridgeRise / 2, cz) * CFrame.Angles(0, -math.pi / 2, 0),
 			lookName
 		)
 	end
