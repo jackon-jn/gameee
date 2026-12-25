@@ -47,7 +47,6 @@ local function paint(button: TextButton, back: Color3)
 	local dark = back.R * 0.3 + back.G * 0.6 + back.B * 0.1 > 0.5
 	button.BackgroundColor3 = back
 	button.TextColor3 = if dark then Theme.INK_TEXT else Theme.PARCHMENT
-	button.TextStrokeTransparency = if dark then 1 else 0.6
 end
 
 local function outline(button: TextButton, on: boolean, color: Color3?)
