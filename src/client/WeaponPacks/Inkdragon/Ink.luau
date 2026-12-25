@@ -4,6 +4,7 @@
 -- jade light along its inner edge; it is drawn, stays wet, dries into streaks and tears.
 local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
@@ -12,6 +13,7 @@ local Ink = {}
 
 Ink.BLACK = Color3.fromRGB(7, 11, 9)
 Ink.JADE = Color3.fromRGB(150, 255, 50)
+Ink.GLOW = Color3.fromRGB(60, 235, 170) -- the light it throws on things: the teal of the blade, lime would yellow the grass
 
 local function asset(id: number): string
 	return "rbxassetid://" .. id
@@ -60,7 +62,8 @@ end
 
 -- Lays a strip along `path` (in the space of its parent). With `eye` (the camera in that space) the whole strip is one
 -- ribbon turned to it; without, each beam turns by itself, which leaves gaps where two beams of a curve meet.
-function Ink.lay(strip: Strip, path: Path, width: number, eye: Vector3?)
+-- `taper`: it narrows to nothing at both ends, over that share of its length.
+function Ink.lay(strip: Strip, path: Path, width: number, eye: Vector3?, taper: number?)
 	local count = #strip.beams
 	local sizes = table.create(count + 1, 0)
 	for i, node in strip.nodes do
@@ -76,10 +79,13 @@ function Ink.lay(strip: Strip, path: Path, width: number, eye: Vector3?)
 		node.CFrame = CFrame.fromMatrix(at, -along, (side - along * side:Dot(along)).Unit)
 		sizes[i] = tangent.Magnitude / count / 3
 	end
+	local function wide(s: number): number
+		return if taper then width * math.clamp(math.min(s, 1 - s) / taper, 0, 1) else width
+	end
 	for i, beam in strip.beams do
 		beam.FaceCamera = eye == nil
 		beam.CurveSize0, beam.CurveSize1 = sizes[i + 1], sizes[i]
-		beam.Width0, beam.Width1 = width, width
+		beam.Width0, beam.Width1 = wide(i / count), wide((i - 1) / count)
 	end
 end
 
@@ -163,6 +169,11 @@ function Ink.splash(at: Vector3, way: Vector3, scale: number, amount: number)
 	throw(SPARK, frame, Ink.JADE, math.sqrt(scale), math.ceil(amount / 3))
 end
 
+-- One drop lets go at `at`.
+function Ink.fall(at: Vector3, scale: number)
+	throw(FALL, CFrame.new(at), Ink.BLACK, scale, 1)
+end
+
 -- An emitter of falling drops for something worn: the caller sets its rate and parent.
 function Ink.drip(): ParticleEmitter
 	local emitter = Kit.emitter(FALL, Ink.BLACK, 0.45)
@@ -198,6 +209,14 @@ export type Spec = {
 }
 export type Stroke = { dry: () -> (), alive: () -> boolean }
 
+local cleared = 0 -- when `Ink.clear` was called last
+
+-- Every stroke in the air dries at once: the big blow stands alone. (Those of another Inkdragon near by too: they only
+-- go half a second early.)
+function Ink.clear()
+	cleared = os.clock()
+end
+
 local function ease(k: number): number
 	return 1 - (1 - k) ^ 2.2
 end
@@ -209,6 +228,13 @@ function Ink.stroke(spec: Spec): Stroke
 	local light = spec.edge or 1
 	local body = Ink.strip(part, spec.count, spec.texture or DRY, Ink.BLACK, 0)
 	local edge = if light > 0 then Ink.strip(part, spec.count, EDGE, Ink.JADE, 1) else nil
+	-- a rim of light behind the black: it draws the stroke's outline at night
+	local rim = if light > 0 then Ink.strip(part, spec.count, WET, Ink.GLOW, 1) else nil
+	if rim then
+		for _, beam in rim.beams do
+			beam.ZOffset = -0.15
+		end
+	end
 	if edge then
 		for _, beam in edge.beams do
 			beam.ZOffset = 0.3 -- it lies on the ink, which makes it bright on any ground
@@ -228,9 +254,10 @@ function Ink.stroke(spec: Spec): Stroke
 		local eye = part.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
 		local width = spec.width + (spec.grow or 0) * head
 		Ink.lay(body, space, width, eye)
-		if not edge then
+		if not edge or not rim then
 			return
 		end
+		Ink.lay(rim, space, width * 1.12 + 0.12, eye)
 		Ink.lay(edge, function(s)
 			local at = space(s)
 			local across = (space(s + 0.01) - space(s - 0.01)):Cross(eye - at)
@@ -240,10 +267,10 @@ function Ink.stroke(spec: Spec): Stroke
 			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
 			local taper = math.clamp(math.min(s, 1 - s) * 5, 0, 1) -- the stroke is pointed at both ends
 			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * width * 0.24 * taper
-		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye)
+		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye, 0.3)
 	end
 
-	local wet, dry = spec.wet or 0.2, spec.dry or 0.4
+	local wet, dry, born = spec.wet or 0.2, spec.dry or 0.4, os.clock()
 	local age, drying, held, owed, look = 0, -1, spec.hold == true, 0, 1
 	local link: RBXScriptConnection
 	follow()
@@ -258,6 +285,9 @@ function Ink.stroke(spec: Spec): Stroke
 		end
 		if drying < 0 and not held and age > spec.draw + wet then
 			drying = 0
+		end
+		if cleared > born and not spec.hold then
+			drying, dry = math.max(drying / dry, 0) * math.min(dry, 0.18), math.min(dry, 0.18)
 		end
 		local k = 0
 		if drying >= 0 then
@@ -278,7 +308,7 @@ function Ink.stroke(spec: Spec): Stroke
 			while owed >= 1 do
 				owed -= 1
 				local at = part.CFrame * space(math.random())
-				throw(FALL, CFrame.new(at), Ink.BLACK, math.clamp(spec.width / 3, 0.25, 1.2), 1)
+				Ink.fall(at, math.clamp(spec.width / 3, 0.25, 1.2))
 			end
 		end
 		face(head)
@@ -288,6 +318,9 @@ function Ink.stroke(spec: Spec): Stroke
 			-- the light goes first: bright while it is drawn, out when it dries
 			local glow = light * (if drying < 0 then 1 else math.max(1 - k * 2.2, 0))
 			Ink.wipe(edge, tail * 1.1, head, 1 - glow)
+			if rim then
+				Ink.wipe(rim, tail * 1.1, head, 1 - 0.45 * glow)
+			end
 		end
 	end)
 	return {
@@ -301,6 +334,60 @@ function Ink.stroke(spec: Spec): Stroke
 			return part.Parent ~= nil
 		end,
 	}
+end
+
+-- One lens of light across the view at `at`, there for an instant: the contact of a blow. `lean` in radians.
+function Ink.gleam(at: Vector3, lean: number, long: number, width: number, life: number)
+	local part = Kit.part("Gleam")
+	part.CFrame = CFrame.new(at)
+	local halo = Ink.strip(part, 4, WET, Ink.JADE, 1)
+	local core = Ink.strip(part, 4, WET, Ink.JADE:Lerp(Color3.new(1, 1, 1), 0.75), 1)
+	for i, strip in { halo, core } do
+		for _, beam in strip.beams do
+			beam.ZOffset = i * 0.5 + 1 -- on the body it hits, not inside
+		end
+		Ink.wipe(strip, 0, 1, if i == 1 then 0.25 else 0)
+	end
+	local born = os.clock()
+	local link: RBXScriptConnection
+	link = RunService.PreRender:Connect(function()
+		local k = (os.clock() - born) / life
+		if k >= 1 or not part.Parent then
+			link:Disconnect()
+			part:Destroy()
+			return
+		end
+		local view = workspace.CurrentCamera.CFrame
+		local way = (view * CFrame.Angles(0, 0, lean)).XVector * long * (0.75 + 0.25 * ease(k))
+		local eye = view.Position - at
+		for i, strip in { halo, core } do
+			Ink.lay(strip, function(s)
+				return way * (s - 0.5) * (if i == 1 then 1 else 0.8)
+			end, width * (1 - k) ^ 0.7 * (if i == 1 then 1 else 0.45), eye, 0.5)
+		end
+	end)
+end
+
+-- A four-pointed star of light where a blow lands, and the light it throws.
+function Ink.star(at: Vector3, lean: number, size: number, life: number)
+	Ink.gleam(at, lean, size * 1.5, size * 0.2, life)
+	Ink.gleam(at, lean + math.pi / 2, size * 0.8, size * 0.16, life * 0.8)
+	Kit.flash(at, Ink.GLOW, 8 + size)
+end
+
+-- The struck body lights up for an instant.
+function Ink.struck(body: Model, strength: number)
+	local light = Instance.new("Highlight")
+	light.Adornee = body
+	light.FillColor = Ink.JADE:Lerp(Color3.new(1, 1, 1), 0.45)
+	light.FillTransparency = 1 - strength
+	light.OutlineTransparency = 1
+	light.DepthMode = Enum.HighlightDepthMode.Occluded
+	light.Parent = body
+	TweenService
+		:Create(light, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { FillTransparency = 1 })
+		:Play()
+	task.delay(0.22, light.Destroy, light)
 end
 
 -- The first use of a picture is a blank slab until it has been drawn once: each is drawn, as good as invisible, before

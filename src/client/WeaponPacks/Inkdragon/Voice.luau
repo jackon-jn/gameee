@@ -31,8 +31,8 @@ local ROLES: { [string]: { { number } } } = {
 	ink_rise = { { 105830065218185, 0.7, 0.8, 0.84, 2, 0.18 } }, -- ink climbs
 	ink_dragon = { { 106585333588241, 0.75, 0.8, 0.86, 2.4, 0.4 } },
 	ink_wave = { { 92008007713196, 0.9, 0.8, 0.86, 3, 0.15 } },
-	ink_burst = { { 9119477732, 1.3, 0.84, 0.9, 3, 0.36 } },
-	ink_boom = { { 9113551598, 2.6, 1, 1.06, 2.6, 0.55 } },
+	ink_burst = { { 9119477732, 1.1, 0.84, 0.9, 3, 0.36 } },
+	ink_boom = { { 9113551598, 2.2, 1, 1.06, 2.6, 0.55 } },
 }
 for role, variants in ROLES do
 	Kit.SOUNDS[role] = variants :: any
@@ -72,9 +72,9 @@ local Voice = {
 		task.delay(0.88, Kit.play, "ink_brush", held.root, { pitch = 0.75, volume = 1.4 }) -- the blade is drawn
 	end,
 	stow = function(root: BasePart, away: boolean)
-		Kit.play("ink_brush", root, { pitch = if away then 0.85 else 1.1, volume = 0.8 })
+		Kit.play("ink_brush", root, { pitch = if away then 0.85 else 1.1, volume = 1.5 })
 		if not away then
-			Kit.play("ink_swing", root, { volume = 0.6 })
+			Kit.play("ink_swing", root, { volume = 1.4 })
 		end
 	end,
 	raise = function(held: Held)

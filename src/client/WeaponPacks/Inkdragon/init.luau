@@ -76,18 +76,21 @@ local function wear(held: Held, model: Model): SoulKit.Worn?
 		local off = if i == 1 then -0.05 else 0.12
 		Ink.lay(run, function(s)
 			return spine(s) + Vector3.new(off, 0, 0)
-		end, if i == 1 then 0.42 else 0.3)
+		end, if i == 1 then 0.62 else 0.42)
 		Ink.wipe(run, 0, 1, 1)
 		runs[i] = run
 	end
 	local light = Ink.strip(root, 1, Ink.EDGE, Ink.JADE, 1)
 	Ink.lay(light, function(s)
 		return spine(s * 0.8) + Vector3.new(0.1, 0, 0)
-	end, 0.16)
+	end, 0.24)
 	Ink.wipe(light, 0, 1, 1)
 	local tip = Instance.new("Attachment")
 	tip.Position = Vector3.new(-0.4, 5.4, 0)
 	tip.Parent = root
+	local lamp = Instance.new("PointLight") -- a little light on the one who holds it, at night
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Ink.GLOW, 9, 0, false
+	lamp.Parent = tip
 	local drip = Ink.drip()
 	drip.Rate = 0
 	drip.Parent = tip
@@ -99,7 +102,7 @@ local function wear(held: Held, model: Model): SoulKit.Worn?
 		Ink.lay(wound, function(s)
 			local a = s * rad(610)
 			return Vector3.new(math.cos(a) * 0.72, -0.95 + 1.35 * s, math.sin(a) * 0.72)
-		end, 0.2)
+		end, 0.34)
 		Ink.wipe(wound, 0, 0, 1)
 		line = wound
 	end
@@ -120,6 +123,7 @@ local function wear(held: Held, model: Model): SoulKit.Worn?
 			-- the light creeps down the blade as the strokes add up
 			Ink.wipe(light, 0, level * (0.25 + 0.85 * power), 0.45 - 0.35 * power)
 			drip.Rate = if level > 0.9 then (2.5 + 7 * power) * math.max(held.scale, 0.5) else 0
+			lamp.Brightness = level * (0.6 + 0.8 * power)
 			if line then
 				Ink.wipe(line, 0, level * 1.1, 0)
 			end
@@ -153,7 +157,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 1.9, 2, 1.8, 2.2, 1.7, 3.2 } -- by blow
+local WIDTH = { 2.4, 2, 2.1, 2.1, 2.3, 3.2 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
@@ -177,22 +181,23 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		and root:IsDescendantOf(workspace)
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
 	local width = (WIDTH[step] or 1.8) * (if eyes then 0.2 else 1)
-	local wet = (WET[step] or 0.26) * (if eyes then 0.5 else 1)
+	local wet = (WET[step] or 0.26) * (if eyes then 0.3 else 1)
+	local dry = (if step == 6 then 0.55 else 0.4) * (if eyes then 0.5 else 1)
+	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 11) -- light on the fighter
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if path.thrust or step == 5 then
-		-- one long line straight through the enemy; it stays where it was pulled
-		local from = root.CFrame * CFrame.new(1.1, -0.5, -2) -- ahead of the body, so that it never covers the fighter
-		local long = 12
+		-- one long bow of the brush past the enemy, thrown from side to side so that it is broad from behind; it stays where it was pulled
+		local from = root.CFrame -- all of it ahead of the body, so that it never covers the fighter
 		Ink.stroke({
 			path = function(s)
-				return from
-					* Vector3.new(-1.2 * s + math.sin(s * math.pi) * 0.9, math.sin(s * math.pi) * 0.8, -long * s)
+				local x = 4.8 * (1 - s) ^ 2 - 11 * s * (1 - s) + 1.5 * s * s
+				return from * Vector3.new(x, -1.5 + 4 * s * s, -2.2 - 9.5 * s)
 			end,
-			count = 3,
+			count = 4,
 			width = width,
 			draw = draw * 1.2,
 			wet = wet,
-			dry = 0.42,
+			dry = dry,
 			drops = 9,
 		})
 		return
@@ -216,7 +221,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 			* CFrame.Angles(0, 0, rad(16))
 			* CFrame.fromMatrix(Vector3.zero, ahead, up:Cross(ahead), up)
 	else
-		aim = shown(path.frame * lead, if step == 6 then 0.72 else 0.5)
+		aim = shown(path.frame * lead, if step == 6 then 0.72 elseif step == 1 then 0.7 else 0.5)
 		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
 		aim *= lead:Inverse()
 		-- no part of it lies far behind the fighter, where it would fill the view
@@ -236,7 +241,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		width = width,
 		draw = draw,
 		wet = wet,
-		dry = if step == 6 then 0.55 else 0.4,
+		dry = dry,
 		texture = if step == 6 then Ink.WET else Ink.DRY,
 		frame = function()
 			return root.CFrame * aim
@@ -303,11 +308,12 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 		lean,
 		(if heavy then 8 else 5.6) * k,
 		(if heavy then 1.7 else 1.05) * k * thin,
-		if heavy then 0.45 else 0.3
+		if near then 0.16 elseif heavy then 0.45 else 0.3
 	)
+	Ink.star(middle, rad(lean), (if heavy then 6.5 elseif step == 4 then 5.5 else 4) * k, if heavy then 0.26 else 0.18)
+	Ink.struck(Show.body(target), if heavy then 0.8 else 0.6)
 	if heavy and not stab then
-		mark(frame, lean + 68, 6.5 * k, 1.3 * k * thin, 0.4)
-		Kit.flash(middle, Ink.JADE, 9)
+		mark(frame, lean + 68, 6.5 * k, 1.3 * k * thin, if near then 0.16 else 0.4)
 	end
 	local along = (frame * CFrame.Angles(0, 0, rad(lean))).XVector
 	Ink.splash(
@@ -323,22 +329,27 @@ end
 
 -- The block -----------------------------------------------------------------------------------------------------------------
 
-type Guard = { stroke: Ink.Stroke, frame: () -> CFrame }
+type Guard = { strokes: { Ink.Stroke } }
 local guards: { [Model]: Guard } = {}
 
 local function lower(char: Model)
 	local guard = guards[char]
 	if guard then
 		guards[char] = nil
-		guard.stroke.dry()
+		for _, stroke in guard.strokes do
+			stroke.dry()
+		end
 	end
 end
 
--- One stroke swept half round the body, from behind the left hip over the front to the right shoulder: both ends show
--- from behind. It stays wet as long as the block is held.
-local function guardPath(s: number): Vector3
-	local a = (s - 0.5) * rad(205)
-	return Vector3.new(math.sin(a) * 4.3, -1.9 + 5.4 * s, -math.cos(a) * 3.4)
+-- Two wet strokes that wind about each other across the chest and keep flowing as long as the block is held: running water
+-- of ink before the body, under the eyes, and both ends show from behind.
+local function guardPath(side: number): Ink.Path
+	return function(s)
+		local across = (s - 0.5) * 2
+		local wave = math.sin(s * 7 - os.clock() * 5 + (if side < 0 then math.pi else 0))
+		return Vector3.new(across * 4.4, -0.7 + 0.7 * across + wave * 0.75, -3.4 + 1.5 * across * across - wave * 0.3)
+	end
 end
 
 local function raise(held: Held)
@@ -350,19 +361,21 @@ local function raise(held: Held)
 	local function frame()
 		return root.CFrame
 	end
-	local thin = ViewAngle.first()
-	local stroke = Ink.stroke({
-		path = guardPath,
-		count = 5,
-		width = if thin then 0.6 else 2.5,
-		inner = Vector3.new(0, 9, 0), -- the light runs along the top, over the shoulders
-		draw = 0.14,
-		dry = 0.32,
-		frame = frame,
-		hold = true,
-		drops = 8,
-	})
-	local guard = { stroke = stroke, frame = frame }
+	local thin = if ViewAngle.first() then 0.3 else 1
+	local strokes = {}
+	for i, width in { 1.9, 1 } do
+		strokes[i] = Ink.stroke({
+			path = guardPath(3 - 2 * i),
+			count = 7,
+			width = width * thin,
+			draw = 0.1 + 0.05 * i,
+			dry = 0.32,
+			frame = frame,
+			hold = true,
+			drops = 6,
+		})
+	end
+	local guard: Guard = { strokes = strokes }
 	guards[char] = guard
 	local born, seen = os.clock(), false
 	local link: RBXScriptConnection
@@ -389,6 +402,7 @@ local function block(held: Held, kind: string, mine: boolean)
 		-- the wet stroke splashes where it was struck
 		Kit.play("ink_hit", at.Position, { pitch = 1.12, volume = 0.8 })
 		Ink.splash(at.Position, at.LookVector, 0.9 * small, 14)
+		Ink.star(at.Position, rad(-46), 4 * small, 0.18)
 		mark(at, -46, 3.4 * small, 0.9 * small, 0.3)
 	elseif kind == "parry" then
 		-- the stroke closes to a circle, and the blow runs off it
@@ -413,7 +427,7 @@ local function block(held: Held, kind: string, mine: boolean)
 			drops = 12,
 		})
 		Ink.splash(at.Position, at.LookVector, 1.1 * small, 22)
-		Kit.flash(at.Position, Ink.JADE, 14)
+		Ink.star(at.Position, rad(30), 7.5 * small, 0.3)
 	else
 		-- it tears in two
 		Kit.play("ink_heavy", at.Position)
@@ -441,7 +455,7 @@ local function block(held: Held, kind: string, mine: boolean)
 end
 
 return {
-	form = Ink.BLACK:Lerp(Ink.JADE, 0.25),
+	form = Ink.BLACK, -- it takes shape out of wet ink
 	voice = Voice,
 	wear = wear,
 	back = back,

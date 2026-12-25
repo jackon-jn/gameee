@@ -5,6 +5,7 @@ local AssetService = game:GetService("AssetService")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
+local Ink = require(script.Parent.Ink)
 local Kit = require(Client.FireballFx.Kit)
 
 local Dragon = {}
@@ -21,6 +22,7 @@ local PIECES: { Piece } = {
 local BONES = 20
 local HINGE = CFrame.new(0, -0.1, 0.7)
 local TURN = CFrame.Angles(0, math.pi, 0) -- how the import turns a bone
+local MELT = 0.45 -- seconds in which it runs apart into ink at the end of its way
 local VEIL = 0.1 -- it is ink, not flesh: a little see-through
 Dragon.LENGTH = 28.78 -- studs from the neck to the tail
 
@@ -190,8 +192,22 @@ function Dragon.swim(swim: Swim)
 		return if side.Magnitude > 0.01 then at + side.Unit * wave else at
 	end
 
-	local function place(k: number)
-		local base = if swim.frame then swim.frame() else CFrame.identity
+	-- a vein of light along its back, and light on what it passes: it is seen at night
+	local host = Kit.part("Vein")
+	host.CFrame = CFrame.identity
+	local vein = Ink.strip(host, 8, Ink.EDGE, Ink.GLOW, 1)
+	for _, beam in vein.beams do
+		beam.ZOffset = 0.6 * scale
+	end
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Ink.GLOW, 18 * scale, 2.5, false
+	lamp.Parent = parts.Head
+
+	-- `gone`: how far it has run apart, 0..1
+	local function place(k: number, gone: number)
+		local base = CFrame.new(0, -2.5 * gone * gone * scale, 0)
+			* (if swim.frame then swim.frame() else CFrame.identity)
+		local veil = VEIL + (1 - VEIL) * gone
 		local head = far * k ^ (swim.power or 1)
 		local back = Vector3.yAxis
 		local frames = table.create(BONES)
@@ -220,8 +236,23 @@ function Dragon.swim(swim: Swim)
 			end
 			parts[piece.name].CFrame = neck * at
 			-- the head is not there before it has come out, or after it went in
-			local out = if swim.sink and head > curve.length then 1 else VEIL
+			local out = if swim.sink and head > curve.length then 1 else veil
 			parts[piece.name].Transparency = if head < scale * 1.5 then 1 else out
+		end
+		body.Transparency = veil
+		lamp.Brightness = 2.5 * (1 - gone)
+		Ink.lay(vein, function(s)
+			local n = math.clamp(s, 0, 1) * (BONES - 1) * 0.9
+			local i = math.min(math.floor(n), BONES - 2)
+			local a, b = frames[i + 1], frames[i + 2]
+			return a.Position:Lerp(b.Position, n - i) + a.UpVector:Lerp(b.UpVector, n - i) * 0.5 * scale
+		end, 0.5 * scale, workspace.CurrentCamera.CFrame.Position, 0.4)
+		Ink.wipe(vein, 0, 1, 0.15 + 0.85 * gone)
+		if gone > 0 then
+			for _ = 1, 3 do
+				local frame = frames[math.random(BONES)]
+				Ink.fall(frame.Position + frame.RightVector * (math.random() - 0.5) * 2 * scale, 1.1 * scale)
+			end
 		end
 		body.CFrame = CFrame.new(frames[BONES // 2].Position)
 		for i, bone in bones do
@@ -235,18 +266,24 @@ function Dragon.swim(swim: Swim)
 		end
 	end
 
-	place(0)
+	place(0, 0)
 	model.Parent = Kit.folder()
+	local over = false
 	local link: RBXScriptConnection
 	link = RunService.PreRender:Connect(function()
-		local k = math.min((os.clock() - born) / swim.seconds, 1)
-		place(k)
-		if k >= 1 then
-			link:Disconnect()
-			model:Destroy()
+		local age = os.clock() - born
+		local gone = if swim.sink then 0 else math.clamp((age - swim.seconds) / MELT, 0, 1)
+		place(math.min(age / swim.seconds, 1), gone)
+		if age >= swim.seconds and not over then
+			over = true
 			if swim.done then
 				swim.done()
 			end
+		end
+		if over and (swim.sink or gone >= 1) then
+			link:Disconnect()
+			model:Destroy()
+			host:Destroy()
 		end
 	end)
 end
