@@ -1147,6 +1147,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	end
 	local free = not lead or cast > 0 -- whole-body clips are cleared ahead (scripts/retarget.py); all else is kept clear here
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
+	local floor: WeaponGuard.Floor? = nil
 	if points then
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
@@ -1155,7 +1156,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
 		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * CFrame.new():Lerp(s.reach, 1 - cast) * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
-		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
+		floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
 		local from = if changed then CFrame.new() else s.turn
 		local turn = CFrame.new()
 		if free then
@@ -1187,6 +1188,9 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		local blocks = blocksOf(rig)
 		table.insert(blocks, WeaponGuard.sleeve(rightArm))
 		table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
+		if floor and s.backed <= 0 then
+			table.insert(blocks, WeaponGuard.ground(floor))
+		end
 		at = WeaponGuard.out(at, solid, blocks, if s.backed > 0 then nil else hand)
 	end
 	s.seat = at
