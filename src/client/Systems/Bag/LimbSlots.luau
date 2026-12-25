@@ -15,6 +15,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local LimbGear = require(ReplicatedStorage.Shared.LimbGear)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local WORN = "worn:"
@@ -155,20 +156,25 @@ function LimbSlots.lines(entry: InventoryConfig.Entry): { string }
 	end
 	local worn = limb and wornLimb(limb)
 	local left = if worn then worn.left else LimbGear.spare(player, id, entry.count)
-	return {
+	local lines = {
 		`Takes {math.round(piece.share * 100)}% of the harm to that {string.lower(piece.group)}`,
 		if left > 0
 			then `Durability {math.ceil(left)}/{piece.durability}`
 			else "Worn out: it protects nothing until repaired",
 	}
+	local base = if worn then LimbGear.repairPrice(worn) else 0
+	if base > 0 and not ReputationConfig.shown(player, base) then
+		table.insert(lines, "No repairs while you are Wanted") -- why the card has no Repair button
+	end
+	return lines
 end
 
--- Gold to repair the worn piece of this entry, nil when there is nothing to repair.
+-- What the repair of this entry's worn piece costs this player, nil when nothing is to repair or they are refused.
 function LimbSlots.price(entry: InventoryConfig.Entry): number?
 	local limb: Limbs.Limb? = limbAt(LimbSlots.slotOf(entry.id))
 	local worn = limb and wornLimb(limb)
-	local price = if worn then LimbGear.repairPrice(worn) else 0
-	return if price > 0 then price else nil
+	local base = if worn then LimbGear.repairPrice(worn) else 0
+	return if base > 0 then ReputationConfig.shown(player, base) else nil
 end
 
 -- Defense now, and with the entry worn (or taken off), in percent.
@@ -240,6 +246,16 @@ function LimbSlots.paint(view: InventoryUIBuilder.View, lit: string?)
 		local rarity = if worn then rarityOf[(Items :: any)[worn].rarity] else nil
 		slot.stroke.Color = if target then Theme.GOLD elseif rarity then rarity.color else Theme.TAN
 		slot.stroke.Thickness = if target then 4 else 2
+		-- a hurt limb says so on its slot, in words as well as colour
+		local status = if limb then Limbs.read(Players.LocalPlayer.Character, limb) else "Normal"
+		local broken = status == "Broken"
+		slot.label.TextColor3 = if broken then Theme.HEALTH else Theme.TEXT
+		if status ~= "Normal" then
+			slot.label.Text = `{status} {if limb then string.lower(LimbGear.group(limb)) else ""}`
+			if broken and not target then
+				slot.stroke.Color, slot.stroke.Thickness = Theme.HEALTH, 3
+			end
+		end
 		slot.glow.Enabled = rarity ~= nil and rarity.rank > 1
 		if rarity then
 			slot.glow.Color = rarity.color
