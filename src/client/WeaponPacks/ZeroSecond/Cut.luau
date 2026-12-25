@@ -222,12 +222,18 @@ end
 
 -- Moments of the blade -----------------------------------------------------------------------------------------------
 
+local FLAT = math.rad(48) -- how far from flat a moment of the blade may be seen
+
 -- One frozen moment of the blade: `life` seconds at `frame`, then it closes along its length.
 function Cut.ghost(frame: CFrame, size: number, veil: number, life: number)
 	local piece = Stage.take("Echo")
 	if not piece then
 		return
 	end
+	-- seen on its edge it would be a lumpy string: such a one turns a little of its flat side to the eye
+	local eye = frame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+	local aside = (math.atan2(eye.X, eye.Z) + math.pi / 2) % math.pi - math.pi / 2
+	frame *= CFrame.Angles(0, math.sign(aside) * math.max(math.abs(aside) - FLAT, 0), 0)
 	piece.part.Transparency = veil
 	piece.part.CFrame = Stage.at(piece, frame, size)
 	Stage.run(life + 0.1, function(t)

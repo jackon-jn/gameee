@@ -76,7 +76,7 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 		local high = rng:NextNumber(0.6, 4.6) * size
 		local turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 		local spin = rng:NextUnitVector()
-		local big = rng:NextNumber(0.5, 1.3) * size
+		local big = rng:NextNumber(0.5, 1.3) * math.min(size, 1.5)
 		-- thrown up and out by the last cut
 		local lift, away = rng:NextNumber(12, 24), out.Unit * rng:NextNumber(8, 20)
 		local fall = (lift + math.sqrt(lift * lift + 180 * high)) / 90

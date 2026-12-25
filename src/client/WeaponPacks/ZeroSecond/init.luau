@@ -11,6 +11,7 @@ local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
 local Cut = require(script.Cut)
+local Eyes = require(script.Eyes)
 local Images = require(script.Images)
 local Stage = require(script.Stage)
 local Storm = require(script.Storm)
@@ -39,6 +40,10 @@ end
 function pack.reveal(held: Held)
 	local base = held.char.PrimaryPart
 	if not base then
+		return
+	end
+	if Eyes.own(held.char) then
+		Eyes.reveal(held.char, pack.rest, held.scale)
 		return
 	end
 	local count = 7
