@@ -1657,7 +1657,7 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 |---|---|---|---|
 | `Civilians.Ask` | toServer | id, action | known id; action is `Follow`, `Carry` or `Stay`; a lost traveller within 16 studs who is free or already this player's; one at a time; alive |
 | `Civilians.PayFine` | toServer | none | a guard within 16 studs; a bounty and gold for all of it, or else a debt and any gold |
-| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued` |
+| `Civilians.News` | toClient | kind, amount | `Warned`, `Wanted`, `Arrested`, `Paid`, `Rescued`, `Bought`, `Short`, `Full`, `NoSale` |
 
 ### Rules
 
@@ -1688,7 +1688,7 @@ Walks are straight, with a path search only when the line is blocked (at most on
 
 Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
 
-**Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The server checks distance (18 studs), half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
+**Village keepers.** One keeper stands at the first stall of each village. A held T buys the apothecary's first-aid kit (a splint and a bandage) at `Reputation.price` for that village's people, so beastfolk charge a shady name more and dwarves refuse it. The prompt shows the price. The server checks that the buyer is alive, near (16 studs), not wanted and has not struck this keeper, half a second between purchases, room in the bag and gold, and answers with `Civilians.News` `Bought`, `Short`, `Full` or `NoSale` and the gold. Keepers keep no hours. Code: `Systems/Civilians/Keepers.luau`.
 
 **Hill road.** Two people in `Townsfolk.PASSERSBY` (a traveller on the road, a stallkeeper in the hub market) only talk: each `T` says their next line through `Townsfolk.Talk(id, "chat", n)`. They stand on `NPC_Anchor` parts with `Giver` `hilltraveller` and `stallkeeper`, and the signpost is a `Readable` part with `Page` `HillSignpost`; the map places all three.
 
