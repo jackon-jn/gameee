@@ -13,18 +13,18 @@ local Sounds = {}
 -- { id, volume, lowest pitch, highest pitch, seconds, skipped at the start }; several rows are versions of one sound
 local ROLES: { [string]: { any } } = {
 	dawn_swing = {
-		{ 125914564702009, 0.5, 0.92, 0.98, 1.2, 0 },
-		{ 101266427032050, 0.5, 0.92, 0.98, 1.2, 0 },
-		{ 84894992438545, 0.5, 0.92, 0.98, 1.2, 0 },
+		{ 125914564702009, 0.4, 0.92, 0.98, 1.1, 0.2 },
+		{ 101266427032050, 0.4, 0.92, 0.98, 1.1, 0.05 },
+		{ 84894992438545, 0.4, 0.92, 0.98, 1.1, 0.16 },
 	},
-	dawn_swing_heavy = { { 122112361752859, 0.6, 0.84, 0.9, 1.8, 0 } },
-	dawn_hit = { { 7601865567, 0.5, 0.95, 1.02, 1, 0 } },
-	dawn_body = { { 9126009571, 0.6, 0.95, 1.05, 1, 0 } },
-	dawn_crack = { { 76785701534748, 0.6, 0.9, 1, 1.4, 0 } },
-	dawn_break = { { 102991829571794, 0.6, 0.85, 0.9, 2, 0 } },
-	dawn_boom = { { 74815142462727, 0.6, 0.85, 0.9, 2.2, 0 } },
-	dawn_rise = { { 81996205750677, 0.5, 1, 1, 2, 0 } },
-	dawn_block = { { 73399649338746, 0.5, 0.9, 1, 1.2, 0 } },
+	dawn_swing_heavy = { { 122112361752859, 0.32, 0.84, 0.9, 1.6, 0 } },
+	dawn_hit = { { 71128138474918, 0.4, 0.95, 1.02, 1, 0 }, { 135684905149041, 0.38, 0.95, 1.02, 1, 0 } },
+	dawn_body = { { 9126009571, 0.4, 0.95, 1.05, 0.6, 0 } },
+	dawn_crack = { { 76785701534748, 0.5, 0.9, 1, 1, 0.04 }, { 119574371160367, 0.4, 0.9, 1, 1, 0 } },
+	dawn_break = { { 102991829571794, 0.45, 0.85, 0.9, 1.6, 0 } },
+	dawn_boom = { { 18161765002, 0.32, 0.85, 0.9, 2.2, 0.02 } },
+	dawn_rise = { { 104978317706432, 0.35, 1, 1, 1.35, 0.33 } },
+	dawn_block = { { 80946006696161, 0.4, 0.88, 0.94, 1, 0.02 } },
 }
 for role, rows in ROLES do
 	local all = Kit.SOUNDS :: any
@@ -32,7 +32,7 @@ for role, rows in ROLES do
 end
 
 -- Seconds into each sound at which it is loudest.
-local PEAK, HEAVY_PEAK, RISE_PEAK = 0.1, 0.25, 1.1
+local PEAK, HEAVY_PEAK, RISE_PEAK = 0.26, 0.1, 1.1
 
 function Sounds.play(role: string, at: Vector3 | BasePart, volume: number, pitch: number?)
 	Kit.play(role, at, { volume = volume, pitch = pitch or 1 })
