@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Frontier = require(script.Parent.Frontier)
@@ -54,7 +55,8 @@ function MapFog.start()
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if data and Fog.valid(data.MapFog) and root and root:IsA("BasePart") then
 					local at = root.Position
-					if at.Y >= WorldLayout.UNDER_Y / 2 and Frontier.allows(player, at) then
+					local under = at.Y < WorldLayout.UNDER_Y / 2 or CaveLayout.gloomAt(at) > 0
+					if not under and Frontier.allows(player, at) then
 						local s, changed = Fog.reveal(data.MapFog, at.X, at.Z)
 						if changed then
 							data.MapFog = s

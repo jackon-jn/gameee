@@ -39,6 +39,8 @@ Icons.POI = {
 	sealCircleSouth = RIFT,
 	catacombs = "rbxassetid://132909828919485",
 	crystalMineGate = "rbxassetid://113777888742845",
+	whisperdeepCave = "rbxassetid://113777888742845",
+	sableveinMine = "rbxassetid://113777888742845",
 } :: { [string]: string }
 
 function Icons.image(parent: Instance, image: string, color: Color3): ImageLabel
@@ -100,6 +102,22 @@ Icons.BAG = {
 	Speed = 35,
 	Mana = 13, -- the starlight phial
 	Pickaxe = 3,
+	-- #158's goods share the nearest cell until they have their own
+	Timber = 1,
+	Heartwood = 1,
+	Blackwood = 1,
+	Widowleaf = 6,
+	Palebane = 0,
+	Cinderthorn = 1,
+	Rotcap = 2,
+	RawWildHerb = 6,
+	RawWidowleaf = 6,
+	RawMoonpetal = 0,
+	RawPalebane = 0,
+	RawEmberroot = 1,
+	RawCinderthorn = 1,
+	RawGlowcap = 2,
+	RawRotcap = 2,
 } :: { [string]: number }
 
 -- Points an ImageLabel at one Bag icon.
@@ -113,6 +131,11 @@ end
 -- What each usable item and tool is tinted on dark glass (4.5:1 or more); one without an entry is drawn in pale gold.
 Icons.TINT = {
 	Pickaxe = Color3.fromRGB(176, 186, 198),
+	Axe = Color3.fromRGB(206, 160, 112),
+	Widowleaf = Color3.fromRGB(198, 150, 226),
+	Palebane = Color3.fromRGB(198, 150, 226),
+	Cinderthorn = Color3.fromRGB(198, 150, 226),
+	Rotcap = Color3.fromRGB(198, 150, 226),
 	HealingDraught = Color3.fromRGB(236, 104, 92),
 	SwiftTonic = Color3.fromRGB(92, 190, 220),
 	EmberElixir = Color3.fromRGB(240, 140, 70),

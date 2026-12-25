@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -39,12 +40,12 @@ local function floorColor(c: Color3): Color3
 	return Color3.new(math.max(c.R * k, FLOOR.R), math.max(c.G * k, FLOOR.G), math.max(c.B * k, FLOOR.B))
 end
 
--- How much of the open sky's weather reaches a camera: none over the clouds, under water or in the underground layer.
-local function openAir(y: number): number
-	if y < WorldLayout.UNDER_Y / 2 then
+-- How much of the open sky's weather reaches a camera: none over the clouds, under water or under the ground.
+local function openAir(at: Vector3): number
+	if at.Y < WorldLayout.UNDER_Y / 2 then
 		return 0
 	end
-	return CloudAtmosphereConfig.groundShare(y) * (1 - Underwater.share())
+	return CloudAtmosphereConfig.groundShare(at.Y) * (1 - Underwater.share()) * (1 - CaveLayout.gloomAt(at))
 end
 
 local BLEND_SECONDS = 6 -- weather
@@ -582,7 +583,7 @@ function Ambience.start()
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
 		look, waterFill = Underwater.step(look, camPos)
 		local skyFill = caveFill * waterFill
-		local open = openAir(camPos.Y)
+		local open = openAir(camPos)
 
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
@@ -650,7 +651,7 @@ function Ambience.start()
 	end)
 
 	Net.onClient("World.Lightning", function(position: any)
-		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position.Y) < 0.5 then
+		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position) < 0.5 then
 			return -- the storm stays under the clouds and out of the water and the caves
 		end
 		colorGrade.Brightness = 0.35
