@@ -16,7 +16,9 @@ local Theme = require(script.Parent.Parent.Theme)
 
 local LETTERS_PER_SECOND = 15
 -- Notices nobody did anything to earn: at most one line in QUIET seconds, and never held back for later.
-local AMBIENT = { nightFalls = true, dawnBreaks = true, bossPhase = true }
+local AMBIENT = { nightFalls = true, dawnBreaks = true }
+-- An event inside a fight: it goes before every waiting line and does not wait for calm. Only the latest is kept.
+local URGENT = { bossPhase = true }
 local QUIET = 200
 -- shortcut: a fight is "hurt in the last CALM seconds"; a shared combat flag would also see a player who is only hitting.
 local CALM = 8
@@ -196,14 +198,24 @@ local function drain()
 	end
 	running = true
 	while #queue > 0 do
-		local item = table.remove(queue, 1) :: { id: string, arg: string? }
+		local at = 1
+		for i, waiting in queue do
+			if URGENT[waiting.id] then
+				at = i
+				break
+			end
+		end
+		local head = queue[at]
+		-- everything else that somebody earned waits out the fight; looked at again so an urgent line can pass it
+		if not (URGENT[head.id] or AMBIENT[head.id]) and os.clock() - hurtAt < CALM then
+			task.wait(0.5)
+			continue
+		end
+		local item = table.remove(queue, at) :: { id: string, arg: string? }
 		local text, style = Chronicle.text(item.id, item.arg)
 		if text and style then
 			waitFor(item.id)
 			local ambient = AMBIENT[item.id] == true
-			while not ambient and os.clock() - hurtAt < CALM do
-				task.wait(0.5)
-			end
 			if not (ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET)) then
 				if not prose then
 					build()
@@ -221,6 +233,13 @@ local function drain()
 end
 
 local function push(id: string, arg: string?)
+	if URGENT[id] then
+		for i = #queue, 1, -1 do
+			if URGENT[queue[i].id] then
+				table.remove(queue, i)
+			end
+		end
+	end
 	table.insert(queue, { id = id, arg = arg })
 	task.spawn(drain)
 end
