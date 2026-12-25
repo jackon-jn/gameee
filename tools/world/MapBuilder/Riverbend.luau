@@ -4,8 +4,8 @@
 -- 300 studs. Parts only, for the review gate. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and
 -- touches nothing else. The land is dry: the boats and jetties face south, towards Mirror Tarn.
 return function(Kit: any): string
-	local W = Kit.shared("WorldLayout")
-	local centre: Vector2 = W.POI.villageRiverbend
+	local V: any = Kit.shared("Villages").villageRiverbend
+	local centre: Vector2 = V.centre
 	local folder = Kit.folder(Kit.area("Riverbend", "jackon-jn"), "Grey")
 	Kit.clear(folder)
 
@@ -64,18 +64,19 @@ return function(Kit: any): string
 		box(Vector3.new(0.8, 0.8, length * 0.8), cf * CFrame.new(0, height + 0.2, 0), DARK)
 	end
 
-	-- door spot x, z (Villages homes), heading out from it (deg), deck height, deck depth, width, roof turned sideways (1)
+	-- one per Villages home: heading out from the door spot (deg), deck height, deck depth, width, roof sideways (1)
 	local HOUSES = {
-		{ -72, -20, 245, 5, 18, 16, 0 },
-		{ -48, 30, 150, 6, 16, 14, 1 },
-		{ -6, 48, 100, 4, 21, 18, 0 },
-		{ 44, 38, 58, 5.5, 15, 13, 0 },
-		{ 76, -6, 6, 4.5, 19, 17, 1 },
-		{ 56, -54, 318, 7, 17, 15, 0 },
+		{ 245, 5, 18, 16, 0 },
+		{ 150, 6, 16, 14, 1 },
+		{ 100, 4, 21, 18, 0 },
+		{ 58, 5.5, 15, 13, 0 },
+		{ 6, 4.5, 19, 17, 1 },
+		{ 318, 7, 17, 15, 0 },
 	}
 	for i, h in HOUSES do
-		local foot = ground(h[1], h[2])
-		local a, up, depth, width = math.rad(h[3]), h[4], h[5], h[6]
+		local door: Vector2 = V.homes[i] - centre
+		local foot = ground(door.X, door.Y)
+		local a, up, depth, width = math.rad(h[1]), h[2], h[3], h[4]
 		local out = Vector3.new(math.cos(a), 0, math.sin(a))
 		local run = up * 1.8 -- about 29 degrees
 		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
@@ -92,16 +93,16 @@ return function(Kit: any): string
 		local mid = -run - 5 - long / 2 -- a porch 5 deep in front of the door
 		box(Vector3.new(short, wall, long), frame * CFrame.new(0, wall / 2, mid), WOOD)
 		box(Vector3.new(3.6, 6, 0.4), frame * CFrame.new((i % 3 - 1) * 1.5, 3, -run - 4.8), TEAL, false)
-		local sideways = h[7] == 1
+		local sideways = h[5] == 1
 		local roof = frame * CFrame.new(0, wall, mid) * CFrame.Angles(0, if sideways then math.pi / 2 else 0, 0)
 		local ridge, beamWidth = if sideways then short else long, if sideways then long else short
 		hull(roof, ridge + 8, beamWidth + 3.5, 4 + i % 2)
 	end
 
 	-- Stalls: the keeper stands on the spot, the counter is towards the meeting place, a boat awning hangs behind.
-	for i, s in { { -20, -38 }, { 16, -40 }, { 34, -14 } } do
-		local at = ground(s[1], s[2])
-		local cf = CFrame.lookAt(at, ground(0, -18) * Vector3.new(1, 0, 1) + Vector3.yAxis * at.Y)
+	for i, spot in V.stalls do
+		local at = ground(spot.X - centre.X, spot.Y - centre.Y)
+		local cf = CFrame.lookAt(at, Vector3.new(V.meeting.X, at.Y, V.meeting.Y))
 		box(Vector3.new(7 + i, 3, 2), cf * CFrame.new(0, 1.5, -4), WOOD)
 		for _, x in { -4.5, 4.5 } do
 			box(Vector3.new(0.8, 9 + i, 0.8), cf * CFrame.new(x, (9 + i) / 2, 3), DARK)

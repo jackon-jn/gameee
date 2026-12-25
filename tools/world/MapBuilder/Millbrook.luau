@@ -3,9 +3,7 @@
 -- a two-storey inn, six thatched cottages and fenced wheat, so the outline alone reads at 300 studs. Parts only, for
 -- the review gate. Run MapBuilder("Millbrook"); it rebuilds Workspace.Map.Millbrook.Grey and touches nothing else.
 return function(Kit: any): string
-	-- A fresh copy of the whole folder: Villages requires its sibling WorldLayout, so it cannot be cloned alone.
-	local shared: any = (game:GetService("ReplicatedStorage") :: any).Shared:Clone()
-	local village: any = (require :: any)(shared.Villages).villageMillbrook
+	local village: any = Kit.shared("Villages").villageMillbrook
 	local centre: Vector2 = village.centre
 	local folder = Kit.folder(Kit.area("Millbrook", "jackon-jn"), "Grey")
 	Kit.clear(folder)

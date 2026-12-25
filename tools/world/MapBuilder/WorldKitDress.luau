@@ -38,7 +38,6 @@ local RUIN_PADS = {
 	"Catacombs",
 	"CrystalMineGate",
 }
-local VILLAGE_PADS = { "Millbrook", "Riverbend", "Pinehollow", "Ashford" }
 local FIRE = Color3.fromRGB(255, 150, 70)
 local LANTERN_STEP = 140
 

@@ -92,6 +92,13 @@ return function(Kit: any): string
 		paint(Kit.column(folder, "Lake", at, 1, pool[3], "HStone", false), 90)
 	end
 	box("Bridge", Vector3.new(84, 2, 14), CFrame.new(water + Vector3.new(0, 4, 0)), 188, true)
+	for _, side in { -1, 1 } do -- a ramp up to the deck at each end: its top face runs from the ground to the deck's
+		local x = -676 + side * 42
+		local top = Vector3.new(x, water.Y + 5, water.Z)
+		local foot = ground(x + side * 16, water.Z)
+		local ramp = CFrame.lookAt((top + foot) / 2, top) * CFrame.new(0, -0.5, 0)
+		box("BridgeRamp", Vector3.new(14, 1, (top - foot).Magnitude), ramp, 188, true)
+	end
 	for _, x in { -30, 0, 30 } do
 		box("BridgePier", Vector3.new(5, 5, 16), CFrame.new(water + Vector3.new(x, 1.5, 0)), 160, false)
 	end

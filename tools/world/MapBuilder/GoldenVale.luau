@@ -373,6 +373,16 @@ return function(Kit: any, mode: string?): string
 		Hint = "West road, over the golden meadow",
 	})
 
+	-- the vale's roads are warm packed earth from the hub's edge out: their cobbles turn to Ground, chunk by chunk
+	for cx = chunk(x0), chunk(x1) do
+		for cz = chunk(z0), chunk(z1) do
+			local x, z = (cx - 1) * 256 - HALF, (cz - 1) * 256 - HALF
+			local region = Region3.new(V3(x, -64, z), V3(math.min(x + 256, HUB_EDGE), 448, z + 256))
+			workspace.Terrain:ReplaceMaterial(region, 4, M.Cobblestone, M.Ground)
+			task.wait()
+		end
+	end
+
 	-- the packed-dirt square: grass turns to earth, column by column, in a ragged circle
 	local plaza = V.PLAZA
 	for x = plaza.x - plaza.r, plaza.x + plaza.r, 4 do

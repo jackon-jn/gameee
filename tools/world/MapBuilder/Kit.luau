@@ -40,9 +40,10 @@ do
 	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
 end
 
--- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance).
+-- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance). The whole
+-- folder is cloned, because some modules require a sibling.
 function Kit.shared(name: string): any
-	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared[name]:Clone())
+	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared:Clone()[name])
 end
 
 local RUNE_PARTS: { [string]: string } = Kit.shared("PBRMaterialRegistry").RUNE_PARTS -- part name -> look for "Rune" parts
