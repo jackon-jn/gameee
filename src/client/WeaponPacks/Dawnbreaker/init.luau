@@ -295,8 +295,18 @@ function Pack.hit(held: Shards.Held, target: Model, at: Vector3, step: number, _
 	)
 end
 
+-- `frame` turned about its own height toward this client's camera, so that a flat shape in it is never seen edge-on. It
+-- stays within 60 degrees of its own plane and always shows the camera its +Z side.
+local function toward(frame: CFrame): CFrame
+	local eye = frame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+	local side = math.atan2(eye.X, eye.Z)
+	local base = if math.abs(side) > math.pi / 2 then math.pi * math.sign(side) else 0
+	return frame * CFrame.Angles(0, base + math.clamp(side - base, -math.pi / 3, math.pi / 3), 0)
+end
+
 -- The sun: a rim of nine panes that stands up out of the ground and long rays between them. `size` is its radius.
 local function sunrise(ground: CFrame, size: number, seconds: number)
+	ground = toward(ground)
 	local rim = Vector3.new(size, size, size / 6)
 	Panes.play("Dawn", Panes.ALL, seconds, function(i: number, t: number)
 		local up = 1 - (1 - math.min(t / 0.12, 1)) ^ 3
@@ -315,12 +325,12 @@ local function sunrise(ground: CFrame, size: number, seconds: number)
 			rim * (0.4 + 0.6 * up) * (1 - k) ^ 0.8
 	end)
 	Panes.play("Dawn", { 2, 8, 2, 8, 2, 8, 2 }, 0.42, function(i: number, t: number)
-		local lean = math.rad((i - 4) * 25 + (if i % 2 == 0 then 6 else -4))
+		local lean = math.rad((i - 4) * 18 + (if i % 2 == 0 then 5 else -3)) -- none lies flat on the grass
 		local grow = 1 - (1 - math.min(t / 0.1, 1)) ^ 2
 		local thin = 1 - math.clamp((t - 0.12) / 0.3, 0, 1)
 		local long = size * (if i % 2 == 0 then 1.5 else 1.1) * grow
-		return ground * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.5 + long * 0.35, 0),
-			Vector3.new(size * 0.34 * thin, long * 1.6, 2 * thin)
+		return ground * CFrame.Angles((i % 3 - 1) * 0.45, 0, -lean) * CFrame.new(0, size * 0.4 + long * 0.65, 0),
+			Vector3.new(size * 0.34 * thin, long * 1.3, 2 * thin)
 	end)
 end
 
@@ -476,8 +486,7 @@ function Pack.reveal(held: Shards.Held)
 		end
 		Shards.pull(char, 1, 0.3)
 		star((held.root.CFrame * CFrame.new(0, 3.6, 0)).Position, DAWN, 1.7)
-		local behind = root.CFrame * CFrame.new(0, -2.6, 1.8)
-		sunrise(behind, 5.4, 0.8)
+		sunrise(toward(root.CFrame) * CFrame.new(0, -2.6, -1.8), 5.4, 0.8) -- behind the owner for every camera
 		Kit.shoot(SoulKit.LINES, root.CFrame, DAWN, math.ceil(22 * held.scale), 22, 46)
 		local floor = Kit.floor(root.Position)
 		if floor then
