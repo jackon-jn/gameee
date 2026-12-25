@@ -557,6 +557,7 @@ end
 
 function Combat.start()
 	Net.declare("Combat.Hit")
+	Net.declare("Combat.Storm")
 	Net.declare("Combat.Shot")
 	Net.on("Combat.Aim", { check = isWay, perSecond = 20 }, function(player: Player, way: Vector3)
 		aims[player] = { way = way.Unit, at = os.clock() }
