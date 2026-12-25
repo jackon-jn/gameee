@@ -36,7 +36,9 @@ local function tags(at: Vector3): { [string]: boolean }
 		now[part] = true
 	end
 	local weather = tostring(workspace:GetAttribute("Weather"))
-	now.rain = weather == "Rain"
+	now.rain = weather == "Rain" or weather == "Storm" -- a storm rains too
+	now.storm = weather == "Storm"
+	now.snow = weather == "Snow"
 	now.fog = weather == "Fog"
 	now.starfall = weather == "Starfall"
 	now.clear = weather == "Clear" and not now.night -- those lines talk of sun and washing
