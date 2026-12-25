@@ -15,20 +15,20 @@ local Voice = {}
 -- id, volume, pitch from, to, end (s), skip (s)
 Kit.SOUNDS.fatecards_flick = { -- a card leaves the fingers
 	{ 137201903965319, 0.3, 0.97, 1.05, 0.46, 0 },
-	{ 4839809962, 0.99, 0.96, 1.04, 0.4, 0.12 },
-	{ 86421556030596, 0.99, 0.97, 1.05, 0.4, 0.12 },
+	{ 4839809962, 0.5, 0.96, 1.04, 0.4, 0.12 },
+	{ 86421556030596, 0.55, 0.97, 1.05, 0.4, 0.12 },
 }
 Kit.SOUNDS.fatecards_air = { -- the air it cuts, loudest 0.1 s in
-	{ 121196317531915, 0.18, 1.02, 1.08, 0.5, 0.1 },
-	{ 81539192980480, 0.21, 0.98, 1.05, 0.45, 0 },
-	{ 92333163118441, 0.24, 0.97, 1.04, 0.4, 0 },
+	{ 121196317531915, 0.22, 1.02, 1.08, 0.5, 0.1 },
+	{ 81539192980480, 0.26, 0.98, 1.05, 0.45, 0 },
+	{ 92333163118441, 0.3, 0.97, 1.04, 0.4, 0 },
 }
-Kit.SOUNDS.fatecards_deep = { { 134066185188186, 0.47, 0.97, 1.03, 0.68, 0 } } -- a heavy throw, loudest 0.23 s in
+Kit.SOUNDS.fatecards_deep = { { 134066185188186, 0.59, 0.97, 1.03, 0.68, 0 } } -- a heavy throw, loudest 0.23 s in
 Kit.SOUNDS.fatecards_snap = { -- the card cracks
 	{ 9114348888, 0.66, 0.98, 1.08, 0.25, 0 },
 	{ 133749572213659, 0.53, 0.9, 1, 0.2, 0 },
 }
-Kit.SOUNDS.fatecards_body = { { 123695335665027, 0.32, 0.97, 1.04, 0.6, 0 } }
+Kit.SOUNDS.fatecards_body = { { 123695335665027, 0.4, 0.97, 1.04, 0.6, 0 } }
 Kit.SOUNDS.fatecards_weight = { { 8646897783, 0.27, 0.86, 0.92, 0.5, 0 } }
 Kit.SOUNDS.fatecards_guard = { { 103741690237154, 0.2, 1, 1.08, 0.7, 0 } }
 Kit.SOUNDS.fatecards_nail = { { 9118613699, 0.15, 1.15, 1.3, 0.35, 0.08 } }
@@ -137,11 +137,11 @@ end
 function Voice.reveal(held: Held)
 	after(0, held.root, "fatecards_rise", 0.75, 1.2, 0.95) -- grows until the deck streams
 	after(0.34, held.root, "fatecards_flick", 0.9)
-	after(0.45, held.root, "fatecards_deck", 1, 1.1)
-	after(0.66, held.root, "fatecards_deck", 1.1, 1.2)
+	after(0.45, held.root, "fatecards_deck", 0.7, 1.1)
+	after(0.66, held.root, "fatecards_deck", 0.75, 1.2)
 	after(0.97, held.root, "fatecards_body", 0.7, 0.9) -- the hands strike the book
-	after(1.1, held.root, "fatecards_page", 1.6, 0.95)
-	after(1.2, held.root, "fatecards_weight", 0.9)
+	after(1.1, held.root, "fatecards_page", 0.8, 0.95)
+	after(1.2, held.root, "fatecards_weight", 0.7)
 	after(1.22, held.root, "fatecards_ring", 0.9, 1.1)
 end
 
