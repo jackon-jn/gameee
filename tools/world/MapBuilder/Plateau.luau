@@ -19,14 +19,22 @@ return function(Kit: any): string
 
 	-- a place that waits for a mesh (docs/spec/MESH_PLACEHOLDERS.md): a `<name>Slot` model with the MeshSlot attribute
 	local holder: Instance = area
-	local function slot(name: string, x: number, z: number, look: number)
+	local function slot(name: string, x: number, z: number, look: number, parent: Instance?)
 		local model = Instance.new("Model")
 		model.Name = name .. "Slot"
 		model:SetAttribute("MeshSlot", name)
 		model.WorldPivot = CFrame.new(x, ground(x, z), z) * CFrame.Angles(0, look, 0)
-		model.Parent = area
+		model.Parent = parent or area
 		holder = model
 	end
+	-- what phones drop far away (Quality/FarCull hides a model whose parts are all small)
+	local function folder(name: string, tag: string): Folder
+		local f = Instance.new("Folder")
+		f.Name, f.Parent = name, area
+		f:AddTag(tag)
+		return f
+	end
+	local plants, small = folder("Palms", "FarCullPlants"), folder("Small", "FarCull")
 
 	local count = 0
 	local function box(name: string, size: Vector3, cf: CFrame, color: Color3?): Part
@@ -153,7 +161,7 @@ return function(Kit: any): string
 	-- palms (trunk and crown) in two clumps and a single one, unlike heights
 	for i, spot in { { -58, 24, 34 }, { -66, 6, 26 }, { -48, 44, 21 }, { 30, 62, 30 }, { 46, 56, 18 }, { 18, -68, 27 } } do
 		local x, z = o.X + spot[1], o.Y + spot[2]
-		slot("DatePalm", x, z, i)
+		slot("DatePalm", x, z, i, plants)
 		local trunk = stand("PalmTrunk", x, z, Vector3.new(2.2, spot[3], 2.2), i, 0.08 * (i % 3 - 1))
 		box(
 			"PalmCrown",
@@ -163,7 +171,7 @@ return function(Kit: any): string
 	end
 	for i, spot in { { 74, 14 }, { 62, 38 }, { -14, 78 } } do
 		local x, z = o.X + spot[1], o.Y + spot[2]
-		slot("ClothShade", x, z, i * 1.3)
+		slot("ClothShade", x, z, i * 1.3, small)
 		local top = ground(x, z) + 9 + i
 		box(
 			"Shade",
@@ -175,12 +183,15 @@ return function(Kit: any): string
 		stand("ShadePost", x + 6, z + 3, Vector3.new(0.8, 12, 0.8), 0)
 	end
 
-	holder = area
+	local ruin = Instance.new("Model")
+	ruin.Name, ruin.Parent = "Cistern", small
+	holder = ruin
 	local c = at.BrokenCistern
 	for i, height in { 9, 7, 10, 3, 2, 8 } do
 		local angle = i * math.pi / 4
 		stand("Cistern", c.X + 16 * math.cos(angle), c.Y + 16 * math.sin(angle), Vector3.new(4, height, 13), -angle)
 	end
+	holder = area
 	local salt = at.SaltPan
 	stand("SaltPan", salt.X, salt.Y, Vector3.new(64, 3, 46), 0.5).Color = Color3.fromRGB(235, 232, 225)
 	local east = at.EastLookout
