@@ -23,11 +23,11 @@ A reaper who hardly walks: wide, low stance, side-on, the blade behind the back 
 | # | Name | Way | Doors | Source clip |
 |---|---|---|---|---|
 | 1 | Reap | flat, right to left, at the waist | one at the left, one behind the enemy | `Sword_Heavy_Combo`, first cut |
-| 2 | Return | rising, left to right | one at the right, one low behind the enemy | `Sword_Heavy_Combo`, second cut |
-| 3 | Hook | overhead, pulled down | one above the wielder, one above the enemy | `Spear_Throw` |
-| 4 | Wheel | full turn, flat | two doors, the blade comes out twice | `Sword_Heavy_Combo`, turn |
-| 5 | Gallows | leap, steep cut | one in front of the feet, one under the enemy, the blade comes up out of the ground | `Attack_Jump` |
-| 6 | All Doors | wind-up behind the back, one great cut | the summon | `Sword_Heavy_Combo`, last cut |
+| 2 | Return | rising, over the head to the left | one at the right, one low behind the enemy | `Sword_Heavy_Combo`, second cut |
+| 3 | Hook | out to the right, round to the front, then pulled in | one above the wielder, one above the enemy | `two-handed-horizontal-swing` |
+| 4 | Wheel | full turn, flat, one hand | two doors, the blade comes out twice | `Sword_Heavy_Combo`, turn |
+| 5 | Gallows | leap, steep cut | one in front of the feet, one under the enemy, the blade comes up out of the ground | `jump-attack` |
+| 6 | All Doors | spin over the head, then one great cut | the summon | `staff-spin`, then `Sword_Heavy_Combo`, last cut |
 
 Rhythm: slow, quick, slow, quick-quick, slow, long. Final numbers stand in `src/shared/WeaponPacks/VoidGate/init.luau`.
 
@@ -40,11 +40,11 @@ A line, 0.06 s. It opens to an eye, 0.08 s, a little too wide, then settles. Ins
 ## Full weapon: All Doors
 | Second | What happens |
 |---|---|
-| 0.00 | The wielder turns away and pulls the scythe behind the back. A door opens flat under the enemy and holds them in place |
-| 0.10 to 0.40 | Seven doors open round the enemy one after the other, all looking inward, at different heights and tilts |
-| 0.45, 0.65, 0.85 | The blade comes out of two or three of them at a time and crosses through the middle. Each cut stays open as a seam of stars |
-| 1.10 | The great cut: the wielder swings, the blade comes out of every door at once |
-| 1.10 to 1.50 | All seams close on the enemy, the doors shut, star points and rim splinters fly out and fall back in |
+| 0.00 | The scythe spins over the head and opens the first door: flat under the enemy, it holds them in place |
+| 0.05 to 0.35 | Seven doors open round the enemy one after the other, all looking inward, at different heights and tilts |
+| 0.36, 0.54, 0.72 | The blade comes out of two or three of them at a time and crosses through the middle. Each cut stays open as a seam of stars |
+| 0.95 | The great cut: the wielder swings, the blade comes out of every door at once |
+| 1.10 | All seams close at once and that is the last blow. The doors shut, star points and rim splinters fly out and fall back in |
 
 ## Opening
 First time, 1.5 s: a seam opens beside the wielder. The scythe shoots out of it turning, dives into a second door in front, comes out of a third above, round the wielder in one flat turn, and drops into the lifted hand, where the orb lights and the eye opens. All doors shut. Later times, 0.4 s: one door at the shoulder, the hand pulls the haft out of it.
