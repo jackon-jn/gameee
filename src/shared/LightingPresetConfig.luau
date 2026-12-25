@@ -12,8 +12,8 @@ LightingPresetConfig.GOLDEN_TO = 17.2
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
 		density = 0.28,
-		color = Color3.fromRGB(237, 167, 140), -- the reference's warm pink-gold sky
-		decay = Color3.fromRGB(240, 150, 120), -- peach horizon
+		color = Color3.fromRGB(250, 167, 122), -- warm gold-pink: on screen it lands a step pinker
+		decay = Color3.fromRGB(240, 165, 122), -- peach horizon, soft on the sea's edge
 		glare = 0.9,
 		haze = 2,
 	},
@@ -30,7 +30,7 @@ LightingPresetConfig.GOLDEN = {
 	},
 	sunRays = { intensity = 0.2 },
 	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
-	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(255, 190, 160), motes = 26 },
+	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(255, 192, 145), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -87,18 +87,18 @@ LightingPresetConfig.ECLIPSE = {
 	ambient = Color3.fromRGB(72, 26, 24),
 	outdoor = Color3.fromRGB(104, 36, 30),
 	brightness = 1.1,
-	exposure = 0,
+	exposure = -0.35,
 	density = 0.36,
 	haze = 2.2,
-	atmoColor = Color3.fromRGB(120, 18, 16),
-	decay = Color3.fromRGB(110, 6, 6),
+	atmoColor = Color3.fromRGB(75, 9, 8),
+	decay = Color3.fromRGB(65, 3, 3),
 	glare = 0,
-	tint = Color3.fromRGB(255, 214, 204),
+	tint = Color3.fromRGB(255, 130, 115),
 	saturation = 0.12,
 	contrast = 0.12,
 	cover = 1, -- the whole sky red: the default skybox is blue
 	cloudDensity = 0.75,
-	cloudColor = Color3.fromRGB(110, 4, 6),
+	cloudColor = Color3.fromRGB(60, 2, 4),
 	rays = 0,
 	motes = 0,
 	bloom = 0.4,
