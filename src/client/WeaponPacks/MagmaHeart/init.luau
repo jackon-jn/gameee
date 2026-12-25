@@ -167,7 +167,7 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	local power = state.power
 	local heavy = clip.slam == true
 	local close = mine(held)
-	local size = ((if heavy then 1.2 else 1) + 0.25 * power) * (if close then 0.7 else 1)
+	local size = ((if heavy then 1.2 else 1) + 0.25 * power) * (if close then 0.7 elseif step == 5 then 0.8 else 1) -- the spin passes before the camera
 	local hot = 0.72 + 0.28 * power
 	local root = held.root
 	local t, way, made = 0, 0, 0

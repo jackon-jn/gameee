@@ -130,16 +130,16 @@ local function trail(from: Attachment, to: Attachment, on: BasePart): Trail
 	one.Attachment0, one.Attachment1 = from, to
 	one.Texture = TRAIL
 	one.TextureMode = Enum.TextureMode.Stretch
-	one.Lifetime = 0.3
+	one.Lifetime = 0.2
 	one.MinLength = 0.05
 	one.FaceCamera = true
 	one.LightEmission, one.LightInfluence, one.Brightness = 0.55, 0, 2
 	one.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.6, 0.3),
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.5, 0.6),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	one.Color = ColorSequence.new(Color3.new(1, 0.5, 0.13), Color3.new(0.6, 0.07, 0.02))
+	one.Color = ColorSequence.new(Color3.new(1, 0.5, 0.13), Color3.new(0.95, 0.24, 0.04)) -- darker is a flat red
 	one.Enabled = false
 	one.Parent = on
 	return one
@@ -306,6 +306,8 @@ function Body.wear(char: Model, root: BasePart, scale: number, model: Model): So
 	}
 end
 
+local COLD = Color3.new(0.6, 0.42, 0.42)
+
 -- On the back the lava sleeps: the veins go dark within a second.
 function Body.rest(model: Model): SoulKit.Worn
 	local skins: { [SurfaceAppearance]: number } = {}
@@ -320,7 +322,9 @@ function Body.rest(model: Model): SoulKit.Worn
 			if t < 0.8 then
 				t += dt
 				for skin, from in skins do
-					skin.EmissiveStrength = from + (0.12 - from) * math.min(t / 0.8, 1)
+					local k = math.min(t / 0.8, 1)
+					skin.EmissiveStrength = from + (0.04 - from) * k
+					skin.Color = Color3.new(1, 1, 1):Lerp(COLD, k) -- the picture itself has orange veins
 				end
 			end
 		end,
