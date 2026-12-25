@@ -90,8 +90,8 @@ return function(Kit: any): string
 	-- one per Villages home: heading out from the door spot (deg), deck height, deck depth, width, roof sideways (1)
 	local HOUSES = {
 		{ 245, 5, 18, 16, 0 },
-		{ 150, 6, 16, 14, 1 },
-		{ 100, 4, 21, 18, 0 },
+		{ 135, 6, 16, 14, 1 },
+		{ 80, 4, 21, 18, 0 },
 		{ 58, 5.5, 15, 13, 0 },
 		{ 6, 4.5, 19, 17, 1 },
 		{ 318, 7, 17, 15, 0 },
@@ -99,7 +99,7 @@ return function(Kit: any): string
 	for i, h in HOUSES do
 		local door: Vector2 = V.homes[i] - centre
 		local foot = ground(door.X, door.Y)
-		local a, up, depth, width = math.rad(h[1]), h[2], h[3], h[4]
+		local a, up, depth, width = math.rad(h[1]), h[2] * 1.2, h[3] * 1.3, h[4] * 1.3
 		local out = Vector3.new(math.cos(a), 0, math.sin(a))
 		local run = up * 1.8 -- about 29 degrees
 		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
@@ -113,7 +113,7 @@ return function(Kit: any): string
 				column(Vector3.new(top.X, foot.Y - 1, top.Z), top.Y - foot.Y + 1, 1.2, DARK)
 			end
 		end
-		local wall, long, short = 7 + i % 3, depth - 6, width - 4
+		local wall, long, short = 10 + i % 3, depth - 6, width - 4
 		local mid = -run - 5 - long / 2 -- a porch 5 deep in front of the door
 		box(Vector3.new(short, wall, long), frame * CFrame.new(0, wall / 2, mid), WOOD)
 		box(Vector3.new(3.6, 6, 0.4), frame * CFrame.new((i % 3 - 1) * 1.5, 3, -run - 4.8), TEAL, false)
@@ -168,9 +168,9 @@ return function(Kit: any): string
 		local at = ground(b[1], b[2]) + Vector3.yAxis * 1.8
 		hull(
 			CFrame.new(at) * CFrame.Angles(0, math.rad(b[3]), 0) * CFrame.Angles(0, 0, math.pi + 0.15),
-			b[4],
-			b[4] * 0.36,
-			2.4
+			b[4] * 1.4,
+			b[4] * 1.4 * 0.36,
+			3.4
 		)
 	end
 

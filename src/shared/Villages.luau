@@ -99,7 +99,7 @@ local Villages: { [string]: Village } = {
 		radius = RADIUS,
 		meeting = riverbend + Vector2.new(0, -18),
 		homes = around(riverbend, { { -70, -30 }, { -56, 22 }, { -6, 40 }, { 44, 38 }, { 76, -6 }, { 56, -54 } }),
-		work = around(riverbend, { { -92, 46 }, { -30, 90 }, { 24, 91 }, { 92, 44 }, { -52, -52 } }),
+		work = around(riverbend, { { -96, 14 }, { -30, 90 }, { 24, 91 }, { 92, 44 }, { -52, -52 } }),
 		stalls = around(riverbend, { { -20, -38 }, { 16, -40 }, { 34, -2 } }),
 		guards = around(riverbend, { { -112, -32 }, { -112, -5 } }),
 	},

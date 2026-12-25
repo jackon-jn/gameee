@@ -8,7 +8,7 @@
 local TINTS: { [Enum.Material]: Color3 } = {
 	-- lush yellow-green meadow under the golden-hour light (2026-12-21; it was 176, 190, 132 and 104, 116, 64)
 	[Enum.Material.Grass] = Color3.fromRGB(198, 222, 120),
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(124, 146, 68), -- no photo map: darker so it matches the photo grass
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(140, 176, 66), -- bladeless lime turf; no photo map, so darker than Grass
 	[Enum.Material.Rock] = Color3.fromRGB(150, 146, 140),
 	[Enum.Material.Slate] = Color3.fromRGB(128, 124, 122),
 	[Enum.Material.Basalt] = Color3.fromRGB(122, 116, 110),
