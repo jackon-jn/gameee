@@ -80,6 +80,12 @@ function Reputation.price(player: Player, base: number, race: string?, healer: b
 	return Config.shown(player, base, race, healer) -- publish() keeps the attributes equal to the save
 end
 
+-- What the player did last, for the villagers' greetings. Kept for this visit only.
+function Reputation.deed(player: Player, deed: string, name: string?)
+	player:SetAttribute("DeedName", name)
+	player:SetAttribute("Deed", deed)
+end
+
 -- One blow against a townsperson or a guard. "Warned" or "Wanted" when the player should hear about it.
 function Reputation.struck(player: Player): string?
 	local rep = saved(player)
@@ -88,6 +94,7 @@ function Reputation.struck(player: Player): string?
 		return nil
 	end
 	lastBlow[player] = now
+	Reputation.deed(player, "struck")
 	local before = rep.bounty
 	rep.score, rep.bounty = Config.afterHit(rep.score, rep.bounty)
 	publish(player, rep)
@@ -124,6 +131,7 @@ function Reputation.arrest(player: Player): number
 	end
 	rep.bounty, rep.debt = 0, debt
 	publish(player, rep)
+	Reputation.deed(player, "arrested")
 	return gold
 end
 
@@ -144,6 +152,7 @@ function Reputation.payFine(player: Player): number?
 		rep.debt = Config.worked(rep.debt, gold)
 	end
 	publish(player, rep)
+	Reputation.deed(player, "paid")
 	return gold
 end
 
