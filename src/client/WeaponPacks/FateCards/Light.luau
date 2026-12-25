@@ -164,20 +164,23 @@ end
 
 -- Draws the picture of a cut before the eye, as good as invisible, so that the first cut has it.
 function Light.warm()
-	local there = false
-	ContentProvider:PreloadAsync({ LENS }, function(_, status)
-		there = status == Enum.AssetFetchStatus.Success
-	end)
 	local beams = make(CUT, 0, LENS)
+	local there = false
+	repeat -- the first call right after joining can fail, so it asks again
+		ContentProvider:PreloadAsync({ beams.list[1].beam }, function(_, status)
+			there = there or status == Enum.AssetFetchStatus.Success
+		end)
+		task.wait(1)
+	until there
 	for _, one in beams.list do
 		one.beam.Transparency = NumberSequence.new(0.98)
 	end
-	Stage.run(6, function()
+	Stage.run(4, function()
 		local eye = workspace.CurrentCamera.CFrame
 		local way = eye.RightVector
 		lay(beams, eye * Vector3.new(-1, 0, -7), way, eye * Vector3.new(1, 0, -7), way, 0.5, 0.5)
 	end, function()
-		ready = there
+		ready = true
 		beams.part:Destroy()
 	end)
 end
