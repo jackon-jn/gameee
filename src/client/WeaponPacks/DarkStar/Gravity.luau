@@ -275,7 +275,8 @@ end
 
 -- First person: the hammer swings round the eye, so its true way would be a straight bar. The cut is drawn as a whole
 -- crescent before the eye instead, running the way the hammer runs, its belly on the hammer's side and leaning away.
-local EYE_GAP, EYE_RADIUS, EYE_SWEEP, EYE_WIDTH = 4.4, 2.5, math.rad(155), 0.34 -- studs before the eye, and its shape
+-- Studs before the eye, and its shape. A foe stands about 4 studs away: any further out and the cut is inside the foe.
+local EYE_GAP, EYE_RADIUS, EYE_SWEEP, EYE_WIDTH = 2.3, 1.5, math.rad(155), 0.22
 
 local function beforeEye(eye: CFrame, swing: CFrame, radius: number): CFrame
 	local run = eye:VectorToObjectSpace(swing.YVector) * Vector3.new(1, 1, 0)
@@ -284,7 +285,7 @@ local function beforeEye(eye: CFrame, swing: CFrame, radius: number): CFrame
 	if belly:Dot(eye:PointToObjectSpace(swing * Vector3.new(radius, 0, 0))) < 0 then
 		belly = -belly
 	end
-	local out = (belly * 0.82 - Vector3.zAxis * 0.57).Unit
+	local out = (belly * 0.92 - Vector3.zAxis * 0.39).Unit
 	local middle = Vector3.new(0, 0, -EYE_GAP) - belly * EYE_RADIUS * 0.3
 	return eye * CFrame.fromMatrix(middle, out, run)
 end
@@ -310,7 +311,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 
 	local edge, dusty = path.radius * 1.12, 1 -- the edge runs a little ahead of the head
 	if camera and ViewAngle.first() then
-		sweep, edge, dusty = EYE_SWEEP, EYE_RADIUS, 0.35
+		sweep, edge, dusty = EYE_SWEEP, EYE_RADIUS, 0.22
 		width *= EYE_WIDTH
 		frame = root.CFrame:ToObjectSpace(beforeEye(camera.CFrame, root.CFrame * path.frame, path.radius))
 	end

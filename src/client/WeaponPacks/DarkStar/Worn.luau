@@ -259,8 +259,8 @@ local TRICKLE: Kit.Spec = { -- runs down the arm
 }
 
 -- The three shards over the left shoulder, in the space of the torso, and their sizes.
-local SHARDS = { Vector3.new(-1.75, 1.55, 0.35), Vector3.new(-1.05, 2.0, 0.75), Vector3.new(-2.15, 0.85, 0.75) }
-local SHARD_SIZES = { 0.42, 0.3, 0.26 }
+local SHARDS = { Vector3.new(-1.9, 1.95, 0.4), Vector3.new(-1.15, 2.6, 0.8), Vector3.new(-2.6, 1.25, 0.8) }
+local SHARD_SIZES = { 0.85, 0.5, 0.6 }
 
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local char, handle = held.char, held.root
@@ -302,7 +302,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local joints, root = jointsOf(char), char:FindFirstChild("HumanoidRootPart")
 	local shards: { { part: BasePart, size: Vector3, home: Vector3 } } = {}
 	for i, home in SHARDS do
-		local part = Gravity.chip(i, SHARD_SIZES[i])
+		local part = Gravity.chip(i * 2 - 1, SHARD_SIZES[i]) -- the violet crystals, not the dark plates
 		if part then
 			part.Transparency = 1
 			table.insert(shards, { part = part, size = part.Size, home = home })
