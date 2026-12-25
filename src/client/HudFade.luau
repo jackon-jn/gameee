@@ -1,13 +1,15 @@
 --!strict
--- Fades the HUD out while a sheet is held (HeldPaper) and back in after it. Every screen under a display order goes,
--- whoever made it, and so does one that turns up or is switched on meanwhile. A faded screen is switched off and gets
+-- Fades the HUD out while there is a reason to (a held sheet, death, a camera shot) and back in when the last one goes.
+-- Every screen under a display order goes, whoever made it (never the death screen, the touch controls or a screen
+-- marked `ShotScreen`), and so does one that turns up or is switched on meanwhile. A faded screen is switched off and gets
 -- its own transparencies back at once, so nothing can stay half faded; a value the game changes during a fade is left
 -- as the game set it.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local FADE = 0.18 -- s
+local FADE = 0.18 -- s, out, and back after a held sheet
+local FADE_BACK = 0.4 -- s, back after a hide of everything
 
 type Part = { at: Instance, prop: string, was: number, last: number }
 type Fade = { parts: { Part }, level: number } -- level: 0 as the game drew it, 1 gone (and switched off)
@@ -18,8 +20,10 @@ local HudFade = {}
 local fades: { [ScreenGui]: Fade } = {}
 local watches: { RBXScriptConnection } = {}
 local stepping: RBXScriptConnection? = nil
+local reasons: { [string]: number } = {} -- why it is hidden, and under which display order
 local hiding = false
 local limit = 0
+local seconds = FADE
 
 local function propsOf(d: Instance): { string }
 	if d:IsA("CanvasGroup") then
@@ -118,14 +122,16 @@ local function run(instant: boolean)
 		return
 	end
 	stepping = RunService.PreRender:Connect(function(dt: number)
-		if not advance(dt / FADE) then
+		if not advance(dt / seconds) then
 			stop()
 		end
 	end)
 end
 
 local function take(gui: ScreenGui)
-	if not hiding or not gui.Enabled or gui.DisplayOrder >= limit or gui.Name == "TouchGui" then
+	if not hiding or not gui.Enabled or gui.DisplayOrder >= limit or gui.Name == "TouchGui" or gui.Name == "Death" then
+		return
+	elseif gui:GetAttribute("ShotScreen") then
 		return
 	end
 	local fade = fades[gui]
@@ -138,10 +144,22 @@ local function take(gui: ScreenGui)
 	end
 end
 
--- Hides every screen under display order `below` until show.
-function HudFade.hide(below: number)
+-- Hides every screen under display order `below` (none: every screen) until `reason` is shown again.
+function HudFade.hide(reason: string, below: number?)
+	reasons[reason] = below or math.huge
+	limit = math.max(if hiding then limit else 0, reasons[reason])
+	seconds = FADE
+	local playerGui = player:WaitForChild("PlayerGui")
+	if hiding then -- already watching: only take what the wider limit adds
+		for _, gui in playerGui:GetChildren() do
+			if gui:IsA("ScreenGui") then
+				take(gui)
+			end
+		end
+		run(false)
+		return
+	end
 	hiding = true
-	limit = below
 	local function watch(gui: Instance)
 		if gui:IsA("ScreenGui") then
 			take(gui)
@@ -156,7 +174,6 @@ function HudFade.hide(below: number)
 			)
 		end
 	end
-	local playerGui = player:WaitForChild("PlayerGui")
 	for _, gui in playerGui:GetChildren() do
 		watch(gui)
 	end
@@ -170,13 +187,20 @@ function HudFade.hide(below: number)
 	run(false)
 end
 
-function HudFade.show(instant: boolean)
+-- Drops `reason`. The HUD comes back when no other one stands.
+function HudFade.show(reason: string, atOnce: boolean?)
+	local below = reasons[reason]
+	reasons[reason] = nil
+	if not below or next(reasons) then
+		return
+	end
 	hiding = false
+	seconds = if below == math.huge then FADE_BACK else FADE
 	for _, watch in watches do
 		watch:Disconnect()
 	end
 	table.clear(watches)
-	run(instant)
+	run(atOnce == true)
 end
 
 return HudFade

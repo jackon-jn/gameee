@@ -12,9 +12,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local HudFade = require(script.Parent.Parent.HudFade)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Dialogue = require(script.Parent.Dialogue)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
@@ -495,96 +497,27 @@ local function placeChat()
 	end
 end
 
-local RETURN = TweenInfo.new(0.4)
-
--- Brings a screen back softly: every part that shows starts clear and settles on its own value.
-local function fadeIn(shown: ScreenGui)
-	for _, item in shown:GetDescendants() do
-		local names: { string } = if item:IsA("CanvasGroup")
-			then { "GroupTransparency" }
-			elseif item:IsA("TextLabel") or item:IsA("TextButton") then {
-				"BackgroundTransparency",
-				"TextTransparency",
-			}
-			elseif item:IsA("ImageLabel") or item:IsA("ImageButton") then {
-				"BackgroundTransparency",
-				"ImageTransparency",
-			}
-			elseif item:IsA("GuiObject") then { "BackgroundTransparency" }
-			elseif item:IsA("UIStroke") then { "Transparency" }
-			else {}
-		local goal: { [string]: number } = {}
-		for _, name in names do
-			local value = (item :: any)[name]
-			if value < 1 then
-				goal[name] = value;
-				(item :: any)[name] = 1
-			end
-		end
-		if next(goal) then
-			TweenService:Create(item, RETURN, goal):Play()
-		end
-	end
-end
-
--- While dead, and while a camera shot plays (the player's `Cinematic` attribute), no HUD stands there: only the death
--- screen, the engine's touch controls and a screen marked `ShotScreen` stay. A screen made or switched on meanwhile is
--- held off too, and all of them fade back afterwards.
--- shortcut: a screen its owner switches off while held comes back on; give it an attribute if one ever does that.
+-- While dead, and while a camera shot plays (the player's `Cinematic` attribute), no HUD stands there.
 local function hideWhileDeadOrInShot()
-	local playerGui = player:WaitForChild("PlayerGui")
-	local off: { [ScreenGui]: boolean } = {}
-	local watches: { RBXScriptConnection } = {}
-	local dead, hidden = false, false
-
-	local function hold(gui: Instance)
-		if not gui:IsA("ScreenGui") or gui.Name == "Death" or gui.Name == "TouchGui" then
-			return
-		end
-		local function keepOff()
-			if gui.Enabled and not gui:GetAttribute("ShotScreen") then
-				off[gui] = true
-				gui.Enabled = false
-			end
-		end
-		table.insert(watches, gui:GetPropertyChangedSignal("Enabled"):Connect(keepOff))
-		keepOff()
+	-- The open window and talk shut first: one that closed itself while hidden would come back with the HUD.
+	local function hide(reason: string)
+		Theme.claimPanel(function() end)
+		Dialogue.close()
+		HudFade.hide(reason)
 	end
-
-	local function update()
-		local want = dead or player:GetAttribute("Cinematic") == true
-		if want == hidden then
-			return
+	local function shot()
+		if player:GetAttribute("Cinematic") == true then
+			hide("Cinematic")
+		else
+			HudFade.show("Cinematic")
 		end
-		hidden = want
-		if want then
-			table.insert(watches, playerGui.ChildAdded:Connect(hold))
-			for _, gui in playerGui:GetChildren() do
-				hold(gui)
-			end
-			return
-		end
-		for _, watch in watches do
-			watch:Disconnect()
-		end
-		table.clear(watches)
-		for gui in off do
-			if gui.Parent then
-				gui.Enabled = true
-				fadeIn(gui)
-			end
-		end
-		table.clear(off)
 	end
-
 	local function watch(character: Model)
-		dead = false
-		update()
+		HudFade.show("Death")
 		local humanoid = character:WaitForChild("Humanoid", 10)
 		if humanoid and humanoid:IsA("Humanoid") then
 			humanoid.Died:Once(function()
-				dead = true
-				update()
+				hide("Death")
 			end)
 		end
 	end
@@ -592,8 +525,8 @@ local function hideWhileDeadOrInShot()
 	if player.Character then
 		task.spawn(watch, player.Character)
 	end
-	player:GetAttributeChangedSignal("Cinematic"):Connect(update)
-	update()
+	player:GetAttributeChangedSignal("Cinematic"):Connect(shot)
+	shot()
 end
 
 function CombatHud.start()
