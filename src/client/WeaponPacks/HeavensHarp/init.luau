@@ -133,6 +133,7 @@ local pack = {
 task.delay(1, function()
 	Stage.warm()
 	Rings.warm()
+	Voice.warm()
 end)
 
 return pack

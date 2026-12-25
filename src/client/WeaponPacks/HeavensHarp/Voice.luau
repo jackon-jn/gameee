@@ -1,6 +1,8 @@
 --!strict
 -- Sounds of Heaven's Harp. A shot is a deep plucked string with air behind it, and each blow of the combo plucks the next
 -- note of one scale, so that the six of them make a phrase; the last chord is all of them at once, with a wall of bass.
+local ContentProvider = game:GetService("ContentProvider")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Kit = require(script.Parent.Parent.Parent.FireballFx.Kit)
@@ -131,6 +133,23 @@ function Voice.struck(at: Vector3, kind: string)
 		after(0, at, "heavensharp_string", 0.7, 0.8, 0.35)
 		after(0, at, "heavensharp_hit", 0.7, 1.05)
 	end
+end
+
+-- Keeps one silent Sound of every id: a sound that nobody holds is loaded again at each use, and a pluck would come late.
+function Voice.warm()
+	local kept: { Instance } = {}
+	for role, variants in Kit.SOUNDS do
+		if string.find(role, "heavensharp_", 1, true) then
+			for _, variant in variants do
+				local sound = Instance.new("Sound")
+				sound.Name = role
+				sound.SoundId = `rbxassetid://{variant[1]}`
+				sound.Parent = SoundService
+				table.insert(kept, sound)
+			end
+		end
+	end
+	ContentProvider:PreloadAsync(kept)
 end
 
 return Voice
