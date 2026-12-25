@@ -98,7 +98,6 @@ Icons.BAG = {
 	["Fishing Rod"] = 8,
 	Sword = 18, -- the tools, by name
 	Fireball = 32,
-	Blink = 33,
 	Speed = 35,
 	Mana = 13, -- the starlight phial
 	Pickaxe = 3,
@@ -146,7 +145,6 @@ Icons.TINT = {
 	GrilledFish = Color3.fromRGB(126, 176, 214),
 	HoneyBread = Color3.fromRGB(236, 182, 84),
 	Fireball = Color3.fromRGB(246, 128, 64),
-	Blink = Color3.fromRGB(176, 140, 244),
 } :: { [string]: Color3 }
 
 -- The HUD's line icons, drawn by tools/ui/make_hud_icons.py: 128 px cells, three to a row.

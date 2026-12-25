@@ -14,7 +14,12 @@ local CombatHud = require(script.Parent.CombatHud)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
-local LETTERS_PER_SECOND = 35
+local LETTERS_PER_SECOND = 15
+-- Notices nobody did anything to earn: at most one line in QUIET seconds, and never held back for later.
+local AMBIENT = { nightFalls = true, dawnBreaks = true, bossPhase = true }
+local QUIET = 200
+-- shortcut: a fight is "hurt in the last CALM seconds"; a shared combat flag would also see a player who is only hitting.
+local CALM = 8
 local HOLD = 4
 local FADE = 1
 local GOLEM_RANGE = 160
@@ -35,7 +40,8 @@ local running = false
 local prose: TextLabel? = nil
 local strip: CanvasGroup? = nil
 local stripLabel: TextLabel? = nil
-local stripEdge: UIStroke? = nil
+local spokeAt = -math.huge
+local hurtAt = -math.huge
 
 local function rootPart(): BasePart?
 	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
@@ -71,21 +77,20 @@ local function build()
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.22)
 	group.Size = UDim2.new(1, -2 * STRIP_SIDE, 0.1, 0)
-	group.BackgroundColor3 = Theme.GLASS
-	group.BackgroundTransparency = Theme.GLASS_ALPHA
+	group.BackgroundTransparency = 1
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
-	Theme.corner(group)
-	local edge = Theme.stroke(group, Theme.GOLD, 2, 1) -- a CanvasGroup's own stroke ignores GroupTransparency: faded by hand
 	local stripCap = Instance.new("UISizeConstraint")
 	stripCap.MinSize = Vector2.new(0, 48)
 	stripCap.MaxSize = Vector2.new(480, 72) -- clears the top-left minimap on a 1280 px desktop
 	stripCap.Parent = group
 	group.Parent = screen
+	local sheet = Theme.paper(group, "Sheet") -- a child: a gradient on the CanvasGroup would tint the words too
+	sheet.Size = UDim2.fromScale(1, 1)
 	local text = Theme.label(
-		group,
+		sheet,
 		"",
-		{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		{ size = Theme.TEXT_HEADING, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.new(1, -20, 1, 0)
 	text.Position = UDim2.fromOffset(10, 0)
@@ -94,7 +99,7 @@ local function build()
 	if textLimit then
 		textLimit.MinTextSize = 12
 	end
-	strip, stripLabel, stripEdge = group, text, edge
+	strip, stripLabel = group, text
 end
 
 -- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
@@ -155,9 +160,7 @@ local function showFable(text: string)
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
-	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
 	task.wait(0.4 + HOLD)
-	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(FADE), { Transparency = 1 }):Play()
 	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
@@ -197,13 +200,20 @@ local function drain()
 		local text, style = Chronicle.text(item.id, item.arg)
 		if text and style then
 			waitFor(item.id)
-			if not prose then
-				build()
+			local ambient = AMBIENT[item.id] == true
+			while not ambient and os.clock() - hurtAt < CALM do
+				task.wait(0.5)
 			end
-			if style == "fable" then
-				showFable(text)
-			else
-				showProse(text)
+			if not (ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET)) then
+				if not prose then
+					build()
+				end
+				if style == "fable" then
+					showFable(text)
+				else
+					showProse(text)
+				end
+				spokeAt = os.clock()
 			end
 		end
 	end
@@ -217,7 +227,25 @@ end
 -- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).
 Chronicler.say = push
 
+local function watchHurt(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not (humanoid and humanoid:IsA("Humanoid")) then
+		return
+	end
+	local health = humanoid.Health
+	humanoid.HealthChanged:Connect(function(now: number)
+		if now < health then
+			hurtAt = os.clock()
+		end
+		health = now
+	end)
+end
+
 function Chronicler.start()
+	player.CharacterAdded:Connect(watchHurt)
+	if player.Character then
+		task.spawn(watchHurt, player.Character)
+	end
 	Net.onClient("Chronicle.Line", function(id: any, arg: any)
 		if type(id) == "string" then
 			push(id, if type(arg) == "string" then arg else nil)

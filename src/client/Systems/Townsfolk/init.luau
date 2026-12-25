@@ -1,7 +1,7 @@
 --!strict
 -- The townsfolk, client half (docs/MVP-SPEC.md "Townsfolk"): on `Townsfolk.Talk(id, step, n)` the Dialogue box speaks
--- the person's line for that step of their side request, with the choices that step allows (Take it, Hand in). The
--- server decides the step; this only words it.
+-- the person's line for that step of their side request, and T takes the request or hands it in where that step
+-- allows. The server decides the step; this only words it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,43 +33,32 @@ local function speak(id: string, step: string, n: number)
 		return
 	end
 	local lines = person.lines
-	local bye = { label = "Goodbye", pick = Dialogue.close }
+	local function send(label: string, remote: string): Dialogue.Action
+		return {
+			label = `{label} ({side.gold} gold)`,
+			pick = function()
+				Net.fireServer(remote, id)
+			end,
+		}
+	end
 	local text: string
-	local choices: { Dialogue.Choice }
+	local press: Dialogue.Action? = nil
 	if step == "offer" then
-		text = `{lines.offer} {side.text}`
-		choices = {
-			{
-				label = `Take it ({side.gold} gold)`,
-				pick = function()
-					Net.fireServer("Townsfolk.Take", id)
-				end,
-			},
-			{ label = "Not now", pick = Dialogue.close },
-		}
+		text, press = `{lines.offer} {side.text}`, send("take it", "Townsfolk.Take")
 	elseif step == "ready" then
-		text = lines.ready
-		choices = {
-			{
-				label = `Hand in ({side.gold} gold)`,
-				pick = function()
-					Net.fireServer("Townsfolk.HandIn", id)
-				end,
-			},
-			{ label = "Later", pick = Dialogue.close },
-		}
+		text, press = lines.ready, send("hand in", "Townsfolk.HandIn")
 	elseif step == "waiting" then
-		text, choices = lines.waiting, { bye }
+		text = lines.waiting
 	elseif step == "full" then
-		text, choices = Townsfolk.FULL, { bye }
+		text = Townsfolk.FULL
 	else
-		text, choices = lines.thanks, { bye }
+		text = lines.thanks
 	end
 	Dialogue.show({
 		speaker = person.name,
 		title = person.title,
 		text = Townsfolk.fill(text, n, side.goal, side.gold),
-		choices = choices,
+		press = press,
 		anchor = rootOf(id),
 		range = Townsfolk.SERVER_RANGE,
 	})
