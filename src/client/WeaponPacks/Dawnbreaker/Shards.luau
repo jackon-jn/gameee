@@ -172,6 +172,19 @@ function Shards.wear(held: Held, model: Model): SoulKit.Worn
 			table.insert(extra, burn)
 		end
 	end
+	-- a skin is white until it has been drawn once: a grain in the guard, as good as invisible, always wears the burning one
+	if skins[1] and skins[1].part:IsA("MeshPart") then
+		local grain, weld = skins[1].part:Clone() :: MeshPart, Instance.new("Weld")
+		grain:ClearAllChildren()
+		grain.Size *= 0.1
+		grain.Transparency, grain.LocalTransparencyModifier = 0.98, 0
+		grain.Anchored, grain.Massless, grain.CastShadow = false, true, false
+		grain.CanCollide, grain.CanQuery, grain.CanTouch = false, false, false
+		skins[1].burn:Clone().Parent = grain
+		weld.Part0, weld.Part1, weld.C0, weld.Parent = handle, grain, CFrame.new(0, 1.2, 0), grain
+		grain.Parent = Kit.folder()
+		table.insert(extra, grain)
+	end
 	local function light(whole: boolean)
 		if whole ~= burning then
 			burning = whole
