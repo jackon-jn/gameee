@@ -1,10 +1,12 @@
 --!strict
 -- The world event, client half (docs/MVP-SPEC.md "World event"): reads the server's workspace attributes EventState,
--- EventSite, EventBoss and EventAt. It shows a toast when a beacon is lit (with the time until the boss comes), when
--- the boss comes and when the fight ends. It marks the site on the minimap unless the player tracks a spot of their own.
+-- EventSite, EventBoss, EventAt and EventFire. It shows a toast when a beacon is lit (with the time until the boss
+-- comes), when the boss comes, when its fire first goes out and when the fight ends. It marks the site on the minimap
+-- unless the player tracks a spot of their own.
 -- It draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
 -- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
--- counts down to the boss while the beacon burns, then the time left in the fight.
+-- counts down to the boss while the beacon burns, then the time left in the fight. While the boss has put the site's
+-- fire out, our minimap mark moves to that fire and, near it, the beacon line asks to relight it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,13 +17,14 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
 local Minimap = require(script.Parent.Minimap)
 
 local LOOK = GlowConfig.EVENT_BEACON
 local TOAST = Color3.fromRGB(255, 178, 102)
-local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows
+local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows and the fire's news counts
 local LINE_WIDTH, LINE_TALL = 240, 24 -- px: the beacon line; on touch it is as wide as the time badge
 
 local function siteById(id: unknown): WorldLayout.Site?
@@ -31,6 +34,22 @@ local function siteById(id: unknown): WorldLayout.Site?
 		end
 	end
 	return nil
+end
+
+-- As it reads inside a sentence.
+local function fireName(site: WorldLayout.Site): string
+	return string.lower(C.FIRES[site.id] or "fire")
+end
+
+local function foeName(): string
+	local bossId = workspace:GetAttribute("EventBoss")
+	local boss = if type(bossId) == "string" then Bosses.MINI[bossId] else nil
+	return if boss then boss.name else "A great foe"
+end
+
+local function byCamera(at: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - at).Magnitude <= PLATE_RANGE
 end
 
 local function clockText(seconds: number): string
@@ -110,17 +129,28 @@ local WorldEvent = {}
 function WorldEvent.start()
 	local column: Part? = nil
 	local columnSite: WorldLayout.Site? = nil
-	local markedSite = false -- the minimap beacon is ours (the player tracked nothing of their own)
+	local ours: Vector2? = nil -- where we put the minimap beacon (nil: the player tracks a spot of their own)
+
+	-- The beacon may be moved or taken away only while it still stands where we put it.
+	local function isOurs(): boolean
+		local at = Minimap.beacon()
+		return at ~= nil and ours ~= nil and (Vector2.new(at.X, at.Z) - ours).Magnitude < 1
+	end
+
+	local function mark(x: number, z: number)
+		ours = Vector2.new(x, z)
+		Minimap.setBeacon(x, z)
+	end
 
 	local function clear()
 		if column then
 			column:Destroy()
 		end
 		column, columnSite = nil, nil
-		if markedSite then
-			markedSite = false
+		if isOurs() then
 			Minimap.setBeacon(nil, nil)
 		end
+		ours = nil
 	end
 
 	local function raise(site: WorldLayout.Site)
@@ -143,8 +173,7 @@ function WorldEvent.start()
 		p.Parent = workspace
 		column, columnSite = p, site
 		if Minimap.beacon() == nil then
-			markedSite = true
-			Minimap.setBeacon(site.at.X, site.at.Y)
+			mark(site.at.X, site.at.Y)
 		end
 	end
 
@@ -160,16 +189,46 @@ function WorldEvent.start()
 		task.spawn(function()
 			while counting == mine do
 				local at = workspace:GetAttribute("EventAt")
+				local fire = workspace:GetAttribute("EventFire")
 				local now = workspace:GetServerTimeNow()
 				if type(at) == "number" then
 					-- the time first: a long site name is cut at the end, never the countdown
-					lineText.Text = if state == "Gathering"
-						then `Foe in {clockText(at - now)} · {site.name}`
-						else `{clockText(C.LIMIT - (now - at))} left · {site.name}`
+					local left = clockText(C.LIMIT - (now - at))
+					if state == "Gathering" then
+						lineText.Text = `Foe in {clockText(at - now)} · {site.name}`
+					elseif typeof(fire) == "Vector3" and byCamera(fire) then
+						lineText.Text = `{left} · Relight the {fireName(site)}`
+					else
+						lineText.Text = `{left} left · {site.name}`
+					end
 				end
 				task.wait(1)
 			end
 		end)
+	end
+
+	-- The boss put the site's fire out, or a player lit it again. Only the first time in a fight gets a toast.
+	local lastFire: Vector3? = nil
+	local told = false
+	local function fireChanged(announce: boolean)
+		local site = siteById(workspace:GetAttribute("EventSite"))
+		local fire = workspace:GetAttribute("EventFire")
+		local wasOut = lastFire
+		lastFire = if typeof(fire) == "Vector3" then fire else nil
+		if not site or workspace:GetAttribute("EventState") ~= "Active" then
+			return
+		end
+		countdown("Active", site)
+		if isOurs() then
+			local at = if lastFire then Vector2.new(lastFire.X, lastFire.Z) else site.at
+			mark(at.X, at.Y)
+		end
+		if lastFire and announce and not told and byCamera(lastFire) then
+			told = true
+			Banners.toast(`The {fireName(site)} is out`, `Relight it and {foeName()} staggers.`, TOAST)
+		elseif wasOut and not lastFire then
+			Sounds.play("LanternLight", wasOut, nil, PLATE_RANGE)
+		end
 	end
 
 	local lastState: string? = nil
@@ -180,6 +239,7 @@ function WorldEvent.start()
 			return
 		end
 		lastState = state :: string?
+		told = told and state == "Active"
 		countdown(state, site)
 		if (state == "Gathering" or state == "Active") and site then
 			raise(site)
@@ -189,9 +249,7 @@ function WorldEvent.start()
 		if not announce or not site then
 			return
 		end
-		local bossId = workspace:GetAttribute("EventBoss")
-		local boss = if type(bossId) == "string" then Bosses.MINI[bossId] else nil
-		local foe = if boss then boss.name else "A great foe"
+		local foe = foeName()
 		if state == "Gathering" then
 			local at = workspace:GetAttribute("EventAt")
 			local wait = if type(at) == "number" then at - workspace:GetServerTimeNow() else C.GATHER
@@ -202,11 +260,7 @@ function WorldEvent.start()
 				true
 			)
 		elseif state == "Active" then
-			Banners.toast(
-				`{foe} has come to {site.name}`,
-				"Strike it, or mend those who do: only they are paid.",
-				TOAST
-			)
+			Banners.toast(`{foe} has come to {site.name}`, "Strike, mend or tend the fire to be paid.", TOAST)
 		elseif state == "Won" then
 			Banners.toast(`{foe} has fallen`, "If you fought it, your reward lies where it fell.", TOAST)
 		elseif state == "Lost" then
@@ -217,7 +271,11 @@ function WorldEvent.start()
 	workspace:GetAttributeChangedSignal("EventState"):Connect(function()
 		update(true)
 	end)
+	workspace:GetAttributeChangedSignal("EventFire"):Connect(function()
+		fireChanged(true)
+	end)
 	update(false) -- a player who joins mid-event sees the column, without a stale toast
+	fireChanged(false)
 
 	-- the boss plate, on each event boss that streams in
 	local function watch(model: Instance)

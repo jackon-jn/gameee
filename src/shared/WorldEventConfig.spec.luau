@@ -3,6 +3,7 @@
 local Bosses = require(script.Parent.Bosses)
 local C = require(script.Parent.WorldEventConfig)
 local Items = require(script.Parent.Items)
+local PartBreaks = require(script.Parent.PartBreaks)
 local Realms = require(script.Parent.Realms)
 local SeaLayout = require(script.Parent.SeaLayout)
 local Villages = require(script.Parent.Villages)
@@ -17,6 +18,7 @@ return function()
 	for _, site in WorldLayout.WILD_SITES do
 		local bosses = C.BOSSES[site.id]
 		assert((bosses ~= nil) == (site.beacon == true), `{site.id}: a beacon site has its bosses, others none`)
+		assert((C.FIRES[site.id] ~= nil) == (site.beacon == true), `{site.id}: a beacon site names its fire`)
 		if not bosses then
 			continue
 		end
@@ -42,6 +44,10 @@ return function()
 		end
 		assert(known, `C.BOSSES names a wild site, not {id}`)
 	end
+
+	-- the fire goes out more than once in a fight, and lighting it never holds the boss down
+	assert(C.FIRE.first + C.FIRE.again < C.LIMIT / 2, "the fire goes out again in time")
+	assert(PartBreaks.STUN_TIME < 0.1 * (C.FIRE.hold + C.FIRE.again), "the boss stands most of the fight")
 
 	-- the choice: all pairs possible, never the site before or one that is shut, harder pairs for older readers
 	local function hard(p: C.Pick): number

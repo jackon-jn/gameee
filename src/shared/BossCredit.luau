@@ -13,17 +13,18 @@ BossCredit.SCALE_CAP = 8 -- fighters past this add no more
 local WHOLE = 1e-6 -- share of health under which a boss counts as unhurt
 
 -- Players by UserId. `dealt` is the damage of each that still stands, as a share of the boss's whole health, so more or
--- less MaxHealth moves nothing. `mended` lists the players each helper mended. `left` is the boss's share of health
--- after the last hit, and `last` who dealt that hit (nil: nobody who counts).
+-- less MaxHealth moves nothing. `mended` lists the players each helper mended, `tended` who did what the site asked for.
+-- `left` is the boss's share of health after the last hit, and `last` who dealt that hit (nil: nobody who counts).
 export type Ledger = {
 	dealt: { [number]: number },
 	mended: { [number]: { [number]: boolean } },
+	tended: { [number]: boolean },
 	left: number,
 	last: number?,
 }
 
 function BossCredit.new(): Ledger
-	return { dealt = {}, mended = {}, left = 1 }
+	return { dealt = {}, mended = {}, tended = {}, left = 1 }
 end
 
 -- What a boss's base health is multiplied by while `fighters` players fight it. Less than one more for each, so a group
@@ -50,6 +51,7 @@ function BossCredit.hit(ledger: Ledger, who: number?, damage: number, health: nu
 	local standing = 1 - before
 	if standing < WHOLE then
 		ledger.mended = {}
+		ledger.tended = {}
 	end
 	if sum > standing then
 		for id, share in ledger.dealt do
@@ -71,8 +73,14 @@ function BossCredit.mended(ledger: Ledger, helper: number, patient: number, rest
 	ledger.mended[helper] = patients
 end
 
+-- `helper` did what the site asks for in the fight (the server has checked it: WorldEvent/Fire).
+function BossCredit.tended(ledger: Ledger, helper: number)
+	ledger.tended[helper] = true
+end
+
 -- The part of the full reward (FLOOR to 1) for each player who earned one: everybody who dealt at least MIN_SHARE, and
--- at FLOOR whoever mended one of them. It is no split: nobody's part gets smaller because more people fought.
+-- at FLOOR whoever mended one of them or tended the site. It is no split: nobody's part gets smaller because more
+-- people fought.
 function BossCredit.parts(ledger: Ledger): { [number]: number }
 	local top = 0
 	for _, share in ledger.dealt do
@@ -90,6 +98,9 @@ function BossCredit.parts(ledger: Ledger): { [number]: number }
 				parts[helper] = BossCredit.FLOOR
 			end
 		end
+	end
+	for helper in ledger.tended do
+		parts[helper] = parts[helper] or BossCredit.FLOOR
 	end
 	return parts
 end

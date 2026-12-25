@@ -21,6 +21,18 @@ C.STEP_UP = 8.5 -- studs the boss climbs in one stride (a site's floors and slab
 C.ARENA_HEIGHT = 40 -- studs above or below the site's ground (or the boss) a player may be and still count
 C.NEW_CLEAR = 200 -- studs from the arena's edge within which a player new to the story keeps a rally away
 
+-- The beacon's own fire (WorldEvent/Fire): the boss smothers it, and whoever lights it again staggers the boss and has
+-- helped (BossCredit). `first` counts from the boss's arrival, `again` from each relighting; `hold` is the seconds a
+-- player holds the prompt, `range` its reach in studs, `slack` what the server allows on top for lag.
+C.FIRE = { first = 25, again = 45, hold = 2.5, range = 14, slack = 6 }
+-- What each beacon site calls its fire.
+C.FIRES = {
+	SunkenNave = "Apse fire",
+	FrontierWatch = "Signal fire",
+	BarrowCamp = "Barrow fire",
+	CinderScar = "Altar fire",
+} :: { [string]: string }
+
 -- Rewards: everyone who earned one (BossCredit) gets their part of GOLD, the boss's own item and one LOOT roll.
 C.GOLD = 400
 C.TIER_GOLD = { [0] = 1, [1] = 1, [2] = 1.25, [3] = 1.6 } :: { [number]: number }
