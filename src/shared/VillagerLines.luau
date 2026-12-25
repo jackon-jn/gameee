@@ -223,7 +223,7 @@ VillagerLines.LINES = LINES
 local DEEDS = { carried = true, led = true, paid = true, arrested = true, struck = true }
 
 local function rank(condition: string): number
-	return if DEEDS[condition] then 3 elseif condition == "boss" then 2 else 1
+	return if condition == "boss" then 3 elseif DEEDS[condition] then 2 else 1 -- danger comes before your news
 end
 
 -- The line to say, or nil when every fitting one was said lately. `tags` holds what is true right now; a player of bad
